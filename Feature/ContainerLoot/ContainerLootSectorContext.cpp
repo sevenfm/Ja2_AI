@@ -244,7 +244,7 @@ void ContainerLootSectorContext::Resolve(INT16 sSectorX, INT16 sSectorY, INT8 bS
 	ctx.weather = guiEnvWeather;
 
 	CHAR8 sectorKey[16];
-	sprintf_s(sectorKey, "%c%d", (CHAR8)(sSectorY + 'A' - 1), sSectorX);
+	_snprintf_s(sectorKey, sizeof(sectorKey), _TRUNCATE, "%c%d", (CHAR8)(sSectorY + 'A' - 1), sSectorX);
 	ctx.sectorKey = sectorKey;
 
 	const INT32 sectorIndex = SECTOR(sSectorX, sSectorY);

@@ -1,5 +1,6 @@
 #include "Feature/ContainerLoot/ContainerLootLua.h"
 #include "Feature/ContainerLoot/ContainerLoot.h"
+#include "Feature/ContainerLoot/ContainerLootRandomItems.h"
 
 extern "C" {
 #include "lua.h"
@@ -144,6 +145,29 @@ namespace
 		}
 	}
 
+	BOOLEAN IsValidLootItem(UINT16 usItem)
+	{
+		if (usItem == 0 || usItem >= gMAXITEMS_READ)
+			return FALSE;
+
+		if (usItem == SWITCH || usItem == ACTION_ITEM || usItem == OWNERSHIP)
+			return FALSE;
+
+		if (Item[usItem].usItemClass == 0)
+			return FALSE;
+
+		if (!ItemIsLegal(usItem, TRUE))
+			return FALSE;
+
+		if (Item[usItem].defaultundroppable)
+			return FALSE;
+
+		if (Item[usItem].usItemClass & IC_KEY)
+			return FALSE;
+
+		return TRUE;
+	}
+
 	BOOLEAN PushLootItem(lua_State* L, const ContainerLootData::LootItemDef& item)
 	{
 		INT32 coolness = 0;
@@ -156,13 +180,19 @@ namespace
 
 		// travnik: filter items before Lua rolls so game-option rules do not
 		// consume rolls and leave a container empty after C++ validation.
-		if (item.lootTypeId.empty() && !item.isMoney && !item.isRandomItem)
+		if (item.lootTypeId.empty() && !item.isMoney)
 		{
-			if (item.item == 0 || item.item >= gMAXITEMS_READ)
+			if (item.isRandomItem)
+			{
+				if (item.randomItemClass == 0 ||
+					!ContainerLootRandomItems::HasCandidates(item.randomItemClass,
+						(UINT8)ContainerLootData::MAX_ITEM_COOLNESS))
+					return FALSE;
+			}
+			else if (!IsValidLootItem(item.item))
+			{
 				return FALSE;
-
-			if (!ItemIsLegal(item.item, TRUE))
-				return FALSE;
+			}
 		}
 
 		lua_newtable(L);
@@ -369,7 +399,7 @@ namespace
 		SetFloat(L, "emptyChanceScale", ctx.emptyChanceScale);
 		SetFloat(L, "coolnessNorm", ctx.coolnessNorm);
 
-		// travnik: ??????? ?????? ?????? C++; Lua ???????? ??? ??????????????? ??????.
+		// travnik: сайты уже отсортированы в C++; Lua получает готовый порядок.
 		std::vector<const ContainerLootData::Site*> orderedSites;
 		orderedSites.reserve(ctx.sites.size());
 		for (std::vector<ContainerLootData::Site>::const_iterator it = ctx.sites.begin(); it != ctx.sites.end(); ++it)
@@ -515,7 +545,7 @@ BOOLEAN ContainerLootLua::Generate(const ContainerLootData::Context& ctx,
 	{
 		const char* error = lua_tostring(L, -1);
 		CHAR8 message[512];
-		sprintf_s(message, "ContainerLootLua: Lua error: %s", error ? error : "unknown");
+		CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootLua: Lua error: %s", error ? error : "unknown");
 		ContainerLoot::Trace(message);
 		lua_pop(L, 2);
 		return FALSE;
@@ -537,7 +567,7 @@ BOOLEAN ContainerLootLua::Generate(const ContainerLootData::Context& ctx,
 		}
 
 		CHAR8 message[192];
-		sprintf_s(message, "ContainerLootLua: plan=%d securityProfiles=%d locked=%d trapped=%d",
+		CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootLua: plan=%d securityProfiles=%d locked=%d trapped=%d",
 			(INT32)plan.size(), (INT32)ctx.securityProfiles.size(), locked, trapped);
 		ContainerLoot::Trace(message);
 	}

@@ -225,6 +225,7 @@ public:
 	
 	// WANNE: 
 	BOOLEAN IsSectorAShipmentSector(UINT8 ubMapX, UINT8 ubMapY, UINT8 ubMapZ);
+	BOOLEAN IsShipmentDestinationGrid(UINT8 ubMapX, UINT8 ubMapY, UINT8 ubMapZ, UINT32 sGridNo);
 
 	// Delivery method management
 	UINT8 AddDeliveryMethod(STR16 pszDescription);

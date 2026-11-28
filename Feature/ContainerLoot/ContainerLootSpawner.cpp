@@ -63,7 +63,8 @@ namespace
 		}
 	}
 
-	void AddObjectToWorld(const ContainerLootData::Site& site, OBJECTTYPE& object, UINT8 placement)
+	void AddObjectToWorld(const ContainerLootData::Site& site, OBJECTTYPE& object, UINT8 placement,
+		std::set<INT32>& knownWorldItems)
 	{
 		INT8 visible = VISIBLE;
 		INT8 renderHeight = 0;
@@ -94,31 +95,45 @@ namespace
 		if (itemIndex < 0)
 			return;
 
-		// travnik: closed openable containers keep the engine HIDDEN_IN_OBJECT state
-		// until the player opens them. Hidden and surface placements need a forced state.
-		if (placement != ContainerLootData::PLACEMENT_HIDDEN &&
-			placement != ContainerLootData::PLACEMENT_SURFACE)
-			return;
+		// travnik: InternalAddItemToPool can redirect the object to the base tile
+		// of a blocking structure. Use the actual WORLDITEM placement for the pool lookup.
+		const WORLDITEM& addedItem = gWorldItems[itemIndex];
+		const INT32 actualGridNo = addedItem.sGridNo;
+		const UINT8 actualLevel = addedItem.ubLevel;
 
-		// travnik: AddItemToPool can split a stack into several WORLDITEM entries.
-		// Update the whole pool because all its entries belong to this generated site.
 		ITEM_POOL* pItemPool = NULL;
-		if (!GetItemPool(site.lootGridNo, &pItemPool, 0))
+		if (!GetItemPool(actualGridNo, &pItemPool, actualLevel))
 			return;
 
+		const BOOLEAN forceVisibility = (placement == ContainerLootData::PLACEMENT_HIDDEN ||
+			placement == ContainerLootData::PLACEMENT_SURFACE);
+
+		// travnik: AddItemToPool can split a stack into several WORLDITEM entries;
+		// mark every newly created entry so OnContainerOpening only reveals generated loot.
 		for (ITEM_POOL* p = pItemPool; p; p = p->pNext)
 		{
+			if (knownWorldItems.find(p->iItemIndex) != knownWorldItems.end())
+				continue;
+
 			if (p->iItemIndex < 0 || p->iItemIndex >= (INT32)gWorldItems.size())
 				continue;
 
+			knownWorldItems.insert(p->iItemIndex);
+
 			WORLDITEM& worldItem = gWorldItems[p->iItemIndex];
-			worldItem.bVisible = visible;
-			worldItem.usFlags &= ~WORLD_ITEM_DONTRENDER;
-			p->bVisible = visible;
-			p->usFlags &= ~WORLD_ITEM_DONTRENDER;
+			worldItem.usFlags |= WORLD_ITEM_CONTAINER_LOOT;
+			p->usFlags |= WORLD_ITEM_CONTAINER_LOOT;
+
+			if (forceVisibility)
+			{
+				worldItem.bVisible = visible;
+				worldItem.usFlags &= ~WORLD_ITEM_DONTRENDER;
+				p->bVisible = visible;
+				p->usFlags &= ~WORLD_ITEM_DONTRENDER;
+			}
 
 			CHAR8 trace[192];
-			sprintf_s(trace, "ContainerLootSpawner: add item=%d grid=%d visible=%d flags=0x%X",
+			CONTAINER_LOOT_TRACE_FORMAT(trace, "ContainerLootSpawner: add item=%d grid=%d visible=%d flags=0x%X",
 				(INT32)worldItem.object.usItem, worldItem.sGridNo,
 				(INT32)worldItem.bVisible, (UINT32)worldItem.usFlags);
 			ContainerLoot::Trace(trace);
@@ -126,7 +141,7 @@ namespace
 	}
 
 	BOOLEAN SpawnItem(const ContainerLootData::Site& site, const ContainerLootData::PlanItem& planItem,
-		UINT8 placement)
+		UINT8 placement, std::set<INT32>& knownWorldItems)
 	{
 		UINT16 usItem = planItem.item;
 
@@ -135,7 +150,7 @@ namespace
 			if (!ContainerLootRandomItems::Pick(planItem.randomItemClass, planItem.maxCoolness, &usItem))
 			{
 				CHAR8 message[192];
-				sprintf_s(message, "ContainerLootSpawner: random item class %d produced no item",
+				CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSpawner: random item class %d produced no item",
 					(INT32)planItem.randomItemClass);
 				ContainerLoot::Trace(message);
 				return FALSE;
@@ -145,7 +160,7 @@ namespace
 		if (!IsValidLootItem(usItem))
 		{
 			CHAR8 message[256];
-			sprintf_s(message, "ContainerLootSpawner: rejected item %d", usItem);
+			CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSpawner: rejected item %d", usItem);
 			ContainerLoot::Trace(message);
 			return FALSE;
 		}
@@ -162,7 +177,7 @@ namespace
 			return FALSE;
 
 
-		AddObjectToWorld(site, object, placement);
+		AddObjectToWorld(site, object, placement, knownWorldItems);
 		return TRUE;
 	}
 }
@@ -181,8 +196,17 @@ BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 	const INT32 maxSpawns = (gGameExternalOptions.iContainerLootMaxSpawns > 0) ?
 		gGameExternalOptions.iContainerLootMaxSpawns : ContainerLootData::DEFAULT_MAX_SPAWNS_PER_SECTOR;
 
-	// travnik: ????????? ? randomKey ???????? ?? XML/C++-???????.
-	// ????????? ?????? ??????? ????????, randomKey ? ???????????? ??????? ??????.
+	// travnik: snapshot existing world items once per sector. InternalAddItemToPool
+	// may reuse free slots, so a pool-only snapshot is not enough.
+	std::set<INT32> knownWorldItems;
+	for (INT32 i = 0; i < (INT32)gWorldItems.size(); ++i)
+	{
+		if (gWorldItems[i].fExists)
+			knownWorldItems.insert(i);
+	}
+
+	// travnik: сортируем план по randomKey, чтобы порядок не зависел от XML/C++.
+	// travnik: при равных ключах порядок остаётся стабильным.
 	std::vector<ContainerLootData::PlanEntry> ordered(plan);
 	std::stable_sort(ordered.begin(), ordered.end(), [&ctx](const ContainerLootData::PlanEntry& left, const ContainerLootData::PlanEntry& right)
 	{
@@ -205,7 +229,7 @@ BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 		if (entry.site < 1 || entry.site > (INT32)ctx.sites.size())
 		{
 			CHAR8 message[128];
-			sprintf_s(message, "ContainerLootSpawner: invalid site %d", entry.site);
+			CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSpawner: invalid site %d", entry.site);
 			ContainerLoot::Trace(message);
 			continue;
 		}
@@ -220,7 +244,7 @@ BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 		if (!IsPlacementAllowed(site, entry.placement))
 		{
 			CHAR8 message[128];
-			sprintf_s(message, "ContainerLootSpawner: placement rejected for site %d", entry.site);
+			CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSpawner: placement rejected for site %d", entry.site);
 			ContainerLoot::Trace(message);
 			continue;
 		}
@@ -231,7 +255,7 @@ BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 		if (profileMaxSites > 0 && profileSpawned >= profileMaxSites)
 		{
 			CHAR8 message[192];
-			sprintf_s(message, "ContainerLootSpawner: profile cap reached site=%d profile=%s maxSites=%d",
+			CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSpawner: profile cap reached site=%d profile=%s maxSites=%d",
 				entry.site, profileId.c_str(), profileMaxSites);
 			ContainerLoot::Trace(message);
 			continue;
@@ -249,7 +273,7 @@ BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 		if (entry.items.size() > maxItems)
 		{
 			CHAR8 message[256];
-			sprintf_s(message, "ContainerLootSpawner: item cap site=%d items=%d max=%d, truncating",
+			CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSpawner: item cap site=%d items=%d max=%d, truncating",
 				entry.site, (INT32)entry.items.size(), (INT32)maxItems);
 			ContainerLoot::Trace(message);
 		}
@@ -260,7 +284,7 @@ BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 
 		{
 			CHAR8 trace[256];
-			sprintf_s(trace, "ContainerLootSpawner: plan site=%d subtype=%s profile=%s placement=%d grid=%d lootGrid=%d money=%u items=%d",
+			CONTAINER_LOOT_TRACE_FORMAT(trace, "ContainerLootSpawner: plan site=%d subtype=%s profile=%s placement=%d grid=%d lootGrid=%d money=%u items=%d",
 				entry.site, site.subtype.c_str(), profileId.c_str(), (INT32)entry.placement,
 				site.gridNo, site.lootGridNo, money, (INT32)entry.items.size());
 			ContainerLoot::Trace(trace);
@@ -273,7 +297,7 @@ BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 			OBJECTTYPE moneyObject;
 			if (CreateMoney(money, &moneyObject))
 			{
-				AddObjectToWorld(site, moneyObject, entry.placement);
+				AddObjectToWorld(site, moneyObject, entry.placement, knownWorldItems);
 				spawnedAny = TRUE;
 				++totalSpawns;
 			}
@@ -284,14 +308,14 @@ BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 			if (totalSpawns >= maxSpawns)
 				break;
 
-			if (SpawnItem(site, entry.items[itemIndex], entry.placement))
+			if (SpawnItem(site, entry.items[itemIndex], entry.placement, knownWorldItems))
 			{
 				spawnedAny = TRUE;
 				++totalSpawns;
 			}
 		}
 
-		// travnik: ???? ????????? ???????????? ?????? ???? ???????? ???? ?? ???? ??????.
+		// travnik: security ставим только если в сайте реально что-то заспавнилось.
 		if (spawnedAny)
 		{
 			usedSites.insert(entry.site);
@@ -308,7 +332,7 @@ BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 	SetSectorFlag(ctx.sectorX, ctx.sectorY, (UINT8)ctx.sectorZ, SF_CONTAINER_LOOT_GENERATED);
 
 	CHAR8 message[200];
-	sprintf_s(message, "ContainerLootSpawner: spawned=%d sites=%d maxSpawns=%d",
+	CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSpawner: spawned=%d sites=%d maxSpawns=%d",
 		totalSpawns, (INT32)usedSites.size(), maxSpawns);
 	ContainerLoot::Trace(message);
 	return TRUE;

@@ -8,6 +8,9 @@ class ContainerLootRandomItems
 {
 public:
 	static BOOLEAN Pick(UINT16 usClass, UINT8 ubMaxCoolness, UINT16* pusItem);
+
+	// travnik: проверка класса без выбора предмета и без расхода RNG.
+	static BOOLEAN HasCandidates(UINT16 usClass, UINT8 ubMaxCoolness);
 };
 
 #endif

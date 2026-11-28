@@ -27,6 +27,11 @@ namespace
 	const INT32 PROFILE_MEDIUM_TAG_BONUS = 3;
 	const INT32 PROFILE_WEAK_TAG_BONUS = 1;
 
+	// travnik: selector-specificity weights; more constrained image selectors win.
+	const INT32 PROFILE_SELECTOR_IMAGE_BONUS = 1;
+	const INT32 PROFILE_SELECTOR_FRAME_BONUS = 2;
+	const INT32 PROFILE_SELECTOR_KIND_BONUS = 1;
+
 	enum EXmlState
 	{
 		XML_STATE_ROOT = 0,
@@ -833,7 +838,8 @@ namespace
 				if (profile->trapLevelMin < 1) profile->trapLevelMin = 1;
 				if (profile->trapLevelMax < profile->trapLevelMin) profile->trapLevelMax = profile->trapLevelMin;
 				if (profile->trapLevelMax > ContainerLootData::MAX_TRAP_LEVEL) profile->trapLevelMax = ContainerLootData::MAX_TRAP_LEVEL;
-				if (profile->lockId > ContainerLootData::MAX_LOCK_ID) profile->lockId = 0;
+				// travnik: 0 is a valid keyless lock; keep out-of-range ids invalid for security.
+				if (profile->lockId > ContainerLootData::MAX_LOCK_ID) profile->lockId = static_cast<UINT8>(ContainerLootData::MAX_LOCK_ID + 1);
 
 				if (profile->trapTypes.empty())
 				{
@@ -1021,7 +1027,7 @@ namespace
 		if (!XML_Parse(parser, buffer, size, TRUE))
 		{
 			CHAR8 message[512];
-			sprintf_s(message, "ContainerLootXml: parse error in EnvironmentLoot.xml: %s at line %d",
+			CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootXml: parse error in EnvironmentLoot.xml: %s at line %d",
 				XML_ErrorString(XML_GetErrorCode(parser)),
 				XML_GetCurrentLineNumber(parser));
 			ContainerLoot::Trace(message);
@@ -1058,7 +1064,7 @@ namespace
 			if (!found)
 			{
 				CHAR8 message[320];
-				sprintf_s(message, "ContainerLootSecurity: unknown security profile '%s' in loot profile '%s'",
+				CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: unknown security profile '%s' in loot profile '%s'",
 					securityId.c_str(), profiles[profileIndex].id.c_str());
 				ContainerLoot::Trace(message);
 			}
@@ -1135,20 +1141,50 @@ namespace
 		return score;
 	}
 
+	INT32 ImageSelectorSpecificity(const ContainerLootData::LootImageSelector& selector)
+	{
+		INT32 score = PROFILE_SELECTOR_IMAGE_BONUS;
+		if (selector.useFrame)
+			score += PROFILE_SELECTOR_FRAME_BONUS;
+		if (selector.useKind)
+			score += PROFILE_SELECTOR_KIND_BONUS;
+		return score;
+	}
+
+	// travnik: sector and selector specificity dominate priority; XML order wins on a full tie.
+	BOOLEAN IsBetterProfile(INT32 score, INT32 selectorScore, INT32 priority,
+		INT32 bestScore, INT32 bestSelectorScore, INT32 bestPriority)
+	{
+		if (score != bestScore)
+			return (score > bestScore) ? TRUE : FALSE;
+
+		if (selectorScore != bestSelectorScore)
+			return (selectorScore > bestSelectorScore) ? TRUE : FALSE;
+
+		return (priority < bestPriority) ? TRUE : FALSE;
+	}
+
 	void ConsiderProfile(const ContainerLootData::LootProfile* allowed,
+		INT32 selectorScore,
 		const std::string* sectorType,
 		const std::vector<std::string>* sectorTags,
 		const ContainerLootData::LootProfile** best,
-		INT32* bestScore)
+		INT32* bestScore,
+		INT32* bestSelectorScore,
+		INT32* bestPriority)
 	{
 		if (!allowed)
 			return;
 
 		const INT32 score = ProfileSectorSpecificity(*allowed, sectorType, sectorTags);
-		if (score > *bestScore)
+		if (*best == NULL ||
+			IsBetterProfile(score, selectorScore, allowed->priority,
+				*bestScore, *bestSelectorScore, *bestPriority))
 		{
 			*best = allowed;
 			*bestScore = score;
+			*bestSelectorScore = selectorScore;
+			*bestPriority = allowed->priority;
 		}
 	}
 
@@ -1195,6 +1231,8 @@ namespace
 
 		const ContainerLootData::LootProfile* best = NULL;
 		INT32 bestScore = -1;
+		INT32 bestSelectorScore = -1;
+		INT32 bestPriority = 0;
 
 		for (size_t i = 0; i < profiles.size(); ++i)
 		{
@@ -1203,7 +1241,8 @@ namespace
 
 			const ContainerLootData::LootProfile* allowed =
 				FindAllowedProfile(profiles, &profiles[i], sectorType, sectorTags, 0);
-			ConsiderProfile(allowed, sectorType, sectorTags, &best, &bestScore);
+			ConsiderProfile(allowed, 0, sectorType, sectorTags,
+				&best, &bestScore, &bestSelectorScore, &bestPriority);
 		}
 
 		if (best)
@@ -1211,6 +1250,8 @@ namespace
 
 		best = NULL;
 		bestScore = -1;
+		bestSelectorScore = -1;
+		bestPriority = 0;
 
 		for (size_t i = 0; i < profiles.size(); ++i)
 		{
@@ -1231,7 +1272,8 @@ namespace
 
 				const ContainerLootData::LootProfile* allowed =
 					FindAllowedProfile(profiles, &profile, sectorType, sectorTags, 0);
-				ConsiderProfile(allowed, sectorType, sectorTags, &best, &bestScore);
+				ConsiderProfile(allowed, ImageSelectorSpecificity(selector), sectorType, sectorTags,
+					&best, &bestScore, &bestSelectorScore, &bestPriority);
 			}
 		}
 
@@ -1240,6 +1282,8 @@ namespace
 
 		best = NULL;
 		bestScore = -1;
+		bestSelectorScore = -1;
+		bestPriority = 0;
 
 		for (size_t i = 0; i < profiles.size(); ++i)
 		{
@@ -1252,7 +1296,8 @@ namespace
 
 				const ContainerLootData::LootProfile* allowed =
 					FindAllowedProfile(profiles, &profile, sectorType, sectorTags, 0);
-				ConsiderProfile(allowed, sectorType, sectorTags, &best, &bestScore);
+				ConsiderProfile(allowed, 0, sectorType, sectorTags,
+					&best, &bestScore, &bestSelectorScore, &bestPriority);
 			}
 		}
 
@@ -1306,7 +1351,7 @@ namespace ContainerLootXml
 				}
 
 				CHAR8 message[192];
-				sprintf_s(message, "ContainerLootXml: loaded profiles=%d disabled=%d lootTypes=%d security=%d sectorTags=%d",
+				CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootXml: loaded profiles=%d disabled=%d lootTypes=%d security=%d sectorTags=%d",
 					(INT32)cachedProfiles.size(), disabledProfiles, (INT32)cachedTypes.size(),
 					(INT32)cachedSecurity.size(), (INT32)cachedSectorSecurity.size());
 				ContainerLoot::Trace(message);

@@ -98,6 +98,15 @@ namespace
 	};
 }
 
+BOOLEAN ContainerLootRandomItems::HasCandidates(UINT16 usClass, UINT8 ubMaxCoolness)
+{
+	RandomItemCollector collector;
+	collector.maxCoolness = ubMaxCoolness;
+	collector.AddClass(usClass);
+
+	return collector.items.empty() ? FALSE : TRUE;
+}
+
 BOOLEAN ContainerLootRandomItems::Pick(UINT16 usClass, UINT8 ubMaxCoolness, UINT16* pusItem)
 {
 	if (!pusItem)

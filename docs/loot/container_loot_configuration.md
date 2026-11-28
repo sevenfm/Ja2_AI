@@ -57,12 +57,16 @@ SlfLibs, Vanilla, v113, SDO, SDO-ru, AR, AR+SDO, User, UserProf
 
 Архивы `Data-AR.7z`, `Data-AR+SDO.7z` и `Data-SDO-ru.7z` не содержат `EnvironmentLoot.xml` или `containerloot.lua`, поэтому они не перекрывают эти файлы.
 
-Актуальные хэши синхронизированных master-файлов:
+Актуальные хэши master-файлов:
 
 ```text
-EnvironmentLoot.xml: 775D4F8793CBDD1848CAFD651B23F1551E5F6F5362D2B09C34F76B12379A20E1
-containerloot.lua:    09B45F664D33D32E2A0116CBDDB68087340DC27A038F3FB0C5CCDE46B0057CBB
+EnvironmentLoot.xml (Data):         3E71E64B94DE26F3660874D18C453A924D5D90D22CA605386FDC8F1304A32CDC
+EnvironmentLoot.xml (Data-1.13):    C43CC515F82C6B50D7663B29575848719B967B64388D4DDAA6487B0810DF0611
+EnvironmentLoot.xml (Data-AFS/SDO): 73FBCEF9FFA900B3D4CB31E958ADCFE8F7A8733A5811466C3CCE1923A8E7955A
+containerloot.lua:                  499409702333334F069DA4F125C44D9A30B73CC7C5B477C929B8414ECF963257
 ```
+
+XML-копии не обязаны совпадать между модами: `Data` и `Data-1.13` очищены от `ITEM id`, отсутствующих в их `Items.xml`. `Data-AFS` и `Data-SDO` содержат полный набор item id.
 
 Найди реальные копии:
 
@@ -72,13 +76,8 @@ Get-ChildItem 'D:\Projects\JA2_Game' -Recurse -File -Filter 'containerloot.lua'
 ```
 
 Правило: сначала определи, какой VFS-профиль является целевым для релиза,
-затем выбери один source of truth и синхронизируй все активные копии.
-Для текущего профиля `AR+SDO` синхронизируются:
-
-- XML: `Data`, `Data-1.13`, `Data-AFS`, `Data-SDO`;
-- Lua: `Data`, `Data-1.13`, `Data-User`.
-
-Все эти XML-копии должны иметь одинаковый SHA256. Все Lua-копии также должны совпадать.
+затем синхронизируй копию с соответствующим `Items.xml`.
+Для текущего профиля `AR+SDO` активна `Data-SDO`; Lua синхронизируется в `Data`, `Data-1.13` и `Data-User`.
 
 ---
 
@@ -130,11 +129,11 @@ Get-ChildItem 'D:\Projects\JA2_Game' -Recurse -File -Filter 'containerloot.lua'
         lockChanceMin="20" lockChanceMax="30"
         trapChanceMin="30" trapChanceMax="40"
         lockChanceCap="60" trapChanceCap="80"
-        lockProgressWeight="0.10" lockCoolnessWeight="0.10"
-        trapProgressWeight="0.10" trapCoolnessWeight="0.10"
+        lockProgressWeight="0.10" lockCoolnessWeight="10.0"
+        trapProgressWeight="0.10" trapCoolnessWeight="10.0"
         trapLevelMin="1" trapLevelMax="4"
-        trapLevelProgressWeight="0.02" trapLevelCoolnessWeight="1.0"
-        lockId="1">
+        trapLevelProgressWeight="0.02" trapLevelCoolnessWeight="2.0"
+        lockId="0">
         <TRAP_TYPES>
             <TRAP_TYPE id="EXPLOSION" weight="60" />
             <TRAP_TYPE id="ELECTRIC" weight="40" />
@@ -159,7 +158,7 @@ Get-ChildItem 'D:\Projects\JA2_Game' -Recurse -File -Filter 'containerloot.lua'
 | `trapLevelMin`, `trapLevelMax` | Базовый уровень ловушки | 1..10 |
 | `trapLevelProgressWeight` | Вклад прогресса в уровень | float |
 | `trapLevelCoolnessWeight` | Вклад coolness в уровень | float |
-| `lockId` | ID замка из `Locks.xml`; для реального замка используй `1..254` | 1..254 |
+| `lockId` | ID замка из `Locks.xml`; `0` — допустимый бесключевой замок NO_KEY, `1..254` — ключевые/обычные записи | 0..254 |
 
 `lockChanceMin/Max` и `trapChanceMin/Max` — это диапазон, из которого берётся случайное базовое значение, а не фиксированный процент.
 
@@ -180,9 +179,9 @@ lockChance = clamp(lockChance, 0, lockChanceCap)
 if random(100) > lockChance: замка нет
 ```
 
-`coolnessNorm` — это `min(100, sectorCoolness) / 100`, то есть 0..1.
+`coolnessNorm` — это `min(20, sectorCoolness) / 20`, то есть 0..1.
 
-Важно: при `lockCoolnessWeight = 0.10` максимальный вклад coolness составит всего `+0.1` процентного пункта. Если нужен заметный вклад, используй значения порядка `5..15`.
+При `lockCoolnessWeight = 10.0` coolness даёт до `+10` процентных пунктов к шансу замка. Рабочий диапазон веса — `5..15`; значения вида `0.10` дают практически незаметный вклад.
 
 ### 4.4. Формула шанса ловушки
 
@@ -207,6 +206,8 @@ trapLevel = random(trapLevelMin, trapLevelMax)
 
 trapLevel = clamp(trapLevel, 1, 10)
 ```
+
+При `trapLevelCoolnessWeight = 2.0` coolness добавляет `+1` к уровню уже при `sectorCoolness = 10` и `+2` при `sectorCoolness = 20`.
 
 ### 4.6. Типы ловушек
 
@@ -259,7 +260,7 @@ wealthy, traffic
 - это `KIND_CONTAINER`;
 - в контейнер реально что-то заспавнилось;
 - `hasLock == true`;
-- `lockId` находится в диапазоне `1..254`; `lockId = 0` считается невалидным и замок не создаётся;
+- `lockId` находится в диапазоне `0..254`; `lockId = 0` — допустимый бесключевой замок NO_KEY;
 - на тайле нет чужого map-authored замка.
 
 Ловушка ставится только после замка. Если `trapId` или `trapLevel` некорректны, ловушка отключается, а замок остаётся.
@@ -274,6 +275,17 @@ wealthy, traffic
 - `1` — `Tough crate`; используется профилем `base_value`.
 
 Если добавляешь новый `lockId`, проверь его в `Locks.xml` и убедись, что игрок может открыть контейнер отмычкой, ломом или взрывчаткой.
+
+### 4.10. Специальные клетки доставки
+
+`ContainerLootScanner` не ставит процедурный лут, замки и ловушки на клетки, куда игра сама складывает предметы:
+
+- Omerta: `[Gear Dropoff] OMERTA_DROPOFF_X/Y/Z`, `OMERTA_DROPOFF_GRIDNO`;
+- первый аэропорт: `[Airport] AIRPORT_X/Y`, `[Gear Dropoff] AIRPORT_DROPOFF_GRIDNO`;
+- Bobby Ray: `[Bobby Ray] BOBBYR_SHIPPING_DEST_SECTOR_X/Y/Z`, `BOBBYR_SHIPPING_DEST_GRIDNO`;
+- Bobby Ray, включая аэропорт Медуны (N3): все записи `DESTINATION` из `ShippingDestinations.xml` проверяются по `sGridNo` и `ubMapX/Y/Z`.
+
+Для Медуны в `ShippingDestinations.xml` указано `ubMapX = 3`, `ubMapY = 14`, `ubMapZ = 0`, `sGridNo = 10959`. Проверка всегда учитывает сектор и локальный `gridNo`, поэтому такой же номер клетки в другом секторе не исключается. Если ящик доставки перемещён на карте, обнови `ShippingDestinations.xml`, а не `Mod_Settings.ini`.
 
 ---
 
@@ -377,7 +389,7 @@ entry.weight * typeItem.weight
 |---|---|---|
 | `id` | Уникальный ID | обязателен |
 | `name` | Отображаемое имя | `id` |
-| `priority` | Порядок обработки сайтов; меньше = раньше | 100 |
+| `priority` | Порядок обработки сайтов и tie-breaker выбора профиля; меньше = раньше | 100 |
 | `maxSites` | Лимит сайтов профиля за сектор; `0` = без лимита | 0 |
 | `sectorTypes` | Whitelist типов/тегов; пусто = везде | пусто |
 | `fallbackProfile` | Резервный профиль | пусто |
@@ -388,10 +400,12 @@ entry.weight * typeItem.weight
 
 ### 6.3. Приоритет и порядок XML
 
-- Профили проверяются **в порядке XML**.
-- Первый подходящий профиль побеждает.
-- `priority` используется позже, при сортировке сайтов для Lua.
-- Если два профиля матчат один и тот же тайл, ставь более специфичный выше в XML.
+- Сначала проверяется точное совпадение `tileset + usIndex`.
+- Затем выбирается лучший профиль среди совпадений `image` с учётом `frame` и `kind`.
+- Если точного тайла и `image` нет, используется резервный матч по `KINDS/KIND`.
+- Внутри одного этапа профиль выбирается по убыванию специфичности сектора, затем по специфичности селектора (`image` + `frame` + `kind`), затем по возрастанию `priority`.
+- При полном равенстве побеждает профиль, расположенный выше в XML.
+- `priority` также задаёт порядок обработки сайтов для Lua.
 
 ### 6.4. Селекторы
 
@@ -472,6 +486,8 @@ Hidden-placement запрещён для openable-контейнеров. Для
 | `RANDOM_ITEM class` | Случайный предмет из класса `RandomItem.xml` |
 | `TYPE id` | Ссылка на `<LOOT_TYPE>` |
 | `ITEM type="..."` | Альтернативная ссылка на `<LOOT_TYPE>` |
+
+C++ prefilter не передаёт в Lua прямые `ITEM`, которые не проходят `ItemIsLegal()`, имеют пустой класс, `defaultundroppable`, `IC_KEY` или являются `SWITCH`/`ACTION_ITEM`/`OWNERSHIP`. `RANDOM_ITEM` с `class="0"` или классом без валидных кандидатов также отбрасывается.
 
 Общие атрибуты записей:
 
@@ -606,7 +622,7 @@ local DEBUG_ONLY_SUBTYPES = {
 | `makeLootForProfile` | Выбирает пустоту, rolls, количество и fallback |
 | `choosePlacement` | Выбирает `open/hidden/surface/corpse` |
 | `buildSecurity` | Считает замок, ловушку и уровень |
-| `GenerateSectorLoot` | Главный цикл по сайтам |
+| `GenerateSectorLoot` | Главный цикл по сайтам; проверяет `maxSites` до выбора placement и пула |
 
 ---
 

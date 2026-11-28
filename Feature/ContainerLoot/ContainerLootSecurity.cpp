@@ -47,7 +47,7 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 		if (IsContainerSite(site))
 		{
 			CHAR8 message[192];
-			sprintf_s(message, "ContainerLootSecurity: no lock site=%d profile=%s grid=%d",
+			CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: no lock site=%d profile=%s grid=%d",
 				entry.site, entry.profile.c_str(), site.gridNo);
 			ContainerLoot::Trace(message);
 		}
@@ -57,17 +57,17 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 	if (!IsContainerSite(site))
 	{
 		CHAR8 message[192];
-		sprintf_s(message, "ContainerLootSecurity: skip non-container site=%d grid=%d kind=%d",
+		CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: skip non-container site=%d grid=%d kind=%d",
 			entry.site, site.gridNo, (INT32)site.kind);
 		ContainerLoot::Trace(message);
 		return FALSE;
 	}
 
-	// travnik: lock id 0 means "no lock" and must not create a fake locked door.
-	if (entry.lockId == 0 || entry.lockId > ContainerLootData::MAX_LOCK_ID)
+	// travnik: lock id 0 is a valid keyless lock; 255 means unopenable.
+	if (entry.lockId > ContainerLootData::MAX_LOCK_ID)
 	{
 		CHAR8 message[192];
-		sprintf_s(message, "ContainerLootSecurity: invalid lock id=%d site=%d grid=%d",
+		CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: invalid lock id=%d site=%d grid=%d",
 			(INT32)entry.lockId, entry.site, site.gridNo);
 		ContainerLoot::Trace(message);
 		return FALSE;
@@ -83,7 +83,7 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 			trapLevel < 1 || trapLevel > ContainerLootData::MAX_TRAP_LEVEL)
 		{
 			CHAR8 message[192];
-			sprintf_s(message, "ContainerLootSecurity: invalid trap id=%d level=%d site=%d grid=%d, trap disabled",
+			CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: invalid trap id=%d level=%d site=%d grid=%d, trap disabled",
 				(INT32)trapId, (INT32)trapLevel, entry.site, site.gridNo);
 			ContainerLoot::Trace(message);
 			hasTrap = FALSE;
@@ -99,7 +99,7 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 	if (existing && !IsGeneratedLock(sectorId, site.gridNo))
 	{
 		CHAR8 message[192];
-		sprintf_s(message, "ContainerLootSecurity: existing non-generated lock at grid=%d, skip",
+		CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: existing non-generated lock at grid=%d, skip",
 			site.gridNo);
 		ContainerLoot::Trace(message);
 		return FALSE;
@@ -129,7 +129,7 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 	if (!FindDoorInfoAtGridNo(site.gridNo))
 	{
 		CHAR8 message[192];
-		sprintf_s(message, "ContainerLootSecurity: failed to add lock at grid=%d", site.gridNo);
+		CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: failed to add lock at grid=%d", site.gridNo);
 		ContainerLoot::Trace(message);
 		return FALSE;
 	}
@@ -137,7 +137,7 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 	sGeneratedLocks[sectorId].insert(site.gridNo);
 
 	CHAR8 message[256];
-	sprintf_s(message, "ContainerLootSecurity: applied grid=%d profile=%s lock=%d trap=%d level=%d",
+	CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: applied grid=%d profile=%s lock=%d trap=%d level=%d",
 		site.gridNo, entry.profile.c_str(), (INT32)door.ubLockID,
 		(INT32)door.ubTrapID, (INT32)door.ubTrapLevel);
 	ContainerLoot::Trace(message);
@@ -159,7 +159,7 @@ void ContainerLootSecurity::ClearGeneratedForSector(INT16 sSectorX, INT16 sSecto
 	}
 
 	CHAR8 message[192];
-	sprintf_s(message, "ContainerLootSecurity: cleared generated locks sector=%d count=%d",
+	CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: cleared generated locks sector=%d count=%d",
 		sectorId, (INT32)it->second.size());
 	ContainerLoot::Trace(message);
 

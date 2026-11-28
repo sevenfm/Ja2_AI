@@ -802,7 +802,7 @@ void LoadGameExternalOptions()
 	//Kaiden: Setting Ja2_Options.ini file to be read
 	CIniReader iniReader(GAME_EXTERNAL_OPTIONS_FILE);
 
-	// travnik: ????? ????? ?????? ContainerLoot
+	// travnik: глобальные настройки ContainerLoot
 	gGameExternalOptions.iContainerLootMaxSpawns = iniReader.ReadInteger("Tactical container loot", "MAX_SPAWNS_PER_SECTOR", 400, 1, 4096);
 	gGameExternalOptions.fContainerLootProgressWeight = iniReader.ReadFloat("Tactical container loot", "LOOT_PROGRESS_WEIGHT", 1.0f, 0.0f, 10.0f);
 	gGameExternalOptions.fContainerLootSectorCoolnessWeight = iniReader.ReadFloat("Tactical container loot", "LOOT_SECTOR_COOLNESS_WEIGHT", 1.0f, 0.0f, 10.0f);

@@ -1049,6 +1049,22 @@ BOOLEAN CPostalService::IsSectorAShipmentSector(UINT8 ubMapX, UINT8 ubMapY, UINT
 	return isShipmentSector;
 }
 
+BOOLEAN CPostalService::IsShipmentDestinationGrid(UINT8 ubMapX, UINT8 ubMapY, UINT8 ubMapZ, UINT32 sGridNo)
+{
+	for (DestinationList::const_iterator dli = _Destinations.begin(); dli != _Destinations.end(); ++dli)
+	{
+		if (dli->ubMapX == ubMapX &&
+			dli->ubMapY == ubMapY &&
+			dli->ubMapZ == ubMapZ &&
+			dli->sGridNo == sGridNo)
+		{
+			return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
 UINT16 CPostalService::GetShipmentCount(SHIPMENT_STATUS TargetedShipmentStatus)
 {
 	if(_Shipments.empty())

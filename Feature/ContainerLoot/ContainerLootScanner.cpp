@@ -8,6 +8,8 @@
 #include "structure.h"
 #include "Handle Items.h"
 #include "GameSettings.h"
+#include "PostalService.h"
+#include "PATHAI.H"
 #include "Quests.h"
 #include "strategicmap.h"
 #include "Map Information.h"
@@ -24,6 +26,8 @@
 #include <set>
 #include <vector>
 #include <windows.h>
+
+extern CPostalService gPostalService;
 
 // travnik: аудит пишет CSV только в debug-сборке. В release весь блок
 // вырезается препроцессором, чтобы не создавать файлы в игре.
@@ -74,7 +78,7 @@ static void DumpStructureLine(
 void ContainerLootScanner::DumpSectorAudit(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 {
 	CHAR8 sectorKey[16];
-	sprintf_s(sectorKey, "%c%d", (CHAR8)(sSectorY + 'A' - 1), sSectorX);
+	CONTAINER_LOOT_TRACE_FORMAT(sectorKey, "%c%d", (CHAR8)(sSectorY + 'A' - 1), sSectorX);
 	(void)bSectorZ;
 
 	INT32 scanned = 0;
@@ -127,7 +131,7 @@ void ContainerLootScanner::DumpSectorAudit(INT16 sSectorX, INT16 sSectorY, INT8 
 		csv.close();
 
 	CHAR8 message[192];
-	sprintf_s(message, "DumpSectorAudit: %s scanned=%d openable=%d vehicles=%d trees=%d generic=%d pools=%d",
+	CONTAINER_LOOT_TRACE_FORMAT(message, "DumpSectorAudit: %s scanned=%d openable=%d vehicles=%d trees=%d generic=%d pools=%d",
 		sectorKey, scanned, openable, vehicles, trees, generic, pools);
 	ContainerLoot::Trace(message);
 }
@@ -204,6 +208,15 @@ namespace
 			return TRUE;
 		}
 
+		// travnik: all Bobby Ray delivery crates, including Meduna N3, are defined by
+		// ShippingDestinations.xml. Check sGridNo together with its sector.
+		if (gridNo >= 0 &&
+			gPostalService.IsShipmentDestinationGrid(
+				(UINT8)sectorX, (UINT8)sectorY, (UINT8)sectorZ, (UINT32)gridNo))
+		{
+			return TRUE;
+		}
+
 		return FALSE;
 	}
 
@@ -211,6 +224,15 @@ namespace
 	BOOLEAN IsLootTilePassable(INT32 gridNo)
 	{
 		if (gridNo < 0 || gridNo >= WORLD_MAX)
+			return FALSE;
+
+		const UINT8 terrain = gpWorldLevelData[gridNo].ubTerrainID;
+		if (terrain >= NUM_TERRAIN_TYPES || TERRAIN_IS_DEEP_WATER(terrain))
+			return FALSE;
+
+		// travnik: terrain movement cost also covers impassable landscape
+		// (cave walls, off-map, blocked tiles) outside the structure list.
+		if (gTileTypeMovementCost[terrain] >= TRAVELCOST_BLOCKED)
 			return FALSE;
 
 		STRUCTURE* pStructure = FindStructure(gridNo, STRUCTURE_BLOCKSMOVES);
@@ -371,6 +393,17 @@ namespace
 		return FALSE;
 	}
 
+	BOOLEAN ProfileHasPlacement(const ContainerLootData::LootProfile& profile, UINT8 placement)
+	{
+		for (size_t i = 0; i < profile.placements.size(); ++i)
+		{
+			if (profile.placements[i].type == placement && profile.placements[i].weight > 0)
+				return TRUE;
+		}
+
+		return FALSE;
+	}
+
 	UINT32 MakeSiteRandomKey(INT16 sectorX, INT16 sectorY, INT8 sectorZ,
 		INT32 gridNo, const std::string& profile, UINT32 campaignSeed)
 	{
@@ -443,6 +476,11 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 				continue;
 
 			const UINT32 flags = s->fFlags;
+
+			// travnik: excluded structures must not be classified as hidden sites.
+			if (IsExcludedStructure(flags))
+				continue;
+
 			const UINT16 usIndex = pNode->usIndex;
 			const UINT8 tileset = (UINT8)giCurrentTilesetID;
 			const std::string image = GetTileImageName(usIndex);
@@ -502,7 +540,15 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 					continue;
 				}
 
-				const BOOLEAN canOpen = (flags & STRUCTURE_OPENABLE) ? TRUE : FALSE;
+				// travnik: a hidden-only profile keeps the stash hidden even when the
+				// structure also has STRUCTURE_OPENABLE (for example alcohol_cache tiles).
+				const BOOLEAN profileWantsHidden =
+					ProfileHasPlacement(*profile, ContainerLootData::PLACEMENT_HIDDEN);
+				const BOOLEAN profileWantsOpen =
+					ProfileHasPlacement(*profile, ContainerLootData::PLACEMENT_OPEN);
+				const BOOLEAN canOpen = ((flags & STRUCTURE_OPENABLE) &&
+					!(profileWantsHidden && !profileWantsOpen)) ? TRUE : FALSE;
+
 				site.kind = canOpen ? ContainerLootData::KIND_CONTAINER : ContainerLootData::KIND_PROP;
 				site.canOpen = canOpen;
 				// travnik: hidden loot is only for non-openable stashes, never for openable containers.
@@ -513,7 +559,7 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 				if (hiddenContainers <= 20)
 				{
 					CHAR8 hiddenTrace[160];
-					sprintf_s(hiddenTrace, "CollectSites: hidden container tile=%d:%d subtype=%s profile=%s",
+					CONTAINER_LOOT_TRACE_FORMAT(hiddenTrace, "CollectSites: hidden container tile=%d:%d subtype=%s profile=%s",
 						(INT32)site.tileset, (INT32)usIndex, site.subtype.c_str(), site.profile.c_str());
 					ContainerLoot::Trace(hiddenTrace);
 				}
@@ -523,6 +569,12 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 
 			if (flags & STRUCTURE_VEHICLE)
 			{
+				if (!HasAccessibleTileForStructure(s))
+				{
+					++hiddenNoAccessSkipped;
+					continue;
+				}
+
 				site.kind = ContainerLootData::KIND_VEHICLE;
 				site.canHide = TRUE;
 				++vehicles;
@@ -532,6 +584,12 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 
 			if (flags & STRUCTURE_TREE)
 			{
+				if (!HasAccessibleTileForStructure(s))
+				{
+					++hiddenNoAccessSkipped;
+					continue;
+				}
+
 				site.kind = ContainerLootData::KIND_NATURE;
 				site.canHide = TRUE;
 				++nature;
@@ -539,7 +597,7 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 				continue;
 			}
 
-			if ((flags & STRUCTURE_OPENABLE) && !IsExcludedStructure(flags))
+			if (flags & STRUCTURE_OPENABLE)
 			{
 				// travnik: открытые контейнеры не участвуют в генерации.
 				if (flags & STRUCTURE_OPEN)
@@ -559,8 +617,11 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 
 			if (flags & STRUCTURE_GENERIC)
 			{
-				if (IsExcludedStructure(flags))
+				if (!HasAccessibleTileForStructure(s))
+				{
+					++hiddenNoAccessSkipped;
 					continue;
+				}
 
 				site.kind = ContainerLootData::KIND_PROP;
 				site.canHide = TRUE;
@@ -580,7 +641,7 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 	}
 
 	CHAR8 message[320];
-	sprintf_s(message, "CollectSites: total=%d containers=%d vehicles=%d surfaces=%d nature=%d props=%d hidden=%d hiddenNoAccessSkipped=%d nonEmptySkipped=%d openSkipped=%d",
+	CONTAINER_LOOT_TRACE_FORMAT(message, "CollectSites: total=%d containers=%d vehicles=%d surfaces=%d nature=%d props=%d hidden=%d hiddenNoAccessSkipped=%d nonEmptySkipped=%d openSkipped=%d",
 		(INT32)ctx.sites.size(), containers, vehicles, surfaces, nature, props, hiddenContainers,
 		hiddenNoAccessSkipped, nonEmptySkipped, openContainersSkipped);
 	ContainerLoot::Trace(message);
@@ -991,7 +1052,7 @@ namespace
 
 			const char* folder = IsContactSheetOpen(entry) ? "open" : "hidden";
 			CHAR8 path[256];
-			sprintf_s(path, "ContainerLoot_contact_sheets\\%s\\%d_%d.bmp",
+			_snprintf_s(path, sizeof(path), _TRUNCATE, "ContainerLoot_contact_sheets\\%s\\%d_%d.bmp",
 				folder, (INT32)tileset, (INT32)usIndex);
 
 			WriteContactBmp(path, hVObject, subIndex);
@@ -1050,7 +1111,7 @@ namespace
 				const UINT16 usIndex = (UINT16)(key & 0xFFFF);
 
 				CHAR8 imagePath[256];
-				sprintf_s(imagePath, "%s/%d_%d.bmp", folder, (INT32)tileset, (INT32)usIndex);
+				_snprintf_s(imagePath, sizeof(imagePath), _TRUNCATE, "%s/%d_%d.bmp", folder, (INT32)tileset, (INT32)usIndex);
 
 				html << "<figure><img src=\"" << imagePath << "\">"
 					<< "<figcaption><b>" << (INT32)tileset << ":" << (INT32)usIndex << "</b><br>"
@@ -1085,7 +1146,7 @@ namespace
 		if (!LoadWorld((STR8)filename))
 		{
 			CHAR8 message[256];
-			sprintf_s(message, "ScanAllMaps: cannot load %s", filename);
+			CONTAINER_LOOT_TRACE_FORMAT(message, "ScanAllMaps: cannot load %s", filename);
 			ContainerLoot::Trace(message);
 			return;
 		}
@@ -1317,7 +1378,7 @@ namespace
 		}
 
 		CHAR8 message[256];
-		sprintf_s(message, "Coverage: assigned=%d generic=%d skip=%d missing=%d",
+		CONTAINER_LOOT_TRACE_FORMAT(message, "Coverage: assigned=%d generic=%d skip=%d missing=%d",
 			assigned, generic, skipped, missing);
 		ContainerLoot::Trace(message);
 	}
@@ -1397,7 +1458,7 @@ void ContainerLootScanner::ScanAllMaps()
 #endif
 
 	CHAR8 message[256];
-	sprintf_s(message, "ScanAllMaps: maps=%d catalog=%d contact=%d",
+	CONTAINER_LOOT_TRACE_FORMAT(message, "ScanAllMaps: maps=%d catalog=%d contact=%d",
 		mapsScanned, (INT32)catalog.size(), (INT32)contactGenerated.size());
 	ContainerLoot::Trace(message);
 }

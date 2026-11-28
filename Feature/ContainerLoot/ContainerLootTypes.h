@@ -190,8 +190,8 @@ namespace ContainerLootData
 		std::vector<UINT8> kinds;		// travnik: KIND_CONTAINER/KIND_NATURE/KIND_VEHICLE
 		std::vector<LootPlacementDef> placements;
 		std::vector<LootItemDef> items;
-		INT32	priority;		// travnik: ??????? ????????? ??????? (?????? ? ??????)
-		INT32	maxSites;		// travnik: ???????? ??????? ???????????? ?????? ?? ?????? (0 = ??? ??????)
+		INT32	priority;		// travnik: приоритет профиля (больше — важнее)
+		INT32	maxSites;		// travnik: максимум сайтов профиля на сектор (0 = без лимита)
 		UINT8	emptyChance;
 		UINT8	minRolls;
 		UINT8	maxRolls;
@@ -229,14 +229,14 @@ namespace ContainerLootData
 		BOOLEAN		canSurface;		// travnik: можно положить на поверхность
 		BOOLEAN		canCorpse;		// travnik: можно создать труп
 		std::string	subtype;		// travnik: barrel/tree/wreck/... (может быть пустым)
-		std::string	profile;		// travnik: id ??????? ?? EnvironmentLoot.xml
-		INT32		priority;		// travnik: ????????? ?? XML-???????
-		INT32		maxSites;		// travnik: ????? ???????? ?????? ?? XML-???????
-		UINT32		randomKey;		// travnik: ????????????????? ???? ?????????????
+		std::string	profile;		// travnik: id профиля из EnvironmentLoot.xml
+		INT32		priority;		// travnik: приоритет из XML-профиля
+		INT32		maxSites;		// travnik: лимит сайтов из XML-профиля
+		UINT32		randomKey;		// travnik: детерминированный ключ сортировки
 	};
 
 	// travnik: план, который возвращает Lua. C++ только валидирует и применяет.
-	// travnik: ?????? ??????? ?????? ??? C++ ? Lua: priority, randomKey, site id.
+	// travnik: порядок сайтов для C++ и Lua: priority, randomKey, site id.
 	inline BOOLEAN SiteSortLess(const Site& left, const Site& right)
 	{
 		if (left.priority != right.priority)
@@ -340,7 +340,7 @@ namespace ContainerLootData
 	const UINT32 MAX_MONEY = 10000;
 	const INT32 DEFAULT_PROFILE_PRIORITY = 100;
 	const INT32 DEFAULT_PROFILE_MAX_SITES = 0;
-	// travnik: ????? ????? ???????????? ???????? ?? ??????.
+	// travnik: общий предохранитель числа спавнов на сектор.
 	const INT32 DEFAULT_MAX_SPAWNS_PER_SECTOR = 400;
 
 	// travnik: временный общий выключатель фичи для контрольной сборки.
@@ -352,6 +352,13 @@ namespace ContainerLootData
 	#define CONTAINER_LOOT_AUDIT_ENABLED TRUE
 #else
 	#define CONTAINER_LOOT_AUDIT_ENABLED FALSE
+#endif
+
+	// travnik: diagnostic formatting is compiled out with the audit log.
+#if CONTAINER_LOOT_AUDIT_ENABLED
+	#define CONTAINER_LOOT_TRACE_FORMAT(buffer, ...) _snprintf_s(buffer, sizeof(buffer), _TRUNCATE, __VA_ARGS__)
+#else
+	#define CONTAINER_LOOT_TRACE_FORMAT(buffer, ...) ((void)0)
 #endif
 
 	// travnik: debug-разрешение генерировать лут в уже посещённых секторах.

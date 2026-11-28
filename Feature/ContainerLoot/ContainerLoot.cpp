@@ -139,7 +139,7 @@ void ContainerLoot::ScanAllMapsOnce()
 void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 {
 	CHAR8 trace[256];
-	sprintf_s(trace, "ProcessSector: enter %c%d z=%d enabled=%d audit=%d allowVisited=%d forceRegen=%d seed=%u",
+	CONTAINER_LOOT_TRACE_FORMAT(trace, "ProcessSector: enter %c%d z=%d enabled=%d audit=%d allowVisited=%d forceRegen=%d seed=%u",
 		(CHAR8)(sSectorY + 'A' - 1), sSectorX, bSectorZ,
 		(int)CONTAINER_LOOT_ENABLED, (int)CONTAINER_LOOT_AUDIT_ENABLED,
 		(int)CONTAINER_LOOT_ALLOW_VISITED_SECTORS, (int)CONTAINER_LOOT_FORCE_REGENERATE,
@@ -227,7 +227,7 @@ void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 	ContainerLootData::Context ctx;
 	ContainerLootSectorContext::Resolve(sSectorX, sSectorY, bSectorZ, ctx);
 
-	sprintf_s(trace, "ProcessSector: context type=%s tags=%d progress=%d/%d coolness=%d difficulty=%d threat=%d wealth=%d traffic=%d enemy=%d day=%d",
+	CONTAINER_LOOT_TRACE_FORMAT(trace, "ProcessSector: context type=%s tags=%d progress=%d/%d coolness=%d difficulty=%d threat=%d wealth=%d traffic=%d enemy=%d day=%d",
 		ctx.sectorType.c_str(), (INT32)ctx.sectorTags.size(), (INT32)ctx.progress, (INT32)ctx.currentProgress,
 		(INT32)ctx.sectorCoolness, (INT32)ctx.difficulty, (INT32)ctx.threat, (INT32)ctx.wealth,
 		(INT32)ctx.traffic, ctx.enemyControlled ? 1 : 0, (INT32)ctx.worldDay);
@@ -258,7 +258,7 @@ void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 		spawnOk = ContainerLootSpawner::Apply(ctx, plan);
 	}
 
-	sprintf_s(trace, "ProcessSector: sites=%d open=%d hidden=%d plan=%d lua=%d spawn=%d",
+	CONTAINER_LOOT_TRACE_FORMAT(trace, "ProcessSector: sites=%d open=%d hidden=%d plan=%d lua=%d spawn=%d",
 		(INT32)ctx.sites.size(), openSites, hiddenSites,
 		(INT32)plan.size(), luaOk ? 1 : 0, spawnOk ? 1 : 0);
 	Trace(trace);
@@ -301,7 +301,7 @@ BOOLEAN ContainerLoot::OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, 
 		grids[2] = pBase->sGridNo;
 
 	// travnik: the structure's cube offset is authoritative for its item pool level.
-	const UINT8 ubLevel = (pStructure->sCubeOffset == STRUCTURE_ON_ROOF) ? 1 : 0;
+	const UINT8 ubLevel = (pStructure->sCubeOffset >= STRUCTURE_ON_ROOF) ? 1 : 0;
 	UINT8 levels[1] = { ubLevel };
 
 	std::set<INT32> visited;
@@ -332,17 +332,23 @@ BOOLEAN ContainerLoot::OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, 
 					continue;
 
 				WORLDITEM& worldItem = gWorldItems[p->iItemIndex];
+
+				// travnik: reveal only items spawned by ContainerLoot. Map-authored
+				// container items keep their original WORLD_ITEM_DONTRENDER state.
+				if (!(worldItem.usFlags & WORLD_ITEM_CONTAINER_LOOT) &&
+					!(p->usFlags & WORLD_ITEM_CONTAINER_LOOT))
+					continue;
+
 				if (worldItem.bVisible != VISIBLE)
 					continue;
 
-				// travnik: снимаем флаг, из-за которого открытый лут не рисуется.
 				worldItem.usFlags &= ~WORLD_ITEM_DONTRENDER;
 				p->usFlags &= ~WORLD_ITEM_DONTRENDER;
 				++revealed;
 			}
 
 			CHAR8 trace[192];
-			sprintf_s(trace, "OnContainerOpening: grid=%d level=%d changed=%d revealed=%d",
+			CONTAINER_LOOT_TRACE_FORMAT(trace, "OnContainerOpening: grid=%d level=%d changed=%d revealed=%d",
 				grids[gridIndex], (INT32)levels[levelIndex], changed ? 1 : 0, revealed);
 			Trace(trace);
 		}

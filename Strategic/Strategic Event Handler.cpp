@@ -38,12 +38,7 @@ class OBJECTTYPE;
 class SOLDIERTYPE;
 
 
-#define		MEDUNA_ITEM_DROP_OFF_GRIDNO			10959
-#define		MEDUNA_ITEM_DROP_OFF_SECTOR_X		3
-#define		MEDUNA_ITEM_DROP_OFF_SECTOR_Y		14
-#define		MEDUNA_ITEM_DROP_OFF_SECTOR_Z		0
-
-
+// travnik: Meduna drop-off coordinates come from TableData/Map/ShippingDestinations.xml.
 extern INT32 gsRobotGridNo;
 
 UINT32 guiPabloExtraDaysBribed = 0;
@@ -56,7 +51,7 @@ extern INT8 NumMercsNear( UINT8 ubProfileID, UINT8 ubMaxDist );
 //void DropOffItemsInMeduna( UINT8 ubOrderNum );
 
 /*
-// WANNE: Dieser Code wird nicht mehr ausgeführt. Es gibt jetzt das PostalService.cpp::DeliverShipment()
+// WANNE: Dieser Code wird nicht mehr ausgef?hrt. Es gibt jetzt das PostalService.cpp::DeliverShipment()
 // In der Methode DeliverShipment() fehlt eine ganze Menge (PABLO Quests, ...)
 void BobbyRayPurchaseEventCallback( UINT8 ubOrderID )
 {

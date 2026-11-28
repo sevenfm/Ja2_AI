@@ -12,7 +12,7 @@
 			lockId="0">
 			<TRAP_TYPES></TRAP_TYPES>
 		</SECURITY_PROFILE>
-		<SECURITY_PROFILE id="base_value" lockChanceMin="20" lockChanceMax="30" trapChanceMin="30" trapChanceMax="40" lockChanceCap="60" trapChanceCap="80" lockProgressWeight="0.10" lockCoolnessWeight="0.10" trapProgressWeight="0.10" trapCoolnessWeight="0.10" trapLevelMin="1" trapLevelMax="4" trapLevelProgressWeight="0.02" trapLevelCoolnessWeight="1.0" lockId="1">
+		<SECURITY_PROFILE id="base_value" lockChanceMin="20" lockChanceMax="30" trapChanceMin="30" trapChanceMax="40" lockChanceCap="60" trapChanceCap="80" lockProgressWeight="0.10" lockCoolnessWeight="10.0" trapProgressWeight="0.10" trapCoolnessWeight="10.0" trapLevelMin="1" trapLevelMax="4" trapLevelProgressWeight="0.02" trapLevelCoolnessWeight="2.0" lockId="0">
 			<TRAP_TYPES>
 				<TRAP_TYPE id="EXPLOSION" weight="60" />
 				<TRAP_TYPE id="ELECTRIC" weight="40" />
@@ -22,10 +22,10 @@
 			lockChanceMin="30" lockChanceMax="45"
 			trapChanceMin="40" trapChanceMax="55"
 			lockChanceCap="70" trapChanceCap="85"
-			lockProgressWeight="0.10" lockCoolnessWeight="0.10"
-			trapProgressWeight="0.10" trapCoolnessWeight="0.10"
+			lockProgressWeight="0.10" lockCoolnessWeight="10.0"
+			trapProgressWeight="0.10" trapCoolnessWeight="10.0"
 			trapLevelMin="3" trapLevelMax="6"
-			trapLevelProgressWeight="0.02" trapLevelCoolnessWeight="1.0"
+			trapLevelProgressWeight="0.02" trapLevelCoolnessWeight="2.0"
 			lockId="1">
 			<TRAP_TYPES>
 				<TRAP_TYPE id="EXPLOSION" weight="40" />
@@ -539,6 +539,7 @@
 			<ITEM id="306" weight="100" min="1" max="1" minTier="6" />
 			<ITEM id="1542" weight="150" min="1" max="1" statusMin="100" statusMax="100" minTier="2" />
 			<TYPE weight="50" id="attachment" />
+			<ITEM id="141" weight="50" min="1" max="1" statusMin="90" statusMax="100" minTier="2" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
 	<LOOT_PROFILE id="wooden_crate_mine" name="Wooden Crate mine" priority="30" maxSites="0" coolnessBonus="0" security="base_value" sectorTypes="mine,underground">

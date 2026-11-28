@@ -1097,8 +1097,8 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 		}
 		else
 		{
-			// travnik: ����� ������ ��-������� openable-��������� �������������
-			// ���������� ���, ����� ��� �� ������� � HIDDEN_IN_OBJECT.
+			// travnik: перед сменой структуры openable-контейнера вызываем hook,
+			// travnik: чтобы сгенерированный лут не остался в HIDDEN_IN_OBJECT.
 			ContainerLoot::OnContainerOpening( pSoldier, sGridNo, pStructure );
 			HandleStructChangeFromGridNo( pSoldier, sGridNo );
 		}

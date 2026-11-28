@@ -215,7 +215,7 @@ Security-блоки описывают замки и ловушки контей
 
 ```xml
 <CONTAINER_SECURITY>
-    <SECURITY_PROFILE id="base_value" lockChanceMin="20" lockId="1" ... />
+    <SECURITY_PROFILE id="base_value" lockChanceMin="20" lockId="0" ... />
 </CONTAINER_SECURITY>
 
 <SECTOR_SECURITY>

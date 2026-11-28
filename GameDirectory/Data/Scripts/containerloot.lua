@@ -134,7 +134,7 @@ local function buildSecurity(site, profile, ctx)
     end
 
     local lockId = security.lockId or 0
-    if lockId < 1 or lockId > MAX_LOCK_ID then
+    if lockId < 0 or lockId > MAX_LOCK_ID then
         return result
     end
 
@@ -378,8 +378,28 @@ local function buildPool(profile, ctx, tier, maxCoolness, placement, lootTypes)
     return pool
 end
 
-local function makeLootForProfile(profile, ctx, tier, placement, lootTypes, profiles, depth, site)
+local function profileAtCap(profile, spawnedByProfile, site)
+    if not profile or not spawnedByProfile then
+        return false
+    end
+
+    local maxSites = profile.maxSites
+    if maxSites == nil then
+        maxSites = site and site.maxSites or 0
+    end
+
+    local spawned = spawnedByProfile[profile.id] or 0
+    return maxSites > 0 and spawned >= maxSites
+end
+
+local function makeLootForProfile(profile, ctx, tier, placement, lootTypes, profiles, depth, site,
+    spawnedByProfile)
     if not profile or depth > 4 then
+        return {}, 0, profile, placement
+    end
+
+    -- travnik: проверяем лимит до построения пула и любых random rolls.
+    if profileAtCap(profile, spawnedByProfile) then
         return {}, 0, profile, placement
     end
 
@@ -389,16 +409,22 @@ local function makeLootForProfile(profile, ctx, tier, placement, lootTypes, prof
     if #pool == 0 and profile.fallbackProfile and profile.fallbackProfile ~= "" then
         local fallback = profiles[profile.fallbackProfile]
         if fallback and fallback.id ~= profile.id and
+           not profileAtCap(fallback, spawnedByProfile) and
            profileTierAllowed(fallback, tier) and isSectorAllowed(fallback.sectorTypes, ctx) then
             local fallbackPlacement = choosePlacement(site, fallback)
             if fallbackPlacement then
                 local items, money, usedProfile, usedPlacement = makeLootForProfile(fallback, ctx, tier,
-                    fallbackPlacement, lootTypes, profiles, depth + 1, site)
+                    fallbackPlacement, lootTypes, profiles, depth + 1, site, spawnedByProfile)
                 if #items > 0 or money > 0 then
                     return items, money, usedProfile, usedPlacement
                 end
             end
         end
+    end
+
+    -- travnik: пустой пул не должен расходовать RNG на EMPTY_CHANCE/ROLLS.
+    if #pool == 0 then
+        return {}, 0, profile, placement
     end
 
     local items = {}
@@ -511,11 +537,11 @@ function GenerateSectorLoot(ctx)
         if profileId and profileId ~= "" and isDebugAllowed(profileId) then
             local profile = selectProfile(profiles[profileId], profiles, ctx, tier, 0)
 
-            if profile then
+            if profile and not profileAtCap(profile, spawnedByProfile, site) then
                 local placement = choosePlacement(site, profile)
                 if placement then
                     local items, money, usedProfile, usedPlacement = makeLootForProfile(profile, ctx, tier,
-                        placement, lootTypes, profiles, 0, site)
+                        placement, lootTypes, profiles, 0, site, spawnedByProfile)
 
                     if #items > 0 or money > 0 then
                         local maxSites = usedProfile.maxSites or site.maxSites or 0
