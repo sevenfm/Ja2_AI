@@ -29,8 +29,8 @@
 
 extern CPostalService gPostalService;
 
-// travnik: аудит пишет CSV только в debug-сборке. В release весь блок
-// вырезается препроцессором, чтобы не создавать файлы в игре.
+// travnik: аудит пишет CSV только при CONTAINER_LOOT_AUDIT_ENABLED.
+// По умолчанию блок вырезан в обеих сборках, чтобы не создавать файлы в игре.
 #if CONTAINER_LOOT_AUDIT_ENABLED
 
 // travnik: одна строка каталога структур/объектов для последующего маппинга

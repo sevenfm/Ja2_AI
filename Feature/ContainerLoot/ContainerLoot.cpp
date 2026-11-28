@@ -51,7 +51,7 @@ namespace
 }
 
 // travnik: временный диагностический лог. Пишется в рабочую директорию игры
-// только в debug-сборке; в release Trace ничего не делает.
+// только при CONTAINER_LOOT_AUDIT_ENABLED; по умолчанию выключен в обеих сборках.
 void ContainerLoot::Trace(const char* message)
 {
 #if CONTAINER_LOOT_AUDIT_ENABLED

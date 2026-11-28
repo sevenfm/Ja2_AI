@@ -279,7 +279,7 @@ LOOT_EMPTY_CHANCE_SCALE = 1.0
 ## 12. Debug
 
 - XML кэшируется статически; после правок нужен перезапуск игры.
-- Лог в Debug-сборке: `ContainerLoot_debug.log`; файл открыт один раз за процесс, `FlushTrace()` вызывается в конце `ProcessSector()` и `Reset()`.
+- Лог при `CONTAINER_LOOT_AUDIT_ENABLED = TRUE`: `ContainerLoot_debug.log`; по умолчанию выключен и в Debug, и в Release. Файл открыт один раз за процесс, `FlushTrace()` вызывается в конце `ProcessSector()` и `Reset()`.
 - Lua debug-фильтр: `DEBUG_FILTER_ENABLED` в `containerloot.lua`.
 - `CONTAINER_LOOT_DEBUG_VISIBLE_HIDDEN` показывает скрытый лут.
 

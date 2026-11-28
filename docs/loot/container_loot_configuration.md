@@ -766,8 +766,8 @@ Get-FileHash 'GameDirectory\Data\Scripts\containerloot.lua',
 ### 10.4. Игра
 
 1. Перезапустить игру.
-2. Войти в новый сектор или сбросить флаг в Debug.
-3. Проверить `ContainerLoot_debug.log`.
+2. Войти в новый сектор. При необходимости включить `CONTAINER_LOOT_ALLOW_VISITED_SECTORS`/`CONTAINER_LOOT_FORCE_REGENERATE` вручную.
+3. Для диагностики включить `CONTAINER_LOOT_AUDIT_ENABLED = TRUE` и проверить `ContainerLoot_debug.log`.
 4. Проверить фактическое поведение в игре.
 
 ---

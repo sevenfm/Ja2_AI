@@ -347,10 +347,8 @@ namespace ContainerLootData
 	// FALSE — hook и ProcessSector полностью отключены.
 	#define CONTAINER_LOOT_ENABLED TRUE
 
-	// travnik: на этапе 0-1 включён аудит карты; в release он отключён.
-#ifdef _DEBUG
-	#define CONTAINER_LOOT_AUDIT_ENABLED TRUE
-#else
+	// travnik: audit logging is opt-in and disabled in both Debug and Release by default.
+#ifndef CONTAINER_LOOT_AUDIT_ENABLED
 	#define CONTAINER_LOOT_AUDIT_ENABLED FALSE
 #endif
 
@@ -361,19 +359,15 @@ namespace ContainerLootData
 	#define CONTAINER_LOOT_TRACE_FORMAT(buffer, ...) ((void)0)
 #endif
 
-	// travnik: debug-разрешение генерировать лут в уже посещённых секторах.
-	// TRUE — можно тестировать на старых сейвах; FALSE — обычное поведение.
-#ifdef _DEBUG
-	#define CONTAINER_LOOT_ALLOW_VISITED_SECTORS TRUE
-#else
+	// travnik: debug-only permission to generate loot in visited sectors.
+	// Disabled by default so Debug and Release use the same gameplay rules.
+#ifndef CONTAINER_LOOT_ALLOW_VISITED_SECTORS
 	#define CONTAINER_LOOT_ALLOW_VISITED_SECTORS FALSE
 #endif
 
-	// travnik: одноразовый сброс SF_CONTAINER_LOOT_GENERATED для каждого сектора
-	// в рамках текущего запуска игры. Нужен только для повторного теста лута.
-#ifdef _DEBUG
-	#define CONTAINER_LOOT_FORCE_REGENERATE TRUE
-#else
+	// travnik: debug-only reset of SF_CONTAINER_LOOT_GENERATED for each sector.
+	// Disabled by default so Debug and Release use the same gameplay rules.
+#ifndef CONTAINER_LOOT_FORCE_REGENERATE
 	#define CONTAINER_LOOT_FORCE_REGENERATE FALSE
 #endif
 
@@ -381,16 +375,22 @@ namespace ContainerLootData
 	// При первом входе в новый мир один раз сканирует все карты и пишет
 	// ContainerLoot_allmaps.csv + ContainerLoot_catalog_template.csv.
 	// После успешного сканирования выключаем, чтобы не тратить время.
-#define CONTAINER_LOOT_SCAN_ALL_MAPS FALSE
+#ifndef CONTAINER_LOOT_SCAN_ALL_MAPS
+	#define CONTAINER_LOOT_SCAN_ALL_MAPS FALSE
+#endif
 
 	// travnik: вместе со сканированием карт выгружает кадры STI в BMP
 	// и собирает ContainerLoot_contact_sheets/index.html.
-#define CONTAINER_LOOT_GENERATE_CONTACT_SHEETS FALSE
+#ifndef CONTAINER_LOOT_GENERATE_CONTACT_SHEETS
+	#define CONTAINER_LOOT_GENERATE_CONTACT_SHEETS FALSE
+#endif
 
 	// travnik: debug — временно показывать скрытый лут как обычный видимый.
 	// Нужно, чтобы проверить, в какой клетке реально оказался предмет.
 	// Для нормальной игры поставить FALSE.
-#define CONTAINER_LOOT_DEBUG_VISIBLE_HIDDEN FALSE
+#ifndef CONTAINER_LOOT_DEBUG_VISIBLE_HIDDEN
+	#define CONTAINER_LOOT_DEBUG_VISIBLE_HIDDEN FALSE
+#endif
 }
 
 #endif

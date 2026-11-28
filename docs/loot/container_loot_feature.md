@@ -127,8 +127,7 @@ if (!(gTacticalStatus.uiFlags & LOADING_SAVED_GAME))
 - включён редактор (`gfEditMode`);
 - включён мультиплеер (`is_networked`);
 - активен `meanwhile`;
-- в Release уже установлен `SF_CONTAINER_LOOT_GENERATED`;
-- в Debug уже установлен `SF_CONTAINER_LOOT_GENERATED`, кроме первого входа в сектор после запуска процесса.
+- уже установлен `SF_CONTAINER_LOOT_GENERATED`; Debug и Release ведут себя одинаково.
 
 ### 6.3. Флаг сектора
 
@@ -518,7 +517,7 @@ struct DOOR
 - Предметы и деньги попадают в temp-файл сектора и обычное сохранение.
 - `DoorTable` уже сохраняется движком, поэтому замки и ловушки контейнеров сохраняются без отдельной сериализации.
 - При повторном входе в сектор генерация не повторяется.
-- В Debug `CONTAINER_LOOT_ALLOW_VISITED_SECTORS = TRUE` и `CONTAINER_LOOT_FORCE_REGENERATE = TRUE`, поэтому можно попробовать повторную генерацию пустых контейнеров, но уже созданные предметы не удаляются.
+- В Debug и Release `CONTAINER_LOOT_ALLOW_VISITED_SECTORS = FALSE` и `CONTAINER_LOOT_FORCE_REGENERATE = FALSE`. Для отладки их можно включить вручную через define, но по умолчанию поведение сборок одинаковое.
 
 ---
 
@@ -526,13 +525,13 @@ struct DOOR
 
 ### 14.1. Лог
 
-В Debug-сборке включён `CONTAINER_LOOT_AUDIT_ENABLED`, запись идёт в:
+При `CONTAINER_LOOT_AUDIT_ENABLED = TRUE` (по умолчанию выключен в Debug и Release) запись идёт в:
 
 ```text
 ContainerLoot_debug.log
 ```
 
-`Trace()` открывает файл один раз за процесс и пишет через буферизованный `std::ofstream`. `FlushTrace()` вызывается в конце `ProcessSector()` и в `ContainerLoot::Reset()`, чтобы последние строки не терялись при завершении игры или переходе между секторами. В Release `Trace()`, `FlushTrace()` и форматирование диагностических строк отключены на этапе компиляции.
+`Trace()` открывает файл один раз за процесс и пишет через буферизованный `std::ofstream`. `FlushTrace()` вызывается в конце `ProcessSector()` и в `ContainerLoot::Reset()`, чтобы последние строки не терялись при завершении игры или переходе между секторами. Если `CONTAINER_LOOT_AUDIT_ENABLED = FALSE`, `Trace()`, `FlushTrace()` и форматирование диагностических строк отключены на этапе компиляции в обеих сборках.
 
 Основные строки:
 
@@ -552,12 +551,14 @@ ContainerLoot_debug.log
 | Макрос | Debug | Release | Назначение |
 |---|---:|---:|---|
 | `CONTAINER_LOOT_ENABLED` | `TRUE` | `TRUE` | Компиляционное включение фичи |
-| `CONTAINER_LOOT_AUDIT_ENABLED` | `TRUE` | `FALSE` | Запись `ContainerLoot_debug.log` |
-| `CONTAINER_LOOT_ALLOW_VISITED_SECTORS` | `TRUE` | `FALSE` | Разрешить посещённые сектора |
-| `CONTAINER_LOOT_FORCE_REGENERATE` | `TRUE` | `FALSE` | Сброс флага и процедурных замков один раз за сессию |
+| `CONTAINER_LOOT_AUDIT_ENABLED` | `FALSE` | `FALSE` | Запись `ContainerLoot_debug.log`; включать вручную для отладки |
+| `CONTAINER_LOOT_ALLOW_VISITED_SECTORS` | `FALSE` | `FALSE` | Разрешить посещённые сектора; включать вручную для отладки |
+| `CONTAINER_LOOT_FORCE_REGENERATE` | `FALSE` | `FALSE` | Сброс флага и процедурных замков один раз за сессию; включать вручную |
 | `CONTAINER_LOOT_SCAN_ALL_MAPS` | `FALSE` | `FALSE` | Сканирование всех карт для coverage |
 | `CONTAINER_LOOT_GENERATE_CONTACT_SHEETS` | `FALSE` | `FALSE` | Контактные листы тайлов |
 | `CONTAINER_LOOT_DEBUG_VISIBLE_HIDDEN` | `FALSE` | `FALSE` | Показывать скрытый лут |
+
+Все перечисленные debug-макросы оформлены через `#ifndef` и по умолчанию выключены, поэтому Debug и Release используют одинаковые игровые правила.
 
 ### 14.3. Lua debug-фильтр
 
@@ -629,9 +630,9 @@ local DEBUG_ONLY_SUBTYPES = {
 
 ## 17. Чек-лист проверки фичи
 
-1. Запустить Debug-сборку.
+1. Запустить Debug- или Release-сборку: по умолчанию их функционал совпадает.
 2. Войти в новый сектор.
-3. Проверить `ContainerLoot_debug.log`:
+3. Для диагностики включить `CONTAINER_LOOT_AUDIT_ENABLED = TRUE` и проверить `ContainerLoot_debug.log`:
    - `ProcessSector: context ...`;
    - `CollectSites: ...`;
    - `ContainerLootLua: plan=...`;
