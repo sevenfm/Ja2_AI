@@ -26,7 +26,7 @@
 			trapProgressWeight="0.10" trapCoolnessWeight="10.0"
 			trapLevelMin="3" trapLevelMax="6"
 			trapLevelProgressWeight="0.02" trapLevelCoolnessWeight="2.0"
-			lockId="1">
+			lockId="5">
 			<TRAP_TYPES>
 				<TRAP_TYPE id="EXPLOSION" weight="40" />
 				<TRAP_TYPE id="SILENT_ALARM" weight="30" />
@@ -45,6 +45,8 @@
 		<LOOT_TYPE id="base_medical_supplies" minTier="0" maxTier="10">
 			<ITEM id="201" weight="200" min="1" max="1" statusMin="20" statusMax="100" minTier="2" />
 			<ITEM id="202" weight="50" min="1" max="1" statusMin="20" statusMax="100" minTier="4" />
+			<ITEM id="202" weight="400" min="1" max="1" statusMin="100" statusMax="100" maxTier="5" />
+			<ITEM id="201" weight="500" min="1" max="1" statusMin="100" statusMax="100" maxTier="3" />
 			<ITEM id="236" weight="200" min="1" max="1" statusMin="100" statusMax="100" />
 			<ITEM id="235" weight="10" min="1" max="1" statusMin="100" statusMax="100" minTier="6" />
 			<ITEM id="220" weight="200" min="1" max="1" statusMin="100" statusMax="100" minTier="1" maxTier="6" />
@@ -161,6 +163,7 @@
 			<ITEM id="823" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="6" /> <!-- Red Army Cap, cool 2 -->
 			<ITEM id="880" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="6" /> <!-- Face Mask, cool 3 -->
 			<ITEM id="820" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="6" /> <!-- Boonie Hat, cool 4 -->
+			<ITEM id="708" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Uniform, cool 1 -->
 			<ITEM id="893" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Ghillie Hood, cool 8 -->
 			<ITEM id="895" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Ghillie Pants, cool 8 -->
 			<ITEM id="3761" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Ghillie Suit 1, cool 1 -->
@@ -170,10 +173,10 @@
 			<!-- travnik: городская гражданская одежда. Отдельных предметов обуви в SDO/r7609 нет, поэтому гражданский комплект представлен item 1577 Civilian Clothes. -->
 			<ITEM id="1577" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Clothes, cool 5 -->
 			<ITEM id="856" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- T-Shirt -->
-			<ITEM id="194" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- T-Shirt, cool 1 -->
+			<ITEM id="194" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- T-Shirt, cool 1 -->
 			<ITEM id="702" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Leather Jacket, cool 1 -->
 			<ITEM id="704" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Longcoat, cool 1 -->
-			<ITEM id="818" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Wool Cap, cool 1 -->
+			<ITEM id="818" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Wool Cap, cool 1 -->
 			<ITEM id="1606" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Black Shirt, cool 5 -->
 			<ITEM id="1607" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Blue Shirt, cool 5 -->
 			<ITEM id="1608" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Brown Shirt, cool 5 -->
@@ -199,6 +202,7 @@
 			<ITEM id="385" weight="80" min="1" max="2" statusMin="50" statusMax="100" minTier="0" maxTier="10" /> <!-- Rubber Band, cool 1 -->
 			<ITEM id="314" weight="60" min="1" max="2" statusMin="50" statusMax="100" minTier="0" maxTier="10" /> <!-- Marbles, cool 3 -->
 			<ITEM id="316" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="1" />
+			<ITEM id="314" weight="40" min="1" max="1" statusMin="100" statusMax="100" minTier="3" />
 			<ITEM id="247" weight="80" min="1" max="1" statusMin="40" statusMax="90" />
 			<ITEM id="308" weight="80" min="1" max="1" statusMin="40" statusMax="90" />
 		</LOOT_TYPE>
@@ -242,20 +246,22 @@
 		</LOOT_TYPE>
 		<!-- travnik: Броня (корпус) -->
 		<LOOT_TYPE id="armor_body_only" minTier="0" maxTier="10">
-			<ITEM id="161" weight="140" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- Flak Jacket, cool 2 -->
+			<ITEM id="161" weight="260" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- Flak Jacket, cool 2 -->
 			<ITEM id="878" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- Leg Protectors, cool 4 -->
-			<ITEM id="164" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Kevlar Vest, cool 4 -->
-			<ITEM id="170" weight="90" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Kevlar Pants, cool 5 -->
+			<ITEM id="164" weight="180" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Kevlar Vest, cool 4 -->
+			<ITEM id="170" weight="170" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Kevlar Pants, cool 5 -->
 			<ITEM id="832" weight="70" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- Tw. Vest, cool 6 -->
 			<ITEM id="861" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- Tw. Pants, cool 6 -->
-			<ITEM id="167" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Spectra Vest, cool 8 -->
+			<ITEM id="167" weight="90" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Spectra Vest, cool 8 -->
 			<ITEM id="173" weight="45" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Spectra Pants, cool 8 -->
 			<ITEM id="183" weight="35" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- Ceramic Plates, cool 7 -->
+			<ITEM id="832" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- Tw. Vest, cool 6 -->
+			<ITEM id="861" weight="25" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- Tw. Pants, cool 6 -->
 			<ITEM id="853" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- EOD vest, cool 9 -->
 			<ITEM id="872" weight="18" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- EOD pants, cool 7 -->
 			<ITEM id="196" weight="10" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- Guardian Vest, cool 6 -->
-			<ITEM id="841" weight="8" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- Dyn. Vest, cool 8 -->
-			<ITEM id="867" weight="8" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- Dyn. Pants, cool 8 -->
+			<ITEM id="841" weight="14" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- Dyn. Vest, cool 8 -->
+			<ITEM id="867" weight="14" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- Dyn. Pants, cool 8 -->
 		</LOOT_TYPE>
 
 		<!-- travnik: Голова и навесное -->
@@ -264,7 +270,7 @@
 			<ITEM id="176" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Steel Helmet, cool 2 -->
 			<ITEM id="212" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Sun Goggles, cool 2 -->
 			<ITEM id="1629" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Scuba Mask, cool 2 -->
-			<ITEM id="177" weight="90" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="8" /> <!-- Kevlar Helmet, cool 4 -->
+			<ITEM id="177" weight="170" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="8" /> <!-- Kevlar Helmet, cool 4 -->
 			<ITEM id="211" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="8" /> <!-- NVG I, cool 3 -->
 			<ITEM id="213" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Gas Mask, cool 4 -->
 			<ITEM id="246" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- NVG II, cool 4 -->
@@ -272,6 +278,7 @@
 			<ITEM id="180" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Spectra Helmet, cool 7 -->
 			<ITEM id="181" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Spec-18 Helmet, cool 8 -->
 			<ITEM id="811" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- EOD helmet, cool 8 -->
+			<ITEM id="806" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- Tw. Helmet, cool 6 -->
 			<ITEM id="210" weight="15" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- Extended Ear, cool 7 -->
 			<ITEM id="901" weight="15" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- NVG III, cool 6 -->
 			<ITEM id="813" weight="8" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- Dyn. Helmet, cool 8 -->
@@ -295,6 +302,7 @@
 			<ITEM id="714" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Fleckt. Vest, cool 4 -->
 			<ITEM id="719" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Ru.106 Vest, cool 3 -->
 			<ITEM id="726" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- TAG Rifleman, cool 6 -->
+			<ITEM id="714" weight="12" min="1" max="1" statusMin="50" statusMax="100" minTier="7" maxTier="10" /> <!-- Fleckt. Vest, cool 4 -->
 			<ITEM id="1667" weight="8" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- M-LBE Black Tac Vest, cool 7 -->
 		</LOOT_TYPE>
 

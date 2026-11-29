@@ -83,8 +83,8 @@ void ContainerLootSecurity::InitializeLockTemplates()
 		target = LockTable[preset.templateId];
 		target.usKeyItem = 0;
 
-		if (target.ubLockType == 0 || target.ubLockType > LOCK_SPECIAL)
-			target.ubLockType = preset.fallbackType;
+		// travnik: procedural containers have no key cards; keep all presets mechanical.
+		target.ubLockType = preset.fallbackType;
 
 		NormalizeDifficulty(target.ubPickDifficulty, preset.fallbackPick);
 		NormalizeDifficulty(target.ubSmashDifficulty, preset.fallbackSmash);

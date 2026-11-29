@@ -26,7 +26,7 @@
 			trapProgressWeight="0.10" trapCoolnessWeight="10.0"
 			trapLevelMin="3" trapLevelMax="6"
 			trapLevelProgressWeight="0.02" trapLevelCoolnessWeight="2.0"
-			lockId="1">
+			lockId="5">
 			<TRAP_TYPES>
 				<TRAP_TYPE id="EXPLOSION" weight="40" />
 				<TRAP_TYPE id="SILENT_ALARM" weight="30" />

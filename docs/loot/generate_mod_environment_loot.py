@@ -444,6 +444,18 @@ def split_ending(line: str) -> tuple[str, str]:
     return line, ""
 
 
+def add_line_weight(line: str, extra_weight: int) -> str:
+    body, ending = split_ending(line)
+    match = re.search(r'\bweight="(\d+)"', body)
+    if match:
+        old_weight = int(match.group(1))
+        body = body[:match.start(1)] + str(old_weight + extra_weight) + body[match.end(1):]
+    else:
+        # Existing weight defaults to 1 when the attribute is absent.
+        body = body.replace("/>", f' weight="{1 + extra_weight}"/>', 1)
+    return body + ending
+
+
 def generate_config(
     mod: str,
     source_config: Path,
@@ -462,7 +474,7 @@ def generate_config(
     substituted: dict[tuple[int, int], tuple[Item, Item]] = {}
     duplicates: list[tuple[str, Item, Item]] = []
     current_loot_type: str | None = None
-    seen_target_ids: set[int] = set()
+    emitted_by_signature: dict[tuple[object, ...], int] = {}
 
     for line in lines:
         body, ending = split_ending(line)
@@ -470,12 +482,12 @@ def generate_config(
         loot_type_match = LOOT_TYPE_RE.search(body)
         if loot_type_match:
             current_loot_type = loot_type_match.group(1)
-            seen_target_ids = set()
+            emitted_by_signature = {}
             output.append(line)
             continue
         if "</LOOT_TYPE>" in body:
             current_loot_type = None
-            seen_target_ids = set()
+            emitted_by_signature = {}
             output.append(line)
             continue
 
@@ -495,19 +507,34 @@ def generate_config(
             skipped_items[source_id] = source
             continue
 
-        # Multiple SDO items can map to the same target id. Keep one entry per
-        # target inside each LOOT_TYPE so duplicate weights do not skew the pool.
-        if current_loot_type is not None and target.id in seen_target_ids:
+        item_node = ET.fromstring(body.strip())
+        signature = (
+            target.id,
+            item_node.get("minTier", "0"),
+            item_node.get("maxTier", "10"),
+            item_node.get("statusMin", "100"),
+            item_node.get("statusMax", "100"),
+            item_node.get("min", "1"),
+            item_node.get("max", "1"),
+        )
+
+        # Multiple SDO items can map to the same target id. Only merge entries
+        # with the same tier, quality and quantity profile; different windows
+        # are legitimate and must not be dropped.
+        if current_loot_type is not None and signature in emitted_by_signature:
+            extra_weight = int(item_node.get("weight", "1"))
+            output_index = emitted_by_signature[signature]
+            output[output_index] = add_line_weight(output[output_index], extra_weight)
             duplicates.append((current_loot_type, source, target))
             continue
-        if current_loot_type is not None:
-            seen_target_ids.add(target.id)
 
         mapped_sources.add(source_id)
         attrs = match.group("attrs")
         new_body = f'{match.group("indent")}<ITEM id="{target.id}"{attrs}/>'
         if match.group("comment"):
             new_body += format_comment(target)
+        if current_loot_type is not None:
+            emitted_by_signature[signature] = len(output)
         output.append(new_body + ending)
         if norm(source.en) != norm(target.en):
             substituted[(source.id, target.id)] = (source, target)
@@ -579,7 +606,7 @@ def write_report(source_config: Path, reports: list[dict[str, object]], path: Pa
             lines.append("")
 
         if report["duplicates"]:
-            lines.extend(["### Duplicate target items (deduplicated)", "", "| LOOT_TYPE | SDO ID | SDO item | Target ID | Target item |", "|---|---:|---|---:|---|"])
+            lines.extend(["### Duplicate target items (same tier/status/quantity, weight merged)", "", "| LOOT_TYPE | SDO ID | SDO item | Target ID | Target item |", "|---|---:|---|---:|---|"])
             for loot_type, source, target in report["duplicates"]:
                 lines.append(f"| {loot_type} | {source.id} | {source.display_name} | {target.id} | {target.display_name} |")
             lines.append("")

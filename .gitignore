@@ -76,3 +76,7 @@ bin/
 /.opencode/instructions
 /opencode.jsonc
 /sourcecraft_history.md
+
+# Python bytecode
+__pycache__/
+*.pyc

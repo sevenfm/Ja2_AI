@@ -1,7 +1,7 @@
 # Соответствие предметов для EnvironmentLoot.xml
 
 Источник: `GameDirectory\Data-SDO\TableData\Loot\EnvironmentLoot.xml`
-Сгенерировано: 2026-11-29T19:03:44
+Сгенерировано: 2026-11-29T20:51:55
 
 Скрипт переносит профили, веса и структуру SDO-конфига, заменяя ID предметов
 на ID из Items.xml соответствующего мода. Предметы, которых нет в моде,
@@ -10,8 +10,8 @@
 ## Data
 
 - Файл: `GameDirectory\Data\TableData\Loot\EnvironmentLoot.xml`
-- Уникальных ID предметов в исходнике: 307
-- Перенесено: 127
+- Уникальных ID предметов в исходнике: 309
+- Перенесено: 129
 - Пропущено: 180
 - Уникальных ID в результате: 123
 - Пустые LOOT_TYPE: lbe_only, backpacks_only
@@ -201,16 +201,11 @@
 | 2318 | Tripwires |
 | 2413 | MP7A1 |
 
-### Duplicate target items (deduplicated)
+### Duplicate target items (same tier/status/quantity, weight merged)
 
 | LOOT_TYPE | SDO ID | SDO item | Target ID | Target item |
 |---|---:|---|---:|---|
-| assault_rifles_only | 26 | AKM | 26 | AKM |
-| base_medical_supplies | 808 | Trauma pack | 202 | Med Kit |
-| base_medical_supplies | 1127 | Sterile Rag | 201 | 1st Aid Kit |
 | city_clothing_only | 195 | T-Shirt | 194 | T-Shirt |
-| junk_only | 314 | Marbles | 314 | Marbles |
-| smg_only | 344 | MP5SD5 | 9 | MP5KA4 |
 
 ### Непрямые соответствия
 
@@ -237,6 +232,7 @@
 | 328 | 5.56x45mm Mag 10 FMJ | 328 | 5.56mm Mag 10 |
 | 333 | VSS | 333 | AS Val |
 | 342 | MP5A4 | 9 | MP5KA4 |
+| 344 | MP5SD5 | 9 | MP5KA4 |
 | 345 | Uzi | 330 | Micro-Uzi |
 | 347 | AK-47 | 26 | AKM |
 | 598 | Steak Knife | 37 | Knife |
@@ -246,8 +242,8 @@
 ## Data-1.13
 
 - Файл: `GameDirectory\Data-1.13\TableData\Loot\EnvironmentLoot.xml`
-- Уникальных ID предметов в исходнике: 307
-- Перенесено: 277
+- Уникальных ID предметов в исходнике: 309
+- Перенесено: 279
 - Пропущено: 30
 - Уникальных ID в результате: 272
 
@@ -286,16 +282,11 @@
 | 2312 | TAC-V10-SF |
 | 2315 | OMON Vest |
 
-### Duplicate target items (deduplicated)
+### Duplicate target items (same tier/status/quantity, weight merged)
 
 | LOOT_TYPE | SDO ID | SDO item | Target ID | Target item |
 |---|---:|---|---:|---|
-| base_medical_supplies | 808 | Trauma pack | 202 | Med Kit |
-| base_medical_supplies | 1127 | Sterile Rag | 201 | 1st Aid Kit |
 | city_clothing_only | 195 | T-Shirt | 194 | T-Shirt |
-| clothing_only | 284 | Uniform | 286 | Uniform |
-| junk_only | 314 | Marbles | 314 | Marbles |
-| lbe_only | 1651 | FLC Vest | 1085 | Fleckt. Vest |
 
 ### Непрямые соответствия
 
@@ -338,6 +329,7 @@
 | 1574 | Monster Energy | 1574 | Energy drink 2 |
 | 1619 | Blue Jeans | 1619 | Bluejeans |
 | 1620 | Green Pants | 1620 | Army trousers |
+| 1651 | FLC Vest | 1085 | Fleckt. Vest |
 | 1667 | Black Modular Vest | 1667 | Black MOLLE |
 | 2280 | Ghillie Hood | 807 | Ghillie Helmet |
 | 2318 | Tripwires | 1524 | Tripwire |
@@ -345,8 +337,8 @@
 ## Data-AFS
 
 - Файл: `GameDirectory\Data-AFS\TableData\Loot\EnvironmentLoot.xml`
-- Уникальных ID предметов в исходнике: 296
-- Перенесено: 266
+- Уникальных ID предметов в исходнике: 301
+- Перенесено: 271
 - Пропущено: 30
 - Уникальных ID в результате: 262
 
@@ -385,7 +377,7 @@
 | 2306 | Ballistic Goggles |
 | 2312 | TAC-V10-SF |
 
-### Duplicate target items (deduplicated)
+### Duplicate target items (same tier/status/quantity, weight merged)
 
 | LOOT_TYPE | SDO ID | SDO item | Target ID | Target item |
 |---|---:|---|---:|---|
@@ -393,19 +385,11 @@
 | armor_body_only | 165 | Kevlar-18 Vest | 164 | Kevlar Vest |
 | armor_body_only | 168 | Spec-18 Vest | 167 | Spectra Vest |
 | armor_body_only | 171 | Kevlar-18 Pants | 170 | Kevlar Pants |
-| armor_body_only | 294 | SWAT Pants | 861 | Tw. Pants |
-| armor_body_only | 295 | SWAT Vest | 832 | Tw. Vest |
 | armor_body_only | 802 | Dyn. Pants | 867 | Dyn. Pants |
 | armor_body_only | 803 | Dyn. Vest | 841 | Dyn. Vest |
-| base_medical_supplies | 808 | Trauma pack | 202 | Med Kit |
-| base_medical_supplies | 1127 | Sterile Rag | 201 | 1st Aid Kit |
 | city_clothing_only | 195 | T-Shirt | 194 | T-Shirt |
 | city_clothing_only | 944 | Baseball Cap | 818 | Wool Cap |
-| clothing_only | 284 | Uniform | 708 | Uniform |
 | headgear_only | 178 | Kvlr-18 Helmet | 177 | Kevlar Helmet |
-| headgear_only | 293 | SWAT Helmet | 806 | Tw. Helmet |
-| junk_only | 314 | Marbles | 314 | Marbles |
-| lbe_only | 1651 | FLC Vest | 714 | Fleckt. Vest |
 
 ### Непрямые соответствия
 
@@ -442,6 +426,9 @@
 | 283 | Zylon Combat Vest | 841 | Dyn. Vest |
 | 285 | Wood Hat | 820 | Boonie Hat |
 | 291 | Coat | 704 | Longcoat |
+| 293 | SWAT Helmet | 806 | Tw. Helmet |
+| 294 | SWAT Pants | 861 | Tw. Pants |
+| 295 | SWAT Vest | 832 | Tw. Vest |
 | 322 | Batteries | 322 | AA Batteries |
 | 328 | 5.56x45mm Mag 10 FMJ | 6251 | 5.56mm Mag 10 |
 | 333 | VSS | 4167 | VSS Vintorez |
@@ -472,6 +459,7 @@
 | 1574 | Monster Energy | 1574 | Energy drink 2 |
 | 1581 | Rifle Grenade Device | 1035 | Rifle Grenades |
 | 1619 | Blue Jeans | 1619 | Bluejeans |
+| 1651 | FLC Vest | 714 | Fleckt. Vest |
 | 1667 | Black Modular Vest | 1667 | M-LBE Black Tac Vest |
 | 2110 | Rifle Scope 3x | 535 | 3-9x Scope, 3x |
 | 2273 | "Lifchick" Chest Rig | 858 | Lifchick |

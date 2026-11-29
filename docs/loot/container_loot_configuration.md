@@ -67,10 +67,10 @@ Master-файлы в repo:
 Актуальные хэши master-файлов:
 
 ```text
-EnvironmentLoot.xml (Data):         D539A6EC6D33CAA3FF8D69499A6140BF8C1895BE437B1DBDE6C812B8433D4E06
-EnvironmentLoot.xml (Data-1.13):    9D016FD0E055B215D912B6A97BA2D6926DF25BF4B1DC62EF07CB78788A7DCE0F
-EnvironmentLoot.xml (Data-AFS):     7C3F48615D2E2254D99955281AEAD434D382BA0B4E2B6B4374AE4A4C947A326B
-EnvironmentLoot.xml (Data-SDO):     212AEF0A4DC6A21CB8DAF2AC85BDD7F7173AB1A80EA821C5A4F0A4C6433A680C
+EnvironmentLoot.xml (Data):         99D2057EF0D8D28DCBC4DFE7F4B43091A576CFA09446495AD662D950087CE15E
+EnvironmentLoot.xml (Data-1.13):    493903EF000DEA05072D7781906123DD5D046CD2019B3378188295227055BD87
+EnvironmentLoot.xml (Data-AFS):     9E731D8ADD962F7DB384BC2DC56E5D15568F0F474220EAE58DB204C280209CE7
+EnvironmentLoot.xml (Data-SDO):     8BE1465DFD4E44AEC0C8756961748350D747520FF404B3448DE8123BF6B7488E
 containerloot.lua:                  B2AD93834BD718DD9DE5A7D07034FB861CAF8843BABA06158F6BF1DDC9C505C0
 ```
 
@@ -302,6 +302,8 @@ template:0  1  3  4  6  14  7  5  13  12  10  8
 ```
 
 Пресет `N` создаёт фактический lock ID `240 + N`. Пресеты упорядочены по `pickDifficulty`; `lockId=0` — самый слабый, `lockId=11` — самый сильный. Если нужен другой набор, меняй таблицу `GENERATED_LOCK_TEMPLATES`, а не добавляй неявные исключения.
+
+Профиль `high_value` использует `lockId="5"` — это preset с шаблоном 14 (`pick=36`, `smash=75`), то есть прежняя сложность high-value сохранена. Все процедурные пресеты принудительно переводятся в `LOCK_REGULAR`, чтобы ящики не требовали ключ-карт или электронной отмычки.
 
 Для каждого пресета заданы fallback-значения. Если `pick` или `smash` равны `0`, подставляется fallback только для этого поля. Значения `1..100` сохраняются; значения `101..253` ограничиваются до `100`, чтобы `-(INT8)difficulty` в legacy `SkillCheck()` не переполнялся и не превращал штраф в бонус. `OPENING_NOT_POSSIBLE` (`254`) сохраняется как специальный sentinel.
 

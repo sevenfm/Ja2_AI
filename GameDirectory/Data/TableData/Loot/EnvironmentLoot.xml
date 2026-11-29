@@ -26,7 +26,7 @@
 			trapProgressWeight="0.10" trapCoolnessWeight="10.0"
 			trapLevelMin="3" trapLevelMax="6"
 			trapLevelProgressWeight="0.02" trapLevelCoolnessWeight="2.0"
-			lockId="1">
+			lockId="5">
 			<TRAP_TYPES>
 				<TRAP_TYPE id="EXPLOSION" weight="40" />
 				<TRAP_TYPE id="SILENT_ALARM" weight="30" />
@@ -45,6 +45,8 @@
 		<LOOT_TYPE id="base_medical_supplies" minTier="0" maxTier="10">
 			<ITEM id="201" weight="200" min="1" max="1" statusMin="20" statusMax="100" minTier="2" />
 			<ITEM id="202" weight="50" min="1" max="1" statusMin="20" statusMax="100" minTier="4" />
+			<ITEM id="202" weight="400" min="1" max="1" statusMin="100" statusMax="100" maxTier="5" />
+			<ITEM id="201" weight="500" min="1" max="1" statusMin="100" statusMax="100" maxTier="3" />
 			<ITEM id="236" weight="200" min="1" max="1" statusMin="100" statusMax="100" />
 			<ITEM id="235" weight="10" min="1" max="1" statusMin="100" statusMax="100" minTier="6" />
 			<ITEM id="220" weight="200" min="1" max="1" statusMin="100" statusMax="100" minTier="1" maxTier="6" />
@@ -70,11 +72,13 @@
 			<ITEM id="330" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Micro-Uzi, cool 2 -->
 			<ITEM id="9" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="7" /> <!-- MP5KA4, cool 3 -->
 			<ITEM id="69" weight="90" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="7" /> <!-- M-960A, cool 4 -->
+			<ITEM id="9" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- MP5KA4, cool 3 -->
 			<ITEM id="15" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- P90, cool 7 -->
 		</LOOT_TYPE>
 
 		<LOOT_TYPE id="assault_rifles_only" minTier="0" maxTier="10">
 			<ITEM id="26" weight="220" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- AKM, cool 5 -->
+			<ITEM id="26" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- AKM, cool 5 -->
 			<ITEM id="14" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- AKS-74U, cool 4 -->
 			<ITEM id="20" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- AUG-A2, cool 5 -->
 			<ITEM id="25" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- AK-74, cool 5 -->
@@ -112,7 +116,7 @@
 		<LOOT_TYPE id="city_clothing_only" minTier="0" maxTier="10">
 			<!-- travnik: городская гражданская одежда. Отдельных предметов обуви в SDO/r7609 нет, поэтому гражданский комплект представлен item 1577 Civilian Clothes. -->
 			<ITEM id="296" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- T-Shirt -->
-			<ITEM id="194" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- T-Shirt, cool 1 -->
+			<ITEM id="194" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- T-Shirt, cool 1 -->
 			<ITEM id="188" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Leather Jacket, cool 2 -->
 		</LOOT_TYPE>
 
@@ -123,6 +127,7 @@
 			<ITEM id="323" weight="80" min="1" max="2" statusMin="50" statusMax="100" minTier="0" maxTier="10" /> <!-- Rubber Band, cool 1 -->
 			<ITEM id="314" weight="60" min="1" max="2" statusMin="50" statusMax="100" minTier="0" maxTier="10" /> <!-- Marbles, cool 3 -->
 			<ITEM id="316" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="1" />
+			<ITEM id="314" weight="40" min="1" max="1" statusMin="100" statusMax="100" minTier="3" />
 			<ITEM id="247" weight="80" min="1" max="1" statusMin="40" statusMax="90" />
 			<ITEM id="308" weight="80" min="1" max="1" statusMin="40" statusMax="90" />
 		</LOOT_TYPE>
