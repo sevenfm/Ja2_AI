@@ -60,10 +60,10 @@ SlfLibs, Vanilla, v113, SDO, SDO-ru, AR, AR+SDO, User, UserProf
 Актуальные хэши master-файлов:
 
 ```text
-EnvironmentLoot.xml (Data):         3E71E64B94DE26F3660874D18C453A924D5D90D22CA605386FDC8F1304A32CDC
-EnvironmentLoot.xml (Data-1.13):    C43CC515F82C6B50D7663B29575848719B967B64388D4DDAA6487B0810DF0611
-EnvironmentLoot.xml (Data-AFS/SDO): 73FBCEF9FFA900B3D4CB31E958ADCFE8F7A8733A5811466C3CCE1923A8E7955A
-containerloot.lua:                  499409702333334F069DA4F125C44D9A30B73CC7C5B477C929B8414ECF963257
+EnvironmentLoot.xml (Data):         56B2093ABC51D8F08478CD077050850747E33EB4762A66CD11351DFCCB9A140E
+EnvironmentLoot.xml (Data-1.13):    789A5A96CDB396A38ADD08DFFA2D624B5D567E44458CE373064C541F03E485C5
+EnvironmentLoot.xml (Data-AFS/SDO): 212AEF0A4DC6A21CB8DAF2AC85BDD7F7173AB1A80EA821C5A4F0A4C6433A680C
+containerloot.lua:                  4005902D4C27607EE83A591BC63760C5A33E452EA0DC9D9BB5165F909725CD38
 ```
 
 XML-копии не обязаны совпадать между модами: `Data` и `Data-1.13` очищены от `ITEM id`, отсутствующих в их `Items.xml`. `Data-AFS` и `Data-SDO` содержат полный набор item id.
@@ -126,9 +126,9 @@ Get-ChildItem 'D:\Projects\JA2_Game' -Recurse -File -Filter 'containerloot.lua'
 ```xml
 <CONTAINER_SECURITY>
     <SECURITY_PROFILE id="base_value"
-        lockChanceMin="20" lockChanceMax="30"
-        trapChanceMin="30" trapChanceMax="40"
-        lockChanceCap="60" trapChanceCap="80"
+        lockChanceMin="15" lockChanceMax="20"
+        trapChanceMin="10" trapChanceMax="15"
+        lockChanceCap="35" trapChanceCap="30"
         lockProgressWeight="0.10" lockCoolnessWeight="10.0"
         trapProgressWeight="0.10" trapCoolnessWeight="10.0"
         trapLevelMin="1" trapLevelMax="4"
@@ -147,10 +147,10 @@ Get-ChildItem 'D:\Projects\JA2_Game' -Recurse -File -Filter 'containerloot.lua'
 | Атрибут | Смысл | Диапазон |
 |---|---|---|
 | `id` | ID профиля | строка |
-| `lockChanceMin`, `lockChanceMax` | Базовый шанс замка, % | 0..100 |
-| `trapChanceMin`, `trapChanceMax` | Шанс ловушки при наличии замка, % | 0..100 |
-| `lockChanceCap` | Потолок итогового шанса замка | 0..100 |
-| `trapChanceCap` | Потолок итогового шанса ловушки | 0..100 |
+| `lockChanceMin`, `lockChanceMax` | Базовый шанс запертого контейнера без ловушки, % | 0..100 |
+| `trapChanceMin`, `trapChanceMax` | Базовый шанс запертого контейнера с ловушкой, % | 0..100 |
+| `lockChanceCap` | Потолок итогового шанса замка без ловушки | 0..100 |
+| `trapChanceCap` | Потолок итогового шанса замка с ловушкой | 0..100 |
 | `lockProgressWeight` | Вклад прогресса в шанс замка | float |
 | `lockCoolnessWeight` | Вклад coolness в шанс замка | float |
 | `trapProgressWeight` | Вклад прогресса в шанс ловушки | float |
@@ -158,11 +158,13 @@ Get-ChildItem 'D:\Projects\JA2_Game' -Recurse -File -Filter 'containerloot.lua'
 | `trapLevelMin`, `trapLevelMax` | Базовый уровень ловушки | 1..10 |
 | `trapLevelProgressWeight` | Вклад прогресса в уровень | float |
 | `trapLevelCoolnessWeight` | Вклад coolness в уровень | float |
-| `lockId` | ID замка из `Locks.xml`; `0` — допустимый бесключевой замок NO_KEY, `1..254` — ключевые/обычные записи | 0..254 |
+| `lockId` | ID шаблона из `Locks.bin`; procedural locks преобразуются в `240..254`: `0` → `240`, `1` → `241` | 0..254 |
 
-`lockChanceMin/Max` и `trapChanceMin/Max` — это диапазон, из которого берётся случайное базовое значение, а не фиксированный процент.
+`lockChanceMin/Max` и `trapChanceMin/Max` — это диапазоны базовых значений. Итоговые шансы дополнительно корректируются прогрессом, coolness и бонусами тегов сектора.
 
-### 4.3. Формула шанса замка
+`lockChance` означает только запертый контейнер без ловушки. `trapChance` означает запертый контейнер с ловушкой. Отдельного «незапертого контейнера с ловушкой» нет: ловушка всегда создаёт замок.
+
+### 4.3. Формула шанса замка без ловушки
 
 ```text
 lockChance = random(lockChanceMin, lockChanceMax)
@@ -173,19 +175,11 @@ lockChance = random(lockChanceMin, lockChanceMax)
 lockChance = clamp(lockChance, 0, lockChanceCap)
 ```
 
-Проверка:
-
-```text
-if random(100) > lockChance: замка нет
-```
-
 `coolnessNorm` — это `min(20, sectorCoolness) / 20`, то есть 0..1.
 
 При `lockCoolnessWeight = 10.0` coolness даёт до `+10` процентных пунктов к шансу замка. Рабочий диапазон веса — `5..15`; значения вида `0.10` дают практически незаметный вклад.
 
-### 4.4. Формула шанса ловушки
-
-Ловушка проверяется только после успешного замка:
+### 4.4. Формула шанса замка с ловушкой
 
 ```text
 trapChance = random(trapChanceMin, trapChanceMax)
@@ -195,6 +189,29 @@ trapChance = random(trapChanceMin, trapChanceMax)
 
 trapChance = clamp(trapChance, 0, trapChanceCap)
 ```
+
+Ловушка всегда создаёт замок, поэтому отдельного trap-only состояния нет.
+
+Итоговый исход выбирается одним броском:
+
+```text
+total = lockChance + trapChance
+if total > 100:
+    scale = 100 / total
+    lockChance = lockChance * scale
+    trapChance = trapChance * scale
+
+roll = random(1, 100)
+
+if roll <= trapChance:
+    заперт + ловушка
+else if roll <= trapChance + lockChance:
+    заперт без ловушки
+else:
+    открыт
+```
+
+Если сумма шансов превышает `100`, оба значения пропорционально уменьшаются. Поэтому `lockChanceCap + trapChanceCap` не должен выходить за разумные пределы, иначе поздняя игра будет почти всегда запирать контейнер.
 
 ### 4.5. Формула уровня ловушки
 
@@ -259,22 +276,24 @@ wealthy, traffic
 - контейнер закрыт (`canOpen && !isOpen`);
 - это `KIND_CONTAINER`;
 - в контейнер реально что-то заспавнилось;
-- `hasLock == true`;
-- `lockId` находится в диапазоне `0..254`; `lockId = 0` — допустимый бесключевой замок NO_KEY;
+- `hasLock == true` или `hasTrap == true`;
+- `lockId` находится в диапазоне `0..254`;
 - на тайле нет чужого map-authored замка.
 
-Ловушка ставится только после замка. Если `trapId` или `trapLevel` некорректны, ловушка отключается, а замок остаётся.
+Ловушка всегда создаёт замок. Если `trapId` или `trapLevel` некорректны, ловушка отключается, а замок остаётся.
 
 ### 4.9. Ключи
 
-Ключи не спавнятся. `lockId` только ссылается на запись из `Locks.xml`.
+Процедурные ключи не спавнятся. `lockId` ссылается на запись из `BINARYDATA\Locks.bin`.
 
-Текущие базовые ID:
+Для процедурных замков `lockId` — это ID шаблона, а не итоговый ID в `DoorTable`:
 
-- `0` — `Crate key`; для процедурных замков не используется, потому что `hasLock=true` с `lockId=0` считается невалидным;
-- `1` — `Tough crate`; используется профилем `base_value`.
+- `0` (`Crate key`, `pick=10`, `smash=25`) → фактический lock ID `240`;
+- `1` (`Tough crate`, `pick=15`, `smash=56`) → фактический lock ID `241` с шаблоном lock `17` (`pick=36`, `smash=74`).
 
-Если добавляешь новый `lockId`, проверь его в `Locks.xml` и убедись, что игрок может открыть контейнер отмычкой, ломом или взрывчаткой.
+Диапазон `240..254` зарезервирован под procedural locks. Для него ключи игнорируются: `AttemptToUnlockDoor()`, `AttemptToLockDoor()` и `ValidKey()` возвращают `FALSE`. Открывать такие замки можно отмычкой, ломом или взрывчаткой.
+
+Если добавляешь новый `lockId`, проверь его в `Locks.bin` и добавь явное соответствие source → generated ID в `ContainerLootSecurity`.
 
 ### 4.10. Специальные клетки доставки
 
@@ -618,6 +637,8 @@ local DEBUG_ONLY_SUBTYPES = {
 | `isSectorAllowed` | Проверяет `sectorTypes` |
 | `computeTier` | Считает tier |
 | `computeMaxCoolness` | Считает допустимый coolness |
+| `seedLootRandom` | Инициализирует локальный PRNG от `ctx.campaignSeed` и координат сектора |
+| `lootRandomInt` / `lootRandomUnit` | Детерминированные броски вместо `math.random` |
 | `buildPool` | Собирает пул по весам и ограничениям |
 | `makeLootForProfile` | Выбирает пустоту, rolls, количество и fallback |
 | `choosePlacement` | Выбирает `open/hidden/surface/corpse` |
@@ -701,9 +722,9 @@ LOOT_EMPTY_CHANCE_SCALE = 1.5
 
 ```xml
 <SECURITY_PROFILE id="high_value"
-    lockChanceMin="40" lockChanceMax="55"
-    trapChanceMin="50" trapChanceMax="65"
-    lockChanceCap="80" trapChanceCap="90"
+    lockChanceMin="25" lockChanceMax="35"
+    trapChanceMin="25" trapChanceMax="35"
+    lockChanceCap="45" trapChanceCap="40"
     trapLevelMin="4" trapLevelMax="7">
 ```
 
@@ -826,7 +847,7 @@ Get-FileHash 'GameDirectory\Data\Scripts\containerloot.lua',
 - [ ] Lua-синтаксис проверен, если менялся.
 - [ ] Fallback и `enabled` не сломаны.
 - [ ] ID предметов проверены по `Items.xml`.
-- [ ] `lockId` проверен по `Locks.xml`.
+- [ ] `lockId` проверен по `Locks.bin` и добавлен в mapping generated ID.
 - [ ] Все VFS-копии синхронизированы.
 - [ ] Хэши совпадают.
 - [ ] Для сложных изменений есть расчёт или симуляция «до/после».

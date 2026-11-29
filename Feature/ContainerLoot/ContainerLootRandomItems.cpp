@@ -1,4 +1,5 @@
 #include "Feature/ContainerLoot/ContainerLootRandomItems.h"
+#include "Feature/ContainerLoot/ContainerLootTypes.h"
 
 #include "Item Types.h"
 #include "Items.h"
@@ -8,6 +9,8 @@
 
 namespace
 {
+	const UINT8 RANDOM_ITEM_NO_CANDIDATE = 0xFF;
+
 	struct RandomItemCollector
 	{
 		RandomItemCollector()
@@ -105,6 +108,26 @@ BOOLEAN ContainerLootRandomItems::HasCandidates(UINT16 usClass, UINT8 ubMaxCooln
 	collector.AddClass(usClass);
 
 	return collector.items.empty() ? FALSE : TRUE;
+}
+
+UINT8 ContainerLootRandomItems::MinCandidateCoolness(UINT16 usClass)
+{
+	RandomItemCollector collector;
+	collector.maxCoolness = (UINT8)ContainerLootData::MAX_ITEM_COOLNESS;
+	collector.AddClass(usClass);
+
+	if (collector.items.empty())
+		return RANDOM_ITEM_NO_CANDIDATE;
+
+	UINT8 minCoolness = RANDOM_ITEM_NO_CANDIDATE;
+	for (size_t i = 0; i < collector.items.size(); ++i)
+	{
+		const UINT8 coolness = Item[collector.items[i]].ubCoolness;
+		if (coolness < minCoolness)
+			minCoolness = coolness;
+	}
+
+	return minCoolness;
 }
 
 BOOLEAN ContainerLootRandomItems::Pick(UINT16 usClass, UINT8 ubMaxCoolness, UINT16* pusItem)

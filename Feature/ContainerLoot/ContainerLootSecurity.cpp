@@ -15,7 +15,34 @@
 // remembers which grids belong to the feature for debug regeneration.
 namespace
 {
+	const UINT8 GENERATED_LOCK_TEMPLATE_BASE = 0;
+	const UINT8 GENERATED_LOCK_TEMPLATE_HIGH = 17;
+
 	std::map<INT32, std::set<INT32> > sGeneratedLocks;
+	BOOLEAN sGeneratedLockTemplatesReady = FALSE;
+
+	void EnsureGeneratedLockTemplates()
+	{
+		if (sGeneratedLockTemplatesReady)
+			return;
+
+		LockTable[RESERVED_LOCK_ID_FIRST] = LockTable[GENERATED_LOCK_TEMPLATE_BASE];
+		LockTable[RESERVED_LOCK_ID_FIRST + 1] = LockTable[GENERATED_LOCK_TEMPLATE_HIGH];
+		sGeneratedLockTemplatesReady = TRUE;
+	}
+
+	UINT8 MapGeneratedLockId(UINT8 sourceLockId)
+	{
+		switch (sourceLockId)
+		{
+			case 0:
+				return RESERVED_LOCK_ID_FIRST;
+			case 1:
+				return RESERVED_LOCK_ID_FIRST + 1;
+			default:
+				return INVALID_KEY_NUMBER;
+		}
+	}
 
 	INT32 GetSectorId(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 	{
@@ -42,8 +69,25 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 	const ContainerLootData::Site& site,
 	const ContainerLootData::PlanEntry& entry)
 {
-	if (!entry.hasLock)
+	BOOLEAN hasTrap = entry.hasTrap;
+	BOOLEAN hasLock = entry.hasLock;
+
+	// travnik: traps are only allowed on locked containers; force the invariant
+	// even if an older or malformed plan returns hasTrap without hasLock.
+	if (hasTrap && !hasLock)
 	{
+		hasLock = TRUE;
+
+		CHAR8 message[192];
+		CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: trap without lock site=%d profile=%s grid=%d, forcing lock",
+			entry.site, entry.profile.c_str(), site.gridNo);
+		ContainerLoot::Trace(message);
+	}
+
+	if (!hasLock)
+	{
+		// travnik: no lock and no trap means no DoorTable entry; pDoor == NULL
+		// is the only valid representation of an absent lock.
 		if (IsContainerSite(site))
 		{
 			CHAR8 message[192];
@@ -63,7 +107,7 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 		return FALSE;
 	}
 
-	// travnik: lock id 0 is a valid keyless lock; 255 means unopenable.
+	// travnik: 0..MAX_LOCK_ID are valid engine lock templates.
 	if (entry.lockId > ContainerLootData::MAX_LOCK_ID)
 	{
 		CHAR8 message[192];
@@ -73,7 +117,18 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 		return FALSE;
 	}
 
-	BOOLEAN hasTrap = entry.hasTrap;
+	EnsureGeneratedLockTemplates();
+
+	const UINT8 generatedLockId = MapGeneratedLockId(entry.lockId);
+	if (generatedLockId == INVALID_KEY_NUMBER)
+	{
+		CHAR8 message[192];
+		CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: unsupported generated lock template=%d site=%d grid=%d",
+			(INT32)entry.lockId, entry.site, site.gridNo);
+		ContainerLoot::Trace(message);
+		return FALSE;
+	}
+
 	UINT8 trapId = entry.trapId;
 	UINT8 trapLevel = entry.trapLevel;
 
@@ -117,7 +172,7 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 
 	door.sGridNo = site.gridNo;
 	door.fLocked = TRUE;
-	door.ubLockID = entry.lockId;
+	door.ubLockID = generatedLockId;
 	door.ubTrapID = hasTrap ? trapId : NO_TRAP;
 	door.ubTrapLevel = hasTrap ? trapLevel : 0;
 	door.bPerceivedLocked = DOOR_PERCEIVED_UNKNOWN;
@@ -169,4 +224,5 @@ void ContainerLootSecurity::ClearGeneratedForSector(INT16 sSectorX, INT16 sSecto
 void ContainerLootSecurity::Reset()
 {
 	sGeneratedLocks.clear();
+	sGeneratedLockTemplatesReady = FALSE;
 }

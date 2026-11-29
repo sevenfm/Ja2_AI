@@ -206,6 +206,11 @@ namespace
 		SetBool(L, "money", item.isMoney ? true : false);
 		SetBool(L, "randomItem", item.isRandomItem ? true : false);
 		SetInt(L, "randomItemClass", (int)item.randomItemClass);
+		if (item.isRandomItem)
+		{
+			SetInt(L, "randomItemMinCoolness",
+				(int)ContainerLootRandomItems::MinCandidateCoolness(item.randomItemClass));
+		}
 		SetString(L, "lootType", item.lootTypeId);
 		SetInt(L, "coolness", coolness);
 		SetInt(L, "itemClass", itemClass);
@@ -375,6 +380,8 @@ namespace
 		SetInt(L, "sectorX", ctx.sectorX);
 		SetInt(L, "sectorY", ctx.sectorY);
 		SetInt(L, "sectorZ", ctx.sectorZ);
+		// travnik: deterministic Lua loot PRNG is seeded from the saved campaign seed.
+		SetInt(L, "campaignSeed", (int)ContainerLoot::GetCampaignSeed());
 		SetInt(L, "difficulty", ctx.difficulty);
 		SetInt(L, "progress", ctx.progress);
 		SetInt(L, "currentProgress", ctx.currentProgress);

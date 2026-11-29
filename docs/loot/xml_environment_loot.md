@@ -215,13 +215,19 @@ Security-блоки описывают замки и ловушки контей
 
 ```xml
 <CONTAINER_SECURITY>
-    <SECURITY_PROFILE id="base_value" lockChanceMin="20" lockId="0" ... />
+    <SECURITY_PROFILE id="base_value"
+        lockChanceMin="15" lockChanceMax="20"
+        trapChanceMin="10" trapChanceMax="15"
+        lockChanceCap="35" trapChanceCap="30"
+        lockId="0" ... />
 </CONTAINER_SECURITY>
 
 <SECTOR_SECURITY>
     <TAG name="sam" lockBonus="15" trapBonus="20" trapLevelBonus="1" />
 </SECTOR_SECURITY>
 ```
+
+`lockChance` — шанс запертого контейнера без ловушки. `trapChance` — шанс запертого контейнера с ловушкой. Ловушка всегда создаёт замок; trap-only состояния нет.
 
 Подробные формулы, допустимые trap ID и правила применения:
 `docs/loot/container_loot_configuration.md`.

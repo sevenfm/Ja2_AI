@@ -190,7 +190,7 @@ namespace ContainerLootData
 		std::vector<UINT8> kinds;		// travnik: KIND_CONTAINER/KIND_NATURE/KIND_VEHICLE
 		std::vector<LootPlacementDef> placements;
 		std::vector<LootItemDef> items;
-		INT32	priority;		// travnik: приоритет профиля (больше — важнее)
+		INT32	priority;		// travnik: приоритет профиля (меньше — важнее; при равенстве решает порядок XML)
 		INT32	maxSites;		// travnik: максимум сайтов профиля на сектор (0 = без лимита)
 		UINT8	emptyChance;
 		UINT8	minRolls;

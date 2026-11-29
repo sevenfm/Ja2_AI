@@ -1,6 +1,7 @@
 #ifdef PRECOMPILEDHEADERS
 	#include "Utils All.h"
 	#include "Game Clock.h"
+	#include "GameSettings.h"
 #else
 	#include "sgp.h"
 	#include "font.h"
@@ -943,6 +944,9 @@ void MapScreenMessage( UINT16 usColor, UINT8 ubPriority, STR16 pStringA, ... )
 
 	if( ubPriority == MSG_BETAVERSION )
 	{
+		// sevenfm: store all debug messages
+		AddTacticalDebugMessage(DestString);
+
 		usColor = BETAVERSION_COLOR;
 		#ifndef JA2BETAVERSION
 			#ifndef JA2TESTVERSION
@@ -953,21 +957,18 @@ void MapScreenMessage( UINT16 usColor, UINT8 ubPriority, STR16 pStringA, ... )
 		va_start(argptr, pStringA);			// Set up variable argument pointer
 		vswprintf(DestString, pStringA, argptr);	// process gprintf string (get output str)
 		va_end(argptr);
-
-		// travnik: add the already formatted message to the in-game console
-		AddTacticalDebugMessage(DestString);
 		WriteMessageToFile( DestString );
 	}
 
 	if( ubPriority == MSG_TESTVERSION )
 	{
+		// sevenfm: store all debug messages
+		AddTacticalDebugMessage(DestString);
+
 		usColor = TESTVERSION_COLOR;
 		va_start(argptr, pStringA);			// Set up variable argument pointer
 		vswprintf(DestString, pStringA, argptr);	// process gprintf string (get output str)
 		va_end(argptr);
-
-		// travnik: add the already formatted message to the in-game console
-		AddTacticalDebugMessage(DestString);
 
 		#ifndef JA2TESTVERSION
 			return;
@@ -1111,11 +1112,10 @@ std::vector<std::wstring> gTacticalDebugMessageVector;
 std::vector<std::wstring> gTacticalAIMessageVector;
 std::vector<std::wstring> gTacticalHelpMessageVector;
 
-// travnik: in debug builds mirror the in-game console panel to a text log
-#ifdef _DEBUG
+// travnik: optional mirror of the in-game console panel to a text log; disabled by default.
 static void LogTacticalConsoleMessage(const CHAR16* pStr, const wchar_t* pTag)
 {
-	if (pStr == NULL || pStr[0] == L'\0')
+	if (!gGameExternalOptions.fTacticalConsoleLog || pStr == NULL || pStr[0] == L'\0')
 		return;
 
 	static sgp::Logger_ID logId = (sgp::Logger_ID)-1;
@@ -1127,11 +1127,6 @@ static void LogTacticalConsoleMessage(const CHAR16* pStr, const wchar_t* pTag)
 
 	SGP_LOG(logId) << L"[" << pTag << L"] " << pStr << sgp::endl;
 }
-#else
-static void LogTacticalConsoleMessage(const CHAR16*, const wchar_t*)
-{
-}
-#endif
 
 void AddTacticalMessage(CHAR16 *pStr, UINT16 usColor)
 {

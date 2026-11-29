@@ -11,6 +11,9 @@ public:
 
 	// travnik: проверка класса без выбора предмета и без расхода RNG.
 	static BOOLEAN HasCandidates(UINT16 usClass, UINT8 ubMaxCoolness);
+
+	// travnik: минимальный coolness валидного кандидата; 0xFF — кандидатов нет.
+	static UINT8 MinCandidateCoolness(UINT16 usClass);
 };
 
 #endif

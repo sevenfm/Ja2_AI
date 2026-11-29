@@ -1,6 +1,7 @@
 #include "Feature/ContainerLoot/ContainerLootScanner.h"
 #include "Feature/ContainerLoot/ContainerLoot.h"
 #include "Feature/ContainerLoot/ContainerLootXml.h"
+#include "Feature/ContainerLoot/ContainerLootSectorContext.h"
 
 #include "worlddef.h"
 #include "tiledef.h"
@@ -404,6 +405,16 @@ namespace
 		return FALSE;
 	}
 
+	// travnik: only a profile with hidden but no open placement keeps a stash hidden.
+	BOOLEAN ProfileIsHiddenOnly(const ContainerLootData::LootProfile* profile)
+	{
+		if (!profile)
+			return FALSE;
+
+		return (ProfileHasPlacement(*profile, ContainerLootData::PLACEMENT_HIDDEN) &&
+			!ProfileHasPlacement(*profile, ContainerLootData::PLACEMENT_OPEN)) ? TRUE : FALSE;
+	}
+
 	UINT32 MakeSiteRandomKey(INT16 sectorX, INT16 sectorY, INT8 sectorZ,
 		INT32 gridNo, const std::string& profile, UINT32 campaignSeed)
 	{
@@ -542,12 +553,8 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 
 				// travnik: a hidden-only profile keeps the stash hidden even when the
 				// structure also has STRUCTURE_OPENABLE (for example alcohol_cache tiles).
-				const BOOLEAN profileWantsHidden =
-					ProfileHasPlacement(*profile, ContainerLootData::PLACEMENT_HIDDEN);
-				const BOOLEAN profileWantsOpen =
-					ProfileHasPlacement(*profile, ContainerLootData::PLACEMENT_OPEN);
 				const BOOLEAN canOpen = ((flags & STRUCTURE_OPENABLE) &&
-					!(profileWantsHidden && !profileWantsOpen)) ? TRUE : FALSE;
+					!ProfileIsHiddenOnly(profile)) ? TRUE : FALSE;
 
 				site.kind = canOpen ? ContainerLootData::KIND_CONTAINER : ContainerLootData::KIND_PROP;
 				site.canOpen = canOpen;
@@ -1133,6 +1140,7 @@ namespace
 		INT16 sectorX,
 		INT16 sectorY,
 		INT8 sectorZ,
+		const std::vector<ContainerLootData::LootProfile>& profiles,
 		std::ofstream& allMaps,
 		std::map<UINT32, CatalogEntry>& catalog)
 	{
@@ -1150,6 +1158,9 @@ namespace
 			ContainerLoot::Trace(message);
 			return;
 		}
+
+		ContainerLootData::Context sectorCtx;
+		ContainerLootSectorContext::Resolve(sectorX, sectorY, sectorZ, sectorCtx);
 
 		for (INT32 gridNo = 0; gridNo < WORLD_MAX; ++gridNo)
 		{
@@ -1178,6 +1189,8 @@ namespace
 
 				const UINT16 usIndex = pNode->usIndex;
 				const std::string image = GetTileImageName(usIndex);
+				const UINT16 frame = (usIndex < gTileDatabaseSize) ?
+					gTileDatabase[usIndex].usRegionIndex : 0;
 
 				ITEM_POOL* pPool = NULL;
 				const BOOLEAN hasPool = GetItemPoolFromGround(s->sGridNo, &pPool);
@@ -1210,15 +1223,21 @@ namespace
 					canSurface = ((s->fFlags & STRUCTURE_HASITEMONTOP) != 0);
 				}
 
-				// travnik: синхронно с CollectSites — бочки/касса/автомат
-				// считаются скрытыми тайниками.
-				if (!(s->fFlags & (STRUCTURE_VEHICLE | STRUCTURE_TREE)) &&
-					(IsHiddenContainerImage(image) ||
-					 IsHiddenContainerTile((UINT8)giCurrentTilesetID, usIndex)))
+				// travnik: синхронно с CollectSites — hidden-классификация зависит
+				// от placements выбранного профиля, а не только от тайла.
+				if (IsHiddenContainerImage(image) ||
+					IsHiddenContainerTile((UINT8)giCurrentTilesetID, usIndex))
 				{
-					kind = ContainerLootData::KIND_PROP;
-					canOpen = FALSE;
-					canHide = TRUE;
+					const ContainerLootData::LootProfile* profile =
+						ContainerLootXml::FindProfileForSector(profiles,
+							(UINT8)giCurrentTilesetID, usIndex, image, frame, kind,
+							sectorCtx.sectorType, sectorCtx.sectorTags);
+					const BOOLEAN canOpenHidden = ((s->fFlags & STRUCTURE_OPENABLE) &&
+						!ProfileIsHiddenOnly(profile)) ? TRUE : FALSE;
+
+					kind = canOpenHidden ? ContainerLootData::KIND_CONTAINER : ContainerLootData::KIND_PROP;
+					canOpen = canOpenHidden;
+					canHide = canOpenHidden ? FALSE : TRUE;
 					canSurface = FALSE;
 				}
 
@@ -1396,6 +1415,12 @@ void ContainerLootScanner::ScanAllMaps()
 	allMaps << "sector,gridNo,layer,tileset,usIndex,image,tileType,frame,flags,height,"
 		<< "openable,vehicle,tree,generic,multi,itemOnTop,hasPool,kind,canOpen,canHide,canSurface\n";
 
+	std::vector<ContainerLootData::LootProfile> profiles;
+	std::vector<ContainerLootData::LootTypeDef> lootTypes;
+	std::vector<ContainerLootData::ContainerSecurityProfile> securityProfiles;
+	std::vector<ContainerLootData::SectorSecurityModifier> sectorSecurity;
+	ContainerLootXml::EnsureLoaded(profiles, lootTypes, securityProfiles, sectorSecurity);
+
 	std::map<UINT32, CatalogEntry> catalog;
 	std::set<UINT32> contactGenerated;
 	INT32 mapsScanned = 0;
@@ -1420,7 +1445,7 @@ void ContainerLootScanner::ScanAllMaps()
 
 				if (MapExists((UINT8*)baseName))
 				{
-					ScanMapFile(baseName, baseName, x, y, z, allMaps, catalog);
+					ScanMapFile(baseName, baseName, x, y, z, profiles, allMaps, catalog);
 					++mapsScanned;
 #if CONTAINER_LOOT_GENERATE_CONTACT_SHEETS
 					GenerateContactSheetsForTileset(catalog, contactGenerated, (UINT8)giCurrentTilesetID);
@@ -1430,7 +1455,7 @@ void ContainerLootScanner::ScanAllMaps()
 				const std::string alternate = AlternateMapName(baseName, "_a");
 				if (MapExists((UINT8*)alternate.c_str()))
 				{
-					ScanMapFile(alternate.c_str(), alternate.c_str(), x, y, z, allMaps, catalog);
+					ScanMapFile(alternate.c_str(), alternate.c_str(), x, y, z, profiles, allMaps, catalog);
 					++mapsScanned;
 #if CONTAINER_LOOT_GENERATE_CONTACT_SHEETS
 					GenerateContactSheetsForTileset(catalog, contactGenerated, (UINT8)giCurrentTilesetID);

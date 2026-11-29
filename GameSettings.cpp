@@ -1155,6 +1155,9 @@ void LoadGameExternalOptions()
 
 	// HEADROCK HAM 3.6: Maximum number of messages displayed in Tactical view
 	gGameExternalOptions.ubMaxMessagesTactical				= iniReader.ReadInteger("Tactical Interface Settings","MAXIMUM_MESSAGES_IN_TACTICAL", 6, 1, 36);
+
+	// travnik: optional TacticalConsole.txt mirror of the in-game console; disabled by default.
+	gGameExternalOptions.fTacticalConsoleLog				= iniReader.ReadBoolean("Tactical Interface Settings","TACTICAL_CONSOLE_LOG", FALSE);
 	// Apply a resolution-based limit.
 	
 	if (iResolution >= _640x480 && iResolution < _800x600)

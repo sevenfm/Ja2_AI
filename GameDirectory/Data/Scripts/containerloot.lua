@@ -13,6 +13,43 @@ local MAX_LOOT_TIER = 10
 local MAX_ITEM_COOLNESS = 10
 local MAX_ROLLS = 12
 local MAX_LOCK_ID = 254
+local MAX_SECURITY_CHANCE = 100
+
+-- travnik: собственный PRNG не зависит от CRT rand() и состояния math.random.
+local RANDOM_MODULUS = 4294967296
+local RANDOM_MULTIPLIER = 1664525
+local RANDOM_INCREMENT = 1013904223
+local RANDOM_FALLBACK_SEED = 1
+
+local lootRandomState = RANDOM_FALLBACK_SEED
+
+local function seedLootRandom(ctx)
+    local seed = (ctx.campaignSeed or 0) % RANDOM_MODULUS
+    seed = (seed * RANDOM_MULTIPLIER + RANDOM_INCREMENT + (ctx.sectorX or 0)) % RANDOM_MODULUS
+    seed = (seed * RANDOM_MULTIPLIER + RANDOM_INCREMENT + (ctx.sectorY or 0)) % RANDOM_MODULUS
+    seed = (seed * RANDOM_MULTIPLIER + RANDOM_INCREMENT + (ctx.sectorZ or 0)) % RANDOM_MODULUS
+
+    if seed == 0 then
+        seed = RANDOM_FALLBACK_SEED
+    end
+
+    lootRandomState = seed
+end
+
+local function lootRandomUnit()
+    lootRandomState = (lootRandomState * RANDOM_MULTIPLIER + RANDOM_INCREMENT) % RANDOM_MODULUS
+    return lootRandomState / RANDOM_MODULUS
+end
+
+local function lootRandomInt(minimum, maximum)
+    local low = math.floor(minimum)
+    local high = math.floor(maximum)
+    if high <= low then
+        return low
+    end
+
+    return low + math.floor(lootRandomUnit() * (high - low + 1))
+end
 
 local function clamp(value, minimum, maximum)
     if value < minimum then
@@ -38,7 +75,7 @@ local function pickWeighted(list)
         return nil
     end
 
-    local roll = math.random() * total
+    local roll = lootRandomUnit() * total
     for _, entry in ipairs(list) do
         roll = roll - (entry.weight or 1)
         if roll <= 0 then
@@ -99,6 +136,29 @@ local function chooseTrapType(security)
     return 1
 end
 
+-- travnik: trapChance means locked+trap; lockChance means locked without trap.
+local function rollSecurityOutcome(lockChance, trapChance)
+    lockChance = clamp(lockChance, 0, MAX_SECURITY_CHANCE)
+    trapChance = clamp(trapChance, 0, MAX_SECURITY_CHANCE)
+
+    local total = lockChance + trapChance
+    if total > MAX_SECURITY_CHANCE then
+        local scale = MAX_SECURITY_CHANCE / total
+        lockChance = lockChance * scale
+        trapChance = trapChance * scale
+    end
+
+    local roll = lootRandomInt(1, MAX_SECURITY_CHANCE)
+    if roll <= trapChance then
+        return true, true
+    end
+    if roll <= trapChance + lockChance then
+        return true, false
+    end
+
+    return false, false
+end
+
 local function buildSecurity(site, profile, ctx)
     local result = {
         hasLock = false,
@@ -142,30 +202,31 @@ local function buildSecurity(site, profile, ctx)
     local coolness = ctx.coolnessNorm or 0.0
     local lockMin = math.max(0, security.lockChanceMin or 0)
     local lockMax = math.max(lockMin, security.lockChanceMax or lockMin)
-    local lockChance = math.random(lockMin, lockMax)
+    local lockChance = lootRandomInt(lockMin, lockMax)
     lockChance = lockChance +
         progress * (security.lockProgressWeight or 0.0) +
         coolness * (security.lockCoolnessWeight or 0.0) +
         sumSecurityTagBonus(ctx, "lockBonus")
-    lockChance = clamp(lockChance, 0, security.lockChanceCap or 100)
+    lockChance = clamp(lockChance, 0, security.lockChanceCap or MAX_SECURITY_CHANCE)
 
-    if math.random(100) > lockChance then
+    local trapMin = math.max(0, security.trapChanceMin or 0)
+    local trapMax = math.max(trapMin, security.trapChanceMax or trapMin)
+    local trapChance = lootRandomInt(trapMin, trapMax)
+    trapChance = trapChance +
+        progress * (security.trapProgressWeight or 0.0) +
+        coolness * (security.trapCoolnessWeight or 0.0) +
+        sumSecurityTagBonus(ctx, "trapBonus")
+    trapChance = clamp(trapChance, 0, security.trapChanceCap or MAX_SECURITY_CHANCE)
+
+    local hasLock, hasTrap = rollSecurityOutcome(lockChance, trapChance)
+    if not hasLock then
         return result
     end
 
     result.hasLock = true
     result.lockId = lockId
 
-    local trapMin = math.max(0, security.trapChanceMin or 0)
-    local trapMax = math.max(trapMin, security.trapChanceMax or trapMin)
-    local trapChance = math.random(trapMin, trapMax)
-    trapChance = trapChance +
-        progress * (security.trapProgressWeight or 0.0) +
-        coolness * (security.trapCoolnessWeight or 0.0) +
-        sumSecurityTagBonus(ctx, "trapBonus")
-    trapChance = clamp(trapChance, 0, security.trapChanceCap or 100)
-
-    if math.random(100) > trapChance then
+    if not hasTrap then
         return result
     end
 
@@ -174,7 +235,7 @@ local function buildSecurity(site, profile, ctx)
 
     local levelMin = math.max(1, security.trapLevelMin or 1)
     local levelMax = math.max(levelMin, security.trapLevelMax or levelMin)
-    local level = math.random(levelMin, levelMax)
+    local level = lootRandomInt(levelMin, levelMax)
     level = level + math.floor(progress * (security.trapLevelProgressWeight or 0.0))
     level = level + math.floor(coolness * (security.trapLevelCoolnessWeight or 0.0))
     level = level + sumSecurityTagBonus(ctx, "trapLevelBonus")
@@ -247,7 +308,7 @@ local function choosePlacement(site, profile)
         return nil
     end
 
-    local roll = math.random() * total
+    local roll = lootRandomUnit() * total
     for _, placement in ipairs(placements) do
         local allowed = false
         if placement.type == "open" then
@@ -295,7 +356,9 @@ local function entryAllowed(entry, ctx, tier, maxCoolness, minTier, maxTier, pla
     end
 
     if entry.randomItem then
-        return (entry.randomItemClass or 0) > 0
+        local minCoolness = entry.randomItemMinCoolness or 0
+        return (entry.randomItemClass or 0) > 0 and
+            minCoolness <= (maxCoolness or MAX_ITEM_COOLNESS)
     end
 
     if (entry.item or 0) <= 0 then
@@ -434,7 +497,7 @@ local function makeLootForProfile(profile, ctx, tier, placement, lootTypes, prof
     local emptyChance = (profile.emptyChance or 0) * (ctx.emptyChanceScale or 1) *
         (1 + progressLoss / 200)
     emptyChance = clamp(emptyChance, 0, 100)
-    if emptyChance > 0 and math.random(100) <= emptyChance then
+    if emptyChance > 0 and lootRandomInt(1, 100) <= emptyChance then
         return items, money, profile, placement
     end
 
@@ -442,7 +505,7 @@ local function makeLootForProfile(profile, ctx, tier, placement, lootTypes, prof
     local maxRolls = math.max(minRolls, profile.maxRolls or minRolls)
     maxRolls = math.min(maxRolls, MAX_ROLLS)
 
-    local rolls = math.random(minRolls, maxRolls)
+    local rolls = lootRandomInt(minRolls, maxRolls)
     for _ = 1, rolls do
         local entry = pickWeighted(pool)
         if not entry then
@@ -451,7 +514,7 @@ local function makeLootForProfile(profile, ctx, tier, placement, lootTypes, prof
 
         local minAmount = math.max(1, entry.min or 1)
         local maxAmount = math.max(minAmount, entry.max or minAmount)
-        local amount = math.random(minAmount, maxAmount)
+        local amount = lootRandomInt(minAmount, maxAmount)
 
         if entry.money then
             local multiplier = 1 + ((ctx.progress or 0) / 100) * (ctx.moneyProgressScale or 0.5)
@@ -465,7 +528,7 @@ local function makeLootForProfile(profile, ctx, tier, placement, lootTypes, prof
                 randomItemClass = entry.randomItemClass or 0,
                 maxCoolness = maxCoolness,
                 count = math.min(10, amount),
-                condition = math.random(statusMin, statusMax),
+                condition = lootRandomInt(statusMin, statusMax),
             }
         end
     end
@@ -517,6 +580,8 @@ local function siteSortLess(left, right)
 end
 
 function GenerateSectorLoot(ctx)
+    seedLootRandom(ctx)
+
     local plan = {}
     local profiles = ctx.profiles or {}
     local lootTypes = ctx.lootTypes or {}

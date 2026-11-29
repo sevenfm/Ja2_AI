@@ -1195,6 +1195,9 @@ typedef struct
 	// HEADROCK HAM 3.6: Maximum number of messages displayed in Tactical view
 	UINT8 ubMaxMessagesTactical;
 
+	// travnik: optional TacticalConsole.txt mirror of the in-game console; disabled by default.
+	BOOLEAN fTacticalConsoleLog;
+
 	// HEADROCK HAM 3.6: Daily upkeep costs for militia
 	UINT16 usDailyCostTownGreen;
 	UINT16 usDailyCostTownRegular;

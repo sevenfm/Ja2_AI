@@ -214,8 +214,25 @@ BOOLEAN KeyExistsInInventory( SOLDIERTYPE *pSoldier, UINT8 ubKeyID )
 }
 
 
+BOOLEAN LockRequiresNoKey( UINT8 ubLockID )
+{
+	if (ubLockID >= NUM_LOCKS)
+		return FALSE;
+
+	return (LockTable[ubLockID].usKeyItem == NO_KEY) ? TRUE : FALSE;
+}
+
+static BOOLEAN IsReservedGeneratedLockId( UINT8 ubLockID )
+{
+	return (ubLockID >= RESERVED_LOCK_ID_FIRST &&
+		ubLockID <= RESERVED_LOCK_ID_LAST) ? TRUE : FALSE;
+}
+
 BOOLEAN ValidKey( DOOR * pDoor, UINT8 ubKeyID )
 {
+	if (!pDoor || IsReservedGeneratedLockId(pDoor->ubLockID))
+		return FALSE;
+
 	return (pDoor->ubLockID == ubKeyID);
 }
 
@@ -257,20 +274,21 @@ BOOLEAN AttemptToUnlockDoor( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 	UINT8 ubLoop;
 	UINT8		ubKeyID;
 
+	if (!pDoor || !pDoor->fLocked || IsReservedGeneratedLockId(pDoor->ubLockID))
+		return( FALSE );
+
 	for( ubLoop = 0; ubLoop < MAX_KEYS_PER_LOCK; ubLoop++)
 	{
 		ubKeyID = pDoor->ubLockID;
 		if (KeyExistsInKeyRing( pSoldier, ubKeyID, NULL ))
 		{
 			// unlock door and move key to front of key ring!
-			DoUnlockDoor( pDoor, ubKeyID );
-			return( TRUE );
+			return( DoUnlockDoor( pDoor, ubKeyID ) );
 		}
 		else if (KeyExistsInInventory( pSoldier, ubKeyID ))
 		{
 			// unlock door!
-			DoUnlockDoor( pDoor, ubKeyID );
-			return( TRUE );
+			return( DoUnlockDoor( pDoor, ubKeyID ) );
 		}
 	}
 
@@ -285,20 +303,21 @@ BOOLEAN AttemptToLockDoor( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 	UINT8 ubLoop;
 	UINT8		ubKeyID;
 
+	if (!pDoor || pDoor->fLocked || IsReservedGeneratedLockId(pDoor->ubLockID))
+		return( FALSE );
+
 	for( ubLoop = 0; ubLoop < MAX_KEYS_PER_LOCK; ubLoop++)
 	{
 		ubKeyID = pDoor->ubLockID;
 		if (KeyExistsInKeyRing( pSoldier, ubKeyID, NULL ))
 		{
 			// lock door and move key to front of key ring!
-			DoLockDoor( pDoor, ubKeyID );
-			return( TRUE );
+			return( DoLockDoor( pDoor, ubKeyID ) );
 		}
 		else if (KeyExistsInInventory( pSoldier, ubKeyID ))
 		{
 			// lock door!
-			DoLockDoor( pDoor, ubKeyID );
-			return( TRUE );
+			return( DoLockDoor( pDoor, ubKeyID ) );
 		}
 	}
 	// drat, couldn't find the key
