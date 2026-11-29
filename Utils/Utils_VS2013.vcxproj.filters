@@ -78,6 +78,9 @@
     <ClInclude Include="message.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="TacticalConsoleLog.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Multi Language Graphic Utils.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -255,6 +258,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="message.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="TacticalConsoleLog.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Multi Language Graphic Utils.cpp">

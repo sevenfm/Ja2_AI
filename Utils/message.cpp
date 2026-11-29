@@ -1,6 +1,8 @@
 #ifdef PRECOMPILEDHEADERS
 	#include "Utils All.h"
 	#include "Game Clock.h"
+	// travnik: TACTICAL_CONSOLE_LOG option.
+	#include "GameSettings.h"
 #else
 	#include "sgp.h"
 	#include "font.h"
@@ -33,6 +35,9 @@
 	#include <locale>
 	#include <codecvt>
 #endif
+
+// travnik: optional TacticalConsole.txt mirror lives in its own class.
+#include "TacticalConsoleLog.h"
 
 typedef struct
 {
@@ -1115,6 +1120,8 @@ void AddTacticalMessage(CHAR16 *pStr, UINT16 usColor)
 {
 	gTacticalMessageVector.push_back(std::wstring(pStr));
 	gusTacticalMessageColorVector.push_back(usColor);
+	// travnik: optional TacticalConsole.txt mirror.
+	TacticalConsoleLog::Write(pStr, L"MSG");
 
 	if (TacticalLeftPanelActive())
 	{
@@ -1131,6 +1138,8 @@ void AddTacticalMessage(CHAR16 *pStr, UINT16 usColor)
 void AddTacticalDebugMessage(CHAR16 *pStr)
 {
 	gTacticalDebugMessageVector.push_back(std::wstring(pStr));
+	// travnik: optional TacticalConsole.txt mirror.
+	TacticalConsoleLog::Write(pStr, L"DEBUG");
 
 	if( guiCurrentScreen == GAME_SCREEN )
 		fInterfacePanelDirty = DIRTYLEVEL2;
@@ -1139,6 +1148,8 @@ void AddTacticalDebugMessage(CHAR16 *pStr)
 void AddTacticalAIMessage(CHAR16 *pStr)
 {
 	gTacticalAIMessageVector.push_back(std::wstring(pStr));
+	// travnik: optional TacticalConsole.txt mirror.
+	TacticalConsoleLog::Write(pStr, L"AI");
 
 	if( guiCurrentScreen == GAME_SCREEN )
 		fInterfacePanelDirty = DIRTYLEVEL2;

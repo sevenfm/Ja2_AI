@@ -1,0 +1,683 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ENVIRONMENT_LOOT version="1">
+	<CONTAINER_SECURITY>
+		<SECURITY_PROFILE id="default"
+			lockChanceMin="0" lockChanceMax="0"
+			trapChanceMin="0" trapChanceMax="0"
+			lockChanceCap="0" trapChanceCap="0"
+			lockProgressWeight="0" lockCoolnessWeight="0"
+			trapProgressWeight="0" trapCoolnessWeight="0"
+			trapLevelMin="1" trapLevelMax="1"
+			trapLevelProgressWeight="0" trapLevelCoolnessWeight="0"
+			lockId="0">
+			<TRAP_TYPES></TRAP_TYPES>
+		</SECURITY_PROFILE>
+		<SECURITY_PROFILE id="base_value" lockChanceMin="15" lockChanceMax="20" trapChanceMin="10" trapChanceMax="15" lockChanceCap="35" trapChanceCap="30" lockProgressWeight="0.10" lockCoolnessWeight="10.0" trapProgressWeight="0.10" trapCoolnessWeight="10.0" trapLevelMin="1" trapLevelMax="4" trapLevelProgressWeight="0.02" trapLevelCoolnessWeight="2.0" lockId="0">
+			<TRAP_TYPES>
+				<TRAP_TYPE id="EXPLOSION" weight="60" />
+				<TRAP_TYPE id="ELECTRIC" weight="40" />
+			</TRAP_TYPES>
+		</SECURITY_PROFILE>
+		<SECURITY_PROFILE id="high_value"
+			lockChanceMin="20" lockChanceMax="25"
+			trapChanceMin="20" trapChanceMax="30"
+			lockChanceCap="40" trapChanceCap="35"
+			lockProgressWeight="0.10" lockCoolnessWeight="10.0"
+			trapProgressWeight="0.10" trapCoolnessWeight="10.0"
+			trapLevelMin="3" trapLevelMax="6"
+			trapLevelProgressWeight="0.02" trapLevelCoolnessWeight="2.0"
+			lockId="5">
+			<TRAP_TYPES>
+				<TRAP_TYPE id="EXPLOSION" weight="40" />
+				<TRAP_TYPE id="SILENT_ALARM" weight="30" />
+				<TRAP_TYPE id="SUPER_ELECTRIC" weight="30" />
+			</TRAP_TYPES>
+		</SECURITY_PROFILE>
+	</CONTAINER_SECURITY>
+	<SECTOR_SECURITY>
+		<TAG name="sam" lockBonus="15" trapBonus="20" trapLevelBonus="1" />
+		<TAG name="military" lockBonus="8" trapBonus="10" trapLevelBonus="0" />
+		<TAG name="wealthy" lockBonus="5" trapBonus="5" trapLevelBonus="0" />
+		<TAG name="underground" lockBonus="5" trapBonus="5" trapLevelBonus="0" />
+		<TAG name="mine" lockBonus="3" trapBonus="3" trapLevelBonus="0" />
+	</SECTOR_SECURITY>
+	<LOOT_TYPES>
+		<LOOT_TYPE id="base_medical_supplies" minTier="0" maxTier="10">
+			<ITEM id="201" weight="200" min="1" max="1" statusMin="20" statusMax="100" minTier="2" />
+			<ITEM id="202" weight="50" min="1" max="1" statusMin="20" statusMax="100" minTier="4" />
+			<ITEM id="202" weight="400" min="1" max="1" statusMin="100" statusMax="100" maxTier="5" />
+			<ITEM id="201" weight="500" min="1" max="1" statusMin="100" statusMax="100" maxTier="3" />
+			<ITEM id="236" weight="200" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="235" weight="10" min="1" max="1" statusMin="100" statusMax="100" minTier="6" />
+			<ITEM id="220" weight="200" min="1" max="1" statusMin="100" statusMax="100" minTier="1" maxTier="6" />
+		</LOOT_TYPE>
+		<!-- travnik: категорийные пулы для профилей 1-8 и обойм ammo_only. -->
+		<LOOT_TYPE id="hight_medical_supplies" minTier="0" maxTier="10">
+			<ITEM id="201" weight="200" min="1" max="1" statusMin="80" statusMax="100" minTier="0" />
+			<ITEM id="202" weight="200" min="1" max="1" statusMin="80" statusMax="100" minTier="4" />
+			<ITEM id="235" weight="100" min="1" max="1" statusMin="100" statusMax="100" minTier="6" />
+			<ITEM id="222" weight="100" min="1" max="1" statusMin="100" statusMax="100" minTier="6" />
+		</LOOT_TYPE>
+		<LOOT_TYPE id="sidearms_only" minTier="0" maxTier="10">
+			<ITEM id="3" weight="220" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Beretta 92F, cool 4 -->
+			<ITEM id="8" weight="200" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- M1911A1, cool 3 -->
+			<ITEM id="4707" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- PM, cool 3 -->
+			<ITEM id="4949" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Skorpion, cool 3 -->
+			<ITEM id="1" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="7" /> <!-- Glock 17, cool 6 -->
+			<ITEM id="7" weight="90" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="7" /> <!-- Desert Eagle .357, cool 4 -->
+			<ITEM id="4578" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="7" /> <!-- Mini-Uzi, cool 3 -->
+			<ITEM id="4580" weight="70" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Micro-Uzi, cool 3 -->
+			<ITEM id="4765" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- OA-93, cool 6 -->
+			<ITEM id="4255" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- CMMG 7.3, cool 7 -->
+			<ITEM id="4971" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- Veresk (<), cool 10 -->
+			<ITEM id="4508" weight="10" min="1" max="1" statusMin="50" statusMax="100" minTier="7" maxTier="10" /> <!-- MP7 PDW, cool 10 -->
+		</LOOT_TYPE>
+
+		<LOOT_TYPE id="smg_only" minTier="0" maxTier="10">
+			<ITEM id="16" weight="200" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Type 85, cool 3 -->
+			<ITEM id="11" weight="180" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Thompson M1A1, cool 2 -->
+			<ITEM id="4576" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Uzi, cool 3 -->
+			<ITEM id="5067" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- MPL, cool 3 -->
+			<ITEM id="4461" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="7" /> <!-- MP5A4, cool 4 -->
+			<ITEM id="4243" weight="90" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="7" /> <!-- M-960A, cool 4 -->
+			<ITEM id="4351" weight="70" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- SAF, cool 4 -->
+			<ITEM id="4837" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- PPsh-41, cool 2 -->
+			<ITEM id="4473" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- MP5SD5, cool 5 -->
+			<ITEM id="15" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- P90, cool 9 -->
+			<ITEM id="4508" weight="10" min="1" max="1" statusMin="50" statusMax="100" minTier="7" maxTier="10" /> <!-- MP7 PDW, cool 10 -->
+		</LOOT_TYPE>
+
+		<LOOT_TYPE id="assault_rifles_only" minTier="0" maxTier="10">
+			<ITEM id="4041" weight="220" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- AK-47, cool 5 -->
+			<ITEM id="4042" weight="180" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- AKS-47, cool 5 -->
+			<ITEM id="4893" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- SA vz.58, cool 6 -->
+			<ITEM id="26" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- AKM, cool 6 -->
+			<ITEM id="14" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- AKS-74U, cool 6 -->
+			<ITEM id="20" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- AUG, cool 8 -->
+			<ITEM id="25" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- AK-74, cool 7 -->
+			<ITEM id="29" weight="90" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- G3A3, cool 7 -->
+			<ITEM id="4270" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Commando LE901, cool 5 -->
+			<ITEM id="4337" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- L85A2, cool 7 -->
+			<ITEM id="4482" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- G36, cool 8 -->
+		</LOOT_TYPE>
+
+		<LOOT_TYPE id="sniper_rifles_only" minTier="0" maxTier="10">
+			<ITEM id="18" weight="160" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="8" /> <!-- SVD, cool 6 -->
+			<ITEM id="4205" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="9" /> <!-- M501, cool 6 -->
+			<ITEM id="4329" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="9" /> <!-- SVDS, cool 7 -->
+			<ITEM id="5064" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="9" /> <!-- VSk-94, cool 9 -->
+			<ITEM id="4167" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- VSS Vintorez, cool 9 -->
+			<ITEM id="4445" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- PSG1, cool 9 -->
+			<ITEM id="19" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="7" maxTier="10" /> <!-- M24, cool 7 -->
+			<ITEM id="4642" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="7" maxTier="10" /> <!-- SR-25, cool 8 -->
+			<ITEM id="4181" weight="10" min="1" max="1" statusMin="50" statusMax="100" minTier="9" maxTier="10" /> <!-- M82A2, cool 10 -->
+			<ITEM id="4040" weight="8" min="1" max="1" statusMin="50" statusMax="100" minTier="9" maxTier="10" /> <!-- AWM, cool 10 -->
+			<ITEM id="4334" weight="8" min="1" max="1" statusMin="50" statusMax="100" minTier="9" maxTier="10" /> <!-- DSR-1, cool 9 -->
+			<ITEM id="4662" weight="6" min="1" max="1" statusMin="50" statusMax="100" minTier="9" maxTier="10" /> <!-- KSVK, cool 10 -->
+		</LOOT_TYPE>
+
+		<LOOT_TYPE id="heavy_weapons_only" minTier="0" maxTier="10">
+			<ITEM id="4222" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- BAR, cool 4 -->
+			<ITEM id="4223" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="6" /> <!-- M1919 A6, cool 6 -->
+			<ITEM id="4871" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="6" /> <!-- RPD, cool 7 -->
+			<ITEM id="4872" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="7" /> <!-- RPK, cool 8 -->
+			<ITEM id="35" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="8" /> <!-- RPK-74, cool 9 -->
+			<ITEM id="4695" weight="70" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="8" /> <!-- M60E3, cool 9 -->
+			<ITEM id="34" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="9" /> <!-- Minimi, cool 7 -->
+			<ITEM id="36" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="9" /> <!-- HK 21E, cool 9 -->
+			<ITEM id="4373" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- FN MAG, cool 9 -->
+			<ITEM id="4550" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="7" maxTier="10" /> <!-- MG43, cool 9 -->
+			<ITEM id="4811" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="7" maxTier="10" /> <!-- Pecheneg, cool 9 -->
+			<ITEM id="4810" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="7" maxTier="10" /> <!-- PKM, cool 8 -->
+			<ITEM id="1035" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Rifle Grenades, cool 3 -->
+			<ITEM id="1213" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- RPG-2, cool 4 -->
+			<ITEM id="40" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- M79, cool 4 -->
+			<ITEM id="1022" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- RPG-7, cool 5 -->
+			<ITEM id="51" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- LAW, cool 5 -->
+			<ITEM id="50" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- M203PI, cool 5 -->
+			<ITEM id="1008" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- AG36, cool 8 -->
+			<ITEM id="1024" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- RPG-27, cool 8 -->
+			<ITEM id="1015" weight="10" min="1" max="1" statusMin="50" statusMax="100" minTier="7" maxTier="10" /> <!-- MGL-140, cool 8 -->
+			<ITEM id="1021" weight="5" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- Commando Mortar, cool 9 -->
+		</LOOT_TYPE>
+
+		<LOOT_TYPE id="rifles_only" minTier="0" maxTier="10">
+			<ITEM id="17" weight="180" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- SKS, cool 4 -->
+			<ITEM id="4503" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- SL8, cool 5 -->
+			<ITEM id="4680" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- M1 Carbine, cool 3 -->
+			<ITEM id="22" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- Mini-14, cool 5 -->
+			<ITEM id="4739" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- Mosin-Nagant, cool 3 -->
+			<ITEM id="4718" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- Kar 98k, cool 3 -->
+			<ITEM id="4681" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="6" /> <!-- M1 Garand, cool 4 -->
+			<ITEM id="5089" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="6" /> <!-- Zastava, cool 5 -->
+			<ITEM id="4504" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- SL9SD, cool 8 -->
+			<ITEM id="4128" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- .50 Beowulf Rifle, cool 4 -->
+		</LOOT_TYPE>
+
+		<LOOT_TYPE id="clothing_only" minTier="0" maxTier="10">
+			<ITEM id="856" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- T-Shirt -->
+			<ITEM id="702" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Leather Jacket, cool 1 -->
+			<ITEM id="704" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Longcoat, cool 1 -->
+			<ITEM id="708" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Uniform, cool 1 -->
+			<ITEM id="818" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="6" /> <!-- Wool Cap, cool 1 -->
+			<ITEM id="823" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="6" /> <!-- Red Army Cap, cool 2 -->
+			<ITEM id="880" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="6" /> <!-- Face Mask, cool 3 -->
+			<ITEM id="820" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="6" /> <!-- Boonie Hat, cool 4 -->
+			<ITEM id="708" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Uniform, cool 1 -->
+			<ITEM id="893" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Ghillie Hood, cool 8 -->
+			<ITEM id="895" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Ghillie Pants, cool 8 -->
+			<ITEM id="3761" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Ghillie Suit 1, cool 1 -->
+		</LOOT_TYPE>
+		
+		<LOOT_TYPE id="city_clothing_only" minTier="0" maxTier="10">
+			<!-- travnik: городская гражданская одежда. Отдельных предметов обуви в SDO/r7609 нет, поэтому гражданский комплект представлен item 1577 Civilian Clothes. -->
+			<ITEM id="1577" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Clothes, cool 5 -->
+			<ITEM id="856" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- T-Shirt -->
+			<ITEM id="194" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- T-Shirt, cool 1 -->
+			<ITEM id="702" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Leather Jacket, cool 1 -->
+			<ITEM id="704" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Longcoat, cool 1 -->
+			<ITEM id="818" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Wool Cap, cool 1 -->
+			<ITEM id="1606" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Black Shirt, cool 5 -->
+			<ITEM id="1607" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Blue Shirt, cool 5 -->
+			<ITEM id="1608" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Brown Shirt, cool 5 -->
+			<ITEM id="1609" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Green Shirt, cool 5 -->
+			<ITEM id="1610" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Grey Shirt, cool 5 -->
+			<ITEM id="1611" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Yellow Shirt, cool 5 -->
+			<ITEM id="1612" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- White Shirt, cool 5 -->
+			<ITEM id="1613" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Purple Shirt, cool 5 -->
+			<ITEM id="1614" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Red Shirt, cool 5 -->
+			<ITEM id="1615" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Jean Shirt, cool 5 -->
+			<ITEM id="1616" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Light Green Shirt, cool 5 -->
+			<ITEM id="1617" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Beige Pants, cool 5 -->
+			<ITEM id="1618" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Black Pants, cool 5 -->
+			<ITEM id="1619" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Bluejeans, cool 5 -->
+			<ITEM id="1621" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Jean Pants, cool 5 -->
+			<ITEM id="1622" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="5" /> <!-- Tan Pants, cool 5 -->
+		</LOOT_TYPE>
+
+		<LOOT_TYPE id="junk_only" minTier="0" maxTier="10">
+			<ITEM id="312" weight="140" min="1" max="2" statusMin="50" statusMax="100" minTier="0" maxTier="10" /> <!-- Can, cool 1 -->
+			<ITEM id="311" weight="100" min="1" max="2" statusMin="50" statusMax="100" minTier="0" maxTier="10" /> <!-- String, cool 1 -->
+			<ITEM id="320" weight="80" min="1" max="2" statusMin="50" statusMax="100" minTier="0" maxTier="10" /> <!-- Gum, cool 1 -->
+			<ITEM id="385" weight="80" min="1" max="2" statusMin="50" statusMax="100" minTier="0" maxTier="10" /> <!-- Rubber Band, cool 1 -->
+			<ITEM id="314" weight="60" min="1" max="2" statusMin="50" statusMax="100" minTier="0" maxTier="10" /> <!-- Marbles, cool 3 -->
+			<ITEM id="316" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="1" />
+			<ITEM id="314" weight="40" min="1" max="1" statusMin="100" statusMax="100" minTier="3" />
+			<ITEM id="247" weight="80" min="1" max="1" statusMin="40" statusMax="90" />
+			<ITEM id="308" weight="80" min="1" max="1" statusMin="40" statusMax="90" />
+		</LOOT_TYPE>
+
+		<LOOT_TYPE id="ammo_only" minTier="0" maxTier="10">
+			<!-- 9x19 / .45 / 10mm / 5.45 / 5.56 / 7.62 / 12g / .50 -->
+			<ITEM id="71" weight="220" min="1" max="2" statusMin="100" statusMax="100" minTier="0" maxTier="4" /> <!-- 9x19mm Mag 15, cool 1 -->
+			<ITEM id="72" weight="160" min="1" max="2" statusMin="100" statusMax="100" minTier="0" maxTier="4" /> <!-- 9x19mm SMG Mag, cool 3 -->
+			<ITEM id="80" weight="160" min="1" max="2" statusMin="100" statusMax="100" minTier="0" maxTier="4" /> <!-- .45 ACP Mag, cool 2 -->
+			<ITEM id="81" weight="120" min="1" max="2" statusMin="100" statusMax="100" minTier="0" maxTier="4" /> <!-- .45 ACP SMG Mag, cool 3 -->
+			<ITEM id="77" weight="100" min="1" max="2" statusMin="100" statusMax="100" minTier="0" maxTier="4" /> <!-- .38 S-Load, cool 1 -->
+			<ITEM id="91" weight="100" min="1" max="2" statusMin="100" statusMax="100" minTier="0" maxTier="4" /> <!-- .357 Mag HP, cool 2 -->
+			<ITEM id="6500" weight="80" min="1" max="2" statusMin="100" statusMax="100" minTier="0" maxTier="4" /> <!-- 9x18mm, 12, cool 1 -->
+			<ITEM id="94" weight="120" min="1" max="2" statusMin="100" statusMax="100" minTier="0" maxTier="4" /> <!-- 5.56mm Mag 30, cool 5 -->
+			<ITEM id="96" weight="100" min="1" max="2" statusMin="100" statusMax="100" minTier="0" maxTier="4" /> <!-- 7.62x39mm 10, cool 4 -->
+			<ITEM id="6575" weight="100" min="1" max="2" statusMin="100" statusMax="100" minTier="1" maxTier="5" /> <!-- 10mm Pistol Mag, cool 3 -->
+			<ITEM id="92" weight="100" min="1" max="2" statusMin="100" statusMax="100" minTier="2" maxTier="6" /> <!-- 5.45x39mm Mag, cool 4 -->
+			<ITEM id="107" weight="80" min="1" max="2" statusMin="100" statusMax="100" minTier="1" maxTier="5" /> <!-- 12g Shells 7, cool 3 -->
+			<ITEM id="73" weight="100" min="1" max="2" statusMin="100" statusMax="100" minTier="2" maxTier="7" /> <!-- 9x19mm Mag 15 AP, cool 2 -->
+			<ITEM id="83" weight="80" min="1" max="2" statusMin="100" statusMax="100" minTier="2" maxTier="7" /> <!-- .45 ACP SMG Mag AP, cool 3 -->
+			<ITEM id="6576" weight="80" min="1" max="2" statusMin="100" statusMax="100" minTier="2" maxTier="7" /> <!-- 10mm Pistol Mag HP, cool 3 -->
+			<ITEM id="6587" weight="60" min="1" max="2" statusMin="100" statusMax="100" minTier="3" maxTier="8" /> <!-- 10mm SMG Mag, cool 4 -->
+			<ITEM id="95" weight="80" min="1" max="2" statusMin="100" statusMax="100" minTier="2" maxTier="7" /> <!-- 5.56mm Mag 30 HP, cool 4 -->
+			<ITEM id="97" weight="80" min="1" max="2" statusMin="100" statusMax="100" minTier="2" maxTier="7" /> <!-- 7.62x39mm 30, cool 5 -->
+			<ITEM id="93" weight="70" min="1" max="2" statusMin="100" statusMax="100" minTier="3" maxTier="8" /> <!-- 5.45x39mm Mag HP, cool 4 -->
+			<ITEM id="101" weight="60" min="1" max="2" statusMin="100" statusMax="100" minTier="3" maxTier="8" /> <!-- 7.62x51mm 20, cool 7 -->
+			<ITEM id="6551" weight="40" min="1" max="2" statusMin="100" statusMax="100" minTier="3" maxTier="8" /> <!-- 7.62x54R Mag 10, cool 7 -->
+			<ITEM id="6568" weight="50" min="1" max="2" statusMin="100" statusMax="100" minTier="2" maxTier="7" /> <!-- .44M Mag HP, cool 3 -->
+			<ITEM id="6695" weight="40" min="1" max="2" statusMin="100" statusMax="100" minTier="4" maxTier="9" /> <!-- .50 AE Mag, cool 2 -->
+			<ITEM id="6716" weight="40" min="1" max="2" statusMin="100" statusMax="100" minTier="4" maxTier="9" /> <!-- .50 Beowulf 7 HP, cool 3 -->
+			<ITEM id="100" weight="40" min="1" max="1" statusMin="100" statusMax="100" minTier="5" maxTier="10" /> <!-- 7.62x51mm 5, cool 3 -->
+			<ITEM id="6239" weight="40" min="1" max="1" statusMin="100" statusMax="100" minTier="5" maxTier="10" /> <!-- RPK-74 Mag, cool 7 -->
+			<ITEM id="6294" weight="30" min="1" max="1" statusMin="100" statusMax="100" minTier="6" maxTier="10" /> <!-- 5.56mm Belt, cool 7 -->
+			<ITEM id="6352" weight="30" min="1" max="1" statusMin="100" statusMax="100" minTier="6" maxTier="10" /> <!-- 7.62x51mm 10, cool 6 -->
+			<ITEM id="105" weight="20" min="1" max="1" statusMin="100" statusMax="100" minTier="7" maxTier="10" /> <!-- 5.7mm Mag 50, cool 7 -->
+			<ITEM id="6427" weight="20" min="1" max="1" statusMin="100" statusMax="100" minTier="7" maxTier="10" /> <!-- 4.7mm Mag 20, cool 4 -->
+			<ITEM id="6452" weight="8" min="1" max="1" statusMin="100" statusMax="100" minTier="9" maxTier="10" /> <!-- .50 BMG, cool 8 -->
+			<ITEM id="6721" weight="8" min="1" max="1" statusMin="100" statusMax="100" minTier="9" maxTier="10" /> <!-- .338 Lapua Mag, cool 10 -->
+			<ITEM id="6736" weight="8" min="1" max="1" statusMin="100" statusMax="100" minTier="9" maxTier="10" /> <!-- 12.7mm Subsonic, cool 10 -->
+			<ITEM id="6486" weight="8" min="1" max="1" statusMin="100" statusMax="100" minTier="9" maxTier="10" /> <!-- 12.7x108mm, cool 8 -->
+		</LOOT_TYPE>
+		<!-- travnik: Броня (корпус) -->
+		<LOOT_TYPE id="armor_body_only" minTier="0" maxTier="10">
+			<ITEM id="161" weight="260" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- Flak Jacket, cool 2 -->
+			<ITEM id="878" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- Leg Protectors, cool 4 -->
+			<ITEM id="164" weight="180" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Kevlar Vest, cool 4 -->
+			<ITEM id="170" weight="170" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Kevlar Pants, cool 5 -->
+			<ITEM id="832" weight="70" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- Tw. Vest, cool 6 -->
+			<ITEM id="861" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- Tw. Pants, cool 6 -->
+			<ITEM id="167" weight="90" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Spectra Vest, cool 8 -->
+			<ITEM id="173" weight="45" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Spectra Pants, cool 8 -->
+			<ITEM id="183" weight="35" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- Ceramic Plates, cool 7 -->
+			<ITEM id="832" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- Tw. Vest, cool 6 -->
+			<ITEM id="861" weight="25" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- Tw. Pants, cool 6 -->
+			<ITEM id="853" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- EOD vest, cool 9 -->
+			<ITEM id="872" weight="18" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- EOD pants, cool 7 -->
+			<ITEM id="196" weight="10" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- Guardian Vest, cool 6 -->
+			<ITEM id="841" weight="14" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- Dyn. Vest, cool 8 -->
+			<ITEM id="867" weight="14" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- Dyn. Pants, cool 8 -->
+		</LOOT_TYPE>
+
+		<!-- travnik: Голова и навесное -->
+		<LOOT_TYPE id="headgear_only" minTier="0" maxTier="10">
+			<ITEM id="387" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Walkman, cool 1 -->
+			<ITEM id="176" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Steel Helmet, cool 2 -->
+			<ITEM id="212" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Sun Goggles, cool 2 -->
+			<ITEM id="1629" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Scuba Mask, cool 2 -->
+			<ITEM id="177" weight="170" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="8" /> <!-- Kevlar Helmet, cool 4 -->
+			<ITEM id="211" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="8" /> <!-- NVG I, cool 3 -->
+			<ITEM id="213" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Gas Mask, cool 4 -->
+			<ITEM id="246" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- NVG II, cool 4 -->
+			<ITEM id="806" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="4" maxTier="9" /> <!-- Tw. Helmet, cool 6 -->
+			<ITEM id="180" weight="30" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Spectra Helmet, cool 7 -->
+			<ITEM id="181" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- Spec-18 Helmet, cool 8 -->
+			<ITEM id="811" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- EOD helmet, cool 8 -->
+			<ITEM id="806" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- Tw. Helmet, cool 6 -->
+			<ITEM id="210" weight="15" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- Extended Ear, cool 7 -->
+			<ITEM id="901" weight="15" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- NVG III, cool 6 -->
+			<ITEM id="813" weight="8" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- Dyn. Helmet, cool 8 -->
+			<ITEM id="903" weight="5" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- NVG IV, cool 8 -->
+		</LOOT_TYPE>
+
+		<!-- travnik: Разгрузочные системы -->
+		<LOOT_TYPE id="lbe_only" minTier="0" maxTier="10">
+			<ITEM id="716" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Hunter Vest, cool 1 -->
+			<ITEM id="717" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- LBE Gear, cool 1 -->
+			<ITEM id="713" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Blackhawk, cool 5 -->
+			<ITEM id="858" weight="90" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- Lifchick, cool 1 -->
+			<ITEM id="727" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- TAC-1A Vest, cool 4 -->
+			<ITEM id="720" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- Ru.107 Vest, cool 3 -->
+			<ITEM id="722" weight="70" min="1" max="1" statusMin="50" statusMax="100" minTier="1" maxTier="5" /> <!-- RM22SF Vest, cool 5 -->
+			<ITEM id="729" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="7" /> <!-- TAC-1B Vest, cool 4 -->
+			<ITEM id="728" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="7" /> <!-- TAC-1E Vest, cool 4 -->
+			<ITEM id="832" weight="60" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Tw. Vest, cool 6 -->
+			<ITEM id="864" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- OMON Vest, cool 3 -->
+			<ITEM id="715" weight="50" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Police Vest, cool 4 -->
+			<ITEM id="714" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Fleckt. Vest, cool 4 -->
+			<ITEM id="719" weight="40" min="1" max="1" statusMin="50" statusMax="100" minTier="3" maxTier="8" /> <!-- Ru.106 Vest, cool 3 -->
+			<ITEM id="726" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="6" maxTier="10" /> <!-- TAG Rifleman, cool 6 -->
+			<ITEM id="714" weight="12" min="1" max="1" statusMin="50" statusMax="100" minTier="7" maxTier="10" /> <!-- Fleckt. Vest, cool 4 -->
+			<ITEM id="1667" weight="8" min="1" max="1" statusMin="50" statusMax="100" minTier="8" maxTier="10" /> <!-- M-LBE Black Tac Vest, cool 7 -->
+		</LOOT_TYPE>
+
+		<!-- travnik: Рюкзаки -->
+		<LOOT_TYPE id="backpacks_only" minTier="0" maxTier="10">
+			<ITEM id="448" weight="150" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- NIVDBP -->
+			<ITEM id="442" weight="120" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- NIVDCP -->
+			<ITEM id="748" weight="100" min="1" max="1" statusMin="50" statusMax="100" minTier="0" maxTier="4" /> <!-- TT 3-Day Pack, cool 2 -->
+			<ITEM id="742" weight="80" min="1" max="1" statusMin="50" statusMax="100" minTier="2" maxTier="7" /> <!-- Patrol Pack, cool 1 -->
+			<ITEM id="750" weight="25" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- TIMS Backpack, cool 5 -->
+			<ITEM id="749" weight="20" min="1" max="1" statusMin="50" statusMax="100" minTier="5" maxTier="10" /> <!-- TIMS Pack, cool 5 -->
+		</LOOT_TYPE>
+		<LOOT_TYPE id="Household_crafts" minTier="0" maxTier="10">
+			<ITEM id="3913" weight="25" min="1" max="1" statusMin="80" statusMax="100" />
+			<ITEM id="312" weight="20" min="1" max="1" statusMin="80" statusMax="100" />
+			<ITEM id="385" weight="18" min="1" max="1" statusMin="80" statusMax="100" />
+			<ITEM id="320" weight="10" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="304" weight="7" min="1" max="1" statusMin="70" statusMax="100" />
+			<ITEM id="309" weight="5" min="1" max="1" statusMin="80" statusMax="100" minTier="3" />
+		</LOOT_TYPE>
+		<LOOT_TYPE id="Technical_crafts" minTier="0" maxTier="10">
+			<ITEM id="322" weight="22" min="1" max="1" statusMin="70" statusMax="100" />
+			<ITEM id="316" weight="18" min="1" max="1" statusMin="80" statusMax="100" />
+			<ITEM id="306" weight="12" min="1" max="1" statusMin="80" statusMax="100" minTier="5" />
+			<ITEM id="305" weight="10" min="1" max="1" statusMin="80" statusMax="100" minTier="5" />
+			<ITEM id="308" weight="20" min="1" max="1" statusMin="80" statusMax="100" minTier="4" />
+		</LOOT_TYPE>
+		<LOOT_TYPE id="attachment" minTier="0" maxTier="10">
+			<ITEM id="207" weight="120" min="1" max="1" statusMin="80" statusMax="100" minTier="5" />
+			<ITEM id="680" weight="120" min="1" max="1" statusMin="80" statusMax="100" minTier="8" />
+			<ITEM id="631" weight="200" min="1" max="1" statusMin="80" statusMax="100" minTier="2" />
+			<ITEM id="632" weight="180" min="1" max="1" statusMin="80" statusMax="100" minTier="4" />
+			<ITEM id="209" weight="160" min="1" max="1" statusMin="80" statusMax="100" minTier="4" />
+			<ITEM id="563" weight="160" min="1" max="1" statusMin="80" statusMax="100" minTier="7" />
+			<ITEM id="515" weight="140" min="1" max="1" statusMin="80" statusMax="100" minTier="5" />
+			<ITEM id="544" weight="150" min="1" max="1" statusMin="80" statusMax="100" minTier="5" />
+			<ITEM id="535" weight="140" min="1" max="1" statusMin="80" statusMax="100" minTier="1" />
+		</LOOT_TYPE>
+	</LOOT_TYPES>
+	<LOOT_PROFILE id="cash_register" name="Cash Register" priority="0" maxSites="0" sectorTypes="town" coolnessBonus="0">
+		<TILES>
+			<TILE image="lawless" frame="20" kind="prop" />
+			<TILE image="lawless" frame="21" kind="prop" />
+			<TILE image="lawless2" frame="18" kind="prop" />
+			<TILE image="lawless2" frame="19" kind="prop" />
+		</TILES>
+		<EMPTY_CHANCE>30</EMPTY_CHANCE>
+		<ROLLS min="1" max="1" />
+		<PLACEMENTS>
+			<PLACEMENT type="hidden" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<MONEY weight="100" min="10" max="200" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="Kitchen_table" name="Kitchen Table" priority="60" maxSites="0" sectorTypes="town,farm,wealthy,lawless,military">
+		<TILES>
+			<TILE image="furn_6" frame="6" kind="container" />
+			<TILE image="furn_6" frame="12" kind="container" />
+			<TILE image="furn_6" frame="8" kind="container" />
+			<TILE image="furn_6" frame="14" kind="container" />
+		</TILES>
+		<EMPTY_CHANCE>55</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="220" weight="40" min="1" max="1" statusMin="80" statusMax="100" />
+			<ITEM id="334" weight="25" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="1307" weight="15" min="1" max="1" statusMin="60" statusMax="100" />
+			<ITEM id="54" weight="15" min="1" max="1" statusMin="60" statusMax="100" />
+			<ITEM id="269" weight="10" min="1" max="1" statusMin="100" statusMax="100" />
+			<MONEY weight="10" min="10" max="30" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="Kitchen_shelf" name="Kitchen shelf" priority="100" maxSites="0" sectorTypes="farm,town,hospital">
+		<TILES>
+			<TILE image="furn_6" frame="2" kind="container" />
+			<TILE image="furn_6" frame="4" kind="container" />
+		</TILES>
+		<EMPTY_CHANCE>45</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="201" weight="35" min="1" max="1" statusMin="80" statusMax="100" />
+			<TYPE id="Technical_crafts" weight="25" />
+			<ITEM id="5" weight="5" min="1" max="1" statusMin="80" statusMax="100" />
+			<ITEM id="49" weight="5" min="1" max="1" statusMin="80" statusMax="100" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="Toilet_cabinet" name="Toilet cabinet" priority="100" maxSites="0" coolnessBonus="0">
+		<TILES>
+			<TILE image="furn_9" frame="8" kind="container" />
+			<TILE image="furn_9" frame="10" kind="container" />
+		</TILES>
+		<EMPTY_CHANCE>35</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="201" weight="50" min="1" max="1" statusMin="100" statusMax="100" maxTier="4" />
+			<ITEM id="201" weight="25" min="1" max="1" statusMin="60" statusMax="100" />
+			<ITEM id="202" weight="40" min="1" max="1" statusMin="60" statusMax="100" maxTier="6" />
+			<ITEM id="1308" weight="20" min="1" max="1" statusMin="80" statusMax="100" />
+			<ITEM id="202" weight="5" min="1" max="1" statusMin="60" statusMax="100" minTier="2" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="Buffet" name="Buffet" priority="100" maxSites="0" security="base_value" sectorTypes="airport,farm,hospital,lawless,military,prison,sam,town,wealthy">
+		<TILES>
+			<TILE image="furn_6" frame="10" kind="container" />
+			<TILE image="furn_6" frame="16" kind="container" />
+		</TILES>
+		<EMPTY_CHANCE>45</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<TYPE id="Household_crafts" weight="50" sectorTypes="hospital,farm,airport,lawless" />
+			<ITEM id="269" weight="30" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="204" weight="40" min="1" max="1" statusMin="80" statusMax="100" />
+			<ITEM id="37" weight="30" min="1" max="1" statusMin="80" statusMax="100" />
+			<ITEM id="264" weight="25" min="1" max="1" statusMin="100" statusMax="100" sectorTypes="airport,lawless,military,sam,town" />
+			<ITEM id="326" weight="10" min="1" max="1" statusMin="10" statusMax="100" sectorTypes="wealthy" />
+			<MONEY weight="5" min="10" max="50" />
+			<TYPE id="city_clothing_only" weight="50" sectorTypes="farm,hospital,lawless,town,wealthy" />
+			<ITEM id="205" weight="50" min="1" max="1" statusMin="80" statusMax="100" />
+			<ITEM id="1" weight="20" min="1" max="1" statusMin="90" statusMax="100" sectorTypes="military,sam" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="barn" name="Barn" priority="30" maxSites="0" coolnessBonus="0" security="base_value">
+		<TILES>
+			<TILE image="drum_01" frame="7" />
+		</TILES>
+		<EMPTY_CHANCE>70</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="64" weight="400" min="1" max="1" statusMin="20" statusMax="30" minTier="1" />
+			<ITEM id="243" weight="250" min="1" max="1" statusMin="20" statusMax="30" minTier="2" />
+			<ITEM id="203" weight="200" min="1" max="1" statusMin="20" statusMax="30" minTier="4" />
+			<ITEM id="327" weight="150" min="1" max="1" statusMin="20" statusMax="80" />
+			<ITEM id="1543" weight="250" min="1" max="1" statusMin="80" statusMax="100" minTier="1" />
+			<ITEM id="31" weight="150" min="1" max="1" statusMin="80" statusMax="100" minTier="2" sectorTypes="farm" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="wooden_crate_town" name="Wooden Crate" priority="30" maxSites="0" coolnessBonus="2" sectorTypes="farm,town" security="base_value">
+		<TILES>
+			<TILE image="drum_02" frame="1" />
+			<TILE image="drum_02" frame="3" />
+			<TILE image="drum_02" frame="5" />
+		</TILES>
+		<EMPTY_CHANCE>60</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="304" weight="100" min="1" max="1" statusMin="80" minTier="1" />
+			<ITEM id="309" weight="100" min="1" max="1" statusMin="80" minTier="3" />
+			<ITEM id="316" weight="100" min="1" max="1" statusMin="80" minTier="1" />
+			<ITEM id="308" weight="50" min="1" max="1" minTier="5" />
+			<ITEM id="305" weight="20" min="1" max="1" minTier="6" />
+			<ITEM id="220" weight="100" min="1" max="1" minTier="1" />
+			<ITEM id="306" weight="100" min="1" max="1" minTier="6" />
+			<ITEM id="1640" weight="80" min="1" max="1" statusMin="80" statusMax="100" minTier="3" />
+			<ITEM id="1524" weight="80" min="1" max="1" statusMin="80" statusMax="100" minTier="3" />
+			<ITEM id="1542" weight="80" min="1" max="1" statusMin="80" statusMax="100" minTier="2" />
+			<ITEM id="206" weight="50" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="334" weight="80" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="216" weight="40" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="1709" weight="40" min="1" max="1" statusMin="100" statusMax="100" minTier="3" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="wooden_crate_town_military" name="Wooden Crate military" priority="30" maxSites="0" coolnessBonus="4" sectorTypes="military,sam,lawless" security="high_value">
+		<TILES>
+			<TILE image="drum_02" frame="1" />
+			<TILE image="drum_02" frame="3" />
+			<TILE image="drum_02" frame="5" />
+		</TILES>
+		<EMPTY_CHANCE>50</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="308" weight="100" min="1" max="1" minTier="5" enabled="true" />
+			<ITEM id="305" weight="100" min="1" max="1" minTier="6" />
+			<ITEM id="306" weight="100" min="1" max="1" minTier="6" />
+			<ITEM id="1542" weight="150" min="1" max="1" statusMin="100" statusMax="100" minTier="2" />
+			<TYPE weight="50" id="attachment" />
+			<ITEM id="141" weight="50" min="1" max="1" statusMin="90" statusMax="100" minTier="2" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="wooden_crate_mine" name="Wooden Crate mine" priority="30" maxSites="0" coolnessBonus="0" security="base_value" sectorTypes="mine,underground">
+		<TILES>
+			<TILE image="drum_02" frame="1" />
+			<TILE image="drum_02" frame="3" />
+			<TILE image="drum_02" frame="5" />
+		</TILES>
+		<EMPTY_CHANCE>40</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="1636" weight="100" min="1" max="1" minTier="0" enabled="true" />
+			<ITEM id="137" weight="80" min="1" max="1" minTier="0" />
+			<ITEM id="223" weight="80" min="1" max="1" minTier="0" />
+			<ITEM id="203" weight="150" min="1" max="1" statusMin="80" statusMax="100" minTier="0" />
+			<ITEM id="325" weight="50" min="1" max="1" statusMin="1" statusMax="50" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="alcohol_cache" name="Alcohol Cache" priority="20" maxSites="0" sectorTypes="lawless,town,underground" coolnessBonus="0">
+		<TILES>
+			<TILE tileset="31" usIndex="1814" />
+			<TILE tileset="31" usIndex="1815" />
+			<TILE tileset="31" usIndex="2311" />
+			<TILE tileset="31" usIndex="2315" />
+			<TILE tileset="31" usIndex="2316" />
+		</TILES>
+		<EMPTY_CHANCE>90</EMPTY_CHANCE>
+		<ROLLS min="1" max="1" />
+		<PLACEMENTS>
+			<PLACEMENT type="hidden" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="245" weight="80" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="255" weight="90" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="256" weight="100" min="1" max="1" statusMin="100" statusMax="100" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+<LOOT_PROFILE id="fridge" name="Fridge" priority="40" maxSites="0" coolnessBonus="0" security="default">
+		<TILES>
+			<TILE image="furn_6" frame="18" kind="container" />
+			<TILE image="furn_6" frame="20" kind="container" />
+		</TILES>
+		<EMPTY_CHANCE>70</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="334" weight="100" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="1570" weight="350" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="1573" weight="210" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="1574" weight="210" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="1575" weight="280" min="1" max="1" statusMin="100" statusMax="100" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="cabinet" name="Cabinet" priority="70" maxSites="0" sectorTypes="town,farm,hospital,military,airport,prison,palace,lawless" coolnessBonus="0" security="base_value">
+		<TILES>
+			<TILE image="furn_7" frame="15" kind="container" />
+			<TILE image="furn_7" frame="17" kind="container" />
+		</TILES>
+		<EMPTY_CHANCE>40</EMPTY_CHANCE>
+		<ROLLS min="1" max="1" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="37" weight="210" min="1" max="1" statusMin="50" statusMax="100" />
+			<TYPE id="ammo_only" weight="200" />
+			<MONEY weight="50" min="30" max="300" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="weapon_box" name="Weapon Box" priority="80" maxSites="0" sectorTypes="town,farm,hospital,military,airport,prison,palace,lawless,sam" coolnessBonus="0" security="high_value">
+		<TILES>
+			<TILE image="basefrn1" frame="15" kind="container" />
+			<TILE image="basefrn1" frame="18" kind="container" />
+		</TILES>
+		<EMPTY_CHANCE>40</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<TYPE id="assault_rifles_only" weight="140" />
+			<TYPE id="rifles_only" weight="160" />
+			<TYPE id="sniper_rifles_only" weight="120" sectorTypes="military,sam" />
+			<TYPE id="smg_only" weight="170" />
+			<TYPE id="heavy_weapons_only" weight="80" sectorTypes="military,sam" />
+			<TYPE id="ammo_only" weight="200" />
+			<TYPE id="armor_body_only" weight="200" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="weapon_locker" name="Locker" priority="60" maxSites="0" sectorTypes="town,military,prison,airport,hospital,sam,palace" coolnessBonus="1" security="high_value">
+		<TILES>
+			<TILE image="h-furn1" frame="5" kind="container" />
+			<TILE image="h-furn1" frame="6" kind="container" />
+			<TILE image="jailstf3" frame="3" kind="container" />
+			<TILE image="jailstuf" frame="0" kind="container" />
+			<TILE image="jailstuf" frame="3" kind="container" />
+			<TILE image="jailstf3" frame="0" kind="container" />
+		</TILES>
+		<EMPTY_CHANCE>40</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<TYPE id="heavy_weapons_only" weight="50" sectorTypes="military,sam" />
+			<TYPE id="sniper_rifles_only" weight="70" sectorTypes="military,sam" />
+			<TYPE id="smg_only" weight="100" />
+			<TYPE id="sidearms_only" weight="120" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="soda_can" name="Soda Can" priority="105" maxSites="0" coolnessBonus="0">
+		<TILES>
+			<TILE image="lawless" frame="0" />
+		</TILES>
+		<EMPTY_CHANCE>50</EMPTY_CHANCE>
+		<ROLLS min="1" max="1" />
+		<PLACEMENTS>
+			<PLACEMENT type="hidden" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="312" weight="100" min="1" max="1" statusMin="100" statusMax="100" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="toolbox" name="Toolbox" priority="65" maxSites="0" sectorTypes="town,mine,military,sam,airport,prison,farm" coolnessBonus="0" security="high_value" enabled="true">
+		<TILES>
+			<TILE image="wp_stuf1" frame="7" kind="container" />
+			<TILE image="wp_stuf1" frame="9" kind="container" />
+		</TILES>
+		<EMPTY_CHANCE>40</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="open" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="37" weight="270" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="54" weight="180" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="64" weight="180" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="71" weight="180" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="72" weight="150" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="80" weight="150" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="81" weight="120" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="94" weight="120" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="96" weight="120" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="100" weight="120" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="107" weight="120" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="131" weight="125" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="135" weight="100" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="137" weight="75" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="201" weight="150" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="202" weight="60" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="203" weight="135" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="213" weight="45" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="224" weight="50" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="263" weight="50" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="6251" weight="90" min="1" max="1" statusMin="50" statusMax="100" />
+			<ITEM id="6158" weight="90" min="1" max="1" statusMin="50" statusMax="100" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<!-- travnik: профили 1-8 и ammo_crate_only добавлены отключёнными: назначь реальные TILES и включи. -->
+
+	<LOOT_PROFILE id="clothing_crate_only" name="Clothing Crate Only" priority="25" maxSites="0" sectorTypes="town,farm,lawless,hospital" coolnessBonus="0" enabled="true">
+		<EMPTY_CHANCE>70</EMPTY_CHANCE>
+		<ROLLS min="1" max="1" />
+		<PLACEMENTS>
+			<PLACEMENT type="hidden" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<TYPE id="clothing_only" weight="1" min="1" max="1" />
+		</ITEM_POOL>
+		<TILES>
+			<TILE image="lawless4" frame="0" kind="prop" />
+			<TILE image="lawless4" frame="1" kind="prop" />
+		</TILES>
+	</LOOT_PROFILE>
+</ENVIRONMENT_LOOT>

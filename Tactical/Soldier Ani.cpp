@@ -72,6 +72,7 @@ class OBJECTTYPE;
 class SOLDIERTYPE;
 #include "connect.h"
 #include "fresh_header.h"
+#include "DoorInterruptHandler.h"	// door_interrupt: post-door-open sight and interrupt orchestration
 #define		NO_JUMP											0
 // r9279 muzzle flash fix by Asdow
 #define		MAX_ANIFRAMES_PER_FLASH			3
@@ -2373,20 +2374,9 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 
 					if ( SoldierHandleInteractiveObject( pSoldier ) )
 					{
-						// HANDLE SIGHT!
-						HandleSight(pSoldier,SIGHT_LOOK | SIGHT_RADIO | SIGHT_INTERRUPT );
-
-						InitOpplistForDoorOpening();
-
-						//shadooow: this has been moved inside HandleDoorsOpenClose
-						//MakeNoise( pSoldier->ubID, pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel, gpWorldLevelData[pSoldier->sGridNo].ubTerrainID, pSoldier->ubDoorOpeningNoise, NOISE_CREAKING );
-						//	gfDelayResolvingBestSighting = FALSE;
-
-						gubInterruptProvoker = pSoldier->ubID;
-						AllTeamsLookForAll( TRUE );
-
-						// ATE: Now, check AI guy to cancel what he was going....
-						HandleSystemNewAISituation( pSoldier, TRUE );
+						// door_interrupt: begin - coordinate noise, AllTeamsLookForAll, and TB/RT/IIS interrupts together
+						CDoorInterruptHandler::HandlePostDoorOpen( pSoldier );
+						// door_interrupt: end
 					}
 
 					// EVENT HAS BEEN HANDLED
@@ -4186,21 +4176,24 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 		}
 
 		// sevenfm: stop inspired
-		UINT8 ubID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-		for (SOLDIERTYPE *pTeamSoldier = MercPtrs[ubID]; ubID <= gTacticalStatus.Team[gbPlayerNum].bLastID; ubID++, pTeamSoldier++)
+		if (pKillerSoldier)
 		{
-			if (pTeamSoldier->stats.bLife >= OKLIFE &&
-				pTeamSoldier->bActive &&
-				pTeamSoldier->bInSector &&
-				pTeamSoldier->Bloodlustlevel() > 0 &&
-				pTeamSoldier->ubLastTargetID == pKillerSoldier->ubLastTargetID)
+			UINT8 ubID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
+			for (SOLDIERTYPE *pTeamSoldier = MercPtrs[ubID]; ubID <= gTacticalStatus.Team[gbPlayerNum].bLastID; ubID++, pTeamSoldier++)
 			{
-				if (pTeamSoldier->ubID != pKillerSoldier->ubID)
+				if (pTeamSoldier->stats.bLife >= OKLIFE &&
+					pTeamSoldier->bActive &&
+					pTeamSoldier->bInSector &&
+					pTeamSoldier->Bloodlustlevel() > 0 &&
+					pTeamSoldier->ubLastTargetID == pSoldier->ubID)
 				{
-					// morale hit
-					HandleMoraleEvent(pTeamSoldier, MORALE_PSYCHO_UNABLE_TO_PSYCHO, pTeamSoldier->sSectorX, pTeamSoldier->sSectorY, pTeamSoldier->bSectorZ);
-					pTeamSoldier->DoMercBattleSound(BATTLE_SOUND_LOWMARALE_OK1);
-					pTeamSoldier->StopBloodlust();
+					if (pTeamSoldier->ubID != pKillerSoldier->ubID)
+					{
+						// morale hit
+						HandleMoraleEvent(pTeamSoldier, MORALE_PSYCHO_UNABLE_TO_PSYCHO, pTeamSoldier->sSectorX, pTeamSoldier->sSectorY, pTeamSoldier->bSectorZ);
+						pTeamSoldier->DoMercBattleSound(BATTLE_SOUND_LOWMARALE_OK1);
+						pTeamSoldier->StopBloodlust();
+					}
 				}
 			}
 		}

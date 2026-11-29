@@ -94,12 +94,12 @@ lockEndElementHandle(void *userData, const XML_Char *name)
 		{
 			pData->curElement = ELEMENT_LIST;	
 			
-			//if(pData->curLock.uiIndex < pData->maxArraySize)
-			if(num_found_lock < pData->maxArraySize)
+			// travnik: never let Locks.xml overwrite the reserved procedural range.
+			if(num_found_lock < pData->maxArraySize && pData->curIndex < pData->maxArraySize)
 			{
 				pData->curArray[pData->curIndex] = pData->curLock;
 				num_found_lock++;
-			}	
+			}
 		}
 		else if(strcmp(name, "ubLockID") == 0)
 		{
@@ -179,7 +179,8 @@ BOOLEAN ReadInLocks(STR fileName)
 
 	memset(&pData,0,sizeof(pData));
 	pData.curArray = LockTable;
-	pData.maxArraySize = NUM_LOCKS;
+	pData.maxArraySize = RESERVED_LOCK_ID_FIRST;
+	num_found_lock = 0;
 
 	XML_SetUserData(parser, &pData);
 	if(!XML_Parse(parser, lpcBuffer, uiFSize, TRUE))

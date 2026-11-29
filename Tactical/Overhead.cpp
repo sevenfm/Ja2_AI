@@ -134,6 +134,8 @@
 #endif
 
 #include "XML.h"
+// travnik: reserved ContainerLoot lock template initialization.
+#include "Feature/ContainerLoot/ContainerLootSecurity.h"
 
 // OJW - 20090419
 UINT8   giMAXIMUM_NUMBER_OF_PLAYER_MERCS = CODE_MAXIMUM_NUMBER_OF_PLAYER_MERCS;
@@ -611,6 +613,9 @@ BOOLEAN InitTacticalEngine( )
 		if (!LoadLockTable())
 			return(FALSE);
 	}
+
+	// travnik: reserved ContainerLoot lock templates must exist before any sector or save is loaded.
+	ContainerLootSecurity::InitializeLockTemplates();
 
 	strcpy(fileName, TABLEDATA_DIRECTORY);
 	strcat(fileName, KEYSFILENAME);
@@ -5808,10 +5813,50 @@ BOOLEAN NotDeafTeamMemberNear(INT8 bTeam, INT32 sGridNo, INT32 iRange)
 	return(FALSE);
 }
 
+extern UINT8 CalcEffVolume(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT8 ubNoiseType, UINT8 ubBaseVolume, UINT8 ubTerrType1, UINT8 ubTerrType2);
+
+BOOLEAN FriendCanHearNoise(INT8 bTeam, INT32 sGridNo, INT8 bLevel, UINT8 ubBaseVolume, UINT8 ubNoiseType)
+{
+    CHECKF(!TileIsOutOfBounds(sGridNo));
+
+	UINT8 bLoop;
+	SOLDIERTYPE* pSoldier;
+    UINT8 ubSourceTerrType = gpWorldLevelData[sGridNo].ubTerrainID;
+
+	for (bLoop = gTacticalStatus.Team[bTeam].bFirstID, pSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[bTeam].bLastID; ++bLoop, pSoldier++)
+	{
+		if (pSoldier->bActive &&
+			pSoldier->bInSector &&
+			pSoldier->stats.bLife >= OKLIFE &&
+			!pSoldier->IsGassed() &&
+			pSoldier->bDeafenedCounter == 0)
+		{
+			if (CalcEffVolume(pSoldier, sGridNo, bLevel, ubNoiseType, ubBaseVolume, pSoldier->bOverTerrainType, ubSourceTerrType) > 0)
+			{
+                return TRUE;
+			}
+		}
+	}
+
+	return(FALSE);
+}
+
 BOOLEAN PlayerCanHearNoise(SOLDIERTYPE *pSoldier)
 {
 	if (pSoldier &&
-		(pSoldier->bVisible == TRUE || NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE / 2) || NightLight() && !InTurnbasedCombat() && NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE)))
+		//(pSoldier->bVisible == TRUE || NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE / 2) || NightLight() && !InTurnbasedCombat() && NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE)))
+		(pSoldier->bVisible == TRUE || NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE / 2)))
+		return TRUE;
+
+	return FALSE;
+}
+
+BOOLEAN PlayerCanHearVoiceTaunt(SOLDIERTYPE* pSoldier, UINT8 ubVolume)
+{
+    // check if player merc or milita can actually hear the voice taunt
+	if (pSoldier &&
+		(FriendCanHearNoise(gbPlayerNum, pSoldier->sGridNo, pSoldier->pathing.bLevel, ubVolume, NOISE_VOICE) ||
+        gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa && FriendCanHearNoise(MILITIA_TEAM, pSoldier->sGridNo, pSoldier->pathing.bLevel, ubVolume, NOISE_VOICE)))
 		return TRUE;
 
 	return FALSE;
@@ -9813,7 +9858,7 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 				!AIRoleOfficer(pSoldier) &&
 				!AIRoleCommander(pSoldier)) &&
 				Chance(5 * pSoldier->ShockLevelPercent() * 100 * sPointsLost * (1 + ubProfileBonus) /
-				((10 + 10 * bTolerance / gGameExternalOptions.ubSuppressionToleranceMax) * (100 + pSoldier->aiData.bMorale) * APBPConstants[AP_MINIMUM] * (1 + InARoom(pSoldier->sGridNo, NULL)) * (1 + ubProfilePenalty) * (1 + pSoldier->drugs.bTimesDrugUsedSinceSleep[DRUG_TYPE_ADRENALINE])))
+				((10 + 10 * bTolerance / gGameExternalOptions.ubSuppressionToleranceMax) * (100 + pSoldier->aiData.bMorale) * APBPConstants[AP_MINIMUM] * (1 + InARoom(pSoldier->sGridNo, NULL)) * (1 + ubProfilePenalty) * (1 + max(0, (INT32)pSoldier->drugs.bTimesDrugUsedSinceSleep[DRUG_TYPE_ADRENALINE]))))
 				)
 			{
 				if (!pSoldier->TakenHit() &&
@@ -9824,7 +9869,7 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 					!fPsycho &&
 					AIGunAutofireCapable(pSoldier) &&
 					Chance(pSoldier->ShockLevelPercent() * 100 * (1 + ubPsychoBonus) /
-					((10 + pSoldier->stats.bExpLevel) * (100 + pSoldier->aiData.bMorale) * (1 + ubPsychoPenalty) * (1 + pSoldier->drugs.bTimesDrugUsedSinceSleep[DRUG_TYPE_PSYCHO])))
+					((10 + pSoldier->stats.bExpLevel) * (100 + pSoldier->aiData.bMorale) * (1 + ubPsychoPenalty) * (1 + max(0, (INT32)pSoldier->drugs.bTimesDrugUsedSinceSleep[DRUG_TYPE_PSYCHO]))))
 					)
 				{
 					// add psycho effect

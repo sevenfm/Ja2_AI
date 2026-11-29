@@ -7,6 +7,8 @@
 
 #define	WORLD_ITEM_DONTRENDER												0x0001
 #define	WOLRD_ITEM_FIND_SWEETSPOT_FROM_GRIDNO								0x0002
+// travnik: marks world items spawned by ContainerLoot; only these may lose WORLD_ITEM_DONTRENDER.
+#define	WORLD_ITEM_CONTAINER_LOOT											0x0004
 
 // sevenfm: mark bomb as seen by enemy
 #define WORLD_ITEM_SEEN_BOMB												0x0020
