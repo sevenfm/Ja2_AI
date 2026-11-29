@@ -39,6 +39,11 @@
 #endif
 #include "fresh_header.h"
 #include "connect.h"
+#include "DoorInterruptHandler.h"	// door_interrupt: deferred IIS door AP registration
+// travnik: ContainerLoot hooks.
+#include "Feature/ContainerLoot/ContainerLoot.h"
+// travnik: generated container lock semantics.
+#include "Feature/ContainerLoot/ContainerLootSecurity.h"
 
 #ifdef JA2UB
 #include "Explosion Control.h"
@@ -109,8 +114,9 @@ void HandleDoorChangeFromGridNo( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEAN f
 		LightSetBaseLevel(LightGetAmbient());
 
 	// Flugente: we have to redo flashlights
+	// door_interrupt: defer HandleSight so AllTeamsLookForAll resolves interrupts for all soldiers together
 	if ( pSoldier )
-		pSoldier->HandleFlashLights();
+		pSoldier->HandleFlashLights( FALSE );
 }
 
 UINT16 GetAnimStateForInteraction( SOLDIERTYPE *pSoldier, BOOLEAN fDoor, UINT16 usAnimState )
@@ -525,8 +531,12 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 	{
 		if ( pSoldier->bTeam == OUR_TEAM )
 		{
+			// travnik: multi-tile openable structures store their DoorTable entry on the base tile.
+			STRUCTURE* pBaseStructure = FindBaseStructure( pStructure );
+			const INT32 sDoorGridNo = (pBaseStructure != NULL) ? pBaseStructure->sGridNo : sGridNo;
+
 			// Find locked door here....
-			pDoor = FindDoorInfoAtGridNo( sGridNo );
+			pDoor = FindDoorInfoAtGridNo( sDoorGridNo );
 
 			// Alrighty, first check for traps ( unless we are examining.... )
 			if ( pSoldier->aiData.ubDoorHandleCode != HANDLE_DOOR_EXAMINE && pSoldier->aiData.ubDoorHandleCode != HANDLE_DOOR_UNTRAP && pSoldier->aiData.ubDoorHandleCode != HANDLE_DOOR_UNLOCK )
@@ -786,14 +796,18 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 						}
 						else
 						{
-							// Attempt to force door
-							if ( AttemptToBlowUpLock( pSoldier, pDoor ) )
+							// travnik: begin - save the keyless state before AttemptToBlowUpLock()
+							// travnik: may remove the DoorTable entry and invalidate pDoor.
+							const BOOLEAN fKeylessLock = ContainerLootSecurity::LockRequiresNoKey(pDoor->ubLockID);
+							const BOOLEAN fSuccess = AttemptToBlowUpLock( pSoldier, pDoor );
+							if ( fSuccess )
 							{
 								// r7871, r7872, r7874
 								pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
 								//ScreenMsg( MSG_FONT_YELLOW, MSG_INTERFACE, TacticalStr[ DOOR_LOCK_DESTROYED_STR ] );
-								// silversurfer: changed this so the merc can blow a lock without directly opening the door and remain helpless with no AP to do something. Doors have usKeyItem > 0.
-								if (LockTable[pDoor->ubLockID].usKeyItem == 0 || !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)))
+								// silversurfer: changed this so the merc can blow a lock without directly opening the door and remain helpless with no AP to do something. Only keyless locks auto-open.
+								// travnik: use the saved keyless state; pDoor is no longer valid on success.
+								if (fKeylessLock || !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)))
 									fHandleDoor = TRUE;
 							}
 							else
@@ -802,6 +816,7 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 								UpdateDoorPerceivedValue( pDoor );
 							}
 							ProcessImplicationsOfPCMessingWithDoor( pSoldier );
+							// travnik: end
 						}
 						break;
 
@@ -823,8 +838,9 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 								pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
 								//ScreenMsg( MSG_FONT_YELLOW, MSG_INTERFACE, TacticalStr[ DOOR_LOCK_HAS_BEEN_PICKED_STR ] );
 								// r7871, r7872, r7874
-								// silversurfer: changed this so the merc can pick a lock without directly opening the door and remain helpless with no AP to do something. Doors have usKeyItem > 0.
-								if ( LockTable[ pDoor->ubLockID ].usKeyItem == 0 || !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)) )
+								// silversurfer: changed this so the merc can pick a lock without directly opening the door and remain helpless with no AP to do something. Only keyless locks auto-open.
+								// travnik: use keyless-lock policy for generated ContainerLoot locks.
+								if ( ContainerLootSecurity::LockRequiresNoKey( pDoor->ubLockID ) || !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)) )
 									fHandleDoor = TRUE;
 							}
 							else
@@ -916,8 +932,9 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 								UpdateDoorPerceivedValue( pDoor );
 
 								// r7872, r7874
-								// silversurfer: changed this so the merc can unlock a door without directly opening it and remain helpless with no AP to do something. Doors have usKeyItem > 0.
-								if (LockTable[pDoor->ubLockID].usKeyItem == 0 || !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)))
+								// silversurfer: changed this so the merc can unlock a door without directly opening it and remain helpless with no AP to do something. Only keyless locks auto-open.
+								// travnik: use keyless-lock policy for generated ContainerLoot locks.
+								if (ContainerLootSecurity::LockRequiresNoKey(pDoor->ubLockID) || !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)))
 									fHandleDoor = TRUE;
 							}
 							else
@@ -1090,6 +1107,9 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 		}
 		else
 		{
+			// travnik: перед сменой структуры openable-контейнера вызываем hook,
+			// travnik: чтобы сгенерированный лут не остался в HIDDEN_IN_OBJECT.
+			ContainerLoot::OnContainerOpening( pSoldier, sGridNo, pStructure );
 			HandleStructChangeFromGridNo( pSoldier, sGridNo );
 		}
 	}
@@ -1097,7 +1117,17 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 	// Deduct points!
 	//if ( fDoor )
 	{
-		DeductPoints( pSoldier, sAPCost, sBPCost );
+		// door_interrupt: begin - under IIS, defer door-opening AP interrupt check until after AllTeamsLookForAll updates LOS
+		if ( fDoor && fHandleDoor && gGameOptions.fImprovedInterruptSystem )
+		{
+			DeductPoints( pSoldier, sAPCost, sBPCost, DISABLED_INTERRUPT );
+			CDoorInterruptHandler::SetPendingDoorAPCost( pSoldier->ubID, sAPCost );
+		}
+		else
+		{
+			DeductPoints( pSoldier, sAPCost, sBPCost );
+		}
+		// door_interrupt: end
 	}
 
 	return( fHandleDoor );
@@ -1180,11 +1210,7 @@ BOOLEAN HandleDoorsOpenClose( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE * 
 		cnt++;
 	};
 
-	if (pSoldier && pSoldier->ubDoorOpeningNoise > 0)
-	{
-		//shadooow: noise handling moved here so we can work with modified value of pSoldier->ubDoorOpeningNoise
-		OurNoise(pSoldier->ubID, pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel, gpWorldLevelData[pSoldier->sGridNo].ubTerrainID, pSoldier->ubDoorOpeningNoise, NOISE_CREAKING);
-	}
+	// door_interrupt: door creaking noise moved back to post-open sequence (after SwapStructureForPartner and InitOpplistForDoorOpening)
 
 	if ( !(pStructure->fFlags & STRUCTURE_OPEN) )
 	{
@@ -1485,6 +1511,15 @@ void SetDoorString( INT32 sGridNo )
 	STRUCTURE *			pStructure;
 
 	BOOLEAN	fTrapped = FALSE;
+
+	// travnik: multi-tile openable structures store their DoorTable entry on the base tile.
+	pStructure = FindStructure( sGridNo, STRUCTURE_OPENABLE );
+	if ( pStructure != NULL )
+	{
+		pStructure = FindBaseStructure( pStructure );
+		if ( pStructure != NULL )
+			sGridNo = pStructure->sGridNo;
+	}
 
 	// Try and get a door if one exists here
 	pDoor = FindDoorInfoAtGridNo( sGridNo );

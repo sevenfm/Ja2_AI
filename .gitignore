@@ -24,11 +24,14 @@ lib
 /ja2_ai/.vs/ja2_VS2013
 /ja2_ai/build/VS2013
 
+.agents/
+.agents/rules/
 
 # ==========================================
 # Логи игры (создаются при запуске JA2)
 # ==========================================
 *.log
+*.bak
 # ==========================================
 # Результаты сборки и временные папки
 # ==========================================
@@ -55,6 +58,10 @@ bin/
 .vs/
 .editorconfig
 
+# Ignore per-user Visual Studio overrides, keep shared .props tracked
+.user
+.user.props
+
 # ==========================================
 # Сторонние библиотеки (Опционально)
 # ==========================================
@@ -78,3 +85,7 @@ bin/
 /ext/VFS/build/*
 !/ext/VFS/build/*.vcxproj
 !/ext/VFS/build/*.vcxproj.filters
+
+# Python bytecode
+__pycache__/
+*.pyc

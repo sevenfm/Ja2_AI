@@ -1195,6 +1195,9 @@ typedef struct
 	// HEADROCK HAM 3.6: Maximum number of messages displayed in Tactical view
 	UINT8 ubMaxMessagesTactical;
 
+	// travnik: optional TacticalConsole.txt mirror of the in-game console; disabled by default.
+	BOOLEAN fTacticalConsoleLog;
+
 	// HEADROCK HAM 3.6: Daily upkeep costs for militia
 	UINT16 usDailyCostTownGreen;
 	UINT16 usDailyCostTownRegular;
@@ -1588,6 +1591,19 @@ typedef struct
 	// Lua 1.13 port: can extra civilians be created via LUA?
 	BOOLEAN bExtraCivilians;
 
+	// travnik: ContainerLoot total spawn cap (Ja2_Options.ini)
+	INT32 iContainerLootMaxSpawns;
+
+	// travnik: ContainerLoot global balance coefficients (Ja2_Options.ini)
+	FLOAT fContainerLootProgressWeight;
+	FLOAT fContainerLootSectorCoolnessWeight;
+	FLOAT fContainerLootMilitaryTypeBonus;
+	FLOAT fContainerLootDifficultyBonus;
+	FLOAT fContainerLootProgressTierCapBonus;
+	FLOAT fContainerLootMaxItemCoolnessBonus;
+	FLOAT fContainerLootMoneyProgressScale;
+	FLOAT fContainerLootEmptyChanceScale;
+
 } GAME_EXTERNAL_OPTIONS;
 
 typedef struct
@@ -1603,6 +1619,8 @@ typedef struct
 	BOOLEAN fTauntAlwaysShowInLog;
 	BOOLEAN fTauntVoice;
 	BOOLEAN fTauntVoiceShowInfo;
+	BOOLEAN fTauntRadio;
+	BOOLEAN fTauntRadioListen;
 	UINT16 sVolume;
 	INT16 sModDelay;
 	UINT16 sMinDelay;

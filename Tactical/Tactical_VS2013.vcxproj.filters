@@ -10,6 +10,9 @@
     <Filter Include="Logical Bodytypes">
       <UniqueIdentifier>{7ccf82e9-8713-4351-af1f-218106a69555}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ContainerLoot">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348B}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -55,6 +58,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="DisplayCover.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="DoorInterruptHandler.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Drugs And Alcohol.h">
@@ -316,6 +322,33 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="CraftInfo.h" />
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLoot.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootTypes.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootScanner.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootLua.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSpawner.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootXml.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSectorContext.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootRandomItems.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
     <ClInclude Include="SquadBivouacManager.h" />
   </ItemGroup>
   <ItemGroup>
@@ -356,6 +389,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="DisplayCover.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="DoorInterruptHandler.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Drugs And Alcohol.cpp">
@@ -765,5 +801,29 @@
     </ClCompile>
     <ClCompile Include="CraftInfo.cpp" />
     <ClCompile Include="ArtillerySAM.cpp" />
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLoot.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootScanner.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootLua.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSpawner.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootXml.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSectorContext.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootRandomItems.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSecurity.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
