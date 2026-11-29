@@ -132,6 +132,9 @@
 #include "LuaInitNPCs.h"
 #include "Luaglobal.h"
 
+// travnik: ContainerLoot hooks in sector entry.
+#include "Feature/ContainerLoot/ContainerLoot.h"
+
 #include "sgp_logger.h"
 
 // travnik: нужен для сбора текста диагностического ассерта в AssertAllSoldiersPlacedInSector()
@@ -3095,6 +3098,12 @@ extern void SetLastTimePlayerWasInSector();
 // @calls SetLastTimePlayerWasInSector
 BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 {
+#if CONTAINER_LOOT_SCAN_ALL_MAPS
+	// travnik: begin - one-time debug coverage scan.
+	ContainerLoot::ScanAllMapsOnce();
+	// travnik: end
+#endif
+
 	INT32 i;
 	UNDERGROUND_SECTORINFO *pNode = NULL;
 	CHAR8 bFilename[ 50 ];
@@ -3257,6 +3266,17 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 	//Update LastTimePlayerWasInSector
 	SetLastTimePlayerWasInSector();
 	
+	// travnik: begin - generate sector loot before the sector temp file is saved.
+	// travnik: the hook must run before SaveWorldItemsToTempItemFile().
+	ContainerLoot::Trace("EnterSector: reached ContainerLoot hook");
+#if CONTAINER_LOOT_ENABLED
+	if (!(gTacticalStatus.uiFlags & LOADING_SAVED_GAME))
+	{
+		ContainerLoot::ProcessSector(sSectorX, sSectorY, (INT8)bSectorZ);
+	}
+#endif
+	// travnik: end
+
 	//Save to tempfile
 	SaveWorldItemsToTempItemFile( sSectorX, sSectorY, (INT8)bSectorZ, guiNumWorldItems, gWorldItems );
 

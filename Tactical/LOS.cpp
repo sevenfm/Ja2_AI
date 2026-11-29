@@ -3814,13 +3814,16 @@ INT32 HandleBulletStructureInteraction( BULLET * pBullet, STRUCTURE * pStructure
 	{
 		// lookup lock table to see if we have a lock,
 		// and then remove lock if enough damage done....
-		pDoor = FindDoorInfoAtGridNo( pBullet->sGridNo );
+		// travnik: multi-tile openable structures store their DoorTable entry on the base tile.
+		STRUCTURE* pBaseStructure = FindBaseStructure(pStructure);
+		const INT32 sDoorGridNo = (pBaseStructure != NULL) ? pBaseStructure->sGridNo : pBullet->sGridNo;
+		pDoor = FindDoorInfoAtGridNo(sDoorGridNo);
 
 		// Does it have a lock?
 		INT16 lockBustingPower = AmmoTypes[ubAmmoType].lockBustingPower;
 
 		// WANNE: bugfix: No door returned, so the game crashes!
-		if (pDoor)
+		if (pDoor && pDoor->ubLockID != LOCK_UNOPENABLE && pDoor->ubLockID < NUM_LOCKS)
 		{
 			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Door info: damage = %d, pick difficulty = %d, smash difficulty = %d, lockbuster power = %d",pDoor->bLockDamage,LockTable[ pDoor->ubLockID ].ubPickDifficulty,LockTable[ pDoor->ubLockID ].ubSmashDifficulty,lockBustingPower) );
 			//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"impact %d lock damage %d pick diff %d smash diff %d lock busting power %d", pBullet->iImpact, pDoor->bLockDamage, LockTable[pDoor->ubLockID].ubPickDifficulty, LockTable[pDoor->ubLockID].ubSmashDifficulty, lockBustingPower);

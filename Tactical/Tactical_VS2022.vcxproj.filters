@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="ContainerLoot">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348B}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLoot.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootTypes.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootScanner.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootLua.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSpawner.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootXml.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSectorContext.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootRandomItems.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h">
+      <Filter>ContainerLoot</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLoot.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootScanner.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootLua.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSpawner.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootXml.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSectorContext.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootRandomItems.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSecurity.cpp">
+      <Filter>ContainerLoot</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

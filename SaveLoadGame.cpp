@@ -147,6 +147,8 @@
 #include "connect.h"
 #include "Map Screen Interface Map Inventory.h"//dnl ch51 081009
 #include "Sys Globals.h"//dnl ch74 201013
+// travnik: ContainerLoot campaign seed hooks.
+#include "Feature/ContainerLoot/ContainerLoot.h"
 #include "Ambient Control.h"		// added by Flugente for HandleNewSectorAmbience(...)
 
 /////////////////////////////////////////////////////
@@ -4201,6 +4203,10 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 
 	uiRelStartPerc = uiRelEndPerc =0;
 
+	// travnik: begin - generated container locks must not leak into another saved game.
+	ContainerLoot::Reset();
+	// travnik: end
+
 	TrashAllSoldiers( );
 
 	//Empty the dialogue Queue cause someone could still have a quote in waiting
@@ -7932,6 +7938,11 @@ BOOLEAN SaveGeneralInfo( HWFILE hFile )
 		sGeneralInfo.sContractRehireSoldierID = -1;
 
 	memcpy( &sGeneralInfo.GameOptions, &gGameOptions, sizeof( GAME_OPTIONS ) );
+#ifdef BMP_RANDOM
+	// travnik: begin - persist the ContainerLoot campaign seed.
+	sGeneralInfo.uiSeedNumber = ContainerLoot::GetCampaignSeed();
+	// travnik: end
+#endif
 #ifndef BMP_RANDOM//dnl ch55 111009
 	#ifdef JA2BETAVERSION
 	//Everytime we save get, and set a seed value, when reload, seed again
@@ -8461,6 +8472,14 @@ BOOLEAN LoadGeneralInfo( HWFILE hFile )
 		pContractReHireSoldier = &Menptr[ sGeneralInfo.sContractRehireSoldierID ];
 
 	memcpy( &gGameOptions, &sGeneralInfo.GameOptions, sizeof( GAME_OPTIONS ) );
+#ifdef BMP_RANDOM
+	// travnik: begin - restore or create the ContainerLoot campaign seed.
+	UINT32 campaignSeed = sGeneralInfo.uiSeedNumber;
+	if (campaignSeed == 0)
+		campaignSeed = ContainerLoot::CreateCampaignSeed();
+	ContainerLoot::SetCampaignSeed(campaignSeed);
+	// travnik: end
+#endif
 #ifndef BMP_RANDOM//dnl ch55 111009
 	#ifdef JA2BETAVERSION
 	//Reset the random 'seed' number
