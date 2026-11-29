@@ -614,7 +614,8 @@ void ExtractAndUpdateDoorInfo()
 
 	door.sGridNo = iDoorMapIndex;
 
-	num = min( GetNumericStrictValueFromField( 0 ), NUM_LOCKS-1 );
+	// travnik: keep editor-authored locks out of the generated ContainerLoot range.
+	num = min( GetNumericStrictValueFromField( 0 ), RESERVED_LOCK_ID_FIRST-1 );
 	door.ubLockID = (UINT8)num;
 	SetInputFieldStringWithNumericStrictValue( 0, num );
 	if( num >= 0 )

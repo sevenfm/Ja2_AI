@@ -48,6 +48,13 @@ SlfLibs, Vanilla, v113, SDO, SDO-ru, AR, AR+SDO, User, UserProf
 - Lua читается из `Data-User`, если там есть `containerloot.lua`;
 - `GameDirectory` — это repo master, но не обязательно файл, который читает игра.
 
+Master-файлы в repo:
+
+| Мод | Путь |
+|---|---|
+| `Data-AFS` | `GameDirectory\Data-AFS\TableData\Loot\EnvironmentLoot.xml` |
+| `Data-SDO` | `GameDirectory\Data-SDO\TableData\Loot\EnvironmentLoot.xml` |
+
 Проверенные активные копии:
 
 | Файл | Активная копия |
@@ -60,13 +67,14 @@ SlfLibs, Vanilla, v113, SDO, SDO-ru, AR, AR+SDO, User, UserProf
 Актуальные хэши master-файлов:
 
 ```text
-EnvironmentLoot.xml (Data):         56B2093ABC51D8F08478CD077050850747E33EB4762A66CD11351DFCCB9A140E
-EnvironmentLoot.xml (Data-1.13):    789A5A96CDB396A38ADD08DFFA2D624B5D567E44458CE373064C541F03E485C5
-EnvironmentLoot.xml (Data-AFS/SDO): 212AEF0A4DC6A21CB8DAF2AC85BDD7F7173AB1A80EA821C5A4F0A4C6433A680C
+EnvironmentLoot.xml (Data):         D539A6EC6D33CAA3FF8D69499A6140BF8C1895BE437B1DBDE6C812B8433D4E06
+EnvironmentLoot.xml (Data-1.13):    9D016FD0E055B215D912B6A97BA2D6926DF25BF4B1DC62EF07CB78788A7DCE0F
+EnvironmentLoot.xml (Data-AFS):     7C3F48615D2E2254D99955281AEAD434D382BA0B4E2B6B4374AE4A4C947A326B
+EnvironmentLoot.xml (Data-SDO):     212AEF0A4DC6A21CB8DAF2AC85BDD7F7173AB1A80EA821C5A4F0A4C6433A680C
 containerloot.lua:                  B2AD93834BD718DD9DE5A7D07034FB861CAF8843BABA06158F6BF1DDC9C505C0
 ```
 
-XML-копии не обязаны совпадать между модами: `Data` и `Data-1.13` очищены от `ITEM id`, отсутствующих в их `Items.xml`. `Data-AFS` и `Data-SDO` содержат полный набор item id.
+XML-копии не обязаны совпадать между модами: `Data` и `Data-1.13` очищены от `ITEM id`, отсутствующих в их `Items.xml`. `Data-AFS` и `Data-SDO` — разные master-файлы с разными хэшами и собственными наборами item id; не синхронизируй их вслепую между собой.
 
 Найди реальные копии:
 
@@ -158,7 +166,7 @@ Get-ChildItem 'D:\Projects\JA2_Game' -Recurse -File -Filter 'containerloot.lua'
 | `trapLevelMin`, `trapLevelMax` | Базовый уровень ловушки | 1..10 |
 | `trapLevelProgressWeight` | Вклад прогресса в уровень | float |
 | `trapLevelCoolnessWeight` | Вклад coolness в уровень | float |
-| `lockId` | ID шаблона из `Locks.bin`; procedural locks преобразуются в `240..251`: `0` → `240`, `1` → `241` | 0..11 |
+| `lockId` | Индекс пресета `GENERATED_LOCK_TEMPLATES`; procedural locks преобразуются в `240..251`: `N` → `240 + N` | 0..11 |
 
 `lockChanceMin/Max` и `trapChanceMin/Max` — это диапазоны базовых значений. Итоговые шансы дополнительно корректируются прогрессом, coolness и бонусами тегов сектора.
 
@@ -286,17 +294,22 @@ wealthy, traffic
 
 Процедурные ключи не спавнятся. `lockId` ссылается на запись из `BINARYDATA\Locks.bin`.
 
-Для процедурных замков `lockId` — это ID шаблона, а не итоговый ID в `DoorTable`. Поддерживается диапазон `0..11`; source `N` преобразуется в зарезервированный ID `240 + N`:
+Для процедурных замков `lockId` — это индекс пресета `0..11`, а не прямой ID записи `Locks.xml`. Пресеты заданы явной монотонной таблицей в `ContainerLootSecurity.cpp`:
 
-- `0` (`Crate key`, `pick=10`, `smash=25`) → фактический lock ID `240`;
-- `1` (`Tough crate`) → фактический lock ID `241`, но с шаблоном lock `17` (`pick=36`, `smash=74`);
-- `2..11` → фактические lock ID `242..251` с шаблонами `Locks.bin` с теми же номерами.
+```text
+lockId:  0  1  2  3  4  5   6  7  8   9   10  11
+template:0  1  3  4  6  14  7  5  13  12  10  8
+```
 
-Диапазон `240..251` зарезервирован под procedural locks. Для него ключи игнорируются: `AttemptToUnlockDoor()`, `AttemptToLockDoor()` и `ValidKey()` возвращают `FALSE`. Открывать такие замки можно отмычкой, ломом или взрывчаткой. ID `252..254` остаются под `ANYKEY`, `AUTOUNLOCK` и `OPENING_NOT_POSSIBLE`.
+Пресет `N` создаёт фактический lock ID `240 + N`. Пресеты упорядочены по `pickDifficulty`; `lockId=0` — самый слабый, `lockId=11` — самый сильный. Если нужен другой набор, меняй таблицу `GENERATED_LOCK_TEMPLATES`, а не добавляй неявные исключения.
 
-Шаблоны инициализируются один раз в `InitTacticalEngine()` после загрузки `Locks.bin`/`Locks.xml` и не сбрасываются при загрузке сейва. Если шаблон в моде пустой, используется fallback: base `pick=10/smash=25`, high `pick=36/smash=74`.
+Для каждого пресета заданы fallback-значения. Если `pick` или `smash` равны `0`, подставляется fallback только для этого поля. Значения `1..100` сохраняются; значения `101..253` ограничиваются до `100`, чтобы `-(INT8)difficulty` в legacy `SkillCheck()` не переполнялся и не превращал штраф в бонус. `OPENING_NOT_POSSIBLE` (`254`) сохраняется как специальный sentinel.
 
-Если добавляешь новый `lockId`, проверь его в `Locks.bin`; range mapping выполняет `ContainerLootSecurity::MapGeneratedLockId()`, а шаблоны копирует `InitializeLockTemplates()`.
+Диапазон `240..251` зарезервирован под procedural locks. Для него ключи игнорируются: `AttemptToUnlockDoor()`, `AttemptToLockDoor()` и `ValidKey()` возвращают `FALSE`. Редактор карт ограничен значением `239`, чтобы map-authored замки не попадали в этот диапазон. ID `252..254` остаются под `ANYKEY`, `AUTOUNLOCK` и `OPENING_NOT_POSSIBLE`.
+
+Шаблоны инициализируются один раз в `InitTacticalEngine()` после загрузки `Locks.bin`/`Locks.xml` и не сбрасываются при загрузке сейва.
+
+Если добавляешь новый пресет, обнови `GENERATED_LOCK_TEMPLATES` и `MAX_LOCK_ID`. Range mapping выполняет `ContainerLootSecurity::MapGeneratedLockId()`, а шаблоны копирует `InitializeLockTemplates()`.
 
 ### 4.10. Специальные клетки доставки
 
@@ -850,7 +863,7 @@ Get-FileHash 'GameDirectory\Data\Scripts\containerloot.lua',
 - [ ] Lua-синтаксис проверен, если менялся.
 - [ ] Fallback и `enabled` не сломаны.
 - [ ] ID предметов проверены по `Items.xml`.
-- [ ] `lockId` проверен по `Locks.bin` и добавлен в mapping generated ID.
+- [ ] `lockId` находится в `0..11` и соответствует пресету `GENERATED_LOCK_TEMPLATES`.
 - [ ] Все VFS-копии синхронизированы.
 - [ ] Хэши совпадают.
 - [ ] Для сложных изменений есть расчёт или симуляция «до/после».

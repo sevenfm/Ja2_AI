@@ -10,6 +10,10 @@ class ContainerLootSpawner
 public:
 	static void Reset();
 
+	// travnik: deterministic ordering for plan sites shared by C++ and Lua.
+	static BOOLEAN SiteSortLess(const ContainerLootData::Site& left,
+		const ContainerLootData::Site& right);
+
 	// travnik: этап 4 — валидировать план Lua и разместить предметы.
 	// Возвращает TRUE, если план обработан и сектор можно помечать
 	// как SF_CONTAINER_LOOT_GENERATED.

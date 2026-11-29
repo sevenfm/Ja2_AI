@@ -24,7 +24,7 @@ from typing import Iterable
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_CONFIG = REPO_ROOT / "GameDirectory" / "Data-SDO" / "TableData" / "Loot" / "EnvironmentLoot.xml"
-DEFAULT_GAME_ROOT = Path(r"D:\Projects\JA2_Game")
+DEFAULT_GAME_ROOT = REPO_ROOT.parent / "JA2_Game"
 MODS = ("Data", "Data-1.13", "Data-AFS")
 PLACEHOLDER_PREFIXES = ("nada", "item 0", "nothing", "place holder", "placeholder")
 AMMO_SUFFIXES = {
@@ -154,6 +154,14 @@ ITEM_RE = re.compile(
     r'^(?P<indent>[ \t]*)<ITEM\s+id="(?P<id>\d+)"(?P<attrs>[^>]*?)/>'
     r'(?P<comment>\s*<!--.*?-->)?$'
 )
+LOOT_TYPE_RE = re.compile(r'<LOOT_TYPE\b[^>]*\bid="([^"]+)"')
+
+
+def display_path(path: Path) -> str:
+    try:
+        return str(path.resolve().relative_to(REPO_ROOT.resolve()))
+    except ValueError:
+        return str(path)
 
 
 @dataclass(frozen=True)
@@ -452,9 +460,25 @@ def generate_config(
     skipped_sources: set[int] = set()
     skipped_items: dict[int, Item] = {}
     substituted: dict[tuple[int, int], tuple[Item, Item]] = {}
+    duplicates: list[tuple[str, Item, Item]] = []
+    current_loot_type: str | None = None
+    seen_target_ids: set[int] = set()
 
     for line in lines:
         body, ending = split_ending(line)
+
+        loot_type_match = LOOT_TYPE_RE.search(body)
+        if loot_type_match:
+            current_loot_type = loot_type_match.group(1)
+            seen_target_ids = set()
+            output.append(line)
+            continue
+        if "</LOOT_TYPE>" in body:
+            current_loot_type = None
+            seen_target_ids = set()
+            output.append(line)
+            continue
+
         match = ITEM_RE.match(body)
         if not match:
             output.append(line)
@@ -470,6 +494,14 @@ def generate_config(
             skipped_sources.add(source_id)
             skipped_items[source_id] = source
             continue
+
+        # Multiple SDO items can map to the same target id. Keep one entry per
+        # target inside each LOOT_TYPE so duplicate weights do not skew the pool.
+        if current_loot_type is not None and target.id in seen_target_ids:
+            duplicates.append((current_loot_type, source, target))
+            continue
+        if current_loot_type is not None:
+            seen_target_ids.add(target.id)
 
         mapped_sources.add(source_id)
         attrs = match.group("attrs")
@@ -505,6 +537,7 @@ def generate_config(
         "skipped_items": [skipped_items[item_id] for item_id in sorted(skipped_items)],
         "substituted": sorted(substituted.values(), key=lambda pair: (pair[0].id, pair[1].id)),
         "empty_types": empty_types,
+        "duplicates": sorted(duplicates, key=lambda item: (item[0], item[1].id, item[2].id)),
         "unique_emitted_ids": len(emitted_ids),
     }
     return output_path, report
@@ -514,7 +547,7 @@ def write_report(source_config: Path, reports: list[dict[str, object]], path: Pa
     lines = [
         "# Соответствие предметов для EnvironmentLoot.xml",
         "",
-        f"Источник: `{source_config}`",
+        f"Источник: `{display_path(source_config)}`",
         f"Сгенерировано: {datetime.now().isoformat(timespec='seconds')}",
         "",
         "Скрипт переносит профили, веса и структуру SDO-конфига, заменяя ID предметов",
@@ -529,7 +562,7 @@ def write_report(source_config: Path, reports: list[dict[str, object]], path: Pa
         lines.extend([
             f"## {mod}",
             "",
-            f"- Файл: `{report['output']}`",
+            f"- Файл: `{display_path(Path(report['output']))}`",
             f"- Уникальных ID предметов в исходнике: {len(mapped) + len(skipped)}",
             f"- Перенесено: {len(mapped)}",
             f"- Пропущено: {len(skipped)}",
@@ -543,6 +576,12 @@ def write_report(source_config: Path, reports: list[dict[str, object]], path: Pa
             lines.extend(["### Пропущенные предметы", "", "| ID | Название |", "|---:|---|"])
             for source in report["skipped_items"]:
                 lines.append(f"| {source.id} | {source.display_name} |")
+            lines.append("")
+
+        if report["duplicates"]:
+            lines.extend(["### Duplicate target items (deduplicated)", "", "| LOOT_TYPE | SDO ID | SDO item | Target ID | Target item |", "|---|---:|---|---:|---|"])
+            for loot_type, source, target in report["duplicates"]:
+                lines.append(f"| {loot_type} | {source.id} | {source.display_name} | {target.id} | {target.display_name} |")
             lines.append("")
 
         if report["substituted"]:

@@ -779,6 +779,10 @@ BOOLEAN AttemptToBlowUpLock( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 	INT8	bSlot;
 	BOOLEAN fSuccess = FALSE;
 
+	// travnik: validate the lock id before indexing LockTable.
+	if ( pDoor == NULL || pDoor->ubLockID == LOCK_UNOPENABLE || pDoor->ubLockID >= NUM_LOCKS )
+		return( FALSE );
+
 	bSlot = FindLockBomb( pSoldier );
 	if (bSlot == NO_SLOT)
 	{

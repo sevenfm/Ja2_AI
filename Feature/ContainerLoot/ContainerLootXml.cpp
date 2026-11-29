@@ -415,7 +415,12 @@ namespace
 		profile.trapLevelMax = ToUInt8(GetAttr(atts, "trapLevelMax"), 4);
 		profile.trapLevelProgressWeight = (FLOAT)atof(GetAttr(atts, "trapLevelProgressWeight") ? GetAttr(atts, "trapLevelProgressWeight") : "0.02");
 		profile.trapLevelCoolnessWeight = (FLOAT)atof(GetAttr(atts, "trapLevelCoolnessWeight") ? GetAttr(atts, "trapLevelCoolnessWeight") : "1.0");
-		profile.lockId = ToUInt8(GetAttr(atts, "lockId"), 0);
+		// travnik: parse signed first so lockId="-1" becomes invalid, not base_value 0.
+		const INT32 requestedLockId = ToInt(GetAttr(atts, "lockId"), 0);
+		if (requestedLockId < 0 || requestedLockId > ContainerLootData::MAX_LOCK_ID)
+			profile.lockId = static_cast<UINT8>(ContainerLootData::MAX_LOCK_ID + 1);
+		else
+			profile.lockId = static_cast<UINT8>(requestedLockId);
 
 		if (profile.id.empty())
 			return;

@@ -12,30 +12,50 @@
 // travnik: locks can be recognized without an extra in-memory registry.
 namespace
 {
-	const UINT8 GENERATED_LOCK_TEMPLATE_HIGH = 17;
-	const UINT8 FALLBACK_BASE_PICK = 10;
-	const UINT8 FALLBACK_BASE_SMASH = 25;
-	const UINT8 FALLBACK_HIGH_PICK = 36;
-	const UINT8 FALLBACK_HIGH_SMASH = 74;
+	const UINT8 MAX_SAFE_LOCK_DIFFICULTY = 100;
 	const UINT8 DOOR_TABLE_CAPACITY = 255;
 
-	void ApplyFallbackTemplate(LOCK& lock, UINT8 sourceLockId)
+	struct GeneratedLockTemplate
 	{
-		if (sourceLockId == 1)
-		{
-			lock.ubPickDifficulty = FALLBACK_HIGH_PICK;
-			lock.ubSmashDifficulty = FALLBACK_HIGH_SMASH;
-		}
-		else
-		{
-			lock.ubPickDifficulty = FALLBACK_BASE_PICK;
-			lock.ubSmashDifficulty = FALLBACK_BASE_SMASH;
-		}
+		UINT8 templateId;
+		UINT8 fallbackPick;
+		UINT8 fallbackSmash;
+		UINT8 fallbackType;
+	};
+
+	// travnik: monotonic presets ordered by pick difficulty. source lockId is a
+	// travnik: preset tier, not a raw Locks.xml id; 0 is the weakest preset.
+	const GeneratedLockTemplate GENERATED_LOCK_TEMPLATES[] =
+	{
+		{ 0,  10,  25, LOCK_REGULAR },
+		{ 1,  15,  56, LOCK_REGULAR },
+		{ 3,  17,  45, LOCK_REGULAR },
+		{ 4,  24,  58, LOCK_REGULAR },
+		{ 6,  30,  75, LOCK_REGULAR },
+		{ 14, 36,  75, LOCK_REGULAR },
+		{ 7,  40,  70, LOCK_REGULAR },
+		{ 5,  50,  80, LOCK_REGULAR },
+		{ 13, 60, 100, LOCK_REGULAR },
+		{ 12, 65,  65, LOCK_REGULAR },
+		{ 10, 75,  80, LOCK_REGULAR },
+		{ 8,  80,  80, LOCK_REGULAR },
+	};
+
+	const UINT8 GENERATED_LOCK_TEMPLATE_COUNT =
+		(UINT8)(sizeof(GENERATED_LOCK_TEMPLATES) / sizeof(GENERATED_LOCK_TEMPLATES[0]));
+
+	void NormalizeDifficulty(UINT8& difficulty, UINT8 fallback)
+	{
+		if (difficulty == 0)
+			difficulty = fallback;
+		else if (difficulty != OPENING_NOT_POSSIBLE && difficulty > MAX_SAFE_LOCK_DIFFICULTY)
+			difficulty = MAX_SAFE_LOCK_DIFFICULTY;
 	}
 
 	UINT8 MapGeneratedLockId(UINT8 sourceLockId)
 	{
-		if (sourceLockId > ContainerLootData::MAX_LOCK_ID)
+		if (sourceLockId > ContainerLootData::MAX_LOCK_ID ||
+			sourceLockId >= GENERATED_LOCK_TEMPLATE_COUNT)
 			return INVALID_KEY_NUMBER;
 
 		return RESERVED_LOCK_ID_FIRST + sourceLockId;
@@ -55,19 +75,19 @@ namespace
 
 void ContainerLootSecurity::InitializeLockTemplates()
 {
-	for (UINT8 sourceLockId = 0; sourceLockId <= ContainerLootData::MAX_LOCK_ID; ++sourceLockId)
+	for (UINT8 sourceLockId = 0; sourceLockId < GENERATED_LOCK_TEMPLATE_COUNT; ++sourceLockId)
 	{
-		const UINT8 templateLockId = (sourceLockId == 1) ? GENERATED_LOCK_TEMPLATE_HIGH : sourceLockId;
+		const GeneratedLockTemplate& preset = GENERATED_LOCK_TEMPLATES[sourceLockId];
 		LOCK& target = LockTable[RESERVED_LOCK_ID_FIRST + sourceLockId];
 
-		target = LockTable[templateLockId];
+		target = LockTable[preset.templateId];
 		target.usKeyItem = 0;
 
-		if (target.ubLockType == 0)
-			target.ubLockType = LOCK_REGULAR;
+		if (target.ubLockType == 0 || target.ubLockType > LOCK_SPECIAL)
+			target.ubLockType = preset.fallbackType;
 
-		if (target.ubPickDifficulty == 0 && target.ubSmashDifficulty == 0)
-			ApplyFallbackTemplate(target, sourceLockId);
+		NormalizeDifficulty(target.ubPickDifficulty, preset.fallbackPick);
+		NormalizeDifficulty(target.ubSmashDifficulty, preset.fallbackSmash);
 	}
 }
 

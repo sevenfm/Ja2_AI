@@ -44,7 +44,7 @@ namespace ContainerLootData
 	const INT32 MAX_LOOT_TIER = 10;
 	const INT32 MAX_ITEM_COOLNESS = 10;
 	const UINT8 MAX_TRAP_LEVEL = 10;
-	// travnik: source lockId 0..11 maps to reserved DoorTable ids 240..251.
+	// travnik: preset lockId 0..11 maps to reserved DoorTable ids 240..251.
 	const UINT8 MAX_LOCK_ID = 11;
 
 	// travnik: элемент пула профиля из EnvironmentLoot.xml.
@@ -238,14 +238,6 @@ namespace ContainerLootData
 
 	// travnik: план, который возвращает Lua. C++ только валидирует и применяет.
 	// travnik: порядок сайтов для C++ и Lua: priority, randomKey, site id.
-	inline BOOLEAN SiteSortLess(const Site& left, const Site& right)
-	{
-		if (left.priority != right.priority)
-			return left.priority < right.priority;
-		if (left.randomKey != right.randomKey)
-			return left.randomKey < right.randomKey;
-		return left.site < right.site;
-	}
 
 	struct PlanItem
 	{

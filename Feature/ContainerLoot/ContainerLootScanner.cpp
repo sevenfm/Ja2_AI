@@ -35,7 +35,9 @@ extern CPostalService gPostalService;
 
 // travnik: одна строка каталога структур/объектов для последующего маппинга
 // tileset + usIndex -> kind/subtype в Lua.
-static void DumpStructureLine(
+namespace
+{
+void DumpStructureLine(
 	std::ofstream& csv,
 	const char* sectorKey,
 	INT32 gridNo,
@@ -73,6 +75,7 @@ static void DumpStructureLine(
 		<< (hasPool ? 1 : 0) << ","
 		<< image
 		<< "\n";
+}
 }
 
 void ContainerLootScanner::DumpSectorAudit(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)

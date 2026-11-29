@@ -186,6 +186,16 @@ void ContainerLootSpawner::Reset()
 	// travnik: no process-wide spawn state yet; keep the lifecycle hook wired for future state.
 }
 
+BOOLEAN ContainerLootSpawner::SiteSortLess(const ContainerLootData::Site& left,
+	const ContainerLootData::Site& right)
+{
+	if (left.priority != right.priority)
+		return left.priority < right.priority;
+	if (left.randomKey != right.randomKey)
+		return left.randomKey < right.randomKey;
+	return left.site < right.site;
+}
+
 BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 	const std::vector<ContainerLootData::PlanEntry>& plan)
 {
@@ -218,7 +228,7 @@ BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 			return false;
 		if (!rightSite)
 			return true;
-		return ContainerLootData::SiteSortLess(*leftSite, *rightSite) != FALSE;
+		return ContainerLootSpawner::SiteSortLess(*leftSite, *rightSite) != FALSE;
 	});
 
 	for (std::vector<ContainerLootData::PlanEntry>::const_iterator it = ordered.begin(); it != ordered.end(); ++it)

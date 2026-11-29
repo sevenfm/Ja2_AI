@@ -796,15 +796,18 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 						}
 						else
 						{
-							// Attempt to force door
-							if ( AttemptToBlowUpLock( pSoldier, pDoor ) )
+							// travnik: begin - save the keyless state before AttemptToBlowUpLock()
+							// travnik: may remove the DoorTable entry and invalidate pDoor.
+							const BOOLEAN fKeylessLock = ContainerLootSecurity::LockRequiresNoKey(pDoor->ubLockID);
+							const BOOLEAN fSuccess = AttemptToBlowUpLock( pSoldier, pDoor );
+							if ( fSuccess )
 							{
 								// r7871, r7872, r7874
 								pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
 								//ScreenMsg( MSG_FONT_YELLOW, MSG_INTERFACE, TacticalStr[ DOOR_LOCK_DESTROYED_STR ] );
 								// silversurfer: changed this so the merc can blow a lock without directly opening the door and remain helpless with no AP to do something. Only keyless locks auto-open.
-								// travnik: use keyless-lock policy for generated ContainerLoot locks.
-								if (ContainerLootSecurity::LockRequiresNoKey(pDoor->ubLockID) || !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)))
+								// travnik: use the saved keyless state; pDoor is no longer valid on success.
+								if (fKeylessLock || !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)))
 									fHandleDoor = TRUE;
 							}
 							else
@@ -813,6 +816,7 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 								UpdateDoorPerceivedValue( pDoor );
 							}
 							ProcessImplicationsOfPCMessingWithDoor( pSoldier );
+							// travnik: end
 						}
 						break;
 

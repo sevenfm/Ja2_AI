@@ -314,7 +314,7 @@ LOOT_EMPTY_CHANCE_SCALE = 1.0
 Пример запуска с копированием в активную папку игры:
 
 ```powershell
-python docs/loot/generate_mod_environment_loot.py --game-root D:\Projects\JA2_Game --sync
+python docs/loot/generate_mod_environment_loot.py --game-root <JA2_GAME_ROOT> --sync
 ```
 
 Старые файлы в активной папке игры сохраняются рядом с суффиксом

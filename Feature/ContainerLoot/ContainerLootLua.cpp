@@ -5,6 +5,7 @@
 #include "Feature/ContainerLoot/ContainerLootLua.h"
 #include "Feature/ContainerLoot/ContainerLoot.h"
 #include "Feature/ContainerLoot/ContainerLootRandomItems.h"
+#include "Feature/ContainerLoot/ContainerLootSpawner.h"
 
 extern "C" {
 #include "lua.h"
@@ -415,7 +416,7 @@ namespace
 		std::sort(orderedSites.begin(), orderedSites.end(),
 			[](const ContainerLootData::Site* left, const ContainerLootData::Site* right)
 		{
-			return ContainerLootData::SiteSortLess(*left, *right);
+			return ContainerLootSpawner::SiteSortLess(*left, *right);
 		});
 
 		lua_newtable(L);
