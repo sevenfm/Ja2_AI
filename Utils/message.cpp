@@ -1,6 +1,7 @@
 #ifdef PRECOMPILEDHEADERS
 	#include "Utils All.h"
 	#include "Game Clock.h"
+	// travnik: TACTICAL_CONSOLE_LOG option.
 	#include "GameSettings.h"
 #else
 	#include "sgp.h"
@@ -34,6 +35,9 @@
 	#include <locale>
 	#include <codecvt>
 #endif
+
+// travnik: optional TacticalConsole.txt mirror lives in its own class.
+#include "TacticalConsoleLog.h"
 
 typedef struct
 {
@@ -1112,27 +1116,12 @@ std::vector<std::wstring> gTacticalDebugMessageVector;
 std::vector<std::wstring> gTacticalAIMessageVector;
 std::vector<std::wstring> gTacticalHelpMessageVector;
 
-// travnik: optional mirror of the in-game console panel to a text log; disabled by default.
-static void LogTacticalConsoleMessage(const CHAR16* pStr, const wchar_t* pTag)
-{
-	if (!gGameExternalOptions.fTacticalConsoleLog || pStr == NULL || pStr[0] == L'\0')
-		return;
-
-	static sgp::Logger_ID logId = (sgp::Logger_ID)-1;
-	if (logId == (sgp::Logger_ID)-1)
-	{
-		logId = sgp::Logger::instance().createLogger();
-		sgp::Logger::instance().connectFile(logId, L"TacticalConsole.txt", false, sgp::Logger::FLUSH_ON_ENDL);
-	}
-
-	SGP_LOG(logId) << L"[" << pTag << L"] " << pStr << sgp::endl;
-}
-
 void AddTacticalMessage(CHAR16 *pStr, UINT16 usColor)
 {
 	gTacticalMessageVector.push_back(std::wstring(pStr));
 	gusTacticalMessageColorVector.push_back(usColor);
-	LogTacticalConsoleMessage(pStr, L"MSG");
+	// travnik: optional TacticalConsole.txt mirror.
+	TacticalConsoleLog::Write(pStr, L"MSG");
 
 	if (TacticalLeftPanelActive())
 	{
@@ -1149,7 +1138,8 @@ void AddTacticalMessage(CHAR16 *pStr, UINT16 usColor)
 void AddTacticalDebugMessage(CHAR16 *pStr)
 {
 	gTacticalDebugMessageVector.push_back(std::wstring(pStr));
-	LogTacticalConsoleMessage(pStr, L"DEBUG");
+	// travnik: optional TacticalConsole.txt mirror.
+	TacticalConsoleLog::Write(pStr, L"DEBUG");
 
 	if( guiCurrentScreen == GAME_SCREEN )
 		fInterfacePanelDirty = DIRTYLEVEL2;
@@ -1158,7 +1148,8 @@ void AddTacticalDebugMessage(CHAR16 *pStr)
 void AddTacticalAIMessage(CHAR16 *pStr)
 {
 	gTacticalAIMessageVector.push_back(std::wstring(pStr));
-	LogTacticalConsoleMessage(pStr, L"AI");
+	// travnik: optional TacticalConsole.txt mirror.
+	TacticalConsoleLog::Write(pStr, L"AI");
 
 	if( guiCurrentScreen == GAME_SCREEN )
 		fInterfacePanelDirty = DIRTYLEVEL2;

@@ -290,3 +290,32 @@ LOOT_EMPTY_CHANCE_SCALE = 1.0
 - `CONTAINER_LOOT_DEBUG_VISIBLE_HIDDEN` показывает скрытый лут.
 
 Если XML не найден или не разобран, C++ пишет ошибку в лог и не генерирует лут.
+
+---
+
+## 13. Конфиги для других модов
+
+Мастер-конфиг SDO находится в
+`GameDirectory/Data-SDO/TableData/Loot/EnvironmentLoot.xml`.
+Для модов `Data`, `Data-1.13` и `Data-AFS` сгенерированы такие же профили,
+типы, веса и структура, но ID предметов заменены по названиям из
+`Items.xml` соответствующего мода.
+
+Файлы:
+
+- `GameDirectory/Data/TableData/Loot/EnvironmentLoot.xml`
+- `GameDirectory/Data-1.13/TableData/Loot/EnvironmentLoot.xml`
+- `GameDirectory/Data-AFS/TableData/Loot/EnvironmentLoot.xml`
+
+Генератор: `docs/loot/generate_mod_environment_loot.py`.
+Отчёт о переносе и пропущенных предметах:
+`docs/loot/mod_loot_mapping_report.md`.
+
+Пример запуска с копированием в активную папку игры:
+
+```powershell
+python docs/loot/generate_mod_environment_loot.py --game-root D:\Projects\JA2_Game --sync
+```
+
+Старые файлы в активной папке игры сохраняются рядом с суффиксом
+`.bak-<timestamp>`.

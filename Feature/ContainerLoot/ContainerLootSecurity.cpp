@@ -1,61 +1,49 @@
+#include <stdio.h>
+#include <string.h>
+
 #include "Feature/ContainerLoot/ContainerLootSecurity.h"
 #include "Feature/ContainerLoot/ContainerLoot.h"
-
 #include "Campaign Types.h"
 #include "Keys.h"
 #include "structure.h"
 
-#include <map>
-#include <set>
-#include <stdio.h>
-#include <string.h>
-
 // travnik: Generated container locks are stored in the normal DoorTable.
-// This class only decides whether a generated lock may be applied and
-// remembers which grids belong to the feature for debug regeneration.
+// travnik: The reserved lock id range is persisted with the map/save, so generated
+// travnik: locks can be recognized without an extra in-memory registry.
 namespace
 {
-	const UINT8 GENERATED_LOCK_TEMPLATE_BASE = 0;
 	const UINT8 GENERATED_LOCK_TEMPLATE_HIGH = 17;
+	const UINT8 FALLBACK_BASE_PICK = 10;
+	const UINT8 FALLBACK_BASE_SMASH = 25;
+	const UINT8 FALLBACK_HIGH_PICK = 36;
+	const UINT8 FALLBACK_HIGH_SMASH = 74;
+	const UINT8 DOOR_TABLE_CAPACITY = 255;
 
-	std::map<INT32, std::set<INT32> > sGeneratedLocks;
-	BOOLEAN sGeneratedLockTemplatesReady = FALSE;
-
-	void EnsureGeneratedLockTemplates()
+	void ApplyFallbackTemplate(LOCK& lock, UINT8 sourceLockId)
 	{
-		if (sGeneratedLockTemplatesReady)
-			return;
-
-		LockTable[RESERVED_LOCK_ID_FIRST] = LockTable[GENERATED_LOCK_TEMPLATE_BASE];
-		LockTable[RESERVED_LOCK_ID_FIRST + 1] = LockTable[GENERATED_LOCK_TEMPLATE_HIGH];
-		sGeneratedLockTemplatesReady = TRUE;
+		if (sourceLockId == 1)
+		{
+			lock.ubPickDifficulty = FALLBACK_HIGH_PICK;
+			lock.ubSmashDifficulty = FALLBACK_HIGH_SMASH;
+		}
+		else
+		{
+			lock.ubPickDifficulty = FALLBACK_BASE_PICK;
+			lock.ubSmashDifficulty = FALLBACK_BASE_SMASH;
+		}
 	}
 
 	UINT8 MapGeneratedLockId(UINT8 sourceLockId)
 	{
-		switch (sourceLockId)
-		{
-			case 0:
-				return RESERVED_LOCK_ID_FIRST;
-			case 1:
-				return RESERVED_LOCK_ID_FIRST + 1;
-			default:
-				return INVALID_KEY_NUMBER;
-		}
+		if (sourceLockId > ContainerLootData::MAX_LOCK_ID)
+			return INVALID_KEY_NUMBER;
+
+		return RESERVED_LOCK_ID_FIRST + sourceLockId;
 	}
 
-	INT32 GetSectorId(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
+	BOOLEAN IsGeneratedLock(const DOOR* pDoor)
 	{
-		return (INT32)SECTOR(sSectorX, sSectorY) + ((INT32)bSectorZ * 256);
-	}
-
-	BOOLEAN IsGeneratedLock(INT32 sectorId, INT32 gridNo)
-	{
-		std::map<INT32, std::set<INT32> >::const_iterator it = sGeneratedLocks.find(sectorId);
-		if (it == sGeneratedLocks.end())
-			return FALSE;
-
-		return it->second.find(gridNo) != it->second.end() ? TRUE : FALSE;
+		return (pDoor != NULL && ContainerLootSecurity::IsGeneratedLockId(pDoor->ubLockID)) ? TRUE : FALSE;
 	}
 
 	BOOLEAN IsContainerSite(const ContainerLootData::Site& site)
@@ -63,6 +51,41 @@ namespace
 		return (site.kind == ContainerLootData::KIND_CONTAINER &&
 			site.canOpen && !site.isOpen) ? TRUE : FALSE;
 	}
+}
+
+void ContainerLootSecurity::InitializeLockTemplates()
+{
+	for (UINT8 sourceLockId = 0; sourceLockId <= ContainerLootData::MAX_LOCK_ID; ++sourceLockId)
+	{
+		const UINT8 templateLockId = (sourceLockId == 1) ? GENERATED_LOCK_TEMPLATE_HIGH : sourceLockId;
+		LOCK& target = LockTable[RESERVED_LOCK_ID_FIRST + sourceLockId];
+
+		target = LockTable[templateLockId];
+		target.usKeyItem = 0;
+
+		if (target.ubLockType == 0)
+			target.ubLockType = LOCK_REGULAR;
+
+		if (target.ubPickDifficulty == 0 && target.ubSmashDifficulty == 0)
+			ApplyFallbackTemplate(target, sourceLockId);
+	}
+}
+
+BOOLEAN ContainerLootSecurity::IsGeneratedLockId(UINT8 ubLockID)
+{
+	return (ubLockID >= RESERVED_LOCK_ID_FIRST &&
+		ubLockID <= RESERVED_LOCK_ID_LAST) ? TRUE : FALSE;
+}
+
+BOOLEAN ContainerLootSecurity::LockRequiresNoKey(UINT8 ubLockID)
+{
+	if (ubLockID >= NUM_LOCKS)
+		return FALSE;
+
+	if (IsGeneratedLockId(ubLockID))
+		return TRUE;
+
+	return (LockTable[ubLockID].usKeyItem == 0) ? TRUE : FALSE;
 }
 
 BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
@@ -87,7 +110,7 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 	if (!hasLock)
 	{
 		// travnik: no lock and no trap means no DoorTable entry; pDoor == NULL
-		// is the only valid representation of an absent lock.
+		// travnik: is the only valid representation of an absent lock.
 		if (IsContainerSite(site))
 		{
 			CHAR8 message[192];
@@ -107,7 +130,7 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 		return FALSE;
 	}
 
-	// travnik: 0..MAX_LOCK_ID are valid engine lock templates.
+	// travnik: source lockId selects one of the reserved generated templates.
 	if (entry.lockId > ContainerLootData::MAX_LOCK_ID)
 	{
 		CHAR8 message[192];
@@ -116,8 +139,6 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 		ContainerLoot::Trace(message);
 		return FALSE;
 	}
-
-	EnsureGeneratedLockTemplates();
 
 	const UINT8 generatedLockId = MapGeneratedLockId(entry.lockId);
 	if (generatedLockId == INVALID_KEY_NUMBER)
@@ -147,14 +168,22 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 		}
 	}
 
-	const INT32 sectorId = GetSectorId(ctx.sectorX, ctx.sectorY, ctx.sectorZ);
 	DOOR* existing = FindDoorInfoAtGridNo(site.gridNo);
 
 	// travnik: Never overwrite a map-authored door or container lock.
-	if (existing && !IsGeneratedLock(sectorId, site.gridNo))
+	if (existing && !IsGeneratedLock(existing))
 	{
 		CHAR8 message[192];
 		CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: existing non-generated lock at grid=%d, skip",
+			site.gridNo);
+		ContainerLoot::Trace(message);
+		return FALSE;
+	}
+
+	if (!existing && gubNumDoors >= DOOR_TABLE_CAPACITY)
+	{
+		CHAR8 message[192];
+		CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: DoorTable is full at grid=%d, skip",
 			site.gridNo);
 		ContainerLoot::Trace(message);
 		return FALSE;
@@ -189,11 +218,10 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 		return FALSE;
 	}
 
-	sGeneratedLocks[sectorId].insert(site.gridNo);
-
 	CHAR8 message[256];
-	CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: applied grid=%d profile=%s lock=%d trap=%d level=%d",
-		site.gridNo, entry.profile.c_str(), (INT32)door.ubLockID,
+	CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: applied sector=%d,%d,%d grid=%d profile=%s lock=%d trap=%d level=%d",
+		(INT32)ctx.sectorX, (INT32)ctx.sectorY, (INT32)ctx.sectorZ, site.gridNo,
+		entry.profile.c_str(), (INT32)door.ubLockID,
 		(INT32)door.ubTrapID, (INT32)door.ubTrapLevel);
 	ContainerLoot::Trace(message);
 
@@ -202,27 +230,19 @@ BOOLEAN ContainerLootSecurity::Apply(const ContainerLootData::Context& ctx,
 
 void ContainerLootSecurity::ClearGeneratedForSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 {
-	const INT32 sectorId = GetSectorId(sSectorX, sSectorY, bSectorZ);
-	std::map<INT32, std::set<INT32> >::iterator it = sGeneratedLocks.find(sectorId);
-	if (it == sGeneratedLocks.end())
-		return;
+	UINT32 removed = 0;
 
-	for (std::set<INT32>::const_iterator grid = it->second.begin(); grid != it->second.end(); ++grid)
+	for (INT32 i = (INT32)gubNumDoors - 1; i >= 0; --i)
 	{
-		if (FindDoorInfoAtGridNo(*grid))
-			RemoveDoorInfoFromTable(*grid);
+		if (IsGeneratedLockId(DoorTable[i].ubLockID))
+		{
+			RemoveDoorInfoFromTable(DoorTable[i].sGridNo);
+			++removed;
+		}
 	}
 
 	CHAR8 message[192];
-	CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: cleared generated locks sector=%d count=%d",
-		sectorId, (INT32)it->second.size());
+	CONTAINER_LOOT_TRACE_FORMAT(message, "ContainerLootSecurity: cleared generated locks sector=%d,%d,%d count=%d",
+		(INT32)sSectorX, (INT32)sSectorY, (INT32)bSectorZ, (INT32)removed);
 	ContainerLoot::Trace(message);
-
-	sGeneratedLocks.erase(it);
-}
-
-void ContainerLootSecurity::Reset()
-{
-	sGeneratedLocks.clear();
-	sGeneratedLockTemplatesReady = FALSE;
 }

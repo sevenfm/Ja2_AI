@@ -225,6 +225,7 @@ public:
 	
 	// WANNE: 
 	BOOLEAN IsSectorAShipmentSector(UINT8 ubMapX, UINT8 ubMapY, UINT8 ubMapZ);
+	// travnik: exact-grid lookup used by ContainerLoot scanner special destinations.
 	BOOLEAN IsShipmentDestinationGrid(UINT8 ubMapX, UINT8 ubMapY, UINT8 ubMapZ, UINT32 sGridNo);
 
 	// Delivery method management

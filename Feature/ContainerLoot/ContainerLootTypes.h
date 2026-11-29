@@ -44,7 +44,8 @@ namespace ContainerLootData
 	const INT32 MAX_LOOT_TIER = 10;
 	const INT32 MAX_ITEM_COOLNESS = 10;
 	const UINT8 MAX_TRAP_LEVEL = 10;
-	const UINT8 MAX_LOCK_ID = 254;
+	// travnik: source lockId 0..11 maps to reserved DoorTable ids 240..251.
+	const UINT8 MAX_LOCK_ID = 11;
 
 	// travnik: элемент пула профиля из EnvironmentLoot.xml.
 	struct LootItemDef

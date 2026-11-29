@@ -1,5 +1,9 @@
-#include "Feature/ContainerLoot/ContainerLootSectorContext.h"
+#include <algorithm>
+#include <stdio.h>
+#include <string>
+#include <vector>
 
+#include "Feature/ContainerLoot/ContainerLootSectorContext.h"
 #include "Campaign Types.h"
 #include "Campaign.h"
 #include "Game Clock.h"
@@ -11,11 +15,6 @@
 #include "World Tileset Enums.h"
 #include "environment.h"
 #include "worlddef.h"
-
-#include <algorithm>
-#include <stdio.h>
-#include <string>
-#include <vector>
 
 // travnik: gCoolnessBySector определена в Tactical/Soldier Create.cpp
 extern UINT32 gCoolnessBySector[256];
@@ -52,7 +51,7 @@ namespace
 			(INT32)troops * 2 +
 			(INT32)admins;
 
-		return (UINT8)std::min<INT32>(10, (enemyScore + 4) / 5);
+		return (UINT8)(std::min)(10, (enemyScore + 4) / 5);
 	}
 
 	INT32 TownWealth(UINT8 townId)
@@ -273,7 +272,7 @@ void ContainerLootSectorContext::Resolve(INT16 sSectorX, INT16 sSectorY, INT8 bS
 
 		if (pUnderground)
 		{
-			ctx.traffic = (UINT8)std::min<INT32>(10, (INT32)pUnderground->ubTravelRating / 10);
+			ctx.traffic = (UINT8)(std::min)(10, (INT32)pUnderground->ubTravelRating / 10);
 			ctx.threat = EnemyThreatFromGarrison(pUnderground->ubNumElites,
 				pUnderground->ubNumTroops, pUnderground->ubNumAdmins);
 		}
@@ -288,7 +287,7 @@ void ContainerLootSectorContext::Resolve(INT16 sSectorX, INT16 sSectorY, INT8 bS
 
 		if (pSector)
 		{
-			ctx.traffic = (UINT8)std::min<INT32>(10, (INT32)pSector->ubTravelRating / 10);
+			ctx.traffic = (UINT8)(std::min)(10, (INT32)pSector->ubTravelRating / 10);
 			ctx.threat = EnemyThreatFromGarrison(pSector->ubNumElites,
 				pSector->ubNumTroops, pSector->ubNumAdmins);
 		}
@@ -302,7 +301,7 @@ void ContainerLootSectorContext::Resolve(INT16 sSectorX, INT16 sSectorY, INT8 bS
 	if (HasFlag(sectorFlags, SF_MINING_SITE))
 		wealth += 2;
 	wealth += ctx.traffic / 2;
-	ctx.wealth = (UINT8)std::max<INT32>(0, std::min<INT32>(10, wealth));
+	ctx.wealth = (UINT8)(std::max)(0, (std::min)(10, wealth));
 
 	std::vector<std::string> tags;
 	if (ctx.isUnderground)
@@ -364,5 +363,5 @@ void ContainerLootSectorContext::Resolve(INT16 sSectorX, INT16 sSectorY, INT8 bS
 	ctx.maxItemCoolnessBonus = gGameExternalOptions.fContainerLootMaxItemCoolnessBonus;
 	ctx.moneyProgressScale = gGameExternalOptions.fContainerLootMoneyProgressScale;
 	ctx.emptyChanceScale = gGameExternalOptions.fContainerLootEmptyChanceScale;
-	ctx.coolnessNorm = std::min<FLOAT>(1.0f, (FLOAT)ctx.sectorCoolness / MAX_SECTOR_COOLNESS);
+	ctx.coolnessNorm = (std::min)(1.0f, (FLOAT)ctx.sectorCoolness / MAX_SECTOR_COOLNESS);
 }

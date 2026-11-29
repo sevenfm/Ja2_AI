@@ -63,7 +63,7 @@ SlfLibs, Vanilla, v113, SDO, SDO-ru, AR, AR+SDO, User, UserProf
 EnvironmentLoot.xml (Data):         56B2093ABC51D8F08478CD077050850747E33EB4762A66CD11351DFCCB9A140E
 EnvironmentLoot.xml (Data-1.13):    789A5A96CDB396A38ADD08DFFA2D624B5D567E44458CE373064C541F03E485C5
 EnvironmentLoot.xml (Data-AFS/SDO): 212AEF0A4DC6A21CB8DAF2AC85BDD7F7173AB1A80EA821C5A4F0A4C6433A680C
-containerloot.lua:                  4005902D4C27607EE83A591BC63760C5A33E452EA0DC9D9BB5165F909725CD38
+containerloot.lua:                  B2AD93834BD718DD9DE5A7D07034FB861CAF8843BABA06158F6BF1DDC9C505C0
 ```
 
 XML-копии не обязаны совпадать между модами: `Data` и `Data-1.13` очищены от `ITEM id`, отсутствующих в их `Items.xml`. `Data-AFS` и `Data-SDO` содержат полный набор item id.
@@ -158,7 +158,7 @@ Get-ChildItem 'D:\Projects\JA2_Game' -Recurse -File -Filter 'containerloot.lua'
 | `trapLevelMin`, `trapLevelMax` | Базовый уровень ловушки | 1..10 |
 | `trapLevelProgressWeight` | Вклад прогресса в уровень | float |
 | `trapLevelCoolnessWeight` | Вклад coolness в уровень | float |
-| `lockId` | ID шаблона из `Locks.bin`; procedural locks преобразуются в `240..254`: `0` → `240`, `1` → `241` | 0..254 |
+| `lockId` | ID шаблона из `Locks.bin`; procedural locks преобразуются в `240..251`: `0` → `240`, `1` → `241` | 0..11 |
 
 `lockChanceMin/Max` и `trapChanceMin/Max` — это диапазоны базовых значений. Итоговые шансы дополнительно корректируются прогрессом, coolness и бонусами тегов сектора.
 
@@ -277,7 +277,7 @@ wealthy, traffic
 - это `KIND_CONTAINER`;
 - в контейнер реально что-то заспавнилось;
 - `hasLock == true` или `hasTrap == true`;
-- `lockId` находится в диапазоне `0..254`;
+- `lockId` находится в диапазоне `0..11`;
 - на тайле нет чужого map-authored замка.
 
 Ловушка всегда создаёт замок. Если `trapId` или `trapLevel` некорректны, ловушка отключается, а замок остаётся.
@@ -286,14 +286,17 @@ wealthy, traffic
 
 Процедурные ключи не спавнятся. `lockId` ссылается на запись из `BINARYDATA\Locks.bin`.
 
-Для процедурных замков `lockId` — это ID шаблона, а не итоговый ID в `DoorTable`:
+Для процедурных замков `lockId` — это ID шаблона, а не итоговый ID в `DoorTable`. Поддерживается диапазон `0..11`; source `N` преобразуется в зарезервированный ID `240 + N`:
 
 - `0` (`Crate key`, `pick=10`, `smash=25`) → фактический lock ID `240`;
-- `1` (`Tough crate`, `pick=15`, `smash=56`) → фактический lock ID `241` с шаблоном lock `17` (`pick=36`, `smash=74`).
+- `1` (`Tough crate`) → фактический lock ID `241`, но с шаблоном lock `17` (`pick=36`, `smash=74`);
+- `2..11` → фактические lock ID `242..251` с шаблонами `Locks.bin` с теми же номерами.
 
-Диапазон `240..254` зарезервирован под procedural locks. Для него ключи игнорируются: `AttemptToUnlockDoor()`, `AttemptToLockDoor()` и `ValidKey()` возвращают `FALSE`. Открывать такие замки можно отмычкой, ломом или взрывчаткой.
+Диапазон `240..251` зарезервирован под procedural locks. Для него ключи игнорируются: `AttemptToUnlockDoor()`, `AttemptToLockDoor()` и `ValidKey()` возвращают `FALSE`. Открывать такие замки можно отмычкой, ломом или взрывчаткой. ID `252..254` остаются под `ANYKEY`, `AUTOUNLOCK` и `OPENING_NOT_POSSIBLE`.
 
-Если добавляешь новый `lockId`, проверь его в `Locks.bin` и добавь явное соответствие source → generated ID в `ContainerLootSecurity`.
+Шаблоны инициализируются один раз в `InitTacticalEngine()` после загрузки `Locks.bin`/`Locks.xml` и не сбрасываются при загрузке сейва. Если шаблон в моде пустой, используется fallback: base `pick=10/smash=25`, high `pick=36/smash=74`.
+
+Если добавляешь новый `lockId`, проверь его в `Locks.bin`; range mapping выполняет `ContainerLootSecurity::MapGeneratedLockId()`, а шаблоны копирует `InitializeLockTemplates()`.
 
 ### 4.10. Специальные клетки доставки
 

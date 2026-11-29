@@ -1,8 +1,12 @@
+#include <algorithm>
+#include <map>
+#include <set>
+#include <stdio.h>
+
 #include "Feature/ContainerLoot/ContainerLootSpawner.h"
 #include "Feature/ContainerLoot/ContainerLoot.h"
 #include "Feature/ContainerLoot/ContainerLootRandomItems.h"
 #include "Feature/ContainerLoot/ContainerLootSecurity.h"
-
 #include "Items.h"
 #include "Item Types.h"
 #include "Handle Items.h"
@@ -10,11 +14,6 @@
 #include "Tactical Save.h"
 #include "Campaign Types.h"
 #include "GameSettings.h"
-
-#include <algorithm>
-#include <map>
-#include <set>
-#include <stdio.h>
 
 // travnik: этап 4. Спавнер только применяет уже готовый план Lua.
 // Все шансы, выбор предметов и деньги приходят из containerloot.lua.

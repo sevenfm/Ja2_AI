@@ -12,7 +12,7 @@ local DEBUG_ONLY_SUBTYPES = {
 local MAX_LOOT_TIER = 10
 local MAX_ITEM_COOLNESS = 10
 local MAX_ROLLS = 12
-local MAX_LOCK_ID = 254
+local MAX_LOCK_ID = 11
 local MAX_SECURITY_CHANCE = 100
 
 -- travnik: собственный PRNG не зависит от CRT rand() и состояния math.random.

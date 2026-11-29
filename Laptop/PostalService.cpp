@@ -1049,6 +1049,7 @@ BOOLEAN CPostalService::IsSectorAShipmentSector(UINT8 ubMapX, UINT8 ubMapY, UINT
 	return isShipmentSector;
 }
 
+// travnik: begin - exact-grid lookup for ContainerLoot special destinations.
 BOOLEAN CPostalService::IsShipmentDestinationGrid(UINT8 ubMapX, UINT8 ubMapY, UINT8 ubMapZ, UINT32 sGridNo)
 {
 	for (DestinationList::const_iterator dli = _Destinations.begin(); dli != _Destinations.end(); ++dli)
@@ -1064,6 +1065,7 @@ BOOLEAN CPostalService::IsShipmentDestinationGrid(UINT8 ubMapX, UINT8 ubMapY, UI
 
 	return FALSE;
 }
+// travnik: end
 
 UINT16 CPostalService::GetShipmentCount(SHIPMENT_STATUS TargetedShipmentStatus)
 {

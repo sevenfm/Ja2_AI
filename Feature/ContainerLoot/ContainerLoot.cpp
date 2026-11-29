@@ -1,11 +1,15 @@
+#include <fstream>
+#include <stdio.h>
+#include <set>
+
 #include "Feature/ContainerLoot/ContainerLoot.h"
+#include "Feature/ContainerLoot/ContainerLootTypes.h"
 #include "Feature/ContainerLoot/ContainerLootScanner.h"
 #include "Feature/ContainerLoot/ContainerLootLua.h"
 #include "Feature/ContainerLoot/ContainerLootSpawner.h"
 #include "Feature/ContainerLoot/ContainerLootSectorContext.h"
 #include "Feature/ContainerLoot/ContainerLootXml.h"
 #include "Feature/ContainerLoot/ContainerLootSecurity.h"
-
 #include "Campaign Types.h"
 #include "Tactical Save.h"
 #include "Overhead.h"
@@ -22,10 +26,6 @@
 #include "Soldier Control.h"
 #include "structure.h"
 #include "Random.h"
-
-#include <fstream>
-#include <stdio.h>
-#include <set>
 
 namespace
 {
@@ -113,7 +113,6 @@ void ContainerLoot::Reset()
 	// travnik: reset every module that may gain process-wide state.
 	ContainerLootLua::Reset();
 	ContainerLootSpawner::Reset();
-	ContainerLootSecurity::Reset();
 	FlushTrace();
 }
 

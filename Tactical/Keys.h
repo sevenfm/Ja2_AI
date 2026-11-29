@@ -154,7 +154,7 @@ typedef struct
 
 // travnik: reserved lock IDs for procedural ContainerLoot locks.
 #define RESERVED_LOCK_ID_FIRST 240
-#define RESERVED_LOCK_ID_LAST 254
+#define RESERVED_LOCK_ID_LAST 251
 
 #define INVALID_KEY_NUMBER 255
 
@@ -207,7 +207,6 @@ DOOR * FindDoorInfoAtGridNo( INT32 iMapIndex );
 //Upon world deallocation, the door table needs to be deallocated.
 extern void TrashDoorTable();
 
-BOOLEAN LockRequiresNoKey( UINT8 ubLockID );
 BOOLEAN AttemptToUnlockDoor( SOLDIERTYPE * pSoldier, DOOR * pDoor );
 BOOLEAN AttemptToLockDoor( SOLDIERTYPE * pSoldier, DOOR * pDoor );
 BOOLEAN AttemptToSmashDoor( SOLDIERTYPE * pSoldier, DOOR * pDoor );

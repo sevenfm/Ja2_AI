@@ -44,6 +44,9 @@
 	#include "english.h"
 #endif
 
+// travnik: procedural ContainerLoot locks use the class API.
+#include "Feature/ContainerLoot/ContainerLootSecurity.h"
+
 #include "GameVersion.h"
 
 DOOR_STATUS		*gpDoorStatus = NULL;
@@ -214,23 +217,10 @@ BOOLEAN KeyExistsInInventory( SOLDIERTYPE *pSoldier, UINT8 ubKeyID )
 }
 
 
-BOOLEAN LockRequiresNoKey( UINT8 ubLockID )
-{
-	if (ubLockID >= NUM_LOCKS)
-		return FALSE;
-
-	return (LockTable[ubLockID].usKeyItem == NO_KEY) ? TRUE : FALSE;
-}
-
-static BOOLEAN IsReservedGeneratedLockId( UINT8 ubLockID )
-{
-	return (ubLockID >= RESERVED_LOCK_ID_FIRST &&
-		ubLockID <= RESERVED_LOCK_ID_LAST) ? TRUE : FALSE;
-}
-
 BOOLEAN ValidKey( DOOR * pDoor, UINT8 ubKeyID )
 {
-	if (!pDoor || IsReservedGeneratedLockId(pDoor->ubLockID))
+	// travnik: procedural ContainerLoot locks are keyless by design.
+	if (!pDoor || ContainerLootSecurity::IsGeneratedLockId(pDoor->ubLockID))
 		return FALSE;
 
 	return (pDoor->ubLockID == ubKeyID);
@@ -274,7 +264,8 @@ BOOLEAN AttemptToUnlockDoor( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 	UINT8 ubLoop;
 	UINT8		ubKeyID;
 
-	if (!pDoor || !pDoor->fLocked || IsReservedGeneratedLockId(pDoor->ubLockID))
+	// travnik: never allow keys to open generated container locks.
+	if (!pDoor || !pDoor->fLocked || ContainerLootSecurity::IsGeneratedLockId(pDoor->ubLockID))
 		return( FALSE );
 
 	for( ubLoop = 0; ubLoop < MAX_KEYS_PER_LOCK; ubLoop++)
@@ -303,7 +294,8 @@ BOOLEAN AttemptToLockDoor( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 	UINT8 ubLoop;
 	UINT8		ubKeyID;
 
-	if (!pDoor || pDoor->fLocked || IsReservedGeneratedLockId(pDoor->ubLockID))
+	// travnik: never allow keys to lock generated container locks.
+	if (!pDoor || pDoor->fLocked || ContainerLootSecurity::IsGeneratedLockId(pDoor->ubLockID))
 		return( FALSE );
 
 	for( ubLoop = 0; ubLoop < MAX_KEYS_PER_LOCK; ubLoop++)
@@ -998,6 +990,7 @@ void AddDoorInfoToTable( DOOR *pDoor )
 		}
 	}
 
+	// travnik: keep the UINT8 door count within the serialized limit.
 	if( gubNumDoors >= DOOR_TABLE_MAX )
 	{
 		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("AddDoorInfoToTable: door table is full") );
@@ -1175,7 +1168,8 @@ BOOLEAN	SaveDoorTableToDoorTableTempFile( INT16 sSectorX, INT16 sSectorY, INT8 b
 
 
 	//Set the sector flag indicating that there is a Door table temp file present
-	SetSectorFlag( gWorldSectorX, gWorldSectorY, gbWorldSectorZ, SF_DOOR_TABLE_TEMP_FILES_EXISTS );
+	// travnik: use the saved sector coordinates, not the current world sector.
+	SetSectorFlag( sSectorX, sSectorY, bSectorZ, SF_DOOR_TABLE_TEMP_FILES_EXISTS );
 
 	FileClose( hFile );
 

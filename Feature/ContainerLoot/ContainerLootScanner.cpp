@@ -1,8 +1,16 @@
+#include <ctype.h>
+#include <fstream>
+#include <stdio.h>
+#include <string>
+#include <map>
+#include <set>
+#include <vector>
+#include <windows.h>
+
 #include "Feature/ContainerLoot/ContainerLootScanner.h"
 #include "Feature/ContainerLoot/ContainerLoot.h"
 #include "Feature/ContainerLoot/ContainerLootXml.h"
 #include "Feature/ContainerLoot/ContainerLootSectorContext.h"
-
 #include "worlddef.h"
 #include "tiledef.h"
 #include "worldman.h"
@@ -18,15 +26,6 @@
 #include "vobject.h"
 #include "imgfmt.h"
 #include "debug.h"
-
-#include <ctype.h>
-#include <fstream>
-#include <stdio.h>
-#include <string>
-#include <map>
-#include <set>
-#include <vector>
-#include <windows.h>
 
 extern CPostalService gPostalService;
 

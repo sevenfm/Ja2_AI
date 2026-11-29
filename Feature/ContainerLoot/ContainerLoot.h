@@ -1,7 +1,7 @@
 #ifndef __CONTAINER_LOOT_H
 #define __CONTAINER_LOOT_H
 
-#include "Feature/ContainerLoot/ContainerLootTypes.h"
+#include "types.h"
 
 // travnik: forward declarations, чтобы не тянуть тяжёлые заголовки в стратегический код
 class SOLDIERTYPE;

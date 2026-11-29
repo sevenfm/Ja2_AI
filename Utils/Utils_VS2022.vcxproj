@@ -42,6 +42,7 @@
     <ClInclude Include="maputility.h" />
     <ClInclude Include="MercTextBox.h" />
     <ClInclude Include="message.h" />
+    <ClInclude Include="TacticalConsoleLog.h" />
     <ClInclude Include="Multi Language Graphic Utils.h" />
     <ClInclude Include="Multilingual Text Code Generator.h" />
     <ClInclude Include="Music Control.h" />
@@ -93,6 +94,7 @@
     <ClCompile Include="MapUtility.cpp" />
     <ClCompile Include="MercTextBox.cpp" />
     <ClCompile Include="message.cpp" />
+    <ClCompile Include="TacticalConsoleLog.cpp" />
     <ClCompile Include="Multi Language Graphic Utils.cpp" />
     <ClCompile Include="Multilingual Text Code Generator.cpp" />
     <ClCompile Include="Music Control.cpp" />

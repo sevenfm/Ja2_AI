@@ -1,11 +1,10 @@
+#include <vector>
+
 #include "Feature/ContainerLoot/ContainerLootRandomItems.h"
 #include "Feature/ContainerLoot/ContainerLootTypes.h"
-
 #include "Item Types.h"
 #include "Items.h"
 #include "random.h"
-
-#include <vector>
 
 namespace
 {

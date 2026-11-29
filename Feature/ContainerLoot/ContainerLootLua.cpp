@@ -1,3 +1,7 @@
+#include <algorithm>
+#include <string>
+#include <stdio.h>
+
 #include "Feature/ContainerLoot/ContainerLootLua.h"
 #include "Feature/ContainerLoot/ContainerLoot.h"
 #include "Feature/ContainerLoot/ContainerLootRandomItems.h"
@@ -11,10 +15,6 @@ extern "C" {
 #include "lua_state.h"
 #include "Items.h"
 #include "Item Types.h"
-
-#include <algorithm>
-#include <string>
-#include <stdio.h>
 
 // travnik: этап 3. Мост C++ -> Lua -> план размещения.
 // C++ передаёт только контекст и сайты; шансы и выбор предметов делает Lua.

@@ -1,12 +1,3 @@
-#include "Feature/ContainerLoot/ContainerLootXml.h"
-#include "Feature/ContainerLoot/ContainerLoot.h"
-
-#include "expat.h"
-#include "FileMan.h"
-#include "MemMan.h"
-#include "Debug.h"
-#include "Keys.h"
-
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -14,6 +5,14 @@
 #include <limits.h>
 #include <string>
 #include <vector>
+
+#include "Feature/ContainerLoot/ContainerLootXml.h"
+#include "Feature/ContainerLoot/ContainerLoot.h"
+#include "expat.h"
+#include "FileMan.h"
+#include "MemMan.h"
+#include "Debug.h"
+#include "Keys.h"
 
 // travnik: отдельный парсер EnvironmentLoot.xml на Expat, по образцу
 // остальных XML-загрузчиков проекта (FileOpen/FileRead + XML_Parser).
@@ -838,7 +837,7 @@ namespace
 				if (profile->trapLevelMin < 1) profile->trapLevelMin = 1;
 				if (profile->trapLevelMax < profile->trapLevelMin) profile->trapLevelMax = profile->trapLevelMin;
 				if (profile->trapLevelMax > ContainerLootData::MAX_TRAP_LEVEL) profile->trapLevelMax = ContainerLootData::MAX_TRAP_LEVEL;
-				// travnik: 0 is a valid keyless lock; keep out-of-range ids invalid for security.
+				// travnik: lockId selects one of the reserved generated lock templates.
 				if (profile->lockId > ContainerLootData::MAX_LOCK_ID) profile->lockId = static_cast<UINT8>(ContainerLootData::MAX_LOCK_ID + 1);
 
 				if (profile->trapTypes.empty())
@@ -1305,9 +1304,7 @@ namespace
 	}
 }
 
-namespace ContainerLootXml
-{
-	BOOLEAN Reload(std::vector<ContainerLootData::LootProfile>& profiles,
+BOOLEAN ContainerLootXml::Reload(std::vector<ContainerLootData::LootProfile>& profiles,
 		std::vector<ContainerLootData::LootTypeDef>& lootTypes,
 		std::vector<ContainerLootData::ContainerSecurityProfile>& securityProfiles,
 		std::vector<ContainerLootData::SectorSecurityModifier>& sectorSecurity)
@@ -1315,7 +1312,7 @@ namespace ContainerLootXml
 		return EnsureLoaded(profiles, lootTypes, securityProfiles, sectorSecurity, TRUE);
 	}
 
-	BOOLEAN EnsureLoaded(std::vector<ContainerLootData::LootProfile>& profiles,
+BOOLEAN ContainerLootXml::EnsureLoaded(std::vector<ContainerLootData::LootProfile>& profiles,
 		std::vector<ContainerLootData::LootTypeDef>& lootTypes,
 		std::vector<ContainerLootData::ContainerSecurityProfile>& securityProfiles,
 		std::vector<ContainerLootData::SectorSecurityModifier>& sectorSecurity,
@@ -1365,7 +1362,7 @@ namespace ContainerLootXml
 		return cachedProfiles.empty() ? FALSE : TRUE;
 	}
 
-	const ContainerLootData::LootProfile* FindProfile(
+const ContainerLootData::LootProfile* ContainerLootXml::FindProfile(
 		const std::vector<ContainerLootData::LootProfile>& profiles,
 		UINT8 tileset,
 		UINT16 usIndex,
@@ -1376,7 +1373,7 @@ namespace ContainerLootXml
 		return FindProfileCore(profiles, tileset, usIndex, image, frame, kind, NULL, NULL);
 	}
 
-	const ContainerLootData::LootProfile* FindProfileForSector(
+const ContainerLootData::LootProfile* ContainerLootXml::FindProfileForSector(
 		const std::vector<ContainerLootData::LootProfile>& profiles,
 		UINT8 tileset,
 		UINT16 usIndex,
@@ -1389,4 +1386,3 @@ namespace ContainerLootXml
 		return FindProfileCore(profiles, tileset, usIndex, image, frame, kind,
 			&sectorType, &sectorTags);
 	}
-}

@@ -134,6 +134,8 @@
 #endif
 
 #include "XML.h"
+// travnik: reserved ContainerLoot lock template initialization.
+#include "Feature/ContainerLoot/ContainerLootSecurity.h"
 
 // OJW - 20090419
 UINT8   giMAXIMUM_NUMBER_OF_PLAYER_MERCS = CODE_MAXIMUM_NUMBER_OF_PLAYER_MERCS;
@@ -611,6 +613,9 @@ BOOLEAN InitTacticalEngine( )
 		if (!LoadLockTable())
 			return(FALSE);
 	}
+
+	// travnik: reserved ContainerLoot lock templates must exist before any sector or save is loaded.
+	ContainerLootSecurity::InitializeLockTemplates();
 
 	strcpy(fileName, TABLEDATA_DIRECTORY);
 	strcat(fileName, KEYSFILENAME);
