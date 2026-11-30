@@ -1,4 +1,4 @@
-#ifndef __TILEDAT_H
+﻿#ifndef __TILEDAT_H
 #define __TILEDAT_H
 
 enum TileDefines
@@ -3442,6 +3442,11 @@ enum TileTypeDefines
 	P18ITEMS,
 	P19ITEMS,
 	P20ITEMS,
+
+	// travnik: новые типы фортификаций; добавляются в конец, чтобы не сдвигать
+	// travnik: числовые значения существующих типов (они пишутся в карты как UINT8)
+	FORTIFICATION_SANDBAG,
+	FORTIFICATION_CONCERTINA,
 
 	NUMBEROFTILETYPES
 };

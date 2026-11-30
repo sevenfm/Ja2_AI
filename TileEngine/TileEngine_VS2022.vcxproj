@@ -65,6 +65,7 @@
     <ClInclude Include="worldman.h" />
     <ClInclude Include="XML_StructureData.hpp" />
     <ClInclude Include="XML_TileSet.hpp" />
+    <ClInclude Include="..\Feature\FortificationTiles\FortificationTiles.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Ambient Control.cpp" />
@@ -104,6 +105,7 @@
     <ClCompile Include="worlddef.cpp" />
     <ClCompile Include="worldman.cpp" />
     <ClCompile Include="XML_ExplosionData.cpp" />
+    <ClCompile Include="..\Feature\FortificationTiles\FortificationTiles.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{D027A0E1-C661-4B8C-8159-4E0BF3D163AA}</ProjectGuid>

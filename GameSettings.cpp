@@ -1,4 +1,4 @@
-#ifdef PRECOMPILEDHEADERS
+﻿#ifdef PRECOMPILEDHEADERS
 	#include "JA2 All.h"
 	#include "HelpScreen.h"
 	#include "Campaign.h"
@@ -848,6 +848,9 @@ void LoadGameExternalOptions()
 
 	//Madd: use xml file for tilesets
 	gGameExternalOptions.fUseXmlTileSets				= iniReader.ReadBoolean("Data File Settings","USE_XML_TILESETS", FALSE);
+
+	// travnik: фортификации в любом секторе через дополнительные типы тайлов
+	gGameExternalOptions.fFortificationAnywhere		= iniReader.ReadBoolean("Data File Settings","FORTIFICATION_ANYWHERE", TRUE);
 
 	//Madd: set number of pItem files to be used
 	gGameExternalOptions.ubNumPItems					= iniReader.ReadInteger("Data File Settings","NUM_P_ITEMS", 3, 3, MAX_PITEMS);

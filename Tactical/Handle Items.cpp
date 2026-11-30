@@ -71,6 +71,9 @@
 #include "Cheats.h"
 #endif
 
+// travnik: дополнительные типы тайлов для фортификаций
+#include "Feature/FortificationTiles/FortificationTiles.h"
+
 #ifdef JA2UB
 #include <fstream>
 #include <sstream>
@@ -7349,6 +7352,18 @@ BOOLEAN BuildFortification(SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT32 flag)
 					usUseObjIndex = uiType;
 					break;
 				}
+			}
+		}
+
+		// travnik: если в текущем тайлсете и Generic 1 фортификаций нет,
+		// travnik: используем дополнительные типы тайлов фичи
+		if ( !usUseObjIndex )
+		{
+			UINT32 uiFortificationType = 0;
+
+			if ( FortificationTiles::FindTileType( flag, uiFortificationType ) )
+			{
+				usUseObjIndex = (UINT16)uiFortificationType;
 			}
 		}
 
