@@ -2,16 +2,28 @@
 
 This document defines the architectural, C++ dialect, and safety standards for developing new features in `ja2_AI`. All contributors and AI coding assistants must follow these rules to preserve legacy stability while keeping new code clean and maintainable.
 
+*(Canonical documentation lives in `docs/` and is mirrored verbatim in `.agents/rules/` for Antigravity. Keep both copies identical when updating these guidelines.)*
+
 ---
 
-## 1. Core Architectural Principle: Isolate & Inject
+## 1. Core Architectural Principle: Proportional Isolation
 
-Do not rewrite, reformat, or refactor existing legacy logic unless explicitly instructed. Build new features using **strict encapsulation and minimal seam injection**:
+Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly instructed. Choose the structure that matches the scope and complexity of the change instead of creating extra files and wrapper classes for minor edits:
 
-1. **Dedicated Files for New Features:** Create separate `.h` and `.cpp` files for every new feature.
-2. **Class Encapsulation:** Encapsulate all new data structures, evaluation logic, and state machines inside a dedicated C++ class.
-3. **Minimal Legacy Hooks:** Modify existing legacy `.cpp`/`.h` files *only* to inject minimal hook calls into your new class (typically 1–5 lines per hook). Never embed complex new conditional logic directly inside large legacy procedural functions.
-4. **No New Globals:** Do **not** introduce new global variables or free global functions. Keep internal helper methods `private` within your class or inside an anonymous `namespace` in your new `.cpp` file.
+### A. Small Localized Changes & Bugfixes (Inline in Legacy Files)
+When a change is localized, self-contained, and does not require new data structures, internal/persistent state, or cross-file coordination:
+1. **Inline Legacy Edits:** Up to **~20–30 lines** of new code may be added directly inside an existing legacy function when keeping it inline is clearer than extracting a separate function or class.
+2. **File-Local `static` Helpers:** When a small helper is reused in multiple places *within a single legacy `.cpp` file*, define a file-local `static` helper function in that `.cpp` file rather than creating a single-method wrapper class and additional `.h`/`.cpp` files.
+3. **Strict Boundaries:** Match the surrounding C/C++03 style, avoid touching or reformatting unrelated surrounding lines, and document every edit inline (Section 4).
+
+### B. New Features & Complex Logic (Isolate & Inject)
+Whenever a change introduces complex logic (>~20–30 lines), new data structures, persistent/session state, save/load lifecycle hooks, configuration/XML/Lua integration, hooks across multiple files/subsystems, or benefits from ISO C++14 / STL containers:
+1. **Dedicated Files for New Features:** Create separate `.h` and `.cpp` files for the feature.
+2. **Class Encapsulation:** Encapsulate new data structures, evaluation logic, and state machines inside a dedicated C++ class.
+3. **Minimal Legacy Hooks:** Modify existing legacy `.cpp`/`.h` files only to inject clean hook calls into the new class. Never embed complex new feature logic directly inside large legacy procedural functions.
+
+### C. Global Symbol Discipline
+- **No New Externally Visible Globals:** Do **not** introduce new global variables or externally visible (non-`static`) free global functions. Keep helpers `private` within your class, inside an anonymous `namespace` in a new `.cpp` file, or `static` (internal linkage) within a single legacy `.cpp` file.
 
 ---
 
@@ -24,7 +36,7 @@ Do not rewrite, reformat, or refactor existing legacy logic unless explicitly in
 - **Public Header Hygiene:** Keep the public interface of new `.h` files clean, minimal, and free of heavy STL template bloat so legacy files including them remain fast to compile and easy to read.
 
 ### B. Existing Legacy Files — Strict ISO C++03 Style
-- Whenever editing an existing file to insert a hook, strictly match the surrounding **C / C++03** style.
+- Whenever editing an existing legacy file (whether inserting a hook, inline bugfix, or file-local `static` helper), strictly match the surrounding **C / C++03** style.
 - **Never** introduce `nullptr`, `auto`, lambdas, `enum class`, or modern STL headers into existing legacy files. Always use `NULL`, legacy boolean/integer typedefs, and raw pointers matching the surrounding code.
 
 ---
@@ -57,7 +69,7 @@ Every single modification made to an existing legacy file **must** be documented
 // author: description of change
 ```
 
-For multi-line hook blocks, wrap the insertion clearly:
+For multi-line insertions or hooks, wrap the block clearly:
 ```cpp
 // author: begin - route evaluation to CNewFeature
 if ( CNewFeature::Evaluate( pEntity ) )
@@ -67,11 +79,16 @@ if ( CNewFeature::Evaluate( pEntity ) )
 // author: end
 ```
 
-*(Replace `author` with your contributor handle or feature tag so all legacy hooks can be located via a single text search.)*
+*(Replace `author` with your contributor handle or feature tag so all legacy edits can be located via a single text search.)*
 
 ---
 
 ## 5. Project & Build File Rules
 
+- **Maintained Visual Studio Projects:**
+  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** is the main active working project.
+  - **`*_VS2013.vcxproj` / `.vcxproj.filters`** is kept in sync for legacy Windows XP compilation compatibility.
+  - When adding new `.h` / `.cpp` files, register them in both **VS2022** and **VS2013** project/filter files.
+  - Older project versions (such as **VS2005** and **VS2010**) are **not maintained**—do not update them.
 - **Minimal `.vcxproj` Edits:** Do **not** alter compiler flags, preprocessor definitions, `<LanguageStandard>`, or build configurations in project files.
 - **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files.

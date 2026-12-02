@@ -1,14 +1,15 @@
 ﻿# Workspace Instructions for AI Agents
 
 ## 1. Mandatory Coding Standard
-- Before writing or modifying any code, read and strictly follow `CODING_GUIDELINES.md` in the repository root.
+- Before writing or modifying any code, read and strictly follow `docs/CODING_GUIDELINES.md` (mirrored verbatim in `.agents/rules/CODING_GUIDELINES.md` for Antigravity; keep both copies identical when updating guidelines).
+- If explicitly asked to refactor existing legacy code, read and follow `docs/REFACTORING_GUIDELINES.md` (mirrored verbatim in `.agents/rules/REFACTORING_GUIDELINES.md`).
 - **Summary of non-negotiable rules:**
-  - Isolate all new feature logic in dedicated `.h` and `.cpp` files inside a new class (ISO C++14, MSVC `v143`).
-  - Keep existing legacy files strictly ISO C++03 (`NULL`, legacy typedefs, no `auto`/`nullptr`/lambdas).
-  - Never add new global variables or free global functions.
+  - **Small localized edits & bugfixes (up to ~20–30 lines):** May be written directly inside existing legacy functions—or in a file-local `static` helper within the same `.cpp` file—when no new data structures, persistent state, or cross-file logic are needed.
+  - **Substantial new features & complex logic:** Isolate in dedicated `.h` and `.cpp` files inside a new class (ISO C++14, MSVC `v143`) with clean hooks in legacy files.
+  - Keep all edits in existing legacy files strictly ISO C++03 (`NULL`, legacy typedefs, no `auto`/`nullptr`/lambdas/new STL headers).
+  - Never add new global variables or externally visible free global functions (file-local `static` helpers in a single legacy `.cpp` are allowed).
   - Mark every edit in an existing legacy file with `// author: description` (or `// author: begin` / `// author: end`).
-  - Only modify `.vcxproj` and `.vcxproj.filters` to register newly created `.h` and `.cpp` files—never change compiler or project settings.
-  - If explicitly asked to refactor existing legacy code, read and follow REFACTORING_GUIDELINES.md.
+  - Only modify `.vcxproj` and `.vcxproj.filters` to register newly created `.h` and `.cpp` files—never change compiler or project settings. Update **VS2022** (main project) and **VS2013** (Windows XP compatibility); do not update unmaintained older project files (VS2005/VS2010).
 
 ---
 
