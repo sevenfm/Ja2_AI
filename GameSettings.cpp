@@ -849,9 +849,6 @@ void LoadGameExternalOptions()
 	//Madd: use xml file for tilesets
 	gGameExternalOptions.fUseXmlTileSets				= iniReader.ReadBoolean("Data File Settings","USE_XML_TILESETS", FALSE);
 
-	// travnik: фортификации в любом секторе через дополнительные типы тайлов
-	gGameExternalOptions.fFortificationAnywhere		= iniReader.ReadBoolean("Data File Settings","FORTIFICATION_ANYWHERE", TRUE);
-
 	//Madd: set number of pItem files to be used
 	gGameExternalOptions.ubNumPItems					= iniReader.ReadInteger("Data File Settings","NUM_P_ITEMS", 3, 3, MAX_PITEMS);
 
@@ -1733,6 +1730,8 @@ void LoadGameExternalOptions()
 
 	//################# Tactical Fortification Settings ##################
 	gGameExternalOptions.fFortificationAllowInHostileSector				= iniReader.ReadBoolean("Tactical Fortification Settings", "FORTIFICATION_ALLOW_IN_HOSTILE_SECTOR", FALSE);
+	// travnik: разрешить установку мешков с песком и колючей проволоки в любом секторе
+	gGameExternalOptions.fFortificationAnywhere								= iniReader.ReadBoolean("Tactical Fortification Settings", "FORTIFICATION_ANYWHERE", TRUE);
 
 	//################# Tactical Food Settings ##################
 	gGameExternalOptions.usFoodDigestionHourlyBaseFood					= iniReader.ReadInteger("Tactical Food Settings", "FOOD_DIGESTION_HOURLY_BASE_FOOD",  20, 0, 250);

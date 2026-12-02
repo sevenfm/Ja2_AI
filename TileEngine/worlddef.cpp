@@ -776,15 +776,8 @@ void BuildTileShadeTables(  )
 		}
 	}
 
-	// travnik: строим таблицы затенения и для новых типов фортификаций
-	for ( UINT32 uiExtraType = 0; uiExtraType < FortificationTiles::GetExtraTypeCount(); uiExtraType++ )
-	{
-		UINT32 uiExtra = FortificationTiles::GetExtraType( uiExtraType );
-		if ( gTileSurfaceArray[ uiExtra ] != NULL && gbNewTileSurfaceLoaded[ uiExtra ] )
-		{
-			CreateTilePaletteTables( gTileSurfaceArray[ uiExtra ]->vo, uiExtra, FALSE );
-		}
-	}
+	// travnik: строим таблицы теней и для новых типов фортификаций
+	FortificationTiles::BuildShadeTables();
 
 	// BF : see above
 	////Restore the data directory once we are finished.
@@ -822,16 +815,8 @@ void DestroyTileShadeTables( )
 		}
 	}
 
-	// travnik: удаляем таблицы затенения дополнительных типов фортификаций
-	for ( UINT32 uiExtraType = 0; uiExtraType < FortificationTiles::GetExtraTypeCount(); uiExtraType++ )
-	{
-		UINT32 uiExtra = FortificationTiles::GetExtraType( uiExtraType );
-
-		if ( gTileSurfaceArray[ uiExtra ] != NULL && gbNewTileSurfaceLoaded[ uiExtra ] )
-		{
-			DestroyObjectPaletteTables( gTileSurfaceArray[ uiExtra ]->vo );
-		}
-	}
+	// travnik: удаляем таблицы теней новых типов фортификаций
+	FortificationTiles::DestroyShadeTables();
 }
 
 void DestroyTileSurfaces( )
@@ -847,17 +832,8 @@ void DestroyTileSurfaces( )
 		}
 	}
 
-	// travnik: освобождаем поверхности дополнительных типов фортификаций
-	for ( UINT32 uiExtraType = 0; uiExtraType < FortificationTiles::GetExtraTypeCount(); uiExtraType++ )
-	{
-		UINT32 uiExtra = FortificationTiles::GetExtraType( uiExtraType );
-
-		if ( gTileSurfaceArray[ uiExtra ] != NULL )
-		{
-			DeleteTileSurface( gTileSurfaceArray[ uiExtra ] );
-			gTileSurfaceArray[ uiExtra ] = NULL;
-		}
-	}
+	// travnik: освобождаем поверхности новых типов фортификаций
+	FortificationTiles::DestroySurfaces();
 }
 
 void CompileWorldTerrainIDs( void )

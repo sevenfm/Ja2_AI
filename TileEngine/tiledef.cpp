@@ -1029,6 +1029,7 @@ BOOLEAN GetTypeSubIndexFromTileIndex( UINT32 uiCheckType, UINT16 usIndex, UINT16
 
 	*pusSubIndex = 0xffff;
 
+	// travnik: разрешаем дополнительные типы фортификаций
 	CHECKF ( FortificationTiles::IsValidType( uiCheckType ) );
 
 	*pusSubIndex = usIndex - gTileTypeStartIndex[ uiCheckType ] + 1;
@@ -1042,6 +1043,7 @@ BOOLEAN GetTypeSubIndexFromTileIndexChar( UINT32 uiCheckType, UINT16 usIndex, UI
 
 	// Tile database is zero-based, Type indecies are 1-based!
 
+	// travnik: разрешаем дополнительные типы фортификаций
 	CHECKF ( FortificationTiles::IsValidType( uiCheckType ) );
 
 	*pubSubIndex = (UINT8)(usIndex - gTileTypeStartIndex[ uiCheckType ] + 1);
@@ -1055,6 +1057,7 @@ BOOLEAN	GetTileIndexFromTypeSubIndex( UINT32 uiCheckType, UINT16 usSubIndex, UIN
 
 	*pusTileIndex = 0xffff;
 
+	// travnik: разрешаем дополнительные типы фортификаций
 	CHECKF ( FortificationTiles::IsValidType( uiCheckType ) );
 
 	*pusTileIndex = usSubIndex + gTileTypeStartIndex[ uiCheckType ] - 1;

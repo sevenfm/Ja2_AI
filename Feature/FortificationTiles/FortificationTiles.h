@@ -25,26 +25,36 @@ public:
 	// travnik: Проверка допустимости типа для функций tiledef.cpp.
 	static BOOLEAN IsValidType(UINT32 uiType);
 
+	// travnik: Список типов для циклов, которые должны обходить и дополнительные типы.
+	static UINT32 GetProcessingTypeCount();
+	static UINT32 GetProcessingType(UINT32 uiIndex);
+
 	// travnik: Догрузка поверхностей в конце LoadTileSurfaces().
 	static BOOLEAN LoadSurfaces();
 
-	// travnik: Поиск типа фортификации для BuildFortification(), если штатный
-	// travnik: поиск по текущему тайлсету и Generic 1 ничего не нашёл.
-	static BOOLEAN FindTileType(UINT32 uiFlag, UINT32& uiType);
+	// travnik: Возвращает тип фортификации для BuildFortification() или 0.
+	static UINT32 GetFortificationType(UINT32 uiFlag);
+
+	// travnik: Короткие хелперы для legacy-хуков в worlddef.cpp.
+	static void BuildShadeTables();
+	static void DestroyShadeTables();
+	static void DestroySurfaces();
 
 private:
+	// travnik: Идемпотентная инициализация типов, имён и резерва gTileDatabase.
+	static BOOLEAN EnsureInitialized();
+
 	// travnik: Загрузка одной поверхности из Tilesets\0 с проверкой наличия файла.
-	static BOOLEAN LoadSingleSurface(UINT32 uiType, const char* szFileName);
+	static BOOLEAN LoadSingleSurface(UINT32 uiType, const char* szSurfaceFile, const char* szLegacyFile);
+
+	// travnik: Имя для кэша shade-таблиц (уникальное) и legacy-имя для распознавания.
+	static void RegisterSurfaceNames(UINT32 uiType, const char* szSurfaceFile, const char* szLegacyFile);
 
 	// travnik: Резерв индексов gTileDatabase под новые типы.
 	static void ReserveTileDatabaseCapacity();
 
-	// travnik: Регистрация имени файла в Generic 1 для GetNameToTileSet() и
-	// travnik: RemoveFortification()/FortificationExists().
-	static void RegisterGenericSurface(UINT32 uiType, const char* szFileName);
-
-	// travnik: Признак успешной загрузки обеих поверхностей.
-	static BOOLEAN gbSurfacesReady;
+	// travnik: Признак выполнения инициализации в текущем мире.
+	static BOOLEAN gbInitialized;
 };
 
 #endif

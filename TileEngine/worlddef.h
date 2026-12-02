@@ -1,4 +1,4 @@
-#ifndef __WORLDDEF_H
+﻿#ifndef __WORLDDEF_H
 #define __WORLDDEF_H
 
 //#include "vobject.h"
@@ -333,6 +333,8 @@ void DeinitializeWorld( );
 
 void BuildTileShadeTables( );
 void DestroyTileShadeTables( );
+// travnik: единая сигнатура AddTileSurface (STR8), чтобы фича могла её вызывать
+BOOLEAN AddTileSurface( STR8 cFilename, UINT32 ubType, UINT8 ubTilesetID, BOOLEAN fGetFromRoot );
 
 
 void TrashWorld(void);
