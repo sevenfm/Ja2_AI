@@ -269,6 +269,7 @@ Security-блоки описывают замки и ловушки контей
 
 ```ini
 [Tactical container loot]
+ENABLE_CONTAINER_LOOT = FALSE
 MAX_SPAWNS_PER_SECTOR = 400
 LOOT_PROGRESS_WEIGHT = 1.0
 LOOT_SECTOR_COOLNESS_WEIGHT = 1.0

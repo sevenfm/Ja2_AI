@@ -138,9 +138,9 @@ void ContainerLoot::ScanAllMapsOnce()
 void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 {
 	CHAR8 trace[256];
-	CONTAINER_LOOT_TRACE_FORMAT(trace, "ProcessSector: enter %c%d z=%d enabled=%d audit=%d allowVisited=%d forceRegen=%d seed=%u",
+	CONTAINER_LOOT_TRACE_FORMAT(trace, "ProcessSector: enter %c%d z=%d enabled=%d iniEnabled=%d audit=%d allowVisited=%d forceRegen=%d seed=%u",
 		(CHAR8)(sSectorY + 'A' - 1), sSectorX, bSectorZ,
-		(int)CONTAINER_LOOT_ENABLED, (int)CONTAINER_LOOT_AUDIT_ENABLED,
+		(int)CONTAINER_LOOT_ENABLED, gGameExternalOptions.fEnableContainerLoot ? 1 : 0, (int)CONTAINER_LOOT_AUDIT_ENABLED,
 		(int)CONTAINER_LOOT_ALLOW_VISITED_SECTORS, (int)CONTAINER_LOOT_FORCE_REGENERATE,
 		GetCampaignSeed());
 	Trace(trace);
@@ -153,6 +153,12 @@ void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 	Trace("ProcessSector: skipped — CONTAINER_LOOT_ENABLED is FALSE");
 	return;
 #else
+	// container_loot: runtime master switch from Ja2_Options.ini [Tactical container loot] ENABLE_CONTAINER_LOOT.
+	if (!gGameExternalOptions.fEnableContainerLoot)
+	{
+		Trace("ProcessSector: skipped — ENABLE_CONTAINER_LOOT is FALSE");
+		return;
+	}
 	// travnik: защита от невалидных координат. GetSectorFlagStatus использует
 	// макрос SECTOR() с AssertGE/AssertLE, поэтому сюда нельзя передавать 0,
 	// -1 или координаты за пределами карты.
@@ -277,6 +283,10 @@ BOOLEAN ContainerLoot::OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, 
 	(void)pStructure;
 	return TRUE;
 #else
+	// container_loot: runtime master switch from Ja2_Options.ini [Tactical container loot] ENABLE_CONTAINER_LOOT.
+	if (!gGameExternalOptions.fEnableContainerLoot)
+		return TRUE;
+
 	if (pStructure == NULL)
 		return TRUE;
 

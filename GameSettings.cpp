@@ -803,6 +803,8 @@ void LoadGameExternalOptions()
 	CIniReader iniReader(GAME_EXTERNAL_OPTIONS_FILE);
 
 	// travnik: глобальные настройки ContainerLoot
+	// container_loot: master switch to enable/disable random container loot (FALSE by default)
+	gGameExternalOptions.fEnableContainerLoot = iniReader.ReadBoolean("Tactical container loot", "ENABLE_CONTAINER_LOOT", FALSE, false);
 	gGameExternalOptions.iContainerLootMaxSpawns = iniReader.ReadInteger("Tactical container loot", "MAX_SPAWNS_PER_SECTOR", 400, 1, 4096);
 	gGameExternalOptions.fContainerLootProgressWeight = iniReader.ReadFloat("Tactical container loot", "LOOT_PROGRESS_WEIGHT", 1.0f, 0.0f, 10.0f);
 	gGameExternalOptions.fContainerLootSectorCoolnessWeight = iniReader.ReadFloat("Tactical container loot", "LOOT_SECTOR_COOLNESS_WEIGHT", 1.0f, 0.0f, 10.0f);

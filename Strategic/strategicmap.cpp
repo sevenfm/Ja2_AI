@@ -3270,7 +3270,8 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 	// travnik: the hook must run before SaveWorldItemsToTempItemFile().
 	ContainerLoot::Trace("EnterSector: reached ContainerLoot hook");
 #if CONTAINER_LOOT_ENABLED
-	if (!(gTacticalStatus.uiFlags & LOADING_SAVED_GAME))
+	// container_loot: gate sector loot generation on ENABLE_CONTAINER_LOOT INI option.
+	if (gGameExternalOptions.fEnableContainerLoot && !(gTacticalStatus.uiFlags & LOADING_SAVED_GAME))
 	{
 		ContainerLoot::ProcessSector(sSectorX, sSectorY, (INT8)bSectorZ);
 	}

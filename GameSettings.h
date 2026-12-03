@@ -1576,6 +1576,9 @@ typedef struct
 	// Lua 1.13 port: can extra civilians be created via LUA?
 	BOOLEAN bExtraCivilians;
 
+	// container_loot: master switch to enable/disable random container loot (Ja2_Options.ini)
+	BOOLEAN fEnableContainerLoot;
+
 	// travnik: ContainerLoot total spawn cap (Ja2_Options.ini)
 	INT32 iContainerLootMaxSpawns;
 

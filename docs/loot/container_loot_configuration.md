@@ -575,6 +575,9 @@ Fallback не используется, если целевой профиль �
 
 ```ini
 [Tactical container loot]
+; Включить процедурную генерацию лута в контейнерах (FALSE по умолчанию)
+ENABLE_CONTAINER_LOOT = FALSE
+
 ; Максимальное количество созданных объектов за сектор
 MAX_SPAWNS_PER_SECTOR = 400
 
@@ -605,6 +608,7 @@ LOOT_EMPTY_CHANCE_SCALE = 1.0
 
 | Параметр | Диапазон | По умолчанию | Влияние |
 |---|---:|---:|---|
+| `ENABLE_CONTAINER_LOOT` | TRUE/FALSE | FALSE | Общее включение/отключение фичи генерации лута |
 | `MAX_SPAWNS_PER_SECTOR` | 1..4096 | 400 | Жёсткий предел созданных объектов за сектор |
 | `LOOT_PROGRESS_WEIGHT` | 0..10 | 1.0 | Вклад прогресса в tier |
 | `LOOT_SECTOR_COOLNESS_WEIGHT` | 0..10 | 1.0 | Вклад coolness сектора в tier |
@@ -617,7 +621,7 @@ LOOT_EMPTY_CHANCE_SCALE = 1.0
 
 Важно:
 
-- `CONTAINER_LOOT_ENABLED` — compile-time макрос в `ContainerLootTypes.h`, а не INI.
+- `ENABLE_CONTAINER_LOOT` — runtime-переключатель в `Ja2_Options.INI` (по умолчанию `FALSE`); `CONTAINER_LOOT_ENABLED` — compile-time макрос в `ContainerLootTypes.h`.
 - `MAX_SITES` в INI больше не используется.
 - Изменения INI применяются после перезапуска игры.
 
