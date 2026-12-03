@@ -1,4 +1,4 @@
-﻿#include <cassert>
+#include <cassert>
 #include <cstdio>
 #include <cstring>
 
@@ -24,9 +24,10 @@ extern INT8 gbNewTileSurfaceLoaded[NUMBEROFTILETYPES];
 
 namespace
 {
-	constexpr UINT32 kExtraTypeCount = 2;
-	constexpr UINT32 kMaxTiles = 10;
-	constexpr UINT32 kTileReserve = kMaxTiles * kExtraTypeCount;
+	// travnik: v120 (VS2013) не поддерживает constexpr, поэтому обычный const
+	const UINT32 kExtraTypeCount = 2;
+	const UINT32 kMaxTiles = 10;
+	const UINT32 kTileReserve = kMaxTiles * kExtraTypeCount;
 
 	const UINT32 kExtraTypes[kExtraTypeCount] =
 	{
@@ -68,6 +69,12 @@ BOOLEAN FortificationTiles::IsEnabled()
 	return gGameExternalOptions.fFortificationAnywhere;
 }
 
+BOOLEAN FortificationTiles::AreSurfacesLoaded()
+{
+	return static_cast<BOOLEAN>(gTileSurfaceArray[FORTIFICATION_SANDBAG] != NULL
+		&& gTileSurfaceArray[FORTIFICATION_CONCERTINA] != NULL);
+}
+
 UINT32 FortificationTiles::GetExtraTypeCount()
 {
 	return kExtraTypeCount;
@@ -101,7 +108,8 @@ BOOLEAN FortificationTiles::IsValidType(UINT32 uiType)
 
 	if (IsExtraType(uiType))
 	{
-		return static_cast<BOOLEAN>(gTileSurfaceArray[uiType] != nullptr);
+		// travnik: дополнительный тип валиден только когда фича включена и обе поверхности загружены
+		return static_cast<BOOLEAN>(IsEnabled() && AreSurfacesLoaded());
 	}
 
 	return FALSE;
@@ -109,7 +117,7 @@ BOOLEAN FortificationTiles::IsValidType(UINT32 uiType)
 
 UINT32 FortificationTiles::GetProcessingTypeCount()
 {
-	if (!IsEnabled())
+	if (!IsEnabled() || !AreSurfacesLoaded())
 	{
 		return static_cast<UINT32>(giNumberOfTileTypes);
 	}
@@ -157,23 +165,30 @@ BOOLEAN FortificationTiles::EnsureInitialized()
 
 BOOLEAN FortificationTiles::LoadSurfaces()
 {
-	BOOLEAN fSandbag = FALSE;
-	BOOLEAN fConcertina = FALSE;
-
 	if (!EnsureInitialized())
 	{
+		// travnik: фича выключена — освобождаем ранее загруженные поверхности
+		DestroySurfaces();
 		return FALSE;
 	}
 
-	fSandbag = LoadSingleSurface(FORTIFICATION_SANDBAG, kSurfaceFiles[0], kLegacyFiles[0]);
-	fConcertina = LoadSingleSurface(FORTIFICATION_CONCERTINA, kSurfaceFiles[1], kLegacyFiles[1]);
+	const BOOLEAN fSandbag = LoadSingleSurface(FORTIFICATION_SANDBAG, kSurfaceFiles[0], kLegacyFiles[0]);
+	const BOOLEAN fConcertina = LoadSingleSurface(FORTIFICATION_CONCERTINA, kSurfaceFiles[1], kLegacyFiles[1]);
 
-	return static_cast<BOOLEAN>(fSandbag && fConcertina);
+	// travnik: фича атомарна — если хотя бы одной поверхности нет, откатываем обе,
+	// travnik: чтобы gTileDatabase и overhead DB не разъезжались по индексам
+	if (!fSandbag || !fConcertina)
+	{
+		DestroySurfaces();
+		return FALSE;
+	}
+
+	return TRUE;
 }
 
 BOOLEAN FortificationTiles::LoadSingleSurface(UINT32 uiType, const char* szSurfaceFile, const char* szLegacyFile)
 {
-	if (gTileSurfaceArray[uiType] != nullptr && gbDefaultSurfaceUsed[uiType])
+	if (gTileSurfaceArray[uiType] != NULL && gbDefaultSurfaceUsed[uiType])
 	{
 		// travnik: поверхность уже загружена из Generic 1 — не перезагружаем её
 		gbSameAsDefaultSurfaceUsed[uiType] = TRUE;
@@ -182,7 +197,8 @@ BOOLEAN FortificationTiles::LoadSingleSurface(UINT32 uiType, const char* szSurfa
 	}
 
 	CHAR8 szPath[64];
-	std::snprintf(szPath, sizeof(szPath), "TILESETS\\%d\\%s", TLS_GENERIC_1, szSurfaceFile);
+	// travnik: v120 не имеет std::snprintf — используем _snprintf_s
+	_snprintf_s(szPath, sizeof(szPath), _TRUNCATE, "TILESETS\\%d\\%s", TLS_GENERIC_1, szSurfaceFile);
 
 	if (!FileExists(szPath))
 	{
@@ -216,7 +232,7 @@ UINT32 FortificationTiles::GetFortificationType(UINT32 uiFlag)
 
 	const UINT32 uiCandidate = ((uiFlag & CONCERTINA) != 0) ? FORTIFICATION_CONCERTINA : FORTIFICATION_SANDBAG;
 
-	if (gTileSurfaceArray[uiCandidate] == nullptr)
+	if (gTileSurfaceArray[uiCandidate] == NULL)
 	{
 		return 0;
 	}
@@ -235,7 +251,7 @@ void FortificationTiles::BuildShadeTables()
 	{
 		const UINT32 uiType = kExtraTypes[i];
 
-		if (gTileSurfaceArray[uiType] == nullptr)
+		if (gTileSurfaceArray[uiType] == NULL)
 		{
 			continue;
 		}
@@ -258,7 +274,7 @@ void FortificationTiles::DestroyShadeTables()
 	{
 		const UINT32 uiType = kExtraTypes[i];
 
-		if (gTileSurfaceArray[uiType] == nullptr)
+		if (gTileSurfaceArray[uiType] == NULL)
 		{
 			continue;
 		}
@@ -281,10 +297,10 @@ void FortificationTiles::DestroySurfaces()
 	{
 		const UINT32 uiType = kExtraTypes[i];
 
-		if (gTileSurfaceArray[uiType] != nullptr)
+		if (gTileSurfaceArray[uiType] != NULL)
 		{
 			DeleteTileSurface(gTileSurfaceArray[uiType]);
-			gTileSurfaceArray[uiType] = nullptr;
+			gTileSurfaceArray[uiType] = NULL;
 		}
 	}
 }

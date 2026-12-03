@@ -1,4 +1,4 @@
-﻿#include "builddefines.h"
+#include "builddefines.h"
 
 #ifdef PRECOMPILEDHEADERS
 	#include "TileEngine All.h"

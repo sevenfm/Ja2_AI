@@ -1,4 +1,4 @@
-﻿#ifdef PRECOMPILEDHEADERS
+#ifdef PRECOMPILEDHEADERS
 	#include "JA2 All.h"
 	#include "HelpScreen.h"
 	#include "Campaign.h"

@@ -1,4 +1,4 @@
-﻿#ifndef _GAME_SETTINGS__H_
+#ifndef _GAME_SETTINGS__H_
 #define _GAME_SETTINGS__H_
 
 #include "Types.h"

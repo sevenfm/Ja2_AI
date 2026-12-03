@@ -1,4 +1,4 @@
-﻿#ifndef		_SAVELOADMAP__H_
+#ifndef		_SAVELOADMAP__H_
 #define		_SAVELOADMAP__H_
 
 #include "WorldDef.h"

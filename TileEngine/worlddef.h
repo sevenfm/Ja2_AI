@@ -1,4 +1,4 @@
-﻿#ifndef __WORLDDEF_H
+#ifndef __WORLDDEF_H
 #define __WORLDDEF_H
 
 //#include "vobject.h"

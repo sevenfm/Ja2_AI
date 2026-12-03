@@ -1,4 +1,4 @@
-﻿#ifdef PRECOMPILEDHEADERS
+#ifdef PRECOMPILEDHEADERS
 	#include "TileEngine All.h"
 #else
 	#include "tiledef.h"

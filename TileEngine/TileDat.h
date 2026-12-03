@@ -1,4 +1,4 @@
-﻿#ifndef __TILEDAT_H
+#ifndef __TILEDAT_H
 #define __TILEDAT_H
 
 enum TileDefines

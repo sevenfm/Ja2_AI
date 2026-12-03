@@ -1,4 +1,4 @@
-﻿#ifdef PRECOMPILEDHEADERS
+#ifdef PRECOMPILEDHEADERS
 	#include "TileEngine All.h"
 #else
 	#include "Types.h"
@@ -457,6 +457,13 @@ BOOLEAN LoadAllMapChangesFromMapTempFileAndApplyThem( )
 					else if ( GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex ) )
 					{
 						RemoveSavedStructFromMap( pMap->usGridNo, usIndex );
+
+						// travnik: старые записи с типами 168/169 переводим на резервный код
+						if ( FortificationTiles::IsExtraType( pMap->usImageType ) )
+						{
+							pMap->ubType = SLM_REMOVE_FORTIFICATION_STRUCT;
+						}
+
 						fSaved = TRUE;
 					}
 

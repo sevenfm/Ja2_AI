@@ -1,4 +1,4 @@
-ï»¿#include "builddefines.h"
+#include "builddefines.h"
 
 #ifdef PRECOMPILEDHEADERS
 	#include "TileEngine All.h"
@@ -1048,7 +1048,7 @@ void RenderOverheadMap( INT16 sStartPointX_M, INT16 sStartPointY_M, INT16 sStart
 		//ColorFillVideoSurfaceArea( FRAME_BUFFER, 0, 0, (INT16)(640), (INT16)(gsVIEWPORT_WINDOW_END_Y), Get16BPPColor( FROMRGB( 0, 0, 0 ) ) );
 		pDestBuf = LockVideoSurface(uiBigMap, &uiDestPitchBYTES);//dnl ch77 211113
 
-		// Nur Karte und position der gebaeude
+		// Nur Karte und position der gebäude
 		do
 		{
 			fEndRenderRow = FALSE;
@@ -2089,7 +2089,7 @@ BOOLEAN GetOverheadScreenXYFromGridNo(INT32 sGridNo, INT16* psScreenX, INT16* ps
 	GetWorldXYAbsoluteScreenXY((sX/CELL_X_SIZE), (sY/CELL_Y_SIZE), &sWorldScreenX, &sWorldScreenY);
 	//DBrot: big maps
 	if(gfUseBiggerOverview){
-		//there must be proper values to check for a 360-degree map, but I have no idea what they are
+		//there must be proper values to check for a 360² map, but I have no idea what they are
 		//for now, we just pray that it works and only catch negatives 
 		if(sWorldScreenX < 0 || /*sWorldScreenX > NORMAL_MAP_SCREEN_WIDTH ||*/ sWorldScreenY < 0 /*|| sWorldScreenY > NORMAL_MAP_SCREEN_HEIGHT*/)
 		return(FALSE);
