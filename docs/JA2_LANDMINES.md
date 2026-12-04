@@ -23,6 +23,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
   2. `ShadeTables\*.sha` cache keys use the base filename only—loading a `Tilesets\0\` file with the same name as a mod tileset's `.sti` causes cache collisions.
   3. Under `#ifdef JA2EDITOR`, `BuildTileShadeTables()` and `DestroyTileShadeTables()` also check `|| gfEditorForceShadeTableRebuild`. Any extra loop must include this condition.
 
+### `DeleteAniTile()` on `ANI_ONROOF_LEVEL` Removes by `usTileIndex` and Skips `pStructureData`
+- **Where:** `TileEngine/Tile Animation.cpp:389-392`, `TileEngine/worldman.cpp:3111-3185`, `Tactical/Rotting Corpses.cpp:547, 728-738`
+- **Trap:** Unlike `ANI_STRUCT_LEVEL` (which calls `RemoveStructFromLevelNode(sGridNo, pLevelNode)` and deletes `pStruct->pStructureData`), `ANI_ONROOF_LEVEL` calls `RemoveOnRoof(sGridNo, usTileIndex)`. It neither deletes `pOnRoof->pStructureData` nor removes the specific `pLevelNode`—if two roof `ANITILE`s share `sGridNo` and `usTileIndex` (e.g., two roof corpses of the same `ubType`), removing the first frees the *other* `ANITILE`'s `pLevelNode`, leaving a dangling `pAniTile->pLevelNode` pointer.
+- **Check:** Any code touching roof `ANITILE`s or dereferencing `pAniTile->pLevelNode` must ensure `ANI_ONROOF_LEVEL` removes by `LEVELNODE*` (`RemoveOnRoofFromLevelNode`) and handles structure cleanup explicitly.
+
 ---
 
 ## 2. Savegame & Map Temp File (`m_*.dat`) Compatibility
@@ -51,6 +56,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 ### `LoadGameExternalOptions()` Runs More Than Once
 - **Where:** `gameloop.cpp:136`, `Init.cpp:1591`, `MainMenuScreen.cpp:381`
 - **Trap:** `gameloop.cpp:136` loads INI options before `InitializeWorld()` (`Init.cpp:1591`), so startup order is normally safe. However, `MainMenuScreen.cpp:381` calls `LoadGameExternalOptions()` a second time without re-running `InitializeWorld()`. Any feature that early-returns in `InitializeWorld()` when an INI flag is `FALSE`, or performs non-idempotent counter increments (`giNumberOfTiles += ...`), can desync if the option state changes across reloads.
+
+### `SOLDIERTYPE::bVehicleID` Zero-Initialization Collides with `iHelicopterVehicleId == 0`
+- **Where:** `Tactical/Soldier Control.cpp:465-468`, `Tactical/Vehicles.cpp:278`, `Strategic/strategicmap.cpp:2121, 2229`
+- **Trap:** `SOLDIERTYPE::initialize()` zeroes the struct (`bVehicleID = 0`) and only sets `iVehicleId = -1` (the passenger's vehicle ID). Meanwhile, `AddVehicleToList()` assigns ID `0` to the first acquired vehicle—normally Skyrider's helicopter (`iHelicopterVehicleId == 0`). Checking `pSoldier->bVehicleID == iHelicopterVehicleId` without guarding `(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE)` and `iHelicopterVehicleId != -1` evaluates to `TRUE` for **every on-foot soldier** in the game.
+- **Check:** For passengers, check `pSoldier->bAssignment == VEHICLE` (and `iHelicopterVehicleId != -1 && pSoldier->iVehicleId == iHelicopterVehicleId`); for the vehicle entity itself, always guard `bVehicleID` with `(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && iHelicopterVehicleId != -1`.
 
 ---
 
