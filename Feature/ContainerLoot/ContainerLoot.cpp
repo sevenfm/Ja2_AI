@@ -29,14 +29,15 @@
 
 namespace
 {
-#if CONTAINER_LOOT_AUDIT_ENABLED
+	// travnik: name of the diagnostic log written by Trace()/FlushTrace().
+	const char* const CONTAINER_LOOT_LOG_FILE = "ContainerLoot_debug.log";
+
 	// travnik: keep the debug log open so Trace() does not reopen it per line.
 	std::ofstream& TraceLog()
 	{
-		static std::ofstream log("ContainerLoot_debug.log", std::ios::out | std::ios::app);
+		static std::ofstream log(CONTAINER_LOOT_LOG_FILE, std::ios::out | std::ios::app);
 		return log;
 	}
-#endif
 
 	// travnik: stable per-campaign seed; persisted through GENERAL_SAVE_INFO::uiSeedNumber.
 	UINT32 sCampaignSeed = 0;
@@ -51,29 +52,29 @@ namespace
 }
 
 // travnik: временный диагностический лог. Пишется в рабочую директорию игры
-// только при CONTAINER_LOOT_AUDIT_ENABLED; по умолчанию выключен в обеих сборках.
+// только при включённом [Tactical container loot] AUDIT_LOG в Ja2_Options.ini.
 void ContainerLoot::Trace(const char* message)
 {
-#if CONTAINER_LOOT_AUDIT_ENABLED
+	if (!gGameExternalOptions.fContainerLootAuditLog)
+		return;
+
 	std::ofstream& log = TraceLog();
 	if (log)
 	{
 		log << message << '\n';
 	}
-#else
-	(void)message;
-#endif
 }
 
 void ContainerLoot::FlushTrace()
 {
-#if CONTAINER_LOOT_AUDIT_ENABLED
+	if (!gGameExternalOptions.fContainerLootAuditLog)
+		return;
+
 	std::ofstream& log = TraceLog();
 	if (log)
 	{
 		log.flush();
 	}
-#endif
 }
 
 void ContainerLoot::SetCampaignSeed(UINT32 seed)
@@ -140,8 +141,9 @@ void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 	CHAR8 trace[256];
 	CONTAINER_LOOT_TRACE_FORMAT(trace, "ProcessSector: enter %c%d z=%d enabled=%d iniEnabled=%d audit=%d allowVisited=%d forceRegen=%d seed=%u",
 		(CHAR8)(sSectorY + 'A' - 1), sSectorX, bSectorZ,
-		(int)CONTAINER_LOOT_ENABLED, gGameExternalOptions.fEnableContainerLoot ? 1 : 0, (int)CONTAINER_LOOT_AUDIT_ENABLED,
-		(int)CONTAINER_LOOT_ALLOW_VISITED_SECTORS, (int)CONTAINER_LOOT_FORCE_REGENERATE,
+		(int)CONTAINER_LOOT_ENABLED, gGameExternalOptions.fEnableContainerLoot ? 1 : 0,
+		gGameExternalOptions.fContainerLootAuditLog ? 1 : 0,
+		gGameExternalOptions.fContainerLootAllowVisitedSectors ? 1 : 0, (int)CONTAINER_LOOT_FORCE_REGENERATE,
 		GetCampaignSeed());
 	Trace(trace);
 
@@ -201,14 +203,16 @@ void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 	}
 
 	// travnik: уже посещённые сектора не трогаем — это защита старых сейвов
-	// и повторного захода. В debug можно разрешить тестовую генерацию.
-#if !CONTAINER_LOOT_ALLOW_VISITED_SECTORS
-	if (GetSectorFlagStatus(sSectorX, sSectorY, bSectorZ, SF_ALREADY_LOADED))
+	// и повторного захода. [Tactical container loot] ALLOW_VISITED_SECTORS
+	// в Ja2_Options.ini разрешает тестовую генерацию в посещённых секторах.
+	if (!gGameExternalOptions.fContainerLootAllowVisitedSectors)
 	{
-		Trace("ProcessSector: skipped — SF_ALREADY_LOADED");
-		return;
+		if (GetSectorFlagStatus(sSectorX, sSectorY, bSectorZ, SF_ALREADY_LOADED))
+		{
+			Trace("ProcessSector: skipped — SF_ALREADY_LOADED");
+			return;
+		}
 	}
-#endif
 
 #if CONTAINER_LOOT_FORCE_REGENERATE
 	// travnik: один раз за запуск игры сбрасываем флаг для каждого сектора,

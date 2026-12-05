@@ -29,9 +29,9 @@
 
 extern CPostalService gPostalService;
 
-// travnik: аудит пишет CSV только при CONTAINER_LOOT_AUDIT_ENABLED.
-// По умолчанию блок вырезан в обеих сборках, чтобы не создавать файлы в игре.
-#if CONTAINER_LOOT_AUDIT_ENABLED
+// travnik: аудит пишет CSV только при включённом [Tactical container loot]
+// AUDIT_LOG в Ja2_Options.ini. Проверка вынесена внутрь функции, чтобы тело
+// DumpSectorAudit всегда компилировалось.
 
 // travnik: одна строка каталога структур/объектов для последующего маппинга
 // tileset + usIndex -> kind/subtype в Lua.
@@ -80,6 +80,9 @@ void DumpStructureLine(
 
 void ContainerLootScanner::DumpSectorAudit(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 {
+	if (!gGameExternalOptions.fContainerLootAuditLog)
+		return;
+
 	CHAR8 sectorKey[16];
 	CONTAINER_LOOT_TRACE_FORMAT(sectorKey, "%c%d", (CHAR8)(sSectorY + 'A' - 1), sSectorX);
 	(void)bSectorZ;
@@ -138,17 +141,6 @@ void ContainerLootScanner::DumpSectorAudit(INT16 sSectorX, INT16 sSectorY, INT8 
 		sectorKey, scanned, openable, vehicles, trees, generic, pools);
 	ContainerLoot::Trace(message);
 }
-
-#else
-
-void ContainerLootScanner::DumpSectorAudit(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
-{
-	(void)sSectorX;
-	(void)sSectorY;
-	(void)bSectorZ;
-}
-
-#endif
 
 namespace
 {
