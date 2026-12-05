@@ -18,6 +18,9 @@
 	#include "Tactical Save.h"
 #endif
 
+// travnik: дополнительные типы тайлов для фортификаций
+#include "Feature/FortificationTiles/FortificationTiles.h"
+
 //#include "editscreen.h"
 
 
@@ -622,17 +625,15 @@ UINT8		gTileTypeMovementCost[ NUM_TERRAIN_TYPES ] =
 
 ADDITIONAL_TILE_PROPERTIES_VALUES zAdditionalTileProperties;
 
-void CreateTileDatabase(INT32 iTilesetID)
+// travnik: вынесено из CreateTileDatabase, чтобы добавить обработку новых типов
+static void BuildTileDatabaseForType( UINT32 cnt1, INT32 iTilesetID )
 {
-	UINT32					cnt1, cnt2;
+	UINT32					cnt2;
 	UINT8 ubLoop;
 	UINT32					NumRegions;
 	PTILE_IMAGERY   TileSurf;
 	TILE_ELEMENT		TileElement;
 
-	// Loop through all surfaces and tiles and build database
-	for( cnt1 = 0; cnt1 < (UINT32)giNumberOfTileTypes; cnt1++ )
-	{
 		// Get number of regions
 		TileSurf = gTileSurfaceArray[ cnt1 ];
 
@@ -792,6 +793,23 @@ void CreateTileDatabase(INT32 iTilesetID)
 			}
 
 		}
+}
+
+void CreateTileDatabase(INT32 iTilesetID)
+{
+	UINT32					cnt1;
+	UINT32					uiExtraType;
+
+	// Loop through all surfaces and tiles and build database
+	for( cnt1 = 0; cnt1 < (UINT32)giNumberOfTileTypes; cnt1++ )
+	{
+		BuildTileDatabaseForType( cnt1, iTilesetID );
+	}
+
+	// travnik: добавляем новые типы фортификаций после основного диапазона
+	for( uiExtraType = 0; uiExtraType < FortificationTiles::GetExtraTypeCount(); uiExtraType++ )
+	{
+		BuildTileDatabaseForType( FortificationTiles::GetExtraType( uiExtraType ), iTilesetID );
 	}
 
 	//Calculate mem usgae
@@ -1011,7 +1029,8 @@ BOOLEAN GetTypeSubIndexFromTileIndex( UINT32 uiCheckType, UINT16 usIndex, UINT16
 
 	*pusSubIndex = 0xffff;
 
-	CHECKF ( uiCheckType < (UINT32)giNumberOfTileTypes );
+	// travnik: разрешаем дополнительные типы фортификаций
+	CHECKF ( FortificationTiles::IsValidType( uiCheckType ) );
 
 	*pusSubIndex = usIndex - gTileTypeStartIndex[ uiCheckType ] + 1;
 
@@ -1024,7 +1043,8 @@ BOOLEAN GetTypeSubIndexFromTileIndexChar( UINT32 uiCheckType, UINT16 usIndex, UI
 
 	// Tile database is zero-based, Type indecies are 1-based!
 
-	CHECKF ( uiCheckType < (UINT32)giNumberOfTileTypes );
+	// travnik: разрешаем дополнительные типы фортификаций
+	CHECKF ( FortificationTiles::IsValidType( uiCheckType ) );
 
 	*pubSubIndex = (UINT8)(usIndex - gTileTypeStartIndex[ uiCheckType ] + 1);
 
@@ -1037,7 +1057,8 @@ BOOLEAN	GetTileIndexFromTypeSubIndex( UINT32 uiCheckType, UINT16 usSubIndex, UIN
 
 	*pusTileIndex = 0xffff;
 
-	CHECKF ( uiCheckType < (UINT32)giNumberOfTileTypes );
+	// travnik: разрешаем дополнительные типы фортификаций
+	CHECKF ( FortificationTiles::IsValidType( uiCheckType ) );
 
 	*pusTileIndex = usSubIndex + gTileTypeStartIndex[ uiCheckType ] - 1;
 
