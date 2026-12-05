@@ -1582,6 +1582,12 @@ typedef struct
 	// container_loot: master switch to enable/disable random container loot (Ja2_Options.ini)
 	BOOLEAN fEnableContainerLoot;
 
+	// travnik: ContainerLoot diagnostics log switch (Ja2_Options.ini AUDIT_LOG)
+	BOOLEAN fContainerLootAuditLog;
+
+	// travnik: allow ContainerLoot generation in already visited sectors (Ja2_Options.ini)
+	BOOLEAN fContainerLootAllowVisitedSectors;
+
 	// travnik: ContainerLoot total spawn cap (Ja2_Options.ini)
 	INT32 iContainerLootMaxSpawns;
 

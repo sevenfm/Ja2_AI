@@ -134,6 +134,9 @@
 
 // travnik: ContainerLoot hooks in sector entry.
 #include "Feature/ContainerLoot/ContainerLoot.h"
+// travnik: feature switches must be visible in this translation unit; otherwise
+// travnik: #if CONTAINER_LOOT_ENABLED silently compiles the hook out.
+#include "Feature/ContainerLoot/ContainerLootTypes.h"
 
 #include "sgp_logger.h"
 

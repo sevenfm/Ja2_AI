@@ -29,14 +29,15 @@
 
 namespace
 {
-#if CONTAINER_LOOT_AUDIT_ENABLED
+	// travnik: name of the diagnostic log written by Trace()/FlushTrace().
+	const char* const CONTAINER_LOOT_LOG_FILE = "ContainerLoot_debug.log";
+
 	// travnik: keep the debug log open so Trace() does not reopen it per line.
 	std::ofstream& TraceLog()
 	{
-		static std::ofstream log("ContainerLoot_debug.log", std::ios::out | std::ios::app);
+		static std::ofstream log(CONTAINER_LOOT_LOG_FILE, std::ios::out | std::ios::app);
 		return log;
 	}
-#endif
 
 	// travnik: stable per-campaign seed; persisted through GENERAL_SAVE_INFO::uiSeedNumber.
 	UINT32 sCampaignSeed = 0;
@@ -51,29 +52,29 @@ namespace
 }
 
 // travnik: временный диагностический лог. Пишется в рабочую директорию игры
-// только при CONTAINER_LOOT_AUDIT_ENABLED; по умолчанию выключен в обеих сборках.
+// только при включённом [Tactical container loot] AUDIT_LOG в Ja2_Options.ini.
 void ContainerLoot::Trace(const char* message)
 {
-#if CONTAINER_LOOT_AUDIT_ENABLED
+	if (!gGameExternalOptions.fContainerLootAuditLog)
+		return;
+
 	std::ofstream& log = TraceLog();
 	if (log)
 	{
 		log << message << '\n';
 	}
-#else
-	(void)message;
-#endif
 }
 
 void ContainerLoot::FlushTrace()
 {
-#if CONTAINER_LOOT_AUDIT_ENABLED
+	if (!gGameExternalOptions.fContainerLootAuditLog)
+		return;
+
 	std::ofstream& log = TraceLog();
 	if (log)
 	{
 		log.flush();
 	}
-#endif
 }
 
 void ContainerLoot::SetCampaignSeed(UINT32 seed)
@@ -140,8 +141,9 @@ void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 	CHAR8 trace[256];
 	CONTAINER_LOOT_TRACE_FORMAT(trace, "ProcessSector: enter %c%d z=%d enabled=%d iniEnabled=%d audit=%d allowVisited=%d forceRegen=%d seed=%u",
 		(CHAR8)(sSectorY + 'A' - 1), sSectorX, bSectorZ,
-		(int)CONTAINER_LOOT_ENABLED, gGameExternalOptions.fEnableContainerLoot ? 1 : 0, (int)CONTAINER_LOOT_AUDIT_ENABLED,
-		(int)CONTAINER_LOOT_ALLOW_VISITED_SECTORS, (int)CONTAINER_LOOT_FORCE_REGENERATE,
+		(int)CONTAINER_LOOT_ENABLED, gGameExternalOptions.fEnableContainerLoot ? 1 : 0,
+		gGameExternalOptions.fContainerLootAuditLog ? 1 : 0,
+		gGameExternalOptions.fContainerLootAllowVisitedSectors ? 1 : 0, (int)CONTAINER_LOOT_FORCE_REGENERATE,
 		GetCampaignSeed());
 	Trace(trace);
 
@@ -201,14 +203,16 @@ void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 	}
 
 	// travnik: уже посещённые сектора не трогаем — это защита старых сейвов
-	// и повторного захода. В debug можно разрешить тестовую генерацию.
-#if !CONTAINER_LOOT_ALLOW_VISITED_SECTORS
-	if (GetSectorFlagStatus(sSectorX, sSectorY, bSectorZ, SF_ALREADY_LOADED))
+	// и повторного захода. [Tactical container loot] ALLOW_VISITED_SECTORS
+	// в Ja2_Options.ini разрешает тестовую генерацию в посещённых секторах.
+	if (!gGameExternalOptions.fContainerLootAllowVisitedSectors)
 	{
-		Trace("ProcessSector: skipped — SF_ALREADY_LOADED");
-		return;
+		if (GetSectorFlagStatus(sSectorX, sSectorY, bSectorZ, SF_ALREADY_LOADED))
+		{
+			Trace("ProcessSector: skipped — SF_ALREADY_LOADED");
+			return;
+		}
 	}
-#endif
 
 #if CONTAINER_LOOT_FORCE_REGENERATE
 	// travnik: один раз за запуск игры сбрасываем флаг для каждого сектора,
@@ -365,4 +369,68 @@ BOOLEAN ContainerLoot::OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, 
 
 	return TRUE;
 #endif
+}
+
+BOOLEAN ContainerLoot::IsObjectStashGrid(INT32 sGridNo)
+{
+	return ContainerLootScanner::HasStashObjectAtGrid(sGridNo);
+}
+
+BOOLEAN ContainerLoot::HasGeneratedLootAtGrid(INT32 sGridNo, UINT8 ubLevel)
+{
+	ITEM_POOL* pItemPool = NULL;
+	if (!GetItemPool(sGridNo, &pItemPool, ubLevel))
+		return FALSE;
+
+	for (ITEM_POOL* p = pItemPool; p != NULL; p = p->pNext)
+	{
+		if (p->iItemIndex < 0 || p->iItemIndex >= (INT32)gWorldItems.size())
+			continue;
+
+		if (gWorldItems[p->iItemIndex].usFlags & WORLD_ITEM_CONTAINER_LOOT)
+			return TRUE;
+	}
+
+	return FALSE;
+}
+
+BOOLEAN ContainerLoot::FindObjectStashLootGrid(INT32 sGridNo, UINT8 ubLevel, INT32* pLootGridNo)
+{
+	if (pLootGridNo == NULL || !IsObjectStashGrid(sGridNo))
+		return FALSE;
+
+	if (HasGeneratedLootAtGrid(sGridNo, ubLevel))
+	{
+		*pLootGridNo = sGridNo;
+		return TRUE;
+	}
+
+	const INT32 x = sGridNo % WORLD_COLS;
+	const INT32 y = sGridNo / WORLD_COLS;
+
+	for (INT32 dy = -1; dy <= 1; ++dy)
+	{
+		for (INT32 dx = -1; dx <= 1; ++dx)
+		{
+			if (dx == 0 && dy == 0)
+				continue;
+
+			const INT32 nx = x + dx;
+			const INT32 ny = y + dy;
+			if (nx < 0 || nx >= WORLD_COLS || ny < 0 || ny >= WORLD_ROWS)
+				continue;
+
+			const INT32 neighbour = ny * WORLD_COLS + nx;
+			if (!IsObjectStashGrid(neighbour))
+				continue;
+
+			if (HasGeneratedLootAtGrid(neighbour, ubLevel))
+			{
+				*pLootGridNo = neighbour;
+				return TRUE;
+			}
+		}
+	}
+
+	return FALSE;
 }
