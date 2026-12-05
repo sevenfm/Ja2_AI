@@ -1,4 +1,4 @@
-﻿# Workspace Instructions for AI Agents
+# Workspace Instructions for AI Agents
 
 ## 1. Mandatory Coding Standard
 - Before writing or modifying any code, read and strictly follow `docs/CODING_GUIDELINES.md` (mirrored verbatim in `.agents/rules/CODING_GUIDELINES.md` for Antigravity; keep both copies identical when updating guidelines).
@@ -10,6 +10,7 @@
   - Never add new global variables or externally visible free global functions (file-local `static` helpers in a single legacy `.cpp` are allowed).
   - Mark every edit in an existing legacy file with `// author: description` (or `// author: begin` / `// author: end`).
   - Only modify `.vcxproj` and `.vcxproj.filters` to register newly created `.h` and `.cpp` files—never change compiler or project settings. Update **VS2022** (main project) and **VS2013** (Windows XP compatibility); do not update unmaintained older project files (VS2005/VS2010).
+  - Save `.h` / `.cpp` files with Cyrillic comments as UTF-8 **without BOM** (see section 6 of `docs/CODING_GUIDELINES.md`); do not add a BOM to existing legacy files. Before finishing, run `python docs/check_comment_encoding.py <files>` and ensure there is no mojibake in comments.
 
 ---
 
