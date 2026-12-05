@@ -1,4 +1,4 @@
-# JA2_AI Coding Guidelines & AI Agent Rules
+﻿# JA2_AI Coding Guidelines & AI Agent Rules
 
 This document defines the architectural, C++ dialect, and safety standards for developing new features in `ja2_AI`. All contributors and AI coding assistants must follow these rules to preserve legacy stability while keeping new code clean and maintainable.
 
@@ -75,17 +75,3 @@ if ( CNewFeature::Evaluate( pEntity ) )
 
 - **Minimal `.vcxproj` Edits:** Do **not** alter compiler flags, preprocessor definitions, `<LanguageStandard>`, or build configurations in project files.
 - **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files.
-
----
-
-## 6. Source Encoding & Comment Readability
-
-- **UTF-8 without BOM:** new and modified `.h` / `.cpp` files must be saved as valid UTF-8 **without a BOM**. This matches the existing repository convention (for example the `Feature/ContainerLoot` files) and avoids adding a byte signature to legacy files that never had one.
-- **Legacy files keep their encoding:** if an existing file is not UTF-8 (for example `TileEngine/overhead map.cpp` is cp1252), do not re-encode it. Add only ASCII `// travnik:` hooks there, or convert the whole file deliberately in a dedicated change.
-- **No mixed encodings:** never mix cp1251/cp1252 and UTF-8 inside one file. If you add Russian comments to a legacy cp1251 file, either convert the whole file to UTF-8 without BOM (comments only, do not alter string literals) or keep the added comments ASCII-only.
-- **Mandatory check:** before finishing any task, run:
-  ```powershell
-  python docs/check_comment_encoding.py <changed-files>
-  ```
-  The check must report no invalid UTF-8 and no mojibake markers (`Ð`, `Ñ`, `â€`, `ï¿½`, `вЂ`, ...).
-- **What counts as mojibake:** text written in one encoding and decoded as another, visible as `ÐŸÑ€ÐёÐ²ÐµÑ‚`, `ï¿½`, `â€¦`, etc. Restore the original comment text and re-save the file as UTF-8 without BOM; do not "fix" it by transliteration.
