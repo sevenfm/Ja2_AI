@@ -356,3 +356,67 @@ BOOLEAN ContainerLoot::OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, 
 	return TRUE;
 #endif
 }
+
+BOOLEAN ContainerLoot::IsObjectStashGrid(INT32 sGridNo)
+{
+	return ContainerLootScanner::HasStashObjectAtGrid(sGridNo);
+}
+
+BOOLEAN ContainerLoot::HasGeneratedLootAtGrid(INT32 sGridNo, UINT8 ubLevel)
+{
+	ITEM_POOL* pItemPool = NULL;
+	if (!GetItemPool(sGridNo, &pItemPool, ubLevel))
+		return FALSE;
+
+	for (ITEM_POOL* p = pItemPool; p != NULL; p = p->pNext)
+	{
+		if (p->iItemIndex < 0 || p->iItemIndex >= (INT32)gWorldItems.size())
+			continue;
+
+		if (gWorldItems[p->iItemIndex].usFlags & WORLD_ITEM_CONTAINER_LOOT)
+			return TRUE;
+	}
+
+	return FALSE;
+}
+
+BOOLEAN ContainerLoot::FindObjectStashLootGrid(INT32 sGridNo, UINT8 ubLevel, INT32* pLootGridNo)
+{
+	if (pLootGridNo == NULL || !IsObjectStashGrid(sGridNo))
+		return FALSE;
+
+	if (HasGeneratedLootAtGrid(sGridNo, ubLevel))
+	{
+		*pLootGridNo = sGridNo;
+		return TRUE;
+	}
+
+	const INT32 x = sGridNo % WORLD_COLS;
+	const INT32 y = sGridNo / WORLD_COLS;
+
+	for (INT32 dy = -1; dy <= 1; ++dy)
+	{
+		for (INT32 dx = -1; dx <= 1; ++dx)
+		{
+			if (dx == 0 && dy == 0)
+				continue;
+
+			const INT32 nx = x + dx;
+			const INT32 ny = y + dy;
+			if (nx < 0 || nx >= WORLD_COLS || ny < 0 || ny >= WORLD_ROWS)
+				continue;
+
+			const INT32 neighbour = ny * WORLD_COLS + nx;
+			if (!IsObjectStashGrid(neighbour))
+				continue;
+
+			if (HasGeneratedLootAtGrid(neighbour, ubLevel))
+			{
+				*pLootGridNo = neighbour;
+				return TRUE;
+			}
+		}
+	}
+
+	return FALSE;
+}

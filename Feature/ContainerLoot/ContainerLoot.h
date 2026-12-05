@@ -29,6 +29,19 @@ public:
 	// может остаться в HIDDEN_IN_OBJECT.
 	static BOOLEAN OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, TAG_STRUCTURE* pStructure);
 
+	// travnik: object-layer stash props have no STRUCTURE record, so the UI needs
+	// travnik: an explicit check to show the search hand over their loot pool.
+	static BOOLEAN IsObjectStashGrid(INT32 sGridNo);
+
+	// travnik: generated container loot may live on a prop/structure that is not
+	// travnik: an interactive tile. The UI can still expose the search hand when
+	// travnik: the pool at this grid belongs to ContainerLoot.
+	static BOOLEAN HasGeneratedLootAtGrid(INT32 sGridNo, UINT8 ubLevel);
+
+	// travnik: a 2x2 stash prop can store its pool on a neighbouring object tile.
+	// travnik: Resolve the exact pool grid so hovering any part of the prop works.
+	static BOOLEAN FindObjectStashLootGrid(INT32 sGridNo, UINT8 ubLevel, INT32* pLootGridNo);
+
 	// travnik: сбрасывает process-wide состояние фичи при новой игре/загрузке.
 	static void Reset();
 

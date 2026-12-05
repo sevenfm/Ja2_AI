@@ -355,6 +355,9 @@ namespace
 		return image == "drum_01" || image == "drum_02";
 	}
 
+	// travnik: object-layer stashes use the same hidden-placement rules as props.
+	BOOLEAN IsStashObjectImage(const std::string& image);
+
 	BOOLEAN IsHiddenContainerTile(UINT8 tileset, UINT16 usIndex)
 	{
 		static const UINT32 hiddenTiles[] =
@@ -466,6 +469,7 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 	INT32 hiddenNoAccessSkipped = 0;
 	INT32 nonEmptySkipped = 0;
 	INT32 openContainersSkipped = 0;
+	INT32 objectStashes = 0;
 
 	for (INT32 gridNo = 0; gridNo < WORLD_MAX; ++gridNo)
 	{
@@ -647,13 +651,84 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 				}
 			}
 		}
+
+		// travnik: some map props (for example dump/rubble piles) live in the
+		// object layer and have no STRUCTURE record. Treat stash images as hidden props.
+		for (LEVELNODE* n = gpWorldLevelData[gridNo].pObjectHead; n; n = n->pNext)
+		{
+			if (!n->usIndex || (n->uiFlags & LEVELNODE_ITEM))
+				continue;
+
+			const std::string image = GetTileImageName(n->usIndex);
+			if (!IsStashObjectImage(image))
+				continue;
+
+			if (!HasAccessibleTile(gridNo))
+			{
+				++hiddenNoAccessSkipped;
+				continue;
+			}
+
+			ITEM_POOL* pPool = NULL;
+			if (GetItemPoolFromGround(gridNo, &pPool))
+			{
+				++nonEmptySkipped;
+				continue;
+			}
+
+			ContainerLootData::Site site;
+			site.gridNo = gridNo;
+			site.lootGridNo = gridNo;
+			site.usIndex = n->usIndex;
+			site.tileset = (UINT8)giCurrentTilesetID;
+			site.layer = ContainerLootData::LAYER_OBJECT;
+			site.height = (UINT8)gpWorldLevelData[gridNo].ubHeight;
+			site.subtype = image;
+			if (site.subtype.empty())
+				site.subtype = "unknown";
+			site.frame = (n->usIndex < gTileDatabaseSize) ? gTileDatabase[n->usIndex].usRegionIndex : 0;
+
+			const ContainerLootData::LootProfile* profile =
+				ContainerLootXml::FindProfileForSector(ctx.profiles, site.tileset, site.usIndex,
+					site.subtype, site.frame, ContainerLootData::KIND_PROP,
+					ctx.sectorType, ctx.sectorTags);
+			if (profile == NULL)
+				continue;
+
+			site.profile = profile->id;
+			site.priority = profile->priority;
+			site.maxSites = profile->maxSites;
+			site.randomKey = MakeSiteRandomKey(ctx.sectorX, ctx.sectorY, ctx.sectorZ,
+				site.gridNo, site.profile, ContainerLoot::GetCampaignSeed());
+			site.kind = ContainerLootData::KIND_PROP;
+			site.canHide = TRUE;
+			++objectStashes;
+			TryAddSite(ctx, site);
+		}
 	}
 
-	CHAR8 message[320];
-	CONTAINER_LOOT_TRACE_FORMAT(message, "CollectSites: total=%d containers=%d vehicles=%d surfaces=%d nature=%d props=%d hidden=%d hiddenNoAccessSkipped=%d nonEmptySkipped=%d openSkipped=%d",
-		(INT32)ctx.sites.size(), containers, vehicles, surfaces, nature, props, hiddenContainers,
+	CHAR8 message[384];
+	CONTAINER_LOOT_TRACE_FORMAT(message, "CollectSites: total=%d containers=%d vehicles=%d surfaces=%d nature=%d props=%d objectStashes=%d hidden=%d hiddenNoAccessSkipped=%d nonEmptySkipped=%d openSkipped=%d",
+		(INT32)ctx.sites.size(), containers, vehicles, surfaces, nature, props, objectStashes, hiddenContainers,
 		hiddenNoAccessSkipped, nonEmptySkipped, openContainersSkipped);
 	ContainerLoot::Trace(message);
+}
+
+BOOLEAN ContainerLootScanner::HasStashObjectAtGrid(INT32 gridNo)
+{
+	if (gridNo < 0 || gridNo >= WORLD_MAX)
+		return FALSE;
+
+	for (LEVELNODE* n = gpWorldLevelData[gridNo].pObjectHead; n; n = n->pNext)
+	{
+		if (!n->usIndex || (n->uiFlags & LEVELNODE_ITEM))
+			continue;
+
+		if (IsStashObjectImage(GetTileImageName(n->usIndex)))
+			return TRUE;
+	}
+
+	return FALSE;
 }
 namespace
 {

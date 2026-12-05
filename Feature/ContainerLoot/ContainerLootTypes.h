@@ -342,7 +342,7 @@ namespace ContainerLootData
 
 	// travnik: audit logging is opt-in and disabled in both Debug and Release by default.
 #ifndef CONTAINER_LOOT_AUDIT_ENABLED
-	#define CONTAINER_LOOT_AUDIT_ENABLED FALSE
+	#define CONTAINER_LOOT_AUDIT_ENABLED TRUE
 #endif
 
 	// travnik: diagnostic formatting is compiled out with the audit log.
@@ -355,13 +355,13 @@ namespace ContainerLootData
 	// travnik: debug-only permission to generate loot in visited sectors.
 	// Disabled by default so Debug and Release use the same gameplay rules.
 #ifndef CONTAINER_LOOT_ALLOW_VISITED_SECTORS
-	#define CONTAINER_LOOT_ALLOW_VISITED_SECTORS FALSE
+	#define CONTAINER_LOOT_ALLOW_VISITED_SECTORS TRUE
 #endif
 
 	// travnik: debug-only reset of SF_CONTAINER_LOOT_GENERATED for each sector.
 	// Disabled by default so Debug and Release use the same gameplay rules.
 #ifndef CONTAINER_LOOT_FORCE_REGENERATE
-	#define CONTAINER_LOOT_FORCE_REGENERATE FALSE
+	#define CONTAINER_LOOT_FORCE_REGENERATE TRUE
 #endif
 
 	// travnik: debug-инструмент для полного каталога контейнеров и пропсов.
@@ -382,7 +382,7 @@ namespace ContainerLootData
 	// Нужно, чтобы проверить, в какой клетке реально оказался предмет.
 	// Для нормальной игры поставить FALSE.
 #ifndef CONTAINER_LOOT_DEBUG_VISIBLE_HIDDEN
-	#define CONTAINER_LOOT_DEBUG_VISIBLE_HIDDEN FALSE
+	#define CONTAINER_LOOT_DEBUG_VISIBLE_HIDDEN TRUE
 #endif
 }
 

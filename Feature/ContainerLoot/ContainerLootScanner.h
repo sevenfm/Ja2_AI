@@ -15,6 +15,9 @@ public:
 	// Шансы и выбор предметов здесь не считаются — это делает Lua.
 	static void CollectSites(ContainerLootData::Context& ctx);
 
+	// travnik: true when the tile contains a stash prop from the object layer.
+	static BOOLEAN HasStashObjectAtGrid(INT32 gridNo);
+
 	// travnik: debug-проход по всем картам для каталога tileset + usIndex.
 	static void ScanAllMaps();
 };

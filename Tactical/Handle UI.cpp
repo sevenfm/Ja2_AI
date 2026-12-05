@@ -95,6 +95,8 @@
 #include "Options Screen.h"
 #include "SaveLoadScreen.h"
 #include "Keys.h"	// added by silversurfer for door handling from the side
+// travnik: object-layer stash interaction.
+#include "Feature/ContainerLoot/ContainerLoot.h"
 
 //////////////////////////////////////////////////////////////////////////////
 // SANDRO - In this file, all APBPConstants[AP_CROUCH] and APBPConstants[AP_PRONE] were changed to GetAPsCrouch() and GetAPsProne()
@@ -7065,12 +7067,28 @@ INT8 UIHandleInteractiveTilesAndItemsOnTerrain( SOLDIERTYPE *pSoldier, INT32 usM
 	{
 		sActionGridNo = sIntTileGridNo;
 	}
+	else
+	{
+		// travnik: a multi-tile stash prop may keep its pool on another object tile.
+		INT32 lootGridNo = NOWHERE;
+		if (ContainerLoot::FindObjectStashLootGrid(sActionGridNo, pSoldier->pathing.bLevel, &lootGridNo))
+			sActionGridNo = lootGridNo;
+	}
 
 	// Check if we are over an item pool
 	if ( GetItemPool( sActionGridNo, &pItemPool, pSoldier->pathing.bLevel ) )
 	{
+		// travnik: generated stash loot must stay searchable even before the
+		// travnik: object tile receives MAPELEMENT_REVEALED from fog of war.
+		const BOOLEAN generatedLoot =
+			ContainerLoot::HasGeneratedLootAtGrid(sActionGridNo, pSoldier->pathing.bLevel);
+
 		// If we want only on int tiles, and we have no int tiles.. ignore items!
-		if ( fItemsOnlyIfOnIntTiles && pIntTile == NULL	)
+		// travnik: object-layer stash props have no interactive structure, so allow
+		// travnik: their pool to drive the search hand as well.
+		if ( fItemsOnlyIfOnIntTiles && pIntTile == NULL &&
+			!ContainerLoot::IsObjectStashGrid(sActionGridNo) &&
+			!generatedLoot )
 		{
 
 		}
@@ -7092,7 +7110,7 @@ INT8 UIHandleInteractiveTilesAndItemsOnTerrain( SOLDIERTYPE *pSoldier, INT32 usM
 			fPoolContainsHiddenItems = DoesItemPoolContainAnyHiddenItems( pItemPool );
 
 			// Adjust this if we have not visited this gridno yet...
-			if ( fPoolContainsHiddenItems )
+			if ( fPoolContainsHiddenItems && !generatedLoot )
 			{
 				if ( !( gpWorldLevelData[ sActionGridNo ].usFlags & MAPELEMENT_REVEALED ) )
 				{
