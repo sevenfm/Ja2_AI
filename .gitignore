@@ -56,7 +56,6 @@ bin/
 *.sdf
 *.opensdf
 .vs/
-.editorconfig
 
 # Ignore per-user Visual Studio overrides, keep shared .props tracked
 .user

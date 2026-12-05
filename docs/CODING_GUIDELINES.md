@@ -92,3 +92,11 @@ if ( CNewFeature::Evaluate( pEntity ) )
   - Older project versions (such as **VS2005** and **VS2010**) are **not maintained**—do not update them.
 - **Minimal `.vcxproj` Edits:** Do **not** alter compiler flags, preprocessor definitions, `<LanguageStandard>`, or build configurations in project files.
 - **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files.
+
+---
+
+## 6. Source File Encoding & Comments
+
+- **New `Feature/` Files:** Save new `.h` / `.cpp` files as **UTF-8 without BOM** (enforced automatically by `.editorconfig`). Prefer ASCII/English comments; if a file ever needs non-ASCII wide string literals (`L"..."`), it **must** use **UTF-8 with BOM** because project files do not pass `/utf-8` to MSVC.
+- **Existing Legacy Files:** Preserve the file's existing encoding and BOM state—never add a UTF-8 BOM to a BOM-less legacy file, and never mix encodings within one file. Write all edits and `// author:` comments in legacy files using plain ASCII.
+- **Localization Files (`Utils/_*Text.cpp`, `Laptop/email.cpp`):** **Never strip the UTF-8 BOM** from files containing non-ASCII `L"..."` wide string literals; MSVC requires the BOM (without `/utf-8`) to compile localized text correctly.

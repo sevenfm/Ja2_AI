@@ -1,0 +1,12 @@
+# EditorConfig for Ja2_AI (https://editorconfig.org)
+# Scoped intentionally to new Feature/ C++ files and docs/scripts so editors
+# do not auto-re-encode legacy Windows-1252 / Windows-1251 source files
+# or strip the required UTF-8 BOM from Utils/_*Text.cpp localization files.
+
+root = true
+
+[*.{md,py,json,yml,yaml}]
+charset = utf-8
+
+[Feature/**.{h,hpp,c,cpp}]
+charset = utf-8

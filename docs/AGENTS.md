@@ -10,6 +10,7 @@
   - Never add new global variables or externally visible free global functions (file-local `static` helpers in a single legacy `.cpp` are allowed).
   - Mark every edit in an existing legacy file with `// author: description` (or `// author: begin` / `// author: end`).
   - Only modify `.vcxproj` and `.vcxproj.filters` to register newly created `.h` and `.cpp` files—never change compiler or project settings. Update **VS2022** (main project) and **VS2013** (Windows XP compatibility); do not update unmaintained older project files (VS2005/VS2010).
+  - Preserve existing file encodings and BOMs in legacy files (write plain ASCII in legacy edits; never add a BOM to BOM-less legacy files and never strip the UTF-8 BOM from `Utils/_*Text.cpp` or files with non-ASCII `L"..."` literals). Save new `Feature/` files as UTF-8 without BOM (see section 6 of `docs/CODING_GUIDELINES.md`).
 
 ---
 

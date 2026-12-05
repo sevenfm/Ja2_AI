@@ -70,10 +70,31 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** Many legacy `.cpp`/`.h` files use Windows-1252 / Latin-1 comments without a BOM. Re-saving legacy files with a UTF-8 BOM (`EF BB BF`) creates noisy line-1 diffs and violates `CODING_GUIDELINES.md`.
 - **Check:** Verify no legacy file gains a BOM and test compilation in **both** `Debug|Win32` and `MapEditor|Win32` (`#ifdef JA2EDITOR` enables extra code paths in `TileEngine/` and `Editor/`).
 
+### Localization Files (`Utils/_*Text.cpp`) Require UTF-8 BOM Under MSVC Without `/utf-8`
+- **Where:** `ja2.props`, `Utils/_RussianText.cpp` (5,092 `L"..."` lines), `Utils/_PolishText.cpp` (1,972), `Utils/_GermanText.cpp` (1,303), `Utils/_Ja25ChineseText.cpp` (336), other `Utils/_*Text.cpp` files (14 total), and `Laptop/email.cpp:4253` (`L". ±"`)
+- **Trap:** Project files do not pass `/utf-8` or `/source-charset:utf-8`, so MSVC (`cl.exe`) interprets BOM-less files using the host OS ANSI codepage (`CP_ACP`). Stripping the UTF-8 BOM from any file containing non-ASCII wide string literals (`L"..."`) silently compiles localized in-game UI text into garbled mojibake (or C4819/syntax errors on DBCS locales).
+- **Check:** Never enforce a blanket "no UTF-8 BOM" rule across all `.cpp` files; preserve the existing BOM on all `Utils/_*Text.cpp` files and any file containing non-ASCII `L"..."` literals.
+
 ### VS2013 (`v120`) Compatibility Trap in New C++14 `Feature/` Files
 - **Where:** `TileEngine/TileEngine_VS2013.vcxproj` (and other `*_VS2013.vcxproj` projects using `<PlatformToolset>v120</PlatformToolset>`)
 - **Trap:** `AGENTS.md` requires registering new feature files in both VS2022 (`v143`) and VS2013 (`v120`) for Windows XP builds, while `CODING_GUIDELINES.md` specifies ISO C++14. Valid C++11/C++14 features like `constexpr` and `std::snprintf` compile cleanly in VS2022 (`v143`) but **fail to compile in MSVC 2013 (`v120`)** (neither was added until VS2015 / `v140`).
 - **Check:** Whenever a new `.cpp`/`.h` file is added to any `*_VS2013.vcxproj`, flag `constexpr`, `std::snprintf`, generic lambdas (`auto` params), and binary literals (`0b...`)—prefer `const` and `_snprintf` (with explicit null-termination) if VS2013 builds must stay green.
+
+---
+
+## 5. Tactical UI & Item Pool Placement
+
+### `UIHandleInteractiveTilesAndItemsOnTerrain()` Corrupts MOVE Mode When Bypassing `fItemsOnlyIfOnIntTiles`
+- **Where:** `Tactical/Handle UI.cpp:1645-1675, 4027-4090, 7089-7158, 7204-7211`
+- **Trap:** In MOVE mode (`UIHandleMOnTerrain`), `UIHandleInteractiveTilesAndItemsOnTerrain(..., FALSE, TRUE)` only returns `1` when `pIntTile != NULL` (`Handle UI.cpp:7204-7211`). If a change bypasses the `fItemsOnlyIfOnIntTiles && pIntTile == NULL` guard so the item-pool branch runs with `pIntTile == NULL`, `HandleUIMovementCursor(..., MOVEUI_TARGET_ITEMS)` runs and mutates `gfUIOverItemPool = TRUE`, `fOverPool = TRUE`, `gsCurrentActionPoints` (adds pickup APs), and clears `gfPlotNewMovement = FALSE`. The function still returns `0`, so `UIHandleMOnTerrain` falls back to `HandleUIMovementCursor(..., 0)` (which skips replotting because `gfPlotNewMovement == FALSE`, leaves the item tooltip active, and overwrites the cursor back to MOVE).
+- **Check:** Never bypass `fItemsOnlyIfOnIntTiles && pIntTile == NULL` without also handling the return value, cursor/hover transition (`UIHandleMOnTerrain:1538`), and `fOverPool`/`gfUIOverItemPool` cleanup.
+
+### `InternalAddItemToPool()` Base-Tile Redirection & `AdjustGridNoForItemPlacement()` 4-Way Adjacency
+- **Where:** `Tactical/Handle Items.cpp:3017-3098, 4995-5044`, `Tactical/Overhead.cpp:6018-6046`
+- **Trap:**
+  1. `InternalAddItemToPool()` redirects any ground item placed on a `STRUCTURE_BLOCKSMOVES` tile to `FindBaseStructure(pStructure)->sGridNo` and sets `STRUCTURE_HASITEMONTOP` on `STRUCTURE_GENERIC`. Spawning object-layer items on a tile that also holds a structure (including a non-base tile of a multi-tile structure) silently moves the item into/onto that structure's base tile.
+  2. `AdjustGridNoForItemPlacement()` only searches adjacent tiles (4 cardinal directions via `FindAdjacentGridEx(..., FALSE, FALSE)`, checking `gubWorldMovementCosts`) when `sGridNo` has a `STRUCTURE_BLOCKSMOVES` or a soldier—not for impassable terrain without a blocking structure, and never diagonals.
+- **Check:** Any loot/item spawner checking accessibility must match `AdjustGridNoForItemPlacement()` (4-way cardinal adjacency + `gubWorldMovementCosts < TRAVELCOST_BLOCKED` when blocked by a structure, or direct passability when no blocking structure exists) and skip tiles occupied by unrelated structures.
 
 ---
 
