@@ -20,6 +20,9 @@
 	#include "Smell.h"
 #endif
 
+// travnik: дополнительные типы тайлов для фортификаций
+#include "Feature/FortificationTiles/FortificationTiles.h"
+
 #include <vfs/Core/vfs.h>
 //SB: make size of gpRevealedMap dependable from variable tactical map dimensions
 #define			NUM_REVEALED_BYTES			(WORLD_MAX/8)
@@ -379,27 +382,35 @@ BOOLEAN LoadAllMapChangesFromMapTempFileAndApplyThem( )
 			case SLM_LAND:
 				break;
 			case SLM_OBJECT:
-				GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex );
+				// travnik: проверяем результат, иначе 0xffff попадёт в мир
+				if ( GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex ) )
+				{
+					AddObjectFromMapTempFileToMap( pMap->usGridNo, usIndex );
 
-				AddObjectFromMapTempFileToMap( pMap->usGridNo, usIndex );
+					// Save this struct back to the temp file
+					SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
 
-				// Save this struct back to the temp file
-				SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
-
-				//Since the element is being saved back to the temp file, increment the #
-				uiNumberOfElementsSavedBackToFile++;
-
+					//Since the element is being saved back to the temp file, increment the #
+					uiNumberOfElementsSavedBackToFile++;
+				}
 				break;
 			case SLM_STRUCT:
-				GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex );
+				if ( GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex ) )
+				{
+					AddStructFromMapTempFileToMap( pMap->usGridNo, usIndex );
 
-				AddStructFromMapTempFileToMap( pMap->usGridNo, usIndex );
+					// travnik: старые записи с типами 168/169 переводим на резервный код
+					if ( FortificationTiles::IsExtraType( pMap->usImageType ) )
+					{
+						pMap->ubType = SLM_FORTIFICATION_STRUCT;
+					}
 
-				// Save this struct back to the temp file
-				SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
+					// Save this struct back to the temp file
+					SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
 
-				//Since the element is being saved back to the temp file, increment the #
-				uiNumberOfElementsSavedBackToFile++;
+					//Since the element is being saved back to the temp file, increment the #
+					uiNumberOfElementsSavedBackToFile++;
+				}
 				break;
 			case SLM_SHADOW:
 				break;
@@ -410,6 +421,18 @@ BOOLEAN LoadAllMapChangesFromMapTempFileAndApplyThem( )
 			case SLM_ONROOF:
 				break;
 			case SLM_TOPMOST:
+				// travnik: SLM_FORTIFICATION_STRUCT — добавление фортификации
+				if ( FortificationTiles::IsExtraType( pMap->usImageType )
+					&& GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex ) )
+				{
+					AddStructFromMapTempFileToMap( pMap->usGridNo, usIndex );
+
+					// Save this struct back to the temp file
+					SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
+
+					//Since the element is being saved back to the temp file, increment the #
+					uiNumberOfElementsSavedBackToFile++;
+				}
 				break;
 
 
@@ -419,69 +442,108 @@ BOOLEAN LoadAllMapChangesFromMapTempFileAndApplyThem( )
 			case SLM_REMOVE_OBJECT:
 				break;
 			case SLM_REMOVE_STRUCT:
-
-				// ATE: OK, dor doors, the usIndex can be varied, opened, closed, etc
-				// we MUSTR delete ANY door type on this gridno
-				// Since we can only have one door per gridno, we're safe to do so.....
-				if ( pMap->usImageType >= FIRSTDOOR && pMap->usImageType <= FOURTHDOOR )
 				{
-					// Remove ANY door...
-					RemoveAllStructsOfTypeRange( pMap->usGridNo, FIRSTDOOR, FOURTHDOOR );
-				}
-				else
-				{
-					GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex );
-					RemoveSavedStructFromMap( pMap->usGridNo, usIndex );
-				}
+					BOOLEAN fSaved = FALSE;
 
-				// Save this struct back to the temp file
-				SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
+					// ATE: OK, dor doors, the usIndex can be varied, opened, closed, etc
+					// we MUSTR delete ANY door type on this gridno
+					// Since we can only have one door per gridno, we're safe to do so.....
+					if ( pMap->usImageType >= FIRSTDOOR && pMap->usImageType <= FOURTHDOOR )
+					{
+						// Remove ANY door...
+						RemoveAllStructsOfTypeRange( pMap->usGridNo, FIRSTDOOR, FOURTHDOOR );
+						fSaved = TRUE;
+					}
+					else if ( GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex ) )
+					{
+						RemoveSavedStructFromMap( pMap->usGridNo, usIndex );
 
-				//Since the element is being saved back to the temp file, increment the #
-				uiNumberOfElementsSavedBackToFile++;
+						// travnik: старые записи с типами 168/169 переводим на резервный код
+						if ( FortificationTiles::IsExtraType( pMap->usImageType ) )
+						{
+							pMap->ubType = SLM_REMOVE_FORTIFICATION_STRUCT;
+						}
+
+						fSaved = TRUE;
+					}
+
+					if ( fSaved )
+					{
+						// Save this struct back to the temp file
+						SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
+
+						//Since the element is being saved back to the temp file, increment the #
+						uiNumberOfElementsSavedBackToFile++;
+					}
+				}
 				break;
 			case SLM_REMOVE_SHADOW:
 				break;
 			case SLM_REMOVE_MERC:
 				break;
 			case SLM_REMOVE_ROOF:
-				if ( pMap->usImageType >= FIRSTTEXTURE && pMap->usImageType <= WIREFRAMES )
 				{
-					RemoveAllRoofsOfTypeRange( pMap->usGridNo, FIRSTTEXTURE, WIREFRAMES );
+					BOOLEAN fSaved = FALSE;
+
+					if ( pMap->usImageType >= FIRSTTEXTURE && pMap->usImageType <= WIREFRAMES )
+					{
+						RemoveAllRoofsOfTypeRange( pMap->usGridNo, FIRSTTEXTURE, WIREFRAMES );
+						fSaved = TRUE;
+					}
+					else if ( GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex ) )
+					{
+						RemoveRoofAdjustSavefile( pMap->usGridNo, usIndex );
+						fSaved = TRUE;
+					}
+
+					if ( fSaved )
+					{
+						// Save this struct back to the temp file
+						SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
+
+						//Since the element is being saved back to the temp file, increment the #
+						++uiNumberOfElementsSavedBackToFile;
+					}
 				}
-				else
-				{
-					GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex );
-
-					RemoveRoofAdjustSavefile( pMap->usGridNo, usIndex );
-				}
-
-				// Save this struct back to the temp file
-				SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
-
-				//Since the element is being saved back to the temp file, increment the #
-				++uiNumberOfElementsSavedBackToFile;
-
 				break;
 			case SLM_REMOVE_ONROOF:
-				if ( pMap->usImageType >= FIRSTTEXTURE && pMap->usImageType <= WIREFRAMES )
 				{
-					RemoveAllOnRoofsOfTypeRange( pMap->usGridNo, FIRSTTEXTURE, WIREFRAMES );
+					BOOLEAN fSaved = FALSE;
+
+					if ( pMap->usImageType >= FIRSTTEXTURE && pMap->usImageType <= WIREFRAMES )
+					{
+						RemoveAllOnRoofsOfTypeRange( pMap->usGridNo, FIRSTTEXTURE, WIREFRAMES );
+						fSaved = TRUE;
+					}
+					else if ( GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex ) )
+					{
+						RemoveOnRoofAdjustSavefile( pMap->usGridNo, usIndex );
+						fSaved = TRUE;
+					}
+
+					if ( fSaved )
+					{
+						// Save this struct back to the temp file
+						SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
+
+						//Since the element is being saved back to the temp file, increment the #
+						++uiNumberOfElementsSavedBackToFile;
+					}
 				}
-				else
-				{
-					GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex );
-
-					RemoveOnRoofAdjustSavefile( pMap->usGridNo, usIndex );
-				}
-
-				// Save this struct back to the temp file
-				SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
-
-				//Since the element is being saved back to the temp file, increment the #
-				++uiNumberOfElementsSavedBackToFile;
 				break;
 			case SLM_REMOVE_TOPMOST:
+				// travnik: SLM_REMOVE_FORTIFICATION_STRUCT — удаление фортификации
+				if ( FortificationTiles::IsExtraType( pMap->usImageType )
+					&& GetTileIndexFromTypeSubIndex( pMap->usImageType, pMap->usSubImageIndex, &usIndex ) )
+				{
+					RemoveSavedStructFromMap( pMap->usGridNo, usIndex );
+
+					// Save this struct back to the temp file
+					SaveModifiedMapStructToMapTempFile( pMap, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
+
+					//Since the element is being saved back to the temp file, increment the #
+					uiNumberOfElementsSavedBackToFile++;
+				}
 				break;
 
 
@@ -621,7 +683,8 @@ void AddStructToMapTempFile(INT32 uiMapIndex, UINT16 usIndex)
 		Map.usImageType = (UINT16)uiType;
 		Map.usSubImageIndex = usSubIndex;
 
-		Map.ubType = SLM_STRUCT;
+		// travnik: для новых типов используем резервный код, который старый exe пропускает
+		Map.ubType = FortificationTiles::IsExtraType(uiType) ? SLM_FORTIFICATION_STRUCT : SLM_STRUCT;
 
 		SaveModifiedMapStructToMapTempFile(&Map, gWorldSectorX, gWorldSectorY, gbWorldSectorZ);
 	}
@@ -779,7 +842,8 @@ void RemoveStructFromMapTempFile(INT32 uiMapIndex, UINT16 usIndex)
 		Map.usImageType = (UINT16)uiType;
 		Map.usSubImageIndex = usSubIndex;
 
-		Map.ubType = SLM_REMOVE_STRUCT;
+		// travnik: для новых типов используем резервный код, который старый exe пропускает
+		Map.ubType = FortificationTiles::IsExtraType(uiType) ? SLM_REMOVE_FORTIFICATION_STRUCT : SLM_REMOVE_STRUCT;
 
 		SaveModifiedMapStructToMapTempFile(&Map, gWorldSectorX, gWorldSectorY, gbWorldSectorZ);
 	}
@@ -1223,7 +1287,8 @@ void AddStructToUnLoadedMapTempFile(INT32 uiMapIndex, UINT16 usIndex, INT16 sSec
 		Map.usSubImageIndex = usSubIndex;
 
 
-		Map.ubType = SLM_STRUCT;
+		// travnik: для новых типов используем резервный код, который старый exe пропускает
+		Map.ubType = FortificationTiles::IsExtraType(uiType) ? SLM_FORTIFICATION_STRUCT : SLM_STRUCT;
 
 		SaveModifiedMapStructToMapTempFile(&Map, sSectorX, sSectorY, ubSectorZ);
 	}
@@ -1276,7 +1341,8 @@ void RemoveStructFromUnLoadedMapTempFile(INT32 uiMapIndex, UINT16 usIndex, INT16
 		Map.usImageType = (UINT16)uiType;
 		Map.usSubImageIndex = usSubIndex;
 
-		Map.ubType = SLM_REMOVE_STRUCT;
+		// travnik: для новых типов используем резервный код, который старый exe пропускает
+		Map.ubType = FortificationTiles::IsExtraType(uiType) ? SLM_REMOVE_FORTIFICATION_STRUCT : SLM_REMOVE_STRUCT;
 
 		SaveModifiedMapStructToMapTempFile(&Map, sSectorX, sSectorY, ubSectorZ);
 	}

@@ -1732,6 +1732,8 @@ void LoadGameExternalOptions()
 
 	//################# Tactical Fortification Settings ##################
 	gGameExternalOptions.fFortificationAllowInHostileSector				= iniReader.ReadBoolean("Tactical Fortification Settings", "FORTIFICATION_ALLOW_IN_HOSTILE_SECTOR", FALSE);
+	// travnik: разрешить установку мешков с песком и колючей проволоки в любом секторе
+	gGameExternalOptions.fFortificationAnywhere								= iniReader.ReadBoolean("Tactical Fortification Settings", "FORTIFICATION_ANYWHERE", TRUE);
 
 	//################# Tactical Food Settings ##################
 	gGameExternalOptions.usFoodDigestionHourlyBaseFood					= iniReader.ReadInteger("Tactical Food Settings", "FOOD_DIGESTION_HOURLY_BASE_FOOD",  20, 0, 250);
