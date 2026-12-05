@@ -803,6 +803,8 @@ void LoadGameExternalOptions()
 	CIniReader iniReader(GAME_EXTERNAL_OPTIONS_FILE);
 
 	// travnik: глобальные настройки ContainerLoot
+	// container_loot: master switch to enable/disable random container loot (FALSE by default)
+	gGameExternalOptions.fEnableContainerLoot = iniReader.ReadBoolean("Tactical container loot", "ENABLE_CONTAINER_LOOT", FALSE, false);
 	gGameExternalOptions.iContainerLootMaxSpawns = iniReader.ReadInteger("Tactical container loot", "MAX_SPAWNS_PER_SECTOR", 400, 1, 4096);
 	gGameExternalOptions.fContainerLootProgressWeight = iniReader.ReadFloat("Tactical container loot", "LOOT_PROGRESS_WEIGHT", 1.0f, 0.0f, 10.0f);
 	gGameExternalOptions.fContainerLootSectorCoolnessWeight = iniReader.ReadFloat("Tactical container loot", "LOOT_SECTOR_COOLNESS_WEIGHT", 1.0f, 0.0f, 10.0f);
@@ -1157,7 +1159,7 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.ubMaxMessagesTactical				= iniReader.ReadInteger("Tactical Interface Settings","MAXIMUM_MESSAGES_IN_TACTICAL", 6, 1, 36);
 
 	// travnik: optional TacticalConsole.txt mirror of the in-game console; disabled by default.
-	gGameExternalOptions.fTacticalConsoleLog				= iniReader.ReadBoolean("Tactical Interface Settings","TACTICAL_CONSOLE_LOG", FALSE);
+	gGameExternalOptions.fTacticalConsoleLog = iniReader.ReadBoolean("Tactical Interface Settings", "TACTICAL_CONSOLE_LOG", FALSE, false);
 	// Apply a resolution-based limit.
 	
 	if (iResolution >= _640x480 && iResolution < _800x600)
@@ -1730,6 +1732,8 @@ void LoadGameExternalOptions()
 
 	//################# Tactical Fortification Settings ##################
 	gGameExternalOptions.fFortificationAllowInHostileSector				= iniReader.ReadBoolean("Tactical Fortification Settings", "FORTIFICATION_ALLOW_IN_HOSTILE_SECTOR", FALSE);
+	// travnik: разрешить установку мешков с песком и колючей проволоки в любом секторе
+	gGameExternalOptions.fFortificationAnywhere								= iniReader.ReadBoolean("Tactical Fortification Settings", "FORTIFICATION_ANYWHERE", FALSE, false);
 
 	//################# Tactical Food Settings ##################
 	gGameExternalOptions.usFoodDigestionHourlyBaseFood					= iniReader.ReadInteger("Tactical Food Settings", "FOOD_DIGESTION_HOURLY_BASE_FOOD",  20, 0, 250);

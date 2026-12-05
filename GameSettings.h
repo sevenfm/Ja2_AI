@@ -1410,6 +1410,9 @@ typedef struct
 	UINT8	ubNumPItems;							//Madd: set number of PItem files to be used - default 3
 	BOOLEAN	fUseXmlTileSets;						//Madd: move this variable here, it should be mod dependent
 
+	// travnik: разрешить установку мешков с песком и колючей проволоки в любом секторе
+	BOOLEAN	fFortificationAnywhere;
+
 	UINT8	ubMarkerMode;							//DBrot: how should we mark the last hostile area?
 	UINT8	ubSoldiersLeft;							//DBrot: how many soldiers may still be standing for this to become active
 	UINT8	ubGridResolutionDay;					//DBrot: how precise we want to show their location
@@ -1575,6 +1578,9 @@ typedef struct
 
 	// Lua 1.13 port: can extra civilians be created via LUA?
 	BOOLEAN bExtraCivilians;
+
+	// container_loot: master switch to enable/disable random container loot (Ja2_Options.ini)
+	BOOLEAN fEnableContainerLoot;
 
 	// travnik: ContainerLoot total spawn cap (Ja2_Options.ini)
 	INT32 iContainerLootMaxSpawns;

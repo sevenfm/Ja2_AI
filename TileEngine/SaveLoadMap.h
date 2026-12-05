@@ -18,6 +18,8 @@ enum
 	SLM_ROOF,
 	SLM_ONROOF,
 	SLM_TOPMOST,								//Should never be used
+	// travnik: обратная совместимость: старый exe пропускает эти записи
+	SLM_FORTIFICATION_STRUCT = SLM_TOPMOST,
 
 	// For Removing
 	SLM_REMOVE_LAND,
@@ -28,6 +30,8 @@ enum
 	SLM_REMOVE_ROOF,
 	SLM_REMOVE_ONROOF,
 	SLM_REMOVE_TOPMOST,								//Should never be used
+	// travnik: обратная совместимость: старый exe пропускает эти записи
+	SLM_REMOVE_FORTIFICATION_STRUCT = SLM_REMOVE_TOPMOST,
 
 	//Smell, or Blood is used
 	SLM_BLOOD_SMELL,

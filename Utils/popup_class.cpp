@@ -547,6 +547,8 @@ void POPUP::setInitialValues(void)
 	//	this->options[i] = NULL;
 	//	//this->MenuRegion[i] = NULL;
 	//}
+	// bugfix: zero-initialize MenuRegion array so unused regions never hold garbage pointers/flags
+	memset( this->MenuRegion, 0, sizeof( this->MenuRegion ) );
 
 	this->PopupVisible = FALSE;
 	this->FirstClickInScreenMask = FALSE;

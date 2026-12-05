@@ -269,6 +269,7 @@ Security-блоки описывают замки и ловушки контей
 
 ```ini
 [Tactical container loot]
+ENABLE_CONTAINER_LOOT = FALSE
 MAX_SPAWNS_PER_SECTOR = 400
 LOOT_PROGRESS_WEIGHT = 1.0
 LOOT_SECTOR_COOLNESS_WEIGHT = 1.0
@@ -306,6 +307,8 @@ LOOT_EMPTY_CHANCE_SCALE = 1.0
 - `GameDirectory/Data/TableData/Loot/EnvironmentLoot.xml`
 - `GameDirectory/Data-1.13/TableData/Loot/EnvironmentLoot.xml`
 - `GameDirectory/Data-AFS/TableData/Loot/EnvironmentLoot.xml`
+- `GameDirectory/Data-AIM/TableData/Loot/EnvironmentLoot.xml`
+- `GameDirectory/Data-BRAINMOD/TableData/Loot/EnvironmentLoot.xml`
 
 Генератор: `docs/loot/generate_mod_environment_loot.py`.
 Отчёт о переносе и пропущенных предметах:

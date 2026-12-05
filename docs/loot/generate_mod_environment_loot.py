@@ -7,7 +7,8 @@ fallback), with a small alias table for known renames and a few explicit
 equivalents for items that do not exist under the same name in a target mod.
 
 The generator writes the master configs into GameDirectory/<mod>/TableData/Loot
-and can optionally copy them into an active JA2 game tree.
+for Data, Data-1.13, Data-AFS, Data-AIM and Data-BRAINMOD, and can optionally
+copy them into an active JA2 game tree.
 """
 
 from __future__ import annotations
@@ -25,7 +26,8 @@ from typing import Iterable
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_CONFIG = REPO_ROOT / "GameDirectory" / "Data-SDO" / "TableData" / "Loot" / "EnvironmentLoot.xml"
 DEFAULT_GAME_ROOT = REPO_ROOT.parent / "JA2_Game"
-MODS = ("Data", "Data-1.13", "Data-AFS")
+MODS = ("Data", "Data-1.13", "Data-AFS", "Data-AIM", "Data-BRAINMOD")
+EXTENDED_NAME_MODS = {"Data-AIM", "Data-BRAINMOD"}
 PLACEHOLDER_PREFIXES = ("nada", "item 0", "nothing", "place holder", "placeholder")
 AMMO_SUFFIXES = {
     "fmj", "jhp", "jsp", "lrn", "lr", "rn", "swc", "hp", "ap", "bs", "t", "m",
@@ -85,6 +87,71 @@ SOURCE_ALIASES = {
     "lifchick chest rig": ["lifchick"],
     "tag rifleman chest rig": ["tag rifleman"],
     "omon vest": ["omon vest"],
+}
+
+# Additional aliases used by the AIM and BRAINMOD item naming conventions.
+# These are applied only to the extended-name mods, so existing Data/1.13/AFS
+# outputs keep their previous mapping.
+EXTENDED_ALIASES = {
+    "38 special": ["s w chiefs special", "sw chiefs special", "chiefs special"],
+    "50 beo": ["beowulf 12", "beowulf 16", "beowulf 20", "beowulf"],
+    "micro uzi": ["imi micro uzi"],
+    "mini uzi": ["imi mini uzi"],
+    "pistol supp": ["sm pistol supp", "l pistol supp", "med pistol supp", "pistol supp"],
+    "extended ear": ["headset extended ear"],
+    "nvg i": ["nvg i a", "nvg i b"],
+    "nvg ii": ["nvg ii a", "nvg ii b"],
+    "nvg iii": ["nvg iii a", "nvg iii b"],
+    "batteries": ["batteries 1", "batteries 2", "batteries 3", "batteries"],
+    "can": ["empty can", "can w string"],
+    "flashlight": ["artas flashlight"],
+    "tripwire roll": ["tripwire"],
+    "grippod": ["grippod bp", "grippod fg", "grippod"],
+    "rifle scope 3x": ["scope 3x"],
+    "ballistic goggles": ["goggles", "sun goggles"],
+    "leg protectors": ["leg protectors wc", "leg protectors uc", "leg protectors dc"],
+    "red bull": ["energy boost"],
+    "monster energy": ["energy boost"],
+    "pet bottle": ["water bottle"],
+    "rod": ["rod spring"],
+    "bar": ["bar mk ii", "m1918a2 bar"],
+    "ssk whisper": ["whisper kitty", "whisper kitty ras"],
+    "blackhawk": ["blackhawk cp"],
+    "police vest": ["police utility vest", "police tac vest", "police tool vest"],
+    "lbe gear": ["lbe gear k98", "lbe gear mp40"],
+    "tac 1a vest": ["tt 1a vest"],
+    "tac 1b vest": ["tt 1d vest"],
+    "tac 1f vest": ["tt 1e vest", "tt 1f vest"],
+    "ghillie suit": ["ghillie jacket"],
+    "rpg bp": ["rpg bag"],
+    "rpg 2": ["rpg 7"],
+    "kevlar vest": ["k vest"],
+    "kevlar 18 vest": ["k vest c 18"],
+    "c kevlar vest": ["k vest c 20"],
+    "spectra vest": ["sp vest"],
+    "spec 18 vest": ["sp vest c 18"],
+    "c spec vest": ["sp vest c 20"],
+    "kevlar pants": ["k pants"],
+    "kevlar 18 pants": ["k pants c 18"],
+    "c kevlar pants": ["k pants c 20"],
+    "spectra pants": ["sp pants"],
+    "spec 18 pants": ["sp pants c 18"],
+    "c spec pants": ["sp pants c 20"],
+    "kevlar helmet": ["k helmet"],
+    "kvlr 18 helmet": ["k helmet c 18"],
+    "c kvlr helmet": ["k helmet c 20"],
+    "spectra helmet": ["sp helmet"],
+    "spec 18 helmet": ["sp helmet c 18"],
+    "c spec helmet": ["sp helmet c 20"],
+    "guardian vest": ["g vest"],
+    "flak 18 jacket": ["flak jacket c 18"],
+    "c flak jacket": ["flak jacket c 20"],
+    "38 s load lrn": ["38", "38 lrn", "box 38"],
+    "5 7mm mag 50 ap": ["5 7x28mm 50 ap", "5 7x28mm ap", "5 7x28mm"],
+    "5 45x39mm rpk mag fmj": ["5 45x39mm 45", "5 45x39mm ammo 45"],
+    "5 56x45mm belt fmj": ["5 56x45mm 200"],
+    "compound 18": ["c 18"],
+    "mg43": ["mg4"],
 }
 
 # Explicit source-id -> target-id mappings.  These are used before name lookup
@@ -231,7 +298,11 @@ def add_key(keys: list[str], value: str) -> None:
         keys.append(value)
 
 
-def variants(name: str | None, include_ammo_alternatives: bool = False) -> list[str]:
+def variants(
+    name: str | None,
+    include_ammo_alternatives: bool = False,
+    extended: bool = False,
+) -> list[str]:
     value = norm(name)
     keys: list[str] = []
     add_key(keys, value)
@@ -256,6 +327,21 @@ def variants(name: str | None, include_ammo_alternatives: bool = False) -> list[
     if without_container != base:
         add_key(keys, without_container)
 
+    if extended:
+        # AIM/BRAINMOD name ammunition as "Ammo", "Box" or "Crate".  Keep
+        # capacity variants so "Mag 15" can match "Ammo, 15" and "Box 9x19mm".
+        for candidate in (value, base, without_mag, without_container):
+            tokens = [token for token in candidate.split() if token not in {"ammo", "box", "crate"}]
+            if not tokens:
+                continue
+            add_key(keys, " ".join(tokens))
+            if tokens[-1].isdigit():
+                add_key(keys, " ".join(tokens[:-1]))
+
+        # SMG magazines are normally 30-round magazines in these catalogs.
+        if "smg" in base_tokens:
+            add_key(keys, " ".join(token for token in base_tokens if token not in {"smg", "mag", "magazine"}) + " 30")
+
     # .45 ACP / .45 WM naming differences.  Keep the suffix too.
     for candidate in (value, base):
         if candidate.startswith("45 "):
@@ -277,6 +363,12 @@ def variants(name: str | None, include_ammo_alternatives: bool = False) -> list[
         ):
             if candidate == source or candidate.startswith(source + " "):
                 add_key(keys, target + candidate[len(source):])
+
+    if extended:
+        for candidate in (value, base):
+            for source, target in (("5 7mm", "5 7x28mm"), ("5 7x28mm", "5 7mm")):
+                if candidate == source or candidate.startswith(source + " "):
+                    add_key(keys, target + candidate[len(source):])
 
     # M-LBE vs MLBE naming in AFS.
     if "m lbe" in base:
@@ -307,7 +399,7 @@ def is_placeholder(name: str | None) -> bool:
     return (not value) or any(value == prefix or value.startswith(prefix) for prefix in PLACEHOLDER_PREFIXES)
 
 
-def build_index(catalog: dict[int, Item]) -> dict[str, list[Item]]:
+def build_index(catalog: dict[int, Item], extended: bool = False) -> dict[str, list[Item]]:
     index: dict[str, list[Item]] = {}
     for item in catalog.values():
         if is_placeholder(item.en):
@@ -315,7 +407,7 @@ def build_index(catalog: dict[int, Item]) -> dict[str, list[Item]]:
         keys: set[str] = set()
         for raw in (item.en, item.ru):
             if raw:
-                keys.update(variants(raw, include_ammo_alternatives=False))
+                keys.update(variants(raw, include_ammo_alternatives=False, extended=extended))
         for key in keys:
             index.setdefault(key, []).append(item)
     return index
@@ -361,7 +453,7 @@ def exact_choose(candidates: Iterable[Item], source: Item, key: str) -> Item | N
     return choose(exact, source, key)
 
 
-def lookup(source: Item, index: dict[str, list[Item]]) -> Item | None:
+def lookup(source: Item, index: dict[str, list[Item]], mod: str | None = None) -> Item | None:
     raw_names = [source.en, source.ru]
 
     # Exact names are always preferred over coolness/price heuristics.
@@ -382,12 +474,23 @@ def lookup(source: Item, index: dict[str, list[Item]]) -> Item | None:
             if result:
                 return result
 
+    extended = mod in EXTENDED_NAME_MODS
+    if extended:
+        for raw in raw_names:
+            if not raw:
+                continue
+            for alias in EXTENDED_ALIASES.get(norm(raw), []):
+                candidates = index.get(alias, [])
+                result = exact_choose(candidates, source, alias) or choose(candidates, source, alias)
+                if result:
+                    return result
+
     # Generated spelling/capacity variants.  Exact target names win first;
     # only then fall back to the closest same-class variant.
     variant_keys: list[str] = []
     for raw in raw_names:
         if raw:
-            for key in variants(raw, include_ammo_alternatives=True):
+            for key in variants(raw, include_ammo_alternatives=True, extended=extended):
                 if key not in variant_keys:
                     variant_keys.append(key)
     suffix = (norm(source.en).split() or [""])[-1]
@@ -421,7 +524,7 @@ def resolve_target_id(
         if target is None or is_placeholder(target.en):
             raise ValueError(f"{mod}: override for source {source_id} points to invalid target {override_id}")
         return target
-    return lookup(source, index)
+    return lookup(source, index, mod)
 
 
 def format_comment(item: Item) -> str:
@@ -464,7 +567,7 @@ def generate_config(
 ) -> tuple[Path, dict[str, object]]:
     source_catalog = load_catalog("Data-SDO", game_root)
     target_catalog = load_catalog(mod, game_root)
-    target_index = build_index(target_catalog)
+    target_index = build_index(target_catalog, extended=mod in EXTENDED_NAME_MODS)
 
     lines = safe_read_lines(source_config)
     output: list[str] = []

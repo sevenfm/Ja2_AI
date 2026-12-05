@@ -3443,6 +3443,11 @@ enum TileTypeDefines
 	P19ITEMS,
 	P20ITEMS,
 
+	// travnik: новые типы фортификаций; добавляются в конец, чтобы не сдвигать
+	// travnik: числовые значения существующих типов (они пишутся в карты как UINT8)
+	FORTIFICATION_SANDBAG,
+	FORTIFICATION_CONCERTINA,
+
 	NUMBEROFTILETYPES
 };
 
