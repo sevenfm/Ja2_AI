@@ -416,7 +416,7 @@
 			<MONEY weight="10" min="10" max="30" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="Kitchen_shelf" name="Kitchen shelf" priority="100" maxSites="0" sectorTypes="farm,town,hospital">
+	<LOOT_PROFILE id="Kitchen_shelf" name="Kitchen Shelf" priority="100" maxSites="0" sectorTypes="farm,town,hospital">
 		<TILES>
 			<TILE image="furn_6" frame="2" kind="container" />
 			<TILE image="furn_6" frame="4" kind="container" />
@@ -433,7 +433,7 @@
 			<ITEM id="49" weight="5" min="1" max="1" statusMin="80" statusMax="100" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="Toilet_cabinet" name="Toilet cabinet" priority="100" maxSites="0" coolnessBonus="0">
+	<LOOT_PROFILE id="Toilet_cabinet" name="Toilet Cabinet" priority="100" maxSites="0" coolnessBonus="0">
 		<TILES>
 			<TILE image="furn_9" frame="8" kind="container" />
 			<TILE image="furn_9" frame="10" kind="container" />
@@ -548,7 +548,7 @@
 			<ITEM id="1709" weight="40" min="1" max="1" statusMin="100" statusMax="100" minTier="3" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="wooden_crate_town_military" name="Wooden Crate military" priority="30" maxSites="0" coolnessBonus="4" sectorTypes="military,sam,lawless" security="high_value">
+	<LOOT_PROFILE id="wooden_crate_town_military" name="Wooden Crate (Military)" priority="30" maxSites="0" coolnessBonus="4" sectorTypes="military,sam,lawless" security="high_value">
 		<TILES>
 			<TILE image="drum_02" frame="1" />
 			<TILE image="drum_02" frame="3" />
@@ -568,7 +568,7 @@
 			<ITEM id="141" weight="50" min="1" max="1" statusMin="90" statusMax="100" minTier="2" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="double_wooden_crate_town_military" name="Double Wooden Crate military" priority="30" maxSites="0" coolnessBonus="4" sectorTypes="military,sam,lawless">
+	<LOOT_PROFILE id="double_wooden_crate_town_military" name="Double Wooden Crate (Military)" priority="30" maxSites="0" coolnessBonus="4" sectorTypes="military,sam,lawless">
 		<TILES>
 			<TILE image="drum_02" frame="0" kind="prop" />
 		</TILES>
@@ -586,7 +586,7 @@
 			<ITEM id="141" weight="50" min="1" max="1" statusMin="90" statusMax="100" minTier="2" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="wooden_crate_mine" name="Wooden Crate mine" priority="30" maxSites="0" coolnessBonus="0" security="base_value" sectorTypes="mine,underground">
+	<LOOT_PROFILE id="wooden_crate_mine" name="Wooden Crate (Mine)" priority="30" maxSites="0" coolnessBonus="0" security="base_value" sectorTypes="mine,underground">
 		<TILES>
 			<TILE image="drum_02" frame="1" />
 			<TILE image="drum_02" frame="3" />
@@ -660,7 +660,7 @@
 			<MONEY weight="50" min="30" max="300" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="servant" name="servant" priority="70" maxSites="0" sectorTypes="town,farm,hospital,military,airport,prison,palace,lawless" coolnessBonus="0" security="base_value">
+	<LOOT_PROFILE id="servant" name="Servant" priority="70" maxSites="0" sectorTypes="town,farm,hospital,military,airport,prison,palace,lawless" coolnessBonus="0">
 		<TILES>
 			<TILE image="lawless2" frame="10" kind="prop" />
 			<TILE image="lawless2" frame="11" kind="prop" />
@@ -770,7 +770,7 @@
 	</LOOT_PROFILE>
 	<!-- travnik: профили 1-8 и ammo_crate_only добавлены отключёнными: назначь реальные TILES и включи. -->
 
-	<LOOT_PROFILE id="clothing_crate_only" name="Clothing Crate Only" priority="25" maxSites="0" sectorTypes="town,farm,lawless,hospital" coolnessBonus="0" enabled="true">
+	<LOOT_PROFILE id="clothing_crate_only" name="Clothing Crate" priority="25" maxSites="0" sectorTypes="town,farm,lawless,hospital" coolnessBonus="0" enabled="true">
 		<EMPTY_CHANCE>70</EMPTY_CHANCE>
 		<ROLLS min="1" max="1" />
 		<PLACEMENTS>
@@ -785,7 +785,7 @@
 		</TILES>
 	</LOOT_PROFILE>
 
-	<LOOT_PROFILE name="Gas cooker" priority="20" maxSites="10" id="Gas_cooker" security="default">
+	<LOOT_PROFILE id="Gas_cooker" name="Gas Cooker" priority="20" maxSites="10" security="default">
 		 <TILES>                                                                                                                                                                                                                      
 			 <TILE image="furn_6" frame="22" kind="prop" />                                                                                                                                                                           
 			 <TILE image="furn_6" frame="23" kind="prop" />                                                                                                                                                                           
@@ -800,7 +800,7 @@
 		</ITEM_POOL>
 	</LOOT_PROFILE>
 
-	<LOOT_PROFILE name="Look box" priority="100" maxSites="0" id="look_box">
+	<LOOT_PROFILE id="look_box" name="Look Box" priority="100" maxSites="0">
 		<TILES>
 			<TILE image="furn_mix" frame="6" kind="prop" />
 		</TILES>
@@ -817,7 +817,7 @@
 		</ITEM_POOL>
 	</LOOT_PROFILE>
 
-	<LOOT_PROFILE id="Big_trash" priority="100" maxSites="0" name="Dig trash" sectorTypes="farm,hospital,mine,underground,wealthy">
+	<LOOT_PROFILE id="Big_trash" name="Trash Pile" priority="100" maxSites="0" sectorTypes="farm,hospital,mine,underground,wealthy">
 		<TILES>
 			<TILE image="dump" frame="4" kind="prop" />
 			<TILE image="dump" frame="5" kind="prop" />
@@ -847,7 +847,7 @@
 		</ITEM_POOL>
 	</LOOT_PROFILE>
 
-	<LOOT_PROFILE id="Big_trash_town" priority="100" maxSites="0" name="Dig trash town" sectorTypes="airport,lawless,military,palace,prison,sam,town">
+	<LOOT_PROFILE id="Big_trash_town" name="Trash Pile (Town)" priority="100" maxSites="0" sectorTypes="airport,lawless,military,palace,prison,sam,town">
 		<TILES>
 			<TILE image="dump" frame="4" kind="prop" />
 			<TILE image="dump" frame="5" kind="prop" />

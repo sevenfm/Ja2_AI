@@ -232,6 +232,7 @@ namespace ContainerLootData
 		BOOLEAN		canCorpse;		// travnik: можно создать труп
 		std::string	subtype;		// travnik: barrel/tree/wreck/... (может быть пустым)
 		std::string	profile;		// travnik: id профиля из EnvironmentLoot.xml
+		std::string	profileName;	// travnik: human-readable name профиля для диагностики
 		INT32		priority;		// travnik: приоритет из XML-профиля
 		INT32		maxSites;		// travnik: лимит сайтов из XML-профиля
 		UINT32		randomKey;		// travnik: детерминированный ключ сортировки

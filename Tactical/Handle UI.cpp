@@ -1534,24 +1534,8 @@ UINT32 UIHandleMOnTerrain( UI_EVENT *pUIEvent )
 	// CHECK IF WE'RE ON A GUY ( EITHER SELECTED, OURS, OR THEIRS
 	if ( !UIHandleOnMerc( TRUE ) )
 	{
-		// travnik: a hidden ContainerLoot stash is not ITEMPOOL_VISIBLE, but the
-		// travnik: player should still be able to switch to hand mode over it once
-		// travnik: the tile is revealed. Path/AP display stays untouched here.
-		BOOLEAN fOverSearchableStash = FALSE;
-		{
-			INT32 stashGridNo = NOWHERE;
-			if ( ContainerLoot::FindObjectStashLootGrid( usMapPos, (UINT8)gsInterfaceLevel, &stashGridNo ) )
-			{
-				const BOOLEAN revealed =
-					( ( gpWorldLevelData[ stashGridNo ].usFlags & MAPELEMENT_REVEALED ) != 0 ) ||
-					( ( gpWorldLevelData[ usMapPos ].usFlags & MAPELEMENT_REVEALED ) != 0 );
-				fOverSearchableStash = ( revealed && !InAHiddenRoom( stashGridNo ) );
-			}
-		}
-
 		// Are we over items...
-		if ( ( GetItemPool( usMapPos, &pItemPool, (UINT8)gsInterfaceLevel ) && ITEMPOOL_VISIBLE( pItemPool ) ) ||
-			fOverSearchableStash )
+		if ( GetItemPool( usMapPos, &pItemPool, (UINT8)gsInterfaceLevel ) && ITEMPOOL_VISIBLE( pItemPool ) )
 		{
 			// Are we already in...
 			if ( fOverItems )

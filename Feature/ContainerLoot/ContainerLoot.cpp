@@ -1,6 +1,7 @@
 #include <fstream>
 #include <stdio.h>
 #include <set>
+#include <vector>
 
 #include "Feature/ContainerLoot/ContainerLoot.h"
 #include "Feature/ContainerLoot/ContainerLootTypes.h"
@@ -33,23 +34,26 @@ namespace
 	const char* const CONTAINER_LOOT_LOG_FILE = "ContainerLoot_debug.log";
 
 	// travnik: keep the debug log open so Trace() does not reopen it per line.
-	// travnik: opened lazily, so it never touches the disk while AUDIT_LOG is off.
-	std::ofstream& TraceLog()
+	// travnik: opened lazily by OpenTraceLog() only while AUDIT_LOG is on, so the
+	// travnik: file is never created on disk when the audit log is disabled.
+	std::ofstream sTraceLog;
+
+	// travnik: open the log on first write; never called from CloseTraceLog().
+	void OpenTraceLog()
 	{
-		static std::ofstream log;
-		if (!log.is_open())
-			log.open(CONTAINER_LOOT_LOG_FILE, std::ios::out | std::ios::app);
-		return log;
+		if (!sTraceLog.is_open())
+			sTraceLog.open(CONTAINER_LOOT_LOG_FILE, std::ios::out | std::ios::app);
 	}
 
 	// travnik: flush and release the log handle (used when AUDIT_LOG turns off).
+	// travnik: must not open the stream, otherwise an empty file is created even
+	// travnik: when AUDIT_LOG is FALSE.
 	void CloseTraceLog()
 	{
-		std::ofstream& log = TraceLog();
-		if (log.is_open())
+		if (sTraceLog.is_open())
 		{
-			log.flush();
-			log.close();
+			sTraceLog.flush();
+			sTraceLog.close();
 		}
 	}
 
@@ -72,10 +76,10 @@ void ContainerLoot::Trace(const char* message)
 	if (!gGameExternalOptions.fContainerLootAuditLog)
 		return;
 
-	std::ofstream& log = TraceLog();
-	if (log)
+	OpenTraceLog();
+	if (sTraceLog)
 	{
-		log << message << '\n';
+		sTraceLog << message << '\n';
 	}
 }
 
@@ -88,10 +92,10 @@ void ContainerLoot::FlushTrace()
 		return;
 	}
 
-	std::ofstream& log = TraceLog();
-	if (log)
+	OpenTraceLog();
+	if (sTraceLog)
 	{
-		log.flush();
+		sTraceLog.flush();
 	}
 }
 
@@ -389,47 +393,6 @@ BOOLEAN ContainerLoot::OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, 
 #endif
 }
 
-BOOLEAN ContainerLoot::IsObjectStashGrid(INT32 sGridNo, UINT8 ubLevel)
-{
-#if !CONTAINER_LOOT_ENABLED
-	(void)sGridNo;
-	(void)ubLevel;
-	return FALSE;
-#else
-	if (!gGameExternalOptions.fEnableContainerLoot)
-		return FALSE;
-
-	return ContainerLootScanner::HasStashObjectAtGrid(sGridNo, ubLevel);
-#endif
-}
-
-BOOLEAN ContainerLoot::HasGeneratedLootAtGrid(INT32 sGridNo, UINT8 ubLevel)
-{
-#if !CONTAINER_LOOT_ENABLED
-	(void)sGridNo;
-	(void)ubLevel;
-	return FALSE;
-#else
-	if (!gGameExternalOptions.fEnableContainerLoot)
-		return FALSE;
-
-	ITEM_POOL* pItemPool = NULL;
-	if (!GetItemPool(sGridNo, &pItemPool, ubLevel))
-		return FALSE;
-
-	for (ITEM_POOL* p = pItemPool; p != NULL; p = p->pNext)
-	{
-		if (p->iItemIndex < 0 || p->iItemIndex >= (INT32)gWorldItems.size())
-			continue;
-
-		if (gWorldItems[p->iItemIndex].usFlags & WORLD_ITEM_CONTAINER_LOOT)
-			return TRUE;
-	}
-
-	return FALSE;
-#endif
-}
-
 BOOLEAN ContainerLoot::FindObjectStashLootGrid(INT32 sGridNo, UINT8 ubLevel, INT32* pLootGridNo)
 {
 #if !CONTAINER_LOOT_ENABLED
@@ -444,21 +407,40 @@ BOOLEAN ContainerLoot::FindObjectStashLootGrid(INT32 sGridNo, UINT8 ubLevel, INT
 	if (sGridNo < 0 || sGridNo >= WORLD_MAX)
 		return FALSE;
 
-	// travnik: cheap check first — the hovered tile may already hold the loot.
-	if (HasGeneratedLootAtGrid(sGridNo, ubLevel))
+	// travnik: a searchable pool is either a normal visible pool or one that
+	// travnik: contains HIDDEN_ITEM (object-layer stash loot). Loot sealed inside a
+	// travnik: closed container is HIDDEN_IN_OBJECT and must stay concealed here.
+	ITEM_POOL* pItemPool = NULL;
+	const BOOLEAN hasPool = GetItemPool(sGridNo, &pItemPool, ubLevel) &&
+		(ITEMPOOL_VISIBLE(pItemPool) || DoesItemPoolContainAnyHiddenItems(pItemPool));
+	if (hasPool)
 	{
 		*pLootGridNo = sGridNo;
 		return TRUE;
 	}
 
-	// travnik: otherwise the loot lives on the anchor tile of the multi-tile
-	// travnik: stash component, so resolve that anchor instead of scanning 3x3
-	// travnik: tiles (which could bind unrelated neighbouring props).
-	const INT32 anchor = ContainerLootScanner::FindStashAnchor(sGridNo, ubLevel);
-	if (anchor == sGridNo || !HasGeneratedLootAtGrid(anchor, ubLevel))
-		return FALSE;
+	// travnik: otherwise the loot may live on another tile of the same multi-tile
+	// travnik: stash component, so search the whole component for a searchable pool
+	// travnik: instead of only the min-gridNo anchor.
+	std::vector<INT32> component;
+	ContainerLootScanner::CollectStashComponentGrids(sGridNo, ubLevel, component);
+	for (std::vector<INT32>::const_iterator it = component.begin(); it != component.end(); ++it)
+	{
+		if (*it == sGridNo)
+			continue;
 
-	*pLootGridNo = anchor;
-	return TRUE;
+		ITEM_POOL* pComponentPool = NULL;
+		if (!GetItemPool(*it, &pComponentPool, ubLevel))
+			continue;
+
+		if (!ITEMPOOL_VISIBLE(pComponentPool) &&
+			!DoesItemPoolContainAnyHiddenItems(pComponentPool))
+			continue;
+
+		*pLootGridNo = *it;
+		return TRUE;
+	}
+
+	return FALSE;
 #endif
 }

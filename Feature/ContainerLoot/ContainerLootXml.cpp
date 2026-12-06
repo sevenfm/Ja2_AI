@@ -483,6 +483,11 @@ namespace
 		if (item.maxAmount < item.minAmount)
 			item.maxAmount = item.minAmount;
 
+		// travnik: when only statusMax is given, treat the minimum as 1 (broken)
+		// rather than 100, so the Lua math.max() cannot pull the range back to 100.
+		if (item.hasStatusRange && item.minStatus == 100 && item.maxStatus < 100)
+			item.minStatus = 1;
+
 		if (item.minStatus < 1)
 			item.minStatus = 1;
 		if (item.minStatus > 100)
