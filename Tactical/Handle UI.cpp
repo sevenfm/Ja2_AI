@@ -1534,8 +1534,24 @@ UINT32 UIHandleMOnTerrain( UI_EVENT *pUIEvent )
 	// CHECK IF WE'RE ON A GUY ( EITHER SELECTED, OURS, OR THEIRS
 	if ( !UIHandleOnMerc( TRUE ) )
 	{
+		// travnik: a hidden ContainerLoot stash is not ITEMPOOL_VISIBLE, but the
+		// travnik: player should still be able to switch to hand mode over it once
+		// travnik: the tile is revealed. Path/AP display stays untouched here.
+		BOOLEAN fOverSearchableStash = FALSE;
+		{
+			INT32 stashGridNo = NOWHERE;
+			if ( ContainerLoot::FindObjectStashLootGrid( usMapPos, (UINT8)gsInterfaceLevel, &stashGridNo ) )
+			{
+				const BOOLEAN revealed =
+					( ( gpWorldLevelData[ stashGridNo ].usFlags & MAPELEMENT_REVEALED ) != 0 ) ||
+					( ( gpWorldLevelData[ usMapPos ].usFlags & MAPELEMENT_REVEALED ) != 0 );
+				fOverSearchableStash = ( revealed && !InAHiddenRoom( stashGridNo ) );
+			}
+		}
+
 		// Are we over items...
-		if ( GetItemPool( usMapPos, &pItemPool, (UINT8)gsInterfaceLevel ) && ITEMPOOL_VISIBLE( pItemPool ) )
+		if ( ( GetItemPool( usMapPos, &pItemPool, (UINT8)gsInterfaceLevel ) && ITEMPOOL_VISIBLE( pItemPool ) ) ||
+			fOverSearchableStash )
 		{
 			// Are we already in...
 			if ( fOverItems )
@@ -7067,9 +7083,11 @@ INT8 UIHandleInteractiveTilesAndItemsOnTerrain( SOLDIERTYPE *pSoldier, INT32 usM
 	{
 		sActionGridNo = sIntTileGridNo;
 	}
-	else
+	else if ( !fItemsOnlyIfOnIntTiles )
 	{
-		// travnik: a multi-tile stash prop may keep its pool on another object tile.
+		// travnik: only in hand mode. A multi-tile stash prop may keep its pool
+		// travnik: on another object tile. Do not remap in move mode: it would
+		// travnik: corrupt the displayed path and AP cost.
 		INT32 lootGridNo = NOWHERE;
 		if (ContainerLoot::FindObjectStashLootGrid(sActionGridNo, pSoldier->pathing.bLevel, &lootGridNo))
 			sActionGridNo = lootGridNo;
@@ -7078,17 +7096,8 @@ INT8 UIHandleInteractiveTilesAndItemsOnTerrain( SOLDIERTYPE *pSoldier, INT32 usM
 	// Check if we are over an item pool
 	if ( GetItemPool( sActionGridNo, &pItemPool, pSoldier->pathing.bLevel ) )
 	{
-		// travnik: generated stash loot must stay searchable even before the
-		// travnik: object tile receives MAPELEMENT_REVEALED from fog of war.
-		const BOOLEAN generatedLoot =
-			ContainerLoot::HasGeneratedLootAtGrid(sActionGridNo, pSoldier->pathing.bLevel);
-
 		// If we want only on int tiles, and we have no int tiles.. ignore items!
-		// travnik: object-layer stash props have no interactive structure, so allow
-		// travnik: their pool to drive the search hand as well.
-		if ( fItemsOnlyIfOnIntTiles && pIntTile == NULL &&
-			!ContainerLoot::IsObjectStashGrid(sActionGridNo) &&
-			!generatedLoot )
+		if ( fItemsOnlyIfOnIntTiles && pIntTile == NULL )
 		{
 
 		}
@@ -7109,10 +7118,16 @@ INT8 UIHandleInteractiveTilesAndItemsOnTerrain( SOLDIERTYPE *pSoldier, INT32 usM
 		{
 			fPoolContainsHiddenItems = DoesItemPoolContainAnyHiddenItems( pItemPool );
 
-			// Adjust this if we have not visited this gridno yet...
-			if ( fPoolContainsHiddenItems && !generatedLoot )
+			// travnik: hidden items are only searchable from a revealed tile and
+			// travnik: never inside an unexplored room. A multi-tile stash may keep
+			// travnik: its pool on a tile that is not the one under the cursor, so
+			// travnik: accept reveal on either the pool grid or the mouse grid.
+			if ( fPoolContainsHiddenItems )
 			{
-				if ( !( gpWorldLevelData[ sActionGridNo ].usFlags & MAPELEMENT_REVEALED ) )
+				const BOOLEAN revealed =
+					( ( gpWorldLevelData[ sActionGridNo ].usFlags & MAPELEMENT_REVEALED ) != 0 ) ||
+					( ( gpWorldLevelData[ usMapPos ].usFlags & MAPELEMENT_REVEALED ) != 0 );
+				if ( !revealed || InAHiddenRoom( sActionGridNo ) )
 				{
 					fPoolContainsHiddenItems = FALSE;
 				}

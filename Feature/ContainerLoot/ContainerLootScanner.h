@@ -16,7 +16,11 @@ public:
 	static void CollectSites(ContainerLootData::Context& ctx);
 
 	// travnik: true when the tile contains a stash prop from the object layer.
-	static BOOLEAN HasStashObjectAtGrid(INT32 gridNo);
+	static BOOLEAN HasStashObjectAtGrid(INT32 gridNo, UINT8 ubLevel);
+
+	// travnik: anchor (minimum gridNo) of the connected stash-prop component that
+	// travnik: contains gridNo. Returns gridNo itself when it is not a stash tile.
+	static INT32 FindStashAnchor(INT32 gridNo, UINT8 ubLevel);
 
 	// travnik: debug-проход по всем картам для каталога tileset + usIndex.
 	static void ScanAllMaps();

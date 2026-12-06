@@ -33,10 +33,24 @@ namespace
 	const char* const CONTAINER_LOOT_LOG_FILE = "ContainerLoot_debug.log";
 
 	// travnik: keep the debug log open so Trace() does not reopen it per line.
+	// travnik: opened lazily, so it never touches the disk while AUDIT_LOG is off.
 	std::ofstream& TraceLog()
 	{
-		static std::ofstream log(CONTAINER_LOOT_LOG_FILE, std::ios::out | std::ios::app);
+		static std::ofstream log;
+		if (!log.is_open())
+			log.open(CONTAINER_LOOT_LOG_FILE, std::ios::out | std::ios::app);
 		return log;
+	}
+
+	// travnik: flush and release the log handle (used when AUDIT_LOG turns off).
+	void CloseTraceLog()
+	{
+		std::ofstream& log = TraceLog();
+		if (log.is_open())
+		{
+			log.flush();
+			log.close();
+		}
 	}
 
 	// travnik: stable per-campaign seed; persisted through GENERAL_SAVE_INFO::uiSeedNumber.
@@ -68,7 +82,11 @@ void ContainerLoot::Trace(const char* message)
 void ContainerLoot::FlushTrace()
 {
 	if (!gGameExternalOptions.fContainerLootAuditLog)
+	{
+		// travnik: AUDIT_LOG may have been turned off; release the handle.
+		CloseTraceLog();
 		return;
+	}
 
 	std::ofstream& log = TraceLog();
 	if (log)
@@ -371,13 +389,30 @@ BOOLEAN ContainerLoot::OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, 
 #endif
 }
 
-BOOLEAN ContainerLoot::IsObjectStashGrid(INT32 sGridNo)
+BOOLEAN ContainerLoot::IsObjectStashGrid(INT32 sGridNo, UINT8 ubLevel)
 {
-	return ContainerLootScanner::HasStashObjectAtGrid(sGridNo);
+#if !CONTAINER_LOOT_ENABLED
+	(void)sGridNo;
+	(void)ubLevel;
+	return FALSE;
+#else
+	if (!gGameExternalOptions.fEnableContainerLoot)
+		return FALSE;
+
+	return ContainerLootScanner::HasStashObjectAtGrid(sGridNo, ubLevel);
+#endif
 }
 
 BOOLEAN ContainerLoot::HasGeneratedLootAtGrid(INT32 sGridNo, UINT8 ubLevel)
 {
+#if !CONTAINER_LOOT_ENABLED
+	(void)sGridNo;
+	(void)ubLevel;
+	return FALSE;
+#else
+	if (!gGameExternalOptions.fEnableContainerLoot)
+		return FALSE;
+
 	ITEM_POOL* pItemPool = NULL;
 	if (!GetItemPool(sGridNo, &pItemPool, ubLevel))
 		return FALSE;
@@ -392,45 +427,38 @@ BOOLEAN ContainerLoot::HasGeneratedLootAtGrid(INT32 sGridNo, UINT8 ubLevel)
 	}
 
 	return FALSE;
+#endif
 }
 
 BOOLEAN ContainerLoot::FindObjectStashLootGrid(INT32 sGridNo, UINT8 ubLevel, INT32* pLootGridNo)
 {
-	if (pLootGridNo == NULL || !IsObjectStashGrid(sGridNo))
+#if !CONTAINER_LOOT_ENABLED
+	(void)sGridNo;
+	(void)ubLevel;
+	(void)pLootGridNo;
+	return FALSE;
+#else
+	if (pLootGridNo == NULL || !gGameExternalOptions.fEnableContainerLoot)
 		return FALSE;
 
+	if (sGridNo < 0 || sGridNo >= WORLD_MAX)
+		return FALSE;
+
+	// travnik: cheap check first — the hovered tile may already hold the loot.
 	if (HasGeneratedLootAtGrid(sGridNo, ubLevel))
 	{
 		*pLootGridNo = sGridNo;
 		return TRUE;
 	}
 
-	const INT32 x = sGridNo % WORLD_COLS;
-	const INT32 y = sGridNo / WORLD_COLS;
+	// travnik: otherwise the loot lives on the anchor tile of the multi-tile
+	// travnik: stash component, so resolve that anchor instead of scanning 3x3
+	// travnik: tiles (which could bind unrelated neighbouring props).
+	const INT32 anchor = ContainerLootScanner::FindStashAnchor(sGridNo, ubLevel);
+	if (anchor == sGridNo || !HasGeneratedLootAtGrid(anchor, ubLevel))
+		return FALSE;
 
-	for (INT32 dy = -1; dy <= 1; ++dy)
-	{
-		for (INT32 dx = -1; dx <= 1; ++dx)
-		{
-			if (dx == 0 && dy == 0)
-				continue;
-
-			const INT32 nx = x + dx;
-			const INT32 ny = y + dy;
-			if (nx < 0 || nx >= WORLD_COLS || ny < 0 || ny >= WORLD_ROWS)
-				continue;
-
-			const INT32 neighbour = ny * WORLD_COLS + nx;
-			if (!IsObjectStashGrid(neighbour))
-				continue;
-
-			if (HasGeneratedLootAtGrid(neighbour, ubLevel))
-			{
-				*pLootGridNo = neighbour;
-				return TRUE;
-			}
-		}
-	}
-
-	return FALSE;
+	*pLootGridNo = anchor;
+	return TRUE;
+#endif
 }

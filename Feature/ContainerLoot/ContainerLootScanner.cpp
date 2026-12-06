@@ -83,9 +83,9 @@ void ContainerLootScanner::DumpSectorAudit(INT16 sSectorX, INT16 sSectorY, INT8 
 	if (!gGameExternalOptions.fContainerLootAuditLog)
 		return;
 
-	CHAR8 sectorKey[16];
-	CONTAINER_LOOT_TRACE_FORMAT(sectorKey, "%c%d", (CHAR8)(sSectorY + 'A' - 1), sSectorX);
-	(void)bSectorZ;
+	CHAR8 sectorKey[24];
+	// travnik: include the z-level so the same x/y on different levels is distinct.
+	CONTAINER_LOOT_TRACE_FORMAT(sectorKey, "%c%d.%d", (CHAR8)(sSectorY + 'A' - 1), sSectorX, (INT32)bSectorZ);
 
 	INT32 scanned = 0;
 	INT32 openable = 0;
@@ -94,8 +94,16 @@ void ContainerLootScanner::DumpSectorAudit(INT16 sSectorX, INT16 sSectorY, INT8 
 	INT32 generic = 0;
 	INT32 pools = 0;
 
+	// travnik: only the first writer writes the header; appends must not repeat it.
+	BOOLEAN writeHeader = TRUE;
+	{
+		std::ifstream existing("ContainerLoot_audit.csv");
+		if (existing.good() && existing.peek() != std::ifstream::traits_type::eof())
+			writeHeader = FALSE;
+	}
+
 	std::ofstream csv("ContainerLoot_audit.csv", std::ios::out | std::ios::app);
-	if (csv)
+	if (csv && writeHeader)
 	{
 		csv << "sector,gridNo,layer,tileset,usIndex,flags,height,"
 			<< "openable,vehicle,tree,generic,multi,itemOnTop,hasPool,image\n";
@@ -250,27 +258,22 @@ namespace
 		if (IsLootTilePassable(gridNo))
 			return TRUE;
 
+		// travnik: match pickup adjacency (FindAdjacentGridEx uses 4 cardinal
+		// travnik: directions), otherwise a stash could spawn where it cannot be
+		// travnik: searched and would return NO_PATH.
 		const INT32 col = gridNo % WORLD_COLS;
 		const INT32 row = gridNo / WORLD_COLS;
+		const INT32 offsets[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
 
-		for (INT32 dy = -1; dy <= 1; ++dy)
+		for (int i = 0; i < 4; ++i)
 		{
-			const INT32 y = row + dy;
-			if (y < 0 || y >= WORLD_ROWS)
+			const INT32 x = col + offsets[i][0];
+			const INT32 y = row + offsets[i][1];
+			if (x < 0 || x >= WORLD_COLS || y < 0 || y >= WORLD_ROWS)
 				continue;
 
-			for (INT32 dx = -1; dx <= 1; ++dx)
-			{
-				if (dx == 0 && dy == 0)
-					continue;
-
-				const INT32 x = col + dx;
-				if (x < 0 || x >= WORLD_COLS)
-					continue;
-
-				if (IsLootTilePassable(y * WORLD_COLS + x))
-					return TRUE;
-			}
+			if (IsLootTilePassable(y * WORLD_COLS + x))
+				return TRUE;
 		}
 
 		return FALSE;
@@ -349,6 +352,80 @@ namespace
 
 	// travnik: object-layer stashes use the same hidden-placement rules as props.
 	BOOLEAN IsStashObjectImage(const std::string& image);
+
+	// travnik: returns the first stash-prop node on the given level's object layer.
+	// ubLevel 1 reads the on-roof object layer, matching GetItemPool().
+	BOOLEAN GetStashObjectNode(INT32 gridNo, UINT8 ubLevel, UINT16* pUsIndex, std::string* pImage)
+	{
+		if (gridNo < 0 || gridNo >= WORLD_MAX)
+			return FALSE;
+
+		LEVELNODE* head = (ubLevel == 0) ? gpWorldLevelData[gridNo].pObjectHead
+			: gpWorldLevelData[gridNo].pOnRoofHead;
+		for (LEVELNODE* n = head; n; n = n->pNext)
+		{
+			if (!n->usIndex || (n->uiFlags & LEVELNODE_ITEM))
+				continue;
+
+			const std::string image = GetTileImageName(n->usIndex);
+			if (IsStashObjectImage(image))
+			{
+				if (pUsIndex)
+					*pUsIndex = n->usIndex;
+				if (pImage)
+					*pImage = image;
+				return TRUE;
+			}
+		}
+
+		return FALSE;
+	}
+
+	// travnik: a multi-tile stash prop (for example a 2x2 dump) occupies several
+	// object tiles. Use the minimum gridNo of the connected same-image component
+	// as the single anchor so it produces exactly one loot site.
+	INT32 FindStashComponentAnchor(INT32 gridNo, UINT8 ubLevel, const std::string& image)
+	{
+		std::set<INT32> seen;
+		std::vector<INT32> stack;
+		seen.insert(gridNo);
+		stack.push_back(gridNo);
+		INT32 anchor = gridNo;
+
+		while (!stack.empty())
+		{
+			const INT32 current = stack.back();
+			stack.pop_back();
+			if (current < anchor)
+				anchor = current;
+
+			const INT32 col = current % WORLD_COLS;
+			const INT32 row = current / WORLD_COLS;
+			const INT32 offsets[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+			for (int i = 0; i < 4; ++i)
+			{
+				const INT32 nc = col + offsets[i][0];
+				const INT32 nr = row + offsets[i][1];
+				if (nc < 0 || nc >= WORLD_COLS || nr < 0 || nr >= WORLD_ROWS)
+					continue;
+
+				const INT32 neighbour = nr * WORLD_COLS + nc;
+				if (seen.find(neighbour) != seen.end())
+					continue;
+
+				std::string neighbourImage;
+				if (!GetStashObjectNode(neighbour, ubLevel, NULL, &neighbourImage))
+					continue;
+				if (neighbourImage != image)
+					continue;
+
+				seen.insert(neighbour);
+				stack.push_back(neighbour);
+			}
+		}
+
+		return anchor;
+	}
 
 	BOOLEAN IsHiddenContainerTile(UINT8 tileset, UINT16 usIndex)
 	{
@@ -432,19 +509,20 @@ namespace
 		return hash & 0x7FFFFFFFu;
 	}
 
-	void TryAddSite(ContainerLootData::Context& ctx, const ContainerLootData::Site& candidate)
+	BOOLEAN TryAddSite(ContainerLootData::Context& ctx, const ContainerLootData::Site& candidate)
 	{
 		// travnik: two structures on the same tile must not create two loot sites.
 		for (std::vector<ContainerLootData::Site>::const_iterator it = ctx.sites.begin();
 			it != ctx.sites.end(); ++it)
 		{
 			if (it->gridNo == candidate.gridNo)
-				return;
+				return FALSE;
 		}
 
 		ContainerLootData::Site site = candidate;
 		site.site = (INT32)ctx.sites.size() + 1;
 		ctx.sites.push_back(site);
+		return TRUE;
 	}
 }
 
@@ -526,6 +604,16 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 			const ContainerLootData::LootProfile* profile =
 				ContainerLootXml::FindProfileForSector(ctx.profiles, tileset, usIndex, site.subtype, site.frame,
 					profileKind, ctx.sectorType, ctx.sectorTags);
+
+			// travnik: a hidden stash tile may also carry STRUCTURE_OPENABLE
+			// travnik: (for example alcohol_cache). Its profile is declared as
+			// travnik: kind="prop", so retry the match as a prop before giving up.
+			if (profile == NULL && isHiddenContainer && profileKind != ContainerLootData::KIND_PROP)
+			{
+				profile = ContainerLootXml::FindProfileForSector(ctx.profiles, tileset, usIndex, site.subtype,
+					site.frame, ContainerLootData::KIND_PROP, ctx.sectorType, ctx.sectorTags);
+			}
+
 			if (profile == NULL)
 				continue;
 
@@ -646,13 +734,24 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 
 		// travnik: some map props (for example dump/rubble piles) live in the
 		// object layer and have no STRUCTURE record. Treat stash images as hidden props.
-		for (LEVELNODE* n = gpWorldLevelData[gridNo].pObjectHead; n; n = n->pNext)
+		UINT16 stashUsIndex = 0;
+		std::string stashImage;
+		if (GetStashObjectNode(gridNo, 0, &stashUsIndex, &stashImage))
 		{
-			if (!n->usIndex || (n->uiFlags & LEVELNODE_ITEM))
+			// travnik: multi-tile props form one connected component; only its
+			// anchor (minimum gridNo) becomes a site, so 2x2 dumps count once.
+			if (FindStashComponentAnchor(gridNo, 0, stashImage) != gridNo)
+			{
+				continue;
+			}
+
+			// travnik: never touch special containers (Omerta, Bobby Ray, airport).
+			if (IsSpecialContainerGrid(ctx.sectorX, ctx.sectorY, ctx.sectorZ, gridNo))
 				continue;
 
-			const std::string image = GetTileImageName(n->usIndex);
-			if (!IsStashObjectImage(image))
+			// travnik: a structure on the same tile would redirect the spawned
+			// item into that structure's base pool; skip such tiles.
+			if (gpWorldLevelData[gridNo].pStructureHead != NULL)
 				continue;
 
 			if (!HasAccessibleTile(gridNo))
@@ -671,14 +770,14 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 			ContainerLootData::Site site;
 			site.gridNo = gridNo;
 			site.lootGridNo = gridNo;
-			site.usIndex = n->usIndex;
+			site.usIndex = stashUsIndex;
 			site.tileset = (UINT8)giCurrentTilesetID;
 			site.layer = ContainerLootData::LAYER_OBJECT;
 			site.height = (UINT8)gpWorldLevelData[gridNo].ubHeight;
-			site.subtype = image;
+			site.subtype = stashImage;
 			if (site.subtype.empty())
 				site.subtype = "unknown";
-			site.frame = (n->usIndex < gTileDatabaseSize) ? gTileDatabase[n->usIndex].usRegionIndex : 0;
+			site.frame = (stashUsIndex < gTileDatabaseSize) ? gTileDatabase[stashUsIndex].usRegionIndex : 0;
 
 			const ContainerLootData::LootProfile* profile =
 				ContainerLootXml::FindProfileForSector(ctx.profiles, site.tileset, site.usIndex,
@@ -694,8 +793,9 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 				site.gridNo, site.profile, ContainerLoot::GetCampaignSeed());
 			site.kind = ContainerLootData::KIND_PROP;
 			site.canHide = TRUE;
-			++objectStashes;
-			TryAddSite(ctx, site);
+			// travnik: only count a stash when it actually became a site.
+			if (TryAddSite(ctx, site))
+				++objectStashes;
 		}
 	}
 
@@ -706,21 +806,19 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 	ContainerLoot::Trace(message);
 }
 
-BOOLEAN ContainerLootScanner::HasStashObjectAtGrid(INT32 gridNo)
+BOOLEAN ContainerLootScanner::HasStashObjectAtGrid(INT32 gridNo, UINT8 ubLevel)
 {
-	if (gridNo < 0 || gridNo >= WORLD_MAX)
-		return FALSE;
+	UINT16 usIndex = 0;
+	return GetStashObjectNode(gridNo, ubLevel, &usIndex, NULL);
+}
 
-	for (LEVELNODE* n = gpWorldLevelData[gridNo].pObjectHead; n; n = n->pNext)
-	{
-		if (!n->usIndex || (n->uiFlags & LEVELNODE_ITEM))
-			continue;
+INT32 ContainerLootScanner::FindStashAnchor(INT32 gridNo, UINT8 ubLevel)
+{
+	std::string image;
+	if (!GetStashObjectNode(gridNo, ubLevel, NULL, &image))
+		return gridNo;
 
-		if (IsStashObjectImage(GetTileImageName(n->usIndex)))
-			return TRUE;
-	}
-
-	return FALSE;
+	return FindStashComponentAnchor(gridNo, ubLevel, image);
 }
 namespace
 {
@@ -783,7 +881,9 @@ namespace
 			image == "burnt2" || image == "burnt3" || image == "deb_02" ||
 			image == "h-debri1" || image == "hos_deb1" || image == "hos_deb2" ||
 			image == "hos_deb3" || image == "litter" || image == "lawless" ||
-			image == "lawless2" || image == "lawless3" || image == "lawless4";
+			image == "lawless2" || image == "lawless3" || image == "lawless4" ||
+			// travnik: gas cooker / look box may also appear on the object layer.
+			image == "furn_6" || image == "furn_mix";
 	}
 
 	void AppendLayer(CatalogEntry& entry, const char* layer)

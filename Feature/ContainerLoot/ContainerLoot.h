@@ -31,7 +31,7 @@ public:
 
 	// travnik: object-layer stash props have no STRUCTURE record, so the UI needs
 	// travnik: an explicit check to show the search hand over their loot pool.
-	static BOOLEAN IsObjectStashGrid(INT32 sGridNo);
+	static BOOLEAN IsObjectStashGrid(INT32 sGridNo, UINT8 ubLevel);
 
 	// travnik: generated container loot may live on a prop/structure that is not
 	// travnik: an interactive tile. The UI can still expose the search hand when

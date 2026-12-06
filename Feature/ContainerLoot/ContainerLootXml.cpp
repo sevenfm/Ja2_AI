@@ -513,6 +513,7 @@ namespace
 		item.maxAmount = ToUInt32(GetAttr(atts, "max"), 1);
 		item.minStatus = ToUInt8(GetAttr(atts, "statusMin"), 100);
 		item.maxStatus = ToUInt8(GetAttr(atts, "statusMax"), 100);
+		item.hasStatusRange = (GetAttr(atts, "statusMin") != NULL || GetAttr(atts, "statusMax") != NULL) ? TRUE : FALSE;
 		item.isMoney = ToBool(GetAttr(atts, "money"), FALSE);
 		item.sectorTypes = SplitList(GetAttr(atts, "sectorTypes"));
 		item.minTier = ToClampedInt(GetAttr(atts, "minTier"), 0, 0, ContainerLootData::MAX_LOOT_TIER);
@@ -553,6 +554,7 @@ namespace
 		item.maxAmount = ToUInt32(GetAttr(atts, "max"), 1);
 		item.minStatus = ToUInt8(GetAttr(atts, "statusMin"), 100);
 		item.maxStatus = ToUInt8(GetAttr(atts, "statusMax"), 100);
+		item.hasStatusRange = (GetAttr(atts, "statusMin") != NULL || GetAttr(atts, "statusMax") != NULL) ? TRUE : FALSE;
 		item.sectorTypes = SplitList(GetAttr(atts, "sectorTypes"));
 		item.minTier = ToClampedInt(GetAttr(atts, "minTier"), 0, 0, ContainerLootData::MAX_LOOT_TIER);
 		item.maxTier = ToClampedInt(GetAttr(atts, "maxTier"), ContainerLootData::MAX_LOOT_TIER,
@@ -737,6 +739,7 @@ namespace
 			item.maxAmount = ToUInt32(GetAttr(atts, "max"), 1);
 			item.minStatus = ToUInt8(GetAttr(atts, "statusMin"), 100);
 			item.maxStatus = ToUInt8(GetAttr(atts, "statusMax"), 100);
+			item.hasStatusRange = (GetAttr(atts, "statusMin") != NULL || GetAttr(atts, "statusMax") != NULL) ? TRUE : FALSE;
 			item.sectorTypes = SplitList(GetAttr(atts, "sectorTypes"));
 			item.minTier = ToClampedInt(GetAttr(atts, "minTier"), 0, 0, ContainerLootData::MAX_LOOT_TIER);
 			item.maxTier = ToClampedInt(GetAttr(atts, "maxTier"), ContainerLootData::MAX_LOOT_TIER,

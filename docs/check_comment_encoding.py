@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check comment encoding and readability in JA2 source files.
 
-Rules (see docs/CODING_GUIDELINES.md, section 6):
+Rules (see docs/CODING_GUIDELINES.md, section 4 "Mandatory Documentation of Legacy Edits"
+and AGENTS.md rule 8):
   - Source files should be valid UTF-8. A UTF-8 BOM is allowed but not required.
   - Legacy files that were never UTF-8 (for example TileEngine/overhead map.cpp
     is cp1252) keep their original single-byte encoding and are accepted.

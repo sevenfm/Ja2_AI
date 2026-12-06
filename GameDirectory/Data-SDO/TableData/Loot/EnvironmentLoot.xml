@@ -522,7 +522,7 @@
 			<ITEM id="1709" weight="40" min="1" max="1" statusMin="100" statusMax="100" minTier="3" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="double_wooden_crate_town" name="Wooden Crate (copy)" priority="30" maxSites="0" coolnessBonus="2" sectorTypes="farm,town">
+	<LOOT_PROFILE id="double_wooden_crate_town" name="Double Wooden Crate" priority="30" maxSites="0" coolnessBonus="2" sectorTypes="farm,town">
 		<TILES>
 			<TILE image="drum_02" frame="0" kind="prop" />
 		</TILES>
@@ -568,7 +568,7 @@
 			<ITEM id="141" weight="50" min="1" max="1" statusMin="90" statusMax="100" minTier="2" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="double_wooden_crate_town_military" name="Double Wooden Crate military " priority="30" maxSites="0" coolnessBonus="4" sectorTypes="military,sam,lawless">
+	<LOOT_PROFILE id="double_wooden_crate_town_military" name="Double Wooden Crate military" priority="30" maxSites="0" coolnessBonus="4" sectorTypes="military,sam,lawless">
 		<TILES>
 			<TILE image="drum_02" frame="0" kind="prop" />
 		</TILES>

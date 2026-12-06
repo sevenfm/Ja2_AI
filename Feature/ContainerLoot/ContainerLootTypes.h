@@ -52,7 +52,7 @@ namespace ContainerLootData
 	{
 		LootItemDef()
 			: enabled(TRUE), item(0), weight(1), minAmount(1), maxAmount(1),
-			  minStatus(100), maxStatus(100), isMoney(FALSE),
+			  minStatus(100), maxStatus(100), hasStatusRange(FALSE), isMoney(FALSE),
 			  randomItemClass(0), isRandomItem(FALSE),
 			  minTier(0), maxTier(MAX_LOOT_TIER)
 		{
@@ -65,6 +65,7 @@ namespace ContainerLootData
 		UINT32	maxAmount;
 		UINT8	minStatus;
 		UINT8	maxStatus;
+		BOOLEAN	hasStatusRange;	// travnik: true when statusMin/statusMax were set explicitly in XML.
 		BOOLEAN	isMoney;
 		UINT16	randomItemClass;	// travnik: ссылка на RandomItem.xml
 		BOOLEAN	isRandomItem;		// travnik: запись RANDOM_ITEM
