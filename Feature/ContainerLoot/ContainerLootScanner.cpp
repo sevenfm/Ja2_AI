@@ -5,6 +5,7 @@
 #include <map>
 #include <set>
 #include <vector>
+#include <algorithm>
 #include <windows.h>
 
 #include "Feature/ContainerLoot/ContainerLootScanner.h"
@@ -28,127 +29,6 @@
 #include "debug.h"
 
 extern CPostalService gPostalService;
-
-// travnik: аудит пишет CSV только при CONTAINER_LOOT_AUDIT_ENABLED.
-// По умолчанию блок вырезан в обеих сборках, чтобы не создавать файлы в игре.
-#if CONTAINER_LOOT_AUDIT_ENABLED
-
-// travnik: одна строка каталога структур/объектов для последующего маппинга
-// tileset + usIndex -> kind/subtype в Lua.
-namespace
-{
-void DumpStructureLine(
-	std::ofstream& csv,
-	const char* sectorKey,
-	INT32 gridNo,
-	const char* layer,
-	UINT16 usIndex,
-	UINT32 flags,
-	INT8 height,
-	BOOLEAN hasPool)
-{
-	// travnik: имя STI-файла помогает отличать шкафы/кассы/бочки/растения
-	// без угадывания по диапазонам usIndex.
-	const char* image = "";
-	if (usIndex < gTileDatabaseSize)
-	{
-		HVOBJECT hTileSurface = gTileDatabase[usIndex].hTileSurface;
-		if (hTileSurface)
-		{
-			image = hTileSurface->ImageFile;
-		}
-	}
-
-	csv << sectorKey << ","
-		<< gridNo << ","
-		<< layer << ","
-		<< giCurrentTilesetID << ","
-		<< usIndex << ","
-		<< flags << ","
-		<< (INT32)height << ","
-		<< ((flags & STRUCTURE_OPENABLE) ? 1 : 0) << ","
-		<< ((flags & STRUCTURE_VEHICLE) ? 1 : 0) << ","
-		<< ((flags & STRUCTURE_TREE) ? 1 : 0) << ","
-		<< ((flags & STRUCTURE_GENERIC) ? 1 : 0) << ","
-		<< ((flags & STRUCTURE_MULTI) ? 1 : 0) << ","
-		<< ((flags & STRUCTURE_HASITEMONTOP) ? 1 : 0) << ","
-		<< (hasPool ? 1 : 0) << ","
-		<< image
-		<< "\n";
-}
-}
-
-void ContainerLootScanner::DumpSectorAudit(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
-{
-	CHAR8 sectorKey[16];
-	CONTAINER_LOOT_TRACE_FORMAT(sectorKey, "%c%d", (CHAR8)(sSectorY + 'A' - 1), sSectorX);
-	(void)bSectorZ;
-
-	INT32 scanned = 0;
-	INT32 openable = 0;
-	INT32 vehicles = 0;
-	INT32 trees = 0;
-	INT32 generic = 0;
-	INT32 pools = 0;
-
-	std::ofstream csv("ContainerLoot_audit.csv", std::ios::out | std::ios::app);
-	if (csv)
-	{
-		csv << "sector,gridNo,layer,tileset,usIndex,flags,height,"
-			<< "openable,vehicle,tree,generic,multi,itemOnTop,hasPool,image\n";
-	}
-
-	for (INT32 gridNo = 0; gridNo < WORLD_MAX; ++gridNo)
-	{
-		for (STRUCTURE* s = gpWorldLevelData[gridNo].pStructureHead; s; s = s->pNext)
-		{
-			if (!(s->fFlags & STRUCTURE_BASE_TILE))
-				continue;
-
-			if (s->sGridNo < 0 || s->sGridNo >= WORLD_MAX)
-				continue;
-
-			LEVELNODE* pNode = FindLevelNodeBasedOnStructure(s->sGridNo, s);
-			if (!pNode)
-				continue;
-
-			const UINT16 usIndex = pNode->usIndex;
-			const UINT32 flags = s->fFlags;
-			const INT8 height = (INT8)StructureHeight(s);
-
-			ITEM_POOL* pPool = NULL;
-			const BOOLEAN hasPool = GetItemPoolFromGround(s->sGridNo, &pPool);
-
-			++scanned;
-			if (flags & STRUCTURE_OPENABLE) ++openable;
-			if (flags & STRUCTURE_VEHICLE) ++vehicles;
-			if (flags & STRUCTURE_TREE) ++trees;
-			if (flags & STRUCTURE_GENERIC) ++generic;
-			if (hasPool) ++pools;
-
-			DumpStructureLine(csv, sectorKey, s->sGridNo, "struct", usIndex, flags, height, hasPool);
-		}
-	}
-
-	if (csv)
-		csv.close();
-
-	CHAR8 message[192];
-	CONTAINER_LOOT_TRACE_FORMAT(message, "DumpSectorAudit: %s scanned=%d openable=%d vehicles=%d trees=%d generic=%d pools=%d",
-		sectorKey, scanned, openable, vehicles, trees, generic, pools);
-	ContainerLoot::Trace(message);
-}
-
-#else
-
-void ContainerLootScanner::DumpSectorAudit(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
-{
-	(void)sSectorX;
-	(void)sSectorY;
-	(void)bSectorZ;
-}
-
-#endif
 
 namespace
 {
@@ -181,6 +61,19 @@ namespace
 		return (flags & (STRUCTURE_ANYDOOR | STRUCTURE_ANYFENCE | STRUCTURE_WALLNWINDOW |
 			STRUCTURE_SLIDINGDOOR | STRUCTURE_SWITCH | STRUCTURE_CAVEWALL |
 			STRUCTURE_WALL | STRUCTURE_ROOF | STRUCTURE_PERSON | STRUCTURE_CORPSE)) != 0;
+	}
+
+	// travnik: cap for a single multi-tile stash component. Large litter/rubble
+	// travnik: fields must not be treated as one container, otherwise a hand click
+	// travnik: on one edge could redirect to loot on the far side of the field.
+	const INT32 MAX_STASH_COMPONENT_TILES = 16;
+
+	// travnik: true when a wall/fence blocks the 4-way step into `neighbour` taken
+	// travnik: in direction `dir`. The engine stores the cost of entering the tile
+	// travnik: while moving in `dir` (see FindAdjacentGridEx in Overhead.cpp).
+	BOOLEAN IsMoveBlocked(INT32 neighbour, UINT8 dir)
+	{
+		return (gubWorldMovementCosts[neighbour][dir][0] >= TRAVELCOST_BLOCKED) ? TRUE : FALSE;
 	}
 
 	// travnik: gridNo is local to the current sector, so special item-pool
@@ -253,32 +146,59 @@ namespace
 		return TRUE;
 	}
 
+	// travnik: mirrors the structure check in InternalAddItemToPool: only a
+	// ground-level blocking structure (not roofs, persons or corpses) redirects a
+	// spawned item into its base pool. Used to decide whether an object-layer
+	// stash tile is safe to spawn on.
+	BOOLEAN HasGroundBlockingStructure(INT32 gridNo)
+	{
+		if (gridNo < 0 || gridNo >= WORLD_MAX)
+			return FALSE;
+
+		STRUCTURE* pStructure = FindStructure(gridNo, STRUCTURE_BLOCKSMOVES);
+		while (pStructure)
+		{
+			if (!(pStructure->fFlags & (STRUCTURE_PERSON | STRUCTURE_CORPSE)) &&
+				pStructure->sCubeOffset == STRUCTURE_ON_GROUND)
+			{
+				return TRUE;
+			}
+
+			pStructure = FindNextStructure(pStructure, STRUCTURE_BLOCKSMOVES);
+		}
+
+		return FALSE;
+	}
+
 	BOOLEAN HasAccessibleTile(INT32 gridNo)
 	{
 		if (IsLootTilePassable(gridNo))
 			return TRUE;
 
+		// travnik: match pickup adjacency (FindAdjacentGridEx uses 4 cardinal
+		// travnik: directions), otherwise a stash could spawn where it cannot be
+		// travnik: searched and would return NO_PATH.
 		const INT32 col = gridNo % WORLD_COLS;
 		const INT32 row = gridNo / WORLD_COLS;
+		const INT32 offsets[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+		const UINT8 dirs[4] = { NORTH, SOUTH, WEST, EAST };
 
-		for (INT32 dy = -1; dy <= 1; ++dy)
+		for (int i = 0; i < 4; ++i)
 		{
-			const INT32 y = row + dy;
-			if (y < 0 || y >= WORLD_ROWS)
+			const INT32 x = col + offsets[i][0];
+			const INT32 y = row + offsets[i][1];
+			if (x < 0 || x >= WORLD_COLS || y < 0 || y >= WORLD_ROWS)
 				continue;
 
-			for (INT32 dx = -1; dx <= 1; ++dx)
-			{
-				if (dx == 0 && dy == 0)
-					continue;
+			const INT32 neighbour = y * WORLD_COLS + x;
 
-				const INT32 x = col + dx;
-				if (x < 0 || x >= WORLD_COLS)
-					continue;
+			// travnik: reject a neighbour separated by a wall/fence (step in
+			// travnik: direction dirs[i] enters the neighbour tile).
+			if (IsMoveBlocked(neighbour, dirs[i]))
+				continue;
 
-				if (IsLootTilePassable(y * WORLD_COLS + x))
-					return TRUE;
-			}
+			if (IsLootTilePassable(neighbour))
+				return TRUE;
 		}
 
 		return FALSE;
@@ -353,6 +273,95 @@ namespace
 	BOOLEAN IsHiddenContainerImage(const std::string& image)
 	{
 		return image == "drum_01" || image == "drum_02";
+	}
+
+	// travnik: object-layer stashes use the same hidden-placement rules as props.
+	BOOLEAN IsStashObjectImage(const std::string& image);
+
+	// travnik: returns the first stash-prop node on the given level's object layer.
+	// ubLevel 1 reads the on-roof object layer, matching GetItemPool().
+	BOOLEAN GetStashObjectNode(INT32 gridNo, UINT8 ubLevel, UINT16* pUsIndex, std::string* pImage)
+	{
+		if (gridNo < 0 || gridNo >= WORLD_MAX)
+			return FALSE;
+
+		LEVELNODE* head = (ubLevel == 0) ? gpWorldLevelData[gridNo].pObjectHead
+			: gpWorldLevelData[gridNo].pOnRoofHead;
+		for (LEVELNODE* n = head; n; n = n->pNext)
+		{
+			if (!n->usIndex || (n->uiFlags & LEVELNODE_ITEM))
+				continue;
+
+			const std::string image = GetTileImageName(n->usIndex);
+			if (IsStashObjectImage(image))
+			{
+				if (pUsIndex)
+					*pUsIndex = n->usIndex;
+				if (pImage)
+					*pImage = image;
+				return TRUE;
+			}
+		}
+
+		return FALSE;
+	}
+
+	// travnik: a multi-tile stash prop (for example a 2x2 dump) occupies several
+	// object tiles. Collect all 4-connected tiles with the same STI image so the
+	// whole component is treated as one stash (ascending gridNo order).
+	void CollectStashComponent(INT32 gridNo, UINT8 ubLevel, const std::string& image,
+		std::vector<INT32>& out)
+	{
+		out.clear();
+
+		std::set<INT32> seen;
+		std::vector<INT32> stack;
+		seen.insert(gridNo);
+		stack.push_back(gridNo);
+		out.push_back(gridNo);
+
+		while (!stack.empty())
+		{
+			// travnik: stop growing once the cap is reached, so a huge litter or
+			// travnik: rubble field is not treated as one container.
+			if ((INT32)out.size() >= MAX_STASH_COMPONENT_TILES)
+				break;
+
+			const INT32 current = stack.back();
+			stack.pop_back();
+
+			const INT32 col = current % WORLD_COLS;
+			const INT32 row = current / WORLD_COLS;
+			const INT32 offsets[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+			const UINT8 dirs[4] = { NORTH, SOUTH, WEST, EAST };
+			for (int i = 0; i < 4; ++i)
+			{
+				const INT32 nc = col + offsets[i][0];
+				const INT32 nr = row + offsets[i][1];
+				if (nc < 0 || nc >= WORLD_COLS || nr < 0 || nr >= WORLD_ROWS)
+					continue;
+
+				const INT32 neighbour = nr * WORLD_COLS + nc;
+				if (seen.find(neighbour) != seen.end())
+					continue;
+
+				// travnik: never bind tiles across a wall/fence.
+				if (IsMoveBlocked(neighbour, dirs[i]))
+					continue;
+
+				std::string neighbourImage;
+				if (!GetStashObjectNode(neighbour, ubLevel, NULL, &neighbourImage))
+					continue;
+				if (neighbourImage != image)
+					continue;
+
+				seen.insert(neighbour);
+				stack.push_back(neighbour);
+				out.push_back(neighbour);
+			}
+		}
+
+		std::sort(out.begin(), out.end());
 	}
 
 	BOOLEAN IsHiddenContainerTile(UINT8 tileset, UINT16 usIndex)
@@ -437,19 +446,20 @@ namespace
 		return hash & 0x7FFFFFFFu;
 	}
 
-	void TryAddSite(ContainerLootData::Context& ctx, const ContainerLootData::Site& candidate)
+	BOOLEAN TryAddSite(ContainerLootData::Context& ctx, const ContainerLootData::Site& candidate)
 	{
 		// travnik: two structures on the same tile must not create two loot sites.
 		for (std::vector<ContainerLootData::Site>::const_iterator it = ctx.sites.begin();
 			it != ctx.sites.end(); ++it)
 		{
 			if (it->gridNo == candidate.gridNo)
-				return;
+				return FALSE;
 		}
 
 		ContainerLootData::Site site = candidate;
 		site.site = (INT32)ctx.sites.size() + 1;
 		ctx.sites.push_back(site);
+		return TRUE;
 	}
 }
 
@@ -466,6 +476,7 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 	INT32 hiddenNoAccessSkipped = 0;
 	INT32 nonEmptySkipped = 0;
 	INT32 openContainersSkipped = 0;
+	INT32 objectStashes = 0;
 
 	for (INT32 gridNo = 0; gridNo < WORLD_MAX; ++gridNo)
 	{
@@ -497,8 +508,6 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 			const UINT16 usIndex = pNode->usIndex;
 			const UINT8 tileset = (UINT8)giCurrentTilesetID;
 			const std::string image = GetTileImageName(usIndex);
-			const BOOLEAN isHiddenContainer = IsHiddenContainerImage(image) ||
-				IsHiddenContainerTile(tileset, usIndex);
 
 			// travnik: пустые контейнеры — безусловное правило, debug-обход отключён.
 			if (HasItemPoolForStructure(s))
@@ -530,10 +539,31 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 			const ContainerLootData::LootProfile* profile =
 				ContainerLootXml::FindProfileForSector(ctx.profiles, tileset, usIndex, site.subtype, site.frame,
 					profileKind, ctx.sectorType, ctx.sectorTags);
+
+			// travnik: a hidden stash tile may also carry STRUCTURE_OPENABLE
+			// travnik: (for example alcohol_cache). Its profile is declared as
+			// travnik: kind="prop", so retry the match as a prop. Accept the retry
+			// travnik: whenever that prop profile is hidden-only, so it works in any
+			// travnik: tileset without relying on the hardcoded hidden-tile list.
+			BOOLEAN isHiddenContainer = IsHiddenContainerImage(image) ||
+				IsHiddenContainerTile(tileset, usIndex);
+			if (profile == NULL && profileKind != ContainerLootData::KIND_PROP)
+			{
+				const ContainerLootData::LootProfile* propProfile =
+					ContainerLootXml::FindProfileForSector(ctx.profiles, tileset, usIndex, site.subtype,
+						site.frame, ContainerLootData::KIND_PROP, ctx.sectorType, ctx.sectorTags);
+				if (ProfileIsHiddenOnly(propProfile))
+				{
+					profile = propProfile;
+					isHiddenContainer = TRUE;
+				}
+			}
+
 			if (profile == NULL)
 				continue;
 
 			site.profile = profile->id;
+			site.profileName = profile->name;
 			site.priority = profile->priority;
 			site.maxSites = profile->maxSites;
 			site.randomKey = MakeSiteRandomKey(ctx.sectorX, ctx.sectorY, ctx.sectorZ,
@@ -567,9 +597,9 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 				++hiddenContainers;
 				if (hiddenContainers <= 20)
 				{
-					CHAR8 hiddenTrace[160];
-					CONTAINER_LOOT_TRACE_FORMAT(hiddenTrace, "CollectSites: hidden container tile=%d:%d subtype=%s profile=%s",
-						(INT32)site.tileset, (INT32)usIndex, site.subtype.c_str(), site.profile.c_str());
+					CHAR8 hiddenTrace[192];
+					CONTAINER_LOOT_TRACE_FORMAT(hiddenTrace, "CollectSites: hidden container tile=%d:%d subtype=%s profile=%s name=%s",
+						(INT32)site.tileset, (INT32)usIndex, site.subtype.c_str(), site.profile.c_str(), site.profileName.c_str());
 					ContainerLoot::Trace(hiddenTrace);
 				}
 				TryAddSite(ctx, site);
@@ -647,13 +677,122 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 				}
 			}
 		}
+
+		// travnik: some map props (for example dump/rubble piles) live in the
+		// object layer and have no STRUCTURE record. Treat stash images as hidden props.
+		UINT16 stashUsIndex = 0;
+		std::string stashImage;
+		if (GetStashObjectNode(gridNo, 0, &stashUsIndex, &stashImage))
+		{
+			// travnik: multi-tile props form one 4-connected same-image component.
+			// travnik: Process it once (at its smallest gridNo) and pick the first
+			// travnik: tile inside it that has a matching profile and is spawnable.
+			// travnik: This avoids dropping the whole object when the min-gridNo
+			// travnik: tile has a different frame or is blocked.
+			std::vector<INT32> component;
+			CollectStashComponent(gridNo, 0, stashImage, component);
+			if (component.empty() || component.front() != gridNo)
+			{
+				continue;
+			}
+
+			// travnik: a multi-tile prop is one container. If any tile of the
+			// travnik: component already holds a map-authored pool, skip the whole
+			// travnik: component, otherwise loot could be spawned on a neighbouring
+			// travnik: tile of the same object (mirrors HasItemPoolForStructure).
+			BOOLEAN componentHasPool = FALSE;
+			for (std::vector<INT32>::const_iterator it = component.begin(); it != component.end(); ++it)
+			{
+				ITEM_POOL* pComponentPool = NULL;
+				if (GetItemPoolFromGround(*it, &pComponentPool))
+				{
+					componentHasPool = TRUE;
+					break;
+				}
+			}
+			if (componentHasPool)
+			{
+				++nonEmptySkipped;
+				continue;
+			}
+
+			for (std::vector<INT32>::const_iterator it = component.begin(); it != component.end(); ++it)
+			{
+				const INT32 candidate = *it;
+
+				// travnik: never touch special containers (Omerta, Bobby Ray, airport).
+				if (IsSpecialContainerGrid(ctx.sectorX, ctx.sectorY, ctx.sectorZ, candidate))
+					continue;
+
+				// travnik: only a ground-level blocking structure would redirect the
+				// travnik: spawned item into its base pool. Roofs, standing NPCs and
+				// travnik: corpses must not disable an object-layer stash tile.
+				if (HasGroundBlockingStructure(candidate))
+					continue;
+
+				// travnik: object-layer props have no STRUCTURE_BLOCKSMOVES, so the
+				// travnik: engine will not look for an adjacent pickup tile. The stash
+				// travnik: tile itself must be passable, otherwise it returns NO_PATH.
+				if (!IsLootTilePassable(candidate))
+					continue;
+
+				UINT16 candidateUsIndex = 0;
+				if (!GetStashObjectNode(candidate, 0, &candidateUsIndex, NULL))
+					continue;
+
+				ContainerLootData::Site site;
+				site.gridNo = candidate;
+				site.lootGridNo = candidate;
+				site.usIndex = candidateUsIndex;
+				site.tileset = (UINT8)giCurrentTilesetID;
+				site.layer = ContainerLootData::LAYER_OBJECT;
+				site.height = (UINT8)gpWorldLevelData[candidate].ubHeight;
+				site.subtype = stashImage;
+				if (site.subtype.empty())
+					site.subtype = "unknown";
+				site.frame = (candidateUsIndex < gTileDatabaseSize) ? gTileDatabase[candidateUsIndex].usRegionIndex : 0;
+
+				const ContainerLootData::LootProfile* profile =
+					ContainerLootXml::FindProfileForSector(ctx.profiles, site.tileset, site.usIndex,
+						site.subtype, site.frame, ContainerLootData::KIND_PROP,
+						ctx.sectorType, ctx.sectorTags);
+				if (profile == NULL)
+					continue;
+
+				site.profile = profile->id;
+				site.profileName = profile->name;
+				site.priority = profile->priority;
+				site.maxSites = profile->maxSites;
+				site.randomKey = MakeSiteRandomKey(ctx.sectorX, ctx.sectorY, ctx.sectorZ,
+					site.gridNo, site.profile, ContainerLoot::GetCampaignSeed());
+				site.kind = ContainerLootData::KIND_PROP;
+				site.canHide = TRUE;
+				// travnik: only count a stash when it actually became a site.
+				if (TryAddSite(ctx, site))
+					++objectStashes;
+
+				// travnik: one site per connected component, regardless of tiles.
+				break;
+			}
+		}
 	}
 
-	CHAR8 message[320];
-	CONTAINER_LOOT_TRACE_FORMAT(message, "CollectSites: total=%d containers=%d vehicles=%d surfaces=%d nature=%d props=%d hidden=%d hiddenNoAccessSkipped=%d nonEmptySkipped=%d openSkipped=%d",
-		(INT32)ctx.sites.size(), containers, vehicles, surfaces, nature, props, hiddenContainers,
+	CHAR8 message[384];
+	CONTAINER_LOOT_TRACE_FORMAT(message, "CollectSites: total=%d containers=%d vehicles=%d surfaces=%d nature=%d props=%d objectStashes=%d hidden=%d hiddenNoAccessSkipped=%d nonEmptySkipped=%d openSkipped=%d",
+		(INT32)ctx.sites.size(), containers, vehicles, surfaces, nature, props, objectStashes, hiddenContainers,
 		hiddenNoAccessSkipped, nonEmptySkipped, openContainersSkipped);
 	ContainerLoot::Trace(message);
+}
+
+void ContainerLootScanner::CollectStashComponentGrids(INT32 gridNo, UINT8 ubLevel, std::vector<INT32>& out)
+{
+	out.clear();
+
+	std::string image;
+	if (!GetStashObjectNode(gridNo, ubLevel, NULL, &image))
+		return;
+
+	CollectStashComponent(gridNo, ubLevel, image, out);
 }
 namespace
 {
@@ -716,7 +855,9 @@ namespace
 			image == "burnt2" || image == "burnt3" || image == "deb_02" ||
 			image == "h-debri1" || image == "hos_deb1" || image == "hos_deb2" ||
 			image == "hos_deb3" || image == "litter" || image == "lawless" ||
-			image == "lawless2" || image == "lawless3" || image == "lawless4";
+			image == "lawless2" || image == "lawless3" || image == "lawless4" ||
+			// travnik: gas cooker / look box may also appear on the object layer.
+			image == "furn_6" || image == "furn_mix";
 	}
 
 	void AppendLayer(CatalogEntry& entry, const char* layer)

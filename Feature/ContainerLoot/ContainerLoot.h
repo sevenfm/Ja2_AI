@@ -29,6 +29,10 @@ public:
 	// может остаться в HIDDEN_IN_OBJECT.
 	static BOOLEAN OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, TAG_STRUCTURE* pStructure);
 
+	// travnik: a 2x2 stash prop can store its pool on a neighbouring object tile.
+	// travnik: Resolve the exact pool grid so hovering any part of the prop works.
+	static BOOLEAN FindObjectStashLootGrid(INT32 sGridNo, UINT8 ubLevel, INT32* pLootGridNo);
+
 	// travnik: сбрасывает process-wide состояние фичи при новой игре/загрузке.
 	static void Reset();
 

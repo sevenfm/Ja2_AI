@@ -52,7 +52,7 @@ namespace ContainerLootData
 	{
 		LootItemDef()
 			: enabled(TRUE), item(0), weight(1), minAmount(1), maxAmount(1),
-			  minStatus(100), maxStatus(100), isMoney(FALSE),
+			  minStatus(100), maxStatus(100), hasStatusRange(FALSE), isMoney(FALSE),
 			  randomItemClass(0), isRandomItem(FALSE),
 			  minTier(0), maxTier(MAX_LOOT_TIER)
 		{
@@ -65,6 +65,7 @@ namespace ContainerLootData
 		UINT32	maxAmount;
 		UINT8	minStatus;
 		UINT8	maxStatus;
+		BOOLEAN	hasStatusRange;	// travnik: true when statusMin/statusMax were set explicitly in XML.
 		BOOLEAN	isMoney;
 		UINT16	randomItemClass;	// travnik: ссылка на RandomItem.xml
 		BOOLEAN	isRandomItem;		// travnik: запись RANDOM_ITEM
@@ -231,6 +232,7 @@ namespace ContainerLootData
 		BOOLEAN		canCorpse;		// travnik: можно создать труп
 		std::string	subtype;		// travnik: barrel/tree/wreck/... (может быть пустым)
 		std::string	profile;		// travnik: id профиля из EnvironmentLoot.xml
+		std::string	profileName;	// travnik: human-readable name профиля для диагностики
 		INT32		priority;		// travnik: приоритет из XML-профиля
 		INT32		maxSites;		// travnik: лимит сайтов из XML-профиля
 		UINT32		randomKey;		// travnik: детерминированный ключ сортировки
@@ -340,23 +342,9 @@ namespace ContainerLootData
 	// FALSE — hook и ProcessSector полностью отключены.
 	#define CONTAINER_LOOT_ENABLED TRUE
 
-	// travnik: audit logging is opt-in and disabled in both Debug and Release by default.
-#ifndef CONTAINER_LOOT_AUDIT_ENABLED
-	#define CONTAINER_LOOT_AUDIT_ENABLED FALSE
-#endif
-
-	// travnik: diagnostic formatting is compiled out with the audit log.
-#if CONTAINER_LOOT_AUDIT_ENABLED
+    // travnik: diagnostics are always formatted; the audit log itself is gated at
+	// travnik: runtime by the Ja2_Options.ini [Tactical container loot] AUDIT_LOG setting.
 	#define CONTAINER_LOOT_TRACE_FORMAT(buffer, ...) _snprintf_s(buffer, sizeof(buffer), _TRUNCATE, __VA_ARGS__)
-#else
-	#define CONTAINER_LOOT_TRACE_FORMAT(buffer, ...) ((void)0)
-#endif
-
-	// travnik: debug-only permission to generate loot in visited sectors.
-	// Disabled by default so Debug and Release use the same gameplay rules.
-#ifndef CONTAINER_LOOT_ALLOW_VISITED_SECTORS
-	#define CONTAINER_LOOT_ALLOW_VISITED_SECTORS FALSE
-#endif
 
 	// travnik: debug-only reset of SF_CONTAINER_LOOT_GENERATED for each sector.
 	// Disabled by default so Debug and Release use the same gameplay rules.
