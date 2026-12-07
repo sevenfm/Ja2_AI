@@ -414,12 +414,20 @@ local function appendLootType(pool, typeId, entry, ctx, tier, maxCoolness,
     end
 
     local parentWeight = entry.weight or 1
+    local overrideStatus = entry.hasStatusRange == true
     for _, child in ipairs(childPool) do
         local clone = {}
         for key, value in pairs(child) do
             clone[key] = value
         end
         clone.weight = parentWeight * ((child.weight or 1) / childTotal)
+        -- travnik: an explicit statusMin/statusMax on the parent <TYPE> entry
+        -- overrides the status range inherited from the loot type definition.
+        if overrideStatus then
+            clone.statusMin = entry.statusMin
+            clone.statusMax = entry.statusMax
+            clone.hasStatusRange = true
+        end
         pool[#pool + 1] = clone
     end
 end

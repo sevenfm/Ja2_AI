@@ -95,6 +95,8 @@
 #include "Options Screen.h"
 #include "SaveLoadScreen.h"
 #include "Keys.h"	// added by silversurfer for door handling from the side
+// travnik: object-layer stash interaction.
+#include "Feature/ContainerLoot/ContainerLoot.h"
 
 //////////////////////////////////////////////////////////////////////////////
 // SANDRO - In this file, all APBPConstants[AP_CROUCH] and APBPConstants[AP_PRONE] were changed to GetAPsCrouch() and GetAPsProne()
@@ -7065,12 +7067,21 @@ INT8 UIHandleInteractiveTilesAndItemsOnTerrain( SOLDIERTYPE *pSoldier, INT32 usM
 	{
 		sActionGridNo = sIntTileGridNo;
 	}
+	else if ( !fItemsOnlyIfOnIntTiles )
+	{
+		// travnik: only in hand mode. A multi-tile stash prop may keep its pool
+		// travnik: on another object tile. Do not remap in move mode: it would
+		// travnik: corrupt the displayed path and AP cost.
+		INT32 lootGridNo = NOWHERE;
+		if (ContainerLoot::FindObjectStashLootGrid(sActionGridNo, pSoldier->pathing.bLevel, &lootGridNo))
+			sActionGridNo = lootGridNo;
+	}
 
 	// Check if we are over an item pool
 	if ( GetItemPool( sActionGridNo, &pItemPool, pSoldier->pathing.bLevel ) )
 	{
 		// If we want only on int tiles, and we have no int tiles.. ignore items!
-		if ( fItemsOnlyIfOnIntTiles && pIntTile == NULL	)
+		if ( fItemsOnlyIfOnIntTiles && pIntTile == NULL )
 		{
 
 		}
@@ -7091,10 +7102,16 @@ INT8 UIHandleInteractiveTilesAndItemsOnTerrain( SOLDIERTYPE *pSoldier, INT32 usM
 		{
 			fPoolContainsHiddenItems = DoesItemPoolContainAnyHiddenItems( pItemPool );
 
-			// Adjust this if we have not visited this gridno yet...
+			// travnik: hidden items are only searchable from a revealed tile and
+			// travnik: never inside an unexplored room. A multi-tile stash may keep
+			// travnik: its pool on a tile that is not the one under the cursor, so
+			// travnik: accept reveal on either the pool grid or the mouse grid.
 			if ( fPoolContainsHiddenItems )
 			{
-				if ( !( gpWorldLevelData[ sActionGridNo ].usFlags & MAPELEMENT_REVEALED ) )
+				const BOOLEAN revealed =
+					( ( gpWorldLevelData[ sActionGridNo ].usFlags & MAPELEMENT_REVEALED ) != 0 ) ||
+					( ( gpWorldLevelData[ usMapPos ].usFlags & MAPELEMENT_REVEALED ) != 0 );
+				if ( !revealed || InAHiddenRoom( sActionGridNo ) )
 				{
 					fPoolContainsHiddenItems = FALSE;
 				}

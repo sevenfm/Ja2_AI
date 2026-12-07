@@ -204,6 +204,7 @@ namespace
 		SetInt(L, "max", (int)item.maxAmount);
 		SetInt(L, "statusMin", item.minStatus);
 		SetInt(L, "statusMax", item.maxStatus);
+		SetBool(L, "hasStatusRange", item.hasStatusRange ? true : false);
 		SetBool(L, "money", item.isMoney ? true : false);
 		SetBool(L, "randomItem", item.isRandomItem ? true : false);
 		SetInt(L, "randomItemClass", (int)item.randomItemClass);

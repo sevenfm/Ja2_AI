@@ -292,9 +292,9 @@ BOOLEAN ContainerLootSpawner::Apply(const ContainerLootData::Context& ctx,
 			ContainerLootData::MAX_MONEY : entry.money;
 
 		{
-			CHAR8 trace[256];
-			CONTAINER_LOOT_TRACE_FORMAT(trace, "ContainerLootSpawner: plan site=%d subtype=%s profile=%s placement=%d grid=%d lootGrid=%d money=%u items=%d",
-				entry.site, site.subtype.c_str(), profileId.c_str(), (INT32)entry.placement,
+			CHAR8 trace[288];
+			CONTAINER_LOOT_TRACE_FORMAT(trace, "ContainerLootSpawner: plan site=%d subtype=%s profile=%s name=%s placement=%d grid=%d lootGrid=%d money=%u items=%d",
+				entry.site, site.subtype.c_str(), profileId.c_str(), site.profileName.c_str(), (INT32)entry.placement,
 				site.gridNo, site.lootGridNo, money, (INT32)entry.items.size());
 			ContainerLoot::Trace(trace);
 		}
