@@ -63,6 +63,19 @@ namespace
 			STRUCTURE_WALL | STRUCTURE_ROOF | STRUCTURE_PERSON | STRUCTURE_CORPSE)) != 0;
 	}
 
+	// travnik: cap for a single multi-tile stash component. Large litter/rubble
+	// travnik: fields must not be treated as one container, otherwise a hand click
+	// travnik: on one edge could redirect to loot on the far side of the field.
+	const INT32 MAX_STASH_COMPONENT_TILES = 16;
+
+	// travnik: true when a wall/fence blocks the 4-way step into `neighbour` taken
+	// travnik: in direction `dir`. The engine stores the cost of entering the tile
+	// travnik: while moving in `dir` (see FindAdjacentGridEx in Overhead.cpp).
+	BOOLEAN IsMoveBlocked(INT32 neighbour, UINT8 dir)
+	{
+		return (gubWorldMovementCosts[neighbour][dir][0] >= TRAVELCOST_BLOCKED) ? TRUE : FALSE;
+	}
+
 	// travnik: gridNo is local to the current sector, so special item-pool
 	// coordinates must be checked together with their sector.
 	BOOLEAN IsSpecialContainerGrid(INT16 sectorX, INT16 sectorY, INT8 sectorZ, INT32 gridNo)
@@ -179,10 +192,9 @@ namespace
 
 			const INT32 neighbour = y * WORLD_COLS + x;
 
-			// travnik: reject a neighbour separated by a wall/fence, matching the
-			// travnik: engine reachability test (cost checked from the neighbour
-			// travnik: back toward gridNo).
-			if (gubWorldMovementCosts[neighbour][gOppositeDirection[dirs[i]]][0] >= TRAVELCOST_BLOCKED)
+			// travnik: reject a neighbour separated by a wall/fence (step in
+			// travnik: direction dirs[i] enters the neighbour tile).
+			if (IsMoveBlocked(neighbour, dirs[i]))
 				continue;
 
 			if (IsLootTilePassable(neighbour))
@@ -310,12 +322,18 @@ namespace
 
 		while (!stack.empty())
 		{
+			// travnik: stop growing once the cap is reached, so a huge litter or
+			// travnik: rubble field is not treated as one container.
+			if ((INT32)out.size() >= MAX_STASH_COMPONENT_TILES)
+				break;
+
 			const INT32 current = stack.back();
 			stack.pop_back();
 
 			const INT32 col = current % WORLD_COLS;
 			const INT32 row = current / WORLD_COLS;
 			const INT32 offsets[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+			const UINT8 dirs[4] = { NORTH, SOUTH, WEST, EAST };
 			for (int i = 0; i < 4; ++i)
 			{
 				const INT32 nc = col + offsets[i][0];
@@ -325,6 +343,10 @@ namespace
 
 				const INT32 neighbour = nr * WORLD_COLS + nc;
 				if (seen.find(neighbour) != seen.end())
+					continue;
+
+				// travnik: never bind tiles across a wall/fence.
+				if (IsMoveBlocked(neighbour, dirs[i]))
 					continue;
 
 				std::string neighbourImage;
@@ -674,6 +696,26 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 				continue;
 			}
 
+			// travnik: a multi-tile prop is one container. If any tile of the
+			// travnik: component already holds a map-authored pool, skip the whole
+			// travnik: component, otherwise loot could be spawned on a neighbouring
+			// travnik: tile of the same object (mirrors HasItemPoolForStructure).
+			BOOLEAN componentHasPool = FALSE;
+			for (std::vector<INT32>::const_iterator it = component.begin(); it != component.end(); ++it)
+			{
+				ITEM_POOL* pComponentPool = NULL;
+				if (GetItemPoolFromGround(*it, &pComponentPool))
+				{
+					componentHasPool = TRUE;
+					break;
+				}
+			}
+			if (componentHasPool)
+			{
+				++nonEmptySkipped;
+				continue;
+			}
+
 			for (std::vector<INT32>::const_iterator it = component.begin(); it != component.end(); ++it)
 			{
 				const INT32 candidate = *it;
@@ -696,10 +738,6 @@ void ContainerLootScanner::CollectSites(ContainerLootData::Context& ctx)
 
 				UINT16 candidateUsIndex = 0;
 				if (!GetStashObjectNode(candidate, 0, &candidateUsIndex, NULL))
-					continue;
-
-				ITEM_POOL* pPool = NULL;
-				if (GetItemPoolFromGround(candidate, &pPool))
 					continue;
 
 				ContainerLootData::Site site;

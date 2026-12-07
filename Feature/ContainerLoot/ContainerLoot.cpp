@@ -92,8 +92,8 @@ void ContainerLoot::FlushTrace()
 		return;
 	}
 
-	OpenTraceLog();
-	if (sTraceLog)
+	// travnik: only flush an already-open log; do not create the file here.
+	if (sTraceLog.is_open())
 	{
 		sTraceLog.flush();
 	}
