@@ -180,7 +180,6 @@ typedef enum
 
 INT16 AdvanceToFiringRange( SOLDIERTYPE * pSoldier, INT16 sClosestOpponent );
 
-BOOLEAN AimingGun(SOLDIERTYPE *pSoldier);
 void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot);
 void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAttack);
 void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow);
@@ -213,7 +212,6 @@ void CreatureDecideAlertStatus( SOLDIERTYPE *pCreature );
 INT8 ZombieDecideAction( SOLDIERTYPE * pZombie );	
 void ZombieDecideAlertStatus( SOLDIERTYPE *pZombie );
 
-INT8 CrowDecideAction( SOLDIERTYPE * pSoldier );
 void DecideAlertStatus( SOLDIERTYPE *pSoldier );
 INT8 DecideAutoBandage( SOLDIERTYPE * pSoldier );
 UINT16 DetermineMovementMode(SOLDIERTYPE * pSoldier, INT8 bAction, BOOLEAN fReverse = FALSE);

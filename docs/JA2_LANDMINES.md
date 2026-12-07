@@ -96,6 +96,16 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
   2. `AdjustGridNoForItemPlacement()` only searches adjacent tiles (4 cardinal directions via `FindAdjacentGridEx(..., FALSE, FALSE)`, checking `gubWorldMovementCosts`) when `sGridNo` has a `STRUCTURE_BLOCKSMOVES` or a soldier—not for impassable terrain without a blocking structure, and never diagonals.
 - **Check:** Any loot/item spawner checking accessibility must match `AdjustGridNoForItemPlacement()` (4-way cardinal adjacency + `gubWorldMovementCosts < TRAVELCOST_BLOCKED` when blocked by a structure, or direct passability when no blocking structure exists) and skip tiles occupied by unrelated structures.
 
+### `pStructureHead != NULL` Includes Roofs (`STRUCTURE_ROOF`), Soldiers, and Corpses
+- **Where:** `TileEngine/structure.cpp:2863-2962`, `Tactical/Handle Items.cpp:3021-3024`, `Strategic/strategicmap.cpp:3250, 3276`
+- **Trap:** `gpWorldLevelData[gridNo].pStructureHead` stores **all** structures on a grid in one list—including roof tiles (`STRUCTURE_ROOF`, `sCubeOffset == STRUCTURE_ON_ROOF`), soldiers (`STRUCTURE_PERSON`), and corpses (`STRUCTURE_CORPSE`). Guarding ground-level logic with `if (gpWorldLevelData[gridNo].pStructureHead != NULL)` silently rejects every indoor/roofed tile and any tile occupied by an NPC/corpse spawned in `PrepareLoadedSector()`.
+- **Check:** When testing for ground-level blocking structures (matching `InternalAddItemToPool`), iterate `FindStructure(gridNo, STRUCTURE_BLOCKSMOVES)` and filter for `sCubeOffset == STRUCTURE_ON_GROUND && !(fFlags & (STRUCTURE_PERSON | STRUCTURE_CORPSE))`.
+
+### `gubWorldMovementCosts[dest][travelDir][level]` Is Destination-Indexed, Not Source-Indexed
+- **Where:** `TileEngine/worlddef.cpp:1186-1359`, `Tactical/Overhead.cpp:6022-6045` (`FindAdjacentGridEx`)
+- **Trap:** `gubWorldMovementCosts[sSpot][ubDir][bLevel]` stores the cost of **stepping in direction `ubDir` to arrive AT `sSpot`** (coming from `sSpot - DirectionInc(ubDir)`), NOT the cost of leaving `sSpot` in direction `ubDir`. When testing whether a wall/fence blocks movement between `gridNo` and `neighbour = gridNo + DirectionInc(dir)`, checking `gubWorldMovementCosts[neighbour][gOppositeDirection[dir]][0]` inspects the **far edge of `neighbour`** (between `neighbour` and `neighbour + dir`) instead of the edge between `gridNo` and `neighbour`—both letting neighbours across a wall pass and rejecting reachable tiles in narrow 1-tile corridors.
+- **Check:** Always index `gubWorldMovementCosts[neighbour][dir][level]` using the travel direction `dir` *from* `gridNo` *to* `neighbour`, matching `FindAdjacentGridEx` (`Overhead.cpp:6032, 6041`).
+
 ---
 
 ## Entry Template (For Newly Discovered Traps)
