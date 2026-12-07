@@ -483,6 +483,11 @@ namespace
 		if (item.maxAmount < item.minAmount)
 			item.maxAmount = item.minAmount;
 
+		// travnik: when only statusMax is given, treat the minimum as 1 (broken)
+		// rather than 100, so the Lua math.max() cannot pull the range back to 100.
+		if (item.hasStatusRange && item.minStatus == 100 && item.maxStatus < 100)
+			item.minStatus = 1;
+
 		if (item.minStatus < 1)
 			item.minStatus = 1;
 		if (item.minStatus > 100)
@@ -513,6 +518,7 @@ namespace
 		item.maxAmount = ToUInt32(GetAttr(atts, "max"), 1);
 		item.minStatus = ToUInt8(GetAttr(atts, "statusMin"), 100);
 		item.maxStatus = ToUInt8(GetAttr(atts, "statusMax"), 100);
+		item.hasStatusRange = (GetAttr(atts, "statusMin") != NULL || GetAttr(atts, "statusMax") != NULL) ? TRUE : FALSE;
 		item.isMoney = ToBool(GetAttr(atts, "money"), FALSE);
 		item.sectorTypes = SplitList(GetAttr(atts, "sectorTypes"));
 		item.minTier = ToClampedInt(GetAttr(atts, "minTier"), 0, 0, ContainerLootData::MAX_LOOT_TIER);
@@ -553,6 +559,7 @@ namespace
 		item.maxAmount = ToUInt32(GetAttr(atts, "max"), 1);
 		item.minStatus = ToUInt8(GetAttr(atts, "statusMin"), 100);
 		item.maxStatus = ToUInt8(GetAttr(atts, "statusMax"), 100);
+		item.hasStatusRange = (GetAttr(atts, "statusMin") != NULL || GetAttr(atts, "statusMax") != NULL) ? TRUE : FALSE;
 		item.sectorTypes = SplitList(GetAttr(atts, "sectorTypes"));
 		item.minTier = ToClampedInt(GetAttr(atts, "minTier"), 0, 0, ContainerLootData::MAX_LOOT_TIER);
 		item.maxTier = ToClampedInt(GetAttr(atts, "maxTier"), ContainerLootData::MAX_LOOT_TIER,
@@ -737,6 +744,7 @@ namespace
 			item.maxAmount = ToUInt32(GetAttr(atts, "max"), 1);
 			item.minStatus = ToUInt8(GetAttr(atts, "statusMin"), 100);
 			item.maxStatus = ToUInt8(GetAttr(atts, "statusMax"), 100);
+			item.hasStatusRange = (GetAttr(atts, "statusMin") != NULL || GetAttr(atts, "statusMax") != NULL) ? TRUE : FALSE;
 			item.sectorTypes = SplitList(GetAttr(atts, "sectorTypes"));
 			item.minTier = ToClampedInt(GetAttr(atts, "minTier"), 0, 0, ContainerLootData::MAX_LOOT_TIER);
 			item.maxTier = ToClampedInt(GetAttr(atts, "maxTier"), ContainerLootData::MAX_LOOT_TIER,

@@ -85,6 +85,8 @@ void DeleteStuffFromMapTile(INT32 iMapIndex)//dnl ch86 140214
 	RemoveTopmost(iMapIndex, FIRSTPOINTERS8);
 	RemoveExitGridFromWorld(iMapIndex);
 	RemoveAllStructsOfTypeRange(iMapIndex, FIRSTTEXTURE, WIREFRAMES);
+	// travnik: erase extra fortification types too
+	RemoveAllStructsOfTypeRange(iMapIndex, FORTIFICATION_SANDBAG, FORTIFICATION_CONCERTINA);
 	RemoveAllObjectsOfTypeRange(iMapIndex, FIRSTTEXTURE, WIREFRAMES);
 	RemoveAllShadowsOfTypeRange(iMapIndex, FIRSTTEXTURE, WIREFRAMES);
 	RemoveAllLandsOfTypeRange(iMapIndex, FIRSTTEXTURE, WIREFRAMES);

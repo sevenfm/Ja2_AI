@@ -9882,7 +9882,7 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 				{
 					// add adrenaline effect
 					UINT8 ubEffect = min(APBPConstants[MAX_AP_CARRIED], Drug[DRUG_TYPE_ADRENALINE].ubDrugWearoffRate * 4);
-					pSoldier->AddDrugValues(DRUG_TYPE_ADRENALINE, ubEffect, ubEffect / 2, ubEffect / 2);
+					pSoldier->AddDrugValues(DRUG_TYPE_ADRENALINE, ubEffect, ubEffect / 2, 0);
 					// play battlesound
 					pSoldier->DoMercBattleSound(BATTLE_SOUND_CURSE1);
 					//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"%s starts adrenaline", pSoldier->GetName());

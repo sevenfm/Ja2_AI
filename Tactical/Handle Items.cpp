@@ -71,6 +71,9 @@
 #include "Cheats.h"
 #endif
 
+// travnik: дополнительные типы тайлов для фортификаций
+#include "Feature/FortificationTiles/FortificationTiles.h"
+
 #ifdef JA2UB
 #include <fstream>
 #include <sstream>
@@ -7352,6 +7355,14 @@ BOOLEAN BuildFortification(SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT32 flag)
 			}
 		}
 
+		// travnik: если в текущем тайлсете и Generic 1 фортификаций нет,
+		// travnik: используем дополнительные типы тайлов фичи
+		if ( !usUseObjIndex )
+		{
+			// travnik: для новых типов достаточно одного вызова хелпера
+			usUseObjIndex = (UINT16)FortificationTiles::GetFortificationType( flag );
+		}
+
 		if (!usUseObjIndex)
 		{
 			if (pSoldier->bTeam == gbPlayerNum)
@@ -7387,6 +7398,8 @@ BOOLEAN BuildFortification(SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT32 flag)
 	else if (CurrentStruct == ERASE_TILE && sGridNo < 0x80000000)
 	{
 		RemoveAllStructsOfTypeRange(sGridNo, FIRSTOSTRUCT, LASTOSTRUCT);
+		// travnik: удаляем и дополнительные типы фортификаций
+		RemoveAllStructsOfTypeRange(sGridNo, FORTIFICATION_SANDBAG, FORTIFICATION_CONCERTINA);
 		RemoveAllShadowsOfTypeRange(sGridNo, FIRSTSHADOW, LASTSHADOW);
 	}
 

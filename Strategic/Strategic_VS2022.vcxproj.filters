@@ -87,9 +87,6 @@
     <ClInclude Include="PrisonerRansom.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="PrisonerRng.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Queen Command.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -162,8 +159,12 @@
     <ClInclude Include="MapScreen Quotes.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="GearTemplate.h" />
-    <ClInclude Include="StrategicMilitiaCall\StrategicMilitiaCall.h" />
+    <ClInclude Include="GearTemplate.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="StrategicMilitiaCall\StrategicMilitiaCall.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AI Viewer.cpp">
@@ -245,9 +246,6 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="PrisonerRansom.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="PrisonerRng.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Queen Command.cpp">
@@ -361,7 +359,11 @@
     <ClCompile Include="XML_Creatures.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="GearTemplate.cpp" />
-    <ClCompile Include="StrategicMilitiaCall\StrategicMilitiaCall.cpp" />
+    <ClCompile Include="GearTemplate.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="StrategicMilitiaCall\StrategicMilitiaCall.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

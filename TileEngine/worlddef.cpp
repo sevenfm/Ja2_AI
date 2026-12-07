@@ -78,6 +78,9 @@
 #include "Animation Data.h"
 #endif
 
+// travnik: дополнительные типы тайлов для фортификаций
+#include "Feature/FortificationTiles/FortificationTiles.h"
+
 #define	SET_MOVEMENTCOST( a, b, c, d )				( ( gubWorldMovementCosts[ a ][ b ][ c ] < d ) ? ( gubWorldMovementCosts[ a ][ b ][ c ] = d ) : 0 );
 #define	FORCE_SET_MOVEMENTCOST( a, b, c, d )	( gubWorldMovementCosts[ a ][ b ][ c ] = d )
 #define  SET_CURRMOVEMENTCOST( a, b )			SET_MOVEMENTCOST( usGridNo, a, 0, b ) 
@@ -147,7 +150,8 @@ BOOLEAN gfInitAnimateLoading = FALSE;
 
 // Local Functions
 BOOLEAN LoadTileSurfaces( char pTileSurfaceFilenames[][32], UINT8 ubTilesetID );
-BOOLEAN AddTileSurface( SGPFILENAME cFilename, UINT32 ubType, UINT8 ubTilesetID, BOOLEAN fGetFromRoot );
+// travnik: единая сигнатура AddTileSurface (иначе extern в фиче не линкуется)
+BOOLEAN AddTileSurface( STR8 cFilename, UINT32 ubType, UINT8 ubTilesetID, BOOLEAN fGetFromRoot );
 void DestroyTileSurfaces( void );
 void ProcessTilesetNamesForBPP(void);
 BOOLEAN IsRoofVisibleForWireframe( INT32 sMapPos );
@@ -343,6 +347,9 @@ BOOLEAN InitializeWorld( )
 
 	// INit tilesets
 	InitEngineTilesets( );
+
+	// travnik: инициализация дополнительных типов фортификаций
+	FortificationTiles::OnInit();
 
 
 
@@ -598,6 +605,9 @@ BOOLEAN LoadTileSurfaces( char ppTileSurfaceFilenames[][32], UINT8 ubTilesetID )
 		}
 	}
 
+	// travnik: догружаем поверхности фортификаций из Tilesets\0
+	FortificationTiles::LoadSurfaces();
+
 	return( TRUE );
 }
 
@@ -766,6 +776,9 @@ void BuildTileShadeTables(  )
 		}
 	}
 
+	// travnik: строим таблицы теней и для новых типов фортификаций
+	FortificationTiles::BuildShadeTables();
+
 	// BF : see above
 	////Restore the data directory once we are finished.
 	//SetFileManCurrentDirectory( DataDir );
@@ -801,6 +814,9 @@ void DestroyTileShadeTables( )
 			#endif
 		}
 	}
+
+	// travnik: удаляем таблицы теней новых типов фортификаций
+	FortificationTiles::DestroyShadeTables();
 }
 
 void DestroyTileSurfaces( )
@@ -815,6 +831,9 @@ void DestroyTileSurfaces( )
 			gTileSurfaceArray[ uiLoop ] = NULL;
 		}
 	}
+
+	// travnik: освобождаем поверхности новых типов фортификаций
+	FortificationTiles::DestroySurfaces();
 }
 
 void CompileWorldTerrainIDs( void )

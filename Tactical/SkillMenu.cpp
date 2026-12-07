@@ -580,6 +580,8 @@ SkillSelection::Setup( UINT32 aVal )
 			{
 				SetRegionFastHelpText(&(GetPopup()->MenuRegion[cnt++]), pSoldier->PrintSkillDesc(uiCounter));
 			}
+			// bugfix: prevent fallthrough into SQUADSKILLS tooltip setup
+			break;
 
 		case SQUADSKILLS:
 			for (UINT32 uiCounter = SKILLS_SQUAD_FIRST; uiCounter <= SKILLS_SQUAD_LAST; ++uiCounter)

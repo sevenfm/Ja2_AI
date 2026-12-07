@@ -349,7 +349,6 @@
     <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h">
       <Filter>ContainerLoot</Filter>
     </ClInclude>
-    <ClInclude Include="SquadBivouacManager.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp">
@@ -746,9 +745,6 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_Keys.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="XML_BivouacSlots.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_Locks.cpp">

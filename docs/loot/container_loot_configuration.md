@@ -575,6 +575,15 @@ Fallback не используется, если целевой профиль �
 
 ```ini
 [Tactical container loot]
+; Включить процедурную генерацию лута в контейнерах (FALSE по умолчанию)
+ENABLE_CONTAINER_LOOT = FALSE
+
+; Писать диагностический лог ContainerLoot_debug.log (FALSE по умолчанию)
+AUDIT_LOG = FALSE
+
+; Разрешить генерацию лута в уже посещённых секторах (FALSE по умолчанию)
+ALLOW_VISITED_SECTORS = FALSE
+
 ; Максимальное количество созданных объектов за сектор
 MAX_SPAWNS_PER_SECTOR = 400
 
@@ -605,6 +614,9 @@ LOOT_EMPTY_CHANCE_SCALE = 1.0
 
 | Параметр | Диапазон | По умолчанию | Влияние |
 |---|---:|---:|---|
+| `ENABLE_CONTAINER_LOOT` | TRUE/FALSE | FALSE | Общее включение/отключение фичи генерации лута |
+| `AUDIT_LOG` | TRUE/FALSE | FALSE | Запись `ContainerLoot_debug.log` |
+| `ALLOW_VISITED_SECTORS` | TRUE/FALSE | FALSE | Разрешить генерацию в посещённых секторах |
 | `MAX_SPAWNS_PER_SECTOR` | 1..4096 | 400 | Жёсткий предел созданных объектов за сектор |
 | `LOOT_PROGRESS_WEIGHT` | 0..10 | 1.0 | Вклад прогресса в tier |
 | `LOOT_SECTOR_COOLNESS_WEIGHT` | 0..10 | 1.0 | Вклад coolness сектора в tier |
@@ -617,7 +629,8 @@ LOOT_EMPTY_CHANCE_SCALE = 1.0
 
 Важно:
 
-- `CONTAINER_LOOT_ENABLED` — compile-time макрос в `ContainerLootTypes.h`, а не INI.
+- `ENABLE_CONTAINER_LOOT` — runtime-переключатель в `Ja2_Options.INI` (по умолчанию `FALSE`); `CONTAINER_LOOT_ENABLED` — compile-time макрос в `ContainerLootTypes.h`.
+- `AUDIT_LOG` и `ALLOW_VISITED_SECTORS` — runtime-переключатели в `Ja2_Options.INI` (по умолчанию `FALSE`).
 - `MAX_SITES` в INI больше не используется.
 - Изменения INI применяются после перезапуска игры.
 
@@ -805,8 +818,8 @@ Get-FileHash 'GameDirectory\Data\Scripts\containerloot.lua',
 ### 10.4. Игра
 
 1. Перезапустить игру.
-2. Войти в новый сектор. При необходимости включить `CONTAINER_LOOT_ALLOW_VISITED_SECTORS`/`CONTAINER_LOOT_FORCE_REGENERATE` вручную.
-3. Для диагностики включить `CONTAINER_LOOT_AUDIT_ENABLED = TRUE` и проверить `ContainerLoot_debug.log`.
+2. Войти в новый сектор. При необходимости включить `ALLOW_VISITED_SECTORS`/`CONTAINER_LOOT_FORCE_REGENERATE` вручную.
+3. Для диагностики включить `AUDIT_LOG = TRUE` в `Ja2_Options.ini` и проверить `ContainerLoot_debug.log`.
 4. Проверить фактическое поведение в игре.
 
 ---

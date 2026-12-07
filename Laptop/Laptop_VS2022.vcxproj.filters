@@ -12,6 +12,9 @@
     <ClInclude Include="aim.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="IMP Shop Assortment.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="AimArchives.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -249,9 +252,18 @@
     <ClInclude Include="CampaignStats.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="IMP Gear.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="IMP Gear Entrance.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="aim.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="IMP Shop Assortment.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="AimArchives.cpp">
@@ -509,7 +521,13 @@
     <ClCompile Include="XML_CampaignStatsEvents.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-	<ClCompile Include="XML_History.cpp">
+    <ClCompile Include="XML_History.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="IMP Gear.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="IMP Gear Entrance.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

@@ -269,6 +269,7 @@ Security-блоки описывают замки и ловушки контей
 
 ```ini
 [Tactical container loot]
+ENABLE_CONTAINER_LOOT = FALSE
 MAX_SPAWNS_PER_SECTOR = 400
 LOOT_PROGRESS_WEIGHT = 1.0
 LOOT_SECTOR_COOLNESS_WEIGHT = 1.0
@@ -285,7 +286,7 @@ LOOT_EMPTY_CHANCE_SCALE = 1.0
 ## 12. Debug
 
 - XML кэшируется статически; после правок нужен перезапуск игры.
-- Лог при `CONTAINER_LOOT_AUDIT_ENABLED = TRUE`: `ContainerLoot_debug.log`; по умолчанию выключен и в Debug, и в Release. Файл открыт один раз за процесс, `FlushTrace()` вызывается в конце `ProcessSector()` и `Reset()`.
+- Лог при `AUDIT_LOG = TRUE` в `Ja2_Options.ini`: `ContainerLoot_debug.log`; по умолчанию выключен. Файл открыт один раз за процесс, `FlushTrace()` вызывается в конце `ProcessSector()` и `Reset()`.
 - Lua debug-фильтр: `DEBUG_FILTER_ENABLED` в `containerloot.lua`.
 - `CONTAINER_LOOT_DEBUG_VISIBLE_HIDDEN` показывает скрытый лут.
 
@@ -306,6 +307,8 @@ LOOT_EMPTY_CHANCE_SCALE = 1.0
 - `GameDirectory/Data/TableData/Loot/EnvironmentLoot.xml`
 - `GameDirectory/Data-1.13/TableData/Loot/EnvironmentLoot.xml`
 - `GameDirectory/Data-AFS/TableData/Loot/EnvironmentLoot.xml`
+- `GameDirectory/Data-AIM/TableData/Loot/EnvironmentLoot.xml`
+- `GameDirectory/Data-BRAINMOD/TableData/Loot/EnvironmentLoot.xml`
 
 Генератор: `docs/loot/generate_mod_environment_loot.py`.
 Отчёт о переносе и пропущенных предметах:

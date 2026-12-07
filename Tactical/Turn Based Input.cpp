@@ -143,6 +143,8 @@
 #include "SaveLoadMap.h"
 #include "Map Information.h"
 #include "Keys.h"
+// travnik: object-layer stash interaction.
+#include "Feature/ContainerLoot/ContainerLoot.h"
 //#include <chrono>
 
 //extern uint64_t TimeMS();
@@ -6472,6 +6474,13 @@ void HandleHandCursorClick( INT32 usMapPos, UINT32 *puiNewEvent )
 			{
 				fIgnoreItems = TRUE;
 			}
+		}
+		else
+		{
+			// travnik: resolve the pool grid for multi-tile stash props.
+			INT32 lootGridNo = NOWHERE;
+			if (ContainerLoot::FindObjectStashLootGrid(sActionGridNo, pSoldier->pathing.bLevel, &lootGridNo))
+				sActionGridNo = lootGridNo;
 		}
 
 		// Check if we are over an item pool

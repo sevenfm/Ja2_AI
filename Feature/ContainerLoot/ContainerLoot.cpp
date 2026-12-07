@@ -1,6 +1,7 @@
 #include <fstream>
 #include <stdio.h>
 #include <set>
+#include <vector>
 
 #include "Feature/ContainerLoot/ContainerLoot.h"
 #include "Feature/ContainerLoot/ContainerLootTypes.h"
@@ -29,14 +30,32 @@
 
 namespace
 {
-#if CONTAINER_LOOT_AUDIT_ENABLED
+	// travnik: name of the diagnostic log written by Trace()/FlushTrace().
+	const char* const CONTAINER_LOOT_LOG_FILE = "ContainerLoot_debug.log";
+
 	// travnik: keep the debug log open so Trace() does not reopen it per line.
-	std::ofstream& TraceLog()
+	// travnik: opened lazily by OpenTraceLog() only while AUDIT_LOG is on, so the
+	// travnik: file is never created on disk when the audit log is disabled.
+	std::ofstream sTraceLog;
+
+	// travnik: open the log on first write; never called from CloseTraceLog().
+	void OpenTraceLog()
 	{
-		static std::ofstream log("ContainerLoot_debug.log", std::ios::out | std::ios::app);
-		return log;
+		if (!sTraceLog.is_open())
+			sTraceLog.open(CONTAINER_LOOT_LOG_FILE, std::ios::out | std::ios::app);
 	}
-#endif
+
+	// travnik: flush and release the log handle (used when AUDIT_LOG turns off).
+	// travnik: must not open the stream, otherwise an empty file is created even
+	// travnik: when AUDIT_LOG is FALSE.
+	void CloseTraceLog()
+	{
+		if (sTraceLog.is_open())
+		{
+			sTraceLog.flush();
+			sTraceLog.close();
+		}
+	}
 
 	// travnik: stable per-campaign seed; persisted through GENERAL_SAVE_INFO::uiSeedNumber.
 	UINT32 sCampaignSeed = 0;
@@ -51,29 +70,33 @@ namespace
 }
 
 // travnik: временный диагностический лог. Пишется в рабочую директорию игры
-// только при CONTAINER_LOOT_AUDIT_ENABLED; по умолчанию выключен в обеих сборках.
+// только при включённом [Tactical container loot] AUDIT_LOG в Ja2_Options.ini.
 void ContainerLoot::Trace(const char* message)
 {
-#if CONTAINER_LOOT_AUDIT_ENABLED
-	std::ofstream& log = TraceLog();
-	if (log)
+	if (!gGameExternalOptions.fContainerLootAuditLog)
+		return;
+
+	OpenTraceLog();
+	if (sTraceLog)
 	{
-		log << message << '\n';
+		sTraceLog << message << '\n';
 	}
-#else
-	(void)message;
-#endif
 }
 
 void ContainerLoot::FlushTrace()
 {
-#if CONTAINER_LOOT_AUDIT_ENABLED
-	std::ofstream& log = TraceLog();
-	if (log)
+	if (!gGameExternalOptions.fContainerLootAuditLog)
 	{
-		log.flush();
+		// travnik: AUDIT_LOG may have been turned off; release the handle.
+		CloseTraceLog();
+		return;
 	}
-#endif
+
+	// travnik: only flush an already-open log; do not create the file here.
+	if (sTraceLog.is_open())
+	{
+		sTraceLog.flush();
+	}
 }
 
 void ContainerLoot::SetCampaignSeed(UINT32 seed)
@@ -138,10 +161,11 @@ void ContainerLoot::ScanAllMapsOnce()
 void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 {
 	CHAR8 trace[256];
-	CONTAINER_LOOT_TRACE_FORMAT(trace, "ProcessSector: enter %c%d z=%d enabled=%d audit=%d allowVisited=%d forceRegen=%d seed=%u",
+	CONTAINER_LOOT_TRACE_FORMAT(trace, "ProcessSector: enter %c%d z=%d enabled=%d iniEnabled=%d audit=%d allowVisited=%d forceRegen=%d seed=%u",
 		(CHAR8)(sSectorY + 'A' - 1), sSectorX, bSectorZ,
-		(int)CONTAINER_LOOT_ENABLED, (int)CONTAINER_LOOT_AUDIT_ENABLED,
-		(int)CONTAINER_LOOT_ALLOW_VISITED_SECTORS, (int)CONTAINER_LOOT_FORCE_REGENERATE,
+		(int)CONTAINER_LOOT_ENABLED, gGameExternalOptions.fEnableContainerLoot ? 1 : 0,
+		gGameExternalOptions.fContainerLootAuditLog ? 1 : 0,
+		gGameExternalOptions.fContainerLootAllowVisitedSectors ? 1 : 0, (int)CONTAINER_LOOT_FORCE_REGENERATE,
 		GetCampaignSeed());
 	Trace(trace);
 
@@ -153,6 +177,12 @@ void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 	Trace("ProcessSector: skipped — CONTAINER_LOOT_ENABLED is FALSE");
 	return;
 #else
+	// container_loot: runtime master switch from Ja2_Options.ini [Tactical container loot] ENABLE_CONTAINER_LOOT.
+	if (!gGameExternalOptions.fEnableContainerLoot)
+	{
+		Trace("ProcessSector: skipped — ENABLE_CONTAINER_LOOT is FALSE");
+		return;
+	}
 	// travnik: защита от невалидных координат. GetSectorFlagStatus использует
 	// макрос SECTOR() с AssertGE/AssertLE, поэтому сюда нельзя передавать 0,
 	// -1 или координаты за пределами карты.
@@ -195,14 +225,16 @@ void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 	}
 
 	// travnik: уже посещённые сектора не трогаем — это защита старых сейвов
-	// и повторного захода. В debug можно разрешить тестовую генерацию.
-#if !CONTAINER_LOOT_ALLOW_VISITED_SECTORS
-	if (GetSectorFlagStatus(sSectorX, sSectorY, bSectorZ, SF_ALREADY_LOADED))
+	// и повторного захода. [Tactical container loot] ALLOW_VISITED_SECTORS
+	// в Ja2_Options.ini разрешает тестовую генерацию в посещённых секторах.
+	if (!gGameExternalOptions.fContainerLootAllowVisitedSectors)
 	{
-		Trace("ProcessSector: skipped — SF_ALREADY_LOADED");
-		return;
+		if (GetSectorFlagStatus(sSectorX, sSectorY, bSectorZ, SF_ALREADY_LOADED))
+		{
+			Trace("ProcessSector: skipped — SF_ALREADY_LOADED");
+			return;
+		}
 	}
-#endif
 
 #if CONTAINER_LOOT_FORCE_REGENERATE
 	// travnik: один раз за запуск игры сбрасываем флаг для каждого сектора,
@@ -277,6 +309,10 @@ BOOLEAN ContainerLoot::OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, 
 	(void)pStructure;
 	return TRUE;
 #else
+	// container_loot: runtime master switch from Ja2_Options.ini [Tactical container loot] ENABLE_CONTAINER_LOOT.
+	if (!gGameExternalOptions.fEnableContainerLoot)
+		return TRUE;
+
 	if (pStructure == NULL)
 		return TRUE;
 
@@ -354,5 +390,57 @@ BOOLEAN ContainerLoot::OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, 
 	}
 
 	return TRUE;
+#endif
+}
+
+BOOLEAN ContainerLoot::FindObjectStashLootGrid(INT32 sGridNo, UINT8 ubLevel, INT32* pLootGridNo)
+{
+#if !CONTAINER_LOOT_ENABLED
+	(void)sGridNo;
+	(void)ubLevel;
+	(void)pLootGridNo;
+	return FALSE;
+#else
+	if (pLootGridNo == NULL || !gGameExternalOptions.fEnableContainerLoot)
+		return FALSE;
+
+	if (sGridNo < 0 || sGridNo >= WORLD_MAX)
+		return FALSE;
+
+	// travnik: a searchable pool is either a normal visible pool or one that
+	// travnik: contains HIDDEN_ITEM (object-layer stash loot). Loot sealed inside a
+	// travnik: closed container is HIDDEN_IN_OBJECT and must stay concealed here.
+	ITEM_POOL* pItemPool = NULL;
+	const BOOLEAN hasPool = GetItemPool(sGridNo, &pItemPool, ubLevel) &&
+		(ITEMPOOL_VISIBLE(pItemPool) || DoesItemPoolContainAnyHiddenItems(pItemPool));
+	if (hasPool)
+	{
+		*pLootGridNo = sGridNo;
+		return TRUE;
+	}
+
+	// travnik: otherwise the loot may live on another tile of the same multi-tile
+	// travnik: stash component, so search the whole component for a searchable pool
+	// travnik: instead of only the min-gridNo anchor.
+	std::vector<INT32> component;
+	ContainerLootScanner::CollectStashComponentGrids(sGridNo, ubLevel, component);
+	for (std::vector<INT32>::const_iterator it = component.begin(); it != component.end(); ++it)
+	{
+		if (*it == sGridNo)
+			continue;
+
+		ITEM_POOL* pComponentPool = NULL;
+		if (!GetItemPool(*it, &pComponentPool, ubLevel))
+			continue;
+
+		if (!ITEMPOOL_VISIBLE(pComponentPool) &&
+			!DoesItemPoolContainAnyHiddenItems(pComponentPool))
+			continue;
+
+		*pLootGridNo = *it;
+		return TRUE;
+	}
+
+	return FALSE;
 #endif
 }

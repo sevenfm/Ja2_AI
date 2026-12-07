@@ -4214,7 +4214,6 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	// travnik: begin - generated container locks must not leak into another saved game.
 	ContainerLoot::Reset();
 	// travnik: end
-
 	// travnik: set this flag BEFORE TrashAllSoldiers() - soldier teardown calls
 	// RemoveCharacterFromSquads(), and SQUAD_BIVOUAC must never intercept squad removal
 	// on stale squad pointers / stale bivouac data while a savegame is loading

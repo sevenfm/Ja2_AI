@@ -17321,7 +17321,7 @@ void SOLDIERTYPE::RushAttackStart( void )
 		!MercUnderTheInfluence(this))
 	{
 		UINT8 ubEffect = min(APBPConstants[AP_MAXIMUM] / 4, Drug[DRUG_TYPE_ADRENALINE].ubDrugWearoffRate * 4);
-		this->AddDrugValues(DRUG_TYPE_ADRENALINE, ubEffect, ubEffect / 2, ubEffect / 2);
+		this->AddDrugValues(DRUG_TYPE_ADRENALINE, ubEffect, ubEffect / 2, 0);
 	}	
 }
 
@@ -26861,7 +26861,7 @@ void SOLDIERTYPE::Rally(void)
 					
 					// add adrenaline effect
 					UINT8 ubEffect = min(APBPConstants[MAX_AP_CARRIED], Drug[DRUG_TYPE_ADRENALINE].ubDrugWearoffRate * 4);
-					this->AddDrugValues(DRUG_TYPE_ADRENALINE, ubEffect, ubEffect / 2, ubEffect / 2);
+					this->AddDrugValues(DRUG_TYPE_ADRENALINE, ubEffect, ubEffect / 2, 0);
 
 					if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE ||
 						gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)

@@ -1,0 +1,108 @@
+# JA2_AI Engine Landmines & Invariant Map
+
+A living reference of non-obvious legacy invariants, hidden cross-subsystem couplings, savegame ABI hazards, and macro/build-variant traps in `Ja2_AI`. Consult this file during PR reviews and bug hunts, and add newly discovered reusable engine traps using the template at the bottom.
+
+---
+
+## 1. Tile Engine, Tile Types & Overhead Map
+
+### `giNumberOfTileTypes` vs. `NUMBEROFTILETYPES` vs. `giNumberOfTiles`
+- **Where:** `TileEngine/TileDat.h`, `TileEngine/TileDat.cpp:981-985`, `TileEngine/WorldDat.cpp:88, 178`, `TileEngine/XML_TileSet.hpp:98`
+- **Trap:** `giNumberOfTileTypes` is computed dynamically from `gGameExternalOptions.ubNumPItems` (`151` at default `NUM_P_ITEMS = 3`, max `168` at `20`) and is checked strictly against `BINARYDATA\JA2SET.DAT` and `Ja2Set.dat.xml`. Changing `giNumberOfTileTypes` breaks tileset files; keeping `giNumberOfTileTypes` unchanged while adding enum entries after `P20ITEMS` creates tile types with `uiType >= giNumberOfTileTypes` that many legacy loops silently skip.
+- **Check:** Any change touching `TileTypeDefines`, `giNumberOfTileTypes`, or `giNumberOfTiles` must audit **all** loops over `giNumberOfTileTypes` and all 12 `[NUMBEROFTILETYPES]`/`[NUMBEROFTILES]` arrays.
+
+### Overhead Map (`TAB`) Crash When `giNumberOfTiles` Exceeds `gSmTileDB`
+- **Where:** `TileEngine/overhead map.cpp:169, 227, 287, 1202-1226, 2237, 2271`
+- **Trap:** `InitNewOverheadDB()`, `DeleteOverheadDB()`, `CopyOverheadDBShadetablesFromTileset()`, and `UpdateOverheadTileShade()` all loop `0 .. giNumberOfTileTypes - 1`. Meanwhile `RenderOverheadMap()` checks `if (pNode->usIndex < giNumberOfTiles)` and immediately dereferences `gSmTileDB[pNode->usIndex].vo->pShadeCurrent`. Any tile appended past `giNumberOfTileTypes` with `usIndex < giNumberOfTiles` leaves `gSmTileDB[usIndex].vo == NULL` and causes an **instant NULL-dereference crash** when opening the Overhead Map.
+- **Check:** Whenever adding tiles or expanding `giNumberOfTiles`, update `overhead map.cpp` (plus `Tilesets/0/T/` thumbnails or NULL guards in `RenderOverheadMap`).
+
+### `TileEngine/worlddef.cpp` Shade-Table Rebuilds & `gbDefaultSurfaceUsed`
+- **Where:** `TileEngine/worlddef.cpp:527, 729-787, 811-834`, `TileEngine/lighting.cpp:3184, 3213, 3653-3670`, `TileEngine/Shade Table Util.cpp:163, 217`
+- **Trap:**
+  1. Unconditionally reloading a `TLS_GENERIC_1` surface on every tileset change (ignoring `gbDefaultSurfaceUsed`) breaks colored ambient lighting when transitioning between two different tilesets with identical non-zero `gpLightColors[0]`: `BuildTileShadeTables()` sees `gpLightColors[0] == ubLast`, sets `gfForceBuildShadeTables = FALSE`, and reloads the neutral `(0,0,0)` cached `.sha` file from `ShadeTables\` instead of generating tinted shade tables.
+  2. `ShadeTables\*.sha` cache keys use the base filename only—loading a `Tilesets\0\` file with the same name as a mod tileset's `.sti` causes cache collisions.
+  3. Under `#ifdef JA2EDITOR`, `BuildTileShadeTables()` and `DestroyTileShadeTables()` also check `|| gfEditorForceShadeTableRebuild`. Any extra loop must include this condition.
+
+### `DeleteAniTile()` on `ANI_ONROOF_LEVEL` Removes by `usTileIndex` and Skips `pStructureData`
+- **Where:** `TileEngine/Tile Animation.cpp:389-392`, `TileEngine/worldman.cpp:3111-3185`, `Tactical/Rotting Corpses.cpp:547, 728-738`
+- **Trap:** Unlike `ANI_STRUCT_LEVEL` (which calls `RemoveStructFromLevelNode(sGridNo, pLevelNode)` and deletes `pStruct->pStructureData`), `ANI_ONROOF_LEVEL` calls `RemoveOnRoof(sGridNo, usTileIndex)`. It neither deletes `pOnRoof->pStructureData` nor removes the specific `pLevelNode`—if two roof `ANITILE`s share `sGridNo` and `usTileIndex` (e.g., two roof corpses of the same `ubType`), removing the first frees the *other* `ANITILE`'s `pLevelNode`, leaving a dangling `pAniTile->pLevelNode` pointer.
+- **Check:** Any code touching roof `ANITILE`s or dereferencing `pAniTile->pLevelNode` must ensure `ANI_ONROOF_LEVEL` removes by `LEVELNODE*` (`RemoveOnRoofFromLevelNode`) and handles structure cleanup explicitly.
+
+---
+
+## 2. Savegame & Map Temp File (`m_*.dat`) Compatibility
+
+### Unchecked `GetTileIndexFromTypeSubIndex()` Causes `0xffff` Render Crash
+- **Where:** `TileEngine/SaveLoadMap.cpp:382, 394-396, 433, 454, 473`, `TileEngine/tiledef.cpp:1034-1046`, `TileEngine/worldman.cpp:1121, 1158`, `TileEngine/renderworld.cpp:1451, 1655-1674`
+- **Trap:** `GetTileIndexFromTypeSubIndex()` initializes `*pusTileIndex = 0xffff` (`65535`) and returns `FALSE` on invalid tile types. `SaveLoadMap.cpp` ignores the return value and inserts a `LEVELNODE` with `usIndex = 65535` (`!= NO_TILE`). `renderworld.cpp:1451` has no bounds check, indexes zeroed `gTileDatabase[65535]` (`hTileSurface == NULL`), and crashes on `hVObject->pShadeCurrent`.
+- **Backward Compatibility Impact:** Any save that writes an unknown `usImageType` as `SLM_STRUCT` into `m_*.dat` will **crash already-released older `Ja2_AI.exe` binaries** on load or sector entry.
+
+### Safe Backward-Compatible `MODIFY_MAP` Slots for New Exe → Old Exe Saves
+- **Where:** `TileEngine/SaveLoadMap.h:20, 30`, `TileEngine/SaveLoadMap.cpp:412, 484, 565-567, 1160, 1184`
+- **Trap & Trick:**
+  - Adding a brand-new `SLM_*` value at the end of the enum hits `default: AssertMsg(0, ...)` (`SaveLoadMap.cpp:566`) in older Debug/Beta exes.
+  - `SLM_TOPMOST` (`8`) and `SLM_REMOVE_TOPMOST` (`16`) are completely unused in the codebase and hit explicit silent `break;` cases in every older exe (both Release and Debug). Storing new optional map modifications under those types preserves 100% crash-free backward compatibility with older binaries (and `DamageStructsFromMapTempFile` / `AddDecalToStructsFromMapTempFile` already guard `if (pCurrent == NULL) return;`).
+
+### `GAME_OPTIONS` vs. `GAME_EXTERNAL_OPTIONS`
+- **Where:** `GameSettings.h`, `GameSettings.cpp:566, 732`, `SaveLoadGame.cpp:8146, 8474`
+- **Rule:**
+  - `GAME_OPTIONS` (`gGameOptions`) and `GAME_SETTINGS` (`gGameSettings`) are `memset`'d and serialized directly into savegames (`GENERAL_SAVE_INFO`). **Never** change their layout without savegame version migration.
+  - `GAME_EXTERNAL_OPTIONS` (`gGameExternalOptions`) is INI-only (never serialized via `sizeof`/`FileWrite` or `memset`'d) — safe to extend.
+
+---
+
+## 3. Lifecycle & Startup Ordering
+
+### `LoadGameExternalOptions()` Runs More Than Once
+- **Where:** `gameloop.cpp:136`, `Init.cpp:1591`, `MainMenuScreen.cpp:381`
+- **Trap:** `gameloop.cpp:136` loads INI options before `InitializeWorld()` (`Init.cpp:1591`), so startup order is normally safe. However, `MainMenuScreen.cpp:381` calls `LoadGameExternalOptions()` a second time without re-running `InitializeWorld()`. Any feature that early-returns in `InitializeWorld()` when an INI flag is `FALSE`, or performs non-idempotent counter increments (`giNumberOfTiles += ...`), can desync if the option state changes across reloads.
+
+### `SOLDIERTYPE::bVehicleID` Zero-Initialization Collides with `iHelicopterVehicleId == 0`
+- **Where:** `Tactical/Soldier Control.cpp:465-468`, `Tactical/Vehicles.cpp:278`, `Strategic/strategicmap.cpp:2121, 2229`
+- **Trap:** `SOLDIERTYPE::initialize()` zeroes the struct (`bVehicleID = 0`) and only sets `iVehicleId = -1` (the passenger's vehicle ID). Meanwhile, `AddVehicleToList()` assigns ID `0` to the first acquired vehicle—normally Skyrider's helicopter (`iHelicopterVehicleId == 0`). Checking `pSoldier->bVehicleID == iHelicopterVehicleId` without guarding `(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE)` and `iHelicopterVehicleId != -1` evaluates to `TRUE` for **every on-foot soldier** in the game.
+- **Check:** For passengers, check `pSoldier->bAssignment == VEHICLE` (and `iHelicopterVehicleId != -1 && pSoldier->iVehicleId == iHelicopterVehicleId`); for the vehicle entity itself, always guard `bVehicleID` with `(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && iHelicopterVehicleId != -1`.
+
+---
+
+## 4. Build Configurations & Legacy File Traps
+
+### Unintended UTF-8 BOMs & Non-UTF-8 Legacy Files
+- **Trap:** Many legacy `.cpp`/`.h` files use Windows-1252 / Latin-1 comments without a BOM. Re-saving legacy files with a UTF-8 BOM (`EF BB BF`) creates noisy line-1 diffs and violates `CODING_GUIDELINES.md`.
+- **Check:** Verify no legacy file gains a BOM and test compilation in **both** `Debug|Win32` and `MapEditor|Win32` (`#ifdef JA2EDITOR` enables extra code paths in `TileEngine/` and `Editor/`).
+
+### Localization Files (`Utils/_*Text.cpp`) Require UTF-8 BOM Under MSVC Without `/utf-8`
+- **Where:** `ja2.props`, `Utils/_RussianText.cpp` (5,092 `L"..."` lines), `Utils/_PolishText.cpp` (1,972), `Utils/_GermanText.cpp` (1,303), `Utils/_Ja25ChineseText.cpp` (336), other `Utils/_*Text.cpp` files (14 total), and `Laptop/email.cpp:4253` (`L". ±"`)
+- **Trap:** Project files do not pass `/utf-8` or `/source-charset:utf-8`, so MSVC (`cl.exe`) interprets BOM-less files using the host OS ANSI codepage (`CP_ACP`). Stripping the UTF-8 BOM from any file containing non-ASCII wide string literals (`L"..."`) silently compiles localized in-game UI text into garbled mojibake (or C4819/syntax errors on DBCS locales).
+- **Check:** Never enforce a blanket "no UTF-8 BOM" rule across all `.cpp` files; preserve the existing BOM on all `Utils/_*Text.cpp` files and any file containing non-ASCII `L"..."` literals.
+
+### VS2013 (`v120`) Compatibility Trap in New C++14 `Feature/` Files
+- **Where:** `TileEngine/TileEngine_VS2013.vcxproj` (and other `*_VS2013.vcxproj` projects using `<PlatformToolset>v120</PlatformToolset>`)
+- **Trap:** `AGENTS.md` requires registering new feature files in both VS2022 (`v143`) and VS2013 (`v120`) for Windows XP builds, while `CODING_GUIDELINES.md` specifies ISO C++14. Valid C++11/C++14 features like `constexpr` and `std::snprintf` compile cleanly in VS2022 (`v143`) but **fail to compile in MSVC 2013 (`v120`)** (neither was added until VS2015 / `v140`).
+- **Check:** Whenever a new `.cpp`/`.h` file is added to any `*_VS2013.vcxproj`, flag `constexpr`, `std::snprintf`, generic lambdas (`auto` params), and binary literals (`0b...`)—prefer `const` and `_snprintf` (with explicit null-termination) if VS2013 builds must stay green.
+
+---
+
+## 5. Tactical UI & Item Pool Placement
+
+### `UIHandleInteractiveTilesAndItemsOnTerrain()` Corrupts MOVE Mode When Bypassing `fItemsOnlyIfOnIntTiles`
+- **Where:** `Tactical/Handle UI.cpp:1645-1675, 4027-4090, 7089-7158, 7204-7211`
+- **Trap:** In MOVE mode (`UIHandleMOnTerrain`), `UIHandleInteractiveTilesAndItemsOnTerrain(..., FALSE, TRUE)` only returns `1` when `pIntTile != NULL` (`Handle UI.cpp:7204-7211`). If a change bypasses the `fItemsOnlyIfOnIntTiles && pIntTile == NULL` guard so the item-pool branch runs with `pIntTile == NULL`, `HandleUIMovementCursor(..., MOVEUI_TARGET_ITEMS)` runs and mutates `gfUIOverItemPool = TRUE`, `fOverPool = TRUE`, `gsCurrentActionPoints` (adds pickup APs), and clears `gfPlotNewMovement = FALSE`. The function still returns `0`, so `UIHandleMOnTerrain` falls back to `HandleUIMovementCursor(..., 0)` (which skips replotting because `gfPlotNewMovement == FALSE`, leaves the item tooltip active, and overwrites the cursor back to MOVE).
+- **Check:** Never bypass `fItemsOnlyIfOnIntTiles && pIntTile == NULL` without also handling the return value, cursor/hover transition (`UIHandleMOnTerrain:1538`), and `fOverPool`/`gfUIOverItemPool` cleanup.
+
+### `InternalAddItemToPool()` Base-Tile Redirection & `AdjustGridNoForItemPlacement()` 4-Way Adjacency
+- **Where:** `Tactical/Handle Items.cpp:3017-3098, 4995-5044`, `Tactical/Overhead.cpp:6018-6046`
+- **Trap:**
+  1. `InternalAddItemToPool()` redirects any ground item placed on a `STRUCTURE_BLOCKSMOVES` tile to `FindBaseStructure(pStructure)->sGridNo` and sets `STRUCTURE_HASITEMONTOP` on `STRUCTURE_GENERIC`. Spawning object-layer items on a tile that also holds a structure (including a non-base tile of a multi-tile structure) silently moves the item into/onto that structure's base tile.
+  2. `AdjustGridNoForItemPlacement()` only searches adjacent tiles (4 cardinal directions via `FindAdjacentGridEx(..., FALSE, FALSE)`, checking `gubWorldMovementCosts`) when `sGridNo` has a `STRUCTURE_BLOCKSMOVES` or a soldier—not for impassable terrain without a blocking structure, and never diagonals.
+- **Check:** Any loot/item spawner checking accessibility must match `AdjustGridNoForItemPlacement()` (4-way cardinal adjacency + `gubWorldMovementCosts < TRAVELCOST_BLOCKED` when blocked by a structure, or direct passability when no blocking structure exists) and skip tiles occupied by unrelated structures.
+
+---
+
+## Entry Template (For Newly Discovered Traps)
+
+```markdown
+### <Short Descriptive Title>
+- **Where:** `Path/To/File.cpp:line` (and affected callers)
+- **Trap:** Exact mechanism of the hidden coupling, side effect, or ABI hazard.
+- **Check:** Concrete verification rule for future PR reviews and bug hunts.
+```

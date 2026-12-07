@@ -416,7 +416,7 @@
 			<MONEY weight="10" min="10" max="30" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="Kitchen_shelf" name="Kitchen shelf" priority="100" maxSites="0" sectorTypes="farm,town,hospital">
+	<LOOT_PROFILE id="Kitchen_shelf" name="Kitchen Shelf" priority="100" maxSites="0" sectorTypes="farm,town,hospital">
 		<TILES>
 			<TILE image="furn_6" frame="2" kind="container" />
 			<TILE image="furn_6" frame="4" kind="container" />
@@ -433,7 +433,7 @@
 			<ITEM id="49" weight="5" min="1" max="1" statusMin="80" statusMax="100" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="Toilet_cabinet" name="Toilet cabinet" priority="100" maxSites="0" coolnessBonus="0">
+	<LOOT_PROFILE id="Toilet_cabinet" name="Toilet Cabinet" priority="100" maxSites="0" coolnessBonus="0">
 		<TILES>
 			<TILE image="furn_9" frame="8" kind="container" />
 			<TILE image="furn_9" frame="10" kind="container" />
@@ -522,7 +522,33 @@
 			<ITEM id="1709" weight="40" min="1" max="1" statusMin="100" statusMax="100" minTier="3" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="wooden_crate_town_military" name="Wooden Crate military" priority="30" maxSites="0" coolnessBonus="4" sectorTypes="military,sam,lawless" security="high_value">
+	<LOOT_PROFILE id="double_wooden_crate_town" name="Double Wooden Crate" priority="30" maxSites="0" coolnessBonus="2" sectorTypes="farm,town">
+		<TILES>
+			<TILE image="drum_02" frame="0" kind="prop" />
+		</TILES>
+		<EMPTY_CHANCE>70</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="hidden" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="304" weight="100" min="1" max="1" statusMin="80" minTier="1" />
+			<ITEM id="309" weight="100" min="1" max="1" statusMin="80" minTier="3" />
+			<ITEM id="316" weight="100" min="1" max="1" statusMin="80" minTier="1" />
+			<ITEM id="308" weight="50" min="1" max="1" minTier="5" />
+			<ITEM id="305" weight="20" min="1" max="1" minTier="6" />
+			<ITEM id="220" weight="100" min="1" max="1" minTier="1" />
+			<ITEM id="306" weight="100" min="1" max="1" minTier="6" />
+			<ITEM id="1640" weight="80" min="1" max="1" statusMin="80" statusMax="100" minTier="3" />
+			<ITEM id="2318" weight="80" min="1" max="1" statusMin="80" statusMax="100" minTier="3" />
+			<ITEM id="1542" weight="80" min="1" max="1" statusMin="80" statusMax="100" minTier="2" />
+			<ITEM id="200" weight="50" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="214" weight="80" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="216" weight="40" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="1709" weight="40" min="1" max="1" statusMin="100" statusMax="100" minTier="3" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="wooden_crate_town_military" name="Wooden Crate (Military)" priority="30" maxSites="0" coolnessBonus="4" sectorTypes="military,sam,lawless" security="high_value">
 		<TILES>
 			<TILE image="drum_02" frame="1" />
 			<TILE image="drum_02" frame="3" />
@@ -542,7 +568,25 @@
 			<ITEM id="141" weight="50" min="1" max="1" statusMin="90" statusMax="100" minTier="2" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
-	<LOOT_PROFILE id="wooden_crate_mine" name="Wooden Crate mine" priority="30" maxSites="0" coolnessBonus="0" security="base_value" sectorTypes="mine,underground">
+	<LOOT_PROFILE id="double_wooden_crate_town_military" name="Double Wooden Crate (Military)" priority="30" maxSites="0" coolnessBonus="4" sectorTypes="military,sam,lawless">
+		<TILES>
+			<TILE image="drum_02" frame="0" kind="prop" />
+		</TILES>
+		<EMPTY_CHANCE>70</EMPTY_CHANCE>
+		<ROLLS min="1" max="2" />
+		<PLACEMENTS>
+			<PLACEMENT type="hidden" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="308" weight="100" min="1" max="1" minTier="5" enabled="true" />
+			<ITEM id="305" weight="100" min="1" max="1" minTier="6" />
+			<ITEM id="306" weight="100" min="1" max="1" minTier="6" />
+			<ITEM id="1542" weight="150" min="1" max="1" statusMin="100" statusMax="100" minTier="2" />
+			<TYPE weight="50" id="attachment" />
+			<ITEM id="141" weight="50" min="1" max="1" statusMin="90" statusMax="100" minTier="2" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="wooden_crate_mine" name="Wooden Crate (Mine)" priority="30" maxSites="0" coolnessBonus="0" security="base_value" sectorTypes="mine,underground">
 		<TILES>
 			<TILE image="drum_02" frame="1" />
 			<TILE image="drum_02" frame="3" />
@@ -563,13 +607,15 @@
 	</LOOT_PROFILE>
 	<LOOT_PROFILE id="alcohol_cache" name="Alcohol Cache" priority="20" maxSites="0" sectorTypes="lawless,town,underground" coolnessBonus="0">
 		<TILES>
-			<TILE tileset="31" usIndex="1814" />
-			<TILE tileset="31" usIndex="1815" />
-			<TILE tileset="31" usIndex="2311" />
-			<TILE tileset="31" usIndex="2315" />
-			<TILE tileset="31" usIndex="2316" />
+			<TILE image="lawless4" frame="7" kind="prop" />
+			<TILE image="lawless4" frame="8" kind="prop" />
+			<TILE image="lawless4" frame="4" kind="prop" />
+			<TILE image="lawless4" frame="9" kind="prop" />
+			<TILE image="lawless4" frame="10" kind="prop" />
+			<TILE image="lawless" frame="4" kind="prop" />
+			<TILE image="lawless" frame="5" kind="prop" />
 		</TILES>
-		<EMPTY_CHANCE>90</EMPTY_CHANCE>
+		<EMPTY_CHANCE>80</EMPTY_CHANCE>
 		<ROLLS min="1" max="1" />
 		<PLACEMENTS>
 			<PLACEMENT type="hidden" weight="100" />
@@ -612,6 +658,25 @@
 			<ITEM id="37" weight="210" min="1" max="1" statusMin="50" statusMax="100" />
 			<TYPE id="ammo_only" weight="200" />
 			<MONEY weight="50" min="30" max="300" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+	<LOOT_PROFILE id="servant" name="Servant" priority="70" maxSites="0" sectorTypes="town,farm,hospital,military,airport,prison,palace,lawless" coolnessBonus="0">
+		<TILES>
+			<TILE image="lawless2" frame="10" kind="prop" />
+			<TILE image="lawless2" frame="11" kind="prop" />
+			<TILE image="lawless2" frame="12" kind="prop" />
+			<TILE image="lawless2" frame="13" kind="prop" />
+		</TILES>
+		<EMPTY_CHANCE>60</EMPTY_CHANCE>
+		<ROLLS min="1" max="1" />
+		<PLACEMENTS>
+			<PLACEMENT type="hidden" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="37" weight="210" min="1" max="1" statusMin="50" statusMax="100" />
+			<TYPE id="ammo_only" weight="200" />
+			<MONEY weight="50" min="30" max="300" />
+			<TYPE id="rifles_only" weight="1" statusMin="80" minTier="4" />
 		</ITEM_POOL>
 	</LOOT_PROFILE>
 	<LOOT_PROFILE id="weapon_box" name="Weapon Box" priority="80" maxSites="0" sectorTypes="town,farm,hospital,military,airport,prison,palace,lawless,sam" coolnessBonus="0" security="high_value">
@@ -705,7 +770,7 @@
 	</LOOT_PROFILE>
 	<!-- travnik: профили 1-8 и ammo_crate_only добавлены отключёнными: назначь реальные TILES и включи. -->
 
-	<LOOT_PROFILE id="clothing_crate_only" name="Clothing Crate Only" priority="25" maxSites="0" sectorTypes="town,farm,lawless,hospital" coolnessBonus="0" enabled="true">
+	<LOOT_PROFILE id="clothing_crate_only" name="Clothing Crate" priority="25" maxSites="0" sectorTypes="town,farm,lawless,hospital" coolnessBonus="0" enabled="true">
 		<EMPTY_CHANCE>70</EMPTY_CHANCE>
 		<ROLLS min="1" max="1" />
 		<PLACEMENTS>
@@ -718,5 +783,98 @@
 			<TILE image="lawless4" frame="0" kind="prop" />
 			<TILE image="lawless4" frame="1" kind="prop" />
 		</TILES>
+	</LOOT_PROFILE>
+
+	<LOOT_PROFILE id="Gas_cooker" name="Gas Cooker" priority="20" maxSites="10" security="default">
+		 <TILES>                                                                                                                                                                                                                      
+			 <TILE image="furn_6" frame="22" kind="prop" />                                                                                                                                                                           
+			 <TILE image="furn_6" frame="23" kind="prop" />                                                                                                                                                                           
+		</TILES>    
+		<EMPTY_CHANCE>80</EMPTY_CHANCE>
+		<ROLLS min="1" max="1" />
+		<PLACEMENTS>
+			<PLACEMENT type="hidden" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="2000" weight="1" min="1" max="1" statusMin="80" statusMax="100" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+
+	<LOOT_PROFILE id="look_box" name="Look Box" priority="100" maxSites="0">
+		<TILES>
+			<TILE image="furn_mix" frame="6" kind="prop" />
+		</TILES>
+		<EMPTY_CHANCE>60</EMPTY_CHANCE>
+		<ROLLS min="1" max="1" />
+		<PLACEMENTS>
+			<PLACEMENT type="hidden" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="1540" weight="70" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="2316" weight="20" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="206" weight="10" min="1" max="1" statusMin="100" statusMax="100" />
+			<ITEM id="311" weight="80" min="1" max="1" statusMin="100" statusMax="100" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+
+	<LOOT_PROFILE id="Big_trash" name="Trash Pile" priority="100" maxSites="0" sectorTypes="farm,hospital,mine,underground,wealthy">
+		<TILES>
+			<TILE image="dump" frame="4" kind="prop" />
+			<TILE image="dump" frame="5" kind="prop" />
+		</TILES>
+		<EMPTY_CHANCE>60</EMPTY_CHANCE>
+		<ROLLS min="1" max="3" />
+		<PLACEMENTS>
+			<PLACEMENT type="hidden" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="308" weight="100" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="1202" weight="100" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="306" weight="50" min="1" max="1" statusMin="1" statusMax="10" minTier="4" />
+			<ITEM id="1019" weight="70" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="327" weight="50" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="1022" weight="120" min="1" max="1" statusMin="1" statusMax="80" />
+			<ITEM id="1098" weight="40" min="1" max="1" statusMin="1" statusMax="10" minTier="1" />
+			<ITEM id="203" weight="40" min="1" max="1" statusMin="1" statusMax="10" minTier="2" />
+			<ITEM id="1174" weight="40" min="1" max="1" statusMin="1" statusMax="10" minTier="2" />
+			<ITEM id="304" weight="50" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="243" weight="40" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="1543" weight="60" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="322" weight="40" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="316" weight="50" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="312" weight="70" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="305" weight="40" min="1" max="1" statusMin="1" statusMax="10" minTier="4" />
+		</ITEM_POOL>
+	</LOOT_PROFILE>
+
+	<LOOT_PROFILE id="Big_trash_town" name="Trash Pile (Town)" priority="100" maxSites="0" sectorTypes="airport,lawless,military,palace,prison,sam,town">
+		<TILES>
+			<TILE image="dump" frame="4" kind="prop" />
+			<TILE image="dump" frame="5" kind="prop" />
+		</TILES>
+		<EMPTY_CHANCE>60</EMPTY_CHANCE>
+		<ROLLS min="1" max="3" />
+		<PLACEMENTS>
+			<PLACEMENT type="hidden" weight="100" />
+		</PLACEMENTS>
+		<ITEM_POOL>
+			<ITEM id="308" weight="100" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="1202" weight="100" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="306" weight="50" min="1" max="1" statusMin="1" statusMax="10" minTier="4" />
+			<ITEM id="1019" weight="70" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="327" weight="50" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="203" weight="40" min="1" max="1" statusMin="1" statusMax="10" minTier="2" />
+			<ITEM id="1174" weight="40" min="1" max="1" statusMin="1" statusMax="10" minTier="2" />
+			<ITEM id="304" weight="50" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="243" weight="40" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="322" weight="40" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="316" weight="50" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="312" weight="70" min="1" max="1" statusMin="1" statusMax="10" />
+			<ITEM id="305" weight="40" min="1" max="1" statusMin="1" statusMax="10" minTier="4" />
+			<TYPE id="backpacks_only" weight="40" statusMin="1" statusMax="10" />
+			<TYPE id="lbe_only" weight="40" statusMin="1" statusMax="10" />
+			<TYPE id="smg_only" weight="30" statusMin="1" statusMax="10" />
+			<TYPE id="rifles_only" weight="20" statusMin="1" statusMax="10" />
+		</ITEM_POOL>
 	</LOOT_PROFILE>
 </ENVIRONMENT_LOOT>

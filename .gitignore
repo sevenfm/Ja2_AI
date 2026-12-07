@@ -56,7 +56,10 @@ bin/
 *.sdf
 *.opensdf
 .vs/
-.editorconfig
+
+# Ignore per-user Visual Studio overrides, keep shared .props tracked
+.user
+.user.props
 
 # Ignore per-user Visual Studio overrides, keep shared .props tracked
 .user
@@ -76,15 +79,6 @@ bin/
 /.opencode/instructions
 /opencode.jsonc
 /sourcecraft_history.md
-
-# ==========================================
-# Исходники VFS лежат в каталоге build, который игнорируется выше.
-# Возвращаем в git файлы проектов Visual Studio для VFS и 7z.
-# ==========================================
-!/ext/VFS/build/
-/ext/VFS/build/*
-!/ext/VFS/build/*.vcxproj
-!/ext/VFS/build/*.vcxproj.filters
 
 # Python bytecode
 __pycache__/

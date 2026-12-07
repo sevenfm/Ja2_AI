@@ -42,6 +42,9 @@
 	//#include <vector>
 #endif
 
+// travnik: extra tile types for fortifications
+#include "Feature/FortificationTiles/FortificationTiles.h"
+
 #include "connect.h"
 
 #ifdef JA2EDITOR
@@ -166,8 +169,10 @@ void InitNewOverheadDB( UINT8 ubTilesetID )
 	UINT32					dbSize = 0;
 
 
-	for (uiLoop = 0; uiLoop < (UINT32)giNumberOfTileTypes; uiLoop++)
+	// travnik: include extra fortification types
+	for (UINT32 uiTypeIndex = 0; uiTypeIndex < FortificationTiles::GetProcessingTypeCount(); uiTypeIndex++)
 	{
+		uiLoop = FortificationTiles::GetProcessingType(uiTypeIndex);
 
 		// Create video object
 
@@ -224,10 +229,18 @@ void InitNewOverheadDB( UINT8 ubTilesetID )
 	}
 
 	// NOW LOOP THROUGH AND CREATE DATABASE
-	for( cnt1 = 0; cnt1 < (UINT32)giNumberOfTileTypes; cnt1++ )
+	// travnik: include extra fortification types
+	for( UINT32 uiTypeIndex = 0; uiTypeIndex < FortificationTiles::GetProcessingTypeCount(); uiTypeIndex++ )
 	{
+		cnt1 = FortificationTiles::GetProcessingType( uiTypeIndex );
+
 		// Get number of regions
 		s = gSmTileSurf[ cnt1 ];
+
+		if ( s.vo == NULL )
+		{
+			continue;
+		}
 
 		NumRegions = s.vo->usNumberOfObjects;
 
@@ -284,9 +297,15 @@ void DeleteOverheadDB( )
 {
 	INT32 cnt;
 
-	for( cnt = 0; cnt < giNumberOfTileTypes; cnt++ )
+	// travnik: delete extra fortification types too
+	for( cnt = 0; cnt < (INT32)FortificationTiles::GetProcessingTypeCount(); cnt++ )
 	{
-		DeleteVideoObject( gSmTileSurf[ cnt ].vo );
+		const UINT32 uiType = FortificationTiles::GetProcessingType( (UINT32)cnt );
+
+		if ( gSmTileSurf[ uiType ].vo != NULL )
+		{
+			DeleteVideoObject( gSmTileSurf[ uiType ].vo );
+		}
 	}
 
 }
@@ -1059,16 +1078,20 @@ void RenderOverheadMap( INT16 sStartPointX_M, INT16 sStartPointY_M, INT16 sStart
 						sX = sTempPosX_S;
 						sY = sTempPosY_S - sHeight + ( gsRenderHeight / 5 );
 
-						pTile->vo->pShadeCurrent= gSmTileSurf[ pTile->fType ].vo->pShades[pNode->ubShadeLevel];
-
-						// RENDER!
-						//BltVideoObjectFromIndex(	FRAME_BUFFER, SGR1, gSmallTileDatabase[ gpWorldLevelData[ usTileIndex ].pLandHead->usIndex ], sX, sY, VO_BLT_SRCTRANSPARENCY, NULL );
-						//BltVideoObjectFromIndex(	FRAME_BUFFER, SGR1, 0, sX, sY, VO_BLT_SRCTRANSPARENCY, NULL );
-						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex );
-						if(sHeight != gsRenderHeight)//dnl ch82 061213 incorrect but better then nothing approximation to fill black area in height ground maps
+						// travnik: guard against missing overhead surface
+						if ( pTile->vo != NULL && gSmTileSurf[ pTile->fType ].vo != NULL )
 						{
-							sY = sTempPosY_S;
-							Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex);
+							pTile->vo->pShadeCurrent= gSmTileSurf[ pTile->fType ].vo->pShades[pNode->ubShadeLevel];
+
+							// RENDER!
+							//BltVideoObjectFromIndex(	FRAME_BUFFER, SGR1, gSmallTileDatabase[ gpWorldLevelData[ usTileIndex ].pLandHead->usIndex ], sX, sY, VO_BLT_SRCTRANSPARENCY, NULL );
+							//BltVideoObjectFromIndex(	FRAME_BUFFER, SGR1, 0, sX, sY, VO_BLT_SRCTRANSPARENCY, NULL );
+							Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex );
+							if(sHeight != gsRenderHeight)//dnl ch82 061213 incorrect but better then nothing approximation to fill black area in height ground maps
+							{
+								sY = sTempPosY_S;
+								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex);
+							}
 						}
 						pNode = pNode->pPrevNode;
 					}
@@ -1161,10 +1184,14 @@ void RenderOverheadMap( INT16 sStartPointX_M, INT16 sStartPointY_M, INT16 sStart
 
 								sY += ( gsRenderHeight / 5 );
 
-								pTile->vo->pShadeCurrent= gSmTileSurf[ pTile->fType ].vo->pShades[pNode->ubShadeLevel];
+								// travnik: guard against missing overhead surface
+								if ( pTile->vo != NULL && gSmTileSurf[ pTile->fType ].vo != NULL )
+								{
+									pTile->vo->pShadeCurrent= gSmTileSurf[ pTile->fType ].vo->pShades[pNode->ubShadeLevel];
 
-								// RENDER!
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex );
+									// RENDER!
+									Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex );
+								}
 							}
 						}
 						pNode = pNode->pNext;
@@ -1188,10 +1215,14 @@ void RenderOverheadMap( INT16 sStartPointX_M, INT16 sStartPointY_M, INT16 sStart
 
 							sY += ( gsRenderHeight / 5 );
 
-							pTile->vo->pShadeCurrent= gSmTileSurf[ pTile->fType ].vo->pShades[pNode->ubShadeLevel];
+							// travnik: guard against missing overhead surface
+							if ( pTile->vo != NULL && gSmTileSurf[ pTile->fType ].vo != NULL )
+							{
+								pTile->vo->pShadeCurrent= gSmTileSurf[ pTile->fType ].vo->pShades[pNode->ubShadeLevel];
 
-							// RENDER!
-							Blt8BPPDataTo16BPPBufferShadow((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex );
+								// RENDER!
+								Blt8BPPDataTo16BPPBufferShadow((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex );
+							}
 						}
 						pNode = pNode->pNext;
 					}
@@ -1220,10 +1251,14 @@ void RenderOverheadMap( INT16 sStartPointX_M, INT16 sStartPointY_M, INT16 sStart
 
 								sY += ( gsRenderHeight / 5 );
 
-								pTile->vo->pShadeCurrent= gSmTileSurf[ pTile->fType ].vo->pShades[pNode->ubShadeLevel];
+								// travnik: guard against missing overhead surface
+								if ( pTile->vo != NULL && gSmTileSurf[ pTile->fType ].vo != NULL )
+								{
+									pTile->vo->pShadeCurrent= gSmTileSurf[ pTile->fType ].vo->pShades[pNode->ubShadeLevel];
 
-								// RENDER!
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex );
+									// RENDER!
+									Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex );
+								}
 							}
 						}
 						pNode = pNode->pNext;
@@ -1309,10 +1344,14 @@ void RenderOverheadMap( INT16 sStartPointX_M, INT16 sStartPointY_M, INT16 sStart
 
 								sY += ( gsRenderHeight / 5 );
 
-								pTile->vo->pShadeCurrent= gSmTileSurf[ pTile->fType ].vo->pShades[pNode->ubShadeLevel];
+								// travnik: guard against missing overhead surface
+								if ( pTile->vo != NULL && gSmTileSurf[ pTile->fType ].vo != NULL )
+								{
+									pTile->vo->pShadeCurrent= gSmTileSurf[ pTile->fType ].vo->pShades[pNode->ubShadeLevel];
 
-								// RENDER!
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex );
+									// RENDER!
+									Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, pTile->vo, sX, sY, pTile->usSubIndex );
+								}
 							}
 						}
 						pNode = pNode->pNext;
@@ -2233,10 +2272,16 @@ void CopyOverheadDBShadetablesFromTileset( )
 	PTILE_IMAGERY	pTileSurf;
 
 
-	// Loop through tileset
-	for (uiLoop = 0; uiLoop < (UINT32)giNumberOfTileTypes; uiLoop++)
+	// travnik: copy shade tables for extra fortification types
+	for (UINT32 uiTypeIndex = 0; uiTypeIndex < FortificationTiles::GetProcessingTypeCount(); uiTypeIndex++)
 	{
+		uiLoop = FortificationTiles::GetProcessingType( uiTypeIndex );
 		pTileSurf = ( gTileSurfaceArray[ uiLoop ] );
+
+		if ( pTileSurf == NULL || gSmTileSurf[ uiLoop ].vo == NULL )
+		{
+			continue;
+		}
 
 		gSmTileSurf[ uiLoop ].vo->fFlags |= VOBJECT_FLAG_SHADETABLE_SHARED;
 
@@ -2268,8 +2313,16 @@ void UpdateOverheadTileShade(void)
 		}
 		else*/
 		{
-			for (uiLoop = 0; uiLoop < (UINT32)giNumberOfTileTypes; uiLoop++)
+			// travnik: update shades for extra fortification types
+			for (UINT32 uiTypeIndex = 0; uiTypeIndex < FortificationTiles::GetProcessingTypeCount(); uiTypeIndex++)
 			{
+				uiLoop = FortificationTiles::GetProcessingType( uiTypeIndex );
+
+				if ( gSmTileSurf[uiLoop].vo == NULL )
+				{
+					continue;
+				}
+
 				for (uiLoop2 = 0; uiLoop2 < HVOBJECT_SHADE_TABLES; uiLoop2++)
 				{
 					gSmTileSurf[uiLoop].vo->pShades[uiLoop2] = Create16BPPPaletteShaded(gSmTileSurf[uiLoop].vo->pPaletteEntry, 100, 100, 100, FALSE);
