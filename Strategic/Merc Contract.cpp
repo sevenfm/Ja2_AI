@@ -38,7 +38,7 @@
 	#include "Vehicles.h"
 	#include "email.h"
 	#include "Map Screen Helicopter.h"
-	#include "SquadBivouacManager.h"	// SQUAD_BIVOUAC
+	#include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
 #endif
 
 #include "GameSettings.h"
@@ -934,7 +934,7 @@ BOOLEAN StrategicRemoveMerc( SOLDIERTYPE *pSoldier )
 {
 	UINT8	ubHistoryCode=0;
 
-	// SQUAD_BIVOUAC: the merc is leaving the party for good (dismissal, contract expiry,
+	// travnik: the merc is leaving the party for good (dismissal, contract expiry,
 	// dead merc cleanup). If he is the last member of a squad with a NON-EMPTY bivouac,
 	// drop the bivouac items into the squad's sector - otherwise they would vanish
 	// together with the squad. Must run BEFORE RemoveCharacterFromSquads(), while the

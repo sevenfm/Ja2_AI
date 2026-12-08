@@ -190,7 +190,7 @@ void RenderMapBorder( void )
 			BlitInventoryPoolGraphic( );
 		}
 
-		// SQUAD_BIVOUAC: compact panel may be open over the team list column
+		// travnik: compact panel may be open over the team list column
 		// at the same time as the fullscreen sector inventory
 		if( fShowBivouacPanel )
 		{
@@ -216,7 +216,7 @@ void RenderMapBorder( void )
 	// show the level marker
 	DisplayCurrentLevelMarker( );
 
-	// SQUAD_BIVOUAC: compact panel renders over the team list column, on top of everything
+	// travnik: compact panel renders over the team list column, on top of everything
 	if( fShowBivouacPanel )
 	{
 		RenderBivouacPanel( );

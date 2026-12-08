@@ -43,7 +43,7 @@
 #include "Map Information.h"//dnl ch51 091009
 #include "Interface Items.h"
 #include "Food.h"	// added by Flugente
-#include "SquadBivouacManager.h"	// SQUAD_BIVOUAC
+#include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
 #include "Campaign Types.h"	// added by Flugente
 
 // Flugente: gear templates
@@ -138,7 +138,7 @@ BOOLEAN fFlashHighLightInventoryItemOnradarMap = FALSE;
 
 INT32 iCurrentlyPickedUpItem = -1;
 
-// SQUAD_BIVOUAC: slot index the cursor item was picked from in the bivouac panel
+// travnik: slot index the cursor item was picked from in the bivouac panel
 // (-1 = none). PlaceObjectInInventoryStash treats iCurrentlyPickedUpItem as an index
 // into pInventoryPoolList (sector stash) - a bivouac index (0..29) would collide with
 // real sector indices, so the bivouac source slot is tracked separately
@@ -252,13 +252,13 @@ extern UINT16 gusExternVoSubIndex;
 
 extern	MOUSE_REGION    gMPanelRegion;
 
-// SQUAD_BIVOUAC: merc inventory supporting regions (defined in mapscreen.cpp)
+// travnik: merc inventory supporting regions (defined in mapscreen.cpp)
 extern MOUSE_REGION gMapMercWeightRegion;
 extern MOUSE_REGION gMapMercCamoRegion;
 
 extern void InternalMAPBeginItemPointer( SOLDIERTYPE *pSoldier );
 
-// SQUAD_BIVOUAC: left-panel bivouac inventory state
+// travnik: left-panel bivouac inventory state
 // Grid layout clones the vehicle trunk: 3 columns x 10 rows of BIG_INV_SLOT sized cells,
 // the grid is CENTERED within the panel. The panel covers the team list column BELOW the
 // portrait area (like the item description box) down to the bottom interface strip.
@@ -284,10 +284,10 @@ extern void InternalMAPBeginItemPointer( SOLDIERTYPE *pSoldier );
 #define BIVOUAC_PANEL_GRID_HEIGHT				((BIVOUAC_PANEL_ROWS - 1) * BIVOUAC_PANEL_ROW_STEP + BIVOUAC_PANEL_CELL_HEIGHT)
 #define BIVOUAC_PANEL_BORDER					2
 
-// SQUAD_BIVOUAC: background region covering the whole panel - blocks team list tooltips/highlight underneath
+// travnik: background region covering the whole panel - blocks team list tooltips/highlight underneath
 static MOUSE_REGION BivouacPanelMaskRegion;
 
-// SQUAD_BIVOUAC: wood panel background (same graphic as the map screen item description box)
+// travnik: wood panel background (same graphic as the map screen item description box)
 static UINT32 guiBivouacPanelBackground = 0;
 
 MOUSE_REGION BivouacPanelSlots[ BIVOUAC_NUM_SLOTS ];
@@ -297,7 +297,7 @@ UINT32 guiBivouacPanelDropAllButtonImage = 0;
 UINT32 guiBivouacPanelDropAllButton = 0;
 static BOOLEAN gfBivouacPanelCreated = FALSE;
 
-// SQUAD_BIVOUAC: dedicated stash for the panel. Deliberately separate from pInventoryPoolList
+// travnik: dedicated stash for the panel. Deliberately separate from pInventoryPoolList
 // so the bivouac panel and the fullscreen sector inventory can be open at the same time
 // without clobbering each other's contents.
 // NON-static: SquadBivouacManager::DumpToFloor syncs the panel edits into the squad slots
@@ -305,7 +305,7 @@ static BOOLEAN gfBivouacPanelCreated = FALSE;
 // be used for the bivouac).
 std::vector<WORLDITEM> pBivouacPanelList;
 
-// SQUAD_BIVOUAC: TRUE if the slot is disabled (not configured to a pocket template)
+// travnik: TRUE if the slot is disabled (not configured to a pocket template)
 static BOOLEAN BivouacSlotDisabled( INT32 iSlot )
 {
 	BivouacSlotConfig config = SQBM().GetSlotConfig( iSlot );
@@ -319,7 +319,7 @@ static BOOLEAN BivouacSlotDisabled( INT32 iSlot )
 	return( FALSE );
 }
 
-// SQUAD_BIVOUAC: place the whole cursor stack into the bivouac panel stash.
+// travnik: place the whole cursor stack into the bivouac panel stash.
 // Returns TRUE when the cursor is empty afterwards (everything fit); FALSE when the
 // bivouac is full / no slot accepts the item and (part of) the item is still on the cursor
 static BOOLEAN BivouacTryPlaceCursorItem( void )
@@ -389,6 +389,96 @@ static BOOLEAN BivouacTryPlaceCursorItem( void )
 
 	// no accepting slot (full / rules), item (or remainder) still on the cursor
 	return( FALSE );
+}
+
+// travnik: TRUE if the object pointer is one of the bivouac panel stash slots.
+// Used by the item transformation code to detect a crate that lives in the bivouac.
+BOOLEAN IsBivouacPanelObject( OBJECTTYPE* pObj )
+{
+	if ( pObj == NULL || pBivouacPanelList.size() < BIVOUAC_NUM_SLOTS )
+	{
+		return( FALSE );
+	}
+
+	for ( INT32 i = 0; i < BIVOUAC_NUM_SLOTS; ++i )
+	{
+		if ( &( pBivouacPanelList[i].object ) == pObj )
+		{
+			return( TRUE );
+		}
+	}
+
+	return( FALSE );
+}
+
+// travnik: place a whole stack into the bivouac panel stash (stack into matching slots,
+// then empty ones), obeying the per-slot rules. Returns TRUE when pObj is empty
+// afterwards, FALSE when (part of) it did not fit and remains in pObj.
+// Same rules as BivouacTryPlaceCursorItem, but operates on an arbitrary object
+// (used by the crate -> magazines transformation).
+BOOLEAN BivouacPlaceObjectInPanelStash( OBJECTTYPE* pObj )
+{
+	if ( pObj == NULL || pObj->exists() == false )
+	{
+		return( TRUE );
+	}
+
+	if ( pBivouacPanelList.size() < BIVOUAC_NUM_SLOTS )
+	{
+		return( FALSE );
+	}
+
+	// same item: stack into the first matching slot (money merges internally)
+	for ( INT32 iSlot = 0; iSlot < BIVOUAC_NUM_SLOTS; ++iSlot )
+	{
+		WORLDITEM& wi = pBivouacPanelList[iSlot];
+
+		if ( wi.object.exists() && wi.object.usItem == pObj->usItem )
+		{
+			int iReason = SQBM().CanItemFitInBivouacSlot( (UINT8)iSlot, pObj,
+				(UINT8)pObj->ubNumberOfObjects, &( wi.object ) );
+
+			if ( iReason == BIVOUAC_FIT_OK )
+			{
+				wi.object.AddObjectsToStack( *pObj, ALL_OBJECTS, NULL, STACK_SIZE_LIMIT );
+				wi.fExists = TRUE;
+				wi.bVisible = 1;
+
+				if ( pObj->exists() == false )
+				{
+					return( TRUE );
+				}
+			}
+		}
+	}
+
+	// no stack partner (or leftover): free slots that accept the item
+	for ( INT32 iSlot = 0; iSlot < BIVOUAC_NUM_SLOTS; ++iSlot )
+	{
+		WORLDITEM& wi = pBivouacPanelList[iSlot];
+
+		if ( wi.object.exists() == false )
+		{
+			int iReason = SQBM().CanItemFitInBivouacSlot( (UINT8)iSlot, pObj,
+				(UINT8)pObj->ubNumberOfObjects, NULL );
+
+			if ( iReason == BIVOUAC_FIT_OK )
+			{
+				pObj->MoveThisObjectTo( wi.object );
+				wi.fExists = TRUE;
+				wi.bVisible = 1;
+				wi.sGridNo = -1;
+				wi.usFlags = WORLD_ITEM_REACHABLE;
+
+				if ( pObj->exists() == false )
+				{
+					return( TRUE );
+				}
+			}
+		}
+	}
+
+	return( pObj->exists() == false );
 }
 
 extern UINT32 GetLastTimePlayerWasInSector(INT16 sMapX, INT16 sMapY, INT8 sMapZ);	// Flugente: get time for another sector
@@ -461,17 +551,17 @@ BOOLEAN CanPlayerUseSectorInventory( SOLDIERTYPE *pSelectedSoldier );
 
 extern void MAPEndItemPointer( );
 
-// SQUAD_BIVOUAC: dedicated stash of the bivouac panel (defined below, non-static:
+// travnik: dedicated stash of the bivouac panel (defined below, non-static:
 // SquadBivouacManager::DumpToFloor reads it to sync panel edits before a dump)
 extern std::vector<WORLDITEM> pBivouacPanelList;
 extern	BOOLEAN GetCurrentBattleSectorXYZAndReturnTRUEIfThereIsABattle( INT16 *psSectorX, INT16 *psSectorY, INT16 *psSectorZ );
 extern BOOLEAN MAPInternalInitItemDescriptionBox( OBJECTTYPE *pObject, UINT8 ubStatusIndex, SOLDIERTYPE *pSoldier );
 
-// SQUAD_BIVOUAC: compact left-panel bivouac inventory (visual clone of the vehicle trunk UI)
+// travnik: compact left-panel bivouac inventory (visual clone of the vehicle trunk UI)
 BOOLEAN fShowBivouacPanel = FALSE;
 void CreateDestroyBivouacPanel( void );
 BOOLEAN IsBivouacPanelAllowedForSelectedChar( void );
-void CloseBivouacPanel( BOOLEAN fSaveStash );
+void CloseBivouacPanel( void );
 void RenderBivouacPanel( void );
 void BuildBivouacPanelStash( void );
 static void BivouacPanelCreateSlots( void );
@@ -1721,6 +1811,12 @@ void MapInvenPoolSlots(MOUSE_REGION * pRegion, INT32 iReason )
 
 			iCurrentlyPickedUpItem = ( iCurrentInventoryPoolPage * MAP_INVENTORY_POOL_SLOT_COUNT ) + iCounter;
 
+			// travnik: the cursor item now comes from the SECTOR stash, not the bivouac
+			// panel - clear the stale bivouac source slot, otherwise a later placement
+			// into a sector slot would treat the item as bivouac-sourced and skip
+			// ownership bookkeeping (see PlaceObjectInInventoryStash call below)
+			iCurrentlyPickedUpBivouacItem = -1;
+
 			// check if this is the loaded sector, if so, then notify player, can't do anything
 			if( ( sSelMapX == gWorldSectorX )&&( gWorldSectorY == sSelMapY ) &&(gbWorldSectorZ == iCurrentMapSectorZ ) )
 			{
@@ -1785,18 +1881,18 @@ void MapInvenPoolSlots(MOUSE_REGION * pRegion, INT32 iReason )
 
 			//CHRISL: Allow CTRL+LMB to clean up stacks just like we do with personal inventory
 			//Currently, screen isn't automatically refreshing.  You have to move your cursor after CTRL+LMB to see the results.
-			// SQUAD_BIVOUAC: while the bivouac panel is open, CTRL+LMB over a sector inventory
+			// travnik: while the bivouac panel is open, CTRL+LMB over a sector inventory
 			// slot sends the cursor stack INTO the bivouac instead of merging
 			if ( _KeyDown(CTRL) && fShowBivouacPanel )
 			{
 				if( BivouacTryPlaceCursorItem( ) )
 				{
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ 70 ] );
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_MOVED_TO_BIVOUAC ] );
 					MAPEndItemPointer( );
 				}
 				else
 				{
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ 72 ] );
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_FULL ] );
 				}
 
 				fMapPanelDirty = TRUE;
@@ -1814,7 +1910,7 @@ void MapInvenPoolSlots(MOUSE_REGION * pRegion, INT32 iReason )
 			}
 
 			// Else, try to place here
-			// SQUAD_BIVOUAC: when the cursor item came from the bivouac panel, the sector
+			// travnik: when the cursor item came from the bivouac panel, the sector
 			// index is unknown (-1) - ownership tracking inside PlaceObjectInInventoryStash
 			// must not use a bivouac slot index as a sector index
 			INT32 iSectorSourceSlot = iCurrentlyPickedUpItem;
@@ -2084,25 +2180,46 @@ void CreateMapInventoryButtons(void)
 	HandleSetFilterButtons();
 
 	// Gear Template: Save template button
-	guiMapInvenFilterButtonImage[10] = LoadButtonImage("INTERFACE\\sector_inventory_buttons.sti", 40, 40, -1, 41, -1);
+	guiMapInvenFilterButtonImage[10] = LoadButtonImage(
+		INTERFACE_SECTOR_INV_BUTTONS_FILENAME,
+		static_cast<INT32>(MapInventoryFilterButtons::SaveTemplateButtonOn),
+		static_cast<INT32>(MapInventoryFilterButtons::SaveTemplateButtonOn),
+		-1,
+		static_cast<INT32>(MapInventoryFilterButtons::SaveTemplateButtonOff),
+		-1
+	);
 	guiMapInvenFilterButton[10] = QuickCreateButton(guiMapInvenFilterButtonImage[10], INVEN_POOL_X + 371 + xResOffset, INVEN_POOL_Y + 10 + yResOffset,
 		BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
 		NULL, (GUI_CALLBACK)MapInventoryWriteEquipmentTemplate);
 	// Gear Template: Read template button
-	guiMapInvenFilterButtonImage[11] = LoadButtonImage("INTERFACE\\sector_inventory_buttons.sti", 42, 42, -1, 43, -1);
+	guiMapInvenFilterButtonImage[11] = LoadButtonImage(
+		INTERFACE_SECTOR_INV_BUTTONS_FILENAME,
+		static_cast<INT32>(MapInventoryFilterButtons::ReadTemplateButtonOn),
+		static_cast<INT32>(MapInventoryFilterButtons::ReadTemplateButtonOn),
+		-1,
+		static_cast<INT32>(MapInventoryFilterButtons::ReadTemplateButtonOff),
+		-1
+	);
+
 	guiMapInvenFilterButton[11] = QuickCreateButton(guiMapInvenFilterButtonImage[11], INVEN_POOL_X + 406 + xResOffset, INVEN_POOL_Y + 10 + yResOffset,
 		BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
 		NULL, (GUI_CALLBACK)MapInventoryReadEquipmentTemplate);
 
-	// SQUAD_BIVOUAC: open/close the squad bivouac panel.
+	// travnik: open/close the squad bivouac panel.
 	// Reuses the sector inventory zoom icon (magnifier) - it visually reads as "look inside".
 	// The button is only clickable when a bivouac-capable character is selected.
-	guiMapInvenFilterButtonImage[12] = LoadButtonImage("INTERFACE\\sector_inventory_buttons.sti", 0, 0, -1, 1, -1);
+	guiMapInvenFilterButtonImage[12] = LoadButtonImage(
+		INTERFACE_SECTOR_INV_BUTTONS_FILENAME,
+		-1,
+		static_cast<INT32>(MapInventoryFilterButtons::OpenBivouacOn),
+		-1,
+		static_cast<INT32>(MapInventoryFilterButtons::DropAllFromBivouacOff),
+		-1);
 	guiMapInvenFilterButton[12] = QuickCreateButton(guiMapInvenFilterButtonImage[12], INVEN_POOL_X + 441 + xResOffset, INVEN_POOL_Y + 10 + yResOffset,
 		BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
 		NULL, (GUI_CALLBACK)MapInventoryBivouacToggleBtn);
 
-	SetButtonFastHelpText(guiMapInvenFilterButton[12], gzLateLocalizedString[ 82 ]);
+	SetButtonFastHelpText(guiMapInvenFilterButton[12], gzLateLocalizedString[ BIVOUAC_TEXT_TOGGLE_HELP ]);
 	return;
 }
 
@@ -2568,14 +2685,14 @@ void BeginInventoryPoolPtr( OBJECTTYPE *pInventorySlot )
 
 		if ( _KeyDown ( CTRL ))//MM: Pass item to selected merc.  Delete if none selected.
 		{
-			// SQUAD_BIVOUAC: with the bivouac panel open, CTRL+LMB sends the picked item
+			// travnik: with the bivouac panel open, CTRL+LMB sends the picked item
 			// into the bivouac instead of autoplacing it into the merc's inventory (the
 			// vanilla path also force-opens the merc inventory panel under the bivouac)
 			if( fShowBivouacPanel )
 			{
 				if( BivouacTryPlaceCursorItem( ) )
 				{
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ 70 ] );
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_MOVED_TO_BIVOUAC ] );
 					MAPEndItemPointer( );
 				}
 				else
@@ -2583,7 +2700,7 @@ void BeginInventoryPoolPtr( OBJECTTYPE *pInventorySlot )
 					// bivouac (partially) full: return everything to the sector stash slot
 					gpItemPointer->MoveThisObjectTo( *pInventorySlot );
 					MAPEndItemPointer( );
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ 72 ] );
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_FULL ] );
 				}
 
 				if ( fShowMapInventoryPool )
@@ -2858,7 +2975,7 @@ BOOLEAN AutoPlaceObjectInInventoryStash( OBJECTTYPE *pItemPtr, INT32 sGridNo, IN
 			}
 			else
 			{
-				// SQUAD_BIVOUAC: sGridNo == 0 means "don't touch position data" - still
+				// travnik: sGridNo == 0 means "don't touch position data" - still
 				// mark the freshly occupied slot valid for the UI (matches SaveSeenAndUnseenItems)
 				pInventoryPoolList[cnt].bVisible = 1;
 				pInventoryPoolList[cnt].fExists = TRUE;
@@ -3645,7 +3762,7 @@ void HandleButtonStatesWhileMapInventoryActive( void )
 		DisableButton( guiMapInvenSortButton[ 3 ] );
 	}
 
-	// SQUAD_BIVOUAC: the bivouac toggle button is enabled only when opening the bivouac
+	// travnik: the bivouac toggle button is enabled only when opening the bivouac
 	// is currently allowed (same checks as the 'B' hotkey: no cursor item, valid squad
 	// character, squad not moving, peaceful sector, enough live mercs). While the panel
 	// is open the button must stay enabled so it can close the panel again.
@@ -6683,7 +6800,7 @@ void TemplateNameInputCallBack(UINT8 ubResult)
 		SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
 		if (pSoldier)
 		{
-			// ����������: ������� ��������� ������ ������ ��������� �� ����� � �������� ��� �����
+			// ИСПРАВЛЕНО: Создаем экземпляр нового класса менеджера на стеке и вызываем его метод
 			GearTemplateManager gearManager;
 			gearManager.CreateFromSoldier(pSoldier, gszMsgBoxInputString);
 
@@ -6714,7 +6831,7 @@ void MapInventoryWriteEquipmentTemplate(GUI_BUTTON* btn, INT32 reason)
 	{
 		if (btn->uiFlags & (BUTTON_CLICKED_ON))
 		{
-			// �����������: ����� ������� ���� �������, ����� ������ ��������� � �������� ���������
+			// ИСПРАВЛЕНИЕ: Сразу снимаем флаг нажатия, чтобы кнопка вернулась в исходное состояние
 			btn->uiFlags &= ~(BUTTON_CLICKED_ON);
 
 			//TODO travnik SOLDIERTYPE* pSoldier = gCharactersList[bSelectedInfoChar].usSolID;
@@ -6747,7 +6864,7 @@ void MapInventoryReadEquipmentTemplate(GUI_BUTTON* btn, INT32 reason)
 	{
 		if (btn->uiFlags & (BUTTON_CLICKED_ON))
 		{
-			// �����������: ������� ���� �������. ���� ��������� �����, � ������ ��������� ���������.
+			// ИСПРАВЛЕНИЕ: Снимаем флаг нажатия. Меню откроется рядом, а кнопка визуально отожмется.
 			btn->uiFlags &= ~(BUTTON_CLICKED_ON);
 
 			//TODO travnik SOLDIERTYPE* pSoldier = gCharactersList[bSelectedInfoChar].usSolID;
@@ -6774,7 +6891,7 @@ void MapInventoryReadEquipmentTemplate(GUI_BUTTON* btn, INT32 reason)
 	}
 }
 
-// SQUAD_BIVOUAC: sector inventory toolbar button - open/close the bivouac panel.
+// travnik: sector inventory toolbar button - open/close the bivouac panel.
 // Mirrors the 'B' hotkey handler in mapscreen.cpp: close when open, otherwise run the
 // full access check for the selected character and open the panel for his squad.
 void MapInventoryBivouacToggleBtn( GUI_BUTTON* btn, INT32 reason )
@@ -6796,7 +6913,7 @@ void MapInventoryBivouacToggleBtn( GUI_BUTTON* btn, INT32 reason )
 			if( fShowBivouacPanel )
 			{
 				// close: stash stored back via CreateDestroyBivouacPanel
-				CloseBivouacPanel( TRUE );
+				CloseBivouacPanel();
 			}
 			else if( IsBivouacPanelAllowedForSelectedChar( ) )
 			{
@@ -6805,14 +6922,14 @@ void MapInventoryBivouacToggleBtn( GUI_BUTTON* btn, INT32 reason )
 
 				fShowBivouacPanel = TRUE;
 
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ 69 ] );
+				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_VIEWING ] );
 			}
 		}
 	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-// SQUAD_BIVOUAC: compact left-panel bivouac inventory
+// travnik: compact left-panel bivouac inventory
 //
 // Visual/functional clone of the vehicle trunk grid (3 columns, BIG_INV_SLOT sized cells) rendered
 // over the left-hand team list column. Data flows through the dedicated pBivouacPanelList stash
@@ -6833,7 +6950,7 @@ static void BivouacPanelGetSlotCoords( INT32 iCounter, INT16 *psX, INT16 *psY )
 	*psY = (INT16)( sGridY + ( ( iCounter / BIVOUAC_PANEL_COLS ) * BIVOUAC_PANEL_ROW_STEP ) );
 }
 
-// SQUAD_BIVOUAC: Y of the bottom button row, centered in the strip between the bottom of
+// travnik: Y of the bottom button row, centered in the strip between the bottom of
 // the slot grid and the bottom edge of the panel. The grid bottom must be computed the
 // same way BivouacPanelGetSlotCoords does it.
 static INT16 BivouacPanelGetButtonsY( void )
@@ -6867,7 +6984,7 @@ BOOLEAN IsBivouacPanelAllowedForSelectedChar( void )
 		return( FALSE );
 	}
 
-	return( SQBM().UpdateBivouacUIModeForSelectedChar( bSelectedInfoChar ) );
+	return( SQBM().CanSelectedCharAccessBivouac( bSelectedInfoChar ) );
 }
 
 void BuildBivouacPanelStash( void )
@@ -6875,17 +6992,18 @@ void BuildBivouacPanelStash( void )
 	// fill the dedicated panel stash from the squad's bivouac slots
 	SQBM().BuildBivouacStash( pBivouacPanelList );
 
-	// single page, no unseen items
-	iCurrentInventoryPoolPage = 0;
-	iLastInventoryPoolPage = 0;
-	uiNumberOfUnSeenItems = 0;
-	pUnSeenItems.clear();
-
-	fMapInventoryZoom = FALSE;
-	fWaitingForZoomInput = FALSE;
+	// travnik: do NOT touch the sector-inventory globals here
+	// (iCurrentInventoryPoolPage / iLastInventoryPoolPage / uiNumberOfUnSeenItems /
+	// pUnSeenItems / fMapInventoryZoom / fWaitingForZoomInput). The bivouac panel
+	// has its own stash (pBivouacPanelList) and its own renderer; those globals
+	// belong to the fullscreen SECTOR inventory, which can be open at the same
+	// time. Clobbering them made the next SaveSeenAndUnseenItems() save only page 0
+	// and drop the unseen list, so the following open rebuilt the sector items with
+	// the 'inaccessible items fix' (WORLD_ITEM_REACHABLE) - previously unreachable
+	// (hatched) items became reachable.
 }
 
-// SQUAD_BIVOUAC: header column buttons (Name / Location / Time) on the bivouac panel top strip.
+// travnik: header column buttons (Name / Location / Time) on the bivouac panel top strip.
 // The bivouac panel covers the team list, so its sort buttons would be hidden underneath -
 // recreate clickable text buttons for the three most useful sort columns on the panel itself.
 static void BivouacPanelMaskCallback( MOUSE_REGION *pRegion, INT32 iReason )
@@ -6904,7 +7022,7 @@ static void BivouacPanelMaskCallback( MOUSE_REGION *pRegion, INT32 iReason )
 
 static void BivouacPanelCreateSlots( void )
 {
-	// SQUAD_BIVOUAC: block the merc inventory underneath the panel - the merc's inventory
+	// travnik: block the merc inventory underneath the panel - the merc's inventory
 	// is not visible while the bivouac panel is open, so its slots/camo/weight/keyring
 	// regions must not receive mouse input through the panel
 	// NOTE: gSMInvRegion/gSMInvCamoRegion etc. only exist while the merc inventory is
@@ -6926,7 +7044,7 @@ static void BivouacPanelCreateSlots( void )
 		(INT16)( PLAYER_INFO_X + MAP_BORDER_X ), BIVOUAC_PANEL_END_Y,
 		MSYS_PRIORITY_HIGHEST, MSYS_NO_CURSOR,
 		MSYS_NO_CALLBACK, BivouacPanelMaskCallback );
-	// SQUAD_BIVOUAC: popups (stack popup, item description) are created at HIGHEST/HIGHEST-1
+	// travnik: popups (stack popup, item description) are created at HIGHEST/HIGHEST-1
 	// over the panel - disable the mask while one is open so they receive clicks
 	if( InSectorStackPopup( ) || InItemStackPopup( ) || InItemDescriptionBox( ) )
 	{
@@ -6949,7 +7067,7 @@ static void BivouacPanelCreateSlots( void )
 	}
 
 	// done button, at the BOTTOM of the panel (like the map screen item description Done button).
-	// SQUAD_BIVOUAC: the drop-all and Done buttons form one centered group under the item
+	// travnik: the drop-all and Done buttons form one centered group under the item
 	// slots: [drop-all 28px] gap [Done 35px], group total 69px -> x offset = (261 - 69) / 2 = 96.
 	// The panel center (PLAYER_INFO_X + MAP_BORDER_X / 2) equals the item slot grid center,
 	// because the grid uses the same centering formula (see BivouacPanelGetSlotCoords).
@@ -6965,8 +7083,7 @@ static void BivouacPanelCreateSlots( void )
 		(GUI_CALLBACK)BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BivouacPanelDoneBtn );
 
 	SetButtonFastHelpText( guiBivouacPanelDoneButton, pMapScreenInvenButtonHelpText[ 2 ] );
-
-	// SQUAD_BIVOUAC: "drop all" button, left of the Done button.
+	// travnik: "drop all" button, left of the Done button.
 	// Reuses the sector inventory's stack-and-merge icon (arrows merging into one slot).
 	guiBivouacPanelDropAllButtonImage = LoadButtonImage( "INTERFACE\\sector_inventory_buttons.sti", 16, 14, -1, 15, -1 );
 	guiBivouacPanelDropAllButton = QuickCreateButton( guiBivouacPanelDropAllButtonImage,
@@ -6974,7 +7091,7 @@ static void BivouacPanelCreateSlots( void )
 		BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
 		(GUI_CALLBACK)BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BivouacPanelDropAllBtn );
 
-	SetButtonFastHelpText( guiBivouacPanelDropAllButton, gzLateLocalizedString[ 81 ] );
+	SetButtonFastHelpText( guiBivouacPanelDropAllButton, gzLateLocalizedString[ BIVOUAC_TEXT_DROP_ALL_HELP ] );
 }
 
 static void BivouacPanelDestroySlots( void )
@@ -6986,7 +7103,7 @@ static void BivouacPanelDestroySlots( void )
 		MSYS_RemoveRegion( &BivouacPanelSlots[ iCounter ] );
 	}
 
-	// SQUAD_BIVOUAC: restore the merc inventory input blocked when the panel opened
+	// travnik: restore the merc inventory input blocked when the panel opened
 	if( fShowInventoryFlag )
 	{
 		DisableInvRegions( FALSE );
@@ -7002,7 +7119,7 @@ static void BivouacPanelDestroySlots( void )
 		guiBivouacPanelDoneButtonImage = 0;
 	}
 
-	// SQUAD_BIVOUAC: remove the drop-all button
+	// travnik: remove the drop-all button
 	if( guiBivouacPanelDropAllButton )
 	{
 		RemoveButton( guiBivouacPanelDropAllButton );
@@ -7062,7 +7179,7 @@ void CreateDestroyBivouacPanel( void )
 		fMapPanelDirty = TRUE;
 		fMapScreenBottomDirty = TRUE;
 		fCharacterInfoPanelDirty = TRUE;
-		// SQUAD_BIVOUAC: the team list column was covered by the panel - force the
+		// travnik: the team list column was covered by the panel - force the
 		// team panel background to redraw immediately, otherwise it stays stale
 		// until some other subsystem happens to set this flag
 		fTeamPanelDirty = TRUE;
@@ -7070,20 +7187,44 @@ void CreateDestroyBivouacPanel( void )
 
 	if( gfBivouacPanelCreated )
 	{
-		// SQUAD_BIVOUAC: popups (stack popup, item description) may be opened/closed at any
-		// time over the panel - keep the background mask disabled while one is open, otherwise
-		// it swallows their clicks (mask is HIGHEST, popups are HIGHEST/HIGHEST-1)
-		static BOOLEAN fMaskWasDisabled = FALSE;
+		// travnik: popups (stack popup, item description) may be opened/closed at any
+		// time over the panel. While one is open the background mask must be disabled
+		// (it is HIGHEST, popups are HIGHEST/HIGHEST-1) so it does not swallow their
+		// clicks, AND the panel's own Done/drop-all buttons must be hidden: the button
+		// system draws them independently of RenderBivouacPanel, so they would otherwise
+		// stay visible on top of the popup.
+		// level-triggered every frame: the popup can be opened/closed at any moment and
+		// the panel buttons are re-created visible, so an edge-triggered flag could go
+		// stale across a panel close/reopen. Sync visibility to the popup state directly
+		// (idempotent - only touch the button when its visibility actually differs).
+		BOOLEAN fPopupOpen = ( InSectorStackPopup( ) || InItemStackPopup( ) || InItemDescriptionBox( ) );
 
-		if( ( InSectorStackPopup( ) || InItemStackPopup( ) || InItemDescriptionBox( ) ) && !fMaskWasDisabled )
+		if( fPopupOpen )
 		{
 			MSYS_DisableRegion( &BivouacPanelMaskRegion );
-			fMaskWasDisabled = TRUE;
 		}
-		else if( !( InSectorStackPopup( ) || InItemStackPopup( ) || InItemDescriptionBox( ) ) && fMaskWasDisabled )
+		else
 		{
 			MSYS_EnableRegion( &BivouacPanelMaskRegion );
-			fMaskWasDisabled = FALSE;
+		}
+
+		// travnik: hide the panel's Done/drop-all buttons while a popup is open - the
+		// button system draws them on top of the popup regardless of RenderBivouacPanel
+		if( guiBivouacPanelDoneButton )
+		{
+			BOOLEAN fShown = ( ( ButtonList[ guiBivouacPanelDoneButton ]->Area.uiFlags & MSYS_REGION_ENABLED ) != 0 );
+			if( fPopupOpen && fShown )
+				HideButton( guiBivouacPanelDoneButton );
+			else if( !fPopupOpen && !fShown )
+				ShowButton( guiBivouacPanelDoneButton );
+		}
+		if( guiBivouacPanelDropAllButton )
+		{
+			BOOLEAN fShown = ( ( ButtonList[ guiBivouacPanelDropAllButton ]->Area.uiFlags & MSYS_REGION_ENABLED ) != 0 );
+			if( fPopupOpen && fShown )
+				HideButton( guiBivouacPanelDropAllButton );
+			else if( !fPopupOpen && !fShown )
+				ShowButton( guiBivouacPanelDropAllButton );
 		}
 
 		// auto-close when access is lost (squad started moving, combat started, ...)
@@ -7093,12 +7234,12 @@ void CreateDestroyBivouacPanel( void )
 			!SQBM().IsAccessAllowed( iSquad ) ||
 			SQBM().GetBivouacUISquadID( ) != iSquad )
 		{
-			CloseBivouacPanel( TRUE );
+			CloseBivouacPanel();
 		}
 	}
 }
 
-void CloseBivouacPanel( BOOLEAN fSaveStash )
+void CloseBivouacPanel( void )
 {
 	if( !fShowBivouacPanel )
 	{
@@ -7145,7 +7286,7 @@ void RenderBivouacPanel( void )
 	CHAR16 sString[ 64 ];
 	INT16 sX, sY;
 
-	// SQUAD_BIVOUAC crash guard: the flag can be set one frame before the panel is actually
+	// travnik: crash guard: the flag can be set one frame before the panel is actually
 	// built (CreateDestroyBivouacPanel runs in the handle phase) - pBivouacPanelList is empty
 	// until then, rendering it would read out of bounds
 	if( !gfBivouacPanelCreated || pBivouacPanelList.size( ) < BIVOUAC_NUM_SLOTS )
@@ -7153,7 +7294,7 @@ void RenderBivouacPanel( void )
 		return;
 	}
 
-	// SQUAD_BIVOUAC: while a stack popup / item description is open over the panel, do not
+	// travnik: while a stack popup / item description is open over the panel, do not
 	// redraw the panel - it would paint over the popup every frame (the sector inventory
 	// does the same: the fullscreen pool render does not run while popups are open)
 	if( InSectorStackPopup( ) || InItemStackPopup( ) || InItemDescriptionBox( ) )
@@ -7248,7 +7389,7 @@ void RenderBivouacPanel( void )
 		BltVideoObject( guiSAVEBUFFER, hHandle, 0, sX, sY, VO_BLT_SRCTRANSPARENCY, NULL );
 	}
 
-	// SQUAD_BIVOUAC: NIV pocket silhouettes for empty slots.
+	// travnik: NIV pocket silhouettes for empty slots.
 	// The silhouette index is read from the slot's pocket template (LBEPocketType),
 	// exactly like INVRenderSilhouette() does for merc pockets.
 	HVOBJECT hSilhouette;
@@ -7288,7 +7429,7 @@ void RenderBivouacPanel( void )
 		BltVideoObjectOutlineFromIndex( guiSAVEBUFFER, guiSILHOUETTE, ubSilhouetteID, sCenX, sCenY, 0, FALSE );
 	}
 
-	// SQUAD_BIVOUAC: disabled slots get a subtle dark tint + dim red grid.
+	// travnik: disabled slots get a subtle dark tint + dim red grid.
 	// A disabled slot has no pocket template assigned (pPocketIndex == 0xFF or out of
 	// range): it rejects every item, so it is marked unavailable without shouting.
 	UINT16 usBivouacGrid = Get16BPPColor( FROMRGB( 110, 45, 45 ) );
@@ -7337,7 +7478,7 @@ void RenderBivouacPanel( void )
 
 		INT16 sOutLine = us16BPPItemCyclePlacedItemColors[ 0 ];
 
-		// SQUAD_BIVOUAC: render into the panel surface; without this switch all the text
+		// travnik: render into the panel surface; without this switch all the text
 		// INVRenderItem draws (stack count, ammo counter, jam, attachment asterisks) goes
 		// to FRAME_BUFFER and is lost - same pattern as RenderItemInPoolSlot()
 		SetFontDestBuffer( guiSAVEBUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, FALSE );
@@ -7371,12 +7512,82 @@ void RenderBivouacPanel( void )
 		mprintf( sWidth, (INT16)( sY + 25 ), sString );
 	}
 
+	// travnik: cursor-item feedback - same behaviour as the merc inventory.
+	// While an item is held on the cursor: a slot that can take the whole stack shows the
+	// capacity number (green "+N"/"-" when it is the same item, red "N" otherwise); a slot
+	// that cannot take it is hatched (grey). Disabled (unconfigured) slots keep their own
+	// dark/red-grid look and are not hatched.
+	if( gpItemPointer != NULL && gpItemPointer->exists( ) )
+	{
+		for( INT32 iCounter = 0; iCounter < BIVOUAC_NUM_SLOTS; ++iCounter )
+		{
+			if( BivouacSlotDisabled( iCounter ) )
+			{
+				continue;
+			}
+
+			BivouacPanelGetSlotCoords( iCounter, &sX, &sY );
+
+			WORLDITEM *pWI = &( pBivouacPanelList[ iCounter ] );
+			OBJECTTYPE *pLiveSlotItem = pWI->object.exists( ) ? &( pWI->object ) : NULL;
+
+			// does the WHOLE cursor stack fit into this slot? (parity with CanItemFitInPosition)
+			BOOLEAN fFits = ( SQBM().CanItemFitInBivouacSlot( (UINT8)iCounter, gpItemPointer,
+				(UINT8)gpItemPointer->ubNumberOfObjects, pLiveSlotItem ) == BIVOUAC_FIT_OK );
+
+			// incompatible with the cursor item: hatch the whole cell (grey), no number
+			if( fFits == FALSE )
+			{
+				DrawHatchOnInventory( guiSAVEBUFFER, sX, sY,
+					(UINT16)BIVOUAC_PANEL_CELL_WIDTH, (UINT16)BIVOUAC_PANEL_CELL_HEIGHT );
+				continue;
+			}
+
+			// compatible: draw the capacity number, exactly like RenderPocketItemCapacity
+			UINT8 ubItemLimit = SQBM().GetSlotItemLimit( (UINT8)iCounter, gpItemPointer );
+			CHAR16 sCap[ 16 ];
+
+			SetFontDestBuffer( guiSAVEBUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, FALSE );
+			SetFont( TINYFONT1 );
+			SetFontBackground( FONT_MCOLOR_BLACK );
+
+			if( pWI->object.exists( ) && pWI->object.usItem == gpItemPointer->usItem )
+			{
+				// same item already in the slot: show how many more fit (green), or "-"
+				SetFontForeground( FONT_LTGREEN );
+
+				INT32 iRemaining = (INT32)ubItemLimit - (INT32)pWI->object.ubNumberOfObjects;
+				if( iRemaining > 0 )
+				{
+					swprintf( sCap, L"+%d", iRemaining );
+				}
+				else
+				{
+					swprintf( sCap, L"-" );
+				}
+			}
+			else
+			{
+				// empty slot or swap: full capacity (red)
+				SetFontForeground( FONT_LTRED );
+				swprintf( sCap, L"%d", ubItemLimit );
+			}
+
+			// NOTE: no RestoreExternBackgroundRect here - the panel is opaque and the slot
+			// background was just blitted; restoring the extern rect would reveal the team
+			// list hidden under the panel
+			mprintf( (INT16)( sX + 1 ), sY, sCap );
+
+			SetFontDestBuffer( FRAME_BUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, FALSE );
+		}
+	}
+
 	// header line 1: squad title, line 2: current/max weight
 	INT32 iSquad = SQBM().GetActiveUISquadID( );
 
 	if( iSquad != -1 )
 	{
-		// SQUAD_BIVOUAC: while the panel is open the edits live in the local panel stash,
+		// travnik: while the panel is open the edits live in the local panel stash,
 		// the manager's slots are only updated on close - compute the current weight from
 		// pBivouacPanelList so the header reflects additions/removals immediately
 		UINT32 uiWeight = 0;
@@ -7389,7 +7600,7 @@ void RenderBivouacPanel( void )
 
 		INT16 sWidth, sHeight;
 
-		// SQUAD_BIVOUAC: draw into the panel surface (guiSAVEBUFFER) - the default
+		// travnik: draw into the panel surface (guiSAVEBUFFER) - the default
 		// FRAME_BUFFER destination gets overwritten by the save-buffer blit at frame end
 		// NOTE: fixed FONT10ARIAL - MAP_INVEN_NAME_FONT is the sector pool's zoom-dependent
 		// variable and changes between panel opens
@@ -7399,7 +7610,7 @@ void RenderBivouacPanel( void )
 		SetFontBackground( FONT_BLACK );
 
 		// line 1: "Бивуак отряда N" (squad number is 1-based for display) - white
-		swprintf( sString, gzLateLocalizedString[ 73 ], iSquad + 1 );
+		swprintf( sString, gzLateLocalizedString[ BIVOUAC_TEXT_HEADER ], iSquad + 1 );
 		FindFontCenterCoordinates( PLAYER_INFO_X, 0, MAP_BORDER_X, 0,
 			sString, FONT10ARIAL, &sWidth, &sHeight );
 
@@ -7414,7 +7625,7 @@ void RenderBivouacPanel( void )
 		CHAR16 sPrefix[ 64 ];
 		CHAR16 sCur[ 16 ];
 		CHAR16 sMax[ 16 ];
-		swprintf( sPrefix, gzLateLocalizedString[ 75 ] );
+		swprintf( sPrefix, gzLateLocalizedString[ BIVOUAC_TEXT_WEIGHT_PREFIX ] );
 		swprintf( sCur, L"%d.%d", uiWeight / 10, uiWeight % 10 );
 		swprintf( sMax, L"/%d.%d", uiCapacity / 10, uiCapacity % 10 );
 
@@ -7491,14 +7702,14 @@ static void BivouacPanelSlotsCallback( MOUSE_REGION * pRegion, INT32 iReason )
 	INT32 iCounter = MSYS_GetRegionUserData( pRegion, 0 );
 	WORLDITEM *pWI = &( pBivouacPanelList[ iCounter ] );
 
-	// SQUAD_BIVOUAC: disabled slots do not react to clicks at all.
+	// travnik: disabled slots do not react to clicks at all.
 	// An exception is a cursor item over a disabled slot: show WHY it is rejected.
 	if( BivouacSlotDisabled( iCounter ) )
 	{
 		if( ( iReason & MSYS_CALLBACK_REASON_LBUTTON_UP ) &&
 			gpItemPointer != NULL && gpItemPointer->exists( ) )
 		{
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ 76 ] );
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_SLOT_NOT_CONFIG ] );
 		}
 
 		return;
@@ -7573,10 +7784,10 @@ static void BivouacPanelSlotsCallback( MOUSE_REGION * pRegion, INT32 iReason )
 				return;
 			}
 
-			// SQUAD_BIVOUAC: CTRL+LMB moves the whole stack to the sector inventory
+			// travnik: CTRL+LMB moves the whole stack to the sector inventory
 			if( _KeyDown( CTRL ) )
 			{
-				// SQUAD_BIVOUAC: the sector inventory UI may be closed, in which case
+				// travnik: the sector inventory UI may be closed, in which case
 				// pInventoryPoolList is a stale/empty buffer (built/cleared when the pool
 				// opens/closes) - items placed there are lost. Bypass it:
 				// loaded sector  -> AddItemToPool() straight into the world item list
@@ -7698,7 +7909,7 @@ static void BivouacPanelSlotsCallback( MOUSE_REGION * pRegion, INT32 iReason )
 					pWI->object.initialize( );
 					pWI->fExists = FALSE;
 
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ 71 ] );
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_MOVED_TO_SECTOR ] );
 
 					// sector inventory UI may be visible behind the panel
 					fMapPanelDirty = TRUE;
@@ -7721,26 +7932,26 @@ static void BivouacPanelSlotsCallback( MOUSE_REGION * pRegion, INT32 iReason )
 			// place / swap / stack
 			INT32 iOldNumberOfObjects = pWI->object.ubNumberOfObjects;
 
-			// SQUAD_BIVOUAC: per-slot placement rules (size + item class)
-			// SQUAD_BIVOUAC: CTRL+LMB moves the whole cursor stack into the bivouac
+			// travnik: per-slot placement rules (size + item class)
+			// travnik: CTRL+LMB moves the whole cursor stack into the bivouac
 			// (from the sector inventory / merc), overriding stack merging
 			if( _KeyDown( CTRL ) )
 			{
 				if( BivouacTryPlaceCursorItem( ) )
 				{
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ 70 ] );
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_MOVED_TO_BIVOUAC ] );
 					MAPEndItemPointer( );
 				}
 				else
 				{
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ 72 ] );
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_FULL ] );
 				}
 
 				fMapPanelDirty = TRUE;
 				return;
 			}
 
-			// SQUAD_BIVOUAC: per-slot rule check for a direct drop into this slot.
+			// travnik: per-slot rule check for a direct drop into this slot.
 			// Placement into an EMPTY slot or a stack-partner slot must obey the rule.
 			// The live slot content comes from the panel stash (pBivouacPanelList), NOT from
 			// the manager storage - the manager only sees the edits when the panel closes.
@@ -7762,20 +7973,26 @@ static void BivouacPanelSlotsCallback( MOUSE_REGION * pRegion, INT32 iReason )
 				if( config.pPocketIndex == BIVOUAC_SLOT_POCKET_NONE ||
 					config.pPocketIndex >= LBEPocketType.size( ) )
 				{
-					swprintf( szReason, gzLateLocalizedString[ 76 ] );
+					swprintf( szReason, gzLateLocalizedString[ BIVOUAC_TEXT_SLOT_NOT_CONFIG ] );
 				}
 				// wrong item class per the pocket template restriction mask
 				else if( iFitReason == BIVOUAC_FIT_WRONG_CLASS )
 				{
 					// wrong item class: [77] = "slot does not accept this type"
-					swprintf( szReason, gzLateLocalizedString[ 77 ] );
+					swprintf( szReason, gzLateLocalizedString[ BIVOUAC_TEXT_WRONG_CLASS ] );
 				}
 				else if( iFitReason == BIVOUAC_FIT_STACK_OVERFLOW )
 				{
 					// stack overflow: [79] = "stack does not fit (in slot: N, capacity M)"
-					swprintf( szReason, gzLateLocalizedString[ 79 ],
+					// travnik: the overflow reason is also returned for an EMPTY slot whose
+					// capacity is smaller than the whole cursor stack - pLiveSlotItem is NULL
+					// in that case, so read the count defensively (was a NULL dereference)
+					UINT8 ubCurrentCount = ( pLiveSlotItem != NULL && pLiveSlotItem->exists( ) )
+						? pLiveSlotItem->ubNumberOfObjects : 0;
+
+					swprintf( szReason, gzLateLocalizedString[ BIVOUAC_TEXT_STACK_OVERFLOW ],
 						ShortItemNames[ gpItemPointer->usItem ],
-						pLiveSlotItem->ubNumberOfObjects,
+						ubCurrentCount,
 						SQBM().GetSlotCapacityForSize( iCounter,
 							(UINT8)__min( Item[ gpItemPointer->usItem ].ItemSize, gGameExternalOptions.guiMaxItemSize ) ) );
 				}
@@ -7785,7 +8002,7 @@ static void BivouacPanelSlotsCallback( MOUSE_REGION * pRegion, INT32 iReason )
 					UINT8 ubItemSize = (UINT8)__min( Item[ gpItemPointer->usItem ].ItemSize, gGameExternalOptions.guiMaxItemSize );
 					UINT8 ubMaxAllowed = SQBM().GetSlotCapacityForSize( iCounter, ubItemSize );
 
-					swprintf( szReason, gzLateLocalizedString[ 78 ],
+					swprintf( szReason, gzLateLocalizedString[ BIVOUAC_TEXT_NO_CAPACITY ],
 						ShortItemNames[ gpItemPointer->usItem ],
 						ubItemSize,
 						ubMaxAllowed );
@@ -7851,13 +8068,13 @@ static void BivouacPanelDoneBtn( GUI_BUTTON *btn, INT32 reason )
 			}
 			else
 			{
-				CloseBivouacPanel( TRUE );
+				CloseBivouacPanel();
 			}
 		}
 	}
 }
 
-// SQUAD_BIVOUAC: "drop all" button - dump the whole bivouac into the sector.
+// travnik: "drop all" button - dump the whole bivouac into the sector.
 // The panel stash is synced back into the squad slots first, then DumpToFloor handles
 // every placement case (loaded sector / sector inventory open / unloaded sector) and
 // rebuilds the panel stash empty afterwards.
@@ -7885,7 +8102,7 @@ static void BivouacPanelDropAllBtn( GUI_BUTTON *btn, INT32 reason )
 
 			if( SectorSquadIsIn( (INT8)iSquadID, &sX, &sY, &bZ ) )
 			{
-				// SQUAD_BIVOUAC: anchor the drop at the selected merc's position - the player
+				// travnik: anchor the drop at the selected merc's position - the player
 				// expects the items at the merc's feet, not at a random spot / map center.
 				// DumpToFloor resolves the anchor to the nearest reachable tile (loaded
 				// sector); for an unloaded sector the position goes into the temp file as is.
@@ -7906,7 +8123,7 @@ static void BivouacPanelDropAllBtn( GUI_BUTTON *btn, INT32 reason )
 
 				SQBM().DumpToFloor( iSquadID, sX, sY, bZ, sAnchorGridNo );
 
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ 68 ] );
+				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_EMPTIED ] );
 
 				// panel is showing an empty bivouac now - repaint it
 				fMapPanelDirty = TRUE;

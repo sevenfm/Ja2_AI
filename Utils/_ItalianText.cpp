@@ -6946,6 +6946,24 @@ STR16 gzLateLocalizedString[] =
 	L"You need to close the item description box first!",	// TODO.Translate
 
 	L"Cannot compress time - hostile civilians and/or bloodcats are in this sector.", // 65	// TODO.Translate
+	L"",	// 66 (reserved)
+	//67-68 bivouac
+	L"Sono rimasti oggetti nel bivacco della squadra. Lasciarli nel settore prima di sciogliere la squadra?",
+	L"Il bivacco della squadra è stato svuotato nel settore.",
+	L"Visualizzazione del bivacco della squadra.",	// 69
+	L"Oggetto spostato nel bivacco della squadra.",	// 70
+	L"Oggetto spostato nell'inventario del settore.",	// 71
+	L"Il bivacco della squadra è pieno.",	// 72
+	L"Bivacco squadra %d",	// 73
+	L"Peso attuale/max %d.%d/%d.%d",	// 74
+	L"Peso attuale/max ",	// 75
+	L"Questo slot del bivacco non è configurato.",	// 76
+	L"Questo slot del bivacco non accetta questo tipo di oggetto.",	// 77
+	L"'%s': dimensione %d, capacità dello slot %d.",	// 78
+	L"'%s': la pila non entra (nello slot %d, capacità %d).",	// 79
+	L"Nel bivacco della squadra sono rimasti oggetti: servono almeno %d mercenari per spostarlo.",	// 80
+	L"Lasciare l'intero contenuto del bivacco nel settore.",	// 81
+	L"Apri/chiudi il bivacco della squadra.",	// 82
 };
 
 STR16 gzCWStrings[] = 

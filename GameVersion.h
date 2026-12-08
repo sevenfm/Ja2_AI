@@ -25,7 +25,7 @@ extern	CHAR16		zTrackingNumber[16];
 //#define		MILITIA_MOVEMENT								152 // Flugente: allow control of strategic militia movement
 #define			SNITCH_TRAIT_EXTENDED							151 // anv: more soldier flags, remembering exposition of snitch
 
-#define			SQUAD_BIVOUAC_SAVEGAME							152 // SQUAD_BIVOUAC: squad bivouac inventories stored in squad save block
+#define			SQUAD_BIVOUAC_SAVEGAME							152 // travnik: squad bivouac inventories stored in squad save block
 
 #define			SAVE_GAME_VERSION								SQUAD_BIVOUAC_SAVEGAME
 #define			CAMPAIGNSTATS									150	// Flugente: store campaign statistics

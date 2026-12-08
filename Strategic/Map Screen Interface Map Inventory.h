@@ -67,13 +67,21 @@ extern INT32 MAP_INVENTORY_POOL_SLOT_COUNT;
 BOOLEAN IsMapScreenWorldItemInvisibleInMapInventory( WORLDITEM *pWorldItem );
 BOOLEAN IsMapScreenWorldItemVisibleInMapInventory( WORLDITEM *pWorldItem );
 
-// SQUAD_BIVOUAC: compact left-panel bivouac inventory (visual clone of the vehicle trunk UI).
+// travnik: compact left-panel bivouac inventory (visual clone of the vehicle trunk UI).
 // Lives entirely inside the map area; the fullscreen sector inventory stays closed while active.
 extern BOOLEAN	fShowBivouacPanel;
 void CreateDestroyBivouacPanel( void );					// per-frame create/destroy driver (call next to CreateDestroyMapInventoryPoolButtons)
 BOOLEAN IsBivouacPanelAllowedForSelectedChar( void );	// access check for the 'B' hotkey
-void CloseBivouacPanel( BOOLEAN fSaveStash );			// store stash back into SQBM() and switch off
+void CloseBivouacPanel( void );						// store stash back into SQBM() and switch off
 void RenderBivouacPanel( void );						// called from RenderMapBorder like BlitInventoryPoolGraphic
+
+// travnik: panel stash + helpers, used by the item transformation code (crate -> magazines)
+// so results go back into the bivouac instead of the merc's inventory.
+extern std::vector<WORLDITEM> pBivouacPanelList;
+BOOLEAN IsBivouacPanelObject( OBJECTTYPE* pObj );
+// place pObj into the bivouac panel stash (stack into matching slots, then empty ones),
+// respecting slot rules; TRUE when everything fit, FALSE when leftover remains in pObj.
+BOOLEAN BivouacPlaceObjectInPanelStash( OBJECTTYPE* pObj );
 
 //dnl ch51 081009
 #define INVPOOLLISTNUM 10

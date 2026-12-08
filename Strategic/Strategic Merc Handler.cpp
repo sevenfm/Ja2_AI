@@ -46,7 +46,7 @@
 	#include "Facilities.h"
 	// HEADROCK HAM 3.6: And another include, for militia upkeep costs.
 	#include "Town Militia.h"
-	#include "SquadBivouacManager.h"	// SQUAD_BIVOUAC
+	#include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
 #endif
 
 #ifdef JA2UB
@@ -77,7 +77,7 @@ void StrategicHandlePlayerTeamMercDeath( SOLDIERTYPE *pSoldier )
 	SOLDIERTYPE *pKiller = NULL;
 	INT16 sSectorX, sSectorY;
 
-	// SQUAD_BIVOUAC: if the DEAD merc was the last member of a squad with a NON-EMPTY
+	// travnik: if the DEAD merc was the last member of a squad with a NON-EMPTY
 	// bivouac, drop the bivouac items into the squad's sector - otherwise they would
 	// stay hidden in the bivouac of a now-empty squad (or be blocked forever by the
 	// disband guard, which never triggers for dead mercs). Must run while the squad

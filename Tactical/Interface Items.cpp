@@ -339,6 +339,7 @@ void TransformationMenuPopup_Clean();
 BOOLEAN TransformationMenuPopup_Clean_TestValid(OBJECTTYPE* pObj);
 void TransformationMenuPopup_SplitCrate(UINT16 usMagazineItem);
 void TransformationMenuPopup_SplitCrateInInventory(UINT16 usMagazineItem);
+void TransformationMenuPopup_SplitCrateToBivouac(UINT16 usMagazineItem);	// travnik: split a crate that lies in the bivouac
 void TransformFromItemDescBox( TransformInfoStruct * Transform);
 void ConfirmTransformationMessageBoxCallBack( UINT8 bExitValue );
 extern BOOLEAN DoesCurrentDealerRefuseToTradeItem( UINT16 usItem );
@@ -13672,6 +13673,11 @@ void ItemDescTransformRegionCallback( MOUSE_REGION *pRegion, INT32 reason )
 			{
 				BOOLEAN fCrateInPool = FALSE;
 
+				// travnik: the bivouac panel uses its own stash (pBivouacPanelList), so a crate
+				// lying there must be detected separately - otherwise the results would go into
+				// the merc's inventory instead of back into the bivouac.
+				BOOLEAN fCrateInBivouac = ( fShowBivouacPanel && IsBivouacPanelObject( gpItemDescObject ) );
+
 				// Before we continue, lets check whether our object is in the sector inventory.
 				// Is the sector inventory open?
 				if (fShowMapInventoryPool)
@@ -13692,7 +13698,29 @@ void ItemDescTransformRegionCallback( MOUSE_REGION *pRegion, INT32 reason )
 					}
 				}
 
-				if (fCrateInPool)
+				if (fCrateInBivouac)
+				{
+					// travnik: crate in the bivouac - split into the bivouac panel stash;
+					// anything that does not fit there falls through to the sector inventory.
+					for (UINT16 uiAmmoItem = 0; uiAmmoItem < gMAXITEMS_READ; uiAmmoItem++)
+					{
+						if ( Item[uiAmmoItem].usItemClass & IC_AMMO )
+						{
+							if ( Magazine[Item[uiAmmoItem].ubClassIndex].ubCalibre == Magazine[Item[gpItemDescObject->usItem].ubClassIndex].ubCalibre &&
+								Magazine[Item[uiAmmoItem].ubClassIndex].ubAmmoType == Magazine[Item[gpItemDescObject->usItem].ubClassIndex].ubAmmoType &&
+								(Magazine[Item[uiAmmoItem].ubClassIndex].ubMagSize <= Magazine[Item[gpItemDescObject->usItem].ubClassIndex].ubMagSize || HasItemFlag(uiAmmoItem, AMMO_BELT)) &&
+								Magazine[Item[uiAmmoItem].ubClassIndex].ubMagType < AMMO_BOX )
+							{
+								CHAR16 MenuRowText[300];
+								swprintf(MenuRowText, L"%s", Item[uiAmmoItem].szItemName);
+								POPUP_OPTION *pOption = new POPUP_OPTION(&std::wstring( MenuRowText ), new popupCallbackFunction<void,UINT16>( TransformationMenuPopup_SplitCrateToBivouac, uiAmmoItem ) );
+								gItemDescTransformPopup->addOption( *pOption );
+								fFoundTransformations = true;
+							}
+						}
+					}
+				}
+				else if (fCrateInPool)
 				{
 					for (UINT16 uiAmmoItem = 0; uiAmmoItem < gMAXITEMS_READ; uiAmmoItem++)
 					{
@@ -14740,6 +14768,64 @@ void TransformationMenuPopup_SplitCrate( UINT16 usMagazineItem )
 	gfSkipDestroyTransformPopup = FALSE;
 
 	gTempCrate->RemoveObjectAtIndex(gubItemDescStatusIndex);
+}
+
+// travnik: split an ammo crate that lies in the bivouac panel stash. Magazines go back into
+// the bivouac; whatever does not fit there is placed into the sector inventory (or on the
+// ground of the current sector if the sector inventory is closed), mirroring the vanilla
+// crate-in-sector-inventory behaviour for the overflow.
+void TransformationMenuPopup_SplitCrateToBivouac(UINT16 usMagazineItem)
+{
+	if (gItemDescTransformPopup != NULL && gfItemDescTransformPopupInitialized == TRUE)
+	{
+		gItemDescTransformPopup->hide();
+	}
+
+	OBJECTTYPE MagazineObject;
+	UINT16 usShotsLeft = (*gpItemDescObject)[gubItemDescStatusIndex]->data.ubShotsLeft;
+	UINT16 usOrigShotsLeft = usShotsLeft;
+	UINT16 usMagazineSize = Magazine[Item[usMagazineItem].ubClassIndex].ubMagSize;
+
+	UINT32 uiNumMagazinesToCreate = (usShotsLeft / usMagazineSize) + ((usShotsLeft % usMagazineSize) > 0);
+
+	for (UINT32 x = 0; x < uiNumMagazinesToCreate; x++)
+	{
+		UINT16 usBulletsInMag = __min( usShotsLeft, usMagazineSize );
+
+		MagazineObject.initialize();
+		CreateAmmo(usMagazineItem, &MagazineObject, usBulletsInMag);
+
+		// try the bivouac first; leftover falls through to the sector inventory / ground
+		if ( BivouacPlaceObjectInPanelStash( &MagazineObject ) == FALSE && MagazineObject.exists() )
+		{
+			AutoPlaceObjectToWorld( gpItemDescSoldier, &MagazineObject, TRUE );
+		}
+
+		if (&MagazineObject != NULL)
+		{
+			DeleteObj( &MagazineObject );
+		}
+
+		usShotsLeft -= usBulletsInMag;
+	}
+
+	CHAR16 pStr[500];
+	swprintf(pStr, gzTransformationMessage[MSG_TRANSFORMATION_SPLIT_ROUNDS], Item[gpItemDescObject->usItem].szItemName, uiNumMagazinesToCreate, usMagazineSize);
+	ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, pStr );
+
+	if ( usOrigShotsLeft > 0 && usShotsLeft <= 0 )
+	{
+		OBJECTTYPE *gTempCrate = gpItemDescObject;
+
+		gfSkipDestroyTransformPopup = TRUE;
+		DeleteItemDescriptionBox();
+		gfSkipDestroyTransformPopup = FALSE;
+
+		gTempCrate->RemoveObjectAtIndex(gubItemDescStatusIndex);
+	}
+
+	// repaint the bivouac panel (its stash changed) and the sector inventory
+	fMapPanelDirty = TRUE;
 }
 
 void TransformationMenuPopup_SplitCrateInInventory(UINT16 usMagazineItem)

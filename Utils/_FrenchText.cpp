@@ -6951,6 +6951,24 @@ STR16 gzLateLocalizedString[] =
 	L"Vous devez d'abord fermer la fenêtre de description !",
 
 	L"Compression du temps impossible avec des civils hostiles et/ou des chats sauvages dans ce secteur. ", // 65
+	L"",	// 66 (reserved)
+	//67-68 bivouac
+	L"Il reste des objets dans le bivouac de l'escouade. Les déposer dans le secteur avant de dissoudre l'escouade ?",
+	L"Le bivouac de l'escouade a été vidé dans le secteur.",
+	L"Affichage du bivouac de l'escouade.",	// 69
+	L"Objet déplacé vers le bivouac de l'escouade.",	// 70
+	L"Objet déplacé vers l'inventaire du secteur.",	// 71
+	L"Le bivouac de l'escouade est plein.",	// 72
+	L"Bivouac escouade %d",	// 73
+	L"Poids actuel/max %d.%d/%d.%d",	// 74
+	L"Poids actuel/max ",	// 75
+	L"Cet emplacement du bivouac n'est pas configuré.",	// 76
+	L"Cet emplacement du bivouac n'accepte pas ce type d'objet.",	// 77
+	L"'%s' : taille %d, capacité de l'emplacement %d.",	// 78
+	L"'%s' : la pile ne rentre pas (emplacement %d, capacité %d).",	// 79
+	L"Des objets restent dans le bivouac : au moins %d mercenaires sont nécessaires pour le déplacer.",	// 80
+	L"Vider tout le contenu du bivouac dans le secteur.",	// 81
+	L"Ouvrir/fermer le bivouac de l'escouade.",	// 82
 };
 
 STR16 gzCWStrings[] = 

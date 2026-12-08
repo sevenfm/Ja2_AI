@@ -2,7 +2,7 @@
 	#include "Tactical All.h"
 #else
 	#include "Types.h"
-	#include "SquadBivouacManager.h"
+	#include "Feature/SquadBivouac/SquadBivouacManager.h"
 	#include "Squads.h"
 	#include "Items.h"
 	#include "Handle Items.h"			// AddItemToPool()
@@ -29,7 +29,7 @@
 	#include "Map Screen Interface Map Inventory.h"	// fShowMapInventoryPool, pInventoryPoolList
 	#include "strategic.h"				// INSERTION_CODE_GRIDNO
 
-// SQUAD_BIVOUAC: bivouac panel stash lives in Map Screen Interface Map Inventory.cpp
+// travnik: bivouac panel stash lives in Map Screen Interface Map Inventory.cpp
 // (extern declarations are placed at the dump site, near their only use)
 	#include "Map Screen Interface.h"	// sSelMapX/sSelMapY, iCurrentMapSectorZ
 	#include "SkillCheck.h"				// EffectiveStrength()
@@ -37,15 +37,15 @@
 	#include "interface.h"				// BG_PERC_CARRYSTRENGTH
 #endif
 
-#include "SquadBivouacManager.h"
+#include "Feature/SquadBivouac/SquadBivouacManager.h"
 
 const STR BIVOUAC_SLOTS_FILE_PATH = "TableData\\Items\\BivouacSlots.xml";
 
-// SQUAD_BIVOUAC: per-slot bivouac -> NIV pocket template references.
+// travnik: per-slot bivouac -> NIV pocket template references.
 // Filled by LoadSlotRules(): INI default first, then BivouacSlots.xml overrides per slot.
 BivouacSlotConfig	gBivouacSlotsConfig[ BIVOUAC_NUM_SLOTS ];
 
-// SQUAD_BIVOUAC: sector inventory snapshot list (defined in Map Screen Interface Map Inventory.cpp)
+// travnik: sector inventory snapshot list (defined in Map Screen Interface Map Inventory.cpp)
 extern std::vector<WORLDITEM> pUnSeenItems;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -61,7 +61,6 @@ SquadBivouacManager::SquadBivouacManager()
 	, m_iPendingDisbandSquad( -1 )
 	, m_usPendingDisbandSoldierID( 0 )
 	, m_iActiveUISquad( -1 )
-	, m_iValidationSquad( -1 )
 {
 	m_PendingAssignChange.fValid = FALSE;
 	m_PendingAssignChange.usSoldierID = 0;
@@ -69,13 +68,14 @@ SquadBivouacManager::SquadBivouacManager()
 	m_PendingAssignChange.iParam1 = 0;
 	m_PendingAssignChange.iParam2 = 0;
 	m_PendingAssignChange.iParam3 = 0;
+	m_fAllowRemovalOnce = FALSE;
 
 	for ( INT32 i = 0; i < NUMBER_OF_SQUADS; ++i )
 	{
 		m_Bivouac[i].initialize();
 	}
 
-	// SQUAD_BIVOUAC: all slots unconfigured until LoadSlotRules() assigns pocket templates
+	// travnik: all slots unconfigured until LoadSlotRules() assigns pocket templates
 	for ( INT32 i = 0; i < BIVOUAC_NUM_SLOTS; ++i )
 	{
 		gBivouacSlotsConfig[i].pPocketIndex = BIVOUAC_SLOT_POCKET_NONE;
@@ -180,7 +180,6 @@ void SquadBivouacManager::Initialize()
 	m_iPendingDisbandSquad = -1;
 	m_usPendingDisbandSoldierID = 0;
 	m_iActiveUISquad = -1;
-	m_iValidationSquad = -1;
 	m_PendingAssignChange.fValid = FALSE;
 
 	// config values are NOT read here.
@@ -242,18 +241,6 @@ BOOLEAN SquadBivouacManager::IsAccessAllowed( INT32 iSquadID )
 	return( TRUE );
 }
 
-OBJECTTYPE* SquadBivouacManager::GetInventoryPointer( INT32 iSquadID )
-{
-	INT32 iIndex = SquadToDataIndex( iSquadID );
-	if ( iIndex == -1 )
-	{
-		return( NULL );
-	}
-
-	// pointer to the whole 30-slot array; UI and drag&drop operate on it natively
-	return( &(m_Bivouac[iIndex].Slots[0]) );
-}
-
 void SquadBivouacManager::DumpToFloor( INT32 iSquadID, INT16 sMapX, INT16 sMapY, INT8 bMapZ, INT32 sGridNo )
 {
 	INT32 iIndex = SquadToDataIndex( iSquadID );
@@ -271,7 +258,7 @@ void SquadBivouacManager::DumpToFloor( INT32 iSquadID, INT16 sMapX, INT16 sMapY,
 
 	BOOLEAN fLoadedSector = ( ( gWorldSectorX == sMapX ) && ( gWorldSectorY == sMapY ) && ( gbWorldSectorZ == bMapZ ) );
 
-	// SQUAD_BIVOUAC: while the fullscreen sector inventory is open, the sector storage is
+	// travnik: while the fullscreen sector inventory is open, the sector storage is
 	// shadowed by the pInventoryPoolList snapshot; closing the panel overwrites the storage
 	// with that snapshot (SaveSeenAndUnseenItems / ReBuildWorldItemStashForLoadedSector).
 	// If the open panel shows the dump sector, the items must go into the snapshot instead -
@@ -308,7 +295,7 @@ void SquadBivouacManager::DumpToFloor( INT32 iSquadID, INT16 sMapX, INT16 sMapY,
 		fSectorInventoryShadowsDumpSector = TRUE;
 	}
 
-	// SQUAD_BIVOUAC: fill the FIRST FREE slot of the open sector-inventory snapshot instead
+	// travnik: fill the FIRST FREE slot of the open sector-inventory snapshot instead
 	// of appending to the end - items then appear on the page the player is looking at,
 	// no need to close/reopen the panel
 	auto BivouacAppendToSectorInventory = []( OBJECTTYPE* pObj, INT32 sGridNo, BOOLEAN fLoadedSector )
@@ -331,7 +318,7 @@ void SquadBivouacManager::DumpToFloor( INT32 iSquadID, INT16 sMapX, INT16 sMapY,
 				sDropGridNo = RandomGridNo( );
 			}
 
-			// SQUAD_BIVOUAC: snap to the nearest reachable tile - items must not sink in
+			// travnik: snap to the nearest reachable tile - items must not sink in
 			// water or land inside a wall (see DumpToFloor)
 			{
 				INT32 sSafeGridNo = FindNearestAvailableGridNoForItem( sDropGridNo, 10 );
@@ -393,7 +380,7 @@ void SquadBivouacManager::DumpToFloor( INT32 iSquadID, INT16 sMapX, INT16 sMapY,
 			DeleteObj( pObj );
 		}
 
-		// SQUAD_BIVOUAC: recalc page count and list size NOW. ResizeInventoryList() normally
+		// travnik: recalc page count and list size NOW. ResizeInventoryList() normally
 		// runs every frame inside BlitInventoryPoolGraphic(), but the panel can be closed in
 		// the same frame the items were appended (disband dialog YES -> character removed ->
 		// panel force-closed) before any render happens. The non-INVFIX_Moa save path
@@ -405,14 +392,14 @@ void SquadBivouacManager::DumpToFloor( INT32 iSquadID, INT16 sMapX, INT16 sMapY,
 			ResizeInventoryList( );
 		}
 
-		// SQUAD_BIVOUAC: force the sector inventory panel to repaint immediately so the
+		// travnik: force the sector inventory panel to repaint immediately so the
 		// dumped items show up without closing/reopening the panel
 		{
 			extern BOOLEAN fMapPanelDirty;
 			fMapPanelDirty = TRUE;
 		}
 
-		// SQUAD_BIVOUAC: the bivouac panel (if open for this squad) still holds the
+		// travnik: the bivouac panel (if open for this squad) still holds the
 		// pre-dump working copy in its stash - refresh it to the now-empty slots,
 		// otherwise closing the bivouac panel would write the dumped items back in
 		if ( fPanelShowsThisBivouac )
@@ -432,7 +419,7 @@ void SquadBivouacManager::DumpToFloor( INT32 iSquadID, INT16 sMapX, INT16 sMapY,
 			sDropGridNo = RandomGridNo();
 		}
 
-		// SQUAD_BIVOUAC: RandomGridNo() (and a merc's gridno received from a caller) is NOT
+		// travnik: RandomGridNo() (and a merc's gridno received from a caller) is NOT
 		// passability-checked - an item dropped on deep water sinks (AddItemToPool deletes
 		// items whose Item[].sinks is set) or lands inside a wall/roof where the player
 		// cannot pick it up. Snap the anchor to the nearest reachable tile first; if the
@@ -485,7 +472,7 @@ void SquadBivouacManager::DumpToFloor( INT32 iSquadID, INT16 sMapX, INT16 sMapY,
 
 		if ( uiCount > 0 )
 		{
-			// SQUAD_BIVOUAC: sector inventory panel is open for this sector - its snapshot
+			// travnik: sector inventory panel is open for this sector - its snapshot
 			// will overwrite the storage on close, so append the items there directly
 			// (the shadowing branch above already handled that case, so this is unreachable
 			// for the panel-open path; kept for safety)
@@ -515,7 +502,7 @@ void SquadBivouacManager::DumpToFloor( INT32 iSquadID, INT16 sMapX, INT16 sMapY,
 		}
 	}
 
-	// SQUAD_BIVOUAC: the panel is showing this squad's bivouac (working copy). The slots
+	// travnik: the panel is showing this squad's bivouac (working copy). The slots
 	// are empty now; refresh the panel snapshot so closing the panel cannot write the
 	// just-dumped items back into the bivouac.
 	if ( fPanelShowsThisBivouac )
@@ -525,7 +512,7 @@ void SquadBivouacManager::DumpToFloor( INT32 iSquadID, INT16 sMapX, INT16 sMapY,
 	}
 }
 
-// SQUAD_BIVOUAC: best-known drop anchor for a merc standing in a sector.
+// travnik: best-known drop anchor for a merc standing in a sector.
 // While the tactical map is NOT loaded, soldier->sGridNo is NOWHERE (it is reset when
 // the soldier is removed from the tactical sector), so the anchor must come from
 // sInsertionGridNo - the position where the merc was last placed in this sector and
@@ -560,7 +547,7 @@ INT32 SquadBivouacManager::GetMercAnchorGridNo( SOLDIERTYPE* pSoldier )
 	return( -1 );
 }
 
-// SQUAD_BIVOUAC: automatic dump when a squad loses its last member (dismissal, contract
+// travnik: automatic dump when a squad loses its last member (dismissal, contract
 // expiry, death of the last merc). The items must stay in the sector - not vanish with
 // the squad. Sector is taken from the squad's current location; a squad between sectors
 // has no meaningful drop location, so the bivouac keeps its items in that edge case.
@@ -612,7 +599,7 @@ void SquadBivouacManager::AutoDumpBivouacOnSquadLoss( INT32 iSquadID, SOLDIERTYP
 		return;
 	}
 
-	// SQUAD_BIVOUAC: anchor the drop at the leaving merc's position when he stands in the
+	// travnik: anchor the drop at the leaving merc's position when he stands in the
 	// dump sector - DumpToFloor resolves it to a passable tile nearby (loaded sector) or
 	// uses it directly (unloaded sector temp-file + sweet-spot resolution on load).
 	// NOTE: GetMercAnchorGridNo also works on the map screen, where sGridNo is NOWHERE.
@@ -625,7 +612,7 @@ void SquadBivouacManager::AutoDumpBivouacOnSquadLoss( INT32 iSquadID, SOLDIERTYP
 
 	DumpToFloor( iSquadID, sX, sY, bZ, sAnchorGridNo );
 
-	ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[68] );	// "The squad's bivouac has been emptied into the sector."
+	ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_EMPTIED ] );	// "The squad's bivouac has been emptied into the sector."
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -684,44 +671,6 @@ UINT32 SquadBivouacManager::GetMercMaxCarryWeight( SOLDIERTYPE* pSoldier ) const
 
 	// max weight (in 10ths of kg) at which carried percent reaches 100
 	return( (UINT32)( ( 5.0f * (FLOAT)ubStrengthForCarrying ) / fKiloFactor ) );
-}
-
-UINT32 SquadBivouacManager::GetMercsMaxCarryWeight( INT32 iSquadID )
-{
-	if ( iSquadID < 0 || iSquadID >= NUMBER_OF_SQUADS )
-	{
-		return( 0 );
-	}
-
-	UINT32 uiTotal = 0;
-	for ( INT32 iSlot = 0; iSlot < NUMBER_OF_SOLDIERS_PER_SQUAD; ++iSlot )
-	{
-		uiTotal += GetMercMaxCarryWeight( Squad[iSquadID][iSlot] );
-	}
-
-	return( uiTotal );
-}
-
-UINT32 SquadBivouacManager::GetMercsCarriedWeight( INT32 iSquadID )
-{
-	if ( iSquadID < 0 || iSquadID >= NUMBER_OF_SQUADS )
-	{
-		return( 0 );
-	}
-
-	UINT32 uiTotal = 0;
-	for ( INT32 iSlot = 0; iSlot < NUMBER_OF_SOLDIERS_PER_SQUAD; ++iSlot )
-	{
-		SOLDIERTYPE* pSoldier = Squad[iSquadID][iSlot];
-		if ( pSoldier != NULL && pSoldier->bActive && pSoldier->stats.bLife > 0 )
-		{
-			// plain inventory weight (no dragging): what the merc carries right now
-			// (::GetTotalWeight - the global function from Items.cpp, not the manager's method)
-			uiTotal += ::GetTotalWeight( pSoldier );
-		}
-	}
-
-	return( uiTotal );
 }
 
 UINT32 SquadBivouacManager::GetMercsFreeWeight( INT32 iSquadID )
@@ -792,11 +741,11 @@ INT32 SquadBivouacManager::GetOverloadBreathDrain( INT32 iSquadID )
 	UINT32 uiWeight = GetTotalWeight( iSquadID );
 
 	// overload percent above capacity: 100% = exactly at capacity, 200% = twice the capacity
-	INT32 iOverloadPercent = (INT32)( ( 100 * (INT64)uiWeight ) / (INT64)uiCapacity );	// 100..N
+	INT32 iOverloadPercent = (INT32)( ( BIVOUAC_PERCENT_DIVISOR * (INT64)uiWeight ) / (INT64)uiCapacity );	// 100..N
 
 	// dynamic drain: overload% * breath multiplier / 100.
 	// E.g. 200% overload with multiplier 15 => 30 breath points per minute (scaled by caller).
-	INT32 iDrain = ( iOverloadPercent * gGameExternalOptions.usBivouacBreathPenaltyMultiplier ) / 100;
+	INT32 iDrain = ( iOverloadPercent * gGameExternalOptions.usBivouacBreathPenaltyMultiplier ) / BIVOUAC_PERCENT_DIVISOR;
 
 	return( __max( 0, iDrain ) );
 }
@@ -819,7 +768,7 @@ UINT32 SquadBivouacManager::ApplyMovementTimePenalty( UINT32 uiBaseTime, INT32 i
 	// penalty factor: (ratio - 1) * multiplier / 100, e.g.
 	//   ratio 1.5, multiplier 15 => +7.5% travel time
 	//   ratio 2.0, multiplier 15 => +15% travel time
-	FLOAT fPenalty = ( fRatio - 1.0f ) * ( (FLOAT)gGameExternalOptions.usBivouacMovementPenaltyMultiplier / 100.0f );
+	FLOAT fPenalty = ( fRatio - 1.0f ) * ( (FLOAT)gGameExternalOptions.usBivouacMovementPenaltyMultiplier / (FLOAT)BIVOUAC_PERCENT_DIVISOR );
 
 	FLOAT fResult = (FLOAT)uiBaseTime * ( 1.0f + fPenalty );
 
@@ -842,10 +791,9 @@ void SquadBivouacManager::SetPendingDisbandSquad( INT32 iSquadID, UINT16 usSoldi
 	m_usPendingDisbandSoldierID = usSoldierID;
 }
 
-// SQUAD_BIVOUAC: remember an assignment change to replay after the dump is confirmed.
-// The actual SetSoldierAssignment() call is performed via the extern declared below
-// (defined in Assignments.cpp) to avoid a circular include.
-extern void BivouacReplayPendingAssignmentChange( void );
+// travnik: remember an assignment change to replay after the dump is confirmed.
+// The replay itself is performed by SquadBivouacManager::ReplayPendingAssignmentChange(),
+// which calls the assignment/squad functions declared in Assignments.h / Squads.h.
 
 void SquadBivouacManager::SetPendingAssignmentChange( SOLDIERTYPE* pSoldier, INT8 bAssignment, INT32 iParam1, INT32 iParam2, INT32 iParam3 )
 {
@@ -882,6 +830,81 @@ BOOLEAN SquadBivouacManager::TakePendingAssignmentChange( UINT16& usSoldierID, I
 	return( TRUE );
 }
 
+// travnik: TRUE if removing pCharacter from his squad would empty it while the squad's
+// bivouac still holds items (i.e. the disband interception would trigger).
+BOOLEAN SquadBivouacManager::WouldRemovalTriggerGuard( SOLDIERTYPE* pCharacter )
+{
+	if ( pCharacter == NULL || !pCharacter->bActive || pCharacter->stats.bLife <= 0 )
+	{
+		return( FALSE );
+	}
+
+	// never intercept while a savegame is being loaded/unloaded
+	if ( gTacticalStatus.uiFlags & LOADING_SAVED_GAME )
+	{
+		return( FALSE );
+	}
+
+	INT8 bSquad = SquadCharacterIsIn( pCharacter );
+	if ( bSquad == -1 )
+	{
+		return( FALSE );
+	}
+
+	if ( NumberOfPeopleInSquad( bSquad ) != 1 )
+	{
+		return( FALSE );
+	}
+
+	return( !IsEmpty( bSquad ) );
+}
+
+// travnik: consume the one-shot removal bypass granted by the disband YES-callback
+BOOLEAN SquadBivouacManager::ConsumeAllowRemovalOnce()
+{
+	if ( m_fAllowRemovalOnce )
+	{
+		m_fAllowRemovalOnce = FALSE;
+		return( TRUE );
+	}
+
+	return( FALSE );
+}
+
+// travnik: replay the deferred assignment change after the player confirmed the dump
+void SquadBivouacManager::ReplayPendingAssignmentChange()
+{
+	UINT16 usSoldierID = 0;
+	INT8 bAssignment = -1;
+	INT32 iParam1 = 0, iParam2 = 0, iParam3 = 0;
+
+	if ( !TakePendingAssignmentChange( usSoldierID, bAssignment, iParam1, iParam2, iParam3 ) )
+	{
+		return;
+	}
+
+	SOLDIERTYPE* pSoldier = &Menptr[ usSoldierID ];
+	if ( pSoldier == NULL || !pSoldier->bActive )
+	{
+		return;
+	}
+
+	// squad-targeted change queued from SetAssignmentForList: replay the
+	// "remove from old squad, join the target squad" path directly
+	if ( bAssignment >= 0 && bAssignment < ON_DUTY )
+	{
+		RemoveCharacterFromSquads( pSoldier );
+
+		if ( AddCharacterToSquad( pSoldier, bAssignment ) == FALSE )
+		{
+			AddCharacterToAnySquad( pSoldier );
+		}
+		return;
+	}
+
+	SetSoldierAssignment( pSoldier, bAssignment, iParam1, iParam2, iParam3 );
+}
+
 BOOLEAN SquadBivouacManager::CanSquadMoveWithBivouac( INT32 iSquadID )
 {
 	// empty bivouac: no restriction beyond normal game rules
@@ -912,8 +935,8 @@ BOOLEAN SquadBivouacManager::HandleLastMercLeavingSquad( INT32 iSquadID, SOLDIER
 	LockPauseState( 9 );
 
 	// ask the player: dump the loot to the floor, or cancel?
-	// gzLateLocalizedString[67] = "There are items left in the squad's bivouac. Drop them in the sector before disbanding the squad?"
-	DoMapMessageBox( MSG_BOX_BASIC_STYLE, gzLateLocalizedString[67], MAP_SCREEN, MSG_BOX_FLAG_YESNO,
+	// gzLateLocalizedString[ BIVOUAC_TEXT_DISBAND_QUESTION ] = "There are items left in the squad's bivouac. Drop them in the sector before disbanding the squad?"
+	DoMapMessageBox( MSG_BOX_BASIC_STYLE, gzLateLocalizedString[ BIVOUAC_TEXT_DISBAND_QUESTION ], MAP_SCREEN, MSG_BOX_FLAG_YESNO,
 						SquadBivouacManager::BivouacDisbandMessageBoxCallBack );
 
 	// blocked until the callback decides
@@ -943,7 +966,7 @@ void SquadBivouacManager::BivouacDisbandMessageBoxCallBack( UINT8 bExitValue )
 
 		if ( SectorSquadIsIn( (INT8)iSquadID, &sX, &sY, &bZ ) )
 		{
-			// SQUAD_BIVOUAC: anchor the drop at the leaving merc's position (the player
+			// travnik: anchor the drop at the leaving merc's position (the player
 			// expects the items at his feet) - fallback: random spot / entry point.
 			INT32 sAnchorGridNo = -1;
 
@@ -956,23 +979,23 @@ void SquadBivouacManager::BivouacDisbandMessageBoxCallBack( UINT8 bExitValue )
 
 			m.DumpToFloor( iSquadID, sX, sY, bZ, sAnchorGridNo );
 
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[68] );	// "The squad's bivouac has been emptied into the sector."
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_EMPTIED ] );	// "The squad's bivouac has been emptied into the sector."
 		}
 
 		// clear the pending marker: the caller of HandleLastMercLeavingSquad() may now retry the removal
 		m.SetPendingDisbandSquad( -1, 0 );
 
-		// SQUAD_BIVOUAC: if a deferred assignment change is waiting (last merc of the squad
+		// travnik: if a deferred assignment change is waiting (last merc of the squad
 		// was being reassigned when the guard triggered), grant a one-shot removal bypass so
 		// the assignment code's RemoveCharacterFromSquads() succeeds now that the bivouac is
 		// empty, then replay the deferred change (it re-runs the removal itself).
 		if ( m.m_PendingAssignChange.fValid )
 		{
-			extern BOOLEAN gBivouacAllowRemovalOnce;
-			gBivouacAllowRemovalOnce = TRUE;
+			m.GrantAllowRemovalOnce();
 
-			BivouacReplayPendingAssignmentChange( );
-		}	}
+			m.ReplayPendingAssignmentChange();
+		}
+	}
 	else // MSG_BOX_RETURN_NO (or ESC)
 	{
 		// cancel: nothing is dumped, the deferred assignment change (if any) is discarded -
@@ -1016,12 +1039,11 @@ INT32 SquadBivouacManager::GetBivouacUISquadID()
 	return( -1 );
 }
 
-BOOLEAN SquadBivouacManager::UpdateBivouacUIModeForSelectedChar( INT8 bSelectedInfoChar )
+BOOLEAN SquadBivouacManager::CanSelectedCharAccessBivouac( INT8 bSelectedInfoChar )
 {
-	// leaving inventory or no character -> leave bivouac mode too
+	// no valid character selected -> no bivouac access
 	if ( bSelectedInfoChar == -1 || !gCharactersList[bSelectedInfoChar].fValid )
 	{
-		m_fBivouacUIMode = FALSE;
 		return( FALSE );
 	}
 
@@ -1030,22 +1052,15 @@ BOOLEAN SquadBivouacManager::UpdateBivouacUIModeForSelectedChar( INT8 bSelectedI
 	// character not on a squad -> no bivouac
 	if ( pSoldier == NULL || pSoldier->bAssignment < 0 || pSoldier->bAssignment >= ON_DUTY )
 	{
-		m_fBivouacUIMode = FALSE;
 		return( FALSE );
 	}
 
 	// access rules (min mercs, peaceful, not moving)
-	if ( !IsAccessAllowed( (INT32)pSoldier->bAssignment ) )
-	{
-		m_fBivouacUIMode = FALSE;
-		return( FALSE );
-	}
-
-	return( TRUE );
+	return( IsAccessAllowed( (INT32)pSoldier->bAssignment ) );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-// Map screen sector-inventory <-> bivouac bridge (SQUAD_BIVOUAC UI mode)
+// Map screen sector-inventory <-> bivouac bridge (bivouac UI mode)
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void SquadBivouacManager::BuildBivouacStash( std::vector< WORLDITEM >& vec )
@@ -1099,10 +1114,10 @@ void SquadBivouacManager::StoreBivouacStash( std::vector< WORLDITEM >& vec )
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-// Per-slot placement rules (SQUAD_BIVOUAC)
+// Per-slot placement rules (bivouac)
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// SQUAD_BIVOUAC: TRUE if the slot references a valid NIV pocket template (LBEPocketType)
+// travnik: TRUE if the slot references a valid NIV pocket template (LBEPocketType)
 BOOLEAN SquadBivouacManager::IsSlotConfigured( UINT32 uiSlot ) const
 {
 	if ( uiSlot >= BIVOUAC_NUM_SLOTS )
@@ -1120,7 +1135,7 @@ BOOLEAN SquadBivouacManager::IsSlotConfigured( UINT32 uiSlot ) const
 	return( gBivouacSlotsConfig[uiSlot].pPocketIndex < LBEPocketType.size( ) );
 }
 
-// SQUAD_BIVOUAC: NIV capacity of the slot's pocket template for one item size (0 = does not fit)
+// travnik: NIV capacity of the slot's pocket template for one item size (0 = does not fit)
 UINT8 SquadBivouacManager::GetSlotCapacityForSize( UINT32 uiSlot, UINT8 ubItemSize ) const
 {
 	if ( IsSlotConfigured( uiSlot ) == FALSE )
@@ -1135,7 +1150,7 @@ UINT8 SquadBivouacManager::GetSlotCapacityForSize( UINT32 uiSlot, UINT8 ubItemSi
 	UINT8 ubSize = (UINT8)__min( ubItemSize, gGameExternalOptions.guiMaxItemSize );
 
 	// Safety boundary check to prevent out-of-bounds array access in case of corrupted item data
-	if (ubSize >= 136)
+	if (ubSize >= BIVOUAC_ITEM_SIZE_HARD_LIMIT)
 	{
 		return(0);
 	}
@@ -1178,7 +1193,7 @@ void SquadBivouacManager::LoadSlotRules( void )
 		gBivouacSlotsConfig[i] = def;
 	}
 
-	// SQUAD_BIVOUAC: per-slot overrides from BivouacSlots.xml (optional file).
+	// travnik: per-slot overrides from BivouacSlots.xml (optional file).
 	// ReadInBivouacSlotRules() fills gBivouacSlotsConfig entries whose uiIndex exists in the
 	// file; slots not present in the file keep the INI default pocket index.
 	extern BOOLEAN ReadInBivouacSlotRules( STR fileName );
@@ -1192,7 +1207,7 @@ void SquadBivouacManager::LoadSlotRules( void )
 	}
 }
 
-// SQUAD_BIVOUAC: full NIV placement validation chain for one bivouac slot
+// travnik: full NIV placement validation chain for one bivouac slot
 int SquadBivouacManager::CanItemFitInBivouacSlot( UINT8 ubSlotIndex, OBJECTTYPE* pObject, UINT8 ubCountToAdd, OBJECTTYPE* pCurrentSlotItem )
 {
 	// invalid slot or object -> reject
@@ -1229,27 +1244,9 @@ int SquadBivouacManager::CanItemFitInBivouacSlot( UINT8 ubSlotIndex, OBJECTTYPE*
 		return( BIVOUAC_FIT_WRONG_CLASS );
 	}
 
-	// resolve the current slot content:
-	// BIVOUAC_SLOT_SELF = read from the squad storage, NULL = empty slot
-	OBJECTTYPE* pSlotObj = NULL;
-
-	if ( pCurrentSlotItem == BIVOUAC_SLOT_SELF )
-	{
-		INT32 iValidationSquad = ( m_iValidationSquad != -1 ) ? m_iValidationSquad : m_iActiveUISquad;
-
-		INT32 iDataIndex = SquadToDataIndex( iValidationSquad );
-
-		if ( iDataIndex == -1 )
-		{
-			return( BIVOUAC_FIT_NO_POCKET );
-		}
-
-		pSlotObj = &( m_Bivouac[iDataIndex].Slots[ubSlotIndex] );
-	}
-	else
-	{
-		pSlotObj = pCurrentSlotItem;
-	}
+	// the current slot content is supplied by the caller (the UI passes the live panel
+	// stash object); NULL = the slot is empty
+	OBJECTTYPE* pSlotObj = pCurrentSlotItem;
 
 	// empty slot: accept up to the template capacity
 	if ( pSlotObj == NULL || pSlotObj->exists( ) == false )
@@ -1276,43 +1273,43 @@ int SquadBivouacManager::CanItemFitInBivouacSlot( UINT8 ubSlotIndex, OBJECTTYPE*
 	return( BIVOUAC_FIT_OK );
 }
 
-BOOLEAN SquadBivouacManager::CanSlotAcceptItem( INT32 iSquadID, UINT32 uiSlot, OBJECTTYPE* pObj ) const
+// travnik: how many objects of pObject fit into bivouac slot ubSlotIndex right now.
+// Mirrors ItemSlotLimit() semantics for the merc inventory: money always stacks (returns 2),
+// otherwise the pocket template capacity for the object's size, or 0 when the slot is
+// unconfigured, the object does not fit by size, or the class restriction rejects it.
+UINT8 SquadBivouacManager::GetSlotItemLimit( UINT8 ubSlotIndex, OBJECTTYPE* pObject ) const
 {
-	// invalid squad/slot/object -> reject
-	if ( SquadToDataIndex( iSquadID ) == -1 ||
-		 uiSlot >= BIVOUAC_NUM_SLOTS ||
-		 pObj == NULL ||
-		 pObj->exists() == false )
+	if ( ubSlotIndex >= BIVOUAC_NUM_SLOTS ||
+		 pObject == NULL ||
+		 pObject->exists() == false )
 	{
-		return( FALSE );
+		return( 0 );
 	}
 
-	// delegate to the NIV validation chain; the whole cursor stack must fit into the slot.
-	// Slot state is validated against iSquadID (the bivouac this check is for).
-	SquadBivouacManager* pThis = (SquadBivouacManager*)this;
-
-	// const cast is safe here: CanItemFitInBivouacSlot only reads the squad's slots
-	pThis->SetValidationSquad( iSquadID );
-
-	int iReason = pThis->CanItemFitInBivouacSlot( (UINT8)uiSlot, pObj, pObj->ubNumberOfObjects, BIVOUAC_SLOT_SELF );
-
-	// consume the validation squad so later calls fall back to the active UI squad
-	pThis->SetValidationSquad( -1 );
-
-	return( iReason == BIVOUAC_FIT_OK ? TRUE : FALSE );
-}
-
-BOOLEAN SquadBivouacManager::CanAnySlotAcceptItem( INT32 iSquadID, OBJECTTYPE* pObj ) const
-{
-	for ( UINT32 i = 0; i < BIVOUAC_NUM_SLOTS; ++i )
+	if ( IsSlotConfigured( ubSlotIndex ) == FALSE )
 	{
-		if ( CanSlotAcceptItem( iSquadID, i, pObj ) )
-		{
-			return( TRUE );
-		}
+		return( 0 );
 	}
 
-	return( FALSE );
+	// money stacks in any configured slot (same quirk as ItemSlotLimit)
+	if ( Item[ pObject->usItem ].usItemClass == IC_MONEY )
+	{
+		return( 2 );
+	}
+
+	UINT8 ubPocketType = gBivouacSlotsConfig[ubSlotIndex].pPocketIndex;
+
+	// class restriction mask of the pocket template (0 = any class)
+	if ( LBEPocketType[ubPocketType].pRestriction != 0 &&
+		 ( Item[ pObject->usItem ].usItemClass & LBEPocketType[ubPocketType].pRestriction ) == 0 )
+	{
+		return( 0 );
+	}
+
+	// capacity for the object's size (0 = does not fit by dimensions)
+	UINT8 bItemSize = (UINT8)__min( Item[ pObject->usItem ].ItemSize, gGameExternalOptions.guiMaxItemSize );
+
+	return( GetSlotCapacityForSize( ubSlotIndex, bItemSize ) );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1349,7 +1346,7 @@ BOOLEAN SquadBivouacManager::Save( HWFILE hFile )
 		return( FALSE );
 	}
 
-	// SQUAD_BIVOUAC: reserve the block-size field so an UNKNOWN future format can be
+	// travnik: reserve the block-size field so an UNKNOWN future format can be
 	// skipped safely (FileSeek) instead of desyncing the rest of the savegame.
 	// We write the real size afterwards (seek back, write, seek to end).
 	sBlockSizePos = FileGetPos( hFile );
@@ -1433,7 +1430,7 @@ BOOLEAN SquadBivouacManager::Load( HWFILE hFile )
 		return( FALSE );
 	}
 
-	// SQUAD_BIVOUAC: a future format (higher marker) MUST NOT desync the savegame read -
+	// travnik: a future format (higher marker) MUST NOT desync the savegame read -
 	// the caller reads more blocks after this one. v2+ blocks carry their total size, so
 	// an unknown future format is skipped with FileSeek (bivouacs stay empty).
 	// v1 (savegame 152) is a KNOWN format without the size field - read it fully.
@@ -1447,7 +1444,7 @@ BOOLEAN SquadBivouacManager::Load( HWFILE hFile )
 		}
 
 		// sanity: reject absurd sizes (corrupted file) instead of seeking into nowhere
-		if ( uiBlockSize == 0 || uiBlockSize > 64 * 1024 * 1024 )
+		if ( uiBlockSize == 0 || uiBlockSize > BIVOUAC_MAX_SAVE_BLOCK_SIZE )
 		{
 			return( FALSE );
 		}

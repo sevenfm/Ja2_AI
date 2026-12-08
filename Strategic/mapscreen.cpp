@@ -63,7 +63,7 @@
 	#include "Assignments.h"
 	#include "points.h"
 	#include "Squads.h"
-	#include "SquadBivouacManager.h"	// SQUAD_BIVOUAC
+	#include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
 	#include "Merc Contract.h"
 	#include "Sound Control.h"
 	#include "strategic turns.h"
@@ -4604,7 +4604,7 @@ UINT32 MapScreenHandle(void)
 				MAP_VIEW_START_X = (MAP_BORDER_X + MAP_BORDER_X_OFFSET + 9);	// 9: Constant, do not change it.
 				MAP_VIEW_START_Y = (MAP_BORDER_Y + MAP_BORDER_Y_OFFSET + 10);	// 10: Constant, do not change it.
 				
-				// Maus Area (Ist die reine Gr��e der Karte/2 (ohne dem schwarzen Rand (links und oben))
+				// Maus Area (Ist die reine Größe der Karte/2 (ohne dem schwarzen Rand (links und oben))
 				MAP_VIEW_WIDTH = 336;			// Width of the map (without the black area on the left)
 				MAP_VIEW_HEIGHT	= 288 + 10;		// Height of the map (without the black area on the top) + constant value of 10
 
@@ -5113,8 +5113,8 @@ UINT32 MapScreenHandle(void)
 
 		fShowMapInventoryPool = FALSE;
 
-		// SQUAD_BIVOUAC: never enter the map screen with the bivouac panel open
-		CloseBivouacPanel( FALSE );
+		// travnik: never enter the map screen with the bivouac panel open
+		CloseBivouacPanel();
 
 		// init character list - set all values in the list to 0
 		InitalizeVehicleAndCharacterList( );
@@ -5327,7 +5327,7 @@ UINT32 MapScreenHandle(void)
 	// check if we are going to create or destroy map border graphics?
 	CreateDestroyMapInventoryPoolButtons( FALSE );
 
-	// SQUAD_BIVOUAC: create/destroy the compact bivouac panel + auto-close on lost access
+	// travnik: create/destroy the compact bivouac panel + auto-close on lost access
 	CreateDestroyBivouacPanel( );
 
 
@@ -5510,7 +5510,7 @@ UINT32 MapScreenHandle(void)
 
 		if( fDrawCharacterList )
 		{
-			// SQUAD_BIVOUAC: bivouac panel covers the team list column
+			// travnik: bivouac panel covers the team list column
 			if( !fShowBivouacPanel && !fShowInventoryFlag )
 			{
 				// if we are not in inventory mode, show character list
@@ -5666,6 +5666,17 @@ UINT32 MapScreenHandle(void)
 	else if (gfItemDescTransformPopupVisible)
 	{
 		gItemDescTransformPopup->show();
+
+		// travnik: the popup box is drawn to FRAME_BUFFER and its DrawBox() runs only once
+		// (guarded by fUpdated); DrawBoxText() redraws every frame. When the bivouac panel is
+		// open, RenderMapRegionBackground() forces a full-screen FRAME_BUFFER restore from the
+		// save buffer every frame, which wipes the box frame/background but not the text -
+		// the menu would show without a frame. Force the box to redraw each frame so it
+		// survives the restore (same pattern as the move/contract boxes below).
+		if (gItemDescTransformPopup != NULL && gItemDescTransformPopup->getBoxId() >= 0)
+		{
+			ForceUpDateOfBox((UINT32)gItemDescTransformPopup->getBoxId());
+		}
 	}
 	else
 	{
@@ -6970,10 +6981,10 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					}
 					else if( fShowBivouacPanel == TRUE )
 					{
-						// SQUAD_BIVOUAC: close bivouac panel unless an item is on the cursor
+						// travnik: close bivouac panel unless an item is on the cursor
 						if( gMPanelRegion.Cursor != EXTERN_CURSOR && !InSectorStackPopup() && !InItemStackPopup() )
 						{
-							CloseBivouacPanel( TRUE );
+							CloseBivouacPanel();
 						}
 					}
 					else if( fShowMapInventoryPool == TRUE )
@@ -7037,7 +7048,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					break;
 
 				case LEFTARROW:
-					// SQUAD_BIVOUAC: no character switching while the bivouac panel is open
+					// travnik: no character switching while the bivouac panel is open
 					if( fShowBivouacPanel )
 					{
 						break;
@@ -7047,7 +7058,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					GoToPrevCharacterInList( );
 					break;
 				case RIGHTARROW:
-					// SQUAD_BIVOUAC: no character switching while the bivouac panel is open
+					// travnik: no character switching while the bivouac panel is open
 					if( fShowBivouacPanel )
 					{
 						break;
@@ -7068,7 +7079,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 
 				case PGUP:
 					// WANNE: Jump to first merc in list
-					// SQUAD_BIVOUAC: no character switching while the bivouac panel is open
+					// travnik: no character switching while the bivouac panel is open
 					if( fShowBivouacPanel )
 					{
 						break;
@@ -7078,7 +7089,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					break;
 				case PGDN:
 					// WANNE: Jump to last merc in list
-					// SQUAD_BIVOUAC: no character switching while the bivouac panel is open
+					// travnik: no character switching while the bivouac panel is open
 					if( fShowBivouacPanel )
 					{
 						break;
@@ -7471,7 +7482,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 #endif
 					break;
 				case 'a':
-					// SQUAD_BIVOUAC: assignment menu is blocked while the bivouac panel is open
+					// travnik: assignment menu is blocked while the bivouac panel is open
 					if( fAlt && fShowBivouacPanel )
 					{
 						break;
@@ -7528,7 +7539,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 
 
 				case 'b':
-					// SQUAD_BIVOUAC: ignore hotkey on the first frame after (re)entering the
+					// travnik: ignore hotkey on the first frame after (re)entering the
 					// map screen - stale key events from the loading/exit screen could
 					// trigger the panel open message right after a savegame load
 					if( gfFirstMapscreenFrame )
@@ -7538,18 +7549,18 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 
 					if( fShowBivouacPanel )
 					{
-						// SQUAD_BIVOUAC: close bivouac panel (stash stored back via CreateDestroyBivouacPanel)
-						CloseBivouacPanel( TRUE );
+						// travnik: close bivouac panel (stash stored back via CreateDestroyBivouacPanel)
+						CloseBivouacPanel();
 					}
 					else if( IsBivouacPanelAllowedForSelectedChar( ) )
 					{
-						// SQUAD_BIVOUAC: open the compact left-panel bivouac for the selected character's squad
+						// travnik: open the compact left-panel bivouac for the selected character's squad
 						SQBM().SetBivouacUIMode( TRUE );
 						SQBM().SetActiveUISquadID( SQBM().GetBivouacUISquadID() );
 
 						fShowBivouacPanel = TRUE;
 
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[69] );
+						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_VIEWING ] );
 					}
 					break;
 
@@ -7614,7 +7625,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					}
 					break;
 				case 'E':
-					// SQUAD_BIVOUAC: merc inventory is hidden under the bivouac panel
+					// travnik: merc inventory is hidden under the bivouac panel
 					if(bSelectedInfoChar != -1 && !fShowBivouacPanel)
 					{
 						SOLDIERTYPE *pSoldier = MercPtrs[ gCharactersList[ bSelectedInfoChar ].usSolID ];
@@ -7824,7 +7835,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					break;
 				case 'H':
 					// swap primary & secondary hand
-					// SQUAD_BIVOUAC: merc inventory is hidden under the bivouac panel
+					// travnik: merc inventory is hidden under the bivouac panel
 					if ( bSelectedInfoChar != -1 && fShowInventoryFlag && !fShowBivouacPanel && !AM_A_ROBOT( MercPtrs[ gCharactersList[ bSelectedInfoChar ].usSolID ] ))
 					{
 						SOLDIERTYPE *pSoldier = MercPtrs[ gCharactersList[ bSelectedInfoChar ].usSolID ];
@@ -7962,7 +7973,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					#endif
 					break;
 				case 'N':
-					// SQUAD_BIVOUAC: merc inventory is hidden under the bivouac panel
+					// travnik: merc inventory is hidden under the bivouac panel
 					if ( bSelectedInfoChar != -1 && fShowInventoryFlag && !fShowBivouacPanel )
 					{
 						SOLDIERTYPE *pSoldier = MercPtrs[ gCharactersList[ bSelectedInfoChar ].usSolID ];
@@ -8420,7 +8431,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 			switch( InputEvent.usParam )
 			{
 				case LEFTARROW:
-					// SQUAD_BIVOUAC: no character switching while the bivouac panel is open
+					// travnik: no character switching while the bivouac panel is open
 					if( fShowBivouacPanel )
 					{
 						break;
@@ -8429,7 +8440,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					GoToPrevCharacterInList( );
 					break;
 				case RIGHTARROW:
-					// SQUAD_BIVOUAC: no character switching while the bivouac panel is open
+					// travnik: no character switching while the bivouac panel is open
 					if( fShowBivouacPanel )
 					{
 						break;
@@ -8761,8 +8772,8 @@ INT32 iCounter2 = 0;
 
 	CancelSectorInventoryDisplayIfOn( TRUE );
 
-	// SQUAD_BIVOUAC: leave bivouac panel mode when leaving the map screen
-	CloseBivouacPanel( TRUE );
+	// travnik: leave bivouac panel mode when leaving the map screen
+	CloseBivouacPanel();
 
 
 	SetAllAutoFacesInactive( );
@@ -8946,7 +8957,7 @@ void PollWheelInMapView(UINT32 *puiNewEvent)
 
 	if (((xResOffset) < x && x < (xResOffset + MAP_BORDER_X)) && ((yResOffset + MAP_BORDER_Y) < y && y < (SCREEN_HEIGHT - 121 - yResOffset)))
 	{
-		// SQUAD_BIVOUAC: no character switching while the bivouac panel is open
+		// travnik: no character switching while the bivouac panel is open
 		if( fShowBivouacPanel )
 		{
 			_WheelValue = 0;
@@ -11816,7 +11827,7 @@ void RenderMapRegionBackground( void )
 {
 	// renders to save buffer when dirty flag set
 
-	// SQUAD_BIVOUAC: the panel must be redrawn every frame, it covers the team list
+	// travnik: the panel must be redrawn every frame, it covers the team list
 	// column which other subsystems constantly restore/overdraw
 	if( fShowBivouacPanel )
 	{
@@ -11896,7 +11907,7 @@ void RenderTeamRegionBackground( void )
 		return;
 	}
 
-	// SQUAD_BIVOUAC: bivouac panel covers the team list column - suppress the list
+	// travnik: bivouac panel covers the team list column - suppress the list
 	if( fShowBivouacPanel )
 	{
 		fTeamPanelDirty = FALSE;
@@ -12878,7 +12889,7 @@ void FaceRegionBtnCallback( MOUSE_REGION *pRegion, INT32 iReason )
 		return;
 	}
 
-	// SQUAD_BIVOUAC: merc inventory is hidden under the bivouac panel
+	// travnik: merc inventory is hidden under the bivouac panel
 	if( fShowBivouacPanel == TRUE )
 	{
 		return;
@@ -12936,7 +12947,7 @@ void FaceRegionMvtCallback( MOUSE_REGION *pRegion, INT32 iReason )
 
 void ItemRegionBtnCallback( MOUSE_REGION *pRegion, INT32 iReason )
 {
-	// SQUAD_BIVOUAC: merc inventory is hidden under the bivouac panel
+	// travnik: merc inventory is hidden under the bivouac panel
 	if( fShowBivouacPanel == TRUE )
 	{
 		return;
@@ -13340,7 +13351,7 @@ void CreateDestroyTrashCanRegion( void )
 {
 	static BOOLEAN fCreated = FALSE;
 
-	// SQUAD_BIVOUAC: trash can + done button are rendered over the bivouac panel -
+	// travnik: trash can + done button are rendered over the bivouac panel -
 	// suppress them while the panel is open
 	if( fShowInventoryFlag && ( fCreated == FALSE ) && !fShowBivouacPanel )
 	{
@@ -13402,7 +13413,7 @@ void CreateDestroyTrashCanRegion( void )
 		}
 
 	}
-	// SQUAD_BIVOUAC: the panel opened while the trash can/done button exist - hide them,
+	// travnik: the panel opened while the trash can/done button exist - hide them,
 	// they are drawn over the bivouac panel; restore when the panel closes
 	else if( fCreated == TRUE && fShowBivouacPanel )
 	{
@@ -13715,7 +13726,7 @@ BOOLEAN CharacterIsInLoadedSectorAndWantsToMoveInventoryButIsNotAllowed( INT8 bC
 
 void UpdateTheStateOfTheNextPrevMapScreenCharacterButtons( void )
 {
-	// SQUAD_BIVOUAC: no character switching while the bivouac panel is open
+	// travnik: no character switching while the bivouac panel is open
 	if( fShowBivouacPanel )
 	{
 		DisableButton( giCharInfoButton[ 0 ] );
@@ -14548,7 +14559,7 @@ BOOLEAN CanToggleSelectedCharInventory( void )
 	SOLDIERTYPE *pSoldier = NULL;
 
 
-	// SQUAD_BIVOUAC: merc inventory is hidden under the bivouac panel
+	// travnik: merc inventory is hidden under the bivouac panel
 	if( fShowBivouacPanel == TRUE )
 	{
 		// but an item description opened from the bivouac panel must persist -
@@ -15624,19 +15635,21 @@ void HandleNewDestConfirmation( INT16 sMapX, INT16 sMapY )
 	}
 	else
 	{
-		// SQUAD_BIVOUAC: a squad with a non-empty bivouac may not have enough live mercs
+		// travnik: a squad with a non-empty bivouac may not have enough live mercs
 		// to move. The waypoint guard in AddWaypointToPGroup() will reject the route right
 		// after this, so replace the misleading "route confirmed" message with the real
 		// localized error - both in the map message log and as a map overlay.
 		BOOLEAN fBivouacMoveBlocked = FALSE;
 
-		if( bSelectedDestChar != -1 )
+		if( bSelectedDestChar != -1 && gCharactersList[ bSelectedDestChar ].fValid )
 		{
 			SOLDIERTYPE *pBivouacSoldier = MercPtrs[ gCharactersList[ bSelectedDestChar ].usSolID ];
 
-			if( pBivouacSoldier->bAssignment < ON_DUTY && !pBivouacSoldier->flags.fBetweenSectors )
+			if( pBivouacSoldier != NULL && pBivouacSoldier->bActive &&
+				pBivouacSoldier->bAssignment >= 0 && pBivouacSoldier->bAssignment < ON_DUTY &&
+				!pBivouacSoldier->flags.fBetweenSectors )
 			{
-				// SQUAD_BIVOUAC: defined in Squads.cpp, extern'd locally like other users do
+				// travnik: defined in Squads.cpp, extern'd locally like other users do
 				extern INT8 SquadMovementGroups[ ];
 
 				INT32 iBivouacSquad = pBivouacSoldier->bAssignment;
@@ -15653,11 +15666,11 @@ void HandleNewDestConfirmation( INT16 sMapX, INT16 sMapY )
 		{
 			// persistent map message log entry (ScreenMsg -> MSG_INTERFACE writes into the
 			// scrolling log at the bottom of the map screen)
-			ScreenMsg( FONT_MCOLOR_LTRED, MSG_INTERFACE, gzLateLocalizedString[ 80 ],
+			ScreenMsg( FONT_MCOLOR_LTRED, MSG_INTERFACE, gzLateLocalizedString[ BIVOUAC_TEXT_MOVE_MIN_MERCS ],
 				gGameExternalOptions.usBivouacMoveMinMercs );
 
 			// transient overlay on the map itself (replaces "Travel route confirmed")
-			MapScreenMessage( FONT_MCOLOR_LTRED, MSG_MAP_UI_POSITION_MIDDLE, gzLateLocalizedString[ 80 ],
+			MapScreenMessage( FONT_MCOLOR_LTRED, MSG_MAP_UI_POSITION_MIDDLE, gzLateLocalizedString[ BIVOUAC_TEXT_MOVE_MIN_MERCS ],
 				gGameExternalOptions.usBivouacMoveMinMercs );
 
 			return;
@@ -16473,7 +16486,7 @@ void RequestContractMenu( void )
 		return;
 	}
 
-	// SQUAD_BIVOUAC: contract menu is blocked while the bivouac panel is open
+	// travnik: contract menu is blocked while the bivouac panel is open
 	if( fShowBivouacPanel == TRUE )
 	{
 		return;

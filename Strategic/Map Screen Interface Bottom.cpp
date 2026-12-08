@@ -1241,7 +1241,10 @@ void EnableDisableBottomButtonsAndRegions( void )
 	// Enable/Disable map inventory panel buttons
 
 	// if in merc inventory panel
-	if( fShowInventoryFlag )
+	// travnik: while the bivouac panel is open the merc inventory Done button is not
+	// created (see CreateDestroyTrashCanRegion) and can still be -1 here, because
+	// fShowInventoryFlag may be TRUE - guard it, otherwise EnableButton(-1) asserts.
+	if( fShowInventoryFlag && !fShowBivouacPanel && giMapInvDoneButton > -1 )
 	{
 		// and an item is in the cursor
 		if( ( gMPanelRegion.Cursor == EXTERN_CURSOR ) || ( InKeyRingPopup( ) == TRUE ) || InItemStackPopup() )

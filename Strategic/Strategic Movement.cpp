@@ -52,7 +52,7 @@
 
 #include "MilitiaSquads.h"
 #include "Vehicles.h"
-#include "SquadBivouacManager.h"	// SQUAD_BIVOUAC
+#include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
 
 #ifdef JA2UB
 #include "Ja25Update.h"
@@ -542,7 +542,7 @@ BOOLEAN AddWaypointToPGroup( GROUP* pGroup, UINT8 ubSectorX, UINT8 ubSectorY ) /
 	if( !pGroup )
 		return FALSE;
 
-	// SQUAD_BIVOUAC: a squad with a NON-EMPTY bivouac needs enough live mercs to carry it.
+	// travnik: a squad with a NON-EMPTY bivouac needs enough live mercs to carry it.
 	// Block the FIRST waypoint of a player movement group (the one that initiates moving
 	// out of a sector); waypoints added while already traveling are unaffected, and the
 	// group can still arrive normally once it is between sectors.
@@ -554,10 +554,10 @@ BOOLEAN AddWaypointToPGroup( GROUP* pGroup, UINT8 ubSectorX, UINT8 ubSectorY ) /
 			{
 				if( SQBM().CanSquadMoveWithBivouac( iSquad ) == FALSE )
 				{
-					// SQUAD_BIVOUAC: MapScreenMessage instead of ScreenMsg - the strategic
+					// travnik: MapScreenMessage instead of ScreenMsg - the strategic
 					// movement code can run outside the map screen, and on the map screen
 					// MapScreenMessage is what places the text into the map message log
-					MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_MAP_UI_POSITION_MIDDLE, gzLateLocalizedString[ 80 ],
+					MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_MAP_UI_POSITION_MIDDLE, gzLateLocalizedString[ BIVOUAC_TEXT_MOVE_MIN_MERCS ],
 						gGameExternalOptions.usBivouacMoveMinMercs );
 					return( FALSE );
 				}
@@ -3388,7 +3388,7 @@ INT32 GetSectorMvtTimeForGroup( UINT8 ubSector, UINT8 ubDirection, GROUP *pGroup
 	}
 	///////////////////////////////////////////////////////////////////////////////
 
-	// SQUAD_BIVOUAC: overload penalty — a squad carrying a heavy bivouac marches slower
+	// travnik: overload penalty — a squad carrying a heavy bivouac marches slower
 	// (applies to foot travel only; vehicles/air carry the load themselves)
 	if( pGroup->fPlayer && fFoot && !fCar && !fTruck && !fTracked && !fAir )
 	{

@@ -5,12 +5,12 @@
 	#include "Debug Control.h"
 	#include "expat.h"
 	#include "XML.h"
-	#include "SquadBivouacManager.h"
+	#include "Feature/SquadBivouac/SquadBivouacManager.h"
 	#include "GameSettings.h"
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-// SQUAD_BIVOUAC: Items\BivouacSlots.xml
+// travnik: Items\BivouacSlots.xml
 //
 // Per-slot bivouac configuration. One <BIVOUACSLOT> entry per slot:
 //   uiIndex        slot number 0..BIVOUAC_NUM_SLOTS-1 (required)

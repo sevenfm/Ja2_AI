@@ -45,19 +45,19 @@ _Изменения 2.1: конфигурация слотов переведе�
 ## Компоновка кода
 
 ```
+Feature/SquadBivouac/
+  SquadBivouacManager.h        // класс, BivouacData, BivouacSlotConfig, enum BivouacTextIndex, SQBM()
+  SquadBivouacManager.cpp      // вся логика фичи (~1500 строк)
+  SquadBivouacXml.cpp          // парсер TableData\Items\BivouacSlots.xml (бывш. Tactical/XML_BivouacSlots.cpp)
 Tactical/
-  SquadBivouacManager.h        // класс, BivouacData, BivouacSlotConfig, SQBM()
-  SquadBivouacManager.cpp      // вся логика фичи (~1300 строк)
-  XML_BivouacSlots.cpp         // парсер TableData\Items\BivouacSlots.xml
-  Squads.cpp / Squads.h        // хуки: Initialize, перехват роспуска, Save/Load,
-                               // gBivouacAllowRemovalOnce, WouldRemovalTriggerBivouacGuard()
+  Squads.cpp / Squads.h        // хуки: Initialize, перехват роспуска, Save/Load
   Strategic Exit GUI.cpp       // хук: блокировка тактического выхода (InitSectorExitMenu)
-  Tactical All.h               // include SquadBivouacManager.h
+  Tactical All.h               // include Feature/SquadBivouac/SquadBivouacManager.h
 Strategic/
   Strategic Movement.cpp       // хуки: штраф времени пути (GetSectorMvtTimeForGroup),
                                // блокировка движения (AddWaypointToPGroup)
   Assignments.cpp              // хуки: усталость в пути (FatigueCharacter),
-                               // предпроверки смены назначения + replay
+                               // предпроверки смены назначения (SQBM().WouldRemovalTriggerGuard)
   Merc Contract.cpp            // хук: авто-дамп при уходе насовсем (StrategicRemoveMerc)
   Strategic Merc Handler.cpp   // хук: авто-дамп при смерти (StrategicHandlePlayerTeamMercDeath)
   Map Screen Interface Map Inventory.cpp  // панель бивуака (RenderBivouacPanel, слоты, callback'и)
@@ -66,13 +66,13 @@ Strategic/
 GameSettings.h / .cpp          // опции BIVOUAC_* в GAME_EXTERNAL_OPTIONS
 GameVersion.h                  // SQUAD_BIVOUAC_SAVEGAME = 152
 gameloop.cpp                   // SQBM().LoadSlotRules() в InitializeGame()
-Utils/_RussianText.cpp         // gzLateLocalizedString[67..82]
+Utils/_RussianText.cpp         // gzLateLocalizedString[0..82]
 Utils/_EnglishText.cpp         // то же, EN
-Utils/ExportStrings.cpp        // диапазон экспорта LateLocalized = 82
-Tactical/Tactical_VS2010.vcxproj / Tactical_VS2013.vcxproj (+ .filters)  // XML_BivouacSlots.cpp
+Utils/ExportStrings.cpp        // диапазон экспорта LateLocalized = 83
+Tactical/Tactical_VS2022.vcxproj / Tactical_VS2013.vcxproj (+ .filters)  // файлы фичи + фильтр SquadBivouac
 ```
 
-Проекты решения: бивуак-менеджер и его XML-парсер компилируются в **Tactical.lib**; Strategic и ja2 ссылаются на него через заголовок. Include-путь `..\Tactical` уже есть у всех проектов.
+Проекты решения: бивуак-менеджер и его XML-парсер компилируются в **Tactical.lib**; Strategic и ja2 ссылаются на него через заголовок. Include-путь `..\Feature` уже есть у всех проектов (через `..\.` в `AdditionalIncludeDirectories`), поэтому используется `#include "Feature/SquadBivouac/SquadBivouacManager.h"`.
 
 ⚠️ При сборке отдельного vcxproj вне решения MSBuild подставляет `$(SolutionDir)` = папка проекта: lib ложится в `Tactical\lib\...`, а ja2 линкуется с `lib\VS2013\...`. Собирать с явным `/p:SolutionDir=...`.
 
@@ -137,8 +137,8 @@ class SquadBivouacManager
     INT32           m_iPendingDisbandSquad;          // отряд в диалоге роспуска (-1 = нет)
     UINT16          m_usPendingDisbandSoldierID;
     PendingAssignChange m_PendingAssignChange;       // отложенная смена назначения
+    BOOLEAN         m_fAllowRemovalOnce;             // one-shot bypass перехвата роспуска
     INT32           m_iActiveUISquad;                // отряд, показанный в панели (-1 = нет)
-    INT32           m_iValidationSquad;              // отряд для проверки слота в CanItemFitInBivouacSlot (-1 = m_iActiveUISquad)
 };
 ```
 
@@ -170,26 +170,21 @@ void    Initialize();                 // wipe всех отрядов + сбро
 // --- Инвентарь ---
 BOOLEAN IsEmpty( INT32 iSquadID );
 BOOLEAN IsAccessAllowed( INT32 iSquadID );
-OBJECTTYPE* GetInventoryPointer( INT32 iSquadID );  // &Slots[0] (задел под UI)
 void    DumpToFloor( INT32 iSquadID, INT16 sMapX, INT16 sMapY, INT8 bMapZ, INT32 sGridNo );
 
 // --- Правила слотов (NIV) ---
 void    LoadSlotRules();     // ini-дефолт + TableData\Items\BivouacSlots.xml (вызов из InitializeGame)
 BOOLEAN IsSlotConfigured( UINT32 uiSlot ) const;        // слот ссылается на валидный карман
 UINT8   GetSlotCapacityForSize( UINT32 uiSlot, UINT8 ubItemSize ) const; // ItemCapacityPerSize[size]
-BOOLEAN	CanSlotAcceptItem( INT32 iSquadID, UINT32 uiSlot, OBJECTTYPE* pObj ) const;
 int     CanItemFitInBivouacSlot( UINT8 ubSlotIndex, OBJECTTYPE* pObject, UINT8 ubCountToAdd, OBJECTTYPE* pCurrentSlotItem );
-BOOLEAN CanAnySlotAcceptItem( INT32 iSquadID, OBJECTTYPE* pObj ) const;
+UINT8   GetSlotItemLimit( UINT8 ubSlotIndex, OBJECTTYPE* pObject ) const;  // вместимость слота под предмет (ItemSlotLimit-аналог)
 BivouacSlotConfig GetSlotConfig( UINT32 uiSlot ) const;
 void    SetSlotConfig( UINT32 uiSlot, const BivouacSlotConfig& config );  // XML-загрузчик
-void    SetValidationSquad( INT32 iSquadID );   // отряд для проверки состояния слота
 BOOLEAN CanSquadMoveWithBivouac( INT32 iSquadID );   // пустой бивуак = TRUE; непустой требует BIVOUAC_MOVE_MIN_MERCS бойцов
 
 // --- Перегруз ---
 UINT32  GetTotalWeight( INT32 iSquadID );       // Σ CalculateObjectWeight()
 UINT32  GetWeightCapacity( INT32 iSquadID );    // ini-база + Σ свободной грузоподъёмности бойцов
-UINT32  GetMercsMaxCarryWeight( INT32 iSquadID );   // информационные
-UINT32  GetMercsCarriedWeight( INT32 iSquadID );
 UINT32  GetMercsFreeWeight( INT32 iSquadID );
 FLOAT   GetOverloadRatio( INT32 iSquadID );         // вес/ёмкость, clamp >= 1.0
 BOOLEAN IsOverloaded( INT32 iSquadID );
@@ -207,12 +202,18 @@ struct PendingAssignChange { UINT16 usSoldierID; INT8 bAssignment; INT32 iParam1
 void    SetPendingAssignmentChange( SOLDIERTYPE*, INT8 bAssignment, INT32 p1, INT32 p2, INT32 p3 );
 BOOLEAN TakePendingAssignmentChange( UINT16&, INT8&, INT32&, INT32&, INT32& );
 
+// --- Перехват роспуска: предпроверка и one-shot bypass (перенесено из Squads.cpp) ---
+BOOLEAN WouldRemovalTriggerGuard( SOLDIERTYPE* pCharacter );  // прежняя WouldRemovalTriggerBivouacGuard
+void    GrantAllowRemovalOnce();                              // прежний gBivouacAllowRemovalOnce = TRUE
+BOOLEAN ConsumeAllowRemovalOnce();                            // прежнее чтение+сброс gBivouacAllowRemovalOnce
+void    ReplayPendingAssignmentChange();                      // прежняя BivouacReplayPendingAssignmentChange
+
 // --- UI-мост ---
 void    BuildBivouacStash( std::vector< WORLDITEM >& vec ); // бивуак -> панель
 void    StoreBivouacStash( std::vector< WORLDITEM >& vec ); // панель -> бивуак
-BOOLEAN IsBivouacUIModeActive();  void SetBivouacUIMode( BOOLEAN ); void ToggleBivouacUIMode();
+void    SetBivouacUIMode( BOOLEAN );
 INT32   GetBivouacUISquadID();      // из bSelectedInfoChar -> bAssignment
-BOOLEAN UpdateBivouacUIModeForSelectedChar( INT8 bSelectedInfoChar );
+BOOLEAN CanSelectedCharAccessBivouac( INT8 bSelectedInfoChar );  // чистая проверка доступа (без смены режима)
 INT32   GetActiveUISquadID();     void SetActiveUISquadID( INT32 );
 
 // --- Сериализация ---
@@ -264,16 +265,15 @@ CanItemFitInBivouacSlot =
 правилом не «выталкивается» — правила только на вход (кроме стека того же предмета,
 который ограничен остатком вместимости).
 
-`CanSlotAcceptItem( iSquadID, uiSlot, pObj )` — обёртка над `CanItemFitInBivouacSlot`:
-передаёт весь стек курсора (`pObj->ubNumberOfObjects`) как `ubCountToAdd` и временно
-ставит `m_iValidationSquad = iSquadID`, чтобы проверка состояния слота шла по нужному
-отряду (после проверки сбрасывается в -1 → откат на `m_iActiveUISquad`).
+`CanItemFitInBivouacSlot` получает текущее содержимое слота напрямую параметром
+`pCurrentSlotItem` (объект из `pBivouacPanelList` панели); `NULL` = слот пуст. Менеджер
+не хранит состояние валидации — проверка чистая.
 
 ### Источники конфигурации (LoadSlotRules, gameloop.cpp → InitializeGame)
 
 1. Все 30 слотов = ini-дефолт `BIVOUAC_SLOT_DEFAULT_POCKET` (255 = слот не настроен).
 2. Если существует `TableData\Items\BivouacSlots.xml` — `ReadInBivouacSlotRules()`
-   (Tactical/XML_BivouacSlots.cpp) переопределяет слоты по `<uiIndex>` тегом
+   (Feature/SquadBivouac/SquadBivouacXml.cpp) переопределяет слоты по `<uiIndex>` тегом
    `<pPocketIndex>`. Ошибка парсинга → ScreenMsg + ini-дефолты.
 3. Конструктор менеджера инициализирует все слоты значением 0xFF (не настроены до LoadSlotRules).
 
@@ -305,6 +305,7 @@ CanItemFitInBivouacSlot =
 | `BivouacTryPlaceCursorItem` (CTRL+ЛКМ) | стек/кладка только в слоты, прошедшие валидацию (live-состояние stash); иначе [72] «полон» |
 | `RenderBivouacPanel`, пустые слоты | фон-силуэт: `LBEPocketType[pPocketIndex].pSilhouette` из `guiSILHOUETTE` (`Silhouettes.sti`), центрирование как в `INVRenderSilhouette()`; не настроенный слот силуэта не имеет |
 | `RenderBivouacPanel`, недоступные слоты | тёмный тон (RGB 70,30,25) + приглушённая красная сетка 1px/шаг 5px (RGB 110,45,45) через `ColorFillVideoSurfaceArea` |
+| `RenderBivouacPanel`, предмет на курсоре | паритет с инвентарём наёмника: для каждого настроенного слота — если весь стек курсора влезает (`CanItemFitInBivouacSlot == BIVOUAC_FIT_OK`), рисуется цифра вместимости (`GetSlotItemLimit`): зелёная `+N`/`-` для того же предмета (сколько ещё влезет), красная `N` иначе; если не влезает — серая штриховка `DrawHatchOnInventory`. Ненастроенные слоты не штрихуются (у них своя красная сетка). При пустом курсоре ничего не рисуется |
 | `BivouacSlotDisabled(iSlot)` | TRUE = pPocketIndex == 0xFF или >= LBEPocketType.size(); такие слоты: без silhouette/hover, клик игнорируется (кроме показа [76] с предметом на курсоре) |
 
 ---
@@ -394,7 +395,7 @@ RenderBivouacPanel()  // из RenderMapRegionBackground, каждый кадр (
 
 ## Карта интеграционных хуков
 
-Все хуки помечены комментарием `// SQUAD_BIVOUAC`.
+Все хуки помечены комментарием `// travnik:`.
 
 ### 1. Tactical/Squads.cpp
 
@@ -406,9 +407,9 @@ SQBM().Initialize();
 
 ```cpp
 // RemoveCharacterFromSquads(), внутри найденного слота, ДО обнуления Squad[][]
-if ( gBivouacAllowRemovalOnce )
+if ( SQBM().ConsumeAllowRemovalOnce() )
 {
-    gBivouacAllowRemovalOnce = FALSE;   // one-shot bypass от YES-колбэка
+    // one-shot bypass от YES-колбэка: потреблён, продолжаем
 }
 else if ( !( gTacticalStatus.uiFlags & LOADING_SAVED_GAME ) &&
           pCharacter->stats.bLife > 0 &&
@@ -419,11 +420,10 @@ else if ( !( gTacticalStatus.uiFlags & LOADING_SAVED_GAME ) &&
 }
 ```
 
-Там же:
-```cpp
-BOOLEAN gBivouacAllowRemovalOnce = FALSE;                    // Squads.cpp/h
-BOOLEAN WouldRemovalTriggerBivouacGuard( SOLDIERTYPE* );     // предпроверка для Assignments.cpp
-```
+Предпроверка и one-shot bypass теперь инкапсулированы в `SquadBivouacManager`
+(`WouldRemovalTriggerGuard()` / `GrantAllowRemovalOnce()` / `ConsumeAllowRemovalOnce()`);
+из глобального пространства имён `gBivouacAllowRemovalOnce` и `WouldRemovalTriggerBivouacGuard()`
+удалены (правило «без новых глобалов/свободных функций»).
 
 ```cpp
 // SaveSquadInfoToSavedGameFile() / LoadSquadInfoFromSavedGameFile() — после SquadMovementGroups
@@ -435,7 +435,7 @@ if( !SQBM().Save( hFile ) ) return( FALSE );   // симметрично Load
 Каждая точка смены назначения, удаляющая бойца из отряда, защищена **до** изменения состояния:
 
 ```cpp
-if ( WouldRemovalTriggerBivouacGuard( pSoldier ) )
+if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
 {
     SQBM().SetPendingAssignmentChange( pSoldier, bAssignment, iParam1, iParam2, iParam3 );
     SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
@@ -443,9 +443,9 @@ if ( WouldRemovalTriggerBivouacGuard( pSoldier ) )
 }
 ```
 
-Защищённые точки (все помечены `SQUAD_BIVOUAC: pre-check`): `SetSoldierAssignment` (центральная: DOCTOR, PATIENT, TRAIN_*, REPAIR, FACILITY_*, SNITCH_*, MOVE_EQUIPMENT, VEHICLE), `SetAssignmentForList`, `SquadMenuBtnCallback`, `AssignmentMenuBtnCallback`, `TrainingMenuMvtCallback`/`AttributeMenuBtnCallback`, `RepairMenuBtnCallback`, `SnitchMenuBtnCallback`, `FacilityAssignmentMenuBtnCallback`, `MoveItemMenuBtnCallback`.
+Защищённые точки (все помечены `// travnik: pre-check`): `SetSoldierAssignment` (центральная: DOCTOR, PATIENT, TRAIN_*, REPAIR, FACILITY_*, SNITCH_*, MOVE_EQUIPMENT, VEHICLE), `SetAssignmentForList`, `SquadMenuBtnCallback`, `AssignmentMenuBtnCallback`, `TrainingMenuMvtCallback`/`AttributeMenuBtnCallback`, `RepairMenuBtnCallback`, `SnitchMenuBtnCallback`, `FacilityAssignmentMenuBtnCallback`, `MoveItemMenuBtnCallback`.
 
-Replay — `BivouacReplayPendingAssignmentChange()` (Assignments.cpp): YES-колбэк ставит `gBivouacAllowRemovalOnce = TRUE`, затем replay вызывает `RemoveCharacterFromSquads + AddCharacterToSquad` (если цель — отряд) или `SetSoldierAssignment(...)`.
+Replay — `SquadBivouacManager::ReplayPendingAssignmentChange()` (Feature/SquadBivouac): YES-колбэк вызывает `GrantAllowRemovalOnce()`, затем replay вызывает `RemoveCharacterFromSquads + AddCharacterToSquad` (если цель — отряд) или `SetSoldierAssignment(...)`.
 
 ⚠️ Без предпроверки заблокированное удаление (`return FALSE`) игнорировалось вызывающим кодом: `bAssignment` менялся, боец оставался в `Squad[][]` — рассинхрон.
 
@@ -652,6 +652,7 @@ if( pSoldier != NULL && pSoldier->bActive &&
 19. **Тактический выход — блокировать ДО начала ухода.** Гард в `AddWaypointToPGroup()` не работает для тактического выхода: `AllMercsHaveWalkedOffSector()` игнорирует его FALSE и в любом случае вызывает `RemoveSoldierFromTacticalSector` + `SetGroupSectorValue` (телепорт в соседний сектор). Блокировка — в `InitSectorExitMenu()` до открытия меню.
 20. **Авто-дамп при потере последнего бойца — до удаления из отряда.** `AutoDumpBivouacOnSquadLoss` вызывается в начале `StrategicRemoveMerc` / `StrategicHandlePlayerTeamMercDeath`, пока `Squad[][]` и локация отряда ещё валидны. Опустошение бивуака до `RemoveCharacterFromSquads()` делает disband-guard молчаливым. Для мёртвых гард не срабатывал (`bLife > 0`) — потому отдельный хук в смерти со счётом живых членов.
 21. **Edge case «отряд в пути»:** `AutoDumpBivouacOnSquadLoss` не выгружает бивуак отряда между секторами (нет осмысленного места сброса) — предметы остаются в скрытом бивуаке осиротевшего отряда до его повторного использования.
+22. **Панель бивуака НЕ трогает глобалы секторного инвентаря.** `BuildBivouacPanelStash()` обязан заполнять только `pBivouacPanelList` и НЕ сбрасывать `iCurrentInventoryPoolPage` / `iLastInventoryPoolPage` / `uiNumberOfUnSeenItems` / `pUnSeenItems` / `fMapInventoryZoom` / `fWaitingForZoomInput`. Эти глобалы принадлежат fullscreen-инвентарю сектора, который может быть открыт одновременно с панелью бивуака. `INVFIX_Moa` не определён, поэтому `pSaveList` — ссылка на `pUnSeenItems`; обнуление/`clear()` этих глобалов ломает `SaveSeenAndUnseenItems()` при закрытии секторного инвентаря (сохранялась только страница 0, «unseen»-список терялся), а следующее открытие пересобирало предметы с принудительным `WORLD_ITEM_REACHABLE` (MH17-fix в `LoadWorldItemsFromTempItemFile`) — из-за этого ранее недоступные (заштрихованные) предметы становились доступными. Симптом: открыть секторный инвентарь → открыть/закрыть панель бивуака → закрыть/открыть секторный инвентарь → штриховка пропала. Баг был ещё до рефакторинга (в самой фиче).
 
 ---
 
@@ -694,7 +695,7 @@ if( pSoldier != NULL && pSoldier->bActive &&
 - Пару PauseGame/LockPauseState ↔ UnLock/UnPause в диалоге роспуска.
 - `-1` в iDestSlot/iSrcSlot вызова PlaceObjectInInventoryStash из панели.
 - Кламп размера предмета к `guiMaxItemSize` перед индексацией ItemCapacityPerSize.
-- One-shot семантику m_iValidationSquad в CanSlotAcceptItem (set → check → reset).
+- Передачу текущего содержимого слота в `CanItemFitInBivouacSlot` параметром `pCurrentSlotItem` (панель — источник истины, пока открыта).
 
 ---
 
