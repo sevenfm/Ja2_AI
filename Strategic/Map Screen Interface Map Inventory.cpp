@@ -47,7 +47,7 @@
 #include "Campaign Types.h"	// added by Flugente
 
 // Flugente: gear templates
-#include "GearTemplate.h" // ÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩ ÔøΩÔøΩÔøΩÔøΩÔøΩ ÔøΩÔøΩÔøΩÔøΩÔøΩ ÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩ ÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩ
+#include "GearTemplate.h" // œÓ‰ÍÎ˛˜‡ÂÏ ÌÓ‚˚È ÍÎ‡ÒÒ ÏÂÌÂ‰ÊÂ‡ ¯‡·ÎÓÌÓ‚
 extern void EquipmentListMenu();
 
 const STR8 INTERFACE_SECTOR_INV_BUTTONS_FILENAME = "INTERFACE\\sector_inventory_buttons.sti";
@@ -6802,7 +6802,7 @@ void TemplateNameInputCallBack(UINT8 ubResult)
 		SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
 		if (pSoldier)
 		{
-			// –ò–°–ü–†–ê–í–õ–ï–ù–û: –°–æ–∑–¥–∞–µ–º —ç–∫–∑–µ–º–ø–ª—è—Ä –Ω–æ–≤–æ–≥–æ –∫–ª–∞—Å—Å–∞ –º–µ–Ω–µ–¥–∂–µ—Ä–∞ –Ω–∞ —Å—Ç–µ–∫–µ –∏ –≤—ã–∑—ã–≤–∞–µ–º –µ–≥–æ –º–µ—Ç–æ–¥
+			// »—œ–¿¬À≈ÕŒ: —ÓÁ‰‡ÂÏ ˝ÍÁÂÏÔÎˇ ÌÓ‚Ó„Ó ÍÎ‡ÒÒ‡ ÏÂÌÂ‰ÊÂ‡ Ì‡ ÒÚÂÍÂ Ë ‚˚Á˚‚‡ÂÏ Â„Ó ÏÂÚÓ‰
 			GearTemplateManager gearManager;
 			gearManager.CreateFromSoldier(pSoldier, gszMsgBoxInputString);
 
@@ -6833,7 +6833,7 @@ void MapInventoryWriteEquipmentTemplate(GUI_BUTTON* btn, INT32 reason)
 	{
 		if (btn->uiFlags & (BUTTON_CLICKED_ON))
 		{
-			// –ò–°–ü–†–ê–í–õ–ï–ù–ò–ï: –°—Ä–∞–∑—É —Å–Ω–∏–º–∞–µ–º —Ñ–ª–∞–≥ –Ω–∞–∂–∞—Ç–∏—è, —á—Ç–æ–±—ã –∫–Ω–æ–ø–∫–∞ –≤–µ—Ä–Ω—É–ª–∞—Å—å –≤ –∏—Å—Ö–æ–¥–Ω–æ–µ —Å–æ—Å—Ç–æ—è–Ω–∏–µ
+			// »—œ–¿¬À≈Õ»≈: —‡ÁÛ ÒÌËÏ‡ÂÏ ÙÎ‡„ Ì‡Ê‡ÚËˇ, ˜ÚÓ·˚ ÍÌÓÔÍ‡ ‚ÂÌÛÎ‡Ò¸ ‚ ËÒıÓ‰ÌÓÂ ÒÓÒÚÓˇÌËÂ
 			btn->uiFlags &= ~(BUTTON_CLICKED_ON);
 
 			//TODO travnik SOLDIERTYPE* pSoldier = gCharactersList[bSelectedInfoChar].usSolID;
@@ -6866,7 +6866,7 @@ void MapInventoryReadEquipmentTemplate(GUI_BUTTON* btn, INT32 reason)
 	{
 		if (btn->uiFlags & (BUTTON_CLICKED_ON))
 		{
-			// –ò–°–ü–†–ê–í–õ–ï–ù–ò–ï: –°–Ω–∏–º–∞–µ–º —Ñ–ª–∞–≥ –Ω–∞–∂–∞—Ç–∏—è. –ú–µ–Ω—é –æ—Ç–∫—Ä–æ–µ—Ç—Å—è —Ä—è–¥–æ–º, –∞ –∫–Ω–æ–ø–∫–∞ –≤–∏–∑—É–∞–ª—å–Ω–æ –æ—Ç–æ–∂–º–µ—Ç—Å—è.
+			// »—œ–¿¬À≈Õ»≈: —ÌËÏ‡ÂÏ ÙÎ‡„ Ì‡Ê‡ÚËˇ. ÃÂÌ˛ ÓÚÍÓÂÚÒˇ ˇ‰ÓÏ, ‡ ÍÌÓÔÍ‡ ‚ËÁÛ‡Î¸ÌÓ ÓÚÓÊÏÂÚÒˇ.
 			btn->uiFlags &= ~(BUTTON_CLICKED_ON);
 
 			//TODO travnik SOLDIERTYPE* pSoldier = gCharactersList[bSelectedInfoChar].usSolID;
@@ -7625,7 +7625,7 @@ void RenderBivouacPanel( void )
 		SetFont( FONT10ARIAL );
 		SetFontBackground( FONT_BLACK );
 
-		// line 1: "–ë–∏–≤—É–∞–∫ –æ—Ç—Ä—è–¥–∞ N" (squad number is 1-based for display) - white
+		// line 1: "¡Ë‚Û‡Í ÓÚˇ‰‡ N" (squad number is 1-based for display) - white
 		swprintf( sString, gzLateLocalizedString[ BIVOUAC_TEXT_HEADER ], iSquad + 1 );
 		FindFontCenterCoordinates( PLAYER_INFO_X, 0, MAP_BORDER_X, 0,
 			sString, FONT10ARIAL, &sWidth, &sHeight );
