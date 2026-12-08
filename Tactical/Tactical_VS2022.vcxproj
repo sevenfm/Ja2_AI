@@ -271,7 +271,6 @@
     <ClCompile Include="XML_LoadScreenHints.cpp" />
     <ClCompile Include="XML_Locks.cpp" />
     <ClCompile Include="XML_Magazine.cpp" />
-    <ClCompile Include="XML_BivouacSlots.cpp" />
     <ClCompile Include="XML_Merchants.cpp" />
     <ClCompile Include="XML_MercStartingGear.cpp" />
     <ClCompile Include="XML_Merge.cpp" />

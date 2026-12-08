@@ -50,6 +50,8 @@
 #include "GearTemplate.h" // ���������� ����� ����� ��������� ��������
 extern void EquipmentListMenu();
 
+const STR8 INTERFACE_SECTOR_INV_BUTTONS_FILENAME = "INTERFACE\\sector_inventory_buttons.sti";
+
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
@@ -7076,7 +7078,14 @@ static void BivouacPanelCreateSlots( void )
 	INT16 sBtnMid = BivouacPanelGetButtonsY( ) + BIVOUAC_PANEL_BTN_ROW_HEIGHT / 2;
 	INT16 sBtnsX = (INT16)( PLAYER_INFO_X + ( MAP_BORDER_X - BIVOUAC_PANEL_BTNS_TOTAL_WIDTH ) / 2 );
 
-	guiBivouacPanelDoneButtonImage = LoadButtonImage( "INTERFACE\\itemdescdonebutton.sti", -1, 0, -1, 1, -1 );
+	guiBivouacPanelDoneButtonImage = LoadButtonImage(
+		INTERFACE_SECTOR_INV_BUTTONS_FILENAME,
+		-1,
+		static_cast<INT32>(MapInventoryFilterButtons::OpenBivouacOn),
+		-1,
+		static_cast<INT32>(MapInventoryFilterButtons::OpenBivouacOff),
+		-1
+	);
 	guiBivouacPanelDoneButton = QuickCreateButton( guiBivouacPanelDoneButtonImage,
 		(INT16)( sBtnsX + BIVOUAC_PANEL_DROPALL_BTN_WIDTH + BIVOUAC_PANEL_BTN_GAP ), (INT16)( sBtnMid - BIVOUAC_PANEL_DONE_BTN_HEIGHT / 2 ),
 		BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
@@ -7085,7 +7094,14 @@ static void BivouacPanelCreateSlots( void )
 	SetButtonFastHelpText( guiBivouacPanelDoneButton, pMapScreenInvenButtonHelpText[ 2 ] );
 	// travnik: "drop all" button, left of the Done button.
 	// Reuses the sector inventory's stack-and-merge icon (arrows merging into one slot).
-	guiBivouacPanelDropAllButtonImage = LoadButtonImage( "INTERFACE\\sector_inventory_buttons.sti", 16, 14, -1, 15, -1 );
+	guiBivouacPanelDropAllButtonImage = LoadButtonImage(
+		INTERFACE_SECTOR_INV_BUTTONS_FILENAME,
+		-1,
+		static_cast<INT32>(MapInventoryFilterButtons::DropAllFromBivouacOn),
+		-1,
+		static_cast<INT32>(MapInventoryFilterButtons::DropAllFromBivouacOff),
+		-1
+	);
 	guiBivouacPanelDropAllButton = QuickCreateButton( guiBivouacPanelDropAllButtonImage,
 		sBtnsX, (INT16)( sBtnMid - BIVOUAC_PANEL_DROPALL_BTN_HEIGHT / 2 ),
 		BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
