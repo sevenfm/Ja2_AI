@@ -6778,6 +6778,24 @@ STR16 gzLateLocalizedString[] =
 	L"Sie müssen zuerst das Gegenstandsbeschreibungsfenster schließen!",
 
 	L"Zeitraffer kann nicht betätigt werden - Feindliche Zivilisten/Bloodcats sind im Sektor.", // 65
+	L"",	// 66 (reserved)
+	//67-68 bivouac
+	L"Es sind noch Gegenstände im Biwak des Trupps. Vor dem Auflösen des Trupps in den Sektor ablegen?",
+	L"Das Biwak des Trupps wurde in den Sektor entleert.",
+	L"Biwak des Trupps wird angezeigt.",	// 69
+	L"Gegenstand ins Biwak des Trupps verschoben.",	// 70
+	L"Gegenstand ins Sektorinventar verschoben.",	// 71
+	L"Das Biwak des Trupps ist voll.",	// 72
+	L"Biwak Trupp %d",	// 73
+	L"Gewicht aktuell/max %d.%d/%d.%d",	// 74
+	L"Gewicht aktuell/max ",	// 75
+	L"Dieser Biwak-Platz ist nicht konfiguriert.",	// 76
+	L"Dieser Biwak-Platz nimmt diesen Gegenstandstyp nicht auf.",	// 77
+	L"'%s': Größe %d, Platzkapazität %d.",	// 78
+	L"'%s': Stapel passt nicht (im Platz %d, Kapazität %d).",	// 79
+	L"Im Biwak des Trupps sind Gegenstände: Zum Bewegen sind mindestens %d Söldner nötig.",	// 80
+	L"Den gesamten Biwak-Inhalt in den Sektor ablegen.",	// 81
+	L"Biwak des Trupps öffnen/schließen.",	// 82
 };
 
 STR16 gzCWStrings[] = 

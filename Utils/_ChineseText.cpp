@@ -6943,6 +6943,24 @@ STR16 gzLateLocalizedString[] =
 	L"你得先关闭物品信息界面！", //L"You need to close the item description box first!",
 
 	L"无法快进 - 该分区有敌对的市民和/或血猫。", // 65	//L"Cannot compress time - hostile civilians and/or bloodcats are in this sector.",
+	L"",	// 66 (reserved)
+	//67-68 bivouac
+	L"There are items left in the squad's bivouac. Drop them in the sector before disbanding the squad?",	// TODO.Translate
+	L"The squad's bivouac has been emptied into the sector.",	// TODO.Translate
+	L"Viewing the squad's bivouac.",	// TODO.Translate // 69
+	L"Item moved to the squad's bivouac.",	// TODO.Translate // 70
+	L"Item moved to the sector inventory.",	// TODO.Translate // 71
+	L"The squad's bivouac is full.",	// TODO.Translate // 72
+	L"Squad %d bivouac",	// TODO.Translate // 73 bivouac panel header: squad title (squad number)
+	L"Weight current/max %d.%d/%d.%d",	// TODO.Translate // 74 bivouac panel header: current/max weight (kg, one decimal)
+	L"Weight current/max ",	// TODO.Translate // 75 bivouac panel header: weight line prefix (no formatting)
+	L"This bivouac slot is not configured.",	// TODO.Translate // 76 bivouac: slot has no pocket template assigned
+	L"This bivouac slot does not accept this type of item.",	// TODO.Translate // 77 bivouac: wrong item class (pocket restriction)
+	L"'%s': size %d, slot capacity %d.",	// TODO.Translate // 78 bivouac: item does not fit slot capacity
+	L"'%s': stack does not fit (in slot %d, capacity %d).",	// TODO.Translate // 79 bivouac: stack overflow
+	L"Items are left in the squad's bivouac: at least %d mercs are required to move it.",	// TODO.Translate // 80 bivouac: blocked from moving (min mercs)
+	L"Drop the entire bivouac contents into the sector.",	// TODO.Translate // 81 bivouac: drop-all button tooltip
+	L"Open/close the squad's bivouac.",	// TODO.Translate // 82 bivouac: toolbar toggle tooltip
 };
 
 // HEADROCK HAM 3.5: Added sector name

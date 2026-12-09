@@ -44,6 +44,11 @@ enum{
 // squads
 extern SOLDIERTYPE *Squad[ NUMBER_OF_SQUADS ][ NUMBER_OF_SOLDIERS_PER_SQUAD ];
 
+// travnik: the one-shot removal bypass (gBivouacAllowRemovalOnce) and the disband
+// pre-check (WouldRemovalTriggerBivouacGuard) now live inside SquadBivouacManager
+// (see Feature/SquadBivouac/SquadBivouacManager.h): ConsumeAllowRemovalOnce() /
+// WouldRemovalTriggerGuard(). Kept out of the global namespace per project rules.
+
 extern INT32 iCurrentTacticalSquad;
 
 

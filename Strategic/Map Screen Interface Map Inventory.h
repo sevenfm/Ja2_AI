@@ -8,7 +8,18 @@
 #define MAX_DISTANCE_TO_PICKUP_ITEM 5
 
 // Flugente: number of map inventory filter buttons
-#define	MAP_INVENTORY_FILTER_BUTTONS	12	// Flugente: 9 -> 10
+#define	MAP_INVENTORY_FILTER_BUTTONS	13	// Flugente: 9 -> 10; travnik: +1 bivouac toggle (12)
+
+enum class MapInventoryFilterButtons {
+    SaveTemplateButtonOn = 40,
+    SaveTemplateButtonOff = 41,
+    ReadTemplateButtonOn = 42,
+    ReadTemplateButtonOff = 43,
+    OpenBivouacOn = 44,
+    OpenBivouacOff = 45,
+    DropAllFromBivouacOn = 46,
+    DropAllFromBivouacOff = 47,
+};
 
 // number of inventory slots
 //#define MAP_INVENTORY_POOL_SLOT_COUNT				84	//45	//45
@@ -66,6 +77,22 @@ extern INT32 MAP_INVENTORY_POOL_SLOT_COUNT;
 
 BOOLEAN IsMapScreenWorldItemInvisibleInMapInventory( WORLDITEM *pWorldItem );
 BOOLEAN IsMapScreenWorldItemVisibleInMapInventory( WORLDITEM *pWorldItem );
+
+// travnik: compact left-panel bivouac inventory (visual clone of the vehicle trunk UI).
+// Lives entirely inside the map area; the fullscreen sector inventory stays closed while active.
+extern BOOLEAN	fShowBivouacPanel;
+void CreateDestroyBivouacPanel( void );					// per-frame create/destroy driver (call next to CreateDestroyMapInventoryPoolButtons)
+BOOLEAN IsBivouacPanelAllowedForSelectedChar( void );	// access check for the 'B' hotkey
+void CloseBivouacPanel( void );						// store stash back into SQBM() and switch off
+void RenderBivouacPanel( void );						// called from RenderMapBorder like BlitInventoryPoolGraphic
+
+// travnik: panel stash + helpers, used by the item transformation code (crate -> magazines)
+// so results go back into the bivouac instead of the merc's inventory.
+extern std::vector<WORLDITEM> pBivouacPanelList;
+BOOLEAN IsBivouacPanelObject( OBJECTTYPE* pObj );
+// place pObj into the bivouac panel stash (stack into matching slots, then empty ones),
+// respecting slot rules; TRUE when everything fit, FALSE when leftover remains in pObj.
+BOOLEAN BivouacPlaceObjectInPanelStash( OBJECTTYPE* pObj );
 
 //dnl ch51 081009
 #define INVPOOLLISTNUM 10

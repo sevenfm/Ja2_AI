@@ -6954,6 +6954,24 @@ STR16 gzLateLocalizedString[] =
 	L"You need to close the item description box first!",	// TODO.Translate
 
 	L"Cannot compress time - hostile civilians and/or bloodcats are in this sector.", // 65	// TODO.Translate
+	L"",	// 66 (reserved)
+	//67-68 bivouac
+	L"Er zijn nog voorwerpen in het bivak van het team. Ze in de sector achterlaten voordat het team wordt opgeheven?",
+	L"Het bivak van het team is in de sector geleegd.",
+	L"Het bivak van het team wordt bekeken.",	// 69
+	L"Voorwerp naar het bivak van het team verplaatst.",	// 70
+	L"Voorwerp naar de sectorinventaris verplaatst.",	// 71
+	L"Het bivak van het team is vol.",	// 72
+	L"Bivak team %d",	// 73
+	L"Gewicht huidig/max %d.%d/%d.%d",	// 74
+	L"Gewicht huidig/max ",	// 75
+	L"Dit bivakvak is niet geconfigureerd.",	// 76
+	L"Dit bivakvak accepteert dit soort voorwerp niet.",	// 77
+	L"'%s': grootte %d, vakcapaciteit %d.",	// 78
+	L"'%s': stap past niet (in vak %d, capaciteit %d).",	// 79
+	L"Er zijn voorwerpen achtergebleven in het bivak van het team: minstens %d huurlingen nodig om het te verplaatsen.",	// 80
+	L"De volledige inhoud van het bivak in de sector achterlaten.",	// 81
+	L"Het bivak van het team openen/sluiten.",	// 82
 };
 
 STR16 gzCWStrings[] = 

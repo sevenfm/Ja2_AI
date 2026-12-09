@@ -81,6 +81,7 @@ class SOLDIERTYPE;
 #include "Sound Control.h"
 // HEADROCK HAM 3.5: Include Facility data
 #include "Facilities.h"
+#include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
 
 // travnik: расчет выкупа за военнопленных
 #include "PrisonerRansom.h"
@@ -5229,6 +5230,16 @@ void FatigueCharacter( SOLDIERTYPE *pSoldier )
 			iBreathLoss = (INT32)(bMaxBreathLoss * iPercentEncumbrance * iPercentEncumbrance / (100 * 100));
 			bMaxBreathLoss = (float)min( 127, iBreathLoss );
 		}
+
+		// travnik: extra breath drain for carrying an overloaded squad bivouac
+		if( pSoldier->bAssignment < ON_DUTY )
+		{
+			INT32 iBivouacDrain = SQBM().GetOverloadBreathDrain( pSoldier->bAssignment );
+			if( iBivouacDrain > 0 )
+			{
+				bMaxBreathLoss = (float)min( 127, bMaxBreathLoss + iBivouacDrain );
+			}
+		}
 	}
 
 	// if breath max is below the "really tired" threshold
@@ -8462,6 +8473,13 @@ void RepairMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 			}
 
 			// remove from squad
+			// travnik: pre-check - the dump dialog may abort this assignment change
+			if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+			{
+				SQBM().SetPendingAssignmentChange( pSoldier, REPAIR, FALSE, FALSE, ( INT32 ) iRepairWhat );
+				SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+				return;
+			}
 			RemoveCharacterFromSquads( pSoldier );
 			MakeSureToolKitIsInHand( pSoldier );
 
@@ -8490,6 +8508,14 @@ void RepairMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 			if ( pSoldier->bOldAssignment == VEHICLE )
 			{
 				TakeSoldierOutOfVehicle( pSoldier );
+			}
+
+			// travnik: pre-check - the dump dialog may abort this assignment change
+			if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+			{
+				SQBM().SetPendingAssignmentChange( pSoldier, REPAIR, TRUE, FALSE, -1 );
+				SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+				return;
 			}
 
 			// remove from squad
@@ -8522,6 +8548,14 @@ void RepairMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 			if( pSoldier->bOldAssignment == VEHICLE )
 			{
 				TakeSoldierOutOfVehicle( pSoldier );
+			}
+
+			// travnik: pre-check - the dump dialog may abort this assignment change
+			if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+			{
+				SQBM().SetPendingAssignmentChange( pSoldier, REPAIR, FALSE, TRUE, -1 );
+				SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+				return;
 			}
 
 			RemoveCharacterFromSquads( pSoldier );
@@ -11311,6 +11345,14 @@ void SquadMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 				// old normal handling
 				else
 				{
+					// travnik: pre-check - the dump dialog may abort this assignment change
+					if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+					{
+						SQBM().SetPendingAssignmentChange( pSoldier, ( INT8 )iValue, 0, 0, 0 );
+						SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+						return;
+					}
+
 					if( pSoldier->bOldAssignment == VEHICLE )
 					{
 						TakeSoldierOutOfVehicle( pSoldier );
@@ -11556,6 +11598,15 @@ void TrainingMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 					{
 						TakeSoldierOutOfVehicle( pSoldier );
 					}
+
+					// travnik: pre-check - the dump dialog may abort this assignment change
+					if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+					{
+						SQBM().SetPendingAssignmentChange( pSoldier, TRAIN_TOWN, 0, 0, 0 );
+						SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+						return;
+					}
+
 					RemoveCharacterFromSquads(	pSoldier );
 
 					ChangeSoldiersAssignment( pSoldier, TRAIN_TOWN );
@@ -11614,6 +11665,15 @@ void TrainingMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 				{
 					TakeSoldierOutOfVehicle( pSoldier );
 				}
+
+				// travnik: pre-check - the dump dialog may abort this assignment change
+				if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+				{
+					SQBM().SetPendingAssignmentChange( pSoldier, TRAIN_MOBILE, 0, 0, 0 );
+					SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+					return;
+				}
+
 				RemoveCharacterFromSquads(	pSoldier );
 
 				ChangeSoldiersAssignment( pSoldier, TRAIN_MOBILE );
@@ -11726,6 +11786,15 @@ void AttributesMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 			{
 				TakeSoldierOutOfVehicle( pSoldier );
 			}
+
+			// travnik: pre-check - the dump dialog may abort this assignment change
+			if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+			{
+				SQBM().SetPendingAssignmentChange( pSoldier, gbTrainingMode, ( INT32 )iValue, 0, 0 );
+				SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+				return;
+			}
+
 			RemoveCharacterFromSquads( pSoldier );
 
 			// train stat
@@ -11909,6 +11978,15 @@ void SnitchSectorMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 				{
 					TakeSoldierOutOfVehicle( pSoldier );
 				}
+
+				// travnik: pre-check - the dump dialog may abort this assignment change
+				if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+				{
+					SQBM().SetPendingAssignmentChange( pSoldier, SNITCH_SPREAD_PROPAGANDA, 0, 0, 0 );
+					SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+					return;
+				}
+
 				RemoveCharacterFromSquads(	pSoldier );
 				ChangeSoldiersAssignment( pSoldier, SNITCH_SPREAD_PROPAGANDA );
 				AssignMercToAMovementGroup( pSoldier );
@@ -11942,6 +12020,15 @@ void SnitchSectorMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 				{
 					TakeSoldierOutOfVehicle( pSoldier );
 				}
+
+				// travnik: pre-check - the dump dialog may abort this assignment change
+				if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+				{
+					SQBM().SetPendingAssignmentChange( pSoldier, SNITCH_GATHER_RUMOURS, 0, 0, 0 );
+					SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+					return;
+				}
+
 				RemoveCharacterFromSquads(	pSoldier );
 				ChangeSoldiersAssignment( pSoldier, SNITCH_GATHER_RUMOURS );
 				AssignMercToAMovementGroup( pSoldier );
@@ -12040,6 +12127,15 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 						{
 							TakeSoldierOutOfVehicle( pSoldier );
 						}
+
+						// travnik: pre-check - the dump dialog may abort this assignment change
+						if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+						{
+							SQBM().SetPendingAssignmentChange( pSoldier, PATIENT, 0, 0, 0 );
+							SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+							return;
+						}
+
 						RemoveCharacterFromSquads(	pSoldier );
 						ChangeSoldiersAssignment( pSoldier, PATIENT );
 						AssignMercToAMovementGroup( pSoldier );
@@ -12173,6 +12269,15 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 						{
 							TakeSoldierOutOfVehicle( pSoldier );
 						}
+
+						// travnik: pre-check - the dump dialog may abort this assignment change
+						if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+						{
+							SQBM().SetPendingAssignmentChange( pSoldier, DOCTOR, 0, 0, 0 );
+							SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+							return;
+						}
+
 						RemoveCharacterFromSquads(	pSoldier );
 
 						ChangeSoldiersAssignment( pSoldier, DOCTOR );
@@ -12241,6 +12346,15 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 						{
 							TakeSoldierOutOfVehicle( pSoldier );
 						}
+
+						// travnik: pre-check - the dump dialog may abort this assignment change
+						if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+						{
+							SQBM().SetPendingAssignmentChange( pSoldier, PATIENT, 0, 0, 0 );
+							SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+							return;
+						}
+
 						RemoveCharacterFromSquads(	pSoldier );
 						ChangeSoldiersAssignment( pSoldier, PATIENT );
 
@@ -14515,8 +14629,23 @@ UINT8 RepairRobot( SOLDIERTYPE *pRobot, UINT8 ubRepairPts, BOOLEAN *pfNothingLef
 }
 
 
+// travnik: the deferred assignment replay now lives in
+// SquadBivouacManager::ReplayPendingAssignmentChange() (called from the disband YES
+// callback); it is no longer a free function in this file.
+
 void SetSoldierAssignment( SOLDIERTYPE *pSoldier, INT8 bAssignment, INT32 iParam1, INT32 iParam2, INT32 iParam3 )
 {
+	// travnik: if this merc is the last one of a squad whose bivouac still holds
+	// items, ask the player BEFORE touching anything. On NO the assignment stays as is;
+	// on YES the items are dumped and the same change is replayed from the callback
+	// (the removal then succeeds via the one-shot removal bypass granted by the callback).
+	if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+	{
+		SQBM().SetPendingAssignmentChange( pSoldier, bAssignment, iParam1, iParam2, iParam3 );
+		SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+		return;
+	}
+
 	switch( bAssignment )
 	{
 		case( ASSIGNMENT_HOSPITAL ):
@@ -16384,6 +16513,19 @@ void SetAssignmentForList(INT8 bAssignment, INT8 bParam, UINT8 ubFacilityType, U
 				!(Menptr[ gCharactersList[ iCounter ].usSolID].flags.uiStatusFlags & SOLDIER_VEHICLE ) )
 		{
 			pSoldier = MercPtrs[ gCharactersList[ iCounter ].usSolID ];
+
+			// travnik: if this merc is the last one of a squad whose bivouac still
+			// holds items, ask the player BEFORE changing anything. On NO nothing happens;
+			// on YES the items are dumped and the same assignment change is replayed.
+			if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+			{
+				// only the direct squad-to-squad / any-squad moves need a replay here;
+				// SetSoldierAssignment()-based branches guard themselves, so queue the
+				// removal-only path as a generic "join target squad / any squad" replay
+				SQBM().SetPendingAssignmentChange( pSoldier, bAssignment, bParam, 0, 0 );
+				SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+				continue;
+			}
 
 			// assume it's NOT gonna work
 			fItWorked = FALSE;
@@ -19954,6 +20096,15 @@ void FacilityAssignmentMenuBtnCallback ( MOUSE_REGION * pRegion, INT32 iReason )
 			{
 				TakeSoldierOutOfVehicle( pSoldier );
 			}
+
+			// travnik: pre-check - the dump dialog may abort this assignment change
+			if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+			{
+				SQBM().SetPendingAssignmentChange( pSoldier, ( INT8 )FACILITY_STAFF, ( INT32 )ubFacilityType, ( INT32 )ubAssignmentType, ( INT32 )ubVehicleID );
+				SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+				return;
+			}
+
 			RemoveCharacterFromSquads(	pSoldier );
 
 			// Change assignment to new type
@@ -20924,6 +21075,14 @@ void MoveItemMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 			if( pSoldier->bOldAssignment == VEHICLE )
 			{
 				TakeSoldierOutOfVehicle( pSoldier );
+			}
+
+			// travnik: pre-check - the dump dialog may abort this assignment change
+			if ( SQBM().WouldRemovalTriggerGuard( pSoldier ) )
+			{
+				SQBM().SetPendingAssignmentChange( pSoldier, MOVE_EQUIPMENT, ( INT32 )pSoldier->ubItemMoveSectorID, 0, 0 );
+				SQBM().HandleLastMercLeavingSquad( SquadCharacterIsIn( pSoldier ), pSoldier );
+				return;
 			}
 
 			// remove from squad

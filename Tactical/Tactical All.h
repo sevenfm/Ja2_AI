@@ -229,5 +229,6 @@
 #include "expat.h"
 #include "spread burst.h"
 #include "XML.h"
+#include "Feature/SquadBivouac/SquadBivouacManager.h"	// travnik:
 
 #endif

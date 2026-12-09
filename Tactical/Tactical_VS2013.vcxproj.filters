@@ -13,6 +13,9 @@
     <Filter Include="ContainerLoot">
       <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348B}</UniqueIdentifier>
     </Filter>
+    <Filter Include="SquadBivouac">
+      <UniqueIdentifier>{2B9C1F75-6D3A-4C21-9E88-B5A0F1C2D7E1}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -348,6 +351,9 @@
     </ClInclude>
     <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h">
       <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadBivouac\SquadBivouacManager.h">
+      <Filter>SquadBivouac</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -820,6 +826,12 @@
     </ClCompile>
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSecurity.cpp">
       <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadBivouac\SquadBivouacManager.cpp">
+      <Filter>SquadBivouac</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadBivouac\SquadBivouacXml.cpp">
+      <Filter>SquadBivouac</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
