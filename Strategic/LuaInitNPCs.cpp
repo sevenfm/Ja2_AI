@@ -13752,10 +13752,18 @@ static int l_SendGroupToSectorNow(lua_State* L)
 		{
 			// replace any existing path with the single target waypoint
 			RemoveGroupWaypoints( ubGroupID );
-			AddWaypointToGroup( ubGroupID, ubSectorX, ubSectorY );
 
-			// initiate movement (computes a normal traverse time, posts the arrival event)
-			InitiateGroupMovementToNextSector( pGroup );
+			// travnik: this is a one-way trip to a single sector, not a patrol.
+			// CreateNewEnemyGroupDepartingFromSector defaults ubMoveType to CIRCULAR; with a single
+			// waypoint CIRCULAR would wrap the route back onto itself after arrival, so that
+			// CalculateNextMoveIntention/InitiateGroupMovementToNextSector would try to move to the
+			// sector the group is already in ("Attempting to move to waypoint ... that you are already at!").
+			pGroup->ubMoveType = ONE_WAY;
+
+			AddWaypointToGroup( ubGroupID, ubSectorX, ubSectorY );
+			// travnik: AddWaypointToGroup() already initiates movement and posts the arrival event
+			// for the first waypoint, so there is no need to call InitiateGroupMovementToNextSector()
+			// again here (that would post a duplicate EVENT_GROUP_ARRIVAL for the same group).
 
 			// shorten the trip: clamp the arrival event to (now + delayMinutes)
 			UINT32 uiArrivalTime = GetWorldTotalMin() + uiDelayMinutes;
