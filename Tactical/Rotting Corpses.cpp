@@ -772,35 +772,38 @@ BOOLEAN CreateCorpsePalette(ROTTING_CORPSE *pCorpse)
 
 	bBodyTypePalette = GetBodyTypePaletteSubstitutionCode(NULL, pCorpse->def.ubBodyType, zColFilename);
 
-	// If this corpse has cammo,
-	if (pCorpse->def.ubType == ROTTING_STAGE2)
+	// bugfix: only apply merc camo/stealth palettes to merc body types, and never to decomposed/burnt/exploded corpses
+	if (pCorpse->def.ubType == ROTTING_STAGE2 || pCorpse->def.ubType == BURNT_DEAD || pCorpse->def.ubType == EXPLODE_DEAD)
 	{
 		bBodyTypePalette = 0;
 	}
-	else if (pCorpse->def.usFlags & ROTTING_CORPSE_USE_CAMO_PALETTE)
+	else if (pCorpse->def.ubBodyType <= REGFEMALE)
 	{
-		strcpy(zColFilename, "ANIMS\\camo.COL");
-		bBodyTypePalette = 1;
-	}
-	else if (pCorpse->def.usFlags & ROTTING_CORPSE_USE_URBAN_CAMO_PALETTE)
-	{
-		strcpy(zColFilename, "ANIMS\\urban.col");
-		bBodyTypePalette = 1;
-	}
-	else if (pCorpse->def.usFlags & ROTTING_CORPSE_USE_DESERT_CAMO_PALETTE)
-	{
-		strcpy(zColFilename, "ANIMS\\desert.col");
-		bBodyTypePalette = 1;
-	}
-	else if (pCorpse->def.usFlags & ROTTING_CORPSE_USE_SNOW_CAMO_PALETTE)
-	{
-		strcpy(zColFilename, "ANIMS\\snow.col");
-		bBodyTypePalette = 1;
-	}
-	else if (pCorpse->def.usFlags & ROTTING_CORPSE_USE_STEALTH_PALETTE)
-	{
-		strcpy(zColFilename, "ANIMS\\stealth.col");
-		bBodyTypePalette = 2;
+		if (pCorpse->def.usFlags & ROTTING_CORPSE_USE_CAMO_PALETTE)
+		{
+			strcpy(zColFilename, "ANIMS\\camo.COL");
+			bBodyTypePalette = 1;
+		}
+		else if (pCorpse->def.usFlags & ROTTING_CORPSE_USE_URBAN_CAMO_PALETTE)
+		{
+			strcpy(zColFilename, "ANIMS\\urban.col");
+			bBodyTypePalette = 1;
+		}
+		else if (pCorpse->def.usFlags & ROTTING_CORPSE_USE_DESERT_CAMO_PALETTE)
+		{
+			strcpy(zColFilename, "ANIMS\\desert.col");
+			bBodyTypePalette = 1;
+		}
+		else if (pCorpse->def.usFlags & ROTTING_CORPSE_USE_SNOW_CAMO_PALETTE)
+		{
+			strcpy(zColFilename, "ANIMS\\snow.col");
+			bBodyTypePalette = 1;
+		}
+		else if (pCorpse->def.usFlags & ROTTING_CORPSE_USE_STEALTH_PALETTE)
+		{
+			strcpy(zColFilename, "ANIMS\\stealth.col");
+			bBodyTypePalette = 2;
+		}
 	}
 
 	if (bBodyTypePalette == -1)
@@ -901,29 +904,33 @@ BOOLEAN TurnSoldierIntoCorpse(SOLDIERTYPE *pSoldier, BOOLEAN fRemoveMerc, BOOLEA
 	SET_PALETTEREP_ID(Corpse.SkinPal, pSoldier->SkinPal);
 	SET_PALETTEREP_ID(Corpse.PantsPal, pSoldier->PantsPal);
 
-	int urban = pSoldier->urbanCamo + pSoldier->wornUrbanCamo;
-	int jungle = pSoldier->bCamo + pSoldier->wornCamo;
-	int desert = pSoldier->desertCamo + pSoldier->wornDesertCamo;
-	int snow = pSoldier->snowCamo + pSoldier->wornSnowCamo;
-	int total = urban + jungle + desert + snow;
-	int highest = max(jungle, max(desert, max(urban, snow)));
+	// bugfix: only merc body types support merc camo/stealth corpse palettes
+	if (IS_MERC_BODY_TYPE(pSoldier))
+	{
+		int urban = pSoldier->urbanCamo + pSoldier->wornUrbanCamo;
+		int jungle = pSoldier->bCamo + pSoldier->wornCamo;
+		int desert = pSoldier->desertCamo + pSoldier->wornDesertCamo;
+		int snow = pSoldier->snowCamo + pSoldier->wornSnowCamo;
+		int total = urban + jungle + desert + snow;
+		int highest = max(jungle, max(desert, max(urban, snow)));
 
-	if (GetWornStealth(pSoldier) >= 65)
-	{
-		Corpse.usFlags |= ROTTING_CORPSE_USE_STEALTH_PALETTE;
-	}
-	//else if (total >= 65)
-	else if (highest >= 65)
-	{
-		// display camo depending on which is higher
-		if (jungle >= urban && jungle >= desert && jungle >= snow)
-			Corpse.usFlags |= ROTTING_CORPSE_USE_CAMO_PALETTE;
-		else if (urban >= jungle && urban >= desert && urban >= snow)
-			Corpse.usFlags |= ROTTING_CORPSE_USE_URBAN_CAMO_PALETTE;
-		else if (desert >= urban && desert >= jungle && desert >= snow)
-			Corpse.usFlags |= ROTTING_CORPSE_USE_DESERT_CAMO_PALETTE;
-		else if (snow >= urban && snow >= desert && snow >= jungle)
-			Corpse.usFlags |= ROTTING_CORPSE_USE_SNOW_CAMO_PALETTE;
+		if (GetWornStealth(pSoldier) >= 65)
+		{
+			Corpse.usFlags |= ROTTING_CORPSE_USE_STEALTH_PALETTE;
+		}
+		//else if (total >= 65)
+		else if (highest >= 65)
+		{
+			// display camo depending on which is higher
+			if (jungle >= urban && jungle >= desert && jungle >= snow)
+				Corpse.usFlags |= ROTTING_CORPSE_USE_CAMO_PALETTE;
+			else if (urban >= jungle && urban >= desert && urban >= snow)
+				Corpse.usFlags |= ROTTING_CORPSE_USE_URBAN_CAMO_PALETTE;
+			else if (desert >= urban && desert >= jungle && desert >= snow)
+				Corpse.usFlags |= ROTTING_CORPSE_USE_DESERT_CAMO_PALETTE;
+			else if (snow >= urban && snow >= desert && snow >= jungle)
+				Corpse.usFlags |= ROTTING_CORPSE_USE_SNOW_CAMO_PALETTE;
+		}
 	}
 
 	// Flugente Zombies: Determine if a zombie can rise from this corpse

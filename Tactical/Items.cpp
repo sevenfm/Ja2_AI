@@ -15320,6 +15320,12 @@ INT16 GetWornStealth( SOLDIERTYPE * pSoldier )
 {
 	CHECKF(pSoldier);
 
+	// bugfix: tanks and vehicles do not gain worn stealth from internal armor or elite AI bonuses
+	if (TANK(pSoldier) || (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+	{
+		return 0;
+	}
+
 	//note: Stealth bonus is capped at 100
 	//note: Stealth is not a perk! Stealth bonus only applies to equipment, and stacks with camouflage
 	//note: stealth bonus is not affected by terrain like the camo bonus, otherwise they're very similar
@@ -15342,7 +15348,9 @@ INT16 GetWornStealth( SOLDIERTYPE * pSoldier )
 	}
 
 	// sevenfm: stealth for elite AI soldiers at night
+	// bugfix: restrict elite AI night stealth bonus to merc body types
 	if (pSoldier->bTeam == ENEMY_TEAM && 
+		IS_MERC_BODY_TYPE(pSoldier) &&
 		NightLight() && 
 		pSoldier->ubSoldierClass == SOLDIER_CLASS_ELITE &&
 		pSoldier->wornCamo < 65 &&
