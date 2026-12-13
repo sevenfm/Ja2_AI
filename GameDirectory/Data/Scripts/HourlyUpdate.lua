@@ -272,27 +272,33 @@ function NightForestAmbush()
 						-- встреча станет засадой (90%)
 						SetGroupHighAmbushPotential( grpID )
 						-- быстрый переход: отряд прибудет к сектору игрока в пределах того же часа
-						SendGroupToSectorNow( grpID, x, y, NightAmbush.TravelMinutes )
+						-- SendGroupToSectorNow возвращает false при непроходимой границе или недопустимой цели,
+						-- в этом случае созданный отряд надо удалить, иначе он "зависнет" в секторе спавна
+						if ( SendGroupToSectorNow( grpID, x, y, NightAmbush.TravelMinutes ) ) then
+							-- статистика
+							SetFact( FACT_NIGHT_AMBUSH_COUNT, GetFact( FACT_NIGHT_AMBUSH_COUNT ) + 1 )
 
-						-- статистика
-						SetFact( FACT_NIGHT_AMBUSH_COUNT, GetFact( FACT_NIGHT_AMBUSH_COUNT ) + 1 )
+							-- запоминаем время выдвижения (факты FACT_NIGHT_AMBUSH_TIME_LO/HI: абсолютные часы = день*24+час, младший/старший байт)
+							SetFact( FACT_NIGHT_AMBUSH_TIME_LO, uiAbsNow % FACT_VALUE_MAX )
+							SetFact( FACT_NIGHT_AMBUSH_TIME_HI, math.floor( uiAbsNow / FACT_VALUE_MAX ) )
 
-						-- запоминаем время выдвижения (факты FACT_NIGHT_AMBUSH_TIME_LO/HI: абсолютные часы = день*24+час, младший/старший байт)
-						SetFact( FACT_NIGHT_AMBUSH_TIME_LO, uiAbsNow % FACT_VALUE_MAX )
-						SetFact( FACT_NIGHT_AMBUSH_TIME_HI, math.floor( uiAbsNow / FACT_VALUE_MAX ) )
-
-						if ( NightAmbush.LogMessages ) then
-							if ( Messages and Messages.NightAmbushSpawned ) then
-								SetScreenMsg( MESSAGE_COLOR_LTYELLOW, string.format( Messages.NightAmbushSpawned, troops + elites, spawnX, spawnY, x, y ) )
-							else
-								-- debug log
-								-- SetScreenMsg( MESSAGE_COLOR_LTYELLOW, "[LUA] Night ambush: enemy party (" .. (troops + elites) .. " men) dispatched from " .. spawnX .. "/" .. spawnY .. " to your camp in " .. x .. "/" .. y )
+							if ( NightAmbush.LogMessages ) then
+								if ( Messages and Messages.NightAmbushSpawned ) then
+									SetScreenMsg( MESSAGE_COLOR_LTYELLOW, string.format( Messages.NightAmbushSpawned, troops + elites, spawnX, spawnY, x, y ) )
+								else
+									-- debug log
+									-- SetScreenMsg( MESSAGE_COLOR_LTYELLOW, "[LUA] Night ambush: enemy party (" .. (troops + elites) .. " men) dispatched from " .. spawnX .. "/" .. spawnY .. " to your camp in " .. x .. "/" .. y )
+								end
 							end
+
+							-- одна засада за час достаточно
+							return
+						else
+							-- отряд не удалось выдвинуть (например, непроходимая граница) - убираем его
+							-- и продолжаем поиск по остальным секторам с бойцами игрока
+							RemoveGroup( grpID )
 						end
 					end
-
-					-- одна засада за час достаточно
-					return
 				end
 			end
 		end
