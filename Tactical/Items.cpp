@@ -16580,6 +16580,27 @@ BOOLEAN HasAttachmentUnderArmor(OBJECTTYPE * pObj)
 	return FALSE;
 }
 
+BOOLEAN HasAttachmentKneepads(OBJECTTYPE * pObj)
+{
+	if (pObj->exists())
+	{
+		// check all attachments
+		attachmentList::iterator iterend = (*pObj)[0]->attachments.end();
+		for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != iterend; ++iter)
+		{
+			if (iter->exists() &&
+				(Item[iter->usItem].usItemClass & IC_ARMOUR) &&
+				Item[iter->usItem].camobonus == 0 &&
+				Item[iter->usItem].urbanCamobonus == 0 &&
+				Item[iter->usItem].desertCamobonus == 0 &&
+				Item[iter->usItem].snowCamobonus == 0)
+				return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
 //DBrot: calculate the volume already taken up by other pouches attached to this carrier
 UINT8 GetVolumeAlreadyTaken(OBJECTTYPE * pObj, INT16 exceptSlot){
 	UINT8 sum=0;

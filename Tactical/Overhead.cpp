@@ -5845,7 +5845,7 @@ BOOLEAN PlayerCanHearNoise(SOLDIERTYPE *pSoldier)
 {
 	if (pSoldier &&
 		//(pSoldier->bVisible == TRUE || NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE / 2) || NightLight() && !InTurnbasedCombat() && NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE)))
-		(pSoldier->bVisible == TRUE || NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE / 2)))
+		(pSoldier->bVisible == TRUE || NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE)))
 		return TRUE;
 
 	return FALSE;

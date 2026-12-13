@@ -120,6 +120,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** `CreateNewEnemyGroupDepartingFromSector()` defaults `ubMoveType = CIRCULAR` and `ubIntention = NO_INTENTIONS` (0). Adding the first waypoint via `AddWaypointToGroup()` immediately calls `InitiateGroupMovementToNextSector()` and posts `EVENT_GROUP_ARRIVAL`; calling `InitiateGroupMovementToNextSector()` again (or calling `AddWaypointToGroup()` on a group with `fBetweenSectors == TRUE` without resetting movement first) posts duplicate `EVENT_GROUP_ARRIVAL` nodes that a single `DeleteStrategicEvent()` will not fully remove. Leaving `ubMoveType == CIRCULAR` on a 1-waypoint group asserts in `InitiateGroupMovementToNextSector:2548` on non-combat arrival; leaving `ubIntention == NO_INTENTIONS` asserts in `AI Viewer.cpp:1579`.
 - **Check:** Always set `ubMoveType = ONE_WAY` and a valid `ubIntention` (e.g. `ASSAULT` / `PURSUIT`), reset active movement (`SetEnemyGroupSector`) before replacing waypoints on moving groups, check `AddWaypointToGroup()`'s boolean return value, and never call `InitiateGroupMovementToNextSector()` after `AddWaypointToGroup()`.
 
+### `DeployGroupToSector()` Is an Empty Stub — `ONE_WAY` Enemy Groups Arriving While `!gfQueenAIAwake` Become Floating Groups
+- **Where:** `Strategic/Strategic Movement.cpp:1273-1282, 1330-1335`, `Strategic/Strategic AI.cpp:804-818, 2331-2360`
+- **Trap:** When a `ONE_WAY` enemy group reaches an empty final destination while `gfQueenAIAwake == FALSE` (or under `#ifdef JA2UB`), if `StrategicAILookForAdjacentGroups()` returns `FALSE` without removing or reassigning it, `CalculateNextMoveIntention()` calls `DeployGroupToSector()`—which is a no-op stub for enemy groups. The group remains in `gpGroupList` indefinitely with `ubNextX = 0, ubNextY = 0`, `fBetweenSectors = FALSE`, and non-null `pWaypoints`, triggering `"Strategic AI: Internal error (floating group)"` in `ValidateGroup()` on save/load.
+- **Check:** Any `ONE_WAY` enemy group allowed to spawn while `!gfQueenAIAwake` must be explicitly removed or redirected on non-combat arrival (e.g. `RemovePGroup(pGroup); return TRUE;` for `GROUPFLAG_RAID_GROUP`) rather than falling through to `DeployGroupToSector()`.
+
 ---
 
 ## 7. Profiles, XML Loaders & Speech / Localization
