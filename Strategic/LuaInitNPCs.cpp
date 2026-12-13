@@ -13731,7 +13731,7 @@ static int l_AddWaypointToGroup(lua_State* L)
 // SendGroupToSectorNow( groupID, sectorX, sectorY, delayMinutes ) - send a group to the target sector immediately,
 // overriding the normal travel time. The group arrives delayMinutes after the current game time (0 = instantly).
 // Used by the night ambush script so that the raiding party arrives within the same game hour.
-// Returns TRUE on success, FALSE if the group does not exist.
+// Returns TRUE on success, FALSE if the group does not exist or the move is impossible.
 static int l_SendGroupToSectorNow(lua_State* L)
 {
 	UINT8 n = lua_gettop(L);
@@ -13748,11 +13748,10 @@ static int l_SendGroupToSectorNow(lua_State* L)
 
 		GROUP* pGroup = GetGroup( ubGroupID );
 
-		if ( pGroup )
+		// travnik: validate the target sector BEFORE touching any group state, otherwise
+		// AddWaypointToPGroup() would fire an AssertMsg on out-of-range coordinates
+		if ( pGroup && ubSectorX >= 1 && ubSectorX <= 16 && ubSectorY >= 1 && ubSectorY <= 16 )
 		{
-			// replace any existing path with the single target waypoint
-			RemoveGroupWaypoints( ubGroupID );
-
 			// travnik: this is a one-way trip to a single sector, not a patrol.
 			// CreateNewEnemyGroupDepartingFromSector defaults ubMoveType to CIRCULAR; with a single
 			// waypoint CIRCULAR would wrap the route back onto itself after arrival, so that
@@ -13760,23 +13759,92 @@ static int l_SendGroupToSectorNow(lua_State* L)
 			// sector the group is already in ("Attempting to move to waypoint ... that you are already at!").
 			pGroup->ubMoveType = ONE_WAY;
 
-			AddWaypointToGroup( ubGroupID, ubSectorX, ubSectorY );
-			// travnik: AddWaypointToGroup() already initiates movement and posts the arrival event
-			// for the first waypoint, so there is no need to call InitiateGroupMovementToNextSector()
-			// again here (that would post a duplicate EVENT_GROUP_ARRIVAL for the same group).
+			// travnik: clear any previous active movement cleanly. RemoveGroupWaypoints() only frees the
+			// waypoint list; it neither cancels the pending EVENT_GROUP_ARRIVAL nor clears fBetweenSectors,
+			// so re-issuing a move to a group that is already travelling would leave a stale event or even
+			// reverse its direction. For an enemy group between sectors, teleport it back to its current
+			// sector first (SetEnemyGroupSector also removes the old arrival event and waypoints).
+			if ( pGroup->fBetweenSectors && !pGroup->fPlayer )
+			{
+				SetEnemyGroupSector( pGroup, (UINT8)SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ) );
+			}
+			else
+			{
+				RemoveGroupWaypoints( ubGroupID );
+			}
 
-			// shorten the trip: clamp the arrival event to (now + delayMinutes)
-			UINT32 uiArrivalTime = GetWorldTotalMin() + uiDelayMinutes;
+			// travnik: a freshly created enemy group has ubIntention == NO_INTENTIONS; one-shot moving
+			// groups elsewhere in the engine use ASSAULT. Without it the AI Viewer asserts on intent 0.
+			if ( !pGroup->fPlayer && pGroup->pEnemyGroup && pGroup->pEnemyGroup->ubIntention == NO_INTENTIONS )
+			{
+				pGroup->pEnemyGroup->ubIntention = ASSAULT;
+			}
 
-			// remove the previously posted arrival event and repost it with the new time
-			DeleteStrategicEvent( EVENT_GROUP_ARRIVAL, ubGroupID );
-			AddStrategicEvent( EVENT_GROUP_ARRIVAL, uiArrivalTime, ubGroupID );
+			// travnik: verify the first step of the move is legal BEFORE AddWaypointToGroup(). The engine
+			// clips the move to one orthogonal sector and asserts ("attempting illegal move") inside
+			// InitiateGroupMovementToNextSector when the immediate edge is GROUNDBARRIER/EDGEOFWORLD.
+			// Pre-check the same edge so an illegal target is rejected gracefully instead of crashing.
+			BOOLEAN fStepLegal = TRUE;
+			if ( pGroup->ubSectorX != ubSectorX || pGroup->ubSectorY != ubSectorY )
+			{
+				INT32 iDX = (INT32)ubSectorX - (INT32)pGroup->ubSectorX;
+				INT32 iDY = (INT32)ubSectorY - (INT32)pGroup->ubSectorY;
+				UINT8 ubStepDir = 0xFF;
 
-			// keep group data consistent
-			pGroup->uiTraverseTime = uiArrivalTime - GetWorldTotalMin();
-			SetGroupArrivalTime( pGroup, uiArrivalTime );
+				if ( iDX != 0 && iDY != 0 )
+				{
+					// travnik: diagonal move — the engine rejects it, no valid first step direction
+					fStepLegal = FALSE;
+				}
+				else if ( iDY < 0 )
+					ubStepDir = NORTH_STRATEGIC_MOVE;
+				else if ( iDX > 0 )
+					ubStepDir = EAST_STRATEGIC_MOVE;
+				else if ( iDY > 0 )
+					ubStepDir = SOUTH_STRATEGIC_MOVE;
+				else
+					ubStepDir = WEST_STRATEGIC_MOVE;
 
-			fResult = TRUE;
+				if ( fStepLegal && ubStepDir != 0xFF )
+				{
+					UINT8 ubTerrain = SectorInfo[ SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ) ].ubTraversability[ ubStepDir ];
+					if ( ubTerrain == GROUNDBARRIER || ubTerrain == EDGEOFWORLD )
+					{
+						fStepLegal = FALSE;
+					}
+				}
+			}
+
+			// travnik: AddWaypointToGroup() initiates movement and posts the arrival event for the first
+			// waypoint. If it fails (target == current sector, diagonal, or blocked edge) nothing is
+			// scheduled, so we must not repost an arrival event or return success.
+			if ( fStepLegal && AddWaypointToGroup( ubGroupID, ubSectorX, ubSectorY ) )
+			{
+				// remove the previously posted arrival event(s) and repost with the new time
+				DeleteStrategicEvent( EVENT_GROUP_ARRIVAL, ubGroupID );
+				if ( pGroup->fPlayer )
+				{
+					DeleteStrategicEvent( EVENT_GROUP_ABOUT_TO_ARRIVE, ubGroupID );
+				}
+
+				if ( uiDelayMinutes == 0 )
+				{
+					// travnik: "instantly" must be scheduled in the future relative to the currently
+					// processed event, otherwise the new node is inserted before the current one and
+					// ProcessPendingGameEvents() crashes on the head-insertion path.
+					AddStrategicEventUsingSeconds( EVENT_GROUP_ARRIVAL, GetWorldTotalSeconds() + 1, ubGroupID );
+				}
+				else
+				{
+					AddStrategicEvent( EVENT_GROUP_ARRIVAL, GetWorldTotalMin() + uiDelayMinutes, ubGroupID );
+				}
+
+				// keep group data consistent
+				pGroup->uiTraverseTime = uiDelayMinutes;
+				SetGroupArrivalTime( pGroup, GetWorldTotalMin() + uiDelayMinutes );
+
+				fResult = TRUE;
+			}
 		}
 	}
 

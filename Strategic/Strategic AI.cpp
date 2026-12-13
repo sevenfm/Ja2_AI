@@ -2339,11 +2339,16 @@ BOOLEAN StrategicAILookForAdjacentGroups( GROUP *pGroup )
 			//send them home.
 			if( GroupAtFinalDestination( pGroup ) )
 			{
-				//Wake up the queen now, if she hasn't woken up already.
-				WakeUpQueen();
+				// travnik: this exception is only for the A9 starter group. Wake the queen (and send the
+				// group home) ONLY when the group is actually at the default arrival / SAI spawn sector.
+				// Otherwise a one-way group that reaches its destination while the queen is still asleep
+				// (e.g. a night-ambush raid group after the player left the sector) would prematurely
+				// activate the strategic AI via WakeUpQueen() -> MassFortifyTowns().
 				if( pGroup->ubSectorX == gGameExternalOptions.ubDefaultArrivalSectorX && pGroup->ubSectorY == gGameExternalOptions.ubDefaultArrivalSectorY ||
 						pGroup->ubSectorX == gModSettings.ubSAISpawnSectorX && pGroup->ubSectorY == gModSettings.ubSAISpawnSectorY )
 				{
+					//Wake up the queen now, if she hasn't woken up already.
+					WakeUpQueen();
 					SendGroupToPool( &pGroup );
 					if( !pGroup )
 					{ //Group was transferred to the pool
@@ -6191,6 +6196,12 @@ void ReassignAIGroup( GROUP **pGroup )
  Ensure_RepairedGarrisonGroup( &gGarrisonGroup, &giGarrisonArraySize );	/* added NULL fix, 2007-03-03, Sgt. Kolja */
 	ClearPreviousAIGroupAssignment( *pGroup );
 
+	// travnik: a reassigned group may still carry one-shot raid/ambush flags (set by the night-ambush
+	// Lua script). ReassignAIGroup() is reached from HandleNonCombatGroupArrival(), which returns early
+	// before clearing uiFlags, so those flags would otherwise leak onto the new route and force an
+	// ENEMY_AMBUSH_CODE on the next encounter even far from a forest. Clear them here.
+	(*pGroup)->uiFlags &= ~( GROUPFLAG_RAID_GROUP | GROUPFLAG_HIGH_POTENTIAL_FOR_AMBUSH );
+
 	//First thing to do, is teleport the group to be AT the sector he is currently moving from.	Otherwise, the
 	//strategic pathing can break if the group is between sectors upon reassignment.
 	SetEnemyGroupSector( *pGroup, ubSectorID );
@@ -6560,6 +6571,11 @@ void MoveSAIGroupToSector( GROUP **pGroup, UINT8 ubSectorID, UINT32 uiMoveCode, 
 
 	(*pGroup)->pEnemyGroup->ubIntention = ubIntention;
 	(*pGroup)->ubMoveType = ONE_WAY;
+
+	// travnik: drop one-shot raid/ambush flags whenever an enemy group is re-tasked. These are set by the
+	// night-ambush Lua script for a single trip; if the group is redirected (reinforcement/patrol/pursuit)
+	// they must not carry over to the new order, otherwise the next encounter becomes a forced ambush.
+	(*pGroup)->uiFlags &= ~( GROUPFLAG_RAID_GROUP | GROUPFLAG_HIGH_POTENTIAL_FOR_AMBUSH );
 
 	if( (*pGroup)->ubSectorX == ubDstSectorX && (*pGroup)->ubSectorY == ubDstSectorY )
 	{ //The destination sector is the current location.	Instead of causing code logic problems,
