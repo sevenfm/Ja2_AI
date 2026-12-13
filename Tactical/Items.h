@@ -537,6 +537,7 @@ BOOLEAN IsAttachmentClass( UINT16 usItem, UINT32 aFlag );
 BOOLEAN HasAttachmentOfClass( OBJECTTYPE * pObj, UINT32 aFlag );
 BOOLEAN HasAttachmentItemClass(OBJECTTYPE * pObj, UINT32 aFlag);
 BOOLEAN HasAttachmentUnderArmor(OBJECTTYPE * pObj);
+BOOLEAN HasAttachmentKneepads(OBJECTTYPE * pObj);
 
 //Madd: Common Attachment Framework
 bool IsAttachmentPointAvailable( OBJECTTYPE * pObject, UINT8 subObject, UINT32 attachmentID );

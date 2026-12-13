@@ -15320,6 +15320,12 @@ INT16 GetWornStealth( SOLDIERTYPE * pSoldier )
 {
 	CHECKF(pSoldier);
 
+	// bugfix: tanks and vehicles do not gain worn stealth from internal armor or elite AI bonuses
+	if (TANK(pSoldier) || (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+	{
+		return 0;
+	}
+
 	//note: Stealth bonus is capped at 100
 	//note: Stealth is not a perk! Stealth bonus only applies to equipment, and stacks with camouflage
 	//note: stealth bonus is not affected by terrain like the camo bonus, otherwise they're very similar
@@ -15342,7 +15348,9 @@ INT16 GetWornStealth( SOLDIERTYPE * pSoldier )
 	}
 
 	// sevenfm: stealth for elite AI soldiers at night
+	// bugfix: restrict elite AI night stealth bonus to merc body types
 	if (pSoldier->bTeam == ENEMY_TEAM && 
+		IS_MERC_BODY_TYPE(pSoldier) &&
 		NightLight() && 
 		pSoldier->ubSoldierClass == SOLDIER_CLASS_ELITE &&
 		pSoldier->wornCamo < 65 &&
@@ -16572,6 +16580,27 @@ BOOLEAN HasAttachmentUnderArmor(OBJECTTYPE * pObj)
 	return FALSE;
 }
 
+BOOLEAN HasAttachmentKneepads(OBJECTTYPE * pObj)
+{
+	if (pObj->exists())
+	{
+		// check all attachments
+		attachmentList::iterator iterend = (*pObj)[0]->attachments.end();
+		for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != iterend; ++iter)
+		{
+			if (iter->exists() &&
+				(Item[iter->usItem].usItemClass & IC_ARMOUR) &&
+				Item[iter->usItem].camobonus == 0 &&
+				Item[iter->usItem].urbanCamobonus == 0 &&
+				Item[iter->usItem].desertCamobonus == 0 &&
+				Item[iter->usItem].snowCamobonus == 0)
+				return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
 //DBrot: calculate the volume already taken up by other pouches attached to this carrier
 UINT8 GetVolumeAlreadyTaken(OBJECTTYPE * pObj, INT16 exceptSlot){
 	UINT8 sum=0;
@@ -16650,6 +16679,8 @@ BOOLEAN OBJECTTYPE::TransformObject( SOLDIERTYPE * pSoldier, UINT8 ubStatusIndex
 	// Constants for storing details about the original item.
 	OBJECTTYPE TempItem;
 	UINT16 usOrigItem = this->usItem;
+	UINT16 usOldHandItem = pSoldier ? pSoldier->inv[HANDPOS].usItem : NOTHING;
+	UINT16 usOldSecondHandItem = pSoldier ? pSoldier->inv[SECONDHANDPOS].usItem : NOTHING;
 	UINT32 uiOrigClass = Item[this->usItem].usItemClass;
 	UINT8 ubOrigNumObjects = this->ubNumberOfObjects;
 	INT16 ubOrigStatus = (*this)[ubStatusIndex]->data.objectStatus; //Madd: moved this up here, since it was getting corrupted when applied to multiple results -- all statuses were coming back as 0
@@ -17017,6 +17048,19 @@ BOOLEAN OBJECTTYPE::TransformObject( SOLDIERTYPE * pSoldier, UINT8 ubStatusIndex
 			// inventory due to lack of space.
 			swprintf(pStr, gzTransformationMessage[MSG_TRANSFORMATION_SPLIT_GROUND], Item[usOrigItem].szItemName, pSoldier->GetName());
 			DoScreenIndependantMessageBox( pStr, MSG_BOX_FLAG_OK, NULL );
+		}
+	}
+
+	// Reload soldier animation/stance when transforming equipped hand or visible gear items (fixes LOBOT sprite/stance desync)
+	if ( pSoldier != NULL && !fItemInPool && pSoldier->bInSector )
+	{
+		if ( usOldHandItem != pSoldier->inv[HANDPOS].usItem || usOldSecondHandItem != pSoldier->inv[SECONDHANDPOS].usItem )
+		{
+			pSoldier->ReLoadSoldierAnimationDueToHandItemChange( usOldHandItem, pSoldier->inv[HANDPOS].usItem );
+		}
+		else
+		{
+			SetSoldierAnimationSurface( pSoldier, pSoldier->usAnimState );
 		}
 	}
 

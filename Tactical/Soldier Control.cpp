@@ -14338,10 +14338,10 @@ void SOLDIERTYPE::ReLoadSoldierAnimationDueToHandItemChange( UINT16 usOldItem, U
 	// Did we have a rifle and do we now not have one?
 	if ( usOldItem != NOTHING )
 	{
-		if ( Item[ usOldItem ].usItemClass == IC_GUN )
+		if ( Item[ usOldItem ].usItemClass == IC_GUN || Item[ usOldItem ].usItemClass == IC_LAUNCHER )
 		{
 			//			if ( (Item[ usOldItem ].fFlags & ITEM_TWO_HANDED) && usOldItem != ROCKET_LAUNCHER )
-			if ( (Item[ usOldItem ].twohanded ) && !Item[usOldItem].rocketlauncher )
+			if ( (Item[ usOldItem ].twohanded ) && !Item[usOldItem].rocketlauncher && !Item[usOldItem].mortar )
 			{
 				fOldRifle = TRUE;
 			}
@@ -14350,10 +14350,10 @@ void SOLDIERTYPE::ReLoadSoldierAnimationDueToHandItemChange( UINT16 usOldItem, U
 
 	if ( usNewItem != NOTHING )
 	{
-		if ( Item[ usNewItem ].usItemClass == IC_GUN )
+		if ( Item[ usNewItem ].usItemClass == IC_GUN || Item[ usNewItem ].usItemClass == IC_LAUNCHER )
 		{
 			//			if ( (Item[ usNewItem ].fFlags & ITEM_TWO_HANDED) && usNewItem != ROCKET_LAUNCHER )
-			if ( (Item[ usNewItem ].twohanded ) && !Item[usNewItem].rocketlauncher )
+			if ( (Item[ usNewItem ].twohanded ) && !Item[usNewItem].rocketlauncher && !Item[usNewItem].mortar )
 			{
 				fNewRifle = TRUE;
 			}

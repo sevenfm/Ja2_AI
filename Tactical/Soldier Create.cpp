@@ -990,7 +990,8 @@ SOLDIERTYPE* TacticalCreateSoldier( SOLDIERCREATE_STRUCT *pCreateStruct, UINT8 *
 				}
 			}
 
-			if( guiCurrentScreen != AUTORESOLVE_SCREEN )
+			// bugfix: only assign worn/AI camo to merc body types (excludes tanks, vehicles, creatures, robots)
+			if( guiCurrentScreen != AUTORESOLVE_SCREEN && Soldier.ubBodyType <= REGFEMALE )
 			{
 				Soldier.wornCamo = GetWornCamo(&Soldier);
 				Soldier.wornUrbanCamo = GetWornUrbanCamo(&Soldier);
