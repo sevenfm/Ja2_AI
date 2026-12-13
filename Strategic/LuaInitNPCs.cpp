@@ -874,6 +874,7 @@ static int l_AddWaypointToGroup(lua_State *L);
 static int l_SendGroupToSectorNow(lua_State *L);
 static int l_SetGroupFlag(lua_State *L);
 static int l_GetGroupFlag(lua_State *L);
+static int l_RemoveGroup(lua_State *L);
 
 using namespace std;
 
@@ -3069,6 +3070,7 @@ BOOLEAN LetLuaHourlyQuestUpdate(UINT8 Init)
 	lua_register(_LS.L(), "SendGroupToSectorNow", l_SendGroupToSectorNow);
 	lua_register(_LS.L(), "SetGroupFlag", l_SetGroupFlag);
 	lua_register(_LS.L(), "GetGroupFlag", l_GetGroupFlag);
+	lua_register(_LS.L(), "RemoveGroup", l_RemoveGroup);
 
 		// travnik: load localized message strings (Messages.lua / Russian.Messages.lua / ...), same scheme as undergroundsectornames
 		try
@@ -13711,6 +13713,31 @@ static int l_GetGroupFlag(lua_State* L)
 	return 1;
 }
 
+// RemoveGroup( groupID ) - remove a strategic group from the group list and free it.
+// Returns TRUE on success, FALSE if the group does not exist.
+// travnik: used by the night ambush script to clean up a raid group that could not be dispatched.
+static int l_RemoveGroup(lua_State* L)
+{
+	UINT8 n = lua_gettop(L);
+	BOOLEAN fResult = FALSE;
+
+	if (n >= 1)
+	{
+		UINT8 ubGroupID = (UINT8)lua_tointeger(L, 1);
+
+		GROUP* pGroup = GetGroup( ubGroupID );
+
+		if ( pGroup )
+		{
+			RemovePGroup( pGroup );
+			fResult = TRUE;
+		}
+	}
+
+	lua_pushboolean( L, fResult );
+	return 1;
+}
+
 // AddWaypointToGroup( groupID, sectorX, sectorY ) - add a waypoint to a group, sector coords are 1..16
 static int l_AddWaypointToGroup(lua_State* L)
 {
@@ -13731,7 +13758,7 @@ static int l_AddWaypointToGroup(lua_State* L)
 // SendGroupToSectorNow( groupID, sectorX, sectorY, delayMinutes ) - send a group to the target sector immediately,
 // overriding the normal travel time. The group arrives delayMinutes after the current game time (0 = instantly).
 // Used by the night ambush script so that the raiding party arrives within the same game hour.
-// Returns TRUE on success, FALSE if the group does not exist or the move is impossible.
+// travnik: Returns TRUE on success, FALSE if the group does not exist or the move is impossible.
 static int l_SendGroupToSectorNow(lua_State* L)
 {
 	UINT8 n = lua_gettop(L);
@@ -13752,48 +13779,33 @@ static int l_SendGroupToSectorNow(lua_State* L)
 		// AddWaypointToPGroup() would fire an AssertMsg on out-of-range coordinates
 		if ( pGroup && ubSectorX >= 1 && ubSectorX <= 16 && ubSectorY >= 1 && ubSectorY <= 16 )
 		{
-			// travnik: this is a one-way trip to a single sector, not a patrol.
-			// CreateNewEnemyGroupDepartingFromSector defaults ubMoveType to CIRCULAR; with a single
-			// waypoint CIRCULAR would wrap the route back onto itself after arrival, so that
-			// CalculateNextMoveIntention/InitiateGroupMovementToNextSector would try to move to the
-			// sector the group is already in ("Attempting to move to waypoint ... that you are already at!").
-			pGroup->ubMoveType = ONE_WAY;
-
-			// travnik: clear any previous active movement cleanly. RemoveGroupWaypoints() only frees the
-			// waypoint list; it neither cancels the pending EVENT_GROUP_ARRIVAL nor clears fBetweenSectors,
-			// so re-issuing a move to a group that is already travelling would leave a stale event or even
-			// reverse its direction. For an enemy group between sectors, teleport it back to its current
-			// sector first (SetEnemyGroupSector also removes the old arrival event and waypoints).
-			if ( pGroup->fBetweenSectors && !pGroup->fPlayer )
+			// travnik: a group that is already travelling cannot be safely re-routed through this helper.
+			// RemoveGroupWaypoints() would leave fBetweenSectors == TRUE and a stale EVENT_GROUP_ARRIVAL
+			// (duplicate event or a reverse via GroupReversingDirectionsBetweenSectors). Reject such a
+			// player group before any mutation; enemy groups are handled by SetEnemyGroupSector() below.
+			if ( pGroup->fPlayer && pGroup->fBetweenSectors )
 			{
-				SetEnemyGroupSector( pGroup, (UINT8)SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ) );
+				// travnik: nothing to do, fResult stays FALSE
 			}
 			else
 			{
-				RemoveGroupWaypoints( ubGroupID );
-			}
-
-			// travnik: a freshly created enemy group has ubIntention == NO_INTENTIONS; one-shot moving
-			// groups elsewhere in the engine use ASSAULT. Without it the AI Viewer asserts on intent 0.
-			if ( !pGroup->fPlayer && pGroup->pEnemyGroup && pGroup->pEnemyGroup->ubIntention == NO_INTENTIONS )
-			{
-				pGroup->pEnemyGroup->ubIntention = ASSAULT;
-			}
-
-			// travnik: verify the first step of the move is legal BEFORE AddWaypointToGroup(). The engine
-			// clips the move to one orthogonal sector and asserts ("attempting illegal move") inside
-			// InitiateGroupMovementToNextSector when the immediate edge is GROUNDBARRIER/EDGEOFWORLD.
-			// Pre-check the same edge so an illegal target is rejected gracefully instead of crashing.
-			BOOLEAN fStepLegal = TRUE;
-			if ( pGroup->ubSectorX != ubSectorX || pGroup->ubSectorY != ubSectorY )
-			{
+				// travnik: compute and validate the first step of the move BEFORE mutating the group.
+				// If the target is the current sector, diagonal, or the immediate edge is impassable,
+				// the group's existing route and arrival event must be left untouched.
 				INT32 iDX = (INT32)ubSectorX - (INT32)pGroup->ubSectorX;
 				INT32 iDY = (INT32)ubSectorY - (INT32)pGroup->ubSectorY;
 				UINT8 ubStepDir = 0xFF;
+				BOOLEAN fStepLegal = TRUE;
 
-				if ( iDX != 0 && iDY != 0 )
+				if ( iDX == 0 && iDY == 0 )
 				{
-					// travnik: diagonal move — the engine rejects it, no valid first step direction
+					// travnik: already at the target sector - do nothing. Calling AddWaypointToGroup()
+					// here would print "Invalid DIAGONAL waypoint being added for groupID ...".
+					fStepLegal = FALSE;
+				}
+				else if ( iDX != 0 && iDY != 0 )
+				{
+					// travnik: diagonal move - the engine rejects it, no valid first step direction
 					fStepLegal = FALSE;
 				}
 				else if ( iDY < 0 )
@@ -13805,45 +13817,78 @@ static int l_SendGroupToSectorNow(lua_State* L)
 				else
 					ubStepDir = WEST_STRATEGIC_MOVE;
 
-				if ( fStepLegal && ubStepDir != 0xFF )
+				// travnik: use the engine's own legality test (transport-type and underground-level aware)
+				// instead of a manual terrain check, so this exactly matches the check inside
+				// InitiateGroupMovementToNextSector() (GetSectorMvtTimeForGroup() == 0xffffffff).
+				if ( fStepLegal && ubStepDir != 0xFF && pGroup->ubSectorZ == 0 &&
+						GetSectorMvtTimeForGroup( (UINT8)SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ), ubStepDir, pGroup ) == (INT32)0xffffffff )
 				{
-					UINT8 ubTerrain = SectorInfo[ SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ) ].ubTraversability[ ubStepDir ];
-					if ( ubTerrain == GROUNDBARRIER || ubTerrain == EDGEOFWORLD )
+					fStepLegal = FALSE;
+				}
+
+				if ( fStepLegal )
+				{
+					// travnik: this is a one-way trip to a single sector, not a patrol.
+					// CreateNewEnemyGroupDepartingFromSector defaults ubMoveType to CIRCULAR; with a single
+					// waypoint CIRCULAR would wrap the route back onto itself after arrival, so that
+					// CalculateNextMoveIntention/InitiateGroupMovementToNextSector would try to move to the
+					// sector the group is already in ("Attempting to move to waypoint ... that you are already at!").
+					pGroup->ubMoveType = ONE_WAY;
+
+					// travnik: clear any previous active movement cleanly. RemoveGroupWaypoints() only frees the
+					// waypoint list; it neither cancels the pending EVENT_GROUP_ARRIVAL nor clears fBetweenSectors,
+					// so re-issuing a move to a group that is already travelling would leave a stale event or even
+					// reverse its direction. For an enemy group between sectors, teleport it back to its current
+					// sector first (SetEnemyGroupSector also removes the old arrival event and waypoints).
+					if ( pGroup->fBetweenSectors && !pGroup->fPlayer )
 					{
-						fStepLegal = FALSE;
+						SetEnemyGroupSector( pGroup, (UINT8)SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ) );
+					}
+					else
+					{
+						RemoveGroupWaypoints( ubGroupID );
+					}
+
+					// travnik: a freshly created enemy group has ubIntention == NO_INTENTIONS; one-shot moving
+					// groups elsewhere in the engine use ASSAULT. Without it the AI Viewer asserts on intent 0.
+					if ( !pGroup->fPlayer && pGroup->pEnemyGroup && pGroup->pEnemyGroup->ubIntention == NO_INTENTIONS )
+					{
+						pGroup->pEnemyGroup->ubIntention = ASSAULT;
+					}
+
+					// travnik: AddWaypointToGroup() initiates movement and posts the arrival event for the first
+					// waypoint. If it fails (target == current sector, diagonal, or blocked edge) nothing is
+					// scheduled, so we must not repost an arrival event or return success.
+					if ( AddWaypointToGroup( ubGroupID, ubSectorX, ubSectorY ) )
+					{
+						// remove the previously posted arrival event(s) and repost with the new time
+						DeleteStrategicEvent( EVENT_GROUP_ARRIVAL, ubGroupID );
+						if ( pGroup->fPlayer )
+						{
+							DeleteStrategicEvent( EVENT_GROUP_ABOUT_TO_ARRIVE, ubGroupID );
+						}
+
+						if ( uiDelayMinutes == 0 )
+						{
+							// travnik: "instantly" must be scheduled in the future relative to the currently
+							// processed event, otherwise the new node is inserted before the current one and
+							// ProcessPendingGameEvents() crashes on the head-insertion path.
+							AddStrategicEventUsingSeconds( EVENT_GROUP_ARRIVAL, GetWorldTotalSeconds() + 1, ubGroupID );
+						}
+						else
+						{
+							AddStrategicEvent( EVENT_GROUP_ARRIVAL, GetWorldTotalMin() + uiDelayMinutes, ubGroupID );
+						}
+
+						// travnik: keep group data consistent. uiTraverseTime must stay > 0 for a group that is
+						// between sectors (Tactical/Vehicles.cpp divides by it and asserts uiTraverseTime > 0).
+						UINT32 uiTraverseMin = ( uiDelayMinutes > 0 ) ? uiDelayMinutes : 1;
+						pGroup->uiTraverseTime = uiTraverseMin;
+						SetGroupArrivalTime( pGroup, GetWorldTotalMin() + uiTraverseMin );
+
+						fResult = TRUE;
 					}
 				}
-			}
-
-			// travnik: AddWaypointToGroup() initiates movement and posts the arrival event for the first
-			// waypoint. If it fails (target == current sector, diagonal, or blocked edge) nothing is
-			// scheduled, so we must not repost an arrival event or return success.
-			if ( fStepLegal && AddWaypointToGroup( ubGroupID, ubSectorX, ubSectorY ) )
-			{
-				// remove the previously posted arrival event(s) and repost with the new time
-				DeleteStrategicEvent( EVENT_GROUP_ARRIVAL, ubGroupID );
-				if ( pGroup->fPlayer )
-				{
-					DeleteStrategicEvent( EVENT_GROUP_ABOUT_TO_ARRIVE, ubGroupID );
-				}
-
-				if ( uiDelayMinutes == 0 )
-				{
-					// travnik: "instantly" must be scheduled in the future relative to the currently
-					// processed event, otherwise the new node is inserted before the current one and
-					// ProcessPendingGameEvents() crashes on the head-insertion path.
-					AddStrategicEventUsingSeconds( EVENT_GROUP_ARRIVAL, GetWorldTotalSeconds() + 1, ubGroupID );
-				}
-				else
-				{
-					AddStrategicEvent( EVENT_GROUP_ARRIVAL, GetWorldTotalMin() + uiDelayMinutes, ubGroupID );
-				}
-
-				// keep group data consistent
-				pGroup->uiTraverseTime = uiDelayMinutes;
-				SetGroupArrivalTime( pGroup, GetWorldTotalMin() + uiDelayMinutes );
-
-				fResult = TRUE;
 			}
 		}
 	}

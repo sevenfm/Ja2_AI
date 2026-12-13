@@ -2339,6 +2339,19 @@ BOOLEAN StrategicAILookForAdjacentGroups( GROUP *pGroup )
 			//send them home.
 			if( GroupAtFinalDestination( pGroup ) )
 			{
+				// travnik: a lua-spawned raid group that arrives at an empty sector before the queen
+				// wakes up must be removed cleanly. Otherwise StrategicAILookForAdjacentGroups() returns
+				// FALSE without touching the group, CalculateNextMoveIntention() falls into the ONE_WAY
+				// branch and calls the no-op DeployGroupToSector() stub, leaving a stranded "floating
+				// group" (ubNextX/Y = 0, non-empty pWaypoints) that later fails ValidateGroup() on load.
+				if( pGroup->uiFlags & GROUPFLAG_RAID_GROUP )
+				{
+					// travnik: the raid group was created via CreateEnemyGroup() without deducting troops
+					// from any garrison, so RemovePGroup() has no side effects on the strategic AI.
+					RemovePGroup( pGroup );
+					return TRUE;
+				}
+
 				// travnik: this exception is only for the A9 starter group. Wake the queen (and send the
 				// group home) ONLY when the group is actually at the default arrival / SAI spawn sector.
 				// Otherwise a one-way group that reaches its destination while the queen is still asleep
