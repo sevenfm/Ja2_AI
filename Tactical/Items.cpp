@@ -16679,6 +16679,8 @@ BOOLEAN OBJECTTYPE::TransformObject( SOLDIERTYPE * pSoldier, UINT8 ubStatusIndex
 	// Constants for storing details about the original item.
 	OBJECTTYPE TempItem;
 	UINT16 usOrigItem = this->usItem;
+	UINT16 usOldHandItem = pSoldier ? pSoldier->inv[HANDPOS].usItem : NOTHING;
+	UINT16 usOldSecondHandItem = pSoldier ? pSoldier->inv[SECONDHANDPOS].usItem : NOTHING;
 	UINT32 uiOrigClass = Item[this->usItem].usItemClass;
 	UINT8 ubOrigNumObjects = this->ubNumberOfObjects;
 	INT16 ubOrigStatus = (*this)[ubStatusIndex]->data.objectStatus; //Madd: moved this up here, since it was getting corrupted when applied to multiple results -- all statuses were coming back as 0
@@ -17046,6 +17048,19 @@ BOOLEAN OBJECTTYPE::TransformObject( SOLDIERTYPE * pSoldier, UINT8 ubStatusIndex
 			// inventory due to lack of space.
 			swprintf(pStr, gzTransformationMessage[MSG_TRANSFORMATION_SPLIT_GROUND], Item[usOrigItem].szItemName, pSoldier->GetName());
 			DoScreenIndependantMessageBox( pStr, MSG_BOX_FLAG_OK, NULL );
+		}
+	}
+
+	// Reload soldier animation/stance when transforming equipped hand or visible gear items (fixes LOBOT sprite/stance desync)
+	if ( pSoldier != NULL && !fItemInPool && pSoldier->bInSector )
+	{
+		if ( usOldHandItem != pSoldier->inv[HANDPOS].usItem || usOldSecondHandItem != pSoldier->inv[SECONDHANDPOS].usItem )
+		{
+			pSoldier->ReLoadSoldierAnimationDueToHandItemChange( usOldHandItem, pSoldier->inv[HANDPOS].usItem );
+		}
+		else
+		{
+			SetSoldierAnimationSurface( pSoldier, pSoldier->usAnimState );
 		}
 	}
 
