@@ -46,6 +46,7 @@
 	#include "NPC.h"
 	#include "drugs and alcohol.h"	// added by Flugente
 	#include "worldman.h"			// sevenfm
+	#include "Debug Control.h"
 #endif
 
 #ifdef JA2UB
@@ -139,6 +140,83 @@ void ClearIntList( void )
 	gubOutOfTurnPersons = 0;
 }
 
+BOOLEAN SanitizeInvalidHiddenInterruptState( const CHAR8* szContext )
+{
+	// gfHiddenInterrupt is only valid while an AI team is actively executing a hidden interrupt against OUR_TEAM.
+	// If it is still set when OUR_TEAM has control, clear the orphaned hidden-interrupt state and log it.
+	if ( gTacticalStatus.ubCurrentTeam != gbPlayerNum || !gfHiddenInterrupt )
+	{
+		return FALSE;
+	}
+
+	const UINT8 ubPrevOutOfTurn = gubOutOfTurnPersons;
+	const UINT8 ubPrevOrder1 = ( gubOutOfTurnPersons >= 1 ) ? gubOutOfTurnOrder[ 1 ] : NOBODY;
+	const UINT8 ubPrevLastInt = gubLastInterruptedGuy;
+
+	gfHiddenInterrupt = FALSE;
+	gTacticalStatus.fUnLockUIAfterHiddenInterrupt = FALSE;
+
+	if ( gubOutOfTurnPersons > 0 )
+	{
+		ClearIntList();
+	}
+
+	CHAR8 szClearedAI[ 128 ];
+	szClearedAI[ 0 ] = '\0';
+	INT32 iClearedLen = 0;
+	INT32 iClearedCount = 0;
+
+	for ( INT32 cnt = 0; cnt < MAX_NUM_SOLDIERS; ++cnt )
+	{
+		SOLDIERTYPE* pSoldier = MercPtrs[ cnt ];
+		if ( pSoldier && pSoldier->bActive && pSoldier->bTeam != gbPlayerNum )
+		{
+			if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL ) || pSoldier->flags.fTurnInProgress )
+			{
+				pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_UNDERAICONTROL );
+				pSoldier->flags.fTurnInProgress = FALSE;
+				if ( iClearedLen < (INT32)sizeof( szClearedAI ) - 8 )
+				{
+					INT32 iWritten = _snprintf(
+						szClearedAI + iClearedLen,
+						sizeof( szClearedAI ) - iClearedLen - 1,
+						( iClearedCount > 0 ) ? ",%d" : "%d",
+						(INT32)pSoldier->ubID );
+					if ( iWritten > 0 )
+					{
+						iClearedLen += iWritten;
+						szClearedAI[ iClearedLen ] = '\0';
+					}
+				}
+				++iClearedCount;
+			}
+		}
+	}
+
+	CHAR8 szLog[ 512 ];
+	_snprintf(
+		szLog,
+		sizeof( szLog ) - 1,
+		"SanitizeInvalidHiddenInterruptState(%s): cleared stale gfHiddenInterrupt on player turn (oot=%u, order1=%u, lastInt=%u, clearedAI=[%s])",
+		szContext ? szContext : "unknown",
+		(UINT32)ubPrevOutOfTurn,
+		(UINT32)ubPrevOrder1,
+		(UINT32)ubPrevLastInt,
+		( iClearedCount > 0 ) ? szClearedAI : "none" );
+	szLog[ sizeof( szLog ) - 1 ] = '\0';
+
+	DebugMsg( TOPIC_JA2INTERRUPT, DBG_LEVEL_3, szLog );
+	DebugAI( szLog );
+	LiveMessage( szLog );
+
+	if ( gTacticalStatus.uiFlags & INCOMBAT )
+	{
+		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, L"Fixed invalid hidden interrupt state (%S) - see Logs\\aidebug.txt", szContext ? szContext : "unknown" );
+	}
+
+	return TRUE;
+}
+
 BOOLEAN BloodcatsPresent( void )
 {
 	INT32						iLoop;
@@ -192,6 +270,7 @@ void StartPlayerTeamTurn( BOOLEAN fDoBattleSnd, BOOLEAN fEnteringCombatMode )
 	//
 	// make sure set properly in gTacticalStatus:
 	gTacticalStatus.ubCurrentTeam = OUR_TEAM;
+	SanitizeInvalidHiddenInterruptState( "StartPlayerTeamTurn" );
 
 	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
 
@@ -440,6 +519,10 @@ void EndTurnEvents( void )
 	DebugMsg (TOPIC_JA2INTERRUPT,DBG_LEVEL_3,"EndTurnEvents");
 	DebugAI(String("EndTurnEvents"));
 
+	// Do not allow turn-based interrupts to hijack turn ownership during between-turns maintenance
+	BOOLEAN fPrevInterruptsAllowed = InterruptsAllowed;
+	InterruptsAllowed = FALSE;
+
 	// HANDLE END OF TURN EVENTS
 	// handle team services like healing
 	HandleTeamServices( gbPlayerNum );
@@ -492,6 +575,8 @@ void EndTurnEvents( void )
 	//if the fan should start up
 	HandleStartingFanBackUp();
 #endif
+
+	InterruptsAllowed = fPrevInterruptsAllowed;
 }
 
 //rain
@@ -976,6 +1061,7 @@ void StartInterrupt( void )
 
 			// Dirty panel interface!
 			fInterfacePanelDirty						= DIRTYLEVEL2;
+			gfHiddenInterrupt							= FALSE;
 			gTacticalStatus.ubCurrentTeam	= pSoldier->bTeam;
 
 			// Signal UI done enemy's turn

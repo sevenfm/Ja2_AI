@@ -3389,8 +3389,8 @@ void CreateZombiefromCorpse(ROTTING_CORPSE *	pCorpse, UINT16 usAnimState)
 		pNewSoldier->EVENT_InitNewSoldierAnim(STANDING, 0, TRUE);
 		pNewSoldier->BeginSoldierGetup();
 
-		// So we can see them!
-		AllTeamsLookForAll(ALLOW_INTERRUPTS);
+		// So we can see them! Do not trigger turn-based interrupts during EndTurnEvents().
+		AllTeamsLookForAll( ( gTacticalStatus.uiFlags & INCOMBAT ) ? NO_INTERRUPTS : ALLOW_INTERRUPTS );
 	}
 }
 

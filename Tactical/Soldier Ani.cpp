@@ -2713,7 +2713,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 						// say we're prone and we crouch, we may get a hidden
 						// interrupt and in such a case we'd really like the UI
 						// still locked
-						if ( gfHiddenInterrupt )
+						if ( gfHiddenInterrupt && gTacticalStatus.ubCurrentTeam != gbPlayerNum )
 						{
 							guiPendingOverrideEvent	= LA_BEGINUIOURTURNLOCK;
 							HandleTacticalUI( );

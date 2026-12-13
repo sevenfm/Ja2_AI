@@ -27,6 +27,7 @@ BOOLEAN	LoadTeamTurnsFromTheSavedGameFile( HWFILE hFile );
 
 void EndAllAITurns( void );
 void EndTurnEvents( void );
+BOOLEAN SanitizeInvalidHiddenInterruptState( const CHAR8* szContext );
 
 BOOLEAN NPCFirstDraw( SOLDIERTYPE * pSoldier, SOLDIERTYPE * pTargetSoldier );
 

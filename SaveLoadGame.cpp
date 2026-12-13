@@ -6145,6 +6145,9 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 		}
 	}
 
+	// Recover from saves affected by stale hidden-interrupt state during player turn
+	SanitizeInvalidHiddenInterruptState( "LoadSavedGame" );
+
 	return( TRUE );
 }
 

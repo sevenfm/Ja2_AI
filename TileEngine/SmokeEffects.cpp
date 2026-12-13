@@ -675,7 +675,9 @@ void DecaySmokeEffects( UINT32 uiTime )
 
 	DebugAI(String("DecaySmokeEffects: finished"));
 
-	AllTeamsLookForAll( TRUE );
+	// Do not trigger turn-based interrupts during between-turns smoke decay
+	// (in realtime, AllTeamsLookForAll(FALSE) still resolves sightings and enters combat).
+	AllTeamsLookForAll( FALSE );
 }
 
 
