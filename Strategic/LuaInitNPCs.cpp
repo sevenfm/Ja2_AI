@@ -874,7 +874,7 @@ static int l_AddWaypointToGroup(lua_State *L);
 static int l_SendGroupToSectorNow(lua_State *L);
 static int l_SetGroupFlag(lua_State *L);
 static int l_GetGroupFlag(lua_State *L);
-static int l_RemoveGroup(lua_State *L);
+static int l_RemoveGroup(lua_State *L);	// travnik: night ambush support
 
 using namespace std;
 
@@ -3070,7 +3070,7 @@ BOOLEAN LetLuaHourlyQuestUpdate(UINT8 Init)
 	lua_register(_LS.L(), "SendGroupToSectorNow", l_SendGroupToSectorNow);
 	lua_register(_LS.L(), "SetGroupFlag", l_SetGroupFlag);
 	lua_register(_LS.L(), "GetGroupFlag", l_GetGroupFlag);
-	lua_register(_LS.L(), "RemoveGroup", l_RemoveGroup);
+	lua_register(_LS.L(), "RemoveGroup", l_RemoveGroup);	// travnik: night ambush support
 
 		// travnik: load localized message strings (Messages.lua / Russian.Messages.lua / ...), same scheme as undergroundsectornames
 		try
@@ -13727,7 +13727,10 @@ static int l_RemoveGroup(lua_State* L)
 
 		GROUP* pGroup = GetGroup( ubGroupID );
 
-		if ( pGroup )
+		// travnik: only enemy groups may be removed through this binding. For a player group RemovePGroup()
+		// would either assert (persistent group with CancelEmptyPersistentGroupMovement) or leave the
+		// soldiers with a dangling ubGroupID, so reject player groups here.
+		if ( pGroup && !pGroup->fPlayer )
 		{
 			RemovePGroup( pGroup );
 			fResult = TRUE;

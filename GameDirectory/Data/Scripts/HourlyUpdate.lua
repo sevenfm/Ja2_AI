@@ -290,14 +290,15 @@ function NightForestAmbush()
 									-- SetScreenMsg( MESSAGE_COLOR_LTYELLOW, "[LUA] Night ambush: enemy party (" .. (troops + elites) .. " men) dispatched from " .. spawnX .. "/" .. spawnY .. " to your camp in " .. x .. "/" .. y )
 								end
 							end
+
+							-- одна засада за час достаточно
+							return
 						else
 							-- отряд не удалось выдвинуть (например, непроходимая граница) - убираем его
+							-- и продолжаем поиск по остальным секторам с бойцами игрока
 							RemoveGroup( grpID )
 						end
 					end
-
-					-- одна засада за час достаточно
-					return
 				end
 			end
 		end
