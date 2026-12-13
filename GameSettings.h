@@ -509,6 +509,8 @@ typedef struct
 	
 	BOOLEAN gfAllowReinforcements;
 	BOOLEAN gfAllowReinforcementsOnlyInCity;
+	// travnik: ограничить автоподкрепление противника из соседних секторов (только города / вызов радиста)
+	BOOLEAN fRestrictEnemyReinforcementToCities;
 	UINT32	guiBaseQueenPoolIncrement;
 	
 	UINT32	guiAllowMilitiaGroupsDelay;

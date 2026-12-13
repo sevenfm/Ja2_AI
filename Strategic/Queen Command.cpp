@@ -44,6 +44,8 @@
 	#include "Soldier macros.h"
 	#include "Morale.h"
 	#include "CampaignStats.h"		// added by Flugente
+	// travnik: ночная засада / ограничение автоподкрепления противника
+	#include "Feature/EnemyReinforcementPolicy/EnemyReinforcementPolicy.h"
 #endif
 
 #ifdef JA2BETAVERSION
@@ -624,7 +626,9 @@ BOOLEAN PrepareEnemyForSectorBattle()
 
 		// Reinforcement groups?  Bring it on!
 		if( gGameExternalOptions.gfAllowReinforcements &&
-			!(GetTownIdForSector(gWorldSectorX, gWorldSectorY) == OMERTA && gGameOptions.ubDifficultyLevel != DIF_LEVEL_INSANE))
+			!(GetTownIdForSector(gWorldSectorX, gWorldSectorY) == OMERTA && gGameOptions.ubDifficultyLevel != DIF_LEVEL_INSANE) &&
+			// travnik: в обычных секторах отряды из соседних секторов не подтягиваются в момент старта боя
+			EnemyReinforcementPolicy::IsSectorReinforcementAllowed( (INT16)gWorldSectorX, (INT16)gWorldSectorY, TRUE ) )
 		{
 			UINT16 pusMoveDir[4][3];
 			UINT8 ubDirNumber = 0;

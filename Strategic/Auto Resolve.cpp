@@ -73,6 +73,8 @@
 #endif
 
 #include "Reinforcement.h"
+// travnik: ограничение автоподкрепления противника (только города / вызов радиста / не в засаде)
+#include "Feature/EnemyReinforcementPolicy/EnemyReinforcementPolicy.h"
 
 //#define INVULNERABILITY
 
@@ -826,47 +828,48 @@ void AssociateEnemiesWithStrategicGroups()
 
 /////////////////////////////////////////////////////////////////////////// Reinforcement
 
-	pGroup = gpGroupList;
-	while( pGroup )
-	{	// Don't process road block. It'll be processed as static
-		if( pGroup->ubGroupID &&	!pGroup->fPlayer && IsGroupInARightSectorToReinforce( pGroup, gpAR->ubSectorX, gpAR->ubSectorY ) )
-		{
-			ubNumElitesInGroup = pGroup->pEnemyGroup->ubNumElites;
-			ubNumTroopsInGroup = pGroup->pEnemyGroup->ubNumTroops;
-			ubNumAdminsInGroup = pGroup->pEnemyGroup->ubNumAdmins;
-			for( i = 0; i < gpAR->ubEnemies; i++ )
+	// travnik: в обычных (не городских) секторах отряды из соседних секторов не подтягиваются в бой
+	if ( EnemyReinforcementPolicy::IsSectorReinforcementAllowed( gpAR->ubSectorX, gpAR->ubSectorY, TRUE ) )
+	{
+		pGroup = gpGroupList;
+		while( pGroup )
+		{	// Don't process road block. It'll be processed as static
+			if( pGroup->ubGroupID &&	!pGroup->fPlayer && IsGroupInARightSectorToReinforce( pGroup, gpAR->ubSectorX, gpAR->ubSectorY ) )
 			{
-				if( !(gpEnemies[ i ].uiFlags & CELL_ASSIGNED) )
+				ubNumElitesInGroup = pGroup->pEnemyGroup->ubNumElites;
+				ubNumTroopsInGroup = pGroup->pEnemyGroup->ubNumTroops;
+				ubNumAdminsInGroup = pGroup->pEnemyGroup->ubNumAdmins;
+				for( i = 0; i < gpAR->ubEnemies; i++ )
 				{
-					// r7995
-					if (ubNumElites && ubNumElitesInGroup &&  gpEnemies[i].uiFlags & CELL_ELITE)
-					//if( ubNumElites && ubNumElitesInGroup )
+					if( !(gpEnemies[ i ].uiFlags & CELL_ASSIGNED) )
 					{
-						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
-						ubNumElites--;
-						ubNumElitesInGroup--;
-					}
-					else if (ubNumTroops && ubNumTroopsInGroup &&  gpEnemies[i].uiFlags & CELL_TROOP)
-					//else if( ubNumTroops && ubNumTroopsInGroup )
-					{
-						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
-						ubNumTroops--;
-						ubNumTroopsInGroup--;
-					}
-					else if (ubNumAdmins && ubNumAdminsInGroup &&  gpEnemies[i].uiFlags & CELL_ADMIN)
-					//else if( ubNumAdmins && ubNumAdminsInGroup )
-					{
-						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
-						ubNumAdmins--;
-						ubNumAdminsInGroup--;
+						// r7995
+						if (ubNumElites && ubNumElitesInGroup &&  gpEnemies[i].uiFlags & CELL_ELITE)
+						{
+							gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
+							gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+							ubNumElites--;
+							ubNumElitesInGroup--;
+						}
+						else if (ubNumTroops && ubNumTroopsInGroup &&  gpEnemies[i].uiFlags & CELL_TROOP)
+						{
+							gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
+							gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+							ubNumTroops--;
+							ubNumTroopsInGroup--;
+						}
+						else if (ubNumAdmins && ubNumAdminsInGroup &&  gpEnemies[i].uiFlags & CELL_ADMIN)
+						{
+							gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
+							gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+							ubNumAdmins--;
+							ubNumAdminsInGroup--;
+						}
 					}
 				}
 			}
+			pGroup = pGroup->next;
 		}
-		pGroup = pGroup->next;
 	}
 
 
@@ -880,6 +883,10 @@ void AssociateEnemiesWithStrategicGroups()
 
 		sNextSectorX = SECTORX(pSectors[ubCurrSI]);
 		sNextSectorY = SECTORY(pSectors[ubCurrSI]);
+
+		// travnik: в обычных секторах не распределяем остаток по соседним секторам
+		if ( !EnemyReinforcementPolicy::IsSectorReinforcementAllowed( gpAR->ubSectorX, gpAR->ubSectorY, TRUE ) )
+			continue;
 
 		// sevenfm: no reinforcements from SAM, only reinforcements between town sectors with option ALLOW_REINFORCEMENTS_ONLY_IN_CITIES
 		if (!AllowReinforceSector(gWorldSectorX, gWorldSectorY, sNextSectorX, sNextSectorY))
@@ -3138,8 +3145,18 @@ void CalculateAutoResolveInfo()
 	if( gubEnemyEncounterCode != CREATURE_ATTACK_CODE )
 	{
 //		GetNumberOfEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY,
-		GetNumberOfEnemiesInFiveSectors( gpAR->ubSectorX, gpAR->ubSectorY,
+		// travnik: в обычных (не городских) секторах автоподкрепление из соседних секторов не учитывается —
+		// считаем только противников текущего сектора (иначе в авто-резолве появятся войска из соседей)
+		if ( EnemyReinforcementPolicy::IsSectorReinforcementAllowed( gpAR->ubSectorX, gpAR->ubSectorY, TRUE ) )
+		{
+			GetNumberOfEnemiesInFiveSectors( gpAR->ubSectorX, gpAR->ubSectorY,
 																&gpAR->ubAdmins, &gpAR->ubTroops, &gpAR->ubElites );
+		}
+		else
+		{
+			GetNumberOfEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY,
+																&gpAR->ubAdmins, &gpAR->ubTroops, &gpAR->ubElites );
+		}
 		gpAR->ubEnemies = (UINT8)min( gpAR->ubAdmins + gpAR->ubTroops + gpAR->ubElites, MAX_AR_TEAM_SIZE );
 	}
 	else

@@ -2545,7 +2545,18 @@ void InitiateGroupMovementToNextSector( GROUP *pGroup )
 	}
 
 	if( !dx && !dy ) //Can't move to position currently at!
-		AssertMsg( 0, String("Attempting to move to waypoint %d, %d that you are already at!", wp->x, wp->y ) );
+	{
+		// travnik: a group can end up with its next waypoint equal to the sector it already occupies
+		// (e.g. enemy-AI reassignment / patrol shuffling around the player's moving squad). Previously
+		// this hard-asserted and aborted the game. There is nothing to move to, so stop gracefully,
+		// mirroring the corrupted-waypoint handling just above. Logged via DebugMsg (not ScreenMsg)
+		// because this is a benign internal bookkeeping case, not something the player should see.
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Group %d is already at its next waypoint (%d, %d). Cancelling movement!", pGroup->ubGroupID, wp->x, wp->y ) );
+
+		RemovePGroupWaypoints( pGroup );
+
+		return;
+	}
 
 	//Clip dx/dy value so that the move is for only one sector.
 	if( dx >= 1 )

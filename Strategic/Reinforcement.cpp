@@ -29,6 +29,8 @@
 #include "connect.h"
 #include "Reinforcement.h"
 #include "MilitiaSquads.h"
+// travnik: ограничение автоподкрепления противника (только города / вызов радиста / не в засаде)
+#include "Feature/EnemyReinforcementPolicy/EnemyReinforcementPolicy.h"
 
 UINT8 gubReinforcementMinEnemyStaticGroupSize = 12;
 
@@ -275,6 +277,11 @@ UINT8 DoReinforcementAsPendingEnemy( INT16 sMapX, INT16 sMapY )
 	INT16 sMapNextX, sMapNextY;
 	
 	if( !gGameExternalOptions.gfAllowReinforcements )
+		return 255;
+
+	// travnik: в обычных (не городских) секторах подкрепление противника приходит только
+	// по вызову радиста; во время засады автоподкрепление не приходит вообще
+	if ( !EnemyReinforcementPolicy::IsSectorReinforcementAllowed( sMapX, sMapY, FALSE ) )
 		return 255;
 
 	if ( ( GetTownIdForSector( sMapX, sMapY ) == OMERTA )&&( gGameOptions.ubDifficultyLevel != DIF_LEVEL_INSANE ) ) //Madd: skip Omerta //Lal: but not on insane ;-)

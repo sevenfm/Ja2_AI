@@ -1851,6 +1851,8 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.gfAllowReinforcements				= iniReader.ReadBoolean("Strategic Gameplay Settings","ALLOW_REINFORCEMENTS",FALSE);
 	// Allow reinforcements only between City sectors?
 	gGameExternalOptions.gfAllowReinforcementsOnlyInCity	= iniReader.ReadBoolean("Strategic Gameplay Settings","ALLOW_REINFORCEMENTS_ONLY_IN_CITIES",FALSE);
+	// travnik: restrict enemy auto-reinforcements from adjacent sectors to cities / radio-operator call only
+	gGameExternalOptions.fRestrictEnemyReinforcementToCities	= iniReader.ReadBoolean("Strategic Gameplay Settings","RESTRICT_ENEMY_REINFORCEMENT_TO_CITIES",TRUE);
 
 	// Kaiden: Vehicle Inventory change - Added INI file Option VEHICLE_INVENTORY
 	gGameExternalOptions.fVehicleInventory					= iniReader.ReadBoolean("Strategic Gameplay Settings", "VEHICLE_INVENTORY", TRUE);

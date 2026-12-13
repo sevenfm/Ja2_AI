@@ -57,6 +57,7 @@
     <ClInclude Include="Quests.h" />
     <ClInclude Include="QuestText.h" />
     <ClInclude Include="Reinforcement.h" />
+    <ClInclude Include="..\Feature\EnemyReinforcementPolicy\EnemyReinforcementPolicy.h" />
     <ClInclude Include="Scheduling.h" />
     <ClInclude Include="Strategic AI.h" />
     <ClInclude Include="Strategic All.h" />
@@ -112,6 +113,7 @@
     <ClCompile Include="Quests.cpp" />
     <ClCompile Include="QuestText.cpp" />
     <ClCompile Include="Reinforcement.cpp" />
+    <ClCompile Include="..\Feature\EnemyReinforcementPolicy\EnemyReinforcementPolicy.cpp" />
     <ClCompile Include="Scheduling.cpp" />
     <ClCompile Include="Strategic AI.cpp" />
     <ClCompile Include="Strategic Event Handler.cpp" />
