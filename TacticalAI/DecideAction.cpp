@@ -10510,7 +10510,8 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 	// Black cover advance
 	if( SoldierAI(pSoldier) &&
 		gfTurnBasedAI &&
-		!pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
+		// Gemini: fix stray '!' typo so start-of-turn Black cover advance is reachable
+		pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
 		pSoldier->bInitialActionPoints > APBPConstants[AP_MINIMUM] &&
 		!gfHiddenInterrupt &&
 		!gTacticalStatus.fInterruptOccurred &&

@@ -4075,7 +4075,7 @@ void HandlePlayerTeamMemberDeath( SOLDIERTYPE *pSoldier )
 void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
 {
     SOLDIERTYPE *pKiller = NULL;
-    BOOLEAN bVisible;
+    INT8 bVisible; // Gemini: use INT8 (not unsigned BOOLEAN) so bVisible != -1 works when unseen
 
     pSoldierOld->flags.uiStatusFlags |= SOLDIER_DEAD;
     bVisible = pSoldierOld->bVisible;
