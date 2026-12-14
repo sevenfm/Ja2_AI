@@ -85,7 +85,6 @@
 #include "ub_config.h"
 #endif
 
-#include "connect.h"
 //const UINT32 INTERFACE_START_X			= 0;
 //const UINT32 INTERFACE_START_Y			= ( SCREEN_HEIGHT - INTERFACE_HEIGHT );
 //const UINT32 INV_INTERFACE_START_Y		= ( SCREEN_HEIGHT - INV_INTERFACE_HEIGHT );
@@ -5682,8 +5681,6 @@ void HandleTopMessages( )
 			if ( TIMECOUNTERDONE( giTimerTeamTurnUpdate, PLAYER_TEAM_TIMER_SEC_PER_TICKS ) )
 			{
 				RESETTIMECOUNTER( giTimerTeamTurnUpdate, PLAYER_TEAM_TIMER_SEC_PER_TICKS );
-				if(!is_networked)//hayden - stop clients from updating enemy progress bar...  //could have another param in here when get coop going
-				{
 				// Update counter....
 				if ( gTacticalStatus.usTactialTurnLimitCounter < gTacticalStatus.usTactialTurnLimitMax )
 				{
@@ -5694,8 +5691,6 @@ void HandleTopMessages( )
 				if ( gTacticalStatus.usTactialTurnLimitCounter >= ( ( gubProgCurEnemy	) * PLAYER_TEAM_TIMER_TICKS_PER_ENEMY ) )
 				{
 					gTacticalStatus.usTactialTurnLimitCounter = ( ( gubProgCurEnemy ) * PLAYER_TEAM_TIMER_TICKS_PER_ENEMY );
-				}
-				
 				}
 
 				CreateTopMessage( gTopMessage.uiSurface, gTacticalStatus.ubTopMessageType, gTacticalStatus.zTopMessageString );
@@ -5954,9 +5949,6 @@ void InitPlayerUIBar( BOOLEAN fInterrupt )
 		return;
 	}
 
-	if (is_networked)
-		gTacticalStatus.usTactialTurnLimitMax = 0;//hayden , cheap hack, always calc time...
-	
 	// OK, calculate time....
 	if ( !fInterrupt || gTacticalStatus.usTactialTurnLimitMax == 0 )
 	{

@@ -49,7 +49,6 @@
 	#include "Explosion Control.h"		// added by Flugente
 #endif
 
-#include "connect.h"
 #include "Text.h"
 
 #ifdef JA2UB

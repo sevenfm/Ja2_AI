@@ -113,7 +113,6 @@
 #include "Ja25 Strategic Ai.h"
 #endif
 
-#include "fresh_header.h"
 
 #include "Dialogue Control.h"
 
@@ -132,7 +131,6 @@
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
-#include "connect.h"
 
 
 // check if Soldier can use the spell skillwise, with fAPCheck = TRUE also check current APs

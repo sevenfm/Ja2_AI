@@ -57,11 +57,9 @@
 // HEADROCK HAM 3.2: Gamesettings.h for external modifications to team turns.
 #include "GameSettings.h"
 #include "Reinforcement.h"
-#include "fresh_header.h"
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
-#include "connect.h"
 
 extern INT8 STRAIGHT;
 //extern UINT8 gubSpeedUpAnimationFactor;
@@ -352,9 +350,6 @@ void StartPlayerTeamTurn( BOOLEAN fDoBattleSnd, BOOLEAN fEnteringCombatMode )
 	}
 	// Signal UI done enemy's turn
 	guiPendingOverrideEvent = LU_ENDUILOCK;
-	
-	if (is_networked)
-		guiPendingOverrideEvent = LA_ENDUIOUTURNLOCK;
 
 	// ATE: Reset killed on attack variable.. this is because sometimes timing is such
 	/// that a baddie can die and still maintain it's attacker ID
@@ -375,14 +370,7 @@ void FreezeInterfaceForEnemyTurn( void )
 	ErasePath( TRUE );
 
 	// Setup locked UI
-	if(is_client)
-	{
-		guiPendingOverrideEvent = LA_BEGINUIOURTURNLOCK;
-	}
-	else 
-	{
-		guiPendingOverrideEvent = LU_BEGINUILOCK;
-	}
+	guiPendingOverrideEvent = LU_BEGINUILOCK;
 
 	// Remove any UI messages!
 	if ( giUIMessageOverlay != -1 )
@@ -405,11 +393,6 @@ void EndTurn(UINT8 ubNextTeam)
 
 	if (INTERRUPT_QUEUED)
 	{
-		if (is_networked)
-		{
-			end_interrupt(FALSE);//this tells other client to go on from where he was
-			ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Player ended interrupt.");
-		}
 		EndInterrupt(FALSE);
 	}
 	else
@@ -436,7 +419,7 @@ void EndTurn(UINT8 ubNextTeam)
 
 		gTacticalStatus.ubInterruptPending = DISABLED_INTERRUPT;
 
-		if (is_server || !is_client) BeginTeamTurn(gTacticalStatus.ubCurrentTeam);
+		BeginTeamTurn(gTacticalStatus.ubCurrentTeam);
 
 		BetweenTurnsVisibilityAdjustments();
 	}
@@ -452,11 +435,6 @@ void EndAITurn( void )
 	EndDeadlockMsg( );
 	if (INTERRUPT_QUEUED)
 	{
-			if(is_networked)
-			{
-				end_interrupt( FALSE );//this tells other client to go on from where he was
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"AI ended interrupt." );
-			}
 		EndInterrupt( FALSE );
 	}
 	else
@@ -607,19 +585,11 @@ void BeginTeamTurn( UINT8 ubTeam )
 	// disable for our turn and enable for other teams
 	if ( gGameSettings.fOptions[TOPTION_AUTO_FAST_FORWARD_MODE] )
 	{
-		if (is_networked)
-		{
-			// Only allow fast forward mode on enemy team!
-			SetFastForwardMode( (ubTeam == ENEMY_TEAM) );
-		}
-		else
-		{
-			// Allow fast forward mode on all teams except our team!
-			SetFastForwardMode( (ubTeam != OUR_TEAM) );
-		}		
+		// Allow fast forward mode on all teams except our team!
+		SetFastForwardMode( (ubTeam != OUR_TEAM) );
 	}
 
-	if (!is_networked && ubTeam != OUR_TEAM)
+	if (ubTeam != OUR_TEAM)
 	{
 		SetClockSpeedPercent(gGameExternalOptions.fEnemyClockSpeedPercent);		// sevenfm: set clock speed for enemy turn
 	}
@@ -634,11 +604,6 @@ void BeginTeamTurn( UINT8 ubTeam )
 				ubTeam = gbPlayerNum;
 				gTacticalStatus.ubCurrentTeam = gbPlayerNum;
 				EndTurnEvents();
-				if(is_server)
-				{
-					numreadyteams =0;//beginning round 
-					memset( &readyteamreg , 0 , sizeof (int) * 10);
-				}
 			}
 			else
 			{
@@ -646,15 +611,6 @@ void BeginTeamTurn( UINT8 ubTeam )
 			}
 		}
 		else if (!(gTacticalStatus.Team[ ubTeam ].bTeamActive))
-		{
-			// inactive team, skip to the next one
-			ubTeam++;
-			gTacticalStatus.ubCurrentTeam++;
-			// skip back to the top, as we are processing another team now.
-			continue;
-		}
-
-		if ((!(gTacticalStatus.Team[ ubTeam ].bTeamActive))&& is_networked)
 		{
 			// inactive team, skip to the next one
 			ubTeam++;
@@ -699,37 +655,11 @@ void BeginTeamTurn( UINT8 ubTeam )
 			{
 				DebugAI(String("BeginTeamTurn: StartPlayerTeamTurn"));
 				StartPlayerTeamTurn( TRUE, FALSE );
-
-				if(is_server) 
-				{
-					numreadyteams =0;//beginning round 
-					memset( &readyteamreg , 0 , sizeof (int) * 10);
-					send_EndTurn(netbTeam);
-				}
 			}
-			break;
-		}
-		else if (ubTeam > 4 || (is_client && !is_server )) //hayden
-		{
-			InitEnemyUIBar( 0, 0 );
-			fInterfacePanelDirty = DIRTYLEVEL2;
-			AddTopMessage( COMPUTER_TURN_MESSAGE, TeamTurnString[ ubTeam ] );
-			/*if(is_server && !net_turn) send_EndTurn(ubTeam);
-			if(net_turn == true) net_turn = false;*/
-			gTacticalStatus.ubCurrentTeam = ubTeam;
-			if(is_server) send_EndTurn(ubTeam);
-			//return;
 			break;
 		}
 		else
 		{
-#ifdef NETWORKED
-			// Only the host should do this
-			if(!gfAmIHost)
-				break;
-#endif
-				if( is_client && !is_server ) //hayden //disable independant client AI
-					break;
 
 			// Set First enemy merc to AI control	
 			if ( BuildAIListForTeam( ubTeam ) )
@@ -746,10 +676,6 @@ void BeginTeamTurn( UINT8 ubTeam )
 						AddTopMessage( COMPUTER_TURN_MESSAGE, TeamTurnString[ ubTeam ] );
 
 					StartNPCAI( MercPtrs[ ubID ] );
-					/*if(is_server && !net_turn) send_EndTurn(ubTeam);
-					if(net_turn == true) net_turn = false;*/
-					if(is_server) send_EndTurn(ubTeam);
-					
 					return;
 				}
 			}
@@ -780,14 +706,7 @@ void DisplayHiddenInterrupt( SOLDIERTYPE * pSoldier )
 		SlideTo( NOWHERE, pSoldier->ubID, NOBODY ,SETLOCATOR);
 	}
 
-		if(is_client)
-	{
-		guiPendingOverrideEvent = LA_BEGINUIOURTURNLOCK;
-	}
-	else 
-	{
-		guiPendingOverrideEvent = LU_BEGINUILOCK;
-	}
+	guiPendingOverrideEvent = LU_BEGINUILOCK;
 
 	// Dirty panel interface!
 	fInterfacePanelDirty = DIRTYLEVEL2;
@@ -1067,10 +986,6 @@ void StartInterrupt( void )
 
 			// Signal UI done enemy's turn
 			guiPendingOverrideEvent = LU_ENDUILOCK;
-			
-			if (is_networked)
-				guiPendingOverrideEvent = LA_ENDUIOUTURNLOCK;
-			
 			HandleTacticalUI( );
 
 			InitPlayerUIBar( TRUE );
@@ -1156,7 +1071,7 @@ void StartInterrupt( void )
 			if( pTempSoldier != NULL )
 			{
 				// SANDRO - we don't use the "hidden interrupt" feature with IIS
-				if ( !is_networked && pTempSoldier->bTeam != OUR_TEAM && !gGameOptions.fImprovedInterruptSystem )
+				if ( pTempSoldier->bTeam != OUR_TEAM && !gGameOptions.fImprovedInterruptSystem )
 				{
 					// we're being interrupted by the computer!
 					// we delay displaying any interrupt message until the computer does something...
@@ -1165,13 +1080,6 @@ void StartInterrupt( void )
 				}
 				// otherwise it's the AI interrupting another AI team
 				gTacticalStatus.ubCurrentTeam	= pTempSoldier->bTeam;
-
-#ifdef JA2BETAVERSION
-				if (is_networked)
-				{
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_TESTVERSION, L"Interrupt ( could be hidden )" );
-				}
-#endif
 
 				// sevenfm: don't show hidden interrupt
 				if( !gfHiddenInterrupt )
@@ -1260,58 +1168,7 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 		gfHiddenInterrupt = FALSE;
 
 		// resume interrupted interrupt
-		//hayden
-		if (!is_networked) 
-		{
-			StartInterrupt();
-		} 
-				else 
-		{
-			UINT8						nubFirstInterrupter;
-			INT8						nbTeam;
-			SOLDIERTYPE *				npSoldier;
-					
-			nubFirstInterrupter = LATEST_INTERRUPT_GUY;
-			npSoldier = MercPtrs[nubFirstInterrupter];
-			nbTeam = npSoldier->bTeam;
-				
-			//pSoldier is interrupted //but its not available //needs calculating
-			//npSoldier,nbTeam is interruptor
-			//hayden
-
-#ifdef BETAVERSION
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"unchecked interrupt call area:(resume interrupted interrupt)...");
-#endif
-		
-			if ((nbTeam > 0) && (nbTeam <6 ) && is_server) // AI interrupt resume and im server
-			{
-				send_interrupt( npSoldier );
-				StartInterrupt();
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Continuing interrupt with %s and AI", TeamNameStrings[npSoldier->bTeam]);//tried to use pSoldier, but its not available. find another way to get correct team
-
-			}
-			else if(is_server && gTacticalStatus.ubCurrentTeam == 1)// resume AI interrupted and im server
-			{
-				//hayden
-				send_interrupt( npSoldier );
-
-				if(nbTeam !=0)
-					intAI(npSoldier);						
-				else 
-					StartInterrupt();					
-				
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Continuing interrupt of AI by %s", TeamNameStrings[npSoldier->bTeam]);
-
-			}
-			else if(gTacticalStatus.ubCurrentTeam == 0)//its our turn//else// pure client awarding interrupt resume //its our turn
-			{
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Continuing interrupt with %s", TeamNameStrings[npSoldier->bTeam]);//this can be simplified if above comment is implemented
-				//ClearIntList();
-				//hayden//may need more work.
-				StartInterrupt();
-				send_interrupt( npSoldier ); //
-			}
-		}
+		StartInterrupt();
 	}
 	else
 	{
@@ -1414,10 +1271,6 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 				// both hidden interrupts as well - NOT good because
 				// hidden interrupts should leave it locked if it was already...
 				guiPendingOverrideEvent = LU_ENDUILOCK;
-				
-				if (is_networked)
-					guiPendingOverrideEvent = LA_ENDUIOUTURNLOCK;
-				
 				HandleTacticalUI( );
 
 				if ( gusSelectedSoldier != NOBODY )
@@ -1445,7 +1298,7 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 			}
 
 		}
-		else if (!is_networked || (pSoldier->bTeam < 6))//hayden : is Ai or LAN ?
+		else
 		{
 			// this could be set to true for AI-vs-AI interrupts
 			gfHiddenInterrupt = FALSE;
@@ -1510,14 +1363,7 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 				}
 
 				// Signal UI done enemy's turn
-				if(is_client)
-				{
-					guiPendingOverrideEvent = LA_BEGINUIOURTURNLOCK;
-				}
-				else 
-				{
-					guiPendingOverrideEvent = LU_BEGINUILOCK;
-				}
+				guiPendingOverrideEvent = LU_BEGINUILOCK;
 
 				ClearIntList();
 			}
@@ -1534,38 +1380,12 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 				}
 
 				// Signal UI done enemy's turn
-					if(is_client)
-					{
-						guiPendingOverrideEvent = LA_BEGINUIOURTURNLOCK;
-					}
-					else 
-					{
-						guiPendingOverrideEvent = LU_BEGINUILOCK;
-					}
+				guiPendingOverrideEvent = LU_BEGINUILOCK;
 
 				// must clear int list before ending turn
 				ClearIntList();
 				EndAITurn();
 			}
-		}
-
-		else if (is_networked) //its going to another Lan client..//hayden
-		{
-	
-			gTacticalStatus.ubCurrentTeam = pSoldier->bTeam;
-			AddTopMessage( COMPUTER_TURN_MESSAGE, TeamTurnString[ gTacticalStatus.ubCurrentTeam ] );
-			if(is_client)
-			{
-				guiPendingOverrideEvent = LA_BEGINUIOURTURNLOCK;
-			}
-			else 
-			{
-				guiPendingOverrideEvent = LU_BEGINUILOCK;
-			}
-
-			// must clear int list before ending turn
-			ClearIntList();
-
 		}
 		// Reset our interface!
 		fInterfacePanelDirty = DIRTYLEVEL2;
@@ -1574,18 +1394,10 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 
 	if ( gGameSettings.fOptions[TOPTION_AUTO_FAST_FORWARD_MODE] )
 	{
-		if (is_networked)
-		{
-			// Only allow fast forward mode on enemy team!
-			SetFastForwardMode( (gTacticalStatus.ubCurrentTeam == ENEMY_TEAM) );
-		}
-		else
-		{
-			// Allow fast forward mode on all teams except our team!
-			SetFastForwardMode( (gTacticalStatus.ubCurrentTeam != OUR_TEAM) );
-		}	
+		// Allow fast forward mode on all teams except our team!
+		SetFastForwardMode( (gTacticalStatus.ubCurrentTeam != OUR_TEAM) );
 	}
-	if( !is_networked && gTacticalStatus.ubCurrentTeam != OUR_TEAM )
+	if( gTacticalStatus.ubCurrentTeam != OUR_TEAM )
 		SetClockSpeedPercent(gGameExternalOptions.fEnemyClockSpeedPercent);	// sevenfm: set clock speed for enemy turn
 }
 
@@ -1731,16 +1543,9 @@ BOOLEAN StandardInterruptConditionsMet( SOLDIERTYPE * pSoldier, UINT8 ubOpponent
 			}
 			else
 			{
-				if (!is_networked) {
-					if ( !(pOpponent->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL) && (pSoldier->bSide != pOpponent->bSide))
-					{
-						return FALSE;
-					}
-				} else {
-					if ( !(is_client || (pOpponent->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL)) && (pSoldier->bSide != pOpponent->bSide))
-					{
-						return FALSE;
-					}
+				if ( !(pOpponent->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL) && (pSoldier->bSide != pOpponent->bSide))
+				{
+					return FALSE;
 				}
 
 			}
@@ -2517,73 +2322,7 @@ void DoneAddingToIntList( SOLDIERTYPE * pSoldier, BOOLEAN fChange, UINT8 ubInter
 		}
 		else
 		{
-			if (!is_networked) 
-			{
-				StartInterrupt();
-			} 
-						else 
-			{
-				UINT8						nubFirstInterrupter;
-				INT8						nbTeam;
-				SOLDIERTYPE *				npSoldier;
-						
-				nubFirstInterrupter = LATEST_INTERRUPT_GUY;
-				npSoldier = MercPtrs[nubFirstInterrupter];
-				nbTeam = npSoldier->bTeam;
-
-				//pSoldier is interrupted
-				//npSoldier is interruptor
-				//hayden
-
-				// INTERRUPT is calculated on the server
-				if ((nbTeam > 0) && (nbTeam <6 ) && is_server) //is for AI and are server
-				{
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"%s is interrupt by AI", TeamNameStrings[pSoldier->bTeam]);
-					
-					// Only display the top message if we (the server) got interrupted
-					if (pSoldier->bTeam == 0)
-						AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, TeamTurnString[ nbTeam ] );
-
-					send_interrupt( npSoldier );
-					StartInterrupt();
-
-				}
-				// INTERRUPT is calculated on the server
-				else if(is_server && gTacticalStatus.ubCurrentTeam == 1)//  against ai and are server
-				{
-					//hayden
-					send_interrupt( npSoldier ); //
-					if(nbTeam !=0)
-						intAI(npSoldier);						
-					else 
-						StartInterrupt();//
-					
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"AI is interrupted by %s", TeamNameStrings[npSoldier->bTeam]);
-				}
-				// INTERRUPT is calculated on the pure client
-				else if(gTacticalStatus.ubCurrentTeam == 0)//its our turn (we are moving)
-				{																	
-
-					send_interrupt( npSoldier );
-
-
-					SOLDIERTYPE* pMerc = MercPtrs[ gusSelectedSoldier ];
-					//AdjustNoAPToFinishMove( pMerc, TRUE );	
-					pMerc->HaultSoldierFromSighting(TRUE);
-					//pMerc->fTurningFromPronePosition = FALSE;// hmmm ??
-					FreezeInterfaceForEnemyTurn();
-					InitEnemyUIBar( 0, 0 );
-					fInterfacePanelDirty = DIRTYLEVEL2;
-					AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, TeamTurnString[ nbTeam ] );
-					gTacticalStatus.fInterruptOccurred = TRUE;
-
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"You have interrupted %s", TeamNameStrings[npSoldier->bTeam]);
-				}
-				else
-				{
-					ClearIntList();//no interrupt to be awarded, clear generated list.
-				}
-			}
+			StartInterrupt();
 		}
 	}
 }

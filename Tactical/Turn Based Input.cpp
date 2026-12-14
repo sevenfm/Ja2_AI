@@ -110,8 +110,6 @@
 #endif
 
 #include "Quest Debug System.h"
-#include "connect.h"
-#include "fresh_header.h"
 
 #include "IMP Skill Trait.h"			// added by Flugente
 #include "SkillMenu.h"					// added by Flugente
@@ -1863,9 +1861,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 		}
 		*/
 
-		if (!is_networked)
-		{
-			// Allow to load everywhere
+		// Allow to load everywhere
 			if ((InputEvent.usEvent == KEY_DOWN )&& ( InputEvent.usParam == 'l') )
 			{
 				if( InputEvent.usKeyState & ALT_DOWN )
@@ -1910,89 +1906,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 						LeaveTacticalScreen( SAVE_LOAD_SCREEN );
 					}
 				}
-			}						
-		}
-
-		if (is_networked)
-		{
-			// WANNE: Disabled the quick saving in a multiplayer game, because if you quit out of the save dialog,
-			// you can move your merc even if it is not your turn.
-			/*
-			if ((InputEvent.usEvent == KEY_DOWN )&& ( InputEvent.usParam == 's') )//allow saving 'always'//hayden
-			{
-				if( InputEvent.usKeyState & ALT_DOWN )
-				{
-					if( !fDisableMapInterfaceDueToBattle && !( gTacticalStatus.uiFlags & ENGAGED_IN_CONV ) )
-					{
-						//if the game CAN be saved
-						if( CanGameBeSaved() )
-						{
-							guiPreviousOptionScreen = GAME_SCREEN;
-							//guiPreviousOptionScreen = guiCurrentScreen;
-							DoQuickSave();
-						}
-						else
-						{
-							//Display a message saying the player cant save now
-							DoMessageBox( MSG_BOX_BASIC_STYLE, zNewTacticalMessages[ TCTL_MSG__IRON_MAN_CANT_SAVE_NOW ], GAME_SCREEN, MSG_BOX_FLAG_OK, NULL, NULL );
-						}
-					}
-				}
-				else if( InputEvent.usKeyState & CTRL_DOWN )
-				{
-					if( !fDisableMapInterfaceDueToBattle && !( gTacticalStatus.uiFlags & ENGAGED_IN_CONV ) )
-					{
-						//if the game CAN be saved
-						if( CanGameBeSaved() )
-						{
-							gfSaveGame = TRUE;
-							gfCameDirectlyFromGame = TRUE;
-
-							guiPreviousOptionScreen = GAME_SCREEN;
-							LeaveTacticalScreen( SAVE_LOAD_SCREEN );
-						}
-						else
-						{
-							//Display a message saying the player cant save now
-							DoMessageBox( MSG_BOX_BASIC_STYLE, zNewTacticalMessages[ TCTL_MSG__IRON_MAN_CANT_SAVE_NOW ], GAME_SCREEN, MSG_BOX_FLAG_OK, NULL, NULL);
-						}
-					}
-				}
 			}
-			*/
-		
-			if ((InputEvent.usEvent == KEY_DOWN )&& ( InputEvent.usParam == 'e') )
-			{
-				if( InputEvent.usKeyState & ALT_DOWN )
-				{
-					if ( !( gTacticalStatus.uiFlags & ENGAGED_IN_CONV ) )
-					{
-						overide_turn();
-					}
-				}			
-			}
-
-			if ((InputEvent.usEvent == KEY_DOWN )&& ( InputEvent.usParam == 'k') )
-			{
-				if( InputEvent.usKeyState & ALT_DOWN )
-				{
-					if ( !( gTacticalStatus.uiFlags & ENGAGED_IN_CONV ) )
-					{
-						kick_player();
-					}
-				}
-			}
-
-			// OJW - 090209 - ingame chat
-			if (InputEvent.usEvent == KEY_UP && InputEvent.usParam == 'y')
-			{
-				if( !(InputEvent.usKeyState & ALT_DOWN) && !(InputEvent.usKeyState & CTRL_DOWN))
-				{
-					OpenChatMsgBox();
-					continue;
-				}
-			}
-		} // end is_networked
 
 
 		// Break of out IN CONV...
@@ -3190,9 +3104,6 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 				else
 				{
 					ChangeCurrentSquad( 4 );
-					
-					if (is_networked)
-						grid_display();//hayden
 				}
 				break;
 
@@ -4589,7 +4500,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 					if ( fAlt )
 						RemoveCharacterFromSquads(MercPtrs[gusSelectedSoldier]);
 
-					else if( !fDisableMapInterfaceDueToBattle && !( gTacticalStatus.uiFlags & ENGAGED_IN_CONV ) && !is_networked)
+					else if( !fDisableMapInterfaceDueToBattle && !( gTacticalStatus.uiFlags & ENGAGED_IN_CONV ))
 					{
 						// WANNE: Do not allow saving via the save screen when it is not our turn,
 						// because there is an explit when you close the save window without saving, you can move your merc even it is not your turn
@@ -4618,7 +4529,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 				else
 					if( fAlt )
 					{
-						if( !fDisableMapInterfaceDueToBattle && !( gTacticalStatus.uiFlags & ENGAGED_IN_CONV )&& !is_networked )
+						if( !fDisableMapInterfaceDueToBattle && !( gTacticalStatus.uiFlags & ENGAGED_IN_CONV ) )
 						{
 							//if the game CAN be saved
 							if( CanGameBeSaved() )
@@ -4650,7 +4561,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 						TeleportSelectedSoldier();
 					}
 				}
-				else if( fCtrl && !is_networked)// ary-05/05/2009 : add forced turn mode
+				else if( fCtrl )// ary-05/05/2009 : add forced turn mode
 				{
 					ToggleTurnMode();
 				}

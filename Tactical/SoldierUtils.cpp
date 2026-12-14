@@ -112,7 +112,6 @@
 #include "Ja25 Strategic Ai.h"
 #endif
 
-#include "fresh_header.h"
 
 #include "Dialogue Control.h"
 
@@ -132,7 +131,6 @@
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
-#include "connect.h"
 
 BOOLEAN SOLDIERTYPE::HasItem(UINT16 usItem)
 {

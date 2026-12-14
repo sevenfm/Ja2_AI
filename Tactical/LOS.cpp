@@ -1,4 +1,3 @@
-#include "connect.h"
 #ifdef PRECOMPILEDHEADERS
 #include "Tactical All.h"
 #else
@@ -44,7 +43,6 @@
 #include "items.h"
 #include "Item Types.h"
 #endif
-#include "fresh_header.h"
 #include "WorldDat.h"
 // HEADROCK HAM 3.6: This must be included, for testing whether Bloodcats and Enemies can see one another.
 #include "Campaign Types.h"
@@ -3359,23 +3357,7 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 	}
 
 	// handle hit! Handle damage before deleting the bullet though
-	//hayden
-	if (SWeaponHit.ubAttackerID < 20 || (is_server && SWeaponHit.ubAttackerID < 120) || !is_client) // 124 last possible ai 
-	{
-		if (is_client)
-			SWeaponHit.sDamage = (INT16)(SWeaponHit.sDamage * cDamageMultiplier); // adjust damage from external variable //hayden
-
-		WeaponHit(SWeaponHit.usSoldierID, SWeaponHit.usWeaponIndex, SWeaponHit.sDamage, SWeaponHit.sBreathLoss, SWeaponHit.usDirection, SWeaponHit.sXPos, SWeaponHit.sYPos, SWeaponHit.sZPos, SWeaponHit.sRange, SWeaponHit.ubAttackerID, SWeaponHit.fHit, SWeaponHit.ubSpecial, SWeaponHit.ubLocation);
-
-
-		if (is_server || (is_client && SWeaponHit.ubAttackerID < 20))
-		{
-			SWeaponHit.fStopped = fStopped;
-			SWeaponHit.iBullet = pBullet->iBullet;
-
-			send_hit(&SWeaponHit);
-		}
-	}
+	WeaponHit(SWeaponHit.usSoldierID, SWeaponHit.usWeaponIndex, SWeaponHit.sDamage, SWeaponHit.sBreathLoss, SWeaponHit.usDirection, SWeaponHit.sXPos, SWeaponHit.sYPos, SWeaponHit.sZPos, SWeaponHit.sRange, SWeaponHit.ubAttackerID, SWeaponHit.fHit, SWeaponHit.ubSpecial, SWeaponHit.ubLocation);
 
 	if (pTarget)
 	{
@@ -3625,48 +3607,17 @@ void BulletHitStructure( BULLET * pBullet, UINT16 usStructureID, INT32 iImpact, 
 	SStructureHit.usStructureID = usStructureID;
 	SStructureHit.iImpact		= iImpact;
 	SStructureHit.iBullet		= pBullet->iBullet;
-	
-	if (is_networked)
-		SStructureHit.fStopped = fStopped;
-
-	//hayden
-	if(is_client)
-		send_hitstruct(&SStructureHit);
 
 	StructureHit( SStructureHit.iBullet, SStructureHit.usWeaponIndex, SStructureHit.bWeaponStatus, SStructureHit.ubAttackerID, SStructureHit.sXPos, SStructureHit.sYPos, SStructureHit.sZPos, SStructureHit.usStructureID, SStructureHit.iImpact, fStopped );
 }
 
 void BulletHitWindow( BULLET *pBullet, INT32 sGridNo, UINT16 usStructureID, BOOLEAN fBlowWindowSouth )
 {
-	if (is_networked)
-	{
-		EV_S_WINDOWHIT	SWindowHit;
-		SWindowHit.sGridNo = sGridNo;
-		SWindowHit.usStructureID = usStructureID;
-		SWindowHit.fBlowWindowSouth = fBlowWindowSouth;
-		SWindowHit.fLargeForce = FALSE;
-		SWindowHit.iBullet = pBullet->iBullet;
-		SWindowHit.ubAttackerID=pBullet->pFirer->ubID;
-		//hayden
-		if(is_client)
-			send_hitwindow(&SWindowHit);
-	}
-
 	WindowHit( sGridNo, usStructureID, fBlowWindowSouth, FALSE );
 }
 
 void BulletMissed( BULLET *pBullet, SOLDIERTYPE * pFirer )
 {
-	if (is_networked)
-	{
-		EV_S_MISS SMiss;
-		SMiss.iBullet=pBullet->iBullet;
-		SMiss.ubAttackerID=pFirer->ubID;
-		//hayden
-		if(is_client)
-			send_miss(&SMiss);
-	}
-
 	ShotMiss(  pBullet->ubFirerID, pBullet->iBullet );
 }
 
@@ -5632,8 +5583,6 @@ INT8 FireBulletGivenTargetNCTH( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, 
 			//				// this is an error!!
 			//				ubLoop = ubLoop;
 			//			}
-			//hayden
-			if(is_client)send_bullet( pBullet, usHandItem );
 			FireBullet( pFirer->ubID, pBullet, FALSE );
 		}
 	}
@@ -6077,10 +6026,6 @@ INT8 FireBulletGivenTarget( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, FLOA
 		}
 		else
 		{
-			//hayden
-			if(is_client)
-				send_bullet( pBullet, usHandItem );
-
 			FireBullet( pFirer->ubID, pBullet, FALSE );
 		}
 	}
@@ -6241,7 +6186,6 @@ INT8 FireFragmentGivenTarget( UINT8 ubOwner, FLOAT dStartX, FLOAT dStartY, FLOAT
 	
 	pBullet->fTracer = false;
 
-	if(is_client)send_bullet( pBullet, usExplosiveItem );
 	FireBullet( ubOwner, pBullet, FALSE );
 
 	/////////////////////////////////////////////////////////////////////////////////////
@@ -6631,9 +6575,6 @@ INT8 FireBulletGivenTargetTrapOnly( SOLDIERTYPE* pThrower, OBJECTTYPE* pObj, INT
 		pBullet->bStartCubesAboveLevelZ = (INT8) CONVERT_HEIGHTUNITS_TO_INDEX( (INT32)dStartZ );
 		pBullet->bEndCubesAboveLevelZ = (INT8) CONVERT_HEIGHTUNITS_TO_INDEX( (INT32)dEndZ );
 
-		if(is_client)
-			send_bullet( pBullet, usItem );
-
 		FireBullet(pThrower ? pThrower->ubID : NOBODY, pBullet, FALSE);
 	}
 
@@ -6965,8 +6906,7 @@ void MoveBullet( INT32 iBullet )
 			// information in the structure
 			RemoveBullet( pBullet->iBullet );
 
-			if(ENABLE_COLLISION)
-					BulletMissed( pBullet, pBullet->pFirer );//only if local origin
+			BulletMissed( pBullet, pBullet->pFirer );
 			
 			return;
 		}
@@ -6988,8 +6928,7 @@ void MoveBullet( INT32 iBullet )
 			// information in the structure
 			RemoveBullet(pBullet->iBullet);
 
-			if (ENABLE_COLLISION)
-				BulletMissed(pBullet, pBullet->pFirer);//only if local origin
+			BulletMissed(pBullet, pBullet->pFirer);
 
 			return;
 		}
@@ -7033,9 +6972,6 @@ void MoveBullet( INT32 iBullet )
 		}
 
 		//check for structures at target, and calc chance to hit
-		//hayden, disable any structure t avoid collision
-		if(ENABLE_COLLISION)
-		{
 		while( pStructure )
 		{
 			if (pStructure->fFlags & ALWAYS_CONSIDER_HIT)
@@ -7246,8 +7182,6 @@ void MoveBullet( INT32 iBullet )
 			}
 			pStructure = pStructure->pNext;
 		}
-
-		}
 		// check to see if any soldiers are nearby; those soldiers
 		// have their near-miss value incremented
 		// sevenfm: removed check since ubAdjacentSoldierCnt seems to not work correctly
@@ -7322,16 +7256,12 @@ void MoveBullet( INT32 iBullet )
 
 			// check for collision with the ground
 			iCurrAboveLevelZ = FIXEDPT_TO_INT32( pBullet->qCurrZ - qLandHeight );
-//hayden	not hit	ground
-			if(ENABLE_COLLISION)	
+			if (iCurrAboveLevelZ < 0)
 			{
-				if (iCurrAboveLevelZ < 0)
-				{
-					// ground is in the way!
-					StopBullet( pBullet->iBullet );
-					BulletHitStructure( pBullet, INVALID_STRUCTURE_ID, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
-					return;
-				}
+				// ground is in the way!
+				StopBullet( pBullet->iBullet );
+				BulletHitStructure( pBullet, INVALID_STRUCTURE_ID, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
+				return;
 			}
 			// check for the existence of structures
 			if (iNumLocalStructures == 0 && !pRoofStructure)
@@ -7380,23 +7310,19 @@ void MoveBullet( INT32 iBullet )
 
 				// special coding (compared with other versions above) to deal with
 				// bullets hitting the ground
-//hayden, stop hit ground
-				if(ENABLE_COLLISION)
+				if (pBullet->qCurrZ + pBullet->qIncrZ * iStepsToTravel < qLandHeight)
 				{
-					if (pBullet->qCurrZ + pBullet->qIncrZ * iStepsToTravel < qLandHeight)
-					{
-						// WANNE - BMP: BUGFIX: Had to change abs to _abs64 because FIXEDPT is now INT64
-						//iStepsToTravel = __min( iStepsToTravel, abs( (pBullet->qCurrZ - qLandHeight) / pBullet->qIncrZ ) );
-						iStepsToTravel = min(iStepsToTravel, (INT32)_abs64((pBullet->qCurrZ - qLandHeight) / pBullet->qIncrZ));
+					// WANNE - BMP: BUGFIX: Had to change abs to _abs64 because FIXEDPT is now INT64
+					//iStepsToTravel = __min( iStepsToTravel, abs( (pBullet->qCurrZ - qLandHeight) / pBullet->qIncrZ ) );
+					iStepsToTravel = min(iStepsToTravel, (INT32)_abs64((pBullet->qCurrZ - qLandHeight) / pBullet->qIncrZ));
 
-						pBullet->qCurrX += pBullet->qIncrX * iStepsToTravel;
-						pBullet->qCurrY += pBullet->qIncrY * iStepsToTravel;
-						pBullet->qCurrZ += pBullet->qIncrZ * iStepsToTravel;
+					pBullet->qCurrX += pBullet->qIncrX * iStepsToTravel;
+					pBullet->qCurrY += pBullet->qIncrY * iStepsToTravel;
+					pBullet->qCurrZ += pBullet->qIncrZ * iStepsToTravel;
 
-						StopBullet( pBullet->iBullet );
-						BulletHitStructure( pBullet, INVALID_STRUCTURE_ID, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
-						return;
-					}
+					StopBullet( pBullet->iBullet );
+					BulletHitStructure( pBullet, INVALID_STRUCTURE_ID, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
+					return;
 				}
 
 				// HEADROCK HAM B2.5: Changed condition to read fTracer flag directly from bullet's struct.
@@ -7654,36 +7580,7 @@ void MoveBullet( INT32 iBullet )
 				{
 					pBullet->qCurrX += pBullet->qIncrX;
 					pBullet->qCurrY += pBullet->qIncrY;
-//no hit on lan//pRoofStructure//hayden
-					if (is_networked && pRoofStructure)
-					{
-						qLastZ = pBullet->qCurrZ;
-						pBullet->qCurrZ += pBullet->qIncrZ;
-						if ( (qLastZ > qWallHeight && pBullet->qCurrZ <= qWallHeight) || (qLastZ < qWallHeight && pBullet->qCurrZ >= qWallHeight))
-						{
-							// generate roof-hitting event
-							// always stop with roofs
-
-							if ( 1 /*HandleBulletStructureInteraction( pBullet, pRoofStructure, &fHitStructure ) <= 0 */)
-							{
-								StopBullet( pBullet->iBullet );
-								BulletHitStructure( pBullet, 0, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
-								return;
-							}
-							/*
-							else
-							{
-							// ATE: Found this: Should we be calling this because if we do, it will
-							// delete a bullet that was not supposed to be deleted....
-							//BulletHitStructure( pBullet, 0, 0, pBullet->pFirer, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ );
-							}
-							*/
-						}
-					}
-					else
-					{
-						pBullet->qCurrZ += pBullet->qIncrZ;
-					}
+					pBullet->qCurrZ += pBullet->qIncrZ;
 					pBullet->bLOSIndexX = FIXEDPT_TO_LOS_INDEX( pBullet->qCurrX );
 					pBullet->bLOSIndexY = FIXEDPT_TO_LOS_INDEX( pBullet->qCurrY );
 					pBullet->iCurrCubesZ = CONVERT_HEIGHTUNITS_TO_INDEX( FIXEDPT_TO_INT32( pBullet->qCurrZ ) );
@@ -7749,7 +7646,7 @@ void MoveBullet( INT32 iBullet )
 		{
 			// bullet outside of world!
 			RemoveBullet( pBullet->iBullet );
-			if(ENABLE_COLLISION)BulletMissed( pBullet, pBullet->pFirer );//hayden: only play event if local
+			BulletMissed( pBullet, pBullet->pFirer );
 			return;
 		}
 

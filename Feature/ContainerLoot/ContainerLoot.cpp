@@ -17,7 +17,6 @@
 #include "Map Information.h"
 #include "Sys Globals.h"
 #include "Meanwhile.h"
-#include "connect.h"
 #include "GameSettings.h"
 #include "strategic.h"
 #include "strategicmap.h"
@@ -209,12 +208,6 @@ void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 	if (gfEditMode)
 	{
 		Trace("ProcessSector: skipped — editor mode");
-		return;
-	}
-
-	if (is_networked)
-	{
-		Trace("ProcessSector: skipped — multiplayer");
 		return;
 	}
 

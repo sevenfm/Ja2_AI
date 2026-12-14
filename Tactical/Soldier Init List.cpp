@@ -49,7 +49,6 @@
 #include "Rotting Corpses.h"
 #endif
 
-#include "connect.h"
 #include "Map Edgepoints.h"
 #include "Queen Command.h"
 
@@ -924,8 +923,6 @@ BOOLEAN AddPlacementToWorld( SOLDIERINITNODE *curr, GROUP *pGroup = NULL )
 
 	DebugMsg(TOPIC_JA2,DBG_LEVEL_3,String("AddPlacementToWorld: create soldier"));
 	
-	if(is_networked && (tempDetailedPlacement.bBodyType==23 || tempDetailedPlacement.bBodyType==24 || tempDetailedPlacement.fOnRoof==1))return TRUE;
-	
 	pSoldier = TacticalCreateSoldier( &tempDetailedPlacement, &ubID );
 
 	if( pSoldier )
@@ -1003,7 +1000,6 @@ BOOLEAN AddPlacementToWorld( SOLDIERINITNODE *curr, GROUP *pGroup = NULL )
 	}
 
 	DebugMsg(TOPIC_JA2,DBG_LEVEL_3,String("AddPlacementToWorld: return false"));
-	if(is_server)	ScreenMsg( FONT_YELLOW, MSG_MPSYSTEM, L"report this MP error (AddPlacementToWorld-FAIL!)");
 	return FALSE;
 }
 
@@ -3059,7 +3055,7 @@ void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNu
 		}
 		
 		// Flugente: campaign stats
-		if ( IsOurSoldier(pSoldier) )
+		if ( pSoldier->bTeam == OUR_TEAM )
 			gCurrentIncident.usIncidentFlags |= INCIDENT_REINFORCEMENTS_PLAYERSIDE;
 		else
 			gCurrentIncident.usIncidentFlags |= INCIDENT_REINFORCEMENTS_ENEMY;

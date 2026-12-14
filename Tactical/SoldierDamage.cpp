@@ -112,7 +112,6 @@
 #include "Ja25 Strategic Ai.h"
 #endif
 
-#include "fresh_header.h"
 
 #include "Dialogue Control.h"
 
@@ -131,7 +130,6 @@
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
-#include "connect.h"
 
 // Local hit/damage helpers defined in this file
 void SoldierGotHitGunFire( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sDamage, UINT16 bDirection, UINT16 sRange, UINT8 ubAttackerID, UINT8 ubSpecial, UINT8 ubHitLocation );
@@ -1665,14 +1663,6 @@ void SoldierGotHitVehicle(SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sDa
 
 UINT8 SOLDIERTYPE::SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPoisonAdd, INT16 sBreathLoss, UINT8 ubReason, UINT8 ubAttacker, INT32 sSourceGrid, INT16 sSubsequent, BOOLEAN fShowDamage, BOOLEAN fFlame )
 {
-#ifdef JA2BETAVERSION
-	if (is_networked) {
-	CHAR tmpMPDbgString[512];
-	sprintf(tmpMPDbgString,"SoldierTakeDamage ( bHeight : %i , sLifeDeduct : %i , sPoisonAdd : %i , sBreathLoss : %i , ubReason : %i , ubAttacker : %i , sSourceGrid : %i , sSubsequent : %i , fShowDamage : %i )\n", bHeight , sLifeDeduct , sPoisonAdd, sBreathLoss , ubReason , ubAttacker , sSourceGrid , sSubsequent , fShowDamage );
-	MPDebugMsg(tmpMPDbgString);
-	}
-#endif
-
 	//DebugMiscInfo(String("SoldierTakeDamage: [%d] bHeight %d sLifeDeduct %d sPoisonAdd %d sBreathLoss %d ubReason %d ubAttacker %d sSourceGrid %d sSubsequent %d fShowDamage %d", this->ubID, bHeight, sLifeDeduct, sPoisonAdd, sBreathLoss, ubReason, ubAttacker, sSourceGrid, sSubsequent, fShowDamage));
 
 	INT8		bOldLife;
@@ -2519,18 +2509,12 @@ void SOLDIERTYPE::EVENT_SoldierBeginFirstAid( INT32 sGridNo, UINT8 ubDirection )
 			}
 			else
 			{
-				if(!is_networked)
-					this->EVENT_InitNewSoldierAnim( START_AID_PRN, 0 , FALSE );
-				else 
-					this->ChangeSoldierState( START_AID_PRN, 0, 0 );
+				this->EVENT_InitNewSoldierAnim( START_AID_PRN, 0 , FALSE );
 			}
 		}
 		else
 		{
-			if(!is_networked)
-				this->EVENT_InitNewSoldierAnim( START_AID, 0 , FALSE );
-			else 
-				this->ChangeSoldierState( START_AID, 0, 0 );
+			this->EVENT_InitNewSoldierAnim( START_AID, 0 , FALSE );
 		}
 
 		// SET TARGET GRIDNO
@@ -2984,8 +2968,6 @@ UINT32 SOLDIERTYPE::SoldierDressWound( SOLDIERTYPE *pVictim, INT16 sKitPts, INT1
 	if( bInitialBleeding > 1 && pVictim->bBleeding == 0 && this->ubProfile != NO_PROFILE )
 		gMercProfiles[ this->ubProfile ].records.usMercsBandaged++;
 
-	if(is_networked && pVictim->ubID > 19)send_heal(pVictim);
-	
 	return( uiMedcost );
 }
 //////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -3027,17 +3009,11 @@ void SOLDIERTYPE::InternalReceivingSoldierCancelServices( BOOLEAN fPlayEndAnim )
 						{
 							if ( gAnimControl[ pTSoldier->usAnimState ].ubEndHeight == ANIM_PRONE )
 							{
-								if(!is_networked)
-									pTSoldier->EVENT_InitNewSoldierAnim( END_AID_PRN, 0 , FALSE );
-								else 
-									pTSoldier->ChangeSoldierState( END_AID_PRN, 0, 0 );
+								pTSoldier->EVENT_InitNewSoldierAnim( END_AID_PRN, 0 , FALSE );
 							}
 							else
 							{
-								if(!is_networked)
-									pTSoldier->EVENT_InitNewSoldierAnim( END_AID, 0 , FALSE );
-								else 
-									pTSoldier->ChangeSoldierState( END_AID, 0, 0 );
+								pTSoldier->EVENT_InitNewSoldierAnim( END_AID, 0 , FALSE );
 							}
 						}
 					}
@@ -3089,17 +3065,11 @@ void SOLDIERTYPE::InternalGivingSoldierCancelServices( BOOLEAN fPlayEndAnim )
 				// don't use end aid animation in autobandage
 				if ( gAnimControl[ this->usAnimState ].ubEndHeight == ANIM_PRONE )
 				{
-					if(!is_networked)
-						this->EVENT_InitNewSoldierAnim( END_AID_PRN, 0 , FALSE );
-					else 
-						this->ChangeSoldierState( END_AID_PRN, 0, 0 );
+					this->EVENT_InitNewSoldierAnim( END_AID_PRN, 0 , FALSE );
 				}
 				else
 				{
-					if(!is_networked)
-						this->EVENT_InitNewSoldierAnim( END_AID, 0 , FALSE );
-					else 
-						this->ChangeSoldierState( END_AID, 0, 0 );
+					this->EVENT_InitNewSoldierAnim( END_AID, 0 , FALSE );
 				}
 			}
 		}
@@ -3373,8 +3343,7 @@ void SoldierCollapse( SOLDIERTYPE *pSoldier )
 		else
 		{
 			pSoldier->BeginTyingToFall( );
-			if(!is_networked)pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_STAND, 0, FALSE );
-			else pSoldier->ChangeSoldierState( FALLFORWARD_FROMHIT_STAND, 0, FALSE );
+			pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_STAND, 0, FALSE );
 		}
 		break;
 
@@ -3387,8 +3356,7 @@ void SoldierCollapse( SOLDIERTYPE *pSoldier )
 		// then when real anims come, use them instead.
 		//if ( fMerc )
 		//{
-			if(!is_networked)pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_CROUCH, 0 , FALSE);
-			else pSoldier->ChangeSoldierState( FALLFORWARD_FROMHIT_CROUCH, 0, FALSE );
+			pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_CROUCH, 0 , FALSE);
 		//}
 		//else
 		//{
@@ -3412,8 +3380,7 @@ void SoldierCollapse( SOLDIERTYPE *pSoldier )
 			break;
 
 		default:
-			if(!is_networked)pSoldier->EVENT_InitNewSoldierAnim( PRONE_LAY_FROMHIT, 0 , FALSE );
-			else pSoldier->ChangeSoldierState( PRONE_LAY_FROMHIT, 0, FALSE );
+			pSoldier->EVENT_InitNewSoldierAnim( PRONE_LAY_FROMHIT, 0 , FALSE );
 			break;
 		}
 		break;

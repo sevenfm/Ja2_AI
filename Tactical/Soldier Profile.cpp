@@ -77,7 +77,6 @@
 	#include "LaptopSave.h"
 #endif
 
-#include "connect.h"
 #ifdef JA2EDITOR
 	extern BOOLEAN gfProfileDataLoaded;
 #endif
@@ -1168,7 +1167,7 @@ for( int i = 0; i < NUM_PROFILES; i++ )
 	DecideActiveTerrorists();
 
 	// initialize mercs' status
-	if(!is_networked)StartSomeMercsOnAssignment( );
+	StartSomeMercsOnAssignment( );
 
 	// initial recruitable mercs' reputation in each town
 	InitializeProfilesForTownReputation( );
@@ -1785,16 +1784,7 @@ SOLDIERTYPE *ChangeSoldierTeam( SOLDIERTYPE *pSoldier, UINT8 ubTeam )
 
 		// 0verhaul:  Need to pass certain flags over.  COWERING is one of them.  Others to be determined.
 		
-		// copy uiStatusFlags, etc. - hayden :)
-		if (is_networked)
-		{
-			pNewSoldier->flags.uiStatusFlags = pSoldier->flags.uiStatusFlags;
-			pNewSoldier->ubProfile = pSoldier->ubProfile;
-		}
-		else
-		{
-			pNewSoldier->flags.uiStatusFlags |= pSoldier->flags.uiStatusFlags & (SOLDIER_COWERING | SOLDIER_MUTE | SOLDIER_GASSED);
-		}
+		pNewSoldier->flags.uiStatusFlags |= pSoldier->flags.uiStatusFlags & (SOLDIER_COWERING | SOLDIER_MUTE | SOLDIER_GASSED);
 		
 		if ( ubTeam == gbPlayerNum )
 		{

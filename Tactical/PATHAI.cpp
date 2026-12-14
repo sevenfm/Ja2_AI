@@ -50,7 +50,6 @@
 #include "Soldier macros.h"
 #include "Drugs And Alcohol.h"
 #endif
-#include "connect.h"
 
 #include "LOS.h"  //ddd
 
@@ -589,7 +588,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	else if (!GridNoOnVisibleWorldTile(iOrigination))
 	{
 #ifdef JA2BETAVERSION
-		if(!is_networked)ScreenMsg( FONT_MCOLOR_RED, MSG_TESTVERSION, L"ERROR!	Trying to calculate path from non-visible gridno %d to %d", iOrigination, sDestination );
+		ScreenMsg( FONT_MCOLOR_RED, MSG_TESTVERSION, L"ERROR!	Trying to calculate path from non-visible gridno %d to %d", iOrigination, sDestination );
 #endif
 		return(0);
 	}

@@ -114,7 +114,6 @@
 #include "Creature Spreading.h"			// added by Flugente forResetCreatureAttackVariables()
 #endif
 #include "TacticalActionHandlers.h"
-#include "connect.h"
 
 #include "Luaglobal.h"
 #include "LuaInitNPCs.h"
@@ -164,7 +163,6 @@ extern void ReduceAttachmentsOnGunForNonPlayerChars(SOLDIERTYPE *pSoldier, OBJEC
 
 extern UINT8    gubAICounter;
 
-#include "fresh_header.h"
 #define RT_DELAY_BETWEEN_AI_HANDLING 50
 #define RT_AI_TIMESLICE 10
 
@@ -662,26 +660,12 @@ BOOLEAN InitOverhead( )
         MercPtrs[ cnt ]->bActive = FALSE;
     }
     memset( &gTacticalStatus, 0, sizeof( TacticalStatusType ) );
-    UINT8 maxteams;
-    if (!is_networked)
-        maxteams = MAXTEAMS_SP;
-    else
-        maxteams = MAXTEAMS;
-
     // Set team values
-    for( cnt = 0; cnt < maxteams; cnt++ )
+    for( cnt = 0; cnt < MAXTEAMS_SP; cnt++ )
     {
         // For now, set hard-coded values
-        if (!is_networked)
-        {
-            gTacticalStatus.Team[ cnt ].bFirstID = bDefaultTeamRanges[ cnt ][0];
-            gTacticalStatus.Team[ cnt ].bLastID =   bDefaultTeamRanges[ cnt ][1];
-        }
-        else
-        {
-            gTacticalStatus.Team[ cnt ].bFirstID = bDefaultTeamRangesMP[ cnt ][0];
-            gTacticalStatus.Team[ cnt ].bLastID =   bDefaultTeamRangesMP[ cnt ][1];
-        }
+        gTacticalStatus.Team[ cnt ].bFirstID = bDefaultTeamRanges[ cnt ][0];
+        gTacticalStatus.Team[ cnt ].bLastID =   bDefaultTeamRanges[ cnt ][1];
         // WDS - make number of mercenaries, etc. be configurable
         unsigned max = 0;
         switch (cnt)
@@ -771,10 +755,7 @@ BOOLEAN InitOverhead( )
     gTacticalStatus.fGoingToEnterDemo               = FALSE;
     gTacticalStatus.fNOTDOLASTDEMO                  = FALSE;
 
-    if (is_networked)
-        gTacticalStatus.fDidGameJustStart               = FALSE;
-    else
-        gTacticalStatus.fDidGameJustStart               = TRUE;
+    gTacticalStatus.fDidGameJustStart               = TRUE;
 
     gTacticalStatus.ubLastRequesterTargetID                 = NO_PROFILE;
     gTacticalStatus.ubLastRequesterSurgeryTargetID = NOBODY; // SANDRO - reset surgery requester too
@@ -1706,11 +1687,6 @@ static BOOLEAN UpdateSoldierOverheadAnimAndMovement( SOLDIERTYPE *pSoldier )
         RESETTIMECOUNTER( pSoldier->timeCounters.UpdateCounter, pSoldier->sAniDelay );
 
 
-#ifdef NETWORKED
-        // Get the path update, if there is 1
-        if (pSoldier->flags.fSoldierUpdatedFromNetwork)
-            UpdateSoldierFromNetwork(pSoldier);
-#endif
 
         // Check if we are moving and we deduct points and we have no points
         if ( !( ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_MOVING | ANIM_SPECIALMOVE ) ) && pSoldier->flags.fNoAPToFinishMove ) && !pSoldier->flags.fPauseAllAnimation    )
@@ -1776,21 +1752,8 @@ static BOOLEAN UpdateSoldierOverheadAnimAndMovement( SOLDIERTYPE *pSoldier )
                     fKeepMoving = FALSE;
                 }
 
-                BOOLEAN executeCondition = FALSE;
-
-                if (is_networked)
-                {
-                    if ( !pSoldier->flags.fPausedMove && fKeepMoving && !pSoldier->flags.fNoAPToFinishMove )
-                        executeCondition = TRUE;
-                }   
-                else
-                {
-                    if ( !pSoldier->flags.fPausedMove && fKeepMoving )
-                        executeCondition = TRUE;
-                }
-
                 // DO WALKING
-                if ( executeCondition )
+                if ( !pSoldier->flags.fPausedMove && fKeepMoving )
                 {
                     // Determine deltas
                     //  dDeltaX = pSoldier->pathing.sDestXPos - pSoldier->dXPos;
@@ -1822,15 +1785,6 @@ static BOOLEAN UpdateSoldierOverheadAnimAndMovement( SOLDIERTYPE *pSoldier )
             }
         }
 
-#ifdef NETWORKED
-        if(!pSoldier->flags.fNoAPToFinishMove )
-            pSoldier->usLastUpdateTime = GetJA2Clock();
-        if (pSoldier->flags.fSoldierUpdatedFromNetwork)
-            UpdateSoldierFromNetwork(pSoldier);
-#endif
-        //haydens network soldier update ->>
-        if(is_client)
-            UpdateSoldierToNetwork ( pSoldier );
     }
     return TRUE;
 }
@@ -7049,16 +7003,7 @@ void EnterCombatMode( UINT8 ubStartingTeam )
         }
         DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"EnterCombatMode continuing... calling startplayerteamturn");
 
-        if (!is_client || is_server) //hayden
-        {
-            StartPlayerTeamTurn( FALSE, TRUE );
-            if(is_client)send_EndTurn( ubStartingTeam ); //hayden
-        }
-        else
-        {
-            //ScreenMsg( FONT_YELLOW, MSG_CHAT, L"client skipped EnterCombatMode"); 
-            if(is_client)startCombat(ubStartingTeam);//clients other than server meet and send request for combat for server
-        }
+        StartPlayerTeamTurn( FALSE, TRUE );
     }
     else
     {
@@ -7404,10 +7349,6 @@ BOOLEAN CheckForEndOfCombatMode( BOOLEAN fIncrementTurnsNotSeen )
 
 
 
-    //if(is_server && check_status())
-    //{
-    //  return(FALSE);
-    //}
 
     // First check for end of battle....
     // If there are no enemies at all in the sector
@@ -7422,10 +7363,6 @@ BOOLEAN CheckForEndOfCombatMode( BOOLEAN fIncrementTurnsNotSeen )
     {
         return( FALSE );
     }
-    //if (is_server || is_client)
-    //{
-    //  return(FALSE); // cheap band-aid to prevent return from turn based action in multiplayer, atleast until further dev... : hayden.
-    //}
 
     // if we're boxing NEVER end combat mode
     if ( gTacticalStatus.bBoxingState == BOXING )
@@ -7488,23 +7425,8 @@ BOOLEAN CheckForEndOfCombatMode( BOOLEAN fIncrementTurnsNotSeen )
 
     // If we have reach a point where a cons. number of turns gone by....
     //if ( gTacticalStatus.bConsNumTurnsNotSeen > 1 )
-    // ary-05/05/2009 : add forced turn mode : note : no forced turn mode option for Multi Player
-    if ( is_networked ) 
-	{
-		gGameSettings.fOptions[ TOPTION_TOGGLE_TURN_MODE ] = FALSE;
-	}
-
     if ( gTacticalStatus.bConsNumTurnsNotSeen > 1 && !gGameSettings.fOptions[ TOPTION_TOGGLE_TURN_MODE ])
     {
-
-        if(is_networked && !getReal)//hayden
-        {
-            //ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, MPClientMessage[32] );
-
-            sendRT();
-
-            return(FALSE);
-        }
         gTacticalStatus.bConsNumTurnsNotSeen = 0;
 
         // Exit mode!
@@ -7583,25 +7505,7 @@ BOOLEAN CheckForEndOfCombatMode( BOOLEAN fIncrementTurnsNotSeen )
 
 void DeathNoMessageTimerCallback( )
 {
-    //CheckAndHandleUnloadingOfCurrentWorld();
-    if(!is_client)
-        CheckAndHandleUnloadingOfCurrentWorld();
-    else    
-    {
-        if (!isOwnTeamWipedOut)
-        {
-            ScreenMsg( FONT_LTGREEN, MSG_CHAT, MPClientMessage[40] );
-            if(!cDisableSpectatorMode)
-            {
-                gTacticalStatus.uiFlags |= SHOW_ALL_MERCS;//hayden
-                ScreenMsg( FONT_YELLOW, MSG_CHAT, MPClientMessage[41] );
-            }
-            else 
-                ScreenMsg( FONT_LTBLUE, MSG_CHAT, L"spectator mode disabled");
-
-            teamwiped();
-        }
-    }
+    CheckAndHandleUnloadingOfCurrentWorld();
 }
 
 // get a vector of all player-controlled sectors with prison facilities. It is assumed that a sector has max. one of these
@@ -7985,26 +7889,13 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
         return( FALSE );
     }
 
-    // OJW - 090212 - Fix end conditions for multiplayer - TeamDM
-    if(is_server)
+    // We can only check for end of battle if in combat mode or there are enemies
+    // present (they might bleed to death or run off the map!)
+    if ( ! ( gTacticalStatus.uiFlags & INCOMBAT ) )
     {
-        // check the server's conditions for continuing the game, if the server wants to continue the game it returns true
-        // hence we return false that the battle has ended. If not, when this function returns below we will force the game to end.
-        if ( check_status() )
-            return(FALSE);
-        // the block of code below would always cause this function to exit before checking the servers desires
-        // in cases of team deathmatch where there were no more enemies
-    }
-    else
-    {
-        // We can only check for end of battle if in combat mode or there are enemies
-        // present (they might bleed to death or run off the map!)
-        if ( ! ( gTacticalStatus.uiFlags & INCOMBAT ) )
+        if ( ! (gTacticalStatus.fEnemyInSector) )
         {
-            if ( ! (gTacticalStatus.fEnemyInSector) )
-            {
-                return( FALSE );
-            }
+            return( FALSE );
         }
     }
 
@@ -8151,9 +8042,6 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 
         SetCustomizableTimerCallbackAndDelay( 10000, DeathNoMessageTimerCallback, FALSE );
 
-        if (is_networked)
-            ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, MPClientMessage[42] );
-
         if ( CheckFact( FACT_FIRST_BATTLE_BEING_FOUGHT, 0 ) )
         {
             // this is our first battle... and we lost it!
@@ -8185,11 +8073,6 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 		// r8559
 		// Flugente: in any case, reset creature attack variables
 		ResetCreatureAttackVariables();
-
-		// If we are the server, we escape this function at the top if we think the game should still be running
-        // hence if we get here the game is over for all clients and we should report it
-        if (is_networked && is_server)
-            game_over();
 
         return( TRUE );
     }
@@ -8322,15 +8205,11 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 					#endif
                     SetMusicMode( MUSIC_TACTICAL_VICTORY );
 
-                    // OJW - 20081222 - dont auto-bandage if networked
-                    if (!is_networked)
-                        ShouldBeginAutoBandage( );
+                    ShouldBeginAutoBandage( );
                 }
                 else if ( gfLastMercTalkedAboutKillingID != NOBODY && ( MercPtrs[ gfLastMercTalkedAboutKillingID ]->flags.uiStatusFlags & SOLDIER_MONSTER ) )
                 {
-                    // OJW - 20081222 - dont auto-bandage if networked
-                    if (!is_networked)
-                        ShouldBeginAutoBandage( );
+                    ShouldBeginAutoBandage( );
                 }
                 // SANDRO - end quest if cleared the sector after interrogation (sector N7 by Meduna)
                 if ( gWorldSectorX == gModSettings.ubMeanwhileInterrogatePOWSectorX && gWorldSectorY == gModSettings.ubMeanwhileInterrogatePOWSectorY &&
@@ -8377,9 +8256,7 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 				else
 				#endif
                 SetMusicMode( MUSIC_TACTICAL_NOTHING );
-                // OJW - 20081222 - dont auto bandage if networked
-                if (!is_networked)
-                    ShouldBeginAutoBandage();
+                ShouldBeginAutoBandage();
             }
 
 			// sevenfm: order militia to drop taken items
@@ -8486,18 +8363,8 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 		// sevenfm: switch off radio
 		SwitchOffAllRadio();		
 
-        // If we are the server, we escape this function at the top if we think the game should still be running
-        // hence if we get here the game is over for all clients and we should report it
-        if (is_networked && is_server)
-            game_over();
-
         return( TRUE );
     }
-    // If we are the server, we escape this function at the top if we think the game should still be running
-    // hence if we get here the game is over for all clients and we should report it
-    if (is_networked && is_server)
-        game_over();
-
     return( FALSE );
 }
 
@@ -9146,18 +9013,14 @@ BOOLEAN CheckForLosingEndOfBattle( )
 
             gfKillingGuysForLosingBattle = FALSE;
 
-            // WANNE - MP: Only do special scenes (capture, ...) in a single player game
-            if (!is_networked)
+            if ( fDoCapture )
             {
-                if ( fDoCapture )
-                {
-                    EndCaptureSequence( );
-                    SetCustomizableTimerCallbackAndDelay( 3000, CaptureTimerCallback, FALSE );
-                }
-                else
-                {
-                    SetCustomizableTimerCallbackAndDelay( 10000, DeathTimerCallback, FALSE );
-                }
+                EndCaptureSequence( );
+                SetCustomizableTimerCallbackAndDelay( 3000, CaptureTimerCallback, FALSE );
+            }
+            else
+            {
+                SetCustomizableTimerCallbackAndDelay( 10000, DeathTimerCallback, FALSE );
             }
         }
         return( TRUE );
@@ -10368,9 +10231,8 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
         {
             DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("!!!!!!! &&&&&&& Problem with attacker busy count decrementing past 0.... preventing wrap-around." ) );
 #ifdef JA2BETAVERSION
-            if(!is_networked)ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_BETAVERSION, L"Attack busy problem. Save, exit and send debug.txt + save file to Sir-Tech." );
+            ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_BETAVERSION, L"Attack busy problem. Save, exit and send debug.txt + save file to Sir-Tech." );
             DebugAttackBusy( "Attack Busy Problem\n");
-            //cheap hack to suppress message in MP - hayden.
 #endif
         }
     }
@@ -10420,12 +10282,6 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
     // would work quite well.   If only I could close all the holes that the UI opens so that one routine could handle everything.
     if (!pSoldier)
     {
-        if (is_networked)
-        {
-            if(gusSelectedSoldier==156)
-                return( NULL );
-        }
-
         pSoldier = MercPtrs[ gusSelectedSoldier ];
     }
 
@@ -11008,20 +10864,7 @@ void    DoneFadeOutDueToDeath( )
 void EndBattleWithUnconsciousGuysCallback( UINT8 bExitValue )
 {
     // Enter mapscreen.....
-    if(!is_client)CheckAndHandleUnloadingOfCurrentWorld();
-    else    
-    {
-        ScreenMsg( FONT_LTGREEN, MSG_CHAT, MPClientMessage[40] );
-        if(!cDisableSpectatorMode)
-        {
-            gTacticalStatus.uiFlags |= SHOW_ALL_MERCS;//hayden
-            ScreenMsg( FONT_YELLOW, MSG_CHAT, MPClientMessage[41] );
-        }
-        else 
-            ScreenMsg( FONT_LTBLUE, MSG_CHAT, L"spectator mode disabled");
-
-        teamwiped();
-    }
+    CheckAndHandleUnloadingOfCurrentWorld();
 }
 
 

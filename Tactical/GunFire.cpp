@@ -30,7 +30,6 @@
 	#include "Handle Items.h"
 #endif
 
-#include "connect.h"
 
 #define MANDATORY_WEAPON_DELAY 1200
 
@@ -366,16 +365,7 @@ static void CreateShotSmokeAnimation(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjAttH
 
 static void FireBulletForNetworkMode(SOLDIERTYPE *pSoldier, FLOAT dTargetX, FLOAT dTargetY, FLOAT dTargetZ, UINT16 usUBItem, INT16 sHitByOrAperture, BOOLEAN fBuckshot)
 {
-	// hayden
-	if ((is_server && pSoldier->ubID < 120) || (!is_server && is_client && pSoldier->ubID < 20) || (!is_server && !is_client))
-	{
-		FireBulletGivenTarget(pSoldier, dTargetX, dTargetY, dTargetZ, usUBItem, sHitByOrAperture, fBuckshot, FALSE);
-	}
-	else
-	{
-		FireBulletGivenTarget(pSoldier, dTargetX, dTargetY, dTargetZ, usUBItem, sHitByOrAperture, fBuckshot, TRUE);
-	}
-	// bottom one is fake (ie not in my control)
+	FireBulletGivenTarget(pSoldier, dTargetX, dTargetY, dTargetZ, usUBItem, sHitByOrAperture, fBuckshot, FALSE);
 }
 
 static void ApplyPostShotEffects(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjAttHand, UINT16 usUBItem)

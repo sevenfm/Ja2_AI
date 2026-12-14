@@ -63,7 +63,6 @@
 
 #include "Music Control.h"
 
-#include "connect.h"
 #include "DoorInterruptHandler.h"	// door_interrupt: pair-aware TB door/AllTeamsLookForAll interrupt resolution
 #include "../ModularizedTacticalAI/include/Plan.h"
 #include "../ModularizedTacticalAI/include/PlanFactoryLibrary.h"
@@ -956,12 +955,6 @@ void HandleSight(SOLDIERTYPE *pSoldier, UINT8 ubSightFlags)
 			if (gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
 				RadioSightings(pSoldier, EVERYBODY, MILITIA_TEAM);
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-			//haydent
-			if (is_networked &&  pSoldier->bSide == 0 && pSoldier->bTeam != OUR_TEAM)
-				RadioSightings(pSoldier, EVERYBODY, OUR_TEAM);
-#endif
-
 			// if it's our local player's merc
 			if (PTR_OURTEAM)
 				// revealing roofs and looking for items handled here, too
@@ -1501,14 +1494,6 @@ void EndMuzzleFlash(SOLDIERTYPE * pSoldier)
 
 	pSoldier->flags.fMuzzleFlash = FALSE;
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-	//haydent
-	if (is_networked &&  pSoldier->bSide == 0)
-	{
-		//stay visible
-	}
-	else
-#endif
 	{
 		if (gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
 		{
@@ -1548,12 +1533,6 @@ void EndMuzzleFlash(SOLDIERTYPE * pSoldier)
 						if (pOtherSoldier->bTeam == gbPlayerNum)
 							pSoldier->bVisible = TRUE; // yes, still seen
 					}
-
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-					//haydent
-					if (is_networked &&  pOtherSoldier->bSide == 0 && pOtherSoldier->bTeam != OUR_TEAM)
-						pSoldier->bVisible = TRUE; // yes, still seen
-#endif
 				}
 			}
 		}
@@ -1797,14 +1776,6 @@ void HandleManNoLongerSeen(SOLDIERTYPE * pSoldier, SOLDIERTYPE * pOpponent, INT8
 			*pbPublOL = SEEN_THIS_TURN;
 
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-			//haydent
-			if (is_networked && pSoldier->bSide == 0)
-			{
-				//stay visible
-			}
-			else
-#endif
 			{
 				if (gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
 				{
@@ -2560,12 +2531,6 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 			SEE_MENT = TRUE;
 	}
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-	//haydent
-	if ((is_networked &&  pSoldier->bSide == 0 && pSoldier->bTeam != OUR_TEAM) && (pOpponent->bVisible <= 0))
-		SEE_MENT = TRUE;
-#endif
-
 	if (SEE_MENT)
 	{
 		// if opponent was truly invisible, not just turned off temporarily (FALSE)
@@ -2698,14 +2663,6 @@ void OtherTeamsLookForMan(SOLDIERTYPE *pOpponent)
 	SOLDIERTYPE *pSoldier;
 
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-	//haydent
-	if (is_networked &&  pOpponent->bSide == 0)
-	{
-		//stay visible
-	}
-	else
-#endif
 	{
 
 		if (gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
@@ -3086,13 +3043,6 @@ void BetweenTurnsVisibilityAdjustments(void)
 		{
 			BOOLEAN SEE_MENT = FALSE;
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-			if (is_networked &&  pSoldier->bSide == 0)//haydent
-			{
-				//stay visible
-			}
-			else
-#endif
 			{
 				if (gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
 				{

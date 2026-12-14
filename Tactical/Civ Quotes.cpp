@@ -34,7 +34,6 @@
 #include "Random.h"
 #include "GameSettings.h"
 #endif
-#include "connect.h"
 
 // for enemy taunts
 #include "Soldier Profile.h"
@@ -267,16 +266,7 @@ void ShutDownQuoteBox( BOOLEAN fForce )
 		// do we need to do anything at the end of the civ quote?
 		if ( gCivQuoteData.pCiv && gCivQuoteData.pCiv->aiData.bAction == AI_ACTION_OFFER_SURRENDER )
 		{
-// Haydent
-			if(!is_networked)
-			{
-				DoMessageBox( MSG_BOX_BASIC_STYLE, Message[ STR_SURRENDER ], GAME_SCREEN, ( UINT8 )MSG_BOX_FLAG_YESNO, SurrenderMessageBoxCallBack, NULL );
-			}
-			else 
-			{
-				ScreenMsg( FONT_LTGREEN, MSG_MPSYSTEM, MPClientMessage[39] );
-				ActionDone( gCivQuoteData.pCiv );
-			}
+			DoMessageBox( MSG_BOX_BASIC_STYLE, Message[ STR_SURRENDER ], GAME_SCREEN, ( UINT8 )MSG_BOX_FLAG_YESNO, SurrenderMessageBoxCallBack, NULL );
 		}
 #endif
 	}
@@ -1073,9 +1063,6 @@ void PossiblyStartEnemyTaunt(SOLDIERTYPE *pCiv, TAUNTTYPE iTauntType, UINT32 uiT
 	{
 		pTarget = MercPtrs[uiTargetID];
 	}
-	if (is_networked)	// No taunts in multiplayer
-		return;
-
 	// taunts disabled?
 	if( gGameSettings.fOptions[TOPTION_ALLOW_TAUNTS] == FALSE )
 	{

@@ -39,7 +39,6 @@
 #include "text.h"			//	: add forced turn mode
 #include "font control.h"	//	: add forced turn mode
 #include "message.h"		//  : add forced turn mode
-#include "connect.h"
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
@@ -1296,13 +1295,7 @@ BOOLEAN InternalAddSoldierToSector( UINT8 ubID, BOOLEAN fCalculateDirection, BOO
 			}
 			else
 			{
-				if(is_client && (pSoldier->ubStrategicInsertionCode == INSERTION_CODE_GRIDNO)) 
-				{
-					sGridNo = pSoldier->sInsertionGridNo;
-					ubCalculatedDirection = pSoldier->ubDirection;
-				}
-				else 
-					sGridNo = FindGridNoFromSweetSpot( pSoldier, pSoldier->sInsertionGridNo, 7, &ubCalculatedDirection );
+				sGridNo = FindGridNoFromSweetSpot( pSoldier, pSoldier->sInsertionGridNo, 7, &ubCalculatedDirection );
 				//hayden
 				// ATE: Error condition - if nowhere use insertion gridno!				
 				if (TileIsOutOfBounds(sGridNo))
@@ -1731,8 +1724,6 @@ void AddSoldierToSectorGridNo( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubDir
 			{
 				SetEnemyPresence( );
 				// ary-05/05/2009 : add forced turn mode : note : not for bloodcats..
-				//  : note : no forced turn mode option for Multi Player
-				if ( is_networked ) gGameSettings.fOptions[ TOPTION_TOGGLE_TURN_MODE ] = FALSE;
 				if ( gGameSettings.fOptions[ TOPTION_TOGGLE_TURN_MODE ])
 				{
 					if( !((gTacticalStatus.uiFlags & TURNBASED) && ( gTacticalStatus.uiFlags & INCOMBAT )) )

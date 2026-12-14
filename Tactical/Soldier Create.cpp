@@ -47,9 +47,7 @@
 	#include "Interface.h"	// added by Flugente
 #endif
 
-#include "connect.h"
 #include "message.h"
-#include "fresh_header.h"
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -582,40 +580,6 @@ SOLDIERTYPE* TacticalCreateSoldier( SOLDIERCREATE_STRUCT *pCreateStruct, UINT8 *
 	
 	*pubID = NOBODY;
 	DebugMsg(TOPIC_JA2,DBG_LEVEL_3,String("TacticalCreateSoldier"));
-
-	INT8 tbTeam;
-	BOOLEAN tfPP;
-	tbTeam=pCreateStruct->bTeam;
-	tfPP=pCreateStruct->fPlayerPlan; //used as temp indicator of struct sent from the server //hayden.
-
-	if(is_networked) 
-	{
-		if(pCreateStruct->fOnRoof==1)
-		{
-			ScreenMsg( FONT_YELLOW, MSG_MPSYSTEM, L"skipping roof merc");
-			return NULL;
-		}
-
-		if (is_client && !is_server && (tbTeam > OUR_TEAM && tbTeam < PLAYER_PLAN) && tfPP == 0)
-		{
-			return NULL; // pure client to not spawn AI unless from server, Hayden.
-			//gTacticalStatus.Team[ tbTeam ].bTeamActive=0;
-		}
-		if (is_server && tbTeam > OUR_TEAM && tbTeam < PLAYER_PLAN)
-		{
-			send_AI(pCreateStruct,pubID);
-		}
-		if(is_client && !is_server && tfPP==1)
-		{
-			pCreateStruct->fPlayerPlan = 0;
-		}
-
-		if (is_networked && (pCreateStruct->bBodyType == TANK_NW || pCreateStruct->bBodyType == TANK_NE))
-		{
-			ScreenMsg( FONT_YELLOW, MSG_MPSYSTEM, L"skipping tank");
-			return NULL;
-		}
-	}
 
 	//hayden
 		//Kris:

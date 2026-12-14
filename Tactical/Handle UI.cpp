@@ -1,4 +1,3 @@
-#include "connect.h"
 #ifdef PRECOMPILEDHEADERS
 #include "Tactical All.h"
 #include "BuildDefines.h"
@@ -1343,21 +1342,7 @@ UINT32 UIHandleEndTurn( UI_EVENT *pUIEvent )
 		}
 
 		// End our turn!
-		if (is_server || !is_client)
-		{
-			EndTurn( gbPlayerNum + 1 );
-		}
-		if(!is_server && is_client)
-		{
-			if (INTERRUPT_QUEUED)
-			{
-				EndTurn( gbPlayerNum + 1 );//is ending interrupt instead
-			}
-			else
-			{
-				send_EndTurn( netbTeam+1 );//for sending next netbteam rather than next local team
-			}
-		}
+		EndTurn( gbPlayerNum + 1 );
 	}
 
 	// anv: automatically return to team panel on turn end (better situation overview during enemy turn)
@@ -6901,7 +6886,7 @@ void UnSetUIBusy( UINT8 ubID )
 		{
 			if ( !gTacticalStatus.fUnLockUIAfterHiddenInterrupt )
 			{
-				if ( gusSelectedSoldier == ubID && (gTacticalStatus.ubCurrentTeam == OUR_TEAM || !is_networked))// now that mp 
+				if ( gusSelectedSoldier == ubID )
 				{
 					guiPendingOverrideEvent	= LA_ENDUIOUTURNLOCK;
 					HandleTacticalUI( );

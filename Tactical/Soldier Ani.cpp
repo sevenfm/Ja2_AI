@@ -70,8 +70,6 @@
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
-#include "connect.h"
-#include "fresh_header.h"
 #include "DoorInterruptHandler.h"	// door_interrupt: post-door-open sight and interrupt orchestration
 #include "Strategic Movement.h"
 #include "Overhead.h"
@@ -1101,15 +1099,7 @@ static void HandleAniCode_FireWeapon_430( SOLDIERTYPE *pSoldier )
 		SFireWeapon.sTargetGridNo		= pSoldier->sTargetGridNo;
 		SFireWeapon.bTargetLevel		= pSoldier->bTargetLevel;
 		SFireWeapon.bTargetCubeLevel= pSoldier->bTargetCubeLevel;
-		if((is_server && pSoldier->ubID<120) || (!is_server && is_client && pSoldier->ubID<20) || (!is_server && !is_client) )
-		{
-			//only carry on if own merc
-			AddGameEvent( S_FIREWEAPON, 0, &SFireWeapon );
-	
-			//hayden
-			if(is_server || (is_client && pSoldier->ubID <20) ) 
-				send_fireweapon( &SFireWeapon );
-		}
+		AddGameEvent( S_FIREWEAPON, 0, &SFireWeapon );
 
 		OBJECTTYPE* pObjHand = pSoldier->GetUsedWeapon( &pSoldier->inv[HANDPOS] );
 
@@ -1581,15 +1571,6 @@ static void HandleAniCode_ThrowItem_461( SOLDIERTYPE *pSoldier )
 
 		INT32 iRealObjectID = CreatePhysicalObject( pSoldier->pTempObject, pSoldier->pThrowParams->dLifeSpan,	pSoldier->pThrowParams->dX, pSoldier->pThrowParams->dY, pSoldier->pThrowParams->dZ, pSoldier->pThrowParams->dForceX, pSoldier->pThrowParams->dForceY, pSoldier->pThrowParams->dForceZ, pSoldier->ubID, pSoldier->pThrowParams->ubActionCode, pSoldier->pThrowParams->uiActionData, FALSE );
 
-		// OJW - 20091002 - Explosives
-		if (is_networked && is_client)
-		{
-			if (pSoldier->bTeam == 0 || (pSoldier->bTeam == 1 && is_server))
-			{
-				send_grenade( pSoldier->pTempObject , pSoldier->pThrowParams->dLifeSpan,	pSoldier->pThrowParams->dX, pSoldier->pThrowParams->dY, pSoldier->pThrowParams->dZ, pSoldier->pThrowParams->dForceX, pSoldier->pThrowParams->dForceY, pSoldier->pThrowParams->dForceZ, pSoldier->sTargetGridNo, pSoldier->ubID, pSoldier->pThrowParams->ubActionCode, pSoldier->pThrowParams->uiActionData, iRealObjectID , true);
-			}
-		}
-
 		// Remove object
 		//RemoveObjFrom( &(pSoldier->inv[ HANDPOS ] ), 0 );
 
@@ -1632,15 +1613,6 @@ static void HandleAniCode_ThrowItem_461( SOLDIERTYPE *pSoldier )
 		}
 
 		INT32 iRealObjectID = CreatePhysicalObject(pSoldier->pTempObject2, pSoldier->pThrowParams2->dLifeSpan, pSoldier->pThrowParams2->dX, pSoldier->pThrowParams2->dY, pSoldier->pThrowParams2->dZ, pSoldier->pThrowParams2->dForceX, pSoldier->pThrowParams2->dForceY, pSoldier->pThrowParams2->dForceZ, pSoldier->ubID, pSoldier->pThrowParams2->ubActionCode, pSoldier->pThrowParams2->uiActionData, FALSE);
-
-		// OJW - 20091002 - Explosives
-		if (is_networked && is_client)
-		{
-			if (pSoldier->bTeam == 0 || (pSoldier->bTeam == 1 && is_server))
-			{
-				send_grenade(pSoldier->pTempObject2, pSoldier->pThrowParams2->dLifeSpan, pSoldier->pThrowParams2->dX, pSoldier->pThrowParams2->dY, pSoldier->pThrowParams2->dZ, pSoldier->pThrowParams2->dForceX, pSoldier->pThrowParams2->dForceY, pSoldier->pThrowParams2->dForceZ, pSoldier->sTargetGridNo, pSoldier->ubID, pSoldier->pThrowParams2->ubActionCode, pSoldier->pThrowParams2->uiActionData, iRealObjectID, true);
-			}
-		}
 
 		// Remove object
 		//RemoveObjFrom( &(pSoldier->inv[ HANDPOS ] ), 0 );
@@ -1818,42 +1790,27 @@ static BOOLEAN HandleAniCode_GoBackToAimAfterHit_472( SOLDIERTYPE *pSoldier )
 					if ((((NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && gGameOptions.fNewTraitSystem ) ||
 						(HAS_SKILL_TRAIT( pSoldier, MARTIALARTS_OT ) && !gGameOptions.fNewTraitSystem ) ) && pSoldier->ubBodyType == REGMALE )
 					{
-						if(is_networked)
-							pSoldier->ChangeSoldierState( NINJA_BREATH, 0 , FALSE );
-						else
-							pSoldier->EVENT_InitNewSoldierAnim( NINJA_BREATH, 0 , FALSE );
+						pSoldier->EVENT_InitNewSoldierAnim( NINJA_BREATH, 0 , FALSE );
 					}
 					else
 					{
-						if(is_networked)
-							pSoldier->ChangeSoldierState( PUNCH_BREATH, 0 , FALSE );
-						else
-							pSoldier->EVENT_InitNewSoldierAnim( PUNCH_BREATH, 0 , FALSE );
+						pSoldier->EVENT_InitNewSoldierAnim( PUNCH_BREATH, 0 , FALSE );
 					}
 				}
 				else if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_BLADE) )
 				{
-					if(is_networked)
-						pSoldier->ChangeSoldierState( KNIFE_BREATH, 0 , FALSE );
-					else
-						pSoldier->EVENT_InitNewSoldierAnim( KNIFE_BREATH, 0 , FALSE );
+					pSoldier->EVENT_InitNewSoldierAnim( KNIFE_BREATH, 0 , FALSE );
 				}
 			}
 			else if ( bGoBackToAimAfterHit == GO_TO_COWERING_AFTER_HIT )
 			{			
 				if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH)
 				{
-					if(is_networked)
-						pSoldier->ChangeSoldierState( START_COWER_CROUCHED, 0 , FALSE );
-					else
-						pSoldier->EVENT_InitNewSoldierAnim( START_COWER_CROUCHED, 0 , FALSE );
+					pSoldier->EVENT_InitNewSoldierAnim( START_COWER_CROUCHED, 0 , FALSE );
 				}
 				else if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_PRONE) 
 				{
-					if(is_networked)
-						pSoldier->ChangeSoldierState( START_COWER_PRONE, 0 , FALSE );
-					else
-						pSoldier->EVENT_InitNewSoldierAnim( START_COWER_PRONE, 0 , FALSE );
+					pSoldier->EVENT_InitNewSoldierAnim( START_COWER_PRONE, 0 , FALSE );
 				}
 			}
 			return( TRUE );
@@ -2607,42 +2564,27 @@ static BOOLEAN HandleAniCode_EndOfAnimStanceChain_499( SOLDIERTYPE *pSoldier )
 						if ((((NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && gGameOptions.fNewTraitSystem ) ||
 							(HAS_SKILL_TRAIT( pSoldier, MARTIALARTS_OT ) && !gGameOptions.fNewTraitSystem ) ) && pSoldier->ubBodyType == REGMALE )
 						{
-							if(is_networked)
-								pSoldier->ChangeSoldierState( NINJA_BREATH, 0 , FALSE );
-							else
-								pSoldier->EVENT_InitNewSoldierAnim( NINJA_BREATH, 0 , FALSE );
+							pSoldier->EVENT_InitNewSoldierAnim( NINJA_BREATH, 0 , FALSE );
 						}
 						else
 						{
-							if(is_networked)
-								pSoldier->ChangeSoldierState( PUNCH_BREATH, 0 , FALSE );
-							else
-								pSoldier->EVENT_InitNewSoldierAnim( PUNCH_BREATH, 0 , FALSE );
+							pSoldier->EVENT_InitNewSoldierAnim( PUNCH_BREATH, 0 , FALSE );
 						}
 					}
 					else if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_BLADE) )
 					{
-						if(is_networked)
-							pSoldier->ChangeSoldierState( KNIFE_BREATH, 0 , FALSE );
-						else
-							pSoldier->EVENT_InitNewSoldierAnim( KNIFE_BREATH, 0 , FALSE );
+						pSoldier->EVENT_InitNewSoldierAnim( KNIFE_BREATH, 0 , FALSE );
 					}
 				}
 				else if ( bGoBackToAimAfterHit == GO_TO_COWERING_AFTER_HIT )
 				{			
 					if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH)
 					{
-						if(is_networked)
-							pSoldier->ChangeSoldierState( START_COWER_CROUCHED, 0 , FALSE );
-						else
-							pSoldier->EVENT_InitNewSoldierAnim( START_COWER_CROUCHED, 0 , FALSE );
+						pSoldier->EVENT_InitNewSoldierAnim( START_COWER_CROUCHED, 0 , FALSE );
 					}
 					else if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_PRONE) 
 					{
-						if(is_networked)
-							pSoldier->ChangeSoldierState( START_COWER_PRONE, 0 , FALSE );
-						else
-							pSoldier->EVENT_InitNewSoldierAnim( START_COWER_PRONE, 0 , FALSE );
+						pSoldier->EVENT_InitNewSoldierAnim( START_COWER_PRONE, 0 , FALSE );
 					}
 				}
 				return( TRUE );
@@ -4328,15 +4270,6 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 
 	if ( pSoldier->stats.bLife == 0 && !( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD )	)
 	{
-		// Haydent/send death info
-		if (is_networked)
-		{			
-			if(pSoldier->bTeam == 0) 
-				send_death(pSoldier);
-			else if(pSoldier->bTeam <6 && ((gTacticalStatus.ubTopMessageType == PLAYER_TURN_MESSAGE) || (gTacticalStatus.ubTopMessageType == PLAYER_INTERRUPT_MESSAGE)))
-				send_death(pSoldier);						
-		}
-
 		// anv: enemy taunts after kill
 		SOLDIERTYPE *pKillerSoldier = NULL;
 		if(pSoldier->ubAttackerID != NOBODY)
@@ -4952,14 +4885,6 @@ BOOLEAN CheckForAndHandleSoldierDyingNotFromHit( SOLDIERTYPE *pSoldier )
 		// 0verhaul:	The bBeingAttackedCount is now obsolete.
 		// Increment	being attacked count
 		// pSoldier->bBeingAttackedCount++;
-
-		// OJW - Send bleeding death
-		if (is_networked)
-		{
-			if(pSoldier->bTeam == 0) send_death(pSoldier);
-			else if(pSoldier->bTeam <6 && ((gTacticalStatus.ubTopMessageType == PLAYER_TURN_MESSAGE) || (gTacticalStatus.ubTopMessageType == PLAYER_INTERRUPT_MESSAGE)))send_death(pSoldier);
-			else if (pSoldier->bTeam < 6 && (is_server)) send_death(pSoldier);
-		}
 
 		// Flugente: cows only have one death animation. If we're not in the proper aniamtion, enforce it, otherwise the corpse isn't created
 		if (pSoldier->ubBodyType == COW && pSoldier->usAnimState != COW_HIT)

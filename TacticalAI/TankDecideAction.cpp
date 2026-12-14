@@ -44,7 +44,6 @@
 #include "Campaign.h"
 #endif
 
-#include "connect.h"
 
 //////////////////////////////////////////////////////////////////////////////
 // SANDRO - In this file, all APBPConstants[AP_CROUCH] and APBPConstants[AP_PRONE] were changed to GetAPsCrouch() and GetAPsProne()

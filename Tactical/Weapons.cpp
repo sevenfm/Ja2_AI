@@ -63,7 +63,6 @@
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
-#include "connect.h"
 
 // anv: for taunts on miss
 #include "Civ Quotes.h"
@@ -2041,15 +2040,6 @@ BOOLEAN UseLauncher( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo )
 	CalculateLaunchItemParamsForThrow(pSoldier, sTargetGridNo, pSoldier->bTargetLevel, pSoldier->bTargetLevel * HEIGHT_UNITS, &Launchable, (INT8)(100 - iHitChance), THROW_ARM_ITEM, 0);
 
 	iID = CreatePhysicalObject( pSoldier->pTempObject, pSoldier->pThrowParams->dLifeSpan,  pSoldier->pThrowParams->dX, pSoldier->pThrowParams->dY, pSoldier->pThrowParams->dZ, pSoldier->pThrowParams->dForceX, pSoldier->pThrowParams->dForceY, pSoldier->pThrowParams->dForceZ, pSoldier->ubID, pSoldier->pThrowParams->ubActionCode, pSoldier->pThrowParams->uiActionData, FALSE );
-
-	// OJW - 20091002 - Explosives
-	if (is_networked && is_client)
-	{
-		if (pSoldier->bTeam == 0 || (pSoldier->bTeam == 1 && is_server))
-		{
-			send_grenade( pSoldier->pTempObject , pSoldier->pThrowParams->dLifeSpan,	pSoldier->pThrowParams->dX, pSoldier->pThrowParams->dY, pSoldier->pThrowParams->dZ, pSoldier->pThrowParams->dForceX, pSoldier->pThrowParams->dForceY, pSoldier->pThrowParams->dForceZ, sTargetGridNo, pSoldier->ubID, pSoldier->pThrowParams->ubActionCode, pSoldier->pThrowParams->uiActionData, iID , false);
-		}
-	}
 
 	pObject = &( ObjectSlots[ iID ] );
   //pObject->fPotentialForDebug = TRUE;
@@ -6376,15 +6366,6 @@ BOOLEAN ArtilleryStrike( UINT16 usItem, UINT8 ubOwnerID, INT32 sStartingGridNo, 
 	{
 		EnterCombatMode(gbPlayerNum);
 	}
-
-	// OJW - 20091002 - Explosives
-	/*if (is_networked && is_client)
-	{
-		if (pSoldier->bTeam == 0 || (pSoldier->bTeam == 1 && is_server))
-		{
-			send_grenade( &shellobj , dLifeSpan,dX, dY, dZ, dForceX, dForceY, dForceZ, sTargetGridNo, pSoldier->ubID, ubActionCode, uiActionData, iID , false);
-		}
-	}*/
 
 	//REAL_OBJECT* pObject = &( ObjectSlots[ iID ] );
 	

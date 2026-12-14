@@ -31,8 +31,6 @@
 	#include "Text.h"
 #endif
 
-#include "connect.h"
-#include "fresh_header.h"
 
 #include "Random.h"
 
@@ -485,11 +483,6 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 	{
 		return;
 	}
-	
-	if(cDisableMorale && is_networked)
-	{
-		return;
-	}//hayden
 
 	ubType = gbMoraleEvent[bMoraleEvent].ubType;
 	bMoraleMod = gMoraleSettings.bValues[bMoraleEvent];//gbMoraleEvent[bMoraleEvent].bChange;

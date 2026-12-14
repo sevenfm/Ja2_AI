@@ -44,7 +44,6 @@
 #include "Render Fun.h"
 #include "Meanwhile.h"
 #endif
-#include "connect.h"
 //rain
 //#define BREATH_GAIN_REDUCTION_PER_RAIN_INTENSITY 25
 //end rain
@@ -750,14 +749,6 @@ BOOLEAN EnoughPoints(SOLDIERTYPE *pSoldier, INT16 sAPCost, INT32 iBPCost, BOOLEA
 	}
 #endif
 
-	if (is_networked)
-	{
-		if (pSoldier->ubID > 119 || (!is_server && pSoldier->ubID > 20))
-		{
-			return TRUE;
-		}//hayden , if soldier replication, allow.
-	}
-
 	// Get New points
 	sNewAP = pSoldier->bActionPoints - sAPCost;
 
@@ -874,19 +865,7 @@ void DeductPoints(SOLDIERTYPE *pSoldier, INT16 sAPCost, INT32 iBPCost, UINT8 ubI
 			iBPCost = (INT32)(iBPCost * (100 + pSoldier->GetBackgroundValue(BG_PERC_REGEN_ENERGY)) / 100);
 		}
 
-		if (is_networked)
-		{
-			// Adjust breath changes due to spending or regaining of energy
-			if (!pSoldier->bActive)
-			{
-			}
-			else
-				iBPCost = AdjustBreathPts(pSoldier, iBPCost);
-		}
-		else
-		{
-			iBPCost = AdjustBreathPts(pSoldier, iBPCost);
-		}
+		iBPCost = AdjustBreathPts(pSoldier, iBPCost);
 
 
 		// Snap: award some health and strength for exertion

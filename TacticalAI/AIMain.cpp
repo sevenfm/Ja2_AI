@@ -63,7 +63,6 @@
 #include "Game Clock.h"
 #endif
 
-#include "connect.h"
 // needed to use the modularized tactical AI:
 #include "ModularizedTacticalAI/include/Plan.h"
 #include "ModularizedTacticalAI/include/PlanFactoryLibrary.h"
@@ -878,8 +877,7 @@ void StartNPCAI(SOLDIERTYPE *pSoldier)
 	//SetSoldierAsUnderAiControl( pSoldier );
 	//}
 
-	if (!is_networked || is_server)
-		pSoldier->SetSoldierAsUnderAiControl( );
+	pSoldier->SetSoldierAsUnderAiControl( );
 
 	pSoldier->flags.fTurnInProgress = TRUE;
 
@@ -1790,24 +1788,20 @@ static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTa
 			DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction (AI_ACTION_TAKE_COVER): <set SkipCoverCheck>"));
 		}
 
-		if (!is_networked)
+		// SANDRO - ENEMY TAUNTS
+		if (gGameSettings.fOptions[TOPTION_ALLOW_TAUNTS] == TRUE && 
+			( ( pSoldier->bTeam == ENEMY_TEAM && SOLDIER_CLASS_ENEMY( pSoldier->ubSoldierClass ) && pSoldier->bVisible != -1 ) ||
+			( pSoldier->bTeam == MILITIA_TEAM && SOLDIER_CLASS_MILITIA( pSoldier->ubSoldierClass ) && pSoldier->bVisible != -1 ) ) )
 		{
-			// SANDRO - ENEMY TAUNTS
-			if (gGameSettings.fOptions[TOPTION_ALLOW_TAUNTS] == TRUE && 
-				( ( pSoldier->bTeam == ENEMY_TEAM && SOLDIER_CLASS_ENEMY( pSoldier->ubSoldierClass ) && pSoldier->bVisible != -1 ) ||
-				( pSoldier->bTeam == MILITIA_TEAM && SOLDIER_CLASS_MILITIA( pSoldier->ubSoldierClass ) && pSoldier->bVisible != -1 ) ) )
+			if (pSoldier->aiData.bAction == AI_ACTION_SEEK_NOISE )
+				PossiblyStartEnemyTaunt( pSoldier, TAUNT_SEEK_NOISE );
+			else if (pSoldier->aiData.bAction == AI_ACTION_RUN_AWAY )
+				PossiblyStartEnemyTaunt( pSoldier, TAUNT_RUN_AWAY );
+
+			if ( Random( 5 ) == 0 )
 			{
-				if (pSoldier->aiData.bAction == AI_ACTION_SEEK_NOISE )
-					PossiblyStartEnemyTaunt( pSoldier, TAUNT_SEEK_NOISE );
-				else if (pSoldier->aiData.bAction == AI_ACTION_RUN_AWAY )
-					PossiblyStartEnemyTaunt( pSoldier, TAUNT_RUN_AWAY );
-
-				if ( Random( 5 ) == 0 )
-				{
-					if ( pSoldier->IsZombie() ) // Madd:  Zombies randomly moan...
-						pSoldier->DoMercBattleSound( (INT8)( BATTLE_SOUND_LAUGH1 ) );
-
-				}
+				if ( pSoldier->IsZombie() ) // Madd:  Zombies randomly moan...
+					pSoldier->DoMercBattleSound( (INT8)( BATTLE_SOUND_LAUGH1 ) );
 			}
 		}
 	}
@@ -2049,13 +2043,10 @@ static void ExecuteAIActionAttack( SOLDIERTYPE *pSoldier, UINT16 usHandItem )
     }
 
     // CC, ATE here - I put in some TEMP randomness...
-	if (!is_networked)
+	if ( Random( 50 ) == 0 && gGameSettings.fOptions[TOPTION_ALLOW_TAUNTS] == FALSE &&
+			IS_MERC_BODY_TYPE( pSoldier ) && pSoldier->ubProfile == NO_PROFILE && pSoldier->bVisible != -1)
 	{
-		if ( Random( 50 ) == 0 && gGameSettings.fOptions[TOPTION_ALLOW_TAUNTS] == FALSE &&
-				IS_MERC_BODY_TYPE( pSoldier ) && pSoldier->ubProfile == NO_PROFILE && pSoldier->bVisible != -1)
-		{
-			StartCivQuote( pSoldier );
-		}
+		StartCivQuote( pSoldier );
 	}
 #ifdef TESTVERSION
     if (pSoldier->aiData.bAction == AI_ACTION_KNIFE_MOVE)
@@ -3192,7 +3183,7 @@ void UpdateFastForwardMode( SOLDIERTYPE* pSoldier, INT8 bAction )
 	BOOLEAN action = FALSE;
 
 	// check if fast forward mode disabled - do nothing
-	if( !gGameSettings.fOptions[TOPTION_AUTO_FAST_FORWARD_MODE] || is_networked )
+	if( !gGameSettings.fOptions[TOPTION_AUTO_FAST_FORWARD_MODE] )
 	{
 		return;
 	}

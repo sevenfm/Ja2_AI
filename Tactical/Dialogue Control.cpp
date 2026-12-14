@@ -59,7 +59,6 @@
 #include <vector>
 #include "Auto Resolve.h"
 
-#include "connect.h"
 #ifdef JA2UB
 #include "Intro.h"
 #include "MapScreen Quotes.h"
@@ -1538,11 +1537,6 @@ BOOLEAN TacticalCharacterDialogueWithSpecialEventEx( SOLDIERTYPE *pSoldier, UINT
 
 BOOLEAN TacticalCharacterDialogue( SOLDIERTYPE *pSoldier, UINT16 usQuoteNum )
 {
-// Haydent
-	if(is_client)
-	{
-		return(FALSE); //somewhere amongst all this it causes a puase of merc movement while making the quote which throws out the movement sync between  clients... : hayden.
-	}
 	if ( pSoldier->ubProfile == NO_PROFILE )
 	{
 		return( FALSE );
@@ -1623,11 +1617,6 @@ BOOLEAN TacticalCharacterDialogue( SOLDIERTYPE *pSoldier, UINT16 usQuoteNum )
 
 BOOLEAN SnitchTacticalCharacterDialogue( SOLDIERTYPE *pSoldier, UINT16 usQuoteNum, UINT8 ubEventType, UINT8 ubTargetProfile, UINT8 ubSecondaryTargetProfile )
 {
-	// Haydent
-	if(is_client)
-	{
-		return(FALSE); //somewhere amongst all this it causes a puase of merc movement while making the quote which throws out the movement sync between  clients... : hayden.
-	}
 	if ( pSoldier->ubProfile == NO_PROFILE )
 	{
 		return( FALSE );

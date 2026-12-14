@@ -29,7 +29,6 @@
 	#include "Soldier macros.h"
 #endif
 
-#include "connect.h"
 #include "GameSettings.h"
 
 /* view directions */
@@ -720,7 +719,7 @@ void RevealRoofsAndItems(SOLDIERTYPE *pSoldier, UINT32 itemsToo, BOOLEAN fShowLo
 									// WANNE: Should we pause when item was found in tactical?
 									bool enableItemSpottingAction = true;
 
-									if ( !is_networked && gGameExternalOptions.fItemSpottedNoTalk && gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT)
+									if ( gGameExternalOptions.fItemSpottedNoTalk && gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT)
 										enableItemSpottingAction = false;
 
 									if (enableItemSpottingAction)

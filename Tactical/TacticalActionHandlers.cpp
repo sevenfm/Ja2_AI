@@ -104,8 +104,6 @@
 #endif
 
 #include "TacticalActionHandlers.h"
-#include "connect.h"
-#include "fresh_header.h"
 #include "IMP Skill Trait.h"
 #include "SkillMenu.h"
 #include "Map Screen Interface Map Inventory.h"
@@ -629,9 +627,7 @@ void HandleTBToggleFormation( void )
 }
 void HandleTBEnterTurnbased( void )
 {
-	if (!is_networked)
-	{
-		// ctrl-x: enter turn based while sneaking - check if RT sneak is on, iw we're not already in combat and if we actually see any enemies
+	// ctrl-x: enter turn based while sneaking - check if RT sneak is on, iw we're not already in combat and if we actually see any enemies
 		if (gGameSettings.fOptions[TOPTION_ALLOW_REAL_TIME_SNEAK]) // changed by SANDRO
 		{
 			BOOLEAN fSneakingInRealTime = true;
@@ -656,28 +652,24 @@ void HandleTBEnterTurnbased( void )
 				EnterCombatMode(gbPlayerNum);
 			}
 		}
-	}
 }
 void HandleTBToggleSneak( void )
 {
-	if (!is_networked)
+	// SANDRO - changed the real time sneak switch to be in the preferences
+	if (gGameSettings.fOptions[TOPTION_ALLOW_REAL_TIME_SNEAK])
 	{
-		// SANDRO - changed the real time sneak switch to be in the preferences
-		if (gGameSettings.fOptions[TOPTION_ALLOW_REAL_TIME_SNEAK])
+		gGameSettings.fOptions[TOPTION_ALLOW_REAL_TIME_SNEAK] = false;
+		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_RTM_SNEAKING_OFF]);
+						
+		if (!WeSeeNoOne())	// if we're sneaking up on someone, enter turn-based
 		{
-			gGameSettings.fOptions[TOPTION_ALLOW_REAL_TIME_SNEAK] = false;
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_RTM_SNEAKING_OFF]);
-							
-			if (!WeSeeNoOne())	// if we're sneaking up on someone, enter turn-based
-			{
-				EnterCombatMode(gbPlayerNum);
-			}
+			EnterCombatMode(gbPlayerNum);
 		}
-		else
-		{
-			gGameSettings.fOptions[TOPTION_ALLOW_REAL_TIME_SNEAK] = true;
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_RTM_SNEAKING_ON]);
-		}
+	}
+	else
+	{
+		gGameSettings.fOptions[TOPTION_ALLOW_REAL_TIME_SNEAK] = true;
+		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_RTM_SNEAKING_ON]);
 	}
 }
 void HandleTBToggleStealth( void )

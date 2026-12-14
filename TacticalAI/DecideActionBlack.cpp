@@ -44,7 +44,6 @@
 	#include "Strategic AI.h"
 #endif
 
-#include "connect.h"
 
 // Gemini: extracted DecideActionBlack from TacticalAI/DecideAction.cpp into LegacyDecideBlack
 

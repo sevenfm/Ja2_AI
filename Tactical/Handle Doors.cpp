@@ -37,8 +37,6 @@
 	#include "GameSettings.h"
 	#include "Environment.h"	// sevenfm
 #endif
-#include "fresh_header.h"
-#include "connect.h"
 #include "DoorInterruptHandler.h"	// door_interrupt: deferred IIS door AP registration
 // travnik: ContainerLoot hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
@@ -1080,30 +1078,7 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 	{
 		if ( fDoor )
 		{
-			if (is_networked)
-			{
-				// If we are the server, always handle the doors
-				if (is_server)
-					HandleDoorChangeFromGridNo( pSoldier, sGridNo, FALSE );
-				// if we are the pure client, only handle doors for MERC (and not for enemies)!!
-				// The reason for this is, because the method "receive_door" (client.cpp) handles the "HandleDoorChangeFromGridNo()"
-				else
-				{
-					if (pSoldier->ubID <= 19)
-						HandleDoorChangeFromGridNo( pSoldier, sGridNo, FALSE );
-				}
-				
-				// WANNE - MP: The "receive_door" method only gets called for the pure clients and not for the server!
-				// WANNE - MP: General Info!
-				// If pure client calls "send_door" also the method "receive_door" (client.cpp) gets called
-				// If server calls "send_door", the method "receive_door" on the server doest not get called.
-				if(is_client)
-					send_door( pSoldier, sGridNo, FALSE );
-			}
-			else
-			{
-				HandleDoorChangeFromGridNo( pSoldier, sGridNo, FALSE );
-			}
+			HandleDoorChangeFromGridNo( pSoldier, sGridNo, FALSE );
 		}
 		else
 		{

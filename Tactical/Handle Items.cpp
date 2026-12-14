@@ -1,5 +1,4 @@
-﻿#include "connect.h"
-#ifdef PRECOMPILEDHEADERS
+﻿#ifdef PRECOMPILEDHEADERS
 #include "Tactical All.h"
 #else
 #include "items.h"
@@ -745,16 +744,12 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 					if (pSoldier->sSpreadLocations[0] != 0)
 					{
 						SendBeginFireWeaponEvent(pSoldier, pSoldier->sSpreadLocations[0]);
-						if (is_server || (is_client && pSoldier->ubID < 20))
-							send_fire(pSoldier, pSoldier->sSpreadLocations[0]);
 
 						//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Handle Items.cpp: SendBeginFireWeaponEvent" );
 					}
 					else
 					{
 						SendBeginFireWeaponEvent(pSoldier, sTargetGridNo);
-						if (is_server || (is_client && pSoldier->ubID < 20))
-							send_fire(pSoldier, sTargetGridNo);
 
 						//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Handle Items.cpp: SendBeginFireWeaponEvent" );
 					}
@@ -762,7 +757,6 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 				else
 				{
 					SendBeginFireWeaponEvent(pSoldier, sTargetGridNo);
-					if (is_server || (is_client && pSoldier->ubID < 20)) send_fire(pSoldier, sTargetGridNo);
 				}
 
 				// ATE: Here to make cursor go back to move after LAW shot...
@@ -1863,7 +1857,6 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 			else
 			{
 				SendBeginFireWeaponEvent( pSoldier, sTargetGridNo );
-				if(is_server || (is_client && pSoldier->ubID <20) ) send_fire( pSoldier, sTargetGridNo );
 			}
 
 			// OK, set UI
@@ -2730,8 +2723,7 @@ void HandleSoldierPickupItem(SOLDIERTYPE* pSoldier, INT32 iItemIndex, INT32 sGri
 		}
 		else
 		{
-			if (gpWorldLevelData[sGridNo].usFlags & MAPELEMENT_PLAYER_MINE_PRESENT ||
-				(is_networked && is_client && FindWorldItemForBombInGridNo(sGridNo, pSoldier->pathing.bLevel) != -1)) // 20091029 - OJW - Disarm player planted bombs!
+			if (gpWorldLevelData[sGridNo].usFlags & MAPELEMENT_PLAYER_MINE_PRESENT)
 			{
 				// have the computer ask us if we want to proceed
 
@@ -5939,27 +5931,6 @@ void BoobyTrapMessageBoxCallBack(UINT8 ubExitValue)
 						gTempObject.fFlags &= ~(OBJECT_ARMED_BOMB);
 						gTempObject[0]->data.misc.bDetonatorType = 0;
 					}*/
-
-					if (is_networked && is_client)
-					{
-						OBJECTTYPE TempAttachment;
-						// attach whatever trigger the bomb originally had
-						if (gWorldItems[gpBoobyTrapItemPool->iItemIndex].object[0]->data.misc.bDetonatorType == BOMB_REMOTE)
-						{
-							// attack a remote detonator, but they will need a trigger to use it :)
-							CreateItem(REMDETONATOR, gTempObject[0]->data.misc.bBombStatus, &TempAttachment);
-						}
-						else
-						{
-							// always just give a timed detonator so they can use it
-							CreateItem(DETONATOR, gTempObject[0]->data.misc.bBombStatus, &TempAttachment);
-						}
-
-						if (ValidAttachment(TempAttachment.usItem, &gTempObject))
-						{
-							gTempObject.AttachObject(NULL, &TempAttachment, FALSE);
-						}
-					}
 				}
 
 				// remove any blue flag graphic
@@ -5987,9 +5958,6 @@ void BoobyTrapMessageBoxCallBack(UINT8 ubExitValue)
 			{
 				//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"successfully placed object");
 
-				// OJW - 20091029 - disarm explosives
-				if (is_networked && is_client)
-					send_disarm_explosive(gsBoobyTrapGridNo, gpBoobyTrapItemPool->iItemIndex, gpBoobyTrapSoldier->ubID);
 				// remove it from the ground
 				RemoveItemFromPool(gsBoobyTrapGridNo, gpBoobyTrapItemPool->iItemIndex, gbBoobyTrapLevel);
 			}
@@ -6011,10 +5979,6 @@ void BoobyTrapMessageBoxCallBack(UINT8 ubExitValue)
 					gfDontChargeAPsToPickup = TRUE;
 					HandleAutoPlaceFail(gpBoobyTrapSoldier, gpBoobyTrapItemPool->iItemIndex, gsBoobyTrapGridNo);
 
-					// OJW - 20091029 - disarm explosives
-					if (is_networked && is_client)
-						send_disarm_explosive(gsBoobyTrapGridNo, gpBoobyTrapItemPool->iItemIndex, gpBoobyTrapSoldier->ubID);
-
 					RemoveItemFromPool(gsBoobyTrapGridNo, gpBoobyTrapItemPool->iItemIndex, gbBoobyTrapLevel);
 				}
 				else
@@ -6028,10 +5992,6 @@ void BoobyTrapMessageBoxCallBack(UINT8 ubExitValue)
 						//CHRISL: Also make sure we list the ItemPointerSoldier as our BoobyTrapSoldier
 						gpItemPointerSoldier = gpBoobyTrapSoldier;
 					}
-					// OJW - 20091029 - disarm explosives
-					if (is_networked && is_client)
-						send_disarm_explosive(gsBoobyTrapGridNo, gpBoobyTrapItemPool->iItemIndex, gpBoobyTrapSoldier->ubID);
-
 					// remove it from the ground
 					RemoveItemFromPool(gsBoobyTrapGridNo, gpBoobyTrapItemPool->iItemIndex, gbBoobyTrapLevel);
 				}

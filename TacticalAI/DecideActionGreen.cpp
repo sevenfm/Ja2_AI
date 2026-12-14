@@ -23,7 +23,6 @@
 	#include "SkillCheck.h"
 #endif
 
-#include "connect.h"
 
 // Gemini: extracted DecideActionGreen from TacticalAI/DecideAction.cpp into LegacyDecideGreen
 
@@ -165,7 +164,6 @@ INT8 LegacyDecideGreen::TryClimbBuildingWithScope()
 {
 	if ( m_pSoldier->CheckInitialAP() &&
 		m_pSoldier->aiData.bLastAction != AI_ACTION_CLIMB_ROOF &&
-		!is_networked &&
 		AIGunScoped(m_pSoldier) &&
 		AIGunRange(m_pSoldier) >= DAY_VISION_RANGE &&
 		m_pSoldier->pathing.bLevel == 0 &&

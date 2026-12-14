@@ -27,7 +27,6 @@
 	#include "message.h"
 	#include "map screen interface map inventory.h"	// added by Flugente
 //	#include "AI.h"
-#include "connect.h"
 #endif
 #ifdef JA2EDITOR//dnl ch84 290114
 #include "Item Statistics.h"
@@ -529,37 +528,6 @@ INT32 AddItemToWorld( INT32 sGridNo, OBJECTTYPE *pObject, UINT8 ubLevel, UINT16 
 		if (iReturn == -1)
 		{
 			return( -1 );
-		}
-		else
-		{
-			// OJW - 20091002 - Explosives
-			if (is_networked && is_client)
-			{
-				SOLDIERTYPE* pSoldier = NULL;
-
-				if (soldierID == -1)
-				{
-					if (gWorldItems[ iItemIndex ].object[0]->data.misc.ubBombOwner > 1)
-					{
-						soldierID = gWorldItems[ iItemIndex ].object[0]->data.misc.ubBombOwner - 2; // undo the hack
-						pSoldier = MercPtrs[ soldierID ];
-					}
-				}
-				
-				if (pSoldier != NULL)
-				{
-					// if soldier is on our team, or is AI and we are the server
-					if (pSoldier->bTeam == 0 || (pSoldier->bTeam == 1 && is_server))
-					{
-						// this is a local bomb, so init it that way
-						gWorldBombs[iReturn].iMPWorldItemIndex = 0;
-						gWorldBombs[iReturn].ubMPTeamIndex = pSoldier->bTeam;
-						gWorldBombs[iReturn].bIsFromRemotePlayer = false;
-						// <TODO> the 99 is a hack..though probably doesnt matter
-						send_plant_explosive(soldierID , pObject->usItem , 99 , usFlags , sGridNo , ubLevel , iItemIndex );
-					}
-				}
-			}
 		}
 	}
 
