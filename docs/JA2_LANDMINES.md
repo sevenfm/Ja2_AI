@@ -54,6 +54,16 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** `LoadSavedGame()` invokes `InitAI()` at line 5847 — *after* loading tactical status, soldiers, and team turns (`LoadTeamTurnsFromTheSavedGameFile` at line 5099). `InitAI()` calls `remove("Logs\\aidebug.txt")` (and other `Logs\AI_*.txt` files), silently erasing any `DebugAI()` diagnostics written by earlier `Load*FromSavedGameFile()` helpers.
 - **Check:** Any post-load validation, recovery, or `DebugAI()` logging during savegame load must execute *after* `InitAI()` (near the end of `LoadSavedGame()`).
 
+### `FileSeek()` Under `USE_VFS` Casts `UINT32` to Signed `INT32` and Rethrows Exceptions
+- **Where:** `Standard Gaming Platform/FileMan.cpp:1056-1105`, `ext/VFS/src/Core/File/vfs_file.cpp:311-328`
+- **Trap:** `FileSeek(HWFILE, UINT32 uiDistance, UINT8 uiHow)` casts `uiDistance` to signed `INT32 iDistance`. For `FILE_SEEK_FROM_CURRENT`, any untrusted/corrupted size `>= 0x80000000` seeks **backwards** (potentially causing an infinite read loop, or failing `SetFilePointerEx` with `ERROR_NEGATIVE_SEEK`, which `VFS_THROW` + `SGP_TRYCATCH_RETHROW` propagates as an uncaught C++ exception instead of returning `FALSE`). Meanwhile, seeking past EOF succeeds on Win32 without error.
+- **Check:** Always validate untrusted skip/chunk sizes against `FileGetSize(hFile) - FileGetPos(hFile)` (and a sane upper cap `< 0x80000000`) *before* calling `FileSeek(..., FILE_SEEK_FROM_CURRENT)`.
+
+### `OBJECTTYPE::Load()` Pushes into Global `LBEArray` While `~OBJECTTYPE()` Does Not Clean It Up
+- **Where:** `SaveLoadGame.cpp:2799-2805`, `Tactical/Item Types.cpp:23, 186-216, 1838-1841`
+- **Trap:** `OBJECTTYPE::Load(HWFILE)` calls `LBEArray.push_back(LBENODE())` for every active LBE item (vests/backpacks), whereas `OBJECTTYPE::~OBJECTTYPE()` only clears `objectStack` and never removes entries from global `LBEArray`. Loading a temporary local `OBJECTTYPE` to parse/skip stream data leaks orphaned `LBENODE`s into `LBEArray` for the remainder of the session (and runs `RemoveProhibitedAttachments()` on half-loaded state).
+- **Check:** Never discard a loaded `OBJECTTYPE` by scope exit without calling `DestroyLBE(&obj, x)` for every active LBE stack element (or avoiding `OBJECTTYPE::Load()` when skipping).
+
 ---
 
 ## 3. Lifecycle & Startup Ordering
