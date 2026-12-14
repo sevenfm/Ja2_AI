@@ -853,9 +853,9 @@ BOOLEAN AnyMercsHired( )
 	INT16				bLastTeamID;
 
 	// Find first guy availible in team
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	// look for all mercs on the same team,
 	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pTeamSoldier++)

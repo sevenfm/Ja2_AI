@@ -2995,7 +2995,7 @@ UINT8 NumMercsCloseTo( INT32 sGridNo, UINT8 ubMaxDist )
 
 		// sevenfm: count all teams except creatures
 		if ( pSoldier && pSoldier->bTeam != CREATURE_TEAM && pSoldier->stats.bLife >= OKLIFE )
-		//if ( pSoldier && pSoldier->bTeam == gbPlayerNum && pSoldier->stats.bLife >= OKLIFE )
+		//if ( pSoldier && pSoldier->bTeam == OUR_TEAM && pSoldier->stats.bLife >= OKLIFE )
 		{
 			if (PythSpacesAway( sGridNo, pSoldier->sGridNo ) <= ubMaxDist)
 			{
@@ -4232,7 +4232,7 @@ BOOLEAN AIDetermineStealingWeaponAttempt( SOLDIERTYPE * pSoldier, SOLDIERTYPE * 
 
 	CHECKF(pOpponent);
 
-	if( pOpponent->bTeam != gbPlayerNum )
+	if( pOpponent->bTeam != OUR_TEAM )
 	{
 		return FALSE;
 	}

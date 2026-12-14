@@ -313,7 +313,7 @@ BOOLEAN ContainerLoot::OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, 
 		return TRUE;
 
 	// travnik: only the player opens loot containers; switches are not loot sites.
-	if (pSoldier == NULL || pSoldier->bTeam != gbPlayerNum)
+	if (pSoldier == NULL || pSoldier->bTeam != OUR_TEAM)
 		return TRUE;
 
 	if (pStructure->fFlags & STRUCTURE_SWITCH)

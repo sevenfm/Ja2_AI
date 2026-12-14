@@ -1005,8 +1005,8 @@ void ExamineCurrentSquadLights( void )
 	UINT8 ubLoop;
 
 	// OK, we should add lights for any guy currently bInSector who is not bad OKLIFE...
-	ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( ; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++)
+	ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( ; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++)
 	{
 		if ( MercPtrs[ ubLoop ]->bInSector && MercPtrs[ ubLoop ]->stats.bLife >= OKLIFE )
 		{

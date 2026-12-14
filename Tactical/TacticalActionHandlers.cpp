@@ -370,7 +370,7 @@ void HandleTBToggleStealthAll( void )
 	BOOLEAN					fStealthOn = FALSE;
 
 	// Check if at least one guy is on stealth....
-	for (bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+	for (bLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 	{
 		if (OK_CONTROLLABLE_MERC(pTeamSoldier) && pTeamSoldier->bAssignment == CurrentSquad())
 		{
@@ -381,7 +381,7 @@ void HandleTBToggleStealthAll( void )
 
 	fStealthOn = !fStealthOn;
 
-	for (bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+	for (bLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 	{
 		if (OK_CONTROLLABLE_MERC(pTeamSoldier) && pTeamSoldier->bAssignment == CurrentSquad() && !AM_A_ROBOT(pTeamSoldier))
 		{
@@ -469,8 +469,8 @@ void HandleTBSelectAllMercs( void )
 	SOLDIERTYPE *		pSoldier;
 	INT32						cnt;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 				{
 
 		// Check if this guy is OK to control....
@@ -592,7 +592,7 @@ void HandleTBSwapGoggles( void )
 	SOLDIERTYPE	*pTeamSoldier;
 	INT8		bLoop;
 
-	for (bLoop=gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+	for (bLoop=gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 	{
 		// HEADROCK HAM 3.5: When this INI setting is enabled, ALL mercs in the current sector will do a goggle swap.
 		if (gGameExternalOptions.fGoggleSwapAffectsAllMercsInSector)
@@ -649,7 +649,7 @@ void HandleTBEnterTurnbased( void )
 							
 			if (fSneakingInRealTime)
 			{
-				EnterCombatMode(gbPlayerNum);
+				EnterCombatMode(OUR_TEAM);
 			}
 		}
 }
@@ -663,7 +663,7 @@ void HandleTBToggleSneak( void )
 						
 		if (!WeSeeNoOne())	// if we're sneaking up on someone, enter turn-based
 		{
-			EnterCombatMode(gbPlayerNum);
+			EnterCombatMode(OUR_TEAM);
 		}
 	}
 	else
@@ -694,7 +694,7 @@ void HandleTBReloadAll( void )
 		OBJECTTYPE *pGun, *pAmmo, *pAmmoMags;
 
 		// Search for soldier
-		for (bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+		for (bLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 		{
 			if (OK_CONTROLLABLE_MERC(pTeamSoldier) && pTeamSoldier->bAssignment == CurrentSquad() && !AM_A_ROBOT(pTeamSoldier))
 			{
@@ -749,7 +749,7 @@ void HandleTBReloadAll( void )
 		}
 
 		//MM: loop thru the soldiers again (lazy copy/paste :p).  could do it all at once, but then there may not be enough ammo from the world items to fill everyone's guns first
-		for (bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+		for (bLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 		{
 			if (OK_CONTROLLABLE_MERC(pTeamSoldier) && pTeamSoldier->bAssignment == CurrentSquad() && !AM_A_ROBOT(pTeamSoldier))
 			{
@@ -887,7 +887,7 @@ void HandleTBReloadAll( void )
 		UINT8		bLoop;
 		OBJECTTYPE *pGun, *pAmmo;
 
-		for (bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++bLoop, pTeamSoldier++)
+		for (bLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++bLoop, pTeamSoldier++)
 		{
 			if (OK_CONTROLLABLE_MERC(pTeamSoldier) && pTeamSoldier->bAssignment == CurrentSquad() && !AM_A_ROBOT(pTeamSoldier))
 			{
@@ -1088,7 +1088,7 @@ BOOLEAN HandleTBCheckDropBackpacks(BOOLEAN fAll)
 		INT16	sAPCost = APBPConstants[AP_BACK_PACK];
 		INT32	iBPCost = APBPConstants[BP_BACK_PACK];
 
-		for (ubLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; ubLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; ubLoop++)
+		for (ubLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID; ubLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; ubLoop++)
 		{
 			pTeamSoldier = MercPtrs[ubLoop];
 
@@ -1118,7 +1118,7 @@ void HandleTBDropBackpacks(BOOLEAN fAll)
 		INT16	sAPCost = APBPConstants[AP_BACK_PACK];
 		INT32	iBPCost = APBPConstants[BP_BACK_PACK];
 
-		for( ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++ )
+		for( ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++ )
 		{
 			pTeamSoldier=MercPtrs[ ubLoop ];
 
@@ -1158,7 +1158,7 @@ BOOLEAN HandleTBCheckPickUpBackpacks(BOOLEAN fAll)
 		INT16	sAPCost = APBPConstants[AP_BACK_PACK];
 		INT32	iBPCost = APBPConstants[BP_BACK_PACK];
 
-		for (ubLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; ubLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; ubLoop++)
+		for (ubLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID; ubLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; ubLoop++)
 		{
 			pTeamSoldier = MercPtrs[ubLoop];
 
@@ -1195,7 +1195,7 @@ void HandleTBPickUpBackpacks( BOOLEAN fAll )
 		INT16	sAPCost = APBPConstants[AP_BACK_PACK];
 		INT32	iBPCost = APBPConstants[BP_BACK_PACK];
 
-		for( ubLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; ubLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; ubLoop++ )
+		for( ubLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID; ubLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; ubLoop++ )
 		{
 			pTeamSoldier=MercPtrs[ubLoop];
 
@@ -2563,7 +2563,7 @@ UINT8 FindNextSmartSelectMerc(BOOLEAN fAll)
 	}
 
 	// find closest not considered soldier
-	for (cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++)
+	for (cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++)
 	{
 		pSoldier = MercPtrs[cnt];
 
@@ -2600,7 +2600,7 @@ void HandleTBSmartSelectNextMerc(void)
 		if (ubFoundID == NOBODY)
 		{
 			// mark all soldiers except selected as not considered yet
-			for (cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++)
+			for (cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++)
 			{
 				if (cnt != gusSelectedSoldier && MercPtrs[cnt] && MercPtrs[cnt]->bActive)
 				{
@@ -2669,7 +2669,7 @@ UINT8 FindNextMercInDirection(UINT8 ubDirection)
 		return NOBODY;
 	}
 
-	for (cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++)
+	for (cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++)
 	{
 		pSoldier = MercPtrs[cnt];
 
@@ -2700,14 +2700,14 @@ UINT8 FindNextUnusedMerc(void)
 	INT32 cnt;
 	SOLDIERTYPE *pSoldier;
 	BOOLEAN fFound = FALSE;
-	UINT8 ubStartID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
+	UINT8 ubStartID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
 
 	if (gusSelectedSoldier != NOBODY)
 	{
 		ubStartID = gusSelectedSoldier + 1;
 	}
 
-	for (cnt = ubStartID; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++)
+	for (cnt = ubStartID; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++)
 	{
 		pSoldier = MercPtrs[cnt];
 
@@ -2723,7 +2723,7 @@ UINT8 FindNextUnusedMerc(void)
 	}
 	if (!fFound)
 	{
-		for (cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID; cnt < ubStartID; cnt++)
+		for (cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID; cnt < ubStartID; cnt++)
 		{
 			pSoldier = MercPtrs[cnt];
 
@@ -3522,7 +3522,7 @@ BOOLEAN CheckCanSquadToggleStealth(void)
 	BOOLEAN					fStealthOn = FALSE;
 
 	// Check if at least one guy is controllable
-	for (bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+	for (bLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 	{
 		if (OK_CONTROLLABLE_MERC(pTeamSoldier) && 
 			!AM_A_ROBOT(pTeamSoldier) &&
@@ -3844,7 +3844,7 @@ BOOLEAN TacticalActionAvailable(UINT32 action_id)
 BOOLEAN TacticalActionActive(UINT32 action_id)
 {
 	// allow only at player's turn
-	if (gTacticalStatus.ubCurrentTeam != gbPlayerNum)
+	if (gTacticalStatus.ubCurrentTeam != OUR_TEAM)
 		return FALSE;
 
 	return TacticalActionAvailable(action_id);

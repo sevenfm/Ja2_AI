@@ -1494,7 +1494,7 @@ void GetRTMousePositionInput( UINT32 *puiNewEvent )
 				{
 					guiUITargetSoldierId = gusUIFullTargetID;
 
-					if ( MercPtrs[ gusUIFullTargetID ]->bTeam != gbPlayerNum )
+					if ( MercPtrs[ gusUIFullTargetID ]->bTeam != OUR_TEAM )
 					{
 						fOnValidGuy = TRUE;
 					}
@@ -2118,7 +2118,7 @@ void HandleMouseRTX2Button( UINT32 *puiNewEvent )
 				BOOLEAN					fStealthOn = FALSE;
 
 				// Check if at least one guy is on stealth....
-				for (bLoop=gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+				for (bLoop=gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 				{
 					if ( OK_CONTROLLABLE_MERC( pTeamSoldier ) && pTeamSoldier->bAssignment == CurrentSquad( ) )
 					{
@@ -2131,7 +2131,7 @@ void HandleMouseRTX2Button( UINT32 *puiNewEvent )
 
 				fStealthOn = !fStealthOn;
 
-				for (bLoop=gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+				for (bLoop=gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 				{
 					if ( OK_CONTROLLABLE_MERC( pTeamSoldier ) && pTeamSoldier->bAssignment == CurrentSquad( ) && !AM_A_ROBOT( pTeamSoldier ) )
 					{

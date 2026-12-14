@@ -142,7 +142,7 @@ BOOLEAN SanitizeInvalidHiddenInterruptState( const CHAR8* szContext )
 {
 	// gfHiddenInterrupt is only valid while an AI team is actively executing a hidden interrupt against OUR_TEAM.
 	// If it is still set when OUR_TEAM has control, clear the orphaned hidden-interrupt state and log it.
-	if ( gTacticalStatus.ubCurrentTeam != gbPlayerNum || !gfHiddenInterrupt )
+	if ( gTacticalStatus.ubCurrentTeam != OUR_TEAM || !gfHiddenInterrupt )
 	{
 		return FALSE;
 	}
@@ -167,7 +167,7 @@ BOOLEAN SanitizeInvalidHiddenInterruptState( const CHAR8* szContext )
 	for ( INT32 cnt = 0; cnt < MAX_NUM_SOLDIERS; ++cnt )
 	{
 		SOLDIERTYPE* pSoldier = MercPtrs[ cnt ];
-		if ( pSoldier && pSoldier->bActive && pSoldier->bTeam != gbPlayerNum )
+		if ( pSoldier && pSoldier->bActive && pSoldier->bTeam != OUR_TEAM )
 		{
 			if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL ) || pSoldier->flags.fTurnInProgress )
 			{
@@ -270,7 +270,7 @@ void StartPlayerTeamTurn( BOOLEAN fDoBattleSnd, BOOLEAN fEnteringCombatMode )
 	gTacticalStatus.ubCurrentTeam = OUR_TEAM;
 	SanitizeInvalidHiddenInterruptState( "StartPlayerTeamTurn" );
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	InitPlayerUIBar( FALSE );
 
@@ -289,7 +289,7 @@ void StartPlayerTeamTurn( BOOLEAN fDoBattleSnd, BOOLEAN fEnteringCombatMode )
 
 		// ATE: Commented out - looks like this message is called earlier for our team
 		// look for all mercs on the same team,
-		//for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+		//for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 		//{
 		//	if ( pSoldier->bActive && pSoldier->stats.bLife > 0 )
 		//	{
@@ -470,7 +470,7 @@ void EndAllAITurns( void )
 		EndInterrupt( FALSE );
 	}
 
-	if ( gTacticalStatus.ubCurrentTeam != gbPlayerNum )
+	if ( gTacticalStatus.ubCurrentTeam != OUR_TEAM )
 	{
 		cnt = gTacticalStatus.Team[ gTacticalStatus.ubCurrentTeam ].bFirstID;
 		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gTacticalStatus.ubCurrentTeam ].bLastID; cnt++,pSoldier++)
@@ -485,7 +485,7 @@ void EndAllAITurns( void )
 			}
 		}
 
-		gTacticalStatus.ubCurrentTeam = gbPlayerNum;
+		gTacticalStatus.ubCurrentTeam = OUR_TEAM;
 		//BeginTeamTurn( gTacticalStatus.ubCurrentTeam );
 		
 		gTacticalStatus.ubInterruptPending	= DISABLED_INTERRUPT;
@@ -503,7 +503,7 @@ void EndTurnEvents( void )
 
 	// HANDLE END OF TURN EVENTS
 	// handle team services like healing
-	HandleTeamServices( gbPlayerNum );
+	HandleTeamServices( OUR_TEAM );
 	// handle smell and blood decay
 	DecaySmells();
 	// decay bomb timers and maybe set some off!
@@ -523,8 +523,8 @@ void EndTurnEvents( void )
 	DebugAI(String("EndTurnEvents: DecaySmokeEffects done"));
 
 	/*SOLDIERTYPE* pSoldier = NULL;
-	UINT32 cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ++cnt, ++pSoldier)
+	UINT32 cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++cnt, ++pSoldier)
 	{
 		if ( pSoldier->bActive && pSoldier->stats.bLife > 0 && !( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) && !( AM_A_ROBOT( pSoldier ) ) )
 		{
@@ -601,8 +601,8 @@ void BeginTeamTurn( UINT8 ubTeam )
 			if ( HandleAirRaidEndTurn( ubTeam ) )
 			{
 				// End turn!!
-				ubTeam = gbPlayerNum;
-				gTacticalStatus.ubCurrentTeam = gbPlayerNum;
+				ubTeam = OUR_TEAM;
+				gTacticalStatus.ubCurrentTeam = OUR_TEAM;
 				EndTurnEvents();
 			}
 			else
@@ -647,7 +647,7 @@ void BeginTeamTurn( UINT8 ubTeam )
 
 		RecalculateSoldiersAniSpeed();
 
-		if (ubTeam == gbPlayerNum )
+		if (ubTeam == OUR_TEAM )
 		{
 			// ATE: Check if we are still in a valid battle...
 			// ( they could have bled to death above )
@@ -994,7 +994,7 @@ void StartInterrupt( void )
 			PlayJA2Sample( ENDTURN_1, RATE_11025, MIDVOLUME, 1, MIDDLEPAN );
 
 			// report any close call quotes for us here
-			for ( iCounter = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; iCounter <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; iCounter++ )
+			for ( iCounter = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; iCounter <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; iCounter++ )
 			{
 				if ( OK_INSECTOR_MERC( MercPtrs[ iCounter ] ) )
 				{
@@ -1189,7 +1189,7 @@ void EndInterrupt( BOOLEAN fMarkInterruptOccurred )
 				{
 					pTempSoldier->aiData.bMoved = TRUE;
 				}
-				else if ( pTempSoldier->bTeam != gbPlayerNum && pTempSoldier->aiData.bNewSituation == IS_NEW_SITUATION )
+				else if ( pTempSoldier->bTeam != OUR_TEAM && pTempSoldier->aiData.bNewSituation == IS_NEW_SITUATION )
 				{
 					pTempSoldier->aiData.bMoved = FALSE;
 				}
@@ -1498,7 +1498,7 @@ BOOLEAN StandardInterruptConditionsMet( SOLDIERTYPE * pSoldier, UINT8 ubOpponent
 	}
 
 	// don't let mercs on assignment get interrupts
-	if (pSoldier->bTeam == gbPlayerNum && pSoldier->bAssignment >= ON_DUTY)
+	if (pSoldier->bTeam == OUR_TEAM && pSoldier->bAssignment >= ON_DUTY)
 	{
 		return FALSE;
 	}
@@ -1534,7 +1534,7 @@ BOOLEAN StandardInterruptConditionsMet( SOLDIERTYPE * pSoldier, UINT8 ubOpponent
 		// door_interrupt: during AllTeamsLookForAll(TRUE), any soldier on the active team may be newly exposed or contest interrupts
 		if ( gubBestToMakeSightingSize != BEST_SIGHTING_ARRAY_SIZE_ALL_TEAMS_LOOK_FOR_ALL )
 		{
-			if ( pOpponent->bTeam == gbPlayerNum )
+			if ( pOpponent->bTeam == OUR_TEAM )
 			{
 				if ((ubOpponentID != gusSelectedSoldier) && (pSoldier->bSide != Menptr[gusSelectedSoldier].bSide))
 				{

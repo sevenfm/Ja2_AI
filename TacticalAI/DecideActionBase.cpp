@@ -823,10 +823,10 @@ INT8 LegacyDecideCombatBase::TryTraitSkills()
 		BOOLEAN fSectorJammed = SectorJammed();
 		BOOLEAN fUsingRadio = m_pSoldier->IsUsingRadio();
 		BOOLEAN fTeamSawEnemy = TeamSawEnemyPublic( m_pSoldier->bTeam, SEEN_3_TURNS_AGO );
-		BOOLEAN fPlayerCanCallArtillery = TeamCanOrderArtilleryStrike( gbPlayerNum );
-		BOOLEAN fPlayerCanCallReinforcements = MoreFriendsThanEnemiesInNearbysectors( gbPlayerNum, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
-		BOOLEAN fPlayerJamming = TeamHasJammingRadioOperator( gbPlayerNum );
-		BOOLEAN fPlayerListening = TeamHasListeningRadioOperator( gbPlayerNum );
+		BOOLEAN fPlayerCanCallArtillery = TeamCanOrderArtilleryStrike( OUR_TEAM );
+		BOOLEAN fPlayerCanCallReinforcements = MoreFriendsThanEnemiesInNearbysectors( OUR_TEAM, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
+		BOOLEAN fPlayerJamming = TeamHasJammingRadioOperator( OUR_TEAM );
+		BOOLEAN fPlayerListening = TeamHasListeningRadioOperator( OUR_TEAM );
 
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("fJamming %d fScanning %d fListening %d fSectorJammed %d fUsingRadio %d fTeamSawEnemy %d fPlayerCanCallArtillery %d fPlayerCanCallReinforcements %d fPlayerJamming %d", fJamming, fScanning, fListening, fSectorJammed, fUsingRadio, fTeamSawEnemy, fPlayerCanCallArtillery, fPlayerCanCallReinforcements, fPlayerJamming) );
 

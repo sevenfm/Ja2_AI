@@ -44,7 +44,7 @@ namespace AI
                     get_npc()->aiData.bAction =  AI_ACTION_WAIT;
                     return;
                 }
-                if (get_npc()->bTeam == gbPlayerNum)
+                if (get_npc()->bTeam == OUR_TEAM)
                 {
                     if (environment.get_tactical_status().fAutoBandageMode)
                     {

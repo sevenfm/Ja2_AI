@@ -3119,7 +3119,7 @@ INT32 FindClosestBoxingRingSpot( SOLDIERTYPE * pSoldier, BOOLEAN fInRing )
 	sMaxRight = min( iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
 	//NumMessage("sMaxRight = ",sMaxRight);
 
-	/*if ( (pSoldier->bTeam == gbPlayerNum) && (fInRing == FALSE) )
+	/*if ( (pSoldier->bTeam == OUR_TEAM) && (fInRing == FALSE) )
 	{
 		// have player not go to the left of the ring
 		sMaxLeft = 0;
@@ -3153,7 +3153,7 @@ INT32 FindClosestBoxingRingSpot( SOLDIERTYPE * pSoldier, BOOLEAN fInRing )
 					LegalNPCDestination(pSoldier,sGridNo,IGNORE_PATH,NOWATER,0) )
 				{
 					// sevenfm: for player merc, find spot closest to Darren
-					if (pDarren && pSoldier->bTeam == gbPlayerNum)
+					if (pDarren && pSoldier->bTeam == OUR_TEAM)
 						iDistance = PythSpacesAway(pDarren->sGridNo, sGridNo) + PythSpacesAway(pSoldier->sGridNo, sGridNo);
 					else
 						iDistance = abs(sXOffset) + abs(sYOffset);

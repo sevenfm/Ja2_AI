@@ -212,9 +212,9 @@ void SurrenderMessageBoxCallBack( UINT8 ubExitValue )
 		BeginCaptureSquence();
 
 	// Do capture....
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
-		for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++)
+		for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++)
 		{
 			// Are we active and in sector.....
 			if ( pTeamSoldier->bActive && pTeamSoldier->bInSector )
@@ -297,7 +297,7 @@ INT8 GetCivType( SOLDIERTYPE *pCiv )
 	if ( gWorldSectorX == 10 && gWorldSectorY == 6 && gbWorldSectorZ == 0 )
 	{
 	// 2 ) the only female....
-	if ( pCiv->ubCivilianGroup == 0 && pCiv->bTeam != gbPlayerNum && pCiv->ubBodyType == REGFEMALE )
+	if ( pCiv->ubCivilianGroup == 0 && pCiv->bTeam != OUR_TEAM && pCiv->ubBodyType == REGFEMALE )
 		{
 			// She's a ho!
 			return( CIV_TYPE_MARRIED_PC );
@@ -1946,14 +1946,14 @@ void StartEnemyTaunt( SOLDIERTYPE *pCiv, TAUNTTYPE iTauntType, SOLDIERTYPE *pTar
 		{
 			if(gTauntsSettings.fTauntShowPopupBox == TRUE)
 			{	
-				if( gbPublicOpplist[gbPlayerNum][pCiv->ubID] == SEEN_CURRENTLY || gTauntsSettings.fTauntAlwaysShowPopupBox == TRUE )
+				if( gbPublicOpplist[OUR_TEAM][pCiv->ubID] == SEEN_CURRENTLY || gTauntsSettings.fTauntAlwaysShowPopupBox == TRUE )
 				{
 					ShowTauntPopupBox( pCiv, gzTauntQuote );
 				}
 			}
 			if(gTauntsSettings.fTauntShowInLog == TRUE)
 			{
-				if( gbPublicOpplist[gbPlayerNum][pCiv->ubID] == SEEN_CURRENTLY || gTauntsSettings.fTauntAlwaysShowInLog == TRUE )
+				if( gbPublicOpplist[OUR_TEAM][pCiv->ubID] == SEEN_CURRENTLY || gTauntsSettings.fTauntAlwaysShowInLog == TRUE )
 				{
 					ScreenMsg( FONT_GRAY2, MSG_INTERFACE, L"%s: %s", pCiv->GetName(), gzTauntQuote );
 				}
@@ -2170,7 +2170,7 @@ BOOLEAN PlayVoiceTaunt(SOLDIERTYPE *pCiv, TAUNTTYPE iTauntType, SOLDIERTYPE *pTa
 	if (gTauntsSettings.fTauntRadio && 
 		(!gTauntsSettings.fTauntMakeNoise && !PlayerCanHearNoise(pCiv) ||
 			gTauntsSettings.fTauntMakeNoise && (!PlayerCanHearNoise(pCiv) || !PlayerCanHearVoiceTaunt(pCiv, (UINT8)gTauntsSettings.sVolume))) &&
-		(!gTauntsSettings.fTauntRadioListen || TeamHasListeningRadioOperator(gbPlayerNum)))
+		(!gTauntsSettings.fTauntRadioListen || TeamHasListeningRadioOperator(OUR_TEAM)))
 	{
 		if (gTauntsSettings.fTauntVoiceShowInfo)
 			ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"Radio taunt");

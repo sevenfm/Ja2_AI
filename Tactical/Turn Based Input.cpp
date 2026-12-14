@@ -1258,7 +1258,7 @@ void GetTBMousePositionInput( UINT32 *puiNewEvent )
 				{
 					guiUITargetSoldierId = gusUIFullTargetID;
 
-					if ( MercPtrs[ gusUIFullTargetID ]->bTeam != gbPlayerNum )
+					if ( MercPtrs[ gusUIFullTargetID ]->bTeam != OUR_TEAM )
 					{
 						fOnValidGuy = TRUE;
 						//ddd turn off flag that indicates aim/autofire mode adjustment (aimed burst/auto)
@@ -1925,7 +1925,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 		if ( (gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT) )
 		{
 			{
-				if ( gTacticalStatus.ubCurrentTeam != gbPlayerNum )
+				if ( gTacticalStatus.ubCurrentTeam != OUR_TEAM )
 				{
 					if ( CHEATER_CHEAT_LEVEL( ) )
 					{
@@ -2116,8 +2116,8 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 					// sevenfm: unready weapon for all selected
 					if(!fFound)
 					{
-						UINT8 cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-						for (SOLDIERTYPE *pSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++, pSoldier++)
+						UINT8 cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+						for (SOLDIERTYPE *pSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++, pSoldier++)
 						{
 							if (pSoldier->bActive && pSoldier->bInSector && pSoldier->flags.uiStatusFlags & SOLDIER_MULTI_SELECTED && WeaponReady(pSoldier))
 							{
@@ -3357,7 +3357,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 				//End turn only if in combat and it is the player's turn
 				if( gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT )
 				{
-					if( gTacticalStatus.ubCurrentTeam == gbPlayerNum )
+					if( gTacticalStatus.ubCurrentTeam == OUR_TEAM )
 					{
 						// nothing in hand and the Done button for whichever panel we're in must be enabled
 						if ( ( gpItemPointer == NULL ) && !gfDisableTacticalPanelButtons &&
@@ -3385,7 +3385,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 									INT32 cnt;
 									SOLDIERTYPE *pSoldier;
 
-									for ( pSoldier = MercPtrs[ gbPlayerNum ], cnt = 0; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+									for ( pSoldier = MercPtrs[ OUR_TEAM ], cnt = 0; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 									{
 										if ( pSoldier->bActive && pSoldier->stats.bLife > 0 )
 										{
@@ -3440,7 +3440,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 						// Ctrl+D allows to start turnbased when in realtime mode
 						if ((gTacticalStatus.uiFlags & INCOMBAT) || NumEnemyInSector())
 						{
-							EnterCombatMode(gbPlayerNum);
+							EnterCombatMode(OUR_TEAM);
 						}
 					}
 					else if (fAlt)
@@ -4292,7 +4292,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 				{
 					BOOLEAN fToNightVision;
 
-					for (bLoop=gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+					for (bLoop=gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 					{
 						if ( OK_CONTROLLABLE_MERC( pTeamSoldier ) && pTeamSoldier->bAssignment == CurrentSquad( ) && !AM_A_ROBOT( pTeamSoldier ) )
 						{
@@ -4301,14 +4301,14 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 								fToNightVision = ( Item[pTeamSoldier->inv[HEAD1POS].usItem].brightlightvisionrangebonus > 0 || Item[pTeamSoldier->inv[HEAD2POS].usItem].brightlightvisionrangebonus > 0 );
 								break;
 							}
-							if ( bLoop == gTacticalStatus.Team[gbPlayerNum].bLastID )
+							if ( bLoop == gTacticalStatus.Team[OUR_TEAM].bLastID )
 							{
 								// Default to night or day based on game hour
 								fToNightVision = NightTime();
 							}
 						}
 					}
-					for (bLoop=gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++)
+					for (bLoop=gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
 					{
 						// HEADROCK HAM 3.5: When this INI setting is enabled, ALL mercs in the current sector will do a goggle swap.
 						if (gGameExternalOptions.fGoggleSwapAffectsAllMercsInSector)
@@ -4338,7 +4338,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 				// emergency command: everybody in this sector puts on gasmasks
 				if ( fAlt )
 				{
-					for ( bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pTeamSoldier++ )
+					for ( bLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++ )
 					{
 						if ( !AM_A_ROBOT( pTeamSoldier ) && pTeamSoldier->stats.bLife >= OKLIFE && (pTeamSoldier->sSectorX == gWorldSectorX) && (pTeamSoldier->sSectorY == gWorldSectorY) && (pTeamSoldier->bSectorZ == gbWorldSectorZ) )
 						{
@@ -4610,7 +4610,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 
 					if ( CHEATER_CHEAT_LEVEL( ) && gusSelectedSoldier != NOBODY )
 					{
-						for ( pSoldier = MercPtrs[ gbPlayerNum ], cnt = 0; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+						for ( pSoldier = MercPtrs[ OUR_TEAM ], cnt = 0; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 						{
 							if ( pSoldier->bActive && pSoldier->stats.bLife > 0 )
 							{
@@ -4716,8 +4716,8 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 						{
 							if (gTacticalStatus.fAtLeastOneGuyOnMultiSelect)
 							{
-								UINT8 cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-								for (SOLDIERTYPE *pSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++, pSoldier++)
+								UINT8 cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+								for (SOLDIERTYPE *pSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++, pSoldier++)
 								{
 									if (pSoldier->bActive && pSoldier->bInSector && pSoldier->flags.uiStatusFlags & SOLDIER_MULTI_SELECTED)
 									{
@@ -4749,8 +4749,8 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 						{
 							if (gTacticalStatus.fAtLeastOneGuyOnMultiSelect)
 							{
-								UINT8 cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-								for (SOLDIERTYPE *pSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++, pSoldier++)
+								UINT8 cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+								for (SOLDIERTYPE *pSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++, pSoldier++)
 								{
 									if (pSoldier->bActive && pSoldier->bInSector && pSoldier->flags.uiStatusFlags & SOLDIER_MULTI_SELECTED)
 									{
@@ -5440,7 +5440,7 @@ void ToggleTurnMode()// ary-05/05/2009 : add forced turn mode
 		// sevenfm: only start turnbased if there is enemy in sector
 		if ((gTacticalStatus.uiFlags & INCOMBAT) || NumEnemyInSector())
 		{
-			EnterCombatMode(gbPlayerNum);
+			EnterCombatMode(OUR_TEAM);
 		}
 	}
 	else
@@ -5551,7 +5551,7 @@ void ObliterateSector()
 	SOLDIERTYPE *pTSoldier;
 
 	// Kill everybody!
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bLastID + 1;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bLastID + 1;
 
 #ifdef JA2BETAVERSION
 	ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_TESTVERSION, L"Obliterating Sector!" );
@@ -5559,7 +5559,7 @@ void ObliterateSector()
 
 	for ( pTSoldier = MercPtrs[ cnt ]; cnt < MAX_NUM_SOLDIERS; pTSoldier++, cnt++ )
 	{
-		if ( pTSoldier->bActive && !pTSoldier->aiData.bNeutral && (pTSoldier->bSide != gbPlayerNum ) )
+		if ( pTSoldier->bActive && !pTSoldier->aiData.bNeutral && (pTSoldier->bSide != OUR_TEAM ) )
 		{
 			//	ANITILE_PARAMS	AniParams;
 			//		memset( &AniParams, 0, sizeof( ANITILE_PARAMS ) );
@@ -6704,9 +6704,9 @@ void TestMeanWhile( INT32 iID )
 
 		// Loop through our mercs and set gridnos once some found.....
 		// look for all mercs on the same team,
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
-		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 		{
 			// Are we a POW in this sector?
 			if ( pSoldier->bActive && pSoldier->bInSector )
@@ -6787,8 +6787,8 @@ void HandleStanceChangeFromUIKeys( UINT8 ubAnimHeight )
 		// OK, loop through all guys who are 'multi-selected' and
 		// check if our currently selected guy is among the
 		// lucky few.. if not, change to a guy who is...
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 		{
 			if (pSoldier->bActive && pSoldier->bInSector && pSoldier->flags.uiStatusFlags & SOLDIER_MULTI_SELECTED)
 			{
@@ -6902,7 +6902,7 @@ void ToggleStealthMode( SOLDIERTYPE *pSoldier )
 			// sevenfm: also start turnbased if we are sneaking and see enemy
 			if (pSoldier->aiData.bOppCnt > 0)
 			{
-				EnterCombatMode(gbPlayerNum);
+				EnterCombatMode(OUR_TEAM);
 			}
 		}
 		// stop shadow hiding
@@ -6922,8 +6922,8 @@ void HandleStealthChangeFromUIKeys(	)
 		// OK, loop through all guys who are 'multi-selected' and
 		// check if our currently selected guy is amoung the
 		// lucky few.. if not, change to a guy who is...
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 		{
 			if ( pSoldier->bActive && !AM_A_ROBOT( pSoldier ) && pSoldier->bInSector )
 			{
@@ -6962,7 +6962,7 @@ void TestCapture( )
 	gStrategicStatus.uiFlags &= (~STRATEGIC_PLAYER_CAPTURED_FOR_RESCUE );
 
 	// loop through soldiers and pick 3 lucky ones....
-	for ( cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID, pSoldier=MercPtrs[cnt]; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++, pSoldier++ )
+	for ( cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID, pSoldier=MercPtrs[cnt]; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++, pSoldier++ )
 	{
 		if ( pSoldier->stats.bLife >= OKLIFE && pSoldier->bActive && pSoldier->bInSector )
 		{

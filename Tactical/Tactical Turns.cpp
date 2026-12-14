@@ -109,10 +109,10 @@ void HandleRPCDescription(	)
 
 		// OK, count how many rpc guys we have....
 		// set up soldier ptr as first element in mercptrs list
-		cnt2 = gTacticalStatus.Team[gbPlayerNum].bFirstID;
+		cnt2 = gTacticalStatus.Team[OUR_TEAM].bFirstID;
 
 		// run through list
-		for (pTeamSoldier = MercPtrs[cnt2]; cnt2 <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt2++, pTeamSoldier++)
+		for (pTeamSoldier = MercPtrs[cnt2]; cnt2 <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt2++, pTeamSoldier++)
 		{
 			// Add guy if he's a candidate...
 			if (RPC_RECRUITED(pTeamSoldier))
@@ -214,8 +214,8 @@ void HandleTacticalEndTurn( )
 
 		BeginLoggingForBleedMeToos( TRUE );
 
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 		{
 			//if ( pSoldier->bActive && pSoldier->stats.bLife > 0 && !( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) && !( AM_A_ROBOT( pSoldier ) ) )
 			if (pSoldier->bActive && pSoldier->stats.bLife > 0)
@@ -254,7 +254,7 @@ void HandleTacticalEndTurn( )
 
 			if ( pSoldier != NULL )
 			{
-				if ( pSoldier->bTeam != gbPlayerNum )
+				if ( pSoldier->bTeam != OUR_TEAM )
 				{
 					// Handle everything from getting breath back, to bleeding, etc
 					pSoldier->EVENT_BeginMercTurn( TRUE, 0 );

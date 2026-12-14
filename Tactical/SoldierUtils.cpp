@@ -1137,7 +1137,7 @@ BOOLEAN SOLDIERTYPE::CanInspire(SOLDIERTYPE *pTarget)
 {
 	//ScreenMsg(FONT_LTGREEN, MSG_INTERFACE, L"CanInspire: %s morale %d", this->GetName(), this->aiData.bMorale);
 
-	//if ((this->bTeam == pTarget->bTeam || this->bTeam == gbPlayerNum && pTarget->bTeam == MILITIA_TEAM) &&
+	//if ((this->bTeam == pTarget->bTeam || this->bTeam == OUR_TEAM && pTarget->bTeam == MILITIA_TEAM) &&
 	if (this->bTeam == pTarget->bTeam &&
 		this->stats.bLife >= OKLIFE &&
 		!this->IsUnconscious() &&

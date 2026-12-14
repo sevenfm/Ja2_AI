@@ -251,7 +251,7 @@ void HandleStructChangeFromGridNo(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 	// ATE: Don't handle switches!
 	if (!(pStructure->fFlags & STRUCTURE_SWITCH))
 	{
-		if (pSoldier->bTeam == gbPlayerNum)
+		if (pSoldier->bTeam == OUR_TEAM)
 		{
 			if (sGridNo == BOBBYR_SHIPPING_DEST_GRIDNO && gWorldSectorX == BOBBYR_SHIPPING_DEST_SECTOR_X && gWorldSectorY == BOBBYR_SHIPPING_DEST_SECTOR_Y && gbWorldSectorZ == BOBBYR_SHIPPING_DEST_SECTOR_Z && CheckFact(FACT_PABLOS_STOLE_FROM_LATEST_SHIPMENT, 0) && !(CheckFact(FACT_PLAYER_FOUND_ITEMS_MISSING, 0)))
 			{
@@ -279,7 +279,7 @@ void HandleStructChangeFromGridNo(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 				BOOLEAN fDoHumm = TRUE;
 				BOOLEAN	fDoLocators = TRUE;
 
-				if (pSoldier->bTeam != gbPlayerNum)
+				if (pSoldier->bTeam != OUR_TEAM)
 				{
 					fDoHumm = FALSE;
 					fDoLocators = FALSE;

@@ -516,7 +516,7 @@ INT8 BoxerDecideActionGreen( SOLDIERTYPE *pSoldier )
 				else
 				{
 					// done!
-					if ( pSoldier->bTeam == gbPlayerNum || CountPeopleInBoxingRing() == 0 )
+					if ( pSoldier->bTeam == OUR_TEAM || CountPeopleInBoxingRing() == 0 )
 					{
 						TriggerEndOfBoxingRecord( pSoldier );
 					}

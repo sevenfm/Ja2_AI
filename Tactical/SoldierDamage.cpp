@@ -176,12 +176,12 @@ void SOLDIERTYPE::EVENT_SoldierGotHit( UINT16 usWeaponIndex, INT16 sDamage, INT1
 	if ( sDamage > 25 )
 	{
 		if (this->ubAttackerID != NOBODY && 
-			MercPtrs[ this->ubAttackerID ]->bTeam == gbPlayerNum)
+			MercPtrs[ this->ubAttackerID ]->bTeam == OUR_TEAM)
 		{
 			HandleMoraleEvent( MercPtrs[ this->ubAttackerID ], MORALE_DID_LOTS_OF_DAMAGE, MercPtrs[ this->ubAttackerID ]->sSectorX, MercPtrs[ this->ubAttackerID ]->sSectorY, MercPtrs[ this->ubAttackerID ]->bSectorZ );
 			this->ubLastMoraleFromHit++;
 		}
-		if (this->bTeam == gbPlayerNum)
+		if (this->bTeam == OUR_TEAM)
 		{
 			HandleMoraleEvent( this, MORALE_TOOK_LOTS_OF_DAMAGE, this->sSectorX, this->sSectorY, this->bSectorZ );
 			this->ubLastMoraleFromHit++;
@@ -337,7 +337,7 @@ void SOLDIERTYPE::EVENT_SoldierGotHit( UINT16 usWeaponIndex, INT16 sDamage, INT1
 		////////////////////////////////////////////////////////////////////////////
 		sDamage = sDamage / PUNCH_REAL_DAMAGE_PORTION;
 
-		/*if(this->IsBoxer() && this->bTeam == gbPlayerNum)
+		/*if(this->IsBoxer() && this->bTeam == OUR_TEAM)
 		{
 			sDamage = 100;
 		}*/
@@ -607,7 +607,7 @@ void SOLDIERTYPE::EVENT_SoldierGotHit( UINT16 usWeaponIndex, INT16 sDamage, INT1
 
 	// ATE: OK, Let's check our ASSIGNMENT state,
 	// If anything other than on a squad or guard, make them guard....
-	if ( this->bTeam == gbPlayerNum )
+	if ( this->bTeam == OUR_TEAM )
 	{
 		if ( this->bAssignment >= ON_DUTY && this->bAssignment != ASSIGNMENT_POW )
 		{
@@ -636,7 +636,7 @@ void SOLDIERTYPE::EVENT_SoldierGotHit( UINT16 usWeaponIndex, INT16 sDamage, INT1
 	}
 
 	// IAN ADDED THIS SAT JUNE 14th : HAVE TO SHOW VICTIM!
-	if (gTacticalStatus.uiFlags & TURNBASED && (gTacticalStatus.uiFlags & INCOMBAT) && this->bVisible != -1 && this->bTeam == gbPlayerNum)
+	if (gTacticalStatus.uiFlags & TURNBASED && (gTacticalStatus.uiFlags & INCOMBAT) && this->bVisible != -1 && this->bTeam == OUR_TEAM)
 		LocateSoldier(this->ubID, DONTSETLOCATOR);
 
 	if ( Item[ usWeaponIndex ].usItemClass & IC_BLADE )
@@ -1971,7 +1971,7 @@ UINT8 SOLDIERTYPE::SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPo
 	// ATE: Put some logic in here to allow enemies to die quicker.....
 	// Are we an enemy?
 	// zombies don't die suddenly, as they regenerate health by bloodloss and poison. You have to make sure they die!
-	if ( this->bSide != gbPlayerNum && !this->aiData.bNeutral && this->ubProfile == NO_PROFILE && !this->IsZombie() )
+	if ( this->bSide != OUR_TEAM && !this->aiData.bNeutral && this->ubProfile == NO_PROFILE && !this->IsZombie() )
 	{
 		// ATE: Give them a chance to fall down...
 		if ( this->stats.bLife > 0 && this->stats.bLife < ( OKLIFE - 1 ) )
@@ -2183,7 +2183,7 @@ UINT8 SOLDIERTYPE::SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPo
 						usItemFlags |= WORLD_ITEM_DROPPED_FROM_ENEMY;
 
 					// ATE: if our guy, make visible....
-					/*if ( this->bTeam == gbPlayerNum )
+					/*if ( this->bTeam == OUR_TEAM )
 					{
 						bVisible = 1;
 					}
@@ -2227,7 +2227,7 @@ UINT8 SOLDIERTYPE::SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPo
 	}
 
 	//Set UI Flag for unconscious, if it's our own guy!
-	if ( this->bTeam == gbPlayerNum  )
+	if ( this->bTeam == OUR_TEAM  )
 	{
 		if ( this->stats.bLife < OKLIFE && this->stats.bLife > 0 && bOldLife >= OKLIFE )
 		{
@@ -2248,7 +2248,7 @@ UINT8 SOLDIERTYPE::SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPo
 	if ( ubAttacker != NOBODY )
 	{
 		// don't give exp for hitting friends!
-		if ( (MercPtrs[ ubAttacker ]->bTeam == gbPlayerNum) && (this->bTeam != gbPlayerNum) )
+		if ( (MercPtrs[ ubAttacker ]->bTeam == OUR_TEAM) && (this->bTeam != OUR_TEAM) )
 		{
 			if ( ubReason == TAKE_DAMAGE_EXPLOSION )
 			{
@@ -2265,7 +2265,7 @@ UINT8 SOLDIERTYPE::SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPo
 		}
 	}
 
-	if (this->bTeam == gbPlayerNum)
+	if (this->bTeam == OUR_TEAM)
 	{
 		// EXPERIENCE GAIN: Took some damage
 		if ( ubReason != TAKE_DAMAGE_BLOODLOSS ) 
@@ -2442,7 +2442,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginFirstAid( INT32 sGridNo, UINT8 ubDirection )
 		}
 
 		// OK, check if we should play quote...
-		if ( pTSoldier->bTeam != gbPlayerNum )
+		if ( pTSoldier->bTeam != OUR_TEAM )
 		{
 //			if ( pTSoldier->ubProfile != NO_PROFILE && pTSoldier->ubProfile >= FIRST_RPC && pTSoldier->ubProfile < GASTON && !RPC_RECRUITED( pTSoldier ) )
 			//new profiles by Jazz	
@@ -2943,7 +2943,7 @@ UINT32 SOLDIERTYPE::SoldierDressWound( SOLDIERTYPE *pVictim, INT16 sKitPts, INT1
 		pVictim->AddPoison(Item[this->inv[HANDPOS].usItem].bPoisonPercentage);
 	}
 
-	if ( this->bTeam == gbPlayerNum )
+	if ( this->bTeam == OUR_TEAM )
 	{
 		// surgery is harder so gives more exp
 		if (fOnSurgery) 

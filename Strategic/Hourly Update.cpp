@@ -254,7 +254,7 @@ void UpdateRegenCounters( void )
 {
 	UINT8	ubID;
 
-	for ( ubID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; ubID <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubID++ )
+	for ( ubID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; ubID <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubID++ )
 	{
 		if ( MercPtrs[ ubID ]->bRegenBoostersUsedToday > 0 )
 		{

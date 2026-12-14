@@ -220,8 +220,8 @@ void MercDailyUpdate()
 	AddSameDayStrategicEvent( EVENT_BEGIN_CONTRACT_RENEWAL_SEQUENCE, MERC_ARRIVE_TIME_SLOT_3,	0 );
 
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	//loop though all the mercs
 	for ( pSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pSoldier++)
@@ -618,8 +618,8 @@ void BuildMercQuitList( SOLDIERTYPE *pMercList )
 	SOLDIERTYPE		*pSoldier;
 	INT32 iCounter = 0;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	//loop though all the mercs
 	for ( pSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pSoldier++, iCounter++ )
@@ -917,8 +917,8 @@ void UpdateBuddyAndHatedCounters( void )
 
 	BOOLEAN								fUpdatedTimeTillNextHatedComplaint = FALSE;
 
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	//loop though all the mercs
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; bMercID++,pSoldier++)
@@ -938,7 +938,7 @@ void UpdateBuddyAndHatedCounters( void )
 
 			fUpdatedTimeTillNextHatedComplaint = FALSE;
 
-			bOtherID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+			bOtherID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 			for ( pOtherSoldier = MercPtrs[ bOtherID ]; bOtherID <= bLastTeamID; bOtherID++, pOtherSoldier++)
 			{
@@ -1259,8 +1259,8 @@ void HourlyCamouflageUpdate( void )
 	INT8 bMercID, bLastTeamID;
 	SOLDIERTYPE * pSoldier;
 	BOOLEAN camoWoreOff = FALSE;
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	// loop through all mercs
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; bMercID++,pSoldier++)

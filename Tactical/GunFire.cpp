@@ -247,7 +247,7 @@ static void ApplyAmmoAndReloadDelay(SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeaponOb
 	// ATE: Check if we should say quote...
 	if ((*pWeaponObj)[0]->data.gun.ubGunShotsLeft == 0 &&
 		!Item[usUBItem].rocketlauncher &&
-		pSoldier->bTeam == gbPlayerNum &&
+		pSoldier->bTeam == OUR_TEAM &&
 		(Chance(gGameExternalOptions.iChanceSayAnnoyingPhrase) || GetMagSize(pWeaponObj) > 4)) // r8658
 	{
 		pSoldier->flags.fSayAmmoQuotePending = TRUE;

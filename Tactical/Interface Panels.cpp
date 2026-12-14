@@ -734,8 +734,8 @@ void CheckForDisabledForGiveItem( )
 	if ( gpSMCurrentMerc->stats.bLife < OKLIFE && gpItemPointer != NULL )
 	{
 		// Go through each merc and see if there is one closeby....
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 		{
 			if ( pSoldier->bActive && pSoldier->stats.bLife >= OKLIFE && !( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) && !AM_A_ROBOT( pSoldier ) && pSoldier->bInSector && IsMercOnCurrentSquad( pSoldier ) )
 			{
@@ -1088,7 +1088,7 @@ void UpdateSMPanel()
 		}
 	}*/
 
-	if ( (gTacticalStatus.ubCurrentTeam != gbPlayerNum) || (gTacticalStatus.uiFlags & REALTIME ) || !(gTacticalStatus.uiFlags & INCOMBAT ) )
+	if ( (gTacticalStatus.ubCurrentTeam != OUR_TEAM) || (gTacticalStatus.uiFlags & REALTIME ) || !(gTacticalStatus.uiFlags & INCOMBAT ) )
 	{
 		DisableButton( iSMPanelButtons[ SM_DONE_BUTTON ] );
 	}
@@ -1159,7 +1159,7 @@ void UpdateSMPanel()
 	}
 
 	// If not selected ( or dead ), disable/gray some buttons
-	if ( gusSelectedSoldier != gpSMCurrentMerc->ubID || ( gpSMCurrentMerc->stats.bLife < OKLIFE ) || (gTacticalStatus.ubCurrentTeam != gbPlayerNum) || gfSMDisableForItems )
+	if ( gusSelectedSoldier != gpSMCurrentMerc->ubID || ( gpSMCurrentMerc->stats.bLife < OKLIFE ) || (gTacticalStatus.ubCurrentTeam != OUR_TEAM) || gfSMDisableForItems )
 	{
 		DisableButton( iSMPanelButtons[ CLIMB_BUTTON ] );
 		DisableButton( iSMPanelButtons[ BURSTMODE_BUTTON ] );
@@ -6803,7 +6803,7 @@ void UpdateTEAMPanel( )
 #ifdef JA2EDITOR
 	DisableButton( iTEAMPanelButtons[ TEAM_DONE_BUTTON ] );
 #else
-	if ( (gTacticalStatus.ubCurrentTeam != gbPlayerNum) || (gTacticalStatus.uiFlags & REALTIME ) || !(gTacticalStatus.uiFlags & INCOMBAT ) )
+	if ( (gTacticalStatus.ubCurrentTeam != OUR_TEAM) || (gTacticalStatus.uiFlags & REALTIME ) || !(gTacticalStatus.uiFlags & INCOMBAT ) )
 	{
 		DisableButton( iTEAMPanelButtons[ TEAM_DONE_BUTTON ] );
 	}
@@ -7441,7 +7441,7 @@ void HandleLocateSelectMerc(UINT8 ubID, INT8 bFlag, BOOLEAN fClearConsidered)
 	if (fClearConsidered)
 	{
 		// mark all soldiers as not considered yet
-		for (UINT8 cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++)
+		for (UINT8 cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++)
 		{
 			if (MercPtrs[cnt] && MercPtrs[cnt]->bActive)
 			{
@@ -7615,10 +7615,10 @@ void FinishAnySkullPanelAnimations( )
 	SOLDIERTYPE *pTeamSoldier;
 	INT32		cnt2;
 
-	cnt2 = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt2 = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// run through list
-	for ( pTeamSoldier = MercPtrs[ cnt2 ]; cnt2 <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt2++,pTeamSoldier++ )
+	for ( pTeamSoldier = MercPtrs[ cnt2 ]; cnt2 <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt2++,pTeamSoldier++ )
 	{
 		if ( pTeamSoldier->bActive && pTeamSoldier->stats.bLife == 0 )
 		{
@@ -7636,7 +7636,7 @@ void FinishAnySkullPanelAnimations( )
 
 void HandlePanelFaceAnimations( SOLDIERTYPE *pSoldier )
 {
-	if ( pSoldier->bTeam != gbPlayerNum )
+	if ( pSoldier->bTeam != OUR_TEAM )
 	{
 		return;
 	}
@@ -8236,7 +8236,7 @@ void CheckForAndAddMercToTeamPanel( SOLDIERTYPE *pSoldier )
 	if ( pSoldier->bActive	)
 	{
 		// Add to interface if the are ours
-		if ( pSoldier->bTeam == gbPlayerNum )
+		if ( pSoldier->bTeam == OUR_TEAM )
 		{
 			// Are we in the loaded sector?
 			if ( pSoldier->sSectorX == gWorldSectorX && pSoldier->sSectorY == gWorldSectorY && pSoldier->bSectorZ == gbWorldSectorZ && !pSoldier->flags.fBetweenSectors && pSoldier->bInSector )
@@ -8350,7 +8350,7 @@ UINT8 FindNextMercInTeamPanel( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKLife
 
 			if ( fGoodForLessOKLife )
 			{
-				if ( pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == gbPlayerNum && pTeamSoldier->bAssignment < ON_DUTY	&& OK_INTERRUPT_MERC( pTeamSoldier ) && pSoldier->bAssignment == pTeamSoldier->bAssignment )
+				if ( pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == OUR_TEAM && pTeamSoldier->bAssignment < ON_DUTY	&& OK_INTERRUPT_MERC( pTeamSoldier ) && pSoldier->bAssignment == pTeamSoldier->bAssignment )
 				{
 					return( (UINT8)gTeamPanel[ cnt ].ubID );
 				}
@@ -8406,7 +8406,7 @@ UINT8 FindNextMercInTeamPanel( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKLife
 
 			if ( fGoodForLessOKLife )
 			{
-				if ( pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == gbPlayerNum && pTeamSoldier->bAssignment < ON_DUTY	&& OK_INTERRUPT_MERC( pTeamSoldier ) && pSoldier->bAssignment == pTeamSoldier->bAssignment )
+				if ( pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == OUR_TEAM && pTeamSoldier->bAssignment < ON_DUTY	&& OK_INTERRUPT_MERC( pTeamSoldier ) && pSoldier->bAssignment == pTeamSoldier->bAssignment )
 				{
 					return( (UINT8)gTeamPanel[ cnt ].ubID );
 				}

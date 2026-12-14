@@ -517,7 +517,7 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 		if (pVehicleSoldier->bTeam != pSoldier->bTeam)
 		{
 			// Can we add a new vehicle
-			if (vCount >= gGameExternalOptions.ubGameMaximumNumberOfPlayerVehicles && pSoldier->bTeam == gbPlayerNum)
+			if (vCount >= gGameExternalOptions.ubGameMaximumNumberOfPlayerVehicles && pSoldier->bTeam == OUR_TEAM)
 			{
 				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[VEHICLE_CAN_NOT_BE_ADDED]);
 				return(FALSE);
@@ -531,7 +531,7 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 	}
 
 	// If vehicle is empty, add to unique squad now that it has somebody in it!
-	if (GetNumberInVehicle(iId) == 0 && pVehicleSoldier && pSoldier->bTeam == gbPlayerNum)
+	if (GetNumberInVehicle(iId) == 0 && pVehicleSoldier && pSoldier->bTeam == OUR_TEAM)
 	{
 		// 2 ) Add to unique squad...
 		AddCharacterToUniqueSquad(pVehicleSoldier);
@@ -569,7 +569,7 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 		UnSetUIBusy(pSoldier->ubID);
 
 		// can't call SelectSoldier in mapscreen, that will initialize interface panels!!!
-		if (guiCurrentScreen == GAME_SCREEN && pSoldier->bTeam == gbPlayerNum)
+		if (guiCurrentScreen == GAME_SCREEN && pSoldier->bTeam == OUR_TEAM)
 		{
 			SelectSoldier(pVehicleSoldier->ubID, FALSE, TRUE);
 		}
@@ -605,11 +605,11 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 			}
 
 			// if in a squad, remove from squad, if not, check if in vehicle, if so remove, if not, then check if in mvt group..if so, move and destroy group
-			if (pSoldier->bTeam == gbPlayerNum && pSoldier->bAssignment < ON_DUTY)
+			if (pSoldier->bTeam == OUR_TEAM && pSoldier->bAssignment < ON_DUTY)
 			{
 				RemoveCharacterFromSquads(pSoldier);
 			}
-			else if (pSoldier->bTeam == gbPlayerNum && pSoldier->ubGroupID != 0)
+			else if (pSoldier->bTeam == OUR_TEAM && pSoldier->ubGroupID != 0)
 			{
 				// Flugente 2012-08-15: had very weird behaviour here. The outcommented code below failed, because the group size wasn't 0, which then threw an Assert()-error.
 				// This happened in r5468 when assigning a merc on repair duty to the truck, switching back and forth between the two
@@ -625,7 +625,7 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 			// set vehicle id
 			pSoldier->iVehicleId = iId;
 
-			if (pSoldier->bTeam == gbPlayerNum)
+			if (pSoldier->bTeam == OUR_TEAM)
 			{
 
 				if ((pSoldier->bAssignment != VEHICLE) || (pSoldier->iVehicleId != iId))
@@ -678,7 +678,7 @@ BOOLEAN AddSoldierToVehicle(SOLDIERTYPE *pSoldier, INT32 iId)
 				pSoldier->EVENT_StopMerc(pSoldier->sGridNo, pSoldier->ubDirection);
 
 				// can't call SetCurrentSquad OR SelectSoldier in mapscreen, that will initialize interface panels!!!
-				if (pSoldier->bTeam == gbPlayerNum && guiCurrentScreen == GAME_SCREEN)
+				if (pSoldier->bTeam == OUR_TEAM && guiCurrentScreen == GAME_SCREEN)
 				{
 					SetCurrentSquad(pVehicleSoldier->bAssignment, TRUE);
 				}
@@ -1678,10 +1678,10 @@ SOLDIERTYPE *GetVehicleSoldierPointerFromPassenger( SOLDIERTYPE *pSrcSoldier )
 	SOLDIERTYPE			 *pSoldier;
 
 	// End the turn of player charactors
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// look for all mercs on the same team,
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		if ( pSoldier->bActive && pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
 		{

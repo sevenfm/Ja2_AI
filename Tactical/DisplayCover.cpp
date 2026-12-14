@@ -510,7 +510,7 @@ void CalculateCover()
 
 	if( gubDrawMode == COVER_DRAW_OFF ||
 		gusSelectedSoldier == NOBODY ||
-		gTacticalStatus.ubCurrentTeam != gbPlayerNum)
+		gTacticalStatus.ubCurrentTeam != OUR_TEAM)
 	{
 		return;
 	}
@@ -578,8 +578,8 @@ void CalculateCover()
 					{
 						// OK, loop through all guys who are 'multi-selected' and
 						INT32	cnt;
-						cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-						for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+						cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+						for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 						{
 							if ( pSoldier->bActive && pSoldier->bInSector )
 							{
@@ -675,7 +675,7 @@ void CalculateCoverFromSoldier( SOLDIERTYPE* pFromSoldier, const INT32& sTargetG
 	bMyRealLevel = pFromSoldier->pathing.bLevel;
 
 	// sevenfm: move soldier to mouse spot
-	if (pFromSoldier->bTeam == gbPlayerNum &&
+	if (pFromSoldier->bTeam == OUR_TEAM &&
 		gubDrawMode == COVER_DRAW_MERC_VIEW &&
 		!TileIsOutOfBounds(usGridNo) &&
 		_KeyDown(SHIFT) &&
@@ -690,7 +690,7 @@ void CalculateCoverFromSoldier( SOLDIERTYPE* pFromSoldier, const INT32& sTargetG
 
 	if(!fMoveSoldier && 
 		gCurrentUIMode == LOOKCURSOR_MODE &&
-		pFromSoldier->bTeam == gbPlayerNum &&
+		pFromSoldier->bTeam == OUR_TEAM &&
 		(WeaponReady(pFromSoldier) || pFromSoldier->SpottingBonus() > 0) &&
 		!TileIsOutOfBounds(usGridNo) &&
 		//AIDirection(pFromSoldier->sGridNo, usGridNo) == pFromSoldier->ubDirection &&

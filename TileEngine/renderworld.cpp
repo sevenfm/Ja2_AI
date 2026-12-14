@@ -1031,7 +1031,7 @@ inline UINT16* GetShadeTable(LEVELNODE* pNode, SOLDIERTYPE* pSoldier, SOLDIERTYP
 	{
 		// Special effect - draw ghost if is seen by a guy in player's team but not current guy
 		// ATE: Todo: setup flag for 'bad-guy' - can releive some checks in renderer
-		if (!pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum))
+		if (!pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM))
 		{
 			SOLDIERTYPE* pSelSoldier;
 			if (gusSelectedSoldier != NOBODY)
@@ -1044,7 +1044,7 @@ inline UINT16* GetShadeTable(LEVELNODE* pNode, SOLDIERTYPE* pSoldier, SOLDIERTYP
 			}
 			INT8 bGlowShadeOffset;
 			bGlowShadeOffset = 0;
-			if (gTacticalStatus.ubCurrentTeam == gbPlayerNum)
+			if (gTacticalStatus.ubCurrentTeam == OUR_TEAM)
 			{
 				// Shade differently depending on visiblity
 				if (pSoldier->bLastRenderVisibleValue == 0)
@@ -1073,7 +1073,7 @@ inline UINT16* GetShadeTable(LEVELNODE* pNode, SOLDIERTYPE* pSoldier, SOLDIERTYP
 			}
 			// Set shade
 			// If a bad guy is highlighted
-			if (gfUIHandleSelectionAboveGuy == TRUE && MercPtrs[gsSelectedGuy]->bSide != gbPlayerNum)
+			if (gfUIHandleSelectionAboveGuy == TRUE && MercPtrs[gsSelectedGuy]->bSide != OUR_TEAM)
 			{
 				if (gsSelectedGuy == pSoldier->ubID)
 				{

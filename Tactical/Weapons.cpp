@@ -742,7 +742,7 @@ BOOLEAN	OKFireWeapon( SOLDIERTYPE *pSoldier )
 
 		if ( !EnoughAmmo( pSoldier, FALSE, pSoldier->ubAttackingHand ) )
 		{
-			if ( pSoldier->bTeam == gbPlayerNum	 )
+			if ( pSoldier->bTeam == OUR_TEAM	 )
 			{
 				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[ STR_2ND_CLIP_DEPLETED ] );
 				return( FALSE );
@@ -1730,7 +1730,7 @@ BOOLEAN UseThrown( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo )
 		fThrownItem = TRUE;
 	}
 
-	if ( pSoldier->bTeam == gbPlayerNum && gTacticalStatus.uiFlags & INCOMBAT )
+	if ( pSoldier->bTeam == OUR_TEAM && gTacticalStatus.uiFlags & INCOMBAT )
 	{
 		// Snap: Find the number of real targets for grenade attack
 		UINT16 usNumTargets = 0;
@@ -2396,7 +2396,7 @@ void StructureHit( INT32 iBullet, UINT16 usWeaponIndex, INT16 bWeaponStatus, UIN
 			if ( (pAttacker->bTeam != Menptr[ pAttacker->ubOppNum ].bTeam ) )
 			{
 				// if OPPONENT is under our control
-				if (Menptr[ pAttacker->ubOppNum ].bTeam == gbPlayerNum )
+				if (Menptr[ pAttacker->ubOppNum ].bTeam == OUR_TEAM )
 				{
 					// AGILITY GAIN: Opponent "dodged" a bullet shot at him (it missed)
 					StatChange( MercPtrs[ pAttacker->ubOppNum ], AGILAMT, 5, FROM_FAILURE );
@@ -2525,7 +2525,7 @@ void StructureHit( INT32 iBullet, UINT16 usWeaponIndex, INT16 bWeaponStatus, UIN
 			case MGCLASS:
 
 				// Guy has missed, play random sound
-				if (  ubAttackerID != NOBODY && MercPtrs[ ubAttackerID ]->bTeam == gbPlayerNum )
+				if (  ubAttackerID != NOBODY && MercPtrs[ ubAttackerID ]->bTeam == OUR_TEAM )
 				{
 					if ( !MercPtrs[ ubAttackerID ]->bDoBurst )
 					{
@@ -2784,7 +2784,7 @@ void StructureHit( INT32 iBullet, UINT16 usWeaponIndex, INT16 bWeaponStatus, UIN
 				// ATE: Show misses...( if our team )
 				if ( gGameSettings.fOptions[ TOPTION_SHOW_MISSES ] )
 				{
-					if ( ubAttackerID != NOBODY && MercPtrs[ ubAttackerID ]->bTeam == gbPlayerNum )
+					if ( ubAttackerID != NOBODY && MercPtrs[ ubAttackerID ]->bTeam == OUR_TEAM )
 					{
 						LocateGridNo( sGridNo );
 					}
@@ -3451,7 +3451,7 @@ INT32 TotalArmourProtection(SOLDIERTYPE *pTarget, UINT8 ubHitLocation, INT32 iIm
 					{
 						pVestPack->RemoveAttachment(&(*iter));
 						DirtyMercPanelInterface( pTarget, DIRTYLEVEL2 );
-						if (pTarget->bTeam == gbPlayerNum || pTarget->bVisible == TRUE)
+						if (pTarget->bTeam == OUR_TEAM || pTarget->bVisible == TRUE)
 						{
 							ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[61], pTarget->name );
 						}
@@ -3481,7 +3481,7 @@ INT32 TotalArmourProtection(SOLDIERTYPE *pTarget, UINT8 ubHitLocation, INT32 iIm
 							pArmour->RemoveAttachment(&(*iter));
 							DirtyMercPanelInterface(pTarget, DIRTYLEVEL2);
 
-							if (pTarget->bTeam == gbPlayerNum || pTarget->bVisible == TRUE)
+							if (pTarget->bTeam == OUR_TEAM || pTarget->bVisible == TRUE)
 							{
 								// report plates destroyed!
 								ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[61], pTarget->name);
@@ -4268,7 +4268,7 @@ void ShotMiss( UINT8 ubAttackerID, INT32 iBullet )
 		if ( (pAttacker->bTeam != Menptr[ pAttacker->ubOppNum ].bTeam ) )
 		{
 			// if OPPONENT is under our control
-			if (Menptr[ pAttacker->ubOppNum ].bTeam == gbPlayerNum )
+			if (Menptr[ pAttacker->ubOppNum ].bTeam == OUR_TEAM )
 			{
 				// AGILITY GAIN: Opponent "dodged" a bullet shot at him (it missed)
 				StatChange( MercPtrs[ pAttacker->ubOppNum ], AGILAMT, 5, FROM_FAILURE );
@@ -4285,7 +4285,7 @@ void ShotMiss( UINT8 ubAttackerID, INT32 iBullet )
 		case MGCLASS:
 
 			// Guy has missed, play random sound
-			if (  MercPtrs[ ubAttackerID ]->bTeam == gbPlayerNum )
+			if (  MercPtrs[ ubAttackerID ]->bTeam == OUR_TEAM )
 			{
 				if ( Random(40) == 0 )
 				{
@@ -4342,7 +4342,7 @@ void ShotMiss( UINT8 ubAttackerID, INT32 iBullet )
 		{
 			pBullet = GetBulletPtr( iBullet );
 
-			if ( pAttacker->bTeam == gbPlayerNum )
+			if ( pAttacker->bTeam == OUR_TEAM )
 			{
 				LocateGridNo( pBullet->sGridNo );
 			}
@@ -5578,7 +5578,7 @@ void ChangeInterfaceScopeMode(SOLDIERTYPE * pSoldier, INT8 bInterfaceScopeMode)
 
 BOOLEAN WillExplosiveWeaponFail( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj )
 {
-  if ( pSoldier->bTeam == gbPlayerNum || pSoldier->bVisible == 1 )
+  if ( pSoldier->bTeam == OUR_TEAM || pSoldier->bVisible == 1 )
   {
 	// malus for overheating
 	INT16 iOverheatMalus = 0;	
@@ -6364,7 +6364,7 @@ BOOLEAN ArtilleryStrike( UINT16 usItem, UINT8 ubOwnerID, INT32 sStartingGridNo, 
 	// sevenfm: start turnbased combat if enemy present in sector
 	if (!InTurnbasedCombat() && InCombat())
 	{
-		EnterCombatMode(gbPlayerNum);
+		EnterCombatMode(OUR_TEAM);
 	}
 
 	//REAL_OBJECT* pObject = &( ObjectSlots[ iID ] );

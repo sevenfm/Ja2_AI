@@ -98,7 +98,7 @@ BOOLEAN UseBlade( SOLDIERTYPE *pSoldier , INT32 sTargetGridNo )
 		iDiceRoll = PreRandom( 100 ) + 1;
 
 		// SANDRO - new mercs' records 
-		if ( pSoldier->bTeam == gbPlayerNum && pSoldier->ubProfile != NO_PROFILE )
+		if ( pSoldier->bTeam == OUR_TEAM && pSoldier->ubProfile != NO_PROFILE )
 		{
 			gMercProfiles[ pSoldier->ubProfile ].records.usBladeAttacks++;
 			if ( iDiceRoll <= iHitChance )
@@ -192,7 +192,7 @@ BOOLEAN UseBlade( SOLDIERTYPE *pSoldier , INT32 sTargetGridNo )
 			// if it was another team shooting at someone under our control
 			if ( (pSoldier->bTeam != Menptr[ pTargetSoldier->ubID ].bTeam ) )
 			{
-				if (pTargetSoldier->bTeam == gbPlayerNum)
+				if (pTargetSoldier->bTeam == OUR_TEAM)
 				{
 				 // AGILITY GAIN (10):  Target avoids a knife attack
 				 // Snap: stat gains should match stat requirements
@@ -439,7 +439,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 			// otherwise, if we are the player, we can steal multiple items if the other guy is collapsed, or we are successful, and
 			// if using fEnhancedCloseCombatSystem, only allow this if the other guy is not alerted
 			if (AllowedToStealFromTeamMate(pSoldier->ubID, pTargetSoldier->ubID) ||
-				pSoldier->bTeam == gbPlayerNum && (fSoldierCollapsed || iDiceRoll < (iHitChance * 2 / 3) && pTargetSoldier->aiData.bAlertStatus < STATUS_RED))
+				pSoldier->bTeam == OUR_TEAM && (fSoldierCollapsed || iDiceRoll < (iHitChance * 2 / 3) && pTargetSoldier->aiData.bAlertStatus < STATUS_RED))
 			{
 				fStealAttempt = TRUE;
 
@@ -507,7 +507,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 						// if we have something in main hand, place it into inventory or on the ground
 						if (pSoldier->inv[HANDPOS].exists() == true )
 						{
-							if( pSoldier->bTeam != gbPlayerNum )  // for enemies, ignore rules and place it anywhere
+							if( pSoldier->bTeam != OUR_TEAM )  // for enemies, ignore rules and place it anywhere
 							{
 								bEmptySl = FindEmptySlotWithin( pSoldier, BIGPOCKSTART, NUM_INV_SLOTS );
 								SwapObjs( pSoldier, HANDPOS, bEmptySl, TRUE );
@@ -521,7 +521,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 						// if twohanded item, place the secondhand item if any to temp space
 						if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pTargetSoldier->inv[HANDPOS].usItem].twohanded)
 						{
-							if( pSoldier->bTeam != gbPlayerNum )  // for enemies, ignore rules and place it anywhere
+							if( pSoldier->bTeam != OUR_TEAM )  // for enemies, ignore rules and place it anywhere
 							{
 								bEmptySl = FindEmptySlotWithin( pSoldier, BIGPOCKSTART, NUM_INV_SLOTS );
 								SwapObjs( pSoldier, SECONDHANDPOS, bEmptySl, TRUE );
@@ -535,7 +535,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 						if (pTargetSoldier->inv[HANDPOS].MoveThisObjectTo(gTempObject, 1) == 0)
 						{
 							// sevenfm: if stolen by AI from player, mark this object to drop later
-							if (pSoldier->bTeam != gbPlayerNum && pTargetSoldier->bTeam == gbPlayerNum)
+							if (pSoldier->bTeam != OUR_TEAM && pTargetSoldier->bTeam == OUR_TEAM)
 							{
 								gTempObject[0]->data.sObjectFlag |= TAKEN_TACTICAL;
 							}
@@ -544,7 +544,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 							{
 								pSoldier->ReLoadSoldierAnimationDueToHandItemChange( usOldItem, gTempObject.usItem );
 
-								if( pSoldier->bTeam != gbPlayerNum )  // make sure item is droppable now, so we don't lose our gun if killed this enemy
+								if( pSoldier->bTeam != OUR_TEAM )  // make sure item is droppable now, so we don't lose our gun if killed this enemy
 								{
 									pSoldier->inv[HANDPOS].fFlags &= ~OBJECT_UNDROPPABLE;
 								}
@@ -572,7 +572,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 					// Item dropped somewhere... roll based on the same chance to determine where!
 					else
 					{
-						if ( pSoldier->bTeam == gbPlayerNum )
+						if ( pSoldier->bTeam == OUR_TEAM )
 						{
 							pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
 						}
@@ -650,7 +650,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 				{
 					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE,	Message[ STR_FAILED_TO_STEAL_SOMETHING ], pSoldier->GetName(), ShortItemNames[ pTargetSoldier->inv[HANDPOS].usItem ] );
 
-					if ( pSoldier->bTeam == gbPlayerNum )
+					if ( pSoldier->bTeam == OUR_TEAM )
 					{
 						pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
 					}
@@ -673,8 +673,8 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 
 			// Give some experience
 			if ( iHitChance > 0 && 
-				pSoldier->bTeam == gbPlayerNum && 
-				pTargetSoldier->bTeam != gbPlayerNum && 
+				pSoldier->bTeam == OUR_TEAM && 
+				pTargetSoldier->bTeam != OUR_TEAM && 
 				!fSoldierCollapsed &&					// sevenfm: no experience when stealing from collapsed
 				!fNoMoreItems &&						// no experience when stealing nothing
 				!fNoMoreItemInHand &&
@@ -761,7 +761,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 			PossiblyStartEnemyTaunt( pSoldier, TAUNT_ATTACK_HTH, pTargetSoldier->ubID );
 
 			// SANDRO - new mercs' records 
-			if ( pSoldier->bTeam == gbPlayerNum && pSoldier->ubProfile != NO_PROFILE )
+			if ( pSoldier->bTeam == OUR_TEAM && pSoldier->ubProfile != NO_PROFILE )
 			{
 				gMercProfiles[ pSoldier->ubProfile ].records.usHtHAttacks++;
 				if (iDiceRoll <= iHitChance)
@@ -781,7 +781,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 				}
 			}
 
-			if ( pSoldier->bTeam == gbPlayerNum && pTargetSoldier->bTeam != gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM && pTargetSoldier->bTeam != OUR_TEAM )
 			{
 				// WDS 07/19/2008 - Random number use fix
 				// made an HTH attack; give experience
@@ -881,7 +881,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 					StatChange(pSoldier, AGILAMT, (ubExpGain + 1) / 3, FALSE);
 				}
 			}
-			else if ( pSoldier->bTeam != gbPlayerNum && pTargetSoldier->bTeam == gbPlayerNum )
+			else if ( pSoldier->bTeam != OUR_TEAM && pTargetSoldier->bTeam == OUR_TEAM )
 			{
 				// being attacked... if successfully dodged, give experience
 				if (iDiceRoll > iHitChance)
@@ -974,7 +974,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 						pTargetSoldier->ReLoadSoldierAnimationDueToHandItemChange(usOldHandItem, pTargetSoldier->inv[HANDPOS].usItem);
 						HandleSight(pTargetSoldier, SIGHT_LOOK);
 
-						if (pTargetSoldier->bTeam == gbPlayerNum)
+						if (pTargetSoldier->bTeam == OUR_TEAM)
 						{
 							fCharacterInfoPanelDirty = TRUE;
 							fInterfacePanelDirty = DIRTYLEVEL2;

@@ -940,7 +940,7 @@ FLOAT NCTHCalculator::CalcBaseSpecialBonus() const
 	}
 
 	// GAME DIFFICULTY
-	if (!(m_pSoldier->flags.uiStatusFlags & SOLDIER_PC) && (m_pSoldier->bSide != gbPlayerNum))
+	if (!(m_pSoldier->flags.uiStatusFlags & SOLDIER_PC) && (m_pSoldier->bSide != OUR_TEAM))
 	{
 		fBaseModifier += gGameCTHConstants.BASE_DIFFICULTY[gGameOptions.ubDifficultyLevel];
 	}
@@ -1362,7 +1362,7 @@ FLOAT NCTHCalculator::CalcAimSpecialBonus() const
 	FLOAT fAimModifier = 0;
 
 	// GAME DIFFICULTY
-	if (!(m_pSoldier->flags.uiStatusFlags & SOLDIER_PC) && (m_pSoldier->bSide != gbPlayerNum))
+	if (!(m_pSoldier->flags.uiStatusFlags & SOLDIER_PC) && (m_pSoldier->bSide != OUR_TEAM))
 	{
 		fAimModifier += gGameCTHConstants.AIM_DIFFICULTY[gGameOptions.ubDifficultyLevel];
 	}

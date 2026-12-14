@@ -244,7 +244,7 @@ void CALLBACK TimeProc( UINT uID,	UINT uMsg, DWORD dwUser, DWORD dw1,	DWORD dw2	
 				if( guiTacticalInterfaceFlags & INTERFACE_MAPSCREEN )
 				{
 					// IN Mapscreen, loop through player's team.....
-					for ( gCNT = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; gCNT <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; gCNT++ )
+					for ( gCNT = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; gCNT <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; gCNT++ )
 					{
 						gPSOLDIER = MercPtrs[ gCNT ];
 						timerDone |= UpdateTimeCounter( gPSOLDIER->timeCounters.PortraitFlashCounter, iTimeLeft );

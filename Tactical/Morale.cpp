@@ -187,8 +187,8 @@ void DecayTacticalMoraleModifiers( void )
 	UINT8 ubLoop, ubLoop2;
 	BOOLEAN				fHandleNervous;
 
-	ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pSoldier++ )
+	ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pSoldier++ )
 	{
 		//if the merc is active, in Arulco
 		// CJC: decay modifiers while asleep! or POW!
@@ -255,7 +255,7 @@ void DecayTacticalMoraleModifiers( void )
 					{
 						// look for anyone else in same sector
 						fHandleNervous = TRUE;
-						for ( ubLoop2 = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; ubLoop2 <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop2++ )
+						for ( ubLoop2 = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; ubLoop2 <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop2++ )
 						{
 							if ( MercPtrs[ ubLoop2 ] != pSoldier && MercPtrs[ ubLoop2 ]->bActive && MercPtrs[ ubLoop2 ]->sSectorX == pSoldier->sSectorX && MercPtrs[ ubLoop2 ]->sSectorY == pSoldier->sSectorY && MercPtrs[ ubLoop2 ]->bSectorZ == pSoldier->bSectorZ )
 							{
@@ -298,8 +298,8 @@ void DecayStrategicMoraleModifiers( void )
 	SOLDIERTYPE * pSoldier;
 	UINT8 ubLoop;
 
-	ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pSoldier++ )
+	ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pSoldier++ )
 	{
 		//if the merc is active, in Arulco
 		// CJC: decay modifiers while asleep! or POW!
@@ -355,7 +355,7 @@ void RefreshSoldierMorale( SOLDIERTYPE * pSoldier )
 
 		// SANDRO - STOMP traits 
 		// Squadleader's bonus to morale 
-		if (IS_MERC_BODY_TYPE(pSoldier) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == gbPlayerNum))
+		if (IS_MERC_BODY_TYPE(pSoldier) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == OUR_TEAM))
 		{
 			bMoraleMod += 5 * GetSquadleadersCountInVicinity(pSoldier, FALSE, FALSE);
 		}
@@ -499,7 +499,7 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 		{
 			// SANDRO - STOMP traits 
 			// Squadleader's bonus to morale 
-			if ( IS_MERC_BODY_TYPE( pSoldier ) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == gbPlayerNum) )
+			if ( IS_MERC_BODY_TYPE( pSoldier ) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == OUR_TEAM) )
 			{
 				bMoraleMod += (gSkillTraitValues.ubSLMoraleGainBonus * GetSquadleadersCountInVicinity( pSoldier, FALSE, FALSE ));
 			}
@@ -590,7 +590,7 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 		else if ( gGameOptions.fNewTraitSystem )
 		{
 			// SANDRO - STOMP traits - squadleader's bonus to morale 
-			if ( IS_MERC_BODY_TYPE( pSoldier ) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == gbPlayerNum) )
+			if ( IS_MERC_BODY_TYPE( pSoldier ) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == OUR_TEAM) )
 			{
 				switch ( bMoraleEvent ) // certain thing are not supported by our squadleader
 				{
@@ -773,8 +773,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 
 		case MORALE_BATTLE_WON:
 			// affects everyone to varying degrees
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive )
 				{
@@ -792,8 +792,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 			break;
 		case MORALE_RAN_AWAY:
 			// affects everyone to varying degrees
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive )
 				{
@@ -859,8 +859,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 		case MORALE_MONSTER_QUEEN_KILLED:
 		case MORALE_DEIDRANNA_KILLED:
 			// affects everyone, everywhere
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive )
 				{
@@ -888,8 +888,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 		case MORALE_GREAT_MORALE:
 		case MORALE_AIRSTRIKE:
 			// affects every in sector
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive && SOLDIER_IN_SECTOR( pTeamSoldier, sMapX, sMapY, bMapZ ) )
 				{
@@ -903,8 +903,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 			Assert( pSoldier );
 
 			// affects everyone
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive )
 				{
@@ -917,8 +917,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 			Assert( pSoldier );
 
 			// affects everyone, in sector differently than not, extra bonuses if it's a buddy or hated merc
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive && pTeamSoldier->ubProfile != NO_PROFILE)
 				{
@@ -975,8 +975,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 			// female mercs get unhappy based on how sexist they are (=hate men)
 			// gentlemen males get unhappy too
 
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive && pTeamSoldier->ubProfile != NO_PROFILE )
 				{
@@ -1132,8 +1132,8 @@ void HourlyMoraleUpdate( void )
 	BOOLEAN								fFoundHated = FALSE;
 	INT8									bHated;
 
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	// loop through all mercs to calculate their morale
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; ++bMercID,pSoldier++)
@@ -1168,7 +1168,7 @@ void HourlyMoraleUpdate( void )
 			bHighestTeamLeadership = EffectiveLeadership( pSoldier );
 
 			// loop through all other mercs
-			bOtherID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+			bOtherID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 			for ( pOtherSoldier = MercPtrs[ bOtherID ]; bOtherID <= bLastTeamID; bOtherID++,pOtherSoldier++)
 			{
 				// skip past ourselves and all inactive mercs
@@ -1322,8 +1322,8 @@ void HandleSnitchCheck( void )
 	// anv: save merc id and his negative morale event for snitches
 	std::vector<SnitchEvent>				snitcheventvector;
 
-	bMercID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[gbPlayerNum].bLastID;
+	bMercID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[OUR_TEAM].bLastID;
 
 	// loop through all mercs to calculate their morale
 	for ( pSoldier = MercPtrs[bMercID]; bMercID <= bLastTeamID; ++bMercID, pSoldier++ )
@@ -1349,7 +1349,7 @@ void HandleSnitchCheck( void )
 				fSameGroupOnly = FALSE;
 			}
 			// loop through all other mercs
-			bOtherID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
+			bOtherID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
 			for ( pOtherSoldier = MercPtrs[bOtherID]; bOtherID <= bLastTeamID; ++bOtherID, pOtherSoldier++ )
 			{
 				// skip past ourselves and all inactive mercs
@@ -1530,8 +1530,8 @@ void RememberSnitchableEvent( UINT8 ubTargetProfile, UINT8 ubSecondaryTargetProf
 	pOtherSoldier = FindSoldierByProfileID( ubSecondaryTargetProfile, FALSE );
 
 	// loop through all other mercs
-	bSnitchID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-	for ( pSnitch = MercPtrs[bSnitchID]; bSnitchID <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++bSnitchID, pSnitch++ )
+	bSnitchID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+	for ( pSnitch = MercPtrs[bSnitchID]; bSnitchID <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++bSnitchID, pSnitch++ )
 	{
 		ubSnitchProfile = pSnitch->ubProfile;
 		// skip past ourselves and all inactive mercs

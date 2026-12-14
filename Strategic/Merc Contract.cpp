@@ -750,8 +750,8 @@ void HandleBuddiesReactionToFiringMerc(SOLDIERTYPE *pFiredSoldier, INT8 bMoraleE
 	SOLDIERTYPE *					pSoldier;
 
 
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 	// loop through all mercs to find buddies
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; bMercID++,pSoldier++)
 	{

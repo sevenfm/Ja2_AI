@@ -1008,14 +1008,14 @@ BOOLEAN TurnSoldierIntoCorpse(SOLDIERTYPE *pSoldier, BOOLEAN fRemoveMerc, BOOLEA
 	Corpse.uiTimeOfDeath = GetWorldTotalMin();
 
 	// If corpse is not valid. make items visible
-	if (ubType == NO_CORPSE && pSoldier->bTeam != gbPlayerNum)
+	if (ubType == NO_CORPSE && pSoldier->bTeam != OUR_TEAM)
 	{
 		usItemFlags &= (~WORLD_ITEM_DONTRENDER);
 	}
 
 	// ATE: If the queen is killed, she should
 	// make items visible because it ruins end sequence....
-	if (pSoldier->ubProfile == QUEEN || pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->ubProfile == QUEEN || pSoldier->bTeam == OUR_TEAM)
 	{
 		bItemsVisible = 1;
 	}
@@ -1061,7 +1061,7 @@ BOOLEAN TurnSoldierIntoCorpse(SOLDIERTYPE *pSoldier, BOOLEAN fRemoveMerc, BOOLEA
 				// Check if it's supposed to be dropped
 				// silversurfer: new option to drop items from CIV_TEAM regardless of "OBJECT_UNDROPPABLE" flag
 				if (!((*pObj).fFlags & OBJECT_UNDROPPABLE) ||
-					pSoldier->bTeam == gbPlayerNum ||
+					pSoldier->bTeam == OUR_TEAM ||
 					gGameExternalOptions.fCiviliansDropAll && pSoldier->bTeam == CIV_TEAM && !IsVehicle(pSoldier))
 				{
 					// and make sure that it really is a droppable item type
@@ -1193,7 +1193,7 @@ BOOLEAN TurnSoldierIntoCorpse(SOLDIERTYPE *pSoldier, BOOLEAN fRemoveMerc, BOOLEA
 	{
 		// If not a player, you can completely remove soldiertype
 		// otherwise, just remove their graphic
-		if (pSoldier->bTeam != gbPlayerNum)
+		if (pSoldier->bTeam != OUR_TEAM)
 		{
 			// Remove merc!
 			// ATE: Remove merc slot first - will disappear if no corpse data found!
@@ -1218,7 +1218,7 @@ BOOLEAN TurnSoldierIntoCorpse(SOLDIERTYPE *pSoldier, BOOLEAN fRemoveMerc, BOOLEA
 	iCorpseID = AddRottingCorpse(&Corpse);
 
 	// If this is our guy......make visible...
-	//if ( pSoldier->bTeam == gbPlayerNum )
+	//if ( pSoldier->bTeam == OUR_TEAM )
 	/*if (iCorpseID != -1)
 	{
 		MakeCorpseVisible(pSoldier, &(gRottingCorpse[iCorpseID]));
@@ -2720,7 +2720,7 @@ void ReduceAmmoDroppedByNonPlayerSoldiers(SOLDIERTYPE *pSoldier, INT32 iInvSlot)
 	Assert((iInvSlot >= 0) && (iInvSlot < (INT32)pSoldier->inv.size()));
 
 	// if not a player soldier
-	if (pSoldier->bTeam != gbPlayerNum)
+	if (pSoldier->bTeam != OUR_TEAM)
 	{
 		OBJECTTYPE *pObj = &(pSoldier->inv[iInvSlot]);
 
@@ -2745,7 +2745,7 @@ void ReduceAttachmentsOnGunForNonPlayerChars(SOLDIERTYPE *pSoldier, OBJECTTYPE *
 
 	//If this item has any attachments, is not from a player, and is overwritable. It's also only for guns.
 	if ((*pObj)[0]->AttachmentListSize() > 0 && 
-		pSoldier->bTeam != gbPlayerNum && 
+		pSoldier->bTeam != OUR_TEAM && 
 		!((*pObj).fFlags & OBJECT_NO_OVERWRITE) && 
 		Item[pObj->usItem].usItemClass == IC_GUN)
 		//!gGameOptions.fEnemiesDropAllItems)
@@ -2848,10 +2848,10 @@ void LookForAndMayCommentOnSeeingCorpse(SOLDIERTYPE *pSoldier, INT32 sGridNo, UI
 		if (Random(2) == 1)
 		{
 			// IF IT'S THE SELECTED GUY, MAKE ANOTHER SELECTED!
-			cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID;
+			cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID;
 
 			// look for all mercs on the same team,
-			for (pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++, pTeamSoldier++)
+			for (pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++, pTeamSoldier++)
 			{
 				// ATE: Ok, lets check for some basic things here!				
 				if (pTeamSoldier->stats.bLife >= OKLIFE && !TileIsOutOfBounds(pTeamSoldier->sGridNo) && pTeamSoldier->bActive && pTeamSoldier->bInSector)

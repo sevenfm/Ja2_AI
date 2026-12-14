@@ -347,7 +347,7 @@ void InteractWithOpenableStruct( SOLDIERTYPE *pSoldier, STRUCTURE *pStructure, U
 			// Send this guy into stationary stance....
 			pSoldier->EVENT_StopMerc( pSoldier->sGridNo, pSoldier->ubDirection );
 
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, TacticalStr[ DOOR_IS_BUSY ] );
 			else
 				DebugMsg(TOPIC_JA2, DBG_LEVEL_3, String("Trying to open door and door is busy: %d", pSoldier->ubID));
@@ -364,7 +364,7 @@ void InteractWithOpenableStruct( SOLDIERTYPE *pSoldier, STRUCTURE *pStructure, U
 	if ( pStructure->fFlags & STRUCTURE_OPEN )
 	{
 		DebugAI(String("InteractWithOpenableStruct: close door"));
-		if ( pSoldier->ubID <= gTacticalStatus.Team[ gbPlayerNum ].bLastID && !( pStructure->fFlags & STRUCTURE_SWITCH ) )
+		if ( pSoldier->ubID <= gTacticalStatus.Team[ OUR_TEAM ].bLastID && !( pStructure->fFlags & STRUCTURE_SWITCH ) )
 		{
 			// Bring up menu to decide what to do....
 			pSoldier->SoldierGotoStationaryStance( );
@@ -397,7 +397,7 @@ void InteractWithOpenableStruct( SOLDIERTYPE *pSoldier, STRUCTURE *pStructure, U
 	{
 		DebugAI(String("InteractWithOpenableStruct: open door"));
 		// Bring up the menu, only if it has a lock!
-		if (pSoldier->ubID <= gTacticalStatus.Team[gbPlayerNum].bLastID)
+		if (pSoldier->ubID <= gTacticalStatus.Team[OUR_TEAM].bLastID)
 		{
 			pDoor = FindDoorInfoAtGridNo(pBaseStructure->sGridNo);
 
@@ -1203,7 +1203,7 @@ BOOLEAN HandleDoorsOpenClose( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE * 
 		if (pSoldier )
 		{
 			// OK, Are we a player merc or AI?
-			if ( pSoldier->bTeam != gbPlayerNum )
+			if ( pSoldier->bTeam != OUR_TEAM )
 			{
 				// If an AI guy... do LOS check first....
 				// If guy is visible... OR fading...
@@ -1343,7 +1343,7 @@ BOOLEAN HandleDoorsOpenClose( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE * 
 		if (pSoldier )
 		{
 			// OK, Are we a player merc or AI?
-			if ( pSoldier->bTeam != gbPlayerNum )
+			if ( pSoldier->bTeam != OUR_TEAM )
 			{
 				// If an AI guy... do LOS check first....
 				// If guy is visible... OR fading...

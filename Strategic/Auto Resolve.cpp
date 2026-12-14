@@ -2851,7 +2851,7 @@ DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"Autoresolve2");
 	}
 
 	//KM : Aug 09, 1999 Patch fix -- Would break future dialog while time compressing
-	gTacticalStatus.ubCurrentTeam = gbPlayerNum;
+	gTacticalStatus.ubCurrentTeam = OUR_TEAM;
 
 	gpBattleGroup = NULL;
 
@@ -4665,7 +4665,7 @@ void AttackTarget( SOLDIERCELL *pAttacker, SOLDIERCELL *pTarget )
 							gMercProfiles[ pAttacker->pSoldier->ubProfile ].records.usKillsCreatures++;
 						else if ( TANK( pTarget->pSoldier ) ) // we hardly can kill a tank in autoresolve, but well.. who knows..
 							gMercProfiles[ pAttacker->pSoldier->ubProfile ].records.usKillsTanks++;
-						else if ( pTarget->pSoldier->bTeam == CIV_TEAM && !pTarget->pSoldier->aiData.bNeutral && pTarget->pSoldier->bSide != gbPlayerNum )
+						else if ( pTarget->pSoldier->bTeam == CIV_TEAM && !pTarget->pSoldier->aiData.bNeutral && pTarget->pSoldier->bSide != OUR_TEAM )
 							gMercProfiles[ pAttacker->pSoldier->ubProfile ].records.usKillsHostiles++;
 						else
 							gMercProfiles[ pAttacker->pSoldier->ubProfile ].records.usKillsOthers++;
@@ -4864,7 +4864,7 @@ void TargetHitCallback( SOLDIERCELL *pTarget, INT32 index )
 								gMercProfiles[ pKiller->pSoldier->ubProfile ].records.usKillsCreatures++;
 							else if ( TANK( pTarget->pSoldier ) ) // we hardly can kill a tank in autoresolve, but well.. who knows..
 								gMercProfiles[ pKiller->pSoldier->ubProfile ].records.usKillsTanks++;
-							else if ( pTarget->pSoldier->bTeam == CIV_TEAM && !pTarget->pSoldier->aiData.bNeutral && pTarget->pSoldier->bSide != gbPlayerNum )
+							else if ( pTarget->pSoldier->bTeam == CIV_TEAM && !pTarget->pSoldier->aiData.bNeutral && pTarget->pSoldier->bSide != OUR_TEAM )
 								gMercProfiles[ pKiller->pSoldier->ubProfile ].records.usKillsHostiles++;
 							else
 								gMercProfiles[ pKiller->pSoldier->ubProfile ].records.usKillsOthers++;
@@ -4887,7 +4887,7 @@ void TargetHitCallback( SOLDIERCELL *pTarget, INT32 index )
 					// SANDRO - new mercs' records
 					if( pKiller )
 					{
-						if( pKiller->uiFlags & CELL_MERC && pKiller->pSoldier->bTeam == gbPlayerNum )
+						if( pKiller->uiFlags & CELL_MERC && pKiller->pSoldier->bTeam == OUR_TEAM )
 							gMercProfiles[ pAssister1->pSoldier->ubProfile ].records.usAssistsMercs++;
 						else if ( pKiller->pSoldier->bTeam == MILITIA_TEAM )
 							gMercProfiles[ pAssister1->pSoldier->ubProfile ].records.usAssistsMilitia++;
@@ -4913,7 +4913,7 @@ void TargetHitCallback( SOLDIERCELL *pTarget, INT32 index )
 					// SANDRO - new mercs' records
 					if( pKiller )
 					{
-						if( pKiller->uiFlags & CELL_MERC && pKiller->pSoldier->bTeam == gbPlayerNum )
+						if( pKiller->uiFlags & CELL_MERC && pKiller->pSoldier->bTeam == OUR_TEAM )
 							gMercProfiles[ pAssister2->pSoldier->ubProfile ].records.usAssistsMercs++;
 						else if ( pKiller->pSoldier->bTeam == MILITIA_TEAM )
 							gMercProfiles[ pAssister2->pSoldier->ubProfile ].records.usAssistsMilitia++;

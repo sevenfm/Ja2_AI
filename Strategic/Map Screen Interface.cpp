@@ -6277,9 +6277,9 @@ BOOLEAN CanCharacterMoveInStrategic( SOLDIERTYPE *pSoldier, INT8 *pbErrorNumber 
 		if ( InARoom( pSoldier->sGridNo, &usRoom ) && usRoom >= 22 && usRoom <= 41 )
 		{
 
-			cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+			cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
-			for ( pSoldier2 = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier2++)
+			for ( pSoldier2 = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier2++)
 			{
 				if ( pSoldier2->bActive )
 				{

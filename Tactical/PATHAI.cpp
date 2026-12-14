@@ -605,7 +605,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 	fTurnBased = ((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT));
 
-	fPathingForPlayer = ((s->bTeam == gbPlayerNum) && (!gTacticalStatus.fAutoBandageMode) && !(s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL));
+	fPathingForPlayer = ((s->bTeam == OUR_TEAM) && (!gTacticalStatus.fAutoBandageMode) && !(s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL));
 	// sevenfm: allow jumping with a backpack
 	//fNonFenceJumper = !( IS_MERC_BODY_TYPE( s ) ) || (UsingNewInventorySystem() == true && FindBackpackOnSoldier( s ) != ITEM_NOT_FOUND);//Moa: added backpack check
 	fNonFenceJumper = !(IS_MERC_BODY_TYPE(s));
@@ -1168,7 +1168,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				{
 					// For our team, skip a location with a known mines unless it is the end of our
 					// path; for others on our side, skip such locations completely;
-					if (s->bTeam != gbPlayerNum || newLoc != iDestination)
+					if (s->bTeam != OUR_TEAM || newLoc != iDestination)
 					{
 						if (gpWorldLevelData[newLoc].usFlags & MAPELEMENT_PLAYER_MINE_PRESENT)
 						{
@@ -1750,7 +1750,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			}
 
 			// bloodcats/zombies avoid light
-			if (s->bTeam != gbPlayerNum &&
+			if (s->bTeam != OUR_TEAM &&
 				(s->IsZombie() || s->IsBloodcat()) &&
 				!AreInMeanwhile())
 			{
@@ -1768,7 +1768,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			}
 
 			// penalize locations with light and fresh corpses
-			if (s->bTeam != gbPlayerNum &&
+			if (s->bTeam != OUR_TEAM &&
 				!s->IsBoxer() &&
 				!AreInMeanwhile() &&
 				s->IsMercBodyType() &&
@@ -2697,7 +2697,7 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 					}
 
 					// Check if doors if not player's merc (they have to open them manually)
-					if (sSwitchValue == TRAVELCOST_DOOR && pSold->bTeam != gbPlayerNum)
+					if (sSwitchValue == TRAVELCOST_DOOR && pSold->bTeam != OUR_TEAM)
 					{
 						sMovementAPsCost += GetAPsToOpenDoor(pSold) + GetAPsToOpenDoor(pSold); // Include open and close costs!
 					}

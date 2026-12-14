@@ -3325,8 +3325,8 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 		BOOLEAN				fFoundAMerc=FALSE;
 
 		// Set locator to first merc
-		sSoldierCnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+		sSoldierCnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 		for ( pSoldier = MercPtrs[ sSoldierCnt ]; sSoldierCnt <= bLastTeamID; sSoldierCnt++,pSoldier++)
 		{
@@ -6109,7 +6109,7 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	if (gTacticalStatus.bBoxingState == NOT_BOXING)
 	{
 		SOLDIERTYPE	*pTeamSoldier;
-		for (INT8 bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++)
+		for (INT8 bLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++)
 		{
 			pTeamSoldier = MercPtrs[bLoop];
 
@@ -6416,7 +6416,7 @@ BOOLEAN LoadSoldierStructure( HWFILE hFile )
 			}
 
 			//if the soldier is an IMP character
-			//if( Menptr[cnt].ubWhatKindOfMercAmI == MERC_TYPE__PLAYER_CHARACTER && Menptr[cnt].bTeam == gbPlayerNum )
+			//if( Menptr[cnt].ubWhatKindOfMercAmI == MERC_TYPE__PLAYER_CHARACTER && Menptr[cnt].bTeam == OUR_TEAM )
 			//{
 			//	ResetIMPCharactersEyesAndMouthOffsets( Menptr[ cnt ].ubProfile );
 			//}
@@ -8030,7 +8030,7 @@ BOOLEAN SaveGeneralInfo( HWFILE hFile )
 	sGeneralInfo.fCreatureMeanwhileScenePlayed = gfCreatureMeanwhileScenePlayed;
 
 	//save the global player num
-	sGeneralInfo.ubPlayerNum = gbPlayerNum;
+	sGeneralInfo.ubPlayerNum = OUR_TEAM;
 
 	//New stuff for the Prebattle interface / autoresolve
 	sGeneralInfo.fPersistantPBI									= gfPersistantPBI;
@@ -8595,9 +8595,6 @@ BOOLEAN LoadGeneralInfo( HWFILE hFile )
 
 	gfCreatureMeanwhileScenePlayed = sGeneralInfo.fCreatureMeanwhileScenePlayed;
 
-	//load the global player num
-	gbPlayerNum = sGeneralInfo.ubPlayerNum;
-
 	//New stuff for the Prebattle interface / autoresolve
 	gfPersistantPBI									= sGeneralInfo.fPersistantPBI;
 	gubEnemyEncounterCode						= sGeneralInfo.ubEnemyEncounterCode;
@@ -8690,8 +8687,8 @@ BOOLEAN LoadGeneralInfo( HWFILE hFile )
 		
 		SOLDIERTYPE * pSoldier;
 		INT8 bMercID, bLastTeamID;
-		bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+		bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 		for (pSoldier = MercPtrs[bMercID]; bMercID <= bLastTeamID; ++bMercID, pSoldier++)
 		{
@@ -8945,8 +8942,8 @@ void GetBestPossibleSectorXYZValues( INT16 *psSectorX, INT16 *psSectorY, INT8 *p
 		BOOLEAN				fFoundAMerc=FALSE;
 
 		// Set locator to first merc
-		sSoldierCnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+		sSoldierCnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 		//loop through all the mercs on the players team to find the one that is not moving
 		for ( pSoldier = MercPtrs[ sSoldierCnt ]; sSoldierCnt <= bLastTeamID; sSoldierCnt++,pSoldier++)
@@ -8970,8 +8967,8 @@ void GetBestPossibleSectorXYZValues( INT16 *psSectorX, INT16 *psSectorY, INT8 *p
 		if( !fFoundAMerc )
 		{
 			// Set locator to first merc
-			sSoldierCnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+			sSoldierCnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 			//loop through all the mercs and find one that is moving
 			for ( pSoldier = MercPtrs[ sSoldierCnt ]; sSoldierCnt <= bLastTeamID; sSoldierCnt++,pSoldier++)

@@ -773,10 +773,10 @@ void RenderRadarScreen( )
 					usLineColor = Get16BPPColor(gTacticalStatus.Team[pSoldier->bTeam].RadarColor);
 
 					// If on roof, make darker....
-					if (pSoldier->bTeam == gbPlayerNum && pSoldier->pathing.bLevel > 0)
+					if (pSoldier->bTeam == OUR_TEAM && pSoldier->pathing.bLevel > 0)
 						usLineColor = Get16BPPColor(FROMRGB(150, 150, 0));
 
-					if (pSoldier->bTeam == gbPlayerNum && pSoldier->bAssignment == gsSelectedSquadLine)
+					if (pSoldier->bTeam == OUR_TEAM && pSoldier->bAssignment == gsSelectedSquadLine)
 						usLineColor = Get16BPPColor(FROMRGB(240, 120, 0));
 
 					// Are we a selected guy?
@@ -786,7 +786,7 @@ void RenderRadarScreen( )
 					if (pSoldier->bTeam == CIV_TEAM)
 					{
 						// Override civ team with red if hostile...
-						if (pSoldier->bSide != gbPlayerNum && !pSoldier->aiData.bNeutral)
+						if (pSoldier->bSide != OUR_TEAM && !pSoldier->aiData.bNeutral)
 							usLineColor = Get16BPPColor(FROMRGB(255, 0, 0));
 						// if uncovered, different colour (so the player doesn't have to search for us)
 						else if (gGameExternalOptions.fKnownNPCsUseDifferentColour && pSoldier->ubProfile != NO_PROFILE && !zHiddenNames[pSoldier->ubProfile].Hidden)
@@ -808,7 +808,7 @@ void RenderRadarScreen( )
 						usLineColor = Get16BPPColor(gTacticalStatus.Team[MILITIA_TEAM].RadarColor);
 
 					// Render different color if an enemy and he's unconscious
-					if (pSoldier->bTeam != gbPlayerNum && pSoldier->stats.bLife < OKLIFE)
+					if (pSoldier->bTeam != OUR_TEAM && pSoldier->stats.bLife < OKLIFE)
 					{
 						usLineColor = Get16BPPColor(FROMRGB(128, 128, 128));
 					}

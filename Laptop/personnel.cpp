@@ -8909,7 +8909,7 @@ INT8 CalculateMercsAchievemntPercentage( INT32 IMercId )
 	unsigned long ulTotalMercPoints = 0;
 
 	// run through active soldiers
-	for ( cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++)
+	for ( cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++)
 	{
 		pTeamSoldier = MercPtrs[cnt];
 		// Only count stats of merc (not vehicles)

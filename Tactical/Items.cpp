@@ -2793,7 +2793,7 @@ BOOLEAN ReloadGun( SOLDIERTYPE * pSoldier, OBJECTTYPE * pGun, OBJECTTYPE * pAmmo
 		}
 	}
 
-	if (pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->bTeam == OUR_TEAM)
 	{
 		// spit out a message if this is one of our folks reloading
 		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_PLAYER_RELOADS], pSoldier->GetName() );
@@ -3625,7 +3625,7 @@ BOOLEAN OBJECTTYPE::AttachObjectOAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttac
 					//AutoPlaceObject( pAttachment );
 					//ADB ubWeight has been removed, see comments in OBJECTTYPE
 					//this->ubWeight = CalculateObjectWeight( this );
-					if (pSoldier->bTeam == gbPlayerNum)
+					if (pSoldier->bTeam == OUR_TEAM)
 					{
 						pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
 					}
@@ -3877,7 +3877,7 @@ BOOLEAN OBJECTTYPE::AttachObjectOAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttac
 				else
 					pAttachment->RemoveObjectsFromStack(1);
 
-				if (pSoldier && pSoldier->bTeam == gbPlayerNum)
+				if (pSoldier && pSoldier->bTeam == OUR_TEAM)
 				{
 					pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
 				}
@@ -4508,14 +4508,14 @@ BOOLEAN OBJECTTYPE::AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttac
 			if ((*this)[subObject]->data.objectStatus == 0)
 			{
 				this->RemoveObjectsFromStack(1);
-				if (pSoldier->bTeam == gbPlayerNum)
+				if (pSoldier->bTeam == OUR_TEAM)
 				{
 					pSoldier->DoMercBattleSound(BATTLE_SOUND_CURSE1);
 				}
 			}
 			else
 			{
-				if (pSoldier->bTeam == gbPlayerNum)
+				if (pSoldier->bTeam == OUR_TEAM)
 				{
 					pSoldier->DoMercBattleSound(BATTLE_SOUND_COOL1);
 				}
@@ -4692,7 +4692,7 @@ BOOLEAN OBJECTTYPE::AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttac
 				//AutoPlaceObject( pAttachment );
 				//ADB ubWeight has been removed, see comments in OBJECTTYPE
 				//this->ubWeight = CalculateObjectWeight( this );
-				if (pSoldier->bTeam == gbPlayerNum)
+				if (pSoldier->bTeam == OUR_TEAM)
 				{
 					pSoldier->DoMercBattleSound(BATTLE_SOUND_COOL1);
 				}
@@ -5223,7 +5223,7 @@ BOOLEAN OBJECTTYPE::AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttac
 				pAttachment->RemoveObjectsFromStack(1);
 			}
 
-			if (pSoldier->bTeam == gbPlayerNum)
+			if (pSoldier->bTeam == OUR_TEAM)
 			{
 				pSoldier->DoMercBattleSound(BATTLE_SOUND_COOL1);
 			}
@@ -6671,7 +6671,7 @@ BOOLEAN PlaceObject( SOLDIERTYPE * pSoldier, INT8 bPos, OBJECTTYPE * pObj )
 	}
 
 	// ATE: Put this in to see if we should update the robot, if we were given a controller...
-	if ( pSoldier->bTeam == gbPlayerNum && fObjectWasRobotRemote )
+	if ( pSoldier->bTeam == OUR_TEAM && fObjectWasRobotRemote )
 	{
 		pSoldier->UpdateRobotControllerGivenController( );
 	}
@@ -9073,7 +9073,7 @@ BOOLEAN DamageItemOnGround( OBJECTTYPE * pObject, INT32 sGridNo, INT8 bLevel, IN
 		// SANDRO - merc records
 		if ( (pObject->fFlags & OBJECT_ARMED_BOMB) && ((*pObject)[0]->data.misc.ubBombOwner > 1) )
 		{
-			if ( MercPtrs[ ((*pObject)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObject)[0]->data.misc.ubBombOwner - 2) ]->bTeam == gbPlayerNum ) 
+			if ( MercPtrs[ ((*pObject)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObject)[0]->data.misc.ubBombOwner - 2) ]->bTeam == OUR_TEAM ) 
 				gMercProfiles[ MercPtrs[ ((*pObject)[0]->data.misc.ubBombOwner - 2) ]->ubProfile ].records.usExpDetonated++;
 		}
 
@@ -9422,7 +9422,7 @@ void WaterDamage( SOLDIERTYPE *pSoldier )
 		}
 	}
 
-	if ( pSoldier->bTeam == gbPlayerNum && pSoldier->aiData.bMonsterSmell > 0 )
+	if ( pSoldier->bTeam == OUR_TEAM && pSoldier->aiData.bMonsterSmell > 0 )
 	{
 		if ( pSoldier->MercInDeepWater( ) )
 		{
@@ -9919,7 +9919,7 @@ BOOLEAN ApplyCanteen(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN *pfGoodA
 		return( TRUE );
 	}
 
-	if (pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->bTeam == OUR_TEAM)
 	{
 		if (gMercProfiles[pSoldier->ubProfile].bSex == MALE)
 			PlayJA2Sample(DRINK_CANTEEN_MALE, RATE_11025, LOWVOLUME, 1, MIDDLEPAN);
@@ -14453,7 +14453,7 @@ INT16 GetMinRangeForAimBonus( SOLDIERTYPE* pSoldier, OBJECTTYPE * pObj )
 		bonus = Item[pObj->usItem].minrangeforaimbonus;
 
 		// use active scope
-		if ( gGameExternalOptions.fScopeModes && pSoldier && pSoldier->bTeam == gbPlayerNum && Item[pObj->usItem].usItemClass == IC_GUN )
+		if ( gGameExternalOptions.fScopeModes && pSoldier && pSoldier->bTeam == OUR_TEAM && Item[pObj->usItem].usItemClass == IC_GUN )
 		{
 			std::map<INT8, OBJECTTYPE*> ObjList;
 			GetScopeLists(pSoldier, pObj, ObjList);

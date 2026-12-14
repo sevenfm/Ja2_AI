@@ -257,7 +257,7 @@ void HandleSoldierAI( SOLDIERTYPE *pSoldier ) // FIXME - this function is named 
 	// If TURN BASED and NOT NPC's turn, or realtime and not our chance to think, bail...
 	if (gfTurnBasedAI)
 	{
-		if ( (pSoldier->bTeam != OUR_TEAM) && gTacticalStatus.ubCurrentTeam == gbPlayerNum )
+		if ( (pSoldier->bTeam != OUR_TEAM) && gTacticalStatus.ubCurrentTeam == OUR_TEAM )
 		{
 			return;
 		}
@@ -738,7 +738,7 @@ void EndAIGuysTurn( SOLDIERTYPE *pSoldier )
 		}
 
 		// search for any player merc to say close call quote
-		for ( ubID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; ubID <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubID++ )
+		for ( ubID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; ubID <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubID++ )
 		{
 			if ( OK_INSECTOR_MERC( MercPtrs[ ubID ] ) )
 			{
@@ -3077,7 +3077,7 @@ void ManChecksOnFriends(SOLDIERTYPE *pSoldier)
 
 void SetNewSituation( SOLDIERTYPE * pSoldier )
 {
-	if ( pSoldier->bTeam != gbPlayerNum )
+	if ( pSoldier->bTeam != OUR_TEAM )
 	{
 		if ( pSoldier->ubQuoteRecord == 0 && !gTacticalStatus.fAutoBandageMode && !(pSoldier->aiData.bNeutral && gTacticalStatus.uiFlags & ENGAGED_IN_CONV) )
 		{
@@ -3209,7 +3209,7 @@ void UpdateFastForwardMode( SOLDIERTYPE* pSoldier, INT8 bAction )
 	if( !( gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT ) ||
 		pSoldier->flags.uiStatusFlags & SOLDIER_PC ||
 		pSoldier->bVisible == TRUE ||
-		gTacticalStatus.ubCurrentTeam == gbPlayerNum ||
+		gTacticalStatus.ubCurrentTeam == OUR_TEAM ||
 		gTacticalStatus.bBoxingState != NOT_BOXING ||
 		gTacticalStatus.uiFlags & ENGAGED_IN_CONV ||
 		gpCurrentTalkingFace != NULL && gpCurrentTalkingFace->fTalking ||

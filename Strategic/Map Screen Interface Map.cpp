@@ -1306,7 +1306,7 @@ INT32 ShowVehicles(INT16 sMapX, INT16 sMapY, INT32 iCount)
 					// this skips the chopper, which has no soldier
 					if ( pVehicleSoldier )
 					{
-						if ( pVehicleSoldier->bTeam == gbPlayerNum )
+						if ( pVehicleSoldier->bTeam == OUR_TEAM )
 						{
 							sNumberOfVehiclesInSector++;
 						}
@@ -4619,7 +4619,7 @@ UINT8 NumFriendlyInSector( INT16 sX, INT16 sY, INT8 bZ )
 	{
 		if ( pTeamSoldier->bActive && pTeamSoldier->stats.bLife > 0 )
 		{
-			if ( (pTeamSoldier->bSide == gbPlayerNum ) && ( pTeamSoldier->sSectorX == sX ) && ( pTeamSoldier->sSectorY == sY ) && ( pTeamSoldier->bSectorZ == bZ ) )
+			if ( (pTeamSoldier->bSide == OUR_TEAM ) && ( pTeamSoldier->sSectorX == sX ) && ( pTeamSoldier->sSectorY == sY ) && ( pTeamSoldier->bSectorZ == bZ ) )
 			{
 				ubNumFriendlies++;
 			}

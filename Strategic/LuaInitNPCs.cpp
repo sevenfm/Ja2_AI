@@ -7206,7 +7206,7 @@ static int l_ACTION_ITEM_SEX(lua_State *L)
 				return 0;
 
 			ubID = WhoIsThere2(sGridNo, 0);
-			if ((ubID != NOBODY) && (MercPtrs[ubID]->bTeam == gbPlayerNum))
+			if ((ubID != NOBODY) && (MercPtrs[ubID]->bTeam == OUR_TEAM))
 			{
 				if (InARoom(sGridNo, &usRoom) && InARoom(MercPtrs[ubID]->sOldGridNo, &usOldRoom) && usOldRoom != usRoom)
 				{

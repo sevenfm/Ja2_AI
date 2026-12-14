@@ -2768,7 +2768,7 @@ void HandleArmedObjectImpact( REAL_OBJECT *pObject )
 				(*pObj)[0]->data.misc.bDelay = 1;
 
 				// for non-player grenades, add turn so player could disarm grenade or run away
-				if ( pObject->ubOwner != NOBODY && MercPtrs[pObject->ubOwner]->bTeam != gbPlayerNum )
+				if ( pObject->ubOwner != NOBODY && MercPtrs[pObject->ubOwner]->bTeam != OUR_TEAM )
 				{
 					(*pObj)[0]->data.misc.bDelay++;
 				}

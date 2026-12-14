@@ -1021,7 +1021,7 @@ static void HandleAniCode_ClimbUpRoof_408( SOLDIERTYPE *pSoldier )
 
 	// ATE: Change interface level.....
 	// CJC: only if we are a player merc
-	if (pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->bTeam == OUR_TEAM)
 	{
 
 		if (gTacticalStatus.fAutoBandageMode)
@@ -1388,7 +1388,7 @@ static BOOLEAN HandleAniCode_HandleBurst_448( SOLDIERTYPE *pSoldier )
 			DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: Burst case 448, stopping because not enough ammo");
 			fStop = TRUE;
 			fFreeUpAttacker = TRUE;
-			if ( pSoldier->bTeam == gbPlayerNum	)
+			if ( pSoldier->bTeam == OUR_TEAM	)
 			{
 				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[ BURST_FIRE_DEPLETED_CLIP_STR ] );
 			}
@@ -2090,7 +2090,7 @@ static BOOLEAN HandleAniCode_RandomBreathAnim_491( SOLDIERTYPE *pSoldier )
 							if ( ( pAnimDef->ubFlags & RANDOM_ANIM_CASUAL ) )
 							{
 								// If he's a bad guy, do not do it!
-								if ( pSoldier->bTeam != gbPlayerNum	|| ( gTacticalStatus.uiFlags & INCOMBAT ) )
+								if ( pSoldier->bTeam != OUR_TEAM	|| ( gTacticalStatus.uiFlags & INCOMBAT ) )
 								{
 									continue;
 								}
@@ -2208,7 +2208,7 @@ static BOOLEAN HandleAniCode_RandomBreathAnim_491( SOLDIERTYPE *pSoldier )
 												continue;
 											}
 											// this is not for enemy fools, only for cool mercs
-											if ( pSoldier->bTeam != gbPlayerNum )
+											if ( pSoldier->bTeam != OUR_TEAM )
 											{
 												continue;
 											}
@@ -2283,7 +2283,7 @@ static void HandleAniCode_SignalDodge_492( SOLDIERTYPE *pSoldier )
 						// OK, stop merc....
 						pTSoldier->EVENT_StopMerc( pTSoldier->sGridNo, pTSoldier->ubDirection );
 
-						if ( pTSoldier->bTeam != gbPlayerNum )
+						if ( pTSoldier->bTeam != OUR_TEAM )
 						{
 							DebugAI(AI_MSG_INFO, pTSoldier, String("CancelAIAction: dodge"));
 							CancelAIAction( pTSoldier, TRUE );
@@ -2526,7 +2526,7 @@ static BOOLEAN HandleAniCode_EndOfAnimStanceChain_499( SOLDIERTYPE *pSoldier )
 	if ( pSoldier->ubDesiredHeight == gAnimControl[ pSoldier->usAnimState ].ubEndHeight || pSoldier->ubDesiredHeight == NO_DESIRED_HEIGHT )
 	{
 		// Adjust movement mode......
-		if ( pSoldier->bTeam == gbPlayerNum && !pSoldier->flags.fContinueMoveAfterStanceChange )
+		if ( pSoldier->bTeam == OUR_TEAM && !pSoldier->flags.fContinueMoveAfterStanceChange )
 		{
 			usUIMovementMode =	pSoldier->GetMoveStateBasedOnStance( gAnimControl[ pSoldier->usAnimState ].ubEndHeight );
 
@@ -2632,7 +2632,7 @@ static BOOLEAN HandleAniCode_EndOfAnimStanceChain_499( SOLDIERTYPE *pSoldier )
 			// say we're prone and we crouch, we may get a hidden
 			// interrupt and in such a case we'd really like the UI
 			// still locked
-			if ( gfHiddenInterrupt && gTacticalStatus.ubCurrentTeam != gbPlayerNum )
+			if ( gfHiddenInterrupt && gTacticalStatus.ubCurrentTeam != OUR_TEAM )
 			{
 				guiPendingOverrideEvent	= LA_BEGINUIOURTURNLOCK;
 				HandleTacticalUI( );
@@ -3073,7 +3073,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 						pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
 						pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
 						// "artificially" set lock ui flag in this case
-						if (pSoldier->bTeam == gbPlayerNum)
+						if (pSoldier->bTeam == OUR_TEAM)
 						{
 							//AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, Message[STR_INTERRUPT] );
 							guiPendingOverrideEvent = LU_BEGINUILOCK;								
@@ -3470,7 +3470,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 
 				// ATE: Change interface level.....
 				// CJC: only if we are a player merc
-				if ( (pSoldier->bTeam == gbPlayerNum) && !gTacticalStatus.fAutoBandageMode)
+				if ( (pSoldier->bTeam == OUR_TEAM) && !gTacticalStatus.fAutoBandageMode)
 				{
 					if ( pSoldier->ubID == gusSelectedSoldier )
 					{
@@ -3506,10 +3506,10 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				// CODE: Locate to target ( if an AI guy.. )
 				if ( gTacticalStatus.uiFlags & TURNBASED && (gTacticalStatus.uiFlags & INCOMBAT ) )
 				{
-					if ( pSoldier->bTeam != gbPlayerNum )
+					if ( pSoldier->bTeam != OUR_TEAM )
 					{
 						// only locate if the enemy is visible or he's aiming at a player
-						if ( pSoldier->bVisible != -1 || (pSoldier->ubTargetID != NOBODY && MercPtrs[ pSoldier->ubTargetID ]->bTeam == gbPlayerNum) )
+						if ( pSoldier->bVisible != -1 || (pSoldier->ubTargetID != NOBODY && MercPtrs[ pSoldier->ubTargetID ]->bTeam == OUR_TEAM) )
 						{
 							LocateGridNo( pSoldier->sTargetGridNo );
 						}
@@ -3745,7 +3745,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 						pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
 						pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
 						// "artificially" set lock ui flag in this case
-						if (pSoldier->bTeam == gbPlayerNum)
+						if (pSoldier->bTeam == OUR_TEAM)
 						{
 							//AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, Message[STR_INTERRUPT] );
 							guiPendingOverrideEvent = LU_BEGINUILOCK;								
@@ -3951,10 +3951,10 @@ void SayBuddyWitnessedQuoteFromKill( SOLDIERTYPE *pKillerSoldier, INT32 sGridNo,
 	// Loop through all our guys and randomly say one from someone in our sector
 
 	// set up soldier ptr as first element in mercptrs list
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// run through list
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++ )
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++ )
 	{
 		// Add guy if he's a candidate...		
 		if ( OK_INSECTOR_MERC( pTeamSoldier ) && !AM_AN_EPC( pTeamSoldier ) && !pTeamSoldier->IsGassed() && !(AM_A_ROBOT( pTeamSoldier )) && !pTeamSoldier->flags.fMercAsleep && !TileIsOutOfBounds(pTeamSoldier->sGridNo))
@@ -4150,10 +4150,10 @@ void HandleKilledQuote( SOLDIERTYPE *pKilledSoldier, SOLDIERTYPE *pKillerSoldier
 			if ( fDoSomeoneElse )
 			{
 				// Check if a person is here that has this quote....
-				cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+				cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 				// run through list
-				for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++ )
+				for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++ )
 				{
 					if ( cnt != pKillerSoldier->ubID )
 					{
@@ -4310,8 +4310,8 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 		// sevenfm: stop inspired
 		if (pKillerSoldier)
 		{
-			UINT8 ubID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-			for (SOLDIERTYPE *pTeamSoldier = MercPtrs[ubID]; ubID <= gTacticalStatus.Team[gbPlayerNum].bLastID; ubID++, pTeamSoldier++)
+			UINT8 ubID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+			for (SOLDIERTYPE *pTeamSoldier = MercPtrs[ubID]; ubID <= gTacticalStatus.Team[OUR_TEAM].bLastID; ubID++, pTeamSoldier++)
 			{
 				if (pTeamSoldier->stats.bLife >= OKLIFE &&
 					pTeamSoldier->bActive &&
@@ -4353,7 +4353,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 		pSoldier->flags.fGettingHit = FALSE;
 
 		// Find next closest team member!
-		if ( pSoldier->bTeam == gbPlayerNum )
+		if ( pSoldier->bTeam == OUR_TEAM )
 		{
 			// Set guy to close panel!
 			// ONLY IF VISIBLE ON SCREEN
@@ -4407,7 +4407,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 				// IF this guy has an attacker and he's a good guy, play sound
 				if (pSoldier->ubAttackerID != NOBODY)
 				{								
-					if ( MercPtrs[ pSoldier->ubAttackerID ] != NULL && MercPtrs[ pSoldier->ubAttackerID ]->bTeam == gbPlayerNum && gTacticalStatus.ubAttackBusyCount > 0 )
+					if ( MercPtrs[ pSoldier->ubAttackerID ] != NULL && MercPtrs[ pSoldier->ubAttackerID ]->bTeam == OUR_TEAM && gTacticalStatus.ubAttackBusyCount > 0 )
 					{
 						gTacticalStatus.fKilledEnemyOnAttack	= TRUE;
 						gTacticalStatus.ubEnemyKilledOnAttack = pSoldier->ubID;
@@ -4444,7 +4444,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 				// sevenfm: safety check
 				if (ubAttacker != NOBODY && MercPtrs[ubAttacker])
 				{
-					if ( MercPtrs[ ubAttacker ]->bTeam == gbPlayerNum )
+					if ( MercPtrs[ ubAttacker ]->bTeam == OUR_TEAM )
 					{
 						// increment kills
 						/////////////////////////////////////////////////////////////////////////////////////
@@ -4471,7 +4471,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 									gMercProfiles[ MercPtrs[ ubAttacker ]->ubProfile ].records.usKillsCreatures++;
 								else if ( TANK( pSoldier ) )
 									gMercProfiles[ MercPtrs[ ubAttacker ]->ubProfile ].records.usKillsTanks++;
-								else if ( pSoldier->bTeam == CIV_TEAM && !pSoldier->aiData.bNeutral && pSoldier->bSide != gbPlayerNum )
+								else if ( pSoldier->bTeam == CIV_TEAM && !pSoldier->aiData.bNeutral && pSoldier->bSide != OUR_TEAM )
 									gMercProfiles[ MercPtrs[ ubAttacker ]->ubProfile ].records.usKillsHostiles++;
 								else
 									gMercProfiles[ MercPtrs[ ubAttacker ]->ubProfile ].records.usKillsOthers++;
@@ -4491,13 +4491,13 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 				
 				if ( ubAssister != NOBODY && ubAssister != ubAttacker )
 				{
-					if ( MercPtrs[ ubAssister ]->bTeam == gbPlayerNum )
+					if ( MercPtrs[ ubAssister ]->bTeam == OUR_TEAM )
 					{
 						/////////////////////////////////////////////////////////////////////////////////////
 						// SANDRO - new mercs' records
 						if( MercPtrs[ ubAttacker ] != NULL )
 						{
-							if( MercPtrs[ ubAttacker ]->bTeam == gbPlayerNum )
+							if( MercPtrs[ ubAttacker ]->bTeam == OUR_TEAM )
 								gMercProfiles[ MercPtrs[ ubAssister ]->ubProfile ].records.usAssistsMercs++;
 							else if ( MercPtrs[ ubAttacker ]->bTeam == MILITIA_TEAM )
 								gMercProfiles[ MercPtrs[ ubAssister ]->ubProfile ].records.usAssistsMilitia++;
@@ -4522,7 +4522,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 				// if killer is assister, don't increment
 				if ( pSoldier->ubPreviousAttackerID != NOBODY && pSoldier->ubPreviousAttackerID != pSoldier->ubAttackerID )
 				{
-				if ( MercPtrs[ pSoldier->ubPreviousAttackerID ]->bTeam == gbPlayerNum )
+				if ( MercPtrs[ pSoldier->ubPreviousAttackerID ]->bTeam == OUR_TEAM )
 				{
 				gMercProfiles[ MercPtrs[ pSoldier->ubPreviousAttackerID ]->ubProfile ].usAssists++;
 				}
@@ -4551,7 +4551,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 		BetweenTurnsVisibilityAdjustments();
 
 		// 0verhaul: This is now handled in the death state transitions
-		// if ( pSoldier->bTeam != gbPlayerNum )
+		// if ( pSoldier->bTeam != OUR_TEAM )
 		// {
 		//	if ( !pSoldier->flags.fDoingExternalDeath )
 				//	{

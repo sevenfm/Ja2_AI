@@ -252,7 +252,7 @@ void SetUpInterface( )
 	}
 
 	// FOR THE MOST PART - SHUTDOWN INTERFACE WHEN IT'S THE ENEMY'S TURN
-	if ( gTacticalStatus.ubCurrentTeam != gbPlayerNum )
+	if ( gTacticalStatus.ubCurrentTeam != OUR_TEAM )
 	{
 		return;
 	}
@@ -808,7 +808,7 @@ void RenderTopmostTacticalInterface( )
 	}
 	
 	// FOR THE MOST PART, DISABLE INTERFACE STUFF WHEN IT'S ENEMY'S TURN
-	if ( gTacticalStatus.ubCurrentTeam == gbPlayerNum )
+	if ( gTacticalStatus.ubCurrentTeam == OUR_TEAM )
 	{
 		RenderArrows( );
 	}

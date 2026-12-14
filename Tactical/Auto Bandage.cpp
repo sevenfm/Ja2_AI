@@ -105,9 +105,9 @@ void BeginAutoBandage( )
 		return;
 	}
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 	// check for anyone needing bandages
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++ )
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++ )
 	{
 		// if the soldier isn't active or in sector, we have problems..leave
 		if ( !(pSoldier->bActive) || !(pSoldier->bInSector) || ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) || (pSoldier->bAssignment == VEHICLE ) )
@@ -506,7 +506,7 @@ void AutoBandage( BOOLEAN fStart )
 			}
 		}
 		
-		for (ubLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; ubLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; ubLoop++)
+		for (ubLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID; ubLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; ubLoop++)
 		{
 			pSoldier = MercPtrs[ubLoop];
 			if (pSoldier && pSoldier->bActive && pSoldier->bInSector)
@@ -595,7 +595,7 @@ void SetUpAutoBandageUpdatePanel( void )
 //	memset( iPatientList, -1,	sizeof( iPatientList ) );
 
 	// run through mercs on squad...if they can doctor, add to list
-	for (iCounterA = 0; iCounterA <= gTacticalStatus.Team[gbPlayerNum].bLastID; iCounterA++)
+	for (iCounterA = 0; iCounterA <= gTacticalStatus.Team[OUR_TEAM].bLastID; iCounterA++)
 	{
 		if( CanCharacterAutoBandageTeammate( MercPtrs[ iCounterA ] ) )
 		{
@@ -607,7 +607,7 @@ void SetUpAutoBandageUpdatePanel( void )
 	}
 
 	// run through mercs on squad, if they can patient, add to list
-	for (iCounterA = 0; iCounterA <= gTacticalStatus.Team[gbPlayerNum].bLastID; iCounterA++)
+	for (iCounterA = 0; iCounterA <= gTacticalStatus.Team[OUR_TEAM].bLastID; iCounterA++)
 	{
 		if( CanCharacterBeAutoBandagedByTeammate( &Menptr[ iCounterA ] ) )
 		{

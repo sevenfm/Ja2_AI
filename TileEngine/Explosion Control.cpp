@@ -1999,7 +1999,7 @@ BOOLEAN DamageSoldierFromBlast( UINT8 ubPerson, UINT8 ubOwner, INT32 sBombGridNo
 	
 	pSoldier->ubMiscSoldierFlags |= SOLDIER_MISC_HURT_BY_EXPLOSION;
 
-	if ( ubOwner != NOBODY && MercPtrs[ ubOwner ]->bTeam == gbPlayerNum && pSoldier->bTeam != gbPlayerNum )
+	if ( ubOwner != NOBODY && MercPtrs[ ubOwner ]->bTeam == OUR_TEAM && pSoldier->bTeam != OUR_TEAM )
 	{
 		ProcessImplicationsOfPCAttack( MercPtrs[ ubOwner ], &pSoldier, REASON_EXPLOSION );
 	}
@@ -2123,7 +2123,7 @@ BOOLEAN DishOutGasDamage( SOLDIERTYPE * pSoldier, EXPLOSIVETYPE * pExplosive, IN
 				if ( sBreathAmt > 500 )
 				{
 					if ((!pSoldier->IsGassed() || Chance(10)) &&
-						(pSoldier->bVisible || TeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE)) )
+						(pSoldier->bVisible || TeamMemberNear(OUR_TEAM, pSoldier->sGridNo, TACTICAL_RANGE)) )
 					{
 						if (pSoldier->IsMaleBodyType() || pSoldier->IsCivMaleBodyType())
 							PlayMiscSound("CoughMan", MIDVOLUME, pSoldier->sGridNo);
@@ -2216,7 +2216,7 @@ BOOLEAN DishOutGasDamage( SOLDIERTYPE * pSoldier, EXPLOSIVETYPE * pExplosive, IN
 			pSoldier->DoMercBattleSound( (INT8)( BATTLE_SOUND_HIT1 ) );
 		}
 
-		if ( ubOwner != NOBODY && MercPtrs[ ubOwner ]->bTeam == gbPlayerNum && pSoldier->bTeam != gbPlayerNum )
+		if ( ubOwner != NOBODY && MercPtrs[ ubOwner ]->bTeam == OUR_TEAM && pSoldier->bTeam != OUR_TEAM )
 		{
 			ProcessImplicationsOfPCAttack( MercPtrs[ ubOwner ], &pSoldier, REASON_EXPLOSION );
 		}
@@ -3365,7 +3365,7 @@ void PerformItemAction( INT32 sGridNo, OBJECTTYPE * pObj )
 		UINT8	ubID;
 
 		ubID = WhoIsThere2( sGridNo, 0 );
-		if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == gbPlayerNum) )
+		if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == OUR_TEAM) )
 		{
 		if ( MercPtrs[ ubID ]->sOldGridNo == sGridNo + DirectionInc( SOUTH ) )
 		{
@@ -3440,7 +3440,7 @@ void PerformItemAction( INT32 sGridNo, OBJECTTYPE * pObj )
 		UINT8	ubID;
 
 		ubID = WhoIsThere2( sGridNo, 0 );
-		if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == gbPlayerNum) && MercPtrs[ ubID ]->sOldGridNo == sGridNo + DirectionInc( NORTH ) )
+		if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == OUR_TEAM) && MercPtrs[ ubID ]->sOldGridNo == sGridNo + DirectionInc( NORTH ) )
 		{
 		gMercProfiles[ MADAME ].bNPCData2--;
 		if ( gMercProfiles[ MADAME ].bNPCData2 == 0 )
@@ -3469,7 +3469,7 @@ void PerformItemAction( INT32 sGridNo, OBJECTTYPE * pObj )
 			{
 				if ( MercPtrs[ ubID ]->bActive && MercPtrs[ ubID ]->bInSector && MercPtrs[ ubID ]->ubCivilianGroup == KINGPIN_CIV_GROUP )
 				{
-					for ( ubID2 = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; ubID2 <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubID2++ )
+					for ( ubID2 = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; ubID2 <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubID2++ )
 					{
 						if ( MercPtrs[ ubID ]->aiData.bOppList[ ubID2 ] == SEEN_CURRENTLY )
 						{
@@ -3504,7 +3504,7 @@ void PerformItemAction( INT32 sGridNo, OBJECTTYPE * pObj )
 			UINT16 usRoom, usOldRoom;
 
 			ubID = WhoIsThere2( sGridNo, 0 );
-			if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == gbPlayerNum) )
+			if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == OUR_TEAM) )
 			{
 				if ( InARoom( sGridNo, &usRoom ) && InARoom( MercPtrs[ ubID ]->sOldGridNo, &usOldRoom ) && usOldRoom != usRoom )
 				{
@@ -3791,9 +3791,9 @@ BOOLEAN ActivateSurroundingTripwire( UINT8 ubID, INT32 sGridNo, INT8 bLevel, UIN
 
 							// SANDRO - merc records
 							// only if we blew up somebody not in our team(no achievement for blowing our guys :)), only if owner exists and have profile
-							if ( (MercPtrs[ubID]->bTeam != gbPlayerNum) && ((*pObj)[0]->data.misc.ubBombOwner > 1) )
+							if ( (MercPtrs[ubID]->bTeam != OUR_TEAM) && ((*pObj)[0]->data.misc.ubBombOwner > 1) )
 							{
-								if ( MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->bTeam == gbPlayerNum ) 
+								if ( MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->bTeam == OUR_TEAM ) 
 									gMercProfiles[ MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile ].records.usExpDetonated++;
 							}
 
@@ -4145,8 +4145,8 @@ void HandleExplosionQueue( void )
 			AllTeamsLookForAll( TRUE );
 
 			// call fov code
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive && pTeamSoldier->bInSector )
 				{
@@ -4160,7 +4160,7 @@ void HandleExplosionQueue( void )
 
 		// unlock UI
 		//UnSetUIBusy( (UINT8)gusSelectedSoldier );
-		if ( !(gTacticalStatus.uiFlags & INCOMBAT) || gTacticalStatus.ubCurrentTeam == gbPlayerNum )
+		if ( !(gTacticalStatus.uiFlags & INCOMBAT) || gTacticalStatus.ubCurrentTeam == OUR_TEAM )
 		{
 			// don't end UI lock when it's a computer turn
 			guiPendingOverrideEvent = LU_ENDUILOCK;
@@ -4242,7 +4242,7 @@ void DecayBombTimers( void )
 					{
 						gubPersonToSetOffExplosions = (UINT8) ((*pObj)[0]->data.misc.ubBombOwner - 2);
 						// SANDRO - merc records - detonating explosives
-						if ( MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile != NO_PROFILE && MercPtrs[ gubPersonToSetOffExplosions ]->bTeam == gbPlayerNum )
+						if ( MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile != NO_PROFILE && MercPtrs[ gubPersonToSetOffExplosions ]->bTeam == OUR_TEAM )
 						{
 							gMercProfiles[ MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile ].records.usExpDetonated++;
 						}
@@ -4299,7 +4299,7 @@ void DecayBombTimers( void )
 								{
 									gubPersonToSetOffExplosions = (UINT8) ((*pObj)[0]->data.misc.ubBombOwner - 2);
 									// SANDRO - merc records - detonating explosives
-									if ( MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile != NO_PROFILE && MercPtrs[ gubPersonToSetOffExplosions ]->bTeam == gbPlayerNum )
+									if ( MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile != NO_PROFILE && MercPtrs[ gubPersonToSetOffExplosions ]->bTeam == OUR_TEAM )
 									{
 										gMercProfiles[ MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile ].records.usExpDetonated++;
 									}
@@ -4360,7 +4360,7 @@ void SetOffBombsByFrequency( UINT8 ubID, INT8 bFrequency )
 						if ( ((*pObj)[0]->data.misc.ubBombOwner) > 1 )
 						{
 							if ( MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->ubProfile != NO_PROFILE &&
-								MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->bTeam == gbPlayerNum )
+								MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->bTeam == OUR_TEAM )
 							{
 								gMercProfiles[MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->ubProfile].records.usExpDetonated++;
 
@@ -4456,7 +4456,7 @@ void SetOffBombsByFrequency( UINT8 ubID, INT8 bFrequency )
 									if ( ((*pObj)[0]->data.misc.ubBombOwner) > 1 )
 									{
 										if ( MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->ubProfile != NO_PROFILE &&
-											MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->bTeam == gbPlayerNum )
+											MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->bTeam == OUR_TEAM )
 										{
 											gMercProfiles[MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->ubProfile].records.usExpDetonated++;
 
@@ -4592,7 +4592,7 @@ BOOLEAN SetOffBombsInGridNo( UINT8 ubID, INT32 sGridNo, BOOLEAN fAllBombs, INT8 
 				if (fAllBombs || (*pObj)[0]->data.misc.bDetonatorType == BOMB_PRESSURE)
 				{
 					// Snap: if we do set off our own trap (e.g. by trying to disarm it), we pay!
-					/*if (!fAllBombs && MercPtrs[ ubID ]->bTeam != gbPlayerNum )
+					/*if (!fAllBombs && MercPtrs[ ubID ]->bTeam != OUR_TEAM )
 					{
 					// ignore this unless it is a mine, etc which would have to have been placed by the
 					// player, seeing as how the others are all marked as known to the AI.
@@ -4603,7 +4603,7 @@ BOOLEAN SetOffBombsInGridNo( UINT8 ubID, INT32 sGridNo, BOOLEAN fAllBombs, INT8 
 					}
 
 					// player and militia ignore bombs set by player
-					if ( (*pObj)[0]->data.misc.ubBombOwner > 1 && (MercPtrs[ ubID ]->bTeam == gbPlayerNum || MercPtrs[ ubID ]->bTeam == MILITIA_TEAM) )
+					if ( (*pObj)[0]->data.misc.ubBombOwner > 1 && (MercPtrs[ ubID ]->bTeam == OUR_TEAM || MercPtrs[ ubID ]->bTeam == MILITIA_TEAM) )
 					{
 					continue;
 
@@ -4648,9 +4648,9 @@ BOOLEAN SetOffBombsInGridNo( UINT8 ubID, INT32 sGridNo, BOOLEAN fAllBombs, INT8 
 
 						// SANDRO - merc records
 						// only if we blew up somebody not in our team(no achievement for blowing our guys :)), only if owner exists and have profile
-						if ( (MercPtrs[ubID]->bTeam != gbPlayerNum) && ((*pObj)[0]->data.misc.ubBombOwner > 1) )
+						if ( (MercPtrs[ubID]->bTeam != OUR_TEAM) && ((*pObj)[0]->data.misc.ubBombOwner > 1) )
 						{
-							if ( MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->bTeam == gbPlayerNum ) 
+							if ( MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->bTeam == OUR_TEAM ) 
 								gMercProfiles[ MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile ].records.usExpDetonated++;
 						}
 
@@ -4986,7 +4986,7 @@ void HandleBuldingDestruction( INT32 sGridNo, UINT8 ubOwner )
 		return;
 	}
 
-	if ( MercPtrs[ ubOwner ]->bTeam != gbPlayerNum )
+	if ( MercPtrs[ ubOwner ]->bTeam != OUR_TEAM )
 	{
 		return;
 	}
@@ -5357,7 +5357,7 @@ void HavePersonAtGridnoStop( UINT32 sGridNo )
 	ubID = WhoIsThere2( sGridNo, 0 );
 
 	//is it a valid person
-	if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == gbPlayerNum) )
+	if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == OUR_TEAM) )
 	{
 		SOLDIERTYPE *pSoldier = MercPtrs[ ubID ];
 
@@ -6579,7 +6579,7 @@ void HandleExplosionWarningAnimations()
 
 			// show bloodlust target
 			if ((gCurrentUIMode == CONFIRM_ACTION_MODE || gCurrentUIMode == ACTION_MODE || gCurrentUIMode == MOVE_MODE) &&
-				gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+				gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 				!gTacticalStatus.fAtLeastOneGuyOnMultiSelect &&
 				pSoldier->stats.bLife >= OKLIFE &&
 				!pSoldier->IsUnconscious() &&
@@ -6634,7 +6634,7 @@ void HandleExplosionWarningAnimations()
 
 			// show known opponents
 			if (gGameSettings.fOptions[TOPTION_SHOW_ENEMY_LOCATION] &&
-				gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+				gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 				!gTacticalStatus.fAtLeastOneGuyOnMultiSelect &&
 				pSoldier->stats.bLife >= OKLIFE &&
 				!pSoldier->IsUnconscious() &&
@@ -6715,7 +6715,7 @@ void HandleExplosionWarningAnimations()
 
 			// show listening results
 			if (gGameSettings.fOptions[TOPTION_SHOW_INTEL_LOCATION] &&
-				gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+				gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 				!gTacticalStatus.fAtLeastOneGuyOnMultiSelect &&
 				pSoldier->stats.bLife >= OKLIFE &&
 				//!pSoldier->IsUnconscious() &&
@@ -6801,7 +6801,7 @@ void HandleExplosionWarningAnimations()
 			// show danger zones for covert spy
 			if (gGameSettings.fOptions[TOPTION_SHOW_DANGER_ZONE] &&
 				pSoldier->IsCovert() &&
-				gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+				gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 				!gTacticalStatus.fAtLeastOneGuyOnMultiSelect &&
 				pSoldier->stats.bLife >= OKLIFE &&
 				!pSoldier->IsUnconscious() &&

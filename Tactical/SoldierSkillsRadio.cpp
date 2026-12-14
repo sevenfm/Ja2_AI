@@ -374,7 +374,7 @@ BOOLEAN SOLDIERTYPE::UseSkill(UINT8 iSkill, INT32 usMapPos, INT8 bLevel, UINT32 
 {
 	if (!CanUseSkill(iSkill, TRUE, usMapPos))
 	{
-		if(this->bTeam == gbPlayerNum)
+		if(this->bTeam == OUR_TEAM)
 			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_CANNOT_USE_SKILL ] );
 		else
 			DebugMiscInfo(String("[%d] cannot use skill %d: spot %d level %d if %d", this->ubID, iSkill, usMapPos, bLevel, ID));
@@ -1066,7 +1066,7 @@ BOOLEAN SOLDIERTYPE::CanAnyArtilleryStrikeBeOrdered(UINT32* pSectorID)		// can a
 		return FALSE;
 
 	// if we are AI-controlled, we have to wait for our timer to run out
-	if ( this->bTeam != gbPlayerNum && this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] )
+	if ( this->bTeam != OUR_TEAM && this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] )
 		return FALSE;
 
 	// check whether we can call artillery from the 4 adjacent sectors
@@ -1084,7 +1084,7 @@ BOOLEAN SOLDIERTYPE::CanAnyArtilleryStrikeBeOrdered(UINT32* pSectorID)		// can a
 			continue;
 		
 		// as the player team can order artillery from the militia, we have to check that too.
-		if ( IsValidArtilleryOrderSector( loopX, loopY, this->bSectorZ, this->bTeam ) || (this->bTeam == gbPlayerNum && IsValidArtilleryOrderSector( loopX, loopY, this->bSectorZ, MILITIA_TEAM )) )
+		if ( IsValidArtilleryOrderSector( loopX, loopY, this->bSectorZ, this->bTeam ) || (this->bTeam == OUR_TEAM && IsValidArtilleryOrderSector( loopX, loopY, this->bSectorZ, MILITIA_TEAM )) )
 		{
 			*pSectorID = (UINT32)SECTOR( loopX, loopY );
 			return TRUE;
@@ -1586,7 +1586,7 @@ BOOLEAN SOLDIERTYPE::OrderSAMArtilleryStrike( INT32 sTargetGridNo, INT8 ubSamId 
 
 	// travnik: ÐÐ Ð½Ðµ Ð´Ð¾Ð»Ð¶ÐµÐ½ Ð¿Ð¾Ð²ÑÐ¾ÑÐ½Ð¾ Ð²ÑÐ·ÑÐ²Ð°ÑÑ Ð½Ð°Ð»ÑÑ, Ð¿Ð¾ÐºÐ° Ð½Ðµ Ð¸ÑÑÑÐº Ð¸Ð½Ð´Ð¸Ð²Ð¸Ð´ÑÐ°Ð»ÑÐ½ÑÐ¹ ÐºÑÐ»Ð´Ð°ÑÐ½ ÑÐ°Ð´Ð¸ÑÑÐ°
 	// (Ð´Ð»Ñ Ð¸Ð³ÑÐ¾ÐºÐ° Ð¾Ð³ÑÐ°Ð½Ð¸ÑÐµÐ½Ð¸ÐµÐ¼ ÑÐ»ÑÐ¶Ð¸Ñ ÑÐ°Ð¹Ð¼ÐµÑ Ð¿ÐµÑÐµÐ·Ð°ÑÑÐ´ÐºÐ¸ Ð°ÑÑÐ¸Ð»Ð»ÐµÑÐ¸Ð¸ ÑÐµÐºÑÐ¾ÑÐ° Ð½Ð¸Ð¶Ðµ)
-	if ( this->bTeam != gbPlayerNum && this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] )
+	if ( this->bTeam != OUR_TEAM && this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] )
 		return FALSE;
 
 	if ( ubSamId > 0 )
@@ -1619,7 +1619,7 @@ BOOLEAN SOLDIERTYPE::OrderSAMArtilleryStrike( INT32 sTargetGridNo, INT8 ubSamId 
 	if ( GetWorldTotalMin() < pSector->uiTimeAIArtillerywasOrdered + gSkillTraitValues.bVOArtillerySectorFrequency )
 	{
 		// travnik: Ð¸Ð³ÑÐ¾ÐºÑ ÑÐ¾Ð¾Ð±ÑÐ°ÐµÐ¼ Ð¾ Ð½ÐµÐ³Ð¾ÑÐ¾Ð²Ð½Ð¾ÑÑÐ¸, AI Ð¿ÑÐ¾ÑÑÐ¾ Ð½Ðµ Ð¼Ð¾Ð¶ÐµÑ Ð²ÑÐ·Ð²Ð°ÑÑ Ð½Ð°Ð»ÑÑ
-		if ( this->bTeam == gbPlayerNum )
+		if ( this->bTeam == OUR_TEAM )
 			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ARTILLERY_NOT_READY_YET ] );
 
 		return FALSE;
@@ -1983,7 +1983,7 @@ void
 SOLDIERTYPE::RadioFail()
 {
 	// only display message and play sound if on player team
-	if ( this->bTeam == gbPlayerNum && this->bInSector )
+	if ( this->bTeam == OUR_TEAM && this->bInSector )
 	{
 		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_RADIO_ACTION_FAILED ] );
 		
@@ -2120,7 +2120,7 @@ void SOLDIERTYPE::StopFocusing(void)
 
 	// sevenfm: update vision
 	//HandleSight(this, SIGHT_LOOK);
-	if (this->bTeam == gbPlayerNum)
+	if (this->bTeam == OUR_TEAM)
 		DirtyMercPanelInterface(this, DIRTYLEVEL1);
 }
 
@@ -2182,7 +2182,7 @@ void SOLDIERTYPE::StopSpotting(void)
 
 	// sevenfm: update vision
 	//HandleSight(this, SIGHT_LOOK);
-	if(this->bTeam == gbPlayerNum)
+	if(this->bTeam == OUR_TEAM)
 		DirtyMercPanelInterface(this, DIRTYLEVEL1);
 }
 
@@ -2283,7 +2283,7 @@ BOOLEAN SOLDIERTYPE::BecomeSpotter(INT32 sTargetGridNo, INT8 bTargetLevel)
 	// not possible if already spotting
 	if (this->IsSpotting() && this->sFocusGridNo == sTargetGridNo && this->bFocusLevel == bTargetLevel)
 	{
-		if (this->bTeam == gbPlayerNum)
+		if (this->bTeam == OUR_TEAM)
 			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ALREADY_SPOTTING ]);
 
 		return FALSE;
@@ -2291,7 +2291,7 @@ BOOLEAN SOLDIERTYPE::BecomeSpotter(INT32 sTargetGridNo, INT8 bTargetLevel)
 
 	if (!CanSpot(sTargetGridNo, bTargetLevel))
 	{
-		if (this->bTeam == gbPlayerNum)
+		if (this->bTeam == OUR_TEAM)
 			ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_CANNOT_SPOT_LOCATION]);
 
 		return FALSE;

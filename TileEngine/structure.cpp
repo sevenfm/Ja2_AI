@@ -740,7 +740,7 @@ BOOLEAN OkayToAddStructureToTile(INT32 sBaseGridNo, INT16 sCubeOffset, DB_STRUCT
 						if (!(pSoldier->flags.uiStatusFlags & (SOLDIER_VEHICLE | SOLDIER_ROBOT | SOLDIER_MONSTER)) &&
 							((!TANK(MercPtrs[sSoldierID]) && gGameExternalOptions.fAllowCarsDrivingOverPeople) ||
 							(TANK(MercPtrs[sSoldierID]) && gGameExternalOptions.fAllowTanksDrivingOverPeople)) &&
-							(MercPtrs[sSoldierID]->bTeam == gbPlayerNum || MercPtrs[sSoldierID]->bTeam != pSoldier->bTeam))
+							(MercPtrs[sSoldierID]->bTeam == OUR_TEAM || MercPtrs[sSoldierID]->bTeam != pSoldier->bTeam))
 						{
 							pExistingStructure = pExistingStructure->pNext;
 							// damage people when driving on them

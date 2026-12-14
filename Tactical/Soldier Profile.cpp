@@ -1746,7 +1746,7 @@ SOLDIERTYPE *ChangeSoldierTeam( SOLDIERTYPE *pSoldier, UINT8 ubTeam )
 		MercCreateStruct.bUseGivenVehicleID	= pSoldier->bVehicleID;
 	}
 
-	if ( ubTeam == gbPlayerNum )
+	if ( ubTeam == OUR_TEAM )
 	{
 		MercCreateStruct.fPlayerMerc = TRUE;
 	}
@@ -1786,7 +1786,7 @@ SOLDIERTYPE *ChangeSoldierTeam( SOLDIERTYPE *pSoldier, UINT8 ubTeam )
 		
 		pNewSoldier->flags.uiStatusFlags |= pSoldier->flags.uiStatusFlags & (SOLDIER_COWERING | SOLDIER_MUTE | SOLDIER_GASSED);
 		
-		if ( ubTeam == gbPlayerNum )
+		if ( ubTeam == OUR_TEAM )
 		{
 			pNewSoldier->bVisible = 1;
 		}
@@ -1856,7 +1856,7 @@ SOLDIERTYPE *ChangeSoldierTeam( SOLDIERTYPE *pSoldier, UINT8 ubTeam )
 
 		if ( pNewSoldier->ubProfile != NO_PROFILE )
 		{
-			if ( ubTeam == gbPlayerNum )
+			if ( ubTeam == OUR_TEAM )
 			{
 				gMercProfiles[ pNewSoldier->ubProfile ].ubMiscFlags |= PROFILE_MISC_FLAG_RECRUITED;
 			}
@@ -1898,7 +1898,7 @@ BOOLEAN RecruitRPC( UINT8 ubCharNum )
 	gMercProfiles[ ubCharNum ].ubMiscFlags |= PROFILE_MISC_FLAG_RECRUITED;
 
 	// Add this guy to our team!
-	pNewSoldier = ChangeSoldierTeam( pSoldier, gbPlayerNum );
+	pNewSoldier = ChangeSoldierTeam( pSoldier, OUR_TEAM );
 
 	if (!pNewSoldier)
 	{
@@ -2046,7 +2046,7 @@ BOOLEAN RecruitEPC( UINT8 ubCharNum )
 	gMercProfiles[ ubCharNum ].ubMiscFlags3 &= ~PROFILE_MISC_FLAG3_PERMANENT_INSERTION_CODE;
 
 	// Add this guy to our team!
-	pNewSoldier = ChangeSoldierTeam( pSoldier, gbPlayerNum );
+	pNewSoldier = ChangeSoldierTeam( pSoldier, OUR_TEAM );
 	pNewSoldier->ubWhatKindOfMercAmI = MERC_TYPE__EPC;
 
 	// Try putting them into the current squad

@@ -996,7 +996,7 @@ INT32 ClosestPC( SOLDIERTYPE *pSoldier, INT32 * psDistance )
 	INT32					sGridNo = NOWHERE;
 
 	// Loop through all mercs on player team
-	for (ubLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; ubLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; ubLoop++)
+	for (ubLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID; ubLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; ubLoop++)
 	{
 		pTargetSoldier = Menptr + ubLoop;
 
@@ -1053,8 +1053,8 @@ INT32 ClosestUnDisguisedPC( SOLDIERTYPE *pSoldier, INT32 * psDistance )
 	INT32					sGridNo = NOWHERE;
 
 	// Loop through all mercs on player team
-	ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( ; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++)
+	ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( ; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++)
 	{
 		pTargetSoldier = Menptr + ubLoop;
 

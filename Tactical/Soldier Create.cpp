@@ -627,7 +627,7 @@ SOLDIERTYPE* TacticalCreateSoldier( SOLDIERCREATE_STRUCT *pCreateStruct, UINT8 *
 		if ( pCreateStruct->fPlayerMerc )
 		{
 			Soldier.flags.uiStatusFlags |= SOLDIER_PC;
-			Soldier.bTeam = gbPlayerNum;
+			Soldier.bTeam = OUR_TEAM;
 			Soldier.bVisible = 1;
 		}
 		else if ( pCreateStruct->fPlayerPlan )
@@ -742,7 +742,7 @@ SOLDIERTYPE* TacticalCreateSoldier( SOLDIERCREATE_STRUCT *pCreateStruct, UINT8 *
 					Soldier.ubBodyType == ICECREAMTRUCK ||
 					Soldier.ubBodyType == JEEP )
 			{
-				if( Soldier.bTeam == gbPlayerNum )
+				if( Soldier.bTeam == OUR_TEAM )
 				{
 					cnt = gTacticalStatus.Team[ Soldier.bTeam ].bLastID - gGameExternalOptions.ubGameMaximumNumberOfPlayerVehicles+1;
 				}

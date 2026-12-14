@@ -174,10 +174,10 @@ INT32 GlobalSoundID = -1;
 //
 //	// Loop through our guys
 //	// End the turn of player charactors
-//	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+//	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 //
 //	// look for all mercs on the same team,
-//	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+//	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 //	{
 //		if ( pSoldier->bActive && pSoldier->stats.bLife >= OKLIFE )
 //		{

@@ -1342,7 +1342,7 @@ UINT32 UIHandleEndTurn( UI_EVENT *pUIEvent )
 		}
 
 		// End our turn!
-		EndTurn( gbPlayerNum + 1 );
+		EndTurn( OUR_TEAM + 1 );
 	}
 
 	// anv: automatically return to team panel on turn end (better situation overview during enemy turn)
@@ -2117,7 +2117,7 @@ UINT32 UIHandleCMoveMerc( UI_EVENT *pUIEvent )
 
 			// Loop through all mercs and make go!
 			// TODO: Only our squad!
-			for (bLoop=gTacticalStatus.Team[gbPlayerNum].bFirstID, pSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++, pSoldier++)
+			for (bLoop=gTacticalStatus.Team[OUR_TEAM].bFirstID, pSoldier=MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pSoldier++)
 			{
 				if ( OK_CONTROLLABLE_MERC( pSoldier ) && pSoldier->bAssignment == CurrentSquad( ) && !pSoldier->flags.fMercAsleep )
 				{
@@ -2941,7 +2941,7 @@ UINT32 UIHandleCAMercShoot( UI_EVENT *pUIEvent )
 			if ( pTSoldier != NULL )
 			{
 				// If this is one of our own guys.....pop up request...
-				if ( ( pTSoldier->bTeam == gbPlayerNum || pTSoldier->bTeam == MILITIA_TEAM ) 
+				if ( ( pTSoldier->bTeam == OUR_TEAM || pTSoldier->bTeam == MILITIA_TEAM ) 
 					&& Item[ pSoldier->inv[ HANDPOS ].usItem ].usItemClass != IC_MEDKIT 
 					&& !Item[pSoldier->inv[ HANDPOS ].usItem].gascan
 					&& !Item[pSoldier->inv[HANDPOS].usItem].toolkit
@@ -3230,10 +3230,10 @@ void AdjustSoldierCreationStartValues( )
 	INT32				cnt;
 	SOLDIERTYPE		*pSoldier;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 	guiCreateGuyIndex = (INT16)cnt;
 
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; pSoldier++, ++cnt )
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; pSoldier++, ++cnt )
 	{
 		if ( !pSoldier->bActive )
 		{
@@ -3242,12 +3242,12 @@ void AdjustSoldierCreationStartValues( )
 		}
 	}
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bLastID + 1;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bLastID + 1;
 	guiCreateBadGuyIndex = (INT16)cnt;
 
 	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ LAST_TEAM ].bLastID; pSoldier++, ++cnt )
 	{
-		if ( !pSoldier->bActive && cnt > gTacticalStatus.Team[ gbPlayerNum ].bLastID )
+		if ( !pSoldier->bActive && cnt > gTacticalStatus.Team[ OUR_TEAM ].bLastID )
 		{
 			guiCreateBadGuyIndex = (INT16)cnt;
 			break;
@@ -3662,7 +3662,7 @@ BOOLEAN UIHandleOnMerc( BOOLEAN fMovementMode )
 				if ( fMovementMode )
 				{
 					// Check if this guy is on the enemy team....
-					if ( !pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum ) )
+					if ( !pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM ) )
 					{
 						gUIActionModeChangeDueToMouseOver = TRUE;
 
@@ -5431,8 +5431,8 @@ UINT32 UIHandleLCLook( UI_EVENT *pUIEvent )
 	if ( gTacticalStatus.fAtLeastOneGuyOnMultiSelect && !( gTacticalStatus.uiFlags & INCOMBAT ) )
 	{
 		// OK, loop through all guys who are 'multi-selected' and
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 		{
 			if ( pSoldier->bActive && pSoldier->bInSector )
 			{
@@ -5576,7 +5576,7 @@ UINT32 UIHandleTOnTerrain( UI_EVENT *pUIEvent )
 			SOLDIERTYPE* pTSoldier = MercPtrs[ubTargID];
 
 			if (pSoldier->ubID != pTSoldier->ubID &&
-				(pSoldier->bTeam == pTSoldier->bTeam || pSoldier->bTeam == gbPlayerNum && pTSoldier->bTeam == MILITIA_TEAM))
+				(pSoldier->bTeam == pTSoldier->bTeam || pSoldier->bTeam == OUR_TEAM && pTSoldier->bTeam == MILITIA_TEAM))
 			{
 				if (_KeyDown(ALT))
 				{
@@ -5891,8 +5891,8 @@ void EndMultiSoldierSelection( BOOLEAN fAcknowledge )
 	// OK, loop through all guys who are 'multi-selected' and
 	// check if our currently selected guy is among the
 	// lucky few.. if not, change to a guy who is...
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 	{
 		if ( pSoldier->bActive && pSoldier->bInSector )
 		{
@@ -5944,8 +5944,8 @@ BOOLEAN StopRubberBandedMercFromMoving(void)
 	// OK, loop through all guys who are 'multi-selected' and
 	// check if our currently selected guy is among the
 	// lucky few.. if not, change to a guy who is...
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 	{
 		if ( pSoldier->bActive && pSoldier->bInSector )
 		{
@@ -5993,8 +5993,8 @@ BOOLEAN HandleMultiSelectionMove( INT32 sDestGridNo )
 	// Do a loop first to see if the selected guy is told to go fast...
 	gfGetNewPathThroughPeople = TRUE;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 	{
 		if ( pSoldier->bActive && pSoldier->bInSector )
 		{
@@ -6016,8 +6016,8 @@ BOOLEAN HandleMultiSelectionMove( INT32 sDestGridNo )
 	INT32 lowestY  = 999999;
 	INT32 highestY = 0;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 	{
 		if ( pSoldier->bActive && pSoldier->bInSector )
 		{
@@ -6036,8 +6036,8 @@ BOOLEAN HandleMultiSelectionMove( INT32 sDestGridNo )
 	INT32 centerX = (highestX + lowestX)/2;
 	INT32 centerY = (highestY + lowestY)/2;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pSoldier++ )
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pSoldier++ )
 	{
 		if ( pSoldier->bActive && pSoldier->bInSector )
 		{
@@ -6128,7 +6128,7 @@ void ResetMultiSelection( )
 	// OK, loop through all guys who are 'multi-selected' and
 	// Make them move....
 	SOLDIERTYPE* pSoldier;	
-	for (INT32 cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++cnt)
+	for (INT32 cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++cnt)
 	{
 		pSoldier = MercPtrs[cnt];
 		if (pSoldier && pSoldier->bActive && pSoldier->bInSector)
@@ -6179,8 +6179,8 @@ UINT32 UIHandleRubberBandOnTerrain( UI_EVENT *pUIEvent )
 	}
 
 	// ATE:Check at least for one guy that's in point!
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ++cnt, pSoldier++ )
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++cnt, pSoldier++ )
 	{
 		// Check if this guy is OK to control....
 		if ( OK_CONTROLLABLE_MERC( pSoldier ) && !( pSoldier->flags.uiStatusFlags & ( SOLDIER_VEHICLE | SOLDIER_PASSENGER | SOLDIER_DRIVER ) ) )
@@ -6207,8 +6207,8 @@ UINT32 UIHandleRubberBandOnTerrain( UI_EVENT *pUIEvent )
 	}
 
 	// ATE: Now loop through our guys and see if any fit!
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ++cnt, pSoldier++ )
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++cnt, pSoldier++ )
 	{
 
 		// Check if this guy is OK to control....
@@ -6389,7 +6389,7 @@ UINT32 UIHandleLAEndLockOurTurn( UI_EVENT *pUIEvent )
 		HandleTacticalUI( );
 
 		// sevenfm: stop muzzle flash in InternalReduceAttackBusyCount instead
-		//TurnOffTeamsMuzzleFlashes( gbPlayerNum );
+		//TurnOffTeamsMuzzleFlashes( OUR_TEAM );
 
 		// UnPause time!
 		UnLockPauseState();
@@ -6450,7 +6450,7 @@ BOOLEAN IsValidTalkableNPC( UINT8 ubSoldierID, BOOLEAN fGive , BOOLEAN fAllowMer
 	}
 
 	// IF BAD GUY - CHECK VISIVILITY
-	if ( pSoldier->bTeam != gbPlayerNum )
+	if ( pSoldier->bTeam != OUR_TEAM )
 	{
 		if ( pSoldier->bVisible == -1 && !(gTacticalStatus.uiFlags&SHOW_ALL_MERCS) )
 		{
@@ -6472,7 +6472,7 @@ BOOLEAN IsValidTalkableNPC( UINT8 ubSoldierID, BOOLEAN fGive , BOOLEAN fAllowMer
 	}
 
 	// ATE: We can talk to our own teammates....
-	if ( pSoldier->bTeam == gbPlayerNum && fAllowMercs	)
+	if ( pSoldier->bTeam == OUR_TEAM && fAllowMercs	)
 	{
 		fValidGuy = TRUE;
 	}
@@ -6579,7 +6579,7 @@ BOOLEAN HandleTalkInit(	)
 			}
 
 			// ATE: if our own guy...
-			if ( pTSoldier->bTeam == gbPlayerNum && !AM_AN_EPC( pTSoldier ) )
+			if ( pTSoldier->bTeam == OUR_TEAM && !AM_AN_EPC( pTSoldier ) )
 			{
 				if ( pTSoldier->ubProfile == DIMITRI )
 				{
@@ -6653,7 +6653,7 @@ BOOLEAN HandleTalkInit(	)
 
 				//ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"[%d] %s talks to %d %s", pSoldier->ubID, pSoldier->GetName(), pTSoldier->ubID, pTSoldier->GetName());
 				if (pSoldier->ubID != pTSoldier->ubID &&
-					(pSoldier->bTeam == pTSoldier->bTeam || pSoldier->bTeam == gbPlayerNum && pTSoldier->bTeam == MILITIA_TEAM))
+					(pSoldier->bTeam == pTSoldier->bTeam || pSoldier->bTeam == OUR_TEAM && pTSoldier->bTeam == MILITIA_TEAM))
 				{
 					// relation can be between -50 .. +50
 					INT8 bRelation = min(2 * BUDDY_OPINION, max(2 * HATED_OPINION, SoldierRelation(pSoldier, pTSoldier) + SoldierRelation(pTSoldier, pSoldier)));
@@ -6869,7 +6869,7 @@ BOOLEAN HandleTalkInit(	)
 
 void SetUIBusy( UINT8 ubID )
 {
-	if ( (gTacticalStatus.uiFlags & INCOMBAT ) && ( gTacticalStatus.uiFlags & TURNBASED ) && ( gTacticalStatus.ubCurrentTeam == gbPlayerNum ) )
+	if ( (gTacticalStatus.uiFlags & INCOMBAT ) && ( gTacticalStatus.uiFlags & TURNBASED ) && ( gTacticalStatus.ubCurrentTeam == OUR_TEAM ) )
 	{
 		if ( gusSelectedSoldier == ubID )
 		{
@@ -6881,7 +6881,7 @@ void SetUIBusy( UINT8 ubID )
 
 void UnSetUIBusy( UINT8 ubID )
 {
-	if ( gfUserTurnRegionActive && (gTacticalStatus.uiFlags & INCOMBAT ) && ( gTacticalStatus.uiFlags & TURNBASED ) && ( gTacticalStatus.ubCurrentTeam == gbPlayerNum ) )
+	if ( gfUserTurnRegionActive && (gTacticalStatus.uiFlags & INCOMBAT ) && ( gTacticalStatus.uiFlags & TURNBASED ) && ( gTacticalStatus.ubCurrentTeam == OUR_TEAM ) )
 	{
 		{
 			if ( !gTacticalStatus.fUnLockUIAfterHiddenInterrupt )
@@ -7382,8 +7382,8 @@ BOOLEAN ValidQuickExchangePosition( )
 		pOverSoldier = MercPtrs[ gusUIFullTargetID ];
 
 		//KM: Replaced this older if statement for the new one which allows exchanging with militia
-		//if ( ( pOverSoldier->bSide != gbPlayerNum ) && pOverSoldier->aiData.bNeutral	)
-		if ( ( pOverSoldier->bTeam != gbPlayerNum && pOverSoldier->aiData.bNeutral ) || (pOverSoldier->bTeam == MILITIA_TEAM && pOverSoldier->bSide == 0 ) )
+		//if ( ( pOverSoldier->bSide != OUR_TEAM ) && pOverSoldier->aiData.bNeutral	)
+		if ( ( pOverSoldier->bTeam != OUR_TEAM && pOverSoldier->aiData.bNeutral ) || (pOverSoldier->bTeam == MILITIA_TEAM && pOverSoldier->bSide == 0 ) )
 		{
 			// hehe - don't allow animals to exchange places
 			if ( !( pOverSoldier->flags.uiStatusFlags & ( SOLDIER_ANIMAL ) ) )
@@ -7503,7 +7503,7 @@ BOOLEAN IsValidJumpLocation( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEAN fChec
 					ubMovementCost = gubWorldMovementCosts[pSoldier->sGridNo][ubDirection][pSoldier->pathing.bLevel];
 					if ( IS_TRAVELCOST_DOOR( ubMovementCost ) )
 					{
-						ubMovementCost = DoorTravelCost( pSoldier, pSoldier->sGridNo, ubMovementCost, (BOOLEAN)(pSoldier->bTeam == gbPlayerNum), &iDoorGridNo );
+						ubMovementCost = DoorTravelCost( pSoldier, pSoldier->sGridNo, ubMovementCost, (BOOLEAN)(pSoldier->bTeam == OUR_TEAM), &iDoorGridNo );
 					}
 					if ( ubMovementCost >= TRAVELCOST_BLOCKED )
 					{
@@ -7515,7 +7515,7 @@ BOOLEAN IsValidJumpLocation( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEAN fChec
 					ubMovementCost = gubWorldMovementCosts[sGridNo][ubDirection][pSoldier->pathing.bLevel];
 					if ( IS_TRAVELCOST_DOOR( ubMovementCost ) )
 					{
-						ubMovementCost = DoorTravelCost( pSoldier, sGridNo, ubMovementCost, (BOOLEAN)(pSoldier->bTeam == gbPlayerNum), &iDoorGridNo );
+						ubMovementCost = DoorTravelCost( pSoldier, sGridNo, ubMovementCost, (BOOLEAN)(pSoldier->bTeam == OUR_TEAM), &iDoorGridNo );
 					}
 					if ( ubMovementCost >= TRAVELCOST_BLOCKED )
 					{
@@ -7644,7 +7644,7 @@ BOOLEAN IsValidJumpLocation( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEAN fChec
 						ubMovementCost = gubWorldMovementCosts[ pSoldier->sGridNo ][ ubDirection ][ pSoldier->pathing.bLevel ];
 						if ( IS_TRAVELCOST_DOOR( ubMovementCost ) )
 						{
-							ubMovementCost = DoorTravelCost( pSoldier, pSoldier->sGridNo, ubMovementCost, (BOOLEAN) (pSoldier->bTeam == gbPlayerNum), &iDoorGridNo );
+							ubMovementCost = DoorTravelCost( pSoldier, pSoldier->sGridNo, ubMovementCost, (BOOLEAN) (pSoldier->bTeam == OUR_TEAM), &iDoorGridNo );
 						}
 						if ( ubMovementCost >= TRAVELCOST_BLOCKED )
 						{
@@ -7655,7 +7655,7 @@ BOOLEAN IsValidJumpLocation( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEAN fChec
 						ubMovementCost = gubWorldMovementCosts[ sGridNo ][ ubDirection ][ pSoldier->pathing.bLevel ];
 						if ( IS_TRAVELCOST_DOOR( ubMovementCost ) )
 						{
-							ubMovementCost = DoorTravelCost( pSoldier, sGridNo, ubMovementCost, (BOOLEAN) (pSoldier->bTeam == gbPlayerNum), &iDoorGridNo );
+							ubMovementCost = DoorTravelCost( pSoldier, sGridNo, ubMovementCost, (BOOLEAN) (pSoldier->bTeam == OUR_TEAM), &iDoorGridNo );
 						}
 						if ( ubMovementCost >= TRAVELCOST_BLOCKED )
 						{

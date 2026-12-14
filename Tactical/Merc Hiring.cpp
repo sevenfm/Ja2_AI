@@ -576,7 +576,7 @@ void MercArrivesCallback(	UINT8	ubSoldierID )
 	pSoldier->iEndofContractTime = GetMidnightOfFutureDayInMinutes( pSoldier->iTotalContractLength ) + ( GetHourWhenContractDone( pSoldier ) * 60 );
 
 	// Do initial check for bad items
-	if ( pSoldier->bTeam == gbPlayerNum )
+	if ( pSoldier->bTeam == OUR_TEAM )
 	{
 		//ATE: Try to see if our equipment sucks!
 		if ( SoldierHasWorseEquipmentThanUsedTo( pSoldier ) )
@@ -645,8 +645,8 @@ UINT8	NumberOfMercsOnPlayerTeam()
 	UINT8			ubCount=0;
 
 	// Set locator to first merc
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	if (! MercPtrs[cnt])
 		return 0;
@@ -691,8 +691,8 @@ void HandleMercArrivesQuotes( SOLDIERTYPE *pSoldier )
 		}
 
 		// Check to see if anyone hates this merc and will now complain
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 		//loop though all the mercs
 		for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pTeamSoldier++)
 		{
@@ -783,10 +783,10 @@ void UpdateAnyInTransitMercsWithGlobalArrivalSector( )
 	INT32 cnt;
 	SOLDIERTYPE		*pSoldier;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// look for all mercs on the same team,
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		if ( pSoldier->bActive )
 		{

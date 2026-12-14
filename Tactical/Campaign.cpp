@@ -58,7 +58,6 @@ class OBJECTTYPE;
 class SOLDIERTYPE;
 
 
-extern	UINT8	gbPlayerNum;
 
 
 #ifdef JA2TESTVERSION
@@ -1859,8 +1858,8 @@ void AwardExperienceBonusToActiveSquad( UINT8 ubExpBonusType )
 	}
 
 	// to do: find guys in sector on the currently active squad, those that are conscious get this amount in XPs
-	for ( ubGuynum = gTacticalStatus.Team[ gbPlayerNum ].bFirstID, pSoldier = MercPtrs[ ubGuynum ];
-				ubGuynum <= gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	for ( ubGuynum = gTacticalStatus.Team[ OUR_TEAM ].bFirstID, pSoldier = MercPtrs[ ubGuynum ];
+				ubGuynum <= gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 				ubGuynum++, pSoldier++ )
 	{
 		if ( pSoldier->bActive && pSoldier->bInSector && IsMercOnCurrentSquad( pSoldier ) && ( pSoldier->stats.bLife >= CONSCIOUSNESS ) &&

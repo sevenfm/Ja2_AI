@@ -175,7 +175,7 @@ namespace
 		{
 			return false;
 		}
-		if ( pSoldier->bTeam == gbPlayerNum && pSoldier->bAssignment >= ON_DUTY )
+		if ( pSoldier->bTeam == OUR_TEAM && pSoldier->bAssignment >= ON_DUTY )
 		{
 			return false;
 		}
@@ -319,7 +319,7 @@ namespace
 			{
 				continue;
 			}
-			if ( pOpponent->bTeam == gbPlayerNum && pOpponent->bAssignment >= ON_DUTY )
+			if ( pOpponent->bTeam == OUR_TEAM && pOpponent->bAssignment >= ON_DUTY )
 			{
 				continue;
 			}

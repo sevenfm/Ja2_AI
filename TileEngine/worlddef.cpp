@@ -3906,14 +3906,14 @@ void TrashWorld( void )
 
 	// Set soldiers to not active!
 	//ATE: FOR NOW, ONLY TRASH FROM NPC UP!!!!
-	//cnt = gTacticalStatus.Team[ gbPlayerNum ].bLastID + 1;
+	//cnt = gTacticalStatus.Team[ OUR_TEAM ].bLastID + 1;
 	cnt = 0;
 
 	for ( pSoldier = MercPtrs[ cnt ]; cnt < MAX_NUM_SOLDIERS; pSoldier++, cnt++ )
 	{
 		if ( pSoldier->bActive )
 		{
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 			{
 				// Just delete levelnode
 				pSoldier->pLevelNode = NULL;

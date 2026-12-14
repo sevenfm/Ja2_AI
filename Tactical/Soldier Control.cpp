@@ -727,7 +727,7 @@ INT16 SOLDIERTYPE::CalcActionPoints( void )
 	}
 	// SANDRO - squadleader's bonus to APs
 	else if ( gGameOptions.fNewTraitSystem && IS_MERC_BODY_TYPE( this ) &&  
-		(this->bTeam == ENEMY_TEAM || this->bTeam == MILITIA_TEAM || this->bTeam == gbPlayerNum) )
+		(this->bTeam == ENEMY_TEAM || this->bTeam == MILITIA_TEAM || this->bTeam == OUR_TEAM) )
 	{
 		// +5% APs per trait (+15% is max) (as a default)
 		sPoints += (sPoints * gSkillTraitValues.ubSLBonusAPsPercent * GetSquadleadersCountInVicinity( this, FALSE, FALSE ) / 100);
@@ -758,7 +758,7 @@ INT16 SOLDIERTYPE::CalcActionPoints( void )
 	// and then externalized it. AND added it to the Dont max out points section below.
 	///////////////////////////////////////////////////////////////////////////////////////////
 	// SANDRO - following code messed a bit
-	//if ( this->bTeam != CIV_TEAM && this->bTeam != gbPlayerNum)
+	//if ( this->bTeam != CIV_TEAM && this->bTeam != OUR_TEAM)
 	if ( this->bTeam == ENEMY_TEAM )
 	{
 		// sevenfm: these AP values have been adjusted to current system while reading from INI
@@ -792,7 +792,7 @@ INT16 SOLDIERTYPE::CalcActionPoints( void )
 			sPoints += gGameExternalOptions.bVeteranMilitiaAPsBonus;
 	}
 	//Kaiden: Players just max out normally unless drugged
-	else if ( this->bTeam == gbPlayerNum )
+	else if ( this->bTeam == OUR_TEAM )
 	{
 		sPoints += gGameExternalOptions.iPlayerAPBonus;
 	}
@@ -919,7 +919,7 @@ void SOLDIERTYPE::CalcNewActionPoints( void )
 		// Didn't raise their cap by the same amount.
 		// squadleader's bonus to APs
 		if ( gGameOptions.fNewTraitSystem  && IS_MERC_BODY_TYPE( this ) &&  
-		   (this->bTeam == ENEMY_TEAM || this->bTeam == MILITIA_TEAM || this->bTeam == gbPlayerNum) )
+		   (this->bTeam == ENEMY_TEAM || this->bTeam == MILITIA_TEAM || this->bTeam == OUR_TEAM) )
 		{
 			// +5% APs per trait (+15% is max)
 			usMaxActionPnts += (usMaxActionPnts * gSkillTraitValues.ubSLBonusAPsPercent * GetSquadleadersCountInVicinity( this, FALSE, FALSE ) / 100);
@@ -953,7 +953,7 @@ void SOLDIERTYPE::CalcNewActionPoints( void )
 				usMaxActionPnts += gGameExternalOptions.bVeteranMilitiaAPsBonus;
 		}
 		//Kaiden: Players just max out normally unless drugged
-		else if ( this->bTeam == gbPlayerNum )
+		else if ( this->bTeam == OUR_TEAM )
 		{
 			usMaxActionPnts += gGameExternalOptions.iPlayerAPBonus;
 		}
@@ -1018,7 +1018,7 @@ void SOLDIERTYPE::CalcNewActionPoints( void )
 
 	this->bInitialActionPoints	= this->bActionPoints;
 
-	if(this->bTeam == gbPlayerNum)
+	if(this->bTeam == OUR_TEAM)
 	{
 		//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"%s AP before %d after %d shock %d percent %d APLost %d", this->GetName(), bOldActionPoints, this->bActionPoints, this->aiData.bShock, this->ShockLevelPercent(), this->ubAPsLostToSuppression);
 	}
@@ -1111,7 +1111,7 @@ void	SOLDIERTYPE::DoNinjaAttack( void )
 		spParms.uiVolume = (INT8)CalculateSpeechVolume( HIGHVOLUME );
 
 		// If we are an enemy.....reduce due to volume
-		if ( this->bTeam != gbPlayerNum )
+		if ( this->bTeam != OUR_TEAM )
 		{
 			spParms.uiVolume = SoundVolume( (UINT8)spParms.uiVolume, this->sGridNo );
 		}
@@ -1411,7 +1411,7 @@ BOOLEAN SOLDIERTYPE::DeleteSoldier( void )
 
 BOOLEAN SOLDIERTYPE::CreateSoldierLight( void )
 {
-	if ( this->bTeam != gbPlayerNum )
+	if ( this->bTeam != OUR_TEAM )
 	{
 		return( FALSE );
 	}
@@ -1470,7 +1470,7 @@ BOOLEAN SOLDIERTYPE::CreateSoldierLight( void )
 
 BOOLEAN SOLDIERTYPE::ReCreateSoldierLight( void  )
 {
-	if ( this->bTeam != gbPlayerNum )
+	if ( this->bTeam != OUR_TEAM )
 	{
 		return( FALSE );
 	}
@@ -1681,7 +1681,7 @@ void CheckForFreeupFromHit( SOLDIERTYPE *pSoldier, UINT32 uiOldAnimFlags, UINT32
 		// pSoldier->flags.fGettingHit = FALSE;
 
 		// ATE: if our guy, have 10% change of say damn, if still conscious...
-		if ( pSoldier->bTeam == gbPlayerNum && pSoldier->stats.bLife >= OKLIFE )
+		if ( pSoldier->bTeam == OUR_TEAM && pSoldier->stats.bLife >= OKLIFE )
 		{
 			if ( Random( 10 ) == 0 )
 			{
@@ -1971,7 +1971,7 @@ static void RemapPreBodyTypeAnimState( SOLDIERTYPE *pSoldier, UINT16 usItem, UIN
 	{
 		// Don't do some of this if we are a monster!
 		// ATE: LOWER AIMATION IS GOOD, RAISE ONE HOWEVER MAY CAUSE PROBLEMS FOR AI....
-		if ( !(pSoldier->flags.uiStatusFlags & SOLDIER_MONSTER ) && pSoldier->ubBodyType != ROBOTNOWEAPON && pSoldier->bTeam == gbPlayerNum )
+		if ( !(pSoldier->flags.uiStatusFlags & SOLDIER_MONSTER ) && pSoldier->ubBodyType != ROBOTNOWEAPON && pSoldier->bTeam == OUR_TEAM )
 		{
 			// If this animation is a raise_weapon animation
 			if ( ( gAnimControl[ usNewState ].uiFlags & ANIM_RAISE_WEAPON ) && !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_RAISE_WEAPON | ANIM_NOCHANGE_WEAPON ) ) )
@@ -3014,7 +3014,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 	if ( gAnimControl[ usNewState ].uiFlags & ANIM_UPDATEMOVEMENTMODE )
 	{
-		if ( this->bTeam == gbPlayerNum )
+		if ( this->bTeam == OUR_TEAM )
 		{
 			// this->usUIMovementMode =  GetMoveStateBasedOnStance( this, gAnimControl[ usNewState ].ubEndHeight );
 		}
@@ -3151,7 +3151,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 	}
 
 	// If our own guy...
-	if ( this->bTeam == gbPlayerNum )
+	if ( this->bTeam == OUR_TEAM )
 	{
 		// Are we stationary?
 		if ( gAnimControl[ usNewState ].uiFlags & ANIM_STATIONARY )
@@ -3682,7 +3682,7 @@ void SOLDIERTYPE::SetSoldierGridNo( INT32 sNewGridNo, BOOLEAN fForceRemove )
 		!this->WearsGasMask(TRUE))
 	{
 		if ((!this->IsGassed() || Chance(10)) &&
-			(this->bVisible || TeamMemberNear(gbPlayerNum, this->sGridNo, TACTICAL_RANGE)))
+			(this->bVisible || TeamMemberNear(OUR_TEAM, this->sGridNo, TACTICAL_RANGE)))
 		{
 			if (this->IsMaleBodyType() || this->IsCivMaleBodyType())
 				PlayMiscSound("CoughMan", MIDVOLUME, this->sGridNo);
@@ -3699,7 +3699,7 @@ void SOLDIERTYPE::SetSoldierGridNo( INT32 sNewGridNo, BOOLEAN fForceRemove )
 	// do NOT award this bonus if we are currently loading a game - otherwise one could increase agility by repeatedly saving and reloading the game
 	if (!(gTacticalStatus.uiFlags & LOADING_SAVED_GAME))
 	{
-		if (this->bTeam == gbPlayerNum && this->bStealthMode)
+		if (this->bTeam == OUR_TEAM && this->bStealthMode)
 		{
 			// Merc got to a new tile by "sneaking". Did we theoretically sneak
 			// past an enemy?
@@ -3813,7 +3813,7 @@ void SOLDIERTYPE::EVENT_FireSoldierWeapon( INT32 sTargetGridNo )
 			this->usPendingAnimation = NO_PENDING_ANIMATION;
 			this->ubPendingDirection = NO_PENDING_DIRECTION;
 			// "artificially" set lock ui flag
-			if (this->bTeam == gbPlayerNum)
+			if (this->bTeam == OUR_TEAM)
 			{
 				//AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, Message[STR_INTERRUPT] );
 				guiPendingOverrideEvent = LU_BEGINUILOCK;			
@@ -3853,7 +3853,7 @@ void SOLDIERTYPE::EVENT_FireSoldierWeapon( INT32 sTargetGridNo )
 				// Set flag indicating we are about to shoot once destination direction is hit
 				this->flags.fTurningToShoot = TRUE;
 
-				if ( this->bTeam != gbPlayerNum)
+				if ( this->bTeam != OUR_TEAM)
 				{
 					if(this->bVisible != -1)
 					{
@@ -4527,7 +4527,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InternalGetNewSoldierPath( INT32 sDestGridNo, UINT16 
 	// Ifd this code, make true if a player
 	if ( fFromUI == 3 )
 	{
-		if ( this->bTeam == gbPlayerNum )
+		if ( this->bTeam == OUR_TEAM )
 		{
 			fFromUI = 1;
 		}
@@ -4744,7 +4744,7 @@ void SOLDIERTYPE::SoldierGotoStationaryStance( void )
 {
 	// ATE: This is to turn off fast movement, that us used to change movement mode
 	// for ui display on stance changes....
-	if ( this->bTeam == gbPlayerNum )
+	if ( this->bTeam == OUR_TEAM )
 	{
 		//this->flags.fUIMovementFast = FALSE;
 	}
@@ -4752,7 +4752,7 @@ void SOLDIERTYPE::SoldierGotoStationaryStance( void )
 	// The queen, if she sees anybody, goes to ready, not normal breath....
 	if ( this->ubBodyType == QUEENMONSTER )
 	{
-		if ( this->aiData.bOppCnt > 0 || this->bTeam == gbPlayerNum )
+		if ( this->aiData.bOppCnt > 0 || this->bTeam == OUR_TEAM )
 		{
 			this->EVENT_InitNewSoldierAnim( QUEEN_READY, 0 , TRUE );
 			return;
@@ -5526,7 +5526,7 @@ void SOLDIERTYPE::EVENT_BeginMercTurn( BOOLEAN fFromRealTime, INT32 iRealTimeCou
 				}
 			}
 
-			if ( (this->bTeam == gbPlayerNum) && (this->ubProfile != NO_PROFILE) )
+			if ( (this->bTeam == OUR_TEAM) && (this->ubProfile != NO_PROFILE) )
 			{
 				// Flugente: drugs can temporarily cause a merc get a new disability
 				// therefore we change this routine
@@ -7063,7 +7063,7 @@ void SOLDIERTYPE::BeginSoldierClimbUpRoof(void)
 			}
 			else
 			{
-				if (this->bTeam == gbPlayerNum)
+				if (this->bTeam == OUR_TEAM)
 				{
 					// OK, SET INTERFACE FIRST
 					SetUIBusy(this->ubID);
@@ -7303,7 +7303,7 @@ void SOLDIERTYPE::BeginSoldierClimbWall( void )
 			}
 			else
 			{
-				if (this->bTeam == gbPlayerNum)
+				if (this->bTeam == OUR_TEAM)
 				{
 					SetUIBusy( this->ubID );
 				}
@@ -7341,7 +7341,7 @@ void SOLDIERTYPE::BeginSoldierClimbWallUp( void )
 		 else
 		 {
 
-			if (this->bTeam == gbPlayerNum)
+			if (this->bTeam == OUR_TEAM)
 			{
 				SetUIBusy( this->ubID );
 			}
@@ -8468,7 +8468,7 @@ BOOLEAN SOLDIERTYPE::InternalDoMercBattleSound( UINT8 ubBattleSoundID, INT8 bSpe
 	}
 
 	// If we are an enemy.....reduce due to volume
-	if ( pSoldier->bTeam != gbPlayerNum )
+	if ( pSoldier->bTeam != OUR_TEAM )
 	{
 		// sevenfm: lower volume for curse and laugh battlesounds
 		if( ubBattleSoundID == BATTLE_SOUND_CURSE1 || ubBattleSoundID == BATTLE_SOUND_LAUGH1)
@@ -8688,7 +8688,7 @@ void SOLDIERTYPE::BeginSoldierClimbDownRoof(void)
 			}
 			else
 			{
-				if (this->bTeam == gbPlayerNum)
+				if (this->bTeam == OUR_TEAM)
 				{
 					// OK, SET INTERFACE FIRST
 					SetUIBusy(this->ubID);
@@ -8739,7 +8739,7 @@ if ( FindLowerLevel( pSoldier, pSoldier->sGridNo, pSoldier->ubDirection, &bNewDi
 {
 if ( EnoughPoints( pSoldier, GetAPsToClimbRoof( pSoldier, TRUE ), 0, TRUE ) )
 {
-if (pSoldier->bTeam == gbPlayerNum)
+if (pSoldier->bTeam == OUR_TEAM)
 {
 // OK, SET INTERFACE FIRST
 SetUIBusy( pSoldier->ubID );
@@ -9418,7 +9418,7 @@ void AdjustForFastTurnAnimation( SOLDIERTYPE *pSoldier )
 
 	// CHECK FOR FASTTURN ANIMATIONS
 	// ATE: Mod: Only fastturn for OUR guys!
-	if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FASTTURN && pSoldier->bTeam == gbPlayerNum && !( pSoldier->flags.uiStatusFlags & SOLDIER_TURNINGFROMHIT ) )
+	if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FASTTURN && pSoldier->bTeam == OUR_TEAM && !( pSoldier->flags.uiStatusFlags & SOLDIER_TURNINGFROMHIT ) )
 	{
 		if ( pSoldier->ubDirection != pSoldier->pathing.bDesiredDirection )
 		{
@@ -9603,10 +9603,10 @@ void RevivePlayerTeam( )
 	SOLDIERTYPE		*pSoldier;
 
 	// End the turn of player charactors
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// look for all mercs on the same team,
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		pSoldier->ReviveSoldier( );
 	}
@@ -9974,7 +9974,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginBladeAttack( INT32 sGridNo, UINT8 ubDirectio
 						// OK, stop merc....
 						pTSoldier->EVENT_StopMerc(pTSoldier->sGridNo, pTSoldier->ubDirection);
 
-						if (pTSoldier->bTeam != gbPlayerNum)
+						if (pTSoldier->bTeam != OUR_TEAM)
 						{
 							DebugAI(AI_MSG_INFO, pTSoldier, String("CancelAIAction: begin blade attack"));
 							CancelAIAction(pTSoldier, TRUE);
@@ -10349,7 +10349,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginPunchAttack( INT32 sGridNo, UINT8 ubDirectio
 						// OK, stop merc....
 						pTSoldier->EVENT_StopMerc(pTSoldier->sGridNo, pTSoldier->ubDirection);
 
-						if (pTSoldier->bTeam != gbPlayerNum)
+						if (pTSoldier->bTeam != OUR_TEAM)
 						{
 							DebugAI(AI_MSG_INFO, pTSoldier, String("CancelAIAction: begin punch attack"));
 							CancelAIAction(pTSoldier, TRUE);
@@ -11011,10 +11011,10 @@ void ContinueMercMovement( SOLDIERTYPE *pSoldier )
 	{
 		sAPCost = PtsToMoveDirection( pSoldier, (UINT8)guiPathingData[ 0 ] );
 
-		if ( EnoughPoints( pSoldier, sAPCost, 0 , (BOOLEAN)( pSoldier->bTeam == gbPlayerNum )  ) )
+		if ( EnoughPoints( pSoldier, sAPCost, 0 , (BOOLEAN)( pSoldier->bTeam == OUR_TEAM )  ) )
 		{
 			// Acknowledge
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 			{
 				pSoldier->DoMercBattleSound( BATTLE_SOUND_OK1 );
 
@@ -11390,7 +11390,7 @@ void SOLDIERTYPE::SoldierInventoryCoolDown(void)
 					pBattery->RemoveObjectsFromStack(1);
 					if (pBattery->exists() == false)
 					{
-						if (this->bTeam == gbPlayerNum)
+						if (this->bTeam == OUR_TEAM)
 							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[usFlashlightItem].szItemName);
 						this->inv[HANDPOS].RemoveAttachment(pBattery);
 					}
@@ -11441,7 +11441,7 @@ void SOLDIERTYPE::UseBatteries(void)
 					pBattery->RemoveObjectsFromStack(1);
 					if (pBattery->exists() == false)
 					{
-						if (this->bTeam == gbPlayerNum)
+						if (this->bTeam == OUR_TEAM)
 							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
 						this->inv[HANDPOS].RemoveAttachment(pBattery);
 					}
@@ -11469,7 +11469,7 @@ void SOLDIERTYPE::UseBatteries(void)
 						pBattery->RemoveObjectsFromStack(1);
 						if (pBattery->exists() == false)
 						{
-							if (this->bTeam == gbPlayerNum)
+							if (this->bTeam == OUR_TEAM)
 								ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
 							this->inv[HANDPOS].RemoveAttachment(pBattery);
 						}
@@ -11507,7 +11507,7 @@ void SOLDIERTYPE::UseExtendedEarBattery(INT16 sPoints)
 				pBattery->RemoveObjectsFromStack(1);
 				if (pBattery->exists() == false)
 				{
-					if(this->bTeam == gbPlayerNum)
+					if(this->bTeam == OUR_TEAM)
 						ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
 					this->inv[HANDPOS].RemoveAttachment(pBattery);
 				}
@@ -12377,7 +12377,7 @@ BOOLEAN		SOLDIERTYPE::IsFeedingExternal(UINT8* pubId1, UINT16* pGunSlot1, UINT16
 	UINT16 lastslotforammo  = MEDPOCK3POS;
 
 	// for robots and AI-controlled soldiers (who don't have any LBE gear), we put a change in here so that ALL their slots are checked for ammo
-	if ( this->bTeam != gbPlayerNum || MercPtrs[ this->ubID ]->flags.uiStatusFlags & SOLDIER_ROBOT )
+	if ( this->bTeam != OUR_TEAM || MercPtrs[ this->ubID ]->flags.uiStatusFlags & SOLDIER_ROBOT )
 	{
 		firstslotforammo = HANDPOS;
 		lastslotforammo  = NUM_INV_SLOTS;
@@ -13394,7 +13394,7 @@ BOOLEAN		SOLDIERTYPE::SeemsLegit(UINT8 ubObserverID, BOOLEAN fShowResult, BOOLEA
 
 	// uncover when seen in combat close to a soldier or near enemy
 	/*if( gGameExternalOptions.fUncoverInCombat &&
-		pSoldier->bTeam != gbPlayerNum &&
+		pSoldier->bTeam != OUR_TEAM &&
 		pSoldier->aiData.bAlertStatus >= STATUS_RED &&
 		(pSoldier->aiData.bOppCnt > 0 || pSoldier->aiData.bUnderFire || GuySawEnemy(pSoldier, SEEN_LAST_TURN)) &&
 		PythSpacesAway(pSoldier->sGridNo, this->sGridNo) < DAY_VISION_RANGE / 2 )
@@ -15593,7 +15593,7 @@ void SOLDIERTYPE::SoldierPropertyUpkeep()
 		DrinkFromInventory(this);
 	}
 
-	UINT8 ubTotalPeople = gTacticalStatus.Team[ENEMY_TEAM].bMenInSector + gTacticalStatus.Team[MILITIA_TEAM].bMenInSector + gTacticalStatus.Team[gbPlayerNum].bMenInSector;
+	UINT8 ubTotalPeople = gTacticalStatus.Team[ENEMY_TEAM].bMenInSector + gTacticalStatus.Team[MILITIA_TEAM].bMenInSector + gTacticalStatus.Team[OUR_TEAM].bMenInSector;
 
 	// sevenfm: enemy soldiers may reveal themselves on map
 	if (InCombat() && 
@@ -16134,7 +16134,7 @@ void HandlePlacingRoofMarker( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEAN fSet
 	if ( sGridNo == -1 )
 		return;
 
-	if ( pSoldier->bTeam != gbPlayerNum )
+	if ( pSoldier->bTeam != OUR_TEAM )
 	{
 		//return;
 	}
@@ -16189,7 +16189,7 @@ void SOLDIERTYPE::PositionSoldierLight( void )
 		return;
 	}
 
-	if ( this->bTeam != gbPlayerNum )
+	if ( this->bTeam != OUR_TEAM )
 	{
 		return;
 	}
@@ -16586,7 +16586,7 @@ void SOLDIERTYPE::EVENT_SoldierBuildStructure( INT32 sGridNo, UINT8 ubDirection 
 		if( gWorldSectorX != -1 && gWorldSectorY != -1 && gWorldSectorX != 0 && gWorldSectorY != 0 && 
 			NumEnemiesInAnySector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) > 0 )
 		{
-			if(this->bTeam == gbPlayerNum)
+			if(this->bTeam == OUR_TEAM)
 				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_CANNOT_BUILD ] );
 			return;
 		}
@@ -16713,7 +16713,7 @@ void SOLDIERTYPE::EVENT_SoldierHandcuffPerson( INT32 sGridNo, UINT8 ubDirection 
 			if ( pSoldier->inv[ HANDPOS ].exists() == true && !( pSoldier->inv[ HANDPOS ].fFlags & OBJECT_UNDROPPABLE ))
 			{
 				// ATE: if our guy, make visible....
-				INT8 bVisible = (pSoldier->bTeam == gbPlayerNum) ? 1 : 0;
+				INT8 bVisible = (pSoldier->bTeam == OUR_TEAM) ? 1 : 0;
 				// sevenfm: reveal all items
 				//UINT16 itemflags = ( pSoldier->bTeam == ENEMY_TEAM ) ? 0 : WORLD_ITEM_DROPPED_FROM_ENEMY;
 				UINT16 itemflags = WORLD_ITEM_DROPPED_FROM_ENEMY;
@@ -16728,7 +16728,7 @@ void SOLDIERTYPE::EVENT_SoldierHandcuffPerson( INT32 sGridNo, UINT8 ubDirection 
 			if ( pSoldier->inv[ SECONDHANDPOS ].exists() == true && !( pSoldier->inv[ SECONDHANDPOS ].fFlags & OBJECT_UNDROPPABLE ))
 			{
 				// ATE: if our guy, make visible....
-				INT8 bVisible = (pSoldier->bTeam == gbPlayerNum) ? 1 : 0;
+				INT8 bVisible = (pSoldier->bTeam == OUR_TEAM) ? 1 : 0;
 				// sevenfm: reveal all items
 				//UINT16 itemflags = ( pSoldier->bTeam == ENEMY_TEAM ) ? 0 : WORLD_ITEM_DROPPED_FROM_ENEMY;
 				UINT16 itemflags = WORLD_ITEM_DROPPED_FROM_ENEMY;
@@ -17654,7 +17654,7 @@ BOOLEAN SOLDIERTYPE::ControllingRobot( void )
 	// Don't require this->bInSector here, it must work from mapscreen!
 
 	// are we in ok shape?
-	if ( this->stats.bLife < OKLIFE || ( this->bTeam != gbPlayerNum ) )
+	if ( this->stats.bLife < OKLIFE || ( this->bTeam != OUR_TEAM ) )
 	{
 		return( FALSE );
 	}
@@ -17738,10 +17738,10 @@ void SOLDIERTYPE::UpdateRobotControllerGivenRobot( void )
 	// Loop through guys and look for a controller!
 
 	// set up soldier ptr as first element in mercptrs list
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// run through list
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pTeamSoldier++)
 	{
 		if ( pTeamSoldier->bActive )
 		{
@@ -17769,10 +17769,10 @@ void SOLDIERTYPE::UpdateRobotControllerGivenController( void )
 	}
 
 	// set up soldier ptr as first element in mercptrs list
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// Loop through guys to find the robot....
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pTeamSoldier++)
 	{
 		if ( pTeamSoldier->bActive && ( pTeamSoldier->flags.uiStatusFlags & SOLDIER_ROBOT ) )
 		{
@@ -17793,7 +17793,7 @@ void HandleSystemNewAISituation( SOLDIERTYPE *pSoldier, BOOLEAN fResetABC )
 	// after the interrupt is triggered, so if the AI causes an interrupt and it's the player's turn, he will
 	// continue doing what he was going to do.  We need this function to work even when it's the player's turn,
 	// at least in this case.
-	//if ( gTacticalStatus.ubCurrentTeam != gbPlayerNum && pSoldier->bTeam != gbPlayerNum )
+	//if ( gTacticalStatus.ubCurrentTeam != OUR_TEAM && pSoldier->bTeam != OUR_TEAM )
 	{
 		if ( pSoldier->aiData.bNewSituation == IS_NEW_SITUATION )
 		{
@@ -17995,8 +17995,8 @@ void DebugValidateSoldierData( )
 
 
 	// Loop through our team...
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		if ( pSoldier->bActive )
 		{
@@ -18200,7 +18200,7 @@ void BeginSoldierClimbWallUp( SOLDIERTYPE *pSoldier )
 		 else
 		 {
 
-			if (pSoldier->bTeam == gbPlayerNum)
+			if (pSoldier->bTeam == OUR_TEAM)
 			{
 				SetUIBusy( pSoldier->ubID );
 			}
@@ -18312,7 +18312,7 @@ BOOLEAN ResolvePendingInterrupt( SOLDIERTYPE * pSoldier, UINT8 ubInterruptType )
 			if (!pInterrupter->bActive ||
 				!pInterrupter->bInSector ||
 				!pInterrupter->CanInterrupt() ||				
-				pInterrupter->bTeam == gbPlayerNum && pInterrupter->bAssignment >= ON_DUTY)
+				pInterrupter->bTeam == OUR_TEAM && pInterrupter->bAssignment >= ON_DUTY)
 				continue;			// not active
 
 			if ( pSoldier->bTeam == pInterrupter->bTeam )

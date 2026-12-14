@@ -367,7 +367,7 @@ BOOLEAN InternalInitiateConversation( SOLDIERTYPE *pDestSoldier, SOLDIERTYPE *pS
 	}
 
 	// find which squad this guy is, then set selected squad to this guy
-	if ( pSrcSoldier->bTeam == gbPlayerNum && gTacticalStatus.ubCurrentTeam == gbPlayerNum )
+	if ( pSrcSoldier->bTeam == OUR_TEAM && gTacticalStatus.ubCurrentTeam == OUR_TEAM )
 	{
 		SetCurrentSquad( gpSrcSoldier->bAssignment, FALSE );
 
@@ -1533,7 +1533,7 @@ void HandleNPCTriggerNPC( UINT8 ubTargetNPC, UINT8 ubTargetRecord, BOOLEAN fShow
 	gfShowDialogueMenu	= fShowDialogueMenu;
 
 
-	if ( pSoldier->bTeam == gbPlayerNum )
+	if ( pSoldier->bTeam == OUR_TEAM )
 	{
 		// make sure they are in the right alert status to receive orders (it's a bug that
 		// this could be set for the player...)
@@ -1705,7 +1705,7 @@ void HandleNPCGotoGridNo( UINT8 ubTargetNPC, INT32 usGridNo, UINT8 ubQuoteNum )
 	}
 
 	// if player controlled, set under AI control flag
-	if (pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->bTeam == OUR_TEAM)
 	{
 		pSoldier->flags.uiStatusFlags |= SOLDIER_PCUNDERAICONTROL;
 	}
@@ -1882,13 +1882,13 @@ void HandleNPCDoAction( UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum
 				ApplyMapChangesToMapTempFile( FALSE );
 
 				// For one, loop through our current squad and move them over
-				cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+				cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 				//ATE:Alrighty, instead of being a dufuss here, let's actually use the current
 				// Squad here to search for...
 
 				// look for all mercs on the same team,
-				for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+				for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 				{
 					// Are we in this sector, On the current squad?
 					if ( pSoldier->bActive && pSoldier->stats.bLife >= OKLIFE && pSoldier->bInSector && pSoldier->bAssignment == CurrentSquad( ) )
@@ -2175,10 +2175,10 @@ void HandleNPCDoAction( UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum
 
 				// OK, we want to goto the basement level!
 				// For one, loop through our current squad and move them over
-				cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+				cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 				// look for all mercs on the same team,
-				for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+				for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 				{
 					// Are we in this sector, On the current squad?
 					if ( pSoldier->bActive && pSoldier->stats.bLife >= OKLIFE && pSoldier->bInSector )
@@ -3733,8 +3733,8 @@ void HandleNPCDoAction( UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum
 				if ( pSoldier2 )
 				{
 					//HOSPITAL_PATIENT_DISTANCE
-					cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-					for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+					cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+					for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 					{
 						// Are we in this sector, On the current squad?
 						if (pSoldier->bActive && pSoldier->bInSector && pSoldier->stats.bLife > 0 && 
@@ -4596,7 +4596,7 @@ UINT32 CalcMedicalCost( UINT8 ubId )
 
 	sGridNo = pNPC->sGridNo;
 
-	for ( cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++)
+	for ( cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++)
 	{
 		pSoldier = MercPtrs[ cnt ];
 		if ( pSoldier->bActive && pSoldier->bInSector && pSoldier->stats.bLife > 0 && pSoldier->bAssignment != ASSIGNMENT_HOSPITAL )
@@ -4874,8 +4874,8 @@ void DialogueMessageBoxCallBack( UINT8 ubExitValue )
 				SOLDIERTYPE *			pLier = NULL;
 				SOLDIERTYPE *			pSoldier;
 
-				cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-				for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++ )
+				cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+				for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++ )
 				{
 					if ( pSoldier->bActive && pSoldier->bInSector && pSoldier->stats.bLife >= OKLIFE && pSoldier->bBreath >= OKBREATH )
 					{
@@ -5075,8 +5075,8 @@ void	DoneFadeInActionBasement( )
 
 	// Look for someone to talk to
 	// look for all mercs on the same team,
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		// Are we in this sector, On the current squad?
 		if ( pSoldier->bActive && pSoldier->stats.bLife >= OKLIFE && pSoldier->bInSector && pSoldier->bAssignment == CurrentSquad( ) )
@@ -5684,10 +5684,10 @@ void HandleMercArrivesQuotesFromHeliCrashSequence()
 	UINT32 uiCnt;
 	SOLDIERTYPE *pSoldier=NULL;
 
-	uiCnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	uiCnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// look for all mercs on the same team, 
-	for ( pSoldier = MercPtrs[ uiCnt ]; uiCnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; uiCnt++,pSoldier++)
+	for ( pSoldier = MercPtrs[ uiCnt ]; uiCnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; uiCnt++,pSoldier++)
 	{
 		if ( pSoldier->bActive && pSoldier->stats.bLife >= OKLIFE && pSoldier->bInSector )
 		{

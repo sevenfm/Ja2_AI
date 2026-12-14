@@ -2900,7 +2900,7 @@ BOOLEAN TeamCanOrderArtilleryStrike(INT8 bTeam)
 		return FALSE;
 
 	// if we are AI-controlled, we have to wait for our timer to run out
-	//if (this->bTeam != gbPlayerNum && this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY])
+	//if (this->bTeam != OUR_TEAM && this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY])
 		//return FALSE;
 
 	// check whether we can call artillery from the 4 adjacent sectors
@@ -2918,7 +2918,7 @@ BOOLEAN TeamCanOrderArtilleryStrike(INT8 bTeam)
 			continue;
 
 		// as the player team can order artillery from the militia, we have to check that too.
-		if (IsValidArtilleryOrderSector(loopX, loopY, gbWorldSectorZ, bTeam) || (bTeam == gbPlayerNum && IsValidArtilleryOrderSector(loopX, loopY, gbWorldSectorZ, MILITIA_TEAM)))
+		if (IsValidArtilleryOrderSector(loopX, loopY, gbWorldSectorZ, bTeam) || (bTeam == OUR_TEAM && IsValidArtilleryOrderSector(loopX, loopY, gbWorldSectorZ, MILITIA_TEAM)))
 		{
 			//*pSectorID = (UINT32)SECTOR(loopX, loopY);
 			return TRUE;

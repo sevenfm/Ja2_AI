@@ -2116,7 +2116,7 @@ void DrawLocatorAboveGuy( UINT16 usSoldierID )
 				SetBackgroundRectFilled( iBack );
 			}
 
-			if ( !pSoldier->aiData.bNeutral && ( pSoldier->bSide != gbPlayerNum ) )
+			if ( !pSoldier->aiData.bNeutral && ( pSoldier->bSide != OUR_TEAM ) )
 			{
 				BltVideoObjectFromIndex(	FRAME_BUFFER, guiRADIO2, pSoldier->sLocatorFrame, sXPos, sYPos, VO_BLT_SRCTRANSPARENCY, NULL );
 			}
@@ -2228,7 +2228,7 @@ void DrawSelectedUIAboveGuy( UINT16 usSoldierID )
 					SetBackgroundRectFilled( iBack );
 				}
 
-				if (!pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum))
+				if (!pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM))
 				{
 					BltVideoObjectFromIndex(FRAME_BUFFER, guiRADIO2, pSoldier->sLocatorFrame, sXPos, sYPos, VO_BLT_SRCTRANSPARENCY, NULL);
 				}
@@ -2299,7 +2299,7 @@ void DrawSelectedUIAboveGuy( UINT16 usSoldierID )
 	if (pSoldier->IsSoldierPC() &&
 		gusSelectedSoldier != NOBODY &&
 		MercPtrs[gusSelectedSoldier] &&
-		gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+		gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 		gGameSettings.fOptions[TOPTION_SMART_MERC_SELECT] &&
 		OK_CONTROLLABLE_MERC(pSoldier) &&
 		OK_INTERRUPT_MERC(pSoldier))
@@ -2514,7 +2514,7 @@ void DrawSelectedUIAboveGuy( UINT16 usSoldierID )
 			mprintf( sX, sY, NameStr );
 			fRaiseName = TRUE;
 		}
-		else if ( pSoldier->bTeam == gbPlayerNum &&	pSoldier->bAssignment < ON_DUTY && pSoldier->bAssignment != CurrentSquad() && !( pSoldier->flags.uiStatusFlags & SOLDIER_MULTI_SELECTED ) )
+		else if ( pSoldier->bTeam == OUR_TEAM &&	pSoldier->bAssignment < ON_DUTY && pSoldier->bAssignment != CurrentSquad() && !( pSoldier->flags.uiStatusFlags & SOLDIER_MULTI_SELECTED ) )
 		{
 			if ( gGameExternalOptions.fUseXMLSquadNames )
 				swprintf( NameStr, SquadNames[ pSoldier->bAssignment ].squadname );
@@ -4462,7 +4462,7 @@ void BlitPopupText( VIDEO_OVERLAY *pBlitter )
 void DirtyMercPanelInterface( SOLDIERTYPE *pSoldier, UINT8 ubDirtyLevel )
 {
 	DebugMsg(TOPIC_JA2,DBG_LEVEL_3,String("DirtyMercPanelInterface"));
-	if ( pSoldier->bTeam == gbPlayerNum )
+	if ( pSoldier->bTeam == OUR_TEAM )
 	{
 		// ONly set to a higher level!
 		if ( fInterfacePanelDirty < ubDirtyLevel )
@@ -5954,10 +5954,10 @@ void InitPlayerUIBar( BOOLEAN fInterrupt )
 		gTacticalStatus.usTactialTurnLimitCounter = 0;
 
 		// IF IT'S THE SELECTED GUY, MAKE ANOTHER SELECTED!
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 		// look for all mercs on the same team,
-		for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++)
+		for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++)
 		{
 			// Are we active and in sector.....
 			if ( pTeamSoldier->bActive && pTeamSoldier->bInSector )
@@ -6606,7 +6606,7 @@ void HandleEnemyLocations(void)
 {
 	if (gGameSettings.fOptions[TOPTION_SHOW_ENEMY_LOCATION] &&
 		InTurnbasedCombat() &&
-		gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+		gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 		_KeyDown(SHIFT) &&
 		//gCurrentUIMode == LOOKCURSOR_MODE &&
 		gusSelectedSoldier != NOBODY)
@@ -6760,7 +6760,7 @@ void RenderBombLocator( INT32 sLocatorGridNo, INT8 bLocatorLevel )
 void RenderTopmostNoiseLocator( void )
 {
 	if (!gGameSettings.fOptions[TOPTION_SHOW_ENEMY_LOCATION] ||
-		gTacticalStatus.ubCurrentTeam != gbPlayerNum ||
+		gTacticalStatus.ubCurrentTeam != OUR_TEAM ||
 		!_KeyDown(SHIFT) ||
 		gusSelectedSoldier == NOBODY ||
 		gTacticalStatus.fAtLeastOneGuyOnMultiSelect )

@@ -326,18 +326,18 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 	}
 
 	// sevenfm: r8451
-	//if ( fFromUI && pSoldier->bTeam == gbPlayerNum && pTargetSoldier && 
-	//	(pTargetSoldier->bTeam == gbPlayerNum || pTargetSoldier->aiData.bNeutral) && pTargetSoldier->ubBodyType != CROW && 
+	//if ( fFromUI && pSoldier->bTeam == OUR_TEAM && pTargetSoldier && 
+	//	(pTargetSoldier->bTeam == OUR_TEAM || pTargetSoldier->aiData.bNeutral) && pTargetSoldier->ubBodyType != CROW && 
 	//	Item[ usHandItem ].usItemClass != IC_MEDKIT && !ItemCanBeAppliedToOthers(usHandItem) )
 	if (fFromUI &&
-		pSoldier->bTeam == gbPlayerNum &&
+		pSoldier->bTeam == OUR_TEAM &&
 		pSoldier->ubProfile != NO_PROFILE &&
 		pTargetSoldier &&
 		Item[usHandItem].usItemClass != IC_MEDKIT &&
 		!Item[usHandItem].gascan &&
 		!ItemCanBeAppliedToOthers(usHandItem))
 	{
-		if ((pTargetSoldier->bTeam == gbPlayerNum || pTargetSoldier->aiData.bNeutral))
+		if ((pTargetSoldier->bTeam == OUR_TEAM || pTargetSoldier->aiData.bNeutral))
 		{
 			// anv: don't try to attack yourself, it will only cause deadlock
 			if (pSoldier == pTargetSoldier)
@@ -428,7 +428,7 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 						pSoldier->inv[pSoldier->ubAttackingHand][0]->data.ubImprintID = pSoldier->ubProfile;
 
 						// this could be an NPC (Krott)
-						if (pSoldier->bTeam == gbPlayerNum)
+						if (pSoldier->bTeam == OUR_TEAM)
 						{
 							PlayJA2Sample(RG_ID_IMPRINTED, RATE_11025, HIGHVOLUME, 1, MIDDLE);
 
@@ -440,7 +440,7 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 					else
 					{
 						// access denied!
-						if (pSoldier->bTeam == gbPlayerNum)
+						if (pSoldier->bTeam == OUR_TEAM)
 						{
 							PlayJA2Sample(RG_ID_INVALID, RATE_11025, HIGHVOLUME, 1, MIDDLE);
 						}
@@ -797,7 +797,7 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 					pSoldier->aiData.bShownAimTime = REFINE_AIM_1;
 
 					// Locate to soldier if he's about to shoot!
-					if (pSoldier->bTeam != gbPlayerNum)
+					if (pSoldier->bTeam != OUR_TEAM)
 					{
 						ShowRadioLocator(pSoldier->ubID, SHOW_LOCATOR_NORMAL);
 					}
@@ -2274,7 +2274,7 @@ void SoldierPickupItem(SOLDIERTYPE* pSoldier, INT32 iItemIndex, INT32 sGridNo, I
 	// CHECK IF NOT AT SAME GRIDNO
 	if (pSoldier->sGridNo != sActionGridNo)
 	{
-		if (pSoldier->bTeam == gbPlayerNum)
+		if (pSoldier->bTeam == OUR_TEAM)
 		{
 			pSoldier->EVENT_InternalGetNewSoldierPath(sActionGridNo, pSoldier->usMovementMode, TRUE, TRUE);
 
@@ -2300,7 +2300,7 @@ void SoldierPickupItem(SOLDIERTYPE* pSoldier, INT32 iItemIndex, INT32 sGridNo, I
 
 void HandleAutoPlaceFail(SOLDIERTYPE* pSoldier, INT32 iItemIndex, INT32 sGridNo)
 {
-	if (pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->bTeam == OUR_TEAM)
 	{
 		// Place it in buddy's hand!
 		if (gpItemPointer == NULL)
@@ -2313,7 +2313,7 @@ void HandleAutoPlaceFail(SOLDIERTYPE* pSoldier, INT32 iItemIndex, INT32 sGridNo)
 			AddItemToPool(sGridNo, &(gWorldItems[iItemIndex].object), 1, pSoldier->pathing.bLevel, 0, -1);
 
 			// If we are a merc, say DAMN quote....
-			if (pSoldier->bTeam == gbPlayerNum)
+			if (pSoldier->bTeam == OUR_TEAM)
 			{
 				pSoldier->DoMercBattleSound(BATTLE_SOUND_CURSE1);
 			}
@@ -2653,7 +2653,7 @@ void SoldierGetItemFromWorld(SOLDIERTYPE* pSoldier, INT32 iItemIndex, INT32 sGri
 	}
 
 	// OK, check if potentially a good candidate for cool quote
-	if (fShouldSayCoolQuote && pSoldier->bTeam == gbPlayerNum)
+	if (fShouldSayCoolQuote && pSoldier->bTeam == OUR_TEAM)
 	{
 		// Do we have this quote..?
 		if (QuoteExp[pSoldier->ubProfile].QuoteExpGotGunOrUsedGun == QUOTE_FOUND_SOMETHING_SPECIAL)
@@ -2688,7 +2688,7 @@ void SoldierGetItemFromWorld(SOLDIERTYPE* pSoldier, INT32 iItemIndex, INT32 sGri
 	}
 
 	// OK partner......look for any hidden items!
-	if (pSoldier->bTeam == gbPlayerNum && LookForHiddenItems(sGridNo, pSoldier->pathing.bLevel, TRUE, 0))
+	if (pSoldier->bTeam == OUR_TEAM && LookForHiddenItems(sGridNo, pSoldier->pathing.bLevel, TRUE, 0))
 	{
 		// WISDOM GAIN (5):	Found a hidden object
 		StatChange(pSoldier, WISDOMAMT, 5, FALSE);
@@ -2712,7 +2712,7 @@ void HandleSoldierPickupItem(SOLDIERTYPE* pSoldier, INT32 iItemIndex, INT32 sGri
 	if (GetItemPool(sGridNo, &pItemPool, pSoldier->pathing.bLevel))
 	{
 		// OK, if an enemy, go directly ( skip menu )
-		if (pSoldier->bTeam != gbPlayerNum)
+		if (pSoldier->bTeam != OUR_TEAM)
 		{
 			// HEADROCK HAM 3.5: On-screen message when militia pick up items.
 			if (pSoldier->bTeam == MILITIA_TEAM)
@@ -2773,7 +2773,7 @@ void HandleSoldierPickupItem(SOLDIERTYPE* pSoldier, INT32 iItemIndex, INT32 sGri
 			else
 			{
 				// OK, only hidden items exist...
-				if (pSoldier->bTeam == gbPlayerNum && DoesItemPoolContainAllHiddenItems(pItemPool))
+				if (pSoldier->bTeam == OUR_TEAM && DoesItemPoolContainAllHiddenItems(pItemPool))
 				{
 					// He's touched them....
 					if (LookForHiddenItems(sGridNo, pSoldier->pathing.bLevel, TRUE, 0))
@@ -4082,7 +4082,7 @@ BOOLEAN ItemPoolOKForPickup(SOLDIERTYPE* pSoldier, ITEM_POOL* pItemPool, INT8 bZ
 		return(TRUE);
 	}
 
-	if (pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->bTeam == OUR_TEAM)
 	{
 		// Setup some conditions!
 		if (gWorldItems[pItemPool->iItemIndex].bVisible != VISIBLE)
@@ -5278,7 +5278,7 @@ void HandleCleanWeapons(BOOLEAN fEntireTeam)
 		SOLDIERTYPE* pSoldier = NULL;
 
 		// loop through all mercs
-		for (UINT8 bMercID = gTacticalStatus.Team[gbPlayerNum].bFirstID; bMercID <= gTacticalStatus.Team[gbPlayerNum].bLastID; bMercID++)
+		for (UINT8 bMercID = gTacticalStatus.Team[OUR_TEAM].bFirstID; bMercID <= gTacticalStatus.Team[OUR_TEAM].bLastID; bMercID++)
 		{
 			pSoldier = MercPtrs[bMercID];
 
@@ -5626,7 +5626,7 @@ BOOLEAN HandItemWorks(SOLDIERTYPE* pSoldier, INT8 bSlot)
 			fItemWorks = FALSE;
 		}
 
-		if (!fItemWorks && pSoldier->bTeam == gbPlayerNum)
+		if (!fItemWorks && pSoldier->bTeam == OUR_TEAM)
 		{
 			// merc says "This thing doesn't work!"
 			TacticalCharacterDialogue(pSoldier, QUOTE_USELESS_ITEM);
@@ -5704,7 +5704,7 @@ BOOLEAN ContinuePastBoobyTrap(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel,
 
 	if ((*pObj)[0]->data.bTrap > 0 && !(Item[pObj->usItem].usItemClass == IC_GRENADE && (*pObj)[0]->data.misc.bDelay > 0))
 	{
-		if (pSoldier->bTeam == gbPlayerNum)
+		if (pSoldier->bTeam == OUR_TEAM)
 		{
 			// does the player know about this item?
 			fBoobyTrapKnowledge = (((*pObj).fFlags & OBJECT_KNOWN_TO_BE_TRAPPED) > 0);
@@ -6668,7 +6668,7 @@ BOOLEAN ContinuePastBoobyTrapInMapScreen(OBJECTTYPE* pObject, SOLDIERTYPE* pSold
 
 	if ((*pObject)[0]->data.bTrap > 0)
 	{
-		if (pSoldier->bTeam == gbPlayerNum)
+		if (pSoldier->bTeam == OUR_TEAM)
 		{
 			// does the player know about this item?
 			fBoobyTrapKnowledge = (((*pObject).fFlags & OBJECT_KNOWN_TO_BE_TRAPPED) > 0);
@@ -6819,7 +6819,7 @@ BOOLEAN CanPlayerUseRocketRifle(SOLDIERTYPE* pSoldier, BOOLEAN fDisplay)
 				if (pSoldier->inv[pSoldier->ubAttackingHand][0]->data.ubImprintID != NO_PROFILE)
 				{
 					// access denied!
-					if (pSoldier->bTeam == gbPlayerNum)
+					if (pSoldier->bTeam == OUR_TEAM)
 					{
 						PlayJA2Sample(RG_ID_INVALID, RATE_11025, HIGHVOLUME, 1, MIDDLE);
 
@@ -7049,7 +7049,7 @@ void SoldierStealItemFromSoldier(SOLDIERTYPE* pSoldier, SOLDIERTYPE* pOpponent, 
 							fShouldSayCoolQuote = TRUE;
 						}
 
-						if ((pSoldier->bTeam == gbPlayerNum && pSoldier->bTeam != pOpponent->bTeam && (pOpponent->stats.bLife < OKLIFE || pOpponent->bCollapsed)) ||
+						if ((pSoldier->bTeam == OUR_TEAM && pSoldier->bTeam != pOpponent->bTeam && (pOpponent->stats.bLife < OKLIFE || pOpponent->bCollapsed)) ||
 							!AutoPlaceObject(pSoldier, &gTempObject, TRUE))
 						{
 							AddItemToPool(pSoldier->sGridNo, &gTempObject, 1, pSoldier->pathing.bLevel, 0, -1);
@@ -7088,7 +7088,7 @@ void SoldierStealItemFromSoldier(SOLDIERTYPE* pSoldier, SOLDIERTYPE* pOpponent, 
 		}
 	}
 	// OK, check if potentially a good candidate for cool quote
-	if (fShouldSayCoolQuote && pSoldier->bTeam == gbPlayerNum)
+	if (fShouldSayCoolQuote && pSoldier->bTeam == OUR_TEAM)
 	{
 		// Do we have this quote..?
 		if (QuoteExp[pSoldier->ubProfile].QuoteExpGotGunOrUsedGun == QUOTE_FOUND_SOMETHING_SPECIAL)
@@ -7112,7 +7112,7 @@ void SoldierStealItemFromSoldier(SOLDIERTYPE* pSoldier, SOLDIERTYPE* pOpponent, 
 	}
 
 	// SANDRO - show a message, that we had insufficient APs to take all items
-	if (fNotEnoughAPs && pSoldier->bTeam == gbPlayerNum && gGameExternalOptions.fEnhancedCloseCombatSystem)
+	if (fNotEnoughAPs && pSoldier->bTeam == OUR_TEAM && gGameExternalOptions.fEnhancedCloseCombatSystem)
 	{
 		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_NOT_ENOUGH_APS_TO_STEAL_ALL], pSoldier->GetName());
 	}
@@ -7325,7 +7325,7 @@ BOOLEAN BuildFortification(SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT32 flag)
 
 		if (!usUseObjIndex)
 		{
-			if (pSoldier->bTeam == gbPlayerNum)
+			if (pSoldier->bTeam == OUR_TEAM)
 				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szMTATextStr[STR_MTA_CANNOT_BUILD]);
 			return FALSE;
 		}

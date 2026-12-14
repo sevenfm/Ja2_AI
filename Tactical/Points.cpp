@@ -70,7 +70,7 @@ INT16 TerrainActionPoints(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, INT8 
 	sSwitchValue = gubWorldMovementCosts[sGridNo][bDir][bLevel];
 
 	// Check reality vs what the player knows....
-	if (pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->bTeam == OUR_TEAM)
 	{
 		// Is this obstacle a hidden tile that has not been revealed yet?
 		if (DoesGridNoContainHiddenStruct(sGridNo, &fHiddenStructVisible))
@@ -108,7 +108,7 @@ INT16 TerrainActionPoints(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, INT8 
 		{
 			return -1;
 		}
-		sSwitchValue = DoorTravelCost(pSoldier, sGridNo, (UINT8)sSwitchValue, (BOOLEAN)(pSoldier->bTeam == gbPlayerNum), NULL);
+		sSwitchValue = DoorTravelCost(pSoldier, sGridNo, (UINT8)sSwitchValue, (BOOLEAN)(pSoldier->bTeam == OUR_TEAM), NULL);
 	}
 	else if (gfPlotPathToExitGrid && sSwitchValue == TRAVELCOST_EXITGRID)
 	{
@@ -166,7 +166,7 @@ INT16 TerrainActionPoints(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, INT8 
 		*/
 		// SANDRO - opening door cost will be added after Athletics check
 	case TRAVELCOST_DOOR: sAPCost += APBPConstants[AP_MOVEMENT_FLAT];
-		if (pSoldier->bTeam == gbPlayerNum)
+		if (pSoldier->bTeam == OUR_TEAM)
 		{
 			return -1;
 		}
@@ -605,7 +605,7 @@ INT16 ActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, UINT16 us
 
 		// fixed bonus
 		// Check if doors if not player's merc (they have to open them manually)
-		if (sSwitchValue == TRAVELCOST_DOOR && pSoldier->bTeam != gbPlayerNum)
+		if (sSwitchValue == TRAVELCOST_DOOR && pSoldier->bTeam != OUR_TEAM)
 		{
 			sPoints += GetAPsToOpenDoor(pSoldier) + GetAPsToOpenDoor(pSoldier); // Include open and close costs!
 		}
@@ -756,7 +756,7 @@ BOOLEAN EnoughPoints(SOLDIERTYPE *pSoldier, INT16 sAPCost, INT32 iBPCost, BOOLEA
 	if (sNewAP < 0)
 	{
 		// Display message if it's our own guy
-		if (pSoldier->bTeam == gbPlayerNum && fDisplayMsg)
+		if (pSoldier->bTeam == OUR_TEAM && fDisplayMsg)
 		{
 			//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, TacticalStr[ NOT_ENOUGH_APS_STR ] );
 			ScreenMsg(FONT_ORANGE, MSG_INTERFACE, TacticalStr[NOT_ENOUGH_APS_STR]);
@@ -2105,7 +2105,7 @@ UINT16 CalculateRaiseGunCost(SOLDIERTYPE *pSoldier, BOOLEAN fAddingRaiseGunCost,
 		BOOLEAN fAltFireMode = FALSE;
 		if (gGameExternalOptions.ubAllowAlternativeWeaponHolding)
 		{
-			if (gGameExternalOptions.ubAllowAlternativeWeaponHolding == 3)//dnl ch69 130913 condition (&& pSoldier->bTeam == gbPlayerNum) must be out because prevent AI from doing alternate weapon holding
+			if (gGameExternalOptions.ubAllowAlternativeWeaponHolding == 3)//dnl ch69 130913 condition (&& pSoldier->bTeam == OUR_TEAM) must be out because prevent AI from doing alternate weapon holding
 			{
 				if (pSoldier->bScopeMode == -1)
 					fAltFireMode = TRUE;

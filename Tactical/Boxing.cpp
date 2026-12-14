@@ -137,7 +137,7 @@ void ExitBoxing( void )
 // out of the ring!
 void EndBoxingMatch( SOLDIERTYPE * pLoser )
 {
-	if (pLoser->bTeam == gbPlayerNum )
+	if (pLoser->bTeam == OUR_TEAM )
 	{
 		SetBoxingState( LOST_ROUND );
 
@@ -566,7 +566,7 @@ BOOLEAN AnotherFightPossible( void )
 	}
 
 	// Loop through all mercs on player team	
-	for (ubLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; ubLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++ubLoop)
+	for (ubLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID; ubLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++ubLoop)
 	{
 		pSoldier = MercPtrs[ubLoop];
 
@@ -661,7 +661,7 @@ void ClearAllBoxerFlags( void )
 
 			ManLooksForOtherTeams(MercSlots[uiSlot]);
 
-			if ( MercSlots[uiSlot]->bTeam == gbPlayerNum )
+			if ( MercSlots[uiSlot]->bTeam == OUR_TEAM )
 				MercSlots[uiSlot]->flags.uiStatusFlags &= (~SOLDIER_PCUNDERAICONTROL);
 		}
 	}

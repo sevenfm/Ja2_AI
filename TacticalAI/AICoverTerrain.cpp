@@ -189,7 +189,7 @@ BOOLEAN WearGasMaskIfAvailable( SOLDIERTYPE * pSoldier )
 	RearrangePocket( pSoldier, bSlot, bNewSlot, TRUE );
 
 	// sevenfm: r8315
-	if ( pSoldier->bTeam == gbPlayerNum )
+	if ( pSoldier->bTeam == OUR_TEAM )
 	{
 		pSoldier->DeleteSoldierLight( );
 		pSoldier->PositionSoldierLight( );
@@ -237,7 +237,7 @@ BOOLEAN RemoveGasMask(SOLDIERTYPE * pSoldier)
 	}
 
 	// sevenfm: r8315
-	if (pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->bTeam == OUR_TEAM)
 	{
 		pSoldier->DeleteSoldierLight();
 		pSoldier->PositionSoldierLight();

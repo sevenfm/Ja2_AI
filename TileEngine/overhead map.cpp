@@ -591,7 +591,7 @@ void HandleOverheadMap( )
 	{
 		if ( GetClosestMercInOverheadMap( usMapPos, &pSoldier, 1 ) )
 		{
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 			{
 				gfUIHandleSelectionAboveGuy = TRUE;
 				gsSelectedGuy = pSoldier->ubID;
@@ -1615,7 +1615,7 @@ void RenderOverheadOverlays()
 				}
 				else
 				{
-					if (pSoldier->bTeam == gbPlayerNum && pSoldier->bAssignment == gsSelectedSquadLine)
+					if (pSoldier->bTeam == OUR_TEAM && pSoldier->bAssignment == gsSelectedSquadLine)
 						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, 10);
 					else
 						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);

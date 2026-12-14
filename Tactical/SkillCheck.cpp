@@ -985,8 +985,8 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 		if (iRoll < iQuoteChance)
 		{
 			// If a buddy of this merc is standing around nearby, they'll make a positive comment.
-			iLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ iLoop ]; iLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; iLoop++,pTeamSoldier++ )
+			iLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ iLoop ]; iLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; iLoop++,pTeamSoldier++ )
 			{
 				if ( OK_INSECTOR_MERC( pTeamSoldier ) )
 				{

@@ -494,8 +494,8 @@ void IniGlobalGameSetting(lua_State *L)
 	lua_pushinteger(L, uiMinLua);
 	lua_setglobal(L, "cMin");
 	
-	lua_pushinteger(L, gbPlayerNum);
-	lua_setglobal(L, "gbPlayerNum");
+	lua_pushinteger(L, OUR_TEAM);
+	lua_setglobal(L, "OUR_TEAM");
 	
 	lua_pushinteger(L, GetMusicHandle());
 	lua_setglobal(L, "uiMusicHandle");

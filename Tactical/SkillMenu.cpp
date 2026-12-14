@@ -932,7 +932,7 @@ ArtillerySAM::Setup( UINT32 aVal )
 			INT16 sSamX = gpSamSectorX[ubSamId - 1];
 			INT16 sSamY = gpSamSectorY[ubSamId - 1];
 
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 				swprintf( pStr, L"%c%d ($%d)", sSamY + 'A' - 1, sSamX, SAMArtillery::GetSAMArtilleryCost() );
 			else
 				swprintf( pStr, L"%c%d", sSamY + 'A' - 1, sSamX );
@@ -942,7 +942,7 @@ ArtillerySAM::Setup( UINT32 aVal )
 			// travnik: grey out if the computer is destroyed, the radio operator's sector is out of range or the player cannot afford it
 			if ( !SAMArtillery::IsSAMSiteOperationalForTeam( ubSamId, pSoldier->bTeam ) ||
 				!SAMArtillery::IsSectorInSAMRange( ubSamId, pSoldier->sSectorX, pSoldier->sSectorY ) ||
-				( pSoldier->bTeam == gbPlayerNum && LaptopSaveInfo.iCurrentBalance < (INT32)SAMArtillery::GetSAMArtilleryCost() ) )
+				( pSoldier->bTeam == OUR_TEAM && LaptopSaveInfo.iCurrentBalance < (INT32)SAMArtillery::GetSAMArtilleryCost() ) )
 			{
 				pOption->setAvail(new popupCallbackFunction<bool,void*>( &Popup_OptionOff, NULL ));
 			}

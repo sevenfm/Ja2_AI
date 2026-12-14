@@ -240,8 +240,8 @@ UINT16 NumPlayerTeamMembersInSector( INT16 sSectorX, INT16 sSectorY, INT8 sSecto
 	UINT16 teammemberspresent = 0;
 
 	SOLDIERTYPE*		pTeamSoldier = NULL;
-	UINT16				bMercID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-	UINT16				bLastTeamID = gTacticalStatus.Team[gbPlayerNum].bLastID;
+	UINT16				bMercID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+	UINT16				bLastTeamID = gTacticalStatus.Team[OUR_TEAM].bLastID;
 	for ( pTeamSoldier = MercPtrs[bMercID]; bMercID <= bLastTeamID; ++bMercID, pTeamSoldier++ )
 	{
 		// we test several conditions before we allow adding an opinion
@@ -1707,10 +1707,10 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 				UINT8 ubGoodPoints;
 				// use random insertion code as default, try to find better later
 				UINT8 ubBestInsertionCode = Random(4);
-				UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, gbPlayerNum);
+				UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, OUR_TEAM);
 				for (UINT8 ubCode = 0; ubCode < 4; ubCode++)
 				{
-					ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, gbPlayerNum);
+					ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, OUR_TEAM);
 					if (ubGoodPoints > ubMaxGoodPoints)
 					{
 						ubBestInsertionCode = ubCode;
@@ -1736,10 +1736,10 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 				UINT8 ubGoodPoints;				
 				// use random insertion code as default, try to find better later
 				UINT8 ubBestInsertionCode = Random(4);
-				UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, gbPlayerNum);
+				UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, OUR_TEAM);
 				for (UINT8 ubCode = 0; ubCode < 4; ubCode++)
 				{
-					ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, gbPlayerNum);
+					ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, OUR_TEAM);
 					if (ubGoodPoints > ubMaxGoodPoints)
 					{
 						ubBestInsertionCode = ubCode;
@@ -1756,10 +1756,10 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 			UINT8 ubGoodPoints;
 			// use random insertion code as default, try to find better later
 			UINT8 ubBestInsertionCode = Random(4);
-			UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, gbPlayerNum);
+			UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, OUR_TEAM);
 			for (UINT8 ubCode = 0; ubCode < 4; ubCode++)
 			{
-				ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, gbPlayerNum);
+				ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, OUR_TEAM);
 				if (ubGoodPoints > ubMaxGoodPoints)
 				{
 					ubBestInsertionCode = ubCode;

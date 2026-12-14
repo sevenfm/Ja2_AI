@@ -2039,7 +2039,7 @@ BOOLEAN LightSetBaseLevel(UINT8 iIntensity)
 
 			if ( pSoldier != NULL )
 			{
-				if ( pSoldier->bTeam == gbPlayerNum )
+				if ( pSoldier->bTeam == OUR_TEAM )
 				{
 					// Re-create soldier lights
 					pSoldier->ReCreateSoldierLight( );

@@ -1312,28 +1312,28 @@ BOOLEAN InternalAddSoldierToSector( UINT8 ubID, BOOLEAN fCalculateDirection, BOO
 			// we thus count them as coming from north if they have valid usStrategicInsertionData
 			if ( pSoldier->ubStrategicInsertionCode == INSERTION_CODE_NORTH && pSoldier->usStrategicInsertionData )//|| pSoldier->sGridNo != NOWHERE )
 			{
-				if ( pSoldier->bSide == gbPlayerNum )
+				if ( pSoldier->bSide == OUR_TEAM )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_NORTH;
 				else if ( !pSoldier->aiData.bNeutral )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_NORTH_ENEMY;
 			}
 			else if ( pSoldier->ubStrategicInsertionCode == INSERTION_CODE_SOUTH )
 			{
-				if ( pSoldier->bSide == gbPlayerNum )
+				if ( pSoldier->bSide == OUR_TEAM )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_SOUTH;
 				else if ( !pSoldier->aiData.bNeutral )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_SOUTH_ENEMY;
 			}
 			else if ( pSoldier->ubStrategicInsertionCode == INSERTION_CODE_EAST )
 			{
-				if ( pSoldier->bSide == gbPlayerNum )
+				if ( pSoldier->bSide == OUR_TEAM )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_EAST;
 				else if ( !pSoldier->aiData.bNeutral )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_EAST_ENEMY;
 			}
 			else if ( pSoldier->ubStrategicInsertionCode == INSERTION_CODE_WEST )
 			{
-				if ( pSoldier->bSide == gbPlayerNum )
+				if ( pSoldier->bSide == OUR_TEAM )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_WEST;
 				else if ( !pSoldier->aiData.bNeutral )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_WEST_ENEMY;
@@ -1692,7 +1692,7 @@ void AddSoldierToSectorGridNo( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubDir
 	{
 		if ( !( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD ) )
 		{
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 			{
 				RevealRoofsAndItems( pSoldier, TRUE, FALSE, pSoldier->pathing.bLevel, TRUE );
 
@@ -1716,7 +1716,7 @@ void AddSoldierToSectorGridNo( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubDir
 		}
 
 		// If he's an enemy... set presence
-		if ( !pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum ) )
+		if ( !pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM ) )
 		{
 			// ATE: Added if not bloodcats
 			// only do this once they are seen.....
