@@ -15,7 +15,6 @@
 #include <vector>
 #include <iterator>
 #include <functional>
-// Gemini: removed unused #include "GameSettings.h" to avoid 493-file rebuild cascade on INI edits
 #include "lighting.h"			// sevenfm
 
 #define PTR_CIVILIAN	(pSoldier->bTeam == CIV_TEAM)

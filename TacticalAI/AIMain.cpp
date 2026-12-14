@@ -60,7 +60,7 @@
 #include "SkillCheck.h"
 #include "Meanwhile.h"
 #include "WCheck.h"
-#include "Game Clock.h"			// Gemini: explicit include for guiDay/guiHour/guiMin
+#include "Game Clock.h"
 #endif
 
 #include "connect.h"
@@ -73,8 +73,6 @@
 #include "Ja25_Tactical.h"
 #include "Ja25 Strategic Ai.h"
 #endif
-
-// Gemini: removed ad-hoc externs (declared in Overhead.h, Interface.h, TeamTurns.h, Explosion Control.h, Interface Dialogue.h, AIInternals.h; AdjustNoAPToFinishMove unused)
 
 void TurnBasedHandleNPCAI(SOLDIERTYPE *pSoldier);
 void HandleAITacticalTraversal( SOLDIERTYPE * pSoldier );
@@ -116,8 +114,6 @@ INT8 gbDiff[MAX_DIFF_PARMS][5] =
 	{   50,   65,    80,    90,     95  },     // DIFF_RADIO_RED_ALERT
 	{    4,    6,     8,    10,     13  }      // DIFF_MAX_COVER_RANGE
 };
-
-// Gemini: removed ad-hoc externs gtTimeSinceMercAIStart (TeamTurns.h) and g*Cache (AIInternals.h)
 
 BOOLEAN gfLogsEnabled = TRUE;
 
@@ -3134,8 +3130,6 @@ void HandleAITacticalTraversal( SOLDIERTYPE * pSoldier )
 	CheckForEndOfBattle( TRUE );
 }
 
-// Gemini: removed ad-hoc extern gpCurrentTalkingFace (declared in Dialogue Control.h)
-
 void UpdateFastForwardMode( SOLDIERTYPE* pSoldier, INT8 bAction )
 {
 	BOOLEAN action = FALSE;
@@ -3607,8 +3601,6 @@ void DebugBRInfo(STR szOutput)
 		gfLogsEnabled = FALSE;
 	}
 }
-
-// Gemini: removed ad-hoc externs guiDay/guiHour/guiMin (declared in Game Clock.h)
 
 void DebugQuestInfo(STR szOutput)
 {

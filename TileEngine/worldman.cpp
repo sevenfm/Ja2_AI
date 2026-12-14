@@ -24,7 +24,7 @@
 	//#include "GameSettings.h"
 	// sevenfm
 	#include "PATHAI.H"
-	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+	#include "GameSettings.h"
 #endif
 
 extern BOOLEAN	gfBasement;

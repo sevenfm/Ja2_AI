@@ -126,7 +126,6 @@
 
 // travnik: artillery strike via captured SAM site
 #include "ArtillerySAM.h"
-// Gemini: explicit includes for canonical declarations (replacing ad-hoc externs)
 #include "AIInternals.h"
 #include "Militia Control.h"
 
@@ -146,8 +145,6 @@ UINT16 usForceAnimState = INVALID_ANIMATION;//dnl ch70 170913
 
 //extern BOOLEAN fAllowTacticalMilitiaCommand; //lal
 
-// Gemini: removed ad-hoc externs DirIncrementer (Isometric Utils.h) and gubRadioCursorMode (Militia Control.h)
-
 // sevenfm: used in auto taking concertina/sandbag items from inventory
 extern BOOLEAN gfShiftBombPlant;
 
@@ -164,8 +161,6 @@ extern INT32 iHelicopterVehicleId;
 extern void TeleportSelectedSoldier( void );
 extern BOOLEAN AddSoldierToSectorNoCalculateDirectionUseAnimation( UINT8 ubID, UINT16 usAnimState, UINT16 usAnimCode );
 extern BOOLEAN IsShowOffNearBy(SOLDIERTYPE * pSoldier); // Added by SANDRO
-
-// Gemini: removed ad-hoc externs PlaySplashSound (physics.h) and SectorExternalData (Items.h)
 
 // Enumerate extended directions
 enum
@@ -7279,8 +7274,6 @@ void SOLDIERTYPE::EVENT_SetSoldierDirection( UINT16	usNewDirection )
 		//ScreenMsg(FONT_YELLOW, MSG_INTERFACE, L"refresh morale for [%d]", this->ubID);
 	}*/
 }
-
-// Gemini: removed ad-hoc externs gCoverCache/gSpotDangerCache/gPathCoverCache (declared in AIInternals.h)
 
 void SOLDIERTYPE::EVENT_BeginMercTurn( BOOLEAN fFromRealTime, INT32 iRealTimeCounter )
 {

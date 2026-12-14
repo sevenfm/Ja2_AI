@@ -402,7 +402,6 @@ void CalculateSurrenderStrength(SOLDIERTYPE *pAskingSoldier, UINT32 &playersides
 void CaptureEnemyTeam(void);
 UINT8 CountActiveSoldiers(INT8 bTeam);
 
-// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
 extern BOOLEAN gfKillingGuysForLosingBattle;
 
 #endif

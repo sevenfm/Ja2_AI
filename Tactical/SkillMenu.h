@@ -266,7 +266,6 @@ public:
 void EquipmentListMenu();
 void EquipmentListMenuCancel();
 
-// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
 extern DragSelection gDragSelection;
 
 #endif

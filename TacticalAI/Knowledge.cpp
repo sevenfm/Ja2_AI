@@ -10,10 +10,8 @@
 #include "Quests.h"
 #include "Render Fun.h"
 #include "Soldier macros.h"
-#include "Items.h"			// Gemini: explicit include for SectorExternalData
+#include "Items.h"
 #endif
-
-// Gemini: removed ad-hoc extern SectorExternalData (declared in Items.h)
 
 void CallAvailableEnemiesTo( INT32 sGridNo )
 {

@@ -33,7 +33,7 @@
 	//#include "GameSettings.h"
 	#include "Map Screen Interface.h"	// added by Flugente
 	#include "message.h"	// sevenfm
-	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+	#include "GameSettings.h"
 #endif
 
 //forward declarations of common classes to eliminate includes

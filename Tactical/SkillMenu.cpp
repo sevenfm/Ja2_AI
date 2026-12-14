@@ -31,7 +31,7 @@ extern INT8 bSelectedInfoChar;
 // travnik: SAM-site artillery
 #include "ArtillerySAM.h"
 #include "strategicmap.h"
-#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+#include "GameSettings.h"
 //#include "renderworld.h"
 
 // sevenfm: need this for correct calculation of traits menu position

@@ -17,7 +17,7 @@
 	#include "strategicmap.h"
 	#include "environment.h"
 	#include "worldman.h"
-	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+	#include "GameSettings.h"
 #endif
 
 #include "connect.h"

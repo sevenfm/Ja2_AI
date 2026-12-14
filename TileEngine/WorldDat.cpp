@@ -13,7 +13,7 @@
 	#include "tile surface.h"
 	//#include "fileMan.h"
 	#include "Debug.h"
-	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+	#include "GameSettings.h"
 #endif
 
 #include <vfs/Core/vfs.h>

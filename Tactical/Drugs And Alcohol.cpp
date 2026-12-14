@@ -20,14 +20,12 @@
 	#include "Interface Panels.h"
 	#include "Sound Control.h"
 	#include "Vehicles.h"
-	#include "Soldier Functions.h"	// Gemini: explicit include for SoldierCollapse
+	#include "Soldier Functions.h"
 #endif
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
-
-// Gemini: removed ad-hoc extern SoldierCollapse (declared in Soldier Functions.h)
 
 /*UINT8 ubDrugTravelRate[]			= { 4,	2 };
 UINT8 ubDrugWearoffRate[]			= { 2,	2 };

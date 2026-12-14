@@ -21,7 +21,7 @@
 	#include "opplist.h"
 	#include "Random.h"
 	#include "strategicmap.h"
-	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+	#include "GameSettings.h"
 	//#include "GameSettings.h"
 #endif
 

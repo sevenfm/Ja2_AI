@@ -51,8 +51,6 @@
 //			On the bottom here, there are these functions made
 //////////////////////////////////////////////////////////////////////
 
-// Gemini: removed ad-hoc externs (szAction declared in AIInternals.h; all others unused in this file)
-
 INT8 TankDecideActionGreen(SOLDIERTYPE *pSoldier)
 {
 	DebugMsg(TOPIC_JA2, DBG_LEVEL_3,String("TankDecideActionGreen, orders = %d",pSoldier->aiData.bOrders));

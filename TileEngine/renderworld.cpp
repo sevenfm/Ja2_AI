@@ -50,7 +50,7 @@
 	//#include "GameSettings.h"
 	#include "interface control.h"
 	#include "Sound Control.h"
-	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+	#include "GameSettings.h"
 #endif
 
 #define WALLDAMAGEGRAPHICS_MAX		2

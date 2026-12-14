@@ -18,7 +18,7 @@
 #include "Render Fun.h"
 #include "Soldier Functions.h"		// added by Flugente
 #include "Structure Wrap.h"			// sevenfm
-#include "strategicmap.h"			// Gemini: explicit include for DirXIncrementer/DirYIncrementer
+#include "strategicmap.h"
 #endif
 #include "connect.h"
 
@@ -26,7 +26,6 @@
 class OBJECTTYPE;
 class SOLDIERTYPE;
 
-// Gemini: removed ad-hoc externs DirXIncrementer/DirYIncrementer (declared in strategicmap.h)
 //
 // CJC's DG->JA2 conversion notes
 //

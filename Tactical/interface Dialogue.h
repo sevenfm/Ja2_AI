@@ -417,7 +417,6 @@ BOOLEAN IsMineEntranceInSectorI13AtThisGridNo( UINT32 sGridNo );
 void ReplaceMineEntranceGraphicWithCollapsedEntrance();
 #endif
 
-// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
 extern BOOLEAN gfWaitingForTriggerTimer;
 
 #endif

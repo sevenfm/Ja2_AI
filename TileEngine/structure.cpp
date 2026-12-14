@@ -33,7 +33,7 @@
 #endif
 
 #include "explosion control.h"
-#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+#include "GameSettings.h"
 #include "Sound Control.h"
 
 #include "Buildings.h"

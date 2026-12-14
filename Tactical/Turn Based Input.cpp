@@ -143,7 +143,7 @@
 #include "SaveLoadMap.h"
 #include "Map Information.h"
 #include "Keys.h"
-#include "Rain.h"						// Gemini: explicit include for gbCurrentRainIntensity
+#include "Rain.h"
 // travnik: object-layer stash interaction.
 #include "Feature/ContainerLoot/ContainerLoot.h"
 //#include <chrono>
@@ -192,7 +192,6 @@ extern MINES_DRAW_MODE gubDrawModeMine;
 
 BOOLEAN gfShowHelpPicture = FALSE;
 
-// Gemini: removed ad-hoc externs declared in Soldier Functions.h, Items.h, Rain.h, SkillMenu.h, LOS.h, AIInternals.h
 extern StrategicMapElement StrategicMap[];
 extern BOOLEAN GetPlayerControlledPrisonList(std::vector<UINT32>& arSectorIDVector);
 extern BOOLEAN AnyItemsVisibleOnLevel(ITEM_POOL *pItemPool, INT8 bZLevel);

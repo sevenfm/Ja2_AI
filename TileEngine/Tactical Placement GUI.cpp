@@ -44,7 +44,7 @@
 	#include "text.h"
 	#include "WordWrap.h"
 	#include "Game Clock.h"
-	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+	#include "GameSettings.h"
 #endif
 #include "connect.h"
 //#include "saveloadscreen.h"

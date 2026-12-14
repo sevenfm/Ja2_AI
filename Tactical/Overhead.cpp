@@ -212,7 +212,6 @@ void MilitiaChangesSides( );
 extern void CheckForAlertWhenEnemyDies( SOLDIERTYPE * pDyingSoldier );
 extern void HandleKilledQuote( SOLDIERTYPE *pKilledSoldier, SOLDIERTYPE *pKillerSoldier, INT32 sGridNo, INT8 bLevel );
 extern void PlayStealthySoldierFootstepSound( SOLDIERTYPE *pSoldier );
-// Gemini: removed ad-hoc externs PlaySoldierFootstepSound / PickSoldierReadyAnimation (Soldier Functions.h) and duplicate PlayStealthySoldierFootstepSound
 
 #ifdef JA2UB
 BOOLEAN CanMsgBoxForPlayerToBeNotifiedOfSomeoneElseInSector();
@@ -9270,8 +9269,6 @@ INT8 CalcSuppressionTolerance( SOLDIERTYPE * pSoldier )
     bTolerance = min(bTolerance, gGameExternalOptions.ubSuppressionToleranceMax);
     return( bTolerance );
 }
-
-// Gemini: removed ad-hoc extern IncrementWatchedLoc (declared in opplist.h)
 
 void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 {

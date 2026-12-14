@@ -7,11 +7,11 @@
 #include "Overhead.h"
 #include "random.h"
 #include "Points.h"
-#include "ai.h"			// Gemini: for CoverCacheInfo
+#include "ai.h"
 
 #include <iostream>
 #include <iomanip>
-#include <map>			// Gemini: for AI cover/danger cache externs
+#include <map>
 
 
 extern BOOLEAN gfTurnBasedAI;
@@ -301,7 +301,6 @@ BOOLEAN GetFarthestOpponent(SOLDIERTYPE *pSoldier, UINT8* puID, INT16 sRange);
 // are there more allies than friends in adjacent sectors?
 BOOLEAN MoreFriendsThanEnemiesInNearbysectors(UINT8 ausTeam, INT16 aX, INT16 aY, INT8 aZ);
 
-// Gemini: canonical declarations (moved from ad-hoc .cpp externs)
 extern STR16 gStrAction[];
 extern STR szAction[];
 extern STR szSkillName[];

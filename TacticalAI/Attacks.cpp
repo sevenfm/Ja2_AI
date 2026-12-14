@@ -41,8 +41,6 @@
 // anv: for enemy taunts
 #include "Civ Quotes.h"
 
-// Gemini: removed ad-hoc extern DirIncrementer (declared in Isometric Utils.h)
-
 //
 // CJC DG->JA2 conversion notes
 //
@@ -54,8 +52,6 @@
 // CheckIfTossPossible - waiting for grenade definitions
 
 // this define should go in soldier control.h
-
-// Gemini: removed ad-hoc extern gsLastBulletSpot (declared in LOS.h)
 
 void LoadWeaponIfNeeded(SOLDIERTYPE *pSoldier)
 {

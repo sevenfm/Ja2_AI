@@ -38,8 +38,6 @@
 #include "Keys.h"
 #endif
 
-// Gemini: removed ad-hoc externs PickSoldierReadyAnimation (Soldier Functions.h) and unused SectorExternalData (Items.h)
-
 BOOLEAN DecideCuttingFenceFlank(SOLDIERTYPE *pSoldier)
 {
 	INT8 bWirecutterSlot = FindWirecutters(pSoldier);

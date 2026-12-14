@@ -72,8 +72,7 @@
 #include "SkillMenu.h"
 #include "english.h"
 #include "Render Dirty.h"
-#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
-// Gemini: explicit includes for canonical declarations (replacing ad-hoc externs)
+#include "GameSettings.h"
 #include "worlddef.h"
 #include "Militia Control.h"
 #include "structure.h"
@@ -120,7 +119,6 @@ void FireFragments( UINT8 ubOwner, INT16 sX, INT16 sY, INT16 sZ, UINT16 usItem, 
 // Flugente: shoot a gun without anyone operating it (used for makeshift traps wih guns)
 void FireFragmentsTrapGun( SOLDIERTYPE* pThrower, INT32 gridno, INT16 sZ, OBJECTTYPE* pObj, UINT8 ubDirection = NORTH );
 
-// Gemini: removed ad-hoc externs (declared in strategicmap.h, worlddef.h, Militia Control.h; AddToShouldBecomeHostileOrSayQuoteList unused)
 void FatigueCharacter( SOLDIERTYPE *pSoldier );
 
 #ifdef JA2UB
@@ -225,15 +223,11 @@ UINT8			gubPersonToSetOffExplosions = NOBODY;
 
 INT32			gsTempActionGridNo = NOWHERE;
 
-// Gemini: removed ad-hoc extern gubInterruptProvoker (declared in opplist.h)
-
 #define	NUM_EXPLOSION_SLOTS	 100
 
 // GLOBAL FOR SMOKE LISTING
 EXPLOSIONTYPE	gExplosionData[ NUM_EXPLOSION_SLOTS ];
 UINT32		guiNumExplosions = 0;
-
-// Gemini: removed ad-hoc extern gubMaterialArmour (declared in structure.h)
 
 // defines how much of a roofs tiles armour partially counts for neighbouring tiles - this is used in calculating the 'structural integrity' of a roof
 #define WALLSTRENGTH_NEIGHBOURING_PER_TILE	0.75f
@@ -284,8 +278,6 @@ void RecountExplosions( void )
 	}
 }
 
-
-// Gemini: removed ad-hoc extern HandleLoyaltyForDemolitionOfBuilding (declared in Strategic Town Loyalty.h)
 
 // GENERATE EXPLOSION
 void InternalIgniteExplosion( UINT8 ubOwner, INT16 sX, INT16 sY, INT16 sZ, INT32 sGridNo, UINT16 usItem, BOOLEAN fLocate, INT8 bLevel, UINT8 ubDirection, OBJECTTYPE * pObj )
@@ -6420,8 +6412,6 @@ void HandleRoofDestruction(INT32 sGridNo, INT16 sDamage)
 	InvalidateWorldRedundency();
 	SetRenderFlags(RENDER_FLAG_FULL);
 }
-
-// Gemini: removed ad-hoc externs gDragSelection (declared in SkillMenu.h) and unused gSkillSelection
 
 // Flugente: show warnings around armed timebombs both in map and inventories
 void HandleExplosionWarningAnimations()

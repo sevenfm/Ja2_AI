@@ -1,7 +1,7 @@
 #ifndef TEAMTURNS_H
 #define TEAMTURNS_H
 
-#include <time.h>	// Gemini: for time_t gtTimeSinceMercAIStart
+#include <time.h>
 #include "Soldier Control.h"
 
 extern UINT8 gubOutOfTurnPersons;
@@ -32,7 +32,6 @@ BOOLEAN SanitizeInvalidHiddenInterruptState( const CHAR8* szContext );
 
 BOOLEAN NPCFirstDraw( SOLDIERTYPE * pSoldier, SOLDIERTYPE * pTargetSoldier );
 
-// Gemini: canonical declarations (moved from ad-hoc .cpp externs)
 void DisplayHiddenTurnbased( SOLDIERTYPE * pActingSoldier );
 extern time_t gtTimeSinceMercAIStart;
 

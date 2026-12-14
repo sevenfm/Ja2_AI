@@ -25,7 +25,7 @@
 	#include "strategic mines.h"
 	#include "SmokeEffects.h"
 	#include "Meanwhile.h"
-	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+	#include "GameSettings.h"
 	//#include "Vehicles.h"
 	//#include "Music Control.h"
 #endif

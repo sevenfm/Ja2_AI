@@ -32,14 +32,11 @@
 #include "rotting corpses.h"
 #include "GameSettings.h"
 #include "Dialogue Control.h"
-// Gemini: explicit includes for canonical declarations (replacing ad-hoc externs)
 #include "TeamTurns.h"
 #include "Interface.h"
 #endif
 #include "connect.h"
 #include "Text.h"
-
-// Gemini: removed ad-hoc externs (declared in TeamTurns.h, Interface.h, AIInternals.h)
 
 void LogZombieInfo(SOLDIERTYPE *pSoldier, STR8 zName);
 

@@ -37,7 +37,7 @@
 	#include "Text.h"
 	//#include "GameSettings.h"
 	#include "environment.h"
-	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+	#include "GameSettings.h"
 #endif
 
 #ifdef JA2TESTVERSION

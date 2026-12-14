@@ -73,7 +73,6 @@ class SOLDIERTYPE;
 #include "connect.h"
 #include "fresh_header.h"
 #include "DoorInterruptHandler.h"	// door_interrupt: post-door-open sight and interrupt orchestration
-// Gemini: explicit includes for canonical declarations (replacing ad-hoc externs)
 #include "Strategic Movement.h"
 #include "Overhead.h"
 #include "AIInternals.h"
@@ -85,8 +84,6 @@ class SOLDIERTYPE;
 #define		TIME_FOR_RANDOM_ANIM_CHECK	1
 
 BOOLEAN		gfLastMercTalkedAboutKillingID = NOBODY;
-
-// Gemini: removed ad-hoc extern AddFuelToVehicle (declared in Strategic Movement.h)
 
 DOUBLE		gHopFenceForwardSEDist[ NUMSOLDIERBODYTYPES ] = { 2.2, 0.7, 3.2, 0.7 };
 DOUBLE		gHopFenceForwardNWDist[ NUMSOLDIERBODYTYPES ] = { 2.7, 1.0, 2.7, 1.0 };
@@ -104,8 +101,6 @@ void CheckForAndHandleSoldierIncompacitated( SOLDIERTYPE *pSoldier );
 BOOLEAN CheckForImproperFireGunEnd( SOLDIERTYPE *pSoldier );
 BOOLEAN OKHeightDest( SOLDIERTYPE *pSoldier, INT32 sNewGridNo );
 BOOLEAN HandleUnjamAnimation( SOLDIERTYPE *pSoldier );
-
-// Gemini: removed ad-hoc externs (declared in Soldier Functions.h, Overhead.h, physics.h, AIInternals.h; gubInterruptProvoker/PickSoldierReadyAnimation unused)
 
 // Animation code explanations!
 //

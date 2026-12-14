@@ -32,7 +32,7 @@
 #include "NPC.h"
 #include "Strategic Mines.h"
 #include "Random.h"
-#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+#include "GameSettings.h"
 #endif
 #include "connect.h"
 
