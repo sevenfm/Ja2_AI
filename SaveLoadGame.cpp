@@ -3176,7 +3176,7 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 	// Setup the save game header
 	//
 
-	SaveGameHeader.uiSavedGameVersion = SAVE_GAME_VERSION;
+	SaveGameHeader.uiSavedGameVersion = uiTargetSaveVersion;
 	wcscpy( SaveGameHeader.sSavedGameDesc, pGameDesc );
 	strcpy( SaveGameHeader.zGameVersionNumber, czVersionNumber );
 
