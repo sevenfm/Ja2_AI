@@ -37,3 +37,8 @@ This repository is a large (~1.12M LOC) legacy C/C++ project. To avoid wasting c
 2. **Verify Compilation Continuously:** After completing each phase, run `msbuild` via the terminal on the target project/solution and resolve all compiler errors and warnings before moving to the next phase.
 3. **Never Guess Legacy Signatures:** Always verify exact struct fields, enum values, macro definitions, and function signatures in existing headers before writing hook calls.
 4. **Preserve Side-Effect Safety:** Verify whether existing legacy functions mutate global buffers or entity state before calling them inside evaluation loops.
+5. **Deterministic Static Analysis (`Cppcheck` + `clang-tidy`) — for PR reviews, commit checks, and bug hunts:**
+   - Run `python .agents/skills/ja2-review/scripts/ja2_static_analyze.py` (wraps **Cppcheck** + VS2022 **`clang-tidy`** `clang-analyzer-*`/`bugprone-*` and auto-refreshes `compile_commands.json` when `*_VS2022.vcxproj` changes).
+   - **When to run:** Always during PR reviews and commit audits (`--diff <base> <head> --diff-lines-only` for legacy diffs; full-file `--strict` on newly added `Feature/` files), before finalizing non-trivial C++ changes (`--diff HEAD --diff-lines-only`), and during targeted bug hunts (`--files <file_or_module>`).
+   - **When to skip:** Pure docs/config/INI/XML/Lua edits, trivial 1–5 line edits, or whole-repo sweeps (never run across all 570 legacy files at once).
+   - **Mandatory triage:** Always verify every reported finding directly in source before reporting or fixing it—never dump raw analyzer warnings or act on unverified legacy false positives.
