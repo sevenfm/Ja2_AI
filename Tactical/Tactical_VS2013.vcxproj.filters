@@ -522,6 +522,9 @@
     <ClCompile Include="Soldier Control.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="SoldierDamage.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="SoldierInventory.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
