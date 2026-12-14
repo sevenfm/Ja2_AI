@@ -10706,17 +10706,6 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
 
 SOLDIERTYPE * ReduceAttackBusyCount( )
 {
-#if 0
-    DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("ReduceAttackBusyCount") );
-    if ( ubID == NOBODY )
-    {
-        return( InternalReduceAttackBusyCount( ubID, fCalledByAttacker, NOBODY ) );
-    }
-    else
-    {
-        return( InternalReduceAttackBusyCount( ubID, fCalledByAttacker, MercPtrs[ ubID ]->ubTargetID ) );
-    }
-#endif
     // 0verhaul:    This is now a simple subroutine.
     return InternalReduceAttackBusyCount( );
 }
@@ -10733,26 +10722,6 @@ SOLDIERTYPE * FreeUpAttacker( )
     return( ReduceAttackBusyCount( ) );
 }
 
-#if 0
-// 0verhaul:    These routines are declared obsolete.   Call ReduceAttackBusyCount instead.
-SOLDIERTYPE * FreeUpAttackerGivenTarget( UINT8 ubID, UINT8 ubTargetID )
-{
-    // Strange as this may seem, this function returns a pointer to
-    // the *target* in case the target has changed sides as a result
-    // of being attacked
-    DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FreeUpAttackerGivenTarget") );
-    return( InternalReduceAttackBusyCount( ubID, TRUE, ubTargetID ) );
-}
-
-SOLDIERTYPE * ReduceAttackBusyGivenTarget( UINT8 ubID, UINT8 ubTargetID )
-{
-    // Strange as this may seem, this function returns a pointer to
-    // the *target* in case the target has changed sides as a result
-    // of being attacked
-    DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("ReduceAttackBusyGivenTarget") );
-    return( InternalReduceAttackBusyCount( ubID, FALSE, ubTargetID ) );
-}
-#endif
 
 
 void StopMercAnimation( BOOLEAN fStop )

@@ -867,36 +867,6 @@ void	QueryRTLeftButton( UINT32 *puiNewEvent )
 													}
 
 
-#if 0
-													fDone = FALSE;
-													if(	GetSoldier( &pSoldier, gusUIFullTargetID ) && gpItemPointer == NULL )
-													{
-														if( ( guiUIFullTargetFlags & OWNED_MERC ) && ( guiUIFullTargetFlags & VISIBLE_MERC ) && !( guiUIFullTargetFlags & DEAD_MERC ) &&( pSoldier->bAssignment >= ON_DUTY )&&!( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) )
-														{
-															fShowAssignmentMenu = TRUE;
-															gfRTClickLeftHoldIntercepted = TRUE;
-															CreateDestroyAssignmentPopUpBoxes( );
-															SetTacticalPopUpAssignmentBoxXY( );
-															DetermineBoxPositions( );
-															DetermineWhichAssignmentMenusCanBeShown( );
-															fFirstClickInAssignmentScreenMask = TRUE;
-															gfIgnoreScrolling = TRUE;
-
-															fDone = TRUE;
-														}
-														else
-														{
-															fShowAssignmentMenu = FALSE;
-															CreateDestroyAssignmentPopUpBoxes( );
-															DetermineWhichAssignmentMenusCanBeShown( );
-														}
-													}
-
-													if( fDone == TRUE )
-													{
-														break;
-													}
-#endif
 													break;
 
 

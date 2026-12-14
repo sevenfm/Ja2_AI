@@ -683,16 +683,6 @@ BOOLEAN GetMouseWorldCoordsInCenter( INT16 *psMouseX, INT16 *psMouseY )
 	return( TRUE );
 }
 
-#if 0
-// 0verhaul
-// I did that (or actually uncasted a bunch of stuff and re-typed others to correct them), so
-// no worries
-// (jonathanl) to save me having to cast all the previous code
-BOOLEAN GetMouseMapPos( UINT32	*psMapPos )
-{
-	return	GetMouseMapPos( (INT32 *)psMapPos );
-}
-#endif
 
 BOOLEAN GetMouseMapPos( INT32	*psMapPos )
 {
