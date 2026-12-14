@@ -23,6 +23,9 @@ extern	CHAR16		zTrackingNumber[16];
 
 //#define		MORE_LOCKS_AND_KEYS								153 // anv: externalized locks and keys to xml
 //#define		MILITIA_MOVEMENT								152 // Flugente: allow control of strategic militia movement
+// travnik: squad bivouac block written inline by the sibling build (no section tail there)
+#define			SQUAD_BIVOUAC_SAVEGAME							152 // travnik: sibling build stores squad bivouac inventories in the squad block
+#define			SAVE_SECTIONS									153 // travnik: sectioned savegame tail for forward compatibility
 #define			SNITCH_TRAIT_EXTENDED							151 // anv: more soldier flags, remembering exposition of snitch
 #define			CAMPAIGNSTATS									150	// Flugente: store campaign statistics
 #define			WALDO_CAN_REPAIR_HELICOPTER						149 // anv: have to refresh Waldo records
@@ -72,7 +75,11 @@ extern	CHAR16		zTrackingNumber[16];
 #define			AP100_SAVEGAME_DATATYPE_CHANGE					105	// Before this, we didn't have the 100AP structure changes
 #define			NIV_SAVEGAME_DATATYPE_CHANGE					102	// Before this, we used the old structure system
 
-#define			SAVE_GAME_VERSION								SNITCH_TRAIT_EXTENDED
+#define			SAVE_GAME_VERSION								SAVE_SECTIONS
+
+// travnik: base savegame format version - the last format before the sectioned tail.
+// travnik: Used by "save as base version" mode to debug new saves in an old executable.
+#define			SAVE_BASE_VERSION								SNITCH_TRAIT_EXTENDED
 
 //#define RUSSIANGOLD
 #ifdef __cplusplus

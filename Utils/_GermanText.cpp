@@ -5651,6 +5651,7 @@ STR16 zSaveLoadText[] =
 
 	L"Die gespeicherte Truppengröße im Spielstand wird nicht unterstützt bei der aktullen Bildschirmauflösung. Wählen Sie eine höhere Bildschirmauflösung und versuchen Sie es erneut.",
 	L"Bobby Ray Auswahl",
+	L"Dieser Spielstand stammt aus einer neueren Version. Unbekannte Daten werden ignoriert. Fortfahren?",
 };
 
 //MapScreen

@@ -5806,6 +5806,8 @@ STR16			zSaveLoadText[] =
 
 	L"The squad size from the savegame is not supported by the current screen resolution. Please increase the screen resolution and try again.",
 	L"Bobby Ray Quantity",
+
+	L"This save is from a newer version. Unknown data will be ignored. Continue?",
 };
 
 

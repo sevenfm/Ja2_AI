@@ -149,6 +149,10 @@
 #include "Sys Globals.h"//dnl ch74 201013
 // travnik: ContainerLoot campaign seed hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
+// travnik: forward-compatible sectioned savegame tail.
+#include "Feature/SaveSections/SaveSections.h"
+// travnik: squad bivouac block compatibility with the sibling build.
+#include "Feature/SquadBivouacCompat/SquadBivouacCompat.h"
 #include "Ambient Control.h"		// added by Flugente for HandleNewSectorAmbience(...)
 
 /////////////////////////////////////////////////////
@@ -3079,6 +3083,10 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 	
 	CHAR16	zString[128];
 
+	// travnik: compatibility mode - write the save as the base version without sections.
+	const BOOLEAN fSaveAsBaseVersion = gGameExternalOptions.fSaveAsBaseVersion;
+	const UINT32 uiTargetSaveVersion = fSaveAsBaseVersion ? SAVE_BASE_VERSION : SAVE_GAME_VERSION;
+
 	if( ubSaveGameID > NUM_SAVE_GAMES || ubSaveGameID == EARLIST_SPECIAL_SAVE )
 		return( FALSE );
 	alreadySaving = true;
@@ -3554,6 +3562,18 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 	#ifdef JA2BETAVERSION
 		SaveGameFilePosition( FileGetPos( hFile ), "Squad Info" );
 	#endif
+
+	// travnik: begin - sibling-build squad bivouac block (inline, same stream position)
+	// travnik: placeholder so the sibling build (>= SQUAD_BIVOUAC_SAVEGAME) can skip it.
+	if( uiTargetSaveVersion >= SQUAD_BIVOUAC_SAVEGAME )
+	{
+		if( !SquadBivouacCompat::WritePlaceholder( hFile ) )
+		{
+			ScreenMsg( FONT_MCOLOR_WHITE, MSG_ERROR, L"ERROR writing squad bivouac placeholder");
+			goto FAILED_TO_SAVE;
+		}
+	}
+	// travnik: end
 
 
 
@@ -4053,6 +4073,17 @@ if( !SaveNewEmailDataToSaveGameFile( hFile ) )
 #ifdef JA2BETAVERSION
 	SaveGameFilePosition( FileGetPos( hFile ), "Campaign Stats" );
 #endif	
+
+	// travnik: begin - forward-compatible section tail (after frozen legacy prefix)
+	if( !fSaveAsBaseVersion )
+	{
+		if( !SaveSections::WriteAll( hFile ) )
+		{
+			ScreenMsg( FONT_MCOLOR_WHITE, MSG_ERROR, L"ERROR writing save sections");
+			goto FAILED_TO_SAVE;
+		}
+	}
+	// travnik: end
 
 	//Close the saved game file
 	FileClose( hFile );
@@ -4720,6 +4751,19 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	#ifdef JA2BETAVERSION
 		LoadGameFilePosition( FileGetPos( hFile ), "Squad Info" );
 	#endif
+
+	// travnik: begin - sibling-build squad bivouac block (inline, same stream position)
+	// travnik: this build has no bivouac feature, so the block is skipped (data lost).
+	if( guiCurrentSaveGameVersion >= SQUAD_BIVOUAC_SAVEGAME )
+	{
+		if( !SquadBivouacCompat::SkipBlock( hFile ) )
+		{
+			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("SquadBivouacCompat::SkipBlock failed" ) );
+			FileClose( hFile );
+			return( FALSE );
+		}
+	}
+	// travnik: end
 
 
 	uiRelEndPerc += 1;
@@ -5711,6 +5755,18 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 			return( FALSE );
 		}
 	}
+
+	// travnik: begin - forward-compatible section tail (newer saves carry it)
+	if( guiCurrentSaveGameVersion >= SAVE_SECTIONS )
+	{
+		if( !SaveSections::ReadAll( hFile ) )
+		{
+			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("SaveSections::ReadAll failed" ) );
+			FileClose( hFile );
+			return( FALSE );
+		}
+	}
+	// travnik: end
 
 	//
 	//Close the saved game file

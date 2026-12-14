@@ -817,6 +817,10 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fContainerLootMoneyProgressScale = iniReader.ReadFloat("Tactical container loot", "LOOT_MONEY_PROGRESS_SCALE", 0.5f, 0.0f, 10.0f);
 	gGameExternalOptions.fContainerLootEmptyChanceScale = iniReader.ReadFloat("Tactical container loot", "LOOT_EMPTY_CHANCE_SCALE", 1.0f, 0.0f, 10.0f);
 
+	// travnik: писать сейвы в формате базовой версии (SNITCH_TRAIT_EXTENDED) для
+	// travnik: отладки в старом исполняемом файле. По умолчанию выключено.
+	gGameExternalOptions.fSaveAsBaseVersion = iniReader.ReadBoolean("Savegame compatibility", "SAVE_AS_BASE_VERSION", FALSE, false);
+
 	//################# System Limit Settings #################
 
 	// WDS - make number of mercenaries, etc. be configurable. Note: Changing one of these can render savegames unloadable.

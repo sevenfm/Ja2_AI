@@ -133,6 +133,8 @@ enum
 	SLS_SAVED_GAME_VERSION_OUT_OF_DATE,
 	SLS_GAME_VERSION_OUT_OF_DATE,
 	SLS_BOTH_SAVE_GAME_AND_GAME_VERSION_OUT_OF_DATE,
+	// travnik: save file is newer than the current version - read known data, skip tail
+	SLS_SAVED_GAME_VERSION_TOO_NEW,
 };
 
 //////////////////////////////////////////////////////
@@ -1294,6 +1296,11 @@ void SaveLoadGameNumber( INT32 bSaveGameID )
 			{
 				DoSaveLoadMessageBox( MSG_BOX_BASIC_STYLE, zSaveLoadText[SLG_SAVED_GAME_VERSION_DIF], SAVE_LOAD_SCREEN, MSG_BOX_FLAG_YESNO, LoadSavedGameWarningMessageBoxCallBack );
 			}
+			// travnik: newer-version save - known data is read, unknown tail is skipped
+			else if( ubRetVal == SLS_SAVED_GAME_VERSION_TOO_NEW )
+			{
+				DoSaveLoadMessageBox( MSG_BOX_BASIC_STYLE, zSaveLoadText[SLG_SAVED_GAME_VERSION_TOO_NEW], SAVE_LOAD_SCREEN, MSG_BOX_FLAG_YESNO, LoadSavedGameWarningMessageBoxCallBack );
+			}
 			else
 			{
 				DoSaveLoadMessageBox( MSG_BOX_BASIC_STYLE, zSaveLoadText[SLG_BOTH_GAME_AND_SAVED_GAME_DIF], SAVE_LOAD_SCREEN, MSG_BOX_FLAG_YESNO, LoadSavedGameWarningMessageBoxCallBack );
@@ -2368,7 +2375,12 @@ UINT8 CompareSaveGameVersion( INT32 bSaveGameID )
 	LoadSavedGameHeader( bSaveGameID, &SaveGameHeader );
 
 	// check to see if the saved game version in the header is the same as the current version
-	if( SaveGameHeader.uiSavedGameVersion != SAVE_GAME_VERSION )
+	// travnik: distinguish direction - file newer or older than the current version
+	if( SaveGameHeader.uiSavedGameVersion > SAVE_GAME_VERSION )
+	{
+		ubRetVal = SLS_SAVED_GAME_VERSION_TOO_NEW;
+	}
+	else if( SaveGameHeader.uiSavedGameVersion < SAVE_GAME_VERSION )
 	{
 		ubRetVal = SLS_SAVED_GAME_VERSION_OUT_OF_DATE;
 	}

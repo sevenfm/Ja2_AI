@@ -100,3 +100,15 @@ if ( CNewFeature::Evaluate( pEntity ) )
 - **New `Feature/` Files:** Save new `.h` / `.cpp` files as **UTF-8 without BOM** (enforced automatically by `.editorconfig`). Prefer ASCII/English comments; if a file ever needs non-ASCII wide string literals (`L"..."`), it **must** use **UTF-8 with BOM** because project files do not pass `/utf-8` to MSVC.
 - **Existing Legacy Files:** Preserve the file's existing encoding and BOM state—never add a UTF-8 BOM to a BOM-less legacy file, and never mix encodings within one file. Write all edits and `// author:` comments in legacy files using plain ASCII.
 - **Localization Files (`Utils/_*Text.cpp`, `Laptop/email.cpp`):** **Never strip the UTF-8 BOM** from files containing non-ASCII `L"..."` wide string literals; MSVC requires the BOM (without `/utf-8`) to compile localized text correctly.
+
+---
+
+## 7. Savegame Format Rules (Forward Compatibility)
+
+The savegame is a sequential binary stream (see `docs/SAVE_SECTIONS_FORWARD_COMPAT.md`). New data must never break the frozen legacy prefix, otherwise old saves stop loading and the "save as base version" debug mode becomes impossible:
+
+1. **Never extend serialized POD structs** (`SOLDIERTYPE`, `MERCPROFILESTRUCT`, `OBJECTTYPE`, `TacticalStatusType`, `STRUCT_AIData`, `STRUCT_Statistics`, `GAME_OPTIONS`, `SOLDIERCREATE_STRUCT`) with new fields — changing `SIZEOF_*` desyncs the stream or fails the checksum.
+2. **Add new top-level data only as a new section** appended after the legacy prefix, via `SaveSections` (`Feature/SaveSections/`). Each new section registers one entry in the `SaveSections` registry with a unique id and read/write handlers.
+3. **Per-entity data goes into a section** keyed by the entity id inside the payload — not into the entity POD struct.
+4. Never insert blocks into the middle of the legacy stream or reorder existing blocks.
+

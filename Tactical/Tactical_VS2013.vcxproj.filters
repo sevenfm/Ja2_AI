@@ -13,6 +13,12 @@
     <Filter Include="ContainerLoot">
       <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348B}</UniqueIdentifier>
     </Filter>
+    <Filter Include="SaveSections">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SquadBivouacCompat">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348D}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -348,6 +354,15 @@
     </ClInclude>
     <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h">
       <Filter>ContainerLoot</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSections.h">
+      <Filter>SaveSections</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
+      <Filter>SaveSections</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadBivouacCompat\SquadBivouacCompat.h">
+      <Filter>SquadBivouacCompat</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -820,6 +835,12 @@
     </ClCompile>
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSecurity.cpp">
       <Filter>ContainerLoot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
+      <Filter>SaveSections</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadBivouacCompat\SquadBivouacCompat.cpp">
+      <Filter>SquadBivouacCompat</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
