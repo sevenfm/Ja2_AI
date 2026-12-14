@@ -30,6 +30,8 @@ protected:
 	INT8 TryFocusScanArea();
 	INT8 TrySeekFriendInTrouble( BOOLEAN fUsePythDistance, BOOLEAN fCivilianOrMilitiaPause );
 	INT8 TryNamedNPCScheduleOrAction( BOOLEAN fCheckScheduleAndCooldown, BOOLEAN *pfHandled );
+	INT8 TryLeaveWaterGasOrBombPeace();
+	INT8 TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow );
 
 	SOLDIERTYPE *m_pSoldier;
 	INT8 m_bInWater;

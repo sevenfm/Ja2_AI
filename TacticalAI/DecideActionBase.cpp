@@ -25,6 +25,8 @@
 	#include "Quests.h"
 	#include "Map Screen Interface Map.h"
 	#include "GameSettings.h"
+	#include "rotting corpses.h"
+	#include "Text.h"
 	#include "Game Clock.h"
 	#include "SmokeEffects.h"
 	#include "SkillCheck.h"
@@ -381,6 +383,277 @@ INT8 LegacyDecideBase::TryNamedNPCScheduleOrAction( BOOLEAN fCheckScheduleAndCoo
 				return AI_ACTION_NONE;
 			}
 			m_pSoldier->uiTimeSinceLastSpoke = 0;
+		}
+	}
+
+	return AI_ACTION_NONE;
+}
+
+INT8 LegacyDecideBase::TryLeaveWaterGasOrBombPeace()
+{
+#ifdef _DEBUG
+	Assert( m_fEnvInitialized );
+#endif
+	if ( m_bInDeepWater || m_bInGas || FindBombNearby(m_pSoldier, m_pSoldier->sGridNo, BOMB_DETECTION_RANGE) || RedSmokeDanger(m_pSoldier->sGridNo, m_pSoldier->pathing.bLevel) )
+	{
+		m_pSoldier->aiData.usActionData = FindNearestUngassedLand( m_pSoldier );
+
+		if ( !TileIsOutOfBounds(m_pSoldier->aiData.usActionData) )
+		{
+			DebugAI( AI_MSG_INFO, m_pSoldier, String("get out of dangerous place (water, gas, bomb, red smoke)") );
+			return AI_ACTION_LEAVE_WATER_GAS;
+		}
+	}
+
+	return AI_ACTION_NONE;
+}
+
+INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow )
+{
+	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[Skills/Corpses/Bombs/Medics]") );
+
+	if ( m_pSoldier->bTeam != ENEMY_TEAM || !SoldierAI(m_pSoldier) )
+	{
+		return AI_ACTION_NONE;
+	}
+
+	// TURN TO CLOSEST COVERT OPPONENT
+	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[turn to covert]") );
+	if ( !(m_pSoldier->usSoldierFlagMask2 & SOLDIER_AI_TURN_COVERT) &&
+		(gAnimControl[m_pSoldier->usAnimState].ubHeight != ANIM_PRONE || m_pSoldier->aiData.bAlertStatus >= STATUS_RED) )
+	{
+		UINT8 ubPerson = GetClosestFlaggedSoldierID( m_pSoldier, VISION_RANGE, OUR_TEAM, SOLDIER_COVERT_SOLDIER | SOLDIER_COVERT_CIV, FALSE );
+
+		if ( ubPerson != NOBODY &&
+			CountTeamSeeSoldier(m_pSoldier->bTeam, MercPtrs[ubPerson]) == 0 &&
+			Chance(25 + 75 * MercPtrs[ubPerson]->SuspicionPercent() / 100) &&
+			LOS_Soldier(m_pSoldier, MercPtrs[ubPerson], LOS_NORMAL, CALC_FROM_ALL_DIRS) )
+		{
+			UINT8 ubOpponentDir = AIDirection( m_pSoldier->sGridNo, MercPtrs[ubPerson]->sGridNo );
+
+			if ( m_pSoldier->ubDirection != ubOpponentDir &&
+				m_pSoldier->InternalIsValidStance(ubOpponentDir, gAnimControl[m_pSoldier->usAnimState].ubEndHeight) &&
+				m_pSoldier->bActionPoints >= GetAPsToLook(m_pSoldier) )
+			{
+				m_pSoldier->aiData.usActionData = ubOpponentDir;
+
+				if ( m_pSoldier->aiData.bAlertStatus >= STATUS_RED &&
+					!WeaponReady(m_pSoldier) &&
+					Chance(MercPtrs[ubPerson]->SuspicionPercent() / 2) &&
+					PickSoldierReadyAnimation(m_pSoldier, FALSE, FALSE) != INVALID_ANIMATION &&
+					(m_pSoldier->bBreath > OKBREATH * 2 || GetBPCostPer10APsForGunHolding(m_pSoldier, TRUE) < 30) &&
+					GetAPsToLook(m_pSoldier) + GetAPsToReadyWeapon(m_pSoldier, PickSoldierReadyAnimation(m_pSoldier, FALSE, FALSE)) <= m_pSoldier->bActionPoints )
+				{
+					m_pSoldier->aiData.bNextAction = AI_ACTION_RAISE_GUN;
+					m_pSoldier->aiData.usNextActionData = 0;
+					DebugAI( AI_MSG_INFO, m_pSoldier, String("raise weapon after turning") );
+				}
+
+				m_pSoldier->usSoldierFlagMask2 |= SOLDIER_AI_TURN_COVERT;
+				DebugAI( AI_MSG_INFO, m_pSoldier, String("turn to closest covert opponent") );
+				return AI_ACTION_CHANGE_FACING;
+			}
+		}
+	}
+
+	// RAISE ALERT IF SECTOR IS JAMMED
+	DebugAI( AI_MSG_INFO, m_pSoldier, String("check: raise alert if sector is jammed") );
+	if ( (fIsYellow || m_pSoldier->CheckInitialAP()) &&
+		m_pSoldier->CanUseRadio(TRUE) &&
+		!m_pSoldier->IsJamming() &&
+		SectorJammed() &&
+		!m_pSoldier->RaisedAlertThisTurn() &&
+		!gTacticalStatus.Team[m_pSoldier->bTeam].bAwareOfOpposition )
+	{
+		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_ALERT_JAMMER] );
+		DebugAI( AI_MSG_INFO, m_pSoldier, String("radio operator found jammer, raise alert") );
+		return AI_ACTION_RED_ALERT;
+	}
+
+	// TURN OFF RADIO IF ACTIVE
+	DebugAI( AI_MSG_INFO, m_pSoldier, String("turn off radio if active") );
+	if ( m_pSoldier->CheckInitialAP() &&
+		m_pSoldier->CanUseRadio(TRUE) &&
+		m_pSoldier->IsUsingRadio() &&
+		m_pSoldier->CanUseSkill(SKILLS_RADIO_TURNOFF, TRUE) )
+	{
+		DebugAI( AI_MSG_INFO, m_pSoldier, String("turn off radio") );
+		m_pSoldier->ubAISkillUse = SKILLS_RADIO_TURNOFF;
+		m_pSoldier->aiData.usActionData = NOWHERE;
+		return AI_ACTION_USE_SKILL;
+	}
+
+	// RAISE ALERT IF PERCENT OF SOLDIERS KILLED
+	DebugAI( AI_MSG_INFO, m_pSoldier, String("check: raise alert if certain percent of soldiers killed") );
+	if ( AIRoleOfficer(m_pSoldier) &&
+		ArmyPercentKilled() > ArmyPercentKilledTolerance() &&
+		!m_pSoldier->RaisedAlertThisTurn() &&
+		!gTacticalStatus.Team[m_pSoldier->bTeam].bAwareOfOpposition )
+	{
+		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_ALERT_MANY_KILLED] );
+		DebugAI( AI_MSG_INFO, m_pSoldier, String("officer found too many killed, raise alert") );
+		return AI_ACTION_RED_ALERT;
+	}
+
+	// RAISE ALERT IF FOUND CORPSE
+	DebugAI( AI_MSG_INFO, m_pSoldier, String("check: raise alert if found fresh corpse") );
+	if ( !m_pSoldier->RaisedAlertThisTurn() &&
+		!gTacticalStatus.Team[m_pSoldier->bTeam].bAwareOfOpposition )
+	{
+		INT32 cnt;
+		ROTTING_CORPSE *pCorpse;
+
+		for ( cnt = 0; cnt < giNumRottingCorpse; ++cnt )
+		{
+			pCorpse = &(gRottingCorpse[ cnt ]);
+
+			if ( pCorpse &&
+				pCorpse->fActivated &&
+				pCorpse->def.ubAIWarningValue > 0 &&
+				pCorpse->def.ubType <= FMERC_FALLF &&
+				!TileIsOutOfBounds(pCorpse->def.sGridNo) &&
+				CorpseEnemyTeam(pCorpse) &&
+				LOS_Virtual(m_pSoldier, pCorpse->def.sGridNo, pCorpse->def.bLevel, ANIM_PRONE, LOS_NORMAL, CALC_FROM_WANTED_DIR) )
+			{
+				ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_FOUND_DEAD_BODY] );
+				AddNoiseAtRandomSightCoverSpot( m_pSoldier, pCorpse->def.sGridNo, pCorpse->def.bLevel, TRUE, TRUE );
+				DebugAI( AI_MSG_INFO, m_pSoldier, String("found rotting corpse, raise alert") );
+				return AI_ACTION_RED_ALERT;
+			}
+		}
+	}
+
+	// RAISE ALERT IF FOUND BOMB
+	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[raise alert if found bomb]") );
+	if ( !m_pSoldier->RaisedAlertThisTurn() &&
+		!gTacticalStatus.Team[m_pSoldier->bTeam].bAwareOfOpposition &&
+		FindBombNearby(m_pSoldier, m_pSoldier->sGridNo, BOMB_DETECTION_RANGE) )
+	{
+		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_ALERT_BOMB], m_pSoldier->GetName() );
+		DebugAI( AI_MSG_INFO, m_pSoldier, String("found bomb, raise alert") );
+		return AI_ACTION_RED_ALERT;
+	}
+
+	// RAISE ALERT IF FOUND SMOKE
+	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[raise alert if found smoke]") );
+	if ( !m_pSoldier->RaisedAlertThisTurn() &&
+		!gTacticalStatus.Team[m_pSoldier->bTeam].bAwareOfOpposition &&
+		FindClosestVisibleSmoke(m_pSoldier, m_sSmokeSpot, m_bSmokeLevel, FALSE) )
+	{
+		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_ALERT_SMOKE] );
+		AddNoiseAtRandomSightCoverSpot( m_pSoldier, m_sSmokeSpot, m_bSmokeLevel, TRUE, TRUE );
+		DebugAI( AI_MSG_INFO, m_pSoldier, String("found smoke, raise alert") );
+		return AI_ACTION_RED_ALERT;
+	}
+
+	// CAPTURED FRIENDS
+	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[captured friends]") );
+	if ( gGameExternalOptions.fAllowPrisonerSystem )
+	{
+		UINT8 ubPerson = GetClosestFlaggedSoldierID( m_pSoldier, VISION_RANGE, ENEMY_TEAM, SOLDIER_POW, TRUE );
+
+		if ( ubPerson != NOBODY )
+		{
+			if ( !m_pSoldier->RaisedAlertThisTurn() &&
+				!gTacticalStatus.Team[m_pSoldier->bTeam].bAwareOfOpposition )
+			{
+				DebugAI( AI_MSG_INFO, m_pSoldier, String("found handcuffed soldier %d at spot %d, raise alert", ubPerson, MercPtrs[ubPerson]->sGridNo) );
+				ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_ALERT_HANDCUFF], MercPtrs[ubPerson]->GetName() );
+				return AI_ACTION_RED_ALERT;
+			}
+
+			if ( fIsYellow &&
+				(!MercPtrs[ubPerson]->inv[HANDPOS].exists() ||
+				!HasItemFlag((&(MercPtrs[ubPerson]->inv[HANDPOS]))->usItem, HANDCUFFS) ||
+				!Item[(&(MercPtrs[ubPerson]->inv[HANDPOS]))->usItem].metal ||
+				FindToolkit(MercPtrs[ubPerson]) != NO_SLOT ||
+				FindLocksmithKit(MercPtrs[ubPerson]) != NO_SLOT) )
+			{
+				if ( SpacesAway(m_pSoldier->sGridNo, MercPtrs[ubPerson]->sGridNo) <= 1 )
+				{
+					UINT8 ubDesiredMercDir = AIDirection( m_pSoldier->sGridNo, MercPtrs[ubPerson]->sGridNo );
+
+					if ( m_pSoldier->ubDirection != ubDesiredMercDir )
+					{
+						if ( m_pSoldier->InternalIsValidStance(ubDesiredMercDir, gAnimControl[m_pSoldier->usAnimState].ubEndHeight) )
+						{
+							m_pSoldier->aiData.usActionData = ubDesiredMercDir;
+							return AI_ACTION_CHANGE_FACING;
+						}
+					}
+					else
+					{
+						return AI_ACTION_FREE_PRISONER;
+					}
+				}
+				else
+				{
+					m_pSoldier->aiData.usActionData = InternalGoAsFarAsPossibleTowards( m_pSoldier, MercPtrs[ubPerson]->sGridNo, 0, AI_ACTION_SEEK_FRIEND, 0 );
+
+					if ( !TileIsOutOfBounds(m_pSoldier->aiData.usActionData) )
+					{
+						return AI_ACTION_SEEK_FRIEND;
+					}
+				}
+			}
+		}
+	}
+
+	// DRUGGED FRIENDS
+	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[drugged friends]") );
+	{
+		UINT8 ubPerson = GetClosestSeenDruggedFriendID( m_pSoldier );
+
+		if ( ubPerson != NOBODY &&
+			!m_pSoldier->RaisedAlertThisTurn() &&
+			!gTacticalStatus.Team[m_pSoldier->bTeam].bAwareOfOpposition )
+		{
+			DebugAI( AI_MSG_INFO, m_pSoldier, String("found drugged soldier %d at spot %d, raise alert", ubPerson, MercPtrs[ubPerson]->sGridNo) );
+			ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[fIsYellow ? MSG113_ENEMY_ALERT_DRUGGED : MSG113_ENEMY_ALERT_HANDCUFF], MercPtrs[ubPerson]->GetName() );
+			return AI_ACTION_RED_ALERT;
+		}
+	}
+
+	// MEDIC
+	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[medic]") );
+	if ( DecideMedic(m_pSoldier) )
+	{
+		return m_pSoldier->aiData.bAction;
+	}
+
+	// INSPECT COVERT SOLDIER
+	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[inspect covert]") );
+	if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, SQUADLEADER_NT) )
+	{
+		UINT8 ubPerson = GetClosestFlaggedSoldierID( m_pSoldier, VISION_RANGE, OUR_TEAM, SOLDIER_COVERT_SOLDIER | SOLDIER_COVERT_CIV, TRUE );
+
+		if ( ubPerson != NOBODY &&
+			m_pSoldier->pathing.bLevel == MercPtrs[ubPerson]->pathing.bLevel &&
+			m_pSoldier->CanInspect(MercPtrs[ubPerson]) &&
+			m_pSoldier->RadioCallValue() == 0 &&
+			Random(100) < MercPtrs[ubPerson]->SuspicionPercent() )
+		{
+			UINT8 ubFriendsNearby = CountNearbyFriends( m_pSoldier, m_pSoldier->sGridNo, DAY_VISION_RANGE / 4 );
+			UINT8 ubSoldierDifficulty = SoldierDifficultyLevel( m_pSoldier );
+
+			m_pSoldier->aiData.usActionData = InternalGoAsFarAsPossibleTowards( m_pSoldier, MercPtrs[ubPerson]->sGridNo, 0, AI_ACTION_SEEK_NOISE, 0 );
+
+			if ( !TileIsOutOfBounds(m_pSoldier->aiData.usActionData) )
+			{
+				if ( IsActionAffordable(m_pSoldier, AI_ACTION_FAKE_ALERT) &&
+					gTacticalStatus.Team[m_pSoldier->bTeam].bMenInSector > 1 &&
+					ubFriendsNearby < 1 + gGameOptions.fNewTraitSystem ? NUM_SKILL_TRAITS(m_pSoldier, SQUADLEADER_NT) : 0 &&
+					Chance(10 * ubSoldierDifficulty) )
+				{
+					m_pSoldier->aiData.bNextAction = AI_ACTION_SEEK_NOISE;
+					m_pSoldier->aiData.usNextActionData = m_pSoldier->aiData.usActionData;
+					DebugAI( AI_MSG_INFO, m_pSoldier, String("officer: found suspicious soldier, call for help") );
+					return AI_ACTION_FAKE_ALERT;
+				}
+
+				DebugAI( AI_MSG_INFO, m_pSoldier, String("officer: move to inspect suspicious soldier") );
+				return AI_ACTION_SEEK_NOISE;
+			}
 		}
 	}
 
