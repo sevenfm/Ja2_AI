@@ -545,47 +545,6 @@ INT8 DecideActionSchedule( SOLDIERTYPE * pSoldier )
 	return( AI_ACTION_NONE );
 }
 
-INT8 DecideActionBoxerEnteringRing(SOLDIERTYPE *pSoldier)
-{
-	//DBrot: More Rooms
-	//UINT8 ubRoom;
-	UINT16 usRoom;
-	INT32	sDesiredMercLoc;
-	UINT8 ubDesiredMercDir;
-
-	// boxer, should move into ring!
-	if ( InARoom( pSoldier->sGridNo, &usRoom ))
-	{
-		if (usRoom == BOXING_RING)
-		{
-			// look towards nearest player
-			sDesiredMercLoc = ClosestPC( pSoldier, NULL );
-
-			if (!TileIsOutOfBounds(sDesiredMercLoc))
-			{
-				// see if we are facing this person
-				ubDesiredMercDir = AIDirection(pSoldier->sGridNo, sDesiredMercLoc);
-
-				// if not already facing in that direction,
-				if ( pSoldier->ubDirection != ubDesiredMercDir && pSoldier->InternalIsValidStance( ubDesiredMercDir, gAnimControl[ pSoldier->usAnimState ].ubEndHeight ) )
-				{
-					pSoldier->aiData.usActionData = ubDesiredMercDir;
-					return( AI_ACTION_CHANGE_FACING );
-				}
-			}
-			return( AI_ACTION_ABSOLUTELY_NONE );
-		}
-		else
-		{
-			// move to starting spot
-			pSoldier->aiData.usActionData = FindClosestBoxingRingSpot( pSoldier, TRUE );
-			return( AI_ACTION_GET_CLOSER );
-		}
-	}
-
-	return( AI_ACTION_ABSOLUTELY_NONE );
-}
-
 INT8 DecideActionNamedNPC( SOLDIERTYPE * pSoldier )
 {
 	INT32 sDesiredMercLoc;
@@ -733,60 +692,7 @@ INT8 DecideActionGreen(SOLDIERTYPE *pSoldier)
 	{
 		DebugAI(AI_MSG_INFO, pSoldier, String("boxing is active"));
 
-		if(pSoldier->IsBoxer())
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("soldier is boxer"));
-
-			if ( gTacticalStatus.bBoxingState == PRE_BOXING )
-			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("pre boxing"));
-				return( DecideActionBoxerEnteringRing( pSoldier ) );
-			}
-			else
-			{
-				UINT16 usRoom;
-				UINT8 ubLoop;
-
-				// boxer... but since in status green, it's time to leave the ring!
-				if ( InARoom( pSoldier->sGridNo, &usRoom ))
-				{
-					if (usRoom == BOXING_RING)
-					{
-						DebugAI(AI_MSG_INFO, pSoldier, String("in a ring"));
-						for ( ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop )
-						{
-							if (pSoldier->ubID == gubBoxerID[ ubLoop ])
-							{
-								// we should go back where we started
-								pSoldier->aiData.usActionData = gsBoxerGridNo[ ubLoop ];
-								DebugAI(AI_MSG_INFO, pSoldier, String("return AI boxer to original location %d", gsBoxerGridNo[ubLoop]));
-								return( AI_ACTION_GET_CLOSER );
-							}
-						}
-						// find exit spot for player merc
-						pSoldier->aiData.usActionData = FindClosestBoxingRingSpot( pSoldier, FALSE );
-						DebugAI(AI_MSG_INFO, pSoldier, String("player boxer, found exit spot %d", pSoldier->aiData.usActionData));
-						//ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, L"exit spot %d", pSoldier->aiData.usActionData);
-						//BeginMultiPurposeLocator(pSoldier->aiData.usActionData, 0, FALSE);
-
-						return( AI_ACTION_GET_CLOSER );
-					}
-					else
-					{
-						// done!
-
-						if (pSoldier->bTeam == gbPlayerNum || CountPeopleInBoxingRing() == 0)
-						{
-							TriggerEndOfBoxingRecord( pSoldier );
-						}
-					}
-				}
-
-				DebugAI(AI_MSG_INFO, pSoldier, String("boxer: nothing to do"));
-				return( AI_ACTION_ABSOLUTELY_NONE );
-			}
-		}
-		else if ( PythSpacesAway( pSoldier->sGridNo, CENTER_OF_RING ) <= MaxNormalDistanceVisible() )
+		if ( PythSpacesAway( pSoldier->sGridNo, CENTER_OF_RING ) <= MaxNormalDistanceVisible() )
 		{
 			UINT8 ubRingDir;
 			// face ring!
@@ -808,46 +714,43 @@ INT8 DecideActionGreen(SOLDIERTYPE *pSoldier)
 	}
 	else	// gTacticalStatus.bBoxingState == NOT_BOXING
 	{
-		if (!pSoldier->IsBoxer())
+		// sevenfm: sometimes boxers stay at ring even when boxing has ended, try to move them away
+		UINT16 usRoom;
+		UINT8 ubLoop;
+
+		if (InARoom(pSoldier->sGridNo, &usRoom) && usRoom == BOXING_RING)
 		{
-			// sevenfm: sometimes boxers stay at ring even when boxing has ended, try to move them away
-			UINT16 usRoom;
-			UINT8 ubLoop;
-
-			if (InARoom(pSoldier->sGridNo, &usRoom) && usRoom == BOXING_RING)
+			DebugAI(AI_MSG_INFO, pSoldier, String("found not boxer in a ring, move him out"));
+			for (ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop)
 			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("found not boxer in a ring, move him out"));
-				for (ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop)
+				if (pSoldier->ubID == gubBoxerID[ubLoop])
 				{
-					if (pSoldier->ubID == gubBoxerID[ubLoop])
-					{
-						// we should go back where we started
-						pSoldier->aiData.usActionData = gsBoxerGridNo[ubLoop];
-						DebugAI(AI_MSG_INFO, pSoldier, String("return AI boxer to original location %d", gsBoxerGridNo[ubLoop]));
-						return(AI_ACTION_GET_CLOSER);
-					}
+					// we should go back where we started
+					pSoldier->aiData.usActionData = gsBoxerGridNo[ubLoop];
+					DebugAI(AI_MSG_INFO, pSoldier, String("return AI boxer to original location %d", gsBoxerGridNo[ubLoop]));
+					return(AI_ACTION_GET_CLOSER);
 				}
-				// find exit spot for other soldiers
-				pSoldier->aiData.usActionData = FindClosestBoxingRingSpot(pSoldier, FALSE);
-				DebugAI(AI_MSG_INFO, pSoldier, String("not boxer, found exit spot %d", pSoldier->aiData.usActionData));
-				//ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, L"exit spot %d", pSoldier->aiData.usActionData);
-				//BeginMultiPurposeLocator(pSoldier->aiData.usActionData, 0, FALSE);
-
-				return(AI_ACTION_GET_CLOSER);
 			}
+			// find exit spot for other soldiers
+			pSoldier->aiData.usActionData = FindClosestBoxingRingSpot(pSoldier, FALSE);
+			DebugAI(AI_MSG_INFO, pSoldier, String("not boxer, found exit spot %d", pSoldier->aiData.usActionData));
+			//ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, L"exit spot %d", pSoldier->aiData.usActionData);
+			//BeginMultiPurposeLocator(pSoldier->aiData.usActionData, 0, FALSE);
 
-			// WANNE: This should fix the bug if any merc are still under PC control. This could happen after boxing in SAN MONA.
-			/*SOLDIERTYPE	*pTeamSoldier;
-			for (INT8 bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++)
-			{
-				pTeamSoldier = MercPtrs[bLoop];
+			return(AI_ACTION_GET_CLOSER);
+		}
 
-				if (pTeamSoldier->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL)
-					pTeamSoldier->flags.uiStatusFlags &= (~SOLDIER_PCUNDERAICONTROL);
+		// WANNE: This should fix the bug if any merc are still under PC control. This could happen after boxing in SAN MONA.
+		/*SOLDIERTYPE	*pTeamSoldier;
+		for (INT8 bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++)
+		{
+			pTeamSoldier = MercPtrs[bLoop];
 
-				pTeamSoldier->DeleteBoxingFlag();
-			}*/
-		}		
+			if (pTeamSoldier->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL)
+				pTeamSoldier->flags.uiStatusFlags &= (~SOLDIER_PCUNDERAICONTROL);
+
+			pTeamSoldier->DeleteBoxingFlag();
+		}*/
 	}
 
 	bInDeepWater = DeepWater(pSoldier->sGridNo, pSoldier->pathing.bLevel);
@@ -2890,7 +2793,6 @@ INT8 DecideActionYellow(SOLDIERTYPE *pSoldier)
 
 	// if not in water and not already crouched, try to crouch down first
 	if (!fCivilian && 
-		!pSoldier->IsBoxer() &&
 		!PTR_CROUCHED && 
 		IsValidStance( pSoldier, ANIM_CROUCH ) )
 	{
@@ -3445,7 +3347,6 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 	if ((pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == CIV_TEAM && !pSoldier->aiData.bNeutral && pSoldier->ubCivilianGroup != NON_CIV_GROUP) &&
 		SoldierAI(pSoldier) &&
 		!fCivilian &&
-		!pSoldier->IsBoxer() &&
 		!pSoldier->RaisedAlertThisTurn() &&
 		!gTacticalStatus.Team[pSoldier->bTeam].bAwareOfOpposition &&
 		Chance(SoldierDifficultyLevel(pSoldier) * 20) &&
@@ -3779,7 +3680,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[crouch and rest if low on breath]"));
 
 	// if our breath is running a bit low, and we're not in water or under fire
-	if (pSoldier->bBreath < OKBREATH * 2 && !bInWater && !pSoldier->IsBoxer())
+	if (pSoldier->bBreath < OKBREATH * 2 && !bInWater)
 	{
 		DebugAI(AI_MSG_TOPIC, pSoldier, String("soldier is low on breath!"));
 		if (fSafeSpot)
@@ -3807,7 +3708,6 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 			// if not already crouched, try to crouch down first
 			if (!fCivilian &&
 				!PTR_CROUCHED &&
-				!pSoldier->IsBoxer() &&
 				IsValidStance(pSoldier, ANIM_CROUCH) &&
 				gAnimControl[pSoldier->usAnimState].ubEndHeight > ANIM_CROUCH)
 			{
@@ -3823,7 +3723,6 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 
 			// if under fire or in dangerous place - go prone
 			if (!fCivilian &&
-				!pSoldier->IsBoxer() &&
 				IsValidStance(pSoldier, ANIM_PRONE) &&
 				gAnimControl[pSoldier->usAnimState].ubEndHeight > ANIM_PRONE &&
 				(pSoldier->aiData.bUnderFire || GuySawEnemy(pSoldier) || !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE)))
@@ -4010,8 +3909,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 		!fCivilian &&
 		!bInWater &&
 		!bInGas &&
-		!pSoldier->IsFlanking() &&
-		!pSoldier->IsBoxer())
+		!pSoldier->IsFlanking())
 	{
 		if ((pSoldier->usSoldierFlagMask2 & SOLDIER_ALLOW_RED_SHOOTING_CODE) && (pSoldier->CheckInitialAP() || AllowComplexAI(pSoldier)))
 		{
@@ -4955,8 +4853,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 
 	// if we're a computer merc, and we have the action points remaining to RADIO
 	// (we never want NPCs to choose to radio if they would have to wait a turn)
-	if (!pSoldier->IsBoxer() &&
-		!fCivilian &&
+	if (!fCivilian &&
 		!pSoldier->RaisedAlertThisTurn() &&	
 		IsActionAffordable(pSoldier, AI_ACTION_RED_ALERT) &&
 		pSoldier->bActionPoints > APBPConstants[AP_RADIO] + APBPConstants[AP_MAXIMUM] / 4 &&
@@ -8161,7 +8058,6 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 	// if not in water and not already crouched, try to crouch down first
 	if( !fCivilian &&
 		!bInWater &&
-		!pSoldier->IsBoxer() &&
 		gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND &&
 		IsValidStance( pSoldier, ANIM_CROUCH ) &&
 		ConsiderCrouch(pSoldier) &&
@@ -8239,7 +8135,6 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 
 	if( !fCivilian &&
 		!bInWater &&
-		!pSoldier->IsBoxer() &&
 		!TileIsOutOfBounds(sClosestNoise) && 
 		!(pSoldier->usSoldierFlagMask2 & SOLDIER_AI_TURN_THREAT) &&
 		(pSoldier->aiData.bUnderFire || RedSmokeDanger(pSoldier->sGridNo, pSoldier->pathing.bLevel)))
@@ -8578,7 +8473,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 	if ((pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == CIV_TEAM && !pSoldier->aiData.bNeutral && pSoldier->ubCivilianGroup != NON_CIV_GROUP) &&
 		SoldierAI(pSoldier) &&
 		!fCivilian &&
-		!pSoldier->IsBoxer() &&
 		!pSoldier->RaisedAlertThisTurn() &&
 		!gTacticalStatus.Team[pSoldier->bTeam].bAwareOfOpposition &&
 		IsActionAffordable(pSoldier, AI_ACTION_RED_ALERT))
@@ -8634,92 +8528,62 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 		}
 	}
 
-	if(pSoldier->IsBoxer())
+	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Water/Gas]"));
+
+	// determine if we happen to be in water (in which case we're in BIG trouble!)
+	bInWater = Water( pSoldier->sGridNo, pSoldier->pathing.bLevel );
+	bInDeepWater = WaterTooDeepForAttacks( pSoldier->sGridNo, pSoldier->pathing.bLevel );
+
+	// check if standing in tear gas without a gas mask on
+	bInGas = InGas( pSoldier, pSoldier->sGridNo );
+	bInGasSpot = InGasSpot(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
+
+	// calculate our morale
+	pSoldier->aiData.bAIMorale = CalcMorale(pSoldier);
+
+	////////////////////////////////////////////////////////////////////////////
+	// WHEN LEFT IN GAS, WEAR GAS MASK IF AVAILABLE AND NOT WORN
+	////////////////////////////////////////////////////////////////////////////
+
+	if ( !bInGas && (gWorldSectorX == TIXA_SECTOR_X && gWorldSectorY == TIXA_SECTOR_Y) )
 	{
-		DebugAI( AI_MSG_TOPIC, pSoldier, String("[Boxing AI]"));
-
-		if ( gTacticalStatus.bBoxingState == PRE_BOXING )
-		{
-			return( DecideActionBoxerEnteringRing( pSoldier ) );
-		}
-		else if ( gTacticalStatus.bBoxingState == BOXING )
-		{
-
-			bInWater = FALSE;
-			bInDeepWater = FALSE;
-			bInGas = FALSE;
-			bInGasSpot = FALSE;
-
-			// calculate our morale
-			// sevenfm: for boxer, always use high morale
-			//pSoldier->aiData.bAIMorale = CalcMorale(pSoldier);
-			pSoldier->aiData.bAIMorale = MORALE_FEARLESS;
-			// and continue on...
-		}
-		else //????
-		{
-			return( AI_ACTION_NONE );
-		}
-	}
-	else
-	{
-		DebugAI( AI_MSG_TOPIC, pSoldier, String("[Water/Gas]"));
-
-		// determine if we happen to be in water (in which case we're in BIG trouble!)
-		bInWater = Water( pSoldier->sGridNo, pSoldier->pathing.bLevel );
-		bInDeepWater = WaterTooDeepForAttacks( pSoldier->sGridNo, pSoldier->pathing.bLevel );
-
-		// check if standing in tear gas without a gas mask on
-		bInGas = InGas( pSoldier, pSoldier->sGridNo );
-		bInGasSpot = InGasSpot(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
-
-		// calculate our morale
-		pSoldier->aiData.bAIMorale = CalcMorale(pSoldier);
-
-		////////////////////////////////////////////////////////////////////////////
-		// WHEN LEFT IN GAS, WEAR GAS MASK IF AVAILABLE AND NOT WORN
-		////////////////////////////////////////////////////////////////////////////
-
-		if ( !bInGas && (gWorldSectorX == TIXA_SECTOR_X && gWorldSectorY == TIXA_SECTOR_Y) )
-		{
-			// only chance if we happen to be caught with our gas mask off
-			if ( PreRandom( 10 ) == 0 && WearGasMaskIfAvailable( pSoldier ) )
-			{
-				bInGas = InGas(pSoldier, pSoldier->sGridNo);
-				bInGasSpot = InGasSpot(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
-			}
-		}
-
-		//Only put mask on in gas
-		if ((bInGas || InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, FALSE)) && WearGasMaskIfAvailable(pSoldier))//dnl ch40 200909
+		// only chance if we happen to be caught with our gas mask off
+		if ( PreRandom( 10 ) == 0 && WearGasMaskIfAvailable( pSoldier ) )
 		{
 			bInGas = InGas(pSoldier, pSoldier->sGridNo);
 			bInGasSpot = InGasSpot(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
 		}
+	}
 
-		// sevenfm: chance to wear gas mask if soldier sees gas nearby
-		if( SoldierAI(pSoldier) &&
-			pSoldier->CheckInitialAP() &&
-			pSoldier->HasGasMask() &&
-			!pSoldier->WearsGasMask() && 
-			FindClosestVisibleSmoke(pSoldier, sSmokeSpot, bSmokeLevel, TRUE, TACTICAL_RANGE / 2) &&
-			Chance( 10 + SoldierDifficultyLevel(pSoldier) * 10 ) )
-		{
-			WearGasMaskIfAvailable(pSoldier);
-		}
+	//Only put mask on in gas
+	if ((bInGas || InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, FALSE)) && WearGasMaskIfAvailable(pSoldier))//dnl ch40 200909
+	{
+		bInGas = InGas(pSoldier, pSoldier->sGridNo);
+		bInGasSpot = InGasSpot(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
+	}
 
-		// sevenfm: possibly remove gas mask
-		if (SoldierAI(pSoldier) &&
-			pSoldier->CheckInitialAP() &&
-			gbWorldSectorZ == 0 &&
-			pSoldier->WearsGasMask() &&
-			!InGas(pSoldier, pSoldier->sGridNo) &&
-			!pSoldier->aiData.bUnderFire &&
-			!FindClosestGas(pSoldier, sSmokeSpot, bSmokeLevel, TACTICAL_RANGE / 2) &&
-			Chance(10 + SoldierDifficultyLevel(pSoldier) * 10))
-		{
-			RemoveGasMask(pSoldier);
-		}
+	// sevenfm: chance to wear gas mask if soldier sees gas nearby
+	if( SoldierAI(pSoldier) &&
+		pSoldier->CheckInitialAP() &&
+		pSoldier->HasGasMask() &&
+		!pSoldier->WearsGasMask() && 
+		FindClosestVisibleSmoke(pSoldier, sSmokeSpot, bSmokeLevel, TRUE, TACTICAL_RANGE / 2) &&
+		Chance( 10 + SoldierDifficultyLevel(pSoldier) * 10 ) )
+	{
+		WearGasMaskIfAvailable(pSoldier);
+	}
+
+	// sevenfm: possibly remove gas mask
+	if (SoldierAI(pSoldier) &&
+		pSoldier->CheckInitialAP() &&
+		gbWorldSectorZ == 0 &&
+		pSoldier->WearsGasMask() &&
+		!InGas(pSoldier, pSoldier->sGridNo) &&
+		!pSoldier->aiData.bUnderFire &&
+		!FindClosestGas(pSoldier, sSmokeSpot, bSmokeLevel, TACTICAL_RANGE / 2) &&
+		Chance(10 + SoldierDifficultyLevel(pSoldier) * 10))
+	{
+		RemoveGasMask(pSoldier);
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -8846,7 +8710,7 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 	////////////////////////////////////////////////////////////////////////////
 
 	// if we're desperately short on breath
-	if (!pSoldier->IsBoxer() && pSoldier->bBreath < OKBREATH)
+	if (pSoldier->bBreath < OKBREATH)
 	{
 		DebugAI(AI_MSG_TOPIC, pSoldier, String("[Too tired]"));
 
@@ -8866,7 +8730,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 		// if not already crouched, try to crouch down first
 		if (!fCivilian &&
 			!PTR_CROUCHED &&
-			!pSoldier->IsBoxer() &&
 			IsValidStance(pSoldier, ANIM_CROUCH) &&
 			gAnimControl[pSoldier->usAnimState].ubEndHeight > ANIM_CROUCH)
 		{
@@ -9093,12 +8956,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 		DebugAI( AI_MSG_INFO, pSoldier, String("AP < 2 or NPCs in water/tear gas without masks are not permitted to shoot/stab/throw"));
 		bCanAttack = FALSE;
 	}
-	else if (pSoldier->IsBoxer())
-	{
-		DebugAI( AI_MSG_INFO, pSoldier, String("boxer can attack, try punching"));
-		bCanAttack = TRUE;
-		//fTryPunching = TRUE;
-	}
 	else
 	{
 		do
@@ -9110,7 +8967,7 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 			{
 				if (fCivilian)
 				{
-					if ((bCanAttack == NOSHOOT_NOWEAPON) && !pSoldier->IsBoxer() && pSoldier->ubBodyType != COW && pSoldier->ubBodyType != CRIPPLECIV)
+					if ((bCanAttack == NOSHOOT_NOWEAPON) && pSoldier->ubBodyType != COW && pSoldier->ubBodyType != CRIPPLECIV)
 					{
 						// cower in fear!!
 						if ( pSoldier->flags.uiStatusFlags & SOLDIER_COWERING )
@@ -9970,82 +9827,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 			}
 		}
 
-		// cautious boxer approach, reserve AP for two attacks (only if not attacking from the back)
-		if (BestStab.ubPossible &&
-			pSoldier->IsBoxer() &&
-			SpacesAway(pSoldier->sGridNo, BestStab.sTarget) > 2 &&
-			BestStab.ubOpponent != NOBODY &&
-			MercPtrs[BestStab.ubOpponent] &&
-			AIDirection(pSoldier->sGridNo, MercPtrs[BestStab.ubOpponent]->sGridNo) != MercPtrs[BestStab.ubOpponent]->ubDirection &&
-			AIDirection(pSoldier->sGridNo, MercPtrs[BestStab.ubOpponent]->sGridNo) != gOneCDirection[MercPtrs[BestStab.ubOpponent]->ubDirection] &&
-			AIDirection(pSoldier->sGridNo, MercPtrs[BestStab.ubOpponent]->sGridNo) != gOneCCDirection[MercPtrs[BestStab.ubOpponent]->ubDirection] &&
-			pSoldier->bInitialActionPoints >= 2 * MinAPsToAttack(pSoldier, pSoldier->sLastTarget, FALSE, 0, 0) + APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK] &&
-			pSoldier->bActionPoints < BestStab.ubAPCost + MinAPsToAttack(pSoldier, pSoldier->sLastTarget, FALSE, 0, 0))
-		{
-			BestStab.ubPossible = FALSE;
-			DebugAI(AI_MSG_INFO, pSoldier, String("boxer cannot reserve APs for second attack - disable stab attack"));
-		}
-
-		// boxer should not attack dying/unconscious opponent
-		if (BestStab.ubPossible &&
-			pSoldier->IsBoxer() &&
-			BestStab.ubOpponent != NOBODY &&
-			MercPtrs[BestStab.ubOpponent] &&
-			(MercPtrs[BestStab.ubOpponent]->stats.bLife < OKLIFE || MercPtrs[BestStab.ubOpponent]->IsUnconscious()))
-		{
-			BestStab.ubPossible = FALSE;
-			DebugAI(AI_MSG_INFO, pSoldier, String("boxer should not attack dying/unconscious target - disable stab attack"));
-		}
-
-		// try to avoid frontal attack
-		if (BestStab.ubPossible &&
-			pSoldier->IsBoxer() &&
-			SpacesAway(pSoldier->sGridNo, BestStab.sTarget) > 1 &&
-			BestStab.ubOpponent != NOBODY &&
-			MercPtrs[BestStab.ubOpponent] &&
-			MercPtrs[BestStab.ubOpponent]->AnimEndHeight() == ANIM_STAND &&
-			MercPtrs[BestStab.ubOpponent]->bActionPoints > 0 &&
-			Chance(EffectiveAgility(MercPtrs[BestStab.ubOpponent], FALSE) * (100 + MercPtrs[BestStab.ubOpponent]->bBreath) * EffectiveWisdom(pSoldier) / (100 * 200)))
-		{
-			// find closest spot around opponent, avoid front direction
-			UINT8	ubMovementCost;
-			INT32	sTempGridNo;
-			UINT8	ubDirection;
-			INT32	sPathCost;
-			INT32	sBestSpot = NOWHERE;
-			INT32	sBestPathCost = 0;
-
-			for (ubDirection = 0; ubDirection < NUM_WORLD_DIRECTIONS; ubDirection++)
-			{
-				sTempGridNo = NewGridNo(BestStab.sTarget, DirectionInc(ubDirection));
-
-				if (sTempGridNo != BestStab.sTarget)
-				{
-					ubMovementCost = gubWorldMovementCosts[sTempGridNo][ubDirection][pSoldier->pathing.bLevel];
-
-					if (ubMovementCost < TRAVELCOST_BLOCKED &&
-						NewOKDestination(pSoldier, sTempGridNo, FALSE, pSoldier->pathing.bLevel) &&
-						AIDirection(BestStab.sTarget, sTempGridNo) != MercPtrs[BestStab.ubOpponent]->ubDirection)
-					{
-						sPathCost = PlotPath(pSoldier, sTempGridNo, FALSE, FALSE, FALSE, DetermineMovementMode(pSoldier, AI_ACTION_GET_CLOSER), pSoldier->bStealthMode, pSoldier->bReverse, 0);
-						if (TileIsOutOfBounds(sBestSpot) || sPathCost < sBestPathCost)
-						{
-							sBestSpot = sTempGridNo;
-							sBestPathCost = sPathCost;
-						}
-					}
-				}
-			}
-
-			if (!TileIsOutOfBounds(sBestSpot) && 
-				pSoldier->bActionPoints >= sPathCost + GetAPsToLook(pSoldier) + MinAPsToAttack(pSoldier, pSoldier->sLastTarget, FALSE, 0, 0))
-			{
-				pSoldier->aiData.usActionData = sBestSpot;
-				DebugAI(AI_MSG_INFO, pSoldier, String("boxer: get closer to opponent, avoid front direction"));
-				return(AI_ACTION_GET_CLOSER);
-			}
-		}
-
 		if (BestStab.ubPossible && ((BestStab.iAttackValue > BestAttack.iAttackValue) || (ubBestAttackAction == AI_ACTION_NONE)))
 		{
 			BestAttack.iAttackValue = BestStab.iAttackValue;
@@ -10748,7 +10529,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 		pSoldier->bActionPoints > APBPConstants[AP_MINIMUM] &&
 		!gfHiddenInterrupt &&
 		!gTacticalStatus.fInterruptOccurred &&
-		!pSoldier->IsBoxer() &&
 		pSoldier->aiData.bOrders > ONGUARD &&
 		!AIRoleSniper(pSoldier) &&
 		!AIRoleMachinegunner(pSoldier) &&
@@ -10833,7 +10613,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 	if( ubCanMove &&
 		!fStopMovement &&										// not being bandaged or something
 		(!pSoldier->SkipCoverCheck() || !fSafeSpot) &&			// allow taking cover at the start of the turn or after attack
-		!pSoldier->IsBoxer() &&
 		(!gfHiddenInterrupt || ubBestAttackAction == AI_ACTION_NONE) &&																		// not in hidden interrupt if can attack
 		(!gTacticalStatus.fInterruptOccurred || ubBestAttackAction == AI_ACTION_NONE || BestAttack.ubChanceToReallyHit == 1) &&				// not in interrupt if can attack
 			(pSoldier->CheckInitialAP() && (pSoldier->aiData.bUnderFire || Chance(SoldierDifficultyLevel(pSoldier) * 10) || !fAnyCover)	||	// no cover or under attack at the start of turn
@@ -11853,16 +11632,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 						ubChanceHead += ubRealCTH / 5;
 					}
 					ubChanceHead = ubChanceHead * 100 / (100 + MercPtrs[BestAttack.ubOpponent]->bBreath);
-
-					if (pSoldier->IsBoxer())
-					{
-						ubChanceLegs = MercPtrs[BestAttack.ubOpponent]->bBreath * EffectiveWisdom(pSoldier) / (100 + ubRealCTH);
-						// lower chance to attack legs if opponent was hit this turn
-						if (MercPtrs[BestAttack.ubOpponent]->TakenHit())
-						{
-							ubChanceLegs /= 2;
-						}
-					}
 				}
 
 				// randomly decide hit location
@@ -12121,167 +11890,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 	}
 	}*/
 
-	// try to make boxer close if possible
-	if(pSoldier->IsBoxer())
-	{
-		DebugAI( AI_MSG_TOPIC, pSoldier, String("[Make boxer close if possible]"));
-
-		UINT8 ubOpponentID;
-		//sClosestOpponent = ClosestSeenOpponent(pSoldier, NULL, NULL);
-		sClosestOpponent = ClosestKnownOpponent(pSoldier, NULL, NULL, &ubOpponentID);
-		DebugAI(AI_MSG_INFO, pSoldier, String("boxer: found closest opponent [%d] at %d", ubOpponentID, sClosestOpponent));
-
-		if (!TileIsOutOfBounds(sClosestOpponent) &&
-			ubOpponentID != NOBODY &&
-			MercPtrs[ubOpponentID])
-		{
-			// if opponent boxer uses dusters, give this boxer dusters too
-			if ((MercPtrs[ubOpponentID]->inv[HANDPOS].exists() && Item[MercPtrs[ubOpponentID]->inv[HANDPOS].usItem].brassknuckles || 
-				MercPtrs[ubOpponentID]->inv[SECONDHANDPOS].exists() && Item[MercPtrs[ubOpponentID]->inv[SECONDHANDPOS].usItem].brassknuckles) &&
-				!pSoldier->inv[HANDPOS].exists() &&
-				Item[BRASS_KNUCKLES].ubCoolness > 0 &&
-				Item[BRASS_KNUCKLES].usItemClass & IC_PUNCH &&
-				Item[BRASS_KNUCKLES].brassknuckles)
-			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("boxer: give dusters"));
-				CreateItem(BRASS_KNUCKLES, 60 + Random(40), &pSoldier->inv[HANDPOS]);
-				pSoldier->inv[HANDPOS].fFlags |= OBJECT_UNDROPPABLE;
-			}
-
-			if (pSoldier->bActionPoints > 0)
-			{
-				if (SpacesAway(pSoldier->sGridNo, sClosestOpponent) > 1)
-				{
-					INT16 sReserveAP = GetAPsToLook(pSoldier) + 2 * MinAPsToAttack(pSoldier, pSoldier->sLastTarget, FALSE, 0, 0);
-					BOOLEAN fLimitOneStep = FALSE;
-
-					if (pSoldier->bInitialActionPoints < sReserveAP + APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK])
-					{
-						sReserveAP = GetAPsToLook(pSoldier) + MinAPsToAttack(pSoldier, pSoldier->sLastTarget, FALSE, 0, 0);
-					}
-
-					if (pSoldier->bInitialActionPoints < sReserveAP + APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK] &&
-						pSoldier->bInitialActionPoints >= GetAPsToLook(pSoldier) + MinAPsToAttack(pSoldier, pSoldier->sLastTarget, FALSE, 0, 0) &&
-						SpacesAway(pSoldier->sGridNo, sClosestOpponent) > 2)
-					{
-						sReserveAP = GetAPsToLook(pSoldier) + 1;
-						fLimitOneStep = TRUE;
-					}
-
-					// temporarily make boxer have orders of CLOSEPATROL rather than STATIONARY
-					// And make him patrol the ring, not his usual place
-					// so he has a good roaming range
-					INT32 tgrd = pSoldier->aiData.sPatrolGrid[0];
-					pSoldier->aiData.sPatrolGrid[0] = pSoldier->sGridNo;
-					pSoldier->aiData.bOrders = CLOSEPATROL;
-					//pSoldier->aiData.usActionData = GoAsFarAsPossibleTowards( pSoldier, sClosestOpponent, AI_ACTION_GET_CLOSER );
-					pSoldier->aiData.usActionData = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestOpponent, sReserveAP, AI_ACTION_GET_CLOSER, 0);
-					pSoldier->aiData.sPatrolGrid[0] = tgrd;
-					pSoldier->aiData.bOrders = STATIONARY;
-
-					// decide to restore breath
-					if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) &&
-						(pSoldier->bBreath < OKBREATH || 
-						pSoldier->bBreath < pSoldier->bBreathMax && 
-						pSoldier->bBreath < MercPtrs[ubOpponentID]->bBreath &&
-						Chance((100 - pSoldier->bBreath) * (100 - pSoldier->bBreath) / (2 * 100 * 100))))
-					{
-						DebugAI(AI_MSG_INFO, pSoldier, String("boxer: restore breath"));
-						pSoldier->aiData.usActionData = NOWHERE;
-					}
-
-					if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
-					{
-						// truncate path to 1 step
-						if (fLimitOneStep)
-						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("boxer: limit movement to one step"));
-							pSoldier->aiData.usActionData = pSoldier->sGridNo + DirectionInc( (UINT8) pSoldier->pathing.usPathingData[0] );
-							pSoldier->pathing.sFinalDestination = pSoldier->aiData.usActionData;
-						}
-						
-						//pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
-						DebugAI(AI_MSG_INFO, pSoldier, String("boxer: get closer to opponent"));
-						return(AI_ACTION_GET_CLOSER);
-					}
-				}
-				else if (pSoldier->bBreath < OKBREATH ||
-						pSoldier->bBreath < pSoldier->bBreathMax &&
-						(pSoldier->bBreath < MercPtrs[ubOpponentID]->bBreath || !pSoldier->aiData.bLastAttackHit && pSoldier->TakenLargeHit() ))
-						//(Chance((100 - pSoldier->bBreath) / 100) || !pSoldier->aiData.bLastAttackHit && pSoldier->TakenLargeHit()))
-				{
-					// maybe move away from opponent
-					UINT8 ubOpponentDir = AIDirection(pSoldier->sGridNo, sClosestOpponent);
-					INT32 sCheckGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(gOppositeDirection[ubOpponentDir]));
-
-					// only use reverse movement if we are facing opponent
-					if (pSoldier->ubDirection == ubOpponentDir ||
-						pSoldier->ubDirection == gOneCDirection[ubOpponentDir] ||
-						pSoldier->ubDirection == gOneCCDirection[ubOpponentDir])
-					{
-						pSoldier->bReverse = TRUE;
-					}					
-
-					if (!NewOKDestination(pSoldier, sCheckGridNo, FALSE, pSoldier->pathing.bLevel) ||
-						PlotPath(pSoldier, sCheckGridNo, FALSE, FALSE, FALSE, DetermineMovementMode(pSoldier, AI_ACTION_TAKE_COVER), pSoldier->bStealthMode, pSoldier->bReverse, 0) > pSoldier->bActionPoints - 1)
-					{
-						//if (sPathcost > pSoldier->bActionPoints - (GetAPsToLook(pSoldier) + 1))
-						DebugAI(AI_MSG_INFO, pSoldier, String("boxer: bad destination or high path cost, cannot move away"));
-						sCheckGridNo = NOWHERE;
-					}
-
-					// maybe try diagonal movement
-					if(TileIsOutOfBounds(sCheckGridNo) && Chance(50))
-					{
-						sCheckGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(gOneCDirection[gOppositeDirection[ubOpponentDir]]));
-						if (!NewOKDestination(pSoldier, sCheckGridNo, FALSE, pSoldier->pathing.bLevel) ||
-							PlotPath(pSoldier, sCheckGridNo, FALSE, FALSE, FALSE, DetermineMovementMode(pSoldier, AI_ACTION_TAKE_COVER), pSoldier->bStealthMode, pSoldier->bReverse, 0) > pSoldier->bActionPoints - 1)
-						{
-							//if (sPathcost > pSoldier->bActionPoints - (GetAPsToLook(pSoldier) + 1))
-							DebugAI(AI_MSG_INFO, pSoldier, String("boxer: bad destination or high path cost, cannot move away"));
-							sCheckGridNo = NOWHERE;
-						}
-					}
-					if (TileIsOutOfBounds(sCheckGridNo) && Chance(50))
-					{
-						sCheckGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(gOneCCDirection[gOppositeDirection[ubOpponentDir]]));
-						if (!NewOKDestination(pSoldier, sCheckGridNo, FALSE, pSoldier->pathing.bLevel) ||
-							PlotPath(pSoldier, sCheckGridNo, FALSE, FALSE, FALSE, DetermineMovementMode(pSoldier, AI_ACTION_TAKE_COVER), pSoldier->bStealthMode, pSoldier->bReverse, 0) > pSoldier->bActionPoints - 1)
-						{
-							//if (sPathcost > pSoldier->bActionPoints - (GetAPsToLook(pSoldier) + 1))
-							DebugAI(AI_MSG_INFO, pSoldier, String("boxer: bad destination or high path cost, cannot move away"));
-							sCheckGridNo = NOWHERE;
-						}
-					}
-
-					if (!TileIsOutOfBounds(sCheckGridNo))
-					{
-						pSoldier->aiData.usActionData = sCheckGridNo;
-						DebugAI(AI_MSG_INFO, pSoldier, String("boxer: get away from opponent"));
-						return(AI_ACTION_TAKE_COVER);
-					}
-					pSoldier->bReverse = FALSE;
-				}
-			}
-
-			UINT8 ubOpponentDir = AIDirection(pSoldier->sGridNo, sClosestOpponent);
-
-			// possibly turn to closest opponent
-			if (pSoldier->ubDirection != ubOpponentDir &&
-				pSoldier->InternalIsValidStance(ubOpponentDir, gAnimControl[pSoldier->usAnimState].ubEndHeight) &&
-				pSoldier->bActionPoints >= GetAPsToLook(pSoldier))
-			{
-				pSoldier->aiData.usActionData = ubOpponentDir;
-				DebugAI(AI_MSG_INFO, pSoldier, String("boxer: turn to closest opponent"));
-				return(AI_ACTION_CHANGE_FACING);
-			}
-		}
-
-		// otherwise do nothing
-		DebugAI(AI_MSG_INFO, pSoldier, String("boxer: nothing to do"));
-		return( AI_ACTION_NONE );
-	}
-
 	////////////////////////////////////////////////////////////////////////////
 	// IF A LOCATION WITH BETTER COVER IS AVAILABLE & REACHABLE, GO FOR IT!
 	////////////////////////////////////////////////////////////////////////////
@@ -12472,7 +12080,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 		!bInDeepWater &&
 		!gfHiddenInterrupt &&
 		!gTacticalStatus.fInterruptOccurred &&
-		!pSoldier->IsBoxer() &&
 		!pSoldier->RaisedAlertThisTurn() &&
 		gTacticalStatus.ubSpottersCalledForBy != NOBODY &&
 		IsActionAffordable(pSoldier, AI_ACTION_RED_ALERT) &&
@@ -12508,7 +12115,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 		ConsiderCrouch(pSoldier) &&
 		!Water(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
 		!fCivilian &&
-		!pSoldier->IsBoxer() &&
 		//!gfHiddenInterrupt &&		
 		ubBestAttackAction != AI_ACTION_KNIFE_MOVE &&
 		ubBestAttackAction != AI_ACTION_KNIFE_STAB &&
@@ -12561,7 +12167,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 
 	if( !gfHiddenInterrupt &&
 		!gTacticalStatus.fInterruptOccurred &&
-		!pSoldier->IsBoxer() &&
 		!pSoldier->RaisedAlertThisTurn() &&
 		pSoldier->bTeam == MILITIA_TEAM &&
 		IsActionAffordable(pSoldier, AI_ACTION_RED_ALERT) &&
@@ -12653,7 +12258,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 		IsValidStance(pSoldier, ANIM_PRONE) &&
 		!Water(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
 		!fCivilian &&
-		!pSoldier->IsBoxer() &&
 		//!gfHiddenInterrupt &&
 		ubBestAttackAction != AI_ACTION_KNIFE_MOVE &&
 		ubBestAttackAction != AI_ACTION_KNIFE_STAB &&
