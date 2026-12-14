@@ -85,8 +85,8 @@ if ( CNewFeature::Evaluate( pEntity ) )
 - Pure deletions or dead-code removal (`#if 0`, unused `extern`s, dead helpers) — never leave tombstone comments explaining what was removed; git history tracks deletions.
 - Mechanical `#include` additions/removals or moving existing `extern`/function declarations into their owning headers.
 
-**Automated AI Commits:**
-- Whenever an AI agent creates a git commit automatically, append `(by Gemini)` (or the active agent name) to the **first line (subject)** of the commit message so AI-authored commits are clearly identifiable in `git log`.
+**AI-Authored & AI-Assisted Commits:**
+- Whenever an AI agent creates a git commit automatically (or a commit is significantly AI-authored), append a clear AI attribution tag to the **first line (subject)** of the commit message—for example `(by AI)`, `(by Gemini)`, `(by Claude)`, `(by Codex)`, or `(co-authored with AI)` / `(co-authored with Claude)`—so AI-authored work from any tool or contributor is immediately identifiable in `git log`.
 
 ---
 
