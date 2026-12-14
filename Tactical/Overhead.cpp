@@ -113,6 +113,7 @@
 #include "CampaignStats.h"				// added by Flugente
 #include "Creature Spreading.h"			// added by Flugente forResetCreatureAttackVariables()
 #endif
+#include "TacticalActionHandlers.h"
 #include "connect.h"
 
 #include "Luaglobal.h"
@@ -147,7 +148,6 @@ UINT8   giMAXIMUM_NUMBER_OF_REBELS = CODE_MAXIMUM_NUMBER_OF_REBELS;
 UINT8   giMAXIMUM_NUMBER_OF_CIVS = CODE_MAXIMUM_NUMBER_OF_CIVS;
 
 extern void UpdateFastForwardMode( SOLDIERTYPE* pSoldier, INT8 bAction );
-extern void HandleTBSwapGoggles(void);
 extern INT8 gbCurrentRainIntensity;
 extern BOOLEAN InLightAtNight(INT32 sGridNo, INT8 bLevel);
 
@@ -158,7 +158,6 @@ class SOLDIERTYPE;
 extern void HandleBestSightingPositionInRealtime();
 
 // sevenfm: pick up backpacks when combat is over
-extern void HandleTBPickUpBackpacks( BOOLEAN fAll );
 
 // sevenfm: reduce attachments on guns for captured enemies
 extern void ReduceAttachmentsOnGunForNonPlayerChars(SOLDIERTYPE *pSoldier, OBJECTTYPE * pObj, BOOLEAN fRemove);

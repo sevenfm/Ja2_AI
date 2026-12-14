@@ -90,6 +90,7 @@
 #include "merc entering.h"	// for SetHelicopterDroppoint
 #include "SkillMenu.h"
 #endif
+#include "TacticalActionHandlers.h"
 
 #include "teamturns.h"
 #include "Options Screen.h"
@@ -1679,8 +1680,6 @@ UINT32 UIHandleMOnTerrain( UI_EVENT *pUIEvent )
 }
 
 extern void HandleStealthChangeFromUIKeys();
-extern void HandleTBClimb(void);
-extern void HandleTBJumpThroughWindow(void);
 extern INT32 sMovementMenuMapPos;
 
 UINT32 UIHandleMovementMenu( UI_EVENT *pUIEvent )

@@ -71,6 +71,7 @@
 	#include "Cheats.h"
 	#include "Auto Resolve.h"
 #endif
+#include "TacticalActionHandlers.h"
 
 #include "InterfaceItemImages.h"
 #ifdef JA2UB
@@ -127,8 +128,6 @@ INT32		giMenuAnchorX, giMenuAnchorY;
 // sevenfm
 extern UINT8 gubLastInterruptedGuy;
 extern void SoldierTooltip(SOLDIERTYPE*);
-extern UINT8 FindNextSmartSelectMerc(BOOLEAN fAll);
-extern UINT8 FindNextUnusedMerc(void);
 
 //*ddd
 //#define PROG_BAR_START_Y			2
@@ -7949,11 +7948,6 @@ BOOLEAN CheckCanUnjam(BOOLEAN fAPCheck)
 	return FALSE;
 }
 
-extern BOOLEAN HandleTBCheckTransformItem(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformLaser(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformScope(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformFlashlight(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformStock(BOOLEAN fAPCheck);
 
 BOOLEAN CheckCanTransform(BOOLEAN fAPCheck)
 {
@@ -8000,8 +7994,6 @@ BOOLEAN CheckCanSquadToggleStealth(void)
 	return FALSE;
 }
 
-extern BOOLEAN HandleTBCheckDropBackpacks(BOOLEAN fAll);
-extern BOOLEAN HandleTBCheckPickUpBackpacks(BOOLEAN fAll);
 
 BOOLEAN CheckCanSquadDropBackpacks(void)
 {

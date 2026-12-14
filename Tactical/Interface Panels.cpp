@@ -87,6 +87,7 @@
 	#include "Reinforcement.h"
 	#include "SkillCheck.h"
 #endif
+#include "TacticalActionHandlers.h"
 
 // sevenfm: Visual Leak Detector
 #ifdef _DEBUG
@@ -5560,7 +5561,6 @@ void BtnSkillMenuCallback(GUI_BUTTON *btn, INT32 reason)
 	}
 }
 
-extern void HandleTBSectorMenu(void);
 
 void BtnSectorMenuCallback(GUI_BUTTON *btn, INT32 reason)
 {
@@ -9997,7 +9997,6 @@ BOOLEAN WriteStringOnPanel(EXTENDED_PANEL_STRING expsString, UINT16 uiLine, UINT
 }
 
 // sevenfm:
-extern INT32 InvItemType( UINT16 usItem );
 extern UINT8 GetTemperatureString( FLOAT overheatpercentage, UINT32* apRed, UINT32* apGreen, UINT32* abBlue );
 
 /*extern UINT8 GetActionModeCursor( SOLDIERTYPE *pSoldier );
@@ -12834,51 +12833,12 @@ void InitializeActionPanelData(void)
 extern COVER_DRAW_MODE gubDrawMode;
 extern MINES_DRAW_MODE gubDrawModeMine;
 extern void HandleCleanWeapons(BOOLEAN fEntireTeam);
-extern void HandleTBDropBackpacks(BOOLEAN fAll);
-extern void HandleTBPickUpBackpacks(BOOLEAN fAll);
 extern void BeginAutoBandage();
-extern void HandleTacticalCoverMenu(void);
-extern void HandleTacticalInventoryMenu(void);
 extern BOOLEAN ShouldTheHelpScreenComeUp(UINT8 ubScreenID, BOOLEAN fForceHelpScreenToComeUp);
-extern void HandleTBSwapGoggles(void);
-extern void HandleTBReload(void);
-extern void HandleTBReloadAll(void);
-extern void HandleTacticalMoveItems();
 extern void StackAndSort(BOOLEAN fRestrictToAmmo);
 extern void SeparateItems(void);
-extern void HandleTacticalAmmoCrates(UINT8 magType);
 extern void DisplayMines(const BOOLEAN& forceUpdate);
-extern void HandleTBUnjamGun(void);
-extern void HandleTacticalTransformItem(void);
-extern void HandleTacticalTransformLaser(void);
-extern void HandleTacticalTransformScope(void);
-extern void HandleTacticalTransformFlashlight(void);
-extern void HandleTacticalTransformStock(void);
-extern void HandleTacticalDrinkCanteen(void);
 
-extern BOOLEAN HandleTBCheckSkillsMenu(void);
-extern BOOLEAN HandleTBCheckDropBackpacks(BOOLEAN fAll);
-extern BOOLEAN HandleTBCheckPickUpBackpacks(BOOLEAN fAll);
-extern BOOLEAN HandleTBCheckAutoBandage(void);
-extern BOOLEAN HandleTBCheckWaterDrum(void);
-extern BOOLEAN HandleTBCheckBadWater(void);
-extern BOOLEAN HandleTBCheckCanDisguise(void);
-extern BOOLEAN HandleTBCheckCanLoseDisguise(void);
-extern BOOLEAN HandleTBCheckCanTestDisguise(void);
-extern BOOLEAN HandleTBCheckCanCleanGun(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckCanCleanAllGuns(void);
-extern BOOLEAN HandleTBCheckMilitiaDropGear(void);
-extern BOOLEAN HandleTBCheckMilitiaTakeGear(void);
-extern BOOLEAN HandleTBCheckSwapGoggles(void);
-extern BOOLEAN HandleTBCheckActiveMerc(void);
-extern BOOLEAN HandleTBCheckManageItems(void);
-extern BOOLEAN HandleTBCheckUnjamGun(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformItem(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformLaser(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformScope(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformFlashlight(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckTransformStock(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckDrinkCanteen(BOOLEAN fAPCheck);
 
 void ExecuteTacticalAction(UINT32 action_id)
 {

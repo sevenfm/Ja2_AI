@@ -103,6 +103,7 @@
 #include "Music Control.h"
 #include "Ambient Control.h"
 #endif
+#include "TacticalActionHandlers.h"
 
 #include "ub_config.h"
 #include "../ModularizedTacticalAI/include/Plan.h" // for plan destructor call
@@ -136,20 +137,6 @@ class OBJECTTYPE;
 extern COVER_DRAW_MODE gubDrawMode;
 extern MINES_DRAW_MODE gubDrawModeMine;
 
-extern BOOLEAN HandleTBCheckCanCleanGun(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckDropBackpacks(BOOLEAN fAll);
-extern BOOLEAN HandleTBCheckPickUpBackpacks(BOOLEAN fAll);
-extern BOOLEAN HandleTBCheckAutoBandage(void);
-extern BOOLEAN HandleTBCheckWaterDrum(void);
-extern BOOLEAN HandleTBCheckBadWater(void);
-extern BOOLEAN HandleTBCheckSwapGoggles(void);
-extern BOOLEAN HandleTBCheckActiveMerc(void);
-extern BOOLEAN HandleTBCheckCanCleanAllGuns(void);
-extern BOOLEAN HandleTBCheckManageItems(void);
-extern BOOLEAN HandleTBCheckMilitiaDropGear(void);
-extern BOOLEAN HandleTBCheckMilitiaTakeGear(void);
-extern BOOLEAN HandleTBCheckDrinkCanteen(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckOptionsMenu(void);
 
 // check if Soldier can use the spell skillwise, with fAPCheck = TRUE also check current APs
 BOOLEAN	SOLDIERTYPE::CanUseSkill(INT8 iSkill, BOOLEAN fAPCheck, INT32 sGridNo, INT8 bLevel)
@@ -383,37 +370,12 @@ BOOLEAN	SOLDIERTYPE::CanUseSkill(INT8 iSkill, BOOLEAN fAPCheck, INT32 sGridNo, I
 	return( canuse );
 }
 
-extern void HandleTBClimb(void);
-extern void HandleTBJumpThroughWindow(void);
-extern void HandleTBBreakWindow(void);
-extern void HandleTBStartDrag(void);
-extern void HandleTBStopDrag(void);
-extern void HandleTBStartCower(void);
-extern void HandleTBStopCower(void);
-extern void HandleTBDropBackpack(void);
-extern void HandleTBPickupBackpack(void);
 extern void HandleCleanWeapons(BOOLEAN fEntireTeam);
 extern void SetScopeMode(INT32 usMapPos);
 extern INT32 sTraitsMenuTargetGridNo;
-extern void HandleTBReload(void);
-extern void HandleTBUnjamGun(void);
-extern void HandleTacticalTransformItem(void);
-extern void HandleTacticalTransformLaser(void);
-extern void HandleTacticalTransformFlashlight(void);
-extern void HandleTacticalTransformScope(void);
-extern void HandleTacticalTransformStock(void);
-extern void HandleTBToggleStealthAll(void);
-extern void HandleTBDropBackpacks(BOOLEAN fAll);
-extern void HandleTBPickUpBackpacks(BOOLEAN fAll);
 extern void BeginAutoBandage();
-extern void HandleTBReloadAll(void);
-extern void HandleTBSwapGoggles(void);
-extern void HandleTBSwapGoggles(void);
-extern void HandleTacticalMoveItems();
 extern void StackAndSort(BOOLEAN fRestrictToAmmo);
 extern void SeparateItems(void);
-extern void HandleTacticalAmmoCrates(UINT8 magType);
-extern void HandleTacticalDrinkCanteen(void);
 
 // use a skill. For safety reasons, this calls CanUseSkill again
 BOOLEAN SOLDIERTYPE::UseSkill(UINT8 iSkill, INT32 usMapPos, INT8 bLevel, UINT32 ID)

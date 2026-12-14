@@ -63,6 +63,7 @@
 #include "DisplayCover.h"		// added by Sevenfm
 #include "Vehicles.h"	// anv: for switching from soldier to vehicle
 #endif
+#include "TacticalActionHandlers.h"
 
 
 //forward declarations of common classes to eliminate includes
@@ -132,41 +133,8 @@ void HandleRTLocateSoldier( void );
 
 extern void SetScopeMode( INT32 usMapPos );
 
-extern void HandleTacticalReload( void );
-extern void HandleTacticalTransformItem(void);
-extern void HandleTBSelectAllMercs( void );
 
 extern void HandleStealthChangeFromUIKeys( );
-extern void HandleTBReloadAll( void );
-extern void HandleTBToggleSneak( void );
-extern void HandleTBSoldierRun( void );
-extern void HandleTBPickUpBackpacks( BOOLEAN fAll );
-extern void HandleTBDropBackpacks(BOOLEAN fAll);
-extern void HandleTBLocatePrevMerc( void );
-extern void HandleTBLocateNextMerc( void );
-extern void HandleTBLevelDown(void);
-extern void HandleTBLevelUp(void);
-extern void HandleTBSwapGoggles( void );
-extern void HandleTBSwapSidearm( void );
-extern void HandleTBSwapKnife( void );
-extern void HandleTBSwapGunsling( void );
-extern void HandleTBSwapHands( void );
-extern void HandleTBChangeLevel( void );
-extern void HandleTBCycleThroughKnownEnemies( void );
-extern void HandleTBGotoHigherStance( void );
-extern void HandleTBCycleThroughVisibleEnemies( void );
-extern void HandleTBCycleThroughKnownEnemiesBackward( void );
-extern void HandleTBGotoLowerStance( void );
-extern void HandleTBCycleThroughVisibleEnemiesBackward( void );
-extern void HandleTBLocateSoldier( void );
-extern void HandleTBToggleFormation( void );
-extern void HandleTBToggleTrapNetworkView( void );
-extern void HandleTBShowMines( void );
-extern void HandleTBToggleStealthAll( void );
-extern void HandleTBShowLOS( void );
-extern void HandleTBShowCover( void );
-extern void HandleTBReload( void );
-extern void HandleTBToggleStealth( void );
 
 void	GetRTMouseButtonInput( UINT32 *puiNewEvent )
 {

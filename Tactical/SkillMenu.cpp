@@ -32,13 +32,13 @@ extern INT8 bSelectedInfoChar;
 #include "ArtillerySAM.h"
 #include "strategicmap.h"
 #include "GameSettings.h"
+#include "TacticalActionHandlers.h"
 //#include "renderworld.h"
 
 // sevenfm: need this for correct calculation of traits menu position
 extern INT16 gsInterfaceLevel;
 // for calling help screen
 extern BOOLEAN ShouldTheHelpScreenComeUp(UINT8 ubScreenID, BOOLEAN fForceHelpScreenToComeUp);
-extern void HandleTBOptionsMenu(void);
 
 UINT16 usTraitMenuPosX = 0;
 UINT16 usTraitMenuPosY = 0;
@@ -1401,9 +1401,6 @@ DragSelection::FunctionsGridNo(INT32 aVal)
 
 /////////////////////////////// Covert Selection ////////////////////////////////////////////
 
-extern BOOLEAN HandleTBCheckCanDisguise(void);
-extern BOOLEAN HandleTBCheckCanLoseDisguise(void);
-extern BOOLEAN HandleTBCheckCanTestDisguise(void);
 
 void CovertSelection::Setup(UINT32 aVal)
 {
@@ -1474,9 +1471,6 @@ void CovertSelection::Functions(UINT32 aVal)
 
 /////////////////////////////// Driver Selection ////////////////////////////////////////////
 
-extern BOOLEAN HandleTBCheckCanDisguise(void);
-extern BOOLEAN HandleTBCheckCanLoseDisguise(void);
-extern BOOLEAN HandleTBCheckCanTestDisguise(void);
 
 void DriverSelection::Setup(UINT32 aVal)
 {
@@ -1547,9 +1541,6 @@ void DriverSelection::Functions(UINT32 aVal)
 
 /////////////////////////////// Officer Selection ////////////////////////////////////////////
 
-extern BOOLEAN HandleTBCheckCanDisguise(void);
-extern BOOLEAN HandleTBCheckCanLoseDisguise(void);
-extern BOOLEAN HandleTBCheckCanTestDisguise(void);
 
 void OfficerSelection::Setup(UINT32 aVal)
 {

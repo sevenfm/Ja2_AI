@@ -103,6 +103,7 @@
 #include "Music Control.h"
 #include "Ambient Control.h"
 #endif
+#include "TacticalActionHandlers.h"
 
 #include "ub_config.h"
 #include "../ModularizedTacticalAI/include/Plan.h" // for plan destructor call
@@ -18318,7 +18319,6 @@ void BeginSoldierClimbWallUp( SOLDIERTYPE *pSoldier )
 }*/
 
 // sevenfm
-extern BOOLEAN HandleTBCheckOptionsMenu(void);
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // SANDRO - added following functions
