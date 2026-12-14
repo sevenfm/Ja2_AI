@@ -2390,16 +2390,17 @@ static int l_SetMercProfiles(lua_State *L)
 		if (z <= 3)
 			pProfile->bSectorZ = z;
 
-		if (usEyesX != -1)
+		// Gemini: compare unsigned locals against (UINT16)-1 / (UINT8)-1 so omitted Lua keys do not overwrite profile data
+		if (usEyesX != (UINT16)-1)
 			pProfile->usEyesX = usEyesX;
 
-		if (usEyesY != -1)
+		if (usEyesY != (UINT16)-1)
 			pProfile->usEyesY = usEyesY;
 
-		if (usMouthX != -1)
+		if (usMouthX != (UINT16)-1)
 			pProfile->usMouthX = usMouthX;
 
-		if (usMouthY != -1)
+		if (usMouthY != (UINT16)-1)
 			pProfile->usMouthY = usMouthY;
 
 		if (uiEyeDelay != -1)
@@ -2417,7 +2418,7 @@ static int l_SetMercProfiles(lua_State *L)
 		if (sSalary != -1)
 			pProfile->sSalary = sSalary;
 
-		if (ubBodyType != -1)
+		if (ubBodyType != (UINT8)-1)
 			pProfile->ubBodyType = ubBodyType;
 	}
 

@@ -851,7 +851,8 @@ UINT8 GetHeadMinerIndexForMine( INT8 bMineIndex )
 
 void IssueHeadMinerQuote( INT8 bMineIndex, UINT8 ubQuoteType )
 {
-	UINT8 ubHeadMinerIndex = 0;
+	// Gemini: use INT8 to match GetHeadMinerIndexForMine() so == -1 check is reachable
+	INT8 ubHeadMinerIndex = 0;
 	UINT16 usHeadMinerProfileId = 0;
 	INT8 bQuoteNum = 0;
 	UINT8 ubFaceIndex = 0;
@@ -864,7 +865,7 @@ void IssueHeadMinerQuote( INT8 bMineIndex, UINT8 ubQuoteType )
 	Assert( CheckFact( FACT_MINERS_PLACED, 0 ) );
 
 	ubHeadMinerIndex = GetHeadMinerIndexForMine( bMineIndex );
-	if (ubHeadMinerIndex == -1)
+	if ( ubHeadMinerIndex == -1 )
 		return;
 	usHeadMinerProfileId = gHeadMinerData[ ubHeadMinerIndex ].usProfileId;
 

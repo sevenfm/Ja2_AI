@@ -539,7 +539,8 @@ void EndTurnEvents( void )
 	}
 	__except( EXCEPTION_EXECUTE_HANDLER )
 	{
-		DebugAI(String("EXCEPTION in DecaySmokeEffects! Code: 0x%08x", GetExceptionCode()));
+		// Gemini: match format specifier to DWORD (unsigned long) GetExceptionCode()
+		DebugAI(String("EXCEPTION in DecaySmokeEffects! Code: 0x%08lx", GetExceptionCode()));
 	}
 	DebugAI(String("EndTurnEvents: DecaySmokeEffects done"));
 

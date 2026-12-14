@@ -4500,7 +4500,8 @@ void BeginSkiItemPointer( UINT8 ubSource, INT16 bSlotNum, BOOLEAN fOfferToDealer
 			gpItemPointer = &gMoveingItem.ItemObject;
 
 			//if there is an owner of the item
-			if( gMoveingItem.ubIdOfMercWhoOwnsTheItem != -1 )
+			// Gemini: compare UINT8 owner against NO_PROFILE (matching other sites) instead of always-true != -1
+			if( gMoveingItem.ubIdOfMercWhoOwnsTheItem != NO_PROFILE )
 			{
 				gpItemPointerSoldier = FindSoldierByProfileID( gMoveingItem.ubIdOfMercWhoOwnsTheItem, TRUE );
 				//make sure the soldier is not null
@@ -4547,7 +4548,8 @@ void BeginSkiItemPointer( UINT8 ubSource, INT16 bSlotNum, BOOLEAN fOfferToDealer
 			gpItemPointer = &gMoveingItem.ItemObject;
 
 			//if there is an owner of the item
-			if( gMoveingItem.ubIdOfMercWhoOwnsTheItem != -1 )
+			// Gemini: compare UINT8 owner against NO_PROFILE (matching other sites) instead of always-true != -1
+			if( gMoveingItem.ubIdOfMercWhoOwnsTheItem != NO_PROFILE )
 			{
 				gpItemPointerSoldier = FindSoldierByProfileID( gMoveingItem.ubIdOfMercWhoOwnsTheItem, TRUE );
 				//make sure the soldier is not null
