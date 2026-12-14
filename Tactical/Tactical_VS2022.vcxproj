@@ -299,6 +299,7 @@
     <ClCompile Include="XML_Taunts.cpp" />
     <ClCompile Include="XML_TonyInventory.cpp" />
     <ClCompile Include="XML_Vehicles.cpp" />
+    <ClCompile Include="XML_Weapons.cpp" />
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLoot.cpp" />
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootScanner.cpp" />
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootLua.cpp" />

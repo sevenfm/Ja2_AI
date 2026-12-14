@@ -749,6 +749,9 @@
     <ClCompile Include="XML_Vehicles.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="XML_Weapons.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Ja25_Tactical.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
