@@ -85,6 +85,7 @@
     <ClInclude Include="Merc Hiring.h" />
     <ClInclude Include="Militia Control.h" />
     <ClInclude Include="Morale.h" />
+    <ClInclude Include="NCTH.h" />
     <ClInclude Include="OCTH.h" />
     <ClInclude Include="opplist.h" />
     <ClInclude Include="Overhead Types.h" />
@@ -198,6 +199,7 @@
     <ClCompile Include="Merc Hiring.cpp" />
     <ClCompile Include="Militia Control.cpp" />
     <ClCompile Include="Morale.cpp" />
+    <ClCompile Include="NCTH.cpp" />
     <ClCompile Include="OCTH.cpp" />
     <ClCompile Include="opplist.cpp" />
     <ClCompile Include="Overhead.cpp" />

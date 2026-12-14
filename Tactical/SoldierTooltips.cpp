@@ -39,16 +39,7 @@ class OBJECTTYPE;
 class SOLDIERTYPE;
 
 #include "OCTH.h"
-
-// NCTH tooltip
-
-extern BOOLEAN gfNCTHCantSeeTarget;
-extern BOOLEAN gfNCTHSightBlocked;
-extern BOOLEAN gfNCTHAssistedShot;
-extern INT32 giNCTHSightRange;
-extern INT32 giNCTHEffSightRange;
-extern INT16 gsNCTHDistVis;
-extern INT16 gsNCTHDistVisNoScope;
+#include "NCTH.h"
 
 
 #define TOOLTIP_TEXT_SIZE 4096

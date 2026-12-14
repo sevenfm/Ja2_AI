@@ -38,6 +38,8 @@
 #include "english.h"
 #endif
 
+#include "NCTH.h"
+
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
@@ -737,8 +739,6 @@ void CalculateCoverFromSoldier( SOLDIERTYPE* pFromSoldier, const INT32& sTargetG
 		pFromSoldier->pathing.bLevel = bMyRealLevel;
 	}
 }
-
-extern BOOLEAN gfLogCTH;
 
 void DisplayRangeToTarget( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo )
 {
