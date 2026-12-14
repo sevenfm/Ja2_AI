@@ -51,6 +51,12 @@
 #include <vfs/Core/vfs.h>
 BOOLEAN gfWasInMeanwhile = FALSE;
 
+// Gemini: compile-time tactical temp file ABI guards (update only with explicit temp-file migration)
+static_assert( sizeof( ROTTING_CORPSE_DEFINITION ) == 184, "ROTTING_CORPSE_DEFINITION ABI changed - adjust ubFiller or breaks corpse temp files" );
+static_assert( sizeof( DOOR_STATUS ) == 8, "DOOR_STATUS ABI changed - breaks door temp files" );
+static_assert( sizeof( SMOKEEFFECT ) == 28, "SMOKEEFFECT ABI changed - breaks smoke temp files" );
+static_assert( sizeof( LIGHTEFFECT ) == 28, "LIGHTEFFECT ABI changed - breaks light temp files" );
+
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;

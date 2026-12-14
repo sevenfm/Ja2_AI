@@ -502,6 +502,20 @@ typedef struct
 
 } GENERAL_SAVE_INFO;
 
+// Gemini: compile-time savegame ABI guards (update only with explicit savegame migration)
+static_assert( sizeof( GAME_OPTIONS ) == 515, "GAME_OPTIONS ABI changed - adjust ubFiller or bump savegame version" );
+static_assert( sizeof( MEANWHILE_DEFINITION ) == 8, "MEANWHILE_DEFINITION ABI changed - breaks savegames" );
+static_assert( sizeof( KEY_ON_RING ) == 2, "KEY_ON_RING ABI changed - breaks savegames" );
+static_assert( sizeof( STRATEGIC_STATUS ) == 16124, "STRATEGIC_STATUS ABI changed - breaks savegames" );
+static_assert( sizeof( MINE_STATUS_TYPE ) == 52, "MINE_STATUS_TYPE ABI changed - breaks savegames" );
+#if !defined(JA2UB)
+static_assert( sizeof( GAME_SETTINGS ) == 116, "GAME_SETTINGS ABI changed - breaks Ja2.set / savegames" );
+static_assert( sizeof( GENERAL_SAVE_INFO ) == 2252, "GENERAL_SAVE_INFO ABI changed - adjust ubFiller or bump savegame version" );
+#endif
+#if !defined(CRIPPLED_VERSION)
+static_assert( sizeof( SAVED_GAME_HEADER ) == 1324, "SAVED_GAME_HEADER ABI changed - adjust ubFiller or bump savegame version" );
+#endif
+
 
 
 UINT32 guiCurrentSaveGameVersion = SAVE_GAME_VERSION;
