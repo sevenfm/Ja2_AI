@@ -27,6 +27,7 @@
     <ClInclude Include="ai.h" />
     <ClInclude Include="AIInternals.h" />
     <ClInclude Include="AIList.h" />
+    <ClInclude Include="DecideActionBase.h" />
     <ClInclude Include="NPC.h" />
     <ClInclude Include="QuestDebug.h" />
   </ItemGroup>
@@ -39,6 +40,7 @@
     <ClCompile Include="CivilianDecideAction.cpp" />
     <ClCompile Include="CreatureDecideAction.cpp" />
     <ClCompile Include="DecideAction.cpp" />
+    <ClCompile Include="DecideActionBase.cpp" />
     <ClCompile Include="DecideActionUtils.cpp" />
     <ClCompile Include="FindLocations.cpp" />
     <ClCompile Include="Knowledge.cpp" />

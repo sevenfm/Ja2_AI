@@ -27,6 +27,9 @@
     <ClInclude Include="ai.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="DecideActionBase.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ZombieDecideAction.cpp">
@@ -81,6 +84,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="CivilianDecideAction.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="DecideActionBase.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="AIList.cpp">
