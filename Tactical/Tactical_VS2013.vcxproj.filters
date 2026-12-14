@@ -531,7 +531,7 @@
     <ClCompile Include="SoldierDamage.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SoldierInventory.cpp">
+    <ClCompile Include="Merc Profile Gear.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Soldier Create.cpp">
