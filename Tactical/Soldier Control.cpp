@@ -1746,30 +1746,12 @@ void CheckForFreeupFromHit( SOLDIERTYPE *pSoldier, UINT32 uiOldAnimFlags, UINT32
 }
 
 
-// THIS IS CALLED FROM AN EVENT ( S_CHANGESTATE )!
-BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStartingAniCode, BOOLEAN fForce )
+// Gemini: extracted grenade pin/throw init sound playback from EVENT_InitNewSoldierAnim
+static void PlayGrenadeThrowInitSounds( SOLDIERTYPE *pSoldier, UINT16 usNewState )
 {
-	DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"EVENT_InitNewSoldierAnim");
-	INT32  usNewGridNo = 0;
-	INT16		sAPCost = 0;
-	INT32		sBPCost = 0;
-	UINT32	uiOldAnimFlags;
-	UINT32  uiNewAnimFlags;
-	UINT16	usSubState;
-	UINT16	usItem;
-	BOOLEAN	fTryingToRestart = FALSE;
-
-	CHECKF( usNewState < NUMANIMATIONSTATES );
-	//DebugAI(AI_MSG_INFO, this, String("EVENT_InitNewSoldierAnim usNewState %d %s usStartingAniCode %d fForce %d", usNewState, gAnimControl[usNewState].zAnimStr, usStartingAniCode, fForce));
-	//DebugAI(AI_MSG_INFO, this, String("current height %d new height %d", gAnimControl[this->usAnimState].ubEndHeight, gAnimControl[usNewState].ubEndHeight));
-
-	///////////////////////////////////////////////////////////////////////
-	//			DO SOME CHECKS ON OUR NEW ANIMATION!
-	/////////////////////////////////////////////////////////////////////
-
 	if (usNewState == THROW_GRENADE_STANCE || usNewState == LOB_GRENADE_STANCE || usNewState == THROW_ITEM || usNewState == THROW_ITEM_CROUCHED)
 	{
-		UINT16 usItem = this->usGrenadeItem;
+		UINT16 usItem = pSoldier->usGrenadeItem;
 		UINT8 ubVolume = Weapon[usItem].ubAttackVolume;
 
 		// play grenade pin sound
@@ -1780,7 +1762,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 			BOOLEAN fDelay = FALSE;
 
-			if (usNewState == THROW_GRENADE_STANCE && gAnimControl[this->usAnimState].ubEndHeight == ANIM_STAND && this->ubBodyType < REGFEMALE)
+			if (usNewState == THROW_GRENADE_STANCE && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND && pSoldier->ubBodyType < REGFEMALE)
 			{
 				fDelay = TRUE;
 			}
@@ -1788,7 +1770,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 			// check if custom sound is set in Weapons.xml
 			if (Weapon[usItem].sSound)
 			{
-				PlayJA2Sample(Weapon[Item[usItem].ubClassIndex].sSound, RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
+				PlayJA2Sample(Weapon[Item[usItem].ubClassIndex].sSound, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
 			}
 			else
 			{
@@ -1841,12 +1823,12 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 				if (strlen(zFilename) > 0 && FileExists(zFilename))
 				{
-					PlayJA2SampleFromFile(zFilename, RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
+					PlayJA2SampleFromFile(zFilename, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
 				}
 			}
 		}
 
-		usItem = this->usGrenadeItem2;
+		usItem = pSoldier->usGrenadeItem2;
 		ubVolume = Weapon[usItem].ubAttackVolume;
 
 		// play grenade pin sound
@@ -1857,7 +1839,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 			BOOLEAN fDelay = FALSE;
 
-			if (usNewState == THROW_GRENADE_STANCE && gAnimControl[this->usAnimState].ubEndHeight == ANIM_STAND && this->ubBodyType < REGFEMALE)
+			if (usNewState == THROW_GRENADE_STANCE && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND && pSoldier->ubBodyType < REGFEMALE)
 			{
 				fDelay = TRUE;
 			}
@@ -1865,7 +1847,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 			// check if custom sound is set in Weapons.xml
 			if (Weapon[usItem].sSound)
 			{
-				PlayJA2Sample(Weapon[Item[usItem].ubClassIndex].sSound, RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
+				PlayJA2Sample(Weapon[Item[usItem].ubClassIndex].sSound, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
 			}
 			else
 			{
@@ -1907,11 +1889,949 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 				if (strlen(zFilename) > 0 && FileExists(zFilename))
 				{
-					PlayJA2SampleFromFile(zFilename, RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
+					PlayJA2SampleFromFile(zFilename, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
 				}
 			}
 		}
 	}
+}
+
+// Gemini: extracted pending-direction redirect checks from EVENT_InitNewSoldierAnim
+static BOOLEAN HandlePendingDirectionAnimRedirect( SOLDIERTYPE *pSoldier, UINT16 usNewState )
+{
+	if ( usNewState == ADJACENT_GET_ITEM )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			EVENT_InternalSetSoldierDesiredDirection( pSoldier, pSoldier->ubPendingDirection, FALSE, pSoldier->usAnimState );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = ADJACENT_GET_ITEM;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+
+	if ( usNewState == ADJACENT_GET_ITEM_CROUCHED )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			EVENT_InternalSetSoldierDesiredDirection( pSoldier, pSoldier->ubPendingDirection, FALSE, pSoldier->usAnimState );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = ADJACENT_GET_ITEM_CROUCHED;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+
+	if ( usNewState == CLIMBUPROOF )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = CLIMBUPROOF;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+
+	if ( usNewState == CLIMBDOWNROOF )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = CLIMBDOWNROOF;
+			pSoldier->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+	
+	if ( usNewState == JUMPUPWALL )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = JUMPUPWALL;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+
+	if ( usNewState == JUMPDOWNWALL )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = JUMPDOWNWALL;
+			pSoldier->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+
+	if ( usNewState == START_AID_PRN )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = START_AID_PRN;
+			pSoldier->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_ON;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->ubPendingStanceChange = ANIM_PRONE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+	return( FALSE );
+}
+
+// Gemini: extracted weapon-raise/cower/swat/hurt-walk state remapping from EVENT_InitNewSoldierAnim
+static void RemapPreBodyTypeAnimState( SOLDIERTYPE *pSoldier, UINT16 usItem, UINT16 *pusNewState )
+{
+	UINT16 usNewState = *pusNewState;
+
+	if (!pSoldier->MercInWater())
+	{
+		// Don't do some of this if we are a monster!
+		// ATE: LOWER AIMATION IS GOOD, RAISE ONE HOWEVER MAY CAUSE PROBLEMS FOR AI....
+		if ( !(pSoldier->flags.uiStatusFlags & SOLDIER_MONSTER ) && pSoldier->ubBodyType != ROBOTNOWEAPON && pSoldier->bTeam == gbPlayerNum )
+		{
+			// If this animation is a raise_weapon animation
+			if ( ( gAnimControl[ usNewState ].uiFlags & ANIM_RAISE_WEAPON ) && !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_RAISE_WEAPON | ANIM_NOCHANGE_WEAPON ) ) )
+			{
+				// We are told that we need to rasie weapon
+				// Do so only if
+				// 1) We have a rifle in hand...
+				//usItem = this->inv[ HANDPOS ].usItem;
+
+				if ( pSoldier->inv[ HANDPOS ].exists() == true && (Item[ usItem ].twohanded ) && !Item[usItem].rocketlauncher )
+				{
+					// Switch on height!
+					switch( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
+					{
+					case ANIM_STAND:
+
+						// 2) OK, all's fine... lower weapon first....
+						pSoldier->usPendingAnimation = usNewState;
+						// Set new state to be animation to move to new stance
+						usNewState = RAISE_RIFLE;
+					}
+				}
+			}
+
+			// If this animation is a lower_weapon animation
+			if ( ( gAnimControl[ usNewState ].uiFlags & ANIM_LOWER_WEAPON ) && !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_LOWER_WEAPON | ANIM_NOCHANGE_WEAPON ) ) )
+			{
+				// We are told that we need to rasie weapon
+				// Do so only if
+				// 1) We have a rifle in hand...
+				//usItem = this->inv[ HANDPOS ].usItem;
+
+				if ( pSoldier->inv[ HANDPOS ].exists() == true && (Item[ usItem ].twohanded ) && !Item[usItem].rocketlauncher )
+				{
+					// Switch on height!
+					switch( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
+					{
+					case ANIM_STAND:
+
+						// 2) OK, all's fine... lower weapon first....
+						pSoldier->usPendingAnimation = usNewState;
+						// Set new state to be animation to move to new stance
+						usNewState = LOWER_RIFLE;
+					}
+				}
+			}
+		}
+	}
+
+	// Are we cowering and are trying to move, getup first...
+	//if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && this->usAnimState == COWERING && gAnimControl[ usNewState ].ubEndHeight == ANIM_STAND )
+	if ( pSoldier->usAnimState == COWERING )
+	{
+		if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_STAND )
+		{
+			pSoldier->usPendingAnimation = usNewState;
+			pSoldier->ubDesiredHeight = ANIM_STAND;
+			usNewState = END_COWER;
+		}
+		else if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_CROUCH )
+		{
+			pSoldier->usPendingAnimation = usNewState;
+			pSoldier->ubDesiredHeight = ANIM_CROUCH;
+			usNewState = END_COWER_CROUCHED;
+		}
+	}
+	else if( pSoldier->usAnimState == COWERING_PRONE )
+	{
+		if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_PRONE )
+		{
+			pSoldier->usPendingAnimation = usNewState;
+			pSoldier->ubDesiredHeight = ANIM_PRONE;
+			usNewState = END_COWER_PRONE;
+		}
+	}
+
+	// If we want to start swatting, put a pending animation
+	if( pSoldier->usAnimState != START_SWAT && usNewState == SWATTING )
+	{
+		// Set new state to be animation to move to new stance
+		usNewState = START_SWAT;
+	}
+
+	if( pSoldier->usAnimState == SWATTING && usNewState == CROUCHING )
+	{
+		// Set new state to be animation to move to new stance
+		usNewState = END_SWAT;
+	}
+	///***ddd{
+	if( (pSoldier->usAnimState == SWATTING_WK || pSoldier->usAnimState == SWAT_BACKWARDS 
+		|| pSoldier->usAnimState == SWAT_BACKWARDS_NOTHING || pSoldier->usAnimState == SWAT_BACKWARDS_WK)
+		&& usNewState == CROUCHING )
+	{
+		// Set new state to be animation to move to new stance
+		usNewState = END_SWAT;
+	}
+	///***ddd}
+
+	if( pSoldier->usAnimState == WALKING && usNewState == STANDING && pSoldier->stats.bLife < INJURED_CHANGE_THREASHOLD && pSoldier->ubBodyType <= REGFEMALE && !pSoldier->MercInWater( ) )
+	{
+		// Set new state to be animation to move to new stance
+		usNewState = END_HURT_WALKING;
+	}
+
+	*pusNewState = usNewState;
+}
+
+// Gemini: extracted big-merc/reverse/breath-collapse/water/raised-walk remapping from EVENT_InitNewSoldierAnim
+static BOOLEAN RemapPostBodyTypeAnimState( SOLDIERTYPE *pSoldier, UINT16 usItem, UINT16 *pusNewState )
+{
+	UINT16 usNewState = *pusNewState;
+
+	if ( pSoldier->ubBodyType == BIGMALE )
+	{
+		// SANDRO - we are changing crouching animation here to the old vanilla one, don't do that if alt animations are used
+		if ( !DecideAltAnimForBigMerc( pSoldier ) )
+		{
+			if ( usNewState == KNEEL_DOWN && pSoldier->usAnimState != BIGMERC_CROUCH_TRANS_INTO )
+			{
+				//UINT16 usItem;
+
+				// Do we have a rifle?
+				//usItem = this->inv[ HANDPOS ].usItem;
+
+				if ( pSoldier->inv[ HANDPOS ].exists() == true )
+				{
+					if ( Item[ usItem ].usItemClass == IC_GUN && !Item[usItem].rocketlauncher )
+					{
+						//						if ( (Item[ usItem ].fFlags & ITEM_TWO_HANDED) )
+						if ( (Item[ usItem ].twohanded ) )
+						{
+							usNewState = BIGMERC_CROUCH_TRANS_INTO;
+						}
+					}
+				}
+			}
+
+			if ( usNewState == KNEEL_UP && pSoldier->usAnimState != BIGMERC_CROUCH_TRANS_OUTOF )
+			{
+				//UINT16 usItem;
+
+				// Do we have a rifle?
+				//usItem = this->inv[ HANDPOS ].usItem;
+
+				if ( pSoldier->inv[ HANDPOS ].exists() == true )
+				{
+					if ( Item[ usItem ].usItemClass == IC_GUN && !Item[usItem].rocketlauncher )
+					{
+						//						if ( (Item[ usItem ].fFlags & ITEM_TWO_HANDED) )
+						if ( (Item[ usItem ].twohanded ) )
+						{
+							usNewState = BIGMERC_CROUCH_TRANS_OUTOF;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// OK, if we have reverse set, do the side step!
+	if ( pSoldier->bReverse )
+	{
+		if ( usNewState == WALKING || usNewState == RUNNING || usNewState == SWATTING
+			//*** ddd
+			|| usNewState == SWATTING_WK)
+		{
+			// CHECK FOR SIDEWAYS!
+			//if ( this->ubDirection == gPurpendicularDirection[ this->ubDirection ][ this->pathing.usPathingData[ this->pathing.usPathIndex ] ] )
+			if (!(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && pSoldier->ubDirection == gPurpendicularDirection[pSoldier->ubDirection][pSoldier->pathing.usPathingData[pSoldier->pathing.usPathIndex]])
+			{
+				// We are perpendicular!
+				// SANDRO - wait wait wait!!! We need to determine if gonna sidestep with weapon raised
+				if (( (gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FIREREADY ) ||
+					(gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FIRE ) ) && gGameExternalOptions.fAllowWalkingWithWeaponRaised )
+				{
+					if ( pSoldier->inv[ HANDPOS ].exists() && 
+						(Item[usItem].usItemClass == IC_GUN || Item[usItem].usItemClass == IC_LAUNCHER && Item[usItem].grenadelauncher) &&
+						!Item[usItem].rocketlauncher)
+					{
+						if ( pSoldier->IsValidSecondHandShot() )
+						{
+							usNewState = SIDE_STEP_DUAL_RDY;
+						}
+						else if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_ALT_WEAPON_HOLDING )
+						{
+							usNewState = SIDE_STEP_ALTERNATIVE_RDY;
+						}
+						else   
+						{
+							usNewState = SIDE_STEP_WEAPON_RDY;	
+						}
+					}
+				}
+				else
+				{
+					usNewState = SIDE_STEP;
+				}
+			}
+			else
+			{
+				if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH )
+				{	
+					if( pSoldier->inv[ HANDPOS ].exists() == true && Item[ usItem ].usItemClass == IC_GUN && Item[ usItem ].twohanded && !Item[usItem].rocketlauncher)   
+						usNewState = SWAT_BACKWARDS;
+					else
+						usNewState = SWAT_BACKWARDS_NOTHING;
+                        // move backward crouching, with a knife
+					if( pSoldier->inv[ HANDPOS ].exists() == true && 
+						//(this->ubBodyType == BIGMALE || this->ubBodyType == REGFEMALE )&&
+						(Item[ usItem ].usItemClass == IC_BLADE || Item[ usItem ].usItemClass == IC_THROWING_KNIFE)   )
+						usNewState = SWAT_BACKWARDS_WK;
+																	
+				}
+				else
+				{
+					// Here, change to  opposite direction
+					usNewState = WALK_BACKWARDS;
+				}
+			}
+		}
+		//***08.12.2008*** added roll animation ;) ddd			
+		else if( usNewState == CRAWLING 
+			&& pSoldier->ubDirection == 
+			gPurpendicularDirection[ pSoldier->ubDirection ][ pSoldier->pathing.usPathingData
+			[ pSoldier->pathing.usPathIndex  ] ])
+		{
+			if( QuickestDirection( pSoldier->ubDirection, pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex] ) > 0 )
+				usNewState = ROLL_PRONE_R;
+			else if( QuickestDirection( pSoldier->ubDirection, pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ) < 0 )
+				usNewState = ROLL_PRONE_L;
+
+			if( usNewState != CRAWLING )
+			{
+				if( pSoldier->ubDirection % 2 == 0 )
+					gAnimControl[usNewState].dMovementChange = (FLOAT)0.8;
+				else
+					gAnimControl[usNewState].dMovementChange = (FLOAT)1.1;
+			}
+		}///
+
+	}
+
+	// ATE: Patch hole for breath collapse for roofs, fences
+	if ( usNewState == JUMPUPWALL || usNewState == JUMPDOWNWALL || usNewState == CLIMBUPROOF || usNewState == CLIMBDOWNROOF || usNewState == HOPFENCE || usNewState == JUMPWINDOWS)
+	{
+		// Check for breath collapse if a given animation like
+		if ( pSoldier->CheckForBreathCollapse( ) || pSoldier->bCollapsed )
+		{
+			// UNset UI
+			UnSetUIBusy( pSoldier->ubID );
+
+			SoldierCollapse( pSoldier );
+
+			pSoldier->bBreathCollapsed = FALSE;
+
+			return( FALSE );
+
+		}
+	}
+
+	// If we are in water.....and trying to run, change to run
+	if ( pSoldier->MercInWater() )
+	{
+		// Check animation
+		// Change to walking
+		if ( usNewState == RUNNING )
+		{
+			usNewState = WALKING;
+		}
+	}
+	// SANDRO - check if we are gonna move with weapon raised
+	else if (( (gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FIREREADY ) ||
+			(gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FIRE ) ) && ( usNewState == WALKING ) && gGameExternalOptions.fAllowWalkingWithWeaponRaised )
+	{
+		if ( pSoldier->inv[ HANDPOS ].exists() && 
+			(Item[usItem].usItemClass == IC_GUN || Item[usItem].usItemClass == IC_LAUNCHER && Item[usItem].grenadelauncher) &&
+			!Item[usItem].rocketlauncher)
+		{
+			if ( pSoldier->IsValidSecondHandShot() )
+			{
+				usNewState = WALKING_DUAL_RDY;
+			}
+			else if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_ALT_WEAPON_HOLDING )
+			{
+				usNewState = WALKING_ALTERNATIVE_RDY;	
+			}
+			else
+			{
+				usNewState = WALKING_WEAPON_RDY;	
+			}
+		}
+	}
+
+	*pusNewState = usNewState;
+	return( TRUE );
+}
+
+// Gemini: extracted movement-start grid/service/vehicle-sound handling from EVENT_InitNewSoldierAnim
+static BOOLEAN HandleMoveAnimStart( SOLDIERTYPE *pSoldier, UINT16 usNewState, BOOLEAN fForce )
+{
+	if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_MOVING ) || ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && fForce ) )
+	{
+		BOOLEAN fKeepMoving;
+
+		if (usNewState == CRAWLING && pSoldier->usDontUpdateNewGridNoOnMoveAnimChange == LOCKED_NO_NEWGRIDNO)
+		{
+			// Turn off lock once we are crawling once...
+			pSoldier->usDontUpdateNewGridNoOnMoveAnimChange = 1;
+		}
+
+		// ATE: Additional check here if we have just been told to update animation ONLY, not goto gridno stuff...
+		if (!pSoldier->usDontUpdateNewGridNoOnMoveAnimChange && pSoldier->usAnimState != PRONE_UP)
+		{
+			if ( usNewState != SWATTING  )
+			{
+				DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Handling New gridNo for %d: Old %s, New %s", pSoldier->ubID, gAnimControl[ pSoldier->usAnimState ].zAnimStr , gAnimControl[ usNewState ].zAnimStr)  );
+
+				if ( !( gAnimControl[ usNewState ].uiFlags & ANIM_SPECIALMOVE ) )
+				{
+					// Handle goto new tile...
+					if ( HandleGotoNewGridNo( pSoldier, &fKeepMoving, TRUE, usNewState ) )
+					{
+						DebugAI(String("EVENT_InitNewSoldierAnim: HandleGotoNewGridNo returned fKeepMoving=%d", fKeepMoving));
+						if ( !fKeepMoving )
+						{
+							return( FALSE );
+						}
+
+						// Make sure desy = zeroed out...
+						// this->flags.fPastXDest = this->flags.fPastYDest = FALSE;
+					}
+					else
+					{
+						if ( pSoldier->bBreathCollapsed )
+						{
+							// UNset UI
+							UnSetUIBusy( pSoldier->ubID );
+
+							SoldierCollapse( pSoldier );
+
+							pSoldier->bBreathCollapsed = FALSE;
+						}
+						return( FALSE );
+					}
+				}
+				else
+				{
+					// Change desired direction
+					// Just change direction
+					pSoldier->EVENT_InternalSetSoldierDestination( (UINT8) pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], FALSE, pSoldier->usAnimState );
+				}
+
+				//check for services
+				pSoldier->ReceivingSoldierCancelServices( );
+				pSoldier->GivingSoldierCancelServices( );
+
+
+				// Check if we are a vehicle, and start playing noise sound....
+				if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
+				{
+					HandleVehicleMovementSound( pSoldier, TRUE );
+				}
+			}
+		}
+	}
+	else
+	{
+		// Check for stopping movement noise...
+		if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
+		{
+			HandleVehicleMovementSound( pSoldier, FALSE );
+
+			// If a vehicle, set hewight to 0
+			pSoldier->SetSoldierHeight( (FLOAT)( 0 ) );
+		}
+
+	}
+
+	// Reset to false always.....
+	// ( Unless locked )
+	if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING )
+	{
+		// 0verhaul:  **** Special hack!!!!
+		//   If a merc begins to go prone while moving, the LOCKED_NO_NEWGRIDNO is set.  If the merc never finishes
+		// going prone, either due to interrupting the stance change with a different stance change, or other possible
+		// factors such as maybe getting shot (this is realtime so an enemy could see him), it stays on locked.  Once
+		// it stays on locked, the soldier will be unable to navigate around obstacles but will simply stay put
+		// twitching.  Since the LOCKED is only set when going prone, this unsets it.
+		if ( pSoldier->usDontUpdateNewGridNoOnMoveAnimChange != LOCKED_NO_NEWGRIDNO || 
+			(pSoldier->usDontUpdateNewGridNoOnMoveAnimChange == LOCKED_NO_NEWGRIDNO && pSoldier->usAnimState != PRONE_DOWN))
+		{
+			pSoldier->usDontUpdateNewGridNoOnMoveAnimChange = FALSE;
+		}
+	}
+
+	return( TRUE );
+}
+
+// Gemini: extracted state-specific AP/BP deduction and setup switch from EVENT_InitNewSoldierAnim
+static void ApplyNewSoldierAnimStateEffects( SOLDIERTYPE *pSoldier, UINT16 usNewState )
+{
+	INT16		sAPCost = 0;
+	INT32		sBPCost = 0;
+
+	if ( pSoldier->ubID < MAX_NUM_SOLDIERS )
+	{
+
+		// Do special things based on new state
+		// CHRISL: Make changes so that we charge extra APs while wearing a backpack while using new inventory system
+		switch( usNewState )
+		{
+		case STANDING:
+
+			// Update desired height
+			pSoldier->ubDesiredHeight		 = ANIM_STAND;
+			break;
+
+		case CROUCHING:
+
+			// Update desired height
+			pSoldier->ubDesiredHeight		 = ANIM_CROUCH;
+			break;
+
+		case PRONE:
+
+			// Update desired height
+			pSoldier->ubDesiredHeight		 = ANIM_PRONE;
+			break;
+
+		case READY_RIFLE_STAND:
+		case READY_RIFLE_PRONE:
+		case READY_RIFLE_CROUCH:
+		case READY_DUAL_STAND:
+		case READY_DUAL_CROUCH:
+		case READY_DUAL_PRONE:
+		case READY_ALTERNATIVE_STAND:
+			// OK, get points to ready weapon....
+			if ( !pSoldier->flags.fDontChargeReadyAPs )
+			{
+				sAPCost = GetAPsToReadyWeapon( pSoldier, usNewState );
+				// SANDRO - get BP cost for weapon manipulating
+				if ( gGameExternalOptions.ubEnergyCostForWeaponWeight )
+					sBPCost = sAPCost * GetBPCostPer10APsForGunHolding( pSoldier ) / 10;
+				else 
+					sBPCost = 0;
+				DeductPoints( pSoldier, sAPCost, sBPCost, BEFORESHOT_INTERRUPT );
+			}
+			else
+			{
+				pSoldier->flags.fDontChargeReadyAPs = FALSE;
+			}
+			break;
+
+		case WALKING:
+		case WALKING_WEAPON_RDY:
+		case WALKING_DUAL_RDY:
+		case WALKING_ALTERNATIVE_RDY:
+
+			pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			break;
+
+		case SWATTING:
+
+			pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			break;
+
+		case CRAWLING:
+
+			// Turn off flag...
+			pSoldier->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
+			break;
+
+		case RUNNING:
+
+			// Only if our previous is not running
+			if ( pSoldier->usAnimState != RUNNING )
+			{
+				sAPCost = GetAPsStartRun(pSoldier);
+				DeductPoints( pSoldier, sAPCost, sBPCost, MOVEMENT_INTERRUPT );
+			}
+			// Set pending action count to 0
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
+			break;
+
+		case ADULTMONSTER_WALKING:
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			break;
+
+		case ROBOT_WALK:
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			break;
+
+		case KNEEL_UP:
+		case KNEEL_DOWN:
+		case BIGMERC_CROUCH_TRANS_INTO:
+		case BIGMERC_CROUCH_TRANS_OUTOF:
+
+			if ( !pSoldier->flags.fDontChargeAPsForStanceChange )
+			{
+				// CHRISL
+				// SANDRO - APBPConstants[AP_CROUCH] changed to GetAPsCrouch()
+				if(UsingNewInventorySystem())
+				{
+					if(usNewState == KNEEL_UP || usNewState == BIGMERC_CROUCH_TRANS_OUTOF)
+					{
+						sAPCost=GetAPsCrouch(pSoldier, TRUE*2);
+						sBPCost=APBPConstants[BP_CROUCH]+2;
+					}
+					else
+					{
+						sAPCost=GetAPsCrouch(pSoldier, TRUE);
+						sBPCost=APBPConstants[BP_CROUCH]+1;
+					}
+				}
+				else
+				{
+					sAPCost=GetAPsCrouch(pSoldier, FALSE);
+					sBPCost=APBPConstants[BP_CROUCH];
+				}
+				DeductPoints( pSoldier, sAPCost, sBPCost );
+			}
+			pSoldier->flags.fDontChargeAPsForStanceChange = FALSE;
+			break;
+
+		case PRONE_UP:
+		case PRONE_DOWN:
+
+			// ATE: If we are NOT waiting for prone down...
+			if ( pSoldier->flags.bTurningFromPronePosition < TURNING_FROM_PRONE_START_UP_FROM_MOVE && !pSoldier->flags.fDontChargeAPsForStanceChange )
+			{
+				// r8635
+				// silversurfer: of course we deduct points for stance changes!
+				// ATE: Don't do this if we are still 'moving'....
+				// SANDRO - APBPConstants[AP_PRONE] changed to GetAPsProne()
+				//if ( this->sGridNo == this->pathing.sFinalDestination || this->pathing.usPathIndex == 0 )
+				//{
+					// CHRISL
+					if(UsingNewInventorySystem())
+					{
+						if(usNewState == PRONE_UP)
+						{
+							sAPCost=GetAPsProne(pSoldier, TRUE*2);
+							sBPCost=APBPConstants[BP_PRONE]+2;
+						}
+						else
+						{
+							sAPCost=GetAPsProne(pSoldier, TRUE);
+							sBPCost=APBPConstants[BP_PRONE]+1;
+						}
+					}
+					else
+					{
+						sAPCost=GetAPsProne(pSoldier, FALSE);
+						sBPCost=APBPConstants[BP_PRONE];
+					}
+					DeductPoints( pSoldier, sAPCost, sBPCost );
+				//}
+			}
+			pSoldier->flags.fDontChargeAPsForStanceChange = FALSE;
+			break;
+
+			//Deduct points for stance change
+			//sAPCost = GetAPsToChangeStance( this, gAnimControl[ usNewState ].ubEndHeight );
+			//DeductPoints( this, sAPCost, 0 );
+			//break;
+
+		case START_AID:
+		case START_AID_PRN:
+
+			DeductPoints(pSoldier, APBPConstants[AP_START_FIRST_AID], pSoldier->IsSoldierPC() ? APBPConstants[BP_START_FIRST_AID] : 0);
+			break;
+
+		case CUTTING_FENCE:
+			DeductPoints( pSoldier, APBPConstants[AP_USEWIRECUTTERS], APBPConstants[BP_USEWIRECUTTERS], AFTERACTION_INTERRUPT );
+			break;
+
+		case PLANT_BOMB:
+
+			if(Item[pSoldier->inv[HANDPOS].usItem].mine == 1)	// bury a mine
+				DeductPoints( pSoldier, GetAPsToPlantMine( pSoldier ), APBPConstants[BP_BURY_MINE] ); // changed by SANDRO
+			else
+				DeductPoints( pSoldier, GetAPsToDropBomb( pSoldier ), APBPConstants[BP_DROP_BOMB] ); // changed by SANDRO
+			break;
+
+		case STEAL_ITEM:
+
+			// we will deduct APs for this elsewhere (see weapons.cpp) - SANDRO
+			//DeductPoints( this, APBPConstants[AP_STEAL_ITEM], 0 );
+			break;
+
+		case CROW_DIE:
+
+			// Delete shadow of crow....
+			if ( pSoldier->pAniTile != NULL )
+			{
+				DeleteAniTile( pSoldier->pAniTile );
+				pSoldier->pAniTile = NULL;
+			}
+			break;
+
+		case CROW_FLY:
+
+			// Ate: startup a shadow ( if gridno is set )
+			HandleCrowShadowNewGridNo( pSoldier );
+			break;
+
+		case CROW_EAT:
+
+			// ATE: Make sure height level is 0....
+			pSoldier->SetSoldierHeight( (FLOAT)(0) );
+			HandleCrowShadowRemoveGridNo( pSoldier );
+			break;
+
+		case USE_REMOTE:
+
+			DeductPoints( pSoldier, APBPConstants[AP_USE_REMOTE], 0, AFTERACTION_INTERRUPT );
+			break;
+
+		case REFUEL_VEHICLE:
+
+			DeductPoints(pSoldier, APBPConstants[AP_REFUEL_VEHICLE], 0, AFTERACTION_INTERRUPT);
+			break;
+
+		case GOTO_REPAIRMAN:
+
+			DeductPoints(pSoldier, APBPConstants[AP_START_REPAIR], 0, AFTERACTION_INTERRUPT);
+			break;
+
+		case TAKE_BLOOD_FROM_CORPSE:
+
+			DeductPoints(pSoldier, APBPConstants[AP_TAKE_BLOOD], 0, AFTERACTION_INTERRUPT);
+			break;
+
+		//case PUNCH:
+
+			//Deduct points for punching
+			//sAPCost = MinAPsToAttack( this, this->sGridNo, FALSE );
+			//DeductPoints( this, sAPCost, 0 );
+			//break;
+
+		case HOPFENCE:
+
+			// CHRISL
+			// SANDRO - changed this a bit
+			if((UsingNewInventorySystem() == true) && FindBackpackOnSoldier( pSoldier ) != ITEM_NOT_FOUND )
+				DeductPoints( pSoldier, GetAPsToJumpFence( pSoldier, TRUE ), GetBPsToJumpFence( pSoldier, TRUE ), SP_MOVEMENT_INTERRUPT );
+			else
+				DeductPoints( pSoldier, GetAPsToJumpFence( pSoldier, FALSE ), GetBPsToJumpFence( pSoldier, FALSE ), SP_MOVEMENT_INTERRUPT );
+			break;
+			
+		case JUMPWINDOWS:
+			if (UsingNewInventorySystem() && FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
+				DeductPoints(pSoldier, GetAPsToJumpThroughWindows(pSoldier, TRUE), GetBPsToJumpThroughWindows(pSoldier, TRUE), SP_MOVEMENT_INTERRUPT);
+			else
+				DeductPoints(pSoldier, GetAPsToJumpThroughWindows(pSoldier, FALSE), GetBPsToJumpThroughWindows(pSoldier, FALSE), SP_MOVEMENT_INTERRUPT);
+			break;
+
+			// Deduct aps for falling down....
+		case FALLBACK_HIT_STAND:
+		case FALLFORWARD_FROMHIT_STAND:
+
+			DeductPoints( pSoldier, APBPConstants[AP_FALL_DOWN], APBPConstants[BP_FALL_DOWN], DISABLED_INTERRUPT );
+			break;
+
+		case FALLFORWARD_FROMHIT_CROUCH:
+
+			DeductPoints( pSoldier, (APBPConstants[AP_FALL_DOWN]/2), (APBPConstants[BP_FALL_DOWN]/2), DISABLED_INTERRUPT );
+			break;
+
+		case QUEEN_SWIPE:
+
+			// ATE: set damage counter...
+			pSoldier->aiData.uiPendingActionData1 = 0;
+			break;
+
+		case CLIMBDOWNROOF:
+
+			// disable sight
+			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
+
+			DeductPoints( pSoldier, GetAPsToClimbRoof( pSoldier, TRUE), GetBPsToClimbRoof( pSoldier, TRUE), SP_MOVEMENT_INTERRUPT ); // changed by SANDRO
+			break;
+
+		case CLIMBUPROOF:
+
+			// disable sight
+			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
+
+			DeductPoints( pSoldier, GetAPsToClimbRoof( pSoldier, FALSE), GetBPsToClimbRoof( pSoldier, FALSE), SP_MOVEMENT_INTERRUPT ); // changed by SANDRO
+			break;
+			
+		case JUMPDOWNWALL:
+
+			// disable sight
+			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
+
+			DeductPoints( pSoldier, GetAPsToJumpWall( pSoldier, TRUE), GetBPsToJumpWall( pSoldier, TRUE), SP_MOVEMENT_INTERRUPT ); 
+			break;
+
+		case JUMPUPWALL:
+
+			// disable sight
+			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
+
+			DeductPoints( pSoldier, GetAPsToJumpWall( pSoldier, FALSE), GetBPsToJumpWall( pSoldier, FALSE), SP_MOVEMENT_INTERRUPT ); 
+			break;
+
+		case JUMP_OVER_BLOCKING_PERSON:
+			// Set path....
+			{
+				INT32 usNewGridNo;
+
+				DeductPoints( pSoldier, GetAPsToJumpOver( pSoldier ), APBPConstants[BP_JUMP_OVER], SP_MOVEMENT_INTERRUPT );
+
+				usNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( pSoldier->ubDirection ) );
+				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( pSoldier->ubDirection ) );
+
+				pSoldier->sPlotSrcGrid = pSoldier->sGridNo;
+				pSoldier->flags.fPastXDest = FALSE;
+				pSoldier->flags.fPastYDest = FALSE;
+				pSoldier->pathing.usPathDataSize = 0;
+				pSoldier->pathing.usPathIndex    = 0;
+				pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathDataSize ] = pSoldier->ubDirection;
+				pSoldier->pathing.usPathDataSize++;
+				pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathDataSize ] = pSoldier->ubDirection;
+				pSoldier->pathing.usPathDataSize++;
+				pSoldier->pathing.sFinalDestination = usNewGridNo;
+				// Set direction
+				pSoldier->EVENT_InternalSetSoldierDestination( (UINT8) pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], FALSE, JUMP_OVER_BLOCKING_PERSON );
+			}
+			break;
+
+		case LONG_JUMP:
+			// Set path....
+			{
+				INT32 usNewGridNo;
+
+				DeductPoints( pSoldier, GetAPsToJumpOver( pSoldier ), APBPConstants[BP_JUMP_OVER], SP_MOVEMENT_INTERRUPT );
+
+				usNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( pSoldier->ubDirection ) );
+				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( pSoldier->ubDirection ) );
+				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( pSoldier->ubDirection ) );
+
+				pSoldier->sPlotSrcGrid = pSoldier->sGridNo;
+				pSoldier->flags.fPastXDest = FALSE;
+				pSoldier->flags.fPastYDest = FALSE;
+				pSoldier->pathing.usPathDataSize = 0;
+				pSoldier->pathing.usPathIndex    = 0;
+				pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathDataSize ] = pSoldier->ubDirection;
+				pSoldier->pathing.usPathDataSize++;
+				pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathDataSize ] = pSoldier->ubDirection;
+				pSoldier->pathing.usPathDataSize++;
+				pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathDataSize ] = pSoldier->ubDirection;
+				pSoldier->pathing.usPathDataSize++;
+				pSoldier->pathing.sFinalDestination = usNewGridNo;
+				// Set direction
+				pSoldier->EVENT_InternalSetSoldierDestination( (UINT8) pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], FALSE, LONG_JUMP );
+			}
+			break;
+
+
+		case GENERIC_HIT_STAND:
+		case GENERIC_HIT_CROUCH:
+		case STANDING_BURST_HIT:
+		case ADULTMONSTER_HIT:
+		case ADULTMONSTER_DYING:
+		case COW_HIT:
+		case COW_DYING:
+		case BLOODCAT_HIT:
+		case BLOODCAT_DYING:
+		case WATER_HIT:
+		case WATER_DIE:
+		case DEEP_WATER_HIT:
+		case DEEP_WATER_DIE:
+		case RIFLE_STAND_HIT:
+		case LARVAE_HIT:
+		case LARVAE_DIE:
+		case QUEEN_HIT:
+		case QUEEN_DIE:
+		case INFANT_HIT:
+		case INFANT_DIE:
+		case CRIPPLE_HIT:
+		case CRIPPLE_DIE:
+		case CRIPPLE_DIE_FLYBACK:
+		case ROBOTNW_HIT:
+		case ROBOTNW_DIE:
+
+			// Set getting hit flag to TRUE
+			pSoldier->flags.fGettingHit = TRUE;
+			break;
+
+		case CHARIOTS_OF_FIRE:
+		case BODYEXPLODING:
+
+			// Merc on fire!
+			pSoldier->aiData.uiPendingActionData1 = PlaySoldierJA2Sample( pSoldier->ubID, ( FIRE_ON_MERC ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 5, SoundDir( pSoldier->sGridNo ), TRUE );
+			break;
+		}
+	}
+}
+
+// THIS IS CALLED FROM AN EVENT ( S_CHANGESTATE )!
+BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStartingAniCode, BOOLEAN fForce )
+{
+	DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"EVENT_InitNewSoldierAnim");
+	INT32  usNewGridNo = 0;
+	UINT32	uiOldAnimFlags;
+	UINT32  uiNewAnimFlags;
+	UINT16	usSubState;
+	UINT16	usItem;
+	BOOLEAN	fTryingToRestart = FALSE;
+
+	CHECKF( usNewState < NUMANIMATIONSTATES );
+	//DebugAI(AI_MSG_INFO, this, String("EVENT_InitNewSoldierAnim usNewState %d %s usStartingAniCode %d fForce %d", usNewState, gAnimControl[usNewState].zAnimStr, usStartingAniCode, fForce));
+	//DebugAI(AI_MSG_INFO, this, String("current height %d new height %d", gAnimControl[this->usAnimState].ubEndHeight, gAnimControl[usNewState].ubEndHeight));
+
+	///////////////////////////////////////////////////////////////////////
+	//			DO SOME CHECKS ON OUR NEW ANIMATION!
+	/////////////////////////////////////////////////////////////////////
+
+	PlayGrenadeThrowInitSounds( this, usNewState );
 
 	// If we are NOT loading a game, continue normally
 	if( !(gTacticalStatus.uiFlags & LOADING_SAVED_GAME ) )
@@ -2008,212 +2928,15 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 			} 
 		}
 
-		if ( usNewState == ADJACENT_GET_ITEM )
+		if ( HandlePendingDirectionAnimRedirect( this, usNewState ) )
 		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				EVENT_InternalSetSoldierDesiredDirection( this, this->ubPendingDirection, FALSE, this->usAnimState );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = ADJACENT_GET_ITEM;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-
-		if ( usNewState == ADJACENT_GET_ITEM_CROUCHED )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				EVENT_InternalSetSoldierDesiredDirection( this, this->ubPendingDirection, FALSE, this->usAnimState );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = ADJACENT_GET_ITEM_CROUCHED;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-
-		if ( usNewState == CLIMBUPROOF )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				this->EVENT_SetSoldierDesiredDirection( this->ubPendingDirection );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = CLIMBUPROOF;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-
-		if ( usNewState == CLIMBDOWNROOF )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				this->EVENT_SetSoldierDesiredDirection( this->ubPendingDirection );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = CLIMBDOWNROOF;
-				this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-		
-		if ( usNewState == JUMPUPWALL )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				this->EVENT_SetSoldierDesiredDirection( this->ubPendingDirection );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = JUMPUPWALL;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-
-		if ( usNewState == JUMPDOWNWALL )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				this->EVENT_SetSoldierDesiredDirection( this->ubPendingDirection );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = JUMPDOWNWALL;
-				this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-
-		if ( usNewState == START_AID_PRN )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				this->EVENT_SetSoldierDesiredDirection( this->ubPendingDirection );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = START_AID_PRN;
-				this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_ON;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->ubPendingStanceChange = ANIM_PRONE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
+			return( TRUE );
 		}
 
 		// ATE: Don't raise/lower automatically if we are low on health,
 		// as our gun looks lowered anyway....
 		//if ( this->stats.bLife > INJURED_CHANGE_THREASHOLD )
-		if (!this->MercInWater())
-		{
-			// Don't do some of this if we are a monster!
-			// ATE: LOWER AIMATION IS GOOD, RAISE ONE HOWEVER MAY CAUSE PROBLEMS FOR AI....
-			if ( !(this->flags.uiStatusFlags & SOLDIER_MONSTER ) && this->ubBodyType != ROBOTNOWEAPON && this->bTeam == gbPlayerNum )
-			{
-				// If this animation is a raise_weapon animation
-				if ( ( gAnimControl[ usNewState ].uiFlags & ANIM_RAISE_WEAPON ) && !( gAnimControl[ this->usAnimState ].uiFlags & ( ANIM_RAISE_WEAPON | ANIM_NOCHANGE_WEAPON ) ) )
-				{
-					// We are told that we need to rasie weapon
-					// Do so only if
-					// 1) We have a rifle in hand...
-					//usItem = this->inv[ HANDPOS ].usItem;
-
-					if ( this->inv[ HANDPOS ].exists() == true && (Item[ usItem ].twohanded ) && !Item[usItem].rocketlauncher )
-					{
-						// Switch on height!
-						switch( gAnimControl[ this->usAnimState ].ubEndHeight )
-						{
-						case ANIM_STAND:
-
-							// 2) OK, all's fine... lower weapon first....
-							this->usPendingAnimation = usNewState;
-							// Set new state to be animation to move to new stance
-							usNewState = RAISE_RIFLE;
-						}
-					}
-				}
-
-				// If this animation is a lower_weapon animation
-				if ( ( gAnimControl[ usNewState ].uiFlags & ANIM_LOWER_WEAPON ) && !( gAnimControl[ this->usAnimState ].uiFlags & ( ANIM_LOWER_WEAPON | ANIM_NOCHANGE_WEAPON ) ) )
-				{
-					// We are told that we need to rasie weapon
-					// Do so only if
-					// 1) We have a rifle in hand...
-					//usItem = this->inv[ HANDPOS ].usItem;
-
-					if ( this->inv[ HANDPOS ].exists() == true && (Item[ usItem ].twohanded ) && !Item[usItem].rocketlauncher )
-					{
-						// Switch on height!
-						switch( gAnimControl[ this->usAnimState ].ubEndHeight )
-						{
-						case ANIM_STAND:
-
-							// 2) OK, all's fine... lower weapon first....
-							this->usPendingAnimation = usNewState;
-							// Set new state to be animation to move to new stance
-							usNewState = LOWER_RIFLE;
-						}
-					}
-				}
-			}
-		}
-
-		// Are we cowering and are trying to move, getup first...
-		//if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && this->usAnimState == COWERING && gAnimControl[ usNewState ].ubEndHeight == ANIM_STAND )
-		if ( this->usAnimState == COWERING )
-		{
-			if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_STAND )
-			{
-				this->usPendingAnimation = usNewState;
-				this->ubDesiredHeight = ANIM_STAND;
-				usNewState = END_COWER;
-			}
-			else if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_CROUCH )
-			{
-				this->usPendingAnimation = usNewState;
-				this->ubDesiredHeight = ANIM_CROUCH;
-				usNewState = END_COWER_CROUCHED;
-			}
-		}
-		else if( this->usAnimState == COWERING_PRONE )
-		{
-			if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_PRONE )
-			{
-				this->usPendingAnimation = usNewState;
-				this->ubDesiredHeight = ANIM_PRONE;
-				usNewState = END_COWER_PRONE;
-			}
-		}
-
-		// If we want to start swatting, put a pending animation
-		if( this->usAnimState != START_SWAT && usNewState == SWATTING )
-		{
-			// Set new state to be animation to move to new stance
-			usNewState = START_SWAT;
-		}
-
-		if( this->usAnimState == SWATTING && usNewState == CROUCHING )
-		{
-			// Set new state to be animation to move to new stance
-			usNewState = END_SWAT;
-		}
-		///***ddd{
-		if( (this->usAnimState == SWATTING_WK || this->usAnimState == SWAT_BACKWARDS 
-			|| this->usAnimState == SWAT_BACKWARDS_NOTHING || this->usAnimState == SWAT_BACKWARDS_WK)
-			&& usNewState == CROUCHING )
-		{
-			// Set new state to be animation to move to new stance
-			usNewState = END_SWAT;
-		}
-		///***ddd}
-
-		if( this->usAnimState == WALKING && usNewState == STANDING && this->stats.bLife < INJURED_CHANGE_THREASHOLD && this->ubBodyType <= REGFEMALE && !this->MercInWater( ) )
-		{
-			// Set new state to be animation to move to new stance
-			usNewState = END_HURT_WALKING;
-		}
+		RemapPreBodyTypeAnimState( this, usItem, &usNewState );
 
 		// Check if we are an enemy, and we are in an animation what should be overriden
 		// by if he sees us or not.
@@ -2243,185 +2966,9 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 		// OK, make guy transition if a big merc...
 		//if ( ( this->uiAnimSubFlags & SUB_ANIM_BIGGUYTHREATENSTANCE ) && !( this->uiAnimSubFlags & SUB_ANIM_BIGGUYSHOOT2 ) )
-		if ( this->ubBodyType == BIGMALE )
+		if ( !RemapPostBodyTypeAnimState( this, usItem, &usNewState ) )
 		{
-			// SANDRO - we are changing crouching animation here to the old vanilla one, don't do that if alt animations are used
-			if ( !DecideAltAnimForBigMerc( this ) )
-			{
-				if ( usNewState == KNEEL_DOWN && this->usAnimState != BIGMERC_CROUCH_TRANS_INTO )
-				{
-					//UINT16 usItem;
-
-					// Do we have a rifle?
-					//usItem = this->inv[ HANDPOS ].usItem;
-
-					if ( this->inv[ HANDPOS ].exists() == true )
-					{
-						if ( Item[ usItem ].usItemClass == IC_GUN && !Item[usItem].rocketlauncher )
-						{
-							//						if ( (Item[ usItem ].fFlags & ITEM_TWO_HANDED) )
-							if ( (Item[ usItem ].twohanded ) )
-							{
-								usNewState = BIGMERC_CROUCH_TRANS_INTO;
-							}
-						}
-					}
-				}
-
-				if ( usNewState == KNEEL_UP && this->usAnimState != BIGMERC_CROUCH_TRANS_OUTOF )
-				{
-					//UINT16 usItem;
-
-					// Do we have a rifle?
-					//usItem = this->inv[ HANDPOS ].usItem;
-
-					if ( this->inv[ HANDPOS ].exists() == true )
-					{
-						if ( Item[ usItem ].usItemClass == IC_GUN && !Item[usItem].rocketlauncher )
-						{
-							//						if ( (Item[ usItem ].fFlags & ITEM_TWO_HANDED) )
-							if ( (Item[ usItem ].twohanded ) )
-							{
-								usNewState = BIGMERC_CROUCH_TRANS_OUTOF;
-							}
-						}
-					}
-				}
-			}
-		}
-
-		// OK, if we have reverse set, do the side step!
-		if ( this->bReverse )
-		{
-			if ( usNewState == WALKING || usNewState == RUNNING || usNewState == SWATTING
-				//*** ddd
-				|| usNewState == SWATTING_WK)
-			{
-				// CHECK FOR SIDEWAYS!
-				//if ( this->ubDirection == gPurpendicularDirection[ this->ubDirection ][ this->pathing.usPathingData[ this->pathing.usPathIndex ] ] )
-				if (!(this->flags.uiStatusFlags & SOLDIER_VEHICLE) && this->ubDirection == gPurpendicularDirection[this->ubDirection][this->pathing.usPathingData[this->pathing.usPathIndex]])
-				{
-					// We are perpendicular!
-					// SANDRO - wait wait wait!!! We need to determine if gonna sidestep with weapon raised
-					if (( (gAnimControl[ this->usAnimState ].uiFlags & ANIM_FIREREADY ) ||
-						(gAnimControl[ this->usAnimState ].uiFlags & ANIM_FIRE ) ) && gGameExternalOptions.fAllowWalkingWithWeaponRaised )
-					{
-						if ( this->inv[ HANDPOS ].exists() && 
-							(Item[usItem].usItemClass == IC_GUN || Item[usItem].usItemClass == IC_LAUNCHER && Item[usItem].grenadelauncher) &&
-							!Item[usItem].rocketlauncher)
-						{
-							if ( this->IsValidSecondHandShot() )
-							{
-								usNewState = SIDE_STEP_DUAL_RDY;
-							}
-							else if ( gAnimControl[ this->usAnimState ].uiFlags & ANIM_ALT_WEAPON_HOLDING )
-							{
-								usNewState = SIDE_STEP_ALTERNATIVE_RDY;
-							}
-							else   
-							{
-								usNewState = SIDE_STEP_WEAPON_RDY;	
-							}
-						}
-					}
-					else
-					{
-						usNewState = SIDE_STEP;
-					}
-				}
-				else
-				{
-					if ( gAnimControl[ this->usAnimState ].ubEndHeight == ANIM_CROUCH )
-					{	
-						if( this->inv[ HANDPOS ].exists() == true && Item[ usItem ].usItemClass == IC_GUN && Item[ usItem ].twohanded && !Item[usItem].rocketlauncher)   
-							usNewState = SWAT_BACKWARDS;
-						else
-							usNewState = SWAT_BACKWARDS_NOTHING;
-                        // move backward crouching, with a knife
-						if( this->inv[ HANDPOS ].exists() == true && 
-							//(this->ubBodyType == BIGMALE || this->ubBodyType == REGFEMALE )&&
-							(Item[ usItem ].usItemClass == IC_BLADE || Item[ usItem ].usItemClass == IC_THROWING_KNIFE)   )
-							usNewState = SWAT_BACKWARDS_WK;
-																		
-					}
-					else
-					{
-						// Here, change to  opposite direction
-						usNewState = WALK_BACKWARDS;
-					}
-				}
-			}
-			//***08.12.2008*** added roll animation ;) ddd			
-			else if( usNewState == CRAWLING 
-				&& this->ubDirection == 
-				gPurpendicularDirection[ this->ubDirection ][ this->pathing.usPathingData
-				[ this->pathing.usPathIndex  ] ])
-			{
-				if( QuickestDirection( this->ubDirection, this->pathing.usPathingData[ this->pathing.usPathIndex] ) > 0 )
-					usNewState = ROLL_PRONE_R;
-				else if( QuickestDirection( this->ubDirection, this->pathing.usPathingData[ this->pathing.usPathIndex ] ) < 0 )
-					usNewState = ROLL_PRONE_L;
-
-				if( usNewState != CRAWLING )
-				{
-					if( this->ubDirection % 2 == 0 )
-						gAnimControl[usNewState].dMovementChange = (FLOAT)0.8;
-					else
-						gAnimControl[usNewState].dMovementChange = (FLOAT)1.1;
-				}
-			}///
-
-		}
-
-		// ATE: Patch hole for breath collapse for roofs, fences
-		if ( usNewState == JUMPUPWALL || usNewState == JUMPDOWNWALL || usNewState == CLIMBUPROOF || usNewState == CLIMBDOWNROOF || usNewState == HOPFENCE || usNewState == JUMPWINDOWS)
-		{
-			// Check for breath collapse if a given animation like
-			if ( this->CheckForBreathCollapse( ) || this->bCollapsed )
-			{
-				// UNset UI
-				UnSetUIBusy( this->ubID );
-
-				SoldierCollapse( this );
-
-				this->bBreathCollapsed = FALSE;
-
-				return( FALSE );
-
-			}
-		}
-
-		// If we are in water.....and trying to run, change to run
-		if ( this->MercInWater() )
-		{
-			// Check animation
-			// Change to walking
-			if ( usNewState == RUNNING )
-			{
-				usNewState = WALKING;
-			}
-		}
-		// SANDRO - check if we are gonna move with weapon raised
-		else if (( (gAnimControl[ this->usAnimState ].uiFlags & ANIM_FIREREADY ) ||
-				(gAnimControl[ this->usAnimState ].uiFlags & ANIM_FIRE ) ) && ( usNewState == WALKING ) && gGameExternalOptions.fAllowWalkingWithWeaponRaised )
-		{
-			if ( this->inv[ HANDPOS ].exists() && 
-				(Item[usItem].usItemClass == IC_GUN || Item[usItem].usItemClass == IC_LAUNCHER && Item[usItem].grenadelauncher) &&
-				!Item[usItem].rocketlauncher)
-			{
-				if ( this->IsValidSecondHandShot() )
-				{
-					usNewState = WALKING_DUAL_RDY;
-				}
-				else if ( gAnimControl[ this->usAnimState ].uiFlags & ANIM_ALT_WEAPON_HOLDING )
-				{
-					usNewState = WALKING_ALTERNATIVE_RDY;	
-				}
-				else
-				{
-					usNewState = WALKING_WEAPON_RDY;	
-				}
-			}
+			return( FALSE );
 		}
 
 		// Turn off anipause flag for any anim!
@@ -2434,99 +2981,9 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 		// Handle buddy beginning to move...
 		// check new gridno, etc
 		// ATE: Added: Make check that old anim is not a moving one as well
-		if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && !( gAnimControl[ this->usAnimState ].uiFlags & ANIM_MOVING ) || ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && fForce ) )
+		if ( !HandleMoveAnimStart( this, usNewState, fForce ) )
 		{
-			BOOLEAN fKeepMoving;
-
-			if (usNewState == CRAWLING && this->usDontUpdateNewGridNoOnMoveAnimChange == LOCKED_NO_NEWGRIDNO)
-			{
-				// Turn off lock once we are crawling once...
-				this->usDontUpdateNewGridNoOnMoveAnimChange = 1;
-			}
-
-			// ATE: Additional check here if we have just been told to update animation ONLY, not goto gridno stuff...
-			if (!this->usDontUpdateNewGridNoOnMoveAnimChange && this->usAnimState != PRONE_UP)
-			{
-				if ( usNewState != SWATTING  )
-				{
-					DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Handling New gridNo for %d: Old %s, New %s", this->ubID, gAnimControl[ this->usAnimState ].zAnimStr , gAnimControl[ usNewState ].zAnimStr)  );
-
-					if ( !( gAnimControl[ usNewState ].uiFlags & ANIM_SPECIALMOVE ) )
-					{
-						// Handle goto new tile...
-						if ( HandleGotoNewGridNo( this, &fKeepMoving, TRUE, usNewState ) )
-						{
-							DebugAI(String("EVENT_InitNewSoldierAnim: HandleGotoNewGridNo returned fKeepMoving=%d", fKeepMoving));
-							if ( !fKeepMoving )
-							{
-								return( FALSE );
-							}
-
-							// Make sure desy = zeroed out...
-							// this->flags.fPastXDest = this->flags.fPastYDest = FALSE;
-						}
-						else
-						{
-							if ( this->bBreathCollapsed )
-							{
-								// UNset UI
-								UnSetUIBusy( this->ubID );
-
-								SoldierCollapse( this );
-
-								this->bBreathCollapsed = FALSE;
-							}
-							return( FALSE );
-						}
-					}
-					else
-					{
-						// Change desired direction
-						// Just change direction
-						this->EVENT_InternalSetSoldierDestination( (UINT8) this->pathing.usPathingData[ this->pathing.usPathIndex ], FALSE, this->usAnimState );
-					}
-
-					//check for services
-					this->ReceivingSoldierCancelServices( );
-					this->GivingSoldierCancelServices( );
-
-
-					// Check if we are a vehicle, and start playing noise sound....
-					if ( this->flags.uiStatusFlags & SOLDIER_VEHICLE )
-					{
-						HandleVehicleMovementSound( this, TRUE );
-					}
-				}
-			}
-		}
-		else
-		{
-			// Check for stopping movement noise...
-			if ( this->flags.uiStatusFlags & SOLDIER_VEHICLE )
-			{
-				HandleVehicleMovementSound( this, FALSE );
-
-				// If a vehicle, set hewight to 0
-				this->SetSoldierHeight( (FLOAT)( 0 ) );
-			}
-
-		}
-
-		// Reset to false always.....
-		// ( Unless locked )
-		if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING )
-		{
-			// 0verhaul:  **** Special hack!!!!
-			//   If a merc begins to go prone while moving, the LOCKED_NO_NEWGRIDNO is set.  If the merc never finishes
-			// going prone, either due to interrupting the stance change with a different stance change, or other possible
-			// factors such as maybe getting shot (this is realtime so an enemy could see him), it stays on locked.  Once
-			// it stays on locked, the soldier will be unable to navigate around obstacles but will simply stay put
-			// twitching.  Since the LOCKED is only set when going prone, this unsets it.
-			if ( this->usDontUpdateNewGridNoOnMoveAnimChange != LOCKED_NO_NEWGRIDNO || 
-				(this->usDontUpdateNewGridNoOnMoveAnimChange == LOCKED_NO_NEWGRIDNO && this->usAnimState != PRONE_DOWN))
-			{
-				this->usDontUpdateNewGridNoOnMoveAnimChange = FALSE;
-			}
+			return( FALSE );
 		}
 
 		if ( fTryingToRestart )
@@ -2604,406 +3061,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 	}
 
 	// ONLY DO FOR EVERYONE BUT PLANNING GUYS
-	if ( this->ubID < MAX_NUM_SOLDIERS )
-	{
-
-		// Do special things based on new state
-		// CHRISL: Make changes so that we charge extra APs while wearing a backpack while using new inventory system
-		switch( usNewState )
-		{
-		case STANDING:
-
-			// Update desired height
-			this->ubDesiredHeight		 = ANIM_STAND;
-			break;
-
-		case CROUCHING:
-
-			// Update desired height
-			this->ubDesiredHeight		 = ANIM_CROUCH;
-			break;
-
-		case PRONE:
-
-			// Update desired height
-			this->ubDesiredHeight		 = ANIM_PRONE;
-			break;
-
-		case READY_RIFLE_STAND:
-		case READY_RIFLE_PRONE:
-		case READY_RIFLE_CROUCH:
-		case READY_DUAL_STAND:
-		case READY_DUAL_CROUCH:
-		case READY_DUAL_PRONE:
-		case READY_ALTERNATIVE_STAND:
-			// OK, get points to ready weapon....
-			if ( !this->flags.fDontChargeReadyAPs )
-			{
-				sAPCost = GetAPsToReadyWeapon( this, usNewState );
-				// SANDRO - get BP cost for weapon manipulating
-				if ( gGameExternalOptions.ubEnergyCostForWeaponWeight )
-					sBPCost = sAPCost * GetBPCostPer10APsForGunHolding( this ) / 10;
-				else 
-					sBPCost = 0;
-				DeductPoints( this, sAPCost, sBPCost, BEFORESHOT_INTERRUPT );
-			}
-			else
-			{
-				this->flags.fDontChargeReadyAPs = FALSE;
-			}
-			break;
-
-		case WALKING:
-		case WALKING_WEAPON_RDY:
-		case WALKING_DUAL_RDY:
-		case WALKING_ALTERNATIVE_RDY:
-
-			this->usPendingAnimation = NO_PENDING_ANIMATION;
-			this->aiData.ubPendingActionAnimCount = 0;
-			break;
-
-		case SWATTING:
-
-			this->usPendingAnimation = NO_PENDING_ANIMATION;
-			this->aiData.ubPendingActionAnimCount = 0;
-			break;
-
-		case CRAWLING:
-
-			// Turn off flag...
-			this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
-			this->aiData.ubPendingActionAnimCount = 0;
-			this->usPendingAnimation = NO_PENDING_ANIMATION;
-			break;
-
-		case RUNNING:
-
-			// Only if our previous is not running
-			if ( this->usAnimState != RUNNING )
-			{
-				sAPCost = GetAPsStartRun(this);
-				DeductPoints( this, sAPCost, sBPCost, MOVEMENT_INTERRUPT );
-			}
-			// Set pending action count to 0
-			this->aiData.ubPendingActionAnimCount = 0;
-			this->usPendingAnimation = NO_PENDING_ANIMATION;
-			break;
-
-		case ADULTMONSTER_WALKING:
-			this->aiData.ubPendingActionAnimCount = 0;
-			break;
-
-		case ROBOT_WALK:
-			this->aiData.ubPendingActionAnimCount = 0;
-			break;
-
-		case KNEEL_UP:
-		case KNEEL_DOWN:
-		case BIGMERC_CROUCH_TRANS_INTO:
-		case BIGMERC_CROUCH_TRANS_OUTOF:
-
-			if ( !this->flags.fDontChargeAPsForStanceChange )
-			{
-				// CHRISL
-				// SANDRO - APBPConstants[AP_CROUCH] changed to GetAPsCrouch()
-				if(UsingNewInventorySystem())
-				{
-					if(usNewState == KNEEL_UP || usNewState == BIGMERC_CROUCH_TRANS_OUTOF)
-					{
-						sAPCost=GetAPsCrouch(this, TRUE*2);
-						sBPCost=APBPConstants[BP_CROUCH]+2;
-					}
-					else
-					{
-						sAPCost=GetAPsCrouch(this, TRUE);
-						sBPCost=APBPConstants[BP_CROUCH]+1;
-					}
-				}
-				else
-				{
-					sAPCost=GetAPsCrouch(this, FALSE);
-					sBPCost=APBPConstants[BP_CROUCH];
-				}
-				DeductPoints( this, sAPCost, sBPCost );
-			}
-			this->flags.fDontChargeAPsForStanceChange = FALSE;
-			break;
-
-		case PRONE_UP:
-		case PRONE_DOWN:
-
-			// ATE: If we are NOT waiting for prone down...
-			if ( this->flags.bTurningFromPronePosition < TURNING_FROM_PRONE_START_UP_FROM_MOVE && !this->flags.fDontChargeAPsForStanceChange )
-			{
-				// r8635
-				// silversurfer: of course we deduct points for stance changes!
-				// ATE: Don't do this if we are still 'moving'....
-				// SANDRO - APBPConstants[AP_PRONE] changed to GetAPsProne()
-				//if ( this->sGridNo == this->pathing.sFinalDestination || this->pathing.usPathIndex == 0 )
-				//{
-					// CHRISL
-					if(UsingNewInventorySystem())
-					{
-						if(usNewState == PRONE_UP)
-						{
-							sAPCost=GetAPsProne(this, TRUE*2);
-							sBPCost=APBPConstants[BP_PRONE]+2;
-						}
-						else
-						{
-							sAPCost=GetAPsProne(this, TRUE);
-							sBPCost=APBPConstants[BP_PRONE]+1;
-						}
-					}
-					else
-					{
-						sAPCost=GetAPsProne(this, FALSE);
-						sBPCost=APBPConstants[BP_PRONE];
-					}
-					DeductPoints( this, sAPCost, sBPCost );
-				//}
-			}
-			this->flags.fDontChargeAPsForStanceChange = FALSE;
-			break;
-
-			//Deduct points for stance change
-			//sAPCost = GetAPsToChangeStance( this, gAnimControl[ usNewState ].ubEndHeight );
-			//DeductPoints( this, sAPCost, 0 );
-			//break;
-
-		case START_AID:
-		case START_AID_PRN:
-
-			DeductPoints(this, APBPConstants[AP_START_FIRST_AID], this->IsSoldierPC() ? APBPConstants[BP_START_FIRST_AID] : 0);
-			break;
-
-		case CUTTING_FENCE:
-			DeductPoints( this, APBPConstants[AP_USEWIRECUTTERS], APBPConstants[BP_USEWIRECUTTERS], AFTERACTION_INTERRUPT );
-			break;
-
-		case PLANT_BOMB:
-
-			if(Item[this->inv[HANDPOS].usItem].mine == 1)	// bury a mine
-				DeductPoints( this, GetAPsToPlantMine( this ), APBPConstants[BP_BURY_MINE] ); // changed by SANDRO
-			else
-				DeductPoints( this, GetAPsToDropBomb( this ), APBPConstants[BP_DROP_BOMB] ); // changed by SANDRO
-			break;
-
-		case STEAL_ITEM:
-
-			// we will deduct APs for this elsewhere (see weapons.cpp) - SANDRO
-			//DeductPoints( this, APBPConstants[AP_STEAL_ITEM], 0 );
-			break;
-
-		case CROW_DIE:
-
-			// Delete shadow of crow....
-			if ( this->pAniTile != NULL )
-			{
-				DeleteAniTile( this->pAniTile );
-				this->pAniTile = NULL;
-			}
-			break;
-
-		case CROW_FLY:
-
-			// Ate: startup a shadow ( if gridno is set )
-			HandleCrowShadowNewGridNo( this );
-			break;
-
-		case CROW_EAT:
-
-			// ATE: Make sure height level is 0....
-			this->SetSoldierHeight( (FLOAT)(0) );
-			HandleCrowShadowRemoveGridNo( this );
-			break;
-
-		case USE_REMOTE:
-
-			DeductPoints( this, APBPConstants[AP_USE_REMOTE], 0, AFTERACTION_INTERRUPT );
-			break;
-
-		case REFUEL_VEHICLE:
-
-			DeductPoints(this, APBPConstants[AP_REFUEL_VEHICLE], 0, AFTERACTION_INTERRUPT);
-			break;
-
-		case GOTO_REPAIRMAN:
-
-			DeductPoints(this, APBPConstants[AP_START_REPAIR], 0, AFTERACTION_INTERRUPT);
-			break;
-
-		case TAKE_BLOOD_FROM_CORPSE:
-
-			DeductPoints(this, APBPConstants[AP_TAKE_BLOOD], 0, AFTERACTION_INTERRUPT);
-			break;
-
-		//case PUNCH:
-
-			//Deduct points for punching
-			//sAPCost = MinAPsToAttack( this, this->sGridNo, FALSE );
-			//DeductPoints( this, sAPCost, 0 );
-			//break;
-
-		case HOPFENCE:
-
-			// CHRISL
-			// SANDRO - changed this a bit
-			if((UsingNewInventorySystem() == true) && FindBackpackOnSoldier( this ) != ITEM_NOT_FOUND )
-				DeductPoints( this, GetAPsToJumpFence( this, TRUE ), GetBPsToJumpFence( this, TRUE ), SP_MOVEMENT_INTERRUPT );
-			else
-				DeductPoints( this, GetAPsToJumpFence( this, FALSE ), GetBPsToJumpFence( this, FALSE ), SP_MOVEMENT_INTERRUPT );
-			break;
-			
-		case JUMPWINDOWS:
-			if (UsingNewInventorySystem() && FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
-				DeductPoints(this, GetAPsToJumpThroughWindows(this, TRUE), GetBPsToJumpThroughWindows(this, TRUE), SP_MOVEMENT_INTERRUPT);
-			else
-				DeductPoints(this, GetAPsToJumpThroughWindows(this, FALSE), GetBPsToJumpThroughWindows(this, FALSE), SP_MOVEMENT_INTERRUPT);
-			break;
-
-			// Deduct aps for falling down....
-		case FALLBACK_HIT_STAND:
-		case FALLFORWARD_FROMHIT_STAND:
-
-			DeductPoints( this, APBPConstants[AP_FALL_DOWN], APBPConstants[BP_FALL_DOWN], DISABLED_INTERRUPT );
-			break;
-
-		case FALLFORWARD_FROMHIT_CROUCH:
-
-			DeductPoints( this, (APBPConstants[AP_FALL_DOWN]/2), (APBPConstants[BP_FALL_DOWN]/2), DISABLED_INTERRUPT );
-			break;
-
-		case QUEEN_SWIPE:
-
-			// ATE: set damage counter...
-			this->aiData.uiPendingActionData1 = 0;
-			break;
-
-		case CLIMBDOWNROOF:
-
-			// disable sight
-			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
-
-			DeductPoints( this, GetAPsToClimbRoof( this, TRUE), GetBPsToClimbRoof( this, TRUE), SP_MOVEMENT_INTERRUPT ); // changed by SANDRO
-			break;
-
-		case CLIMBUPROOF:
-
-			// disable sight
-			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
-
-			DeductPoints( this, GetAPsToClimbRoof( this, FALSE), GetBPsToClimbRoof( this, FALSE), SP_MOVEMENT_INTERRUPT ); // changed by SANDRO
-			break;
-			
-		case JUMPDOWNWALL:
-
-			// disable sight
-			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
-
-			DeductPoints( this, GetAPsToJumpWall( this, TRUE), GetBPsToJumpWall( this, TRUE), SP_MOVEMENT_INTERRUPT ); 
-			break;
-
-		case JUMPUPWALL:
-
-			// disable sight
-			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
-
-			DeductPoints( this, GetAPsToJumpWall( this, FALSE), GetBPsToJumpWall( this, FALSE), SP_MOVEMENT_INTERRUPT ); 
-			break;
-
-		case JUMP_OVER_BLOCKING_PERSON:
-			// Set path....
-			{
-				INT32 usNewGridNo;
-
-				DeductPoints( this, GetAPsToJumpOver( this ), APBPConstants[BP_JUMP_OVER], SP_MOVEMENT_INTERRUPT );
-
-				usNewGridNo = NewGridNo( this->sGridNo, DirectionInc( this->ubDirection ) );
-				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( this->ubDirection ) );
-
-				this->sPlotSrcGrid = this->sGridNo;
-				this->flags.fPastXDest = FALSE;
-				this->flags.fPastYDest = FALSE;
-				this->pathing.usPathDataSize = 0;
-				this->pathing.usPathIndex    = 0;
-				this->pathing.usPathingData[ this->pathing.usPathDataSize ] = this->ubDirection;
-				this->pathing.usPathDataSize++;
-				this->pathing.usPathingData[ this->pathing.usPathDataSize ] = this->ubDirection;
-				this->pathing.usPathDataSize++;
-				this->pathing.sFinalDestination = usNewGridNo;
-				// Set direction
-				this->EVENT_InternalSetSoldierDestination( (UINT8) this->pathing.usPathingData[ this->pathing.usPathIndex ], FALSE, JUMP_OVER_BLOCKING_PERSON );
-			}
-			break;
-
-		case LONG_JUMP:
-			// Set path....
-			{
-				INT32 usNewGridNo;
-
-				DeductPoints( this, GetAPsToJumpOver( this ), APBPConstants[BP_JUMP_OVER], SP_MOVEMENT_INTERRUPT );
-
-				usNewGridNo = NewGridNo( this->sGridNo, DirectionInc( this->ubDirection ) );
-				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( this->ubDirection ) );
-				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( this->ubDirection ) );
-
-				this->sPlotSrcGrid = this->sGridNo;
-				this->flags.fPastXDest = FALSE;
-				this->flags.fPastYDest = FALSE;
-				this->pathing.usPathDataSize = 0;
-				this->pathing.usPathIndex    = 0;
-				this->pathing.usPathingData[ this->pathing.usPathDataSize ] = this->ubDirection;
-				this->pathing.usPathDataSize++;
-				this->pathing.usPathingData[ this->pathing.usPathDataSize ] = this->ubDirection;
-				this->pathing.usPathDataSize++;
-				this->pathing.usPathingData[ this->pathing.usPathDataSize ] = this->ubDirection;
-				this->pathing.usPathDataSize++;
-				this->pathing.sFinalDestination = usNewGridNo;
-				// Set direction
-				this->EVENT_InternalSetSoldierDestination( (UINT8) this->pathing.usPathingData[ this->pathing.usPathIndex ], FALSE, LONG_JUMP );
-			}
-			break;
-
-
-		case GENERIC_HIT_STAND:
-		case GENERIC_HIT_CROUCH:
-		case STANDING_BURST_HIT:
-		case ADULTMONSTER_HIT:
-		case ADULTMONSTER_DYING:
-		case COW_HIT:
-		case COW_DYING:
-		case BLOODCAT_HIT:
-		case BLOODCAT_DYING:
-		case WATER_HIT:
-		case WATER_DIE:
-		case DEEP_WATER_HIT:
-		case DEEP_WATER_DIE:
-		case RIFLE_STAND_HIT:
-		case LARVAE_HIT:
-		case LARVAE_DIE:
-		case QUEEN_HIT:
-		case QUEEN_DIE:
-		case INFANT_HIT:
-		case INFANT_DIE:
-		case CRIPPLE_HIT:
-		case CRIPPLE_DIE:
-		case CRIPPLE_DIE_FLYBACK:
-		case ROBOTNW_HIT:
-		case ROBOTNW_DIE:
-
-			// Set getting hit flag to TRUE
-			this->flags.fGettingHit = TRUE;
-			break;
-
-		case CHARIOTS_OF_FIRE:
-		case BODYEXPLODING:
-
-			// Merc on fire!
-			this->aiData.uiPendingActionData1 = PlaySoldierJA2Sample( this->ubID, ( FIRE_ON_MERC ), RATE_11025, SoundVolume( HIGHVOLUME, this->sGridNo ), 5, SoundDir( this->sGridNo ), TRUE );
-			break;
-		}
-	}
+	ApplyNewSoldierAnimStateEffects( this, usNewState );
 
 	// Remove old animation profile
 	this->HandleAnimationProfile( this->usAnimState, TRUE );
