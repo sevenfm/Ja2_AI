@@ -276,6 +276,9 @@
     <ClInclude Include="SkillMenu.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="TacticalActionHandlers.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="ArtillerySAM.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -526,6 +529,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SoldierSkillsRadio.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="TacticalActionHandlers.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SoldierDamage.cpp">

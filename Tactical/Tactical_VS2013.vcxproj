@@ -99,6 +99,7 @@
     <ClInclude Include="ShopKeeper Quotes.h" />
     <ClInclude Include="SkillCheck.h" />
     <ClInclude Include="SkillMenu.h" />
+    <ClInclude Include="TacticalActionHandlers.h" />
     <ClInclude Include="ArtillerySAM.h" />
     <ClInclude Include="Soldier Add.h" />
     <ClInclude Include="Soldier Ani.h" />
@@ -214,6 +215,7 @@
     <ClCompile Include="Soldier Control.cpp" />
     <ClCompile Include="SoldierUtils.cpp" />
     <ClCompile Include="SoldierSkillsRadio.cpp" />
+    <ClCompile Include="TacticalActionHandlers.cpp" />
     <ClCompile Include="SoldierDamage.cpp" />
     <ClCompile Include="Merc Profile Gear.cpp" />
     <ClCompile Include="Soldier Create.cpp" />
