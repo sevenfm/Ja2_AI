@@ -212,6 +212,7 @@
     <ClCompile Include="Soldier Add.cpp" />
     <ClCompile Include="Soldier Ani.cpp" />
     <ClCompile Include="Soldier Control.cpp" />
+    <ClCompile Include="SoldierInventory.cpp" />
     <ClCompile Include="Soldier Create.cpp" />
     <ClCompile Include="Soldier Find.cpp" />
     <ClCompile Include="Soldier Init List.cpp" />
