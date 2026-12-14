@@ -83,7 +83,7 @@ static void ApplyPreShotFocusShockAndCovert(SOLDIERTYPE *pSoldier, INT32 sTarget
 	}
 }
 
-static void PlayShotSoundAndDeductPoints(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjHand, OBJECTTYPE *pObjAttHand, OBJECTTYPE *pDualCheckObj, UINT16 usUBItem, INT16 sAPCost, INT32 iBPCost)
+static void PlayShotSoundAndDeductPoints(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjHand, OBJECTTYPE *pObjAttHand, UINT16 usUBItem, INT16 sAPCost, INT32 iBPCost)
 {
 	if (pSoldier->bDoBurst)
 	{
@@ -102,7 +102,8 @@ static void PlayShotSoundAndDeductPoints(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj
 		PlayWeaponSound(pSoldier, pObjHand, pObjAttHand, usUBItem);
 
 		// ONLY DEDUCT FOR THE FIRST HAND when doing two-pistol attacks
-		if (pSoldier->IsValidSecondHandShot() && (*pDualCheckObj)[0]->data.gun.bGunStatus >= USABLE && (*pDualCheckObj)[0]->data.gun.bGunAmmoStatus > 0)
+		// Gemini: check attacking hand object consistently in both OCTH and NCTH
+		if (pSoldier->IsValidSecondHandShot() && (*pObjAttHand)[0]->data.gun.bGunStatus >= USABLE && (*pObjAttHand)[0]->data.gun.bGunAmmoStatus > 0)
 		{
 			// only deduct APs when the main gun fires
 			if (pSoldier->ubAttackingHand == HANDPOS)
@@ -170,7 +171,7 @@ static void ApplySuppressorWear(SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeaponObj, U
 }
 
 // DIGICRAB: Barrel extender wear code. Returns TRUE if the extender fell off.
-static BOOLEAN ApplyBarrelExtenderWear(SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeaponObj, UINT16 usUBItem, BOOLEAN fCheckExists)
+static BOOLEAN ApplyBarrelExtenderWear(SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeaponObj, UINT16 usUBItem)
 {
 	if (Item[usUBItem].usItemClass != IC_GUN)
 	{
@@ -178,8 +179,8 @@ static BOOLEAN ApplyBarrelExtenderWear(SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeapo
 	}
 
 	OBJECTTYPE *pAttachment = FindAttachmentByAttachmentClass(pWeaponObj, AC_EXTENDER);
-	BOOLEAN fHasExtender = fCheckExists ? (pAttachment->exists() ? TRUE : FALSE) : (pAttachment != NULL ? TRUE : FALSE);
-	if (!fHasExtender)
+	// Gemini: null-check before calling exists() to avoid UB when no barrel extender is attached
+	if (pAttachment == NULL || !pAttachment->exists())
 	{
 		return FALSE;
 	}
@@ -255,7 +256,7 @@ static void ApplyAmmoAndReloadDelay(SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeaponOb
 }
 
 // Returns TRUE if rocket launcher failed (caller should abort shot and return FALSE).
-static BOOLEAN HandleRocketLauncherMisfire(SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeaponObj, UINT16 usUBItem, UINT16 usDiscardLookupItem, BOOLEAN fFindLaunchableAfterFail)
+static BOOLEAN HandleRocketLauncherMisfire(SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeaponObj, UINT16 usUBItem)
 {
 	if (!Item[usUBItem].rocketlauncher)
 	{
@@ -272,7 +273,7 @@ static BOOLEAN HandleRocketLauncherMisfire(SOLDIERTYPE *pSoldier, OBJECTTYPE *pW
 
 	if (Item[usUBItem].singleshotrocketlauncher)
 	{
-		CreateItem(Item[usDiscardLookupItem].discardedlauncheritem, (*pWeaponObj)[0]->data.objectStatus, pWeaponObj);
+		CreateItem(Item[usUBItem].discardedlauncheritem, (*pWeaponObj)[0]->data.objectStatus, pWeaponObj);
 		DirtyMercPanelInterface(pSoldier, DIRTYLEVEL2);
 		if (Item[usUBItem].usBuddyItem != 0 && Item[Item[usUBItem].usBuddyItem].usItemClass & IC_EXPLOSV)
 		{
@@ -306,21 +307,15 @@ static BOOLEAN HandleRocketLauncherMisfire(SOLDIERTYPE *pSoldier, OBJECTTYPE *pW
 			IgniteExplosion(pSoldier->ubID, CenterX(pSoldier->sGridNo), CenterY(pSoldier->sGridNo), 0, pSoldier->sGridNo, (*pWeaponObj)[0]->data.gun.usGunAmmoItem, pSoldier->pathing.bLevel);
 		}
 
-		if (fFindLaunchableAfterFail)
+		// Gemini: check FindLaunchableAttachment in both OCTH and NCTH (fixes underbarrel/multi-launchable clear in NCTH)
+		OBJECTTYPE *pLaunchable = FindLaunchableAttachment(pWeaponObj, usUBItem);
+		if (pLaunchable)
 		{
-			OBJECTTYPE *pLaunchable = FindLaunchableAttachment(pWeaponObj, usUBItem);
-			if (pLaunchable)
-			{
-				(*pWeaponObj)[0]->data.gun.usGunAmmoItem = pLaunchable->usItem;
-			}
-			else
-			{
-				(*pWeaponObj)[0]->data.gun.usGunAmmoItem = NONE;
-			}
+			(*pWeaponObj)[0]->data.gun.usGunAmmoItem = pLaunchable->usItem;
 		}
 		else
 		{
-			pSoldier->inv[pSoldier->ubAttackingHand][0]->data.gun.usGunAmmoItem = NONE;
+			(*pWeaponObj)[0]->data.gun.usGunAmmoItem = NONE;
 		}
 	}
 
@@ -383,11 +378,11 @@ static void FireBulletForNetworkMode(SOLDIERTYPE *pSoldier, FLOAT dTargetX, FLOA
 	// bottom one is fake (ie not in my control)
 }
 
-static void ApplyPostShotEffects(SOLDIERTYPE *pSoldier, OBJECTTYPE *pLauncherObj, OBJECTTYPE *pObjAttHand, UINT16 usUBItem, UINT16 usKnifeCheckItem)
+static void ApplyPostShotEffects(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjAttHand, UINT16 usUBItem)
 {
 	UINT8 ubVolume = Weapon[usUBItem].ubAttackVolume;
 
-	if (Item[usKnifeCheckItem].usItemClass == IC_THROWING_KNIFE)
+	if (Item[usUBItem].usItemClass == IC_THROWING_KNIFE)
 	{
 		// Here, remove the knife... or (for now) rocket launcher
 		pSoldier->inv[HANDPOS].RemoveObjectsFromStack(1);
@@ -397,7 +392,7 @@ static void ApplyPostShotEffects(SOLDIERTYPE *pSoldier, OBJECTTYPE *pLauncherObj
 	{
 		if (Item[usUBItem].singleshotrocketlauncher)
 		{
-			CreateItem(Item[usUBItem].discardedlauncheritem, (*pLauncherObj)[0]->data.objectStatus, pLauncherObj);
+			CreateItem(Item[usUBItem].discardedlauncheritem, (*pObjAttHand)[0]->data.objectStatus, pObjAttHand);
 			DirtyMercPanelInterface(pSoldier, DIRTYLEVEL2);
 		}
 
@@ -677,6 +672,24 @@ static void ApplyOCTHShotExperience(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjUsed,
 	}
 }
 
+static BOOLEAN SetMuzzleFlashAndBuckshot(SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeaponObj)
+{
+	BOOLEAN fBuckshot = FALSE;
+	if (!CREATURE_OR_BLOODCAT(pSoldier))
+	{
+		pSoldier->flags.fMuzzleFlash = FALSE;
+
+		if (!IsFlashSuppressor(pWeaponObj, pSoldier))
+			pSoldier->flags.fMuzzleFlash = TRUE;
+
+		DebugMsg(TOPIC_JA2, DBG_LEVEL_3, String("UseGun: Muzzle flash = %d", pSoldier->flags.fMuzzleFlash));
+
+		if (AmmoTypes[(*pWeaponObj)[0]->data.gun.ubGunAmmoType].numberOfBullets > 1)
+			fBuckshot = TRUE;
+	}
+	return fBuckshot;
+}
+
 BOOLEAN UseGunNCTH(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 {
 	UINT32 uiMuzzleSway;
@@ -690,14 +703,13 @@ BOOLEAN UseGunNCTH(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 
 	CalcShotAPAndBPCost(pSoldier, sTargetGridNo, sAPCost, iBPCost);
 
-	UINT16 usItemNum = pSoldier->usAttackingWeapon;
-
 	// Flugente: check for underbarrel weapons and use that object if necessary
 	OBJECTTYPE *pObjHand = pSoldier->GetUsedWeapon(&(pSoldier->inv[HANDPOS]));
 	OBJECTTYPE *pObjAttHand = pSoldier->GetUsedWeapon(&pSoldier->inv[pSoldier->ubAttackingHand]);
 	UINT16 usUBItem = pSoldier->GetUsedWeaponNumber(&pSoldier->inv[pSoldier->ubAttackingHand]);
 
-	ApplyPreShotFocusShockAndCovert(pSoldier, sTargetGridNo, pObjHand, usUBItem);
+	// Gemini: use attacking hand weapon (pObjAttHand) consistently in NCTH for dual-wielding safety
+	ApplyPreShotFocusShockAndCovert(pSoldier, sTargetGridNo, pObjAttHand, usUBItem);
 
 	// CALC MUZZLE SWAY
 	if (Item[usUBItem].usItemClass == IC_THROWING_KNIFE)
@@ -711,11 +723,11 @@ BOOLEAN UseGunNCTH(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 		uiMuzzleSway = 0;
 	}
 
-	PlayShotSoundAndDeductPoints(pSoldier, pObjHand, pObjAttHand, pObjHand, usUBItem, sAPCost, iBPCost);
+	PlayShotSoundAndDeductPoints(pSoldier, pObjHand, pObjAttHand, usUBItem, sAPCost, iBPCost);
 
 	ApplySuppressorWear(pSoldier, pObjAttHand, usUBItem);
 
-	if (ApplyBarrelExtenderWear(pSoldier, pObjHand, usUBItem, FALSE))
+	if (ApplyBarrelExtenderWear(pSoldier, pObjAttHand, usUBItem))
 	{
 		// HEADROCK HAM 4: Muzzle sway INCREASES when a barrel extender falls off.
 		if (uiMuzzleSway > 70)
@@ -731,7 +743,9 @@ BOOLEAN UseGunNCTH(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 	// Some things we don't do for knives...
 	if (Item[usUBItem].usItemClass != IC_THROWING_KNIFE)
 	{
-		ApplyAmmoAndReloadDelay(pSoldier, pObjHand, usUBItem);
+		ApplyAmmoAndReloadDelay(pSoldier, pObjAttHand, usUBItem);
+		// Gemini: set fMuzzleFlash in NCTH too so MakeNoise reveals unseen night shooters (matches UseGun)
+		fBuckshot = SetMuzzleFlashAndBuckshot(pSoldier, pObjAttHand);
 	}
 	else // throwing knife
 	{
@@ -739,7 +753,7 @@ BOOLEAN UseGunNCTH(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 		pSoldier->flags.fMuzzleFlash = FALSE;
 	}
 
-	if (HandleRocketLauncherMisfire(pSoldier, pObjHand, usUBItem, usItemNum, FALSE))
+	if (HandleRocketLauncherMisfire(pSoldier, pObjAttHand, usUBItem))
 	{
 		return FALSE;
 	}
@@ -754,13 +768,13 @@ BOOLEAN UseGunNCTH(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 		AdjustTargetCenterPoint(pSoldier, sTargetGridNo, &dTargetX, &dTargetY, &dTargetZ, pObjAttHand, uiMuzzleSway, &sApertureRatio);
 	}
 
-	ApplyNCTHShotExperience(pSoldier, pObjHand, usUBItem, sApertureRatio);
+	ApplyNCTHShotExperience(pSoldier, pObjAttHand, usUBItem, sApertureRatio);
 
 	CreateShotSmokeAnimation(pSoldier, pObjAttHand, usUBItem);
 
 	FireBulletForNetworkMode(pSoldier, dTargetX, dTargetY, dTargetZ, usUBItem, sApertureRatio, fBuckshot);
 
-	ApplyPostShotEffects(pSoldier, pObjHand, pObjAttHand, usUBItem, usItemNum);
+	ApplyPostShotEffects(pSoldier, pObjAttHand, usUBItem);
 
 	DebugMsg(TOPIC_JA2, DBG_LEVEL_3, String("UseGun: done"));
 	return TRUE;
@@ -792,7 +806,7 @@ BOOLEAN UseGun(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 
 	ApplyPreShotFocusShockAndCovert(pSoldier, sTargetGridNo, pObjUsed, usUBItem);
 
-	PlayShotSoundAndDeductPoints(pSoldier, pObjHand, pObjAttHand, pObjUsed, usUBItem, sAPCost, iBPCost);
+	PlayShotSoundAndDeductPoints(pSoldier, pObjHand, pObjAttHand, usUBItem, sAPCost, iBPCost);
 
 	// CALC CHANCE TO HIT
 	if (Item[usUBItem].usItemClass == IC_THROWING_KNIFE)
@@ -808,7 +822,7 @@ BOOLEAN UseGun(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 
 	ApplySuppressorWear(pSoldier, pObjUsed, usUBItem);
 
-	if (ApplyBarrelExtenderWear(pSoldier, pObjUsed, usUBItem, TRUE))
+	if (ApplyBarrelExtenderWear(pSoldier, pObjUsed, usUBItem))
 	{
 		// big penalty to hit
 		if (iHitChance <= (UINT16)(max(30, gGameExternalOptions.ubMinimumCTH + 30)))
@@ -848,21 +862,7 @@ BOOLEAN UseGun(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 	{
 		ApplyAmmoAndReloadDelay(pSoldier, pObjUsed, usUBItem);
 		ApplyOCTHShotExperience(pSoldier, pObjUsed, usUBItem, iHitChance, fGonnaHit);
-
-		// set buckshot and muzzle flash
-		fBuckshot = FALSE;
-		if (!CREATURE_OR_BLOODCAT(pSoldier))
-		{
-			pSoldier->flags.fMuzzleFlash = FALSE;
-
-			if (!IsFlashSuppressor(pObjUsed, pSoldier))
-				pSoldier->flags.fMuzzleFlash = TRUE;
-
-			DebugMsg(TOPIC_JA2, DBG_LEVEL_3, String("UseGun: Muzzle flash = %d", pSoldier->flags.fMuzzleFlash));
-
-			if (AmmoTypes[(*pObjUsed)[0]->data.gun.ubGunAmmoType].numberOfBullets > 1)
-				fBuckshot = TRUE;
-		}
+		fBuckshot = SetMuzzleFlashAndBuckshot(pSoldier, pObjUsed);
 	}
 	else // throwing knife
 	{
@@ -871,7 +871,7 @@ BOOLEAN UseGun(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 		ApplyOCTHShotExperience(pSoldier, pObjUsed, usUBItem, iHitChance, fGonnaHit);
 	}
 
-	if (HandleRocketLauncherMisfire(pSoldier, pObjUsed, usUBItem, usUBItem, TRUE))
+	if (HandleRocketLauncherMisfire(pSoldier, pObjUsed, usUBItem))
 	{
 		return FALSE;
 	}
@@ -880,7 +880,7 @@ BOOLEAN UseGun(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 
 	FireBulletForNetworkMode(pSoldier, dTargetX, dTargetY, dTargetZ, usUBItem, (INT16)(iHitChance - iDiceRoll), fBuckshot);
 
-	ApplyPostShotEffects(pSoldier, pObjUsed, pObjUsed, usUBItem, usUBItem);
+	ApplyPostShotEffects(pSoldier, pObjUsed, usUBItem);
 
 	DebugMsg(TOPIC_JA2, DBG_LEVEL_3, String("UseGun: done"));
 	return TRUE;
