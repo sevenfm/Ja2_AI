@@ -8552,7 +8552,8 @@ STR16	szFoodTextStr[]=
 	L"%s's strength was damaged due to lack of water!",
 	L"%s's health was damaged due to excessive drinking!",
 	L"%s's health was damaged due to lack of water!",
-	L"Sectorwide canteen filling not possible, Food System is off!"
+	// Gemini: fix missing comma that shifted STR_FOOD_HUNGRY/STR_FOOD_THIRSTY out of bounds
+	L"Sectorwide canteen filling not possible, Food System is off!",
 	L"%s is hungry!",
 	L"%s is thirsty!",
 };
@@ -9408,4 +9409,8 @@ STR16 szIMPGearPocketText[] =
 	L"Select additional items", //SMALLPOCK30POS
 	L"Left click to select item / Right click to close window",
 };
+
+// Gemini: compile-time string-table size guards
+#include "TextTableAsserts.h"
+
 #endif //ENGLISH

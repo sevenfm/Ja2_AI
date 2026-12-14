@@ -8546,7 +8546,8 @@ STR16	szFoodTextStr[]=
 	L"%s ослабел от жажды!",
 	L"%s потерял здоровье от того, что выпил слишком много воды!",
 	L"%s потерял здоровье от жажды!",
-	L"Наполнение фляжек в секторе невозможно, Система Еды отключена!"
+	// Gemini: fix missing comma that shifted STR_FOOD_HUNGRY/STR_FOOD_THIRSTY out of bounds
+	L"Наполнение фляжек в секторе невозможно, Система Еды отключена!",
 	L"%s голодает!",
 	L"%s страдает от жажды!",
 };
@@ -9418,4 +9419,8 @@ STR16 szIMPGearPocketText[] =
 	L"Выбрать доп. предметы", //SMALLPOCK30POS
 	L"ЛКМ - выбрать предмет / ПКМ - закрыть окно",
 };
+
+// Gemini: compile-time string-table size guards
+#include "TextTableAsserts.h"
+
 #endif //RUSSIAN

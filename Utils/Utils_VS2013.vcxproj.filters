@@ -114,6 +114,9 @@
     <ClInclude Include="Text.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="TextTableAsserts.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Timer Control.h">
       <Filter>Header Files</Filter>
     </ClInclude>

@@ -57,6 +57,7 @@
     <ClInclude Include="STIConvert.h" />
     <ClInclude Include="Text Input.h" />
     <ClInclude Include="Text.h" />
+    <ClInclude Include="TextTableAsserts.h" />
     <ClInclude Include="Timer Control.h" />
     <ClInclude Include="Utilities.h" />
     <ClInclude Include="Utils All.h" />
