@@ -40,6 +40,7 @@
 	#endif
 
 	#include "items.h"
+	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 	#include "Soundman.h"
 	#include "soldier tile.h"
 	#include "soldier add.h"

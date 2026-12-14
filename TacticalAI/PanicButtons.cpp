@@ -13,6 +13,7 @@
 // sevenfm
 #include "message.h"
 #include "Font Control.h"
+#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 #endif
 
 #include "Queen Command.h"

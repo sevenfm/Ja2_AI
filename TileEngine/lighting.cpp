@@ -48,6 +48,7 @@
 	//#include "Fileman.h"
 	#include "environment.h"
 	#include "PATHAI.H"
+	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 #endif
 
 #define LVL1_L1_PER			(50)

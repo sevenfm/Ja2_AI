@@ -28,6 +28,7 @@
 	#include "Random.h"
 	#include "Explosion Control.h"
 	#include "Meanwhile.h"			// sevenfm
+	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 #endif
 
 #include "Reinforcement.h"

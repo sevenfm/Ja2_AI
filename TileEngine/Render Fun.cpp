@@ -19,6 +19,7 @@
 	//#include "environment.h"
 	#include "dialogue control.h"
 	#include "Random.h"
+	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 	//#include "gamesettings.h"
 #endif
 

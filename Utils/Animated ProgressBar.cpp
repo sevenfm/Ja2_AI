@@ -15,6 +15,7 @@
 #include "Message.h"
 #include "Text.h"
 #include "Loading Screen.h"
+#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 
 double rStart, rEnd;
 double rActual;

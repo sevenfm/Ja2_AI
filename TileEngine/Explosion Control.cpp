@@ -72,6 +72,7 @@
 #include "SkillMenu.h"
 #include "english.h"
 #include "Render Dirty.h"
+#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 #endif
 
 #include "Soldier Macros.h"

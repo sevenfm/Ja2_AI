@@ -38,6 +38,7 @@
 	#include "Campaign Types.h"
 	#include "Tactical Save.h"
 	#include "screenids.h"
+	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 #endif
 
 #ifdef JA2UB

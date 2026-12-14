@@ -18,6 +18,7 @@
 #include "Debug Control.h"
 #include "Random.h"
 #include "Soldier Control.h"
+#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 #endif
 
 #include "connect.h"

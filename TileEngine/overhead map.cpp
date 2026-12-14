@@ -36,6 +36,7 @@
 	//#include "Squads.h"
 	#include "Interactive Tiles.h"
 	#include "gameloop.h"
+	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 	//#include "sysutil.h"
 	//#include "tile surface.h"
 	//#include "GameSettings.h"

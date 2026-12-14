@@ -26,6 +26,7 @@
 // sevenfm:
 #include "english.h"
 #include "ai.h"
+#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 #endif
 
 //#include "Campaign.h"

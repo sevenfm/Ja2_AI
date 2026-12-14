@@ -15,6 +15,7 @@
 	#include "Render Fun.h"
 	// sevenfm
 	#include "Environment.h"
+	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 #endif
 
 extern BOOLEAN DoesSAMExistHere( INT16 sSectorX, INT16 sSectorY, INT16 sSectorZ, INT32 sGridNo );

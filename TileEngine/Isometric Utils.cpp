@@ -20,6 +20,7 @@
 	#include "Map Information.h"
 	#include "Meanwhile.h"
 	#include "strategicmap.h"
+	#include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
 #endif
 
 
