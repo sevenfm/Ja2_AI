@@ -218,8 +218,6 @@ void CreateMouseRegionsActionPanel(void);
 void DestroyMouseRegionsActionPanel(void);
 void ActionPanelMvtCallback(MOUSE_REGION * pRegion, INT32 iReason);
 void ActionPanelBtnCallback(MOUSE_REGION * pRegion, INT32 iReason);
-void ExecuteTacticalAction(UINT32 action_id);
-BOOLEAN TacticalActionActive(UINT32 action_id);
 void InitializeActionPanelData(void);
 
 UINT32 GetInterfacePicWidth(UINT16 usItem );

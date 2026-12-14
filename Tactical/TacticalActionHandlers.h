@@ -108,6 +108,11 @@ BOOLEAN CheckCanSquadToggleStealth(void);
 BOOLEAN CheckCanSquadDropBackpacks(void);
 BOOLEAN CheckCanSquadPickupBackpacks(void);
 
+// Unified tactical action panel / skills menu dispatchers (moved from Tactical/Interface Panels.cpp)
+void ExecuteTacticalAction(UINT32 action_id);
+BOOLEAN TacticalActionAvailable(UINT32 action_id);
+BOOLEAN TacticalActionActive(UINT32 action_id);
+
 // Merc selection helpers
 UINT8 FindNextSmartSelectMerc(BOOLEAN fAll = FALSE);
 UINT8 FindNextUnusedMerc(void);

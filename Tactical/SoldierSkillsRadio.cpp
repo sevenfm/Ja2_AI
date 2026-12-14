@@ -134,9 +134,6 @@
 class OBJECTTYPE;
 #include "connect.h"
 
-extern COVER_DRAW_MODE gubDrawMode;
-extern MINES_DRAW_MODE gubDrawModeMine;
-
 
 // check if Soldier can use the spell skillwise, with fAPCheck = TRUE also check current APs
 BOOLEAN	SOLDIERTYPE::CanUseSkill(INT8 iSkill, BOOLEAN fAPCheck, INT32 sGridNo, INT8 bLevel)
@@ -225,35 +222,36 @@ BOOLEAN	SOLDIERTYPE::CanUseSkill(INT8 iSkill, BOOLEAN fAPCheck, INT32 sGridNo, I
 				canuse = TRUE;
 			break;
 		
+		// Gemini: delegate display-mode availability checks to TacticalActionAvailable
 		case SKILLS_DISPLAY_OFF:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_OFF);
+			canuse = TacticalActionAvailable(TACTICAL_ACTION_DISPLAY_OFF);
 			break;
 		case SKILLS_DISPLAY_MERC_VIEW:
-			canuse = !(gubDrawMode == COVER_DRAW_MERC_VIEW && gubDrawModeMine == MINES_DRAW_OFF);
+			canuse = TacticalActionAvailable(TACTICAL_ACTION_DISPLAY_MERC);
 			break;
 		case SKILLS_DISPLAY_ENEMY_VIEW:
-			canuse = !(gubDrawMode == COVER_DRAW_ENEMY_VIEW && gubDrawModeMine == MINES_DRAW_OFF);
+			canuse = TacticalActionAvailable(TACTICAL_ACTION_DISPLAY_ENEMY);
 			break;
 		case SKILLS_DISPLAY_TRAPS:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_PLAYERTEAM_NETWORKS);
+			canuse = TacticalActionAvailable(TACTICAL_ACTION_DISPLAY_TRAPS);
 			break;
 		case SKILLS_DISPLAY_NETWORK:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NETWORKCOLOURING);
+			canuse = TacticalActionAvailable(TACTICAL_ACTION_DISPLAY_NETWORK);
 			break;
 		case SKILLS_DISPLAY_DETECTOR:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_DETECT_ENEMY);
+			canuse = TacticalActionAvailable(TACTICAL_ACTION_DISPLAY_DETECTOR);
 			break;
-		case  SKILLS_DISPLAY_NETWORK_A:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_A);
+		case SKILLS_DISPLAY_NETWORK_A:
+			canuse = TacticalActionAvailable(TACTICAL_ACTION_DISPLAY_NETWORK_A);
 			break;
 		case SKILLS_DISPLAY_NETWORK_B:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_B);
+			canuse = TacticalActionAvailable(TACTICAL_ACTION_DISPLAY_NETWORK_B);
 			break;
 		case SKILLS_DISPLAY_NETWORK_C:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_C);
+			canuse = TacticalActionAvailable(TACTICAL_ACTION_DISPLAY_NETWORK_C);
 			break;
 		case SKILLS_DISPLAY_NETWORK_D:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_D);
+			canuse = TacticalActionAvailable(TACTICAL_ACTION_DISPLAY_NETWORK_D);
 			break;
 		case SKILLS_ACTION_COWER:
 			canuse = CheckCanStartCower(fAPCheck);
@@ -370,12 +368,8 @@ BOOLEAN	SOLDIERTYPE::CanUseSkill(INT8 iSkill, BOOLEAN fAPCheck, INT32 sGridNo, I
 	return( canuse );
 }
 
-extern void HandleCleanWeapons(BOOLEAN fEntireTeam);
 extern void SetScopeMode(INT32 usMapPos);
 extern INT32 sTraitsMenuTargetGridNo;
-extern void BeginAutoBandage();
-extern void StackAndSort(BOOLEAN fRestrictToAmmo);
-extern void SeparateItems(void);
 
 // use a skill. For safety reasons, this calls CanUseSkill again
 BOOLEAN SOLDIERTYPE::UseSkill(UINT8 iSkill, INT32 usMapPos, INT8 bLevel, UINT32 ID)
@@ -591,55 +585,36 @@ BOOLEAN SOLDIERTYPE::UseSkill(UINT8 iSkill, INT32 usMapPos, INT8 bLevel, UINT32 
 
 		break;
 
+	// Gemini: delegate display-mode actions to ExecuteTacticalAction
 	case SKILLS_DISPLAY_OFF:
-		gubDrawModeMine = MINES_DRAW_OFF;
-		gubDrawMode = COVER_DRAW_OFF;
-		DisplayMines(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_DISPLAY_OFF);
 		break;
 	case SKILLS_DISPLAY_MERC_VIEW:
-		gubDrawMode = COVER_DRAW_MERC_VIEW;
-		gubDrawModeMine = MINES_DRAW_OFF;
-		DisplayMines(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_DISPLAY_MERC);
 		break;
 	case SKILLS_DISPLAY_ENEMY_VIEW:
-		gubDrawMode = COVER_DRAW_ENEMY_VIEW;
-		gubDrawModeMine = MINES_DRAW_OFF;
-		DisplayMines(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_DISPLAY_ENEMY);
 		break;
 	case SKILLS_DISPLAY_TRAPS:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_PLAYERTEAM_NETWORKS;
-		DisplayMines(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_DISPLAY_TRAPS);
 		break;
 	case SKILLS_DISPLAY_NETWORK:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NETWORKCOLOURING;
-		DisplayMines(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_DISPLAY_NETWORK);
 		break;
 	case SKILLS_DISPLAY_DETECTOR:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_DETECT_ENEMY;
-		DisplayMines(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_DISPLAY_DETECTOR);
 		break;
-	case  SKILLS_DISPLAY_NETWORK_A:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_A;
-		DisplayMines(TRUE);
+	case SKILLS_DISPLAY_NETWORK_A:
+		ExecuteTacticalAction(TACTICAL_ACTION_DISPLAY_NETWORK_A);
 		break;
 	case SKILLS_DISPLAY_NETWORK_B:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_B;
-		DisplayMines(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_DISPLAY_NETWORK_B);
 		break;
 	case SKILLS_DISPLAY_NETWORK_C:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_C;
-		DisplayMines(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_DISPLAY_NETWORK_C);
 		break;
 	case SKILLS_DISPLAY_NETWORK_D:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_D;
-		DisplayMines(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_DISPLAY_NETWORK_D);
 		break;
 	case SKILLS_ACTION_COWER:
 		HandleTBStartCower();
@@ -718,8 +693,9 @@ BOOLEAN SOLDIERTYPE::UseSkill(UINT8 iSkill, INT32 usMapPos, INT8 bLevel, UINT32 
 	case SKILLS_SQUAD_PICKUP_BACKPACKS:
 		HandleTBPickUpBackpacks(FALSE);
 		break;
+	// Gemini: delegate overlapping sector & inventory actions to ExecuteTacticalAction
 	case SKILLS_SECTOR_AUTO_BANDAGE:
-		BeginAutoBandage();
+		ExecuteTacticalAction(TACTICAL_ACTION_AUTO_BANDAGE);
 		break;
 	case SKILLS_SECTOR_DROP_BACKPACKS:
 		HandleTBDropBackpacks(TRUE);
@@ -728,52 +704,46 @@ BOOLEAN SOLDIERTYPE::UseSkill(UINT8 iSkill, INT32 usMapPos, INT8 bLevel, UINT32 
 		HandleTBPickUpBackpacks(TRUE);
 		break;
 	case SKILLS_SECTOR_RELOAD_ALL:
-		HandleTBReloadAll();
+		ExecuteTacticalAction(TACTICAL_ACTION_RELOAD_ALL);
 		break;
 	case SKILLS_SECTOR_SWAP_GOGGLES:
-		HandleTBSwapGoggles();
+		ExecuteTacticalAction(TACTICAL_ACTION_SWAP_GOGGLES);
 		break;
 	case SKILLS_SECTOR_REFILL_BAD_WATER:
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[BAD_WATER_REFILL]);
-		SectorFillCanteens(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_BAD_WATER);
 		break;
 	case SKILLS_SECTOR_REFILL_WATER_DRUM:
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[WATER_DRUM_REFILL]);
-		SectorFillCanteensFromWaterDrum();
+		ExecuteTacticalAction(TACTICAL_ACTION_WATER_DRUM);
 		break;
 	case SKILLS_SECTOR_CLEAN_ALL_GUNS:
-		HandleCleanWeapons(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_CLEAN_ALL_GUNS);
 		break;
 	case SKILLS_SECTOR_MILITIA_DROP_GEAR:
-		TeamDropAll(MILITIA_TEAM);
+		ExecuteTacticalAction(TACTICAL_ACTION_MILITIA_DROP_GEAR);
 		break;
 	case SKILLS_SECTOR_MILITIA_TAKE_GEAR:
-		TeamRestock(MILITIA_TEAM);
+		ExecuteTacticalAction(TACTICAL_ACTION_MILITIA_TAKE_GEAR);
 		break;
 	case SKILLS_INVENTORY_MOVE_ITEMS:
-		HandleTacticalMoveItems();
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, pImpButtonText[11]);
+		ExecuteTacticalAction(TACTICAL_ACTION_MOVE_ITEMS);
 		break;
 	case SKILLS_INVENTORY_SORT_ITEMS:
-		StackAndSort(TRUE);
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, pImpButtonText[11]);
+		ExecuteTacticalAction(TACTICAL_ACTION_SORT_ITEMS);
 		break;
 	case SKILLS_INVENTORY_MERGE_ITEMS:
-		StackAndSort(FALSE);
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, pImpButtonText[11]);
+		ExecuteTacticalAction(TACTICAL_ACTION_MERGE_ITEMS);
 		break;
 	case SKILLS_INVENTORY_REMOVE_UNLOAD:
-		SeparateItems();
+		ExecuteTacticalAction(TACTICAL_ACTION_REMOVE_UNLOAD);
 		break;
 	case SKILLS_INVENTORY_ORGANIZE_ITEMS:
-		SeparateItems();
-		StackAndSort(TRUE);
+		ExecuteTacticalAction(TACTICAL_ACTION_ORGANIZE_ITEMS);
 		break;
 	case SKILLS_INVENTORY_AMMO_BOXES:
-		HandleTacticalAmmoCrates(AMMO_BOX);
+		ExecuteTacticalAction(TACTICAL_ACTION_MAKE_BOXES);
 		break;
 	case SKILLS_INVENTORY_AMMO_CRATES:
-		HandleTacticalAmmoCrates(AMMO_CRATE);
+		ExecuteTacticalAction(TACTICAL_ACTION_MAKE_CRATES);
 		break;
 	default:
 		break;
