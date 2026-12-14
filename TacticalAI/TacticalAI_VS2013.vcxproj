@@ -34,6 +34,7 @@
   <ItemGroup>
     <ClCompile Include="AIList.cpp" />
     <ClCompile Include="AIMain.cpp" />
+    <ClCompile Include="AIOpponents.cpp" />
     <ClCompile Include="AIUtils.cpp" />
     <ClCompile Include="Attacks.cpp" />
     <ClCompile Include="BoxerDecideAction.cpp" />
