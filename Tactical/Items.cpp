@@ -9062,12 +9062,6 @@ void CheckEquipmentForFragileItemDamage( SOLDIERTYPE *pSoldier, INT32 iDamage )
 
 BOOLEAN DamageItemOnGround( OBJECTTYPE * pObject, INT32 sGridNo, INT8 bLevel, INT32 iDamage, UINT8 ubOwner )
 {
-#ifdef JA2BETAVERSION
-	CHAR tmpMPDbgString[512];
-	sprintf(tmpMPDbgString,"DamageItemOnGround ( usItem : %i , sGridNo : %i , bLevel : %i , iDamage : %i , ubOwner : %i )\n",pObject->usItem, sGridNo , bLevel , iDamage , ubOwner );
-	MPDebugMsg(tmpMPDbgString);
-#endif
-
 	BOOLEAN			fBlowsUp;
 
 	fBlowsUp = DamageItem( pObject, iDamage, TRUE );

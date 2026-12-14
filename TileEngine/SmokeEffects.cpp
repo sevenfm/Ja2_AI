@@ -321,12 +321,6 @@ INT32 NewSmokeEffect( INT32 sGridNo, UINT16 usItem, INT8 bLevel, UINT8 ubOwner, 
 // ( Replacement algorithm uses distance away )
 void AddSmokeEffectToTile( INT32 iSmokeEffectID, INT8 bType, INT32 sGridNo, INT8 bLevel )
 {
-#ifdef JA2BETAVERSION
-	CHAR tmpMPDbgString[512];
-	sprintf(tmpMPDbgString,"AddSmokeEffectToTile ( iSmokeEffectID : %i , bType : %i , sGridNo : %i , bLevel : %i )\n", iSmokeEffectID, bType , sGridNo , bLevel );
-	MPDebugMsg(tmpMPDbgString);
-#endif
-
 	ANITILE_PARAMS	AniParams;
 	ANITILE					*pAniTile;
 	SMOKEEFFECT	 *pSmoke;
@@ -458,12 +452,6 @@ void AddSmokeEffectToTile( INT32 iSmokeEffectID, INT8 bType, INT32 sGridNo, INT8
 
 void RemoveSmokeEffectFromTile( INT32 sGridNo, INT8 bLevel )
 {
-#ifdef JA2BETAVERSION
-	CHAR tmpMPDbgString[512];
-	sprintf(tmpMPDbgString,"RemoveSmokeEffectFromTile ( sGridNo : %i , bLevel : %i  )\n", sGridNo, bLevel );
-	MPDebugMsg(tmpMPDbgString);
-#endif
-
 	ANITILE *pAniTile;
 	UINT8		ubLevelID;
 

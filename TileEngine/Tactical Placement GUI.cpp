@@ -920,8 +920,6 @@ void EnsureDoneButtonStatus()
 	}
 }
 
-void lockui (bool unlock) {}
-
 void TacticalPlacementHandle()
 {
 	InputAtom InputEvent;

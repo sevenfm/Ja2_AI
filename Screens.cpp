@@ -63,11 +63,6 @@ Screens GameScreens[MAX_SCREENS] =
 	{ DemoExitScreenInit,					DemoExitScreenHandle,					DemoExitScreenShutdown			},
 	{ IntroScreenInit,						IntroScreenHandle,						IntroScreenShutdown					},
 	{ CreditScreenInit,						CreditScreenHandle,						CreditScreenShutdown				},
-	{ MPJoinScreenInit,						MPJoinScreenHandle,						MPJoinScreenShutdown				}, // OJW - 20081129
-	{ MPHostScreenInit,						MPHostScreenHandle,						MPHostScreenShutdown				},
-	{ MPScoreScreenInit,					MPScoreScreenHandle,					MPScoreScreenShutdown				}, // OJW - 20081222
-	{ MPChatScreenInit,					MPChatScreenHandle,					MPChatScreenShutdown				}, // OJW - 20090314
-	{ MPConnectScreenInit,					MPConnectScreenHandle,					MPConnectScreenShutdown				}, // OJW - 20090422
 
 #ifdef JA2BETAVERSION
 	{ AIViewerScreenInit,					AIViewerScreenHandle,			AIViewerScreenShutdown			},

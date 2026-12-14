@@ -1,7 +1,6 @@
 #include "Random.h"
 #include "debug control.h"
 
-bool gfMPDebugOutputRandoms = false;
 
 #ifdef BMP_RANDOM//dnl ch55 111009
 

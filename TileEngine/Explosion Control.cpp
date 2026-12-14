@@ -3080,8 +3080,6 @@ void SpreadEffect(INT32 sGridNo, UINT8 ubRadius, UINT16 usItem, UINT8 ubOwner, B
 	{
 		MakeNoise(NOBODY, sGridNo, bLevel, gpWorldLevelData[sGridNo].ubTerrainID, (UINT8)Explosive[Item[usItem].ubClassIndex].ubVolume, NOISE_EXPLOSION);
 	}
-
-	gfMPDebugOutputRandoms = false;
 }
 
 void ToggleActionItemsByFrequency( INT8 bFrequency )
