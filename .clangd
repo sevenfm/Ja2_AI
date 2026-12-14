@@ -1,0 +1,72 @@
+# clangd configuration for Ja2_AI.
+# Provides fallback flags for newly created .cpp/.h files before compile_commands.json refreshes,
+# and keeps clangd's background index focused on game/engine code.
+
+If:
+  PathExclude:
+    - ext/libpng/.*
+    - ext/zlib/.*
+    - ext/export/.*
+    - GameDirectory/.*
+    - Res/.*
+    - Utils/_(Chinese|Dutch|French|German|Italian|Polish|Russian|Ja25.*)Text\..*
+Index:
+  Background: Build
+
+---
+# Tier 1 (Global / Legacy codebase): silence legacy style noise with -Wno-everything,
+# then re-enable ONLY high-signal, near-zero-noise bug/UB detectors (~0-3 warnings per 10k LOC).
+CompileFlags:
+  Add:
+    - /EHsc
+    - -Wno-everything
+    - -Wreturn-type
+    - -Wformat
+    - -Wuninitialized
+    - -Warray-bounds
+    - -Wsizeof-pointer-memaccess
+    - -Wmemset-transposed-args
+    - -Wnull-dereference
+    - -Wdiv-by-zero
+    - -Wself-assign
+    - -Wstring-plus-int
+    - -Wimplicit-fallthrough
+    - -Wdangling-else
+    - -Wlogical-not-parentheses
+    - -Wbool-conversion
+    - -Wtautological-compare
+    - -Wno-tautological-undefined-compare
+    - -Wswitch-bool
+    - -Wnon-literal-null-conversion
+    - -Wdelete-incomplete
+    - -Wshift-negative-value
+    - -Wtautological-overlap-compare
+    - -Wsizeof-array-div
+    - -Wenum-compare
+    - -Wsometimes-uninitialized
+    - -Wvarargs
+Diagnostics:
+  UnusedIncludes: None
+  Suppress:
+    - standalone_class_nested_name_specifier
+    - typecheck_incomplete_array_needs_initializer
+
+---
+# Tier 2 (Modern C++14 code in Feature/): strict correctness warnings.
+# Note: compile_commands.json invokes clang-cl, where bare -Wall maps to -Weverything;
+# use /clang:-Wall to pass Clang's standard -Wall instead.
+If:
+  PathMatch:
+    - Feature/.*
+CompileFlags:
+  Add:
+    - /clang:-Wall
+    - -Wextra
+    - -Wimplicit-fallthrough
+    - -Wshadow
+    - -Wuninitialized
+    - -Wformat
+    - -Wno-unused-parameter
+    - -Wno-sign-compare
+    - -Wno-missing-field-initializers
+    - -Wno-unknown-pragmas
