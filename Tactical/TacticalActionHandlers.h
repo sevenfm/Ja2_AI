@@ -85,6 +85,29 @@ BOOLEAN HandleTBCheckTransformScope(BOOLEAN fAPCheck);
 BOOLEAN HandleTBCheckTransformFlashlight(BOOLEAN fAPCheck);
 BOOLEAN HandleTBCheckDrinkCanteen(BOOLEAN fAPCheck);
 
+// Selected-merc action availability predicates (moved from Tactical/Interface.cpp)
+BOOLEAN CheckCanClimb(BOOLEAN fAPCheck);
+BOOLEAN CheckCanJumpWindow(BOOLEAN fAPCheck);
+BOOLEAN CheckCanBreakWindow(BOOLEAN fAPCheck);
+BOOLEAN CheckCanStartDrag(BOOLEAN fAPCheck);
+BOOLEAN CheckCanStopDrag(BOOLEAN fAPCheck);
+BOOLEAN CheckCanStartCower(BOOLEAN fAPCheck);
+BOOLEAN CheckCanStopCower(BOOLEAN fAPCheck);
+BOOLEAN CheckCanDropBackpack(BOOLEAN fAPCheck);
+BOOLEAN CheckCanPickupBackpack(BOOLEAN fAPCheck);
+BOOLEAN CheckCanSwitchFireMode(BOOLEAN fAPCheck);
+BOOLEAN CheckCanSwitchScopeMode(BOOLEAN fAPCheck);
+BOOLEAN CheckCanReload(BOOLEAN fAPCheck);
+BOOLEAN CheckCanUnjam(BOOLEAN fAPCheck);
+BOOLEAN CheckCanTransform(BOOLEAN fAPCheck);
+BOOLEAN CheckCanSwitchLaser(BOOLEAN fAPCheck);
+BOOLEAN CheckCanSwitchFlashlight(BOOLEAN fAPCheck);
+BOOLEAN CheckCanSwithScope(BOOLEAN fAPCheck);
+BOOLEAN CheckCanSwitchStock(BOOLEAN fAPCheck);
+BOOLEAN CheckCanSquadToggleStealth(void);
+BOOLEAN CheckCanSquadDropBackpacks(void);
+BOOLEAN CheckCanSquadPickupBackpacks(void);
+
 // Merc selection helpers
 UINT8 FindNextSmartSelectMerc(BOOLEAN fAll = FALSE);
 UINT8 FindNextUnusedMerc(void);
