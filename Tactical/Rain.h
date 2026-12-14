@@ -5,4 +5,7 @@ BOOLEAN IsItAllowedToRenderRain();
 void RenderRain();
 void ResetRain();
 
+// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
+extern INT8 gbCurrentRainIntensity;
+
 #endif

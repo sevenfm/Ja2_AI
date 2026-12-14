@@ -177,4 +177,7 @@ BOOLEAN GetArtilleryLaunchParams( INT32 sStartingGridNo, INT32 sTargetGridNo, UI
 
 void DebugPhysics(STR szOutput);
 
+// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
+void PlaySplashSound( INT32 sGridNo );
+
 #endif

@@ -41,7 +41,7 @@
 // anv: for enemy taunts
 #include "Civ Quotes.h"
 
-extern INT16 DirIncrementer[8];
+// Gemini: removed ad-hoc extern DirIncrementer (declared in Isometric Utils.h)
 
 //
 // CJC DG->JA2 conversion notes
@@ -55,8 +55,7 @@ extern INT16 DirIncrementer[8];
 
 // this define should go in soldier control.h
 
-// sevenfm
-extern INT32 gsLastBulletSpot;
+// Gemini: removed ad-hoc extern gsLastBulletSpot (declared in LOS.h)
 
 void LoadWeaponIfNeeded(SOLDIERTYPE *pSoldier)
 {

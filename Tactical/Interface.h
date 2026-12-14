@@ -671,4 +671,7 @@ BOOLEAN CheckCanSquadToggleStealth(void);
 BOOLEAN CheckCanSquadDropBackpacks(void);
 BOOLEAN CheckCanSquadPickupBackpacks(void);
 
+// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
+void UpdateEnemyUIBar( void );
+
 #endif

@@ -36,6 +36,7 @@
 #include "interface.h"
 #include "Structure Wrap.h"
 #include "Keys.h"
+#include "Rain.h"			// Gemini: explicit include for gbCurrentRainIntensity
 #endif
 
 //////////////////////////////////////////////////////////////////////////////
@@ -51,9 +52,7 @@
 // InWaterOrGas - gas stuff
 // RoamingRange - point patrol stuff
 
-// sevenfm
-extern UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
-extern SECTOR_EXT_DATA	SectorExternalData[256][4];
+// Gemini: removed ad-hoc externs PickSoldierReadyAnimation (unused) and SectorExternalData (Items.h)
 
 std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gSpotDangerCache;
 std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gPathCoverCache;
@@ -89,12 +88,7 @@ bool operator<(const CoverCacheInfo& first, const CoverCacheInfo& second)
 	return false;
 }
 
-//rain
-extern INT8 gbCurrentRainIntensity;
-extern BOOLEAN gfLightningInProgress;
-extern BOOLEAN gfHaveSeenSomeone;
-extern UINT8 ubRealAmbientLightLevel;
-//end rain
+// Gemini: removed ad-hoc externs (gbCurrentRainIntensity in Rain.h; others unused)
 
 UINT8 Urgency[NUM_STATUS_STATES][NUM_MORALE_STATES] =
 {
@@ -4956,8 +4950,7 @@ BOOLEAN AggressiveAI(SOLDIERTYPE *pSoldier)
 	return FALSE;
 }
 
-extern INT32 giSmokeTestSpot;
-extern INT8 gbSmokeTestLevel;
+// Gemini: removed ad-hoc externs giSmokeTestSpot / gbSmokeTestLevel (declared in LOS.h)
 
 BOOLEAN gfTacticalLOS[256][256];
 UINT8 gubTacticalCTGT[256][256];

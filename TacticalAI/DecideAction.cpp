@@ -45,6 +45,9 @@
 
 // travnik: SAM-site artillery
 #include "ArtillerySAM.h"
+// Gemini: explicit includes for canonical declarations (replacing ad-hoc externs)
+#include "TeamTurns.h"
+#include "Strategic AI.h"
 #endif
 
 #include "connect.h"
@@ -54,11 +57,7 @@
 //			On the bottom here, there are these functions made
 //////////////////////////////////////////////////////////////////////
 
-extern BOOLEAN gfHiddenInterrupt;
-extern BOOLEAN gfUseAlternateQueenPosition;
-extern UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
-extern void IncrementWatchedLoc( UINT8 ubID, INT32 sGridNo, INT8 bLevel, BOOLEAN fCommunicate );
-//extern void BeginMultiPurposeLocator( INT32 sGridNo, INT8 bLevel, BOOLEAN fSlideTo );
+// Gemini: removed ad-hoc externs (declared in TeamTurns.h, Strategic AI.h, Soldier Functions.h, opplist.h)
 
 STR8 gStr8AlertStatus[] = {"Green", "Yellow", "Red", "Black"};
 STR8 gStr8Attitude[] = {"DEFENSIVE", "BRAVESOLO", "BRAVEAID", "CUNNINGSOLO", "CUNNINGAID", "AGGRESSIVE", "MAXATTITUDES", "ATTACKSLAYONLY"};
@@ -67,7 +66,7 @@ STR8 gStr8Team[] = {"OUR_TEAM", "ENEMY_TEAM", "CREATURE_TEAM", "MILITIA_TEAM", "
 STR8 gStr8Class[] = {"SOLDIER_CLASS_NONE", "SOLDIER_CLASS_ADMINISTRATOR", "SOLDIER_CLASS_ELITE", "SOLDIER_CLASS_ARMY", "SOLDIER_CLASS_GREEN_MILITIA", "SOLDIER_CLASS_REG_MILITIA", "SOLDIER_CLASS_ELITE_MILITIA", "SOLDIER_CLASS_CREATURE", "SOLDIER_CLASS_MINER", "SOLDIER_CLASS_ZOMBIE"};
 STR8 gStr8Knowledge[] = {"HEARD_3_TURNS_AGO", "HEARD_2_TURNS_AGO", "HEARD_LAST_TURN", "HEARD_THIS_TURN", "NOT_HEARD_OR_SEEN", "SEEN_CURRENTLY", "SEEN_THIS_TURN", "SEEN_LAST_TURN", "SEEN_2_TURNS_AGO", "SEEN_3_TURNS_AGO"};
 
-extern STR szAction[];
+// Gemini: removed ad-hoc extern szAction (declared in AIInternals.h)
 
 // global status time counters to determine what takes the most time
 

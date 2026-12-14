@@ -17,14 +17,14 @@
 // added by SANDRO
 #include "Soldier Profile.h"
 #include "GameSettings.h"
+#include "Auto Bandage.h"	// Gemini: explicit include for gfAutoBandageFailed
 #endif
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
 
-
-extern BOOLEAN gfAutoBandageFailed;
+// Gemini: removed ad-hoc extern gfAutoBandageFailed (declared in Auto Bandage.h)
 
 //
 // This file contains code devoted to the player AI-controlled medical system.	Maybe it

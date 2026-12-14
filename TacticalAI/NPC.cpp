@@ -48,6 +48,7 @@
 #include "GameSettings.h" // added by SANDRO
 #include "Soldier Profile.h"
 #include "GameVersion.h"
+#include "SaveLoadGame.h"	// Gemini: explicit include for guiCurrentSaveGameVersion/ReadFieldByField
 #endif
 #include "Soldier Profile.h"
 #include "BriefingRoom_Data.h"
@@ -139,8 +140,7 @@ UINT8	gubAlternateNPCFileNumsForElliotMeanwhiles[] = { 180, 181, 182, 183, 184, 
 BOOLEAN gfDisplayScreenMsgOnRecordUsage = FALSE;
 #endif
 
-extern void PauseAITemporarily( void );
-extern void PayOffSkyriderDebtIfAny( );
+// Gemini: removed ad-hoc externs PauseAITemporarily (Overhead.h) and unused PayOffSkyriderDebtIfAny
 //
 // NPC QUOTE LOW LEVEL ROUTINES
 //
@@ -463,7 +463,7 @@ void BackupOriginalQuoteFile( UINT8 ubNPC )
 	gpNPCQuoteInfoArray[ubNPC] = NULL;
 }
 
-extern UINT32 guiCurrentSaveGameVersion;
+// Gemini: removed ad-hoc extern guiCurrentSaveGameVersion (declared in SaveLoadGame.h)
 BOOLEAN EnsureQuoteFileLoaded( UINT8 ubNPC )
 {
 	BOOLEAN			fLoadFile = FALSE;
@@ -3329,7 +3329,7 @@ BOOLEAN SaveNPCInfoToSaveGameFile( HWFILE hFile )
 	return( TRUE );
 }
 
-extern INT32 ReadFieldByField(HWFILE hFile, PTR pDest, UINT32 uiFieldSize, UINT32 uiElementSize, UINT32  uiCurByteCount);
+// Gemini: removed ad-hoc extern ReadFieldByField (declared in SaveLoadGame.h)
 
 BOOLEAN LoadNPCInfoFromSavedGameFile( HWFILE hFile, UINT32 uiSaveGameVersion )
 {

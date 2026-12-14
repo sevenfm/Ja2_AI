@@ -1,12 +1,17 @@
+#ifndef _AI_INTERNALS_H
+#define _AI_INTERNALS_H
+
 #include "types.h"
 #include "Isometric Utils.h"
 #include "Animation Control.h"
 #include "Overhead.h"
 #include "random.h"
 #include "Points.h"
+#include "ai.h"			// Gemini: for CoverCacheInfo
 
 #include <iostream>
 #include <iomanip>
+#include <map>			// Gemini: for AI cover/danger cache externs
 
 
 extern BOOLEAN gfTurnBasedAI;
@@ -295,3 +300,19 @@ BOOLEAN GetFarthestOpponent(SOLDIERTYPE *pSoldier, UINT8* puID, INT16 sRange);
 
 // are there more allies than friends in adjacent sectors?
 BOOLEAN MoreFriendsThanEnemiesInNearbysectors(UINT8 ausTeam, INT16 aX, INT16 aY, INT8 aZ);
+
+// Gemini: canonical declarations (moved from ad-hoc .cpp externs)
+extern STR16 gStrAction[];
+extern STR szAction[];
+extern STR szSkillName[];
+extern STR8 gStr8AlertStatus[];
+extern STR8 gStr8Attitude[];
+extern STR8 gStr8Orders[];
+extern STR8 gStr8Team[];
+extern STR8 gStr8Class[];
+extern UINT32 guiAILastCoverCounter;
+extern std::map<CoverCacheInfo, BOOLEAN, std::less<>> gCoverCache;
+extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gSpotDangerCache;
+extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gPathCoverCache;
+
+#endif

@@ -446,4 +446,7 @@ void SetExternMapscreenSpeechPanelXY( INT16 sXPos, INT16 sYPos );
 void RemoveJerryMiloBrokenLaptopOverlay();
 #endif
 
+// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
+extern FACETYPE *gpCurrentTalkingFace;
+
 #endif

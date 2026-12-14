@@ -17,13 +17,7 @@ void LogCreatureInfo(SOLDIERTYPE *pSoldier, STR8 zName);
 class OBJECTTYPE;
 class SOLDIERTYPE;
 
-extern STR8 gStr8AlertStatus[];
-extern STR8 gStr8Attitude[];
-extern STR8 gStr8Orders[];
-extern STR8 gStr8Team[];
-extern STR8 gStr8Class[];
-
-extern INT8 STRAIGHT; //lal
+// Gemini: removed ad-hoc externs gStr8* (AIInternals.h) and STRAIGHT (opplist.h)
 
 #define CAN_CALL( s ) (s->ubBodyType != BLOODCAT && s->ubBodyType != LARVAE_MONSTER && s->ubBodyType != INFANT_MONSTER)
 #define CAN_LISTEN_TO_CALL( s ) (s->ubBodyType != BLOODCAT && s->ubBodyType != LARVAE_MONSTER)

@@ -51,19 +51,7 @@
 //			On the bottom here, there are these functions made
 //////////////////////////////////////////////////////////////////////
 
-extern BOOLEAN gfHiddenInterrupt;
-extern BOOLEAN gfUseAlternateQueenPosition;
-extern UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
-//extern void IncrementWatchedLoc( UINT8 ubID, INT32 sGridNo, INT8 bLevel, BOOLEAN fCommunicate );
-extern void BeginMultiPurposeLocator( INT32 sGridNo, INT8 bLevel, BOOLEAN fSlideTo );
-
-extern STR8 gStr8AlertStatus[];
-extern STR8 gStr8Attitude[];
-extern STR8 gStr8Orders[];
-extern STR8 gStr8Team[];
-extern STR8 gStr8Class[];
-
-extern STR szAction[];
+// Gemini: removed ad-hoc externs (szAction declared in AIInternals.h; all others unused in this file)
 
 INT8 TankDecideActionGreen(SOLDIERTYPE *pSoldier)
 {

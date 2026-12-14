@@ -576,6 +576,9 @@ typedef struct
 
 } SECTOR_EXT_DATA;
 
+// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
+extern SECTOR_EXT_DATA SectorExternalData[256][4];
+
 // get dirt increase for object with attachments, fConsiderAmmo: with ammo
 FLOAT GetItemDirtIncreaseFactor( OBJECTTYPE * pObj, BOOLEAN fConsiderAmmo = TRUE );
 

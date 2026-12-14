@@ -51,13 +51,12 @@ INT16	gsBestCover;
 // NB Change this to true to get visible cover debug -- CJC
 BOOLEAN gfDisplayCoverValues = FALSE;
 #endif
-extern void RenderCoverDebug( void );
+// Gemini: removed ad-hoc extern RenderCoverDebug (declared in renderworld.h)
 #endif
 
 INT16	gubAIPathCosts[AI_PATHCOST_DIM][AI_PATHCOST_DIM];
 
-extern UINT8 gubAICounter;
-extern BOOLEAN gfTurnBasedAI;
+// Gemini: removed ad-hoc externs gubAICounter (unused) and gfTurnBasedAI (declared in AIInternals.h)
 
 INT32 CalcPercentBetter(INT32 iOldValue, INT32 iNewValue, INT32 iOldScale, INT32 iNewScale)
 {
@@ -902,7 +901,7 @@ UINT8 NumberOfTeamMatesAdjacent( SOLDIERTYPE * pSoldier, INT32 sGridNo )
 	return( ubCount );
 }
 
-extern UINT32 guiAILastCoverCounter;
+// Gemini: removed ad-hoc extern guiAILastCoverCounter (declared in AIInternals.h)
 
 INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bReserveAP, BOOLEAN fAttack)
 {
@@ -3583,8 +3582,7 @@ BOOLEAN CanClimbFromHere (SOLDIERTYPE * pSoldier)
 	return FindDirectionForClimbing( pSoldier, pSoldier->sGridNo ) != DIRECTION_IRRELEVANT;
 }
 
-extern BUILDING gBuildings[ MAX_BUILDINGS ];
-extern UINT8 gubNumberOfBuildings;
+// Gemini: removed unused ad-hoc externs gBuildings / gubNumberOfBuildings
 
 // sevenfm: new calculation using FindHeigherLevel/FindLowerLevel
 INT8 FindDirectionForClimbing( SOLDIERTYPE *pSoldier, INT32 sGridNo )

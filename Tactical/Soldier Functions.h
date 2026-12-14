@@ -25,4 +25,9 @@ void HandleCrowShadowVisibility( SOLDIERTYPE *pSoldier );
 
 //BOOLEAN DoesSoldierWearGasMask(SOLDIERTYPE *pSoldier);//dnl ch40 200909
 
+// Gemini: canonical declarations (moved from ad-hoc .cpp externs)
+UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
+void PlaySoldierFootstepSound( SOLDIERTYPE *pSoldier );
+void HandleSystemNewAISituation( SOLDIERTYPE *pSoldier, BOOLEAN fResetABC );
+
 #endif

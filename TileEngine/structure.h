@@ -145,4 +145,7 @@ UINT8				StructureFlagToType( UINT32 uiFlag );
 
 UINT32 GetStructureOpenSound( STRUCTURE *pStructure, BOOLEAN fClose );
 
+// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
+extern UINT8 gubMaterialArmour[];
+
 #endif

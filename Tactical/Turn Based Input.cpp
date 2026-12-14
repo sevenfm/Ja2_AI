@@ -143,6 +143,7 @@
 #include "SaveLoadMap.h"
 #include "Map Information.h"
 #include "Keys.h"
+#include "Rain.h"						// Gemini: explicit include for gbCurrentRainIntensity
 // travnik: object-layer stash interaction.
 #include "Feature/ContainerLoot/ContainerLoot.h"
 //#include <chrono>
@@ -189,17 +190,13 @@ UINT32 guiUITargetSoldierId = NOBODY;
 extern COVER_DRAW_MODE gubDrawMode;
 extern MINES_DRAW_MODE gubDrawModeMine;
 
-extern UINT16 PickSoldierReadyAnimation(SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance);
-
 BOOLEAN gfShowHelpPicture = FALSE;
 
-extern SECTOR_EXT_DATA	SectorExternalData[256][4];
+// Gemini: removed ad-hoc externs declared in Soldier Functions.h, Items.h, Rain.h, SkillMenu.h, LOS.h, AIInternals.h
 extern StrategicMapElement StrategicMap[];
 extern BOOLEAN GetPlayerControlledPrisonList(std::vector<UINT32>& arSectorIDVector);
 extern BOOLEAN AnyItemsVisibleOnLevel(ITEM_POOL *pItemPool, INT8 bZLevel);
-extern void PlaySoldierFootstepSound(SOLDIERTYPE *pSoldier);
 extern void InternalPlaySoldierFootstepSound(SOLDIERTYPE * pSoldier, BOOLEAN fStanceBased);
-extern INT8 gbCurrentRainIntensity;
 extern INT8 GetRainIntensityFromEnvWeather();
 extern INT16 GetDayVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sSpot, INT8 bLevel);
 extern INT16 GetBrightLightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sSpot, INT8 bLevel);
@@ -215,15 +212,9 @@ extern ArtillerySAM		gArtillerySAM;
 extern ReinforcementSector	gReinforcementSector;
 extern ReinforcementNumber	gReinforcementNumber;
 extern SoldierSelection	gSoldierSelection;
-extern DragSelection	gDragSelection;
 extern CovertSelection	gCovertSelection;
 
-extern INT32 giSmokeTestSpot;
-extern INT8 gbSmokeTestLevel;
-
 extern BOOLEAN gfShowNCTHInfo;
-
-extern INT32 gsLastBulletSpot;
 
 extern UINT8 gubLastInterruptedGuy;
 extern CHAR16 gzSectorDescription[256][4][MAX_SECTOR_DESCRIPTION_LENGTH];
@@ -232,8 +223,6 @@ extern  MOUSE_REGION    gMPanelRegion;
 
 extern UINT32 guiNewUICursor;
 extern SOLDIERTYPE *pTMilitiaSoldier;
-
-extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gPathCoverCache;
 
 void HandleTalkingMenuKeys( InputAtom *pInputEvent, UINT32 *puiNewEvent );
 void HandleMenuKeys( InputAtom *pInputEvent, UINT32 *puiNewEvent );

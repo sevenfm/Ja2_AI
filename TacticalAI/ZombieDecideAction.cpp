@@ -32,18 +32,14 @@
 #include "rotting corpses.h"
 #include "GameSettings.h"
 #include "Dialogue Control.h"
+// Gemini: explicit includes for canonical declarations (replacing ad-hoc externs)
+#include "TeamTurns.h"
+#include "Interface.h"
 #endif
 #include "connect.h"
 #include "Text.h"
 
-extern BOOLEAN gfHiddenInterrupt;
-extern void BeginMultiPurposeLocator( INT32 sGridNo, INT8 bLevel, BOOLEAN fSlideTo );
-
-extern STR8 gStr8AlertStatus[];
-extern STR8 gStr8Attitude[];
-extern STR8 gStr8Orders[];
-extern STR8 gStr8Team[];
-extern STR8 gStr8Class[];
+// Gemini: removed ad-hoc externs (declared in TeamTurns.h, Interface.h, AIInternals.h)
 
 void LogZombieInfo(SOLDIERTYPE *pSoldier, STR8 zName);
 

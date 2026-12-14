@@ -73,6 +73,11 @@
 #include "english.h"
 #include "Render Dirty.h"
 #include "GameSettings.h"	// Gemini: explicit include (decoupled from Soldier Control.h)
+// Gemini: explicit includes for canonical declarations (replacing ad-hoc externs)
+#include "worlddef.h"
+#include "Militia Control.h"
+#include "structure.h"
+#include "Strategic Town Loyalty.h"
 #endif
 
 #include "Soldier Macros.h"
@@ -115,11 +120,8 @@ void FireFragments( UINT8 ubOwner, INT16 sX, INT16 sY, INT16 sZ, UINT16 usItem, 
 // Flugente: shoot a gun without anyone operating it (used for makeshift traps wih guns)
 void FireFragmentsTrapGun( SOLDIERTYPE* pThrower, INT32 gridno, INT16 sZ, OBJECTTYPE* pObj, UINT8 ubDirection = NORTH );
 
-extern INT8	gbSAMGraphicList[ MAX_NUMBER_OF_SAMS ];
-extern	void AddToShouldBecomeHostileOrSayQuoteList( UINT8 ubID );
-extern void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation );
+// Gemini: removed ad-hoc externs (declared in strategicmap.h, worlddef.h, Militia Control.h; AddToShouldBecomeHostileOrSayQuoteList unused)
 void FatigueCharacter( SOLDIERTYPE *pSoldier );
-extern UINT8	gubRadioCursorMode;
 
 #ifdef JA2UB
 void HandleSeeingFortifiedDoor( UINT32 sGridNo );//Ja25 UB
@@ -223,7 +225,7 @@ UINT8			gubPersonToSetOffExplosions = NOBODY;
 
 INT32			gsTempActionGridNo = NOWHERE;
 
-extern UINT8 gubInterruptProvoker;
+// Gemini: removed ad-hoc extern gubInterruptProvoker (declared in opplist.h)
 
 #define	NUM_EXPLOSION_SLOTS	 100
 
@@ -231,8 +233,7 @@ extern UINT8 gubInterruptProvoker;
 EXPLOSIONTYPE	gExplosionData[ NUM_EXPLOSION_SLOTS ];
 UINT32		guiNumExplosions = 0;
 
-// Flugente: for roof destruction
-extern UINT8 gubMaterialArmour[];
+// Gemini: removed ad-hoc extern gubMaterialArmour (declared in structure.h)
 
 // defines how much of a roofs tiles armour partially counts for neighbouring tiles - this is used in calculating the 'structural integrity' of a roof
 #define WALLSTRENGTH_NEIGHBOURING_PER_TILE	0.75f
@@ -284,7 +285,7 @@ void RecountExplosions( void )
 }
 
 
-extern void HandleLoyaltyForDemolitionOfBuilding( SOLDIERTYPE *pSoldier, INT16 sPointsDmg );
+// Gemini: removed ad-hoc extern HandleLoyaltyForDemolitionOfBuilding (declared in Strategic Town Loyalty.h)
 
 // GENERATE EXPLOSION
 void InternalIgniteExplosion( UINT8 ubOwner, INT16 sX, INT16 sY, INT16 sZ, INT32 sGridNo, UINT16 usItem, BOOLEAN fLocate, INT8 bLevel, UINT8 ubDirection, OBJECTTYPE * pObj )
@@ -6420,8 +6421,7 @@ void HandleRoofDestruction(INT32 sGridNo, INT16 sDamage)
 	SetRenderFlags(RENDER_FLAG_FULL);
 }
 
-extern DragSelection	gDragSelection;
-extern SkillSelection	gSkillSelection;
+// Gemini: removed ad-hoc externs gDragSelection (declared in SkillMenu.h) and unused gSkillSelection
 
 // Flugente: show warnings around armed timebombs both in map and inventories
 void HandleExplosionWarningAnimations()

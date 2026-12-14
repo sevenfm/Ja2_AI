@@ -126,6 +126,9 @@
 
 // travnik: artillery strike via captured SAM site
 #include "ArtillerySAM.h"
+// Gemini: explicit includes for canonical declarations (replacing ad-hoc externs)
+#include "AIInternals.h"
+#include "Militia Control.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -143,11 +146,10 @@ UINT16 usForceAnimState = INVALID_ANIMATION;//dnl ch70 170913
 
 //extern BOOLEAN fAllowTacticalMilitiaCommand; //lal
 
-extern INT16 DirIncrementer[8];
+// Gemini: removed ad-hoc externs DirIncrementer (Isometric Utils.h) and gubRadioCursorMode (Militia Control.h)
 
 // sevenfm: used in auto taking concertina/sandbag items from inventory
 extern BOOLEAN gfShiftBombPlant;
-extern UINT8	gubRadioCursorMode;
 
 extern INT32 iHelicopterVehicleId;
 
@@ -161,11 +163,9 @@ extern INT32 iHelicopterVehicleId;
 
 extern void TeleportSelectedSoldier( void );
 extern BOOLEAN AddSoldierToSectorNoCalculateDirectionUseAnimation( UINT8 ubID, UINT16 usAnimState, UINT16 usAnimCode );
-extern void PlaySplashSound(INT32 sGridNo);
 extern BOOLEAN IsShowOffNearBy(SOLDIERTYPE * pSoldier); // Added by SANDRO
 
-// Flugente: external sector data
-extern SECTOR_EXT_DATA	SectorExternalData[256][4];
+// Gemini: removed ad-hoc externs PlaySplashSound (physics.h) and SectorExternalData (Items.h)
 
 // Enumerate extended directions
 enum
@@ -7280,9 +7280,7 @@ void SOLDIERTYPE::EVENT_SetSoldierDirection( UINT16	usNewDirection )
 	}*/
 }
 
-extern std::map<CoverCacheInfo, BOOLEAN, std::less<>> gCoverCache;
-extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gSpotDangerCache;
-extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gPathCoverCache;
+// Gemini: removed ad-hoc externs gCoverCache/gSpotDangerCache/gPathCoverCache (declared in AIInternals.h)
 
 void SOLDIERTYPE::EVENT_BeginMercTurn( BOOLEAN fFromRealTime, INT32 iRealTimeCounter )
 {

@@ -73,6 +73,10 @@ class SOLDIERTYPE;
 #include "connect.h"
 #include "fresh_header.h"
 #include "DoorInterruptHandler.h"	// door_interrupt: post-door-open sight and interrupt orchestration
+// Gemini: explicit includes for canonical declarations (replacing ad-hoc externs)
+#include "Strategic Movement.h"
+#include "Overhead.h"
+#include "AIInternals.h"
 #define		NO_JUMP											0
 // r9279 muzzle flash fix by Asdow
 #define		MAX_ANIFRAMES_PER_FLASH			3
@@ -82,7 +86,7 @@ class SOLDIERTYPE;
 
 BOOLEAN		gfLastMercTalkedAboutKillingID = NOBODY;
 
-extern void AddFuelToVehicle( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pVehicle );
+// Gemini: removed ad-hoc extern AddFuelToVehicle (declared in Strategic Movement.h)
 
 DOUBLE		gHopFenceForwardSEDist[ NUMSOLDIERBODYTYPES ] = { 2.2, 0.7, 3.2, 0.7 };
 DOUBLE		gHopFenceForwardNWDist[ NUMSOLDIERBODYTYPES ] = { 2.7, 1.0, 2.7, 1.0 };
@@ -101,15 +105,7 @@ BOOLEAN CheckForImproperFireGunEnd( SOLDIERTYPE *pSoldier );
 BOOLEAN OKHeightDest( SOLDIERTYPE *pSoldier, INT32 sNewGridNo );
 BOOLEAN HandleUnjamAnimation( SOLDIERTYPE *pSoldier );
 
-extern void HandleSystemNewAISituation( SOLDIERTYPE *pSoldier, BOOLEAN fResetABC );
-extern void PlaySoldierFootstepSound( SOLDIERTYPE *pSoldier );
-extern UINT8 NumCapableEnemyInSector( );
-extern BOOLEAN gfKillingGuysForLosingBattle;
-extern UINT8 gubInterruptProvoker;
-
-extern UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
-extern void PlaySplashSound(INT32 sGridNo);
-extern BOOLEAN InLightAtNight(INT32 sGridNo, INT8 bLevel);
+// Gemini: removed ad-hoc externs (declared in Soldier Functions.h, Overhead.h, physics.h, AIInternals.h; gubInterruptProvoker/PickSoldierReadyAnimation unused)
 
 // Animation code explanations!
 //

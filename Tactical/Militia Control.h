@@ -26,4 +26,7 @@ void SetTacticalPopUpMilitiaControlBoxXY( SOLDIERTYPE *pSoldier );
 
 BOOLEAN CreateDestroyMilitiaControlPopUpBoxes( void );
 
+// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
+extern UINT8 gubRadioCursorMode;
+
 #endif

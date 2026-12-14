@@ -160,4 +160,7 @@ BOOLEAN FindWindowJumpDirection( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bSta
 // Flugente: is this gridno near a player merc?
 BOOLEAN GridNoNearPlayerMercs( INT32 sGridNo, INT16 sRadius );
 
+// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
+extern INT16 DirIncrementer[8];
+
 #endif

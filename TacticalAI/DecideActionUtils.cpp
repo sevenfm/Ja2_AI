@@ -38,9 +38,7 @@
 #include "Keys.h"
 #endif
 
-// sevenfm
-extern UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
-extern SECTOR_EXT_DATA	SectorExternalData[256][4];
+// Gemini: removed ad-hoc externs PickSoldierReadyAnimation (Soldier Functions.h) and unused SectorExternalData (Items.h)
 
 BOOLEAN DecideCuttingFenceFlank(SOLDIERTYPE *pSoldier)
 {

@@ -285,4 +285,9 @@ FLOAT CalcCounterForceChange( SOLDIERTYPE * pShooter, UINT32 uiCounterForceAccur
 // sevenfm
 INT32 BulletImpactReducedByRange(INT32 iImpact, INT32 iDistanceTravelled, INT32 iRange, BOOLEAN fBuckshot);
 
+// Gemini: canonical declarations (moved from ad-hoc .cpp externs)
+extern INT32 giSmokeTestSpot;
+extern INT8 gbSmokeTestLevel;
+extern INT32 gsLastBulletSpot;
+
 #endif

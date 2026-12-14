@@ -16,4 +16,7 @@ void HandleAutoBandagePending( );
 // ste the autobandage as complete
 void SetAutoBandageComplete( void );
 
+// Gemini: canonical declaration (moved from ad-hoc .cpp externs)
+extern BOOLEAN gfAutoBandageFailed;
+
 #endif
