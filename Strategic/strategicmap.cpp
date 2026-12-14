@@ -123,7 +123,6 @@
 #include "Luaglobal.h"
 #endif
 
-#include "connect.h" //hayden added alot ""'s to get around client spawing random/different placed AI
 #include "SaveLoadGame.h"
 #include "Strategic Mines.h"
 #include "Strategic Mines LUA.h"
@@ -2332,15 +2331,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 			SetPendingNewScreen(GAME_SCREEN);
 			if( !NumEnemyInSector( ) )
 			{
-				if (is_networked)
-				{
-					if(is_server && gEnemyEnabled == 1)
-						PrepareEnemyForSectorBattle();
-				}
-				else
-				{
-					PrepareEnemyForSectorBattle();
-				}
+				PrepareEnemyForSectorBattle();
 			}
 
 			// travnik: проверка размещения юнитов вынесена в AssertAllSoldiersPlacedInSector()
@@ -2350,15 +2341,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 			if( gubNumCreaturesAttackingTown && !gbWorldSectorZ &&
 				gubSectorIDOfCreatureAttack == SECTOR( gWorldSectorX, gWorldSectorY ) )
 			{
-				if (is_networked)
-				{
-					if(is_server && gCreatureEnabled == 1)
-						PrepareCreaturesForBattle();
-				}
-				else
-				{
-					PrepareCreaturesForBattle();
-				}
+				PrepareCreaturesForBattle();
 			}
 			if( gfGotoSectorTransition )
 			{
@@ -2698,37 +2681,13 @@ void PrepareLoadedSector()
 			}
 		}
 
-		if (is_networked)
-		{
-			if( is_server && fAddCivs && gCivEnabled == 1)//hayden its around here we apply .ini choices for Ai
-			{
-				AddSoldierInitListTeamToWorld( CIV_TEAM, 255 );
-			}
-		}
-		else if (fAddCivs)
+		if (fAddCivs)
 		{
 			AddSoldierInitListTeamToWorld( CIV_TEAM, 255 );
 		}
 
-		if (is_networked)
-		{
-			if(is_server && gMilitiaEnabled == 1)
-				AddSoldierInitListTeamToWorld( MILITIA_TEAM, 255 );
-		}
-		else
-		{
-			AddSoldierInitListTeamToWorld( MILITIA_TEAM, 255 );
-		}
-		
-		if (is_networked)
-		{
-			if(is_server && gCreatureEnabled == 1)
-				AddSoldierInitListBloodcats();
-		}
-		else
-		{
-			AddSoldierInitListBloodcats();
-		}
+		AddSoldierInitListTeamToWorld( MILITIA_TEAM, 255 );
+		AddSoldierInitListBloodcats();
 
 		// Lua 1.13 port: script-defined actions on tactical sector entry (called on EVERY sector load,
 		// after all teams have been placed, so the script can see and modify the resulting situation)
@@ -2778,21 +2737,8 @@ void PrepareLoadedSector()
 		}
 		#endif
 
-		// Haydent
-		if (is_networked)
-		{
-			if(is_server && gCreatureEnabled == 1)
-				PrepareCreaturesForBattle();
-
-			// Haydent
-			if(is_server && gMilitiaEnabled == 1)
-				PrepareMilitiaForTactical(FALSE);
-		}
-		else
-		{
-			PrepareCreaturesForBattle();
-			PrepareMilitiaForTactical(TRUE);
-		}
+		PrepareCreaturesForBattle();
+		PrepareMilitiaForTactical(TRUE);
 
 		// OK, set varibles for entring this new sector...
 		gTacticalStatus.fVirginSector = TRUE;
@@ -2806,30 +2752,14 @@ void PrepareLoadedSector()
 //			fEnemyPresenceInThisSector = PrepareEnemyForSectorBattle();
 		}
 		
-		if (is_networked)
-		{
-			if(is_server && gCivEnabled == 1)
-				AddProfilesNotUsingProfileInsertionData(); //hayden: is just for civ's
-		}
-		else
-		{
-			AddProfilesNotUsingProfileInsertionData();
-		}
+		AddProfilesNotUsingProfileInsertionData();
 #ifdef JA2UB
 //Ja25 No meanwhiles
 #else
 		if( !AreInMeanwhile() || GetMeanwhileID() == INTERROGATION )
 #endif
 		{
-			if (is_networked)
-			{
-				if(is_server && gEnemyEnabled == 1)
-					fEnemyPresenceInThisSector = PrepareEnemyForSectorBattle();
-			}
-			else
-			{
-				fEnemyPresenceInThisSector = PrepareEnemyForSectorBattle();
-			}
+			fEnemyPresenceInThisSector = PrepareEnemyForSectorBattle();
 		}
 
 
@@ -5308,14 +5238,7 @@ void UpdateAirspaceControl( void )
 				// if the enemies own the controlling SAM site, and it's in working condition
 				if( ( pSAMStrategicMap->fEnemyControlled ) && ( pSAMStrategicMap->bSAMCondition >= MIN_CONDITION_FOR_SAM_SITE_TO_WORK ) )
 				{
-					if (is_networked)
-					{
-						fEnemyControlsAir = FALSE; // disable SAM airspace restrictions...
-					}
-					else
-					{
-						fEnemyControlsAir = TRUE;
-					}
+					fEnemyControlsAir = TRUE;
 				}
 				else
 				{
@@ -6468,11 +6391,6 @@ BOOLEAN CheckAndHandleUnloadingOfCurrentWorld()
 
 	//Don't bother checking this if we don't have a world loaded.
 	if( !gfWorldLoaded )
-	{
-		return FALSE;
-	}
-
-	if(is_client)//hayden - if multiplayer dont kick from level, allow spectate.
 	{
 		return FALSE;
 	}

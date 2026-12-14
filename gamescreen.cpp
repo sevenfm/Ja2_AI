@@ -90,7 +90,6 @@
 	#include "KeyMap.h"
 #endif
 
-#include "connect.h"
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -524,7 +523,7 @@ UINT32	MainGameScreenHandle(void)
 	{
 		if ( gTacticalStatus.fEnemySightingOnTheirTurn )
 		{
-			if ( (( GetJA2Clock( ) - gTacticalStatus.uiTimeSinceDemoOn ) > 3000) || is_client)//unpause straight away if in MP
+			if ( ( GetJA2Clock( ) - gTacticalStatus.uiTimeSinceDemoOn ) > 3000 )
 			{
 				if ( gTacticalStatus.ubCurrentTeam != gbPlayerNum )
 				{
@@ -652,7 +651,7 @@ UINT32	MainGameScreenHandle(void)
 		return( GAME_SCREEN );
 	}
 
-	if ( guiCurrentScreen != MSG_BOX_SCREEN && guiCurrentScreen != MP_CHAT_SCREEN )
+	if ( guiCurrentScreen != MSG_BOX_SCREEN )
 	{
 		if ( HandleBeginFadeOut( GAME_SCREEN ) )
 		{

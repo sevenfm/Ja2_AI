@@ -64,7 +64,6 @@
 
 #include "Vehicles.h"
 #include "text.h"
-#include "connect.h"
 // travnik: ContainerLoot new-game lifecycle hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
 #include "XML.h"
@@ -124,7 +123,6 @@ void InitNPCs( void )
 	// add the pilot at a random location!
 	pProfile = &(gMercProfiles[ SKYRIDER ]);
 
-	if (!is_networked)
 	{
 		switch( Random( 4 ) )
 		{
@@ -152,13 +150,6 @@ void InitNPCs( void )
 				AssertMsg(false, "Skyrider was not set up properly");
 		}
 	}
-	// WANNE - MP: Set Skyrider in a MP game hardcoded to 15/B
-	else
-	{
-		pProfile->sSectorX = 15;
-		pProfile->sSectorY = MAP_ROW_B;
-		pProfile->bSectorZ = 0;
-	}
 
 	#ifdef JA2TESTVERSION
 		ScreenMsg( MSG_FONT_RED, MSG_DEBUG, L"Skyrider in %c %d", 'A' + pProfile->sSectorY - 1, pProfile->sSectorX );
@@ -169,7 +160,6 @@ void InitNPCs( void )
 
 	// set up Madlab's secret lab (he'll be added when the meanwhile scene occurs)
 
-	if (!is_networked)
 	{
 		switch( Random( 4 ) )
 		{
@@ -188,17 +178,11 @@ void InitNPCs( void )
 				break;
 		}
 	}
-	// WANNE - MP: Set Madlab in a MP game hardcoded to 7/H
-	else
-	{
-		SectorInfo[ SECTOR( 7, MAP_ROW_H ) ].uiFlags |= SF_USE_ALTERNATE_MAP;
-	}
 
 	// add Micky in random location
 
 	pProfile = &(gMercProfiles[MICKY]);
 
-	if (!is_networked)
 	{
 		switch( Random( 5 ) )
 		{
@@ -228,13 +212,6 @@ void InitNPCs( void )
 				pProfile->bSectorZ = 0;
 				break;
 		}
-	}
-	// WANNE - MP: Set Micky in a MP game hardcoded to 9/G
-	else
-	{
-		pProfile->sSectorX = 9;
-		pProfile->sSectorY = MAP_ROW_G;
-		pProfile->bSectorZ = 0;
 	}
 
 	#ifdef JA2TESTVERSION
@@ -628,8 +605,7 @@ fFirstTimeInMapScreen = TRUE;
 	ClearTacticalMessageQueue( );
 
 	// clear mapscreen messages
-	if(!is_networked)
-		FreeGlobalMessageList(); //hayden
+	FreeGlobalMessageList();
 
 	// Do not hide any person names
 	if ( gGameExternalOptions.fIndividualHiddenPersonNames == FALSE )
@@ -802,12 +778,6 @@ fFirstTimeInMapScreen = TRUE;
 		gsMercArriveSectorX = gGameExternalOptions.ubDefaultArrivalSectorX;
 		gsMercArriveSectorY = gGameExternalOptions.ubDefaultArrivalSectorY;
 
-		if(is_networked)
-		{
-			SetLaptopExitScreen( MAP_SCREEN ); //hayden
-			SetPendingNewScreen( MAP_SCREEN );						
-		}
-		else
 		{
 			#ifdef JA113DEMO
 			
@@ -1264,10 +1234,6 @@ void ReStartingGame()
 	// Reset timer callbacks
 	gpCustomizableTimerCallback = NULL;
 
-	// WANNE - MP: Set cheat level to 0 for mp
-	if (!is_networked)
-		gubCheatLevel = STARTING_CHEAT_LEVEL;
-	else
-		gubCheatLevel = 0;
+	gubCheatLevel = STARTING_CHEAT_LEVEL;
 
 }

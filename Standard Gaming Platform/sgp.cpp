@@ -61,7 +61,6 @@
 #include "INIReader.h"
 #include "Console.h"
 #include "Lua Interpreter.h"
-#include "connect.h"
 #include "english.h"
 
 #ifdef JA2
@@ -616,8 +615,6 @@ INT32 FAR PASCAL WindowProcedure(HWND hWindow, UINT16 Message, WPARAM wParam, LP
 
 		case WM_CHAR:
 			{
-				// WANNE: We disable this for now in multiplayer, because user could enter "\" for the file transfer path
-				if (!is_networked)
 				{
 					if (wParam == '\\' &&
 						lParam && KF_ALTDOWN)
@@ -1001,7 +998,21 @@ void ShutdownStandardGamingPlatform(void)
 }
 
 #ifdef USE_VFS
-#include "MPJoinScreen.h"
+static void GenerateUniqueGameId(vfs::String& str)
+{
+	std::vector<wchar_t> _rand(30, 0);
+	int pos = 0;
+	for (int block = 0; block < 5; ++block)
+	{
+		for (int i = 0; i < 5; ++i)
+		{
+			int r = Random(36);
+			_rand[pos++] = (wchar_t)(r < 10 ? (r + L'0') : (r + L'A' - 10));
+		}
+		_rand[pos++] = L'-';
+	}
+	str.r_wcs().assign(&_rand[0], 29);
+}
 
 vfs::String getGameID()
 {
@@ -1009,7 +1020,7 @@ vfs::String getGameID()
 	static bool has_id = false;
 	if(!has_id)
 	{
-		CUniqueServerId::uniqueRandomString(_id);
+		GenerateUniqueGameId(_id);
 		has_id = true;
 	}
 	return _id;

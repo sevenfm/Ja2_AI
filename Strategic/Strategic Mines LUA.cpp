@@ -15,7 +15,6 @@
 #include "UndergroundInit.h"
 #include <vfs/Core/vfs_debug.h>	// for CBasicException
 
-#include "connect.h"
 
 using namespace std;
 
@@ -140,9 +139,7 @@ void LuaMines::InitializeMines()
 
 	m_log << "Calling 'InitializeMines'" << vfs::Log::endl;
 	
-	// WANNE: Init mines in a multiplayer game, only if we already received the server game difficulty level (ubDifficultyLevel > 0)!!
 	// set global, maybe pass as parameter instead?
-	if (!is_networked || gGameOptions.ubDifficultyLevel > 0)
 	{
 		AssertT(gGameOptions.ubDifficultyLevel > 0);
 			lua_pushinteger(m_L, gGameOptions.ubDifficultyLevel);

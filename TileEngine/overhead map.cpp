@@ -45,8 +45,8 @@
 
 // travnik: extra tile types for fortifications
 #include "Feature/FortificationTiles/FortificationTiles.h"
+#include "WorldDat.h"
 
-#include "connect.h"
 
 #ifdef JA2EDITOR
 #include "Soldier Init List.h"
@@ -1456,9 +1456,6 @@ void RenderOverheadOverlays()
 		end = MAX_NUM_SOLDIERS;
 	}
 
-	if(is_networked)
-		end = MAX_NUM_SOLDIERS;
-
 	SGPRect HostileArea = {0,0,0,0};
 
 	// Flugente: is one of the player's mercs scanning for jam signals while someone is actually jamming signals?
@@ -1534,17 +1531,7 @@ void RenderOverheadOverlays()
 		if( !gfTacticalPlacementGUIActive && pSoldier->bLastRenderVisibleValue == -1 && !(gTacticalStatus.uiFlags&SHOW_ALL_MERCS) )
 		{
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
 			continue;// ie dont render
-#else
-			if(is_networked && pSoldier->bSide == 0)
-			{
-			}
-			else
-			{
-			continue;// ie dont render
-			}
-#endif
 
 		}
 		
@@ -1609,44 +1596,6 @@ void RenderOverheadOverlays()
 		if( !gfTacticalPlacementGUIActive )
 		{ 
 			//normal
-			if(is_networked)
-			{
-				if(pSoldier->bTeam != OUR_TEAM)
-				{
-					// r8553
-					//if(pSoldier->bSide == 1)
-					if (pSoldier->bSide == 1 || pSoldier->bSide == 3)
-					{
-						// Civ (white)
-						if (pSoldier->bTeam == CIV_TEAM)
-						{
-							// Flugente: if we are a (still covert) enemy assassin, colour us like militia, so that the player wont notice us
-							if ( pSoldier->usSoldierFlagMask & SOLDIER_ASSASSIN && pSoldier->usSoldierFlagMask & SOLDIER_COVERT_SOLDIER )
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, MILITIA_TEAM );
-							else
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, CIV_TEAM );
-						}
-						// Enemy (red)
-						else
-						{
-							Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, ENEMY_TEAM);
-						}
-					}
-
-					// Other clients
-					if(pSoldier->bSide == 0)
-					{
-						int personIndex = pSoldier->bTeam + 4;
-						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, personIndex );
-					}
-				}
-				else
-				{
-					// Color depends on the bTeam
-					Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);
-				}
-			}
-			else
 			{
 				// Flugente: if we are a (still covert) enemy assassin, colour us like militia, so that the player wont notice us
 				if ( pSoldier->usSoldierFlagMask & SOLDIER_ASSASSIN && pSoldier->usSoldierFlagMask & SOLDIER_COVERT_SOLDIER )
@@ -1700,32 +1649,6 @@ void RenderOverheadOverlays()
 		else
 		{ 
 			//normal
-			if(is_networked)
-			{
-				if(pSoldier->bTeam!=0)
-				{
-					// r8553
-					//if(pSoldier->bSide == 1)
-					if (pSoldier->bSide == 1 || pSoldier->bSide == 3)
-					{
-						continue; //dont render enemy
-					}
-
-					// Green
-					// Other clients
-					if(pSoldier->bSide == 0)
-					{
-						int personIndex = pSoldier->bTeam + 4;
-						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, personIndex );
-					}
-				}
-				else
-				{
-					// Color depends on the bTeam
-					Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);
-				}
-			}
-			else
 			{
 				Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);
 			}

@@ -113,7 +113,6 @@
 	#include "MilitiaSquads.h"
 #endif
 
-#include "connect.h" //hayden
 #include "InterfaceItemImages.h"
 
 #ifdef JA2UB
@@ -352,38 +351,6 @@ int SOLDIER_PIC_X;
 int SOLDIER_PIC_Y;
 int SOLDIER_HAND_X;
 int SOLDIER_HAND_Y;
-
-// OJW: MP POSITIONS
-int MP_BTN_Y;
-int MP_ROWSTART_Y;
-int MP_PLAYER_X;
-int MP_PLAYER_W;
-int MP_TEAM_X;
-int MP_TEAM_W;
-int MP_COMPASS_X;
-int MP_COMPASS_W;
-int MP_GAMEINFO_X;
-int MP_GAMEINFO_W;
-
-#define MAX_MP_BUTTONS	4
-
-INT   gMapMPButtonsX[ MAX_MP_BUTTONS ] = {5 , 84 , 130 , 154  };
-
-#define MP_BTN_STARTGAME	4
-#define MP_BTN_READY		3
-
-
-INT32 giMapMPButtonImage[ MAX_MP_BUTTONS+1 ] = { -1, -1, -1, -1 ,-1};
-INT32 giMapMPButton[ MAX_MP_BUTTONS ] = { -1, -1, -1, -1};
-
-// Compass Drowndown
-INT32 ghMPCompassBox;
-INT32 ghMPTeamBox;
-MOUSE_REGION gMPReadyButtonRegion;
-MOUSE_REGION gCompassMenuRegion[MAX_EDGES];
-MOUSE_REGION gTeamMenuRegion[MAX_MP_TEAMS];
-bool is_compass_box_open = false;
-bool is_team_box_open = false;
 
 #define RGB_WHITE				( FROMRGB( 255, 255, 255 ) )
 #define RGB_YELLOW			( FROMRGB( 255, 255,	0 ) )
@@ -779,24 +746,6 @@ void AddTeamPanelSortButtonsForMapScreen( void );
 void RemoveTeamPanelSortButtonsForMapScreen( void );
 void SortListOfMercsInTeamPanel( BOOLEAN fRetainSelectedMercs, BOOLEAN fReverse = FALSE );
 
-// OJW - buttons and boxes for MP interface
-void AddMPButtonsForMapScreen( void );
-void RemoveMPButtonsForMapScreen( void );
-void InitializeMPCoordinates( void );
-void CreateMPCompassBox( void );
-void DestroyMPCompassBox( void );
-void CreateMPTeamBox( void );
-void DestroyMPTeamBox( void );
-void MPReadyButtonCallback( GUI_BUTTON *btn, INT32 reason );
-void MPCompassChangeCallback( MOUSE_REGION * pReason, INT32 iReason);
-void CreateDestroyMouseRegionsForCompassBox();
-void CompassBoxMvtCallback ( MOUSE_REGION* pRegion, INT32 iReason);
-void CompassBoxBtnCallback ( MOUSE_REGION* pRegion, INT32 iReason);
-void MPTeamChangeCallback( MOUSE_REGION * pReason, INT32 iReason);
-void CreateDestroyMouseRegionsForTeamBox();
-void TeamBoxMvtCallback ( MOUSE_REGION* pRegion, INT32 iReason);
-void TeamBoxBtnCallback ( MOUSE_REGION* pRegion, INT32 iReason);
-
 // Rendering
 void RenderCharacterInfoBackground( void );
 void RenderTeamRegionBackground( void );
@@ -947,7 +896,6 @@ void BltCharInvPanel();
 void DrawCharacterInfo(INT16 sCharNumber);
 void DisplayCharacterInfo( void );
 void UpDateStatusOfContractBox( void );
-void DrawMPPlayerList (); // OJW - 20081201
 
 void CheckForAndRenderNewMailOverlay();
 
@@ -1358,8 +1306,6 @@ BOOLEAN InitializeInvPanelCoordsOld()
 	gSCamoXY.sX = INV_BODY_X;	
 	gSCamoXY.sY = INV_BODY_Y;	// X, Y Location of Map screen's Camouflage region
 
-	//OJW - MP interface changes
-	InitializeMPCoordinates();
 
 	return ( TRUE );
 }
@@ -1661,40 +1607,10 @@ BOOLEAN InitializeInvPanelCoordsNew()
 	gSCamoXY.sX = INV_BODY_X;	
 	gSCamoXY.sY = INV_BODY_Y;	// X, Y Location of Map screen's Camouflage region
 
-	//OJW - MP interface changes
-	InitializeMPCoordinates();
 
 	return ( TRUE );
 }
 
-void InitializeMPCoordinates()
-{
-	//OJW - MP interface changes
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		MP_BTN_Y = 268 + yResOffset;
-	}
-	else if (iResolution < _1024x768)
-	{
-		MP_BTN_Y = 386 + yResOffset;
-	}
-	else
-	{
-		MP_BTN_Y = 554 + yResOffset;
-	}
-
-	MP_ROWSTART_Y = MP_BTN_Y + 21;
-	MP_PLAYER_X = 5 + xResOffset;
-	MP_PLAYER_W = 75 + yResOffset;
-	MP_TEAM_X = 84 + xResOffset;
-	MP_TEAM_W = 40 + yResOffset;
-	MP_COMPASS_X = 130 + xResOffset;
-	MP_COMPASS_W = 19 + yResOffset;
-	MP_GAMEINFO_X = 154 + xResOffset;
-	MP_GAMEINFO_W = 81 + yResOffset;
-
-	// End of MP interface changes
-}
 BOOLEAN InitializeInvPanelCoordsVehicle( )
 {
 	InitializeInvPanelCoordsNew();
@@ -3861,9 +3777,6 @@ void DisplayCharacterList()
 		}
 	}
 
-	// draw multiplayer player list
-	if (is_networked && is_client)
-		DrawMPPlayerList();
 	HandleDisplayOfSelectedMercArrows( );
 	SetFontDestBuffer(FRAME_BUFFER ,0,0,SCREEN_WIDTH,SCREEN_HEIGHT,FALSE);
 
@@ -3877,532 +3790,6 @@ void DisplayCharacterList()
 
 // OJW - Added 081201
 // Draw Lan clients in the vehicle slots
-// <TODO> change the graphics, add more relevant info...
-// this is just a temp test
-void DrawMPPlayerList ()
-{
-	INT16 usX=0;
-	INT16 usY=0;
-
-	static UINT8 pbar_id_player[4];
-
-	if (is_networked && is_client && is_connected)
-	{
-		wchar_t szPlayerName[30];
-		wchar_t szTeam[20];
-		wchar_t szCompass[2];
-		int row=0;
-		for(int i=0; i < 4; i++)
-		{
-			if (client_names[i] != NULL)
-			{
-				// setup bouds for player dirty rect and progress bar
-				int l,t,b,r;
-				l = MP_PLAYER_X+1;
-				r = l + MP_PLAYER_W - 1;
-				t = MP_ROWSTART_Y+(row*Y_SIZE);
-				b = t + Y_SIZE - 1;
-
-				// set up or destroy progress bar if needed
-				if (client_downloading[i] == 1 && pbar_id_player[i] == 0)
-				{
-					fTeamPanelDirty = true;
-					
-					CreateProgressBarNoBorder(i,l,t,r,b);
-					SetProgressBarColor(i,112,154,209);
-					SetProgressBarRenderBuffer(i,guiSAVEBUFFER);
-					pbar_id_player[i] = 1;
-				}
-				else if (client_downloading[i] == 0 && pbar_id_player[i] == 1)
-				{
-					fTeamPanelDirty = true;
-					RemoveProgressBar(i);
-					pbar_id_player[i] = 0;
-				}
-				
-				// render the progress bar if needed
-				if (client_downloading[i] == 1 && pbar_id_player[i] == 1)
-				{
-					RenderProgressBar(i,client_progress[i]);
-				}
-
-				if (client_ready[i]==1)
-				{
-					SetFontForeground( FONT_GREEN );
-				}
-				else
-				{
-					SetFontForeground( FONT_WHITE );
-				}
-
-				if (strcmp(client_names[i],"")!=0)
-				{
-					// valid player
-					memset(szPlayerName,0,30*sizeof(wchar_t));
-					mbstowcs( szPlayerName,client_names[i],30);
-					FindFontCenterCoordinates((short)MP_PLAYER_X + 1, (short)(MP_ROWSTART_Y+(row*Y_SIZE)), (short)MP_PLAYER_W, (short)Y_SIZE, szPlayerName, (long)MAP_SCREEN_FONT, &usX, &usY);
-					// do it manually here so as DrawString overrides the dirty rects
-					// we want the dirty rect to include progress bar as well as player text
-					SetFont(MAP_SCREEN_FONT);
-					mprintf(usX,usY,(STR16)szPlayerName);
-					int iBack = RegisterBackgroundRect(BGND_FLAG_SINGLE, NULL, l, t, r, b);
-					SetBackgroundRectFilled( iBack );
-					//DrawString( (STR16)szPlayerName , usX,usY, MAP_SCREEN_FONT);
-
-					// WANNE: No team selection in DM or COOP
-					if (cGameType == MP_TYPE_DEATHMATCH || cGameType == MP_TYPE_COOP)
-						wcscpy(szTeam, gszMPTeamNames[4]);
-					else
-						wcscpy(szTeam,gszMPTeamNames[client_teams[i]]);
-					FindFontCenterCoordinates((short)MP_TEAM_X + 1, (short)(MP_ROWSTART_Y+(row*Y_SIZE)), (short)MP_TEAM_W, (short)Y_SIZE, szTeam, (long)MAP_SCREEN_FONT, &usX, &usY);
-					DrawString( szTeam,usX,(short)usY, MAP_SCREEN_FONT);
-
-					wcscpy(szCompass,(gRandomStartingEdge==1 ? L"?" : gszMPEdgesText[client_edges[i]]));
-					FindFontCenterCoordinates((short)MP_COMPASS_X + 1, (short)(MP_ROWSTART_Y+(row*Y_SIZE)), (short)MP_COMPASS_W, (short)Y_SIZE, szCompass, (long)MAP_SCREEN_FONT, &usX, &usY);
-					DrawString(szCompass , usX,(short)usY, MAP_SCREEN_FONT);
-
-					row++;
-				}
-
-			}
-		}
-
-		// Draw the Server Info
-
-		// Server name
-		// <TODO> change this text to wrap
-		/*wchar_t szServerName[30];
-		memset(szServerName,0,30*sizeof(wchar_t));
-		mbstowcs( szServerName,cServerName,30);
-
-		SetFontForeground( FONT_YELLOW );
-		DrawString( L"Server Name:" , MP_GAMEINFO_X ,MP_ROWSTART_Y, MAP_SCREEN_FONT);
-		SetFontForeground( FONT_WHITE );
-		DrawString( (STR16)szServerName , MP_GAMEINFO_X ,MP_ROWSTART_Y+(1*Y_SIZE), MAP_SCREEN_FONT);*/
-
-		// Game Type
-		SetFontForeground( FONT_YELLOW );
-		DrawString( gszMPMapscreenText[0] , MP_GAMEINFO_X ,MP_ROWSTART_Y, MAP_SCREEN_FONT);
-		SetFontForeground( FONT_WHITE );
-
-		switch(cGameType)
-		{
-		case MP_TYPE_DEATHMATCH:
-			DrawString( gzMPHScreenText[MPH_DEATHMATCH_TEXT] , MP_GAMEINFO_X ,MP_ROWSTART_Y+(1*Y_SIZE), MAP_SCREEN_FONT);
-			break;
-		case MP_TYPE_TEAMDEATMATCH:
-			DrawString( gzMPHScreenText[MPH_TEAMDM_TEXT] , MP_GAMEINFO_X ,MP_ROWSTART_Y+(1*Y_SIZE), MAP_SCREEN_FONT);
-			break;
-		case MP_TYPE_COOP:
-			DrawString( gzMPHScreenText[MPH_COOP_TEXT] , MP_GAMEINFO_X ,MP_ROWSTART_Y+(1*Y_SIZE), MAP_SCREEN_FONT);
-			break;
-		}
-
-		// Max Players
-		SetFontForeground( FONT_YELLOW );
-		DrawString( gszMPMapscreenText[1] , MP_GAMEINFO_X ,MP_ROWSTART_Y+(2*Y_SIZE), MAP_SCREEN_FONT);
-		SetFontForeground( FONT_WHITE );
-
-		wchar_t szMaxPlayers[10];
-		swprintf(szMaxPlayers,L"%i",cMaxClients);
-		DrawString( szMaxPlayers , MP_GAMEINFO_X + StringPixLength(gszMPMapscreenText[1],MAP_SCREEN_FONT),MP_ROWSTART_Y+(2*Y_SIZE), MAP_SCREEN_FONT);
-
-		// Number of Mercs
-		SetFontForeground( FONT_YELLOW );
-		DrawString( gszMPMapscreenText[2] , MP_GAMEINFO_X ,MP_ROWSTART_Y+(3*Y_SIZE), MAP_SCREEN_FONT);
-		SetFontForeground( FONT_WHITE );
-
-		wchar_t szSquadSize[10];
-		swprintf(szSquadSize,L"%i",cMaxMercs);
-		DrawString( szSquadSize , MP_GAMEINFO_X + StringPixLength(gszMPMapscreenText[2],MAP_SCREEN_FONT),MP_ROWSTART_Y+(3*Y_SIZE), MAP_SCREEN_FONT);
-
-		row = 4;
-		if (gRandomMercs)
-		{
-			// Random Mercs
-			SetFontForeground( FONT_YELLOW );
-			DrawString( gszMPMapscreenText[5] , MP_GAMEINFO_X ,MP_ROWSTART_Y+(row*Y_SIZE), MAP_SCREEN_FONT);
-			SetFontForeground( FONT_WHITE );
-			DrawString( gszMPMapscreenText[6] , MP_GAMEINFO_X + StringPixLength(gszMPMapscreenText[5],MAP_SCREEN_FONT),MP_ROWSTART_Y+(row*Y_SIZE), MAP_SCREEN_FONT);
-			row++;
-		}
-
-		// Server Version
-		SetFontForeground( FONT_YELLOW );
-		DrawString( gszMPMapscreenText[8] , MP_GAMEINFO_X ,MP_ROWSTART_Y+(row*Y_SIZE), MAP_SCREEN_FONT);
-		row++;
-
-		wchar_t szServerVer[30];
-		memset(szServerVer,0,30*sizeof(wchar_t));
-		mbstowcs( szServerVer,MPVERSION,30);
-		SetFontForeground( FONT_WHITE );
-		DrawString( szServerVer , MP_GAMEINFO_X ,MP_ROWSTART_Y+(row*Y_SIZE), MAP_SCREEN_FONT);
-
-	}
-}
-void DestroyMPCompassBox( void )
-{
-	RemoveBox(ghMPCompassBox);
-	ghMPCompassBox = -1;
-}
-void CreateMPCompassBox( void )
-{
- UINT32 hStringHandle;
- UINT32 uiCounter;
-
-
- // will create attribute pop up menu for mapscreen assignments
-	SGPPoint CompassPosition = { MP_COMPASS_X, MP_ROWSTART_Y };
-	SGPRect CompassDimensions = { 0,0, 100, 95};
-
-
-	// create basic box
-	CreatePopUpBox(&ghMPCompassBox, CompassDimensions, CompassPosition, (POPUP_BOX_FLAG_CLIP_TEXT|POPUP_BOX_FLAG_CENTER_TEXT|POPUP_BOX_FLAG_RESIZE ));
-
-	// which buffer will box render to
-	SetBoxBuffer(ghMPCompassBox, FRAME_BUFFER);
-
-	// border type?
-	SetBorderType(ghMPCompassBox,guiPOPUPBORDERS);
-
-	// background texture
-	SetBackGroundSurface(ghMPCompassBox, guiPOPUPTEX);
-
-	// margin sizes
-	SetMargins(ghMPCompassBox, 6, 6, 4, 4 );
-
-	// space between lines
-	SetLineSpace(ghMPCompassBox, 2);
-
-	// set current box to this one
-	SetCurrentBox( ghMPCompassBox );
-
-	// add strings for box
-	for(uiCounter=0; uiCounter < MAX_EDGES; uiCounter++)
-	{
-
-		AddMonoString(&hStringHandle, gszMPEdgesText[uiCounter] );
-
-		// make sure it is unhighlighted
-		UnHighLightLine(hStringHandle);
-	}
-
-	// set font type
-	SetBoxFont(ghMPCompassBox, MAP_SCREEN_FONT);
-
-	// set highlight color
-	SetBoxHighLight(ghMPCompassBox, FONT_WHITE);
-
-	// unhighlighted color
-	SetBoxForeground(ghMPCompassBox, FONT_LTGREEN);
-
-	// background color
-	SetBoxBackground(ghMPCompassBox, FONT_BLACK);
-
-	// shaded color..for darkened text
-	SetBoxShade( ghMPCompassBox, FONT_GRAY7 );
-	SetBoxSecondaryShade( ghMPCompassBox, FONT_YELLOW );
-
-	// resize box to text
-	ResizeBoxToText( ghMPCompassBox );
-
-	//DetermineBoxPositions( );
-}
-void CreateDestroyMouseRegionsForCompassBox()
-{
-	INT32 iFontHeight = 0;
-	INT32 iBoxXPosition = 0;
-	INT32 iBoxYPosition = 0;
-	INT32 iCounter = 0;
-	SGPPoint pPosition;
-	INT32 iBoxWidth = 0;
-	SGPRect pDimensions;
-
-	if (!is_compass_box_open)
-	{
-
-		// grab height of font
-		iFontHeight = GetLineSpace( ghMPCompassBox ) + GetFontHeight( GetBoxFont( ghMPCompassBox ) );
-
-		// get x.y position of box
-		GetBoxPosition( ghMPCompassBox, &pPosition);
-
-		// grab box x and y position
-		iBoxXPosition = pPosition.iX;
-		iBoxYPosition = pPosition.iY;
-
-		// get dimensions..mostly for width
-		GetBoxSize( ghMPCompassBox, &pDimensions );
-
-		// get width
-		iBoxWidth = pDimensions.iRight;
-
-		SetCurrentBox( ghMPCompassBox );
-
-		// define regions
-		for( iCounter = 0; iCounter < MAX_EDGES; iCounter++ )
-		{
-			// add mouse region for each line of text..and set user data
-			MSYS_DefineRegion( &gCompassMenuRegion[ iCounter ], 	( INT16 )( iBoxXPosition ), ( INT16 )( iBoxYPosition + GetTopMarginSize( ghMPCompassBox ) + ( iFontHeight ) * iCounter ), ( INT16 )( iBoxXPosition + iBoxWidth ), ( INT16 )( iBoxYPosition + GetTopMarginSize( ghMPCompassBox ) + ( iFontHeight ) * ( iCounter + 1 ) ), MSYS_PRIORITY_HIGHEST - 4 ,
-							MSYS_NO_CURSOR, CompassBoxMvtCallback, CompassBoxBtnCallback );
-
-			MSYS_SetRegionUserData( &gCompassMenuRegion[ iCounter ], 0, iCounter );
-		}
-	}
-	else
-	{
-		// destroy regions
-		for( iCounter = 0; iCounter < MAX_EDGES; iCounter++ )
-		{
-			// add mouse region for each line of text..and set user data
-			MSYS_RemoveRegion( &gCompassMenuRegion[ iCounter ] );
-		}
-	}
-}
-void CompassBoxMvtCallback ( MOUSE_REGION* pRegion, INT32 iReason)
-{
-	// mvt callback handler for assignment region
-	INT32 iValue = -1;
-
-	iValue = MSYS_GetRegionUserData( pRegion, 0 );
-
-	if (iReason & MSYS_CALLBACK_REASON_GAIN_MOUSE )
-	{
-		if( GetBoxShadeFlag( ghMPCompassBox, iValue ) == FALSE )
-		{
-			HighLightBoxLine( ghMPCompassBox, iValue );
-		}
-	}
-	else if (iReason & MSYS_CALLBACK_REASON_LOST_MOUSE )
-	{
-		// unhighlight all strings in box
-		UnHighLightBox( ghMPCompassBox );
-	}
-}
-void CompassBoxBtnCallback ( MOUSE_REGION* pRegion, INT32 iReason)
-{
-	INT32 iValue = -1;
-
-	iValue = MSYS_GetRegionUserData( pRegion, 0 );
-
-
-	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
-	{
-		UnHighLightBox( ghMPCompassBox );
-
-		/*switch( iValue )
-		{
-		case MP_EDGE_NORTH:
-			break;
-		case MP_EDGE_SOUTH:
-			break;
-		case MP_EDGE_EAST:
-			break;
-		case MP_EDGE_WEST:
-			break;
-		}*/
-
-		// send edge change to all clients, if allowed :)
-		send_edgechange(iValue);
-
-
-		// close the box
-		CreateDestroyMouseRegionsForCompassBox();
-		HideBox(ghMPCompassBox);
-		is_compass_box_open = false;
-		fTeamPanelDirty = true;
-	}
-	else if( iReason & MSYS_CALLBACK_REASON_RBUTTON_UP )
-	{
-		// close the box
-		CreateDestroyMouseRegionsForCompassBox();
-		HideBox(ghMPCompassBox);
-		is_compass_box_open = false;
-		fTeamPanelDirty = true;
-	}
-}
-void DestroyMPTeamBox( void )
-{
-	RemoveBox(ghMPTeamBox);
-	ghMPTeamBox = -1;
-}
-void CreateMPTeamBox( void )
-{
- UINT32 hStringHandle;
- UINT32 uiCounter;
-
-
- // will create attribute pop up menu for mapscreen assignments
-	SGPPoint TeamPosition = { MP_TEAM_X, MP_ROWSTART_Y };
-	SGPRect TeamDimensions = { 0,0, 100, 95};
-
-
-	// create basic box
-	CreatePopUpBox(&ghMPTeamBox, TeamDimensions, TeamPosition, (POPUP_BOX_FLAG_CLIP_TEXT|POPUP_BOX_FLAG_CENTER_TEXT|POPUP_BOX_FLAG_RESIZE ));
-
-	// which buffer will box render to
-	SetBoxBuffer(ghMPTeamBox, FRAME_BUFFER);
-
-	// border type?
-	SetBorderType(ghMPTeamBox,guiPOPUPBORDERS);
-
-	// background texture
-	SetBackGroundSurface(ghMPTeamBox, guiPOPUPTEX);
-
-	// margin sizes
-	SetMargins(ghMPTeamBox, 6, 6, 4, 4 );
-
-	// space between lines
-	SetLineSpace(ghMPTeamBox, 2);
-
-	// set current box to this one
-	SetCurrentBox( ghMPTeamBox );
-
-	// add strings for box
-	for(uiCounter=0; uiCounter < MAX_MP_TEAMS; uiCounter++)
-	{
-
-		AddMonoString(&hStringHandle, gszMPTeamNames[uiCounter] );
-
-		// make sure it is unhighlighted
-		UnHighLightLine(hStringHandle);
-	}
-
-	// set font type
-	SetBoxFont(ghMPTeamBox, MAP_SCREEN_FONT);
-
-	// set highlight color
-	SetBoxHighLight(ghMPTeamBox, FONT_WHITE);
-
-	// unhighlighted color
-	SetBoxForeground(ghMPTeamBox, FONT_LTGREEN);
-
-	// background color
-	SetBoxBackground(ghMPTeamBox, FONT_BLACK);
-
-	// shaded color..for darkened text
-	SetBoxShade( ghMPTeamBox, FONT_GRAY7 );
-	SetBoxSecondaryShade( ghMPTeamBox, FONT_YELLOW );
-
-	// resize box to text
-	ResizeBoxToText( ghMPTeamBox );
-
-	//DetermineBoxPositions( );
-}
-void CreateDestroyMouseRegionsForTeamBox()
-{
-	INT32 iFontHeight = 0;
-	INT32 iBoxXPosition = 0;
-	INT32 iBoxYPosition = 0;
-	INT32 iCounter = 0;
-	SGPPoint pPosition;
-	INT32 iBoxWidth = 0;
-	SGPRect pDimensions;
-
-	if (!is_team_box_open)
-	{
-		// grab height of font
-		iFontHeight = GetLineSpace( ghMPTeamBox ) + GetFontHeight( GetBoxFont( ghMPTeamBox ) );
-
-		// get x.y position of box
-		GetBoxPosition( ghMPTeamBox, &pPosition);
-
-		// grab box x and y position
-		iBoxXPosition = pPosition.iX;
-		iBoxYPosition = pPosition.iY;
-
-		// get dimensions..mostly for width
-		GetBoxSize( ghMPTeamBox, &pDimensions );
-
-		// get width
-		iBoxWidth = pDimensions.iRight;
-
-		SetCurrentBox( ghMPTeamBox );
-
-		// define regions
-		for( iCounter = 0; iCounter < MAX_MP_TEAMS; iCounter++ )
-		{
-			// add mouse region for each line of text..and set user data
-			MSYS_DefineRegion( &gTeamMenuRegion[ iCounter ], 	( INT16 )( iBoxXPosition ), ( INT16 )( iBoxYPosition + GetTopMarginSize( ghMPTeamBox ) + ( iFontHeight ) * iCounter ), ( INT16 )( iBoxXPosition + iBoxWidth ), ( INT16 )( iBoxYPosition + GetTopMarginSize( ghMPTeamBox ) + ( iFontHeight ) * ( iCounter + 1 ) ), MSYS_PRIORITY_HIGHEST - 4 ,
-							MSYS_NO_CURSOR, TeamBoxMvtCallback, TeamBoxBtnCallback );
-
-			MSYS_SetRegionUserData( &gTeamMenuRegion[ iCounter ], 0, iCounter );
-		}
-	}
-	else
-	{
-		// destroy regions
-		for( iCounter = 0; iCounter < MAX_MP_TEAMS; iCounter++ )
-		{
-			// add mouse region for each line of text..and set user data
-			MSYS_RemoveRegion( &gTeamMenuRegion[ iCounter ] );
-		}
-	}
-}
-void TeamBoxMvtCallback ( MOUSE_REGION* pRegion, INT32 iReason)
-{
-	// mvt callback handler for assignment region
-	INT32 iValue = -1;
-
-	iValue = MSYS_GetRegionUserData( pRegion, 0 );
-
-	if (iReason & MSYS_CALLBACK_REASON_GAIN_MOUSE )
-	{
-		if( GetBoxShadeFlag( ghMPTeamBox, iValue ) == FALSE )
-		{
-			HighLightBoxLine( ghMPTeamBox, iValue );
-		}
-	}
-	else if (iReason & MSYS_CALLBACK_REASON_LOST_MOUSE )
-	{
-		// unhighlight all strings in box
-		UnHighLightBox( ghMPTeamBox );
-	}
-}
-void TeamBoxBtnCallback ( MOUSE_REGION* pRegion, INT32 iReason)
-{
-	INT32 iValue = -1;
-
-	iValue = MSYS_GetRegionUserData( pRegion, 0 );
-
-
-	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
-	{
-		UnHighLightBox( ghMPTeamBox );
-
-		/*switch( iValue )
-		{
-		case MP_EDGE_NORTH:
-			break;
-		case MP_EDGE_SOUTH:
-			break;
-		case MP_EDGE_EAST:
-			break;
-		case MP_EDGE_WEST:
-			break;
-		}*/
-
-		// send team change to all clients, if allowed :)
-		send_teamchange(iValue);
-
-
-		// close the box
-		CreateDestroyMouseRegionsForTeamBox();
-		HideBox(ghMPTeamBox);
-		is_team_box_open = false;
-		fTeamPanelDirty = true;
-	}
-	else if( iReason & MSYS_CALLBACK_REASON_RBUTTON_UP )
-	{
-		// close the box
-		CreateDestroyMouseRegionsForTeamBox();
-		HideBox(ghMPTeamBox);
-		is_team_box_open = false;
-		fTeamPanelDirty = true;
-	}
-}
-
-
 // THIS IS STUFF THAT RUNS *ONCE* DURING APPLICATION EXECUTION, AT INITIAL STARTUP
 UINT32 MapScreenInit(void)
 {
@@ -4440,13 +3827,6 @@ UINT32 MapScreenShutdown(void)
 	// destroy some popup boxes
 	fShowAssignmentMenu = FALSE;
 	CreateDestroyAssignmentPopUpBoxes( );
-	// OJW
-	if (is_networked)
-	{
-		DestroyMPCompassBox();
-		DestroyMPTeamBox();
-	}
-
 	fShowContractMenu = FALSE;
 	DetermineIfContractMenuCanBeShown( );
 	RemoveBox(ghContractBox);
@@ -4549,9 +3929,6 @@ UINT32 MapScreenHandle(void)
 		// handle the sort buttons
 		AddTeamPanelSortButtonsForMapScreen( );
 
-		// OJW - 20081204
-		if (is_networked)
-			AddMPButtonsForMapScreen();
 		// load bottom graphics
 		LoadMapScreenInterfaceBottom( );
 
@@ -4819,36 +4196,17 @@ UINT32 MapScreenHandle(void)
 		CHECKF(AddVideoSurface( &vs_desc, &guiCHARLIST ));*/
 
 		VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-		if (!is_networked)
+		if (iResolution >= _640x480 && iResolution < _800x600)
 		{
-			if (iResolution >= _640x480 && iResolution < _800x600)
-			{
-				FilenameForBPP("INTERFACE\\newgoldpiece3.sti", VObjectDesc.ImageFile );
-			}
-			else if (iResolution < _1024x768)
-			{
-				FilenameForBPP("INTERFACE\\newgoldpiece3_800x600.sti", VObjectDesc.ImageFile );
-			}
-			else
-			{
-				FilenameForBPP("INTERFACE\\newgoldpiece3_1024x768.sti", VObjectDesc.ImageFile );
-			}
+			FilenameForBPP("INTERFACE\\newgoldpiece3.sti", VObjectDesc.ImageFile );
+		}
+		else if (iResolution < _1024x768)
+		{
+			FilenameForBPP("INTERFACE\\newgoldpiece3_800x600.sti", VObjectDesc.ImageFile );
 		}
 		else
 		{
-			// OJW - 20081204 - change mapscreen interface for MP games
-			if (iResolution >= _640x480 && iResolution < _800x600)
-			{
-					FilenameForBPP("INTERFACE\\mpgoldpiece3.sti", VObjectDesc.ImageFile );
-			}
-			else if (iResolution < _1024x768)
-			{
-					FilenameForBPP("INTERFACE\\mpgoldpiece3_800x600.sti", VObjectDesc.ImageFile );
-			}
-			else
-			{
-				FilenameForBPP("INTERFACE\\mpgoldpiece3_1024x768.sti", VObjectDesc.ImageFile );
-			}
+			FilenameForBPP("INTERFACE\\newgoldpiece3_1024x768.sti", VObjectDesc.ImageFile );
 		}
 		CHECKF(AddVideoObject(&VObjectDesc, &guiCHARLIST));
 
@@ -5210,13 +4568,6 @@ UINT32 MapScreenHandle(void)
 		CreateDestroyAssignmentPopUpBoxes( );
 		fShowAssignmentMenu = FALSE;
 
-		// OJW
-		if (is_networked)
-		{
-			CreateMPCompassBox();
-			CreateMPTeamBox();
-		}
-
 		// create merc remove box
 		CreateMercRemoveAssignBox( );
 
@@ -5327,25 +4678,6 @@ UINT32 MapScreenHandle(void)
 	// don't process any input until we've been through here once
 	if( gfFirstMapscreenFrame == FALSE )
 	{
-		// OJW - 20081129
-		// Auto-start server or join server
-		if (is_networked)
-		{
-			// this function does nothing if
-			// already connected
-			NetworkAutoStart();
-
-			// handle changing picture on start game button
-			// for server
-			if (is_server)
-			{
-				if (allowlaptop && ButtonList [ giMapMPButton[3] ]->ImageNum == giMapMPButtonImage [4])
-				{
-					// Change server's button to "ready"
-					SpecifyButtonImage( giMapMPButton [3] , giMapMPButtonImage [3] );
-				}
-			}
-		}
 		// Handle Interface
 		uiNewScreen = HandleMapUI( );
 		if ( uiNewScreen != MAP_SCREEN )
@@ -6586,19 +5918,6 @@ UINT32 HandleMapUI( )
 
 							// update destination column for any mercs in transit
 							fTeamPanelDirty = TRUE;
-
-							// added by haydent
-							if (is_networked)
-							{
-								ChangeSelectedMapSector( sMapX, sMapY, ( INT8 )iCurrentMapSectorZ );
-								// <TODO> OJW - 20081201 - change this state away from allowlaptop to its own field
-								// or something more seperate from that concept
-								if (is_server && !allowlaptop)
-								{
-									InitializeWorldSize(sMapX, sMapY, 0);
-									send_mapchange();
-								}
-							}
 						}
 						else
 						{
@@ -7317,46 +6636,10 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					break;
 
 
-					// ROMAN:0 multiplayer: Maybe we need to change the keys, because they are bound to other functions
-					// OJW - 20090210 - disabling the old method's for starting server and disconnecting
-					// as they are no longer needed
 				case '1':
-					{
-						/*if (is_networked)
-						{
-							// haydent
-							start_server();
-							break;
-						}*/
-					}
 				case '2':
-					{
-						/*if (is_networked)
-						{
-							// haydent
-							connect_client();
-							break;
-						}*/
-					}
 				case '3':
-					{
-						/*if (is_networked)
-						{
-							// haydent
-							start_battle();
-							break;
-						}*/
-					}
 				case '4':
-					{
-						/*if (is_networked)
-						{
-							// haydent
-							server_disconnect();
-							client_disconnect();
-							break;
-						}*/
-					}
 				case '5':
 				case '6':
 				case '7':
@@ -8330,15 +7613,6 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 							fSAMSitesDisabledFromAttackingPlayer = !fSAMSitesDisabledFromAttackingPlayer;
 						#endif
 					}
-					// OJW - 20090208
-					// Adding ingame chat
-					else
-					{
-						if (is_networked && is_client)
-						{
-							OpenChatMsgBox();
-						}
-					}
 					break;
 
 				case 'z':
@@ -8514,9 +7788,6 @@ INT32 iCounter2 = 0;
 	// remove team panel sort button
 	RemoveTeamPanelSortButtonsForMapScreen( );
 
-	// OJW - 20081204
-	if (is_networked)
-		RemoveMPButtonsForMapScreen( );
 	// for th merc insurance help text
 	CreateDestroyInsuranceMouseRegionForMercs( FALSE );
 
@@ -8549,13 +7820,6 @@ INT32 iCounter2 = 0;
 	// remove contract pop up box (always created upon mapscreen entry)
 	RemoveBox(ghContractBox);
 	ghContractBox = -1;
-	// OJW
-	if (is_networked)
-	{
-		DestroyMPCompassBox();
-		DestroyMPTeamBox();
-	}
-
 	CreateDestroyAssignmentPopUpBoxes( );
 	CreateDestroyMilitiaControlPopUpBoxes( ); //lal
 
@@ -8951,24 +8215,11 @@ void PollLeftButtonInMapView( UINT32 *puiNewEvent )
 				// game just started or we're in the prebattle interface or if we are about to hit pre-battle
 				
 				
-				if (is_networked)
+				if ( ( gTacticalStatus.fDidGameJustStart == TRUE ) ||
+						( gfPreBattleInterfaceActive == TRUE ) ||
+						( fDisableMapInterfaceDueToBattle	== TRUE ) )
 				{
-					if ( /*( gTacticalStatus.fDidGameJustStart == TRUE ) || */
-						 // commented out to allow heli drop off change @/b4 start ;)
-							( gfPreBattleInterfaceActive == TRUE ) ||
-							( fDisableMapInterfaceDueToBattle	== TRUE ) )
-					{
-						return;
-					}
-				}
-				else
-				{
-					if ( ( gTacticalStatus.fDidGameJustStart == TRUE ) ||
-							( gfPreBattleInterfaceActive == TRUE ) ||
-							( fDisableMapInterfaceDueToBattle	== TRUE ) )
-					{
-						return;
-					}
+					return;
 				}
 
 
@@ -10521,12 +9772,7 @@ void CreateMouseRegionsForTeamList( void )
 	INT16 sYAdd = 0;
 	// the info region...is the background for the list itself
 
-	// OJW - MP
-	int max_rows = giMAXIMUM_NUMBER_OF_PLAYER_SLOTS;
-	if (is_networked)
-		max_rows = 7; // <TODO> check this value is correct / unhardcode it
-
-	for( sCounter = 0; sCounter < max_rows; sCounter++ )
+	for( sCounter = 0; sCounter < giMAXIMUM_NUMBER_OF_PLAYER_SLOTS; sCounter++ )
 	{
 		sYAdd = 0;
 		
@@ -10591,155 +9837,6 @@ void DestroyMouseRegionsForTeamList( void )
 		MSYS_RemoveRegion( &gTeamListContractRegion[ sCounter ]);
 	}
 }
-void MPReadyButtonCallback( GUI_BUTTON *btn, INT32 reason )
-{
-	int iIndex = MSYS_GetBtnUserData(btn,0);
-	if (iIndex >= 1 || iIndex <= 4)
-	{
-		if(reason & MSYS_CALLBACK_REASON_LBUTTON_DWN )
-		{
-			btn->uiFlags|=(BUTTON_CLICKED_ON);			
-		}
-		else if(reason & MSYS_CALLBACK_REASON_LBUTTON_UP )
-		{
-			if (btn->uiFlags & BUTTON_CLICKED_ON)
-			{
-				btn->uiFlags &= ~(BUTTON_CLICKED_ON);
-
-				if (iIndex == 3 || iIndex == 4)
-				{
-					// ready / start button was clicked
-					if (is_networked)
-					{
-						start_battle();
-					}
-				}
-				else if (iIndex == 2)
-				{
-					// compass button clicked
-					if (!is_compass_box_open)
-					{
-						if (can_edgechange())
-						{
-							// open the box
-							CreateDestroyMouseRegionsForCompassBox();
-							ShowBox(ghMPCompassBox);
-							is_compass_box_open = true;
-						}
-						else if (allowlaptop)
-						{
-							// warn the user that cannot change once buying has commenced
-							ScreenMsg( FONT_LTBLUE, MSG_MPSYSTEM, gszMPMapscreenText[3]);
-						}
-					}
-					else
-					{
-						// close the box
-						CreateDestroyMouseRegionsForCompassBox();
-						HideBox(ghMPCompassBox);
-						is_compass_box_open = false;
-						fTeamPanelDirty = true;
-					}
-
-				}
-				else if (iIndex == 1)
-				{
-					// team button clicked
-					if (!is_team_box_open)
-					{
-						if (can_teamchange())
-						{
-							// open the box
-							CreateDestroyMouseRegionsForTeamBox();
-							ShowBox(ghMPTeamBox);
-							is_team_box_open = true;
-						}
-						else if (allowlaptop)
-						{
-							// warn the user that cannot change once buying has commenced
-							ScreenMsg( FONT_LTBLUE, MSG_MPSYSTEM, gszMPMapscreenText[4]);
-						}
-					}
-					else
-					{
-						// close the box
-						CreateDestroyMouseRegionsForTeamBox();
-						HideBox(ghMPTeamBox);
-						is_team_box_open = false;
-						fTeamPanelDirty = true;
-					}
-				}
-			}
-		}
-	}
-	InvalidateRegion(btn->Area.RegionTopLeftX, btn->Area.RegionTopLeftY, btn->Area.RegionBottomRightX, btn->Area.RegionBottomRightY);
-}
-void MPCompassChangeCallback( MOUSE_REGION * pReason, INT32 iReason)
-{
-	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
-	{
-		if (!is_compass_box_open)
-		{
-			if (can_edgechange())
-			{
-				// open the box
-				CreateDestroyMouseRegionsForCompassBox();
-				ShowBox(ghMPCompassBox);
-				is_compass_box_open = true;
-			}
-			else if (allowlaptop)
-			{
-				// warn the user that cannot change once buying has commenced
-				ScreenMsg( FONT_LTBLUE, MSG_MPSYSTEM, gszMPMapscreenText[3]);
-			}
-		}
-		else
-		{
-			// close the box
-			CreateDestroyMouseRegionsForCompassBox();
-			HideBox(ghMPCompassBox);
-			is_compass_box_open = false;
-			fTeamPanelDirty = true;
-		}
-	}
-}
-void MPTeamChangeCallback( MOUSE_REGION * pReason, INT32 iReason)
-{
-	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
-	{
-		if (!is_team_box_open)
-		{
-			if (can_teamchange())
-			{
-				// open the box
-				CreateDestroyMouseRegionsForTeamBox();
-				ShowBox(ghMPTeamBox);
-				is_team_box_open = true;
-			}
-			else if (allowlaptop)
-			{
-				// warn the user that cannot change once buying has commenced
-				ScreenMsg( FONT_LTBLUE, MSG_MPSYSTEM, gszMPMapscreenText[4]);
-			}
-			else if (gRandomStartingEdge)
-			{
-				ScreenMsg( FONT_LTBLUE, MSG_MPSYSTEM, L"Cannot change edge, the game is set to random spawn");
-			}
-		}
-		else
-		{
-			// close the box
-			CreateDestroyMouseRegionsForTeamBox();
-			HideBox(ghMPTeamBox);
-			is_team_box_open = false;
-			fTeamPanelDirty = true;
-		}
-	}
-}
-
-// OJW - End MP Mouse Regions and Callbacks
-
-
 // mask for mapscreen region
 void MapScreenMarkRegionBtnCallback(MOUSE_REGION *pRegion, INT32 iReason )
 {
@@ -12127,14 +11224,6 @@ void HandleShadingOfLinesForContractMenu( void )
 	{
 		pProfile = &( gMercProfiles[ pSoldier->ubProfile ] );
 
-		if (is_networked)
-		{
-			// WANNE - MP: Shade all contract renewals, because it is not needed in a MP game
-			ShadeStringInBox( ghContractBox, CONTRACT_MENU_DAY );
-			ShadeStringInBox( ghContractBox, CONTRACT_MENU_WEEK );
-			ShadeStringInBox( ghContractBox, CONTRACT_MENU_TWO_WEEKS );
-		}
-		else
 		{
 			// one day
 			if( pProfile->sSalary > LaptopSaveInfo.iCurrentBalance )
@@ -12183,12 +11272,6 @@ void HandleShadingOfLinesForContractMenu( void )
 	else
 	{
 		UnShadeStringInBox( ghContractBox, CONTRACT_MENU_TERMINATE );
-	}
-
-	// WANNE - MP: Disable "Dismiss" button when Random merc was selected, because we cannot hire any new merc
-	if (is_networked && gRandomMercs)
-	{
-		ShadeStringInBox( ghContractBox, CONTRACT_MENU_TERMINATE );
 	}
 }
 
@@ -13044,14 +12127,6 @@ void UpdateStatusOfMapSortButtons( void )
 			{
 				HideButton( giMapSortButton[ iCounter ] );
 			}
-			// OJW - 20090210 - hide MP buttons here
-			if (is_networked)
-			{
-				for( iCounter = 0; iCounter < MAX_MP_BUTTONS; iCounter++ )
-				{
-					HideButton( giMapMPButton[ iCounter ] );
-				}
-			}
 			if ( gfPreBattleInterfaceActive )
 			{
 				HideButton( giCharInfoButton[ 0 ] );
@@ -13068,15 +12143,6 @@ void UpdateStatusOfMapSortButtons( void )
 			for( iCounter = 0; iCounter < MAX_SORT_METHODS; iCounter++ )
 			{
 				ShowButton( giMapSortButton[ iCounter ] );
-			}
-
-			// OJW - 20090210 - show MP buttons here
-			if (is_networked)
-			{
-				for( iCounter = 0; iCounter < MAX_MP_BUTTONS; iCounter++ )
-				{
-					ShowButton( giMapMPButton[ iCounter ] );
-				}
 			}
 			ShowButton( giCharInfoButton[ 0 ] );
 			ShowButton( giCharInfoButton[ 1 ] );
@@ -13739,11 +12805,6 @@ void TellPlayerWhyHeCantCompressTime( void )
 		// no mercs hired, ever
 		DoMapMessageBox( MSG_BOX_BASIC_STYLE, pMapScreenJustStartedHelpText[ 0 ], MAP_SCREEN, MSG_BOX_FLAG_OK, MapScreenDefaultOkBoxCallback );
 	}
-	// WANNE - MP: It is forbidden to compress time in multiplayer
-	else if (is_networked)
-	{
-		ScreenMsg( FONT_LTGREEN, MSG_MPSYSTEM, MPClientMessage[65]);
-	}
 	else if ( !AnyUsableRealMercenariesOnTeam() )
 	{
 		// no usable mercs left on team
@@ -13891,43 +12952,6 @@ void AddTeamPanelSortButtonsForMapScreen( void )
 	return;
 }
 
-void AddMPButtonsForMapScreen( void )
-{
-	INT32 iCounter = 0;
-	SGPFILENAME filename;
-	INT32 iImageIndex[ MAX_MP_BUTTONS+1 ] = { 0, 1, 3, 5 , 7 };		// sleep image is out or order (last)
-	INT32 iPressedIndex[ MAX_MP_BUTTONS+1 ] = { 0 , 2 , 4 , 6 , 8 };
-
-	GetMLGFilename( filename, MLG_MP_GOLDPIECEBUTTONS );
-	
-	for( iCounter = 0; iCounter < MAX_MP_BUTTONS+1; iCounter++ )
-	{		
-		giMapMPButtonImage[ iCounter ] = LoadButtonImage( filename, -1, iImageIndex[ iCounter ] , -1, iPressedIndex[ iCounter ] , -1 );
-
-		if (iCounter < MAX_MP_BUTTONS)
-		{
-			UINT16 xButtonPos  = gMapMPButtonsX[ iCounter ] + xResOffset;
-
-			// buttonmake
-			giMapMPButton[ iCounter ]= QuickCreateButton( giMapMPButtonImage[ iCounter ], ( INT16 )( xButtonPos ), ( INT16 )( MP_BTN_Y ),
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 5,
-											(GUI_CALLBACK)BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)MPReadyButtonCallback );
-
-			// so we can tell which button was clicked
-			MSYS_SetBtnUserData(giMapMPButton[ iCounter ], 0, iCounter );
-		}
-
-		//SetButtonFastHelpText( giMapSortButton[ iCounter ], wMapScreenSortButtonHelpText[ iCounter ] );
-	}
-
-	if ((is_server || is_host) && !allowlaptop)
-	{
-		// Server has 'Start game' button showing first if the game hasnt started
-		SpecifyButtonImage( giMapMPButton [3] , giMapMPButtonImage [4] );
-	}
-
-	return;
-}
 void SortListOfMercsInTeamPanel( BOOLEAN fRetainSelectedMercs, BOOLEAN fReverse )
 {
 	INT32 iCounter = 0, iCounterA = 0;
@@ -14261,24 +13285,6 @@ void RemoveTeamPanelSortButtonsForMapScreen( void )
 
 		giMapSortButtonImage[ iCounter ] = -1;
 		giMapSortButton[ iCounter ] = -1;
-	}
-	return;
-}
-
-void RemoveMPButtonsForMapScreen( void )
-{
-	INT32 iCounter = 0;
-
-	for( iCounter = 0; iCounter < MAX_MP_BUTTONS+1; iCounter++ )
-	{
-		UnloadButtonImage( giMapMPButtonImage[ iCounter ] );
-		giMapMPButtonImage[ iCounter ] = -1;
-
-		if(iCounter < MAX_MP_BUTTONS)
-		{
-			RemoveButton( giMapMPButton[ iCounter ] );
-			giMapMPButton[ iCounter ] = -1;
-		}
 	}
 	return;
 }
@@ -15673,37 +14679,13 @@ BOOLEAN CanMoveBullseyeAndClickedOnIt( INT16 sMapX, INT16 sMapY )
 	// if in airspace mode, and not plotting paths
 	if( ( fShowAircraftFlag == TRUE ) && ( bSelectedDestChar == -1 ) && ( fPlotForHelicopter == FALSE ) )
 	{
-		if (is_networked)
+		// don't allow moving bullseye until after initial arrival
+		if ( gTacticalStatus.fDidGameJustStart == FALSE )
 		{
-			// haydent
-			// OJW 080101 - allow map change before laptop unlock
-			if ((!is_server && !is_client) || (is_server && !allowlaptop))
+			// if he clicked on the bullseye, and we're on the surface level
+			if ( ( sMapX == gsMercArriveSectorX ) && ( sMapY == gsMercArriveSectorY ) && ( iCurrentMapSectorZ == 0 ) )
 			{
-				// if he clicked on the bullseye, and we're on the surface level
-				if ( ( sMapX == gsMercArriveSectorX ) && ( sMapY == gsMercArriveSectorY ) && ( iCurrentMapSectorZ == 0 ) )
-				{
-					return( TRUE );
-				}
-			}
-
-			// haydent
-			else if(is_server)
-			{
-				ScreenMsg( FONT_LTGREEN, MSG_MPSYSTEM, MPServerMessage[9] );
-			}
-			else if(is_client)
-				ScreenMsg( FONT_LTGREEN, MSG_MPSYSTEM, MPClientMessage[38] );
-		}
-		else
-		{
-			// don't allow moving bullseye until after initial arrival
-			if ( gTacticalStatus.fDidGameJustStart == FALSE )
-			{
-				// if he clicked on the bullseye, and we're on the surface level
-				if ( ( sMapX == gsMercArriveSectorX ) && ( sMapY == gsMercArriveSectorY ) && ( iCurrentMapSectorZ == 0 ) )
-				{
-					return( TRUE );
-				}
+				return( TRUE );
 			}
 		}
 	}

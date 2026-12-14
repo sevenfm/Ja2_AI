@@ -26,7 +26,6 @@
 #endif
 
 #include "Text.h"
-#include "connect.h"
 
 //effects whether or not time of day effects the lighting.	Underground
 //maps have an ambient light level that is saved in the map, and doesn't change.
@@ -689,20 +688,13 @@ BOOLEAN LightningEndOfTurn( UINT8 ubTeam )
 
 UINT8 GetTimeOfDayAmbientLightLevel()
 {
-	if (!is_networked)
+	if ( SectorTemperature( GetWorldMinutesInDay(), gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == HOT )
 	{
-		if ( SectorTemperature( GetWorldMinutesInDay(), gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) == HOT )
-		{
-			return( HOT_DAY_LIGHTLEVEL );
-		}
-		else
-		{
-			return( gubEnvLightValue );
-		}
+		return( HOT_DAY_LIGHTLEVEL );
 	}
 	else
 	{
-		return ( gubEnvLightValue );
+		return( gubEnvLightValue );
 	}
 }
 

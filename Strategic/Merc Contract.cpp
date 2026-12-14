@@ -41,7 +41,6 @@
 #endif
 
 #include "GameSettings.h"
-#include "connect.h"
 
 #ifdef JA2UB
 #include "ub_config.h"
@@ -916,14 +915,7 @@ BOOLEAN BeginStrategicRemoveMerc( SOLDIERTYPE *pSoldier, BOOLEAN fAddRehireButto
 	}
 	else
 	{
-		if (!is_networked)
-			NotifyPlayerOfMercDepartureAndPromptEquipmentPlacement( pSoldier, fAddRehireButton );
-		else
-		{
-			// WANNE - MP: Skip all the dialog boxes that appear. Just dismiss the merc
-			StrategicRemoveMerc( pSoldier );
-			pLeaveSoldier = NULL;
-		}
+		NotifyPlayerOfMercDepartureAndPromptEquipmentPlacement( pSoldier, fAddRehireButton );
 	}
 
 	return( TRUE );
@@ -1080,9 +1072,6 @@ BOOLEAN StrategicRemoveMerc( SOLDIERTYPE *pSoldier )
 	UnLockPauseState();
 	UnPauseGame();
 
-
-	if (is_client)
-		send_dismiss(pSoldier->ubID);
 
 	return( TRUE );
 }
@@ -1562,7 +1551,6 @@ void ExtendMercInsuranceContractCallBack( UINT8 bExitValue )
 
 void HandleUniqueEventWhenPlayerLeavesTeam( SOLDIERTYPE *pSoldier )
 {
-	if (!is_networked)
 	{
 		switch( pSoldier->ubProfile )
 		{
@@ -1585,16 +1573,7 @@ UINT32 GetHourWhenContractDone( SOLDIERTYPE *pSoldier )
 	UINT32	uiArriveHour;
 
 	// Get the arrival hour - that will give us when they arrived....
-	if (!is_networked)
-	{
-		uiArriveHour = ( ( pSoldier->uiTimeSoldierWillArrive ) - ( ( ( pSoldier->uiTimeSoldierWillArrive ) / 1440 ) * 1440 ) ) / 60;
-	}
-	else
-	{
-		// WANNE - MP: For multiplayer game, the merc arrive hour is always the game starting time which is now in multiplayer = GameStartingTime + FirstArrivalDelay
-		// Default value: 07:00
-		uiArriveHour = (gGameExternalOptions.iGameStartingTime + gGameExternalOptions.iFirstArrivalDelay - NUM_SEC_IN_DAY) / 3600;
-	}
+	uiArriveHour = ( ( pSoldier->uiTimeSoldierWillArrive ) - ( ( ( pSoldier->uiTimeSoldierWillArrive ) / 1440 ) * 1440 ) ) / 60;
 
 	return( uiArriveHour );
 }

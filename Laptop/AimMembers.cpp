@@ -49,8 +49,6 @@
 #endif
 
 #include "Strategic Town Loyalty.h"
-#include "connect.h"
-#include "fresh_header.h"
 #include "Encrypted File.h"
 #include "InterfaceItemImages.h"
 #include <sstream>
@@ -2622,7 +2620,7 @@ INT8 AimMemberHireMerc()
 	}
 
 	//add an entry in the history page for the hiring of the merc
-	if(!is_client)AddHistoryToPlayersLog(HISTORY_HIRED_MERC_FROM_AIM, ubCurrentSoldier, GetWorldTotalMin(), -1, -1 );
+	AddHistoryToPlayersLog(HISTORY_HIRED_MERC_FROM_AIM, ubCurrentSoldier, GetWorldTotalMin(), -1, -1 );
 	return(TRUE);
 }
 
@@ -2799,7 +2797,7 @@ UINT32 DisplayMercChargeAmount()
 		// if there is a medical deposit, add it in
 		if( gMercProfiles[ gbCurrentSoldier ].bMedicalDeposit )
 		{
-			if(!is_client)giContractAmount += gMercProfiles[gbCurrentSoldier].sMedicalDepositAmount;//hayden
+			giContractAmount += gMercProfiles[gbCurrentSoldier].sMedicalDepositAmount;
 		}
 
 		//If hired with the equipment, add it in aswell
@@ -4077,10 +4075,7 @@ BOOLEAN InitDeleteVideoConferencePopUp( )
 		gubVideoConferencingPreviousMode = gubVideoConferencingMode;
  		gubMercAttitudeLevel = 0;
 
-		if (is_networked)
-			gubContractLength = AIM_CONTRACT_LENGTH_ONE_DAY;
-		else
-			gubContractLength = AIM_CONTRACT_LENGTH_ONE_WEEK;
+		gubContractLength = AIM_CONTRACT_LENGTH_ONE_WEEK;
 
 		if( gMercProfiles[gbCurrentSoldier].usOptionalGearCost == 0 )
 			gfBuyEquipment = FALSE;
@@ -4164,11 +4159,6 @@ BOOLEAN InitDeleteVideoConferencePopUp( )
 			usPosY += AIM_MEMBER_BUY_EQUIPMENT_GAP;
 		}
 
-		if(is_client)//hayden : only needed for 1 day...
-		{
-						DisableButton( giContractLengthButton[1] );
-						DisableButton( giContractLengthButton[2] );
-		}
 		// BuyEquipment button
 		usPosY = AIM_MEMBER_BUY_CONTRACT_LENGTH_Y;
 		for(i=0; i<2; i++)
@@ -4188,13 +4178,6 @@ BOOLEAN InitDeleteVideoConferencePopUp( )
 		}
 		if( gMercProfiles[gbCurrentSoldier].usOptionalGearCost == 0 )
 			DisableButton( giBuyEquipmentButton[1] );
-
-		if(!cAllowMercEquipment && is_networked)
-		{
-			gfBuyEquipment = FALSE;
-			DisableButton( giBuyEquipmentButton[0] );
-			DisableButton( giBuyEquipmentButton[1] );
-		}
 
 		// Authorize button
 		usPosX = AIM_MEMBER_AUTHORIZE_PAY_X;
@@ -5584,8 +5567,6 @@ void DisplayPopUpBoxExplainingMercArrivalLocationAndTime( )
 	if( LaptopSaveInfo.sLastHiredMerc.fHaveDisplayedPopUpInLaptop )
 		return;
 
-	if(is_client)
-		return;
 	pSoldier = FindSoldierByProfileID( (UINT8)LaptopSaveInfo.sLastHiredMerc.iIdOfMerc, TRUE );
 
 	if( pSoldier == NULL )

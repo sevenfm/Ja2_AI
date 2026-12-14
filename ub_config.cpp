@@ -78,7 +78,6 @@
 #include "Interface.h"
 #include "Map Screen Interface Map.h"
 #include "renderworld.h"
-#include "connect.h"
 #include "XMLWriter.h"
 #include "Debug Control.h"
 #include <vfs/Core/vfs.h>

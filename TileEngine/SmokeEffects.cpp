@@ -33,7 +33,6 @@
 #include "SaveLoadGame.h"
 #include "debug control.h"
 
-#include "connect.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -209,33 +208,6 @@ INT32 NewSmokeEffect( INT32 sGridNo, UINT16 usItem, INT8 bLevel, UINT8 ubOwner, 
 	{
 		fInDoor = TRUE;
 		fRain = FALSE;
-	}
-
-	// OJW - 20091027 - Synchronizing smoke effect start for multiplayer
-	if (is_networked && is_client)
-	{
-		SOLDIERTYPE* pSoldier = MercPtrs[ubOwner];
-		if (pSoldier != NULL)
-		{
-			if (pSoldier->bTeam == 0 || (pSoldier->bTeam == 1 && is_server))
-			{
-				// let all the other clients know we are spawning this effect
-				// and align them with our random number generator
-				send_newsmokeeffect(sGridNo,usItem,ubOwner,bLevel,iSmokeIndex);
-			}
-			else if (!fFromRemoteClient)
-			{
-				// skip executing locally because we want the random number generator to be aligned
-				// with the client that spawns set off the smoke effect
-				return -1;
-			}
-		}
-#ifdef JA2BETAVERSION
-		CHAR tmpMPDbgString[512];
-		sprintf(tmpMPDbgString,"NewSmokeEffect ( sGridNo : %i ,  usItem : %i , ubOwner : %i , bLevel : %i , iSmokeEffectID : %i )\n",sGridNo, usItem , ubOwner , bLevel , iSmokeIndex );
-		MPDebugMsg(tmpMPDbgString);
-		gfMPDebugOutputRandoms = true;
-#endif
 	}
 
 	memset( &gSmokeEffectData[ iSmokeIndex ], 0, sizeof( SMOKEEFFECT ) );

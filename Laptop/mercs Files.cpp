@@ -35,8 +35,6 @@
 #endif
 
 #include "Cheats.h"
-#include "connect.h"
-#include "fresh_header.h"
 #include "aim.h"
 
 #define		MERCBIOFILE												"BINARYDATA\\MercBios.edt"
@@ -600,19 +598,6 @@ void RenderMercsFiles()
 	{
 		SpecifyButtonText(guiBioInvButton, MercInfo[MERC_FILES_BIO + gubCurMercFilesTogglePage + 1]);
 	}
-	// WANNE: Removed the background for the items
-	/*
-	if(is_networked)//hayden - load bgnd
-	{
-		GetVideoObject(&hPixHandle, lguiWeaponBox);
-		UINT16 uiPosX = IMAGE_OFFSET_X + 6;
-		for(int x=0; x< 8; x++)
-		{
-			BltVideoObject(FRAME_BUFFER, hPixHandle, 0, uiPosX, IMAGE_OFFSET_Y + 296 -30, VO_BLT_SRCTRANSPARENCY,NULL);
-			uiPosX += 61;
-		}
-	}
-	*/
 
 	UINT8 mercId = GetAvailableMercIDFromMERCArray( gubCurMercIndex );
 
@@ -1164,16 +1149,6 @@ BOOLEAN MercFilesHireMerc(UINT8 ubMercID)
 //	LaptopSaveInfo.sLastHiredMerc.iIdOfMerc = HireMercStruct.ubProfileID;
 //	LaptopSaveInfo.sLastHiredMerc.uiArrivalTime = HireMercStruct.uiTimeTillMercArrives;
 
-	Namount += gMercProfiles[ ubMercID ].sSalary * (-1);
-	if(cAllowMercEquipment && fMercBuyEquipment==1)
-		Namount += gMercProfiles[ubMercID].usOptionalGearCost * (-1);
-
-	if(is_networked && (Namount*(-1) > LaptopSaveInfo.iCurrentBalance))
-	{
-		DoLapTopMessageBox( MSG_BOX_LAPTOP_DEFAULT, sATMText[ 4 ], LAPTOP_SCREEN, MSG_BOX_FLAG_OK, NULL);
-		return(FALSE);//not enough big ones $$$sATMText
-	}
-
 	bReturnCode = HireMerc( &HireMercStruct );
 
 	//already have limit of mercs on the team
@@ -1189,12 +1164,6 @@ BOOLEAN MercFilesHireMerc(UINT8 ubMercID)
 	}
 	else
 	{
-		//take off nominal fee: hayden,
-		if (is_networked)
-		{
-			AddTransactionToPlayersBook( HIRED_MERC, ubMercID, GetWorldTotalMin(), Namount );
-		}
-		
 		#ifdef JA2UB
 		//add an entry in the finacial page for the hiring of the merc
 		AddTransactionToPlayersBook(PAY_SPECK_FOR_MERC, ubMercID, GetWorldTotalMin(), -(INT32)( gMercProfiles[ubMercID].uiWeeklySalary ) );

@@ -46,7 +46,6 @@
 	#include "PostalService.h"
 #endif
 
-#include "connect.h"
 
 #ifdef JA2UB
 #include "Explosion Control.h"

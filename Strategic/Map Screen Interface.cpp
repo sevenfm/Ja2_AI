@@ -60,7 +60,6 @@
 	#include "Drugs And Alcohol.h"
 #endif
 
-#include "connect.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -875,42 +874,18 @@ INT16 GetRefreshHeightForMercList( void )
 	// WANNE: Get maximum refresh height depending on the resolution!
 	if (iResolution >= _640x480 && iResolution < _800x600)
 	{
-		if (!is_networked)
-		{
-			if (yHeight > 224)
-				yHeight = 224;
-		}
-		else
-		{
-			if (yHeight > 131)
-				yHeight = 131;
-		}
+		if (yHeight > 224)
+			yHeight = 224;
 	}
 	else if (iResolution < _1024x768)
 	{
-		if (!is_networked)
-		{
-			if (yHeight > 340)
-				yHeight = 340;
-		}
-		else
-		{
-			if (yHeight > 249)
-				yHeight = 249;
-		}
+		if (yHeight > 340)
+			yHeight = 340;
 	}
 	else
 	{
-		if (!is_networked)
-		{
-			if (yHeight > 510)
-				yHeight = 510;
-		}
-		else
-		{
-			if (yHeight > 415)
-				yHeight = 415;
-		}
+		if (yHeight > 510)
+			yHeight = 510;
 	}
 
 	return yHeight;
@@ -5903,34 +5878,19 @@ BOOLEAN HandleTimeCompressWithTeamJackedInAndGearedToGo( void )
 		return( FALSE );
 	}
 
-	if (!is_networked)
-		// select starting sector (A9 - Omerta)
-		// HEADROCK HAM 3.5: Externalized.
-		ChangeSelectedMapSector( gGameExternalOptions.ubDefaultArrivalSectorX, gGameExternalOptions.ubDefaultArrivalSectorY, startingZ );
-	
-	if (is_networked)
-	{
-		// load starting sector
-		if ( !SetCurrentWorldSector( gsMercArriveSectorX, gsMercArriveSectorY, 0 ) )
-		{
-			return( FALSE );
-		}
+	// select starting sector (A9 - Omerta)
+	// HEADROCK HAM 3.5: Externalized.
+	ChangeSelectedMapSector( gGameExternalOptions.ubDefaultArrivalSectorX, gGameExternalOptions.ubDefaultArrivalSectorY, startingZ );
 
-		gubPBSectorX = (UINT8)gsMercArriveSectorX;
-		gubPBSectorY = (UINT8)gsMercArriveSectorY;
-	}
-	else
+	// load starting sector
+	// Externalized
+	if ( !SetCurrentWorldSector( gGameExternalOptions.ubDefaultArrivalSectorX, gGameExternalOptions.ubDefaultArrivalSectorY, startingZ ) )
 	{
-		// load starting sector
-		// Externalized
-		if ( !SetCurrentWorldSector( gGameExternalOptions.ubDefaultArrivalSectorX, gGameExternalOptions.ubDefaultArrivalSectorY, startingZ ) )
-		{
-			return( FALSE );
-		}
-
-		gubPBSectorX = (UINT8)gGameExternalOptions.ubDefaultArrivalSectorX;
-		gubPBSectorY = (UINT8)gGameExternalOptions.ubDefaultArrivalSectorY;
+		return( FALSE );
 	}
+
+	gubPBSectorX = (UINT8)gGameExternalOptions.ubDefaultArrivalSectorX;
+	gubPBSectorY = (UINT8)gGameExternalOptions.ubDefaultArrivalSectorY;
 	gubPBSectorZ = 0;	
 
 	//Setup variables in the PBI for this first battle.  We need to support the

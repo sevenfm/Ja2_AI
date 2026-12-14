@@ -49,7 +49,6 @@
 	#include "Render Fun.h"
 #endif
 
-#include "connect.h"
 
 	#ifdef JA2UB
 

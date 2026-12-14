@@ -21,7 +21,6 @@
 #endif
 
 #include "Soldier Control.h"
-#include "connect.h"
 
 // Base resolution of callback timer
 static INT32 BASETIMESLICE = 10;
@@ -628,16 +627,6 @@ void SetFastForwardKey(INT32 key)
 
 BOOLEAN IsFastForwardKeyPressed()
 {
-	// WANNE: In a multiplayer game it is not allowed for the "pure" client to do fast forward
-	// Only the server is allowed to do, because the AI is generated on the server
-	if (is_networked)
-	{
-		if (!is_server)				// It is not allowed when we are not the server
-			return false;
-		else if (gTacticalStatus.ubCurrentTeam != 1)	// It is not allowed, when it is not the enemy turn!
-			return false;
-	}
-
 	return giFastForwardKey && IsKeyPressed(giFastForwardKey);
 }
 

@@ -34,7 +34,6 @@
 #endif
 
 #include "BobbyRMailOrder.h"
-#include "connect.h"
 
 #ifdef JA2UB
 #include "email.h"
@@ -1865,7 +1864,6 @@ void InternalStartQuest( UINT8 ubQuest, INT16 sSectorX, INT16 sSectorY, BOOLEAN 
 
 	if ( fUpdateHistory )
 	{
-			if (!is_networked)
 		SetHistoryFact( HISTORY_QUEST_STARTED, ubQuest, GetWorldTotalMin(), sSectorX, sSectorY );
 	}
 	}
@@ -2095,7 +2093,6 @@ void CheckForQuests( UINT32 uiDay )
 		StartQuest( QUEST_DELIVER_LETTER, -1, -1 );
 #ifdef TESTQUESTS
 
-		if (!is_networked)
 		ScreenMsg( MSG_FONT_RED, MSG_DEBUG, L"Started DELIVER LETTER quest");
 #endif
 	}

@@ -34,7 +34,6 @@
 #endif
 
 #include "Strategic Mines.h"
-#include "connect.h"
 
 
 #ifdef JA2BETAVERSION
@@ -1171,13 +1170,7 @@ void CreatureAttackTown( UINT8 ubSectorID, BOOLEAN fOverrideTest )
 			InitPreBattleInterface( NULL, TRUE );
 			break;
 		case CREATURE_BATTLE_CODE_TACTICALLYADD:
-			if (is_networked)
-			{
-				if(is_server && gCreatureEnabled == 1)
-					PrepareCreaturesForBattle();
-			}
-			else
-				PrepareCreaturesForBattle();
+			PrepareCreaturesForBattle();
 			break;
 	}
 	InterruptTime();

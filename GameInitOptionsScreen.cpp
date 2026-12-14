@@ -25,7 +25,6 @@
 #endif
 
 #include "gameloop.h"
-#include "connect.h"
 #include "saveloadscreen.h"
 
 #ifdef JA2UB

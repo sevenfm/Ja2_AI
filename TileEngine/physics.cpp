@@ -31,7 +31,7 @@
 
 //#include "Campaign.h"
 //#include "SkillCheck.h"
-#include "connect.h"
+#include "event pump.h"
 #include "PATHAI.H"
 
 //forward declarations of common classes to eliminate includes
@@ -2692,13 +2692,6 @@ void HandleArmedObjectImpact( REAL_OBJECT *pObject )
 	BOOLEAN		fGoodStatus = FALSE;
 	BOOLEAN		fDelayedExplosion = FALSE;
 
-	if (is_networked && is_client)
-	{
-		if (pObject->mpIsFromRemoteClient && !pObject->mpHaveClientResult)
-		{
-			return;
-		}
-	}	
 
 	// Calculate pixel position of z
 	sZ = (INT16)CONVERT_HEIGHTUNITS_TO_PIXELS( (INT16)( pObject->Position.z ) ) - gpWorldLevelData[ pObject->sGridNo ].ubHeight;
@@ -2745,27 +2738,19 @@ void HandleArmedObjectImpact( REAL_OBJECT *pObject )
 			fGoodStatus = TRUE;
 		}
 
-		// OJW - 20021002 - MP Explosives
-		if (is_networked && is_client && pObject->mpIsFromRemoteClient && pObject->mpHaveClientResult)
+		// sevenfm: r8382
+		// Flugente: explosions on the roof do work...
+		if ( //sZ != 0 ||
+			pObject->fInWater ||
+			!fCanDelayExplosion ||
+			fGoodStatus && !gGameSettings.fOptions[TOPTION_DELAYED_GRENADE_EXPLOSION] && !fDelayedExplosion)
 		{
-			fIsDud = pObject->mpWasDud;
+			fDoImpact = TRUE;
+			fIsDud = false;
 		}
-		else
+		else	// didn't go off!
 		{
-			// sevenfm: r8382
-			// Flugente: explosions on the roof do work...			
-			if ( //sZ != 0 ||
-				pObject->fInWater ||
-				!fCanDelayExplosion ||
-				fGoodStatus && !gGameSettings.fOptions[TOPTION_DELAYED_GRENADE_EXPLOSION] && !fDelayedExplosion)
-			{
-				fDoImpact = TRUE;
-				fIsDud = false;
-			}
-			else	// didn't go off!
-			{
-				fIsDud = true;
-			}
+			fIsDud = true;
 		}
 
 		if (fIsDud)
@@ -2856,13 +2841,6 @@ void HandleArmedObjectImpact( REAL_OBJECT *pObject )
 
 			IgniteExplosion( pObject->ubOwner, (INT16)pObject->Position.x, (INT16)pObject->Position.y, sZ, pObject->sGridNo, pObject->Obj.usItem, GET_OBJECT_LEVEL( pObject->Position.z - CONVERT_PIXELS_TO_HEIGHTUNITS( gpWorldLevelData[ pObject->sGridNo ].ubHeight ) ) );
 		}
-	}
-
-	// OJW - 20021002 - MP Explosives
-	if (is_networked && is_client && !pObject->mpIsFromRemoteClient)
-	{
-		// send results to other clients
-		send_grenade_result( (INT16)pObject->Position.x, (INT16)pObject->Position.y, sZ , pObject->sGridNo , pObject->ubOwner, pObject->iID, fIsDud);
 	}
 
 }

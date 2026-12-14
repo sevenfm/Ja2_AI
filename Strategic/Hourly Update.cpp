@@ -28,7 +28,6 @@
 #include "LuaInitNPCs.h"
 #include "SaveLoadGame.h"
 #include "GameSettings.h"
-#include "connect.h"
 #include "Options Screen.h"
 #include "SaveLoadScreen.h"
 #include "Text.h"
@@ -81,8 +80,6 @@ void HandleHourlyUpdate()
 CHAR16	zString[128]; 
 	//if the game hasnt even started yet ( we havent arrived in the sector ) dont process this
 	if ( DidGameJustStart() )
-		return;
-	if(is_networked)
 		return;
 
 	// hourly update of town loyalty

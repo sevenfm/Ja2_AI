@@ -144,7 +144,6 @@
 //rain
 //end rain
 
-#include "connect.h"
 #include "Map Screen Interface Map Inventory.h"//dnl ch51 081009
 #include "Sys Globals.h"//dnl ch74 201013
 // travnik: ContainerLoot campaign seed hooks.
@@ -3028,12 +3027,7 @@ BOOLEAN InitSaveDir()
 
 	// The locale-specific save dir location is of the form L"..\\SavedGames"
 	// This has not changed; instead, we strip the ".." at the beginning
-	if(is_networked)
-	{
-		sprintf(	gSaveDir, "%s%S", dataDir.c_str(), pMessageStrings[ MSG_MPSAVEDIRECTORY	 ] + 2 );
-	}
-	else
-		sprintf(	gSaveDir, "%s%S", dataDir.c_str(), pMessageStrings[ MSG_SAVEDIRECTORY ] + 2 );
+	sprintf(	gSaveDir, "%s%S", dataDir.c_str(), pMessageStrings[ MSG_SAVEDIRECTORY ] + 2 );
 
 	// This was moved here from SaveGame
 	//Check to see if the save directory exists
@@ -3046,14 +3040,7 @@ BOOLEAN InitSaveDir()
 		}
 	}
 #else
-	if(is_networked)
-	{
-		sprintf(	gSaveDir, "%s", vfs::String::as_utf8(pMessageStrings[ MSG_MPSAVEDIRECTORY ] + 3).c_str() );
-	}
-	else
-	{
-		sprintf(	gSaveDir, "%s", vfs::String::as_utf8(pMessageStrings[ MSG_SAVEDIRECTORY ] + 3).c_str() );
-	}
+	sprintf(	gSaveDir, "%s", vfs::String::as_utf8(pMessageStrings[ MSG_SAVEDIRECTORY ] + 3).c_str() );
 #endif
 	return TRUE;
 }
@@ -3176,12 +3163,6 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 	SaveGameHeader.uiDay = GetWorldDay();
 	SaveGameHeader.ubHour = (UINT8)GetWorldHour();
 	SaveGameHeader.ubMin = (UINT8)guiMin;
-	if(is_networked)
-	{
-		SaveGameHeader.uiDay = CLIENT_NUM;
-		SaveGameHeader.ubHour = cMaxClients;
-		SaveGameHeader.ubMin = cMaxMercs;
-	}
 
 	//copy over the initial game options
 	memcpy( &SaveGameHeader.sInitialGameOptions, &gGameOptions, sizeof( GAME_OPTIONS ) );
@@ -7204,8 +7185,7 @@ BOOLEAN LoadTacticalStatusFromSavedGame( HWFILE hFile )
 	// WDS - make number of mercenaries, etc. be configurable
 	// Check that the team lists match what we expect given the .ini settings
 
-	// WANNE: In a MP game the merc counts are different than in a SP game, so disable check in a MP game
-	if (!is_networked) {
+	{
 		AssertEQ(OUR_TEAM,0);
 		AssertEQ(OUR_TEAM+1,ENEMY_TEAM);
 		AssertEQ(ENEMY_TEAM+1,CREATURE_TEAM);

@@ -5,7 +5,6 @@
 #include "Strategic Mines.h"
 #include "BobbyRMailOrder.h"
 #include "Tactical Save.h"
-#include "connect.h"
 #include "FileMan.h"
 #include "GameSettings.h"
 #include "Game Init.h"

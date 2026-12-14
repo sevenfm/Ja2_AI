@@ -41,7 +41,6 @@
 #endif
 
 #include		"Cheats.h"
-#include		"connect.h"
 #include		"WorldMan.h"
 
 #include		"Game Events.h"
@@ -388,11 +387,6 @@ void Establish_Options_Screen_Rules(void)
 ////// begining of options content rules ////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 	// these rules are first created in "normal" state. So change those where needed.
-	//if( (is_networked) ) //establish any Multiplayer Options rules
-	//{
-	//	toggle_box_content_rules[TOPTION_TOGGLE_TURN_MODE] = 0; // do not consider FTM an option when in MP mode
-	//}
-
 	if( !(gGameSettings.fOptions[ TOPTION_SHOW_RESET_ALL_OPTIONS ]) )
 	{
 		// hide this to prevent user mistake of reseting options
@@ -1401,43 +1395,13 @@ void HandleOptionToggle( UINT8 Button_UserData_0, UINT8 Button_UserData_1, BOOLE
 	{
 		gGameSettings.fOptions[ Button_UserData_1 ] = TRUE;
 
-		// WANNE: Some settings in a MP game cannot be enabled!
-		if (is_networked)
+		switch (Button_UserData_1)
 		{
-			// General (client & server) restrictions
-			switch (Button_UserData_1)
-			{
-				case TOPTION_ALLOW_REAL_TIME_SNEAK:
-				case TOPTION_ALLOW_CROWS:
-				case TOPTION_ALLOW_SOLDIER_TOOLTIPS:
-				case TOPTION_USE_AUTO_SAVE:
-				case TOPTION_TOGGLE_TURN_MODE:
-				case TOPTION_ZOMBIES:
+			// Disable the automatic FF, when the highspeed timer is not set in the ja2.ini
+			case TOPTION_AUTO_FAST_FORWARD_MODE:
+				if (!IsHiSpeedClockMode())
 					gGameSettings.fOptions[ Button_UserData_1 ] = FALSE;
 				break;
-			}
-
-			// "Pure" client restrictions
-			if (!is_server)
-			{
-				switch (Button_UserData_1)
-				{
-					case TOPTION_AUTO_FAST_FORWARD_MODE:
-						gGameSettings.fOptions[ Button_UserData_1 ] = FALSE;
-						break;
-				}
-			}
-		}
-		else
-		{
-			switch (Button_UserData_1)
-			{
-				// Disable the automatic FF, when the highspeed timer is not set in the ja2.ini
-				case TOPTION_AUTO_FAST_FORWARD_MODE:
-					if (!IsHiSpeedClockMode())
-						gGameSettings.fOptions[ Button_UserData_1 ] = FALSE;
-					break;
-			}
 		}
 
 		ButtonList[ guiOptionsToggles[ Button_UserData_0 ] ]->uiFlags |= BUTTON_CLICKED_ON;
@@ -1466,43 +1430,13 @@ void HandleOptionToggle( UINT8 Button_UserData_0, UINT8 Button_UserData_1, BOOLE
 		gGameSettings.fOptions[ Button_UserData_1 ] = FALSE;
 
 
-		// WANNE: Some settings in a MP game cannot be enabled!
-		if (is_networked)
+		switch (Button_UserData_1)
 		{
-			// General (client & server) restrictions
-			switch (Button_UserData_1)
-			{
-				case TOPTION_ALLOW_REAL_TIME_SNEAK:
-				case TOPTION_ALLOW_CROWS:
-				case TOPTION_ALLOW_SOLDIER_TOOLTIPS:
-				case TOPTION_USE_AUTO_SAVE:
-				case TOPTION_TOGGLE_TURN_MODE:
-				case TOPTION_ZOMBIES:
+			// Disable the automatic FF, when the highspeed timer is not set in the ja2.ini
+			case TOPTION_AUTO_FAST_FORWARD_MODE:
+				if (!IsHiSpeedClockMode())
 					gGameSettings.fOptions[ Button_UserData_1 ] = FALSE;
 				break;
-			}
-
-			// "Pure" client restrictions
-			if (!is_server)
-			{
-				switch (Button_UserData_1)
-				{
-					case TOPTION_AUTO_FAST_FORWARD_MODE:
-						gGameSettings.fOptions[ Button_UserData_1 ] = FALSE;
-						break;
-				}
-			}
-		}
-		else
-		{
-			switch (Button_UserData_1)
-			{
-				// Disable the automatic FF, when the highspeed timer is not set in the ja2.ini
-				case TOPTION_AUTO_FAST_FORWARD_MODE:
-					if (!IsHiSpeedClockMode())
-						gGameSettings.fOptions[ Button_UserData_1 ] = FALSE;
-					break;
-			}
 		}
 
 
@@ -1595,14 +1529,6 @@ void ConfirmQuitToMainMenuMessageBoxCallBack( UINT8 bExitValue )
 		gfEnteredFromMapScreen = FALSE;
 		gfExitOptionsAfterMessageBox = TRUE;
 		SetOptionsExitScreen( MAINMENU_SCREEN );
-
-		if (is_networked)
-		{
-			// haydent
-			server_disconnect();
-			client_disconnect();
-
-		}
 
 		//We want to reinitialize the game
 		ReStartingGame();

@@ -41,7 +41,6 @@ class OBJECTTYPE;
 class SOLDIERTYPE;
 extern INT8	gbWorldSectorZ;
 extern BOOLEAN AreInMeanwhile();
-#include "connect.h"
 
 extern BOOLEAN gfTacticalPlacementGUIActive;
 extern INT32 iCurrentMapSectorZ;
@@ -515,8 +514,7 @@ void RenderRadarScreen( )
 
 		//If night time and on surface, darken the radarmap.
 
-		// WANNE - MP: Only darken the radarmap in single player mode
-		if( NightTime() && !is_networked )//hayden
+		if( NightTime() )
 		{
 			if( guiCurrentScreen == MAP_SCREEN && !iCurrentMapSectorZ ||
 					guiCurrentScreen == GAME_SCREEN && !gbWorldSectorZ )
@@ -736,17 +734,7 @@ void RenderRadarScreen( )
 				// Don't place guys in radar until visible!
 				if ( pSoldier->bVisible == -1 && !(gTacticalStatus.uiFlags&SHOW_ALL_MERCS) && !(pSoldier->ubMiscSoldierFlags & SOLDIER_MISC_XRAYED) )
 				{
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
 					continue;// ie dont render
-#else
-					if(is_networked && pSoldier->bSide == 0)
-					{
-					}
-					else
-					{
-						continue;// ie dont render
-					}
-#endif
 				}
 
 				// Don't render guys if they are dead!
