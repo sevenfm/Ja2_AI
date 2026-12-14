@@ -5220,8 +5220,10 @@ UINT8 FindPrevActiveAndAliveMerc( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKL
     bLastTeamID = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID;
     cnt = pSoldier->ubID - 1;
 
-    for ( pTeamSoldier = MercPtrs[ cnt ]; cnt >= bLastTeamID; cnt--,pTeamSoldier-- )
+    // Gemini: avoid reading MercPtrs[-1] when pSoldier->ubID == 0 (upstream 1.13 f902b0149)
+    for ( ; cnt >= bLastTeamID; cnt-- )
     {
+        pTeamSoldier = MercPtrs[ cnt ];
         if ( fOnlyRegularMercs )
         {
             if ( AM_AN_EPC( pTeamSoldier ) || AM_A_ROBOT( pTeamSoldier ) )

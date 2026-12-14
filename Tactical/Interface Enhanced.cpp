@@ -1527,7 +1527,8 @@ void InternalInitEDBTooltipRegion( OBJECTTYPE * gpItemDescObject, UINT32 guiCurr
 			}
 
 			///////////////// BURST/AUTOFIRE DATA - ICONS
-			for (cnt = 19; cnt < 23; cnt++)
+			// Gemini: NCTH tooltip tables end at index 21; avoid OOB read at cnt == 22 (upstream 1.13 e0978bcf1)
+			for (cnt = 19; cnt < 22; cnt++)
 			{
 				MSYS_DefineRegion( &gUDBFasthelpRegions[ iRegionsCreated ],
 					(INT16)(gItemDescGenRegions[cnt][0].sLeft),
@@ -1546,6 +1547,24 @@ void InternalInitEDBTooltipRegion( OBJECTTYPE * gpItemDescObject, UINT32 guiCurr
 					MSYS_DisableRegion( &gUDBFasthelpRegions[ iRegionsCreated ] );
 
 					iRegionsCreated++;
+			}
+
+			// Gemini: AUTOFIRE PENALTY icon is OCTH-only (NCTH tables end at index 21)
+			if ( UsingNewCTHSystem() == false )
+			{
+				MSYS_DefineRegion( &gUDBFasthelpRegions[ iRegionsCreated ],
+					(INT16)(gItemDescGenRegions[22][0].sLeft),
+					(INT16)(gItemDescGenRegions[22][0].sTop),
+					(INT16)(gItemDescGenRegions[22][0].sRight),
+					(INT16)(gItemDescGenRegions[22][0].sBottom),
+					MSYS_PRIORITY_HIGHEST, MSYS_NO_CURSOR, MSYS_NO_CALLBACK, ItemDescCallback );
+
+				MSYS_AddRegion( &gUDBFasthelpRegions[ iRegionsCreated ] );
+				SetRegionFastHelpText( &(gUDBFasthelpRegions[ iRegionsCreated ]), gzWeaponStatsFasthelpTactical[ 22 ] );
+				SetRegionHelpEndCallback( &(gUDBFasthelpRegions[ iRegionsCreated ]), HelpTextDoneCallback );
+				MSYS_DisableRegion( &gUDBFasthelpRegions[ iRegionsCreated ] );
+
+				iRegionsCreated++;
 			}
 
 			/////////////////////////////////////////////////////////

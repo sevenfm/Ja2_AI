@@ -417,11 +417,13 @@ void InitTacticalPlacementGUI()
 				MercPtrs[ i ]->ubStrategicInsertionCode = (UINT8)MercPtrs[ i ]->usStrategicInsertionData;
 			}
 			gMercPlacement[ giPlacements ].pSoldier = MercPtrs[ i ];
-			gMercPlacement[ giPlacements ].ubStrategicInsertionCode = MercPtrs[ i ]->ubStrategicInsertionCode;
 			gMercPlacement[ giPlacements ].fPlaced = FALSE;
 			
 			// WANNE: We always want to have edgepoints
 			CheckForValidMapEdge( &MercPtrs[ i ]->ubStrategicInsertionCode );
+
+			// Gemini: copy insertion code after CheckForValidMapEdge so edge redirects are preserved (upstream 1.13 09c0b0ad6)
+			gMercPlacement[ giPlacements ].ubStrategicInsertionCode = MercPtrs[ i ]->ubStrategicInsertionCode;
 			
 			// Flugente: campaign stats
 			switch( MercPtrs[ i ]->ubStrategicInsertionCode )
