@@ -590,10 +590,14 @@ void NCTHCalculator::CalcAimCTH()
 	if (gfLogCTH) DebugCTHInfo(String("aim fraction divisor %.2f", dAimFractionsDivisor));
 
 	FLOAT fAimPoints = 0;
-	FLOAT fAimPointFraction = (FLOAT)((FLOAT)fMaxAimBonus / dAimFractionsDivisor);
+	// Gemini: guard against division by zero when AllowedAimingLevels returns 0
+	FLOAT fAimPointFraction = (dAimFractionsDivisor > 0.0f) ? (FLOAT)((FLOAT)fMaxAimBonus / dAimFractionsDivisor) : 0.0f;
 	for (UINT8 x = 0; x < m_sAimTime; x++)
 	{
-		fAimPoints += fAimPointFraction * (ubAllowedAimingLevels - x);
+		if (x < ubAllowedAimingLevels)
+		{
+			fAimPoints += fAimPointFraction * (ubAllowedAimingLevels - x);
+		}
 		// Add Flat Modifier from the weapon and its attachments
 		INT32 flatModA = GetObjectModifier(m_pSoldier, m_pInHand, m_ubStance, ITEMMODIFIER_FLATAIM);
 		INT32 flatModB = GetObjectModifier(m_pSoldier, m_pInHand, gAnimControl[m_pSoldier->usAnimState].ubEndHeight, ITEMMODIFIER_FLATAIM);
@@ -1131,16 +1135,19 @@ FLOAT NCTHCalculator::CalcAimTraitBonus(FLOAT fAimCap, FLOAT fDifference, UINT32
 
 			for (INT8 cnt = 0; cnt < loop; cnt++)
 			{
+				// Gemini: subtract only the current iteration's bonus from fDifference, not the cumulative total
+				FLOAT fStepBonus = 0.0f;
 				if (gGameOptions.fNewTraitSystem)
 				{
 					if (Weapon[m_usInHand].ubWeaponType == GUN_PISTOL || Weapon[m_usInHand].ubWeaponType == GUN_M_PISTOL)
-						fSniperSkillBonus += (FLOAT)((fDifference * gSkillTraitValues.ubGSAimingBonusPerClick * 2) / gGameExternalOptions.ubMaximumCTH);
+						fStepBonus = (FLOAT)((fDifference * gSkillTraitValues.ubGSAimingBonusPerClick * 2) / gGameExternalOptions.ubMaximumCTH);
 					else
-						fSniperSkillBonus += (FLOAT)((fDifference * gSkillTraitValues.ubSNAimingBonusPerClick * 2) / gGameExternalOptions.ubMaximumCTH);
+						fStepBonus = (FLOAT)((fDifference * gSkillTraitValues.ubSNAimingBonusPerClick * 2) / gGameExternalOptions.ubMaximumCTH);
 				}
 				else
-					fSniperSkillBonus += (FLOAT)((fDifference * gGameCTHConstants.AIM_SNIPER_SKILL * 2) / gGameExternalOptions.ubMaximumCTH);
-				fDifference -= fSniperSkillBonus;
+					fStepBonus = (FLOAT)((fDifference * gGameCTHConstants.AIM_SNIPER_SKILL * 2) / gGameExternalOptions.ubMaximumCTH);
+				fSniperSkillBonus += fStepBonus;
+				fDifference -= fStepBonus;
 			}
 
 			fAimChance += fSniperSkillBonus;
@@ -1194,7 +1201,7 @@ FLOAT NCTHCalculator::CalcAimEffectBonus() const
 		if (m_pSoldier->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA))
 		{
 			if (iDrunkness != HUNGOVER)
-				fAimModifier += gGameCTHConstants.AIM_DRUNK[iDrunkness - 1];
+				fAimModifier -= gGameCTHConstants.AIM_DRUNK[iDrunkness - 1]; // Gemini: turn negative AIM_DRUNK into bonus (matches CalcBaseEffectBonus)
 			else
 				fAimModifier += gGameCTHConstants.AIM_DRUNK[iDrunkness - 1] * 2;
 		}
@@ -1615,7 +1622,8 @@ FLOAT NCTHCalculator::CalcAimEmptyTileObstacleAndScopeModifier(UINT32 uiBestScop
 	// factor in scopes under their range
 	if (!m_fAltFireMode)
 	{
-		if (m_fScopeMagFactor > 1.0 && m_iRange < (INT32)(uiBestScopeRange * gGameCTHConstants.AIM_TOO_CLOSE_THRESHOLD))
+		// Gemini: guard against division by zero when m_iRange == 0
+		if (m_fScopeMagFactor > 1.0 && m_iRange > 0 && m_iRange < (INT32)(uiBestScopeRange * gGameCTHConstants.AIM_TOO_CLOSE_THRESHOLD))
 		{
 			// Calculate how much penalty this scope should give at this range
 			FLOAT dScopePenaltyRatio = ((FLOAT)uiBestScopeRange * gGameCTHConstants.AIM_TOO_CLOSE_THRESHOLD / (FLOAT)m_iRange);
