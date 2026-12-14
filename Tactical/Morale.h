@@ -176,5 +176,6 @@ INT8	SoldierRelation(SOLDIERTYPE* pSoldierA, SOLDIERTYPE* pSoldierB, BOOLEAN fSh
 //sevenfm
 #define MAX_SHOWOFF_DISTANCE 15
 #define MIN_INSPIRE_MORALE 80
+BOOLEAN IsShowOffNearBy( SOLDIERTYPE * pSoldier );
 
 #endif
