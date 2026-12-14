@@ -642,7 +642,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 			{
 				if ( IsActionAffordable(m_pSoldier, AI_ACTION_FAKE_ALERT) &&
 					gTacticalStatus.Team[m_pSoldier->bTeam].bMenInSector > 1 &&
-					ubFriendsNearby < 1 + gGameOptions.fNewTraitSystem ? NUM_SKILL_TRAITS(m_pSoldier, SQUADLEADER_NT) : 0 &&
+					// Gemini: fix operator precedence around ternary in squadleader friend count check
+					ubFriendsNearby < 1 + (gGameOptions.fNewTraitSystem ? NUM_SKILL_TRAITS(m_pSoldier, SQUADLEADER_NT) : 0) &&
 					Chance(10 * ubSoldierDifficulty) )
 				{
 					m_pSoldier->aiData.bNextAction = AI_ACTION_SEEK_NOISE;

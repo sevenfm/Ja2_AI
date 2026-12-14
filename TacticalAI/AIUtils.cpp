@@ -3033,7 +3033,8 @@ INT32 ClosestReachableFriendInTrouble(SOLDIERTYPE *pSoldier, BOOLEAN * pfClimbin
 			!AIRoleMedic(pSoldier) &&
 			fRadio &&
 			(pSoldier->aiData.bAlertStatus < STATUS_RED || !gfTurnBasedAI && TileIsOutOfBounds(sClosestKnownOpponent) && TileIsOutOfBounds(sClosestKnownOpponentSoldier)) &&
-			ubFriendsNearby < 1 + gGameOptions.fNewTraitSystem ? NUM_SKILL_TRAITS(pFriend, SQUADLEADER_NT) : 0)
+			// Gemini: fix operator precedence around ternary in squadleader friend count check
+			ubFriendsNearby < 1 + (gGameOptions.fNewTraitSystem ? NUM_SKILL_TRAITS(pFriend, SQUADLEADER_NT) : 0))
 		{
 			fCallHelp = TRUE;
 		}
