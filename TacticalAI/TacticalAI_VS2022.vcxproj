@@ -32,6 +32,7 @@
     <ClInclude Include="QuestDebug.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AICoverTerrain.cpp" />
     <ClCompile Include="AIList.cpp" />
     <ClCompile Include="AIMain.cpp" />
     <ClCompile Include="AIOpponents.cpp" />

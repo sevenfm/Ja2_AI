@@ -107,5 +107,8 @@
     <ClCompile Include="AIOpponents.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="AICoverTerrain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
