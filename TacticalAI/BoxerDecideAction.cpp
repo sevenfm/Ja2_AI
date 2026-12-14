@@ -203,7 +203,8 @@ static INT8 BoxerEvaluateAndExecutePunch( SOLDIERTYPE *pSoldier )
 					AIDirection(BestStab.sTarget, sTempGridNo) != MercPtrs[BestStab.ubOpponent]->ubDirection )
 				{
 					sPathCost = PlotPath( pSoldier, sTempGridNo, FALSE, FALSE, FALSE, DetermineMovementMode(pSoldier, AI_ACTION_GET_CLOSER), pSoldier->bStealthMode, pSoldier->bReverse, 0 );
-					if ( TileIsOutOfBounds(sBestSpot) || sPathCost < sBestPathCost )
+					// Gemini: ignore unreachable tiles (PlotPath returns 0) and compare against sBestPathCost
+					if ( sPathCost > 0 && (TileIsOutOfBounds(sBestSpot) || sPathCost < sBestPathCost) )
 					{
 						sBestSpot = sTempGridNo;
 						sBestPathCost = sPathCost;
@@ -212,8 +213,9 @@ static INT8 BoxerEvaluateAndExecutePunch( SOLDIERTYPE *pSoldier )
 			}
 		}
 
+		// Gemini: use sBestPathCost (cost to sBestSpot) instead of last loop iteration's sPathCost
 		if ( !TileIsOutOfBounds(sBestSpot) &&
-			pSoldier->bActionPoints >= sPathCost + GetAPsToLook(pSoldier) + MinAPsToAttack(pSoldier, pSoldier->sLastTarget, FALSE, 0, 0) )
+			pSoldier->bActionPoints >= sBestPathCost + GetAPsToLook(pSoldier) + MinAPsToAttack(pSoldier, pSoldier->sLastTarget, FALSE, 0, 0) )
 		{
 			pSoldier->aiData.usActionData = sBestSpot;
 			DebugAI( AI_MSG_INFO, pSoldier, String("boxer: get closer to opponent, avoid front direction") );
