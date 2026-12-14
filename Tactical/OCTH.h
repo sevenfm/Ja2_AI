@@ -157,7 +157,6 @@ private:
 	UINT8 m_ubNumSkillTraits;
 	UINT8 m_ubSoldierSkill;
 	BOOLEAN m_fSpotter;
-	INT32 m_iLastPenalty;
 	INT32 m_iChance;
 };
 

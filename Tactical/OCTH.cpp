@@ -144,7 +144,6 @@ OCTHCalculator::OCTHCalculator(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sAimT
 	, m_ubNumSkillTraits(0)
 	, m_ubSoldierSkill(0)
 	, m_fSpotter(FALSE)
-	, m_iLastPenalty(0)
 	, m_iChance(0)
 {
 }
@@ -217,6 +216,7 @@ void OCTHCalculator::ResetDebugGlobals()
 	gsOCTHWeaponRangePenalty = 0;
 	gsOCTHWeaponLongRangePenalty = 0;
 	gsOCTHSameSpotBonus = 0;
+	gsOCTHFocusBonus = 0; // Gemini: reset focus bonus between shots
 	gsOCTHBloodlustBonus = 0;
 	gsOCTHVisualRangePenalty = 0;
 	gsOCTHScopeTooClosePenalty = 0;
@@ -304,15 +304,16 @@ void OCTHCalculator::InitContext()
 	INT16 sFullLaserBonus;
 	INT16 sLaserBonus = LaserBonus(m_pSoldier, m_pWeapon, m_iRange, m_ubLightLevel, m_sAimTime, ubLaserType, sFullLaserBonus, m_fLaserSight);
 
+	// Gemini: compute alternative fire mode flags before checking white laser
+	m_fAltFireMode = m_pSoldier->IsValidAlternativeFireMode(m_sAimTime, m_sGridNo);
+	m_fHipFiringMode = m_pSoldier->IsValidShotFromHip(m_sAimTime, m_sGridNo);
+	m_fFastShotPistolMode = m_pSoldier->IsValidPistolFastShot(m_sAimTime, m_sGridNo);
+
 	// sevenfm: force day light level at target when using white laser type and we can see laser dot at this distance and light
 	if (ubLaserType == LASER_TYPE_WHITE && sLaserBonus > 0 && (m_fLaserSight || m_fAltFireMode))
 	{
 		gbForceWhiteSpot = true;
 	}
-
-	m_fAltFireMode = m_pSoldier->IsValidAlternativeFireMode(m_sAimTime, m_sGridNo);
-	m_fHipFiringMode = m_pSoldier->IsValidShotFromHip(m_sAimTime, m_sGridNo);
-	m_fFastShotPistolMode = m_pSoldier->IsValidPistolFastShot(m_sAimTime, m_sGridNo);
 }
 
 void OCTHCalculator::CalcSightAndScope()
@@ -633,7 +634,8 @@ void OCTHCalculator::CalcRangeAndFocusModifiers()
 	// additional penalty 4%/tile when shooting beyond weapon range
 	if (m_iRange > m_iMaxRange)
 	{
-		iPenalty = min(40, 4 * (m_iMaxRange - m_iRange) / CELL_X_SIZE);
+		// Gemini: fix inverted sign (m_iRange > m_iMaxRange) so shooting beyond max range applies a penalty instead of a bonus
+		iPenalty = min(40, 4 * (m_iRange - m_iMaxRange) / CELL_X_SIZE);
 		m_iChance -= iPenalty;
 		gsOCTHWeaponRangePenalty += iPenalty;
 	}
@@ -811,13 +813,11 @@ void OCTHCalculator::CalcVisualRangeAndScopeClosePenalty()
 		m_iChance -= iPenalty;
 		gsOCTHScopeTooClosePenalty = iPenalty;
 	}
-
-	m_iLastPenalty = iPenalty;
 }
 
 void OCTHCalculator::CalcBodyPartStanceAndHeightModifiers()
 {
-	INT32 iPenalty = m_iLastPenalty;
+	INT32 iPenalty = 0;
 
 	// CHRISL: We should probably include these target size penalties even if we can't see the target so that shooting a "hidden" head is harder then a "hidden" body
 	// if aiming at the head, reduce chance to hit
@@ -849,7 +849,8 @@ void OCTHCalculator::CalcBodyPartStanceAndHeightModifiers()
 			m_pSoldier->ubPreviousAttackerID != m_pTarget->ubID &&
 			m_pSoldier->ubNextToPreviousAttackerID != m_pTarget->ubID)
 		{
-			iPenalty -= 20;
+			// Gemini: increase headshot penalty instead of reducing it
+			iPenalty += 20;
 		}
 
 		gsOCTHBodyPartPenalty = iPenalty;
@@ -902,7 +903,8 @@ void OCTHCalculator::CalcBodyPartStanceAndHeightModifiers()
 				if (TANK(m_pSoldier) && m_iRange < MIN_TANK_RANGE)
 				{
 					// 25% penalty per tile closer than min range
-					iPenalty = (INT32)(25 * ((MIN_TANK_RANGE - m_iRange) / CELL_X_SIZE) * iPenalty);
+					// Gemini: remove bogus * iPenalty multiplier (matches crouch and empty-tile formulas)
+					iPenalty = (INT32)(25 * ((MIN_TANK_RANGE - m_iRange) / CELL_X_SIZE));
 					gsOCTHTargetStancePenalty = iPenalty;
 					m_iChance -= iPenalty;
 				}
@@ -1638,31 +1640,16 @@ void OCTHCalculator::CalcSuppressionModifiers()
 	if (m_pTarget != NULL && m_pTarget->IsCowering() && gGameExternalOptions.ubAimPenaltyPerTargetShock > 0)
 	{
 		INT16 sCoweringPenalty = 0;
-		INT8 ubAimPenaltyPerTargetShock = gGameExternalOptions.ubAimPenaltyPerTargetShock;
+		// Gemini: share cowering penalty & roof elevation adjustment across both prone and crouch targets
+		UINT8 ubCoweringDivisor = 0;
+		const UINT8 ubTargetHeight = gAnimControl[m_pTarget->usAnimState].ubHeight;
 
-		if (gAnimControl[m_pTarget->usAnimState].ubHeight == ANIM_PRONE)
+		if (ubTargetHeight == ANIM_PRONE)
 		{
-			UINT8 ubCoweringDivisor = gGameExternalOptions.ubCoweringPenaltyDivisorProne;
-
-			// sevenfm: always use max shock
-			sCoweringPenalty = (gGameExternalOptions.ubMaxSuppressionShock * ubAimPenaltyPerTargetShock);
-			sCoweringPenalty = sCoweringPenalty / ubCoweringDivisor;
-
-			// scale with distance
-			if (m_iRange < m_iLongRange)
-				sCoweringPenalty = sCoweringPenalty * m_iRange / m_iLongRange;
-
-			if (gGameExternalOptions.usMaxTargetCoweringPenalty > 0)
-			{
-				sCoweringPenalty = min(sCoweringPenalty, gGameExternalOptions.usMaxTargetCoweringPenalty);
-			}
-			sCoweringPenalty = max(1, sCoweringPenalty);
-
-			m_iChance -= sCoweringPenalty;
+			ubCoweringDivisor = gGameExternalOptions.ubCoweringPenaltyDivisorProne;
 		}
-		else if (gAnimControl[m_pTarget->usAnimState].ubHeight == ANIM_CROUCH)
+		else if (ubTargetHeight == ANIM_CROUCH)
 		{
-			UINT8 ubCoweringDivisor = 1;
 			switch (m_ubAimPos)
 			{
 				case AIM_SHOT_HEAD:
@@ -1677,6 +1664,11 @@ void OCTHCalculator::CalcSuppressionModifiers()
 					ubCoweringDivisor = gGameExternalOptions.ubCoweringPenaltyDivisorCrouchedLegs;
 					break;
 			}
+		}
+
+		if (ubCoweringDivisor > 0)
+		{
+			INT8 ubAimPenaltyPerTargetShock = gGameExternalOptions.ubAimPenaltyPerTargetShock;
 
 			// sevenfm: always use max shock
 			sCoweringPenalty = (gGameExternalOptions.ubMaxSuppressionShock * ubAimPenaltyPerTargetShock);
@@ -1696,7 +1688,7 @@ void OCTHCalculator::CalcSuppressionModifiers()
 			// are not given when on the roof.
 			if (m_pSoldier->pathing.bLevel == m_pTarget->pathing.bLevel && m_pSoldier->pathing.bLevel > 0)
 				sCoweringPenalty = 0; // No cowering penalties when both are on the roof!
-			else if (m_pSoldier->pathing.bLevel < m_pTarget->pathing.bLevel && gAnimControl[m_pTarget->usAnimState].ubHeight == ANIM_PRONE)
+			else if (m_pSoldier->pathing.bLevel < m_pTarget->pathing.bLevel && ubTargetHeight == ANIM_PRONE) // Gemini: reachable now for prone cowerers
 				sCoweringPenalty *= 2; // Much harder to shoot at anyone cowering above you.
 			else if (m_pSoldier->pathing.bLevel > m_pTarget->pathing.bLevel)
 				sCoweringPenalty /= 2; // Much easier to shoot at cowerers below you.
