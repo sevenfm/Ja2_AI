@@ -58,6 +58,7 @@
 #include "Game Clock.h"
 #include "ai.h"
 #include "renderworld.h"		// added by Flugente for SetRenderFlags( RENDER_FLAG_FULL );
+#include "OCTH.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -4915,8 +4916,6 @@ UINT8 CTGT(SOLDIERTYPE *pStartSoldier, INT32 sStartGridNo, INT8 bStartLevel, UIN
 
 	return ubCTGT;
 }
-
-extern INT16 gsOCTHTotalAutoPenalty;
 
 void CalculateFiringIncrements( DOUBLE ddHorizAngle, DOUBLE ddVerticAngle, DOUBLE dd2DDistance, BULLET * pBullet, DOUBLE * pddNewHorizAngle, DOUBLE * pddNewVerticAngle )
 {

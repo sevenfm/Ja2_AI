@@ -38,6 +38,8 @@
 class OBJECTTYPE;
 class SOLDIERTYPE;
 
+#include "OCTH.h"
+
 // NCTH tooltip
 
 extern BOOLEAN gfNCTHCantSeeTarget;
@@ -47,80 +49,6 @@ extern INT32 giNCTHSightRange;
 extern INT32 giNCTHEffSightRange;
 extern INT16 gsNCTHDistVis;
 extern INT16 gsNCTHDistVisNoScope;
-
-// NCTH tooltip
-
-extern INT16 gsOCTHBaseCTH;
-extern INT16 gsOCTHEffectiveMarksmanship;
-extern INT16 gsOCTHMoraleBonus;
-extern INT16 gsOCTHFatiguePenalty;
-extern INT16 gsOCTHGunStatus;
-extern INT16 gsOCTHGunCondition;
-extern INT16 gsOCTHDirectionalPenalty;
-extern INT16 gsOCTHAnimationPenalty;
-extern INT16 gsOCTHTargetDodgePenalty;
-extern INT16 gsOCTHTraitBonus;
-extern INT16 gsOCTHBackgroundBonus;
-extern INT16 gsOCTHStanceBonus;
-extern INT16 gsOCTHOneHandBonus;
-extern INT16 gsOCTHAutofirePenalty;
-extern INT16 gsOCTHTotalAutoPenalty;
-extern INT16 gsOCTHPercentMovementPenalty;
-extern INT16 gsOCTHBeyondSightPenalty;
-extern INT16 gsOCTHOverheatingPenalty;
-extern INT16 gsOCTHMaxRangePenalty;
-extern INT16 gsOCTHGassedPenalty;
-extern INT16 gsOCTHGettingAidPenalty;
-extern INT16 gsOCTHInjuryPenalty;
-extern INT16 gsOCTHBreathPenalty;
-extern INT16 gsOCTHAimTimeBonus;
-extern INT16 gsOCTHAimBonus;
-extern INT16 gsOCTHAimGearBonus;
-extern INT16 gsOCTHMaxAimBonus;
-extern INT16 gsOCTHMaxWeaponAim;
-extern INT16 gsOCTHMaxShooterAim;
-extern INT16 gsOCTHSpotterBonus;
-extern INT16 gsOCTHLongRangePenalty;
-extern INT16 gsOCTHWeaponRangePenalty;
-extern INT16 gsOCTHWeaponLongRangePenalty;
-extern INT16 gsOCTHSameSpotBonus;
-extern INT16 gsOCTHFocusBonus;
-extern INT16 gsOCTHBloodlustBonus;
-extern INT16 gsOCTHVisualRangePenalty;
-extern INT16 gsOCTHScopeTooClosePenalty;
-extern INT16 gsOCTHBodyPartPenalty;
-extern INT16 gsOCTHTargetStancePenalty;
-extern INT16 gsOCTHHeightDiffPenalty;
-extern INT16 gsOCTHScopeStabilityPenalty;
-extern INT16 gsOCTHMinRangeForAimBonus;
-extern INT16 gsOCTHEquipmentToHit;
-extern INT16 gsOCTHWeaponToHit;
-extern INT16 gsOCTHCoweringPenalty;
-extern INT16 gSOCTHEffSightRange;
-extern FLOAT gSOCTHEffRangeMod;
-extern INT16 gsOCTHSightRange;
-extern INT16 gsOCTHVisualDistance;
-extern INT16 gsOCTHVisualBonus;
-extern INT16 gsOCTHShootDistance;
-extern INT16 gsOCTHWeaponRange;
-extern INT16 gsOCTHWeightPenalty;
-extern INT16 gsOCTHAutoStrengthPenalty;
-extern INT16 gsOCTHBaseSkillPenalty;
-extern INT16 gsOCTHAimSkillPenalty;
-
-extern INT16 gsOCTHAccuracy;
-extern INT16 gsOCTHAccuracyBonus;
-extern INT16 gsOCTHEffRange;
-extern INT16 gsOCTHMaxChance;
-extern INT16 gsOCTHRawChance;
-extern INT16 gsOCTHChance;
-
-extern BOOLEAN gfOCTHCantSeeTarget;
-extern BOOLEAN gfOCTHSightBlocked;
-extern BOOLEAN gfOCTHAssistedShot;
-extern UINT8 gubOCTHTarget;
-extern FLOAT giOCTHScopeMagFactor;
-extern FLOAT giOCTHScopeVisualFactor;
 
 
 #define TOOLTIP_TEXT_SIZE 4096
