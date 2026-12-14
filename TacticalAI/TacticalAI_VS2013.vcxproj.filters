@@ -80,6 +80,9 @@
     <ClCompile Include="BoxerDecideAction.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="CivilianDecideAction.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="AIList.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

@@ -36,6 +36,7 @@
     <ClCompile Include="AIUtils.cpp" />
     <ClCompile Include="Attacks.cpp" />
     <ClCompile Include="BoxerDecideAction.cpp" />
+    <ClCompile Include="CivilianDecideAction.cpp" />
     <ClCompile Include="CreatureDecideAction.cpp" />
     <ClCompile Include="DecideAction.cpp" />
     <ClCompile Include="DecideActionUtils.cpp" />

@@ -65,7 +65,6 @@ STR8 gStr8Knowledge[] = {"HEARD_3_TURNS_AGO", "HEARD_2_TURNS_AGO", "HEARD_LAST_T
 
 // global status time counters to determine what takes the most time
 
-#define CENTER_OF_RING 11237//dnl!!!
 
 void DoneScheduleAction( SOLDIERTYPE * pSoldier )
 {
@@ -663,7 +662,6 @@ INT8 DecideActionGreen(SOLDIERTYPE *pSoldier)
 		return(AI_ACTION_NONE);
 	}
 
-	BOOLEAN fCivilian = pSoldier->IsCivilian();
 	BOOLEAN fCivilianOrMilitia = PTR_CIV_OR_MILITIA;
 
 	// sevenfm: stop dragging
@@ -687,71 +685,6 @@ INT8 DecideActionGreen(SOLDIERTYPE *pSoldier)
 	}
 
 	gubNPCPathCount = 0;
-
-	if ( gTacticalStatus.bBoxingState != NOT_BOXING )
-	{
-		DebugAI(AI_MSG_INFO, pSoldier, String("boxing is active"));
-
-		if ( PythSpacesAway( pSoldier->sGridNo, CENTER_OF_RING ) <= MaxNormalDistanceVisible() )
-		{
-			UINT8 ubRingDir;
-			// face ring!
-
-			ubRingDir = AIDirection(pSoldier->sGridNo, CENTER_OF_RING);
-
-			if (pSoldier->ubDirection != ubRingDir &&
-				GetAPsToLook(pSoldier) <= pSoldier->bActionPoints &&
-				pSoldier->InternalIsValidStance(ubRingDir, gAnimControl[pSoldier->usAnimState].ubEndHeight))
-			{
-				pSoldier->aiData.usActionData = ubRingDir;
-				DebugAI(AI_MSG_INFO, pSoldier, String("not boxer: face the ring"));
-				return( AI_ACTION_CHANGE_FACING );
-			}
-
-			DebugAI(AI_MSG_INFO, pSoldier, String("not boxer: nothing to do"));
-			return( AI_ACTION_NONE );
-		}
-	}
-	else	// gTacticalStatus.bBoxingState == NOT_BOXING
-	{
-		// sevenfm: sometimes boxers stay at ring even when boxing has ended, try to move them away
-		UINT16 usRoom;
-		UINT8 ubLoop;
-
-		if (InARoom(pSoldier->sGridNo, &usRoom) && usRoom == BOXING_RING)
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("found not boxer in a ring, move him out"));
-			for (ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop)
-			{
-				if (pSoldier->ubID == gubBoxerID[ubLoop])
-				{
-					// we should go back where we started
-					pSoldier->aiData.usActionData = gsBoxerGridNo[ubLoop];
-					DebugAI(AI_MSG_INFO, pSoldier, String("return AI boxer to original location %d", gsBoxerGridNo[ubLoop]));
-					return(AI_ACTION_GET_CLOSER);
-				}
-			}
-			// find exit spot for other soldiers
-			pSoldier->aiData.usActionData = FindClosestBoxingRingSpot(pSoldier, FALSE);
-			DebugAI(AI_MSG_INFO, pSoldier, String("not boxer, found exit spot %d", pSoldier->aiData.usActionData));
-			//ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, L"exit spot %d", pSoldier->aiData.usActionData);
-			//BeginMultiPurposeLocator(pSoldier->aiData.usActionData, 0, FALSE);
-
-			return(AI_ACTION_GET_CLOSER);
-		}
-
-		// WANNE: This should fix the bug if any merc are still under PC control. This could happen after boxing in SAN MONA.
-		/*SOLDIERTYPE	*pTeamSoldier;
-		for (INT8 bLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; bLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; bLoop++)
-		{
-			pTeamSoldier = MercPtrs[bLoop];
-
-			if (pTeamSoldier->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL)
-				pTeamSoldier->flags.uiStatusFlags &= (~SOLDIER_PCUNDERAICONTROL);
-
-			pTeamSoldier->DeleteBoxingFlag();
-		}*/
-	}
 
 	bInDeepWater = DeepWater(pSoldier->sGridNo, pSoldier->pathing.bLevel);
 	bInWater = Water(pSoldier->sGridNo, pSoldier->pathing.bLevel);
@@ -819,89 +752,29 @@ INT8 DecideActionGreen(SOLDIERTYPE *pSoldier)
 	// if real-time, and not in the way, do nothing 90% of the time (for GUARDS!)
 	// unless in water (could've started there), then we better swim to shore!
 
-	if (fCivilian || (gGameExternalOptions.fAllNamedNpcsDecideAction && pSoldier->ubProfile != NO_PROFILE))
+	// Gemini: neutral/non-combatant civilians are routed to CivilianDecideActionGreen
+	if (gGameExternalOptions.fAllNamedNpcsDecideAction && pSoldier->ubProfile != NO_PROFILE)
 	{
-		// special stuff for civs
-
-		if (pSoldier->flags.uiStatusFlags & SOLDIER_COWERING)
-		{
-			// everything's peaceful again, stop cowering!!
-			pSoldier->aiData.usActionData = ANIM_STAND;
-			DebugAI(AI_MSG_INFO, pSoldier, String("civilian: stop cowering"));
-			return( AI_ACTION_STOP_COWERING );
-		}
-
 		if (!gfTurnBasedAI)
 		{
-			// ******************
-			// REAL TIME NPC CODE
-			// ******************
 			if (pSoldier->aiData.ubAIFlags & AI_CHECK_SCHEDULE)
 			{
 				pSoldier->aiData.bAction = DecideActionSchedule( pSoldier );
 				if (pSoldier->aiData.bAction != AI_ACTION_NONE)
 				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("civilian: decide schedule"));
 					return( pSoldier->aiData.bAction );
 				}
 			}
-
-			if ( pSoldier->ubProfile != NO_PROFILE || pSoldier->IsAssassin() )
+			pSoldier->aiData.bAction = DecideActionNamedNPC( pSoldier );
+			if ( pSoldier->aiData.bAction != AI_ACTION_NONE )
 			{
-				if (pSoldier->ubProfile != NO_PROFILE)
-				{
-					pSoldier->aiData.bAction = DecideActionNamedNPC(pSoldier);
-				}
-				else
-				{
-					INT32 sDesiredMercDist;
-					INT32 sDesiredMercLoc = ClosestUnDisguisedPC( pSoldier, &sDesiredMercDist );
-
-					if (!TileIsOutOfBounds(sDesiredMercLoc))
-					{
-						if ( sDesiredMercDist <= NPC_TALK_RADIUS * 2 )
-						{
-							AddToShouldBecomeHostileOrSayQuoteList( pSoldier->ubID );
-							// now wait a bit!
-							pSoldier->aiData.usActionData = 5000;
-							pSoldier->aiData.bAction = AI_ACTION_WAIT;
-						}
-						else
-						{
-							pSoldier->aiData.usActionData = GoAsFarAsPossibleTowards( pSoldier, sDesiredMercLoc, AI_ACTION_APPROACH_MERC );
-
-							if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
-							{
-								pSoldier->aiData.bAction = AI_ACTION_APPROACH_MERC;
-							}
-						}
-					}
-				}
-
-				if ( pSoldier->aiData.bAction != AI_ACTION_NONE )
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("civilian: decided action"));
-					return( pSoldier->aiData.bAction );
-				}
-				// can we act again? not for a minute since we were last spoken to/triggered a record
-				if ( pSoldier->uiTimeSinceLastSpoke && (GetJA2Clock() < pSoldier->uiTimeSinceLastSpoke + 60000) )
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("civilian: wait since last spoke"));
-					return( AI_ACTION_NONE );
-				}
-				// turn off counter so we don't check it again
-				pSoldier->uiTimeSinceLastSpoke = 0;
+				return( pSoldier->aiData.bAction );
 			}
-		}
-
-		// if not in the way, do nothing most of the time
-		// unless in water (could've started there), then we better swim to shore!
-
-		if (!(bInDeepWater) && PreRandom( 5 ) )
-		{
-			// don't do nuttin!
-			DebugAI(AI_MSG_INFO, pSoldier, String("civilian: not in deep water, nothing to do"));
-			return( AI_ACTION_NONE );
+			if ( pSoldier->uiTimeSinceLastSpoke && (GetJA2Clock() < pSoldier->uiTimeSinceLastSpoke + 60000) )
+			{
+				return( AI_ACTION_NONE );
+			}
+			pSoldier->uiTimeSinceLastSpoke = 0;
 		}
 	}
 
@@ -938,8 +811,7 @@ INT8 DecideActionGreen(SOLDIERTYPE *pSoldier)
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Skills/Corpses/Bombs/Medics]"));
 
-	if( !fCivilian &&
-		pSoldier->bTeam == ENEMY_TEAM &&		
+	if( pSoldier->bTeam == ENEMY_TEAM &&
 		SoldierAI(pSoldier) )
 	{
 		////////////////////////////////////////////////////////////////////////////
@@ -1320,8 +1192,7 @@ INT8 DecideActionGreen(SOLDIERTYPE *pSoldier)
 	////////////////////////////////////////////////////////////////////////////
 
 	// sevenfm: soldier with long range scoped weapon may decide to climb on roof
-	if( !fCivilian && 
-		pSoldier->CheckInitialAP() &&
+	if( pSoldier->CheckInitialAP() &&
 		pSoldier->aiData.bLastAction != AI_ACTION_CLIMB_ROOF && 
 		!is_networked &&
 		AIGunScoped(pSoldier) &&
@@ -1852,7 +1723,6 @@ INT8 DecideActionYellow(SOLDIERTYPE *pSoldier)
 	INT32 iNoiseValue;
 	INT32 iChance, iSneaky;
 	INT32 sClosestFriend;
-	BOOLEAN fCivilian = pSoldier->IsCivilian();
 	BOOLEAN fClimb;
 	BOOLEAN fReachable;
 
@@ -1965,55 +1835,15 @@ INT8 DecideActionYellow(SOLDIERTYPE *pSoldier)
 		return AI_ACTION_STOP_FOCUS;
 	}
 
-	if (fCivilian || (gGameExternalOptions.fAllNamedNpcsDecideAction && pSoldier->ubProfile != NO_PROFILE))
+	// Gemini: neutral/non-combatant civilians are routed to CivilianDecideActionYellow
+	if (gGameExternalOptions.fAllNamedNpcsDecideAction && pSoldier->ubProfile != NO_PROFILE)
 	{
-		if (pSoldier->flags.uiStatusFlags & SOLDIER_COWERING)
-		{
-			// everything's peaceful again, stop cowering!!
-			pSoldier->aiData.usActionData = ANIM_STAND;
-			return( AI_ACTION_STOP_COWERING );
-		}
 		if (!gfTurnBasedAI)
 		{
-			// ******************
-			// REAL TIME NPC CODE
-			// ******************
-			if (pSoldier->ubProfile != NO_PROFILE || pSoldier->IsAssassin() )
+			pSoldier->aiData.bAction = DecideActionNamedNPC( pSoldier );
+			if ( pSoldier->aiData.bAction != AI_ACTION_NONE )
 			{
-				if ( pSoldier->ubProfile != NO_PROFILE )
-					pSoldier->aiData.bAction = DecideActionNamedNPC( pSoldier );
-				else
-				{
-					INT32 sDesiredMercDist;
-					INT32 sDesiredMercLoc = ClosestUnDisguisedPC( pSoldier, &sDesiredMercDist );
-
-					// Flugente: if this guy is disguised, do not consider him
-
-					if (!TileIsOutOfBounds(sDesiredMercLoc))
-					{
-						if ( sDesiredMercDist <= NPC_TALK_RADIUS * 2 )
-						{
-							AddToShouldBecomeHostileOrSayQuoteList( pSoldier->ubID );
-							// now wait a bit!
-							pSoldier->aiData.usActionData = 5000;
-							pSoldier->aiData.bAction = AI_ACTION_WAIT;
-						}
-						else
-						{
-							pSoldier->aiData.usActionData = GoAsFarAsPossibleTowards( pSoldier, sDesiredMercLoc, AI_ACTION_APPROACH_MERC );
-
-							if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
-							{
-								pSoldier->aiData.bAction = AI_ACTION_APPROACH_MERC;
-							}
-						}
-					}
-				}
-
-				if ( pSoldier->aiData.bAction != AI_ACTION_NONE )
-				{
-					return( pSoldier->aiData.bAction );
-				}
+				return( pSoldier->aiData.bAction );
 			}
 		}
 	}
@@ -2091,8 +1921,7 @@ INT8 DecideActionYellow(SOLDIERTYPE *pSoldier)
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Skills/Corpses/Bombs/Medics]"));
 
-	if( !fCivilian &&
-		pSoldier->bTeam == ENEMY_TEAM &&
+	if( pSoldier->bTeam == ENEMY_TEAM &&
 		SoldierAI(pSoldier) )
 	{
 		////////////////////////////////////////////////////////////////////////////
@@ -2455,8 +2284,7 @@ INT8 DecideActionYellow(SOLDIERTYPE *pSoldier)
 
 	// if we have the action points remaining to RADIO
 	// (we never want NPCs to choose to radio if they would have to wait a turn)
-	if (!fCivilian && 
-		pSoldier->aiData.bAlertStatus < STATUS_RED &&
+	if (pSoldier->aiData.bAlertStatus < STATUS_RED &&
 		pSoldier->RadioCallValue() == 0 &&
 		IsActionAffordable(pSoldier, AI_ACTION_YELLOW_ALERT) &&
 		gTacticalStatus.Team[pSoldier->bTeam].bMenInSector > 1)
@@ -2515,14 +2343,7 @@ INT8 DecideActionYellow(SOLDIERTYPE *pSoldier)
 	//if ( pSoldier->bTeam != CIV_TEAM || ( !pSoldier->aiData.bNeutral && pSoldier->ubProfile != ELDIN ) )
 	// ADB: Eldin is the only neutral civilian who should be seeking out noises.  As the museum curator, he can be
 	// available to talk to.  As the night watchman, he needs to look for thieves.
-	bool onCivTeam = (pSoldier->bTeam == CIV_TEAM);
-	bool isNamedCiv = (pSoldier->ubProfile != NO_PROFILE);
-	bool isEldin = (pSoldier->ubProfile == ELDIN);//logically flipped from the original, isNotEldin == false is confusing
-	// For purpose of seeking noise, cowardly civs are neutral, even if attacked by your thugs
-	bool isNeutral = pSoldier->aiData.bNeutral || pSoldier->flags.uiStatusFlags & SOLDIER_COWERING; 
-	if ((onCivTeam == false) ||
-		(onCivTeam == true && isNamedCiv == true && isNeutral == false) ||
-		(onCivTeam == true && isEldin == true))
+	if (!(pSoldier->flags.uiStatusFlags & SOLDIER_COWERING))
 	{
 		// IF WE ARE MILITIA/CIV IN REALTIME, CLOSE TO NOISE, AND CAN SEE THE SPOT WHERE THE NOISE CAME FROM, FORGET IT
 		if ( fReachable && !fClimb && !gfTurnBasedAI && (pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == CIV_TEAM )&& PythSpacesAway( pSoldier->sGridNo, sNoiseGridNo ) < 5 )
@@ -2792,8 +2613,7 @@ INT8 DecideActionYellow(SOLDIERTYPE *pSoldier)
 	////////////////////////////////////////////////////////////////////////////
 
 	// if not in water and not already crouched, try to crouch down first
-	if (!fCivilian && 
-		!PTR_CROUCHED && 
+	if (!PTR_CROUCHED &&
 		IsValidStance( pSoldier, ANIM_CROUCH ) )
 	{
 		if (GetAPsToChangeStance( pSoldier, ANIM_CROUCH ) <= pSoldier->bActionPoints)
@@ -2818,7 +2638,7 @@ INT8 DecideActionYellow(SOLDIERTYPE *pSoldier)
 			return(AI_ACTION_CHANGE_STANCE);
 		}
 	}
-	else if (!fCivilian)
+	else
 	{
 		////////////////////////////////////////////////////////////////////////////
 		// SANDRO - raise weapon maybe
@@ -2897,7 +2717,6 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 	INT8	bHighestWatchLoc;
 	ATTACKTYPE	BestThrow, BestShot;
 	BOOLEAN fSeekClimb, fHelpClimb;
-	BOOLEAN fCivilian = pSoldier->IsCivilian();
 
 	// sevenfm
 	//INT32	iTotalEnemyThreat = 0;
@@ -2967,67 +2786,64 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 
 	sClosestNoise = MostImportantNoiseHeard(pSoldier, NULL, NULL, NULL);
 
-	if( !fCivilian )
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find opponents]"));
+	// sevenfm: find closest opponent
+	sClosestOpponent = ClosestKnownOpponent( pSoldier, &sOpponentGridNo, &bOpponentLevel );		
+	sClosestSeenThisTurnOpponent = ClosestSeenThisTurnOpponent(pSoldier, &sClosestSeenThisTurnOpponentGridNo, &bClosestSeenThisTurnOpponentLevel);
+	sClosestPossiblySeenOpponent = ClosestPossiblySeenOpponent(pSoldier, &sClosestPossiblySeenOpponentGridNo, &bClosestPossiblySeenOpponentLevel);
+
+	DebugAI( AI_MSG_INFO, pSoldier, String("sClosestOpponent %d, sClosestNoise %d, sClosestSeenThisTurnOpponent %d, sClosestPossiblySeenOpponent %d", sClosestOpponent, sClosestNoise, sClosestSeenThisTurnOpponent, sClosestPossiblySeenOpponent));
+
+	// first, set closest threat to closest recently seen opponent
+	if( !TileIsOutOfBounds(sClosestSeenThisTurnOpponent) &&
+		LOS_Location(pSoldier->sGridNo, pSoldier->pathing.bLevel, sClosestSeenThisTurnOpponent, bClosestSeenThisTurnOpponentLevel, MAX_VISION_RANGE))
 	{
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find opponents]"));
-		// sevenfm: find closest opponent
-		sClosestOpponent = ClosestKnownOpponent( pSoldier, &sOpponentGridNo, &bOpponentLevel );		
-		sClosestSeenThisTurnOpponent = ClosestSeenThisTurnOpponent(pSoldier, &sClosestSeenThisTurnOpponentGridNo, &bClosestSeenThisTurnOpponentLevel);
-		sClosestPossiblySeenOpponent = ClosestPossiblySeenOpponent(pSoldier, &sClosestPossiblySeenOpponentGridNo, &bClosestPossiblySeenOpponentLevel);
-
-		DebugAI( AI_MSG_INFO, pSoldier, String("sClosestOpponent %d, sClosestNoise %d, sClosestSeenThisTurnOpponent %d, sClosestPossiblySeenOpponent %d", sClosestOpponent, sClosestNoise, sClosestSeenThisTurnOpponent, sClosestPossiblySeenOpponent));
-
-		// first, set closest threat to closest recently seen opponent
-		if( !TileIsOutOfBounds(sClosestSeenThisTurnOpponent) &&
-			LOS_Location(pSoldier->sGridNo, pSoldier->pathing.bLevel, sClosestSeenThisTurnOpponent, bClosestSeenThisTurnOpponentLevel, MAX_VISION_RANGE))
-		{
-			sClosestThreat = sClosestSeenThisTurnOpponent;
-			bClosestThreatLevel = bClosestSeenThisTurnOpponentLevel;
-		}
-		// if not found, use closest known opponent
-		if( !TileIsOutOfBounds(sClosestOpponent) && TileIsOutOfBounds(sClosestThreat)  )
-		{
-			sClosestThreat = sClosestOpponent;
-			bClosestThreatLevel = bOpponentLevel;
-		}
-		// if not found, use closest noise
-		if( !TileIsOutOfBounds(sClosestNoise) && TileIsOutOfBounds(sClosestThreat) )
-		{
-			sClosestThreat = sClosestNoise;
-			bClosestThreatLevel = 0;
-		}
-
-		DebugAI( AI_MSG_INFO, pSoldier, String("sClosestThreat %d, bClosestThreatLevel %d", sClosestThreat, bClosestThreatLevel));
-
-		// calculate personal/team threat at current gridno
-		//iTotalEnemyThreat = AICalcTotalEnemyThreatAtSpot(pSoldier, pSoldier->sGridNo);
-		//iThreatTolerance = AICalcThreatTolerance(pSoldier);
-
-		if (!SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE))
-		{
-			fCanBeSeen = TRUE;
-			DebugAI(AI_MSG_INFO, pSoldier, String("can be seen"));
-		}
-
-		fProneSightCover = SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, FALSE);
-		DebugAI(AI_MSG_INFO, pSoldier, String("prone sight cover %d", fProneSightCover));
-		fAnyCover = AnyCoverAtSpot(pSoldier, pSoldier->sGridNo);
-		DebugAI(AI_MSG_INFO, pSoldier, String("any cover %d", fAnyCover));
-		fDangerousSpot = DangerousSpot(pSoldier);
-		DebugAI(AI_MSG_INFO, pSoldier, String("dangerous spot %d", fDangerousSpot));
-		fSafeSpot = SafeSpot(pSoldier);
-		DebugAI(AI_MSG_INFO, pSoldier, String("safe spot %d", fSafeSpot));
-
-		if( fCanBeSeen && (pSoldier->pathing.bLevel > 0 || !InARoom(pSoldier->sGridNo, NULL)) ||
-			pSoldier->aiData.bUnderFire || 
-			RedSmokeDanger(pSoldier->sGridNo, pSoldier->pathing.bLevel) ||
-			GuySawEnemy(pSoldier, SEEN_LAST_TURN))
-		{
-			fAllowProne = TRUE;
-		}
-
-		DebugAI( AI_MSG_INFO, pSoldier, String("fProneSightCover %d, fAnyCover %d fCanBeSeen %d, fDangerousSpot %d", fProneSightCover, fAnyCover, fCanBeSeen, fDangerousSpot));
+		sClosestThreat = sClosestSeenThisTurnOpponent;
+		bClosestThreatLevel = bClosestSeenThisTurnOpponentLevel;
 	}
+	// if not found, use closest known opponent
+	if( !TileIsOutOfBounds(sClosestOpponent) && TileIsOutOfBounds(sClosestThreat)  )
+	{
+		sClosestThreat = sClosestOpponent;
+		bClosestThreatLevel = bOpponentLevel;
+	}
+	// if not found, use closest noise
+	if( !TileIsOutOfBounds(sClosestNoise) && TileIsOutOfBounds(sClosestThreat) )
+	{
+		sClosestThreat = sClosestNoise;
+		bClosestThreatLevel = 0;
+	}
+
+	DebugAI( AI_MSG_INFO, pSoldier, String("sClosestThreat %d, bClosestThreatLevel %d", sClosestThreat, bClosestThreatLevel));
+
+	// calculate personal/team threat at current gridno
+	//iTotalEnemyThreat = AICalcTotalEnemyThreatAtSpot(pSoldier, pSoldier->sGridNo);
+	//iThreatTolerance = AICalcThreatTolerance(pSoldier);
+
+	if (!SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE))
+	{
+		fCanBeSeen = TRUE;
+		DebugAI(AI_MSG_INFO, pSoldier, String("can be seen"));
+	}
+
+	fProneSightCover = SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, FALSE);
+	DebugAI(AI_MSG_INFO, pSoldier, String("prone sight cover %d", fProneSightCover));
+	fAnyCover = AnyCoverAtSpot(pSoldier, pSoldier->sGridNo);
+	DebugAI(AI_MSG_INFO, pSoldier, String("any cover %d", fAnyCover));
+	fDangerousSpot = DangerousSpot(pSoldier);
+	DebugAI(AI_MSG_INFO, pSoldier, String("dangerous spot %d", fDangerousSpot));
+	fSafeSpot = SafeSpot(pSoldier);
+	DebugAI(AI_MSG_INFO, pSoldier, String("safe spot %d", fSafeSpot));
+
+	if( fCanBeSeen && (pSoldier->pathing.bLevel > 0 || !InARoom(pSoldier->sGridNo, NULL)) ||
+		pSoldier->aiData.bUnderFire || 
+		RedSmokeDanger(pSoldier->sGridNo, pSoldier->pathing.bLevel) ||
+		GuySawEnemy(pSoldier, SEEN_LAST_TURN))
+	{
+		fAllowProne = TRUE;
+	}
+
+	DebugAI( AI_MSG_INFO, pSoldier, String("fProneSightCover %d, fAnyCover %d fCanBeSeen %d, fDangerousSpot %d", fProneSightCover, fAnyCover, fCanBeSeen, fDangerousSpot));
 
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Decide stealth mode]"));
 	// sevenfm: set stealth mode
@@ -3085,8 +2901,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 
 	// sevenfm: before deciding anything, stop cowering
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Stop cowering]"));
-	if (!fCivilian &&
-		SoldierAI(pSoldier) &&
+	if (SoldierAI(pSoldier) &&
 		pSoldier->bActionPoints > 0 &&
 		pSoldier->stats.bLife >= OKLIFE &&
 		!pSoldier->bCollapsed &&
@@ -3346,7 +3161,6 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[raise alert for others]"));
 	if ((pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == CIV_TEAM && !pSoldier->aiData.bNeutral && pSoldier->ubCivilianGroup != NON_CIV_GROUP) &&
 		SoldierAI(pSoldier) &&
-		!fCivilian &&
 		!pSoldier->RaisedAlertThisTurn() &&
 		!gTacticalStatus.Team[pSoldier->bTeam].bAwareOfOpposition &&
 		Chance(SoldierDifficultyLevel(pSoldier) * 20) &&
@@ -3356,83 +3170,12 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 		return(AI_ACTION_RED_ALERT);
 	}
 
-	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Civilian AI]"));
-
-	if ( fCivilian && 
-		pSoldier->ubBodyType != COW &&
-		pSoldier->ubBodyType != CRIPPLECIV && 
-		FindAIUsableObjClass( pSoldier, IC_WEAPON ) == NO_SLOT )
-	{
-		// cower in fear!!
-		if ( pSoldier->flags.uiStatusFlags & SOLDIER_COWERING )
-		{
-			if (gfTurnBasedAI || gTacticalStatus.fEnemyInSector) // battle!
-			{
-				// in battle!
-				if ( pSoldier->aiData.bLastAction == AI_ACTION_COWER )
-				{
-					// do nothing
-					pSoldier->aiData.usActionData = NOWHERE;
-					return( AI_ACTION_NONE );
-				}
-				else
-				{
-					// set up next action to run away
-					pSoldier->aiData.usNextActionData = FindSpotMaxDistFromOpponents( pSoldier );
-
-					if (!TileIsOutOfBounds(pSoldier->aiData.usNextActionData))
-					{
-						pSoldier->aiData.bNextAction = AI_ACTION_RUN_AWAY;
-
-						pSoldier->aiData.usActionData = ANIM_STAND;
-						return( AI_ACTION_STOP_COWERING );
-					}
-					else
-					{
-						return( AI_ACTION_NONE );
-					}
-				}
-			}
-			else
-			{
-				if ( pSoldier->aiData.bNewSituation == NOT_NEW_SITUATION )
-				{
-					// stop cowering, not in battle, timer expired
-					// we have to turn off whatever is necessary to stop status red...
-					pSoldier->aiData.bAlertStatus = STATUS_GREEN;
-					return( AI_ACTION_STOP_COWERING );
-				}
-				else
-				{
-					return( AI_ACTION_NONE );
-				}
-			}
-		}
-		else
-		{
-			if ( gfTurnBasedAI || gTacticalStatus.fEnemyInSector )
-			{
-				// battle - cower!!!
-				pSoldier->aiData.usActionData = ANIM_CROUCH;
-				return( AI_ACTION_COWER );
-			}
-			else // not in battle, cower for a certain length of time
-			{
-				pSoldier->aiData.bNextAction = AI_ACTION_WAIT;
-				pSoldier->aiData.usNextActionData = (UINT16) REALTIME_CIV_AI_DELAY;
-				pSoldier->aiData.usActionData = ANIM_CROUCH;
-				return( AI_ACTION_COWER );
-			}
-		}
-	}	
-
 	////////////////////////////////////////////////////////////////////////////
 	// TURN TO CLOSEST SUSPICIOUS COVERT OPPONENT
 	////////////////////////////////////////////////////////////////////////////
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[turn to suspicious covert]"));
 
-	if (!fCivilian &&
-		pSoldier->bTeam == ENEMY_TEAM &&
+	if (pSoldier->bTeam == ENEMY_TEAM &&
 		!pSoldier->bBlindedCounter &&
 		pSoldier->CheckInitialAP() &&
 		SoldierAI(pSoldier) &&
@@ -3598,7 +3341,6 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 	////////////////////////////////////////////////////////////////////////
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[retreat]"));
 	if( gfTurnBasedAI &&
-		!fCivilian &&
 		!bInWater &&
 		ubCanMove &&
 		SoldierAI(pSoldier) &&
@@ -3706,8 +3448,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 			}
 
 			// if not already crouched, try to crouch down first
-			if (!fCivilian &&
-				!PTR_CROUCHED &&
+			if (!PTR_CROUCHED &&
 				IsValidStance(pSoldier, ANIM_CROUCH) &&
 				gAnimControl[pSoldier->usAnimState].ubEndHeight > ANIM_CROUCH)
 			{
@@ -3722,8 +3463,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 			pSoldier->aiData.usActionData = NOWHERE;
 
 			// if under fire or in dangerous place - go prone
-			if (!fCivilian &&
-				IsValidStance(pSoldier, ANIM_PRONE) &&
+			if (IsValidStance(pSoldier, ANIM_PRONE) &&
 				gAnimControl[pSoldier->usAnimState].ubEndHeight > ANIM_PRONE &&
 				(pSoldier->aiData.bUnderFire || GuySawEnemy(pSoldier) || !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE)))
 			{
@@ -3906,7 +3646,6 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 
 	// can't do this in realtime, because the player could be shooting a gun or whatever at the same time!
 	if( gfTurnBasedAI &&
-		!fCivilian &&
 		!bInWater &&
 		!bInGas &&
 		!pSoldier->IsFlanking())
@@ -4612,8 +4351,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[trait skills]"));
 	// Flugente: trait skills
 	// sevenfm: don't use skill when in interrupt
-	if (!fCivilian &&
-		!bInWater &&
+	if (!bInWater &&
 		!bInGas &&
 		!gfHiddenInterrupt &&
 		!gTacticalStatus.fInterruptOccurred &&
@@ -4853,8 +4591,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 
 	// if we're a computer merc, and we have the action points remaining to RADIO
 	// (we never want NPCs to choose to radio if they would have to wait a turn)
-	if (!fCivilian &&
-		!pSoldier->RaisedAlertThisTurn() &&	
+	if (!pSoldier->RaisedAlertThisTurn() &&
 		IsActionAffordable(pSoldier, AI_ACTION_RED_ALERT) &&
 		pSoldier->bActionPoints > APBPConstants[AP_RADIO] + APBPConstants[AP_MAXIMUM] / 4 &&
 		!pSoldier->aiData.bUnderFire &&
@@ -4932,248 +4669,186 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 		}
 	}
 
-	// sevenfm: no Main Red AI for civilians
-	if (!fCivilian)
+	////////////////////////////////////////////////////////////////////////////
+	// MAIN RED AI: Decide soldier's preference between SEEKING,HELPING & HIDING
+	////////////////////////////////////////////////////////////////////////////
+	DebugAI( AI_MSG_INFO, pSoldier, String("[MAIN RED AI]"));
+
+	// get the location of the closest reachable opponent
+	sClosestDisturbance = ClosestReachableDisturbance(pSoldier, &fSeekClimb, ubThreatID, sThreatSpot, bThreatLevel, ubSeekType);
+	// determine opponent level
+	if (fSeekClimb)
 	{
-		////////////////////////////////////////////////////////////////////////////
-		// MAIN RED AI: Decide soldier's preference between SEEKING,HELPING & HIDING
-		////////////////////////////////////////////////////////////////////////////
-		DebugAI( AI_MSG_INFO, pSoldier, String("[MAIN RED AI]"));
-
-		// get the location of the closest reachable opponent
-		sClosestDisturbance = ClosestReachableDisturbance(pSoldier, &fSeekClimb, ubThreatID, sThreatSpot, bThreatLevel, ubSeekType);
-		// determine opponent level
-		if (fSeekClimb)
-		{
-			if (pSoldier->pathing.bLevel > 0)
-				bClosestDisturbanceLevel = 0;
-			else
-				bClosestDisturbanceLevel = 1;
-		}
+		if (pSoldier->pathing.bLevel > 0)
+			bClosestDisturbanceLevel = 0;
 		else
-		{
-			bClosestDisturbanceLevel = pSoldier->pathing.bLevel;
-		}
-		DebugAI(AI_MSG_INFO, pSoldier, String("closest reachable disturbance %d climb %d threat ID %d spot %d level %d type %d", sClosestDisturbance, fSeekClimb, ubThreatID, sThreatSpot, bThreatLevel, ubSeekType));
+			bClosestDisturbanceLevel = 1;
+	}
+	else
+	{
+		bClosestDisturbanceLevel = pSoldier->pathing.bLevel;
+	}
+	DebugAI(AI_MSG_INFO, pSoldier, String("closest reachable disturbance %d climb %d threat ID %d spot %d level %d type %d", sClosestDisturbance, fSeekClimb, ubThreatID, sThreatSpot, bThreatLevel, ubSeekType));
 
-		// get the location of possible seen spot of closest opponent
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find closest seen opponent spot]"));
-		if (gfTurnBasedAI &&
-			InARoom(pSoldier->sGridNo) &&
-			pSoldier->pathing.bLevel == 0 &&
-			!TileIsOutOfBounds(sClosestDisturbance) &&
-			!fSeekClimb &&
-			PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < TACTICAL_RANGE)
-		{
-			gubNPCAPBudget = 0;
-			gubNPCDistLimit = 0;
+	// get the location of possible seen spot of closest opponent
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find closest seen opponent spot]"));
+	if (gfTurnBasedAI &&
+		InARoom(pSoldier->sGridNo) &&
+		pSoldier->pathing.bLevel == 0 &&
+		!TileIsOutOfBounds(sClosestDisturbance) &&
+		!fSeekClimb &&
+		PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < TACTICAL_RANGE)
+	{
+		gubNPCAPBudget = 0;
+		gubNPCDistLimit = 0;
 
-			// check path to closest disturbance and find the point where enemy will appear in sight						
-			if (FindBestPath(pSoldier, sClosestDisturbance, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, PATH_IGNORE_PERSON_AT_DEST | PATH_THROUGH_PEOPLE))
+		// check path to closest disturbance and find the point where enemy will appear in sight						
+		if (FindBestPath(pSoldier, sClosestDisturbance, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, PATH_IGNORE_PERSON_AT_DEST | PATH_THROUGH_PEOPLE))
+		{
+			INT16 sLoop;
+			INT32 sLastSeenSpot = NOWHERE;
+
+			DebugAI(AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", sClosestDisturbance, pSoldier->pathing.usPathDataSize));
+			DebugAI(AI_MSG_INFO, pSoldier, String("check path for seen spots"));
+
+			sCheckGridNo = pSoldier->sGridNo;
+
+			for (sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
 			{
-				INT16 sLoop;
-				INT32 sLastSeenSpot = NOWHERE;
+				sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc((UINT8)(pSoldier->pathing.usPathingData[sLoop])));
 
-				DebugAI(AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", sClosestDisturbance, pSoldier->pathing.usPathDataSize));
-				DebugAI(AI_MSG_INFO, pSoldier, String("check path for seen spots"));
-
-				sCheckGridNo = pSoldier->sGridNo;
-
-				for (sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
+				if (LOS_Virtual(pSoldier, sCheckGridNo, pSoldier->pathing.bLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS))
 				{
-					sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc((UINT8)(pSoldier->pathing.usPathingData[sLoop])));
-
-					if (LOS_Virtual(pSoldier, sCheckGridNo, pSoldier->pathing.bLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS))
-					{
-						sLastSeenSpot = sCheckGridNo;
-					}
-				}
-
-				// if found last seen spot
-				if (!TileIsOutOfBounds(sLastSeenSpot))
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("last seen spot %d level %d", sLastSeenSpot, pSoldier->pathing.bLevel));
-					sClosestSeenPathSpot = sLastSeenSpot;
+					sLastSeenSpot = sCheckGridNo;
 				}
 			}
-			gubNPCAPBudget = 0;
-		}
 
-		// sevenfm: avoid light if spot is dangerous
-		if (ubCanMove &&
-			InLightAtNight(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
-			fCanBeSeen &&
-			pSoldier->aiData.bOrders != STATIONARY &&
-			!pSoldier->RushAttackAdvance() &&
-			pSoldier->GetBestEquippedFlashLightRange() == 0 &&
-			!InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, FALSE) &&
-			(pSoldier->aiData.bOrders != SEEKENEMY || !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE) || CountCorpses(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE / 2, FALSE) > 0) &&
-			(CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) > 0 || !AICheckSuccessfulAttack(pSoldier, TRUE) || pSoldier->aiData.bOrders != SEEKENEMY) &&
-			CountFriendsBlack(pSoldier, sClosestDisturbance) == 0)
-		{
-			pSoldier->aiData.usActionData = FindNearbyDarkerSpot( pSoldier );
-
-			if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
+			// if found last seen spot
+			if (!TileIsOutOfBounds(sLastSeenSpot))
 			{
-				// move as if leaving water or gas
-				return( AI_ACTION_LEAVE_WATER_GAS );
+				DebugAI(AI_MSG_INFO, pSoldier, String("last seen spot %d level %d", sLastSeenSpot, pSoldier->pathing.bLevel));
+				sClosestSeenPathSpot = sLastSeenSpot;
 			}
 		}
+		gubNPCAPBudget = 0;
+	}
 
-		sClosestFriend = ClosestReachableFriendInTrouble(pSoldier, &fHelpClimb );
-		DebugAI( AI_MSG_INFO, pSoldier, String("closest reachable friend %d climb %d", sClosestFriend, fHelpClimb));
+	// sevenfm: avoid light if spot is dangerous
+	if (ubCanMove &&
+		InLightAtNight(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
+		fCanBeSeen &&
+		pSoldier->aiData.bOrders != STATIONARY &&
+		!pSoldier->RushAttackAdvance() &&
+		pSoldier->GetBestEquippedFlashLightRange() == 0 &&
+		!InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, FALSE) &&
+		(pSoldier->aiData.bOrders != SEEKENEMY || !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE) || CountCorpses(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE / 2, FALSE) > 0) &&
+		(CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) > 0 || !AICheckSuccessfulAttack(pSoldier, TRUE) || pSoldier->aiData.bOrders != SEEKENEMY) &&
+		CountFriendsBlack(pSoldier, sClosestDisturbance) == 0)
+	{
+		pSoldier->aiData.usActionData = FindNearbyDarkerSpot( pSoldier );
 
-		DebugAI( AI_MSG_TOPIC, pSoldier, String("[continue flanking]"));
-		// continue flanking
-		if (!TileIsOutOfBounds(sClosestDisturbance))
+		if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
 		{
-			pSoldier->sTacticalSpot = sClosestDisturbance;
+			// move as if leaving water or gas
+			return( AI_ACTION_LEAVE_WATER_GAS );
 		}
+	}
 
-		// continue flanking
-		if (pSoldier->IsFlanking() && 
-			gAnimControl[ pSoldier->usAnimState ].ubHeight != ANIM_PRONE &&
-			!pSoldier->aiData.bUnderFire )
+	sClosestFriend = ClosestReachableFriendInTrouble(pSoldier, &fHelpClimb );
+	DebugAI( AI_MSG_INFO, pSoldier, String("closest reachable friend %d climb %d", sClosestFriend, fHelpClimb));
+
+	DebugAI( AI_MSG_TOPIC, pSoldier, String("[continue flanking]"));
+	// continue flanking
+	if (!TileIsOutOfBounds(sClosestDisturbance))
+	{
+		pSoldier->sTacticalSpot = sClosestDisturbance;
+	}
+
+	// continue flanking
+	if (pSoldier->IsFlanking() && 
+		gAnimControl[ pSoldier->usAnimState ].ubHeight != ANIM_PRONE &&
+		!pSoldier->aiData.bUnderFire )
+	{
+		DebugAI( AI_MSG_INFO, pSoldier, String("continue flanking"));
+					
+		INT16 currDir = AIDirection(pSoldier->sGridNo, pSoldier->sTacticalSpot);
+		INT16 origDir = pSoldier->sTacticalData;
+
+		if (pSoldier->bTacticalOrder == TACTICAL_ORDER_FLANK_LEFT)
 		{
-			DebugAI( AI_MSG_INFO, pSoldier, String("continue flanking"));
-						
-			INT16 currDir = AIDirection(pSoldier->sGridNo, pSoldier->sTacticalSpot);
-			INT16 origDir = pSoldier->sTacticalData;
+			if ( origDir > currDir )
+				origDir -= 8;
 
-			if (pSoldier->bTacticalOrder == TACTICAL_ORDER_FLANK_LEFT)
+			// stop flanking condition
+			if (currDir - origDir >= 2 && (currDir - origDir > 3 || pSoldier->aiData.bAttitude != CUNNINGSOLO || CountFriendsBetweenMeAndSpotFromSpot(pSoldier, pSoldier->sTacticalSpot) == 0))
 			{
-				if ( origDir > currDir )
-					origDir -= 8;
+				// start end flank approach
+				pSoldier->StartTacticalOrder(TACTICAL_ORDER_FLANK_APPROACH, pSoldier->sTacticalSpot, pSoldier->bTacticalLevel, 0, 0, END_FLANKING_DURATION);
+			}
+			else
+			{
+				pSoldier->aiData.usActionData = FindFlankingSpot(pSoldier, pSoldier->sTacticalSpot, AI_ACTION_FLANK_LEFT);
 
-				// stop flanking condition
-				if (currDir - origDir >= 2 && (currDir - origDir > 3 || pSoldier->aiData.bAttitude != CUNNINGSOLO || CountFriendsBetweenMeAndSpotFromSpot(pSoldier, pSoldier->sTacticalSpot) == 0))
+				if (pSoldier->CheckInitialAP() &&
+					(TileIsOutOfBounds(pSoldier->aiData.usActionData) || Chance(SoldierDifficultyLevel(pSoldier) * 10)))
 				{
-					// start end flank approach
-					pSoldier->StartTacticalOrder(TACTICAL_ORDER_FLANK_APPROACH, pSoldier->sTacticalSpot, pSoldier->bTacticalLevel, 0, 0, END_FLANKING_DURATION);
+					// check if we can cut fence here
+					if (DecideCuttingFenceFlank(pSoldier))
+						return pSoldier->aiData.bAction;						
 				}
-				else
+
+				if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) )
 				{
-					pSoldier->aiData.usActionData = FindFlankingSpot(pSoldier, pSoldier->sTacticalSpot, AI_ACTION_FLANK_LEFT);
-
-					if (pSoldier->CheckInitialAP() &&
-						(TileIsOutOfBounds(pSoldier->aiData.usActionData) || Chance(SoldierDifficultyLevel(pSoldier) * 10)))
+					if (FindThrowableGrenade(pSoldier, EXPLOSV_SMOKE) != NO_SLOT)
 					{
-						// check if we can cut fence here
-						if (DecideCuttingFenceFlank(pSoldier))
-							return pSoldier->aiData.bAction;						
-					}
+						// check path for dangerous spots, use smoke to cover movement
+						DebugAI(AI_MSG_INFO, pSoldier, String("check flanking path for dangerous spots"));
 
-					if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) )
-					{
-						if (FindThrowableGrenade(pSoldier, EXPLOSV_SMOKE) != NO_SLOT)
+						gubNPCAPBudget = 0;
+						gubNPCDistLimit = 0;
+
+						sDangerousSpot = NOWHERE;
+
+						if (FindBestPath(pSoldier, pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, 0))
 						{
-							// check path for dangerous spots, use smoke to cover movement
-							DebugAI(AI_MSG_INFO, pSoldier, String("check flanking path for dangerous spots"));
+							DebugAI(AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", pSoldier->aiData.usActionData, pSoldier->pathing.usPathDataSize));
 
-							gubNPCAPBudget = 0;
-							gubNPCDistLimit = 0;
+							sCheckGridNo = pSoldier->sGridNo;
 
-							sDangerousSpot = NOWHERE;
-
-							if (FindBestPath(pSoldier, pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, 0))
+							// find farthest dangerous spot on flanking path
+							for (INT16 sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
 							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", pSoldier->aiData.usActionData, pSoldier->pathing.usPathDataSize));
+								sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc((UINT8)(pSoldier->pathing.usPathingData[sLoop])));
 
-								sCheckGridNo = pSoldier->sGridNo;
-
-								// find farthest dangerous spot on flanking path
-								for (INT16 sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
+								if (sCheckGridNo != pSoldier->sGridNo &&
+									!TileIsOutOfBounds(sCheckGridNo) &&
+									PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) < TACTICAL_RANGE / 2 &&
+									!Water(sCheckGridNo, pSoldier->pathing.bLevel) &&
+									!InSmoke(sCheckGridNo, pSoldier->pathing.bLevel, TRUE) &&
+									!InSmokeNearby(sCheckGridNo, pSoldier->pathing.bLevel) &&
+									(CorpseWarning(pSoldier, sCheckGridNo, pSoldier->pathing.bLevel) || InLightAtNight(sCheckGridNo, pSoldier->pathing.bLevel)) &&
+									!SightCoverAtSpot(pSoldier, sCheckGridNo, ANIM_STAND, TRUE))
 								{
-									sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc((UINT8)(pSoldier->pathing.usPathingData[sLoop])));
-
-									if (sCheckGridNo != pSoldier->sGridNo &&
-										!TileIsOutOfBounds(sCheckGridNo) &&
-										PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) < TACTICAL_RANGE / 2 &&
-										!Water(sCheckGridNo, pSoldier->pathing.bLevel) &&
-										!InSmoke(sCheckGridNo, pSoldier->pathing.bLevel, TRUE) &&
-										!InSmokeNearby(sCheckGridNo, pSoldier->pathing.bLevel) &&
-										(CorpseWarning(pSoldier, sCheckGridNo, pSoldier->pathing.bLevel) || InLightAtNight(sCheckGridNo, pSoldier->pathing.bLevel)) &&
-										!SightCoverAtSpot(pSoldier, sCheckGridNo, ANIM_STAND, TRUE))
+									CheckTossGrenadeAt(pSoldier, &BestThrow, sCheckGridNo, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
+									if (BestThrow.ubPossible)
 									{
-										CheckTossGrenadeAt(pSoldier, &BestThrow, sCheckGridNo, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
-										if (BestThrow.ubPossible)
-										{
-											sDangerousSpot = sCheckGridNo;
-										}
+										sDangerousSpot = sCheckGridNo;
 									}
 								}
-
 							}
-							gubNPCAPBudget = 0;
 
-							// try to use smoke to cover movement
-							DebugAI(AI_MSG_TOPIC, pSoldier, String("[try to use smoke to cover flank movement]"));
-
-							if (!TileIsOutOfBounds(sDangerousSpot) &&
-								(Chance(SoldierDifficultyLevel(pSoldier) * 10) || pSoldier->RushAttackPrepare() || Chance(TeamPercentKilled(pSoldier->bTeam))))
-							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("check if soldier can cover movement path with smoke"));
-
-								CheckTossGrenadeAt(pSoldier, &BestThrow, sDangerousSpot, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
-
-								if (BestThrow.ubPossible)
-								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
-
-									// if necessary, swap the usItem from holster into the hand position
-									if (BestThrow.bWeaponIn != HANDPOS)
-									{
-										DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
-										RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
-									}
-
-									// stand up before throwing if needed
-									if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
-										pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
-									{
-										pSoldier->aiData.usActionData = BestThrow.ubStance;
-										pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
-										pSoldier->aiData.usNextActionData = BestThrow.sTarget;
-										pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
-										pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-										return AI_ACTION_CHANGE_STANCE;
-									}
-
-									pSoldier->aiData.usActionData = BestThrow.sTarget;
-									pSoldier->bTargetLevel = BestThrow.bTargetLevel;
-									pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-
-									return(AI_ACTION_TOSS_PROJECTILE);
-								}
-							}
-						}						
-
-						return AI_ACTION_FLANK_LEFT;
-					}
-					else
-					{
-						// wait for next turn if turnbased
-						if (gfTurnBasedAI &&
-							pSoldier->bActionPoints < pSoldier->bInitialActionPoints)
-						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("cannot flank, wait for the next turn"));
-							return(AI_ACTION_END_TURN);
 						}
+						gubNPCAPBudget = 0;
 
-						// check if we can climb here
-						if (CanClimbFlank(pSoldier))
-						{
-							// climb
-							if (IsActionAffordable(pSoldier, AI_ACTION_CLIMB_ROOF))
-							{
-								return( AI_ACTION_CLIMB_ROOF );
-							}
-						}
+						// try to use smoke to cover movement
+						DebugAI(AI_MSG_TOPIC, pSoldier, String("[try to use smoke to cover flank movement]"));
 
-						if (WeAttack(pSoldier->bTeam) ||
-							pSoldier->aiData.bOrders == SEEKENEMY && Chance(20 * CountThrowableGrenades(pSoldier, EXPLOSV_NORMAL, 10)))
+						if (!TileIsOutOfBounds(sDangerousSpot) &&
+							(Chance(SoldierDifficultyLevel(pSoldier) * 10) || pSoldier->RushAttackPrepare() || Chance(TeamPercentKilled(pSoldier->bTeam))))
 						{
-							CheckTossFlankFence(pSoldier, &BestThrow);
+							DebugAI(AI_MSG_INFO, pSoldier, String("check if soldier can cover movement path with smoke"));
+
+							CheckTossGrenadeAt(pSoldier, &BestThrow, sDangerousSpot, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
 
 							if (BestThrow.ubPossible)
 							{
@@ -5186,9 +4861,6 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 									RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
 								}
 
-								// set grenade as delayed
-								pSoldier->inv[HANDPOS][0]->data.sObjectFlag |= DELAYED_GRENADE_EXPLOSION;
-
 								// stand up before throwing if needed
 								if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
 									pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
@@ -5200,2355 +4872,1555 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 									pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
 									return AI_ACTION_CHANGE_STANCE;
 								}
-								else
-								{
-									pSoldier->aiData.usActionData = BestThrow.sTarget;
-									pSoldier->bTargetLevel = BestThrow.bTargetLevel;
-									pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-								}
 
-								DebugAI(AI_MSG_INFO, pSoldier, String("throw grenade at spot %d level %d", BestThrow.sTarget, BestThrow.bTargetLevel));
-
-								//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"[%d] flank: throw grenade at fence %d", pSoldier->ubID, BestThrow.sTarget);
-								//BeginMultiPurposeLocator(BestThrow.sTarget, BestThrow.bTargetLevel, FALSE);
+								pSoldier->aiData.usActionData = BestThrow.sTarget;
+								pSoldier->bTargetLevel = BestThrow.bTargetLevel;
+								pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
 
 								return(AI_ACTION_TOSS_PROJECTILE);
 							}
 						}
+					}						
+
+					return AI_ACTION_FLANK_LEFT;
+				}
+				else
+				{
+					// wait for next turn if turnbased
+					if (gfTurnBasedAI &&
+						pSoldier->bActionPoints < pSoldier->bInitialActionPoints)
+					{
+						DebugAI(AI_MSG_INFO, pSoldier, String("cannot flank, wait for the next turn"));
+						return(AI_ACTION_END_TURN);
+					}
+
+					// check if we can climb here
+					if (CanClimbFlank(pSoldier))
+					{
+						// climb
+						if (IsActionAffordable(pSoldier, AI_ACTION_CLIMB_ROOF))
+						{
+							return( AI_ACTION_CLIMB_ROOF );
+						}
+					}
+
+					if (WeAttack(pSoldier->bTeam) ||
+						pSoldier->aiData.bOrders == SEEKENEMY && Chance(20 * CountThrowableGrenades(pSoldier, EXPLOSV_NORMAL, 10)))
+					{
+						CheckTossFlankFence(pSoldier, &BestThrow);
+
+						if (BestThrow.ubPossible)
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
+
+							// if necessary, swap the usItem from holster into the hand position
+							if (BestThrow.bWeaponIn != HANDPOS)
+							{
+								DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
+								RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
+							}
+
+							// set grenade as delayed
+							pSoldier->inv[HANDPOS][0]->data.sObjectFlag |= DELAYED_GRENADE_EXPLOSION;
+
+							// stand up before throwing if needed
+							if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
+								pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
+							{
+								pSoldier->aiData.usActionData = BestThrow.ubStance;
+								pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
+								pSoldier->aiData.usNextActionData = BestThrow.sTarget;
+								pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
+								pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+								return AI_ACTION_CHANGE_STANCE;
+							}
+							else
+							{
+								pSoldier->aiData.usActionData = BestThrow.sTarget;
+								pSoldier->bTargetLevel = BestThrow.bTargetLevel;
+								pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+							}
+
+							DebugAI(AI_MSG_INFO, pSoldier, String("throw grenade at spot %d level %d", BestThrow.sTarget, BestThrow.bTargetLevel));
+
+							//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"[%d] flank: throw grenade at fence %d", pSoldier->ubID, BestThrow.sTarget);
+							//BeginMultiPurposeLocator(BestThrow.sTarget, BestThrow.bTargetLevel, FALSE);
+
+							return(AI_ACTION_TOSS_PROJECTILE);
+						}
+					}
+					
+					// allow extra flanking and try again
+					/*if (!(pSoldier->flags.ubTacticalFlags & TACTICAL_FLAG_EXTRA_FLANKING))
+					{
+						DebugAI(AI_MSG_INFO, pSoldier, String("allow extra flanking and try again"));
+						pSoldier->flags.ubTacticalFlags |= TACTICAL_FLAG_EXTRA_FLANKING;
 						
-						// allow extra flanking and try again
-						/*if (!(pSoldier->flags.ubTacticalFlags & TACTICAL_FLAG_EXTRA_FLANKING))
+						UINT8 ubDir = Random(8);
+
+						// if not already facing in that direction,
+						if (pSoldier->ubDirection != ubDir &&
+							pSoldier->InternalIsValidStance(ubDir, gAnimControl[pSoldier->usAnimState].ubEndHeight) &&
+							pSoldier->bActionPoints >= GetAPsToLook(pSoldier))
 						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("allow extra flanking and try again"));
-							pSoldier->flags.ubTacticalFlags |= TACTICAL_FLAG_EXTRA_FLANKING;
-							
-							UINT8 ubDir = Random(8);
+							pSoldier->aiData.usActionData = ubDir;
 
-							// if not already facing in that direction,
-							if (pSoldier->ubDirection != ubDir &&
-								pSoldier->InternalIsValidStance(ubDir, gAnimControl[pSoldier->usAnimState].ubEndHeight) &&
-								pSoldier->bActionPoints >= GetAPsToLook(pSoldier))
-							{
-								pSoldier->aiData.usActionData = ubDir;
-
-								return(AI_ACTION_CHANGE_FACING);
-							}
-							else
-							{
-								return AI_ACTION_NONE;
-							}							
-						}*/
-
-						if (DecideBlowUpObstacleFlank(pSoldier))
-							return pSoldier->aiData.bAction;
-
-						pSoldier->StopTacticalOrder();
-					}
-				}
-			}
-			else
-			{
-				if ( origDir < currDir )
-					origDir += 8;
-
-				// stop flanking condition
-				if (origDir - currDir >= 2 && (origDir - currDir > 3 || pSoldier->aiData.bAttitude != CUNNINGSOLO || CountFriendsBetweenMeAndSpotFromSpot(pSoldier, pSoldier->sTacticalSpot) == 0))
-				{
-					// start end flank approach
-					pSoldier->StartTacticalOrder(TACTICAL_ORDER_FLANK_APPROACH, pSoldier->sTacticalSpot, pSoldier->bTacticalLevel, 0, 0, END_FLANKING_DURATION);
-				}
-				else
-				{
-					pSoldier->aiData.usActionData = FindFlankingSpot(pSoldier, pSoldier->sTacticalSpot, AI_ACTION_FLANK_RIGHT);
-
-					if (pSoldier->CheckInitialAP() &&
-						(TileIsOutOfBounds(pSoldier->aiData.usActionData) || Chance(SoldierDifficultyLevel(pSoldier) * 10)))
-					{
-						// check if we can cut fence here
-						if (DecideCuttingFenceFlank(pSoldier))
-							return pSoldier->aiData.bAction;						
-					}
-
-					if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) )
-					{
-						if (FindThrowableGrenade(pSoldier, EXPLOSV_SMOKE) != NO_SLOT)
-						{
-							// check path for dangerous spots, use smoke to cover movement
-							DebugAI(AI_MSG_INFO, pSoldier, String("check flanking path for dangerous spots"));
-
-							gubNPCAPBudget = 0;
-							gubNPCDistLimit = 0;
-
-							sDangerousSpot = NOWHERE;
-
-							if (FindBestPath(pSoldier, pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, 0))
-							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", pSoldier->aiData.usActionData, pSoldier->pathing.usPathDataSize));
-
-								sCheckGridNo = pSoldier->sGridNo;
-
-								// find farthest dangerous spot
-								for (INT16 sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
-								{
-									sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc((UINT8)(pSoldier->pathing.usPathingData[sLoop])));
-
-									if (sCheckGridNo != pSoldier->sGridNo &&
-										!TileIsOutOfBounds(sCheckGridNo) &&
-										PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) < TACTICAL_RANGE / 2 &&
-										!Water(sCheckGridNo, pSoldier->pathing.bLevel) &&
-										!InSmokeNearby(sCheckGridNo, pSoldier->pathing.bLevel) &&
-										!InSmoke(sCheckGridNo, pSoldier->pathing.bLevel, TRUE) &&
-										(CorpseWarning(pSoldier, sCheckGridNo, pSoldier->pathing.bLevel) || InLightAtNight(sCheckGridNo, pSoldier->pathing.bLevel)) &&
-										!SightCoverAtSpot(pSoldier, sCheckGridNo, ANIM_STAND, TRUE))
-									{
-										CheckTossGrenadeAt(pSoldier, &BestThrow, sCheckGridNo, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
-										if (BestThrow.ubPossible)
-										{
-											sDangerousSpot = sCheckGridNo;
-										}
-									}
-								}
-							}
-							gubNPCAPBudget = 0;
-
-							// try to use smoke to cover movement
-							DebugAI(AI_MSG_TOPIC, pSoldier, String("[try to use smoke to cover flank movement]"));
-
-							if (!TileIsOutOfBounds(sDangerousSpot) &&								
-								(Chance(SoldierDifficultyLevel(pSoldier) * 10) || Chance(TeamPercentKilled(pSoldier->bTeam))))
-							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("check if soldier can cover movement path with smoke"));
-
-								CheckTossGrenadeAt(pSoldier, &BestThrow, sDangerousSpot, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
-
-								if (BestThrow.ubPossible)
-								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
-
-									// if necessary, swap the usItem from holster into the hand position
-									if (BestThrow.bWeaponIn != HANDPOS)
-									{
-										DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
-										RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
-									}
-
-									// stand up before throwing if needed
-									if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
-										pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
-									{
-										pSoldier->aiData.usActionData = BestThrow.ubStance;
-										pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
-										pSoldier->aiData.usNextActionData = BestThrow.sTarget;
-										pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
-										pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-										return AI_ACTION_CHANGE_STANCE;
-									}
-
-									pSoldier->aiData.usActionData = BestThrow.sTarget;
-									pSoldier->bTargetLevel = BestThrow.bTargetLevel;
-									pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-
-									return(AI_ACTION_TOSS_PROJECTILE);
-								}
-							}
-						}						
-
-						return AI_ACTION_FLANK_RIGHT ;
-					}
-					else
-					{
-						// wait for next turn if turnbased
-						if (gfTurnBasedAI &&
-							pSoldier->bActionPoints < pSoldier->bInitialActionPoints)
-						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("cannot flank, wait for the next turn"));
-							return(AI_ACTION_END_TURN);
-						}
-
-						// check if we can climb here
-						if (CanClimbFlank(pSoldier))
-						{
-							// climb
-							if (IsActionAffordable(pSoldier, AI_ACTION_CLIMB_ROOF))
-							{
-								return( AI_ACTION_CLIMB_ROOF );
-							}
-						}						
-
-						// check if we can blow up fence with a grenade
-						if (WeAttack(pSoldier->bTeam) ||
-							pSoldier->aiData.bOrders == SEEKENEMY && Chance(20 * CountThrowableGrenades(pSoldier, EXPLOSV_NORMAL, 10)))
-						{
-							CheckTossFlankFence(pSoldier, &BestThrow);
-
-							if (BestThrow.ubPossible)
-							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
-
-								// if necessary, swap the usItem from holster into the hand position
-								if (BestThrow.bWeaponIn != HANDPOS)
-								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
-									RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
-								}
-
-								// set grenade as delayed
-								pSoldier->inv[HANDPOS][0]->data.sObjectFlag |= DELAYED_GRENADE_EXPLOSION;
-
-								// stand up before throwing if needed
-								if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
-									pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
-								{
-									pSoldier->aiData.usActionData = BestThrow.ubStance;
-									pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
-									pSoldier->aiData.usNextActionData = BestThrow.sTarget;
-									pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
-									pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-									return AI_ACTION_CHANGE_STANCE;
-								}
-								else
-								{
-									pSoldier->aiData.usActionData = BestThrow.sTarget;
-									pSoldier->bTargetLevel = BestThrow.bTargetLevel;
-									pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-								}
-
-								DebugAI(AI_MSG_INFO, pSoldier, String("throw grenade at spot %d level %d", BestThrow.sTarget, BestThrow.bTargetLevel));
-
-								//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"[%d] flank: throw grenade at fence %d", pSoldier->ubID, BestThrow.sTarget);
-								//BeginMultiPurposeLocator(BestThrow.sTarget, BestThrow.bTargetLevel, FALSE);
-
-								return(AI_ACTION_TOSS_PROJECTILE);
-							}
-						}
-
-						// allow extra flanking and try again
-						/*if (!(pSoldier->flags.ubTacticalFlags & TACTICAL_FLAG_EXTRA_FLANKING))
-						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("allow extra flanking and try again"));
-							pSoldier->flags.ubTacticalFlags |= TACTICAL_FLAG_EXTRA_FLANKING;
-
-							UINT8 ubDir = Random(8);
-
-							// if not already facing in that direction,
-							if (pSoldier->ubDirection != ubDir &&
-								pSoldier->InternalIsValidStance(ubDir, gAnimControl[pSoldier->usAnimState].ubEndHeight) &&
-								pSoldier->bActionPoints >= GetAPsToLook(pSoldier))
-							{
-								pSoldier->aiData.usActionData = ubDir;
-
-								return(AI_ACTION_CHANGE_FACING);
-							}
-							else
-							{
-								return AI_ACTION_NONE;
-							}
-						}*/
-
-						if (DecideBlowUpObstacleFlank(pSoldier))
-							return pSoldier->aiData.bAction;
-
-						pSoldier->StopTacticalOrder();
-					}
-				}
-			}
-		}
-
-		DebugAI( AI_MSG_TOPIC, pSoldier, String("[end flanking approach]"));
-		// stop end flanking approach if cannot find enemy or have contact with enemy or group has successful attack
-		if (pSoldier->bTacticalOrder == TACTICAL_ORDER_FLANK_APPROACH && 
-			(TileIsOutOfBounds(sClosestDisturbance) ||
-			pSoldier->aiData.bUnderFire ||
-			MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) ||
-			GuySawEnemy(pSoldier) ||
-			AICheckSuccessfulAttack(pSoldier, TRUE) ||
-			CountFriendsBlack(pSoldier, sClosestDisturbance) > 0))
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("stop end flanking approach"));
-			pSoldier->StopTacticalOrder();
-		}
-
-		// officer possibly start rush attack
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[officer possibly start rush attack]"));
-		if (pSoldier->bTeam == ENEMY_TEAM &&
-			pSoldier->CheckInitialAP() &&
-			!pSoldier->bBlindedCounter &&
-			IsActionAffordable(pSoldier, AI_ACTION_FAKE_ALERT) &&
-			AIRoleOfficer(pSoldier) &&
-			!pSoldier->aiData.bUnderFire &&
-			!TileIsOutOfBounds(sClosestDisturbance) &&
-			pSoldier->pathing.bLevel == 0 &&
-			PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < VISION_RANGE + TACTICAL_RANGE / 2 &&
-			CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) == 0 &&
-			AICheckWeOutnumberPublic(pSoldier, sClosestDisturbance) &&
-			(CountFriendsBlack(pSoldier, sClosestDisturbance) > 0 || 
-			CountFriendsLastAttackHit(pSoldier, sClosestDisturbance, TACTICAL_RANGE) > 0 || 
-			CountRushAttackFriends(pSoldier, sClosestDisturbance, TACTICAL_RANGE) > 0))
-		{
-			UINT8 ubCanRushFriends;
-			UINT8 ubRushAttackFriends;
-			UINT8 ubFriendsUnderAttack;
-			UINT8 ubFriendsShortRangeWeapon;
-			UINT8 ubCorpses;
-			UINT8 ubPublicEnemies;
-			INT32 iPathCost;
-			UINT8 ubFriendsAttackHit;
-			UINT8 ubFriendsBlack;
-			UINT8 ubOutnumberBonus = 0;
-
-			iPathCost = EstimatePlotPath(pSoldier, sClosestDisturbance, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
-			ubCanRushFriends = CountCanRushAttackFriends(pSoldier, sClosestDisturbance, TACTICAL_RANGE, APBPConstants[AP_MAXIMUM] * 2, FALSE, FALSE);
-			ubRushAttackFriends = CountRushAttackFriends(pSoldier, sClosestDisturbance, TACTICAL_RANGE);
-			ubFriendsUnderAttack = CountTeamUnderAttack(pSoldier->bTeam, sClosestDisturbance, TACTICAL_RANGE);
-			ubFriendsShortRangeWeapon = CountFriendsShortRangeWeapon(pSoldier, sClosestDisturbance, TACTICAL_RANGE);
-			ubCorpses = CountCorpses(pSoldier, sClosestDisturbance, VISION_RANGE, FALSE);
-			ubPublicEnemies = CountPublicKnownEnemies(pSoldier, sClosestDisturbance, VISION_RANGE);
-			ubFriendsAttackHit = CountFriendsLastAttackHit(pSoldier, sClosestDisturbance, TACTICAL_RANGE);
-			ubFriendsBlack = CountFriendsBlack(pSoldier, sClosestDisturbance);
-
-			if (ubCanRushFriends > ubPublicEnemies)
-			{
-				ubOutnumberBonus = ubCanRushFriends - ubPublicEnemies;
-			}
-
-			DebugAI(AI_MSG_INFO, pSoldier, String("iPathCost %d ubCanRushFriends %d ubFriendsUnderAttack %d ubCorpses %d ubPublicEnemies %d ubFriendsAttackHit %d ubFriendsBlack %d", iPathCost, ubCanRushFriends, ubFriendsUnderAttack, ubCorpses, ubPublicEnemies, ubFriendsAttackHit, ubFriendsBlack));
-
-			if (iPathCost > 0 &&
-				iPathCost < APBPConstants[AP_MAXIMUM] * 2 &&
-				(ubCorpses > 0 || ubFriendsUnderAttack > 0 || ubRushAttackFriends > 0) &&
-				(ubCanRushFriends > ubCorpses &&
-				ubCanRushFriends > ubPublicEnemies &&
-				Chance(min(5 * (ubCanRushFriends - ubPublicEnemies), ubFriendsAttackHit + ubFriendsBlack + ubFriendsUnderAttack + ubFriendsShortRangeWeapon + ubOutnumberBonus)) ||
-				ubCanRushFriends + ubRushAttackFriends > ubCorpses + ubCorpses * TeamPercentKilled(pSoldier->bTeam) / 100 &&
-				ubCanRushFriends + ubRushAttackFriends > ubPublicEnemies + ubPublicEnemies * TeamPercentKilled(pSoldier->bTeam) / 100 &&
-				Chance(10 * ubRushAttackFriends)))
-			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("start rush attack at spot %d", sClosestDisturbance));
-				StartRushAttackFriends(pSoldier, sClosestDisturbance, TACTICAL_RANGE, 0);
-
-				// simulate radio communication
-				return(AI_ACTION_FAKE_ALERT);
-			}
-		}
-
-		/*DebugAI(AI_MSG_TOPIC, pSoldier, String("[Plant Explosives]"));
-		INT8 bTNTSlot = FindTNT(pSoldier);
-		DebugAI(AI_MSG_INFO, pSoldier, String("TNT slot %d", bTNTSlot));
-		if (bTNTSlot != NO_SLOT &&
-			IsActionAffordable(pSoldier, AI_ACTION_PLANT_BOMB) &&
-			pSoldier->CheckInitialAP())
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("found TNT, plant bomb"));
-			RearrangePocket(pSoldier, HANDPOS, bTNTSlot, FOREVER);
-			pSoldier->aiData.usActionData = 0;
-			return AI_ACTION_PLANT_BOMB;
-		}*/
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[Use TNT to blow up enemies nearby]"));
-		INT8 bTNTSlot = FindTNT(pSoldier);
-		if (bTNTSlot != NO_SLOT &&
-			SoldierAI(pSoldier) &&
-			!pSoldier->bBlindedCounter &&
-			pSoldier->bTeam == ENEMY_TEAM &&
-			(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
-			IsActionAffordable(pSoldier, AI_ACTION_PLANT_BOMB) &&
-			!pSoldier->aiData.bUnderFire &&
-			//pSoldier->pathing.bLevel == 0 &&
-			//pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
-			(pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->RushAttackActive()) &&
-			//!TileIsOutOfBounds(sClosestOpponent) &&
-			//PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 2 &&
-			CountKnownEnemies(pSoldier, pSoldier->sGridNo, 2) > 0 &&			
-			(Chance(SoldierDifficultyLevel(pSoldier) * 10) || InARoom(pSoldier->sGridNo, NULL) && CountKnownEnemies(pSoldier, pSoldier->sGridNo, 2, pSoldier->pathing.bLevel ? 0 : 1) > 0))
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("found TNT in slot %d, plant bomb", bTNTSlot));
-
-			RearrangePocket(pSoldier, HANDPOS, bTNTSlot, FOREVER);
-			pSoldier->aiData.usActionData = 0;
-			return AI_ACTION_PLANT_BOMB;
-		}
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[Use TNT to blow up walls and fences]"));
-		if (SoldierAI(pSoldier) &&
-			pSoldier->bTeam == ENEMY_TEAM &&
-			!pSoldier->bBlindedCounter &&
-			(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
-			!pSoldier->aiData.bUnderFire &&
-			pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
-			(pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->RushAttackActive()) &&
-			!TileIsOutOfBounds(sClosestOpponent) &&
-			(Chance(SoldierDifficultyLevel(pSoldier) * 10) ||
-			InARoom(sClosestOpponent) &&
-			CountFriendsInRoom(pSoldier, RoomNo(sClosestOpponent)) == 0 &&
-			!SameRoom(sClosestOpponent, pSoldier->sGridNo) &&
-			(CountCorpsesInRoom(pSoldier, RoomNo(sClosestOpponent), 0) > 0 || TeamHighPercentKilled(pSoldier->bTeam) || EstimatePathCostToLocation(pSoldier, sClosestOpponent, pSoldier->pathing.bLevel, FALSE, NULL, NULL) == 0)))
-		{
-			if (DecideBlowUpObstacle(pSoldier, sClosestOpponent))
-				return pSoldier->aiData.bAction;
-		}
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[use wire cutters to cut fence]"));
-		INT8 bWirecutterSlot = FindWirecutters(pSoldier);
-		if (SoldierAI(pSoldier) &&
-			pSoldier->bTeam == ENEMY_TEAM &&
-			!pSoldier->bBlindedCounter &&
-			(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
-			!pSoldier->aiData.bUnderFire &&
-			bWirecutterSlot != NO_SLOT &&
-			pSoldier->pathing.bLevel == 0 &&
-			pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
-			(pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->RushAttackActive()) &&
-			!TileIsOutOfBounds(sClosestOpponent) &&
-			//PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 2 &&
-			Chance(SoldierDifficultyLevel(pSoldier) * 20) &&
-			pSoldier->bActionPoints >= GetAPsToCutFence(pSoldier) + GetAPsToLook(pSoldier) &&
-			FindFenceAroundSpot(pSoldier->sGridNo))
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("found wire cutter, check if we can find fence to cut"));
-
-			UINT8 ubDesiredDir = AIDirection(pSoldier->sGridNo, sClosestOpponent);
-			UINT8 ubCheckDir;
-			INT32 sNewSpot;
-			INT32 sNextSpot;
-			INT32 sPathCost, sNewPathCost;
-			INT32 sOriginalGridNo;
-
-			for (ubCheckDir = 0; ubCheckDir < NUM_WORLD_DIRECTIONS; ubCheckDir++)
-			{
-				// cannot cut fence diagonally, check desired dir
-				if (ubCheckDir % 2 != 0 ||
-					ubCheckDir != ubDesiredDir &&
-					ubCheckDir != gOneCDirection[ubDesiredDir] &&
-					ubCheckDir != gOneCCDirection[ubDesiredDir])
-				{
-					continue;
-				}
-
-				sNewSpot = NewGridNo(pSoldier->sGridNo, DirectionInc(ubCheckDir));
-				sNextSpot = NewGridNo(sNewSpot, DirectionInc(ubCheckDir));
-
-				if (sNewSpot != pSoldier->sGridNo &&
-					sNextSpot != sNewSpot &&
-					!Water(sNewSpot, pSoldier->pathing.bLevel) &&
-					!Water(sNextSpot, pSoldier->pathing.bLevel) &&
-					(IsCuttableWireFenceAtGridNo(sNewSpot) && !IsCutWireFenceAtGridNo(sNewSpot) || FindConcertina(sNewSpot)) &&
-					IsLocationSittable(sNextSpot, pSoldier->pathing.bLevel) &&
-					NewOKDestination(pSoldier, sNextSpot, TRUE, pSoldier->pathing.bLevel))
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("found cuttable fence or concertina at %d", sNewSpot));
-
-					// check if cutting the fence improves situation
-					sPathCost = EstimatePlotPath(pSoldier, sClosestOpponent, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
-					sOriginalGridNo = pSoldier->sGridNo;
-					pSoldier->sGridNo = sNewSpot;
-					sNewPathCost = EstimatePlotPath(pSoldier, sClosestOpponent, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
-					pSoldier->sGridNo = sOriginalGridNo;
-
-					if (sNewPathCost > 0 && (sPathCost == 0 || sPathCost > sNewPathCost && sPathCost - sNewPathCost > APBPConstants[AP_MAXIMUM]))
-					{
-						DebugAI(AI_MSG_INFO, pSoldier, String("cutting fence or concertina improves path cost, use wire cutter"));
-
-						if (pSoldier->ubDirection == ubCheckDir)
-						{
-							RearrangePocket(pSoldier, HANDPOS, bWirecutterSlot, FOREVER);
-							pSoldier->aiData.usActionData = sNewSpot;
-							return AI_ACTION_HANDLE_ITEM;
-						}
-						else if (pSoldier->InternalIsValidStance(ubCheckDir, gAnimControl[pSoldier->usAnimState].ubEndHeight))
-						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("turn before cutting fence or concertina"));
-							RearrangePocket(pSoldier, HANDPOS, bWirecutterSlot, FOREVER);
-							pSoldier->aiData.usActionData = ubCheckDir;
-							pSoldier->aiData.bNextAction = AI_ACTION_HANDLE_ITEM;
-							pSoldier->aiData.usNextActionData = sNewSpot;
-							return AI_ACTION_CHANGE_FACING;
-						}
-					}
-				}
-			}
-		}
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[try to jump into window]"));
-		if (SoldierAI(pSoldier) &&
-			(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
-			!pSoldier->aiData.bUnderFire &&
-			pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
-			(pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->RushAttackActive()) &&
-			!TileIsOutOfBounds(sClosestOpponent))
-		{
-			if (DecideJumpWindow(pSoldier, sClosestOpponent))
-				return pSoldier->aiData.bAction;
-		}
-
-		DebugAI( AI_MSG_TOPIC, pSoldier, String("[self smoke when under fire]"));
-		if( gfTurnBasedAI &&
-			pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
-			pSoldier->aiData.bUnderFire &&
-			!InARoom(pSoldier->sGridNo, NULL) &&
-			!InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, TRUE) &&
-			RangeChangeDesire(pSoldier) <= 2 &&
-			(!NightLight() || InLightAtNight(pSoldier->sGridNo, pSoldier->pathing.bLevel)) &&
-			!TileIsOutOfBounds(sClosestOpponent) &&
-			PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
-			(!fProneSightCover && !fAnyCover && !SightCoverNearSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE) || pSoldier->TakenLargeHit() || pSoldier->bBlindedCounter) &&
-			(	pSoldier->TakenLargeHit() || 
-				pSoldier->bBlindedCounter ||
-				pSoldier->TakenHit() && pSoldier->stats.bLife < pSoldier->stats.bLifeMax / 2 ||
-				pSoldier->ShockLevelPercent() > 20 + Random(80))
-			)
-		{
-			DebugAI( AI_MSG_INFO, pSoldier, String("check if soldier can cover himself with smoke"));
-
-			CheckTossSelfSmoke(pSoldier, &BestThrow);
-
-			if (BestThrow.ubPossible)
-			{
-				DebugAI( AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
-
-				if (pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE)
-				{
-					// start retreating for several turns
-					pSoldier->RetreatStart(RETREAT_DURATION);
-				}				
-
-				// if necessary, swap the usItem from holster into the hand position
-				if (BestThrow.bWeaponIn != HANDPOS)
-				{
-					DebugAI( AI_MSG_INFO, pSoldier, String("rearrange pocket"));
-					RearrangePocket(pSoldier,HANDPOS,BestThrow.bWeaponIn,FOREVER);
-				}
-
-				// stand up before throwing if needed
-				if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
-					pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
-				{
-					pSoldier->aiData.usActionData = BestThrow.ubStance;
-					pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
-					pSoldier->aiData.usNextActionData = BestThrow.sTarget;
-					pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
-					pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-					return AI_ACTION_CHANGE_STANCE;
-				}
-				else
-				{
-					pSoldier->aiData.usActionData = BestThrow.sTarget;
-					pSoldier->bTargetLevel = BestThrow.bTargetLevel;
-					pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-				}
-
-				return(AI_ACTION_TOSS_PROJECTILE);
-			}
-		}
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[possibly start retreating]"));
-		if (gfTurnBasedAI &&
-			pSoldier->IsMercBodyType() &&
-			SoldierAI(pSoldier) &&
-			pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
-			pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE &&
-			pSoldier->aiData.bUnderFire &&
-			pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
-			!TileIsOutOfBounds(sClosestOpponent) &&
-			PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
-			(fDangerousSpot || pSoldier->TakenHit() || pSoldier->bBlindedCounter) &&
-			//(!SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE) && !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, TRUE) || pSoldier->TakenHit() || pSoldier->bBlindedCounter) &&
-			!InARoom(pSoldier->sGridNo, NULL) &&
-			pSoldier->aiData.bOrders != STATIONARY &&
-			pSoldier->drugs.bDrugEffect[DRUG_TYPE_ADRENALINE] == 0 &&
-			!AICheckSuccessfulAttack(pSoldier, FALSE) &&
-			Chance(1 + (pSoldier->ShockLevelPercent() + pSoldier->drugs.bDrugEffect[DRUG_TYPE_ADRENALINE] + 5 * CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 2) + 5 * CountCorpses(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, FALSE)) * 100 * 10 * 5 /
-				(10 * (100 + pSoldier->aiData.bMorale) * (10 + pSoldier->stats.bExpLevel) * (5 + RangeChangeDesire(pSoldier))) + 10 * pSoldier->bBlindedCounter)
-			)
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("start retreating"));
-			pSoldier->RetreatStart(RETREAT_DURATION);
-		}
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[possibly start retreating when in shock or wounded]"));
-		if (gfTurnBasedAI &&
-			pSoldier->IsMercBodyType() &&
-			SoldierAI(pSoldier) &&
-			pSoldier->CheckInitialAP() &&
-			pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE &&
-			pSoldier->aiData.bUnderFire &&
-			pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
-			!TileIsOutOfBounds(sClosestOpponent) &&
-			PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
-			!fAnyCover &&
-			(pSoldier->aiData.bWoundShock > 0 || pSoldier->InShock()) &&
-			!InARoom(pSoldier->sGridNo, NULL) &&
-			pSoldier->aiData.bOrders != STATIONARY &&
-			pSoldier->drugs.bDrugEffect[DRUG_TYPE_ADRENALINE] == 0 &&
-			!AICheckSuccessfulAttack(pSoldier, FALSE) &&
-			(Chance(pSoldier->aiData.bWoundShock) || Chance(pSoldier->aiData.bShock / 10)) &&
-			!Chance(SoldierDifficultyLevel(pSoldier) * 10))
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("start retreating when in shock or wounded"));
-			pSoldier->RetreatStart(RETREAT_DURATION);
-		}
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[possibly start retreating when bleeding]"));
-		if (gfTurnBasedAI &&
-			pSoldier->IsMercBodyType() &&
-			SoldierAI(pSoldier) &&
-			pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
-			pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE &&
-			//pSoldier->aiData.bUnderFire &&
-			pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
-			!TileIsOutOfBounds(sClosestOpponent) &&
-			PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
-			!fSafeSpot &&
-			!InARoom(pSoldier->sGridNo, NULL) &&
-			pSoldier->aiData.bOrders != STATIONARY &&
-			pSoldier->drugs.bDrugEffect[DRUG_TYPE_ADRENALINE] == 0 &&
-			!AICheckSuccessfulAttack(pSoldier, FALSE) &&
-			(!AICheckSuccessfulAttack(pSoldier, TRUE) || pSoldier->stats.bLife < pSoldier->stats.bLifeMax / 2) &&
-			pSoldier->bBleeding > MIN_BLEEDING_THRESHOLD &&
-			pSoldier->iHealableInjury >= MIN_HEALABLE_INJURY &&
-			Chance(pSoldier->bBleeding) &&
-			(pSoldier->CanFirstAidAI() || GetClosestMedicSoldierID(pSoldier, TACTICAL_RANGE, pSoldier->bTeam) != NOBODY))
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("start retreating when bleeding"));
-			pSoldier->RetreatStart(RETREAT_DURATION);
-		}
-
-		DebugAI( AI_MSG_TOPIC, pSoldier, String("[Set watched location]"));
-		if( pSoldier->CheckInitialAP() &&
-			pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&			
-			gfTurnBasedAI &&
-			pSoldier->pathing.bLevel == 0 &&
-			!pSoldier->aiData.bUnderFire &&
-			!pSoldier->bBlindedCounter &&
-			!InLightAtNight(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
-			SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE) &&
-			!GuySawEnemy(pSoldier) &&
-			!TileIsOutOfBounds(sClosestDisturbance) &&
-			!fSeekClimb &&
-			PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < DAY_VISION_RANGE &&
-			(pSoldier->aiData.bOrders == STATIONARY || RangeChangeDesire(pSoldier) < 4) &&
-			!LOS_Virtual(pSoldier, sClosestDisturbance, pSoldier->pathing.bLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS) &&
-			CountFriendsBlack(pSoldier, sClosestDisturbance) == 0 &&
-			!TileIsOutOfBounds(sClosestSeenPathSpot))
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("set watched location at path seen spot %d level %d", sClosestSeenPathSpot, pSoldier->pathing.bLevel));
-			IncrementWatchedLoc(pSoldier->ubID, sClosestSeenPathSpot, pSoldier->pathing.bLevel, FALSE);
-
-			/*gubNPCAPBudget = 0;
-			gubNPCDistLimit = 0;
-
-			// check path to closest disturbance and find the point where enemy will appear in sight						
-			if( FindBestPath( pSoldier, sClosestDisturbance, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, PATH_IGNORE_PERSON_AT_DEST | PATH_THROUGH_PEOPLE ) )
-			{
-				INT16 sLoop;				
-				INT32 sLastSeenSpot = NOWHERE;
-				
-				DebugAI( AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", sClosestDisturbance, pSoldier->pathing.usPathDataSize));
-				DebugAI( AI_MSG_INFO, pSoldier, String("check path for seen spots"));
-
-				sCheckGridNo = pSoldier->sGridNo;
-
-				for (sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)							
-				{
-					sCheckGridNo = NewGridNo( sCheckGridNo,DirectionInc( (UINT8) (pSoldier->pathing.usPathingData[sLoop]) ) );
-
-					if (LOS_Virtual(pSoldier, sCheckGridNo, pSoldier->pathing.bLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS))
-					{
-						sLastSeenSpot = sCheckGridNo;
-					}
-				}
-
-				// if found last seen spot
-				if(!TileIsOutOfBounds(sLastSeenSpot))
-				{
-					DebugAI( AI_MSG_INFO, pSoldier, String("last seen spot %d level %d", sLastSeenSpot, pSoldier->pathing.bLevel));
-					IncrementWatchedLoc(pSoldier->ubID, sLastSeenSpot, pSoldier->pathing.bLevel, FALSE);
-
-					//ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, L"[%d] increment watch location at %d", pSoldier->ubID, sLastSeenSpot);
-					//BeginMultiPurposeLocator(sLastSeenSpot, pSoldier->pathing.bLevel, FALSE);
-				}
-			}
-			gubNPCAPBudget = 0;*/
-		}
-
-		DebugAI( AI_MSG_TOPIC, pSoldier, String("[Red flashlight]"));
-
-		// maybe use flashlight to reveal enemy position
-		if (pSoldier->bTeam == ENEMY_TEAM &&
-			gfTurnBasedAI &&
-			pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
-			!pSoldier->bBlindedCounter &&
-			IsActionAffordable(pSoldier, AI_ACTION_SWITCH_FLASHLIGHT) &&
-			!(pSoldier->usSoldierFlagMask2 & SOLDIER_AI_FLASHLIGHT) &&
-			AIUseFlashlightCondition(pSoldier, DIRECTION_IRRELEVANT) &&
-			CountNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE) > 0 &&
-			Chance(100 - 100 / (1 + SoldierDifficultyLevel(pSoldier))) &&
-			!AICheckSuccessfulAttack(pSoldier, FALSE) &&
-			(fAnyCover || !TileIsOutOfBounds(sClosestOpponent) && AICheckWeOutnumber(pSoldier, sClosestOpponent)))
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("choose flashlight direction"));
-			ubOpponentDir = AIChooseFlashlightDirection(pSoldier);			
-
-			if( ubOpponentDir != DIRECTION_IRRELEVANT )
-			{
-				DebugAI( AI_MSG_INFO, pSoldier, String("found flashlight direction %d", ubOpponentDir));
-
-				if (pSoldier->ubDirection == ubOpponentDir)
-				{
-					// turn on flashlight
-					pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
-					pSoldier->aiData.usNextActionData = 0;
-					DebugAI(AI_MSG_INFO, pSoldier, String("activate flashlight, end turn"));
-					return(AI_ACTION_SWITCH_FLASHLIGHT);
-				}
-			}			
-		}
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[Smoke to cover movement]"));
-
-		// try to use smoke to cover movement
-		if (gfTurnBasedAI &&
-			!pSoldier->bBlindedCounter &&
-			FindThrowableGrenade(pSoldier, EXPLOSV_SMOKE) != NO_SLOT &&
-			pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&
-			(pSoldier->bActionPoints == pSoldier->bInitialActionPoints || pSoldier->RushAttackPrepare()) &&
-			!TileIsOutOfBounds(sClosestOpponent) &&
-			bOpponentLevel == pSoldier->pathing.bLevel &&
-			pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
-			!AIRoleSniper(pSoldier) &&
-			!AIRoleMachinegunner(pSoldier) &&
-			pSoldier->aiData.bOrders != STATIONARY &&
-			!pSoldier->bStealthMode &&
-			!AICheckSuccessfulAttack(pSoldier, TRUE) &&
-			pSoldier->bTacticalOrder != TACTICAL_ORDER_RETREAT &&
-			(pSoldier->RushAttackPrepare() ||
-			pSoldier->aiData.bUnderFire ||
-			fSectorAttack && PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > DAY_VISION_RANGE ||
-			CountSeenEnemiesLastTurn(pSoldier) > CountNearbyFriends(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE / 2) ||
-			CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE) > CountFriendsLastAttackHit(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE) ||
-			CountCorpses(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE, TRUE) > CountNearbyFriends(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE)) &&
-			(pSoldier->RushAttackPrepare() ||
-			fSectorAttack ||
-			InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, FALSE) ||
-			Chance(SoldierDifficultyLevel(pSoldier) * 10) ||
-			Chance(TeamPercentKilled(pSoldier->bTeam)) ||
-			Chance(10 * CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE)) ||
-			Chance(10 * CountVisibleSmokeEffects(pSoldier, DAY_VISION_RANGE, NORMAL_SMOKE_EFFECT)) ||
-			Chance(10 * CountCorpses(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE, TRUE))))
-		{
-			//gubNPCAPBudget = APBPConstants[AP_MAXIMUM];
-			gubNPCAPBudget = 0;
-			gubNPCDistLimit = 0;
-
-			BestThrow.ubPossible = FALSE;
-
-			// check path to closest disturbance
-			if (FindBestPath(pSoldier, sClosestOpponent, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, 0))
-			{
-				INT16 sLoop;
-
-				DebugAI(AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", sClosestOpponent, pSoldier->pathing.usPathDataSize));
-
-				sCheckGridNo = pSoldier->sGridNo;
-				sSmokeSpot = NOWHERE;
-
-				for (sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
-				{
-					sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc((UINT8)(pSoldier->pathing.usPathingData[sLoop])));
-
-					// find last dangerous spot or last spot seen by enemy if rushing
-					if (!TileIsOutOfBounds(sCheckGridNo) &&
-						PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) < TACTICAL_RANGE / 2 &&
-						PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) > TACTICAL_RANGE / 4 &&
-						!Water(sCheckGridNo, pSoldier->pathing.bLevel) &&
-						!InSmokeNearby(sCheckGridNo, pSoldier->pathing.bLevel) &&
-						!InSmoke(sCheckGridNo, pSoldier->pathing.bLevel, TRUE) &&
-						/*(pSoldier->RushAttackPrepare() ||
-						fSectorAttack ||
-						CorpseWarning(pSoldier, sCheckGridNo, pSoldier->pathing.bLevel) ||
-						InLightAtNight(sCheckGridNo, pSoldier->pathing.bLevel)) &&*/
-						!SightCoverAtSpot(pSoldier, sCheckGridNo, ANIM_STAND, FALSE))
-					{
-						CheckTossGrenadeAt(pSoldier, &BestThrow, sCheckGridNo, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
-						if (BestThrow.ubPossible)
-						{
-							sSmokeSpot = sCheckGridNo;
-						}
-					}
-				}
-
-				if (!TileIsOutOfBounds(sSmokeSpot))
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("found smoke spot %d ", sSmokeSpot));
-					CheckTossGrenadeAt(pSoldier, &BestThrow, sSmokeSpot, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
-				}
-
-				// found throw spot
-				if (BestThrow.ubPossible)
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
-
-					// if necessary, swap the usItem from holster into the hand position
-					if (BestThrow.bWeaponIn != HANDPOS)
-					{
-						DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
-						RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
-					}
-
-					// stand up before throwing if needed
-					if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
-						pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
-					{
-						pSoldier->aiData.usActionData = BestThrow.ubStance;
-						pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
-						pSoldier->aiData.usNextActionData = BestThrow.sTarget;
-						pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
-						pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-						return AI_ACTION_CHANGE_STANCE;
-					}
-
-					pSoldier->aiData.usActionData = BestThrow.sTarget;
-					pSoldier->bTargetLevel = BestThrow.bTargetLevel;
-					pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-
-					return(AI_ACTION_TOSS_PROJECTILE);
-				}
-			}
-			gubNPCAPBudget = 0;
-		}
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[Throw flashbang before entering room]"));
-		// use flashbang before entering room
-		if (gfTurnBasedAI &&
-			!pSoldier->bBlindedCounter &&
-			pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&
-			(pSoldier->bActionPoints == pSoldier->bInitialActionPoints || pSoldier->RushAttackPrepare()) &&
-			pSoldier->pathing.bLevel == 0 &&			
-			pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
-			!AIRoleSniper(pSoldier) &&
-			!AIRoleMachinegunner(pSoldier) &&
-			pSoldier->aiData.bOrders != STATIONARY &&
-			!pSoldier->bStealthMode &&
-			pSoldier->bTacticalOrder != TACTICAL_ORDER_RETREAT &&
-			FindThrowableGrenade(pSoldier, EXPLOSV_FLASHBANG) != NO_SLOT &&
-			!TileIsOutOfBounds(sClosestOpponent) &&
-			bOpponentLevel == pSoldier->pathing.bLevel &&
-			InARoom(sClosestOpponent) &&
-			CountFriendsInRoom(pSoldier, RoomNo(sClosestOpponent)) == 0 &&
-			CountFriendsBlack(pSoldier, sClosestOpponent) == 0 &&
-			(pSoldier->RushAttackActive() ||
-				pSoldier->aiData.bUnderFire ||
-				CountCorpsesInRoom(pSoldier, RoomNo(sClosestOpponent), pSoldier->pathing.bLevel) > 0 ||
-				Chance(TeamPercentKilled(pSoldier->bTeam)) ||
-				Chance(10 * SoldierDifficultyLevel(pSoldier)))
-			)
-		{
-			gubNPCAPBudget = 0;
-			gubNPCDistLimit = 0;
-
-			BestThrow.ubPossible = FALSE;
-
-			INT8 bGrenadeSlot = FindThrowableGrenade(pSoldier, EXPLOSV_FLASHBANG);
-			UINT16 usGrenade = pSoldier->inv[bGrenadeSlot].usItem;
-			UINT8 ubSafetyMargin = (UINT8)(1 + max(Explosive[Item[usGrenade].ubClassIndex].ubRadius, min(TACTICAL_RANGE / 4, Explosive[Item[usGrenade].ubClassIndex].ubFragRange / CELL_X_SIZE)));
-
-			// check path to closest disturbance
-			if (FindBestPath(pSoldier, sClosestOpponent, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, 0))
-			{
-				INT16 sLoop;
-
-				DebugAI(AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", sClosestOpponent, pSoldier->pathing.usPathDataSize));
-
-				sCheckGridNo = pSoldier->sGridNo;
-				sSmokeSpot = NOWHERE;
-
-				for (sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
-				{
-					sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc((UINT8)(pSoldier->pathing.usPathingData[sLoop])));
-
-					// find last dangerous spot or last spot seen by enemy if rushing
-					if (!TileIsOutOfBounds(sCheckGridNo) &&
-						PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) < TACTICAL_RANGE / 2 &&
-						PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) > TACTICAL_RANGE / 8 &&
-						!Water(sCheckGridNo, pSoldier->pathing.bLevel) &&
-						InARoom(sCheckGridNo) &&
-						SameRoom(sCheckGridNo, sClosestOpponent) &&
-						CountNearbyFriends(pSoldier, sCheckGridNo, ubSafetyMargin) == 0)
-					{
-						CheckTossGrenadeAt(pSoldier, &BestThrow, sCheckGridNo, pSoldier->pathing.bLevel, EXPLOSV_FLASHBANG);
-
-						if (BestThrow.ubPossible)
-						{
-							sSmokeSpot = sCheckGridNo;
-						}
-					}
-				}
-
-				if (!TileIsOutOfBounds(sSmokeSpot))
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("found smoke spot %d ", sSmokeSpot));
-					CheckTossGrenadeAt(pSoldier, &BestThrow, sSmokeSpot, pSoldier->pathing.bLevel, EXPLOSV_FLASHBANG);
-				}
-
-				// found throw spot
-				if (BestThrow.ubPossible)
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
-
-					// if necessary, swap the usItem from holster into the hand position
-					if (BestThrow.bWeaponIn != HANDPOS)
-					{
-						DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
-						RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
-					}
-
-					// stand up before throwing if needed
-					if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
-						pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
-					{
-						pSoldier->aiData.usActionData = BestThrow.ubStance;
-						pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
-						pSoldier->aiData.usNextActionData = BestThrow.sTarget;
-						pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
-						pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-						return AI_ACTION_CHANGE_STANCE;
-					}
-
-					pSoldier->aiData.usActionData = BestThrow.sTarget;
-					pSoldier->bTargetLevel = BestThrow.bTargetLevel;
-					pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-
-					return(AI_ACTION_TOSS_PROJECTILE);
-				}
-			}
-			gubNPCAPBudget = 0;
-		}
-		
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[Smoke to cover position]"));
-		// try to use smoke to cover position from attackers
-		if (gfTurnBasedAI &&
-			!pSoldier->bBlindedCounter &&
-			SoldierAI(pSoldier) &&
-			pSoldier->bTeam == ENEMY_TEAM &&
-			AllowComplexAI(pSoldier) &&
-			pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&
-			pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
-			pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
-			!AICheckSuccessfulAttack(pSoldier, TRUE) &&
-			!pSoldier->RushAttackAdvance() &&
-			CountThrowableGrenades(pSoldier, EXPLOSV_SMOKE) > 1 &&
-			(pSoldier->aiData.bUnderFire || 
-			pSoldier->aiData.bShock > 0 || 
-			fSectorAttack ||
-			CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) > 0) &&
-			(Chance(SoldierDifficultyLevel(pSoldier) * 10) ||
-				Chance(TeamPercentKilled(pSoldier->bTeam) / 2) ||
-				Chance(10 * CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE))))
-		{
-			UINT32 uiCoverStart = GetJA2Clock();
-			CheckTossCoverSmoke(pSoldier, &BestThrow);
-
-			UINT32 uiCoverEnd = GetJA2Clock();
-			//ScreenMsg(FONT_MCOLOR_LTGRAY, MSG_INTERFACE, L"[%d] smoke cover time %.2f", pSoldier->ubID, (uiCoverEnd - uiCoverStart) / 1000.0f);
-
-			if (BestThrow.ubPossible && Chance(BestThrow.iAttackValue))
-			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
-
-				// if necessary, swap the usItem from holster into the hand position
-				if (BestThrow.bWeaponIn != HANDPOS)
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
-					RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
-				}
-
-				// stand up before throwing if needed
-				if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
-					pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
-				{
-					pSoldier->aiData.usActionData = BestThrow.ubStance;
-					pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
-					pSoldier->aiData.usNextActionData = BestThrow.sTarget;
-					pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
-					pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-					return AI_ACTION_CHANGE_STANCE;
-				}
-				else
-				{
-					pSoldier->aiData.usActionData = BestThrow.sTarget;
-					pSoldier->bTargetLevel = BestThrow.bTargetLevel;
-					pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-				}
-
-				DebugAI(AI_MSG_INFO, pSoldier, String("throw smoke grenade to cover position at spot %d level %d", BestThrow.sTarget, BestThrow.bTargetLevel));
-
-				return(AI_ACTION_TOSS_PROJECTILE);
-			}
-		}
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[Grenade for special purpose]"));
-		// try to use regular grenade for special purpose
-		if (gfTurnBasedAI &&
-			!pSoldier->bBlindedCounter &&
-			SoldierAI(pSoldier) &&
-			pSoldier->bTeam == ENEMY_TEAM &&
-			!gfHiddenInterrupt &&
-			!gTacticalStatus.fInterruptOccurred &&
-			pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&
-			pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
-			pSoldier->aiData.bOrders != STATIONARY &&
-			pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
-			(pSoldier->RushAttackPrepare() || 
-			pSoldier->aiData.bOrders == SEEKENEMY && TileIsOutOfBounds(sClosestDisturbance) ||
-			Chance(20 * SoldierDifficultyLevel(pSoldier) + 10 * CountThrowableGrenades(pSoldier, EXPLOSV_NORMAL, 10))))
-		{
-			CheckTossGrenadeSpecial(pSoldier, &BestThrow);
-
-			if (BestThrow.ubPossible && (pSoldier->RushAttackPrepare() || Chance(BestThrow.iAttackValue)))
-			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
-
-				// if necessary, swap the usItem from holster into the hand position
-				if (BestThrow.bWeaponIn != HANDPOS)
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
-					RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
-				}
-
-				INT16 sTooCloseDistance = DAY_VISION_RANGE / 4;
-				if (PythSpacesAway(pSoldier->sGridNo, BestThrow.sTarget) < sTooCloseDistance ||
-					CountNearbyFriends(pSoldier, BestThrow.sTarget, sTooCloseDistance) > 0 ||
-					CountNearbyNeutrals(pSoldier, BestThrow.sTarget, sTooCloseDistance) > 0)
-				{
-					// too close to soldier or any friend, set grenade as delayed
-					if (Explosive[Item[pSoldier->inv[HANDPOS].usItem].ubClassIndex].ubType == EXPLOSV_NORMAL)
-					{
-						pSoldier->inv[HANDPOS][0]->data.sObjectFlag |= DELAYED_GRENADE_EXPLOSION;
-					}					
-				}
-
-				// stand up before throwing if needed
-				if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
-					pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
-				{
-					pSoldier->aiData.usActionData = BestThrow.ubStance;
-					pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
-					pSoldier->aiData.usNextActionData = BestThrow.sTarget;
-					pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
-					pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-					return AI_ACTION_CHANGE_STANCE;
-				}
-				else
-				{
-					pSoldier->aiData.usActionData = BestThrow.sTarget;
-					pSoldier->bTargetLevel = BestThrow.bTargetLevel;
-					pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-				}
-
-				DebugAI(AI_MSG_INFO, pSoldier, String("throw grenade at spot %d level %d", BestThrow.sTarget, BestThrow.bTargetLevel));
-
-				//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"[%d] throw grenade at %d", pSoldier->ubID, BestThrow.sTarget);
-				//BeginMultiPurposeLocator(BestThrow.sTarget, BestThrow.bTargetLevel, FALSE);
-
-				return(AI_ACTION_TOSS_PROJECTILE);
-			}
-		}
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[crouch if in building]"));
-		// sevenfm: before anything else, if we are lying prone in a building and the enemy is close so he can be seen, try to crouch first
-		if (gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_PRONE &&
-			!pSoldier->bBlindedCounter &&
-			IsValidStance(pSoldier, ANIM_CROUCH) &&
-			pSoldier->CheckInitialAP() &&
-			//pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
-			GetAPsToChangeStance(pSoldier, ANIM_CROUCH) <= pSoldier->bActionPoints &&
-			!TileIsOutOfBounds(sClosestOpponent) &&
-			PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) <= pSoldier->GetMaxDistanceVisible(sClosestOpponent) &&
-			//LOS_Virtual(pSoldier, sClosestOpponent, bOpponentLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS) &&
-			LOS_Location(pSoldier->sGridNo, pSoldier->pathing.bLevel, sClosestOpponent, bOpponentLevel, pSoldier->GetMaxDistanceVisible(sClosestOpponent)) &&
-			InARoom(pSoldier->sGridNo, NULL))
-		{
-			// maybe raise weapon after crouching
-			if (PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) < 2 * pSoldier->GetMaxDistanceVisible(sClosestOpponent))
-			{
-				// determine direction from this soldier to the closest opponent
-				ubOpponentDir = AIDirection(pSoldier->sGridNo, sClosestOpponent);
-
-				if (PickSoldierReadyAnimation(pSoldier, FALSE, FALSE) != INVALID_ANIMATION &&
-					AIGunInHandScoped(pSoldier) &&
-					!WeaponReady(pSoldier) &&
-					pSoldier->ubDirection == ubOpponentDir &&
-					GetAPsToReadyWeapon(pSoldier, PickSoldierReadyAnimation(pSoldier, FALSE, FALSE)) + GetAPsToChangeStance(pSoldier, ANIM_CROUCH) <= pSoldier->bActionPoints)
-				{
-					pSoldier->aiData.bNextAction = AI_ACTION_RAISE_GUN;
-					pSoldier->aiData.usNextActionData = 0;
-				}
-			}
-
-			pSoldier->aiData.usActionData = ANIM_CROUCH;
-			return(AI_ACTION_CHANGE_STANCE);
-		}
-
-		DebugAI(AI_MSG_TOPIC, pSoldier, String("[Turn to closest possibly seen]"));
-		// sevenfm: try to turn to closest possibly seen opponent
-		if (pSoldier->CheckInitialAP() &&
-			pSoldier->AnimEndHeight() >= ANIM_CROUCH &&
-			!pSoldier->bBlindedCounter &&
-			!(pSoldier->usSoldierFlagMask2 & SOLDIER_AI_TURN_UNSEEN) &&
-			pSoldier->bActionPoints >= GetAPsToLook(pSoldier) &&
-			!TileIsOutOfBounds(sClosestPossiblySeenOpponent))
-		{
-			ubOpponentDir = AIDirection(pSoldier->sGridNo, sClosestPossiblySeenOpponent);
-
-			// if soldier is not already facing in that direction,
-			// and the opponent is close enough that he could possibly be seen
-			if (pSoldier->ubDirection != ubOpponentDir &&
-				pSoldier->InternalIsValidStance(ubOpponentDir, gAnimControl[pSoldier->usAnimState].ubEndHeight))
-			{
-				// turn
-				pSoldier->aiData.usActionData = ubOpponentDir;
-				pSoldier->aiData.bNextAction = AI_ACTION_NONE;
-				pSoldier->aiData.usNextActionData = 0;
-
-				// don't turn to unseen again this turn
-				pSoldier->usSoldierFlagMask2 |= SOLDIER_AI_TURN_UNSEEN;
-
-				DebugAI(AI_MSG_INFO, pSoldier, String("turn to closest possibly seen opponent"));
-				return(AI_ACTION_CHANGE_FACING);
-			}
-		}
-
-		// if we can move at least 1 square's worth
-		// and have more APs than we want to reserve
-		DebugAI( AI_MSG_TOPIC, pSoldier, String("[Main Red decisions]"));
-
-		if (ubCanMove && pSoldier->bActionPoints > APBPConstants[MAX_AP_CARRIED])
-		{
-			// sevenfm: blinded soldier only interested in hiding
-			if (pSoldier->bBlindedCounter)
-			{
-				DebugAI( AI_MSG_INFO, pSoldier, String("blinded soldier is only interested in hiding"));
-				// only interested in hiding out...
-				bSeekPts = -99;
-				bHelpPts = -99;
-				bHidePts =  +1;
-				bWatchPts = -99;
-			}
-			else
-			{
-				DebugAI( AI_MSG_INFO, pSoldier, String("checking hide/seek/help/watch points"));
-				
-				// calculate initial points for watch based on highest watch loc
-				bWatchPts = GetHighestWatchedLocPoints(pSoldier->ubID);
-				if (bWatchPts <= 0)
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("no watch locations - disable watch"));
-					bWatchPts = -99;
-				}
-				if (TileIsOutOfBounds(sClosestFriend))
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("no reachable friend - disable help"));
-					bHelpPts = -99;
-				}
-				if (TileIsOutOfBounds(sClosestDisturbance))
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("no reachable disturbance - disable seek"));
-					bSeekPts = -99;
-				}
-				if (TileIsOutOfBounds(sClosestOpponent))
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("no opponents known - disable hide"));
-					bHidePts = -99;
-				}
-				if (pSoldier->SkipCoverCheck())
-				{
-					DebugAI( AI_MSG_INFO, pSoldier, String("skip cover check - disable hide, seek and help"));
-					bHidePts = -99;
-					bSeekPts = -99;
-					bHelpPts = -99;
-				}
-				if (pSoldier->usSkillCounter[SOLDIER_COUNTER_COVER])
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("soldier executed AI_ACTION_TAKE_COVER this turn - disable seek and help"));
-					bSeekPts = -99;
-					bHelpPts = -99;
-				}
-				// can help only at the start of the turn
-				if (!pSoldier->CheckInitialAP())
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("not at the start of the turn - disable help"));
-					bHelpPts = -99;
-				}
-				// disable seek/help if soldier is lying prone in safe place and saw enemy recently and can attack him
-				if (pSoldier->AnimEndHeight() == ANIM_PRONE &&
-					pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
-					fSafeSpot &&
-					!pSoldier->RushAttackAdvance() &&
-					!MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) &&
-					GuySawEnemy(pSoldier) &&
-					!TileIsOutOfBounds(sClosestDisturbance) &&
-					AIGunRange(pSoldier) >= PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) &&
-					CountFriendsBlack(pSoldier, sClosestDisturbance) == 0 &&
-					!AICheckSuccessfulAttack(pSoldier, TRUE))
-				{
-					bSeekPts = -99;
-					if (!AIRoleMedic(pSoldier))
-						bHelpPts = -99;
-					DebugAI(AI_MSG_INFO, pSoldier, String("lying prone - disable seek and help (except medics)"));
-				}
-				// disable seek/help not at the start of the turn
-				/*if (!pSoldier->RushAttackAdvance() &&
-					(pSoldier->bTilesMoved ||
-					GuySawEnemy(pSoldier, SEEN_THIS_TURN) ||
-					pSoldier->FiredThisTurn() || 
-					pSoldier->bInitialActionPoints - pSoldier->bActionPoints > APBPConstants[MAX_AP_CARRIED]))
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("not at the start of the turn - disable help and seek"));					
-					bSeekPts = -99;
-					bHelpPts = -99;
-				}*/
-				// no taking cover in deep water
-				if( DeepWater(pSoldier->sGridNo, pSoldier->pathing.bLevel) )
-				{
-					DebugAI( AI_MSG_INFO, pSoldier, String("deep water - disable hide"));
-					bHidePts = -99;
-				}
-				// sevenfm: stationary should not seek/help
-				if ( pSoldier->aiData.bOrders == STATIONARY )
-				{
-					bSeekPts = -99;
-					bHelpPts = -99;
-					DebugAI( AI_MSG_INFO, pSoldier, String("disable seek/help for stationary/snipers"));
-				}
-				// sevenfm: don't help if seen enemy recently or under fire
-				if( (GuySawEnemy(pSoldier) || pSoldier->aiData.bUnderFire) && !AIRoleMedic(pSoldier) )
-				{
-					DebugAI( AI_MSG_INFO, pSoldier, String("seen enemy recently or under fire - disable help"));
-					bHelpPts = -99;
-				}
-				// special AI roles don't help
-				if (AISpecialRole(pSoldier))
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("special AI role - disable help"));
-					bHelpPts = -99;
-				}
-				// rush attack
-				if( pSoldier->RushAttackActive() )
-				{
-					DebugAI( AI_MSG_INFO, pSoldier, String("rush attack active - disable help"));
-					bHelpPts = -99;
-				}
-
-				// don't search for cover in realtime
-				if (!gfTurnBasedAI && !(pSoldier->CheckInitialAP() && (GuySawEnemy(pSoldier) || GuyHeardEnemy(pSoldier, HEARD_2_TURNS_AGO)) && Random(3) == 0))
-				{					
-					DebugAI(AI_MSG_INFO, pSoldier, String("don't search for cover in realtime"));
-					bHidePts = -99;
-				}
-
-				PrepareMainRedAIWeights(pSoldier, bSeekPts, bHelpPts, bHidePts, bWatchPts);				
-				DebugAI( AI_MSG_INFO, pSoldier, String("Basic weights: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
-
-				// sevenfm: snipers and soldiers with scoped guns should decide watch more often
-				if( AIGunScoped(pSoldier) )
-				{
-					bWatchPts++;
-				}
-				if( AIRoleSniper(pSoldier) )
-				{
-					bWatchPts++;
-				}
-
-				// sevenfm: use watching more often when using focus skill and in safe spot
-				if (pSoldier->IsFocusing() && fSafeSpot)
-				{
-					bWatchPts++;
-				}
-
-				// sevenfm: disable seek/help when in building and seen enemy recently
-				// check that closest reachable enemy is not in the same building
-				// check that we can attack enemy with current gun
-				if( (GuySawEnemy(pSoldier) && RangeChangeDesire(pSoldier) < 4 || CountSeenEnemiesLastTurn(pSoldier) > 0 ) &&
-					InARoom(pSoldier->sGridNo, NULL) &&
-					!TileIsOutOfBounds(sClosestDisturbance) &&
-					!SameBuilding(pSoldier->sGridNo, sClosestDisturbance) &&
-					!pSoldier->RushAttackAdvance() &&
-					AICheckHasGun(pSoldier) &&
-					//!AICheckShortWeaponRange(pSoldier) &&
-					AIGunRange(pSoldier) * 3 / 2 >= PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) )
-				{					
-					bSeekPts = -99;
-					if(!AIRoleMedic(pSoldier))
-						bHelpPts = -99;
-					DebugAI( AI_MSG_INFO, pSoldier, String("disable seek/help when in a building and seen enemy recently"));
-					DebugAI( AI_MSG_INFO, pSoldier, String("Weights: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
-				}
-
-				BOOLEAN fAllowWatch = FALSE;
-				// sevenfm: sometimes allow watch even in dangerous place to make AI behavior more diverse and surprise player
-				if (Chance(10 * GetHighestWatchedLocPoints(pSoldier->ubID)))
-				{
-					fAllowWatch = TRUE;
-				}
-
-				// sevenfm: penalize watching if soldier is under fire or in dangerous place
-				if( pSoldier->CheckInitialAP() &&
-					(!fAnyCover && !fProneSightCover && pSoldier->pathing.bLevel == 0 && !fAllowWatch ||
-					pSoldier->aiData.bUnderFire && !fAllowWatch ||
-					InLightAtNight(pSoldier->sGridNo, pSoldier->pathing.bLevel) && !InARoom(pSoldier->sGridNo, NULL)) )
-				{
-					// prefer hiding when in dangerous place
-					if (bHidePts > -90)
-					{
-						bWatchPts = min(bWatchPts, bHidePts - 1);
-					}
-					DebugAI( AI_MSG_INFO, pSoldier, String("prefer hiding when in dangerous place"));
-					DebugAI( AI_MSG_INFO, pSoldier, String("Weights: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
-				}
-
-				// sevenfm: don't watch when overcrowded and not in a building
-				if (!InARoom(pSoldier->sGridNo, NULL) && !fAnyCover && !fAllowWatch)
-				{
-					bWatchPts -= CountNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 8);
-					DebugAI( AI_MSG_INFO, pSoldier, String("Overcrowded: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
-				}								
-
-				// penalty to watch decision weight from successful attack
-				if( AICheckSuccessfulAttack(pSoldier, TRUE) && !AIRoleSniper(pSoldier) )
-				{
-					bWatchPts -= 1;
-					DebugAI( AI_MSG_INFO, pSoldier, String("Successful attack: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
-				}
-
-				// sevenfm: watching modifiers depending on watched spot and enemy
-				bHighestWatchLoc = GetHighestVisibleWatchedLoc( pSoldier->ubID );
-				if (bHighestWatchLoc != -1)
-				{
-					INT32 sWatchSpot = gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc];
-					INT8 bWatchLevel = gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc];
-
-					if (!TileIsOutOfBounds(sWatchSpot))
-					{
-						if (pSoldier->aiData.bOrders != STATIONARY && !AIRoleSniper(pSoldier))
-						{
-							UINT8 ubFriendsBlackWatch = CountFriendsBlack(pSoldier, sWatchSpot);
-							if (!fAllowWatch)
-							{
-								bWatchPts -= ubFriendsBlackWatch;
-							}
-							
-							DebugAI(AI_MSG_INFO, pSoldier, String("Friends black at watched location %d", ubFriendsBlackWatch));
-							DebugAI(AI_MSG_INFO, pSoldier, String("Weight: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
-
-							// penalize watching at night if soldier has no NVG and watched location is not in light
-							if (NightLight() &&
-								!InLightAtNight(sWatchSpot, bWatchLevel) &&
-								!AICheckNVG(pSoldier) &&
-								!InARoom(pSoldier->sGridNo, NULL))
-							{
-								bWatchPts -= 1;
-								DebugAI(AI_MSG_INFO, pSoldier, String("penalize watching at night as soldier has no NVG and watched location is not in light"));
-								DebugAI(AI_MSG_INFO, pSoldier, String("Weight: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
-							}
-
-							// penalize watching if watched location is too far for weapon
-							if (AIGunRange(pSoldier) < PythSpacesAway(pSoldier->sGridNo, sWatchSpot))
-							{
-								bWatchPts -= (PythSpacesAway(pSoldier->sGridNo, sWatchSpot) - AIGunRange(pSoldier)) / 4;
-								DebugAI(AI_MSG_INFO, pSoldier, String("penalize watching because of short weapon range"));
-								DebugAI(AI_MSG_INFO, pSoldier, String("Weight: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
-							}
-
-							// penalize watching if enemy has high interrupt level and watching soldier has no prone sight cover
-							INT8 bMaxEnemyLevel = FindMaxEnemyInterruptLevel(pSoldier, sWatchSpot, bWatchLevel, TACTICAL_RANGE / 8);
-							INT8 bMyEffectiveLevel = AIEstimateInterruptLevel(pSoldier) + CountNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4);
-							if (bMaxEnemyLevel > bMyEffectiveLevel &&
-								!fAllowWatch &&
-								LOS_LocationStance(sWatchSpot, bWatchLevel, ANIM_STAND, pSoldier->sGridNo, pSoldier->pathing.bLevel, ANIM_PRONE, MAX_VISION_RANGE))
-							{
-								bWatchPts -= bMaxEnemyLevel - bMyEffectiveLevel;
-								DebugAI(AI_MSG_INFO, pSoldier, String("penalize watching - high enemy interrupt level and no prone cover from watched location"));
-								DebugAI(AI_MSG_INFO, pSoldier, String("Weight: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
-							}
-
-							// penalize watching if we outnumber enemy
-							if (AICheckWeOutnumber(pSoldier, sWatchSpot) && !fAllowWatch)
-							{
-								bWatchPts -= 1;
-								DebugAI(AI_MSG_INFO, pSoldier, String("We outnumber: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
-							}
-						}
-					}				
-
-					// sevenfm: prefer hiding if soldier cannot interrupt
-					if (pSoldier->CheckInitialAP() &&
-						!pSoldier->CanInterrupt())
-					{
-						if (bHidePts > -90)
-						{
-							bWatchPts = min(bWatchPts, bHidePts - 1);
-						}
-						DebugAI(AI_MSG_INFO, pSoldier, String("soldier cannot interrupt, prefer hiding instead of watching"));
-						DebugAI(AI_MSG_INFO, pSoldier, String("Weights: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
-					}
-				}
-
-				// penalize seek/help if target is too far
-				INT32 sFromSpot;
-				INT16 sCheckRange;
-				INT16 sSeekRange = SeekRange(pSoldier, &sFromSpot);
-
-				if( pSoldier->bTeam == ENEMY_TEAM &&
-					pSoldier->ubSoldierClass != SOLDIER_CLASS_ADMINISTRATOR &&
-					pSoldier->aiData.bOrders != SEEKENEMY &&
-					!pSoldier->RushAttackAdvance() &&
-					(AICheckTown() || AICheckUnderground()) &&
-					CountPublicKnownEnemies(pSoldier) < 10 - 2 * gGameOptions.ubDifficultyLevel &&
-					!TileIsOutOfBounds(sFromSpot) && 
-					sSeekRange > 0 )
-				{
-					// penalize seek
-					if(!TileIsOutOfBounds(sClosestDisturbance))
-					{
-						sCheckRange = PythSpacesAway(sFromSpot, sClosestDisturbance);
-						bSeekPts -= sCheckRange / sSeekRange;
-						DebugAI( AI_MSG_INFO, pSoldier, String("Penalize seek distance: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
-					}
-					// penalize help
-					if (!TileIsOutOfBounds(sClosestFriend))
-					{
-						sCheckRange = PythSpacesAway(sFromSpot, sClosestFriend);
-						bHelpPts -= sCheckRange / sSeekRange;
-						DebugAI( AI_MSG_INFO, pSoldier, String("Penalize help distance: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
-					}
-				}
-
-				if( pSoldier->RetreatActive() )
-				{
-					// no seeking when retreating
-					bSeekPts = -99;
-					// no helping when retreating
-					bHelpPts = -99;
-
-					if( bHidePts > -90 )
-					{
-						bWatchPts = min(bWatchPts, bHidePts - 1);
-					}
-				}
-
-				if( pSoldier->RushAttackAdvance() )
-				{
-					bSeekPts += 4;
-					bWatchPts -= 4;
-				}
-
-				// sevenfm: more active civilians
-				/*if(pSoldier->bTeam == CIV_TEAM && !pSoldier->aiData.bNeutral && pSoldier->ubCivilianGroup != NON_CIV_GROUP)
-				{
-					bSeekPts += 2;
-					bWatchPts -= 2;
-				}*/
-
-				// AI medics prefer help over seek
-				if (AIRoleMedic(pSoldier))
-				{
-					if (bHidePts > -90)
-						bSeekPts = min(bSeekPts, bHidePts - 1);
-				}
-			}
-
-			DebugAI( AI_MSG_INFO, pSoldier, String("Decision weights: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
-
-			// while one of the three main RED REACTIONS remains viable
-			while ((bSeekPts > -90) || (bHelpPts > -90) || (bHidePts > -90) )
-			{	
-				//////////////////////////////////////////////////////////////////////
-				// RED Seek
-				//////////////////////////////////////////////////////////////////////				
-
-				// if SEEKING is possible and at least as desirable as helping or hiding
-				if ( ((bSeekPts > -90) && (bSeekPts >= bHelpPts) && (bSeekPts >= bHidePts) && (bSeekPts >= bWatchPts )) )
-				{
-					DebugAI( AI_MSG_INFO, pSoldier, String("[seek]"));
-
-					// sevenfm: disable help if seek decided to prevent AI from going back and forth
-					bHelpPts = -99;
-
-					// if there is an opponent reachable					
-					// sevenfm: allow seeking in prone stance if we haven't seen enemy for several turns
-					// allow seeking if current spot is dangerous (no prone sight cover or under attack)
-					if (!TileIsOutOfBounds(sClosestDisturbance))
-					{
-						// sevenfm: before anything else, try to turn to closest disturbance
-						/*DebugAI( AI_MSG_TOPIC, pSoldier, String("[turn to closest threat before seeking]"));
-						if( !TileIsOutOfBounds(sClosestThreat) &&
-							GuySawEnemy(pSoldier) &&
-							pSoldier->AnimEndHeight() > ANIM_PRONE &&
-							!(pSoldier->usSoldierFlagMask2 & SOLDIER_AI_TURN_UNSEEN) &&
-							LOS_Virtual(pSoldier, sClosestThreat, bClosestThreatLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS) )
-						{
-							ubOpponentDir = AIDirection(pSoldier->sGridNo, sClosestThreat);
-
-							// if soldier is not already facing in that direction,
-							// and the opponent is close enough that he could possibly be seen
-							if( pSoldier->ubDirection != ubOpponentDir &&
-								pSoldier->InternalIsValidStance( ubOpponentDir, gAnimControl[ pSoldier->usAnimState ].ubEndHeight ) &&
-								pSoldier->bActionPoints >= GetAPsToLook(pSoldier)  )
-							{
-								// turn
-								pSoldier->aiData.usActionData = ubOpponentDir;
-								pSoldier->aiData.bNextAction = AI_ACTION_NONE;
-								pSoldier->aiData.usNextActionData = 0;
-
-								// don't turn to unseen again this turn
-								pSoldier->usSoldierFlagMask2 |= SOLDIER_AI_TURN_UNSEEN;
-
-								DebugAI( AI_MSG_INFO, pSoldier, String("turn to closest threat before seeking"));
-								return(AI_ACTION_CHANGE_FACING);
-							}
-						}*/
-
-						//////////////////////////////////////////////////////////////////////
-						// SEEK CLOSEST DISTURBANCE: GO DIRECTLY TOWARDS CLOSEST KNOWN OPPONENT
-						//////////////////////////////////////////////////////////////////////
-
-						INT16 bReserveSeekAP = 0;
-						UINT16 usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_SEEK_OPPONENT);
-						INT32 sTestMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestDisturbance, bReserveSeekAP, AI_ACTION_SEEK_OPPONENT, 0);
-
-						if(!TileIsOutOfBounds(sClosestDisturbance) && 
-							!TileIsOutOfBounds(sTestMoveSpot) &&
-							PythSpacesAway(sTestMoveSpot, sClosestDisturbance) <= DAY_VISION_RANGE &&
-							!SightCoverAtSpot(pSoldier, sTestMoveSpot, ANIM_STAND, FALSE) &&
-							!pSoldier->RushAttackAdvance() &&
-							!MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE))
-						{
-							if (usMovementMode == RUNNING || usMovementMode == WALKING)
-							{
-								bReserveSeekAP = APBPConstants[AP_CHANGE_FACING] + GetAPsCrouch(pSoldier, TRUE);
-								if (!SightCoverAtSpot(pSoldier, sTestMoveSpot, ANIM_CROUCH, FALSE))
-								{
-									bReserveSeekAP += GetAPsProne(pSoldier, TRUE);
-								}
-							}
-							else if (usMovementMode == SWATTING)
-							{
-								bReserveSeekAP = APBPConstants[AP_LOOK_CROUCHED] + GetAPsProne(pSoldier, TRUE);
-							}
-						}
-
-						DebugAI( AI_MSG_INFO, pSoldier, String("ReserveSeekAP %d", bReserveSeekAP));
-
-						// sevenfm: sClosestDisturbance is the climb point
-						// if we already there, then try to climb
-						if (pSoldier->sGridNo == sClosestDisturbance)
-						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("at seek spot already"));
-							if (fSeekClimb)
-							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("climb spot"));
-
-								// wait for next turn if turnbased (to climb with max APs)
-								if (gfTurnBasedAI &&
-									pSoldier->bActionPoints < pSoldier->bInitialActionPoints)
-								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("wait for next turn to climb with full AP"));
-
-									pSoldier->aiData.bNextAction = AI_ACTION_NONE;
-									pSoldier->aiData.usNextActionData = 0;
-									return AI_ACTION_END_TURN;
-								}
-
-								// climb
-								if (IsActionAffordable(pSoldier, AI_ACTION_CLIMB_ROOF))
-								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("climb"));
-
-									pSoldier->aiData.bNextAction = AI_ACTION_NONE;
-									pSoldier->aiData.usNextActionData = 0;
-									return AI_ACTION_CLIMB_ROOF;
-								}
-
-								// cannot climb at all
-								DebugAI(AI_MSG_INFO, pSoldier, String("cannot climb"));
-							}
-							else if(ubSeekType == SEEK_JUMP_WINDOW)
-							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("jump window spot"));
-
-								// wait for next turn if turnbased
-								if (gfTurnBasedAI &&
-									pSoldier->bActionPoints < pSoldier->bInitialActionPoints &&
-									!IsActionAffordable(pSoldier, AI_ACTION_JUMP_WINDOW))
-								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("wait for next turn to jump window with full AP"));
-
-									pSoldier->aiData.bNextAction = AI_ACTION_NONE;
-									pSoldier->aiData.usNextActionData = 0;
-									return AI_ACTION_END_TURN;
-								}
-
-								if (DecideJumpWindow(pSoldier, sClosestOpponent))
-									return pSoldier->aiData.bAction;
-
-								DebugAI(AI_MSG_INFO, pSoldier, String("cannot jump window"));
-							}
-							else if (ubSeekType == SEEK_PLANT_BOMB)
-							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("plant bomb spot"));
-
-								// wait for next turn if turnbased
-								if (gfTurnBasedAI &&
-									pSoldier->bActionPoints < pSoldier->bInitialActionPoints &&
-									!IsActionAffordable(pSoldier, AI_ACTION_PLANT_BOMB))
-								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("wait for next turn to plant bomb with full AP"));
-
-									pSoldier->aiData.bNextAction = AI_ACTION_NONE;
-									pSoldier->aiData.usNextActionData = 0;
-									return AI_ACTION_END_TURN;
-								}
-
-								if (DecideBlowUpObstacle(pSoldier, sClosestOpponent))
-									return pSoldier->aiData.bAction;
-							}
+							return(AI_ACTION_CHANGE_FACING);
 						}
 						else
 						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("try to move towards closest disturbance %d reserving %d AP", sClosestDisturbance, bReserveSeekAP));
+							return AI_ACTION_NONE;
+						}							
+					}*/
 
-							INT32 sAdvanceSpot = NOWHERE;
+					if (DecideBlowUpObstacleFlank(pSoldier))
+						return pSoldier->aiData.bAction;
 
-							// determine regular move spot
-							INT32 sMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestDisturbance, bReserveSeekAP, AI_ACTION_SEEK_OPPONENT, 0);
-							DebugAI(AI_MSG_INFO, pSoldier, String("move spot %d", sMoveSpot));
+					pSoldier->StopTacticalOrder();
+				}
+			}
+		}
+		else
+		{
+			if ( origDir < currDir )
+				origDir += 8;
 
-							DebugAI(AI_MSG_INFO, pSoldier, String("possibly find unlimited sight cover advance spot"));
-							// sevenfm: try to advance using sight cover
-							if( gfTurnBasedAI &&
-								AllowComplexAI(pSoldier) &&
-								!TileIsOutOfBounds(sMoveSpot) &&
-								TileIsOutOfBounds(sAdvanceSpot) &&
-								UseSightCoverAdvance(pSoldier) &&
-								!pSoldier->RushAttackAdvance() &&
-								(AICheckTown() || AICheckUnderground() || AICheckShortWeaponRange(pSoldier) || !AICheckHasGun(pSoldier) || CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) > 0) &&
-								!AICheckSuccessfulAttack(pSoldier, TRUE) &&
-								!TileIsOutOfBounds(sClosestOpponent) &&
-								//PythSpacesAway(sMoveSpot, sClosestOpponent) < AIMaxDistanceVisible(NULL, sMoveSpot, pSoldier->pathing.bLevel) &&
-								(PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE || 
-								(AISpecialRole(pSoldier) || TeamHighPercentKilled(pSoldier->bTeam) || pSoldier->aiData.bAIMorale < MORALE_CONFIDENT) && PythSpacesAway(sMoveSpot, sClosestOpponent) <= MAX_VISION_RANGE) &&
-								PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&								
-								(!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_STAND, FALSE) || InLightAtNight(sMoveSpot, pSoldier->pathing.bLevel) || CorpseWarning(pSoldier, sMoveSpot, pSoldier->pathing.bLevel)))
+			// stop flanking condition
+			if (origDir - currDir >= 2 && (origDir - currDir > 3 || pSoldier->aiData.bAttitude != CUNNINGSOLO || CountFriendsBetweenMeAndSpotFromSpot(pSoldier, pSoldier->sTacticalSpot) == 0))
+			{
+				// start end flank approach
+				pSoldier->StartTacticalOrder(TACTICAL_ORDER_FLANK_APPROACH, pSoldier->sTacticalSpot, pSoldier->bTacticalLevel, 0, 0, END_FLANKING_DURATION);
+			}
+			else
+			{
+				pSoldier->aiData.usActionData = FindFlankingSpot(pSoldier, pSoldier->sTacticalSpot, AI_ACTION_FLANK_RIGHT);
+
+				if (pSoldier->CheckInitialAP() &&
+					(TileIsOutOfBounds(pSoldier->aiData.usActionData) || Chance(SoldierDifficultyLevel(pSoldier) * 10)))
+				{
+					// check if we can cut fence here
+					if (DecideCuttingFenceFlank(pSoldier))
+						return pSoldier->aiData.bAction;						
+				}
+
+				if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) )
+				{
+					if (FindThrowableGrenade(pSoldier, EXPLOSV_SMOKE) != NO_SLOT)
+					{
+						// check path for dangerous spots, use smoke to cover movement
+						DebugAI(AI_MSG_INFO, pSoldier, String("check flanking path for dangerous spots"));
+
+						gubNPCAPBudget = 0;
+						gubNPCDistLimit = 0;
+
+						sDangerousSpot = NOWHERE;
+
+						if (FindBestPath(pSoldier, pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, 0))
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", pSoldier->aiData.usActionData, pSoldier->pathing.usPathDataSize));
+
+							sCheckGridNo = pSoldier->sGridNo;
+
+							// find farthest dangerous spot
+							for (INT16 sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
 							{
-								DebugAI( AI_MSG_INFO, pSoldier, String("find advance spot"));
-								sAdvanceSpot = FindAdvanceSpot(pSoldier, sClosestDisturbance, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_SIGHT_COVER, TRUE);
-								
-								if( !TileIsOutOfBounds(sAdvanceSpot) )
+								sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc((UINT8)(pSoldier->pathing.usPathingData[sLoop])));
+
+								if (sCheckGridNo != pSoldier->sGridNo &&
+									!TileIsOutOfBounds(sCheckGridNo) &&
+									PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) < TACTICAL_RANGE / 2 &&
+									!Water(sCheckGridNo, pSoldier->pathing.bLevel) &&
+									!InSmokeNearby(sCheckGridNo, pSoldier->pathing.bLevel) &&
+									!InSmoke(sCheckGridNo, pSoldier->pathing.bLevel, TRUE) &&
+									(CorpseWarning(pSoldier, sCheckGridNo, pSoldier->pathing.bLevel) || InLightAtNight(sCheckGridNo, pSoldier->pathing.bLevel)) &&
+									!SightCoverAtSpot(pSoldier, sCheckGridNo, ANIM_STAND, TRUE))
 								{
-									DebugAI( AI_MSG_INFO, pSoldier, String("found advance spot %d", sAdvanceSpot));
-								}
-								else if (pSoldier->bActionPoints < pSoldier->bInitialActionPoints && 
-										(!pSoldier->RushAttackAdvance() || pSoldier->bActionPoints < APBPConstants[AP_MINIMUM] / 2) &&
-										(pSoldier->aiData.bOrders != SEEKENEMY || pSoldier->aiData.bAIMorale < MORALE_FEARLESS) &&
-										!AICheckUnderAttack(pSoldier, pSoldier->sGridNo, FALSE) &&
-										PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE &&
-										SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE))
-								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("has sight cover at current spot, wait for next turn to check with full AP"));
-									return(AI_ACTION_END_TURN);
+									CheckTossGrenadeAt(pSoldier, &BestThrow, sCheckGridNo, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
+									if (BestThrow.ubPossible)
+									{
+										sDangerousSpot = sCheckGridNo;
+									}
 								}
 							}
+						}
+						gubNPCAPBudget = 0;
 
-							// sevenfm: try to find advance spot with prone sight cover
-							/*if (gfTurnBasedAI &&
-								!TileIsOutOfBounds(sMoveSpot) &&
-								TileIsOutOfBounds(sAdvanceSpot) &&
-								UseSightCoverAdvance(pSoldier) &&
-								!AICheckSuccessfulAttack(pSoldier, TRUE) &&
-								!TileIsOutOfBounds(sClosestOpponent) &&
-								(PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE || 
-								(AICheckSpecialRole(pSoldier) || TeamHighPercentKilled(pSoldier->bTeam) || pSoldier->aiData.bAIMorale < MORALE_CONFIDENT) && PythSpacesAway(sMoveSpot, sClosestOpponent) <= MAX_VISION_RANGE) &&
-								PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
-								!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_PRONE, FALSE))
+						// try to use smoke to cover movement
+						DebugAI(AI_MSG_TOPIC, pSoldier, String("[try to use smoke to cover flank movement]"));
+
+						if (!TileIsOutOfBounds(sDangerousSpot) &&								
+							(Chance(SoldierDifficultyLevel(pSoldier) * 10) || Chance(TeamPercentKilled(pSoldier->bTeam))))
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("check if soldier can cover movement path with smoke"));
+
+							CheckTossGrenadeAt(pSoldier, &BestThrow, sDangerousSpot, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
+
+							if (BestThrow.ubPossible)
 							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("find prone advance spot"));
-								sAdvanceSpot = FindAdvanceSpot(pSoldier, sClosestDisturbance, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_PRONE_COVER, FALSE);
+								DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
 
-								if (!TileIsOutOfBounds(sAdvanceSpot))
+								// if necessary, swap the usItem from holster into the hand position
+								if (BestThrow.bWeaponIn != HANDPOS)
 								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("found prone advance spot %d", sAdvanceSpot));
+									DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
+									RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
 								}
-							}*/
 
-							DebugAI(AI_MSG_INFO, pSoldier, String("possibly find any cover advance spot"));
-							// sevenfm: try to find advance spot with any cover
-							if( gfTurnBasedAI &&
-								!TileIsOutOfBounds(sMoveSpot) &&
-								!TileIsOutOfBounds(sClosestOpponent) &&
-								TileIsOutOfBounds(sAdvanceSpot) &&
-								UseSightCoverAdvance(pSoldier) &&		
-								//PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) < DAY_VISION_RANGE * 2 &&
-								(PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE || 
-								(AISpecialRole(pSoldier) || TeamHighPercentKilled(pSoldier->bTeam) || pSoldier->aiData.bAIMorale < MORALE_CONFIDENT) && PythSpacesAway(sMoveSpot, sClosestOpponent) <= MAX_VISION_RANGE) &&
-								PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
-								(!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_PRONE, FALSE) || InLightAtNight(sMoveSpot, pSoldier->pathing.bLevel) || CorpseWarning(pSoldier, sMoveSpot, pSoldier->pathing.bLevel)) &&
-								!AnyCoverAtSpot(pSoldier, sMoveSpot) )
+								// stand up before throwing if needed
+								if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
+									pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
+								{
+									pSoldier->aiData.usActionData = BestThrow.ubStance;
+									pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
+									pSoldier->aiData.usNextActionData = BestThrow.sTarget;
+									pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
+									pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+									return AI_ACTION_CHANGE_STANCE;
+								}
+
+								pSoldier->aiData.usActionData = BestThrow.sTarget;
+								pSoldier->bTargetLevel = BestThrow.bTargetLevel;
+								pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+
+								return(AI_ACTION_TOSS_PROJECTILE);
+							}
+						}
+					}						
+
+					return AI_ACTION_FLANK_RIGHT ;
+				}
+				else
+				{
+					// wait for next turn if turnbased
+					if (gfTurnBasedAI &&
+						pSoldier->bActionPoints < pSoldier->bInitialActionPoints)
+					{
+						DebugAI(AI_MSG_INFO, pSoldier, String("cannot flank, wait for the next turn"));
+						return(AI_ACTION_END_TURN);
+					}
+
+					// check if we can climb here
+					if (CanClimbFlank(pSoldier))
+					{
+						// climb
+						if (IsActionAffordable(pSoldier, AI_ACTION_CLIMB_ROOF))
+						{
+							return( AI_ACTION_CLIMB_ROOF );
+						}
+					}						
+
+					// check if we can blow up fence with a grenade
+					if (WeAttack(pSoldier->bTeam) ||
+						pSoldier->aiData.bOrders == SEEKENEMY && Chance(20 * CountThrowableGrenades(pSoldier, EXPLOSV_NORMAL, 10)))
+					{
+						CheckTossFlankFence(pSoldier, &BestThrow);
+
+						if (BestThrow.ubPossible)
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
+
+							// if necessary, swap the usItem from holster into the hand position
+							if (BestThrow.bWeaponIn != HANDPOS)
 							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("find any cover advance spot to %d", sClosestDisturbance));
-								sAdvanceSpot = FindAdvanceSpot(pSoldier, sClosestDisturbance, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_ANY_COVER, FALSE);
-								DebugAI(AI_MSG_INFO, pSoldier, String("advance spot %d", sAdvanceSpot));
-
-								if( !TileIsOutOfBounds(sAdvanceSpot) )
-								{
-									DebugAI( AI_MSG_INFO, pSoldier, String("found any cover advance spot %d", sAdvanceSpot));
-								}
-								else if (pSoldier->bActionPoints < pSoldier->bInitialActionPoints &&
-									(!pSoldier->RushAttackAdvance() || pSoldier->bActionPoints < APBPConstants[AP_MINIMUM] / 2) &&
-									(pSoldier->aiData.bOrders != SEEKENEMY || pSoldier->aiData.bAIMorale < MORALE_FEARLESS) &&
-									!AICheckUnderAttack(pSoldier, pSoldier->sGridNo, FALSE) &&
-									PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE &&
-									AnyCoverAtSpot(pSoldier, pSoldier->sGridNo))
-								{
-									// if not already crouched, crouch down first
-									if (pSoldier->AnimEndHeight() > ANIM_CROUCH &&
-										IsValidStance(pSoldier, ANIM_CROUCH) &&
-										GetAPsToChangeStance(pSoldier, ANIM_CROUCH) <= pSoldier->bActionPoints &&
-										!SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE))
-									{
-										pSoldier->aiData.usActionData = ANIM_CROUCH;
-										pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
-										pSoldier->aiData.usNextActionData = 0;
-										return AI_ACTION_CHANGE_STANCE;
-									}
-
-									// if not prone, go prone first
-									if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) &&										
-										pSoldier->AnimEndHeight() > ANIM_PRONE &&
-										IsValidStance(pSoldier, ANIM_PRONE) &&
-										GetAPsToChangeStance(pSoldier, ANIM_PRONE) <= pSoldier->bActionPoints &&
-										!SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE))
-									{
-										pSoldier->aiData.usActionData = ANIM_PRONE;
-										pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
-										pSoldier->aiData.usNextActionData = 0;
-										return AI_ACTION_CHANGE_STANCE;
-									}
-
-									DebugAI(AI_MSG_INFO, pSoldier, String("has any cover at current spot, wait for next turn to check with full AP"));
-									return(AI_ACTION_END_TURN);
-								}
+								DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
+								RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
 							}
 
-							DebugAI(AI_MSG_INFO, pSoldier, String("possibly find sight cover advance spot"));
-							// try to find spot with sight cover - useful at night or when advancing using smoke
-							if (gfTurnBasedAI &&
-								AllowComplexAI(pSoldier) &&
-								!TileIsOutOfBounds(sMoveSpot) &&
-								TileIsOutOfBounds(sAdvanceSpot) &&
-								UseSightCoverAdvance(pSoldier) &&
-								!pSoldier->RushAttackAdvance() &&
-								!AICheckSuccessfulAttack(pSoldier, TRUE) &&
-								!TileIsOutOfBounds(sClosestOpponent) &&
-								(PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE || 
-								(AISpecialRole(pSoldier) || TeamHighPercentKilled(pSoldier->bTeam) || pSoldier->aiData.bAIMorale < MORALE_CONFIDENT) && PythSpacesAway(sMoveSpot, sClosestOpponent) <= MAX_VISION_RANGE) &&
-								PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
-								pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
-								//(NightLight() || FindClosestVisibleSmoke(pSoldier, sSmokeSpot, bSmokeLevel, FALSE)) &&
-								FindClosestVisibleSmoke(pSoldier, sSmokeSpot, bSmokeLevel, FALSE) &&
-								!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_STAND, FALSE))
+							// set grenade as delayed
+							pSoldier->inv[HANDPOS][0]->data.sObjectFlag |= DELAYED_GRENADE_EXPLOSION;
+
+							// stand up before throwing if needed
+							if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
+								pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
 							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("find sight advance spot"));
-								sAdvanceSpot = FindAdvanceSpot(pSoldier, sClosestDisturbance, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_SIGHT_COVER, FALSE, SPOT_FLAG_SMOKE);
-
-								if (!TileIsOutOfBounds(sAdvanceSpot))
-								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("found sight advance spot %d", sAdvanceSpot));
-								}
-								else if (pSoldier->bActionPoints < pSoldier->bInitialActionPoints &&
-									(!pSoldier->RushAttackAdvance() || pSoldier->bActionPoints < APBPConstants[AP_MINIMUM] / 2) &&
-									(pSoldier->aiData.bOrders != SEEKENEMY || pSoldier->aiData.bAIMorale < MORALE_FEARLESS) &&
-									!AICheckUnderAttack(pSoldier, pSoldier->sGridNo, FALSE) &&
-									PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE &&
-									SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE) && 
-									(InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, FALSE) || AnyCoverAtSpot(pSoldier, pSoldier->sGridNo)))
-								{
-									// if not already crouched, crouch down first
-									if (pSoldier->AnimEndHeight() > ANIM_CROUCH &&
-										IsValidStance(pSoldier, ANIM_CROUCH) &&
-										GetAPsToChangeStance(pSoldier, ANIM_CROUCH) <= pSoldier->bActionPoints &&
-										!SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE))
-									{
-										pSoldier->aiData.usActionData = ANIM_CROUCH;
-										pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
-										pSoldier->aiData.usNextActionData = 0;
-										return AI_ACTION_CHANGE_STANCE;
-									}
-
-									DebugAI(AI_MSG_INFO, pSoldier, String("has sight cover at current spot, wait for next turn to check with full AP"));
-									return(AI_ACTION_END_TURN);
-								}
-							}
-
-							// update path							
-							if( !TileIsOutOfBounds(sAdvanceSpot) )
-							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("find path to advance spot %d", sAdvanceSpot));
-								pSoldier->aiData.usActionData = InternalGoAsFarAsPossibleTowards(pSoldier, sAdvanceSpot, 0, AI_ACTION_SEEK_OPPONENT, 0);
-								DebugAI(AI_MSG_INFO, pSoldier, String("check path to advance spot %d path spot %d", sAdvanceSpot, pSoldier->aiData.usActionData));
+								pSoldier->aiData.usActionData = BestThrow.ubStance;
+								pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
+								pSoldier->aiData.usNextActionData = BestThrow.sTarget;
+								pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
+								pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+								return AI_ACTION_CHANGE_STANCE;
 							}
 							else
 							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("find path to disturbance %d", sClosestDisturbance));
-								// failed to find any advance spot, use regular movement code								
-								pSoldier->aiData.usActionData = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestDisturbance, bReserveSeekAP, AI_ACTION_SEEK_OPPONENT, 0);
-								DebugAI(AI_MSG_INFO, pSoldier, String("check path to disturbance spot %d reserving %d AP, path spot %d", sClosestDisturbance, bReserveSeekAP, pSoldier->aiData.usActionData));
+								pSoldier->aiData.usActionData = BestThrow.sTarget;
+								pSoldier->bTargetLevel = BestThrow.bTargetLevel;
+								pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
 							}
 
-							// if it's possible						
-							if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
-							{
-								BOOLEAN fAbortSeek = FALSE;
-								BOOLEAN fOvercrowded = FALSE;
-								sDangerousSpot = NOWHERE;
-								sLastSafeSpot = NOWHERE;
+							DebugAI(AI_MSG_INFO, pSoldier, String("throw grenade at spot %d level %d", BestThrow.sTarget, BestThrow.bTargetLevel));
 
-								DebugAI( AI_MSG_INFO, pSoldier, String("found seek spot %d", pSoldier->aiData.usActionData));
+							//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"[%d] flank: throw grenade at fence %d", pSoldier->ubID, BestThrow.sTarget);
+							//BeginMultiPurposeLocator(BestThrow.sTarget, BestThrow.bTargetLevel, FALSE);
 
-								fAbortSeek = AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_SEEK_OPPONENT, sClosestDisturbance, bClosestDisturbanceLevel, sDangerousSpot);
-
-								// sevenfm: need to check path for fresh corpses
-								if(!fAbortSeek)
-								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("check path for dangerous spots"));
-									fAbortSeek = AbortPath(pSoldier, AI_ACTION_SEEK_OPPONENT, sClosestDisturbance, bClosestDisturbanceLevel, sDangerousSpot, sLastSafeSpot);
-									if(fAbortSeek && sLastSafeSpot != NOWHERE)
-									{
-										fAbortSeek = FALSE;
-										pSoldier->aiData.usActionData = sLastSafeSpot;
-									}
-								}
-
-								if( CountNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4) > 2 )
-								{
-									DebugAI( AI_MSG_INFO, pSoldier, String("current location is overcrowded"));
-									fOvercrowded = TRUE;
-								}
-
-								BOOLEAN fNoStartFlanking = FALSE;								
-
-								if (pSoldier->bTeam == ENEMY_TEAM &&
-									fSectorAttack && 
-									ubSectorLeader != NOBODY &&
-									(ubSectorLeader % 3) == 1)
-								{
-									fNoStartFlanking = TRUE;
-								}
-
-								DebugAI( AI_MSG_TOPIC, pSoldier, String("[Possibly start RED flanking]"));
-
-								// sevenfm: possibly start RED flanking
-								if (pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE &&
-									!(pSoldier->usSoldierFlagMask2 & SOLDIER_DISABLE_FLANKING) &&
-									!AICheckUnderground() &&
-									!fNoStartFlanking &&
-									pSoldier->bTeam == ENEMY_TEAM &&
-									( pSoldier->aiData.bAttitude == CUNNINGAID || pSoldier->aiData.bAttitude == CUNNINGSOLO ||
-									( pSoldier->aiData.bAttitude == BRAVESOLO || pSoldier->aiData.bAttitude == BRAVEAID ) && (fOvercrowded || pSoldier->RetreatActive()) ) &&									
-									pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&
-									pSoldier->CheckInitialAP() &&
-									!pSoldier->RushAttackActive() &&
-									pSoldier->ubSoldierClass != SOLDIER_CLASS_ADMINISTRATOR &&
-									!AIRoleCommander(pSoldier) &&
-									!AIRoleSniper(pSoldier) &&
-									!AIRoleMachinegunner(pSoldier) &&
-									!AIRoleMortarOperator(pSoldier) &&
-									(gAnimControl[ pSoldier->usAnimState ].ubHeight != ANIM_PRONE || fOvercrowded || pSoldier->RetreatActive()) &&
-									!pSoldier->aiData.bUnderFire &&
-									pSoldier->pathing.bLevel == 0 &&
-									( pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->aiData.bOrders == FARPATROL ||	pSoldier->aiData.bOrders == CLOSEPATROL && NightTime() ) &&
-									(!GuySawEnemy( pSoldier ) || fOvercrowded || pSoldier->RetreatActive() || fAbortSeek) &&
-									!Water(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
-									(fAbortSeek || CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) < CountNearbyFriends(pSoldier, sClosestDisturbance, MAX_FLANK_DIST) / 2) &&
-									PythSpacesAway ( pSoldier->sGridNo, sClosestDisturbance ) > MIN_FLANK_DIST &&
-									(PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < MAX_FLANK_DIST || fAbortSeek && pSoldier->aiData.bAttitude == CUNNINGSOLO) &&
-									(fAbortSeek || CountFriendsBetweenMeAndSpotFromSpot(pSoldier, sClosestDisturbance) > 0 || NightTime() || fOvercrowded))
-								{
-									UINT8 ubFriends, ubFriendsLeft, ubFriendsRight;
-									UINT8 ubDirection = AIDirection(sClosestDisturbance, pSoldier->sGridNo);
-
-									ubFriends = CountFriendsInDirectionFromSpot(pSoldier, sClosestDisturbance, ubDirection, VISION_RANGE * 2);
-									ubFriendsLeft = CountFriendsInDirectionFromSpot(pSoldier, sClosestDisturbance, gOneCDirection[ubDirection], VISION_RANGE * 2) +
-													CountFriendsInDirectionFromSpot(pSoldier, sClosestDisturbance, gTwoCDirection[ubDirection], VISION_RANGE * 2);
-									ubFriendsRight = CountFriendsInDirectionFromSpot(pSoldier, sClosestDisturbance, gOneCCDirection[ubDirection], VISION_RANGE * 2) +
-													CountFriendsInDirectionFromSpot(pSoldier, sClosestDisturbance, gTwoCCDirection[ubDirection], VISION_RANGE * 2);
-
-									BOOLEAN fLeftFlankPossible = FALSE;
-									BOOLEAN fRightFlankPossible = FALSE;
-
-									if (ubFriendsLeft < ubFriends)
-									{
-										DebugAI(AI_MSG_INFO, pSoldier, String("left flanking possible"));
-										fLeftFlankPossible = TRUE;
-									}
-
-									if (ubFriendsRight < ubFriends)
-									{
-										DebugAI(AI_MSG_INFO, pSoldier, String("right flanking possible"));
-										fRightFlankPossible = TRUE;
-									}
-
-									INT32 sFlankingSpot = NOWHERE;									
-									INT8 bAction = AI_ACTION_NONE;
-
-									// decide flanking direction
-									if (fLeftFlankPossible && !fRightFlankPossible)
-									{
-										bAction = AI_ACTION_FLANK_LEFT;
-									}
-									else if (fRightFlankPossible && !fLeftFlankPossible)
-									{
-										bAction = AI_ACTION_FLANK_RIGHT;
-									}
-									else if (fLeftFlankPossible && fRightFlankPossible)
-									{
-										if (Random(6) < 3)
-											bAction = AI_ACTION_FLANK_LEFT;
-										else
-											bAction = AI_ACTION_FLANK_RIGHT;
-									}
-									
-									if(bAction != AI_ACTION_NONE)
-									{
-										DebugAI(AI_MSG_INFO, pSoldier, String("search flanking spot for %s [%d]", szAction[bAction], bAction));
-
-										sFlankingSpot = FindFlankingSpot(pSoldier, sClosestDisturbance, bAction);
-
-										// if found good flank spot, start flanking
-										if (!TileIsOutOfBounds(sFlankingSpot))
-										{
-											DebugAI(AI_MSG_INFO, pSoldier, String("found flanking spot %d", sFlankingSpot));
-
-											INT8 bTacticalOrder;
-											if (bAction == AI_ACTION_FLANK_LEFT)
-												bTacticalOrder = TACTICAL_ORDER_FLANK_LEFT;
-											else
-												bTacticalOrder = TACTICAL_ORDER_FLANK_RIGHT;
-
-											pSoldier->aiData.usActionData = sFlankingSpot;
-
-											// start flanking order
-											pSoldier->StartTacticalOrder(bTacticalOrder, sClosestDisturbance, bClosestDisturbanceLevel, AIDirection(pSoldier->sGridNo, sClosestDisturbance), 0, FLANKING_DURATION);
-
-											// prevent this soldier from flanking in the future
-											pSoldier->usSoldierFlagMask2 |= SOLDIER_DISABLE_FLANKING;
-
-											// sevenfm: change orders when starting to flank
-											if (pSoldier->aiData.bOrders == CLOSEPATROL)
-											{
-												DebugAI(AI_MSG_INFO, pSoldier, String("change CLOSEPATROL to FARPATROL"));
-												pSoldier->aiData.bOrders = FARPATROL;
-											}
-
-											DebugAI(AI_MSG_INFO, pSoldier, String("start %s flanking", pSoldier->bTacticalOrder == TACTICAL_ORDER_FLANK_LEFT ? "left" : "right"));
-
-											//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"[%d] starts %s flanking around %d friends flank %d", pSoldier->ubID, pSoldier->bTacticalOrder == TACTICAL_ORDER_FLANK_LEFT ? L"left" : L"right", sClosestDisturbance, CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance));
-											//BeginMultiPurposeLocator(sClosestDisturbance, pSoldier->pathing.bLevel, FALSE);
-
-											return(bAction);
-										}
-										else
-										{
-											DebugAI(AI_MSG_INFO, pSoldier, String("cannot find flanking spot"));
-										}
-									}
-									else
-									{
-										DebugAI(AI_MSG_INFO, pSoldier, String("no valid flanking direction"));
-									}
-								}							
-
-								// if it's possible
-								if( !fAbortSeek )
-								{
-									DebugAI( AI_MSG_INFO, pSoldier, String("seek move is possible"));
-
-									if (fSeekClimb)
-									{
-										DebugAI( AI_MSG_INFO, pSoldier, String("move to climb spot"));
-										return( AI_ACTION_SEEK_OPPONENT );
-										//return AI_ACTION_MOVE_TO_CLIMB;
-									}
-									else
-									{
-										DebugAI( AI_MSG_INFO, pSoldier, String("move to disturbance"));
-
-										BOOLEAN fSkipCautiousMove = FALSE;
-										BOOLEAN fSlowMovement = FALSE;
-										BOOLEAN fApproachWatchedLocation = FALSE;
-
-										// reserve APs for a possible crouch plus a shot
-										INT8 bReserveAP = (INT8)(MinAPsToAttack(pSoldier, sClosestDisturbance, ADDTURNCOST, 0, TRUE) + GetAPsCrouch(pSoldier, TRUE));										
-
-										// slow movement forces soldier to use walking mode instead of running when approaching enemy
-										if (!pSoldier->RushAttackAdvance() &&
-											!(pSoldier->aiData.bUnderFire && !GuySawEnemy(pSoldier)) &&
-											CountFriendsBlack(pSoldier, sClosestDisturbance) == 0)
-										{
-											DebugAI(AI_MSG_INFO, pSoldier, String("use slow movement"));
-											fSlowMovement = TRUE;
-										}
-
-										// determine cautious move spot
-										INT32 sCautiousMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, pSoldier->aiData.usActionData, bReserveAP, AI_ACTION_SEEK_OPPONENT, fSlowMovement ? FLAG_CAUTIOUS : 0);
-										DebugAI(AI_MSG_INFO, pSoldier, String("found cautious move spot %d reserving %d AP moving to %d slow movement %d", sCautiousMoveSpot, bReserveAP, pSoldier->aiData.usActionData, fSlowMovement));										
-
-										// standard check for cautious move, only allow in safe place when not rushing and not advancing to cover spot
-										if (TileIsOutOfBounds(sCautiousMoveSpot) ||
-											sCautiousMoveSpot == pSoldier->aiData.usActionData ||
-											PythSpacesAway(sCautiousMoveSpot, sClosestDisturbance) >= PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) ||
-											pSoldier->RushAttackAdvance() ||
-											!TileIsOutOfBounds(sAdvanceSpot) ||
-											InLightAtNight(sCautiousMoveSpot, pSoldier->pathing.bLevel) ||
-											CountFriendsBlack(pSoldier, sClosestDisturbance) > 0 ||
-											pSoldier->aiData.bUnderFire && !GuySawEnemy(pSoldier) ||
-											FindBombNearby(pSoldier, sCautiousMoveSpot, BOMB_DETECTION_RANGE))
-											//CorpseWarning(pSoldier, sCautiousMoveSpot, pSoldier->pathing.bLevel) ||
-											//SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE) &&
-											//!SightCoverAtSpot(pSoldier, sCautiousMoveSpot, ANIM_STAND, FALSE) &&
-											//EnemyCanAttackSpot(pSoldier, sCautiousMoveSpot, pSoldier->pathing.bLevel)))
-										{
-											DebugAI(AI_MSG_INFO, pSoldier, String("moving to advance spot or new spot is dangerous - skip cautious move"));
-											fSkipCautiousMove = TRUE;
-										}
-
-										if (!TileIsOutOfBounds(sCautiousMoveSpot) &&
-											!fSkipCautiousMove &&
-											pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
-											!pSoldier->aiData.bUnderFire &&
-											!CorpseWarning(pSoldier, sCautiousMoveSpot, pSoldier->pathing.bLevel))
-										{
-											// check if we are approaching visible watched location
-											INT8 bHighestWatchLoc = GetHighestVisibleWatchedLoc(pSoldier->ubID);
-											INT32 sVisibleWatchSpot = NOWHERE;
-											INT8 bVisibleWatchLevel = 0;
-											INT8 bVisibleWatchPts = 0;
-
-											if (bHighestWatchLoc >= 0)
-											{
-												sVisibleWatchSpot = gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc];
-												bVisibleWatchLevel = gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc];
-												bVisibleWatchPts = gubWatchedLocPoints[pSoldier->ubID][bHighestWatchLoc];
-
-												// check if we are approaching visible watched spot
-												if (Chance(bVisibleWatchPts * 10) &&
-													PythSpacesAway(pSoldier->sGridNo, sVisibleWatchSpot) < AIGunRange(pSoldier) &&
-													PythSpacesAway(sCautiousMoveSpot, sVisibleWatchSpot) < PythSpacesAway(pSoldier->sGridNo, sVisibleWatchSpot))
-												{
-													DebugAI(AI_MSG_INFO, pSoldier, String("moving closer to visible watched location"));
-													fApproachWatchedLocation = TRUE;
-												}
-											}
-										}
-
-										// let's be a bit cautious about going right up to a location without enough APs to shoot
-										if (!fSkipCautiousMove &&
-											!TileIsOutOfBounds(sCautiousMoveSpot) &&
-											(// moving very close to enemy, reserve AP for attack
-											PythSpacesAway(pSoldier->aiData.usActionData, sClosestDisturbance) < 5 ||
-											// approaching watched location, reserve AP to ambush enemy
-											fApproachWatchedLocation ||
-											// approaching enemy with raised weapon
-											pSoldier->AnimEndHeight() == ANIM_STAND &&
-											WeaponReady(pSoldier) &&
-											!pSoldier->aiData.bUnderFire &&
-											PythSpacesAway(pSoldier->aiData.usActionData, sClosestDisturbance) < AIGunRange(pSoldier) &&
-											PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < TACTICAL_RANGE ||
-											// moving out of sight cover close to currently unseen enemy
-											SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE) &&
-											!SightCoverAtSpot(pSoldier, pSoldier->aiData.usActionData, ANIM_STAND, FALSE) &&
-											PythSpacesAway(pSoldier->aiData.usActionData, sClosestDisturbance) < TACTICAL_RANGE / 2) &&
-											CountFriendsBlack(pSoldier, sClosestDisturbance) == 0)
-										{
-											DebugAI(AI_MSG_INFO, pSoldier, String("cautious move to %d", sCautiousMoveSpot));
-											DebugAI(AI_MSG_INFO, pSoldier, String("reserve %d AP for shot", bReserveAP));
-
-											ubOpponentDir = AIDirection(pSoldier->sGridNo, sClosestDisturbance);
-
-											// raise gun first
-											if( PickSoldierReadyAnimation( pSoldier, FALSE, FALSE ) != INVALID_ANIMATION &&
-												//pSoldier->ubDirection == ubOpponentDir &&												
-												(!gfTurnBasedAI || pSoldier->bActionPoints == pSoldier->bInitialActionPoints) &&
-												pSoldier->AnimEndHeight() == ANIM_STAND &&
-												pSoldier->aiData.bLastAction != AI_ACTION_RAISE_GUN &&
-												fSlowMovement &&
-												!WeaponReady(pSoldier) &&
-												(pSoldier->bBreath > OKBREATH * 2 || GetBPCostPer10APsForGunHolding(pSoldier, TRUE) < 30))
-											{
-												if( GetAPsToReadyWeapon( pSoldier, PickSoldierReadyAnimation( pSoldier, FALSE, FALSE ) ) <= pSoldier->bActionPoints )
-												{
-													DebugAI(AI_MSG_INFO, pSoldier, String("raise gun and move cautious to %d", sCautiousMoveSpot));
-
-													pSoldier->aiData.bNextAction = AI_ACTION_SEEK_OPPONENT;
-													pSoldier->aiData.usNextActionData = sCautiousMoveSpot;
-													pSoldier->aiData.ubAIFlags |= AI_CAUTIOUS;
-
-													return AI_ACTION_RAISE_GUN;
-												}
-											}
-											
-											DebugAI(AI_MSG_INFO, pSoldier, String("found cautious move spot %d", sCautiousMoveSpot));
-
-											if (fSlowMovement)
-											{
-												pSoldier->aiData.ubAIFlags |= AI_CAUTIOUS;
-											}
-
-											pSoldier->aiData.usActionData = sCautiousMoveSpot;
-											DebugAI(AI_MSG_INFO, pSoldier, String("end turn after movement"));
-											pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
-											pSoldier->aiData.usNextActionData = 0;
-
-											DebugAI(AI_MSG_INFO, pSoldier, String("movement mode %d", DetermineMovementMode(pSoldier, AI_ACTION_SEEK_OPPONENT)));
-
-											// alt movement mode when seeking opponent
-											if (DecideSeekReverse(pSoldier, sClosestThreat, bClosestThreatLevel))
-												return pSoldier->aiData.bAction;
-
-											return AI_ACTION_SEEK_OPPONENT;
-
-											//DebugAI( AI_MSG_INFO, pSoldier, String("don't have enough AP to reserve for attack"));
-											// trying cautious move, don't have enough APs to reserve for attack
-										}
-										else
-										{
-											// not doing cautious move, seek opponent
-											DebugAI(AI_MSG_INFO, pSoldier, String("not doing cautious move, seek to %d", pSoldier->aiData.usActionData));
-
-											// alt movement mode when seeking opponent
-											if (DecideSeekReverse(pSoldier, sClosestThreat, bClosestThreatLevel))
-												return pSoldier->aiData.bAction;
-
-											return(AI_ACTION_SEEK_OPPONENT);
-										}
-										// not climbing, trying cautious move, don't have enough APs to reserve for attack
-										DebugAI( AI_MSG_INFO, pSoldier, String("not climbing, trying cautious move, don't have enough APs to reserve for attack"));
-									}
-								}
-								else
-								{
-									DebugAI( AI_MSG_INFO, pSoldier, String("abort seek, maybe try to climb here?"));
-
-									// increment seek counter
-									pSoldier->StopSeekIncrement();
-
-									// abort seek, maybe try to climb here?
-									if( SoldierAI(pSoldier) &&
-										(pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM ) && 
-										RangeChangeDesire(pSoldier) < 4 &&
-										pSoldier->aiData.bOrders != STATIONARY &&
-										pSoldier->pathing.bLevel == 0 &&
-										gfTurnBasedAI &&
-										pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
-										pSoldier->aiData.bLastAction != AI_ACTION_CLIMB_ROOF &&
-										CountNearbyFriendsOnRoof(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE/4) < CountNearbyFriends(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE/4) / 2 &&
-										Chance(100 - 100 / (1 + 2*CountNearbyFriends(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE/4))) &&
-										CanClimbFromHere(pSoldier) &&
-										IsActionAffordable(pSoldier, AI_ACTION_CLIMB_ROOF) )
-									{
-										return( AI_ACTION_CLIMB_ROOF );
-									}
-
-									// try to use smoke to cover movement
-									DebugAI( AI_MSG_TOPIC, pSoldier, String("[try to use smoke to cover movement]"));
-
-									if( !TileIsOutOfBounds(sDangerousSpot) &&
-										!Water(sDangerousSpot, pSoldier->pathing.bLevel) &&
-										(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
-										!InSmoke(sDangerousSpot, pSoldier->pathing.bLevel, FALSE) &&
-										!InSmokeNearby(sDangerousSpot, pSoldier->pathing.bLevel) &&
-										(CorpseWarning(pSoldier, sDangerousSpot, pSoldier->pathing.bLevel) || 
-										InLightAtNight(sDangerousSpot, pSoldier->pathing.bLevel) && !SightCoverAtSpot(pSoldier, sDangerousSpot, ANIM_STAND, FALSE) ||
-										InARoom(sDangerousSpot, NULL)) &&
-										(	pSoldier->RushAttackAdvance() ||
-											InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, FALSE) ||
-											Chance(min(SoldierDifficultyLevel(pSoldier) * 10, pSoldier->StopSeekValue() * 10)) || 
-											Chance(TeamPercentKilled(pSoldier->bTeam)) || 
-											Chance(10 * CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2))) )
-									{
-										DebugAI( AI_MSG_INFO, pSoldier, String("check if soldier can cover movement path with smoke"));
-
-										CheckTossGrenadeAt(pSoldier, &BestThrow, sDangerousSpot, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
-
-										// check adjacent spots
-										if (!BestThrow.ubPossible)
-										{
-											UINT8	ubMovementCost;
-											INT32	sTempGridNo;
-											UINT8	ubDirection;
-
-											// check adjacent reachable tiles
-											for (ubDirection = 0; ubDirection < NUM_WORLD_DIRECTIONS; ubDirection++)
-											{
-												sTempGridNo = NewGridNo(sDangerousSpot, DirectionInc(ubDirection));
-
-												if (sTempGridNo != sDangerousSpot)
-												{
-													ubMovementCost = gubWorldMovementCosts[sTempGridNo][ubDirection][pSoldier->pathing.bLevel];
-
-													if (ubMovementCost < TRAVELCOST_BLOCKED )
-													{
-														CheckTossGrenadeAt(pSoldier, &BestThrow, sTempGridNo, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
-														if (BestThrow.ubPossible)
-														{
-															break;
-														}
-													}
-												}
-											}
-										}
-
-										if (BestThrow.ubPossible)
-										{
-											DebugAI( AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
-
-											// if necessary, swap the usItem from holster into the hand position
-											if (BestThrow.bWeaponIn != HANDPOS)
-											{
-												DebugAI( AI_MSG_INFO, pSoldier, String("rearrange pocket"));
-												RearrangePocket(pSoldier,HANDPOS,BestThrow.bWeaponIn,FOREVER);
-											}
-
-											// stand up before throwing if needed
-											if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
-												pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
-											{
-												pSoldier->aiData.usActionData = BestThrow.ubStance;
-												pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
-												pSoldier->aiData.usNextActionData = BestThrow.sTarget;
-												pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
-												pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
-												return AI_ACTION_CHANGE_STANCE;
-											}
-
-											pSoldier->aiData.usActionData	= BestThrow.sTarget;
-											pSoldier->bTargetLevel			= BestThrow.bTargetLevel;
-											pSoldier->aiData.bAimTime		= BestThrow.ubAimTime;
-
-											return(AI_ACTION_TOSS_PROJECTILE);
-										}
-									}
-
-									// possibly start rush attack
-									DebugAI(AI_MSG_TOPIC, pSoldier, String("[possibly start local rush attack]"));
-									if (pSoldier->bTeam == ENEMY_TEAM &&										
-										pSoldier->CheckInitialAP() &&
-										IsActionAffordable(pSoldier, AI_ACTION_FAKE_ALERT) &&
-										pSoldier->StopSeekValue() > 1 &&
-										CanRushAttack(pSoldier) &&										
-										!TileIsOutOfBounds(sClosestDisturbance) &&
-										AICheckWeOutnumberLocal(pSoldier, sClosestDisturbance) &&
-										pSoldier->pathing.bLevel == 0 &&
-										PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < TACTICAL_RANGE &&
-										CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) == 0)
-									{
-										UINT8 ubCanRushFriends;
-										UINT8 ubRushAttackFriends;										
-										UINT8 ubFriendsUnderAttack;
-										UINT8 ubCorpses;
-										UINT8 ubKnownEnemies;
-										UINT8 ubOutnumberBonus = 0;
-										INT32 iPathCost;
-
-										iPathCost = EstimatePlotPath(pSoldier, sClosestDisturbance, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
-										ubCanRushFriends = CountCanRushAttackFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, APBPConstants[AP_MAXIMUM], TRUE, FALSE);
-										ubRushAttackFriends = CountRushAttackFriends(pSoldier, sClosestDisturbance, TACTICAL_RANGE);
-										ubFriendsUnderAttack = CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 4);
-										ubCorpses = CountCorpses(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, FALSE);
-										ubKnownEnemies = CountPublicKnownEnemies(pSoldier, sClosestDisturbance, TACTICAL_RANGE / 4);
-
-										if (ubCanRushFriends > ubKnownEnemies)
-										{
-											ubOutnumberBonus = ubCanRushFriends - ubKnownEnemies;
-										}
-
-										//INT32 sMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestDisturbance, 0, AI_ACTION_SEEK_OPPONENT, 0);
-										//UINT8 ubCorpses = CountPathCorpses(pSoldier);										
-
-										DebugAI(AI_MSG_INFO, pSoldier, String("ubCanRushFriends %d ubFriendsUnderAttack %d ubCorpses %d ubKnownEnemies %d", ubCanRushFriends, ubFriendsUnderAttack, ubCorpses, ubKnownEnemies));
-
-										if (iPathCost > 0 &&
-											iPathCost < APBPConstants[AP_MAXIMUM] * 2 &&
-											ubCanRushFriends + ubRushAttackFriends > ubCorpses + ubCorpses * TeamPercentKilled(pSoldier->bTeam) / 100 &&
-											ubCanRushFriends + ubRushAttackFriends > ubKnownEnemies + ubKnownEnemies * TeamPercentKilled(pSoldier->bTeam) / 100 &&
-											Chance(10 * pSoldier->StopSeekValue() + ubRushAttackFriends * 10) &&
-											(Chance(ubOutnumberBonus * 5) || Chance(ubFriendsUnderAttack * 10) || Chance(ubRushAttackFriends * 10)))
-										{
-											DebugAI(AI_MSG_INFO, pSoldier, String("start local rush attack at spot %d", sClosestDisturbance));
-											StartRushAttackFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, APBPConstants[AP_MAXIMUM]);
-											pSoldier->RushAttackStart();
-
-											// simulate radio communication
-											return(AI_ACTION_FAKE_ALERT);
-										}										
-									}
-								}
-
-								DebugAI( AI_MSG_INFO, pSoldier, String("found enemy, movement is possible but seek aborted, disable help decision also"));
-								// found enemy, movement is possible but seek aborted (InLightAtNight or found fresh corpse)
-							}
-							else
-							{
-								// found reachable disturbance but cannot find path
-								DebugAI( AI_MSG_INFO, pSoldier, String("found enemy, cannot find path"));
-							}					
+							return(AI_ACTION_TOSS_PROJECTILE);
 						}
 					}
-					else
+
+					// allow extra flanking and try again
+					/*if (!(pSoldier->flags.ubTacticalFlags & TACTICAL_FLAG_EXTRA_FLANKING))
 					{
-						DebugAI( AI_MSG_INFO, pSoldier, String("no reachable disturbance or lying prone so cannot seek"));
+						DebugAI(AI_MSG_INFO, pSoldier, String("allow extra flanking and try again"));
+						pSoldier->flags.ubTacticalFlags |= TACTICAL_FLAG_EXTRA_FLANKING;
+
+						UINT8 ubDir = Random(8);
+
+						// if not already facing in that direction,
+						if (pSoldier->ubDirection != ubDir &&
+							pSoldier->InternalIsValidStance(ubDir, gAnimControl[pSoldier->usAnimState].ubEndHeight) &&
+							pSoldier->bActionPoints >= GetAPsToLook(pSoldier))
+						{
+							pSoldier->aiData.usActionData = ubDir;
+
+							return(AI_ACTION_CHANGE_FACING);
+						}
+						else
+						{
+							return AI_ACTION_NONE;
+						}
+					}*/
+
+					if (DecideBlowUpObstacleFlank(pSoldier))
+						return pSoldier->aiData.bAction;
+
+					pSoldier->StopTacticalOrder();
+				}
+			}
+		}
+	}
+
+	DebugAI( AI_MSG_TOPIC, pSoldier, String("[end flanking approach]"));
+	// stop end flanking approach if cannot find enemy or have contact with enemy or group has successful attack
+	if (pSoldier->bTacticalOrder == TACTICAL_ORDER_FLANK_APPROACH && 
+		(TileIsOutOfBounds(sClosestDisturbance) ||
+		pSoldier->aiData.bUnderFire ||
+		MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) ||
+		GuySawEnemy(pSoldier) ||
+		AICheckSuccessfulAttack(pSoldier, TRUE) ||
+		CountFriendsBlack(pSoldier, sClosestDisturbance) > 0))
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("stop end flanking approach"));
+		pSoldier->StopTacticalOrder();
+	}
+
+	// officer possibly start rush attack
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[officer possibly start rush attack]"));
+	if (pSoldier->bTeam == ENEMY_TEAM &&
+		pSoldier->CheckInitialAP() &&
+		!pSoldier->bBlindedCounter &&
+		IsActionAffordable(pSoldier, AI_ACTION_FAKE_ALERT) &&
+		AIRoleOfficer(pSoldier) &&
+		!pSoldier->aiData.bUnderFire &&
+		!TileIsOutOfBounds(sClosestDisturbance) &&
+		pSoldier->pathing.bLevel == 0 &&
+		PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < VISION_RANGE + TACTICAL_RANGE / 2 &&
+		CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) == 0 &&
+		AICheckWeOutnumberPublic(pSoldier, sClosestDisturbance) &&
+		(CountFriendsBlack(pSoldier, sClosestDisturbance) > 0 || 
+		CountFriendsLastAttackHit(pSoldier, sClosestDisturbance, TACTICAL_RANGE) > 0 || 
+		CountRushAttackFriends(pSoldier, sClosestDisturbance, TACTICAL_RANGE) > 0))
+	{
+		UINT8 ubCanRushFriends;
+		UINT8 ubRushAttackFriends;
+		UINT8 ubFriendsUnderAttack;
+		UINT8 ubFriendsShortRangeWeapon;
+		UINT8 ubCorpses;
+		UINT8 ubPublicEnemies;
+		INT32 iPathCost;
+		UINT8 ubFriendsAttackHit;
+		UINT8 ubFriendsBlack;
+		UINT8 ubOutnumberBonus = 0;
+
+		iPathCost = EstimatePlotPath(pSoldier, sClosestDisturbance, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
+		ubCanRushFriends = CountCanRushAttackFriends(pSoldier, sClosestDisturbance, TACTICAL_RANGE, APBPConstants[AP_MAXIMUM] * 2, FALSE, FALSE);
+		ubRushAttackFriends = CountRushAttackFriends(pSoldier, sClosestDisturbance, TACTICAL_RANGE);
+		ubFriendsUnderAttack = CountTeamUnderAttack(pSoldier->bTeam, sClosestDisturbance, TACTICAL_RANGE);
+		ubFriendsShortRangeWeapon = CountFriendsShortRangeWeapon(pSoldier, sClosestDisturbance, TACTICAL_RANGE);
+		ubCorpses = CountCorpses(pSoldier, sClosestDisturbance, VISION_RANGE, FALSE);
+		ubPublicEnemies = CountPublicKnownEnemies(pSoldier, sClosestDisturbance, VISION_RANGE);
+		ubFriendsAttackHit = CountFriendsLastAttackHit(pSoldier, sClosestDisturbance, TACTICAL_RANGE);
+		ubFriendsBlack = CountFriendsBlack(pSoldier, sClosestDisturbance);
+
+		if (ubCanRushFriends > ubPublicEnemies)
+		{
+			ubOutnumberBonus = ubCanRushFriends - ubPublicEnemies;
+		}
+
+		DebugAI(AI_MSG_INFO, pSoldier, String("iPathCost %d ubCanRushFriends %d ubFriendsUnderAttack %d ubCorpses %d ubPublicEnemies %d ubFriendsAttackHit %d ubFriendsBlack %d", iPathCost, ubCanRushFriends, ubFriendsUnderAttack, ubCorpses, ubPublicEnemies, ubFriendsAttackHit, ubFriendsBlack));
+
+		if (iPathCost > 0 &&
+			iPathCost < APBPConstants[AP_MAXIMUM] * 2 &&
+			(ubCorpses > 0 || ubFriendsUnderAttack > 0 || ubRushAttackFriends > 0) &&
+			(ubCanRushFriends > ubCorpses &&
+			ubCanRushFriends > ubPublicEnemies &&
+			Chance(min(5 * (ubCanRushFriends - ubPublicEnemies), ubFriendsAttackHit + ubFriendsBlack + ubFriendsUnderAttack + ubFriendsShortRangeWeapon + ubOutnumberBonus)) ||
+			ubCanRushFriends + ubRushAttackFriends > ubCorpses + ubCorpses * TeamPercentKilled(pSoldier->bTeam) / 100 &&
+			ubCanRushFriends + ubRushAttackFriends > ubPublicEnemies + ubPublicEnemies * TeamPercentKilled(pSoldier->bTeam) / 100 &&
+			Chance(10 * ubRushAttackFriends)))
+		{
+			DebugAI(AI_MSG_INFO, pSoldier, String("start rush attack at spot %d", sClosestDisturbance));
+			StartRushAttackFriends(pSoldier, sClosestDisturbance, TACTICAL_RANGE, 0);
+
+			// simulate radio communication
+			return(AI_ACTION_FAKE_ALERT);
+		}
+	}
+
+	/*DebugAI(AI_MSG_TOPIC, pSoldier, String("[Plant Explosives]"));
+	INT8 bTNTSlot = FindTNT(pSoldier);
+	DebugAI(AI_MSG_INFO, pSoldier, String("TNT slot %d", bTNTSlot));
+	if (bTNTSlot != NO_SLOT &&
+		IsActionAffordable(pSoldier, AI_ACTION_PLANT_BOMB) &&
+		pSoldier->CheckInitialAP())
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("found TNT, plant bomb"));
+		RearrangePocket(pSoldier, HANDPOS, bTNTSlot, FOREVER);
+		pSoldier->aiData.usActionData = 0;
+		return AI_ACTION_PLANT_BOMB;
+	}*/
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Use TNT to blow up enemies nearby]"));
+	INT8 bTNTSlot = FindTNT(pSoldier);
+	if (bTNTSlot != NO_SLOT &&
+		SoldierAI(pSoldier) &&
+		!pSoldier->bBlindedCounter &&
+		pSoldier->bTeam == ENEMY_TEAM &&
+		(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
+		IsActionAffordable(pSoldier, AI_ACTION_PLANT_BOMB) &&
+		!pSoldier->aiData.bUnderFire &&
+		//pSoldier->pathing.bLevel == 0 &&
+		//pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
+		(pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->RushAttackActive()) &&
+		//!TileIsOutOfBounds(sClosestOpponent) &&
+		//PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 2 &&
+		CountKnownEnemies(pSoldier, pSoldier->sGridNo, 2) > 0 &&			
+		(Chance(SoldierDifficultyLevel(pSoldier) * 10) || InARoom(pSoldier->sGridNo, NULL) && CountKnownEnemies(pSoldier, pSoldier->sGridNo, 2, pSoldier->pathing.bLevel ? 0 : 1) > 0))
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("found TNT in slot %d, plant bomb", bTNTSlot));
+
+		RearrangePocket(pSoldier, HANDPOS, bTNTSlot, FOREVER);
+		pSoldier->aiData.usActionData = 0;
+		return AI_ACTION_PLANT_BOMB;
+	}
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Use TNT to blow up walls and fences]"));
+	if (SoldierAI(pSoldier) &&
+		pSoldier->bTeam == ENEMY_TEAM &&
+		!pSoldier->bBlindedCounter &&
+		(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
+		!pSoldier->aiData.bUnderFire &&
+		pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
+		(pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->RushAttackActive()) &&
+		!TileIsOutOfBounds(sClosestOpponent) &&
+		(Chance(SoldierDifficultyLevel(pSoldier) * 10) ||
+		InARoom(sClosestOpponent) &&
+		CountFriendsInRoom(pSoldier, RoomNo(sClosestOpponent)) == 0 &&
+		!SameRoom(sClosestOpponent, pSoldier->sGridNo) &&
+		(CountCorpsesInRoom(pSoldier, RoomNo(sClosestOpponent), 0) > 0 || TeamHighPercentKilled(pSoldier->bTeam) || EstimatePathCostToLocation(pSoldier, sClosestOpponent, pSoldier->pathing.bLevel, FALSE, NULL, NULL) == 0)))
+	{
+		if (DecideBlowUpObstacle(pSoldier, sClosestOpponent))
+			return pSoldier->aiData.bAction;
+	}
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[use wire cutters to cut fence]"));
+	INT8 bWirecutterSlot = FindWirecutters(pSoldier);
+	if (SoldierAI(pSoldier) &&
+		pSoldier->bTeam == ENEMY_TEAM &&
+		!pSoldier->bBlindedCounter &&
+		(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
+		!pSoldier->aiData.bUnderFire &&
+		bWirecutterSlot != NO_SLOT &&
+		pSoldier->pathing.bLevel == 0 &&
+		pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
+		(pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->RushAttackActive()) &&
+		!TileIsOutOfBounds(sClosestOpponent) &&
+		//PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 2 &&
+		Chance(SoldierDifficultyLevel(pSoldier) * 20) &&
+		pSoldier->bActionPoints >= GetAPsToCutFence(pSoldier) + GetAPsToLook(pSoldier) &&
+		FindFenceAroundSpot(pSoldier->sGridNo))
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("found wire cutter, check if we can find fence to cut"));
+
+		UINT8 ubDesiredDir = AIDirection(pSoldier->sGridNo, sClosestOpponent);
+		UINT8 ubCheckDir;
+		INT32 sNewSpot;
+		INT32 sNextSpot;
+		INT32 sPathCost, sNewPathCost;
+		INT32 sOriginalGridNo;
+
+		for (ubCheckDir = 0; ubCheckDir < NUM_WORLD_DIRECTIONS; ubCheckDir++)
+		{
+			// cannot cut fence diagonally, check desired dir
+			if (ubCheckDir % 2 != 0 ||
+				ubCheckDir != ubDesiredDir &&
+				ubCheckDir != gOneCDirection[ubDesiredDir] &&
+				ubCheckDir != gOneCCDirection[ubDesiredDir])
+			{
+				continue;
+			}
+
+			sNewSpot = NewGridNo(pSoldier->sGridNo, DirectionInc(ubCheckDir));
+			sNextSpot = NewGridNo(sNewSpot, DirectionInc(ubCheckDir));
+
+			if (sNewSpot != pSoldier->sGridNo &&
+				sNextSpot != sNewSpot &&
+				!Water(sNewSpot, pSoldier->pathing.bLevel) &&
+				!Water(sNextSpot, pSoldier->pathing.bLevel) &&
+				(IsCuttableWireFenceAtGridNo(sNewSpot) && !IsCutWireFenceAtGridNo(sNewSpot) || FindConcertina(sNewSpot)) &&
+				IsLocationSittable(sNextSpot, pSoldier->pathing.bLevel) &&
+				NewOKDestination(pSoldier, sNextSpot, TRUE, pSoldier->pathing.bLevel))
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("found cuttable fence or concertina at %d", sNewSpot));
+
+				// check if cutting the fence improves situation
+				sPathCost = EstimatePlotPath(pSoldier, sClosestOpponent, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
+				sOriginalGridNo = pSoldier->sGridNo;
+				pSoldier->sGridNo = sNewSpot;
+				sNewPathCost = EstimatePlotPath(pSoldier, sClosestOpponent, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
+				pSoldier->sGridNo = sOriginalGridNo;
+
+				if (sNewPathCost > 0 && (sPathCost == 0 || sPathCost > sNewPathCost && sPathCost - sNewPathCost > APBPConstants[AP_MAXIMUM]))
+				{
+					DebugAI(AI_MSG_INFO, pSoldier, String("cutting fence or concertina improves path cost, use wire cutter"));
+
+					if (pSoldier->ubDirection == ubCheckDir)
+					{
+						RearrangePocket(pSoldier, HANDPOS, bWirecutterSlot, FOREVER);
+						pSoldier->aiData.usActionData = sNewSpot;
+						return AI_ACTION_HANDLE_ITEM;
 					}
+					else if (pSoldier->InternalIsValidStance(ubCheckDir, gAnimControl[pSoldier->usAnimState].ubEndHeight))
+					{
+						DebugAI(AI_MSG_INFO, pSoldier, String("turn before cutting fence or concertina"));
+						RearrangePocket(pSoldier, HANDPOS, bWirecutterSlot, FOREVER);
+						pSoldier->aiData.usActionData = ubCheckDir;
+						pSoldier->aiData.bNextAction = AI_ACTION_HANDLE_ITEM;
+						pSoldier->aiData.usNextActionData = sNewSpot;
+						return AI_ACTION_CHANGE_FACING;
+					}
+				}
+			}
+		}
+	}
 
-					// mark SEEKING as impossible for next time through while loop
-					bSeekPts = -99;
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[try to jump into window]"));
+	if (SoldierAI(pSoldier) &&
+		(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
+		!pSoldier->aiData.bUnderFire &&
+		pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
+		(pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->RushAttackActive()) &&
+		!TileIsOutOfBounds(sClosestOpponent))
+	{
+		if (DecideJumpWindow(pSoldier, sClosestOpponent))
+			return pSoldier->aiData.bAction;
+	}
 
-					DebugAI( AI_MSG_INFO, pSoldier, String("seek failed"));
+	DebugAI( AI_MSG_TOPIC, pSoldier, String("[self smoke when under fire]"));
+	if( gfTurnBasedAI &&
+		pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
+		pSoldier->aiData.bUnderFire &&
+		!InARoom(pSoldier->sGridNo, NULL) &&
+		!InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, TRUE) &&
+		RangeChangeDesire(pSoldier) <= 2 &&
+		(!NightLight() || InLightAtNight(pSoldier->sGridNo, pSoldier->pathing.bLevel)) &&
+		!TileIsOutOfBounds(sClosestOpponent) &&
+		PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
+		(!fProneSightCover && !fAnyCover && !SightCoverNearSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE) || pSoldier->TakenLargeHit() || pSoldier->bBlindedCounter) &&
+		(	pSoldier->TakenLargeHit() || 
+			pSoldier->bBlindedCounter ||
+			pSoldier->TakenHit() && pSoldier->stats.bLife < pSoldier->stats.bLifeMax / 2 ||
+			pSoldier->ShockLevelPercent() > 20 + Random(80))
+		)
+	{
+		DebugAI( AI_MSG_INFO, pSoldier, String("check if soldier can cover himself with smoke"));
+
+		CheckTossSelfSmoke(pSoldier, &BestThrow);
+
+		if (BestThrow.ubPossible)
+		{
+			DebugAI( AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
+
+			if (pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE)
+			{
+				// start retreating for several turns
+				pSoldier->RetreatStart(RETREAT_DURATION);
+			}				
+
+			// if necessary, swap the usItem from holster into the hand position
+			if (BestThrow.bWeaponIn != HANDPOS)
+			{
+				DebugAI( AI_MSG_INFO, pSoldier, String("rearrange pocket"));
+				RearrangePocket(pSoldier,HANDPOS,BestThrow.bWeaponIn,FOREVER);
+			}
+
+			// stand up before throwing if needed
+			if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
+				pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
+			{
+				pSoldier->aiData.usActionData = BestThrow.ubStance;
+				pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
+				pSoldier->aiData.usNextActionData = BestThrow.sTarget;
+				pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
+				pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+				return AI_ACTION_CHANGE_STANCE;
+			}
+			else
+			{
+				pSoldier->aiData.usActionData = BestThrow.sTarget;
+				pSoldier->bTargetLevel = BestThrow.bTargetLevel;
+				pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+			}
+
+			return(AI_ACTION_TOSS_PROJECTILE);
+		}
+	}
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[possibly start retreating]"));
+	if (gfTurnBasedAI &&
+		pSoldier->IsMercBodyType() &&
+		SoldierAI(pSoldier) &&
+		pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
+		pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE &&
+		pSoldier->aiData.bUnderFire &&
+		pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
+		!TileIsOutOfBounds(sClosestOpponent) &&
+		PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
+		(fDangerousSpot || pSoldier->TakenHit() || pSoldier->bBlindedCounter) &&
+		//(!SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE) && !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, TRUE) || pSoldier->TakenHit() || pSoldier->bBlindedCounter) &&
+		!InARoom(pSoldier->sGridNo, NULL) &&
+		pSoldier->aiData.bOrders != STATIONARY &&
+		pSoldier->drugs.bDrugEffect[DRUG_TYPE_ADRENALINE] == 0 &&
+		!AICheckSuccessfulAttack(pSoldier, FALSE) &&
+		Chance(1 + (pSoldier->ShockLevelPercent() + pSoldier->drugs.bDrugEffect[DRUG_TYPE_ADRENALINE] + 5 * CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 2) + 5 * CountCorpses(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, FALSE)) * 100 * 10 * 5 /
+			(10 * (100 + pSoldier->aiData.bMorale) * (10 + pSoldier->stats.bExpLevel) * (5 + RangeChangeDesire(pSoldier))) + 10 * pSoldier->bBlindedCounter)
+		)
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("start retreating"));
+		pSoldier->RetreatStart(RETREAT_DURATION);
+	}
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[possibly start retreating when in shock or wounded]"));
+	if (gfTurnBasedAI &&
+		pSoldier->IsMercBodyType() &&
+		SoldierAI(pSoldier) &&
+		pSoldier->CheckInitialAP() &&
+		pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE &&
+		pSoldier->aiData.bUnderFire &&
+		pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
+		!TileIsOutOfBounds(sClosestOpponent) &&
+		PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
+		!fAnyCover &&
+		(pSoldier->aiData.bWoundShock > 0 || pSoldier->InShock()) &&
+		!InARoom(pSoldier->sGridNo, NULL) &&
+		pSoldier->aiData.bOrders != STATIONARY &&
+		pSoldier->drugs.bDrugEffect[DRUG_TYPE_ADRENALINE] == 0 &&
+		!AICheckSuccessfulAttack(pSoldier, FALSE) &&
+		(Chance(pSoldier->aiData.bWoundShock) || Chance(pSoldier->aiData.bShock / 10)) &&
+		!Chance(SoldierDifficultyLevel(pSoldier) * 10))
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("start retreating when in shock or wounded"));
+		pSoldier->RetreatStart(RETREAT_DURATION);
+	}
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[possibly start retreating when bleeding]"));
+	if (gfTurnBasedAI &&
+		pSoldier->IsMercBodyType() &&
+		SoldierAI(pSoldier) &&
+		pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
+		pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE &&
+		//pSoldier->aiData.bUnderFire &&
+		pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
+		!TileIsOutOfBounds(sClosestOpponent) &&
+		PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
+		!fSafeSpot &&
+		!InARoom(pSoldier->sGridNo, NULL) &&
+		pSoldier->aiData.bOrders != STATIONARY &&
+		pSoldier->drugs.bDrugEffect[DRUG_TYPE_ADRENALINE] == 0 &&
+		!AICheckSuccessfulAttack(pSoldier, FALSE) &&
+		(!AICheckSuccessfulAttack(pSoldier, TRUE) || pSoldier->stats.bLife < pSoldier->stats.bLifeMax / 2) &&
+		pSoldier->bBleeding > MIN_BLEEDING_THRESHOLD &&
+		pSoldier->iHealableInjury >= MIN_HEALABLE_INJURY &&
+		Chance(pSoldier->bBleeding) &&
+		(pSoldier->CanFirstAidAI() || GetClosestMedicSoldierID(pSoldier, TACTICAL_RANGE, pSoldier->bTeam) != NOBODY))
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("start retreating when bleeding"));
+		pSoldier->RetreatStart(RETREAT_DURATION);
+	}
+
+	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Set watched location]"));
+	if( pSoldier->CheckInitialAP() &&
+		pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&			
+		gfTurnBasedAI &&
+		pSoldier->pathing.bLevel == 0 &&
+		!pSoldier->aiData.bUnderFire &&
+		!pSoldier->bBlindedCounter &&
+		!InLightAtNight(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
+		SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE) &&
+		!GuySawEnemy(pSoldier) &&
+		!TileIsOutOfBounds(sClosestDisturbance) &&
+		!fSeekClimb &&
+		PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < DAY_VISION_RANGE &&
+		(pSoldier->aiData.bOrders == STATIONARY || RangeChangeDesire(pSoldier) < 4) &&
+		!LOS_Virtual(pSoldier, sClosestDisturbance, pSoldier->pathing.bLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS) &&
+		CountFriendsBlack(pSoldier, sClosestDisturbance) == 0 &&
+		!TileIsOutOfBounds(sClosestSeenPathSpot))
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("set watched location at path seen spot %d level %d", sClosestSeenPathSpot, pSoldier->pathing.bLevel));
+		IncrementWatchedLoc(pSoldier->ubID, sClosestSeenPathSpot, pSoldier->pathing.bLevel, FALSE);
+
+		/*gubNPCAPBudget = 0;
+		gubNPCDistLimit = 0;
+
+		// check path to closest disturbance and find the point where enemy will appear in sight						
+		if( FindBestPath( pSoldier, sClosestDisturbance, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, PATH_IGNORE_PERSON_AT_DEST | PATH_THROUGH_PEOPLE ) )
+		{
+			INT16 sLoop;				
+			INT32 sLastSeenSpot = NOWHERE;
+			
+			DebugAI( AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", sClosestDisturbance, pSoldier->pathing.usPathDataSize));
+			DebugAI( AI_MSG_INFO, pSoldier, String("check path for seen spots"));
+
+			sCheckGridNo = pSoldier->sGridNo;
+
+			for (sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)							
+			{
+				sCheckGridNo = NewGridNo( sCheckGridNo,DirectionInc( (UINT8) (pSoldier->pathing.usPathingData[sLoop]) ) );
+
+				if (LOS_Virtual(pSoldier, sCheckGridNo, pSoldier->pathing.bLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS))
+				{
+					sLastSeenSpot = sCheckGridNo;
+				}
+			}
+
+			// if found last seen spot
+			if(!TileIsOutOfBounds(sLastSeenSpot))
+			{
+				DebugAI( AI_MSG_INFO, pSoldier, String("last seen spot %d level %d", sLastSeenSpot, pSoldier->pathing.bLevel));
+				IncrementWatchedLoc(pSoldier->ubID, sLastSeenSpot, pSoldier->pathing.bLevel, FALSE);
+
+				//ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, L"[%d] increment watch location at %d", pSoldier->ubID, sLastSeenSpot);
+				//BeginMultiPurposeLocator(sLastSeenSpot, pSoldier->pathing.bLevel, FALSE);
+			}
+		}
+		gubNPCAPBudget = 0;*/
+	}
+
+	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Red flashlight]"));
+
+	// maybe use flashlight to reveal enemy position
+	if (pSoldier->bTeam == ENEMY_TEAM &&
+		gfTurnBasedAI &&
+		pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
+		!pSoldier->bBlindedCounter &&
+		IsActionAffordable(pSoldier, AI_ACTION_SWITCH_FLASHLIGHT) &&
+		!(pSoldier->usSoldierFlagMask2 & SOLDIER_AI_FLASHLIGHT) &&
+		AIUseFlashlightCondition(pSoldier, DIRECTION_IRRELEVANT) &&
+		CountNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE) > 0 &&
+		Chance(100 - 100 / (1 + SoldierDifficultyLevel(pSoldier))) &&
+		!AICheckSuccessfulAttack(pSoldier, FALSE) &&
+		(fAnyCover || !TileIsOutOfBounds(sClosestOpponent) && AICheckWeOutnumber(pSoldier, sClosestOpponent)))
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("choose flashlight direction"));
+		ubOpponentDir = AIChooseFlashlightDirection(pSoldier);			
+
+		if( ubOpponentDir != DIRECTION_IRRELEVANT )
+		{
+			DebugAI( AI_MSG_INFO, pSoldier, String("found flashlight direction %d", ubOpponentDir));
+
+			if (pSoldier->ubDirection == ubOpponentDir)
+			{
+				// turn on flashlight
+				pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
+				pSoldier->aiData.usNextActionData = 0;
+				DebugAI(AI_MSG_INFO, pSoldier, String("activate flashlight, end turn"));
+				return(AI_ACTION_SWITCH_FLASHLIGHT);
+			}
+		}			
+	}
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Smoke to cover movement]"));
+
+	// try to use smoke to cover movement
+	if (gfTurnBasedAI &&
+		!pSoldier->bBlindedCounter &&
+		FindThrowableGrenade(pSoldier, EXPLOSV_SMOKE) != NO_SLOT &&
+		pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&
+		(pSoldier->bActionPoints == pSoldier->bInitialActionPoints || pSoldier->RushAttackPrepare()) &&
+		!TileIsOutOfBounds(sClosestOpponent) &&
+		bOpponentLevel == pSoldier->pathing.bLevel &&
+		pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
+		!AIRoleSniper(pSoldier) &&
+		!AIRoleMachinegunner(pSoldier) &&
+		pSoldier->aiData.bOrders != STATIONARY &&
+		!pSoldier->bStealthMode &&
+		!AICheckSuccessfulAttack(pSoldier, TRUE) &&
+		pSoldier->bTacticalOrder != TACTICAL_ORDER_RETREAT &&
+		(pSoldier->RushAttackPrepare() ||
+		pSoldier->aiData.bUnderFire ||
+		fSectorAttack && PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > DAY_VISION_RANGE ||
+		CountSeenEnemiesLastTurn(pSoldier) > CountNearbyFriends(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE / 2) ||
+		CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE) > CountFriendsLastAttackHit(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE) ||
+		CountCorpses(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE, TRUE) > CountNearbyFriends(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE)) &&
+		(pSoldier->RushAttackPrepare() ||
+		fSectorAttack ||
+		InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, FALSE) ||
+		Chance(SoldierDifficultyLevel(pSoldier) * 10) ||
+		Chance(TeamPercentKilled(pSoldier->bTeam)) ||
+		Chance(10 * CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE)) ||
+		Chance(10 * CountVisibleSmokeEffects(pSoldier, DAY_VISION_RANGE, NORMAL_SMOKE_EFFECT)) ||
+		Chance(10 * CountCorpses(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE, TRUE))))
+	{
+		//gubNPCAPBudget = APBPConstants[AP_MAXIMUM];
+		gubNPCAPBudget = 0;
+		gubNPCDistLimit = 0;
+
+		BestThrow.ubPossible = FALSE;
+
+		// check path to closest disturbance
+		if (FindBestPath(pSoldier, sClosestOpponent, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, 0))
+		{
+			INT16 sLoop;
+
+			DebugAI(AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", sClosestOpponent, pSoldier->pathing.usPathDataSize));
+
+			sCheckGridNo = pSoldier->sGridNo;
+			sSmokeSpot = NOWHERE;
+
+			for (sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
+			{
+				sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc((UINT8)(pSoldier->pathing.usPathingData[sLoop])));
+
+				// find last dangerous spot or last spot seen by enemy if rushing
+				if (!TileIsOutOfBounds(sCheckGridNo) &&
+					PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) < TACTICAL_RANGE / 2 &&
+					PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) > TACTICAL_RANGE / 4 &&
+					!Water(sCheckGridNo, pSoldier->pathing.bLevel) &&
+					!InSmokeNearby(sCheckGridNo, pSoldier->pathing.bLevel) &&
+					!InSmoke(sCheckGridNo, pSoldier->pathing.bLevel, TRUE) &&
+					/*(pSoldier->RushAttackPrepare() ||
+					fSectorAttack ||
+					CorpseWarning(pSoldier, sCheckGridNo, pSoldier->pathing.bLevel) ||
+					InLightAtNight(sCheckGridNo, pSoldier->pathing.bLevel)) &&*/
+					!SightCoverAtSpot(pSoldier, sCheckGridNo, ANIM_STAND, FALSE))
+				{
+					CheckTossGrenadeAt(pSoldier, &BestThrow, sCheckGridNo, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
+					if (BestThrow.ubPossible)
+					{
+						sSmokeSpot = sCheckGridNo;
+					}
+				}
+			}
+
+			if (!TileIsOutOfBounds(sSmokeSpot))
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("found smoke spot %d ", sSmokeSpot));
+				CheckTossGrenadeAt(pSoldier, &BestThrow, sSmokeSpot, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
+			}
+
+			// found throw spot
+			if (BestThrow.ubPossible)
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
+
+				// if necessary, swap the usItem from holster into the hand position
+				if (BestThrow.bWeaponIn != HANDPOS)
+				{
+					DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
+					RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
+				}
+
+				// stand up before throwing if needed
+				if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
+					pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
+				{
+					pSoldier->aiData.usActionData = BestThrow.ubStance;
+					pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
+					pSoldier->aiData.usNextActionData = BestThrow.sTarget;
+					pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
+					pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+					return AI_ACTION_CHANGE_STANCE;
+				}
+
+				pSoldier->aiData.usActionData = BestThrow.sTarget;
+				pSoldier->bTargetLevel = BestThrow.bTargetLevel;
+				pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+
+				return(AI_ACTION_TOSS_PROJECTILE);
+			}
+		}
+		gubNPCAPBudget = 0;
+	}
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Throw flashbang before entering room]"));
+	// use flashbang before entering room
+	if (gfTurnBasedAI &&
+		!pSoldier->bBlindedCounter &&
+		pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&
+		(pSoldier->bActionPoints == pSoldier->bInitialActionPoints || pSoldier->RushAttackPrepare()) &&
+		pSoldier->pathing.bLevel == 0 &&			
+		pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
+		!AIRoleSniper(pSoldier) &&
+		!AIRoleMachinegunner(pSoldier) &&
+		pSoldier->aiData.bOrders != STATIONARY &&
+		!pSoldier->bStealthMode &&
+		pSoldier->bTacticalOrder != TACTICAL_ORDER_RETREAT &&
+		FindThrowableGrenade(pSoldier, EXPLOSV_FLASHBANG) != NO_SLOT &&
+		!TileIsOutOfBounds(sClosestOpponent) &&
+		bOpponentLevel == pSoldier->pathing.bLevel &&
+		InARoom(sClosestOpponent) &&
+		CountFriendsInRoom(pSoldier, RoomNo(sClosestOpponent)) == 0 &&
+		CountFriendsBlack(pSoldier, sClosestOpponent) == 0 &&
+		(pSoldier->RushAttackActive() ||
+			pSoldier->aiData.bUnderFire ||
+			CountCorpsesInRoom(pSoldier, RoomNo(sClosestOpponent), pSoldier->pathing.bLevel) > 0 ||
+			Chance(TeamPercentKilled(pSoldier->bTeam)) ||
+			Chance(10 * SoldierDifficultyLevel(pSoldier)))
+		)
+	{
+		gubNPCAPBudget = 0;
+		gubNPCDistLimit = 0;
+
+		BestThrow.ubPossible = FALSE;
+
+		INT8 bGrenadeSlot = FindThrowableGrenade(pSoldier, EXPLOSV_FLASHBANG);
+		UINT16 usGrenade = pSoldier->inv[bGrenadeSlot].usItem;
+		UINT8 ubSafetyMargin = (UINT8)(1 + max(Explosive[Item[usGrenade].ubClassIndex].ubRadius, min(TACTICAL_RANGE / 4, Explosive[Item[usGrenade].ubClassIndex].ubFragRange / CELL_X_SIZE)));
+
+		// check path to closest disturbance
+		if (FindBestPath(pSoldier, sClosestOpponent, pSoldier->pathing.bLevel, RUNNING, COPYROUTE, 0))
+		{
+			INT16 sLoop;
+
+			DebugAI(AI_MSG_INFO, pSoldier, String("found path to %d, path size %d ", sClosestOpponent, pSoldier->pathing.usPathDataSize));
+
+			sCheckGridNo = pSoldier->sGridNo;
+			sSmokeSpot = NOWHERE;
+
+			for (sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
+			{
+				sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc((UINT8)(pSoldier->pathing.usPathingData[sLoop])));
+
+				// find last dangerous spot or last spot seen by enemy if rushing
+				if (!TileIsOutOfBounds(sCheckGridNo) &&
+					PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) < TACTICAL_RANGE / 2 &&
+					PythSpacesAway(pSoldier->sGridNo, sCheckGridNo) > TACTICAL_RANGE / 8 &&
+					!Water(sCheckGridNo, pSoldier->pathing.bLevel) &&
+					InARoom(sCheckGridNo) &&
+					SameRoom(sCheckGridNo, sClosestOpponent) &&
+					CountNearbyFriends(pSoldier, sCheckGridNo, ubSafetyMargin) == 0)
+				{
+					CheckTossGrenadeAt(pSoldier, &BestThrow, sCheckGridNo, pSoldier->pathing.bLevel, EXPLOSV_FLASHBANG);
+
+					if (BestThrow.ubPossible)
+					{
+						sSmokeSpot = sCheckGridNo;
+					}
+				}
+			}
+
+			if (!TileIsOutOfBounds(sSmokeSpot))
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("found smoke spot %d ", sSmokeSpot));
+				CheckTossGrenadeAt(pSoldier, &BestThrow, sSmokeSpot, pSoldier->pathing.bLevel, EXPLOSV_FLASHBANG);
+			}
+
+			// found throw spot
+			if (BestThrow.ubPossible)
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
+
+				// if necessary, swap the usItem from holster into the hand position
+				if (BestThrow.bWeaponIn != HANDPOS)
+				{
+					DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
+					RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
+				}
+
+				// stand up before throwing if needed
+				if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
+					pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
+				{
+					pSoldier->aiData.usActionData = BestThrow.ubStance;
+					pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
+					pSoldier->aiData.usNextActionData = BestThrow.sTarget;
+					pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
+					pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+					return AI_ACTION_CHANGE_STANCE;
+				}
+
+				pSoldier->aiData.usActionData = BestThrow.sTarget;
+				pSoldier->bTargetLevel = BestThrow.bTargetLevel;
+				pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+
+				return(AI_ACTION_TOSS_PROJECTILE);
+			}
+		}
+		gubNPCAPBudget = 0;
+	}
+	
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Smoke to cover position]"));
+	// try to use smoke to cover position from attackers
+	if (gfTurnBasedAI &&
+		!pSoldier->bBlindedCounter &&
+		SoldierAI(pSoldier) &&
+		pSoldier->bTeam == ENEMY_TEAM &&
+		AllowComplexAI(pSoldier) &&
+		pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&
+		pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
+		pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
+		!AICheckSuccessfulAttack(pSoldier, TRUE) &&
+		!pSoldier->RushAttackAdvance() &&
+		CountThrowableGrenades(pSoldier, EXPLOSV_SMOKE) > 1 &&
+		(pSoldier->aiData.bUnderFire || 
+		pSoldier->aiData.bShock > 0 || 
+		fSectorAttack ||
+		CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) > 0) &&
+		(Chance(SoldierDifficultyLevel(pSoldier) * 10) ||
+			Chance(TeamPercentKilled(pSoldier->bTeam) / 2) ||
+			Chance(10 * CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE))))
+	{
+		UINT32 uiCoverStart = GetJA2Clock();
+		CheckTossCoverSmoke(pSoldier, &BestThrow);
+
+		UINT32 uiCoverEnd = GetJA2Clock();
+		//ScreenMsg(FONT_MCOLOR_LTGRAY, MSG_INTERFACE, L"[%d] smoke cover time %.2f", pSoldier->ubID, (uiCoverEnd - uiCoverStart) / 1000.0f);
+
+		if (BestThrow.ubPossible && Chance(BestThrow.iAttackValue))
+		{
+			DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
+
+			// if necessary, swap the usItem from holster into the hand position
+			if (BestThrow.bWeaponIn != HANDPOS)
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
+				RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
+			}
+
+			// stand up before throwing if needed
+			if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
+				pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
+			{
+				pSoldier->aiData.usActionData = BestThrow.ubStance;
+				pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
+				pSoldier->aiData.usNextActionData = BestThrow.sTarget;
+				pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
+				pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+				return AI_ACTION_CHANGE_STANCE;
+			}
+			else
+			{
+				pSoldier->aiData.usActionData = BestThrow.sTarget;
+				pSoldier->bTargetLevel = BestThrow.bTargetLevel;
+				pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+			}
+
+			DebugAI(AI_MSG_INFO, pSoldier, String("throw smoke grenade to cover position at spot %d level %d", BestThrow.sTarget, BestThrow.bTargetLevel));
+
+			return(AI_ACTION_TOSS_PROJECTILE);
+		}
+	}
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Grenade for special purpose]"));
+	// try to use regular grenade for special purpose
+	if (gfTurnBasedAI &&
+		!pSoldier->bBlindedCounter &&
+		SoldierAI(pSoldier) &&
+		pSoldier->bTeam == ENEMY_TEAM &&
+		!gfHiddenInterrupt &&
+		!gTacticalStatus.fInterruptOccurred &&
+		pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&
+		pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
+		pSoldier->aiData.bOrders != STATIONARY &&
+		pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
+		(pSoldier->RushAttackPrepare() || 
+		pSoldier->aiData.bOrders == SEEKENEMY && TileIsOutOfBounds(sClosestDisturbance) ||
+		Chance(20 * SoldierDifficultyLevel(pSoldier) + 10 * CountThrowableGrenades(pSoldier, EXPLOSV_NORMAL, 10))))
+	{
+		CheckTossGrenadeSpecial(pSoldier, &BestThrow);
+
+		if (BestThrow.ubPossible && (pSoldier->RushAttackPrepare() || Chance(BestThrow.iAttackValue)))
+		{
+			DebugAI(AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
+
+			// if necessary, swap the usItem from holster into the hand position
+			if (BestThrow.bWeaponIn != HANDPOS)
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("rearrange pocket"));
+				RearrangePocket(pSoldier, HANDPOS, BestThrow.bWeaponIn, FOREVER);
+			}
+
+			INT16 sTooCloseDistance = DAY_VISION_RANGE / 4;
+			if (PythSpacesAway(pSoldier->sGridNo, BestThrow.sTarget) < sTooCloseDistance ||
+				CountNearbyFriends(pSoldier, BestThrow.sTarget, sTooCloseDistance) > 0 ||
+				CountNearbyNeutrals(pSoldier, BestThrow.sTarget, sTooCloseDistance) > 0)
+			{
+				// too close to soldier or any friend, set grenade as delayed
+				if (Explosive[Item[pSoldier->inv[HANDPOS].usItem].ubClassIndex].ubType == EXPLOSV_NORMAL)
+				{
+					pSoldier->inv[HANDPOS][0]->data.sObjectFlag |= DELAYED_GRENADE_EXPLOSION;
+				}					
+			}
+
+			// stand up before throwing if needed
+			if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
+				pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
+			{
+				pSoldier->aiData.usActionData = BestThrow.ubStance;
+				pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
+				pSoldier->aiData.usNextActionData = BestThrow.sTarget;
+				pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
+				pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+				return AI_ACTION_CHANGE_STANCE;
+			}
+			else
+			{
+				pSoldier->aiData.usActionData = BestThrow.sTarget;
+				pSoldier->bTargetLevel = BestThrow.bTargetLevel;
+				pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+			}
+
+			DebugAI(AI_MSG_INFO, pSoldier, String("throw grenade at spot %d level %d", BestThrow.sTarget, BestThrow.bTargetLevel));
+
+			//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"[%d] throw grenade at %d", pSoldier->ubID, BestThrow.sTarget);
+			//BeginMultiPurposeLocator(BestThrow.sTarget, BestThrow.bTargetLevel, FALSE);
+
+			return(AI_ACTION_TOSS_PROJECTILE);
+		}
+	}
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[crouch if in building]"));
+	// sevenfm: before anything else, if we are lying prone in a building and the enemy is close so he can be seen, try to crouch first
+	if (gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_PRONE &&
+		!pSoldier->bBlindedCounter &&
+		IsValidStance(pSoldier, ANIM_CROUCH) &&
+		pSoldier->CheckInitialAP() &&
+		//pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
+		GetAPsToChangeStance(pSoldier, ANIM_CROUCH) <= pSoldier->bActionPoints &&
+		!TileIsOutOfBounds(sClosestOpponent) &&
+		PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) <= pSoldier->GetMaxDistanceVisible(sClosestOpponent) &&
+		//LOS_Virtual(pSoldier, sClosestOpponent, bOpponentLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS) &&
+		LOS_Location(pSoldier->sGridNo, pSoldier->pathing.bLevel, sClosestOpponent, bOpponentLevel, pSoldier->GetMaxDistanceVisible(sClosestOpponent)) &&
+		InARoom(pSoldier->sGridNo, NULL))
+	{
+		// maybe raise weapon after crouching
+		if (PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) < 2 * pSoldier->GetMaxDistanceVisible(sClosestOpponent))
+		{
+			// determine direction from this soldier to the closest opponent
+			ubOpponentDir = AIDirection(pSoldier->sGridNo, sClosestOpponent);
+
+			if (PickSoldierReadyAnimation(pSoldier, FALSE, FALSE) != INVALID_ANIMATION &&
+				AIGunInHandScoped(pSoldier) &&
+				!WeaponReady(pSoldier) &&
+				pSoldier->ubDirection == ubOpponentDir &&
+				GetAPsToReadyWeapon(pSoldier, PickSoldierReadyAnimation(pSoldier, FALSE, FALSE)) + GetAPsToChangeStance(pSoldier, ANIM_CROUCH) <= pSoldier->bActionPoints)
+			{
+				pSoldier->aiData.bNextAction = AI_ACTION_RAISE_GUN;
+				pSoldier->aiData.usNextActionData = 0;
+			}
+		}
+
+		pSoldier->aiData.usActionData = ANIM_CROUCH;
+		return(AI_ACTION_CHANGE_STANCE);
+	}
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Turn to closest possibly seen]"));
+	// sevenfm: try to turn to closest possibly seen opponent
+	if (pSoldier->CheckInitialAP() &&
+		pSoldier->AnimEndHeight() >= ANIM_CROUCH &&
+		!pSoldier->bBlindedCounter &&
+		!(pSoldier->usSoldierFlagMask2 & SOLDIER_AI_TURN_UNSEEN) &&
+		pSoldier->bActionPoints >= GetAPsToLook(pSoldier) &&
+		!TileIsOutOfBounds(sClosestPossiblySeenOpponent))
+	{
+		ubOpponentDir = AIDirection(pSoldier->sGridNo, sClosestPossiblySeenOpponent);
+
+		// if soldier is not already facing in that direction,
+		// and the opponent is close enough that he could possibly be seen
+		if (pSoldier->ubDirection != ubOpponentDir &&
+			pSoldier->InternalIsValidStance(ubOpponentDir, gAnimControl[pSoldier->usAnimState].ubEndHeight))
+		{
+			// turn
+			pSoldier->aiData.usActionData = ubOpponentDir;
+			pSoldier->aiData.bNextAction = AI_ACTION_NONE;
+			pSoldier->aiData.usNextActionData = 0;
+
+			// don't turn to unseen again this turn
+			pSoldier->usSoldierFlagMask2 |= SOLDIER_AI_TURN_UNSEEN;
+
+			DebugAI(AI_MSG_INFO, pSoldier, String("turn to closest possibly seen opponent"));
+			return(AI_ACTION_CHANGE_FACING);
+		}
+	}
+
+	// if we can move at least 1 square's worth
+	// and have more APs than we want to reserve
+	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Main Red decisions]"));
+
+	if (ubCanMove && pSoldier->bActionPoints > APBPConstants[MAX_AP_CARRIED])
+	{
+		// sevenfm: blinded soldier only interested in hiding
+		if (pSoldier->bBlindedCounter)
+		{
+			DebugAI( AI_MSG_INFO, pSoldier, String("blinded soldier is only interested in hiding"));
+			// only interested in hiding out...
+			bSeekPts = -99;
+			bHelpPts = -99;
+			bHidePts =  +1;
+			bWatchPts = -99;
+		}
+		else
+		{
+			DebugAI( AI_MSG_INFO, pSoldier, String("checking hide/seek/help/watch points"));
+			
+			// calculate initial points for watch based on highest watch loc
+			bWatchPts = GetHighestWatchedLocPoints(pSoldier->ubID);
+			if (bWatchPts <= 0)
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("no watch locations - disable watch"));
+				bWatchPts = -99;
+			}
+			if (TileIsOutOfBounds(sClosestFriend))
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("no reachable friend - disable help"));
+				bHelpPts = -99;
+			}
+			if (TileIsOutOfBounds(sClosestDisturbance))
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("no reachable disturbance - disable seek"));
+				bSeekPts = -99;
+			}
+			if (TileIsOutOfBounds(sClosestOpponent))
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("no opponents known - disable hide"));
+				bHidePts = -99;
+			}
+			if (pSoldier->SkipCoverCheck())
+			{
+				DebugAI( AI_MSG_INFO, pSoldier, String("skip cover check - disable hide, seek and help"));
+				bHidePts = -99;
+				bSeekPts = -99;
+				bHelpPts = -99;
+			}
+			if (pSoldier->usSkillCounter[SOLDIER_COUNTER_COVER])
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("soldier executed AI_ACTION_TAKE_COVER this turn - disable seek and help"));
+				bSeekPts = -99;
+				bHelpPts = -99;
+			}
+			// can help only at the start of the turn
+			if (!pSoldier->CheckInitialAP())
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("not at the start of the turn - disable help"));
+				bHelpPts = -99;
+			}
+			// disable seek/help if soldier is lying prone in safe place and saw enemy recently and can attack him
+			if (pSoldier->AnimEndHeight() == ANIM_PRONE &&
+				pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
+				fSafeSpot &&
+				!pSoldier->RushAttackAdvance() &&
+				!MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) &&
+				GuySawEnemy(pSoldier) &&
+				!TileIsOutOfBounds(sClosestDisturbance) &&
+				AIGunRange(pSoldier) >= PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) &&
+				CountFriendsBlack(pSoldier, sClosestDisturbance) == 0 &&
+				!AICheckSuccessfulAttack(pSoldier, TRUE))
+			{
+				bSeekPts = -99;
+				if (!AIRoleMedic(pSoldier))
+					bHelpPts = -99;
+				DebugAI(AI_MSG_INFO, pSoldier, String("lying prone - disable seek and help (except medics)"));
+			}
+			// disable seek/help not at the start of the turn
+			/*if (!pSoldier->RushAttackAdvance() &&
+				(pSoldier->bTilesMoved ||
+				GuySawEnemy(pSoldier, SEEN_THIS_TURN) ||
+				pSoldier->FiredThisTurn() || 
+				pSoldier->bInitialActionPoints - pSoldier->bActionPoints > APBPConstants[MAX_AP_CARRIED]))
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("not at the start of the turn - disable help and seek"));					
+				bSeekPts = -99;
+				bHelpPts = -99;
+			}*/
+			// no taking cover in deep water
+			if( DeepWater(pSoldier->sGridNo, pSoldier->pathing.bLevel) )
+			{
+				DebugAI( AI_MSG_INFO, pSoldier, String("deep water - disable hide"));
+				bHidePts = -99;
+			}
+			// sevenfm: stationary should not seek/help
+			if ( pSoldier->aiData.bOrders == STATIONARY )
+			{
+				bSeekPts = -99;
+				bHelpPts = -99;
+				DebugAI( AI_MSG_INFO, pSoldier, String("disable seek/help for stationary/snipers"));
+			}
+			// sevenfm: don't help if seen enemy recently or under fire
+			if( (GuySawEnemy(pSoldier) || pSoldier->aiData.bUnderFire) && !AIRoleMedic(pSoldier) )
+			{
+				DebugAI( AI_MSG_INFO, pSoldier, String("seen enemy recently or under fire - disable help"));
+				bHelpPts = -99;
+			}
+			// special AI roles don't help
+			if (AISpecialRole(pSoldier))
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("special AI role - disable help"));
+				bHelpPts = -99;
+			}
+			// rush attack
+			if( pSoldier->RushAttackActive() )
+			{
+				DebugAI( AI_MSG_INFO, pSoldier, String("rush attack active - disable help"));
+				bHelpPts = -99;
+			}
+
+			// don't search for cover in realtime
+			if (!gfTurnBasedAI && !(pSoldier->CheckInitialAP() && (GuySawEnemy(pSoldier) || GuyHeardEnemy(pSoldier, HEARD_2_TURNS_AGO)) && Random(3) == 0))
+			{					
+				DebugAI(AI_MSG_INFO, pSoldier, String("don't search for cover in realtime"));
+				bHidePts = -99;
+			}
+
+			PrepareMainRedAIWeights(pSoldier, bSeekPts, bHelpPts, bHidePts, bWatchPts);				
+			DebugAI( AI_MSG_INFO, pSoldier, String("Basic weights: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
+
+			// sevenfm: snipers and soldiers with scoped guns should decide watch more often
+			if( AIGunScoped(pSoldier) )
+			{
+				bWatchPts++;
+			}
+			if( AIRoleSniper(pSoldier) )
+			{
+				bWatchPts++;
+			}
+
+			// sevenfm: use watching more often when using focus skill and in safe spot
+			if (pSoldier->IsFocusing() && fSafeSpot)
+			{
+				bWatchPts++;
+			}
+
+			// sevenfm: disable seek/help when in building and seen enemy recently
+			// check that closest reachable enemy is not in the same building
+			// check that we can attack enemy with current gun
+			if( (GuySawEnemy(pSoldier) && RangeChangeDesire(pSoldier) < 4 || CountSeenEnemiesLastTurn(pSoldier) > 0 ) &&
+				InARoom(pSoldier->sGridNo, NULL) &&
+				!TileIsOutOfBounds(sClosestDisturbance) &&
+				!SameBuilding(pSoldier->sGridNo, sClosestDisturbance) &&
+				!pSoldier->RushAttackAdvance() &&
+				AICheckHasGun(pSoldier) &&
+				//!AICheckShortWeaponRange(pSoldier) &&
+				AIGunRange(pSoldier) * 3 / 2 >= PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) )
+			{					
+				bSeekPts = -99;
+				if(!AIRoleMedic(pSoldier))
+					bHelpPts = -99;
+				DebugAI( AI_MSG_INFO, pSoldier, String("disable seek/help when in a building and seen enemy recently"));
+				DebugAI( AI_MSG_INFO, pSoldier, String("Weights: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
+			}
+
+			BOOLEAN fAllowWatch = FALSE;
+			// sevenfm: sometimes allow watch even in dangerous place to make AI behavior more diverse and surprise player
+			if (Chance(10 * GetHighestWatchedLocPoints(pSoldier->ubID)))
+			{
+				fAllowWatch = TRUE;
+			}
+
+			// sevenfm: penalize watching if soldier is under fire or in dangerous place
+			if( pSoldier->CheckInitialAP() &&
+				(!fAnyCover && !fProneSightCover && pSoldier->pathing.bLevel == 0 && !fAllowWatch ||
+				pSoldier->aiData.bUnderFire && !fAllowWatch ||
+				InLightAtNight(pSoldier->sGridNo, pSoldier->pathing.bLevel) && !InARoom(pSoldier->sGridNo, NULL)) )
+			{
+				// prefer hiding when in dangerous place
+				if (bHidePts > -90)
+				{
+					bWatchPts = min(bWatchPts, bHidePts - 1);
+				}
+				DebugAI( AI_MSG_INFO, pSoldier, String("prefer hiding when in dangerous place"));
+				DebugAI( AI_MSG_INFO, pSoldier, String("Weights: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
+			}
+
+			// sevenfm: don't watch when overcrowded and not in a building
+			if (!InARoom(pSoldier->sGridNo, NULL) && !fAnyCover && !fAllowWatch)
+			{
+				bWatchPts -= CountNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 8);
+				DebugAI( AI_MSG_INFO, pSoldier, String("Overcrowded: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
+			}								
+
+			// penalty to watch decision weight from successful attack
+			if( AICheckSuccessfulAttack(pSoldier, TRUE) && !AIRoleSniper(pSoldier) )
+			{
+				bWatchPts -= 1;
+				DebugAI( AI_MSG_INFO, pSoldier, String("Successful attack: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
+			}
+
+			// sevenfm: watching modifiers depending on watched spot and enemy
+			bHighestWatchLoc = GetHighestVisibleWatchedLoc( pSoldier->ubID );
+			if (bHighestWatchLoc != -1)
+			{
+				INT32 sWatchSpot = gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc];
+				INT8 bWatchLevel = gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc];
+
+				if (!TileIsOutOfBounds(sWatchSpot))
+				{
+					if (pSoldier->aiData.bOrders != STATIONARY && !AIRoleSniper(pSoldier))
+					{
+						UINT8 ubFriendsBlackWatch = CountFriendsBlack(pSoldier, sWatchSpot);
+						if (!fAllowWatch)
+						{
+							bWatchPts -= ubFriendsBlackWatch;
+						}
+						
+						DebugAI(AI_MSG_INFO, pSoldier, String("Friends black at watched location %d", ubFriendsBlackWatch));
+						DebugAI(AI_MSG_INFO, pSoldier, String("Weight: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
+
+						// penalize watching at night if soldier has no NVG and watched location is not in light
+						if (NightLight() &&
+							!InLightAtNight(sWatchSpot, bWatchLevel) &&
+							!AICheckNVG(pSoldier) &&
+							!InARoom(pSoldier->sGridNo, NULL))
+						{
+							bWatchPts -= 1;
+							DebugAI(AI_MSG_INFO, pSoldier, String("penalize watching at night as soldier has no NVG and watched location is not in light"));
+							DebugAI(AI_MSG_INFO, pSoldier, String("Weight: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
+						}
+
+						// penalize watching if watched location is too far for weapon
+						if (AIGunRange(pSoldier) < PythSpacesAway(pSoldier->sGridNo, sWatchSpot))
+						{
+							bWatchPts -= (PythSpacesAway(pSoldier->sGridNo, sWatchSpot) - AIGunRange(pSoldier)) / 4;
+							DebugAI(AI_MSG_INFO, pSoldier, String("penalize watching because of short weapon range"));
+							DebugAI(AI_MSG_INFO, pSoldier, String("Weight: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
+						}
+
+						// penalize watching if enemy has high interrupt level and watching soldier has no prone sight cover
+						INT8 bMaxEnemyLevel = FindMaxEnemyInterruptLevel(pSoldier, sWatchSpot, bWatchLevel, TACTICAL_RANGE / 8);
+						INT8 bMyEffectiveLevel = AIEstimateInterruptLevel(pSoldier) + CountNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4);
+						if (bMaxEnemyLevel > bMyEffectiveLevel &&
+							!fAllowWatch &&
+							LOS_LocationStance(sWatchSpot, bWatchLevel, ANIM_STAND, pSoldier->sGridNo, pSoldier->pathing.bLevel, ANIM_PRONE, MAX_VISION_RANGE))
+						{
+							bWatchPts -= bMaxEnemyLevel - bMyEffectiveLevel;
+							DebugAI(AI_MSG_INFO, pSoldier, String("penalize watching - high enemy interrupt level and no prone cover from watched location"));
+							DebugAI(AI_MSG_INFO, pSoldier, String("Weight: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
+						}
+
+						// penalize watching if we outnumber enemy
+						if (AICheckWeOutnumber(pSoldier, sWatchSpot) && !fAllowWatch)
+						{
+							bWatchPts -= 1;
+							DebugAI(AI_MSG_INFO, pSoldier, String("We outnumber: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
+						}
+					}
 				}				
 
-				// if WATCHING is possible and at least as desirable as anything else
-				if ((bWatchPts > -90) && (bWatchPts >= bSeekPts) && (bWatchPts >= bHelpPts) && (bWatchPts >= bHidePts ))
+				// sevenfm: prefer hiding if soldier cannot interrupt
+				if (pSoldier->CheckInitialAP() &&
+					!pSoldier->CanInterrupt())
 				{
-					DebugAI( AI_MSG_INFO, pSoldier, String("[watch]"));
-
-					// take a look at our highest watch point... if it's still visible, turn to face it and then wait
-					bHighestWatchLoc = GetHighestVisibleWatchedLoc( pSoldier->ubID );
-					//sDistVisible =  DistanceVisible( pSoldier, DIRECTION_IRRELEVANT, DIRECTION_IRRELEVANT, gsWatchedLoc[ pSoldier->ubID ][ bHighestWatchLoc ] );
-
-					if ( bHighestWatchLoc != -1 )
+					if (bHidePts > -90)
 					{
-						// see if we need turn to face that location
-						ubOpponentDir = AIDirection(pSoldier->sGridNo, gsWatchedLoc[ pSoldier->ubID ][ bHighestWatchLoc ]);
+						bWatchPts = min(bWatchPts, bHidePts - 1);
+					}
+					DebugAI(AI_MSG_INFO, pSoldier, String("soldier cannot interrupt, prefer hiding instead of watching"));
+					DebugAI(AI_MSG_INFO, pSoldier, String("Weights: hide = %d, seek = %d, watch = %d, help = %d", bHidePts, bSeekPts, bWatchPts, bHelpPts));
+				}
+			}
 
-						DebugAI(AI_MSG_INFO, pSoldier, String("Highest watch location: [%d] %d %d watch dir: %d", bHighestWatchLoc, gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc], gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc], ubOpponentDir));
+			// penalize seek/help if target is too far
+			INT32 sFromSpot;
+			INT16 sCheckRange;
+			INT16 sSeekRange = SeekRange(pSoldier, &sFromSpot);
 
-						// consider at least crouching
-						if( gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND &&
-							IsValidStance( pSoldier, ANIM_CROUCH ) &&
-							pSoldier->bActionPoints >= GetAPsCrouch(pSoldier, TRUE) )
-						{
-							pSoldier->aiData.usActionData = ANIM_CROUCH;
+			if( pSoldier->bTeam == ENEMY_TEAM &&
+				pSoldier->ubSoldierClass != SOLDIER_CLASS_ADMINISTRATOR &&
+				pSoldier->aiData.bOrders != SEEKENEMY &&
+				!pSoldier->RushAttackAdvance() &&
+				(AICheckTown() || AICheckUnderground()) &&
+				CountPublicKnownEnemies(pSoldier) < 10 - 2 * gGameOptions.ubDifficultyLevel &&
+				!TileIsOutOfBounds(sFromSpot) && 
+				sSeekRange > 0 )
+			{
+				// penalize seek
+				if(!TileIsOutOfBounds(sClosestDisturbance))
+				{
+					sCheckRange = PythSpacesAway(sFromSpot, sClosestDisturbance);
+					bSeekPts -= sCheckRange / sSeekRange;
+					DebugAI( AI_MSG_INFO, pSoldier, String("Penalize seek distance: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
+				}
+				// penalize help
+				if (!TileIsOutOfBounds(sClosestFriend))
+				{
+					sCheckRange = PythSpacesAway(sFromSpot, sClosestFriend);
+					bHelpPts -= sCheckRange / sSeekRange;
+					DebugAI( AI_MSG_INFO, pSoldier, String("Penalize help distance: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
+				}
+			}
 
-							DebugAI( AI_MSG_INFO, pSoldier, String("crouch to watch"));
-							return(AI_ACTION_CHANGE_STANCE);
-						}
+			if( pSoldier->RetreatActive() )
+			{
+				// no seeking when retreating
+				bSeekPts = -99;
+				// no helping when retreating
+				bHelpPts = -99;
 
-						// raise weapon if not raised
-						if( PickSoldierReadyAnimation( pSoldier, FALSE, FALSE ) != INVALID_ANIMATION &&
-							!WeaponReady(pSoldier) &&
-							(pSoldier->bBreath > OKBREATH * 2 || GetBPCostPer10APsForGunHolding(pSoldier, TRUE) < 30) &&
-							pSoldier->bActionPoints >= GetAPsToReadyWeapon( pSoldier, PickSoldierReadyAnimation( pSoldier, FALSE, FALSE ) ) )
-						{
-							DebugAI( AI_MSG_INFO, pSoldier, String("raise weapon"));
-							return AI_ACTION_RAISE_GUN;
-						}
+				if( bHidePts > -90 )
+				{
+					bWatchPts = min(bWatchPts, bHidePts - 1);
+				}
+			}
+
+			if( pSoldier->RushAttackAdvance() )
+			{
+				bSeekPts += 4;
+				bWatchPts -= 4;
+			}
+
+			// sevenfm: more active civilians
+			/*if(pSoldier->bTeam == CIV_TEAM && !pSoldier->aiData.bNeutral && pSoldier->ubCivilianGroup != NON_CIV_GROUP)
+			{
+				bSeekPts += 2;
+				bWatchPts -= 2;
+			}*/
+
+			// AI medics prefer help over seek
+			if (AIRoleMedic(pSoldier))
+			{
+				if (bHidePts > -90)
+					bSeekPts = min(bSeekPts, bHidePts - 1);
+			}
+		}
+
+		DebugAI( AI_MSG_INFO, pSoldier, String("Decision weights: hide = %d, seek = %d, watch = %d, help = %d",bHidePts,bSeekPts,bWatchPts,bHelpPts));
+
+		// while one of the three main RED REACTIONS remains viable
+		while ((bSeekPts > -90) || (bHelpPts > -90) || (bHidePts > -90) )
+		{	
+			//////////////////////////////////////////////////////////////////////
+			// RED Seek
+			//////////////////////////////////////////////////////////////////////				
+
+			// if SEEKING is possible and at least as desirable as helping or hiding
+			if ( ((bSeekPts > -90) && (bSeekPts >= bHelpPts) && (bSeekPts >= bHidePts) && (bSeekPts >= bWatchPts )) )
+			{
+				DebugAI( AI_MSG_INFO, pSoldier, String("[seek]"));
+
+				// sevenfm: disable help if seek decided to prevent AI from going back and forth
+				bHelpPts = -99;
+
+				// if there is an opponent reachable					
+				// sevenfm: allow seeking in prone stance if we haven't seen enemy for several turns
+				// allow seeking if current spot is dangerous (no prone sight cover or under attack)
+				if (!TileIsOutOfBounds(sClosestDisturbance))
+				{
+					// sevenfm: before anything else, try to turn to closest disturbance
+					/*DebugAI( AI_MSG_TOPIC, pSoldier, String("[turn to closest threat before seeking]"));
+					if( !TileIsOutOfBounds(sClosestThreat) &&
+						GuySawEnemy(pSoldier) &&
+						pSoldier->AnimEndHeight() > ANIM_PRONE &&
+						!(pSoldier->usSoldierFlagMask2 & SOLDIER_AI_TURN_UNSEEN) &&
+						LOS_Virtual(pSoldier, sClosestThreat, bClosestThreatLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS) )
+					{
+						ubOpponentDir = AIDirection(pSoldier->sGridNo, sClosestThreat);
 
 						// if soldier is not already facing in that direction,
 						// and the opponent is close enough that he could possibly be seen
@@ -7558,345 +6430,1175 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 						{
 							// turn
 							pSoldier->aiData.usActionData = ubOpponentDir;
-							//pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
-							DebugAI( AI_MSG_INFO, pSoldier, String("turn to watched location"));
+							pSoldier->aiData.bNextAction = AI_ACTION_NONE;
+							pSoldier->aiData.usNextActionData = 0;
+
+							// don't turn to unseen again this turn
+							pSoldier->usSoldierFlagMask2 |= SOLDIER_AI_TURN_UNSEEN;
+
+							DebugAI( AI_MSG_INFO, pSoldier, String("turn to closest threat before seeking"));
 							return(AI_ACTION_CHANGE_FACING);
-						}						
-
-						// possibly go prone, check that we'll have line of sight to standing enemy at watched location
-						// only in turnbased and only at the start of new turn
-						if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH &&
-							IsValidStance( pSoldier, ANIM_PRONE ) &&
-							pSoldier->bActionPoints >= GetAPsProne(pSoldier, TRUE) &&
-							(!InARoom(pSoldier->sGridNo, NULL) || pSoldier->pathing.bLevel > 0 || pSoldier->aiData.bUnderFire) &&
-							gfTurnBasedAI &&
-							//pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
-							LOS_LocationStance(pSoldier->sGridNo, pSoldier->pathing.bLevel, ANIM_PRONE, gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc], gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc], ANIM_STAND, MAX_VISION_RANGE))
-						{
-							pSoldier->aiData.usActionData = ANIM_PRONE;
-
-							if (PickSoldierReadyAnimation(pSoldier, FALSE, FALSE) != INVALID_ANIMATION &&
-								pSoldier->bActionPoints >= GetAPsProne(pSoldier, TRUE) + GetAPsToReadyWeapon(pSoldier, PickSoldierReadyAnimation(pSoldier, FALSE, FALSE)))
-							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("raise weapon after going prone"));
-								pSoldier->aiData.bNextAction = AI_ACTION_RAISE_GUN;
-							}
-							//pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
-							//pSoldier->aiData.usNextActionData = 0;
-
-							DebugAI( AI_MSG_INFO, pSoldier, String("go prone"));
-							return(AI_ACTION_CHANGE_STANCE);
 						}
+					}*/
 
-						// possibly start focus on watched location
-						/*if (pSoldier->ubDirection == ubOpponentDir &&
-							WeaponReady(pSoldier) &&
-							AIGunInHandScoped(pSoldier) &&
-							!pSoldier->IsFocusing() &&
-							pSoldier->bActionPoints >= GetAPsToFocus(pSoldier, gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc]) &&
-							CheckFocusSpot(pSoldier, gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc], gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc]) &&
-							pSoldier->CanFocus(gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc], gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc]))
+					//////////////////////////////////////////////////////////////////////
+					// SEEK CLOSEST DISTURBANCE: GO DIRECTLY TOWARDS CLOSEST KNOWN OPPONENT
+					//////////////////////////////////////////////////////////////////////
+
+					INT16 bReserveSeekAP = 0;
+					UINT16 usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_SEEK_OPPONENT);
+					INT32 sTestMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestDisturbance, bReserveSeekAP, AI_ACTION_SEEK_OPPONENT, 0);
+
+					if(!TileIsOutOfBounds(sClosestDisturbance) && 
+						!TileIsOutOfBounds(sTestMoveSpot) &&
+						PythSpacesAway(sTestMoveSpot, sClosestDisturbance) <= DAY_VISION_RANGE &&
+						!SightCoverAtSpot(pSoldier, sTestMoveSpot, ANIM_STAND, FALSE) &&
+						!pSoldier->RushAttackAdvance() &&
+						!MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE))
+					{
+						if (usMovementMode == RUNNING || usMovementMode == WALKING)
 						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("start focusing at watched location: spot %d level %d", gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc], gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc]));
-
-							pSoldier->ubAISkillUse = SKILLS_FOCUS;
-							pSoldier->aiData.usActionData = gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc];
-							pSoldier->bTargetLevel = gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc];
-							return AI_ACTION_USE_SKILL;
-						}*/
-
-						// sevenfm: possibly use focus to scan area
-						if ((gfTurnBasedAI || pSoldier->CheckInitialAP()) &&
-							SoldierAI(pSoldier) &&
-							WeaponReady(pSoldier) &&
-							AIGunInHandScoped(pSoldier) &&
-							pSoldier->bActionPoints >= APBPConstants[AP_SPOTTER] &&
-							//!pSoldier->aiData.bUnderFire &&
-							//!GuySawEnemy(pSoldier, SEEN_LAST_TURN) &&
-							!TileIsOutOfBounds(sClosestOpponent) &&
-							PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 2 &&
-							!pSoldier->IsFocusing() &&
-							pSoldier->CanUseSkill(SKILLS_FOCUS, FALSE) &&
-							(AIRoleSniper(pSoldier) || Chance(10 * SoldierDifficultyLevel(pSoldier))))
-						{
-							INT32 sFocusSpot;
-							INT8 bFocusLevel;
-
-							if (FindCombatFocusSpot(pSoldier, sFocusSpot, bFocusLevel))
+							bReserveSeekAP = APBPConstants[AP_CHANGE_FACING] + GetAPsCrouch(pSoldier, TRUE);
+							if (!SightCoverAtSpot(pSoldier, sTestMoveSpot, ANIM_CROUCH, FALSE))
 							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("start focusing at location: spot %d level %d", sFocusSpot, bFocusLevel));
-
-								pSoldier->ubAISkillUse = SKILLS_FOCUS;
-								pSoldier->aiData.usActionData = sFocusSpot;
-								pSoldier->bTargetLevel = bFocusLevel;
-
-								if (!gfTurnBasedAI)
-								{
-									pSoldier->aiData.bNextAction = AI_ACTION_WAIT;
-									pSoldier->aiData.usNextActionData = RealtimeDelay(pSoldier);
-								}
-
-								return AI_ACTION_USE_SKILL;
+								bReserveSeekAP += GetAPsProne(pSoldier, TRUE);
 							}
 						}
-
-						//ScreenMsg(FONT_MCOLOR_LTBLUE, MSG_INTERFACE, L"[%d] watch", pSoldier->ubID);
-						//BeginMultiPurposeLocator(gsWatchedLoc[ pSoldier->ubID ][ bHighestWatchLoc ], gbWatchedLocLevel[ pSoldier->ubID ][ bHighestWatchLoc ], FALSE);
-
-						DebugAI( AI_MSG_INFO, pSoldier, String("watch at %d level %d", gsWatchedLoc[ pSoldier->ubID ][ bHighestWatchLoc ], gbWatchedLocLevel[ pSoldier->ubID ][ bHighestWatchLoc ]));
-						return(AI_ACTION_NONE);
-						//return(AI_ACTION_END_TURN);
+						else if (usMovementMode == SWATTING)
+						{
+							bReserveSeekAP = APBPConstants[AP_LOOK_CROUCHED] + GetAPsProne(pSoldier, TRUE);
+						}
 					}
 
-					bWatchPts = -99;
-					DebugAI( AI_MSG_INFO, pSoldier, String("watch failed"));
-				}
-				
-				// if HELPING is possible and at least as desirable as seeking or hiding
-				if ((bHelpPts > -90) && (bHelpPts >= bSeekPts) && (bHelpPts >= bHidePts) && (bHelpPts >= bWatchPts ))
-				{
-					DebugAI( AI_MSG_INFO, pSoldier, String("[help]"));
+					DebugAI( AI_MSG_INFO, pSoldier, String("ReserveSeekAP %d", bReserveSeekAP));
 
-					// sevenfm: disable seek if help decided to prevent AI from going back and forth
-					bSeekPts = -99;
-
-					if (!TileIsOutOfBounds(sClosestFriend) )
+					// sevenfm: sClosestDisturbance is the climb point
+					// if we already there, then try to climb
+					if (pSoldier->sGridNo == sClosestDisturbance)
 					{
-						//////////////////////////////////////////////////////////////////////
-						// GO DIRECTLY TOWARDS CLOSEST FRIEND UNDER FIRE OR WHO LAST RADIOED
-						//////////////////////////////////////////////////////////////////////
-						DebugAI( AI_MSG_INFO, pSoldier, String("closest friend %d", sClosestFriend));
-
-						INT16 bReserveAP = GetAPsCrouch( pSoldier, TRUE);
-						if(fHelpClimb || DetermineMovementMode(pSoldier, AI_ACTION_SEEK_FRIEND) == RUNNING)
+						DebugAI(AI_MSG_INFO, pSoldier, String("at seek spot already"));
+						if (fSeekClimb)
 						{
-							bReserveAP = 0;
-						}
-						DebugAI( AI_MSG_INFO, pSoldier, String("reserve %d AP", bReserveAP));
+							DebugAI(AI_MSG_INFO, pSoldier, String("climb spot"));
 
-						pSoldier->aiData.usActionData = InternalGoAsFarAsPossibleTowards(pSoldier,sClosestFriend,bReserveAP, AI_ACTION_SEEK_FRIEND,0);
-						DebugAI( AI_MSG_INFO, pSoldier, String("found help spot %d", pSoldier->aiData.usActionData));
-
-						sDangerousSpot = NOWHERE;
-						sLastSafeSpot = NOWHERE;
-
-						if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) && 
-							AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_SEEK_FRIEND, sClosestFriend, bClosestDisturbanceLevel, sDangerousSpot))
-						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("dangerous spot! abort!"));
-							pSoldier->aiData.usActionData = NOWHERE;
-						}
-
-						if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) &&
-							AbortPath(pSoldier, AI_ACTION_SEEK_FRIEND, sClosestDisturbance, bClosestDisturbanceLevel, sDangerousSpot, sLastSafeSpot))
-						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("dangerous spot! abort!"));
-							pSoldier->aiData.usActionData = NOWHERE;
-						}
-
-						// if new spot is safe to move
-						if( !TileIsOutOfBounds(pSoldier->aiData.usActionData))
-						{
-							if ( fHelpClimb )
+							// wait for next turn if turnbased (to climb with max APs)
+							if (gfTurnBasedAI &&
+								pSoldier->bActionPoints < pSoldier->bInitialActionPoints)
 							{
-								// need to climb AND have enough APs to get there this turn
-								if (pSoldier->sGridNo == sClosestFriend)
+								DebugAI(AI_MSG_INFO, pSoldier, String("wait for next turn to climb with full AP"));
+
+								pSoldier->aiData.bNextAction = AI_ACTION_NONE;
+								pSoldier->aiData.usNextActionData = 0;
+								return AI_ACTION_END_TURN;
+							}
+
+							// climb
+							if (IsActionAffordable(pSoldier, AI_ACTION_CLIMB_ROOF))
+							{
+								DebugAI(AI_MSG_INFO, pSoldier, String("climb"));
+
+								pSoldier->aiData.bNextAction = AI_ACTION_NONE;
+								pSoldier->aiData.usNextActionData = 0;
+								return AI_ACTION_CLIMB_ROOF;
+							}
+
+							// cannot climb at all
+							DebugAI(AI_MSG_INFO, pSoldier, String("cannot climb"));
+						}
+						else if(ubSeekType == SEEK_JUMP_WINDOW)
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("jump window spot"));
+
+							// wait for next turn if turnbased
+							if (gfTurnBasedAI &&
+								pSoldier->bActionPoints < pSoldier->bInitialActionPoints &&
+								!IsActionAffordable(pSoldier, AI_ACTION_JUMP_WINDOW))
+							{
+								DebugAI(AI_MSG_INFO, pSoldier, String("wait for next turn to jump window with full AP"));
+
+								pSoldier->aiData.bNextAction = AI_ACTION_NONE;
+								pSoldier->aiData.usNextActionData = 0;
+								return AI_ACTION_END_TURN;
+							}
+
+							if (DecideJumpWindow(pSoldier, sClosestOpponent))
+								return pSoldier->aiData.bAction;
+
+							DebugAI(AI_MSG_INFO, pSoldier, String("cannot jump window"));
+						}
+						else if (ubSeekType == SEEK_PLANT_BOMB)
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("plant bomb spot"));
+
+							// wait for next turn if turnbased
+							if (gfTurnBasedAI &&
+								pSoldier->bActionPoints < pSoldier->bInitialActionPoints &&
+								!IsActionAffordable(pSoldier, AI_ACTION_PLANT_BOMB))
+							{
+								DebugAI(AI_MSG_INFO, pSoldier, String("wait for next turn to plant bomb with full AP"));
+
+								pSoldier->aiData.bNextAction = AI_ACTION_NONE;
+								pSoldier->aiData.usNextActionData = 0;
+								return AI_ACTION_END_TURN;
+							}
+
+							if (DecideBlowUpObstacle(pSoldier, sClosestOpponent))
+								return pSoldier->aiData.bAction;
+						}
+					}
+					else
+					{
+						DebugAI(AI_MSG_INFO, pSoldier, String("try to move towards closest disturbance %d reserving %d AP", sClosestDisturbance, bReserveSeekAP));
+
+						INT32 sAdvanceSpot = NOWHERE;
+
+						// determine regular move spot
+						INT32 sMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestDisturbance, bReserveSeekAP, AI_ACTION_SEEK_OPPONENT, 0);
+						DebugAI(AI_MSG_INFO, pSoldier, String("move spot %d", sMoveSpot));
+
+						DebugAI(AI_MSG_INFO, pSoldier, String("possibly find unlimited sight cover advance spot"));
+						// sevenfm: try to advance using sight cover
+						if( gfTurnBasedAI &&
+							AllowComplexAI(pSoldier) &&
+							!TileIsOutOfBounds(sMoveSpot) &&
+							TileIsOutOfBounds(sAdvanceSpot) &&
+							UseSightCoverAdvance(pSoldier) &&
+							!pSoldier->RushAttackAdvance() &&
+							(AICheckTown() || AICheckUnderground() || AICheckShortWeaponRange(pSoldier) || !AICheckHasGun(pSoldier) || CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) > 0) &&
+							!AICheckSuccessfulAttack(pSoldier, TRUE) &&
+							!TileIsOutOfBounds(sClosestOpponent) &&
+							//PythSpacesAway(sMoveSpot, sClosestOpponent) < AIMaxDistanceVisible(NULL, sMoveSpot, pSoldier->pathing.bLevel) &&
+							(PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE || 
+							(AISpecialRole(pSoldier) || TeamHighPercentKilled(pSoldier->bTeam) || pSoldier->aiData.bAIMorale < MORALE_CONFIDENT) && PythSpacesAway(sMoveSpot, sClosestOpponent) <= MAX_VISION_RANGE) &&
+							PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&								
+							(!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_STAND, FALSE) || InLightAtNight(sMoveSpot, pSoldier->pathing.bLevel) || CorpseWarning(pSoldier, sMoveSpot, pSoldier->pathing.bLevel)))
+						{
+							DebugAI( AI_MSG_INFO, pSoldier, String("find advance spot"));
+							sAdvanceSpot = FindAdvanceSpot(pSoldier, sClosestDisturbance, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_SIGHT_COVER, TRUE);
+							
+							if( !TileIsOutOfBounds(sAdvanceSpot) )
+							{
+								DebugAI( AI_MSG_INFO, pSoldier, String("found advance spot %d", sAdvanceSpot));
+							}
+							else if (pSoldier->bActionPoints < pSoldier->bInitialActionPoints && 
+									(!pSoldier->RushAttackAdvance() || pSoldier->bActionPoints < APBPConstants[AP_MINIMUM] / 2) &&
+									(pSoldier->aiData.bOrders != SEEKENEMY || pSoldier->aiData.bAIMorale < MORALE_FEARLESS) &&
+									!AICheckUnderAttack(pSoldier, pSoldier->sGridNo, FALSE) &&
+									PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE &&
+									SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE))
+							{
+								DebugAI(AI_MSG_INFO, pSoldier, String("has sight cover at current spot, wait for next turn to check with full AP"));
+								return(AI_ACTION_END_TURN);
+							}
+						}
+
+						// sevenfm: try to find advance spot with prone sight cover
+						/*if (gfTurnBasedAI &&
+							!TileIsOutOfBounds(sMoveSpot) &&
+							TileIsOutOfBounds(sAdvanceSpot) &&
+							UseSightCoverAdvance(pSoldier) &&
+							!AICheckSuccessfulAttack(pSoldier, TRUE) &&
+							!TileIsOutOfBounds(sClosestOpponent) &&
+							(PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE || 
+							(AICheckSpecialRole(pSoldier) || TeamHighPercentKilled(pSoldier->bTeam) || pSoldier->aiData.bAIMorale < MORALE_CONFIDENT) && PythSpacesAway(sMoveSpot, sClosestOpponent) <= MAX_VISION_RANGE) &&
+							PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
+							!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_PRONE, FALSE))
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("find prone advance spot"));
+							sAdvanceSpot = FindAdvanceSpot(pSoldier, sClosestDisturbance, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_PRONE_COVER, FALSE);
+
+							if (!TileIsOutOfBounds(sAdvanceSpot))
+							{
+								DebugAI(AI_MSG_INFO, pSoldier, String("found prone advance spot %d", sAdvanceSpot));
+							}
+						}*/
+
+						DebugAI(AI_MSG_INFO, pSoldier, String("possibly find any cover advance spot"));
+						// sevenfm: try to find advance spot with any cover
+						if( gfTurnBasedAI &&
+							!TileIsOutOfBounds(sMoveSpot) &&
+							!TileIsOutOfBounds(sClosestOpponent) &&
+							TileIsOutOfBounds(sAdvanceSpot) &&
+							UseSightCoverAdvance(pSoldier) &&		
+							//PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) < DAY_VISION_RANGE * 2 &&
+							(PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE || 
+							(AISpecialRole(pSoldier) || TeamHighPercentKilled(pSoldier->bTeam) || pSoldier->aiData.bAIMorale < MORALE_CONFIDENT) && PythSpacesAway(sMoveSpot, sClosestOpponent) <= MAX_VISION_RANGE) &&
+							PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
+							(!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_PRONE, FALSE) || InLightAtNight(sMoveSpot, pSoldier->pathing.bLevel) || CorpseWarning(pSoldier, sMoveSpot, pSoldier->pathing.bLevel)) &&
+							!AnyCoverAtSpot(pSoldier, sMoveSpot) )
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("find any cover advance spot to %d", sClosestDisturbance));
+							sAdvanceSpot = FindAdvanceSpot(pSoldier, sClosestDisturbance, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_ANY_COVER, FALSE);
+							DebugAI(AI_MSG_INFO, pSoldier, String("advance spot %d", sAdvanceSpot));
+
+							if( !TileIsOutOfBounds(sAdvanceSpot) )
+							{
+								DebugAI( AI_MSG_INFO, pSoldier, String("found any cover advance spot %d", sAdvanceSpot));
+							}
+							else if (pSoldier->bActionPoints < pSoldier->bInitialActionPoints &&
+								(!pSoldier->RushAttackAdvance() || pSoldier->bActionPoints < APBPConstants[AP_MINIMUM] / 2) &&
+								(pSoldier->aiData.bOrders != SEEKENEMY || pSoldier->aiData.bAIMorale < MORALE_FEARLESS) &&
+								!AICheckUnderAttack(pSoldier, pSoldier->sGridNo, FALSE) &&
+								PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE &&
+								AnyCoverAtSpot(pSoldier, pSoldier->sGridNo))
+							{
+								// if not already crouched, crouch down first
+								if (pSoldier->AnimEndHeight() > ANIM_CROUCH &&
+									IsValidStance(pSoldier, ANIM_CROUCH) &&
+									GetAPsToChangeStance(pSoldier, ANIM_CROUCH) <= pSoldier->bActionPoints &&
+									!SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE))
 								{
-									DebugAI( AI_MSG_INFO, pSoldier, String("at climb gridno"));
+									pSoldier->aiData.usActionData = ANIM_CROUCH;
+									pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
+									pSoldier->aiData.usNextActionData = 0;
+									return AI_ACTION_CHANGE_STANCE;
+								}
 
-									// wait for next turn to have full APs
-									if( gfTurnBasedAI && pSoldier->bActionPoints < pSoldier->bInitialActionPoints )
-									{
-										DebugAI( AI_MSG_INFO, pSoldier, String("wait for next turn"));
-										return( AI_ACTION_END_TURN);
-									}
-									// climb
-									if( IsActionAffordable(pSoldier, AI_ACTION_CLIMB_ROOF) )
-									{
-										DebugAI( AI_MSG_INFO, pSoldier, String("climb"));
+								// if not prone, go prone first
+								if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) &&										
+									pSoldier->AnimEndHeight() > ANIM_PRONE &&
+									IsValidStance(pSoldier, ANIM_PRONE) &&
+									GetAPsToChangeStance(pSoldier, ANIM_PRONE) <= pSoldier->bActionPoints &&
+									!SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE))
+								{
+									pSoldier->aiData.usActionData = ANIM_PRONE;
+									pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
+									pSoldier->aiData.usNextActionData = 0;
+									return AI_ACTION_CHANGE_STANCE;
+								}
 
-										return( AI_ACTION_CLIMB_ROOF );
+								DebugAI(AI_MSG_INFO, pSoldier, String("has any cover at current spot, wait for next turn to check with full AP"));
+								return(AI_ACTION_END_TURN);
+							}
+						}
+
+						DebugAI(AI_MSG_INFO, pSoldier, String("possibly find sight cover advance spot"));
+						// try to find spot with sight cover - useful at night or when advancing using smoke
+						if (gfTurnBasedAI &&
+							AllowComplexAI(pSoldier) &&
+							!TileIsOutOfBounds(sMoveSpot) &&
+							TileIsOutOfBounds(sAdvanceSpot) &&
+							UseSightCoverAdvance(pSoldier) &&
+							!pSoldier->RushAttackAdvance() &&
+							!AICheckSuccessfulAttack(pSoldier, TRUE) &&
+							!TileIsOutOfBounds(sClosestOpponent) &&
+							(PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE || 
+							(AISpecialRole(pSoldier) || TeamHighPercentKilled(pSoldier->bTeam) || pSoldier->aiData.bAIMorale < MORALE_CONFIDENT) && PythSpacesAway(sMoveSpot, sClosestOpponent) <= MAX_VISION_RANGE) &&
+							PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 4 &&
+							pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
+							//(NightLight() || FindClosestVisibleSmoke(pSoldier, sSmokeSpot, bSmokeLevel, FALSE)) &&
+							FindClosestVisibleSmoke(pSoldier, sSmokeSpot, bSmokeLevel, FALSE) &&
+							!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_STAND, FALSE))
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("find sight advance spot"));
+							sAdvanceSpot = FindAdvanceSpot(pSoldier, sClosestDisturbance, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_SIGHT_COVER, FALSE, SPOT_FLAG_SMOKE);
+
+							if (!TileIsOutOfBounds(sAdvanceSpot))
+							{
+								DebugAI(AI_MSG_INFO, pSoldier, String("found sight advance spot %d", sAdvanceSpot));
+							}
+							else if (pSoldier->bActionPoints < pSoldier->bInitialActionPoints &&
+								(!pSoldier->RushAttackAdvance() || pSoldier->bActionPoints < APBPConstants[AP_MINIMUM] / 2) &&
+								(pSoldier->aiData.bOrders != SEEKENEMY || pSoldier->aiData.bAIMorale < MORALE_FEARLESS) &&
+								!AICheckUnderAttack(pSoldier, pSoldier->sGridNo, FALSE) &&
+								PythSpacesAway(sMoveSpot, sClosestOpponent) <= DAY_VISION_RANGE &&
+								SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE) && 
+								(InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, FALSE) || AnyCoverAtSpot(pSoldier, pSoldier->sGridNo)))
+							{
+								// if not already crouched, crouch down first
+								if (pSoldier->AnimEndHeight() > ANIM_CROUCH &&
+									IsValidStance(pSoldier, ANIM_CROUCH) &&
+									GetAPsToChangeStance(pSoldier, ANIM_CROUCH) <= pSoldier->bActionPoints &&
+									!SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE))
+								{
+									pSoldier->aiData.usActionData = ANIM_CROUCH;
+									pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
+									pSoldier->aiData.usNextActionData = 0;
+									return AI_ACTION_CHANGE_STANCE;
+								}
+
+								DebugAI(AI_MSG_INFO, pSoldier, String("has sight cover at current spot, wait for next turn to check with full AP"));
+								return(AI_ACTION_END_TURN);
+							}
+						}
+
+						// update path							
+						if( !TileIsOutOfBounds(sAdvanceSpot) )
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("find path to advance spot %d", sAdvanceSpot));
+							pSoldier->aiData.usActionData = InternalGoAsFarAsPossibleTowards(pSoldier, sAdvanceSpot, 0, AI_ACTION_SEEK_OPPONENT, 0);
+							DebugAI(AI_MSG_INFO, pSoldier, String("check path to advance spot %d path spot %d", sAdvanceSpot, pSoldier->aiData.usActionData));
+						}
+						else
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("find path to disturbance %d", sClosestDisturbance));
+							// failed to find any advance spot, use regular movement code								
+							pSoldier->aiData.usActionData = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestDisturbance, bReserveSeekAP, AI_ACTION_SEEK_OPPONENT, 0);
+							DebugAI(AI_MSG_INFO, pSoldier, String("check path to disturbance spot %d reserving %d AP, path spot %d", sClosestDisturbance, bReserveSeekAP, pSoldier->aiData.usActionData));
+						}
+
+						// if it's possible						
+						if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
+						{
+							BOOLEAN fAbortSeek = FALSE;
+							BOOLEAN fOvercrowded = FALSE;
+							sDangerousSpot = NOWHERE;
+							sLastSafeSpot = NOWHERE;
+
+							DebugAI( AI_MSG_INFO, pSoldier, String("found seek spot %d", pSoldier->aiData.usActionData));
+
+							fAbortSeek = AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_SEEK_OPPONENT, sClosestDisturbance, bClosestDisturbanceLevel, sDangerousSpot);
+
+							// sevenfm: need to check path for fresh corpses
+							if(!fAbortSeek)
+							{
+								DebugAI(AI_MSG_INFO, pSoldier, String("check path for dangerous spots"));
+								fAbortSeek = AbortPath(pSoldier, AI_ACTION_SEEK_OPPONENT, sClosestDisturbance, bClosestDisturbanceLevel, sDangerousSpot, sLastSafeSpot);
+								if(fAbortSeek && sLastSafeSpot != NOWHERE)
+								{
+									fAbortSeek = FALSE;
+									pSoldier->aiData.usActionData = sLastSafeSpot;
+								}
+							}
+
+							if( CountNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4) > 2 )
+							{
+								DebugAI( AI_MSG_INFO, pSoldier, String("current location is overcrowded"));
+								fOvercrowded = TRUE;
+							}
+
+							BOOLEAN fNoStartFlanking = FALSE;								
+
+							if (pSoldier->bTeam == ENEMY_TEAM &&
+								fSectorAttack && 
+								ubSectorLeader != NOBODY &&
+								(ubSectorLeader % 3) == 1)
+							{
+								fNoStartFlanking = TRUE;
+							}
+
+							DebugAI( AI_MSG_TOPIC, pSoldier, String("[Possibly start RED flanking]"));
+
+							// sevenfm: possibly start RED flanking
+							if (pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE &&
+								!(pSoldier->usSoldierFlagMask2 & SOLDIER_DISABLE_FLANKING) &&
+								!AICheckUnderground() &&
+								!fNoStartFlanking &&
+								pSoldier->bTeam == ENEMY_TEAM &&
+								( pSoldier->aiData.bAttitude == CUNNINGAID || pSoldier->aiData.bAttitude == CUNNINGSOLO ||
+								( pSoldier->aiData.bAttitude == BRAVESOLO || pSoldier->aiData.bAttitude == BRAVEAID ) && (fOvercrowded || pSoldier->RetreatActive()) ) &&									
+								pSoldier->bActionPoints >= APBPConstants[AP_MINIMUM] &&
+								pSoldier->CheckInitialAP() &&
+								!pSoldier->RushAttackActive() &&
+								pSoldier->ubSoldierClass != SOLDIER_CLASS_ADMINISTRATOR &&
+								!AIRoleCommander(pSoldier) &&
+								!AIRoleSniper(pSoldier) &&
+								!AIRoleMachinegunner(pSoldier) &&
+								!AIRoleMortarOperator(pSoldier) &&
+								(gAnimControl[ pSoldier->usAnimState ].ubHeight != ANIM_PRONE || fOvercrowded || pSoldier->RetreatActive()) &&
+								!pSoldier->aiData.bUnderFire &&
+								pSoldier->pathing.bLevel == 0 &&
+								( pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->aiData.bOrders == FARPATROL ||	pSoldier->aiData.bOrders == CLOSEPATROL && NightTime() ) &&
+								(!GuySawEnemy( pSoldier ) || fOvercrowded || pSoldier->RetreatActive() || fAbortSeek) &&
+								!Water(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
+								(fAbortSeek || CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) < CountNearbyFriends(pSoldier, sClosestDisturbance, MAX_FLANK_DIST) / 2) &&
+								PythSpacesAway ( pSoldier->sGridNo, sClosestDisturbance ) > MIN_FLANK_DIST &&
+								(PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < MAX_FLANK_DIST || fAbortSeek && pSoldier->aiData.bAttitude == CUNNINGSOLO) &&
+								(fAbortSeek || CountFriendsBetweenMeAndSpotFromSpot(pSoldier, sClosestDisturbance) > 0 || NightTime() || fOvercrowded))
+							{
+								UINT8 ubFriends, ubFriendsLeft, ubFriendsRight;
+								UINT8 ubDirection = AIDirection(sClosestDisturbance, pSoldier->sGridNo);
+
+								ubFriends = CountFriendsInDirectionFromSpot(pSoldier, sClosestDisturbance, ubDirection, VISION_RANGE * 2);
+								ubFriendsLeft = CountFriendsInDirectionFromSpot(pSoldier, sClosestDisturbance, gOneCDirection[ubDirection], VISION_RANGE * 2) +
+												CountFriendsInDirectionFromSpot(pSoldier, sClosestDisturbance, gTwoCDirection[ubDirection], VISION_RANGE * 2);
+								ubFriendsRight = CountFriendsInDirectionFromSpot(pSoldier, sClosestDisturbance, gOneCCDirection[ubDirection], VISION_RANGE * 2) +
+												CountFriendsInDirectionFromSpot(pSoldier, sClosestDisturbance, gTwoCCDirection[ubDirection], VISION_RANGE * 2);
+
+								BOOLEAN fLeftFlankPossible = FALSE;
+								BOOLEAN fRightFlankPossible = FALSE;
+
+								if (ubFriendsLeft < ubFriends)
+								{
+									DebugAI(AI_MSG_INFO, pSoldier, String("left flanking possible"));
+									fLeftFlankPossible = TRUE;
+								}
+
+								if (ubFriendsRight < ubFriends)
+								{
+									DebugAI(AI_MSG_INFO, pSoldier, String("right flanking possible"));
+									fRightFlankPossible = TRUE;
+								}
+
+								INT32 sFlankingSpot = NOWHERE;									
+								INT8 bAction = AI_ACTION_NONE;
+
+								// decide flanking direction
+								if (fLeftFlankPossible && !fRightFlankPossible)
+								{
+									bAction = AI_ACTION_FLANK_LEFT;
+								}
+								else if (fRightFlankPossible && !fLeftFlankPossible)
+								{
+									bAction = AI_ACTION_FLANK_RIGHT;
+								}
+								else if (fLeftFlankPossible && fRightFlankPossible)
+								{
+									if (Random(6) < 3)
+										bAction = AI_ACTION_FLANK_LEFT;
+									else
+										bAction = AI_ACTION_FLANK_RIGHT;
+								}
+								
+								if(bAction != AI_ACTION_NONE)
+								{
+									DebugAI(AI_MSG_INFO, pSoldier, String("search flanking spot for %s [%d]", szAction[bAction], bAction));
+
+									sFlankingSpot = FindFlankingSpot(pSoldier, sClosestDisturbance, bAction);
+
+									// if found good flank spot, start flanking
+									if (!TileIsOutOfBounds(sFlankingSpot))
+									{
+										DebugAI(AI_MSG_INFO, pSoldier, String("found flanking spot %d", sFlankingSpot));
+
+										INT8 bTacticalOrder;
+										if (bAction == AI_ACTION_FLANK_LEFT)
+											bTacticalOrder = TACTICAL_ORDER_FLANK_LEFT;
+										else
+											bTacticalOrder = TACTICAL_ORDER_FLANK_RIGHT;
+
+										pSoldier->aiData.usActionData = sFlankingSpot;
+
+										// start flanking order
+										pSoldier->StartTacticalOrder(bTacticalOrder, sClosestDisturbance, bClosestDisturbanceLevel, AIDirection(pSoldier->sGridNo, sClosestDisturbance), 0, FLANKING_DURATION);
+
+										// prevent this soldier from flanking in the future
+										pSoldier->usSoldierFlagMask2 |= SOLDIER_DISABLE_FLANKING;
+
+										// sevenfm: change orders when starting to flank
+										if (pSoldier->aiData.bOrders == CLOSEPATROL)
+										{
+											DebugAI(AI_MSG_INFO, pSoldier, String("change CLOSEPATROL to FARPATROL"));
+											pSoldier->aiData.bOrders = FARPATROL;
+										}
+
+										DebugAI(AI_MSG_INFO, pSoldier, String("start %s flanking", pSoldier->bTacticalOrder == TACTICAL_ORDER_FLANK_LEFT ? "left" : "right"));
+
+										//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"[%d] starts %s flanking around %d friends flank %d", pSoldier->ubID, pSoldier->bTacticalOrder == TACTICAL_ORDER_FLANK_LEFT ? L"left" : L"right", sClosestDisturbance, CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance));
+										//BeginMultiPurposeLocator(sClosestDisturbance, pSoldier->pathing.bLevel, FALSE);
+
+										return(bAction);
 									}
-									// don't have enough AP for climbing
-									DebugAI( AI_MSG_INFO, pSoldier, String("don't have enough AP for climbing"));
+									else
+									{
+										DebugAI(AI_MSG_INFO, pSoldier, String("cannot find flanking spot"));
+									}
 								}
 								else
 								{
-									DebugAI( AI_MSG_INFO, pSoldier, String("move to climbing spot"));
-									// move to climbing spot
-									return(AI_ACTION_SEEK_FRIEND);
+									DebugAI(AI_MSG_INFO, pSoldier, String("no valid flanking direction"));
+								}
+							}							
+
+							// if it's possible
+							if( !fAbortSeek )
+							{
+								DebugAI( AI_MSG_INFO, pSoldier, String("seek move is possible"));
+
+								if (fSeekClimb)
+								{
+									DebugAI( AI_MSG_INFO, pSoldier, String("move to climb spot"));
+									return( AI_ACTION_SEEK_OPPONENT );
 									//return AI_ACTION_MOVE_TO_CLIMB;
+								}
+								else
+								{
+									DebugAI( AI_MSG_INFO, pSoldier, String("move to disturbance"));
+
+									BOOLEAN fSkipCautiousMove = FALSE;
+									BOOLEAN fSlowMovement = FALSE;
+									BOOLEAN fApproachWatchedLocation = FALSE;
+
+									// reserve APs for a possible crouch plus a shot
+									INT8 bReserveAP = (INT8)(MinAPsToAttack(pSoldier, sClosestDisturbance, ADDTURNCOST, 0, TRUE) + GetAPsCrouch(pSoldier, TRUE));										
+
+									// slow movement forces soldier to use walking mode instead of running when approaching enemy
+									if (!pSoldier->RushAttackAdvance() &&
+										!(pSoldier->aiData.bUnderFire && !GuySawEnemy(pSoldier)) &&
+										CountFriendsBlack(pSoldier, sClosestDisturbance) == 0)
+									{
+										DebugAI(AI_MSG_INFO, pSoldier, String("use slow movement"));
+										fSlowMovement = TRUE;
+									}
+
+									// determine cautious move spot
+									INT32 sCautiousMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, pSoldier->aiData.usActionData, bReserveAP, AI_ACTION_SEEK_OPPONENT, fSlowMovement ? FLAG_CAUTIOUS : 0);
+									DebugAI(AI_MSG_INFO, pSoldier, String("found cautious move spot %d reserving %d AP moving to %d slow movement %d", sCautiousMoveSpot, bReserveAP, pSoldier->aiData.usActionData, fSlowMovement));										
+
+									// standard check for cautious move, only allow in safe place when not rushing and not advancing to cover spot
+									if (TileIsOutOfBounds(sCautiousMoveSpot) ||
+										sCautiousMoveSpot == pSoldier->aiData.usActionData ||
+										PythSpacesAway(sCautiousMoveSpot, sClosestDisturbance) >= PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) ||
+										pSoldier->RushAttackAdvance() ||
+										!TileIsOutOfBounds(sAdvanceSpot) ||
+										InLightAtNight(sCautiousMoveSpot, pSoldier->pathing.bLevel) ||
+										CountFriendsBlack(pSoldier, sClosestDisturbance) > 0 ||
+										pSoldier->aiData.bUnderFire && !GuySawEnemy(pSoldier) ||
+										FindBombNearby(pSoldier, sCautiousMoveSpot, BOMB_DETECTION_RANGE))
+										//CorpseWarning(pSoldier, sCautiousMoveSpot, pSoldier->pathing.bLevel) ||
+										//SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE) &&
+										//!SightCoverAtSpot(pSoldier, sCautiousMoveSpot, ANIM_STAND, FALSE) &&
+										//EnemyCanAttackSpot(pSoldier, sCautiousMoveSpot, pSoldier->pathing.bLevel)))
+									{
+										DebugAI(AI_MSG_INFO, pSoldier, String("moving to advance spot or new spot is dangerous - skip cautious move"));
+										fSkipCautiousMove = TRUE;
+									}
+
+									if (!TileIsOutOfBounds(sCautiousMoveSpot) &&
+										!fSkipCautiousMove &&
+										pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
+										!pSoldier->aiData.bUnderFire &&
+										!CorpseWarning(pSoldier, sCautiousMoveSpot, pSoldier->pathing.bLevel))
+									{
+										// check if we are approaching visible watched location
+										INT8 bHighestWatchLoc = GetHighestVisibleWatchedLoc(pSoldier->ubID);
+										INT32 sVisibleWatchSpot = NOWHERE;
+										INT8 bVisibleWatchLevel = 0;
+										INT8 bVisibleWatchPts = 0;
+
+										if (bHighestWatchLoc >= 0)
+										{
+											sVisibleWatchSpot = gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc];
+											bVisibleWatchLevel = gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc];
+											bVisibleWatchPts = gubWatchedLocPoints[pSoldier->ubID][bHighestWatchLoc];
+
+											// check if we are approaching visible watched spot
+											if (Chance(bVisibleWatchPts * 10) &&
+												PythSpacesAway(pSoldier->sGridNo, sVisibleWatchSpot) < AIGunRange(pSoldier) &&
+												PythSpacesAway(sCautiousMoveSpot, sVisibleWatchSpot) < PythSpacesAway(pSoldier->sGridNo, sVisibleWatchSpot))
+											{
+												DebugAI(AI_MSG_INFO, pSoldier, String("moving closer to visible watched location"));
+												fApproachWatchedLocation = TRUE;
+											}
+										}
+									}
+
+									// let's be a bit cautious about going right up to a location without enough APs to shoot
+									if (!fSkipCautiousMove &&
+										!TileIsOutOfBounds(sCautiousMoveSpot) &&
+										(// moving very close to enemy, reserve AP for attack
+										PythSpacesAway(pSoldier->aiData.usActionData, sClosestDisturbance) < 5 ||
+										// approaching watched location, reserve AP to ambush enemy
+										fApproachWatchedLocation ||
+										// approaching enemy with raised weapon
+										pSoldier->AnimEndHeight() == ANIM_STAND &&
+										WeaponReady(pSoldier) &&
+										!pSoldier->aiData.bUnderFire &&
+										PythSpacesAway(pSoldier->aiData.usActionData, sClosestDisturbance) < AIGunRange(pSoldier) &&
+										PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < TACTICAL_RANGE ||
+										// moving out of sight cover close to currently unseen enemy
+										SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE) &&
+										!SightCoverAtSpot(pSoldier, pSoldier->aiData.usActionData, ANIM_STAND, FALSE) &&
+										PythSpacesAway(pSoldier->aiData.usActionData, sClosestDisturbance) < TACTICAL_RANGE / 2) &&
+										CountFriendsBlack(pSoldier, sClosestDisturbance) == 0)
+									{
+										DebugAI(AI_MSG_INFO, pSoldier, String("cautious move to %d", sCautiousMoveSpot));
+										DebugAI(AI_MSG_INFO, pSoldier, String("reserve %d AP for shot", bReserveAP));
+
+										ubOpponentDir = AIDirection(pSoldier->sGridNo, sClosestDisturbance);
+
+										// raise gun first
+										if( PickSoldierReadyAnimation( pSoldier, FALSE, FALSE ) != INVALID_ANIMATION &&
+											//pSoldier->ubDirection == ubOpponentDir &&												
+											(!gfTurnBasedAI || pSoldier->bActionPoints == pSoldier->bInitialActionPoints) &&
+											pSoldier->AnimEndHeight() == ANIM_STAND &&
+											pSoldier->aiData.bLastAction != AI_ACTION_RAISE_GUN &&
+											fSlowMovement &&
+											!WeaponReady(pSoldier) &&
+											(pSoldier->bBreath > OKBREATH * 2 || GetBPCostPer10APsForGunHolding(pSoldier, TRUE) < 30))
+										{
+											if( GetAPsToReadyWeapon( pSoldier, PickSoldierReadyAnimation( pSoldier, FALSE, FALSE ) ) <= pSoldier->bActionPoints )
+											{
+												DebugAI(AI_MSG_INFO, pSoldier, String("raise gun and move cautious to %d", sCautiousMoveSpot));
+
+												pSoldier->aiData.bNextAction = AI_ACTION_SEEK_OPPONENT;
+												pSoldier->aiData.usNextActionData = sCautiousMoveSpot;
+												pSoldier->aiData.ubAIFlags |= AI_CAUTIOUS;
+
+												return AI_ACTION_RAISE_GUN;
+											}
+										}
+										
+										DebugAI(AI_MSG_INFO, pSoldier, String("found cautious move spot %d", sCautiousMoveSpot));
+
+										if (fSlowMovement)
+										{
+											pSoldier->aiData.ubAIFlags |= AI_CAUTIOUS;
+										}
+
+										pSoldier->aiData.usActionData = sCautiousMoveSpot;
+										DebugAI(AI_MSG_INFO, pSoldier, String("end turn after movement"));
+										pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
+										pSoldier->aiData.usNextActionData = 0;
+
+										DebugAI(AI_MSG_INFO, pSoldier, String("movement mode %d", DetermineMovementMode(pSoldier, AI_ACTION_SEEK_OPPONENT)));
+
+										// alt movement mode when seeking opponent
+										if (DecideSeekReverse(pSoldier, sClosestThreat, bClosestThreatLevel))
+											return pSoldier->aiData.bAction;
+
+										return AI_ACTION_SEEK_OPPONENT;
+
+										//DebugAI( AI_MSG_INFO, pSoldier, String("don't have enough AP to reserve for attack"));
+										// trying cautious move, don't have enough APs to reserve for attack
+									}
+									else
+									{
+										// not doing cautious move, seek opponent
+										DebugAI(AI_MSG_INFO, pSoldier, String("not doing cautious move, seek to %d", pSoldier->aiData.usActionData));
+
+										// alt movement mode when seeking opponent
+										if (DecideSeekReverse(pSoldier, sClosestThreat, bClosestThreatLevel))
+											return pSoldier->aiData.bAction;
+
+										return(AI_ACTION_SEEK_OPPONENT);
+									}
+									// not climbing, trying cautious move, don't have enough APs to reserve for attack
+									DebugAI( AI_MSG_INFO, pSoldier, String("not climbing, trying cautious move, don't have enough APs to reserve for attack"));
 								}
 							}
 							else
 							{
-								DebugAI( AI_MSG_INFO, pSoldier, String("seek friend"));
+								DebugAI( AI_MSG_INFO, pSoldier, String("abort seek, maybe try to climb here?"));
 
-								return(AI_ACTION_SEEK_FRIEND);
+								// increment seek counter
+								pSoldier->StopSeekIncrement();
+
+								// abort seek, maybe try to climb here?
+								if( SoldierAI(pSoldier) &&
+									(pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM ) && 
+									RangeChangeDesire(pSoldier) < 4 &&
+									pSoldier->aiData.bOrders != STATIONARY &&
+									pSoldier->pathing.bLevel == 0 &&
+									gfTurnBasedAI &&
+									pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
+									pSoldier->aiData.bLastAction != AI_ACTION_CLIMB_ROOF &&
+									CountNearbyFriendsOnRoof(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE/4) < CountNearbyFriends(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE/4) / 2 &&
+									Chance(100 - 100 / (1 + 2*CountNearbyFriends(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE/4))) &&
+									CanClimbFromHere(pSoldier) &&
+									IsActionAffordable(pSoldier, AI_ACTION_CLIMB_ROOF) )
+								{
+									return( AI_ACTION_CLIMB_ROOF );
+								}
+
+								// try to use smoke to cover movement
+								DebugAI( AI_MSG_TOPIC, pSoldier, String("[try to use smoke to cover movement]"));
+
+								if( !TileIsOutOfBounds(sDangerousSpot) &&
+									!Water(sDangerousSpot, pSoldier->pathing.bLevel) &&
+									(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
+									!InSmoke(sDangerousSpot, pSoldier->pathing.bLevel, FALSE) &&
+									!InSmokeNearby(sDangerousSpot, pSoldier->pathing.bLevel) &&
+									(CorpseWarning(pSoldier, sDangerousSpot, pSoldier->pathing.bLevel) || 
+									InLightAtNight(sDangerousSpot, pSoldier->pathing.bLevel) && !SightCoverAtSpot(pSoldier, sDangerousSpot, ANIM_STAND, FALSE) ||
+									InARoom(sDangerousSpot, NULL)) &&
+									(	pSoldier->RushAttackAdvance() ||
+										InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, FALSE) ||
+										Chance(min(SoldierDifficultyLevel(pSoldier) * 10, pSoldier->StopSeekValue() * 10)) || 
+										Chance(TeamPercentKilled(pSoldier->bTeam)) || 
+										Chance(10 * CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2))) )
+								{
+									DebugAI( AI_MSG_INFO, pSoldier, String("check if soldier can cover movement path with smoke"));
+
+									CheckTossGrenadeAt(pSoldier, &BestThrow, sDangerousSpot, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
+
+									// check adjacent spots
+									if (!BestThrow.ubPossible)
+									{
+										UINT8	ubMovementCost;
+										INT32	sTempGridNo;
+										UINT8	ubDirection;
+
+										// check adjacent reachable tiles
+										for (ubDirection = 0; ubDirection < NUM_WORLD_DIRECTIONS; ubDirection++)
+										{
+											sTempGridNo = NewGridNo(sDangerousSpot, DirectionInc(ubDirection));
+
+											if (sTempGridNo != sDangerousSpot)
+											{
+												ubMovementCost = gubWorldMovementCosts[sTempGridNo][ubDirection][pSoldier->pathing.bLevel];
+
+												if (ubMovementCost < TRAVELCOST_BLOCKED )
+												{
+													CheckTossGrenadeAt(pSoldier, &BestThrow, sTempGridNo, pSoldier->pathing.bLevel, EXPLOSV_SMOKE);
+													if (BestThrow.ubPossible)
+													{
+														break;
+													}
+												}
+											}
+										}
+									}
+
+									if (BestThrow.ubPossible)
+									{
+										DebugAI( AI_MSG_INFO, pSoldier, String("prepare throw at spot %d level %d aimtime %d", BestThrow.sTarget, BestThrow.bTargetLevel, BestThrow.ubAimTime));
+
+										// if necessary, swap the usItem from holster into the hand position
+										if (BestThrow.bWeaponIn != HANDPOS)
+										{
+											DebugAI( AI_MSG_INFO, pSoldier, String("rearrange pocket"));
+											RearrangePocket(pSoldier,HANDPOS,BestThrow.bWeaponIn,FOREVER);
+										}
+
+										// stand up before throwing if needed
+										if (gAnimControl[pSoldier->usAnimState].ubEndHeight < BestThrow.ubStance &&
+											pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, BestThrow.sTarget), BestThrow.ubStance))
+										{
+											pSoldier->aiData.usActionData = BestThrow.ubStance;
+											pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
+											pSoldier->aiData.usNextActionData = BestThrow.sTarget;
+											pSoldier->aiData.bNextTargetLevel = BestThrow.bTargetLevel;
+											pSoldier->aiData.bAimTime = BestThrow.ubAimTime;
+											return AI_ACTION_CHANGE_STANCE;
+										}
+
+										pSoldier->aiData.usActionData	= BestThrow.sTarget;
+										pSoldier->bTargetLevel			= BestThrow.bTargetLevel;
+										pSoldier->aiData.bAimTime		= BestThrow.ubAimTime;
+
+										return(AI_ACTION_TOSS_PROJECTILE);
+									}
+								}
+
+								// possibly start rush attack
+								DebugAI(AI_MSG_TOPIC, pSoldier, String("[possibly start local rush attack]"));
+								if (pSoldier->bTeam == ENEMY_TEAM &&										
+									pSoldier->CheckInitialAP() &&
+									IsActionAffordable(pSoldier, AI_ACTION_FAKE_ALERT) &&
+									pSoldier->StopSeekValue() > 1 &&
+									CanRushAttack(pSoldier) &&										
+									!TileIsOutOfBounds(sClosestDisturbance) &&
+									AICheckWeOutnumberLocal(pSoldier, sClosestDisturbance) &&
+									pSoldier->pathing.bLevel == 0 &&
+									PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) < TACTICAL_RANGE &&
+									CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) == 0)
+								{
+									UINT8 ubCanRushFriends;
+									UINT8 ubRushAttackFriends;										
+									UINT8 ubFriendsUnderAttack;
+									UINT8 ubCorpses;
+									UINT8 ubKnownEnemies;
+									UINT8 ubOutnumberBonus = 0;
+									INT32 iPathCost;
+
+									iPathCost = EstimatePlotPath(pSoldier, sClosestDisturbance, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
+									ubCanRushFriends = CountCanRushAttackFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, APBPConstants[AP_MAXIMUM], TRUE, FALSE);
+									ubRushAttackFriends = CountRushAttackFriends(pSoldier, sClosestDisturbance, TACTICAL_RANGE);
+									ubFriendsUnderAttack = CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 4);
+									ubCorpses = CountCorpses(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, FALSE);
+									ubKnownEnemies = CountPublicKnownEnemies(pSoldier, sClosestDisturbance, TACTICAL_RANGE / 4);
+
+									if (ubCanRushFriends > ubKnownEnemies)
+									{
+										ubOutnumberBonus = ubCanRushFriends - ubKnownEnemies;
+									}
+
+									//INT32 sMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestDisturbance, 0, AI_ACTION_SEEK_OPPONENT, 0);
+									//UINT8 ubCorpses = CountPathCorpses(pSoldier);										
+
+									DebugAI(AI_MSG_INFO, pSoldier, String("ubCanRushFriends %d ubFriendsUnderAttack %d ubCorpses %d ubKnownEnemies %d", ubCanRushFriends, ubFriendsUnderAttack, ubCorpses, ubKnownEnemies));
+
+									if (iPathCost > 0 &&
+										iPathCost < APBPConstants[AP_MAXIMUM] * 2 &&
+										ubCanRushFriends + ubRushAttackFriends > ubCorpses + ubCorpses * TeamPercentKilled(pSoldier->bTeam) / 100 &&
+										ubCanRushFriends + ubRushAttackFriends > ubKnownEnemies + ubKnownEnemies * TeamPercentKilled(pSoldier->bTeam) / 100 &&
+										Chance(10 * pSoldier->StopSeekValue() + ubRushAttackFriends * 10) &&
+										(Chance(ubOutnumberBonus * 5) || Chance(ubFriendsUnderAttack * 10) || Chance(ubRushAttackFriends * 10)))
+									{
+										DebugAI(AI_MSG_INFO, pSoldier, String("start local rush attack at spot %d", sClosestDisturbance));
+										StartRushAttackFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, APBPConstants[AP_MAXIMUM]);
+										pSoldier->RushAttackStart();
+
+										// simulate radio communication
+										return(AI_ACTION_FAKE_ALERT);
+									}										
+								}
 							}
+
+							DebugAI( AI_MSG_INFO, pSoldier, String("found enemy, movement is possible but seek aborted, disable help decision also"));
+							// found enemy, movement is possible but seek aborted (InLightAtNight or found fresh corpse)
 						}
 						else
 						{
-							// help aborted
+							// found reachable disturbance but cannot find path
+							DebugAI( AI_MSG_INFO, pSoldier, String("found enemy, cannot find path"));
+						}					
+					}
+				}
+				else
+				{
+					DebugAI( AI_MSG_INFO, pSoldier, String("no reachable disturbance or lying prone so cannot seek"));
+				}
+
+				// mark SEEKING as impossible for next time through while loop
+				bSeekPts = -99;
+
+				DebugAI( AI_MSG_INFO, pSoldier, String("seek failed"));
+			}				
+
+			// if WATCHING is possible and at least as desirable as anything else
+			if ((bWatchPts > -90) && (bWatchPts >= bSeekPts) && (bWatchPts >= bHelpPts) && (bWatchPts >= bHidePts ))
+			{
+				DebugAI( AI_MSG_INFO, pSoldier, String("[watch]"));
+
+				// take a look at our highest watch point... if it's still visible, turn to face it and then wait
+				bHighestWatchLoc = GetHighestVisibleWatchedLoc( pSoldier->ubID );
+				//sDistVisible =  DistanceVisible( pSoldier, DIRECTION_IRRELEVANT, DIRECTION_IRRELEVANT, gsWatchedLoc[ pSoldier->ubID ][ bHighestWatchLoc ] );
+
+				if ( bHighestWatchLoc != -1 )
+				{
+					// see if we need turn to face that location
+					ubOpponentDir = AIDirection(pSoldier->sGridNo, gsWatchedLoc[ pSoldier->ubID ][ bHighestWatchLoc ]);
+
+					DebugAI(AI_MSG_INFO, pSoldier, String("Highest watch location: [%d] %d %d watch dir: %d", bHighestWatchLoc, gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc], gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc], ubOpponentDir));
+
+					// consider at least crouching
+					if( gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND &&
+						IsValidStance( pSoldier, ANIM_CROUCH ) &&
+						pSoldier->bActionPoints >= GetAPsCrouch(pSoldier, TRUE) )
+					{
+						pSoldier->aiData.usActionData = ANIM_CROUCH;
+
+						DebugAI( AI_MSG_INFO, pSoldier, String("crouch to watch"));
+						return(AI_ACTION_CHANGE_STANCE);
+					}
+
+					// raise weapon if not raised
+					if( PickSoldierReadyAnimation( pSoldier, FALSE, FALSE ) != INVALID_ANIMATION &&
+						!WeaponReady(pSoldier) &&
+						(pSoldier->bBreath > OKBREATH * 2 || GetBPCostPer10APsForGunHolding(pSoldier, TRUE) < 30) &&
+						pSoldier->bActionPoints >= GetAPsToReadyWeapon( pSoldier, PickSoldierReadyAnimation( pSoldier, FALSE, FALSE ) ) )
+					{
+						DebugAI( AI_MSG_INFO, pSoldier, String("raise weapon"));
+						return AI_ACTION_RAISE_GUN;
+					}
+
+					// if soldier is not already facing in that direction,
+					// and the opponent is close enough that he could possibly be seen
+					if( pSoldier->ubDirection != ubOpponentDir &&
+						pSoldier->InternalIsValidStance( ubOpponentDir, gAnimControl[ pSoldier->usAnimState ].ubEndHeight ) &&
+						pSoldier->bActionPoints >= GetAPsToLook(pSoldier)  )
+					{
+						// turn
+						pSoldier->aiData.usActionData = ubOpponentDir;
+						//pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
+						DebugAI( AI_MSG_INFO, pSoldier, String("turn to watched location"));
+						return(AI_ACTION_CHANGE_FACING);
+					}						
+
+					// possibly go prone, check that we'll have line of sight to standing enemy at watched location
+					// only in turnbased and only at the start of new turn
+					if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH &&
+						IsValidStance( pSoldier, ANIM_PRONE ) &&
+						pSoldier->bActionPoints >= GetAPsProne(pSoldier, TRUE) &&
+						(!InARoom(pSoldier->sGridNo, NULL) || pSoldier->pathing.bLevel > 0 || pSoldier->aiData.bUnderFire) &&
+						gfTurnBasedAI &&
+						//pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
+						LOS_LocationStance(pSoldier->sGridNo, pSoldier->pathing.bLevel, ANIM_PRONE, gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc], gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc], ANIM_STAND, MAX_VISION_RANGE))
+					{
+						pSoldier->aiData.usActionData = ANIM_PRONE;
+
+						if (PickSoldierReadyAnimation(pSoldier, FALSE, FALSE) != INVALID_ANIMATION &&
+							pSoldier->bActionPoints >= GetAPsProne(pSoldier, TRUE) + GetAPsToReadyWeapon(pSoldier, PickSoldierReadyAnimation(pSoldier, FALSE, FALSE)))
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("raise weapon after going prone"));
+							pSoldier->aiData.bNextAction = AI_ACTION_RAISE_GUN;
+						}
+						//pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
+						//pSoldier->aiData.usNextActionData = 0;
+
+						DebugAI( AI_MSG_INFO, pSoldier, String("go prone"));
+						return(AI_ACTION_CHANGE_STANCE);
+					}
+
+					// possibly start focus on watched location
+					/*if (pSoldier->ubDirection == ubOpponentDir &&
+						WeaponReady(pSoldier) &&
+						AIGunInHandScoped(pSoldier) &&
+						!pSoldier->IsFocusing() &&
+						pSoldier->bActionPoints >= GetAPsToFocus(pSoldier, gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc]) &&
+						CheckFocusSpot(pSoldier, gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc], gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc]) &&
+						pSoldier->CanFocus(gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc], gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc]))
+					{
+						DebugAI(AI_MSG_INFO, pSoldier, String("start focusing at watched location: spot %d level %d", gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc], gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc]));
+
+						pSoldier->ubAISkillUse = SKILLS_FOCUS;
+						pSoldier->aiData.usActionData = gsWatchedLoc[pSoldier->ubID][bHighestWatchLoc];
+						pSoldier->bTargetLevel = gbWatchedLocLevel[pSoldier->ubID][bHighestWatchLoc];
+						return AI_ACTION_USE_SKILL;
+					}*/
+
+					// sevenfm: possibly use focus to scan area
+					if ((gfTurnBasedAI || pSoldier->CheckInitialAP()) &&
+						SoldierAI(pSoldier) &&
+						WeaponReady(pSoldier) &&
+						AIGunInHandScoped(pSoldier) &&
+						pSoldier->bActionPoints >= APBPConstants[AP_SPOTTER] &&
+						//!pSoldier->aiData.bUnderFire &&
+						//!GuySawEnemy(pSoldier, SEEN_LAST_TURN) &&
+						!TileIsOutOfBounds(sClosestOpponent) &&
+						PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 2 &&
+						!pSoldier->IsFocusing() &&
+						pSoldier->CanUseSkill(SKILLS_FOCUS, FALSE) &&
+						(AIRoleSniper(pSoldier) || Chance(10 * SoldierDifficultyLevel(pSoldier))))
+					{
+						INT32 sFocusSpot;
+						INT8 bFocusLevel;
+
+						if (FindCombatFocusSpot(pSoldier, sFocusSpot, bFocusLevel))
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("start focusing at location: spot %d level %d", sFocusSpot, bFocusLevel));
+
+							pSoldier->ubAISkillUse = SKILLS_FOCUS;
+							pSoldier->aiData.usActionData = sFocusSpot;
+							pSoldier->bTargetLevel = bFocusLevel;
+
+							if (!gfTurnBasedAI)
+							{
+								pSoldier->aiData.bNextAction = AI_ACTION_WAIT;
+								pSoldier->aiData.usNextActionData = RealtimeDelay(pSoldier);
+							}
+
+							return AI_ACTION_USE_SKILL;
 						}
 					}
 
-					// mark HELPING as impossible for next time through while loop
-					DebugAI( AI_MSG_INFO, pSoldier, String("help failed"));
-					bHelpPts = -99;
+					//ScreenMsg(FONT_MCOLOR_LTBLUE, MSG_INTERFACE, L"[%d] watch", pSoldier->ubID);
+					//BeginMultiPurposeLocator(gsWatchedLoc[ pSoldier->ubID ][ bHighestWatchLoc ], gbWatchedLocLevel[ pSoldier->ubID ][ bHighestWatchLoc ], FALSE);
+
+					DebugAI( AI_MSG_INFO, pSoldier, String("watch at %d level %d", gsWatchedLoc[ pSoldier->ubID ][ bHighestWatchLoc ], gbWatchedLocLevel[ pSoldier->ubID ][ bHighestWatchLoc ]));
+					return(AI_ACTION_NONE);
+					//return(AI_ACTION_END_TURN);
 				}
 
-				// if HIDING is possible and at least as desirable as seeking or helping
-				if ((bHidePts > -90) && (bHidePts >= bSeekPts) && (bHidePts >= bHelpPts) && (bHidePts >= bWatchPts ))
+				bWatchPts = -99;
+				DebugAI( AI_MSG_INFO, pSoldier, String("watch failed"));
+			}
+			
+			// if HELPING is possible and at least as desirable as seeking or hiding
+			if ((bHelpPts > -90) && (bHelpPts >= bSeekPts) && (bHelpPts >= bHidePts) && (bHelpPts >= bWatchPts ))
+			{
+				DebugAI( AI_MSG_INFO, pSoldier, String("[help]"));
+
+				// sevenfm: disable seek if help decided to prevent AI from going back and forth
+				bSeekPts = -99;
+
+				if (!TileIsOutOfBounds(sClosestFriend) )
 				{
-					DebugAI( AI_MSG_INFO, pSoldier, String("[hide]"));
+					//////////////////////////////////////////////////////////////////////
+					// GO DIRECTLY TOWARDS CLOSEST FRIEND UNDER FIRE OR WHO LAST RADIOED
+					//////////////////////////////////////////////////////////////////////
+					DebugAI( AI_MSG_INFO, pSoldier, String("closest friend %d", sClosestFriend));
 
-					// disable help if hiding is preferred action
-					bHelpPts = -99;
-					// disable seek if soldier is in safe spot
-					if (fSafeSpot || InARoom(pSoldier->sGridNo, NULL) && (fAnyCover || fProneSightCover))
+					INT16 bReserveAP = GetAPsCrouch( pSoldier, TRUE);
+					if(fHelpClimb || DetermineMovementMode(pSoldier, AI_ACTION_SEEK_FRIEND) == RUNNING)
 					{
-						bSeekPts = -99;
+						bReserveAP = 0;
 					}
+					DebugAI( AI_MSG_INFO, pSoldier, String("reserve %d AP", bReserveAP));
 
-					//////////////////////////////////////////////////////////////////////
-					// TAKE BEST NEARBY COVER FROM ALL KNOWN OPPONENTS
-					//////////////////////////////////////////////////////////////////////
-					DebugAI( AI_MSG_INFO, pSoldier, String("closest opponent %d", sClosestOpponent));
-
-					pSoldier->aiData.usActionData = FindBestNearbyCover(pSoldier, &iDummy);
-
-					DebugAI( AI_MSG_INFO, pSoldier, String("found cover %d", pSoldier->aiData.usActionData));
+					pSoldier->aiData.usActionData = InternalGoAsFarAsPossibleTowards(pSoldier,sClosestFriend,bReserveAP, AI_ACTION_SEEK_FRIEND,0);
+					DebugAI( AI_MSG_INFO, pSoldier, String("found help spot %d", pSoldier->aiData.usActionData));
 
 					sDangerousSpot = NOWHERE;
 					sLastSafeSpot = NOWHERE;
 
 					if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) && 
-						AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_TAKE_COVER, sClosestDisturbance, bClosestDisturbanceLevel, sDangerousSpot))
+						AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_SEEK_FRIEND, sClosestFriend, bClosestDisturbanceLevel, sDangerousSpot))
 					{
 						DebugAI(AI_MSG_INFO, pSoldier, String("dangerous spot! abort!"));
-						// abort! abort!
 						pSoldier->aiData.usActionData = NOWHERE;
 					}
-					
-					// also check path for dangerous places
-					if( !TileIsOutOfBounds(pSoldier->aiData.usActionData) )
+
+					if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) &&
+						AbortPath(pSoldier, AI_ACTION_SEEK_FRIEND, sClosestDisturbance, bClosestDisturbanceLevel, sDangerousSpot, sLastSafeSpot))
 					{
-						DebugAI(AI_MSG_INFO, pSoldier, String("check path for dangerous places"));
-						// try to move towards him
-						INT32 sDestGridNo = InternalGoAsFarAsPossibleTowards(pSoldier,pSoldier->aiData.usActionData, 0, AI_ACTION_TAKE_COVER, 0);
-						DebugAI( AI_MSG_INFO, pSoldier, String("found move spot %d", sDestGridNo));
+						DebugAI(AI_MSG_INFO, pSoldier, String("dangerous spot! abort!"));
+						pSoldier->aiData.usActionData = NOWHERE;
+					}
 
-						//if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
-						if (!TileIsOutOfBounds(sDestGridNo))
+					// if new spot is safe to move
+					if( !TileIsOutOfBounds(pSoldier->aiData.usActionData))
+					{
+						if ( fHelpClimb )
 						{
-							sCheckGridNo = pSoldier->sGridNo;
-
-							DebugAI( AI_MSG_INFO, pSoldier, String("check path for dangerous places"));
-							if (AbortPath(pSoldier, AI_ACTION_TAKE_COVER, sClosestDisturbance, bClosestDisturbanceLevel, sDangerousSpot, sLastSafeSpot))
+							// need to climb AND have enough APs to get there this turn
+							if (pSoldier->sGridNo == sClosestFriend)
 							{
-								DebugAI(AI_MSG_INFO, pSoldier, String("dangerous path! abort!"));
-								pSoldier->aiData.usActionData = NOWHERE;
+								DebugAI( AI_MSG_INFO, pSoldier, String("at climb gridno"));
+
+								// wait for next turn to have full APs
+								if( gfTurnBasedAI && pSoldier->bActionPoints < pSoldier->bInitialActionPoints )
+								{
+									DebugAI( AI_MSG_INFO, pSoldier, String("wait for next turn"));
+									return( AI_ACTION_END_TURN);
+								}
+								// climb
+								if( IsActionAffordable(pSoldier, AI_ACTION_CLIMB_ROOF) )
+								{
+									DebugAI( AI_MSG_INFO, pSoldier, String("climb"));
+
+									return( AI_ACTION_CLIMB_ROOF );
+								}
+								// don't have enough AP for climbing
+								DebugAI( AI_MSG_INFO, pSoldier, String("don't have enough AP for climbing"));
 							}
-						}	
-					}						
-
-					// sevenfm: moved APs to attack check and prone sight cover check to FindBestNearbyCover
-					if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
-					{
-						// alt movement mode
-						if (DecideCoverReverse(pSoldier, sClosestThreat, bClosestThreatLevel))
-						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("move to cover spot using reverse mode"));
-							return pSoldier->aiData.bAction;
+							else
+							{
+								DebugAI( AI_MSG_INFO, pSoldier, String("move to climbing spot"));
+								// move to climbing spot
+								return(AI_ACTION_SEEK_FRIEND);
+								//return AI_ACTION_MOVE_TO_CLIMB;
+							}
 						}
+						else
+						{
+							DebugAI( AI_MSG_INFO, pSoldier, String("seek friend"));
 
-						DebugAI( AI_MSG_INFO, pSoldier, String("move to cover spot"));
-						return(AI_ACTION_TAKE_COVER);
-					}				
-
-					// mark HIDING as impossible for next time through while loop
-					bHidePts = -99;					
-					
-					DebugAI( AI_MSG_INFO, pSoldier, String("hide failed"));
-				}
-			}
-		}
-		DebugAI( AI_MSG_INFO, pSoldier, String("Nothing to do!"));
-
-		////////////////////////////////////////////////////////////////////////////
-		// NOTHING USEFUL POSSIBLE!  IF NPC IS CURRENTLY UNDER FIRE, TRY TO RUN AWAY
-		////////////////////////////////////////////////////////////////////////////
-		
-		// if we're currently under fire (presumably, attacker is hidden)
-		if (pSoldier->aiData.bUnderFire)
-		{
-			// sevenfm: disabled
-			/*if (pSoldier->ShockLevelPercent() > 50 + 10 * SoldierDifficultyLevel(pSoldier))
-			{
-				// look for best place to RUN AWAY to (farthest from the closest threat)
-				pSoldier->aiData.usActionData = FindSpotMaxDistFromOpponents(pSoldier);
-
-			if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
-			{
-				return(AI_ACTION_RUN_AWAY);
-			}
-			}*/
-
-			////////////////////////////////////////////////////////////////////////////
-			// UNDER FIRE, DON'T WANNA/CAN'T RUN AWAY, SO CROUCH
-			////////////////////////////////////////////////////////////////////////////
-
-			DebugAI( AI_MSG_TOPIC, pSoldier, String("[soldier is under fire, try to crouch]"));
-
-			// if not in water and not already crouched
-			if (!bInWater)
-			{
-				if( gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND &&
-					IsValidStance( pSoldier, ANIM_CROUCH ) )
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("current stance %d", gAnimControl[pSoldier->usAnimState].ubEndHeight));
-
-					if( GetAPsToChangeStance( pSoldier, ANIM_CROUCH ) <= pSoldier->bActionPoints )
+							return(AI_ACTION_SEEK_FRIEND);
+						}
+					}
+					else
 					{
-						pSoldier->aiData.usActionData = ANIM_CROUCH;
-						return(AI_ACTION_CHANGE_STANCE);
+						// help aborted
 					}
 				}
+
+				// mark HELPING as impossible for next time through while loop
+				DebugAI( AI_MSG_INFO, pSoldier, String("help failed"));
+				bHelpPts = -99;
 			}
-		}		
+
+			// if HIDING is possible and at least as desirable as seeking or helping
+			if ((bHidePts > -90) && (bHidePts >= bSeekPts) && (bHidePts >= bHelpPts) && (bHidePts >= bWatchPts ))
+			{
+				DebugAI( AI_MSG_INFO, pSoldier, String("[hide]"));
+
+				// disable help if hiding is preferred action
+				bHelpPts = -99;
+				// disable seek if soldier is in safe spot
+				if (fSafeSpot || InARoom(pSoldier->sGridNo, NULL) && (fAnyCover || fProneSightCover))
+				{
+					bSeekPts = -99;
+				}
+
+				//////////////////////////////////////////////////////////////////////
+				// TAKE BEST NEARBY COVER FROM ALL KNOWN OPPONENTS
+				//////////////////////////////////////////////////////////////////////
+				DebugAI( AI_MSG_INFO, pSoldier, String("closest opponent %d", sClosestOpponent));
+
+				pSoldier->aiData.usActionData = FindBestNearbyCover(pSoldier, &iDummy);
+
+				DebugAI( AI_MSG_INFO, pSoldier, String("found cover %d", pSoldier->aiData.usActionData));
+
+				sDangerousSpot = NOWHERE;
+				sLastSafeSpot = NOWHERE;
+
+				if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) && 
+					AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_TAKE_COVER, sClosestDisturbance, bClosestDisturbanceLevel, sDangerousSpot))
+				{
+					DebugAI(AI_MSG_INFO, pSoldier, String("dangerous spot! abort!"));
+					// abort! abort!
+					pSoldier->aiData.usActionData = NOWHERE;
+				}
+				
+				// also check path for dangerous places
+				if( !TileIsOutOfBounds(pSoldier->aiData.usActionData) )
+				{
+					DebugAI(AI_MSG_INFO, pSoldier, String("check path for dangerous places"));
+					// try to move towards him
+					INT32 sDestGridNo = InternalGoAsFarAsPossibleTowards(pSoldier,pSoldier->aiData.usActionData, 0, AI_ACTION_TAKE_COVER, 0);
+					DebugAI( AI_MSG_INFO, pSoldier, String("found move spot %d", sDestGridNo));
+
+					//if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
+					if (!TileIsOutOfBounds(sDestGridNo))
+					{
+						sCheckGridNo = pSoldier->sGridNo;
+
+						DebugAI( AI_MSG_INFO, pSoldier, String("check path for dangerous places"));
+						if (AbortPath(pSoldier, AI_ACTION_TAKE_COVER, sClosestDisturbance, bClosestDisturbanceLevel, sDangerousSpot, sLastSafeSpot))
+						{
+							DebugAI(AI_MSG_INFO, pSoldier, String("dangerous path! abort!"));
+							pSoldier->aiData.usActionData = NOWHERE;
+						}
+					}	
+				}						
+
+				// sevenfm: moved APs to attack check and prone sight cover check to FindBestNearbyCover
+				if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
+				{
+					// alt movement mode
+					if (DecideCoverReverse(pSoldier, sClosestThreat, bClosestThreatLevel))
+					{
+						DebugAI(AI_MSG_INFO, pSoldier, String("move to cover spot using reverse mode"));
+						return pSoldier->aiData.bAction;
+					}
+
+					DebugAI( AI_MSG_INFO, pSoldier, String("move to cover spot"));
+					return(AI_ACTION_TAKE_COVER);
+				}				
+
+				// mark HIDING as impossible for next time through while loop
+				bHidePts = -99;					
+				
+				DebugAI( AI_MSG_INFO, pSoldier, String("hide failed"));
+			}
+		}
 	}
+	DebugAI( AI_MSG_INFO, pSoldier, String("Nothing to do!"));
 
-	// civilians are only interested in running away
-	// sevenfm: limit civilian AI
-	if( fCivilian && 
-		//pSoldier->CheckInitialAP() &&
-		(pSoldier->aiData.bUnderFire ||
-		!TileIsOutOfBounds( sClosestOpponent ) && PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) < DAY_VISION_RANGE / 2 ) )
-		//!TileIsOutOfBounds( sClosestNoise ) && PythSpacesAway(pSoldier->sGridNo, sClosestNoise) < DAY_VISION_RANGE / 2) )
-		//CorpseWarning(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel)
+	////////////////////////////////////////////////////////////////////////////
+	// NOTHING USEFUL POSSIBLE!  IF NPC IS CURRENTLY UNDER FIRE, TRY TO RUN AWAY
+	////////////////////////////////////////////////////////////////////////////
+	
+	// if we're currently under fire (presumably, attacker is hidden)
+	if (pSoldier->aiData.bUnderFire)
 	{
-		DebugAI( AI_MSG_TOPIC, pSoldier, String("[civilians run away]"));
+		// sevenfm: disabled
+		/*if (pSoldier->ShockLevelPercent() > 50 + 10 * SoldierDifficultyLevel(pSoldier))
+		{
+			// look for best place to RUN AWAY to (farthest from the closest threat)
+			pSoldier->aiData.usActionData = FindSpotMaxDistFromOpponents(pSoldier);
 
-		// look for best place to RUN AWAY to (farthest from the closest threat)
-		pSoldier->aiData.usActionData = FindSpotMaxDistFromOpponents(pSoldier);
-		DebugAI( AI_MSG_INFO, pSoldier, String("found run away spot %d", pSoldier->aiData.usActionData));
 		if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
 		{
 			return(AI_ACTION_RUN_AWAY);
 		}
-		else if (!pSoldier->SkipCoverCheck() && gfTurnBasedAI ) // only do in turnbased
-		{
-			// try to take cover
-			pSoldier->aiData.bAIMorale = MORALE_WORRIED;
-			pSoldier->aiData.usActionData = FindBestNearbyCover(pSoldier, &iDummy);
+		}*/
 
-			if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
+		////////////////////////////////////////////////////////////////////////////
+		// UNDER FIRE, DON'T WANNA/CAN'T RUN AWAY, SO CROUCH
+		////////////////////////////////////////////////////////////////////////////
+
+		DebugAI( AI_MSG_TOPIC, pSoldier, String("[soldier is under fire, try to crouch]"));
+
+		// if not in water and not already crouched
+		if (!bInWater)
+		{
+			if( gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND &&
+				IsValidStance( pSoldier, ANIM_CROUCH ) )
 			{
-				return(AI_ACTION_TAKE_COVER);
+				DebugAI(AI_MSG_INFO, pSoldier, String("current stance %d", gAnimControl[pSoldier->usAnimState].ubEndHeight));
+
+				if( GetAPsToChangeStance( pSoldier, ANIM_CROUCH ) <= pSoldier->bActionPoints )
+				{
+					pSoldier->aiData.usActionData = ANIM_CROUCH;
+					return(AI_ACTION_CHANGE_STANCE);
+				}
 			}
 		}
-	}
+	}		
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[look around towards opponent]"));
 	////////////////////////////////////////////////////////////////////////////
@@ -8056,8 +7758,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[crouch if not crouched already]"));
 
 	// if not in water and not already crouched, try to crouch down first
-	if( !fCivilian &&
-		!bInWater &&
+	if( !bInWater &&
 		gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND &&
 		IsValidStance( pSoldier, ANIM_CROUCH ) &&
 		ConsiderCrouch(pSoldier) &&
@@ -8072,8 +7773,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 	////////////////////////////////////////////////////////////////////////////
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[turn to covert]"));
 
-	if (!fCivilian &&
-		pSoldier->bTeam == ENEMY_TEAM &&
+	if (pSoldier->bTeam == ENEMY_TEAM &&
 		SoldierAI(pSoldier) &&
 		!pSoldier->aiData.bUnderFire &&
 		!GuySawEnemy(pSoldier, SEEN_LAST_TURN) &&
@@ -8133,8 +7833,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 	////////////////////////////////////////////////////////////////////////////
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[if under fire, face most important noise and go prone]"));
 
-	if( !fCivilian &&
-		!bInWater &&
+	if( !bInWater &&
 		!TileIsOutOfBounds(sClosestNoise) && 
 		!(pSoldier->usSoldierFlagMask2 & SOLDIER_AI_TURN_THREAT) &&
 		(pSoldier->aiData.bUnderFire || RedSmokeDanger(pSoldier->sGridNo, pSoldier->pathing.bLevel)))
@@ -8178,8 +7877,7 @@ INT8 DecideActionRed(SOLDIERTYPE *pSoldier)
 	// possibly raise gun
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[possibly raise gun]"));
 
-	if( !fCivilian &&
-		!bInWater &&
+	if( !bInWater &&
 		!pSoldier->bBlindedCounter &&
 		PickSoldierReadyAnimation( pSoldier, FALSE, FALSE ) != INVALID_ANIMATION &&
 		!WeaponReady(pSoldier) &&
@@ -8287,7 +7985,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 	LogDecideInfo(pSoldier);
 
 	ATTACKTYPE BestShot, BestThrow, BestStab ,BestAttack;//dnl ch69 150913
-	BOOLEAN fCivilian = pSoldier->IsCivilian();
 	//UINT8	ubBestStance = 1;
 	//BOOLEAN fChangeStanceFirst; // before firing
 	//BOOLEAN fClimb;
@@ -8424,8 +8121,7 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 
 	// sevenfm: before deciding anything, stop cowering
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Stop cowering]"));
-	if (!fCivilian &&
-		SoldierAI(pSoldier) &&
+	if (SoldierAI(pSoldier) &&
 		pSoldier->bActionPoints > 0 &&
 		pSoldier->stats.bLife >= OKLIFE &&
 		!pSoldier->bCollapsed &&
@@ -8472,7 +8168,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 	// raise alert for others
 	if ((pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == CIV_TEAM && !pSoldier->aiData.bNeutral && pSoldier->ubCivilianGroup != NON_CIV_GROUP) &&
 		SoldierAI(pSoldier) &&
-		!fCivilian &&
 		!pSoldier->RaisedAlertThisTurn() &&
 		!gTacticalStatus.Team[pSoldier->bTeam].bAwareOfOpposition &&
 		IsActionAffordable(pSoldier, AI_ACTION_RED_ALERT))
@@ -8728,8 +8423,7 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 		}
 
 		// if not already crouched, try to crouch down first
-		if (!fCivilian &&
-			!PTR_CROUCHED &&
+		if (!PTR_CROUCHED &&
 			IsValidStance(pSoldier, ANIM_CROUCH) &&
 			gAnimControl[pSoldier->usAnimState].ubEndHeight > ANIM_CROUCH)
 		{
@@ -8854,8 +8548,7 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 	////////////////////////////////////////////////////////////////////////////
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[turn to suspicious covert]"));
 
-	if (!fCivilian &&
-		pSoldier->bTeam == ENEMY_TEAM &&
+	if (pSoldier->bTeam == ENEMY_TEAM &&
 		pSoldier->CheckInitialAP() &&
 		SoldierAI(pSoldier) &&
 		!bInWater &&
@@ -8965,45 +8658,7 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 
 			if (bCanAttack != TRUE)
 			{
-				if (fCivilian)
-				{
-					if ((bCanAttack == NOSHOOT_NOWEAPON) && pSoldier->ubBodyType != COW && pSoldier->ubBodyType != CRIPPLECIV)
-					{
-						// cower in fear!!
-						if ( pSoldier->flags.uiStatusFlags & SOLDIER_COWERING )
-						{
-							if ( pSoldier->aiData.bLastAction == AI_ACTION_COWER )
-							{
-								// do nothing
-								pSoldier->aiData.usActionData = NOWHERE;
-								return( AI_ACTION_NONE );
-							}
-							else
-							{
-								// set up next action to run away
-								pSoldier->aiData.usNextActionData = FindSpotMaxDistFromOpponents( pSoldier );
-
-								if (!TileIsOutOfBounds(pSoldier->aiData.usNextActionData))
-								{
-									pSoldier->aiData.bNextAction = AI_ACTION_RUN_AWAY;
-									pSoldier->aiData.usActionData = ANIM_STAND;
-									return( AI_ACTION_STOP_COWERING );
-								}
-								else
-								{
-									return( AI_ACTION_NONE );
-								}
-							}
-						}
-						else
-						{
-							// cower!!!
-							pSoldier->aiData.usActionData = ANIM_CROUCH;
-							return( AI_ACTION_COWER );
-						}
-					}
-				}
-				else if (bCanAttack == NOSHOOT_NOAMMO && ubCanMove && !pSoldier->aiData.bNeutral)
+				if (bCanAttack == NOSHOOT_NOAMMO && ubCanMove && !pSoldier->aiData.bNeutral)
 				{
 					int handPOS;
 					//CHRISL: We need to know which weapon has no ammo in case the soldier is holding a weapon in SECONDHANDPOS
@@ -9061,12 +8716,9 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 				pSoldier->aiData.bAIMorale = MORALE_WORRIED;
 			}
 
-			if (!fCivilian)
-			{
-				// can always attack with HTH as a last resort
-				bCanAttack = TRUE;
-				fTryPunching = TRUE;
-			}
+			// can always attack with HTH as a last resort
+			bCanAttack = TRUE;
+			fTryPunching = TRUE;
 		}
 	}
 
@@ -9362,8 +9014,7 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[trait skills]"));
 	// Flugente: trait skills
 	// sevenfm: don't use skill when in interrupt
-	if (!fCivilian &&
-		!bInWater &&
+	if (!bInWater &&
 		!bInGas &&
 		!gfHiddenInterrupt &&
 		!gTacticalStatus.fInterruptOccurred &&
@@ -12075,8 +11726,7 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 	// and we see the location of at least 2 opponents
 	// sevenfm: disable for boxers
 	// disable in interrupt
-	if (!fCivilian &&
-		SoldierAI(pSoldier) &&
+	if (SoldierAI(pSoldier) &&
 		!bInDeepWater &&
 		!gfHiddenInterrupt &&
 		!gTacticalStatus.fInterruptOccurred &&
@@ -12114,7 +11764,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 		IsValidStance(pSoldier, ANIM_CROUCH) &&
 		ConsiderCrouch(pSoldier) &&
 		!Water(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
-		!fCivilian &&
 		//!gfHiddenInterrupt &&		
 		ubBestAttackAction != AI_ACTION_KNIFE_MOVE &&
 		ubBestAttackAction != AI_ACTION_KNIFE_STAB &&
@@ -12257,7 +11906,6 @@ INT8 DecideActionBlack(SOLDIERTYPE *pSoldier)
 		GetAPsToChangeStance(pSoldier, ANIM_PRONE) <= pSoldier->bActionPoints &&
 		IsValidStance(pSoldier, ANIM_PRONE) &&
 		!Water(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
-		!fCivilian &&
 		//!gfHiddenInterrupt &&
 		ubBestAttackAction != AI_ACTION_KNIFE_MOVE &&
 		ubBestAttackAction != AI_ACTION_KNIFE_STAB &&

@@ -310,6 +310,13 @@ INT8 BoxerDecideActionYellow(SOLDIERTYPE *pSoldier);
 INT8 BoxerDecideActionRed(SOLDIERTYPE *pSoldier);
 INT8 BoxerDecideActionBlack(SOLDIERTYPE *pSoldier);
 
+// Gemini: neutral/non-combatant civilian AI entry points separated into CivilianDecideAction.cpp
+BOOLEAN IsNeutralCivilianAI(SOLDIERTYPE *pSoldier);
+INT8 CivilianDecideActionGreen(SOLDIERTYPE *pSoldier);
+INT8 CivilianDecideActionYellow(SOLDIERTYPE *pSoldier);
+INT8 CivilianDecideActionRed(SOLDIERTYPE *pSoldier);
+INT8 CivilianDecideActionBlack(SOLDIERTYPE *pSoldier);
+
 void LogDecideInfo(SOLDIERTYPE *pSoldier);
 void LogKnowledgeInfo(SOLDIERTYPE *pSoldier);
 
