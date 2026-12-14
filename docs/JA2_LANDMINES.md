@@ -49,6 +49,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
   - `GAME_OPTIONS` (`gGameOptions`) and `GAME_SETTINGS` (`gGameSettings`) are `memset`'d and serialized directly into savegames (`GENERAL_SAVE_INFO`). **Never** change their layout without savegame version migration.
   - `GAME_EXTERNAL_OPTIONS` (`gGameExternalOptions`) is INI-only (never serialized via `sizeof`/`FileWrite` or `memset`'d) — safe to extend.
 
+### `InitAI()` Inside `LoadSavedGame()` Deletes `Logs\aidebug.txt`
+- **Where:** `SaveLoadGame.cpp:5099, 5847`, `TacticalAI/AIMain.cpp:207`
+- **Trap:** `LoadSavedGame()` invokes `InitAI()` at line 5847 — *after* loading tactical status, soldiers, and team turns (`LoadTeamTurnsFromTheSavedGameFile` at line 5099). `InitAI()` calls `remove("Logs\\aidebug.txt")` (and other `Logs\AI_*.txt` files), silently erasing any `DebugAI()` diagnostics written by earlier `Load*FromSavedGameFile()` helpers.
+- **Check:** Any post-load validation, recovery, or `DebugAI()` logging during savegame load must execute *after* `InitAI()` (near the end of `LoadSavedGame()`).
+
 ---
 
 ## 3. Lifecycle & Startup Ordering
@@ -61,6 +66,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Where:** `Tactical/Soldier Control.cpp:465-468`, `Tactical/Vehicles.cpp:278`, `Strategic/strategicmap.cpp:2121, 2229`
 - **Trap:** `SOLDIERTYPE::initialize()` zeroes the struct (`bVehicleID = 0`) and only sets `iVehicleId = -1` (the passenger's vehicle ID). Meanwhile, `AddVehicleToList()` assigns ID `0` to the first acquired vehicle—normally Skyrider's helicopter (`iHelicopterVehicleId == 0`). Checking `pSoldier->bVehicleID == iHelicopterVehicleId` without guarding `(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE)` and `iHelicopterVehicleId != -1` evaluates to `TRUE` for **every on-foot soldier** in the game.
 - **Check:** For passengers, check `pSoldier->bAssignment == VEHICLE` (and `iHelicopterVehicleId != -1 && pSoldier->iVehicleId == iHelicopterVehicleId`); for the vehicle entity itself, always guard `bVehicleID` with `(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && iHelicopterVehicleId != -1`.
+
+### `EndTurnEvents()` Runs After `ubCurrentTeam = gbPlayerNum` — Mid-Transition Interrupts Strand `gfHiddenInterrupt`
+- **Where:** `Tactical/TeamTurns.cpp:517-695` (`EndTurnEvents`, `BeginTeamTurn`, `StartPlayerTeamTurn`), `TileEngine/SmokeEffects.cpp:678`, `Tactical/Rotting Corpses.cpp:3393`, `Tactical/Soldier Ani.cpp:2716`
+- **Trap:** When `BeginTeamTurn()` wraps past `LAST_TEAM`, it sets `ubTeam = gbPlayerNum` and `gTacticalStatus.ubCurrentTeam = gbPlayerNum` *before* calling `EndTurnEvents()`, and afterward unconditionally runs `EVENT_BeginMercTurn()` + `StartPlayerTeamTurn()` using the local `ubTeam`. If anything inside `EndTurnEvents()` calls `AllTeamsLookForAll(TRUE)` or triggers a turn-based interrupt (e.g., `DecaySmokeEffects()` or `RaiseZombies()`), `StartInterrupt()` starts an AI hidden interrupt (`gfHiddenInterrupt = TRUE`, `gubOutOfTurnPersons = 1`, `ubCurrentTeam = ENEMY_TEAM`, enemy `SOLDIER_UNDERAICONTROL = 1`), and `StartPlayerTeamTurn()` immediately overwrites `ubCurrentTeam` back to `OUR_TEAM` and unlocks the UI without ending the interrupt. The orphaned `gfHiddenInterrupt = TRUE` then causes every subsequent stance change in `Soldier Ani.cpp:2716` (`if (gfHiddenInterrupt)`) to lock the UI with a 25-second clock.
+- **Check:** Any sighting/visibility update triggered during between-turns maintenance (`EndTurnEvents`) must pass `FALSE`/`NO_INTERRUPTS` to `AllTeamsLookForAll()` when `INCOMBAT`, and `EndTurnEvents()` must keep `InterruptsAllowed = FALSE`. Never check `gfHiddenInterrupt` to lock player UI without also checking `gTacticalStatus.ubCurrentTeam != gbPlayerNum`.
 
 ---
 

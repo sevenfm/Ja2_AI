@@ -19,6 +19,12 @@ This repository is a large (~1.12M LOC) legacy C/C++ project. To avoid wasting c
 - **Always scope file searches (`grep`, symbol lookup, directory listing)** to the specific module directories relevant to the active task or feature specification.
 - **Do NOT scan or read unrelated subsystems** (such as UI/front-end screens, map/world editors, multiplayer networking, low-level platform/graphics wrappers, or third-party external libraries) unless explicitly instructed by the user.
 - When inspecting simulation headers for struct layouts or function signatures, read only the specific declarations needed rather than dumping entire large files into context.
+- **CodeGraph MCP (`codegraph_explore`) — use selectively, not blindly:**
+  - **Use it when** tracing multi-file call chains, checking callers/blast radius before hooking or modifying a legacy function, or mapping connections across subsystems (pass `projectPath` pointing to the `Ja2_AI` repo root when working from a multi-folder workspace).
+  - **Skip it (use `read_file` or scoped `grep` instead) when** you already know the target file/lines, inspecting docs/configs/`.vcxproj`, auditing preprocessor macros/`#ifdef` branches, or tracking all reads/writes of a global variable or struct field (tree-sitter does not expand macros or track global state mutations).
+- **Clangd MCP (`clangd_*`) — use selectively for compiler-accurate bug hunting:**
+  - **Use it when** you need compiler/preprocessor-exact answers that tree-sitter cannot provide: finding all references to a specific struct field (e.g. `SOLDIERTYPE::bAction`) or global variable (`clangd_find_references`), resolving macros/overloads/typedefs (`clangd_definition`, `clangd_hover`), or checking file diagnostics (`clangd_diagnostics`). Always pass `projectPath` pointing to the `Ja2_AI` repo root, and pass 1-based `line` + `symbol` name.
+  - **Skip it when** you only need to read known files, inspect docs/configs, or map high-level multi-hop call flows (CodeGraph is faster for broad call-graph exploration).
 
 ---
 
