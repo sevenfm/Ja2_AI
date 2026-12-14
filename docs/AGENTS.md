@@ -8,7 +8,8 @@
   - **Substantial new features & complex logic:** Isolate in dedicated `.h` and `.cpp` files inside a new class (ISO C++14, MSVC `v143`) with clean hooks in legacy files.
   - Keep all edits in existing legacy files strictly ISO C++03 (`NULL`, legacy typedefs, no `auto`/`nullptr`/lambdas/new STL headers).
   - Never add new global variables or externally visible free global functions (file-local `static` helpers in a single legacy `.cpp` are allowed).
-  - Mark every edit in an existing legacy file with `// author: description` (or `// author: begin` / `// author: end`).
+  - Mark behavioral/logic changes, bugfixes, and feature hooks in existing legacy files with `// author: description` (or `// author: begin` / `// author: end`). Do **not** add tombstone or noise comments for pure deletions, dead-code removal, mechanical `#include` edits, or moving existing declarations into headers (git history tracks those).
+  - When an AI agent creates a git commit automatically, append `(by Gemini)` (or the active agent name) to the first line of the commit message so AI-authored commits are clearly identifiable in `git log`.
   - Only modify `.vcxproj` and `.vcxproj.filters` to register newly created `.h` and `.cpp` files—never change compiler or project settings. Update **VS2022** (main project) and **VS2013** (Windows XP compatibility); do not update unmaintained older project files (VS2005/VS2010).
   - Preserve existing file encodings and BOMs in legacy files (write plain ASCII in legacy edits; never add a BOM to BOM-less legacy files and never strip the UTF-8 BOM from `Utils/_*Text.cpp` or files with non-ASCII `L"..."` literals). Save new `Feature/` files as UTF-8 without BOM (see section 6 of `docs/CODING_GUIDELINES.md`).
 

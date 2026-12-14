@@ -61,9 +61,9 @@ This codebase relies heavily on preprocessor macros, shared global arrays, and s
 
 ---
 
-## 4. Mandatory Documentation of Legacy Edits
+## 4. Documentation of Legacy Edits & AI Commits
 
-Every single modification made to an existing legacy file **must** be documented inline with a comment identifying the author/feature and purpose:
+Behavioral/logic changes, bugfixes, and feature hooks made inside existing legacy files **must** be documented inline with a comment identifying the author/feature and purpose:
 
 ```cpp
 // author: description of change
@@ -79,7 +79,14 @@ if ( CNewFeature::Evaluate( pEntity ) )
 // author: end
 ```
 
-*(Replace `author` with your contributor handle or feature tag so all legacy edits can be located via a single text search.)*
+*(Replace `author` with your contributor handle or feature tag so behavioral legacy edits can be located via a single text search.)*
+
+**Do NOT add inline comments for purely mechanical edits:**
+- Pure deletions or dead-code removal (`#if 0`, unused `extern`s, dead helpers) — never leave tombstone comments explaining what was removed; git history tracks deletions.
+- Mechanical `#include` additions/removals or moving existing `extern`/function declarations into their owning headers.
+
+**Automated AI Commits:**
+- Whenever an AI agent creates a git commit automatically, append `(by Gemini)` (or the active agent name) to the **first line (subject)** of the commit message so AI-authored commits are clearly identifiable in `git log`.
 
 ---
 
