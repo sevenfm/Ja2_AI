@@ -229,7 +229,8 @@ INT32	InternalInitFace( UINT8 usMercProfileID, UINT8 ubSoldierID, UINT32 uiInitF
 	{
 		if ( ( iFaceFileID < 100 ) && ( gProfilesIMP[ usMercProfileID ].ProfilId == usMercProfileID ) )
 		{
-			sprintf(fileName, "IMPFACES\\b%02", iFaceFileID);
+			// Gemini: fix incomplete format specifier (%02 -> %02d) surfaced by -Wformat
+			sprintf(fileName, "IMPFACES\\b%02d", iFaceFileID);
 		} 
 		else if ( ( iFaceFileID > 99 ) && ( gProfilesIMP[ usMercProfileID ].ProfilId == usMercProfileID ) )
 		{			
