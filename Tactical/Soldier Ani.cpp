@@ -112,6 +112,870 @@ BOOLEAN HandleUnjamAnimation( SOLDIERTYPE *pSoldier );
 // 800-999:	Jump to new state x-700, frame 0 (starts with 100)
 //
 
+// Gemini: extracted pre-frame muzzle flash & breath collapse check from AdjustToNextAnimationFrame
+static BOOLEAN HandlePreFrameMuzzleAndCollapse( SOLDIERTYPE *pSoldier )
+{
+	// Handle muzzle flashes
+	if ( pSoldier->bMuzFlashCount > 0 )
+	{
+		// FLash for about 3 frames
+		if ( pSoldier->bMuzFlashCount > MAX_ANIFRAMES_PER_FLASH )
+		{
+			pSoldier->bMuzFlashCount = 0;
+			if ( pSoldier->iMuzFlash != -1 )
+			{
+				LightSpriteDestroy( pSoldier->iMuzFlash );
+				pSoldier->iMuzFlash = -1;
+			}
+		}
+		else
+		{
+			pSoldier->bMuzFlashCount++;
+		}
+	}
+	// sevenfm: handle target muzzle flash
+	if (pSoldier->bTargetMuzFlashCount > 0)
+	{
+		// FLash for about 3 frames
+		if (pSoldier->bTargetMuzFlashCount > MAX_ANIFRAMES_PER_FLASH)
+		{
+			pSoldier->bTargetMuzFlashCount = 0;
+			if (pSoldier->iTargetMuzFlash != -1)
+			{
+				LightSpriteDestroy(pSoldier->iTargetMuzFlash);
+				pSoldier->iTargetMuzFlash = -1;
+			}
+		}
+		else
+		{
+			pSoldier->bTargetMuzFlashCount++;
+		}
+	}
+
+	if ( pSoldier->bBreathCollapsed )
+	{
+		// ATE: If we have fallen, and we can't get up... no
+		// really, if we were told to collapse but have been hit after, don't
+		// do anything...
+		if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_HITSTOP | ANIM_HITFINISH ) )
+		{
+			pSoldier->bBreathCollapsed = FALSE;
+		}
+		else if ( pSoldier->stats.bLife == 0 )
+		{
+			// Death takes precedence...
+			pSoldier->bBreathCollapsed = FALSE;
+		}
+		else if ( pSoldier->usPendingAnimation == FALLFORWARD_ROOF || pSoldier->usPendingAnimation == FALLOFF || pSoldier->usAnimState == FALLFORWARD_ROOF || pSoldier->usAnimState == FALLOFF )
+		{
+			pSoldier->bBreathCollapsed = FALSE;
+		}
+		else
+		{
+			// Wait here until we are free....
+			if ( !pSoldier->flags.fInNonintAnim )
+			{
+				// UNset UI
+				UnSetUIBusy( pSoldier->ubID );
+
+				SoldierCollapse( pSoldier );
+
+				pSoldier->bBreathCollapsed = FALSE;
+
+				return( TRUE );
+			}
+		}
+	}
+
+	return( FALSE );
+}
+
+// Gemini: extracted 700-798 sound animation codes from AdjustToNextAnimationFrame
+static BOOLEAN HandleAnimationSoundCode( SOLDIERTYPE *pSoldier, UINT16 sNewAniFrame )
+{
+	INT32 sNewGridNo;
+	UINT16 usItem;
+
+	switch( sNewAniFrame )
+	{
+	case 702:
+		// Play fall to knees sound
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_1 + Random(2) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 703:
+	case 704:
+
+		// Play footprints
+		PlaySoldierFootstepSound( pSoldier );
+		break;
+
+	case 705:
+		// PLay body splat sound
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)BODY_SPLAT_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 706:
+		// PLay head splat
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)HEADSPLAT_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) , TRUE );
+		break;
+
+	case 707:
+		// PLay creature battle cry
+		//PlayJA2StreamingSample( (UINT8)CREATURE_BATTLECRY_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+		PlayJA2Sample( (UINT8)CREATURE_BATTLECRY_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+		break;
+
+	case 708:
+
+		// PLay lock n' load sound for gun....
+		// Get LNL sound for current gun
+		{
+			UINT16	usItem;
+			UINT16	usSoundID;
+
+			usItem = pSoldier->inv[ HANDPOS ].usItem;
+
+			OBJECTTYPE* pObjUsed =  pSoldier->GetUsedWeapon( &pSoldier->inv[ HANDPOS ] );
+			UINT16 usItemUsemUsed = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ HANDPOS ] );
+
+			if ( pObjUsed->exists() == true )
+			{
+				usSoundID = Weapon[ usItemUsemUsed ].sLocknLoadSound;
+
+				if ( usSoundID != 0 )
+				{
+					if (PlayerCanHearNoise(pSoldier))
+						PlayJA2Sample( usSoundID, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+				}
+			}
+		}
+		break;
+
+	case 709:
+
+		// Knife throw sound...
+		// anv: possibility to use custom sounds for throwing knives
+		{
+			UINT16 usedWeapon = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
+			if ( Weapon[ usedWeapon ].sSound != 0 )
+			{
+				PlayJA2Sample( Weapon[ usedWeapon ].sSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+			}
+			else
+			{
+				PlayJA2Sample( Weapon[ THROWING_KNIFE ].sSound, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+			}
+		}
+		break;
+
+	case 710:
+
+		// Monster footstep in
+		if ( SoldierOnScreen( pSoldier->ubID ) )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, ACR_STEP_1, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 711:
+
+		// Monster footstep in
+		if ( SoldierOnScreen( pSoldier->ubID ) )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, ACR_STEP_2, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 712:
+
+		// Monster footstep in
+		if ( SoldierOnScreen( pSoldier->ubID ) )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, LCR_MOVEMENT, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 713:
+
+		// Monster footstep in
+		if ( pSoldier->ubBodyType == INFANT_MONSTER )
+		{
+			if ( SoldierOnScreen( pSoldier->ubID ) )
+			{
+				PlaySoldierJA2Sample( pSoldier->ubID, BCR_DRAGGING, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+			}
+		}
+		break;
+
+	case 714:
+
+		// Lunges....
+		PlaySoldierJA2Sample( pSoldier->ubID, ACR_LUNGE, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 715:
+
+		// Swipe
+		PlaySoldierJA2Sample( pSoldier->ubID, ACR_SWIPE, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 716:
+
+		// Eat flesh
+		PlaySoldierJA2Sample( pSoldier->ubID, ACR_EATFLESH, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 717:
+
+		// Battle cry
+		{
+			INT32			iSoundID=0;
+			BOOLEAN		fDoCry = FALSE;
+
+			//if ( SoldierOnScreen( pSoldier->ubID ) )
+			{
+				switch( pSoldier->aiData.usActionData )
+				{
+				case CALL_1_PREY:
+
+					if ( pSoldier->ubBodyType == QUEENMONSTER )
+					{
+						iSoundID = LQ_SMELLS_THREAT;
+					}
+					else
+					{
+						iSoundID = ACR_SMEEL_PREY;
+					}
+					fDoCry = TRUE;
+					break;
+
+				case CALL_MULTIPLE_PREY:
+
+					if ( pSoldier->ubBodyType == QUEENMONSTER )
+					{
+						iSoundID = LQ_SMELLS_THREAT;
+					}
+					else
+					{
+						iSoundID = ACR_SMELL_THREAT;
+					}
+					fDoCry = TRUE;
+					break;
+
+				case CALL_ATTACKED:
+
+					if ( pSoldier->ubBodyType == QUEENMONSTER )
+					{
+						iSoundID = LQ_ENRAGED_ATTACK;
+					}
+					else
+					{
+						iSoundID = ACR_SMELL_THREAT;
+					}
+					fDoCry = TRUE;
+					break;
+
+				case CALL_CRIPPLED:
+
+					if ( pSoldier->ubBodyType == QUEENMONSTER )
+					{
+						iSoundID = LQ_CRIPPLED;
+					}
+					else
+					{
+						iSoundID = ACR_CRIPPLED;
+					}
+					fDoCry = TRUE;
+					break;
+				}
+
+				if ( fDoCry )
+				{
+					PlayJA2Sample( iSoundID, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+				}
+			}
+		}
+		break;
+
+	case 718:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, LQ_RUPTURING, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 719:
+
+		// Spit attack start sound...
+		PlaySoldierJA2Sample( pSoldier->ubID, LQ_ENRAGED_ATTACK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 720:
+
+		// Spit attack start sound...
+		PlaySoldierJA2Sample( pSoldier->ubID, LQ_WHIP_ATTACK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 721:
+		// Play fall from knees to ground...
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_TO_GROUND_1 + Random(3) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		if ( pSoldier->usAnimState == FALLFORWARD_FROMHIT_STAND )
+		{
+			CheckEquipmentForFragileItemDamage( pSoldier, 20 );
+		}
+		break;
+
+	case 722:
+		// Play fall heavy
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( HEAVY_FALL_1 ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		if ( pSoldier->usAnimState == FALLFORWARD_FROMHIT_CROUCH )
+		{
+			CheckEquipmentForFragileItemDamage( pSoldier, 15 );
+		}
+		break;
+
+	case 723:
+
+		// Play armpit noise...
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_ARMPIT ), RATE_11025, SoundVolume( LOWVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 724:
+
+		// Play ass scratch
+		// PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_SCRATCH ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 725:
+
+		// Play back crack
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_BACKCRACK ), RATE_11025, SoundVolume( LOWVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 726:
+
+		// Kickin door
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( KICKIN_DOOR ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 727:
+
+		// Swoosh
+		// anv: possiblity to use custom sounds for melee weapons
+		{
+			UINT16 usedWeapon = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
+			if ( Weapon[ usedWeapon ].sSound != 0 )
+			{
+				PlayJA2Sample( Weapon[ usedWeapon ].sSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+			}
+			else
+			{
+				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( SWOOSH_1 + Random( 6 ) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+			}
+
+			// Flugente: play a little sound for melee attacks
+			if (!usedWeapon || Item[usedWeapon].usItemClass & IC_PUNCH)
+			{
+				pSoldier->DoMercBattleSound(BATTLE_SOUND_PUNCH);
+			}
+			else if (Item[usedWeapon].usItemClass & (IC_BLADE | IC_THROWING_KNIFE))
+			{
+				pSoldier->DoMercBattleSound(BATTLE_SOUND_KNIFE);
+			}
+		}
+		break;
+
+	case 728:
+
+		// Creature fall
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( ACR_FALL_1 ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 729:
+
+		// grab roof....
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( GRAB_ROOF ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 730:
+
+		// end climb roof....
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( LAND_ON_ROOF ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 731:
+
+		// Stop climb roof..
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_TO_GROUND_1 + Random(3) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 732:
+
+		// Play die sound
+		pSoldier->DoMercBattleSound( BATTLE_SOUND_DIE1 );
+		pSoldier->flags.fDeadSoundPlayed = TRUE;
+		break;
+
+	case 750:
+
+		// CODE: Move Vehicle UP
+		if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
+		{
+			//	pSoldier->SetSoldierHeight( (FLOAT)( pSoldier->sHeightAdjustment + 1 ) );
+		}
+		break;
+
+	case 751:
+
+		// CODE: Move vehicle down
+		if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
+		{
+			//		pSoldier->SetSoldierHeight( (FLOAT)( pSoldier->sHeightAdjustment - 1 ) );
+		}
+		break;
+
+	case 752:
+						
+		// sevenfm: only decapitating for AI
+		if(pSoldier->IsSoldierPC())
+		{
+			// Flugente: instead of jsut decapitating, we call a selection window where we can choose what to do with the corpse
+			HandleSoldierUseCorpse(pSoldier, pSoldier->sTargetGridNo, pSoldier->bTargetLevel);	// Flugente: handle corpses
+		}
+		else
+		{
+			// Code: decapitate
+			DecapitateCorpse( pSoldier, pSoldier->sTargetGridNo, pSoldier->bTargetLevel );
+		}
+		break;
+
+	case 753:
+
+		// code: freeup attcker
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Reducing attacker busy count..., CODE FROM ANIMATION %s ( %d )", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
+		DebugAttackBusy( String("@@@@@@@ Reducing attacker busy count..., CODE FROM ANIMATION %s ( %d )\n", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
+		// ReduceAttackBusyCount( pSoldier->ubID, FALSE );
+
+		// ATE: Here, reduce again if creaturequeen tentical attack...
+		// Uh, why not add a second 753 code to the queen swipe instead of adding code to make things more complex?
+		if ( pSoldier->usAnimState == QUEEN_SWIPE )
+		{
+			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Reducing attacker busy count for end of queen swipe\n" ) );
+			DebugAttackBusy( "@@@@@@@ Reducing attacker busy count for end of queen swipe" );
+			// ReduceAttackBusyCount( pSoldier->ubID, FALSE );
+		}
+		
+		////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+		// SANDRO - if pending interrupt flag was set for after-attack type of interupt, try to resolve it now
+		if ( gGameOptions.fImprovedInterruptSystem )
+		{
+			ResolvePendingInterrupt( pSoldier, AFTERACTION_INTERRUPT );
+		}
+		////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+		break;
+
+	case 754:
+
+		HandleFallIntoPitFromAnimation( pSoldier->ubID );
+		break;
+
+	case 755 :
+
+		DishoutQueenSwipeDamage( pSoldier );
+		break;
+
+	case 756:
+
+		// Reload robot....
+		{
+			UINT8				ubPerson;
+			SOLDIERTYPE	*pRobot;
+
+			// Get pointer...
+			ubPerson = WhoIsThere2( pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel );
+
+			if ( ubPerson != NOBODY && MercPtrs[ ubPerson ]->flags.uiStatusFlags & SOLDIER_ROBOT )
+			{
+				pRobot = MercPtrs[ ubPerson ];
+
+				ReloadGun( pRobot, &(pRobot->inv[ HANDPOS ] ), pSoldier->pTempObject );
+
+				// OK, check what was returned and place in inventory if it's non-zero
+				if ( pSoldier->pTempObject->exists() == true )
+				{
+					// Add to inv..
+					AutoPlaceObject( pSoldier, pSoldier->pTempObject, TRUE );
+				}
+
+				OBJECTTYPE::DeleteMe( &pSoldier->pTempObject );
+			}
+		}
+		break;
+
+	case 757:
+
+		// INcrement attacker busy count....
+//				gTacticalStatus.ubAttackBusyCount++;
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("!!!!! Incrementing attacker busy count..., CODE FROM ANIMATION %s ( %d ) : Count now %d", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState, gTacticalStatus.ubAttackBusyCount ) );
+		DebugAttackBusy( String("!!!!! CODE FROM ANIMATION %s ( %d )\n", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
+		break;
+
+	case 758:
+
+		// Trigger after slap...
+		TriggerNPCWithGivenApproach( QUEEN, APPROACH_DONE_SLAPPED , TRUE );
+		break;
+
+	case 759:
+
+		// Getting hit by slap
+		{
+			SOLDIERTYPE *pTarget;
+
+			pTarget = FindSoldierByProfileID( ELLIOT, FALSE );
+
+			if ( pTarget )
+			{
+				pTarget->EVENT_InitNewSoldierAnim( SLAP_HIT, 0 , FALSE );
+
+				// Play noise....
+				//PlaySoldierJA2Sample( pTarget->ubID, ( S_SLAP_IMPACT ), RATE_11025, SoundVolume( HIGHVOLUME, pTarget->sGridNo ), 1, SoundDir( pTarget->sGridNo ), TRUE );
+
+				//DoMercBattleSound( pTarget, (INT8)( BATTLE_SOUND_HIT1 + Random( 2 ) ) );
+
+			}
+		}
+		break;
+
+	case 760:
+
+		// Get some blood.....
+		// Corpse Id is from pending action data
+		GetBloodFromCorpse( pSoldier );
+		// Dirty interface....
+		DirtyMercPanelInterface( pSoldier, DIRTYLEVEL2 );
+		break;
+
+	case 761:
+
+		{
+			// Dish out damage!
+			MercPtrs[ pSoldier->aiData.uiPendingActionData4 ]->EVENT_SoldierGotHit( TAKE_DAMAGE_BLADE, (INT16) 25, (INT16) 25, gOppositeDirection[ pSoldier->ubDirection ], 50, pSoldier->ubID, 0, ANIM_PRONE, 0, 0 );
+		}
+		break;
+
+	case 762:
+		{
+			// CODE: Set off Trigger
+			INT8	bPanicTrigger;
+			bPanicTrigger = ClosestPanicTrigger( pSoldier );
+			if(bPanicTrigger != -1)
+			{
+				SetOffPanicBombs(pSoldier->ubID, bPanicTrigger);
+			}
+			// any AI guy has been specially given keys for this, now take them
+			// away
+			pSoldier->flags.bHasKeys = pSoldier->flags.bHasKeys >> 1;
+
+		}
+		break;
+
+	case 763:
+
+		// CODE: Drop item at gridno
+		if ( pSoldier->pTempObject != NULL )
+		{
+			if ( pSoldier->bVisible != -1 )
+			{
+				if (Water(pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel))
+				{
+					UINT16 usItem = pSoldier->pTempObject->usItem;
+					INT32 sGridNo = pSoldier->aiData.sPendingActionData2;
+
+					if (HasItemFlag(usItem, CORPSE))
+						PlayJA2Sample(ENTER_DEEP_WATER_1, RATE_11025, SoundVolume(MIDVOLUME, sGridNo), 1, SoundDir(sGridNo));
+					else if (Item[usItem].ubWeight > 10)
+						PlayJA2Sample(ENTER_WATER_1, RATE_11025, SoundVolume(MIDVOLUME, sGridNo), 1, SoundDir(sGridNo));
+					else
+						PlaySplashSound(sGridNo);
+				}
+				else
+				{
+					PlayJA2Sample(THROW_IMPACT_2, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
+				}
+			}
+
+			AddItemToPool( pSoldier->aiData.sPendingActionData2, pSoldier->pTempObject, 1, pSoldier->pathing.bLevel, 0 , -1 );
+			NotifySoldiersToLookforItems( );
+
+			OBJECTTYPE::DeleteMe( &pSoldier->pTempObject );
+		}
+		break;
+
+	case 764:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, PICKING_LOCK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 765:
+
+		// Flyback hit - do blood!
+		// PLace in existing tile and one back...
+		{
+				INT32 sNewGridNo;
+
+				InternalDropBlood(pSoldier->sGridNo, pSoldier->pathing.bLevel, 0, (UINT8)(MAXBLOODQUANTITY), pSoldier->bVisible);
+
+			// Move forward one gridno....
+				sNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( gOppositeDirection[ pSoldier->ubDirection ] ) );
+
+			InternalDropBlood( sNewGridNo, pSoldier->pathing.bLevel, 0, (UINT8)(MAXBLOODQUANTITY), pSoldier->bVisible );
+
+		}
+		break;
+
+	case 766:
+
+		// Say COOL quote
+		// sevenfm: don't play COOL quote when doing fortification actions
+		if (pSoldier->inv[HANDPOS].exists() && 
+			!(HasItemFlag(pSoldier->inv[HANDPOS].usItem, (EMPTY_SANDBAG | FULL_SANDBAG | CONCERTINA | SHOVEL))))
+			pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
+		break;
+
+	case 767:
+
+		// Slap sound effect
+		PlaySoldierJA2Sample( pSoldier->ubID, SLAP_2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 768:
+
+		// OK, after ending first aid, stand up if not in combat....
+		if ( NumCapableEnemyInSector( ) == 0 )
+		{
+			// Stand up...
+			pSoldier->ChangeSoldierStance( ANIM_STAND );
+			return( FALSE );
+		}
+		break;
+
+	case 769:
+
+		// ATE: LOOK HERE FOR CODE IN INTERNALS FOR
+		// REFUELING A VEHICLE
+		// THE GAS_CAN IS IN THE MERCS MAIN HAND AT THIS TIME
+		{
+			UINT8				ubPerson;
+			SOLDIERTYPE *pVehicle;
+
+			// Get pointer to vehicle...
+			ubPerson = WhoIsThere2( pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel );
+			pVehicle = MercPtrs[ ubPerson ];
+
+			// this is a ubID for soldiertype....
+			AddFuelToVehicle( pSoldier, pVehicle );
+
+			fInterfacePanelDirty = DIRTYLEVEL2;
+		}
+		break;
+
+	case 770:
+
+		// sevenfm: don't play wire cutter sound for fortification actions
+		if(pSoldier->inv[HANDPOS].exists())
+		{
+			INT32 sWorkGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
+
+			// cutting fence with wirecutters
+			if (Item[pSoldier->inv[HANDPOS].usItem].wirecutters)
+			{
+				if (PlayerCanHearNoise(pSoldier))
+					PlayJA2Sample(USE_WIRE_CUTTERS, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN);
+			}
+			// repairing fence using toolbox
+			else if (Item[pSoldier->inv[HANDPOS].usItem].toolkit)
+			{
+				if (PlayerCanHearNoise(pSoldier))
+					PlayJA2Sample(USE_WIRE_CUTTERS, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN);
+			}
+			// filling empty sandbag
+			else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, EMPTY_SANDBAG))
+			{
+				if(!PlayMiscSound("FillSandbag", MIDVOLUME, pSoldier->sGridNo))
+					PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+			}
+			// placing sandbag or concertina
+			// can place sandbag with a shovel if merc has empty sandbag in inventory
+			else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, FULL_SANDBAG|CONCERTINA) ||
+					HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL) && !FortificationExists(sWorkGridNo) && CanBuildSandbagsHere(pSoldier, sWorkGridNo))
+			{
+				if(!PlayMiscSound("BuildFortification", MIDVOLUME, pSoldier->sGridNo))
+					PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+			}
+			// removing fortification using shovel
+			else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL))
+			{
+				if(!PlayMiscSound("RemoveFortification", MIDVOLUME, pSoldier->sGridNo))
+					PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+			}
+			// for future use
+			else
+			{
+				PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+			}
+		}
+		break;
+
+	case 771:
+
+		PlayJA2Sample( BLOODCAT_ATTACK, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN );
+		break;
+
+	case 772:
+
+		//CODE: FOR A REALTIME NON-INTERRUPTABLE SCRIPT - SIGNAL DONE
+		pSoldier->flags.fRTInNonintAnim = FALSE;
+		break;
+
+	case 773:
+
+		// Kneel up...
+		if ( !pSoldier->bStealthMode )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, KNEEL_UP_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 774:
+
+		// Kneel down..
+		if ( !pSoldier->bStealthMode )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, KNEEL_DOWN_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 775:
+
+		// prone up..
+		if ( !pSoldier->bStealthMode )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, PRONE_UP_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 776:
+
+		// prone down..
+		if ( !pSoldier->bStealthMode )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, PRONE_DOWN_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 777:
+
+		// picking something up
+		if ( !pSoldier->bStealthMode )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, PICKING_SOMETHING_UP, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 778:
+
+		if (!pSoldier->bStealthMode && PlayerCanHearNoise(pSoldier))
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, ENTER_DEEP_WATER_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 779:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, COW_FALL, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 780:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, COW_HIT_SND, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 781:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, ACR_DIE_PART2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 782:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, CREATURE_DISSOLVE_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 784:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, CREATURE_FALL, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 785:
+
+		if ( Random( 5 ) == 0 )
+		{
+			if (PlayerCanHearNoise(pSoldier))
+				PlaySoldierJA2Sample( pSoldier->ubID, CROW_PECKING_AT_FLESH, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 786:
+
+		if (PlayerCanHearNoise(pSoldier))
+			PlaySoldierJA2Sample( pSoldier->ubID, CROW_FLYING_AWAY, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 787:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, SLAP_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 788:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, MORTAR_START, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 789:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, MORTAR_LOAD, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 790:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, COW_FALL_2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 791:
+		{
+				INT32 sWorkGridno = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
+				// sevenfm: play fence open sound only when working with fence
+				if (IsCuttableWireFenceAtGridNo(sWorkGridno) ||
+					IsCutWireFenceAtGridNo(sWorkGridno) ||
+					FindConcertina(sWorkGridno))
+				{
+					if (PlayerCanHearNoise(pSoldier))
+						PlaySoldierJA2Sample(pSoldier->ubID, FENCE_OPEN, RATE_11025, SoundVolume(HIGHVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo), TRUE);
+				}
+				else
+				{
+					PlaySoldierJA2Sample(pSoldier->ubID, PICKING_SOMETHING_UP, RATE_11025, SoundVolume(HIGHVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo), TRUE);
+				}
+				break;
+		}
+	case 792:
+
+		
+		break;
+	}
+
+	return( TRUE );
+}
+
 BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 {
 	EV_S_FIREWEAPON			SFireWeapon;
@@ -140,76 +1004,10 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 		// Get new frame code
 		sNewAniFrame = gusAnimInst[ pSoldier->usAnimState ][ pSoldier->usAniCode ];
 
-		// Handle muzzle flashes
-		if ( pSoldier->bMuzFlashCount > 0 )
+		// Gemini: pre-frame muzzle flash and breath collapse check
+		if ( HandlePreFrameMuzzleAndCollapse( pSoldier ) )
 		{
-			// FLash for about 3 frames
-			if ( pSoldier->bMuzFlashCount > MAX_ANIFRAMES_PER_FLASH )
-			{
-				pSoldier->bMuzFlashCount = 0;
-				if ( pSoldier->iMuzFlash != -1 )
-				{
-					LightSpriteDestroy( pSoldier->iMuzFlash );
-					pSoldier->iMuzFlash = -1;
-				}
-			}
-			else
-			{
-				pSoldier->bMuzFlashCount++;
-			}
-		}
-		// sevenfm: handle target muzzle flash
-		if (pSoldier->bTargetMuzFlashCount > 0)
-		{
-			// FLash for about 3 frames
-			if (pSoldier->bTargetMuzFlashCount > MAX_ANIFRAMES_PER_FLASH)
-			{
-				pSoldier->bTargetMuzFlashCount = 0;
-				if (pSoldier->iTargetMuzFlash != -1)
-				{
-					LightSpriteDestroy(pSoldier->iTargetMuzFlash);
-					pSoldier->iTargetMuzFlash = -1;
-				}
-			}
-			else
-			{
-				pSoldier->bTargetMuzFlashCount++;
-			}
-		}
-
-		if ( pSoldier->bBreathCollapsed )
-		{
-			// ATE: If we have fallen, and we can't get up... no
-			// really, if we were told to collapse but have been hit after, don't
-			// do anything...
-			if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_HITSTOP | ANIM_HITFINISH ) )
-			{
-				pSoldier->bBreathCollapsed = FALSE;
-			}
-			else if ( pSoldier->stats.bLife == 0 )
-			{
-				// Death takes precedence...
-				pSoldier->bBreathCollapsed = FALSE;
-			}
-			else if ( pSoldier->usPendingAnimation == FALLFORWARD_ROOF || pSoldier->usPendingAnimation == FALLOFF || pSoldier->usAnimState == FALLFORWARD_ROOF || pSoldier->usAnimState == FALLOFF )
-			{
-				pSoldier->bBreathCollapsed = FALSE;
-			}
-			else
-			{
-				// Wait here until we are free....
-				if ( !pSoldier->flags.fInNonintAnim )
-				{
-					// UNset UI
-					UnSetUIBusy( pSoldier->ubID );
-
-					SoldierCollapse( pSoldier );
-
-					pSoldier->bBreathCollapsed = FALSE;
-
-					return( TRUE );
-				}
-			}
+			return( TRUE );
 		}
 
 		// Check for special code
@@ -2909,781 +3707,10 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 		}
 		else if ( sNewAniFrame > 699 && sNewAniFrame < 799 )
 		{
-			switch( sNewAniFrame )
+			// Gemini: handle 700-798 sound animation codes
+			if ( !HandleAnimationSoundCode( pSoldier, sNewAniFrame ) )
 			{
-			case 702:
-				// Play fall to knees sound
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_1 + Random(2) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 703:
-			case 704:
-
-				// Play footprints
-				PlaySoldierFootstepSound( pSoldier );
-				break;
-
-			case 705:
-				// PLay body splat sound
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)BODY_SPLAT_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 706:
-				// PLay head splat
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)HEADSPLAT_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) , TRUE );
-				break;
-
-			case 707:
-				// PLay creature battle cry
-				//PlayJA2StreamingSample( (UINT8)CREATURE_BATTLECRY_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-				PlayJA2Sample( (UINT8)CREATURE_BATTLECRY_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-				break;
-
-			case 708:
-
-				// PLay lock n' load sound for gun....
-				// Get LNL sound for current gun
-				{
-					UINT16	usItem;
-					UINT16	usSoundID;
-
-					usItem = pSoldier->inv[ HANDPOS ].usItem;
-
-					OBJECTTYPE* pObjUsed =  pSoldier->GetUsedWeapon( &pSoldier->inv[ HANDPOS ] );
-					UINT16 usItemUsemUsed = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ HANDPOS ] );
-
-					if ( pObjUsed->exists() == true )
-					{
-						usSoundID = Weapon[ usItemUsemUsed ].sLocknLoadSound;
-
-						if ( usSoundID != 0 )
-						{
-							if (PlayerCanHearNoise(pSoldier))
-								PlayJA2Sample( usSoundID, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-						}
-					}
-				}
-				break;
-
-			case 709:
-
-				// Knife throw sound...
-				// anv: possibility to use custom sounds for throwing knives
-				{
-					UINT16 usedWeapon = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
-					if ( Weapon[ usedWeapon ].sSound != 0 )
-					{
-						PlayJA2Sample( Weapon[ usedWeapon ].sSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-					}
-					else
-					{
-						PlayJA2Sample( Weapon[ THROWING_KNIFE ].sSound, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-					}
-				}
-				break;
-
-			case 710:
-
-				// Monster footstep in
-				if ( SoldierOnScreen( pSoldier->ubID ) )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, ACR_STEP_1, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 711:
-
-				// Monster footstep in
-				if ( SoldierOnScreen( pSoldier->ubID ) )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, ACR_STEP_2, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 712:
-
-				// Monster footstep in
-				if ( SoldierOnScreen( pSoldier->ubID ) )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, LCR_MOVEMENT, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 713:
-
-				// Monster footstep in
-				if ( pSoldier->ubBodyType == INFANT_MONSTER )
-				{
-					if ( SoldierOnScreen( pSoldier->ubID ) )
-					{
-						PlaySoldierJA2Sample( pSoldier->ubID, BCR_DRAGGING, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-					}
-				}
-				break;
-
-			case 714:
-
-				// Lunges....
-				PlaySoldierJA2Sample( pSoldier->ubID, ACR_LUNGE, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 715:
-
-				// Swipe
-				PlaySoldierJA2Sample( pSoldier->ubID, ACR_SWIPE, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 716:
-
-				// Eat flesh
-				PlaySoldierJA2Sample( pSoldier->ubID, ACR_EATFLESH, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 717:
-
-				// Battle cry
-				{
-					INT32			iSoundID=0;
-					BOOLEAN		fDoCry = FALSE;
-
-					//if ( SoldierOnScreen( pSoldier->ubID ) )
-					{
-						switch( pSoldier->aiData.usActionData )
-						{
-						case CALL_1_PREY:
-
-							if ( pSoldier->ubBodyType == QUEENMONSTER )
-							{
-								iSoundID = LQ_SMELLS_THREAT;
-							}
-							else
-							{
-								iSoundID = ACR_SMEEL_PREY;
-							}
-							fDoCry = TRUE;
-							break;
-
-						case CALL_MULTIPLE_PREY:
-
-							if ( pSoldier->ubBodyType == QUEENMONSTER )
-							{
-								iSoundID = LQ_SMELLS_THREAT;
-							}
-							else
-							{
-								iSoundID = ACR_SMELL_THREAT;
-							}
-							fDoCry = TRUE;
-							break;
-
-						case CALL_ATTACKED:
-
-							if ( pSoldier->ubBodyType == QUEENMONSTER )
-							{
-								iSoundID = LQ_ENRAGED_ATTACK;
-							}
-							else
-							{
-								iSoundID = ACR_SMELL_THREAT;
-							}
-							fDoCry = TRUE;
-							break;
-
-						case CALL_CRIPPLED:
-
-							if ( pSoldier->ubBodyType == QUEENMONSTER )
-							{
-								iSoundID = LQ_CRIPPLED;
-							}
-							else
-							{
-								iSoundID = ACR_CRIPPLED;
-							}
-							fDoCry = TRUE;
-							break;
-						}
-
-						if ( fDoCry )
-						{
-							PlayJA2Sample( iSoundID, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-						}
-					}
-				}
-				break;
-
-			case 718:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, LQ_RUPTURING, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 719:
-
-				// Spit attack start sound...
-				PlaySoldierJA2Sample( pSoldier->ubID, LQ_ENRAGED_ATTACK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 720:
-
-				// Spit attack start sound...
-				PlaySoldierJA2Sample( pSoldier->ubID, LQ_WHIP_ATTACK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 721:
-				// Play fall from knees to ground...
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_TO_GROUND_1 + Random(3) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				if ( pSoldier->usAnimState == FALLFORWARD_FROMHIT_STAND )
-				{
-					CheckEquipmentForFragileItemDamage( pSoldier, 20 );
-				}
-				break;
-
-			case 722:
-				// Play fall heavy
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( HEAVY_FALL_1 ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				if ( pSoldier->usAnimState == FALLFORWARD_FROMHIT_CROUCH )
-				{
-					CheckEquipmentForFragileItemDamage( pSoldier, 15 );
-				}
-				break;
-
-			case 723:
-
-				// Play armpit noise...
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_ARMPIT ), RATE_11025, SoundVolume( LOWVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 724:
-
-				// Play ass scratch
-				// PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_SCRATCH ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 725:
-
-				// Play back crack
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_BACKCRACK ), RATE_11025, SoundVolume( LOWVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 726:
-
-				// Kickin door
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( KICKIN_DOOR ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 727:
-
-				// Swoosh
-				// anv: possiblity to use custom sounds for melee weapons
-				{
-					UINT16 usedWeapon = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
-					if ( Weapon[ usedWeapon ].sSound != 0 )
-					{
-						PlayJA2Sample( Weapon[ usedWeapon ].sSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-					}
-					else
-					{
-						PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( SWOOSH_1 + Random( 6 ) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-					}
-
-					// Flugente: play a little sound for melee attacks
-					if (!usedWeapon || Item[usedWeapon].usItemClass & IC_PUNCH)
-					{
-						pSoldier->DoMercBattleSound(BATTLE_SOUND_PUNCH);
-					}
-					else if (Item[usedWeapon].usItemClass & (IC_BLADE | IC_THROWING_KNIFE))
-					{
-						pSoldier->DoMercBattleSound(BATTLE_SOUND_KNIFE);
-					}
-				}
-				break;
-
-			case 728:
-
-				// Creature fall
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( ACR_FALL_1 ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 729:
-
-				// grab roof....
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( GRAB_ROOF ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 730:
-
-				// end climb roof....
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( LAND_ON_ROOF ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 731:
-
-				// Stop climb roof..
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_TO_GROUND_1 + Random(3) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 732:
-
-				// Play die sound
-				pSoldier->DoMercBattleSound( BATTLE_SOUND_DIE1 );
-				pSoldier->flags.fDeadSoundPlayed = TRUE;
-				break;
-
-			case 750:
-
-				// CODE: Move Vehicle UP
-				if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
-				{
-					//	pSoldier->SetSoldierHeight( (FLOAT)( pSoldier->sHeightAdjustment + 1 ) );
-				}
-				break;
-
-			case 751:
-
-				// CODE: Move vehicle down
-				if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
-				{
-					//		pSoldier->SetSoldierHeight( (FLOAT)( pSoldier->sHeightAdjustment - 1 ) );
-				}
-				break;
-
-			case 752:
-								
-				// sevenfm: only decapitating for AI
-				if(pSoldier->IsSoldierPC())
-				{
-					// Flugente: instead of jsut decapitating, we call a selection window where we can choose what to do with the corpse
-					HandleSoldierUseCorpse(pSoldier, pSoldier->sTargetGridNo, pSoldier->bTargetLevel);	// Flugente: handle corpses
-				}
-				else
-				{
-					// Code: decapitate
-					DecapitateCorpse( pSoldier, pSoldier->sTargetGridNo, pSoldier->bTargetLevel );
-				}
-				break;
-
-			case 753:
-
-				// code: freeup attcker
-				DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Reducing attacker busy count..., CODE FROM ANIMATION %s ( %d )", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
-				DebugAttackBusy( String("@@@@@@@ Reducing attacker busy count..., CODE FROM ANIMATION %s ( %d )\n", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
-				// ReduceAttackBusyCount( pSoldier->ubID, FALSE );
-
-				// ATE: Here, reduce again if creaturequeen tentical attack...
-				// Uh, why not add a second 753 code to the queen swipe instead of adding code to make things more complex?
-				if ( pSoldier->usAnimState == QUEEN_SWIPE )
-				{
-					DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Reducing attacker busy count for end of queen swipe\n" ) );
-					DebugAttackBusy( "@@@@@@@ Reducing attacker busy count for end of queen swipe" );
-					// ReduceAttackBusyCount( pSoldier->ubID, FALSE );
-				}
-				
-				////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-				// SANDRO - if pending interrupt flag was set for after-attack type of interupt, try to resolve it now
-				if ( gGameOptions.fImprovedInterruptSystem )
-				{
-					ResolvePendingInterrupt( pSoldier, AFTERACTION_INTERRUPT );
-				}
-				////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-				break;
-
-			case 754:
-
-				HandleFallIntoPitFromAnimation( pSoldier->ubID );
-				break;
-
-			case 755 :
-
-				DishoutQueenSwipeDamage( pSoldier );
-				break;
-
-			case 756:
-
-				// Reload robot....
-				{
-					UINT8				ubPerson;
-					SOLDIERTYPE	*pRobot;
-
-					// Get pointer...
-					ubPerson = WhoIsThere2( pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel );
-
-					if ( ubPerson != NOBODY && MercPtrs[ ubPerson ]->flags.uiStatusFlags & SOLDIER_ROBOT )
-					{
-						pRobot = MercPtrs[ ubPerson ];
-
-						ReloadGun( pRobot, &(pRobot->inv[ HANDPOS ] ), pSoldier->pTempObject );
-
-						// OK, check what was returned and place in inventory if it's non-zero
-						if ( pSoldier->pTempObject->exists() == true )
-						{
-							// Add to inv..
-							AutoPlaceObject( pSoldier, pSoldier->pTempObject, TRUE );
-						}
-
-						OBJECTTYPE::DeleteMe( &pSoldier->pTempObject );
-					}
-				}
-				break;
-
-			case 757:
-
-				// INcrement attacker busy count....
-//				gTacticalStatus.ubAttackBusyCount++;
-				DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("!!!!! Incrementing attacker busy count..., CODE FROM ANIMATION %s ( %d ) : Count now %d", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState, gTacticalStatus.ubAttackBusyCount ) );
-				DebugAttackBusy( String("!!!!! CODE FROM ANIMATION %s ( %d )\n", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
-				break;
-
-			case 758:
-
-				// Trigger after slap...
-				TriggerNPCWithGivenApproach( QUEEN, APPROACH_DONE_SLAPPED , TRUE );
-				break;
-
-			case 759:
-
-				// Getting hit by slap
-				{
-					SOLDIERTYPE *pTarget;
-
-					pTarget = FindSoldierByProfileID( ELLIOT, FALSE );
-
-					if ( pTarget )
-					{
-						pTarget->EVENT_InitNewSoldierAnim( SLAP_HIT, 0 , FALSE );
-
-						// Play noise....
-						//PlaySoldierJA2Sample( pTarget->ubID, ( S_SLAP_IMPACT ), RATE_11025, SoundVolume( HIGHVOLUME, pTarget->sGridNo ), 1, SoundDir( pTarget->sGridNo ), TRUE );
-
-						//DoMercBattleSound( pTarget, (INT8)( BATTLE_SOUND_HIT1 + Random( 2 ) ) );
-
-					}
-				}
-				break;
-
-			case 760:
-
-				// Get some blood.....
-				// Corpse Id is from pending action data
-				GetBloodFromCorpse( pSoldier );
-				// Dirty interface....
-				DirtyMercPanelInterface( pSoldier, DIRTYLEVEL2 );
-				break;
-
-			case 761:
-
-				{
-					// Dish out damage!
-					MercPtrs[ pSoldier->aiData.uiPendingActionData4 ]->EVENT_SoldierGotHit( TAKE_DAMAGE_BLADE, (INT16) 25, (INT16) 25, gOppositeDirection[ pSoldier->ubDirection ], 50, pSoldier->ubID, 0, ANIM_PRONE, 0, 0 );
-				}
-				break;
-
-			case 762:
-				{
-					// CODE: Set off Trigger
-					INT8	bPanicTrigger;
-					bPanicTrigger = ClosestPanicTrigger( pSoldier );
-					if(bPanicTrigger != -1)
-					{
-						SetOffPanicBombs(pSoldier->ubID, bPanicTrigger);
-					}
-					// any AI guy has been specially given keys for this, now take them
-					// away
-					pSoldier->flags.bHasKeys = pSoldier->flags.bHasKeys >> 1;
-
-				}
-				break;
-
-			case 763:
-
-				// CODE: Drop item at gridno
-				if ( pSoldier->pTempObject != NULL )
-				{
-					if ( pSoldier->bVisible != -1 )
-					{
-						if (Water(pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel))
-						{
-							UINT16 usItem = pSoldier->pTempObject->usItem;
-							INT32 sGridNo = pSoldier->aiData.sPendingActionData2;
-
-							if (HasItemFlag(usItem, CORPSE))
-								PlayJA2Sample(ENTER_DEEP_WATER_1, RATE_11025, SoundVolume(MIDVOLUME, sGridNo), 1, SoundDir(sGridNo));
-							else if (Item[usItem].ubWeight > 10)
-								PlayJA2Sample(ENTER_WATER_1, RATE_11025, SoundVolume(MIDVOLUME, sGridNo), 1, SoundDir(sGridNo));
-							else
-								PlaySplashSound(sGridNo);
-						}
-						else
-						{
-							PlayJA2Sample(THROW_IMPACT_2, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
-						}
-					}
-
-					AddItemToPool( pSoldier->aiData.sPendingActionData2, pSoldier->pTempObject, 1, pSoldier->pathing.bLevel, 0 , -1 );
-					NotifySoldiersToLookforItems( );
-
-					OBJECTTYPE::DeleteMe( &pSoldier->pTempObject );
-				}
-				break;
-
-			case 764:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, PICKING_LOCK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 765:
-
-				// Flyback hit - do blood!
-				// PLace in existing tile and one back...
-				{
-						INT32 sNewGridNo;
-
-						InternalDropBlood(pSoldier->sGridNo, pSoldier->pathing.bLevel, 0, (UINT8)(MAXBLOODQUANTITY), pSoldier->bVisible);
-
-					// Move forward one gridno....
-						sNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( gOppositeDirection[ pSoldier->ubDirection ] ) );
-
-					InternalDropBlood( sNewGridNo, pSoldier->pathing.bLevel, 0, (UINT8)(MAXBLOODQUANTITY), pSoldier->bVisible );
-
-				}
-				break;
-
-			case 766:
-
-				// Say COOL quote
-				// sevenfm: don't play COOL quote when doing fortification actions
-				if (pSoldier->inv[HANDPOS].exists() && 
-					!(HasItemFlag(pSoldier->inv[HANDPOS].usItem, (EMPTY_SANDBAG | FULL_SANDBAG | CONCERTINA | SHOVEL))))
-					pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
-				break;
-
-			case 767:
-
-				// Slap sound effect
-				PlaySoldierJA2Sample( pSoldier->ubID, SLAP_2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 768:
-
-				// OK, after ending first aid, stand up if not in combat....
-				if ( NumCapableEnemyInSector( ) == 0 )
-				{
-					// Stand up...
-					pSoldier->ChangeSoldierStance( ANIM_STAND );
-					return( FALSE );
-				}
-				break;
-
-			case 769:
-
-				// ATE: LOOK HERE FOR CODE IN INTERNALS FOR
-				// REFUELING A VEHICLE
-				// THE GAS_CAN IS IN THE MERCS MAIN HAND AT THIS TIME
-				{
-					UINT8				ubPerson;
-					SOLDIERTYPE *pVehicle;
-
-					// Get pointer to vehicle...
-					ubPerson = WhoIsThere2( pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel );
-					pVehicle = MercPtrs[ ubPerson ];
-
-					// this is a ubID for soldiertype....
-					AddFuelToVehicle( pSoldier, pVehicle );
-
-					fInterfacePanelDirty = DIRTYLEVEL2;
-				}
-				break;
-
-			case 770:
-
-				// sevenfm: don't play wire cutter sound for fortification actions
-				if(pSoldier->inv[HANDPOS].exists())
-				{
-					INT32 sWorkGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
-
-					// cutting fence with wirecutters
-					if (Item[pSoldier->inv[HANDPOS].usItem].wirecutters)
-					{
-						if (PlayerCanHearNoise(pSoldier))
-							PlayJA2Sample(USE_WIRE_CUTTERS, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN);
-					}
-					// repairing fence using toolbox
-					else if (Item[pSoldier->inv[HANDPOS].usItem].toolkit)
-					{
-						if (PlayerCanHearNoise(pSoldier))
-							PlayJA2Sample(USE_WIRE_CUTTERS, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN);
-					}
-					// filling empty sandbag
-					else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, EMPTY_SANDBAG))
-					{
-						if(!PlayMiscSound("FillSandbag", MIDVOLUME, pSoldier->sGridNo))
-							PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
-					}
-					// placing sandbag or concertina
-					// can place sandbag with a shovel if merc has empty sandbag in inventory
-					else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, FULL_SANDBAG|CONCERTINA) ||
-							HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL) && !FortificationExists(sWorkGridNo) && CanBuildSandbagsHere(pSoldier, sWorkGridNo))
-					{
-						if(!PlayMiscSound("BuildFortification", MIDVOLUME, pSoldier->sGridNo))
-							PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
-					}
-					// removing fortification using shovel
-					else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL))
-					{
-						if(!PlayMiscSound("RemoveFortification", MIDVOLUME, pSoldier->sGridNo))
-							PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
-					}
-					// for future use
-					else
-					{
-						PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
-					}
-				}
-				break;
-
-			case 771:
-
-				PlayJA2Sample( BLOODCAT_ATTACK, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN );
-				break;
-
-			case 772:
-
-				//CODE: FOR A REALTIME NON-INTERRUPTABLE SCRIPT - SIGNAL DONE
-				pSoldier->flags.fRTInNonintAnim = FALSE;
-				break;
-
-			case 773:
-
-				// Kneel up...
-				if ( !pSoldier->bStealthMode )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, KNEEL_UP_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 774:
-
-				// Kneel down..
-				if ( !pSoldier->bStealthMode )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, KNEEL_DOWN_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 775:
-
-				// prone up..
-				if ( !pSoldier->bStealthMode )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, PRONE_UP_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 776:
-
-				// prone down..
-				if ( !pSoldier->bStealthMode )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, PRONE_DOWN_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 777:
-
-				// picking something up
-				if ( !pSoldier->bStealthMode )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, PICKING_SOMETHING_UP, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 778:
-
-				if (!pSoldier->bStealthMode && PlayerCanHearNoise(pSoldier))
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, ENTER_DEEP_WATER_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 779:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, COW_FALL, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 780:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, COW_HIT_SND, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 781:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, ACR_DIE_PART2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 782:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, CREATURE_DISSOLVE_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 784:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, CREATURE_FALL, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 785:
-
-				if ( Random( 5 ) == 0 )
-				{
-					if (PlayerCanHearNoise(pSoldier))
-						PlaySoldierJA2Sample( pSoldier->ubID, CROW_PECKING_AT_FLESH, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 786:
-
-				if (PlayerCanHearNoise(pSoldier))
-					PlaySoldierJA2Sample( pSoldier->ubID, CROW_FLYING_AWAY, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 787:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, SLAP_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 788:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, MORTAR_START, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 789:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, MORTAR_LOAD, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 790:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, COW_FALL_2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 791:
-				{
-						INT32 sWorkGridno = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
-						// sevenfm: play fence open sound only when working with fence
-						if (IsCuttableWireFenceAtGridNo(sWorkGridno) ||
-							IsCutWireFenceAtGridNo(sWorkGridno) ||
-							FindConcertina(sWorkGridno))
-						{
-							if (PlayerCanHearNoise(pSoldier))
-								PlaySoldierJA2Sample(pSoldier->ubID, FENCE_OPEN, RATE_11025, SoundVolume(HIGHVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo), TRUE);
-						}
-						else
-						{
-							PlaySoldierJA2Sample(pSoldier->ubID, PICKING_SOMETHING_UP, RATE_11025, SoundVolume(HIGHVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo), TRUE);
-						}
-						break;
-				}
-			case 792:
-
-				
-				break;
+				return( FALSE );
 			}
 			// Adjust frame control pos, and try again
 			pSoldier->usAniCode++;
