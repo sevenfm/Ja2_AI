@@ -7580,7 +7580,23 @@ void MoveBullet( INT32 iBullet )
 				{
 					pBullet->qCurrX += pBullet->qIncrX;
 					pBullet->qCurrY += pBullet->qIncrY;
-					pBullet->qCurrZ += pBullet->qIncrZ;
+					// Gemini: restore mid-tile roof collision check (previously skipped in SP due to inverted MP condition)
+					if ( pRoofStructure )
+					{
+						qLastZ = pBullet->qCurrZ;
+						pBullet->qCurrZ += pBullet->qIncrZ;
+						if ( (qLastZ > qWallHeight && pBullet->qCurrZ <= qWallHeight) || (qLastZ < qWallHeight && pBullet->qCurrZ >= qWallHeight) )
+						{
+							// generate roof-hitting event; always stop with roofs
+							StopBullet( pBullet->iBullet );
+							BulletHitStructure( pBullet, 0, 0, pBullet->qCurrX, pBullet->qCurrY, qLastZ, TRUE );
+							return;
+						}
+					}
+					else
+					{
+						pBullet->qCurrZ += pBullet->qIncrZ;
+					}
 					pBullet->bLOSIndexX = FIXEDPT_TO_LOS_INDEX( pBullet->qCurrX );
 					pBullet->bLOSIndexY = FIXEDPT_TO_LOS_INDEX( pBullet->qCurrY );
 					pBullet->iCurrCubesZ = CONVERT_HEIGHTUNITS_TO_INDEX( FIXEDPT_TO_INT32( pBullet->qCurrZ ) );

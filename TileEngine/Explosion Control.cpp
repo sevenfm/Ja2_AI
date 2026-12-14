@@ -2875,6 +2875,17 @@ void SpreadEffect(INT32 sGridNo, UINT8 ubRadius, UINT16 usItem, UINT8 ubOwner, B
 		break;
 	}
 
+	// Gemini: restore mustard gas campaign stats (previously trapped inside dead MP block)
+	if (fSubsequent != ERASE_SPREAD_EFFECT &&
+		Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_MUSTGAS &&
+		ubOwner < TOTAL_SOLDIERS && MercPtrs[ubOwner] != NULL)
+	{
+		if (MercPtrs[ubOwner]->bTeam == OUR_TEAM || MercPtrs[ubOwner]->bTeam == MILITIA_TEAM)
+			gCurrentIncident.usIncidentFlags |= INCIDENT_MUSTARDGAS_PLAYERSIDE;
+		else
+			gCurrentIncident.usIncidentFlags |= INCIDENT_MUSTARDGAS_ENEMY;
+	}
+
 	// sevenfm: create light effect for fire and signal smoke
 	if (fSubsequent != ERASE_SPREAD_EFFECT &&
 		(NightLight() || gbWorldSectorZ) &&
