@@ -41,6 +41,7 @@
     <ClCompile Include="CreatureDecideAction.cpp" />
     <ClCompile Include="DecideAction.cpp" />
     <ClCompile Include="DecideActionBase.cpp" />
+    <ClCompile Include="DecideActionBlack.cpp" />
     <ClCompile Include="DecideActionGreen.cpp" />
     <ClCompile Include="DecideActionYellow.cpp" />
     <ClCompile Include="DecideActionUtils.cpp" />

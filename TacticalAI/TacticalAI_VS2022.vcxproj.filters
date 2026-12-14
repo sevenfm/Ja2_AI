@@ -95,6 +95,9 @@
     <ClCompile Include="DecideActionYellow.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="DecideActionBlack.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="AIList.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
