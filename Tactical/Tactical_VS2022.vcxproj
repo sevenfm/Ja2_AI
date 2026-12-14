@@ -162,6 +162,7 @@
     <ClCompile Include="Food.cpp" />
     <ClCompile Include="fov.cpp" />
     <ClCompile Include="GAP.cpp" />
+    <ClCompile Include="GunFire.cpp" />
     <ClCompile Include="Handle Doors.cpp" />
     <ClCompile Include="Handle Items.cpp" />
     <ClCompile Include="Handle UI Plan.cpp" />

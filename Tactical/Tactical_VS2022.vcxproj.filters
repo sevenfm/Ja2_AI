@@ -437,6 +437,9 @@
     <ClCompile Include="GAP.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="GunFire.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Handle Doors.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
