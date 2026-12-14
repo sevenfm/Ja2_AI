@@ -438,6 +438,9 @@
     <ClCompile Include="Handle UI.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="HandToHand.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Interface Control.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

@@ -167,6 +167,7 @@
     <ClCompile Include="Handle Items.cpp" />
     <ClCompile Include="Handle UI Plan.cpp" />
     <ClCompile Include="Handle UI.cpp" />
+    <ClCompile Include="HandToHand.cpp" />
     <ClCompile Include="Interface Control.cpp" />
     <ClCompile Include="Interface Cursors.cpp" />
     <ClCompile Include="Interface Dialogue.cpp" />
