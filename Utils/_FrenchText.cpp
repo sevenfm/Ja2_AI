@@ -5812,7 +5812,6 @@ STR16			zSaveLoadText[] =
 
 	L"La taille de l'équipe de votre sauvegarde n'est pas supportée par la résolution actuelle de votre écran. Augmenter la résolution et ré-essayez.",
 	L"Stock de Bobby Ray",
-	L"Cette sauvegarde provient d'une version plus récente. Les données inconnues seront ignorées. Continuer ?",
 };
 
 

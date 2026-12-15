@@ -105,10 +105,10 @@ if ( CNewFeature::Evaluate( pEntity ) )
 
 ## 7. Savegame Format Rules (Forward Compatibility)
 
-The savegame is a sequential binary stream (see `docs/SAVE_SECTIONS_FORWARD_COMPAT.md`). New data must never break the frozen legacy prefix, otherwise old saves stop loading and the "save as base version" debug mode becomes impossible:
+The savegame is a sequential binary stream. New data is added through an optional **section tail** (`SaveSections`, `Feature/SaveSections/`) appended at the very end of the file, after the frozen legacy stream. The save version (`SAVE_GAME_VERSION`) is **not** bumped for section-backed data.
 
-1. **Never extend serialized POD structs** (`SOLDIERTYPE`, `MERCPROFILESTRUCT`, `OBJECTTYPE`, `TacticalStatusType`, `STRUCT_AIData`, `STRUCT_Statistics`, `GAME_OPTIONS`, `SOLDIERCREATE_STRUCT`) with new fields — changing `SIZEOF_*` desyncs the stream or fails the checksum.
-2. **Add new top-level data only as a new section** appended after the legacy prefix, via `SaveSections` (`Feature/SaveSections/`). Each new section registers one entry in the `SaveSections` registry with a unique id and read/write handlers.
-3. **Per-entity data goes into a section** keyed by the entity id inside the payload — not into the entity POD struct.
-4. Never insert blocks into the middle of the legacy stream or reorder existing blocks.
+1. **Prefer `SaveSections` for new global / campaign / squad / profile data.** A new feature registers one entry in the `SaveSections` registry with a unique id (never reused) and write/read/reset handlers. Unknown sections are skipped by the reader; missing sections leave the feature at its default.
+2. **Never insert blocks into the middle of the legacy stream or reorder existing blocks** — this breaks the frozen prefix and old-executable loading.
+3. **Bump `SAVE_GAME_VERSION` only when the base structures or sector temp-files genuinely change** (`SOLDIERTYPE`, `MERCPROFILESTRUCT`, `OBJECTTYPE`, `TacticalStatusType`, `STRUCT_AIData`, `STRUCT_Statistics`, `GAME_OPTIONS`, `SOLDIERCREATE_STRUCT`). For those cases keep using the existing version-gated read logic.
+4. **Some entities cannot be section-keyed** — `OBJECTTYPE` / `WORLDITEM` have no stable unique id, and enemies/civilians in unloaded sectors serialize as `SOLDIERCREATE_STRUCT` into `Maps\Temp\*.dat` (no `SaveGame()`/`LoadSavedGame()` call). Do not force such data into the tail; use the version-bump path instead.
 

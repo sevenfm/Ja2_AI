@@ -1,8 +1,8 @@
 # SaveSections: текущая реализация
 
 > travnik: описание фактического состояния реализации forward-совместимого
-> формата сейвов в текущей (Debug) сборке. Дополняет план/исследование в
-> `docs/SAVE_SECTIONS_FORWARD_COMPAT.md`.
+> формата сейвов. Архитектура — по итогам ревью PR #41 (sevenfm): хвост
+> дописывается в конец файла, версия сейва **не меняется**.
 
 Статус: **реализовано и собирается** (`ja2_VS2022.sln`, Debug/Win32, `EXIT=0`).
 
@@ -10,155 +10,147 @@
 
 ## 1. Назначение
 
-Дать обеим сборкам возможность:
-1. писать legacy-сейв версии **151** (для старого exe);
-2. читать сейвы друг друга;
-3. добавлять новые данные без поломки совместимости — через **секции**.
-
-Реализовано три механизма:
-- **Секционный хвост** — новые данные пишутся блоками `id`/`size` в конце сейва.
-- **Режим «save as base 151»** — ini-флаг, сейв без секций и со штампом 151.
-- **Совместимость с соседней сборкой** — чтение/пропуск инлайн-блока биваков (152).
+Дать возможность добавлять новые данные в сейв, не ломая совместимость:
+1. **старый exe (151) грузит новый сейв напрямую** — для `git bisect` и отладки;
+2. новые сборки читают сейвы друг друга;
+3. будущие расхождения по фичам решаются новыми секциями.
 
 ---
 
-## 2. Версии (GameVersion.h)
+## 2. Ключевой принцип: хвост в конце, версия не меняется
 
-| Маркер | Значение | Назначение |
-|---|---|---|
-| `SQUAD_BIVOUAC_SAVEGAME` | 152 | инлайн-блок биваков соседней сборки |
-| `SAVE_SECTIONS` | 153 | секционный хвост (текущая) |
-| `SAVE_GAME_VERSION` | = `SAVE_SECTIONS` (153) | штампуемая версия по умолчанию |
-| `SAVE_BASE_VERSION` | = `SNITCH_TRAIT_EXTENDED` (151) | цель режима «save as base» |
-
-Семантика: `< 152` → нет блока биваков; `< 153` → нет секционного хвоста.
-
----
-
-## 3. Состав файлов
-
-### Новые (Feature/)
-
-| Файл | Роль |
-|---|---|
-| `Feature/SaveSections/SaveSectionTypes.h` | `SaveSectionHeader`, `SAVE_SECTION_INVALID`, `SAVE_SECTION_END` |
-| `Feature/SaveSections/SaveSections.h` | интерфейс `SaveSections` |
-| `Feature/SaveSections/SaveSections.cpp` | реализация записи/чтения секций |
-| `Feature/SquadBivouacCompat/SquadBivouacCompat.h` | интерфейс шима биваков |
-| `Feature/SquadBivouacCompat/SquadBivouacCompat.cpp` | skip/placeholder блока 152 |
-
-### Изменённые (legacy)
-
-| Файл | Правка |
-|---|---|
-| `GameVersion.h` | маркеры версий (§2) |
-| `SaveLoadGame.cpp` | интеграция секций и блока биваков (§5) |
-| `SaveLoadScreen.cpp` | статус `SLS_SAVED_GAME_VERSION_TOO_NEW`, различение `>`/`<` |
-| `GameSettings.h/.cpp` | ini-опция `SAVE_AS_BASE_VERSION` → `fSaveAsBaseVersion` |
-| `Utils/Text.h` + 8 `_*Text.cpp` | строка `SLG_SAVED_GAME_VERSION_TOO_NEW` |
-| `Tactical/Tactical_VS20xx.vcxproj(.filters)` | регистрация новых файлов |
-
----
-
-## 4. Формат секционного хвоста
+`SAVE_GAME_VERSION` остаётся **`SNITCH_TRAIT_EXTENDED` (151)**. Опциональный
+TLV-хвост дописывается **в самый конец файла**, после замороженного legacy-потока:
 
 ```
-[ ... legacy prefix (заморожен, версия 151) ... ]
+[ нетронутый legacy-сейв версии 151 ]
+[ Magic "JA2XSECT" (8) ][ FormatVer UINT16 ][ Flags UINT16 ]
 [ SaveSectionHeader ][ payload ]   // секция 1
 [ SaveSectionHeader ][ payload ]   // секция 2
 ...
 [ SaveSectionHeader{ SAVE_SECTION_END, 0, 0 } ]
 ```
 
+Почему это работает:
+- **старый exe** читает legacy-поток, затем `FileClose` — он **не проверяет EOF**
+  (`SaveLoadGame.cpp`, после `gCurrentIncident.Load`), поэтому хвост ему не мешает;
+- **новый exe** после legacy-потока смотрит: если позиция < размера файла — есть
+  хвост, читает его; если достигнут EOF — хвоста нет (старый сейв);
+- **бампа версии нет** → нет побочных эффектов (перезапись `i_*.dat`, предупреждения
+  о версии, IMP-экспорт), и не нужен режим `SAVE_AS_BASE_VERSION`.
+
+---
+
+## 3. Формат хвоста
+
+Шапка хвоста: `Magic` (8 байт, `"JA2XSECT"`), `FormatVer` (UINT16), `Flags` (UINT16).
+
 `SaveSectionHeader` (12 байт): `UINT32 uiId`, `UINT32 uiVersion`, `UINT32 uiSize`.
 
-Правила чтения (`SaveSections::ReadAll`):
-1. читать заголовок; `uiId == SAVE_SECTION_END` → успех; неполное чтение → провал;
-2. неизвестный `uiId` → `SkipSection` (`FileSeek` по `uiSize`);
-3. известный → обработчик; после — сверка прочитанного с `uiSize`.
+Секция пишется как: заголовок (с заглушкой `uiSize=0`) → payload → возврат к полю
+`uiSize` и запись точного размера (`BeginSection`/`EndSection`).
 
-Реестр секций (`GetRegistry`) — терминированный записью с `uiId == SAVE_SECTION_INVALID`.
-**Сейчас реестр пуст** (только терминатор): механизм работает, но новых данных ещё нет.
+### Правила чтения (`SaveSections::ReadAll`)
 
----
+1. Если позиция ≥ размера файла → хвоста нет, успех.
+2. Прочитать magic; если не совпал → хвоста нет, успех (устойчивость к чужим данным).
+3. Прочитать `FormatVer`; если он новее известного → успех без разбора (новые фичи
+   в дефолте, сейв грузится).
+4. Цикл по секциям (не более `SAVE_SECTION_MAX_COUNT = 256`):
+   - `uiId == SAVE_SECTION_END` → успех;
+   - проверить `uiSize <= остаток файла` и `uiSize <= SAVE_SECTION_MAX_SIZE` (64 МиБ);
+   - неизвестный `uiId` → `FileSeek` по `uiSize`;
+   - известный → обработчик; после — сверка прочитанного с `uiSize`.
 
-## 5. Точки интеграции в SaveLoadGame.cpp
-
-### 5.1 Запись
-
-- Локальные переменные (начало `SaveGame`):
-  ```c
-  const BOOLEAN fSaveAsBaseVersion = gGameExternalOptions.fSaveAsBaseVersion;
-  const UINT32 uiTargetSaveVersion = fSaveAsBaseVersion ? SAVE_BASE_VERSION : SAVE_GAME_VERSION;
-  ```
-- Штамп версии: `SaveGameHeader.uiSavedGameVersion = uiTargetSaveVersion;` (до `CalcJA2EncryptionSet`).
-- **Блок биваков** (после squad info, `uiTargetSaveVersion >= SQUAD_BIVOUAC_SAVEGAME`):
-  `SquadBivouacCompat::WritePlaceholder(hFile)`.
-- **Секционный хвост** (после campaign stats, `!fSaveAsBaseVersion`):
-  `SaveSections::WriteAll(hFile)`.
-
-### 5.2 Чтение
-
-- **Блок биваков** (после squad info, `guiCurrentSaveGameVersion >= SQUAD_BIVOUAC_SAVEGAME`):
-  `SquadBivouacCompat::SkipBlock(hFile)`.
-- **Секционный хвост** (после campaign stats, `guiCurrentSaveGameVersion >= SAVE_SECTIONS`):
-  `SaveSections::ReadAll(hFile)`.
+Предохранители (`SaveSectionTypes.h`) защищают `FileSeek` (в VFS `uiDistance`
+приводится к **знаковому** `INT32`) от отрицательного смещения и бесконечного цикла.
 
 ---
 
-## 6. Совместимость с блоком биваков (152)
+## 4. API (`namespace SaveSections`)
 
-Соседняя сборка пишет самоописывающийся инлайн-блок сразу после squad info.
-Формат: `UINT32 marker` (1 = без size, 2 = со size), `UINT32 size` (v2+), `UINT32 numSquads`,
-затем на отряд `UINT32 slotCount` + `slotCount × OBJECTTYPE::Save()`.
+Реализовано как `namespace` (не класс со `static`-методами) — по `CODING_GUIDELINES §1`.
 
-`SquadBivouacCompat::SkipBlock`:
-- `marker == 1` → парсит полностью (`OBJECTTYPE::Load`);
-- иной → читает `size` и `FileSeek`; предохранитель `size ∈ (0, 64 MiB]`.
+| Функция | Назначение |
+|---|---|
+| `WriteAll(hFile)` | записать хвост (шапка + секции + терминатор) |
+| `ReadAll(hFile)` | прочитать хвост, если он есть |
+| `ResetAll()` | сбросить состояние всех фич с секциями |
+| `BeginSection(hFile, id, ver, ctx)` | начать потоковую запись секции |
+| `EndSection(hFile, ctx)` | закрыть секцию, дозаписать `uiSize` |
+| `WriteBlob(hFile, data, size)` | записать плоский буфер внутри секции |
 
-`SquadBivouacCompat::WritePlaceholder`:
-- пишет `marker = 0xFFFFFFF0`, `size = 1`, тело 1 байт → сосед пропускает через seek.
+Реестр секций — массив `SectionEntry { uiId, pWrite, pRead, pReset }`, терминированный
+записью с `uiId == SAVE_SECTION_INVALID`. **Сейчас пуст** (только терминатор).
 
-> Временная заплатка: удаляется после перевода соседней сборки на секции.
-
----
-
-## 7. Режим «save as base 151»
-
-- Ini: `[Savegame compatibility] SAVE_AS_BASE_VERSION` (по умолчанию `FALSE`),
-  читается в `LoadGameExternalOptions()` → `gGameExternalOptions.fSaveAsBaseVersion`.
-- При включении: штамп 151, хвост и блок биваков не пишутся.
-- Загрузка 151: гейты `< 152`/`< 153` ложны → читается чистый legacy-поток.
+Потоковый API (`BeginSection`/`EndSection`) позволяет писать payload любыми
+сериализаторами движка (например, `OBJECTTYPE::Save(hFile)`) без буферизации в памяти.
 
 ---
 
-## 8. UI и локализация
+## 5. Точки интеграции в `SaveLoadGame.cpp`
 
-- `CompareSaveGameVersion`: `>` → `SLS_SAVED_GAME_VERSION_TOO_NEW`, `<` → `..._OUT_OF_DATE`.
-- `SaveLoadGameNumber`: ветка сообщения `SLG_SAVED_GAME_VERSION_TOO_NEW`.
-- Строка добавлена в `Text.h` и все 8 языков (33 записи массива, консистентно).
+- **Запись** (после campaign stats): `SaveSections::WriteAll(hFile)`.
+- **Чтение** (после campaign stats, до `FileClose`): `SaveSections::ReadAll(hFile)`.
+- **Сброс** (в начале `LoadSavedGame`, рядом с `ContainerLoot::Reset()`):
+  `SaveSections::ResetAll()` — чтобы фичи без своей секции не протекали между партиями.
 
 ---
 
-## 9. Проверки
+## 6. Идентификаторы секций
+
+- `SAVE_SECTION_INVALID = 0x00000000` — зарезервировано.
+- `SAVE_SECTION_END = 0xFFFFFFF0` — терминатор.
+- Каждая фича получает уникальный `uiId`, **который никогда не переиспользуется**
+  (удалённая фича оставляет id «выжженным»).
+- Внутри секции есть свой `uiVersion` — для эволюции формата без смены `uiId`.
+
+> TODO: вынести центральный `enum SaveSectionId` в `SaveSectionTypes.h`, когда
+> появится первая реальная фича-потребитель.
+
+---
+
+## 7. Правила для новых данных (CODING_GUIDELINES §7)
+
+1. Новые глобальные / кампанейские / отрядные / профильные данные — **через
+   `SaveSections`** (новая секция, бампа версии нет).
+2. **Не вставлять блоки в середину** legacy-потока и не менять порядок блоков.
+3. `SAVE_GAME_VERSION` поднимать **только** при изменении базовых структур или
+   temp-файлов секторов.
+4. **Не все сущности можно вынести в секции**: `OBJECTTYPE`/`WORLDITEM` не имеют
+   стабильного id; враги/гражданские незагруженных секторов сериализуются как
+   `SOLDIERCREATE_STRUCT` в `Maps\Temp\*.dat`. Для них — путь бампа версии.
+
+---
+
+## 8. Проверки
 
 | Проверка | Результат |
 |---|---|
 | Сборка `ja2_VS2022.sln` Debug/Win32 | ✅ `EXIT=0` |
 | Кодировки изменённых файлов | ✅ (восстановлен legacy-байт `0xFC`) |
-| XML `.vcxproj`/`.filters` | ✅ валиден, без дублей |
-| Согласованность локализации | ✅ 33/33 во всех языках |
-| Старт exe | ✅ доходит до меню (медленный старт Debug — не регрессия) |
+| XML `.vcxproj`/`.filters` | ✅ |
+| Следы удалённого бивуака | ✅ отсутствуют |
 
 **Не проверено (требует запуска игры):**
-- загрузка сейва соседней сборки (152) — пропуск блока биваков;
-- round-trip своей партии (153) — секции и терминатор;
-- режим `SAVE_AS_BASE_VERSION` — загрузка в старом exe.
+- старый exe 151 грузит новый сейв (хвост игнорируется);
+- новый exe грузит старый сейв 151 (хвоста нет);
+- round-trip нового сейва (секции и терминатор).
 
 ---
 
-## 10. Известные ограничения
+## 9. Что убрано по сравнению с прошлой версией
 
-- Реестр секций пуст — новых сохраняемых данных пока нет.
-- `WritePlaceholder` — временная заплатка до миграции соседа на секции.
-- Legacy-префикс заморожен на 151; новые данные — только секциями.
+- Бамб версии (`SAVE_SECTIONS 153`) и режим `SAVE_AS_BASE_VERSION` — не нужны.
+- `SquadBivouacCompat` и инлайн-блок биваков — убраны из этой сборки.
+- UI-различение «новее/старее» и строка локализации — убраны.
+- Изменения в `GameSettings`, 8 языковых файлах — откатаны.
+
+---
+
+## 10. Дальнейшие шаги
+
+1. Реализовать **первую фичу-потребитель** (кандидат: ContainerLoot campaign seed) —
+   чтобы обкатать API записи/чтения/пропуска/сброса.
+2. Вынести центральный `enum SaveSectionId`.
+3. Влить фреймворк в `main` вместе с первой фичей.

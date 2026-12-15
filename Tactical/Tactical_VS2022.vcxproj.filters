@@ -34,15 +34,6 @@
     <Filter Include="SaveSections\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556606}</UniqueIdentifier>
     </Filter>
-    <Filter Include="SquadBivouacCompat">
-      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348D}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="SquadBivouacCompat\Header Files">
-      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556607}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="SquadBivouacCompat\Source Files">
-      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556608}</UniqueIdentifier>
-    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -865,9 +856,6 @@
     </ClCompile>
     <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
       <Filter>SaveSections\Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Feature\SquadBivouacCompat\SquadBivouacCompat.cpp">
-      <Filter>SquadBivouacCompat\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

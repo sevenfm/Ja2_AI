@@ -2074,9 +2074,6 @@ enum
 
 	SLG_BR_QUANTITY_TEXT,
 
-	// travnik: newer-version save - unknown data will be skipped
-	SLG_SAVED_GAME_VERSION_TOO_NEW,
-
 	TEXT_NUM_SLG_TEXT,
 };
 extern	STR16			zSaveLoadText[];

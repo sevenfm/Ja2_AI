@@ -16,9 +16,6 @@
     <Filter Include="SaveSections">
       <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348C}</UniqueIdentifier>
     </Filter>
-    <Filter Include="SquadBivouacCompat">
-      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348D}</UniqueIdentifier>
-    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -838,9 +835,6 @@
     </ClCompile>
     <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
       <Filter>SaveSections</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Feature\SquadBivouacCompat\SquadBivouacCompat.cpp">
-      <Filter>SquadBivouacCompat</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

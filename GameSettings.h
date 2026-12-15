@@ -1601,10 +1601,6 @@ typedef struct
 	FLOAT fContainerLootMoneyProgressScale;
 	FLOAT fContainerLootEmptyChanceScale;
 
-	// travnik: писать сейвы в формате базовой версии (SNITCH_TRAIT_EXTENDED) для
-	// travnik: отладки в старом исполняемом файле (Ja2_Options.ini SAVE_AS_BASE_VERSION).
-	BOOLEAN fSaveAsBaseVersion;
-
 } GAME_EXTERNAL_OPTIONS;
 
 typedef struct

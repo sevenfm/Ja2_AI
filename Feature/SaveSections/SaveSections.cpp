@@ -1,46 +1,106 @@
+#include <string.h>
+
 #include "Feature/SaveSections/SaveSections.h"
 #include "FileMan.h"
 
 using namespace SaveSectionsData;
 
-// travnik: реестр секций фичи, терминированный записью с uiId == SAVE_SECTION_INVALID.
-// travnik: Пока содержит только терминатор: секционный хвост пишется и читается
-// travnik: корректно, но новых данных ещё нет. Каждая новая фича, которой нужны
-// travnik: новые сохраняемые данные, добавляет сюда одну запись с уникальным uiId
-// travnik: и парой обработчиков. Порядок записей не важен.
-const SaveSections::SectionEntry* SaveSections::GetRegistry()
+namespace
 {
-	static const SectionEntry sRegistry[] =
+	// travnik: обработчики одной секции. pWrite пишет заголовок и payload сам
+	// travnik: (через BeginSection/EndSection/WriteBlob); pRead читает ровно uiSize
+	// travnik: байт payload; pReset сбрасывает состояние фичи перед чтением.
+	typedef BOOLEAN (*SectionWriteFn)(HWFILE hFile);
+	typedef BOOLEAN (*SectionReadFn)(HWFILE hFile, UINT32 uiSectionVersion, UINT32 uiSize);
+	typedef void    (*SectionResetFn)();
+
+	// travnik: запись реестра секций: id -> тройка обработчиков.
+	struct SectionEntry
 	{
-		// travnik: { uiId, pWrite, pRead },
-		{ SAVE_SECTION_INVALID, NULL, NULL },	// travnik: терминатор реестра
+		UINT32			uiId;
+		SectionWriteFn	pWrite;
+		SectionReadFn	pRead;
+		SectionResetFn	pReset;
 	};
 
-	return sRegistry;
-}
-
-const SaveSections::SectionEntry* SaveSections::FindEntry(UINT32 uiId)
-{
-	const SectionEntry* pEntry = GetRegistry();
-
-	for (; pEntry->uiId != SAVE_SECTION_INVALID; ++pEntry)
+	// travnik: реестр секций фичи, терминированный записью с uiId == SAVE_SECTION_INVALID.
+	// travnik: Пока содержит только терминатор: хвост пишется и читается корректно,
+	// travnik: но новых данных ещё нет. Каждая новая фича, которой нужны сохраняемые
+	// travnik: данные, добавляет сюда одну запись с уникальным uiId и обработчиками.
+	// travnik: Порядок записей не важен; id никогда не переиспользуется.
+	const SectionEntry gRegistry[] =
 	{
-		if (pEntry->uiId == uiId)
-			return pEntry;
+		// travnik: { uiId, pWrite, pRead, pReset },
+		{ SAVE_SECTION_INVALID, NULL, NULL, NULL },	// travnik: терминатор реестра
+	};
+
+	// travnik: поиск обработчика по id; NULL, если секция неизвестна.
+	const SectionEntry* FindEntry(UINT32 uiId)
+	{
+		for (const SectionEntry* pEntry = gRegistry;
+			 pEntry->uiId != SAVE_SECTION_INVALID; ++pEntry)
+		{
+			if (pEntry->uiId == uiId)
+				return pEntry;
+		}
+
+		return NULL;
 	}
 
-	return NULL;
+	// travnik: пропуск payload неизвестной секции. uiSize уже проверен на границы
+	// travnik: вызывающим кодом, поэтому FileSeek не уйдёт в отрицательное смещение.
+	BOOLEAN SkipSection(HWFILE hFile, UINT32 uiSize)
+	{
+		if (uiSize == 0)
+			return TRUE;
+
+		return FileSeek(hFile, uiSize, FILE_SEEK_FROM_CURRENT);
+	}
+
+	// travnik: записать magic + версию формата + флаги (шапка хвоста).
+	BOOLEAN WriteTailHeader(HWFILE hFile)
+	{
+		UINT32 uiNumBytesWritten = 0;
+
+		if (!FileWrite(hFile, const_cast<char*>(SAVE_SECTIONS_MAGIC), sizeof(SAVE_SECTIONS_MAGIC), &uiNumBytesWritten) ||
+			uiNumBytesWritten != sizeof(SAVE_SECTIONS_MAGIC))
+		{
+			return FALSE;
+		}
+
+		const UINT16 usFormat = SAVE_SECTIONS_FORMAT_VERSION;
+		const UINT16 usFlags = 0;	// travnik: зарезервировано
+
+		if (!FileWrite(hFile, const_cast<UINT16*>(&usFormat), sizeof(usFormat), &uiNumBytesWritten) ||
+			uiNumBytesWritten != sizeof(usFormat))
+		{
+			return FALSE;
+		}
+
+		if (!FileWrite(hFile, const_cast<UINT16*>(&usFlags), sizeof(usFlags), &uiNumBytesWritten) ||
+			uiNumBytesWritten != sizeof(usFlags))
+		{
+			return FALSE;
+		}
+
+		return TRUE;
+	}
 }
 
-BOOLEAN SaveSections::WriteSection(HWFILE hFile, UINT32 uiId, UINT32 uiVersion,
-								   const void* pData, UINT32 uiSize)
+BOOLEAN SaveSections::BeginSection(HWFILE hFile, UINT32 uiId, UINT32 uiVersion, SectionWriteContext* pCtx)
 {
+	if (pCtx == NULL)
+		return FALSE;
+
 	UINT32 uiNumBytesWritten = 0;
+
+	// travnik: запоминаем позицию поля uiSize, чтобы дозаписать его в EndSection.
+	pCtx->iSizePos = FileGetPos(hFile);
 
 	SaveSectionHeader header;
 	header.uiId = uiId;
 	header.uiVersion = uiVersion;
-	header.uiSize = uiSize;
+	header.uiSize = 0;	// travnik: заглушка, уточняется в EndSection
 
 	if (!FileWrite(hFile, &header, sizeof(header), &uiNumBytesWritten) ||
 		uiNumBytesWritten != sizeof(header))
@@ -48,14 +108,84 @@ BOOLEAN SaveSections::WriteSection(HWFILE hFile, UINT32 uiId, UINT32 uiVersion,
 		return FALSE;
 	}
 
+	pCtx->iStartPos = FileGetPos(hFile);
+	return TRUE;
+}
+
+BOOLEAN SaveSections::EndSection(HWFILE hFile, SectionWriteContext* pCtx)
+{
+	if (pCtx == NULL || pCtx->iStartPos < 0 || pCtx->iSizePos < 0)
+		return FALSE;
+
+	const INT32 iEndPos = FileGetPos(hFile);
+	if (iEndPos < pCtx->iStartPos)
+		return FALSE;
+
+	const UINT32 uiSize = (UINT32)(iEndPos - pCtx->iStartPos);
+
+	// travnik: вернуться к полю uiSize (id + 4, version + 4) и записать точный размер.
+	const UINT32 uiSizeFieldPos = (UINT32)(pCtx->iSizePos + sizeof(UINT32) + sizeof(UINT32));
+	if (!FileSeek(hFile, uiSizeFieldPos, FILE_SEEK_FROM_START))
+		return FALSE;
+
+	UINT32 uiNumBytesWritten = 0;
+	if (!FileWrite(hFile, const_cast<UINT32*>(&uiSize), sizeof(uiSize), &uiNumBytesWritten) ||
+		uiNumBytesWritten != sizeof(uiSize))
+	{
+		return FALSE;
+	}
+
+	// travnik: вернуться в конец секции, чтобы следующий заголовок шёл подряд.
+	return FileSeek(hFile, (UINT32)iEndPos, FILE_SEEK_FROM_START);
+}
+
+BOOLEAN SaveSections::WriteBlob(HWFILE hFile, const void* pData, UINT32 uiSize)
+{
 	if (uiSize == 0)
 		return TRUE;
 
 	if (pData == NULL)
 		return FALSE;
 
-	if (!FileWrite(hFile, const_cast<void*>(pData), uiSize, &uiNumBytesWritten) ||
-		uiNumBytesWritten != uiSize)
+	UINT32 uiNumBytesWritten = 0;
+	return FileWrite(hFile, const_cast<void*>(pData), uiSize, &uiNumBytesWritten)
+		&& uiNumBytesWritten == uiSize;
+}
+
+void SaveSections::ResetAll()
+{
+	for (const SectionEntry* pEntry = gRegistry;
+		 pEntry->uiId != SAVE_SECTION_INVALID; ++pEntry)
+	{
+		if (pEntry->pReset != NULL)
+			pEntry->pReset();
+	}
+}
+
+BOOLEAN SaveSections::WriteAll(HWFILE hFile)
+{
+	if (!WriteTailHeader(hFile))
+		return FALSE;
+
+	for (const SectionEntry* pEntry = gRegistry;
+		 pEntry->uiId != SAVE_SECTION_INVALID; ++pEntry)
+	{
+		if (pEntry->pWrite == NULL)
+			continue;
+
+		if (!pEntry->pWrite(hFile))
+			return FALSE;
+	}
+
+	// travnik: терминатор хвоста: отличает нормальный конец от обрыва файла.
+	SaveSectionHeader terminator;
+	terminator.uiId = SAVE_SECTION_END;
+	terminator.uiVersion = 0;
+	terminator.uiSize = 0;
+
+	UINT32 uiNumBytesWritten = 0;
+	if (!FileWrite(hFile, &terminator, sizeof(terminator), &uiNumBytesWritten) ||
+		uiNumBytesWritten != sizeof(terminator))
 	{
 		return FALSE;
 	}
@@ -63,51 +193,66 @@ BOOLEAN SaveSections::WriteSection(HWFILE hFile, UINT32 uiId, UINT32 uiVersion,
 	return TRUE;
 }
 
-BOOLEAN SaveSections::SkipSection(HWFILE hFile, UINT32 uiSize)
-{
-	if (uiSize == 0)
-		return TRUE;
-
-	// travnik: неизвестную секцию пропускаем по её размеру, не читая payload.
-	// travnik: основной поток сейва не шифруется, поэтому seek безопасен.
-	return FileSeek(hFile, uiSize, FILE_SEEK_FROM_CURRENT);
-}
-
-BOOLEAN SaveSections::WriteAll(HWFILE hFile)
-{
-	const SectionEntry* pEntry = GetRegistry();
-
-	for (; pEntry->uiId != SAVE_SECTION_INVALID; ++pEntry)
-	{
-		if (pEntry->pWrite == NULL)
-			continue;
-
-		if (!pEntry->pWrite(hFile))
-		{
-			return FALSE;
-		}
-	}
-
-	// travnik: терминатор области секций: отличает нормальный конец от обрыва файла.
-	return WriteSection(hFile, SAVE_SECTION_END, 0, NULL, 0);
-}
-
 BOOLEAN SaveSections::ReadAll(HWFILE hFile)
 {
-	for (;;)
+	const INT32 iPos = FileGetPos(hFile);
+	const UINT32 uiFileSize = FileGetSize(hFile);
+
+	// travnik: если дошли до EOF — хвоста нет (старый сейв), это не ошибка.
+	if (iPos < 0 || (UINT32)iPos >= uiFileSize)
+		return TRUE;
+
+	// travnik: сигнатура хвоста.
+	char pMagic[sizeof(SAVE_SECTIONS_MAGIC)];
+	UINT32 uiNumBytesRead = 0;
+	if (!FileRead(hFile, pMagic, sizeof(pMagic), &uiNumBytesRead) ||
+		uiNumBytesRead != sizeof(pMagic))
+	{
+		return FALSE;
+	}
+
+	// travnik: нет сигнатуры — считаем, что хвоста нет (устойчивость к чужим данным).
+	if (memcmp(pMagic, SAVE_SECTIONS_MAGIC, sizeof(SAVE_SECTIONS_MAGIC)) != 0)
+		return TRUE;
+
+	UINT16 usFormat = 0;
+	UINT16 usFlags = 0;
+	if (!FileRead(hFile, &usFormat, sizeof(usFormat), &uiNumBytesRead) ||
+		uiNumBytesRead != sizeof(usFormat))
+	{
+		return FALSE;
+	}
+	if (!FileRead(hFile, &usFlags, sizeof(usFlags), &uiNumBytesRead) ||
+		uiNumBytesRead != sizeof(usFlags))
+	{
+		return FALSE;
+	}
+
+	// travnik: более новый формат хвоста — не умеем разбирать, но и не падаем:
+	// travnik: новые фичи останутся в дефолте, а сейв загрузится.
+	if (usFormat > SAVE_SECTIONS_FORMAT_VERSION)
+		return TRUE;
+
+	for (UINT32 uiCount = 0; uiCount < SAVE_SECTION_MAX_COUNT; ++uiCount)
 	{
 		SaveSectionHeader header;
-		UINT32 uiNumBytesRead = 0;
-
 		if (!FileRead(hFile, &header, sizeof(header), &uiNumBytesRead) ||
 			uiNumBytesRead != sizeof(header))
 		{
-			// travnik: не удалось прочитать заголовок секции — файл повреждён или обрезан.
 			return FALSE;
 		}
 
 		if (header.uiId == SAVE_SECTION_END)
 			return TRUE;
+
+		// travnik: границы payload: не больше остатка файла и разумного лимита.
+		// travnik: защищает FileSeek (знаковое приведение) от отрицательного смещения.
+		const INT32 iCurPos = FileGetPos(hFile);
+		const UINT32 uiRemaining = (iCurPos >= 0 && (UINT32)iCurPos <= uiFileSize)
+			? (uiFileSize - (UINT32)iCurPos) : 0;
+
+		if (header.uiSize > uiRemaining || header.uiSize > SAVE_SECTION_MAX_SIZE)
+			return FALSE;
 
 		const SectionEntry* pEntry = FindEntry(header.uiId);
 
@@ -120,14 +265,16 @@ BOOLEAN SaveSections::ReadAll(HWFILE hFile)
 			continue;
 		}
 
-		// travnik: обработчик обязан прочитать ровно uiSize байт; сверяем по позиции
-		// travnik: в файле, чтобы поймать рассинхрон внутри секции.
+		// travnik: обработчик обязан прочитать ровно uiSize байт; сверяем по позиции.
 		const INT32 iPosBefore = FileGetPos(hFile);
 		if (!pEntry->pRead(hFile, header.uiVersion, header.uiSize))
 			return FALSE;
 
 		const INT32 iPosAfter = FileGetPos(hFile);
-		if (iPosBefore < 0 || iPosAfter < 0 || (UINT32)(iPosAfter - iPosBefore) != header.uiSize)
+		if (iPosBefore < 0 || iPosAfter < iPosBefore || (UINT32)(iPosAfter - iPosBefore) != header.uiSize)
 			return FALSE;
 	}
+
+	// travnik: превышено максимальное число секций — файл повреждён.
+	return FALSE;
 }
