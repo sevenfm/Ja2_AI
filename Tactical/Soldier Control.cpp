@@ -11442,7 +11442,8 @@ void SOLDIERTYPE::UseBatteries(void)
 					{
 						if (this->bTeam == OUR_TEAM)
 							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
-						this->inv[HANDPOS].RemoveAttachment(pBattery);
+						// gemini: remove battery from the head-slot item pObj, not HANDPOS
+						pObj->RemoveAttachment(pBattery);
 					}
 				}
 			}
@@ -11508,7 +11509,8 @@ void SOLDIERTYPE::UseExtendedEarBattery(INT16 sPoints)
 				{
 					if(this->bTeam == OUR_TEAM)
 						ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
-					this->inv[HANDPOS].RemoveAttachment(pBattery);
+					// gemini: remove battery from the head-slot item pObj, not HANDPOS
+					pObj->RemoveAttachment(pBattery);
 				}
 			}
 		}

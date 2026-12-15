@@ -5057,34 +5057,15 @@ void SortSectorInventorySeparateAttachments()
 
 				// Iterate backwards through attachments in order to detach grenades from underbarrel
 				// launchers before detaching the launchers (and their grenade slots) themselves.
-				// Since the size of the attachmentList remains constant under NAS but decrements by one
-				// under OAS, recheck the list size every iteration in order to calculate an rindex.
-				while ((size = pInventoryItem->object[x]->attachments.size()) != cnt)
+				// gemini: fix per-iteration heap leak of new OBJECTTYPE() and guard against size shrinking below cnt
+				while (cnt < (size = (UINT8)pInventoryItem->object[x]->attachments.size()))
 				{
-					OBJECTTYPE * pNewObj = new OBJECTTYPE();
+					OBJECTTYPE newObj;
 					gpTempObject = pInventoryItem->object[x]->GetAttachmentAtIndex(size - 1 - cnt);
 
-					//WarmSteel - This actually still works with NAS, be it by accident
-					if (gpTempObject != NULL && pInventoryItem->object.RemoveAttachment(gpTempObject, pNewObj, x))
+					if (gpTempObject != NULL && gpTempObject->exists() && pInventoryItem->object.RemoveAttachment(gpTempObject, &newObj, x))
 					{
-						// r8407
-						gpTempObject = pNewObj;
-
-						// Bob: sanity check! I think RemoveAttachment shouldn't be used like it was here.
-						/*if (gpTempObject->usItem > 0 && (gpTempObject->ubNumberOfObjects != 1 || gpTempObject->usItem > MAXITEMS || gpTempObject->ubMission != 0)) {
-							gpTempObject = pNewObj;
-						}
-
-						// Bob: not sure why was this a ref instead of a pointer, 
-						//		I'll leave it here so it gets cleaned up when going out of scope
-						//		since DeleteObj() doesn't free all the memory 
-						gTempObject = *gpTempObject;*/
-
-						AutoPlaceObjectToWorld(pSoldier, gpTempObject, TRUE);
-						if (gpTempObject != NULL)
-						{
-							DeleteObj(gpTempObject);
-						}
+						AutoPlaceObjectToWorld(pSoldier, &newObj, TRUE);
 					}
 					else
 					{

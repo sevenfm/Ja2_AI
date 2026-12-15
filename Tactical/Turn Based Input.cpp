@@ -7454,17 +7454,23 @@ void SeparateItems()
 
 						// Iterate backwards through attachments in order to detach grenades from underbarrel
 						// launchers before detaching the launchers (and their grenade slots) themselves.
-						// Since the size of the attachmentList remains constant under NAS but decrements by one
-						// under OAS, recheck the list size every iteration in order to calculate an rindex.
-						while((size = gWorldItems[uiLoop].object[x]->attachments.size()) != cnt)
+						// gemini: guard against size shrinking below cnt and null/empty attachment slots
+						while(cnt < (size = (UINT8)gWorldItems[uiLoop].object[x]->attachments.size()))
 						{
-							gTempObject = *gWorldItems[uiLoop].object[x]->GetAttachmentAtIndex(size - 1 - cnt);
+							OBJECTTYPE * pAttach = gWorldItems[uiLoop].object[x]->GetAttachmentAtIndex(size - 1 - cnt);
 
-							//WarmSteel - This actually still works with NAS, be it by accident
-							if (gWorldItems[ uiLoop ].object.RemoveAttachment(&gTempObject,0,x))
+							if (pAttach != NULL && pAttach->exists())
 							{
-								AddItemToPool( gWorldItems[ uiLoop ].sGridNo, &gTempObject, 1, gWorldItems[ uiLoop ].ubLevel, WORLD_ITEM_REACHABLE , -1 );
-								ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[ ATTACHMENT_REMOVED ] );
+								OBJECTTYPE removedObj;
+								if (gWorldItems[ uiLoop ].object.RemoveAttachment(pAttach, &removedObj, x))
+								{
+									AddItemToPool( gWorldItems[ uiLoop ].sGridNo, &removedObj, 1, gWorldItems[ uiLoop ].ubLevel, WORLD_ITEM_REACHABLE , -1 );
+									ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[ ATTACHMENT_REMOVED ] );
+								}
+								else
+								{
+									cnt++;
+								}
 							}
 							else
 							{

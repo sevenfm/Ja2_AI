@@ -2788,6 +2788,9 @@ void ReduceAttachmentsOnGunForNonPlayerChars(SOLDIERTYPE *pSoldier, OBJECTTYPE *
 				IsAttachmentClass(iter->usItem, AC_SCOPE | AC_SIGHT | AC_LASER) && Item[iter->usItem].ubCoolness > ubMaxCoolness))
 			{
 				(*pObj).RemoveAttachment(&(*iter), 0, 0, pSoldier, 0, 1);
+				// gemini: guard against attachment list shrinking below slotCount after RemoveProhibitedAttachments
+				if (slotCount >= (*pObj)[0]->attachments.size())
+					break;
 				iter = (*pObj)[0]->attachments.begin();
 				advance(iter, slotCount);
 			}

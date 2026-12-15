@@ -1241,7 +1241,8 @@ INT32 GetAttachmentInfoIndex( UINT16 usItem )
 	{
 		if ( AttachmentInfo[ iLoop ].usItem == usItem )
 		{
-			return( (INT8) iLoop );
+			// gemini: return full INT32 index without INT8 truncation
+			return( iLoop );
 		}
 		iLoop++;
 		if (AttachmentInfo[iLoop].usItem == 0)
@@ -16943,8 +16944,11 @@ void AttachDefaultAttachments(OBJECTTYPE *pObj, BOOLEAN fAllDefaultAttachments)/
 		//this should fix that...
 		for(UINT8 cnt=0; cnt<MAX_DEFAULT_ATTACHMENTS; cnt++)
 		{
-			if(Item[pObj->usItem].defaultattachments[cnt] == NONE || !(Item[Item[pObj->usItem].defaultattachments[cnt]].inseparable || fAllDefaultAttachments))
+			// gemini: break on NONE, continue on non-inseparable default attachments so later inseparable entries are not skipped
+			if(Item[pObj->usItem].defaultattachments[cnt] == NONE)
 				break;
+			if(!(Item[Item[pObj->usItem].defaultattachments[cnt]].inseparable || fAllDefaultAttachments))
+				continue;
 			OBJECTTYPE defaultAttachment;
 			CreateItem(Item[pObj->usItem].defaultattachments[cnt], (*pObj)[0]->data.gun.bGunStatus, &defaultAttachment);
 			pObj->AttachObject(NULL, &defaultAttachment, FALSE);
