@@ -1508,10 +1508,6 @@ BOOLEAN LoadImpGearSelection(void)
 	CHECKF(AddVideoObject(&VObjectDesc, &gIMPINVENTORY));
 
 	gIMPGearLayout = { LAPTOP_SCREEN_UL_X + 37,  LAPTOP_SCREEN_WEB_UL_Y + 48, 429, 257 };
-	if (!UsingNewInventorySystem())
-	{
-		gIMPGearLayout = { LAPTOP_SCREEN_UL_X + 118,  LAPTOP_SCREEN_WEB_UL_Y + 48, 261, 249 };
-	}
 
 	gIMPInvPoolLayout = { LAPTOP_SCREEN_UL_X + 57,  LAPTOP_SCREEN_WEB_UL_Y + 68, 389, 217};
 
@@ -1533,10 +1529,6 @@ void RenderImpGearSelection(void)
 	HVOBJECT hCharListHandle;
 
 	UINT8 stiIndex = 0;
-	if (!UsingNewInventorySystem())
-	{
-		stiIndex = 5;
-	}
 
 	pDestBuf = (UINT16*)LockVideoSurface(FRAME_BUFFER, &uiDestPitchBYTES);
 	GetVideoObject(&hCharListHandle, gIMPINVENTORY);

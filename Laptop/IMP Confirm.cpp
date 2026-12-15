@@ -162,7 +162,6 @@ void DestroyConfirmButtons( void );
 void GiveItemsToPC( UINT8 ubProfileId );
 void MakeProfileInvItemAnySlot(MERCPROFILESTRUCT *pProfile, UINT16 usItem, UINT8 ubStatus, UINT8 ubHowMany);
 void MakeProfileInvItemThisSlot(MERCPROFILESTRUCT *pProfile, UINT32 uiPos, UINT16 usItem, UINT8 ubStatus, UINT8 ubHowMany);
-INT32 FirstFreeBigEnoughPocket(MERCPROFILESTRUCT *pProfile, UINT16 usItem, UINT8 ubHowMany);
 
 // CHRISL:
 void RedistributeStartingItems(MERCPROFILESTRUCT *pProfile, UINT16 usItem, UINT8 sPocket);
@@ -497,36 +496,20 @@ void DistributeInitialGear(MERCPROFILESTRUCT *pProfile)
 	{
 		if(pProfile->inv[i] != NOTHING)
 		{
-			if((UsingNewInventorySystem() == true))
+			if(Item[pProfile->inv[i]].ItemSize != gGameExternalOptions.guiOIVSizeNumber) //JMich
 			{
-				if(Item[pProfile->inv[i]].ItemSize != gGameExternalOptions.guiOIVSizeNumber) //JMich
-				{
-					tInv[count].inv = pProfile->inv[i];
-					tInv[count].iSize = Item[pProfile->inv[i]].ItemSize;
-					tInv[count].iClass = Item[pProfile->inv[i]].usItemClass;
-					tInv[count].iStatus = (pProfile->bInvStatus[i] > 0) ? pProfile->bInvStatus[i] : 100;
-					tInv[count].iNumber = (pProfile->bInvNumber[i] == 0) ? 1 :pProfile->bInvNumber[i];
-					count++;
-				}
-				pProfile->inv[i] = 0;
-				pProfile->bInvStatus[i] = 0;
-				pProfile->bInvNumber[i] = 0;
+				tInv[count].inv = pProfile->inv[i];
+				tInv[count].iSize = Item[pProfile->inv[i]].ItemSize;
+				tInv[count].iClass = Item[pProfile->inv[i]].usItemClass;
+				tInv[count].iStatus = (pProfile->bInvStatus[i] > 0) ? pProfile->bInvStatus[i] : 100;
+				tInv[count].iNumber = (pProfile->bInvNumber[i] == 0) ? 1 :pProfile->bInvNumber[i];
+				count++;
 			}
-			else
-			{
-				if(Item[pProfile->inv[i]].usItemClass == IC_LBEGEAR)
-				{
-					pProfile->inv[i] = 0;
-					pProfile->bInvStatus[i] = 0;
-					pProfile->bInvNumber[i] = 0;
-				}
-			}
+			pProfile->inv[i] = 0;
+			pProfile->bInvStatus[i] = 0;
+			pProfile->bInvNumber[i] = 0;
 		}
 	}
-
-	//Now that we've weeded out illegal items, skip the rest if we're in OldInv
-	if((UsingNewInventorySystem() == false))
-		return;
 
 	length = count;
 	count = 0;
@@ -894,18 +877,13 @@ void MakeProfileInvItemAnySlot(MERCPROFILESTRUCT *pProfile, UINT16 usItem, UINT8
 {
 	INT32 iSlot = -1;
 
-	if((UsingNewInventorySystem() == false))
-		iSlot = FirstFreeBigEnoughPocket(pProfile, usItem, ubHowMany);
-	else
+	// CHRISL: Alter the placement of initial equipment to come last.  At this stage, just add items, one pocket at a time
+	for(int i=INV_START_POS; i<NUM_INV_SLOTS; i++)
 	{
-		// CHRISL: Alter the placement of initial equipment to come last.  At this stage, just add items, one pocket at a time
-		for(int i=INV_START_POS; i<NUM_INV_SLOTS; i++)
+		if(pProfile->inv[i] == NOTHING)
 		{
-			if(pProfile->inv[i] == NOTHING)
-			{
-				iSlot = i;
-				break;
-			}
+			iSlot = i;
+			break;
 		}
 	}
 
@@ -1069,9 +1047,8 @@ INT32 SpecificFreePocket(MERCPROFILESTRUCT *pProfile, UINT16 usItem, UINT8 ubHow
 					return HANDPOS;
 				if ( pProfile->inv[SECONDHANDPOS] == NONE && !(Item[pProfile->inv[HANDPOS]].twohanded))
 					return SECONDHANDPOS;
-				if((UsingNewInventorySystem() == true))
-					if ( pProfile->inv[GUNSLINGPOCKPOS] == NONE && pProfile->inv[BPACKPOCKPOS] == NONE && LBEPocketType[1].ItemCapacityPerSize[Item[usItem].ItemSize]!=0)
-						return GUNSLINGPOCKPOS;
+				if ( pProfile->inv[GUNSLINGPOCKPOS] == NONE && pProfile->inv[BPACKPOCKPOS] == NONE && LBEPocketType[1].ItemCapacityPerSize[Item[usItem].ItemSize]!=0)
+					return GUNSLINGPOCKPOS;
 				for(int i=BIGPOCKSTART; i<NUM_INV_SLOTS; i++)
 				{
 					lbePocket = LoadBearingEquipment[Item[pProfile->inv[icLBE[i]]].ubClassIndex].lbePocketIndex[icPocket[i]];
@@ -1169,54 +1146,6 @@ INT32 PickPocket(MERCPROFILESTRUCT *pProfile, UINT8 ppStart, UINT8 ppStop, UINT1
 		*cap=254;
 		return -1;
 	}
-}
-
-INT32 FirstFreeBigEnoughPocket(MERCPROFILESTRUCT *pProfile, UINT16 usItem, UINT8 ubHowMany)
-{
-	UINT32 uiPos;
-
-	if (ubHowMany == 1)
-	{
-		// check body spots
-
-		if ( pProfile->inv[HELMETPOS] == NONE && Item[usItem].usItemClass == IC_ARMOUR && Armour[Item[usItem].ubClassIndex].ubArmourClass == ARMOURCLASS_HELMET )
-			return HELMETPOS;
-		if ( pProfile->inv[VESTPOS] == NONE && Item[usItem].usItemClass == IC_ARMOUR && Armour[Item[usItem].ubClassIndex].ubArmourClass == ARMOURCLASS_VEST )
-			return VESTPOS;
-		if ( pProfile->inv[LEGPOS] == NONE && Item[usItem].usItemClass == IC_ARMOUR && Armour[Item[usItem].ubClassIndex].ubArmourClass == ARMOURCLASS_LEGGINGS )
-			return LEGPOS;
-		if ( pProfile->inv[HEAD1POS] == NONE && Item[usItem].usItemClass == IC_FACE && CompatibleFaceItem(usItem,pProfile->inv[HEAD2POS]) )
-			return HEAD1POS;
-		if ( pProfile->inv[HEAD2POS] == NONE && Item[usItem].usItemClass == IC_FACE && CompatibleFaceItem(usItem,pProfile->inv[HEAD1POS]) )
-			return HEAD2POS;
-		if ( pProfile->inv[HANDPOS] == NONE )
-			return HANDPOS;
-		if ( pProfile->inv[SECONDHANDPOS] == NONE )
-			return SECONDHANDPOS;
-	}
-	// if it fits into a small pocket
-	if (Item[usItem].ubPerPocket != 0)
-	{
-		// check small pockets first
-		for (uiPos = SMALLPOCK1POS; uiPos <= SMALLPOCK8POS; uiPos++)
-		{
-			if (pProfile->inv[uiPos] == NONE)
-			{
-				return(uiPos);
-			}
-		}
-	}
-
-	// check large pockets
-	for (uiPos = BIGPOCK1POS; uiPos <= BIGPOCK4POS; uiPos++)
-	{
-		if (pProfile->inv[uiPos] == NONE)
-		{
-			return(uiPos);
-		}
-	}
-
-	return(-1);
 }
 
 // CHRISL: This function will place objects anywhere it can.  It tries to use active pockets but will use any pocket as a last resort

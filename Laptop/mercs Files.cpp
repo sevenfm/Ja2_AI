@@ -1273,7 +1273,7 @@ void HandleMercsFilesKeyBoardInput( )
 				case '3':
 				case '4':
 				case '5':
-					if ((UsingNewInventorySystem() == true) && (gubCurMercFilesTogglePage == MERC_FILES_INV_PAGE))
+					if (gubCurMercFilesTogglePage == MERC_FILES_INV_PAGE)
 					{
 						UINT8 mercId = GetAvailableMercIDFromMERCArray( gubCurMercIndex );
 
@@ -1549,28 +1549,26 @@ void EnableMercWeaponKitSelectionButtons()
 	UINT8 buttonCount = 0;
 	BOOL buttonEnabled[NUM_MERCSTARTINGGEAR_KITS];
 	//tais: weaponbox gear selection buttons
-	if(UsingNewInventorySystem() == true) {
-		if(!(gMercProfiles[GetAvailableMercIDFromMERCArray( gubCurMercIndex )].ubMiscFlags & PROFILE_MISC_FLAG_ALREADY_USED_ITEMS)) {
-			for(i=0; i<NUM_MERCSTARTINGGEAR_KITS; i++)
+	if(!(gMercProfiles[GetAvailableMercIDFromMERCArray( gubCurMercIndex )].ubMiscFlags & PROFILE_MISC_FLAG_ALREADY_USED_ITEMS)) {
+		for(i=0; i<NUM_MERCSTARTINGGEAR_KITS; i++)
+		{
+			buttonEnabled[i] = FALSE;
+			for(j=INV_START_POS; j<NUM_INV_SLOTS; j++)
 			{
-				buttonEnabled[i] = FALSE;
-				for(j=INV_START_POS; j<NUM_INV_SLOTS; j++)
+				if(gMercProfileGear[GetAvailableMercIDFromMERCArray( gubCurMercIndex )][i].inv[j] != NONE)
 				{
-					if(gMercProfileGear[GetAvailableMercIDFromMERCArray( gubCurMercIndex )][i].inv[j] != NONE)
-					{
-						buttonEnabled[i] = TRUE;
-						buttonCount++;
-						break;
-					}
+					buttonEnabled[i] = TRUE;
+					buttonCount++;
+					break;
 				}
 			}
-			if(buttonCount > 1){
-				for (i=0;i<NUM_MERCSTARTINGGEAR_KITS;i++)
+		}
+		if(buttonCount > 1){
+			for (i=0;i<NUM_MERCSTARTINGGEAR_KITS;i++)
+			{
+				if(buttonEnabled[i] == TRUE)
 				{
-					if(buttonEnabled[i] == TRUE)
-					{
-							ShowButton(guiMercWeaponBoxSelectionButton[i]);
-					}
+						ShowButton(guiMercWeaponBoxSelectionButton[i]);
 				}
 			}
 		}
@@ -1602,37 +1600,31 @@ void MercWeaponKitSelectionUpdate(UINT8 selectedInventory)
 	INT16 usItem;
 	if(!( gMercProfiles[ ubMercID ].ubMiscFlags & PROFILE_MISC_FLAG_ALREADY_USED_ITEMS ))
 	{
-		if(UsingNewInventorySystem() == true){
-			// Start by resetting all profile inventory values to 0
-			gMercProfiles[ubMercID].clearInventory();
-			gMercProfiles[ubMercID].ubInvUndroppable = 0;
-			// Next, go through and assign everything but lbe gear
-			for(uiLoop=INV_START_POS; uiLoop<NUM_INV_SLOTS; uiLoop++)
+		// Start by resetting all profile inventory values to 0
+		gMercProfiles[ubMercID].clearInventory();
+		gMercProfiles[ubMercID].ubInvUndroppable = 0;
+		// Next, go through and assign everything but lbe gear
+		for(uiLoop=INV_START_POS; uiLoop<NUM_INV_SLOTS; uiLoop++)
+		{
+			//if(gMercProfileGear[ubMercID][selectedInventory].inv[uiLoop] != NONE)
+			if (gMercProfileGear[ubMercID][selectedInventory].inv[uiLoop] != NONE)
 			{
-				//if(gMercProfileGear[ubMercID][selectedInventory].inv[uiLoop] != NONE)
-				if (gMercProfileGear[ubMercID][selectedInventory].inv[uiLoop] != NONE && 
-					(Item[gMercProfileGear[ubMercID][selectedInventory].inv[uiLoop]].usItemClass != IC_LBEGEAR || UsingNewInventorySystem() == true))
-				{
-					gMercProfiles[ubMercID].inv[uiLoop] = gMercProfileGear[ubMercID][selectedInventory].inv[uiLoop];
-					gMercProfiles[ubMercID].bInvStatus[uiLoop] = gMercProfileGear[ubMercID][selectedInventory].iStatus[uiLoop];
-					if(uiLoop > 5)
-						gMercProfiles[ubMercID].bInvNumber[uiLoop] = gMercProfileGear[ubMercID][selectedInventory].iNumber[uiLoop];
-					else
-						gMercProfiles[ubMercID].bInvNumber[uiLoop] = 1;
-				}
+				gMercProfiles[ubMercID].inv[uiLoop] = gMercProfileGear[ubMercID][selectedInventory].inv[uiLoop];
+				gMercProfiles[ubMercID].bInvStatus[uiLoop] = gMercProfileGear[ubMercID][selectedInventory].iStatus[uiLoop];
+				if(uiLoop > 5)
+					gMercProfiles[ubMercID].bInvNumber[uiLoop] = gMercProfileGear[ubMercID][selectedInventory].iNumber[uiLoop];
+				else
+					gMercProfiles[ubMercID].bInvNumber[uiLoop] = 1;
 			}
-			// Last, go through and assign LBE items.  Only needed for new inventory system
-			if((UsingNewInventorySystem() == true))
-			{
-				for(uiLoop=0; uiLoop<5; uiLoop++)
-				{
-					UINT32 uiLoop2 = uiLoop + VESTPOCKPOS;
-					if(gMercProfileGear[ubMercID][selectedInventory].lbe[uiLoop] != NONE){
-						gMercProfiles[ubMercID].inv[uiLoop2] = gMercProfileGear[ubMercID][selectedInventory].lbe[uiLoop];
-						gMercProfiles[ubMercID].bInvStatus[uiLoop2] = gMercProfileGear[ubMercID][selectedInventory].lStatus[uiLoop];
-						gMercProfiles[ubMercID].bInvNumber[uiLoop2] = 1;
-					}
-				}
+		}
+		// Last, go through and assign LBE items.  Only needed for new inventory system
+		for(uiLoop=0; uiLoop<5; uiLoop++)
+		{
+			UINT32 uiLoop2 = uiLoop + VESTPOCKPOS;
+			if(gMercProfileGear[ubMercID][selectedInventory].lbe[uiLoop] != NONE){
+				gMercProfiles[ubMercID].inv[uiLoop2] = gMercProfileGear[ubMercID][selectedInventory].lbe[uiLoop];
+				gMercProfiles[ubMercID].bInvStatus[uiLoop2] = gMercProfileGear[ubMercID][selectedInventory].lStatus[uiLoop];
+				gMercProfiles[ubMercID].bInvNumber[uiLoop2] = 1;
 			}
 		}
 		gMercProfiles[ubMercID].bMainGunAttractiveness		= -1;

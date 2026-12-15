@@ -441,14 +441,7 @@ BOOLEAN CPostalService::DeliverShipment(UINT16 usShipmentID)
 				cnt++;
 
 				// Check how many items we can group together on one stack
-				if (UsingNewInventorySystem() == false)
-				{
-					ubTempNumItems = __min( ubItemsDelivered, ItemSlotLimit(&tempObject, BIGPOCK1POS) );
-				}
-				else
-				{
-					ubTempNumItems = __min( ubItemsDelivered, ItemSlotLimit(&tempObject, STACK_SIZE_LIMIT) );
-				}
+				ubTempNumItems = __min( ubItemsDelivered, ItemSlotLimit(&tempObject, STACK_SIZE_LIMIT) );
 				
 				// Create all the items that are grouped together
 				CreateItems( usItem, shs.ShipmentPackages[i].bItemQuality, ubTempNumItems, &tempObject );

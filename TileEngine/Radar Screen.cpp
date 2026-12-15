@@ -129,7 +129,7 @@ void InitRadarScreenCoords( )
 		RADAR_WINDOW_STRAT_Y = (SCREEN_HEIGHT - 107);
 
 		RADAR_WINDOW_TM_Y = gsPanelWindowY;
-		RADAR_WINDOW_SM_Y = ((UsingNewInventorySystem() == false)) ? (INV_INTERFACE_START_Y + 33) : (INV_INTERFACE_START_Y + 116);
+		RADAR_WINDOW_SM_Y = (INV_INTERFACE_START_Y + 116);
 		//RADAR_WINDOW_WIDTH = min(gsPanelWindowWidth, RADARMAP_WIDTH * 2);
 		//RADAR_WINDOW_HEIGHT = min(gsPanelWindowHeight, RADARMAP_HEIGHT * 2);
 		RADAR_WINDOW_WIDTH = min(gsPanelWindowWidth, 224);
@@ -144,7 +144,7 @@ void InitRadarScreenCoords( )
 		RADAR_WINDOW_STRAT_Y = (SCREEN_HEIGHT - 107);
 
 		RADAR_WINDOW_TM_Y = (INTERFACE_START_Y + 13);
-		RADAR_WINDOW_SM_Y = ((UsingNewInventorySystem() == false)) ? (INV_INTERFACE_START_Y + 33) : (INV_INTERFACE_START_Y + 116);
+		RADAR_WINDOW_SM_Y = (INV_INTERFACE_START_Y + 116);
 		RADAR_WINDOW_WIDTH = 88;
 		RADAR_WINDOW_HEIGHT = 44;
 	}

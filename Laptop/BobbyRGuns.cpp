@@ -708,12 +708,6 @@ BOOLEAN InitBobbyRUsedFilterBar()
 	// Loop through the filter buttons
 	for(i=0; i<NUMBER_USED_FILTER_BUTTONS; i++)
 	{
-		//CHRISL: Don't display the LBEGEAR button if we're using the old inventory system
-		if((UsingNewInventorySystem() == false) && ubFilterUsedButtonValues[i] == BOBBYR_FILTER_USED_LBEGEAR)
-		{
-			continue;
-		}
-
 		// Filter buttons
 		guiBobbyRFilterUsed[i] = CreateIconAndTextButton( guiBobbyRFilterImage, BobbyRFilter[BOBBYR_FILTER_USED_GUNS+i], BOBBYR_GUNS_BUTTON_FONT,
 													BOBBYR_GUNS_TEXT_COLOR_ON, BOBBYR_GUNS_SHADOW_COLOR,
@@ -749,13 +743,6 @@ BOOLEAN InitBobbyRMiscFilterBar()
 	// Loop through the filter buttons
 	for(i=0; i<NUMBER_MISC_FILTER_BUTTONS; i++)
 	{
-		//CHRISL: Don't display the LBEGEAR button if we're using the old inventory system
-		if((UsingNewInventorySystem() == false) && ubFilterMiscButtonValues[i] == BOBBYR_FILTER_MISC_LBEGEAR)
-		{
-			continue;
-		}
-
-
 		usPosX = FILTER_BUTTONS_MISC_START_X + ( (bCurMode % sItemWidth) * usXOffset);
 		usPosY = FILTER_BUTTONS_Y + ( (bCurMode / sItemWidth) * usYOffset);
 
@@ -2050,7 +2037,7 @@ BOOLEAN DisplayMiscInfo(UINT16 usIndex, UINT16 usTextPosY, BOOLEAN fUsed, UINT16
 	usFontHeight = GetFontHeight(BOBBYR_ITEM_DESC_TEXT_FONT);
 
 	//CHRISL: Display extra information for LBE Items when using new inventory system
-	if((UsingNewInventorySystem() == true) && Item[usIndex].usItemClass == IC_LBEGEAR)
+	if(Item[usIndex].usItemClass == IC_LBEGEAR)
 	{
 		usHeight = DisplayLBEInfo(usTextPosY, usIndex, usFontHeight);
 	}
@@ -4448,115 +4435,112 @@ void GetHelpTextForItemInLaptop( STR16 pzStr, UINT16 usItemNumber )
 			swprintf(lbeStr, L"");
 			swprintf(temp, L"");
 
-			if (UsingNewInventorySystem())
+			INVTYPE item = Item[usItemNumber];
+			LBETYPE lbe = LoadBearingEquipment[item.ubClassIndex];
+
+			if (lbe.lbeAvailableVolume > 0) // if this item is a MOLLE carrier (thigh rig, vest, combat pack, backpack)
 			{
-				INVTYPE item = Item[usItemNumber];
-				LBETYPE lbe = LoadBearingEquipment[item.ubClassIndex];
+				swprintf(temp, L"\n \n%s\n%s %d", gLbeStatsDesc[6 + lbe.lbeClass], gLbeStatsDesc[0], lbe.lbeAvailableVolume);
+				wcscat(lbeStr, temp);
 
-				if (lbe.lbeAvailableVolume > 0) // if this item is a MOLLE carrier (thigh rig, vest, combat pack, backpack)
+				UINT8 molleSmallCount = 0;
+				UINT8 molleMediumCount = 0;
+
+				for (UINT32 sCount = 1; sCount < MAXITEMS; ++sCount)
 				{
-					swprintf(temp, L"\n \n%s\n%s %d", gLbeStatsDesc[6 + lbe.lbeClass], gLbeStatsDesc[0], lbe.lbeAvailableVolume);
-					wcscat(lbeStr, temp);
+					AttachmentSlotStruct attachmentSlot = AttachmentSlots[sCount];
+					if (attachmentSlot.uiSlotIndex == 0)
+						break;
 
-					UINT8 molleSmallCount = 0;
-					UINT8 molleMediumCount = 0;
-
-					for (UINT32 sCount = 1; sCount < MAXITEMS; ++sCount)
+					// count MOLLE slots for this carrier
+					if (attachmentSlot.nasLayoutClass == (1 << (lbe.lbeClass + 1)))
 					{
-						AttachmentSlotStruct attachmentSlot = AttachmentSlots[sCount];
-						if (attachmentSlot.uiSlotIndex == 0)
+						if (lbe.lbePocketsAvailable & (1 << (attachmentSlot.ubPocketMapping - 1)))
+						{
+							// seems to be equivalent to checking attachmentSlot.fBigSlot
+							if (attachmentSlot.nasAttachmentClass == MOLLE_SMALL)
+							{
+								molleSmallCount++;
+							}
+							else if (attachmentSlot.nasAttachmentClass == MOLLE_MEDIUM)
+							{
+								molleMediumCount++;
+							}
+						}
+					}
+				}
+
+				if (molleSmallCount > 0)
+				{
+					swprintf(temp, L"\n%s %d", gLbeStatsDesc[2], molleSmallCount);
+					wcscat(lbeStr, temp);
+				}
+
+				if (molleMediumCount > 0)
+				{
+					swprintf(temp, L"\n%s %d", gLbeStatsDesc[3], molleMediumCount);
+					wcscat(lbeStr, temp);
+				}
+			}
+			else if (item.nasAttachmentClass == MOLLE_SMALL)
+			{
+				swprintf(temp, L"\n \n%s\n%s\n%s %d", gLbeStatsDesc[11], gLbeStatsDesc[4], gLbeStatsDesc[1], LBEPocketType[GetFirstPocketOnItem(usItemNumber)].pVolume);
+				wcscat(lbeStr, temp);
+			}
+			else if (item.nasAttachmentClass == MOLLE_MEDIUM)
+			{
+				// special case for hydration pack (see AttachmentPoint.xml)
+				swprintf(temp, L"\n \n%s\n%s\n%s %d", gLbeStatsDesc[11], item.ulAttachmentPoint == 4 ? gLbeStatsDesc[6] : gLbeStatsDesc[5], gLbeStatsDesc[1], LBEPocketType[GetFirstPocketOnItem(usItemNumber)].pVolume);
+				wcscat(lbeStr, temp);
+			}
+			else // non-MOLLE LBE
+			{
+				swprintf(temp, L"\n \n%s", gLbeStatsDesc[6 + lbe.lbeClass]);
+				wcscat(lbeStr, temp);
+			}
+
+			// check for combat pack/backpack combos
+			if (lbe.lbeCombo > 0)
+			{
+				bool foundCombo = false;
+				CHAR16 lbeComboStr[1000];
+				swprintf(lbeComboStr, L"");
+				for (UINT32 itemIndex = 0; itemIndex < gMAXITEMS_READ; ++itemIndex)
+				{
+					INVTYPE otherItem = Item[itemIndex];
+
+					if (otherItem.usItemClass != IC_LBEGEAR)
+						continue;
+
+					if (itemIndex == usItemNumber)
+						continue;
+
+					LBETYPE otherLbe = LoadBearingEquipment[otherItem.ubClassIndex];
+
+					if (lbe.lbeClass == otherLbe.lbeClass)
+						continue;
+
+					if (lbe.lbeCombo == otherLbe.lbeCombo)
+					{
+						foundCombo = true;
+						if (wcslen(lbeComboStr) + wcslen(otherItem.szBRName) < 800)
+						{
+							swprintf(temp, L"\n%s", otherItem.szBRName);
+							wcscat(lbeComboStr, temp);
+						}
+						else
+						{
+							wcscat(lbeComboStr, L"\n...");
 							break;
-
-						// count MOLLE slots for this carrier
-						if (attachmentSlot.nasLayoutClass == (1 << (lbe.lbeClass + 1)))
-						{
-							if (lbe.lbePocketsAvailable & (1 << (attachmentSlot.ubPocketMapping - 1)))
-							{
-								// seems to be equivalent to checking attachmentSlot.fBigSlot
-								if (attachmentSlot.nasAttachmentClass == MOLLE_SMALL)
-								{
-									molleSmallCount++;
-								}
-								else if (attachmentSlot.nasAttachmentClass == MOLLE_MEDIUM)
-								{
-									molleMediumCount++;
-								}
-							}
 						}
 					}
-
-					if (molleSmallCount > 0)
-					{
-						swprintf(temp, L"\n%s %d", gLbeStatsDesc[2], molleSmallCount);
-						wcscat(lbeStr, temp);
-					}
-
-					if (molleMediumCount > 0)
-					{
-						swprintf(temp, L"\n%s %d", gLbeStatsDesc[3], molleMediumCount);
-						wcscat(lbeStr, temp);
-					}
 				}
-				else if (item.nasAttachmentClass == MOLLE_SMALL)
+
+				if (foundCombo)
 				{
-					swprintf(temp, L"\n \n%s\n%s\n%s %d", gLbeStatsDesc[11], gLbeStatsDesc[4], gLbeStatsDesc[1], LBEPocketType[GetFirstPocketOnItem(usItemNumber)].pVolume);
+					// only combat packs and backpacks will have lbeCombo
+					swprintf(temp, L"\n \n%s\n%s", gLbeStatsDesc[lbe.lbeClass == COMBAT_PACK ? 12 : 13], lbeComboStr);
 					wcscat(lbeStr, temp);
-				}
-				else if (item.nasAttachmentClass == MOLLE_MEDIUM)
-				{
-					// special case for hydration pack (see AttachmentPoint.xml)
-					swprintf(temp, L"\n \n%s\n%s\n%s %d", gLbeStatsDesc[11], item.ulAttachmentPoint == 4 ? gLbeStatsDesc[6] : gLbeStatsDesc[5], gLbeStatsDesc[1], LBEPocketType[GetFirstPocketOnItem(usItemNumber)].pVolume);
-					wcscat(lbeStr, temp);
-				}
-				else // non-MOLLE LBE
-				{
-					swprintf(temp, L"\n \n%s", gLbeStatsDesc[6 + lbe.lbeClass]);
-					wcscat(lbeStr, temp);
-				}
-
-				// check for combat pack/backpack combos
-				if (lbe.lbeCombo > 0)
-				{
-					bool foundCombo = false;
-					CHAR16 lbeComboStr[1000];
-					swprintf(lbeComboStr, L"");
-					for (UINT32 itemIndex = 0; itemIndex < gMAXITEMS_READ; ++itemIndex)
-					{
-						INVTYPE otherItem = Item[itemIndex];
-
-						if (otherItem.usItemClass != IC_LBEGEAR)
-							continue;
-
-						if (itemIndex == usItemNumber)
-							continue;
-
-						LBETYPE otherLbe = LoadBearingEquipment[otherItem.ubClassIndex];
-
-						if (lbe.lbeClass == otherLbe.lbeClass)
-							continue;
-
-						if (lbe.lbeCombo == otherLbe.lbeCombo)
-						{
-							foundCombo = true;
-							if (wcslen(lbeComboStr) + wcslen(otherItem.szBRName) < 800)
-							{
-								swprintf(temp, L"\n%s", otherItem.szBRName);
-								wcscat(lbeComboStr, temp);
-							}
-							else
-							{
-								wcscat(lbeComboStr, L"\n...");
-								break;
-							}
-						}
-					}
-
-					if (foundCombo)
-					{
-						// only combat packs and backpacks will have lbeCombo
-						swprintf(temp, L"\n \n%s\n%s", gLbeStatsDesc[lbe.lbeClass == COMBAT_PACK ? 12 : 13], lbeComboStr);
-						wcscat(lbeStr, temp);
-					}
 				}
 			}
 
