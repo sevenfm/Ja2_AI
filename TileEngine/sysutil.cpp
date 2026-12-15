@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include <stdio.h>
 	//#include <time.h>
 	#include "sgp.h"
@@ -8,7 +5,6 @@
 	//#include "vsurface.h"
 	#include "wcheck.h"
 	#include "sysutil.h"
-#endif
 
 UINT32					guiBOTTOMPANEL = 0;
 UINT32					guiRIGHTPANEL = 0;

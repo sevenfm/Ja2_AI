@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include <stdio.h>
 #include <string.h>
 #include "stdlib.h"
@@ -62,7 +59,6 @@
 #include "SkillMenu.h"			// sevenfm: need this for TraitsMenu
 #include "DisplayCover.h"		// added by Sevenfm
 #include "Vehicles.h"	// anv: for switching from soldier to vehicle
-#endif
 #include "TacticalActionHandlers.h"
 
 

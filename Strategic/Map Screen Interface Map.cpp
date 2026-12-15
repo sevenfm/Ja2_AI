@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "Font.h"
 	#include "Font Control.h"
 	#include "mapscreen.h"
@@ -44,7 +40,6 @@
 	#include "Map Information.h"
 	#include "Air Raid.h"
 	#include "Auto Resolve.h"
-#endif
 
 #include "Quests.h"
 #include "Strategic Mines.h"

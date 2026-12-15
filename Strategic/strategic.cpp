@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Strategic.h"
 	#include "Types.h"
 	#include "Squads.h"
@@ -16,7 +13,6 @@
 	#include "Vehicles.h"
 	#include "Game Clock.h"
 	#include "CampaignStats.h"		// added by Flugente
-#endif
 
 #ifdef JA2UB
 #else

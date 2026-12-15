@@ -1,10 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-	#include "IMP Skill Trait.h"
-	#include "GameSettings.h"
-	#include "CharProfile.h"		// added by Flugente - IMP gear selection
-	#include "IMP MainPage.h"		// added by Flugente - IMP gear selection
-#else
 	#include "CharProfile.h"
 	#include "IMP Attribute Selection.h"
 	#include "IMP MainPage.h"
@@ -27,7 +20,6 @@
 	#include "IMP Color Choosing.h"
 	#include "IMP Minor Trait.h"
 
-#endif
 
 #define STARTING_LEVEL_BOX_POS_X	( 51 )
 #define STARTING_LEVEL_BOX_POS_Y	( 296 )

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include "sgp.h"
 //#include "ai.h"
 #include "Isometric Utils.h"
@@ -55,7 +52,6 @@
 #include "Buildings.h"			// SameBuilding()
 #include "Rotting Corpses.h"	// MakeCorpseVisible
 #include "Points.h"
-#endif
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"

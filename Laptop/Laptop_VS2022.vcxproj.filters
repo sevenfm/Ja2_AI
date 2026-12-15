@@ -180,9 +180,6 @@
     <ClInclude Include="insurance.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Laptop All.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="laptop.h">
       <Filter>Header Files</Filter>
     </ClInclude>

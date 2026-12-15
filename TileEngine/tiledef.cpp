@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	#include "tiledef.h"
 	#include "worlddef.h"
 	//#include <stdio.h>
@@ -16,7 +13,6 @@
 	#include "pathai.h"
 	#include "tile surface.h"
 	#include "Tactical Save.h"
-#endif
 
 // travnik: дополнительные типы тайлов для фортификаций
 #include "Feature/FortificationTiles/FortificationTiles.h"

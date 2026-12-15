@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Map Screen Interface.h"
 	#include "string.h"
 	#include "Map Screen Interface Map.h"
@@ -58,7 +55,6 @@
 	#include "mapscreen.h"
 	#include "english.h"
 	#include "Drugs And Alcohol.h"
-#endif
 
 
 //forward declarations of common classes to eliminate includes

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include <wchar.h>
 	#include <stdio.h>
 	#include <string.h>
@@ -46,7 +43,6 @@
 	#include "Text.h"
 	#include "NPC.h"
 	#include "Soldier macros.h"
-#endif
 
 extern INT8		gbNumMercsUntilWaitingOver;
 extern UINT8	gubWaitingForAllMercsToExitCode;

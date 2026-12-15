@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "types.h"
@@ -11,7 +8,6 @@
 	#include "Font Control.h"
 	#include "message.h"
 	#include "Text.h"
-#endif
 
 #ifdef JA2TESTVERSION
 

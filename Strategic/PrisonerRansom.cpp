@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#endif
 
 #include "PrisonerRansom.h"
 #include "GameSettings.h"

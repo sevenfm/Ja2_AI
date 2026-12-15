@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "PreBattle Interface.h"
-	#include "Intro.h"
-#else
 
 	#include "Overhead.h"
 	#include "Render Fun.h"
@@ -39,7 +34,6 @@
 	#include "Tactical Save.h"
 	#include "screenids.h"
 	#include "GameSettings.h"
-#endif
 
 #ifdef JA2UB
 #include "email.h"

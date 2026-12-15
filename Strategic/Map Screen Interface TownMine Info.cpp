@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "HelpScreen.h"
-#else
 	#include "Map Screen Interface TownMine Info.h"
 	#include "strategicmap.h"
 	#include "popupbox.h"
@@ -33,7 +29,6 @@
 	#include "Food.h"
 	#include "Environment.h"
 	#include "Game Clock.h"
-#endif
 
 #include "Strategic Mines.h"
 

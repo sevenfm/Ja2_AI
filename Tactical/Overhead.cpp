@@ -1,9 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#include "PreBattle Interface.h"
-#include "creature spreading.h"
-#include "Lua Interpreter.h"
-#else
 #include <stdio.h>
 #include <string.h>
 #include "wcheck.h"
@@ -108,7 +102,6 @@
 #include "Inventory Choosing.h"			// added by Flugente for TakeMilitiaEquipmentfromSector()
 #include "CampaignStats.h"				// added by Flugente
 #include "Creature Spreading.h"			// added by Flugente forResetCreatureAttackVariables()
-#endif
 #include "TacticalActionHandlers.h"
 
 #include "Luaglobal.h"

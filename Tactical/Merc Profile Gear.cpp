@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include "builddefines.h"
 #include <string.h>
 #include "Types.h"
@@ -8,7 +5,6 @@
 #include "Soldier Control.h"
 #include "Soldier Profile.h"
 #include "Items.h"
-#endif
 
 // CHRISL:
 MERCPROFILEGEAR::MERCPROFILEGEAR()

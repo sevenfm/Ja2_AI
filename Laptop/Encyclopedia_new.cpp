@@ -29,9 +29,6 @@
 /// uncomment to use just graphic + mouseregion instead of real buttons. No sounds, no button states, just plain 'hyperlinks'.
 #define ENC_USE_BUTTONSYSTEM
 
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "Types.h"
 	#include "WCheck.h"
 	#include "DEBUG.H"
@@ -48,7 +45,6 @@
 #endif
 	#include "Encyclopedia_new.h"
 	#include "Encyclopedia_Data_new.h"
-#endif	
 
 /**
 * @brief Saves Item visibility array to file.

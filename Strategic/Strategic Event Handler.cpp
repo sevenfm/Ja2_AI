@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Strategic Event Handler.h"
 	#include "MemMan.h"
 	#include "message.h"
@@ -27,7 +24,6 @@
 	#include "strategic.h"
 	#include "GameSettings.h"
 	#include "history.h"
-#endif
 
 #include "Luaglobal.h"
 #include "LuaInitNPCs.h"

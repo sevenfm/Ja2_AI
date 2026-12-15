@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "Types.h"
 	#include "ArmsDealerInvInit.h"
 	//#include "Item Types.h"
@@ -14,7 +11,6 @@
 	#include "bobbyr.h"
 	#include "Random.h"
 	#include "Shopkeeper Interface.h"
-#endif
 
 
 //forward declarations of common classes to eliminate includes

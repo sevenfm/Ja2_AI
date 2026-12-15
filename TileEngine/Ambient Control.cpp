@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	#include "Ambient Control.h"
 	//#include "stdio.h"
 	//#include "sgp.h"
@@ -28,7 +25,6 @@
 	#include "GameSettings.h"
 	//#include "Vehicles.h"
 	//#include "Music Control.h"
-#endif
 
 // sevenfm"
 extern STR8 pVertStrings[];

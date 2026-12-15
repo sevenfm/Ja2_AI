@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 	#include "NCTH.h"
 	#include "Overhead.h"
@@ -27,7 +24,6 @@
 	#include "Drugs And Alcohol.h"
 	#include "Campaign Types.h"
 	#include "XML.h"
-#endif
 
 BOOLEAN gfNCTHCantSeeTarget;
 BOOLEAN gfNCTHSightBlocked;

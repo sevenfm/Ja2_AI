@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "Weapons.h"
 #include "opplist.h"
@@ -36,7 +33,6 @@
 #include "interface.h"
 #include "Structure Wrap.h"
 #include "Keys.h"
-#endif
 
 BOOLEAN DecideCuttingFenceFlank(SOLDIERTYPE *pSoldier)
 {

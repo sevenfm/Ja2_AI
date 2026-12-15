@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "InIReader.h"
-#else
 	#include "types.h"
 	#include "Game Events.h"
 	#include "soundman.h"
@@ -44,7 +40,6 @@
 	#include "laptop.h"
 	#include "Campaign.h"
 	#include "PostalService.h"
-#endif
 
 
 #ifdef JA2UB

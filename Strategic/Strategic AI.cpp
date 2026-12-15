@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "types.h"
@@ -35,7 +31,6 @@
 	#include "Scheduling.h"
 	#include "Map Information.h"
 	#include "interface dialogue.h"
-#endif
 
 #define SAI_VERSION		29
 

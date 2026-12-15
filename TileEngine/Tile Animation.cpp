@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "TileEngine All.h"
-#else
 #include "worlddef.h"
 //#include <stdio.h>
 //#include <string.h>
@@ -27,7 +24,6 @@
 //#include "rotting corpses.h"
 #include "SmokeEffects.h"
 #include "Utils\Message.h"
-#endif
 
 
 ANITILE					*pAniTileHead = NULL;

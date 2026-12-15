@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "CharProfile.h"
 	#include "IMP Voices.h"
 	#include "IMP MainPage.h"
@@ -19,7 +16,6 @@
 	#include "soldier profile type.h"
 	#include "GameSettings.h"
 	#include "LaptopSave.h"
-#endif
 
 INT32 iCurrentVoice = 0;
 

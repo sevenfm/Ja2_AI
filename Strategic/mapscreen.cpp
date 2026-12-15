@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "HelpScreen.h"
-#else
 	#include "mapscreen.h"
 	#include <stdio.h>
 	#include <stdarg.h>
@@ -111,7 +107,6 @@
 	#include "Facilities.h"
 	// HEADROCK HAM 4: Include Militia Squads for Manual Militia Restrictions toggle.
 	#include "MilitiaSquads.h"
-#endif
 
 #include "InterfaceItemImages.h"
 

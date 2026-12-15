@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include "math.h"
 	#include <stdio.h>
@@ -27,7 +24,6 @@
 	#include "lighting.h"
 	#include "Buildings.h"
 	#include "message.h"
-#endif
 
 // Defines
 // HEADROCK HAM 5: Increasing... with the hope of making spectacular fragmenting explosives.

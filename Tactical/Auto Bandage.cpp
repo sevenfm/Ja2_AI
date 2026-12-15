@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 	#include "overhead.h"
 	#include "messageboxscreen.h"
@@ -27,7 +24,6 @@
 	#include "WordWrap.h"
 	#include "cursors.h"
 	#include "English.h"
-#endif
 
 #include "Music Control.h"
 

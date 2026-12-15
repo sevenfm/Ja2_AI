@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	#include "sysutil.h"
 	//#include "stdio.h"
 	//#include "sgp.h"
@@ -41,7 +38,6 @@
 	//#include "tile surface.h"
 	//#include "GameSettings.h"
 	//#include <vector>
-#endif
 
 // travnik: extra tile types for fortifications
 #include "Feature/FortificationTiles/FortificationTiles.h"

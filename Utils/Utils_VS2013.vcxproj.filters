@@ -123,9 +123,6 @@
     <ClInclude Include="Utilities.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Utils All.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Win Util.h">
       <Filter>Header Files</Filter>
     </ClInclude>

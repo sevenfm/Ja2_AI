@@ -1,9 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-	#include "PreBattle Interface.h"
-#else
 	#include "worlddef.h"
 	#include "worlddat.h"
 	//#include <stdio.h>
@@ -70,7 +66,6 @@
 	#include "editscreen.h"
 	//#include "Button Defines.h"
 	#include "Editor Taskbar Utils.h"
-#endif
 
 #ifdef JA2EDITOR
 #include "Summary Info.h"

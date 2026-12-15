@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#include "interface items.h"
-
-#else
 #include "types.h"
 #include "wcheck.h"
 #include "overhead.h"
@@ -49,7 +44,6 @@
 #include "Soldier Profile.h"
 #include "GameVersion.h"
 #include "SaveLoadGame.h"
-#endif
 #include "Soldier Profile.h"
 #include "BriefingRoom_Data.h"
 #include "Map Screen Helicopter.h"

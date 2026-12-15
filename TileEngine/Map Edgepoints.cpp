@@ -1,7 +1,4 @@
 	#include <cmath>		// added by Flugente
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	#include "Map Edgepoints.h"
 
 	#include "pathai.h"
@@ -18,7 +15,6 @@
 	#include "environment.h"
 	#include "worldman.h"
 	#include "GameSettings.h"
-#endif
 #include "Soldier Create.h"
 
 

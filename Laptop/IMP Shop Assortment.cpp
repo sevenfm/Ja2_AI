@@ -5,9 +5,6 @@
 
 #include "IMP Shop Assortment.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <string.h>
@@ -21,7 +18,6 @@
 	#include "Items.h"
 	#include "Campaign.h"
 	#include "GameSettings.h"
-#endif
 
 #include "XML.h"
 

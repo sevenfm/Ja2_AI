@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-	#include "Language Defines.h"
-#else
 	#include "email.h"
 	#include "laptop.h"
 	#include "AimMembers.h"
@@ -46,7 +42,6 @@
 	#include "Quests.h"
 	#include "strategicmap.h"
 	#include "Personnel.h"
-#endif
 
 #include "Strategic Town Loyalty.h"
 #include "Encrypted File.h"

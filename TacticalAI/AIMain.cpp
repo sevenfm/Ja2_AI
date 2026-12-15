@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#include "sound control.h"
-#include "Debug Control.h"
-#else
 #include "sgp.h"
 #include "ai.h"
 #include "Isometric Utils.h"
@@ -61,7 +56,6 @@
 #include "Meanwhile.h"
 #include "WCheck.h"
 #include "Game Clock.h"
-#endif
 
 // needed to use the modularized tactical AI:
 #include "ModularizedTacticalAI/include/Plan.h"

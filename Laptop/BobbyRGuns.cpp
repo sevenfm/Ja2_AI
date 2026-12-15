@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "laptop.h"
 	#include "BobbyRGuns.h"
 	#include "BobbyR.h"
@@ -24,7 +21,6 @@
 	#include "input.h"
 	// sevenfm:
 	#include "message.h"
-#endif
 
 
 #define		BOBBYR_DEFAULT_MENU_COLOR					255

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "Soldier Control.h"
 	#include "Overhead.h"
 	#include "Boxing.h"
@@ -26,7 +23,6 @@
 	#include "message.h"
 	#include "GameSettings.h"	// added by SANDRO
 	#include "Sound Control.h"	// sevenfm
-#endif
 
 INT32	gsBoxerGridNo[ NUM_BOXERS ] = { 11393, 11233, 11073 };
 UINT8 gubBoxerID[ NUM_BOXERS ] = { NOBODY, NOBODY, NOBODY };

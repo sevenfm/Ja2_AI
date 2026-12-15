@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "AI All.h"
-#else
 	#include "ai.h"
 	#include "AIInternals.h"
 	#include "DecideActionBase.h"
@@ -34,7 +31,6 @@
 	#include "Campaign.h"
 	#include "ArtillerySAM.h"
 	#include "Strategic AI.h"
-#endif
 
 // Gemini: shared context initialization and unified cross-state helpers for combat AI
 

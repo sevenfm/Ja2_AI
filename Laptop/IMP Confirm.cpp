@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "CharProfile.h"
 	#include "IMP MainPage.h"
 	#include "IMP HomePage.h"
@@ -32,7 +29,6 @@
 	#include "Random.h"
 	#include "GameVersion.h"
 	#include "GameSettings.h"
-#endif
 
 #include <vfs/Core/vfs.h>
 #include <vfs/Aspects/vfs_settings.h>

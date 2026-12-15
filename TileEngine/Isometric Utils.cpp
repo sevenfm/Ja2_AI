@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include <stdio.h>
 	#include "debug.h"
 	//#include "mousesystem.h"
@@ -21,7 +18,6 @@
 	#include "Meanwhile.h"
 	#include "strategicmap.h"
 	#include "GameSettings.h"
-#endif
 
 
 UINT32 guiForceRefreshMousePositionCalculation = 0;

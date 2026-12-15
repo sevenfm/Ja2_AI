@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Strategic Town Loyalty.h"
 	#include "strategicmap.h"
 	#include "Overhead.h"
@@ -37,7 +34,6 @@
 	// HEADROCK HAM 3.6: Include for Facility Debt
 	#include "Facilities.h"
 	#include "CampaignStats.h"		// added by Flugente
-#endif
 
 #include "Luaglobal.h"
 #include "LuaInitNPCs.h"

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "AIInternals.h"
 #include "Isometric Utils.h"
@@ -19,7 +16,6 @@
 #include "Soldier Functions.h"		// added by Flugente
 #include "Structure Wrap.h"			// sevenfm
 #include "strategicmap.h"
-#endif
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;

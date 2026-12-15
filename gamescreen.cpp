@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "HelpScreen.h"
-	#include "PreBattle Interface.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <time.h>
@@ -85,7 +80,6 @@
 	#include "input.h"
 	#include "english.h"
 	#include "KeyMap.h"
-#endif
 
 
 #ifdef JA2UB

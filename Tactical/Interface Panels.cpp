@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <time.h>
@@ -86,7 +83,6 @@
 	#include "DisplayCover.h"
 	#include "Reinforcement.h"
 	#include "SkillCheck.h"
-#endif
 #include "TacticalActionHandlers.h"
 
 // sevenfm: Visual Leak Detector

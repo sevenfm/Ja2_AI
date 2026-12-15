@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include "sgp.h"
 #include "worlddef.h"
 #include "points.h"
@@ -43,7 +40,6 @@
 #include "Boxing.h"
 #include "Render Fun.h"
 #include "Meanwhile.h"
-#endif
 //rain
 //#define BREATH_GAIN_REDUCTION_PER_RAIN_INTENSITY 25
 //end rain

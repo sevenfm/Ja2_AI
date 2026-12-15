@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include <memory.h>
 	#include "Inventory Choosing.h"
 	#include "animation data.h"
@@ -23,7 +20,6 @@
 	#include "environment.h"
 	#include "Drugs and Alcohol.h"
 	#include "Text.h"
-#endif
 
 /*
 #define ENEMYAMMODROPRATE       100 //Madd 50      // % of time enemies drop ammunition

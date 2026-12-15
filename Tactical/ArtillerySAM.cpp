@@ -5,9 +5,6 @@
  * @brief	Артиллерийский налёт через захваченную базу ПВО (см. ArtillerySAM.h)
  */
 
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include "builddefines.h"
 #include <stdio.h>
 #include <string.h>
@@ -40,7 +37,6 @@
 #include "Random.h"
 #include "Debug.h"
 #include "Map Screen Helicopter.h"
-#endif
 #include "isometric utils.h"
 #include "strategic.h"
 

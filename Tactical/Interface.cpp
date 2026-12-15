@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <stdarg.h>
@@ -70,7 +67,6 @@
 	#include "Drugs And Alcohol.h"
 	#include "Cheats.h"
 	#include "Auto Resolve.h"
-#endif
 #include "TacticalActionHandlers.h"
 
 #include "InterfaceItemImages.h"

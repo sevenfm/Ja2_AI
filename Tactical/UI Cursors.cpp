@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "items.h"
 	#include "weapons.h"
 	#include "Interface Cursors.h"
@@ -33,7 +30,6 @@
 	#include "message.H" //ddd
 	#include "english.h"		// added by Flugente
 	//#include "ai.h"				// sevenfm for CheckWindow, AIDirection
-#endif
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;

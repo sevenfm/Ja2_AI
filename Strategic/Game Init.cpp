@@ -1,9 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "Language Defines.h"
-	#include "HelpScreen.h"
-	#include "GameSettings.h"
-#else
 	#include "sgp.h"
 	#include "jascreens.h"
 	#include "laptop.h"
@@ -60,7 +54,6 @@
 	#include "MilitiaSquads.h"
 	#include "Map Screen Interface Map Inventory.h"//dnl ch51 081009
 	#include "CampaignStats.h"						// added by Flugente
-#endif
 
 #include "Vehicles.h"
 #include "text.h"

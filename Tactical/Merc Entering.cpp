@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <string.h>
@@ -42,7 +39,6 @@
 	#include "Overhead.h"
 	// sevenfm
 	#include "opplist.h"
-#endif
 
 #ifdef JA2UB
 #include "ub_config.h"

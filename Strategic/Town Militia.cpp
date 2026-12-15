@@ -1,9 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "Town Militia.h"
 	#include "Militia Control.h"
 	#include "Campaign Types.h"
@@ -29,7 +25,6 @@
 	#include "Map Screen Interface Border.h"
 	#include "interface control.h"
 	#include "Map Screen Interface Map.h"
-#endif
 
 // HEADROCK HAM 3: include these files so that a militia trainer's Effective Leadership can be determined. Used
 // to determine the number of militia trained by this merc per session. In the future may also determine QUALITY

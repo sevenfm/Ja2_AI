@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include <stdio.h>
 	//#include <string.h>
 	//#include <wchar.h>
@@ -14,7 +11,6 @@
 	//#include "fileMan.h"
 	#include "Debug.h"
 	#include "GameSettings.h"
-#endif
 
 #include <vfs/Core/vfs.h>
 #include <vfs/Core/vfs_file_raii.h>

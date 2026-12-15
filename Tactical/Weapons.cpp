@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 	#include "overhead types.h"
 	#include "Sound Control.h"
@@ -58,7 +55,6 @@
 	#include "PATHAI.H"			// TRAVELCOST_BLOCKED
 	#include "buildings.h"		// SameBuilding
 	#include "LightEffects.h"	// sevenfm: for flamethrower light effect
-#endif
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;

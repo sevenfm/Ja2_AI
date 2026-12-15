@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	#include "sgp.h"
 	//#include "lighting.h"
 	#include "environment.h"
@@ -23,7 +20,6 @@
 	#include "strategicmap.h"
 	#include "GameSettings.h"
 	//#include "GameSettings.h"
-#endif
 
 #include "Text.h"
 

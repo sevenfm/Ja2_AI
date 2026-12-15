@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Player Command.h"
 	#include "Queen Command.h"
 	#include "Campaign Types.h"
@@ -28,7 +25,6 @@
 	// HEADROCK HAM 3.6: Added for facility string printing...
 	#include "PopUpBox.h"
 	#include "CampaignStats.h"	// added by Flugente
-#endif
 
 #include "postalservice.h"
 #include "LuaInitNPCs.h"

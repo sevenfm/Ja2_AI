@@ -1,14 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "PreBattle Interface.h"
-	#include "civ quotes.h"
-	#include "Militia Control.h"
-	#include "Strategic Event Handler.h"
-	#include "HelpScreen.h"
-	#include "Cheats.h"
-	#include "Animated ProgressBar.h"
-	#include "Shopkeeper Interface.h"
-#else
 	#include "Types.h"
 	#include "Soldier Profile.h"
 	#include "FileMan.h"
@@ -117,7 +106,6 @@
 	// sevenfm
 	#include "input.h"		
 	#include "english.h"
-#endif
 
 #include		"BobbyR.h"
 #include		"Imp Portraits.h"

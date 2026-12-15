@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 	#include "Game Clock.h"
 	#include "Font Control.h"
@@ -29,7 +26,6 @@
 	#include "Explosion Control.h"
 	#include "Meanwhile.h"			// sevenfm
 	#include "GameSettings.h"
-#endif
 
 #include "Reinforcement.h"
 

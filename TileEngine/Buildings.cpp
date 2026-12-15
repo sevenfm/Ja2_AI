@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	#include "Types.h"
 	#include "Buildings.h"
 	//#include "Isometric Utils.h"
@@ -12,7 +9,6 @@
 	#include "Strategicmap.h"
 	#include "Sys Globals.h"
 	#include "worldman.h"
-#endif
 
 #include "AIInternals.h"
 

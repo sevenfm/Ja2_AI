@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include "builddefines.h"
 #include <wchar.h>
 #include <stdio.h>
@@ -98,7 +95,6 @@
 #include "Interface.h"
 #include "Music Control.h"
 #include "Ambient Control.h"
-#endif
 
 #include "ub_config.h"
 #include "../ModularizedTacticalAI/include/Plan.h" // for plan destructor call

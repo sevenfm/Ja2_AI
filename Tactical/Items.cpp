@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "items.h"
 	#include "Action Items.h"
 	#include "weapons.h"
@@ -61,7 +58,6 @@
 	#include "Map Information.h"
 	#include "ai.h"					// sevenfm
 	#include "DisplayCover.h"
-#endif
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"

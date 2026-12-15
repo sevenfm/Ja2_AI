@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#include "BuildDefines.h"
-
-#else
 #include "builddefines.h"
 #include <stdio.h>
 #include <string.h>
@@ -88,7 +83,6 @@
 #include "english.h"		// for _keydown(SHIFT)
 #include "merc entering.h"	// for SetHelicopterDroppoint
 #include "SkillMenu.h"
-#endif
 #include "TacticalActionHandlers.h"
 
 #include "teamturns.h"

@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include <stdio.h>
 	//#include <string.h>
 	//#include "stdlib.h"
@@ -16,7 +13,6 @@
 	#include "tile surface.h"
 	#include "tile cache.h"
 	//#include "fileman.h"
-#endif
 
 #ifdef JA2TESTVERSION
 	#include "sys globals.h"

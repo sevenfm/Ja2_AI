@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "Types.h"
 	#include "WCheck.h"
 	#include <string.h>
@@ -30,7 +27,6 @@
 	#include "Text.h"
 	#include "WordWrap.h"
     #include "Quests.h"
-#endif
 
 ///< Visibility of items. If an item should be visible the value is not 0. 
 // Gets loaded from savegame, updated by \ref EncyclopediaSetItemAsVisible() and reset by \ref EncyclopediaInitItemsVisibility().

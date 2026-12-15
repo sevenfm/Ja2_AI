@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 	#include "overhead types.h"
 	#include "Sound Control.h"
@@ -37,7 +34,6 @@
 	#include "CampaignStats.h"
 	#include "Civ Quotes.h"
 	#include "XML.h"
-#endif
 
 #define HTH_MODE_PUNCH 1
 #define HTH_MODE_STAB 2

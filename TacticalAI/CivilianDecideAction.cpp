@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "AI All.h"
-#else
 	#include "ai.h"
 	#include "AIInternals.h"
 	#include "Isometric utils.h"
@@ -26,7 +23,6 @@
 	#include "Dialogue Control.h"
 	#include "SmokeEffects.h"
 	#include "SkillCheck.h"
-#endif
 
 // Gemini: separated true neutral and non-combatant civilian AI from TacticalAI/DecideAction.cpp
 

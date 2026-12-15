@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include "math.h"
 	//#include <stdio.h>
 	//#include <errno.h>
@@ -21,7 +18,6 @@
 	#include "Random.h"
 	#include "GameSettings.h"
 	//#include "gamesettings.h"
-#endif
 
 // Room Information
 //UINT8						gubWorldRoomInfo[ WORLD_MAX ];

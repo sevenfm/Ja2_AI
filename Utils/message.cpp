@@ -1,9 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Utils All.h"
-	#include "Game Clock.h"
-	// travnik: TACTICAL_CONSOLE_LOG option.
-	#include "GameSettings.h"
-#else
 	#include "sgp.h"
 	#include "font.h"
 	#include "types.h"
@@ -34,7 +28,6 @@
 	#include <string>
 	#include <locale>
 	#include <codecvt>
-#endif
 
 // travnik: optional TacticalConsole.txt mirror lives in its own class.
 #include "TacticalConsoleLog.h"

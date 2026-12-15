@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 	#include "soldier control.h"
 	#include "soldier profile.h"
@@ -21,7 +18,6 @@
 	#include "Sound Control.h"
 	#include "Vehicles.h"
 	#include "Soldier Functions.h"
-#endif
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;

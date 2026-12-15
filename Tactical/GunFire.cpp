@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 	#include "Overhead.h"
 	#include "Weapons.h"
@@ -28,7 +25,6 @@
 	#include "CampaignStats.h"
 	#include "Interface Panels.h"
 	#include "Handle Items.h"
-#endif
 
 
 #define MANDATORY_WEAPON_DELAY 1200

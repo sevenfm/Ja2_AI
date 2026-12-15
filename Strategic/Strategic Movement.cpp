@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "builddefines.h"
 	#include <stdlib.h>
 	#include <memory.h>
@@ -48,7 +45,6 @@
 	#include "GameSettings.h"
 	#include "Quests.h"
 	#include "Interface.h"		// added by Flugente for zBackground
-#endif
 
 #include "MilitiaSquads.h"
 #include "Vehicles.h"

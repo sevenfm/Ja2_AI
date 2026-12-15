@@ -4,9 +4,6 @@
 #include "Render Z.h"
 ///////////////////////////
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include "math.h"
 	//#include <stdio.h>
 	//#include <errno.h>
@@ -51,7 +48,6 @@
 	#include "interface control.h"
 	#include "Sound Control.h"
 	#include "GameSettings.h"
-#endif
 
 #define WALLDAMAGEGRAPHICS_MAX		2
 UINT32 guiWallDamageGraphic[WALLDAMAGEGRAPHICS_MAX] = { 0 };

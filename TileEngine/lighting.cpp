@@ -16,9 +16,6 @@
 * Written by Derek Beland, April 14, 1997
 *
 ***************************************************************************************/
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include "math.h"
 	//#include <stdio.h>
 	//#include <errno.h>
@@ -49,7 +46,6 @@
 	#include "environment.h"
 	#include "PATHAI.H"
 	#include "GameSettings.h"
-#endif
 
 #define LVL1_L1_PER			(50)
 #define LVL1_L2_PER			(50)

@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "XML.h"
-#else
 	#include "types.h"
 	#include "Campaign Init.h"
 	#include "Random.h"
@@ -16,7 +12,6 @@
 	#include "expat.h"
 	#include "Debug Control.h"
 	#include "Tactical Save.h"
-#endif
 
 #include <vfs/Core/vfs.h>
 #include "XMLWriter.h"

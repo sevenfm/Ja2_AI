@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "Types.h"
 	#include "ShopKeeper Interface.h"
 	#include "Utilities.h"
@@ -53,7 +50,6 @@
 	#include "PATHAI.h"
 	#include "Points.h"
 	#include "InterfaceItemImages.h"
-#endif
 
 #ifdef JA2UB
 #include "Explosion Control.h"

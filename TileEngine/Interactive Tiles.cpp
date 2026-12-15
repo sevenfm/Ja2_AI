@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include <stdio.h>
 	//#include <time.h>
 	//#include "sgp.h"
@@ -38,7 +35,6 @@
 	//#include "GameSettings.h"
 	#include "environment.h"
 	#include "GameSettings.h"
-#endif
 
 #ifdef JA2TESTVERSION
 	#include "message.h"

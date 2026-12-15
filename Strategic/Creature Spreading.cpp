@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "types.h"
 	#include "fileman.h"
 	#include "himage.h"
@@ -31,7 +27,6 @@
 	#include "Strategic AI.h"
 	#include "MessageBoxScreen.h"
 	#include "Map Information.h"
-#endif
 
 #include "Strategic Mines.h"
 

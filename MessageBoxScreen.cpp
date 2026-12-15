@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-#else
 	#include "sgp.h"
 	#include "screenids.h"
 	#include "fade screen.h"
@@ -21,7 +18,6 @@
 	#include "text.h"
 	#include "Text Input.h"
 	#include "overhead map.h"
-#endif
 
 #define		MSGBOX_DEFAULT_WIDTH							300
 

@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "Assignments.h"
 	#include "StrategicMilitiaCall/StrategicMilitiaCall.h"
 	#include "Strategic.h"
@@ -67,7 +63,6 @@
 	#include "Tactical Save.h"		// added by Flugente
 	#include "Campaign Types.h"		// added by Flugente
 	#include "Strategic Town Loyalty.h"
-#endif
 #include <vector>
 #include <queue>
 

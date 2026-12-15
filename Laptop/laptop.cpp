@@ -1,9 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-	#include "HelpScreen.h"
-	#include "BrokenLink.h"
-	#include "BobbyRShipments.h"
-#else
 	#include "sgp.h"
 	#include "Utilities.h"
 	#include "WCheck.h"
@@ -87,7 +81,6 @@
 	#include "Encyclopedia_Data_new.h"
 	#include "CampaignHistoryMain.h"		// added by Flugente
 	#include "CampaignHistory_Summary.h"	// added by Flugente
-#endif
 
 #include "BriefingRoom_Data.h"
 #include "BriefingRoom.h"

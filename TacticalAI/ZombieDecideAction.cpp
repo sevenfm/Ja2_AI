@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "AIInternals.h"
 #include "Isometric utils.h"
@@ -34,7 +31,6 @@
 #include "Dialogue Control.h"
 #include "TeamTurns.h"
 #include "Interface.h"
-#endif
 #include "Text.h"
 
 void LogZombieInfo(SOLDIERTYPE *pSoldier, STR8 zName);

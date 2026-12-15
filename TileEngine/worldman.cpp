@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	#include "worlddef.h"
 	#include "worldman.h"
 	//#include <string.h>
@@ -25,7 +22,6 @@
 	// sevenfm
 	#include "PATHAI.H"
 	#include "GameSettings.h"
-#endif
 
 extern BOOLEAN	gfBasement;
 

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "types.h"
 	#include "overhead.h"
 	#include "animation control.h"
@@ -47,7 +44,6 @@
 	#include "drugs and alcohol.h"	// added by Flugente
 	#include "worldman.h"			// sevenfm
 	#include "Debug Control.h"
-#endif
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"

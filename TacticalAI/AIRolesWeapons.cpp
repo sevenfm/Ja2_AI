@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "Weapons.h"
 #include "opplist.h"
@@ -33,7 +30,6 @@
 #include "Structure Wrap.h"
 #include "Keys.h"
 #include "Rain.h"
-#endif
 
 INT8 OKToAttack(SOLDIERTYPE * pSoldier, int target)
 {

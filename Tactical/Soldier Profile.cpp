@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include <stdio.h>
 	#include <string.h>
 	#include "stdlib.h"
@@ -57,7 +54,6 @@
 //	#include "Message.h"
 	#include "Items.h"
 	#include "Structure Wrap.h"
-#endif
 
 #include "aim.h"
 #include "AimFacialIndex.h"

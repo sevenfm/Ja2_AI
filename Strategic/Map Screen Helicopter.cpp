@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Map Screen Helicopter.h"
 	#include "LaptopSave.h"
 	#include "Vehicles.h"
@@ -42,7 +39,6 @@
 	#include "Facilities.h"
 	#include "Debug Control.h"
 	#include "expat.h"
-#endif
 
 #include "Vehicles.h"
 #include "NPC.h"

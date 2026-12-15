@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include <math.h>
 	#include "sgp.h"
 	#include "soldier profile.h"
@@ -26,7 +23,6 @@
 	#include "Soldier macros.h"
 	#include "strategicmap.h"
 	#include "Game Clock.h"
-#endif
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;

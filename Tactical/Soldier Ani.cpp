@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include <stdio.h>
 #include <string.h>
 #include "stdlib.h"
@@ -62,7 +59,6 @@
 #include "Strategic Status.h"
 #include "Food.h"
 #include "CampaignStats.h"				// added by Flugente
-#endif
 
 // anv: for enemy taunts
 #include "Civ Quotes.h"

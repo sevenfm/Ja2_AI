@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "IMPVideoObjects.h"
 	#include "Utilities.h"
 	#include "WCheck.h"
@@ -11,7 +8,6 @@
 	#include "Multi Language Graphic Utils.h"
 	#include "IMP Attribute Selection.h"
 	#include "GameSettings.h"
-#endif
 
 // globals
 

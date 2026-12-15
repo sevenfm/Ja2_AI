@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "Weapons.h"
 #include "opplist.h"
@@ -36,7 +33,6 @@
 #include "Structure Wrap.h"		// IsRoofPresentAtGridNo
 #include "Drugs And Alcohol.h"
 #include "WCheck.h"
-#endif
 
 // anv: for enemy taunts
 #include "Civ Quotes.h"

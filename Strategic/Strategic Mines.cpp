@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include <String.h>
 	#include "Strategic Mines.h"
 	#include "Finances.h"
@@ -22,7 +19,6 @@
 	#include "Campaign Types.h"
 	#include "history.h"
 	#include "Facilities.h"
-#endif
 
 #include "Strategic Mines LUA.h"
 #include <vector>

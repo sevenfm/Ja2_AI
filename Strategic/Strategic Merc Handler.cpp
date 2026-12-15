@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Types.h"
 
 	#include "Strategic Merc Handler.h"
@@ -46,7 +43,6 @@
 	#include "Facilities.h"
 	// HEADROCK HAM 3.6: And another include, for militia upkeep costs.
 	#include "Town Militia.h"
-#endif
 
 #ifdef JA2UB
 #include "ub_config.h"

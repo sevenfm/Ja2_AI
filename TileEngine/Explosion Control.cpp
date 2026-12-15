@@ -1,10 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-#include "TileEngine All.h"
-#include "end game.h"
-#include "Morale.h"
-#else
 //#include <stdio.h>
 //#include <string.h>
 //#include "stdlib.h"
@@ -77,7 +72,6 @@
 #include "Militia Control.h"
 #include "structure.h"
 #include "Strategic Town Loyalty.h"
-#endif
 
 #include "Soldier Macros.h"
 #include "debug control.h"

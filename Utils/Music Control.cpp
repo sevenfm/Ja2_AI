@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Utils All.h"
-#else
 	#include "types.h"
 	#include "Music Control.h"
 	#include "soundman.h"
@@ -10,7 +7,6 @@
 	#include "timer control.h"
 	#include "strategicmap.h"
 	//#include "Vehicles.h"
-#endif
 
 #include "Overhead Types.h"
 //extern int iScreenMode;

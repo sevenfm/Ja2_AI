@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-#include "TileEngine All.h"
-#else
 #include "physics.h"
 #include "wcheck.h"
 #include "isometric utils.h"
@@ -27,7 +24,6 @@
 #include "english.h"
 #include "ai.h"
 #include "GameSettings.h"
-#endif
 
 //#include "Campaign.h"
 //#include "SkillCheck.h"

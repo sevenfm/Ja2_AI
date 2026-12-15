@@ -2,11 +2,6 @@
 
 // WANNE 2 <changed some lines>
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-	#include "PreBattle Interface.h"
-	#include "vehicles.h"
-#else
 	//sgp
 	//#include "types.h"
 	//#include "mousesystem.h"
@@ -45,7 +40,6 @@
 	#include "WordWrap.h"
 	#include "Game Clock.h"
 	#include "GameSettings.h"
-#endif
 //#include "saveloadscreen.h"
 //#include "Map Edgepoints.h"
 #include "renderworld.h"//dnl ch45 051009

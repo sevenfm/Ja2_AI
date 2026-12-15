@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Map Screen Interface Border.h"
 	#include "Types.h"
 	#include "vsurface.h"
@@ -32,7 +29,6 @@
 	// HEADROCK HAM 5: Required for inventory filter popup
 	#include "popup_callback.h"
 	#include "popup_class.h"
-#endif
 
 
 #ifdef JA2UB

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "Vehicles.h"
 	#include "String.h"
 	#include "Strategic Pathing.h"
@@ -40,7 +37,6 @@
 	#include "GameSettings.h"
 	#include "Queen Command.h"
 	#include "Music Control.h"
-#endif
 
 #include "Points.h"
 #include "Init.h"

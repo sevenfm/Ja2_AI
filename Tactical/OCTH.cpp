@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 	#include "OCTH.h"
 	#include "Overhead.h"
@@ -24,7 +21,6 @@
 	#include "Soldier Functions.h"
 	#include "Campaign Types.h"
 	#include "XML.h"
-#endif
 
 #define MIN_TANK_RANGE 120 // range at which tank starts really having trouble aiming
 

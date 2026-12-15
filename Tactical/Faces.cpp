@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include "math.h"
 	#include <stdio.h>
@@ -45,7 +42,6 @@
 	// sevenfm
 	#include "Points.h"
 	#include "Game Clock.h"
-#endif
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
