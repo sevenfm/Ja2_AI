@@ -274,17 +274,9 @@ void NCTHCalculator::CalcSightAndScope()
 	if (m_iEffSightRange > 0)
 	{
 		// some traits can reduce effective sight range to target
-		if (gGameOptions.fNewTraitSystem)
+		if (HAS_SKILL_TRAIT(m_pSoldier, SNIPER_NT))
 		{
-			if (HAS_SKILL_TRAIT(m_pSoldier, SNIPER_NT))
-			{
-				m_iEffSightRange -= ((gSkillTraitValues.ubSNEffRangeToTargetReduction * NUM_SKILL_TRAITS(m_pSoldier, SNIPER_NT)) * m_iEffSightRange) / 100;
-				if (gfLogCTH) DebugCTHInfo(String("sniper bonus, effective sight range %d", max(m_iEffSightRange, 1)));
-			}
-		}
-		else if (HAS_SKILL_TRAIT(m_pSoldier, PROF_SNIPER_OT))
-		{
-			m_iEffSightRange -= ((gbSkillTraitBonus[PROF_SNIPER_OT] * NUM_SKILL_TRAITS(m_pSoldier, PROF_SNIPER_OT)) * m_iEffSightRange) / 100;
+			m_iEffSightRange -= ((gSkillTraitValues.ubSNEffRangeToTargetReduction * NUM_SKILL_TRAITS(m_pSoldier, SNIPER_NT)) * m_iEffSightRange) / 100;
 			if (gfLogCTH) DebugCTHInfo(String("sniper bonus, effective sight range %d", max(m_iEffSightRange, 1)));
 		}
 		m_iEffSightRange = max(m_iEffSightRange, 1);
@@ -348,8 +340,7 @@ BOOLEAN NCTHCalculator::CalcBaseCTH()
 	}
 
 	// Flugente: if we are a sniper and a spotter from our team spots the targeted location, we receive a powerful cth bonus
-	if (gGameOptions.fNewTraitSystem &&
-		Weapon[m_usInHand].ubWeaponType == GUN_SN_RIFLE &&
+	if (Weapon[m_usInHand].ubWeaponType == GUN_SN_RIFLE &&
 		HAS_SKILL_TRAIT(m_pSoldier, SNIPER_NT))
 	{
 		m_sSpotterBonus = GridNoSpotterCTHBonus(m_pSoldier, m_sGridNo, m_pSoldier->bTeam);
@@ -765,13 +756,13 @@ FLOAT NCTHCalculator::CalcBaseWeaponBonus() const
 	{
 		FLOAT fPenalty = gGameExternalOptions.ubAltWeaponHoldingCtHPenalty;
 		// sevenfm: reduce penalty for hunter when using shotgun
-		if (gGameOptions.fNewTraitSystem && m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, RANGER_NT) &&
+		if (m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, RANGER_NT) &&
 			Weapon[m_pWeapon->usItem].ubWeaponType == GUN_SHOTGUN)
 		{
 			fPenalty = fPenalty * (4 - NUM_SKILL_TRAITS(m_pSoldier, RANGER_NT)) / 4;
 		}
 		// sevenfm: reduce penalty for technician using flamethrower
-		if (gGameOptions.fNewTraitSystem && m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, TECHNICIAN_NT) &&
+		if (m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, TECHNICIAN_NT) &&
 			(m_pWeapon->usItem == FLAMETHROWER || AmmoTypes[(*m_pWeapon)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME))
 		{
 			fPenalty = fPenalty * (4 - NUM_SKILL_TRAITS(m_pSoldier, TECHNICIAN_NT)) / 4;
@@ -789,13 +780,9 @@ FLOAT NCTHCalculator::CalcBaseWeaponBonus() const
 			{
 				// Penalty for shooting two pistols. Ambidextrous trait halves this.
 				FLOAT fTempPenalty = (gGameCTHConstants.BASE_TWO_GUNS * fGunBaseDifficulty) - fGunBaseDifficulty;
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT))
+				if (HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT))
 				{
 					fTempPenalty = fTempPenalty * (100 - gSkillTraitValues.ubAMPenaltyDoubleReduction) / 100;
-				}
-				else if (!gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXT_OT))
-				{
-					fTempPenalty = 0;
 				}
 
 				fGunBaseDifficulty += fTempPenalty;
@@ -805,10 +792,8 @@ FLOAT NCTHCalculator::CalcBaseWeaponBonus() const
 			{
 				// Flugente: Ambidextrous trait lowers penalty
 				FLOAT fTempPenalty = (gGameCTHConstants.BASE_ONE_HANDED * fGunBaseDifficulty) - fGunBaseDifficulty;
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT))
+				if (HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT))
 					fTempPenalty = fTempPenalty * (100 - gSkillTraitValues.ubAMPenaltyDoubleReduction) / 100;
-				else if (!gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXT_OT))
-					fTempPenalty = 0;
 
 				fGunBaseDifficulty += fTempPenalty;
 				if (gfLogCTH) DebugCTHInfo(String("holding something in other hand, base modifier %.2f", fGunBaseDifficulty));
@@ -817,20 +802,6 @@ FLOAT NCTHCalculator::CalcBaseWeaponBonus() const
 	}
 
 	// HEAVY WEAPON in OLD trait system
-	if (Item[m_usInHand].rocketlauncher && !(gGameOptions.fNewTraitSystem))
-	{
-		// Penalty for shooting heavy weapons (launchers). Heavy Weapons skill halves this, once per skill level.
-		FLOAT fTempPenalty = (gGameCTHConstants.BASE_HEAVY_WEAPON * fGunBaseDifficulty) - fGunBaseDifficulty;
-
-		for (INT32 x = 0; x < NUM_SKILL_TRAITS(m_pSoldier, HEAVY_WEAPS_OT); x++)
-		{
-			fTempPenalty /= 2;
-		}
-
-		fGunBaseDifficulty += fTempPenalty;
-		if (gfLogCTH) DebugCTHInfo(String("firing rocket launcher, old system, base modifier %.2f", fGunBaseDifficulty));
-	}
-
 	// STANCE
 	switch (m_ubStance)
 	{
@@ -1112,7 +1083,7 @@ FLOAT NCTHCalculator::CalcAimTraitBonus(FLOAT fAimCap, FLOAT fDifference, UINT32
 	// SANDRO - added support to Throwing trait
 	if (fAimCap < gGameExternalOptions.ubMaximumCTH && Item[m_usInHand].usItemClass == IC_THROWING_KNIFE)
 	{
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, THROWING_NT))
+		if (HAS_SKILL_TRAIT(m_pSoldier, THROWING_NT))
 		{
 			fAimChance += (FLOAT)((fDifference * gSkillTraitValues.ubTHBladesCtHBonusPerClick * 3) / gGameExternalOptions.ubMaximumCTH);
 		}
@@ -1123,29 +1094,19 @@ FLOAT NCTHCalculator::CalcAimTraitBonus(FLOAT fAimCap, FLOAT fDifference, UINT32
 		if (fAimCap < gGameExternalOptions.ubMaximumCTH && m_fScopeMagFactor > 1.0 && m_iRange >= (INT32)uiBestScopeRange)
 		{
 			INT8 loop;
-			if (gGameOptions.fNewTraitSystem)
-			{
-				if (Weapon[m_usInHand].ubWeaponType == GUN_PISTOL || Weapon[m_usInHand].ubWeaponType == GUN_M_PISTOL)
-					loop = NUM_SKILL_TRAITS(m_pSoldier, GUNSLINGER_NT);
-				else
-					loop = NUM_SKILL_TRAITS(m_pSoldier, SNIPER_NT);
-			}
+			if (Weapon[m_usInHand].ubWeaponType == GUN_PISTOL || Weapon[m_usInHand].ubWeaponType == GUN_M_PISTOL)
+				loop = NUM_SKILL_TRAITS(m_pSoldier, GUNSLINGER_NT);
 			else
-				loop = NUM_SKILL_TRAITS(m_pSoldier, PROF_SNIPER_OT);
+				loop = NUM_SKILL_TRAITS(m_pSoldier, SNIPER_NT);
 
 			for (INT8 cnt = 0; cnt < loop; cnt++)
 			{
 				// Gemini: subtract only the current iteration's bonus from fDifference, not the cumulative total
 				FLOAT fStepBonus = 0.0f;
-				if (gGameOptions.fNewTraitSystem)
-				{
-					if (Weapon[m_usInHand].ubWeaponType == GUN_PISTOL || Weapon[m_usInHand].ubWeaponType == GUN_M_PISTOL)
-						fStepBonus = (FLOAT)((fDifference * gSkillTraitValues.ubGSAimingBonusPerClick * 2) / gGameExternalOptions.ubMaximumCTH);
-					else
-						fStepBonus = (FLOAT)((fDifference * gSkillTraitValues.ubSNAimingBonusPerClick * 2) / gGameExternalOptions.ubMaximumCTH);
-				}
+				if (Weapon[m_usInHand].ubWeaponType == GUN_PISTOL || Weapon[m_usInHand].ubWeaponType == GUN_M_PISTOL)
+					fStepBonus = (FLOAT)((fDifference * gSkillTraitValues.ubGSAimingBonusPerClick * 2) / gGameExternalOptions.ubMaximumCTH);
 				else
-					fStepBonus = (FLOAT)((fDifference * gGameCTHConstants.AIM_SNIPER_SKILL * 2) / gGameExternalOptions.ubMaximumCTH);
+					fStepBonus = (FLOAT)((fDifference * gSkillTraitValues.ubSNAimingBonusPerClick * 2) / gGameExternalOptions.ubMaximumCTH);
 				fSniperSkillBonus += fStepBonus;
 				fDifference -= fStepBonus;
 			}
@@ -1246,27 +1207,27 @@ FLOAT NCTHCalculator::CalcAimWeaponBonus() const
 		FLOAT fPenalty = (FLOAT)gGameExternalOptions.ubAltWeaponHoldingAimingPenalty * 4 / 3;
 
 		// sevenfm: reduce penalty for hunter when using shotgun
-		if (gGameOptions.fNewTraitSystem && m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, RANGER_NT) &&
+		if (m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, RANGER_NT) &&
 			Weapon[m_pWeapon->usItem].ubWeaponType == GUN_SHOTGUN)
 		{
 			fPenalty = fPenalty * (4 - NUM_SKILL_TRAITS(m_pSoldier, RANGER_NT)) / 4;
 		}
 
 		// sevenfm: reduce penalty for gunslinger using pistol
-		if (gGameOptions.fNewTraitSystem && m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, GUNSLINGER_NT) &&
+		if (m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, GUNSLINGER_NT) &&
 			(Weapon[m_pWeapon->usItem].ubWeaponType == GUN_PISTOL || Weapon[m_pWeapon->usItem].ubWeaponType == GUN_M_PISTOL))
 		{
 			fPenalty = fPenalty * (4 - NUM_SKILL_TRAITS(m_pSoldier, GUNSLINGER_NT)) / 4;
 		}
 		// sevenfm: reduce penalty for bodybuilder when using pistol with one hand
-		else if (gGameOptions.fNewTraitSystem && m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, BODYBUILDING_NT) &&
+		else if (m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, BODYBUILDING_NT) &&
 			(Weapon[m_pWeapon->usItem].ubWeaponType == GUN_PISTOL || Weapon[m_pWeapon->usItem].ubWeaponType == GUN_M_PISTOL))
 		{
 			fPenalty = fPenalty * 3 / 4;
 		}
 
 		// sevenfm: reduce penalty for technician using flamethrower
-		if (gGameOptions.fNewTraitSystem && m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, TECHNICIAN_NT) &&
+		if (m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, TECHNICIAN_NT) &&
 			(m_pWeapon->usItem == FLAMETHROWER || AmmoTypes[(*m_pWeapon)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME))
 		{
 			fPenalty = fPenalty * (4 - NUM_SKILL_TRAITS(m_pSoldier, TECHNICIAN_NT)) / 4;
@@ -1290,13 +1251,9 @@ FLOAT NCTHCalculator::CalcAimWeaponBonus() const
 			{
 				// Penalty for shooting two pistols. Ambidextrous trait halves this.
 				FLOAT fTempPenalty = (gGameCTHConstants.AIM_TWO_GUNS * fGunAimDifficulty) - fGunAimDifficulty;
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT))
+				if (HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT))
 				{
 					fTempPenalty = fTempPenalty * (100 - gSkillTraitValues.ubAMPenaltyDoubleReduction) / 100;
-				}
-				else if (!gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXT_OT))
-				{
-					fTempPenalty = 0;
 				}
 
 				fGunAimDifficulty += fTempPenalty;
@@ -1305,10 +1262,8 @@ FLOAT NCTHCalculator::CalcAimWeaponBonus() const
 			{
 				// Flugente: Ambidextrous trait lowers penalty
 				FLOAT fTempPenalty = (gGameCTHConstants.AIM_ONE_HANDED * fGunAimDifficulty) - fGunAimDifficulty;
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT))
+				if (HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT))
 					fTempPenalty = fTempPenalty * (100 - gSkillTraitValues.ubAMPenaltyDoubleReduction) / 100;
-				else if (!gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXT_OT))
-					fTempPenalty = 0;
 
 				fGunAimDifficulty += fTempPenalty;
 			}
@@ -1316,17 +1271,6 @@ FLOAT NCTHCalculator::CalcAimWeaponBonus() const
 	}
 
 	// HEAVY WEAPON in OLD trait system
-	if (Item[m_usInHand].rocketlauncher && !(gGameOptions.fNewTraitSystem))
-	{
-		// Penalty for shooting heavy weapons (launchers). Heavy Weapons skill halves this, once per skill level.
-		FLOAT fTempPenalty = (gGameCTHConstants.AIM_HEAVY_WEAPON * fGunAimDifficulty) - fGunAimDifficulty;
-		for (INT32 x = 0; x < NUM_SKILL_TRAITS(m_pSoldier, HEAVY_WEAPS_OT); x++)
-		{
-			fTempPenalty /= 2;
-		}
-		fGunAimDifficulty += fTempPenalty;
-	}
-
 	// STANCE
 	switch (m_ubStance)
 	{

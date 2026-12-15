@@ -279,10 +279,7 @@ void SOLDIERTYPE::EVENT_SoldierGotHit( UINT16 usWeaponIndex, INT16 sDamage, INT1
 	else if ( Item[ usWeaponIndex ].usItemClass & IC_BLADE )
 	{
 		// SANDRO - slightly reduce breath damage of melee weapons, it is an issue for martial arts
-		if (gGameOptions.fNewTraitSystem)
-			sBreathLoss = (APBPConstants[BP_GET_HIT] * (100 + gSkillTraitValues.bPercentModifierBladesBreathLoss) / 100); 
-		else
-			sBreathLoss = APBPConstants[BP_GET_HIT]; 
+		sBreathLoss = (APBPConstants[BP_GET_HIT] * (100 + gSkillTraitValues.bPercentModifierBladesBreathLoss) / 100); 
 		ubReason = TAKE_DAMAGE_BLADE;
 
 		// Flugente: check whether we can make this blade bloody
@@ -298,42 +295,33 @@ void SOLDIERTYPE::EVENT_SoldierGotHit( UINT16 usWeaponIndex, INT16 sDamage, INT1
 	{
 		////////////////////////////////////////////////////////////////////////////
 		// SANDRO - STOMP traits
-		if (gGameOptions.fNewTraitSystem)
+		if ( ubAttackerID != NOBODY )
 		{
-			if ( ubAttackerID != NOBODY )
+			if (!(MercPtrs[ubAttackerID]->inv[HANDPOS].exists()) || Item[MercPtrs[ubAttackerID]->inv[HANDPOS].usItem].brassknuckles)
 			{
-				if (!(MercPtrs[ubAttackerID]->inv[HANDPOS].exists()) || Item[MercPtrs[ubAttackerID]->inv[HANDPOS].usItem].brassknuckles)
-				{
-					sBreathLoss = sDamage * ( 100 + gSkillTraitValues.bPercentModifierHtHBreathLoss); // 80% only for untrained mercs
+				sBreathLoss = sDamage * ( 100 + gSkillTraitValues.bPercentModifierHtHBreathLoss); // 80% only for untrained mercs
 
-					// martial arts bonus for breath damage
-					if ( HAS_SKILL_TRAIT( MercPtrs[ubAttackerID], MARTIAL_ARTS_NT ))
-					{
-						sBreathLoss += sDamage * gSkillTraitValues.ubMABonusBreathDamageHandToHand * NUM_SKILL_TRAITS( MercPtrs[ubAttackerID], MARTIAL_ARTS_NT );
-					}
-				}
-				else
+				// martial arts bonus for breath damage
+				if ( HAS_SKILL_TRAIT( MercPtrs[ubAttackerID], MARTIAL_ARTS_NT ))
 				{
-					sBreathLoss = sDamage * (100 + gSkillTraitValues.bPercentModifierBluntBreathLoss); // 50% only for melee weapons
+					sBreathLoss += sDamage * gSkillTraitValues.ubMABonusBreathDamageHandToHand * NUM_SKILL_TRAITS( MercPtrs[ubAttackerID], MARTIAL_ARTS_NT );
 				}
 			}
 			else
 			{
-				sBreathLoss = sDamage * ( 100 + gSkillTraitValues.bPercentModifierHtHBreathLoss);
+				sBreathLoss = sDamage * (100 + gSkillTraitValues.bPercentModifierBluntBreathLoss); // 50% only for melee weapons
 			}
-			// bodybuilding reduces this to half
-			if (HAS_SKILL_TRAIT(this, BODYBUILDING_NT))
-				sBreathLoss = sBreathLoss * (100 - gSkillTraitValues.ubBBBreathLossForHtHImpactReduction) / 100;
-			// sevenfm: add resistance from alcohol
-			else if (this->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA) && GetDrunkLevel(this) < HUNGOVER)
-				sBreathLoss = sBreathLoss * (100 - GetDrunkLevel(this) * 10) / 100;
 		}
-		else 
+		else
 		{
-			// damage from hand-to-hand is 1/4 normal, 3/4 breath.. the sDamage value
-			// is actually how much breath we'll take away
-			sBreathLoss = sDamage * 100;
+			sBreathLoss = sDamage * ( 100 + gSkillTraitValues.bPercentModifierHtHBreathLoss);
 		}
+		// bodybuilding reduces this to half
+		if (HAS_SKILL_TRAIT(this, BODYBUILDING_NT))
+			sBreathLoss = sBreathLoss * (100 - gSkillTraitValues.ubBBBreathLossForHtHImpactReduction) / 100;
+		// sevenfm: add resistance from alcohol
+		else if (this->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA) && GetDrunkLevel(this) < HUNGOVER)
+			sBreathLoss = sBreathLoss * (100 - GetDrunkLevel(this) * 10) / 100;
 		////////////////////////////////////////////////////////////////////////////
 		sDamage = sDamage / PUNCH_REAL_DAMAGE_PORTION;
 
@@ -377,14 +365,11 @@ void SOLDIERTYPE::EVENT_SoldierGotHit( UINT16 usWeaponIndex, INT16 sDamage, INT1
 				else if (ubHitLocation == AIM_SHOT_HEAD)
 					sBreathLoss *= 2;
 
-				if (gGameOptions.fNewTraitSystem)
-				{
-					if (HAS_SKILL_TRAIT(this, BODYBUILDING_NT))
-						sBreathLoss = sBreathLoss * (100 - gSkillTraitValues.ubBBBreathLossForHtHImpactReduction) / 100;
-					// sevenfm: add resistance from alcohol
-					else if (this->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA) && GetDrunkLevel(this) < HUNGOVER)
-						sBreathLoss = sBreathLoss * (100 - GetDrunkLevel(this) * 10) / 100;
-				}
+				if (HAS_SKILL_TRAIT(this, BODYBUILDING_NT))
+					sBreathLoss = sBreathLoss * (100 - gSkillTraitValues.ubBBBreathLossForHtHImpactReduction) / 100;
+				// sevenfm: add resistance from alcohol
+				else if (this->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA) && GetDrunkLevel(this) < HUNGOVER)
+					sBreathLoss = sBreathLoss * (100 - GetDrunkLevel(this) * 10) / 100;
 
 				INT16 sPercentDrain = max(1, 100 - Item[(*pBatteries)[0]->data.objectStatus].percentstatusdrainreduction);
 				// use up 8-12 percent of batteries
@@ -536,7 +521,7 @@ void SOLDIERTYPE::EVENT_SoldierGotHit( UINT16 usWeaponIndex, INT16 sDamage, INT1
 	{
 		if(this->stats.bLife >= OKLIFE)
 		{
-			INT8 sBonus = gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, BODYBUILDING_NT) ? 1 : 0;
+			INT8 sBonus = HAS_SKILL_TRAIT(this, BODYBUILDING_NT) ? 1 : 0;
 			sDamage = min(sDamage, this->stats.bLife - OKLIFE + max((INT32)Random(sDamage / 8), 10 - sBonus + (INT32)Random(5)));
 		}
 		else
@@ -552,7 +537,7 @@ void SOLDIERTYPE::EVENT_SoldierGotHit( UINT16 usWeaponIndex, INT16 sDamage, INT1
 		ubReason == TAKE_DAMAGE_HANDTOHAND &&
 		this->stats.bLife >= OKLIFE)
 	{
-		INT8 sBonus = gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, BODYBUILDING_NT) ? 1 : 0;
+		INT8 sBonus = HAS_SKILL_TRAIT(this, BODYBUILDING_NT) ? 1 : 0;
 		sDamage = min(sDamage, this->stats.bLife - OKLIFE + max((INT32)Random(sDamage / 8), 10 - sBonus + (INT32)Random(5)));
 	}
 
@@ -1950,7 +1935,7 @@ UINT8 SOLDIERTYPE::SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPo
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////
 	// SANDRO - Doctor trait - need a variable holding the number of insta-healable hit points
-	if ((IS_MERC_BODY_TYPE( this ) || IS_CIV_BODY_TYPE( this )) && ( gGameOptions.fNewTraitSystem ))
+	if ((IS_MERC_BODY_TYPE( this ) || IS_CIV_BODY_TYPE( this )))
 	{
 		if ( this->stats.bLife <= 0 )
 		{
@@ -2430,7 +2415,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginFirstAid( INT32 sGridNo, UINT8 ubDirection )
 
 		//SANDRO - hack! Find out if we are a doctor with medical bag trying to make a surgery
 		this->fDoingSurgery = FALSE;
-		if ((NUM_SKILL_TRAITS( this, DOCTOR_NT ) >= gSkillTraitValues.ubDONumberTraitsNeededForSurgery) && Item[ this->inv[HANDPOS].usItem].medicalkit && gGameOptions.fNewTraitSystem )
+		if ((NUM_SKILL_TRAITS( this, DOCTOR_NT ) >= gSkillTraitValues.ubDONumberTraitsNeededForSurgery) && Item[ this->inv[HANDPOS].usItem].medicalkit )
 		{
 			if (((pTSoldier->bTeam == OUR_TEAM) || (pTSoldier->bTeam == MILITIA_TEAM)) 
 				&& (IS_MERC_BODY_TYPE( pTSoldier ) || IS_CIV_BODY_TYPE( pTSoldier )) 
@@ -2571,7 +2556,7 @@ UINT32 SOLDIERTYPE::SoldierDressWound( SOLDIERTYPE *pVictim, INT16 sKitPts, INT1
 	if (pVictim->iHealableInjury > 0 && 
 		this->fDoingSurgery && 
 		(this->ubID != pVictim->ubID || fMedicAI) &&
-		(gGameOptions.fNewTraitSystem && (NUM_SKILL_TRAITS(this, DOCTOR_NT) >= gSkillTraitValues.ubDONumberTraitsNeededForSurgery) || fMedicAI) &&
+		((NUM_SKILL_TRAITS(this, DOCTOR_NT) >= gSkillTraitValues.ubDONumberTraitsNeededForSurgery) || fMedicAI) &&
 		(Item[this->inv[HANDPOS].usItem].medicalkit || fMedicAI))
 	{
 		fOnSurgery = TRUE;
@@ -2580,26 +2565,16 @@ UINT32 SOLDIERTYPE::SoldierDressWound( SOLDIERTYPE *pVictim, INT16 sKitPts, INT1
 	INT8 bEffMedical = EffectiveMedical(this);
 
 	// sevenfm: ensure sufficient medical skill for AI
-	if (fMedicAI && gGameOptions.fNewTraitSystem)
+	if (fMedicAI)
 	{
 		bEffMedical = max(50 + 25 * NUM_SKILL_TRAITS(this, DOCTOR_NT), bEffMedical);
 	}
 
 	// calculate wound-dressing skill (3x medical, 2x equip, 1x level, 1x dex)
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		uiDressSkill = ((7 * bEffMedical) +					// medical knowledge
-			(sStatus) + 									// state of medical kit
-			(10 * EffectiveExpLevel(this, TRUE)) +			// battle injury experience
-			EffectiveDexterity(this, FALSE)) / 10;			// general "handiness"
-	}
-	else
-	{
-		uiDressSkill = ((3 * bEffMedical) +					// medical knowledge
-			(2 * sStatus) + 								// state of medical kit
-			(10 * EffectiveExpLevel(this, TRUE)) +			// battle injury experience
-			EffectiveDexterity(this, FALSE)) / 7;			// general "handiness"
-	}
+	uiDressSkill = ((7 * bEffMedical) +					// medical knowledge
+		(sStatus) + 									// state of medical kit
+		(10 * EffectiveExpLevel(this, TRUE)) +			// battle injury experience
+		EffectiveDexterity(this, FALSE)) / 10;			// general "handiness"
 
 	// try to use every AP that the merc has left
 	uiAvailAPs = this->bActionPoints;
@@ -2635,7 +2610,7 @@ UINT32 SOLDIERTYPE::SoldierDressWound( SOLDIERTYPE *pVictim, INT16 sKitPts, INT1
 	}
 
 	// Doctor trait improves basic bandaging ability
-	if (!(fOnSurgery) && gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( this, DOCTOR_NT ))
+	if (!(fOnSurgery) && HAS_SKILL_TRAIT( this, DOCTOR_NT ))
 	{
 		uiPossible = uiPossible * (100 - gSkillTraitValues.bSpeedModifierBandaging) / 100;
 		uiPossible += (uiPossible * gSkillTraitValues.ubDOBandagingSpeedPercent * NUM_SKILL_TRAITS( this, DOCTOR_NT ) + this->GetBackgroundValue(BG_PERC_BANDAGING)) / 100;
@@ -2775,7 +2750,7 @@ UINT32 SOLDIERTYPE::SoldierDressWound( SOLDIERTYPE *pVictim, INT16 sKitPts, INT1
 
 	// SURGERY 
 	// first return the real life back, then bandage the rest if possible
-	if (fOnSurgery && gGameOptions.fNewTraitSystem ) // double check for new traits
+	if (fOnSurgery ) // double check for new traits
 	{
 		UINT16 usLifeReturned = 0;
 		UINT16 usReturnDamagedStatRate = 0;
@@ -3751,8 +3726,7 @@ INT8 SOLDIERTYPE::CalcNewShock( void )
 	// sevenfm: new shock calculation
 	if (this->ubAPsLostToSuppression || this->aiData.bUnderFire)
 	{
-		if( gGameOptions.fNewTraitSystem &&
-			this->ubProfile != NO_PROFILE &&
+		if( this->ubProfile != NO_PROFILE &&
 			(gMercProfiles[ this->ubProfile ].bCharacterTrait == CHAR_TRAIT_DAUNTLESS || gMercProfiles[ this->ubProfile ].bDisability == PSYCHO) )
 		{
 			// dauntless/psycho will lose 1/2 shock with high morale

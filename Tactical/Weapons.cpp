@@ -181,7 +181,7 @@ UINT16 GunRange( OBJECTTYPE * pObj, SOLDIERTYPE * pSoldier ) // SANDRO - added a
 		if ( pSoldier != NULL && Item[ pObj->usItem ].usItemClass & IC_GUN )
 		{
 			if ((Weapon[ pObj->usItem ].ubWeaponType == GUN_PISTOL || Weapon[ pObj->usItem ].ubWeaponType == GUN_M_PISTOL) &&
-				gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, GUNSLINGER_NT ) )
+				HAS_SKILL_TRAIT( pSoldier, GUNSLINGER_NT ) )
 			{
 				rng += (rng * gSkillTraitValues.ubGSEffectiveRangeBonusPistols * NUM_SKILL_TRAITS( pSoldier, GUNSLINGER_NT ) / 100 );
 			}
@@ -3741,7 +3741,7 @@ INT32 BulletImpact( SOLDIERTYPE *pFirer, BULLET *pBullet, SOLDIERTYPE * pTarget,
 		//}
 
 		////////////////////////////////////////////////////////////////////////////////////
-		if ( gGameOptions.fNewTraitSystem && pFirer ) // new traits bonuses - SANDRO
+		if ( pFirer ) // new traits bonuses - SANDRO
 		{
 			// Throwing skill increases damage of knives here
 			if ( (ubAmmoType == AMMO_KNIFE) && HAS_SKILL_TRAIT( pFirer, THROWING_NT ))
@@ -3932,38 +3932,26 @@ INT32 BulletImpact( SOLDIERTYPE *pFirer, BULLET *pBullet, SOLDIERTYPE * pTarget,
 
 				//////////////////////////////////////////////////////////////////////////////////
 				// SANDRO - old/new traits
-				if( !gGameOptions.fNewTraitSystem )
+				// Throwing trait increases chance to silent critical hit
+				//if ( PreRandom( 100 ) < (UINT32)(sBaseChance + (HAS_SKILL_TRAIT( pFirer, THROWING_NT ) ? gSkillTraitValues.ubTHBladesSilentCriticalHitChance : 0)) )
+				if( Chance(sHitBy + NUM_SKILL_TRAITS(pFirer, THROWING_NT) * gSkillTraitValues.ubTHBladesSilentCriticalHitChance) )
 				{
-					// sevenfm: reduced chance, so 100% CTH gives 50% chance of instant kill
-					if ( Chance(sHitBy / 2 + 10 * NUM_SKILL_TRAITS(pFirer, THROWING_OT) ) )
+					// sevenfm: chance for instant kill
+					if( pTarget->aiData.bAlertStatus < STATUS_RED &&
+						gbSeenOpponents[pTarget->ubID][pFirer->ubID] < SEEN_BEFORE &&
+						Chance(sHitBy / 2 + NUM_SKILL_TRAITS(pFirer, THROWING_NT) * gSkillTraitValues.ubTHBladesSilentCriticalHitChance) )
 					{
-						// instant death!
 						iImpact = max(iImpact, pTarget->stats.bLife + (INT32)Random( 10 ));
 					}
-				}
-				else
-				{
-					// Throwing trait increases chance to silent critical hit
-					//if ( PreRandom( 100 ) < (UINT32)(sBaseChance + (HAS_SKILL_TRAIT( pFirer, THROWING_NT ) ? gSkillTraitValues.ubTHBladesSilentCriticalHitChance : 0)) )
-					if( Chance(sHitBy + NUM_SKILL_TRAITS(pFirer, THROWING_NT) * gSkillTraitValues.ubTHBladesSilentCriticalHitChance) )
+					else
 					{
-						// sevenfm: chance for instant kill
-						if( pTarget->aiData.bAlertStatus < STATUS_RED &&
-							gbSeenOpponents[pTarget->ubID][pFirer->ubID] < SEEN_BEFORE &&
-							Chance(sHitBy / 2 + NUM_SKILL_TRAITS(pFirer, THROWING_NT) * gSkillTraitValues.ubTHBladesSilentCriticalHitChance) )
+						if( HAS_SKILL_TRAIT(pFirer, THROWING_NT) )
 						{
-							iImpact = max(iImpact, pTarget->stats.bLife + (INT32)Random( 10 ));
+							ubBaseMultiplier += gSkillTraitValues.ubTHBladesCriticalHitMultiplierBonus;
 						}
-						else
-						{
-							if( HAS_SKILL_TRAIT(pFirer, THROWING_NT) )
-							{
-								ubBaseMultiplier += gSkillTraitValues.ubTHBladesCriticalHitMultiplierBonus;
-							}
 
-							iImpact *= ubBaseMultiplier;
-						}											
-					}
+						iImpact *= ubBaseMultiplier;
+					}											
 				}
 
 				//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"sHitBy %d bAlertStatus %d ubBaseMultiplier %d traits %d", sHitBy, pTarget->aiData.bAlertStatus, ubBaseMultiplier, NUM_SKILL_TRAITS(pFirer, THROWING_NT));
@@ -3988,7 +3976,7 @@ INT32 BulletImpact( SOLDIERTYPE *pFirer, BULLET *pBullet, SOLDIERTYPE * pTarget,
 
 			BOOLEAN fMaliciousHit = FALSE;
 			// SANDRO - Malicious characters inflict stat loss more often
-			if ( gGameOptions.fNewTraitSystem && pFirer && pFirer->ubProfile != NO_PROFILE && !fFragment)
+			if ( pFirer && pFirer->ubProfile != NO_PROFILE && !fFragment)
 			{
 				if ( gMercProfiles[ pFirer->ubProfile ].bCharacterTrait == CHAR_TRAIT_MALICIOUS )
 				{
@@ -3998,7 +3986,7 @@ INT32 BulletImpact( SOLDIERTYPE *pFirer, BULLET *pBullet, SOLDIERTYPE * pTarget,
 			}
 
 			// SANDRO - with new traits, the chance for stat loss is higher as we are now able to repair it
-			if( (PreRandom( uiCritChance ) + 1) > (UINT8)(gGameOptions.fNewTraitSystem ? gSkillTraitValues.ubDamageNeededToLoseStats : CRITICAL_HIT_THRESHOLD))
+			if( (PreRandom( uiCritChance ) + 1) > (UINT8)gSkillTraitValues.ubDamageNeededToLoseStats)
 			{
 				// sevenfm: increase possible stat loss
 				//bStatLoss = (INT8) PreRandom( iImpactForCrits / 2 ) + 1;
@@ -4651,33 +4639,23 @@ INT32 CalcMaxTossRange( SOLDIERTYPE * pSoldier, UINT16 usItem, BOOLEAN fArmed, O
 			itemWeight = Item[usItem].ubWeight;
 
 		// sevenfm: skill increases effective strength to throw
-		if (gGameOptions.fNewTraitSystem)
+		if (Item[usItem].usItemClass & IC_THROWING_KNIFE)
 		{
-			if (Item[usItem].usItemClass & IC_THROWING_KNIFE)
+			if (HAS_SKILL_TRAIT(pSoldier, THROWING_NT))
 			{
-				if (HAS_SKILL_TRAIT(pSoldier, THROWING_NT))
-				{
-					iThrowingStrength += iThrowingStrength * gSkillTraitValues.ubTHBladesMaxRange / (100 + iThrowingStrength);
-				}				
-			}
-			// sevenfm: add range only for hand grenades and not launched grenades
-			else if (Item[usItem].usItemClass == IC_GRENADE && Item[usItem].ubCursor == TOSSCURS)
-			{
-				if (HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT) && gSkillTraitValues.ubDEMaxRangeToThrowGrenades > 0)
-				{
-					iThrowingStrength += iThrowingStrength * gSkillTraitValues.ubDEMaxRangeToThrowGrenades / (100 + iThrowingStrength);
-				}
-				else if (HAS_SKILL_TRAIT(pSoldier, THROWING_NT) && gSkillTraitValues.ubTHMaxRangeToThrowGrenades > 0)
-				{
-					iThrowingStrength += iThrowingStrength * gSkillTraitValues.ubTHMaxRangeToThrowGrenades / (100 + iThrowingStrength);
-				}
-			}
+				iThrowingStrength += iThrowingStrength * gSkillTraitValues.ubTHBladesMaxRange / (100 + iThrowingStrength);
+			}				
 		}
-		else
+		// sevenfm: add range only for hand grenades and not launched grenades
+		else if (Item[usItem].usItemClass == IC_GRENADE && Item[usItem].ubCursor == TOSSCURS)
 		{
-			if (HAS_SKILL_TRAIT(pSoldier, THROWING_OT))
+			if (HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT) && gSkillTraitValues.ubDEMaxRangeToThrowGrenades > 0)
 			{
-				iThrowingStrength += iThrowingStrength * gbSkillTraitBonus[THROWING_OT] * NUM_SKILL_TRAITS(pSoldier, THROWING_OT) / (iThrowingStrength + 100);
+				iThrowingStrength += iThrowingStrength * gSkillTraitValues.ubDEMaxRangeToThrowGrenades / (100 + iThrowingStrength);
+			}
+			else if (HAS_SKILL_TRAIT(pSoldier, THROWING_NT) && gSkillTraitValues.ubTHMaxRangeToThrowGrenades > 0)
+			{
+				iThrowingStrength += iThrowingStrength * gSkillTraitValues.ubTHMaxRangeToThrowGrenades / (100 + iThrowingStrength);
 			}
 		}
 
@@ -4782,35 +4760,27 @@ UINT32 CalcThrownChanceToHit(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 ubAimTi
 		iChance = (3 * EffectiveDexterity(pSoldier, FALSE) + 10 * EffectiveExpLevel(pSoldier, TRUE)) / 4;
 		////////////////////////////////////////////////////////////////////////////////////////////////
 		// SANDRO - old/new traits
-		if ( gGameOptions.fNewTraitSystem )
+		// sevenfm: only apply CTH penalty if soldier can have skill
+		if (pSoldier->CanHaveSkill())
 		{
-			// sevenfm: only apply CTH penalty if soldier can have skill
-			if (pSoldier->CanHaveSkill())
+			// throwing trait helps out on grenades and knives
+			if (Item[usHandItem].usItemClass == IC_THROWING_KNIFE)
 			{
-				// throwing trait helps out on grenades and knives
-				if (Item[usHandItem].usItemClass == IC_THROWING_KNIFE)
-				{
-					iChance += gSkillTraitValues.bCtHModifierThrowingKnives; // -15% for untrained mercs
+				iChance += gSkillTraitValues.bCtHModifierThrowingKnives; // -15% for untrained mercs
 
-					if (HAS_SKILL_TRAIT(pSoldier, THROWING_NT) && pTarget && !fAttackUnseen)
-						iChance += (gSkillTraitValues.ubTHBladesCtHBonus + (gSkillTraitValues.ubTHBladesCtHBonusPerClick * ubAimTime));
-				}
-				else
-				{
-					iChance += gSkillTraitValues.bCtHModifierThrowingGrenades; // -10% for untrained mercs
+				if (HAS_SKILL_TRAIT(pSoldier, THROWING_NT) && pTarget && !fAttackUnseen)
+					iChance += (gSkillTraitValues.ubTHBladesCtHBonus + (gSkillTraitValues.ubTHBladesCtHBonusPerClick * ubAimTime));
+			}
+			else
+			{
+				iChance += gSkillTraitValues.bCtHModifierThrowingGrenades; // -10% for untrained mercs
 
-					if (HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT) && gSkillTraitValues.ubDECtHWhenThrowingGrenades > 0)
-						iChance += gSkillTraitValues.ubDECtHWhenThrowingGrenades; // +30% chance
-					else if (HAS_SKILL_TRAIT(pSoldier, THROWING_NT) && gSkillTraitValues.ubTHCtHWhenThrowingGrenades > 0)
-						iChance += gSkillTraitValues.ubTHCtHWhenThrowingGrenades; // +30% chance
-				}
-			}			
-		}
-		else
-		{
-			if ( HAS_SKILL_TRAIT( pSoldier, THROWING_OT ) )
-				iChance += gbSkillTraitBonus[THROWING_OT] * NUM_SKILL_TRAITS( pSoldier, THROWING_OT );
-		}
+				if (HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT) && gSkillTraitValues.ubDECtHWhenThrowingGrenades > 0)
+					iChance += gSkillTraitValues.ubDECtHWhenThrowingGrenades; // +30% chance
+				else if (HAS_SKILL_TRAIT(pSoldier, THROWING_NT) && gSkillTraitValues.ubTHCtHWhenThrowingGrenades > 0)
+					iChance += gSkillTraitValues.ubTHCtHWhenThrowingGrenades; // +30% chance
+			}
+		}			
 		////////////////////////////////////////////////////////////////////////////////////////////////
 
 		// penalty when attacking personally not seen target
@@ -4844,43 +4814,24 @@ UINT32 CalcThrownChanceToHit(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 ubAimTi
 
 		////////////////////////////////////////////////////////////////////////////////////////////////
 		// SANDRO - old/new traits
-		if ( gGameOptions.fNewTraitSystem ) 
+		// sevenfm: only apply CTH penalty if soldier can have skill
+		if (pSoldier->CanHaveSkill())
 		{
-			// sevenfm: only apply CTH penalty if soldier can have skill
-			if (pSoldier->CanHaveSkill())
+			if (Item[usHandItem].mortar)
 			{
-				if (Item[usHandItem].mortar)
-				{
-					if (HAS_SKILL_TRAIT(pSoldier, HEAVY_WEAPONS_NT))
-						iChance += (gSkillTraitValues.sCtHModifierMortar * max(0, ((100 - gSkillTraitValues.ubHWMortarCtHPenaltyReduction * NUM_SKILL_TRAITS(pSoldier, HEAVY_WEAPONS_NT)) / 100)));
-					else
-						iChance += gSkillTraitValues.sCtHModifierMortar; // -60% for untrained mercs
-				}
+				if (HAS_SKILL_TRAIT(pSoldier, HEAVY_WEAPONS_NT))
+					iChance += (gSkillTraitValues.sCtHModifierMortar * max(0, ((100 - gSkillTraitValues.ubHWMortarCtHPenaltyReduction * NUM_SKILL_TRAITS(pSoldier, HEAVY_WEAPONS_NT)) / 100)));
 				else
-				{
-					iChance += gSkillTraitValues.bCtHModifierGrenadeLaunchers; // -25% for untrained mercs
-
-					if (HAS_SKILL_TRAIT(pSoldier, HEAVY_WEAPONS_NT))
-						iChance += gSkillTraitValues.ubHWBonusCtHGrenadeLaunchers * NUM_SKILL_TRAITS(pSoldier, HEAVY_WEAPONS_NT); // +25% per trait - SANDRO
-				}
-			}			
-		}
-		else
-		{
-			// This feature is available only if not having new traits on - SANDRO
-			// Also.. this was moved here before the Heavy Weapons bonus
-			// HEADROCK HAM 3.2: External divisor for CTH with mortars, now that they are more prevalent in the battlefield.
-			if ( Item[ usHandItem ].mortar )
-			{
-				iChance = iChance / gGameExternalOptions.ubMortarCTHDivisor;
+					iChance += gSkillTraitValues.sCtHModifierMortar; // -60% for untrained mercs
 			}
-
-			// heavy weapons trait helps out
-			if (HAS_SKILL_TRAIT( pSoldier, HEAVY_WEAPS_OT ))
+			else
 			{
-				iChance += gbSkillTraitBonus[HEAVY_WEAPS_OT] * NUM_SKILL_TRAITS( pSoldier, HEAVY_WEAPS_OT );
+				iChance += gSkillTraitValues.bCtHModifierGrenadeLaunchers; // -25% for untrained mercs
+
+				if (HAS_SKILL_TRAIT(pSoldier, HEAVY_WEAPONS_NT))
+					iChance += gSkillTraitValues.ubHWBonusCtHGrenadeLaunchers * NUM_SKILL_TRAITS(pSoldier, HEAVY_WEAPONS_NT); // +25% per trait - SANDRO
 			}
-		}
+		}			
 		////////////////////////////////////////////////////////////////////////////////////////////////
 	}
 
@@ -4896,19 +4847,9 @@ UINT32 CalcThrownChanceToHit(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 ubAimTi
 		// halve the penalty for people with the autofire trait
 		/////////////////////////////////////////////////////////////////////////
 		// SANDRO - old/new traits
-		if ( gGameOptions.fNewTraitSystem ) 
+		if ( HAS_SKILL_TRAIT( pSoldier, AUTO_WEAPONS_NT ) )
 		{
-			if ( HAS_SKILL_TRAIT( pSoldier, AUTO_WEAPONS_NT ) )
-			{
-				iPenalty = max(0, (iPenalty * (100 - gSkillTraitValues.ubAWAutoFirePenaltyReduction * NUM_SKILL_TRAITS( pSoldier, AUTO_WEAPONS_NT )))/100);
-			}
-		}
-		else
-		{
-			if ( HAS_SKILL_TRAIT( pSoldier, AUTO_WEAPS_OT ) )
-			{
-				iPenalty /= 2 * NUM_SKILL_TRAITS( pSoldier, AUTO_WEAPS_OT );
-			}
+			iPenalty = max(0, (iPenalty * (100 - gSkillTraitValues.ubAWAutoFirePenaltyReduction * NUM_SKILL_TRAITS( pSoldier, AUTO_WEAPONS_NT )))/100);
 		}
 		/////////////////////////////////////////////////////////////////////////
 		iChance -= iPenalty;

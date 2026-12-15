@@ -347,7 +347,7 @@ void RefreshSoldierMorale( SOLDIERTYPE * pSoldier )
 	}
 
 	// sevenfm: directly apply social modifiers
-	if (gGameOptions.fNewTraitSystem && pSoldier->ubProfile != NO_PROFILE)
+	if (pSoldier->ubProfile != NO_PROFILE)
 	{
 		INT8 bMoraleMod = 0;
 		INT8 bNumMercs = 0;
@@ -495,7 +495,7 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 		{
 			// do nothing
 		}
-		else if ( gGameOptions.fNewTraitSystem )
+		else
 		{
 			// SANDRO - STOMP traits 
 			// Squadleader's bonus to morale 
@@ -557,23 +557,6 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 			}
 
 		}
-		else if ( bMoraleMod != MORALE_PSYCHO_UNABLE_TO_PSYCHO && bMoraleMod != MORALE_MALICIOUS_HIT)
-		{
-			switch( pProfile->bAttitude )
-			{
-				case ATT_OPTIMIST:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_OPTIMIST_GOOD_EVENT];//1;
-					break;
-				case ATT_AGGRESSIVE:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_AGGRESSIVE_GOOD_EVENT];//1;
-					break;
-				case ATT_PESSIMIST:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_PESSIMIST_GOOD_EVENT];//-= 1;
-					break;
-				default:
-					break;
-			}
-		}
 
 		if (bMoraleMod < 0)
 		{
@@ -587,7 +570,7 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 		{
 			// do nothing
 		}
-		else if ( gGameOptions.fNewTraitSystem )
+		else
 		{
 			// SANDRO - STOMP traits - squadleader's bonus to morale 
 			if ( IS_MERC_BODY_TYPE( pSoldier ) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == OUR_TEAM) )
@@ -628,22 +611,6 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 						bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_DAUNTLESS_TEAMMATE_DIED];//2;
 						break;
 				}
-			}
-		}
-		else if ( bMoraleMod != MORALE_PSYCHO_UNABLE_TO_PSYCHO )
-		{
-			switch( pProfile->bAttitude )
-			{
-				case ATT_OPTIMIST:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_OPTIMIST_BAD_EVENT];//1;
-					break;
-				case ATT_PESSIMIST:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_PESSIMIST_BAD_EVENT];//-= 1;
-					break;
-				case ATT_COWARD:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_COWARD_BAD_EVENT];//-= 2;
-				default:
-					break;
 			}
 		}
 
@@ -783,7 +750,7 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 						HandleMoraleEventForSoldier( pTeamSoldier, MORALE_BATTLE_WON );
 					}
 					// SANDRO - Assertive people don't care about actions of others
-					else if ( !gGameOptions.fNewTraitSystem || gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_ASSERTIVE )
+					else if ( gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_ASSERTIVE )
 					{
 						HandleMoraleEventForSoldier( pTeamSoldier, MORALE_HEARD_BATTLE_WON );
 					}
@@ -805,39 +772,19 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 					//if (SOLDIER_IN_SECTOR(pTeamSoldier, sMapX, sMapY, bMapZ) || 
 						//(pTeamSoldier->flags.fBetweenSectors && SECTORX(pTeamSoldier->ubPrevSectorID) == sMapX && SECTORY(pTeamSoldier->ubPrevSectorID) == sMapY && (pTeamSoldier->bSectorZ == bMapZ)))
 					{			
-						if ( gGameOptions.fNewTraitSystem )
+						// Flugente: if we have the covert trait and are covert, we might simply be returning from a reconnaissance mission in enemy territory. No need for a morale drop in this case
+						if (!HAS_SKILL_TRAIT(pTeamSoldier, COVERT_NT) || !pTeamSoldier->IsCovert())
 						{
-							// Flugente: if we have the covert trait and are covert, we might simply be returning from a reconnaissance mission in enemy territory. No need for a morale drop in this case
-							if (!HAS_SKILL_TRAIT(pTeamSoldier, COVERT_NT) || !pTeamSoldier->IsCovert())
-							{
-								// SANDRO - no penalty for pacifists to run away
-								if (gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_PACIFIST)
-									HandleMoraleEventForSoldier(pTeamSoldier, MORALE_RAN_AWAY);
-								// Double morale drop for aggressive people
-								if (gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE)
-									HandleMoraleEventForSoldier(pTeamSoldier, MORALE_RAN_AWAY);
-							}
-						}
-						else
-						{
-							switch ( gMercProfiles[ pTeamSoldier->ubProfile ].bAttitude )
-							{
-								case ATT_AGGRESSIVE:
-									// double the penalty - these guys REALLY hate running away
-									HandleMoraleEventForSoldier( pTeamSoldier, MORALE_RAN_AWAY );
-									HandleMoraleEventForSoldier( pTeamSoldier, MORALE_RAN_AWAY );
-									break;
-								case ATT_COWARD:
-									// no penalty - cowards are perfectly happy to avoid fights!
-									break;
-								default:
-									HandleMoraleEventForSoldier( pTeamSoldier, MORALE_RAN_AWAY );
-									break;
-							}
+							// SANDRO - no penalty for pacifists to run away
+							if (gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_PACIFIST)
+								HandleMoraleEventForSoldier(pTeamSoldier, MORALE_RAN_AWAY);
+							// Double morale drop for aggressive people
+							if (gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE)
+								HandleMoraleEventForSoldier(pTeamSoldier, MORALE_RAN_AWAY);
 						}
 					}
 					// SANDRO - Assertive people don't care about actions of others
-					else if ( !gGameOptions.fNewTraitSystem || gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_ASSERTIVE )
+					else if ( gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_ASSERTIVE )
 					{
 						// sevenfm: no MORALE_HEARD_BATTLE_LOST penalty
 						//HandleMoraleEventForSoldier(pTeamSoldier, MORALE_HEARD_BATTLE_LOST);
@@ -864,7 +811,7 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 			{
 				if ( pTeamSoldier->bActive )
 				{
-					if ( gGameOptions.fNewTraitSystem && bMoraleEvent != MORALE_DEIDRANNA_KILLED)
+					if ( bMoraleEvent != MORALE_DEIDRANNA_KILLED)
 					{
 						if ( !SOLDIER_IN_SECTOR( pTeamSoldier, sMapX, sMapY, bMapZ ) && ( gMoraleSettings.bValues[bMoraleEvent] > 0 ) && //( gbMoraleEvent[bMoraleEvent].bChange > 0 ) && 
 							gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
@@ -937,7 +884,7 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 							HandleMoraleEventForSoldier( pTeamSoldier, MORALE_SQUADMATE_DIED );
 
 							// SANDRO - Squadleaders death cost a lot of morale
-							if( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, SQUADLEADER_NT ))
+							if( HAS_SKILL_TRAIT( pSoldier, SQUADLEADER_NT ))
 							{
 								for ( UINT8 i = 0; i < (gSkillTraitValues.ubSLDeathMoralelossMultiplier * NUM_SKILL_TRAITS( pSoldier, SQUADLEADER_NT )); i++ )
 								{
@@ -950,7 +897,7 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 						HandleMoraleEventForSoldier( pTeamSoldier, MORALE_TEAMMATE_DIED );
 
 						// SANDRO - Squadleaders death cost a lot of morale
-						if( gGameOptions.fNewTraitSystem && (NUM_SKILL_TRAITS( pSoldier, SQUADLEADER_NT ) > 1))
+						if( (NUM_SKILL_TRAITS( pSoldier, SQUADLEADER_NT ) > 1))
 						{
 							for ( UINT8 i = 0; i < gSkillTraitValues.ubSLDeathMoralelossMultiplier; i++ )
 							{
@@ -1278,7 +1225,7 @@ void HourlyMoraleUpdate( void )
 				bTeamMoraleModChange = 0;
 			}
 			// SANDRO - morale is going down faster if not fighting for malicious characters
-			if ( gGameOptions.fNewTraitSystem && pProfile->bCharacterTrait == CHAR_TRAIT_MALICIOUS )
+			if ( pProfile->bCharacterTrait == CHAR_TRAIT_MALICIOUS )
 			{
 				bTeamMoraleModChange += gMoraleSettings.bModifiers[MORALE_MODIFIER_MALICIOUS_HOURLY_DECAY];//-= 1;
 			}

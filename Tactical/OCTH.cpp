@@ -284,7 +284,7 @@ void OCTHCalculator::InitContext()
 		m_fFlame = TRUE;
 
 	m_ubTracerCount = 7;
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, AUTO_WEAPONS_NT))
+	if (HAS_SKILL_TRAIT(m_pSoldier, AUTO_WEAPONS_NT))
 	{
 		m_ubTracerCount -= NUM_SKILL_TRAITS(m_pSoldier, AUTO_WEAPONS_NT);
 	}
@@ -494,27 +494,27 @@ UINT8 OCTHCalculator::CalcAltHoldingPenalty(UINT8 ubBasePenalty) const
 	UINT8 ubAltHoldingPenalty = ubBasePenalty;
 
 	// sevenfm: reduce penalty for hunter when using shotgun
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, RANGER_NT) &&
+	if (HAS_SKILL_TRAIT(m_pSoldier, RANGER_NT) &&
 		Weapon[m_pWeapon->usItem].ubWeaponType == GUN_SHOTGUN)
 	{
 		ubAltHoldingPenalty = ubAltHoldingPenalty * (4 - NUM_SKILL_TRAITS(m_pSoldier, RANGER_NT)) / 4;
 	}
 
 	// sevenfm: reduce penalty for gunslinger using pistol
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, GUNSLINGER_NT) &&
+	if (HAS_SKILL_TRAIT(m_pSoldier, GUNSLINGER_NT) &&
 		(Weapon[m_pWeapon->usItem].ubWeaponType == GUN_PISTOL || Weapon[m_pWeapon->usItem].ubWeaponType == GUN_M_PISTOL))
 	{
 		ubAltHoldingPenalty = ubAltHoldingPenalty * (4 - NUM_SKILL_TRAITS(m_pSoldier, GUNSLINGER_NT)) / 4;
 	}
 	// sevenfm: reduce penalty for bodybuilder when using pistol with one hand
-	else if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, BODYBUILDING_NT) &&
+	else if (HAS_SKILL_TRAIT(m_pSoldier, BODYBUILDING_NT) &&
 		(Weapon[m_pWeapon->usItem].ubWeaponType == GUN_PISTOL || Weapon[m_pWeapon->usItem].ubWeaponType == GUN_M_PISTOL))
 	{
 		ubAltHoldingPenalty = ubAltHoldingPenalty * 3 / 4;
 	}
 
 	// sevenfm: reduce penalty for technician using flamethrower
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, TECHNICIAN_NT) &&
+	if (HAS_SKILL_TRAIT(m_pSoldier, TECHNICIAN_NT) &&
 		m_fFlame)
 	{
 		ubAltHoldingPenalty = ubAltHoldingPenalty * (4 - NUM_SKILL_TRAITS(m_pSoldier, TECHNICIAN_NT)) / 4;
@@ -526,17 +526,14 @@ UINT8 OCTHCalculator::CalcAltHoldingPenalty(UINT8 ubBasePenalty) const
 void OCTHCalculator::CalcBaseMarksmanshipAndCTH()
 {
 	m_ubNumSkillTraits = 0;
-	if (gGameOptions.fNewTraitSystem)
-	{
-		if (Weapon[m_usInHand].ubWeaponType == GUN_PISTOL || Weapon[m_usInHand].ubWeaponType == GUN_M_PISTOL)
-			m_ubNumSkillTraits = NUM_SKILL_TRAITS(m_pSoldier, GUNSLINGER_NT);
-		else if (Weapon[m_usInHand].ubWeaponType == GUN_RIFLE || Weapon[m_usInHand].ubWeaponType == GUN_AS_RIFLE || Weapon[m_usInHand].ubWeaponType == GUN_SN_RIFLE)
-			m_ubNumSkillTraits = NUM_SKILL_TRAITS(m_pSoldier, SNIPER_NT);
-		else if (Weapon[m_usInHand].ubWeaponType == GUN_SHOTGUN)
-			m_ubNumSkillTraits = NUM_SKILL_TRAITS(m_pSoldier, RANGER_NT);
-		else if (Weapon[m_usInHand].ubWeaponType == GUN_SMG || Weapon[m_usInHand].ubWeaponType == GUN_LMG)
-			m_ubNumSkillTraits = NUM_SKILL_TRAITS(m_pSoldier, AUTO_WEAPONS_NT);
-	}
+	if (Weapon[m_usInHand].ubWeaponType == GUN_PISTOL || Weapon[m_usInHand].ubWeaponType == GUN_M_PISTOL)
+		m_ubNumSkillTraits = NUM_SKILL_TRAITS(m_pSoldier, GUNSLINGER_NT);
+	else if (Weapon[m_usInHand].ubWeaponType == GUN_RIFLE || Weapon[m_usInHand].ubWeaponType == GUN_AS_RIFLE || Weapon[m_usInHand].ubWeaponType == GUN_SN_RIFLE)
+		m_ubNumSkillTraits = NUM_SKILL_TRAITS(m_pSoldier, SNIPER_NT);
+	else if (Weapon[m_usInHand].ubWeaponType == GUN_SHOTGUN)
+		m_ubNumSkillTraits = NUM_SKILL_TRAITS(m_pSoldier, RANGER_NT);
+	else if (Weapon[m_usInHand].ubWeaponType == GUN_SMG || Weapon[m_usInHand].ubWeaponType == GUN_LMG)
+		m_ubNumSkillTraits = NUM_SKILL_TRAITS(m_pSoldier, AUTO_WEAPONS_NT);
 
 	INT32 iMarksmanship = 0;
 
@@ -561,8 +558,6 @@ void OCTHCalculator::CalcBaseMarksmanshipAndCTH()
 		// use the same calculation as for mechanical thrown weapons
 		iMarksmanship = (EffectiveDexterity(m_pSoldier, FALSE) + EffectiveMarksmanship(m_pSoldier) + EffectiveWisdom(m_pSoldier) + (10 * m_bExpLevel)) / 4;
 		// heavy weapons trait helps out
-		if (HAS_SKILL_TRAIT(m_pSoldier, HEAVY_WEAPS_OT) && !(gGameOptions.fNewTraitSystem))
-			iMarksmanship += gbSkillTraitBonus[HEAVY_WEAPS_OT] * NUM_SKILL_TRAITS(m_pSoldier, HEAVY_WEAPS_OT);
 	}
 	// using laser as separate sight
 	else if (m_fLaserSight || m_fAltFireMode)
@@ -717,8 +712,7 @@ void OCTHCalculator::CalcRangeAndFocusModifiers()
 	}
 
 	// Flugente: if we are a sniper and a spotter from our team spots the targeted location, we receive a powerful cth bonus
-	if (gGameOptions.fNewTraitSystem &&
-		Weapon[m_usInHand].ubWeaponType == GUN_SN_RIFLE &&
+	if (Weapon[m_usInHand].ubWeaponType == GUN_SN_RIFLE &&
 		HAS_SKILL_TRAIT(m_pSoldier, SNIPER_NT))
 	{
 		INT32 iBonus = (INT32)(GridNoSpotterCTHBonus(m_pSoldier, m_sGridNo, m_pSoldier->bTeam));
@@ -825,8 +819,7 @@ void OCTHCalculator::CalcBodyPartStanceAndHeightModifiers()
 	{
 		// penalty of 3% per tile
 		FLOAT head_penalty = gGameExternalOptions.uShotHeadPenalty;
-		if (gGameOptions.fNewTraitSystem &&
-			head_penalty > 0.0f &&
+		if (head_penalty > 0.0f &&
 			HAS_SKILL_TRAIT(m_pSoldier, SNIPER_NT) &&
 			(Weapon[m_usInHand].ubWeaponType == GUN_SN_RIFLE || Weapon[m_usInHand].ubWeaponType == GUN_RIFLE || Weapon[m_usInHand].ubWeaponType == GUN_AS_RIFLE))
 		{
@@ -1010,8 +1003,7 @@ void OCTHCalculator::CalcTargetMovementAndDodgeModifiers()
 				}
 
 				// SANDRO - fearless characters do not even take their head down no matter what
-				if (gGameOptions.fNewTraitSystem &&
-					m_pTarget->ubProfile != NO_PROFILE &&
+				if (m_pTarget->ubProfile != NO_PROFILE &&
 					gMercProfiles[m_pTarget->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
 				{
 					iPenalty -= (iPenalty * 3 / 4);
@@ -1261,19 +1253,8 @@ void OCTHCalculator::CalcTraitsStanceAndOneHandModifiers()
 		if (m_pSoldier->IsValidSecondHandShot())
 		{
 			// Dual shooting
-			if (gGameOptions.fNewTraitSystem)
-			{
-				// penalty to shoot from dual weapons
-				iPenalty = (INT32)(gSkillTraitValues.ubCtHPenaltyDualShot * (HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT) ? ((100 - gSkillTraitValues.ubAMPenaltyDoubleReduction) / 100) : 1));
-			}
-			else
-			{
-				if (!HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXT_OT))
-				{
-					// penalty to aim when firing two pistols
-					iPenalty = AIM_PENALTY_DUAL_PISTOLS;
-				}
-			}
+			// penalty to shoot from dual weapons
+			iPenalty = (INT32)(gSkillTraitValues.ubCtHPenaltyDualShot * (HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT) ? ((100 - gSkillTraitValues.ubAMPenaltyDoubleReduction) / 100) : 1));
 		}
 		else
 		{
@@ -1397,23 +1378,13 @@ void OCTHCalculator::CalcBurstAndAutofirePenalty()
 	}
 
 	// halve the penalty for people with the autofire trait
-	if (gGameOptions.fNewTraitSystem) // old/new traits - SANDRO
+	if (HAS_SKILL_TRAIT(m_pSoldier, AUTO_WEAPONS_NT))
 	{
-		if (HAS_SKILL_TRAIT(m_pSoldier, AUTO_WEAPONS_NT))
-		{
-			iPenalty = max(0, (iPenalty * (100 - gSkillTraitValues.ubAWAutoFirePenaltyReduction * NUM_SKILL_TRAITS(m_pSoldier, AUTO_WEAPONS_NT))) / 100);
-		}
-		else if (HAS_SKILL_TRAIT(m_pSoldier, BODYBUILDING_NT) && m_fHipFiringMode)
-		{
-			iPenalty = max(0, (iPenalty * (100 - gSkillTraitValues.ubAWAutoFirePenaltyReduction)) / 100);
-		}
+		iPenalty = max(0, (iPenalty * (100 - gSkillTraitValues.ubAWAutoFirePenaltyReduction * NUM_SKILL_TRAITS(m_pSoldier, AUTO_WEAPONS_NT))) / 100);
 	}
-	else
+	else if (HAS_SKILL_TRAIT(m_pSoldier, BODYBUILDING_NT) && m_fHipFiringMode)
 	{
-		if (HAS_SKILL_TRAIT(m_pSoldier, AUTO_WEAPS_OT))
-		{
-			iPenalty /= 2 * NUM_SKILL_TRAITS(m_pSoldier, AUTO_WEAPS_OT);
-		}
+		iPenalty = max(0, (iPenalty * (100 - gSkillTraitValues.ubAWAutoFirePenaltyReduction)) / 100);
 	}
 
 	// scale burst/auto penalty with distance
@@ -1473,23 +1444,13 @@ void OCTHCalculator::CalcAimBonus()
 	gsOCTHAimGearBonus = sGearAimBonus;
 
 	FLOAT dMaxBonus = 0.0f;
-	if (gGameOptions.fNewTraitSystem)
-	{
-		INT16 sMaxWeaponAim = (20 + 20 * m_sGunStatus / 100 + sAimBonus + sGearAimBonus + m_bAccuracy);
-		INT16 sMaxShooterAim = (40 + 40 * m_pSoldier->bBreath / 100) * (5 * EffectiveMarksmanship(m_pSoldier) + 20 * m_bExpLevel + EffectiveWisdom(m_pSoldier) + 100 * m_ubNumSkillTraits) / 1000;
+	INT16 sMaxWeaponAim = (20 + 20 * m_sGunStatus / 100 + sAimBonus + sGearAimBonus + m_bAccuracy);
+	INT16 sMaxShooterAim = (40 + 40 * m_pSoldier->bBreath / 100) * (5 * EffectiveMarksmanship(m_pSoldier) + 20 * m_bExpLevel + EffectiveWisdom(m_pSoldier) + 100 * m_ubNumSkillTraits) / 1000;
 
-		dMaxBonus = (sMaxWeaponAim + sMaxShooterAim) / 2.0f;
+	dMaxBonus = (sMaxWeaponAim + sMaxShooterAim) / 2.0f;
 
-		gsOCTHMaxWeaponAim = sMaxWeaponAim;
-		gsOCTHMaxShooterAim = sMaxShooterAim;
-	}
-	else
-	{
-		if (gGameExternalOptions.bAltAimEnabled)
-			dMaxBonus = (20 * ((FLOAT)EffectiveMarksmanship(m_pSoldier) / 100)) + ((FLOAT)EffectiveMarksmanship(m_pSoldier) / 20 * m_pSoldier->stats.bExpLevel) + (m_bAccuracy * 2) + (NUM_SKILL_TRAITS(m_pSoldier, PROF_SNIPER_OT) * 10);
-		else
-			dMaxBonus = 20 + ((FLOAT)EffectiveMarksmanship(m_pSoldier) / 20 * m_pSoldier->stats.bExpLevel) + (m_bAccuracy * 2) + (NUM_SKILL_TRAITS(m_pSoldier, PROF_SNIPER_OT) * 10);
-	}
+	gsOCTHMaxWeaponAim = sMaxWeaponAim;
+	gsOCTHMaxShooterAim = sMaxShooterAim;
 
 	// sevenfm: penalty when aiming from alternative weapon holding
 	if (m_fAltFireMode)

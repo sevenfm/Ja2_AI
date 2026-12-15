@@ -622,7 +622,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 				}
 				else if (fStealAttempt || fFailure)
 				{
-					if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && (gGameOptions.fNewTraitSystem))
+					if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 						DeductPoints(pSoldier, max(1, (INT16)(((FLOAT)APBPConstants[AP_STEAL_ITEM] * (FLOAT)(100 - gSkillTraitValues.ubMAReducedAPsToSteal * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f)), 200, AFTERACTION_INTERRUPT);
 					else
 						DeductPoints(pSoldier, APBPConstants[AP_STEAL_ITEM], 200, AFTERACTION_INTERRUPT);
@@ -636,7 +636,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 			}
 			else
 			{
-				if (HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) && ( gGameOptions.fNewTraitSystem ))
+				if (HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ))
 					DeductPoints( pSoldier, max( 1, (INT16)(((FLOAT)APBPConstants[AP_STEAL_ITEM] * (FLOAT)(100 - gSkillTraitValues.ubMAReducedAPsToSteal * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ))/ 100.0f) + 0.5f)), 0, AFTERACTION_INTERRUPT );
 				else
 					DeductPoints( pSoldier, APBPConstants[AP_STEAL_ITEM], 0, AFTERACTION_INTERRUPT );
@@ -805,7 +805,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 						
 						// Double EXP for focused attack
 						if ( (pSoldier->usAnimState == NINJA_SPINKICK || pSoldier->aiData.bAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedPunches : 6)) &&
-							((HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT)) && gGameOptions.fNewTraitSystem ))
+							((HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT)) ))
 						{
 							ubExpGain *= 2;
 						}
@@ -859,7 +859,7 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 						
 						// Double EXP for focused attack
 						if ( (pSoldier->usAnimState == NINJA_SPINKICK || pSoldier->aiData.bAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedPunches : 6)) &&
-							((HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT)) && gGameOptions.fNewTraitSystem ) )
+							((HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT)) ) )
 						{
 							ubExpGain *= 2;
 						}
@@ -957,7 +957,6 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 					!gGameOptions.fImprovedInterruptSystem &&
 					//pTargetSoldier->bActionPoints >= sMinAPCost &&
 					pTargetSoldier->bActionPoints > 0 &&
-					gGameOptions.fNewTraitSystem &&
 					(HAS_SKILL_TRAIT(pTargetSoldier, MARTIAL_ARTS_NT) || pTargetSoldier->IsBoxer()) &&
 					Chance(ubCounterattackChance) &&
 					pSoldier->IsMercBodyType() &&
@@ -1058,25 +1057,11 @@ INT32 HTHImpact( SOLDIERTYPE * pSoldier, SOLDIERTYPE * pTarget, INT32 iHitBy, BO
 		// NB martial artists don't get a bonus for using brass knuckles! - oh, they do in STOMP - SANDRO
 		if (pSoldier->usAttackingWeapon )
 		{
-			if ( gGameOptions.fNewTraitSystem )
-			{
-				iImpact += GetDamage(&pSoldier->inv[HANDPOS]);
+			iImpact += GetDamage(&pSoldier->inv[HANDPOS]);
 
-				if ( AM_A_ROBOT( pTarget ) )
-				{
-					iImpact /= 2;
-				}
-			}
-			else
+			if ( AM_A_ROBOT( pTarget ) )
 			{
-				if (!HAS_SKILL_TRAIT( pSoldier, MARTIALARTS_OT ))
-				{
-					iImpact += GetDamage(&pSoldier->inv[HANDPOS]);
-				}
-				if ( AM_A_ROBOT( pTarget ) )
-				{
-					iImpact /= 2;
-				}
+				iImpact /= 2;
 			}
 		}
 		else
@@ -1113,87 +1098,59 @@ INT32 HTHImpact( SOLDIERTYPE * pSoldier, SOLDIERTYPE * pTarget, INT32 iHitBy, BO
 
 	if (!fBladeAttack)
 	{
-		if ( gGameOptions.fNewTraitSystem )
+		if (!pSoldier->usAttackingWeapon || Item[pSoldier->inv[HANDPOS].usItem].brassknuckles)
 		{
-			if (!pSoldier->usAttackingWeapon || Item[pSoldier->inv[HANDPOS].usItem].brassknuckles)
+			if ( gGameExternalOptions.fEnhancedCloseCombatSystem )
 			{
-				if ( gGameExternalOptions.fEnhancedCloseCombatSystem )
+				// add bonus for martial arts
+				if ( HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) )
 				{
-					// add bonus for martial arts
+					iBonus += ( gSkillTraitValues.ubMABonusDamageHandToHand * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) );
+				}			
+				// add bonus for focused punch
+				//if (pSoldier->usAnimState == NINJA_SPINKICK || pSoldier->usAnimState == FOCUSED_PUNCH || pSoldier->usAnimState == FOCUSED_HTH_KICK )
+				if (!autoresolve && (pSoldier->usAnimState == NINJA_SPINKICK || pSoldier->usAnimState == FOCUSED_PUNCH || pSoldier->usAnimState == FOCUSED_HTH_KICK))
+				{
+					iBonus += 50;
+
+					// ...and martial arts
 					if ( HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) )
 					{
-						iBonus += ( gSkillTraitValues.ubMABonusDamageHandToHand * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) );
-					}			
-					// add bonus for focused punch
-					//if (pSoldier->usAnimState == NINJA_SPINKICK || pSoldier->usAnimState == FOCUSED_PUNCH || pSoldier->usAnimState == FOCUSED_HTH_KICK )
-					if (!autoresolve && (pSoldier->usAnimState == NINJA_SPINKICK || pSoldier->usAnimState == FOCUSED_PUNCH || pSoldier->usAnimState == FOCUSED_HTH_KICK))
-					{
-						iBonus += 50;
-
-						// ...and martial arts
-						if ( HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) )
-						{
-							//iImpact = (INT32)((iImpact * (100 + gSkillTraitValues.usMAAimedPunchDamageBonus * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) ) / 100) + 0.5); // +75% damage per trait
-							iBonus += ( gSkillTraitValues.usMAAimedPunchDamageBonus * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) );
-						}
-					}
-				}
-				else
-				{
-					// add bonuses for martial arts
-					if ( HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) )
-					{
-						iBonus += ( gSkillTraitValues.ubMABonusDamageHandToHand * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) );
-
-						// The Spinning kicks or aimed punch bonus - SANDRO
-						//if (pSoldier->usAnimState == NINJA_SPINKICK || (pSoldier->aiData.bAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedPunches : 6)))
-						if (!autoresolve &&	(pSoldier->usAnimState == NINJA_SPINKICK || (pSoldier->aiData.bAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedPunches : 6))))
-						{
-							//iImpact = (INT32)((iImpact * (100 + gSkillTraitValues.usMAAimedPunchDamageBonus * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) ) / 100) + 0.5); // +75% damage per trait
-							iBonus += ( (gSkillTraitValues.ubMABonusDamageHandToHand + 25 )* NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) );
-						}
+						//iImpact = (INT32)((iImpact * (100 + gSkillTraitValues.usMAAimedPunchDamageBonus * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) ) / 100) + 0.5); // +75% damage per trait
+						iBonus += ( gSkillTraitValues.usMAAimedPunchDamageBonus * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) );
 					}
 				}
 			}
 			else
 			{
-				// bonus damage of blunt weapons for melee character
-				if (HAS_SKILL_TRAIT( pSoldier, MELEE_NT ))
+				// add bonuses for martial arts
+				if ( HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) )
 				{
-					iBonus += gSkillTraitValues.ubMEDamageBonusBlunt;
+					iBonus += ( gSkillTraitValues.ubMABonusDamageHandToHand * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) );
 
-					// bonus for aimed attack
-					//if ( pSoldier->aiData.bAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedBladedAttackes : 6) )
-					if (!autoresolve && pSoldier->aiData.bAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedBladedAttackes : 6))
+					// The Spinning kicks or aimed punch bonus - SANDRO
+					//if (pSoldier->usAnimState == NINJA_SPINKICK || (pSoldier->aiData.bAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedPunches : 6)))
+					if (!autoresolve &&	(pSoldier->usAnimState == NINJA_SPINKICK || (pSoldier->aiData.bAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedPunches : 6))))
 					{
-							iBonus += gSkillTraitValues.usMEAimedMeleeAttackDamageBonus;  // incresed damage if focused melee attack
+						//iImpact = (INT32)((iImpact * (100 + gSkillTraitValues.usMAAimedPunchDamageBonus * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) ) / 100) + 0.5); // +75% damage per trait
+						iBonus += ( (gSkillTraitValues.ubMABonusDamageHandToHand + 25 )* NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) );
 					}
 				}
 			}
 		}
-		else // original code
+		else
 		{
-			//if ( gGameExternalOptions.fEnhancedCloseCombatSystem && (pSoldier->usAnimState == NINJA_SPINKICK || pSoldier->usAnimState == FOCUSED_PUNCH || pSoldier->usAnimState == FOCUSED_HTH_KICK ))
-			if (!autoresolve && gGameExternalOptions.fEnhancedCloseCombatSystem && (pSoldier->usAnimState == NINJA_SPINKICK || pSoldier->usAnimState == FOCUSED_PUNCH || pSoldier->usAnimState == FOCUSED_HTH_KICK))
+			// bonus damage of blunt weapons for melee character
+			if (HAS_SKILL_TRAIT( pSoldier, MELEE_NT ))
 			{
-				iBonus += 50;
-			}
-			// add bonuses for hand-to-hand and martial arts
-			if ( HAS_SKILL_TRAIT( pSoldier, MARTIALARTS_OT ) )
-			{
-				iBonus += gbSkillTraitBonus[MARTIALARTS_OT] * NUM_SKILL_TRAITS( pSoldier, MARTIALARTS_OT );
+				iBonus += gSkillTraitValues.ubMEDamageBonusBlunt;
 
-				//if (pSoldier->usAnimState == NINJA_SPINKICK)
-				if (!autoresolve && pSoldier->usAnimState == NINJA_SPINKICK)
+				// bonus for aimed attack
+				//if ( pSoldier->aiData.bAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedBladedAttackes : 6) )
+				if (!autoresolve && pSoldier->aiData.bAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedBladedAttackes : 6))
 				{
-					iBonus += 100;
+						iBonus += gSkillTraitValues.usMEAimedMeleeAttackDamageBonus;  // incresed damage if focused melee attack
 				}
-			}
-			if ( HAS_SKILL_TRAIT( pSoldier, HANDTOHAND_OT ) )
-			{
-				// SPECIAL  - give TRIPLE bonus for damage for hand-to-hand trait
-				// because the HTH bonus is half that of martial arts, and gets only 1x for to-hit bonus
-				iBonus += 3 * gbSkillTraitBonus[HANDTOHAND_OT] * NUM_SKILL_TRAITS( pSoldier, HANDTOHAND_OT );
 			}
 		}
 
@@ -1232,7 +1189,7 @@ INT32 HTHImpact( SOLDIERTYPE * pSoldier, SOLDIERTYPE * pTarget, INT32 iHitBy, BO
 		{
 			iBonus += gSkillTraitValues.ubMEDamageBonusBlades; // +30% damage
 		}
-		else if ( HAS_SKILL_TRAIT( pSoldier, MELEE_NT ) && ( gGameOptions.fNewTraitSystem ))
+		else if ( HAS_SKILL_TRAIT( pSoldier, MELEE_NT ))
 		{
 			iBonus += gSkillTraitValues.ubMEDamageBonusBlades; // +30% damage
 
@@ -1254,7 +1211,7 @@ INT32 HTHImpact( SOLDIERTYPE * pSoldier, SOLDIERTYPE * pTarget, INT32 iHitBy, BO
 	}
 
 	// bonus damage for aggressive characters
-	if (gGameOptions.fNewTraitSystem && pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE)
+	if (pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE)
 	{
 		iBonus += 10; // +10%
 	}
@@ -1403,13 +1360,6 @@ UINT32 CalcChanceHTH( SOLDIERTYPE * pAttacker,SOLDIERTYPE *pDefender, INT16 ubAi
 
 	iAttRating /= 6;  // convert from 6-600 to 1-100
 
-	// psycho bonus - only with old traits - SANDRO
-	// Flugente: drugs can temporarily cause a merc to go psycho
-	if ( !( gGameOptions.fNewTraitSystem ) && pAttacker->ubProfile != NO_PROFILE && (gMercProfiles[ pAttacker->ubProfile ].bDisability == PSYCHO || MercUnderTheInfluence(pAttacker, DRUG_TYPE_PSYCHO) ) )
-	{
-		iAttRating += AIM_BONUS_PSYCHO;
-	}
-
 	// modify chance to hit by morale
 	iAttRating += GetMoraleModifier( pAttacker );
 
@@ -1477,106 +1427,85 @@ UINT32 CalcChanceHTH( SOLDIERTYPE * pAttacker,SOLDIERTYPE *pDefender, INT16 ubAi
 	if (ubMode == HTH_MODE_STAB)
 	{
 		// add bonus for melee/knifing
-		if ( gGameOptions.fNewTraitSystem )
+		// sevenfm: only apply CTH penalty if soldier can have skill
+		if (pAttacker->CanHaveSkill())
 		{
-			// sevenfm: only apply CTH penalty if soldier can have skill
-			if (pAttacker->CanHaveSkill())
-			{
-				iAttRating += gSkillTraitValues.bCtHModifierKnifeAttack; // Make melee attacks a little more problematic for untrained mercs
-			}			
+			iAttRating += gSkillTraitValues.bCtHModifierKnifeAttack; // Make melee attacks a little more problematic for untrained mercs
+		}			
 
-			if (HAS_SKILL_TRAIT( pAttacker, MELEE_NT ))
-			{
-				iAttRating += gSkillTraitValues.ubMECtHBladesBonus;
-			}
-		}
-		else if (HAS_SKILL_TRAIT( pAttacker, KNIFING_OT ))
+		if (HAS_SKILL_TRAIT( pAttacker, MELEE_NT ))
 		{
-			iAttRating += gbSkillTraitBonus[KNIFING_OT] * NUM_SKILL_TRAITS( pAttacker, KNIFING_OT );
+			iAttRating += gSkillTraitValues.ubMECtHBladesBonus;
 		}
 	}
 	else
 	{
 		// add bonus for martial arts/melee
-		if ( gGameOptions.fNewTraitSystem )
+		// sevenfm: only apply CTH penalty if soldier can have skill
+		if (pAttacker->CanHaveSkill())
 		{
-			// sevenfm: only apply CTH penalty if soldier can have skill
-			if (pAttacker->CanHaveSkill())
+			iAttRating += gSkillTraitValues.bCtHModifierHtHAttack; // Make HtH attacks a little more problematic for untrained mercs
+		}			
+
+		// Flugente: if we are using a garotte, alter the attack rating on whether we are used in to this weapon, and whether our target can see us
+		if ( HasItemFlag(usInHand, GAROTTE) )
+		{
+			// using a garotte is pretty hard, we get a malus as default value
+			//INT32 garottemodifier = -30;
+			INT32 garottemodifier = 0;
+
+			UINT8 skilllevel = NUM_SKILL_TRAITS( pAttacker, COVERT_NT );
+			garottemodifier += skilllevel * gSkillTraitValues.sCOMeleeCTHBonus;
+
+			if ( pDefender->bCollapsed )
 			{
-				iAttRating += gSkillTraitValues.bCtHModifierHtHAttack; // Make HtH attacks a little more problematic for untrained mercs
-			}			
-
-			// Flugente: if we are using a garotte, alter the attack rating on whether we are used in to this weapon, and whether our target can see us
-			if ( HasItemFlag(usInHand, GAROTTE) )
+				garottemodifier += 80;
+			}
+			// if this guy can see us, get a big malus!
+			//else if ( SoldierTo3DLocationLineOfSightTest( pAttacker, pDefender->sGridNo, pDefender->pathing.bLevel, 3, TRUE, CALC_FROM_WANTED_DIR ) )
+			//else if ( SoldierToSoldierLineOfSightTest( pDefender, pAttacker, TRUE, CALC_FROM_WANTED_DIR ) )
+			else if ( pDefender->aiData.bOppList[pAttacker->ubID] == SEEN_CURRENTLY )
 			{
-				// using a garotte is pretty hard, we get a malus as default value
-				//INT32 garottemodifier = -30;
-				INT32 garottemodifier = 0;
-
-				UINT8 skilllevel = NUM_SKILL_TRAITS( pAttacker, COVERT_NT );
-				garottemodifier += skilllevel * gSkillTraitValues.sCOMeleeCTHBonus;
-
-				if ( pDefender->bCollapsed )
-				{
-					garottemodifier += 80;
-				}
-				// if this guy can see us, get a big malus!
-				//else if ( SoldierTo3DLocationLineOfSightTest( pAttacker, pDefender->sGridNo, pDefender->pathing.bLevel, 3, TRUE, CALC_FROM_WANTED_DIR ) )
-				//else if ( SoldierToSoldierLineOfSightTest( pDefender, pAttacker, TRUE, CALC_FROM_WANTED_DIR ) )
-				else if ( pDefender->aiData.bOppList[pAttacker->ubID] == SEEN_CURRENTLY )
-				{
-					garottemodifier -= 80;
-				}
-				else if ( pDefender->aiData.bOppList[pAttacker->ubID] == SEEN_THIS_TURN )
-				{
-					garottemodifier -= 40;
-				}
-				else if ( pDefender->aiData.bOppList[pAttacker->ubID] == HEARD_THIS_TURN )
-				{
-					garottemodifier -= 20;
-				}
-
-				// sevenfm: since attacker is always seen, use garotte only to quickly kill collapsed enemy
-				/*INT32 garottemodifier = 0;
-				if ( pDefender->bCollapsed || gbSeenOpponents[pDefender->ubID][pAttacker->ubID] < SEEN_BEFORE )
-				{
-					garottemodifier += NUM_SKILL_TRAITS( pAttacker, COVERT_NT ) * gSkillTraitValues.sCOMeleeCTHBonus;
-				}*/
-
-				iAttRating += garottemodifier;
+				garottemodifier -= 80;
+			}
+			else if ( pDefender->aiData.bOppList[pAttacker->ubID] == SEEN_THIS_TURN )
+			{
+				garottemodifier -= 40;
+			}
+			else if ( pDefender->aiData.bOppList[pAttacker->ubID] == HEARD_THIS_TURN )
+			{
+				garottemodifier -= 20;
 			}
 
-			// bare hands - bonus for Martial arts
-			if (!pAttacker->usAttackingWeapon && HAS_SKILL_TRAIT( pAttacker, MARTIAL_ARTS_NT ))
+			// sevenfm: since attacker is always seen, use garotte only to quickly kill collapsed enemy
+			/*INT32 garottemodifier = 0;
+			if ( pDefender->bCollapsed || gbSeenOpponents[pDefender->ubID][pAttacker->ubID] < SEEN_BEFORE )
 			{
-				iAttRating += gSkillTraitValues.ubMABonusCtHBareHands * NUM_SKILL_TRAITS( pAttacker, MARTIAL_ARTS_NT );
-			}
-			// brass knuckles - bonus for Martial Arts (but a little lesser)
-			else if (Item[pAttacker->inv[HANDPOS].usItem].brassknuckles && HAS_SKILL_TRAIT( pAttacker, MARTIAL_ARTS_NT ))
-			{
-				iAttRating += gSkillTraitValues.ubMABonusCtHBrassKnuckles * NUM_SKILL_TRAITS( pAttacker, MARTIAL_ARTS_NT );
-			}
-			// blunt melee weapons - bonus for Melee
-			else if (HAS_SKILL_TRAIT( pAttacker, MELEE_NT ))
-			{
-				iAttRating += gSkillTraitValues.ubMECtHBluntBonus;
-			}
+				garottemodifier += NUM_SKILL_TRAITS( pAttacker, COVERT_NT ) * gSkillTraitValues.sCOMeleeCTHBonus;
+			}*/
+
+			iAttRating += garottemodifier;
 		}
-		else // original code
+
+		// bare hands - bonus for Martial arts
+		if (!pAttacker->usAttackingWeapon && HAS_SKILL_TRAIT( pAttacker, MARTIAL_ARTS_NT ))
 		{
-			if (HAS_SKILL_TRAIT( pAttacker, MARTIALARTS_OT ))
-			{
-				iAttRating += gbSkillTraitBonus[MARTIALARTS_OT] * NUM_SKILL_TRAITS( pAttacker, MARTIALARTS_OT );
-			}
-			if ( HAS_SKILL_TRAIT( pAttacker, HANDTOHAND_OT ) )
-			{
-				iAttRating += gbSkillTraitBonus[HANDTOHAND_OT] * NUM_SKILL_TRAITS( pAttacker, HANDTOHAND_OT );
-			}
+			iAttRating += gSkillTraitValues.ubMABonusCtHBareHands * NUM_SKILL_TRAITS( pAttacker, MARTIAL_ARTS_NT );
+		}
+		// brass knuckles - bonus for Martial Arts (but a little lesser)
+		else if (Item[pAttacker->inv[HANDPOS].usItem].brassknuckles && HAS_SKILL_TRAIT( pAttacker, MARTIAL_ARTS_NT ))
+		{
+			iAttRating += gSkillTraitValues.ubMABonusCtHBrassKnuckles * NUM_SKILL_TRAITS( pAttacker, MARTIAL_ARTS_NT );
+		}
+		// blunt melee weapons - bonus for Melee
+		else if (HAS_SKILL_TRAIT( pAttacker, MELEE_NT ))
+		{
+			iAttRating += gSkillTraitValues.ubMECtHBluntBonus;
 		}
 	}
 	
 	// Added character traits influence
-	if ( gGameOptions.fNewTraitSystem && pAttacker->ubProfile != NO_PROFILE )
+	if ( pAttacker->ubProfile != NO_PROFILE )
 	{
 		// Sociable - better performance in groups
 		if ( gMercProfiles[ pAttacker->ubProfile ].bCharacterTrait == CHAR_TRAIT_SOCIABLE )
@@ -1721,135 +1650,77 @@ UINT32 CalcChanceHTH( SOLDIERTYPE * pAttacker,SOLDIERTYPE *pDefender, INT16 ubAi
 	// SANDRO - old/new traits
 	if (ubMode == HTH_MODE_STAB)
 	{
-		if ( gGameOptions.fNewTraitSystem )
+		// sevenfm: only apply CTH penalty if soldier can have skill
+		if (pDefender->CanHaveSkill())
 		{
-			// sevenfm: only apply CTH penalty if soldier can have skill
-			if (pDefender->CanHaveSkill())
-			{
-				iDefRating += gSkillTraitValues.bModifierDodgeKnifeChance; // Make HtH dodging a little more problematic for untrained mercs
-			}			
+			iDefRating += gSkillTraitValues.bModifierDodgeKnifeChance; // Make HtH dodging a little more problematic for untrained mercs
+		}			
 
-			// Give bonus to dodge melee blade to MA and/or Melee trait - SANDRO
-			// Note that it is no longer dependant on what you have in hands
-			if (HAS_SKILL_TRAIT( pDefender, MARTIAL_ARTS_NT ))
-			{
-				iDefRating += ( gSkillTraitValues.ubMAChanceToDodgeMelee * NUM_SKILL_TRAITS( pDefender, MARTIAL_ARTS_NT ) );
-			}
-			if (HAS_SKILL_TRAIT( pDefender, MELEE_NT ))
-			{
-				iDefRating += gSkillTraitValues.ubMEDodgeBladesBonus;
-
-				if (Item[pDefender->inv[HANDPOS].usItem].usItemClass == IC_BLADE)
-				{
-					// knife-to-knife combat, we are the best around at this
-					iDefRating += gSkillTraitValues.ubMECtDBladesOnTopWithBladeInHands;
-				}
-			}
+		// Give bonus to dodge melee blade to MA and/or Melee trait - SANDRO
+		// Note that it is no longer dependant on what you have in hands
+		if (HAS_SKILL_TRAIT( pDefender, MARTIAL_ARTS_NT ))
+		{
+			iDefRating += ( gSkillTraitValues.ubMAChanceToDodgeMelee * NUM_SKILL_TRAITS( pDefender, MARTIAL_ARTS_NT ) );
 		}
-		else
+		if (HAS_SKILL_TRAIT( pDefender, MELEE_NT ))
 		{
-			if ( HAS_SKILL_TRAIT( pDefender, KNIFING_OT ) )
+			iDefRating += gSkillTraitValues.ubMEDodgeBladesBonus;
+
+			if (Item[pDefender->inv[HANDPOS].usItem].usItemClass == IC_BLADE)
 			{
-				if (Item[pDefender->inv[HANDPOS].usItem].usItemClass == IC_BLADE)
-				{
-					// good with knives, got one, so we're good at parrying
-					iDefRating += gbSkillTraitBonus[KNIFING_OT] * NUM_SKILL_TRAITS( pDefender, KNIFING_OT );
-				}
-				else
-				{
-					// good with knives, don't have one, but we know a bit about dodging
-					iDefRating += ( gbSkillTraitBonus[KNIFING_OT] * NUM_SKILL_TRAITS( pDefender, KNIFING_OT ) ) / 3;
-				}
-			}
-			if (HAS_SKILL_TRAIT( pDefender, MARTIALARTS_OT ))
-			{
-				// bonus for dodging knives
-				iDefRating += ( gbSkillTraitBonus[MARTIALARTS_OT] * NUM_SKILL_TRAITS( pDefender, MARTIALARTS_OT ) )/ 2;
+				// knife-to-knife combat, we are the best around at this
+				iDefRating += gSkillTraitValues.ubMECtDBladesOnTopWithBladeInHands;
 			}
 		}
 	}
 	else
 	{	// punch/hand-to-hand/martial arts attack/steal
-		if ( gGameOptions.fNewTraitSystem )
+		// sevenfm: only apply CTH penalty if soldier can have skill
+		if (pDefender->CanHaveSkill())
 		{
-			// sevenfm: only apply CTH penalty if soldier can have skill
-			if (pDefender->CanHaveSkill())
-			{
-				iDefRating += gSkillTraitValues.bModifierDodgeHtHChance; // Make HtH dodging a little more problematic for untrained mercs
-			}			
+			iDefRating += gSkillTraitValues.bModifierDodgeHtHChance; // Make HtH dodging a little more problematic for untrained mercs
+		}			
 
-			if ( !pAttacker->usAttackingWeapon || Item[pAttacker->inv[HANDPOS].usItem].brassknuckles )
+		if ( !pAttacker->usAttackingWeapon || Item[pAttacker->inv[HANDPOS].usItem].brassknuckles )
+		{
+			if (HAS_SKILL_TRAIT( pDefender, MARTIAL_ARTS_NT ))
 			{
-				if (HAS_SKILL_TRAIT( pDefender, MARTIAL_ARTS_NT ))
+				// Bonus to dodge to MA trait - SANDRO
+				// Note that it no longer depends on whatever having in hands, because before 
+				// you would have unlogicaly lesser chance to dodge with a knife in hands than with a gun
+				iDefRating += gSkillTraitValues.ubMAChanceToDodgeHtH * NUM_SKILL_TRAITS( pDefender, MARTIAL_ARTS_NT ); // +35% per trait
+
+				if ( !pDefender->inv[HANDPOS].exists() )
 				{
-					// Bonus to dodge to MA trait - SANDRO
-					// Note that it no longer depends on whatever having in hands, because before 
-					// you would have unlogicaly lesser chance to dodge with a knife in hands than with a gun
-					iDefRating += gSkillTraitValues.ubMAChanceToDodgeHtH * NUM_SKILL_TRAITS( pDefender, MARTIAL_ARTS_NT ); // +35% per trait
-
-					if ( !pDefender->inv[HANDPOS].exists() )
-					{
-						iDefRating += ( gSkillTraitValues.ubMAOnTopCTDHtHBareHanded * NUM_SKILL_TRAITS( pDefender, MARTIAL_ARTS_NT ) );
-					}
-					else if ( Item[pDefender->inv[HANDPOS].usItem].brassknuckles )
-					{
-						iDefRating += ( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles * NUM_SKILL_TRAITS( pDefender, MARTIAL_ARTS_NT ) );
-					}
+					iDefRating += ( gSkillTraitValues.ubMAOnTopCTDHtHBareHanded * NUM_SKILL_TRAITS( pDefender, MARTIAL_ARTS_NT ) );
 				}
-			}
-			else
-			{
-				if (HAS_SKILL_TRAIT( pDefender, MARTIAL_ARTS_NT ))
+				else if ( Item[pDefender->inv[HANDPOS].usItem].brassknuckles )
 				{
-					iDefRating += gSkillTraitValues.ubMAChanceToDodgeMelee * NUM_SKILL_TRAITS( pDefender, MARTIAL_ARTS_NT ); // +35% per trait
-				}
-				if (HAS_SKILL_TRAIT( pDefender, MELEE_NT ))
-				{
-					iDefRating += gSkillTraitValues.ubMEDodgeBluntBonus;
-
-					if (Item[pDefender->inv[HANDPOS].usItem].usItemClass == IC_BLADE)
-					{
-						// bonus, when we have our knife in hands
-						iDefRating += gSkillTraitValues.ubMECtDBluntOnTopWithBladeInHands;
-					}
+					iDefRating += ( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles * NUM_SKILL_TRAITS( pDefender, MARTIAL_ARTS_NT ) );
 				}
 			}
 		}
 		else
 		{
-			// SANDRO - this is so idiotic, it actually means, that martial artists and HtH 
-			// soldiers do not get their dodging bonus if they have a knife in hands, but do
-			// have it if having anything else! I just had to change it, for it is a bug more
-			// than an intended feature
-			if (HAS_SKILL_TRAIT( pDefender, KNIFING_OT ) && Item[pDefender->inv[HANDPOS].usItem].usItemClass == IC_BLADE && ubMode != HTH_MODE_STEAL)
+			if (HAS_SKILL_TRAIT( pDefender, MARTIAL_ARTS_NT ))
 			{
-				// with our knife, we get some bonus at defending from HTH attacks
-				iDefRating += ( gbSkillTraitBonus[KNIFING_OT] * NUM_SKILL_TRAITS( pDefender, KNIFING_OT ) ) / 2;
+				iDefRating += gSkillTraitValues.ubMAChanceToDodgeMelee * NUM_SKILL_TRAITS( pDefender, MARTIAL_ARTS_NT ); // +35% per trait
+			}
+			if (HAS_SKILL_TRAIT( pDefender, MELEE_NT ))
+			{
+				iDefRating += gSkillTraitValues.ubMEDodgeBluntBonus;
 
-			}
-			if (HAS_SKILL_TRAIT( pDefender, MARTIALARTS_OT ))
-			{
-				// now the bonus depends on what we have in hands
-				if ( pDefender->inv[HANDPOS].exists() )
+				if (Item[pDefender->inv[HANDPOS].usItem].usItemClass == IC_BLADE)
 				{
-					// if we have something in hands, the chance is reduced
-					iDefRating += gbSkillTraitBonus[MARTIALARTS_OT] * NUM_SKILL_TRAITS( pDefender, MARTIALARTS_OT )*2/3;
+					// bonus, when we have our knife in hands
+					iDefRating += gSkillTraitValues.ubMECtDBluntOnTopWithBladeInHands;
 				}
-				else
-				{
-					// else we are unbeatable
-					iDefRating += gbSkillTraitBonus[MARTIALARTS_OT] * NUM_SKILL_TRAITS( pDefender, MARTIALARTS_OT );
-				}
-			}
-			if (HAS_SKILL_TRAIT( pDefender, HANDTOHAND_OT ))
-			{
-				iDefRating += gbSkillTraitBonus[HANDTOHAND_OT] * NUM_SKILL_TRAITS( pDefender, HANDTOHAND_OT );
 			}
 		}
 	}
 
 	// Added character traits influence
-	if ( gGameOptions.fNewTraitSystem && pDefender->ubProfile != NO_PROFILE )
+	if ( pDefender->ubProfile != NO_PROFILE )
 	{
 		// Sociable - better performance in groups
 		if ( gMercProfiles[ pDefender->ubProfile ].bCharacterTrait == CHAR_TRAIT_SOCIABLE )
@@ -1918,7 +1789,7 @@ UINT32 CalcChanceHTH( SOLDIERTYPE * pAttacker,SOLDIERTYPE *pDefender, INT16 ubAi
 		// SANDRO - Enhanced Close Combat System - chances to hit for punches aimed at body parts
 		if (gGameExternalOptions.fEnhancedCloseCombatSystem)
 		{
-			if( gGameOptions.fNewTraitSystem  && HAS_SKILL_TRAIT( pAttacker, MARTIAL_ARTS_NT ) && 
+			if( HAS_SKILL_TRAIT( pAttacker, MARTIAL_ARTS_NT ) && 
 				((pAttacker->usAnimState == NINJA_SPINKICK) || (pAttacker->aiData.bAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedPunches : 6))) )
 			{
 				// spinning kick or focused punch modifier

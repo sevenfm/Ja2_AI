@@ -1625,7 +1625,6 @@ INT8 CalcInterruptDuelPts(SOLDIERTYPE * pSoldier, UINT8 ubOpponentID, BOOLEAN fU
 {
 	INT32	iPoints;
 	INT32	iBonus;
-	INT8	bLightLevel;
 	UINT8	ubDistance = TACTICAL_RANGE/ 2;
 	SOLDIERTYPE *pOpponent = NULL;
 
@@ -1770,7 +1769,6 @@ INT8 CalcInterruptDuelPts(SOLDIERTYPE * pSoldier, UINT8 ubOpponentID, BOOLEAN fU
 	// sevenfm: bonus from item in hand only with inventory AP cost enabled
 	if (ubOpponentID != NOBODY &&
 		pSoldier->IsMercBodyType() && 
-		gGameOptions.fNewTraitSystem && 
 		gGameOptions.fInventoryCostsAP)
 	{
 		// sevenfm: raised weapon adds bonus in looking direction
@@ -1932,56 +1930,39 @@ INT8 CalcInterruptDuelPts(SOLDIERTYPE * pSoldier, UINT8 ubOpponentID, BOOLEAN fU
 		if (fLog) DebugMiscInfo(String("bandaged/bandaging %d", iBonus));
 	}
 
-	if (gGameOptions.fNewTraitSystem) // new/old traits check - SANDRO
+	if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT) && pSoldier->NightSkillActive(pSoldier->sGridNo, pSoldier->pathing.bLevel))
 	{
-		if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT) && pSoldier->NightSkillActive(pSoldier->sGridNo, pSoldier->pathing.bLevel))
-		{
-			iBonus = gSkillTraitValues.ubNOIterruptsBonusInDark;
-			iPoints += iBonus;
-			if (fLog) DebugMiscInfo(String("night ops %d", iBonus));
-		}
-
-		// Phlegmatics get a small penalty to interrupts
-		if (pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PHLEGMATIC)
-		{
-			iBonus = -1;
-			iPoints += iBonus;
-			if (fLog) DebugMiscInfo(String("phlegmatic %d", iBonus));
-		}
-
-		// Flugente: focus skill
-		if (ubOpponentID != NOBODY &&
-			pSoldier->IsFocusing())
-		{
-			if (pSoldier->CanUseSkill(SKILLS_FOCUS, FALSE, pSoldier->sFocusGridNo, pSoldier->bFocusLevel))
-			{
-				// sevenfm: increase bonus for focusing
-				if (PythSpacesAway(pSoldier->sFocusGridNo, MercPtrs[ubOpponentID]->sGridNo) <= 1 && MercPtrs[ubOpponentID]->pathing.bLevel == pSoldier->bFocusLevel)
-					iBonus = min(pSoldier->usSkillCounter[SOLDIER_COUNTER_FOCUS] * 2, 4);
-				else
-					iBonus = -1;
-
-				iPoints += iBonus;
-				if (fLog) DebugMiscInfo(String("focus %d", iBonus));
-			}
-			else
-			{
-				pSoldier->StopFocusing();
-			}
-		}
+		iBonus = gSkillTraitValues.ubNOIterruptsBonusInDark;
+		iPoints += iBonus;
+		if (fLog) DebugMiscInfo(String("night ops %d", iBonus));
 	}
-	else
+
+	// Phlegmatics get a small penalty to interrupts
+	if (pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PHLEGMATIC)
 	{
-		if (HAS_SKILL_TRAIT(pSoldier, NIGHTOPS_OT))
+		iBonus = -1;
+		iPoints += iBonus;
+		if (fLog) DebugMiscInfo(String("phlegmatic %d", iBonus));
+	}
+
+	// Flugente: focus skill
+	if (ubOpponentID != NOBODY &&
+		pSoldier->IsFocusing())
+	{
+		if (pSoldier->CanUseSkill(SKILLS_FOCUS, FALSE, pSoldier->sFocusGridNo, pSoldier->bFocusLevel))
 		{
-			bLightLevel = LightTrueLevel(pSoldier->sGridNo, pSoldier->pathing.bLevel);
-			if (bLightLevel > NORMAL_LIGHTLEVEL_DAY + 3)
-			{
-				// it's dark, give a bonus for interrupts
-				iBonus = NUM_SKILL_TRAITS(pSoldier, NIGHTOPS_OT);
-				iPoints += iBonus;
-				if (fLog) DebugMiscInfo(String("night ops %d", iBonus));
-			}
+			// sevenfm: increase bonus for focusing
+			if (PythSpacesAway(pSoldier->sFocusGridNo, MercPtrs[ubOpponentID]->sGridNo) <= 1 && MercPtrs[ubOpponentID]->pathing.bLevel == pSoldier->bFocusLevel)
+				iBonus = min(pSoldier->usSkillCounter[SOLDIER_COUNTER_FOCUS] * 2, 4);
+			else
+				iBonus = -1;
+
+			iPoints += iBonus;
+			if (fLog) DebugMiscInfo(String("focus %d", iBonus));
+		}
+		else
+		{
+			pSoldier->StopFocusing();
 		}
 	}
 

@@ -375,7 +375,7 @@ INT16 TerrainBreathPoints(SOLDIERTYPE * pSoldier, INT32 sGridNo, INT8 bDir, UINT
 	}
 
 	// SANDRO - STOMP traits - Athletics reduce breath points spent for moving
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
 	{
 		iPoints = max(1, (INT16)(((FLOAT)iPoints * (FLOAT)(100 - gSkillTraitValues.ubATBPsMovementReduction) / 100.0f) + 0.5f));
 	}
@@ -555,7 +555,7 @@ INT16 ActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, UINT16 us
 			sPoints += APBPConstants[AP_REVERSE_MODIFIER];				
 
 		// STOMP traits - Athletics trait decreases movement cost
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
 		{
 			sPoints = max(1, (INT16)(((FLOAT)sPoints * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
 		}
@@ -586,7 +586,7 @@ INT16 ActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, UINT16 us
 		if (pSoldier->bStealthMode)
 		{
 			// STOMP traits - Stealthy trait decreases stealth AP modifier
-			if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
+			if (HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
 			{
 				sPoints += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
 			}
@@ -978,43 +978,40 @@ void DeductPoints(SOLDIERTYPE *pSoldier, INT16 sAPCost, INT32 iBPCost, UINT8 ubI
 				iDistVisible = max(iDistVisible, CELL_X_SIZE);
 				ubPointsRegistered -= min(25, (25 * GetRangeInCellCoordsFromGridNoDiff(pOpponent->sGridNo, pSoldier->sGridNo) / iDistVisible));
 
-				if (gGameOptions.fNewTraitSystem)
+				// without Night Ops, we get small penalty for interrupting a target in dark
+				if (!(HAS_SKILL_TRAIT(pOpponent, NIGHT_OPS_NT)) && pOpponent->aiData.bOppList[pSoldier->ubID] == SEEN_CURRENTLY)
 				{
-					// without Night Ops, we get small penalty for interrupting a target in dark
-					if (!(HAS_SKILL_TRAIT(pOpponent, NIGHT_OPS_NT)) && pOpponent->aiData.bOppList[pSoldier->ubID] == SEEN_CURRENTLY)
+					INT8 bLightLevel = LightTrueLevel(pSoldier->sGridNo, pSoldier->pathing.bLevel);
+					if (bLightLevel > 6) // 7+ lightlevel is darkness
 					{
-						INT8 bLightLevel = LightTrueLevel(pSoldier->sGridNo, pSoldier->pathing.bLevel);
-						if (bLightLevel > 6) // 7+ lightlevel is darkness
-						{
-							ubPointsRegistered -= bLightLevel;	// -7 to -12%
-						}
+						ubPointsRegistered -= bLightLevel;	// -7 to -12%
 					}
+				}
 
-					// Martial Arts trait reduces the points registered when moving
-					if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && (ubInterruptType == SP_MOVEMENT_INTERRUPT || ubInterruptType == MOVEMENT_INTERRUPT) &&
-						Item[pSoldier->inv[HANDPOS].usItem].usItemClass & (IC_PUNCH | IC_BLADE | IC_NONE)) // only get this if we have no weapon or blade in hands
+				// Martial Arts trait reduces the points registered when moving
+				if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && (ubInterruptType == SP_MOVEMENT_INTERRUPT || ubInterruptType == MOVEMENT_INTERRUPT) &&
+					Item[pSoldier->inv[HANDPOS].usItem].usItemClass & (IC_PUNCH | IC_BLADE | IC_NONE)) // only get this if we have no weapon or blade in hands
+				{
+					// check how far we are, we only get this bonus at certain range
+					INT16 sTileDistance = PythSpacesAway(pSoldier->sGridNo, pOpponent->sGridNo);
+					if ((sTileDistance <= 9) && (pOpponent->bTargetLevel == pSoldier->bTargetLevel)) // we must be on the same ground level as well
 					{
-						// check how far we are, we only get this bonus at certain range
-						INT16 sTileDistance = PythSpacesAway(pSoldier->sGridNo, pOpponent->sGridNo);
-						if ((sTileDistance <= 9) && (pOpponent->bTargetLevel == pSoldier->bTargetLevel)) // we must be on the same ground level as well
-						{
-							UINT8 ubBonus = gSkillTraitValues.ubMAReducedAPsRegisteredWhenMoving * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT);
-							if (sTileDistance > 6) // make it gradually effective based on distance 
-								ubBonus = ubBonus * (10 - sTileDistance) / 4; // at 9th tile it is only 25% of the trait bonus, from 7th tile it is 100%
+						UINT8 ubBonus = gSkillTraitValues.ubMAReducedAPsRegisteredWhenMoving * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT);
+						if (sTileDistance > 6) // make it gradually effective based on distance 
+							ubBonus = ubBonus * (10 - sTileDistance) / 4; // at 9th tile it is only 25% of the trait bonus, from 7th tile it is 100%
 
-							// check direction, we get full bonus if running towards the victim, but others around watching the scene have somehow better chance to interfere
-							if (pSoldier->ubDirection != GetDirection(pSoldier->sGridNo, pOpponent->sGridNo))
-							{
-								ubBonus = ubBonus * 2 / 3; // two thirds only sound reasonable
-							}
-							ubPointsRegistered -= ubBonus;
+						// check direction, we get full bonus if running towards the victim, but others around watching the scene have somehow better chance to interfere
+						if (pSoldier->ubDirection != GetDirection(pSoldier->sGridNo, pOpponent->sGridNo))
+						{
+							ubBonus = ubBonus * 2 / 3; // two thirds only sound reasonable
 						}
+						ubPointsRegistered -= ubBonus;
 					}
-					// Stealhty trait reduced the points registered on all actions
-					if (HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
-					{
-						ubPointsRegistered -= gSkillTraitValues.ubSTReducedAPsRegistered;
-					}
+				}
+				// Stealhty trait reduced the points registered on all actions
+				if (HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
+				{
+					ubPointsRegistered -= gSkillTraitValues.ubSTReducedAPsRegistered;
 				}
 
 				// ALRIGHT! Get final value
@@ -1082,7 +1079,7 @@ INT32 AdjustBreathPts(SOLDIERTYPE * pSoldier, INT32 iBPCost)
 		sBreathFactor += 100;
 	}
 	// SANDRO - Less breath consumption for Primitive chars
-	if (gGameOptions.fNewTraitSystem && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PRIMITIVE)
+	if (gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PRIMITIVE)
 	{
 		sBreathFactor -= 15; // -15% breath consumption
 	}
@@ -1424,7 +1421,7 @@ INT16 GetBreathPerAP(SOLDIERTYPE *pSoldier, UINT16 usAnimState)
 		if (sBreathPerAP < 0 && (pSoldier->pathing.bLevel || !FindStructure(pSoldier->sGridNo, STRUCTURE_ROOF)) && pSoldier->bBreath > 1)
 		{
 			// Added a feature to reduce rain effect on regaining breath with Ranger trait - SANDRO
-			if (HAS_SKILL_TRAIT(pSoldier, RANGER_NT) && (gGameOptions.fNewTraitSystem))
+			if (HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
 			{
 				INT16 sBreathGainPenalty = 0;
 				sBreathGainPenalty = (INT16)((gGameExternalOptions.ubBreathGainReductionPerRainIntensity * (100 - gSkillTraitValues.ubRAWeatherPenaltiesReduction * NUM_SKILL_TRAITS(pSoldier, RANGER_NT))) / 100);
@@ -2210,7 +2207,7 @@ INT16 MinAPsToShootOrStab(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 bAimTime, 
 		}
 
 		// SANDRO - STOMP traits - reduced APs needed to fire underbarrel grenade launchers for Heavy Weapons trait
-		if (HAS_SKILL_TRAIT(pSoldier, HEAVY_WEAPONS_NT) && gGameOptions.fNewTraitSystem)
+		if (HAS_SKILL_TRAIT(pSoldier, HEAVY_WEAPONS_NT))
 		{
 			bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubHWGrenadeLaunchersAPsReduction * NUM_SKILL_TRAITS(pSoldier, HEAVY_WEAPONS_NT)) / 100.0f) + 0.5f);
 		}
@@ -2218,7 +2215,7 @@ INT16 MinAPsToShootOrStab(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 bAimTime, 
 	else if (pSoldier->IsValidSecondHandShot())
 	{
 		// SANDRO - gunslinger check for firing speed
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, GUNSLINGER_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, GUNSLINGER_NT))
 		{
 			INT16 bcst1 = BaseAPsToShootOrStab(bFullAPs, bAimSkill, &(pSoldier->inv[HANDPOS]), pSoldier);
 			INT16 bcst2 = BaseAPsToShootOrStab(bFullAPs, bAimSkill, &(pSoldier->inv[SECONDHANDPOS]), pSoldier);
@@ -2235,7 +2232,7 @@ INT16 MinAPsToShootOrStab(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 bAimTime, 
 			INT16 sAP1 = BaseAPsToShootOrStab(bFullAPs, bAimSkill, &(pSoldier->inv[HANDPOS]), pSoldier);
 			INT16 sAP2 = BaseAPsToShootOrStab(bFullAPs, bAimSkill, &(pSoldier->inv[SECONDHANDPOS]), pSoldier);
 
-			if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, BODYBUILDING_NT))
+			if (HAS_SKILL_TRAIT(pSoldier, BODYBUILDING_NT))
 			{
 				INT16 sGlockAP = BaseAPsToShootOrStab(bFullAPs, bAimSkill, &Glock17, pSoldier);
 
@@ -2290,59 +2287,56 @@ INT16 MinAPsToShootOrStab(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 bAimTime, 
 		/////////////////////////////////////////////////////////////////////////////////////
 		// SANDRO - STOMP traits
 		////////////////////////////////////////////////////
-		if (gGameOptions.fNewTraitSystem)
+		// Decreased APs needed for LMG - Auto Weapons
+		if (Weapon[usUBItem].ubWeaponType == GUN_LMG && (pSoldier->bDoBurst || pSoldier->bDoAutofire) && (HAS_SKILL_TRAIT(pSoldier, AUTO_WEAPONS_NT)))
 		{
-			// Decreased APs needed for LMG - Auto Weapons
-			if (Weapon[usUBItem].ubWeaponType == GUN_LMG && (pSoldier->bDoBurst || pSoldier->bDoAutofire) && (HAS_SKILL_TRAIT(pSoldier, AUTO_WEAPONS_NT)))
-			{
-				bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubAWFiringSpeedBonusLMGs) / 100.0f) + 0.5f);
-			}
-			// Decreased APs needed for throwing knives - Throwing
-			else if (Item[usUBItem].usItemClass == IC_THROWING_KNIFE && (HAS_SKILL_TRAIT(pSoldier, THROWING_NT)))
-			{
-				bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubTHBladesAPsReduction) / 100.0f) + 0.5f);
-			}
-			// Decreased APs needed for launchers - Heavy Weapons
-			else if ((Item[usUBItem].usItemClass == IC_LAUNCHER || Item[usUBItem].grenadelauncher) && !(Item[usUBItem].rocketlauncher) && !(Item[usUBItem].mortar) && (HAS_SKILL_TRAIT(pSoldier, HEAVY_WEAPONS_NT)))
-			{
-				bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubHWGrenadeLaunchersAPsReduction * NUM_SKILL_TRAITS(pSoldier, HEAVY_WEAPONS_NT)) / 100.0f) + 0.5f);
-			}
-			// Decreased APs needed for launchers - Heavy Weapons
-			else if ((Item[usUBItem].rocketlauncher || Item[usUBItem].singleshotrocketlauncher) && !(Item[usUBItem].mortar) && (HAS_SKILL_TRAIT(pSoldier, HEAVY_WEAPONS_NT)))
-			{
-				bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubHWRocketLaunchersAPsReduction * NUM_SKILL_TRAITS(pSoldier, HEAVY_WEAPONS_NT)) / 100.0f) + 0.5f);
-			}
-			// Decreased APs needed for mortar - Heavy Weapons
-			else if (Item[usUBItem].mortar)
-			{
-				bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubHWMortarAPsReduction * NUM_SKILL_TRAITS(pSoldier, HEAVY_WEAPONS_NT) + pSoldier->GetBackgroundValue(BG_ARTILLERY)) / 100.0f) + 0.5f);
-			}
-			// Decreased APs needed for pistols and machine pistols - Gunslinger
-			else if ((Weapon[usUBItem].ubWeaponType == GUN_PISTOL || Weapon[usUBItem].ubWeaponType == GUN_M_PISTOL) && HAS_SKILL_TRAIT(pSoldier, GUNSLINGER_NT))
-			{
-				bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubGSFiringSpeedBonusPistols * NUM_SKILL_TRAITS(pSoldier, GUNSLINGER_NT)) / 100.0f) + 0.5f);
-			}
-			// sevenfm: decreased AP for heavy pistols for bodybuilder
-			else if ((Weapon[usUBItem].ubWeaponType == GUN_PISTOL || Weapon[usUBItem].ubWeaponType == GUN_M_PISTOL) && 
-				HAS_SKILL_TRAIT(pSoldier, BODYBUILDING_NT))
-			{
-				UINT16 usItem = usUBItem;
-				UINT16 usItemWeight = Item[usItem].ubWeight;
-				UINT16 usGlockWeight = Item[GLOCK_17].ubWeight;
+			bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubAWFiringSpeedBonusLMGs) / 100.0f) + 0.5f);
+		}
+		// Decreased APs needed for throwing knives - Throwing
+		else if (Item[usUBItem].usItemClass == IC_THROWING_KNIFE && (HAS_SKILL_TRAIT(pSoldier, THROWING_NT)))
+		{
+			bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubTHBladesAPsReduction) / 100.0f) + 0.5f);
+		}
+		// Decreased APs needed for launchers - Heavy Weapons
+		else if ((Item[usUBItem].usItemClass == IC_LAUNCHER || Item[usUBItem].grenadelauncher) && !(Item[usUBItem].rocketlauncher) && !(Item[usUBItem].mortar) && (HAS_SKILL_TRAIT(pSoldier, HEAVY_WEAPONS_NT)))
+		{
+			bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubHWGrenadeLaunchersAPsReduction * NUM_SKILL_TRAITS(pSoldier, HEAVY_WEAPONS_NT)) / 100.0f) + 0.5f);
+		}
+		// Decreased APs needed for launchers - Heavy Weapons
+		else if ((Item[usUBItem].rocketlauncher || Item[usUBItem].singleshotrocketlauncher) && !(Item[usUBItem].mortar) && (HAS_SKILL_TRAIT(pSoldier, HEAVY_WEAPONS_NT)))
+		{
+			bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubHWRocketLaunchersAPsReduction * NUM_SKILL_TRAITS(pSoldier, HEAVY_WEAPONS_NT)) / 100.0f) + 0.5f);
+		}
+		// Decreased APs needed for mortar - Heavy Weapons
+		else if (Item[usUBItem].mortar)
+		{
+			bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubHWMortarAPsReduction * NUM_SKILL_TRAITS(pSoldier, HEAVY_WEAPONS_NT) + pSoldier->GetBackgroundValue(BG_ARTILLERY)) / 100.0f) + 0.5f);
+		}
+		// Decreased APs needed for pistols and machine pistols - Gunslinger
+		else if ((Weapon[usUBItem].ubWeaponType == GUN_PISTOL || Weapon[usUBItem].ubWeaponType == GUN_M_PISTOL) && HAS_SKILL_TRAIT(pSoldier, GUNSLINGER_NT))
+		{
+			bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubGSFiringSpeedBonusPistols * NUM_SKILL_TRAITS(pSoldier, GUNSLINGER_NT)) / 100.0f) + 0.5f);
+		}
+		// sevenfm: decreased AP for heavy pistols for bodybuilder
+		else if ((Weapon[usUBItem].ubWeaponType == GUN_PISTOL || Weapon[usUBItem].ubWeaponType == GUN_M_PISTOL) && 
+			HAS_SKILL_TRAIT(pSoldier, BODYBUILDING_NT))
+		{
+			UINT16 usItem = usUBItem;
+			UINT16 usItemWeight = Item[usItem].ubWeight;
+			UINT16 usGlockWeight = Item[GLOCK_17].ubWeight;
 
-				if (bAPCost > sGlockAP &&
-					usItemWeight > usGlockWeight)
-				{
-					//bAPCost = sGlockAP + (bAPCost - sGlockAP) * (usGlockWeight * usGlockWeight) / (usItemWeight * usItemWeight);
-					//bAPCost = sGlockAP + (bAPCost - sGlockAP) / 2;
-					bAPCost = sGlockAP + (bAPCost - sGlockAP) * usGlockWeight / min(2 * usGlockWeight, usItemWeight);
-				}
-			}
-			// Decrease APs needed for Shotguns - Ranger
-			else if (Weapon[usUBItem].ubWeaponType == GUN_SHOTGUN && HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
+			if (bAPCost > sGlockAP &&
+				usItemWeight > usGlockWeight)
 			{
-				bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubRAFiringSpeedBonusShotguns * NUM_SKILL_TRAITS(pSoldier, RANGER_NT)) / 100.0f) + 0.5f);
+				//bAPCost = sGlockAP + (bAPCost - sGlockAP) * (usGlockWeight * usGlockWeight) / (usItemWeight * usItemWeight);
+				//bAPCost = sGlockAP + (bAPCost - sGlockAP) / 2;
+				bAPCost = sGlockAP + (bAPCost - sGlockAP) * usGlockWeight / min(2 * usGlockWeight, usItemWeight);
 			}
+		}
+		// Decrease APs needed for Shotguns - Ranger
+		else if (Weapon[usUBItem].ubWeaponType == GUN_SHOTGUN && HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
+		{
+			bAPCost = (INT16)(((FLOAT)bAPCost * (FLOAT)(100 - gSkillTraitValues.ubRAFiringSpeedBonusShotguns * NUM_SKILL_TRAITS(pSoldier, RANGER_NT)) / 100.0f) + 0.5f);
 		}
 		/////////////////////////////////////////////////////////////////////////////////////
 	}
@@ -2482,7 +2476,7 @@ INT16 MinAPsToPunch(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 // SANDRO - added function
 INT16 ApsToPunch(SOLDIERTYPE *pSoldier)
 {
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 	{
 		return (max(1, (INT16)(((FLOAT)APBPConstants[AP_PUNCH] * (FLOAT)(100 - gSkillTraitValues.ubMAPunchAPsReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f)));
 	}
@@ -2883,25 +2877,20 @@ INT16 GetAPsToReloadGunWithAmmo(SOLDIERTYPE *pSoldier, OBJECTTYPE * pGun, OBJECT
 	{
 		// normal situation
 		// SANDRO - added a feature here to reduce APs needed to reload if having GUNSLINGER skill
-		if (gGameOptions.fNewTraitSystem)
-		{
-			// if pistol or revolver
-			if (HAS_SKILL_TRAIT(pSoldier, GUNSLINGER_NT) && (Weapon[pGun->usItem].ubWeaponType == GUN_PISTOL || Weapon[pGun->usItem].ubWeaponType == GUN_M_PISTOL))
-				return(INT16)(((FLOAT)GetAPsToReload(pGun) * (FLOAT)max(0, (100 - gSkillTraitValues.ubGSRealoadSpeedHandgunsBonus * NUM_SKILL_TRAITS(pSoldier, GUNSLINGER_NT) - (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT) ? gSkillTraitValues.ubAMReloadSpeedMagazines : 0))) / 100.0f) + 0.5f);
-			// other weapons for ambidextrous
-			else if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
-				return(INT16)(((FLOAT)GetAPsToReload(pGun) * (FLOAT)max(0, (100 - gSkillTraitValues.ubAMReloadSpeedMagazines)) / 100.0f) + 0.5f);
-			// normal case
-			else
-				return GetAPsToReload(pGun);
-		}
+		// if pistol or revolver
+		if (HAS_SKILL_TRAIT(pSoldier, GUNSLINGER_NT) && (Weapon[pGun->usItem].ubWeaponType == GUN_PISTOL || Weapon[pGun->usItem].ubWeaponType == GUN_M_PISTOL))
+			return(INT16)(((FLOAT)GetAPsToReload(pGun) * (FLOAT)max(0, (100 - gSkillTraitValues.ubGSRealoadSpeedHandgunsBonus * NUM_SKILL_TRAITS(pSoldier, GUNSLINGER_NT) - (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT) ? gSkillTraitValues.ubAMReloadSpeedMagazines : 0))) / 100.0f) + 0.5f);
+		// other weapons for ambidextrous
+		else if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+			return(INT16)(((FLOAT)GetAPsToReload(pGun) * (FLOAT)max(0, (100 - gSkillTraitValues.ubAMReloadSpeedMagazines)) / 100.0f) + 0.5f);
+		// normal case
 		else
 			return GetAPsToReload(pGun);
 	}
 	else if (Weapon[pGun->usItem].swapClips == 1)
 	{
 		// wrong size ammo item
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT)) // SANDRO - added Ambidextrous check
+		if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT)) // SANDRO - added Ambidextrous check
 			return (INT16)(((((FLOAT)GetAPsToReload(pGun) * (FLOAT)APBPConstants[AP_WRONG_MAG]) / 10.0f)*(FLOAT)(100 - gSkillTraitValues.ubAMReloadSpeedLoose) / 100.0f) + 0.5f);
 		else
 			return (INT16)((GetAPsToReload(pGun) * APBPConstants[AP_WRONG_MAG]) / 10);
@@ -2915,7 +2904,7 @@ INT16 GetAPsToReloadGunWithAmmo(SOLDIERTYPE *pSoldier, OBJECTTYPE * pGun, OBJECT
 		{
 			reload = GetAPsToReload(pGun);
 			// SANDRO - added Ambidextrous check
-			if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+			if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 			{
 				reload = (INT16)(reload * (100 - gSkillTraitValues.ubAMReloadSpeedMagazines) / 100);
 			}
@@ -2925,7 +2914,7 @@ INT16 GetAPsToReloadGunWithAmmo(SOLDIERTYPE *pSoldier, OBJECTTYPE * pGun, OBJECT
 			for (int i = 1; i <= rounds; i++)
 			{
 				// SANDRO - added Ambidextrous check
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+				if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 				{
 					if (EnoughPoints(pSoldier, (reload + (i * (INT16)(((FLOAT)APBPConstants[AP_RELOAD_LOOSE] * (FLOAT)(100 - gSkillTraitValues.ubAMReloadSpeedLoose) / 100.0f) + 0.5f))), 0, FALSE) == FALSE)
 					{
@@ -2947,7 +2936,7 @@ INT16 GetAPsToReloadGunWithAmmo(SOLDIERTYPE *pSoldier, OBJECTTYPE * pGun, OBJECT
 			rounds = 1;
 
 		// SANDRO - added Ambidextrous check
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 			return (reload + ((INT16)(rounds * ((FLOAT)APBPConstants[AP_RELOAD_LOOSE] * (FLOAT)(100 - gSkillTraitValues.ubAMReloadSpeedLoose) / 100.0f) + 0.5f)));
 		else
 			return (reload + (rounds * APBPConstants[AP_RELOAD_LOOSE]));
@@ -2980,21 +2969,14 @@ INT16 GetAPsToAutoReload(SOLDIERTYPE * pSoldier)
 
 		////////////////////////////////////////////////////////////////////////////////////////////////////////
 		// STOMP traits - SANDRO
-		if (gGameOptions.fNewTraitSystem)
-		{
-			// Sniper trait makes chambering a round faster
-			if ((Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE) && HAS_SKILL_TRAIT(pSoldier, SNIPER_NT))
-				return ((INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS(pSoldier, SNIPER_NT))) / 100.0f) + 0.5f));
-			// Ranger trait makes pumping shotguns faster
-			else if ((Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN) && HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
-				return ((INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS(pSoldier, RANGER_NT))) / 100.0f) + 0.5f));
-			else
-				return (sModifiedReloadAP);
-		}
+		// Sniper trait makes chambering a round faster
+		if ((Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE) && HAS_SKILL_TRAIT(pSoldier, SNIPER_NT))
+			return ((INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS(pSoldier, SNIPER_NT))) / 100.0f) + 0.5f));
+		// Ranger trait makes pumping shotguns faster
+		else if ((Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN) && HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
+			return ((INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS(pSoldier, RANGER_NT))) / 100.0f) + 0.5f));
 		else
-		{
 			return (sModifiedReloadAP);
-		}
 		////////////////////////////////////////////////////////////////////////////////////////////////////////
 	}
 	//</SB>
@@ -3185,14 +3167,14 @@ INT16 GetAPsToLook(SOLDIERTYPE *pSoldier)
 	{
 		// Now change to appropriate animation
 	case ANIM_STAND:
-		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && gGameOptions.fNewTraitSystem)
+		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 			return(max(1, (INT16)(((FLOAT)APBPConstants[AP_LOOK_STANDING] * (FLOAT)(100 - gSkillTraitValues.ubMAApsTurnAroundReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f)));
 		else
 			return(APBPConstants[AP_LOOK_STANDING]);
 		break;
 
 	case ANIM_CROUCH:
-		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && gGameOptions.fNewTraitSystem)
+		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 			return(max(1, (INT16)(((FLOAT)APBPConstants[AP_LOOK_CROUCHED] * (FLOAT)(100 - gSkillTraitValues.ubMAApsTurnAroundReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f)));
 		else
 			return(APBPConstants[AP_LOOK_CROUCHED]);
@@ -3202,7 +3184,7 @@ INT16 GetAPsToLook(SOLDIERTYPE *pSoldier)
 		// APBPConstants[AP_PRONE] is the AP cost to go to or from the prone stance.	To turn while prone, your merc has to get up to
 		// crouched, turn, and then go back down.	Hence you go up (APBPConstants[AP_PRONE]), turn (APBPConstants[AP_LOOK_PRONE]) and down (APBPConstants[AP_PRONE]).
 		//dnl ch70 160913 because of backpack cost for going up is 2
-		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && gGameOptions.fNewTraitSystem)
+		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 			return(max(1, (INT16)(((FLOAT)APBPConstants[AP_LOOK_PRONE] * (FLOAT)(100 - gSkillTraitValues.ubMAApsTurnAroundReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f)) + GetAPsProne(pSoldier, TRUE) + GetAPsProne(pSoldier, TRUE * 2));
 		else
 			return(APBPConstants[AP_LOOK_PRONE] + GetAPsProne(pSoldier, TRUE) + GetAPsProne(pSoldier, TRUE * 2));
@@ -3300,7 +3282,7 @@ INT16 GetAPsToReadyWeapon(SOLDIERTYPE *pSoldier, UINT16 usAnimState)
 		//Madd: return the greater of the two weapons + 1:
 		INT16 rt1 = 0, rt2 = 0;
 		// SANDRO - STOMP traits - decrease APs to ready pistols and revolvers if having Gunslinger trait
-		if (HAS_SKILL_TRAIT(pSoldier, GUNSLINGER_NT) && (gGameOptions.fNewTraitSystem))
+		if (HAS_SKILL_TRAIT(pSoldier, GUNSLINGER_NT))
 		{
 			if (Weapon[usItem].ubWeaponType == GUN_PISTOL || Weapon[usItem].ubWeaponType == GUN_M_PISTOL)
 				rt1 = (INT16)(Weapon[usItem].ubReadyTime * max(0, (100 - GetPercentReadyTimeAPReduction(pSoldier, &pSoldier->inv[HANDPOS]) - gSkillTraitValues.ubGSPercentReadyPistolsReduction * NUM_SKILL_TRAITS(pSoldier, GUNSLINGER_NT))) / 100);
@@ -3377,21 +3359,18 @@ INT16 GetAPsToReadyWeapon(SOLDIERTYPE *pSoldier, UINT16 usAnimState)
 				// STOMP traits
 				// Decrease APs to ready LMG if having Auto Weapon trait
 				if (Weapon[usItem].ubWeaponType == GUN_LMG && 
-					gGameOptions.fNewTraitSystem &&
 					HAS_SKILL_TRAIT(pSoldier, AUTO_WEAPONS_NT))
 				{
 					ubReadyAPs = ubReadyAPs * max(0, 100 - gSkillTraitValues.ubAWPercentReadyLMGReduction * NUM_SKILL_TRAITS(pSoldier, AUTO_WEAPONS_NT)) / 100; // -10% per trait
 				}
 				// Decrease APs to ready pistols and revolvers if having Gunslinger trait
 				else if ((Weapon[usItem].ubWeaponType == GUN_PISTOL || Weapon[usItem].ubWeaponType == GUN_M_PISTOL) && 
-						gGameOptions.fNewTraitSystem &&
 						HAS_SKILL_TRAIT(pSoldier, GUNSLINGER_NT))
 				{
 					ubReadyAPs = ubReadyAPs * max(0, 100 - gSkillTraitValues.ubGSPercentReadyPistolsReduction * NUM_SKILL_TRAITS(pSoldier, GUNSLINGER_NT)) / 100; // -15% per trait
 				}
 				// sevenfm: decreased APs to ready heavy pistols for bodybuilder
 				else if ((Weapon[usItem].ubWeaponType == GUN_PISTOL || Weapon[usItem].ubWeaponType == GUN_M_PISTOL) && 
-					gGameOptions.fNewTraitSystem &&
 					HAS_SKILL_TRAIT(pSoldier, BODYBUILDING_NT))
 				{
 					UINT16 usGlockWeight = Item[GLOCK_17].ubWeight;
@@ -3420,7 +3399,7 @@ INT16 GetAPsToClimbRoof(SOLDIERTYPE *pSoldier, BOOLEAN fClimbDown)
 
 	if (!fClimbDown)
 	{
-		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && gGameOptions.fNewTraitSystem)
+		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 			iAPsToClimb = max(1, (INT16)(((FLOAT)APBPConstants[AP_CLIMBROOF] * (FLOAT)(100 - gSkillTraitValues.ubMAAPsClimbOrJumpReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f)); // -25% per trait
 		else
 			iAPsToClimb = APBPConstants[AP_CLIMBROOF];
@@ -3430,7 +3409,7 @@ INT16 GetAPsToClimbRoof(SOLDIERTYPE *pSoldier, BOOLEAN fClimbDown)
 	}
 	else
 	{
-		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && gGameOptions.fNewTraitSystem)
+		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 			iAPsToClimb = max(1, (INT16)(((FLOAT)APBPConstants[AP_CLIMBOFFROOF] * (FLOAT)(100 - gSkillTraitValues.ubMAAPsClimbOrJumpReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f)); // -25% per trait
 		else
 			iAPsToClimb = APBPConstants[AP_CLIMBOFFROOF];
@@ -3454,7 +3433,7 @@ INT16 GetAPsToJumpWall(SOLDIERTYPE *pSoldier, BOOLEAN fClimbDown)
 
 	if (!fClimbDown)
 	{
-		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && gGameOptions.fNewTraitSystem)
+		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 			iAPsToClimb = max(1, (INT16)(((FLOAT)APBPConstants[AP_JUMPWALL] * (FLOAT)(100 - gSkillTraitValues.ubMAAPsClimbOrJumpReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f)); // -25% per trait
 		else
 			iAPsToClimb = APBPConstants[AP_JUMPWALL];
@@ -3464,7 +3443,7 @@ INT16 GetAPsToJumpWall(SOLDIERTYPE *pSoldier, BOOLEAN fClimbDown)
 	}
 	else
 	{
-		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && gGameOptions.fNewTraitSystem)
+		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 			iAPsToClimb = max(1, (INT16)(((FLOAT)APBPConstants[AP_JUMPOFFWALL] * (FLOAT)(100 - gSkillTraitValues.ubMAAPsClimbOrJumpReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f)); // -25% per trait
 		else
 			iAPsToClimb = APBPConstants[AP_JUMPOFFWALL];
@@ -3484,7 +3463,7 @@ INT16 GetAPsToJumpWall(SOLDIERTYPE *pSoldier, BOOLEAN fClimbDown)
 INT16 GetAPsToJumpThroughWindows(SOLDIERTYPE *pSoldier, BOOLEAN fWithBackpack)
 {
 	// STOMP traits - Martial Arts reduce APs spent for jumping obstacles
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 		return(max(1, (INT16)(((FLOAT)APBPConstants[AP_JUMPWINDOW] * (FLOAT)(100 - gSkillTraitValues.ubMAAPsClimbOrJumpReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f))); // -25% per trait
 	else
 		return(APBPConstants[AP_JUMPWINDOW]);
@@ -3495,7 +3474,7 @@ INT16 GetBPsToClimbRoof(SOLDIERTYPE *pSoldier, BOOLEAN fClimbDown)
 	// SANDRO - STOMP traits - Athletics reduce breath points spent for moving
 	if (!fClimbDown)
 	{
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
 			return(APBPConstants[BP_CLIMBROOF] * (100 - gSkillTraitValues.ubATBPsMovementReduction) / 100);
 		else
 			return(APBPConstants[BP_CLIMBROOF]);
@@ -3503,7 +3482,7 @@ INT16 GetBPsToClimbRoof(SOLDIERTYPE *pSoldier, BOOLEAN fClimbDown)
 	}
 	else
 	{
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
 			return(APBPConstants[BP_CLIMBOFFROOF] * (100 - gSkillTraitValues.ubATBPsMovementReduction) / 100);
 		else
 			return(APBPConstants[BP_CLIMBOFFROOF]);
@@ -3517,14 +3496,14 @@ INT16 GetAPsToJumpFence(SOLDIERTYPE *pSoldier, BOOLEAN fWithBackpack)
 	// STOMP traits - Martial Arts reduce APs spent for jumping obstacles
 	if (!fWithBackpack)
 	{
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 			return(max(1, (INT16)(((FLOAT)APBPConstants[AP_JUMPFENCE] * (FLOAT)(100 - gSkillTraitValues.ubMAAPsClimbOrJumpReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f))); // -25% per trait
 		else
 			return(APBPConstants[AP_JUMPFENCE]);
 	}
 	else
 	{
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 			return(max(1, (INT16)(((FLOAT)APBPConstants[AP_JUMPFENCEBPACK] * (FLOAT)(100 - gSkillTraitValues.ubMAAPsClimbOrJumpReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f))); // -25% per trait
 		else
 			return(APBPConstants[AP_JUMPFENCEBPACK]);
@@ -3536,7 +3515,7 @@ INT16 GetBPsToJumpWall(SOLDIERTYPE *pSoldier, BOOLEAN fClimbDown)
 	// SANDRO - STOMP traits - Athletics reduce breath points spent for moving
 	if (!fClimbDown)
 	{
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
 			return(APBPConstants[BP_JUMPWALL] * (100 - gSkillTraitValues.ubATBPsMovementReduction) / 100);
 		else
 			return(APBPConstants[BP_JUMPWALL]);
@@ -3544,7 +3523,7 @@ INT16 GetBPsToJumpWall(SOLDIERTYPE *pSoldier, BOOLEAN fClimbDown)
 	}
 	else
 	{
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
 			return(APBPConstants[BP_JUMPOFFWALL] * (100 - gSkillTraitValues.ubATBPsMovementReduction) / 100);
 		else
 			return(APBPConstants[BP_JUMPOFFWALL]);
@@ -3557,14 +3536,14 @@ INT16 GetBPsToJumpFence(SOLDIERTYPE *pSoldier, BOOLEAN fWithBackpack)
 	// STOMP traits - Athletics reduce breath points spent for moving
 	if (!fWithBackpack)
 	{
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
 			return(APBPConstants[BP_JUMPFENCE] * (100 - gSkillTraitValues.ubATBPsMovementReduction) / 100);
 		else
 			return(APBPConstants[BP_JUMPFENCE]);
 	}
 	else
 	{
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
 			return(APBPConstants[BP_JUMPFENCEBPACK] * (100 - gSkillTraitValues.ubATBPsMovementReduction) / 100);
 		else
 			return(APBPConstants[BP_JUMPFENCEBPACK]);
@@ -3619,14 +3598,14 @@ INT16 GetBPsToJumpThroughWindows(SOLDIERTYPE *pSoldier, BOOLEAN fWithBackpack)
 	/*if (!fWithBackpack)
 	{
 		// WANNE: Yes, we use the jumpfence BPs, it is simpler for now :)
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
 			return(APBPConstants[BP_JUMPFENCE] * (100 - gSkillTraitValues.ubATBPsMovementReduction) / 100);
 		else
 			return(APBPConstants[BP_JUMPFENCE]);
 	}
 	else
 	{
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
 			return(APBPConstants[BP_JUMPFENCEBPACK] * (100 - gSkillTraitValues.ubATBPsMovementReduction) / 100);
 		else
 			return(APBPConstants[BP_JUMPFENCEBPACK]);
@@ -3698,7 +3677,7 @@ INT16 MinAPsToThrow(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubAddTurningCost
 	iAPCost += (((100 * iTop) / iBottom) + 1) / 2;
 
 	// SANDRO - STOMP traits - reduce APs needed to throw grenades if having Demolitions skill
-	if (HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT) && gGameOptions.fNewTraitSystem && gSkillTraitValues.ubDEAPsNeededToThrowGrenadesReduction > 0)
+	if (HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT) && gSkillTraitValues.ubDEAPsNeededToThrowGrenadesReduction > 0)
 	{
 		if (Item[usInHand].usItemClass & IC_GRENADE)
 		{
@@ -3714,7 +3693,7 @@ INT16 MinAPsToThrow(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubAddTurningCost
 		}
 	}
 	// sevenfm: reduce APs needed to throw grenades if having Throwing skill
-	else if (HAS_SKILL_TRAIT(pSoldier, THROWING_NT) && gGameOptions.fNewTraitSystem && gSkillTraitValues.ubTHAPsNeededToThrowGrenadesReduction > 0)
+	else if (HAS_SKILL_TRAIT(pSoldier, THROWING_NT) && gSkillTraitValues.ubTHAPsNeededToThrowGrenadesReduction > 0)
 	{
 		if (Item[usInHand].usItemClass & IC_GRENADE)
 		{
@@ -3777,7 +3756,7 @@ INT16 MinAPsToThrow(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubAddTurningCost
 INT16 GetAPsToDropBomb(SOLDIERTYPE *pSoldier)
 {
 	// SANDRO - STOMP traits - Ambidextrous bonus
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 		return(max(1, (INT16)(((FLOAT)APBPConstants[AP_DROP_BOMB] * (FLOAT)(100 - gSkillTraitValues.ubAMHandleBombsAPsReduction) / 100.0f) + 0.5f)));
 	else
 		return(APBPConstants[AP_DROP_BOMB]);
@@ -3786,7 +3765,7 @@ INT16 GetAPsToDropBomb(SOLDIERTYPE *pSoldier)
 INT16 GetAPsToPlantMine(SOLDIERTYPE *pSoldier)
 {
 	// SANDRO - STOMP traits - Ambidextrous bonus
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 		return(max(1, (INT16)(((FLOAT)APBPConstants[AP_BURY_MINE] * (FLOAT)(100 - gSkillTraitValues.ubAMHandleBombsAPsReduction) / 100.0f) + 0.5f)));
 	else
 		return(APBPConstants[AP_BURY_MINE]);
@@ -3833,7 +3812,7 @@ INT16 GetAPsToStealItem(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pTargetSoldier, INT1
 	{
 		sAPCost += (GetBasicAPsToPickupItem(pSoldier)); // stealing from collapsed soldiers is treated differently
 	}
-	else if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && (gGameOptions.fNewTraitSystem))
+	else if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 	{
 		sAPCost += max(1, (INT16)(((FLOAT)APBPConstants[AP_STEAL_ITEM] * (FLOAT)(100 - gSkillTraitValues.ubMAReducedAPsToSteal * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f));
 	}
@@ -3923,7 +3902,7 @@ INT16 GetAPsForMultiTurnAction(SOLDIERTYPE *pSoldier, UINT8 usActionType)
 INT16 GetAPsToJumpOver(SOLDIERTYPE *pSoldier)
 {
 	// -25% APs needed to for MA traits
-	if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && gGameOptions.fNewTraitSystem)
+	if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 		return(GetAPsToChangeStance(pSoldier, ANIM_STAND) + max(1, (INT16)(((FLOAT)APBPConstants[AP_JUMP_OVER] * (FLOAT)(100 - gSkillTraitValues.ubMAAPsClimbOrJumpReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f)));
 	else
 		return(GetAPsToChangeStance(pSoldier, ANIM_STAND) + APBPConstants[AP_JUMP_OVER]);
@@ -4034,7 +4013,7 @@ INT16 GetAPsCrouch(SOLDIERTYPE *pSoldier, BOOLEAN fBackpackCheck)
 		//iFinalAPsToCrouch += fBackpackCheck;//dnl ch70 160913 was 1
 
 	// -x% APs needed to change stance for MA trait
-	if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && (gGameOptions.fNewTraitSystem))
+	if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 		iFinalAPsToCrouch = (INT16)(((FLOAT)iFinalAPsToCrouch * (FLOAT)(100 - gSkillTraitValues.ubMAAPsChangeStanceReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.f) + 0.5f);
 
 	if (iFinalAPsToCrouch < 1)
@@ -4054,7 +4033,7 @@ INT16 GetAPsProne(SOLDIERTYPE *pSoldier, BOOLEAN fBackpackCheck)
 		//iFinalAPsToLieDown += fBackpackCheck;//dnl ch70 160913 was 1
 
 	// -x% APs needed to change stance for MA trait
-	if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && (gGameOptions.fNewTraitSystem))
+	if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 		iFinalAPsToLieDown = (INT16)(((FLOAT)iFinalAPsToLieDown * (FLOAT)(100 - gSkillTraitValues.ubMAAPsChangeStanceReduction * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f);
 
 	if (iFinalAPsToLieDown < 1)
@@ -4071,7 +4050,7 @@ INT16 GetAPsStartRun(SOLDIERTYPE *pSoldier)
 		val = (INT16)(val * gItemSettings.fDragAPCostModifier);
 
 	// Athletics trait
-	if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT) && gGameOptions.fNewTraitSystem)
+	if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
 		val = max(1, (INT16)((val * (100 - gSkillTraitValues.ubATAPsMovementReduction) / 100) + 0.5));
 
 	return val;
@@ -4080,7 +4059,7 @@ INT16 GetAPsStartRun(SOLDIERTYPE *pSoldier)
 // SANDRO - Added feature to calculate APs for handling doors (for Ambidextrous trait)
 INT16 GetAPsToOpenDoor(SOLDIERTYPE *pSoldier)
 {
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 		return(max(1, (INT16)(((FLOAT)APBPConstants[AP_OPEN_DOOR] * (FLOAT)(100 - gSkillTraitValues.ubAMHandleDoorsAPsReduction) / 100.0f) + 0.5f)));
 	else
 		return(APBPConstants[AP_OPEN_DOOR]);
@@ -4089,7 +4068,7 @@ INT16 GetAPsToOpenDoor(SOLDIERTYPE *pSoldier)
 // SANDRO - Added feature to calculate APs for handling doors (for Ambidextrous trait)
 INT16 GetAPsToPicklock(SOLDIERTYPE *pSoldier)
 {
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 		return(max(1, (INT16)(((FLOAT)APBPConstants[AP_PICKLOCK] * (FLOAT)(100 - gSkillTraitValues.ubAMHandleDoorsAPsReduction) / 100.0f) + 0.5f)));
 	else
 		return(APBPConstants[AP_PICKLOCK]);
@@ -4098,7 +4077,7 @@ INT16 GetAPsToPicklock(SOLDIERTYPE *pSoldier)
 // SANDRO - Added feature to calculate APs for handling doors (for Ambidextrous trait)
 INT16 GetAPsToBombDoor(SOLDIERTYPE *pSoldier)
 {
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 		return(max(1, (INT16)(((FLOAT)APBPConstants[AP_EXPLODE_DOOR] * (FLOAT)(100 - gSkillTraitValues.ubAMHandleDoorsAPsReduction) / 100.0f) + 0.5f)));
 	else
 		return(APBPConstants[AP_EXPLODE_DOOR]);
@@ -4107,7 +4086,7 @@ INT16 GetAPsToBombDoor(SOLDIERTYPE *pSoldier)
 // SANDRO - Added feature to calculate APs for handling doors (for Ambidextrous trait)
 INT16 GetAPsToUntrapDoor(SOLDIERTYPE *pSoldier)
 {
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 		return(max(1, (INT16)(((FLOAT)APBPConstants[AP_UNTRAP_DOOR] * (FLOAT)(100 - gSkillTraitValues.ubAMHandleDoorsAPsReduction) / 100.0f) + 0.5f)));
 	else
 		return(APBPConstants[AP_UNTRAP_DOOR]);
@@ -4116,7 +4095,7 @@ INT16 GetAPsToUntrapDoor(SOLDIERTYPE *pSoldier)
 // SANDRO - Added feature to calculate APs for pickup items (for Ambidextrous trait)
 INT16 GetBasicAPsToPickupItem(SOLDIERTYPE *pSoldier)
 {
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 		return(max(1, (INT16)(((FLOAT)APBPConstants[AP_PICKUP_ITEM] * (FLOAT)(100 - gSkillTraitValues.ubAMPickItemsAPsReduction) / 100.0f) + 0.5f)));
 	else
 		return(APBPConstants[AP_PICKUP_ITEM]);
@@ -4127,7 +4106,7 @@ INT16 GetBasicAPsToDropItem(SOLDIERTYPE *pSoldier)
 {
 	INT16 sAP = APBPConstants[AP_MAXIMUM] / 25;		// 100 AP system
 
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 		return max(1, (INT16)(((FLOAT)sAP * (FLOAT)(100 - gSkillTraitValues.ubAMPickItemsAPsReduction) / 100.0f) + 0.5f));
 	else
 		return sAP;
@@ -4181,7 +4160,7 @@ INT16 GetAPsToSpot(SOLDIERTYPE *pSoldier, INT16 sSpot)
 	INT16 sBaseAP = APBPConstants[AP_MAXIMUM] / gGameExternalOptions.ubBaseSpottingAPDivisor;
 
 	// less AP to start spotting for scout trait
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 		sBaseAP = APBPConstants[AP_MAXIMUM] / (gGameExternalOptions.ubBaseSpottingAPDivisor + 1);
 
 	return max(APBPConstants[AP_SPOTTER], min(APBPConstants[AP_MAXIMUM], sBaseAP * sDistance / sBaseDistance));
@@ -4215,7 +4194,7 @@ INT16 GetAPsToStartDrag(SOLDIERTYPE *pSoldier, BOOLEAN fStance)
 // SANDRO - Added feature to calculate APs for disarming mine (for Ambidextrous trait)
 INT16 GetAPsToDisarmMine(SOLDIERTYPE *pSoldier)
 {
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, AMBIDEXTROUS_NT))
 		return(max(1, (INT16)(((FLOAT)APBPConstants[AP_DISARM_MINE] * (FLOAT)(100 - gSkillTraitValues.ubAMHandleBombsAPsReduction) / 100.0f) + 0.5f)));
 	else
 		return(APBPConstants[AP_DISARM_MINE]);
@@ -4555,15 +4534,12 @@ INT16 GetAPsToUnjamGun(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj)
 		else if (Item[pObj->usItem].usItemClass == IC_LAUNCHER)
 			sManualAP = (INT16)(sManualAP * gItemSettings.fAPtoReloadManuallyModifierLauncher);
 
-		if (gGameOptions.fNewTraitSystem)
-		{
-			// Sniper trait makes chambering a round faster
-			if ((Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE) && HAS_SKILL_TRAIT(pSoldier, SNIPER_NT))
-				sManualAP = (sManualAP * (100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS(pSoldier, SNIPER_NT))) / 100;
-			// Ranger trait makes pumping shotguns faster
-			else if ((Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN) && HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
-				sManualAP = (sManualAP * (100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS(pSoldier, RANGER_NT))) / 100;
-		}
+		// Sniper trait makes chambering a round faster
+		if ((Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE) && HAS_SKILL_TRAIT(pSoldier, SNIPER_NT))
+			sManualAP = (sManualAP * (100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS(pSoldier, SNIPER_NT))) / 100;
+		// Ranger trait makes pumping shotguns faster
+		else if ((Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN) && HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
+			sManualAP = (sManualAP * (100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS(pSoldier, RANGER_NT))) / 100;
 	}
 
 	// use manual reload AP if defined for this weapon

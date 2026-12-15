@@ -356,7 +356,7 @@ INT16 AdjustMaxSightRangeForEnvEffects(SOLDIERTYPE *pSoldier, INT8 bLightLevel, 
 		//Added a feature reducing weather penalty for ranger trait - SANDRO
 		INT16 sWeatherPenalty = 0; // percent vision reduction 0-100%
 		sWeatherPenalty = min(gGameExternalOptions.ubVisDistDecreasePerRainIntensity * gbCurrentRainIntensity, 100);
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
 		{
 			sWeatherPenalty = (sWeatherPenalty * (100 - (gSkillTraitValues.ubRAWeatherPenaltiesReduction * NUM_SKILL_TRAITS(pSoldier, RANGER_NT)))) / 100;
 			sWeatherPenalty = min((max(0, sWeatherPenalty)), 100); // keep it in 0-100 range
@@ -1363,21 +1363,13 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 	}
 
 	// give one step better vision for people with nightops/scouting
-	if (gGameOptions.fNewTraitSystem)
-	{
-		//if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT) && pSoldier->NightSkillActive(pSoldier->sGridNo, pSoldier->pathing.bLevel))
-		if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT))
-			sDistVisible += NightBonusScale(gSkillTraitValues.ubNOSightRangeBonusInDark, bLightLevel);
+	//if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT) && pSoldier->NightSkillActive(pSoldier->sGridNo, pSoldier->pathing.bLevel))
+	if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT))
+		sDistVisible += NightBonusScale(gSkillTraitValues.ubNOSightRangeBonusInDark, bLightLevel);
 
-		// sevenfm: bonus for scout in daylight
-		if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
-			sDistVisible += DayBonusScale(gSkillTraitValues.ubSCSightRangeBonusInDaylight, bLightLevel);
-	}
-	else
-	{
-		if (HAS_SKILL_TRAIT(pSoldier, NIGHTOPS_OT))
-			sDistVisible += NightBonusScale(1 * NUM_SKILL_TRAITS(pSoldier, NIGHTOPS_OT), bLightLevel);
-	}
+	// sevenfm: bonus for scout in daylight
+	if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
+		sDistVisible += DayBonusScale(gSkillTraitValues.ubSCSightRangeBonusInDaylight, bLightLevel);
 
 	// sevenfm: bonus for insane level
 	if (pSoldier->bTeam != OUR_TEAM && 
@@ -5014,13 +5006,9 @@ UINT8 MovementNoise(SOLDIERTYPE *pSoldier)
 			iStealthSkill += 50;
 		}
 		// SANDRO - new/old traits
-		else if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
+		else if (HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
 		{
 			iStealthSkill += gSkillTraitValues.ubSTBonusToMoveQuietly;
-		}
-		else if (!gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, STEALTHY_OT))
-		{
-			iStealthSkill += 25 * NUM_SKILL_TRAITS(pSoldier, STEALTHY_OT);
 		}
 
 		iStealthSkill += iStealthWorn / 2;
@@ -6484,7 +6472,7 @@ void TellPlayerAboutNoise(SOLDIERTYPE *pSoldier, UINT8 ubNoiseMaker, INT32 sGrid
 		// bonus from equipment
 		ubMinVolume--;
 	}
-	else if (gGameOptions.fNewTraitSystem)
+	else
 	{
 		// natural hearing bonus
 		if (HAS_SKILL_TRAIT(pSoldier, RANGER_NT))

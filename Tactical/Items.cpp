@@ -1428,7 +1428,7 @@ UINT8 AttachmentAPCost( UINT16 usAttachment, UINT16 usItem, SOLDIERTYPE * pSoldi
 	// SANDRO - STOMP traits - Ambidextrous attaching objects speed bonus
 	if ( pSoldier != NULL )
 	{
-		if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
+		if ( HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
 		{
 			ubAPCost = (UINT8)(((FLOAT)ubAPCost * (FLOAT)(100 - gSkillTraitValues.ubAMAttachingItemsAPsReduction) / 100.0f) + 0.5f);
 		}
@@ -1465,7 +1465,7 @@ UINT8 AttachmentAPCost( UINT16 usAttachment, OBJECTTYPE * pObj, SOLDIERTYPE * pS
 	// sevenfm: don't apply when attaching launchable to launcher
 	if (pSoldier != NULL && !fLaunchable)
 	{
-		if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
+		if ( HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
 		{
 			ubAPCost = (UINT8)(((FLOAT)ubAPCost * (FLOAT)(100 - gSkillTraitValues.ubAMAttachingItemsAPsReduction) / 100.0f) + 0.5f);
 		}
@@ -2335,7 +2335,7 @@ UINT32 CalculateCarriedWeight(SOLDIERTYPE * pSoldier, BOOLEAN fConsiderDragging)
 	}
 
 	// SANDRO - STOMP traits - Bodybuilding carry weight bonus
-	if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, BODYBUILDING_NT ) )
+	if ( HAS_SKILL_TRAIT( pSoldier, BODYBUILDING_NT ) )
 	{
 		ubStrengthForCarrying = (ubStrengthForCarrying * (100 + gSkillTraitValues.ubBBCarryWeightBonus) / 100); // plus one third
 	}
@@ -3053,21 +3053,14 @@ BOOLEAN AutoReload( SOLDIERTYPE * pSoldier )
 
 		////////////////////////////////////////////////////////////////////////////////////////////////////////
 		// STOMP traits - SANDRO
-		if ( gGameOptions.fNewTraitSystem )
-		{
-			// Sniper trait makes chambering a round faster
-			if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
-				DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100), 0);
-			// Ranger trait makes pumping shotguns faster
-			else if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
-				DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100), 0);
-			else
-				DeductPoints(pSoldier, sModifiedReloadAP, 0);
-		}
+		// Sniper trait makes chambering a round faster
+		if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
+			DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100), 0);
+		// Ranger trait makes pumping shotguns faster
+		else if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
+			DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100), 0);
 		else
-		{
 			DeductPoints(pSoldier, sModifiedReloadAP, 0);
-		}
 		////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 		//PlayJA2Sample(Weapon[Item[pObj->usItem].ubClassIndex].ManualReloadSound, RATE_11025, SoundVolume(LNLVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
@@ -3110,21 +3103,14 @@ BOOLEAN AutoReload( SOLDIERTYPE * pSoldier )
 
 				////////////////////////////////////////////////////////////////////////////////////////////////////////
 				// STOMP traits - SANDRO
-				if ( gGameOptions.fNewTraitSystem )
-				{
-					// Sniper trait makes chambering a round faster
-					if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
-						DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100), 0);
-					// Ranger trait makes pumping shotguns faster
-					else if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
-						DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100), 0);
-					else
-						DeductPoints(pSoldier, sModifiedReloadAP, 0);
-				}
+				// Sniper trait makes chambering a round faster
+				if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
+					DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100), 0);
+				// Ranger trait makes pumping shotguns faster
+				else if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
+					DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100), 0);
 				else
-				{
 					DeductPoints(pSoldier, sModifiedReloadAP, 0);
-				}
 				////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 				//PlayJA2Sample(Weapon[Item[pObj2->usItem].ubClassIndex].ManualReloadSound, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
@@ -9230,186 +9216,125 @@ void WaterDamage( SOLDIERTYPE *pSoldier )
 	/////////////////////////////////////////////////////////////////////////////////////
 	// ADDED BY SANDRO - Ranger trait makes camouflage reduction lesser
 	// I've messed this part a little to be more clean, the different camouflaged traits have been merged into one
-	if ( gGameOptions.fNewTraitSystem)
+	// silversurfer: We only allow painting the face and hands now so in medium water camo shouldn't wear off anymore.
+	// reduce camouflage by 1% //2% per tile of deep water
+	// and 0% //1% for medium water
+	if (pSoldier->bCamo > 0 && !ProfileHasCamouflagedTrait(pSoldier->ubProfile))
 	{
-		// silversurfer: We only allow painting the face and hands now so in medium water camo shouldn't wear off anymore.
-		// reduce camouflage by 1% //2% per tile of deep water
-		// and 0% //1% for medium water
-		if (pSoldier->bCamo > 0 && !ProfileHasCamouflagedTrait(pSoldier->ubProfile))
+		if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
 		{
-			if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+			if ( pSoldier->MercInDeepWater( ) )
 			{
-				if ( pSoldier->MercInDeepWater( ) )
-				{
-					pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					//pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}
+				pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+				//pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}
 /*				else
-				{
-					pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}*/
-			}
-			else
 			{
-				if ( pSoldier->MercInDeepWater( ) )
-					pSoldier->bCamo = __max( 0, pSoldier->bCamo - 1 );	// 2
-				//else
-				//	pSoldier->bCamo = __max( 0, pSoldier->bCamo - 1 );
-			}
-
-			if ( pSoldier->bCamo <= 0 )
-			{
-				pSoldier->bCamo = 0;
-				camoWoreOff = TRUE;
-				// ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_CAMMO_WASHED_OFF], pSoldier->GetName() );
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_JUNGLE_WASHED_OFF], pSoldier->GetName() );
-			}
+				pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}*/
 		}
-		if (pSoldier->urbanCamo > 0)
-		{
-			if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-				{
-					pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					//pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}
-/*				else
-				{
-					pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}*/
-			}
-			else
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-					pSoldier->urbanCamo = __max( 0, pSoldier->urbanCamo - 1);	// 2
-				//else
-				//	pSoldier->urbanCamo = __max( 0, pSoldier->urbanCamo - 1);
-			}
-
-			if ( pSoldier->urbanCamo <= 0 )
-			{
-				pSoldier->urbanCamo = 0;
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_URBAN_WASHED_OFF], pSoldier->GetName() );
-			}
-		}
-		if ( pSoldier->desertCamo > 0)
-		{
-			if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-				{
-					pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					//pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}
-/*				else
-				{
-					pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}*/
-			}
-			else
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-					pSoldier->desertCamo = __max( 0, pSoldier->desertCamo - 1);	// 2
-				//else
-				//	pSoldier->desertCamo = __max( 0, pSoldier->desertCamo - 1);
-			}
-
-			if ( pSoldier->desertCamo <= 0 )
-			{
-				pSoldier->desertCamo = 0;
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_DESERT_WASHED_OFF], pSoldier->GetName() );
-			}
-		}
-		if ( pSoldier->snowCamo > 0)
-		{
-			if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-				{
-					pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					//pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}
-/*				else
-				{
-					pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}*/
-			}
-			else
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-					pSoldier->snowCamo = __max( 0, pSoldier->snowCamo - 1);	// 2
-				//else
-				//	pSoldier->snowCamo = __max( 0, pSoldier->snowCamo - 1);
-			}
-
-			if ( pSoldier->snowCamo <= 0 )
-			{
-				pSoldier->snowCamo = 0;
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_SNOW_WASHED_OFF], pSoldier->GetName() );
-			}
-		}
-	}
-	else if ( !HAS_SKILL_TRAIT( pSoldier, CAMOUFLAGED_OT ) ) // Old Camouflaged trait
-	{
-		// reduce camouflage by 2% per tile of deep water
-		// and 1% for medium water
-		if ( pSoldier->bCamo > 0 )
+		else
 		{
 			if ( pSoldier->MercInDeepWater( ) )
 				pSoldier->bCamo = __max( 0, pSoldier->bCamo - 1 );	// 2
 			//else
 			//	pSoldier->bCamo = __max( 0, pSoldier->bCamo - 1 );
-
-			if ( (pSoldier->bCamo)== 0)
-			{
-				camoWoreOff = TRUE;
-				// ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_CAMMO_WASHED_OFF], pSoldier->GetName() );
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_JUNGLE_WASHED_OFF], pSoldier->GetName() );
-			}
 		}
-		if ( pSoldier->urbanCamo > 0 )
+
+		if ( pSoldier->bCamo <= 0 )
+		{
+			pSoldier->bCamo = 0;
+			camoWoreOff = TRUE;
+			// ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_CAMMO_WASHED_OFF], pSoldier->GetName() );
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_JUNGLE_WASHED_OFF], pSoldier->GetName() );
+		}
+	}
+	if (pSoldier->urbanCamo > 0)
+	{
+		if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+		{
+			if ( pSoldier->MercInDeepWater( ) )
+			{
+				pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+				//pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}
+/*				else
+			{
+				pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}*/
+		}
+		else
 		{
 			if ( pSoldier->MercInDeepWater( ) )
 				pSoldier->urbanCamo = __max( 0, pSoldier->urbanCamo - 1);	// 2
 			//else
 			//	pSoldier->urbanCamo = __max( 0, pSoldier->urbanCamo - 1);
-			
-			if ( (pSoldier->urbanCamo)== 0)
-			{
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_URBAN_WASHED_OFF], pSoldier->GetName() );
-			}
 		}
-		if ( pSoldier->desertCamo > 0 )
+
+		if ( pSoldier->urbanCamo <= 0 )
+		{
+			pSoldier->urbanCamo = 0;
+			camoWoreOff = TRUE;
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_URBAN_WASHED_OFF], pSoldier->GetName() );
+		}
+	}
+	if ( pSoldier->desertCamo > 0)
+	{
+		if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+		{
+			if ( pSoldier->MercInDeepWater( ) )
+			{
+				pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+				//pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}
+/*				else
+			{
+				pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}*/
+		}
+		else
 		{
 			if ( pSoldier->MercInDeepWater( ) )
 				pSoldier->desertCamo = __max( 0, pSoldier->desertCamo - 1);	// 2
 			//else
 			//	pSoldier->desertCamo = __max( 0, pSoldier->desertCamo - 1);
-			
-			if ( (pSoldier->desertCamo)== 0)
-			{
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_DESERT_WASHED_OFF], pSoldier->GetName() );
-			}
 		}
-		if ( pSoldier->snowCamo > 0 )
+
+		if ( pSoldier->desertCamo <= 0 )
+		{
+			pSoldier->desertCamo = 0;
+			camoWoreOff = TRUE;
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_DESERT_WASHED_OFF], pSoldier->GetName() );
+		}
+	}
+	if ( pSoldier->snowCamo > 0)
+	{
+		if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+		{
+			if ( pSoldier->MercInDeepWater( ) )
+			{
+				pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+				//pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}
+/*				else
+			{
+				pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}*/
+		}
+		else
 		{
 			if ( pSoldier->MercInDeepWater( ) )
 				pSoldier->snowCamo = __max( 0, pSoldier->snowCamo - 1);	// 2
 			//else
 			//	pSoldier->snowCamo = __max( 0, pSoldier->snowCamo - 1);
-			
-			if ( (pSoldier->snowCamo)== 0)
-			{
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_SNOW_WASHED_OFF], pSoldier->GetName() );
-			}
-		}	
+		}
+
+		if ( pSoldier->snowCamo <= 0 )
+		{
+			pSoldier->snowCamo = 0;
+			camoWoreOff = TRUE;
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_SNOW_WASHED_OFF], pSoldier->GetName() );
+		}
 	}
 	/////////////////////////////////////////////////////////////////////////////////////
 
@@ -9763,12 +9688,6 @@ BOOLEAN ApplyCammo( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN *pfGoodAP
 BOOLEAN ApplyClothes( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN fUseAPs )
 {
 	// this will only work with the new trait system
-	if (!gGameOptions.fNewTraitSystem)
-	{
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ERROR_OLDTRAITS] );
-		return FALSE;
-	}
-
 	if ( !pSoldier || pObj->exists() == false )
 		return( FALSE );
 
@@ -10966,21 +10885,14 @@ INT32 GetAimLevelsTraitModifier( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj )
 	INT8 ubSkillModifier = 0;
 	INT8 iCTHSystem = UsingNewCTHSystem() ? -1 : 1;	// silversurfer: NCTH benefits from reduced levels, OCTH benefits from increased levels
 
-	if( gGameOptions.fNewTraitSystem )
-	{
-		if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_PISTOL || Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_M_PISTOL )
-			ubSkillModifier += gSkillTraitValues.ubGSAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, GUNSLINGER_NT ) * iCTHSystem;
-		else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN )
-			ubSkillModifier += gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ) * iCTHSystem;
-		else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE )
-			ubSkillModifier += max(gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS(pSoldier, RANGER_NT) / 2, gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS(pSoldier, SNIPER_NT)) * iCTHSystem;
-		else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE )
-			ubSkillModifier += gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ) * iCTHSystem;
-	}
-	else
-	{
-		ubSkillModifier += NUM_SKILL_TRAITS( pSoldier, PROF_SNIPER_OT ) * iCTHSystem;
-	}
+	if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_PISTOL || Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_M_PISTOL )
+		ubSkillModifier += gSkillTraitValues.ubGSAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, GUNSLINGER_NT ) * iCTHSystem;
+	else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN )
+		ubSkillModifier += gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ) * iCTHSystem;
+	else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE )
+		ubSkillModifier += max(gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS(pSoldier, RANGER_NT) / 2, gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS(pSoldier, SNIPER_NT)) * iCTHSystem;
+	else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE )
+		ubSkillModifier += gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ) * iCTHSystem;
 
 	return (INT32)ubSkillModifier;
 }
@@ -11660,7 +11572,7 @@ INT16 GetVisionRangeBonus(SOLDIERTYPE * pSoldier, INT32 sSpot, INT8 bLevel)
 				}
 			}
 
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && gGameOptions.fNewTraitSystem)
+			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 			{
 				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
 			}
@@ -11825,7 +11737,7 @@ INT16 GetNightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 
 				}
 			}
 
-			if (sScopebonus > 0 && gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
+			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 			{
 				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
 			}
@@ -11960,7 +11872,7 @@ INT16 GetCaveVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 s
 				}
 			}
 
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && gGameOptions.fNewTraitSystem)
+			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 			{
 				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
 			}
@@ -12114,7 +12026,7 @@ INT16 GetDayVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sS
 				}
 			}
 
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && gGameOptions.fNewTraitSystem)
+			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 			{
 				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
 			}
@@ -12140,8 +12052,7 @@ INT16 GetDayVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sS
 				sItemBonus = BonusReduceMore(idiv(pItem->dayvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*pObj)[0]->data.objectStatus);
 
 				// sevenfm: bonus for scouts using binocs
-				if (gGameOptions.fNewTraitSystem &&
-					HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) &&
+				if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) &&
 					pSoldier->bSectorZ == 0 &&
 					pItem->dayvisionrangebonus > 0)
 				{
@@ -12263,7 +12174,7 @@ INT16 GetBrightLightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, 
 				}
 			}
 
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && gGameOptions.fNewTraitSystem)
+			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 			{
 				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
 			}
@@ -12290,8 +12201,7 @@ INT16 GetBrightLightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, 
 				sItemBonus = BonusReduceMore(idiv(pItem->brightlightvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*pObj)[0]->data.objectStatus);
 
 				// sevenfm: bonus for scouts using binocs
-				if (gGameOptions.fNewTraitSystem &&
-					HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) &&
+				if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) &&
 					pSoldier->bSectorZ == 0 &&
 					pItem->brightlightvisionrangebonus > 0)
 				{
@@ -12599,7 +12509,7 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 		}
 
 		// SANDRO - STOMP traits - Scouting tunnel vision reduction with binoculars and similar
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && pSoldier->bSectorZ == 0)
+		if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && pSoldier->bSectorZ == 0)
 		{
 			bonus_binocs = max(0, (bonus_binocs - gSkillTraitValues.ubSCTunnelVisionReducedWithBinoculars));
 		}
@@ -14696,15 +14606,10 @@ FLOAT GetScopeRangeMultiplier( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj, FLOAT d2
 	if ( iScopeFactor <= 1.0 )
 		rangeModifier = 1.0;
 
-	if( gGameOptions.fNewTraitSystem )
-	{
-		if(iScopeFactor > 5.0f)
-			rangeModifier -= (NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ) * 0.05f);
-		else
-			rangeModifier -= (NUM_SKILL_TRAITS( pSoldier, RANGER_NT ) * 0.05f);
-	}
+	if(iScopeFactor > 5.0f)
+		rangeModifier -= (NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ) * 0.05f);
 	else
-		rangeModifier -= (NUM_SKILL_TRAITS( pSoldier, PROF_SNIPER_OT ) * 0.05f);
+		rangeModifier -= (NUM_SKILL_TRAITS( pSoldier, RANGER_NT ) * 0.05f);
 
 	return rangeModifier;
 }
@@ -14762,7 +14667,7 @@ UINT8 AllowedAimingLevelsNCTH( SOLDIERTYPE *pSoldier, INT32 sGridNo )
 		if ( Item[pSoldier->inv[pSoldier->ubAttackingHand].usItem].usItemClass == IC_THROWING_KNIFE )
 		{
 			// minus the bonus for Throwing trait
-			if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, THROWING_NT ) )
+			if ( HAS_SKILL_TRAIT( pSoldier, THROWING_NT ) )
 			{
 				aimLevels -= gSkillTraitValues.ubTHBladesAimClicksAdded;
 			}
@@ -14893,7 +14798,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 				 if ( Item[pSoldier->inv[pSoldier->ubAttackingHand].usItem].usItemClass == IC_THROWING_KNIFE )
 				 {
 					 aimLevels = 2;
-					 if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, THROWING_NT ) )
+					 if ( HAS_SKILL_TRAIT( pSoldier, THROWING_NT ) )
 					 {
 						 aimLevels += gSkillTraitValues.ubTHBladesAimClicksAdded;
 					 }
@@ -14934,7 +14839,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 				 maxAimWithoutBipod = 4;
 
 				 // SANDRO - STOMP traits - Gunslinger bonus aim clicks
-				 if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, GUNSLINGER_NT ) )
+				 if ( HAS_SKILL_TRAIT( pSoldier, GUNSLINGER_NT ) )
 				 {
 					 //maxAimForType += (gSkillTraitValues.ubGSAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, GUNSLINGER_NT ));
 					 aimLevels += (gSkillTraitValues.ubGSAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, GUNSLINGER_NT ));
@@ -14955,7 +14860,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 				 maxAimWithoutBipod = 4;
 
 				 // silversurfer added this - STOMP traits - Ranger bonus aim clicks
-				 if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+				 if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
 				 {
 					 //maxAimForType += (gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ));
 					 aimLevels += (gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ));
@@ -14982,7 +14887,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 				 maxAimWithoutBipod = 4;
 
 				 // SANDRO - STOMP traits - Sniper bonus aim clicks
-				 if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
+				 if ( HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
 				 {
 					 //maxAimForType += (gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ));
 					 aimLevels += (gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ));
@@ -14996,7 +14901,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 				 maxAimWithoutBipod = 4;
 
 				 // SANDRO - STOMP traits - Sniper bonus aim clicks
-				 if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
+				 if ( HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
 				 {
 					 //maxAimForType += (gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ));
 					 aimLevels += (gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ));
@@ -15115,8 +15020,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 			 if (pSoldier->InShock())
 			 {
 				 UINT8 ubMaxSuppressedAimLevels = 1;
-				 if (gGameOptions.fNewTraitSystem && 
-					 pSoldier->ubProfile != NO_PROFILE && 
+				 if (pSoldier->ubProfile != NO_PROFILE && 
 					 gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
 				 {
 					 ubMaxSuppressedAimLevels++;
@@ -15171,21 +15075,21 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 
 				 // SANDRO - STOMP traits - Sniper bonus aim clicks
 				 if ((weaponType == GUN_AS_RIFLE || weaponType == GUN_RIFLE || weaponType == GUN_SN_RIFLE) &&
-					 gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
+					 HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
 				 {
 					 aimLevels += (gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ));
 				 }
 			 }
 			 // SANDRO - STOMP traits - Gunslinger bonus aim clicks
 			 if ((weaponType == GUN_PISTOL || weaponType == GUN_M_PISTOL) &&
-				 gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, GUNSLINGER_NT ) )
+				 HAS_SKILL_TRAIT( pSoldier, GUNSLINGER_NT ) )
 			 {
 				 aimLevels += (gSkillTraitValues.ubGSAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, GUNSLINGER_NT ));
 			 }
 
 			 // silversurfer added this - STOMP traits - Ranger bonus aim clicks
 			 if ( weaponType == GUN_SHOTGUN &&
-				 gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+				 HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
 			 {
 				 aimLevels += (gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ));
 			 }
@@ -15372,7 +15276,6 @@ INT16 GetWornStealth( SOLDIERTYPE * pSoldier )
 
 		//if( AICheckIsSniper(pSoldier) )
 		if (pSoldier->stats.bMarksmanship > 90 &&
-			gGameOptions.fNewTraitSystem &&
 			HAS_SKILL_TRAIT(pSoldier, SNIPER_NT))
 		{
 			ubChance += 5 + ubProgress / 5;

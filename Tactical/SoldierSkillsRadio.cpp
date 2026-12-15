@@ -860,9 +860,6 @@ BOOLEAN SOLDIERTYPE::CanUseRadio(BOOLEAN fCheckForAP)
 	if ( !UsingNewInventorySystem() )
 		return FALSE;
 
-	if (!gGameOptions.fNewTraitSystem)
-		return FALSE;
-
 	// only radio operators can use this equipment
 	if (!NUM_SKILL_TRAITS(this, RADIO_OPERATOR_NT))
 		return FALSE;
@@ -2192,7 +2189,6 @@ UINT8 SOLDIERTYPE::GetSpottingRadius(void)
 
 	if (!TileIsOutOfBounds(this->sFocusGridNo) &&
 		PythSpacesAway(this->sGridNo, this->sFocusGridNo) > DAY_VISION_RANGE / 2 &&
-		gGameOptions.fNewTraitSystem && 
 		gSkillTraitValues.fSCSpottingRadiusIncreased &&
 		HAS_SKILL_TRAIT(this, SCOUTING_NT))
 	{
@@ -2212,8 +2208,7 @@ BOOLEAN SOLDIERTYPE::CanFocus(INT32 sTargetGridNo, INT8 bTargetLevel)
 		//return FALSE;
 
 	// requires aimed gun and only works on gridnos in our direction
-	if (gGameOptions.fNewTraitSystem &&
-		this->inv[HANDPOS].exists() && 
+	if (this->inv[HANDPOS].exists() && 
 		Item[this->inv[HANDPOS].usItem].usItemClass & IC_GUN && 
 		WeaponReady(this) &&
 		this->bScopeMode != USE_ALT_WEAPON_HOLD)
@@ -2345,48 +2340,38 @@ BOOLEAN HAS_SKILL_TRAIT( SOLDIERTYPE * pSoldier, UINT8 uiSkillTraitNumber )
 	INT8 bMaxMajorTraits = gSkillTraitValues.ubNumberOfMajorTraitsAllowed;
 
 	// check old/new traits
-	if (gGameOptions.fNewTraitSystem)
+	// exception for special merc
+	//if ( gSkillTraitValues.fAllowSpecialMercTraitsException && pSoldier->ubProfile == gSkillTraitValues.ubSpecialMercID)
+	//{
+	//	bMaxTraits++;
+	//	bMaxMajorTraits++;
+	//}
+	
+	for ( INT8 bCnt = 0; bCnt < min(30,bMaxTraits); bCnt++ )
 	{
-		// exception for special merc
-		//if ( gSkillTraitValues.fAllowSpecialMercTraitsException && pSoldier->ubProfile == gSkillTraitValues.ubSpecialMercID)
-		//{
-		//	bMaxTraits++;
-		//	bMaxMajorTraits++;
-		//}
-		
-		for ( INT8 bCnt = 0; bCnt < min(30,bMaxTraits); bCnt++ )
+		if ( TwoStagedTrait( uiSkillTraitNumber ) )
 		{
-			if ( TwoStagedTrait( uiSkillTraitNumber ) )
+			if (pSoldier->stats.ubSkillTraits[ bCnt ] == uiSkillTraitNumber)
 			{
-				if (pSoldier->stats.ubSkillTraits[ bCnt ] == uiSkillTraitNumber)
-				{
-					return( TRUE );
-				}
-				else if ( TwoStagedTrait(pSoldier->stats.ubSkillTraits[ bCnt ]) )
-				{
-					bNumMajorTraitsCounted++;
-				}
-				// if we exceeded the allowed number of major traits, ignore the rest of them
-				if ( bNumMajorTraitsCounted >= min(20,bMaxMajorTraits) )
-				{
-					break;
-				}
+				return( TRUE );
 			}
-			else
+			else if ( TwoStagedTrait(pSoldier->stats.ubSkillTraits[ bCnt ]) )
 			{
-				if (pSoldier->stats.ubSkillTraits[ bCnt ] == uiSkillTraitNumber)
-				{
-					return( TRUE );
-				}
+				bNumMajorTraitsCounted++;
+			}
+			// if we exceeded the allowed number of major traits, ignore the rest of them
+			if ( bNumMajorTraitsCounted >= min(20,bMaxMajorTraits) )
+			{
+				break;
 			}
 		}
-	}
-	else
-	{
-		if (pSoldier->stats.ubSkillTraits[ 0 ] == uiSkillTraitNumber)
-			return( TRUE );
-		if (pSoldier->stats.ubSkillTraits[ 1 ] == uiSkillTraitNumber)
-			return( TRUE );
+		else
+		{
+			if (pSoldier->stats.ubSkillTraits[ bCnt ] == uiSkillTraitNumber)
+			{
+				return( TRUE );
+			}
+		}
 	}
 	return( FALSE );
 }
@@ -2402,63 +2387,45 @@ UINT8 NUM_SKILL_TRAITS( SOLDIERTYPE * pSoldier, UINT8 uiSkillTraitNumber )
 	UINT8 ubMaxMajorTraits = gSkillTraitValues.ubNumberOfMajorTraitsAllowed;
 
 	// check old/new traits
-	if (gGameOptions.fNewTraitSystem)
+	// exception for special merc
+	//if ( gSkillTraitValues.fAllowSpecialMercTraitsException && pSoldier->ubProfile == gSkillTraitValues.ubSpecialMercID)
+	//{
+	//	bMaxTraits++;
+	//	bMaxMajorTraits++;
+	//}
+	
+	for ( UINT8 ubCnt = 0; ubCnt < min(30,ubMaxTraits); ubCnt++ )
 	{
-		// exception for special merc
-		//if ( gSkillTraitValues.fAllowSpecialMercTraitsException && pSoldier->ubProfile == gSkillTraitValues.ubSpecialMercID)
-		//{
-		//	bMaxTraits++;
-		//	bMaxMajorTraits++;
-		//}
-		
-		for ( UINT8 ubCnt = 0; ubCnt < min(30,ubMaxTraits); ubCnt++ )
+		if ( TwoStagedTrait( uiSkillTraitNumber ) )
 		{
-			if ( TwoStagedTrait( uiSkillTraitNumber ) )
+			if ( pSoldier->stats.ubSkillTraits[ ubCnt ] == uiSkillTraitNumber )
 			{
-				if ( pSoldier->stats.ubSkillTraits[ ubCnt ] == uiSkillTraitNumber )
-				{
-					ubNumberOfTraits++;
-					ubNumMajorTraitsCounted++;
-				}
-				else if ( TwoStagedTrait( pSoldier->stats.ubSkillTraits[ ubCnt ] ) )
-				{
-					ubNumMajorTraitsCounted++;
-				}
-				// if we exceeded the allowed number of major traits, ignore the rest of them
-				if ( ubNumMajorTraitsCounted >= min(20,ubMaxMajorTraits) )
-				{
-					break;
-				}
+				ubNumberOfTraits++;
+				ubNumMajorTraitsCounted++;
 			}
-			else
+			else if ( TwoStagedTrait( pSoldier->stats.ubSkillTraits[ ubCnt ] ) )
 			{
-				if ( pSoldier->stats.ubSkillTraits[ ubCnt ] == uiSkillTraitNumber )
-				{
-					ubNumberOfTraits++;
-				}
+				ubNumMajorTraitsCounted++;
+			}
+			// if we exceeded the allowed number of major traits, ignore the rest of them
+			if ( ubNumMajorTraitsCounted >= min(20,ubMaxMajorTraits) )
+			{
+				break;
 			}
 		}
-		// cannot have more than one same minor trait
-		if( !TwoStagedTrait(uiSkillTraitNumber) )
-			return ( min(1, ubNumberOfTraits) );
 		else
-			return ( min(2, ubNumberOfTraits) );
+		{
+			if ( pSoldier->stats.ubSkillTraits[ ubCnt ] == uiSkillTraitNumber )
+			{
+				ubNumberOfTraits++;
+			}
+		}
 	}
+	// cannot have more than one same minor trait
+	if( !TwoStagedTrait(uiSkillTraitNumber) )
+		return ( min(1, ubNumberOfTraits) );
 	else
-	{
-		if (pSoldier->stats.ubSkillTraits[ 0 ] == uiSkillTraitNumber)
-			ubNumberOfTraits++;
-		if (pSoldier->stats.ubSkillTraits[ 1 ] == uiSkillTraitNumber)
-			ubNumberOfTraits++;	
-
-		// Electronics, Ambidextrous and Camouflaged can only be of one grade
-		if( uiSkillTraitNumber == ELECTRONICS_OT || 
-			 uiSkillTraitNumber == AMBIDEXT_OT ||
-			  uiSkillTraitNumber == CAMOUFLAGED_OT )
-			return ( min(1, ubNumberOfTraits) );
-		else
-			return ( ubNumberOfTraits );
-	}
+		return ( min(2, ubNumberOfTraits) );
 }
 
 UINT8 GetSquadleadersCountInVicinity( SOLDIERTYPE * pSoldier, BOOLEAN fWithHigherLevel, BOOLEAN fDontCheckDistance )
@@ -2772,7 +2739,7 @@ UINT16	GridNoSpotterCTHBonus( SOLDIERTYPE* pSniper, INT32 sGridNo, INT8 bTeam)
 				UINT32 value = 4 * itembonus + 30 * EffectiveExpLevel(pSoldier, TRUE) + EffectiveMarksmanship(pSoldier) + 2 * EffectiveWisdom(pSoldier);
 
 				// sevenfm: bonus for scout trait
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
+				if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 				{
 					value += 200;
 				}
@@ -2921,8 +2888,7 @@ BOOLEAN SOLDIERTYPE::CanOrderMilitia(SOLDIERTYPE *pTarget, BOOLEAN fRadio)
 	if (pTarget->stats.bLife < OKLIFE || pTarget->IsUnconscious() || pTarget->bDeafenedCounter > 0)
 		return FALSE;
 
-	//if (fRadio && HasExtendedEarOn(this, TRUE) && !SectorJammed() && (!gTacticalStatus.fEnemyInSector || gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, SQUADLEADER_NT)) ||
-	if (fRadio && HasExtendedEarOn(this, TRUE) && !SectorJammed() && gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, SQUADLEADER_NT) ||
+	if (fRadio && HasExtendedEarOn(this, TRUE) && !SectorJammed() && HAS_SKILL_TRAIT(this, SQUADLEADER_NT) ||
 		fRadio && this->CanUseRadio(FALSE) && !SectorJammed() ||
 		SoldierToSoldierLineOfSightTest(this, pTarget, TRUE, CALC_FROM_ALL_DIRS) && (fRadio && HasExtendedEarOn(this, TRUE) && !SectorJammed() || LOS_Soldier(this, pTarget, LOS_UNREADY, CALC_FROM_ALL_DIRS)))
 		return TRUE;

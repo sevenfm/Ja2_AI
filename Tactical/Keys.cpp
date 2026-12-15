@@ -833,9 +833,7 @@ BOOLEAN AttemptToBlowUpLock( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 		// possibly damage lock
 		UINT16 usExplosiveDamage;
 
-		if (!gGameOptions.fNewTraitSystem)
-			usExplosiveDamage = usDamage * 2;
-		else if (HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT))
 			usExplosiveDamage = usDamage * gSkillTraitValues.ubDEShapedChargeDamageMultiplier;
 		else
 			usExplosiveDamage = usDamage;

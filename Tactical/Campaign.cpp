@@ -313,7 +313,7 @@ void ProcessStatChange(MERCPROFILESTRUCT *pProfile, UINT8 ubStat, UINT16 usNumCh
 			}
 
 			// SANDRO - penalty for primitive people, they get lesser chance to gain point for certain skills
-			if ( gGameOptions.fNewTraitSystem && (usChance > 10) && (ubStat != EXPERAMT) && (pProfile->bCharacterTrait == CHAR_TRAIT_PRIMITIVE) )
+			if ( (usChance > 10) && (ubStat != EXPERAMT) && (pProfile->bCharacterTrait == CHAR_TRAIT_PRIMITIVE) )
 			{
 				switch (ubStat)
 				{
@@ -1312,40 +1312,22 @@ void HandleUnhiredMercDeaths( INT32 iProfileID )
 	sChance = 10 - pProfile->bExpLevel;
 
 	// SANDRO - certain traits makes us less likely to get killed
-	if ( gGameOptions.fNewTraitSystem )
-	{	
-		if (pProfile->bDisability != NO_DISABILITY)
-		{
-			sChance += 1;
-		}
-		if ( ProfileHasSkillTrait( iProfileID, SQUADLEADER_NT ) > 0 )
-			sChance -= ProfileHasSkillTrait( iProfileID, SQUADLEADER_NT );
-		if ( ProfileHasSkillTrait( iProfileID, TECHNICIAN_NT ) > 0 )
-			sChance -= ProfileHasSkillTrait( iProfileID, TECHNICIAN_NT );
-		if ( ProfileHasSkillTrait( iProfileID, DOCTOR_NT ) > 0 )
-			sChance -= ProfileHasSkillTrait( iProfileID, DOCTOR_NT );
-		if ( ProfileHasSkillTrait( iProfileID, STEALTHY_NT ) > 0 )
-			sChance -= ProfileHasSkillTrait( iProfileID, STEALTHY_NT );
-		if ( ProfileHasSkillTrait( iProfileID, BODYBUILDING_NT ) > 0 )
-			sChance -= ProfileHasSkillTrait( iProfileID, BODYBUILDING_NT );
-		if ( ProfileHasSkillTrait( iProfileID, SCOUTING_NT ) > 0 )
-			sChance -= ProfileHasSkillTrait( iProfileID, SCOUTING_NT );
+	if (pProfile->bDisability != NO_DISABILITY)
+	{
+		sChance += 1;
 	}
-	else
-	{		
-		switch (pProfile->bDisability)
-		{
-			case FORGETFUL:
-			case NERVOUS:
-			case PSYCHO:
-				// these guys are somewhat more likely to get killed (they have "problems")
-				sChance += 2;
-				break;
-		}
-		// stealthy guys are slightly less likely to get killed (they're careful)
-		if ( ProfileHasSkillTrait( iProfileID, STEALTHY_OT ) > 0 )
-			sChance -= ProfileHasSkillTrait( iProfileID, STEALTHY_OT );
-	}
+	if ( ProfileHasSkillTrait( iProfileID, SQUADLEADER_NT ) > 0 )
+		sChance -= ProfileHasSkillTrait( iProfileID, SQUADLEADER_NT );
+	if ( ProfileHasSkillTrait( iProfileID, TECHNICIAN_NT ) > 0 )
+		sChance -= ProfileHasSkillTrait( iProfileID, TECHNICIAN_NT );
+	if ( ProfileHasSkillTrait( iProfileID, DOCTOR_NT ) > 0 )
+		sChance -= ProfileHasSkillTrait( iProfileID, DOCTOR_NT );
+	if ( ProfileHasSkillTrait( iProfileID, STEALTHY_NT ) > 0 )
+		sChance -= ProfileHasSkillTrait( iProfileID, STEALTHY_NT );
+	if ( ProfileHasSkillTrait( iProfileID, BODYBUILDING_NT ) > 0 )
+		sChance -= ProfileHasSkillTrait( iProfileID, BODYBUILDING_NT );
+	if ( ProfileHasSkillTrait( iProfileID, SCOUTING_NT ) > 0 )
+		sChance -= ProfileHasSkillTrait( iProfileID, SCOUTING_NT );
 
 	if ((INT16) PreRandom(1000) < sChance)
 	{

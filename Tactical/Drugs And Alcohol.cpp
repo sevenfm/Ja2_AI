@@ -233,70 +233,49 @@ BOOLEAN ApplyDrugs( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObject, BOOLEAN fUseAPs 
 				////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 				// SANDRO - if our stat is damaged through facility event, make it healable
 				// Permanently lower certain stats...
-				if ( gGameOptions.fNewTraitSystem )
+				// WISDOM decrease
+				if ( pSoldier->stats.bWisdom > 5 )
 				{
-					// WISDOM decrease
-					if ( pSoldier->stats.bWisdom > 5 )
-					{
-						pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_WISDOM ] += 5;
-						pSoldier->stats.bWisdom -= 5;
-					}
-					else
-					{
-						pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_WISDOM ] += (pSoldier->stats.bWisdom - 1);
-						pSoldier->stats.bWisdom = 1;
-					}
-					// DEXTERITY decrease
-					if ( pSoldier->stats.bDexterity > 5 )
-					{
-						pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_DEXTERITY ] += 5;
-						pSoldier->stats.bDexterity -= 5;
-					}
-					else
-					{
-						pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_DEXTERITY ] += (pSoldier->stats.bDexterity - 1);
-						pSoldier->stats.bDexterity = 1;
-					}
-					// STRENGTH decrease
-					if ( pSoldier->stats.bStrength > 5 )
-					{
-						pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_STRENGTH ] += 5;
-						pSoldier->stats.bStrength -= 5;
-					}
-					else
-					{
-						pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_STRENGTH ] += (pSoldier->stats.bStrength - 1);
-						pSoldier->stats.bStrength = 1;
-					}
-					// AGILITY decrease
-					if ( pSoldier->stats.bAgility > 5 )
-					{
-						pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_AGILITY ] += 5;
-						pSoldier->stats.bAgility -= 5;
-					}
-					else
-					{
-						pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_AGILITY ] += (pSoldier->stats.bAgility - 1);
-						pSoldier->stats.bAgility = 1;
-					}
+					pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_WISDOM ] += 5;
+					pSoldier->stats.bWisdom -= 5;
 				}
-				else // old system
+				else
 				{
-					pSoldier->stats.bAgility	= __max(1, pSoldier->stats.bWisdom-5);
-					pSoldier->stats.bDexterity	= __max(1, pSoldier->stats.bDexterity-5);
-					pSoldier->stats.bStrength	= __max(1, pSoldier->stats.bStrength-5);
-					pSoldier->stats.bAgility	= __max(1, pSoldier->stats.bAgility-5);
-					
-					// make those stats RED for a while...
-					// SANDRO - we don't need to do this with new system, as we simply show all damaged stats in red until healed
-					pSoldier->timeChanges.uiChangeWisdomTime = GetJA2Clock();
-					pSoldier->usValueGoneUp &= ~( WIS_INCREASE );
-					pSoldier->timeChanges.uiChangeDexterityTime = GetJA2Clock();
-					pSoldier->usValueGoneUp &= ~( DEX_INCREASE );
-					pSoldier->timeChanges.uiChangeStrengthTime = GetJA2Clock();
-					pSoldier->usValueGoneUp &= ~( STRENGTH_INCREASE );
-					pSoldier->timeChanges.uiChangeAgilityTime = GetJA2Clock();
-					pSoldier->usValueGoneUp &= ~( AGIL_INCREASE );
+					pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_WISDOM ] += (pSoldier->stats.bWisdom - 1);
+					pSoldier->stats.bWisdom = 1;
+				}
+				// DEXTERITY decrease
+				if ( pSoldier->stats.bDexterity > 5 )
+				{
+					pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_DEXTERITY ] += 5;
+					pSoldier->stats.bDexterity -= 5;
+				}
+				else
+				{
+					pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_DEXTERITY ] += (pSoldier->stats.bDexterity - 1);
+					pSoldier->stats.bDexterity = 1;
+				}
+				// STRENGTH decrease
+				if ( pSoldier->stats.bStrength > 5 )
+				{
+					pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_STRENGTH ] += 5;
+					pSoldier->stats.bStrength -= 5;
+				}
+				else
+				{
+					pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_STRENGTH ] += (pSoldier->stats.bStrength - 1);
+					pSoldier->stats.bStrength = 1;
+				}
+				// AGILITY decrease
+				if ( pSoldier->stats.bAgility > 5 )
+				{
+					pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_AGILITY ] += 5;
+					pSoldier->stats.bAgility -= 5;
+				}
+				else
+				{
+					pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_AGILITY ] += (pSoldier->stats.bAgility - 1);
+					pSoldier->stats.bAgility = 1;
 				}
 				////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 				if(pSoldier->ubProfile != NO_PROFILE)
@@ -572,8 +551,7 @@ void HandleEndTurnDrugAdjustments( SOLDIERTYPE *pSoldier )
 		// sevenfm: restore 1-3 points every turn, less points with each use
 		INT8 bLifePerRegenPoint = LIFE_GAIN_PER_REGEN_POINT + min((INT16)Random(3), max(0, 4 - pSoldier->bRegenBoostersUsedToday));
 
-		/*if( gGameOptions.fNewTraitSystem &&
-			pSoldier->stats.bLifeMax >= OKLIFE + bLifePerRegenPoint )
+		/*if( pSoldier->stats.bLifeMax >= OKLIFE + bLifePerRegenPoint )
 		{
 			// sevenfm: damage max health when using regen boosters
 			INT8 bStatLoss = Random( min( bLifePerRegenPoint, pSoldier->stats.bLifeMax - pSoldier->stats.bLife ) ) / 2 ;

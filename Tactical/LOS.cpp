@@ -474,10 +474,8 @@ INT8 GetStealth( SOLDIERTYPE* pSoldier )
 	// sevenfm: add soldier bonuses here
 	stealth += pSoldier->GetBackgroundValue(BG_PERC_STEALTH);
 
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
 		stealth += gSkillTraitValues.ubSTStealthBonus;
-	else if (!gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, STEALTHY_OT))
-		stealth += gGameExternalOptions.ubStealthTraitCoverValue * NUM_SKILL_TRAITS( pSoldier, STEALTHY_OT );
 
 	// sevenfm: muzzle flash removes stealth effect
 	if (pSoldier->flags.fMuzzleFlash && pSoldier->flags.fMuzzleFlash != (1 + LASER_TYPE_IR))
@@ -743,7 +741,7 @@ INT8 GetSightAdjustmentThroughMovement( SOLDIERTYPE* pSoldier, const INT8& bTile
 	INT8 bMovementAdjustment = bTilesMoved * ( 100 - bStealthPercent ) / 100;
 
 	// SANDRO - added reduction of penalty for moving for Stealthy trait with new traits
-	if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT ))
+	if ( HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT ))
 		bMovementAdjustment = max(0, (bMovementAdjustment * (100 - gSkillTraitValues.ubSTStealthPenaltyForMovingReduction) / 100) );
 
 	// sevenfm: r7780 fix
@@ -8790,13 +8788,10 @@ FLOAT CalcEffectiveMagFactor( SOLDIERTYPE *pShooter, FLOAT fRealMagFactor )
 	INT8 bWisdom = EffectiveWisdom(pShooter);
 	INT8 bScopeDifficulty = 100 - (INT8)(100 / fRealMagFactor);
 	INT8 bNumSpecialSkills = 0;
-	if (gGameOptions.fNewTraitSystem)
-	{
-		if (HAS_SKILL_TRAIT(pShooter, SNIPER_NT))
-			bNumSpecialSkills = 2 * NUM_SKILL_TRAITS(pShooter, SNIPER_NT);
-		else if (HAS_SKILL_TRAIT(pShooter, RANGER_NT))
-			bNumSpecialSkills = NUM_SKILL_TRAITS(pShooter, RANGER_NT) == 2;
-	}
+	if (HAS_SKILL_TRAIT(pShooter, SNIPER_NT))
+		bNumSpecialSkills = 2 * NUM_SKILL_TRAITS(pShooter, SNIPER_NT);
+	else if (HAS_SKILL_TRAIT(pShooter, RANGER_NT))
+		bNumSpecialSkills = NUM_SKILL_TRAITS(pShooter, RANGER_NT) == 2;
 	INT8 bScopeSkill = (2 * bMarksmanship + bWisdom + 10 * bExpLevel + 25 * bNumSpecialSkills) / 5;
 
 	if (bScopeSkill < bScopeDifficulty)
@@ -8810,20 +8805,17 @@ FLOAT CalcEffectiveMagFactor( SOLDIERTYPE *pShooter, FLOAT fRealMagFactor )
 	FLOAT fFinalEffectiveFactor = 0.1f;
 
 	// new trait system grants special thresholds
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		// snipers have most training
-		if ( NUM_SKILL_TRAITS( pShooter, SNIPER_NT ) == 2 )
-			fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_SNIPER / 100.0f;
+	// snipers have most training
+	if ( NUM_SKILL_TRAITS( pShooter, SNIPER_NT ) == 2 )
+		fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_SNIPER / 100.0f;
 
-		// marksmen also have sniper training but not as much
-		else if ( NUM_SKILL_TRAITS( pShooter, SNIPER_NT ) == 1 )
-			fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_MARKSMAN / 100.0f;
+	// marksmen also have sniper training but not as much
+	else if ( NUM_SKILL_TRAITS( pShooter, SNIPER_NT ) == 1 )
+		fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_MARKSMAN / 100.0f;
 
-		// rangers have some scope training too
-		else if ( NUM_SKILL_TRAITS( pShooter, RANGER_NT ) == 2 )
-			fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_RANGER / 100.0f;
-	}
+	// rangers have some scope training too
+	else if ( NUM_SKILL_TRAITS( pShooter, RANGER_NT ) == 2 )
+		fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_RANGER / 100.0f;
 
 	// this defines the minimum effective magnification any shooter gets
 	FLOAT fFixedPart = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM / 100.0f;
@@ -9691,25 +9683,14 @@ UINT32 CalcCounterForceAccuracy(SOLDIERTYPE *pShooter, OBJECTTYPE *pWeapon, UINT
 	// SANDRO - shooting dual bursts is somehow harder to control, unless we are ambidextrous
 	if ( pShooter->IsValidSecondHandBurst() )
 	{
-		if ( gGameOptions.fNewTraitSystem )
-		{
-			if ( !(HAS_SKILL_TRAIT( pShooter, AMBIDEXTROUS_NT )) )
-				uiCounterForceAccuracy = uiCounterForceAccuracy*9/10; // -10% 
-		}
-		else
-		{
-			if ( !(HAS_SKILL_TRAIT( pShooter, AMBIDEXT_OT )) )
-				uiCounterForceAccuracy = uiCounterForceAccuracy*9/10; // -10% 
-		}
+		if ( !(HAS_SKILL_TRAIT( pShooter, AMBIDEXTROUS_NT )) )
+			uiCounterForceAccuracy = uiCounterForceAccuracy*9/10; // -10% 
 	}
 
 	// Now add the effect of the AutoWeapons skill. It "bridges" a portion of the gap between shooter's actual accuracy 
 	// and 100% accuracy. For instance, if the divisor is set to 2 in the INI, the first skill level will close 50% of 
 	// the gap, the second skill level closes another 25%.
-	if(gGameOptions.fNewTraitSystem)
-		traitLoop = NUM_SKILL_TRAITS( pShooter, AUTO_WEAPONS_NT );
-	else
-		traitLoop = NUM_SKILL_TRAITS( pShooter, AUTO_WEAPS_OT );
+	traitLoop = NUM_SKILL_TRAITS( pShooter, AUTO_WEAPONS_NT );
 
 	for (INT32 x = 0; x < traitLoop; x++)
 	{
@@ -9883,16 +9864,6 @@ void CalcPreRecoilOffset( SOLDIERTYPE *pShooter, OBJECTTYPE *pWeapon, FLOAT *dMu
 
 	// AUTO-WEAPONS skill is used to bridge the gap between Combined Skill and 100%. 
 	// Each level of the skill adds a fraction of the distance, as defined by the INI file.
-	/*if(gGameOptions.fNewTraitSystem)
-		traitLoop = NUM_SKILL_TRAITS( pShooter, AUTO_WEAPONS_NT );
-	else
-		traitLoop = NUM_SKILL_TRAITS( pShooter, AUTO_WEAPS_OT );
-
-	for (INT8 bLoop = 0; bLoop < traitLoop; bLoop++)
-	{
-		iDifference = (100.0 - iCombinedSkill) / gGameCTHConstants.PRE_RECOIL_AUTO_WEAPONS_SKILL;
-		iCombinedSkill += iDifference;
-	}*/
 
 	// Limit to a 0-100 scale, just in case.
 	UINT32 uiPreRecoilAbility = (UINT32)min(100, max(iCombinedSkill, 0));

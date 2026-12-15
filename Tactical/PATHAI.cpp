@@ -1577,7 +1577,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 				///////////////////////////////////////////////////////////////////////////////////////////////
 				// SANDRO - STOMP traits - Athletics trait decreases movement cost
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(s, ATHLETICS_NT))
+				if (HAS_SKILL_TRAIT(s, ATHLETICS_NT))
 				{
 					ubAPCost = max(1, (INT16)(((FLOAT)ubAPCost * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
 				}
@@ -1612,7 +1612,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				if (s->bStealthMode)
 				{
 					// STOMP traits - Stealthy trait decreases stealth AP modifier
-					if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(s, STEALTHY_NT))
+					if (HAS_SKILL_TRAIT(s, STEALTHY_NT))
 					{
 						ubAPCost += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
 					}
@@ -2648,7 +2648,7 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 						sMovementAPsCost += APBPConstants[AP_REVERSE_MODIFIER];										
 					
 					// STOMP traits - Athletics trait decreases movement cost
-					if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSold, ATHLETICS_NT))
+					if (HAS_SKILL_TRAIT(pSold, ATHLETICS_NT))
 					{
 						sMovementAPsCost = max(1, (INT16)(((FLOAT)sMovementAPsCost * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5));
 					}
@@ -2674,7 +2674,7 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 					if (pSold->bStealthMode || bStealth)
 					{
 						// STOMP traits - Stealthy trait decreases stealth AP modifier
-						if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSold, STEALTHY_NT))
+						if (HAS_SKILL_TRAIT(pSold, STEALTHY_NT))
 						{
 							sMovementAPsCost += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
 						}
@@ -2749,7 +2749,7 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 					sMovementAPsCost += APBPConstants[AP_REVERSE_MODIFIER];
 				}
 				// STOMP traits - Athletics trait decreases movement cost
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSold, ATHLETICS_NT))
+				if (HAS_SKILL_TRAIT(pSold, ATHLETICS_NT))
 				{
 					sPointsWalk += max(1, (INT16)(((FLOAT)(sMovementAPsCost + APBPConstants[AP_MODIFIER_WALK]) * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
 					sPointsCrawl += max(1, (INT16)(((FLOAT)(sMovementAPsCost + APBPConstants[AP_MODIFIER_CRAWL]) * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
@@ -2809,7 +2809,7 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 				if (pSold->bStealthMode || bStealth)
 				{
 					// STOMP traits - Stealthy trait decreases stealth AP modifier
-					if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSold, STEALTHY_NT))
+					if (HAS_SKILL_TRAIT(pSold, STEALTHY_NT))
 					{
 						sPointsWalk += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
 						sPointsCrawl += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
