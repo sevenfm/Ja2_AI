@@ -7661,62 +7661,6 @@ void DrawWeaponValues( OBJECTTYPE * gpItemDescObject )
 					DrawPropertyTextInColour( L"-", ubNumLine, 3, ITEMDESC_FONTNEGATIVE );
 				}
 				
-				/*
-				// RECOIL Y
-
-				// Set line to draw into
-				ubNumLine = 20;
-				// Set Y coordinates
-				sTop = gItemDescGenRegions[ubNumLine][1].sTop;
-				sHeight = gItemDescGenRegions[ubNumLine][1].sBottom - sTop;
-
-				// Print base value
-				SetFontForeground( 5 );
-				sLeft = gItemDescGenRegions[ubNumLine][1].sLeft;
-				sWidth = gItemDescGenRegions[ubNumLine][1].sRight - sLeft;
-				swprintf( pStr, L"%d", iRecoilY );
-				FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				mprintf( usX, usY, pStr );
-
-				// Print modifier
-				SetFontForeground( 5 );
-				if ( (iRecoilYModifier < 0 && iRecoilY > 0) || (iRecoilYModifier > 0 && iRecoilY < 0) )
-				{
-					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-				}
-				else if ( (iRecoilYModifier > 0 && iRecoilY > 0) || (iRecoilYModifier < 0 && iRecoilY < 0) )
-				{
-					SetFontForeground( ITEMDESC_FONTNEGATIVE );
-				}
-				// Add positive/negative sign
-				if ( iRecoilYModifier > 0 )
-				{
-					swprintf( pStr, L"+%d", iRecoilYModifier );
-				}
-				else if ( iRecoilYModifier < 0 )
-				{
-					swprintf( pStr, L"%d", iRecoilYModifier );
-				}
-				else
-				{
-					swprintf( pStr, L"--" );
-				}
-				sLeft = gItemDescGenRegions[ubNumLine][2].sLeft;
-				sWidth = gItemDescGenRegions[ubNumLine][2].sRight - sLeft;
-				FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				mprintf( usX, usY, pStr );
-
-				// Print final value
-				SetFontForeground( FONT_MCOLOR_WHITE );
-				sLeft = gItemDescGenRegions[ubNumLine][3].sLeft;
-				sWidth = gItemDescGenRegions[ubNumLine][3].sRight - sLeft;
-				swprintf( pStr, L"%d", iFinalRecoilY );
-				FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				mprintf( usX, usY, pStr );
-
-				// Reset font color
-				SetFontForeground( 6 );
-				*/
 			}
 			else if( fComparisonMode && ( Item[ gpComparedItemDescObject->usItem ].usItemClass == IC_GUN && !Item[ gpComparedItemDescObject->usItem].rocketlauncher
 				&& GetShotsPerBurst(gpComparedItemDescObject)> 0 || GetAutofireShotsPerFiveAPs(gpComparedItemDescObject) ) )

@@ -310,65 +310,6 @@ INT8 CreatureDecideActionGreen( SOLDIERTYPE * pSoldier )
 			}
 		}
 
-		/*
-		if (pSoldier->aiData.bMobility == CREATURE_MOBILE)
-		{
-		////////////////////////////////////////////////////////////////////////////
-		// SEEK FRIEND: determine %chance for man to pay a friendly visit
-		////////////////////////////////////////////////////////////////////////////
-		iChance = 25;
-
-		// set base chance and maximum seeking distance according to orders
-		switch (pSoldier->aiData.bOrders)
-		{
-		case STATIONARY:	 iChance += -20; break;
-		case ONGUARD:		iChance += -15; break;
-		case ONCALL:						 break;
-		case CLOSEPATROL:	iChance += +10; break;
-		case RNDPTPATROL:
-		case POINTPATROL:	iChance	= -10; break;
-		case FARPATROL:		iChance += +20; break;
-		case SEEKENEMY:		iChance += -10; break;
-		}
-
-		// modify for attitude
-		switch (pSoldier->aiData.bAttitude)
-		{
-		case DEFENSIVE:						break;
-		case BRAVESOLO:		iChance /= 2;	break;	// loners
-		case BRAVEAID:		iChance += 10;	break;	// friendly
-		case CUNNINGSOLO:	iChance /= 2;	break;	// loners
-		case CUNNINGAID:	 iChance += 10;	break;	// friendly
-		case AGGRESSIVE:						break;
-		}
-
-		// reduce chance for any injury, less likely to wander around when hurt
-		iChance -= (pSoldier->stats.bLifeMax - pSoldier->stats.bLife);
-
-		// reduce chance if breath is down
-		iChance -= (100 - pSoldier->bBreath);		 // very likely to wait when exhausted
-
-		if ((INT16) PreRandom(100) < iChance)
-		{
-		if (RandomFriendWithin(pSoldier))
-		{
-		#ifdef DEBUGDECISIONS
-		sprintf(tempstr,"%s - SEEK FRIEND at grid %d",pSoldier->name,pSoldier->aiData.usActionData);
-		AIPopMessage(tempstr);
-		#endif
-
-		if (!gfTurnBasedAI)
-		{
-		// pause at the end of the walk!
-		pSoldier->aiData.bNextAction = AI_ACTION_WAIT;
-		pSoldier->aiData.usNextActionData = (UINT16) REALTIME_CREATURE_AI_DELAY;
-		}
-
-		return(AI_ACTION_SEEK_FRIEND);
-		}
-		}
-		}
-		*/
 
 		////////////////////////////////////////////////////////////////////////////
 		// LOOK AROUND: determine %chance for man to turn in place

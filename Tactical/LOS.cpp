@@ -9188,56 +9188,6 @@ void CalcRangeCompensationOffset( SOLDIERTYPE *pShooter, FLOAT *dMuzzleOffsetY, 
 }
 
 
-/*void CalcMuzzleSway( SOLDIERTYPE *pShooter, FLOAT *dMuzzleOffsetX, FLOAT *dMuzzleOffsetY, FLOAT iAperture )
-{
-	/////////////////////////////////////////////////////////////////////////////////////////////
-	// HEADROCK HAM 4: New Shooting Mechanism, Muzzle Sway
-	//
-	// In the new system, our "CTH" is replaced with a value called "Muzzle Sway". It represents
-	// a randomal sway of our gun's muzzle as we pull the trigger. The better our aim, the less our
-	// muzzle might sway from the target's center when we take the shot.
-	//
-	// To determine how far a shot can go from the center, we have the Shot Aperture value, calculated earlier
-	// in the calling function and fed to us here. Imagine it as a circle drawn around the target, with a specific
-	// radius, within which our muzzle may point anywhere.
-	// This only tells us how far our muzzle MIGHT deviate from the center. How much it actually deviates is 
-	// completely randomal, allowing perfect (0 deviation) shots to occur even if the Shot Aperture circle is 
-	// gigantic. Of course, the smaller the Aperture, the more likely we are to deviate only a small distance (or none).
-
-	// Start by randomizing the general distance of the muzzle point from the center of the target.
-	// HEADROCK HAM 5: Using a better distribution system for random values.
-	FLOAT RandomMuzzleSway = sqrt((FLOAT)PreRandom( 1000 ) / (FLOAT)1000);
-	
-	// Randomize an angle of deviation, in Radians.
-	FLOAT dRandomAngleRadians = (FLOAT)(PreRandom(6283) / 1000.0f);
-
-	// Trigonometry!
-	FLOAT dDeltaX = (sin(dRandomAngleRadians) * RandomMuzzleSway) * iAperture;
-	FLOAT dDeltaY = (cos(dRandomAngleRadians) * RandomMuzzleSway) * iAperture;
-
-	// The new Vertical Bias constant turns circular deviation into an ellipse. This can be used to reduce the distance
-	// of up/down deviation. To balance things out, lateral (left/right) deviation is increased by the same proportion.
-	// Vertical bias is applied based on stance. You get a flatter ellipse when prone, and no ellipse (a circle) when standing.
-	FLOAT dVerticalBias = gGameCTHConstants.VERTICAL_BIAS;
-	switch (gAnimControl[ pShooter->usAnimState ].ubEndHeight)
-	{
-		case ANIM_STAND:
-			dVerticalBias = 1.0;
-			break;
-		case ANIM_PRONE:
-			// No change - full bias.
-			break;
-		case ANIM_CROUCH:
-			dVerticalBias = 1.0f + ((dVerticalBias - 1.0f) * 0.66f);
-			break;
-	}
-
-	// Now that we have the distance on both axes, we can apply it to the Muzzle Offset value which we were fed
-	// from the calling function.
-
-	*dMuzzleOffsetX += dDeltaX;
-	*dMuzzleOffsetY += dDeltaY * dVerticalBias;
-}*/
 
 void CalcMuzzleSway(SOLDIERTYPE *pShooter, FLOAT *dMuzzleOffsetX, FLOAT *dMuzzleOffsetY, FLOAT iAperture, UINT32 uiRange)
 {
