@@ -74,6 +74,7 @@
     <ClInclude Include="timer.h" />
     <ClInclude Include="TopicIDs.h" />
     <ClInclude Include="TopicOps.h" />
+    <ClInclude Include="StringConvert.h" />
     <ClInclude Include="Types.h" />
     <ClInclude Include="video.h" />
     <ClInclude Include="vobject.h" />

@@ -159,6 +159,9 @@
     <ClInclude Include="TopicOps.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="StringConvert.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Types.h">
       <Filter>Header Files</Filter>
     </ClInclude>
