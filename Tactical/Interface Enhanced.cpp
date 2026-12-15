@@ -5900,6 +5900,12 @@ void DrawWeaponValues( OBJECTTYPE * gpItemDescObject )
 
 	// ShotsPer4Turns -> ubAttackAPs, used later for all shot AP values
 	ubAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpItemDescObject, NULL );
+	// gemini: close description box if weapon has no valid attack APs (e.g. item was thrown/removed while box was open)
+	if ( ubAttackAPs == -1 )
+	{
+		DeleteItemDescriptionBox( );
+		return;
+	}
 	INT16 ubBasicAttackAPs = BaseAPsToShootOrStabNoModifier( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpItemDescObject );
 
 	//////////////////////////////////////////////////////////////////////////////////////////

@@ -5132,7 +5132,8 @@ void InitItemDescriptionBoxStartCoords( BOOLEAN fUsingNAS )
 			ITEMDESC_WIDTH		= 320; // OIV only
 		}
 
-		if(UsingNewInventorySystem() == true && guiCurrentScreen == GAME_SCREEN || guiCurrentScreen == SHOPKEEPER_SCREEN)
+		// gemini: parenthesize screen check to match NAS branch above
+		if(UsingNewInventorySystem() == true && (guiCurrentScreen == GAME_SCREEN || guiCurrentScreen == SHOPKEEPER_SCREEN))
 		{
 			if (iResolution >= _640x480 && iResolution < _800x600)
 				ITEMDESC_WIDTH = 526;
@@ -7669,9 +7670,11 @@ void RenderItemDescriptionBox( )
 			}
 			else
 			{
+				// gemini: draw greyed-out money separator label once after disabling buttons, not 4 times inside loop
 				for (INT8 x = 0; x < 4; x++)
 				{
 					DisableButton(guiMoneyButtonBtn[ x ]);
+				}
 				//Labels
 				SetFont( BLOCKFONT2 );
 				SetFontShadow( DEFAULT_SHADOW );
@@ -7682,7 +7685,6 @@ void RenderItemDescriptionBox( )
 					mprintf( (UINT16)(gMoneyButtonLoc.x + gMoneyButtonOffsets[4].x), (UINT16)(gMoneyButtonLoc.y + gMoneyButtonOffsets[4].y), gzMoneyAmounts[5] );
 				else
 					mprintf( (UINT16)(gMoneyButtonLoc.x + gMoneyButtonOffsets[4].x), (UINT16)(gMoneyButtonLoc.y + gMoneyButtonOffsets[4].y ), gzMoneyAmounts[4] );
-				}
 			}
 //		}
 //		else if ( Item[ gpItemDescObject->usItem ].usItemClass == IC_MONEY )
