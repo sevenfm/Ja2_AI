@@ -1934,17 +1934,14 @@ BOOLEAN RecruitRPC( UINT8 ubCharNum )
 	}
 
 	// r8405 fix
-	if ( gGameOptions.fNewTraitSystem )
+	// Flugente: people recruited in Arulco are known to the enemy as civilians or even soldiers. So they will be covert when recruited. Of course, this is not for the rebels...
+	if ( ubCharNum == DEVIN || ubCharNum == HAMOUS || ubCharNum == SLAY || ubCharNum == VINCE || ubCharNum == MADDOG || ubCharNum == MICKY )
 	{
-		// Flugente: people recruited in Arulco are known to the enemy as civilians or even soldiers. So they will be covert when recruited. Of course, this is not for the rebels...
-		if ( ubCharNum == DEVIN || ubCharNum == HAMOUS || ubCharNum == SLAY || ubCharNum == VINCE || ubCharNum == MADDOG || ubCharNum == MICKY )
-		{
-			pNewSoldier->usSoldierFlagMask |= (SOLDIER_COVERT_CIV|SOLDIER_COVERT_NPC_SPECIAL);
-		}
-		else if ( ubCharNum == IGGY || ubCharNum == CONRAD )
-		{
-			pNewSoldier->usSoldierFlagMask |= (SOLDIER_COVERT_SOLDIER|SOLDIER_COVERT_NPC_SPECIAL);
-		}
+		pNewSoldier->usSoldierFlagMask |= (SOLDIER_COVERT_CIV|SOLDIER_COVERT_NPC_SPECIAL);
+	}
+	else if ( ubCharNum == IGGY || ubCharNum == CONRAD )
+	{
+		pNewSoldier->usSoldierFlagMask |= (SOLDIER_COVERT_SOLDIER|SOLDIER_COVERT_NPC_SPECIAL);
 	}
 
 	// handle town loyalty adjustment
@@ -2074,7 +2071,7 @@ BOOLEAN RecruitEPC( UINT8 ubCharNum )
 
 	// r8405 fix
 	// Flugente: people recruited in Arulco are known to the enemy as civilians or even soldiers. So they will be covert when recruited. Of course, this is not for the rebels/vehicles/robots
-	if ( gGameOptions.fNewTraitSystem && !(pNewSoldier->flags.uiStatusFlags & (SOLDIER_ROBOT | SOLDIER_VEHICLE)) )
+	if ( !(pNewSoldier->flags.uiStatusFlags & (SOLDIER_ROBOT | SOLDIER_VEHICLE)) )
 	{
 		pNewSoldier->usSoldierFlagMask |= (SOLDIER_COVERT_CIV | SOLDIER_COVERT_NPC_SPECIAL);
 	}
@@ -2629,20 +2626,10 @@ void OverwriteMercProfileWithXMLData( UINT32 uiLoop )
 
 		///////////////////////////////////////////////////////////////////////////////////////////
 		// SANDRO - old/new traits
-		if (gGameOptions.fNewTraitSystem)
-		{
-			if (tempProfiles[ uiLoop ].bCharacterTrait >= NUM_CHAR_TRAITS || tempProfiles[ uiLoop ].bCharacterTrait < CHAR_TRAIT_NORMAL )
-				gMercProfiles[ uiLoop ].bCharacterTrait = CHAR_TRAIT_NORMAL;
-			else
-				gMercProfiles[ uiLoop ].bCharacterTrait = tempProfiles[ uiLoop ].bCharacterTrait ;
-		}
+		if (tempProfiles[ uiLoop ].bCharacterTrait >= NUM_CHAR_TRAITS || tempProfiles[ uiLoop ].bCharacterTrait < CHAR_TRAIT_NORMAL )
+			gMercProfiles[ uiLoop ].bCharacterTrait = CHAR_TRAIT_NORMAL;
 		else
-		{
-			if (tempProfiles[ uiLoop ].bAttitude >= NUM_ATTITUDES || tempProfiles[ uiLoop ].bAttitude < ATT_NORMAL )
-				gMercProfiles[ uiLoop ].bAttitude = ATT_NORMAL;
-			else
-				gMercProfiles[ uiLoop ].bAttitude = tempProfiles[ uiLoop ].bAttitude ;
-		}
+			gMercProfiles[ uiLoop ].bCharacterTrait = tempProfiles[ uiLoop ].bCharacterTrait ;
 
 		if (tempProfiles[ uiLoop ].bDisability >= NUM_DISABILITIES || tempProfiles[ uiLoop ].bDisability < NO_DISABILITY )
 			gMercProfiles[ uiLoop ].bDisability = NO_DISABILITY;
@@ -2670,68 +2657,43 @@ void OverwriteMercProfileWithXMLData( UINT32 uiLoop )
 		gMercProfiles[ uiLoop ].bEvolution = tempProfiles[ uiLoop ].bEvolution ;
 		//////////////////////////////////////////////////////////////////////////////////////
 		// SANDRO - Check old/new traits and repair possible errors
-		if (gGameOptions.fNewTraitSystem)
+		gMercProfiles[ uiLoop ].bSkillTraits[0] = tempProfiles[ uiLoop ].bNewSkillTrait1;
+		gMercProfiles[ uiLoop ].bSkillTraits[1] = tempProfiles[ uiLoop ].bNewSkillTrait2;
+		gMercProfiles[ uiLoop ].bSkillTraits[2] = tempProfiles[ uiLoop ].bNewSkillTrait3;
+		gMercProfiles[ uiLoop ].bSkillTraits[3] = tempProfiles[ uiLoop ].bNewSkillTrait4;
+		gMercProfiles[ uiLoop ].bSkillTraits[4] = tempProfiles[ uiLoop ].bNewSkillTrait5;
+		gMercProfiles[ uiLoop ].bSkillTraits[5] = tempProfiles[ uiLoop ].bNewSkillTrait6;
+		gMercProfiles[ uiLoop ].bSkillTraits[6] = tempProfiles[ uiLoop ].bNewSkillTrait7;
+		gMercProfiles[ uiLoop ].bSkillTraits[7] = tempProfiles[ uiLoop ].bNewSkillTrait8;
+		gMercProfiles[ uiLoop ].bSkillTraits[8] = tempProfiles[ uiLoop ].bNewSkillTrait9;
+		gMercProfiles[ uiLoop ].bSkillTraits[9] = tempProfiles[ uiLoop ].bNewSkillTrait10;
+		gMercProfiles[ uiLoop ].bSkillTraits[10] = tempProfiles[ uiLoop ].bNewSkillTrait11;
+		gMercProfiles[ uiLoop ].bSkillTraits[11] = tempProfiles[ uiLoop ].bNewSkillTrait12;
+		gMercProfiles[ uiLoop ].bSkillTraits[12] = tempProfiles[ uiLoop ].bNewSkillTrait13;
+		gMercProfiles[ uiLoop ].bSkillTraits[13] = tempProfiles[ uiLoop ].bNewSkillTrait14;
+		gMercProfiles[ uiLoop ].bSkillTraits[14] = tempProfiles[ uiLoop ].bNewSkillTrait15;
+		gMercProfiles[ uiLoop ].bSkillTraits[15] = tempProfiles[ uiLoop ].bNewSkillTrait16;
+		gMercProfiles[ uiLoop ].bSkillTraits[16] = tempProfiles[ uiLoop ].bNewSkillTrait17;
+		gMercProfiles[ uiLoop ].bSkillTraits[17] = tempProfiles[ uiLoop ].bNewSkillTrait18;
+		gMercProfiles[ uiLoop ].bSkillTraits[18] = tempProfiles[ uiLoop ].bNewSkillTrait19;
+		gMercProfiles[ uiLoop ].bSkillTraits[19] = tempProfiles[ uiLoop ].bNewSkillTrait20;
+		gMercProfiles[ uiLoop ].bSkillTraits[20] = tempProfiles[ uiLoop ].bNewSkillTrait21;
+		gMercProfiles[ uiLoop ].bSkillTraits[21] = tempProfiles[ uiLoop ].bNewSkillTrait22;
+		gMercProfiles[ uiLoop ].bSkillTraits[22] = tempProfiles[ uiLoop ].bNewSkillTrait23;
+		gMercProfiles[ uiLoop ].bSkillTraits[23] = tempProfiles[ uiLoop ].bNewSkillTrait24;
+		gMercProfiles[ uiLoop ].bSkillTraits[24] = tempProfiles[ uiLoop ].bNewSkillTrait25;
+		gMercProfiles[ uiLoop ].bSkillTraits[25] = tempProfiles[ uiLoop ].bNewSkillTrait26;
+		gMercProfiles[ uiLoop ].bSkillTraits[26] = tempProfiles[ uiLoop ].bNewSkillTrait27;
+		gMercProfiles[ uiLoop ].bSkillTraits[27] = tempProfiles[ uiLoop ].bNewSkillTrait28;
+		gMercProfiles[ uiLoop ].bSkillTraits[28] = tempProfiles[ uiLoop ].bNewSkillTrait29;
+		gMercProfiles[ uiLoop ].bSkillTraits[29] = tempProfiles[ uiLoop ].bNewSkillTrait30;
+
+		// if we are out of skill number, make it no trait, otherwise set our trait right
+		for ( INT8 bCnt = 0; bCnt < 30; bCnt++ )
 		{
-			gMercProfiles[ uiLoop ].bSkillTraits[0] = tempProfiles[ uiLoop ].bNewSkillTrait1;
-			gMercProfiles[ uiLoop ].bSkillTraits[1] = tempProfiles[ uiLoop ].bNewSkillTrait2;
-			gMercProfiles[ uiLoop ].bSkillTraits[2] = tempProfiles[ uiLoop ].bNewSkillTrait3;
-			gMercProfiles[ uiLoop ].bSkillTraits[3] = tempProfiles[ uiLoop ].bNewSkillTrait4;
-			gMercProfiles[ uiLoop ].bSkillTraits[4] = tempProfiles[ uiLoop ].bNewSkillTrait5;
-			gMercProfiles[ uiLoop ].bSkillTraits[5] = tempProfiles[ uiLoop ].bNewSkillTrait6;
-			gMercProfiles[ uiLoop ].bSkillTraits[6] = tempProfiles[ uiLoop ].bNewSkillTrait7;
-			gMercProfiles[ uiLoop ].bSkillTraits[7] = tempProfiles[ uiLoop ].bNewSkillTrait8;
-			gMercProfiles[ uiLoop ].bSkillTraits[8] = tempProfiles[ uiLoop ].bNewSkillTrait9;
-			gMercProfiles[ uiLoop ].bSkillTraits[9] = tempProfiles[ uiLoop ].bNewSkillTrait10;
-			gMercProfiles[ uiLoop ].bSkillTraits[10] = tempProfiles[ uiLoop ].bNewSkillTrait11;
-			gMercProfiles[ uiLoop ].bSkillTraits[11] = tempProfiles[ uiLoop ].bNewSkillTrait12;
-			gMercProfiles[ uiLoop ].bSkillTraits[12] = tempProfiles[ uiLoop ].bNewSkillTrait13;
-			gMercProfiles[ uiLoop ].bSkillTraits[13] = tempProfiles[ uiLoop ].bNewSkillTrait14;
-			gMercProfiles[ uiLoop ].bSkillTraits[14] = tempProfiles[ uiLoop ].bNewSkillTrait15;
-			gMercProfiles[ uiLoop ].bSkillTraits[15] = tempProfiles[ uiLoop ].bNewSkillTrait16;
-			gMercProfiles[ uiLoop ].bSkillTraits[16] = tempProfiles[ uiLoop ].bNewSkillTrait17;
-			gMercProfiles[ uiLoop ].bSkillTraits[17] = tempProfiles[ uiLoop ].bNewSkillTrait18;
-			gMercProfiles[ uiLoop ].bSkillTraits[18] = tempProfiles[ uiLoop ].bNewSkillTrait19;
-			gMercProfiles[ uiLoop ].bSkillTraits[19] = tempProfiles[ uiLoop ].bNewSkillTrait20;
-			gMercProfiles[ uiLoop ].bSkillTraits[20] = tempProfiles[ uiLoop ].bNewSkillTrait21;
-			gMercProfiles[ uiLoop ].bSkillTraits[21] = tempProfiles[ uiLoop ].bNewSkillTrait22;
-			gMercProfiles[ uiLoop ].bSkillTraits[22] = tempProfiles[ uiLoop ].bNewSkillTrait23;
-			gMercProfiles[ uiLoop ].bSkillTraits[23] = tempProfiles[ uiLoop ].bNewSkillTrait24;
-			gMercProfiles[ uiLoop ].bSkillTraits[24] = tempProfiles[ uiLoop ].bNewSkillTrait25;
-			gMercProfiles[ uiLoop ].bSkillTraits[25] = tempProfiles[ uiLoop ].bNewSkillTrait26;
-			gMercProfiles[ uiLoop ].bSkillTraits[26] = tempProfiles[ uiLoop ].bNewSkillTrait27;
-			gMercProfiles[ uiLoop ].bSkillTraits[27] = tempProfiles[ uiLoop ].bNewSkillTrait28;
-			gMercProfiles[ uiLoop ].bSkillTraits[28] = tempProfiles[ uiLoop ].bNewSkillTrait29;
-			gMercProfiles[ uiLoop ].bSkillTraits[29] = tempProfiles[ uiLoop ].bNewSkillTrait30;
-
-			// if we are out of skill number, make it no trait, otherwise set our trait right
-			for ( INT8 bCnt = 0; bCnt < 30; bCnt++ )
+			if ( gMercProfiles[ uiLoop ].bSkillTraits[ bCnt ] >= NUM_SKILLTRAITS_NT || gMercProfiles[ uiLoop ].bSkillTraits[ bCnt ] < NO_SKILLTRAIT_NT )
 			{
-				if ( gMercProfiles[ uiLoop ].bSkillTraits[ bCnt ] >= NUM_SKILLTRAITS_NT || gMercProfiles[ uiLoop ].bSkillTraits[ bCnt ] < NO_SKILLTRAIT_NT )
-				{
-					gMercProfiles[ uiLoop ].bSkillTraits[ bCnt ] = 0 ;
-				}
-			}
-		}
-		else
-		{
-			gMercProfiles[ uiLoop ].bSkillTraits[0] = tempProfiles[ uiLoop ].bOldSkillTrait;
-			gMercProfiles[ uiLoop ].bSkillTraits[1] = tempProfiles[ uiLoop ].bOldSkillTrait2;
-
-			// if we have two same traits and cannot aquire expert level, ignore the second one
-			if( ( gMercProfiles[ uiLoop ].bSkillTraits[0] == ELECTRONICS_OT && gMercProfiles[ uiLoop ].bSkillTraits[1] == ELECTRONICS_OT ) ||
-				( gMercProfiles[ uiLoop ].bSkillTraits[0] == AMBIDEXT_OT && gMercProfiles[ uiLoop ].bSkillTraits[1] == AMBIDEXT_OT ) ||
-				( gMercProfiles[ uiLoop ].bSkillTraits[0] == CAMOUFLAGED_OT && gMercProfiles[ uiLoop ].bSkillTraits[1] == CAMOUFLAGED_OT ) )
-			{
-				gMercProfiles[ uiLoop ].bSkillTraits[1] = 0 ;
-			}
-
-			// if we are out of skill number, make it no trait, otherwise set our trait right
-			for ( INT8 bCnt = 0; bCnt < 30; bCnt++ )
-			{
-				if ( gMercProfiles[ uiLoop ].bSkillTraits[ bCnt ] >= NUM_SKILLTRAITS_OT || gMercProfiles[ uiLoop ].bSkillTraits[ bCnt ] < NO_SKILLTRAIT_OT )
-				{
-					gMercProfiles[ uiLoop ].bSkillTraits[ bCnt ] = 0 ;
-				}
+				gMercProfiles[ uiLoop ].bSkillTraits[ bCnt ] = 0 ;
 			}
 		}
 		//////////////////////////////////////////////////////////////////////////////////////
@@ -2974,63 +2936,45 @@ INT8 ProfileHasSkillTrait( INT32 ubProfileID, INT8 bSkillTrait )
 	INT8 bMaxMajorTraits = gSkillTraitValues.ubNumberOfMajorTraitsAllowed;
 
 	// check old/new traits
-	if (gGameOptions.fNewTraitSystem)
+	// exception for special merc
+	//if ( gSkillTraitValues.fAllowSpecialMercTraitsException && ubProfileID == gSkillTraitValues.ubSpecialMercID)
+	//{
+	//	bMaxTraits++;
+	//	bMaxMajorTraits++;
+	//}
+	
+	for ( INT8 bCnt = 0; bCnt < bMaxTraits; bCnt++ )
 	{
-		// exception for special merc
-		//if ( gSkillTraitValues.fAllowSpecialMercTraitsException && ubProfileID == gSkillTraitValues.ubSpecialMercID)
-		//{
-		//	bMaxTraits++;
-		//	bMaxMajorTraits++;
-		//}
-		
-		for ( INT8 bCnt = 0; bCnt < bMaxTraits; bCnt++ )
+		if ( TwoStagedTrait(bSkillTrait) )
 		{
-			if ( TwoStagedTrait(bSkillTrait) )
+			if ( gMercProfiles[ubProfileID].bSkillTraits[ bCnt ] == bSkillTrait )
 			{
-				if ( gMercProfiles[ubProfileID].bSkillTraits[ bCnt ] == bSkillTrait )
-				{
-					bNumTraits++;
-					bNumMajorTraitsCounted++;
-				}
-				else if ( TwoStagedTrait(gMercProfiles[ubProfileID].bSkillTraits[ bCnt ]) )
-				{
-					bNumMajorTraitsCounted++;
-				}
-				// if we exceeded the allowed number of major traits, ignore the rest of them
-				if ( bNumMajorTraitsCounted >= bMaxMajorTraits )
-				{
-					break;
-				}
+				bNumTraits++;
+				bNumMajorTraitsCounted++;
 			}
-			else
+			else if ( TwoStagedTrait(gMercProfiles[ubProfileID].bSkillTraits[ bCnt ]) )
 			{
-				if ( gMercProfiles[ubProfileID].bSkillTraits[ bCnt ] == bSkillTrait )
-				{
-					bNumTraits++;
-				}
+				bNumMajorTraitsCounted++;
+			}
+			// if we exceeded the allowed number of major traits, ignore the rest of them
+			if ( bNumMajorTraitsCounted >= bMaxMajorTraits )
+			{
+				break;
 			}
 		}
-		// cannot have more than 1 grade of minor traits or 2 grades of a major traits
-		if( bSkillTrait > DOCTOR_NT && bSkillTrait != COVERT_NT )
-			return ( min(1, bNumTraits) );
 		else
-			return ( min(2, bNumTraits) );
+		{
+			if ( gMercProfiles[ubProfileID].bSkillTraits[ bCnt ] == bSkillTrait )
+			{
+				bNumTraits++;
+			}
+		}
 	}
+	// cannot have more than 1 grade of minor traits or 2 grades of a major traits
+	if( bSkillTrait > DOCTOR_NT && bSkillTrait != COVERT_NT )
+		return ( min(1, bNumTraits) );
 	else
-	{
-		if (gMercProfiles[ubProfileID].bSkillTraits[ 0 ] == bSkillTrait)
-			bNumTraits++;
-		if (gMercProfiles[ubProfileID].bSkillTraits[ 1 ] == bSkillTrait)
-			bNumTraits++;	
-
-		// Electronics, Ambidextrous and Camouflaged can only be of one grade
-		if( bSkillTrait == ELECTRONICS_OT || 
-			 bSkillTrait == AMBIDEXT_OT ||
-			  bSkillTrait == CAMOUFLAGED_OT )
-			return ( min(1, bNumTraits) );
-		else
-			return ( bNumTraits );
-	}
+		return ( min(2, bNumTraits) );
 }
 
 BOOLEAN ProfileHasCamouflagedTrait( INT32 ubProfileID )

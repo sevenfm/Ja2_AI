@@ -253,7 +253,6 @@ BOOLEAN		SOLDIERTYPE::AIDoctorFriend()
 			// AI medics always perform surgery
 			// sevenfm: only if has medical kit and skills
 			if (Item[this->inv[HANDPOS].usItem].medicalkit &&
-				gGameOptions.fNewTraitSystem &&
 				//NUM_SKILL_TRAITS(this, DOCTOR_NT) >= gSkillTraitValues.ubDONumberTraitsNeededForSurgery)
 				HAS_SKILL_TRAIT(this, DOCTOR_NT))
 			{
@@ -317,7 +316,6 @@ BOOLEAN		SOLDIERTYPE::AIDoctorSelf()
 		// AI medics always perform surgery
 		// sevenfm: only if has medical kit and skills
 		if (Item[this->inv[HANDPOS].usItem].medicalkit &&
-			gGameOptions.fNewTraitSystem && 
 			//NUM_SKILL_TRAITS(this, DOCTOR_NT) >= gSkillTraitValues.ubDONumberTraitsNeededForSurgery)
 			HAS_SKILL_TRAIT(this, DOCTOR_NT))
 		{
@@ -1152,7 +1150,7 @@ BOOLEAN SOLDIERTYPE::CanInspire(SOLDIERTYPE *pTarget)
 		!MercUnderTheInfluence(pTarget, DRUG_TYPE_ALCOHOL) &&
 		!MercUnderTheInfluence(pTarget, DRUG_TYPE_ADRENALINE) &&
 		(this->HasStunningLooks() && pTarget->IsMaleBodyType() ||
-		gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, SQUADLEADER_NT) ||
+		HAS_SKILL_TRAIT(this, SQUADLEADER_NT) ||
 		SoldierRelation(this, pTarget) >= BUDDY_OPINION && SoldierRelation(pTarget, this) >= BUDDY_OPINION))
 	{
 		return TRUE;
@@ -1645,24 +1643,21 @@ INT8 SOLDIERTYPE::FearResistancePercent(void)
 {
 	INT8 bResistance = 0;
 
-	if (gGameOptions.fNewTraitSystem)
+	// Squadleader's resistance to cowering
+	if (HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
 	{
-		// Squadleader's resistance to cowering
-		if (HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
+		bResistance += gSkillTraitValues.ubSLFearResistance * NUM_SKILL_TRAITS(this, SQUADLEADER_NT);
+	}
+	if (this->ubProfile != NO_PROFILE)
+	{
+		// Check for character traits
+		if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_INTELLECTUAL)
 		{
-			bResistance += gSkillTraitValues.ubSLFearResistance * NUM_SKILL_TRAITS(this, SQUADLEADER_NT);
+			bResistance -= 15;
 		}
-		if (this->ubProfile != NO_PROFILE)
+		else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
 		{
-			// Check for character traits
-			if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_INTELLECTUAL)
-			{
-				bResistance -= 15;
-			}
-			else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
-			{
-				bResistance += 15;
-			}
+			bResistance += 15;
 		}
 	}
 

@@ -7968,7 +7968,7 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 					if (pTeamSoldier->stats.bLife >= OKLIFE)
 					{
 						fFoundAliveMerc = TRUE;
-						if (!gGameOptions.fNewTraitSystem || !pTeamSoldier->IsCovert())
+						if (!pTeamSoldier->IsCovert())
 						{
 							fFoundNotCovertMerc = TRUE;
 						}
@@ -9101,28 +9101,10 @@ INT8 CalcSuppressionTolerance( SOLDIERTYPE * pSoldier )
     if ( pSoldier->ubProfile != NO_PROFILE )
     {
         // SANDRO - check for character traits
-        if ( gGameOptions.fNewTraitSystem )
-        {
-            if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_INTELLECTUAL )
-                bTolerance += -2;
-            else if  ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_DAUNTLESS )
-                bTolerance += 2;
-        }
-        else
-        {
-            // change tolerance based on attitude
-            switch ( gMercProfiles[ pSoldier->ubProfile ].bAttitude )
-            {
-                case ATT_AGGRESSIVE:
-                    bTolerance += 2;
-                    break;
-                case ATT_COWARD:
-                    bTolerance += -2;
-                    break;
-                default:
-                    break;
-            }
-        }
+        if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_INTELLECTUAL )
+            bTolerance += -2;
+        else if  ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_DAUNTLESS )
+            bTolerance += 2;
     }
     else
     {
@@ -9177,7 +9159,7 @@ INT8 CalcSuppressionTolerance( SOLDIERTYPE * pSoldier )
 
 	// SANDRO - STOMP traits - squadleader's bonus to suppression tolerance
 	// sevenfm: disable as EffectiveExpLevel also affect tolerance
-	/*if ( gGameOptions.fNewTraitSystem && pSoldier->IsMercBodyType() && 
+	/*if ( pSoldier->IsMercBodyType() && 
 		(pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == OUR_TEAM) )
 	{
 		UINT8 ubNumberOfSL = GetSquadleadersCountInVicinity( pSoldier, FALSE, FALSE ) + NUM_SKILL_TRAITS( pSoldier, SQUADLEADER_NT );
@@ -9443,7 +9425,7 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 			}
 
 			// dauntless mercs are harder to suppress
-			if (gGameOptions.fNewTraitSystem && pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
+			if (pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
 			{
 				ubMinPointsToSuppress += ubMinPointsToSuppress * pSoldier->aiData.bMorale / 100;
 			}
@@ -9713,7 +9695,7 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 			BOOLEAN fPhlegmatic = FALSE;
 			BOOLEAN fPsycho = FALSE;
 
-			if (gGameOptions.fNewTraitSystem && pSoldier->ubProfile != NO_PROFILE)
+			if (pSoldier->ubProfile != NO_PROFILE)
 			{
 				if (gMercProfiles[pSoldier->ubProfile].bDisability == PSYCHO)
 				{
@@ -9753,7 +9735,7 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 				}
 			}
 			
-			if (pSoldier->ubProfile != NO_PROFILE && gGameOptions.fNewTraitSystem && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
+			if (pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
 				fDauntless = TRUE;
 
 			/*ScreenMsg(FONT_LTGREEN, MSG_INTERFACE, L"ShockLevelPercent %d sPointsLost %d ubProfileBonus %d", pSoldier->ShockLevelPercent(), sPointsLost, ubProfileBonus);
@@ -11474,11 +11456,8 @@ void CalculateSurrenderStrength(SOLDIERTYPE *pAskingSoldier, UINT32 &playersides
 		playersidestrength = playersidestrength * (100 + pSoldier->GetBackgroundValue(BG_PERC_CAPITULATION)) / 100;
 
 		// sevenfm: bonus for having squadleader trait		
-		if (gGameOptions.fNewTraitSystem)
-		{
-			//playersidestrength = playersidestrength / 2;
-			playersidestrength += playersidestrength * NUM_SKILL_TRAITS(pAskingSoldier, SQUADLEADER_NT) / 8;
-		}
+		//playersidestrength = playersidestrength / 2;
+		playersidestrength += playersidestrength * NUM_SKILL_TRAITS(pAskingSoldier, SQUADLEADER_NT) / 8;
 	}
 }
 

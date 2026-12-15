@@ -1704,19 +1704,9 @@ static BOOLEAN HandleAniCode_EndPunch_468( SOLDIERTYPE *pSoldier )
 			if ( pSoldier->ubProfile != NO_PROFILE && pSoldier->ubBodyType == REGMALE ) // SANDRO - added check for body type
 			{
 				// SANDRO - old/new traits
-				if (gGameOptions.fNewTraitSystem)
+				if ( NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 ) )
 				{
-					if ( NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 ) )
-					{
-						fMartialArtist = TRUE;
-					}
-				}
-				else
-				{
-					if ( ProfileHasSkillTrait( pSoldier->ubProfile, MARTIALARTS_OT ) > 0 )
-					{
-						fMartialArtist = TRUE;
-					}
+					fMartialArtist = TRUE;
 				}
 			}
 
@@ -1787,8 +1777,7 @@ static BOOLEAN HandleAniCode_GoBackToAimAfterHit_472( SOLDIERTYPE *pSoldier )
 			{						
 				if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_NONE | IC_PUNCH) )
 				{
-					if ((((NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && gGameOptions.fNewTraitSystem ) ||
-						(HAS_SKILL_TRAIT( pSoldier, MARTIALARTS_OT ) && !gGameOptions.fNewTraitSystem ) ) && pSoldier->ubBodyType == REGMALE )
+					if ((NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && pSoldier->ubBodyType == REGMALE )
 					{
 						pSoldier->EVENT_InitNewSoldierAnim( NINJA_BREATH, 0 , FALSE );
 					}
@@ -2325,7 +2314,7 @@ static void HandleAniCode_SignalDodge_492( SOLDIERTYPE *pSoldier )
 						// SANDRO - after dodging melee attack go to apropriate stance
 						//if ( (gAnimControl[ pTSoldier->usAnimState ].ubHeight == ANIM_STAND) && pTSoldier->stats.bLife > 30 && pTSoldier->bBreath > 25 && (Item[pTSoldier->inv[HANDPOS].usItem].usItemClass == IC_PUNCH || Item[pTSoldier->inv[HANDPOS].usItem].usItemClass == IC_NONE))
 						//{
-						//	if ((((NUM_SKILL_TRAITS( pTSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && gGameOptions.fNewTraitSystem ) ||
+						//	if ((((NUM_SKILL_TRAITS( pTSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) ) ||
 						//		(HAS_SKILL_TRAIT( pTSoldier, MARTIALARTS_OT ) && !gGameOptions.fNewTraitSystem ) ) &&
 						//		 pTSoldier->ubBodyType == REGMALE )
 						//	{
@@ -2561,8 +2550,7 @@ static BOOLEAN HandleAniCode_EndOfAnimStanceChain_499( SOLDIERTYPE *pSoldier )
 				{						
 					if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_NONE | IC_PUNCH) )
 					{
-						if ((((NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && gGameOptions.fNewTraitSystem ) ||
-							(HAS_SKILL_TRAIT( pSoldier, MARTIALARTS_OT ) && !gGameOptions.fNewTraitSystem ) ) && pSoldier->ubBodyType == REGMALE )
+						if ((NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && pSoldier->ubBodyType == REGMALE )
 						{
 							pSoldier->EVENT_InitNewSoldierAnim( NINJA_BREATH, 0 , FALSE );
 						}
@@ -4748,7 +4736,7 @@ void CheckForAndHandleSoldierIncompacitated( SOLDIERTYPE *pSoldier )
 			if ( 0 )
 #else
 			// SANDRO - if Martial Artist took someone down, always fall back if possible (for the fun)
-			if ( pSoldier->ubAttackerID != NOBODY && gGameOptions.fNewTraitSystem )
+			if ( pSoldier->ubAttackerID != NOBODY )
 			{ 
 				if ( HAS_SKILL_TRAIT( MercPtrs[ pSoldier->ubAttackerID ], MARTIAL_ARTS_NT ) && (!MercPtrs[ pSoldier->ubAttackerID ]->usAttackingWeapon || Item[MercPtrs[ pSoldier->ubAttackerID ]->inv[HANDPOS].usItem].brassknuckles ) )
 				{

@@ -1499,21 +1499,13 @@ BOOLEAN TacticalCopySoldierFromProfile( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STR
 		pSoldier->aiData.bOrders = STATIONARY;
 
 	// SANDRO - Well, it is nonsense to have 4 traits for this, one is enough, as we can now repaint the camo type by another one
-	if ( !gGameOptions.fNewTraitSystem )
-	{
-		if ( HAS_SKILL_TRAIT( pSoldier, CAMOUFLAGED_OT ) )
-		{
-			// set camouflaged to 100 automatically
-			pSoldier->bCamo = 100;
-		}
-	}
-	else if(ProfileHasCamouflagedTrait(pSoldier->ubProfile))
+	if(ProfileHasCamouflagedTrait(pSoldier->ubProfile))
 	{
 		pSoldier->bCamo = gGameExternalOptions.bCamoKitArea;
 	}
 
 	// Flugente: if playing with the covert trait, the assassins come covert, so they are tougher to find	
-	if ( gGameExternalOptions.fAssassinsAreDisguised && gGameOptions.fNewTraitSystem && pSoldier->IsAssassin() )
+	if ( gGameExternalOptions.fAssassinsAreDisguised && pSoldier->IsAssassin() )
 	{
 		pSoldier->usSoldierFlagMask |= (SOLDIER_COVERT_SOLDIER|SOLDIER_COVERT_NPC_SPECIAL);
 
@@ -3340,9 +3332,6 @@ SOLDIERTYPE* TacticalCreateEnemyAssassin(UINT8 disguisetype)
 	SOLDIERTYPE * pSoldier;
 
 	// this needs the covert ops trait, and thus the new trait system
-	if ( !gGameOptions.fNewTraitSystem )
-		return NULL;
-
 	// not in autoresolve!
 	if( guiCurrentScreen == AUTORESOLVE_SCREEN )
 	{
@@ -4339,7 +4328,7 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 	ubSolClass = pSoldier->ubSoldierClass;
 
 	// Flugente: soldier profiles - if any traits are in the xml, use them, but fill up empty slots afterwards
-	if ( gGameOptions.fNewTraitSystem && pSoldier->usSoldierProfile )
+	if ( pSoldier->usSoldierProfile )
 	{
 		INT8 type = pSoldier->GetSoldierProfileType(pCreateStruct->bTeam);
 
@@ -4372,7 +4361,7 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 	}
 	
 	// First determine who will be the squadleader for this group (administrators do not get a squadleader
-	if ( gGameOptions.fNewTraitSystem && bNumSquadleadersInArmy < ((ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ARMY) ? gGameOptions.ubDifficultyLevel : 2 ) && 
+	if ( bNumSquadleadersInArmy < ((ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ARMY) ? gGameOptions.ubDifficultyLevel : 2 ) && 
 		( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA || 
 		  ubSolClass == SOLDIER_CLASS_ARMY || ubSolClass == SOLDIER_CLASS_REG_MILITIA ) )
 	{
@@ -4448,7 +4437,7 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 	}
 	
 	// sevenfm: BIGMALE gets BODYBUILDING trait
-	if (gGameOptions.fNewTraitSystem && (!ATraitAssigned || !BTraitAssigned || !CTraitAssigned))
+	if ((!ATraitAssigned || !BTraitAssigned || !CTraitAssigned))
 	{
 		if (pSoldier->ubBodyType == BIGMALE)
 		{
@@ -4506,30 +4495,21 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 		{
 			if ( !ATraitAssigned )
 			{
-				if ( gGameOptions.fNewTraitSystem )
-					pSoldier->stats.ubSkillTraits[0] = AUTO_WEAPONS_NT;
-				else
-					pSoldier->stats.ubSkillTraits[0] = AUTO_WEAPS_OT;
+				pSoldier->stats.ubSkillTraits[0] = AUTO_WEAPONS_NT;
 
 				ATraitAssigned = TRUE;
 
 				// Half chance to assign expert level of the trait
 				if ( Chance( iChance/2 ) && !BTraitAssigned )
 				{
-					if ( gGameOptions.fNewTraitSystem )
-						pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPONS_NT;
-					else
-						pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPS_OT;
+					pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPONS_NT;
 
 					BTraitAssigned = TRUE;
 				}
 			}
 			else if ( !BTraitAssigned )
 			{
-				if ( gGameOptions.fNewTraitSystem )
-					pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPONS_NT;
-				else
-					pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPS_OT;
+				pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPONS_NT;
 
 				BTraitAssigned = TRUE;
 			}
@@ -4569,30 +4549,21 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 		{
 			if ( !ATraitAssigned )
 			{
-				if ( gGameOptions.fNewTraitSystem )
-					pSoldier->stats.ubSkillTraits[0] = SNIPER_NT;
-				else
-					pSoldier->stats.ubSkillTraits[0] = PROF_SNIPER_OT;
+				pSoldier->stats.ubSkillTraits[0] = SNIPER_NT;
 
 				ATraitAssigned = TRUE;
 
 				// Lower chance to assign expert level of the trait
 				if ( Chance( iChance*2/5 ) && !BTraitAssigned )
 				{
-					if ( gGameOptions.fNewTraitSystem )
-						pSoldier->stats.ubSkillTraits[1] = SNIPER_NT;
-					else
-						pSoldier->stats.ubSkillTraits[1] = PROF_SNIPER_OT;
+					pSoldier->stats.ubSkillTraits[1] = SNIPER_NT;
 
 					BTraitAssigned = TRUE;
 				}
 			}
 			else if ( !BTraitAssigned )
 			{
-				if ( gGameOptions.fNewTraitSystem )
-					pSoldier->stats.ubSkillTraits[1] = SNIPER_NT;
-				else
-					pSoldier->stats.ubSkillTraits[1] = PROF_SNIPER_OT;
+				pSoldier->stats.ubSkillTraits[1] = SNIPER_NT;
 
 				BTraitAssigned = TRUE;
 			}
@@ -4627,44 +4598,24 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 		}
 
 		// Now assign the trait
-		if( gGameOptions.fNewTraitSystem ) // for STOMP traits only
+		if( Chance( iChance ) )
 		{
-			if( Chance( iChance ) )
+			if ( !ATraitAssigned )
 			{
-				if ( !ATraitAssigned )
-				{
-					pSoldier->stats.ubSkillTraits[0] = RANGER_NT;
-					ATraitAssigned = TRUE;
+				pSoldier->stats.ubSkillTraits[0] = RANGER_NT;
+				ATraitAssigned = TRUE;
 
-					// Lower chance to assign expert level of the trait
-					if ( Chance( iChance*2/5 ) && !BTraitAssigned )
-					{
-						pSoldier->stats.ubSkillTraits[1] = RANGER_NT;
-						BTraitAssigned = TRUE;
-					}
-				}
-				else if ( !BTraitAssigned )
+				// Lower chance to assign expert level of the trait
+				if ( Chance( iChance*2/5 ) && !BTraitAssigned )
 				{
 					pSoldier->stats.ubSkillTraits[1] = RANGER_NT;
 					BTraitAssigned = TRUE;
 				}
 			}
-		}
-		else
-		{
-			// with old traits, we have some chance to gain sniper trait with rifle in hands
-			if( Chance( iChance*2/3 ) && (Weapon[ pCreateStruct->Inv[ HANDPOS ].usItem ].ubWeaponType == GUN_RIFLE) )
+			else if ( !BTraitAssigned )
 			{
-				if ( !ATraitAssigned )
-				{
-					pSoldier->stats.ubSkillTraits[0] = PROF_SNIPER_OT;
-					ATraitAssigned = TRUE;
-				}
-				else if ( !BTraitAssigned )
-				{
-					pSoldier->stats.ubSkillTraits[1] = PROF_SNIPER_OT;
-					BTraitAssigned = TRUE;
-				}
+				pSoldier->stats.ubSkillTraits[1] = RANGER_NT;
+				BTraitAssigned = TRUE;
 			}
 		}
 	}
@@ -4702,30 +4653,21 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 		{
 			if ( !ATraitAssigned )
 			{
-				if ( gGameOptions.fNewTraitSystem )
-					pSoldier->stats.ubSkillTraits[0] = AUTO_WEAPONS_NT;
-				else
-					pSoldier->stats.ubSkillTraits[0] = AUTO_WEAPS_OT;
+				pSoldier->stats.ubSkillTraits[0] = AUTO_WEAPONS_NT;
 
 				ATraitAssigned = TRUE;
 
 				// Half chance to assign expert level of the trait
 				if ( Chance( iChance*2/5 ) && !BTraitAssigned )
 				{
-					if ( gGameOptions.fNewTraitSystem )
-						pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPONS_NT;
-					else
-						pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPS_OT;
+					pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPONS_NT;
 
 					BTraitAssigned = TRUE;
 				}
 			}
 			else if ( !BTraitAssigned )
 			{
-				if ( gGameOptions.fNewTraitSystem )
-					pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPONS_NT;
-				else
-					pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPS_OT;
+				pSoldier->stats.ubSkillTraits[1] = AUTO_WEAPONS_NT;
 
 				BTraitAssigned = TRUE;
 			}
@@ -4738,33 +4680,17 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 			// if traits not assigned, small chance to assign Gunslinger/Ambidextrous trait
 			if (!ATraitAssigned )
 			{
-				if ( gGameOptions.fNewTraitSystem )
-				{
-					if ( pSoldier->stats.ubSkillTraits[1] != AMBIDEXTROUS_NT && pSoldier->stats.ubSkillTraits[2] != AMBIDEXTROUS_NT ) // paranoya check
-						pSoldier->stats.ubSkillTraits[0] = AMBIDEXTROUS_NT;
-				}
-				else
-				{
-					if ( pSoldier->stats.ubSkillTraits[1] != AMBIDEXT_OT ) // paranoya check
-						pSoldier->stats.ubSkillTraits[0] = AMBIDEXT_OT;
-				}
+				if ( pSoldier->stats.ubSkillTraits[1] != AMBIDEXTROUS_NT && pSoldier->stats.ubSkillTraits[2] != AMBIDEXTROUS_NT ) // paranoya check
+					pSoldier->stats.ubSkillTraits[0] = AMBIDEXTROUS_NT;
 				ATraitAssigned = TRUE;
 			}
 			else if (!BTraitAssigned )
 			{
-				if ( gGameOptions.fNewTraitSystem )
-				{
-					if ( pSoldier->stats.ubSkillTraits[1] != AMBIDEXTROUS_NT && pSoldier->stats.ubSkillTraits[2] != AMBIDEXTROUS_NT ) // paranoya check
-						pSoldier->stats.ubSkillTraits[0] = AMBIDEXTROUS_NT;
-				}
-				else
-				{
-					if ( pSoldier->stats.ubSkillTraits[0] != AMBIDEXT_OT ) // paranoya check
-						pSoldier->stats.ubSkillTraits[1] = AMBIDEXT_OT;
-				}
+				if ( pSoldier->stats.ubSkillTraits[1] != AMBIDEXTROUS_NT && pSoldier->stats.ubSkillTraits[2] != AMBIDEXTROUS_NT ) // paranoya check
+					pSoldier->stats.ubSkillTraits[0] = AMBIDEXTROUS_NT;
 				BTraitAssigned = TRUE;
 			}
-			else if (gGameOptions.fNewTraitSystem && (ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA) )
+			else if ((ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA) )
 			{
 				if ( pSoldier->stats.ubSkillTraits[0] != AMBIDEXTROUS_NT && pSoldier->stats.ubSkillTraits[1] != AMBIDEXTROUS_NT ) // paranoya check
 					pSoldier->stats.ubSkillTraits[2] = AMBIDEXTROUS_NT;
@@ -4805,43 +4731,13 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 		// Now assign the trait
 		if( Chance( iChance ) )
 		{
-			if ( gGameOptions.fNewTraitSystem )
+			if ( !ATraitAssigned )
 			{
-				if ( !ATraitAssigned )
-				{
-					pSoldier->stats.ubSkillTraits[0] = GUNSLINGER_NT;
-					ATraitAssigned = TRUE;
+				pSoldier->stats.ubSkillTraits[0] = GUNSLINGER_NT;
+				ATraitAssigned = TRUE;
 
-					// Lower chance to assign expert level of the trait
-					if ( Chance( iChance/2 ) && !BTraitAssigned )
-					{
-						pSoldier->stats.ubSkillTraits[1] = GUNSLINGER_NT;
-						BTraitAssigned = TRUE;
-
-						// elites can have third skill trait
-						if ( Chance( iChance/3 ) && !Item[ pCreateStruct->Inv[ HANDPOS ].usItem ].twohanded && 
-							( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA ) )
-						{
-							pSoldier->stats.ubSkillTraits[2] = AMBIDEXTROUS_NT;
-							CTraitAssigned = TRUE;
-							return( TRUE ); // We no longer need to continue from here
-						}
-
-					}
-					// Chance to gain second weapon and ambidextrous trait
-					else if ( Chance( iChance/2 ) && !Item[ pCreateStruct->Inv[ HANDPOS ].usItem ].twohanded && !BTraitAssigned  ) // 1/2 of chance
-					{
-						if ( pCreateStruct->bTeam == MILITIA_TEAM && gGameExternalOptions.fMilitiaUseSectorInventory && gGameExternalOptions.fMilitiaUseSectorInventory_Gun )
-							;
-						else
-							(pCreateStruct->Inv[SECONDHANDPOS]) = (pCreateStruct->Inv[HANDPOS]);
-
-						pSoldier->stats.ubSkillTraits[1] = AMBIDEXTROUS_NT;
-
-						BTraitAssigned = TRUE;
-					}
-				}
-				else if ( !BTraitAssigned )
+				// Lower chance to assign expert level of the trait
+				if ( Chance( iChance/2 ) && !BTraitAssigned )
 				{
 					pSoldier->stats.ubSkillTraits[1] = GUNSLINGER_NT;
 					BTraitAssigned = TRUE;
@@ -4854,29 +4750,33 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 						CTraitAssigned = TRUE;
 						return( TRUE ); // We no longer need to continue from here
 					}
+
+				}
+				// Chance to gain second weapon and ambidextrous trait
+				else if ( Chance( iChance/2 ) && !Item[ pCreateStruct->Inv[ HANDPOS ].usItem ].twohanded && !BTraitAssigned  ) // 1/2 of chance
+				{
+					if ( pCreateStruct->bTeam == MILITIA_TEAM && gGameExternalOptions.fMilitiaUseSectorInventory && gGameExternalOptions.fMilitiaUseSectorInventory_Gun )
+						;
+					else
+						(pCreateStruct->Inv[SECONDHANDPOS]) = (pCreateStruct->Inv[HANDPOS]);
+
+					pSoldier->stats.ubSkillTraits[1] = AMBIDEXTROUS_NT;
+
+					BTraitAssigned = TRUE;
 				}
 			}
-			else // with original traits
+			else if ( !BTraitAssigned )
 			{
-				if ( !ATraitAssigned )
+				pSoldier->stats.ubSkillTraits[1] = GUNSLINGER_NT;
+				BTraitAssigned = TRUE;
+
+				// elites can have third skill trait
+				if ( Chance( iChance/3 ) && !Item[ pCreateStruct->Inv[ HANDPOS ].usItem ].twohanded && 
+					( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA ) )
 				{
-					pSoldier->stats.ubSkillTraits[0] = AMBIDEXT_OT;
-					ATraitAssigned = TRUE;
-					// Ambidextrous trait gives us second weapon automatically
-					if (!Item[ pCreateStruct->Inv[ HANDPOS ].usItem ].twohanded )
-					{
-						(pCreateStruct->Inv[SECONDHANDPOS]) = (pCreateStruct->Inv[HANDPOS]);
-					}
-				}
-				else if ( !BTraitAssigned )
-				{
-					pSoldier->stats.ubSkillTraits[1] = AMBIDEXT_OT;
-					BTraitAssigned = TRUE;
-					// Ambidextrous trait gives us second weapon automatically
-					if (!Item[ pCreateStruct->Inv[ HANDPOS ].usItem ].twohanded )
-					{
-						(pCreateStruct->Inv[SECONDHANDPOS]) = (pCreateStruct->Inv[HANDPOS]);
-					}
+					pSoldier->stats.ubSkillTraits[2] = AMBIDEXTROUS_NT;
+					CTraitAssigned = TRUE;
+					return( TRUE ); // We no longer need to continue from here
 				}
 			}
 		}
@@ -4942,7 +4842,7 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 
 		// NOW BASED ON WHAT WE HAVE FOUND, ASSIGN UNASSIGNED TRAITS
 		// Flugente: radio operator
-		if ( gGameOptions.fNewTraitSystem && (!ATraitAssigned || !BTraitAssigned || !CTraitAssigned ) )
+		if ( (!ATraitAssigned || !BTraitAssigned || !CTraitAssigned ) )
 		{
 			// if we have a radio set, give us the corresponding trait so we can use it...
 			if ( fRadioSetFound )
@@ -4995,42 +4895,27 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 			{
 				if ( !ATraitAssigned )
 				{
-					if ( gGameOptions.fNewTraitSystem )
-						pSoldier->stats.ubSkillTraits[0] = HEAVY_WEAPONS_NT;
-					else
-						pSoldier->stats.ubSkillTraits[0] = HEAVY_WEAPS_OT;
+					pSoldier->stats.ubSkillTraits[0] = HEAVY_WEAPONS_NT;
 
 					ATraitAssigned = TRUE;
 				
 					// half the chance to be an expert
 					if ( Chance( iChance/2 ) && !BTraitAssigned )
 					{
-						if ( gGameOptions.fNewTraitSystem )
-							pSoldier->stats.ubSkillTraits[1] = HEAVY_WEAPONS_NT;
-						else
-						{
-							pSoldier->stats.ubSkillTraits[1] = HEAVY_WEAPS_OT;
-							return( TRUE ); // We no longer need to continue from here
-						}
+						pSoldier->stats.ubSkillTraits[1] = HEAVY_WEAPONS_NT;
 						BTraitAssigned = TRUE;
 					}
 				}
 				else if ( !BTraitAssigned )
 				{
-					if ( gGameOptions.fNewTraitSystem )
-						pSoldier->stats.ubSkillTraits[1] = HEAVY_WEAPONS_NT;
-					else
-					{
-						pSoldier->stats.ubSkillTraits[1] = HEAVY_WEAPS_OT;
-						return( TRUE ); // We no longer need to continue from here
-					}
+					pSoldier->stats.ubSkillTraits[1] = HEAVY_WEAPONS_NT;
 					BTraitAssigned = TRUE;
 				}
 			}
 		}
 
 		// Flugente: enemy roles: allow medics
-		if (gGameOptions.fNewTraitSystem && (!ATraitAssigned || !BTraitAssigned))
+		if ((!ATraitAssigned || !BTraitAssigned))
 		{
 			// if we have a radio set, give us the corresponding trait so we can use it...
 			if (fFirstAidKitFound)
@@ -5064,7 +4949,7 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 		// MARTIAL ARTS - new traits
 		// sevenfm: only if soldier has HtH weapon
 		if ((foundHtH || ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ARMY || ubSolClass == SOLDIER_CLASS_ADMINISTRATOR || ubSolClass == SOLDIER_CLASS_ZOMBIE) &&
-			(!ATraitAssigned || !BTraitAssigned) && gGameOptions.fNewTraitSystem)
+			(!ATraitAssigned || !BTraitAssigned))
 		{
 			// setup basic chances based on soldier type
 			if (ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA)
@@ -5142,38 +5027,16 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 			{
 				if ( !ATraitAssigned )
 				{
-					if (gGameOptions.fNewTraitSystem)
-					{
-						pSoldier->stats.ubSkillTraits[0] = NIGHT_OPS_NT;
-						ATraitAssigned = TRUE;
-					}
-					else
-					{
-						pSoldier->stats.ubSkillTraits[0] = NIGHTOPS_OT;
-						ATraitAssigned = TRUE;
-
-						// reduced chance to be an expert
-						if ( Chance( iChance*2/5 ) && !BTraitAssigned )
-						{
-							pSoldier->stats.ubSkillTraits[1] = NIGHTOPS_OT;
-							BTraitAssigned = TRUE;
-							return( TRUE ); // We no longer need to continue from here
-						}
-					}
+					pSoldier->stats.ubSkillTraits[0] = NIGHT_OPS_NT;
+					ATraitAssigned = TRUE;
 				}
 				else if ( !BTraitAssigned )
 				{
-					if (gGameOptions.fNewTraitSystem)
-						pSoldier->stats.ubSkillTraits[1] = NIGHT_OPS_NT;
-					else
-					{
-						pSoldier->stats.ubSkillTraits[1] = NIGHTOPS_OT;
-						return( TRUE ); // We no longer need to continue from here
-					}
+					pSoldier->stats.ubSkillTraits[1] = NIGHT_OPS_NT;
 					BTraitAssigned = TRUE;
 				}
 				// allow third only to elites
-				else if ( !CTraitAssigned && gGameOptions.fNewTraitSystem && ( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA ))
+				else if ( !CTraitAssigned && ( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA ))
 				{
 					pSoldier->stats.ubSkillTraits[2] = NIGHT_OPS_NT;
 					CTraitAssigned = TRUE;
@@ -5183,7 +5046,7 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 		}
 
 		// THROWING TRAIT
-		if ((foundThrowing || foundGrenades && gGameOptions.fNewTraitSystem && (gSkillTraitValues.ubTHCtHWhenThrowingGrenades > 0 || gSkillTraitValues.ubTHMaxRangeToThrowGrenades > 0 || gSkillTraitValues.ubTHAPsNeededToThrowGrenadesReduction > 0)) &&
+		if ((foundThrowing || foundGrenades && (gSkillTraitValues.ubTHCtHWhenThrowingGrenades > 0 || gSkillTraitValues.ubTHMaxRangeToThrowGrenades > 0 || gSkillTraitValues.ubTHAPsNeededToThrowGrenadesReduction > 0)) &&
 			(!ATraitAssigned || !BTraitAssigned || !CTraitAssigned))
 		{
 			// setup basic chances based on soldier type
@@ -5205,39 +5068,17 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 			{
 				if ( !ATraitAssigned )
 				{
-					if (gGameOptions.fNewTraitSystem)
-					{
-						pSoldier->stats.ubSkillTraits[0] = THROWING_NT;
-						ATraitAssigned = TRUE;
-					}
-					else
-					{
-						pSoldier->stats.ubSkillTraits[0] = THROWING_OT;
-						ATraitAssigned = TRUE;
-
-						// reduced the chance to be an expert
-						if ( Chance( iChance*2/5 ) && !BTraitAssigned )
-						{
-							pSoldier->stats.ubSkillTraits[1] = THROWING_OT;
-							BTraitAssigned = TRUE;
-							return( TRUE ); // We no longer need to continue from here
-						}
-					}
+					pSoldier->stats.ubSkillTraits[0] = THROWING_NT;
+					ATraitAssigned = TRUE;
 				}
 				else if ( !BTraitAssigned )
 				{
-					if (gGameOptions.fNewTraitSystem)
-						pSoldier->stats.ubSkillTraits[1] = THROWING_NT;
-					else
-					{
-						pSoldier->stats.ubSkillTraits[1] = THROWING_OT;
-						return( TRUE ); // We no longer need to continue from here
-					}
+					pSoldier->stats.ubSkillTraits[1] = THROWING_NT;
 
 					BTraitAssigned = TRUE;
 				}
 				// allow third only to elites
-				else if ( !CTraitAssigned && gGameOptions.fNewTraitSystem && ( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA ))
+				else if ( !CTraitAssigned && ( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA ))
 				{
 					pSoldier->stats.ubSkillTraits[2] = THROWING_NT;
 					CTraitAssigned = TRUE;
@@ -5248,8 +5089,7 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 
 		// DEMOLITIONS TRAIT
 		// sevenfm: also assign demolitions trait if soldier has explosives
-		if (gGameOptions.fNewTraitSystem && 
-			(foundGrenades && (gSkillTraitValues.ubDEMaxRangeToThrowGrenades > 0 || gSkillTraitValues.ubDECtHWhenThrowingGrenades > 0 || gSkillTraitValues.ubDEAPsNeededToThrowGrenadesReduction > 0) || fTNTFound) &&
+		if ((foundGrenades && (gSkillTraitValues.ubDEMaxRangeToThrowGrenades > 0 || gSkillTraitValues.ubDECtHWhenThrowingGrenades > 0 || gSkillTraitValues.ubDEAPsNeededToThrowGrenadesReduction > 0) || fTNTFound) &&
 			(!ATraitAssigned || !BTraitAssigned || !CTraitAssigned))
 		{
 			// setup basic chances based on soldier type
@@ -5306,7 +5146,7 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 					}
 				}
 				// allow third only to elites
-				else if ( !CTraitAssigned && gGameOptions.fNewTraitSystem && ( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA ))
+				else if ( !CTraitAssigned && ( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA ))
 				{
 					pSoldier->stats.ubSkillTraits[2] = DEMOLITIONS_NT;
 					CTraitAssigned = TRUE;
@@ -5330,7 +5170,7 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 		}
 
 		// MELEE / KNIFING TRAIT
-		if ((foundKnife || foundMelee && gGameOptions.fNewTraitSystem) && (!ATraitAssigned || !BTraitAssigned || !CTraitAssigned))
+		if ((foundKnife || foundMelee) && (!ATraitAssigned || !BTraitAssigned || !CTraitAssigned))
 		{
 			// setup basic chances based on soldier type
 			if( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA )
@@ -5352,38 +5192,16 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 				if ( !ATraitAssigned )
 				{
 
-					if (gGameOptions.fNewTraitSystem)
-					{
-						pSoldier->stats.ubSkillTraits[0] = MELEE_NT;
-						ATraitAssigned = TRUE;
-					}
-					else
-					{
-						pSoldier->stats.ubSkillTraits[0] = KNIFING_OT;
-						ATraitAssigned = TRUE;
-
-						// reduced the chance to be an expert
-						if ( Chance( iChance*2/5 ) && !BTraitAssigned )
-						{
-							pSoldier->stats.ubSkillTraits[1] = KNIFING_OT;
-							BTraitAssigned = TRUE;
-							return( TRUE ); // We no longer need to continue from here
-						}
-					}
+					pSoldier->stats.ubSkillTraits[0] = MELEE_NT;
+					ATraitAssigned = TRUE;
 				}
 				else if ( !BTraitAssigned )
 				{
-					if (gGameOptions.fNewTraitSystem)
-						pSoldier->stats.ubSkillTraits[1] = MELEE_NT;
-					else
-					{
-						pSoldier->stats.ubSkillTraits[1] = KNIFING_OT;
-						return( TRUE ); // We no longer need to continue from here
-					}
+					pSoldier->stats.ubSkillTraits[1] = MELEE_NT;
 					BTraitAssigned = TRUE;
 				}
 				// allow third only to elites
-				else if ( !CTraitAssigned && gGameOptions.fNewTraitSystem && ( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA ))
+				else if ( !CTraitAssigned && ( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA ))
 				{
 					pSoldier->stats.ubSkillTraits[2] = MELEE_NT;
 					CTraitAssigned = TRUE;
@@ -5393,91 +5211,9 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 		}
 
 		// HAND TO HAND TRAIT - old traits nly
-		if ( foundHtH && !gGameOptions.fNewTraitSystem && (!ATraitAssigned || !BTraitAssigned ) )
-		{
-			// setup basic chances based on soldier type
-			if( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA )
-				iChance = 40 + ubProgress*2/5; // 40-80% chance
-			else if( ubSolClass == SOLDIER_CLASS_ARMY || ubSolClass == SOLDIER_CLASS_REG_MILITIA ) 
-				iChance = 25 + ubProgress*2/5; // 25-65% chance
-			else if( ubSolClass == SOLDIER_CLASS_ADMINISTRATOR || ubSolClass == SOLDIER_CLASS_GREEN_MILITIA )  
-				iChance = 10 + ubProgress*2/5; // 10-50% chance
-
-			// modify the chance by preset ini setting
-			if( gGameExternalOptions.bAssignedTraitsRarity != 0 )
-			{
-				iChance += ((iChance * gGameExternalOptions.bAssignedTraitsRarity) / 100);
-			}
-
-			// assign the trait based on the chance
-			if ( Chance( iChance ) )
-			{
-				if ( !ATraitAssigned )
-				{
-					pSoldier->stats.ubSkillTraits[0] = HANDTOHAND_OT;
-					ATraitAssigned = TRUE;
-				
-					// half the chance to be an expert
-					if ( Chance( iChance*2/5 ) && !BTraitAssigned )
-					{
-						pSoldier->stats.ubSkillTraits[1] = HANDTOHAND_OT;
-						BTraitAssigned = TRUE;
-						return( TRUE ); // We no longer need to continue from here
-					}
-				}
-				else if ( !BTraitAssigned )
-				{
-					pSoldier->stats.ubSkillTraits[1] = HANDTOHAND_OT;
-					BTraitAssigned = TRUE;
-					return( TRUE ); // We no longer need to continue from here
-				}
-			}
-		}
-
 		// MARTIAL ARTS - old traits
-		if (( !ATraitAssigned || !BTraitAssigned ) && !gGameOptions.fNewTraitSystem && (pCreateStruct->bBodyType == REGMALE))
-		{
-			// setup basic chances based on soldier type
-			if( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA )
-				iChance = 10 + ubProgress/4; // 10-35% chance
-			else if( ubSolClass == SOLDIER_CLASS_ARMY || ubSolClass == SOLDIER_CLASS_REG_MILITIA ) 
-				iChance = ubProgress/5; // 0-20% chance
-			else if( ubSolClass == SOLDIER_CLASS_ADMINISTRATOR || ubSolClass == SOLDIER_CLASS_GREEN_MILITIA )  
-				iChance = 0; // 0% chance
-
-			// modify the chance by preset ini setting
-			if( gGameExternalOptions.bAssignedTraitsRarity != 0 )
-			{
-				iChance += ((iChance * gGameExternalOptions.bAssignedTraitsRarity) / 100);
-			}
-
-			// assign the trait based on the chance
-			if ( Chance( iChance ) )
-			{
-				if ( !ATraitAssigned )
-				{
-					pSoldier->stats.ubSkillTraits[0] = MARTIALARTS_OT;
-					ATraitAssigned = TRUE;
-				
-					// reduced chance to be an expert
-					if ( Chance( iChance/2 ) && !BTraitAssigned )
-					{
-						pSoldier->stats.ubSkillTraits[1] = MARTIALARTS_OT;
-						BTraitAssigned = TRUE;
-						return( TRUE ); // We no longer need to continue from here
-					}
-				}
-				else if ( !BTraitAssigned )
-				{
-					pSoldier->stats.ubSkillTraits[1] = MARTIALARTS_OT;
-					BTraitAssigned = TRUE;
-					return( TRUE ); // We no longer need to continue from here
-				}
-			}
-		}
-
 		// ATHLETICS TRAIT (only for new traits)
-		if ( gGameOptions.fNewTraitSystem && (!ATraitAssigned || !BTraitAssigned || !CTraitAssigned ) )
+		if ( (!ATraitAssigned || !BTraitAssigned || !CTraitAssigned ) )
 		{
 			// setup basic chances based on soldier type
 			if( ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA )
@@ -5535,7 +5271,7 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 	}
 
 	// RETURN TRUE IF ALL TRAITS ASSIGNED OTHERWISE FALSE
-	if (( !gGameOptions.fNewTraitSystem && ATraitAssigned && BTraitAssigned ) || ( gGameOptions.fNewTraitSystem && ATraitAssigned && BTraitAssigned && CTraitAssigned ) ) 
+	if ( ATraitAssigned && BTraitAssigned && CTraitAssigned ) 
 		return( TRUE );
 	
 	return( FALSE );

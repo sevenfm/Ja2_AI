@@ -2239,9 +2239,9 @@ BOOLEAN StripCorpse(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel)
 			INT16 status = 70;
 			if ((pCorpse->def.usFlags & ROTTING_CORPSE_NO_VEST))
 				status -= 40;
-			if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, MELEE_NT))
+			if (HAS_SKILL_TRAIT(pSoldier, MELEE_NT))
 				status += 5;
-			if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, DOCTOR_NT))
+			if (HAS_SKILL_TRAIT(pSoldier, DOCTOR_NT))
 				status += 5;
 
 			CreateItem(peltitem, status + Random(20), &gTempObject);
@@ -3230,60 +3230,28 @@ void CreateZombiefromCorpse(ROTTING_CORPSE *	pCorpse, UINT16 usAnimState)
 		switch (gGameExternalOptions.sZombieDifficultyLevel)
 		{
 		case 4:
-			if (gGameOptions.fNewTraitSystem)
-			{
-				pNewSoldier->stats.ubSkillTraits[0] = MARTIAL_ARTS_NT;
-				pNewSoldier->stats.ubSkillTraits[1] = MARTIAL_ARTS_NT;
-				pNewSoldier->stats.ubSkillTraits[2] = ATHLETICS_NT;
-			}
-			else
-			{
-				pNewSoldier->stats.ubSkillTraits[0] = HANDTOHAND_OT;
-				pNewSoldier->stats.ubSkillTraits[1] = MARTIALARTS_OT;
-			}
+			pNewSoldier->stats.ubSkillTraits[0] = MARTIAL_ARTS_NT;
+			pNewSoldier->stats.ubSkillTraits[1] = MARTIAL_ARTS_NT;
+			pNewSoldier->stats.ubSkillTraits[2] = ATHLETICS_NT;
 			break;
 
 		case 3:
-			if (gGameOptions.fNewTraitSystem)
-			{
-				pNewSoldier->stats.ubSkillTraits[0] = MARTIAL_ARTS_NT;
-				pNewSoldier->stats.ubSkillTraits[1] = ATHLETICS_NT;
-				pNewSoldier->stats.ubSkillTraits[2] = NO_SKILLTRAIT_NT;
-			}
-			else
-			{
-				pNewSoldier->stats.ubSkillTraits[0] = HANDTOHAND_OT;
-				pNewSoldier->stats.ubSkillTraits[1] = NO_SKILLTRAIT_OT;
-			}
+			pNewSoldier->stats.ubSkillTraits[0] = MARTIAL_ARTS_NT;
+			pNewSoldier->stats.ubSkillTraits[1] = ATHLETICS_NT;
+			pNewSoldier->stats.ubSkillTraits[2] = NO_SKILLTRAIT_NT;
 			break;
 
 		case 2:
-			if (gGameOptions.fNewTraitSystem)
-			{
-				pNewSoldier->stats.ubSkillTraits[0] = MARTIAL_ARTS_NT;
-				pNewSoldier->stats.ubSkillTraits[1] = NO_SKILLTRAIT_NT;
-				pNewSoldier->stats.ubSkillTraits[2] = NO_SKILLTRAIT_NT;
-			}
-			else
-			{
-				pNewSoldier->stats.ubSkillTraits[0] = NO_SKILLTRAIT_OT;
-				pNewSoldier->stats.ubSkillTraits[1] = NO_SKILLTRAIT_OT;
-			}
+			pNewSoldier->stats.ubSkillTraits[0] = MARTIAL_ARTS_NT;
+			pNewSoldier->stats.ubSkillTraits[1] = NO_SKILLTRAIT_NT;
+			pNewSoldier->stats.ubSkillTraits[2] = NO_SKILLTRAIT_NT;
 			break;
 
 		case 1:
 		default:
-			if (gGameOptions.fNewTraitSystem)
-			{
-				pNewSoldier->stats.ubSkillTraits[0] = NO_SKILLTRAIT_NT;
-				pNewSoldier->stats.ubSkillTraits[1] = NO_SKILLTRAIT_NT;
-				pNewSoldier->stats.ubSkillTraits[2] = NO_SKILLTRAIT_NT;
-			}
-			else
-			{
-				pNewSoldier->stats.ubSkillTraits[0] = NO_SKILLTRAIT_OT;
-				pNewSoldier->stats.ubSkillTraits[1] = NO_SKILLTRAIT_OT;
-			}
+			pNewSoldier->stats.ubSkillTraits[0] = NO_SKILLTRAIT_NT;
+			pNewSoldier->stats.ubSkillTraits[1] = NO_SKILLTRAIT_NT;
+			pNewSoldier->stats.ubSkillTraits[2] = NO_SKILLTRAIT_NT;
 			break;
 		}
 

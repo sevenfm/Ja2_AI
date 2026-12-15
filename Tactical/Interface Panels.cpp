@@ -2968,56 +2968,56 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 				mprintf( SM_CAMMO_PERCENT_X, SM_CAMMO_PERCENT_Y, L"%%" );
 			#endif
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeAgilityTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & AGIL_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_AGILITY] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_AGILITY)); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeAgilityTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & AGIL_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_AGILITY] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_AGILITY)); // SANDRO
 			swprintf( sString, L"%2d", min(100, gpSMCurrentMerc->stats.bAgility + gpSMCurrentMerc->bExtraAgility) );*/
 
 			// Agility
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeAgilityTime, gpSMCurrentMerc->usValueGoneUp & AGIL_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_AGILITY], 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_AGILITY], 
 				gpSMCurrentMerc->bExtraAgility != 0 || GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, FALSE, FALSE, gpSMCurrentMerc->sWeightCarriedAtTurnStart > 100);
 			swprintf(sString, L"%2d", min(100, EffectiveAgility(gpSMCurrentMerc, FALSE)));
 			FindFontRightCoordinates(SM_AGI_X, SM_AGI_Y, SM_STATS_WIDTH, SM_STATS_HEIGHT, sString, BLOCKFONT2, &usX, &usY);
 			mprintf(usX, usY, sString);
 			
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeDexterityTime,( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & DEX_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_DEXTERITY] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_DEXTERITY)); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeDexterityTime,( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & DEX_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_DEXTERITY] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_DEXTERITY)); // SANDRO
 			swprintf( sString, L"%2d", min(100, gpSMCurrentMerc->stats.bDexterity + gpSMCurrentMerc->bExtraDexterity) );*/
 
 			// Dexterity
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeDexterityTime, gpSMCurrentMerc->usValueGoneUp & DEX_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_DEXTERITY] > 0, 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_DEXTERITY] > 0, 
 				gpSMCurrentMerc->bExtraDexterity != 0 || GetDrunkLevel(gpSMCurrentMerc) != SOBER, gpSMCurrentMerc->InShock(), gpSMCurrentMerc->IsInspired(), FALSE, FALSE);
 			swprintf(sString, L"%2d", min(100, EffectiveDexterity(gpSMCurrentMerc, FALSE)));
 			FindFontRightCoordinates(SM_DEX_X, SM_DEX_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeStrengthTime, ( BOOLEAN )( gpSMCurrentMerc->usValueGoneUp & STRENGTH_INCREASE?TRUE: FALSE ), ( BOOLEAN ) ( (( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_STRENGTH] > 0 )) || (gGameOptions.fFoodSystem && gpSMCurrentMerc->usStarveDamageStrength > 0) ) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_STRENGTH)); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeStrengthTime, ( BOOLEAN )( gpSMCurrentMerc->usValueGoneUp & STRENGTH_INCREASE?TRUE: FALSE ), ( BOOLEAN ) ( (( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_STRENGTH] > 0 )) || (gGameOptions.fFoodSystem && gpSMCurrentMerc->usStarveDamageStrength > 0) ) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_STRENGTH)); // SANDRO
 			swprintf( sString, L"%2d", min(100, gpSMCurrentMerc->stats.bStrength + gpSMCurrentMerc->bExtraStrength) );*/
 
 			// Strength
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeStrengthTime, gpSMCurrentMerc->usValueGoneUp & STRENGTH_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_STRENGTH] > 0 || gGameOptions.fFoodSystem && gpSMCurrentMerc->usStarveDamageStrength > 0, 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_STRENGTH] > 0 || gGameOptions.fFoodSystem && gpSMCurrentMerc->usStarveDamageStrength > 0, 
 				gpSMCurrentMerc->bExtraStrength !=0, FALSE, FALSE, FALSE, FALSE);
 			swprintf(sString, L"%2d", min(100, EffectiveStrength(gpSMCurrentMerc, FALSE)));
 			FindFontRightCoordinates(SM_STR_X, SM_STR_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeLeadershipTime, ( BOOLEAN )( gpSMCurrentMerc->usValueGoneUp & LDR_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_LEADERSHIP] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeLeadershipTime, ( BOOLEAN )( gpSMCurrentMerc->usValueGoneUp & LDR_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_LEADERSHIP] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
 			swprintf( sString, L"%2d", gpSMCurrentMerc->stats.bLeadership );*/
 
 			// Leadership
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeLeadershipTime, gpSMCurrentMerc->usValueGoneUp & LDR_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_LEADERSHIP] > 0,
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_LEADERSHIP] > 0,
 				GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, FALSE, FALSE, FALSE);
 			swprintf(sString, L"%2d", EffectiveLeadership(gpSMCurrentMerc));
 			FindFontRightCoordinates(SM_CHAR_X, SM_CHAR_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeWisdomTime,( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & WIS_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_WISDOM] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_WISDOM)); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeWisdomTime,( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & WIS_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_WISDOM] > 0 )) ? TRUE : FALSE), MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_WISDOM)); // SANDRO
 			swprintf( sString, L"%2d", min(100, gpSMCurrentMerc->stats.bWisdom + gpSMCurrentMerc->bExtraWisdom ));*/
 
 			// Wisdom
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeWisdomTime, gpSMCurrentMerc->usValueGoneUp & WIS_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_WISDOM], 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_WISDOM], 
 				gpSMCurrentMerc->bExtraWisdom != 0 || GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, gpSMCurrentMerc->IsInspired(), FALSE, FALSE);
 			swprintf(sString, L"%2d", min(100, EffectiveWisdom(gpSMCurrentMerc)));
 			FindFontRightCoordinates(SM_WIS_X, SM_WIS_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
@@ -3029,50 +3029,50 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 			// Experience level
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeLevelTime, gpSMCurrentMerc->usValueGoneUp & LVL_INCREASE, 
 				FALSE, 
-				gpSMCurrentMerc->bExtraExpLevel != 0 || GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, gpSMCurrentMerc->IsInspired(), gGameOptions.fNewTraitSystem && IS_MERC_BODY_TYPE(gpSMCurrentMerc) && GetSquadleadersCountInVicinity(gpSMCurrentMerc, TRUE, FALSE) > 0, FALSE);
+				gpSMCurrentMerc->bExtraExpLevel != 0 || GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, gpSMCurrentMerc->IsInspired(), IS_MERC_BODY_TYPE(gpSMCurrentMerc) && GetSquadleadersCountInVicinity(gpSMCurrentMerc, TRUE, FALSE) > 0, FALSE);
 			swprintf(sString, L"%2d", min(10, EffectiveExpLevel(gpSMCurrentMerc, TRUE)));
 			FindFontRightCoordinates(SM_EXPLVL_X, SM_EXPLVL_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMarksmanshipTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MRK_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MARKSMANSHIP] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMarksmanshipTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MRK_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MARKSMANSHIP] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
 			swprintf( sString, L"%2d", gpSMCurrentMerc->stats.bMarksmanship );*/
 
 			// Marksmanship
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeMarksmanshipTime, gpSMCurrentMerc->usValueGoneUp & MRK_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MARKSMANSHIP] > 0, 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MARKSMANSHIP] > 0, 
 				GetDrunkLevel(gpSMCurrentMerc) != SOBER || MercUnderTheInfluence(gpSMCurrentMerc, DRUG_TYPE_ADRENALINE), gpSMCurrentMerc->InShock(), gpSMCurrentMerc->IsInspired(), FALSE, FALSE);
 			swprintf(sString, L"%2d", EffectiveMarksmanship(gpSMCurrentMerc));
 			FindFontRightCoordinates(SM_MRKM_X, SM_MRKM_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMechanicalTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MECH_INCREASE ? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MECHANICAL] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMechanicalTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MECH_INCREASE ? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MECHANICAL] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
 			swprintf( sString, L"%2d", gpSMCurrentMerc->stats.bMechanical );*/
 
 			// Mechanical
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeMechanicalTime, gpSMCurrentMerc->usValueGoneUp & MECH_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MECHANICAL] > 0, 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MECHANICAL] > 0, 
 				GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, FALSE, FALSE, FALSE);
 			swprintf(sString, L"%2d", EffectiveMechanical(gpSMCurrentMerc));
 			FindFontRightCoordinates(SM_MECH_X, SM_MECH_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeExplosivesTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & EXP_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_EXPLOSIVES] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeExplosivesTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & EXP_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_EXPLOSIVES] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
 			swprintf( sString, L"%2d", gpSMCurrentMerc->stats.bExplosive );*/
 
 			// Explosives
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeExplosivesTime, gpSMCurrentMerc->usValueGoneUp & EXP_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_EXPLOSIVES], 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_EXPLOSIVES], 
 				GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, FALSE, FALSE, FALSE);
 			swprintf(sString, L"%2d", EffectiveExplosive(gpSMCurrentMerc));
 			FindFontRightCoordinates(SM_EXPL_X, SM_EXPL_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
 			mprintf( usX, usY , sString );
 
-			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMedicalTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MED_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( gGameOptions.fNewTraitSystem && ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MEDICAL] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
+			/*UpdateStatColor( gpSMCurrentMerc->timeChanges.uiChangeMedicalTime, ( BOOLEAN ) ( gpSMCurrentMerc->usValueGoneUp & MED_INCREASE? TRUE: FALSE ), ( BOOLEAN ) ( ( ( gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MEDICAL] > 0 )) ? TRUE : FALSE), FALSE); // SANDRO
 			swprintf( sString, L"%2d", gpSMCurrentMerc->stats.bMedical );*/
 
 			// Medical
 			UpdateStatColor(gpSMCurrentMerc->timeChanges.uiChangeMedicalTime, gpSMCurrentMerc->usValueGoneUp & MED_INCREASE, 
-				gGameOptions.fNewTraitSystem && gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MEDICAL] > 0, 
+				gpSMCurrentMerc->ubCriticalStatDamage[DAMAGED_STAT_MEDICAL] > 0, 
 				GetDrunkLevel(gpSMCurrentMerc) != SOBER, FALSE, FALSE, FALSE, FALSE);
 			swprintf(sString, L"%2d", EffectiveMedical(gpSMCurrentMerc));
 			FindFontRightCoordinates(SM_MED_X, SM_MED_Y ,SM_STATS_WIDTH ,SM_STATS_HEIGHT ,sString, BLOCKFONT2, &usX, &usY);
@@ -3220,7 +3220,7 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 			bonusstealth += 50;
 		}
 		// SANDRO - new/old traits
-		else if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( gpSMCurrentMerc, STEALTHY_NT ))
+		else if ( HAS_SKILL_TRAIT( gpSMCurrentMerc, STEALTHY_NT ))
 		{
 			bonusstealth += gSkillTraitValues.ubSTBonusToMoveQuietly;
 		}
@@ -3392,70 +3392,35 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 					// clear pStr value
 					swprintf( pStr, L"");
 
-					if (gGameOptions.fNewTraitSystem) // SANDRO - old/new traits check
+					UINT8 ubTempSkillArray[30];
+					INT8 bNumSkillTraits = 0;
+
+					// lets rearrange our skills to a temp array
+					// we also get the number of lines (skills) to be displayed 
+					for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
 					{
-						UINT8 ubTempSkillArray[30];
-						INT8 bNumSkillTraits = 0;
+						if ( ProfileHasSkillTrait( gpSMCurrentMerc->ubProfile, ubCnt ) == 2 )
+						{
+							ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+							bNumSkillTraits++;
+						}
+						else if ( ProfileHasSkillTrait( gpSMCurrentMerc->ubProfile, ubCnt ) == 1 )
+						{
+							ubTempSkillArray[bNumSkillTraits] = ubCnt;
+							bNumSkillTraits++;
+						}
+					}
 
-						// lets rearrange our skills to a temp array
-						// we also get the number of lines (skills) to be displayed 
-						for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
-						{
-							if ( ProfileHasSkillTrait( gpSMCurrentMerc->ubProfile, ubCnt ) == 2 )
-							{
-								ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-								bNumSkillTraits++;
-							}
-							else if ( ProfileHasSkillTrait( gpSMCurrentMerc->ubProfile, ubCnt ) == 1 )
-							{
-								ubTempSkillArray[bNumSkillTraits] = ubCnt;
-								bNumSkillTraits++;
-							}
-						}
-
-						if ( bNumSkillTraits == 0 )
-						{
-							swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-						}
-						else
-						{
-							for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
-							{
-								swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
-								wcscat( pStr, sTemp );
-							}
-						}
+					if ( bNumSkillTraits == 0 )
+					{
+						swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
 					}
 					else
 					{
-						INT8 bSkill1 = 0, bSkill2 = 0; 	
-						bSkill1 = gMercProfiles[ gpSMCurrentMerc->ubProfile ].bSkillTraits[0];
-						bSkill2 = gMercProfiles[ gpSMCurrentMerc->ubProfile ].bSkillTraits[1];
-
-						if ( bSkill1 == 0 && bSkill2 == 0 )
+						for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
 						{
-							swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-						}
-						else
-						{
-							//if the 2 skills are the same, add the '(expert)' at the end
-							if( bSkill1 == bSkill2 )
-							{
-								swprintf( pStr, L"%s %s", gzMercSkillText[bSkill1], gzMercSkillText[EXPERT] );
-							}
-							else
-							{
-								//Display the first skill
-								if( bSkill1 != 0 )
-								{
-									swprintf( pStr, L"%s\n", gzMercSkillText[bSkill1] );
-								}
-								if( bSkill2 != 0 )
-								{
-									swprintf( sTemp, L"%s", gzMercSkillText[bSkill2] );
-									wcscat( pStr, sTemp );
-								}
-							}
+							swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
+							wcscat( pStr, sTemp );
 						}
 					}
 					SetRegionFastHelpText( &gSM_SELMERCPanelRegion, pStr );
@@ -4670,7 +4635,7 @@ BOOLEAN  ChangeZipperStatus(SOLDIERTYPE *pSoldier, BOOLEAN newStatus)
 	//Set AP cost based on what we're doing
 	sAPCost = (newStatus) ? APBPConstants[AP_CLOSE_ZIPPER] : APBPConstants[AP_OPEN_ZIPPER];
 		// SANDRO - ambidextrous bonus to handle things faster
-	if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
+	if ( HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
 		sAPCost = (INT16)(((FLOAT)sAPCost * (FLOAT)(100 - gSkillTraitValues.ubAMWorkBackpackAPsReduction) / 100.0f) + 0.5f);
 
 	//Are we currently in combat?
@@ -6465,70 +6430,35 @@ void RenderTEAMPanel( BOOLEAN fDirty )
 								// clear pStr value
 								swprintf( pStr, L"");
 
-								if (gGameOptions.fNewTraitSystem) // SANDRO - old/new traits check
+								UINT8 ubTempSkillArray[30];
+								INT8 bNumSkillTraits = 0;
+
+								// lets rearrange our skills to a temp array
+								// we also get the number of lines (skills) to be displayed 
+								for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
 								{
-									UINT8 ubTempSkillArray[30];
-									INT8 bNumSkillTraits = 0;
+									if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 2 )
+									{
+										ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+										bNumSkillTraits++;
+									}
+									else if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 1 )
+									{
+										ubTempSkillArray[bNumSkillTraits] = ubCnt;
+										bNumSkillTraits++;
+									}
+								}
 
-									// lets rearrange our skills to a temp array
-									// we also get the number of lines (skills) to be displayed 
-									for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
-									{
-										if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 2 )
-										{
-											ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-											bNumSkillTraits++;
-										}
-										else if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 1 )
-										{
-											ubTempSkillArray[bNumSkillTraits] = ubCnt;
-											bNumSkillTraits++;
-										}
-									}
-
-									if ( bNumSkillTraits == 0 )
-									{
-										swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-									}
-									else
-									{
-										for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
-										{
-											swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
-											wcscat( pStr, sTemp );
-										}
-									}
+								if ( bNumSkillTraits == 0 )
+								{
+									swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
 								}
 								else
 								{
-									INT8 bSkill1 = 0, bSkill2 = 0; 	
-									bSkill1 = gMercProfiles[ pSoldier->ubProfile ].bSkillTraits[0];
-									bSkill2 = gMercProfiles[ pSoldier->ubProfile ].bSkillTraits[1];
-
-									if ( bSkill1 == 0 && bSkill2 == 0 )
+									for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
 									{
-										swprintf( pStr, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-									}
-									else
-									{
-										//if the 2 skills are the same, add the '(expert)' at the end
-										if( bSkill1 == bSkill2 )
-										{
-											swprintf( pStr, L"%s %s", gzMercSkillText[bSkill1], gzMercSkillText[EXPERT] );
-										}
-										else
-										{
-											//Display the first skill
-											if( bSkill1 != 0 )
-											{
-												swprintf( pStr, L"%s\n", gzMercSkillText[bSkill1] );
-											}
-											if( bSkill2 != 0 )
-											{
-												swprintf( sTemp, L"%s", gzMercSkillText[bSkill2] );
-												wcscat( pStr, sTemp );
-											}
-										}
+										swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
+										wcscat( pStr, sTemp );
 									}
 								}
 								SetRegionFastHelpText( &(gTEAM_FaceRegions[ cnt ]), pStr );
@@ -9496,153 +9426,88 @@ EXTENDED_PANEL_STRING *GetSkillsStrings(SOLDIERTYPE* pSoldier, UINT16 uiSkills)
 	EXTENDED_PANEL_STRING *sRet = new EXTENDED_PANEL_STRING[4];
 	if ( !AM_A_ROBOT(pSoldier) )
 	{
-		if (gGameOptions.fNewTraitSystem) // SANDRO - old/new traits check
+		UINT8 ubTempSkillArray[30];
+		INT8 bNumSkillTraits = 0;
+		// lets rearrange our skills to a temp array
+		// we also get the number of lines (skills) to be displayed 
+		for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
 		{
-			UINT8 ubTempSkillArray[30];
-			INT8 bNumSkillTraits = 0;
-			// lets rearrange our skills to a temp array
-			// we also get the number of lines (skills) to be displayed 
-			for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
-			{
-				if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 2 )
-				{	
-					ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-					bNumSkillTraits++;
-				}
-				else if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 1 )
-				{
-					ubTempSkillArray[bNumSkillTraits] = ubCnt;
-					bNumSkillTraits++;
-				}
+			if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 2 )
+			{	
+				ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+				bNumSkillTraits++;
 			}
-
-			if ( bNumSkillTraits == 0 )
+			else if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 1 )
 			{
-				swprintf( sRet[0].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
-				sRet[0].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;
-
-				swprintf( sRet[0].sPanelStringRight, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-				sRet[0].uiFontColorRight = gExtendedPanelsSettings.uepAwfulColor;
-
-				for( INT16 iC = 1; iC<uiSkills; iC++ )
-				{
-					sRet[iC].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[iC].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf(sRet[iC].sPanelStringLeft, L"");	
-					swprintf(sRet[iC].sPanelStringRight, L"");	
-				}
-			}
-			else
-			{
-				CHAR16 sString2[1024];
-				swprintf( sString2, L"" );
-
-				BOOLEAN fDisplayMoreTraits = FALSE;
-
-				for (UINT8 ubCnt = 0; ubCnt < min(uiSkills, bNumSkillTraits); ubCnt++)
-				{
-					if ( (ubCnt + 1 == uiSkills) && (uiSkills<bNumSkillTraits)) // display "more..."
-					{
-						sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;
-						if(ubCnt==0)
-							swprintf( sRet[ubCnt].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );		
-						else
-							swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
-						sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;
-						//swprintf( sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[ 2 * NEWTRAIT_MERCSKILL_OFFSET_ALL + 1 ] );
-						swprintf(sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[2 * NEWTRAIT_MERCSKILL_EXPERTOFFSET + 1]);
-					}
-					else
-					{
-						if ( ubTempSkillArray[ubCnt] > NEWTRAIT_MERCSKILL_EXPERTOFFSET )
-							sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepAwesomeColor;// double major trait
-						else
-						{
-							if ( ubTempSkillArray[ubCnt] < NUM_MAJOR_TRAITS )
-								sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepGreatColor;//single major trait
-							else
-								sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;// minor trait
-						}
-						sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-						if(ubCnt==0)
-							swprintf( sRet[ubCnt].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
-						else
-							swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
-						swprintf( sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
-					}
-				}
-				//fill unfilled
-				for ( UINT8 ubCnt = bNumSkillTraits; ubCnt < uiSkills; ubCnt++ )
-				{
-					sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
-					swprintf( sRet[ubCnt].sPanelStringRight, L"");
-				}
+				ubTempSkillArray[bNumSkillTraits] = ubCnt;
+				bNumSkillTraits++;
 			}
 		}
-		else // old trait system, for crying out loud, more copy/paste
-		{						
-			INT8 bSkill1 = 0, bSkill2 = 0; 	
-			bSkill1 = gMercProfiles[ pSoldier->ubProfile ].bSkillTraits[0];
-			bSkill2 = gMercProfiles[ pSoldier->ubProfile ].bSkillTraits[1];
 
-			//if the 2 skills are the same, add the '(expert)' at the end
-			if( bSkill1 == bSkill2 && bSkill1 != 0 )
+		if ( bNumSkillTraits == 0 )
+		{
+			swprintf( sRet[0].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
+			sRet[0].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;
+
+			swprintf( sRet[0].sPanelStringRight, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
+			sRet[0].uiFontColorRight = gExtendedPanelsSettings.uepAwfulColor;
+
+			for( INT16 iC = 1; iC<uiSkills; iC++ )
 			{
-				sRet[0].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-				sRet[0].uiFontColorRight = gExtendedPanelsSettings.uepGreatColor;	
-				swprintf( sRet[0].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
-				swprintf( sRet[0].sPanelStringRight, L"%s %s", gzMercSkillText[bSkill1], gzMercSkillText[EXPERT] );
-				for ( UINT8 ubCnt = 1; ubCnt < uiSkills; ubCnt++ )
+				sRet[iC].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
+				sRet[iC].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
+				swprintf(sRet[iC].sPanelStringLeft, L"");	
+				swprintf(sRet[iC].sPanelStringRight, L"");	
+			}
+		}
+		else
+		{
+			CHAR16 sString2[1024];
+			swprintf( sString2, L"" );
+
+			BOOLEAN fDisplayMoreTraits = FALSE;
+
+			for (UINT8 ubCnt = 0; ubCnt < min(uiSkills, bNumSkillTraits); ubCnt++)
+			{
+				if ( (ubCnt + 1 == uiSkills) && (uiSkills<bNumSkillTraits)) // display "more..."
 				{
+					sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;
+					if(ubCnt==0)
+						swprintf( sRet[ubCnt].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );		
+					else
+						swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
+					sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;
+					//swprintf( sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[ 2 * NEWTRAIT_MERCSKILL_OFFSET_ALL + 1 ] );
+					swprintf(sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[2 * NEWTRAIT_MERCSKILL_EXPERTOFFSET + 1]);
+				}
+				else
+				{
+					if ( ubTempSkillArray[ubCnt] > NEWTRAIT_MERCSKILL_EXPERTOFFSET )
+						sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepAwesomeColor;// double major trait
+					else
+					{
+						if ( ubTempSkillArray[ubCnt] < NUM_MAJOR_TRAITS )
+							sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepGreatColor;//single major trait
+						else
+							sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;// minor trait
+					}
 					sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
-					swprintf( sRet[ubCnt].sPanelStringRight, L"");
+					if(ubCnt==0)
+						swprintf( sRet[ubCnt].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
+					else
+						swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
+					swprintf( sRet[ubCnt].sPanelStringRight, L"%s", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
 				}
 			}
-			else
+			//fill unfilled
+			for ( UINT8 ubCnt = bNumSkillTraits; ubCnt < uiSkills; ubCnt++ )
 			{
-				UINT16 uiDisplayedSkills = 0; 
-				//Display the first skill
-				if( bSkill1 != 0 )
-				{
-					sRet[0].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[0].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf( sRet[0].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
-					swprintf( sRet[0].sPanelStringRight, L"%s", gzMercSkillText[bSkill1] );
-					uiDisplayedSkills++;
-				}
-
-				//Display the second skill
-				if( bSkill2 != 0 )
-				{
-					sRet[1].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[1].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf( sRet[1].sPanelStringLeft, L"");
-					swprintf( sRet[1].sPanelStringRight, L"%s", gzMercSkillText[bSkill2] );
-					uiDisplayedSkills++;
-				}
-
-				//if no skill was displayed
-				if( bSkill1 == 0 && bSkill2 == 0 )
-				{
-					sRet[0].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[0].uiFontColorRight = gExtendedPanelsSettings.uepAwfulColor;	
-					swprintf( sRet[0].sPanelStringLeft, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_SKILLS ] );
-					swprintf( sRet[0].sPanelStringRight, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-					uiDisplayedSkills++;
-				}
-				for ( UINT16 ubCnt = uiDisplayedSkills; ubCnt < uiSkills; ubCnt++ )
-				{
-					sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
-					sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
-					swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
-					swprintf( sRet[ubCnt].sPanelStringRight, L"");
-				}
+				sRet[ubCnt].uiFontColorLeft = gExtendedPanelsSettings.uepNormalColor;	
+				sRet[ubCnt].uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;	
+				swprintf( sRet[ubCnt].sPanelStringLeft, L"" );
+				swprintf( sRet[ubCnt].sPanelStringRight, L"");
 			}
-		}		
+		}
 	}
 	else // robot - skills n/a
 	{  
@@ -9678,15 +9543,9 @@ EXTENDED_PANEL_STRING GetDisabilityString(SOLDIERTYPE* pSoldier)
 EXTENDED_PANEL_STRING GetCharacterString(SOLDIERTYPE* pSoldier)
 {
 	EXTENDED_PANEL_STRING exps;
-	if (gGameOptions.fNewTraitSystem)			
-		swprintf(exps.sPanelStringLeft, L"%s",pPersonnelRecordsHelpTexts[43]); //L"Character:"
-	else
-		swprintf(exps.sPanelStringLeft, L"%s",pPersonnelRecordsHelpTexts[45]); //L"Attitudes:"
+	swprintf(exps.sPanelStringLeft, L"%s",pPersonnelRecordsHelpTexts[43]); //L"Character:"
 
-	if ( gGameOptions.fNewTraitSystem)
-		swprintf(exps.sPanelStringRight, L"%s",gzIMPCharacterTraitText[gMercProfiles[pSoldier->ubProfile].bCharacterTrait]);
-	else
-		swprintf(exps.sPanelStringRight, L"%s",gzIMPCharacterTraitText[gMercProfiles[pSoldier->ubProfile].bAttitude]);
+	swprintf(exps.sPanelStringRight, L"%s",gzIMPCharacterTraitText[gMercProfiles[pSoldier->ubProfile].bCharacterTrait]);
 
 	exps.uiFontColorLeft = gExtendedPanelsSettings.uepDescriptionColor;
 	exps.uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;
@@ -9696,16 +9555,8 @@ EXTENDED_PANEL_STRING GetCharacterString(SOLDIERTYPE* pSoldier)
 EXTENDED_PANEL_STRING GetAttitudeOldString(SOLDIERTYPE* pSoldier)
 {
 	EXTENDED_PANEL_STRING exps;
-	if (gGameOptions.fNewTraitSystem)		
-	{
-		swprintf(exps.sPanelStringLeft, L"%s",pPersonnelRecordsHelpTexts[45]); //L"Attitudes:"
-		swprintf(exps.sPanelStringRight, L"%s",gzIMPCharacterTraitText[gMercProfiles[pSoldier->ubProfile].bAttitude]);
-	}
-	else
-	{
-		swprintf(exps.sPanelStringLeft, L"");
-		swprintf(exps.sPanelStringRight, L"");
-	}
+	swprintf(exps.sPanelStringLeft, L"%s",pPersonnelRecordsHelpTexts[45]); //L"Attitudes:"
+	swprintf(exps.sPanelStringRight, L"%s",gzIMPCharacterTraitText[gMercProfiles[pSoldier->ubProfile].bAttitude]);
 
 	exps.uiFontColorLeft = gExtendedPanelsSettings.uepDescriptionColor;
 	exps.uiFontColorRight = gExtendedPanelsSettings.uepNormalColor;
@@ -10730,71 +10581,47 @@ void DrawTacticalInfoPanel( SOLDIERTYPE *pSoldier )
 		{
 			if( pTarget->ubProfile != NO_PROFILE )
 			{
-				if (gGameOptions.fNewTraitSystem)
+				UINT8 ubTempSkillArray[30];
+				INT8 bNumSkillTraits = 0;
+
+				// lets rearrange our skills to a temp array
+				// we also get the number of lines (skills) to be displayed 
+				for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
 				{
-					UINT8 ubTempSkillArray[30];
-					INT8 bNumSkillTraits = 0;
-
-					// lets rearrange our skills to a temp array
-					// we also get the number of lines (skills) to be displayed 
-					for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
+					if ( ProfileHasSkillTrait( pTarget->ubProfile, ubCnt ) == 2 )
 					{
-						if ( ProfileHasSkillTrait( pTarget->ubProfile, ubCnt ) == 2 )
-						{
-							ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-							bNumSkillTraits++;
-						}
-						else if ( ProfileHasSkillTrait( pTarget->ubProfile, ubCnt ) == 1 )
-						{
-							ubTempSkillArray[bNumSkillTraits] = ubCnt;
-							bNumSkillTraits++;
-						}
+						ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+						bNumSkillTraits++;
 					}
-
-					if ( bNumSkillTraits == 0 )
+					else if ( ProfileHasSkillTrait( pTarget->ubProfile, ubCnt ) == 1 )
 					{
-						if(CHEATER_CHEAT_LEVEL())
-						{
-							swprintf(pStr, buf_size, L"%s", pPersonnelScreenStrings[PRSNL_TXT_NOSKILLS]);
-
-							if (sTextOffsetY + GetFontHeight(TINYFONT1) < gsPanelWindowHeight)
-							{
-								sX = gsPanelWindowX;
-								sY = gsPanelWindowY + sTextOffsetY;
-								PrintCustomSaveBuffer(TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr);
-								sTextOffsetY += GetFontHeight(TINYFONT1);
-								if (sTextOffsetY > gsPanelWindowHeight - sCellY)
-									sItemsOffsetX = max(StringPixLength(pStr, TINYFONT1), sItemsOffsetX);
-							}
-						}
+						ubTempSkillArray[bNumSkillTraits] = ubCnt;
+						bNumSkillTraits++;
 					}
-					else
-					{
-						for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
-						{
-							swprintf( pStr, buf_size, L"%s", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
+				}
 
-							if( sTextOffsetY + GetFontHeight( TINYFONT1 ) < gsPanelWindowHeight )
-							{
-								sX = gsPanelWindowX;
-								sY = gsPanelWindowY + sTextOffsetY;
-								PrintCustomSaveBuffer( TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr );
-								sTextOffsetY += GetFontHeight( TINYFONT1 );
-								if( sTextOffsetY > gsPanelWindowHeight - sCellY )
-									sItemsOffsetX = max( StringPixLength(pStr, TINYFONT1 ), sItemsOffsetX );
-							}
+				if ( bNumSkillTraits == 0 )
+				{
+					if(CHEATER_CHEAT_LEVEL())
+					{
+						swprintf(pStr, buf_size, L"%s", pPersonnelScreenStrings[PRSNL_TXT_NOSKILLS]);
+
+						if (sTextOffsetY + GetFontHeight(TINYFONT1) < gsPanelWindowHeight)
+						{
+							sX = gsPanelWindowX;
+							sY = gsPanelWindowY + sTextOffsetY;
+							PrintCustomSaveBuffer(TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr);
+							sTextOffsetY += GetFontHeight(TINYFONT1);
+							if (sTextOffsetY > gsPanelWindowHeight - sCellY)
+								sItemsOffsetX = max(StringPixLength(pStr, TINYFONT1), sItemsOffsetX);
 						}
 					}
 				}
 				else
 				{
-					INT8 bSkill1 = 0, bSkill2 = 0; 	
-					bSkill1 = gMercProfiles[ pTarget->ubProfile ].bSkillTraits[0];
-					bSkill2 = gMercProfiles[ pTarget->ubProfile ].bSkillTraits[1];
-
-					if ( bSkill1 == 0 && bSkill2 == 0 )
+					for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
 					{
-						swprintf( pStr, buf_size, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
+						swprintf( pStr, buf_size, L"%s", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
 
 						if( sTextOffsetY + GetFontHeight( TINYFONT1 ) < gsPanelWindowHeight )
 						{
@@ -10804,56 +10631,6 @@ void DrawTacticalInfoPanel( SOLDIERTYPE *pSoldier )
 							sTextOffsetY += GetFontHeight( TINYFONT1 );
 							if( sTextOffsetY > gsPanelWindowHeight - sCellY )
 								sItemsOffsetX = max( StringPixLength(pStr, TINYFONT1 ), sItemsOffsetX );
-						}
-					}
-					else
-					{
-						//if the 2 skills are the same, add the '(expert)' at the end
-						if( bSkill1 == bSkill2 )
-						{
-							swprintf( pStr, buf_size, L"%s %s", gzMercSkillText[bSkill1], gzMercSkillText[EXPERT] );
-
-							if( sTextOffsetY + GetFontHeight( TINYFONT1 ) < gsPanelWindowHeight )
-							{
-								sX = gsPanelWindowX;
-								sY = gsPanelWindowY + sTextOffsetY;
-								PrintCustomSaveBuffer( TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr );
-								sTextOffsetY += GetFontHeight( TINYFONT1 );
-								if( sTextOffsetY > gsPanelWindowHeight - sCellY )
-									sItemsOffsetX = max( StringPixLength(pStr, TINYFONT1 ), sItemsOffsetX );
-							}
-						}
-						else
-						{
-							//Display the first skill
-							if( bSkill1 != 0 )
-							{
-								swprintf( pStr, buf_size, L"%s", gzMercSkillText[bSkill1] );
-
-								if( sTextOffsetY + GetFontHeight( TINYFONT1 ) < gsPanelWindowHeight )
-								{
-									sX = gsPanelWindowX;
-									sY = gsPanelWindowY + sTextOffsetY;
-									PrintCustomSaveBuffer( TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr );
-									sTextOffsetY += GetFontHeight( TINYFONT1 );
-									if( sTextOffsetY > gsPanelWindowHeight - sCellY )
-										sItemsOffsetX = max( StringPixLength(pStr, TINYFONT1 ), sItemsOffsetX );
-								}
-							}
-							if( bSkill2 != 0 )
-							{
-								swprintf( pStr, buf_size, L"%s", gzMercSkillText[bSkill2] );
-
-								if( sTextOffsetY + GetFontHeight( TINYFONT1 ) < gsPanelWindowHeight )
-								{
-									sX = gsPanelWindowX;
-									sY = gsPanelWindowY + sTextOffsetY;
-									PrintCustomSaveBuffer( TINYFONT1, FONT_MCOLOR_BLACK, ubSkillColor, sX, sY, pStr );
-									sTextOffsetY += GetFontHeight( TINYFONT1 );
-									if( sTextOffsetY > gsPanelWindowHeight - sCellY )
-										sItemsOffsetX = max( StringPixLength(pStr, TINYFONT1 ), sItemsOffsetX );
-								}
-							}
 						}
 					}
 				}
@@ -10867,55 +10644,34 @@ void DrawTacticalInfoPanel( SOLDIERTYPE *pSoldier )
 				BOOLEAN fFound2 = FALSE;
 				BOOLEAN fFound3 = FALSE;
 
-				if ( gGameOptions.fNewTraitSystem )
+				if (( pTarget->stats.ubSkillTraits[0] == pTarget->stats.ubSkillTraits[1] ) && pTarget->stats.ubSkillTraits[0] != 0 )
 				{
-					if (( pTarget->stats.ubSkillTraits[0] == pTarget->stats.ubSkillTraits[1] ) && pTarget->stats.ubSkillTraits[0] != 0 )
+					swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
+					fFound1 = TRUE;
+					if( pTarget->stats.ubSkillTraits[2] != 0 )
 					{
-						swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
-						fFound1 = TRUE;
-						if( pTarget->stats.ubSkillTraits[2] != 0 )
-						{
-							swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[2] ]);
-							fFound2= TRUE;
-						}
+						swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[2] ]);
+						fFound2= TRUE;
 					}
-					else if (( pTarget->stats.ubSkillTraits[1] == pTarget->stats.ubSkillTraits[2] ) && pTarget->stats.ubSkillTraits[1] != 0 )
+				}
+				else if (( pTarget->stats.ubSkillTraits[1] == pTarget->stats.ubSkillTraits[2] ) && pTarget->stats.ubSkillTraits[1] != 0 )
+				{
+					swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
+					fFound1 = TRUE;
+					if( pTarget->stats.ubSkillTraits[0] != 0 )
 					{
-						swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
-						fFound1 = TRUE;
-						if( pTarget->stats.ubSkillTraits[0] != 0 )
-						{
-							swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] ]);
-							fFound2= TRUE;
-						}
+						swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] ]);
+						fFound2= TRUE;
 					}
-					else if (( pTarget->stats.ubSkillTraits[0] == pTarget->stats.ubSkillTraits[2] ) && pTarget->stats.ubSkillTraits[0] != 0 )
+				}
+				else if (( pTarget->stats.ubSkillTraits[0] == pTarget->stats.ubSkillTraits[2] ) && pTarget->stats.ubSkillTraits[0] != 0 )
+				{
+					swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
+					fFound1 = TRUE;
+					if( pTarget->stats.ubSkillTraits[1] != 0 )
 					{
-						swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] + NEWTRAIT_MERCSKILL_EXPERTOFFSET ] );
-						fFound1 = TRUE;
-						if( pTarget->stats.ubSkillTraits[1] != 0 )
-						{
-							swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] ]);
-							fFound2= TRUE;
-						}
-					}
-					else
-					{
-						if( pTarget->stats.ubSkillTraits[0] != 0 )
-						{
-							swprintf( pStr1, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[0] ]);
-							fFound1= TRUE;
-						}
-						if( pTarget->stats.ubSkillTraits[1] != 0 )
-						{
-							swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] ]);
-							fFound2= TRUE;
-						}
-						if( pTarget->stats.ubSkillTraits[2] != 0 )
-						{
-							swprintf( pStr3, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[2] ]);
-							fFound3= TRUE;
-						}
+						swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] ]);
+						fFound2= TRUE;
 					}
 				}
 				else
@@ -10929,6 +10685,11 @@ void DrawTacticalInfoPanel( SOLDIERTYPE *pSoldier )
 					{
 						swprintf( pStr2, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[1] ]);
 						fFound2= TRUE;
+					}
+					if( pTarget->stats.ubSkillTraits[2] != 0 )
+					{
+						swprintf( pStr3, buf_size, gzMercSkillTextNew[ pTarget->stats.ubSkillTraits[2] ]);
+						fFound3= TRUE;
 					}
 				}
 				if( fFound1 )
@@ -11721,7 +11482,7 @@ void DrawTacticalPanel(SOLDIERTYPE* pSoldier)
 				sY = gsPanelWindowY;
 				if (SectorJammed())
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_BEIGE, sX, sY, pStr);
-				else if (gGameExternalOptions.fRadioOperatorReinforcements && gGameOptions.fNewTraitSystem && gGameExternalOptions.fAssignTraitsToEnemy && !TeamHasActiveRadioOperator(ENEMY_TEAM))
+				else if (gGameExternalOptions.fRadioOperatorReinforcements && gGameExternalOptions.fAssignTraitsToEnemy && !TeamHasActiveRadioOperator(ENEMY_TEAM))
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_METALGRAY, sX, sY, pStr);
 				else
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_KHAKI, sX, sY, pStr);

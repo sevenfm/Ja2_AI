@@ -8091,7 +8091,7 @@ void DrawWeaponValues( OBJECTTYPE * gpItemDescObject )
 			INT16 iManualReloadAPCost = iFinalManualReloadAPCost;
 
 			// trait bonuses
-			if (gGameOptions.fNewTraitSystem && !(Item[gpItemDescObject->usItem].usItemClass & IC_LAUNCHER))
+			if (!(Item[gpItemDescObject->usItem].usItemClass & IC_LAUNCHER))
 			{
 				// rifles and sniper rifles
 				if (Weapon[gpItemDescObject->usItem].ubWeaponType == GUN_SN_RIFLE || Weapon[gpItemDescObject->usItem].ubWeaponType == GUN_RIFLE)
@@ -8127,7 +8127,7 @@ void DrawWeaponValues( OBJECTTYPE * gpItemDescObject )
 				INT16 iComparedManualReloadAPCost = iComparedFinalManualReloadAPCost;
 
 				// trait bonuses
-				if (gGameOptions.fNewTraitSystem && !(Item[gpComparedItemDescObject->usItem].usItemClass & IC_LAUNCHER))
+				if (!(Item[gpComparedItemDescObject->usItem].usItemClass & IC_LAUNCHER))
 				{
 					// rifles and sniper rifles
 					if (Weapon[gpComparedItemDescObject->usItem].ubWeaponType == GUN_SN_RIFLE || Weapon[gpComparedItemDescObject->usItem].ubWeaponType == GUN_RIFLE)
@@ -8169,7 +8169,7 @@ void DrawWeaponValues( OBJECTTYPE * gpItemDescObject )
 			INT16 iManualReloadAPCost = iFinalManualReloadAPCost;
 
 			// trait bonuses
-			if (gGameOptions.fNewTraitSystem && !(Item[gpComparedItemDescObject->usItem].usItemClass & IC_LAUNCHER))
+			if (!(Item[gpComparedItemDescObject->usItem].usItemClass & IC_LAUNCHER))
 			{
 				// rifles and sniper rifles
 				if (Weapon[gpComparedItemDescObject->usItem].ubWeaponType == GUN_SN_RIFLE || Weapon[gpComparedItemDescObject->usItem].ubWeaponType == GUN_RIFLE)

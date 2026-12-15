@@ -5745,14 +5745,7 @@ void HandleTexBecomingCamoed()
 
 	//Then set him to be camo'ed in the profile ( cause he is still an RPC and we are just about to hire him )
 			// SANDRO - old/new traits check (I am not sure if this is used at all)
-		if ( gGameOptions.fNewTraitSystem )
-		{
-			gMercProfiles[ TEX_UB ].bSkillTraits[0] = RANGER_NT;
-		}
-		else
-		{
-			gMercProfiles[ TEX_UB ].bSkillTraits[0] = CAMOUFLAGED_OT;
-		}
+		gMercProfiles[ TEX_UB ].bSkillTraits[0] = RANGER_NT;
 
 	//Close down the talking menu...
 	DeleteTalkingMenu( );

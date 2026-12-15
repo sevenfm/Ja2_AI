@@ -14340,7 +14340,7 @@ void BombInventoryMessageBoxCallBack( UINT8 ubExitValue )
 		if ( ArmBomb( gpItemDescObject, ubExitValue ) )
 		{
 			// SANDRO - STOMP traits - Demolitions bonus to trap level
-			if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( gpItemDescSoldier, DEMOLITIONS_NT ))
+			if ( HAS_SKILL_TRAIT( gpItemDescSoldier, DEMOLITIONS_NT ))
 			{
 				// increase trap level for Demolitions trait
 				(*gpItemDescObject)[0]->data.bTrap = (EffectiveExplosive(gpItemDescSoldier) + EffectiveWisdom(gpItemDescSoldier) / 2 + 10 * EffectiveExpLevel(gpItemDescSoldier, TRUE) + 10 * gSkillTraitValues.ubDEPlacedBombLevelBonus) / 20;

@@ -726,7 +726,7 @@ INT16 SOLDIERTYPE::CalcActionPoints( void )
 		AdjustVehicleAPs( this, &sPoints );
 	}
 	// SANDRO - squadleader's bonus to APs
-	else if ( gGameOptions.fNewTraitSystem && IS_MERC_BODY_TYPE( this ) &&  
+	else if ( IS_MERC_BODY_TYPE( this ) &&  
 		(this->bTeam == ENEMY_TEAM || this->bTeam == MILITIA_TEAM || this->bTeam == OUR_TEAM) )
 	{
 		// +5% APs per trait (+15% is max) (as a default)
@@ -918,7 +918,7 @@ void SOLDIERTYPE::CalcNewActionPoints( void )
 		// No sense in giving them a bonus if some of the points are wasted because we
 		// Didn't raise their cap by the same amount.
 		// squadleader's bonus to APs
-		if ( gGameOptions.fNewTraitSystem  && IS_MERC_BODY_TYPE( this ) &&  
+		if ( IS_MERC_BODY_TYPE( this ) &&  
 		   (this->bTeam == ENEMY_TEAM || this->bTeam == MILITIA_TEAM || this->bTeam == OUR_TEAM) )
 		{
 			// +5% APs per trait (+15% is max)
@@ -5085,7 +5085,7 @@ void EVENT_InternalSetSoldierDesiredDirection( SOLDIERTYPE *pSoldier, UINT8	ubNe
 				break;
 			}
 			// martial artists can turn faster
-			if (HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) && gGameOptions.fNewTraitSystem )
+			if (HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) )
 				sAPCost = max( 1, (INT16)(((FLOAT)sAPCost * (FLOAT)(100 - gSkillTraitValues.ubMAApsTurnAroundReduction * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT )) / 100.0f) + 0.5f ));
 
 			// SANDRO: get BP cost for weapon manipulating
@@ -6620,7 +6620,7 @@ void CalculateSoldierAniSpeed( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pStatsSoldier
 		// ATE: If realtime, and stealth mode...
 		if ( pStatsSoldier->bStealthMode )
 		{
-			if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT ))
+			if ( HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT ))
 			{
 				// Stealthy skill decreases movement speed penalty while on stealthy mode - SANDRO
 				pSoldier->sAniDelay = (INT16)( (pSoldier->sAniDelay * (200 - gSkillTraitValues.ubSTStealthModeSpeedBonus)) / 100 );
@@ -6631,7 +6631,7 @@ void CalculateSoldierAniSpeed( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pStatsSoldier
 			}
 		}
 		// SANDRO - STOMP traits - bonus to movement speed for Athletics
-		if ( gGameOptions.fNewTraitSystem && (gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_MOVING ) )
+		if ( (gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_MOVING ) )
 		{
 			if ( HAS_SKILL_TRAIT( pSoldier, ATHLETICS_NT ) )
 			{
@@ -10109,8 +10109,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginPunchAttack( INT32 sGridNo, UINT8 ubDirectio
 	}
 
 	// Are we a martial artist? - SANDRO - added new/old traits check
-	if ( ((NUM_SKILL_TRAITS( this, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 ) ) && gGameOptions.fNewTraitSystem ) ||
-		 (HAS_SKILL_TRAIT( this, MARTIALARTS_OT ) && !gGameOptions.fNewTraitSystem ) )
+	if ( NUM_SKILL_TRAITS( this, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 ) )
 	{
 		fMartialArtist = TRUE;
 	}
@@ -10404,7 +10403,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginKnifeThrowAttack( INT32 sGridNo, UINT8 ubDir
 	DebugAttackBusy( String( "Begin knife throwing attack: ATB  %d\n", gTacticalStatus.ubAttackBusyCount) );
 
 	// SANDRO - new animation for throwing for big mercs by PasHancock
-	if ( this->ubBodyType == BIGMALE && ((this->ubProfile != NO_PROFILE && gMercProfiles[ this->ubProfile ].bCharacterTrait == CHAR_TRAIT_SHOWOFF) || (HAS_SKILL_TRAIT( this, THROWING_NT ) && gGameOptions.fNewTraitSystem) || (HAS_SKILL_TRAIT( this, THROWING_OT ) && !gGameOptions.fNewTraitSystem) ) )
+	if ( this->ubBodyType == BIGMALE && ((this->ubProfile != NO_PROFILE && gMercProfiles[ this->ubProfile ].bCharacterTrait == CHAR_TRAIT_SHOWOFF) || HAS_SKILL_TRAIT( this, THROWING_NT ) ) )
 	{
 		this->EVENT_InitNewSoldierAnim( THROW_KNIFE_SP_BM, 0 , FALSE );
 	}
@@ -11887,26 +11886,23 @@ INT32 SOLDIERTYPE::GetDamageResistance(BOOLEAN fAutoResolve, BOOLEAN fCalcBreath
 
 	////////////////////////////////////////////////////////////////////////////////////
 	// STOMP traits - Bodybuilding damage resistance
-	if (gGameOptions.fNewTraitSystem)
+	if (HAS_SKILL_TRAIT(this, BODYBUILDING_NT))
 	{
-		if (HAS_SKILL_TRAIT(this, BODYBUILDING_NT))
+		resistance += gSkillTraitValues.ubBBDamageResistance;
+	}
+	else if (this->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA) && GetDrunkLevel(this) < HUNGOVER)
+	{
+		resistance += GetDrunkLevel(this) * 10;
+	}
+	else
+	{
+		// sevenfm: AI boxer damage resistance
+		for (UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop)
 		{
-			resistance += gSkillTraitValues.ubBBDamageResistance;
-		}
-		else if (this->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA) && GetDrunkLevel(this) < HUNGOVER)
-		{
-			resistance += GetDrunkLevel(this) * 10;
-		}
-		else
-		{
-			// sevenfm: AI boxer damage resistance
-			for (UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop)
+			if (gubBoxerID[ubLoop] == this->ubID)
 			{
-				if (gubBoxerID[ubLoop] == this->ubID)
-				{
-					resistance += min(gSkillTraitValues.ubBBDamageResistance, gubBoxersRests * 5);
-					break;
-				}
+				resistance += min(gSkillTraitValues.ubBBDamageResistance, gubBoxersRests * 5);
+				break;
 			}
 		}
 	}
@@ -11969,22 +11965,12 @@ INT16	SOLDIERTYPE::GetHearingBonus(INT32 sSpot)
 		//if (!HasExtendedEarOn(this))
 		{
 			// old/new traits check - SANDRO
-			if (gGameOptions.fNewTraitSystem)
-			{
-				if (HAS_SKILL_TRAIT(this, NIGHT_OPS_NT))
-					sBonus += gSkillTraitValues.ubNOHearingRangeBonus;
-				if (HAS_SKILL_TRAIT(this, SNITCH_NT))
-					sBonus += gSkillTraitValues.ubSNTHearingRangeBonus;
-				if (HAS_SKILL_TRAIT(this, NIGHT_OPS_NT) && this->NightSkillActive(this->sGridNo, this->pathing.bLevel))
-					sBonus += gSkillTraitValues.ubNOHearingRangeBonusInDark;
-			}
-			else
-			{
-				if (HAS_SKILL_TRAIT( this, NIGHTOPS_OT ))
-					sBonus += NUM_SKILL_TRAITS( this, NIGHTOPS_OT );
-				if (NightTime() && HAS_SKILL_TRAIT(this, NIGHTOPS_OT))
-					sBonus += NUM_SKILL_TRAITS(this, NIGHTOPS_OT);
-			}
+			if (HAS_SKILL_TRAIT(this, NIGHT_OPS_NT))
+				sBonus += gSkillTraitValues.ubNOHearingRangeBonus;
+			if (HAS_SKILL_TRAIT(this, SNITCH_NT))
+				sBonus += gSkillTraitValues.ubSNTHearingRangeBonus;
+			if (HAS_SKILL_TRAIT(this, NIGHT_OPS_NT) && this->NightSkillActive(this->sGridNo, this->pathing.bLevel))
+				sBonus += gSkillTraitValues.ubNOHearingRangeBonusInDark;
 
 			if ( NightTime() )
 			//if (this->NightSkillActive(this->sGridNo, this->pathing.bLevel))
@@ -13417,7 +13403,7 @@ INT16 SOLDIERTYPE::CloseInspectDistance(void)
 		//sCloseDistance++;
 	}
 
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
+	if (HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
 	{
 		sCloseDistance += NUM_SKILL_TRAITS(this, SQUADLEADER_NT);
 	}	
@@ -13488,9 +13474,6 @@ BOOLEAN SOLDIERTYPE::SkipCoverCheck( void )
 BOOLEAN		SOLDIERTYPE::RecognizeAsCombatant(UINT8 ubTargetID)
 {
 	// this will only work with the new trait system
-	if (!gGameOptions.fNewTraitSystem)
-		return TRUE;
-
 	if (ubTargetID == NOBODY)
 		return TRUE;
 
@@ -13620,12 +13603,6 @@ void	SOLDIERTYPE::LooseDisguise(BOOLEAN fUncovered)
 void SOLDIERTYPE::Disguise(BOOLEAN fShowMessage)
 {
 	// this will only work with the new trait system
-	if (!gGameOptions.fNewTraitSystem)
-	{
-		if (fShowMessage) ScreenMsg(FONT_ORANGE, MSG_INTERFACE, szCovertTextStr[STR_COVERT_NEW_TRAIT_SYSTEM]);
-		return;
-	}
-
 	// check if we already disguised
 	if( this->usSoldierFlagMask & (SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER) )
 	{
@@ -13956,7 +13933,7 @@ UINT32	SOLDIERTYPE::GetSurrenderStrength()
 		value = (UINT8)(value * 0.75f);
 
 	// sevenfm: more value to enemy officers
-	if (this->bTeam == ENEMY_TEAM && gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
+	if (this->bTeam == ENEMY_TEAM && HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
 		value = value * 2 * NUM_SKILL_TRAITS(this, SQUADLEADER_NT);
 
 	// tanks won't surrender that easy
@@ -14664,176 +14641,165 @@ INT8 SOLDIERTYPE::GetTraitCTHModifier( UINT16 usItem, INT16 ubAimTime, UINT8 ubT
 		fFlame = TRUE;
 
 	// Modify for traits
-	if( gGameOptions.fNewTraitSystem )
+	// sevenfm: only apply CTH penalty if soldier can have skill
+	if (this->CanHaveSkill())
 	{
-		// sevenfm: only apply CTH penalty if soldier can have skill
-		if (this->CanHaveSkill())
+		// Bonus for heavy weapons moved here from above to get instant CtH bonus and not marksmanship bonus, 
+		// which is suppressed by weapon condition
+		if (Item[usItem].rocketlauncher || Item[usItem].singleshotrocketlauncher)
 		{
-			// Bonus for heavy weapons moved here from above to get instant CtH bonus and not marksmanship bonus, 
-			// which is suppressed by weapon condition
-			if (Item[usItem].rocketlauncher || Item[usItem].singleshotrocketlauncher)
-			{
-				modifier += gSkillTraitValues.bCtHModifierRocketLaunchers; // -25% for untrained mercs !!!
+			modifier += gSkillTraitValues.bCtHModifierRocketLaunchers; // -25% for untrained mercs !!!
 
-				if (HAS_SKILL_TRAIT(this, HEAVY_WEAPONS_NT))
-					modifier += gSkillTraitValues.ubHWBonusCtHRocketLaunchers * NUM_SKILL_TRAITS(this, HEAVY_WEAPONS_NT); // +25% per trait
-			}
-			// Technician gets bonus for flamethrower
-			else if (fFlame && gSkillTraitValues.ubTEBonusCtHFlamethrower > 0)
-			{
-				if (HAS_SKILL_TRAIT(this, TECHNICIAN_NT))
-					modifier += gSkillTraitValues.ubTEBonusCtHFlamethrower * NUM_SKILL_TRAITS(this, TECHNICIAN_NT); // +10% per trait
-			}
-			else if (Item[usItem].rocketrifle && gSkillTraitValues.ubTEBonusCtHRocketRifle > 0)
-			{
-				if (HAS_SKILL_TRAIT(this, TECHNICIAN_NT))
-					modifier += gSkillTraitValues.ubTEBonusCtHRocketRifle * NUM_SKILL_TRAITS(this, TECHNICIAN_NT); // +10% per trait
-			}
-			// Added CtH bonus for Gunslinger trait on pistols and machine-pistols
-			else if (Weapon[usItem].ubWeaponType == GUN_PISTOL)
-			{
-				modifier += gSkillTraitValues.bCtHModifierPistols; // -5% for untrained mercs.
+			if (HAS_SKILL_TRAIT(this, HEAVY_WEAPONS_NT))
+				modifier += gSkillTraitValues.ubHWBonusCtHRocketLaunchers * NUM_SKILL_TRAITS(this, HEAVY_WEAPONS_NT); // +25% per trait
+		}
+		// Technician gets bonus for flamethrower
+		else if (fFlame && gSkillTraitValues.ubTEBonusCtHFlamethrower > 0)
+		{
+			if (HAS_SKILL_TRAIT(this, TECHNICIAN_NT))
+				modifier += gSkillTraitValues.ubTEBonusCtHFlamethrower * NUM_SKILL_TRAITS(this, TECHNICIAN_NT); // +10% per trait
+		}
+		else if (Item[usItem].rocketrifle && gSkillTraitValues.ubTEBonusCtHRocketRifle > 0)
+		{
+			if (HAS_SKILL_TRAIT(this, TECHNICIAN_NT))
+				modifier += gSkillTraitValues.ubTEBonusCtHRocketRifle * NUM_SKILL_TRAITS(this, TECHNICIAN_NT); // +10% per trait
+		}
+		// Added CtH bonus for Gunslinger trait on pistols and machine-pistols
+		else if (Weapon[usItem].ubWeaponType == GUN_PISTOL)
+		{
+			modifier += gSkillTraitValues.bCtHModifierPistols; // -5% for untrained mercs.
 
-				// this bonus is applied only on single shots!
-				if (HAS_SKILL_TRAIT(this, GUNSLINGER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
-					modifier += gSkillTraitValues.ubGSBonusCtHPistols * NUM_SKILL_TRAITS(this, GUNSLINGER_NT); // +10% per trait
-			}
-			else if (Weapon[usItem].ubWeaponType == GUN_M_PISTOL)
+			// this bonus is applied only on single shots!
+			if (HAS_SKILL_TRAIT(this, GUNSLINGER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
+				modifier += gSkillTraitValues.ubGSBonusCtHPistols * NUM_SKILL_TRAITS(this, GUNSLINGER_NT); // +10% per trait
+		}
+		else if (Weapon[usItem].ubWeaponType == GUN_M_PISTOL)
+		{
+			modifier += gSkillTraitValues.bCtHModifierMachinePistols; // -5% for untrained mercs.
+
+			// this bonus is applied only on single shots!
+			if (HAS_SKILL_TRAIT(this, GUNSLINGER_NT) && ((this->bDoBurst == 0 && this->bDoAutofire == 0) || !gSkillTraitValues.ubGSCtHMPExcludeAuto))
+				modifier += gSkillTraitValues.ubGSBonusCtHMachinePistols * NUM_SKILL_TRAITS(this, GUNSLINGER_NT); // +5% per trait
+		}
+		// Added CtH bonus for Machinegunner skill on assault rifles, SMGs and LMGs
+		else if (Weapon[usItem].ubWeaponType == GUN_AS_RIFLE)
+		{
+			modifier += gSkillTraitValues.bCtHModifierAssaultRifles; // -5% for untrained mercs.
+
+			if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
+				modifier += gSkillTraitValues.ubAWBonusCtHAssaultRifles * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+		}
+		else if (Weapon[usItem].ubWeaponType == GUN_SMG)
+		{
+			modifier += gSkillTraitValues.bCtHModifierSMGs; // -5% for untrained mercs.
+
+			if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
+				modifier += gSkillTraitValues.ubAWBonusCtHSMGs * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+		}
+		else if (Weapon[usItem].ubWeaponType == GUN_LMG)
+		{
+			modifier += gSkillTraitValues.bCtHModifierLMGs; // -10% for untrained mercs.
+
+			if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
+				modifier += gSkillTraitValues.ubAWBonusCtHLMGs * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+		}
+		// Added CtH bonus for Gunslinger trait on pistols and machine-pistols
+		else if (Weapon[usItem].ubWeaponType == GUN_SN_RIFLE)
+		{
+			modifier += gSkillTraitValues.bCtHModifierSniperRifles; // -5% for untrained mercs.
+
+			// this bonus is applied only on single shots!
+			if (HAS_SKILL_TRAIT(this, SNIPER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
+				modifier += gSkillTraitValues.ubSNBonusCtHSniperRifles * NUM_SKILL_TRAITS(this, SNIPER_NT); // +5% per trait
+		}
+		// Added CtH bonus for Ranger skill on rifles and shotguns
+		else if (Weapon[usItem].ubWeaponType == GUN_RIFLE)
+		{
+			modifier += gSkillTraitValues.bCtHModifierRifles; // -5% for untrained mercs.
+
+			// this bonus is applied only on single shots!
+			if (HAS_SKILL_TRAIT(this, RANGER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
+				modifier += gSkillTraitValues.ubRABonusCtHRifles * NUM_SKILL_TRAITS(this, RANGER_NT); // +5% per trait
+			//CHRISL: Why wouldn't sniper training include standard rifles which are often used as "poor-man sniper rifles"
+			// this bonus is applied only on single shots!
+			if (HAS_SKILL_TRAIT(this, SNIPER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
+				modifier += gSkillTraitValues.ubSNBonusCtHRifles * NUM_SKILL_TRAITS(this, SNIPER_NT); // +5% per trait
+		}
+		else if (Weapon[usItem].ubWeaponType == GUN_SHOTGUN)
+		{
+			modifier += gSkillTraitValues.bCtHModifierShotguns; // -5% for untrained mercs.
+
+			if (HAS_SKILL_TRAIT(this, RANGER_NT))
+				modifier += gSkillTraitValues.ubRABonusCtHShotguns * NUM_SKILL_TRAITS(this, RANGER_NT); // +10% per trait
+		}
+
+		// Added small CtH penalty for robot if controller hasn't the Technician trait
+		if (AM_A_ROBOT(this))
+		{
+			modifier += gSkillTraitValues.bCtHModifierRobot; // -10% 
+
+			if (HAS_SKILL_TRAIT(this->GetRobotController(), TECHNICIAN_NT))
+				modifier += gSkillTraitValues.ubTECtHControlledRobotBonus * NUM_SKILL_TRAITS(this->GetRobotController(), TECHNICIAN_NT); // +10% per trait
+		}
+
+		// Added character traits influence
+		if (this->ubProfile != NO_PROFILE)
+		{
+			// Sociable - better performance in groups
+			if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_SOCIABLE)
 			{
-				modifier += gSkillTraitValues.bCtHModifierMachinePistols; // -5% for untrained mercs.
-
-				// this bonus is applied only on single shots!
-				if (HAS_SKILL_TRAIT(this, GUNSLINGER_NT) && ((this->bDoBurst == 0 && this->bDoAutofire == 0) || !gSkillTraitValues.ubGSCtHMPExcludeAuto))
-					modifier += gSkillTraitValues.ubGSBonusCtHMachinePistols * NUM_SKILL_TRAITS(this, GUNSLINGER_NT); // +5% per trait
+				INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_SOCIABLE);
+				if (bNumMercs > 2)
+					modifier += 5;
+				else if (bNumMercs > 0)
+					modifier += 2;
 			}
-			// Added CtH bonus for Machinegunner skill on assault rifles, SMGs and LMGs
-			else if (Weapon[usItem].ubWeaponType == GUN_AS_RIFLE)
+			// Loner - better performance when alone
+			else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_LONER)
 			{
-				modifier += gSkillTraitValues.bCtHModifierAssaultRifles; // -5% for untrained mercs.
-
-				if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
-					modifier += gSkillTraitValues.ubAWBonusCtHAssaultRifles * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+				INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_LONER);
+				if (bNumMercs == 0)
+					modifier += 5;
+				else if (bNumMercs <= 1)
+					modifier += 2;
 			}
-			else if (Weapon[usItem].ubWeaponType == GUN_SMG)
+			// Aggressive - bonus on bursts/autofire
+			else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE)
 			{
-				modifier += gSkillTraitValues.bCtHModifierSMGs; // -5% for untrained mercs.
-
-				if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
-					modifier += gSkillTraitValues.ubAWBonusCtHSMGs * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+				if ((this->bDoBurst || this->bDoAutofire) && !ubAimTime)
+					modifier += 10;
 			}
-			else if (Weapon[usItem].ubWeaponType == GUN_LMG)
+			// Show-off - better performance if some babes around to impress
+			else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_SHOWOFF)
 			{
-				modifier += gSkillTraitValues.bCtHModifierLMGs; // -10% for untrained mercs.
-
-				if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
-					modifier += gSkillTraitValues.ubAWBonusCtHLMGs * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+				INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_SHOWOFF);
+				if (bNumMercs > 1)
+					modifier += 5;
+				else if (bNumMercs > 0)
+					modifier += 2;
 			}
-			// Added CtH bonus for Gunslinger trait on pistols and machine-pistols
-			else if (Weapon[usItem].ubWeaponType == GUN_SN_RIFLE)
-			{
-				modifier += gSkillTraitValues.bCtHModifierSniperRifles; // -5% for untrained mercs.
-
-				// this bonus is applied only on single shots!
-				if (HAS_SKILL_TRAIT(this, SNIPER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
-					modifier += gSkillTraitValues.ubSNBonusCtHSniperRifles * NUM_SKILL_TRAITS(this, SNIPER_NT); // +5% per trait
-			}
-			// Added CtH bonus for Ranger skill on rifles and shotguns
-			else if (Weapon[usItem].ubWeaponType == GUN_RIFLE)
-			{
-				modifier += gSkillTraitValues.bCtHModifierRifles; // -5% for untrained mercs.
-
-				// this bonus is applied only on single shots!
-				if (HAS_SKILL_TRAIT(this, RANGER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
-					modifier += gSkillTraitValues.ubRABonusCtHRifles * NUM_SKILL_TRAITS(this, RANGER_NT); // +5% per trait
-				//CHRISL: Why wouldn't sniper training include standard rifles which are often used as "poor-man sniper rifles"
-				// this bonus is applied only on single shots!
-				if (HAS_SKILL_TRAIT(this, SNIPER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
-					modifier += gSkillTraitValues.ubSNBonusCtHRifles * NUM_SKILL_TRAITS(this, SNIPER_NT); // +5% per trait
-			}
-			else if (Weapon[usItem].ubWeaponType == GUN_SHOTGUN)
-			{
-				modifier += gSkillTraitValues.bCtHModifierShotguns; // -5% for untrained mercs.
-
-				if (HAS_SKILL_TRAIT(this, RANGER_NT))
-					modifier += gSkillTraitValues.ubRABonusCtHShotguns * NUM_SKILL_TRAITS(this, RANGER_NT); // +10% per trait
-			}
-
-			// Added small CtH penalty for robot if controller hasn't the Technician trait
-			if (AM_A_ROBOT(this))
-			{
-				modifier += gSkillTraitValues.bCtHModifierRobot; // -10% 
-
-				if (HAS_SKILL_TRAIT(this->GetRobotController(), TECHNICIAN_NT))
-					modifier += gSkillTraitValues.ubTECtHControlledRobotBonus * NUM_SKILL_TRAITS(this->GetRobotController(), TECHNICIAN_NT); // +10% per trait
-			}
-
-			// Added character traits influence
+			// Added disabilities
 			if (this->ubProfile != NO_PROFILE)
 			{
-				// Sociable - better performance in groups
-				if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_SOCIABLE)
+				// Heat intolerant penalty
+				if (MercIsHot(this))
 				{
-					INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_SOCIABLE);
-					if (bNumMercs > 2)
-						modifier += 5;
-					else if (bNumMercs > 0)
-						modifier += 2;
+					modifier -= 15;
 				}
-				// Loner - better performance when alone
-				else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_LONER)
+				// Small penalty for fear of insects in tropical sectors
+				// Flugente: drugs can temporarily cause a merc get a new disability
+				else if (((gMercProfiles[this->ubProfile].bDisability == FEAR_OF_INSECTS) || MercUnderTheInfluence(this, DRUG_TYPE_FEAROFINSECTS)) && MercIsInTropicalSector(this))
 				{
-					INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_LONER);
-					if (bNumMercs == 0)
-						modifier += 5;
-					else if (bNumMercs <= 1)
-						modifier += 2;
+					// fear of insects, and we are in tropical sector
+					modifier -= 5;
 				}
-				// Aggressive - bonus on bursts/autofire
-				else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE)
-				{
-					if ((this->bDoBurst || this->bDoAutofire) && !ubAimTime)
-						modifier += 10;
-				}
-				// Show-off - better performance if some babes around to impress
-				else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_SHOWOFF)
-				{
-					INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_SHOWOFF);
-					if (bNumMercs > 1)
-						modifier += 5;
-					else if (bNumMercs > 0)
-						modifier += 2;
-				}
-				// Added disabilities
-				if (this->ubProfile != NO_PROFILE)
-				{
-					// Heat intolerant penalty
-					if (MercIsHot(this))
-					{
-						modifier -= 15;
-					}
-					// Small penalty for fear of insects in tropical sectors
-					// Flugente: drugs can temporarily cause a merc get a new disability
-					else if (((gMercProfiles[this->ubProfile].bDisability == FEAR_OF_INSECTS) || MercUnderTheInfluence(this, DRUG_TYPE_FEAROFINSECTS)) && MercIsInTropicalSector(this))
-					{
-						// fear of insects, and we are in tropical sector
-						modifier -= 5;
-					}
-				}
-			}
-			// Dauntless - penalty for not taking proper cover
-			if (ubTargetProfile != NO_PROFILE)
-			{
-				if (gMercProfiles[ubTargetProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
-					modifier += 5;
 			}
 		}
-	}
-	else
-	{
-		// this rather unlogical bonus for psychotic characters applies only with old traits
-		if ( this->ubProfile != NO_PROFILE && gMercProfiles[ this->ubProfile ].bDisability == PSYCHO || MercUnderTheInfluence(this, DRUG_TYPE_PSYCHO))
+		// Dauntless - penalty for not taking proper cover
+		if (ubTargetProfile != NO_PROFILE)
 		{
-			modifier += AIM_BONUS_PSYCHO;
+			if (gMercProfiles[ubTargetProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
+				modifier += 5;
 		}
 	}
 
@@ -15234,7 +15200,7 @@ INT16 SOLDIERTYPE::GetBackgroundValue( UINT16 aNr )
 	// sevenfm: swimming background for AI
 	if (!this->IsSoldierPC() && 
 		aNr == BG_SWIMMING &&
-		(this->ubSoldierClass == SOLDIER_CLASS_ELITE || this->ubSoldierClass == SOLDIER_CLASS_ARMY && this->ubID % 2 || gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, ATHLETICS_NT)))
+		(this->ubSoldierClass == SOLDIER_CLASS_ELITE || this->ubSoldierClass == SOLDIER_CLASS_ARMY && this->ubID % 2 || HAS_SKILL_TRAIT(this, ATHLETICS_NT)))
 	{
 		return -25;
 	}
@@ -16672,16 +16638,8 @@ void SOLDIERTYPE::EVENT_SoldierHandcuffPerson( INT32 sGridNo, UINT8 ubDirection 
 			UINT32 attackrating  = 10 * EffectiveExpLevel( this, TRUE )     +     EffectiveStrength( this, FALSE )     + 2 * EffectiveDexterity( this, FALSE )     +     EffectiveAgility( this, FALSE );
 			UINT32 defenserating = 10 * EffectiveExpLevel( pSoldier, TRUE ) + 2 * EffectiveStrength( pSoldier, FALSE ) + 2 * EffectiveDexterity( pSoldier, FALSE ) + 2 * EffectiveAgility( pSoldier, FALSE );
 
-			if (gGameOptions.fNewTraitSystem)
-			{
-				attackrating  += 25 * NUM_SKILL_TRAITS( this, MARTIAL_ARTS_NT )     + 10 * HAS_SKILL_TRAIT( this, MELEE_NT );
-				defenserating += 25 * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) + 10 * HAS_SKILL_TRAIT( pSoldier, MELEE_NT );
-			}
-			else
-			{
-				attackrating  += 25 * NUM_SKILL_TRAITS( this, MARTIALARTS_OT )     + 25 * NUM_SKILL_TRAITS( this, HANDTOHAND_OT )     + 10 * HAS_SKILL_TRAIT( this, KNIFING_OT );
-				defenserating += 25 * NUM_SKILL_TRAITS( pSoldier, MARTIALARTS_OT ) + 25 * NUM_SKILL_TRAITS( pSoldier, HANDTOHAND_OT ) + 10 * HAS_SKILL_TRAIT( pSoldier, KNIFING_OT );
-			}
+			attackrating  += 25 * NUM_SKILL_TRAITS( this, MARTIAL_ARTS_NT )     + 10 * HAS_SKILL_TRAIT( this, MELEE_NT );
+			defenserating += 25 * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) + 10 * HAS_SKILL_TRAIT( pSoldier, MELEE_NT );
 
 			ReducePointsForFatigue( this, &attackrating );
 			ReducePointsForFatigue( pSoldier, &defenserating );
@@ -18469,7 +18427,7 @@ BOOLEAN ResolvePendingInterrupt( SOLDIERTYPE * pSoldier, UINT8 ubInterruptType )
 													(pTeammate->stats.bAgility * 2) + 
 													(pTeammate->stats.bWisdom) ) / 100 );
 							// add bonus per Squadleader trait of the original interrupter
-							if ( HAS_SKILL_TRAIT( pInterrupter, SQUADLEADER_NT ) && gGameOptions.fNewTraitSystem )
+							if ( HAS_SKILL_TRAIT( pInterrupter, SQUADLEADER_NT ) )
 							{
 								usColIntChance += gSkillTraitValues.ubSLCollectiveInterruptsBonus * NUM_SKILL_TRAITS( pInterrupter, SQUADLEADER_NT );							
 							}

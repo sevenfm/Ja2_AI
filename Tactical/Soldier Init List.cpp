@@ -3068,7 +3068,7 @@ extern UINT32 GetWorldTotalMin( );
 void SectorAddAssassins( INT16 sMapX, INT16 sMapY, INT16 sMapZ )
 {
 	// this needs to be turned on on, and new trait system needs to be active
-	if ( !gGameExternalOptions.fEnemyAssassins || !gGameOptions.fNewTraitSystem )
+	if ( !gGameExternalOptions.fEnemyAssassins )
 		return;
 
 	// only possible if a certain progress has been reached - the queen only sends out assassins after a while

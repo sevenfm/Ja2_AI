@@ -625,17 +625,10 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 
 				DOUBLE avgAPadded;
 				// SANDRO - Slightly changed this formula to make the auto weapons trait little more needed if new traits activated - 
-				if (gGameOptions.fNewTraitSystem)
-				{
-					// also include possible squadleader bonus
-					// sevenfm: why not just use EffectiveExpLevel?
-					UINT8 uiEffExpLev = EffectiveExpLevel(pSoldier, TRUE);
-					avgAPadded = max((400.0f - 2.0f * pSoldier->stats.bDexterity) * (90.0f - 5.0f * (uiEffExpLev + gSkillTraitValues.ubAWUnwantedBulletsReduction * NUM_SKILL_TRAITS(pSoldier, AUTO_WEAPONS_NT))) / 2700.0f, 1); //Important! don't make this zero, the formulae don't like it.
-				}
-				else
-				{
-					avgAPadded = max((400.0f - 2.0f * pSoldier->stats.bAgility) * (63.0f - 5.0f * (pSoldier->stats.bExpLevel + 2.0f * NUM_SKILL_TRAITS(pSoldier, AUTO_WEAPS_OT))) / 2700.0f, 1); //Important! don't make this zero, the formulae don't like it.
-				}
+				// also include possible squadleader bonus
+				// sevenfm: why not just use EffectiveExpLevel?
+				UINT8 uiEffExpLev = EffectiveExpLevel(pSoldier, TRUE);
+				avgAPadded = max((400.0f - 2.0f * pSoldier->stats.bDexterity) * (90.0f - 5.0f * (uiEffExpLev + gSkillTraitValues.ubAWUnwantedBulletsReduction * NUM_SKILL_TRAITS(pSoldier, AUTO_WEAPONS_NT))) / 2700.0f, 1); //Important! don't make this zero, the formulae don't like it.
 
 				UINT32 chanceToMisfire = (UINT32)(((DOUBLE)diceSides * (2.0f * avgAPadded + 1.0f - sqrt(4.0f * avgAPadded + 1.0f))) / (2.0f * avgAPadded)); //derive the chance to misfire from the desired average AP overspent, derived suing
 				UINT32 chanceToMisfireDry = (UINT32)(((DOUBLE)diceSides * (avgAPadded + 1.0f - sqrt(2.0f * avgAPadded + 1.0f))) / (avgAPadded)); //chance to misfire if weapon is dry.	Designed to waste avgAPadded/2 APs
@@ -1928,7 +1921,7 @@ void HandleSoldierDropBomb(SOLDIERTYPE* pSoldier, INT32 sGridNo)
 					StatChange(pSoldier, EXPLODEAMT, 25, FALSE);
 
 				// SANDRO - STOMP traits - Demolitions bonus to trap level
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT))
+				if (HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT))
 				{
 					// +5 trap level for Demolitions trait
 					pSoldier->inv[HANDPOS][0]->data.bTrap = (EffectiveExplosive(pSoldier) + EffectiveWisdom(pSoldier) / 2 + 10 * EffectiveExpLevel(pSoldier, TRUE) + 10 * gSkillTraitValues.ubDEPlacedBombLevelBonus) / 20;
@@ -5393,7 +5386,7 @@ void BombMessageBoxCallBack(UINT8 ubExitValue)
 			if (ArmBomb(pObj, ubExitValue))
 			{
 				// SANDRO - STOMP traits - Demolitions bonus to trap level
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(gpTempSoldier, DEMOLITIONS_NT))
+				if (HAS_SKILL_TRAIT(gpTempSoldier, DEMOLITIONS_NT))
 				{
 					// increase trap level for Demolitions trait
 					(*pObj)[0]->data.bTrap = (EffectiveExplosive(gpTempSoldier) + EffectiveWisdom(gpTempSoldier) / 2 + 10 * EffectiveExpLevel(gpTempSoldier, TRUE) + 10 * gSkillTraitValues.ubDEPlacedBombLevelBonus) / 20;
