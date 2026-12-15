@@ -913,7 +913,7 @@ BOOLEAN IsActionAffordable(SOLDIERTYPE *pSoldier, INT8 bAction)
 		//bMinPointsNeeded = GetAPsToStealItem( pSoldier, NULL, pSoldier->aiData.usActionData );;
 		break;
 	case AI_ACTION_JUMP_WINDOW:
-		if (UsingNewInventorySystem() && pSoldier->inv[BPACKPOCKPOS].exists())
+		if (pSoldier->inv[BPACKPOCKPOS].exists())
 			bMinPointsNeeded = GetAPsToJumpThroughWindows(pSoldier, TRUE);
 		else
 			bMinPointsNeeded = GetAPsToJumpThroughWindows(pSoldier, FALSE);
@@ -1645,18 +1645,10 @@ BOOLEAN FindBetterSpotForItem( SOLDIERTYPE * pSoldier, INT8 bSlot )
 		return( TRUE );
 	}
 
-	if( FitsInSmallPocket(&pSoldier->inv[bSlot]) )
+	// try a small pocket first
+	bSlot = FindEmptySlotWithin( pSoldier, SMALLPOCKSTART, NUM_INV_SLOTS );
+	if (bSlot == NO_SLOT)
 	{
-		// try a small pocket first
-		bSlot = FindEmptySlotWithin( pSoldier, SMALLPOCKSTART, NUM_INV_SLOTS );
-		if (bSlot == NO_SLOT)
-		{
-			bSlot = FindEmptySlotWithin( pSoldier, BIGPOCKSTART, MEDPOCKFINAL );
-		}
-	}
-	else
-	{		
-		// then we're looking for a big pocket
 		bSlot = FindEmptySlotWithin( pSoldier, BIGPOCKSTART, MEDPOCKFINAL );
 	}
 

@@ -3763,12 +3763,7 @@ void CopyProfileItems( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCreateStruc
 				//CHRISL: Place items by slots chosen in profile if using new inventory system
 				if(fRet)
 				{
-					if((UsingNewInventorySystem() == false)) {
-						success = AutoPlaceObject( pSoldier, &gTempObject, FALSE );
-					}
-					else {
-						success = PlaceObject( pSoldier, cnt, &gTempObject );
-					}
+					success = PlaceObject( pSoldier, cnt, &gTempObject );
 					if (success == FALSE && pSoldier->inv[cnt].exists() == false) {
 						pSoldier->inv[cnt] = gTempObject;
 					}
@@ -3806,20 +3801,15 @@ void CopyProfileItems( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCreateStruc
 					{
 						// oh well, couldn't find anything to attach to!
 						//CHRISL: Place items by slots chosen in profile if using new inventory system
-						if((UsingNewInventorySystem() == false)) {
-							success = AutoPlaceObject( pSoldier, &gTempObject, FALSE );
+						// CHRISL: If we're placing a "body" item, then just place it.  Otherwise, first
+						// try to autoplace the item.  Only use "PlaceObject" as a last resort.
+						if(cnt < BIGPOCKSTART) {
+							success = PlaceObject( pSoldier, cnt, &gTempObject );
 						}
-						else {
-							// CHRISL: If we're placing a "body" item, then just place it.  Otherwise, first
-							// try to autoplace the item.  Only use "PlaceObject" as a last resort.
-							if(cnt < BIGPOCKSTART) {
+						else{
+							success = AutoPlaceObject( pSoldier, &gTempObject, FALSE );
+							if(success == FALSE) {
 								success = PlaceObject( pSoldier, cnt, &gTempObject );
-							}
-							else{
-								success = AutoPlaceObject( pSoldier, &gTempObject, FALSE );
-								if(success == FALSE) {
-									success = PlaceObject( pSoldier, cnt, &gTempObject );
-								}
 							}
 						}
 						if (success == FALSE && pSoldier->inv[cnt].exists() == false) {

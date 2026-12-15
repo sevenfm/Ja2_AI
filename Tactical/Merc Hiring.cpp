@@ -217,16 +217,8 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 			// CHRISL: This condition should resolve the issue of the letter not being issued to the first merc
 			if(!fReturn)
 			{
-				if (UsingNewInventorySystem())
-				{
-					(MercPtrs[iNewIndex]->inv[NUM_INV_SLOTS-1]) = gTempObject;
-					fReturn=TRUE;
-				}
-				else
-				{
-					(MercPtrs[iNewIndex]->inv[SMALLPOCK8POS]) = gTempObject;
-					fReturn = TRUE;
-				}
+				(MercPtrs[iNewIndex]->inv[NUM_INV_SLOTS-1]) = gTempObject;
+				fReturn = TRUE;
 			}
 			Assert( fReturn );
 		}
@@ -1086,7 +1078,7 @@ void AddItemToMerc( UINT8 ubNewMerc, INT16 sItemType )
 	// Give it 
 	fReturn = AutoPlaceObject( MercPtrs[ ubNewMerc ], &gTempObject, FALSE );
 	
-			if(!fReturn && (UsingNewInventorySystem() == true))
+			if(!fReturn)
 			{
 				(MercPtrs[ubNewMerc]->inv[NUM_INV_SLOTS-1]) = gTempObject;
 				fReturn=TRUE;

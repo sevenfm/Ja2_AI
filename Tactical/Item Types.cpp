@@ -798,7 +798,7 @@ int OBJECTTYPE::AddObjectsToStack(OBJECTTYPE& sourceObject, int howMany, SOLDIER
 	//this recalcs weight too!
 	SpliceData(sourceObject, numToAdd, sourceObject.objectStack.begin());
 	
-	if (numToAdd && UsingNewInventorySystem() == true && pSoldier != NULL) {
+	if (numToAdd && pSoldier != NULL) {
 		//CHRISL: For New Inventory system.  Are we handling an LBE item FROM a soldier?
 		if(IsSlotAnLBESlot(slot) == true && allowLBETransfer == true)
 		{
@@ -844,7 +844,7 @@ int OBJECTTYPE::PrivateRemoveObjectsFromStack(int howMany, OBJECTTYPE* destObjec
 	int numToRemove = min(ubNumberOfObjects, howMany);
 
 	bool allowLBETransfer = false;
-	if (numToRemove && UsingNewInventorySystem() == true && pSoldier != NULL) {
+	if (numToRemove && pSoldier != NULL) {
 		//CHRISL: For New Inventory system.  Are we handling an LBE item FROM a soldier?
 		if(IsSlotAnLBESlot(slot) == true) {
 			//we know this must be an LBE because of the slot and ubNumberOfObjects

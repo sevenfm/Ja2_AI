@@ -120,9 +120,6 @@ BOOLEAN AutoPlaceObjectToWorld(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, INT8 b
 // Send fNewItem to true to set off new item glow in inv panel
 BOOLEAN AutoPlaceObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN fNewItem, INT8 bExcludeSlot = NO_SLOT, BOOLEAN fStackOrSingleSlot = FALSE );
 
-//ADB
-bool FitsInSmallPocket(OBJECTTYPE* pObj);
-
 bool PlaceInAnySlot(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, int bExcludeSlot = NO_SLOT, BOOLEAN fStackOrSingleSlot = FALSE);
 bool PlaceInAnyPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, int bExcludeSlot = NO_SLOT);
 bool PlaceInAnySmallPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, int bExcludeSlot = NO_SLOT);

@@ -878,9 +878,6 @@ void DrinkFromHydrationBladder(SOLDIERTYPE *pSoldier)
 	if (!pSoldier)
 		return;
 
-	if (!UsingNewInventorySystem())
-		return;
-
 	// only for player mercs as AI doesn't use LBE
 	if (!pSoldier->IsSoldierPC())
 		return;

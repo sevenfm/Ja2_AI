@@ -2478,23 +2478,15 @@ static void ApplyNewSoldierAnimStateEffects( SOLDIERTYPE *pSoldier, UINT16 usNew
 			{
 				// CHRISL
 				// SANDRO - APBPConstants[AP_CROUCH] changed to GetAPsCrouch()
-				if(UsingNewInventorySystem())
+				if(usNewState == KNEEL_UP || usNewState == BIGMERC_CROUCH_TRANS_OUTOF)
 				{
-					if(usNewState == KNEEL_UP || usNewState == BIGMERC_CROUCH_TRANS_OUTOF)
-					{
-						sAPCost=GetAPsCrouch(pSoldier, TRUE*2);
-						sBPCost=APBPConstants[BP_CROUCH]+2;
-					}
-					else
-					{
-						sAPCost=GetAPsCrouch(pSoldier, TRUE);
-						sBPCost=APBPConstants[BP_CROUCH]+1;
-					}
+					sAPCost=GetAPsCrouch(pSoldier, TRUE*2);
+					sBPCost=APBPConstants[BP_CROUCH]+2;
 				}
 				else
 				{
-					sAPCost=GetAPsCrouch(pSoldier, FALSE);
-					sBPCost=APBPConstants[BP_CROUCH];
+					sAPCost=GetAPsCrouch(pSoldier, TRUE);
+					sBPCost=APBPConstants[BP_CROUCH]+1;
 				}
 				DeductPoints( pSoldier, sAPCost, sBPCost );
 			}
@@ -2514,23 +2506,15 @@ static void ApplyNewSoldierAnimStateEffects( SOLDIERTYPE *pSoldier, UINT16 usNew
 				//if ( this->sGridNo == this->pathing.sFinalDestination || this->pathing.usPathIndex == 0 )
 				//{
 					// CHRISL
-					if(UsingNewInventorySystem())
+					if(usNewState == PRONE_UP)
 					{
-						if(usNewState == PRONE_UP)
-						{
-							sAPCost=GetAPsProne(pSoldier, TRUE*2);
-							sBPCost=APBPConstants[BP_PRONE]+2;
-						}
-						else
-						{
-							sAPCost=GetAPsProne(pSoldier, TRUE);
-							sBPCost=APBPConstants[BP_PRONE]+1;
-						}
+						sAPCost=GetAPsProne(pSoldier, TRUE*2);
+						sBPCost=APBPConstants[BP_PRONE]+2;
 					}
 					else
 					{
-						sAPCost=GetAPsProne(pSoldier, FALSE);
-						sBPCost=APBPConstants[BP_PRONE];
+						sAPCost=GetAPsProne(pSoldier, TRUE);
+						sBPCost=APBPConstants[BP_PRONE]+1;
 					}
 					DeductPoints( pSoldier, sAPCost, sBPCost );
 				//}
@@ -2621,14 +2605,14 @@ static void ApplyNewSoldierAnimStateEffects( SOLDIERTYPE *pSoldier, UINT16 usNew
 
 			// CHRISL
 			// SANDRO - changed this a bit
-			if((UsingNewInventorySystem() == true) && FindBackpackOnSoldier( pSoldier ) != ITEM_NOT_FOUND )
+			if(FindBackpackOnSoldier( pSoldier ) != ITEM_NOT_FOUND )
 				DeductPoints( pSoldier, GetAPsToJumpFence( pSoldier, TRUE ), GetBPsToJumpFence( pSoldier, TRUE ), SP_MOVEMENT_INTERRUPT );
 			else
 				DeductPoints( pSoldier, GetAPsToJumpFence( pSoldier, FALSE ), GetBPsToJumpFence( pSoldier, FALSE ), SP_MOVEMENT_INTERRUPT );
 			break;
 			
 		case JUMPWINDOWS:
-			if (UsingNewInventorySystem() && FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
+			if (FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
 				DeductPoints(pSoldier, GetAPsToJumpThroughWindows(pSoldier, TRUE), GetBPsToJumpThroughWindows(pSoldier, TRUE), SP_MOVEMENT_INTERRUPT);
 			else
 				DeductPoints(pSoldier, GetAPsToJumpThroughWindows(pSoldier, FALSE), GetBPsToJumpThroughWindows(pSoldier, FALSE), SP_MOVEMENT_INTERRUPT);
@@ -7188,7 +7172,7 @@ void SOLDIERTYPE::BeginSoldierJumpWindowAI(void)
 			DebugAI(AI_MSG_INFO, this, String("teleport soldier to %d", this->sTempNewGridNo));
 
 			// sevenfm: deduct APs for jumping
-			if (UsingNewInventorySystem() && FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
+			if (FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
 				DeductPoints(this, GetAPsToJumpThroughWindows(this, TRUE), GetBPsToJumpThroughWindows(this, TRUE), SP_MOVEMENT_INTERRUPT);
 			else
 				DeductPoints(this, GetAPsToJumpThroughWindows(this, FALSE), GetBPsToJumpThroughWindows(this, FALSE), SP_MOVEMENT_INTERRUPT);
@@ -7243,7 +7227,7 @@ void SOLDIERTYPE::BeginSoldierClimbWindow( void )
 		if (IsAnimationValidForBodyType(this, JUMPWINDOWS) == FALSE)
 		{
 			// sevenfm: deduct APs for jumping
-			if (UsingNewInventorySystem() && FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
+			if (FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
 				DeductPoints(this, GetAPsToJumpThroughWindows(this, TRUE), GetBPsToJumpThroughWindows(this, TRUE), SP_MOVEMENT_INTERRUPT);
 			else
 				DeductPoints(this, GetAPsToJumpThroughWindows(this, FALSE), GetBPsToJumpThroughWindows(this, FALSE), SP_MOVEMENT_INTERRUPT);
@@ -12648,143 +12632,117 @@ BOOLEAN		SOLDIERTYPE::LooksLikeACivilian(BOOLEAN fCloseLook, BOOLEAN fShowResult
 		return FALSE;
 	}
 
-	if ( UsingNewInventorySystem() )
+	INT8 invsize = (INT8)this->inv.size();	
+	for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
 	{
-		INT8 invsize = (INT8)this->inv.size();	
-		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
+		if ( this->inv[bLoop].exists() )
 		{
-			if ( this->inv[bLoop].exists() )
+			// sevenfm: allow wearing backpack for civilians, use suspicion counter instead
+			// if we have a back pack: not covert
+			/*if ( bLoop == BPACKPOCKPOS )
 			{
-				// sevenfm: allow wearing backpack for civilians, use suspicion counter instead
-				// if we have a back pack: not covert
-				/*if ( bLoop == BPACKPOCKPOS )
-				{
-					if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_BACKPACKFOUND], this->GetName() );
-					return FALSE;
-				}*/
+				if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_BACKPACKFOUND], this->GetName() );
+				return FALSE;
+			}*/
 
-				// do not check the LBE itself (we already checked for camo above)
-				if ( bLoop >= VESTPOCKPOS && bLoop <= CPACKPOCKPOS )
-					continue;
+			// do not check the LBE itself (we already checked for camo above)
+			if ( bLoop >= VESTPOCKPOS && bLoop <= CPACKPOCKPOS )
+				continue;
 
-				// seriously? a corpse? of course this is suspicious!
-				if ( HasItemFlag(this->inv[bLoop].usItem, CORPSE) )
-				{
-					if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_CARRYCORPSEFOUND], this->GetName() );
-					return FALSE;
-				}
+			// seriously? a corpse? of course this is suspicious!
+			if ( HasItemFlag(this->inv[bLoop].usItem, CORPSE) )
+			{
+				if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_CARRYCORPSEFOUND], this->GetName() );
+				return FALSE;
+			}
 
-				BOOLEAN checkfurther = FALSE;
-				
-				// guns/launchers in our hands will always be noticed, even if covert
-				if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER)) && (bLoop == HANDPOS || bLoop == SECONDHANDPOS ) )
-					checkfurther = TRUE;
-				// sevenfm: always check guns with suppressors
-				//if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) && Item[this->inv[bLoop].usItem].usItemClass & IC_GUN && GetPercentNoiseVolume( &(this->inv[bLoop]) ) < 100 )
-					//checkfurther = TRUE;
+			BOOLEAN checkfurther = FALSE;
+			
+			// guns/launchers in our hands will always be noticed, even if covert
+			if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER)) && (bLoop == HANDPOS || bLoop == SECONDHANDPOS ) )
+				checkfurther = TRUE;
+			// sevenfm: always check guns with suppressors
+			//if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) && Item[this->inv[bLoop].usItem].usItemClass & IC_GUN && GetPercentNoiseVolume( &(this->inv[bLoop]) ) < 100 )
+				//checkfurther = TRUE;
+			// visible slots are always checked if not covert
+			/*else if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) && (bLoop == HANDPOS || bLoop == SECONDHANDPOS || bLoop == GUNSLINGPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS) )
+				checkfurther = TRUE;
+			// knife slot is checked if the knife is not covert
+			else if ( bLoop == KNIFEPOCKPOS && !HasItemFlag(this->inv[bLoop].usItem, COVERT) )
+				checkfurther = TRUE;*/
+			// further checks it item is not covert. This means that a gun that has that tag will not be detected if its inside a pocket!
+			// sevenfm: also check gun if it has suppressor and not in a covert LBE, even if gun is covert
+			else if (!HasItemFlag(this->inv[bLoop].usItem, COVERT) ||
+				Item[this->inv[bLoop].usItem].usItemClass & IC_GUN && GetPercentNoiseVolume(&(this->inv[bLoop])) < 100 ||
+				fCloseLook)
+			{
+				checkfurther = TRUE;
+
 				// visible slots are always checked if not covert
-				/*else if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) && (bLoop == HANDPOS || bLoop == SECONDHANDPOS || bLoop == GUNSLINGPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS) )
-					checkfurther = TRUE;
-				// knife slot is checked if the knife is not covert
-				else if ( bLoop == KNIFEPOCKPOS && !HasItemFlag(this->inv[bLoop].usItem, COVERT) )
-					checkfurther = TRUE;*/
-				// further checks it item is not covert. This means that a gun that has that tag will not be detected if its inside a pocket!
-				// sevenfm: also check gun if it has suppressor and not in a covert LBE, even if gun is covert
-				else if (!HasItemFlag(this->inv[bLoop].usItem, COVERT) ||
-					Item[this->inv[bLoop].usItem].usItemClass & IC_GUN && GetPercentNoiseVolume(&(this->inv[bLoop])) < 100 ||
-					fCloseLook)
+				if (bLoop == HANDPOS || bLoop == SECONDHANDPOS || bLoop == GUNSLINGPOCKPOS || bLoop == KNIFEPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS)
+					;
+				else
 				{
-					checkfurther = TRUE;
-
-					// visible slots are always checked if not covert
-					if (bLoop == HANDPOS || bLoop == SECONDHANDPOS || bLoop == GUNSLINGPOCKPOS || bLoop == KNIFEPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS)
-						;
-					else
+					// check for the pocket the item is in
+					// item will be detected if someone looks - check for the LBE item that gave us this slot. If that one is covert, this item is also covert
+					UINT8 checkslot = 0;
+					switch (uiNIVSlotType[bLoop])
 					{
-						// check for the pocket the item is in
-						// item will be detected if someone looks - check for the LBE item that gave us this slot. If that one is covert, this item is also covert
-						UINT8 checkslot = 0;
-						switch (uiNIVSlotType[bLoop])
-						{
-						case 2:
-							// this is worn LBE gear itself
-							break;
-						case 3:
-							checkslot = VESTPOCKPOS;
-							break;
-						case 4:
-							if (bLoop == MEDPOCK3POS || bLoop == SMALLPOCK11POS || bLoop == SMALLPOCK12POS || bLoop == SMALLPOCK13POS || bLoop == SMALLPOCK14POS)
-								checkslot = LTHIGHPOCKPOS;
-							else
-								checkslot = RTHIGHPOCKPOS;
-							break;
-						case 5:
-							checkslot = CPACKPOCKPOS;
-							break;
-						case 6:
-							checkslot = BPACKPOCKPOS;
-							break;
-						default:
-							   //ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEM_SUSPICIOUS], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
-							   //return FALSE;
-							break;
-						}
-
-						// found a slot to check for LBE
-						if (checkslot > 0)
-						{
-							// if LBE is covert
-							if (this->inv[checkslot].exists() &&
-								// sevenfm: allow civilians to carry suspicious item in backpack/combat pack except for close look
-								(HasItemFlag(this->inv[checkslot].usItem, COVERT) || (checkslot == CPACKPOCKPOS || checkslot == BPACKPOCKPOS) && !fCloseLook))
-								// pass for this item
-								checkfurther = FALSE;
-						}
+					case 2:
+						// this is worn LBE gear itself
+						break;
+					case 3:
+						checkslot = VESTPOCKPOS;
+						break;
+					case 4:
+						if (bLoop == MEDPOCK3POS || bLoop == SMALLPOCK11POS || bLoop == SMALLPOCK12POS || bLoop == SMALLPOCK13POS || bLoop == SMALLPOCK14POS)
+							checkslot = LTHIGHPOCKPOS;
+						else
+							checkslot = RTHIGHPOCKPOS;
+						break;
+					case 5:
+						checkslot = CPACKPOCKPOS;
+						break;
+					case 6:
+						checkslot = BPACKPOCKPOS;
+						break;
+					default:
+						   //ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEM_SUSPICIOUS], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
+						   //return FALSE;
+						break;
 					}
-				}
 
-				if ( checkfurther )
-				{
-					// if that item is a gun, explosives, military armour or face wear, we're screwed
-					// sevenfm: consider suppressors, lasers and trigger groups as military hardware
-					if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_WEAPON|IC_GRENADE|IC_BOMB) ) || 
-						( (Item[this->inv[bLoop].usItem].usItemClass & (IC_ARMOUR) ) && !Item[this->inv[bLoop].usItem].leatherjacket && Armour[ Item[this->inv[bLoop].usItem].ubClassIndex ].ubProtection > 5  ) ||
-						( Item[this->inv[bLoop].usItem].nightvisionrangebonus > 0 || Item[this->inv[bLoop].usItem].hearingrangebonus > 0 ||
-						  Item[this->inv[bLoop].usItem].percentnoisereduction > 0 || Item[this->inv[bLoop].usItem].burstsizebonus > 0 || Item[this->inv[bLoop].usItem].bestlaserrange > 0 ) 
-						)
+					// found a slot to check for LBE
+					if (checkslot > 0)
 					{
-						if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_MILITARYGEARFOUND], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
-						return FALSE;
-					}
-					// sevenfm: uncover if civilian carries uniform
-					if (fCloseLook && Item[this->inv[bLoop].usItem].clothestype > 0 && Item[this->inv[bLoop].usItem].clothestype <= CLOTHES_MAX)
-					{
-						if (fShowResult) ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_SUSPICIOUS_UNIFORM], this->GetName());
-						return FALSE;
+						// if LBE is covert
+						if (this->inv[checkslot].exists() &&
+							// sevenfm: allow civilians to carry suspicious item in backpack/combat pack except for close look
+							(HasItemFlag(this->inv[checkslot].usItem, COVERT) || (checkslot == CPACKPOCKPOS || checkslot == BPACKPOCKPOS) && !fCloseLook))
+							// pass for this item
+							checkfurther = FALSE;
 					}
 				}
 			}
-		}
-	}
-	else	// old inventory system. No LBE here, nothing fancy
-	{
-		INT8 invsize = (INT8)this->inv.size();	
-		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
-		{
-			if ( this->inv[bLoop].exists() )
+
+			if ( checkfurther )
 			{
-				if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) )
+				// if that item is a gun, explosives, military armour or face wear, we're screwed
+				// sevenfm: consider suppressors, lasers and trigger groups as military hardware
+				if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_WEAPON|IC_GRENADE|IC_BOMB) ) || 
+					( (Item[this->inv[bLoop].usItem].usItemClass & (IC_ARMOUR) ) && !Item[this->inv[bLoop].usItem].leatherjacket && Armour[ Item[this->inv[bLoop].usItem].ubClassIndex ].ubProtection > 5  ) ||
+					( Item[this->inv[bLoop].usItem].nightvisionrangebonus > 0 || Item[this->inv[bLoop].usItem].hearingrangebonus > 0 ||
+					  Item[this->inv[bLoop].usItem].percentnoisereduction > 0 || Item[this->inv[bLoop].usItem].burstsizebonus > 0 || Item[this->inv[bLoop].usItem].bestlaserrange > 0 ) 
+					)
 				{
-					// if that item is a gun, explosives, military armour or facewear, we're screwed
-					if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_WEAPON|IC_GRENADE|IC_BOMB) ) || 
-						( (Item[this->inv[bLoop].usItem].usItemClass & (IC_ARMOUR) ) && !Item[this->inv[bLoop].usItem].leatherjacket && Armour[ Item[this->inv[bLoop].usItem].ubClassIndex ].ubProtection > 10  ) ||
-						( Item[this->inv[bLoop].usItem].nightvisionrangebonus > 0 || Item[this->inv[bLoop].usItem].hearingrangebonus > 0 ||
-						Item[this->inv[bLoop].usItem].percentnoisereduction > 0 || Item[this->inv[bLoop].usItem].burstsizebonus > 0 || Item[this->inv[bLoop].usItem].bestlaserrange > 0 ) 
-						)
-					{
-						if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_MILITARYGEARFOUND], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
-						return FALSE;
-					}
+					if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_MILITARYGEARFOUND], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
+					return FALSE;
+				}
+				// sevenfm: uncover if civilian carries uniform
+				if (fCloseLook && Item[this->inv[bLoop].usItem].clothestype > 0 && Item[this->inv[bLoop].usItem].clothestype <= CLOTHES_MAX)
+				{
+					if (fShowResult) ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_SUSPICIOUS_UNIFORM], this->GetName());
+					return FALSE;
 				}
 			}
 		}
@@ -12875,190 +12833,116 @@ BOOLEAN		SOLDIERTYPE::EquipmentTooGood( BOOLEAN fCloselook, BOOLEAN fShowResult 
 		break;
 	}
 
-	if ( UsingNewInventorySystem() )
+	INT8 invsize = (INT8)this->inv.size();	
+	for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
 	{
-		INT8 invsize = (INT8)this->inv.size();	
-		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
+		if ( this->inv[bLoop].exists() )
 		{
-			if ( this->inv[bLoop].exists() )
+			// sevenfm: allow wearing backpack, use suspicion counter instead
+			// if we have a back pack: not covert
+			/*if ( bLoop == BPACKPOCKPOS )
 			{
-				// sevenfm: allow wearing backpack, use suspicion counter instead
-				// if we have a back pack: not covert
-				/*if ( bLoop == BPACKPOCKPOS )
-				{
-					if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_BACKPACKFOUND], this->GetName() );
-					return TRUE;
-				}*/
+				if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_BACKPACKFOUND], this->GetName() );
+				return TRUE;
+			}*/
 
-				// guns/launchers in our hands will always be noticed, even if covert, so we need to check them later
-				if ( bLoop == HANDPOS || bLoop == SECONDHANDPOS )
-					;
-				// other covert items are simply ignored
-				else if ( HasItemFlag(this->inv[bLoop].usItem, COVERT) )
+			// guns/launchers in our hands will always be noticed, even if covert, so we need to check them later
+			if ( bLoop == HANDPOS || bLoop == SECONDHANDPOS )
+				;
+			// other covert items are simply ignored
+			else if ( HasItemFlag(this->inv[bLoop].usItem, COVERT) )
+				continue;
+			// further checks it item is not covert. This means that an item that has that tag will not be detected if it is inside a pocket!
+			else if ( (bLoop == GUNSLINGPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS || bLoop == KNIFEPOCKPOS) )
+				;
+			else
+			{
+				// sevenfm: r7799 fix
+				// if we're not that close, we wont even see this, so don't check
+				if ( !fCloselook )
 					continue;
-				// further checks it item is not covert. This means that an item that has that tag will not be detected if it is inside a pocket!
-				else if ( (bLoop == GUNSLINGPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS || bLoop == KNIFEPOCKPOS) )
-					;
-				else
+
+				// item will be detected if someone looks - check for the LBE item that gave us this slot. If that one is covert, this item is also covert
+				UINT8 checkslot = 0;
+				switch (uiNIVSlotType[bLoop])
 				{
-					// sevenfm: r7799 fix
-					// if we're not that close, we wont even see this, so don't check
-					if ( !fCloselook )
+				case 2:
+					// this is worn LBE gear itself
+					break;
+				case 3:
+					checkslot = VESTPOCKPOS;
+					break;
+				case 4:
+					if ( bLoop == MEDPOCK3POS ||  bLoop == SMALLPOCK11POS ||  bLoop == SMALLPOCK12POS ||  bLoop == SMALLPOCK13POS ||  bLoop == SMALLPOCK14POS )
+						checkslot = LTHIGHPOCKPOS;
+					else
+						checkslot = RTHIGHPOCKPOS;
+					break;
+				case 5:
+					checkslot = CPACKPOCKPOS;
+					break;
+				default:
+					{
+						//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEM_SUSPICIOUS], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
+						//return FALSE;
+					}
+					break;
+				}
+
+				// found a slot to check for LBE
+				if ( checkslot > 0 )
+				{
+					// if LBE is covert
+					if ( this->inv[checkslot].exists() && HasItemFlag(this->inv[checkslot].usItem, COVERT) )
+						// pass for this item
 						continue;
-
-					// item will be detected if someone looks - check for the LBE item that gave us this slot. If that one is covert, this item is also covert
-					UINT8 checkslot = 0;
-					switch (uiNIVSlotType[bLoop])
-					{
-					case 2:
-						// this is worn LBE gear itself
-						break;
-					case 3:
-						checkslot = VESTPOCKPOS;
-						break;
-					case 4:
-						if ( bLoop == MEDPOCK3POS ||  bLoop == SMALLPOCK11POS ||  bLoop == SMALLPOCK12POS ||  bLoop == SMALLPOCK13POS ||  bLoop == SMALLPOCK14POS )
-							checkslot = LTHIGHPOCKPOS;
-						else
-							checkslot = RTHIGHPOCKPOS;
-						break;
-					case 5:
-						checkslot = CPACKPOCKPOS;
-						break;
-					default:
-						{
-							//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEM_SUSPICIOUS], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
-							//return FALSE;
-						}
-						break;
-					}
-
-					// found a slot to check for LBE
-					if ( checkslot > 0 )
-					{
-						// if LBE is covert
-						if ( this->inv[checkslot].exists() && HasItemFlag(this->inv[checkslot].usItem, COVERT) )
-							// pass for this item
-							continue;
-					}
-				}
-
-				// if that item is a gun, explosives, military armour or face wear, investigate further
-				if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER|IC_ARMOUR|IC_FACE) ) )
-				{
-					if ( Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER) && !HasItemFlag(this->inv[bLoop].usItem, COVERT) )
-					{
-						++numberofguns;
-
-						if ( numberofguns > 2 )
-						{
-							if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_TOOMANYGUNS], this->GetName() );
-							return TRUE;
-						}
-					}
-
-					OBJECTTYPE * pObj = &(this->inv[bLoop]);								// ... get pointer for this item ...
-
-					if ( pObj != NULL )	
-					{
-						for(INT16 i = 0; i < pObj->ubNumberOfObjects; ++i)				// ... there might be multiple items here (item stack), so for each one ...
-						{
-							// loop over every item and its attachments
-							if ( Item[pObj->usItem].ubCoolness > maxcoolnessallowed )
-							{
-								if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[pObj->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
-								return TRUE;
-							}
-
-							UINT8 numberofattachments = 0;
-							// for every objects, we also have to check whether there are weapon attachments (eg. underbarrel grenade launchers), and cool them down too
-							attachmentList::iterator iterend = (*pObj)[i]->attachments.end();
-							for (attachmentList::iterator iter = (*pObj)[i]->attachments.begin(); iter != iterend; ++iter) 
-							{
-								if ( iter->exists()  )
-								{
-									// loop over every item and its attachments
-									if ( Item[iter->usItem].ubCoolness > maxcoolnessallowed )
-									{
-										if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[iter->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
-										return TRUE;
-									}
-					
-									++numberofattachments;
-
-									// no ordinary soldier is allowed that many attachments -> not covert
-									// sevenfm: r7799 fix
-									if ( fCloselook && numberofattachments > gGameExternalOptions.iMaxEnemyAttachments )
-									{
-										if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_TOOMANYATTACHMENTS], this->GetName(), Item[pObj->usItem].szItemName );
-										return TRUE;
-									}
-								}
-							}								
-						}
-					}
-				}
-				// sevenfm: uncover if soldier carries uniform
-				else if (Item[this->inv[bLoop].usItem].clothestype > 0 && Item[this->inv[bLoop].usItem].clothestype <= CLOTHES_MAX)
-				{
-					if (fShowResult) ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_SUSPICIOUS_UNIFORM], this->GetName());
-					return FALSE;
 				}
 			}
-		}
-	}
-	else	// old inventory system. No LBE here, nothing fancy
-	{
-		INT8 invsize = (INT8)this->inv.size();	
-		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
-		{
-			if ( this->inv[bLoop].exists() )
-			{
-				// if that item is a gun, explosives, military armour or facewear, investigate further
-				if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) && (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER|IC_ARMOUR|IC_FACE) ) )
-				{
-					if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER) ) )
-					{
-						++numberofguns;
 
-						if ( numberofguns > 2 )
+			// if that item is a gun, explosives, military armour or face wear, investigate further
+			if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER|IC_ARMOUR|IC_FACE) ) )
+			{
+				if ( Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER) && !HasItemFlag(this->inv[bLoop].usItem, COVERT) )
+				{
+					++numberofguns;
+
+					if ( numberofguns > 2 )
+					{
+						if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_TOOMANYGUNS], this->GetName() );
+						return TRUE;
+					}
+				}
+
+				OBJECTTYPE * pObj = &(this->inv[bLoop]);								// ... get pointer for this item ...
+
+				if ( pObj != NULL )	
+				{
+					for(INT16 i = 0; i < pObj->ubNumberOfObjects; ++i)				// ... there might be multiple items here (item stack), so for each one ...
+					{
+						// loop over every item and its attachments
+						if ( Item[pObj->usItem].ubCoolness > maxcoolnessallowed )
 						{
-							if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_TOOMANYGUNS], this->GetName() );
+							if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[pObj->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
 							return TRUE;
 						}
 
-						OBJECTTYPE * pObj = &(this->inv[bLoop]);								// ... get pointer for this item ...
-
-						if ( pObj != NULL )	
+						UINT8 numberofattachments = 0;
+						// for every objects, we also have to check whether there are weapon attachments (eg. underbarrel grenade launchers), and cool them down too
+						attachmentList::iterator iterend = (*pObj)[i]->attachments.end();
+						for (attachmentList::iterator iter = (*pObj)[i]->attachments.begin(); iter != iterend; ++iter) 
 						{
-							for(INT16 i = 0; i < pObj->ubNumberOfObjects; ++i)				// ... there might be multiple items here (item stack), so for each one ...
+							if ( iter->exists()  )
 							{
 								// loop over every item and its attachments
-								if ( Item[pObj->usItem].ubCoolness > maxcoolnessallowed )
+								if ( Item[iter->usItem].ubCoolness > maxcoolnessallowed )
 								{
-									if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[pObj->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
+									if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[iter->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
 									return TRUE;
 								}
+				
+								++numberofattachments;
 
-								UINT8 numberofattachments = 0;
-								// for every objects, we also have to check whether there are weapon attachments (eg. underbarrel grenade launchers), and cool them down too
-								attachmentList::iterator iterend = (*pObj)[i]->attachments.end();
-								for (attachmentList::iterator iter = (*pObj)[i]->attachments.begin(); iter != iterend; ++iter) 
-								{
-									if ( iter->exists()  )
-									{
-										// loop over every item and its attachments
-										if ( Item[iter->usItem].ubCoolness > maxcoolnessallowed )
-										{
-											if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[iter->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
-											return TRUE;
-										}
-					
-										++numberofattachments;
-									}
-								}
-
-								// no ordinary soldier is allowed that many attachments > not covert
+								// no ordinary soldier is allowed that many attachments -> not covert
 								// sevenfm: r7799 fix
 								if ( fCloselook && numberofattachments > gGameExternalOptions.iMaxEnemyAttachments )
 								{
@@ -13066,9 +12950,15 @@ BOOLEAN		SOLDIERTYPE::EquipmentTooGood( BOOLEAN fCloselook, BOOLEAN fShowResult 
 									return TRUE;
 								}
 							}
-						}
+						}								
 					}
 				}
+			}
+			// sevenfm: uncover if soldier carries uniform
+			else if (Item[this->inv[bLoop].usItem].clothestype > 0 && Item[this->inv[bLoop].usItem].clothestype <= CLOTHES_MAX)
+			{
+				if (fShowResult) ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_SUSPICIOUS_UNIFORM], this->GetName());
+				return FALSE;
 			}
 		}
 	}
@@ -14343,9 +14233,6 @@ void SOLDIERTYPE::DropSectorTacticalEquipment()
 // sevenfm: take item from inventory to HANDPOS
 void SOLDIERTYPE::TakeNewItemFromInventory(UINT16 usItem)
 {	
-	if ( !UsingNewInventorySystem() )
-		return;
-
 	// this feature works now only in realtime
 	if( (gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT) )
 		return;
@@ -14369,9 +14256,6 @@ void SOLDIERTYPE::TakeNewItemFromInventory(UINT16 usItem)
 void SOLDIERTYPE::TakeNewBombFromInventory(UINT16 usItem)
 {
 	INT8 i;	
-
-	if ( !UsingNewInventorySystem() )
-		return;
 
 	if(this->inv[HANDPOS].exists())
 		return;
@@ -14414,27 +14298,8 @@ void	SOLDIERTYPE::SwitchWeapons( BOOLEAN fKnife, BOOLEAN fSideArm )
 
 	// The slot we move our hand object from and the new object to is obviously always HANDPOS
 	
-	// first pocket to search in OIV & NIV
-	if ( UsingNewInventorySystem() )
-		pocketsearch = GUNSLINGPOCKPOS;
-	else
-		pocketsearch = BIGPOCK1POS;
-	
-	// The second slot is the one from where we retrieve the object we search
-	if ( UsingNewInventorySystem() )
-		retrieveslot = GUNSLINGPOCKPOS;
-	else // search for gun in OIV
-	{
-		for(UINT8 i = pocketsearch; i < NUM_INV_SLOTS; ++i)
-		{
-			// we use the first gun we can find
-			if ( this->inv[i].exists() && Item[this->inv[i].usItem].usItemClass & IC_GUN && this->inv[i].ubNumberOfObjects == 1 )
-			{
-				retrieveslot = i;
-				break;
-			}
-		}
-	}
+	pocketsearch = GUNSLINGPOCKPOS;
+	retrieveslot = GUNSLINGPOCKPOS;
 	
 	// The third slot is where we put our hand item into
 	handobjstorageslot = HANDPOS;

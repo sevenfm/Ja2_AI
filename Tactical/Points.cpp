@@ -186,7 +186,7 @@ INT16 TerrainActionPoints(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, INT8 
 		}
 		// CHRISL: 
 		// SANDRO - some little changes here
-		if ((UsingNewInventorySystem() == true) && FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
+		if (FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
 			return(GetAPsToJumpFence(pSoldier, TRUE));
 		else
 			return(GetAPsToJumpFence(pSoldier, FALSE));
@@ -3555,7 +3555,7 @@ INT16 BackpackMovementPenalty(SOLDIERTYPE *pSoldier)
 {
 	INT16 sBPPenalty = 0;
 	// SANDRO - moved backpack check to here
-	if (UsingNewInventorySystem() && gGameExternalOptions.fBackPackWeightLowersAP)
+	if (gGameExternalOptions.fBackPackWeightLowersAP)
 	{
 		INT8 bSlot = FindBackpackOnSoldier(pSoldier);
 		if (bSlot != ITEM_NOT_FOUND)

@@ -782,34 +782,31 @@ INT8 GetSightAdjustmentBasedOnLBE( SOLDIERTYPE* pSoldier )
 	UINT16 usItem;
 	INT8 bItemBonus;
 
-	if (UsingNewInventorySystem())
+	for (UINT8 ubSlot = HANDPOS; ubSlot <= GUNSLINGPOCKPOS; ubSlot ++)
 	{
-		for (UINT8 ubSlot = HANDPOS; ubSlot <= GUNSLINGPOCKPOS; ubSlot ++)
-		{
-			if (ubSlot != HANDPOS && ubSlot != SECONDHANDPOS && ubSlot != GUNSLINGPOCKPOS)
-				continue;
+		if (ubSlot != HANDPOS && ubSlot != SECONDHANDPOS && ubSlot != GUNSLINGPOCKPOS)
+			continue;
 
-			if (pSoldier->inv[ubSlot].exists())
+		if (pSoldier->inv[ubSlot].exists())
+		{
+			usItem = pSoldier->inv[ubSlot].usItem;
+			ubItemCapacity = LBEPocketType[VEHICLE_POCKET_TYPE].ItemCapacityPerSize[Item[usItem].ItemSize];
+			if (ubItemCapacity > 0)
 			{
-				usItem = pSoldier->inv[ubSlot].usItem;
-				ubItemCapacity = LBEPocketType[VEHICLE_POCKET_TYPE].ItemCapacityPerSize[Item[usItem].ItemSize];
-				if (ubItemCapacity > 0)
-				{
-					bItemBonus = 10 - min(10, 2 * (ubItemCapacity - 1));
-					bScale += bItemBonus;
-				}
+				bItemBonus = 10 - min(10, 2 * (ubItemCapacity - 1));
+				bScale += bItemBonus;
 			}
 		}
+	}
 
-		if (pSoldier->inv[CPACKPOCKPOS].exists())
-		{
-			bScale += 5;
-		}
+	if (pSoldier->inv[CPACKPOCKPOS].exists())
+	{
+		bScale += 5;
+	}
 
-		if (pSoldier->inv[BPACKPOCKPOS].exists())
-		{
-			bScale += 15;
-		}
+	if (pSoldier->inv[BPACKPOCKPOS].exists())
+	{
+		bScale += 15;
 	}
 
 	bScale = gGameExternalOptions.ubLBEEffectiveness * bScale / 50;

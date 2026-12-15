@@ -1200,7 +1200,7 @@ void GenerateRandomEquipment( SOLDIERCREATE_STRUCT *pp, INT8 bSoldierClass, INT8
 
 			if( ( bRating > MIN_EQUIPMENT_CLASS ) && bRating < MAX_EQUIPMENT_CLASS )
 			{
-				UINT32 uiRange = ((UsingNewInventorySystem() == false)) ? Random(11) : Random(12);
+				UINT32 uiRange = Random(12);
 				switch( uiRange )
 				{
 					case 4:		bWeaponClass++, bVestClass--;		break;
@@ -1306,7 +1306,7 @@ void GenerateRandomEquipment( SOLDIERCREATE_STRUCT *pp, INT8 bSoldierClass, INT8
 
 			if( ( bRating > MIN_EQUIPMENT_CLASS ) && bRating < MAX_EQUIPMENT_CLASS )
 			{
-				UINT32 uiRange = ((UsingNewInventorySystem() == false)) ? Random(10) : Random(11);
+				UINT32 uiRange = Random(11);
 				switch( uiRange )
 				{
 					case 4:		bWeaponClass++, bVestClass--;		break;
@@ -2339,10 +2339,6 @@ void ChooseLBEsForSoldierCreateStruct(SOLDIERCREATE_STRUCT *pp, INT8 bLBEClass)
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"ChooseLBEsForSoldierCreateStruct");
 	UINT16 usItem = 0;
 
-	// CHRISL: If we're using the old inventory system, just return
-	if((UsingNewInventorySystem() == false))
-		return;
-
 	usItem = PickARandomItem( LBE, pp->ubSoldierClass, bLBEClass, FALSE );
 	if ( usItem > 0 )
 	{
@@ -2358,12 +2354,12 @@ void ChooseLBEsForSoldierCreateStruct(SOLDIERCREATE_STRUCT *pp, INT8 bLBEClass)
 		CreateItem( usItem, (INT8)(80 + Random( 21 )), &gTempObject );
 		gTempObject.fFlags |= OBJECT_UNDROPPABLE;
 		// put backpacks into the backpack slot for LOBOT (by rftrdev)
-		if ((UsingNewInventorySystem()) && (Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == BACKPACK) && !pp->Inv[BPACKPOCKPOS].exists())
+		if ((Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == BACKPACK) && !pp->Inv[BPACKPOCKPOS].exists())
 			pp->Inv[BPACKPOCKPOS] = gTempObject;
 		// same for pistol holster
-		else if ((UsingNewInventorySystem()) && (Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == THIGH_PACK) && !pp->Inv[ubThigh1].exists())
+		else if ((Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == THIGH_PACK) && !pp->Inv[ubThigh1].exists())
 			pp->Inv[ubThigh1] = gTempObject;
-		else if ((UsingNewInventorySystem()) && (Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == THIGH_PACK) && !pp->Inv[ubThigh2].exists())
+		else if ((Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == THIGH_PACK) && !pp->Inv[ubThigh2].exists())
 			pp->Inv[ubThigh2] = gTempObject;
 		else
 			PlaceObjectInSoldierCreateStruct( pp, &gTempObject );
@@ -2397,16 +2393,14 @@ BOOLEAN PlaceObjectInSoldierCreateStruct( SOLDIERCREATE_STRUCT *pp, OBJECTTYPE *
 {
 	INT8 i;
 
-	if( FitsInSmallPocket(pObject) == true ) {
-		// CHRISL: Change static inventory pocket definition to dynamic
-		//try to get it into a small pocket first
-		for( i = SMALLPOCKSTART; i < SMALLPOCKFINAL; i++ )
+	// CHRISL: Change static inventory pocket definition to dynamic
+	//try to get it into a small pocket first
+	for( i = SMALLPOCKSTART; i < SMALLPOCKFINAL; i++ )
+	{
+		if( pp->Inv[ i ].exists() == false && !(pp->Inv[ i ].fFlags & OBJECT_NO_OVERWRITE) )
 		{
-			if( pp->Inv[ i ].exists() == false && !(pp->Inv[ i ].fFlags & OBJECT_NO_OVERWRITE) )
-			{
-				pp->Inv[ i ] = *pObject;
-				return TRUE;
-			}
+			pp->Inv[ i ] = *pObject;
+			return TRUE;
 		}
 	}
 

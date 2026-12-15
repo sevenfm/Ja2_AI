@@ -184,16 +184,8 @@ BOOLEAN ItemIsLegal( UINT16 usItemIndex, BOOLEAN fIgnoreCoolness )
 	}
 
 	// CHRISL: Restrict system specific items
-	if (UsingNewInventorySystem())
-	{
-		if(Item[usItemIndex].ItemSize == gGameExternalOptions.guiOIVSizeNumber)
-			return FALSE;
-	}
-	else
-	{
-		if(Item[usItemIndex].usItemClass == IC_LBEGEAR || Item[usItemIndex].newinv)
-			return FALSE;
-	}
+	if(Item[usItemIndex].ItemSize == gGameExternalOptions.guiOIVSizeNumber)
+		return FALSE;
 
 	if(Item[usItemIndex].ubAttachmentSystem == 1)
 	{
@@ -308,14 +300,6 @@ BOOLEAN WeaponInHand( SOLDIERTYPE * pSoldier )
 	return( FALSE );
 }
 
-bool FitsInSmallPocket(OBJECTTYPE* pObj)
-{
-	if (UsingNewInventorySystem() == true) {
-		return true;
-	}
-	return Item[pObj->usItem].ubPerPocket != 0;
-}
-
 bool IsBackpackSlot(INT8 bSlot)
 {
 	std::vector<INT8> pocketKey;
@@ -366,33 +350,14 @@ UINT8 ItemSlotLimit( OBJECTTYPE * pObject, INT16 bSlot, SOLDIERTYPE *pSoldier, B
 	if (bSlot < BODYPOSFINAL)
 		return 1;
 
-	ubSlotLimit = min(Item[usItem].ubPerPocket, MAX_OBJECTS_PER_SLOT);
-
 	if (bSlot == STACK_SIZE_LIMIT) 
 	{
 		//if it is stack size limit we want it to be a big slot or a vehicle slot
-		if (UsingNewInventorySystem() == false)
-			return (max(1, ubSlotLimit));
-		else if(pSoldier != NULL && (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+		if(pSoldier != NULL && (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
 			return (max(1, LBEPocketType[VEHICLE_POCKET_TYPE].ItemCapacityPerSize[__min(gGameExternalOptions.guiMaxItemSize,Item[pObject->usItem].ItemSize)])); //JMich
 		else
 			return (max(1, min(255,LBEPocketType[VEHICLE_POCKET_TYPE].ItemCapacityPerSize[__min(gGameExternalOptions.guiMaxItemSize,Item[pObject->usItem].ItemSize)]*4)));
 	}
-
-	if (UsingNewInventorySystem() == false) 
-	{
-		if (ubSlotLimit == 0 && bSlot < BIGPOCKFINAL) 
-		{
-			return 1;
-		}
-		if (bSlot >= BIGPOCKFINAL && ubSlotLimit > 1)
-		{
-			ubSlotLimit /= 2;
-		}
-		return( ubSlotLimit );
-	}
-
-	//UsingNewInventorySystem == true
 
 	// sevenfm: use unified function (with disabled Assert checks)
 	pIndex = GetPocketIndex(pSoldier, bSlot);
@@ -676,8 +641,7 @@ INT8 FindObj( SOLDIERTYPE * pSoldier, UINT16 usItem, INT8 bLower, INT8 bUpper )
 	for (bLoop = bLower; bLoop < bUpper; bLoop++)
 	{
 		//CHRISL: If in NIV, in combat and backpack is closed, don't look inside
-		// gemini: check UsingNewInventorySystem (was erroneously checking UsingNewAttachmentSystem)
-		if(UsingNewInventorySystem() == true && (gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
+		if((gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
 			continue;
 
 		//CHRISL: If we check exists() then we can't search for an empty pocket with this function, which is done.
@@ -801,9 +765,6 @@ INT8 FindEmptySlotWithin( SOLDIERTYPE * pSoldier, INT8 bLower, INT8 bUpper )
 
 	for (bLoop = bLower; bLoop < bUpper; bLoop++)
 	{
-		// CHRISL: Only look at valid pockets
-		if((UsingNewInventorySystem() == false) && !oldInv[bLoop])
-			continue;
 		if((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && !vehicleInv[bLoop])
 			continue;
 		if (pSoldier->inv[bLoop].exists() == false)
@@ -2210,7 +2171,7 @@ UINT16 OBJECTTYPE::GetWeightOfObjectInStack(unsigned int index)
 	UINT16 weight = pItem->ubWeight;
 
 	// Are we looking at an LBENODE item?  New inventory only.
-	if (pItem->usItemClass == IC_LBEGEAR && IsActiveLBE(index) && (UsingNewInventorySystem() == true))
+	if (pItem->usItemClass == IC_LBEGEAR && IsActiveLBE(index))
 	{
 		LBENODE* pLBE = GetLBEPointer(index);
 		if (pLBE)
@@ -2859,8 +2820,7 @@ INT8 FindAmmo( SOLDIERTYPE * pSoldier, UINT8 ubCalibre, UINT16 ubMagSize, UINT8 
 	for (bLoop = HANDPOS; bLoop < invsize; ++bLoop)
 	{
 		//CHRISL: If in NIV, in combat and backpack is closed, don't look inside
-		// gemini: check UsingNewInventorySystem (was erroneously checking UsingNewAttachmentSystem)
-		if(UsingNewInventorySystem() == true && (gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
+		if((gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
 			continue;
 
 		if (pSoldier->inv[bLoop].exists() == true) {
@@ -5290,7 +5250,7 @@ held in the cursor that each active pocket can hold.*/
 extern BOOLEAN CompatibleAmmoForGun( OBJECTTYPE *pTryObject, OBJECTTYPE *pTestObject );
 BOOLEAN CanItemFitInVehicle( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj, INT8 bPos, BOOLEAN fDoingPlacement )
 {
-	if((UsingNewInventorySystem() == false) || !(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+	if(!(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
 		return(FALSE);
 	if(!vehicleInv[bPos])
 		return(FALSE);
@@ -5311,10 +5271,7 @@ BOOLEAN CanItemFitInPosition( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj, INT8 bPos
 	INT8	bNewPos = ITEM_NOT_FOUND;
 	UINT32	pRestrict=0;
 
-	// CHRISL: Only check valid pockets
-	if((UsingNewInventorySystem() == false) && !oldInv[bPos])
-		return(FALSE);
-	if((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && UsingNewInventorySystem() == true)
+	if(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE)
 		return(CanItemFitInVehicle(pSoldier, pObj, bPos, fDoingPlacement));
 
 	ubSlotLimit = ItemSlotLimit( pObj, bPos, pSoldier );
@@ -5333,14 +5290,7 @@ BOOLEAN CanItemFitInPosition( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj, INT8 bPos
 				if (pSoldier->inv[HANDPOS].exists() == true && pSoldier->inv[SECONDHANDPOS].exists() == true)
 				{
 					// two items in hands; try moving the second one so we can swap
-					if (FitsInSmallPocket(&pSoldier->inv[SECONDHANDPOS]) == true)
-					{
-						bNewPos = FindEmptySlotWithin( pSoldier, BIGPOCKSTART, NUM_INV_SLOTS );
-					}
-					else
-					{
-						bNewPos = FindEmptySlotWithin( pSoldier, BIGPOCKSTART, MEDPOCKFINAL );
-					}
+					bNewPos = FindEmptySlotWithin( pSoldier, BIGPOCKSTART, NUM_INV_SLOTS );
 
 					if (bNewPos == NO_SLOT)
 					{
@@ -5497,45 +5447,27 @@ BOOLEAN CanItemFitInPosition( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj, INT8 bPos
 		case SMALLPOCK28POS:
 		case SMALLPOCK29POS:
 		case SMALLPOCK30POS:
-			if((UsingNewInventorySystem() == true))
-			{
-				//if(icLBE[bPos] == BPACKPOCKPOS && (!(pSoldier->flags.ZipperFlag) || (pSoldier->flags.ZipperFlag && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND)) && (gTacticalStatus.uiFlags & INCOMBAT))
-				if (icLBE[bPos] == BPACKPOCKPOS && (!(pSoldier->flags.ZipperFlag) || (pSoldier->flags.ZipperFlag && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND)) && (gTacticalStatus.uiFlags & INCOMBAT) && fDoingPlacement)
-					return( FALSE );
+			//if(icLBE[bPos] == BPACKPOCKPOS && (!(pSoldier->flags.ZipperFlag) || (pSoldier->flags.ZipperFlag && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND)) && (gTacticalStatus.uiFlags & INCOMBAT))
+			if (icLBE[bPos] == BPACKPOCKPOS && (!(pSoldier->flags.ZipperFlag) || (pSoldier->flags.ZipperFlag && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND)) && (gTacticalStatus.uiFlags & INCOMBAT) && fDoingPlacement)
+				return( FALSE );
 
-				lbePocket = (pSoldier->inv[icLBE[bPos]].exists() == false) ? LoadBearingEquipment[Item[icDefault[bPos]].ubClassIndex].lbePocketIndex[icPocket[bPos]] : LoadBearingEquipment[Item[pSoldier->inv[icLBE[bPos]].usItem].ubClassIndex].lbePocketIndex[icPocket[bPos]];
-				if( lbePocket == 0 && LoadBearingEquipment[Item[pSoldier->inv[icLBE[bPos]].usItem].ubClassIndex].lbePocketsAvailable & (UINT16)pow((double)2, icPocket[bPos])){
-					lbePocket = GetPocketFromAttachment(&pSoldier->inv[icLBE[bPos]], icPocket[bPos]);
-				}
-				
-				pRestrict = LBEPocketType[lbePocket].pRestriction;
-				if(pRestrict != 0)
-					if(!(pRestrict & Item[pObj->usItem].usItemClass))
-						lbePocket = 0;
+			lbePocket = (pSoldier->inv[icLBE[bPos]].exists() == false) ? LoadBearingEquipment[Item[icDefault[bPos]].ubClassIndex].lbePocketIndex[icPocket[bPos]] : LoadBearingEquipment[Item[pSoldier->inv[icLBE[bPos]].usItem].ubClassIndex].lbePocketIndex[icPocket[bPos]];
+			if( lbePocket == 0 && LoadBearingEquipment[Item[pSoldier->inv[icLBE[bPos]].usItem].ubClassIndex].lbePocketsAvailable & (UINT16)pow((double)2, icPocket[bPos])){
+				lbePocket = GetPocketFromAttachment(&pSoldier->inv[icLBE[bPos]], icPocket[bPos]);
 			}
+			
+			pRestrict = LBEPocketType[lbePocket].pRestriction;
+			if(pRestrict != 0)
+				if(!(pRestrict & Item[pObj->usItem].usItemClass))
+					lbePocket = 0;
 			break;
 		default:
 			break;
 	}
 
-	if((UsingNewInventorySystem() == false))
-	{
-		if (ubSlotLimit == 0 && bPos >= SMALLPOCKSTART )
-		{
-			// doesn't fit!
-			return( FALSE );
-		}
-	}
-	else
-	{
-		// CHRISL: lbePocket==0 means pocket disabled.  ubSlotLimit==0 means pocket can't hold item
-		if ( lbePocket == 0 || ubSlotLimit == 0 )
-			return ( CompatibleAmmoForGun(pObj, &pSoldier->inv[bPos]) || ValidAttachment(pObj->usItem, &(pSoldier->inv[bPos]) ) || ValidLaunchable(pObj->usItem, pSoldier->inv[bPos].usItem) );
-
-		// CHRISL: Adjust parameters to include the new inventory system
-		if (ubSlotLimit == 0 && bPos >= BIGPOCKFINAL )
-			return( CompatibleAmmoForGun(pObj, &pSoldier->inv[bPos]) || ValidAttachment(pObj->usItem, &(pSoldier->inv[bPos]) ) || ValidLaunchable(pObj->usItem, pSoldier->inv[bPos].usItem) );
-	}
+	// CHRISL: lbePocket==0 means pocket disabled.  ubSlotLimit==0 means pocket can't hold item
+	if ( lbePocket == 0 || ubSlotLimit == 0 )
+		return ( CompatibleAmmoForGun(pObj, &pSoldier->inv[bPos]) || ValidAttachment(pObj->usItem, &(pSoldier->inv[bPos]) ) || ValidLaunchable(pObj->usItem, pSoldier->inv[bPos].usItem) );
 
 	return( TRUE );
 }
@@ -5913,11 +5845,6 @@ BOOLEAN PlaceObject( SOLDIERTYPE * pSoldier, INT8 bPos, OBJECTTYPE * pObj )
 			}
 		//if we didn't reload, then we know we are stacking or swapping!
 
-		if (IsSlotASmallPocket(bPos) == true && FitsInSmallPocket(pObj) == false) {
-			//there is nothing we can do, just return
-			return FALSE;
-		}
-
 		// CHRISL: When holding ammo and clicking on an appropriate ammo crate, add ammo to crate
 		if(Magazine[Item[pInSlot->usItem].ubClassIndex].ubMagType >= AMMO_BOX && Item[pObj->usItem].usItemClass == IC_AMMO && Magazine[Item[pObj->usItem].ubClassIndex].ubMagType < AMMO_BOX )
 		{
@@ -6082,71 +6009,45 @@ bool PlaceInAnySlot(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, i
 			return true;
 	}
 
-	if(UsingNewInventorySystem() == true)
+	//CHRISL: Rather then a simple slot search, use PickPocket to find the most appropriate pocket to use
+	INT32	sPocket=-1, mPocket=-1, lPocket=-1;
+	UINT8	sCapacity=0;
+	UINT8	mCapacity=0;
+	UINT8	lCapacity=0;
+	UINT8	capacity=0;
+	int		bSlot;
+	
+	for( UINT8 i = 0; i < ubInitialNumberOfObjects; i++)
 	{
-		//CHRISL: Rather then a simple slot search, use PickPocket to find the most appropriate pocket to use
-		INT32	sPocket=-1, mPocket=-1, lPocket=-1;
-		UINT8	sCapacity=0;
-		UINT8	mCapacity=0;
-		UINT8	lCapacity=0;
-		UINT8	capacity=0;
-		int		bSlot;
-		
-		for( UINT8 i = 0; i < ubInitialNumberOfObjects; i++)
+		// pocket may not accomodate entire stack
+		for( UINT8 ubCurrentObjects = pObj->ubNumberOfObjects; ubCurrentObjects > 0; ubCurrentObjects--)
 		{
-			// pocket may not accomodate entire stack
-			for( UINT8 ubCurrentObjects = pObj->ubNumberOfObjects; ubCurrentObjects > 0; ubCurrentObjects--)
-			{
-				//Start with active small pockets
-				sPocket=PickPocket(pSoldier, SMALLPOCKSTART, SMALLPOCKFINAL, pObj->usItem, ubCurrentObjects, &sCapacity, bExcludeSlot);
-				//Next search active medium pockets
-				mPocket=PickPocket(pSoldier, MEDPOCKSTART, MEDPOCKFINAL, pObj->usItem, ubCurrentObjects, &mCapacity, bExcludeSlot);
-				//Lastly search active big pockets
-				lPocket=PickPocket(pSoldier, BIGPOCKSTART, BIGPOCKFINAL, pObj->usItem, ubCurrentObjects, &lCapacity, bExcludeSlot);
-				//Finally, compare the three pockets we've found and return the pocket that is most logical to use
-				capacity = min(sCapacity, mCapacity);
-				capacity = min(lCapacity, capacity);
-				
-				// pocket can fit slot
-				if(capacity != 254)
-					break;
-			}
-
-			if(capacity == 254)	//no pocket found
-				return false;
-			else if(capacity == sCapacity)
-				bSlot = sPocket;
-			else if(capacity == mCapacity)
-				bSlot = mPocket;
-			else if(capacity == lCapacity)
-				bSlot = lPocket;
+			//Start with active small pockets
+			sPocket=PickPocket(pSoldier, SMALLPOCKSTART, SMALLPOCKFINAL, pObj->usItem, ubCurrentObjects, &sCapacity, bExcludeSlot);
+			//Next search active medium pockets
+			mPocket=PickPocket(pSoldier, MEDPOCKSTART, MEDPOCKFINAL, pObj->usItem, ubCurrentObjects, &mCapacity, bExcludeSlot);
+			//Lastly search active big pockets
+			lPocket=PickPocket(pSoldier, BIGPOCKSTART, BIGPOCKFINAL, pObj->usItem, ubCurrentObjects, &lCapacity, bExcludeSlot);
+			//Finally, compare the three pockets we've found and return the pocket that is most logical to use
+			capacity = min(sCapacity, mCapacity);
+			capacity = min(lCapacity, capacity);
 			
-			if(TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, NUM_INV_SLOTS) == true || fStackOrSingleSlot)
-				return true;
-		}
-	}
-	else
-	{
-		if (FitsInSmallPocket(pObj) == true) {
-			//try to PLACE in small pockets
-			for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
-				if (bSlot != bExcludeSlot && TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, NUM_INV_SLOTS) == true)
-					return true;
-
-				if(pObj->ubNumberOfObjects < ubInitialNumberOfObjects && fStackOrSingleSlot)
-					return true;
-			}
+			// pocket can fit slot
+			if(capacity != 254)
+				break;
 		}
 
-		//try to PLACE in big pockets, and possibly medium pockets
-		int bigPocketEnd = (UsingNewInventorySystem() == true) ? MEDPOCKFINAL : BIGPOCKFINAL;
-		for(int bSlot = BIGPOCKSTART; bSlot < bigPocketEnd; bSlot++) {
-			if (bSlot != bExcludeSlot && TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, bigPocketEnd) == true)
-				return true;
-
-			if(pObj->ubNumberOfObjects < ubInitialNumberOfObjects && fStackOrSingleSlot)
-				return true;
-		}
+		if(capacity == 254)	//no pocket found
+			return false;
+		else if(capacity == sCapacity)
+			bSlot = sPocket;
+		else if(capacity == mCapacity)
+			bSlot = mPocket;
+		else if(capacity == lCapacity)
+			bSlot = lPocket;
+		
+		if(TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, NUM_INV_SLOTS) == true || fStackOrSingleSlot)
+			return true;
 	}
 
 	return false;
@@ -6155,30 +6056,25 @@ bool PlaceInAnySlot(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, i
 bool PlaceInAnyPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, int bExcludeSlot)
 {
 	//first, try to STACK the item
-	if (FitsInSmallPocket(pObj) == true) {
-		//try to STACK in small pockets
-		for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
-			if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
-				return true;
-			}
+	//try to STACK in small pockets
+	for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
+		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
+			return true;
 		}
 	}
 
-	//try to STACK in big pockets, and possibly medium pockets
-	int bigPocketEnd = (UsingNewInventorySystem() == true) ? MEDPOCKFINAL : BIGPOCKFINAL;
+	//try to STACK in big and medium pockets
+	int bigPocketEnd = MEDPOCKFINAL;
 	for(int bSlot = BIGPOCKSTART; bSlot < bigPocketEnd; bSlot++) {
 		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
 			return true;
 		}
 	}
 
-
-	if (FitsInSmallPocket(pObj) == true) {
-		//try to PLACE in small pockets
-		for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
-			if (bSlot != bExcludeSlot && TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, NUM_INV_SLOTS) == true) {
-				return true;
-			}
+	//try to PLACE in small pockets
+	for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
+		if (bSlot != bExcludeSlot && TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, NUM_INV_SLOTS) == true) {
+			return true;
 		}
 	}
 	//try to PLACE in big pockets, and possibly medium pockets
@@ -6195,7 +6091,7 @@ bool PlaceInAnyBigOrMediumPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEA
 	//a special note, although some items do not fit in small pockets, and under the old system are restricted to big pockets,
 	//under the new system they are intended to fit in medium pockets, if the item size and the pocket agree
 	//An example would be a SMG fitting in a gun holster, which is medium.
-	int bigPocketEnd = (UsingNewInventorySystem() == true) ? MEDPOCKFINAL : BIGPOCKFINAL;
+	int bigPocketEnd = MEDPOCKFINAL;
 	//first, try to STACK the item
 	for(int bSlot = BIGPOCKSTART; bSlot < bigPocketEnd; bSlot++) {
 		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
@@ -6214,10 +6110,6 @@ bool PlaceInAnyBigOrMediumPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEA
 
 bool PlaceInAnySmallPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, int bExcludeSlot)
 {
-	if (FitsInSmallPocket(pObj) == false) {
-		return false;
-	}
-
 	//first, try to STACK the item
 	for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
 		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
@@ -6351,17 +6243,15 @@ BOOLEAN AutoPlaceObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN fNew
 		}
 	}
 
-	if (FitsInSmallPocket(pObj) == true) {
-		//try to STACK in small pockets
-		for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
-			if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
-				return true;
-			}
+	//try to STACK in small pockets
+	for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
+		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
+			return true;
 		}
 	}
 
-	//try to STACK in big pockets, and possibly medium pockets
-	int bigPocketEnd = (UsingNewInventorySystem() == true) ? MEDPOCKFINAL : BIGPOCKFINAL;
+	//try to STACK in big and medium pockets
+	int bigPocketEnd = MEDPOCKFINAL;
 	for(int bSlot = BIGPOCKSTART; bSlot < bigPocketEnd; bSlot++) {
 		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
 			return true;
@@ -6405,32 +6295,29 @@ BOOLEAN AutoPlaceObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN fNew
 			// which checks the hands first anyhow
 			//CHRISL: New switch.  Place items into Gunsling or Knife pocket is using NewInv, item is appropriate, and we
 			//	didn't manage to place in hands.
-			if(UsingNewInventorySystem() == true)
+			switch (pItem->usItemClass)
 			{
-				switch (pItem->usItemClass)
-				{
-					case IC_GUN:
-						if(pSoldier->inv[GUNSLINGPOCKPOS].exists() == false)	// Long Gun use Gun Sling
+				case IC_GUN:
+					if(pSoldier->inv[GUNSLINGPOCKPOS].exists() == false)	// Long Gun use Gun Sling
+					{
+						if( PlaceObject( pSoldier, GUNSLINGPOCKPOS, pObj, fNewItem ) )
 						{
-							if( PlaceObject( pSoldier, GUNSLINGPOCKPOS, pObj, fNewItem ) )
-							{
-								if (pObj->exists() == false || fStackOrSingleSlot)
-									return( TRUE );
-							}
+							if (pObj->exists() == false || fStackOrSingleSlot)
+								return( TRUE );
 						}
-						break;
-					case IC_THROWING_KNIFE:
-					case IC_BLADE:
-						if(pSoldier->inv[KNIFEPOCKPOS].exists() == false)	// Knife
+					}
+					break;
+				case IC_THROWING_KNIFE:
+				case IC_BLADE:
+					if(pSoldier->inv[KNIFEPOCKPOS].exists() == false)	// Knife
+					{
+						if( PlaceObject( pSoldier, KNIFEPOCKPOS, pObj, fNewItem ) )
 						{
-							if( PlaceObject( pSoldier, KNIFEPOCKPOS, pObj, fNewItem ) )
-							{
-								if (pObj->exists() == false || fStackOrSingleSlot)
-									return( TRUE );
-							}
+							if (pObj->exists() == false || fStackOrSingleSlot)
+								return( TRUE );
 						}
-						break;
-				}
+					}
+					break;
 			}
 			break;
 		case IC_ARMOUR:
@@ -6503,9 +6390,6 @@ BOOLEAN AutoPlaceObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN fNew
 			break;
 		// CHRISL:
 		case IC_LBEGEAR:
-			if(UsingNewInventorySystem() == false) {
-				break;
-			}
 			lbeClass = LoadBearingEquipment[pItem->ubClassIndex].lbeClass;
 			if(lbeClass == THIGH_PACK)	// Thigh pack
 			{
@@ -13048,44 +12932,38 @@ INT16 GetWornCamo( SOLDIERTYPE * pSoldier )
 		if ( pSoldier->inv[bLoop].exists() == true )
 		{
 			ttl += GetCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-			if ( UsingNewInventorySystem() )
+			if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
 			{
-				if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
-				{
-					// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
-					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].camobonus );
-				}
-				else if ( bLoop == LEGPOS )
-				{
-					FLOAT fLegPenalty = 0;
-					// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
-					fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
-					fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
-					// Using thigh rigs. Only apply partial bonus from armor pants.
-					if ( fLegPenalty > 0 )
-						ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].camobonus * fLegPenalty / 2 );
-				}
+				// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
+				ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].camobonus );
+			}
+			else if ( bLoop == LEGPOS )
+			{
+				FLOAT fLegPenalty = 0;
+				// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
+				fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
+				fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
+				// Using thigh rigs. Only apply partial bonus from armor pants.
+				if ( fLegPenalty > 0 )
+					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].camobonus * fLegPenalty / 2 );
 			}
 		}
 	}
 
 	// CHRISL: Add additional loop for LBE items while using new inventory system
-	if((UsingNewInventorySystem() == true))
+	for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
 	{
-		for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
-		{
-			if ( pSoldier->inv[bLoop].exists() == true )
-				ttl += GetCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-		}
-
-		//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
-		if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
-		if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
-		if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
+		if ( pSoldier->inv[bLoop].exists() == true )
+			ttl += GetCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
 	}
+
+	//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
+	if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
+	if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
+	if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
 
 	// sevenfm: cannot have negative camo
 	ttl = max(ttl, 0);
@@ -13102,42 +12980,38 @@ INT16 GetWornUrbanCamo( SOLDIERTYPE * pSoldier )
 		if ( pSoldier->inv[bLoop].exists() == true )
 		{
 			ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-			if ( UsingNewInventorySystem() )
-				if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
-				{
-					// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
-					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].urbanCamobonus );
-				}
-				else if ( bLoop == LEGPOS )
-				{
-					FLOAT fLegPenalty = 0;
-					// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
-					fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
-					fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
-					// Using thigh rigs. Only apply partial bonus from armor pants.
-					if ( fLegPenalty > 0 )
-						ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].urbanCamobonus * fLegPenalty / 2 );
-				}
+			if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
+			{
+				// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
+				ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].urbanCamobonus );
+			}
+			else if ( bLoop == LEGPOS )
+			{
+				FLOAT fLegPenalty = 0;
+				// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
+				fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
+				fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
+				// Using thigh rigs. Only apply partial bonus from armor pants.
+				if ( fLegPenalty > 0 )
+					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].urbanCamobonus * fLegPenalty / 2 );
+			}
 		}
 	}
 
 	// CHRISL: Add additional loop for LBE items while using new inventory system
-	if((UsingNewInventorySystem() == true))
+	for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
 	{
-		for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
-		{
-			if ( pSoldier->inv[bLoop].exists() == true )
-				ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-		}
-
-		//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
-		if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
-		if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
-		if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
+		if ( pSoldier->inv[bLoop].exists() == true )
+			ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
 	}
+
+	//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
+	if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
+	if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
+	if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
 
 	// sevenfm: cannot have negative camo
 	ttl = max(ttl, 0);
@@ -13154,42 +13028,38 @@ INT16 GetWornDesertCamo( SOLDIERTYPE * pSoldier )
 		if ( pSoldier->inv[bLoop].exists() == true )
 		{
 			ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-			if ( UsingNewInventorySystem() )
-				if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
-				{
-					// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
-					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].desertCamobonus );
-				}
-				else if ( bLoop == LEGPOS )
-				{
-					FLOAT fLegPenalty = 0;
-					// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
-					fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
-					fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
-					// Using thigh rigs. Only apply partial bonus from armor pants.
-					if ( fLegPenalty > 0 )
-						ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].desertCamobonus * fLegPenalty / 2 );
-				}
+			if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
+			{
+				// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
+				ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].desertCamobonus );
+			}
+			else if ( bLoop == LEGPOS )
+			{
+				FLOAT fLegPenalty = 0;
+				// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
+				fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
+				fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
+				// Using thigh rigs. Only apply partial bonus from armor pants.
+				if ( fLegPenalty > 0 )
+					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].desertCamobonus * fLegPenalty / 2 );
+			}
 		}
 	}
 
 	// CHRISL: Add additional loop for LBE items while using new inventory system
-	if((UsingNewInventorySystem() == true))
+	for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
 	{
-		for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
-		{
-			if ( pSoldier->inv[bLoop].exists() == true )
-				ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-		}
-
-		//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
-		if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
-		if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
-		if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
+		if ( pSoldier->inv[bLoop].exists() == true )
+			ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
 	}
+
+	//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
+	if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
+	if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
+	if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
 
 	// sevenfm: cannot have negative camo
 	ttl = max(ttl, 0);
@@ -13206,42 +13076,38 @@ INT16 GetWornSnowCamo( SOLDIERTYPE * pSoldier )
 		if ( pSoldier->inv[bLoop].exists() == true )
 		{
 			ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-			if ( UsingNewInventorySystem() )
-				if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
-				{
-					// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
-					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].snowCamobonus );
-				}
-				else if ( bLoop == LEGPOS )
-				{
-					FLOAT fLegPenalty = 0;
-					// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
-					fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
-					fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
-					// Using thigh rigs. Only apply partial bonus from armor pants.
-					if ( fLegPenalty > 0 )
-						ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].snowCamobonus * fLegPenalty / 2 );
-				}
+			if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
+			{
+				// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
+				ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].snowCamobonus );
+			}
+			else if ( bLoop == LEGPOS )
+			{
+				FLOAT fLegPenalty = 0;
+				// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
+				fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
+				fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
+				// Using thigh rigs. Only apply partial bonus from armor pants.
+				if ( fLegPenalty > 0 )
+					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].snowCamobonus * fLegPenalty / 2 );
+			}
 		}
 	}
 
 	// CHRISL: Add additional loop for LBE items while using new inventory system
-	if((UsingNewInventorySystem() == true))
+	for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
 	{
-		for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
-		{
-			if ( pSoldier->inv[bLoop].exists() == true )
-				ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-		}
-
-		//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
-		if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
-		if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
-		if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
+		if ( pSoldier->inv[bLoop].exists() == true )
+			ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
 	}
+
+	//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
+	if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
+	if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
+	if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
 
 	// sevenfm: cannot have negative camo
 	ttl = max(ttl, 0);
@@ -13285,10 +13151,6 @@ void ApplyEquipmentBonuses(SOLDIERTYPE * pSoldier)
 
 	if ( (newCamo > oldCamo || newUrbanCamo > oldUrbanCamo || newDesertCamo > oldDesertCamo || newSnowCamo > oldSnowCamo )&& pSoldier->bTeam == OUR_TEAM )
 	{
-		//CHRISL: This sound interferes with some RPC hiring in NewInv because of the camo bonus some LBE Vests give
-		if(UsingNewInventorySystem() == false)
-			pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
-
 		// WANNE: Only call the method if oldCame != newCamo
 		if ( pSoldier->bInSector)
 			pSoldier->CreateSoldierPalettes( );

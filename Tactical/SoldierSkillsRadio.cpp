@@ -856,10 +856,6 @@ STR16	SOLDIERTYPE::PrintSkillDesc( INT8 iSkill )
 
 BOOLEAN SOLDIERTYPE::CanUseRadio(BOOLEAN fCheckForAP)
 {
-	// new inventory system required, as the radio set has to be in a specific slot
-	if ( !UsingNewInventorySystem() )
-		return FALSE;
-
 	// only radio operators can use this equipment
 	if (!NUM_SKILL_TRAITS(this, RADIO_OPERATOR_NT))
 		return FALSE;
@@ -935,38 +931,35 @@ BOOLEAN SOLDIERTYPE::UseRadio(INT8 bSkill)
 	BOOLEAN success = FALSE;
 
 	// new inventory system required, as the radio set has to be in a specific slot
-	if ( UsingNewInventorySystem() )
+	// only player mercs use new inventory system
+	if ( this->bTeam == OUR_TEAM )
 	{
-		// only player mercs use new inventory system
-		if ( this->bTeam == OUR_TEAM )
-		{
-			// check for fail depending on status of radio set
-			OBJECTTYPE* pObj = &(inv[CPACKPOCKPOS]);
+		// check for fail depending on status of radio set
+		OBJECTTYPE* pObj = &(inv[CPACKPOCKPOS]);
 
-			if ( pObj && HasItemFlag(pObj->usItem, RADIO_SET) )
-			{
-				// status % chance of success
-				if ( Chance( (*pObj)[0]->data.objectStatus ) )
-					success = TRUE;
-			}
+		if ( pObj && HasItemFlag(pObj->usItem, RADIO_SET) )
+		{
+			// status % chance of success
+			if ( Chance( (*pObj)[0]->data.objectStatus ) )
+				success = TRUE;
 		}
-		else
+	}
+	else
+	{
+		INT8 invsize = (INT8)inv.size();									// remember inventory size, so we don't call size() repeatedly
+		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)
 		{
-			INT8 invsize = (INT8)inv.size();									// remember inventory size, so we don't call size() repeatedly
-			for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)
+			if (inv[bLoop].exists() )
 			{
-				if (inv[bLoop].exists() )
+				OBJECTTYPE* pObj = &(inv[bLoop]);
+
+				if ( pObj && HasItemFlag(pObj->usItem, RADIO_SET) )
 				{
-					OBJECTTYPE* pObj = &(inv[bLoop]);
+					// status % chance of success
+					if ( Chance( (*pObj)[0]->data.objectStatus ) )
+						success = TRUE;
 
-					if ( pObj && HasItemFlag(pObj->usItem, RADIO_SET) )
-					{
-						// status % chance of success
-						if ( Chance( (*pObj)[0]->data.objectStatus ) )
-							success = TRUE;
-
-						break;
-					}
+					break;
 				}
 			}
 		}

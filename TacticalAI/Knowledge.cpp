@@ -1011,7 +1011,7 @@ UINT32 CountSuspicionValue( SOLDIERTYPE *pCovert, SOLDIERTYPE *pVictim )
 				uiValue += 2;
 			}
 			// wearing or carrying backpack is suspicious
-			if ( UsingNewInventorySystem() && FindBackpackOnSoldier( pCovert ) )
+			if ( FindBackpackOnSoldier( pCovert ) )
 			{
 				uiValue += 2;
 			}

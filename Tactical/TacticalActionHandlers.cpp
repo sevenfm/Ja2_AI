@@ -339,7 +339,7 @@ void HandleTBJumpThroughWindow(void){
 		{
 			if (FindWindowJumpDirection(pjSoldier, pjSoldier->sGridNo, pjSoldier->ubDirection, &bDirection))
 			{
-				if ((UsingNewInventorySystem() == true) && pjSoldier->inv[BPACKPOCKPOS].exists() == true)
+				if (pjSoldier->inv[BPACKPOCKPOS].exists() == true)
 				{
 					//sAPCost = GetAPsToJumpThroughWindows( pjSoldier, TRUE );
 					//sBPCost = GetBPsToJumpThroughWindows( pjSoldier, TRUE );
@@ -565,7 +565,7 @@ void HandleTBSwapGunsling( void )
 {
 	SOLDIERTYPE *pSoldier;
 
-	if ( gusSelectedSoldier != NOBODY && UsingNewInventorySystem() == true)
+	if ( gusSelectedSoldier != NOBODY )
 	{
 		pSoldier = MercPtrs[ gusSelectedSoldier ];
 		pSoldier->SwitchWeapons( );
@@ -573,7 +573,7 @@ void HandleTBSwapGunsling( void )
 }
 void HandleTBSwapKnife( void )
 {
-	if ( gusSelectedSoldier != NOBODY && UsingNewInventorySystem() == true)
+	if ( gusSelectedSoldier != NOBODY )
 	{
 		SOLDIERTYPE *pSoldier = MercPtrs[ gusSelectedSoldier ];
 		pSoldier->SwitchWeapons( TRUE );
@@ -581,7 +581,7 @@ void HandleTBSwapKnife( void )
 }
 void HandleTBSwapSidearm( void )
 {
-	if ( gusSelectedSoldier != NOBODY && UsingNewInventorySystem() == true)
+	if ( gusSelectedSoldier != NOBODY )
 	{
 		SOLDIERTYPE *pSoldier = MercPtrs[ gusSelectedSoldier ];
 		pSoldier->SwitchWeapons( FALSE, TRUE );
@@ -1079,7 +1079,7 @@ BOOLEAN HandleTBCheckSkillsMenu(void)
 
 BOOLEAN HandleTBCheckDropBackpacks(BOOLEAN fAll)
 {
-	if (UsingNewInventorySystem() && gusSelectedSoldier != NOBODY)
+	if (gusSelectedSoldier != NOBODY)
 	{
 		SOLDIERTYPE *pSoldier = MercPtrs[gusSelectedSoldier];
 		SOLDIERTYPE	*pTeamSoldier;
@@ -1109,7 +1109,7 @@ BOOLEAN HandleTBCheckDropBackpacks(BOOLEAN fAll)
 
 void HandleTBDropBackpacks(BOOLEAN fAll)
 {
-	if( UsingNewInventorySystem() && gusSelectedSoldier != NOBODY )
+	if( gusSelectedSoldier != NOBODY )
 	{
 		SOLDIERTYPE *pSoldier = MercPtrs[ gusSelectedSoldier ];
 		SOLDIERTYPE	*pTeamSoldier;
@@ -1144,7 +1144,7 @@ void HandleTBDropBackpacks(BOOLEAN fAll)
 }
 BOOLEAN HandleTBCheckPickUpBackpacks(BOOLEAN fAll)
 {
-	if (UsingNewInventorySystem() && (fAll || gusSelectedSoldier != NOBODY))
+	if (fAll || gusSelectedSoldier != NOBODY)
 	{
 		SOLDIERTYPE *pSoldier = NULL;
 		SOLDIERTYPE	*pTeamSoldier;
@@ -1181,7 +1181,7 @@ BOOLEAN HandleTBCheckPickUpBackpacks(BOOLEAN fAll)
 
 void HandleTBPickUpBackpacks( BOOLEAN fAll )
 {
-	if( UsingNewInventorySystem() && (fAll || gusSelectedSoldier != NOBODY) )
+	if( fAll || gusSelectedSoldier != NOBODY )
 	{
 		SOLDIERTYPE *pSoldier = NULL;
 		SOLDIERTYPE	*pTeamSoldier;
@@ -2091,11 +2091,6 @@ void HandleTacticalStoreInvItem( void )
 	else
 		return;
 
-	if ( !UsingNewInventorySystem() )
-	{
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[ QUICK_ITEMS_ONLY_NIV ] );
-		return;
-	}
 	
 	if( !pSoldier->inv[HANDPOS].exists() )
 	{
@@ -2170,11 +2165,6 @@ void HandleTacticalTakeInvItem( INT32 iType )
 	if (!pSoldier)
 		return;
 
-	if ( !UsingNewInventorySystem() )
-	{
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[ QUICK_ITEMS_ONLY_NIV ] );
-		return;
-	}
 
 	// check if item is already in main hand
 	if (pSoldier->inv[HANDPOS].exists() && (iType > 0 ? (pSoldier->inv[HANDPOS].usItem == iType) : (InvItemType(pSoldier->inv[HANDPOS].usItem) == iType)))
@@ -3257,7 +3247,7 @@ BOOLEAN CheckCanJumpWindow(BOOLEAN fAPCheck)
 		FindWindowJumpDirection(pSoldier, pSoldier->sGridNo, pSoldier->ubDirection, &bDirection))
 	{
 		INT16 sAPCost, sBPCost;
-		if ((UsingNewInventorySystem() == true) && pSoldier->inv[BPACKPOCKPOS].exists() == true)
+		if (pSoldier->inv[BPACKPOCKPOS].exists() == true)
 		{
 			sAPCost = GetAPsToJumpFence(pSoldier, TRUE);
 			sBPCost = GetBPsToJumpFence(pSoldier, TRUE);

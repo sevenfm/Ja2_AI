@@ -1508,7 +1508,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 				case TRAVELCOST_FENCE:
 					// SANDRO - slightly changed
-					if ((UsingNewInventorySystem() == true) && FindBackpackOnSoldier(s) != ITEM_NOT_FOUND)
+					if (FindBackpackOnSoldier(s) != ITEM_NOT_FOUND)
 						ubAPCost = GetAPsToJumpFence(s, TRUE);
 					else
 						ubAPCost = GetAPsToJumpFence(s, FALSE);

@@ -819,42 +819,35 @@ BOOLEAN LoadMercProfiles(void)
 			Because the new WF mercs don't have entries in the prof*.dat files, we need to always load their equipment from
 			MercStaringGear.xml, regardless of the inventory system we're going to use.*/
 		// r8868: silversurfer: READ_PROFILE_DATA_FROM_XML from JA2.Options.ini should always take precedence.
-		if (gGameExternalOptions.fReadProfileDataFromXML || UsingNewInventorySystem() == true || uiLoop >= 170)
+		// Start by resetting all profile inventory values to 0
+		gMercProfiles[uiLoop].clearInventory();
+		gMercProfiles[uiLoop].ubInvUndroppable = 0;
+		// Next, go through and assign everything but lbe gear
+		for(uiLoop2=INV_START_POS; uiLoop2<NUM_INV_SLOTS; uiLoop2++)
 		{
-			// Start by resetting all profile inventory values to 0
-			gMercProfiles[uiLoop].clearInventory();
-			gMercProfiles[uiLoop].ubInvUndroppable = 0;
-			// Next, go through and assign everything but lbe gear
-			for(uiLoop2=INV_START_POS; uiLoop2<NUM_INV_SLOTS; uiLoop2++)
+			//if(gMercProfileGear[uiLoop][0].inv[uiLoop2] != NONE)
+			if (gMercProfileGear[uiLoop][0].inv[uiLoop2] != NONE)
 			{
-				//if(gMercProfileGear[uiLoop][0].inv[uiLoop2] != NONE)
-				if (gMercProfileGear[uiLoop][0].inv[uiLoop2] != NONE && 
-					(Item[gMercProfileGear[uiLoop][0].inv[uiLoop2]].usItemClass != IC_LBEGEAR || UsingNewInventorySystem() == true))
-				{
-					gMercProfiles[uiLoop].inv[uiLoop2] = gMercProfileGear[uiLoop][0].inv[uiLoop2];
-					gMercProfiles[uiLoop].bInvStatus[uiLoop2] = gMercProfileGear[uiLoop][0].iStatus[uiLoop2];
-					if(uiLoop2 > 5)
-						gMercProfiles[uiLoop].bInvNumber[uiLoop2] = gMercProfileGear[uiLoop][0].iNumber[uiLoop2];
-					else
-						gMercProfiles[uiLoop].bInvNumber[uiLoop2] = 1;
-				}
-				//CHRISL: Moved outside first condition we we set ubInvUndroppable regardless of having an item
-				if(gMercProfileGear[uiLoop][0].iDrop[uiLoop2] == 0 && uiLoop > 56){
-					gMercProfiles[uiLoop].ubInvUndroppable |= gubItemDroppableFlag[uiLoop2];
-				}
+				gMercProfiles[uiLoop].inv[uiLoop2] = gMercProfileGear[uiLoop][0].inv[uiLoop2];
+				gMercProfiles[uiLoop].bInvStatus[uiLoop2] = gMercProfileGear[uiLoop][0].iStatus[uiLoop2];
+				if(uiLoop2 > 5)
+					gMercProfiles[uiLoop].bInvNumber[uiLoop2] = gMercProfileGear[uiLoop][0].iNumber[uiLoop2];
+				else
+					gMercProfiles[uiLoop].bInvNumber[uiLoop2] = 1;
 			}
-			// Last, go through and assign LBE items.  Only needed for new inventory system
-			if((UsingNewInventorySystem() == true))
-			{
-				for(uiLoop2=0; uiLoop2<5; uiLoop2++)
-				{
-					UINT32 uiLoop3 = uiLoop2 + VESTPOCKPOS;
-					if(gMercProfileGear[uiLoop][0].lbe[uiLoop2] != NONE){
-						gMercProfiles[uiLoop].inv[uiLoop3] = gMercProfileGear[uiLoop][0].lbe[uiLoop2];
-						gMercProfiles[uiLoop].bInvStatus[uiLoop3] = gMercProfileGear[uiLoop][0].lStatus[uiLoop2];
-						gMercProfiles[uiLoop].bInvNumber[uiLoop3] = 1;
-					}
-				}
+			//CHRISL: Moved outside first condition we we set ubInvUndroppable regardless of having an item
+			if(gMercProfileGear[uiLoop][0].iDrop[uiLoop2] == 0 && uiLoop > 56){
+				gMercProfiles[uiLoop].ubInvUndroppable |= gubItemDroppableFlag[uiLoop2];
+			}
+		}
+		// Last, go through and assign LBE items.
+		for(uiLoop2=0; uiLoop2<5; uiLoop2++)
+		{
+			UINT32 uiLoop3 = uiLoop2 + VESTPOCKPOS;
+			if(gMercProfileGear[uiLoop][0].lbe[uiLoop2] != NONE){
+				gMercProfiles[uiLoop].inv[uiLoop3] = gMercProfileGear[uiLoop][0].lbe[uiLoop2];
+				gMercProfiles[uiLoop].bInvStatus[uiLoop3] = gMercProfileGear[uiLoop][0].lStatus[uiLoop2];
+				gMercProfiles[uiLoop].bInvNumber[uiLoop3] = 1;
 			}
 		}
 
