@@ -1206,21 +1206,15 @@ void UpdateSMPanel()
 	{
 		DisableButton( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ] );
 
-		if (UsingNewInventorySystem())
-		{
-			DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
-			DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
-		}
+		DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
+		DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
 	}
 	else
 	{
 		EnableButton( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ] );
 
-		if (UsingNewInventorySystem())
-		{
-			EnableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
-			EnableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
-		}
+		EnableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
+		EnableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
 	}
 
 }
@@ -1273,9 +1267,6 @@ void ReevaluateItemHatches( SOLDIERTYPE *pSoldier, BOOLEAN fAllValid )
 //CHRISL: Function to handle backpack button rendering
 void RenderBackpackButtons(int bpAction)
 {
-	// Only run function if we're using new inventory system
-	if((UsingNewInventorySystem() == false))
-		return;
 	// Only run this if we're not on the strategic screen
 	if(guiCurrentItemDescriptionScreen == MAP_SCREEN)
 		return;
@@ -1447,11 +1438,8 @@ void EnableSMPanelButtons( BOOLEAN fEnable , BOOLEAN fFromItemPickup )
 					DisableButton( iSMPanelButtons[ SM_DONE_BUTTON ] );
 					DisableButton( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ] );
 
-					if (UsingNewInventorySystem())
-					{
-						DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
-						DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
-					}					
+					DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
+					DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
 				}
 				else
 				{
@@ -1459,11 +1447,8 @@ void EnableSMPanelButtons( BOOLEAN fEnable , BOOLEAN fFromItemPickup )
 					EnableButton( iSMPanelButtons[ SM_DONE_BUTTON ] );
 					EnableButton( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ] );
 
-					if (UsingNewInventorySystem())
-					{
-						EnableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
-						EnableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
-					}					
+					EnableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
+					EnableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
 				}
 
 				//enable the radar map region
@@ -1505,11 +1490,8 @@ void EnableSMPanelButtons( BOOLEAN fEnable , BOOLEAN fFromItemPickup )
 			DisableButton( iSMPanelButtons[ SM_DONE_BUTTON ] );
 			DisableButton( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ] );
 
-			if (UsingNewInventorySystem())
-			{
-				DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
-				DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
-			}
+			DisableButton(iSMPanelButtons[SM_SKILL_MENU_BUTTON]);
+			DisableButton(iSMPanelButtons[SM_SECTOR_MENU_BUTTON]);
 			
 			//disable the radar map
 			MSYS_DisableRegion(&gRadarRegion);
@@ -1544,217 +1526,7 @@ void InitNewInventorySystem( )
 }
 
 // CHRISL: New functions to define initial settings for Old Inventory system
-void InitOldInventorySystem( )
-{
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		INTERFACE_WIDTH			= 640;
-	else if (iResolution < _1024x768)
-		INTERFACE_WIDTH			= 800;
-	else
-		INTERFACE_WIDTH			= 1024;
-
-	INTERFACE_START_X		= (SCREEN_WIDTH - INTERFACE_WIDTH)/2;
-	INTERFACE_HEIGHT		= 120;
-	INV_INTERFACE_HEIGHT	= 140;
-	INTERFACE_START_Y		= ( SCREEN_HEIGHT - INTERFACE_HEIGHT );
-	INV_INTERFACE_START_Y	= ( SCREEN_HEIGHT - INV_INTERFACE_HEIGHT );
-}
-
 // CHRISL: These functions will setup inventory panel coords based on game options
-BOOLEAN InitializeSMPanelCoordsOld()
-{
-	// int i; // unused (jonathanl)
-	/*
-	* now i use standard positions and i add to them starting coords of panel but
-	* we can add here function that will read coord in panel from file
-	* that will be phase2 of making GUI more customizable
-	* any questions? joker
-	*/
-	// Inventory slots
-	gSMInvPocketXY[HELMETPOS].sX = INTERFACE_START_X + 344;		gSMInvPocketXY[HELMETPOS].sY = INV_INTERFACE_START_Y + 6;	// HELMETPOS
-	gSMInvPocketXY[VESTPOS].sX = INTERFACE_START_X + 344;		gSMInvPocketXY[VESTPOS].sY = INV_INTERFACE_START_Y + 35;	// VESTPOS
-	gSMInvPocketXY[LEGPOS].sX = INTERFACE_START_X + 344;		gSMInvPocketXY[LEGPOS].sY = INV_INTERFACE_START_Y + 95;	// LEGPOS,
-	gSMInvPocketXY[HEAD1POS].sX = INTERFACE_START_X + 226;		gSMInvPocketXY[HEAD1POS].sY = INV_INTERFACE_START_Y + 6;	// HEAD1POS
-	gSMInvPocketXY[HEAD2POS].sX = INTERFACE_START_X + 226;		gSMInvPocketXY[HEAD2POS].sY = INV_INTERFACE_START_Y + 30;	// HEAD2POS
-	gSMInvPocketXY[HANDPOS].sX = INTERFACE_START_X + 226;		gSMInvPocketXY[HANDPOS].sY = INV_INTERFACE_START_Y + 84;	// HANDPOS,
-	gSMInvPocketXY[SECONDHANDPOS].sX = INTERFACE_START_X + 226;	gSMInvPocketXY[SECONDHANDPOS].sY = INV_INTERFACE_START_Y + 108;	// SECONDHANDPOS
-	gSMInvPocketXY[BIGPOCK1POS].sX = INTERFACE_START_X + 468;	gSMInvPocketXY[BIGPOCK1POS].sY = INV_INTERFACE_START_Y + 5;	// BIGPOCK1
-	gSMInvPocketXY[BIGPOCK2POS].sX = INTERFACE_START_X + 468;	gSMInvPocketXY[BIGPOCK2POS].sY = INV_INTERFACE_START_Y + 29;	// BIGPOCK2
-	gSMInvPocketXY[BIGPOCK3POS].sX = INTERFACE_START_X + 468;	gSMInvPocketXY[BIGPOCK3POS].sY = INV_INTERFACE_START_Y + 53;	// BIGPOCK3
-	gSMInvPocketXY[BIGPOCK4POS].sX = INTERFACE_START_X + 468;	gSMInvPocketXY[BIGPOCK4POS].sY = INV_INTERFACE_START_Y + 77;	// BIGPOCK4
-	gSMInvPocketXY[SMALLPOCK1POS].sX = INTERFACE_START_X + 396;	gSMInvPocketXY[SMALLPOCK1POS].sY = INV_INTERFACE_START_Y + 5;	// SMALLPOCK1
-	gSMInvPocketXY[SMALLPOCK2POS].sX = INTERFACE_START_X + 396;	gSMInvPocketXY[SMALLPOCK2POS].sY = INV_INTERFACE_START_Y + 29;	// SMALLPOCK2
-	gSMInvPocketXY[SMALLPOCK3POS].sX = INTERFACE_START_X + 396;	gSMInvPocketXY[SMALLPOCK3POS].sY = INV_INTERFACE_START_Y + 53;	// SMALLPOCK3
-	gSMInvPocketXY[SMALLPOCK4POS].sX = INTERFACE_START_X + 396;	gSMInvPocketXY[SMALLPOCK4POS].sY = INV_INTERFACE_START_Y + 77;	// SMALLPOCK4
-	gSMInvPocketXY[SMALLPOCK5POS].sX = INTERFACE_START_X + 432;	gSMInvPocketXY[SMALLPOCK5POS].sY = INV_INTERFACE_START_Y + 5;	// SMALLPOCK5
-	gSMInvPocketXY[SMALLPOCK6POS].sX = INTERFACE_START_X + 432;	gSMInvPocketXY[SMALLPOCK6POS].sY = INV_INTERFACE_START_Y + 29;	// SMALLPOCK6
-	gSMInvPocketXY[SMALLPOCK7POS].sX = INTERFACE_START_X + 432;	gSMInvPocketXY[SMALLPOCK7POS].sY = INV_INTERFACE_START_Y + 53;	// SMALLPOCK7
-	gSMInvPocketXY[SMALLPOCK8POS].sX = INTERFACE_START_X + 432;	gSMInvPocketXY[SMALLPOCK8POS].sY = INV_INTERFACE_START_Y + 77;	// SMALLPOCK8
-	
-	SM_ITEMDESC_START_X		= ( 214 + INTERFACE_START_X );
-	SM_ITEMDESC_START_Y		= ( 1 +	INV_INTERFACE_START_Y );
-	SM_ITEMDESC_HEIGHT		= 128;
-	SM_ITEMDESC_WIDTH		= 358;
-
-	SM_SELMERC_AP_X			= ( 70 + INTERFACE_START_X );
-	SM_SELMERC_AP_Y			= ( 53 + INV_INTERFACE_START_Y );
-	SM_SELMERC_AP_HEIGHT	= 12;
-	SM_SELMERC_AP_WIDTH		= 11;
-
-	SM_SELMERC_HEALTH_X		= ( 69 + INTERFACE_START_X );
-	SM_SELMERC_HEALTH_Y		= ( 47 + INV_INTERFACE_START_Y );
-	SM_SELMERC_HEALTH_WIDTH = 3;
-	SM_SELMERC_HEALTH_HEIGHT = 42;
-
-	SM_SELMERC_BREATH_X		= ( 75 + INTERFACE_START_X );
-	SM_SELMERC_BREATH_Y		= ( 47 + INV_INTERFACE_START_Y );
-	SM_SELMERC_BREATH_WIDTH = 3;
-	SM_SELMERC_BREATH_HEIGHT = 42;
-
-	SM_SELMERC_MORALE_X		= ( 81 + INTERFACE_START_X );
-	SM_SELMERC_MORALE_Y		= ( 47 + INV_INTERFACE_START_Y );
-	SM_SELMERC_MORALE_WIDTH = 3;
-	SM_SELMERC_MORALE_HEIGHT = 42;
-
-	SM_SELMERC_BARS_TIP_X	= (	SM_SELMERC_HEALTH_X - SM_SELMERC_HEALTH_WIDTH );
-	SM_SELMERC_BARS_TIP_Y	= ( SM_SELMERC_HEALTH_Y - SM_SELMERC_HEALTH_HEIGHT );
-	SM_SELMERC_BARS_TIP_WIDTH = ((SM_SELMERC_BREATH_WIDTH + 4) *3);
-	SM_SELMERC_BARS_TIP_HEIGHT= ( SM_SELMERC_HEALTH_HEIGHT );
-
-	SM_SELMERCNAME_X		= ( 7 + INTERFACE_START_X );
-	SM_SELMERCNAME_Y		= ( 55 + INV_INTERFACE_START_Y );
-	SM_SELMERCNAME_WIDTH	= 53;
-	SM_SELMERCNAME_HEIGHT	= 9;
-
-	SM_SELMERC_FACE_X		= ( 13 + INTERFACE_START_X );
-	SM_SELMERC_FACE_Y		= ( 6 + INV_INTERFACE_START_Y );
-	SM_SELMERC_FACE_HEIGHT	= 42;
-	SM_SELMERC_FACE_WIDTH	= 48;
-
-	SM_SELMERC_PLATE_X		= ( 4 + INTERFACE_START_X );
-	SM_SELMERC_PLATE_Y		= ( 2 + INV_INTERFACE_START_Y );
-	SM_SELMERC_PLATE_HEIGHT = 65;
-	SM_SELMERC_PLATE_WIDTH	= 83;
-
-	SM_BODYINV_X			= ( 244 + INTERFACE_START_X );
-	SM_BODYINV_Y			= ( 6 + INV_INTERFACE_START_Y );
-
-	// Cammo
-	gSMCamoXY.sX = SM_BODYINV_X; gSMCamoXY.sY = SM_BODYINV_Y;
-
-	SM_TALKB_X				= ( 155 + INTERFACE_START_X );
-	SM_TALKB_Y				= ( 108 + INV_INTERFACE_START_Y );
-	SM_MUTEB_X				= ( 91 + INTERFACE_START_X );
-	SM_MUTEB_Y				= ( 108 + INV_INTERFACE_START_Y );
-	SM_STANCEUPB_X			= ( 187 + INTERFACE_START_X );
-	SM_STANCEUPB_Y			= ( 40 + INV_INTERFACE_START_Y );
-	SM_UPDOWNB_X			= ( 91 + INTERFACE_START_X );
-	SM_UPDOWNB_Y			= ( 73 + INV_INTERFACE_START_Y );
-	SM_CLIMBB_X				= ( 187 + INTERFACE_START_X );
-	SM_CLIMBB_Y				= ( 8 + INV_INTERFACE_START_Y );
-	SM_STANCEDOWNB_X		= ( 187 + INTERFACE_START_X );
-	SM_STANCEDOWNB_Y		= ( 108 + INV_INTERFACE_START_Y );
-	SM_HANDCURSORB_X		= ( 123 + INTERFACE_START_X );
-	SM_HANDCURSORB_Y		= ( 73 + INV_INTERFACE_START_Y );
-	SM_PREVMERCB_X			= ( 9 + INTERFACE_START_X );
-	SM_PREVMERCB_Y			= ( 70 + INV_INTERFACE_START_Y );
-	SM_NEXTMERCB_X			= ( 51 + INTERFACE_START_X );
-	SM_NEXTMERCB_Y			= ( 70 + INV_INTERFACE_START_Y );
-	SM_OPTIONSB_X			= ( 9 + INTERFACE_START_X );
-	SM_OPTIONSB_Y			= ( 105 + INV_INTERFACE_START_Y );
-	SM_BURSTMODEB_X			= ( 155 + INTERFACE_START_X );
-	SM_BURSTMODEB_Y			= ( 73 + INV_INTERFACE_START_Y );
-	SM_LOOKB_X				= ( 123 + INTERFACE_START_X );
-	SM_LOOKB_Y				= ( 108 + INV_INTERFACE_START_Y );
-	SM_STEALTHMODE_X		= ( 187 + INTERFACE_START_X );
-	SM_STEALTHMODE_Y		= ( 73 + INV_INTERFACE_START_Y );
-
-	SM_DONE_X				=	xResOffset + (xResSize - 97);
-	SM_MAPSCREEN_X			=	xResOffset + (xResSize - 51);
-
-	//! sevenfm: nowhere to display in old inventory
-	SM_SKILLMENU_X = 0;
-	SM_SKILLMENU_Y = 0;
-	SM_SECTORMENU_X = 0;
-	SM_SECTORMENU_Y = 0;
-
-//dnl	INTERFACE_CLOCK_X		=	xResOffset + (xResSize - 86);
-//dnl	INTERFACE_CLOCK_Y		= ( 119	+ INV_INTERFACE_START_Y );
-	INTERFACE_CLOCK_X		= xResOffset + (xResSize - 86);
-	INTERFACE_CLOCK_Y		= SCREEN_HEIGHT - 24;
-	LOCATION_NAME_X			=	xResOffset + (xResSize - 92);
-	LOCATION_NAME_Y			= ( 65	+ INTERFACE_START_Y	);
-	
-	SM_DONE_Y				= ( 4 + INV_INTERFACE_START_Y );
-	SM_MAPSCREEN_Y			= ( 4 + INV_INTERFACE_START_Y );
-
-	SM_POSITIONB_X			= ( 106 + INTERFACE_START_X );
-	SM_POSITIONB_Y			= ( 34 + INV_INTERFACE_START_Y );
-	SM_POSITIONB_WIDTH		= 19;
-	SM_POSITIONB_HEIGHT		= 24;
-
-	SM_PERCENT_WIDTH		= 20;
-	SM_PERCENT_HEIGHT		= 10;
-	SM_ARMOR_X				= ( 347 + INTERFACE_START_X );
-	SM_ARMOR_Y				= ( 79 + INV_INTERFACE_START_Y );
-	SM_ARMOR_LABEL_X		= ( 363 + INTERFACE_START_X );
-	SM_ARMOR_LABEL_Y		= ( 69 + INV_INTERFACE_START_Y );
-	SM_ARMOR_PERCENT_X		= ( 368 + INTERFACE_START_X );
-	SM_ARMOR_PERCENT_Y		= ( 79 + INV_INTERFACE_START_Y );
-
-	SM_WEIGHT_LABEL_X		= ( 430 + INTERFACE_START_X );
-	SM_WEIGHT_LABEL_Y		= ( 107 + INV_INTERFACE_START_Y );
-	SM_WEIGHT_PERCENT_X		= ( 449 + INTERFACE_START_X );
-	SM_WEIGHT_PERCENT_Y		= ( 107 + INV_INTERFACE_START_Y );
-	SM_WEIGHT_X				= ( 428 + INTERFACE_START_X );
-	SM_WEIGHT_Y				= ( 106 + INV_INTERFACE_START_Y );
-
-	SM_CAMMO_LABEL_X		= ( 430 + INTERFACE_START_X );
-	SM_CAMMO_LABEL_Y		= ( 122 + INV_INTERFACE_START_Y );
-	SM_CAMMO_PERCENT_X		= ( 449 + INTERFACE_START_X );
-	SM_CAMMO_PERCENT_Y		= ( 121 + INV_INTERFACE_START_Y );
-	SM_CAMMO_X				= ( 428 + INTERFACE_START_X );
-	SM_CAMMO_Y				= ( 121 + INV_INTERFACE_START_Y );
-
-	SM_STATS_WIDTH			= 16;
-	SM_STATS_HEIGHT			= 8 ;
-	SM_AGI_X				= ( 115 + INTERFACE_START_X );
-	SM_AGI_Y				= ( 7 + INV_INTERFACE_START_Y );
-	SM_DEX_X				= ( 115 + INTERFACE_START_X );
-	SM_DEX_Y				= ( 17 + INV_INTERFACE_START_Y );
-	SM_STR_X				= ( 115 + INTERFACE_START_X );
-	SM_STR_Y				= ( 27 + INV_INTERFACE_START_Y );
-	SM_CHAR_X				= ( 115 + INTERFACE_START_X );
-	SM_CHAR_Y				= ( 37 + INV_INTERFACE_START_Y );
-	SM_WIS_X				= ( 115 + INTERFACE_START_X );
-	SM_WIS_Y				= ( 47 + INV_INTERFACE_START_Y );
-	SM_EXPLVL_X				= ( 163 + INTERFACE_START_X );
-	SM_EXPLVL_Y				= ( 7 + INV_INTERFACE_START_Y );
-	SM_MRKM_X				= ( 163 + INTERFACE_START_X );
-	SM_MRKM_Y				= ( 17 + INV_INTERFACE_START_Y );
-	SM_MECH_X				= ( 163 + INTERFACE_START_X );
-	SM_MECH_Y				= ( 27 + INV_INTERFACE_START_Y );
-	SM_EXPL_X				= ( 163 + INTERFACE_START_X );
-	SM_EXPL_Y				= ( 37 + INV_INTERFACE_START_Y );
-	SM_MED_X				= ( 163 + INTERFACE_START_X );
-	SM_MED_Y				= ( 47 + INV_INTERFACE_START_Y );
-
-	MONEY_X					= ( 460 + INTERFACE_START_X );
-	MONEY_Y					= ( 105 + INV_INTERFACE_START_Y );
-	MONEY_WIDTH				= 30;
-	MONEY_HEIGHT			= 22;
-
-	// ow ye font color they can also be customizable :P
-	STATS_TITLE_FONT_COLOR	= 6;
-	STATS_TEXT_FONT_COLOR	= 5;
-
-	// Keyring	496/106 on Inventory_Bottom_Panel.sti
-	KEYRING_X			= xResOffset + 496;
-	KEYRING_Y			= (106 + INV_INTERFACE_START_Y);
-
-	// so we got everything "dynamic" now we just return TRUE
-	return ( TRUE );
-}
 BOOLEAN InitializeSMPanelCoordsNew()
 {
 	// int i; // unused (jonathanl)
@@ -2274,10 +2046,7 @@ BOOLEAN InitializeSMPanel(	)
 	}	
 
 	// CHRISL: Setup default coords
-	if((UsingNewInventorySystem() == true))
-		InitInventoryNew();
-	else
-		InitInventoryOld();
+	InitInventoryNew();
 	
 	InitInvSlotInterface( gSMInvPocketXY, &gSMCamoXY, SMInvMoveCallback, SMInvClickCallback, SMInvMoveCammoCallback, SMInvClickCamoCallback, FALSE );
 
@@ -2378,22 +2147,19 @@ BOOLEAN CreateSMPanelButtons( )
 	SetBtnHelpEndCallback( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ], HelpTextDoneCallback );
 
 	// sevenfm: no place for additional buttons when using old system
-	if(UsingNewInventorySystem())
-	{
-		// sevenfm: skill menu
-		iSMPanelButtons[SM_SKILL_MENU_BUTTON] = QuickCreateButton(iSMPanelImages[SKILL_MENU_IMAGES], SM_SKILLMENU_X, SM_SKILLMENU_Y,
-			BUTTON_TOGGLE, MSYS_PRIORITY_HIGH - 1,
-			DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)BtnSkillMenuCallback);
-		SetButtonFastHelpText(iSMPanelButtons[SM_SKILL_MENU_BUTTON], TacticalStr[SKILLMENU_POPUPTEXT]);
-		SetBtnHelpEndCallback(iSMPanelButtons[SM_SKILL_MENU_BUTTON], HelpTextDoneCallback);
+	// sevenfm: skill menu
+	iSMPanelButtons[SM_SKILL_MENU_BUTTON] = QuickCreateButton(iSMPanelImages[SKILL_MENU_IMAGES], SM_SKILLMENU_X, SM_SKILLMENU_Y,
+		BUTTON_TOGGLE, MSYS_PRIORITY_HIGH - 1,
+		DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)BtnSkillMenuCallback);
+	SetButtonFastHelpText(iSMPanelButtons[SM_SKILL_MENU_BUTTON], TacticalStr[SKILLMENU_POPUPTEXT]);
+	SetBtnHelpEndCallback(iSMPanelButtons[SM_SKILL_MENU_BUTTON], HelpTextDoneCallback);
 
-		// sevenfm: sector menu
-		iSMPanelButtons[SM_SECTOR_MENU_BUTTON] = QuickCreateButton(iSMPanelImages[SECTOR_MENU_IMAGES], SM_SECTORMENU_X, SM_SECTORMENU_Y,
-			BUTTON_TOGGLE, MSYS_PRIORITY_HIGH - 1,
-			DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)BtnSectorMenuCallback);
-		SetButtonFastHelpText(iSMPanelButtons[SM_SECTOR_MENU_BUTTON], TacticalStr[SECTORMENU_POPUPTEXT]);
-		SetBtnHelpEndCallback(iSMPanelButtons[SM_SECTOR_MENU_BUTTON], HelpTextDoneCallback);
-	}	
+	// sevenfm: sector menu
+	iSMPanelButtons[SM_SECTOR_MENU_BUTTON] = QuickCreateButton(iSMPanelImages[SECTOR_MENU_IMAGES], SM_SECTORMENU_X, SM_SECTORMENU_Y,
+		BUTTON_TOGGLE, MSYS_PRIORITY_HIGH - 1,
+		DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)BtnSectorMenuCallback);
+	SetButtonFastHelpText(iSMPanelButtons[SM_SECTOR_MENU_BUTTON], TacticalStr[SECTORMENU_POPUPTEXT]);
+	SetBtnHelpEndCallback(iSMPanelButtons[SM_SECTOR_MENU_BUTTON], HelpTextDoneCallback);
 
 	iSMPanelButtons[ SM_DONE_BUTTON ] = CreateIconAndTextButton( iSMPanelImages[ DONE_IMAGES ], L"", FONT12ARIAL,
 													FONT_MCOLOR_WHITE, DEFAULT_SHADOW ,
@@ -2727,7 +2493,7 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 		if ( InItemDescriptionBox( ) )
 		{
 			// CHRISL: Changed 3rd parameter so we can display graphic based on inventory system used
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiSMPanel, UsingNewInventorySystem(), INTERFACE_START_X, INV_INTERFACE_START_Y, VO_BLT_SRCTRANSPARENCY, NULL );
+			BltVideoObjectFromIndex( guiSAVEBUFFER, guiSMPanel, 1, INTERFACE_START_X, INV_INTERFACE_START_Y, VO_BLT_SRCTRANSPARENCY, NULL );
 			RenderSoldierFace( gpSMCurrentMerc, SM_SELMERC_FACE_X, SM_SELMERC_FACE_Y, TRUE );
 
 
@@ -2759,7 +2525,7 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 		else
 		{
 			// CHRISL: Changed 3rd parameter so we can display graphic based on inventory system used
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiSMPanel, UsingNewInventorySystem(), INTERFACE_START_X, INV_INTERFACE_START_Y, VO_BLT_SRCTRANSPARENCY, NULL );
+			BltVideoObjectFromIndex( guiSAVEBUFFER, guiSMPanel, 1, INTERFACE_START_X, INV_INTERFACE_START_Y, VO_BLT_SRCTRANSPARENCY, NULL );
 
 			RenderInvBodyPanel( gpSMCurrentMerc, SM_BODYINV_X, SM_BODYINV_Y );
 
@@ -3504,15 +3270,7 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 	{*/
 		// Render clock
 		// CHRISL: If we're in NIV mode, don't render the clock on the SM panel
-		if(UsingNewInventorySystem() == false)
-		{
-			RenderClock( INTERFACE_CLOCK_X, INTERFACE_CLOCK_Y );
-			CreateMouseRegionForPauseOfClock( INTERFACE_CLOCK_X, INTERFACE_CLOCK_Y );
-		}
-		else
-		{
-			RemoveMouseRegionForPauseOfClock();
-		}
+		RemoveMouseRegionForPauseOfClock();
 
 		// CHRISL: Change function call to include X,Y coordinates.
 		RenderTownIDString( LOCATION_NAME_X, LOCATION_NAME_Y );
@@ -3540,8 +3298,8 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 		SGPRect ClipRect;
 
 		// CHRISL: Change hatching area based on inventory system
-		ClipRect.iLeft = ((UsingNewInventorySystem() == true)) ? 0 : 87;
-		ClipRect.iRight = ((UsingNewInventorySystem() == true)) ? SCREEN_WIDTH : 536;
+		ClipRect.iLeft = 0;
+		ClipRect.iRight = SCREEN_WIDTH;
 		//ClipRect.iLeft	 = 87;
 		//ClipRect.iRight  = 536;
 		ClipRect.iTop		= INV_INTERFACE_START_Y;
@@ -4044,37 +3802,14 @@ INT16 uiNIVSlotType[NUM_INV_SLOTS] = {
 						6, 6, 6, 6  //51-54
 					};
 
-UINT16 uiOIVSlotType[NUM_INV_SLOTS] = {
-						2, 2, 2, //0-2
-						9, 9, //3-4
-						1, 1, //5-6
-						0, 0, 0, 0, 0, 0, 0, //7-13
-						10, 10, 10, 10,	//14-17
-						0, 0, 0, 0, 0, 0, 0, //18-24
-						11, 11, 11, 11, 11, 11, 11, 11, //25-32
-						0, 0, 0, 0, 0, 0, 0, 0,	//33-40
-						0, 0, 0, 0, 0, 0, 0, 0,	//41-48
-						0, 0, 0, 0, 0, 0	//49-54
-};
-
 UINT16 GetInvMovementCost(OBJECTTYPE* pObj, INT16 old_pos, INT16 new_pos)
 {
 	if (!(gTacticalStatus.uiFlags & INCOMBAT) || //Not in combat
 		(old_pos == -1 || new_pos == -1)||	//Either position is invalid
 		(old_pos == new_pos))				//Old position same as new position
 		return 0;
-	INT16 src_type;
-	INT16 dst_type;
-	if (UsingNewInventorySystem() == TRUE) 
-	{
-		src_type = uiNIVSlotType[old_pos];
-		dst_type = uiNIVSlotType[new_pos];
-	}
-	else
-	{
-		src_type = uiOIVSlotType[old_pos];
-		dst_type = uiOIVSlotType[new_pos];
-	}
+	INT16 src_type = uiNIVSlotType[old_pos];
+	INT16 dst_type = uiNIVSlotType[new_pos];
 	if (src_type == dst_type)	//Moving to same lbe type
 		return 0;
 
@@ -4185,15 +3920,12 @@ void SMInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 	//}
 	//else if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP && fLeftDown )
 	// CHRISL: Are we in combat, wearing a backpack with the zipper closed?  Don't allow access to backpack items
-	if ((UsingNewInventorySystem() == true))
+	if (icLBE[uiHandPos] == BPACKPOCKPOS && 
+		(!(gpSMCurrentMerc->flags.ZipperFlag) || (gpSMCurrentMerc->flags.ZipperFlag && gAnimControl[gpSMCurrentMerc->usAnimState].ubEndHeight == ANIM_STAND)) && 
+		(gTacticalStatus.uiFlags & INCOMBAT) && 
+		(iReason & MSYS_CALLBACK_REASON_LBUTTON_DWN))
 	{
-		if (icLBE[uiHandPos] == BPACKPOCKPOS && 
-			(!(gpSMCurrentMerc->flags.ZipperFlag) || (gpSMCurrentMerc->flags.ZipperFlag && gAnimControl[gpSMCurrentMerc->usAnimState].ubEndHeight == ANIM_STAND)) && 
-			(gTacticalStatus.uiFlags & INCOMBAT) && 
-			(iReason & MSYS_CALLBACK_REASON_LBUTTON_DWN))
-		{
-			iReason = MSYS_CALLBACK_REASON_NONE;
-		}
+		iReason = MSYS_CALLBACK_REASON_NONE;
 	}
 
 	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_DWN )
@@ -4232,26 +3964,23 @@ void SMInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 				return;
 			}
 			
-			if((UsingNewInventorySystem() == true))
+			/*if we pick up a backpack without reactivating the drop pack button, and we have a dropkey, reactivate the button*/
+			if(uiHandPos == BPACKPOCKPOS)
 			{
-				/*if we pick up a backpack without reactivating the drop pack button, and we have a dropkey, reactivate the button*/
-				if(uiHandPos == BPACKPOCKPOS)
+				// Deal with the zipper before we do anything
+				if(gpSMCurrentMerc->flags.ZipperFlag)
+					if(!ChangeZipperStatus(gpSMCurrentMerc, FALSE))
+						return;
+				// Do we still have a linked backpack?  If so, reset droppackflag
+				for(unsigned int wi = 0; wi < guiNumWorldItems; wi++)
 				{
-					// Deal with the zipper before we do anything
-					if(gpSMCurrentMerc->flags.ZipperFlag)
-						if(!ChangeZipperStatus(gpSMCurrentMerc, FALSE))
-							return;
-					// Do we still have a linked backpack?  If so, reset droppackflag
-					for(unsigned int wi = 0; wi < guiNumWorldItems; wi++)
+					if(gWorldItems[wi].soldierID == gpSMCurrentMerc->ubID && gWorldItems[wi].object.exists() == true)
 					{
-						if(gWorldItems[wi].soldierID == gpSMCurrentMerc->ubID && gWorldItems[wi].object.exists() == true)
-						{
-							gpSMCurrentMerc->flags.DropPackFlag = TRUE;
-							break;
-						}
+						gpSMCurrentMerc->flags.DropPackFlag = TRUE;
+						break;
 					}
-					RenderBackpackButtons(ACTIVATE_BUTTON);	/* CHRISL: Needed for new inventory backpack buttons */
 				}
+				RenderBackpackButtons(ACTIVATE_BUTTON);	/* CHRISL: Needed for new inventory backpack buttons */
 			}
 
 			// Turn off new item glow!
@@ -4471,19 +4200,16 @@ void SMInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 				LBENODE.  Then we need to know if the LBE Item in the cursor is an LBENODE
 				or just a normal OBJECTTYPE.  If it's an LBENODE, we need to move it's items into
 				the appropriate pockets for the soldier and then delete the LBENODE.*/
-				if((UsingNewInventorySystem() == true))
+				//If we put a new pack in the backpack pocket, turn off the droppack button
+				if(uiHandPos == BPACKPOCKPOS && CanItemFitInPosition(gpSMCurrentMerc, gpItemPointer, uiHandPos, FALSE))
 				{
-					//If we put a new pack in the backpack pocket, turn off the droppack button
-					if(uiHandPos == BPACKPOCKPOS && CanItemFitInPosition(gpSMCurrentMerc, gpItemPointer, uiHandPos, FALSE))
-					{
-						// First, deal with the zipper
-						if(gpSMCurrentMerc->flags.ZipperFlag)
-							if(!ChangeZipperStatus(gpSMCurrentMerc, FALSE))
-								return;
-						if(gpSMCurrentMerc->flags.DropPackFlag)
-							gpSMCurrentMerc->flags.DropPackFlag = FALSE;
-						RenderBackpackButtons(ACTIVATE_BUTTON);	/* CHRISL: Needed for new inventory backpack buttons */
-					}
+					// First, deal with the zipper
+					if(gpSMCurrentMerc->flags.ZipperFlag)
+						if(!ChangeZipperStatus(gpSMCurrentMerc, FALSE))
+							return;
+					if(gpSMCurrentMerc->flags.DropPackFlag)
+						gpSMCurrentMerc->flags.DropPackFlag = FALSE;
+					RenderBackpackButtons(ACTIVATE_BUTTON);	/* CHRISL: Needed for new inventory backpack buttons */
 				}
 
 				// remember the item type currently in the item pointer
@@ -4608,11 +4334,7 @@ void SMInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 
 				//InitItemStackPopup( gpSMCurrentMerc, (UINT8)uiHandPos, SM_ITEMDESC_START_X, SM_ITEMDESC_START_Y, SM_ITEMDESC_WIDTH, SM_ITEMDESC_HEIGHT );
 				//CHRISL: In OIV mode, we don't want to offset the keyring popup.
-				UINT8 inv_interface_start_x;
-				if(UsingNewInventorySystem() == false)
-					inv_interface_start_x = 213;
-				else
-					inv_interface_start_x = 248;
+				UINT8 inv_interface_start_x = 248;
 				InitItemStackPopup( gpSMCurrentMerc, (UINT8)uiHandPos, inv_interface_start_x + xResOffset, INV_INTERFACE_START_Y, invWidth, ( SCREEN_HEIGHT - INV_INTERFACE_START_Y ) );
 
 			}
@@ -7929,7 +7651,7 @@ void TMClickSecondHandInvCallback( MOUSE_REGION * pRegion, INT32 iReason )
 		{
 			ExitVehicle( MercPtrs[ ubSoldierID ] );
 		}
-		else if (UsingNewInventorySystem() && !AM_A_ROBOT(MercPtrs[ubSoldierID]))
+		else if (!AM_A_ROBOT(MercPtrs[ubSoldierID]))
 		{
 			MercPtrs[ubSoldierID]->SwitchWeapons();
 		}
@@ -8403,10 +8125,7 @@ void BeginKeyPanelFromKeyShortcut( )
 		return;
 
 	//CHRISL: In OIV mode, we don't want to offset the keyring popup.
-	if(UsingNewInventorySystem() == false)
-		InitKeyRingPopup( pSoldier, 0, sStartYPosition, sWidth, sHeight );
-	else
-		InitKeyRingPopup( pSoldier, 35, sStartYPosition, sWidth, sHeight );
+	InitKeyRingPopup( pSoldier, 35, sStartYPosition, sWidth, sHeight );
 }
 
 
@@ -8470,10 +8189,7 @@ void KeyRingItemPanelButtonCallback( MOUSE_REGION * pRegion, INT32 iReason )
 		}
 
 		//CHRISL: In OIV mode, we don't want to offset the keyring popup.
-		if(UsingNewInventorySystem() == false)
-			InitKeyRingPopup( pSoldier, 0, sStartYPosition, sWidth, sHeight );
-		else
-			InitKeyRingPopup( pSoldier, 35, sStartYPosition, sWidth, sHeight );
+		InitKeyRingPopup( pSoldier, 35, sStartYPosition, sWidth, sHeight );
 	}
 }
 
@@ -8796,11 +8512,8 @@ void DisableSMPpanelButtonsWhenInShopKeeperInterface( BOOLEAN fDontDrawButtons )
 
 		ButtonList[ giSMStealthButton ]->uiFlags &= ~BUTTON_DIRTY;
 		// CHRISL: Backpack buttons for new inventory system
-		if((UsingNewInventorySystem() == true))
-		{
-			ButtonList[ giSMZipperButton ]->uiFlags &= ~BUTTON_DIRTY;
-			ButtonList[ giSMDropPackButton ]->uiFlags &= ~BUTTON_DIRTY;
-		}
+		ButtonList[ giSMZipperButton ]->uiFlags &= ~BUTTON_DIRTY;
+		ButtonList[ giSMDropPackButton ]->uiFlags &= ~BUTTON_DIRTY;
 
 
 		//Make sure the options button is disabled
@@ -8822,11 +8535,8 @@ void DisableSMPpanelButtonsWhenInShopKeeperInterface( BOOLEAN fDontDrawButtons )
 
 		ButtonList[ giSMStealthButton ]->uiFlags |= BUTTON_FORCE_UNDIRTY;
 		// CHRISL: Backpack buttons for new inventory system
-		if((UsingNewInventorySystem() == true))
-		{
-			ButtonList[ giSMZipperButton ]->uiFlags |= BUTTON_FORCE_UNDIRTY;
-			ButtonList[ giSMDropPackButton ]->uiFlags |= BUTTON_FORCE_UNDIRTY;
-		}
+		ButtonList[ giSMZipperButton ]->uiFlags |= BUTTON_FORCE_UNDIRTY;
+		ButtonList[ giSMDropPackButton ]->uiFlags |= BUTTON_FORCE_UNDIRTY;
 	}
 }
 
@@ -10848,9 +10558,6 @@ void DrawTacticalPanel(SOLDIERTYPE* pSoldier)
 	{
 		return;
 	}
-
-	if( !UsingNewInventorySystem() )
-		return;
 
 	// sets sTotalWidth, sWideX, sWideWidth, sWideY, sWideHeight, sWindowX, sWindowY, sWindowWidth, sWindowHeight
 	PrepareTacticalPanelData( TRUE, FALSE, 8, 6 );

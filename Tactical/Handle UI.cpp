@@ -2191,20 +2191,17 @@ UINT32 UIHandleCMoveMerc( UI_EVENT *pUIEvent )
 				}
 
 				// CHRISL: This block should only run if we're running in the new inventory system
-				if((UsingNewInventorySystem() == true))
+				// CHRISL: If we're in combat and zipper is active, don't allow movement
+				if((gTacticalStatus.uiFlags & INCOMBAT) && pSoldier->flags.ZipperFlag)
 				{
-					// CHRISL: If we're in combat and zipper is active, don't allow movement
-					if((gTacticalStatus.uiFlags & INCOMBAT) && pSoldier->flags.ZipperFlag)
-					{
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, NewInvMessage[NIV_ZIPPER_NO_MOVE] );
-						return( GAME_SCREEN );
-					}
-					// CHRISL: If we're not in combat but the zipper is active and we're moving, deactivate the zipper
-					if(!(gTacticalStatus.uiFlags & INCOMBAT) && pSoldier->flags.ZipperFlag)
-					{
-						pSoldier->flags.ZipperFlag=FALSE;
-						RenderBackpackButtons(ACTIVATE_BUTTON);
-					}
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, NewInvMessage[NIV_ZIPPER_NO_MOVE] );
+					return( GAME_SCREEN );
+				}
+				// CHRISL: If we're not in combat but the zipper is active and we're moving, deactivate the zipper
+				if(!(gTacticalStatus.uiFlags & INCOMBAT) && pSoldier->flags.ZipperFlag)
+				{
+					pSoldier->flags.ZipperFlag=FALSE;
+					RenderBackpackButtons(ACTIVATE_BUTTON);
 				}
 				// FOR REALTIME - DO MOVEMENT BASED ON STANCE!
 				if ( ( gTacticalStatus.uiFlags & REALTIME ) || !( gTacticalStatus.uiFlags & INCOMBAT ) )

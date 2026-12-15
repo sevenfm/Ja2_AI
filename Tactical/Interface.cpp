@@ -469,16 +469,8 @@ BOOLEAN InitializeTacticalInterface(	)
 	//UINT32 iCounter2;
 	
 	// CHRISL: Setup default interface coords based on inventory system in use
-	if((UsingNewInventorySystem() == true))
-	{
-		InitNewInventorySystem();
-		InitializeSMPanelCoordsNew();
-	}
-	else
-	{
-		InitOldInventorySystem();
-		InitializeSMPanelCoordsOld();
-	}
+	InitNewInventorySystem();
+	InitializeSMPanelCoordsNew();
 
 //*ddd{ 
 	if( gGameExternalOptions.fSmallSizeProgressbar )

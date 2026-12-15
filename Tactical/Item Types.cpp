@@ -11,13 +11,6 @@
 #include "overhead.h"		// added by BOB for missing LBE info messages
 #include "Map Screen Interface.h" // added by BOB for missing LBE info messages
 
-int		BODYPOSFINAL		= GUNSLINGPOCKPOS;//RESET in initInventory
-int		BIGPOCKFINAL		= MEDPOCK1POS;//RESET in initInventory
-int		MEDPOCKSTART		= MEDPOCK1POS;//RESET in initInventory
-int		MEDPOCKFINAL		= SMALLPOCK1POS;//RESET in initInventory
-int		SMALLPOCKFINAL		= NUM_INV_SLOTS;//RESET in initInventory
-
-
 OBJECTTYPE gTempObject;
 OBJECTTYPE gStackTempObject;
 std::list<LBENODE>	LBEArray;

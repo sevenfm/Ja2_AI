@@ -560,18 +560,9 @@ fFirstTimeInMapScreen = TRUE;
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"InitNewGame: set initial inventory coords");
 	if( gubScreenCount == 0 )
 	{
-		if((UsingNewInventorySystem() == true))
-		{
-			InitNewInventorySystem();
-			InitializeSMPanelCoordsNew();
-			InitializeInvPanelCoordsNew();
-		}
-		else
-		{
-			InitOldInventorySystem();
-			InitializeSMPanelCoordsOld();
-			InitializeInvPanelCoordsOld();
-		}
+		InitNewInventorySystem();
+		InitializeSMPanelCoordsNew();
+		InitializeInvPanelCoordsNew();
 	}
 
 	if(gGameExternalOptions.fEnableInventoryPoolQ)//dnl ch51 081009

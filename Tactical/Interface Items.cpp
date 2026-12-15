@@ -1123,45 +1123,8 @@ void ResetInvData()
 	}
 }
 
-void InitInventoryOld()
-{
-	BODYPOSFINAL		= GUNSLINGPOCKPOS;//RESET in initInventory
-	BIGPOCKFINAL		= BIGPOCK5POS;//RESET in initInventory
-	MEDPOCKSTART		= SMALLPOCK1POS;//RESET in initInventory
-	MEDPOCKFINAL		= SMALLPOCK1POS;//RESET in initInventory
-	SMALLPOCKFINAL		= SMALLPOCK9POS;//RESET in initInventory
-
-	ResetInvData();
-
-
-	InitInvData(gSMInvData[HELMETPOS],		FALSE,	INV_BAR_DX,	INV_BAR_DY,	HEAD_INV_SLOT_WIDTH,	HEAD_INV_SLOT_HEIGHT,	0, 0);	// HELMETPOS
-	InitInvData(gSMInvData[VESTPOS],		FALSE,	INV_BAR_DX,	INV_BAR_DY,	VEST_INV_SLOT_WIDTH,	VEST_INV_SLOT_HEIGHT,	0, 0);	// VESTPOS
-	InitInvData(gSMInvData[LEGPOS],			FALSE,	INV_BAR_DX,	INV_BAR_DY,	LEGS_INV_SLOT_WIDTH,	LEGS_INV_SLOT_HEIGHT,	0, 0);	// LEGPOS
-	InitInvData(gSMInvData[HEAD1POS],		FALSE,	INV_BAR_DX,	INV_BAR_DY,	SM_INV_SLOT_WIDTH,		SM_INV_SLOT_HEIGHT,		0, 0);	// HEAD1POS
-	InitInvData(gSMInvData[HEAD2POS],		FALSE,	INV_BAR_DX,	INV_BAR_DY,	SM_INV_SLOT_WIDTH,		SM_INV_SLOT_HEIGHT,		0, 0);	// HEAD2POS
-	InitInvData(gSMInvData[HANDPOS],		TRUE,	INV_BAR_DX,	INV_BAR_DY,	BIG_INV_SLOT_WIDTH,		BIG_INV_SLOT_HEIGHT,	0, 0);	// HANDPOS
-	InitInvData(gSMInvData[SECONDHANDPOS],	TRUE,	INV_BAR_DX,	INV_BAR_DY,	BIG_INV_SLOT_WIDTH,		BIG_INV_SLOT_HEIGHT,	0, 0);	// SECONDHANDPOS
-	InitInvData(gSMInvData[BIGPOCK1POS],	TRUE,	INV_BAR_DX,	INV_BAR_DY,	BIG_INV_SLOT_WIDTH,		BIG_INV_SLOT_HEIGHT,	0, 0);	// BIGPOCK1
-	InitInvData(gSMInvData[BIGPOCK2POS],	TRUE,	INV_BAR_DX,	INV_BAR_DY,	BIG_INV_SLOT_WIDTH,		BIG_INV_SLOT_HEIGHT,	0, 0);	// BIGPOCK2
-	InitInvData(gSMInvData[BIGPOCK3POS],	TRUE,	INV_BAR_DX,	INV_BAR_DY,	BIG_INV_SLOT_WIDTH,		BIG_INV_SLOT_HEIGHT,	0, 0);	// BIGPOCK3
-	InitInvData(gSMInvData[BIGPOCK4POS],	TRUE,	INV_BAR_DX,	INV_BAR_DY,	BIG_INV_SLOT_WIDTH,		BIG_INV_SLOT_HEIGHT,	0, 0);	// BIGPOCK4
-	InitInvData(gSMInvData[SMALLPOCK1POS],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	SM_INV_SLOT_WIDTH,		SM_INV_SLOT_HEIGHT,		0, 0);	// SMALLPOCK1
-	InitInvData(gSMInvData[SMALLPOCK2POS],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	SM_INV_SLOT_WIDTH,		SM_INV_SLOT_HEIGHT,		0, 0);	// SMALLPOCK2
-	InitInvData(gSMInvData[SMALLPOCK3POS],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	SM_INV_SLOT_WIDTH,		SM_INV_SLOT_HEIGHT,		0, 0);	// SMALLPOCK3
-	InitInvData(gSMInvData[SMALLPOCK4POS],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	SM_INV_SLOT_WIDTH,		SM_INV_SLOT_HEIGHT,		0, 0);	// SMALLPOCK4
-	InitInvData(gSMInvData[SMALLPOCK5POS],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	SM_INV_SLOT_WIDTH,		SM_INV_SLOT_HEIGHT,		0, 0);	// SMALLPOCK5
-	InitInvData(gSMInvData[SMALLPOCK6POS],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	SM_INV_SLOT_WIDTH,		SM_INV_SLOT_HEIGHT,		0, 0);	// SMALLPOCK6
-	InitInvData(gSMInvData[SMALLPOCK7POS],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	SM_INV_SLOT_WIDTH,		SM_INV_SLOT_HEIGHT,		0, 0);	// SMALLPOCK7
-	InitInvData(gSMInvData[SMALLPOCK8POS],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	SM_INV_SLOT_WIDTH,		SM_INV_SLOT_HEIGHT,		0, 0);	// SMALLPOCK8
-}
 void InitInventoryNew()
 {
-	BODYPOSFINAL		= GUNSLINGPOCKPOS;//RESET in initInventory
-	BIGPOCKFINAL		= MEDPOCK1POS;//RESET in initInventory
-	MEDPOCKSTART		= MEDPOCK1POS;//RESET in initInventory
-	MEDPOCKFINAL		= SMALLPOCK1POS;//RESET in initInventory
-	SMALLPOCKFINAL		= NUM_INV_SLOTS;//RESET in initInventory
-
 	ResetInvData();
 
 	if (iResolution >= _640x480 && iResolution < _800x600)
@@ -1297,17 +1260,9 @@ void InitInventoryVehicle(INV_REGION_DESC *pRegionDesc, MOUSE_CALLBACK INVMoveCa
 	}
 }
 // CHRISL: Function to recreate inventory mouse regions
-void InitInventorySoldier(INV_REGION_DESC *pRegionDesc, MOUSE_CALLBACK INVMoveCallback, MOUSE_CALLBACK INVClickCallback, BOOLEAN fSetHighestPrioity, BOOLEAN fNIVmode)
+void InitInventorySoldier(INV_REGION_DESC *pRegionDesc, MOUSE_CALLBACK INVMoveCallback, MOUSE_CALLBACK INVClickCallback, BOOLEAN fSetHighestPrioity)
 {
-	if(fNIVmode == TRUE)
-		InitInventoryNew();
-	else
-	{
-		if(gSMInvData[0].sHeight == 0 && gSMInvData[0].sWidth == 0)	//base values havn't been set yet
-			InitInventoryOld();
-		else
-			return;
-	}
+	InitInventoryNew();
 	for(int cnt=INV_START_POS; cnt<NUM_INV_SLOTS; cnt++)
 	{
 		gSMInvData[ cnt ].sX = pRegionDesc[cnt].sX;
@@ -1343,7 +1298,7 @@ BOOLEAN InitInvSlotInterface( INV_REGION_DESC *pRegionDesc , INV_REGION_DESC *pC
 	}
 	else
 	{
-		gMoneyButtonLoc.x = ((UsingNewInventorySystem() == false)) ? (401 + INTERFACE_START_X) : (302 + INTERFACE_START_X);
+		gMoneyButtonLoc.x = (302 + INTERFACE_START_X);
 		gMoneyButtonLoc.y = ( 64 + INV_INTERFACE_START_Y );
 	}
 
@@ -1381,20 +1336,6 @@ BOOLEAN InitInvSlotInterface( INV_REGION_DESC *pRegionDesc , INV_REGION_DESC *pC
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
 	FilenameForBPP("INTERFACE\\inventory_figure_female_H.sti", VObjectDesc.ImageFile);
 	CHECKF( AddVideoObject( &VObjectDesc, &(guiBodyInvVO[ 3 ][ 1 ] ) ) );
-
-	if(UsingNewInventorySystem() == false)
-	{
-		// Kaiden: Vehicle Inventory change - Added two new STI's for Vehicle Inventory
-		// Feel free to change them to more appropriate pictures, I just blanked out
-		// the body image for now, I'm no graphics artist.
-		VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("INTERFACE\\inventory_figure_Vehicle.sti", VObjectDesc.ImageFile);
-		CHECKF( AddVideoObject( &VObjectDesc, &(guiBodyInvVO[ 4 ][ 0 ] ) ) );
-
-		VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("INTERFACE\\inventory_figure_Vehicle_h.sti", VObjectDesc.ImageFile);
-		CHECKF( AddVideoObject( &VObjectDesc, &(guiBodyInvVO[ 4 ][ 1 ] ) ) );
-	}
 
 	// add gold key graphic
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
@@ -1534,12 +1475,6 @@ void ShutdownInvSlotInterface( )
 	DeleteVideoObjectFromIndex( guiBodyInvVO[ 1 ][ 1 ] );
 	DeleteVideoObjectFromIndex( guiBodyInvVO[ 3 ][ 1 ] );
 	
-	if(UsingNewInventorySystem() == false)
-	{
-		DeleteVideoObjectFromIndex( guiBodyInvVO[ 4 ][ 0 ] );
-		DeleteVideoObjectFromIndex( guiBodyInvVO[ 4 ][ 1 ] );
-	}
-
 	DeleteVideoObjectFromIndex( guiGoldKeyVO );
 
 	if ( guiItemInfoAdvancedIcon != 0 )
@@ -1699,9 +1634,7 @@ INT16 pocketTypeInSlot(SOLDIERTYPE *pSoldier, INT16 sPocket){
 
 	INT16		lbePocket = ITEM_NOT_FOUND;
 
-	if((UsingNewInventorySystem() == false) && !oldInv[sPocket])
-		return lbePocket;
-	if((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && UsingNewInventorySystem() == true && !vehicleInv[sPocket])
+	if((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && !vehicleInv[sPocket])
 		return lbePocket;
 
 	switch (icClass[sPocket])
@@ -2457,11 +2390,7 @@ void PocketPopupDefault( SOLDIERTYPE *pSoldier, INT16 sPocket ){
 
 void INVRenderINVPanelItem( SOLDIERTYPE *pSoldier, INT16 sPocket, UINT8 fDirtyLevel )
 {
-	// CHRISL: Only run if we're looking at a legitimate pocket
-	if((UsingNewInventorySystem() == false) && !oldInv[sPocket])
-		return;
-
-	if((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && UsingNewInventorySystem() == true && !vehicleInv[sPocket])
+	if((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && !vehicleInv[sPocket])
 		return;
 
 	INT16 sX, sY, newX, newY;
@@ -2481,7 +2410,7 @@ void INVRenderINVPanelItem( SOLDIERTYPE *pSoldier, INT16 sPocket, UINT8 fDirtyLe
 	sX = gSMInvData[ sPocket ].sX;
 	sY = gSMInvData[ sPocket ].sY;
 
-	if ( UsingNewInventorySystem() && !(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+	if ( !(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) )
 	{
 		// If sPocket is not an equiped pocket, gather pocket information
 		if(icClass[sPocket] != ITEM_NOT_FOUND)
@@ -2608,16 +2537,16 @@ void INVRenderINVPanelItem( SOLDIERTYPE *pSoldier, INT16 sPocket, UINT8 fDirtyLe
 			// CHRISL: Change coords for STI that covers 2nd hand location when carrying a 2handed weapon
 			if( guiCurrentItemDescriptionScreen != MAP_SCREEN )
 			{
-				newX = !UsingNewInventorySystem() ? (xResOffset + 217) : ((SCREEN_WIDTH - xResSize)/2 + 114);
-				newY = !UsingNewInventorySystem() ? sY : (sY - 1);
-				BltVideoObjectFromIndex( guiSAVEBUFFER, guiSecItemHiddenVO, UsingNewInventorySystem(), newX, newY, VO_BLT_SRCTRANSPARENCY, NULL );
+				newX = (SCREEN_WIDTH - xResSize)/2 + 114;
+				newY = sY - 1;
+				BltVideoObjectFromIndex( guiSAVEBUFFER, guiSecItemHiddenVO, 1, newX, newY, VO_BLT_SRCTRANSPARENCY, NULL );
 				RestoreExternBackgroundRect( newX, newY, 72, 28 );
 			}
 			else
 			{	
-				newX = !UsingNewInventorySystem( ) ? (14 + xResOffset) : (6 + xResOffset);
-				newY = !UsingNewInventorySystem( ) ? (218 + yResOffset) : (217 + yResOffset);
-				BltVideoObjectFromIndex( guiSAVEBUFFER, guiMapInvSecondHandBlockout, UsingNewInventorySystem(), newX, newY, VO_BLT_SRCTRANSPARENCY, NULL );
+				newX = 6 + xResOffset;
+				newY = 217 + yResOffset;
+				BltVideoObjectFromIndex( guiSAVEBUFFER, guiMapInvSecondHandBlockout, 1, newX, newY, VO_BLT_SRCTRANSPARENCY, NULL );
 				RestoreExternBackgroundRect( newX, newY, 102, 24 );
 			}
 		}		
@@ -2655,14 +2584,11 @@ void INVRenderINVPanelItem( SOLDIERTYPE *pSoldier, INT16 sPocket, UINT8 fDirtyLe
 		if ( gpItemPointer != NULL )
 		{
 			// CHRISL: Display pocket capacity if we're holding something in the cursor
-			if ( UsingNewInventorySystem( ) )
-			{
-				UINT8 itemSlotLimit = ItemSlotLimit( gpItemPointer, sPocket, pSoldier );
-				RenderPocketItemCapacity( guiSAVEBUFFER, itemSlotLimit, sPocket, pSoldier, &pSoldier->inv[sPocket], sX, sY );
+			UINT8 itemSlotLimit = ItemSlotLimit( gpItemPointer, sPocket, pSoldier );
+			RenderPocketItemCapacity( guiSAVEBUFFER, itemSlotLimit, sPocket, pSoldier, &pSoldier->inv[sPocket], sX, sY );
 
-				if ( itemSlotLimit == 0 )
-					fHatchItOut = TRUE;
-			}
+			if ( itemSlotLimit == 0 )
+				fHatchItOut = TRUE;
 
 			// CHRISL: Change whether we hatch a pocket to be dependent on the current item
 			if ( CanItemFitInPosition( pSoldier, gpItemPointer, (INT8)sPocket, FALSE ) )
@@ -4161,29 +4087,26 @@ void INVRenderItem( UINT32 uiBuffer, SOLDIERTYPE * pSoldier, OBJECTTYPE  *pObjec
 				}								
 			}
 
-			if((UsingNewInventorySystem() == true))
+			// CHRISL: Display asterisk when LBENODE active
+			if ( pObject->HasAnyActiveLBEs(pSoldier, iter) )
 			{
-				// CHRISL: Display asterisk when LBENODE active
-				if ( pObject->HasAnyActiveLBEs(pSoldier, iter) )
+				SetFontForeground( FONT_BLUE );
+
+				sNewY = sY;
+				swprintf( pStr, L"*" );
+
+				// Get length of string
+				uiStringLength=StringPixLength(pStr, ITEM_FONT );
+
+				sNewX = sX + sWidth - uiStringLength - 4;
+
+				if ( uiBuffer == guiSAVEBUFFER )
 				{
-					SetFontForeground( FONT_BLUE );
-
-					sNewY = sY;
-					swprintf( pStr, L"*" );
-
-					// Get length of string
-					uiStringLength=StringPixLength(pStr, ITEM_FONT );
-
-					sNewX = sX + sWidth - uiStringLength - 4;
-
-					if ( uiBuffer == guiSAVEBUFFER )
-					{
-						RestoreExternBackgroundRect( sNewX, sNewY, 15, 15 );
-					}
-					mprintf( sNewX, sNewY, pStr );
-					gprintfinvalidate( sNewX, sNewY, pStr );
-
+					RestoreExternBackgroundRect( sNewX, sNewY, 15, 15 );
 				}
+				mprintf( sNewX, sNewY, pStr );
+				gprintfinvalidate( sNewX, sNewY, pStr );
+
 			}
 
 			if ( pSoldier && pObject == &(pSoldier->inv[HANDPOS] ) && pSoldier->bWeaponMode != WM_NORMAL && Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_GUN )
@@ -4774,7 +4697,7 @@ void MAPINVRenderItem( UINT32 uiBuffer, SOLDIERTYPE * pSoldier, OBJECTTYPE  *pOb
 	}
 
 	////////// LBE /////////////
-	if((UsingNewInventorySystem() == true) && pObject->HasAnyActiveLBEs(pSoldier, 0) )
+	if( pObject->HasAnyActiveLBEs(pSoldier, 0) )
 	{
 		INT16 sOffsetX = 0;
 		INT16 sOffsetY = 0;
@@ -5074,88 +4997,31 @@ BOOLEAN InitItemDescriptionBox( SOLDIERTYPE *pSoldier, UINT8 ubPosition, INT16 s
 
 // HEADROCK: The following two functions set various coordinates for use by the description box, depending on
 // an options.ini setting that determines whether the Enhanced box or the Original box is used.
-void InitItemDescriptionBoxStartCoords( BOOLEAN fUsingNAS )
+void InitItemDescriptionBoxStartCoords( void )
 {
-	if(fUsingNAS){
-		if( UsingNewInventorySystem() == true )	// NIV
-		{
-			ITEMDESC_START_X	= INTERFACE_START_X + 115;
-			ITEMDESC_START_Y	= (1 + INV_INTERFACE_START_Y);
-			ITEMDESC_HEIGHT		= 195;
-			ITEMDESC_WIDTH		= 335;
-}
-		else	// OIV
-		{
-			ITEMDESC_HEIGHT		= 193;
-			ITEMDESC_WIDTH		= 430;
-			ITEMDESC_START_X	= INTERFACE_START_X + 214;
-			ITEMDESC_START_Y	= (1-(ITEMDESC_HEIGHT-INV_INTERFACE_HEIGHT) + INV_INTERFACE_START_Y);
-		}
+	ITEMDESC_START_X	= INTERFACE_START_X + 115;
+	ITEMDESC_START_Y	= (1 + INV_INTERFACE_START_Y);
+	ITEMDESC_HEIGHT		= 195;
+	ITEMDESC_WIDTH		= 335;
 
-		if(UsingNewInventorySystem() == true && (guiCurrentScreen == GAME_SCREEN || guiCurrentScreen == SHOPKEEPER_SCREEN))
-		{
-			if (iResolution >= _640x480 && iResolution < _800x600)
-				ITEMDESC_WIDTH = 526;
-			else if (iResolution < _1024x768)
-				ITEMDESC_WIDTH = 686;
-			else
-				ITEMDESC_WIDTH = 910;
-		}
-
-		//CHRISL: This allows EDB to work in Strategic OIV mode
-		if(guiCurrentScreen == MAP_SCREEN)
-		{
-			if (iResolution >= _640x480 && iResolution < _800x600)
-				ITEMDESC_HEIGHT = 268;
-			else
-				ITEMDESC_HEIGHT = 490;
-
-			//? ITEMDESC_WIDTH	= ((UsingNewInventorySystem() == true && iResolution >= _800x600)) ? 272 : 272;
-			ITEMDESC_WIDTH = 272;
-		}
-	} 
-	else 
+	if(guiCurrentScreen == GAME_SCREEN || guiCurrentScreen == SHOPKEEPER_SCREEN)
 	{
-		if( UsingNewInventorySystem() == true )	// ODB/NIV
-		{
-			// HEADROCK HAM 4: 
-			ITEMDESC_START_X	= INTERFACE_START_X + 115;
-			ITEMDESC_START_Y	= (1 + INV_INTERFACE_START_Y);
-			ITEMDESC_HEIGHT		= 195;
-			ITEMDESC_WIDTH		= 335; // OIV only
-		}
-		else	// ODB/OIV
-		{
-			ITEMDESC_START_X	= INTERFACE_START_X + 214;
-			ITEMDESC_START_Y	= (1 + INV_INTERFACE_START_Y);
-			ITEMDESC_HEIGHT		= 133;
-			ITEMDESC_WIDTH		= 320; // OIV only
-		}
+		if (iResolution >= _640x480 && iResolution < _800x600)
+			ITEMDESC_WIDTH = 526;
+		else if (iResolution < _1024x768)
+			ITEMDESC_WIDTH = 686;
+		else
+			ITEMDESC_WIDTH = 910;
+	}
 
-		// gemini: parenthesize screen check to match NAS branch above
-		if(UsingNewInventorySystem() == true && (guiCurrentScreen == GAME_SCREEN || guiCurrentScreen == SHOPKEEPER_SCREEN))
-		{
-			if (iResolution >= _640x480 && iResolution < _800x600)
-				ITEMDESC_WIDTH = 526;
-			else if (iResolution < _1024x768)
-				ITEMDESC_WIDTH = 686;
-			else
-				ITEMDESC_WIDTH = 910;
-		}
+	if(guiCurrentScreen == MAP_SCREEN)
+	{
+		if (iResolution >= _640x480 && iResolution < _800x600)
+			ITEMDESC_HEIGHT = 268;
+		else
+			ITEMDESC_HEIGHT = 490;
 
-		//CHRISL: This allows EDB to work in Strategic OIV mode
-		if(guiCurrentScreen == MAP_SCREEN)
-		{
-			if (iResolution >= _640x480 && iResolution < _800x600)
-				ITEMDESC_HEIGHT = 268;
-			else if(iResolution >= _1024x768 || UsingNewInventorySystem() == true)	// 1024x768 or NIV
-				ITEMDESC_HEIGHT = 490;
-			else if (iResolution < _1024x768)
-				ITEMDESC_HEIGHT = 373;
-
-			//? ITEMDESC_WIDTH	= ((UsingNewInventorySystem() == true && iResolution >= _800x600)) ? 272 : 272;
-			ITEMDESC_WIDTH = 272;
-		}
+		ITEMDESC_WIDTH = 272;
 	}
 }
 
@@ -5197,7 +5063,7 @@ BOOLEAN InternalInitItemDescriptionBox( OBJECTTYPE *pObject, INT16 sX, INT16 sY,
 	guiCurrentItemDescriptionScreen = guiCurrentScreen;
 
 	// Set up start coordinates for the box.
-	InitItemDescriptionBoxStartCoords( UseNASDesc( pObject ) );
+	InitItemDescriptionBoxStartCoords( );
 
 	// Set X, Y
 	if(guiCurrentScreen == GAME_SCREEN || (sX == 0 && sY == 0))
@@ -5419,7 +5285,7 @@ BOOLEAN InternalInitItemDescriptionBox( OBJECTTYPE *pObject, INT16 sX, INT16 sY,
 	strcpy( VObjectDesc.ImageFile, "INTERFACE\\infobox_interface.sti" );
 	CHECKF( AddVideoObject( &VObjectDesc, &guiItemDescBox) );
 
-	if(ubPosition != 255 && UsingNewInventorySystem() == true)
+	if(ubPosition != 255)
 	{
 		VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
 		strcpy( VObjectDesc.ImageFile, "INTERFACE\\infobox_background.sti" );
@@ -6687,110 +6553,69 @@ INT8 DetermineShowBox( )
 	if (iResolution >= _640x480 && iResolution < _800x600)
 		return 0;
 
-	if(UsingNewInventorySystem() == false)	//OIV
+	if (Item[gpItemDescObject->usItem].usItemClass & (IC_WEAPON|IC_PUNCH) && gubDescGenPage == 0 )
 	{
 		if (guiCurrentItemDescriptionScreen == MAP_SCREEN)
 		{
-			if (Item[gpItemDescObject->usItem].usItemClass & (IC_WEAPON|IC_PUNCH) && gubDescGenPage == 0)
+			switch (gubDescBoxPage)
 			{
-				switch (gubDescBoxPage)
-				{
-					case 0:
-						bShowBox = 3;
-						break;
-					case 1:
-						bShowBox = 4;
-						break;
-					case 2:
-						bShowBox = 6;
-						break;
-				}
-			}
-			else
-			{
-				switch (gubDescBoxPage)
-				{
-					case 0:
-						bShowBox = 3;
-						break;
-					case 1:
-						bShowBox = 5;
-						break;
-					case 2:
-						bShowBox = 6;
-						break;
-				}
+				case 0:
+					bShowBox = 3;
+					break;
+				case 1:
+					bShowBox = 4;
+					break;
+				case 2:
+					bShowBox = 6;
+					break;
 			}
 		}
 		else
-			return 0; // Tactical OIV no longer enables UDB. It always defaults to ODB.
+		{
+			switch (gubDescBoxPage)
+			{
+				case 0:
+					bShowBox = 2;
+					break;
+				case 1:
+					bShowBox = 3;
+					break;
+				case 2:
+					bShowBox = 5;
+					break;
+			}
+		}
 	}
-	else if(UsingNewInventorySystem() == true)	//NIV
+	else
 	{
-		if (Item[gpItemDescObject->usItem].usItemClass & (IC_WEAPON|IC_PUNCH) && gubDescGenPage == 0 )
+		if (guiCurrentItemDescriptionScreen == MAP_SCREEN)
 		{
-			if (guiCurrentItemDescriptionScreen == MAP_SCREEN)
+			switch (gubDescBoxPage)
 			{
-				switch (gubDescBoxPage)
-				{
-					case 0:
-						bShowBox = 3;
-						break;
-					case 1:
-						bShowBox = 4;
-						break;
-					case 2:
-						bShowBox = 6;
-						break;
-				}
-			}
-			else
-			{
-				switch (gubDescBoxPage)
-				{
-					case 0:
-						bShowBox = 2;
-						break;
-					case 1:
-						bShowBox = 3;
-						break;
-					case 2:
-						bShowBox = 5;
-						break;
-				}
+				case 0:
+					bShowBox = 3;
+					break;
+				case 1:
+					bShowBox = 5;
+					break;
+				case 2:
+					bShowBox = 6;
+					break;
 			}
 		}
 		else
 		{
-			if (guiCurrentItemDescriptionScreen == MAP_SCREEN)
+			switch (gubDescBoxPage)
 			{
-				switch (gubDescBoxPage)
-				{
-					case 0:
-						bShowBox = 3;
-						break;
-					case 1:
-						bShowBox = 5;
-						break;
-					case 2:
-						bShowBox = 6;
-						break;
-				}
-			}
-			else
-			{
-				switch (gubDescBoxPage)
-				{
-					case 0:
-						bShowBox = 2;
-						break;
-					case 1:
-						bShowBox = 4;
-						break;
-					case 2:
-						bShowBox = 5;
-						break;
-				}
+				case 0:
+					bShowBox = 2;
+					break;
+				case 1:
+					bShowBox = 4;
+					break;
+				case 2:
+					bShowBox = 5;
+					break;
 			}
 		}
 	}
@@ -6815,36 +6640,29 @@ INT8 DetermineShowLBE( )
 	if(!gGameSettings.fOptions[TOPTION_SHOW_LBE_CONTENT] && guiCurrentItemDescriptionScreen == MAP_SCREEN)
 		return -1;
 
-	if(!UsingNewInventorySystem())
+	if(!(gpItemDescObject->IsActiveLBE(gubItemDescStatusIndex) || Item[gpItemDescObject->usItem].usItemClass == IC_LBEGEAR))
 	{
 		return -1;
 	}
 	else
 	{
-		if(!(gpItemDescObject->IsActiveLBE(gubItemDescStatusIndex) || Item[gpItemDescObject->usItem].usItemClass == IC_LBEGEAR))
-		{
+		// sevenfm: r8399
+		if (gpItemDescObject->IsActiveLBE(gubItemDescStatusIndex)) {
+			LBENODE* pLBE = gpItemDescObject->GetLBEPointer(gubItemDescStatusIndex);
+			return pLBE ? (pLBE->lbeClass - 1) : -1;
+		}
+		else if (Item[gpItemDescObject->usItem].usItemClass == IC_LBEGEAR) {
+			return (LoadBearingEquipment[Item[gpItemDescObject->usItem].ubClassIndex].lbeClass - 1);
+		}
+		else {
 			return -1;
 		}
+		/*if(gpItemDescObject->IsActiveLBE(gubItemDescStatusIndex))
+			return (gpItemDescObject->GetLBEPointer(gubItemDescStatusIndex)->lbeClass - 1);
+		else if(Item[gpItemDescObject->usItem].usItemClass == IC_LBEGEAR)
+			return (LoadBearingEquipment[Item[gpItemDescObject->usItem].ubClassIndex].lbeClass - 1);
 		else
-		{
-			// sevenfm: r8399
-			if (gpItemDescObject->IsActiveLBE(gubItemDescStatusIndex)) {
-				LBENODE* pLBE = gpItemDescObject->GetLBEPointer(gubItemDescStatusIndex);
-				return pLBE ? (pLBE->lbeClass - 1) : -1;
-			}
-			else if (Item[gpItemDescObject->usItem].usItemClass == IC_LBEGEAR) {
-				return (LoadBearingEquipment[Item[gpItemDescObject->usItem].ubClassIndex].lbeClass - 1);
-			}
-			else {
-				return -1;
-			}
-			/*if(gpItemDescObject->IsActiveLBE(gubItemDescStatusIndex))
-				return (gpItemDescObject->GetLBEPointer(gubItemDescStatusIndex)->lbeClass - 1);
-			else if(Item[gpItemDescObject->usItem].usItemClass == IC_LBEGEAR)
-				return (LoadBearingEquipment[Item[gpItemDescObject->usItem].ubClassIndex].lbeClass - 1);
-			else
-				return -1;*/
-		}
+			return -1;*/
 	}
 }
 
@@ -7092,7 +6910,7 @@ void RenderItemDescriptionBox( )
 //		}
 
 		// HEADROCK HAM 4: First, display LBE Background
-		if(UsingNewInventorySystem() == true && Item[gpItemDescObject->usItem].usItemClass == IC_LBEGEAR && showLBE >= 0)
+		if(Item[gpItemDescObject->usItem].usItemClass == IC_LBEGEAR && showLBE >= 0)
 		{
 			// Exchange LBE images to conserve space in tactical, as appropriate for the UDB/ODB system used.
 			INT8 showLBEImage = showLBE;
@@ -7215,7 +7033,7 @@ void RenderItemDescriptionBox( )
 
 		// CHRISL: This block will display misc information for items stored in LBE Pockets
 		// Display LBENODE attached items
-		if(UsingNewInventorySystem() == true && Item[gpItemDescObject->usItem].usItemClass == IC_LBEGEAR && (gGameSettings.fOptions[TOPTION_SHOW_LBE_CONTENT] || guiCurrentItemDescriptionScreen != MAP_SCREEN))
+		if(Item[gpItemDescObject->usItem].usItemClass == IC_LBEGEAR && (gGameSettings.fOptions[TOPTION_SHOW_LBE_CONTENT] || guiCurrentItemDescriptionScreen != MAP_SCREEN))
 		{
 			
 			RenderLBENODEItems( gpItemDescObject, gubItemDescStatusIndex );
@@ -7278,24 +7096,7 @@ void RenderItemDescriptionBox( )
 
 			//DisplayWrappedString( gItemDescTextRegions[0].sLeft, gItemDescTextRegions[0].sTop, gItemDescTextRegions[0].sRight - gItemDescTextRegions[0].sLeft, 2, ITEMDESC_FONT, ForegroundColor,  gzItemDesc, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED);
 			// anv: make sure too long descriptions won't go out of box
-			if (guiCurrentScreen == MAP_SCREEN)
-			{
-				DisplayWrappedAndCutDownString(gItemDescTextRegions[0].sLeft, gItemDescTextRegions[0].sTop, gItemDescTextRegions[0].sRight - gItemDescTextRegions[0].sLeft, 2, ITEMDESC_FONT, ForegroundColor, gzItemDesc, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED, 9);
-			}
-			else
-			{
-				if (UsingNewInventorySystem() == TRUE)
-				{
-					DisplayWrappedAndCutDownString(gItemDescTextRegions[0].sLeft, gItemDescTextRegions[0].sTop, gItemDescTextRegions[0].sRight - gItemDescTextRegions[0].sLeft, 2, ITEMDESC_FONT, ForegroundColor, gzItemDesc, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED, 9);
-				}
-				else
-				{
-					if (Item[gpItemDescObject->usItem].usItemClass & IC_GUN)
-						DisplayWrappedAndCutDownString(gItemDescTextRegions[0].sLeft, gItemDescTextRegions[0].sTop, gItemDescTextRegions[0].sRight - gItemDescTextRegions[0].sLeft, 2, ITEMDESC_FONT, ForegroundColor, gzItemDesc, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED, 3);
-					else
-						DisplayWrappedAndCutDownString(gItemDescTextRegions[0].sLeft, gItemDescTextRegions[0].sTop, gItemDescTextRegions[0].sRight - gItemDescTextRegions[0].sLeft, 2, ITEMDESC_FONT, ForegroundColor, gzItemDesc, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED, 5);
-				}
-			}
+			DisplayWrappedAndCutDownString(gItemDescTextRegions[0].sLeft, gItemDescTextRegions[0].sTop, gItemDescTextRegions[0].sRight - gItemDescTextRegions[0].sLeft, 2, ITEMDESC_FONT, ForegroundColor, gzItemDesc, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED, 9);
 
 			/////////// DISPLAY CONDITION
 			ForegroundColor = 6;
@@ -7651,10 +7452,7 @@ void RenderItemDescriptionBox( )
 				swprintf( pStr, L"%ld", gRemoveMoney.uiMoneyRemaining );
 				InsertCommasForDollarFigure( pStr );
 				InsertDollarSignInToString( pStr );
-				if (UsingNewInventorySystem() == true)
-					FindFontRightCoordinates( gMoneyStats[ 4 ].sX + 50, gMoneyStats[ 4 ].sY, ITEM_STATS_WIDTH ,ITEM_STATS_HEIGHT ,pStr, BLOCKFONT2, &usX, &usY);
-				else
-					FindFontRightCoordinates( gMoneyStats[ 4 ].sX + 5, gMoneyStats[ 4 ].sY, ITEM_STATS_WIDTH ,ITEM_STATS_HEIGHT ,pStr, BLOCKFONT2, &usX, &usY);
+				FindFontRightCoordinates( gMoneyStats[ 4 ].sX + 50, gMoneyStats[ 4 ].sY, ITEM_STATS_WIDTH ,ITEM_STATS_HEIGHT ,pStr, BLOCKFONT2, &usX, &usY);
 				mprintf( usX, usY, pStr );
 
 				//Display the total amount of money removing
@@ -7662,10 +7460,7 @@ void RenderItemDescriptionBox( )
 				swprintf( pStr, L"%ld", gRemoveMoney.uiMoneyRemoving );
 				InsertCommasForDollarFigure( pStr );
 				InsertDollarSignInToString( pStr );
-				if (UsingNewInventorySystem() == true)
-					FindFontRightCoordinates( gMoneyStats[ 5 ].sX + 50, gMoneyStats[ 5 ].sY, ITEM_STATS_WIDTH ,ITEM_STATS_HEIGHT ,pStr, BLOCKFONT2, &usX, &usY);
-				else
-					FindFontRightCoordinates( gMoneyStats[ 5 ].sX + 5, gMoneyStats[ 5 ].sY, ITEM_STATS_WIDTH ,ITEM_STATS_HEIGHT ,pStr, BLOCKFONT2, &usX, &usY);
+				FindFontRightCoordinates( gMoneyStats[ 5 ].sX + 50, gMoneyStats[ 5 ].sY, ITEM_STATS_WIDTH ,ITEM_STATS_HEIGHT ,pStr, BLOCKFONT2, &usX, &usY);
 				mprintf( usX, usY, pStr );
 			}
 			else
@@ -8063,9 +7858,9 @@ void DeleteItemDescriptionBox( )
 
 	//Remove
 	DeleteVideoObjectFromIndex( guiItemDescBox );
-	if(UsingNewInventorySystem() == true && guiItemDescBoxBackground != 0 && !gfInKeyRingPopup)
+	if(guiItemDescBoxBackground != 0 && !gfInKeyRingPopup)
 		DeleteVideoObjectFromIndex( guiItemDescBoxBackground );
-	if(UsingNewInventorySystem() == true && guiItemInfoLBEBackground != 0)
+	if(guiItemInfoLBEBackground != 0)
 		DeleteVideoObjectFromIndex( guiItemInfoLBEBackground );
 	DeleteVideoObjectFromIndex( guiMapItemDescBox );
 	DeleteVideoObjectFromIndex( guiAttachmentSlot );
@@ -9441,22 +9236,19 @@ BOOLEAN InitItemStackPopup( SOLDIERTYPE *pSoldier, UINT8 ubPosition, INT16 sInvX
 	usPopupHeight = pTrav->usHeight;
 
 	//CHRISL: resize usPopupWidth based on popup stack location
-	if(UsingNewInventorySystem() == true)
+	if((ubPosition >=BIGPOCKSTART && ubPosition < BIGPOCKFINAL) || (gGameExternalOptions.fVehicleInventory && (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE)))
 	{
-		if((ubPosition >=BIGPOCKSTART && ubPosition < BIGPOCKFINAL) || (gGameExternalOptions.fVehicleInventory && (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE)))
-		{
-			usPopupWidth = 75;
-			if(guiCurrentScreen != MAP_SCREEN)
-				sItemWidth -= 2;
-			else if(guiCurrentScreen == MAP_SCREEN)
-				sItemWidth -= 1;
-		}
-		else if(ubPosition >=MEDPOCKSTART && ubPosition < MEDPOCKFINAL)
-		{
-			usPopupWidth = 58;
-			if(guiCurrentScreen != MAP_SCREEN)
-				sItemWidth -= 1;
-		}
+		usPopupWidth = 75;
+		if(guiCurrentScreen != MAP_SCREEN)
+			sItemWidth -= 2;
+		else if(guiCurrentScreen == MAP_SCREEN)
+			sItemWidth -= 1;
+	}
+	else if(ubPosition >=MEDPOCKSTART && ubPosition < MEDPOCKFINAL)
+	{
+		usPopupWidth = 58;
+		if(guiCurrentScreen != MAP_SCREEN)
+			sItemWidth -= 1;
 	}
 
 	// Determine position, height and width of mouse region, area
@@ -9618,9 +9410,9 @@ void RenderItemStackPopup( BOOLEAN fFullRender )
 		// Shadow Area
 		if ( fFullRender )
 		{
-			if(UsingNewInventorySystem() == false || guiCurrentScreen == MAP_SCREEN)
+			if(guiCurrentScreen == MAP_SCREEN)
 				ShadowVideoSurfaceRect( FRAME_BUFFER, gsItemPopupInvX, gsItemPopupInvY, gsItemPopupInvX + gsItemPopupInvWidth , gsItemPopupInvY + gsItemPopupInvHeight  );
-			else if(UsingNewInventorySystem() == true && iResolution >= _800x600 /* && guiItemDescBoxBackground != 0 */ && guiCurrentScreen != MAP_SCREEN)
+			else if(iResolution >= _800x600)
 			{
 				ShadowNIVPanel(gsItemPopupInvX, gsItemPopupInvY);
 			}
@@ -9637,26 +9429,23 @@ void RenderItemStackPopup( BOOLEAN fFullRender )
 	usWidth					= (UINT32)pTrav->usWidth;
 
 	//CHRISL: resize usPopupWidth based on popup stack location
-	if(UsingNewInventorySystem() == true || ubPosition == -1)
+	if(ubPosition == -1 || (ubPosition >=BIGPOCKSTART && ubPosition < BIGPOCKFINAL) || (gGameExternalOptions.fVehicleInventory && (MercPtrs[sID]->flags.uiStatusFlags & SOLDIER_VEHICLE)))
 	{
-		if(ubPosition == -1 || (ubPosition >=BIGPOCKSTART && ubPosition < BIGPOCKFINAL) || (gGameExternalOptions.fVehicleInventory && (MercPtrs[sID]->flags.uiStatusFlags & SOLDIER_VEHICLE)))
-		{
-			if(guiCurrentScreen != MAP_SCREEN)
-				sItemWidth -= 2;
-			else if(guiCurrentScreen == MAP_SCREEN)
-				sItemWidth -= 1;
-			usWidth = 75;
-			sWidth = 60;
-			image = 2;
-		}
-		else if(ubPosition >=MEDPOCKSTART && ubPosition < MEDPOCKFINAL)
-		{
-			if(guiCurrentScreen != MAP_SCREEN)
-				sItemWidth -= 1;
-			usWidth = 58;
-			sWidth = 43;
-			image = 1;	
-		}
+		if(guiCurrentScreen != MAP_SCREEN)
+			sItemWidth -= 2;
+		else if(guiCurrentScreen == MAP_SCREEN)
+			sItemWidth -= 1;
+		usWidth = 75;
+		sWidth = 60;
+		image = 2;
+	}
+	else if(ubPosition >=MEDPOCKSTART && ubPosition < MEDPOCKFINAL)
+	{
+		if(guiCurrentScreen != MAP_SCREEN)
+			sItemWidth -= 1;
+		usWidth = 58;
+		sWidth = 43;
+		image = 1;	
 	}
 
 	for ( cnt = 0; cnt < gubNumItemPopups; cnt++ )
@@ -9772,15 +9561,6 @@ BOOLEAN InitKeyRingPopup( SOLDIERTYPE *pSoldier, INT16 sInvX, INT16 sInvY, INT16
 	strcpy( VObjectDesc.ImageFile, "INTERFACE\\extra_inventory.STI" );
 	CHECKF( AddVideoObject( &VObjectDesc, &guiItemPopupBoxes) );
 
-	if(UsingNewInventorySystem() == true)
-	{
-		/*VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
-		strcpy( VObjectDesc.ImageFile, "INTERFACE\\infobox_background.sti" );
-		CHECKF( AddVideoObject( &VObjectDesc, &guiItemDescBoxBackground) );*/
-	}
-	else
-		guiItemDescBoxBackground = 0;
-
 	// Get size
 	GetVideoObject( &hVObject, guiItemPopupBoxes );
 	pTrav = &(hVObject->pETRLEObject[ 0 ] );
@@ -9872,9 +9652,9 @@ void RenderKeyRingPopup( BOOLEAN fFullRender )
 		// Shadow Area
 		if ( fFullRender )
 		{
-			if(UsingNewInventorySystem() == false || guiCurrentScreen == MAP_SCREEN)
+			if(guiCurrentScreen == MAP_SCREEN)
 				ShadowVideoSurfaceRect( FRAME_BUFFER, 0, gsKeyRingPopupInvY, gsKeyRingPopupInvX + gsKeyRingPopupInvWidth , gsKeyRingPopupInvY + gsKeyRingPopupInvHeight );
-			else if(UsingNewInventorySystem() == true && iResolution >= _800x600 /* && guiItemDescBoxBackground != 0 */ && guiCurrentScreen != MAP_SCREEN)
+			else if(iResolution >= _800x600)
 			{
 				ShadowNIVPanel(gsKeyRingPopupInvX, gsKeyRingPopupInvY);
 			}
@@ -11055,25 +10835,22 @@ void RenderItemPickupMenu()
 					//gprintfinvalidate( sNewX, sNewY, pStr );
 				}
 
-				if ((UsingNewInventorySystem() == true))
+				// CHRISL: Show asterisk for active LBENODE
+				if (pObject->IsActiveLBE(0))
 				{
-					// CHRISL: Show asterisk for active LBENODE
-					if (pObject->IsActiveLBE(0))
-					{
-						SetFontForeground(FONT_BLUE);
-						SetFontShadow(DEFAULT_SHADOW);
+					SetFontForeground(FONT_BLUE);
+					SetFontShadow(DEFAULT_SHADOW);
 
-						sNewY = sCenY + 2;
-						swprintf(pStr, L"*");
+					sNewY = sCenY + 2;
+					swprintf(pStr, L"*");
 
-						// Get length of string
-						uiStringLength = StringPixLength(pStr, ITEM_FONT);
+					// Get length of string
+					uiStringLength = StringPixLength(pStr, ITEM_FONT);
 
-						sNewX = sCenX + 43 - uiStringLength - 4;
+					sNewX = sCenX + 43 - uiStringLength - 4;
 
-						mprintf_buffer(pDestBuf, uiDestPitchBYTES, ITEMDESC_FONT, sNewX, sNewY, pStr);
-						//gprintfinvalidate( sNewX, sNewY, pStr );
-					}
+					mprintf_buffer(pDestBuf, uiDestPitchBYTES, ITEMDESC_FONT, sNewX, sNewY, pStr);
+					//gprintfinvalidate( sNewX, sNewY, pStr );
 				}
 
 				if (gItemPickupMenu.bCurSelect == (cnt + gItemPickupMenu.ubScrollAnchor))
@@ -14334,10 +14111,7 @@ BOOLEAN CheckPocketEmpty( SOLDIERTYPE *pSoldier, INT16 sPocket )
 {
 	if ( pSoldier == NULL )
 		return FALSE;
-	// CHRISL: Only run if we're looking at a legitimate pocket
-	if((UsingNewInventorySystem() == false) && !oldInv[sPocket])
-		return FALSE;
-	if((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && UsingNewInventorySystem() == true && !vehicleInv[sPocket])
+	if((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && !vehicleInv[sPocket])
 		return FALSE;
 
 	BOOLEAN		bResult = FALSE;

@@ -3961,7 +3961,7 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 				break;
 
 			case 'F':
-				if( fCtrl && UsingNewInventorySystem() == true )
+				if( fCtrl )
 				{
 					HandleTBPickUpBackpacks( TRUE );
 				}

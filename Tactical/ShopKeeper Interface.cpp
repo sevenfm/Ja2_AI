@@ -1493,9 +1493,6 @@ void HandleShopKeeperInterface()
 		fInterfacePanelDirty = DIRTYLEVEL0;
 	}
 
-	// CHRISL: If in NIV mode, don't display the clock
-	if( UsingNewInventorySystem() == false )
-		RenderClock( INTERFACE_CLOCK_X, INTERFACE_CLOCK_Y );
 	// CHRISL: Added X,Y parameters to allow control of TownID string placement.
 	//RenderTownIDString( CLOCK_X, (CLOCK_Y - 29) );
 	RenderTownIDString( LOCATION_NAME_X, LOCATION_NAME_Y );
@@ -1668,9 +1665,6 @@ BOOLEAN RenderShopKeeperInterface()
 	CrossOutUnwantedItems( );
 
 	//Render the clock and the town name
-	// CHRISL: If in NIV mode, don't display the clock
-	if( UsingNewInventorySystem() == false )
-		RenderClock( INTERFACE_CLOCK_X, INTERFACE_CLOCK_Y );
 	// CHRISL: Added X,Y parameters to allow control of TownID string placement.
 	RenderTownIDString( LOCATION_NAME_X, LOCATION_NAME_Y );
 	//RenderTownIDString( CLOCK_X, (CLOCK_Y - 29) );
@@ -2959,7 +2953,7 @@ UINT32 DisplayInvSlot( UINT16 ubSlotNum, UINT16 usItemIndex, UINT16 usPosX, UINT
 	}
 
 	// CHRISL: if item is LBENODE
-	else if( (UsingNewInventorySystem() == true) && pItemObject->HasAnyActiveLBEs() == true)
+	else if( pItemObject->HasAnyActiveLBEs() == true)
 	{
 		//Display the '*' in the bottom right corner of the square
 		swprintf( zTemp, L"*" );
@@ -4493,9 +4487,7 @@ void BeginSkiItemPointer( UINT8 ubSource, INT16 bSlotNum, BOOLEAN fOfferToDealer
 			Rect.iTop = SKI_DEALER_OFFER_AREA_Y;
 			Rect.iRight = SKI_ITEM_MOVEMENT_AREA_X + SKI_ITEM_MOVEMENT_AREA_WIDTH;
 			Rect.iBottom = SKI_ITEM_MOVEMENT_AREA_Y + SKI_ITEM_MOVEMENT_AREA_HEIGHT;
-			if((UsingNewInventorySystem() == true)){
-				Rect.iBottom += 60;
-			}
+			Rect.iBottom += 60;
 
 			gpItemPointer = &gMoveingItem.ItemObject;
 
@@ -4541,9 +4533,7 @@ void BeginSkiItemPointer( UINT8 ubSource, INT16 bSlotNum, BOOLEAN fOfferToDealer
 			Rect.iTop = SKI_ITEM_MOVEMENT_AREA_Y;
 			Rect.iRight = SKI_ITEM_MOVEMENT_AREA_X + SKI_ITEM_MOVEMENT_AREA_WIDTH;
 			Rect.iBottom = SKI_ITEM_MOVEMENT_AREA_Y + SKI_ITEM_MOVEMENT_AREA_HEIGHT;
-			if((UsingNewInventorySystem() == true)){
-				Rect.iBottom += 60;
-			}
+			Rect.iBottom += 60;
 
 			gpItemPointer = &gMoveingItem.ItemObject;
 
@@ -4633,9 +4623,7 @@ void BeginSkiItemPointer( UINT8 ubSource, INT16 bSlotNum, BOOLEAN fOfferToDealer
 				Rect.iTop = SKI_ITEM_MOVEMENT_AREA_Y;
 				Rect.iRight = SKI_ITEM_MOVEMENT_AREA_X + SKI_ITEM_MOVEMENT_AREA_WIDTH;
 				Rect.iBottom = SKI_ITEM_MOVEMENT_AREA_Y + SKI_ITEM_MOVEMENT_AREA_HEIGHT;
-				if((UsingNewInventorySystem() == true)){
-					Rect.iBottom += 60;
-				}
+				Rect.iBottom += 60;
 
 				gpItemPointer = &gMoveingItem.ItemObject;
 				gpItemPointerSoldier = gpSMCurrentMerc;
@@ -7753,7 +7741,7 @@ void ReturnItemToPlayerSomehow( INVENTORY_IN_SLOT *pInvSlot, SOLDIERTYPE *pDropS
 	}
 	//CHRISL: We need to handle LBENODE items a little differently so we don't lose anything stored in them.  Instead of
 	// trying to return the item, simply drop the item to the ground.
-	if(UsingNewInventorySystem() == true && pInvSlot->ItemObject.IsActiveLBE(0) == true)
+	if(pInvSlot->ItemObject.IsActiveLBE(0) == true)
 	{
 		pDropSoldier->inv[pInvSlot->bSlotIdInOtherLocation].initialize();
 		ShopkeeperAddItemToPool( pDropSoldier->sGridNo, &pInvSlot->ItemObject, VISIBLE, pDropSoldier->pathing.bLevel, 0, 0 );

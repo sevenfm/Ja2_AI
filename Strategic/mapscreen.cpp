@@ -1080,235 +1080,6 @@ void BeginDeleteAllCallBack( UINT8 bExitValue )
 }
 
 // CHRISL: New functions to handle initialization of inventory coordinates
-BOOLEAN InitializeInvPanelCoordsOld()
-{
-	PLAYER_INFO_Y					= yResOffset + 107;
-	TOWN_INFO_Y						= yResOffset + 1;
-
-		  
-	PLAYER_INFO_X					= xResOffset + 0;
-	TOWN_INFO_X						= xResOffset + 0;
-	MAP_ITEMDESC_START_X			= xResOffset + 0;
-	INV_BDROP_X						= xResOffset + 0;
-	MAP_WEIGHT_LABEL_X				= xResOffset + 173;
-	MAP_ARMOR_LABEL_X				= xResOffset + 208;
-	MAP_ARMOR_X						= xResOffset + 209;
-	MAP_ARMOR_PERCENT_X				= xResOffset + 229;	
-	MAP_WEIGHT_X					= xResOffset + 176;
-	MAP_WEIGHT_PERCENT_X			= xResOffset + 196;
-	MAP_CAMMO_LABEL_X				= xResOffset + 178;
-	MAP_CAMMO_X					 	= xResOffset + 176;
-	MAP_CAMMO_PERCENT_X				= xResOffset + 196;	
-	PLAYER_INFO_FACE_START_X		= xResOffset + 9;	
-	PLAYER_INFO_FACE_END_X			= xResOffset + 60;	
-	INV_BODY_X						= xResOffset + 71;	
-	NAME_X							= xResOffset + 4;
-	ASSIGN_X						= xResOffset + 60;	
-	SLEEP_X							= xResOffset + 116;	
-	LOC_X							= xResOffset + 140;
-	DEST_ETA_X						= xResOffset + 177;	
-	TIME_REMAINING_X				= xResOffset + 215;	
-	CONTRACT_X						= xResOffset + 185;
-	TRASH_CAN_X						= xResOffset + 176;	
-	MAP_KEYRING_X					= xResOffset + 217;	//218/165 on Inventory_Bottom_Panel.sti
-	POP_UP_BOX_X					= xResOffset + 120;	
-	STR_X							= xResOffset + 112;	
-	LVL_X							= xResOffset + 159;	
-	CHAR_HP_X						= xResOffset + 133;
-	CROSS_X							= xResOffset + 195;
-	CHAR_PAY_X						= xResOffset + 150;
-	SOLDIER_PIC_X					= xResOffset + 9;
-	SOLDIER_HAND_X					= xResOffset + 6;
-	CHAR_MORALE_X					= xResOffset + 133;
-	PIC_NAME_X						= xResOffset + 8;
-	CHAR_NAME_X					 	= xResOffset + 14;
-	CHAR_LOC_X						= xResOffset + 76;
-	CHAR_ASSIGN_X					= xResOffset + 182;
-	CHAR_TIME_REMAINING_X			= xResOffset + 207;
-
-	// Inventory slots
-	gMapScreenInvPocketXY[HELMETPOS].sX = PLAYER_INFO_X + 204;		gMapScreenInvPocketXY[HELMETPOS].sY = PLAYER_INFO_Y + 9;	// HELMETPOS
-	gMapScreenInvPocketXY[VESTPOS].sX = PLAYER_INFO_X + 204;		gMapScreenInvPocketXY[VESTPOS].sY = PLAYER_INFO_Y + 38;	// VESTPOS
-	gMapScreenInvPocketXY[LEGPOS].sX = PLAYER_INFO_X + 204;			gMapScreenInvPocketXY[LEGPOS].sY = PLAYER_INFO_Y + 98;	// LEGPOS,
-	gMapScreenInvPocketXY[HEAD1POS].sX = PLAYER_INFO_X + 21;		gMapScreenInvPocketXY[HEAD1POS].sY = PLAYER_INFO_Y + 9;	// HEAD1POS
-	gMapScreenInvPocketXY[HEAD2POS].sX = PLAYER_INFO_X + 21;		gMapScreenInvPocketXY[HEAD2POS].sY = PLAYER_INFO_Y + 33;	// HEAD2POS
-	gMapScreenInvPocketXY[HANDPOS].sX = PLAYER_INFO_X + 21;			gMapScreenInvPocketXY[HANDPOS].sY = PLAYER_INFO_Y + 87;	// HANDPOS,
-	gMapScreenInvPocketXY[SECONDHANDPOS].sX = PLAYER_INFO_X + 21;	gMapScreenInvPocketXY[SECONDHANDPOS].sY = PLAYER_INFO_Y + 111;	// SECONDHANDPOS
-	gMapScreenInvPocketXY[BIGPOCK1POS].sX = PLAYER_INFO_X + 98;		gMapScreenInvPocketXY[BIGPOCK1POS].sY = PLAYER_INFO_Y + 144;	// BIGPOCK1
-	gMapScreenInvPocketXY[BIGPOCK2POS].sX = PLAYER_INFO_X + 98;		gMapScreenInvPocketXY[BIGPOCK2POS].sY = PLAYER_INFO_Y + 168;	// BIGPOCK2
-	gMapScreenInvPocketXY[BIGPOCK3POS].sX = PLAYER_INFO_X + 98;		gMapScreenInvPocketXY[BIGPOCK3POS].sY = PLAYER_INFO_Y + 192;	// BIGPOCK3
-	gMapScreenInvPocketXY[BIGPOCK4POS].sX = PLAYER_INFO_X + 98;		gMapScreenInvPocketXY[BIGPOCK4POS].sY = PLAYER_INFO_Y + 216;	// BIGPOCK4
-	gMapScreenInvPocketXY[SMALLPOCK1POS].sX = PLAYER_INFO_X + 22;	gMapScreenInvPocketXY[SMALLPOCK1POS].sY = PLAYER_INFO_Y + 144;	// SMALLPOCK1
-	gMapScreenInvPocketXY[SMALLPOCK2POS].sX = PLAYER_INFO_X + 22;	gMapScreenInvPocketXY[SMALLPOCK2POS].sY = PLAYER_INFO_Y + 168;	// SMALLPOCK2
-	gMapScreenInvPocketXY[SMALLPOCK3POS].sX = PLAYER_INFO_X + 22;	gMapScreenInvPocketXY[SMALLPOCK3POS].sY = PLAYER_INFO_Y + 192;	// SMALLPOCK3
-	gMapScreenInvPocketXY[SMALLPOCK4POS].sX = PLAYER_INFO_X + 22;	gMapScreenInvPocketXY[SMALLPOCK4POS].sY = PLAYER_INFO_Y + 216;	// SMALLPOCK4
-	gMapScreenInvPocketXY[SMALLPOCK5POS].sX = PLAYER_INFO_X + 60;	gMapScreenInvPocketXY[SMALLPOCK5POS].sY = PLAYER_INFO_Y + 144;	// SMALLPOCK5
-	gMapScreenInvPocketXY[SMALLPOCK6POS].sX = PLAYER_INFO_X + 60;	gMapScreenInvPocketXY[SMALLPOCK6POS].sY = PLAYER_INFO_Y + 168;	// SMALLPOCK6
-	gMapScreenInvPocketXY[SMALLPOCK7POS].sX = PLAYER_INFO_X + 60;	gMapScreenInvPocketXY[SMALLPOCK7POS].sY = PLAYER_INFO_Y + 192;	// SMALLPOCK7
-	gMapScreenInvPocketXY[SMALLPOCK8POS].sX = PLAYER_INFO_X + 60;	gMapScreenInvPocketXY[SMALLPOCK8POS].sY = PLAYER_INFO_Y + 216;	// SMALLPOCK8
-
-	// item description
-	NAME_WIDTH						= 51;
-	ASSIGN_WIDTH					= 51;
-	SLEEP_WIDTH						= 19; 
-	LOC_WIDTH						= 32;
-	DEST_ETA_WIDTH					= 33;
-	TIME_REMAINING_WIDTH			= 28;	
-	CHAR_HP_WID						= 42;
-	CHAR_MORALE_WID					= 42;	
-	PIC_NAME_WID					= 52;
-	CHAR_NAME_WID					= 150;
-	CHAR_TIME_REMAINING_WID			= 51;		
-	MAP_ITEMDESC_START_Y			= PLAYER_INFO_Y;
-	INV_REGION_X					= PLAYER_INFO_X;
-	INV_REGION_Y					= PLAYER_INFO_Y;
-	INV_REGION_WIDTH				= 261;
-	INV_REGION_HEIGHT				= 359-94;
-	INV_BTN_X						= PLAYER_INFO_X + 217;
-	INV_BTN_Y						= PLAYER_INFO_Y + 210;
-	INV_BDROP_Y						= 0;	// Not used in old inventory
-	MAP_ARMOR_LABEL_Y				= yResOffset + 180;
-	MAP_ARMOR_Y						= yResOffset + 189;
-	MAP_ARMOR_PERCENT_Y				= yResOffset + 190;
-	MAP_WEIGHT_LABEL_Y				= yResOffset + 256;
-	MAP_WEIGHT_Y					= yResOffset + 266;
-	MAP_WEIGHT_PERCENT_Y			= yResOffset + 266;
-	MAP_CAMMO_LABEL_Y				= yResOffset + 283;
-	MAP_CAMMO_Y						= yResOffset + 292;
-	MAP_CAMMO_PERCENT_Y				= yResOffset + 293;
-	MAP_PERCENT_WIDTH				= 20;
-	MAP_PERCENT_HEIGHT				= 10;
-	MAP_INV_STATS_TITLE_FONT_COLOR	= 6;
-	MAP_INV_STATS_TEXT_FONT_COLOR	= 5;
-	PLAYER_INFO_FACE_START_Y		= yResOffset + 17;
-	PLAYER_INFO_FACE_END_Y			= yResOffset + 76;
-	INV_BODY_Y						= yResOffset + 116;
-
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		CLOCK_Y_START					= (MAP_BORDER_Y_OFFSET + 298);
-
-		DEST_PLOT_X						= (MAP_BORDER_X_OFFSET + 463);
-		DEST_PLOT_Y						= (MAP_BORDER_Y_OFFSET + 345);
-
-		CLOCK_ETA_X						= (MAP_BORDER_X_OFFSET + 484) + xResOffset;
-		CLOCK_HOUR_X_START				= (MAP_BORDER_X_OFFSET + 518) + xResOffset;
-		CLOCK_MIN_X_START				= (MAP_BORDER_X_OFFSET + 538) + xResOffset;
-	}
-	else if (iResolution < _1024x768)
-	{
-		CLOCK_Y_START					= (MAP_BORDER_Y_OFFSET + 298 + 120);
-
-		DEST_PLOT_X						= (MAP_BORDER_X_OFFSET + 463 + 80);
-		DEST_PLOT_Y						= (MAP_BORDER_Y_OFFSET + 345 + 120);
-
-		CLOCK_ETA_X						= (MAP_BORDER_X_OFFSET + 484 + 80) + xResOffset;
-		CLOCK_HOUR_X_START				= (MAP_BORDER_X_OFFSET + 518 + 80) + xResOffset;
-		CLOCK_MIN_X_START				= (MAP_BORDER_X_OFFSET + 538 + 80) + xResOffset;
-	}
-	else
-	{
-		CLOCK_Y_START					= (MAP_BORDER_Y_OFFSET + 298 + 285);
-
-		DEST_PLOT_X						= (MAP_BORDER_X_OFFSET + 463 + 180);
-		DEST_PLOT_Y						= (MAP_BORDER_Y_OFFSET + 345 + 285);
-
-		CLOCK_ETA_X						= (MAP_BORDER_X_OFFSET + 484 + 180) + xResOffset;
-		CLOCK_HOUR_X_START				= (MAP_BORDER_X_OFFSET + 518 + 180) + xResOffset;
-		CLOCK_MIN_X_START				= (MAP_BORDER_X_OFFSET + 538 + 180) + xResOffset;
-	}
-
-	// contract
-	CONTRACT_Y						= yResOffset + 50;
-
-	// trash can
-	TRASH_CAN_Y						= 211 + PLAYER_INFO_Y;
-	TRASH_CAN_WIDTH					= 193 - 165;
-	TRASH_CAN_HEIGHT				= 239 - 217;
-
-	// keyring
-	MAP_KEYRING_Y					= yResOffset + 271;
-
-	//Text offsets
-	Y_OFFSET						= 2;
-
-	// The boxes defines
-	TRAIN_Y_OFFSET					= 53;
-	TRAIN_X_OFF						= 65;
-	TRAIN_WID						= 80;
-	TRAIN_HEIG						= 47;
-	STRING_X_OFFSET					= 10;
-	STRING_Y_OFFSET					= 5;
-	POP_UP_BOX_Y					= yResOffset + 0;
-	POP_UP_BOX_WIDTH				= 60;
-	POP_UP_BOX_HEIGHT				= 100;
-	MOUSE_PTR_Y_OFFSET				= 3;
-	POP_UP_Y_OFFSET					= 3;
-	TRAIN_TEXT_Y_OFFSET				= 4;
-
-	// char stat positions
-	STR_Y							= yResOffset + 42;
-	DEX_X							= STR_X;
-	DEX_Y							= yResOffset + 32;
-	AGL_X							= STR_X;
-	AGL_Y							= yResOffset + 22;
-	LDR_X							= STR_X;
-	LDR_Y							= yResOffset + 52;
-	WIS_X							= STR_X;
-	WIS_Y							= yResOffset + 62;
-	LVL_Y							= AGL_Y;
-	MRK_X							= LVL_X;
-	MRK_Y							= DEX_Y;
-	MEC_X							= LVL_X;
-	MEC_Y							= STR_Y;
-	EXP_X							= LVL_X;
-	EXP_Y							= LDR_Y;
-	MED_X							= LVL_X;
-	MED_Y							= WIS_Y;
-
-	STAT_WID						= 15;
-	STAT_HEI						= GetFontHeight(CHAR_FONT);
-
-	PIC_NAME_Y						= yResOffset + 66 + 3;
-	PIC_NAME_HEI					= yResOffset + 75 - PIC_NAME_Y;
-	CHAR_NAME_Y						= yResOffset + 2 + 3;
-	CHAR_NAME_HEI					= yResOffset + 11 - CHAR_NAME_Y;
-	CHAR_LOC_Y						= yResOffset + 84;
-	CHAR_LOC_WID					= 16;
-	CHAR_LOC_HEI					= 9;
-	CHAR_TIME_REMAINING_Y			= yResOffset + 65;
-	CHAR_TIME_REMAINING_HEI			= GetFontHeight(CHAR_FONT);
-	CHAR_SALARY_X					= CHAR_TIME_REMAINING_X;
-	CHAR_SALARY_Y					= yResOffset + 79;
-	CHAR_SALARY_WID					= CHAR_TIME_REMAINING_WID - 8;
-	CHAR_SALARY_HEI					= CHAR_TIME_REMAINING_HEI;
-	CHAR_MEDICAL_X					= CHAR_TIME_REMAINING_X;
-	CHAR_MEDICAL_Y					= yResOffset + 93;
-	CHAR_MEDICAL_WID				= CHAR_TIME_REMAINING_WID - 8;
-	CHAR_MEDICAL_HEI				= CHAR_TIME_REMAINING_HEI;
-	CHAR_ASSIGN1_Y					= yResOffset + 18;
-	CHAR_ASSIGN2_Y					= yResOffset + 31;
-	CHAR_ASSIGN_WID					= 257 - 178;
-	CHAR_ASSIGN_HEI					= 39 - 29;
-	CHAR_MORALE_HEI					= yResOffset + 101 - CHAR_MORALE_Y;
-	CHAR_HP_Y						= yResOffset + 77 + 3;
-	CHAR_HP_HEI						= yResOffset + 90 - CHAR_HP_Y;
-	CHAR_MORALE_Y					= yResOffset + 91 + 3;
-	CROSS_Y							= yResOffset + 83;
-	CROSS_HEIGHT					= 20;
-	CROSS_WIDTH						= 20;
-	CHAR_PAY_Y						= yResOffset + 80 + 4;
-	CHAR_PAY_HEI					= GetFontHeight(CHAR_FONT);
-	CHAR_PAY_WID					= CROSS_X-CHAR_PAY_X;
-	SOLDIER_PIC_Y					= yResOffset + 20;
-	SOLDIER_HAND_Y					= yResOffset + 81;
-
-	gSCamoXY.sX = INV_BODY_X;	
-	gSCamoXY.sY = INV_BODY_Y;	// X, Y Location of Map screen's Camouflage region
-
-
-	return ( TRUE );
-}
 BOOLEAN InitializeInvPanelCoordsNew()
 {
 	PLAYER_INFO_Y					= yResOffset + 107;
@@ -6867,7 +6638,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 							}
 							if( fCtrl )
 							{
-								if ( UsingNewInventorySystem() && fShowInventoryFlag && fShowMapInventoryPool && !gTacticalStatus.fEnemyInSector)
+								if ( fShowInventoryFlag && fShowMapInventoryPool && !gTacticalStatus.fEnemyInSector)
 								{
 									//CHRISL: pickup all items to vehicle
 									if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
@@ -7091,7 +6862,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					break;
 				case 'K':
 					//CHRISL: Swap gunsling
-					if ( bSelectedInfoChar != -1 && fShowInventoryFlag && UsingNewInventorySystem() == true )
+					if ( bSelectedInfoChar != -1 && fShowInventoryFlag )
 					{
 						SOLDIERTYPE *pSoldier = MercPtrs[ gCharactersList[ bSelectedInfoChar ].usSolID ];
 						if (fAlt)
@@ -8507,10 +8278,7 @@ void CreateDestroyMapInvButton()
 	fTeamPanelDirty=TRUE;
 
 	// CHRISL: Setup default coords
-	if((UsingNewInventorySystem() == true))
-		InitializeInvPanelCoordsNew();
-	else
-		InitializeInvPanelCoordsOld();
+	InitializeInvPanelCoordsNew();
 
 	// r9290: Removed body inventory region in mapscreen for vehicles completely. There was no image rendered anyway, this way no popup message duplicating status will be shown and consumables won't popup the "Heh?" error either.
 	//InitInvSlotInterface( gMapScreenInvPocketXY, &gSCamoXY, MAPInvMoveCallback, MAPInvClickCallback, MAPInvMoveCamoCallback, MAPInvClickCamoCallback, FALSE );
@@ -8577,7 +8345,7 @@ void BltCharInvPanel()
 	pDestBuf = (UINT16*)LockVideoSurface( guiSAVEBUFFER, &uiDestPitchBYTES);
 	GetVideoObject(&hCharListHandle, guiMAPINV);
 	// CHRISL: Changed last parameter so we can display graphic based on inventory system used
-	if((UsingNewInventorySystem() == true) && gGameExternalOptions.fVehicleInventory && (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+	if(gGameExternalOptions.fVehicleInventory && (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
 	{
 		if(fResetMapCoords)
 		{
@@ -8588,21 +8356,16 @@ void BltCharInvPanel()
 		}
 		disOpt = 2;
 	}
-	else if((UsingNewInventorySystem() == true))
+	else
 	{
 		if(fResetMapCoords)
 		{
 			InitializeInvPanelCoordsNew();
 			// This function sets the mouse regions for the soldier inventory
-			InitInventorySoldier(gMapScreenInvPocketXY, MAPInvMoveCallback, MAPInvClickCallback, FALSE, TRUE);
+			InitInventorySoldier(gMapScreenInvPocketXY, MAPInvMoveCallback, MAPInvClickCallback, FALSE);
 			fResetMapCoords=FALSE;
 		}
 		disOpt = 1;
-	}
-	else
-	{
-		//InitializeInvPanelCoordsOld();
-		InitInventorySoldier(gMapScreenInvPocketXY, MAPInvMoveCallback, MAPInvClickCallback, FALSE, FALSE);
 	}
 
 	Blt8BPPDataTo16BPPBufferTransparent( pDestBuf, uiDestPitchBYTES, hCharListHandle, PLAYER_INFO_X, PLAYER_INFO_Y, disOpt);
@@ -8957,9 +8720,8 @@ void MAPInvClickCallback( MOUSE_REGION *pRegion, INT32 iReason )
 	uiHandPos = MSYS_GetRegionUserData( pRegion, 0 );
 
 	// CHRISL: Are we in combat, wearing a backpack with the zipper closed?  Don't allow access to backpack items
-	if((UsingNewInventorySystem() == true))
-		if(icLBE[uiHandPos] == BPACKPOCKPOS && (!(pSoldier->flags.ZipperFlag) || (pSoldier->flags.ZipperFlag && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND)) && (gTacticalStatus.uiFlags & INCOMBAT) && (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP ))
-			iReason = MSYS_CALLBACK_REASON_NONE;
+	if(icLBE[uiHandPos] == BPACKPOCKPOS && (!(pSoldier->flags.ZipperFlag) || (pSoldier->flags.ZipperFlag && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND)) && (gTacticalStatus.uiFlags & INCOMBAT) && (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP ))
+		iReason = MSYS_CALLBACK_REASON_NONE;
 	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
 	{
 		// If we do not have an item in hand, start moving it
@@ -8994,7 +8756,7 @@ void MAPInvClickCallback( MOUSE_REGION *pRegion, INT32 iReason )
 			all items in the relevant IC Group pockets out of the soldiers inventory and put them into the LBE items
 			inventory. But first, find out if we already have a LBE item inventory for this item and this merc.  If we 
 			do, remove the items from it and place them into the sector the LBE inventory is located in.*/
-			if((UsingNewInventorySystem() == true) && !(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+			if(!(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
 			{
 				/*if we pick up a backpack without reactivating the drop pack button, and we have a
 				dropkey, reactivate the button*/
@@ -9165,7 +8927,7 @@ void MAPInvClickCallback( MOUSE_REGION *pRegion, INT32 iReason )
 				// else handle normally
 			}
 
-			if((UsingNewInventorySystem() == true) && !(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+			if(!(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
 			{
 				if((uiHandPos == VESTPOCKPOS || uiHandPos == LTHIGHPOCKPOS || uiHandPos == RTHIGHPOCKPOS || uiHandPos == CPACKPOCKPOS || uiHandPos == BPACKPOCKPOS) && CanItemFitInPosition(pSoldier, gpItemPointer, uiHandPos, FALSE))
 				{
@@ -10943,11 +10705,7 @@ void RenderTeamRegionBackground( void )
 	MarkAllBoxesAsAltered( );
 
 	// restore background for area
-	if(fShowInventoryFlag == TRUE && UsingNewInventorySystem() == false)
-	{
-		RestoreExternBackgroundRect( 0 + xResOffset, 107 + yResOffset, 261, SCREEN_HEIGHT - 107 - 121 - yResOffset);
-	}
-	else if(fShowInventoryFlag == TRUE && iResolution >= _640x480 && iResolution < _800x600)
+	if(fShowInventoryFlag == TRUE && iResolution >= _640x480 && iResolution < _800x600)
 	{
 		RestoreExternBackgroundRect( 0 + xResOffset, 107 + yResOffset, 261, SCREEN_HEIGHT - 107 - yResOffset );
 	}

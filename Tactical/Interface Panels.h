@@ -77,7 +77,6 @@ void EnableSMPanelButtons( BOOLEAN fEnable, BOOLEAN fFromItemPickup );
  */
 //BOOLEAN InitializeSMPanelCoords( ); 
 BOOLEAN InitializeSMPanelCoordsNew();
-BOOLEAN InitializeSMPanelCoordsOld(); 
 
 
 BOOLEAN CreateTEAMPanelButtons( );
@@ -114,7 +113,6 @@ void RenderTownIDString( INT16 sX, INT16 sY );
 void KeyRingSlotInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason );
 // CHRISL: New functions to handle initialization of inventory systems
 void InitNewInventorySystem( );
-void InitOldInventorySystem( );
 
 
 
