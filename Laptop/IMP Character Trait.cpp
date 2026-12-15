@@ -140,30 +140,27 @@ void EnterIMPCharacterTrait( void )
 
 	HandleCharacterTraitButtonStates( );
 
-	if ( gGameOptions.fNewTraitSystem )
+	// add regions for help texts
+	UINT16 usPosX = IMP_CHARACTER_1ST_COLUMN_START_X + 62;
+	UINT16 usPosY = IMP_CHARACTER_1ST_COLUMN_START_Y + 8;
+	for( UINT8 ubCnt=0; ubCnt<IMP_NUMBER_CHARACTER_TRAITS; ubCnt++ )
 	{
-		// add regions for help texts
-		UINT16 usPosX = IMP_CHARACTER_1ST_COLUMN_START_X + 62;
-		UINT16 usPosY = IMP_CHARACTER_1ST_COLUMN_START_Y + 8;
-		for( UINT8 ubCnt=0; ubCnt<(gGameOptions.fNewTraitSystem ? IMP_NUMBER_CHARACTER_TRAITS : IMP_NUMBER_ATTITUDES); ubCnt++ )
-		{
-			MSYS_DefineRegion( &gMR_CharacterTraitHelpTextRegions[ubCnt], ( usPosX ), ( usPosY ),
-							(usPosX + 156), ( usPosY + 17), MSYS_PRIORITY_HIGH,
-								MSYS_NO_CURSOR, MSYS_NO_CALLBACK, NULL );
-			MSYS_AddRegion( &gMR_CharacterTraitHelpTextRegions[ubCnt] );
-			
-			//Determine the next x location
-			if( ubCnt < (gGameOptions.fNewTraitSystem ? 6 : 5) )
-				usPosX = IMP_CHARACTER_1ST_COLUMN_START_X + 62;
-			else
-				usPosX = IMP_CHARACTER_2ND_COLUMN_START_X + 62;
+		MSYS_DefineRegion( &gMR_CharacterTraitHelpTextRegions[ubCnt], ( usPosX ), ( usPosY ),
+						(usPosX + 156), ( usPosY + 17), MSYS_PRIORITY_HIGH,
+							MSYS_NO_CURSOR, MSYS_NO_CALLBACK, NULL );
+		MSYS_AddRegion( &gMR_CharacterTraitHelpTextRegions[ubCnt] );
+		
+		//Determine the next x location
+		if( ubCnt < 6 )
+			usPosX = IMP_CHARACTER_1ST_COLUMN_START_X + 62;
+		else
+			usPosX = IMP_CHARACTER_2ND_COLUMN_START_X + 62;
 
-			//Determine the next Y location
-			if( ubCnt == (gGameOptions.fNewTraitSystem ? 6 : 5) )
-				usPosY = IMP_CHARACTER_2ND_COLUMN_START_Y + 8;
-			else
-				usPosY += IMP_CHARACTER_TRAIT__SPACE_BTN_BUTTONS;
-		}
+		//Determine the next Y location
+		if( ubCnt == 6 )
+			usPosY = IMP_CHARACTER_2ND_COLUMN_START_Y + 8;
+		else
+			usPosY += IMP_CHARACTER_TRAIT__SPACE_BTN_BUTTONS;
 	}
 }
 
@@ -174,10 +171,7 @@ void RenderIMPCharacterTrait( void )
 	RenderProfileBackGround();
 
 	//Display the title
-	if ( gGameOptions.fNewTraitSystem )
-		DrawTextToScreen( gzIMPCharacterTraitText[IMP_NUMBER_CHARACTER_TRAITS], LAPTOP_SCREEN_UL_X - 111, LAPTOP_TITLE_Y, LAPTOP_TEXT_WIDTH, FONT14ARIAL, FONT_MCOLOR_WHITE, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
-	else
-		DrawTextToScreen( gzIMPAttitudesText[IMP_NUMBER_ATTITUDES], LAPTOP_SCREEN_UL_X - 111, LAPTOP_TITLE_Y, LAPTOP_TEXT_WIDTH, FONT14ARIAL, FONT_MCOLOR_WHITE, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
+	DrawTextToScreen( gzIMPCharacterTraitText[IMP_NUMBER_CHARACTER_TRAITS], LAPTOP_SCREEN_UL_X - 111, LAPTOP_TITLE_Y, LAPTOP_TEXT_WIDTH, FONT14ARIAL, FONT_MCOLOR_WHITE, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
 
 	IMPCharacterTraitDisplayCharacterTraits();
 }
@@ -190,7 +184,7 @@ void ExitIMPCharacterTrait( void )
 	DeleteVideoObjectFromIndex( guiIST_GreyGoldBox2 );
 
 	//remove the skill buttons
-	for(iCnt = 0; iCnt < (gGameOptions.fNewTraitSystem ? IMP_NUMBER_CHARACTER_TRAITS : IMP_NUMBER_ATTITUDES); iCnt++)
+	for(iCnt = 0; iCnt < IMP_NUMBER_CHARACTER_TRAITS; iCnt++)
 	{
 		//if there is a button allocated
 		if( giIMPCharacterTraitAnswerButton[iCnt] != -1 )
@@ -199,8 +193,7 @@ void ExitIMPCharacterTrait( void )
 			UnloadButtonImage(giIMPCharacterTraitAnswerButtonImage[ iCnt ] );
 		}
 
-		if ( gGameOptions.fNewTraitSystem )
-			MSYS_RemoveRegion( &gMR_CharacterTraitHelpTextRegions[iCnt] );
+		MSYS_RemoveRegion( &gMR_CharacterTraitHelpTextRegions[iCnt] );
 	}
 
 	RemoveButton( giIMPCharacterTraitFinsihButton );
@@ -227,7 +220,7 @@ void AddImpCharacterTraitButtons()
 	usPosX = IMP_CHARACTER_1ST_COLUMN_START_X;
 	usPosY = IMP_CHARACTER_1ST_COLUMN_START_Y;
 
-	for(iCnt = 0; iCnt < (gGameOptions.fNewTraitSystem ? IMP_NUMBER_CHARACTER_TRAITS : IMP_NUMBER_ATTITUDES) ; iCnt++)
+	for(iCnt = 0; iCnt < IMP_NUMBER_CHARACTER_TRAITS ; iCnt++)
 	{
 		//reset
 		giIMPCharacterTraitAnswerButton[iCnt] = -1;
@@ -255,13 +248,13 @@ void AddImpCharacterTraitButtons()
 		//ButtonList[ giIMPCharacterTraitAnswerButton[ iCnt ] ]->ubSoundSchemeID = 0;
 
 		//Determine the next x location
-		if( iCnt < (gGameOptions.fNewTraitSystem ? 6 : 5) )
+		if( iCnt < 6 )
 			usPosX = IMP_CHARACTER_1ST_COLUMN_START_X;
 		else
 			usPosX = IMP_CHARACTER_2ND_COLUMN_START_X;
 
 		//Determine the next Y location
-		if( iCnt == (gGameOptions.fNewTraitSystem ? 6 : 5) )
+		if( iCnt == 6 )
 			usPosY = IMP_CHARACTER_2ND_COLUMN_START_Y;
 		else
 			usPosY += IMP_CHARACTER_TRAIT__SPACE_BTN_BUTTONS;
@@ -296,13 +289,13 @@ void HandleIMPCharacterTraitAnswers( UINT32 uiSkillPressed )
 	}
 
 	//reset all other buttons
-	for( bCnt=0; bCnt < (gGameOptions.fNewTraitSystem ? IMP_NUMBER_CHARACTER_TRAITS : IMP_NUMBER_ATTITUDES); bCnt++ )
+	for( bCnt=0; bCnt < IMP_NUMBER_CHARACTER_TRAITS; bCnt++ )
 	{
 		gfCharacterTraitQuestions[ bCnt ] = FALSE;
 	}
 
 	//make sure its a valid character trait
-	if( uiSkillPressed > (UINT32)(gGameOptions.fNewTraitSystem ? IMP_NUMBER_CHARACTER_TRAITS : IMP_NUMBER_ATTITUDES) )
+	if( uiSkillPressed > (UINT32)IMP_NUMBER_CHARACTER_TRAITS )
 	{
 		Assert( 0 );
 		return;
@@ -339,7 +332,7 @@ void HandleCharacterTraitButtonStates( )
 {
 	INT8 bCnt;
 
-	for( bCnt=0; bCnt < (gGameOptions.fNewTraitSystem ? IMP_NUMBER_CHARACTER_TRAITS : IMP_NUMBER_ATTITUDES); bCnt++ )
+	for( bCnt=0; bCnt < IMP_NUMBER_CHARACTER_TRAITS; bCnt++ )
 	{
 
 		//if the skill is selected ( ie depressed )
@@ -367,7 +360,7 @@ void IMPCharacterTraitDisplayCharacterTraits()
 	usPosX = IMP_CHARACTER_1ST_COLUMN_START_X + IMP_CHARACTER_TRAIT__TEXT_OFFSET_X;
 	usPosY = IMP_CHARACTER_1ST_COLUMN_START_Y + IMP_CHARACTER_TRAIT__TEXT_OFFSET_Y;
 
-	for( bCnt=0; bCnt<(gGameOptions.fNewTraitSystem ? IMP_NUMBER_CHARACTER_TRAITS : IMP_NUMBER_ATTITUDES); bCnt++ )
+	for( bCnt=0; bCnt<IMP_NUMBER_CHARACTER_TRAITS; bCnt++ )
 	{
 		usBoxPosX = usPosX - IMP_CHARACTER_TRAIT__GREY_BOX_OFFSET_X;
 		usBoxPosY = usPosY - IMP_CHARACTER_TRAIT__GREY_BOX_OFFSET_Y;
@@ -385,24 +378,18 @@ void IMPCharacterTraitDisplayCharacterTraits()
 		}
 
 		//draw the text to the screenx
-		if ( gGameOptions.fNewTraitSystem )
-			DrawTextToScreen( gzIMPCharacterTraitText[ bCnt ], usPosX, usPosY, 0, IMP_CHARACTER_TRAIT__FONT, IMP_CHARACTER_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
-		else
-			DrawTextToScreen( gzIMPAttitudesText[ bCnt ], usPosX, usPosY, 0, IMP_CHARACTER_TRAIT__FONT, IMP_CHARACTER_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
+		DrawTextToScreen( gzIMPCharacterTraitText[ bCnt ], usPosX, usPosY, 0, IMP_CHARACTER_TRAIT__FONT, IMP_CHARACTER_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
 
-		if ( gGameOptions.fNewTraitSystem )
-		{
-			AssignCharacterTraitHelpText( bCnt );
-		}
+		AssignCharacterTraitHelpText( bCnt );
 
 		//Determine the next x location
-		if( bCnt < (gGameOptions.fNewTraitSystem ? 6 : 5) )
+		if( bCnt < 6 )
 			usPosX = IMP_CHARACTER_1ST_COLUMN_START_X + IMP_CHARACTER_TRAIT__TEXT_OFFSET_X;
 		else
 			usPosX = IMP_CHARACTER_2ND_COLUMN_START_X + IMP_CHARACTER_TRAIT__TEXT_OFFSET_X;
 
 		//Determine the next Y location
-		if( bCnt == (gGameOptions.fNewTraitSystem ? 6 : 5) )
+		if( bCnt == 6 )
 			usPosY = IMP_CHARACTER_2ND_COLUMN_START_Y + IMP_CHARACTER_TRAIT__TEXT_OFFSET_Y;
 		else
 			usPosY += IMP_CHARACTER_TRAIT__SPACE_BTN_BUTTONS;
@@ -463,7 +450,7 @@ INT8 iChosenCharacterTrait()
 	INT8 iCharacterTraitNumber = 0;
 
 	//loop through all the buttons and reset them
-	for( bCnt=0; bCnt<(gGameOptions.fNewTraitSystem ? IMP_NUMBER_CHARACTER_TRAITS : IMP_NUMBER_ATTITUDES); bCnt++ )
+	for( bCnt=0; bCnt<IMP_NUMBER_CHARACTER_TRAITS; bCnt++ )
 	{
 		//if the trait is selected
 		if( gfCharacterTraitQuestions[ bCnt ] )

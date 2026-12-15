@@ -804,7 +804,7 @@ INT8 GetLastSelectedMinorTrait( void )
 UINT8 StrengthRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 		// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -828,7 +828,7 @@ UINT8 StrengthRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 UINT8 DexterityRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -881,7 +881,7 @@ UINT8 DexterityRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 UINT8 AgilityRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -934,7 +934,7 @@ UINT8 AgilityRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 UINT8 HealthRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -959,7 +959,7 @@ UINT8 HealthRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 UINT8 WisdomRequiredAdjustmentForMinorTraits(INT32 iInitialValue)
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -986,7 +986,7 @@ UINT8 WisdomRequiredAdjustmentForMinorTraits(INT32 iInitialValue)
 UINT8 LeaderShipRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -1026,7 +1026,7 @@ UINT8 MedicalRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 UINT8 ExplosivesRequiredAdjustmentForMinorTraits( INT32 iInitialValue )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}

@@ -472,7 +472,7 @@ void BtnIMPConfirmNo( GUI_BUTTON *btn,INT32 reason )
 extern void DebugStartingGear(STR szOutput);
 
 // SANDRO - improved this function
-//#define PROFILE_HAS_SKILL_TRAIT( p, t ) ( gGameOptions.fNewTraitSystem ? ((p->bSkillTrait == t) || (p->bSkillTrait2 == t) || (p->bSkillTrait3 == t)) : ((p->bSkillTrait == t) || (p->bSkillTrait2 == t)))
+//#define PROFILE_HAS_SKILL_TRAIT( p, t ) ((p->bSkillTrait == t) || (p->bSkillTrait2 == t) || (p->bSkillTrait3 == t))
 #define PROFILE_HAS_SKILL_TRAIT( p, t ) ( ProfileHasSkillTrait( p, t ) > 0 )
 // DBrot: need a check for experts
 #define PROFILE_HAS_EXPERT_TRAIT( p, t ) ( ProfileHasSkillTrait( p, t ) > 1 )
@@ -726,318 +726,161 @@ void GiveItemsToPC( UINT8 ubProfileId )
 	/////////////////////////////////////////////////////////////////////
 	// Check for new traits - SANDRO 
 	// DBrot: experts get other stuff
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		// MAJOR TRAITS
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, AUTO_WEAPONS_NT))
-		{	
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, AUTO_WEAPONS_NT))
-			{
+	// MAJOR TRAITS
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, AUTO_WEAPONS_NT))
+	{	
+		if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, AUTO_WEAPONS_NT))
+		{
  				GiveIMPRandomItems(pProfile,IMP_AUTO_WEAPONS_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_AUTO_WEAPONS);
-			}
 		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, HEAVY_WEAPONS_NT ))
+		else
 		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, HEAVY_WEAPONS_NT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_HEAVY_WEAPONS_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_HEAVY_WEAPONS);
-			}
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, SNIPER_NT))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, SNIPER_NT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_SNIPER_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_SNIPER);
-			}
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, RANGER_NT))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, RANGER_NT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_RANGER_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_RANGER);
-			}
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, GUNSLINGER_NT))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, GUNSLINGER_NT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_GUNSLINGER_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_GUNSLINGER);
-			}		
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, MARTIAL_ARTS_NT))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, MARTIAL_ARTS_NT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_MARTIAL_ARTS_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_MARTIAL_ARTS);
-			}
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, SQUADLEADER_NT))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, SQUADLEADER_NT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_SQUADLEADER_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_SQUADLEADER);
-			}
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, TECHNICIAN_NT) && ( iMechanical ) )
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, TECHNICIAN_NT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_TECHNICIAN_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_TECHNICIAN);
-			}
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, DOCTOR_NT ))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, DOCTOR_NT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_DOCTOR_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_DOCTOR);
-			}
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, COVERT_NT))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, COVERT_NT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_COVERT_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_COVERT);
-			}
-		}
-		// MINOR TRAITS
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, AMBIDEXTROUS_NT))
-		{
-			GiveIMPRandomItems(pProfile,IMP_AMBIDEXTROUS);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, MELEE_NT))
-		{
-			GiveIMPRandomItems(pProfile,IMP_MELEE);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, THROWING_NT))
-		{
-			GiveIMPRandomItems(pProfile,IMP_THROWING);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, NIGHT_OPS_NT))
-		{
-			GiveIMPRandomItems(pProfile,IMP_NIGHT_OPS);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, STEALTHY_NT))
-		{
-			GiveIMPRandomItems(pProfile,IMP_STEALTHY);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, ATHLETICS_NT))
-		{
-			GiveIMPRandomItems(pProfile,IMP_ATHLETICS);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, BODYBUILDING_NT))
-		{
-			GiveIMPRandomItems(pProfile,IMP_BODYBUILDING);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, DEMOLITIONS_NT))
-		{
-			GiveIMPRandomItems(pProfile,IMP_DEMOLITIONS);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, TEACHING_NT))
-		{
-			GiveIMPRandomItems(pProfile,IMP_TEACHING);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, SCOUTING_NT))
-		{
-			GiveIMPRandomItems(pProfile,IMP_SCOUTING);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, RADIO_OPERATOR_NT))
-		{
-			GiveIMPRandomItems(pProfile,IMP_RADIO_OPERATOR);
+			GiveIMPRandomItems(pProfile, IMP_AUTO_WEAPONS);
 		}
 	}
-	else
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, HEAVY_WEAPONS_NT ))
 	{
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, LOCKPICKING_OT) && ( iMechanical ) )
+		if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, HEAVY_WEAPONS_NT))
 		{
-			//MakeProfileInvItemAnySlot(pProfile, LOCKSMITHKIT, 100, 1);
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, LOCKPICKING_OT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_LOCKPICKING_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_LOCKPICKING);
-			}
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, ELECTRONICS_OT) && ( iMechanical ) )
-		{
-			//MakeProfileInvItemAnySlot(pProfile, METALDETECTOR, 100, 1);
-			GiveIMPRandomItems(pProfile,IMP_ELECTRONICS);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, CAMOUFLAGED_OT)) // TODO: Madd - other camouflage types, once we figure out a way to enable more traits
-		{
-			//MakeProfileInvItemAnySlot(pProfile, CAMOUFLAGEKIT, 100, 1);
-			GiveIMPRandomItems(pProfile,IMP_CAMOUFLAGED);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, AMBIDEXT_OT))
-		{
-			//MakeProfileInvItemAnySlot(pProfile, M950, 100, 1);
-			GiveIMPRandomItems(pProfile,IMP_AMBIDEXTROUS);
-		}
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, NIGHTOPS_OT))
-		{
-//			MakeProfileInvItemAnySlot(pProfile, SILENCER, 100, 2);
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, NIGHTOPS_OT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_NIGHT_OPS_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_NIGHT_OPS);
-			}
-		}
-		
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, HANDTOHAND_OT))
-		{
-			//MakeProfileInvItemAnySlot(pProfile, BRASS_KNUCKLES, 100, 1);
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, HANDTOHAND_OT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_MARTIAL_ARTS_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_MARTIAL_ARTS);
-			}
-		}
-
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, THROWING_OT))
-		{
-//			MakeProfileInvItemAnySlot(pProfile, THROWING_KNIFE, 100, 1);
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, THROWING_OT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_THROWING_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_THROWING);
-			}
-		}
-
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, STEALTHY_OT))
-		{
-//			MakeProfileInvItemAnySlot(pProfile, SILENCER, 100, 1);
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, STEALTHY_OT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_STEALTHY_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_STEALTHY);
-			}
-		}
-
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, KNIFING_OT))
-		{
-//			MakeProfileInvItemAnySlot(pProfile, COMBAT_KNIFE, 100, 1);
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, KNIFING_OT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_MELEE_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_MELEE);
-			}
-		}
-
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, MARTIALARTS_OT))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, MARTIALARTS_OT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_MARTIAL_ARTS_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_MARTIAL_ARTS);
-			}
-		}
-
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, PROF_SNIPER_OT))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, PROF_SNIPER_OT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_SNIPER_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_SNIPER);
-			}
-		}
-
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, TEACHING_OT))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, TEACHING_OT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_TEACHING_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_TEACHING);
-			}
-		}
-
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, AUTO_WEAPS_OT))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, AUTO_WEAPS_OT))
-			{
- 				GiveIMPRandomItems(pProfile,IMP_AUTO_WEAPONS_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_AUTO_WEAPONS);
-			}
-		}
-
-		if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, HEAVY_WEAPS_OT ))
-		{
-			if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, HEAVY_WEAPS_OT))
-			{
  				GiveIMPRandomItems(pProfile,IMP_HEAVY_WEAPONS_EXP);
-			}
-			else
-			{
-				GiveIMPRandomItems(pProfile, IMP_HEAVY_WEAPONS);
-			}
 		}
+		else
+		{
+			GiveIMPRandomItems(pProfile, IMP_HEAVY_WEAPONS);
+		}
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, SNIPER_NT))
+	{
+		if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, SNIPER_NT))
+		{
+ 				GiveIMPRandomItems(pProfile,IMP_SNIPER_EXP);
+		}
+		else
+		{
+			GiveIMPRandomItems(pProfile, IMP_SNIPER);
+		}
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, RANGER_NT))
+	{
+		if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, RANGER_NT))
+		{
+ 				GiveIMPRandomItems(pProfile,IMP_RANGER_EXP);
+		}
+		else
+		{
+			GiveIMPRandomItems(pProfile, IMP_RANGER);
+		}
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, GUNSLINGER_NT))
+	{
+		if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, GUNSLINGER_NT))
+		{
+ 				GiveIMPRandomItems(pProfile,IMP_GUNSLINGER_EXP);
+		}
+		else
+		{
+			GiveIMPRandomItems(pProfile, IMP_GUNSLINGER);
+		}		
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, MARTIAL_ARTS_NT))
+	{
+		if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, MARTIAL_ARTS_NT))
+		{
+ 				GiveIMPRandomItems(pProfile,IMP_MARTIAL_ARTS_EXP);
+		}
+		else
+		{
+			GiveIMPRandomItems(pProfile, IMP_MARTIAL_ARTS);
+		}
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, SQUADLEADER_NT))
+	{
+		if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, SQUADLEADER_NT))
+		{
+ 				GiveIMPRandomItems(pProfile,IMP_SQUADLEADER_EXP);
+		}
+		else
+		{
+			GiveIMPRandomItems(pProfile, IMP_SQUADLEADER);
+		}
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, TECHNICIAN_NT) && ( iMechanical ) )
+	{
+		if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, TECHNICIAN_NT))
+		{
+ 				GiveIMPRandomItems(pProfile,IMP_TECHNICIAN_EXP);
+		}
+		else
+		{
+			GiveIMPRandomItems(pProfile, IMP_TECHNICIAN);
+		}
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, DOCTOR_NT ))
+	{
+		if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, DOCTOR_NT))
+		{
+ 				GiveIMPRandomItems(pProfile,IMP_DOCTOR_EXP);
+		}
+		else
+		{
+			GiveIMPRandomItems(pProfile, IMP_DOCTOR);
+		}
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, COVERT_NT))
+	{
+		if( gGameExternalOptions.fExpertsGetDifferentChoices && PROFILE_HAS_EXPERT_TRAIT(ubProfileId, COVERT_NT))
+		{
+ 				GiveIMPRandomItems(pProfile,IMP_COVERT_EXP);
+		}
+		else
+		{
+			GiveIMPRandomItems(pProfile, IMP_COVERT);
+		}
+	}
+	// MINOR TRAITS
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, AMBIDEXTROUS_NT))
+	{
+		GiveIMPRandomItems(pProfile,IMP_AMBIDEXTROUS);
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, MELEE_NT))
+	{
+		GiveIMPRandomItems(pProfile,IMP_MELEE);
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, THROWING_NT))
+	{
+		GiveIMPRandomItems(pProfile,IMP_THROWING);
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, NIGHT_OPS_NT))
+	{
+		GiveIMPRandomItems(pProfile,IMP_NIGHT_OPS);
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, STEALTHY_NT))
+	{
+		GiveIMPRandomItems(pProfile,IMP_STEALTHY);
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, ATHLETICS_NT))
+	{
+		GiveIMPRandomItems(pProfile,IMP_ATHLETICS);
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, BODYBUILDING_NT))
+	{
+		GiveIMPRandomItems(pProfile,IMP_BODYBUILDING);
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, DEMOLITIONS_NT))
+	{
+		GiveIMPRandomItems(pProfile,IMP_DEMOLITIONS);
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, TEACHING_NT))
+	{
+		GiveIMPRandomItems(pProfile,IMP_TEACHING);
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, SCOUTING_NT))
+	{
+		GiveIMPRandomItems(pProfile,IMP_SCOUTING);
+	}
+	if (PROFILE_HAS_SKILL_TRAIT(ubProfileId, RADIO_OPERATOR_NT))
+	{
+		GiveIMPRandomItems(pProfile,IMP_RADIO_OPERATOR);
 	}
 	}
 	/////////////////////////////////////////////////////////////////////

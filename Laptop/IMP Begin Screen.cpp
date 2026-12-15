@@ -1347,8 +1347,8 @@ BOOLEAN CheckCharacterInputForEgg( void )
 	iMechanical = 0;
 		iExplosives = 99;
 		iMedical = 0;
-		iSkillA = AMBIDEXT_OT;
-		iSkillB = AUTO_WEAPS_OT;
+		iSkillA = AMBIDEXTROUS_NT;
+		iSkillB = AUTO_WEAPONS_NT;
 	iPersonality = NO_DISABILITY;
 		iAttitude = ATT_ASSHOLE;
 		iCurrentImpPage = IMP_FINISH;
@@ -1372,8 +1372,8 @@ BOOLEAN CheckCharacterInputForEgg( void )
 	iMechanical = 40;
 		iExplosives = 25;
 		iMedical = 60;
-		iSkillA = MARTIALARTS_OT;
-		iSkillB = AUTO_WEAPS_OT;
+		iSkillA = MARTIAL_ARTS_NT;
+		iSkillB = AUTO_WEAPONS_NT;
 	iPersonality = NO_DISABILITY;
 		iAttitude = ATT_FRIENDLY;
 		iCurrentImpPage = IMP_FINISH;
@@ -1397,8 +1397,8 @@ BOOLEAN CheckCharacterInputForEgg( void )
 	iMechanical = 100;
 		iExplosives = 100;
 		iMedical = 100;
-		iSkillA = MARTIALARTS_OT;
-		iSkillB = AUTO_WEAPS_OT;
+		iSkillA = MARTIAL_ARTS_NT;
+		iSkillB = AUTO_WEAPONS_NT;
 	iPersonality = NO_DISABILITY;
 		iAttitude = ATT_FRIENDLY;
 		iCurrentImpPage = IMP_FINISH;
@@ -1424,8 +1424,8 @@ BOOLEAN CheckCharacterInputForEgg( void )
 		iExplosives = 99;
 		iMedical = 75;
 
-		iSkillA = STEALTHY_OT;
-		iSkillB = MARTIALARTS_OT;
+		iSkillA = STEALTHY_NT;
+		iSkillB = MARTIAL_ARTS_NT;
 
 		iPersonality = NO_DISABILITY;
 		iAttitude = ATT_AGGRESSIVE;
@@ -1452,8 +1452,8 @@ BOOLEAN CheckCharacterInputForEgg( void )
 		iExplosives = 0;
 		iMedical = 99;
 
-		iSkillA = AUTO_WEAPS_OT;
-		iSkillB = AMBIDEXT_OT;
+		iSkillA = AUTO_WEAPONS_NT;
+		iSkillB = AMBIDEXTROUS_NT;
 
 		iPersonality = NO_DISABILITY;
 		iAttitude = ATT_ARROGANT;
@@ -1480,8 +1480,8 @@ BOOLEAN CheckCharacterInputForEgg( void )
 		iExplosives = 99;
 		iMedical = 35;
 
-		iSkillA = AUTO_WEAPS_OT;
-		iSkillB = MARTIALARTS_OT;
+		iSkillA = AUTO_WEAPONS_NT;
+		iSkillB = MARTIAL_ARTS_NT;
 
 		iPersonality = NO_DISABILITY;
 		iAttitude = ATT_AGGRESSIVE;
@@ -1508,8 +1508,8 @@ BOOLEAN CheckCharacterInputForEgg( void )
 		iExplosives = 99;
 		iMedical = 0;
 
-		iSkillA = AUTO_WEAPS_OT;
-		iSkillB = MARTIALARTS_OT;
+		iSkillA = AUTO_WEAPONS_NT;
+		iSkillB = MARTIAL_ARTS_NT;
 
 		iPersonality = NO_DISABILITY;
 		iAttitude = ATT_LONER;
@@ -1534,8 +1534,8 @@ BOOLEAN CheckCharacterInputForEgg( void )
 	iMechanical = 0;
 		iExplosives = 99;
 		iMedical = 0;
-		iSkillA = AMBIDEXT_OT;
-		iSkillB = AUTO_WEAPS_OT;
+		iSkillA = AMBIDEXTROUS_NT;
+		iSkillB = AUTO_WEAPONS_NT;
 	iPersonality = PSYCHO;
 		iAttitude = ATT_ASSHOLE;
 		iCurrentImpPage = IMP_FINISH;
@@ -1590,8 +1590,8 @@ BOOLEAN CheckCharacterInputForEgg( void )
 		iExplosives = 99;
 		iMedical = 60;
 
-		iSkillA = ELECTRONICS_OT;
-		iSkillB = LOCKPICKING_OT;
+		iSkillA = TECHNICIAN_NT;
+		iSkillB = TECHNICIAN_NT;
 
 		iPersonality = NO_DISABILITY;
 		iAttitude = ATT_LONER;
