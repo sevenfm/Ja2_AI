@@ -575,8 +575,8 @@ MOUSE_REGION		gSMInvCamoRegion;
 INT8						gbCompatibleAmmo[ NUM_INV_SLOTS ];
 INT8						gbInvalidPlacementSlot[ NUM_INV_SLOTS ];
 UINT16					us16BPPItemCyclePlacedItemColors[ 20 ];
-// Kaiden: Vehicle Inventory change - Increase this from 4-2 to 5-2
-UINT32					guiBodyInvVO[ 5 ][ 2 ];
+// gemini: shrink back to 4 body types (vehicle body silhouette STI is not used in NIV)
+UINT32					guiBodyInvVO[ 4 ][ 2 ];
 UINT32					guiGoldKeyVO;
 INT8						gbCompatibleApplyItem = FALSE;
 
@@ -1182,7 +1182,8 @@ void InitInventoryNew()
 		InitInvData(gSMInvData[50],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	17,	20,	0, 0);	// SMALLPOCK26
 		InitInvData(gSMInvData[51],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	17,	20,	0, 0);	// SMALLPOCK27
 		InitInvData(gSMInvData[52],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	17,	20,	0, 0);	// SMALLPOCK28
-		InitInvData(gSMInvData[52],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	17,	20,	0, 0);	// SMALLPOCK29
+		// gemini: fix duplicate index typo (52 -> 53 for SMALLPOCK29)
+		InitInvData(gSMInvData[53],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	17,	20,	0, 0);	// SMALLPOCK29
 		InitInvData(gSMInvData[54],	FALSE,	INV_BAR_DX,	INV_BAR_DY,	17,	20,	0, 0);	// SMALLPOCK30
 	}
 	else{
@@ -1501,18 +1502,15 @@ void RenderInvBodyPanel( SOLDIERTYPE *pSoldier, INT16 sX, INT16 sY )
 	// Blit body inv, based on body type
 	INT8 bSubImageIndex = gbCompatibleApplyItem;
 
-	// Kaiden: Vehicle Inventory change - Added IF Test, Else function call was
-	// the original statement
-	// r9289: Fixes random merc portraits sometimes appearing in a region where would merc inventory normally be when opening inventory of a vehicle.
-	//if ( (gGameExternalOptions.fVehicleInventory) && (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && UsingNewInventorySystem() == false )
-	if ((gGameExternalOptions.fVehicleInventory) && (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+	// gemini: vehicle silhouette STI is not loaded in NIV; skip vehicles and guard ubBodyType bounds
+	if ( (gGameExternalOptions.fVehicleInventory) && (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) )
 	{
-		BltVideoObjectFromIndex( guiSAVEBUFFER, guiBodyInvVO[4][bSubImageIndex], 0, sX, sY, VO_BLT_SRCTRANSPARENCY, NULL );
+		return;
 	}
-	else
+
+	if ( pSoldier->ubBodyType < 4 )
 	{
 		BltVideoObjectFromIndex( guiSAVEBUFFER, guiBodyInvVO[ pSoldier->ubBodyType ][ bSubImageIndex ], 0, sX, sY, VO_BLT_SRCTRANSPARENCY, NULL );
-
 	}
 }
 

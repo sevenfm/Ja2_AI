@@ -5874,19 +5874,6 @@ void WeaponKitSelectionUpdate(UINT8 selectedInventory = 0)
 				gMercProfiles[gbCurrentSoldier].bInvNumber[uiLoop] = 1;
 		}
 	}
-	// Last, go through and assign LBE items.  Only needed for new inventory system
-	for (uiLoop = INV_START_POS; uiLoop<NUM_INV_SLOTS; uiLoop++)
-	{
-		if (gMercProfileGear[gbCurrentSoldier][selectedInventory].inv[uiLoop] != NONE && Item[gMercProfileGear[uiLoop][0].inv[uiLoop]].usItemClass == IC_LBEGEAR)
-		{
-			gMercProfiles[gbCurrentSoldier].inv[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].inv[uiLoop];
-			gMercProfiles[gbCurrentSoldier].bInvStatus[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].iStatus[uiLoop];
-			if (uiLoop > 5)
-				gMercProfiles[gbCurrentSoldier].bInvNumber[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].iNumber[uiLoop];
-			else
-				gMercProfiles[gbCurrentSoldier].bInvNumber[uiLoop] = 1;
-		}
-	}
 	for(uiLoop=0; uiLoop<5; uiLoop++)
 	{
 		UINT32 uiLoop2 = uiLoop + VESTPOCKPOS;

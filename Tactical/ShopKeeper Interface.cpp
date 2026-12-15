@@ -7728,6 +7728,19 @@ void DealWithItemsStillOnTheTable()
 
 void ReturnItemToPlayerSomehow( INVENTORY_IN_SLOT *pInvSlot, SOLDIERTYPE *pDropSoldier )
 {
+	//CHRISL: We need to handle LBENODE items a little differently so we don't lose anything stored in them.  Instead of
+	// trying to return the item, simply drop the item to the ground.
+	// gemini: handle active LBE first and guard slot index to avoid inv[-1] OOB and item duplication
+	if ( pInvSlot->ItemObject.IsActiveLBE(0) == true )
+	{
+		if ( pInvSlot->bSlotIdInOtherLocation >= 0 && pInvSlot->bSlotIdInOtherLocation < (INT32)pDropSoldier->inv.size() )
+		{
+			pDropSoldier->inv[pInvSlot->bSlotIdInOtherLocation].initialize();
+		}
+		ShopkeeperAddItemToPool( pDropSoldier->sGridNo, &pInvSlot->ItemObject, VISIBLE, pDropSoldier->pathing.bLevel, 0, 0 );
+		return;
+	}
+
 	//if the item doesn't have a duplicate copy in its owner merc's inventory slot
 	if( pInvSlot->bSlotIdInOtherLocation == -1 )
 	{
@@ -7738,13 +7751,6 @@ void ReturnItemToPlayerSomehow( INVENTORY_IN_SLOT *pInvSlot, SOLDIERTYPE *pDropS
 			// drop it at the specified guy's feet instead
 			ShopkeeperAddItemToPool( pDropSoldier->sGridNo, &pInvSlot->ItemObject, VISIBLE, pDropSoldier->pathing.bLevel, 0, 0 );
 		}
-	}
-	//CHRISL: We need to handle LBENODE items a little differently so we don't lose anything stored in them.  Instead of
-	// trying to return the item, simply drop the item to the ground.
-	if(pInvSlot->ItemObject.IsActiveLBE(0) == true)
-	{
-		pDropSoldier->inv[pInvSlot->bSlotIdInOtherLocation].initialize();
-		ShopkeeperAddItemToPool( pDropSoldier->sGridNo, &pInvSlot->ItemObject, VISIBLE, pDropSoldier->pathing.bLevel, 0, 0 );
 	}
 }
 

@@ -1011,7 +1011,8 @@ UINT32 CountSuspicionValue( SOLDIERTYPE *pCovert, SOLDIERTYPE *pVictim )
 				uiValue += 2;
 			}
 			// wearing or carrying backpack is suspicious
-			if ( FindBackpackOnSoldier( pCovert ) )
+			// gemini: FindBackpackOnSoldier returns ITEM_NOT_FOUND (-1) when absent
+			if ( FindBackpackOnSoldier( pCovert ) != ITEM_NOT_FOUND )
 			{
 				uiValue += 2;
 			}
