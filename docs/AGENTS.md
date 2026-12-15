@@ -20,7 +20,7 @@
 
 ## 2. Repository Search & Context Boundaries
 This repository is a large (~1.12M LOC) legacy C/C++ project. To avoid wasting context tokens and slowing down searches:
-- **Always scope file searches (`grep`, symbol lookup, directory listing)** to the specific module directories relevant to the active task or feature specification.
+- **Always scope file searches (`rg`, `git grep`, symbol lookup, directory listing)** to the specific module directories relevant to the active task or feature specification. Prefer `rg` for untracked `GameDirectory/` XML/INI/Lua, logs, and external `Bugs/` folders, and `gh` for GitHub PRs/issues on `sevenfm/Ja2_AI`.
 - **Do NOT scan or read unrelated subsystems** (such as UI/front-end screens, map/world editors, multiplayer networking, low-level platform/graphics wrappers, or third-party external libraries) unless explicitly instructed by the user.
 - When inspecting simulation headers for struct layouts or function signatures, read only the specific declarations needed rather than dumping entire large files into context.
 - **CodeGraph MCP (`codegraph_explore`) — use selectively, not blindly:**
@@ -34,7 +34,7 @@ This repository is a large (~1.12M LOC) legacy C/C++ project. To avoid wasting c
 
 ## 3. Execution & Build Workflow
 1. **Plan First, Code in Phases:** Break implementation into small, logical phases (e.g., class interface & scoring -> state execution -> legacy hook injection).
-2. **Verify Compilation Continuously:** After completing each phase, run `msbuild` via the terminal on the target project/solution and resolve all compiler errors and warnings before moving to the next phase.
+2. **Verify Compilation Continuously:** After completing each phase, run `python .agents/skills/ja2-review/scripts/ja2_build.py` (wraps VS2022 `MSBuild.exe` for `--file`, `--project`, `--diff`, or `--all`, supports `--configs Debug MapEditor` and `--check-vs2013-parity`, and supports isolated `--asan` builds in `build/ASAN_<Config>/` without modifying `.vcxproj` files) and resolve all compiler errors before moving to the next phase.
 3. **Never Guess Legacy Signatures:** Always verify exact struct fields, enum values, macro definitions, and function signatures in existing headers before writing hook calls.
 4. **Preserve Side-Effect Safety:** Verify whether existing legacy functions mutate global buffers or entity state before calling them inside evaluation loops.
 5. **Deterministic Static Analysis (`Cppcheck` + `clang-tidy`) — for PR reviews, commit checks, and bug hunts:**
@@ -42,3 +42,7 @@ This repository is a large (~1.12M LOC) legacy C/C++ project. To avoid wasting c
    - **When to run:** Always during PR reviews and commit audits (`--diff <base> <head> --diff-lines-only` for legacy diffs; full-file `--strict` on newly added `Feature/` files), before finalizing non-trivial C++ changes (`--diff HEAD --diff-lines-only`), and during targeted bug hunts (`--files <file_or_module>`).
    - **When to skip:** Pure docs/config/INI/XML/Lua edits, trivial 1–5 line edits, or whole-repo sweeps (never run across all 570 legacy files at once).
    - **Mandatory triage:** Always verify every reported finding directly in source before reporting or fixing it—never dump raw analyzer warnings or act on unverified legacy false positives.
+6. **Crash Dumps, ASan & `Feature/` Unit Tests:**
+   - **Crash `.dmp` files:** Run `python .agents/skills/ja2-review/scripts/ja2_dump_analyze.py --dump <file.dmp>` (wraps `cdb.exe` with local PDB resolution) to extract exact exception codes, stacks, and local variables before guessing root causes.
+   - **Runtime memory bugs (heap overflow / UAF):** Use `ja2_build.py --all --configs Debug --asan` to produce an isolated ASan-instrumented build in `build/ASAN_Debug/out/` without touching `.vcxproj` files or normal builds.
+   - **Decoupled `Feature/` logic:** Keep pure C++14 math/scoring/parsing/state helpers free of legacy global headers when practical, and verify them with standalone `doctest` suites via `python .agents/tests/run_tests.py` (add `--asan` to check memory safety in ~4s).
