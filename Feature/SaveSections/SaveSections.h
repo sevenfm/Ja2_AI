@@ -35,6 +35,12 @@ namespace SaveSections
 	BOOLEAN BeginSection(HWFILE hFile, UINT32 uiId, UINT32 uiVersion, SectionWriteContext* pCtx);
 	BOOLEAN EndSection(HWFILE hFile, SectionWriteContext* pCtx);
 	BOOLEAN WriteBlob(HWFILE hFile, const void* pData, UINT32 uiSize);
+
+	// travnik: пропустить uiSize байт payload внутри обработчика секции. Нужен
+	// travnik: обработчику старой версии, встретившему более новый формат своей секции:
+	// travnik: он пропускает неизвестный хвост payload и возвращает TRUE, не валя сейв.
+	// travnik: Вызывающий обязан убедиться, что uiSize не выходит за границы секции.
+	BOOLEAN SkipBytes(HWFILE hFile, UINT32 uiSize);
 }
 
 #endif

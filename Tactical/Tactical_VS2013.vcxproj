@@ -298,7 +298,6 @@
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootRandomItems.cpp" />
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSecurity.cpp" />
     <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp" />
-    <ClCompile Include="..\Feature\SquadBivouacCompat\SquadBivouacCompat.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{433FBCC4-F612-489C-AA28-CCD6CF27D80C}</ProjectGuid>

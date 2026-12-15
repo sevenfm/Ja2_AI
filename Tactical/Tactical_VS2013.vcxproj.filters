@@ -358,9 +358,6 @@
     <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
       <Filter>SaveSections</Filter>
     </ClInclude>
-    <ClInclude Include="..\Feature\SquadBivouacCompat\SquadBivouacCompat.h">
-      <Filter>SquadBivouacCompat</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp">

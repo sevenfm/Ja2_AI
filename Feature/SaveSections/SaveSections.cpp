@@ -92,10 +92,17 @@ BOOLEAN SaveSections::BeginSection(HWFILE hFile, UINT32 uiId, UINT32 uiVersion, 
 	if (pCtx == NULL)
 		return FALSE;
 
+	// travnik: reserved ids must never be written as a data section (SAVE_SECTION_END
+	// travnik: would truncate the reader; SAVE_SECTION_INVALID is the registry terminator).
+	if (uiId == SAVE_SECTION_INVALID || uiId == SAVE_SECTION_END)
+		return FALSE;
+
 	UINT32 uiNumBytesWritten = 0;
 
 	// travnik: запоминаем позицию поля uiSize, чтобы дозаписать его в EndSection.
 	pCtx->iSizePos = FileGetPos(hFile);
+	if (pCtx->iSizePos < 0)
+		return FALSE;
 
 	SaveSectionHeader header;
 	header.uiId = uiId;
@@ -109,6 +116,9 @@ BOOLEAN SaveSections::BeginSection(HWFILE hFile, UINT32 uiId, UINT32 uiVersion, 
 	}
 
 	pCtx->iStartPos = FileGetPos(hFile);
+	if (pCtx->iStartPos < 0)
+		return FALSE;
+
 	return TRUE;
 }
 
@@ -122,6 +132,11 @@ BOOLEAN SaveSections::EndSection(HWFILE hFile, SectionWriteContext* pCtx)
 		return FALSE;
 
 	const UINT32 uiSize = (UINT32)(iEndPos - pCtx->iStartPos);
+
+	// travnik: a section larger than the read-side limit would be rejected as corrupt
+	// travnik: on load; fail here instead of writing an unloadable section.
+	if (uiSize > SAVE_SECTION_MAX_SIZE)
+		return FALSE;
 
 	// travnik: вернуться к полю uiSize (id + 4, version + 4) и записать точный размер.
 	const UINT32 uiSizeFieldPos = (UINT32)(pCtx->iSizePos + sizeof(UINT32) + sizeof(UINT32));
@@ -152,6 +167,14 @@ BOOLEAN SaveSections::WriteBlob(HWFILE hFile, const void* pData, UINT32 uiSize)
 		&& uiNumBytesWritten == uiSize;
 }
 
+BOOLEAN SaveSections::SkipBytes(HWFILE hFile, UINT32 uiSize)
+{
+	if (uiSize == 0)
+		return TRUE;
+
+	return FileSeek(hFile, uiSize, FILE_SEEK_FROM_CURRENT);
+}
+
 void SaveSections::ResetAll()
 {
 	for (const SectionEntry* pEntry = gRegistry;
@@ -164,6 +187,22 @@ void SaveSections::ResetAll()
 
 BOOLEAN SaveSections::WriteAll(HWFILE hFile)
 {
+	// travnik: if no registered feature writes data, omit the tail entirely so the
+	// travnik: savegame stays byte-identical to the frozen 151 format.
+	BOOLEAN fAnySection = FALSE;
+	for (const SectionEntry* pEntry = gRegistry;
+		 pEntry->uiId != SAVE_SECTION_INVALID; ++pEntry)
+	{
+		if (pEntry->pWrite != NULL)
+		{
+			fAnySection = TRUE;
+			break;
+		}
+	}
+
+	if (!fAnySection)
+		return TRUE;
+
 	if (!WriteTailHeader(hFile))
 		return FALSE;
 
@@ -198,8 +237,17 @@ BOOLEAN SaveSections::ReadAll(HWFILE hFile)
 	const INT32 iPos = FileGetPos(hFile);
 	const UINT32 uiFileSize = FileGetSize(hFile);
 
+	// travnik: FileGetPos error (-1) is a real failure, not "no tail".
+	if (iPos < 0)
+		return FALSE;
+
 	// travnik: если дошли до EOF — хвоста нет (старый сейв), это не ошибка.
-	if (iPos < 0 || (UINT32)iPos >= uiFileSize)
+	if ((UINT32)iPos >= uiFileSize)
+		return TRUE;
+
+	// travnik: fewer bytes than the magic cannot be a tail; treat as "no tail"
+	// travnik: instead of failing on a short read.
+	if (uiFileSize - (UINT32)iPos < sizeof(SAVE_SECTIONS_MAGIC))
 		return TRUE;
 
 	// travnik: сигнатура хвоста.
@@ -227,6 +275,10 @@ BOOLEAN SaveSections::ReadAll(HWFILE hFile)
 	{
 		return FALSE;
 	}
+
+	// travnik: a zeroed header (usFormat == 0) is corruption, not a valid tail.
+	if (usFormat == 0)
+		return FALSE;
 
 	// travnik: более новый формат хвоста — не умеем разбирать, но и не падаем:
 	// travnik: новые фичи останутся в дефолте, а сейв загрузится.

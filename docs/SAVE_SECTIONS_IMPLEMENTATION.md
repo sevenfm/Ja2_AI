@@ -129,8 +129,20 @@ TLV-хвост дописывается **в самый конец файла**,
 |---|---|
 | Сборка `ja2_VS2022.sln` Debug/Win32 | ✅ `EXIT=0` |
 | Кодировки изменённых файлов | ✅ (восстановлен legacy-байт `0xFC`) |
-| XML `.vcxproj`/`.filters` | ✅ |
+| XML `.vcxproj`/`.filters` | ✅ (убраны хвосты `SquadBivouacCompat` из VS2013) |
 | Следы удалённого бивуака | ✅ отсутствуют |
+| `SaveSections::ResetAll()` на новой игре | ✅ добавлен в `InitNewGame` |
+
+**Правки по повторному ревью PR #41:**
+- `[HIGH]` Удалены остатки `SquadBivouacCompat` из `Tactical_VS2013.vcxproj(.filters)`.
+- `[HIGH]` `SaveSections::ResetAll()` вызывается в `Strategic/Game Init.cpp` (`InitNewGame`).
+- `[MEDIUM]` `BeginSection`: запрет зарезервированных id, проверка `iSizePos`/`iStartPos < 0`.
+- `[MEDIUM]` `EndSection`: проверка `uiSize > SAVE_SECTION_MAX_SIZE`.
+- `[MEDIUM]` `ReadAll`: `iPos < 0` → провал; короткий остаток (< magic) → «хвоста нет»;
+  `usFormat == 0` → провал.
+- `[LOW]` Добавлен хелпер `SaveSections::SkipBytes()` для будущей эволюции версий секций.
+- `[опц.]` `WriteAll`: хвост не пишется, если ни одна секция не регистрирует запись
+  (сейв остаётся байт-в-байт равным формату 151).
 
 **Не проверено (требует запуска игры):**
 - старый exe 151 грузит новый сейв (хвост игнорируется);
