@@ -195,11 +195,7 @@ BOOLEAN ItemIsLegal( UINT16 usItemIndex, BOOLEAN fIgnoreCoolness )
 			return FALSE;
 	}
 
-	if(UsingNewAttachmentSystem()==true && Item[usItemIndex].ubAttachmentSystem == 1)
-	{
-		return FALSE;
-	} 
-	else if(UsingNewAttachmentSystem()==false && Item[usItemIndex].ubAttachmentSystem == 2)
+	if(Item[usItemIndex].ubAttachmentSystem == 1)
 	{
 		return FALSE;
 	}
@@ -680,7 +676,8 @@ INT8 FindObj( SOLDIERTYPE * pSoldier, UINT16 usItem, INT8 bLower, INT8 bUpper )
 	for (bLoop = bLower; bLoop < bUpper; bLoop++)
 	{
 		//CHRISL: If in NIV, in combat and backpack is closed, don't look inside
-		if(UsingNewAttachmentSystem() == true && (gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
+		// gemini: check UsingNewInventorySystem (was erroneously checking UsingNewAttachmentSystem)
+		if(UsingNewInventorySystem() == true && (gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
 			continue;
 
 		//CHRISL: If we check exists() then we can't search for an empty pocket with this function, which is done.
@@ -954,7 +951,7 @@ UINT8 CountThrowableGrenades(SOLDIERTYPE * pSoldier, UINT8 ubGrenadeType, UINT8 
 
 INT16 FindAttachmentSlot( OBJECTTYPE* pObj, UINT16 usItem, UINT8 subObject)
 {
-	if(UsingNewAttachmentSystem()==false || pObj->exists() == false)
+	if(pObj->exists() == false)
 		return -1;
 
 	UINT8 loop = 0;
@@ -1094,8 +1091,6 @@ UINT16 FindLegalGrenade(UINT16 usItem)
 {
 	UINT16	newItem = 0;
 	UINT16	usClass = Item[usItem].ubClassIndex;
-	if(UsingNewAttachmentSystem()==false)
-		return usItem;
 	// find matching explosive entry in explosives.xml
 	for (UINT16 loop = 0; loop < MAXITEMS + 1; loop++)
 	{
@@ -1334,11 +1329,8 @@ BOOLEAN ValidAttachment( UINT16 usAttachment, UINT16 usItem, UINT8 * pubAPCost )
 	{
 		if (Attachment[iLoop].itemIndex == usItem)
 		{
-			if (UsingNewAttachmentSystem() || Attachment[iLoop].NASOnly != 1)
-			{
-				if (pubAPCost)
-					*pubAPCost = (UINT8)Attachment[iLoop].APCost; //Madd: get ap cost of attaching items :)
-			}
+			if (pubAPCost)
+				*pubAPCost = (UINT8)Attachment[iLoop].APCost; //Madd: get ap cost of attaching items :)
 			return TRUE;
 		}
 	}
@@ -1358,65 +1350,58 @@ BOOLEAN ValidAttachment( UINT16 usAttachment, OBJECTTYPE *pObj, UINT8 *pubAPCost
 		!((Item[usAttachment].usItemClass & IC_GUN) && Item[pObj->usItem].tripwire))
 		return FALSE;
 
-	if(UsingNewAttachmentSystem()==true)
+	UINT16 usSlotIndex = 0;
+	BOOLEAN foundValidAttachment = FALSE;
+	UINT16 usLoop = 0;
+
+	//It's possible we've entered this function without being passed the usAttachmentSlotIndexVector parameter
+	if(usAttachmentSlotIndexVector.empty())
+		usAttachmentSlotIndexVector = GetItemSlots(pObj);
+
+	//Still no slots means nothing will ever be valid
+	if(usAttachmentSlotIndexVector.empty())
+		return FALSE;
+
+	//Madd: Common Attachment Framework
+	if (pubAPCost && IsAttachmentPointAvailable(pObj, subObject, usAttachment))
 	{
-		UINT16 usSlotIndex = 0;
-		BOOLEAN foundValidAttachment = FALSE;
-		UINT16 usLoop = 0;
+		*pubAPCost = Item[usAttachment].ubAttachToPointAPCost;
 
-		//It's possible we've entered this function without being passed the usAttachmentSlotIndexVector parameter
-		if(usAttachmentSlotIndexVector.empty())
-			usAttachmentSlotIndexVector = GetItemSlots(pObj);
+		return TRUE;
+	}
+	else
+	{
+		//Check if the attachment is valid with the main item
+		foundValidAttachment = (ValidAttachment(usAttachment, pObj->usItem, pubAPCost) || ValidLaunchable(usAttachment, pObj->usItem));
 
-		//Still no slots means nothing will ever be valid
-		if(usAttachmentSlotIndexVector.empty())
-			return FALSE;
-
-		//Madd: Common Attachment Framework
-		if (pubAPCost && IsAttachmentPointAvailable(pObj, subObject, usAttachment))
+		//Loop through all attachment points on the main item
+		for(attachmentList::iterator iter = (*pObj)[subObject]->attachments.begin(); iter != (*pObj)[subObject]->attachments.end() && !foundValidAttachment; ++iter)
 		{
-			*pubAPCost = Item[usAttachment].ubAttachToPointAPCost;
-
-			return TRUE;
+			if(iter->exists())
+				foundValidAttachment = (ValidAttachment(usAttachment, iter->usItem, pubAPCost) || ValidLaunchable(usAttachment, iter->usItem));
 		}
-		else
+
+		// sevenfm: determine if we attach launchable to launcher
+		if (foundValidAttachment && pubAPCost)
 		{
-			//Check if the attachment is valid with the main item
-			foundValidAttachment = (ValidAttachment(usAttachment, pObj->usItem, pubAPCost) || ValidLaunchable(usAttachment, pObj->usItem));
-
-			//Loop through all attachment points on the main item
-			for(attachmentList::iterator iter = (*pObj)[subObject]->attachments.begin(); iter != (*pObj)[subObject]->attachments.end() && !foundValidAttachment; ++iter)
+			if (Item[pObj->usItem].usItemClass == IC_LAUNCHER && ValidLaunchable(usAttachment, pObj->usItem))
 			{
-				if(iter->exists())
-					foundValidAttachment = (ValidAttachment(usAttachment, iter->usItem, pubAPCost) || ValidLaunchable(usAttachment, iter->usItem));
+				*pubAPCost = (UINT8)GetAPsToReload(pObj);
 			}
-
-			// sevenfm: determine if we attach launchable to launcher
-			if (foundValidAttachment && pubAPCost)
+			else if (Item[pObj->usItem].usItemClass & IC_WEAPON && Item[usAttachment].usItemClass & IC_EXPLOSV)
 			{
-				if (Item[pObj->usItem].usItemClass == IC_LAUNCHER && ValidLaunchable(usAttachment, pObj->usItem))
+				for (attachmentList::iterator iter_launcher = (*pObj)[0]->attachments.begin(); iter_launcher != (*pObj)[0]->attachments.end(); ++iter_launcher)
 				{
-					*pubAPCost = (UINT8)GetAPsToReload(pObj);
-				}
-				else if (Item[pObj->usItem].usItemClass & IC_WEAPON && Item[usAttachment].usItemClass & IC_EXPLOSV)
-				{
-					for (attachmentList::iterator iter_launcher = (*pObj)[0]->attachments.begin(); iter_launcher != (*pObj)[0]->attachments.end(); ++iter_launcher)
+					if (iter_launcher->exists() && ValidLaunchable(usAttachment, iter_launcher->usItem))
 					{
-						if (iter_launcher->exists() && ValidLaunchable(usAttachment, iter_launcher->usItem))
-						{
-							*pubAPCost = (UINT8)GetAPsToReload(&(*iter_launcher));
-							break;
-						}
+						*pubAPCost = (UINT8)GetAPsToReload(&(*iter_launcher));
+						break;
 					}
 				}
 			}
 		}
-		return ( foundValidAttachment );
 	}
-	else
-	{
-		return( ValidAttachment(usAttachment, pObj->usItem, pubAPCost) );
-	}
+	return ( foundValidAttachment );
 }
 
 UINT8 AttachmentAPCost( UINT16 usAttachment, UINT16 usItem, SOLDIERTYPE * pSoldier ) // SANDRO - added argument
@@ -2873,7 +2858,8 @@ INT8 FindAmmo( SOLDIERTYPE * pSoldier, UINT8 ubCalibre, UINT16 ubMagSize, UINT8 
 	for (bLoop = HANDPOS; bLoop < invsize; ++bLoop)
 	{
 		//CHRISL: If in NIV, in combat and backpack is closed, don't look inside
-		if(UsingNewAttachmentSystem() == true && (gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
+		// gemini: check UsingNewInventorySystem (was erroneously checking UsingNewAttachmentSystem)
+		if(UsingNewInventorySystem() == true && (gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
 			continue;
 
 		if (pSoldier->inv[bLoop].exists() == true) {
@@ -3296,597 +3282,7 @@ void PerformAttachmentComboMerge( OBJECTTYPE * pObj, INT8 bAttachmentComboMerge 
 	(*pObj)[0]->data.objectStatus = (INT8) (uiStatusTotal / bNumStatusContributors );
 }
 
-BOOLEAN OBJECTTYPE::AttachObjectOAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound, UINT8 subObject )
-{
-	if (pAttachment->exists() == false) 
-	{
-		return FALSE;
-	}
-	if ((*this)[subObject]->attachments.size() >= OLD_MAX_ATTACHMENTS_101) 
-	{
-		return FALSE;
-	}
-	//CHRISL: If we're adding a loaded UGL, then we have to make sure there are actually 2 open attachment slots instead of 1
-	if(Item[pAttachment->usItem].grenadelauncher && (*pAttachment)[0]->attachments.size() > 0) 
-	{
-		if ((*this)[subObject]->attachments.size() >= (OLD_MAX_ATTACHMENTS_101-1))
-			return FALSE;
-	}
-	// sevenfm: don't allow attaching activated grenades
-	if (Item[pAttachment->usItem].usItemClass & IC_EXPLOSV && (*pAttachment)[0]->data.misc.bDelay)
-	{
-		return FALSE;
-	}
-
-	static OBJECTTYPE attachmentObject;
-
-	UINT16		usResult, usResult2, ubLimit;
-	INT8		bLoop;
-	UINT8		ubType, ubAPCost;
-	INT32		iCheckResult;
-	INT8		bAttachInfoIndex = -1;
-	INT8		bAttachComboMerge;
-	BOOLEAN		fValidLaunchable = FALSE;
-	UINT16		oldMagSize = 0;
-
-	// extra tags
-	UINT16	usPointsUsed;
-	UINT16	usPointsAdded;
-	UINT16	usExtraItem;
-	UINT16	usExtraItemPointsUsed;
-	UINT16	usSkillCheck;
-	UINT16	usSkillDifficulty;
-
-	//CHRISL: This is so we can try to determine if the removed attachment altered our mag size.
-	if(Item[this->usItem].usItemClass == IC_GUN)
-		oldMagSize = GetMagSize(this);
-
-	bool canOnlyAttach1 = false;
-
-	//if this is an attachment or ammo for a launchable item
-	fValidLaunchable = ValidLaunchable( pAttachment->usItem, this->usItem );
-	//CHRISL: If we don't want to play the sound, it's a good bet we don't want to display any messages either
-	if ( fValidLaunchable || ValidItemAttachment( this, pAttachment->usItem, TRUE, playSound, subObject ) )
-	{
-		//if there is already an attachment of the same type, we want to try swapping / replacing it
-		OBJECTTYPE* pAttachmentPosition = 0;
-
-		// find an attachment position...
-		// second half of this 'if' is for attaching GL grenades to a gun w/attached GL
-		if ( fValidLaunchable || (Item[pAttachment->usItem].glgrenade && FindAttachmentByClass(this, IC_LAUNCHER, subObject) != 0 ) )
-		{
-			canOnlyAttach1 = true;
-			// try replacing if possible
-			pAttachmentPosition = FindAttachmentByClass( this, Item[ pAttachment->usItem ].usItemClass, subObject );
-		}
-		else
-		{
-			// try replacing if possible
-			pAttachmentPosition = FindAttachment( this, pAttachment->usItem, subObject );
-		}
-
-		if ( pSoldier )
-		{
-			//did the soldier damage it?
-			bAttachInfoIndex = GetAttachmentInfoIndex( pAttachment->usItem );
-			// in-game (not behind the scenes) attachment
-			if ( bAttachInfoIndex != -1 && AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheck != NO_CHECK )
-			{
-				iCheckResult = SkillCheck( pSoldier, AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheck, AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheckMod );
-				if (iCheckResult < 0)
-				{
-					// the attach failure damages both items
-					DamageObj( this, (INT8) -iCheckResult, subObject );
-					DamageObj( pAttachment, (INT8) -iCheckResult, subObject );
-
-					// there should be a quote here!
-					pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-					if ( gfInItemDescBox )
-					{
-						DeleteItemDescriptionBox();
-					}
-					return( FALSE );
-				}
-			}
-			else if ( Item[this->usItem].tripwire && Item[pAttachment->usItem].usItemClass & IC_GUN ) // Madd: gun on tripwire
-			{
-				iCheckResult = SkillCheck( pSoldier, ATTACHING_DETONATOR_CHECK, 0 );
-				if (iCheckResult < 0)
-				{
-					// the attach failure damages both items
-					DamageObj( this, (INT8) -iCheckResult, subObject );
-					DamageObj( pAttachment, (INT8) -iCheckResult, subObject );
-
-					// there should be a quote here!
-					pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-					if ( gfInItemDescBox )
-					{
-						DeleteItemDescriptionBox();
-					}
-					return( FALSE );
-				}
-			}
-
-			if ( ValidItemAttachment( this, pAttachment->usItem, TRUE, TRUE, subObject  ) && playSound ) // not launchable
-			{
-				// attachment sounds
-				if ( Item[ this->usItem ].usItemClass & IC_WEAPON || Item[this->usItem].tripwire )  //Madd: attaching items to tripwire makes gun attach sound
-				{
-					PlayJA2Sample( ATTACH_TO_GUN, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-				}
-				else if ( Item[ this->usItem ].usItemClass & IC_ARMOUR )
-				{
-					PlayJA2Sample( ATTACH_CERAMIC_PLATES, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-				}
-				else if ( Item[ this->usItem ].usItemClass & IC_BOMB )
-				{
-					PlayJA2Sample( ATTACH_DETONATOR, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-				}
-			}
-		}
-
-		if (pAttachmentPosition) {
-			if (canOnlyAttach1 == true) {
-				if(pAttachment->ubNumberOfObjects > 1)
-				{
-					//We don't want to inadvertantly load two rounds during a swap so don't allow a swap if we're holding a stack
-					return(FALSE);
-				}
-				//we have requested to swap the attachment on the cursor with the current attachment
-				SwapObjs(pAttachmentPosition,pAttachment);
-				return(TRUE);
-			}
-		}
-
-		//ADB moved after skill check!
-		//lalien: added to make a GL/RL work when reloaded manually
-		// the AP costs for reloading GL/RL will be taken from weapons.xml ( wrong place!!! the AP's are deducted in DeleteItemDescriptionBox() )
-		//if (pAttachmentPosition) {
-		if(pAttachmentPosition || (pAttachmentPosition == NULL && (*this)[subObject]->attachments.size() < OLD_MAX_ATTACHMENTS_101)){
-			//we know we are replacing this attachment
-			if ( Item[ this->usItem ].usItemClass == IC_LAUNCHER || Item[this->usItem].cannon )
-			{
-				if ( fValidLaunchable )
-				{
-					(*this)[subObject]->data.gun.usGunAmmoItem = pAttachment->usItem;
-					//we have reloaded a launchable, so the ammo is gone from the original object
-				}
-			}
-		}
-
-		//unfortunately must come before possible attachment swap
-		if (Item[pAttachment->usItem].grenadelauncher )
-		{
-			// transfer any attachments from the grenade launcher to the gun
-			(*this)[subObject]->attachments.splice((*this)[subObject]->attachments.begin(), (*pAttachment)[0]->attachments,
-				(*pAttachment)[0]->attachments.begin(), (*pAttachment)[0]->attachments.end());
-		}
-
-		if (pAttachmentPosition) {
-			//we are swapping the attachments, and we know we do NOT need to worry about attachment stack size
-			//CHRISL: Actually, we do need to worry about attachment stack size since we might have a stack in our cursor.
-			//	Rather then doing a simple swap, try moving the existing attachment to our cursor stack, then attach one item
-			//	from the cursor stack.
-
-			pAttachment->AddObjectsToStack(*pAttachmentPosition,-1,pSoldier,NUM_INV_SLOTS,MAX_OBJECTS_PER_SLOT);
-			pAttachment->MoveThisObjectTo(attachmentObject,1,pSoldier,NUM_INV_SLOTS,1);
-			*pAttachmentPosition = attachmentObject;
-			//backup the original attachment
-			//attachmentObject = *pAttachmentPosition;
-
-			//place the new one
-			//*pAttachmentPosition = *pAttachment;
-
-			//whatever pAttachment pointed to is now the original attachment
-			//*pAttachment = attachmentObject;
-		}
-		else {
-			//we only placed one of the stack, pAttachment could have any number of objects
-			if (pAttachment->MoveThisObjectTo(attachmentObject, 1, pSoldier, NUM_INV_SLOTS, 1) == 0)
-			{
-				(*this)[subObject]->attachments.push_back(attachmentObject);
-			}
-		}
-
-		//Ammo might have changed after adding an attachment.
-		if ( Item[this->usItem].usItemClass == IC_GUN && (*this)[subObject]->data.gun.usGunAmmoItem != NONE && (*this)[subObject]->data.gun.ubGunShotsLeft > 0 && oldMagSize != GetMagSize(this, subObject) )
-		{
-			if ( (*this)[subObject]->data.gun.ubGunShotsLeft > GetMagSize(this, subObject) )
-			{ //Too many rounds, eject ammo
-				EjectAmmoAndPlace(pSoldier, this, subObject);
-			}
-			//CHRISL: We should update the usGunAmmoItem if we've changed the ammo capacity
-			if((*this)[subObject]->data.gun.usGunAmmoItem != NONE){
-				UINT16 usNewAmmoItem;
-				usNewAmmoItem = FindReplacementMagazine(Weapon[this->usItem].ubCalibre ,GetMagSize(this, subObject),Magazine[Item[(*this)[subObject]->data.gun.usGunAmmoItem].ubClassIndex].ubAmmoType);
-				(*this)[subObject]->data.gun.usGunAmmoItem = usNewAmmoItem;
-			}
-		}
-
-		if(Item[this->usItem].usItemClass == IC_GUN && oldMagSize != GetMagSize(this, subObject)){
-			fInterfacePanelDirty = DIRTYLEVEL2;
-			RenderBulletIcon(this, subObject);
-		}
-
-		// Check for attachment merge combos here
-		//CHRISL: Only do this if we're looking at a single item.  Don't try a combo merge when dealing with a stack
-		bAttachComboMerge = GetAttachmentComboMerge( this, subObject );
-		if ( bAttachComboMerge != -1 )
-		{
-			if(this->ubNumberOfObjects == 1)
-			{
-				PerformAttachmentComboMerge( this, bAttachComboMerge );
-				if ( bAttachInfoIndex != -1 && AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheckMod < 20 )
-				{
-					StatChange( pSoldier, MECHANAMT, (INT8) ( 20 - AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheckMod ), FALSE );
-					StatChange( pSoldier, WISDOMAMT, (INT8) ( 20 - AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheckMod ), FALSE );
-				}
-			}
-			//CHRISL: If we're looking at a stack, we need to unattach the object we just attached
-			else if(this->RemoveAttachment(&attachmentObject, pAttachmentPosition, subObject))
-			{
-				pAttachment->AddObjectsToStack(attachmentObject, -1, pSoldier, NUM_INV_SLOTS, MAX_OBJECTS_PER_SLOT);
-			}
-		}
-
-		//ADB ubWeight has been removed, see comments in OBJECTTYPE
-		//this->ubWeight = CalculateObjectWeight( this );
-		//ADB ubWeight has been removed, see comments in OBJECTTYPE
-		//pAttachment->ubWeight = CalculateObjectWeight(pAttachment);
-
-		if ( pSoldier != NULL )
-			ApplyEquipmentBonuses(pSoldier);
-
-		return( TRUE );
-	}
-	// check for merges
-	else if (EvaluateValidMerge( pAttachment->usItem, this->usItem, &usResult, &usResult2, &ubType, &ubAPCost, &usPointsUsed, &usPointsAdded, &usExtraItem, &usExtraItemPointsUsed, &usSkillCheck, &usSkillDifficulty ))
-	{
-		//CHRISL: we don't want to try to merge IC_LBEGEAR items that are currently storing items.
-		if(Item[this->usItem].usItemClass == IC_LBEGEAR)
-		{
-			if(this->IsActiveLBE(subObject) == true)
-				return( FALSE );
-		}
-		//CHRISL: We don't want to do any merges if we're looking at a stack of items, with the exception of combines.
-		if ( this->ubNumberOfObjects > 1 && ubType != COMBINE_POINTS )
-		{
-			return( FALSE );
-		}
-		//if ( ubType != COMBINE_POINTS )
-		{
-			if ( pSoldier )
-			{
-				if ( !EnoughPoints( pSoldier, ubAPCost, 0, TRUE ) )
-				{
-					return( FALSE );
-				}
-
-				DeductPoints( pSoldier, ubAPCost, 0 );
-			}
-		}
-
-		switch( ubType )
-		{
-			case USE_ITEM:
-			case USE_ITEM_HARD:
-				// the merge will combine the two items
-				if ( pSoldier )
-				{
-					if ( ubType == USE_ITEM_HARD )
-					{
-						// requires a skill check, and gives experience
-						iCheckResult = SkillCheck( pSoldier, ATTACHING_SPECIAL_ITEM_CHECK, -30 );
-						if (iCheckResult < 0)
-						{
-							// could have a chance of detonation
-							// for now, damage both objects
-							DamageObj( this, (INT8) -iCheckResult );
-							DamageObj( pAttachment, (INT8) -iCheckResult );
-							pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-							return( FALSE );
-						}
-						StatChange( pSoldier, MECHANAMT, 25, FALSE );
-						StatChange( pSoldier, WISDOMAMT, 5, FALSE );
-
-						// SANDRO - merc records - merging items
-						if ( pSoldier->ubProfile != NO_PROFILE )
-							gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-					}
-
-					//Madd: note that use_item cannot produce two different items!!! so it doesn't use usResult2
-
-					//Madd: unload guns after merge if ammo caliber or mag size don't match
-					if ( Item[this->usItem].usItemClass == IC_GUN && (*this)[0]->data.gun.usGunAmmoItem != NONE && (*this)[0]->data.gun.ubGunShotsLeft > 0 )
-					{
-						if ( Item[usResult].usItemClass != IC_GUN || Weapon[Item[usResult].ubClassIndex].ubCalibre != Weapon[Item[this->usItem].ubClassIndex].ubCalibre || (*this)[0]->data.gun.ubGunShotsLeft > Weapon[Item[usResult].ubClassIndex].ubMagSize )
-						{ // item types/calibers/magazines don't match, spit out old ammo
-							EjectAmmoAndPlace(pSoldier, this);
-						}
-					}
-
-					RemoveProhibitedAttachments(pSoldier, this, usResult);
-
-					this->usItem = usResult;
-					//AutoPlaceObject( pAttachment );
-					//ADB ubWeight has been removed, see comments in OBJECTTYPE
-					//this->ubWeight = CalculateObjectWeight( this );
-					if (pSoldier->bTeam == OUR_TEAM)
-					{
-						pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
-					}
-					ApplyEquipmentBonuses(pSoldier);
-					return TRUE;
-				}
-				else
-					return FALSE;
-			case COMBINE_POINTS:
-				// transfer points...
-				UINT32 combinedAmount;
-				UINT32 attachmentAmount;
-				//CHRISL: Treat differently if we're combining money items (other then MONEY)
-				if(Item[this->usItem].usItemClass != IC_MONEY)
-				{
-					if ( Item[ this->usItem ].usItemClass == IC_AMMO )
-					{
-						ubLimit = Magazine[ Item[ this->usItem ].ubClassIndex ].ubMagSize;
-					}
-					else
-					{
-						ubLimit = 100;
-					}
-
-					// count down through # of attaching items and add to status of item in position 0
-					for (bLoop = 0; bLoop < pAttachment->ubNumberOfObjects; )
-					{
-						//ADB need to watch for overflow here (thus UINT32), and need to cast to UINT8 before adding
-						combinedAmount = (UINT16)(*this)[subObject]->data.objectStatus + (UINT16)(*pAttachment)[0]->data.objectStatus;
-						if (combinedAmount <= ubLimit)
-						{
-							// consume this one totally and continue
-							(*this)[subObject]->data.objectStatus = combinedAmount;
-							pAttachment->RemoveObjectsFromStack(1);
-						}
-						else
-						{
-							// add part of this one and then we're done
-							attachmentAmount = (UINT16)(*pAttachment)[0]->data.objectStatus;
-							attachmentAmount -= (ubLimit - (UINT16)(*this)[subObject]->data.objectStatus);
-							(*pAttachment)[0]->data.objectStatus = attachmentAmount;
-							if ((*pAttachment)[0]->data.ubShotsLeft == 0) {
-								pAttachment->RemoveObjectsFromStack(1);
-							}
-							(*this)[subObject]->data.ubShotsLeft = ubLimit;
-							break;
-						}
-					}
-				}
-				else
-				{
-					ubLimit = MAX_MONEY_PER_SLOT;
-					combinedAmount = (*this)[subObject]->data.money.uiMoneyAmount + (*pAttachment)[0]->data.money.uiMoneyAmount;
-					if (combinedAmount <= ubLimit)
-					{
-						(*this)[subObject]->data.money.uiMoneyAmount = combinedAmount;
-						pAttachment->RemoveObjectsFromStack(1);
-					}
-					else
-					{
-						attachmentAmount = (*pAttachment)[0]->data.money.uiMoneyAmount;
-						attachmentAmount -= (ubLimit - (*this)[subObject]->data.money.uiMoneyAmount);
-						(*pAttachment)[0]->data.money.uiMoneyAmount = attachmentAmount;
-						if((*pAttachment)[0]->data.money.uiMoneyAmount == 0)
-						{
-							pAttachment->RemoveObjectsFromStack(1);
-						}
-						(*this)[subObject]->data.money.uiMoneyAmount = ubLimit;
-						break;
-					}
-				}
-				break;
-			case DESTRUCTION:
-				// the merge destroyed both items!
-				this->RemoveObjectsFromStack(1);
-				pAttachment->RemoveObjectsFromStack(1);
-				if ( pSoldier )
-				{
-					pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-				}
-				break;
-			case ELECTRONIC_MERGE:
-				if ( pSoldier )
-				{
-					iCheckResult = SkillCheck( pSoldier, ATTACHING_SPECIAL_ELECTRONIC_ITEM_CHECK, -30 );
-					if ( iCheckResult < 0 )
-					{
-						DamageObj( this, (INT8) -iCheckResult );
-						DamageObj( pAttachment, (INT8) -iCheckResult );
-						pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-						return( FALSE );
-					}
-					// grant experience! ... SANDRO - so what?! Grant them already!
-					StatChange( pSoldier, MECHANAMT, 40, FALSE ); //Madd: upped this to 40, since standard is now 25
-					StatChange( pSoldier, WISDOMAMT, 10, FALSE );
-					
-					// SANDRO - merc records - merging items
-					if ( pSoldier->ubProfile != NO_PROFILE )
-						gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-				}
-				// fall through
-			case EXPLOSIVE_MERGE_HARD: //Madd: new merge types
-				if ( ubType == EXPLOSIVE_MERGE_HARD ) /// coulda fallen through
-				{
-					if (pSoldier)
-					{
-						// requires a skill check, and gives experience
-						iCheckResult = SkillCheck( pSoldier, ATTACHING_DETONATOR_CHECK, -30 );
-						if (iCheckResult < 0)
-						{
-							// could have a chance of detonation
-							// for now, damage both objects
-							DamageObj( this, (INT8) -iCheckResult );
-							DamageObj( pAttachment, (INT8) -iCheckResult );
-							pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-							return( FALSE );
-						}
-						StatChange( pSoldier, EXPLODEAMT, 25, FALSE );
-						StatChange( pSoldier, WISDOMAMT, 5, FALSE );
-
-						// SANDRO - merc records - merging items
-						if ( pSoldier->ubProfile != NO_PROFILE )
-							gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-					}
-				}
-				// fall through
-			case EXPLOSIVE_MERGE_EASY:
-				if ( ubType == EXPLOSIVE_MERGE_EASY ) /// coulda fallen through
-				{
-					if (pSoldier)
-					{
-						// requires a skill check, and gives experience
-						iCheckResult = SkillCheck( pSoldier, ATTACHING_DETONATOR_CHECK, 0 );
-						if (iCheckResult < 0)
-						{
-							// could have a chance of detonation
-							// for now, damage both objects
-							DamageObj( this, (INT8) -iCheckResult );
-							DamageObj( pAttachment, (INT8) -iCheckResult );
-							pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-							return( FALSE );
-						}
-						StatChange( pSoldier, EXPLODEAMT, 10, FALSE );
-						StatChange( pSoldier, WISDOMAMT, 2, FALSE );
-
-						// SANDRO - merc records - merging items
-						if ( pSoldier->ubProfile != NO_PROFILE )
-							gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-					}
-				}
-				// fall through
-			case MECHANICAL_MERGE_HARD:
-				if ( ubType == MECHANICAL_MERGE_HARD ) /// coulda fallen through
-				{
-					if (pSoldier)
-					{
-						// requires a skill check, and gives experience
-						iCheckResult = SkillCheck( pSoldier, ATTACHING_SPECIAL_ITEM_CHECK, -30 );
-						if (iCheckResult < 0)
-						{
-							// could have a chance of detonation
-							// for now, damage both objects
-							DamageObj( this, (INT8) -iCheckResult );
-							DamageObj( pAttachment, (INT8) -iCheckResult );
-							pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-							return( FALSE );
-						}
-						StatChange( pSoldier, MECHANAMT, 25, FALSE );
-						StatChange( pSoldier, WISDOMAMT, 10, FALSE );
-
-						// SANDRO - merc records - merging items
-						if ( pSoldier->ubProfile != NO_PROFILE )
-							gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-					}
-				}
-				// fall through
-			case MECHANICAL_MERGE_EASY:
-				if ( ubType == MECHANICAL_MERGE_EASY ) /// coulda fallen through
-				{
-					if (pSoldier)
-					{
-						// requires a skill check, and gives experience
-						iCheckResult = SkillCheck( pSoldier, ATTACHING_SPECIAL_ITEM_CHECK, 0 );
-						if (iCheckResult < 0)
-						{
-							// could have a chance of detonation
-							// for now, damage both objects
-							DamageObj( this, (INT8) -iCheckResult );
-							DamageObj( pAttachment, (INT8) -iCheckResult );
-							pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-							return( FALSE );
-						}
-						StatChange( pSoldier, MECHANAMT, 10, FALSE );
-						StatChange( pSoldier, WISDOMAMT, 2, FALSE );
-
-						// SANDRO - merc records - merging items
-						if ( pSoldier->ubProfile != NO_PROFILE )
-							gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-					}
-				}
-				// fall through
-			default:
-				// the merge will combine the two items
-				//Madd: usResult2 only works for standard merges->item1 + item2 = item3 + item4
-
-				//Madd: unload guns after merge if ammo caliber or mag size don't match
-				if ( Item[this->usItem].usItemClass == IC_GUN && (*this)[subObject]->data.gun.usGunAmmoItem != NONE && (*this)[subObject]->data.gun.ubGunShotsLeft > 0 )
-				{
-					if ( Item[usResult].usItemClass != IC_GUN || Weapon[Item[usResult].ubClassIndex].ubCalibre != Weapon[Item[this->usItem].ubClassIndex].ubCalibre || (*this)[subObject]->data.gun.ubGunShotsLeft > Weapon[Item[usResult].ubClassIndex].ubMagSize )
-					{ // item types/calibers/magazines don't match, spit out old ammo
-						EjectAmmoAndPlace(pSoldier, this);
-					}
-				}
-
-				RemoveProhibitedAttachments(pSoldier, this, usResult);
-
-				this->usItem = usResult;
-				if ( ubType != TREAT_ARMOUR )
-				{
-					(*this)[subObject]->data.objectStatus = ((*this)[subObject]->data.objectStatus + (*pAttachment)[0]->data.objectStatus) / 2;
-				}
-
-				//ADB ubWeight has been removed, see comments in OBJECTTYPE
-				//this->ubWeight = CalculateObjectWeight( this );
-
-				if ( usResult2 != NOTHING )
-				{
-					//Madd: usResult2 is what the original attachment/source item turns into
-
-					//Madd: unload guns after merge if ammo caliber or mag size don't match
-					if ( Item[pAttachment->usItem].usItemClass == IC_GUN && (*pAttachment)[0]->data.gun.usGunAmmoItem != NONE && (*pAttachment)[0]->data.gun.ubGunShotsLeft > 0 )
-					{
-						if ( Item[usResult2].usItemClass != IC_GUN || Weapon[Item[usResult2].ubClassIndex].ubCalibre != Weapon[Item[pAttachment->usItem].ubClassIndex].ubCalibre || (*pAttachment)[0]->data.gun.ubGunShotsLeft > Weapon[Item[usResult2].ubClassIndex].ubMagSize )
-						{ // item types/calibers/magazines don't match, spit out old ammo
-							EjectAmmoAndPlace(pSoldier, pAttachment);
-						}
-					}
-
-					RemoveProhibitedAttachments(pSoldier, pAttachment, usResult2);
-
-					pAttachment->usItem = usResult2;
-					if ( ubType != TREAT_ARMOUR )
-					{
-						(*pAttachment)[0]->data.objectStatus = ((*pAttachment)[0]->data.objectStatus + (*this)[subObject]->data.objectStatus) / 2;
-					}
-					//ADB ubWeight has been removed, see comments in OBJECTTYPE
-					//pAttachment->ubWeight = CalculateObjectWeight( pAttachment );
-				}
-				else
-					pAttachment->RemoveObjectsFromStack(1);
-
-				if (pSoldier && pSoldier->bTeam == OUR_TEAM)
-				{
-					pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
-				}
-				break;
-			}
-			if ( pSoldier != NULL )
-				ApplyEquipmentBonuses(pSoldier);
-			return( TRUE );
-	}
-	return( FALSE );
-}
-
 BOOLEAN OBJECTTYPE::AttachObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound, UINT8 subObject, INT32 iItemPos, BOOLEAN fRemoveProhibited, std::vector<UINT16> usAttachmentSlotIndexVector )
-{	
-	if(UsingNewAttachmentSystem()==true){
-		return( this->AttachObjectNAS(pSoldier, pAttachment, playSound, subObject, iItemPos, fRemoveProhibited, usAttachmentSlotIndexVector ) );
-	} else {
-		return( this->AttachObjectOAS( pSoldier, pAttachment, playSound, subObject) );
-	}
-}
-
-
-BOOLEAN OBJECTTYPE::AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound, UINT8 subObject, INT32 iItemPos, BOOLEAN fRemoveProhibited, std::vector<UINT16> usAttachmentSlotIndexVector )
 {
 	//ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, L"AttachObjectNAS attachment %d iItemPos %d", pAttachment->usItem, iItemPos);
 	if (pAttachment->exists() == false) 
@@ -4055,15 +3451,6 @@ BOOLEAN OBJECTTYPE::AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttac
 				//we have reloaded a launchable, so the ammo is gone from the original object
 			}
 		}
-
-		/* //WarmSteel - splice won't work with attachments anymore, because of the null attachments. Replaced this function somewhere lower, because it needs to be done after the attaching of the GL.
-		//Unfortunately this must come before any attachment swap
-		if (Item[pAttachment->usItem].grenadelauncher && gGameOptions.ubAttachmentSystem == ATTACHMENT_OLD)
-		{
-			// transfer any attachments from the grenade launcher to the gun
-			(*this)[subObject]->attachments.splice((*this)[subObject]->attachments.begin(), (*pAttachment)[0]->attachments,
-				(*pAttachment)[0]->attachments.begin(), (*pAttachment)[0]->attachments.end());
-		}*/
 
 		//WarmSteel - Attachment swapping prevents multiple objects that are the same to be attached.
 		//This takes away freedom, which is bad. This is why I turned it off in NAS (If you want to turn it back on, it also doesn't work properly because it needs to swap xml slot indexes aswell).
@@ -5346,7 +4733,7 @@ std::vector<UINT16> GetItemSlots(OBJECTTYPE* pObj, UINT8 subObject, BOOLEAN fAtt
 	UINT64				fItemLayout = 0;
 	BOOLEAN				fIsLBE = FALSE;
 
-	if (!UsingNewAttachmentSystem() || !pObj->exists())
+	if (!pObj->exists())
 		return tempItemSlots;
 
 	//CHRISL: We no longer need the ItemSlotAssign.xml file but we do still need to figure out which slots an item can have
@@ -5497,9 +4884,6 @@ std::vector<UINT16> GetItemSlots(OBJECTTYPE* pObj, UINT8 subObject, BOOLEAN fAtt
 
 void InitItemAttachments(OBJECTTYPE* pObj){
 
-	if(UsingNewAttachmentSystem()==false)
-		return;
-
 	//pObj->usAttachmentSlotIndexVector = GetItemSlots(pObj);
 	(*pObj)[0]->attachments.resize((GetItemSlots(pObj).size()));
 }
@@ -5513,210 +4897,175 @@ void RemoveProhibitedAttachments(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, UINT16
 	if(!pObj->exists() || !(*pObj)[0]->AttachmentListSize())//dnl ch75 261013
 		return;
 
-	if(UsingNewAttachmentSystem()==true){
-		UINT32				curSlot = 0;
-		BOOLEAN				fCanAttach = FALSE;
-		BOOLEAN				fRemoveProhibitedAttachments = FALSE;
-		BOOLEAN				fDoneRemovingProhibited = FALSE;
-		attachmentList		tempAttachList;
-		std::vector<UINT16> tempItemSlots;
-		std::vector<UINT16>	usAttachmentSlotIndexVector = GetItemSlots(pObj);
+	UINT32				curSlot = 0;
+	BOOLEAN				fCanAttach = FALSE;
+	BOOLEAN				fRemoveProhibitedAttachments = FALSE;
+	BOOLEAN				fDoneRemovingProhibited = FALSE;
+	attachmentList		tempAttachList;
+	std::vector<UINT16> tempItemSlots;
+	std::vector<UINT16>	usAttachmentSlotIndexVector = GetItemSlots(pObj);
 
-		//Get the item slots this item SHOULD have (but may not have right now), also counting any slots that were added or removed.
-		//tempItemSlots = GetItemSlots(pObj);
+	//Get the item slots this item SHOULD have (but may not have right now), also counting any slots that were added or removed.
+	//tempItemSlots = GetItemSlots(pObj);
 
-		//Check if the slots have changed.
-		if(fOnlyRemoveWhenSlotsChange)
+	//Check if the slots have changed.
+	if(fOnlyRemoveWhenSlotsChange)
+	{
+		if(usAttachmentSlotIndexVector.size() != (*pObj)[0]->attachments.size())
 		{
-			if(usAttachmentSlotIndexVector.size() != (*pObj)[0]->attachments.size())
-			{
-				fRemoveProhibitedAttachments = TRUE;
-			}
-			else 
-			{
-				for(attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end() && !fRemoveProhibitedAttachments; ++iter, ++curSlot)
-				{
-					if(iter->exists())
-					{
-						UINT16 slotIndex = usAttachmentSlotIndexVector[curSlot];
-						UINT16 sItem = iter->usItem;
-						if(!(AttachmentSlots[slotIndex].nasAttachmentClass & Item[sItem].nasAttachmentClass))
-						{
-							fRemoveProhibitedAttachments = TRUE;
-						}
-					}
-				}
-			}
+			fRemoveProhibitedAttachments = TRUE;
 		}
-
-		if(fRemoveProhibitedAttachments){
-			UINT16 usInfiniteLoopCount = 0;
-			//CHRISL: There is the chance that we could have attachments in slots that are no longer valid, but if we arbitrarily resize the attachmentList
-			//	we could actually lose attachments.  So let's just remove all attachments and replace them in correct locations
-			for(attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) 
+		else 
+		{
+			for(attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end() && !fRemoveProhibitedAttachments; ++iter, ++curSlot)
 			{
 				if(iter->exists())
 				{
-					tempAttachList.push_back((*iter));
-					iter = (*pObj)[0]->RemoveAttachmentAtIter(iter);
+					UINT16 slotIndex = usAttachmentSlotIndexVector[curSlot];
+					UINT16 sItem = iter->usItem;
+					if(!(AttachmentSlots[slotIndex].nasAttachmentClass & Item[sItem].nasAttachmentClass))
+					{
+						fRemoveProhibitedAttachments = TRUE;
+					}
 				}
 			}
-			//pObj->usAttachmentSlotIndexVector = tempItemSlots;
-			//Keep checking till slots stop changing.
-			while(!fDoneRemovingProhibited){
-				//Surely 500 tries is enough to fix ANY item...
-				AssertMsg(usInfiniteLoopCount < 500, "There was an inifinite loop while removing prohibited attachments");
+		}
+	}
 
-				//Resize the object to the correct size
-				(*pObj)[0]->attachments.resize(usAttachmentSlotIndexVector.size());
+	if(fRemoveProhibitedAttachments){
+		UINT16 usInfiniteLoopCount = 0;
+		//CHRISL: There is the chance that we could have attachments in slots that are no longer valid, but if we arbitrarily resize the attachmentList
+		//	we could actually lose attachments.  So let's just remove all attachments and replace them in correct locations
+		for(attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) 
+		{
+			if(iter->exists())
+			{
+				tempAttachList.push_back((*iter));
+				iter = (*pObj)[0]->RemoveAttachmentAtIter(iter);
+			}
+		}
+		//pObj->usAttachmentSlotIndexVector = tempItemSlots;
+		//Keep checking till slots stop changing.
+		while(!fDoneRemovingProhibited){
+			//Surely 500 tries is enough to fix ANY item...
+			AssertMsg(usInfiniteLoopCount < 500, "There was an inifinite loop while removing prohibited attachments");
 
-				//Start by trying to re-attach inseperable items.  They take precedence over items that can normally be removed
-				for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
+			//Resize the object to the correct size
+			(*pObj)[0]->attachments.resize(usAttachmentSlotIndexVector.size());
+
+			//Start by trying to re-attach inseperable items.  They take precedence over items that can normally be removed
+			for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
+			{
+				if (iter->exists() && Item[iter->usItem].inseparable && ValidItemAttachmentSlot(pObj, iter->usItem, TRUE, FALSE, 0, -1, 0, NULL, usAttachmentSlotIndexVector))
 				{
-					if (iter->exists() && Item[iter->usItem].inseparable && ValidItemAttachmentSlot(pObj, iter->usItem, TRUE, FALSE, 0, -1, 0, NULL, usAttachmentSlotIndexVector))
+					//This seems to be rather valid. Can't be 100% sure though.
+					if(pObj->AttachObject(NULL, &(*iter), FALSE, 0, -1, FALSE, usAttachmentSlotIndexVector))
 					{
-						//This seems to be rather valid. Can't be 100% sure though.
-						if(pObj->AttachObject(NULL, &(*iter), FALSE, 0, -1, FALSE, usAttachmentSlotIndexVector))
-						{
-							//Ok now we can be sure, lets remove this object so we don't try to drop it later.
-							iter = tempAttachList.erase(iter);
-						} 
-						else 
-						{
-							 ++iter;
-						}
+						//Ok now we can be sure, lets remove this object so we don't try to drop it later.
+						iter = tempAttachList.erase(iter);
 					} 
 					else 
 					{
-						++iter;
+						 ++iter;
 					}
-				}
-				//Try to attach all the other attachments that didn't fit their current slot.
-				for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
-				{
-					if (iter->exists() && ValidItemAttachmentSlot(pObj, iter->usItem, TRUE, FALSE, 0, -1, 0, NULL, usAttachmentSlotIndexVector))
-					{
-						//This seems to be rather valid. Can't be 100% sure though.
-						if(pObj->AttachObject(NULL, &(*iter), FALSE, 0, -1, FALSE, usAttachmentSlotIndexVector))
-						{
-							//Ok now we can be sure, lets remove this object so we don't try to drop it later.
-							iter = tempAttachList.erase(iter);
-						}
-						else 
-						{
-							 ++iter;
-						}
-					}
-					else 
-					{
-						++iter;
-					}
-				}
-
-				tempItemSlots = GetItemSlots(pObj);
-
-				//assume all attachments are replaced and we're good to break the look
-				fDoneRemovingProhibited = TRUE;
-
-				//Check if the slots have changed after possibly removing attachments.
-				if(tempItemSlots.size() != usAttachmentSlotIndexVector.size()){
-					//Changed, we need to correct again.
-					fDoneRemovingProhibited = FALSE;
-				} else if(!tempItemSlots.empty()){
-					for (UINT16 cnt = 0; cnt < tempItemSlots.size(); ++cnt) {
-						//If these slots don't match, something has changed, keep checking.
-						if(tempItemSlots[cnt] != usAttachmentSlotIndexVector[cnt]){
-							fDoneRemovingProhibited = FALSE;
-							break;
-						}
-					}
-				}
-
-				if(usInfiniteLoopCount > 10){	//run through the loop 10 times before we drop items.
-					//Anything that's still in our tempAttachList couldn't be attached, and should be dropped.
-					for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
-					{
-						if (iter->exists())
-						{
-							// Flugente: placing objects at a soldier is only advised if the soldier exists in the first place
-							if ( pSoldier )
-							{
-								if ( !AutoPlaceObject( pSoldier, &(*iter), FALSE ) )
-								{
-									AutoPlaceObjectToWorld(pSoldier, &(*iter), TRUE);
-								}
-							}
-							else
-							{
-								// put it on the ground //dnl ch75 281013
-								INT32 sGridNo = NOWHERE;
-								UINT8 ubLevel = 0;
-								for(UINT32 i=0; i<guiNumWorldItems; ++i)
-								{
-									if(gWorldItems[i].fExists && (pObj == &gWorldItems[i].object))
-									{
-										sGridNo = gWorldItems[i].sGridNo;
-										ubLevel = gWorldItems[i].ubLevel;
-										break;
-									}
-								}
-
-								if(sGridNo != NOWHERE)
-								{
-									if(guiCurrentItemDescriptionScreen == MAP_SCREEN && fShowMapInventoryPool)
-										AutoPlaceObjectInInventoryStash(&(*iter), sGridNo, ubLevel);
-									else
-										AddItemToPool(sGridNo, &(*iter), 1, ubLevel, WORLD_ITEM_REACHABLE, 0);
-								}
-							}
-							iter = tempAttachList.erase(iter);
-						}
-						else
-						{
-							++iter;
-						}
-					}
-				}
-				if(!tempAttachList.empty()){
-					fDoneRemovingProhibited = FALSE;
-				}
-
-				usAttachmentSlotIndexVector = GetItemSlots(pObj);
-				usInfiniteLoopCount++;
-			}
-		}
-	} else {
-		UINT16 x = 0;
-		for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end();) 
-		{
-			if(!iter->exists())
-			{
-				//WarmSteel - erase null objects, we don't need them without the NAS.
-				iter = (*pObj)[0]->attachments.erase(iter);
-			} 
-			else 
-			{
-				if ( (!ValidAttachment(iter->usItem, pObj) && !ValidLaunchable(iter->usItem, usItem) && !ValidLaunchable(iter->usItem, GetAttachedGrenadeLauncher(pObj)) ) || x >= OLD_MAX_ATTACHMENTS_101)
-				{
-					if ( !Item[iter->usItem].inseparable )
-					{
-						if (pSoldier) {
-							if ( !AutoPlaceObject( pSoldier, &(*iter), FALSE ) )
-							{   // put it on the ground
-								AddItemToPool( pSoldier->sGridNo, &(*iter), 1, pSoldier->pathing.bLevel, 0 , -1 );
-							}
-						}
-					}
-					pObj->RemoveAttachment(&(*iter),0 ,0 , pSoldier, TRUE, FALSE);
-					iter = (*pObj)[0]->attachments.begin();
-					x = 0;
 				} 
 				else 
 				{
-					++x;
-					++iter; 
+					++iter;
 				}
 			}
+			//Try to attach all the other attachments that didn't fit their current slot.
+			for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
+			{
+				if (iter->exists() && ValidItemAttachmentSlot(pObj, iter->usItem, TRUE, FALSE, 0, -1, 0, NULL, usAttachmentSlotIndexVector))
+				{
+					//This seems to be rather valid. Can't be 100% sure though.
+					if(pObj->AttachObject(NULL, &(*iter), FALSE, 0, -1, FALSE, usAttachmentSlotIndexVector))
+					{
+						//Ok now we can be sure, lets remove this object so we don't try to drop it later.
+						iter = tempAttachList.erase(iter);
+					}
+					else 
+					{
+						 ++iter;
+					}
+				}
+				else 
+				{
+					++iter;
+				}
+			}
+
+			tempItemSlots = GetItemSlots(pObj);
+
+			//assume all attachments are replaced and we're good to break the look
+			fDoneRemovingProhibited = TRUE;
+
+			//Check if the slots have changed after possibly removing attachments.
+			if(tempItemSlots.size() != usAttachmentSlotIndexVector.size()){
+				//Changed, we need to correct again.
+				fDoneRemovingProhibited = FALSE;
+			} else if(!tempItemSlots.empty()){
+				for (UINT16 cnt = 0; cnt < tempItemSlots.size(); ++cnt) {
+					//If these slots don't match, something has changed, keep checking.
+					if(tempItemSlots[cnt] != usAttachmentSlotIndexVector[cnt]){
+						fDoneRemovingProhibited = FALSE;
+						break;
+					}
+				}
+			}
+
+			if(usInfiniteLoopCount > 10){	//run through the loop 10 times before we drop items.
+				//Anything that's still in our tempAttachList couldn't be attached, and should be dropped.
+				for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
+				{
+					if (iter->exists())
+					{
+						// Flugente: placing objects at a soldier is only advised if the soldier exists in the first place
+						if ( pSoldier )
+						{
+							if ( !AutoPlaceObject( pSoldier, &(*iter), FALSE ) )
+							{
+								AutoPlaceObjectToWorld(pSoldier, &(*iter), TRUE);
+							}
+						}
+						else
+						{
+							// put it on the ground //dnl ch75 281013
+							INT32 sGridNo = NOWHERE;
+							UINT8 ubLevel = 0;
+							for(UINT32 i=0; i<guiNumWorldItems; ++i)
+							{
+								if(gWorldItems[i].fExists && (pObj == &gWorldItems[i].object))
+								{
+									sGridNo = gWorldItems[i].sGridNo;
+									ubLevel = gWorldItems[i].ubLevel;
+									break;
+								}
+							}
+
+							if(sGridNo != NOWHERE)
+							{
+								if(guiCurrentItemDescriptionScreen == MAP_SCREEN && fShowMapInventoryPool)
+									AutoPlaceObjectInInventoryStash(&(*iter), sGridNo, ubLevel);
+								else
+									AddItemToPool(sGridNo, &(*iter), 1, ubLevel, WORLD_ITEM_REACHABLE, 0);
+							}
+						}
+						iter = tempAttachList.erase(iter);
+					}
+					else
+					{
+						++iter;
+					}
+				}
+			}
+			if(!tempAttachList.empty()){
+				fDoneRemovingProhibited = FALSE;
+			}
+
+			usAttachmentSlotIndexVector = GetItemSlots(pObj);
+			usInfiniteLoopCount++;
 		}
 	}
 	return;
@@ -7917,8 +7266,7 @@ BOOLEAN CreateGun( UINT16 usItem, INT16 bStatus, OBJECTTYPE * pObj )
 	}
 
 	//WarmSteel - Init item slots.
-	if(UsingNewAttachmentSystem()==true)
-		InitItemAttachments(pObj);
+	InitItemAttachments(pObj);
 
 	//ADB ubWeight has been removed, see comments in OBJECTTYPE
 	//pObj->ubWeight = CalculateObjectWeight( pObj );
@@ -7938,8 +7286,7 @@ BOOLEAN CreateAmmo( UINT16 usItem, OBJECTTYPE * pObj, UINT16 ubShotsLeft )
 	(*pObj)[0]->data.ubShotsLeft = ubShotsLeft;
 
 	//WarmSteel - Init attachment slots.
-	if(UsingNewAttachmentSystem()==true)
-		InitItemAttachments(pObj);
+	InitItemAttachments(pObj);
 
 	//ADB ubWeight has been removed, see comments in OBJECTTYPE
 	//pObj->ubWeight = CalculateObjectWeight( pObj );
@@ -8022,8 +7369,7 @@ BOOLEAN CreateItem( UINT16 usItem, INT16 bStatus, OBJECTTYPE * pObj )
 		//pObj->ubWeight = CalculateObjectWeight( pObj );
 		fRet = TRUE;
 		//WarmSteel - Init attachment slots.
-		if(UsingNewAttachmentSystem()==true)
-			InitItemAttachments(pObj);
+		InitItemAttachments(pObj);
 
 		if (Item[ usItem ].usItemClass == IC_ARMOUR)
 			(*pObj)[0]->data.sRepairThreshold = (200 + bStatus)/3;	// arbitrary threshold
@@ -8468,7 +7814,7 @@ BOOLEAN OBJECTTYPE::RemoveAttachment( OBJECTTYPE * pAttachment, OBJECTTYPE * pNe
 	}
 
 	//Removing an attachment can alter slots, check them.
-	if(UsingNewAttachmentSystem()==true && fRemoveProhibited){
+	if(fRemoveProhibited){
 		RemoveProhibitedAttachments(pSoldier, this, this->usItem);
 	}
 
@@ -8940,8 +8286,7 @@ BOOLEAN DamageItem( OBJECTTYPE * pObject, INT32 iDamage, BOOLEAN fOnGround, INT3
 					{
 						iter = (*pObject)[bLoop]->RemoveAttachmentAtIter(iter);
 
-						if(UsingNewAttachmentSystem()==true)
-							++iter;
+						++iter;
 					}
 				}
 			}
@@ -13261,7 +12606,7 @@ OBJECTTYPE* FindAttachedBatteries( OBJECTTYPE * pObj )
 
 OBJECTTYPE* FindAttachedCleaningKit(OBJECTTYPE * pObj, UINT8 subObject)
 {
-	if (!UsingNewAttachmentSystem() || pObj->exists() == false)
+	if (pObj->exists() == false)
 		return 0;
 
 	for (attachmentList::iterator iter = (*pObj)[subObject]->attachments.begin(); iter != (*pObj)[subObject]->attachments.end(); ++iter)
@@ -17591,14 +16936,14 @@ UINT8 GetInventorySleepModifier( SOLDIERTYPE *pSoldier )
 
 void AttachDefaultAttachments(OBJECTTYPE *pObj, BOOLEAN fAllDefaultAttachments)//dnl ch75 261013
 {
-	if(pObj->usItem && gGameOptions.ubAttachmentSystem)
+	if(pObj->usItem)
 	{
 		RemoveProhibitedAttachments(NULL, pObj, pObj->usItem);
 		//Madd: ok, so this drives me nuts -- why bother with default attachments if the map isn't going to load them for you?  
 		//this should fix that...
 		for(UINT8 cnt=0; cnt<MAX_DEFAULT_ATTACHMENTS; cnt++)
 		{
-			if(Item[pObj->usItem].defaultattachments[cnt] == NONE || !(gGameOptions.ubAttachmentSystem && Item[Item[pObj->usItem].defaultattachments[cnt]].inseparable || fAllDefaultAttachments))
+			if(Item[pObj->usItem].defaultattachments[cnt] == NONE || !(Item[Item[pObj->usItem].defaultattachments[cnt]].inseparable || fAllDefaultAttachments))
 				break;
 			OBJECTTYPE defaultAttachment;
 			CreateItem(Item[pObj->usItem].defaultattachments[cnt], (*pObj)[0]->data.gun.bGunStatus, &defaultAttachment);

@@ -1052,23 +1052,14 @@ BOOLEAN StackedObjectData::RemoveAttachmentAtIndex(UINT16 index, attachmentList:
 	attachmentList::iterator iter = attachments.begin();
 	for (int x = 0; iter != attachments.end(); ++x, ++iter) {
 		if(x == index){
-			if(UsingNewAttachmentSystem()==true){
-				OBJECTTYPE null;
-				iter = attachments.erase(iter);
-				if(returnIter){
-					*returnIter = attachments.insert(iter, null);
-				} else {
-					attachments.insert(iter, null);
-				}
-				return TRUE;
+			OBJECTTYPE null;
+			iter = attachments.erase(iter);
+			if(returnIter){
+				*returnIter = attachments.insert(iter, null);
 			} else {
-				if(returnIter){
-					*returnIter = attachments.erase(iter);
-				} else {
-					attachments.erase(iter);
-				}
-				return TRUE;
+				attachments.insert(iter, null);
 			}
+			return TRUE;
 		}
 	}
 	return FALSE;
@@ -1076,21 +1067,14 @@ BOOLEAN StackedObjectData::RemoveAttachmentAtIndex(UINT16 index, attachmentList:
 
 attachmentList::iterator StackedObjectData::RemoveAttachmentAtIter(attachmentList::iterator iter)
 {
-	if(UsingNewAttachmentSystem()==true){
-		OBJECTTYPE null;
-		iter = attachments.erase(iter);
-		iter = attachments.insert(iter, null);
-		return iter;
-	} else {
-		iter = attachments.erase(iter);
-		return iter;
-	}
+	OBJECTTYPE null;
+	iter = attachments.erase(iter);
+	iter = attachments.insert(iter, null);
+	return iter;
 }
 
 BOOLEAN StackedObjectData::AddAttachmentAtIndex(UINT16 index, OBJECTTYPE Attachment)
 {
-	AssertMsg(UsingNewAttachmentSystem()==true, "Cannot use the AddAttachmentAtIndex function without NAS");
-
 	attachmentList::iterator iter = attachments.begin();
 	for (int x = 0; iter != attachments.end(); ++x, ++iter) {
 		if(x == index){
