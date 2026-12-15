@@ -20,28 +20,6 @@ void this_is_the_Ja25GermanText_public_symbol(void){;}
 // VERY TRUNCATED FILE COPIED FROM JA2.5 FOR ITS FEATURES FOR JA2 GOLD
 
 //these strings match up with the defines in IMP Skill trait.cpp
-STR16 gzIMPSkillTraitsText[]=
-{
-	L"Schlösser knacken",
-	L"Nahkampf",
-	L"Elektronik",
-	L"Nachteinsatz",
-	L"Werfen",
-	L"Lehren",
-	L"Schwere Waffen",
-	L"Autom. Waffen",
-	L"Schleichen",
-	L"Beidhändig geschickt",
-	L"Messer",
-	L"Dach-Treffer Bonus",
-	L"Getarnt",
-	L"Kampfsport",
-
-	L"Keine",
-	L"B.S.E. - Spezialisierungen",
-	L"(Experte)",
-};
-
 //added another set of skill texts for new major traits
 //Da es mittlerweile einen beruflichen Background für Söldner gibt, habe ich die "Tätigkeitsbezeichnungen" der Traits wieder an das ursprüngliche System angeglichen.
 //Die Traits sagen nun aus, in welchem Bereich ein Söldner besondere Fertigkeiten erworben hat. Sie stellen kein Berufsbild dar. Das bleibt dem Background überlassen.
@@ -398,46 +376,6 @@ STR16 gzIMPMinorTraitsHelpTextsSnitch[]=
 
 STR16 gzIMPMinorTraitsHelpTextsNone[]=
 {
-	L"Keine Boni",
-};
-
-STR16 gzIMPOldSkillTraitsHelpTexts[]=
-{
-	L"+%d%s Bonus zum Schlösser Knacken\n",		// 0
-	L"+%d%s Trefferchance im Faustkampf\n",
-	L"+%d%s Schaden im Faustkampf\n",
-	L"+%d%s Chance Schlägen auszuweichen\n",
-	L"Bei der Reparatur und Bedienung von Elektrotechnik\n(Schlösser, Fallen, Fernzünder, Roboter...) kein Abzug\n",
-	L"+%d zur effektiven Sichtweite im Dunkeln\n",
-	L"+%d zur allgemeinen effektiven Hörweite\n",
-	L"Dazu +%d zur effektiven Hörweite in der Dunkelheit\n",
-	L"+%d zum Unterbrechungsmodifikator in der Dunkelheit\n",
-	L"-%d weniger Schlafbedarf\n",
-	L"+%d%s maximale Reichweite beim Werfen\n",	// 10
-	L"+%d%s Trefferchance beim Werfen\n",
-	L"+%d%s Chance auf sofortige Tötung mit Wurfmesser wenn unbemerkt\n",
-	L"+%d%s Bonus zum Trainieren von Milizen und anderen Söldnern\n",
-	L"+%d%s effektive Führungsfertigkeit beim Ausbilden von Milizen\n",
-	L"+%d%s Trefferchance mit Raketen-/Granatwerfern und Mörsern\n",
-	L"Trefferchancenabzug bei Dauerfeuer und Feuerstoß wird durch %d geteilt\n",
-	L"Das Verschießen von zu viel Munition bei Dauerfeuer wird unwahrscheinlicher\n",
-	L"+%d%s Chance sich leise zu bewegen\n",
-	L"+%d%s stealth (unsichtbar sein, wenn man sich nicht verrät)\n",
-	L"Beim Schießen mit zwei Waffen mit jeder so präzise wie mit nur einer\n",	// 20
-	L"+%d%s Trefferchance mit Stichwaffen\n",
-	L"+%d%s Chance, Stichwaffen auszuweichen, wenn man selber eine führt\n",
-	L"+%d%s Chance, Stichwaffen auszuweichen, wenn man etwas anderes in der Hand hat\n",
-	L"+%d%s Chance Schlägen auszuweichen, wenn man eine Stichwaffe hält\n",
-	L"-%d%s effektive Reichweite zum Ziel mit allen Waffen\n",
-	L"+%d%s Bonus zum Zielen pro Mausklick\n",
-	L"Immer vollständig getarnt sein\n",
-	L"+%d%s Trefferchance im Faustkampf\n",
-	L"+%d%s Schaden im Faustkampf\n",
-	L"+%d%s Chance, Schläge mit leeren Händen zu blocken\n",	// 30
-	L"+%d%s Chance, Schläge mit etwas in der Hand zu blocken\n",
-	L"+%d%s Chance, Stichwaffenangriffen auszuweichen\n",
-	L"Kann angeschlagenen Gegnern einen Tornadotritt verpassen, der doppelten Schaden anrichtet\n",
-	L"Sie erhalten besondere Animationen für den Faustkampf (etwas fernöstlicher)\n",
 	L"Keine Boni",
 };
 

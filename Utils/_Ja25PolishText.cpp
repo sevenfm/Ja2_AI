@@ -23,29 +23,6 @@ void this_is_the_Ja25PolishText_public_symbol(void){;}
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // SANDRO - New STOMP laptop strings
 //these strings match up with the defines in IMP Skill trait.cpp
-STR16 gzIMPSkillTraitsText[]=
-{
-	L"Otwieranie zamków",
-	L"Walka wręcz",
-	L"Elektronika",
-	L"Operacje nocne",
-	L"Rzucanie",
-	L"Szkolenie",
-	L"Broñ ciężka",
-	L"Broñ automatyczna",
-	L"Skradanie się",
-	L"Oburęczność",
-	L"Broñ biała",
-	L"Snajper",
-	L"Kamuflaż",
-	L"Sztuki walki",
-
-	L"Brak",
-	L"Umiejętności",
-	L"(Ekspert)",
-
-};
-
 //added another set of skill texts for new major traits
 STR16 gzIMPSkillTraitsTextNewMajor[]=
 {
@@ -398,46 +375,6 @@ STR16 gzIMPMinorTraitsHelpTextsSnitch[]=
 };
 STR16 gzIMPMinorTraitsHelpTextsNone[]=
 {
-	L"No bonuses",
-};
-
-STR16 gzIMPOldSkillTraitsHelpTexts[]=
-{
-	L"+%d%s bonus to lockpicking\n",	// 0
-	L"+%d%s hand to hand chance to hit\n",
-	L"+%d%s hand to hand damage\n",
-	L"+%d%s chance to dodge hand to hand attacks\n",
-	L"Eliminates penalty to repair and handle\nelectronic things (locks, traps, rem. detonators, robot, etc.)\n",
-	L"+%d to effective sight range in the dark\n",
-	L"+%d to general effective hearing range\n",
-	L"+%d extra hearing range in the dark\n",
-	L"+%d to interrupts modifier in the dark\n",
-	L"-%d need to sleep\n",
-	L"+%d%s max range when throwing anything\n",	// 10
-	L"+%d%s chance to hit when throwing anything\n",
-	L"+%d%s chance to instantly kill by throwing knife if not seen or heard\n",
-	L"+%d%s bonus to militia training and other mercs instructing speed\n",
-	L"+%d%s effective leadership for militia training calculations\n",
-	L"+%d%s chance to hit with rocket/grenade launchers and mortar\n",
-	L"Auto fire/burst chance to hit penalty is divided by %d\n",
-	L"Reduced chance for shooting unwanted bullets on autofire\n",
-	L"+%d%s chance to move quietly\n",
-	L"+%d%s stealth (being 'invisible' if unnoticed)\n",
-	L"Eliminates CtH penalty when firing two weapons at once\n",	// 20
-	L"+%d%s chance to hit with melee blades\n",
-	L"+%d%s chance to dodge attacks by melee blades if having blade in hands\n",
-	L"+%d%s chance to dodge attacks by melee blades if having anything else in hands\n",
-	L"+%d%s chance to dodge hand to hand attacks if having blade in hands\n",
-	L"-%d%s effective range to target with all weapons\n",
-	L"+%d%s aiming bonus per aim click\n",
-	L"Provides permanent camouflage\n",
-	L"+%d%s hand to hand chance to hit\n",
-	L"+%d%s hand to hand damage\n",
-	L"+%d%s chance to dodge hand to hand attacks if having empty hands\n",	// 30
-	L"+%d%s chance to dodge hand to hand attacks if not having empty hands\n",
-	L"+%d%s chance to dodge attacks by melee blades\n",
-	L"Can perform spinning kick attack on weakened enemies to deal double damage\n",
-	L"Gains special animations for hand to hand combat\n",
 	L"No bonuses",
 };
 

@@ -23,29 +23,6 @@ void this_is_the_Ja25FrenchText_public_symbol(void){;}
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // SANDRO - New STOMP laptop strings
 //these strings match up with the defines in IMP Skill trait.cpp
-STR16 gzIMPSkillTraitsText[]=
-{
-	L"Crochetage",
-	L"Corps à corps",
-	L"Électronique",
-	L"Opérations de nuit",
-	L"Lancer",
-	L"Instructeur",
-	L"Armes lourdes",
-	L"Armes automatiques",
-	L"Discrétion",
-	L"Ambidextre",
-	L"Couteau",
-	L"Tireur isolé",
-	L"Camouflage",
-	L"Arts martiaux",
-
-	L"aucune",
-	L"IMP : Spécialtés",
-	L"(Expert)",
-
-};
-
 //added another set of skill texts for new major traits
 STR16 gzIMPSkillTraitsTextNewMajor[]=
 {
@@ -394,46 +371,6 @@ STR16 gzIMPMinorTraitsHelpTextsSnitch[]=
 };
 STR16 gzIMPMinorTraitsHelpTextsNone[]=
 {
-	L"Pas de bonus",
-};
-
-STR16 gzIMPOldSkillTraitsHelpTexts[]=
-{
-	L"+%d%s de bonus de crochetage\n",	// 0
-	L"+%d%s de chance de toucher au corps à corps\n",
-	L"+%d%s de dégâts au corps à corps\n",
-	L"+%d%s de chance d'esquiver une attaque au corps à corps\n",
-	L"Élimine la pénalité due à la réparation et à la manipulation\nd'objets électriques (serrures, pièges, détonateurs, etc.)\n",
-	L"+%d de vision effective pendant la nuit\n",
-	L"+%d d'audition effective pendant la nuit\n",
-	L"+%d d'audition effective pendant la nuit sur un toit\n",
-	L"+%d de chance d'interrompre un ennemi pendant la nuit\n",
-	L"Le besoin de dormir est réduit de -%d\n",
-	L"+%d%s de distance maximale lors d'un lancer quelconque\n",	// 10
-	L"+%d%s de chance de toucher lors d'un lancer quelconque\n",
-	L"+%d%s de chance de tuer instantanément en lançant un couteau, si vous n'êtes pas vu ou entendu\n",
-	L"+%d%s de bonus pour entraîner la milice et enseigner les autres mercenaires\n",
-	L"+%d%s en commandement lors de l'entraînement de la milice mobile\n",
-	L"+%d%s de chance de toucher votre cible avec une roquette/grenade ou un mortier\n",
-	L"La pénalité due au tir en mode automatique est réduite de %d\n",
-	L"Réduit la probabilité d'un tir en mode automatique non voulu\n",
-	L"+%d%s de chance de bouger silencieusement\n",
-	L"+%d%s en ruse (étant invisible, si inaperçu)\n",
-	L"Élimine la pénalité lorsque vous tirez avec une arme dans chaque main à la suite\n",	// 20
-	L"+%d%s de chance de toucher avec une arme de mêlée\n",
-	L"+%d%s de chance d'esquiver une attaque de mêlée, si vous avez une arme blanche dans la main\n",
-	L"+%d%s de chance d'esquiver une attaque de mêlée, si vous avez quelque chose d'autre dans la main\n",
-	L"+%d%s de chance d'esquiver une attaque au corps à corps, si vous avez une arme blanche dans la main\n",
-	L"-%d%s de distance effective nécessaire pour viser votre cible avec n'importe quelle arme\n",
-	L"+%d%s de bonus par niveau de visée\n",
-	L"Fournit un camouflage permanent\n",
-	L"+%d%s de chance de toucher au corps à corps\n",
-	L"+%d%s de dégâts au corps à corps\n",
-	L"+%d%s de chance d'esquiver une attaque au corps à corps, si vous avez les mains vides\n",	// 30
-	L"+%d%s de chance d'esquiver une attaque au corps à corps, si vous n'avez pas les mains vides\n",
-	L"+%d%s de chance d'esquiver une attaque avec une arme de mêlée\n",
-	L"Peut faire un coup de pied à des ennemis affaiblis qui fera le double de dégâts\n",
-	L"Vous obtenez une animation spéciale pour votre combat au corps à corps\n",
 	L"Pas de bonus",
 };
 

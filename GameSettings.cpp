@@ -740,11 +740,7 @@ void InitGameOptions()
 	// following added by SANDRO
 	gGameOptions.ubMaxIMPCharacters	= (gGameExternalOptions.iIMPMaleCharacterCount + gGameExternalOptions.iIMPFemaleCharacterCount); 
 
-	/*if (gGameExternalOptions.fReadProfileDataFromXML)
-		gGameOptions.fNewTraitSystem	= TRUE;
-	else
-		gGameOptions.fNewTraitSystem	= FALSE;*/
-	// sevenfm: always use new trait system
+	// sevenfm: always use new trait system (kept in GAME_OPTIONS for savegame ABI compatibility)
 	gGameOptions.fNewTraitSystem = TRUE;
 
 	gGameOptions.ubProgressSpeedOfItemsChoices  = ITEM_PROGRESS_NORMAL;

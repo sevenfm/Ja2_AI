@@ -2650,28 +2650,6 @@ STR16 pPersonnelRecordsHelpTexts[] =
 };
 
 
-//These string correspond to enums used in by the SkillTrait enums in SoldierProfileType.h
-STR16 gzMercSkillText[] = 
-{
-	L"Brak umiejętności",
-	L"Otwieranie zamków",
-	L"Walka wręcz",		//JA25: modified
-	L"Elektronika",
-	L"Nocne operacje",			//JA25: modified
-	L"Rzucanie",
-	L"Szkolenie",
-	L"Ciężka broń",
-	L"Broń automatyczna",
-	L"Skradanie się",
-	L"Oburęczność",
-	L"Kradzież",
-	L"Sztuki walki",
-	L"Broń biała",
-	L"Snajper",				//JA25: modified
-	L"Kamuflaż",						//JA25: modified
-	L"(Eksp.)",
-};
-
 //////////////////////////////////////////////////////////
 // SANDRO - added this
 STR16 gzMercSkillTextNew[] = 
@@ -7233,21 +7211,6 @@ STR16 pCharacterTraitBeginIMPStrings[] =
 	L"Analiza charakteru I.M.P.",
 	L"Analiza charakteru to następny krok w tworzeniu twojego profile. Na pierwszej stronie zostanie ci przedstawiona lista cech charakteru do wybrania. Domyślamy się, że możesz identyfikować się z większą ich ilością, jednak będziesz mógł wybrać tylko jedną. Wybierz taką, z którą czujesz się najbardziej związany.",
 	L"Druga strona przedstawia listę niepełnosprawności, na które możesz cierpieć. Jeśli cierpisz na jedną z nich, wybierz ją (wierzymy, że każdy ma tylko jedną taką niepełnosprawność). Bądź szczery, ponieważ to ważne, by poinformować potencjalnych pracodawców o twoim faktycznym stanie zdrowia.",
-};
-
-STR16 gzIMPAttitudesText[]=
-{
-	L"Normalny",
-	L"Przyjazny",
-	L"Samotnik",
-	L"Optymista",
-	L"Pesymista",
-	L"Agresywny",
-	L"Arogancki",
-	L"Gruba ryba",
-	L"Dupek",
-	L"Tchórz",
-	L"Nastawienie I.M.P.-a",
 };
 
 STR16 gzIMPCharacterTraitText[]=

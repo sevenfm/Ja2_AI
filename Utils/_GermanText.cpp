@@ -2656,28 +2656,6 @@ STR16 pPersonnelRecordsHelpTexts[] =
 };
 
 
-//These string correspond to enums used in by the SkillTrait enums in SoldierProfileType.h
-STR16 gzMercSkillText[] = 
-{
-	L"Keine Fähigkeiten",
-	L"Schlösser knacken",
-	L"Nahkampf",
-	L"Elektronik",
-	L"Nachteinsatz",
-	L"Werfen",
-	L"Lehren",
-	L"Schwere Waffen",
-	L"Autom. Waffen",
-	L"Schleichen",
-	L"Geschickt",
-	L"Dieb",
-	L"Kampfsport",
-	L"Messer",
-	L"Scharfschütze",
-	L"Getarnt",
-	L"(Experte)",
-};
-
 //////////////////////////////////////////////////////////
 // SANDRO - added this
 STR16 gzMercSkillTextNew[] = 
@@ -7044,21 +7022,6 @@ STR16 pCharacterTraitBeginIMPStrings[] =
 	L"B.S.E. Charakter-Analyse",
 	L"Die Charakter-Analyse ist der nächste Schritt bei der Erstellung Ihres Profils. Auf der nun folgenden Seite steht eine Vielzahl von Charaktereigenschaften zur Auswahl. Wir können uns vorstellen, dass Sie sich mit mehreren verbunden fühlen, entscheiden Sie sich daher bitte für die zutreffendste. ",
 	L"Die zweite Seite dient der Erfassung Ihrer Unzulänglichkeiten, die Sie möglicherweise haben (wir glauben, dass jeder Mensch nur eine große Schwäche hat). Bitte seien Sie dabei ehrlich, damit potentielle Arbeitgeber über Ihr zukünftiges Einsatzfeld informiert werden können.",
-};
-
-STR16 gzIMPAttitudesText[]=
-{
-	L"Neutral",
-	L"Freundlich",
-	L"Einzelgänger",
-	L"Optimist",
-	L"Pessimist",
-	L"Aggressiv",
-	L"Arrogant",
-	L"Bonze",
-	L"Arschloch",
-	L"Feigling",
-	L"B.S.E. - Persönlichkeit",
 };
 
 STR16 gzIMPCharacterTraitText[]=

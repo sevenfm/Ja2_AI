@@ -122,29 +122,6 @@ extern void ExitRandomMercs();
 INT32 RandomAbsoluteRange( INT32 iValue, INT32 iMin, INT32 iMax, INT32 iRange, BOOLEAN fBellCurve );
 INT8 RandomPercentRange( UINT8 iPRange, BOOLEAN fBellCurve );
 
-INT8 gbSkillTraitBonus[NUM_SKILLTRAITS_OT] =
-{
-	0,	//NO_SKILLTRAIT
-	25,	//LOCKPICKING
-	15,	//HANDTOHAND
-	15,	//ELECTRONICS
-	15,	//NIGHTOPS
-	12,	//THROWING
-	15,	//TEACHING
-	15,	//HEAVY_WEAPS
-	0,	//AUTO_WEAPS
-	15,	//STEALTHY
-	0,	//AMBIDEXT
-	0,	//THIEF				// UNUSED!
-	30,	//MARTIALARTS
-	30,	//KNIFING
-	5,	//PROF_SNIPER
-	0,	//CAMOUFLAGED
-	//0,	//CAMOUFLAGED_URBAN
-	//0,	//CAMOUFLAGED_DESERT
-	//0,	//CAMOUFLAGED_SNOW
-};
-
 
 UINT8			gubBasicInventoryPositions[] = {
 							HELMETPOS,

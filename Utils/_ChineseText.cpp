@@ -2641,28 +2641,6 @@ STR16 pPersonnelRecordsHelpTexts[] =
 };
 
 
-//These string correspond to enums used in by the SkillTrait enums in SoldierProfileType.h
-STR16 gzMercSkillText[] = 
-{
-	// SANDRO - tweaked this
-	L"没有技能",
-	L"开锁",
-	L"格斗",		//JA25: modified
-	L"电子",
-	L"夜战",			//JA25: modified
-	L"投掷",
-	L"教学",
-	L"重武器",
-	L"自动武器",
-	L"潜行",
-	L"双持",
-	L"偷窃",
-	L"武术",
-	L"刀技",
-	L"狙击手",
-	L"伪装",					//JA25: modified
-	L"专家",
-};
 //////////////////////////////////////////////////////////
 // SANDRO - added this
 STR16 gzMercSkillTextNew[] = 
@@ -7214,21 +7192,6 @@ STR16 pCharacterTraitBeginIMPStrings[] =
 	L"I.M.P 性格分析",
 	L"现在开始你个人档案的建立，在第一页会有一些性格特质给你的角色选择，可能你会发觉列出的选择未能完全反映你的性格，但是请至少选择一样你认为最接近你的。",
 	L"下面来设定你性格上的缺陷，相信自己做一个诚实的孩子吧！每个人至少都有一种缺陷的。真实反映有助于让你的未来雇主更能了解你的潜力，避免给你安排不利的工作环境。",
-};
-
-STR16 gzIMPAttitudesText[]=
-{
-	L"平常",
-	L"友善",
-	L"独行侠",
-	L"乐观主义者",
-	L"悲观主义者",
-	L"有侵略性",
-	L"傲慢自大",
-	L"大人物",
-	L"神憎鬼厌",
-	L"胆小鬼",
-	L"I.M.P 性格特征",
 };
 
 STR16 gzIMPCharacterTraitText[]=

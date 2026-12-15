@@ -1,7 +1,6 @@
 #ifndef _JA25ENGLISHTEXT__H_
 #define _JA25ENGLISHTEXT__H_
 
-extern	STR16 gzIMPSkillTraitsText[];
 
 ////////////////////////////////////////////////////////
 // added by SANDRO
@@ -34,7 +33,6 @@ extern	STR16 gzIMPMinorTraitsHelpTextsScouting[];
 extern	STR16 gzIMPMinorTraitsHelpTextsSnitch[];
 extern	STR16 gzIMPMinorTraitsHelpTextsNone[];
 
-extern STR16 gzIMPOldSkillTraitsHelpTexts[];
 
 extern STR16 gzIMPNewCharacterTraitsHelpTexts[];
 

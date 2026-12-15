@@ -334,7 +334,6 @@ extern STR16 pDoctorWarningString[];
 extern STR16 pMilitiaButtonsHelpText[];
 extern STR16 pMapScreenJustStartedHelpText[];
 extern STR16 pLandMarkInSectorString[];
-extern STR16 gzMercSkillText[];
 extern STR16 gzMercSkillTextNew[]; // added by SANDRO
 extern STR16 gzNonPersistantPBIText[];
 extern STR16 gzMiscString[];
@@ -353,7 +352,6 @@ extern STR16 pSkillTraitBeginIMPStrings[];
 extern STR16 sgAttributeSelectionText[];
 extern STR16 pCharacterTraitBeginIMPStrings[];
 extern STR16 gzIMPCharacterTraitText[];
-extern STR16 gzIMPAttitudesText[];
 extern STR16 gzIMPColorChoosingText[];
 extern STR16 sColorChoiceExplanationTexts[];
 extern STR16 gzIMPDisabilityTraitText[];			// added by Flugente

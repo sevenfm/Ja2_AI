@@ -2646,28 +2646,6 @@ STR16 pPersonnelRecordsHelpTexts[] =
 };
 
 
-//These string correspond to enums used in by the SkillTrait enums in SoldierProfileType.h
-STR16 gzMercSkillText[] = 
-{
-	L"Aucune spécialité",
-	L"Crochetage",
-	L"Combat à mains nues",
-	L"Électronique",
-	L"Opérations de nuit",
-	L"Le lancer",
-	L"Instructeur",
-	L"Arme lourde",
-	L"Arme automatique",
-	L"Discrétion",
-	L"Ambidextre",
-	L"Voleur",
-	L"Arts martiaux",
-	L"Arme blanche",
-	L"Tireur d'élite",
-	L"Camouflage",					
-	L"(Expert)",
-};
-
 //////////////////////////////////////////////////////////
 // SANDRO - added this
 STR16 gzMercSkillTextNew[] = 
@@ -7216,21 +7194,6 @@ STR16 pCharacterTraitBeginIMPStrings[] =
 	L"IMP : Analyse du cacractère",
 	L"L'analyse de votre personnage est la prochaine étape. À la première page, on vous montrera une liste d'attitudes à choisir. Nous imaginons bien que vous pourriez vous identifier à plusieurs d'entre elles, mais vous ne pourrez en choisir qu'une seule. Choisissez celle qui vous correspond le plus.",
 	L"La deuxième page montre des handicaps que vous pourriez avoir. Si vous souffrez de n'importe lequel de ces handicaps, choisissez le (un seul choix est possible). Soyez honnête, pensez que c'est un entretien d'embauche et qu'il est toujours important de faire connaitre votre vraie personnalité.",
-};
-
-STR16 gzIMPAttitudesText[]=
-{
-	L"Normal",
-	L"Amical",
-	L"Solitaire",
-	L"Optimiste",
-	L"Péssimiste",
-	L"Aggressif",
-	L"Arrogant",
-	L"Gros tireur",
-	L"Trou du cul",
-	L"Lâche",
-	L"IMP : Attitudes",
 };
 
 STR16 gzIMPCharacterTraitText[]=

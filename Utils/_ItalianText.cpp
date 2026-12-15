@@ -2636,28 +2636,6 @@ STR16 pPersonnelRecordsHelpTexts[] =
 };
 
 
-//These string correspond to enums used in by the SkillTrait enums in SoldierProfileType.h
-STR16 gzMercSkillText[] = 
-{
-	L"Nessuna abilità",
-	L"Forzare serrature",
-	L"Corpo a corpo",
-	L"Elettronica",
-	L"Op. notturne",
-	L"Lanciare",
-	L"Istruire",
-	L"Armi pesanti",
-	L"Armi automatiche",
-	L"Clandestino",
-	L"Ambidestro",
-	L"Furtività",
-	L"Arti marziali",
-	L"Coltelli",
-	L"Sniper",
-	L"Camuffato",
-	L"(Esperto)",
-};
-
 //////////////////////////////////////////////////////////
 // SANDRO - added this
 STR16 gzMercSkillTextNew[] = 
@@ -7197,21 +7175,6 @@ STR16 pCharacterTraitBeginIMPStrings[] =
 	L"I.M.P. Character Analysis",
 	L"The analysis of your character is the next step on your profile creation. On the first page you will be shown a list of attitudes to choose. We imagine you could identify yourself with more of them, but here you will be able to pick only one. Choose the one which you feel aligned with mostly. ",
 	L"The second page enlists possible disabilities you might have. If you suffer from any of these disabilities, choose which one (we believe that everyone has only one such disablement). Be honest, as it is important to inform potential employers of your true condition.",
-};
-
-STR16 gzIMPAttitudesText[]=
-{
-	L"Normal",
-	L"Friendly",
-	L"Loner",
-	L"Optimist",
-	L"Pessimist",
-	L"Aggressive",
-	L"Arrogant",
-	L"Big Shot",
-	L"Asshole",
-	L"Coward",
-	L"I.M.P. Attitudes",
 };
 
 STR16 gzIMPCharacterTraitText[]=

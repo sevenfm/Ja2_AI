@@ -638,12 +638,8 @@ UINT32	GameInitOptionsScreenInit( void )
 	// Progress Speed of Item Choices (Default: Normal)
 	gGameOptions.ubProgressSpeedOfItemsChoices =  (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_PROGRESS_SPEED_OF_ITEM_CHOICES, ITEM_PROGRESS_NORMAL);
 
-	// Skill Traits
-	UINT8 ubTraitSystem = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_SKILL_TRAITS, 0);
-	if (!gGameExternalOptions.fReadProfileDataFromXML)
-		ubTraitSystem = 0;
-
-	gGameOptions.fNewTraitSystem = ubTraitSystem;
+	// Skill Traits (always new trait system)
+	gGameOptions.fNewTraitSystem = TRUE;
 
 	// Inventory Attachments (Default: New/New = 2)
 	UINT8 ubInventoryAttachmentSystem = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_INVENTORY_ATTACHMENTS, 0);
@@ -888,10 +884,8 @@ BOOLEAN		EnterGIOScreen()
 	MSYS_SetBtnUserData(guiTraitsOptionToggles[ GIO_TRAITS_OLD ],0, 0 );
 	MSYS_SetBtnUserData(guiTraitsOptionToggles[ GIO_TRAITS_NEW ],0, 1 );
 
-	if( gGameOptions.fNewTraitSystem )
-		ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_NEW ] ]->uiFlags |= BUTTON_CLICKED_ON;
-	else
-		ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_OLD ] ]->uiFlags |= BUTTON_CLICKED_ON;
+	ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_NEW ] ]->uiFlags |= BUTTON_CLICKED_ON;
+	ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_OLD ] ]->uiFlags &= ~BUTTON_ENABLED;
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// GAME SETTING ( realistic, sci fi )
@@ -2972,7 +2966,7 @@ void DoneFadeOutForExitGameInitOptionScreen( void )
 
 	// SANDRO - added following:
 	gGameOptions.ubMaxIMPCharacters = min( (gGameExternalOptions.iIMPMaleCharacterCount + gGameExternalOptions.iIMPFemaleCharacterCount), ( max( 1, iCurrentIMPNumberSetting) ));
-	gGameOptions.fNewTraitSystem = GetCurrentTraitsOptionButtonSetting();
+	gGameOptions.fNewTraitSystem = TRUE;
 		
 	gGameUBOptions.fTexAndJohn = GetCurrentTexAndJohnButtonSetting();
 	
@@ -3598,11 +3592,6 @@ UINT32	GameInitOptionsScreenInit( void )
 	gGameOptions.ubProgressSpeedOfItemsChoices =  (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_PROGRESS_SPEED_OF_ITEM_CHOICES, ITEM_PROGRESS_NORMAL);
 
 	// Skill Traits
-	/*UINT8 ubTraitSystem = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_SKILL_TRAITS, 1);
-	if (!gGameExternalOptions.fReadProfileDataFromXML)
-		ubTraitSystem = 0;*/
-
-	//gGameOptions.fNewTraitSystem = ubTraitSystem;
 	gGameOptions.fNewTraitSystem = TRUE;
 
 	// Inventory Attachments (Default: New/New = 2)
@@ -3847,11 +3836,6 @@ BOOLEAN		EnterGIOScreen()
 	SpecifyButtonSoundScheme( guiTraitsOptionToggles[ GIO_TRAITS_NEW ], BUTTON_SOUND_SCHEME_BIGSWITCH3 );
 	MSYS_SetBtnUserData(guiTraitsOptionToggles[ GIO_TRAITS_OLD ],0, 0 );
 	MSYS_SetBtnUserData(guiTraitsOptionToggles[ GIO_TRAITS_NEW ],0, 1 );
-
-	//if( gGameOptions.fNewTraitSystem )
-		//ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_NEW ] ]->uiFlags |= BUTTON_CLICKED_ON;
-	//else
-		//ButtonList[ guiTraitsOptionToggles[ GIO_TRAITS_OLD ] ]->uiFlags |= BUTTON_CLICKED_ON;
 
 	ButtonList[guiTraitsOptionToggles[GIO_TRAITS_NEW]]->uiFlags |= BUTTON_CLICKED_ON;
 	//ButtonList[guiTraitsOptionToggles[GIO_TRAITS_NEW]]->uiFlags &= ~BUTTON_ENABLED;
@@ -5878,7 +5862,7 @@ void DoneFadeOutForExitGameInitOptionScreen( void )
 	
 	// SANDRO - added following:
 	gGameOptions.ubMaxIMPCharacters = min( (gGameExternalOptions.iIMPMaleCharacterCount + gGameExternalOptions.iIMPFemaleCharacterCount), ( max( 1, iCurrentIMPNumberSetting) ));
-	gGameOptions.fNewTraitSystem = GetCurrentTraitsOptionButtonSetting();
+	gGameOptions.fNewTraitSystem = TRUE;
 	gGameOptions.fEnemiesDropAllItems = GetCurrentDropAllButtonSetting();
 	gGameOptions.ubProgressSpeedOfItemsChoices = min( GIO_PROGRESS_VERY_FAST, iCurrentProgressSetting );
 	gGameOptions.fInventoryCostsAP = GetCurrentInventoryAPButtonSetting();
