@@ -6426,7 +6426,7 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					// go to next tab in enhanced description box
 					if( fCtrl )
 					{
-						if( InItemDescriptionBox( ) && gGameSettings.fOptions[ TOPTION_ENHANCED_DESC_BOX ] == TRUE )
+						if( InItemDescriptionBox( ) )
 						{			
 							if ( (Item[ gpItemDescObject->usItem ].usItemClass & IC_WEAPON || Item[ gpItemDescObject->usItem ].usItemClass & IC_PUNCH) 
 								&& gubDescGenPage == 0 && gubDescBoxPage == 1 )

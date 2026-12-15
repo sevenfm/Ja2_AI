@@ -42,9 +42,6 @@ extern INV_DESC_REGIONS gItemDescTextRegions[8]; // Main description regions
 extern INV_DESC_REGIONS gItemDescAdvIndexRegions[1][4];
 extern INV_DESC_REGIONS gItemDescAdvRegions[NUM_UDB_ADV_LINES][4]; // Advanced data regions, 4 sub-columns each
 
-// ODB arrays
-extern INV_DESC_REGIONS gODBItemDescRegions[4][8]; // Four regions of eight sub-regions each.
-
 //CHRISL: moved from Interface Items.cpp
 typedef struct
 {

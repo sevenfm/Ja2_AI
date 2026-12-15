@@ -6922,16 +6922,8 @@ void InitShopKeeperItemDescBox( OBJECTTYPE *pObject, UINT16 ubPocket, UINT8 ubFr
 
 			UINT16	ubSelectedInvSlot = ubPocket - gSelectArmsDealerInfo.ubFirstItemIndexOnPage;
 
-			if(gGameSettings.fOptions[ TOPTION_ENHANCED_DESC_BOX ] == FALSE)
-			{
-				sPosX = SKI_ARMS_DEALERS_INV_START_X; // + ( SKI_INV_OFFSET_X * ( ubSelectedInvSlot % SKI_NUM_ARMS_DEALERS_INV_COLS ) - ( 358 / 2 ) ) + SKI_INV_SLOT_WIDTH / 2;
-				sPosY = SKI_ARMS_DEALERS_INV_START_Y; // + ( ( SKI_INV_OFFSET_Y * ubSelectedInvSlot / SKI_NUM_ARMS_DEALERS_INV_COLS ) + 1 ) - ( 128 / 2 ) + SKI_INV_SLOT_HEIGHT / 2;
-			}
-			else
-			{
-				sPosX = SCREEN_X_OFFSET + 2;
-				sPosY = SCREEN_Y_OFFSET + 146;
-			}
+			sPosX = SCREEN_X_OFFSET + 2;
+			sPosY = SCREEN_Y_OFFSET + 146;
 
 			//if the start position + the height of the box is off the screen, reposition
 			if( sPosY < (0 + SCREEN_Y_OFFSET) )

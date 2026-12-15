@@ -151,9 +151,6 @@ extern int INV_REGION_Y;
 #define		CAMO_REGION_HEIGHT			75
 #define		CAMO_REGION_WIDTH				75
 
-#define		BULLET_WIDTH						3
-#define		BULLET_GAP							5
-
 INT16		ITEMDESC_CALIBER_X;
 INT16		ITEMDESC_CALIBER_Y;
 INT16		ITEMDESC_CALIBER_WIDTH;
@@ -276,7 +273,6 @@ UINT32			guiItemInfoMoveItemDisplay;			// added here by Flugente. We need a seco
 
 UINT32			guiItemGraphic;
 UINT32			guiMoneyGraphicsForDescBox;
-UINT32			guiBullet;
 // HEADROCK HAM 5: Icon indicating a transformation is available.
 UINT32			guiTransformIconGraphic;
 BOOLEAN			gfInItemDescBox = FALSE;
@@ -594,7 +590,6 @@ INV_DESC_REGIONS gItemDescTextRegions[8]; // Main description regions
 INV_DESC_REGIONS gItemDescAdvIndexRegions[1][4];
 INV_DESC_REGIONS gItemDescAdvRegions[NUM_UDB_ADV_LINES][4]; // Advanced data regions, 4 sub-columns each
 
-INV_DESC_REGIONS gODBItemDescRegions[4][8]; // Four regions of eight sub-regions each.
 
 // ------------------- Attachment popup callbacks
 
@@ -1079,80 +1074,23 @@ void GenerateConsString( STR16 zItemCons, OBJECTTYPE * pObject, UINT32 uiPixLimi
 BOOLEAN UseNASDesc(OBJECTTYPE *pObject){
 	if (pObject->exists() == FALSE)
 		return FALSE;
-	// silversurfer: We allow it now but only in EDB.
-	if (guiCurrentScreen == MAP_SCREEN && !UsingEDBSystem()) //Item[pObject->usItem].usItemClass == IC_LBEGEAR && UsingNewAttachmentSystem()==true && gGameSettings.fOptions[TOPTION_SHOW_LBE_CONTENT])
-		return FALSE;	// the map screen can't support NAS and LBEGEAR.
 	return TRUE;
 }
 
 //WarmSteel - This function is used to move groups of items with NAS along the Y axe
 INT16 sNASYCorrection(OBJECTTYPE * pObject){
-
-	//WarmSteel - If this confuses you, it's basically the same structure as in InitDescStatCoords.
-	if(UseNASDesc(pObject)){
-		if(UsingEDBSystem() > 0)
-		{
-			if( guiCurrentScreen == MAP_SCREEN )
-			{
-				return 113;
-			}
-			else
-			{
-				if (UsingEDBSystem() == 1) // NIV EDB
-				{
-					return 0;
-				}
-				if (UsingEDBSystem() == 2) // OIV EDB
-				{
-					return 0;
-				}
-			}
-		}
-		else
-		{
-			if(guiCurrentScreen ==MAP_SCREEN)
-			{
-				return 113;
-			}
-			else
-			{
-				return 0;
-			}
-		}
+	if(UseNASDesc(pObject) && guiCurrentScreen == MAP_SCREEN)
+	{
+		return 113;
 	}
 	//WarmSteel - Item does not qualify for NAS layout.
 	return 0;
 }
 //WarmSteel - This function is used to move groups of items with NAS along the X axe
 INT16 sNASXCorrection(OBJECTTYPE * pObject){
-
-	//WarmSteel - If this confuses you, it's basically the same structure as in InitDescStatCoords.
-	if(UseNASDesc(pObject)){
-		if(UsingEDBSystem() > 0)
-		{
-			if( guiCurrentScreen == MAP_SCREEN )
-			{
-				return 0;
-			}
-			else
-			{
-				if (UsingEDBSystem()) // NIV EDB
-				{
-					return 190;
-				}
-			}
-		}
-		else //ODB
-		{
-			if(guiCurrentScreen ==MAP_SCREEN)
-			{
-				return 0;
-			}
-			else
-			{
-				return 90;
-			}
-		}
+	if(UseNASDesc(pObject) && guiCurrentScreen != MAP_SCREEN)
+	{
+		return 190;
 	}
 	//WarmSteel - Item does not qualify for NAS layout.
 	return 0;
@@ -5136,9 +5074,8 @@ BOOLEAN InitItemDescriptionBox( SOLDIERTYPE *pSoldier, UINT8 ubPosition, INT16 s
 
 // HEADROCK: The following two functions set various coordinates for use by the description box, depending on
 // an options.ini setting that determines whether the Enhanced box or the Original box is used.
-void InitItemDescriptionBoxStartCoords( BOOLEAN fIsEnhanced, BOOLEAN fUsingNAS )
+void InitItemDescriptionBoxStartCoords( BOOLEAN fUsingNAS )
 {
-	UINT8	mode = UsingEDBSystem();
 	if(fUsingNAS){
 		if( UsingNewInventorySystem() == true )	// NIV
 		{
@@ -5170,10 +5107,8 @@ void InitItemDescriptionBoxStartCoords( BOOLEAN fIsEnhanced, BOOLEAN fUsingNAS )
 		{
 			if (iResolution >= _640x480 && iResolution < _800x600)
 				ITEMDESC_HEIGHT = 268;
-			else if(iResolution >= _1024x768 || UsingNewInventorySystem() == true)	// 1024x768 or NIV
+			else
 				ITEMDESC_HEIGHT = 490;
-			else if (iResolution < _1024x768)
-				ITEMDESC_HEIGHT = (mode > 0) ? 490 : 373;
 
 			//? ITEMDESC_WIDTH	= ((UsingNewInventorySystem() == true && iResolution >= _800x600)) ? 272 : 272;
 			ITEMDESC_WIDTH = 272;
@@ -5261,7 +5196,7 @@ BOOLEAN InternalInitItemDescriptionBox( OBJECTTYPE *pObject, INT16 sX, INT16 sY,
 	guiCurrentItemDescriptionScreen = guiCurrentScreen;
 
 	// Set up start coordinates for the box.
-	InitItemDescriptionBoxStartCoords( gGameExternalOptions.iEnhancedDescriptionBox, UseNASDesc( pObject )  );
+	InitItemDescriptionBoxStartCoords( UseNASDesc( pObject ) );
 
 	// Set X, Y
 	if(guiCurrentScreen == GAME_SCREEN || (sX == 0 && sY == 0))
@@ -5305,15 +5240,6 @@ BOOLEAN InternalInitItemDescriptionBox( OBJECTTYPE *pObject, INT16 sX, INT16 sY,
 			//? sevenfm: identical code
 			giMapInvDescButton = QuickCreateButton(giMapInvDescButtonImage, (UINT16)(ITEMDESC_DONE_X), (UINT16)(ITEMDESC_DONE_Y), BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
 				(GUI_CALLBACK)BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)ItemDescDoneButtonCallback);
-
-			/*if(UsingEDBSystem() > 0)
-				giMapInvDescButton= QuickCreateButton( giMapInvDescButtonImage, (UINT16)( ITEMDESC_DONE_X ), (UINT16)(ITEMDESC_DONE_Y),
-										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
-										( GUI_CALLBACK )BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)ItemDescDoneButtonCallback );
-			else
-				giMapInvDescButton= QuickCreateButton( giMapInvDescButtonImage, (UINT16)( ITEMDESC_DONE_X ), (UINT16)(ITEMDESC_DONE_Y),
-										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
-										( GUI_CALLBACK )BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)ItemDescDoneButtonCallback );*/
 
 			fShowDescriptionFlag = TRUE;
 	}
@@ -5446,8 +5372,7 @@ BOOLEAN InternalInitItemDescriptionBox( OBJECTTYPE *pObject, INT16 sX, INT16 sY,
 	}
 
 	// HEADROCK: Tooltip Regions for stats. Only happens with Enhanced Description Box turned on.
-	if(UsingEDBSystem() > 0)
-		InternalInitEDBTooltipRegion( gpItemDescObject, guiCurrentItemDescriptionScreen );
+	InternalInitEDBTooltipRegion( gpItemDescObject, guiCurrentItemDescriptionScreen );
 
 	// Item pros and cons tooltips region is created now.
 	if ( ITEM_PROS_AND_CONS( gpItemDescObject->usItem ) )
@@ -5506,10 +5431,6 @@ BOOLEAN InternalInitItemDescriptionBox( OBJECTTYPE *pObject, INT16 sX, INT16 sY,
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
 	strcpy( VObjectDesc.ImageFile, "INTERFACE\\iteminfoc.STI" );
 	CHECKF( AddVideoObject( &VObjectDesc, &guiMapItemDescBox) );
-
-	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
-	strcpy( VObjectDesc.ImageFile, "INTERFACE\\bullet.STI" );
-	CHECKF( AddVideoObject( &VObjectDesc, &guiBullet) );
 
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
 	strcpy( VObjectDesc.ImageFile, "INTERFACE\\ATTACHMENT_SLOT.STI" );
@@ -5606,108 +5527,102 @@ BOOLEAN InternalInitItemDescriptionBox( OBJECTTYPE *pObject, INT16 sX, INT16 sY,
 
 
 	// HEADROCK HAM 4: Three UDB tab buttons
-	if (UsingEDBSystem() > 0)
+	if( guiCurrentItemDescriptionScreen == MAP_SCREEN )
+	{
+		giMapInvDescTabButtonImage=  LoadButtonImage( "INTERFACE\\iteminfotabbutton.sti" ,-1,0,-1,1,-1 );
+	}
+	else
+	{
+		giInvDescTabButtonImage=  LoadButtonImage( "INTERFACE\\iteminfotacticaltabbutton.sti" ,-1,0,-1,1,-1 );
+	}
+	for (cnt = 0; cnt < 3; cnt++)
 	{
 		if( guiCurrentItemDescriptionScreen == MAP_SCREEN )
 		{
-			giMapInvDescTabButtonImage=  LoadButtonImage( "INTERFACE\\iteminfotabbutton.sti" ,-1,0,-1,1,-1 );
+			giInvDescTabButton[cnt] = CreateIconAndTextButton( giMapInvDescTabButtonImage, gzItemDescTabButtonText[cnt], BLOCKFONT2,
+														 5, DEFAULT_SHADOW,
+														 5, DEFAULT_SHADOW,
+														 TEXT_CJUSTIFIED,
+														 (UINT16)( gsInvDescX + 11 + (cnt*77) ), (UINT16)( gsInvDescY + 92 + sNASYCorrection( pObject ) ), BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
+														 DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)ItemDescTabButtonCallback );
 		}
 		else
 		{
-			giInvDescTabButtonImage=  LoadButtonImage( "INTERFACE\\iteminfotacticaltabbutton.sti" ,-1,0,-1,1,-1 );
-		}
-		for (cnt = 0; cnt < 3; cnt++)
-		{
-			if( guiCurrentItemDescriptionScreen == MAP_SCREEN )
+			// NAS-specific offset to these buttons
+			INT16 sNASOffsetX;
+			if (UseNASDesc( pObject ))
 			{
-				giInvDescTabButton[cnt] = CreateIconAndTextButton( giMapInvDescTabButtonImage, gzItemDescTabButtonText[cnt], BLOCKFONT2,
-															 5, DEFAULT_SHADOW,
-															 5, DEFAULT_SHADOW,
-															 TEXT_CJUSTIFIED,
-															 (UINT16)( gsInvDescX + 11 + (cnt*77) ), (UINT16)( gsInvDescY + 92 + sNASYCorrection( pObject ) ), BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
-															 DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)ItemDescTabButtonCallback );
+				sNASOffsetX = 62;
 			}
 			else
 			{
-				// NAS-specific offset to these buttons
-				INT16 sNASOffsetX;
-				if (UseNASDesc( pObject ))
-				{
-					sNASOffsetX = 62;
-				}
-				else
-				{
-					sNASOffsetX = 0;
-				}
-				giInvDescTabButton[cnt] = CreateIconAndTextButton( giInvDescTabButtonImage, gzItemDescTabButtonShortText[cnt], BLOCKFONT2,
-															 5, DEFAULT_SHADOW,
-															 5, DEFAULT_SHADOW,
-															 TEXT_CJUSTIFIED,
-															 (UINT16)( gsInvDescX + 200 + sNASOffsetX ), (UINT16)( gsInvDescY + 4 + (cnt*63) ), BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
-															 DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)ItemDescTabButtonCallback );
+				sNASOffsetX = 0;
 			}
-			//giInvDescTabButton[cnt] = QuickCreateButton( giMapInvDescTabButtonImage, (UINT16)( gsInvDescX + 11 + (cnt*77) ), (UINT16)( gsInvDescY + 92 ),
-			//									BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
-			//									DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)ItemDescTabButtonCallback );
-			MSYS_SetBtnUserData( giInvDescTabButton[cnt], 0, cnt);
-			SetButtonFastHelpText( giInvDescTabButton[ cnt ], gzUDBButtonTooltipText[ cnt ] );
+			giInvDescTabButton[cnt] = CreateIconAndTextButton( giInvDescTabButtonImage, gzItemDescTabButtonShortText[cnt], BLOCKFONT2,
+														 5, DEFAULT_SHADOW,
+														 5, DEFAULT_SHADOW,
+														 TEXT_CJUSTIFIED,
+														 (UINT16)( gsInvDescX + 200 + sNASOffsetX ), (UINT16)( gsInvDescY + 4 + (cnt*63) ), BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
+														 DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)ItemDescTabButtonCallback );
 		}
- 
-		// Toggle on the button that corresponds to our selected tab.
-		ItemDescTabButtonOn( gubDescBoxPage );
+		//giInvDescTabButton[cnt] = QuickCreateButton( giMapInvDescTabButtonImage, (UINT16)( gsInvDescX + 11 + (cnt*77) ), (UINT16)( gsInvDescY + 92 ),
+		//									BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
+		//									DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)ItemDescTabButtonCallback );
+		MSYS_SetBtnUserData( giInvDescTabButton[cnt], 0, cnt);
+		SetButtonFastHelpText( giInvDescTabButton[ cnt ], gzUDBButtonTooltipText[ cnt ] );
 	}
+ 
+	// Toggle on the button that corresponds to our selected tab.
+	ItemDescTabButtonOn( gubDescBoxPage );
 
 	// HEADROCK HAM 4: Up/Down Arrow Buttons for Advanced tab.
-	if (UsingEDBSystem() > 0)
+	INT16 sButtonLocationX;
+	INT16 sButtonLocationY1;
+	INT16 sButtonLocationY2;
+	if( guiCurrentItemDescriptionScreen == MAP_SCREEN )
 	{
-		INT16 sButtonLocationX;
-		INT16 sButtonLocationY1;
-		INT16 sButtonLocationY2;
-		if( guiCurrentItemDescriptionScreen == MAP_SCREEN )
+		// NAS and NON-NAS uses the same basic coordinates - adds Y Offset as necessary through the NAS-related
+		// adjustment function.
+		sButtonLocationX = 224;
+		sButtonLocationY1 = 118;
+		sButtonLocationY2 = 295;
+	}
+	else
+	{
+		// NAS pushes everything 62 pixels right.
+		if (UseNASDesc(pObject))
 		{
-			// NAS and NON-NAS uses the same basic coordinates - adds Y Offset as necessary through the NAS-related
-			// adjustment function.
-			sButtonLocationX = 224;
-			sButtonLocationY1 = 118;
-			sButtonLocationY2 = 295;
+			sButtonLocationX = 510;
+			sButtonLocationY1 = 5;
+			sButtonLocationY2 = 175;
 		}
 		else
 		{
-			// NAS pushes everything 62 pixels right.
-			if (UseNASDesc(pObject))
-			{
-				sButtonLocationX = 510;
-				sButtonLocationY1 = 5;
-				sButtonLocationY2 = 175;
-			}
-			else
-			{
-				sButtonLocationX = 448;
-				sButtonLocationY1 = 5;
-				sButtonLocationY2 = 175;
-			}
+			sButtonLocationX = 448;
+			sButtonLocationY1 = 5;
+			sButtonLocationY2 = 175;
 		}
-
-		/////////// Up Button
-		giInvDescAdvButtonUpImage=  LoadButtonImage( "INTERFACE\\iteminfoadvancedbutton.sti" ,-1,0,-1,2,-1 );
-		giInvDescAdvButton[0] = QuickCreateButton( giInvDescAdvButtonUpImage, (UINT16)( gsInvDescX + sButtonLocationX ), (UINT16)( gsInvDescY + sButtonLocationY1 + sNASYCorrection( pObject )  ),
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
-											DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)ItemDescAdvButtonCallback );
-
-		MSYS_SetBtnUserData( giInvDescAdvButton[0], 0, 0);
-
-		////////// Down Button
-		giInvDescAdvButtonDownImage=  LoadButtonImage( "INTERFACE\\iteminfoadvancedbutton.sti" ,-1,1,-1,3,-1 );
-		giInvDescAdvButton[1] = QuickCreateButton( giInvDescAdvButtonDownImage, (UINT16)( gsInvDescX + sButtonLocationX ), (UINT16)( gsInvDescY + sButtonLocationY2 + sNASYCorrection( pObject )  ),
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
-											DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)ItemDescAdvButtonCallback );
-
-		MSYS_SetBtnUserData( giInvDescAdvButton[1], 0, 1);
-
-		// Hide both buttons. They'll be shown if required.
-		HideButton( giInvDescAdvButton[0] );
-		HideButton( giInvDescAdvButton[1] );
 	}
+
+	/////////// Up Button
+	giInvDescAdvButtonUpImage=  LoadButtonImage( "INTERFACE\\iteminfoadvancedbutton.sti" ,-1,0,-1,2,-1 );
+	giInvDescAdvButton[0] = QuickCreateButton( giInvDescAdvButtonUpImage, (UINT16)( gsInvDescX + sButtonLocationX ), (UINT16)( gsInvDescY + sButtonLocationY1 + sNASYCorrection( pObject )  ),
+										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
+										DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)ItemDescAdvButtonCallback );
+
+	MSYS_SetBtnUserData( giInvDescAdvButton[0], 0, 0);
+
+	////////// Down Button
+	giInvDescAdvButtonDownImage=  LoadButtonImage( "INTERFACE\\iteminfoadvancedbutton.sti" ,-1,1,-1,3,-1 );
+	giInvDescAdvButton[1] = QuickCreateButton( giInvDescAdvButtonDownImage, (UINT16)( gsInvDescX + sButtonLocationX ), (UINT16)( gsInvDescY + sButtonLocationY2 + sNASYCorrection( pObject )  ),
+										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
+										DEFAULT_MOVE_CALLBACK, (GUI_CALLBACK)ItemDescAdvButtonCallback );
+
+	MSYS_SetBtnUserData( giInvDescAdvButton[1], 0, 1);
+
+	// Hide both buttons. They'll be shown if required.
+	HideButton( giInvDescAdvButton[0] );
+	HideButton( giInvDescAdvButton[1] );
 
 	fInterfacePanelDirty = DIRTYLEVEL2;
 
@@ -6771,61 +6686,39 @@ INT8 DetermineShowBox( )
 	if (iResolution >= _640x480 && iResolution < _800x600)
 		return 0;
 
-	if(UsingEDBSystem() <= 0)
-		if (guiCurrentItemDescriptionScreen == MAP_SCREEN)
-			if (UseNASDesc( gpItemDescObject) )
-				return 2;
-			else
-				return 1;
-		else
-			if (UseNASDesc( gpItemDescObject) )
-				return 1;
-			else
-				return 0;
-
 	if(UsingNewInventorySystem() == false)	//OIV
 	{
 		if (guiCurrentItemDescriptionScreen == MAP_SCREEN)
 		{
-			if (UsingEDBSystem() > 0)
+			if (Item[gpItemDescObject->usItem].usItemClass & (IC_WEAPON|IC_PUNCH) && gubDescGenPage == 0)
 			{
-				if (Item[gpItemDescObject->usItem].usItemClass & (IC_WEAPON|IC_PUNCH) && gubDescGenPage == 0)
+				switch (gubDescBoxPage)
 				{
-					switch (gubDescBoxPage)
-					{
-						case 0:
-							bShowBox = 3;
-							break;
-						case 1:
-							bShowBox = 4;
-							break;
-						case 2:
-							bShowBox = 6;
-							break;
-					}
-				}
-				else
-				{
-					switch (gubDescBoxPage)
-					{
-						case 0:
-							bShowBox = 3;
-							break;
-						case 1:
-							bShowBox = 5;
-							break;
-						case 2:
-							bShowBox = 6;
-							break;
-					}
+					case 0:
+						bShowBox = 3;
+						break;
+					case 1:
+						bShowBox = 4;
+						break;
+					case 2:
+						bShowBox = 6;
+						break;
 				}
 			}
 			else
 			{
-				if (UseNASDesc( gpItemDescObject) )
-					bShowBox = 2;
-				else
-					bShowBox = 1;
+				switch (gubDescBoxPage)
+				{
+					case 0:
+						bShowBox = 3;
+						break;
+					case 1:
+						bShowBox = 5;
+						break;
+					case 2:
+						bShowBox = 6;
+						break;
+				}
 			}
 		}
 		else
@@ -6833,7 +6726,7 @@ INT8 DetermineShowBox( )
 	}
 	else if(UsingNewInventorySystem() == true)	//NIV
 	{
-		if (Item[gpItemDescObject->usItem].usItemClass & (IC_WEAPON|IC_PUNCH) && UsingEDBSystem() > 0 && gubDescGenPage == 0 )
+		if (Item[gpItemDescObject->usItem].usItemClass & (IC_WEAPON|IC_PUNCH) && gubDescGenPage == 0 )
 		{
 			if (guiCurrentItemDescriptionScreen == MAP_SCREEN)
 			{
@@ -6859,39 +6752,6 @@ INT8 DetermineShowBox( )
 						break;
 					case 1:
 						bShowBox = 3;
-						break;
-					case 2:
-						bShowBox = 5;
-						break;
-				}
-			}
-		}
-		else if (UsingEDBSystem() > 0)
-		{
-			if (guiCurrentItemDescriptionScreen == MAP_SCREEN)
-			{
-				switch (gubDescBoxPage)
-				{
-					case 0:
-						bShowBox = 3;
-						break;
-					case 1:
-						bShowBox = 5;
-						break;
-					case 2:
-						bShowBox = 6;
-						break;
-				}
-			}
-			else
-			{
-				switch (gubDescBoxPage)
-				{
-					case 0:
-						bShowBox = 2;
-						break;
-					case 1:
-						bShowBox = 4;
 						break;
 					case 2:
 						bShowBox = 5;
@@ -6900,13 +6760,41 @@ INT8 DetermineShowBox( )
 			}
 		}
 		else
-			if (UseNASDesc( gpItemDescObject) )
-				bShowBox = 2;
+		{
+			if (guiCurrentItemDescriptionScreen == MAP_SCREEN)
+			{
+				switch (gubDescBoxPage)
+				{
+					case 0:
+						bShowBox = 3;
+						break;
+					case 1:
+						bShowBox = 5;
+						break;
+					case 2:
+						bShowBox = 6;
+						break;
+				}
+			}
 			else
-				bShowBox = 1;
+			{
+				switch (gubDescBoxPage)
+				{
+					case 0:
+						bShowBox = 2;
+						break;
+					case 1:
+						bShowBox = 4;
+						break;
+					case 2:
+						bShowBox = 5;
+						break;
+				}
+			}
+		}
 	}
 
-	if (UsingEDBSystem() > 0 && UseNASDesc( gpItemDescObject ))
+	if (UseNASDesc( gpItemDescObject ))
 	{
 		bShowBox += 4;
 	}
@@ -7013,12 +6901,10 @@ void RenderItemDescriptionBox( )
 	HVOBJECT			hVObject;
 	CHAR16				sTempString[ 128 ];
 
-	UINT16								uiStringLength;
 	static CHAR16		pStr[ 100 ];
 	INT32				cnt;
 	FLOAT				fWeight;
 	INT16				usX, usY;
-	INT16				sAttackAPs;
 	INT16				sProsConsIndent;
 	INT8				showBox = DetermineShowBox();
 	INT8				showLBE = DetermineShowLBE();
@@ -7064,7 +6950,7 @@ void RenderItemDescriptionBox( )
 		sCenY = ITEMDESC_ITEM_Y + (INT16)( abs( ITEMDESC_ITEM_HEIGHT - (double)usHeight ) / 2 )- sOffsetY;
 
 		RenderBackpackButtons(DEACTIVATE_BUTTON);	/* CHRISL: Needed for new inventory backpack buttons */
-		if(guiCurrentItemDescriptionScreen == SHOPKEEPER_SCREEN && gGameSettings.fOptions[TOPTION_ENHANCED_DESC_BOX])
+		if(guiCurrentItemDescriptionScreen == SHOPKEEPER_SCREEN)
 			EnableDisableShopkeeperButtons(guiCurrentItemDescriptionScreen, DEACTIVATE_BUTTON);
 
 		if( guiCurrentItemDescriptionScreen == MAP_SCREEN )
@@ -7210,10 +7096,7 @@ void RenderItemDescriptionBox( )
 			// Exchange LBE images to conserve space in tactical, as appropriate for the UDB/ODB system used.
 			INT8 showLBEImage = showLBE;
 			if (guiCurrentItemDescriptionScreen != MAP_SCREEN)
-				if (UsingEDBSystem() > 0)
-					showLBEImage += 4;
-				else
-					showLBEImage += 8;
+				showLBEImage += 4;
 
 			// Draw LBE background image
 //			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoLBEBackground, showLBEImage, gItemDescLBEBackground[showLBE].sLeft, gItemDescLBEBackground[showLBE].sTop, VO_BLT_SRCTRANSPARENCY, NULL );
@@ -7286,98 +7169,42 @@ void RenderItemDescriptionBox( )
 		}
 
 		// HEADROCK HAM 4: If viewing the UDB Advanced page, reveal buttons and set them as appropriate
-		if (UsingEDBSystem() && gubDescBoxPage == 2)
+		if (gubDescBoxPage == 2)
 		{
 			ShowButton( giInvDescAdvButton[0] );
 			ShowButton( giInvDescAdvButton[1] );
 			ItemDescAdvButtonCheck();
 		}
-		else if (UsingEDBSystem())
+		else
 		{
 			HideButton( giInvDescAdvButton[0] );
 			HideButton( giInvDescAdvButton[1] );
 		}
 
 		//HEADROCK/CHRISL: This condition needs to run differently depending on whether EDB is active of not
-		if(UsingEDBSystem() > 0)
+		if ( (Item[ gpItemDescObject->usItem ].usItemClass & IC_WEAPON || Item[ gpItemDescObject->usItem ].usItemClass & IC_PUNCH) && gubDescGenPage == 0)
 		{
-			if ( (Item[ gpItemDescObject->usItem ].usItemClass & IC_WEAPON || Item[ gpItemDescObject->usItem ].usItemClass & IC_PUNCH) && gubDescGenPage == 0)
-			{
-				DrawWeaponStats(gpItemDescObject);
-			}
-			else if ( (Item[ gpItemDescObject->usItem ].usItemClass & IC_WEAPON || Item[ gpItemDescObject->usItem ].usItemClass & IC_PUNCH) && gubDescGenPage == 1)
-			{
-				DrawMiscStats(gpItemDescObject);
-			}
-			else if ( Item[ gpItemDescObject->usItem ].usItemClass == IC_AMMO )
-			{
-				DrawAmmoStats(gpItemDescObject);
-			}
-			else if ( Item[ gpItemDescObject->usItem ].usItemClass & IC_EXPLOSV )
-			{
-				DrawExplosiveStats(gpItemDescObject);
-			}
-			else if ( Item[ gpItemDescObject->usItem ].usItemClass & IC_ARMOUR )
-			{
-				DrawArmorStats(gpItemDescObject);
-			}
-			else
-			{
-				DrawMiscStats(gpItemDescObject);
-			}
+			DrawWeaponStats(gpItemDescObject);
+		}
+		else if ( (Item[ gpItemDescObject->usItem ].usItemClass & IC_WEAPON || Item[ gpItemDescObject->usItem ].usItemClass & IC_PUNCH) && gubDescGenPage == 1)
+		{
+			DrawMiscStats(gpItemDescObject);
+		}
+		else if ( Item[ gpItemDescObject->usItem ].usItemClass == IC_AMMO )
+		{
+			DrawAmmoStats(gpItemDescObject);
+		}
+		else if ( Item[ gpItemDescObject->usItem ].usItemClass & IC_EXPLOSV )
+		{
+			DrawExplosiveStats(gpItemDescObject);
+		}
+		else if ( Item[ gpItemDescObject->usItem ].usItemClass & IC_ARMOUR )
+		{
+			DrawArmorStats(gpItemDescObject);
 		}
 		else
 		{
-			if ( Item[ gpItemDescObject->usItem ].usItemClass & IC_GUN || Item[ gpItemDescObject->usItem ].usItemClass & IC_LAUNCHER )
-			{
-				OBJECTTYPE *gpComparedItemDescObject = NULL;
-				BOOLEAN fComparisonMode = FALSE;
-				if( _KeyDown( CTRL ) && gfCheckForCursorOverMapSectorInventoryItem )
-				{
-					if( pInventoryPoolList[ ( iCurrentInventoryPoolPage * MAP_INVENTORY_POOL_SLOT_COUNT ) + iCurrentlyHighLightedItem].object.usItem )
-						gpComparedItemDescObject = &pInventoryPoolList[ ( iCurrentInventoryPoolPage * MAP_INVENTORY_POOL_SLOT_COUNT ) + iCurrentlyHighLightedItem].object;// = pInventoryPoolList[ iCurrentSlot + iFirstSlotOnPage ].object;
-					if( gpComparedItemDescObject != NULL )
-					{
-						if( Item[ gpComparedItemDescObject->usItem ].usItemClass & (IC_GUN|IC_LAUNCHER|IC_THROWING_KNIFE|IC_BLADE|IC_PUNCH) )
-							fComparisonMode = TRUE;
-					}
-				}
-
-				// display bullets for ROF
-				if ( !Weapon[gpItemDescObject->usItem].NoSemiAuto ||
-					( fComparisonMode && !Weapon[gpComparedItemDescObject->usItem].NoSemiAuto ) )
-					BltVideoObjectFromIndex( guiSAVEBUFFER, guiBullet, 0, gODBItemDescRegions[3][1].sLeft, gODBItemDescRegions[3][1].sTop, VO_BLT_SRCTRANSPARENCY, NULL );
-
-				if ( fComparisonMode && GetShotsPerBurst(gpComparedItemDescObject) > 0 )
-				{
-					for ( cnt = 0; cnt < __min(GetShotsPerBurst(gpComparedItemDescObject),12); cnt++ )
-					{
-						BltVideoObjectFromIndex( guiSAVEBUFFER, guiBullet, 0, gODBItemDescRegions[3][4].sLeft + cnt * (BULLET_WIDTH/2 + 1), gODBItemDescRegions[3][4].sTop, VO_BLT_SRCTRANSPARENCY, NULL );
-					}
-				}
-				else if ( fComparisonMode && GetAutofireShotsPerFiveAPs(gpComparedItemDescObject) > 0 )
-				{
-					for ( cnt = 0; cnt < 10; cnt++ )
-					{
-						BltVideoObjectFromIndex( guiSAVEBUFFER, guiBullet, 0, gODBItemDescRegions[3][4].sLeft + cnt * (BULLET_WIDTH/2 + 1), gODBItemDescRegions[3][4].sTop, VO_BLT_SRCTRANSPARENCY, NULL );
-					}
-				}
-				else if ( GetShotsPerBurst(gpItemDescObject) > 0 )
-				{
-					for ( cnt = 0; cnt < __min(GetShotsPerBurst(gpItemDescObject),12); cnt++ )
-					{
-						BltVideoObjectFromIndex( guiSAVEBUFFER, guiBullet, 0, gODBItemDescRegions[3][4].sLeft + cnt * (BULLET_WIDTH/2 + 1), gODBItemDescRegions[3][4].sTop, VO_BLT_SRCTRANSPARENCY, NULL );
-					}
-				}
-				else if ( GetAutofireShotsPerFiveAPs(gpItemDescObject) > 0 )
-				{
-					for ( cnt = 0; cnt < 10; cnt++ )
-					{
-						BltVideoObjectFromIndex( guiSAVEBUFFER, guiBullet, 0, gODBItemDescRegions[3][4].sLeft + cnt * (BULLET_WIDTH/2 + 1), gODBItemDescRegions[3][4].sTop, VO_BLT_SRCTRANSPARENCY, NULL );
-					}
-				}
-
-			}
+			DrawMiscStats(gpItemDescObject);
 		}
 
 		if( guiCurrentItemDescriptionScreen == GAME_SCREEN )
@@ -7437,33 +7264,22 @@ void RenderItemDescriptionBox( )
 		/////////////////////////////////////////////////////////////////////////////////////
 		// Render Item DESCRIPTION page. Contains the item's full-text description, item
 		// condition, item weight, and for weapons also PROS and CONS.
-		if (UsingEDBSystem() == 0 || gubDescBoxPage == 0)
+		if (gubDescBoxPage == 0)
 		{
 			UINT8 ForegroundColor;
 			UINT8 ShadowColor;
 			SetFont( BLOCKFONT2 );
 
 			/////////// DISPLAY FULL DESCRIPTION TEXT
-			if (UsingEDBSystem())
-			{
-				ForegroundColor = 6;
-				ShadowColor = DEFAULT_SHADOW;
-			}
-			else
-			{
-				ForegroundColor = FONT_MCOLOR_BLACK;
-				ShadowColor = ITEMDESC_FONTSHADOW2;
-			}
+			ForegroundColor = 6;
+			ShadowColor = DEFAULT_SHADOW;
 			SetFontShadow( ShadowColor );
 
 			//DisplayWrappedString( gItemDescTextRegions[0].sLeft, gItemDescTextRegions[0].sTop, gItemDescTextRegions[0].sRight - gItemDescTextRegions[0].sLeft, 2, ITEMDESC_FONT, ForegroundColor,  gzItemDesc, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED);
 			// anv: make sure too long descriptions won't go out of box
 			if (guiCurrentScreen == MAP_SCREEN)
 			{
-				if (UsingEDBSystem() == TRUE)
-					DisplayWrappedAndCutDownString(gItemDescTextRegions[0].sLeft, gItemDescTextRegions[0].sTop, gItemDescTextRegions[0].sRight - gItemDescTextRegions[0].sLeft, 2, ITEMDESC_FONT, ForegroundColor, gzItemDesc, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED, 9);
-				else
-					DisplayWrappedAndCutDownString(gItemDescTextRegions[0].sLeft, gItemDescTextRegions[0].sTop, gItemDescTextRegions[0].sRight - gItemDescTextRegions[0].sLeft, 2, ITEMDESC_FONT, ForegroundColor, gzItemDesc, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED, 6);
+				DisplayWrappedAndCutDownString(gItemDescTextRegions[0].sLeft, gItemDescTextRegions[0].sTop, gItemDescTextRegions[0].sRight - gItemDescTextRegions[0].sLeft, 2, ITEMDESC_FONT, ForegroundColor, gzItemDesc, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED, 9);
 			}
 			else
 			{
@@ -7489,178 +7305,169 @@ void RenderItemDescriptionBox( )
 			if ( Item[ gpItemDescObject->usItem ].usItemClass != IC_AMMO && Item[ gpItemDescObject->usItem ].usItemClass != IC_MONEY )
 			{
 				////////// label
-				if (UsingEDBSystem())
-				{
-					// Flugente: display temperature string
-					if ( gGameExternalOptions.fWeaponOverheating && ( Item[ gpItemDescObject->usItem ].usItemClass == IC_GUN || Item[gpItemDescObject->usItem].usItemClass == IC_LAUNCHER || Item[gpItemDescObject->usItem].barrel == TRUE ) )
-					{					
-						// UDB system displays a string with colored condition text.
-						int regionindex = 7;
-						SetFontForeground( ForegroundColor );
-						swprintf( pStr, L"%s", gTemperatureDesc[0] ); // "Temperature is "
-						mprintf( gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, pStr );
-						// Record length
-						INT16 indent = StringPixLength( gTemperatureDesc[0], ITEMDESC_FONT );
-						
-						FLOAT overheatjampercentage = GetGunOverheatDisplayPercentage( gpItemDescObject);
+				// Flugente: display temperature string
+				if ( gGameExternalOptions.fWeaponOverheating && ( Item[ gpItemDescObject->usItem ].usItemClass == IC_GUN || Item[gpItemDescObject->usItem].usItemClass == IC_LAUNCHER || Item[gpItemDescObject->usItem].barrel == TRUE ) )
+				{					
+					// UDB system displays a string with colored condition text.
+					int regionindex = 7;
+					SetFontForeground( ForegroundColor );
+					swprintf( pStr, L"%s", gTemperatureDesc[0] ); // "Temperature is "
+					mprintf( gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, pStr );
+					// Record length
+					INT16 indent = StringPixLength( gTemperatureDesc[0], ITEMDESC_FONT );
+					
+					FLOAT overheatjampercentage = GetGunOverheatDisplayPercentage( gpItemDescObject);
 
-						UINT32 red, green, blue;
-						UINT8 TemperatureStringNum = GetTemperatureString( overheatjampercentage, &red, &green, &blue );
-						swprintf( pStr, L"%s", gTemperatureDesc[TemperatureStringNum+1 ] );
+					UINT32 red, green, blue;
+					UINT8 TemperatureStringNum = GetTemperatureString( overheatjampercentage, &red, &green, &blue );
+					swprintf( pStr, L"%s", gTemperatureDesc[TemperatureStringNum+1 ] );
 
-						// text is coloured only in case of danger
-						if ( overheatjampercentage >= 1.0 )
-							SetRGBFontForeground( red, green, blue );
+					// text is coloured only in case of danger
+					if ( overheatjampercentage >= 1.0 )
+						SetRGBFontForeground( red, green, blue );
 
-						mprintf( gItemDescTextRegions[regionindex].sLeft+indent+2, gItemDescTextRegions[regionindex].sTop, pStr );
-						// Record length
-						indent += StringPixLength( gTemperatureDesc[TemperatureStringNum + 1], ITEMDESC_FONT );
+					mprintf( gItemDescTextRegions[regionindex].sLeft+indent+2, gItemDescTextRegions[regionindex].sTop, pStr );
+					// Record length
+					indent += StringPixLength( gTemperatureDesc[TemperatureStringNum + 1], ITEMDESC_FONT );
 
-						SetFontForeground( ForegroundColor );
-						swprintf( pStr, L"%s", gTemperatureDesc[10] ); // "."
-						mprintf( gItemDescTextRegions[regionindex].sLeft + indent + 2, gItemDescTextRegions[regionindex].sTop, pStr );
+					SetFontForeground( ForegroundColor );
+					swprintf( pStr, L"%s", gTemperatureDesc[10] ); // "."
+					mprintf( gItemDescTextRegions[regionindex].sLeft + indent + 2, gItemDescTextRegions[regionindex].sTop, pStr );
 
-						// sevenfm: also show dirt level
-						if (gGameExternalOptions.fDirtSystem && Item[gpItemDescObject->usItem].usItemClass == IC_GUN)
-						{
-							INT16 sDirtPercent = (INT16)(100 * (*gpItemDescObject)[0]->data.dDirtLevel / OVERHEATING_MAX_TEMPERATURE);
-							SetFontForeground(ForegroundColor);
-							swprintf(pStr, L"%s %2d%%", gWeaponStatsDesc[18], sDirtPercent);
-							FindFontRightCoordinates(gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, gItemDescTextRegions[regionindex].sRight - gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sBottom - gItemDescTextRegions[regionindex].sTop, pStr, BLOCKFONT2, &usX, &usY);
+					// sevenfm: also show dirt level
+					if (gGameExternalOptions.fDirtSystem && Item[gpItemDescObject->usItem].usItemClass == IC_GUN)
+					{
+						INT16 sDirtPercent = (INT16)(100 * (*gpItemDescObject)[0]->data.dDirtLevel / OVERHEATING_MAX_TEMPERATURE);
+						SetFontForeground(ForegroundColor);
+						swprintf(pStr, L"%s %2d%%", gWeaponStatsDesc[18], sDirtPercent);
+						FindFontRightCoordinates(gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, gItemDescTextRegions[regionindex].sRight - gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sBottom - gItemDescTextRegions[regionindex].sTop, pStr, BLOCKFONT2, &usX, &usY);
 #ifdef CHINESE
-							wcscat(pStr, ChineseSpecString1);
+						wcscat(pStr, ChineseSpecString1);
 #else			
-							wcscat(pStr, L"%%");
+						wcscat(pStr, L"%%");
 #endif
-							mprintf(usX, usY, pStr);
-						}
-
-						// to get the text to the left side...
-						swprintf( pStr, L"");
-
-						FindFontRightCoordinates( gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, gItemDescTextRegions[regionindex].sRight - gItemDescTextRegions[regionindex].sLeft ,gItemDescTextRegions[regionindex].sBottom - gItemDescTextRegions[regionindex].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-
-						mprintf( usX, usY, pStr );
-					}
-					// Flugente: display condition of food if it can decay
-					else if ( gGameOptions.fFoodSystem == TRUE && Item[gpItemDescObject->usItem].foodtype > 0 )
-					{
-						FLOAT condition = (*gpItemDescObject)[0]->data.bTemperature / OVERHEATING_MAX_TEMPERATURE;
-
-						UINT32 red = (UINT32)(127);
-						UINT32 green = (UINT32)(54 + 201 * (min(1.0f, condition)));
-						UINT32 blue = 0;
-
-						UINT8 FoodStringNum = 6;
-						if (condition > 0.84f)
-							FoodStringNum = 1;
-						else if (condition > 0.66f)
-							FoodStringNum = 2;
-						else if (condition > 0.5f)
-							FoodStringNum = 3;
-						else if (condition > 0.33f)
-							FoodStringNum = 4;
-						else if (condition > 0.16f)
-							FoodStringNum = 5;
-
-						// UDB system displays a string with colored condition text.
-						int regionindex = 7;
-						SetFontForeground(ForegroundColor);
-						swprintf(pStr, L"%s", gFoodDesc[0]); // "Temperature is "
-						mprintf(gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, pStr);
-						// Record length
-						INT16 indent = StringPixLength(gFoodDesc[0], ITEMDESC_FONT);
-
-						swprintf(pStr, L"%s", gFoodDesc[FoodStringNum]);
-
-						SetRGBFontForeground(red, green, blue);
-
-						mprintf(gItemDescTextRegions[regionindex].sLeft + indent + 2, gItemDescTextRegions[regionindex].sTop, pStr);
-						// Record length
-						indent += StringPixLength(gFoodDesc[FoodStringNum], ITEMDESC_FONT);
-
-						SetFontForeground(ForegroundColor);
-						swprintf(pStr, L"%s", gFoodDesc[7]); // "."
-						mprintf(gItemDescTextRegions[regionindex].sLeft + indent + 2, gItemDescTextRegions[regionindex].sTop, pStr);
-
-						// to get the text to the left side...
-						swprintf(pStr, L"");
-
-						FindFontRightCoordinates(gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, gItemDescTextRegions[regionindex].sRight - gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sBottom - gItemDescTextRegions[regionindex].sTop, pStr, BLOCKFONT2, &usX, &usY);
-
 						mprintf(usX, usY, pStr);
 					}
-					else if ( HasItemFlag(gpItemDescObject->usItem, POWER_PACK) )
-					{
-						FLOAT energylevel = (*gpItemDescObject)[0]->data.bTemperature / (FLOAT)OVERHEATING_MAX_TEMPERATURE;
 
-						UINT32 red = (UINT32)(255 * (1.0 - max(0, 2 * energylevel - 1.0)));
-						UINT32 green = (UINT32)(255 * (min(1.0, 2 * energylevel)));
-						UINT32 blue = 0;
+					// to get the text to the left side...
+					swprintf( pStr, L"");
 
-						UINT8 stringNum = 5;
-						if (energylevel > 0.8f)
-							stringNum = 1;
-						else if (energylevel > 0.6f)
-							stringNum = 2;
-						else if (energylevel > 0.4f)
-							stringNum = 3;
-						else if (energylevel > 0.2f)
-							stringNum = 4;
+					FindFontRightCoordinates( gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, gItemDescTextRegions[regionindex].sRight - gItemDescTextRegions[regionindex].sLeft ,gItemDescTextRegions[regionindex].sBottom - gItemDescTextRegions[regionindex].sTop ,pStr, BLOCKFONT2, &usX, &usY);
 
-						// UDB system displays a string with colored condition text.
-						int regionindex = 7;
-						SetFontForeground(ForegroundColor);
-						swprintf(pStr, L"%s", gPowerPackDesc[STR_POWERPACK_BEGIN]); // "Temperature is "
-						mprintf(gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, pStr);
-						// Record length
-						INT16 indent = StringPixLength(gPowerPackDesc[STR_POWERPACK_BEGIN], ITEMDESC_FONT);
+					mprintf( usX, usY, pStr );
+				}
+				// Flugente: display condition of food if it can decay
+				else if ( gGameOptions.fFoodSystem == TRUE && Item[gpItemDescObject->usItem].foodtype > 0 )
+				{
+					FLOAT condition = (*gpItemDescObject)[0]->data.bTemperature / OVERHEATING_MAX_TEMPERATURE;
 
-						swprintf(pStr, L"%s", gPowerPackDesc[stringNum]);
+					UINT32 red = (UINT32)(127);
+					UINT32 green = (UINT32)(54 + 201 * (min(1.0f, condition)));
+					UINT32 blue = 0;
 
-						SetRGBFontForeground(red, green, blue);
-
-						mprintf(gItemDescTextRegions[regionindex].sLeft + indent + 2, gItemDescTextRegions[regionindex].sTop, pStr);
-						// Record length
-						indent += StringPixLength(gPowerPackDesc[stringNum], ITEMDESC_FONT);
-
-						SetFontForeground(ForegroundColor);
-						swprintf(pStr, L"%s", gPowerPackDesc[STR_POWERPACK_END]); // "."
-						mprintf(gItemDescTextRegions[regionindex].sLeft + indent + 2, gItemDescTextRegions[regionindex].sTop, pStr);
-
-						// to get the text to the left side...
-						swprintf(pStr, L"");
-
-						FindFontRightCoordinates(gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, gItemDescTextRegions[regionindex].sRight - gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sBottom - gItemDescTextRegions[regionindex].sTop, pStr, BLOCKFONT2, &usX, &usY);
-
-						mprintf(usX, usY, pStr);
-					}
+					UINT8 FoodStringNum = 6;
+					if (condition > 0.84f)
+						FoodStringNum = 1;
+					else if (condition > 0.66f)
+						FoodStringNum = 2;
+					else if (condition > 0.5f)
+						FoodStringNum = 3;
+					else if (condition > 0.33f)
+						FoodStringNum = 4;
+					else if (condition > 0.16f)
+						FoodStringNum = 5;
 
 					// UDB system displays a string with colored condition text.
-					SetFontForeground( ForegroundColor );
-					swprintf( pStr, L"%s", gConditionDesc[0] ); // "In "
-					mprintf( gItemDescTextRegions[1].sLeft, gItemDescTextRegions[1].sTop, pStr );
+					int regionindex = 7;
+					SetFontForeground(ForegroundColor);
+					swprintf(pStr, L"%s", gFoodDesc[0]); // "Temperature is "
+					mprintf(gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, pStr);
 					// Record length
-					INT16 indent = StringPixLength( gConditionDesc[0], ITEMDESC_FONT );
+					INT16 indent = StringPixLength(gFoodDesc[0], ITEMDESC_FONT);
 
-					UINT8 ConditionColor = 0;
-					UINT8 ConditionStringNum = GetConditionString( status, &ConditionColor );
-					swprintf( pStr, L"%s", gConditionDesc[ConditionStringNum+1 ] );
-					SetFontForeground( ConditionColor );
-					mprintf( gItemDescTextRegions[1].sLeft+indent+2, gItemDescTextRegions[1].sTop, pStr );
+					swprintf(pStr, L"%s", gFoodDesc[FoodStringNum]);
+
+					SetRGBFontForeground(red, green, blue);
+
+					mprintf(gItemDescTextRegions[regionindex].sLeft + indent + 2, gItemDescTextRegions[regionindex].sTop, pStr);
 					// Record length
-					indent += StringPixLength( gConditionDesc[ConditionStringNum + 1], ITEMDESC_FONT );
+					indent += StringPixLength(gFoodDesc[FoodStringNum], ITEMDESC_FONT);
 
-					SetFontForeground( ForegroundColor );
-					swprintf( pStr, L"%s", gConditionDesc[8] ); // " Condition."
-					mprintf( gItemDescTextRegions[1].sLeft + indent + 2, gItemDescTextRegions[1].sTop, pStr );
+					SetFontForeground(ForegroundColor);
+					swprintf(pStr, L"%s", gFoodDesc[7]); // "."
+					mprintf(gItemDescTextRegions[regionindex].sLeft + indent + 2, gItemDescTextRegions[regionindex].sTop, pStr);
+
+					// to get the text to the left side...
+					swprintf(pStr, L"");
+
+					FindFontRightCoordinates(gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, gItemDescTextRegions[regionindex].sRight - gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sBottom - gItemDescTextRegions[regionindex].sTop, pStr, BLOCKFONT2, &usX, &usY);
+
+					mprintf(usX, usY, pStr);
 				}
-				else
+				else if ( HasItemFlag(gpItemDescObject->usItem, POWER_PACK) )
 				{
-					SetFontForeground( ForegroundColor );
-					swprintf( pStr, L"%s", gWeaponStatsDesc[0] );
-					mprintf( gODBItemDescRegions[0][0].sLeft, gODBItemDescRegions[0][0].sTop, pStr );
+					FLOAT energylevel = (*gpItemDescObject)[0]->data.bTemperature / (FLOAT)OVERHEATING_MAX_TEMPERATURE;
+
+					UINT32 red = (UINT32)(255 * (1.0 - max(0, 2 * energylevel - 1.0)));
+					UINT32 green = (UINT32)(255 * (min(1.0, 2 * energylevel)));
+					UINT32 blue = 0;
+
+					UINT8 stringNum = 5;
+					if (energylevel > 0.8f)
+						stringNum = 1;
+					else if (energylevel > 0.6f)
+						stringNum = 2;
+					else if (energylevel > 0.4f)
+						stringNum = 3;
+					else if (energylevel > 0.2f)
+						stringNum = 4;
+
+					// UDB system displays a string with colored condition text.
+					int regionindex = 7;
+					SetFontForeground(ForegroundColor);
+					swprintf(pStr, L"%s", gPowerPackDesc[STR_POWERPACK_BEGIN]); // "Temperature is "
+					mprintf(gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, pStr);
+					// Record length
+					INT16 indent = StringPixLength(gPowerPackDesc[STR_POWERPACK_BEGIN], ITEMDESC_FONT);
+
+					swprintf(pStr, L"%s", gPowerPackDesc[stringNum]);
+
+					SetRGBFontForeground(red, green, blue);
+
+					mprintf(gItemDescTextRegions[regionindex].sLeft + indent + 2, gItemDescTextRegions[regionindex].sTop, pStr);
+					// Record length
+					indent += StringPixLength(gPowerPackDesc[stringNum], ITEMDESC_FONT);
+
+					SetFontForeground(ForegroundColor);
+					swprintf(pStr, L"%s", gPowerPackDesc[STR_POWERPACK_END]); // "."
+					mprintf(gItemDescTextRegions[regionindex].sLeft + indent + 2, gItemDescTextRegions[regionindex].sTop, pStr);
+
+					// to get the text to the left side...
+					swprintf(pStr, L"");
+
+					FindFontRightCoordinates(gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sTop, gItemDescTextRegions[regionindex].sRight - gItemDescTextRegions[regionindex].sLeft, gItemDescTextRegions[regionindex].sBottom - gItemDescTextRegions[regionindex].sTop, pStr, BLOCKFONT2, &usX, &usY);
+
+					mprintf(usX, usY, pStr);
 				}
+
+				// UDB system displays a string with colored condition text.
+				SetFontForeground( ForegroundColor );
+				swprintf( pStr, L"%s", gConditionDesc[0] ); // "In "
+				mprintf( gItemDescTextRegions[1].sLeft, gItemDescTextRegions[1].sTop, pStr );
+				// Record length
+				INT16 indent = StringPixLength( gConditionDesc[0], ITEMDESC_FONT );
+
+				UINT8 ConditionColor = 0;
+				UINT8 ConditionStringNum = GetConditionString( status, &ConditionColor );
+				swprintf( pStr, L"%s", gConditionDesc[ConditionStringNum+1 ] );
+				SetFontForeground( ConditionColor );
+				mprintf( gItemDescTextRegions[1].sLeft+indent+2, gItemDescTextRegions[1].sTop, pStr );
+				// Record length
+				indent += StringPixLength( gConditionDesc[ConditionStringNum + 1], ITEMDESC_FONT );
+
+				SetFontForeground( ForegroundColor );
+				swprintf( pStr, L"%s", gConditionDesc[8] ); // " Condition."
+				mprintf( gItemDescTextRegions[1].sLeft + indent + 2, gItemDescTextRegions[1].sTop, pStr );
 
 				SetFontForeground( 5 );
 
@@ -7668,14 +7475,7 @@ void RenderItemDescriptionBox( )
 				// This is gross, but to get the % to work out right...
 				swprintf( pStr, L"%2d%%", status);
 				
-				if (UsingEDBSystem())
-				{
-					FindFontRightCoordinates( gItemDescTextRegions[1].sLeft, gItemDescTextRegions[1].sTop, gItemDescTextRegions[1].sRight - gItemDescTextRegions[1].sLeft, gItemDescTextRegions[1].sBottom - gItemDescTextRegions[1].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					FindFontRightCoordinates( gODBItemDescRegions[0][0].sLeft, gODBItemDescRegions[0][0].sTop, gODBItemDescRegions[0][0].sRight - gODBItemDescRegions[0][0].sLeft, gODBItemDescRegions[0][0].sBottom - gODBItemDescRegions[0][0].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-				}
+				FindFontRightCoordinates( gItemDescTextRegions[1].sLeft, gItemDescTextRegions[1].sTop, gItemDescTextRegions[1].sRight - gItemDescTextRegions[1].sLeft, gItemDescTextRegions[1].sBottom - gItemDescTextRegions[1].sTop ,pStr, BLOCKFONT2, &usX, &usY);
 
 				#ifdef CHINESE
 					wcscat( pStr, ChineseSpecString1 );
@@ -7693,14 +7493,7 @@ void RenderItemDescriptionBox( )
 				SetFontForeground( 6 );
 
 				// label
-				if (UsingEDBSystem())
-				{
-					mprintf( gItemDescTextRegions[2].sLeft, gItemDescTextRegions[2].sTop, gWeaponStatsDesc[1] );
-				}
-				else
-				{
-					mprintf( gODBItemDescRegions[1][0].sLeft, gODBItemDescRegions[1][0].sTop, gWeaponStatsDesc[1] );
-				}
+				mprintf( gItemDescTextRegions[2].sLeft, gItemDescTextRegions[2].sTop, gWeaponStatsDesc[1] );
 				// Calculate total weight of item and attachments
 				fWeight = gpItemDescObject->GetWeightOfObjectInStack(gubItemDescStatusIndex) / 10.0f;
 				if ( !gGameSettings.fOptions[ TOPTION_USE_METRIC_SYSTEM ] ) // metric units not enabled
@@ -7722,14 +7515,7 @@ void RenderItemDescriptionBox( )
 				}
 				//Print
 				swprintf( pStr, L"%1.1f %s", fWeight, GetWeightUnitString() );
-				if (UsingEDBSystem())
-				{
-					FindFontRightCoordinates( gItemDescTextRegions[2].sLeft, gItemDescTextRegions[2].sTop, gItemDescTextRegions[2].sRight - gItemDescTextRegions[2].sLeft ,gItemDescTextRegions[2].sBottom - gItemDescTextRegions[2].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					FindFontRightCoordinates( gODBItemDescRegions[1][0].sLeft, gODBItemDescRegions[1][0].sTop, gODBItemDescRegions[1][0].sRight - gODBItemDescRegions[1][0].sLeft ,gODBItemDescRegions[1][0].sBottom - gODBItemDescRegions[1][0].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-				}
+				FindFontRightCoordinates( gItemDescTextRegions[2].sLeft, gItemDescTextRegions[2].sTop, gItemDescTextRegions[2].sRight - gItemDescTextRegions[2].sLeft ,gItemDescTextRegions[2].sBottom - gItemDescTextRegions[2].sTop ,pStr, BLOCKFONT2, &usX, &usY);
 				mprintf( usX, usY, pStr );
 			}
 
@@ -7747,16 +7533,8 @@ void RenderItemDescriptionBox( )
 				GenerateProsString( gzItemPros, gpItemDescObject, (gItemDescTextRegions[4].sRight - gItemDescTextRegions[4].sLeft) - StringPixLength( DOTDOTDOT, ITEMDESC_FONT ) );
 				if (gzItemPros[0] != 0)
 				{
-					if (UsingEDBSystem())
-					{
-						ForegroundColor = 5;
-						SetFontShadow( DEFAULT_SHADOW );
-					}
-					else
-					{
-						ForegroundColor = FONT_MCOLOR_BLACK;
-						SetFontShadow( ITEMDESC_FONTSHADOW2 );
-					}
+					ForegroundColor = 5;
+					SetFontShadow( DEFAULT_SHADOW );
 
 					DisplayWrappedString( gItemDescTextRegions[4].sLeft, gItemDescTextRegions[4].sTop, (gItemDescTextRegions[4].sRight - gItemDescTextRegions[4].sLeft), 2, ITEMDESC_FONT, ForegroundColor,  gzItemPros, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
  				}
@@ -7771,16 +7549,8 @@ void RenderItemDescriptionBox( )
 				GenerateConsString( gzItemCons, gpItemDescObject, (gItemDescTextRegions[6].sRight - gItemDescTextRegions[6].sLeft) - StringPixLength( DOTDOTDOT, ITEMDESC_FONT ) );
 				if (gzItemCons[0] != 0)
 				{
-					if (UsingEDBSystem())
-					{
-						ForegroundColor = 5;
-						SetFontShadow( DEFAULT_SHADOW );
-					}
-					else
-					{
-						ForegroundColor = FONT_MCOLOR_BLACK;
-						SetFontShadow( ITEMDESC_FONTSHADOW2 );
-					}
+					ForegroundColor = 5;
+					SetFontShadow( DEFAULT_SHADOW );
 
 					DisplayWrappedString( gItemDescTextRegions[6].sLeft, gItemDescTextRegions[6].sTop, (gItemDescTextRegions[6].sRight - gItemDescTextRegions[6].sLeft), 2, ITEMDESC_FONT, ForegroundColor,  gzItemCons, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED);
 				}
@@ -7810,342 +7580,23 @@ void RenderItemDescriptionBox( )
 		/////////////////////////////////////////
 		if ( Item[ gpItemDescObject->usItem ].usItemClass & IC_WEAPON || Item[ gpItemDescObject->usItem ].usItemClass & IC_PUNCH )
 		{
-			if(UsingEDBSystem() > 0)
+			if ( gubDescGenPage == 0)
 			{
-				if ( gubDescGenPage == 0)
-				{
-					SetFontShadow( ITEMDESC_FONTSHADOW3 );
-					DrawWeaponValues(gpItemDescObject);
-				}
-				else
-				{
-					//Labels
-					SetFont( BLOCKFONT2 );
-					SetFontForeground( 6 );
-					SetFontShadow( DEFAULT_SHADOW );
-					DrawMiscValues(gpItemDescObject);
-				}
+				SetFontShadow( ITEMDESC_FONTSHADOW3 );
+				DrawWeaponValues(gpItemDescObject);
 			}
 			else
 			{
-				OBJECTTYPE *gpComparedItemDescObject = NULL;
-				BOOLEAN fComparisonMode = FALSE;
-				if( _KeyDown( CTRL ) && gfCheckForCursorOverMapSectorInventoryItem )
-				{
-					if( pInventoryPoolList[ ( iCurrentInventoryPoolPage * MAP_INVENTORY_POOL_SLOT_COUNT ) + iCurrentlyHighLightedItem].object.usItem )
-						gpComparedItemDescObject = &pInventoryPoolList[ ( iCurrentInventoryPoolPage * MAP_INVENTORY_POOL_SLOT_COUNT ) + iCurrentlyHighLightedItem].object;// = pInventoryPoolList[ iCurrentSlot + iFirstSlotOnPage ].object;
-					if( gpComparedItemDescObject != NULL )
-					{
-						if( Item[ gpComparedItemDescObject->usItem ].usItemClass & (IC_GUN|IC_LAUNCHER|IC_THROWING_KNIFE|IC_BLADE|IC_PUNCH) )
-							fComparisonMode = TRUE;
-					}
-				}
-
-				if ( Item[ gpItemDescObject->usItem ].usItemClass & (IC_GUN|IC_LAUNCHER|IC_THROWING_KNIFE) )
-				{
-					// RANGE
-					SetFontForeground( 6 );
-					mprintf( gODBItemDescRegions[2][4].sLeft, gODBItemDescRegions[2][4].sTop, L"%s", gWeaponStatsDesc[3] );
-
-					if ( GunRange( gpItemDescObject, NULL ) >= EXCEPTIONAL_RANGE)
-					{
-						SetFontForeground( ITEMDESC_FONTHIGHLIGHT );
-					}
-					else
-					{
-						SetFontForeground( 5 );
-					}
-					if( !fComparisonMode )
-					{
-						swprintf( pStr, L"%2d", ( GunRange( gpItemDescObject, NULL ) ) / 10 );
-					}
-					else
-					{
-						if( GunRange( gpComparedItemDescObject, NULL ) > GunRange( gpItemDescObject, NULL ) )
-						{
-							SetFontForeground( ITEMDESC_FONTPOSITIVE );
-							swprintf( pStr, L"+%2d", ( GunRange( gpComparedItemDescObject, NULL ) - GunRange( gpItemDescObject, NULL ) ) / 10 );
-						}
-						else if( GunRange( gpComparedItemDescObject, NULL ) < GunRange( gpItemDescObject, NULL ) )
-						{
-							SetFontForeground( ITEMDESC_FONTNEGATIVE );
-							swprintf( pStr, L"%2d", ( GunRange( gpComparedItemDescObject, NULL ) - GunRange( gpItemDescObject, NULL ) ) / 10 );
-						}
-						else
-							swprintf( pStr, L"=");
-					}
-					FindFontRightCoordinates( gODBItemDescRegions[2][7].sLeft, gODBItemDescRegions[2][7].sTop, gODBItemDescRegions[2][7].sRight - gODBItemDescRegions[2][7].sLeft, gODBItemDescRegions[2][7].sBottom - gODBItemDescRegions[2][7].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-					mprintf( usX, usY, pStr );
-				}
-				if ( Item[ gpItemDescObject->usItem ].usItemClass & (IC_GUN|IC_PUNCH|IC_BLADE|IC_THROWING_KNIFE) && !Item[ gpItemDescObject->usItem ].singleshotrocketlauncher )
-				{
-					// DAMAGE
-					SetFontForeground( 6 );
-					mprintf( gODBItemDescRegions[2][0].sLeft, gODBItemDescRegions[2][0].sTop, L"%s", gWeaponStatsDesc[4] );
-
-					UINT8 ubImpact = GetDamage(gpItemDescObject);
-
-					UINT16 exceptionalDamage;
-					// Melee damage
-					if ( Item[gpItemDescObject->usItem].usItemClass == IC_BLADE || Item[gpItemDescObject->usItem].usItemClass == IC_PUNCH || Item[gpItemDescObject->usItem].usItemClass == IC_TENTACLES )
-					{
-						exceptionalDamage = (UINT16)(( EXCEPTIONAL_MELEE_DAMAGE * gGameExternalOptions.iMeleeDamageModifier ) / 100);
-					}
-					// Gun damage
-					else
-					{
-						exceptionalDamage = (UINT16)(( EXCEPTIONAL_GUN_DAMAGE * gGameExternalOptions.iGunDamageModifier ) / 100);
-					}
-
-					if ( ubImpact  >= exceptionalDamage)
-					{
-						SetFontForeground( ITEMDESC_FONTHIGHLIGHT );
-					}
-					else
-					{
-						SetFontForeground( 5 );
-					}
-
-					//Damage
-					if( !fComparisonMode )
-					{
-						swprintf( pStr, L"%2d", ubImpact );
-					}
-					else
-					{
-						if( GetDamage(gpComparedItemDescObject) > ubImpact )
-						{
-							SetFontForeground( ITEMDESC_FONTPOSITIVE );
-							swprintf( pStr, L"+%2d", GetDamage(gpComparedItemDescObject) - ubImpact );
-						}
-						else if( GetDamage(gpComparedItemDescObject) < ubImpact )
-						{
-							SetFontForeground( ITEMDESC_FONTNEGATIVE );
-							swprintf( pStr, L"%2d", GetDamage(gpComparedItemDescObject) - ubImpact );
-						}
-						else
-							swprintf( pStr, L"=");
-					}				
-					FindFontRightCoordinates( gODBItemDescRegions[2][3].sLeft, gODBItemDescRegions[2][3].sTop, gODBItemDescRegions[2][3].sRight - gODBItemDescRegions[2][3].sLeft, gODBItemDescRegions[2][3].sBottom - gODBItemDescRegions[2][3].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-					mprintf( usX, usY, pStr );
-				}
-
-				//LABELS
+				//Labels
+				SetFont( BLOCKFONT2 );
 				SetFontForeground( 6 );
-				mprintf( gODBItemDescRegions[3][0].sLeft, gODBItemDescRegions[3][0].sTop, L"%s", gWeaponStatsDesc[6] );
-				if ( Item[ gpItemDescObject->usItem ].usItemClass & IC_GUN || Item[ gpItemDescObject->usItem ].usItemClass & IC_LAUNCHER)
-				{
-					// equals sign
-					if ( !Weapon[gpItemDescObject->usItem].NoSemiAuto )
-						mprintf( gODBItemDescRegions[3][2].sLeft, gODBItemDescRegions[3][2].sTop, L"%s", gWeaponStatsDesc[ 7 ] );
-				}
-
-				if (GetShotsPerBurst(gpItemDescObject) > 0 || GetAutofireShotsPerFiveAPs(gpItemDescObject) > 0 )
-				{
-					mprintf( gODBItemDescRegions[3][6].sLeft, gODBItemDescRegions[3][6].sTop, L"%s", gWeaponStatsDesc[8] );
-				}
-
-				sAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpItemDescObject, NULL );
-
-				// WANNE: Fixed CTD when trowing an item with open description box
-				if (sAttackAPs != -1 )
-				{
-					if (sAttackAPs <= EXCEPTIONAL_AP_COST)
-					{
-						SetFontForeground( ITEMDESC_FONTHIGHLIGHT );
-					}
-					else
-					{
-						SetFontForeground( 5 );
-					}
-
-					 //AP's
-					if ( !Weapon[gpItemDescObject->usItem].NoSemiAuto )
-					{
-						if( !fComparisonMode )
-						{
-							swprintf( pStr, L"%2d", sAttackAPs );
-						}
-						else
-						{
-							if ( !Weapon[gpComparedItemDescObject->usItem].NoSemiAuto )
-							{
-								INT16 sComparedAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpComparedItemDescObject, NULL );
-								if( sComparedAttackAPs > sAttackAPs )
-								{
-									SetFontForeground( ITEMDESC_FONTNEGATIVE );
-									swprintf( pStr, L"+%2d", sComparedAttackAPs - sAttackAPs );
-								}
-								else if( sComparedAttackAPs < sAttackAPs )
-								{
-									SetFontForeground( ITEMDESC_FONTPOSITIVE );
-									swprintf( pStr, L"%2d", sComparedAttackAPs - sAttackAPs );
-								}
-								else
-									swprintf( pStr, L"=");
-							}
-							else
-							{
-								SetFontForeground( ITEMDESC_FONTNEGATIVE );
-								swprintf( pStr, L"-" );
-							}
-						}					
-						FindFontRightCoordinates( gODBItemDescRegions[3][3].sLeft, gODBItemDescRegions[3][3].sTop, gODBItemDescRegions[3][3].sRight - gODBItemDescRegions[3][3].sLeft, gODBItemDescRegions[3][3].sBottom - gODBItemDescRegions[3][3].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-						mprintf( usX, usY, pStr );
-					}
-					else if ( fComparisonMode && !Weapon[gpComparedItemDescObject->usItem].NoSemiAuto )
-					{
-						INT16 sComparedAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpComparedItemDescObject, NULL );
-						swprintf( pStr, L"%2d", sComparedAttackAPs );
-						FindFontRightCoordinates( gODBItemDescRegions[3][3].sLeft, gODBItemDescRegions[3][3].sTop, gODBItemDescRegions[3][3].sRight - gODBItemDescRegions[3][3].sLeft, gODBItemDescRegions[3][3].sBottom - gODBItemDescRegions[3][3].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-						mprintf( usX, usY, pStr );
-					}
-
-					if (GetShotsPerBurst(gpItemDescObject) > 0)
-					{
-						if (GetShotsPerBurst(gpItemDescObject) >= EXCEPTIONAL_BURST_SIZE )//|| gpItemDescObject->usItem == G11)
-						{
-							SetFontForeground( ITEMDESC_FONTHIGHLIGHT );
-						}
-						else
-						{
-							SetFontForeground( 5 );
-						}
-						if( !fComparisonMode )
-						{
-							swprintf( pStr, L"%2d", sAttackAPs + CalcAPsToBurst( APBPConstants[DEFAULT_APS], gpItemDescObject, NULL ) );
-						}
-						else
-						{
-							INT16 sBurstAttackAPs = sAttackAPs + CalcAPsToBurst( APBPConstants[DEFAULT_APS], gpItemDescObject, NULL );
-							if (GetShotsPerBurst(gpComparedItemDescObject) > 0)
-							{			
-								INT16 sComparedBurstAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpComparedItemDescObject, NULL )
-									+ CalcAPsToBurst( APBPConstants[DEFAULT_APS], gpComparedItemDescObject, NULL );
-								if( sComparedBurstAttackAPs > sBurstAttackAPs )
-								{
-									SetFontForeground( ITEMDESC_FONTNEGATIVE );
-									swprintf( pStr, L"+%2d", sComparedBurstAttackAPs - sBurstAttackAPs );
-								}
-								else if( sComparedBurstAttackAPs < sBurstAttackAPs )
-								{
-									SetFontForeground( ITEMDESC_FONTPOSITIVE );
-									swprintf( pStr, L"%2d", sComparedBurstAttackAPs - sBurstAttackAPs );
-								}
-								else
-									swprintf( pStr, L"=");
-							}
-							else if (GetAutofireShotsPerFiveAPs(gpComparedItemDescObject) > 0)
-							{			
-								INT16 sComparedBurstAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpComparedItemDescObject, NULL ) +
-									CalcAPsToAutofire( APBPConstants[DEFAULT_APS], gpComparedItemDescObject, 3, NULL );
-								if( sComparedBurstAttackAPs > sBurstAttackAPs )
-								{
-									SetFontForeground( ITEMDESC_FONTNEGATIVE );
-									swprintf( pStr, L"+%2d", sComparedBurstAttackAPs - sBurstAttackAPs );
-								}
-								else if( sComparedBurstAttackAPs < sBurstAttackAPs )
-								{
-									SetFontForeground( ITEMDESC_FONTPOSITIVE );
-									swprintf( pStr, L"%2d", sComparedBurstAttackAPs - sBurstAttackAPs );
-								}
-								else
-									swprintf( pStr, L"=");
-							}
-							else
-							{
-								SetFontForeground( ITEMDESC_FONTNEGATIVE );
-								swprintf( pStr, L"-" );
-							}
-						}					
-						FindFontRightCoordinates( gODBItemDescRegions[3][7].sLeft, gODBItemDescRegions[3][7].sTop, gODBItemDescRegions[3][7].sRight - gODBItemDescRegions[3][7].sLeft, gODBItemDescRegions[3][7].sBottom - gODBItemDescRegions[3][7].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-						mprintf( usX, usY, pStr );
-					}
-					else if (GetAutofireShotsPerFiveAPs(gpItemDescObject) > 0)
-					{
-						SetFontForeground( 5 );
-						if( !fComparisonMode )
-						{
-							swprintf( pStr, L"%2d", sAttackAPs + CalcAPsToAutofire( APBPConstants[DEFAULT_APS], gpItemDescObject, 3, NULL ) );
-						}
-						else
-						{
-							INT16 sBurstAttackAPs = sAttackAPs + CalcAPsToAutofire( APBPConstants[DEFAULT_APS], gpItemDescObject, 3, NULL );
-							if (GetShotsPerBurst(gpComparedItemDescObject) > 0)
-							{			
-								INT16 sComparedBurstAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpComparedItemDescObject, NULL )
-									+ CalcAPsToBurst( APBPConstants[DEFAULT_APS], gpComparedItemDescObject, NULL );
-								if( sComparedBurstAttackAPs > sBurstAttackAPs )
-								{
-									SetFontForeground( ITEMDESC_FONTNEGATIVE );
-									swprintf( pStr, L"+%2d", sComparedBurstAttackAPs - sBurstAttackAPs );
-								}
-								else if( sComparedBurstAttackAPs < sBurstAttackAPs )
-								{
-									SetFontForeground( ITEMDESC_FONTPOSITIVE );
-									swprintf( pStr, L"%2d", sComparedBurstAttackAPs - sBurstAttackAPs );
-								}
-								else
-									swprintf( pStr, L"=");
-							}
-							else if (GetAutofireShotsPerFiveAPs(gpComparedItemDescObject) > 0)
-							{			
-								INT16 sComparedBurstAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpComparedItemDescObject, NULL ) +
-									CalcAPsToAutofire( APBPConstants[DEFAULT_APS], gpComparedItemDescObject, 3, NULL );
-								if( sComparedBurstAttackAPs > sBurstAttackAPs )
-								{
-									SetFontForeground( ITEMDESC_FONTNEGATIVE );
-									swprintf( pStr, L"+%2d", sComparedBurstAttackAPs - sBurstAttackAPs );
-								}
-								else if( sComparedBurstAttackAPs < sBurstAttackAPs )
-								{
-									SetFontForeground( ITEMDESC_FONTPOSITIVE );
-									swprintf( pStr, L"%2d", sComparedBurstAttackAPs - sBurstAttackAPs );
-								}
-								else
-									swprintf( pStr, L"=");
-							}
-							else
-							{
-								SetFontForeground( ITEMDESC_FONTNEGATIVE );
-								swprintf( pStr, L"-" );
-							}
-						}					
-						FindFontRightCoordinates( gODBItemDescRegions[3][7].sLeft, gODBItemDescRegions[3][7].sTop, gODBItemDescRegions[3][7].sRight - gODBItemDescRegions[3][7].sLeft, gODBItemDescRegions[3][7].sBottom - gODBItemDescRegions[3][7].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-						mprintf( usX, usY, pStr );
-					}
-					else if( fComparisonMode )
-					{
-						if (GetShotsPerBurst(gpComparedItemDescObject) > 0)
-						{			
-							INT16 sComparedBurstAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpComparedItemDescObject, NULL )
-								+ CalcAPsToBurst( APBPConstants[DEFAULT_APS], gpComparedItemDescObject, NULL );
-							SetFontForeground( ITEMDESC_FONTPOSITIVE );
-							swprintf( pStr, L"%2d", sComparedBurstAttackAPs );
-							FindFontRightCoordinates( gODBItemDescRegions[3][7].sLeft, gODBItemDescRegions[3][7].sTop, gODBItemDescRegions[3][7].sRight - gODBItemDescRegions[3][7].sLeft, gODBItemDescRegions[3][7].sBottom - gODBItemDescRegions[3][7].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-							mprintf( usX, usY, pStr );
-						}
-						else if (GetAutofireShotsPerFiveAPs(gpComparedItemDescObject) > 0)
-						{
-							INT16 sComparedBurstAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpComparedItemDescObject, NULL )
-								+ CalcAPsToAutofire( APBPConstants[DEFAULT_APS], gpComparedItemDescObject, 3, NULL );
-							SetFontForeground( ITEMDESC_FONTPOSITIVE );
-							swprintf( pStr, L"%2d", sComparedBurstAttackAPs );
-							FindFontRightCoordinates( gODBItemDescRegions[3][7].sLeft, gODBItemDescRegions[3][7].sTop, gODBItemDescRegions[3][7].sRight - gODBItemDescRegions[3][7].sLeft, gODBItemDescRegions[3][7].sBottom - gODBItemDescRegions[3][7].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-							mprintf( usX, usY, pStr );
-						}
-					}
-				}
-				else
-				{
-					// WANNE: Close the description box after we threw the item.
-					DeleteItemDescriptionBox( );
-				}
+				SetFontShadow( DEFAULT_SHADOW );
+				DrawMiscValues(gpItemDescObject);
 			}
 		}
 		else if ( gpItemDescObject->usItem == MONEY )
 		{
-			if ((UsingEDBSystem() && gubDescBoxPage == 0) || !UsingEDBSystem())
+			if (gubDescBoxPage == 0)
 			{
 				for (INT8 x = 0; x < 4; x++)
 				{
@@ -8243,10 +7694,8 @@ void RenderItemDescriptionBox( )
 			InsertDollarSignInToString( pStr );
 			if( guiCurrentItemDescriptionScreen == MAP_SCREEN )
 				FindFontRightCoordinates( (INT16)(ITEMDESC_NAME_X), (INT16)(ITEMDESC_NAME_Y ), 245, ITEM_STATS_HEIGHT ,pStr, BLOCKFONT2, &usX, &usY);
-			else if ( UsingEDBSystem() > 0 )
-				FindFontRightCoordinates( (INT16) ITEMDESC_CALIBER_X, (INT16) ITEMDESC_CALIBER_Y, ITEMDESC_CALIBER_WIDTH, ITEM_STATS_HEIGHT, pStr, ITEMDESC_FONT, &usX, &usY);
 			else
-				FindFontRightCoordinates( (INT16)(ITEMDESC_NAME_X), (INT16)(ITEMDESC_NAME_Y ), 295, ITEM_STATS_HEIGHT ,pStr, BLOCKFONT2, &usX, &usY);
+				FindFontRightCoordinates( (INT16) ITEMDESC_CALIBER_X, (INT16) ITEMDESC_CALIBER_Y, ITEMDESC_CALIBER_WIDTH, ITEM_STATS_HEIGHT, pStr, ITEMDESC_FONT, &usX, &usY);
 			mprintf( usX, usY, pStr );
 		}
 		else if ( ( InKeyRingPopup() == TRUE ) || ( Item[ gpItemDescObject->usItem ].usItemClass & IC_KEY ) )
@@ -8254,7 +7703,7 @@ void RenderItemDescriptionBox( )
 			SetFontForeground( 6 );
 			SetFontShadow( DEFAULT_SHADOW );
 
-			if(UsingEDBSystem() > 0 && gubDescBoxPage == 0)
+			if(gubDescBoxPage == 0)
 			{
 				// build description for keys .. the sector found
 				swprintf( pStr, L"%s", sKeyDescriptionStrings[ 0 ] );
@@ -8262,39 +7711,21 @@ void RenderItemDescriptionBox( )
 				swprintf( pStr, L"%s", sKeyDescriptionStrings[ 1 ] );
 				mprintf( gItemDescTextRegions[5].sLeft, gItemDescTextRegions[5].sTop, pStr );
 			}
-			else if(UsingEDBSystem() == 0)
-			{
-				// build description for keys .. the sector found
-				swprintf( pStr, L"%s", sKeyDescriptionStrings[ 0 ] );
-				mprintf( gODBItemDescRegions[2][0].sLeft, gODBItemDescRegions[2][0].sTop, pStr );
-				swprintf( pStr, L"%s", sKeyDescriptionStrings[ 1 ] );
-				mprintf( gODBItemDescRegions[3][0].sLeft, gODBItemDescRegions[3][0].sTop, pStr );
-			}
 
 			SetFontForeground( 5 );
 			GetShortSectorString( ( INT16 ) SECTORX( KeyTable[ (*gpItemDescObject)[gubItemDescStatusIndex]->data.key.ubKeyID ].usSectorFound ), ( INT16 ) SECTORY( KeyTable[ (*gpItemDescObject)[gubItemDescStatusIndex]->data.key.ubKeyID ].usSectorFound ), sTempString  );
 			swprintf( pStr, L"%s", sTempString );
-			if(UsingEDBSystem() > 0 && gubDescBoxPage == 0)
+			if(gubDescBoxPage == 0)
 			{
 				FindFontRightCoordinates( gItemDescTextRegions[4].sLeft, gItemDescTextRegions[4].sTop, gItemDescTextRegions[4].sRight - gItemDescTextRegions[4].sLeft ,gItemDescTextRegions[4].sBottom - gItemDescTextRegions[4].sTop ,pStr, BLOCKFONT2, &sStrX, &usY);
 				mprintf( sStrX, usY, pStr );
 			}
-			else if (UsingEDBSystem() == 0)
-			{
-				FindFontRightCoordinates( gODBItemDescRegions[2][7].sLeft, gODBItemDescRegions[2][7].sTop, gODBItemDescRegions[2][7].sRight - gODBItemDescRegions[2][7].sLeft ,gODBItemDescRegions[2][7].sBottom - gODBItemDescRegions[2][7].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-				mprintf( usX, usY, pStr );
-			}
 
 			swprintf( pStr, L"%d", KeyTable[ (*gpItemDescObject)[gubItemDescStatusIndex]->data.key.ubKeyID ].usDateFound );
-			if(UsingEDBSystem() > 0 && gubDescBoxPage == 0)
+			if(gubDescBoxPage == 0)
 			{
 				FindFontRightCoordinates( gItemDescTextRegions[6].sLeft, gItemDescTextRegions[6].sTop, gItemDescTextRegions[6].sRight - gItemDescTextRegions[6].sLeft ,gItemDescTextRegions[6].sBottom - gItemDescTextRegions[6].sTop ,pStr, BLOCKFONT2, &sStrX, &usY);
 				mprintf( sStrX, usY, pStr );
-			}
-			else if (UsingEDBSystem() == 0)
-			{
-				FindFontRightCoordinates( gODBItemDescRegions[3][7].sLeft, gODBItemDescRegions[3][7].sTop, gODBItemDescRegions[3][7].sRight - gODBItemDescRegions[3][7].sLeft ,gODBItemDescRegions[3][7].sBottom - gODBItemDescRegions[3][7].sTop ,pStr, BLOCKFONT2, &usX, &usY);
-				mprintf( usX, usY, pStr );
 			}
 		}
 		else
@@ -8306,36 +7737,19 @@ void RenderItemDescriptionBox( )
 
 			if ( Item[ gpItemDescObject->usItem ].usItemClass & IC_AMMO )
 			{
-				if(UsingEDBSystem() > 0)
-					DrawAmmoValues(gpItemDescObject,shotsLeft);
-				else
-				{
-					mprintf( gODBItemDescRegions[0][0].sLeft, gODBItemDescRegions[0][0].sTop, L"%s", gWeaponStatsDesc[5] );
-
-					// Values
-					SetFontForeground( 5 );
-
-					// Ammo
-					swprintf( pStr, L"%d/%d", shotsLeft, Magazine[ Item[ gpItemDescObject->usItem ].ubClassIndex ].ubMagSize ); //Pulmu: Correct # of rounds for stacked ammo.
-					uiStringLength=StringPixLength(pStr, ITEMDESC_FONT );
-					FindFontRightCoordinates( gODBItemDescRegions[0][0].sLeft, gODBItemDescRegions[0][0].sTop, gODBItemDescRegions[0][0].sRight - gODBItemDescRegions[0][0].sLeft ,gODBItemDescRegions[0][0].sBottom - gODBItemDescRegions[0][0].sTop ,pStr, BLOCKFONT2, &sStrX, &usY);
-					mprintf( sStrX, usY, pStr );
-				}
+				DrawAmmoValues(gpItemDescObject,shotsLeft);
 			}
 			else if ( Item[ gpItemDescObject->usItem ].usItemClass & IC_EXPLOSV )
 			{
-				if(UsingEDBSystem() > 0)
-					DrawExplosiveValues(gpItemDescObject);
+				DrawExplosiveValues(gpItemDescObject);
 			}
 			else if ( Item[ gpItemDescObject->usItem ].usItemClass & IC_ARMOUR )
 			{
-				if(UsingEDBSystem() > 0)
-					DrawArmorValues(gpItemDescObject);
+				DrawArmorValues(gpItemDescObject);
 			}
 			else
 			{
-				if(UsingEDBSystem() > 0)
-					DrawMiscValues(gpItemDescObject);
+				DrawMiscValues(gpItemDescObject);
 			}
 		}
 		SetFontShadow( DEFAULT_SHADOW );
@@ -8656,9 +8070,8 @@ void DeleteItemDescriptionBox( )
 	// HEADROCK HAM 5: Transform Icon
 	DeleteVideoObjectFromIndex( guiTransformIconGraphic );
 	RenderBackpackButtons(ACTIVATE_BUTTON);	// CHRISL: Needed for new inventory backpack buttons 
-	if(guiCurrentItemDescriptionScreen == SHOPKEEPER_SCREEN && gGameSettings.fOptions[TOPTION_ENHANCED_DESC_BOX])
+	if(guiCurrentItemDescriptionScreen == SHOPKEEPER_SCREEN)
 		EnableDisableShopkeeperButtons(guiCurrentItemDescriptionScreen, ACTIVATE_BUTTON);
-	DeleteVideoObjectFromIndex( guiBullet );
 	DeleteEnhancedDescBox( guiCurrentItemDescriptionScreen );
 	// Delete item graphic
 	DeleteVideoObjectFromIndex( guiItemGraphic );
@@ -8673,33 +8086,27 @@ void DeleteItemDescriptionBox( )
 	}
 
 	// HEADROCK HAM 4: Remove TAB buttons for UDB
-	if (UsingEDBSystem() > 0)
+	if( guiCurrentItemDescriptionScreen == MAP_SCREEN )
 	{
-		if( guiCurrentItemDescriptionScreen == MAP_SCREEN )
-		{
-			UnloadButtonImage( giMapInvDescTabButtonImage );
-		}
-		else
-		{
-			UnloadButtonImage( giInvDescTabButtonImage );
-		}
-		for (cnt = 0; cnt < 3; cnt++)
-		{
-			RemoveButton( giInvDescTabButton[cnt] );
-		}
+		UnloadButtonImage( giMapInvDescTabButtonImage );
+	}
+	else
+	{
+		UnloadButtonImage( giInvDescTabButtonImage );
+	}
+	for (cnt = 0; cnt < 3; cnt++)
+	{
+		RemoveButton( giInvDescTabButton[cnt] );
 	}
 
 	// HEADROCK HAM 4: Remove ADVANCED buttons for UDB
-	if (UsingEDBSystem() > 0)
+	UnloadButtonImage( giInvDescAdvButtonUpImage );
+	UnloadButtonImage( giInvDescAdvButtonDownImage );
+	for (cnt = 0; cnt < 2; cnt++)
 	{
-		UnloadButtonImage( giInvDescAdvButtonUpImage );
-		UnloadButtonImage( giInvDescAdvButtonDownImage );
-		for (cnt = 0; cnt < 2; cnt++)
+		if ( giInvDescAdvButton[cnt] != -1 )
 		{
-			if ( giInvDescAdvButton[cnt] != -1 )
-			{
-				RemoveButton( giInvDescAdvButton[cnt] );
-			}
+			RemoveButton( giInvDescAdvButton[cnt] );
 		}
 	}
 
@@ -12145,12 +11552,9 @@ void BtnMoneyButtonCallback(GUI_BUTTON *btn,INT32 reason)
 				MarkAButtonDirty( guiMoneyButtonBtn[ i ] );
 			}
 			// HEADROCK HAM 4: Mark buttons dirty for UDB
-			if (UsingEDBSystem())
-			{
-				MarkAButtonDirty( giInvDescTabButton[ 0 ] );
-				MarkAButtonDirty( giInvDescTabButton[ 1 ] );
-				MarkAButtonDirty( giInvDescTabButton[ 2 ] );
-			}
+			MarkAButtonDirty( giInvDescTabButton[ 0 ] );
+			MarkAButtonDirty( giInvDescTabButton[ 1 ] );
+			MarkAButtonDirty( giInvDescTabButton[ 2 ] );
 		}
 
 		InvalidateRegion(btn->Area.RegionTopLeftX, btn->Area.RegionTopLeftY, btn->Area.RegionBottomRightX, btn->Area.RegionBottomRightY);
@@ -12195,12 +11599,9 @@ void BtnMoneyButtonCallback(GUI_BUTTON *btn,INT32 reason)
 			MarkAButtonDirty( guiMoneyButtonBtn[ i ] );
 		}
 		// HEADROCK HAM 4: Mark Tab Buttons Dirty for UDB
-		if (UsingEDBSystem())
-		{
-			MarkAButtonDirty( giInvDescTabButton[ 0 ] );
-			MarkAButtonDirty( giInvDescTabButton[ 1 ] );
-			MarkAButtonDirty( giInvDescTabButton[ 2 ] );
-		}
+		MarkAButtonDirty( giInvDescTabButton[ 0 ] );
+		MarkAButtonDirty( giInvDescTabButton[ 1 ] );
+		MarkAButtonDirty( giInvDescTabButton[ 2 ] );
 
 		InvalidateRegion(btn->Area.RegionTopLeftX, btn->Area.RegionTopLeftY, btn->Area.RegionBottomRightX, btn->Area.RegionBottomRightY);
 	}
