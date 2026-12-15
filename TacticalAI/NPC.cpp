@@ -927,7 +927,7 @@ INT32 CalcThreateningEffectiveness( UINT8 ubMerc )
 	}
 
 	// SANDRO - bonus for threatening for assertive people
-	if ( gGameOptions.fNewTraitSystem && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
+	if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
 	{
 		iDeadliness += 50;
 	}
@@ -952,7 +952,7 @@ UINT8 CalcDesireToTalk( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach )
 	}
 
 	// SANDRO - bonus for communication with people for assertive people
-	if ( gGameOptions.fNewTraitSystem && bApproach != APPROACH_THREATEN)
+	if ( bApproach != APPROACH_THREATEN)
 	{
 		if ( pMercProfile->bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
 			iPersonalVal += 50;

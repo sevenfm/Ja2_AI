@@ -2378,7 +2378,7 @@ BOOLEAN AllowDeepWaterFlanking(SOLDIERTYPE *pSoldier)
 	if( SoldierAI(pSoldier) &&
 		pSoldier->bTeam == ENEMY_TEAM &&
 		pSoldier->aiData.bOrders == SEEKENEMY &&
-		(pSoldier->aiData.bAttitude == CUNNINGSOLO || gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT)) &&
+		(pSoldier->aiData.bAttitude == CUNNINGSOLO || HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT)) &&
 		pSoldier->aiData.bAlertStatus >= STATUS_RED &&
 		!pSoldier->aiData.bUnderFire &&
 		!GuySawEnemy(pSoldier) &&		

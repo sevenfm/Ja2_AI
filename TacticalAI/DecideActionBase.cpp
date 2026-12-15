@@ -623,7 +623,7 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 
 	// INSPECT COVERT SOLDIER
 	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[inspect covert]") );
-	if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(m_pSoldier, SQUADLEADER_NT) )
+	if ( HAS_SKILL_TRAIT(m_pSoldier, SQUADLEADER_NT) )
 	{
 		UINT8 ubPerson = GetClosestFlaggedSoldierID( m_pSoldier, VISION_RANGE, OUR_TEAM, SOLDIER_COVERT_SOLDIER | SOLDIER_COVERT_CIV, TRUE );
 
@@ -642,8 +642,7 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 			{
 				if ( IsActionAffordable(m_pSoldier, AI_ACTION_FAKE_ALERT) &&
 					gTacticalStatus.Team[m_pSoldier->bTeam].bMenInSector > 1 &&
-					// Gemini: fix operator precedence around ternary in squadleader friend count check
-					ubFriendsNearby < 1 + (gGameOptions.fNewTraitSystem ? NUM_SKILL_TRAITS(m_pSoldier, SQUADLEADER_NT) : 0) &&
+					ubFriendsNearby < 1 + NUM_SKILL_TRAITS(m_pSoldier, SQUADLEADER_NT) &&
 					Chance(10 * ubSoldierDifficulty) )
 				{
 					m_pSoldier->aiData.bNextAction = AI_ACTION_SEEK_NOISE;

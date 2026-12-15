@@ -405,7 +405,6 @@ BOOLEAN AIRoleSniper(SOLDIERTYPE *pSoldier)
 	if ((AIGunRange(pSoldier) > DAY_VISION_RANGE || AICheckHasWeaponOfType(pSoldier, GUN_SN_RIFLE)) &&
 		AIGunScoped(pSoldier) &&
 		pSoldier->stats.bMarksmanship > 90 &&
-		gGameOptions.fNewTraitSystem &&
 		HAS_SKILL_TRAIT(pSoldier, SNIPER_NT))
 	{
 		return TRUE;
@@ -438,8 +437,8 @@ BOOLEAN AIRoleMarksman(SOLDIERTYPE *pSoldier)
 	if( AIGunRange(pSoldier) > DAY_VISION_RANGE * 3 / 4 &&
 		(AIGunScoped(pSoldier) || 
 		pSoldier->stats.bMarksmanship > 90 || 
-		gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SNIPER_NT) ||
-		AIGunType(pSoldier) == GUN_RIFLE && gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, RANGER_NT)))
+		HAS_SKILL_TRAIT(pSoldier, SNIPER_NT) ||
+		AIGunType(pSoldier) == GUN_RIFLE && HAS_SKILL_TRAIT(pSoldier, RANGER_NT)))
 	{
 		return TRUE;
 	}
@@ -471,8 +470,7 @@ BOOLEAN AIRoleMedic(SOLDIERTYPE *pSoldier)
 		return FALSE;
 	}
 
-	if (gGameOptions.fNewTraitSystem && 
-		HAS_SKILL_TRAIT(pSoldier, DOCTOR_NT) && 
+	if (HAS_SKILL_TRAIT(pSoldier, DOCTOR_NT) && 
 		pSoldier->CanMedicAI())
 	{
 		return TRUE;
@@ -490,7 +488,7 @@ BOOLEAN AIRoleDoctor(SOLDIERTYPE *pSoldier)
 		return FALSE;
 	}
 
-	if (gGameOptions.fNewTraitSystem && NUM_SKILL_TRAITS(pSoldier, DOCTOR_NT) > 1 && pSoldier->CanMedicAI())
+	if (NUM_SKILL_TRAITS(pSoldier, DOCTOR_NT) > 1 && pSoldier->CanMedicAI())
 	{
 		return TRUE;
 	}
@@ -560,7 +558,7 @@ BOOLEAN AIRoleOfficer(SOLDIERTYPE *pSoldier)
 	CHECKF(pSoldier);
 	CHECKF(SoldierAI(pSoldier));
 
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SQUADLEADER_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, SQUADLEADER_NT))
 	{
 		return TRUE;
 	}
@@ -573,7 +571,7 @@ BOOLEAN AIRoleCommander(SOLDIERTYPE *pSoldier)
 	CHECKF(pSoldier);
 	CHECKF(SoldierAI(pSoldier));
 
-	if (gGameOptions.fNewTraitSystem && NUM_SKILL_TRAITS(pSoldier, SQUADLEADER_NT) > 1)
+	if (NUM_SKILL_TRAITS(pSoldier, SQUADLEADER_NT) > 1)
 	{
 		return TRUE;
 	}
@@ -935,10 +933,7 @@ UINT8 AIEstimateCTH(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pTarget, INT32 sMySpot, 
 	}
 
 	// add bonus from skill
-	if( gGameOptions.fNewTraitSystem )
-	{
-		sCTH += NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ) * 10;
-	}
+	sCTH += NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ) * 10;
 
 	// bonus/penalty from effective sight distance different from NORMAL_RANGE - 3% per tile
 	//if( usSightDistance > NORMAL_RANGE )

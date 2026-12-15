@@ -117,7 +117,7 @@ static INT8 BoxerEvaluateAndExecutePunch( SOLDIERTYPE *pSoldier )
 				}
 
 				// if we are not specialized, reduce the attack attractiveness generally
-				if ( !(gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT)) )
+				if ( !HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) )
 				{
 					BestStab.iAttackValue /= 4;
 				}
@@ -247,7 +247,7 @@ static INT8 BoxerEvaluateAndExecutePunch( SOLDIERTYPE *pSoldier )
 		if ( gAnimControl[ MercPtrs[BestStab.ubOpponent]->usAnimState ].ubEndHeight != ANIM_PRONE )
 		{
 			ubChanceHead = 6 + EffectiveDexterity( pSoldier, FALSE ) / 10;
-			if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) )
+			if ( HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) )
 			{
 				ubChanceHead += 5 * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT );
 			}

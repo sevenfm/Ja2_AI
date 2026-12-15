@@ -1133,7 +1133,7 @@ INT8 LegacyDecideBlack::EvaluateBlackAttacks( BOOLEAN *pfHandled )
 							m_BestStab.iAttackValue = m_BestStab.iAttackValue * sMaxStabAttackDist / sAttackDist;
 						}
 
-						if (!(gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, MELEE_NT)))
+						if (!HAS_SKILL_TRAIT(pSoldier, MELEE_NT))
 						{
 							m_BestStab.iAttackValue /= 4;
 						}
@@ -1199,7 +1199,7 @@ INT8 LegacyDecideBlack::EvaluateBlackAttacks( BOOLEAN *pfHandled )
 						}
 
 						// if we are not specialized, reduce the attack attractiveness generally
-						if (!(gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT)))
+						if (!HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 						{
 							m_BestStab.iAttackValue /= 4; 
 						}
@@ -1276,7 +1276,7 @@ INT8 LegacyDecideBlack::EvaluateBlackAttacks( BOOLEAN *pfHandled )
 				!pSoldier->RushAttackAdvance() &&
 				SpacesAway(pSoldier->sGridNo, m_BestStab.sTarget) > 1 &&
 				!(Item[ pSoldier->inv[m_BestStab.bWeaponIn].usItem ].usItemClass & IC_THROWING_KNIFE) &&
-				!(gGameOptions.fNewTraitSystem && (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) || HAS_SKILL_TRAIT(pSoldier, MELEE_NT))))
+				!(HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) || HAS_SKILL_TRAIT(pSoldier, MELEE_NT)))
 			{
 				m_BestStab.ubPossible = FALSE;
 				DebugAI( AI_MSG_INFO, pSoldier, String("soldier is not specialist and target is not very close - disable stab attack"));
@@ -2417,7 +2417,7 @@ INT8 LegacyDecideBlack::PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sAct
 				pSoldier->aiData.bAimTime > 0 &&
 				fExtraClip &&						
 				(!gGameExternalOptions.fWeaponOverheating || GetGunOverheatDisplayPercentage(&pSoldier->inv[m_BestAttack.bWeaponIn]) < 1.0f) &&	// check overheated gun
-				!(gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SNIPER_NT)) &&
+				!HAS_SKILL_TRAIT(pSoldier, SNIPER_NT) &&
 				m_BestAttack.ubFriendlyFireChance <= MIN_CHANCE_TO_ACCIDENTALLY_HIT_SOMEONE &&
 				m_BestAttack.ubChanceToReallyHit < 25 &&
 				Chance(100 - 4 * m_BestAttack.ubChanceToReallyHit) &&
@@ -2617,7 +2617,7 @@ INT8 LegacyDecideBlack::PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sAct
 				ubChanceHead = 5;
 
 				// snipers shoot at heads more often
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SNIPER_NT))
+				if (HAS_SKILL_TRAIT(pSoldier, SNIPER_NT))
 				{
 					ubChanceHead += 10 * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT );
 				}
@@ -2933,7 +2933,7 @@ void LegacyDecideBlack::PrepareBlackMeleeOrThrowKnife()
 			if( gAnimControl[ MercPtrs[m_BestAttack.ubOpponent]->usAnimState ].ubEndHeight != ANIM_PRONE )
 			{	
 				ubChanceHead = 6 + EffectiveDexterity(pSoldier, FALSE) / 10;
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
+				if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 				{
 					ubChanceHead += 5 * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT);
 				}

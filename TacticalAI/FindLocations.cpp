@@ -2582,7 +2582,7 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 								iTempValue = 0;
 							}
 							// sevenfm: take into account trait skills
-							else if (fHasGun && gGameOptions.fNewTraitSystem)
+							else if (fHasGun)
 							{
 								if (NUM_SKILL_TRAITS(pSoldier, SNIPER_NT) > 1 && Weapon[pObj->usItem].ubWeaponType != GUN_SN_RIFLE ||
 									HAS_SKILL_TRAIT(pSoldier, SNIPER_NT) && Weapon[pObj->usItem].ubWeaponType != GUN_SN_RIFLE && Weapon[pObj->usItem].ubWeaponType != GUN_RIFLE && Weapon[pObj->usItem].ubWeaponType != GUN_AS_RIFLE ||
@@ -2646,7 +2646,7 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 								iTempValue = 0;
 							}
 							// sevenfm: take into account trait skills
-							else if (fHasGun && gGameOptions.fNewTraitSystem)
+							else if (fHasGun)
 							{
 								if (NUM_SKILL_TRAITS(pSoldier, SNIPER_NT) > 1 && Weapon[pObj->usItem].ubWeaponType != GUN_SN_RIFLE ||
 									HAS_SKILL_TRAIT(pSoldier, SNIPER_NT) && Weapon[pObj->usItem].ubWeaponType != GUN_SN_RIFLE && Weapon[pObj->usItem].ubWeaponType != GUN_RIFLE && Weapon[pObj->usItem].ubWeaponType != GUN_AS_RIFLE ||

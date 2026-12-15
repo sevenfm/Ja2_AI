@@ -282,11 +282,8 @@ INT32 CalcManThreatValue( SOLDIERTYPE *pEnemy, INT32 sMyGrid, UINT8 ubReduceForC
 	{
 		iThreatValue += pEnemy->stats.bLife;
 		iThreatValue += EffectiveStrength(pEnemy, FALSE);
-		if (gGameOptions.fNewTraitSystem)
-		{
-			iThreatValue += iThreatValue * NUM_SKILL_TRAITS(pEnemy, MARTIAL_ARTS_NT) * 25 / 100;;
-			iThreatValue += iThreatValue * NUM_SKILL_TRAITS(pEnemy, ATHLETICS_NT) * 25 / 100;
-		}
+		iThreatValue += iThreatValue * NUM_SKILL_TRAITS(pEnemy, MARTIAL_ARTS_NT) * 25 / 100;
+		iThreatValue += iThreatValue * NUM_SKILL_TRAITS(pEnemy, ATHLETICS_NT) * 25 / 100;
 	}
 	else
 	{

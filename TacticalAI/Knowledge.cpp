@@ -894,12 +894,6 @@ UINT32 CountSuspicionValue( SOLDIERTYPE *pCovert, SOLDIERTYPE *pVictim )
 		return 0;
 	}
 
-	// only new skill system
-	if( !gGameOptions.fNewTraitSystem )
-	{
-		return 0;
-	}
-
 	// no suspicion for assassins
 	if( pCovert->IsAssassin() )
 	{
