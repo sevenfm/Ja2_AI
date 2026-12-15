@@ -23,179 +23,175 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="lauxlib.h" />
-    <ClInclude Include="Lua Interpreter.h" />
-    <ClInclude Include="lua.h" />
-    <ClInclude Include="lua.hpp" />
-    <ClInclude Include="luaconf.h" />
-    <ClInclude Include="lualib.h" />
-    <ClInclude Include="lua_class_interface.h" />
-    <ClInclude Include="lua_function.h" />
-    <ClInclude Include="lua_state.h" />
-    <ClInclude Include="lua_table.h" />
-    <ClInclude Include="lwstring.h" />
-    <ClInclude Include="core\lapi.h" />
-    <ClInclude Include="core\lauxlib.h" />
-    <ClInclude Include="core\lcode.h" />
-    <ClInclude Include="core\ldebug.h" />
-    <ClInclude Include="core\ldo.h" />
-    <ClInclude Include="core\lfunc.h" />
-    <ClInclude Include="core\lgc.h" />
-    <ClInclude Include="core\llex.h" />
-    <ClInclude Include="core\llimits.h" />
-    <ClInclude Include="core\lmem.h" />
-    <ClInclude Include="core\lobject.h" />
-    <ClInclude Include="core\lopcodes.h" />
-    <ClInclude Include="core\lparser.h" />
-    <ClInclude Include="core\lstate.h" />
-    <ClInclude Include="core\lstring.h" />
-    <ClInclude Include="core\ltable.h" />
-    <ClInclude Include="core\ltm.h" />
-    <ClInclude Include="core\lua.h" />
-    <ClInclude Include="core\luaconf.h" />
-    <ClInclude Include="core\lualib.h" />
-    <ClInclude Include="core\lundump.h" />
-    <ClInclude Include="core\lvm.h" />
-    <ClInclude Include="core\lzio.h" />
+    <ClInclude Include="..\include\vfs\Aspects\vfs_logging.h" />
+    <ClInclude Include="..\include\vfs\Aspects\vfs_settings.h" />
+    <ClInclude Include="..\include\vfs\Aspects\vfs_synchronization.h" />
+    <ClInclude Include="..\include\vfs\Core\File\vfs_buffer_file.h" />
+    <ClInclude Include="..\include\vfs\Core\File\vfs_dir_file.h" />
+    <ClInclude Include="..\include\vfs\Core\File\vfs_file.h" />
+    <ClInclude Include="..\include\vfs\Core\File\vfs_lib_file.h" />
+    <ClInclude Include="..\include\vfs\Core\Interface\vfs_directory_interface.h" />
+    <ClInclude Include="..\include\vfs\Core\Interface\vfs_file_interface.h" />
+    <ClInclude Include="..\include\vfs\Core\Interface\vfs_iterator_interface.h" />
+    <ClInclude Include="..\include\vfs\Core\Interface\vfs_library_interface.h" />
+    <ClInclude Include="..\include\vfs\Core\Interface\vfs_location_interface.h" />
+    <ClInclude Include="..\include\vfs\Core\Location\vfs_directory_tree.h" />
+    <ClInclude Include="..\include\vfs\Core\Location\vfs_lib_dir.h" />
+    <ClInclude Include="..\include\vfs\Core\Location\vfs_uncompressed_lib_base.h" />
+    <ClInclude Include="..\include\vfs\Core\vfs.h" />
+    <ClInclude Include="..\include\vfs\Core\vfs_debug.h" />
+    <ClInclude Include="..\include\vfs\Core\vfs_file_raii.h" />
+    <ClInclude Include="..\include\vfs\Core\vfs_init.h" />
+    <ClInclude Include="..\include\vfs\Core\vfs_os_functions.h" />
+    <ClInclude Include="..\include\vfs\Core\vfs_path.h" />
+    <ClInclude Include="..\include\vfs\Core\vfs_profile.h" />
+    <ClInclude Include="..\include\vfs\Core\vfs_string.h" />
+    <ClInclude Include="..\include\vfs\Core\vfs_types.h" />
+    <ClInclude Include="..\include\vfs\Core\vfs_vfile.h" />
+    <ClInclude Include="..\include\vfs\Core\vfs_vloc.h" />
+    <ClInclude Include="..\include\vfs\Ext\7z\vfs_7z_library.h" />
+    <ClInclude Include="..\include\vfs\Ext\7z\vfs_create_7z_library.h" />
+    <ClInclude Include="..\include\vfs\Ext\slf\vfs_slf_library.h" />
+    <ClInclude Include="..\include\vfs\Tools\vfs_allocator.h" />
+    <ClInclude Include="..\include\vfs\Tools\vfs_file_logger.h" />
+    <ClInclude Include="..\include\vfs\Tools\vfs_hp_timer.h" />
+    <ClInclude Include="..\include\vfs\Tools\vfs_log.h" />
+    <ClInclude Include="..\include\vfs\Tools\vfs_parser_tools.h" />
+    <ClInclude Include="..\include\vfs\Tools\vfs_profiler.h" />
+    <ClInclude Include="..\include\vfs\Tools\vfs_property_container.h" />
+    <ClInclude Include="..\include\vfs\Tools\vfs_tools.h" />
+    <ClInclude Include="..\include\vfs\vfs_config.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="lua.cpp" />
-    <ClCompile Include="lua_class_interface.cpp" />
-    <ClCompile Include="lua_env.cpp" />
-    <ClCompile Include="lua_function.cpp" />
-    <ClCompile Include="lua_state.cpp" />
-    <ClCompile Include="lua_strategic.cpp" />
-    <ClCompile Include="lua_table.cpp" />
-    <ClCompile Include="lua_tactical.cpp" />
-    <ClCompile Include="lwstring.cpp" />
-    <ClCompile Include="core\lapi.c" />
-    <ClCompile Include="core\lauxlib.c" />
-    <ClCompile Include="core\lbaselib.c" />
-    <ClCompile Include="core\lcode.c" />
-    <ClCompile Include="core\ldblib.c" />
-    <ClCompile Include="core\ldebug.c" />
-    <ClCompile Include="core\ldo.c" />
-    <ClCompile Include="core\ldump.c" />
-    <ClCompile Include="core\lfunc.c" />
-    <ClCompile Include="core\lgc.c" />
-    <ClCompile Include="core\linit.c" />
-    <ClCompile Include="core\liolib.c" />
-    <ClCompile Include="core\llex.c" />
-    <ClCompile Include="core\lmathlib.c" />
-    <ClCompile Include="core\lmem.c" />
-    <ClCompile Include="core\loadlib.c" />
-    <ClCompile Include="core\lobject.c" />
-    <ClCompile Include="core\lopcodes.c" />
-    <ClCompile Include="core\loslib.c" />
-    <ClCompile Include="core\lparser.c" />
-    <ClCompile Include="core\lstate.c" />
-    <ClCompile Include="core\lstring.c" />
-    <ClCompile Include="core\lstrlib.c" />
-    <ClCompile Include="core\ltable.c" />
-    <ClCompile Include="core\ltablib.c" />
-    <ClCompile Include="core\ltm.c" />
-    <ClCompile Include="core\lundump.c" />
-    <ClCompile Include="core\lvm.c" />
-    <ClCompile Include="core\lzio.c" />
+    <ClCompile Include="..\src\Aspects\vfs_logging.cpp" />
+    <ClCompile Include="..\src\Aspects\vfs_settings.cpp" />
+    <ClCompile Include="..\src\Aspects\vfs_synchronization.cpp" />
+    <ClCompile Include="..\src\Core\File\vfs_buffer_file.cpp" />
+    <ClCompile Include="..\src\Core\File\vfs_dir_file.cpp" />
+    <ClCompile Include="..\src\Core\File\vfs_file.cpp" />
+    <ClCompile Include="..\src\Core\File\vfs_lib_file.cpp" />
+    <ClCompile Include="..\src\Core\Interface\vfs_interface_members.cpp" />
+    <ClCompile Include="..\src\Core\Location\vfs_directory_tree.cpp" />
+    <ClCompile Include="..\src\Core\Location\vfs_lib_dir.cpp" />
+    <ClCompile Include="..\src\Core\Location\vfs_uncompressed_lib_base.cpp" />
+    <ClCompile Include="..\src\Core\vfs.cpp" />
+    <ClCompile Include="..\src\Core\vfs_debug.cpp" />
+    <ClCompile Include="..\src\Core\vfs_file_raii.cpp" />
+    <ClCompile Include="..\src\Core\vfs_init.cpp" />
+    <ClCompile Include="..\src\Core\vfs_os_functions.cpp" />
+    <ClCompile Include="..\src\Core\vfs_path.cpp" />
+    <ClCompile Include="..\src\Core\vfs_profile.cpp" />
+    <ClCompile Include="..\src\Core\vfs_string.cpp" />
+    <ClCompile Include="..\src\Core\vfs_types.cpp" />
+    <ClCompile Include="..\src\Core\vfs_vfile.cpp" />
+    <ClCompile Include="..\src\Core\vfs_vloc.cpp" />
+    <ClCompile Include="..\src\Ext\7z\vfs_7z_library.cpp" />
+    <ClCompile Include="..\src\Ext\7z\vfs_create_7z_library.cpp" />
+    <ClCompile Include="..\src\Ext\slf\vfs_slf_library.cpp" />
+    <ClCompile Include="..\src\Tools\vfs_allocator.cpp" />
+    <ClCompile Include="..\src\Tools\vfs_file_logger.cpp" />
+    <ClCompile Include="..\src\Tools\vfs_hp_timer.cpp" />
+    <ClCompile Include="..\src\Tools\vfs_log.cpp" />
+    <ClCompile Include="..\src\Tools\vfs_parser_tools.cpp" />
+    <ClCompile Include="..\src\Tools\vfs_profiler.cpp" />
+    <ClCompile Include="..\src\Tools\vfs_property_container.cpp" />
+    <ClCompile Include="..\src\Tools\vfs_tools.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
-    <ProjectGuid>{9DA9FE0C-B1F2-4E15-9097-A929E203AC28}</ProjectGuid>
+    <ProjectGuid>{463CB476-2798-493F-9CE8-CEAC5ECE5664}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
-    <RootNamespace>lua</RootNamespace>
-    <ProjectName>lua</ProjectName>
+    <RootNamespace>VFS</RootNamespace>
+    <ProjectName>VFS</ProjectName>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
     <CharacterSet>NotSet</CharacterSet>
-    <PlatformToolset>v120</PlatformToolset>
+    <PlatformToolset>v143</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditorD|Win32'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
     <CharacterSet>NotSet</CharacterSet>
-    <PlatformToolset>v120</PlatformToolset>
+    <PlatformToolset>v143</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <WholeProgramOptimization>false</WholeProgramOptimization>
     <CharacterSet>NotSet</CharacterSet>
-    <PlatformToolset>v120</PlatformToolset>
+    <PlatformToolset>v143</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditor|Win32'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <WholeProgramOptimization>false</WholeProgramOptimization>
     <CharacterSet>NotSet</CharacterSet>
-    <PlatformToolset>v120</PlatformToolset>
+    <PlatformToolset>v143</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release_WithDebugInfo|Win32'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <WholeProgramOptimization>false</WholeProgramOptimization>
     <CharacterSet>NotSet</CharacterSet>
-    <PlatformToolset>v120</PlatformToolset>
+    <PlatformToolset>v143</PlatformToolset>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-    <Import Project="..\ja2.props" />
-    <Import Project="..\ja2_Debug.props" />
   </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='MapEditorD|Win32'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-    <Import Project="..\ja2.props" />
-    <Import Project="..\ja2_Debug.props" />
-    <Import Project="..\ja2_Editor.props" />
   </ImportGroup>
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-    <Import Project="..\ja2.props" />
   </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='MapEditor|Win32'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-    <Import Project="..\ja2.props" />
-    <Import Project="..\ja2_Editor.props" />
   </ImportGroup>
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release_WithDebugInfo|Win32'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-    <Import Project="..\ja2.props" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-    <OutDir>$(SolutionDir)\lib\VS2013\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
-    <IntDir>$(SolutionDir)\build\VS2013\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
+    <OutDir>..\..\..\lib\VS2022\$(Configuration)\</OutDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditorD|Win32'">
+    <OutDir>..\..\..\lib\VS2022\$(Configuration)\</OutDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <IntDir>..\..\..\build\VS2022\$(ProjectName)_$(Configuration)\</IntDir>
     <IncludePath>c:\Dev\Visual Leak Detector\Include;$(IncludePath)</IncludePath>
     <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditorD|Win32'">
-    <OutDir>$(SolutionDir)\lib\VS2013\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
-    <IntDir>$(SolutionDir)\build\VS2013\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
+    <IntDir>..\..\..\build\VS2022\$(ProjectName)_$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
-    <OutDir>$(SolutionDir)\lib\VS2013\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
-    <IntDir>$(SolutionDir)\build\VS2013\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
+    <OutDir>..\..\..\lib\VS2022\$(Configuration)\</OutDir>
+    <IntDir>..\..\..\build\VS2022\$(ProjectName)_$(Configuration)\</IntDir>
     <IncludePath>c:\Dev\Visual Leak Detector\include;$(IncludePath)</IncludePath>
     <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditor|Win32'">
-    <OutDir>$(SolutionDir)\lib\VS2013\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
-    <IntDir>$(SolutionDir)\build\VS2013\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
+    <OutDir>..\..\..\lib\VS2022\$(Configuration)\</OutDir>
+    <IntDir>..\..\..\build\VS2022\$(ProjectName)_$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release_WithDebugInfo|Win32'">
-    <OutDir>$(SolutionDir)\lib\VS2013\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
-    <IntDir>$(SolutionDir)\build\VS2013\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
+    <OutDir>..\..\..\lib\VS2022\$(Configuration)\</OutDir>
+    <IntDir>..\..\..\build\VS2022\$(ProjectName)_$(Configuration)\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
       <Optimization>Disabled</Optimization>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_LIB;SZIP_STATIC;VFS_STATIC;VFS_WITH_SLF;VFS_WITH_7ZIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\include;..\ext\7z\src;..\ext\utfcpp\source</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <PrecompiledHeaderFile>
       </PrecompiledHeaderFile>
@@ -214,7 +210,8 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
       <Optimization>Disabled</Optimization>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_LIB;SZIP_STATIC;VFS_STATIC;VFS_WITH_SLF;VFS_WITH_7ZIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\include;..\ext\7z\src;..\ext\utfcpp\source</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <PrecompiledHeaderFile>
       </PrecompiledHeaderFile>
@@ -233,8 +230,9 @@
       <Optimization>MaxSpeed</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_LIB;SZIP_STATIC;VFS_STATIC;VFS_WITH_SLF;VFS_WITH_7ZIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <AdditionalIncludeDirectories>..\include;..\ext\7z\src;..\ext\utfcpp\source</AdditionalIncludeDirectories>
       <PrecompiledHeaderFile>
       </PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>
@@ -255,8 +253,9 @@
       <Optimization>MaxSpeed</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_LIB;SZIP_STATIC;VFS_STATIC;VFS_WITH_SLF;VFS_WITH_7ZIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <AdditionalIncludeDirectories>..\include;..\ext\7z\src;..\ext\utfcpp\source</AdditionalIncludeDirectories>
       <PrecompiledHeaderFile>
       </PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>
@@ -277,8 +276,9 @@
       <Optimization>Disabled</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_LIB;SZIP_STATIC;VFS_STATIC;VFS_WITH_SLF;VFS_WITH_7ZIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <AdditionalIncludeDirectories>..\include;..\ext\7z\src;..\ext\utfcpp\source</AdditionalIncludeDirectories>
       <PrecompiledHeaderFile>
       </PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>

@@ -38,6 +38,12 @@ lib
 build/
 bin/
 
+# Keep VFS Visual Studio project files under ext/VFS/build/ tracked
+!ext/VFS/build/
+ext/VFS/build/*
+!ext/VFS/build/*.vcxproj
+!ext/VFS/build/*.vcxproj.filters
+
 # Временные файлы компиляции MSVC в корне
 *.obj
 *.pdb
