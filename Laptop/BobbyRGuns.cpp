@@ -4197,34 +4197,17 @@ void GetHelpTextForItemInLaptop( STR16 pzStr, UINT16 usItemNumber )
 			// HEADROCK HAM 3: Generate list of possible attachments to a gun (Guns only!)
 			if (gGameExternalOptions.fBobbyRayTooltipsShowAttachments)
 			{
-				if (UsingNewAttachmentSystem())
+				std::pair<std::multimap<UINT16, AttachmentStruct>::iterator, std::multimap<UINT16, AttachmentStruct>::iterator> range;
+				std::multimap<UINT16, AttachmentStruct>::iterator it;
+				range = AttachmentBackmap.equal_range(Item[usItemNumber].uiIndex);
+				for (it = range.first; it != range.second; it++)
 				{
-					std::pair<std::multimap<UINT16, AttachmentStruct>::iterator, std::multimap<UINT16, AttachmentStruct>::iterator> range;
-					std::multimap<UINT16, AttachmentStruct>::iterator it;
-					range = AttachmentBackmap.equal_range(Item[usItemNumber].uiIndex);
-					for (it = range.first; it != range.second; it++)
+					UINT16 attachmentId = it->second.attachmentIndex;
+					if (!Item[attachmentId].hiddenaddon && !Item[attachmentId].hiddenattachment && ItemIsLegal(attachmentId, TRUE))
 					{
-						UINT16 attachmentId = it->second.attachmentIndex;
-						if (!Item[attachmentId].hiddenaddon && !Item[attachmentId].hiddenattachment && ItemIsLegal(attachmentId, TRUE))
-						{
-							fAttachmentsFound = TRUE;
-							if (DecorateAppendString(attachStr3, ATTACHMENTS_STRBUF_SIZE, Item[attachmentId].szItemName) == FALSE)
-								break;
-						}
-					}
-				}
-				else  // old attachment system
-				{
-					for (UINT32 itemId = 1; itemId < gMAXITEMS_READ; itemId++)
-					{
-						// If the attachment is not hidden and attachable to the gun (usItemNumber)
-						if (!Item[itemId].hiddenaddon && !Item[itemId].hiddenattachment &&
-							ItemIsLegal(itemId, TRUE) && IsAttachmentPointAvailable(Item[usItemNumber].uiIndex, itemId))
-						{
-							fAttachmentsFound = TRUE;
-							if (DecorateAppendString(attachStr3, ATTACHMENTS_STRBUF_SIZE, Item[itemId].szItemName) == FALSE)
-								break;
-						}
+						fAttachmentsFound = TRUE;
+						if (DecorateAppendString(attachStr3, ATTACHMENTS_STRBUF_SIZE, Item[attachmentId].szItemName) == FALSE)
+							break;
 					}
 				}
 

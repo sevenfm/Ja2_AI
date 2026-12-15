@@ -1186,10 +1186,7 @@ void SoldierGotHitGunFire( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sD
 			//add a flag to the item so when all enemies are killed, we can run through and reveal all the enemies items
 			usItemFlags |= WORLD_ITEM_DROPPED_FROM_ENEMY;*/
 
-		if (UsingNewAttachmentSystem())
-		{
-			ReduceAttachmentsOnGunForNonPlayerChars(pSoldier, &(pSoldier->inv[HELMETPOS]), TRUE);
-		}
+		ReduceAttachmentsOnGunForNonPlayerChars(pSoldier, &(pSoldier->inv[HELMETPOS]), TRUE);
 
 		/*if (pSoldier->bVisible != -1)
 		{
@@ -2181,10 +2178,7 @@ UINT8 SOLDIERTYPE::SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPo
 						usItemFlags |= WORLD_ITEM_DROPPED_FROM_ENEMY;
 					}*/
 
-					if(UsingNewAttachmentSystem()==true)
-					{
-						ReduceAttachmentsOnGunForNonPlayerChars(this, &(this->inv[ HANDPOS ]), TRUE);
-					}
+					ReduceAttachmentsOnGunForNonPlayerChars(this, &(this->inv[ HANDPOS ]), TRUE);
 					AddItemToPool( this->sGridNo, &(this->inv[ HANDPOS ]), bVisible, this->pathing.bLevel, usItemFlags, -1 ); //Madd: added usItemFlags to function arguments
 					DeleteObj( &(this->inv[HANDPOS]) );
 

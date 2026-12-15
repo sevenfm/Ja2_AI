@@ -1156,8 +1156,7 @@ BOOLEAN TurnSoldierIntoCorpse(SOLDIERTYPE *pSoldier, BOOLEAN fRemoveMerc, BOOLEA
 							}
 						}
 
-						if (UsingNewAttachmentSystem())
-							ReduceAttachmentsOnGunForNonPlayerChars(pSoldier, pObj, TRUE);
+						ReduceAttachmentsOnGunForNonPlayerChars(pSoldier, pObj, TRUE);
 
 						// HEADROCK HAM B2.8: Militia will drop items only if allowed.
 						if (!(gGameExternalOptions.ubMilitiaDropEquipment == 0 && pSoldier->bTeam == MILITIA_TEAM) &&
@@ -2738,9 +2737,6 @@ void ReduceAmmoDroppedByNonPlayerSoldiers(SOLDIERTYPE *pSoldier, INT32 iInvSlot)
 
 void ReduceAttachmentsOnGunForNonPlayerChars(SOLDIERTYPE *pSoldier, OBJECTTYPE * pObj, BOOLEAN fRemove)
 {
-	//Not meant for use in OAS.
-	Assert(UsingNewAttachmentSystem() == true);
-
 	//OBJECTTYPE * pObj = &(pSoldier->inv[ invSlot ]);
 
 	//If this item has any attachments, is not from a player, and is overwritable. It's also only for guns.

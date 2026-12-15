@@ -1435,9 +1435,7 @@ void AddObjectToArmsDealerInventory( UINT8 ubArmsDealer, OBJECTTYPE *pObject )
 				AddObjectToArmsDealerInventory( ubArmsDealer, &(*iter) );
 				
 				iter = pData->RemoveAttachmentAtIter(iter);
-					
-				if(UsingNewAttachmentSystem()==true)
-					++iter;
+				++iter;
 
 				if (iter == pData->attachments.end()) {
 					break;

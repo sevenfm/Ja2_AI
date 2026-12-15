@@ -7740,8 +7740,7 @@ void RemoveCapturedEnemiesFromSectorInfo( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 										(*pObj)[0]->data.objectStatus -= Random(40 + 10 * gGameOptions.ubDifficultyLevel);
 								}
 
-								if (UsingNewAttachmentSystem())
-									ReduceAttachmentsOnGunForNonPlayerChars(pTeamSoldier, pObj, TRUE);
+								ReduceAttachmentsOnGunForNonPlayerChars(pTeamSoldier, pObj, TRUE);
 
 								(*pObj)[0]->data.objectStatus = min(max((*pObj)[0]->data.objectStatus, 1), 100); // never below 1% or above 100%
 								(*pObj)[0]->data.sRepairThreshold = max(1, min(100, ((*pObj)[0]->data.objectStatus + 200) / 3));
