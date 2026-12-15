@@ -147,7 +147,7 @@ BOOLEAN IsNIVModeValid(bool checkRes)
 		isValid = FALSE;
 
 	// Also check the resolution if needed.
-	if(checkRes == true && iResolution >= _640x480 && iResolution < _800x600)
+	if(checkRes == true && iResolution < _800x600)
 		isValid = FALSE;
 	
 	return isValid;
@@ -1106,9 +1106,7 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fTacticalConsoleLog = iniReader.ReadBoolean("Tactical Interface Settings", "TACTICAL_CONSOLE_LOG", FALSE, false);
 	// Apply a resolution-based limit.
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		gGameExternalOptions.ubMaxMessagesTactical = __max(20, gGameExternalOptions.ubMaxMessagesTactical);
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		gGameExternalOptions.ubMaxMessagesTactical = __max(26, gGameExternalOptions.ubMaxMessagesTactical);
 
 	gGameExternalOptions.bTacticalFaceIconStyle 			= iniReader.ReadInteger("Tactical Interface Settings","TACTICAL_FACE_ICON_STYLE", 0, 0, 3);

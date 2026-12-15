@@ -261,15 +261,7 @@ void InitTacticalPlacementGUI()
 	//Load the images
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		sprintf( VObjectDesc.ImageFile, "Interface\\OverheadInterface.sti" );
-		if( !AddVideoObject( &VObjectDesc, (UINT32 *)&giOverheadPanelImage ) )
-		{
-			AssertMsg( 0, "Failed to load Interface\\OverheadInterface.sti" );
-		}
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		sprintf( VObjectDesc.ImageFile, "Interface\\OverheadInterface_800x600.sti" );
 		if( !AddVideoObject( &VObjectDesc, (UINT32 *)&giOverheadPanelImage ) )

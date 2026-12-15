@@ -349,7 +349,6 @@ std::string GetResolutionSuffix(SCREEN_RESOLUTION resolution)
 {
 	switch (resolution)
 	{
-	case _960x540: return "_960x540";
 	case _800x600: return "_800x600";
 	case _1024x600: return "_1024x600";
 	case _1280x720: return "_1280x720";

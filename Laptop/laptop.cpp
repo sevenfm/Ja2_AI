@@ -2073,12 +2073,7 @@ UINT32 LaptopScreenHandle()
 	//created in LaptopScreenInit()
 
 	// Correct the minor cosmetic bug (laptop zooming start not correct)
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		sXOffset = -2;
-		sYOffset = -2;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		sYOffset = -1;
 	}
@@ -2776,12 +2771,7 @@ BOOLEAN LeaveLapTopScreen( void )
 	INT16 sXOffset = 0;
 
 	// Correct the minor cosmetic bug (laptop zooming start not correct)
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		sXOffset = -2;
-		sYOffset = -2;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		sYOffset = -1;
 	}

@@ -235,11 +235,7 @@ void HandleLoadOfMapBottomGraphics( void )
 	// will create buttons for interface bottom
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		FilenameForBPP( "INTERFACE\\map_screen_bottom.sti", VObjectDesc.ImageFile );
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		FilenameForBPP( "INTERFACE\\map_screen_bottom_800x600.sti", VObjectDesc.ImageFile );
 	}

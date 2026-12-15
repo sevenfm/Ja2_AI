@@ -730,14 +730,7 @@ void GoIntoOverheadMap( )
 
 
 	// LOAD CLOSE ANIM
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("INTERFACE\\MAP_BORD.sti", VObjectDesc.ImageFile);
-		if( !AddVideoObject( &VObjectDesc, &uiOVERMAP ) )
-			AssertMsg(0, "Missing INTERFACE\\MAP_BORD.sti" );
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
 		FilenameForBPP("INTERFACE\\MAP_BORD_800x600.sti", VObjectDesc.ImageFile);

@@ -395,15 +395,7 @@ BOOLEAN LoadInventoryPoolGraphic( void )
 	// load the file
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		MAP_INV_SLOT_COLS = 8;
-		MAP_INVENTORY_POOL_SLOT_COUNT = 40;
-		MAP_INVENTORY_POOL_SLOT_START_X = 269 + xResOffset;
-		MAP_INVENTORY_POOL_SLOT_START_Y = 51 + yResOffset;
-		sprintf( VObjectDesc.ImageFile, "INTERFACE\\sector_inventory.sti" );
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		MAP_INV_SLOT_COLS = 11;
 		MAP_INVENTORY_POOL_SLOT_COUNT = 77;
@@ -3727,9 +3719,7 @@ BOOLEAN	LoadInventoryPoolQ (UINT8 ubSaveGameID)
 
 	if(MAP_INVENTORY_POOL_SLOT_COUNT <= 0)
 	{
-		if (iResolution >= _640x480 && iResolution < _800x600)
-			MAP_INVENTORY_POOL_SLOT_COUNT = 40;
-		else if (iResolution < _1024x768)
+		if (iResolution < _1024x768)
 			MAP_INVENTORY_POOL_SLOT_COUNT = 77;
 		else
 			MAP_INVENTORY_POOL_SLOT_COUNT = 170;
@@ -3803,9 +3793,7 @@ BOOLEAN SaveInventoryPoolQ(UINT8 ubSaveGameID)
 
 	if(MAP_INVENTORY_POOL_SLOT_COUNT <= 0)
 	{
-		if (iResolution >= _640x480 && iResolution < _800x600)
-			MAP_INVENTORY_POOL_SLOT_COUNT = 40;
-		else if (iResolution < _1024x768)
+		if (iResolution < _1024x768)
 			MAP_INVENTORY_POOL_SLOT_COUNT = 77;
 		else
 			MAP_INVENTORY_POOL_SLOT_COUNT = 170;
@@ -4275,13 +4263,7 @@ void ResetMapInventoryOffsets( void )
 		//////////////////////////////////////////////
 		// ZOOM OFF
 
-		if (iResolution >= _640x480 && iResolution < _800x600)
-		{
-			MAP_INV_SLOT_COLS = 8;
-			MAP_INVENTORY_POOL_SLOT_START_X = 269 + xResOffset;
-			MAP_INVENTORY_POOL_SLOT_START_Y = 51 + yResOffset;
-		}
-		else if (iResolution >= _800x600 && iResolution < _1024x768)
+		if (iResolution >= _800x600 && iResolution < _1024x768)
 		{
 			MAP_INV_SLOT_COLS = 11;
 			MAP_INVENTORY_POOL_SLOT_START_X = 278 + xResOffset;
@@ -4315,13 +4297,7 @@ void ResetMapInventoryOffsets( void )
 		////////////////////////////////////
 		// ZOOM ON
 
-		if (iResolution >= _640x480 && iResolution < _800x600)
-		{
-			MAP_INV_SLOT_COLS = 3;
-			MAP_INVENTORY_POOL_SLOT_START_X = 269 + xResOffset;
-			MAP_INVENTORY_POOL_SLOT_START_Y = 51 + yResOffset;
-		}
-		else if (iResolution >= _800x600 && iResolution < _1024x768)
+		if (iResolution >= _800x600 && iResolution < _1024x768)
 		{
 			MAP_INV_SLOT_COLS = 5;
 			MAP_INVENTORY_POOL_SLOT_START_X = 278 + xResOffset;
@@ -4494,10 +4470,6 @@ UINT16 GetInventorySlotCount( BOOLEAN fZoomed )
 {
 	if (!fZoomed)
 	{
-		if (iResolution >= _640x480 && iResolution < _800x600)
-		{
-			return 40;
-		}
 		if (iResolution >= _800x600 && iResolution < _1024x768)
 		{
 			return 77;
@@ -4509,10 +4481,6 @@ UINT16 GetInventorySlotCount( BOOLEAN fZoomed )
 	}
 	else
 	{
-		if (iResolution >= _640x480 && iResolution < _800x600)
-		{
-			return 6;
-		}
 		if (iResolution >= _800x600 && iResolution < _1024x768)
 		{
 			return 15;

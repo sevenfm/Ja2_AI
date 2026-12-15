@@ -136,11 +136,7 @@ BOOLEAN LoadMapBorderGraphics( void )
 	// will load map border
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		FilenameForBPP( "INTERFACE\\MBS.sti", VObjectDesc.ImageFile );
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		FilenameForBPP( "INTERFACE\\MBS_800x600.sti", VObjectDesc.ImageFile );
 	}
@@ -235,9 +231,7 @@ void RenderMapBorderEtaPopUp( void )
 	UINT16 xVal = (CLOCK_ETA_X - 10) ;
 	UINT16 yVal = (CLOCK_Y_START - 7);
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		BltVideoObject( FRAME_BUFFER , hHandle, 0, xVal, yVal, VO_BLT_SRCTRANSPARENCY,NULL );
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		BltVideoObject( FRAME_BUFFER , hHandle, 1, xVal, yVal, VO_BLT_SRCTRANSPARENCY,NULL );
 	else
 		BltVideoObject( FRAME_BUFFER , hHandle, 2, xVal, yVal, VO_BLT_SRCTRANSPARENCY,NULL );

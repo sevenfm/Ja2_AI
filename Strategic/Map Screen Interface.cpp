@@ -872,12 +872,7 @@ INT16 GetRefreshHeightForMercList( void )
 	INT16 yHeight = ( INT16 )( ( ( giMAXIMUM_NUMBER_OF_PLAYER_SLOTS + 1 ) * ( Y_SIZE + 2 ) ) + 1 );
 
 	// WANNE: Get maximum refresh height depending on the resolution!
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		if (yHeight > 224)
-			yHeight = 224;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		if (yHeight > 340)
 			yHeight = 340;

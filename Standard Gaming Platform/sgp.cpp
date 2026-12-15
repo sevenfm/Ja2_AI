@@ -1574,12 +1574,7 @@ void GetRuntimeSettings( )
 	iScreenWidthOffset = (SCREEN_WIDTH - 640) / 2;
 	iScreenHeightOffset = (SCREEN_HEIGHT - 480) / 2;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		xResOffset = ((SCREEN_WIDTH - 640) / 2);
-		yResOffset = ((SCREEN_HEIGHT - 480) / 2);	
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		xResOffset = ((SCREEN_WIDTH - 800) / 2);
 		yResOffset = ((SCREEN_HEIGHT - 600) / 2);

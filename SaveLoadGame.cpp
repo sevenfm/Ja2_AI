@@ -4292,8 +4292,7 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	InitializeSMPanelCoordsNew();
 	InitializeInvPanelCoordsNew();
 
-	if ((gGameOptions.ubSquadSize == 8 && iResolution < _800x600) || 
-		(gGameOptions.ubSquadSize == 10 && iResolution < _1024x768))
+	if (gGameOptions.ubSquadSize == 10 && iResolution < _1024x768)
 	{
 		FileClose( hFile );
 		return(FALSE);
