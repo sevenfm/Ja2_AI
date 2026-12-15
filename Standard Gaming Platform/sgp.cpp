@@ -1529,13 +1529,12 @@ void GetRuntimeSettings( )
 
 	switch (iResolution)
 	{
+		// gemini: minimum supported resolution is 800x600 (OIV/ODB removed)
 		case _640x480:
-			iResX = 640;
-			iResY = 480;
-			break;
 		case _960x540:
-			iResX = 960;
-			iResY = 540;
+			iResolution = _800x600;
+			iResX = 800;
+			iResY = 600;
 			break;
 		case _800x600:
 			iResX = 800;
@@ -1630,12 +1629,11 @@ void GetRuntimeSettings( )
 			iResY = 1600;
 			break;
 		case _CustomRes:
-			iResX = max( (int)oProps.getIntProperty(L"Ja2 Settings", L"CUSTOM_SCREEN_RESOLUTION_X", -1), 640 );
-			iResY = max( (int)oProps.getIntProperty(L"Ja2 Settings", L"CUSTOM_SCREEN_RESOLUTION_Y", -1), 480 );
+			// gemini: enforce minimum 800x600 resolution (OIV/ODB removed)
+			iResX = max( (int)oProps.getIntProperty(L"Ja2 Settings", L"CUSTOM_SCREEN_RESOLUTION_X", -1), 800 );
+			iResY = max( (int)oProps.getIntProperty(L"Ja2 Settings", L"CUSTOM_SCREEN_RESOLUTION_Y", -1), 600 );
 
-			if (iResX < 800 || iResY < 600)
-				iResolution = _640x480;
-			else if (iResX < 1024 || iResY < 768)
+			if (iResX < 1024 || iResY < 768)
 				iResolution = _800x600;
 			else
 				iResolution = _1024x768;

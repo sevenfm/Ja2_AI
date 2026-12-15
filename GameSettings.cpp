@@ -114,11 +114,6 @@ BOOLEAN	IsDriveLetterACDromDrive( STR pDriveLetter );
 void		CDromEjectionErrorMessageBoxCallBack( UINT8 bExitValue );
 
 
-bool UsingNewInventorySystem()
-{
-	return (gGameOptions.ubInventorySystem == INVENTORY_NEW);
-}
-
 bool UsingNewCTHSystem()
 {
 	return (gGameOptions.fUseNCTH == TRUE);
@@ -717,15 +712,8 @@ void InitGameOptions()
 	gGameOptions.fBackGround = FALSE;
 	gGameOptions.fFoodSystem = FALSE;
 
-	//CHRISL: override default inventory mode when in low res
-	if(IsNIVModeValid(true) == FALSE)
-	{
-		gGameOptions.ubInventorySystem	= INVENTORY_OLD;
-	}
-	else
-	{
-		gGameOptions.ubInventorySystem	= INVENTORY_NEW;
-	}
+	// gemini: always use new inventory system (kept in GAME_OPTIONS for savegame ABI compatibility)
+	gGameOptions.ubInventorySystem = INVENTORY_NEW;
 	// always use new attachment system (kept in GAME_OPTIONS for savegame ABI compatibility)
 	gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 	

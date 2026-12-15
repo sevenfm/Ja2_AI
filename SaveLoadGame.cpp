@@ -4299,31 +4299,23 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 		gGameOptions.ubAttachmentSystem = SaveGameHeader.sInitialGameOptions.ubAttachmentSystem;
 	}
 
-	// gemini: reject unsupported legacy OAS saves cleanly (old attachment system removed)
-	if ( gGameOptions.ubAttachmentSystem != ATTACHMENT_NEW )
+	// gemini: reject unsupported legacy OAS/OIV saves cleanly (old attachment & inventory systems removed)
+	if ( gGameOptions.ubAttachmentSystem != ATTACHMENT_NEW || gGameOptions.ubInventorySystem != INVENTORY_NEW )
 	{
 		FileClose( hFile );
 		return(FALSE);
 	}
 
-	if((UsingNewInventorySystem() == true))
+	if ( IsNIVModeValid(true) == FALSE )
 	{
-		if(IsNIVModeValid(true) == FALSE){
-			// Only load NewInv in higher screen res
-			FileClose( hFile );
-			return(FALSE);
-		}
-		InitInventoryNew();
-		InitNewInventorySystem();
-		InitializeSMPanelCoordsNew();
-		InitializeInvPanelCoordsNew();
-	}
-	else
-	{
-		// gemini: OIV + NAS is unsupported; close file handle before rejecting
+		// Only load NewInv in >= 800x600 screen res with valid VFS profile
 		FileClose( hFile );
 		return(FALSE);
 	}
+	InitInventoryNew();
+	InitNewInventorySystem();
+	InitializeSMPanelCoordsNew();
+	InitializeInvPanelCoordsNew();
 
 	if ((gGameOptions.ubSquadSize == 8 && iResolution < _800x600) || 
 		(gGameOptions.ubSquadSize == 10 && iResolution < _1024x768))
@@ -9274,15 +9266,6 @@ void ConvertWeapons( SOLDIERTYPE *pSoldier )
 	{
 	
 	
-			if(UsingNewInventorySystem() == false && gGameOptions.ubAttachmentSystem == ATTACHMENT_OLD )
-		{
-			if( pSoldier->inv[ iCnt ].usItem == 97 || pSoldier->inv[ iCnt ].usItem == 1346 || pSoldier->inv[ iCnt ].usItem == 99 
-				|| pSoldier->inv[ iCnt ].usItem == 1347 || pSoldier->inv[ iCnt ].usItem == 584 || pSoldier->inv[ iCnt ].usItem == 551 ) 
-				pSoldier->inv[ iCnt ].usItem = 129; 	
-			
-			if( pSoldier->inv[ iCnt ].usItem == 117 || pSoldier->inv[ iCnt ].usItem ==  349 || pSoldier->inv[ iCnt ].usItem == 1263 )
-				pSoldier->inv[ iCnt ].usItem = 71; 				
-		}	
 
 		
 	}

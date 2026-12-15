@@ -641,28 +641,9 @@ UINT32	GameInitOptionsScreenInit( void )
 	// Skill Traits (always new trait system)
 	gGameOptions.fNewTraitSystem = TRUE;
 
-	// Inventory Attachments (Default: New/New = 2)
-	UINT8 ubInventoryAttachmentSystem = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_INVENTORY_ATTACHMENTS, 0);
-	
-	// NIV is not allowed
-	if (!IsNIVModeValid(true))
-		ubInventoryAttachmentSystem = 0;
-
-	switch (ubInventoryAttachmentSystem)
-	{
-		// Old / Old
-		case 0:
-			gGameOptions.ubInventorySystem	= INVENTORY_OLD;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-			break;
-		// New / Old
-		case 1:
-		// New / New
-		case 2:
-			gGameOptions.ubInventorySystem	= INVENTORY_NEW;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-			break;
-	}
+	// gemini: always use New Inventory + New Attachment System (OIV/OAS removed)
+	gGameOptions.ubInventorySystem	= INVENTORY_NEW;
+	gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 
 	// Game Style (Default: Sci Fi = 1)
 	gGameOptions.ubGameStyle =  (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_GAME_STYLE, STYLE_SCIFI);
@@ -1038,46 +1019,7 @@ BOOLEAN		EnterGIOScreen()
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// OLD/NEW INVENTORY SETTING
 
-	if (IsNIVModeValid(true) == TRUE )
-	{		
-		/*giGIOInventorySettingButtonImage[ 0 ]=	UseLoadedButtonImage( giGIODifficultyButtonImage[ 0 ],-1,0,-1,1,-1 );
-		giGIOInventorySettingButtonImage[ 1 ]=	UseLoadedButtonImage( giGIODifficultyButtonImage[ 1 ],-1,2,-1,3,-1 );
-
-		// left button - decrement difficulty level
-		giGIOInventorySettingButton[ 0 ] = QuickCreateButton( giGIOInventorySettingButtonImage[ 0 ], GIO_INV_SETTING_X + 39, GIO_INV_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOInventorySettingLeftCallback );
-
-		// right button - increment difficulty level
-		giGIOInventorySettingButton[ 1 ] = QuickCreateButton( giGIOInventorySettingButtonImage[ 1 ], GIO_INV_SETTING_X + 158, GIO_INV_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOInventorySettingRightCallback );
-
-
-		// set user data
-		MSYS_SetBtnUserData(giGIOInventorySettingButton[0],0, 0 );
-		MSYS_SetBtnUserData(giGIOInventorySettingButton[1],0, 1 );
-
-		if (UsingNewInventorySystem()==true)
-		{
-			iCurrentInventorySetting = GIO_INV_NEW_NAS;
-		}
-		else
-		{
-			// set initial value
-			switch ( gGameOptions.ubInventorySystem )
-			{
-				case INVENTORY_OLD:
-					iCurrentInventorySetting = GIO_INV_OLD;
-					break;
-				case INVENTORY_NEW:
-					iCurrentInventorySetting = GIO_INV_NEW;
-					break;
-			}
-		}*/
-
-		iCurrentInventorySetting = GIO_INV_NEW_NAS;
-	}
+	iCurrentInventorySetting = GIO_INV_NEW_NAS;
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// DROP ALL ON/OFF SETTING
@@ -2922,21 +2864,9 @@ void DoneFadeOutForExitGameInitOptionScreen( void )
 	gGameOptions.ubBobbyRayQuality = iCurrentBRQualitySetting;
 	gGameOptions.ubBobbyRayQuantity = iCurrentBRQuantitySetting;
 
-	// CHRISL:
-	if(IsNIVModeValid(true) == TRUE)
-	{
-		switch ( iCurrentInventorySetting)				
-		{
-			case GIO_INV_OLD:
-				gGameOptions.ubInventorySystem = INVENTORY_OLD;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-				break;
-			case GIO_INV_NEW:
-			case GIO_INV_NEW_NAS:
-				gGameOptions.ubInventorySystem = INVENTORY_NEW;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-		}
-	}
+	// gemini: always use New Inventory + New Attachment System (OIV/OAS removed)
+	gGameOptions.ubInventorySystem = INVENTORY_NEW;
+	gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 
 	// Squad size
 	switch (iCurrentSquadSize)
@@ -3587,31 +3517,9 @@ UINT32	GameInitOptionsScreenInit( void )
 	// Skill Traits
 	gGameOptions.fNewTraitSystem = TRUE;
 
-	// Inventory Attachments (Default: New/New = 2)
-	UINT8 ubInventoryAttachmentSystem = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_INVENTORY_ATTACHMENTS, 2);
-	
-	// NIV is not allowed
-	if (!IsNIVModeValid(true))
-		ubInventoryAttachmentSystem = 0;
-	else
-		// sevenfm: set default
-		ubInventoryAttachmentSystem = 2;
-
-	switch (ubInventoryAttachmentSystem)
-	{
-		// Old / Old
-		case 0:
-			gGameOptions.ubInventorySystem	= INVENTORY_OLD;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-			break;
-		// New / Old
-		case 1:
-		// New / New
-		case 2:
-			gGameOptions.ubInventorySystem	= INVENTORY_NEW;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-			break;
-	}
+	// gemini: always use New Inventory + New Attachment System (OIV/OAS removed)
+	gGameOptions.ubInventorySystem	= INVENTORY_NEW;
+	gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 
 	// Game Style (Default: Sci Fi = 0)
 	gGameOptions.ubGameStyle =  (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_GAME_STYLE, STYLE_SCIFI);
@@ -3953,46 +3861,7 @@ BOOLEAN		EnterGIOScreen()
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// OLD/NEW INVENTORY SETTING
 
-	if (IsNIVModeValid(true) == TRUE )
-	{		
-		/*giGIOInventorySettingButtonImage[ 0 ]=	UseLoadedButtonImage( giGIODifficultyButtonImage[ 0 ],-1,0,-1,1,-1 );
-		giGIOInventorySettingButtonImage[ 1 ]=	UseLoadedButtonImage( giGIODifficultyButtonImage[ 1 ],-1,2,-1,3,-1 );
-
-		// left button - decrement difficulty level
-		giGIOInventorySettingButton[ 0 ] = QuickCreateButton( giGIOInventorySettingButtonImage[ 0 ], GIO_INV_SETTING_X + 39, GIO_INV_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOInventorySettingLeftCallback );
-
-		// right button - increment difficulty level
-		giGIOInventorySettingButton[ 1 ] = QuickCreateButton( giGIOInventorySettingButtonImage[ 1 ], GIO_INV_SETTING_X + 158, GIO_INV_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOInventorySettingRightCallback );
-
-
-		// set user data
-		MSYS_SetBtnUserData(giGIOInventorySettingButton[0],0, 0 );
-		MSYS_SetBtnUserData(giGIOInventorySettingButton[1],0, 1 );
-
-		if (UsingNewInventorySystem()==true)
-		{
-			iCurrentInventorySetting = GIO_INV_NEW_NAS;
-		}
-		else
-		{
-			// set initial value
-			switch ( gGameOptions.ubInventorySystem )
-			{
-				case INVENTORY_OLD:
-					iCurrentInventorySetting = GIO_INV_OLD;
-					break;
-				case INVENTORY_NEW:
-					iCurrentInventorySetting = GIO_INV_NEW;
-					break;
-			}
-		}*/
-
-		iCurrentInventorySetting = GIO_INV_NEW_NAS;
-	}
+	iCurrentInventorySetting = GIO_INV_NEW_NAS;
 
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -5815,21 +5684,9 @@ void DoneFadeOutForExitGameInitOptionScreen( void )
 	gGameOptions.ubBobbyRayQuality = iCurrentBRQualitySetting;
 	gGameOptions.ubBobbyRayQuantity = iCurrentBRQuantitySetting;
 
-	// CHRISL:
-	if(IsNIVModeValid(true) == TRUE)
-	{
-		switch ( iCurrentInventorySetting)				
-		{
-			case GIO_INV_OLD:
-				gGameOptions.ubInventorySystem = INVENTORY_OLD;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-				break;
-			case GIO_INV_NEW:
-			case GIO_INV_NEW_NAS:
-				gGameOptions.ubInventorySystem = INVENTORY_NEW;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
-		}
-	}
+	// gemini: always use New Inventory + New Attachment System (OIV/OAS removed)
+	gGameOptions.ubInventorySystem = INVENTORY_NEW;
+	gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 
 	// Squad size
 	switch (iCurrentSquadSize)
