@@ -1082,7 +1082,7 @@ BOOLEAN UseNASDesc(OBJECTTYPE *pObject){
 	// silversurfer: We allow it now but only in EDB.
 	if (guiCurrentScreen == MAP_SCREEN && !UsingEDBSystem()) //Item[pObject->usItem].usItemClass == IC_LBEGEAR && UsingNewAttachmentSystem()==true && gGameSettings.fOptions[TOPTION_SHOW_LBE_CONTENT])
 		return FALSE;	// the map screen can't support NAS and LBEGEAR.
-	return (/*Item[pObject->usItem].usItemClass != IC_LBEGEAR && Item[pObject->usItem].usItemClass != IC_MONEY && */UsingNewAttachmentSystem() == true);
+	return TRUE;
 }
 
 //WarmSteel - This function is used to move groups of items with NAS along the Y axe
@@ -1400,43 +1400,13 @@ BOOLEAN InitInvSlotInterface( INV_REGION_DESC *pRegionDesc , INV_REGION_DESC *pC
 	// HEADROCK: Readjusted this, for the TACTICAL Enhanced Description Box 
 	if ( guiCurrentScreen == MAP_SCREEN )
 	{
-		if(UsingNewAttachmentSystem() == true)
-		{
-			gMoneyButtonLoc.x = 186 + INTERFACE_START_X;
-			gMoneyButtonLoc.y = 170 + yResOffset;
-		}
-		else
-		{
-			gMoneyButtonLoc.x = 174 + INTERFACE_START_X;
-			gMoneyButtonLoc.y = 115 + yResOffset;
-		}
+		gMoneyButtonLoc.x = 186 + INTERFACE_START_X;
+		gMoneyButtonLoc.y = 170 + yResOffset;
 	}
-	// sevenfm: identical if/else code
-	/*else if ( UsingEDBSystem() > 0 )
-	{
-		if(UsingNewAttachmentSystem() == true)
-		{
-			gMoneyButtonLoc.x = ((UsingNewInventorySystem() == false)) ? (401 + INTERFACE_START_X) : (302 + INTERFACE_START_X);
-			gMoneyButtonLoc.y = ( 64 + INV_INTERFACE_START_Y );
-		}
-		else
-		{
-			gMoneyButtonLoc.x = ((UsingNewInventorySystem() == false)) ? (343 + INTERFACE_START_X) : (244 + INTERFACE_START_X);
-			gMoneyButtonLoc.y = ( 11 + INV_INTERFACE_START_Y );
-		}
-	}*/
 	else
 	{
-		if(UsingNewAttachmentSystem() == true)
-		{
-			gMoneyButtonLoc.x = ((UsingNewInventorySystem() == false)) ? (401 + INTERFACE_START_X) : (302 + INTERFACE_START_X);
-			gMoneyButtonLoc.y = ( 64 + INV_INTERFACE_START_Y );
-		}
-		else
-		{
-			gMoneyButtonLoc.x = ((UsingNewInventorySystem() == false)) ? (343 + INTERFACE_START_X) : (244 + INTERFACE_START_X);
-			gMoneyButtonLoc.y = ( 11 + INV_INTERFACE_START_Y );
-		}
+		gMoneyButtonLoc.x = ((UsingNewInventorySystem() == false)) ? (401 + INTERFACE_START_X) : (302 + INTERFACE_START_X);
+		gMoneyButtonLoc.y = ( 64 + INV_INTERFACE_START_Y );
 	}
 
 	// Load all four body type images
@@ -2775,9 +2745,7 @@ void INVRenderINVPanelItem( SOLDIERTYPE *pSoldier, INT16 sPocket, UINT8 fDirtyLe
 				}
 			}
 			// Flugente: we call this function a lot, so only call if necessary 
-			else if ( !fHatchItOut && (
-						!UsingNewAttachmentSystem( ) && !ValidAttachment( gpItemPointer->usItem, pObject ) ||
-						(UsingNewAttachmentSystem( ) && !ValidItemAttachmentSlot( pObject, gpItemPointer->usItem, FALSE, FALSE )) ) )
+			else if ( !fHatchItOut && !ValidItemAttachmentSlot( pObject, gpItemPointer->usItem, FALSE, FALSE ) )
 			{
 				fHatchItOut = TRUE;
 			}
@@ -3050,8 +3018,7 @@ BOOLEAN HandleCompatibleAmmoUIForMapScreen(SOLDIERTYPE *pSoldier, INT32 bInvPos,
 				continue;
 			}
 
-			if ((!UsingNewAttachmentSystem() && (ValidAttachment(pObject->usItem, pTestObject) || ValidAttachment(pTestObject->usItem, pObject))) ||
-				(UsingNewAttachmentSystem() && (ValidItemAttachmentSlot(pTestObject, pObject->usItem, FALSE, FALSE) || ValidItemAttachmentSlot(pObject, pTestObject->usItem, FALSE, FALSE))) ||
+			if (ValidItemAttachmentSlot(pTestObject, pObject->usItem, FALSE, FALSE) || ValidItemAttachmentSlot(pObject, pTestObject->usItem, FALSE, FALSE) ||
 				ValidLaunchable(pTestObject->usItem, pObject->usItem) || ValidLaunchable(pObject->usItem, pTestObject->usItem))
 			{
 				fFoundAttachment = TRUE;
@@ -3155,8 +3122,7 @@ BOOLEAN HandleCompatibleAmmoUIForMapInventory(SOLDIERTYPE *pSoldier, INT32 bInvP
 				continue;
 			}
 
-			if ((!UsingNewAttachmentSystem() && (ValidAttachment(pObject->usItem, pTestObject) || ValidAttachment(pTestObject->usItem, pObject))) ||
-				(UsingNewAttachmentSystem() && (ValidItemAttachmentSlot(pTestObject, pObject->usItem, FALSE, FALSE) || ValidItemAttachmentSlot(pObject, pTestObject->usItem, FALSE, FALSE))) ||
+			if (ValidItemAttachmentSlot(pTestObject, pObject->usItem, FALSE, FALSE) || ValidItemAttachmentSlot(pObject, pTestObject->usItem, FALSE, FALSE) ||
 				ValidLaunchable(pTestObject->usItem, pObject->usItem) || ValidLaunchable(pObject->usItem, pTestObject->usItem))
 			{
 				fFoundAttachment = TRUE;
@@ -3309,8 +3275,7 @@ BOOLEAN InternalHandleCompatibleAmmoUI(SOLDIERTYPE *pSoldier, OBJECTTYPE *pTestO
 				continue;
 			}
 
-			if ((!UsingNewAttachmentSystem() && (ValidAttachment(pObject->usItem, pTestObject) || ValidAttachment(pTestObject->usItem, pObject))) ||
-				(UsingNewAttachmentSystem() && (ValidItemAttachmentSlot(pTestObject, pObject->usItem, FALSE, FALSE) || ValidItemAttachmentSlot(pObject, pTestObject->usItem, FALSE, FALSE))) ||
+			if (ValidItemAttachmentSlot(pTestObject, pObject->usItem, FALSE, FALSE) || ValidItemAttachmentSlot(pObject, pTestObject->usItem, FALSE, FALSE) ||
 				ValidLaunchable(pTestObject->usItem, pObject->usItem) || ValidLaunchable(pObject->usItem, pTestObject->usItem))
 			{
 				fFoundAttachment = TRUE;
@@ -3664,8 +3629,7 @@ void RenderPocketItemCapacity( UINT32 uiWhichBuffer, INT8 pCapacity, INT16 bPos,
 		SetFontForeground( FONT_YELLOW );
 		swprintf( pStr, L"L" );
 	}
-	else if((UsingNewAttachmentSystem()==false && ValidAttachment(gpItemPointer->usItem, &(pSoldier->inv[bPos]) )) ||
-		(UsingNewAttachmentSystem()==true && ValidItemAttachmentSlot(&(pSoldier->inv[bPos]), gpItemPointer->usItem, FALSE, FALSE)))
+	else if(ValidItemAttachmentSlot(&(pSoldier->inv[bPos]), gpItemPointer->usItem, FALSE, FALSE))
 	{
 		SetFontForeground( FONT_YELLOW );
 		swprintf( pStr, L"A" );
@@ -5289,23 +5253,8 @@ BOOLEAN InternalInitItemDescriptionBox( OBJECTTYPE *pObject, INT16 sX, INT16 sY,
 		return FALSE;
 	}
 
-	//dnl ch77 251113 create attachment slots if not exist for NAS or remove empty slots for OAS
-	if(UsingNewAttachmentSystem())
-	{
-		if((*pObject)[ubStatusIndex]->attachments.empty())
-			InitItemAttachments(pObject);
-	}
-	else
-	{
-		attachmentList::iterator iter = (*pObject)[ubStatusIndex]->attachments.begin();
-		while(iter != (*pObject)[ubStatusIndex]->attachments.end())
-		{
-			if((*iter).exists())
-				++iter;
-			else
-				iter = (*pObject)[ubStatusIndex]->attachments.erase(iter);
-		}
-	}
+	if((*pObject)[ubStatusIndex]->attachments.empty())
+		InitItemAttachments(pObject);
 
 	//Set the current screen
 	guiCurrentItemDescriptionScreen = guiCurrentScreen;
@@ -5869,17 +5818,8 @@ void UpdateAttachmentTooltips(OBJECTTYPE *pObject, UINT8 ubStatusIndex)
 	//now, create new regions
 	for (slotCount = 0; ;++slotCount )
 	{
-		//stopping conditions, not inside the for loop because it is different depending on the attachment system.
-		if (UsingNewAttachmentSystem()==true)	
-		{
-			if(slotCount >= usAttachmentSlotIndexVector.size())
-				break;
-		} 
-		else 
-		{
-			if(slotCount >= OLD_MAX_ATTACHMENTS_101)
-				break;
-		}
+		if(slotCount >= usAttachmentSlotIndexVector.size())
+			break;
 
 		//Empty those Strings
 		swprintf( attachStr, L"" );
@@ -5912,7 +5852,7 @@ void UpdateAttachmentTooltips(OBJECTTYPE *pObject, UINT8 ubStatusIndex)
 			{
 				SetRegionFastHelpText( &(gItemDescAttachmentRegions[ slotCount ]), ItemNames[ pAttachment->usItem ] );
 			} 
-			else if (UsingNewAttachmentSystem()==true && !usAttachmentSlotIndexVector.empty()) 
+			else if (!usAttachmentSlotIndexVector.empty()) 
 			{	
 				UINT16 usLoopSlotID = usAttachmentSlotIndexVector[slotCount];
 				attachList.clear();
@@ -7145,7 +7085,7 @@ void RenderItemDescriptionBox( )
 		}
 
 		//WarmSteel - Draw the attachment slots needed for NAS, read their positions from XML.
-		if(UsingNewAttachmentSystem()==true && UseNASDesc(gpItemDescObject) && !usAttachmentSlotIndexVector.empty()){
+		if(UseNASDesc(gpItemDescObject) && !usAttachmentSlotIndexVector.empty()){
 
 			for(UINT16 slotCount = 0; slotCount < usAttachmentSlotIndexVector.size(); slotCount++){
 				//Madd: hide slots if their x or y position is >= 300
@@ -7280,40 +7220,20 @@ void RenderItemDescriptionBox( )
 
 		if (gpItemPointer)
 		{
-			if(UsingNewAttachmentSystem()==true)
+			//WarmSteel - This hatches out attachment slots one by one, instead of all of em.
+			for(cnt = 0; cnt < (INT32)(*gpItemDescObject)[gubItemDescStatusIndex]->attachments.size(); cnt++)
 			{
-				//WarmSteel - This hatches out attachment slots one by one, instead of all of em.
-				for(cnt = 0; cnt < (INT32)(*gpItemDescObject)[gubItemDescStatusIndex]->attachments.size(); cnt++)
-				{
-					//if ( ( Item[ gpItemPointer->usItem ].fFlags & ITEM_HIDDEN_ADDON ) ||
-					if ( ( Item[ gpItemPointer->usItem ].hiddenaddon ) ||
+				//if ( ( Item[ gpItemPointer->usItem ].fFlags & ITEM_HIDDEN_ADDON ) ||
+				if ( ( Item[ gpItemPointer->usItem ].hiddenaddon ) ||
 
-					 ( !ValidItemAttachmentSlot( gpItemDescObject, gpItemPointer->usItem, FALSE, FALSE, gubItemDescStatusIndex, cnt, FALSE, NULL, usAttachmentSlotIndexVector) &&
-						 !ValidMerge( gpItemPointer->usItem, gpItemDescObject->usItem ) ) )
-					{
-						//Madd: only if the slot isn't hidden
-						if (  gItemDescAttachmentsXY[ cnt ].sHeight > 0 &&  gItemDescAttachmentsXY[ cnt ].sWidth > 0 )
-						{
-							// hatch out this attachment panel
-							DrawHatchOnInventory( guiSAVEBUFFER, (INT16) (gsInvDescX + gItemDescAttachmentsXY[ cnt ].sX), (INT16) (gsInvDescY + gItemDescAttachmentsXY[ cnt ].sY - 2), (INT16)(gItemDescAttachmentsXY[ cnt ].sWidth + gItemDescAttachmentsXY[ cnt ].sBarDx), (INT16) (gItemDescAttachmentsXY[ cnt ].sHeight + 2) );
-						}
-					}
-				}
-			} else {
-				for(cnt = 0; cnt < OLD_MAX_ATTACHMENTS_101; cnt++)
+				 ( !ValidItemAttachmentSlot( gpItemDescObject, gpItemPointer->usItem, FALSE, FALSE, gubItemDescStatusIndex, cnt, FALSE, NULL, usAttachmentSlotIndexVector) &&
+					 !ValidMerge( gpItemPointer->usItem, gpItemDescObject->usItem ) ) )
 				{
-					//if ( ( Item[ gpItemPointer->usItem ].fFlags & ITEM_HIDDEN_ADDON ) ||
-					if ( ( Item[ gpItemPointer->usItem ].hiddenaddon ) ||
-
-					 ( !ValidItemAttachment( gpItemDescObject, gpItemPointer->usItem, FALSE, FALSE, gubItemDescStatusIndex, usAttachmentSlotIndexVector) &&
-						 !ValidMerge( gpItemPointer->usItem, gpItemDescObject->usItem ) && !ValidLaunchable( gpItemPointer->usItem, gpItemDescObject->usItem ) ) )
+					//Madd: only if the slot isn't hidden
+					if (  gItemDescAttachmentsXY[ cnt ].sHeight > 0 &&  gItemDescAttachmentsXY[ cnt ].sWidth > 0 )
 					{
-						//Madd: only if the slot isn't hidden
-						if (  gItemDescAttachmentsXY[ cnt ].sHeight > 0 &&  gItemDescAttachmentsXY[ cnt ].sWidth > 0 )
-						{
-							// hatch out the attachment panels
-							DrawHatchOnInventory( guiSAVEBUFFER, (INT16) (gsInvDescX + gItemDescAttachmentsXY[ cnt ].sX), (INT16) (gsInvDescY + gItemDescAttachmentsXY[ cnt ].sY - 2), (INT16)(gItemDescAttachmentsXY[ cnt ].sWidth + gItemDescAttachmentsXY[ cnt ].sBarDx), (INT16) (gItemDescAttachmentsXY[ cnt ].sHeight + 2) );
-						}
+						// hatch out this attachment panel
+						DrawHatchOnInventory( guiSAVEBUFFER, (INT16) (gsInvDescX + gItemDescAttachmentsXY[ cnt ].sX), (INT16) (gsInvDescY + gItemDescAttachmentsXY[ cnt ].sY - 2), (INT16)(gItemDescAttachmentsXY[ cnt ].sWidth + gItemDescAttachmentsXY[ cnt ].sBarDx), (INT16) (gItemDescAttachmentsXY[ cnt ].sHeight + 2) );
 					}
 				}
 			}
@@ -8799,39 +8719,28 @@ void DeleteItemDescriptionBox( )
 
 	if( gpItemDescObject->usItem != MONEY )
 	{
-		if (UsingNewAttachmentSystem()==true)
+		// WANNE: Bugfix: Fixed CTD when closing sector inventory in strategy screen with open item description
+		if (gpItemDescObject[0].objectStack.size() == 0)
 		{
-			// WANNE: Bugfix: Fixed CTD when closing sector inventory in strategy screen with open item description
-			if (gpItemDescObject[0].objectStack.size() == 0)
+			for ( cnt = 0; cnt < MAX_ATTACHMENTS; cnt++)
 			{
-				for ( cnt = 0; cnt < MAX_ATTACHMENTS; cnt++)
-				{
-					MSYS_RemoveRegion( &gItemDescAttachmentRegions[cnt]);
-				}
-			}
-			else
-			{
-				for ( cnt = 0; cnt < (INT32)(*gpItemDescObject)[0]->attachments.size(); cnt++ )
-				{
-					MSYS_RemoveRegion( &gItemDescAttachmentRegions[cnt]);
-
-					//BOB : also, clean up the popup boxes
-					if( gItemDescAttachmentPopupsInitialized && gItemDescAttachmentPopups[cnt] != NULL ){
-						delete(gItemDescAttachmentPopups[cnt]);
-						gItemDescAttachmentPopups[cnt] = NULL;
-					}
-				}
-
-				giActiveAttachmentPopup = -1;
+				MSYS_RemoveRegion( &gItemDescAttachmentRegions[cnt]);
 			}
 		}
 		else
 		{
-			// WANNE: Bugfix: Attachment regions were not removed when playing without NAS and when closing the description box
-			for (cnt = 0; cnt < OLD_MAX_ATTACHMENTS_101; cnt++)
+			for ( cnt = 0; cnt < (INT32)(*gpItemDescObject)[0]->attachments.size(); cnt++ )
 			{
 				MSYS_RemoveRegion( &gItemDescAttachmentRegions[cnt]);
+
+				//BOB : also, clean up the popup boxes
+				if( gItemDescAttachmentPopupsInitialized && gItemDescAttachmentPopups[cnt] != NULL ){
+					delete(gItemDescAttachmentPopups[cnt]);
+					gItemDescAttachmentPopups[cnt] = NULL;
+				}
 			}
+
+			giActiveAttachmentPopup = -1;
 		}
 	}
 	else

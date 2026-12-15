@@ -142,11 +142,8 @@ void InitEDBCoords(OBJECTTYPE * pObject)
 		UDBOffsetY = gsInvDescY;
 
 		// Adjust for NAS
-		if(UsingNewAttachmentSystem() == true)
-		{
-			UDBOffsetX += sNASXCorrection(pObject);
-			UDBOffsetY += sNASYCorrection(pObject);
-		}
+		UDBOffsetX += sNASXCorrection(pObject);
+		UDBOffsetY += sNASYCorrection(pObject);
 		// If no NAS, adjust tactical screen coordinates separately.
 		if (guiCurrentScreen != MAP_SCREEN)
 		{
@@ -732,7 +729,7 @@ void InitDescStatCoords(OBJECTTYPE *pObject)
 	if( guiCurrentScreen == MAP_SCREEN )
 	{	
 		//WarmSteel - If we're using the new attachment system and the item in question does not have an empty attachment list.
-		if(UsingNewAttachmentSystem()==true && !usAttachmentSlotIndexVector.empty() && UseNASDesc(pObject))
+		if(!usAttachmentSlotIndexVector.empty() && UseNASDesc(pObject))
 		{
 			//Loop throught the attachments and get their slot id's
 			for (UINT8 x = 0; x < usAttachmentSlotIndexVector.size(); x++){
@@ -759,7 +756,7 @@ void InitDescStatCoords(OBJECTTYPE *pObject)
 	else
 	{
 		//WarmSteel - If we're using the new attachment system and the item in question does not have an empty attachment list.
-		if(UsingNewAttachmentSystem()==true && !usAttachmentSlotIndexVector.empty() && UseNASDesc(pObject))
+		if(!usAttachmentSlotIndexVector.empty() && UseNASDesc(pObject))
 		{
 			for (UINT8 x = 0; x < usAttachmentSlotIndexVector.size(); x++){
 				//WarmSteel - Tell this slot where it's supposed to be.
@@ -893,7 +890,7 @@ void InitLBECoords()
 	}
 	else
 	{
-		if(UsingEDBSystem() > 0 && UsingNewAttachmentSystem() == true)	// UDB & NAS
+		if(UsingEDBSystem() > 0)	// UDB & NAS
 		{
 			gLBEStats[0].sX = 658;	gLBEStats[0].sY = 9;	gLBEStats[0].sValDx = 0;	//Thigh 1
 			gLBEStats[1].sX = 694;	gLBEStats[1].sY = 9;	gLBEStats[1].sValDx = 0;	//Thigh 2
@@ -956,67 +953,7 @@ void InitLBECoords()
 			gLBEStats[46].sX = 730;	gLBEStats[46].sY = 57;	gLBEStats[46].sValDx = 0;	//BPack 11
 			gLBEStats[47].sX = 730;	gLBEStats[47].sY = 81;	gLBEStats[47].sValDx = 0;	//BPack 12
 		}
-		else if(UsingEDBSystem() > 0 && UsingNewAttachmentSystem() == false)	// UDB & OAS
-		{
-			gLBEStats[0].sX = 597;	gLBEStats[0].sY = 9;	gLBEStats[0].sValDx = 0;	//Thigh 1
-			gLBEStats[1].sX = 633;	gLBEStats[1].sY = 9;	gLBEStats[1].sValDx = 0;	//Thigh 2
-			gLBEStats[2].sX = 597;	gLBEStats[2].sY = 33;	gLBEStats[2].sValDx = 0;	//Thigh 3
-			gLBEStats[3].sX = 633;	gLBEStats[3].sY = 33;	gLBEStats[3].sValDx = 0;	//Thigh 4
-			gLBEStats[4].sX = 608;	gLBEStats[4].sY = 57;	gLBEStats[4].sValDx = 0;	//Thigh 5
-			gLBEStats[5].sX = 0;	gLBEStats[5].sY = 0;	gLBEStats[5].sValDx = 0;	//Thigh 6
-			gLBEStats[6].sX = 0;	gLBEStats[6].sY = 0;	gLBEStats[6].sValDx = 0;	//Thigh 7
-			gLBEStats[7].sX = 0;	gLBEStats[7].sY = 0;	gLBEStats[7].sValDx = 0;	//Thigh 8
-			gLBEStats[8].sX = 0;	gLBEStats[8].sY = 0;	gLBEStats[8].sValDx = 0;	//Thigh 9
-			gLBEStats[9].sX = 0;	gLBEStats[9].sY = 0;	gLBEStats[9].sValDx = 0;	//Thigh 10
-			gLBEStats[10].sX = 0;	gLBEStats[10].sY = 0;	gLBEStats[10].sValDx = 0;	//Thigh 11
-			gLBEStats[11].sX = 0;	gLBEStats[11].sY = 0;	gLBEStats[11].sValDx = 0;	//Thigh 12
-			gLBEStats[12].sX = 597;	gLBEStats[12].sY = 9;	gLBEStats[12].sValDx = 0;	//Vest 1
-			gLBEStats[13].sX = 633;	gLBEStats[13].sY = 9;	gLBEStats[13].sValDx = 0;	//Vest 2
-			gLBEStats[14].sX = 669;	gLBEStats[14].sY = 9;	gLBEStats[14].sValDx = 0;	//Vest 3
-			gLBEStats[15].sX = 705;	gLBEStats[15].sY = 9;	gLBEStats[15].sValDx = 0;	//Vest 4
-			gLBEStats[16].sX = 741;	gLBEStats[16].sY = 9;	gLBEStats[16].sValDx = 0;	//Vest 5
-			gLBEStats[17].sX = 597;	gLBEStats[17].sY = 33;	gLBEStats[17].sValDx = 0;	//Vest 6
-			gLBEStats[18].sX = 633;	gLBEStats[18].sY = 33;	gLBEStats[18].sValDx = 0;	//Vest 7
-			gLBEStats[19].sX = 669;	gLBEStats[19].sY = 33;	gLBEStats[19].sValDx = 0;	//Vest 8
-			gLBEStats[20].sX = 705;	gLBEStats[20].sY = 33;	gLBEStats[20].sValDx = 0;	//Vest 9
-			gLBEStats[21].sX = 741;	gLBEStats[21].sY = 33;	gLBEStats[21].sValDx = 0;	//Vest 10
-			
-			if (iResolution >= _1024x768)
-			{
-				gLBEStats[22].sX = 777;	gLBEStats[22].sY = 9;	gLBEStats[22].sValDx = 0;	//Vest 11
-				gLBEStats[23].sX = 777;	gLBEStats[23].sY = 33;	gLBEStats[23].sValDx = 0;	//Vest 12
-			}
-			else
-			{
-				gLBEStats[22].sX = 663;	gLBEStats[22].sY = 57;	gLBEStats[22].sValDx = 0;	//Vest 11
-				gLBEStats[23].sX = 663;	gLBEStats[23].sY = 81;	gLBEStats[23].sValDx = 0;	//Vest 12
-			}
-			gLBEStats[24].sX = 597;	gLBEStats[24].sY = 9;	gLBEStats[24].sValDx = 0;	//CPack 1
-			gLBEStats[25].sX = 633;	gLBEStats[25].sY = 9;	gLBEStats[25].sValDx = 0;	//CPack 2
-			gLBEStats[26].sX = 597;	gLBEStats[26].sY = 33;	gLBEStats[26].sValDx = 0;	//CPack 3
-			gLBEStats[27].sX = 633;	gLBEStats[27].sY = 33;	gLBEStats[27].sValDx = 0;	//CPack 4
-			gLBEStats[28].sX = 669;	gLBEStats[28].sY = 9;	gLBEStats[28].sValDx = 0;	//CPack 5
-			gLBEStats[29].sX = 669;	gLBEStats[29].sY = 33;	gLBEStats[29].sValDx = 0;	//CPack 6
-			gLBEStats[30].sX = 669;	gLBEStats[30].sY = 57;	gLBEStats[30].sValDx = 0;	//CPack 7
-			gLBEStats[31].sX = 0;	gLBEStats[31].sY = 0;	gLBEStats[31].sValDx = 0;	//CPack 8
-			gLBEStats[32].sX = 0;	gLBEStats[32].sY = 0;	gLBEStats[32].sValDx = 0;	//CPack 9
-			gLBEStats[33].sX = 0;	gLBEStats[33].sY = 0;	gLBEStats[33].sValDx = 0;	//CPack 10
-			gLBEStats[34].sX = 0;	gLBEStats[34].sY = 0;	gLBEStats[34].sValDx = 0;	//CPack 11
-			gLBEStats[35].sX = 0;	gLBEStats[35].sY = 0;	gLBEStats[35].sValDx = 0;	//CPack 12
-			gLBEStats[36].sX = 597;	gLBEStats[36].sY = 9;	gLBEStats[36].sValDx = 0;	//BPack 1
-			gLBEStats[37].sX = 597;	gLBEStats[37].sY = 33;	gLBEStats[37].sValDx = 0;	//BPack 2
-			gLBEStats[38].sX = 597;	gLBEStats[38].sY = 57;	gLBEStats[38].sValDx = 0;	//BPack 3
-			gLBEStats[39].sX = 597;	gLBEStats[39].sY = 81;	gLBEStats[39].sValDx = 0;	//BPack 4
-			gLBEStats[40].sX = 633;	gLBEStats[40].sY = 9;	gLBEStats[40].sValDx = 0;	//BPack 5
-			gLBEStats[41].sX = 633;	gLBEStats[41].sY = 33;	gLBEStats[41].sValDx = 0;	//BPack 6
-			gLBEStats[42].sX = 633;	gLBEStats[42].sY = 57;	gLBEStats[42].sValDx = 0;	//BPack 7
-			gLBEStats[43].sX = 633;	gLBEStats[43].sY = 81;	gLBEStats[43].sValDx = 0;	//BPack 8
-			gLBEStats[44].sX = 669;	gLBEStats[44].sY = 9;	gLBEStats[44].sValDx = 0;	//BPack 9
-			gLBEStats[45].sX = 669;	gLBEStats[45].sY = 33;	gLBEStats[45].sValDx = 0;	//BPack 10
-			gLBEStats[46].sX = 669;	gLBEStats[46].sY = 57;	gLBEStats[46].sValDx = 0;	//BPack 11
-			gLBEStats[47].sX = 669;	gLBEStats[47].sY = 81;	gLBEStats[47].sValDx = 0;	//BPack 12
-		}
-		else if(UsingEDBSystem() == 0 && UsingNewAttachmentSystem() == true)	// ODB & NAS
+		else	// ODB & NAS
 		{
 			gLBEStats[0].sX = 556;	gLBEStats[0].sY = 9;	gLBEStats[0].sValDx = 0;	//Thigh 1
 			gLBEStats[1].sX = 592;	gLBEStats[1].sY = 9;	gLBEStats[1].sValDx = 0;	//Thigh 2
@@ -1067,218 +1004,21 @@ void InitLBECoords()
 			gLBEStats[46].sX = 628;	gLBEStats[46].sY = 57;	gLBEStats[46].sValDx = 0;	//BPack 11
 			gLBEStats[47].sX = 628;	gLBEStats[47].sY = 81;	gLBEStats[47].sValDx = 0;	//BPack 12
 		}
-		else if(UsingEDBSystem() == 0 && UsingNewAttachmentSystem() == false)	// ODB & OAS
-		{
-			gLBEStats[0].sX = 446;	gLBEStats[0].sY = 9;	gLBEStats[0].sValDx = 0;	//Thigh 1
-			gLBEStats[1].sX = 482;	gLBEStats[1].sY = 9;	gLBEStats[1].sValDx = 0;	//Thigh 2
-			gLBEStats[2].sX = 446;	gLBEStats[2].sY = 33;	gLBEStats[2].sValDx = 0;	//Thigh 3
-			gLBEStats[3].sX = 482;	gLBEStats[3].sY = 33;	gLBEStats[3].sValDx = 0;	//Thigh 4
-			gLBEStats[4].sX = 457;	gLBEStats[4].sY = 57;	gLBEStats[4].sValDx = 0;	//Thigh 5
-			gLBEStats[5].sX = 0;	gLBEStats[5].sY = 0;	gLBEStats[5].sValDx = 0;	//Thigh 6
-			gLBEStats[6].sX = 0;	gLBEStats[6].sY = 0;	gLBEStats[6].sValDx = 0;	//Thigh 7
-			gLBEStats[7].sX = 0;	gLBEStats[7].sY = 0;	gLBEStats[7].sValDx = 0;	//Thigh 8
-			gLBEStats[8].sX = 0;	gLBEStats[8].sY = 0;	gLBEStats[8].sValDx = 0;	//Thigh 9
-			gLBEStats[9].sX = 0;	gLBEStats[9].sY = 0;	gLBEStats[9].sValDx = 0;	//Thigh 10
-			gLBEStats[10].sX = 0;	gLBEStats[10].sY = 0;	gLBEStats[10].sValDx = 0;	//Thigh 11
-			gLBEStats[11].sX = 0;	gLBEStats[11].sY = 0;	gLBEStats[11].sValDx = 0;	//Thigh 12
-			gLBEStats[12].sX = 445;	gLBEStats[12].sY = 9;	gLBEStats[12].sValDx = 0;	//Vest 1
-			gLBEStats[13].sX = 481;	gLBEStats[13].sY = 9;	gLBEStats[13].sValDx = 0;	//Vest 2
-			gLBEStats[14].sX = 517;	gLBEStats[14].sY = 9;	gLBEStats[14].sValDx = 0;	//Vest 3
-			gLBEStats[15].sX = 553;	gLBEStats[15].sY = 9;	gLBEStats[15].sValDx = 0;	//Vest 4
-			gLBEStats[16].sX = 589;	gLBEStats[16].sY = 9;	gLBEStats[16].sValDx = 0;	//Vest 5
-			gLBEStats[17].sX = 445;	gLBEStats[17].sY = 33;	gLBEStats[17].sValDx = 0;	//Vest 6
-			gLBEStats[18].sX = 481;	gLBEStats[18].sY = 33;	gLBEStats[18].sValDx = 0;	//Vest 7
-			gLBEStats[19].sX = 517;	gLBEStats[19].sY = 33;	gLBEStats[19].sValDx = 0;	//Vest 8
-			gLBEStats[20].sX = 553;	gLBEStats[20].sY = 33;	gLBEStats[20].sValDx = 0;	//Vest 9
-			gLBEStats[21].sX = 589;	gLBEStats[21].sY = 33;	gLBEStats[21].sValDx = 0;	//Vest 10
-			gLBEStats[22].sX = 625;	gLBEStats[22].sY = 9;	gLBEStats[22].sValDx = 0;	//Vest 11
-			gLBEStats[23].sX = 625;	gLBEStats[23].sY = 33;	gLBEStats[23].sValDx = 0;	//Vest 12
-			gLBEStats[24].sX = 446;	gLBEStats[24].sY = 9;	gLBEStats[24].sValDx = 0;	//CPack 1
-			gLBEStats[25].sX = 482;	gLBEStats[25].sY = 9;	gLBEStats[25].sValDx = 0;	//CPack 2
-			gLBEStats[26].sX = 446;	gLBEStats[26].sY = 33;	gLBEStats[26].sValDx = 0;	//CPack 3
-			gLBEStats[27].sX = 482;	gLBEStats[27].sY = 33;	gLBEStats[27].sValDx = 0;	//CPack 4
-			gLBEStats[28].sX = 518;	gLBEStats[28].sY = 9;	gLBEStats[28].sValDx = 0;	//CPack 5
-			gLBEStats[29].sX = 518;	gLBEStats[29].sY = 33;	gLBEStats[29].sValDx = 0;	//CPack 6
-			gLBEStats[30].sX = 518;	gLBEStats[30].sY = 57;	gLBEStats[30].sValDx = 0;	//CPack 7
-			gLBEStats[31].sX = 0;	gLBEStats[31].sY = 0;	gLBEStats[31].sValDx = 0;	//CPack 8
-			gLBEStats[32].sX = 0;	gLBEStats[32].sY = 0;	gLBEStats[32].sValDx = 0;	//CPack 9
-			gLBEStats[33].sX = 0;	gLBEStats[33].sY = 0;	gLBEStats[33].sValDx = 0;	//CPack 10
-			gLBEStats[34].sX = 0;	gLBEStats[34].sY = 0;	gLBEStats[34].sValDx = 0;	//CPack 11
-			gLBEStats[35].sX = 0;	gLBEStats[35].sY = 0;	gLBEStats[35].sValDx = 0;	//CPack 12
-			gLBEStats[36].sX = 446;	gLBEStats[36].sY = 9;	gLBEStats[36].sValDx = 0;	//BPack 1
-			gLBEStats[37].sX = 446;	gLBEStats[37].sY = 33;	gLBEStats[37].sValDx = 0;	//BPack 2
-			gLBEStats[38].sX = 446;	gLBEStats[38].sY = 57;	gLBEStats[38].sValDx = 0;	//BPack 3
-			gLBEStats[39].sX = 446;	gLBEStats[39].sY = 81;	gLBEStats[39].sValDx = 0;	//BPack 4
-			gLBEStats[40].sX = 482;	gLBEStats[40].sY = 9;	gLBEStats[40].sValDx = 0;	//BPack 5
-			gLBEStats[41].sX = 482;	gLBEStats[41].sY = 33;	gLBEStats[41].sValDx = 0;	//BPack 6
-			gLBEStats[42].sX = 482;	gLBEStats[42].sY = 57;	gLBEStats[42].sValDx = 0;	//BPack 7
-			gLBEStats[43].sX = 482;	gLBEStats[43].sY = 81;	gLBEStats[43].sValDx = 0;	//BPack 8
-			gLBEStats[44].sX = 518;	gLBEStats[44].sY = 9;	gLBEStats[44].sValDx = 0;	//BPack 9
-			gLBEStats[45].sX = 518;	gLBEStats[45].sY = 33;	gLBEStats[45].sValDx = 0;	//BPack 10
-			gLBEStats[46].sX = 518;	gLBEStats[46].sY = 57;	gLBEStats[46].sValDx = 0;	//BPack 11
-			gLBEStats[47].sX = 518;	gLBEStats[47].sY = 81;	gLBEStats[47].sValDx = 0;	//BPack 12
-		}
 	}
 }
 
 void InitItemDescriptionBoxOffsets(OBJECTTYPE * pObject)
 {
-	if(UsingNewAttachmentSystem()==true){
-		INT16 sY = gsInvDescY + sNASYCorrection(pObject);
-		INT16 sX = gsInvDescX + sNASXCorrection(pObject);
+	INT16 sY = gsInvDescY + sNASYCorrection(pObject);
+	INT16 sX = gsInvDescX + sNASXCorrection(pObject);
 
-		// Initiate variables for Enhanced Item Description Box system
-		if(guiCurrentScreen ==MAP_SCREEN)	//Strategic
+	// Initiate variables for Enhanced Item Description Box system
+	if(guiCurrentScreen ==MAP_SCREEN)	//Strategic
+	{
+		if(UsingEDBSystem() > 0)
 		{
-			if(UsingEDBSystem() > 0)
-			{
-				//WarmSteel - LBE and money do not get a NAS discription box.
-				if(!UseNASDesc(pObject)){
-					ITEMDESC_CALIBER_X		= (105 + sX);
-					ITEMDESC_CALIBER_Y		= ( 66 + sY);
-					ITEMDESC_CALIBER_WIDTH	= 149;
-					ITEMDESC_NAME_X			= (  7 + sX);
-					ITEMDESC_NAME_Y			= ( 65 + sY);
-					ITEMDESC_ITEM_X			= ( 25 + sX);
-					ITEMDESC_ITEM_Y			= (  6 + sY);
-					ITEMDESC_ITEM_STATUS_X	= ( 18 + sX );
-					ITEMDESC_ITEM_STATUS_Y	= ( 53 + sY );
-					ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
-					ITEMDESC_AMMO_X = (28 + sX);
-					ITEMDESC_AMMO_Y = (44 + sY);
-					ITEMDESC_DONE_X = (199 + sX);
-					ITEMDESC_DONE_Y = (334 + sY);
-
-				} else {
-
-					ITEMDESC_CALIBER_X		= (105 + sX);
-					ITEMDESC_CALIBER_Y		= ( 66 + sY);
-					ITEMDESC_CALIBER_WIDTH	= 149;
-					ITEMDESC_NAME_X			= (  7 + sX);
-					ITEMDESC_NAME_Y			= ( 65 + sY);
-					ITEMDESC_ITEM_X			= ( 54 +sX);
-					ITEMDESC_ITEM_Y			= ( -51 +sY);
-					ITEMDESC_ITEM_STATUS_X	= ( 47 + sX );
-					ITEMDESC_ITEM_STATUS_Y	= ( -4 + sY );
-					ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
-					ITEMDESC_AMMO_X = (55 + sX);
-					ITEMDESC_AMMO_Y = (-14 + sY);
-					ITEMDESC_DONE_X = (199 + sX);
-					ITEMDESC_DONE_Y = (334 + sY);
-				}
-			}
-			else
-			{
-				//WarmSteel - LBE and money do not get a NAS discription box.
-				if(!UseNASDesc(pObject)){
-					ITEMDESC_CALIBER_X		= (105 + sX);
-					ITEMDESC_CALIBER_Y		= ( 66 + sY);
-					ITEMDESC_CALIBER_WIDTH	= 149;
-					ITEMDESC_NAME_X			= (  7 + sX);
-					ITEMDESC_NAME_Y			= ( 65 + sY);
-					ITEMDESC_ITEM_X			= ( 25 + sX);
-					ITEMDESC_ITEM_Y			= (  6 + sY);
-					ITEMDESC_ITEM_STATUS_X	= ( 18 + sX );
-					ITEMDESC_ITEM_STATUS_Y	= ( 53 + sY );
-					ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
-					ITEMDESC_AMMO_X = (28 + sX);
-					ITEMDESC_AMMO_Y = (44 + sY);
-					ITEMDESC_DONE_X = (204 + sX);
-					ITEMDESC_DONE_Y = (107 + sY);
-				} else {
-					ITEMDESC_CALIBER_X		= (105 + sX);
-					ITEMDESC_CALIBER_Y		= ( 65 + sY);
-					ITEMDESC_CALIBER_WIDTH	= 149;
-					ITEMDESC_NAME_X			= (  7 + sX);
-					ITEMDESC_NAME_Y			= ( 65 + sY);
-					ITEMDESC_ITEM_X			= ( 54 + sX);
-					ITEMDESC_ITEM_Y			= ( -51 + sY);
-					ITEMDESC_ITEM_STATUS_X	= ( 47 + sX );
-					ITEMDESC_ITEM_STATUS_Y	= ( -4 + sY );
-					ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
-					ITEMDESC_AMMO_X = (54 + sX);
-					ITEMDESC_AMMO_Y = (-15 + sY);
-					ITEMDESC_DONE_X = (204 + sX);
-					ITEMDESC_DONE_Y = (107 + sY);
-				}
-			}
-		}
-		else	//Tactical
-		{
-			if(UsingEDBSystem() == 1) // NIV EDB
-			{
-				//WarmSteel - LBE and money do not get a NAS discription box.
-				if(!UseNASDesc(pObject)){
-					// Icon locations, Tactical
-					ITEMDESC_CALIBER_X		= (50 + sX);
-					ITEMDESC_CALIBER_Y		= (78 + sY);
-					ITEMDESC_CALIBER_WIDTH	= 240;
-					ITEMDESC_NAME_X			= (16 + sX);
-					ITEMDESC_NAME_Y			= (67 + sY);
-					ITEMDESC_ITEM_X			= ( 15 + sX);
-					ITEMDESC_ITEM_Y			= ( 8  + sY);
-					ITEMDESC_ITEM_STATUS_X	= (  6 + sX );
-					ITEMDESC_ITEM_STATUS_Y	= ( 53 + sY );
-					ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
-					ITEMDESC_AMMO_X = (15 + sX);
-					ITEMDESC_AMMO_Y = (43 + sY);
-				} else {
-					ITEMDESC_CALIBER_X		= (-180 + sX);
-					ITEMDESC_CALIBER_Y		= (180 + sY);
-					ITEMDESC_CALIBER_WIDTH	= 240;
-					ITEMDESC_NAME_X			= (-180 + sX);
-					ITEMDESC_NAME_Y			= (180 + sY);
-					ITEMDESC_ITEM_X			= ( -133 + sX);
-					ITEMDESC_ITEM_Y			= ( 63 + sY);
-					ITEMDESC_ITEM_STATUS_X	= (  -143 + sX );
-					ITEMDESC_ITEM_STATUS_Y	= ( 109 + sY );
-					ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
-					ITEMDESC_AMMO_X = (-135 + sX);
-					ITEMDESC_AMMO_Y = (99 + sY);
-				}
-			} else {
-			
-				//WarmSteel - LBE and money do not get a NAS discription box.
-				if(!UseNASDesc(pObject)){
-					ITEMDESC_CALIBER_X		= (16 + sX); // Gun Caliber string location, Tactical, money or LBE
-					ITEMDESC_CALIBER_Y		= (67 + sY);
-					ITEMDESC_CALIBER_WIDTH	= 240;//142;
-					ITEMDESC_NAME_X			= (16 + sX);
-					ITEMDESC_NAME_Y			= (67 + sY);
-					ITEMDESC_ITEM_X			= ( 15 + sX);
-					ITEMDESC_ITEM_Y			= ( 8 + sY);
-					ITEMDESC_ITEM_STATUS_X	= (  6 + sX );
-					ITEMDESC_ITEM_STATUS_Y	= ( 53 + sY );
-					ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
-					ITEMDESC_AMMO_X = 15 + sX;
-					ITEMDESC_AMMO_Y = 43 + sY;
-				} else {
-					// Icon locations, TACTICAL
-					ITEMDESC_CALIBER_X		= (-80 + sX); // Gun Caliber string location, Tactical
-					ITEMDESC_CALIBER_Y		= (180 + sY);
-					ITEMDESC_CALIBER_WIDTH	= 240;//142;
-					ITEMDESC_NAME_X			= (-80 + sX);
-					ITEMDESC_NAME_Y			= (180 + sY);
-					ITEMDESC_ITEM_X			= ( -33 + sX);
-					ITEMDESC_ITEM_Y			= ( 64 + sY);
-					ITEMDESC_ITEM_STATUS_X	= (  -42 + sX );
-					ITEMDESC_ITEM_STATUS_Y	= ( 109 + sY );
-					ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
-					ITEMDESC_AMMO_X = -33 + sX;
-					ITEMDESC_AMMO_Y = 99 + sY;
-				}
-			}
-		}
-	} else {
-		INT16 sY = gsInvDescY;
-		INT16 sX = gsInvDescX;
-
-		// Initiate variables for Enhanced Item Description Box system
-		if(guiCurrentScreen ==MAP_SCREEN)	//Strategic
-		{
-			if(UsingEDBSystem() > 0)
-			{
-				// STRATEGIC Description Box Icons
+			//WarmSteel - LBE and money do not get a NAS discription box.
+			if(!UseNASDesc(pObject)){
 				ITEMDESC_CALIBER_X		= (105 + sX);
 				ITEMDESC_CALIBER_Y		= ( 66 + sY);
 				ITEMDESC_CALIBER_WIDTH	= 149;
@@ -1289,13 +1029,33 @@ void InitItemDescriptionBoxOffsets(OBJECTTYPE * pObject)
 				ITEMDESC_ITEM_STATUS_X	= ( 18 + sX );
 				ITEMDESC_ITEM_STATUS_Y	= ( 53 + sY );
 				ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
-				ITEMDESC_AMMO_X = 10 + 16 + sX;
-				ITEMDESC_AMMO_Y = 50 - 6 + sY;
-				ITEMDESC_DONE_X = 199 + sX;
-				ITEMDESC_DONE_Y = 334 + sY;
+				ITEMDESC_AMMO_X = (28 + sX);
+				ITEMDESC_AMMO_Y = (44 + sY);
+				ITEMDESC_DONE_X = (199 + sX);
+				ITEMDESC_DONE_Y = (334 + sY);
+
+			} else {
+
+				ITEMDESC_CALIBER_X		= (105 + sX);
+				ITEMDESC_CALIBER_Y		= ( 66 + sY);
+				ITEMDESC_CALIBER_WIDTH	= 149;
+				ITEMDESC_NAME_X			= (  7 + sX);
+				ITEMDESC_NAME_Y			= ( 65 + sY);
+				ITEMDESC_ITEM_X			= ( 54 +sX);
+				ITEMDESC_ITEM_Y			= ( -51 +sY);
+				ITEMDESC_ITEM_STATUS_X	= ( 47 + sX );
+				ITEMDESC_ITEM_STATUS_Y	= ( -4 + sY );
+				ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
+				ITEMDESC_AMMO_X = (55 + sX);
+				ITEMDESC_AMMO_Y = (-14 + sY);
+				ITEMDESC_DONE_X = (199 + sX);
+				ITEMDESC_DONE_Y = (334 + sY);
 			}
-			else
-			{
+		}
+		else
+		{
+			//WarmSteel - LBE and money do not get a NAS discription box.
+			if(!UseNASDesc(pObject)){
 				ITEMDESC_CALIBER_X		= (105 + sX);
 				ITEMDESC_CALIBER_Y		= ( 66 + sY);
 				ITEMDESC_CALIBER_WIDTH	= 149;
@@ -1306,41 +1066,91 @@ void InitItemDescriptionBoxOffsets(OBJECTTYPE * pObject)
 				ITEMDESC_ITEM_STATUS_X	= ( 18 + sX );
 				ITEMDESC_ITEM_STATUS_Y	= ( 53 + sY );
 				ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
-				ITEMDESC_AMMO_X = 10 + 18 + sX;
-				ITEMDESC_AMMO_Y = 50 - 6 + sY;
-				ITEMDESC_DONE_X = 204 + sX;
-				ITEMDESC_DONE_Y = 107 + sY;
+				ITEMDESC_AMMO_X = (28 + sX);
+				ITEMDESC_AMMO_Y = (44 + sY);
+				ITEMDESC_DONE_X = (204 + sX);
+				ITEMDESC_DONE_Y = (107 + sY);
+			} else {
+				ITEMDESC_CALIBER_X		= (105 + sX);
+				ITEMDESC_CALIBER_Y		= ( 65 + sY);
+				ITEMDESC_CALIBER_WIDTH	= 149;
+				ITEMDESC_NAME_X			= (  7 + sX);
+				ITEMDESC_NAME_Y			= ( 65 + sY);
+				ITEMDESC_ITEM_X			= ( 54 + sX);
+				ITEMDESC_ITEM_Y			= ( -51 + sY);
+				ITEMDESC_ITEM_STATUS_X	= ( 47 + sX );
+				ITEMDESC_ITEM_STATUS_Y	= ( -4 + sY );
+				ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
+				ITEMDESC_AMMO_X = (54 + sX);
+				ITEMDESC_AMMO_Y = (-15 + sY);
+				ITEMDESC_DONE_X = (204 + sX);
+				ITEMDESC_DONE_Y = (107 + sY);
 			}
 		}
-		else	//Tactical
+	}
+	else	//Tactical
+	{
+		if(UsingEDBSystem() == 1) // NIV EDB
 		{
-			if(UsingEDBSystem() == 1) // NIV EDB
-			{
-				ITEMDESC_CALIBER_X		= ( 50 + sX);
-				ITEMDESC_CALIBER_Y		= ( 78 + sY);
-				ITEMDESC_CALIBER_WIDTH	= 142;
-				ITEMDESC_NAME_X			= ( 16 + sX);
-				ITEMDESC_NAME_Y			= ( 67 + sY);
-				ITEMDESC_ITEM_X			= (  8 + sX);
-				ITEMDESC_ITEM_Y			= ( 11 + sY);
+			//WarmSteel - LBE and money do not get a NAS discription box.
+			if(!UseNASDesc(pObject)){
+				// Icon locations, Tactical
+				ITEMDESC_CALIBER_X		= (50 + sX);
+				ITEMDESC_CALIBER_Y		= (78 + sY);
+				ITEMDESC_CALIBER_WIDTH	= 240;
+				ITEMDESC_NAME_X			= (16 + sX);
+				ITEMDESC_NAME_Y			= (67 + sY);
+				ITEMDESC_ITEM_X			= ( 15 + sX);
+				ITEMDESC_ITEM_Y			= ( 8  + sY);
 				ITEMDESC_ITEM_STATUS_X	= (  6 + sX );
-				ITEMDESC_ITEM_STATUS_Y	= ( 60 + sY );
-				ITEMDESC_ITEM_STATUS_HEIGHT	= 50;
-				ITEMDESC_AMMO_X = 10 + sX;
-				ITEMDESC_AMMO_Y = 50 + sY;
+				ITEMDESC_ITEM_STATUS_Y	= ( 53 + sY );
+				ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
+				ITEMDESC_AMMO_X = (15 + sX);
+				ITEMDESC_AMMO_Y = (43 + sY);
 			} else {
-				ITEMDESC_CALIBER_X		= (162 + sX); // Gun Caliber string location, Tactical
-				ITEMDESC_CALIBER_Y		= ( 67 + sY);
-				ITEMDESC_CALIBER_WIDTH	= 142;
-				ITEMDESC_NAME_X			= ( 16 + sX);
-				ITEMDESC_NAME_Y			= ( 67 + sY);
-				ITEMDESC_ITEM_X			= (  8 + sX);
-				ITEMDESC_ITEM_Y			= ( 11 + sY);
+				ITEMDESC_CALIBER_X		= (-180 + sX);
+				ITEMDESC_CALIBER_Y		= (180 + sY);
+				ITEMDESC_CALIBER_WIDTH	= 240;
+				ITEMDESC_NAME_X			= (-180 + sX);
+				ITEMDESC_NAME_Y			= (180 + sY);
+				ITEMDESC_ITEM_X			= ( -133 + sX);
+				ITEMDESC_ITEM_Y			= ( 63 + sY);
+				ITEMDESC_ITEM_STATUS_X	= (  -143 + sX );
+				ITEMDESC_ITEM_STATUS_Y	= ( 109 + sY );
+				ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
+				ITEMDESC_AMMO_X = (-135 + sX);
+				ITEMDESC_AMMO_Y = (99 + sY);
+			}
+		} else {
+		
+			//WarmSteel - LBE and money do not get a NAS discription box.
+			if(!UseNASDesc(pObject)){
+				ITEMDESC_CALIBER_X		= (16 + sX); // Gun Caliber string location, Tactical, money or LBE
+				ITEMDESC_CALIBER_Y		= (67 + sY);
+				ITEMDESC_CALIBER_WIDTH	= 240;//142;
+				ITEMDESC_NAME_X			= (16 + sX);
+				ITEMDESC_NAME_Y			= (67 + sY);
+				ITEMDESC_ITEM_X			= ( 15 + sX);
+				ITEMDESC_ITEM_Y			= ( 8 + sY);
 				ITEMDESC_ITEM_STATUS_X	= (  6 + sX );
-				ITEMDESC_ITEM_STATUS_Y	= ( 60 + sY );
-				ITEMDESC_ITEM_STATUS_HEIGHT	= 50;
-				ITEMDESC_AMMO_X = 10 + sX;
-				ITEMDESC_AMMO_Y = 50 + sY;
+				ITEMDESC_ITEM_STATUS_Y	= ( 53 + sY );
+				ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
+				ITEMDESC_AMMO_X = 15 + sX;
+				ITEMDESC_AMMO_Y = 43 + sY;
+			} else {
+				// Icon locations, TACTICAL
+				ITEMDESC_CALIBER_X		= (-80 + sX); // Gun Caliber string location, Tactical
+				ITEMDESC_CALIBER_Y		= (180 + sY);
+				ITEMDESC_CALIBER_WIDTH	= 240;//142;
+				ITEMDESC_NAME_X			= (-80 + sX);
+				ITEMDESC_NAME_Y			= (180 + sY);
+				ITEMDESC_ITEM_X			= ( -33 + sX);
+				ITEMDESC_ITEM_Y			= ( 64 + sY);
+				ITEMDESC_ITEM_STATUS_X	= (  -42 + sX );
+				ITEMDESC_ITEM_STATUS_Y	= ( 109 + sY );
+				ITEMDESC_ITEM_STATUS_HEIGHT	= 40;
+				ITEMDESC_AMMO_X = -33 + sX;
+				ITEMDESC_AMMO_Y = 99 + sY;
 			}
 		}
 	}
