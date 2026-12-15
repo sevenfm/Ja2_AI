@@ -841,9 +841,7 @@ UINT8 CountNearbyFriends( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance 
 // sevenfm: find leader with highest skills and experience level
 UINT8 SectorLeader(INT8 bTeam)
 {
-	if (gGameOptions.fNewTraitSystem)
-		return NOBODY;
-
+	// gemini: removed inverted fNewTraitSystem early return that always returned NOBODY
 	SOLDIERTYPE * pFriend;
 	UINT8 ubSectorLeader = NOBODY;
 	UINT8 ubLeaderValue = 0;

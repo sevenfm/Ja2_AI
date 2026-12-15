@@ -2582,6 +2582,7 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 								iTempValue = 0;
 							}
 							// sevenfm: take into account trait skills
+							// gemini: merge trait mismatch check with deadliness comparison so matching guns are evaluated
 							else if (fHasGun)
 							{
 								if (NUM_SKILL_TRAITS(pSoldier, SNIPER_NT) > 1 && Weapon[pObj->usItem].ubWeaponType != GUN_SN_RIFLE ||
@@ -2592,20 +2593,19 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 									DebugAI(AI_MSG_INFO, pSoldier, String("---weapon not matching soldier's skill trait, skip it!"));
 									iTempValue = 0;
 								}
-							}
-							//else if ( Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON )
-							// sevenfm: compare deadliness only if weapon in hand is a gun (not a launcher, knife etc...)
-							// for example, we should pick up a gun if we hold a launcher in our hands
-							else if (fHasGun)
-							{
-								DebugAI( AI_MSG_INFO, pSoldier, String("---compare with gun in hand") );
-								if (Weapon[pObj->usItem].ubDeadliness > ubDeadliness)
-								{
-									iTempValue = 100 + (Weapon[pObj->usItem].ubDeadliness - ubDeadliness);
-								}
 								else
 								{
-									iTempValue = 0;
+									// sevenfm: compare deadliness only if weapon in hand is a gun (not a launcher, knife etc...)
+									// for example, we should pick up a gun if we hold a launcher in our hands
+									DebugAI( AI_MSG_INFO, pSoldier, String("---compare with gun in hand") );
+									if (Weapon[pObj->usItem].ubDeadliness > ubDeadliness)
+									{
+										iTempValue = 100 + (Weapon[pObj->usItem].ubDeadliness - ubDeadliness);
+									}
+									else
+									{
+										iTempValue = 0;
+									}
 								}
 							}
 							else
@@ -2646,6 +2646,7 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 								iTempValue = 0;
 							}
 							// sevenfm: take into account trait skills
+							// gemini: merge trait mismatch check with deadliness comparison so matching guns are evaluated
 							else if (fHasGun)
 							{
 								if (NUM_SKILL_TRAITS(pSoldier, SNIPER_NT) > 1 && Weapon[pObj->usItem].ubWeaponType != GUN_SN_RIFLE ||
@@ -2656,17 +2657,17 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 									DebugAI(AI_MSG_INFO, pSoldier, String("---weapon not matching soldier's skill trait, skip it!"));
 									iTempValue = 0;
 								}
-							}
-							else if (fHasGun)
-							{
-								DebugAI( AI_MSG_INFO, pSoldier, String("---compare with weapon in hand") );
-								if (Weapon[pObj->usItem].ubDeadliness > ubDeadliness)
-								{
-									iTempValue = 100 + (Weapon[pObj->usItem].ubDeadliness - Weapon[pSoldier->inv[HANDPOS].usItem].ubDeadliness);
-								}
 								else
 								{
-									iTempValue = 0;
+									DebugAI( AI_MSG_INFO, pSoldier, String("---compare with weapon in hand") );
+									if (Weapon[pObj->usItem].ubDeadliness > ubDeadliness)
+									{
+										iTempValue = 100 + (Weapon[pObj->usItem].ubDeadliness - Weapon[pSoldier->inv[HANDPOS].usItem].ubDeadliness);
+									}
+									else
+									{
+										iTempValue = 0;
+									}
 								}
 							}
 							else

@@ -295,7 +295,8 @@ void HandleIMPCharacterTraitAnswers( UINT32 uiSkillPressed )
 	}
 
 	//make sure its a valid character trait
-	if( uiSkillPressed > (UINT32)IMP_NUMBER_CHARACTER_TRAITS )
+	// gemini: fix off-by-one upper bound check
+	if( uiSkillPressed >= (UINT32)IMP_NUMBER_CHARACTER_TRAITS )
 	{
 		Assert( 0 );
 		return;

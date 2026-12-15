@@ -4686,8 +4686,9 @@ BOOLEAN AssignTraitsToSoldier( SOLDIERTYPE *pSoldier, SOLDIERCREATE_STRUCT *pCre
 			}
 			else if (!BTraitAssigned )
 			{
-				if ( pSoldier->stats.ubSkillTraits[1] != AMBIDEXTROUS_NT && pSoldier->stats.ubSkillTraits[2] != AMBIDEXTROUS_NT ) // paranoya check
-					pSoldier->stats.ubSkillTraits[0] = AMBIDEXTROUS_NT;
+				// gemini: assign slot 1 (not slot 0) when filling B trait
+				if ( pSoldier->stats.ubSkillTraits[0] != AMBIDEXTROUS_NT && pSoldier->stats.ubSkillTraits[2] != AMBIDEXTROUS_NT ) // paranoya check
+					pSoldier->stats.ubSkillTraits[1] = AMBIDEXTROUS_NT;
 				BTraitAssigned = TRUE;
 			}
 			else if ((ubSolClass == SOLDIER_CLASS_ELITE || ubSolClass == SOLDIER_CLASS_ELITE_MILITIA) )

@@ -1254,7 +1254,10 @@ void OCTHCalculator::CalcTraitsStanceAndOneHandModifiers()
 		{
 			// Dual shooting
 			// penalty to shoot from dual weapons
-			iPenalty = (INT32)(gSkillTraitValues.ubCtHPenaltyDualShot * (HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT) ? ((100 - gSkillTraitValues.ubAMPenaltyDoubleReduction) / 100) : 1));
+			// gemini: multiply before dividing by 100 to avoid integer truncation to 0 for Ambidextrous
+			iPenalty = HAS_SKILL_TRAIT(m_pSoldier, AMBIDEXTROUS_NT)
+				? (INT32)(gSkillTraitValues.ubCtHPenaltyDualShot * (100 - gSkillTraitValues.ubAMPenaltyDoubleReduction) / 100)
+				: (INT32)gSkillTraitValues.ubCtHPenaltyDualShot;
 		}
 		else
 		{

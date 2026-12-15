@@ -1079,7 +1079,8 @@ INT32 AdjustBreathPts(SOLDIERTYPE * pSoldier, INT32 iBPCost)
 		sBreathFactor += 100;
 	}
 	// SANDRO - Less breath consumption for Primitive chars
-	if (gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PRIMITIVE)
+	// gemini: guard against NO_PROFILE before indexing gMercProfiles
+	if (pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_PRIMITIVE)
 	{
 		sBreathFactor -= 15; // -15% breath consumption
 	}

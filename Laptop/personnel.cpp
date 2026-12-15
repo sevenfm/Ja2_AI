@@ -1873,7 +1873,8 @@ void DisplayCharStats(INT32 iId, INT32 iSlot)
 						// Assign the text
 						CHAR16	apStr[5000];
 						swprintf( apStr, L"" );
-						AssignPersonnelSkillTraitHelpText( 0, FALSE, (gMercProfiles[iId].ubBodyType == REGMALE), apStr );
+						// gemini: index gMercProfiles by profile ID rather than soldier slot iId
+						AssignPersonnelSkillTraitHelpText( 0, FALSE, (gMercProfiles[Menptr[iId].ubProfile].ubBodyType == REGMALE), apStr );
 
 						// Set region help text
 						SetRegionFastHelpText( &(gSkillTraitHelpTextRegion[0]), apStr );
@@ -7464,7 +7465,8 @@ void AssignPersonnelSkillTraitHelpText( UINT8 ubTraitNumber, BOOLEAN fExpertLeve
 				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[20], ( gSkillTraitValues.ubMAReducedAPsToSteal * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
 				wcscat( apStr, atStr );
 			}
-			if( gSkillTraitValues.ubMAAPsChangeStanceReduction != 0 && ( gSkillTraitValues.ubMAAPsChangeStanceReduction == gSkillTraitValues.ubMAApsTurnAroundReduction == gSkillTraitValues.ubMAAPsClimbOrJumpReduction ))
+			// gemini: fix chained == == comparison
+			if( gSkillTraitValues.ubMAAPsChangeStanceReduction != 0 && ( gSkillTraitValues.ubMAAPsChangeStanceReduction == gSkillTraitValues.ubMAApsTurnAroundReduction && gSkillTraitValues.ubMAAPsChangeStanceReduction == gSkillTraitValues.ubMAAPsClimbOrJumpReduction ))
 			{
 				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[21], ( gSkillTraitValues.ubMAAPsChangeStanceReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
 				wcscat( apStr, atStr );
