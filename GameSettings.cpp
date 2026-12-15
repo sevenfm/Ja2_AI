@@ -4026,58 +4026,6 @@ BOOLEAN GetCDromDriveLetter( STR8	pString )
 }
 
 
-/*
-
-
-	//Determine the type of drive the CDrom is on
-	uiDriveType = GetDriveType( zCdLocation );
-	switch( uiDriveType )
-	{
-		// The root directory does not exist. 
-		case DRIVE_NO_ROOT_DIR:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The root directory does not exist." ) );
-			break;
-
-
-		// The disk can be removed from the drive. 
-		case DRIVE_REMOVABLE:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The disk can be removed from the drive." ) );
-			break;
-
-
-		// The disk cannot be removed from the drive. 
-		case DRIVE_FIXED:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The disk cannot be removed from the drive." ) );
-			break;
-
-
-		// The drive is a remote (network) drive. 
-		case DRIVE_REMOTE: 
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive is a remote (network) drive." ) );
-			break;
-
-
-		// The drive is a CD-ROM drive. 
-		case DRIVE_CDROM:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive is a CD-ROM drive." ) );
-			break;
-
-
-		// The drive is a RAM disk. 
-		case DRIVE_RAMDISK:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive is a RAM disk." ) );
-			break;
-
-	
-		// The drive type cannot be determined. 
-		case DRIVE_UNKNOWN:
-		default:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive type cannot be determined." ) );
-			break;
-	}
-
-
-*/
 
 BOOLEAN CheckIfGameCdromIsInCDromDrive()
 {
