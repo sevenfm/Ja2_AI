@@ -130,9 +130,7 @@ BOOLEAN					gfRefreshUpdate = FALSE;
 //TO REMOVE ALL DEBUG FUNCTIONALITY:	simply comment out MOUSESYSTEM_DEBUGGING definition
 #ifdef JA2
 	#ifdef _DEBUG
-	#ifndef BOUNDS_CHECKER
 	#define MOUSESYSTEM_DEBUGGING
-	#endif
 	#endif
 #endif
 

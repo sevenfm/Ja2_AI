@@ -34,10 +34,6 @@
 #include "english.h"
 #include "Squads.h"
 
-#ifdef NETWORKED
-#include "Networking.h"
-#include "NetworkEvent.h"
-#endif
 #include "items.h"
 #include "Soundman.h"
 #include "utilities.h"

@@ -23,15 +23,6 @@
 // *****************************
 // -----------------------------
 
-// -----------------------------
-// *****************************
-// WANNE: With this define we can build JA2 DEMO version that runs with 1.13
-// The 2 UB defines (JA2UB  and JA2UBMAPS) should be disabled, because we only want to build the demo version from the JA2 code!
-
-//#define JA113DEMO
-// *****************************
-// -----------------------------
-
 // Map Editor version - you should use the MapEditor configuration instead of messing with these defines (ChrisL)
 //#define JA2BETAVERSION
 //#define JA2EDITOR
@@ -65,8 +56,6 @@
 //		#define SGP_VIDEO_DEBUGGING
 	#endif
 #endif
-
-//#define CRIPPLED_VERSION
 
 // Huge speed and memory hog, but thorough -- will work with release builds.
 // #define EXTREME_MEMORY_DEBUGGING 

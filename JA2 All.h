@@ -72,9 +72,6 @@
 #include "Air raid.h"
 #include "game init.h"
 //DEF: Test Code
-#ifdef NETWORKED
-#include "Networking.h"
-#endif
 #include "physics.h"
 #include "dialogue control.h"
 #include "soldier macros.h"

@@ -23,7 +23,6 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Bitmap.h" />
     <ClInclude Include="Button Sound Control.h" />
     <ClInclude Include="Button System.h" />
     <ClInclude Include="Compression.h" />
@@ -56,7 +55,6 @@
     <ClInclude Include="MemMan.h" />
     <ClInclude Include="mousesystem.h" />
     <ClInclude Include="mousesystem_macros.h" />
-    <ClInclude Include="Mss-old.h" />
     <ClInclude Include="Mss.h" />
     <ClInclude Include="Mutex Manager.h" />
     <ClInclude Include="pcx.h" />
@@ -77,10 +75,8 @@
     <ClInclude Include="timer.h" />
     <ClInclude Include="TopicIDs.h" />
     <ClInclude Include="TopicOps.h" />
-    <ClInclude Include="trle.h" />
     <ClInclude Include="Types.h" />
     <ClInclude Include="video.h" />
-    <ClInclude Include="video_private.h" />
     <ClInclude Include="vobject.h" />
     <ClInclude Include="vobject_blitters.h" />
     <ClInclude Include="vobject_private.h" />
@@ -88,7 +84,6 @@
     <ClInclude Include="vsurface_private.h" />
     <ClInclude Include="WCheck.h" />
     <ClInclude Include="WinFont.h" />
-    <ClInclude Include="WizShare.h" />
     <ClInclude Include="ZCONF.H" />
     <ClInclude Include="ZLIB.H" />
   </ItemGroup>

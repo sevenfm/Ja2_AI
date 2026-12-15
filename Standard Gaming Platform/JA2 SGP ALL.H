@@ -51,14 +51,12 @@
 #include <ddeml.h>
 #include "TopicIDs.h"
 #include "TopicOps.h"
-#include "WizShare.h"
 #include "screenids.h"
 #include "Sys Globals.h"
 #include "jascreens.h"
 #include "gameloop.h"
 #include "DirectX Common.h"
 #include "DirectDraw Calls.h"
-#include "video_private.h"
 #include <direct.h>
 #include "RegInst.h"
 #include "LibraryDataBase.h"

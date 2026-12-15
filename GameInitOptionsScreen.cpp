@@ -3989,29 +3989,6 @@ BOOLEAN		EnterGIOScreen()
 		}
 	}
 
-	#ifdef JA113DEMO
-		DisableButton (giGIOSquadSizeButton[ 0 ]);
-		DisableButton (giGIOSquadSizeButton[ 1 ]);
-		
-		DisableButton (giGIOIMPNumberButton[ 0 ]);
-		DisableButton (giGIOIMPNumberButton[ 1 ]);
-		
-		DisableButton (giGIOBRQualitySettingButton[ 0 ]);
-		DisableButton (giGIOBRQualitySettingButton[ 1 ]);
-		
-		DisableButton (giGIOBRQuantitySettingButton[ 0 ]);
-		DisableButton (giGIOBRQuantitySettingButton[ 1 ]);
-
-		//DisableButton (guiFastBROptionToggles[ 0 ]);
-		//DisableButton (guiFastBROptionToggles[ 1 ]);
-		
-		//DisableButton (guiWeaponCachesOptionToggles[ 0 ]);
-		//DisableButton (guiWeaponCachesOptionToggles[ 1 ]);
-		
-		//DisableButton (guiTerroristsOptionToggles[ 0 ]);
-		//DisableButton (guiTerroristsOptionToggles[ 1 ]);
-	
-	#endif
 	
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// NCTH ON/OFF SETTING

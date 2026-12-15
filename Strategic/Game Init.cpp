@@ -79,11 +79,6 @@
 #include "Luaglobal.h"
 #include "SaveLoadScreen.h"
 
-#ifdef JA113DEMO
-#include "Merc Contract.h"
-#include "Soldier Add.h"
-#include "Map Screen Interface Bottom.h"
-#endif
 
 #include "PostalService.h"
 extern CPostalService gPostalService;
@@ -759,30 +754,8 @@ fFirstTimeInMapScreen = TRUE;
 		gsMercArriveSectorY = gGameExternalOptions.ubDefaultArrivalSectorY;
 
 		{
-			#ifdef JA113DEMO
-			
-			//QuickSetupOfMercProfileItems( 0,4 ); //Vicki
-			//QuickGameMemberHireMerc( 4 );
-			
-			//QuickSetupOfMercProfileItems( 0,7 ); // Ivan
-			//QuickGameMemberHireMerc( 7 );
-			
-			//QuickSetupOfMercProfileItems( 0,10 ); // Shadow
-			//QuickGameMemberHireMerc( 10 );
-			
-			//QuickSetupOfMercProfileItems( 0,33 ); // 
-			//QuickGameMemberHireMerc( 33 );
-			
-			//QuickSetupOfMercProfileItems( 0,42 ); // 
-			//QuickGameMemberHireMerc( 42 );
-			
-			SetLaptopExitScreen( MAP_SCREEN );
-			SetPendingNewScreen( MAP_SCREEN );
-			
-			#else
 			SetLaptopExitScreen( INIT_SCREEN );
 			SetPendingNewScreen(LAPTOP_SCREEN);
-			#endif
 		}
 		
 		gubScreenCount = 1;
@@ -806,9 +779,6 @@ fFirstTimeInMapScreen = TRUE;
 		//Set the fact the game is in progress
 		gTacticalStatus.fHasAGameBeenStarted = TRUE;
 			
-	#ifdef JA113DEMO
-	RequestTriggerExitFromMapscreen( MAP_EXIT_TO_TACTICAL );
-	#endif	
 
 		return( TRUE );
 	}
@@ -1016,9 +986,6 @@ BOOLEAN QuickGameMemberHireMerc( UINT8 ubCurrentSoldier )
 {
 	MERC_HIRE_STRUCT HireMercStruct;
 	
-	#ifdef JA113DEMO
-	INT16		sSoldierID=0;
-	#endif
 
 	memset(&HireMercStruct, 0, sizeof(MERC_HIRE_STRUCT));
 
@@ -1031,11 +998,7 @@ BOOLEAN QuickGameMemberHireMerc( UINT8 ubCurrentSoldier )
 	HireMercStruct.fCopyProfileItemsOver =	TRUE;
 	HireMercStruct.ubInsertionCode				= INSERTION_CODE_CHOPPER;
 
-	#ifdef JA113DEMO
-	HireMercStruct.iTotalContractLength = 61;
-	#else
 	HireMercStruct.iTotalContractLength = 7;
-	#endif
 
 	//specify when the merc should arrive
 	HireMercStruct.uiTimeTillMercArrives = 0;
@@ -1046,12 +1009,6 @@ BOOLEAN QuickGameMemberHireMerc( UINT8 ubCurrentSoldier )
 		return(FALSE);
 	}
 	
-	#ifdef JA113DEMO
-	sSoldierID = GetSoldierIDFromMercID( ubCurrentSoldier );
-	if( sSoldierID == -1 )
-		return( FALSE );
-	Menptr[ sSoldierID ].bTypeOfLastContract = CONTRACT_EXTEND_1_WEEK;
-	#endif
 	
 
 	//add an entry in the finacial page for the hiring of the merc

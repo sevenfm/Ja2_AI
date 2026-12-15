@@ -51,10 +51,6 @@
 #include "fov.h"
 #include "Soldier macros.h"
 #include "soldier tile.h"
-#ifdef  NETWORKED
-#include "Networking.h"
-#include "NetworkEvent.h"
-#endif
 #include "structure wrap.h"
 #include "tile animation.h"
 #include "Strategic Merc Handler.h"
@@ -222,10 +218,6 @@ extern BOOLEAN gfSurrendered;
 
 CHAR8 gDebugStr[128];
 
-#ifdef NETWORKED
-extern  BYTE                    gfAmIHost;
-extern BOOLEAN                  gfAmINetworked;
-#endif
 
 #define NEW_FADE_DELAY                  60
 
@@ -630,10 +622,6 @@ BOOLEAN InitTacticalEngine( )
     if ( !InitOverhead( ) )             // Init Overhead
         return( FALSE );
 
-#ifdef NETWORKED
-    if ( !gfAmINetworked )
-        gfAmIHost = TRUE;
-#endif
     return( TRUE );
 }
 
@@ -1405,10 +1393,6 @@ static BOOLEAN HandleSoldierArrivedAtFinalDestination( SOLDIERTYPE *pSoldier, BO
     dXPos = pSoldier->pathing.sDestXPos;
     dYPos = pSoldier->pathing.sDestYPos;
     pSoldier->EVENT_SetSoldierPosition( dXPos, dYPos );
-#ifdef NETWORKED
-    // DEF: Test Code
-    StopSoldierMovementTime(pSoldier);
-#endif
     // CHECK IF WE HAVE A PENDING ANIMATION
     if ( pSoldier->usPendingAnimation != NO_PENDING_ANIMATION )
     {
@@ -1656,17 +1640,8 @@ static BOOLEAN UpdateSoldierOverheadAnimAndMovement( SOLDIERTYPE *pSoldier )
     FLOAT dAngle;
     BOOLEAN fKeepMoving;
 
-#ifndef BOUNDS_CHECKER
     if ( TIMECOUNTERDONE( pSoldier->timeCounters.UpdateCounter, pSoldier->sAniDelay ) && pSoldier->sAniDelay != 10000 )
-#endif
     {
-#ifdef NETWORKED
-        // DEF:
-        // Check for TIMING delay here only if in Realtime
-        if( gTacticalStatus.uiFlags & REALTIME)
-            if ( pSoldier->flags.fIsSoldierMoving )
-                CheckForSlowSoldier( pSoldier );
-#endif
 
         // Check if we need to look for items
         if ( pSoldier->flags.uiStatusFlags & SOLDIER_LOOKFOR_ITEMS )

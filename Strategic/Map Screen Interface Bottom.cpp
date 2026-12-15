@@ -375,9 +375,6 @@ void RenderMapScreenInterfaceBottom( BOOLEAN fForceMapscreenFullRender )
 
 	fMapBottomDirtied = FALSE;
 	
-	#ifdef JA113DEMO
-	DisableButton (guiMapBottomExitButtons[MAP_EXIT_TO_LAPTOP]);
-	#endif
 	
 	return;
 }

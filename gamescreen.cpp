@@ -47,9 +47,6 @@
 	#include "game init.h"
 
 	//DEF: Test Code
-	#ifdef NETWORKED
-	#include "Networking.h"
-	#endif
 	#include "interface control.h"
 	#include "game clock.h"
 	#include "physics.h"
@@ -785,10 +782,6 @@ UINT32	MainGameScreenHandle(void)
 		//RenderTacticalInterface( );
 	}
 
-	#ifdef NETWORKED
-	// DEF:	Test Code
-	PrintNetworkInfo();
-	#endif
 
 	// Render Interface
 	RenderTopmostTacticalInterface( );

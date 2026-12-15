@@ -503,9 +503,6 @@ void HandleAddingTheEndGameEmails()
 	// Determine the EMAIL to be sent out to the player
 	//
 
-	#ifdef JA113DEMO
-	//no demo
-	#else
 	// email # 12a - Miguel dead, Manuel never recruited
 	if( !fMiguelAlive && !fManuelHired )
 	{
@@ -546,7 +543,6 @@ void HandleAddingTheEndGameEmails()
 	{
 		Assert( 0 );
 	}
-	#endif
 }
 
 

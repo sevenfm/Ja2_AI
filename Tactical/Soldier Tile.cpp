@@ -34,10 +34,6 @@
 	#include "faces.h"
 	#include "Soldier Profile.h"
 
-	#ifdef NETWORKED
-	#include "Networking.h"
-	#include "NetworkEvent.h"
-	#endif
 
 	#include "items.h"
 	#include "GameSettings.h"

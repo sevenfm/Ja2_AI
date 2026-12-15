@@ -742,12 +742,6 @@ BOOLEAN EnoughPoints(SOLDIERTYPE *pSoldier, INT16 sAPCost, INT32 iBPCost, BOOLEA
 		sAPCost = 0;
 	}
 
-#ifdef NETWORKED
-	if( !IsTheSolderUnderMyControl( pSoldier->ubID)	)
-	{
-		return TRUE;
-	}
-#endif
 
 	// Get New points
 	sNewAP = pSoldier->bActionPoints - sAPCost;
