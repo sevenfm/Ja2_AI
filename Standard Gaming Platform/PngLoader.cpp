@@ -179,62 +179,6 @@ bool IndexedSTIImage::addImage(UINT8 *data, UINT32 data_size, UINT32 image_width
 
 	return true;
 
-#if 0
-	unsigned int uiBufferPos = 0;
-	
-	bool bZeroRun = false;
-	UINT8 uiRunLength = 0;
-	UINT8 *uiRunStartPosition = data;
-	if(*data == 0)
-	{
-		bZeroRun = true;
-	}
-	bool done = false;
-	UINT32 scanline = 0;
-	while(!done)
-	{
-		if(bZeroRun)
-		{
-			while((*data == 0) && (uiRunLength < 128) && (uiBufferPos < data_size) && (scanline < image_width))
-			{
-				data++;
-				uiRunLength++;
-				uiBufferPos++;
-				scanline++;
-			}
-			uiRunStartPosition = compressed;
-			*compressed++ = uiRunLength | iCOMPRESS_TRANSPARENT;
-			compressed_size += 1;
-		}
-		else
-		{
-			uiRunStartPosition = compressed++;
-			while((*data != 0) && (uiRunLength < 128) && (uiBufferPos < data_size) && (scanline < image_width))
-			{
-				*compressed++ = *data++;
-				uiRunLength++;
-				uiBufferPos++;
-				scanline++;
-			}
-			*uiRunStartPosition = uiRunLength;
-			compressed_size += uiRunLength+1;
-		}
-		// prepare next run
-		uiRunLength = 0;
-		bZeroRun = (*data != 0) ? false : true;
-		if(scanline == image_width)
-		{
-			scanline = 0;
-			// "close" scanline with a zero
-			*compressed++ = 0;
-			compressed_size += 1;
-		}
-		if(uiBufferPos >= data_size)
-		{
-			done = true;
-		}
-	}
-#endif
 }
 
 
@@ -1021,65 +965,6 @@ void LoadPalettedPNGImage(HIMAGE hImage, png::png_bytepp rows, png::png_infop in
 	SGP_THROW_IFFALSE( etrle_size > 0, L"ETRLE compression of PNG image failed" );
 	subim.sOffsetX = subimage.sOffsetX;
 	subim.sOffsetY = subimage.sOffsetY;
-#if 0
-	unsigned int uiBufferPos = 0;
-	
-	bool bZeroRun = false;
-	UINT8 uiRunLength = 0;
-	UINT8 *uiRunStartPosition = data;
-	if(*data == 0)
-	{
-		bZeroRun = true;
-	}
-	bool done = false;
-	UINT32 scanline = 0;
-	while(!done)
-	{
-		if(bZeroRun)
-		{
-			while((*data == 0) && (uiRunLength < 128) && (uiBufferPos < SIZE) && (scanline < info->width))
-			{
-				data++;
-				uiRunLength++;
-				uiBufferPos++;
-				scanline++;
-			}
-			uiRunStartPosition = compressed;
-			*compressed++ = uiRunLength | COMPRESS_TRANSPARENT;
-			compressed_size += 1;
-			*compressed++ = 0;
-			compressed_size += 1;
-		}
-		else
-		{
-			uiRunStartPosition = compressed++;
-			while((*data != 0) && (uiRunLength < 128) && (uiBufferPos < SIZE) && (scanline < info->width))
-			{
-				*compressed++ = *data++;
-				uiRunLength++;
-				uiBufferPos++;
-				scanline++;
-			}
-			*uiRunStartPosition = uiRunLength | COMPRESS_NON_TRANSPARENT;
-			compressed_size += uiRunLength+1;
-		}
-		// prepare next run
-		uiRunLength = 0;
-		bZeroRun = (*data != 0) ? false : true;
-		if(scanline == info->width)
-		{
-			scanline = 0;
-			// "close" scanline with a zero
-			*compressed++ = 0;
-			compressed_size += 1;
-		}
-		if(uiBufferPos >= SIZE)
-		{
-			done = true;
-		}
-	}
-	UINT32 etrle_size = compressed_size;
-#endif
 	//subimage.uiDataLength = compressed_size;
 	subimage.uiDataLength = etrle_size;
 	subimage.uiDataOffset = 0;
