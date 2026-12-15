@@ -491,7 +491,7 @@ void DrawMoraleUIBarEx( SOLDIERTYPE *pSoldier, INT16 sXPos, INT16 sYPos, INT16 s
 
 	if (pSoldier->aiData.bMorale > MIN_INSPIRE_MORALE &&
 		(pSoldier->HasStunningLooks() ||	// Fox can inspire
-		gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SQUADLEADER_NT) ||	// squadleader can rally
+		HAS_SKILL_TRAIT(pSoldier, SQUADLEADER_NT) ||	// squadleader can rally
 		gfUIFullTargetFound && gusUIFullTargetID != NOBODY && MercPtrs[gusUIFullTargetID] &&	// buddies can boost morale
 		SoldierRelation(pSoldier, MercPtrs[gusUIFullTargetID]) >= BUDDY_OPINION && SoldierRelation(MercPtrs[gusUIFullTargetID], pSoldier) >= BUDDY_OPINION))
 	{

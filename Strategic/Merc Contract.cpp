@@ -41,7 +41,6 @@
 #endif
 
 #include "GameSettings.h"
-#include "connect.h"
 
 #ifdef JA2UB
 #include "ub_config.h"
@@ -751,8 +750,8 @@ void HandleBuddiesReactionToFiringMerc(SOLDIERTYPE *pFiredSoldier, INT8 bMoraleE
 	SOLDIERTYPE *					pSoldier;
 
 
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 	// loop through all mercs to find buddies
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; bMercID++,pSoldier++)
 	{
@@ -916,14 +915,7 @@ BOOLEAN BeginStrategicRemoveMerc( SOLDIERTYPE *pSoldier, BOOLEAN fAddRehireButto
 	}
 	else
 	{
-		if (!is_networked)
-			NotifyPlayerOfMercDepartureAndPromptEquipmentPlacement( pSoldier, fAddRehireButton );
-		else
-		{
-			// WANNE - MP: Skip all the dialog boxes that appear. Just dismiss the merc
-			StrategicRemoveMerc( pSoldier );
-			pLeaveSoldier = NULL;
-		}
+		NotifyPlayerOfMercDepartureAndPromptEquipmentPlacement( pSoldier, fAddRehireButton );
 	}
 
 	return( TRUE );
@@ -1080,9 +1072,6 @@ BOOLEAN StrategicRemoveMerc( SOLDIERTYPE *pSoldier )
 	UnLockPauseState();
 	UnPauseGame();
 
-
-	if (is_client)
-		send_dismiss(pSoldier->ubID);
 
 	return( TRUE );
 }
@@ -1375,42 +1364,6 @@ BOOLEAN HandleFiredDeadMerc( SOLDIERTYPE *pSoldier )
 {
 	AddCharacterToDeadList( pSoldier );
 
-#if 0
-	//if the dead merc is in the current sector
-	if( pSoldier->sSectorX == gWorldSectorX &&
-			pSoldier->sSectorY == gWorldSectorY &&
-			pSoldier->bSectorZ == gbWorldSectorZ )
-	{
-		TurnSoldierIntoCorpse( pSoldier, FALSE, FALSE );
-	}
-	else
-	{
-		ROTTING_CORPSE_DEFINITION		Corpse;
-
-		// Setup some values!
-		Corpse.ubBodyType							= pSoldier->ubBodyType;
-		Corpse.sGridNo								= pSoldier->sInsertionGridNo;
-		Corpse.dXPos									= pSoldier->dXPos;
-		Corpse.dYPos									= pSoldier->dYPos;
-		Corpse.sHeightAdjustment			= pSoldier->sHeightAdjustment;
-
-		SET_PALETTEREP_ID ( Corpse.HeadPal,		pSoldier->HeadPal );
-		SET_PALETTEREP_ID ( Corpse.VestPal,		pSoldier->VestPal );
-		SET_PALETTEREP_ID ( Corpse.SkinPal,		pSoldier->SkinPal );
-		SET_PALETTEREP_ID ( Corpse.PantsPal,	pSoldier->PantsPal );
-
-		Corpse.bDirection	= pSoldier->ubDirection;
-
-		// Set time of death
-		Corpse.uiTimeOfDeath = GetWorldTotalMin( );
-
-		// Set type
-		Corpse.ubType	= (UINT8)gubAnimSurfaceCorpseID[ pSoldier->ubBodyType][ pSoldier->usAnimState ];
-
-		//Add the rotting corpse info to the sectors unloaded rotting corpse file
-		AddRottingCorpseToUnloadedSectorsRottingCorpseFile( pSoldier->sSectorX, pSoldier->sSectorY, pSoldier->bSectorZ, &Corpse);
-	}
-#endif
 
 	return( TRUE );
 }
@@ -1598,7 +1551,6 @@ void ExtendMercInsuranceContractCallBack( UINT8 bExitValue )
 
 void HandleUniqueEventWhenPlayerLeavesTeam( SOLDIERTYPE *pSoldier )
 {
-	if (!is_networked)
 	{
 		switch( pSoldier->ubProfile )
 		{
@@ -1621,16 +1573,7 @@ UINT32 GetHourWhenContractDone( SOLDIERTYPE *pSoldier )
 	UINT32	uiArriveHour;
 
 	// Get the arrival hour - that will give us when they arrived....
-	if (!is_networked)
-	{
-		uiArriveHour = ( ( pSoldier->uiTimeSoldierWillArrive ) - ( ( ( pSoldier->uiTimeSoldierWillArrive ) / 1440 ) * 1440 ) ) / 60;
-	}
-	else
-	{
-		// WANNE - MP: For multiplayer game, the merc arrive hour is always the game starting time which is now in multiplayer = GameStartingTime + FirstArrivalDelay
-		// Default value: 07:00
-		uiArriveHour = (gGameExternalOptions.iGameStartingTime + gGameExternalOptions.iFirstArrivalDelay - NUM_SEC_IN_DAY) / 3600;
-	}
+	uiArriveHour = ( ( pSoldier->uiTimeSoldierWillArrive ) - ( ( ( pSoldier->uiTimeSoldierWillArrive ) / 1440 ) * 1440 ) ) / 60;
 
 	return( uiArriveHour );
 }

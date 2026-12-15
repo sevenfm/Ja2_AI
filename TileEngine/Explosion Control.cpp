@@ -72,10 +72,14 @@
 #include "SkillMenu.h"
 #include "english.h"
 #include "Render Dirty.h"
+#include "GameSettings.h"
+#include "worlddef.h"
+#include "Militia Control.h"
+#include "structure.h"
+#include "Strategic Town Loyalty.h"
 #endif
 
 #include "Soldier Macros.h"
-#include "connect.h"
 #include "debug control.h"
 
 #include "LuaInitNPCs.h"
@@ -114,11 +118,7 @@ void FireFragments( UINT8 ubOwner, INT16 sX, INT16 sY, INT16 sZ, UINT16 usItem, 
 // Flugente: shoot a gun without anyone operating it (used for makeshift traps wih guns)
 void FireFragmentsTrapGun( SOLDIERTYPE* pThrower, INT32 gridno, INT16 sZ, OBJECTTYPE* pObj, UINT8 ubDirection = NORTH );
 
-extern INT8	gbSAMGraphicList[ MAX_NUMBER_OF_SAMS ];
-extern	void AddToShouldBecomeHostileOrSayQuoteList( UINT8 ubID );
-extern void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation );
 void FatigueCharacter( SOLDIERTYPE *pSoldier );
-extern UINT8	gubRadioCursorMode;
 
 #ifdef JA2UB
 void HandleSeeingFortifiedDoor( UINT32 sGridNo );//Ja25 UB
@@ -222,16 +222,11 @@ UINT8			gubPersonToSetOffExplosions = NOBODY;
 
 INT32			gsTempActionGridNo = NOWHERE;
 
-extern UINT8 gubInterruptProvoker;
-
 #define	NUM_EXPLOSION_SLOTS	 100
 
 // GLOBAL FOR SMOKE LISTING
 EXPLOSIONTYPE	gExplosionData[ NUM_EXPLOSION_SLOTS ];
 UINT32		guiNumExplosions = 0;
-
-// Flugente: for roof destruction
-extern UINT8 gubMaterialArmour[];
 
 // defines how much of a roofs tiles armour partially counts for neighbouring tiles - this is used in calculating the 'structural integrity' of a roof
 #define WALLSTRENGTH_NEIGHBOURING_PER_TILE	0.75f
@@ -283,19 +278,9 @@ void RecountExplosions( void )
 }
 
 
-extern void HandleLoyaltyForDemolitionOfBuilding( SOLDIERTYPE *pSoldier, INT16 sPointsDmg );
-
 // GENERATE EXPLOSION
 void InternalIgniteExplosion( UINT8 ubOwner, INT16 sX, INT16 sY, INT16 sZ, INT32 sGridNo, UINT16 usItem, BOOLEAN fLocate, INT8 bLevel, UINT8 ubDirection, OBJECTTYPE * pObj )
 {
-#ifdef JA2BETAVERSION
-	if (is_networked) {
-	CHAR tmpMPDbgString[512];
-	sprintf(tmpMPDbgString,"InternalIgniteExplosion ( ubOwner : %i , sX : %i , sY : %i , sZ : %i , sGridNo : %i , usItem : %i , fLocate : %i , bLevel : %i , ubDirection : %i )\n",ubOwner, sX , sY , sZ , sGridNo , usItem , (int)fLocate , bLevel, ubDirection );
-	MPDebugMsg(tmpMPDbgString);
-	}
-#endif
-
 	EXPLOSION_PARAMS ExpParams ;
 
 	// Callahan start
@@ -706,14 +691,6 @@ void HandleFencePartnerCheck( INT32 sStructGridNo )
 
 BOOLEAN ExplosiveDamageStructureAtGridNo( STRUCTURE * pCurrent, STRUCTURE **ppNextCurrent,  INT32 sGridNo, INT16 sWoundAmt, UINT32 uiDist, BOOLEAN *pfRecompileMovementCosts, BOOLEAN fOnlyWalls, BOOLEAN fSubSequentMultiTilesTransitionDamage, UINT8 ubOwner, INT8 bLevel, BOOLEAN fFire )
 {
-#ifdef JA2BETAVERSION
-	if (is_networked) {
-		CHAR tmpMPDbgString[512];
-		sprintf(tmpMPDbgString,"ExplosiveDamageStructureAtGridNo ( sGridNo : %i , sWoundAmt : %i , uiDist : %i , fRecompMoveCosts : %i , fOnlyWalls : %i , SubsMulTilTransDmg :  %i , ubOwner : %i , bLevel : %i )\n", sGridNo, sWoundAmt , uiDist, (int)*pfRecompileMovementCosts , (int)fOnlyWalls , (int)fSubSequentMultiTilesTransitionDamage , ubOwner , bLevel );
-		MPDebugMsg(tmpMPDbgString);
-	}
-#endif
-
 	INT16 sX, sY;
 	STRUCTURE	*pBase, *pWallStruct, *pAttached, *pAttachedBase;
 	LEVELNODE *pNode = NULL, *pNewNode = NULL, *pAttachedNode;
@@ -1421,14 +1398,6 @@ STRUCTURE *gStruct;
 
 void ExplosiveDamageGridNo( INT32 sGridNo, INT16 sWoundAmt, UINT32 uiDist, BOOLEAN *pfRecompileMovementCosts, BOOLEAN fOnlyWalls, INT8 bMultiStructSpecialFlag, BOOLEAN fSubSequentMultiTilesTransitionDamage, UINT8 ubOwner, INT8 bLevel, BOOLEAN fFire, UINT8 ubGeneration)
 {
-#ifdef JA2BETAVERSION
-	if (is_networked) {
-		CHAR tmpMPDbgString[512];
-		sprintf(tmpMPDbgString,"ExplosiveDamageGridNo ( sGridNo : %i , sWoundAmt : %i , uiDist : %i , fRecompileMoveCosts : %i , fOnlyWalls : %i , MultiStructSpecialFlag : %i ,fSubsequentMultiTilesTransDmg : %i , ubOwner : %i , bLevel : %i )\n", sGridNo, sWoundAmt ,uiDist, (int)*pfRecompileMovementCosts , (int)fOnlyWalls , bMultiStructSpecialFlag , (int)fSubSequentMultiTilesTransitionDamage , ubOwner , bLevel );
-		MPDebugMsg(tmpMPDbgString);
-	}
-#endif
-
 	STRUCTURE			*pCurrent, *pNextCurrent, *pStructure;
 	STRUCTURE 			*pBaseStructure;
 	INT16				sDesiredLevel;
@@ -1718,32 +1687,6 @@ BOOLEAN DamageSoldierFromBlast( UINT8 ubPerson, UINT8 ubOwner, INT32 sBombGridNo
 	if (ubPerson >= TOTAL_SOLDIERS)
 		return( FALSE );
 
-	// OJW - 20091028
-	if (is_networked && is_client)
-	{
-		SOLDIERTYPE* pSoldier = MercPtrs[ubPerson];
-		if (pSoldier != NULL)
-		{
-			// only the owner of a merc may send damage (as this takes into account equipped armor)
-			if (IsOurSoldier(pSoldier) || (pSoldier->bTeam == 1 && is_server) && !fFromRemoteClient)
-			{
-				// let this function proceed, we will send damage towards the end
-			}
-			else if (!fFromRemoteClient)
-			{
-				// skip executing locally because we want the random number generator to be aligned
-				// with the client that spawns set off the explosion/grenade/whatever
-				return FALSE;
-			}
-		}
-#ifdef JA2BETAVERSION
-	CHAR tmpMPDbgString[512];
-	sprintf(tmpMPDbgString,"DamageSoldierFromBlast ( ubPerson : %i , ubOwner : %i , sBombGridNo : %i , sWoundAmt : %i , sBreathAmt : %i , uiDist : %i , usItem : %i , sSubs : %i , fFromRemoteClient : %i )\n",ubPerson, ubOwner , sBombGridNo , sWoundAmt , sBreathAmt , uiDist , usItem , sSubsequent , fFromRemoteClient );
-	MPDebugMsg(tmpMPDbgString);
-#endif
-	}
-
-
 	SOLDIERTYPE *pSoldier;
 	INT16 sNewWoundAmt = 0;
 	UINT8 ubDirection;
@@ -1795,7 +1738,7 @@ BOOLEAN DamageSoldierFromBlast( UINT8 ubPerson, UINT8 ubOwner, INT32 sBombGridNo
 	// SANDRO - STOMP traits
 	else
 	{
-		if ( ubOwner < TOTAL_SOLDIERS && (MercPtrs[ ubOwner ] != NULL) && gGameOptions.fNewTraitSystem)
+		if ( ubOwner < TOTAL_SOLDIERS && (MercPtrs[ ubOwner ] != NULL) )
 		{
 			// Demolitions damage bonus with bombs and mines
 			if ( HAS_SKILL_TRAIT( MercPtrs[ ubOwner ], DEMOLITIONS_NT ) &&
@@ -1825,7 +1768,7 @@ BOOLEAN DamageSoldierFromBlast( UINT8 ubPerson, UINT8 ubOwner, INT32 sBombGridNo
 			}
 		}
 		// adjust damage resistance of TANKS
-		if ( TANK( pSoldier ) && gGameOptions.fNewTraitSystem )
+		if ( TANK( pSoldier ) )
 		{
 			sNewWoundAmt = (INT16)(sNewWoundAmt * (100 - gSkillTraitValues.bTanksDamageResistanceModifier) / 100);
 			// another half of this for ordinary grenades
@@ -1834,7 +1777,7 @@ BOOLEAN DamageSoldierFromBlast( UINT8 ubPerson, UINT8 ubOwner, INT32 sBombGridNo
 		}
 		
 		// Bodybuilding damage resistance
-		if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, BODYBUILDING_NT ) )
+		if ( HAS_SKILL_TRAIT( pSoldier, BODYBUILDING_NT ) )
 			sNewWoundAmt = max( 1, (INT16)(sNewWoundAmt * (100 - gSkillTraitValues.ubBBDamageResistance) / 100)); 
 				
 		// Flugente: moved the damage calculation into a separate function
@@ -1842,7 +1785,7 @@ BOOLEAN DamageSoldierFromBlast( UINT8 ubPerson, UINT8 ubOwner, INT32 sBombGridNo
 			sNewWoundAmt -= ((sNewWoundAmt * pSoldier->GetDamageResistance(FALSE, FALSE)) /100);
 
 		// we can loose stats due to being hit by the blast
-		else if ( gGameOptions.fNewTraitSystem && Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_NORMAL && 
+		else if ( Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_NORMAL && 
 			!AM_A_ROBOT( pSoldier ) && !(pSoldier->flags.uiStatusFlags & SOLDIER_MONSTER) && !TANK(pSoldier) &&
 			sNewWoundAmt > 2 && sNewWoundAmt < pSoldier->stats.bLife )
 		{
@@ -2051,21 +1994,12 @@ BOOLEAN DamageSoldierFromBlast( UINT8 ubPerson, UINT8 ubOwner, INT32 sBombGridNo
 	}
 
 
-	if (is_networked && is_client)
-	{
-		if (IsOurSoldier(pSoldier) || (pSoldier->bTeam == 1 && is_server) && !fFromRemoteClient)
-		{
-			// if it gets here then we can let the other clients know our merc took damage
-			send_explosivedamage( ubPerson , ubOwner , sBombGridNo , sNewWoundAmt , sBreathAmt , uiDist , usItem , sSubsequent );
-		}
-	}
-	
 	// OJW - 20091028 - If from a remote client, use unadjusted damage amount
 	pSoldier->EVENT_SoldierGotHit( usItem, (fFromRemoteClient ? sWoundAmt : sNewWoundAmt) , sBreathAmt, ubDirection, (INT16)uiDist, ubOwner, ubSpecial, ANIM_CROUCH, sSubsequent, sBombGridNo );
 	
 	pSoldier->ubMiscSoldierFlags |= SOLDIER_MISC_HURT_BY_EXPLOSION;
 
-	if ( ubOwner != NOBODY && MercPtrs[ ubOwner ]->bTeam == gbPlayerNum && pSoldier->bTeam != gbPlayerNum )
+	if ( ubOwner != NOBODY && MercPtrs[ ubOwner ]->bTeam == OUR_TEAM && pSoldier->bTeam != OUR_TEAM )
 	{
 		ProcessImplicationsOfPCAttack( MercPtrs[ ubOwner ], &pSoldier, REASON_EXPLOSION );
 	}
@@ -2077,27 +2011,6 @@ BOOLEAN DishOutGasDamage( SOLDIERTYPE * pSoldier, EXPLOSIVETYPE * pExplosive, IN
 {
 	if (!pSoldier || !pExplosive)
 		return fRecompileMovementCosts;
-					// OJW - 20091028
-	if (is_networked && is_client)
-	{
-		// only the owner of a merc may send damage (as this takes into account equipped gas mask)
-		if (IsOurSoldier(pSoldier) || (pSoldier->bTeam == 1 && is_server) && !fFromRemoteClient)
-		{
-			// allow this function to proceed, we will send it later, when we are sure we take damage this turn and from this function call
-		}
-		else if (!fFromRemoteClient)
-		{
-			// skip executing locally because we want the random number generator to be aligned
-			// with the client that spawns set off the explosion/grenade/whatever
-			return FALSE;
-		}
-#ifdef JA2BETAVERSION
-	CHAR tmpMPDbgString[512];
-	sprintf(tmpMPDbgString,"DishOutGasDamage ( ubSoldierID : %i , ubExplosiveType : %i , sSubsequent : %i , recompileMoveCosts : %i , sWoundAmt : %i , sBreathAmt : %i , ubOwner : %i , fRemote : %i)\n", pSoldier->ubID , pExplosive->ubType , sSubsequent , fRecompileMovementCosts , sWoundAmt , sBreathAmt , ubOwner , fFromRemoteClient );
-	MPDebugMsg(tmpMPDbgString);
-#endif
-	}
-
 	FLOAT	fGasDamageModifier = 1.0;
 	FLOAT	fGasBreathDamageModifier = 1.0;
 	INT8	bPosOfMask = NO_SLOT;
@@ -2210,7 +2123,7 @@ BOOLEAN DishOutGasDamage( SOLDIERTYPE * pSoldier, EXPLOSIVETYPE * pExplosive, IN
 				if ( sBreathAmt > 500 )
 				{
 					if ((!pSoldier->IsGassed() || Chance(10)) &&
-						(pSoldier->bVisible || TeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE)) )
+						(pSoldier->bVisible || TeamMemberNear(OUR_TEAM, pSoldier->sGridNo, TACTICAL_RANGE)) )
 					{
 						if (pSoldier->IsMaleBodyType() || pSoldier->IsCivMaleBodyType())
 							PlayMiscSound("CoughMan", MIDVOLUME, pSoldier->sGridNo);
@@ -2296,17 +2209,6 @@ BOOLEAN DishOutGasDamage( SOLDIERTYPE * pSoldier, EXPLOSIVETYPE * pExplosive, IN
 		// a gas effect, take damage directly...
 		pSoldier->SoldierTakeDamage( ANIM_STAND, sWoundAmt, 0, sBreathAmt, TAKE_DAMAGE_GAS, NOBODY, NOWHERE, 0, TRUE );
 
-		if (is_networked && is_client)
-		{
-			// if it gets here we are supposed to send it.
-			// let all the other clients know that our merc got gassed
-			// and align them with our random number generator
-			if (IsOurSoldier(pSoldier) || (pSoldier->bTeam == 1 && is_server) && !fFromRemoteClient)
-			{
-				send_gasdamage( pSoldier , pExplosive->uiIndex , sSubsequent , fRecompileMovementCosts , sWoundAmt , sBreathAmt , ubOwner );
-			}
-		}
-
 		if ( pSoldier->stats.bLife >= CONSCIOUSNESS )
 		{
 			// sevenfm: r8504
@@ -2314,7 +2216,7 @@ BOOLEAN DishOutGasDamage( SOLDIERTYPE * pSoldier, EXPLOSIVETYPE * pExplosive, IN
 			pSoldier->DoMercBattleSound( (INT8)( BATTLE_SOUND_HIT1 ) );
 		}
 
-		if ( ubOwner != NOBODY && MercPtrs[ ubOwner ]->bTeam == gbPlayerNum && pSoldier->bTeam != gbPlayerNum )
+		if ( ubOwner != NOBODY && MercPtrs[ ubOwner ]->bTeam == OUR_TEAM && pSoldier->bTeam != OUR_TEAM )
 		{
 			ProcessImplicationsOfPCAttack( MercPtrs[ ubOwner ], &pSoldier, REASON_EXPLOSION );
 		}
@@ -2324,14 +2226,6 @@ BOOLEAN DishOutGasDamage( SOLDIERTYPE * pSoldier, EXPLOSIVETYPE * pExplosive, IN
 
 BOOLEAN ExpAffect( INT32 sBombGridNo, INT32 sGridNo, UINT32 uiDist, UINT16 usItem, UINT8 ubOwner, INT16 sSubsequent, BOOLEAN *pfMercHit, INT8 bLevel, INT32 iSmokeEffectID )
 {
-#ifdef JA2BETAVERSION
-	if (is_networked) {
-		CHAR tmpMPDbgString[512];
-		sprintf(tmpMPDbgString,"ExpAffect ( sBombGridNo : %i , sGridNo : %i , uiDist : %i , usItem : %i , ubOwner : %i , sSubsequent : %i , fMercHit : %i , bLevel : %i , iSmokeEffectID : %i )\n",sBombGridNo, sGridNo , uiDist , usItem , ubOwner , sSubsequent , (int)*pfMercHit , bLevel , iSmokeEffectID );
-		MPDebugMsg(tmpMPDbgString);
-	}
-#endif
-
 	INT16	sWoundAmt = 0,sBreathAmt = 0, sStructDmgAmt;
 	UINT8	ubPerson;
 	SOLDIERTYPE *pSoldier;
@@ -2961,45 +2855,6 @@ void GetRayStopInfo( UINT32 uiNewSpot, UINT8 ubDir, INT8 bLevel, BOOLEAN fSmokeE
 
 void SpreadEffect(INT32 sGridNo, UINT8 ubRadius, UINT16 usItem, UINT8 ubOwner, BOOLEAN fSubsequent, INT8 bLevel, INT32 iSmokeEffectID, BOOL fFromRemoteClient, BOOL fNewSmokeEffect)
 {
-	if (is_networked && is_client)
-	{
-		SOLDIERTYPE* pAttacker = MercPtrs[ubOwner];
-		if (pAttacker != NULL)
-		{
-			if (IsOurSoldier(pAttacker) || (pAttacker->bTeam == 1 && is_server))
-			{
-				// dont send SpreadEffect if it was just called from NewSmokeEffect - as now we sync that seperately
-				if (!fNewSmokeEffect)
-				{
-					// let all the other clients know we are spawning this effect
-					// and align them with our random number generator
-					send_spreadeffect(sGridNo, ubRadius, usItem, ubOwner, fSubsequent, bLevel, iSmokeEffectID);
-				}
-			}
-			else if (!fFromRemoteClient)
-			{
-				// skip executing locally because we want the random number generator to be aligned
-				// with the client that spawns set off the explosion/grenade/whatever
-				return;
-			}
-
-			// Flugente: campaign stats
-			if (Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_MUSTGAS)
-			{
-				if (IsOurSoldier(pAttacker))
-					gCurrentIncident.usIncidentFlags |= INCIDENT_MUSTARDGAS_PLAYERSIDE;
-				else
-					gCurrentIncident.usIncidentFlags |= INCIDENT_MUSTARDGAS_ENEMY;
-			}
-		}
-#ifdef JA2BETAVERSION
-		CHAR tmpMPDbgString[512];
-		sprintf(tmpMPDbgString,"SpreadEffect ( sGridNo : %i , ubRadius : %i , usItem : %i , ubOwner : %i , fSubsequent : %i , bLevel : %i , iSmokeEffectID : %i , fFromRemote : %i , fNewSmoke : %i )\n",sGridNo, ubRadius , usItem , ubOwner , (int)fSubsequent  , bLevel , iSmokeEffectID , fFromRemoteClient , fNewSmokeEffect );
-		MPDebugMsg(tmpMPDbgString);
-		gfMPDebugOutputRandoms = true;
-#endif
-	}
-
 	INT32 uiNewSpot, uiTempSpot, uiBranchSpot, cnt, branchCnt;
 	INT32	uiTempRange, ubBranchRange;
 	UINT8	ubDir, ubBranchDir, ubKeepGoing;
@@ -3018,6 +2873,17 @@ void SpreadEffect(INT32 sGridNo, UINT8 ubRadius, UINT16 usItem, UINT8 ubOwner, B
 	case EXPLOSV_SIGNAL_SMOKE:
 		fSmokeEffect = TRUE;
 		break;
+	}
+
+	// Gemini: restore mustard gas campaign stats (previously trapped inside dead MP block)
+	if (fSubsequent != ERASE_SPREAD_EFFECT &&
+		Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_MUSTGAS &&
+		ubOwner < TOTAL_SOLDIERS && MercPtrs[ubOwner] != NULL)
+	{
+		if (MercPtrs[ubOwner]->bTeam == OUR_TEAM || MercPtrs[ubOwner]->bTeam == MILITIA_TEAM)
+			gCurrentIncident.usIncidentFlags |= INCIDENT_MUSTARDGAS_PLAYERSIDE;
+		else
+			gCurrentIncident.usIncidentFlags |= INCIDENT_MUSTARDGAS_ENEMY;
 	}
 
 	// sevenfm: create light effect for fire and signal smoke
@@ -3225,8 +3091,6 @@ void SpreadEffect(INT32 sGridNo, UINT8 ubRadius, UINT16 usItem, UINT8 ubOwner, B
 	{
 		MakeNoise(NOBODY, sGridNo, bLevel, gpWorldLevelData[sGridNo].ubTerrainID, (UINT8)Explosive[Item[usItem].ubClassIndex].ubVolume, NOISE_EXPLOSION);
 	}
-
-	gfMPDebugOutputRandoms = false;
 }
 
 void ToggleActionItemsByFrequency( INT8 bFrequency )
@@ -3501,7 +3365,7 @@ void PerformItemAction( INT32 sGridNo, OBJECTTYPE * pObj )
 		UINT8	ubID;
 
 		ubID = WhoIsThere2( sGridNo, 0 );
-		if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == gbPlayerNum) )
+		if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == OUR_TEAM) )
 		{
 		if ( MercPtrs[ ubID ]->sOldGridNo == sGridNo + DirectionInc( SOUTH ) )
 		{
@@ -3576,7 +3440,7 @@ void PerformItemAction( INT32 sGridNo, OBJECTTYPE * pObj )
 		UINT8	ubID;
 
 		ubID = WhoIsThere2( sGridNo, 0 );
-		if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == gbPlayerNum) && MercPtrs[ ubID ]->sOldGridNo == sGridNo + DirectionInc( NORTH ) )
+		if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == OUR_TEAM) && MercPtrs[ ubID ]->sOldGridNo == sGridNo + DirectionInc( NORTH ) )
 		{
 		gMercProfiles[ MADAME ].bNPCData2--;
 		if ( gMercProfiles[ MADAME ].bNPCData2 == 0 )
@@ -3605,7 +3469,7 @@ void PerformItemAction( INT32 sGridNo, OBJECTTYPE * pObj )
 			{
 				if ( MercPtrs[ ubID ]->bActive && MercPtrs[ ubID ]->bInSector && MercPtrs[ ubID ]->ubCivilianGroup == KINGPIN_CIV_GROUP )
 				{
-					for ( ubID2 = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; ubID2 <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubID2++ )
+					for ( ubID2 = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; ubID2 <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubID2++ )
 					{
 						if ( MercPtrs[ ubID ]->aiData.bOppList[ ubID2 ] == SEEN_CURRENTLY )
 						{
@@ -3640,7 +3504,7 @@ void PerformItemAction( INT32 sGridNo, OBJECTTYPE * pObj )
 			UINT16 usRoom, usOldRoom;
 
 			ubID = WhoIsThere2( sGridNo, 0 );
-			if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == gbPlayerNum) )
+			if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == OUR_TEAM) )
 			{
 				if ( InARoom( sGridNo, &usRoom ) && InARoom( MercPtrs[ ubID ]->sOldGridNo, &usOldRoom ) && usOldRoom != usRoom )
 				{
@@ -3807,47 +3671,6 @@ void AddBombToQueue( UINT32 uiWorldBombIndex, UINT32 uiTimeStamp, BOOLEAN fFromR
 		}
 	}
 
-	// 20091002 - OJW - MP Explosives
-	if (is_networked && is_client)
-	{
-		/*if (gWorldBombs[uiWorldBombIndex].bIsFromRemotePlayer && !fFromRemoteClient)
-		{
-			return; 
-		}
-		else
-		{
-			// this is the world item index
-			UINT32 iWorldIndex = gWorldBombs[uiWorldBombIndex].iItemIndex;
-			WORLDITEM wi = gWorldItems[iWorldIndex];
-			if (wi.fExists)
-			{
-				INT8 soldierID = wi.soldierID;
-				if (soldierID == -1)
-					soldierID = wi.object[0]->data.misc.ubBombOwner - 2; // undo the hack
-
-				send_detonate_explosive(iWorldIndex,soldierID);
-			}
-		}*/
-		UINT32 iWorldIndex = gWorldBombs[uiWorldBombIndex].iItemIndex;
-		WORLDITEM wi = gWorldItems[iWorldIndex];
-		if (wi.fExists)
-		{
-			INT8 soldierID = wi.soldierID; // bomb's owner
-			if (soldierID == -1)
-				soldierID = wi.object[0]->data.misc.ubBombOwner - 2; // undo the hack
-
-			if (IsOurSoldier(gubPersonToSetOffExplosions) || IsOurSoldier(soldierID))
-			{
-				// we set off the bomb (could be failed disarm) or we own it, tell the other clients we are setting it off
-				send_detonate_explosive(iWorldIndex,gubPersonToSetOffExplosions);
-			}
-			else if (gWorldBombs[uiWorldBombIndex].bIsFromRemotePlayer && !fFromRemoteClient)
-			{
-				return; // dont explode bombs which arent originating from our client unless we were told to
-			}
-		}
-	}
-
 	gExplosionQueue[gubElementsOnExplosionQueue].uiWorldBombIndex = uiWorldBombIndex;
 	gExplosionQueue[gubElementsOnExplosionQueue].uiTimeStamp = uiTimeStamp;
 	gExplosionQueue[gubElementsOnExplosionQueue].fExists = TRUE;
@@ -3968,9 +3791,9 @@ BOOLEAN ActivateSurroundingTripwire( UINT8 ubID, INT32 sGridNo, INT8 bLevel, UIN
 
 							// SANDRO - merc records
 							// only if we blew up somebody not in our team(no achievement for blowing our guys :)), only if owner exists and have profile
-							if ( (MercPtrs[ubID]->bTeam != gbPlayerNum) && ((*pObj)[0]->data.misc.ubBombOwner > 1) )
+							if ( (MercPtrs[ubID]->bTeam != OUR_TEAM) && ((*pObj)[0]->data.misc.ubBombOwner > 1) )
 							{
-								if ( MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->bTeam == gbPlayerNum ) 
+								if ( MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->bTeam == OUR_TEAM ) 
 									gMercProfiles[ MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile ].records.usExpDetonated++;
 							}
 
@@ -4322,8 +4145,8 @@ void HandleExplosionQueue( void )
 			AllTeamsLookForAll( TRUE );
 
 			// call fov code
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive && pTeamSoldier->bInSector )
 				{
@@ -4337,8 +4160,7 @@ void HandleExplosionQueue( void )
 
 		// unlock UI
 		//UnSetUIBusy( (UINT8)gusSelectedSoldier );
-		// OJW - 20091028 - fix explosion UI lock bug on unoriginating clients
-		if ( !(gTacticalStatus.uiFlags & INCOMBAT) || gTacticalStatus.ubCurrentTeam == gbPlayerNum || (is_networked && gTacticalStatus.ubCurrentTeam != 1) )
+		if ( !(gTacticalStatus.uiFlags & INCOMBAT) || gTacticalStatus.ubCurrentTeam == OUR_TEAM )
 		{
 			// don't end UI lock when it's a computer turn
 			guiPendingOverrideEvent = LU_ENDUILOCK;
@@ -4420,7 +4242,7 @@ void DecayBombTimers( void )
 					{
 						gubPersonToSetOffExplosions = (UINT8) ((*pObj)[0]->data.misc.ubBombOwner - 2);
 						// SANDRO - merc records - detonating explosives
-						if ( MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile != NO_PROFILE && MercPtrs[ gubPersonToSetOffExplosions ]->bTeam == gbPlayerNum )
+						if ( MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile != NO_PROFILE && MercPtrs[ gubPersonToSetOffExplosions ]->bTeam == OUR_TEAM )
 						{
 							gMercProfiles[ MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile ].records.usExpDetonated++;
 						}
@@ -4477,7 +4299,7 @@ void DecayBombTimers( void )
 								{
 									gubPersonToSetOffExplosions = (UINT8) ((*pObj)[0]->data.misc.ubBombOwner - 2);
 									// SANDRO - merc records - detonating explosives
-									if ( MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile != NO_PROFILE && MercPtrs[ gubPersonToSetOffExplosions ]->bTeam == gbPlayerNum )
+									if ( MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile != NO_PROFILE && MercPtrs[ gubPersonToSetOffExplosions ]->bTeam == OUR_TEAM )
 									{
 										gMercProfiles[ MercPtrs[ gubPersonToSetOffExplosions ]->ubProfile ].records.usExpDetonated++;
 									}
@@ -4538,7 +4360,7 @@ void SetOffBombsByFrequency( UINT8 ubID, INT8 bFrequency )
 						if ( ((*pObj)[0]->data.misc.ubBombOwner) > 1 )
 						{
 							if ( MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->ubProfile != NO_PROFILE &&
-								MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->bTeam == gbPlayerNum )
+								MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->bTeam == OUR_TEAM )
 							{
 								gMercProfiles[MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->ubProfile].records.usExpDetonated++;
 
@@ -4577,10 +4399,6 @@ void SetOffBombsByFrequency( UINT8 ubID, INT8 bFrequency )
 
 							INT32 sGridNo = gWorldItems[ gWorldBombs[uiWorldBombIndex].iItemIndex ].sGridNo;
 							UINT8 ubLevel = gWorldItems[ gWorldBombs[uiWorldBombIndex].iItemIndex ].ubLevel;
-
-							// OJW - 20091029 - disarm explosives
-							if (is_networked && is_client)
-								send_disarm_explosive( sGridNo , gWorldBombs[uiWorldBombIndex].iItemIndex, ubID );
 
 							// set back ubWireNetworkFlag and bDefuseFrequency, but not the direction... bomb is still aimed, it is just turned off
 							(*pObj)[0]->data.ubWireNetworkFlag = 0;
@@ -4638,7 +4456,7 @@ void SetOffBombsByFrequency( UINT8 ubID, INT8 bFrequency )
 									if ( ((*pObj)[0]->data.misc.ubBombOwner) > 1 )
 									{
 										if ( MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->ubProfile != NO_PROFILE &&
-											MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->bTeam == gbPlayerNum )
+											MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->bTeam == OUR_TEAM )
 										{
 											gMercProfiles[MercPtrs[((*pObj)[0]->data.misc.ubBombOwner - 2)]->ubProfile].records.usExpDetonated++;
 
@@ -4774,7 +4592,7 @@ BOOLEAN SetOffBombsInGridNo( UINT8 ubID, INT32 sGridNo, BOOLEAN fAllBombs, INT8 
 				if (fAllBombs || (*pObj)[0]->data.misc.bDetonatorType == BOMB_PRESSURE)
 				{
 					// Snap: if we do set off our own trap (e.g. by trying to disarm it), we pay!
-					/*if (!fAllBombs && MercPtrs[ ubID ]->bTeam != gbPlayerNum )
+					/*if (!fAllBombs && MercPtrs[ ubID ]->bTeam != OUR_TEAM )
 					{
 					// ignore this unless it is a mine, etc which would have to have been placed by the
 					// player, seeing as how the others are all marked as known to the AI.
@@ -4785,7 +4603,7 @@ BOOLEAN SetOffBombsInGridNo( UINT8 ubID, INT32 sGridNo, BOOLEAN fAllBombs, INT8 
 					}
 
 					// player and militia ignore bombs set by player
-					if ( (*pObj)[0]->data.misc.ubBombOwner > 1 && (MercPtrs[ ubID ]->bTeam == gbPlayerNum || MercPtrs[ ubID ]->bTeam == MILITIA_TEAM) )
+					if ( (*pObj)[0]->data.misc.ubBombOwner > 1 && (MercPtrs[ ubID ]->bTeam == OUR_TEAM || MercPtrs[ ubID ]->bTeam == MILITIA_TEAM) )
 					{
 					continue;
 
@@ -4830,9 +4648,9 @@ BOOLEAN SetOffBombsInGridNo( UINT8 ubID, INT32 sGridNo, BOOLEAN fAllBombs, INT8 
 
 						// SANDRO - merc records
 						// only if we blew up somebody not in our team(no achievement for blowing our guys :)), only if owner exists and have profile
-						if ( (MercPtrs[ubID]->bTeam != gbPlayerNum) && ((*pObj)[0]->data.misc.ubBombOwner > 1) )
+						if ( (MercPtrs[ubID]->bTeam != OUR_TEAM) && ((*pObj)[0]->data.misc.ubBombOwner > 1) )
 						{
-							if ( MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->bTeam == gbPlayerNum ) 
+							if ( MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->bTeam == OUR_TEAM ) 
 								gMercProfiles[ MercPtrs[ ((*pObj)[0]->data.misc.ubBombOwner - 2) ]->ubProfile ].records.usExpDetonated++;
 						}
 
@@ -5168,7 +4986,7 @@ void HandleBuldingDestruction( INT32 sGridNo, UINT8 ubOwner )
 		return;
 	}
 
-	if ( MercPtrs[ ubOwner ]->bTeam != gbPlayerNum )
+	if ( MercPtrs[ ubOwner ]->bTeam != OUR_TEAM )
 	{
 		return;
 	}
@@ -5539,7 +5357,7 @@ void HavePersonAtGridnoStop( UINT32 sGridNo )
 	ubID = WhoIsThere2( sGridNo, 0 );
 
 	//is it a valid person
-	if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == gbPlayerNum) )
+	if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == OUR_TEAM) )
 	{
 		SOLDIERTYPE *pSoldier = MercPtrs[ ubID ];
 
@@ -6419,9 +6237,6 @@ void HandleRoofDestruction(INT32 sGridNo, INT16 sDamage)
 	SetRenderFlags(RENDER_FLAG_FULL);
 }
 
-extern DragSelection	gDragSelection;
-extern SkillSelection	gSkillSelection;
-
 // Flugente: show warnings around armed timebombs both in map and inventories
 void HandleExplosionWarningAnimations()
 {
@@ -6764,7 +6579,7 @@ void HandleExplosionWarningAnimations()
 
 			// show bloodlust target
 			if ((gCurrentUIMode == CONFIRM_ACTION_MODE || gCurrentUIMode == ACTION_MODE || gCurrentUIMode == MOVE_MODE) &&
-				gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+				gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 				!gTacticalStatus.fAtLeastOneGuyOnMultiSelect &&
 				pSoldier->stats.bLife >= OKLIFE &&
 				!pSoldier->IsUnconscious() &&
@@ -6819,7 +6634,7 @@ void HandleExplosionWarningAnimations()
 
 			// show known opponents
 			if (gGameSettings.fOptions[TOPTION_SHOW_ENEMY_LOCATION] &&
-				gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+				gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 				!gTacticalStatus.fAtLeastOneGuyOnMultiSelect &&
 				pSoldier->stats.bLife >= OKLIFE &&
 				!pSoldier->IsUnconscious() &&
@@ -6900,7 +6715,7 @@ void HandleExplosionWarningAnimations()
 
 			// show listening results
 			if (gGameSettings.fOptions[TOPTION_SHOW_INTEL_LOCATION] &&
-				gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+				gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 				!gTacticalStatus.fAtLeastOneGuyOnMultiSelect &&
 				pSoldier->stats.bLife >= OKLIFE &&
 				//!pSoldier->IsUnconscious() &&
@@ -6986,7 +6801,7 @@ void HandleExplosionWarningAnimations()
 			// show danger zones for covert spy
 			if (gGameSettings.fOptions[TOPTION_SHOW_DANGER_ZONE] &&
 				pSoldier->IsCovert() &&
-				gTacticalStatus.ubCurrentTeam == gbPlayerNum &&
+				gTacticalStatus.ubCurrentTeam == OUR_TEAM &&
 				!gTacticalStatus.fAtLeastOneGuyOnMultiSelect &&
 				pSoldier->stats.bLife >= OKLIFE &&
 				!pSoldier->IsUnconscious() &&

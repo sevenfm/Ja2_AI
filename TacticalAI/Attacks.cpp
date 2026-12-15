@@ -41,8 +41,6 @@
 // anv: for enemy taunts
 #include "Civ Quotes.h"
 
-extern INT16 DirIncrementer[8];
-
 //
 // CJC DG->JA2 conversion notes
 //
@@ -54,9 +52,6 @@ extern INT16 DirIncrementer[8];
 // CheckIfTossPossible - waiting for grenade definitions
 
 // this define should go in soldier control.h
-
-// sevenfm
-extern INT32 gsLastBulletSpot;
 
 void LoadWeaponIfNeeded(SOLDIERTYPE *pSoldier)
 {
@@ -170,8 +165,8 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 	INT32 iGunHoldingBP;
 	//CHAR8 str8[1024];
 
-	BOOLEAN fSniper = (gGameOptions.fNewTraitSystem && NUM_SKILL_TRAITS(pSoldier, SNIPER_NT) == 2);
-	BOOLEAN fMarksman = (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SNIPER_NT));
+	BOOLEAN fSniper = (NUM_SKILL_TRAITS(pSoldier, SNIPER_NT) == 2);
+	BOOLEAN fMarksman = HAS_SKILL_TRAIT(pSoldier, SNIPER_NT);
 	BOOLEAN fAllowComplexAI = AllowComplexAI(pSoldier);
 	BOOLEAN fUnderFire = pSoldier->aiData.bUnderFire;
 	BOOLEAN fCloseCombat = (DistanceToClosestActiveOpponent(pSoldier, pSoldier->sGridNo) < TACTICAL_RANGE / 2);
@@ -3000,7 +2995,7 @@ UINT8 NumMercsCloseTo( INT32 sGridNo, UINT8 ubMaxDist )
 
 		// sevenfm: count all teams except creatures
 		if ( pSoldier && pSoldier->bTeam != CREATURE_TEAM && pSoldier->stats.bLife >= OKLIFE )
-		//if ( pSoldier && pSoldier->bTeam == gbPlayerNum && pSoldier->stats.bLife >= OKLIFE )
+		//if ( pSoldier && pSoldier->bTeam == OUR_TEAM && pSoldier->stats.bLife >= OKLIFE )
 		{
 			if (PythSpacesAway( sGridNo, pSoldier->sGridNo ) <= ubMaxDist)
 			{
@@ -3370,25 +3365,11 @@ INT32 EstimateStabDamage( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 u
 		// NB martial artists don't get a bonus for using brass knuckles! - oh, they do in STOMP - SANDRO
 		if (pSoldier->usAttackingWeapon)
 		{
-			if (gGameOptions.fNewTraitSystem)
-			{
-				iImpact += GetDamage(&pSoldier->inv[HANDPOS]);
+			iImpact += GetDamage(&pSoldier->inv[HANDPOS]);
 
-				if (AM_A_ROBOT(pOpponent))
-				{
-					iImpact /= 2;
-				}
-			}
-			else
+			if (AM_A_ROBOT(pOpponent))
 			{
-				if (!HAS_SKILL_TRAIT(pSoldier, MARTIALARTS_OT))
-				{
-					iImpact += GetDamage(&pSoldier->inv[HANDPOS]);
-				}
-				if (AM_A_ROBOT(pOpponent))
-				{
-					iImpact /= 2;
-				}
+				iImpact /= 2;
 			}
 		}
 		else
@@ -3429,35 +3410,21 @@ INT32 EstimateStabDamage( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 u
 	{
 		// add bonuses for hand-to-hand and martial arts
 		// Check for new traits - SANDRO
-		if (gGameOptions.fNewTraitSystem)
+		if (!pSoldier->usAttackingWeapon || Item[pSoldier->inv[HANDPOS].usItem].brassknuckles)
 		{
-			if (!pSoldier->usAttackingWeapon || Item[pSoldier->inv[HANDPOS].usItem].brassknuckles)
+			// add bonuses for martial arts
+			if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 			{
-				// add bonuses for martial arts
-				if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
-				{
-					// also add breath damage bonus into consideration
-					iImpact = (INT32)(((FLOAT)iImpact * (FLOAT)(100 + (gSkillTraitValues.ubMABonusDamageHandToHand + gSkillTraitValues.ubMABonusBreathDamageHandToHand) * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f);
-				}
-			}
-			else
-			{
-				// +30% damage of blunt weapons for melee character
-				if (HAS_SKILL_TRAIT(pSoldier, MELEE_NT))
-				{
-					iImpact = (INT32)(((FLOAT)iImpact * (FLOAT)(100 + gSkillTraitValues.ubMEDamageBonusBlunt) / 100.0f) + 0.5f);
-				}
+				// also add breath damage bonus into consideration
+				iImpact = (INT32)(((FLOAT)iImpact * (FLOAT)(100 + (gSkillTraitValues.ubMABonusDamageHandToHand + gSkillTraitValues.ubMABonusBreathDamageHandToHand) * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f);
 			}
 		}
 		else
 		{
-			if (HAS_SKILL_TRAIT(pSoldier, MARTIALARTS_OT))
+			// +30% damage of blunt weapons for melee character
+			if (HAS_SKILL_TRAIT(pSoldier, MELEE_NT))
 			{
-				iImpact = (INT32)(((FLOAT)iImpact * (FLOAT)(100 + gbSkillTraitBonus[MARTIALARTS_OT] * NUM_SKILL_TRAITS(pSoldier, MARTIALARTS_OT)) / 100.0f) + 0.5f);
-			}
-			if (HAS_SKILL_TRAIT(pSoldier, HANDTOHAND_OT))
-			{
-				iImpact = (INT32)(((FLOAT)iImpact * (FLOAT)(100 + gbSkillTraitBonus[HANDTOHAND_OT] * NUM_SKILL_TRAITS(pSoldier, HANDTOHAND_OT)) / 100.0f) + 0.5f);
+				iImpact = (INT32)(((FLOAT)iImpact * (FLOAT)(100 + gSkillTraitValues.ubMEDamageBonusBlunt) / 100.0f) + 0.5f);
 			}
 		}
 		// SANDRO - Enhanced Close Combat System - aiming at body parts makes difference
@@ -3475,7 +3442,7 @@ INT32 EstimateStabDamage( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 u
 	else 
 	{
 		// sevenfm: always give MELEE bonus when using bayonet
-		if (pSoldier->bWeaponMode == WM_ATTACHED_BAYONET || gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, MELEE_NT))
+		if (pSoldier->bWeaponMode == WM_ATTACHED_BAYONET || HAS_SKILL_TRAIT(pSoldier, MELEE_NT))
 		{
 			iImpact += (iImpact * (100 + gSkillTraitValues.ubMEDamageBonusBlades ) / 100); // +30% damage
 		}
@@ -3534,21 +3501,14 @@ INT8 TryToReload( SOLDIERTYPE * pSoldier )
 
 		////////////////////////////////////////////////////////////////////////////////////////////////////////
 		// STOMP traits - SANDRO
-		if ( gGameOptions.fNewTraitSystem )
-		{
-			// Sniper trait makes chambering a round faster
-			if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
-				DeductPoints(pSoldier, (INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100.0f) + 0.5f), 0);
-			// Ranger trait makes pumping shotguns faster
-			else if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
-				DeductPoints(pSoldier, (INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100.0f) + 0.5f), 0);
-			else
-				DeductPoints(pSoldier, sModifiedReloadAP, 0);
-		}
+		// Sniper trait makes chambering a round faster
+		if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
+			DeductPoints(pSoldier, (INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100.0f) + 0.5f), 0);
+		// Ranger trait makes pumping shotguns faster
+		else if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
+			DeductPoints(pSoldier, (INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100.0f) + 0.5f), 0);
 		else
-		{
 			DeductPoints(pSoldier, sModifiedReloadAP, 0);
-		}
 		////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 		//PlayJA2Sample(Weapon[Item[pObj->usItem].ubClassIndex].ManualReloadSound, RATE_11025, SoundVolume(LNLVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
@@ -3588,21 +3548,14 @@ INT8 TryToReload( SOLDIERTYPE * pSoldier )
 
 				////////////////////////////////////////////////////////////////////////////////////////////////////////
 				// STOMP traits - SANDRO (well, I don't know any one-handed sniper rifle, but what the hell...)
-				if ( gGameOptions.fNewTraitSystem )
-				{
-					// Sniper trait makes chambering a round faster
-					if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
-						DeductPoints(pSoldier, (INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100.0f) + 0.5f), 0);
-					// Ranger trait makes pumping shotguns faster
-					else if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
-						DeductPoints(pSoldier, (INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100.0f) + 0.5f), 0);
-					else
-						DeductPoints(pSoldier, sModifiedReloadAP, 0);
-				}
+				// Sniper trait makes chambering a round faster
+				if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
+					DeductPoints(pSoldier, (INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100.0f) + 0.5f), 0);
+				// Ranger trait makes pumping shotguns faster
+				else if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
+					DeductPoints(pSoldier, (INT16)((((FLOAT)sModifiedReloadAP * (FLOAT)(100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100.0f) + 0.5f), 0);
 				else
-				{
 					DeductPoints(pSoldier, sModifiedReloadAP, 0);
-				}
 				////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 				//PlayJA2Sample(Weapon[Item[pObj2->usItem].ubClassIndex].ManualReloadSound, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
@@ -4237,7 +4190,7 @@ BOOLEAN AIDetermineStealingWeaponAttempt( SOLDIERTYPE * pSoldier, SOLDIERTYPE * 
 
 	CHECKF(pOpponent);
 
-	if( pOpponent->bTeam != gbPlayerNum )
+	if( pOpponent->bTeam != OUR_TEAM )
 	{
 		return FALSE;
 	}
@@ -4294,20 +4247,10 @@ BOOLEAN AIDetermineStealingWeaponAttempt( SOLDIERTYPE * pSoldier, SOLDIERTYPE * 
 	else 
 		return FALSE;
 
-	if( gGameOptions.fNewTraitSystem )
-	{
-		if( !HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) )
-			return FALSE;
-		else if( NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) > 1 )
-			sChance += 50;
-	}
-	else 
-	{
-		if( !HAS_SKILL_TRAIT( pSoldier, MARTIALARTS_OT ) && !HAS_SKILL_TRAIT( pSoldier, HANDTOHAND_OT ) )
-			return FALSE;
-		else if(( NUM_SKILL_TRAITS( pSoldier, MARTIALARTS_OT ) > 1 ) || ( NUM_SKILL_TRAITS( pSoldier, HANDTOHAND_OT ) > 1 ))
-			sChance += 25;
-	}
+	if( !HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) )
+		return FALSE;
+	else if( NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) > 1 )
+		sChance += 50;
 
 	if( pSoldier->stats.bLife < pSoldier->stats.bLifeMax )
 	{

@@ -315,4 +315,6 @@ BOOLEAN RangerIsPresentInSquad(INT16 ubSectorNumX, INT16 ubSectorNumY);	// seven
 BOOLEAN SquadHasActiveBinocs(INT16 ubSectorNumX, INT16 ubSectorNumY);		// sevenfm: prevent ambushes during day in good weather
 BOOLEAN GroupHasActiveBinocs(GROUP *pGroup, BOOLEAN fIgnoreScout);
 
+void AddFuelToVehicle( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pVehicle );
+
 #endif

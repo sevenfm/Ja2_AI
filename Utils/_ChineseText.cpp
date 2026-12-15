@@ -2641,28 +2641,6 @@ STR16 pPersonnelRecordsHelpTexts[] =
 };
 
 
-//These string correspond to enums used in by the SkillTrait enums in SoldierProfileType.h
-STR16 gzMercSkillText[] = 
-{
-	// SANDRO - tweaked this
-	L"没有技能",
-	L"开锁",
-	L"格斗",		//JA25: modified
-	L"电子",
-	L"夜战",			//JA25: modified
-	L"投掷",
-	L"教学",
-	L"重武器",
-	L"自动武器",
-	L"潜行",
-	L"双持",
-	L"偷窃",
-	L"武术",
-	L"刀技",
-	L"狙击手",
-	L"伪装",					//JA25: modified
-	L"专家",
-};
 //////////////////////////////////////////////////////////
 // SANDRO - added this
 STR16 gzMercSkillTextNew[] = 
@@ -6173,8 +6151,6 @@ STR16	gzGIOScreenText[] =
 	L"携行系统 / 附件系统",
 	L"NOT USED",   // No need to translate
 	L"NOT USED",   // No need to translate
-	L"读取联机游戏",
-	L"游戏初始设置（仅在服务器设置时有效）",
 	// Added by SANDRO
 	L"技能系统",
 	L"旧",
@@ -6225,119 +6201,6 @@ STR16	gzGIOScreenText[] =
 	L"佣兵故事背景", //L"Merc Story Backgrounds",
 	L"生存模式与食物系统",
 	L"Bobby Ray 供货量",
-};
-
-STR16	gzMPJScreenText[] =
-{
-	L"多人游戏",//L"MULTIPLAYER",
-	L"加入",//L"Join",
-	L"主机",//L"Host",
-	L"取消",//L"Cancel",
-	L"刷新",//L"Refresh",
-	L"玩家名称",//L"Player Name",
-	L"服务器 IP",//L"Server IP",
-	L"端口",//L"Port",
-	L"服务器名",//L"Server Name",
-	L"# Plrs",
-	L"版本",//L"Version",
-	L"游戏类型",//L"Game Type",
-	L"Ping",
-	L"你必须输入你的玩家名称。",//L"You must enter a player name.",
-	L"你必须输入有效的服务器IP地址。(例如 84.114.195.239)。",//L"You must enter a valid server IP address.\n (eg 84.114.195.239).",
-	L"您必须输入正确的服务器端口，范围1~65535。",//L"You must enter a valid Server Port between 1 and 65535.",
-};
-
-STR16 gzMPJHelpText[] =
-{
-	L"访问http://webchat.quakenet.org/?channels=ja2-multiplayer寻找其他玩家。",  //Visit http://webchat.quakenet.org/?channels=ja2-multiplayer to find other players
-	L"您可以按“Y”，打开游戏中的聊天窗口，之后你一直连接到服务器。",
-	
-	L"主机",//L"HOST",
-	L"输入IP地址，端口号必须大于60000",  //Enter '127.0.0.1' for the IP and the Port number should be greater than 60000.
-	L"确保(UDP, TCP)端口由你的路由器转发，更多信息请看:http://portforward.com",   //Be sure that the Port (UDP, TCP) is forwarded on your Router. For more information see: http://portforward.com
-	L"你必须将你的外网IP通过QQ或者什么，告诉其他玩家",   //You have to send (via IRC, ICQ, etc) your external IP (http://www.whatismyip.com) and the Port number to the other players.
-	L"点击“主机”创建一个新的局域网游戏",   //Click on 'Host' to host a new Multiplayer Game.
-	
-	L"加入",  //JOIN
-	L"主机需要发送外网IP和端口",               //The host has to send (via IRC, ICQ, etc) you the external IP and the Port number
-	L"输入主机的外网IP和端口号",  //L"Enter the external IP and the Port number from the host.",
-	L"点击“加入”来加入已经创建好的游戏。",  //Click on 'Join' to join an already hosted Multiplayer Game
-};
-
-STR16	gzMPHScreenText[] =
-{
-	L"建立主机",//L"HOST GAME",
-	L"开始",//L"Start",
-	L"取消",//L"Cancel",
-	L"服务器名",//L"Server Name",
-	L"游戏类型",//L"Game Type",
-	L"死亡模式",//L"Deathmatch",
-	L"团队死亡模式",//L"Team Deathmatch",
-	L"合作模式",//L"Co-operative",
-	L"最大玩家数",//L"Max Players",
-	L"小队规模",//L"Squad Size",
-	L"选择佣兵",//L"Merc Selection",
-	L"随机佣兵",//L"Random Mercs",
-	L"已被雇佣",//L"Hired by Player",
-	L"起始平衡",//L"Starting Cash",
-	L"可以雇佣相同佣兵",//L"Can Hire Same Merc",
-	L"佣兵报告",  //Report Hired Mercs
-	L"开启Bobby Rays网上商店",
-	L"开始边缘区域",  //Sector Starting Edge
-	L"必须输入服务器名",
-	L"",
-	L"",
-	L"开始时间",
-	L"",
-	L"",
-	L"武器伤害",
-	L"",
-	L"计时器",
-	L"",
-	L"合作模式中允许平民",
-	L"",
-	L"CO-OP敌军最大值",  //Maximum Enemies in CO-OP
-	L"同步游戏目录",
-	L"同步多人模式目录",
-	L"你必须进入一个文件传输目录.",
-	L"（使用 '/' 代替 '\\' 作为目录分隔符）",
-	L"指定的同步目录不存在。",
-	L"1",
-	L"2",
-	L"3",
-	L"4",
-	L"5",
-	L"6",
-	// Max. Enemies / Report Hired Merc / Enable Civs in CO-OP
-	L"Yes",
-	L"No",
-	// Starting Time
-	L"早晨",  //Morning
-	L"下午",  //Afternoon
-	L"晚上",  //Night
-	// Starting Cash
-	L"低",
-	L"中",
-	L"高",
-	L"无限",  //Unlimited
-	// Time Turns
-	L"从不",//Never
-	L"缓慢",//Slow
-	L"中速",//Medium
-	L"快速",//Fast
-	// Weapon Damage
-	L"很慢",
-	L"慢",
-	L"正常",
-	// Merc Hire
-	L"随机",
-	L"正常",
-	// Sector Edge
-	L"随机",
-	L"可选",
-	// Bobby Ray / Hire same merc
-	L"禁止",
-	L"允许",
 };
 
 STR16 pDeliveryLocationStrings[] =
@@ -6525,8 +6388,6 @@ STR16 pMessageStrings[] =
 	L"离开战斗",
 	L"强制回合制模式启动，进入战斗",
 	L"自动储存成功。",
-	L"..\\SavedGames\\MP_SavedGames", //The name of the directory where games are saved
-	L"客户端", //"Client",
 	L"旧携行系统不能与新附件系统同时使用。",
 	
 	L"自动存盘 #", //91		// Text des Auto Saves im Load Screen mit ID
@@ -7303,201 +7164,6 @@ STR16 NewInvMessage[] =
 	L"所有人的背包已捡起",
 };
 
-// WANNE - MP: Multiplayer messages
-STR16 MPServerMessage[] =
-{
-	// 0
-	L"启动RakNet服务器...",
-	L"服务器启动,等待连接...",
-	L"你现在必须按'2'来连接你的客户端和服务器。",
-	L"服务器已经在运行。",
-	L"服务器启动失败。终止中。",
-	// 5
-	L"%d/%d 客户端已经准备好进入即时模式。",
-	L"服务器断开并关闭。",
-	L"服务器没有运行。",
-	L"客户端仍在载入, 请稍等...",
-	L"服务器启动之后你无法更改着陆点。",
-	// 10
-	L"已发送文件 '%S' - 100/100",//L"Sent file '%S' - 100/100",
-	L"文件已发送到 '%S'。",//	L"Finished sending files to '%S'.",
-	L"开始发送文件到 '%S'。",//	L"Started sending files to '%S'.",
-	L"使用空域视图选择你想进入的地图。你只能在点击“开始游戏”按钮前更换地图。",	// L"Use the Airspace view to select a map you wish to play. If you want to change the map you have to do this before clicking the 'Start Game' button.",
-};
-
-STR16 MPClientMessage[] =
-{
-	// 0
-	L"启动RakNet客户端...",
-	L"正在连接IP: %S ...",
-	L"接受游戏设置: ",
-	L"你已经连接上了。",
-	L"你已经开始连接...",
-	// 5
-	L"客户端 #%d - '%S' 已被雇佣 '%s'。",
-	L"客户端 #%d - '%S' 已雇佣另一名佣兵。",
-	L"你已准备 - 准备就绪 = %d/%d。",
-	L"你不再准备 - 准备就绪 = %d/%d。",
-	L"开始战斗...",
-	// 10
-	L"客户端 #%d - '%S' 已准备 - 准备就绪 = %d/%d。",
-	L"客户端 #%d - '%S' 不再准备 - 准备就绪 = %d/%d",
-	L"你已准备。 等候其他客户端... 按'OK'如果你已准备就绪。",
-	L"让我们开始战斗！",
-	L"要开始游戏必须运行一台客户端。",
-	// 15
-	L"游戏无法开始。没有佣兵被雇佣...",
-	L"等待服务器解锁便携电脑出现'OK'...",
-	L"中断",
-	L"中断结束",
-	L"鼠标方格坐标: ",
-	// 20
-	L"X: %d, Y: %d",
-	L"坐标值: %d",
-	L"服务器独占模式",
-	L"手动选择服务器优先级:  ('1' - 授权 便携电脑/雇佣)  ('2' - 启动/载入 级别)  ('3' - 解锁 UI)  ('4' - 完成设置)",	
-	L"分区=%s, 最大客户端数=%d, 最大佣兵数=%d, 游戏模式=%d, 同一佣兵=%d, 伤害倍数=%f, 时间前进=%d, 秒/Tic=%d, 取消 BobbyRay=%d, 取消 Aim/Merc 装备=%d, 取消士气=%d, 测试=%d。",
-	// 25
-	L"",
-	L"新建连接: 客户端 #%d - '%S'。",
-	L"队: %d。",//not used any more
-	L"'%s' (客户端 %d - '%S') 已被 '%s' (客户端 %d - '%S' 杀死)",
-	L"踢出客户端 #%d - '%S'。",
-	// 30
-	L"开始排序客户端号。 #1: %s, #2: %S, #3: %S, #4: %S",
-	L"开始客户端 #%d。",
-	L"请求即时模式...",
-	L"转回即时模式。",
-	L"错误: 转回过程中出现错误。",
-	// 35
-	L"要解锁笔记本电脑开始雇佣吗？(连接所有客户端？)",
-	L"服务器已经解锁笔记本电脑。开始雇佣！",
-	L"中断。",
-	L"你无法更改着陆点，如果你只是客户端而不是服务器。",
-	L"你拒绝投降, 因为你在一个多人游戏中。",
-	// 40
-	L"你所有的佣兵全部死亡！",
-	L"激活观看模式。",
-	L"你已被击败！",
-	L"对不起, 在多人游戏中无法攀登。",
-	L"你雇佣了 '%s'",
-	// 45
-	L"当开始购买后你不能更换地图",//	L"You cant change the map once purchasing has commenced",
-	L"地图改为 '%s'。",//	L"Map changed to '%s'",
-	L"玩家 '%s' 断开连接, 踢出游戏",//	L"Client '%s' disconnected, removing from game",
-	L"您已经断开连接，返回主菜单。",//	L"You were disconnected from the game, returning to the Main Menu",
-	L"连接失败, 5秒内重试, 还有%i次重试机会……",//	L"Connection failed, Retrying in 5 seconds, %i retries left...",
-	//50
-	L"连接失败，放弃……",//	L"Connection failed, giving up...",
-	L"在另一个玩家进入前您无法开始游戏。",//	L"You cannot start the game until another player has connected",
-	L"%s : %s",
-	L"发送给所有人",//	L"Send to All",
-	L"发送给盟友",//	L"Allies only",
-	// 55
-	L"此游戏已经开始，无法加入。",//	L"Cannot join game. This game has already started.",
-	L"%s (team): %s",
-	L"#%i - '%s'", //L"Client #%i - '%s'",
-	L"%S - 100/100",
-	L"%S - %i/100",
-	// 60
-	L"已收到服务器的所有文件。",//	L"Received all files from server.",
-	L"'%S' 完成下载。",//	L"'%S' finished downloading from server.",
-	L"'%S' 开始从服务器下载。",//	L"'%S' started downloading from server".,
-	L"在全部客户端的文件未接收完以前不能开始游戏。",//	L"Cannot start the game until all clients have finished receiving files",
-	L"你需要下载修改后的文件才能继续游戏, 你想继续吗？",//	L"This server requires that you download modified files to play, do you wish to continue?",
-	// 65
-	L"点击 '准备' 进入战术画面。",//	L"Press 'Ready' to enter tactical screen.",
-	L"不能连接到服务器，因为你的版本%S和服务器端的版本%S不同。",
-	L"你击毙了一个敌人。",
-	L"无法启动游戏，因为所有小队都一样。", //L"Cannot start the game, because all teams are the same.",
-	L"服务器使用了新装备系统（NIV），但是你的屏幕分辨率不支持NIV。", //
-	// 70
-	L"无法保存接收文件'%S'",
-	L"%s的炸弹被%s拆除了",
-	L"你输了，真丢人",	// All over red rover
-	L"禁用观众模式",
-	L"选择所要踢出游戏的用户：#1: <取消>, #2: %S, #3: %S, #4: %S",
-	// 75
-	L"队伍%s被消灭了。",
-	L"客户端初始化失败。结束游戏。",
-	L"客户端连接中断，强行关闭。",
-	L"客户端无响应。",
-	L"提示：如果游戏卡死（对手进度条不动），告知服务端然后按ALT+E获取控制权！",	
-	// 80
-	L"AI回合 - %d剩余",	
-};
-
-STR16 gszMPEdgesText[] =
-{
-	L"北", //L"N",
-	L"东", //L"E",
-	L"南", //L"S",
-	L"西", //L"W",
-	L"中", //L"C",	// "C"enter
-};
-
-STR16 gszMPTeamNames[] =
-{
-	L"F小队",
-	L"B小队",
-	L"D小队",
-	L"C小队",
-	L"N/A",		// Acronym of Not Applicable
-};
-
-STR16 gszMPMapscreenText[] =
-{
-	L"游戏类型: ",//	L"Game Type: ",
-	L"玩家: ",//	L"Players: ",
-	L"所拥有的佣兵: ",//	L"Mercs each: ",
-	L"手提电脑打开时你无法开始移动。",//	L"You cannot change starting edge once Laptop is unlocked.",
-	L"手提电脑开启后你无法更换队伍。",//	L"You cannot change teams once the Laptop is unlocked.",
-	L"随机佣兵: ",//	L"Random Mercs: ",
-	L"Y",
-	L"难度:",//	L"Difficulty:",
-	L"服务器版本:",   //Server Version
-};
-
-STR16 gzMPSScreenText[] =
-{
-	L"记分板",//	L"Scoreboard",
-	L"继续",//	L"Continue",
-	L"取消",//	L"Cancel",
-	L"玩家",//	L"Player",
-	L"杀人数",//	L"Kills",
-	L"死亡数",//	L"Deaths",
-	L"女王的部队",//	L"Queen's Army",
-	L"命中数",//	L"Hits",
-	L"脱靶数",//	L"Misses",
-	L"准确度",//	L"Accuracy",
-	L"损害量",//	L"Damage Dealt",
-	L"受损量",//	L"Damage Taken",
-	L"请等待服务器指令按‘继续’。", //L"Please wait for the server to press 'Continue'.",
-};
-
-STR16 gzMPCScreenText[] =
-{
-	L"取消",//	L"Cancel",
-	L"连接到服务器",//	L"Connecting to Server",
-	L"获得服务器设置",//	L"Getting Server Settings",
-	L"下载定制文件",//	L"Downloading custom files",
-	L"按 'ESC' 取消，'Y' 开始聊天",//	L"Press 'ESC' to cancel or 'Y' to chat",
-	L"按 'ESC' 取消", //	L"Press 'ESC' to cancel",
-	L"准备", //	L"Ready",
-};
-
-STR16 gzMPChatToggleText[] =
-{
-	L"发送给所有人",//	L"Send to All",
-	L"发送给盟友",//	L"Send to Allies only",
-};
-
-STR16 gzMPChatboxText[] =
-{
-	L"多人聊天",//	L"Multiplayer Chat",
-	L"聊天: 按 'Enter' 发送，'Esc' 取消。",//	L"Chat: Press 'ENTER' to send of 'ESC' to cancel.",
-};
-
 // Following strings added - SANDRO
 STR16 pSkillTraitBeginIMPStrings[] =
 {
@@ -7526,21 +7192,6 @@ STR16 pCharacterTraitBeginIMPStrings[] =
 	L"I.M.P 性格分析",
 	L"现在开始你个人档案的建立，在第一页会有一些性格特质给你的角色选择，可能你会发觉列出的选择未能完全反映你的性格，但是请至少选择一样你认为最接近你的。",
 	L"下面来设定你性格上的缺陷，相信自己做一个诚实的孩子吧！每个人至少都有一种缺陷的。真实反映有助于让你的未来雇主更能了解你的潜力，避免给你安排不利的工作环境。",
-};
-
-STR16 gzIMPAttitudesText[]=
-{
-	L"平常",
-	L"友善",
-	L"独行侠",
-	L"乐观主义者",
-	L"悲观主义者",
-	L"有侵略性",
-	L"傲慢自大",
-	L"大人物",
-	L"神憎鬼厌",
-	L"胆小鬼",
-	L"I.M.P 性格特征",
 };
 
 STR16 gzIMPCharacterTraitText[]=

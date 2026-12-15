@@ -34,7 +34,6 @@
 	#include "popup_class.h"
 #endif
 
-#include "connect.h"
 
 #ifdef JA2UB
 #include "ub_config.h"
@@ -976,14 +975,6 @@ void TurnOnAirSpaceMode( void )
 		{
 			// switch to the surface
 			JumpToLevel( 0 );
-		}
-
-		// WANNE: Output info text on the airspace for changing maps
-		if (is_server )
-		{			
-			STR16 pwString = MPServerMessage[ 13 ];
-
-			MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_MAP_UI_POSITION_MIDDLE, pwString );
 		}
 
 		// dirty regions

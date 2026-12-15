@@ -113,7 +113,7 @@
 #include "CampaignStats.h"				// added by Flugente
 #include "Creature Spreading.h"			// added by Flugente forResetCreatureAttackVariables()
 #endif
-#include "connect.h"
+#include "TacticalActionHandlers.h"
 
 #include "Luaglobal.h"
 #include "LuaInitNPCs.h"
@@ -147,7 +147,6 @@ UINT8   giMAXIMUM_NUMBER_OF_REBELS = CODE_MAXIMUM_NUMBER_OF_REBELS;
 UINT8   giMAXIMUM_NUMBER_OF_CIVS = CODE_MAXIMUM_NUMBER_OF_CIVS;
 
 extern void UpdateFastForwardMode( SOLDIERTYPE* pSoldier, INT8 bAction );
-extern void HandleTBSwapGoggles(void);
 extern INT8 gbCurrentRainIntensity;
 extern BOOLEAN InLightAtNight(INT32 sGridNo, INT8 bLevel);
 
@@ -158,14 +157,12 @@ class SOLDIERTYPE;
 extern void HandleBestSightingPositionInRealtime();
 
 // sevenfm: pick up backpacks when combat is over
-extern void HandleTBPickUpBackpacks( BOOLEAN fAll );
 
 // sevenfm: reduce attachments on guns for captured enemies
 extern void ReduceAttachmentsOnGunForNonPlayerChars(SOLDIERTYPE *pSoldier, OBJECTTYPE * pObj, BOOLEAN fRemove);
 
 extern UINT8    gubAICounter;
 
-#include "fresh_header.h"
 #define RT_DELAY_BETWEEN_AI_HANDLING 50
 #define RT_AI_TIMESLICE 10
 
@@ -210,14 +207,11 @@ void CaptureTimerCallback( );
 void MilitiaChangesSides( );
 
 extern void CheckForAlertWhenEnemyDies( SOLDIERTYPE * pDyingSoldier );
-extern void PlaySoldierFootstepSound( SOLDIERTYPE *pSoldier );
 extern void HandleKilledQuote( SOLDIERTYPE *pKilledSoldier, SOLDIERTYPE *pKillerSoldier, INT32 sGridNo, INT8 bLevel );
-extern UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
 extern void PlayStealthySoldierFootstepSound( SOLDIERTYPE *pSoldier );
 
 #ifdef JA2UB
 BOOLEAN CanMsgBoxForPlayerToBeNotifiedOfSomeoneElseInSector();
-extern void PlayStealthySoldierFootstepSound( SOLDIERTYPE *pSoldier );
 #endif
 
 extern BOOLEAN gfSurrendered;
@@ -276,7 +270,6 @@ SOLDIERTYPE*    AwaySlots[ TOTAL_SOLDIERS ];
 UINT32          guiNumAwaySlots = 0;
 
 // DEF: changed to have client wait for gPlayerNum assigned from host
-UINT8           gbPlayerNum = 0;
 
 // Global for current selected soldier
 UINT16          gusSelectedSoldier = NOBODY;
@@ -666,26 +659,12 @@ BOOLEAN InitOverhead( )
         MercPtrs[ cnt ]->bActive = FALSE;
     }
     memset( &gTacticalStatus, 0, sizeof( TacticalStatusType ) );
-    UINT8 maxteams;
-    if (!is_networked)
-        maxteams = MAXTEAMS_SP;
-    else
-        maxteams = MAXTEAMS;
-
     // Set team values
-    for( cnt = 0; cnt < maxteams; cnt++ )
+    for( cnt = 0; cnt < MAXTEAMS_SP; cnt++ )
     {
         // For now, set hard-coded values
-        if (!is_networked)
-        {
-            gTacticalStatus.Team[ cnt ].bFirstID = bDefaultTeamRanges[ cnt ][0];
-            gTacticalStatus.Team[ cnt ].bLastID =   bDefaultTeamRanges[ cnt ][1];
-        }
-        else
-        {
-            gTacticalStatus.Team[ cnt ].bFirstID = bDefaultTeamRangesMP[ cnt ][0];
-            gTacticalStatus.Team[ cnt ].bLastID =   bDefaultTeamRangesMP[ cnt ][1];
-        }
+        gTacticalStatus.Team[ cnt ].bFirstID = bDefaultTeamRanges[ cnt ][0];
+        gTacticalStatus.Team[ cnt ].bLastID =   bDefaultTeamRanges[ cnt ][1];
         // WDS - make number of mercenaries, etc. be configurable
         unsigned max = 0;
         switch (cnt)
@@ -721,7 +700,7 @@ BOOLEAN InitOverhead( )
 
         gTacticalStatus.Team[ cnt ].RadarColor = bDefaultTeamColors[ cnt ];
 
-        if ( cnt == gbPlayerNum || cnt == PLAYER_PLAN )
+        if ( cnt == OUR_TEAM || cnt == PLAYER_PLAN )
         {
             gTacticalStatus.Team[ cnt ].bSide = 0;
             gTacticalStatus.Team[ cnt ].bHuman = TRUE;
@@ -775,10 +754,7 @@ BOOLEAN InitOverhead( )
     gTacticalStatus.fGoingToEnterDemo               = FALSE;
     gTacticalStatus.fNOTDOLASTDEMO                  = FALSE;
 
-    if (is_networked)
-        gTacticalStatus.fDidGameJustStart               = FALSE;
-    else
-        gTacticalStatus.fDidGameJustStart               = TRUE;
+    gTacticalStatus.fDidGameJustStart               = TRUE;
 
     gTacticalStatus.ubLastRequesterTargetID                 = NO_PROFILE;
     gTacticalStatus.ubLastRequesterSurgeryTargetID = NOBODY; // SANDRO - reset surgery requester too
@@ -862,7 +838,7 @@ BOOLEAN NextAIToHandle( UINT32 uiCurrAISlot )
 
     for ( ; cnt < guiNumMercSlots; cnt++ )
     {
-        if ( MercSlots[ cnt ] && ( (MercSlots[ cnt ]->bTeam != gbPlayerNum) || (MercSlots[ cnt ]->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL) ) )
+        if ( MercSlots[ cnt ] && ( (MercSlots[ cnt ]->bTeam != OUR_TEAM) || (MercSlots[ cnt ]->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL) ) )
         {
             // aha! found an AI guy!
             guiAISlotToHandle = cnt;
@@ -889,7 +865,7 @@ BOOLEAN NextAIToHandle( UINT32 uiCurrAISlot )
         }
         for ( ; cnt < guiNumAwaySlots; cnt++ )
         {
-            if (AwaySlots[ cnt ] && AwaySlots[ cnt ]->bTeam != gbPlayerNum)
+            if (AwaySlots[ cnt ] && AwaySlots[ cnt ]->bTeam != OUR_TEAM)
             {
                 // aha! found an AI guy!
                 guiAIAwaySlotToHandle = cnt;
@@ -935,6 +911,962 @@ FLOAT gdRadiansForAngle[ ] =
 
 };
 
+// Gemini: extracted goggles and backpack warning checks from ExecuteOverhead
+static void CheckPlayerGogglesAndBackpackWarnings( SOLDIERTYPE *pSoldier )
+{
+	if (!AreInMeanwhile())
+	{
+		// check goggles
+		if (InTurnbasedCombat() || gTacticalStatus.fEnemyInSector)
+		{
+			if (pSoldier && pSoldier->bActive && (pSoldier->bTeam == OUR_TEAM))
+			{
+				if (!(gTacticalStatus.ubFlags & TACTICAL_STATUS_GOGGLES_WARNING) && BadGoggles(pSoldier))
+				{
+					gTacticalStatus.ubFlags |= TACTICAL_STATUS_GOGGLES_WARNING;
+					// sevenfm: auto switch goggles when not in turnbased
+					if (InTurnbasedCombat())
+					{
+						ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_CHECK_GOGGLES]);
+					}
+					else
+					{
+						ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_EQUIP_GOGGLES]);
+						HandleTBSwapGoggles();
+					}
+				}
+			}
+		}
+
+		// check backpacks
+		if (InTurnbasedCombat())
+		{
+			if (pSoldier && pSoldier->bActive && (pSoldier->bTeam == OUR_TEAM))
+			{
+				if (!(gTacticalStatus.ubFlags & TACTICAL_STATUS_BACKPACK_WARNING) && pSoldier->inv[BPACKPOCKPOS].exists())
+				{
+					gTacticalStatus.ubFlags |= TACTICAL_STATUS_BACKPACK_WARNING;
+					ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_CHECK_BACKPACKS]);
+				}
+			}
+		}
+	}		
+}
+
+// Gemini: extracted per-soldier face/damage/reload/fade/visibility/stationary updates from ExecuteOverhead
+static void UpdateSoldierOverheadVisualsAndCounters( SOLDIERTYPE *pSoldier )
+{
+    INT8 bShadeLevel;
+
+    HandlePanelFaceAnimations( pSoldier );
+
+    // Handle damage counters
+    if ( pSoldier->flags.fDisplayDamage )
+    {
+        if ( TIMECOUNTERDONE( pSoldier->timeCounters.DamageCounter, DAMAGE_DISPLAY_DELAY ) )
+        {
+            pSoldier->bDisplayDamageCount++;
+            pSoldier->sDamageX+=1;
+            pSoldier->sDamageY-=1;
+
+            RESETTIMECOUNTER( pSoldier->timeCounters.DamageCounter, DAMAGE_DISPLAY_DELAY );
+        }
+
+        if ( pSoldier->bDisplayDamageCount >= 8 )
+        {
+            pSoldier->bDisplayDamageCount = 0;
+            pSoldier->sDamage = 0;
+            pSoldier->flags.fDisplayDamage = FALSE;
+			// sevenfm: also zero damage info from this attack
+			pSoldier->iLastBulletImpact = 0;
+			pSoldier->iLastArmourProtection = 0;
+        }
+
+    }
+
+    // Handle reload counters
+    if ( pSoldier->flags.fReloading )
+    {
+        if ( TIMECOUNTERDONE( pSoldier->timeCounters.ReloadCounter, pSoldier->sReloadDelay ) )
+        {
+            pSoldier->flags.fReloading = FALSE;
+            pSoldier->flags.fPauseAim   = FALSE;
+        }
+    }
+#ifdef JA2UB                
+    //Ja25 UB
+    // ATE: JA25 additon - poll for getting up from start of game...
+    if( pSoldier->fWaitingToGetupFromJA25Start )
+    {
+        if( !DialogueActive( ) )
+        {
+            ///if the timer is done, AND no one is talking
+            if( TIMECOUNTERDONE( pSoldier->GetupFromJA25StartCounter, 0 ) )
+            {
+                //make sure they wont say this again
+                pSoldier->fWaitingToGetupFromJA25Start = FALSE;
+
+                //
+                //Get the soldier that should say the quote
+                //
+
+                //if the merc is one of the mercs who has Quote 80, say that
+                if( pSoldier->ubProfile == GASTON_UB ||//GASTON
+                        pSoldier->ubProfile == STOGIE_UB ||//STOGIE
+                        pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__PLAYER_CHARACTER )
+                {
+                    TacticalCharacterDialogue( pSoldier, QUOTE_REPUTATION_REFUSAL );
+                }
+                else
+                {
+                    // Now make them say their curse sound
+                    pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
+                }
+
+                SpecialCharacterDialogueEvent( DIALOGUE_SPECIAL_EVENT_MULTIPURPOSE, pSoldier->ubProfile, 0, 0, pSoldier->iFaceIndex, 0 );
+            }
+        }
+        else
+        {
+            pSoldier->GetupFromJA25StartCounter += giTimerDiag;
+        }
+    }
+
+#endif
+    // Checkout fading
+    if ( pSoldier->flags.fBeginFade )
+    {
+        if ( TIMECOUNTERDONE( pSoldier->timeCounters.FadeCounter, NEW_FADE_DELAY ) )
+        {
+            RESETTIMECOUNTER( pSoldier->timeCounters.FadeCounter, NEW_FADE_DELAY );
+
+            // Fade out....
+            if ( pSoldier->flags.fBeginFade == 1 )
+            {
+                bShadeLevel = (pSoldier->ubFadeLevel&0x0f);
+                bShadeLevel=min(bShadeLevel+1, SHADE_MIN);
+                if ( bShadeLevel >= ( SHADE_MIN - 3 ) )
+                {
+                    pSoldier->flags.fBeginFade = FALSE;
+                    pSoldier->bVisible = -1;
+                    // Set levelnode shade level....
+                    if ( pSoldier->pLevelNode )
+                    {
+                        pSoldier->pLevelNode->ubShadeLevel = bShadeLevel;
+                    }
+                    // Set Anim speed accordingly!
+                    SetSoldierAniSpeed( pSoldier );
+                }
+                bShadeLevel|=(pSoldier->ubFadeLevel&0x30);
+                pSoldier->ubFadeLevel = bShadeLevel;
+            }
+            else if ( pSoldier->flags.fBeginFade == 2 )
+            {
+                bShadeLevel = (pSoldier->ubFadeLevel&0x0f);
+                bShadeLevel = bShadeLevel-1;
+                if ( bShadeLevel <= 0 )
+                {
+                    bShadeLevel = 0;
+                }
+                if ( bShadeLevel <= (gpWorldLevelData[ pSoldier->sGridNo ].pLandHead->ubShadeLevel ) )
+                {
+                    bShadeLevel = (gpWorldLevelData[ pSoldier->sGridNo ].pLandHead->ubShadeLevel );
+                    pSoldier->flags.fBeginFade = FALSE;
+                    // Set levelnode shade level....
+                    if ( pSoldier->pLevelNode )
+                    {
+                        pSoldier->pLevelNode->ubShadeLevel = bShadeLevel;
+                    }
+                    // Set Anim speed accordingly!
+                    SetSoldierAniSpeed( pSoldier );
+                }
+                bShadeLevel|=(pSoldier->ubFadeLevel&0x30);
+                pSoldier->ubFadeLevel = bShadeLevel;
+            }
+        }
+    }
+
+    // Check if we have a new visibility and shade accordingly down
+    if ( pSoldier->bLastRenderVisibleValue != pSoldier->bVisible    )
+    {
+        HandleCrowShadowVisibility( pSoldier );
+        // Check for fade out....
+        if ( pSoldier->bVisible == -1 && pSoldier->bLastRenderVisibleValue >= 0 )
+        {                       
+            if (!TileIsOutOfBounds(pSoldier->sGridNo))
+            {
+                pSoldier->ubFadeLevel = gpWorldLevelData[ pSoldier->sGridNo ].pLandHead->ubShadeLevel;
+            }
+            pSoldier->flags.fBeginFade  = TRUE;
+            pSoldier->sLocationOfFadeStart = pSoldier->sGridNo;
+            // OK, re-evaluate guy's roof marker
+            HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, FALSE, FALSE );
+            pSoldier->bVisible = -2;
+        }
+        // Check for fade in.....
+        if ( pSoldier->bVisible != -1 && pSoldier->bLastRenderVisibleValue == -1 && pSoldier->bTeam != OUR_TEAM )
+        {
+            pSoldier->ubFadeLevel = ( SHADE_MIN - 3 );
+            pSoldier->flags.fBeginFade  = 2;
+            pSoldier->sLocationOfFadeStart = pSoldier->sGridNo;
+
+            // OK, re-evaluate guy's roof marker
+            HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, TRUE, FALSE );
+        }
+    }
+    pSoldier->bLastRenderVisibleValue = pSoldier->bVisible;
+
+    // Handle stationary polling...
+    if ( ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_STATIONARY ) || pSoldier->flags.fNoAPToFinishMove )
+    {
+        // Are are stationary....
+        // Were we once moving...?
+        if ( pSoldier->flags.fSoldierWasMoving && pSoldier->bVisible > -1 )
+        {
+            pSoldier->flags.fSoldierWasMoving = FALSE;
+
+            HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, TRUE, FALSE );
+
+            if ( !gGameSettings.fOptions[ TOPTION_MERC_ALWAYS_LIGHT_UP ] )
+            {
+                pSoldier->DeleteSoldierLight( );
+                pSoldier->SetCheckSoldierLightFlag( );
+            }
+        }
+    }
+    else
+    {
+        // We are moving....
+        // Were we once stationary?
+        if ( !pSoldier->flags.fSoldierWasMoving )
+        {
+            pSoldier->flags.fSoldierWasMoving = TRUE;
+            HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, FALSE, FALSE );
+        }
+    }
+}
+
+// Gemini: extracted pending-action arrival dispatch from ExecuteOverhead
+static BOOLEAN HandleSoldierPendingActionAtDest( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
+{
+    INT16 sAPCost;
+    INT16 sBPCost;
+    BOOLEAN fNoAPsForPendingAction = FALSE;
+    INT32 sGridNo;
+    STRUCTURE *pStructure;
+
+    if ( pSoldier->aiData.ubPendingAction == MERC_OPENDOOR ||   pSoldier->aiData.ubPendingAction == MERC_OPENSTRUCT )
+    {
+        sGridNo                              = pSoldier->aiData.sPendingActionData2;
+        //usStructureID         = (UINT16)pSoldier->aiData.uiPendingActionData1;
+        //pStructure = FindStructureByID( sGridNo, usStructureID );
+
+        // LOOK FOR STRUCT OPENABLE
+        pStructure = FindStructure( sGridNo, STRUCTURE_OPENABLE );
+
+        if ( pStructure == NULL )
+        {
+#ifdef JA2BETAVERSION
+            ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_BETAVERSION, L"Told to open struct at %d and none was found", sGridNo );
+#endif
+			// r8871: Flugente: if there is no structure for us to interact with, stop
+			pSoldier->EVENT_StopMerc( pSoldier->sGridNo, pSoldier->ubDirection );
+			pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+            (*pfKeepMoving) = FALSE;
+        }
+        else
+        {
+            CalcInteractiveObjectAPs( pSoldier, sGridNo, pStructure, &sAPCost, &sBPCost ); // SANDRO - added argument
+
+            if ( EnoughPoints( pSoldier, sAPCost, sBPCost , TRUE ) )
+            {
+                InteractWithInteractiveObject( pSoldier, pStructure, pSoldier->aiData.bPendingActionData3 );
+            }
+            else
+            {
+                fNoAPsForPendingAction = TRUE;
+            }
+        }
+    }
+    if ( pSoldier->aiData.ubPendingAction == MERC_PICKUPITEM    )
+    {
+        sGridNo = pSoldier->aiData.sPendingActionData2;
+
+        if ( sGridNo == pSoldier->sGridNo )
+        {
+            // OK, now, if in realtime
+            if ( !( gTacticalStatus.uiFlags & INCOMBAT ) )
+            {
+                // If the two gridnos are not the same, check to see if we can
+                // now go into it
+                if ( sGridNo != (pSoldier->aiData.uiPendingActionData4 ))
+                {
+                    if ( NewOKDestination( pSoldier, pSoldier->aiData.uiPendingActionData4, TRUE, pSoldier->pathing.bLevel ) )
+                    {
+                        // GOTO NEW TILE!
+                        SoldierPickupItem( pSoldier, pSoldier->aiData.uiPendingActionData1, pSoldier->aiData.uiPendingActionData4, pSoldier->aiData.bPendingActionData3 );
+                        return FALSE;
+                    }
+                }
+            }
+
+            // OK MORON, DOUBLE CHECK THAT THE ITEM EXISTS HERE...
+            if ( pSoldier->aiData.uiPendingActionData1 != ITEM_PICKUP_ACTION_ALL )
+            {
+                PickPickupAnimation( pSoldier, pSoldier->aiData.uiPendingActionData1, pSoldier->aiData.uiPendingActionData4, pSoldier->aiData.bPendingActionData3 );
+            }
+            else
+            {
+                PickPickupAnimation( pSoldier, pSoldier->aiData.uiPendingActionData1, pSoldier->aiData.uiPendingActionData4, pSoldier->aiData.bPendingActionData3 );
+            }
+        }
+        else
+        {
+            pSoldier->SoldierGotoStationaryStance( );
+        }
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_PUNCH    )
+    {
+        // for the benefit of the AI
+        pSoldier->aiData.bAction = AI_ACTION_KNIFE_STAB;
+
+        pSoldier->EVENT_SoldierBeginPunchAttack( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_TALK )
+    {
+        pSoldier->PlayerSoldierStartTalking( (UINT8)pSoldier->aiData.uiPendingActionData1, TRUE );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_DROPBOMB )
+    {
+        pSoldier->EVENT_SoldierBeginDropBomb( );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_STEAL    )
+    {
+        //pSoldier->pathing.bDesiredDirection = pSoldier->aiData.bPendingActionData3;
+        pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->aiData.bPendingActionData3 );
+        // if we are crouching or prone, use steal in crouch 
+        if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_PRONE || gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH )
+        {
+            pSoldier->EVENT_InitNewSoldierAnim( STEAL_ITEM_CROUCHED, 0 , FALSE );
+        }
+        else // otherwise determine our target position
+        {
+            SOLDIERTYPE *pTarget;
+            UINT16 usSoldierIndex;
+            usSoldierIndex = WhoIsThere2( pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel );
+            if ( usSoldierIndex != NOBODY )
+            {
+                pTarget = MercPtrs[ usSoldierIndex ];
+
+                // we always need to crouch to prone target
+                if ( gAnimControl[ pTarget->usAnimState ].ubEndHeight == ANIM_PRONE )
+                    pSoldier->EVENT_InitNewSoldierAnim( STEAL_ITEM_CROUCHED, 0 , FALSE );
+                else
+                    pSoldier->EVENT_InitNewSoldierAnim( STEAL_ITEM, 0 , FALSE );
+            }
+            else // strange things can happe??
+            {
+                pSoldier->EVENT_InitNewSoldierAnim( STEAL_ITEM, 0 , FALSE );
+            }
+
+        }
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_KNIFEATTACK)
+    {
+        // for the benefit of the AI
+        pSoldier->aiData.bAction = AI_ACTION_KNIFE_STAB;
+
+        pSoldier->EVENT_SoldierBeginBladeAttack( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_GIVEAID  )
+    {
+        pSoldier->EVENT_SoldierBeginFirstAid( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_REPAIR   )
+    {
+        pSoldier->EVENT_SoldierBeginRepair( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_FUEL_VEHICLE )
+    {
+        pSoldier->EVENT_SoldierBeginRefuel( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_RELOADROBOT  )
+    {
+        pSoldier->EVENT_SoldierBeginReloadRobot( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3, (INT8)pSoldier->aiData.uiPendingActionData1 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_TAKEBLOOD    )
+    {
+        pSoldier->EVENT_SoldierBeginTakeBlood( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_ATTACH_CAN )
+    {
+        pSoldier->EVENT_SoldierBeginAttachCan( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_ENTER_VEHICLE    )
+    {
+        pSoldier->EVENT_SoldierEnterVehicle( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+        return FALSE;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_CUTFFENCE )
+    {
+        pSoldier->EVENT_SoldierBeginCutFence( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_BUILD_FORTIFICATION )
+    {
+        pSoldier->EVENT_SoldierBuildStructure( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_HANDCUFF_PERSON )
+    {
+        pSoldier->EVENT_SoldierHandcuffPerson( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_APPLYITEM )
+    {
+        pSoldier->EVENT_SoldierApplyItemToPerson( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+    else if ( pSoldier->aiData.ubPendingAction == MERC_GIVEITEM )
+    {
+        pSoldier->EVENT_SoldierBeginGiveItem( );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
+
+    if ( fNoAPsForPendingAction )
+    {
+        // Change status of guy to waiting
+        HaltMoveForSoldierOutOfPoints( pSoldier );
+        (*pfKeepMoving) = FALSE;
+        pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
+        pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+    }
+
+    return TRUE;
+}
+
+// Gemini: extracted final-destination arrival handling from ExecuteOverhead
+static BOOLEAN HandleSoldierArrivedAtFinalDestination( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
+{
+    FLOAT dXPos, dYPos;
+
+    // Cancel path....
+    pSoldier->pathing.usPathIndex = pSoldier->pathing.usPathDataSize = 0;
+    // Cancel reverse
+    pSoldier->bReverse = FALSE;
+    BOOLEAN fAimAfterMove = FALSE;
+    if ( pSoldier->usAnimState == WALKING_ALTERNATIVE_RDY || pSoldier->usAnimState == SIDE_STEP_ALTERNATIVE_RDY )
+    {
+        fAimAfterMove = TRUE;
+        pSoldier->usPendingAnimation = AIM_ALTERNATIVE_STAND;
+        pSoldier->ubPendingDirection = pSoldier->ubDirection;
+    }
+    else if ( pSoldier->usAnimState == SIDE_STEP_WEAPON_RDY || pSoldier->usAnimState == WALKING_WEAPON_RDY )
+    {
+        fAimAfterMove = TRUE;
+        pSoldier->usPendingAnimation = AIM_RIFLE_STAND;
+        pSoldier->ubPendingDirection = pSoldier->ubDirection;
+    }
+    else if ( pSoldier->usAnimState == SIDE_STEP_DUAL_RDY || pSoldier->usAnimState == WALKING_DUAL_RDY )
+    {
+        fAimAfterMove = TRUE;
+        pSoldier->usPendingAnimation = AIM_DUAL_STAND;
+        pSoldier->ubPendingDirection = pSoldier->ubDirection;
+    }
+    // OK, if we are the selected soldier, refresh some UI stuff
+    if ( pSoldier->ubID == (UINT8)gusSelectedSoldier )
+    {
+        gfUIRefreshArrows = TRUE;
+    }
+    // ATE: Play landing sound.....
+    if ( pSoldier->usAnimState == JUMP_OVER_BLOCKING_PERSON || pSoldier->usAnimState == LONG_JUMP )
+    {
+        PlaySoldierFootstepSound( pSoldier );
+    }
+    // If we are a robot, play stop sound...
+    if ( pSoldier->flags.uiStatusFlags & SOLDIER_ROBOT )
+    {
+        PlaySoldierJA2Sample( pSoldier->ubID, ROBOT_STOP, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+    }
+
+    // Update to middle if we're on destination
+    dXPos = pSoldier->pathing.sDestXPos;
+    dYPos = pSoldier->pathing.sDestYPos;
+    pSoldier->EVENT_SetSoldierPosition( dXPos, dYPos );
+#ifdef NETWORKED
+    // DEF: Test Code
+    StopSoldierMovementTime(pSoldier);
+#endif
+    // CHECK IF WE HAVE A PENDING ANIMATION
+    if ( pSoldier->usPendingAnimation != NO_PENDING_ANIMATION )
+    {
+        pSoldier->ChangeSoldierState( pSoldier->usPendingAnimation, 0 , FALSE );
+        pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
+
+        if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+        {
+            pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
+            pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+        }
+
+    }
+
+    // CHECK IF WE HAVE A PENDING ACTION
+    if ( pSoldier->ubWaitActionToDo )
+    {
+        if ( pSoldier->ubWaitActionToDo == 2 )
+        {
+            pSoldier->ubWaitActionToDo = 1;
+
+            if ( gubWaitingForAllMercsToExitCode == WAIT_FOR_MERCS_TO_WALKOFF_SCREEN )
+            {
+                pSoldier->pathing.usPathIndex--; // ATE wanted this line here...
+                AdjustSoldierPathToGoOffEdge( pSoldier, pSoldier->sGridNo, (UINT8)pSoldier->aiData.uiPendingActionData1 );
+                return FALSE;
+            }
+        }
+        else if ( pSoldier->ubWaitActionToDo == 1 )
+        {
+            pSoldier->ubWaitActionToDo = 0;
+            gbNumMercsUntilWaitingOver--;
+            pSoldier->SoldierGotoStationaryStance( );
+            // If we are at an exit-grid, make disappear.....
+            if ( gubWaitingForAllMercsToExitCode == WAIT_FOR_MERCS_TO_WALK_TO_GRIDNO )
+            {
+                RemoveSoldierFromTacticalSector( pSoldier, TRUE ); // Remove!
+            }
+        }
+    }
+    else if ( pSoldier->aiData.ubPendingAction != NO_PENDING_ACTION )
+    {
+        DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("We are inside the IF PENDING Animation with soldier #%d", pSoldier->ubID) );
+
+        if ( !HandleSoldierPendingActionAtDest( pSoldier, pfKeepMoving ) )
+        {
+            return FALSE;
+        }
+    }
+    else
+    {
+        // OK, ADJUST TO STANDING, WE ARE DONE
+        // DO NOTHING IF WE ARE UNCONSCIOUS
+        if ( pSoldier->stats.bLife >= OKLIFE )
+        {
+            if ( pSoldier->ubBodyType == CROW )
+            {
+                // If we are flying, don't stop!
+                if ( pSoldier->sHeightAdjustment == 0 )
+                {
+                    pSoldier->SoldierGotoStationaryStance( );
+                }
+            }
+            else
+            {
+                UnSetUIBusy( pSoldier->ubID );
+
+                if ( !fAimAfterMove ) // SANDRO - don't do this after movement with weapon raised
+                {
+                    // Flugente: if in turnbased combat and option is selected, do not go to standing animation
+                    // By this, we wont have to spend additional APs when we continue to run
+                    if ( (gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT) &&
+							pSoldier->IsSoldierPC() &&	// sevenfm: this option only for player
+							gGameExternalOptions.fNoStandingAnimAdjustInCombat &&
+                            !pSoldier->bCollapsed && 
+							!pSoldier->bBreathCollapsed )
+                    {
+                        // Flugente: We have to decide depending on the animation we have, otherwise we can cause bugs if we do this after being hit by an explosion etc.
+                        BOOLEAN dontadjustanim = FALSE;
+                        switch ( pSoldier->usAnimState )
+                        {
+                            case WALKING:
+                            case CROUCHING:
+                            case SWATTING:
+                            case RUNNING:
+                            case CRAWLING:
+                            case END_HURT_WALKING:
+                            case SWAT_BACKWARDS:
+                            case SWATTING_WK:
+                            case SWAT_BACKWARDS_WK:
+                            case SWAT_BACKWARDS_NOTHING:
+                            case RUNNING_W_PISTOL:
+                            case SIDE_STEP_WEAPON_RDY:
+                            case SIDE_STEP_DUAL_RDY:
+                            case WALKING_WEAPON_RDY:
+                            case WALKING_DUAL_RDY:
+                            case WALKING_ALTERNATIVE_RDY:
+                            case SIDE_STEP_ALTERNATIVE_RDY:
+                                dontadjustanim = TRUE;
+                                break;
+                        }
+
+                        if ( dontadjustanim )
+                        {
+                            pSoldier->AdjustNoAPToFinishMove( TRUE );
+
+                            pSoldier->usPendingAnimation        = NO_PENDING_ANIMATION;
+                            pSoldier->ubPendingDirection        = NO_PENDING_DIRECTION;
+                            pSoldier->aiData.ubPendingAction    = NO_PENDING_ACTION;
+                        }
+                        else
+                            pSoldier->SoldierGotoStationaryStance( );
+                    }
+					else
+					{
+						pSoldier->SoldierGotoStationaryStance();
+					}
+                }
+            }
+        }
+    }
+
+    // RESET MOVE FAST FLAG
+    if ( (pSoldier->ubProfile == NO_PROFILE)    )
+    {
+        pSoldier->flags.fUIMovementFast = FALSE;
+    }
+
+    // if AI moving and waiting to process something at end of
+    // move, have them handled the very next frame
+    if (pSoldier->ubQuoteActionID == QUOTE_ACTION_ID_CHECKFORDEST)
+    {
+        pSoldier->aiData.ubAIFlags |= AI_HANDLE_EVERY_FRAME;
+    }
+
+    (*pfKeepMoving) = FALSE;
+    return TRUE;
+}
+
+// Gemini: extracted next-tile path advancement from ExecuteOverhead
+static BOOLEAN HandleSoldierAdvanceToNextPathTile( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
+{
+    // Increment path....
+    pSoldier->pathing.usPathIndex++;
+
+    if ( pSoldier->pathing.usPathIndex > pSoldier->pathing.usPathDataSize )
+    {
+        pSoldier->pathing.usPathIndex = pSoldier->pathing.usPathDataSize;
+    }
+
+    // Are we at the end?
+    if ( pSoldier->pathing.usPathIndex == pSoldier->pathing.usPathDataSize )
+    {
+        // ATE: Pop up warning....
+        if ( pSoldier->pathing.usPathDataSize != MAX_PATH_LIST_SIZE )
+        {
+#ifdef JA2BETAVERSION
+            ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_TESTVERSION, L"Path for %s ( %d ) did not make merc get to dest (%d spaces away).",
+                    pSoldier->GetName(), pSoldier->ubID, PythSpacesAway( pSoldier->pathing.sFinalDestination, pSoldier->sGridNo) );
+#endif
+        }
+
+        // In case this is an AI person with the path-stored flag set,
+        // turn it OFF since we have exhausted our stored path
+        pSoldier->pathing.bPathStored = FALSE;                                      
+        if (!TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination))
+        {
+            // We have not made it to our dest... but it's better to let the AI handle this itself,
+            // on the very next fram
+            pSoldier->aiData.ubAIFlags |= AI_HANDLE_EVERY_FRAME;
+        }
+        else
+        {
+            // ATE: Added this to fcalilitate the fact
+            // that our final dest may now have people on it....
+            // 0verhaul:    But what if this is turn-based? The soldier may be waiting forever for
+            // the other one to leave the position, but since it's turn-based he never will.
+            // Is that an issue here?
+            // Yes, I think it is.  I found a situation where the soldier's path led through another
+            // soldier. The other soldier wasn't even at the destination but his path invariably
+            // led through that soldier.    Since this was set up to allow that, he ended up deadlocked
+            // in "take cover" mode waiting for the soldier right next to him to leave.
+            // So in turn-based mode, we will just allow the soldier to re-think his next move.
+            if ( gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT)
+            {
+                ActionDone( pSoldier);
+                pSoldier->SoldierGotoStationaryStance( );
+                return FALSE;
+            }
+            else
+            {
+                if ( FindBestPath( pSoldier, pSoldier->pathing.sFinalDestination, pSoldier->pathing.bLevel, pSoldier->usMovementMode,
+                            NO_COPYROUTE, PATH_THROUGH_PEOPLE ) != 0 )
+                {
+                    INT32 sNewGridNo;
+                    sNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( (UINT8)guiPathingData[ 0 ] ) );
+                    SetDelayedTileWaiting( pSoldier, sNewGridNo, 1 );
+                }
+
+                // We have not made it to our dest... set flag that we are waiting....
+                if ( !pSoldier->EVENT_InternalGetNewSoldierPath( pSoldier->pathing.sFinalDestination, pSoldier->usMovementMode, 2, FALSE ) )
+                {
+                    // ATE: To do here.... we could not get path, so we have to stop
+                    // 0verhaul:    May also need to clear the action type so that the soldier will know
+                    // to re-think another move instead of waiting for nothing to finish happening.
+                    pSoldier->SoldierGotoStationaryStance( );
+                    return FALSE;
+                }
+            }
+        }
+    }
+    else
+    {
+        // OK, Now find another dest grindo....
+        if ( !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_SPECIALMOVE ) )
+        {
+            // OK, now we want to see if we can continue to another tile...
+            if ( !HandleGotoNewGridNo( pSoldier, pfKeepMoving, FALSE, pSoldier->usAnimState ) )
+            {
+				DebugAI(String("ExecuteOverhead for [%d]: HandleGotoNewGridNo %d returned FALSE, (*pfKeepMoving)=%d", pSoldier->ubID, pSoldier->sGridNo, (*pfKeepMoving)));
+
+                return FALSE;
+            }
+			DebugAI(String("ExecuteOverhead for [%d]: HandleGotoNewGridNo %d returned TRUE, (*pfKeepMoving)=%d", pSoldier->ubID, pSoldier->sGridNo, (*pfKeepMoving)));
+        }
+        else
+        {
+            // Change desired direction
+            // Just change direction
+            pSoldier->EVENT_InternalSetSoldierDestination( (UINT8) pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], FALSE, pSoldier->usAnimState );
+        }
+
+        if ( gTacticalStatus.bBoxingState != NOT_BOXING && (gTacticalStatus.bBoxingState == BOXING_WAITING_FOR_PLAYER ||
+                    gTacticalStatus.bBoxingState == PRE_BOXING || gTacticalStatus.bBoxingState == BOXING) )
+        {
+            BoxingMovementCheck( pSoldier );
+        }
+    }
+    return TRUE;
+}
+
+// Gemini: extracted animation-frame and tile-movement update from ExecuteOverhead
+static BOOLEAN UpdateSoldierOverheadAnimAndMovement( SOLDIERTYPE *pSoldier )
+{
+    FLOAT dAngle;
+    BOOLEAN fKeepMoving;
+
+#ifndef BOUNDS_CHECKER
+    if ( TIMECOUNTERDONE( pSoldier->timeCounters.UpdateCounter, pSoldier->sAniDelay ) && pSoldier->sAniDelay != 10000 )
+#endif
+    {
+#ifdef NETWORKED
+        // DEF:
+        // Check for TIMING delay here only if in Realtime
+        if( gTacticalStatus.uiFlags & REALTIME)
+            if ( pSoldier->flags.fIsSoldierMoving )
+                CheckForSlowSoldier( pSoldier );
+#endif
+
+        // Check if we need to look for items
+        if ( pSoldier->flags.uiStatusFlags & SOLDIER_LOOKFOR_ITEMS )
+        {
+            RevealRoofsAndItems(pSoldier, TRUE, FALSE, pSoldier->pathing.bLevel, FALSE );
+            pSoldier->flags.uiStatusFlags &= (~SOLDIER_LOOKFOR_ITEMS);
+        }
+
+
+        // Check if we need to reposition light....
+        if ( pSoldier->flags.uiStatusFlags & SOLDIER_RECHECKLIGHT )
+        {
+            pSoldier->PositionSoldierLight( );
+            pSoldier->flags.uiStatusFlags &= (~SOLDIER_RECHECKLIGHT);
+        }
+
+        RESETTIMECOUNTER( pSoldier->timeCounters.UpdateCounter, pSoldier->sAniDelay );
+
+
+
+        // Check if we are moving and we deduct points and we have no points
+        if ( !( ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_MOVING | ANIM_SPECIALMOVE ) ) && pSoldier->flags.fNoAPToFinishMove ) && !pSoldier->flags.fPauseAllAnimation    )
+        {
+            if ( !AdjustToNextAnimationFrame( pSoldier ) )
+            {
+                return FALSE;
+            }
+            if ( !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_SPECIALMOVE ) )
+            {
+                HandleNextTileWaiting( pSoldier ); // Check if we are waiting for an opened path
+            }
+
+            // Update world data with new position, etc
+            // Determine gameworld cells corrds of guy
+            if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_MOVING | ANIM_SPECIALMOVE ) && !( pSoldier->flags.uiStatusFlags & SOLDIER_PAUSEANIMOVE ) )
+            {
+                fKeepMoving = TRUE;
+
+                pSoldier->flags.fPausedMove = FALSE;
+
+                // CHECK TO SEE IF WE'RE ON A MIDDLE TILE
+                if ( pSoldier->flags.fPastXDest && pSoldier->flags.fPastYDest )
+                {
+                    pSoldier->flags.fPastXDest = pSoldier->flags.fPastYDest = FALSE;
+                    // assign X/Y values back to make sure we are at the center of the tile
+                    // (to prevent mercs from going through corners of tiles and producing
+                    // structure data complaints)
+
+                    //pSoldier->dXPos = pSoldier->pathing.sDestXPos;
+                    //pSoldier->dYPos = pSoldier->pathing.sDestYPos;
+                    HandleBloodForNewGridNo( pSoldier );
+                    if ( !( ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_SPECIALMOVE ) && pSoldier->sGridNo != pSoldier->pathing.sFinalDestination) )
+                    {
+                        //OK, we're at the MIDDLE of a new tile...
+                        HandleAtNewGridNo( pSoldier, &fKeepMoving );
+                    }
+                    if ( gTacticalStatus.bBoxingState != NOT_BOXING && (gTacticalStatus.bBoxingState == BOXING_WAITING_FOR_PLAYER ||
+                                gTacticalStatus.bBoxingState == PRE_BOXING || gTacticalStatus.bBoxingState == BOXING) )
+                    {
+                        BoxingMovementCheck( pSoldier );
+                    }
+
+                    // Are we at our final destination?
+                    if ( pSoldier->pathing.sFinalDestination == pSoldier->sGridNo )
+                    {
+                        if ( !HandleSoldierArrivedAtFinalDestination( pSoldier, &fKeepMoving ) )
+                        {
+                            return FALSE;
+                        }
+                    }
+                    else if ( !pSoldier->flags.fNoAPToFinishMove )
+                    {
+                        if ( !HandleSoldierAdvanceToNextPathTile( pSoldier, &fKeepMoving ) )
+                        {
+                            return FALSE;
+                        }
+                    }
+                }
+
+                if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_PAUSEANIMOVE ) )
+                {
+                    fKeepMoving = FALSE;
+                }
+
+                // DO WALKING
+                if ( !pSoldier->flags.fPausedMove && fKeepMoving )
+                {
+                    // Determine deltas
+                    //  dDeltaX = pSoldier->pathing.sDestXPos - pSoldier->dXPos;
+                    //dDeltaY = pSoldier->pathing.sDestYPos - pSoldier->dYPos;
+
+                    // Determine angle
+                    //  dAngle = (FLOAT)atan2( dDeltaX, dDeltaY );
+                    dAngle = gdRadiansForAngle[ pSoldier->bMovementDirection ];
+
+					FLOAT movementchange = gAnimControl[pSoldier->usAnimState].dMovementChange;
+
+					// For walking, base it on body type!
+					if (pSoldier->usAnimState == WALKING ||
+						pSoldier->usAnimState == WALKING_WEAPON_RDY ||
+						pSoldier->usAnimState == WALKING_DUAL_RDY ||
+						pSoldier->usAnimState == WALKING_ALTERNATIVE_RDY)
+					{
+						movementchange = gubAnimWalkSpeeds[pSoldier->ubBodyType].dMovementChange;
+					}
+
+					pSoldier->MoveMerc(movementchange, dAngle, TRUE);
+                }
+
+            }
+            // Check for direction change
+            if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_TURNING )
+            {
+                pSoldier->TurnSoldier( );
+            }
+        }
+
+    }
+    return TRUE;
+}
+
+// Gemini: extracted sector-exit wait timeout and completion handling from ExecuteOverhead
+static void HandleMercsWaitingToExitSector( void )
+{
+    UINT32 cnt;
+    SOLDIERTYPE *pSoldier;
+
+    // Check if we should be doing a special event once guys get to a location...
+    if ( gubWaitingForAllMercsToExitCode != 0 )
+    {
+        // Check if we have gone past our time...
+        if ( ( GetJA2Clock( ) - guiWaitingForAllMercsToExitTimer ) > 2500 )
+        {
+            // OK, set num waiting to 0
+#ifdef JA2BETAVERSION
+            ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_DEBUG, L"Waiting too long for Mercs to exit...forcing entry." );
+#endif
+            gbNumMercsUntilWaitingOver = 0;
+
+            // Reset all waitng codes
+            for ( cnt = 0; cnt < guiNumMercSlots; cnt++ )
+            {
+                pSoldier = MercSlots[ cnt ];
+                if ( pSoldier != NULL )
+                {
+                    pSoldier->ubWaitActionToDo = 0;
+                }
+            }
+        }
+    }
+
+    if ( gbNumMercsUntilWaitingOver == 0 )
+    {
+        // ATE: Unset flag to ignore sight...
+        gTacticalStatus.uiFlags &= ( ~DISALLOW_SIGHT );
+
+
+        // OK cheif, do something here....
+        switch( gubWaitingForAllMercsToExitCode )
+        {
+            case WAIT_FOR_MERCS_TO_WALKOFF_SCREEN:
+
+                if ( ( gTacticalStatus.ubCurrentTeam == OUR_TEAM ) )
+                {
+                    guiPendingOverrideEvent = LU_ENDUILOCK;
+                    HandleTacticalUI( );
+                }
+                AllMercsHaveWalkedOffSector( );
+                break;
+
+            case WAIT_FOR_MERCS_TO_WALKON_SCREEN:
+
+                // OK, unset UI
+                if ( ( gTacticalStatus.ubCurrentTeam == OUR_TEAM ) )
+                {
+                    guiPendingOverrideEvent = LU_ENDUILOCK;
+                    HandleTacticalUI( );
+                }
+                break;
+
+            case WAIT_FOR_MERCS_TO_WALK_TO_GRIDNO:
+
+                // OK, unset UI
+                if ( ( gTacticalStatus.ubCurrentTeam == OUR_TEAM ) )
+                {
+                    guiPendingOverrideEvent = LU_ENDUILOCK;
+                    HandleTacticalUI( );
+                }
+                AllMercsWalkedToExitGrid( );
+                break;
+
+        }
+
+        // ATE; Turn off tactical status flag...
+        gTacticalStatus.uiFlags &= ( ~IGNORE_ALL_OBSTACLES );
+
+        gubWaitingForAllMercsToExitCode = 0;
+    }
+}
+
 BOOLEAN ExecuteOverhead( )
 {
     if( !COUNTERDONE( TOVERHEAD ) )
@@ -943,15 +1875,6 @@ BOOLEAN ExecuteOverhead( )
 
     UINT32                          cnt;
     SOLDIERTYPE*                    pSoldier;
-    INT16                           sAPCost;
-    INT16                           sBPCost;
-    FLOAT                           dXPos , dYPos;
-    FLOAT                           dAngle;
-    BOOLEAN                         fKeepMoving;
-    INT8                            bShadeLevel;
-    BOOLEAN                         fNoAPsForPendingAction;
-    INT32                           sGridNo;
-    STRUCTURE                       *pStructure;
     BOOLEAN                         fHandleAI = FALSE;
     // Diagnostic Stuff
     static INT32                    iTimerTest = 0;
@@ -1002,43 +1925,7 @@ BOOLEAN ExecuteOverhead( )
     {
         pSoldier = MercSlots[ cnt ];
 
-		if (!AreInMeanwhile())
-		{
-			// check goggles
-			if (InTurnbasedCombat() || gTacticalStatus.fEnemyInSector)
-			{
-				if (pSoldier && pSoldier->bActive && (pSoldier->bTeam == OUR_TEAM))
-				{
-					if (!(gTacticalStatus.ubFlags & TACTICAL_STATUS_GOGGLES_WARNING) && BadGoggles(pSoldier))
-					{
-						gTacticalStatus.ubFlags |= TACTICAL_STATUS_GOGGLES_WARNING;
-						// sevenfm: auto switch goggles when not in turnbased
-						if (InTurnbasedCombat())
-						{
-							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_CHECK_GOGGLES]);
-						}
-						else
-						{
-							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_EQUIP_GOGGLES]);
-							HandleTBSwapGoggles();
-						}
-					}
-				}
-			}
-
-			// check backpacks
-			if (InTurnbasedCombat())
-			{
-				if (pSoldier && pSoldier->bActive && (pSoldier->bTeam == OUR_TEAM))
-				{
-					if (!(gTacticalStatus.ubFlags & TACTICAL_STATUS_BACKPACK_WARNING) && pSoldier->inv[BPACKPOCKPOS].exists())
-					{
-						gTacticalStatus.ubFlags |= TACTICAL_STATUS_BACKPACK_WARNING;
-						ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_CHECK_BACKPACKS]);
-					}
-				}
-			}
-		}		
+        CheckPlayerGogglesAndBackpackWarnings( pSoldier );
 
         // Synchronize for upcoming soldier counters
         SYNCTIMECOUNTER( );
@@ -1046,817 +1933,13 @@ BOOLEAN ExecuteOverhead( )
         {
 			//DebugAI(String("ExecuteOverhead for [%d]", pSoldier->ubID));
 
-            HandlePanelFaceAnimations( pSoldier );
-
-            // Handle damage counters
-            if ( pSoldier->flags.fDisplayDamage )
-            {
-                if ( TIMECOUNTERDONE( pSoldier->timeCounters.DamageCounter, DAMAGE_DISPLAY_DELAY ) )
-                {
-                    pSoldier->bDisplayDamageCount++;
-                    pSoldier->sDamageX+=1;
-                    pSoldier->sDamageY-=1;
-
-                    RESETTIMECOUNTER( pSoldier->timeCounters.DamageCounter, DAMAGE_DISPLAY_DELAY );
-                }
-
-                if ( pSoldier->bDisplayDamageCount >= 8 )
-                {
-                    pSoldier->bDisplayDamageCount = 0;
-                    pSoldier->sDamage = 0;
-                    pSoldier->flags.fDisplayDamage = FALSE;
-					// sevenfm: also zero damage info from this attack
-					pSoldier->iLastBulletImpact = 0;
-					pSoldier->iLastArmourProtection = 0;
-                }
-
-            }
-
-            // Handle reload counters
-            if ( pSoldier->flags.fReloading )
-            {
-                if ( TIMECOUNTERDONE( pSoldier->timeCounters.ReloadCounter, pSoldier->sReloadDelay ) )
-                {
-                    pSoldier->flags.fReloading = FALSE;
-                    pSoldier->flags.fPauseAim   = FALSE;
-                }
-            }
-#ifdef JA2UB                
-            //Ja25 UB
-            // ATE: JA25 additon - poll for getting up from start of game...
-            if( pSoldier->fWaitingToGetupFromJA25Start )
-            {
-                if( !DialogueActive( ) )
-                {
-                    ///if the timer is done, AND no one is talking
-                    if( TIMECOUNTERDONE( pSoldier->GetupFromJA25StartCounter, 0 ) )
-                    {
-                        //make sure they wont say this again
-                        pSoldier->fWaitingToGetupFromJA25Start = FALSE;
-
-                        //
-                        //Get the soldier that should say the quote
-                        //
-
-                        //if the merc is one of the mercs who has Quote 80, say that
-                        if( pSoldier->ubProfile == GASTON_UB ||//GASTON
-                                pSoldier->ubProfile == STOGIE_UB ||//STOGIE
-                                pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__PLAYER_CHARACTER )
-                        {
-                            TacticalCharacterDialogue( pSoldier, QUOTE_REPUTATION_REFUSAL );
-                        }
-                        else
-                        {
-                            // Now make them say their curse sound
-                            pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-                        }
-
-                        SpecialCharacterDialogueEvent( DIALOGUE_SPECIAL_EVENT_MULTIPURPOSE, pSoldier->ubProfile, 0, 0, pSoldier->iFaceIndex, 0 );
-                    }
-                }
-                else
-                {
-                    pSoldier->GetupFromJA25StartCounter += giTimerDiag;
-                }
-            }
-
-#endif
-            // Checkout fading
-            if ( pSoldier->flags.fBeginFade )
-            {
-                if ( TIMECOUNTERDONE( pSoldier->timeCounters.FadeCounter, NEW_FADE_DELAY ) )
-                {
-                    RESETTIMECOUNTER( pSoldier->timeCounters.FadeCounter, NEW_FADE_DELAY );
-
-                    // Fade out....
-                    if ( pSoldier->flags.fBeginFade == 1 )
-                    {
-                        bShadeLevel = (pSoldier->ubFadeLevel&0x0f);
-                        bShadeLevel=min(bShadeLevel+1, SHADE_MIN);
-                        if ( bShadeLevel >= ( SHADE_MIN - 3 ) )
-                        {
-                            pSoldier->flags.fBeginFade = FALSE;
-                            pSoldier->bVisible = -1;
-                            // Set levelnode shade level....
-                            if ( pSoldier->pLevelNode )
-                            {
-                                pSoldier->pLevelNode->ubShadeLevel = bShadeLevel;
-                            }
-                            // Set Anim speed accordingly!
-                            SetSoldierAniSpeed( pSoldier );
-                        }
-                        bShadeLevel|=(pSoldier->ubFadeLevel&0x30);
-                        pSoldier->ubFadeLevel = bShadeLevel;
-                    }
-                    else if ( pSoldier->flags.fBeginFade == 2 )
-                    {
-                        bShadeLevel = (pSoldier->ubFadeLevel&0x0f);
-                        bShadeLevel = bShadeLevel-1;
-                        if ( bShadeLevel <= 0 )
-                        {
-                            bShadeLevel = 0;
-                        }
-                        if ( bShadeLevel <= (gpWorldLevelData[ pSoldier->sGridNo ].pLandHead->ubShadeLevel ) )
-                        {
-                            bShadeLevel = (gpWorldLevelData[ pSoldier->sGridNo ].pLandHead->ubShadeLevel );
-                            pSoldier->flags.fBeginFade = FALSE;
-                            // Set levelnode shade level....
-                            if ( pSoldier->pLevelNode )
-                            {
-                                pSoldier->pLevelNode->ubShadeLevel = bShadeLevel;
-                            }
-                            // Set Anim speed accordingly!
-                            SetSoldierAniSpeed( pSoldier );
-                        }
-                        bShadeLevel|=(pSoldier->ubFadeLevel&0x30);
-                        pSoldier->ubFadeLevel = bShadeLevel;
-                    }
-                }
-            }
-
-            // Check if we have a new visibility and shade accordingly down
-            if ( pSoldier->bLastRenderVisibleValue != pSoldier->bVisible    )
-            {
-                HandleCrowShadowVisibility( pSoldier );
-                // Check for fade out....
-                if ( pSoldier->bVisible == -1 && pSoldier->bLastRenderVisibleValue >= 0 )
-                {                       
-                    if (!TileIsOutOfBounds(pSoldier->sGridNo))
-                    {
-                        pSoldier->ubFadeLevel = gpWorldLevelData[ pSoldier->sGridNo ].pLandHead->ubShadeLevel;
-                    }
-                    pSoldier->flags.fBeginFade  = TRUE;
-                    pSoldier->sLocationOfFadeStart = pSoldier->sGridNo;
-                    // OK, re-evaluate guy's roof marker
-                    HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, FALSE, FALSE );
-                    pSoldier->bVisible = -2;
-                }
-                // Check for fade in.....
-                if ( pSoldier->bVisible != -1 && pSoldier->bLastRenderVisibleValue == -1 && pSoldier->bTeam != gbPlayerNum )
-                {
-                    pSoldier->ubFadeLevel = ( SHADE_MIN - 3 );
-                    pSoldier->flags.fBeginFade  = 2;
-                    pSoldier->sLocationOfFadeStart = pSoldier->sGridNo;
-
-                    // OK, re-evaluate guy's roof marker
-                    HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, TRUE, FALSE );
-                }
-            }
-            pSoldier->bLastRenderVisibleValue = pSoldier->bVisible;
-
-            // Handle stationary polling...
-            if ( ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_STATIONARY ) || pSoldier->flags.fNoAPToFinishMove )
-            {
-                // Are are stationary....
-                // Were we once moving...?
-                if ( pSoldier->flags.fSoldierWasMoving && pSoldier->bVisible > -1 )
-                {
-                    pSoldier->flags.fSoldierWasMoving = FALSE;
-
-                    HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, TRUE, FALSE );
-
-                    if ( !gGameSettings.fOptions[ TOPTION_MERC_ALWAYS_LIGHT_UP ] )
-                    {
-                        pSoldier->DeleteSoldierLight( );
-                        pSoldier->SetCheckSoldierLightFlag( );
-                    }
-                }
-            }
-            else
-            {
-                // We are moving....
-                // Were we once stationary?
-                if ( !pSoldier->flags.fSoldierWasMoving )
-                {
-                    pSoldier->flags.fSoldierWasMoving = TRUE;
-                    HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, FALSE, FALSE );
-                }
-            }
+            UpdateSoldierOverheadVisualsAndCounters( pSoldier );
 
             // Handle animation update counters
             // ATE: Added additional check here for special value of anispeed that pauses all updates
-#ifndef BOUNDS_CHECKER
-            if ( TIMECOUNTERDONE( pSoldier->timeCounters.UpdateCounter, pSoldier->sAniDelay ) && pSoldier->sAniDelay != 10000 )
-#endif
+            if ( !UpdateSoldierOverheadAnimAndMovement( pSoldier ) )
             {
-#ifdef NETWORKED
-                // DEF:
-                // Check for TIMING delay here only if in Realtime
-                if( gTacticalStatus.uiFlags & REALTIME)
-                    if ( pSoldier->flags.fIsSoldierMoving )
-                        CheckForSlowSoldier( pSoldier );
-#endif
-
-                // Check if we need to look for items
-                if ( pSoldier->flags.uiStatusFlags & SOLDIER_LOOKFOR_ITEMS )
-                {
-                    RevealRoofsAndItems(pSoldier, TRUE, FALSE, pSoldier->pathing.bLevel, FALSE );
-                    pSoldier->flags.uiStatusFlags &= (~SOLDIER_LOOKFOR_ITEMS);
-                }
-
-
-                // Check if we need to reposition light....
-                if ( pSoldier->flags.uiStatusFlags & SOLDIER_RECHECKLIGHT )
-                {
-                    pSoldier->PositionSoldierLight( );
-                    pSoldier->flags.uiStatusFlags &= (~SOLDIER_RECHECKLIGHT);
-                }
-
-                RESETTIMECOUNTER( pSoldier->timeCounters.UpdateCounter, pSoldier->sAniDelay );
-
-                fNoAPsForPendingAction = FALSE;
-
-#ifdef NETWORKED
-                // Get the path update, if there is 1
-                if (pSoldier->flags.fSoldierUpdatedFromNetwork)
-                    UpdateSoldierFromNetwork(pSoldier);
-#endif
-
-                // Check if we are moving and we deduct points and we have no points
-                if ( !( ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_MOVING | ANIM_SPECIALMOVE ) ) && pSoldier->flags.fNoAPToFinishMove ) && !pSoldier->flags.fPauseAllAnimation    )
-                {
-                    if ( !AdjustToNextAnimationFrame( pSoldier ) )
-                    {
-                        continue;
-                    }
-                    if ( !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_SPECIALMOVE ) )
-                    {
-                        HandleNextTileWaiting( pSoldier ); // Check if we are waiting for an opened path
-                    }
-
-                    // Update world data with new position, etc
-                    // Determine gameworld cells corrds of guy
-                    if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_MOVING | ANIM_SPECIALMOVE ) && !( pSoldier->flags.uiStatusFlags & SOLDIER_PAUSEANIMOVE ) )
-                    {
-                        fKeepMoving = TRUE;
-
-                        pSoldier->flags.fPausedMove = FALSE;
-
-                        // CHECK TO SEE IF WE'RE ON A MIDDLE TILE
-                        if ( pSoldier->flags.fPastXDest && pSoldier->flags.fPastYDest )
-                        {
-                            pSoldier->flags.fPastXDest = pSoldier->flags.fPastYDest = FALSE;
-                            // assign X/Y values back to make sure we are at the center of the tile
-                            // (to prevent mercs from going through corners of tiles and producing
-                            // structure data complaints)
-
-                            //pSoldier->dXPos = pSoldier->pathing.sDestXPos;
-                            //pSoldier->dYPos = pSoldier->pathing.sDestYPos;
-                            HandleBloodForNewGridNo( pSoldier );
-                            if ( !( ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_SPECIALMOVE ) && pSoldier->sGridNo != pSoldier->pathing.sFinalDestination) )
-                            {
-                                //OK, we're at the MIDDLE of a new tile...
-                                HandleAtNewGridNo( pSoldier, &fKeepMoving );
-                            }
-                            if ( gTacticalStatus.bBoxingState != NOT_BOXING && (gTacticalStatus.bBoxingState == BOXING_WAITING_FOR_PLAYER ||
-                                        gTacticalStatus.bBoxingState == PRE_BOXING || gTacticalStatus.bBoxingState == BOXING) )
-                            {
-                                BoxingMovementCheck( pSoldier );
-                            }
-
-                            // Are we at our final destination?
-                            if ( pSoldier->pathing.sFinalDestination == pSoldier->sGridNo )
-                            {
-                                // Cancel path....
-                                pSoldier->pathing.usPathIndex = pSoldier->pathing.usPathDataSize = 0;
-                                // Cancel reverse
-                                pSoldier->bReverse = FALSE;
-                                BOOLEAN fAimAfterMove = FALSE;
-                                if ( pSoldier->usAnimState == WALKING_ALTERNATIVE_RDY || pSoldier->usAnimState == SIDE_STEP_ALTERNATIVE_RDY )
-                                {
-                                    fAimAfterMove = TRUE;
-                                    pSoldier->usPendingAnimation = AIM_ALTERNATIVE_STAND;
-                                    pSoldier->ubPendingDirection = pSoldier->ubDirection;
-                                }
-                                else if ( pSoldier->usAnimState == SIDE_STEP_WEAPON_RDY || pSoldier->usAnimState == WALKING_WEAPON_RDY )
-                                {
-                                    fAimAfterMove = TRUE;
-                                    pSoldier->usPendingAnimation = AIM_RIFLE_STAND;
-                                    pSoldier->ubPendingDirection = pSoldier->ubDirection;
-                                }
-                                else if ( pSoldier->usAnimState == SIDE_STEP_DUAL_RDY || pSoldier->usAnimState == WALKING_DUAL_RDY )
-                                {
-                                    fAimAfterMove = TRUE;
-                                    pSoldier->usPendingAnimation = AIM_DUAL_STAND;
-                                    pSoldier->ubPendingDirection = pSoldier->ubDirection;
-                                }
-                                // OK, if we are the selected soldier, refresh some UI stuff
-                                if ( pSoldier->ubID == (UINT8)gusSelectedSoldier )
-                                {
-                                    gfUIRefreshArrows = TRUE;
-                                }
-                                // ATE: Play landing sound.....
-                                if ( pSoldier->usAnimState == JUMP_OVER_BLOCKING_PERSON || pSoldier->usAnimState == LONG_JUMP )
-                                {
-                                    PlaySoldierFootstepSound( pSoldier );
-                                }
-                                // If we are a robot, play stop sound...
-                                if ( pSoldier->flags.uiStatusFlags & SOLDIER_ROBOT )
-                                {
-                                    PlaySoldierJA2Sample( pSoldier->ubID, ROBOT_STOP, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-                                }
-
-                                // Update to middle if we're on destination
-                                dXPos = pSoldier->pathing.sDestXPos;
-                                dYPos = pSoldier->pathing.sDestYPos;
-                                pSoldier->EVENT_SetSoldierPosition( dXPos, dYPos );
-#ifdef NETWORKED
-                                // DEF: Test Code
-                                StopSoldierMovementTime(pSoldier);
-#endif
-                                // CHECK IF WE HAVE A PENDING ANIMATION
-                                if ( pSoldier->usPendingAnimation != NO_PENDING_ANIMATION )
-                                {
-                                    pSoldier->ChangeSoldierState( pSoldier->usPendingAnimation, 0 , FALSE );
-                                    pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
-
-                                    if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
-                                    {
-                                        pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
-                                        pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
-                                    }
-
-                                }
-
-                                // CHECK IF WE HAVE A PENDING ACTION
-                                if ( pSoldier->ubWaitActionToDo )
-                                {
-                                    if ( pSoldier->ubWaitActionToDo == 2 )
-                                    {
-                                        pSoldier->ubWaitActionToDo = 1;
-
-                                        if ( gubWaitingForAllMercsToExitCode == WAIT_FOR_MERCS_TO_WALKOFF_SCREEN )
-                                        {
-                                            pSoldier->pathing.usPathIndex--; // ATE wanted this line here...
-                                            AdjustSoldierPathToGoOffEdge( pSoldier, pSoldier->sGridNo, (UINT8)pSoldier->aiData.uiPendingActionData1 );
-                                            continue;
-                                        }
-                                    }
-                                    else if ( pSoldier->ubWaitActionToDo == 1 )
-                                    {
-                                        pSoldier->ubWaitActionToDo = 0;
-                                        gbNumMercsUntilWaitingOver--;
-                                        pSoldier->SoldierGotoStationaryStance( );
-                                        // If we are at an exit-grid, make disappear.....
-                                        if ( gubWaitingForAllMercsToExitCode == WAIT_FOR_MERCS_TO_WALK_TO_GRIDNO )
-                                        {
-                                            RemoveSoldierFromTacticalSector( pSoldier, TRUE ); // Remove!
-                                        }
-                                    }
-                                }
-                                else if ( pSoldier->aiData.ubPendingAction != NO_PENDING_ACTION )
-                                {
-                                    DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("We are inside the IF PENDING Animation with soldier #%d", pSoldier->ubID) );
-
-                                    if ( pSoldier->aiData.ubPendingAction == MERC_OPENDOOR ||   pSoldier->aiData.ubPendingAction == MERC_OPENSTRUCT )
-                                    {
-                                        sGridNo                              = pSoldier->aiData.sPendingActionData2;
-                                        //usStructureID         = (UINT16)pSoldier->aiData.uiPendingActionData1;
-                                        //pStructure = FindStructureByID( sGridNo, usStructureID );
-
-                                        // LOOK FOR STRUCT OPENABLE
-                                        pStructure = FindStructure( sGridNo, STRUCTURE_OPENABLE );
-
-                                        if ( pStructure == NULL )
-                                        {
-#ifdef JA2BETAVERSION
-                                            ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_BETAVERSION, L"Told to open struct at %d and none was found", sGridNo );
-#endif
-											// r8871: Flugente: if there is no structure for us to interact with, stop
-											pSoldier->EVENT_StopMerc( pSoldier->sGridNo, pSoldier->ubDirection );
-											pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                            fKeepMoving = FALSE;
-                                        }
-                                        else
-                                        {
-                                            CalcInteractiveObjectAPs( pSoldier, sGridNo, pStructure, &sAPCost, &sBPCost ); // SANDRO - added argument
-
-                                            if ( EnoughPoints( pSoldier, sAPCost, sBPCost , TRUE ) )
-                                            {
-                                                InteractWithInteractiveObject( pSoldier, pStructure, pSoldier->aiData.bPendingActionData3 );
-                                            }
-                                            else
-                                            {
-                                                fNoAPsForPendingAction = TRUE;
-                                            }
-                                        }
-                                    }
-                                    if ( pSoldier->aiData.ubPendingAction == MERC_PICKUPITEM    )
-                                    {
-                                        sGridNo = pSoldier->aiData.sPendingActionData2;
-
-                                        if ( sGridNo == pSoldier->sGridNo )
-                                        {
-                                            // OK, now, if in realtime
-                                            if ( !( gTacticalStatus.uiFlags & INCOMBAT ) )
-                                            {
-                                                // If the two gridnos are not the same, check to see if we can
-                                                // now go into it
-                                                if ( sGridNo != (pSoldier->aiData.uiPendingActionData4 ))
-                                                {
-                                                    if ( NewOKDestination( pSoldier, pSoldier->aiData.uiPendingActionData4, TRUE, pSoldier->pathing.bLevel ) )
-                                                    {
-                                                        // GOTO NEW TILE!
-                                                        SoldierPickupItem( pSoldier, pSoldier->aiData.uiPendingActionData1, pSoldier->aiData.uiPendingActionData4, pSoldier->aiData.bPendingActionData3 );
-                                                        continue;
-                                                    }
-                                                }
-                                            }
-
-                                            // OK MORON, DOUBLE CHECK THAT THE ITEM EXISTS HERE...
-                                            if ( pSoldier->aiData.uiPendingActionData1 != ITEM_PICKUP_ACTION_ALL )
-                                            {
-                                                PickPickupAnimation( pSoldier, pSoldier->aiData.uiPendingActionData1, pSoldier->aiData.uiPendingActionData4, pSoldier->aiData.bPendingActionData3 );
-                                            }
-                                            else
-                                            {
-                                                PickPickupAnimation( pSoldier, pSoldier->aiData.uiPendingActionData1, pSoldier->aiData.uiPendingActionData4, pSoldier->aiData.bPendingActionData3 );
-                                            }
-                                        }
-                                        else
-                                        {
-                                            pSoldier->SoldierGotoStationaryStance( );
-                                        }
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_PUNCH    )
-                                    {
-                                        // for the benefit of the AI
-                                        pSoldier->aiData.bAction = AI_ACTION_KNIFE_STAB;
-
-                                        pSoldier->EVENT_SoldierBeginPunchAttack( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_TALK )
-                                    {
-                                        pSoldier->PlayerSoldierStartTalking( (UINT8)pSoldier->aiData.uiPendingActionData1, TRUE );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_DROPBOMB )
-                                    {
-                                        pSoldier->EVENT_SoldierBeginDropBomb( );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_STEAL    )
-                                    {
-                                        //pSoldier->pathing.bDesiredDirection = pSoldier->aiData.bPendingActionData3;
-                                        pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->aiData.bPendingActionData3 );
-                                        // if we are crouching or prone, use steal in crouch 
-                                        if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_PRONE || gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH )
-                                        {
-                                            pSoldier->EVENT_InitNewSoldierAnim( STEAL_ITEM_CROUCHED, 0 , FALSE );
-                                        }
-                                        else // otherwise determine our target position
-                                        {
-                                            SOLDIERTYPE *pTarget;
-                                            UINT16 usSoldierIndex;
-                                            usSoldierIndex = WhoIsThere2( pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel );
-                                            if ( usSoldierIndex != NOBODY )
-                                            {
-                                                pTarget = MercPtrs[ usSoldierIndex ];
-
-                                                // we always need to crouch to prone target
-                                                if ( gAnimControl[ pTarget->usAnimState ].ubEndHeight == ANIM_PRONE )
-                                                    pSoldier->EVENT_InitNewSoldierAnim( STEAL_ITEM_CROUCHED, 0 , FALSE );
-                                                else
-                                                    pSoldier->EVENT_InitNewSoldierAnim( STEAL_ITEM, 0 , FALSE );
-                                            }
-                                            else // strange things can happe??
-                                            {
-                                                pSoldier->EVENT_InitNewSoldierAnim( STEAL_ITEM, 0 , FALSE );
-                                            }
-
-                                        }
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_KNIFEATTACK)
-                                    {
-                                        // for the benefit of the AI
-                                        pSoldier->aiData.bAction = AI_ACTION_KNIFE_STAB;
-
-                                        pSoldier->EVENT_SoldierBeginBladeAttack( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_GIVEAID  )
-                                    {
-                                        pSoldier->EVENT_SoldierBeginFirstAid( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_REPAIR   )
-                                    {
-                                        pSoldier->EVENT_SoldierBeginRepair( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_FUEL_VEHICLE )
-                                    {
-                                        pSoldier->EVENT_SoldierBeginRefuel( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_RELOADROBOT  )
-                                    {
-                                        pSoldier->EVENT_SoldierBeginReloadRobot( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3, (INT8)pSoldier->aiData.uiPendingActionData1 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_TAKEBLOOD    )
-                                    {
-                                        pSoldier->EVENT_SoldierBeginTakeBlood( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_ATTACH_CAN )
-                                    {
-                                        pSoldier->EVENT_SoldierBeginAttachCan( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_ENTER_VEHICLE    )
-                                    {
-                                        pSoldier->EVENT_SoldierEnterVehicle( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                        continue;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_CUTFFENCE )
-                                    {
-                                        pSoldier->EVENT_SoldierBeginCutFence( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_BUILD_FORTIFICATION )
-                                    {
-                                        pSoldier->EVENT_SoldierBuildStructure( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_HANDCUFF_PERSON )
-                                    {
-                                        pSoldier->EVENT_SoldierHandcuffPerson( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_APPLYITEM )
-                                    {
-                                        pSoldier->EVENT_SoldierApplyItemToPerson( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-                                    else if ( pSoldier->aiData.ubPendingAction == MERC_GIVEITEM )
-                                    {
-                                        pSoldier->EVENT_SoldierBeginGiveItem( );
-                                        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
-                                    }
-
-                                    if ( fNoAPsForPendingAction )
-                                    {
-                                        // Change status of guy to waiting
-                                        HaltMoveForSoldierOutOfPoints( pSoldier );
-                                        fKeepMoving = FALSE;
-                                        pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
-                                        pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
-                                    }
-
-                                }
-                                else
-                                {
-                                    // OK, ADJUST TO STANDING, WE ARE DONE
-                                    // DO NOTHING IF WE ARE UNCONSCIOUS
-                                    if ( pSoldier->stats.bLife >= OKLIFE )
-                                    {
-                                        if ( pSoldier->ubBodyType == CROW )
-                                        {
-                                            // If we are flying, don't stop!
-                                            if ( pSoldier->sHeightAdjustment == 0 )
-                                            {
-                                                pSoldier->SoldierGotoStationaryStance( );
-                                            }
-                                        }
-                                        else
-                                        {
-                                            UnSetUIBusy( pSoldier->ubID );
-
-                                            if ( !fAimAfterMove ) // SANDRO - don't do this after movement with weapon raised
-                                            {
-                                                // Flugente: if in turnbased combat and option is selected, do not go to standing animation
-                                                // By this, we wont have to spend additional APs when we continue to run
-                                                if ( (gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT) &&
-														pSoldier->IsSoldierPC() &&	// sevenfm: this option only for player
-														gGameExternalOptions.fNoStandingAnimAdjustInCombat &&
-                                                        !pSoldier->bCollapsed && 
-														!pSoldier->bBreathCollapsed )
-                                                {
-                                                    // Flugente: We have to decide depending on the animation we have, otherwise we can cause bugs if we do this after being hit by an explosion etc.
-                                                    BOOLEAN dontadjustanim = FALSE;
-                                                    switch ( pSoldier->usAnimState )
-                                                    {
-                                                        case WALKING:
-                                                        case CROUCHING:
-                                                        case SWATTING:
-                                                        case RUNNING:
-                                                        case CRAWLING:
-                                                        case END_HURT_WALKING:
-                                                        case SWAT_BACKWARDS:
-                                                        case SWATTING_WK:
-                                                        case SWAT_BACKWARDS_WK:
-                                                        case SWAT_BACKWARDS_NOTHING:
-                                                        case RUNNING_W_PISTOL:
-                                                        case SIDE_STEP_WEAPON_RDY:
-                                                        case SIDE_STEP_DUAL_RDY:
-                                                        case WALKING_WEAPON_RDY:
-                                                        case WALKING_DUAL_RDY:
-                                                        case WALKING_ALTERNATIVE_RDY:
-                                                        case SIDE_STEP_ALTERNATIVE_RDY:
-                                                            dontadjustanim = TRUE;
-                                                            break;
-                                                    }
-
-                                                    if ( dontadjustanim )
-                                                    {
-                                                        pSoldier->AdjustNoAPToFinishMove( TRUE );
-
-                                                        pSoldier->usPendingAnimation        = NO_PENDING_ANIMATION;
-                                                        pSoldier->ubPendingDirection        = NO_PENDING_DIRECTION;
-                                                        pSoldier->aiData.ubPendingAction    = NO_PENDING_ACTION;
-                                                    }
-                                                    else
-                                                        pSoldier->SoldierGotoStationaryStance( );
-                                                }
-												else
-												{
-													pSoldier->SoldierGotoStationaryStance();
-												}
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // RESET MOVE FAST FLAG
-                                if ( (pSoldier->ubProfile == NO_PROFILE)    )
-                                {
-                                    pSoldier->flags.fUIMovementFast = FALSE;
-                                }
-
-                                // if AI moving and waiting to process something at end of
-                                // move, have them handled the very next frame
-                                if (pSoldier->ubQuoteActionID == QUOTE_ACTION_ID_CHECKFORDEST)
-                                {
-                                    pSoldier->aiData.ubAIFlags |= AI_HANDLE_EVERY_FRAME;
-                                }
-
-                                fKeepMoving = FALSE;
-                            }
-                            else if ( !pSoldier->flags.fNoAPToFinishMove )
-                            {
-                                // Increment path....
-                                pSoldier->pathing.usPathIndex++;
-
-                                if ( pSoldier->pathing.usPathIndex > pSoldier->pathing.usPathDataSize )
-                                {
-                                    pSoldier->pathing.usPathIndex = pSoldier->pathing.usPathDataSize;
-                                }
-
-                                // Are we at the end?
-                                if ( pSoldier->pathing.usPathIndex == pSoldier->pathing.usPathDataSize )
-                                {
-                                    // ATE: Pop up warning....
-                                    if ( pSoldier->pathing.usPathDataSize != MAX_PATH_LIST_SIZE )
-                                    {
-#ifdef JA2BETAVERSION
-                                        ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_TESTVERSION, L"Path for %s ( %d ) did not make merc get to dest (%d spaces away).",
-                                                pSoldier->GetName(), pSoldier->ubID, PythSpacesAway( pSoldier->pathing.sFinalDestination, pSoldier->sGridNo) );
-#endif
-                                    }
-
-                                    // In case this is an AI person with the path-stored flag set,
-                                    // turn it OFF since we have exhausted our stored path
-                                    pSoldier->pathing.bPathStored = FALSE;                                      
-                                    if (!TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination))
-                                    {
-                                        // We have not made it to our dest... but it's better to let the AI handle this itself,
-                                        // on the very next fram
-                                        pSoldier->aiData.ubAIFlags |= AI_HANDLE_EVERY_FRAME;
-                                    }
-                                    else
-                                    {
-                                        // ATE: Added this to fcalilitate the fact
-                                        // that our final dest may now have people on it....
-                                        // 0verhaul:    But what if this is turn-based? The soldier may be waiting forever for
-                                        // the other one to leave the position, but since it's turn-based he never will.
-                                        // Is that an issue here?
-                                        // Yes, I think it is.  I found a situation where the soldier's path led through another
-                                        // soldier. The other soldier wasn't even at the destination but his path invariably
-                                        // led through that soldier.    Since this was set up to allow that, he ended up deadlocked
-                                        // in "take cover" mode waiting for the soldier right next to him to leave.
-                                        // So in turn-based mode, we will just allow the soldier to re-think his next move.
-                                        if ( gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT)
-                                        {
-                                            ActionDone( pSoldier);
-                                            pSoldier->SoldierGotoStationaryStance( );
-                                            continue;
-                                        }
-                                        else
-                                        {
-                                            if ( FindBestPath( pSoldier, pSoldier->pathing.sFinalDestination, pSoldier->pathing.bLevel, pSoldier->usMovementMode,
-                                                        NO_COPYROUTE, PATH_THROUGH_PEOPLE ) != 0 )
-                                            {
-                                                INT32 sNewGridNo;
-                                                sNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( (UINT8)guiPathingData[ 0 ] ) );
-                                                SetDelayedTileWaiting( pSoldier, sNewGridNo, 1 );
-                                            }
-
-                                            // We have not made it to our dest... set flag that we are waiting....
-                                            if ( !pSoldier->EVENT_InternalGetNewSoldierPath( pSoldier->pathing.sFinalDestination, pSoldier->usMovementMode, 2, FALSE ) )
-                                            {
-                                                // ATE: To do here.... we could not get path, so we have to stop
-                                                // 0verhaul:    May also need to clear the action type so that the soldier will know
-                                                // to re-think another move instead of waiting for nothing to finish happening.
-                                                pSoldier->SoldierGotoStationaryStance( );
-                                                continue;
-                                            }
-                                        }
-                                    }
-                                }
-                                else
-                                {
-                                    // OK, Now find another dest grindo....
-                                    if ( !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_SPECIALMOVE ) )
-                                    {
-                                        // OK, now we want to see if we can continue to another tile...
-                                        if ( !HandleGotoNewGridNo( pSoldier, &fKeepMoving, FALSE, pSoldier->usAnimState ) )
-                                        {
-											DebugAI(String("ExecuteOverhead for [%d]: HandleGotoNewGridNo %d returned FALSE, fKeepMoving=%d", pSoldier->ubID, pSoldier->sGridNo, fKeepMoving));
-
-                                            continue;
-                                        }
-										DebugAI(String("ExecuteOverhead for [%d]: HandleGotoNewGridNo %d returned TRUE, fKeepMoving=%d", pSoldier->ubID, pSoldier->sGridNo, fKeepMoving));
-                                    }
-                                    else
-                                    {
-                                        // Change desired direction
-                                        // Just change direction
-                                        pSoldier->EVENT_InternalSetSoldierDestination( (UINT8) pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], FALSE, pSoldier->usAnimState );
-                                    }
-
-                                    if ( gTacticalStatus.bBoxingState != NOT_BOXING && (gTacticalStatus.bBoxingState == BOXING_WAITING_FOR_PLAYER ||
-                                                gTacticalStatus.bBoxingState == PRE_BOXING || gTacticalStatus.bBoxingState == BOXING) )
-                                    {
-                                        BoxingMovementCheck( pSoldier );
-                                    }
-                                }
-                            }
-                        }
-
-                        if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_PAUSEANIMOVE ) )
-                        {
-                            fKeepMoving = FALSE;
-                        }
-
-                        BOOLEAN executeCondition = FALSE;
-
-                        if (is_networked)
-                        {
-                            if ( !pSoldier->flags.fPausedMove && fKeepMoving && !pSoldier->flags.fNoAPToFinishMove )
-                                executeCondition = TRUE;
-                        }   
-                        else
-                        {
-                            if ( !pSoldier->flags.fPausedMove && fKeepMoving )
-                                executeCondition = TRUE;
-                        }
-
-                        // DO WALKING
-                        if ( executeCondition )
-                        {
-                            // Determine deltas
-                            //  dDeltaX = pSoldier->pathing.sDestXPos - pSoldier->dXPos;
-                            //dDeltaY = pSoldier->pathing.sDestYPos - pSoldier->dYPos;
-
-                            // Determine angle
-                            //  dAngle = (FLOAT)atan2( dDeltaX, dDeltaY );
-                            dAngle = gdRadiansForAngle[ pSoldier->bMovementDirection ];
-
-							FLOAT movementchange = gAnimControl[pSoldier->usAnimState].dMovementChange;
-
-							// For walking, base it on body type!
-							if (pSoldier->usAnimState == WALKING ||
-								pSoldier->usAnimState == WALKING_WEAPON_RDY ||
-								pSoldier->usAnimState == WALKING_DUAL_RDY ||
-								pSoldier->usAnimState == WALKING_ALTERNATIVE_RDY)
-							{
-								movementchange = gubAnimWalkSpeeds[pSoldier->ubBodyType].dMovementChange;
-							}
-
-							pSoldier->MoveMerc(movementchange, dAngle, TRUE);
-                        }
-
-                    }
-                    // Check for direction change
-                    if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_TURNING )
-                    {
-                        pSoldier->TurnSoldier( );
-                    }
-                }
-
-#ifdef NETWORKED
-                if(!pSoldier->flags.fNoAPToFinishMove )
-                    pSoldier->usLastUpdateTime = GetJA2Clock();
-                if (pSoldier->flags.fSoldierUpdatedFromNetwork)
-                    UpdateSoldierFromNetwork(pSoldier);
-#endif
-                //haydens network soldier update ->>
-                if(is_client)
-                    UpdateSoldierToNetwork ( pSoldier );
+                continue;
             }
 
             if ( !gfPauseAllAI &&
@@ -1907,13 +1990,13 @@ BOOLEAN ExecuteOverhead( )
         {
             if ( ResolvePendingInterrupt( pSoldier, UNDEFINED_INTERRUPT ) )
             {
-                fKeepMoving = FALSE;
+                // Gemini: removed dead local store to fKeepMoving before early return
                 pSoldier->AdjustNoAPToFinishMove( TRUE );
                 pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
                 pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
 
                 // "artificially" set lock ui flag in this case
-                if (pSoldier->bTeam == gbPlayerNum)
+                if (pSoldier->bTeam == OUR_TEAM)
                 {
                     //AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, Message[STR_INTERRUPT] );
                     guiPendingOverrideEvent = LU_BEGINUILOCK;   
@@ -1939,77 +2022,7 @@ BOOLEAN ExecuteOverhead( )
         }
     }
 
-    // Check if we should be doing a special event once guys get to a location...
-    if ( gubWaitingForAllMercsToExitCode != 0 )
-    {
-        // Check if we have gone past our time...
-        if ( ( GetJA2Clock( ) - guiWaitingForAllMercsToExitTimer ) > 2500 )
-        {
-            // OK, set num waiting to 0
-#ifdef JA2BETAVERSION
-            ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_DEBUG, L"Waiting too long for Mercs to exit...forcing entry." );
-#endif
-            gbNumMercsUntilWaitingOver = 0;
-
-            // Reset all waitng codes
-            for ( cnt = 0; cnt < guiNumMercSlots; cnt++ )
-            {
-                pSoldier = MercSlots[ cnt ];
-                if ( pSoldier != NULL )
-                {
-                    pSoldier->ubWaitActionToDo = 0;
-                }
-            }
-        }
-    }
-
-    if ( gbNumMercsUntilWaitingOver == 0 )
-    {
-        // ATE: Unset flag to ignore sight...
-        gTacticalStatus.uiFlags &= ( ~DISALLOW_SIGHT );
-
-
-        // OK cheif, do something here....
-        switch( gubWaitingForAllMercsToExitCode )
-        {
-            case WAIT_FOR_MERCS_TO_WALKOFF_SCREEN:
-
-                if ( ( gTacticalStatus.ubCurrentTeam == gbPlayerNum ) )
-                {
-                    guiPendingOverrideEvent = LU_ENDUILOCK;
-                    HandleTacticalUI( );
-                }
-                AllMercsHaveWalkedOffSector( );
-                break;
-
-            case WAIT_FOR_MERCS_TO_WALKON_SCREEN:
-
-                // OK, unset UI
-                if ( ( gTacticalStatus.ubCurrentTeam == gbPlayerNum ) )
-                {
-                    guiPendingOverrideEvent = LU_ENDUILOCK;
-                    HandleTacticalUI( );
-                }
-                break;
-
-            case WAIT_FOR_MERCS_TO_WALK_TO_GRIDNO:
-
-                // OK, unset UI
-                if ( ( gTacticalStatus.ubCurrentTeam == gbPlayerNum ) )
-                {
-                    guiPendingOverrideEvent = LU_ENDUILOCK;
-                    HandleTacticalUI( );
-                }
-                AllMercsWalkedToExitGrid( );
-                break;
-
-        }
-
-        // ATE; Turn off tactical status flag...
-        gTacticalStatus.uiFlags &= ( ~IGNORE_ALL_OBSTACLES );
-
-        gubWaitingForAllMercsToExitCode = 0;
-    }
+    HandleMercsWaitingToExitSector( );
 	//DebugMiscInfo(String("ExecuteOverhead: return TRUE"));
     // reset these AI-related global variables to 0 to ensure they don't interfere with the UI
     gubNPCAPBudget = 0;
@@ -2025,7 +2038,7 @@ void HaltGuyFromNewGridNoBecauseOfNoAPs( SOLDIERTYPE *pSoldier )
     pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
     UnMarkMovementReserved( pSoldier );
     // Display message if our merc...
-    if ( pSoldier->bTeam == gbPlayerNum && ( gTacticalStatus.uiFlags & INCOMBAT ) )
+    if ( pSoldier->bTeam == OUR_TEAM && ( gTacticalStatus.uiFlags & INCOMBAT ) )
     {
         ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[ GUY_HAS_RUN_OUT_OF_APS_STR ], pSoldier->GetName() );
     }
@@ -2037,7 +2050,7 @@ void HaltGuyFromNewGridNoBecauseOfNoAPs( SOLDIERTYPE *pSoldier )
 void HandleLocateToGuyAsHeWalks( SOLDIERTYPE *pSoldier )
 {
     // Our guys if option set,
-    if ( pSoldier->bTeam == gbPlayerNum )
+    if ( pSoldier->bTeam == OUR_TEAM )
     {
         // IF tracking on, center on guy....
         if ( gGameSettings.fOptions[ TOPTION_TRACKING_MODE ] )
@@ -2173,7 +2186,7 @@ BOOLEAN HandleGotoNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving, BOOLE
 
         return( FALSE );
     }
-    else if ( InternalDoorTravelCost( pSoldier, usNewGridNo, gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ], (BOOLEAN) (pSoldier->bTeam == gbPlayerNum), NULL, TRUE ) == TRAVELCOST_DOOR )
+    else if ( InternalDoorTravelCost( pSoldier, usNewGridNo, gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ], (BOOLEAN) (pSoldier->bTeam == OUR_TEAM), NULL, TRUE ) == TRAVELCOST_DOOR )
     {
         STRUCTURE * pStructure;
         INT8                bDirection;
@@ -2237,7 +2250,7 @@ BOOLEAN HandleGotoNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving, BOOLE
 		DebugAI(String("HandleGotoNewGridNo: finished open door"));
 
         // One needs to walk after....
-        if ( (pSoldier->bTeam != gbPlayerNum) || (gTacticalStatus.fAutoBandageMode) || ( pSoldier->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL ) )
+        if ( (pSoldier->bTeam != OUR_TEAM) || (gTacticalStatus.fAutoBandageMode) || ( pSoldier->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL ) )
         {
 			DebugAI(String("HandleGotoNewGridNo: bEndDoorOpenCode = 1, sEndDoorOpenCodeData = %d", sDoorGridNo));
             pSoldier->bEndDoorOpenCode = 1;
@@ -2261,7 +2274,7 @@ BOOLEAN HandleGotoNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving, BOOLE
         DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "HandleGotoNewGridNo() Failed: Tile %d Was blocked", usNewGridNo ) );
 
         // ATE: If our own guy and an initial move.. display message
-        //if ( fInitialMove && pSoldier->bTeam == gbPlayerNum   )
+        //if ( fInitialMove && pSoldier->bTeam == OUR_TEAM   )
         //{
         //  ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[ NO_PATH_FOR_MERC ], pSoldier->GetName() );
         //}
@@ -2287,10 +2300,10 @@ BOOLEAN HandleGotoNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving, BOOLE
                 INT32 cnt2;
                 SOLDIERTYPE          *pSoldier2;
 
-                cnt2 = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+                cnt2 = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
                 // look for all mercs on the same team,
-                for ( pSoldier2 = MercPtrs[ cnt2 ]; cnt2 >= gTacticalStatus.Team[ gbPlayerNum ].bFirstID; cnt2-- ,pSoldier2-- )
+                for ( pSoldier2 = MercPtrs[ cnt2 ]; cnt2 >= gTacticalStatus.Team[ OUR_TEAM ].bFirstID; cnt2-- ,pSoldier2-- )
                 {
                     if ( pSoldier2->bActive )
                     {
@@ -2597,7 +2610,7 @@ BOOLEAN HandleGotoNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving, BOOLE
 					// ATE; First check for profile
 					// Forgetful guy might forget his path
 					// sevenfm: not when under wisdom drug
-					if (pSoldier->bTeam == gbPlayerNum &&
+					if (pSoldier->bTeam == OUR_TEAM &&
 						(pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bDisability == FORGETFUL || MercUnderTheInfluence(pSoldier, DRUG_TYPE_FORGETFUL)) &&
 						!MercUnderTheInfluence(pSoldier, DRUG_TYPE_WISDOM))
 					{
@@ -2889,10 +2902,10 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 	}*/
 
 	// sevenfm: update knowledge for last seen location
-	if (pSoldier->bTeam != gbPlayerNum && 
+	if (pSoldier->bTeam != OUR_TEAM && 
 		pSoldier->bVisible != -1)
 	{
-		if (PublicKnowledge(gbPlayerNum, pSoldier->ubID) == SEEN_CURRENTLY || PublicKnowledge(gbPlayerNum, pSoldier->ubID) == SEEN_THIS_TURN)
+		if (PublicKnowledge(OUR_TEAM, pSoldier->ubID) == SEEN_CURRENTLY || PublicKnowledge(OUR_TEAM, pSoldier->ubID) == SEEN_THIS_TURN)
 		{
 			gsPublicLastKnownOppLoc[pSoldier->bTeam][pSoldier->ubID] = pSoldier->sGridNo;
 			gbPublicLastKnownOppLevel[pSoldier->bTeam][pSoldier->ubID] = pSoldier->pathing.bLevel;
@@ -2901,7 +2914,7 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 		// also update personal knowledge for player team
 		SOLDIERTYPE * pFriend;
 		// Run through each friendly.
-		for (UINT8 iCounter = gTacticalStatus.Team[gbPlayerNum].bFirstID; iCounter <= gTacticalStatus.Team[gbPlayerNum].bLastID; iCounter++)
+		for (UINT8 iCounter = gTacticalStatus.Team[OUR_TEAM].bFirstID; iCounter <= gTacticalStatus.Team[OUR_TEAM].bLastID; iCounter++)
 		{
 			pFriend = MercPtrs[iCounter];
 
@@ -3276,10 +3289,10 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
                 INT32 cnt2;
                 SOLDIERTYPE          *pSoldier2;
 
-                cnt2 = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+                cnt2 = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
                 // look for all mercs on the same team,
-                for ( pSoldier2 = MercPtrs[ cnt2 ]; cnt2 >= gTacticalStatus.Team[ gbPlayerNum ].bFirstID; cnt2-- ,pSoldier2-- )
+                for ( pSoldier2 = MercPtrs[ cnt2 ]; cnt2 >= gTacticalStatus.Team[ OUR_TEAM ].bFirstID; cnt2-- ,pSoldier2-- )
                 {
                     if ( pSoldier2->bActive )
                     {
@@ -3387,7 +3400,7 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 				pOpponent->ReLoadSoldierAnimationDueToHandItemChange(usOldHandItem, pOpponent->inv[HANDPOS].usItem);
 				HandleSight(pOpponent, SIGHT_LOOK);
 
-				if(pOpponent->bTeam == gbPlayerNum)
+				if(pOpponent->bTeam == OUR_TEAM)
 				{
 					fCharacterInfoPanelDirty = TRUE;
 					fInterfacePanelDirty = DIRTYLEVEL2;
@@ -3439,7 +3452,7 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 					pBattery->RemoveObjectsFromStack(1);
 					if (!pBattery->exists())
 					{
-						if (pSoldier->bTeam == gbPlayerNum)
+						if (pSoldier->bTeam == OUR_TEAM)
 							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], pSoldier->GetName(), Item[pObj->usItem].szItemName);
 
 						pSoldier->inv[HANDPOS].RemoveAttachment(pBattery);
@@ -3457,7 +3470,7 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
     //----------------Lua------------------------
 
 
-    if ( pSoldier->bTeam == gbPlayerNum )
+    if ( pSoldier->bTeam == OUR_TEAM )
     {
         if ( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__EPC)
         {
@@ -3730,7 +3743,7 @@ void InternalSelectSoldier( UINT16 usSoldierID, BOOLEAN fAcknowledge, BOOLEAN fF
     }
 
     // possibly say personality quote
-    if ( (pSoldier->bTeam == gbPlayerNum) && (pSoldier->ubProfile != NO_PROFILE && pSoldier->ubWhatKindOfMercAmI != MERC_TYPE__PLAYER_CHARACTER) && !( pSoldier->usQuoteSaidFlags & SOLDIER_QUOTE_SAID_PERSONALITY) )
+    if ( (pSoldier->bTeam == OUR_TEAM) && (pSoldier->ubProfile != NO_PROFILE && pSoldier->ubWhatKindOfMercAmI != MERC_TYPE__PLAYER_CHARACTER) && !( pSoldier->usQuoteSaidFlags & SOLDIER_QUOTE_SAID_PERSONALITY) )
     {
         switch ( gMercProfiles[ pSoldier->ubProfile ].bDisability )
         {
@@ -4078,7 +4091,7 @@ void HandlePlayerTeamMemberDeath( SOLDIERTYPE *pSoldier )
 void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
 {
     SOLDIERTYPE *pKiller = NULL;
-    BOOLEAN bVisible;
+    INT8 bVisible; // Gemini: use INT8 (not unsigned BOOLEAN) so bVisible != -1 works when unseen
 
     pSoldierOld->flags.uiStatusFlags |= SOLDIER_DEAD;
     bVisible = pSoldierOld->bVisible;
@@ -4232,7 +4245,7 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
                 if ( pSoldierOld->aiData.bAttitude == ATTACKSLAYONLY )
                 {
                     pOther = FindSoldierByProfileID( SLAY, FALSE );         
-                    if (pOther && pOther->stats.bLife > 0 && pOther->bTeam == gbPlayerNum &&
+                    if (pOther && pOther->stats.bLife > 0 && pOther->bTeam == OUR_TEAM &&
                             pSoldierOld->sSectorX == pOther->sSectorX && pSoldierOld->sSectorY == pOther->sSectorY)
                     {
                         // Slay is in sector and alive, Carmen dead, end quest, award some exp
@@ -4364,7 +4377,7 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
             // HEADROCK HAM 3.6: INI setting can cause militia to turn ONLY of they are killed intentionally
             if (pSoldierOld->flags.fIntendedTarget // Must be intentional
                     && gGameExternalOptions.ubCanMilitiaBecomeHostile > 0 // INI setting
-                    && pSoldierOld->bSide == gbPlayerNum // Must not be hostile by now
+                    && pSoldierOld->bSide == OUR_TEAM // Must not be hostile by now
                )
             {
                 MilitiaChangesSides(); // Militia turn on you.
@@ -4397,7 +4410,7 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
             TrackEnemiesKilled( ENEMY_KILLED_IN_TACTICAL, pSoldierOld->ubSoldierClass );
         }
         // If enemy guy was killed by the player, give morale boost to player's team!
-        if (pSoldierOld->ubAttackerID != NOBODY && MercPtrs[ pSoldierOld->ubAttackerID ]->bTeam == gbPlayerNum )
+        if (pSoldierOld->ubAttackerID != NOBODY && MercPtrs[ pSoldierOld->ubAttackerID ]->bTeam == OUR_TEAM )
         {
             HandleMoraleEvent( MercPtrs[pSoldierOld->ubAttackerID], MORALE_KILLED_ENEMY, gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
         }
@@ -4443,7 +4456,7 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
         UINT8   ubAssister = NOBODY;
 
         // if it was a kill by a player's merc
-        if (pSoldierOld->ubAttackerID != NOBODY && MercPtrs[ pSoldierOld->ubAttackerID ]->bTeam == gbPlayerNum )
+        if (pSoldierOld->ubAttackerID != NOBODY && MercPtrs[ pSoldierOld->ubAttackerID ]->bTeam == OUR_TEAM )
         {
             UINT16 usNumExpChances = ( 10 * pSoldierOld->stats.bExpLevel );
             // EXPERIENCE CLASS GAIN:   Earned a kill
@@ -4462,7 +4475,7 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
         }
 
         // if it was assisted by a player's merc
-        if (ubAssister != NOBODY && MercPtrs[ ubAssister ]->bTeam == gbPlayerNum )
+        if (ubAssister != NOBODY && MercPtrs[ ubAssister ]->bTeam == OUR_TEAM )
         {
             // EXPERIENCE CLASS GAIN:   Earned an assist
             StatChange( MercPtrs[ ubAssister ], EXPERAMT, (UINT16)( 5 * pSoldierOld->stats.bExpLevel ), FALSE );
@@ -4536,7 +4549,7 @@ void CheckForPotentialAddToBattleIncrement( SOLDIERTYPE *pSoldier )
 {
     //UINT16 iCounter2;
     // Check if we are a threat!
-    if ( !pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum ) )
+    if ( !pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM ) )
     {
         //if ( FindObjClass( pSoldier, IC_WEAPON ) != NO_SLOT )
         // We need to exclude cases where a kid is not neutral anymore, but is defenseless!
@@ -5023,7 +5036,7 @@ UINT8 FindNextActiveAndAliveMerc( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKL
 
         if ( fGoodForLessOKLife )
         {
-			if (pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == gbPlayerNum && (pTeamSoldier->bAssignment < ON_DUTY || pTeamSoldier->bAssignment == VEHICLE) && OK_INTERRUPT_MERC(pTeamSoldier) && pSoldier->bAssignment == pTeamSoldier->bAssignment)
+			if (pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == OUR_TEAM && (pTeamSoldier->bAssignment < ON_DUTY || pTeamSoldier->bAssignment == VEHICLE) && OK_INTERRUPT_MERC(pTeamSoldier) && pSoldier->bAssignment == pTeamSoldier->bAssignment)
             {
                 return( (UINT8)cnt );
             }
@@ -5054,7 +5067,7 @@ UINT8 FindNextActiveAndAliveMerc( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKL
 
         if ( fGoodForLessOKLife )
         {
-			if (pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == gbPlayerNum && (pTeamSoldier->bAssignment < ON_DUTY || pTeamSoldier->bAssignment == VEHICLE) && OK_INTERRUPT_MERC(pTeamSoldier) && pSoldier->bAssignment == pTeamSoldier->bAssignment)
+			if (pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == OUR_TEAM && (pTeamSoldier->bAssignment < ON_DUTY || pTeamSoldier->bAssignment == VEHICLE) && OK_INTERRUPT_MERC(pTeamSoldier) && pSoldier->bAssignment == pTeamSoldier->bAssignment)
             {
                 return( (UINT8)cnt );
             }
@@ -5160,8 +5173,10 @@ UINT8 FindPrevActiveAndAliveMerc( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKL
     bLastTeamID = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID;
     cnt = pSoldier->ubID - 1;
 
-    for ( pTeamSoldier = MercPtrs[ cnt ]; cnt >= bLastTeamID; cnt--,pTeamSoldier-- )
+    // Gemini: avoid reading MercPtrs[-1] when pSoldier->ubID == 0 (upstream 1.13 f902b0149)
+    for ( ; cnt >= bLastTeamID; cnt-- )
     {
+        pTeamSoldier = MercPtrs[ cnt ];
         if ( fOnlyRegularMercs )
         {
             if ( AM_AN_EPC( pTeamSoldier ) || AM_A_ROBOT( pTeamSoldier ) )
@@ -5173,7 +5188,7 @@ UINT8 FindPrevActiveAndAliveMerc( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKL
         if ( fGoodForLessOKLife )
         {
             // Check for bLife > 0
-			if (pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == gbPlayerNum && (pTeamSoldier->bAssignment < ON_DUTY || pTeamSoldier->bAssignment == VEHICLE) && OK_INTERRUPT_MERC(pTeamSoldier) && pSoldier->bAssignment == pTeamSoldier->bAssignment)
+			if (pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == OUR_TEAM && (pTeamSoldier->bAssignment < ON_DUTY || pTeamSoldier->bAssignment == VEHICLE) && OK_INTERRUPT_MERC(pTeamSoldier) && pSoldier->bAssignment == pTeamSoldier->bAssignment)
             {
                 return( (UINT8)cnt );
             }
@@ -5203,7 +5218,7 @@ UINT8 FindPrevActiveAndAliveMerc( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKL
 
         if ( fGoodForLessOKLife )
         {
-			if (pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == gbPlayerNum && (pTeamSoldier->bAssignment < ON_DUTY || pTeamSoldier->bAssignment == VEHICLE) && OK_INTERRUPT_MERC(pTeamSoldier) && pSoldier->bAssignment == pTeamSoldier->bAssignment)
+			if (pTeamSoldier->stats.bLife > 0 && pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bTeam == OUR_TEAM && (pTeamSoldier->bAssignment < ON_DUTY || pTeamSoldier->bAssignment == VEHICLE) && OK_INTERRUPT_MERC(pTeamSoldier) && pSoldier->bAssignment == pTeamSoldier->bAssignment)
             {
                 return( (UINT8)cnt );
             }
@@ -5230,10 +5245,10 @@ BOOLEAN CheckForPlayerTeamInMissionExit( )
     UINT8                                   bGuysIn = 0;
 
     // End the turn of player charactors
-    cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+    cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
     // look for all mercs on the same team,
-    for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+    for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
     {
         if ( pSoldier->bActive && pSoldier->stats.bLife >= OKLIFE )
         {
@@ -5249,12 +5264,12 @@ BOOLEAN CheckForPlayerTeamInMissionExit( )
         return( FALSE );
     }
 
-    if ( NumActiveAndConsciousTeamMembers( gbPlayerNum ) == 0 )
+    if ( NumActiveAndConsciousTeamMembers( OUR_TEAM ) == 0 )
     {
         return( FALSE );
     }
 
-    if ( bGuysIn == NumActiveAndConsciousTeamMembers( gbPlayerNum ) )
+    if ( bGuysIn == NumActiveAndConsciousTeamMembers( OUR_TEAM ) )
     {
         return( TRUE );
     }
@@ -5351,7 +5366,7 @@ BOOLEAN NewOKDestination( SOLDIERTYPE * pCurrSoldier, INT32 sGridNo, BOOLEAN fPe
         // our base gridno, skip past these checks
         if ( ! (ubPerson == pCurrSoldier->ubID && sGridNo != pCurrSoldier->sGridNo) )
         {
-            if ( pCurrSoldier->bTeam == gbPlayerNum )
+            if ( pCurrSoldier->bTeam == OUR_TEAM )
             {
                 if ( ( Menptr[ ubPerson ].bVisible >= 0) || ( gTacticalStatus.uiFlags & SHOW_ALL_MERCS ) )
                     return( FALSE );                 // if someone there it's NOT OK
@@ -5396,7 +5411,7 @@ BOOLEAN NewOKDestination( SOLDIERTYPE * pCurrSoldier, INT32 sGridNo, BOOLEAN fPe
                 }
 
 				// anv: allow ramming as a mean of getting to destination
-				if (_KeyDown(SHIFT) && (pCurrSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && pCurrSoldier->bTeam == gbPlayerNum)
+				if (_KeyDown(SHIFT) && (pCurrSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && pCurrSoldier->bTeam == OUR_TEAM)
 					fOk = InternalOkayToAddStructureToWorld(sGridNo, bLevel, &(pStructureFileRef->pDBStructureRef[bLoop]), VEHICLE_IGNORE_OBSTACLES_STRUCTURE_ID, (BOOLEAN)!fPeopleToo, FALSE, pCurrSoldier->ubID);
 				else
 					fOk = InternalOkayToAddStructureToWorld(sGridNo, bLevel, &(pStructureFileRef->pDBStructureRef[bLoop]), usStructureID, (BOOLEAN)!fPeopleToo, FALSE, pCurrSoldier->ubID);
@@ -5497,7 +5512,7 @@ BOOLEAN NewOKDestinationAndDirection( SOLDIERTYPE * pCurrSoldier, INT32 sGridNo,
         // our base gridno, skip past these checks
         if ( ! (bPerson == pCurrSoldier->ubID && sGridNo != pCurrSoldier->sGridNo) )
         {
-            if ( pCurrSoldier->bTeam == gbPlayerNum )
+            if ( pCurrSoldier->bTeam == OUR_TEAM )
             {
                 if ( ( Menptr[ bPerson ].bVisible >= 0) || ( gTacticalStatus.uiFlags & SHOW_ALL_MERCS ) )
                     return( FALSE );                 // if someone there it's NOT OK
@@ -5844,8 +5859,8 @@ BOOLEAN FriendCanHearNoise(INT8 bTeam, INT32 sGridNo, INT8 bLevel, UINT8 ubBaseV
 BOOLEAN PlayerCanHearNoise(SOLDIERTYPE *pSoldier)
 {
 	if (pSoldier &&
-		//(pSoldier->bVisible == TRUE || NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE / 2) || NightLight() && !InTurnbasedCombat() && NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE)))
-		(pSoldier->bVisible == TRUE || NotDeafTeamMemberNear(gbPlayerNum, pSoldier->sGridNo, TACTICAL_RANGE / 2)))
+		//(pSoldier->bVisible == TRUE || NotDeafTeamMemberNear(OUR_TEAM, pSoldier->sGridNo, TACTICAL_RANGE / 2) || NightLight() && !InTurnbasedCombat() && NotDeafTeamMemberNear(OUR_TEAM, pSoldier->sGridNo, TACTICAL_RANGE)))
+		(pSoldier->bVisible == TRUE || NotDeafTeamMemberNear(OUR_TEAM, pSoldier->sGridNo, TACTICAL_RANGE)))
 		return TRUE;
 
 	return FALSE;
@@ -5855,7 +5870,7 @@ BOOLEAN PlayerCanHearVoiceTaunt(SOLDIERTYPE* pSoldier, UINT8 ubVolume)
 {
     // check if player merc or milita can actually hear the voice taunt
 	if (pSoldier &&
-		(FriendCanHearNoise(gbPlayerNum, pSoldier->sGridNo, pSoldier->pathing.bLevel, ubVolume, NOISE_VOICE) ||
+		(FriendCanHearNoise(OUR_TEAM, pSoldier->sGridNo, pSoldier->pathing.bLevel, ubVolume, NOISE_VOICE) ||
         gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa && FriendCanHearNoise(MILITIA_TEAM, pSoldier->sGridNo, pSoldier->pathing.bLevel, ubVolume, NOISE_VOICE)))
 		return TRUE;
 
@@ -6383,7 +6398,7 @@ INT32 FindNextToAdjacentGridEx( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 *pub
         // first tile is okay, how about the second?
         sSpot2 = NewGridNo( sSpot, DirectionInc( sDirs[ cnt ] ) );
         if ( gubWorldMovementCosts[ sSpot2 ][ sDirs[cnt] ][ pSoldier->pathing.bLevel ] >= TRAVELCOST_BLOCKED ||
-                DoorTravelCost( pSoldier, sSpot2, gubWorldMovementCosts[ sSpot2 ][ sDirs[cnt] ][ pSoldier->pathing.bLevel ], (BOOLEAN) (pSoldier->bTeam == gbPlayerNum), NULL ) == TRAVELCOST_DOOR ) // closed door blocks!
+                DoorTravelCost( pSoldier, sSpot2, gubWorldMovementCosts[ sSpot2 ][ sDirs[cnt] ][ pSoldier->pathing.bLevel ], (BOOLEAN) (pSoldier->bTeam == OUR_TEAM), NULL ) == TRAVELCOST_DOOR ) // closed door blocks!
         {
             // obstacle or wall there!
             continue;
@@ -6473,7 +6488,7 @@ INT32 FindNextToAdjacentGridEx( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 *pub
 			// first tile is okay, how about the second?
 			sSpot2 = NewGridNo(sSpot, DirectionInc(sDirs[cnt]));
 			if (gubWorldMovementCosts[sSpot2][sDirs[cnt]][pSoldier->pathing.bLevel] >= TRAVELCOST_BLOCKED ||
-				DoorTravelCost(pSoldier, sSpot2, gubWorldMovementCosts[sSpot2][sDirs[cnt]][pSoldier->pathing.bLevel], (BOOLEAN)(pSoldier->bTeam == gbPlayerNum), NULL) == TRAVELCOST_DOOR) // closed door blocks!
+				DoorTravelCost(pSoldier, sSpot2, gubWorldMovementCosts[sSpot2][sDirs[cnt]][pSoldier->pathing.bLevel], (BOOLEAN)(pSoldier->bTeam == OUR_TEAM), NULL) == TRAVELCOST_DOOR) // closed door blocks!
 			{
 				// obstacle or wall there!
 				continue;
@@ -6898,7 +6913,7 @@ void CommonEnterCombatModeCode( )
                 {
                     // ATE: reset player's movement mode at the very start of
                     // combat
-                    //if ( pSoldier->bTeam == gbPlayerNum )
+                    //if ( pSoldier->bTeam == OUR_TEAM )
                     //{
                     //pSoldier->usUIMovementMode = RUNNING;
                     //}
@@ -6966,7 +6981,7 @@ void EnterCombatMode( UINT8 ubStartingTeam )
 
     DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"EnterCombatMode continuing...");
 
-    if (ubStartingTeam == gbPlayerNum)
+    if (ubStartingTeam == OUR_TEAM)
     {
         DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("EnterCombatMode continuing... start player turn, selected soldier = %d",gusSelectedSoldier));
         // OK, make sure we have a selected guy
@@ -6976,7 +6991,7 @@ void EnterCombatMode( UINT8 ubStartingTeam )
         {
             DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"EnterCombatMode continuing... nobody selected");
             // OK, look through and find one....
-            for ( cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID, pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ++cnt, pTeamSoldier++ )
+            for ( cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID, pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++cnt, pTeamSoldier++ )
             {
                 if ( OK_CONTROLLABLE_MERC( pTeamSoldier ) && pTeamSoldier->aiData.bOppCnt > 0 )
                 {
@@ -6987,16 +7002,7 @@ void EnterCombatMode( UINT8 ubStartingTeam )
         }
         DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"EnterCombatMode continuing... calling startplayerteamturn");
 
-        if (!is_client || is_server) //hayden
-        {
-            StartPlayerTeamTurn( FALSE, TRUE );
-            if(is_client)send_EndTurn( ubStartingTeam ); //hayden
-        }
-        else
-        {
-            //ScreenMsg( FONT_YELLOW, MSG_CHAT, L"client skipped EnterCombatMode"); 
-            if(is_client)startCombat(ubStartingTeam);//clients other than server meet and send request for combat for server
-        }
+        StartPlayerTeamTurn( FALSE, TRUE );
     }
     else
     {
@@ -7203,7 +7209,7 @@ BOOLEAN SoldierHasSeenEnemiesLastFewTurns( SOLDIERTYPE *pTeamSoldier )
             cnt2 = gTacticalStatus.Team[ cnt ].bFirstID;
             for ( pSoldier = MercPtrs[ cnt2 ]; cnt2 <= gTacticalStatus.Team[ cnt ].bLastID; cnt2++, pSoldier++ )
             {
-                if ( pSoldier->bActive && pSoldier->bInSector && ( pSoldier->bTeam == gbPlayerNum || pSoldier->stats.bLife >= OKLIFE ) )
+                if ( pSoldier->bActive && pSoldier->bInSector && ( pSoldier->bTeam == OUR_TEAM || pSoldier->stats.bLife >= OKLIFE ) )
                 {
                     if ( !CONSIDERED_NEUTRAL( pTeamSoldier, pSoldier ) && ( pTeamSoldier->bSide != pSoldier->bSide ) )
                     {
@@ -7234,7 +7240,7 @@ BOOLEAN WeSeeNoOne( )
         pSoldier = MercSlots[ uiLoop ];
         if ( pSoldier != NULL )
         {
-            if ( pSoldier->bTeam == gbPlayerNum )
+            if ( pSoldier->bTeam == OUR_TEAM )
             {
                 if ( pSoldier->aiData.bOppCnt > 0 )
                 {
@@ -7257,7 +7263,7 @@ BOOLEAN NobodyAlerted( )
         pSoldier = MercSlots[ uiLoop ];
         if ( pSoldier != NULL )
         {
-            if ( ( pSoldier->bTeam != gbPlayerNum ) && ( ! pSoldier->aiData.bNeutral ) && (pSoldier->stats.bLife >= OKLIFE) && (pSoldier->aiData.bAlertStatus >= STATUS_RED) )
+            if ( ( pSoldier->bTeam != OUR_TEAM ) && ( ! pSoldier->aiData.bNeutral ) && (pSoldier->stats.bLife >= OKLIFE) && (pSoldier->aiData.bAlertStatus >= STATUS_RED) )
             {
                 return( FALSE );
             }
@@ -7278,7 +7284,7 @@ BOOLEAN WeSawSomeoneThisTurn( )
         pSoldier = MercSlots[ uiLoop ];
         if ( pSoldier != NULL )
         {
-            if ( pSoldier->bTeam == gbPlayerNum )
+            if ( pSoldier->bTeam == OUR_TEAM )
             {
                 for ( uiLoop2 = gTacticalStatus.Team[ ENEMY_TEAM ].bFirstID; uiLoop2 < TOTAL_SOLDIERS; uiLoop2++ )
                 {
@@ -7307,10 +7313,10 @@ void SayBattleSoundFromAnyBodyInSector( INT32 iBattleSnd )
     // Loop through all our guys and randomly say one from someone in our sector
 
     // set up soldier ptr as first element in mercptrs list
-    cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+    cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
     // run through list
-    for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++ )
+    for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++ )
     {
         // Add guy if he's a candidate...
         if ( OK_INSECTOR_MERC( pTeamSoldier ) && !AM_AN_EPC( pTeamSoldier ) && !pTeamSoldier->IsGassed() && !(AM_A_ROBOT( pTeamSoldier )) && !pTeamSoldier->flags.fMercAsleep )
@@ -7342,10 +7348,6 @@ BOOLEAN CheckForEndOfCombatMode( BOOLEAN fIncrementTurnsNotSeen )
 
 
 
-    //if(is_server && check_status())
-    //{
-    //  return(FALSE);
-    //}
 
     // First check for end of battle....
     // If there are no enemies at all in the sector
@@ -7360,10 +7362,6 @@ BOOLEAN CheckForEndOfCombatMode( BOOLEAN fIncrementTurnsNotSeen )
     {
         return( FALSE );
     }
-    //if (is_server || is_client)
-    //{
-    //  return(FALSE); // cheap band-aid to prevent return from turn based action in multiplayer, atleast until further dev... : hayden.
-    //}
 
     // if we're boxing NEVER end combat mode
     if ( gTacticalStatus.bBoxingState == BOXING )
@@ -7392,7 +7390,7 @@ BOOLEAN CheckForEndOfCombatMode( BOOLEAN fIncrementTurnsNotSeen )
                 {
                     gTacticalStatus.bConsNumTurnsNotSeen = 0;
                     fSomeoneSawSomeoneRecently = TRUE;
-                    if ( pTeamSoldier->bTeam == gbPlayerNum || (pTeamSoldier->bTeam == MILITIA_TEAM && pTeamSoldier->bSide == 0 ) ) // or friendly militia
+                    if ( pTeamSoldier->bTeam == OUR_TEAM || (pTeamSoldier->bTeam == MILITIA_TEAM && pTeamSoldier->bSide == 0 ) ) // or friendly militia
                     {
                         fWeSawSomeoneRecently = TRUE;
                         break;
@@ -7426,23 +7424,8 @@ BOOLEAN CheckForEndOfCombatMode( BOOLEAN fIncrementTurnsNotSeen )
 
     // If we have reach a point where a cons. number of turns gone by....
     //if ( gTacticalStatus.bConsNumTurnsNotSeen > 1 )
-    // ary-05/05/2009 : add forced turn mode : note : no forced turn mode option for Multi Player
-    if ( is_networked ) 
-	{
-		gGameSettings.fOptions[ TOPTION_TOGGLE_TURN_MODE ] = FALSE;
-	}
-
     if ( gTacticalStatus.bConsNumTurnsNotSeen > 1 && !gGameSettings.fOptions[ TOPTION_TOGGLE_TURN_MODE ])
     {
-
-        if(is_networked && !getReal)//hayden
-        {
-            //ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, MPClientMessage[32] );
-
-            sendRT();
-
-            return(FALSE);
-        }
         gTacticalStatus.bConsNumTurnsNotSeen = 0;
 
         // Exit mode!
@@ -7521,25 +7504,7 @@ BOOLEAN CheckForEndOfCombatMode( BOOLEAN fIncrementTurnsNotSeen )
 
 void DeathNoMessageTimerCallback( )
 {
-    //CheckAndHandleUnloadingOfCurrentWorld();
-    if(!is_client)
-        CheckAndHandleUnloadingOfCurrentWorld();
-    else    
-    {
-        if (!isOwnTeamWipedOut)
-        {
-            ScreenMsg( FONT_LTGREEN, MSG_CHAT, MPClientMessage[40] );
-            if(!cDisableSpectatorMode)
-            {
-                gTacticalStatus.uiFlags |= SHOW_ALL_MERCS;//hayden
-                ScreenMsg( FONT_YELLOW, MSG_CHAT, MPClientMessage[41] );
-            }
-            else 
-                ScreenMsg( FONT_LTBLUE, MSG_CHAT, L"spectator mode disabled");
-
-            teamwiped();
-        }
-    }
+    CheckAndHandleUnloadingOfCurrentWorld();
 }
 
 // get a vector of all player-controlled sectors with prison facilities. It is assumed that a sector has max. one of these
@@ -7775,8 +7740,7 @@ void RemoveCapturedEnemiesFromSectorInfo( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 										(*pObj)[0]->data.objectStatus -= Random(40 + 10 * gGameOptions.ubDifficultyLevel);
 								}
 
-								if (UsingNewAttachmentSystem())
-									ReduceAttachmentsOnGunForNonPlayerChars(pTeamSoldier, pObj, TRUE);
+								ReduceAttachmentsOnGunForNonPlayerChars(pTeamSoldier, pObj, TRUE);
 
 								(*pObj)[0]->data.objectStatus = min(max((*pObj)[0]->data.objectStatus, 1), 100); // never below 1% or above 100%
 								(*pObj)[0]->data.sRepairThreshold = max(1, min(100, ((*pObj)[0]->data.objectStatus + 200) / 3));
@@ -7923,26 +7887,13 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
         return( FALSE );
     }
 
-    // OJW - 090212 - Fix end conditions for multiplayer - TeamDM
-    if(is_server)
+    // We can only check for end of battle if in combat mode or there are enemies
+    // present (they might bleed to death or run off the map!)
+    if ( ! ( gTacticalStatus.uiFlags & INCOMBAT ) )
     {
-        // check the server's conditions for continuing the game, if the server wants to continue the game it returns true
-        // hence we return false that the battle has ended. If not, when this function returns below we will force the game to end.
-        if ( check_status() )
-            return(FALSE);
-        // the block of code below would always cause this function to exit before checking the servers desires
-        // in cases of team deathmatch where there were no more enemies
-    }
-    else
-    {
-        // We can only check for end of battle if in combat mode or there are enemies
-        // present (they might bleed to death or run off the map!)
-        if ( ! ( gTacticalStatus.uiFlags & INCOMBAT ) )
+        if ( ! (gTacticalStatus.fEnemyInSector) )
         {
-            if ( ! (gTacticalStatus.fEnemyInSector) )
-            {
-                return( FALSE );
-            }
+            return( FALSE );
         }
     }
 
@@ -8001,11 +7952,11 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 	if (fBattleLost)
     {
 		// sevenfm: count alive/dead/not covert mercs in sector/retreating from sector
-		UINT8 ubLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID;
+		UINT8 ubLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID;
 		BOOLEAN fFoundNotCovertMerc = FALSE;
 		BOOLEAN fFoundAliveMerc = FALSE;
 		BOOLEAN fFoundDeadMerc = FALSE;
-		for (pTeamSoldier = MercPtrs[ubLoop]; ubLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; ubLoop++, pTeamSoldier++)
+		for (pTeamSoldier = MercPtrs[ubLoop]; ubLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; ubLoop++, pTeamSoldier++)
 		{
 			if (pTeamSoldier->bActive)
 			{
@@ -8016,7 +7967,7 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 					if (pTeamSoldier->stats.bLife >= OKLIFE)
 					{
 						fFoundAliveMerc = TRUE;
-						if (!gGameOptions.fNewTraitSystem || !pTeamSoldier->IsCovert())
+						if (!pTeamSoldier->IsCovert())
 						{
 							fFoundNotCovertMerc = TRUE;
 						}
@@ -8089,9 +8040,6 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 
         SetCustomizableTimerCallbackAndDelay( 10000, DeathNoMessageTimerCallback, FALSE );
 
-        if (is_networked)
-            ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, MPClientMessage[42] );
-
         if ( CheckFact( FACT_FIRST_BATTLE_BEING_FOUGHT, 0 ) )
         {
             // this is our first battle... and we lost it!
@@ -8123,11 +8071,6 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 		// r8559
 		// Flugente: in any case, reset creature attack variables
 		ResetCreatureAttackVariables();
-
-		// If we are the server, we escape this function at the top if we think the game should still be running
-        // hence if we get here the game is over for all clients and we should report it
-        if (is_networked && is_server)
-            game_over();
 
         return( TRUE );
     }
@@ -8185,13 +8128,13 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
                 //if ( gTacticalStatus.bNumEnemiesFoughtInBattle > 0 )
             {
                 // Loop through all mercs and make go
-                for ( pTeamSoldier = MercPtrs[ gTacticalStatus.Team[ gbPlayerNum ].bFirstID ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++)
+                for ( pTeamSoldier = MercPtrs[ gTacticalStatus.Team[ OUR_TEAM ].bFirstID ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++)
                 {
                     if ( pTeamSoldier->bActive )
                     {
                         if ( pTeamSoldier->bInSector )
                         {
-                            if( pTeamSoldier->bTeam == gbPlayerNum )
+                            if( pTeamSoldier->bTeam == OUR_TEAM )
                             {
 								if (pTeamSoldier->bAssignment != ASSIGNMENT_POW)
 								{
@@ -8260,15 +8203,11 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 					#endif
                     SetMusicMode( MUSIC_TACTICAL_VICTORY );
 
-                    // OJW - 20081222 - dont auto-bandage if networked
-                    if (!is_networked)
-                        ShouldBeginAutoBandage( );
+                    ShouldBeginAutoBandage( );
                 }
                 else if ( gfLastMercTalkedAboutKillingID != NOBODY && ( MercPtrs[ gfLastMercTalkedAboutKillingID ]->flags.uiStatusFlags & SOLDIER_MONSTER ) )
                 {
-                    // OJW - 20081222 - dont auto-bandage if networked
-                    if (!is_networked)
-                        ShouldBeginAutoBandage( );
+                    ShouldBeginAutoBandage( );
                 }
                 // SANDRO - end quest if cleared the sector after interrogation (sector N7 by Meduna)
                 if ( gWorldSectorX == gModSettings.ubMeanwhileInterrogatePOWSectorX && gWorldSectorY == gModSettings.ubMeanwhileInterrogatePOWSectorY &&
@@ -8315,9 +8254,7 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 				else
 				#endif
                 SetMusicMode( MUSIC_TACTICAL_NOTHING );
-                // OJW - 20081222 - dont auto bandage if networked
-                if (!is_networked)
-                    ShouldBeginAutoBandage();
+                ShouldBeginAutoBandage();
             }
 
 			// sevenfm: order militia to drop taken items
@@ -8424,18 +8361,8 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 		// sevenfm: switch off radio
 		SwitchOffAllRadio();		
 
-        // If we are the server, we escape this function at the top if we think the game should still be running
-        // hence if we get here the game is over for all clients and we should report it
-        if (is_networked && is_server)
-            game_over();
-
         return( TRUE );
     }
-    // If we are the server, we escape this function at the top if we think the game should still be running
-    // hence if we get here the game is over for all clients and we should report it
-    if (is_networked && is_server)
-        game_over();
-
     return( FALSE );
 }
 
@@ -8457,15 +8384,15 @@ void CycleThroughKnownEnemies( BOOLEAN backward )
 		if(backward)
 			usStartToLook = TOTAL_SOLDIERS;
 		else
-        usStartToLook = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+        usStartToLook = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
     }
 
 	if(backward)
-		for ( cnt = TOTAL_SOLDIERS-1 , pSoldier = MercPtrs[ cnt ]; cnt >= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt--, pSoldier-- )
+		for ( cnt = TOTAL_SOLDIERS-1 , pSoldier = MercPtrs[ cnt ]; cnt >= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt--, pSoldier-- )
 		{
 			// try to find first active, OK enemy
-			if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum) && (pSoldier->stats.bLife > 0) )
+			if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM) && (pSoldier->stats.bLife > 0) )
 			{
 				if ( pSoldier->bVisible != -1 )
 				{
@@ -8491,10 +8418,10 @@ void CycleThroughKnownEnemies( BOOLEAN backward )
 			}
 		}
 	else
-    for ( cnt = gTacticalStatus.Team[ gbPlayerNum ].bLastID, pSoldier = MercPtrs[ cnt ]; cnt < TOTAL_SOLDIERS; cnt++, pSoldier++ )
+    for ( cnt = gTacticalStatus.Team[ OUR_TEAM ].bLastID, pSoldier = MercPtrs[ cnt ]; cnt < TOTAL_SOLDIERS; cnt++, pSoldier++ )
     {
         // try to find first active, OK enemy
-        if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum) && (pSoldier->stats.bLife > 0) )
+        if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM) && (pSoldier->stats.bLife > 0) )
         {
             if ( pSoldier->bVisible != -1 )
             {
@@ -8536,7 +8463,7 @@ void CycleThroughKnownEnemies( BOOLEAN backward )
 		}
 		else
 		{
-        usStartToLook = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+        usStartToLook = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
         CycleThroughKnownEnemies( );
     }
@@ -8551,12 +8478,12 @@ void CycleVisibleEnemies( SOLDIERTYPE *pSrcSoldier )
     UINT16  usStartToLook;
     UINT32              cnt;
 
-    usStartToLook = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+    usStartToLook = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
-    for ( cnt = gTacticalStatus.Team[ gbPlayerNum ].bLastID, pSoldier = MercPtrs[ cnt ]; cnt < TOTAL_SOLDIERS; cnt++, pSoldier++ )
+    for ( cnt = gTacticalStatus.Team[ OUR_TEAM ].bLastID, pSoldier = MercPtrs[ cnt ]; cnt < TOTAL_SOLDIERS; cnt++, pSoldier++ )
     {
         // try to find first active, OK enemy
-        if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum) && (pSoldier->stats.bLife > 0) )
+        if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM) && (pSoldier->stats.bLife > 0) )
         {
             if ( pSrcSoldier->aiData.bOppList[ pSoldier->ubID ] == SEEN_CURRENTLY   )
             {
@@ -8579,11 +8506,11 @@ void CycleVisibleEnemies( SOLDIERTYPE *pSrcSoldier )
     pSrcSoldier->ubLastEnemyCycledID = 0;
 
 
-    usStartToLook = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
-    for ( cnt = gTacticalStatus.Team[ gbPlayerNum ].bLastID, pSoldier = MercPtrs[ cnt ]; cnt < TOTAL_SOLDIERS; cnt++, pSoldier++ )
+    usStartToLook = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
+    for ( cnt = gTacticalStatus.Team[ OUR_TEAM ].bLastID, pSoldier = MercPtrs[ cnt ]; cnt < TOTAL_SOLDIERS; cnt++, pSoldier++ )
     {
         // try to find first active, OK enemy
-        if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum) && (pSoldier->stats.bLife > 0) )
+        if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM) && (pSoldier->stats.bLife > 0) )
         {
             if ( pSrcSoldier->aiData.bOppList[ pSoldier->ubID ] == SEEN_CURRENTLY   )
             {
@@ -8613,13 +8540,13 @@ void CycleVisibleEnemiesBackward( SOLDIERTYPE *pSrcSoldier )
     UINT16  usStartToLook;
     UINT32              cnt;
 
-    usStartToLook = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+    usStartToLook = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
-//    for ( cnt = gTacticalStatus.Team[ gbPlayerNum ].bLastID, pSoldier = MercPtrs[ cnt ]; cnt < TOTAL_SOLDIERS; cnt++, pSoldier++ )
-	for ( cnt = TOTAL_SOLDIERS-1, pSoldier = MercPtrs[ cnt ]; cnt >= gTacticalStatus.Team[ gbPlayerNum ].bLastID ; cnt--, pSoldier-- )
+//    for ( cnt = gTacticalStatus.Team[ OUR_TEAM ].bLastID, pSoldier = MercPtrs[ cnt ]; cnt < TOTAL_SOLDIERS; cnt++, pSoldier++ )
+	for ( cnt = TOTAL_SOLDIERS-1, pSoldier = MercPtrs[ cnt ]; cnt >= gTacticalStatus.Team[ OUR_TEAM ].bLastID ; cnt--, pSoldier-- )
     {
         // try to find first active, OK enemy
-        if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum) && (pSoldier->stats.bLife > 0) )
+        if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM) && (pSoldier->stats.bLife > 0) )
         {
             if ( pSrcSoldier->aiData.bOppList[ pSoldier->ubID ] == SEEN_CURRENTLY   )
             {
@@ -8642,12 +8569,12 @@ void CycleVisibleEnemiesBackward( SOLDIERTYPE *pSrcSoldier )
     pSrcSoldier->ubLastEnemyCycledID = TOTAL_SOLDIERS;
 
 
-    usStartToLook = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
-    //for ( cnt = gTacticalStatus.Team[ gbPlayerNum ].bLastID, pSoldier = MercPtrs[ cnt ]; cnt >= 0; cnt--, pSoldier-- )
-	for ( cnt = TOTAL_SOLDIERS-1, pSoldier = MercPtrs[ cnt ]; cnt >= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt--, pSoldier-- )
+    usStartToLook = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
+    //for ( cnt = gTacticalStatus.Team[ OUR_TEAM ].bLastID, pSoldier = MercPtrs[ cnt ]; cnt >= 0; cnt--, pSoldier-- )
+	for ( cnt = TOTAL_SOLDIERS-1, pSoldier = MercPtrs[ cnt ]; cnt >= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt--, pSoldier-- )
     {
         // try to find first active, OK enemy
-        if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum) && (pSoldier->stats.bLife > 0) )
+        if ( pSoldier->bActive && pSoldier->bInSector && !pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM) && (pSoldier->stats.bLife > 0) )
         {
             if ( pSrcSoldier->aiData.bOppList[ pSoldier->ubID ] == SEEN_CURRENTLY   )
             {
@@ -8674,7 +8601,7 @@ UINT32 CountNonVehiclesOnPlayerTeam( )
     SOLDIERTYPE     *pSoldier;
     UINT32                  bNumber = 0;
 
-    for ( cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID, pSoldier = MercPtrs[ cnt ]; cnt <= (UINT32)( gTacticalStatus.Team[ gbPlayerNum ].bLastID ); cnt++, pSoldier++ )
+    for ( cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID, pSoldier = MercPtrs[ cnt ]; cnt <= (UINT32)( gTacticalStatus.Team[ OUR_TEAM ].bLastID ); cnt++, pSoldier++ )
     {
         if ( pSoldier->bActive && !(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) )
         {
@@ -8690,7 +8617,7 @@ UINT32 CountNonVehiclesOnPlayerTeam( )
 BOOLEAN PlayerTeamFull( )
 {
     // last ID for the player team is 19, so long as we have at most 17 non-vehicles...
-    if ( CountNonVehiclesOnPlayerTeam() < OUR_TEAM_SIZE_NO_VEHICLE /*gTacticalStatus.Team[ gbPlayerNum ].bLastID - 2*/ )
+    if ( CountNonVehiclesOnPlayerTeam() < OUR_TEAM_SIZE_NO_VEHICLE /*gTacticalStatus.Team[ OUR_TEAM ].bLastID - 2*/ )
     {
         return( FALSE );
     }
@@ -8711,7 +8638,7 @@ UINT8 NumPCsInSector( )
         if ( MercSlots[ cnt ] )
         {
             pTeamSoldier = MercSlots[ cnt ];
-            if ( pTeamSoldier->bTeam == gbPlayerNum && pTeamSoldier->stats.bLife > 0 )
+            if ( pTeamSoldier->bTeam == OUR_TEAM && pTeamSoldier->stats.bLife > 0 )
             {
                 ubNumPlayers++;
             }
@@ -8914,10 +8841,10 @@ UINT8 NumCapableEnemyInSector( )
 	INT32		cnt = 0;
 	BOOLEAN		fFoundCovert = FALSE;
 
-	cnt = gTacticalStatus.Team[gbPlayerNum].bFirstID;
+	cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID;
 
 	// look for all mercs on the same team
-	for (pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; cnt++, pTeamSoldier++)
+	for (pTeamSoldier = MercPtrs[cnt]; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; cnt++, pTeamSoldier++)
 	{
 		// Are we active and in sector.....
 		if (pTeamSoldier->bActive && 
@@ -8953,7 +8880,7 @@ BOOLEAN CheckForLosingEndOfBattle( )
     cnt = gTacticalStatus.Team[ MILITIA_TEAM ].bFirstID;
     for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ MILITIA_TEAM ].bLastID; cnt++,pTeamSoldier++)
     {
-        if ( pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bSide == gbPlayerNum )
+        if ( pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->bSide == OUR_TEAM )
         {
             if ( pTeamSoldier->stats.bLife >= OKLIFE )
             {
@@ -8965,10 +8892,10 @@ BOOLEAN CheckForLosingEndOfBattle( )
     }
 
     // IF IT'S THE SELECTED GUY, MAKE ANOTHER SELECTED!
-    cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+    cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
     // look for all mercs on the same team
-    for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++)
+    for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++)
     {
         // Are we active and in sector.....
         if ( pTeamSoldier->bActive && pTeamSoldier->bInSector && !( pTeamSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) )
@@ -9048,9 +8975,9 @@ BOOLEAN CheckForLosingEndOfBattle( )
 
             // KIll them now...
             // IF IT'S THE SELECTED GUY, MAKE ANOTHER SELECTED!
-            cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+            cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
-            for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++)
+            for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++)
             {
                 // Are we active and in sector.....
                 if ( pTeamSoldier->bActive && pTeamSoldier->bInSector )
@@ -9084,18 +9011,14 @@ BOOLEAN CheckForLosingEndOfBattle( )
 
             gfKillingGuysForLosingBattle = FALSE;
 
-            // WANNE - MP: Only do special scenes (capture, ...) in a single player game
-            if (!is_networked)
+            if ( fDoCapture )
             {
-                if ( fDoCapture )
-                {
-                    EndCaptureSequence( );
-                    SetCustomizableTimerCallbackAndDelay( 3000, CaptureTimerCallback, FALSE );
-                }
-                else
-                {
-                    SetCustomizableTimerCallbackAndDelay( 10000, DeathTimerCallback, FALSE );
-                }
+                EndCaptureSequence( );
+                SetCustomizableTimerCallbackAndDelay( 3000, CaptureTimerCallback, FALSE );
+            }
+            else
+            {
+                SetCustomizableTimerCallbackAndDelay( 10000, DeathTimerCallback, FALSE );
             }
         }
         return( TRUE );
@@ -9118,7 +9041,7 @@ BOOLEAN KillIncapacitatedEnemyInSector( )
         if ( pTeamSoldier->bActive && pTeamSoldier->bInSector && pTeamSoldier->stats.bLife < OKLIFE && !( pTeamSoldier->flags.uiStatusFlags & SOLDIER_DEAD ) )
         {
             // Check for any more bad guys
-            if ( !pTeamSoldier->aiData.bNeutral && (pTeamSoldier->bSide != gbPlayerNum ) )
+            if ( !pTeamSoldier->aiData.bNeutral && (pTeamSoldier->bSide != OUR_TEAM ) )
             {
                 // KIll......
                 // SANDRO - if the soldier is bleeding out, consider this damage as done by the last attacker
@@ -9177,28 +9100,10 @@ INT8 CalcSuppressionTolerance( SOLDIERTYPE * pSoldier )
     if ( pSoldier->ubProfile != NO_PROFILE )
     {
         // SANDRO - check for character traits
-        if ( gGameOptions.fNewTraitSystem )
-        {
-            if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_INTELLECTUAL )
-                bTolerance += -2;
-            else if  ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_DAUNTLESS )
-                bTolerance += 2;
-        }
-        else
-        {
-            // change tolerance based on attitude
-            switch ( gMercProfiles[ pSoldier->ubProfile ].bAttitude )
-            {
-                case ATT_AGGRESSIVE:
-                    bTolerance += 2;
-                    break;
-                case ATT_COWARD:
-                    bTolerance += -2;
-                    break;
-                default:
-                    break;
-            }
-        }
+        if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_INTELLECTUAL )
+            bTolerance += -2;
+        else if  ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_DAUNTLESS )
+            bTolerance += 2;
     }
     else
     {
@@ -9253,8 +9158,8 @@ INT8 CalcSuppressionTolerance( SOLDIERTYPE * pSoldier )
 
 	// SANDRO - STOMP traits - squadleader's bonus to suppression tolerance
 	// sevenfm: disable as EffectiveExpLevel also affect tolerance
-	/*if ( gGameOptions.fNewTraitSystem && pSoldier->IsMercBodyType() && 
-		(pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == gbPlayerNum) )
+	/*if ( pSoldier->IsMercBodyType() && 
+		(pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == OUR_TEAM) )
 	{
 		UINT8 ubNumberOfSL = GetSquadleadersCountInVicinity( pSoldier, FALSE, FALSE ) + NUM_SKILL_TRAITS( pSoldier, SQUADLEADER_NT );
 
@@ -9272,8 +9177,6 @@ INT8 CalcSuppressionTolerance( SOLDIERTYPE * pSoldier )
     bTolerance = min(bTolerance, gGameExternalOptions.ubSuppressionToleranceMax);
     return( bTolerance );
 }
-
-extern void IncrementWatchedLoc(UINT8 ubID, INT32 sGridNo, INT8 bLevel, BOOLEAN fCommunicate);
 
 void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 {
@@ -9521,7 +9424,7 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 			}
 
 			// dauntless mercs are harder to suppress
-			if (gGameOptions.fNewTraitSystem && pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
+			if (pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
 			{
 				ubMinPointsToSuppress += ubMinPointsToSuppress * pSoldier->aiData.bMorale / 100;
 			}
@@ -9791,7 +9694,7 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 			BOOLEAN fPhlegmatic = FALSE;
 			BOOLEAN fPsycho = FALSE;
 
-			if (gGameOptions.fNewTraitSystem && pSoldier->ubProfile != NO_PROFILE)
+			if (pSoldier->ubProfile != NO_PROFILE)
 			{
 				if (gMercProfiles[pSoldier->ubProfile].bDisability == PSYCHO)
 				{
@@ -9831,7 +9734,7 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 				}
 			}
 			
-			if (pSoldier->ubProfile != NO_PROFILE && gGameOptions.fNewTraitSystem && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
+			if (pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
 				fDauntless = TRUE;
 
 			/*ScreenMsg(FONT_LTGREEN, MSG_INTERFACE, L"ShockLevelPercent %d sPointsLost %d ubProfileBonus %d", pSoldier->ShockLevelPercent(), sPointsLost, ubProfileBonus);
@@ -10106,7 +10009,7 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
         {
             if (pTarget->flags.fIntendedTarget // Must be intentional
                     && gGameExternalOptions.ubCanMilitiaBecomeHostile == 2 // INI setting
-                    && pTarget->bSide == gbPlayerNum // Must not be hostile by now
+                    && pTarget->bSide == OUR_TEAM // Must not be hostile by now
                )
             {
                 // rebel militia attacked by the player!
@@ -10191,7 +10094,7 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
         }
 #endif
 		// attacking neutral civilian team or player team
-		if (pTarget->ubCivilianGroup && (pTarget->bTeam == gbPlayerNum || pTarget->aiData.bNeutral))
+		if (pTarget->ubCivilianGroup && (pTarget->bTeam == OUR_TEAM || pTarget->aiData.bNeutral))
         {
 #ifdef JA2TESTVERSION
             if (pTarget->flags.uiStatusFlags & SOLDIER_PC)
@@ -10229,7 +10132,7 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
                 MakeBloodcatsHostile();
             }
         }
-        else if ( pTarget->bTeam == gbPlayerNum && !(gTacticalStatus.uiFlags & INCOMBAT) )
+        else if ( pTarget->bTeam == OUR_TEAM && !(gTacticalStatus.uiFlags & INCOMBAT) )
         {
 			// Flugente: if we are on the same team and are currently stealing (accessing inventory) from a teammember, do NOT retaliate
 			if ( AllowedToStealFromTeamMate(pSoldier->ubID, pTarget->ubID) && pSoldier->usSoldierFlagMask & SOLDIER_ACCESSTEAMMEMBER )
@@ -10308,9 +10211,8 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
         {
             DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("!!!!!!! &&&&&&& Problem with attacker busy count decrementing past 0.... preventing wrap-around." ) );
 #ifdef JA2BETAVERSION
-            if(!is_networked)ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_BETAVERSION, L"Attack busy problem. Save, exit and send debug.txt + save file to Sir-Tech." );
+            ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_BETAVERSION, L"Attack busy problem. Save, exit and send debug.txt + save file to Sir-Tech." );
             DebugAttackBusy( "Attack Busy Problem\n");
-            //cheap hack to suppress message in MP - hayden.
 #endif
         }
     }
@@ -10337,7 +10239,7 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
 
     pSoldier = NULL;
 
-    if (gTacticalStatus.ubCurrentTeam == gbPlayerNum)
+    if (gTacticalStatus.ubCurrentTeam == OUR_TEAM)
     {
         pSoldier = MercPtrs[ gusSelectedSoldier ];
     }
@@ -10360,12 +10262,6 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
     // would work quite well.   If only I could close all the holes that the UI opens so that one routine could handle everything.
     if (!pSoldier)
     {
-        if (is_networked)
-        {
-            if(gusSelectedSoldier==156)
-                return( NULL );
-        }
-
         pSoldier = MercPtrs[ gusSelectedSoldier ];
     }
 
@@ -10427,7 +10323,7 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
             // stuff that only applies to when we attack
             if ( pTarget->ubBodyType != CROW )
             {
-                if ( pSoldier->bTeam == gbPlayerNum )
+                if ( pSoldier->bTeam == OUR_TEAM )
                 {
                     fEnterCombat = ProcessImplicationsOfPCAttack( pSoldier, &pTarget, REASON_NORMAL_ATTACK );
                     if ( !fEnterCombat )
@@ -10485,7 +10381,7 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
             }
 
             // if soldier and target were not both players and target was not under fire before...
-            if ( ( pSoldier->bTeam != gbPlayerNum || pTarget->bTeam != gbPlayerNum ) )
+            if ( ( pSoldier->bTeam != OUR_TEAM || pTarget->bTeam != OUR_TEAM ) )
             {
                 if (pTarget->aiData.bOppList[ pSoldier->ubID ] != SEEN_CURRENTLY )
                 {
@@ -10569,7 +10465,7 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
     // ATE: Check for stat changes....
     HandleAnyStatChangesAfterAttack( );
 
-    if ( gTacticalStatus.fItemsSeenOnAttack && gTacticalStatus.ubCurrentTeam == gbPlayerNum )
+    if ( gTacticalStatus.fItemsSeenOnAttack && gTacticalStatus.ubCurrentTeam == OUR_TEAM )
     {
         gTacticalStatus.fItemsSeenOnAttack = FALSE;
 
@@ -10597,8 +10493,8 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
         AllTeamsLookForAll( FALSE );
 
         // call fov code
-        ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-        for ( pSightSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pSightSoldier++ )
+        ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+        for ( pSightSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pSightSoldier++ )
         {
             if ( pSightSoldier->bActive && pSightSoldier->bInSector )
             {
@@ -10656,7 +10552,7 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
             pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
             pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
             // "artificially" set lock ui flag
-            if (pSoldier->bTeam == gbPlayerNum)
+            if (pSoldier->bTeam == OUR_TEAM)
             {
                 //AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, Message[STR_INTERRUPT] );
                 guiPendingOverrideEvent = LU_BEGINUILOCK;           
@@ -10706,17 +10602,6 @@ SOLDIERTYPE *InternalReduceAttackBusyCount( )
 
 SOLDIERTYPE * ReduceAttackBusyCount( )
 {
-#if 0
-    DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("ReduceAttackBusyCount") );
-    if ( ubID == NOBODY )
-    {
-        return( InternalReduceAttackBusyCount( ubID, fCalledByAttacker, NOBODY ) );
-    }
-    else
-    {
-        return( InternalReduceAttackBusyCount( ubID, fCalledByAttacker, MercPtrs[ ubID ]->ubTargetID ) );
-    }
-#endif
     // 0verhaul:    This is now a simple subroutine.
     return InternalReduceAttackBusyCount( );
 }
@@ -10733,26 +10618,6 @@ SOLDIERTYPE * FreeUpAttacker( )
     return( ReduceAttackBusyCount( ) );
 }
 
-#if 0
-// 0verhaul:    These routines are declared obsolete.   Call ReduceAttackBusyCount instead.
-SOLDIERTYPE * FreeUpAttackerGivenTarget( UINT8 ubID, UINT8 ubTargetID )
-{
-    // Strange as this may seem, this function returns a pointer to
-    // the *target* in case the target has changed sides as a result
-    // of being attacked
-    DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FreeUpAttackerGivenTarget") );
-    return( InternalReduceAttackBusyCount( ubID, TRUE, ubTargetID ) );
-}
-
-SOLDIERTYPE * ReduceAttackBusyGivenTarget( UINT8 ubID, UINT8 ubTargetID )
-{
-    // Strange as this may seem, this function returns a pointer to
-    // the *target* in case the target has changed sides as a result
-    // of being attacked
-    DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("ReduceAttackBusyGivenTarget") );
-    return( InternalReduceAttackBusyCount( ubID, FALSE, ubTargetID ) );
-}
-#endif
 
 
 void StopMercAnimation( BOOLEAN fStop )
@@ -10979,20 +10844,7 @@ void    DoneFadeOutDueToDeath( )
 void EndBattleWithUnconsciousGuysCallback( UINT8 bExitValue )
 {
     // Enter mapscreen.....
-    if(!is_client)CheckAndHandleUnloadingOfCurrentWorld();
-    else    
-    {
-        ScreenMsg( FONT_LTGREEN, MSG_CHAT, MPClientMessage[40] );
-        if(!cDisableSpectatorMode)
-        {
-            gTacticalStatus.uiFlags |= SHOW_ALL_MERCS;//hayden
-            ScreenMsg( FONT_YELLOW, MSG_CHAT, MPClientMessage[41] );
-        }
-        else 
-            ScreenMsg( FONT_LTBLUE, MSG_CHAT, L"spectator mode disabled");
-
-        teamwiped();
-    }
+    CheckAndHandleUnloadingOfCurrentWorld();
 }
 
 
@@ -11096,7 +10948,7 @@ void DoPOWPathChecks( )
 
     // loop through all mercs on our team and if they are POWs in sector, do POW path check and
     // put on a squad if available
-    for ( iLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; iLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; iLoop++ )
+    for ( iLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; iLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; iLoop++ )
     {
         pSoldier = MercPtrs[ iLoop ];
 
@@ -11255,10 +11107,10 @@ void HandleCreatureTenseQuote( )
                     gTacticalStatus.uiCreatureTenseQuoteLastUpdate = uiTime;
 
                     // set up soldier ptr as first element in mercptrs list
-                    cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+                    cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
                     // run through list
-                    for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++ )
+                    for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++ )
                     {
                         // Add guy if he's a candidate...
                         if ( OK_INSECTOR_MERC( pTeamSoldier ) && !AM_AN_EPC( pTeamSoldier ) && !pTeamSoldier->IsGassed() && !(AM_A_ROBOT( pTeamSoldier )) && !pTeamSoldier->flags.fMercAsleep )
@@ -11544,8 +11396,8 @@ void CalculateSurrenderStrength(SOLDIERTYPE *pAskingSoldier, UINT32 &playersides
 	enemysidestrength = 0;
 
 	// player team
-	firstid = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-	lastid = gTacticalStatus.Team[gbPlayerNum].bLastID;
+	firstid = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+	lastid = gTacticalStatus.Team[OUR_TEAM].bLastID;
 	for (uiCnt = firstid, pSoldier = MercPtrs[uiCnt]; uiCnt <= lastid; ++uiCnt, ++pSoldier)
 	{
 		if (pSoldier->bActive && (pSoldier->sSectorX == gWorldSectorX) && (pSoldier->sSectorY == gWorldSectorY) && (pSoldier->bSectorZ == gbWorldSectorZ))
@@ -11603,11 +11455,8 @@ void CalculateSurrenderStrength(SOLDIERTYPE *pAskingSoldier, UINT32 &playersides
 		playersidestrength = playersidestrength * (100 + pSoldier->GetBackgroundValue(BG_PERC_CAPITULATION)) / 100;
 
 		// sevenfm: bonus for having squadleader trait		
-		if (gGameOptions.fNewTraitSystem)
-		{
-			//playersidestrength = playersidestrength / 2;
-			playersidestrength += playersidestrength * NUM_SKILL_TRAITS(pAskingSoldier, SQUADLEADER_NT) / 8;
-		}
+		//playersidestrength = playersidestrength / 2;
+		playersidestrength += playersidestrength * NUM_SKILL_TRAITS(pAskingSoldier, SQUADLEADER_NT) / 8;
 	}
 }
 
@@ -11746,8 +11595,8 @@ void PrisonerSurrenderMessageBoxCallBack( UINT8 ubExitValue )
                 BeginCaptureSquence();
 
                 // Do capture....
-                uiCnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-                for ( pSoldier = MercPtrs[ uiCnt ]; uiCnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ++uiCnt, ++pSoldier)
+                uiCnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+                for ( pSoldier = MercPtrs[ uiCnt ]; uiCnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++uiCnt, ++pSoldier)
                 {
                     // Are we active and in sector.....
                     if ( pSoldier->bActive && pSoldier->bInSector )
@@ -11812,7 +11661,7 @@ void TeamDropAll(UINT8 bTeam, BOOLEAN fForce)
         return;
 
     // not if this team is hostile to us
-    if ( gTacticalStatus.Team[ gbPlayerNum ].bSide != gTacticalStatus.Team[ bTeam ].bSide )
+    if ( gTacticalStatus.Team[ OUR_TEAM ].bSide != gTacticalStatus.Team[ bTeam ].bSide )
         return;
 	
 #ifdef JA2BETAVERSION
@@ -11840,7 +11689,7 @@ void TeamDropTactical(UINT8 bTeam)
 		return;
 
 	// not if this team is hostile to us
-	if (gTacticalStatus.Team[gbPlayerNum].bSide != gTacticalStatus.Team[bTeam].bSide)
+	if (gTacticalStatus.Team[OUR_TEAM].bSide != gTacticalStatus.Team[bTeam].bSide)
 		return;
 
 	SOLDIERTYPE *pSoldier;
@@ -11867,7 +11716,7 @@ void TeamRestock(UINT8 bTeam)
         return;
 
     // not if this team is hostile to us
-    if ( gTacticalStatus.Team[ gbPlayerNum ].bSide != gTacticalStatus.Team[ bTeam ].bSide )
+    if ( gTacticalStatus.Team[ OUR_TEAM ].bSide != gTacticalStatus.Team[ bTeam ].bSide )
         return;
 	    
 #ifdef JA2BETAVERSION
@@ -12042,7 +11891,7 @@ void SwitchOffAllRadio(void)
 	SOLDIERTYPE	*pTeamSoldier;
 	UINT8		ubLoop;
 
-	for (ubLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; ubLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; ubLoop++)
+	for (ubLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID; ubLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; ubLoop++)
 	{
 		pTeamSoldier = MercPtrs[ubLoop];
 

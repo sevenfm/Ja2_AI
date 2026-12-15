@@ -29,7 +29,6 @@
 	#include "message.h"
 #endif
 
-#include "connect.h"
 #include "MilitiaSquads.h"
 #include "Reinforcement.h"
 #include "Inventory Choosing.h"		// added by Flugente for MoveOneMilitiaEquipmentSet() and MoveMilitiaEquipment()
@@ -1803,16 +1802,6 @@ void DoMilitiaHelpFromAdjacentSectors( INT16 sMapX, INT16 sMapY )
 		}
 	}
 
-	if (is_networked)
-	{
-		if (gfStrategicMilitiaChangesMade)
-		{
-			RemoveMilitiaFromTactical();
-			if(is_server && gMilitiaEnabled == 1)
-				PrepareMilitiaForTactical(FALSE);
-		}
-	}
-	
 	gfStrategicMilitiaChangesMade = FALSE;
 }
 
@@ -1895,17 +1884,7 @@ BOOLEAN CallMilitiaReinforcements( INT16 sTargetMapX, INT16 sTargetMapY, INT16 s
 	BOOLEAN wantreinforcements = (gTacticalStatus.uiFlags & WANT_MILITIA_REINFORCEMENTS);
 	gTacticalStatus.uiFlags |= WANT_MILITIA_REINFORCEMENTS;
 
-	if (is_networked)
-	{
-		if (gfStrategicMilitiaChangesMade)
-		{
-			RemoveMilitiaFromTactical();
-			if(is_server && gMilitiaEnabled == 1)
-				PrepareMilitiaForTactical(FALSE);
-		}
-	}
-	else
-		PrepareMilitiaForTactical(FALSE);
+	PrepareMilitiaForTactical(FALSE);
 
 	if ( !wantreinforcements )
 		gTacticalStatus.uiFlags &= ~WANT_MILITIA_REINFORCEMENTS;

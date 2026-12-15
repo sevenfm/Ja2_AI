@@ -16,7 +16,6 @@ extern UINT32 guiPreRandomIndex;
 extern UINT32 guiPreRandomNums[MAX_PREGENERATED_NUMS];
 extern void InitializeRandom(void);
 extern UINT32 GetRndNum(UINT32 maxnum);
-extern bool gfMPDebugOutputRandoms;
 
 UINT32 NewRandom(UINT32 max);
 

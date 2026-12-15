@@ -4,17 +4,8 @@
     <Filter Include="Header Files">
       <UniqueIdentifier>{359f3c3e-57b2-40d7-b083-85c85db31e63}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Multiplayer">
-      <UniqueIdentifier>{05dccef7-dd96-43de-9b63-9d7c8919e41a}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Source Files">
       <UniqueIdentifier>{f3b2a941-8bd5-415f-bf6f-e5f8a0cf1397}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Multiplayer\Header Files">
-      <UniqueIdentifier>{b90d96e4-cddd-48f9-aa85-407f16af8948}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Multiplayer\Source Files">
-      <UniqueIdentifier>{fee7e775-f3f7-4522-83ca-c6a46499a675}</UniqueIdentifier>
     </Filter>
     <Filter Include="Resource Files">
       <UniqueIdentifier>{4174d974-f404-4614-9bc3-d6503ec290da}</UniqueIdentifier>
@@ -66,9 +57,6 @@
     <ClCompile Include="Loading Screen.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="MPXmlTeams.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="Options Screen.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -87,32 +75,8 @@
     <ClCompile Include="Sys Globals.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="MPChatScreen.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="MPConnectScreen.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="MPHostScreen.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="MPJoinScreen.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="MPScoreScreen.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="MainMenuScreen.cpp">
       <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="Multiplayer\client.cpp">
-      <Filter>Multiplayer\Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="Multiplayer\server.cpp">
-      <Filter>Multiplayer\Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="Multiplayer\transfer_rules.cpp">
-      <Filter>Multiplayer\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="MessageBoxScreen.cpp">
       <Filter>Source Files</Filter>
@@ -194,9 +158,6 @@
     <ClInclude Include="local.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="MPScoreScreen.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Options Screen.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -227,38 +188,11 @@
     <ClInclude Include="MessageBoxScreen.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="MPChatScreen.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="MPConnectScreen.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="MPHostScreen.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="MPJoinScreen.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="MPXmlTeams.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="VtuneApi.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Res\resource.h">
       <Filter>Resource Files</Filter>
-    </ClInclude>
-    <ClInclude Include="Multiplayer\transfer_rules.h">
-      <Filter>Multiplayer\Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="Multiplayer\connect.h">
-      <Filter>Multiplayer\Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="Multiplayer\fresh_header.h">
-      <Filter>Multiplayer\Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="Multiplayer\network.h">
-      <Filter>Multiplayer\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Ja25Update.h">
       <Filter>Header Files</Filter>

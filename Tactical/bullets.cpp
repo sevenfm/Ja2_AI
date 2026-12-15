@@ -251,7 +251,7 @@ void LocateBullet( INT32 iBulletIndex )
 	// Check if a bad guy fired!
 	if ( gBullets[ iBulletIndex ].ubFirerID != NOBODY )
 	{
-		if ( MercPtrs[ gBullets[ iBulletIndex ].ubFirerID ]->bSide == gbPlayerNum )
+		if ( MercPtrs[ gBullets[ iBulletIndex ].ubFirerID ]->bSide == OUR_TEAM )
 		{
 			if ( !gBullets[ iBulletIndex ].fLocated )
 			{

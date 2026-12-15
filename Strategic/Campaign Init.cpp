@@ -18,7 +18,6 @@
 	#include "Tactical Save.h"
 #endif
 
-#include "connect.h"
 #include <vfs/Core/vfs.h>
 #include "XMLWriter.h"
 
@@ -576,14 +575,10 @@ void InitWorld()
 
 	for (sSectorCounter = 0; sSectorCounter < 256; sSectorCounter++)
 	{
-		// WANNE - MP: Disable "random sectors" in a multiplayer game
-		if (!is_networked)
+		if ( RandomSector[ sSectorCounter ] )
 		{
-			if ( RandomSector[ sSectorCounter ] )
-			{
-				if ( Random(100) >= 50 )
-					SectorInfo[ sSectorCounter ].uiFlags |= SF_USE_ALTERNATE_MAP;
-			}
+			if ( Random(100) >= 50 )
+				SectorInfo[ sSectorCounter ].uiFlags |= SF_USE_ALTERNATE_MAP;
 		}
 	}
 }
@@ -612,10 +607,9 @@ void InitNewCampaign()
 #ifdef JA2UB
 // no UB
 #else
-	if (!is_networked)
-		// allow overhead view of omerta A9 on game onset
-		// HEADROCK HAM 3.5: Externalized.
-		SetSectorFlag( gGameExternalOptions.ubDefaultArrivalSectorX, gGameExternalOptions.ubDefaultArrivalSectorY, startingZ, SF_ALREADY_VISITED ); //hayden
+	// allow overhead view of omerta A9 on game onset
+	// HEADROCK HAM 3.5: Externalized.
+	SetSectorFlag( gGameExternalOptions.ubDefaultArrivalSectorX, gGameExternalOptions.ubDefaultArrivalSectorY, startingZ, SF_ALREADY_VISITED );
 #endif
 
 	//Generates the initial forces in a new campaign.	The idea is to randomize numbers and sectors

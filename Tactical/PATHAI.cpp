@@ -50,7 +50,6 @@
 #include "Soldier macros.h"
 #include "Drugs And Alcohol.h"
 #endif
-#include "connect.h"
 
 #include "LOS.h"  //ddd
 
@@ -589,7 +588,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	else if (!GridNoOnVisibleWorldTile(iOrigination))
 	{
 #ifdef JA2BETAVERSION
-		if(!is_networked)ScreenMsg( FONT_MCOLOR_RED, MSG_TESTVERSION, L"ERROR!	Trying to calculate path from non-visible gridno %d to %d", iOrigination, sDestination );
+		ScreenMsg( FONT_MCOLOR_RED, MSG_TESTVERSION, L"ERROR!	Trying to calculate path from non-visible gridno %d to %d", iOrigination, sDestination );
 #endif
 		return(0);
 	}
@@ -606,7 +605,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 	fTurnBased = ((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT));
 
-	fPathingForPlayer = ((s->bTeam == gbPlayerNum) && (!gTacticalStatus.fAutoBandageMode) && !(s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL));
+	fPathingForPlayer = ((s->bTeam == OUR_TEAM) && (!gTacticalStatus.fAutoBandageMode) && !(s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL));
 	// sevenfm: allow jumping with a backpack
 	//fNonFenceJumper = !( IS_MERC_BODY_TYPE( s ) ) || (UsingNewInventorySystem() == true && FindBackpackOnSoldier( s ) != ITEM_NOT_FOUND);//Moa: added backpack check
 	fNonFenceJumper = !(IS_MERC_BODY_TYPE(s));
@@ -1169,7 +1168,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				{
 					// For our team, skip a location with a known mines unless it is the end of our
 					// path; for others on our side, skip such locations completely;
-					if (s->bTeam != gbPlayerNum || newLoc != iDestination)
+					if (s->bTeam != OUR_TEAM || newLoc != iDestination)
 					{
 						if (gpWorldLevelData[newLoc].usFlags & MAPELEMENT_PLAYER_MINE_PRESENT)
 						{
@@ -1509,7 +1508,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 				case TRAVELCOST_FENCE:
 					// SANDRO - slightly changed
-					if ((UsingNewInventorySystem() == true) && FindBackpackOnSoldier(s) != ITEM_NOT_FOUND)
+					if (FindBackpackOnSoldier(s) != ITEM_NOT_FOUND)
 						ubAPCost = GetAPsToJumpFence(s, TRUE);
 					else
 						ubAPCost = GetAPsToJumpFence(s, FALSE);
@@ -1578,7 +1577,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 				///////////////////////////////////////////////////////////////////////////////////////////////
 				// SANDRO - STOMP traits - Athletics trait decreases movement cost
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(s, ATHLETICS_NT))
+				if (HAS_SKILL_TRAIT(s, ATHLETICS_NT))
 				{
 					ubAPCost = max(1, (INT16)(((FLOAT)ubAPCost * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
 				}
@@ -1613,7 +1612,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				if (s->bStealthMode)
 				{
 					// STOMP traits - Stealthy trait decreases stealth AP modifier
-					if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(s, STEALTHY_NT))
+					if (HAS_SKILL_TRAIT(s, STEALTHY_NT))
 					{
 						ubAPCost += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
 					}
@@ -1751,7 +1750,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			}
 
 			// bloodcats/zombies avoid light
-			if (s->bTeam != gbPlayerNum &&
+			if (s->bTeam != OUR_TEAM &&
 				(s->IsZombie() || s->IsBloodcat()) &&
 				!AreInMeanwhile())
 			{
@@ -1769,7 +1768,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			}
 
 			// penalize locations with light and fresh corpses
-			if (s->bTeam != gbPlayerNum &&
+			if (s->bTeam != OUR_TEAM &&
 				!s->IsBoxer() &&
 				!AreInMeanwhile() &&
 				s->IsMercBodyType() &&
@@ -2649,7 +2648,7 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 						sMovementAPsCost += APBPConstants[AP_REVERSE_MODIFIER];										
 					
 					// STOMP traits - Athletics trait decreases movement cost
-					if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSold, ATHLETICS_NT))
+					if (HAS_SKILL_TRAIT(pSold, ATHLETICS_NT))
 					{
 						sMovementAPsCost = max(1, (INT16)(((FLOAT)sMovementAPsCost * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5));
 					}
@@ -2675,7 +2674,7 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 					if (pSold->bStealthMode || bStealth)
 					{
 						// STOMP traits - Stealthy trait decreases stealth AP modifier
-						if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSold, STEALTHY_NT))
+						if (HAS_SKILL_TRAIT(pSold, STEALTHY_NT))
 						{
 							sMovementAPsCost += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
 						}
@@ -2698,7 +2697,7 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 					}
 
 					// Check if doors if not player's merc (they have to open them manually)
-					if (sSwitchValue == TRAVELCOST_DOOR && pSold->bTeam != gbPlayerNum)
+					if (sSwitchValue == TRAVELCOST_DOOR && pSold->bTeam != OUR_TEAM)
 					{
 						sMovementAPsCost += GetAPsToOpenDoor(pSold) + GetAPsToOpenDoor(pSold); // Include open and close costs!
 					}
@@ -2750,7 +2749,7 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 					sMovementAPsCost += APBPConstants[AP_REVERSE_MODIFIER];
 				}
 				// STOMP traits - Athletics trait decreases movement cost
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSold, ATHLETICS_NT))
+				if (HAS_SKILL_TRAIT(pSold, ATHLETICS_NT))
 				{
 					sPointsWalk += max(1, (INT16)(((FLOAT)(sMovementAPsCost + APBPConstants[AP_MODIFIER_WALK]) * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
 					sPointsCrawl += max(1, (INT16)(((FLOAT)(sMovementAPsCost + APBPConstants[AP_MODIFIER_CRAWL]) * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
@@ -2810,7 +2809,7 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 				if (pSold->bStealthMode || bStealth)
 				{
 					// STOMP traits - Stealthy trait decreases stealth AP modifier
-					if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSold, STEALTHY_NT))
+					if (HAS_SKILL_TRAIT(pSold, STEALTHY_NT))
 					{
 						sPointsWalk += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
 						sPointsCrawl += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));

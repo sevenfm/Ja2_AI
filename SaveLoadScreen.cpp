@@ -38,7 +38,6 @@
 	#include	"PostalService.h"
 #endif
 
-#include "connect.h"
 
 #include "FileMan.h"
 #include <vfs/Core/vfs.h>
@@ -1623,10 +1622,7 @@ BOOLEAN DisplaySaveGameEntry( INT32 bEntryID )
 		else
 		{
 			//Create the string for the Data
-			if(is_networked)
-				swprintf( zDateString, L"%s %d / %d", pMessageStrings[ MSG_CLIENT ], SaveGameHeader.uiDay, SaveGameHeader.ubHour );
-			else
-				swprintf( zDateString, L"%s %d, %02d:%02d", pMessageStrings[ MSG_DAY ], SaveGameHeader.uiDay, SaveGameHeader.ubHour, SaveGameHeader.ubMin );
+			swprintf( zDateString, L"%s %d, %02d:%02d", pMessageStrings[ MSG_DAY ], SaveGameHeader.uiDay, SaveGameHeader.ubHour, SaveGameHeader.ubMin );
 
 			//Create the string for the current location
 			if( SaveGameHeader.sSectorX == -1 && SaveGameHeader.sSectorY == -1 || SaveGameHeader.bSectorZ < 0 )
@@ -1648,33 +1644,16 @@ BOOLEAN DisplaySaveGameEntry( INT32 bEntryID )
 			//
 			// Number of mercs on the team
 			//
-			if(!is_networked)
+			//if only 1 merc is on the team
+			if( SaveGameHeader.ubNumOfMercsOnPlayersTeam == 1 )
 			{
-				//if only 1 merc is on the team
-				if( SaveGameHeader.ubNumOfMercsOnPlayersTeam == 1 )
-				{
-					//use "merc"
-					swprintf( zNumMercsString, L"%d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam, MercAccountText[ MERC_ACCOUNT_MERC ] );
-				}
-				else
-				{
-					//use "mercs"
-					swprintf( zNumMercsString, L"%d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam, pMessageStrings[ MSG_MERCS ] );
-				}
+				//use "merc"
+				swprintf( zNumMercsString, L"%d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam, MercAccountText[ MERC_ACCOUNT_MERC ] );
 			}
 			else
 			{
-				//if only 1 merc is on the team
-				if( SaveGameHeader.ubMin == 1 )
-				{
-					//use "merc"
-					swprintf( zNumMercsString, L"%d / %d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam,SaveGameHeader.ubMin, MercAccountText[ MERC_ACCOUNT_MERC ] );
-				}
-				else
-				{
-					//use "mercs"
-					swprintf( zNumMercsString, L"%d / %d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam,SaveGameHeader.ubMin, pMessageStrings[ MSG_MERCS ] );
-				}
+				//use "mercs"
+				swprintf( zNumMercsString, L"%d %s", SaveGameHeader.ubNumOfMercsOnPlayersTeam, pMessageStrings[ MSG_MERCS ] );
 			}
 
 			//Get the current balance
@@ -1699,8 +1678,7 @@ BOOLEAN DisplaySaveGameEntry( INT32 bEntryID )
 			DrawTextToScreen( zNumMercsString, (UINT16)(usPosX+SLG_NUM_MERCS_OFFSET_X), (UINT16)(usPosY+SLG_NUM_MERCS_OFFSET_Y), 0, uiFont, ubFontColor, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED	);
 
 			//The balance
-			if(!is_networked)
-				DrawTextToScreen( zBalanceString, (UINT16)(usPosX+SLG_BALANCE_OFFSET_X), (UINT16)(usPosY+SLG_BALANCE_OFFSET_Y), 0, uiFont, ubFontColor, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED	);
+			DrawTextToScreen( zBalanceString, (UINT16)(usPosX+SLG_BALANCE_OFFSET_X), (UINT16)(usPosY+SLG_BALANCE_OFFSET_Y), 0, uiFont, ubFontColor, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED	);
 
 			if( gbSaveGameArray[ VAL_SLOT_START + bEntryID ] || ( gfSaveGame && !gfUserInTextInputMode && ( gbSelectedSaveLocation == bEntryID ) ) )
 			{
@@ -2509,12 +2487,12 @@ void DoneFadeOutForSaveLoadScreen( void )
 		else
 		{
 			//CHRISL: New fail message if we failed because of screen res
-			if(UsingNewInventorySystem() == true && iResolution >= _640x480 && iResolution < _800x600)
+			if(iResolution >= _640x480 && iResolution < _800x600)
 			{
 				DoSaveLoadMessageBox( MSG_BOX_BASIC_STYLE, zSaveLoadText[SLG_INV_RES_ERROR], SAVE_LOAD_SCREEN, MSG_BOX_FLAG_OK, FailedLoadingGameCallBack );
 				NextLoopCheckForEnoughFreeHardDriveSpace();
 			}
-			else if(UsingNewInventorySystem() == true && IsNIVModeValid(false) == FALSE)
+			else if(IsNIVModeValid(false) == FALSE)
 			{
 				DoSaveLoadMessageBox( MSG_BOX_BASIC_STYLE, zSaveLoadText[SLG_INV_CUSTUM_ERROR], SAVE_LOAD_SCREEN, MSG_BOX_FLAG_OK, FailedLoadingGameCallBack );
 				NextLoopCheckForEnoughFreeHardDriveSpace();

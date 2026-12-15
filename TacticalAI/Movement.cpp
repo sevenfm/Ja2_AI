@@ -18,17 +18,13 @@
 #include "Render Fun.h"
 #include "Soldier Functions.h"		// added by Flugente
 #include "Structure Wrap.h"			// sevenfm
+#include "strategicmap.h"
 #endif
-#include "connect.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
 
-
-// from strategic
-extern INT16 DirXIncrementer[8];
-extern INT16 DirYIncrementer[8];
 //
 // CJC's DG->JA2 conversion notes
 //
@@ -832,24 +828,6 @@ void HaltMoveForSoldierOutOfPoints(SOLDIERTYPE *pSoldier)
 		return;
 	}
 
-	if (is_networked)
-	{
-		EV_S_STOP_MERC				SStopMerc;
-
-		SStopMerc.sGridNo					= pSoldier->sGridNo;
-		SStopMerc.ubDirection			= pSoldier->ubDirection;
-		SStopMerc.usSoldierID			= pSoldier->ubID;
-		SStopMerc.fset=TRUE;
-		SStopMerc.sXPos=pSoldier->sX;
-		SStopMerc.sYPos=pSoldier->sY;
-
-		//AddGameEvent( S_STOP_MERC, 0, &SStopMerc ); //hayden.
-		if(pSoldier->ubID>=120 || (!is_server && pSoldier->ubID>=20)) 
-			return;//hayden
-
-		if(is_client)
-			send_stop(&SStopMerc);
-	}
 	// record that this merc can no longer animate and why...
 	pSoldier->AdjustNoAPToFinishMove( TRUE );
 

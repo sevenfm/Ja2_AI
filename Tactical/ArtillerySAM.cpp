@@ -161,7 +161,7 @@ BOOLEAN SAMArtillery::CanTeamOrderSAMArtilleryStrike( INT16 sRadioX, INT16 sRadi
 		return FALSE;
 
 	// travnik: индивидуальный кулдаун радиста (только для AI) - как в CanAnyArtilleryStrikeBeOrdered
-	if ( pSoldier != NULL && bTeam != gbPlayerNum && pSoldier->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] )
+	if ( pSoldier != NULL && bTeam != OUR_TEAM && pSoldier->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] )
 		return FALSE;
 
 	return TRUE;

@@ -2,7 +2,6 @@
 #include <sstream>
 
 
-#include "connect.h"
 #include "FileMan.h"
 #include "GameSettings.h"
 #include "interface Dialogue.h"
@@ -453,7 +452,7 @@ void IniGlobalGameSetting(lua_State *L)
 	lua_pushinteger(L, giLairID);
 	lua_setglobal(L, "giLairID");
 	
-	lua_pushinteger(L, is_networked);
+	lua_pushinteger(L, 0);
 	lua_setglobal(L, "is_networked");
 	
 	lua_pushinteger(L, gWorldSectorX);
@@ -495,8 +494,8 @@ void IniGlobalGameSetting(lua_State *L)
 	lua_pushinteger(L, uiMinLua);
 	lua_setglobal(L, "cMin");
 	
-	lua_pushinteger(L, gbPlayerNum);
-	lua_setglobal(L, "gbPlayerNum");
+	lua_pushinteger(L, OUR_TEAM);
+	lua_setglobal(L, "OUR_TEAM");
 	
 	lua_pushinteger(L, GetMusicHandle());
 	lua_setglobal(L, "uiMusicHandle");

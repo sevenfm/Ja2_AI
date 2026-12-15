@@ -27,16 +27,28 @@
     <ClInclude Include="ai.h" />
     <ClInclude Include="AIInternals.h" />
     <ClInclude Include="AIList.h" />
+    <ClInclude Include="DecideActionBase.h" />
     <ClInclude Include="NPC.h" />
     <ClInclude Include="QuestDebug.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AICoverTerrain.cpp" />
     <ClCompile Include="AIList.cpp" />
     <ClCompile Include="AIMain.cpp" />
+    <ClCompile Include="AIOpponents.cpp" />
+    <ClCompile Include="AIRolesWeapons.cpp" />
+    <ClCompile Include="AITeamSituation.cpp" />
     <ClCompile Include="AIUtils.cpp" />
     <ClCompile Include="Attacks.cpp" />
+    <ClCompile Include="BoxerDecideAction.cpp" />
+    <ClCompile Include="CivilianDecideAction.cpp" />
     <ClCompile Include="CreatureDecideAction.cpp" />
     <ClCompile Include="DecideAction.cpp" />
+    <ClCompile Include="DecideActionBase.cpp" />
+    <ClCompile Include="DecideActionBlack.cpp" />
+    <ClCompile Include="DecideActionRed.cpp" />
+    <ClCompile Include="DecideActionGreen.cpp" />
+    <ClCompile Include="DecideActionYellow.cpp" />
     <ClCompile Include="DecideActionUtils.cpp" />
     <ClCompile Include="FindLocations.cpp" />
     <ClCompile Include="Knowledge.cpp" />

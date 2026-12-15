@@ -1200,7 +1200,7 @@ void GenerateRandomEquipment( SOLDIERCREATE_STRUCT *pp, INT8 bSoldierClass, INT8
 
 			if( ( bRating > MIN_EQUIPMENT_CLASS ) && bRating < MAX_EQUIPMENT_CLASS )
 			{
-				UINT32 uiRange = ((UsingNewInventorySystem() == false)) ? Random(11) : Random(12);
+				UINT32 uiRange = Random(12);
 				switch( uiRange )
 				{
 					case 4:		bWeaponClass++, bVestClass--;		break;
@@ -1306,7 +1306,7 @@ void GenerateRandomEquipment( SOLDIERCREATE_STRUCT *pp, INT8 bSoldierClass, INT8
 
 			if( ( bRating > MIN_EQUIPMENT_CLASS ) && bRating < MAX_EQUIPMENT_CLASS )
 			{
-				UINT32 uiRange = ((UsingNewInventorySystem() == false)) ? Random(10) : Random(11);
+				UINT32 uiRange = Random(11);
 				switch( uiRange )
 				{
 					case 4:		bWeaponClass++, bVestClass--;		break;
@@ -1486,7 +1486,6 @@ void ChooseWeaponForSoldierCreateStruct( SOLDIERCREATE_STRUCT *pp, INT8 bWeaponC
 	UINT16	usGunIndex = 0;
 	UINT16	usAmmoIndex = 0;
 	UINT16	usAttachIndex = 0;
-	UINT16	usAttachIndex2 = 0;
 	UINT16	usScopeIndex = 0;
 	UINT8	ubChanceStandardAmmo;
 	INT8	bStatus;
@@ -1630,135 +1629,77 @@ void ChooseWeaponForSoldierCreateStruct( SOLDIERCREATE_STRUCT *pp, INT8 bWeaponC
 	if( !(pp->Inv[ HANDPOS ].fFlags & OBJECT_NO_OVERWRITE) )
 	{
 		//slot not locked, so add attachments to it
-		if(UsingNewAttachmentSystem()==false)
+		//The total pool of coolness we have for all the attachments.
+		INT8 iMiscAttachmentChance = 60;
+		//Add a value equal to the average amount of attachments that will be on this gun.
+		//Because the guns scope does not subtract from this value, -1.
+		INT16 iAttachmentCoolnessPool = (bAttachClass * (gGameExternalOptions.iMaxEnemyAttachments-1) * iMiscAttachmentChance) / 100;
+
+		BOOLEAN fFoundValidAttachment = FALSE;
+		BOOLEAN fRandomPassed = FALSE;
+		BOOLEAN fGetMatchingCoolness = FALSE;
+		UINT16	usTryCount = 0;
+
+		if (Weapon[usGunIndex].ubWeaponType == GUN_SN_RIFLE || pp->ubSoldierClass == SOLDIER_CLASS_ELITE && (Weapon[usGunIndex].ubWeaponType == GUN_RIFLE || Weapon[usGunIndex].ubWeaponType == GUN_AS_RIFLE || Weapon[usGunIndex].ubWeaponType == GUN_LMG))
 		{
-			if (Weapon[usGunIndex].ubWeaponType == GUN_SN_RIFLE )
+			usScopeIndex = PickARandomAttachment(SCOPE, pp->ubSoldierClass, usGunIndex, bAttachClass, TRUE);
+			if ( usScopeIndex == 0 )
 			{
-				usScopeIndex = PickARandomAttachment(SCOPE, pp->ubSoldierClass, usGunIndex,bAttachClass,TRUE);
-				if ( usScopeIndex == 0 )
-				{
-					// find any one that works
-					usScopeIndex = PickARandomAttachment(SCOPE, pp->ubSoldierClass, usGunIndex,bAttachClass,FALSE);
-				}
+				// find any one that works
+				usScopeIndex = PickARandomAttachment(SCOPE, pp->ubSoldierClass, usGunIndex, bAttachClass, FALSE);
+			}
+		} 
+		else if (Chance(ubScopeChance))
+		{
+			usScopeIndex = PickARandomAttachment(SCOPE, pp->ubSoldierClass, usGunIndex, bAttachClass, FALSE);
+		}
+
+		if( ValidItemAttachmentSlot(&(pp->Inv[ HANDPOS ]),usScopeIndex, TRUE, FALSE) )
+		{
+			DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("ChooseWeaponForSoldierCreateStruct: Create Scope %d",usScopeIndex));
+			CreateItem( usScopeIndex, 100, &gTempObject );
+			gTempObject.fFlags |= OBJECT_UNDROPPABLE;
+			pp->Inv[ HANDPOS ].AttachObject( NULL, &gTempObject, FALSE );
+		}
+
+		//Loop for the maximum amount of attachments (-1 because we can already have a scope by here)
+		//cnt = -1 because we start with ++ing it
+		for(INT16 cnt = -1; cnt < (gGameExternalOptions.iMaxEnemyAttachments-1); )
+		{
+			usTryCount++;
+			usAttachIndex = 0;
+
+			//Our coolness pool was depleted, we won't find any more attachments anyway.
+			if(iAttachmentCoolnessPool <= 0)
+				break;
+
+			//Only move on to the next attachment if 1: we found a good one. 2: randomness decided this attachment won't be. 3: We've exceeded the maximum number of tries.
+			if(fFoundValidAttachment || !fRandomPassed || usTryCount > 20){
+				cnt++;
+				usTryCount = 0;
+				fFoundValidAttachment = FALSE;
+
+				//Determine if this attachments deserves to be.
+				fRandomPassed = Chance(iMiscAttachmentChance);
+				//Sometimes allow lower grade attachments.
+				fGetMatchingCoolness = Chance(70);
 			}
 
-			if( ValidItemAttachment(&(pp->Inv[ HANDPOS ]),usScopeIndex,TRUE,FALSE) )
-			{
-				DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("ChooseWeaponForSoldierCreateStruct: Create Scope %d",usScopeIndex));
-				CreateItem( usScopeIndex, 100, &gTempObject );
-				gTempObject.fFlags |= OBJECT_UNDROPPABLE;
-				pp->Inv[ HANDPOS ].AttachObject( NULL, &gTempObject, FALSE );
-			} 
-			else 
-			{
-				usScopeIndex = 0;
+			if (fRandomPassed)
+				usAttachIndex = PickARandomAttachment(ATTACHMENTS, pp->ubSoldierClass, usGunIndex,bAttachClass,fGetMatchingCoolness);
+
+			if(!usAttachIndex){
+				continue;
 			}
 
-			//Choose attachment
-			if( bAttachClass )
+			if( ValidItemAttachmentSlot(&(pp->Inv[ HANDPOS ]),usAttachIndex, TRUE,FALSE))
 			{
-				usAttachIndex = PickARandomAttachment(ATTACHMENTS, pp->ubSoldierClass, usGunIndex,bAttachClass,FALSE);
-			}
-
-			if( ValidItemAttachment(&(pp->Inv[ HANDPOS ]),usAttachIndex,TRUE,FALSE))
-			{
-				DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("ChooseWeaponForSoldierCreateStruct: Create Attachment %d",usAttachIndex));
+				fFoundValidAttachment = TRUE;
+				DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("ChooseWeaponForSoldierCreateStruct: Created Attachment %d, num: %d",usAttachIndex, cnt));
 				CreateItem( usAttachIndex, 100, &gTempObject );
 				gTempObject.fFlags |= OBJECT_UNDROPPABLE;
 				pp->Inv[ HANDPOS ].AttachObject( NULL, &gTempObject, FALSE );
-			} else {
-				usAttachIndex = 0;
-			}
-
-			//check for chance of second attachment
-			if ( ( bAttachClass - Item[usAttachIndex].ubCoolness ) > 0 && Random(2) )
-				usAttachIndex2 = PickARandomAttachment(ATTACHMENTS, pp->ubSoldierClass, usGunIndex,bAttachClass,FALSE);
-
-			if( ValidItemAttachment(&(pp->Inv[ HANDPOS ]),usAttachIndex2,TRUE,FALSE))
-			{
-				DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("ChooseWeaponForSoldierCreateStruct: Create 2nd Attachment %d",usAttachIndex2));
-				CreateItem( usAttachIndex2, 100, &gTempObject );
-				gTempObject.fFlags |= OBJECT_UNDROPPABLE;
-				pp->Inv[ HANDPOS ].AttachObject( NULL, &gTempObject, FALSE );
-			} else {
-				usAttachIndex2 = 0;
-			}
-		} 
-		else 
-		{
-			//The total pool of coolness we have for all the attachments.
-			INT8 iMiscAttachmentChance = 60;
-			//Add a value equal to the average amount of attachments that will be on this gun.
-			//Because the guns scope does not subtract from this value, -1.
-			INT16 iAttachmentCoolnessPool = (bAttachClass * (gGameExternalOptions.iMaxEnemyAttachments-1) * iMiscAttachmentChance) / 100;
-
-			BOOLEAN fFoundValidAttachment = FALSE;
-			BOOLEAN fRandomPassed = FALSE;
-			BOOLEAN fGetMatchingCoolness = FALSE;
-			UINT16	usTryCount = 0;
-
-			//When using NAS, we want more attachments.
-			if (Weapon[usGunIndex].ubWeaponType == GUN_SN_RIFLE || pp->ubSoldierClass == SOLDIER_CLASS_ELITE && (Weapon[usGunIndex].ubWeaponType == GUN_RIFLE || Weapon[usGunIndex].ubWeaponType == GUN_AS_RIFLE || Weapon[usGunIndex].ubWeaponType == GUN_LMG))
-			{
-				usScopeIndex = PickARandomAttachment(SCOPE, pp->ubSoldierClass, usGunIndex, bAttachClass, TRUE);
-				if ( usScopeIndex == 0 )
-				{
-					// find any one that works
-					usScopeIndex = PickARandomAttachment(SCOPE, pp->ubSoldierClass, usGunIndex, bAttachClass, FALSE);
-				}
-			} 
-			else if (Chance(ubScopeChance))
-			{
-				usScopeIndex = PickARandomAttachment(SCOPE, pp->ubSoldierClass, usGunIndex, bAttachClass, FALSE);
-			}
-
-			if( ValidItemAttachmentSlot(&(pp->Inv[ HANDPOS ]),usScopeIndex, TRUE, FALSE) )
-			{
-				DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("ChooseWeaponForSoldierCreateStruct: Create Scope %d",usScopeIndex));
-				CreateItem( usScopeIndex, 100, &gTempObject );
-				gTempObject.fFlags |= OBJECT_UNDROPPABLE;
-				pp->Inv[ HANDPOS ].AttachObject( NULL, &gTempObject, FALSE );
-			}
-
-			//Loop for the maximum amount of attachments (-1 because we can already have a scope by here)
-			//cnt = -1 because we start with ++ing it
-			for(INT16 cnt = -1; cnt < (gGameExternalOptions.iMaxEnemyAttachments-1); )
-			{
-				usTryCount++;
-				usAttachIndex = 0;
-
-				//Our coolness pool was depleted, we won't find any more attachments anyway.
-				if(iAttachmentCoolnessPool <= 0)
-					break;
-
-				//Only move on to the next attachment if 1: we found a good one. 2: randomness decided this attachment won't be. 3: We've exceeded the maximum number of tries.
-				if(fFoundValidAttachment || !fRandomPassed || usTryCount > 20){
-					cnt++;
-					usTryCount = 0;
-					fFoundValidAttachment = FALSE;
-
-					//Determine if this attachments deserves to be.
-					fRandomPassed = Chance(iMiscAttachmentChance);
-					//Sometimes allow lower grade attachments.
-					fGetMatchingCoolness = Chance(70);
-				}
-
-				if (fRandomPassed)
-					usAttachIndex = PickARandomAttachment(ATTACHMENTS, pp->ubSoldierClass, usGunIndex,bAttachClass,fGetMatchingCoolness);
-
-				if(!usAttachIndex){
-					continue;
-				}
-
-				if( ValidItemAttachmentSlot(&(pp->Inv[ HANDPOS ]),usAttachIndex, TRUE,FALSE))
-				{
-					fFoundValidAttachment = TRUE;
-					DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("ChooseWeaponForSoldierCreateStruct: Created Attachment %d, num: %d",usAttachIndex, cnt));
-					CreateItem( usAttachIndex, 100, &gTempObject );
-					gTempObject.fFlags |= OBJECT_UNDROPPABLE;
-					pp->Inv[ HANDPOS ].AttachObject( NULL, &gTempObject, FALSE );
-					iAttachmentCoolnessPool -= Item[usAttachIndex].ubCoolness;
-				}
+				iAttachmentCoolnessPool -= Item[usAttachIndex].ubCoolness;
 			}
 		}
 	}
@@ -2398,10 +2339,6 @@ void ChooseLBEsForSoldierCreateStruct(SOLDIERCREATE_STRUCT *pp, INT8 bLBEClass)
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"ChooseLBEsForSoldierCreateStruct");
 	UINT16 usItem = 0;
 
-	// CHRISL: If we're using the old inventory system, just return
-	if((UsingNewInventorySystem() == false))
-		return;
-
 	usItem = PickARandomItem( LBE, pp->ubSoldierClass, bLBEClass, FALSE );
 	if ( usItem > 0 )
 	{
@@ -2417,12 +2354,12 @@ void ChooseLBEsForSoldierCreateStruct(SOLDIERCREATE_STRUCT *pp, INT8 bLBEClass)
 		CreateItem( usItem, (INT8)(80 + Random( 21 )), &gTempObject );
 		gTempObject.fFlags |= OBJECT_UNDROPPABLE;
 		// put backpacks into the backpack slot for LOBOT (by rftrdev)
-		if ((UsingNewInventorySystem()) && (Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == BACKPACK) && !pp->Inv[BPACKPOCKPOS].exists())
+		if ((Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == BACKPACK) && !pp->Inv[BPACKPOCKPOS].exists())
 			pp->Inv[BPACKPOCKPOS] = gTempObject;
 		// same for pistol holster
-		else if ((UsingNewInventorySystem()) && (Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == THIGH_PACK) && !pp->Inv[ubThigh1].exists())
+		else if ((Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == THIGH_PACK) && !pp->Inv[ubThigh1].exists())
 			pp->Inv[ubThigh1] = gTempObject;
-		else if ((UsingNewInventorySystem()) && (Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == THIGH_PACK) && !pp->Inv[ubThigh2].exists())
+		else if ((Item[usItem].usItemClass & IC_LBEGEAR) && (LoadBearingEquipment[Item[usItem].ubClassIndex].lbeClass == THIGH_PACK) && !pp->Inv[ubThigh2].exists())
 			pp->Inv[ubThigh2] = gTempObject;
 		else
 			PlaceObjectInSoldierCreateStruct( pp, &gTempObject );
@@ -2456,16 +2393,14 @@ BOOLEAN PlaceObjectInSoldierCreateStruct( SOLDIERCREATE_STRUCT *pp, OBJECTTYPE *
 {
 	INT8 i;
 
-	if( FitsInSmallPocket(pObject) == true ) {
-		// CHRISL: Change static inventory pocket definition to dynamic
-		//try to get it into a small pocket first
-		for( i = SMALLPOCKSTART; i < SMALLPOCKFINAL; i++ )
+	// CHRISL: Change static inventory pocket definition to dynamic
+	//try to get it into a small pocket first
+	for( i = SMALLPOCKSTART; i < SMALLPOCKFINAL; i++ )
+	{
+		if( pp->Inv[ i ].exists() == false && !(pp->Inv[ i ].fFlags & OBJECT_NO_OVERWRITE) )
 		{
-			if( pp->Inv[ i ].exists() == false && !(pp->Inv[ i ].fFlags & OBJECT_NO_OVERWRITE) )
-			{
-				pp->Inv[ i ] = *pObject;
-				return TRUE;
-			}
+			pp->Inv[ i ] = *pObject;
+			return TRUE;
 		}
 	}
 

@@ -66,7 +66,6 @@ extern BOOLEAN gfExitViewer;
 
 extern BOOLEAN fMapScreenBottomDirty;
 
-#include "connect.h"
 
 BOOLEAN gfTacticalTraversal = FALSE;
 GROUP *gpTacticalTraversalGroup = NULL;
@@ -549,8 +548,7 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 
 				// SANDRO - added check if we have a scout in group, needed later
 				// sevenfm: merc with binocs in inventory can prevent ambush during day in good weather
-				if (gGameOptions.fNewTraitSystem &&
-					gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs &&
+				if (gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs &&
 					(HAS_SKILL_TRAIT(MercPtrs[i], SCOUTING_NT) || HasActiveBinocsInHands(MercPtrs[i]) && EnoughTimeOnAssignment(MercPtrs[i], 15)))
 				{
 					fScoutPresent = TRUE;
@@ -814,7 +812,7 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 		if( gfAutomaticallyStartAutoResolve || !fRetreatAnOption ||
 				gubEnemyEncounterCode == ENEMY_AMBUSH_CODE ||
 				gubEnemyEncounterCode == BLOODCAT_AMBUSH_CODE ||
-				gubEnemyEncounterCode == CREATURE_ATTACK_CODE || is_client)
+				gubEnemyEncounterCode == CREATURE_ATTACK_CODE )
 		{
 			DisableButton( iPBButton[ 2 ] );
 			SetButtonFastHelpText( iPBButton[ 2 ], gzNonPersistantPBIText[ 9 ] );
@@ -1537,7 +1535,7 @@ void RetreatMercsCallback( GUI_BUTTON *btn, INT32 reason )
 		{
 			/////////////////////////////////////////////////////////////////////////////////
 			// SANDRO - merc records - times retreated counter
-			for( UINT8 i = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; i <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; i++ )
+			for( UINT8 i = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; i <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; i++ )
 			{
 				if ( MercPtrs[i]->bActive && MercPtrs[i]->stats.bLife >= OKLIFE )
 				{

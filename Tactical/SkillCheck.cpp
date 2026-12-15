@@ -206,7 +206,7 @@ INT8 EffectiveExpLevel( SOLDIERTYPE * pSoldier, BOOLEAN fTactical )
 	iEffExpLevel = pSoldier->stats.bExpLevel;
 
 	// SANDRO - STOMP traits - Squadleader bonus to effective level
-	if ( fTactical && gGameOptions.fNewTraitSystem && IS_MERC_BODY_TYPE( pSoldier ))
+	if ( fTactical && IS_MERC_BODY_TYPE( pSoldier ))
 	{
 		iEffExpLevel += (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, FALSE ));
 	}
@@ -367,35 +367,17 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 			iSkill = iSkill + EffectiveExpLevel( pSoldier, TRUE ) * 3;
 
 			// SANDRO - STOMP traits - Technician trait lockpicking bonus
-			if ( gGameOptions.fNewTraitSystem )
-			{
-				iSkill += gSkillTraitValues.bCheckModifierLockpicking; // reduce skill value for untrained mercs
+			iSkill += gSkillTraitValues.bCheckModifierLockpicking; // reduce skill value for untrained mercs
 
-				// Simply reduce the skill value for this as usual
-				if (bReason == ELECTRONIC_LOCKPICKING_CHECK)
-				{
-					iSkill /= 2;
-				}
-				// then add a flat bonus (undivided by the electronic lock penalty above)
-				if ( HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
-				{
-					iSkill += gSkillTraitValues.usTELockpickingBonus * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT );
-				}
+			// Simply reduce the skill value for this as usual
+			if (bReason == ELECTRONIC_LOCKPICKING_CHECK)
+			{
+				iSkill /= 2;
 			}
-			else // original code
+			// then add a flat bonus (undivided by the electronic lock penalty above)
+			if ( HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
 			{
-				if (HAS_SKILL_TRAIT( pSoldier, LOCKPICKING_OT ) )
-				{
-					// if we specialize in picking locks...
-					iSkill += gbSkillTraitBonus[LOCKPICKING_OT] * NUM_SKILL_TRAITS( pSoldier, LOCKPICKING_OT );
-				}
-
-				if (bReason == ELECTRONIC_LOCKPICKING_CHECK && !(HAS_SKILL_TRAIT( pSoldier, ELECTRONICS_OT)) )
-				{
-					// if we are unfamiliar with electronics...
-					iSkill /= 2;
-				}
-
+				iSkill += gSkillTraitValues.usTELockpickingBonus * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT );
 			}
 			// adjust chance based on status of kit
 			bSlot = FindLocksmithKit( pSoldier );
@@ -425,26 +407,16 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 			iSkill = (iSkill * 3 + EffectiveDexterity( pSoldier, FALSE ) ) / 4;
 
 			// SANDRO - STOMP traits - Demolitions trait detonator attaching bonus
-			if ( gGameOptions.fNewTraitSystem )
-			{
-				iSkill += gSkillTraitValues.bCheckModifierAttachDetonators; // reduce skill value for untrained mercs
+			iSkill += gSkillTraitValues.bCheckModifierAttachDetonators; // reduce skill value for untrained mercs
 
-				if ( bReason == ATTACHING_REMOTE_DETONATOR_CHECK )
-				{
-					iSkill /= 2;
-				}
-				// add a flat bonus instead of eliminating the penalty above
-				if ( HAS_SKILL_TRAIT( pSoldier, DEMOLITIONS_NT ))
-				{
-					iSkill += gSkillTraitValues.ubDEAttachDetonatorCheckBonus;
-				}
-			}
-			else // original code
+			if ( bReason == ATTACHING_REMOTE_DETONATOR_CHECK )
 			{
-				if ( bReason == ATTACHING_REMOTE_DETONATOR_CHECK && !(HAS_SKILL_TRAIT( pSoldier, ELECTRONICS_OT )) )
-				{
-					iSkill /= 2;
-				}
+				iSkill /= 2;
+			}
+			// add a flat bonus instead of eliminating the penalty above
+			if ( HAS_SKILL_TRAIT( pSoldier, DEMOLITIONS_NT ))
+			{
+				iSkill += gSkillTraitValues.ubDEAttachDetonatorCheckBonus;
 			}
 			break;
 		case PLANTING_BOMB_CHECK:
@@ -455,27 +427,16 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 			iSkill = iSkill / 10; // bring the value down to a percentage
 
 			// SANDRO - STOMP traits - Demolitions trait planting bombs bonus
-			if ( gGameOptions.fNewTraitSystem )
-			{
-				iSkill += gSkillTraitValues.bCheckModifierSetExplosives; // reduce skill for untrained mercs
+			iSkill += gSkillTraitValues.bCheckModifierSetExplosives; // reduce skill for untrained mercs
 
-				if ( bReason == PLANTING_REMOTE_BOMB_CHECK )
-				{
-					iSkill = (iSkill * 3) / 4;
-				}
-				// add a flat bonus instead of eliminating the penalty above
-				if ( HAS_SKILL_TRAIT( pSoldier, DEMOLITIONS_NT ))
-				{
-					iSkill += gSkillTraitValues.ubDEPlantAndRemoveBombCheckBonus;
-				}
-			}
-			else // original code
+			if ( bReason == PLANTING_REMOTE_BOMB_CHECK )
 			{
-				if ( bReason == PLANTING_REMOTE_BOMB_CHECK && !(HAS_SKILL_TRAIT( pSoldier, ELECTRONICS_OT)) )
-				{
-					// deduct only a bit...
-					iSkill = (iSkill * 3) / 4;
-				}
+				iSkill = (iSkill * 3) / 4;
+			}
+			// add a flat bonus instead of eliminating the penalty above
+			if ( HAS_SKILL_TRAIT( pSoldier, DEMOLITIONS_NT ))
+			{
+				iSkill += gSkillTraitValues.ubDEPlantAndRemoveBombCheckBonus;
 			}
 
 			// Ok, this is really damn easy, so skew the values...
@@ -498,30 +459,19 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 			fForceDamnSound = TRUE;
 
 			// SANDRO - normal(exploding) traps should be based at least a little on mechanical skill as well
-			if ( gGameOptions.fNewTraitSystem)
-			{ 
-				// It is impossible without both skills
-				if ( (EffectiveMechanical( pSoldier ) <= 0) || (EffectiveExplosive( pSoldier ) <= 0) )
-				{
-					iSkill = 0;
-					break;
-				}
-				else
-				{
-					// The part that Mechanical plays is a bit too high. A merc with 90+ explosives will still fail
-					// a lot when his Mechanical is not in the 90+ as well. Even when disarming own mines which provides a bonus
-					// he will fail a lot which doesn't make sense. Let's change this from 5/2 to 6/1.
-					iSkill = EffectiveExplosive( pSoldier ) * 6;
-					iSkill += EffectiveMechanical( pSoldier );
-				}
+			// It is impossible without both skills
+			if ( (EffectiveMechanical( pSoldier ) <= 0) || (EffectiveExplosive( pSoldier ) <= 0) )
+			{
+				iSkill = 0;
+				break;
 			}
 			else
 			{
-				iSkill = EffectiveExplosive( pSoldier ) * 7;
-				if ( iSkill == 0 )
-				{
-					break;
-				}
+				// The part that Mechanical plays is a bit too high. A merc with 90+ explosives will still fail
+				// a lot when his Mechanical is not in the 90+ as well. Even when disarming own mines which provides a bonus
+				// he will fail a lot which doesn't make sense. Let's change this from 5/2 to 6/1.
+				iSkill = EffectiveExplosive( pSoldier ) * 6;
+				iSkill += EffectiveMechanical( pSoldier );
 			}
 			iSkill += EffectiveDexterity( pSoldier, FALSE ) * 2;
 			iSkill += EffectiveExpLevel( pSoldier, TRUE ) * 10;
@@ -539,13 +489,10 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 			}
 
 			// SANDRO - STOMP traits - Demolitions trait removing traps bonus
-			if ( gGameOptions.fNewTraitSystem )
-			{
-				iSkill += gSkillTraitValues.bCheckModifierDisarmExplosiveTraps; // -15% for untrained mercs
+			iSkill += gSkillTraitValues.bCheckModifierDisarmExplosiveTraps; // -15% for untrained mercs
 
-				if (HAS_SKILL_TRAIT( pSoldier, DEMOLITIONS_NT ))
-					iSkill += gSkillTraitValues.ubDEPlantAndRemoveBombCheckBonus; // +50% bonus for Demolitions
-			}
+			if (HAS_SKILL_TRAIT( pSoldier, DEMOLITIONS_NT ))
+				iSkill += gSkillTraitValues.ubDEPlantAndRemoveBombCheckBonus; // +50% bonus for Demolitions
 
 			// penalty based on poor wisdom
 			iSkill -= (100 - EffectiveWisdom( pSoldier ) ) / 5;
@@ -556,27 +503,16 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 			fForceDamnSound = TRUE;
 
 			// SANDRO - electronic traps are based more on mechanical skill
-			if ( gGameOptions.fNewTraitSystem)
-			{ 
-				// It is impossible without both skills
-				if ( (EffectiveMechanical( pSoldier ) <= 0) || (EffectiveExplosive( pSoldier ) <= 0) )
-				{
-					iSkill = 0;
-					break;
-				}
-				else
-				{
-					iSkill = EffectiveExplosive( pSoldier ) * 2;
-					iSkill += EffectiveMechanical( pSoldier ) * 5;
-				}
+			// It is impossible without both skills
+			if ( (EffectiveMechanical( pSoldier ) <= 0) || (EffectiveExplosive( pSoldier ) <= 0) )
+			{
+				iSkill = 0;
+				break;
 			}
 			else
 			{
-				iSkill = __max( EffectiveMechanical( pSoldier ) , EffectiveExplosive( pSoldier ) ) * 7;
-				if ( iSkill == 0 )
-				{
-					break;
-				}
+				iSkill = EffectiveExplosive( pSoldier ) * 2;
+				iSkill += EffectiveMechanical( pSoldier ) * 5;
 			}
 			iSkill += EffectiveDexterity( pSoldier, FALSE ) * 2;
 			iSkill += EffectiveExpLevel( pSoldier, TRUE ) * 10;
@@ -591,24 +527,14 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 			iSkill -= (100 - EffectiveWisdom( pSoldier ) ) / 5;
 
 			// SANDRO - STOMP traits - Technician trait removing traps bonus
-			if ( gGameOptions.fNewTraitSystem )
-			{
-				iSkill += gSkillTraitValues.bCheckModifierDisarmElectronicTraps; // penalty for untrained mercs
+			iSkill += gSkillTraitValues.bCheckModifierDisarmElectronicTraps; // penalty for untrained mercs
 
-				iSkill = (iSkill * 3) / 4; // original penalty
+			iSkill = (iSkill * 3) / 4; // original penalty
 
-				// add a flat bonus instead of eliminating the penalty above
-				if ( HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
-				{
-					iSkill += gSkillTraitValues.usTEDisarmElTrapBonus * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT );
-				}
-			}
-			else // original code
+			// add a flat bonus instead of eliminating the penalty above
+			if ( HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
 			{
-				if ( !(HAS_SKILL_TRAIT( pSoldier, ELECTRONICS_OT)) )
-				{
-					iSkill = (iSkill * 3) / 4;
-				}
+				iSkill += gSkillTraitValues.usTEDisarmElTrapBonus * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT );
 			}
 			break;
 
@@ -616,27 +542,16 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 			fForceDamnSound = TRUE;
 
 			// SANDRO - electronic traps are based more on mechanical skill
-			if (gGameOptions.fNewTraitSystem)
+			// It is impossible without both skills
+			if ((EffectiveMechanical(pSoldier) <= 0) || (EffectiveStrength(pSoldier, FALSE) <= 0))
 			{
-				// It is impossible without both skills
-				if ((EffectiveMechanical(pSoldier) <= 0) || (EffectiveStrength(pSoldier, FALSE) <= 0))
-				{
-					iSkill = 0;
-					break;
-				}
-				else
-				{
-					iSkill = EffectiveMechanical(pSoldier) * 3;
-					iSkill += EffectiveStrength(pSoldier, FALSE) * 5;
-				}
+				iSkill = 0;
+				break;
 			}
 			else
 			{
-				iSkill = __max(EffectiveMechanical(pSoldier), EffectiveStrength(pSoldier, FALSE)) * 7;
-				if (iSkill == 0)
-				{
-					break;
-				}
+				iSkill = EffectiveMechanical(pSoldier) * 3;
+				iSkill += EffectiveStrength(pSoldier, FALSE) * 5;
 			}
 			iSkill += EffectiveDexterity(pSoldier, FALSE) * 1.5f;
 			iSkill += EffectiveExpLevel(pSoldier, TRUE) * 5;
@@ -662,7 +577,7 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 				UINT8 ubCrowbarStatus = pSoldier->inv[bSlot][0]->data.objectStatus;
 
 				// sevenfm: bonus when having bodybuilder trait
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, BODYBUILDING_NT))
+				if (HAS_SKILL_TRAIT(pSoldier, BODYBUILDING_NT))
 				{
 					bSkillBonus = 10;
 				}
@@ -679,7 +594,7 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 		case SMASH_DOOR_CHECK:
 			iSkill = 3 * EffectiveStrength( pSoldier, FALSE ) / 4;
 			// SANDRO - STOMP traits - Martial Arts trait kick doors bonus
-			if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ))
+			if ( HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ))
 			{
 				iSkill += gSkillTraitValues.ubMAChanceToCkickDoors * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT );
 			}
@@ -687,7 +602,7 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 		case UNJAM_GUN_CHECK:
 			iSkill = 30 + EffectiveMechanical( pSoldier ) / 2;
 			// SANDRO - STOMP traits - Technician trait unjamming guns bonus
-			if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
+			if ( HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
 			{
 				iSkill += gSkillTraitValues.ubTEUnjamGunBonus * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT );
 			}
@@ -707,7 +622,7 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 			// competitive check vs the queen's wisdom and leadership... poor guy!
 			iSkill = 50 * ( EffectiveWisdom( pSoldier ) + EffectiveLeadership( pSoldier ) ) / ( gMercProfiles[ QUEEN ].bWisdom + gMercProfiles[ QUEEN ].bLeadership );
 			// squadleader has bonus for this, muhehe - SANDRO
-			if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, SQUADLEADER_NT ))
+			if ( HAS_SKILL_TRAIT( pSoldier, SQUADLEADER_NT ))
 			{
 				iSkill += (20 * NUM_SKILL_TRAITS( pSoldier, SQUADLEADER_NT ));
 			}
@@ -728,27 +643,16 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 			iSkill = iSkill + EffectiveExpLevel( pSoldier, TRUE ) * 3;
 
 			// SANDRO - STOMP traits - Technician trait attaching special items bonus
-			if ( gGameOptions.fNewTraitSystem )
-			{
-				iSkill += gSkillTraitValues.bCheckModifierAttachSpecialItems; // penalty for untrained mercs
+			iSkill += gSkillTraitValues.bCheckModifierAttachSpecialItems; // penalty for untrained mercs
 
-				if ( bReason == ATTACHING_SPECIAL_ELECTRONIC_ITEM_CHECK )
-				{
-					iSkill /= 2;
-				}
-				// add a flat bonus instead of eliminating the penalty above
-				if ( HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
-				{
-					iSkill += gSkillTraitValues.usTEAttachingItemsBonus * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT );
-				}
-			}
-			else // original code
+			if ( bReason == ATTACHING_SPECIAL_ELECTRONIC_ITEM_CHECK )
 			{
-				if (bReason == ATTACHING_SPECIAL_ELECTRONIC_ITEM_CHECK && !(HAS_SKILL_TRAIT( pSoldier, ELECTRONICS_OT)) )
-				{
-					// if we are unfamiliar with electronics...
-					iSkill /= 2;
-				}
+				iSkill /= 2;
+			}
+			// add a flat bonus instead of eliminating the penalty above
+			if ( HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
+			{
+				iSkill += gSkillTraitValues.usTEAttachingItemsBonus * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT );
 			}
 			break;
 		case ATTACH_POWER_PACK:			// added by Flugente
@@ -985,8 +889,8 @@ INT32 SkillCheck(SOLDIERTYPE * pSoldier, INT8 bReason, INT8 bChanceMod, INT32 *p
 		if (iRoll < iQuoteChance)
 		{
 			// If a buddy of this merc is standing around nearby, they'll make a positive comment.
-			iLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ iLoop ]; iLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; iLoop++,pTeamSoldier++ )
+			iLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ iLoop ]; iLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; iLoop++,pTeamSoldier++ )
 			{
 				if ( OK_INSECTOR_MERC( pTeamSoldier ) )
 				{
@@ -1066,7 +970,7 @@ INT16 CalcTrapDetectLevel( SOLDIERTYPE * pSoldier, BOOLEAN fExamining )
 	bDetectLevel = (EffectiveExplosive(pSoldier) / 2 + EffectiveWisdom(pSoldier) / 3 + 20 * EffectiveExpLevel(pSoldier, TRUE)) / 20;
 
 	// STOMP traits - Technician trait detecting traps bonus - SANDRO
-	if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
+	if ( HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ))
 	{
 		bDetectLevel += (gSkillTraitValues.ubTEChanceToDetectTrapsBonus * NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT )); // +2 trap level per trait
 	}
@@ -1078,7 +982,7 @@ INT16 CalcTrapDetectLevel( SOLDIERTYPE * pSoldier, BOOLEAN fExamining )
 		bDetectLevel += Random(bDetectLevel / 3 + 2);
 	}
 	// SANDRO - optimists just don't even think about the traps, randomly ignoring this all
-	else if (gGameOptions.fNewTraitSystem && pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_OPTIMIST)
+	else if (pSoldier->ubProfile != NO_PROFILE && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_OPTIMIST)
 	{
 		// sevenfm: removed ignoring trap
 		bDetectLevel -= Random(min(bDetectLevel, 3));

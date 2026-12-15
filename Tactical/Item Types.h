@@ -108,13 +108,13 @@ typedef enum INVENTORY_SLOT{
 
 #define		INV_START_POS		0
 #define		BODYPOSSTART		HELMETPOS
-extern	int	BODYPOSFINAL		;//= GUNSLINGPOCKPOS;//RESET in initInventory
+#define		BODYPOSFINAL		GUNSLINGPOCKPOS
 #define		BIGPOCKSTART		BIGPOCK1POS
-extern	int	BIGPOCKFINAL		;//= MEDPOCK1POS;//RESET in initInventory
-extern	int	MEDPOCKSTART		;//= MEDPOCK1POS;//RESET in initInventory
-extern	int	MEDPOCKFINAL		;//= SMALLPOCK1POS;//RESET in initInventory
+#define		BIGPOCKFINAL		MEDPOCK1POS
+#define		MEDPOCKSTART		MEDPOCK1POS
+#define		MEDPOCKFINAL		SMALLPOCK1POS
 #define		SMALLPOCKSTART		SMALLPOCK1POS
-extern	int	SMALLPOCKFINAL		;//= NUM_INV_SLOTS;//RESET in initInventory
+#define		SMALLPOCKFINAL		NUM_INV_SLOTS
 #define		STACK_SIZE_LIMIT	NUM_INV_SLOTS
 
 typedef enum ATTACHMENT_SLOT{
@@ -588,8 +588,6 @@ private://these are only helpers for the above functions
 public:
 
 	BOOLEAN AttachObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound = TRUE, UINT8 subObject = 0, INT32 iItemPos = -1, BOOLEAN fRemoveProhibited = TRUE, std::vector<UINT16> usAttachmentSlotIndexVector = std::vector<UINT16>());
-	BOOLEAN AttachObjectOAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound = TRUE, UINT8 subObject = 0);
-	BOOLEAN AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound = TRUE, UINT8 subObject = 0, INT32 iItemPos = -1, BOOLEAN fRemoveProhibited = TRUE, std::vector<UINT16> usAttachmentSlotIndexVector = std::vector<UINT16>());
 	BOOLEAN RemoveAttachment( OBJECTTYPE* pAttachment, OBJECTTYPE * pNewObj = NULL, UINT8 subObject = 0, SOLDIERTYPE * pSoldier = NULL, BOOLEAN fForceInseperable = FALSE, BOOLEAN fRemoveProhibited = TRUE);
 	// HEADROCK HAM 5: Object Transformation
 	BOOLEAN TransformObject( SOLDIERTYPE * pSoldier, UINT8 ubStatusIndex, TransformInfoStruct * Transform, OBJECTTYPE *pParent );
@@ -1754,9 +1752,6 @@ const INT8	icClass[NUM_INV_SLOTS] =	{-1,-1,-1,-1,-1,-1,-1, 5, 5, 5, 5, 5, 6, 6, 
 
 // Determines the pocket number to look at in LBETYPE
 const INT8	icPocket[NUM_INV_SLOTS] =	{-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 4, 5, 6, 8, 9,10,11,10,11, 4, 4, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7};
-
-// Determines which pockets are used in the old inventory system.
-const INT8	oldInv[NUM_INV_SLOTS] =		{ 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
 // Determines which pockets to use for vehicles in the new inventory system.
 const INT8	vehicleInv[NUM_INV_SLOTS]=	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0};

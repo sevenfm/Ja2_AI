@@ -69,7 +69,6 @@
 	#include "Soldier Profile.h"
 	#include "GameSettings.h"
 	#include "Summary Info.h"
-	#include "connect.h"//dnl
 	#include "cursors.h"//dnl ch2 210909
 	#include "Cursor Control.h"//dnl ch2 210909
 	#include "maputility.h"//dnl ch49 061009
@@ -305,8 +304,6 @@ BOOLEAN EditModeInit( void )
 
 	OutputDebugString( "Entering editor mode...\n" );
 
-	//dnl after multiplayer stuff was implemeted, editor goes to assertion when you leave editor mode, because InitGameOption() is not called anymore from InitializeGame()
-	is_networked = FALSE;
 	//InitGameOptions();
 	GameInitOptionsScreenInit();
 

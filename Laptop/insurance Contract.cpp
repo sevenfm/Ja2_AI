@@ -192,7 +192,7 @@ BOOLEAN		AreAnyAimMercsOnTeam( );
 
 void GameInitInsuranceContract()
 {
-	gsCurrentInsuranceMercIndex = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	gsCurrentInsuranceMercIndex = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 }
 
 
@@ -394,7 +394,7 @@ void RenderInsuranceContract()
 
 
 	sNextMercID =	gsCurrentInsuranceMercIndex;
-	while( ( ubCount < gubNumberofDisplayedInsuranceGrids ) && ( sNextMercID <= gTacticalStatus.Team[ gbPlayerNum ].bLastID ) )
+	while( ( ubCount < gubNumberofDisplayedInsuranceGrids ) && ( sNextMercID <= gTacticalStatus.Team[ OUR_TEAM ].bLastID ) )
 	{
 		sMercID = gubInsuranceMercArray[ sNextMercID ];
 
@@ -946,8 +946,8 @@ INT8 CountInsurableMercs()
 	INT8					bCount=0;
 
 	// Set locator to first merc
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	for ( pSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pSoldier++)
 	{
@@ -1093,8 +1093,8 @@ void DailyUpdateOfInsuredMercs()
 	INT16		bLastTeamID;
 	SOLDIERTYPE		*pSoldier;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	for ( pSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pSoldier++)
 	{
@@ -1253,8 +1253,8 @@ void BuildInsuranceArray()
 	SOLDIERTYPE		*pSoldier;
 	INT16					bLastTeamID;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 	gsMaxPlayersOnTeam = 0;
 
 	// store profile #s of all insurable mercs in an array
@@ -1777,7 +1777,7 @@ BOOLEAN AreAnyAimMercsOnTeam()
 {
 	SOLDIERTYPE *pSoldier = NULL;
 
-	for (int cnt = 0; cnt <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++cnt)
+	for (int cnt = 0; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++cnt)
 	{
 		pSoldier = MercPtrs[cnt];
 

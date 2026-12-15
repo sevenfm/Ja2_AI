@@ -120,9 +120,6 @@ BOOLEAN AutoPlaceObjectToWorld(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, INT8 b
 // Send fNewItem to true to set off new item glow in inv panel
 BOOLEAN AutoPlaceObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN fNewItem, INT8 bExcludeSlot = NO_SLOT, BOOLEAN fStackOrSingleSlot = FALSE );
 
-//ADB
-bool FitsInSmallPocket(OBJECTTYPE* pObj);
-
 bool PlaceInAnySlot(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, int bExcludeSlot = NO_SLOT, BOOLEAN fStackOrSingleSlot = FALSE);
 bool PlaceInAnyPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, int bExcludeSlot = NO_SLOT);
 bool PlaceInAnySmallPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, int bExcludeSlot = NO_SLOT);
@@ -537,6 +534,7 @@ BOOLEAN IsAttachmentClass( UINT16 usItem, UINT32 aFlag );
 BOOLEAN HasAttachmentOfClass( OBJECTTYPE * pObj, UINT32 aFlag );
 BOOLEAN HasAttachmentItemClass(OBJECTTYPE * pObj, UINT32 aFlag);
 BOOLEAN HasAttachmentUnderArmor(OBJECTTYPE * pObj);
+BOOLEAN HasAttachmentKneepads(OBJECTTYPE * pObj);
 
 //Madd: Common Attachment Framework
 bool IsAttachmentPointAvailable( OBJECTTYPE * pObject, UINT8 subObject, UINT32 attachmentID );
@@ -574,6 +572,8 @@ typedef struct
 	UINT16		usPrisonRoomNumber[MAX_PRISON_ROOMS];		// room numbers of prisons
 
 } SECTOR_EXT_DATA;
+
+extern SECTOR_EXT_DATA SectorExternalData[256][4];
 
 // get dirt increase for object with attachments, fConsiderAmmo: with ammo
 FLOAT GetItemDirtIncreaseFactor( OBJECTTYPE * pObj, BOOLEAN fConsiderAmmo = TRUE );

@@ -36,6 +36,7 @@
 	//#include "Squads.h"
 	#include "Interactive Tiles.h"
 	#include "gameloop.h"
+	#include "GameSettings.h"
 	//#include "sysutil.h"
 	//#include "tile surface.h"
 	//#include "GameSettings.h"
@@ -44,8 +45,8 @@
 
 // travnik: extra tile types for fortifications
 #include "Feature/FortificationTiles/FortificationTiles.h"
+#include "WorldDat.h"
 
-#include "connect.h"
 
 #ifdef JA2EDITOR
 #include "Soldier Init List.h"
@@ -590,7 +591,7 @@ void HandleOverheadMap( )
 	{
 		if ( GetClosestMercInOverheadMap( usMapPos, &pSoldier, 1 ) )
 		{
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 			{
 				gfUIHandleSelectionAboveGuy = TRUE;
 				gsSelectedGuy = pSoldier->ubID;
@@ -1022,15 +1023,8 @@ void RenderOverheadMap( INT16 sStartPointX_M, INT16 sStartPointY_M, INT16 sStart
 
 		// Black color for the background!
 		//ColorFillVideoSurfaceArea( FRAME_BUFFER, sStartPointX_S, sStartPointY_S, sEndXS,	sEndYS, 0 );
-#if 0//dnl ch79 291113
-		if(gfTacticalPlacementGUIActive)//dnl ch45 021009 Skip overwrite buttons area which is not refresh during scroll //dnl ch77 211113
-			ColorFillVideoSurfaceArea(uiBigMap, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT-160, 0);
-		else
-			ColorFillVideoSurfaceArea(uiBigMap, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT-120, 0);
-#else
 		if(uiVSurface == FRAME_BUFFER)//dnl ch82 090114
 			ColorFillVideoSurfaceArea(FRAME_BUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT-(gfTacticalPlacementGUIActive?160:120), 0);
-#endif
 		fInterfacePanelDirty = DIRTYLEVEL2;
 
 		InvalidateScreen();
@@ -1462,9 +1456,6 @@ void RenderOverheadOverlays()
 		end = MAX_NUM_SOLDIERS;
 	}
 
-	if(is_networked)
-		end = MAX_NUM_SOLDIERS;
-
 	SGPRect HostileArea = {0,0,0,0};
 
 	// Flugente: is one of the player's mercs scanning for jam signals while someone is actually jamming signals?
@@ -1540,17 +1531,7 @@ void RenderOverheadOverlays()
 		if( !gfTacticalPlacementGUIActive && pSoldier->bLastRenderVisibleValue == -1 && !(gTacticalStatus.uiFlags&SHOW_ALL_MERCS) )
 		{
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
 			continue;// ie dont render
-#else
-			if(is_networked && pSoldier->bSide == 0)
-			{
-			}
-			else
-			{
-			continue;// ie dont render
-			}
-#endif
 
 		}
 		
@@ -1615,44 +1596,6 @@ void RenderOverheadOverlays()
 		if( !gfTacticalPlacementGUIActive )
 		{ 
 			//normal
-			if(is_networked)
-			{
-				if(pSoldier->bTeam != OUR_TEAM)
-				{
-					// r8553
-					//if(pSoldier->bSide == 1)
-					if (pSoldier->bSide == 1 || pSoldier->bSide == 3)
-					{
-						// Civ (white)
-						if (pSoldier->bTeam == CIV_TEAM)
-						{
-							// Flugente: if we are a (still covert) enemy assassin, colour us like militia, so that the player wont notice us
-							if ( pSoldier->usSoldierFlagMask & SOLDIER_ASSASSIN && pSoldier->usSoldierFlagMask & SOLDIER_COVERT_SOLDIER )
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, MILITIA_TEAM );
-							else
-								Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, CIV_TEAM );
-						}
-						// Enemy (red)
-						else
-						{
-							Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, ENEMY_TEAM);
-						}
-					}
-
-					// Other clients
-					if(pSoldier->bSide == 0)
-					{
-						int personIndex = pSoldier->bTeam + 4;
-						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, personIndex );
-					}
-				}
-				else
-				{
-					// Color depends on the bTeam
-					Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);
-				}
-			}
-			else
 			{
 				// Flugente: if we are a (still covert) enemy assassin, colour us like militia, so that the player wont notice us
 				if ( pSoldier->usSoldierFlagMask & SOLDIER_ASSASSIN && pSoldier->usSoldierFlagMask & SOLDIER_COVERT_SOLDIER )
@@ -1672,7 +1615,7 @@ void RenderOverheadOverlays()
 				}
 				else
 				{
-					if (pSoldier->bTeam == gbPlayerNum && pSoldier->bAssignment == gsSelectedSquadLine)
+					if (pSoldier->bTeam == OUR_TEAM && pSoldier->bAssignment == gsSelectedSquadLine)
 						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, 10);
 					else
 						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);
@@ -1706,32 +1649,6 @@ void RenderOverheadOverlays()
 		else
 		{ 
 			//normal
-			if(is_networked)
-			{
-				if(pSoldier->bTeam!=0)
-				{
-					// r8553
-					//if(pSoldier->bSide == 1)
-					if (pSoldier->bSide == 1 || pSoldier->bSide == 3)
-					{
-						continue; //dont render enemy
-					}
-
-					// Green
-					// Other clients
-					if(pSoldier->bSide == 0)
-					{
-						int personIndex = pSoldier->bTeam + 4;
-						Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, personIndex );
-					}
-				}
-				else
-				{
-					// Color depends on the bTeam
-					Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);
-				}
-			}
-			else
 			{
 				Blt8BPPDataTo16BPPBufferTransparent((UINT16*)pDestBuf, uiDestPitchBYTES, hVObject, sX, sY, pSoldier->bTeam);
 			}

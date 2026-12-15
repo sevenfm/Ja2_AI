@@ -375,4 +375,6 @@ void AddTileToRecompileArea( INT32 sGridNo );
 
 void SetWorldSize(INT32 nWorldRows, INT32 nWorldCols);
 
+void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation );
+
 #endif

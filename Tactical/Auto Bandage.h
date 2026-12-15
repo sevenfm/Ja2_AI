@@ -16,4 +16,6 @@ void HandleAutoBandagePending( );
 // ste the autobandage as complete
 void SetAutoBandageComplete( void );
 
+extern BOOLEAN gfAutoBandageFailed;
+
 #endif

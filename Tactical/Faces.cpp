@@ -229,7 +229,8 @@ INT32	InternalInitFace( UINT8 usMercProfileID, UINT8 ubSoldierID, UINT32 uiInitF
 	{
 		if ( ( iFaceFileID < 100 ) && ( gProfilesIMP[ usMercProfileID ].ProfilId == usMercProfileID ) )
 		{
-			sprintf(fileName, "IMPFACES\\b%02", iFaceFileID);
+			// Gemini: fix incomplete format specifier (%02 -> %02d) surfaced by -Wformat
+			sprintf(fileName, "IMPFACES\\b%02d", iFaceFileID);
 		} 
 		else if ( ( iFaceFileID > 99 ) && ( gProfilesIMP[ usMercProfileID ].ProfilId == usMercProfileID ) )
 		{			
@@ -273,38 +274,18 @@ INT32	InternalInitFace( UINT8 usMercProfileID, UINT8 ubSoldierID, UINT32 uiInitF
 	else if ( usMercProfileID == TEX_UB )
 	{
 		// SANDRO - old/new traits check (I am not sure if this is used at all)
-		if ( gGameOptions.fNewTraitSystem )
+		if ( ProfileHasSkillTrait( TEX_UB, RANGER_NT ) > 0 )
 		{
-			if ( ProfileHasSkillTrait( TEX_UB, RANGER_NT ) > 0 )
-			{
-				sprintf(fileName, "FACES\\B%dc", TEX_UB);
-			}
-		}
-		else
-		{
-			if ( ProfileHasSkillTrait( TEX_UB, CAMOUFLAGED_OT ) > 0 )
-			{
-				sprintf(fileName, "FACES\\B%dc", TEX_UB);
-			}
+			sprintf(fileName, "FACES\\B%dc", TEX_UB);
 		}
 	}
 #else
 	else if ( usMercProfileID == TEX )
 	{
 		// SANDRO - old/new traits check (I am not sure if this is used at all)
-		if ( gGameOptions.fNewTraitSystem )
+		if ( ProfileHasSkillTrait( TEX, RANGER_NT ) > 0 )
 		{
-			if ( ProfileHasSkillTrait( TEX, RANGER_NT ) > 0 )
-			{
-				sprintf(fileName, "FACES\\B167c");
-			}
-		}
-		else
-		{
-			if ( ProfileHasSkillTrait( TEX, CAMOUFLAGED_OT ) > 0 )
-			{
-				sprintf(fileName, "FACES\\B167c");
-			}
+			sprintf(fileName, "FACES\\B167c");
 		}
 		}
 #endif
@@ -638,25 +619,12 @@ void GetFaceRelativeCoordinates( FACETYPE *pFace, UINT16 *pusEyesX, UINT16 *pusE
 	
 #ifdef JA2UB	
 
-  		if ( gGameOptions.fNewTraitSystem )
+		if( usMercProfileID == TEX_UB && ( gMercProfiles[ TEX_UB ].bSkillTraits[0] == RANGER_NT || gMercProfiles[ TEX_UB ].bSkillTraits[1] == RANGER_NT ) )
 		{
-			if( usMercProfileID == TEX_UB && ( gMercProfiles[ TEX_UB ].bSkillTraits[0] == RANGER_NT || gMercProfiles[ TEX_UB ].bSkillTraits[1] == RANGER_NT ) )
-			{
-			usEyesX				= 13;
-			usEyesY				= 34;
-			usMouthX			= 13;
-			usMouthY			= 55;
-			}
-		}
-		else
-		{
-			if( usMercProfileID == TEX_UB && ( gMercProfiles[ TEX_UB ].bSkillTraits[0] == CAMOUFLAGED_OT || gMercProfiles[ TEX_UB ].bSkillTraits[1] == CAMOUFLAGED_OT ) )
-			{
-			usEyesX				= 13;
-			usEyesY				= 34;
-			usMouthX			= 13;
-			usMouthY			= 55;
-			}
+		usEyesX				= 13;
+		usEyesY				= 34;
+		usMouthX			= 13;
+		usMouthY			= 55;
 		}
 	
 #endif
@@ -2288,7 +2256,6 @@ void HandleRenderFaceAdjustments(FACETYPE *pFace, BOOLEAN fDisplayBuffer, BOOLEA
 				(MercPtrs[pFace->ubSoldierID]->bAssignment < ON_DUTY || MercPtrs[pFace->ubSoldierID]->bAssignment == VEHICLE && MercPtrs[pFace->ubSoldierID]->iVehicleId != iHelicopterVehicleId) &&
 				!MercPtrs[pFace->ubSoldierID]->IsVehicle() &&
 				!MercPtrs[pFace->ubSoldierID]->IsDriver() &&
-				gGameOptions.fNewTraitSystem &&
 				HasActiveBinocsInHands(MercPtrs[pFace->ubSoldierID]))
 				//!HAS_SKILL_TRAIT(MercPtrs[pFace->ubSoldierID], SCOUTING_NT) &&
 				//gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs &&
@@ -2328,7 +2295,7 @@ void HandleRenderFaceAdjustments(FACETYPE *pFace, BOOLEAN fDisplayBuffer, BOOLEA
 				WeaponReady(pSoldier) &&
 				pSoldier->inv[HANDPOS].exists() &&
 				Weapon[pSoldier->inv[HANDPOS].usItem].ubWeaponType == GUN_SN_RIFLE &&
-				gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SNIPER_NT) &&
+				HAS_SKILL_TRAIT(pSoldier, SNIPER_NT) &&
 				HasSpotterNearby(pSoldier, pSoldier->bTeam))
 			{
 				DoRightIcon(uiRenderBuffer, pFace, sFaceX, sFaceY, bNumRightIcons, 23);

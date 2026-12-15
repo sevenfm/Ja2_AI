@@ -265,4 +265,7 @@ public:
 
 void EquipmentListMenu();
 void EquipmentListMenuCancel();
+
+extern DragSelection gDragSelection;
+
 #endif

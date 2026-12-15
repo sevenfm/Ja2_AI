@@ -4152,106 +4152,64 @@ void HandleIMPCharProfileResultsMessage( void)
 		}
 		
 		// WANNE: Old trait system: attitudes
-		if (!gGameOptions.fNewTraitSystem)
+		// WANNE: Try to map "new character traits" to matching old attitudes, so we have meaningful text in IMP mail
+		switch( gMercProfiles[ iCurrentIMPSlot ].bCharacterTrait )
 		{
-			// personality itself
-			switch( gMercProfiles[ iCurrentIMPSlot ].bAttitude )
-			{
-				// normal as can be
-				case( ATT_NORMAL ):
-					iOffSet = IMP_ATTITUDE_NORMAL;
-					break;
-				case( ATT_FRIENDLY ):
-					iOffSet = IMP_ATTITUDE_FRIENDLY;
-					break;
-				case( ATT_LONER ):
-					iOffSet = IMP_ATTITUDE_LONER;
-					break;
-				case( ATT_OPTIMIST ):
-					iOffSet = IMP_ATTITUDE_OPTIMIST;
-					break;
-				case( ATT_PESSIMIST ):
-					iOffSet = IMP_ATTITUDE_PESSIMIST;
-					break;
-				case( ATT_AGGRESSIVE ):
-					iOffSet = IMP_ATTITUDE_AGGRESSIVE;
-					break;
-				case( ATT_ARROGANT ):
-					iOffSet = IMP_ATTITUDE_ARROGANT;
-					break;
-				case( ATT_ASSHOLE ):
-					iOffSet = IMP_ATTITUDE_ASSHOLE;
-					break;
-				case( ATT_COWARD ):
-					iOffSet = IMP_ATTITUDE_COWARD;
-					break;
-			}
-
-			// attitude title
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( iOffSet ), MAIL_STRING_SIZE );
+			case (CHAR_TRAIT_NORMAL):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_NORMAL]);
+				iOffSet = IMP_ATTITUDE_NORMAL;
+				break;
+			case (CHAR_TRAIT_SOCIABLE):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_SOCIABLE]);
+				iOffSet = IMP_ATTITUDE_FRIENDLY;
+				break;
+			case (CHAR_TRAIT_LONER):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_LONER]);
+				iOffSet = IMP_ATTITUDE_LONER;
+				break;
+			case (CHAR_TRAIT_OPTIMIST):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_OPTIMIST]);
+				iOffSet = IMP_ATTITUDE_OPTIMIST;
+				break;
+			case (CHAR_TRAIT_ASSERTIVE):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_ASSERTIVE]);
+				iOffSet = IMP_ATTITUDE_OPTIMIST;
+				break;
+			case (CHAR_TRAIT_INTELLECTUAL):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_INTELLECTUAL]);
+				iOffSet = IMP_ATTITUDE_FRIENDLY;
+				break;
+			case (CHAR_TRAIT_PRIMITIVE):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_PRIMITIVE]);
+				iOffSet = IMP_ATTITUDE_ARROGANT;
+				break;
+			case (CHAR_TRAIT_AGGRESSIVE):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_AGGRESSIVE]);
+				iOffSet = IMP_ATTITUDE_AGGRESSIVE;
+				break;
+			case (CHAR_TRAIT_PHLEGMATIC):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_PHLEGMATIC]);
+				iOffSet = IMP_ATTITUDE_PESSIMIST;
+				break;
+			case (CHAR_TRAIT_DAUNTLESS):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_DAUNTLESS]);
+				iOffSet = IMP_ATTITUDE_AGGRESSIVE;
+				break;
+			case (CHAR_TRAIT_PACIFIST):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_PACIFIST]);
+				iOffSet = IMP_ATTITUDE_COWARD;
+				break;
+			case (CHAR_TRAIT_MALICIOUS):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_MALICIOUS]);
+				iOffSet = IMP_ATTITUDE_ASSHOLE;
+				break;
+			case (CHAR_TRAIT_SHOWOFF):
+				wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_SHOWOFF]);
+				iOffSet = IMP_ATTITUDE_ARROGANT;
+				break;
 		}
-		// WANNE: New trait system: Character traits
-		else
-		{
-			// WANNE: Try to map "new character traits" to matching old attitudes, so we have meaningful text in IMP mail
-			switch( gMercProfiles[ iCurrentIMPSlot ].bCharacterTrait )
-			{
-				case (CHAR_TRAIT_NORMAL):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_NORMAL]);
-					iOffSet = IMP_ATTITUDE_NORMAL;
-					break;
-				case (CHAR_TRAIT_SOCIABLE):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_SOCIABLE]);
-					iOffSet = IMP_ATTITUDE_FRIENDLY;
-					break;
-				case (CHAR_TRAIT_LONER):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_LONER]);
-					iOffSet = IMP_ATTITUDE_LONER;
-					break;
-				case (CHAR_TRAIT_OPTIMIST):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_OPTIMIST]);
-					iOffSet = IMP_ATTITUDE_OPTIMIST;
-					break;
-				case (CHAR_TRAIT_ASSERTIVE):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_ASSERTIVE]);
-					iOffSet = IMP_ATTITUDE_OPTIMIST;
-					break;
-				case (CHAR_TRAIT_INTELLECTUAL):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_INTELLECTUAL]);
-					iOffSet = IMP_ATTITUDE_FRIENDLY;
-					break;
-				case (CHAR_TRAIT_PRIMITIVE):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_PRIMITIVE]);
-					iOffSet = IMP_ATTITUDE_ARROGANT;
-					break;
-				case (CHAR_TRAIT_AGGRESSIVE):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_AGGRESSIVE]);
-					iOffSet = IMP_ATTITUDE_AGGRESSIVE;
-					break;
-				case (CHAR_TRAIT_PHLEGMATIC):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_PHLEGMATIC]);
-					iOffSet = IMP_ATTITUDE_PESSIMIST;
-					break;
-				case (CHAR_TRAIT_DAUNTLESS):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_DAUNTLESS]);
-					iOffSet = IMP_ATTITUDE_AGGRESSIVE;
-					break;
-				case (CHAR_TRAIT_PACIFIST):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_PACIFIST]);
-					iOffSet = IMP_ATTITUDE_COWARD;
-					break;
-				case (CHAR_TRAIT_MALICIOUS):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_MALICIOUS]);
-					iOffSet = IMP_ATTITUDE_ASSHOLE;
-					break;
-				case (CHAR_TRAIT_SHOWOFF):
-					wcscpy(pString, gzIMPCharacterTraitText[CHAR_TRAIT_SHOWOFF]);
-					iOffSet = IMP_ATTITUDE_ARROGANT;
-					break;
-			}
 
-			wcscat(pString, L". ±");
-		}
+		wcscat(pString, L". ±");
 		
 		// add to list
 		AddEmailRecordToList( pString );
@@ -4563,235 +4521,131 @@ void HandleIMPCharProfileResultsMessage( void)
 
 	///////////////////////////////////////////////////////////////////////////////
 	// SANDRO - switch for old/new traits
-	if ( gGameOptions.fNewTraitSystem )
+	// Auto Weapons
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, AUTO_WEAPONS_NT ) > 0 )
 	{
-		// Auto Weapons
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, AUTO_WEAPONS_NT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_AUTO ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Heavy Weapons
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, HEAVY_WEAPONS_NT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_HEAVY ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Sniper
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, SNIPER_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[0]);
-			AddEmailRecordToList( pString );
-		}
-		// Ranger
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, RANGER_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[2]);
-			AddEmailRecordToList( pString );
-		}
-		// Gunslinger
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, GUNSLINGER_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[3]);
-			AddEmailRecordToList( pString );
-		}
-		// Martial Artist
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, MARTIAL_ARTS_NT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_MARTIAL ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Squadleader
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, SQUADLEADER_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[4]);
-			AddEmailRecordToList( pString );
-		}
-		// Technician
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, TECHNICIAN_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[5]);
-			AddEmailRecordToList( pString );
-		}
-		// Doctor
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, DOCTOR_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[6]);
-			AddEmailRecordToList( pString );
-		}
-		// Ambidextrous
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, AMBIDEXTROUS_NT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_AMBI ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Melee
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, MELEE_NT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_KNIFE ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Throwing
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, THROWING_NT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_THROW ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Night Ops
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, NIGHT_OPS_NT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_NIGHT ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Stealthy
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, STEALTHY_NT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_STEALTH ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Athletics
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, ATHLETICS_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[7]);
-			AddEmailRecordToList( pString );
-		}
-		// Bodybuilding
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, BODYBUILDING_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[8]);
-			AddEmailRecordToList( pString );
-		}
-		// Demolitions
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, DEMOLITIONS_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[9]);
-			AddEmailRecordToList( pString );
-		}
-		// Teaching
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, TEACHING_NT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_TEACH ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Scouting
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, SCOUTING_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[10]);
-			AddEmailRecordToList( pString );
-		}
-		// Covert ops
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, COVERT_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[11]);
-			AddEmailRecordToList( pString );
-		}
-		// Radio Operator
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, RADIO_OPERATOR_NT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[12]);
-			AddEmailRecordToList( pString );
-		}
+		LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_AUTO ), MAIL_STRING_SIZE );
+		AddEmailRecordToList( pString );
 	}
-	else
+	// Heavy Weapons
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, HEAVY_WEAPONS_NT ) > 0 )
 	{
-		// Lockpick
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, LOCKPICKING_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_LOCK ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Hand to Hand
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, HANDTOHAND_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_HAND ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Electronics
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, ELECTRONICS_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_ELEC ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Night Ops
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, NIGHTOPS_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_NIGHT ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Throwing
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, THROWING_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_THROW ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Teaching
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, TEACHING_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_TEACH ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Heavy Weapons
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, HEAVY_WEAPS_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_HEAVY ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Auto Weapons
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, AUTO_WEAPS_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_AUTO ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Stealthy
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, STEALTHY_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_STEALTH ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Ambidextrous
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, AMBIDEXT_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_AMBI ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Thief
-		/*if( ( gMercProfiles[ iCurrentIMPSlot ].bSkillTrait == THIEF_OT )||( gMercProfiles[ iCurrentIMPSlot ].bSkillTrait2 == THIEF_OT ) )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_THIEF ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}*/
-		// Martial Arts
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, MARTIALARTS_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_MARTIAL ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Knifing
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, KNIFING_OT ) > 0 )
-		{
-			LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_KNIFE ), MAIL_STRING_SIZE );
-			AddEmailRecordToList( pString );
-		}
-		// Sniper
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, PROF_SNIPER_OT ) > 0 )
-		{
-			wcscpy(pString, MissingIMPSkillsDescriptions[0]);
-			// add to list
-			AddEmailRecordToList( pString );
-		}
-		// Camouflage
-		if ( ProfileHasSkillTrait( iCurrentIMPSlot, CAMOUFLAGED_OT ) > 0 )
-		{
-			if ( gGameExternalOptions.fShowCamouflageFaces == TRUE )
-			{
-				gCamoFace[iCurrentIMPSlot].gCamoface = TRUE;
-				gCamoFace[iCurrentIMPSlot].gUrbanCamoface = FALSE;
-				gCamoFace[iCurrentIMPSlot].gDesertCamoface = FALSE;
-				gCamoFace[iCurrentIMPSlot].gSnowCamoface = FALSE;
-			}	
-			wcscpy(pString, MissingIMPSkillsDescriptions[1]);
-			AddEmailRecordToList( pString );
-		}
+		LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_HEAVY ), MAIL_STRING_SIZE );
+		AddEmailRecordToList( pString );
+	}
+	// Sniper
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, SNIPER_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[0]);
+		AddEmailRecordToList( pString );
+	}
+	// Ranger
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, RANGER_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[2]);
+		AddEmailRecordToList( pString );
+	}
+	// Gunslinger
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, GUNSLINGER_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[3]);
+		AddEmailRecordToList( pString );
+	}
+	// Martial Artist
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, MARTIAL_ARTS_NT ) > 0 )
+	{
+		LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_MARTIAL ), MAIL_STRING_SIZE );
+		AddEmailRecordToList( pString );
+	}
+	// Squadleader
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, SQUADLEADER_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[4]);
+		AddEmailRecordToList( pString );
+	}
+	// Technician
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, TECHNICIAN_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[5]);
+		AddEmailRecordToList( pString );
+	}
+	// Doctor
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, DOCTOR_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[6]);
+		AddEmailRecordToList( pString );
+	}
+	// Ambidextrous
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, AMBIDEXTROUS_NT ) > 0 )
+	{
+		LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_AMBI ), MAIL_STRING_SIZE );
+		AddEmailRecordToList( pString );
+	}
+	// Melee
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, MELEE_NT ) > 0 )
+	{
+		LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_KNIFE ), MAIL_STRING_SIZE );
+		AddEmailRecordToList( pString );
+	}
+	// Throwing
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, THROWING_NT ) > 0 )
+	{
+		LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_THROW ), MAIL_STRING_SIZE );
+		AddEmailRecordToList( pString );
+	}
+	// Night Ops
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, NIGHT_OPS_NT ) > 0 )
+	{
+		LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_NIGHT ), MAIL_STRING_SIZE );
+		AddEmailRecordToList( pString );
+	}
+	// Stealthy
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, STEALTHY_NT ) > 0 )
+	{
+		LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_STEALTH ), MAIL_STRING_SIZE );
+		AddEmailRecordToList( pString );
+	}
+	// Athletics
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, ATHLETICS_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[7]);
+		AddEmailRecordToList( pString );
+	}
+	// Bodybuilding
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, BODYBUILDING_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[8]);
+		AddEmailRecordToList( pString );
+	}
+	// Demolitions
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, DEMOLITIONS_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[9]);
+		AddEmailRecordToList( pString );
+	}
+	// Teaching
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, TEACHING_NT ) > 0 )
+	{
+		LoadEncryptedDataFromFile( "BINARYDATA\\Impass.edt", pString, MAIL_STRING_SIZE * ( IMP_SKILLS_SPECIAL_TEACH ), MAIL_STRING_SIZE );
+		AddEmailRecordToList( pString );
+	}
+	// Scouting
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, SCOUTING_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[10]);
+		AddEmailRecordToList( pString );
+	}
+	// Covert ops
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, COVERT_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[11]);
+		AddEmailRecordToList( pString );
+	}
+	// Radio Operator
+	if ( ProfileHasSkillTrait( iCurrentIMPSlot, RADIO_OPERATOR_NT ) > 0 )
+	{
+		wcscpy(pString, MissingIMPSkillsDescriptions[12]);
+		AddEmailRecordToList( pString );
 	}
 
 	///////////////////////////////////////////////////////////////////////////////

@@ -63,7 +63,6 @@
 
 #include "Music Control.h"
 
-#include "connect.h"
 #include "DoorInterruptHandler.h"	// door_interrupt: pair-aware TB door/AllTeamsLookForAll interrupt resolution
 #include "../ModularizedTacticalAI/include/Plan.h"
 #include "../ModularizedTacticalAI/include/PlanFactoryLibrary.h"
@@ -357,7 +356,7 @@ INT16 AdjustMaxSightRangeForEnvEffects(SOLDIERTYPE *pSoldier, INT8 bLightLevel, 
 		//Added a feature reducing weather penalty for ranger trait - SANDRO
 		INT16 sWeatherPenalty = 0; // percent vision reduction 0-100%
 		sWeatherPenalty = min(gGameExternalOptions.ubVisDistDecreasePerRainIntensity * gbCurrentRainIntensity, 100);
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
 		{
 			sWeatherPenalty = (sWeatherPenalty * (100 - (gSkillTraitValues.ubRAWeatherPenaltiesReduction * NUM_SKILL_TRAITS(pSoldier, RANGER_NT)))) / 100;
 			sWeatherPenalty = min((max(0, sWeatherPenalty)), 100); // keep it in 0-100 range
@@ -803,7 +802,7 @@ void CheckHostileOrSayQuoteList(void)
 			// We want to make this guy visible to the player.
 			if (MercPtrs[ubSpeaker]->bVisible != TRUE)
 			{
-				gbPublicOpplist[gbPlayerNum][ubSpeaker] = HEARD_THIS_TURN;
+				gbPublicOpplist[OUR_TEAM][ubSpeaker] = HEARD_THIS_TURN;
 				HandleSight(MercPtrs[ubSpeaker], SIGHT_LOOK | SIGHT_RADIO);
 			}
 			// trigger hater
@@ -879,7 +878,7 @@ void HandleSight(SOLDIERTYPE *pSoldier, UINT8 ubSightFlags)
 			ManLooksForOtherTeams(pSoldier);
 
 			// sevenfm: also look for corpses (only for player team and militia team)
-			if (pSoldier->bTeam == gbPlayerNum || pSoldier->bTeam == MILITIA_TEAM && gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
+			if (pSoldier->bTeam == OUR_TEAM || pSoldier->bTeam == MILITIA_TEAM && gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
 			{
 				INT32			cnt;
 				ROTTING_CORPSE *pCorpse;
@@ -956,12 +955,6 @@ void HandleSight(SOLDIERTYPE *pSoldier, UINT8 ubSightFlags)
 			if (gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
 				RadioSightings(pSoldier, EVERYBODY, MILITIA_TEAM);
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-			//haydent
-			if (is_networked &&  pSoldier->bSide == 0 && pSoldier->bTeam != OUR_TEAM)
-				RadioSightings(pSoldier, EVERYBODY, OUR_TEAM);
-#endif
-
 			// if it's our local player's merc
 			if (PTR_OURTEAM)
 				// revealing roofs and looking for items handled here, too
@@ -997,7 +990,7 @@ void HandleSight(SOLDIERTYPE *pSoldier, UINT8 ubSightFlags)
 				if (pThem->flags.uiStatusFlags & SOLDIER_PC)
 				{
 					// exclude our own team, we've already done them, randomly
-					if (pThem->bTeam != gbPlayerNum)
+					if (pThem->bTeam != OUR_TEAM)
 						RadioSightings(pThem, pSoldier->ubID, pThem->bTeam);
 				}
 				// unless in easy mode allow alerted enemies to radio
@@ -1026,10 +1019,10 @@ void OurTeamRadiosRandomlyAbout(UINT8 ubAbout)
 	SOLDIERTYPE	*pSoldier;
 
 	// All mercs on our local team check if they should radio about him
-	iLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID;
+	iLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID;
 
 	// make a list of all of our team's mercs
-	for (pSoldier = MercPtrs[iLoop]; iLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; iLoop++, pSoldier++)
+	for (pSoldier = MercPtrs[iLoop]; iLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; iLoop++, pSoldier++)
 	{
 		// if this merc is active, in this sector, and well enough to look
 		if (pSoldier->bActive && pSoldier->bInSector && (pSoldier->stats.bLife >= OKLIFE))
@@ -1092,15 +1085,15 @@ INT16 TeamNoLongerSeesMan(UINT8 ubTeam, SOLDIERTYPE *pOpponent, UINT8 ubExcludeI
 	{
 		if (bIteration == 0)
 		{
-			if (ubTeam == gbPlayerNum && gTacticalStatus.Team[MILITIA_TEAM].bTeamActive)
+			if (ubTeam == OUR_TEAM && gTacticalStatus.Team[MILITIA_TEAM].bTeamActive)
 			{
 				// check militia team as well
 				return(TeamNoLongerSeesMan(MILITIA_TEAM, pOpponent, ubExcludeID, 1));
 			}
-			else if (ubTeam == MILITIA_TEAM && gTacticalStatus.Team[gbPlayerNum].bTeamActive)
+			else if (ubTeam == MILITIA_TEAM && gTacticalStatus.Team[OUR_TEAM].bTeamActive)
 			{
 				// check player team as well
-				return(TeamNoLongerSeesMan(gbPlayerNum, pOpponent, ubExcludeID, 1));
+				return(TeamNoLongerSeesMan(OUR_TEAM, pOpponent, ubExcludeID, 1));
 			}
 		}
 
@@ -1370,24 +1363,16 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 	}
 
 	// give one step better vision for people with nightops/scouting
-	if (gGameOptions.fNewTraitSystem)
-	{
-		//if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT) && pSoldier->NightSkillActive(pSoldier->sGridNo, pSoldier->pathing.bLevel))
-		if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT))
-			sDistVisible += NightBonusScale(gSkillTraitValues.ubNOSightRangeBonusInDark, bLightLevel);
+	//if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT) && pSoldier->NightSkillActive(pSoldier->sGridNo, pSoldier->pathing.bLevel))
+	if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT))
+		sDistVisible += NightBonusScale(gSkillTraitValues.ubNOSightRangeBonusInDark, bLightLevel);
 
-		// sevenfm: bonus for scout in daylight
-		if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
-			sDistVisible += DayBonusScale(gSkillTraitValues.ubSCSightRangeBonusInDaylight, bLightLevel);
-	}
-	else
-	{
-		if (HAS_SKILL_TRAIT(pSoldier, NIGHTOPS_OT))
-			sDistVisible += NightBonusScale(1 * NUM_SKILL_TRAITS(pSoldier, NIGHTOPS_OT), bLightLevel);
-	}
+	// sevenfm: bonus for scout in daylight
+	if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
+		sDistVisible += DayBonusScale(gSkillTraitValues.ubSCSightRangeBonusInDaylight, bLightLevel);
 
 	// sevenfm: bonus for insane level
-	if (pSoldier->bTeam != gbPlayerNum && 
+	if (pSoldier->bTeam != OUR_TEAM && 
 		pSoldier->IsMercBodyType() &&
 		gGameOptions.ubDifficultyLevel == DIF_LEVEL_INSANE)
 	{
@@ -1501,23 +1486,15 @@ void EndMuzzleFlash(SOLDIERTYPE * pSoldier)
 
 	pSoldier->flags.fMuzzleFlash = FALSE;
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-	//haydent
-	if (is_networked &&  pSoldier->bSide == 0)
-	{
-		//stay visible
-	}
-	else
-#endif
 	{
 		if (gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
 		{
-			if (pSoldier->bTeam != gbPlayerNum && pSoldier->bTeam != MILITIA_TEAM)
+			if (pSoldier->bTeam != OUR_TEAM && pSoldier->bTeam != MILITIA_TEAM)
 				pSoldier->bVisible = 0; // indeterminate state
 		}
 		else
 		{
-			if (pSoldier->bTeam != gbPlayerNum)
+			if (pSoldier->bTeam != OUR_TEAM)
 				pSoldier->bVisible = 0; // indeterminate state
 		}
 	}
@@ -1540,20 +1517,14 @@ void EndMuzzleFlash(SOLDIERTYPE * pSoldier)
 					}
 					else if (gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
 					{
-						if (pOtherSoldier->bTeam == gbPlayerNum || pOtherSoldier->bTeam == MILITIA_TEAM)
+						if (pOtherSoldier->bTeam == OUR_TEAM || pOtherSoldier->bTeam == MILITIA_TEAM)
 							pSoldier->bVisible = TRUE; // yes, still seen
 					}
 					else
 					{
-						if (pOtherSoldier->bTeam == gbPlayerNum)
+						if (pOtherSoldier->bTeam == OUR_TEAM)
 							pSoldier->bVisible = TRUE; // yes, still seen
 					}
-
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-					//haydent
-					if (is_networked &&  pOtherSoldier->bSide == 0 && pOtherSoldier->bTeam != OUR_TEAM)
-						pSoldier->bVisible = TRUE; // yes, still seen
-#endif
 				}
 			}
 		}
@@ -1666,7 +1637,7 @@ void AllTeamsLookForAll(UINT8 ubAllowInterrupts)
 	}
 
 	// the player team now radios about all sightings
-	for (uiLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; uiLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; uiLoop++)
+	for (uiLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID; uiLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; uiLoop++)
 	{
 		HandleSight(MercPtrs[uiLoop], SIGHT_RADIO);		// looking was done above
 	}
@@ -1762,7 +1733,7 @@ void HandleManNoLongerSeen(SOLDIERTYPE * pSoldier, SOLDIERTYPE * pOpponent, INT8
 
 	*pPersOL = SEEN_THIS_TURN;
 
-	if ((pSoldier->ubCivilianGroup == KINGPIN_CIV_GROUP) && (pOpponent->bTeam == gbPlayerNum))
+	if ((pSoldier->ubCivilianGroup == KINGPIN_CIV_GROUP) && (pOpponent->bTeam == OUR_TEAM))
 	{
 		//DBrot: More Rooms
 		//UINT8 ubRoom;
@@ -1797,23 +1768,15 @@ void HandleManNoLongerSeen(SOLDIERTYPE * pSoldier, SOLDIERTYPE * pOpponent, INT8
 			*pbPublOL = SEEN_THIS_TURN;
 
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-			//haydent
-			if (is_networked && pSoldier->bSide == 0)
-			{
-				//stay visible
-			}
-			else
-#endif
 			{
 				if (gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
 				{
-					if ((pSoldier->bTeam == gbPlayerNum || pSoldier->bTeam == MILITIA_TEAM) && !(pOpponent->bTeam == gbPlayerNum || pOpponent->bTeam == MILITIA_TEAM))
+					if ((pSoldier->bTeam == OUR_TEAM || pSoldier->bTeam == MILITIA_TEAM) && !(pOpponent->bTeam == OUR_TEAM || pOpponent->bTeam == MILITIA_TEAM))
 						pOpponent->bVisible = 0;
 				}
 				else
 				{
-					if (pSoldier->bTeam == gbPlayerNum && pOpponent->bTeam != gbPlayerNum)
+					if (pSoldier->bTeam == OUR_TEAM && pOpponent->bTeam != OUR_TEAM)
 						pOpponent->bVisible = 0;
 				}
 			}//haydent
@@ -2010,7 +1973,7 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 	// if we're seeing a guy we didn't see on our last chance to look for him
 	if (pSoldier->aiData.bOppList[pOpponent->ubID] != SEEN_CURRENTLY)
 	{
-		if (pOpponent->bTeam == gbPlayerNum)
+		if (pOpponent->bTeam == OUR_TEAM)
 		{
 			if (pSoldier->ubProfile != NO_PROFILE)
 			{
@@ -2157,7 +2120,7 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 						{
 							TriggerNPCRecord(pSoldier->ubProfile, 9);
 							gMercProfiles[pSoldier->ubProfile].ubMiscFlags2 |= PROFILE_MISC_FLAG2_SAID_FIRSTSEEN_QUOTE;
-							gbPublicOpplist[gbPlayerNum][pSoldier->ubID] = HEARD_THIS_TURN;
+							gbPublicOpplist[OUR_TEAM][pSoldier->ubID] = HEARD_THIS_TURN;
 						}
 						break;
 					}
@@ -2319,7 +2282,7 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 			}
 
 		}
-		else if (pSoldier->bTeam == gbPlayerNum)
+		else if (pSoldier->bTeam == OUR_TEAM)
 		{
 #ifdef JA2UB		
 			if( (pOpponent->ubProfile == MORRIS_UB ) &&
@@ -2524,7 +2487,7 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 				}
 				// require the enemy not to be dying if we are the sighter; in other words,
 				// always add for AI guys, and always add for people with life >= OKLIFE
-				else if (!(pSoldier->bTeam == gbPlayerNum && pOpponent->stats.bLife < OKLIFE))
+				else if (!(pSoldier->bTeam == OUR_TEAM && pOpponent->stats.bLife < OKLIFE))
 				{
 					ReevaluateBestSightingPosition(pSoldier, CalcInterruptDuelPts(pSoldier, pOpponent->ubID, TRUE));
 				}
@@ -2559,12 +2522,6 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 		if (PTR_OURTEAM && (pOpponent->bVisible <= 0))
 			SEE_MENT = TRUE;
 	}
-
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-	//haydent
-	if ((is_networked &&  pSoldier->bSide == 0 && pSoldier->bTeam != OUR_TEAM) && (pOpponent->bVisible <= 0))
-		SEE_MENT = TRUE;
-#endif
 
 	if (SEE_MENT)
 	{
@@ -2679,7 +2636,7 @@ void DecideTrueVisibility(SOLDIERTYPE *pSoldier, UINT8 ubLocate)
 				//	LocateMember(ptr->guynum,DONTSETLOCATOR);
 			}
 			else // not our team - if we're NOT allied then locate...
-				//if (pSoldier->side != gTacticalStatus.Team[gbPlayerNum].side && ConfigOptions[FOLLOWMODE])
+				//if (pSoldier->side != gTacticalStatus.Team[OUR_TEAM].side && ConfigOptions[FOLLOWMODE])
 				//if (Status.stopSlidingAt == NOBODY)
 			if (gTacticalStatus.uiFlags & TURNBASED && (gTacticalStatus.uiFlags & INCOMBAT))
 				//LocateSoldier(pSoldier->ubID,DONTSETLOCATOR);
@@ -2698,24 +2655,16 @@ void OtherTeamsLookForMan(SOLDIERTYPE *pOpponent)
 	SOLDIERTYPE *pSoldier;
 
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-	//haydent
-	if (is_networked &&  pOpponent->bSide == 0)
-	{
-		//stay visible
-	}
-	else
-#endif
 	{
 
 		if (gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
 		{
-			if ((pOpponent->bTeam != gbPlayerNum && pOpponent->bTeam != MILITIA_TEAM) && (pOpponent->bVisible >= 0 && pOpponent->bVisible < 2) && pOpponent->stats.bLife)
+			if ((pOpponent->bTeam != OUR_TEAM && pOpponent->bTeam != MILITIA_TEAM) && (pOpponent->bVisible >= 0 && pOpponent->bVisible < 2) && pOpponent->stats.bLife)
 				pOpponent->bVisible = 0;
 		}
 		else
 		{
-			if ((pOpponent->bTeam != gbPlayerNum) && (pOpponent->bVisible >= 0 && pOpponent->bVisible < 2) && pOpponent->stats.bLife)
+			if ((pOpponent->bTeam != OUR_TEAM) && (pOpponent->bVisible >= 0 && pOpponent->bVisible < 2) && pOpponent->stats.bLife)
 				pOpponent->bVisible = 0;
 		}
 
@@ -2780,7 +2729,7 @@ void OtherTeamsLookForMan(SOLDIERTYPE *pOpponent)
 
 
 	// if he's not on our team
-	if (pOpponent->bTeam != gbPlayerNum)
+	if (pOpponent->bTeam != OUR_TEAM)
 	{
 		// don't do a locate here, it's already done by Man Sees Man for new opps.
 		DecideTrueVisibility(pOpponent, NOLOCATE);
@@ -2816,7 +2765,7 @@ void AddOneOpponent(SOLDIERTYPE *pSoldier)
 		}
 	}
 
-	if (pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->bTeam == OUR_TEAM)
 	{
 		// adding an opponent for player; reset # of turns that we haven't seen an enemy
 		gTacticalStatus.bConsNumTurnsNotSeen = 0;
@@ -2991,16 +2940,16 @@ INT8 OurMaxPublicOpplist()
 			continue;		// next merc
 
 		// if this man is NEUTRAL / on our side, he's not an opponent
-		if (pSoldier->aiData.bNeutral || (gTacticalStatus.Team[gbPlayerNum].bSide == Menptr[pSoldier->ubID].bSide))
+		if (pSoldier->aiData.bNeutral || (gTacticalStatus.Team[OUR_TEAM].bSide == Menptr[pSoldier->ubID].bSide))
 			continue;		// next merc
 
 		// opponent, check our public opplist value for him
-		ubOppValue = gubKnowledgeValue[0 - OLDEST_HEARD_VALUE][gbPublicOpplist[gbPlayerNum][pSoldier->ubID] - OLDEST_HEARD_VALUE];
+		ubOppValue = gubKnowledgeValue[0 - OLDEST_HEARD_VALUE][gbPublicOpplist[OUR_TEAM][pSoldier->ubID] - OLDEST_HEARD_VALUE];
 
 		if (ubOppValue > ubHighestValue)
 		{
 			ubHighestValue = ubOppValue;
-			bHighestOpplist = gbPublicOpplist[gbPlayerNum][pSoldier->ubID];
+			bHighestOpplist = gbPublicOpplist[OUR_TEAM][pSoldier->ubID];
 		}
 	}
 
@@ -3086,13 +3035,6 @@ void BetweenTurnsVisibilityAdjustments(void)
 		{
 			BOOLEAN SEE_MENT = FALSE;
 
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
-			if (is_networked &&  pSoldier->bSide == 0)//haydent
-			{
-				//stay visible
-			}
-			else
-#endif
 			{
 				if (gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa)
 				{
@@ -3109,7 +3051,7 @@ void BetweenTurnsVisibilityAdjustments(void)
 			if (SEE_MENT)
 			{
 				// check if anyone on our team currently sees him (exclude NOBODY)
-				if (TeamNoLongerSeesMan(gbPlayerNum, pSoldier, NOBODY, 0))
+				if (TeamNoLongerSeesMan(OUR_TEAM, pSoldier, NOBODY, 0))
 				{
 					// then our team has lost sight of him
 					pSoldier->bVisible = -1;		// make him fully invisible
@@ -3298,7 +3240,7 @@ void OurTeamSeesSomeone(SOLDIERTYPE * pSoldier, INT8 bNumReRevealed, INT8 bNumNe
 		//if ((pSoldier->ubID == gusSelectedSoldier) && !pSoldier->pathing.bLevel)
 		// ATE: Change this to if the guy is ours....
 		// How will this feel?
-		if (pSoldier->bTeam == gbPlayerNum)
+		if (pSoldier->bTeam == OUR_TEAM)
 		{
 			// Flugente: disguised mercs do not alert us if they see an enemy, as otherwise one has to continously give them new orders
 			if (!(pSoldier->usSoldierFlagMask & (SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER)))
@@ -3515,9 +3457,9 @@ void RadioSightings(SOLDIERTYPE *pSoldier, UINT8 ubAbout, UINT8 ubTeamToRadioTo)
 
 					if (fContactSeen)
 					{
-						if (pSoldier->bTeam == gbPlayerNum)
+						if (pSoldier->bTeam == OUR_TEAM)
 						{
-							if (gTacticalStatus.ubCurrentTeam != gbPlayerNum)
+							if (gTacticalStatus.ubCurrentTeam != OUR_TEAM)
 							{
 								// Save some stuff!
 								if (gTacticalStatus.fEnemySightingOnTheirTurn)
@@ -5064,13 +5006,9 @@ UINT8 MovementNoise(SOLDIERTYPE *pSoldier)
 			iStealthSkill += 50;
 		}
 		// SANDRO - new/old traits
-		else if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
+		else if (HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
 		{
 			iStealthSkill += gSkillTraitValues.ubSTBonusToMoveQuietly;
-		}
-		else if (!gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, STEALTHY_OT))
-		{
-			iStealthSkill += 25 * NUM_SKILL_TRAITS(pSoldier, STEALTHY_OT);
 		}
 
 		iStealthSkill += iStealthWorn / 2;
@@ -5426,7 +5364,7 @@ void ProcessNoise(UINT8 ubNoiseMaker, INT32 sNoiseSpot, INT8 bLevel, UINT8 ubTer
 		}
 
 		// if this is our team
-		if (bTeam == gbPlayerNum)
+		if (bTeam == OUR_TEAM)
 		{
 			// tell player about noise if enemies are present
 			bTellPlayer = gTacticalStatus.fEnemyInSector && (!(gTacticalStatus.uiFlags & INCOMBAT) || (gTacticalStatus.ubCurrentTeam));
@@ -5540,7 +5478,7 @@ void ProcessNoise(UINT8 ubNoiseMaker, INT32 sNoiseSpot, INT8 bLevel, UINT8 ubTer
 
 				if (ubEffVolumeMod > 50 && Chance((ubEffVolumeMod - 50) / 10))
 				{
-					if (pSoldier->bTeam == gbPlayerNum)
+					if (pSoldier->bTeam == OUR_TEAM)
 					{
 						pSoldier->bDeafenedCounter = max(ubEffVolumeMod / 10, 1);
 						PossiblyStartEnemyTaunt(pSoldier, TAUNT_GOT_DEAFENED, ubNoiseMaker);
@@ -5558,7 +5496,7 @@ void ProcessNoise(UINT8 ubNoiseMaker, INT32 sNoiseSpot, INT8 bLevel, UINT8 ubTer
 				continue; // skip
 			}
 
-			if (bTeam == gbPlayerNum && pSoldier->bAssignment == ASSIGNMENT_POW)
+			if (bTeam == OUR_TEAM && pSoldier->bAssignment == ASSIGNMENT_POW)
 			{
 				// POWs should not be processed for noise
 				continue;
@@ -5649,7 +5587,7 @@ void ProcessNoise(UINT8 ubNoiseMaker, INT32 sNoiseSpot, INT8 bLevel, UINT8 ubTer
 					}
 					else if (gBloodcatPlacements[ubSectorID][gGameOptions.ubDifficultyLevel - 1].ubFactionAffiliation > NON_CIV_GROUP)
 					{
-						if (MercPtrs[ubNoiseMaker]->ubBodyType == BLOODCAT && MercPtrs[ubNoiseMaker]->bTeam == CREATURE_TEAM && pSoldier->bSide != gbPlayerNum)
+						if (MercPtrs[ubNoiseMaker]->ubBodyType == BLOODCAT && MercPtrs[ubNoiseMaker]->bTeam == CREATURE_TEAM && pSoldier->bSide != OUR_TEAM)
 						{
 							// Target is a bloodcat. He can't be heard by civilians no matter what.
 							{
@@ -5659,7 +5597,7 @@ void ProcessNoise(UINT8 ubNoiseMaker, INT32 sNoiseSpot, INT8 bLevel, UINT8 ubTer
 						else if (pSoldier->bTeam == CREATURE_TEAM && pSoldier->ubBodyType == BLOODCAT)
 						{
 							// Source is a bloodcat. He can only hear player-side soldiers, and only if hostile.
-							if (MercPtrs[ubNoiseMaker]->bSide != gbPlayerNum || pSoldier->aiData.bNeutral)
+							if (MercPtrs[ubNoiseMaker]->bSide != OUR_TEAM || pSoldier->aiData.bNeutral)
 							{
 								continue;
 							}
@@ -6257,7 +6195,7 @@ void HearNoise(SOLDIERTYPE *pSoldier, UINT8 ubNoiseMaker, INT32 sNoiseSpot, INT8
 						}
 						// require the enemy not to be dying if we are the sighter; in other words,
 						// always add for AI guys, and always add for people with life >= OKLIFE
-						if (pSoldier->bTeam != gbPlayerNum || MercPtrs[ubNoiseMaker]->stats.bLife >= OKLIFE)
+						if (pSoldier->bTeam != OUR_TEAM || MercPtrs[ubNoiseMaker]->stats.bLife >= OKLIFE)
 						{
 							if (fInTBCombat)
 							{
@@ -6406,7 +6344,7 @@ void TellPlayerAboutNoise(SOLDIERTYPE *pSoldier, UINT8 ubNoiseMaker, INT32 sGrid
 	// display a message about a noise...
 	// e.g. Sidney hears a loud splash from/to? the north.
 
-	if (ubNoiseMaker != NOBODY && pSoldier->bTeam == gbPlayerNum && pSoldier->bTeam == Menptr[ubNoiseMaker].bTeam)
+	if (ubNoiseMaker != NOBODY && pSoldier->bTeam == OUR_TEAM && pSoldier->bTeam == Menptr[ubNoiseMaker].bTeam)
 	{
 #ifdef JA2BETAVERSION
 		ScreenMsg(MSG_FONT_RED, MSG_ERROR, L"ERROR! TAKE SCREEN CAPTURE AND TELL CAMFIELD NOW!");
@@ -6419,7 +6357,7 @@ void TellPlayerAboutNoise(SOLDIERTYPE *pSoldier, UINT8 ubNoiseMaker, INT32 sGrid
 	{
 		// information about direction etc. only displayed if we don't see noise maker
 		// sevenfm: don't show noise messages from militia (if on our side)
-		if (gbPublicOpplist[gbPlayerNum][ubNoiseMaker] != SEEN_CURRENTLY &&	pSoldier->aiData.bOppList[ubNoiseMaker] != SEEN_CURRENTLY &&
+		if (gbPublicOpplist[OUR_TEAM][ubNoiseMaker] != SEEN_CURRENTLY &&	pSoldier->aiData.bOppList[ubNoiseMaker] != SEEN_CURRENTLY &&
 			!(MercPtrs[ubNoiseMaker]->bTeam == MILITIA_TEAM && MercPtrs[ubNoiseMaker]->bSide == 0))
 			//if( !fNoiseMakerSeen )
 		{
@@ -6534,7 +6472,7 @@ void TellPlayerAboutNoise(SOLDIERTYPE *pSoldier, UINT8 ubNoiseMaker, INT32 sGrid
 		// bonus from equipment
 		ubMinVolume--;
 	}
-	else if (gGameOptions.fNewTraitSystem)
+	else
 	{
 		// natural hearing bonus
 		if (HAS_SKILL_TRAIT(pSoldier, RANGER_NT))
@@ -7082,7 +7020,7 @@ void NoticeUnseenAttacker(SOLDIERTYPE * pAttacker, SOLDIERTYPE * pDefender, INT8
 		// CJC: Huh? well, leave it in for now
 		pDefender->bNewOppCnt = 0;
 
-		if (pDefender->bTeam == gbPlayerNum)
+		if (pDefender->bTeam == OUR_TEAM)
 		{
 			// EXPERIENCE GAIN (5): Victim notices/sees a previously UNSEEN attacker
 			StatChange(pDefender, EXPERAMT, 5, FALSE);

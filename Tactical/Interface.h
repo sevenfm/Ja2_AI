@@ -646,29 +646,6 @@ void NCTHDrawScopeModeIcon( SOLDIERTYPE *pSoldier, INT16 sNewX, INT16 sNewY, UIN
 void DrawNCTHAdvancedInfo( INT16 sStartScreenX, INT16 sStartScreenY, DOUBLE dDistance, FLOAT iBulletDev, FLOAT iAperture);
 UINT8 LaserColor(UINT8 ubLaserType);
 
-// sevenfm:
-BOOLEAN CheckCanClimb(BOOLEAN fAPCheck);
-BOOLEAN CheckCanJumpWindow(BOOLEAN fAPCheck);
-BOOLEAN CheckCanBreakWindow(BOOLEAN fAPCheck);
-BOOLEAN CheckCanStartDrag(BOOLEAN fAPCheck);
-BOOLEAN CheckCanStopDrag(BOOLEAN fAPCheck);
-BOOLEAN CheckCanStartCower(BOOLEAN fAPCheck);
-BOOLEAN CheckCanStopCower(BOOLEAN fAPCheck);
-BOOLEAN CheckCanDropBackpack(BOOLEAN fAPCheck);
-BOOLEAN CheckCanPickupBackpack(BOOLEAN fAPCheck);
-
-BOOLEAN CheckCanSwitchFireMode(BOOLEAN fAPCheck);
-BOOLEAN CheckCanSwitchScopeMode(BOOLEAN fAPCheck);
-BOOLEAN CheckCanReload(BOOLEAN fAPCheck);
-BOOLEAN CheckCanUnjam(BOOLEAN fAPCheck);
-BOOLEAN CheckCanTransform(BOOLEAN fAPCheck);
-BOOLEAN CheckCanSwitchLaser(BOOLEAN fAPCheck);
-BOOLEAN CheckCanSwitchFlashlight(BOOLEAN fAPCheck);
-BOOLEAN CheckCanSwithScope(BOOLEAN fAPCheck);
-BOOLEAN CheckCanSwitchStock(BOOLEAN fAPCheck);
-
-BOOLEAN CheckCanSquadToggleStealth(void);
-BOOLEAN CheckCanSquadDropBackpacks(void);
-BOOLEAN CheckCanSquadPickupBackpacks(void);
+void UpdateEnemyUIBar( void );
 
 #endif

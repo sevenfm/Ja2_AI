@@ -44,8 +44,8 @@
 	#include "text.h"
 	#include "WordWrap.h"
 	#include "Game Clock.h"
+	#include "GameSettings.h"
 #endif
-#include "connect.h"
 //#include "saveloadscreen.h"
 //#include "Map Edgepoints.h"
 #include "renderworld.h"//dnl ch45 051009
@@ -82,7 +82,6 @@ extern BOOLEAN GetOverheadMouseGridNo( INT32 *psGridNo );
 
 extern UINT16 iOffsetHorizontal;
 extern UINT16 iOffsetVertical;
-int islocked;
 
 UINT8	gubDefaultButton = CLEAR_BUTTON;
 BOOLEAN gfTacticalPlacementGUIActive = FALSE;
@@ -238,7 +237,6 @@ extern BOOLEAN		gfTacticalDoHeliRun;
 
 void InitTacticalPlacementGUI()
 {
-	islocked=0;//hayden
 	VOBJECT_DESC VObjectDesc;
 	INT32 i, xp, yp;
 	UINT8 ubFaceIndex;
@@ -390,7 +388,7 @@ void InitTacticalPlacementGUI()
 				!MercPtrs[ i ]->bSectorZ )*/
 		{
 			// Flugente: if options allow it and we entered this sector - in combat - via helicopter, then allow us free selection of our entry point, and drop us from the helicopter
-			if ( MercPtrs[ i ]->bTeam == gbPlayerNum && gGameExternalOptions.ubSkyriderHotLZ == 3 && MercPtrs[ i ]->usSoldierFlagMask & SOLDIER_AIRDROP )
+			if ( MercPtrs[ i ]->bTeam == OUR_TEAM && gGameExternalOptions.ubSkyriderHotLZ == 3 && MercPtrs[ i ]->usSoldierFlagMask & SOLDIER_AIRDROP )
 			{
 				AddMercToHeli( MercPtrs[ i ]->ubID );
 
@@ -399,11 +397,6 @@ void InitTacticalPlacementGUI()
 				gfCenter = TRUE;
 			}
 
-			// WANNE - MP: Check if the desired insertion direction is valid on the map. If not, choose another entry direction!
-			if (is_networked)
-			{
-				MercPtrs[ i ]->ubStrategicInsertionCode = GetValidInsertionDirectionForMP(MercPtrs[ i ]->ubStrategicInsertionCode);
-			}
 			// ATE: If we are in a vehicle - remove ourselves from it!
 			//if ( MercPtrs[ i ]->flags.uiStatusFlags & ( SOLDIER_DRIVER | SOLDIER_PASSENGER ) )
 			//{
@@ -416,11 +409,13 @@ void InitTacticalPlacementGUI()
 				MercPtrs[ i ]->ubStrategicInsertionCode = (UINT8)MercPtrs[ i ]->usStrategicInsertionData;
 			}
 			gMercPlacement[ giPlacements ].pSoldier = MercPtrs[ i ];
-			gMercPlacement[ giPlacements ].ubStrategicInsertionCode = MercPtrs[ i ]->ubStrategicInsertionCode;
 			gMercPlacement[ giPlacements ].fPlaced = FALSE;
 			
 			// WANNE: We always want to have edgepoints
 			CheckForValidMapEdge( &MercPtrs[ i ]->ubStrategicInsertionCode );
+
+			// Gemini: copy insertion code after CheckForValidMapEdge so edge redirects are preserved (upstream 1.13 09c0b0ad6)
+			gMercPlacement[ giPlacements ].ubStrategicInsertionCode = MercPtrs[ i ]->ubStrategicInsertionCode;
 			
 			// Flugente: campaign stats
 			switch( MercPtrs[ i ]->ubStrategicInsertionCode )
@@ -438,12 +433,6 @@ void InitTacticalPlacementGUI()
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_WEST;
 					break;
 			}
-
-			// WANNE - MP: Center
-			if (is_networked && MercPtrs[ i ]->ubStrategicInsertionCode == INSERTION_CODE_CENTER)
-			{
-				gfCenter = TRUE;
-			}	
 
 			giPlacements++;
 		}
@@ -499,8 +488,7 @@ void InitTacticalPlacementGUI()
 		MSYS_DefineRegion( &gMercPlacement[ i ].region, (UINT16)xp, (UINT16)yp, (UINT16)(xp + 54), (UINT16)(yp + 62), MSYS_PRIORITY_HIGH, 0, MercMoveCallback, MercClickCallback );
 	}
 
-	if(!is_client)
-		PlaceMercs();//hayden
+	PlaceMercs();
 
 	if( gubDefaultButton == GROUP_BUTTON )
 	{
@@ -521,116 +509,6 @@ void InitTacticalPlacementGUI()
 	}
 }
 
-// WANNE - MP: This method checks, if the desired entry direction (N, E, S, W) on the map is valid. If not it chooses the next valid diretion
-UINT8 GetValidInsertionDirectionForMP(UINT8	currentInsertionPoint)
-{
-	bool foundValidDirection = false;
-	UINT8 validInsertionDirection = currentInsertionPoint;
-
-	// Check if current insertion direction is valid
-	switch (currentInsertionPoint)
-	{
-		case INSERTION_CODE_NORTH:
-			if (gus1stNorthEdgepointArraySize > 0 || gus2ndNorthEdgepointArraySize > 0)
-			{
-				foundValidDirection = true;
-				validInsertionDirection = INSERTION_CODE_NORTH;
-			}
-			break;
-		case INSERTION_CODE_SOUTH:
-			if (gus1stSouthEdgepointArraySize > 0 || gus2ndSouthEdgepointArraySize > 0)
-			{
-				foundValidDirection = true;
-				validInsertionDirection = INSERTION_CODE_SOUTH;
-			}
-			break;
-		case INSERTION_CODE_EAST:
-			if (gus1stEastEdgepointArraySize > 0 || gus2ndEastEdgepointArraySize > 0)
-			{
-				foundValidDirection = true;
-				validInsertionDirection = INSERTION_CODE_EAST;
-			}
-			break;
-		case INSERTION_CODE_WEST:
-			if (gus1stWestEdgepointArraySize > 0 || gus2ndWestEdgepointArraySize > 0)
-			{
-				foundValidDirection = true;
-				validInsertionDirection = INSERTION_CODE_WEST;
-			}
-			break;
-		// WANNE - MP: Center
-		case INSERTION_CODE_CENTER:
-			foundValidDirection = true;
-			validInsertionDirection = INSERTION_CODE_CENTER;
-			break;
-
-		case INSERTION_CODE_CHOPPER:
-			foundValidDirection = true;
-			validInsertionDirection = INSERTION_CODE_CHOPPER;
-			break;
-	}		
-
-	// Find alternate insertion direction by looping through all directions (N, S, E, W)
-	if (!foundValidDirection)
-	{
-		UINT8 direction = 0;
-
-		// Find NEXT valid direction
-		for (int i = currentInsertionPoint; (i < currentInsertionPoint + 4); i++)
-		{
-			// First iteration, start with current insertion direction
-			if (i == currentInsertionPoint)
-				direction = i;
-			else
-			{
-				if (i <= 3)
-					direction = i;
-				else
-				{
-					direction = 4 - i;
-				}
-			}
-
-			switch (direction)
-			{
-				case INSERTION_CODE_NORTH:
-					if (gus1stNorthEdgepointArraySize > 0 || gus2ndNorthEdgepointArraySize > 0)
-					{
-						foundValidDirection = true;
-						validInsertionDirection = INSERTION_CODE_NORTH;
-					}
-					break;
-				case INSERTION_CODE_SOUTH:
-					if (gus1stSouthEdgepointArraySize > 0 || gus2ndSouthEdgepointArraySize > 0)
-					{
-						foundValidDirection = true;
-						validInsertionDirection = INSERTION_CODE_SOUTH;
-					}
-					break;
-				case INSERTION_CODE_EAST:
-					if (gus1stEastEdgepointArraySize > 0 || gus2ndEastEdgepointArraySize > 0)
-					{
-						foundValidDirection = true;
-						validInsertionDirection = INSERTION_CODE_EAST;
-					}
-					break;
-				case INSERTION_CODE_WEST:
-					if (gus1stWestEdgepointArraySize > 0 || gus2ndWestEdgepointArraySize > 0)
-					{
-						foundValidDirection = true;
-						validInsertionDirection = INSERTION_CODE_WEST;
-					}
-					break;
-			}
-
-			// Exit loop condition
-			if (foundValidDirection)
-				break;
-		}
-	}
-
-	return validInsertionDirection;
-}
 void RenderTacticalPlacementGUI()
 {
 	INT32 i, xp, yp, width, height;
@@ -802,35 +680,8 @@ void RenderTacticalPlacementGUI()
 	
 		if( gbCursorMercID == -1 )
 		{
-			// WANNE - MP: Center
-			if (is_networked && gfCenter)
-			{
-				// Left black border
-				gTPClipRectCenterLeft.iLeft = iOffsetHorizontal;
-				gTPClipRectCenterLeft.iTop = iOffsetVertical + 3;
-				gTPClipRectCenterLeft.iBottom = iOffsetVertical + 320;
-				gTPClipRectCenterLeft.iRight = iOffsetHorizontal + CENTERENTRYPTS_LEFT_X;
-
-				// Top black border
-				gTPClipRectCenterTop.iLeft = iOffsetHorizontal;
-				gTPClipRectCenterTop.iTop = iOffsetVertical + 3;
-				gTPClipRectCenterTop.iBottom = iOffsetVertical + CENTERENTRYPTS_TOP_Y;
-				gTPClipRectCenterTop.iRight = iOffsetHorizontal + 634;
-
-				// Right black border
-				gTPClipRectCenterRight.iLeft = iOffsetHorizontal + CENTERENTRYPTS_RIGHT_X;
-				gTPClipRectCenterRight.iTop = iOffsetVertical + 3;
-				gTPClipRectCenterRight.iBottom = iOffsetVertical + 320;
-				gTPClipRectCenterRight.iRight = iOffsetHorizontal + 634;
-
-				// Bottom black border
-				gTPClipRectCenterBottom.iLeft = iOffsetHorizontal;
-				gTPClipRectCenterBottom.iTop = iOffsetVertical + CENTERENTRYPTS_BOTTOM_Y;
-				gTPClipRectCenterBottom.iBottom = iOffsetVertical + 320;
-				gTPClipRectCenterBottom.iRight = iOffsetHorizontal + 634;
-			}
 			// Flugente airdrop
-			else if ( gfCenter && gGameExternalOptions.ubSkyriderHotLZ == 3 )
+			if ( gfCenter && gGameExternalOptions.ubSkyriderHotLZ == 3 )
 			{
 				// Left black border
 				gTPClipRectCenterLeft.iLeft = iOffsetHorizontal;
@@ -859,11 +710,6 @@ void RenderTacticalPlacementGUI()
 		}
 		else
 		{
-			if (is_networked)
-			{
-				gMercPlacement[ gbCursorMercID ].ubStrategicInsertionCode = GetValidInsertionDirectionForMP(gMercPlacement[ gbCursorMercID ].ubStrategicInsertionCode);
-			}
-
 			//dnl ch45 051009
 			INT16 sWorldScreenX, sX;
 			INT16 sWorldScreenY, sY;
@@ -940,35 +786,8 @@ void RenderTacticalPlacementGUI()
 			}
 			}
 
-			// WANNE - MP: Center
-			if (is_networked && gfCenter)
-			{
-				// Left black border
-				gTPClipRectCenterLeft.iLeft = iOffsetHorizontal;
-				gTPClipRectCenterLeft.iTop = iOffsetVertical + 3;
-				gTPClipRectCenterLeft.iBottom = iOffsetVertical + 320;
-				gTPClipRectCenterLeft.iRight = iOffsetHorizontal + CENTERENTRYPTS_LEFT_X;
-
-				// Top black border
-				gTPClipRectCenterTop.iLeft = iOffsetHorizontal;
-				gTPClipRectCenterTop.iTop = iOffsetVertical + 3;
-				gTPClipRectCenterTop.iBottom = iOffsetVertical + CENTERENTRYPTS_TOP_Y;
-				gTPClipRectCenterTop.iRight = iOffsetHorizontal + 634;
-
-				// Right black border
-				gTPClipRectCenterRight.iLeft = iOffsetHorizontal + CENTERENTRYPTS_RIGHT_X;
-				gTPClipRectCenterRight.iTop = iOffsetVertical + 3;
-				gTPClipRectCenterRight.iBottom = iOffsetVertical + 320;
-				gTPClipRectCenterRight.iRight = iOffsetHorizontal + 634;
-
-				// Bottom black border
-				gTPClipRectCenterBottom.iLeft = iOffsetHorizontal;
-				gTPClipRectCenterBottom.iTop = iOffsetVertical + CENTERENTRYPTS_BOTTOM_Y;
-				gTPClipRectCenterBottom.iBottom = iOffsetVertical + 320;
-				gTPClipRectCenterBottom.iRight = iOffsetHorizontal + 634;
-			}
 			// Flugente airdrop
-			else if ( gfCenter && gGameExternalOptions.ubSkyriderHotLZ == 3 && gbSelectedMercID >= 0 && gMercPlacement[ gbSelectedMercID ].pSoldier->usSoldierFlagMask & SOLDIER_AIRDROP )
+			if ( gfCenter && gGameExternalOptions.ubSkyriderHotLZ == 3 && gbSelectedMercID >= 0 && gMercPlacement[ gbSelectedMercID ].pSoldier->usSoldierFlagMask & SOLDIER_AIRDROP )
 			{
 				// Left black border
 				gTPClipRectCenterLeft.iLeft = iOffsetHorizontal;
@@ -1101,38 +920,6 @@ void EnsureDoneButtonStatus()
 	}
 }
 
-void lockui (bool unlock) //lock onluck ui for lan //hayden
-{
-		if(unlock==0 && islocked==0 && is_client)
-		{
-			islocked=1;
-			DisableButton( iTPButtons[ DONE_BUTTON ] );
-					DisableButton( iTPButtons[ SPREAD_BUTTON ] );
-						DisableButton( iTPButtons[ GROUP_BUTTON ] );
-							DisableButton( iTPButtons[ CLEAR_BUTTON ] );
-
-			SGPRect CenterRect = { 100 + xResOffset, 100, SCREEN_WIDTH - 100 - xResOffset, 300 };
-			DoMessageBox( MSG_BOX_BASIC_STYLE, MPServerMessage[8],  guiCurrentScreen, MSG_BOX_FLAG_OK | MSG_BOX_FLAG_USE_CENTERING_RECT, DialogRemoved,  &CenterRect );
-
-			//send loaded
-			send_loaded();
-		}
-
-		if(unlock) //oh yeah ! :)
-		{
-					islocked=3;
-					EnableButton( iTPButtons[ SPREAD_BUTTON ] );
-					EnableButton( iTPButtons[ GROUP_BUTTON ] );
-					EnableButton( iTPButtons[ CLEAR_BUTTON ] );
-
-					ButtonList[ iTPButtons[ GROUP_BUTTON ] ]->uiFlags &= ~BUTTON_CLICKED_ON;
-					ButtonList[ iTPButtons[ GROUP_BUTTON ] ]->uiFlags |= BUTTON_DIRTY;
-					gubDefaultButton = CLEAR_BUTTON;
-					PlaceMercs();
-					gMsgBox.bHandled = MSG_BOX_RETURN_OK; //close if still open
-		}
-}
-
 void TacticalPlacementHandle()
 {
 	InputAtom InputEvent;
@@ -1140,9 +927,6 @@ void TacticalPlacementHandle()
 	EnsureDoneButtonStatus();
 
 	RenderTacticalPlacementGUI();
-
-	if (is_networked)
-		lockui(0);//lockui before placement while clients loading //hayden
 
 	if( gfRightButtonState )
 	{
@@ -1159,25 +943,23 @@ void TacticalPlacementHandle()
 			{
 				#ifdef JA2TESTVERSION
 				case ESC:
-					//if (!is_networked)
-						KillTacticalPlacementGUI();
+					KillTacticalPlacementGUI();
 					break;
 				#endif
 				case ENTER:
 					if( ButtonList[ iTPButtons[ DONE_BUTTON ] ]->uiFlags & BUTTON_ENABLED )
 					{
-									if(!is_client)KillTacticalPlacementGUI();
-									if(is_client)send_donegui(0);
+						KillTacticalPlacementGUI();
 					}
 					break;
 				case 'c':
-								if(islocked!=1)ClearPlacementsCallback( ButtonList[ iTPButtons[ CLEAR_BUTTON ] ], MSYS_CALLBACK_REASON_LBUTTON_UP );
-								break;
+					ClearPlacementsCallback( ButtonList[ iTPButtons[ CLEAR_BUTTON ] ], MSYS_CALLBACK_REASON_LBUTTON_UP );
+					break;
 				case 'g':
-								if(islocked!=1)GroupPlacementsCallback( ButtonList[ iTPButtons[ GROUP_BUTTON ] ], MSYS_CALLBACK_REASON_LBUTTON_UP );
-								break;
+					GroupPlacementsCallback( ButtonList[ iTPButtons[ GROUP_BUTTON ] ], MSYS_CALLBACK_REASON_LBUTTON_UP );
+					break;
 				case 's':
-								if(islocked!=1)SpreadPlacementsCallback( ButtonList[ iTPButtons[ SPREAD_BUTTON ] ], MSYS_CALLBACK_REASON_LBUTTON_UP );
+					SpreadPlacementsCallback( ButtonList[ iTPButtons[ SPREAD_BUTTON ] ], MSYS_CALLBACK_REASON_LBUTTON_UP );
 								break;
 				case 'x':
 					if( InputEvent.usKeyState & ALT_DOWN )
@@ -1220,8 +1002,7 @@ void TacticalPlacementHandle()
 			break;
 		}
 
-		// WANNE - MP: Center
-		if ( gfCenter && ( is_networked || (gGameExternalOptions.ubSkyriderHotLZ == 3 && gMercPlacement[ gbSelectedMercID ].pSoldier->usSoldierFlagMask & SOLDIER_AIRDROP)) )
+		if ( gfCenter && gGameExternalOptions.ubSkyriderHotLZ == 3 && gMercPlacement[ gbSelectedMercID ].pSoldier->usSoldierFlagMask & SOLDIER_AIRDROP )
 		{
 			if (gMercPlacement[ gbCursorMercID ].ubStrategicInsertionCode == INSERTION_CODE_CENTER )
 			{
@@ -1274,12 +1055,7 @@ void TacticalPlacementHandle()
 	}
 	if( gfKillTacticalGUI == 1 )
 	{
-		if(is_client)
-		{
-			gfKillTacticalGUI = FALSE;
-			send_donegui(0);
-		}
-		if(!is_client)KillTacticalPlacementGUI();
+		KillTacticalPlacementGUI();
 	}
 	else if( gfKillTacticalGUI == 2 )
 	{
@@ -1481,7 +1257,6 @@ void MercMoveCallback( MOUSE_REGION *reg, INT32 reason )
 
 void MercClickCallback( MOUSE_REGION *reg, INT32 reason )
 {
-	if(islocked != 1)//hayden
 	{
 	if( reason & MSYS_CALLBACK_REASON_LBUTTON_DWN )
 	{
@@ -1734,24 +1509,11 @@ void PutDownMercPiece( INT32 iPlacement )
 
 		ConvertGridNoToCellXY( sGridNo, &sCellX, &sCellY );
 		
-		FLOAT scX = (FLOAT)sCellX;
-		FLOAT scY = (FLOAT)sCellY;//hayden
-		if (is_networked)
-		{
-			pSoldier->EVENT_SetSoldierPosition( scX, scY );
-		}
-		else
-		{
-			pSoldier->EVENT_SetSoldierPosition( (FLOAT)sCellX, (FLOAT)sCellY );
-		}
-		
+		pSoldier->EVENT_SetSoldierPosition( (FLOAT)sCellX, (FLOAT)sCellY );
 		pSoldier->EVENT_SetSoldierDirection( ubDirection );
 		pSoldier->ubInsertionDirection = pSoldier->ubDirection;
 		gMercPlacement[ iPlacement ].fPlaced = TRUE;
 		gMercPlacement[ iPlacement ].pSoldier->bInSector = TRUE;
-//hayden
-		if(is_client)send_gui_pos(pSoldier, scX, scY);
-		if(is_client)send_gui_dir(pSoldier, ubDirection);
 	}
 }
 

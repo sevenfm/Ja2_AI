@@ -48,6 +48,7 @@
 	//#include "Fileman.h"
 	#include "environment.h"
 	#include "PATHAI.H"
+	#include "GameSettings.h"
 #endif
 
 #define LVL1_L1_PER			(50)
@@ -717,6 +718,11 @@ UINT8 LightTrueLevel( INT32 sGridNo, INT16 bLevel )
 {
 	LEVELNODE * pNode;
 	INT32 iSum;
+
+	// Gemini: guard against out-of-bounds gridNo before indexing gpWorldLevelData (upstream 1.13 de2b2cb71)
+	if ( (UINT32)sGridNo == NOWHERE || (UINT32)sGridNo >= WORLD_MAX )
+		return( ubAmbientLightLevel );
+
 	BOOLEAN fRoofShadow = RoofShadow(sGridNo, bLevel);
 	INT8 bShadowBonus = 0;
 
@@ -2033,7 +2039,7 @@ BOOLEAN LightSetBaseLevel(UINT8 iIntensity)
 
 			if ( pSoldier != NULL )
 			{
-				if ( pSoldier->bTeam == gbPlayerNum )
+				if ( pSoldier->bTeam == OUR_TEAM )
 				{
 					// Re-create soldier lights
 					pSoldier->ReCreateSoldierLight( );
@@ -2200,28 +2206,6 @@ BOOLEAN LightIlluminateWall(INT16 iSourceX, INT16 iSourceY, INT16 iTileX, INT16 
 
 //	return( LightTileHasWall( iSourceX, iSourceY, iTileX, iTileY ) );
 
-#if 0
-UINT16 usWallOrientation;
-
-	GetWallOrientation(pStruct->usIndex, &usWallOrientation);
-
-	switch(usWallOrientation)
-	{
-		case NO_ORIENTATION:
-			return(TRUE);
-
-		case INSIDE_TOP_RIGHT:
-		case OUTSIDE_TOP_RIGHT:
-			return(iSourceX >= iTileX);
-
-		case INSIDE_TOP_LEFT:
-		case OUTSIDE_TOP_LEFT:
-			return(iSourceY >= iTileY);
-
-	}
-	return(FALSE);
-
-#endif
 
 	return( TRUE );
 }

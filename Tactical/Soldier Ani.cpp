@@ -70,9 +70,10 @@
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
-#include "connect.h"
-#include "fresh_header.h"
 #include "DoorInterruptHandler.h"	// door_interrupt: post-door-open sight and interrupt orchestration
+#include "Strategic Movement.h"
+#include "Overhead.h"
+#include "AIInternals.h"
 #define		NO_JUMP											0
 // r9279 muzzle flash fix by Asdow
 #define		MAX_ANIFRAMES_PER_FLASH			3
@@ -81,8 +82,6 @@ class SOLDIERTYPE;
 #define		TIME_FOR_RANDOM_ANIM_CHECK	1
 
 BOOLEAN		gfLastMercTalkedAboutKillingID = NOBODY;
-
-extern void AddFuelToVehicle( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pVehicle );
 
 DOUBLE		gHopFenceForwardSEDist[ NUMSOLDIERBODYTYPES ] = { 2.2, 0.7, 3.2, 0.7 };
 DOUBLE		gHopFenceForwardNWDist[ NUMSOLDIERBODYTYPES ] = { 2.7, 1.0, 2.7, 1.0 };
@@ -101,16 +100,6 @@ BOOLEAN CheckForImproperFireGunEnd( SOLDIERTYPE *pSoldier );
 BOOLEAN OKHeightDest( SOLDIERTYPE *pSoldier, INT32 sNewGridNo );
 BOOLEAN HandleUnjamAnimation( SOLDIERTYPE *pSoldier );
 
-extern void HandleSystemNewAISituation( SOLDIERTYPE *pSoldier, BOOLEAN fResetABC );
-extern void PlaySoldierFootstepSound( SOLDIERTYPE *pSoldier );
-extern UINT8 NumCapableEnemyInSector( );
-extern BOOLEAN gfKillingGuysForLosingBattle;
-extern UINT8 gubInterruptProvoker;
-
-extern UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
-extern void PlaySplashSound(INT32 sGridNo);
-extern BOOLEAN InLightAtNight(INT32 sGridNo, INT8 bLevel);
-
 // Animation code explanations!
 //
 //	0-399:	Actual animation frame indices
@@ -120,6 +109,2663 @@ extern BOOLEAN InLightAtNight(INT32 sGridNo, INT8 bLevel);
 // 700-798:	Play sound
 // 800-999:	Jump to new state x-700, frame 0 (starts with 100)
 //
+
+// Gemini: extracted pre-frame muzzle flash & breath collapse check from AdjustToNextAnimationFrame
+static BOOLEAN HandlePreFrameMuzzleAndCollapse( SOLDIERTYPE *pSoldier )
+{
+	// Handle muzzle flashes
+	if ( pSoldier->bMuzFlashCount > 0 )
+	{
+		// FLash for about 3 frames
+		if ( pSoldier->bMuzFlashCount > MAX_ANIFRAMES_PER_FLASH )
+		{
+			pSoldier->bMuzFlashCount = 0;
+			if ( pSoldier->iMuzFlash != -1 )
+			{
+				LightSpriteDestroy( pSoldier->iMuzFlash );
+				pSoldier->iMuzFlash = -1;
+			}
+		}
+		else
+		{
+			pSoldier->bMuzFlashCount++;
+		}
+	}
+	// sevenfm: handle target muzzle flash
+	if (pSoldier->bTargetMuzFlashCount > 0)
+	{
+		// FLash for about 3 frames
+		if (pSoldier->bTargetMuzFlashCount > MAX_ANIFRAMES_PER_FLASH)
+		{
+			pSoldier->bTargetMuzFlashCount = 0;
+			if (pSoldier->iTargetMuzFlash != -1)
+			{
+				LightSpriteDestroy(pSoldier->iTargetMuzFlash);
+				pSoldier->iTargetMuzFlash = -1;
+			}
+		}
+		else
+		{
+			pSoldier->bTargetMuzFlashCount++;
+		}
+	}
+
+	if ( pSoldier->bBreathCollapsed )
+	{
+		// ATE: If we have fallen, and we can't get up... no
+		// really, if we were told to collapse but have been hit after, don't
+		// do anything...
+		if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_HITSTOP | ANIM_HITFINISH ) )
+		{
+			pSoldier->bBreathCollapsed = FALSE;
+		}
+		else if ( pSoldier->stats.bLife == 0 )
+		{
+			// Death takes precedence...
+			pSoldier->bBreathCollapsed = FALSE;
+		}
+		else if ( pSoldier->usPendingAnimation == FALLFORWARD_ROOF || pSoldier->usPendingAnimation == FALLOFF || pSoldier->usAnimState == FALLFORWARD_ROOF || pSoldier->usAnimState == FALLOFF )
+		{
+			pSoldier->bBreathCollapsed = FALSE;
+		}
+		else
+		{
+			// Wait here until we are free....
+			if ( !pSoldier->flags.fInNonintAnim )
+			{
+				// UNset UI
+				UnSetUIBusy( pSoldier->ubID );
+
+				SoldierCollapse( pSoldier );
+
+				pSoldier->bBreathCollapsed = FALSE;
+
+				return( TRUE );
+			}
+		}
+	}
+
+	return( FALSE );
+}
+
+// Gemini: extracted 700-798 sound animation codes from AdjustToNextAnimationFrame
+static BOOLEAN HandleAnimationSoundCode( SOLDIERTYPE *pSoldier, UINT16 sNewAniFrame )
+{
+	INT32 sNewGridNo;
+	UINT16 usItem;
+
+	switch( sNewAniFrame )
+	{
+	case 702:
+		// Play fall to knees sound
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_1 + Random(2) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 703:
+	case 704:
+
+		// Play footprints
+		PlaySoldierFootstepSound( pSoldier );
+		break;
+
+	case 705:
+		// PLay body splat sound
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)BODY_SPLAT_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 706:
+		// PLay head splat
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)HEADSPLAT_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) , TRUE );
+		break;
+
+	case 707:
+		// PLay creature battle cry
+		//PlayJA2StreamingSample( (UINT8)CREATURE_BATTLECRY_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+		PlayJA2Sample( (UINT8)CREATURE_BATTLECRY_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+		break;
+
+	case 708:
+
+		// PLay lock n' load sound for gun....
+		// Get LNL sound for current gun
+		{
+			UINT16	usItem;
+			UINT16	usSoundID;
+
+			usItem = pSoldier->inv[ HANDPOS ].usItem;
+
+			OBJECTTYPE* pObjUsed =  pSoldier->GetUsedWeapon( &pSoldier->inv[ HANDPOS ] );
+			UINT16 usItemUsemUsed = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ HANDPOS ] );
+
+			if ( pObjUsed->exists() == true )
+			{
+				usSoundID = Weapon[ usItemUsemUsed ].sLocknLoadSound;
+
+				if ( usSoundID != 0 )
+				{
+					if (PlayerCanHearNoise(pSoldier))
+						PlayJA2Sample( usSoundID, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+				}
+			}
+		}
+		break;
+
+	case 709:
+
+		// Knife throw sound...
+		// anv: possibility to use custom sounds for throwing knives
+		{
+			UINT16 usedWeapon = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
+			if ( Weapon[ usedWeapon ].sSound != 0 )
+			{
+				PlayJA2Sample( Weapon[ usedWeapon ].sSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+			}
+			else
+			{
+				PlayJA2Sample( Weapon[ THROWING_KNIFE ].sSound, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+			}
+		}
+		break;
+
+	case 710:
+
+		// Monster footstep in
+		if ( SoldierOnScreen( pSoldier->ubID ) )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, ACR_STEP_1, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 711:
+
+		// Monster footstep in
+		if ( SoldierOnScreen( pSoldier->ubID ) )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, ACR_STEP_2, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 712:
+
+		// Monster footstep in
+		if ( SoldierOnScreen( pSoldier->ubID ) )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, LCR_MOVEMENT, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 713:
+
+		// Monster footstep in
+		if ( pSoldier->ubBodyType == INFANT_MONSTER )
+		{
+			if ( SoldierOnScreen( pSoldier->ubID ) )
+			{
+				PlaySoldierJA2Sample( pSoldier->ubID, BCR_DRAGGING, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+			}
+		}
+		break;
+
+	case 714:
+
+		// Lunges....
+		PlaySoldierJA2Sample( pSoldier->ubID, ACR_LUNGE, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 715:
+
+		// Swipe
+		PlaySoldierJA2Sample( pSoldier->ubID, ACR_SWIPE, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 716:
+
+		// Eat flesh
+		PlaySoldierJA2Sample( pSoldier->ubID, ACR_EATFLESH, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 717:
+
+		// Battle cry
+		{
+			INT32			iSoundID=0;
+			BOOLEAN		fDoCry = FALSE;
+
+			//if ( SoldierOnScreen( pSoldier->ubID ) )
+			{
+				switch( pSoldier->aiData.usActionData )
+				{
+				case CALL_1_PREY:
+
+					if ( pSoldier->ubBodyType == QUEENMONSTER )
+					{
+						iSoundID = LQ_SMELLS_THREAT;
+					}
+					else
+					{
+						iSoundID = ACR_SMEEL_PREY;
+					}
+					fDoCry = TRUE;
+					break;
+
+				case CALL_MULTIPLE_PREY:
+
+					if ( pSoldier->ubBodyType == QUEENMONSTER )
+					{
+						iSoundID = LQ_SMELLS_THREAT;
+					}
+					else
+					{
+						iSoundID = ACR_SMELL_THREAT;
+					}
+					fDoCry = TRUE;
+					break;
+
+				case CALL_ATTACKED:
+
+					if ( pSoldier->ubBodyType == QUEENMONSTER )
+					{
+						iSoundID = LQ_ENRAGED_ATTACK;
+					}
+					else
+					{
+						iSoundID = ACR_SMELL_THREAT;
+					}
+					fDoCry = TRUE;
+					break;
+
+				case CALL_CRIPPLED:
+
+					if ( pSoldier->ubBodyType == QUEENMONSTER )
+					{
+						iSoundID = LQ_CRIPPLED;
+					}
+					else
+					{
+						iSoundID = ACR_CRIPPLED;
+					}
+					fDoCry = TRUE;
+					break;
+				}
+
+				if ( fDoCry )
+				{
+					PlayJA2Sample( iSoundID, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+				}
+			}
+		}
+		break;
+
+	case 718:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, LQ_RUPTURING, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 719:
+
+		// Spit attack start sound...
+		PlaySoldierJA2Sample( pSoldier->ubID, LQ_ENRAGED_ATTACK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 720:
+
+		// Spit attack start sound...
+		PlaySoldierJA2Sample( pSoldier->ubID, LQ_WHIP_ATTACK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 721:
+		// Play fall from knees to ground...
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_TO_GROUND_1 + Random(3) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		if ( pSoldier->usAnimState == FALLFORWARD_FROMHIT_STAND )
+		{
+			CheckEquipmentForFragileItemDamage( pSoldier, 20 );
+		}
+		break;
+
+	case 722:
+		// Play fall heavy
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( HEAVY_FALL_1 ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		if ( pSoldier->usAnimState == FALLFORWARD_FROMHIT_CROUCH )
+		{
+			CheckEquipmentForFragileItemDamage( pSoldier, 15 );
+		}
+		break;
+
+	case 723:
+
+		// Play armpit noise...
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_ARMPIT ), RATE_11025, SoundVolume( LOWVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 724:
+
+		// Play ass scratch
+		// PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_SCRATCH ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 725:
+
+		// Play back crack
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_BACKCRACK ), RATE_11025, SoundVolume( LOWVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 726:
+
+		// Kickin door
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( KICKIN_DOOR ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 727:
+
+		// Swoosh
+		// anv: possiblity to use custom sounds for melee weapons
+		{
+			UINT16 usedWeapon = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
+			if ( Weapon[ usedWeapon ].sSound != 0 )
+			{
+				PlayJA2Sample( Weapon[ usedWeapon ].sSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+			}
+			else
+			{
+				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( SWOOSH_1 + Random( 6 ) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+			}
+
+			// Flugente: play a little sound for melee attacks
+			if (!usedWeapon || Item[usedWeapon].usItemClass & IC_PUNCH)
+			{
+				pSoldier->DoMercBattleSound(BATTLE_SOUND_PUNCH);
+			}
+			else if (Item[usedWeapon].usItemClass & (IC_BLADE | IC_THROWING_KNIFE))
+			{
+				pSoldier->DoMercBattleSound(BATTLE_SOUND_KNIFE);
+			}
+		}
+		break;
+
+	case 728:
+
+		// Creature fall
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( ACR_FALL_1 ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 729:
+
+		// grab roof....
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( GRAB_ROOF ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 730:
+
+		// end climb roof....
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( LAND_ON_ROOF ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 731:
+
+		// Stop climb roof..
+		PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_TO_GROUND_1 + Random(3) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 732:
+
+		// Play die sound
+		pSoldier->DoMercBattleSound( BATTLE_SOUND_DIE1 );
+		pSoldier->flags.fDeadSoundPlayed = TRUE;
+		break;
+
+	case 750:
+
+		// CODE: Move Vehicle UP
+		if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
+		{
+			//	pSoldier->SetSoldierHeight( (FLOAT)( pSoldier->sHeightAdjustment + 1 ) );
+		}
+		break;
+
+	case 751:
+
+		// CODE: Move vehicle down
+		if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
+		{
+			//		pSoldier->SetSoldierHeight( (FLOAT)( pSoldier->sHeightAdjustment - 1 ) );
+		}
+		break;
+
+	case 752:
+						
+		// sevenfm: only decapitating for AI
+		if(pSoldier->IsSoldierPC())
+		{
+			// Flugente: instead of jsut decapitating, we call a selection window where we can choose what to do with the corpse
+			HandleSoldierUseCorpse(pSoldier, pSoldier->sTargetGridNo, pSoldier->bTargetLevel);	// Flugente: handle corpses
+		}
+		else
+		{
+			// Code: decapitate
+			DecapitateCorpse( pSoldier, pSoldier->sTargetGridNo, pSoldier->bTargetLevel );
+		}
+		break;
+
+	case 753:
+
+		// code: freeup attcker
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Reducing attacker busy count..., CODE FROM ANIMATION %s ( %d )", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
+		DebugAttackBusy( String("@@@@@@@ Reducing attacker busy count..., CODE FROM ANIMATION %s ( %d )\n", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
+		// ReduceAttackBusyCount( pSoldier->ubID, FALSE );
+
+		// ATE: Here, reduce again if creaturequeen tentical attack...
+		// Uh, why not add a second 753 code to the queen swipe instead of adding code to make things more complex?
+		if ( pSoldier->usAnimState == QUEEN_SWIPE )
+		{
+			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Reducing attacker busy count for end of queen swipe\n" ) );
+			DebugAttackBusy( "@@@@@@@ Reducing attacker busy count for end of queen swipe" );
+			// ReduceAttackBusyCount( pSoldier->ubID, FALSE );
+		}
+		
+		////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+		// SANDRO - if pending interrupt flag was set for after-attack type of interupt, try to resolve it now
+		if ( gGameOptions.fImprovedInterruptSystem )
+		{
+			ResolvePendingInterrupt( pSoldier, AFTERACTION_INTERRUPT );
+		}
+		////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+		break;
+
+	case 754:
+
+		HandleFallIntoPitFromAnimation( pSoldier->ubID );
+		break;
+
+	case 755 :
+
+		DishoutQueenSwipeDamage( pSoldier );
+		break;
+
+	case 756:
+
+		// Reload robot....
+		{
+			UINT8				ubPerson;
+			SOLDIERTYPE	*pRobot;
+
+			// Get pointer...
+			ubPerson = WhoIsThere2( pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel );
+
+			if ( ubPerson != NOBODY && MercPtrs[ ubPerson ]->flags.uiStatusFlags & SOLDIER_ROBOT )
+			{
+				pRobot = MercPtrs[ ubPerson ];
+
+				ReloadGun( pRobot, &(pRobot->inv[ HANDPOS ] ), pSoldier->pTempObject );
+
+				// OK, check what was returned and place in inventory if it's non-zero
+				if ( pSoldier->pTempObject->exists() == true )
+				{
+					// Add to inv..
+					AutoPlaceObject( pSoldier, pSoldier->pTempObject, TRUE );
+				}
+
+				OBJECTTYPE::DeleteMe( &pSoldier->pTempObject );
+			}
+		}
+		break;
+
+	case 757:
+
+		// INcrement attacker busy count....
+//				gTacticalStatus.ubAttackBusyCount++;
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("!!!!! Incrementing attacker busy count..., CODE FROM ANIMATION %s ( %d ) : Count now %d", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState, gTacticalStatus.ubAttackBusyCount ) );
+		DebugAttackBusy( String("!!!!! CODE FROM ANIMATION %s ( %d )\n", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
+		break;
+
+	case 758:
+
+		// Trigger after slap...
+		TriggerNPCWithGivenApproach( QUEEN, APPROACH_DONE_SLAPPED , TRUE );
+		break;
+
+	case 759:
+
+		// Getting hit by slap
+		{
+			SOLDIERTYPE *pTarget;
+
+			pTarget = FindSoldierByProfileID( ELLIOT, FALSE );
+
+			if ( pTarget )
+			{
+				pTarget->EVENT_InitNewSoldierAnim( SLAP_HIT, 0 , FALSE );
+
+				// Play noise....
+				//PlaySoldierJA2Sample( pTarget->ubID, ( S_SLAP_IMPACT ), RATE_11025, SoundVolume( HIGHVOLUME, pTarget->sGridNo ), 1, SoundDir( pTarget->sGridNo ), TRUE );
+
+				//DoMercBattleSound( pTarget, (INT8)( BATTLE_SOUND_HIT1 + Random( 2 ) ) );
+
+			}
+		}
+		break;
+
+	case 760:
+
+		// Get some blood.....
+		// Corpse Id is from pending action data
+		GetBloodFromCorpse( pSoldier );
+		// Dirty interface....
+		DirtyMercPanelInterface( pSoldier, DIRTYLEVEL2 );
+		break;
+
+	case 761:
+
+		{
+			// Dish out damage!
+			MercPtrs[ pSoldier->aiData.uiPendingActionData4 ]->EVENT_SoldierGotHit( TAKE_DAMAGE_BLADE, (INT16) 25, (INT16) 25, gOppositeDirection[ pSoldier->ubDirection ], 50, pSoldier->ubID, 0, ANIM_PRONE, 0, 0 );
+		}
+		break;
+
+	case 762:
+		{
+			// CODE: Set off Trigger
+			INT8	bPanicTrigger;
+			bPanicTrigger = ClosestPanicTrigger( pSoldier );
+			if(bPanicTrigger != -1)
+			{
+				SetOffPanicBombs(pSoldier->ubID, bPanicTrigger);
+			}
+			// any AI guy has been specially given keys for this, now take them
+			// away
+			pSoldier->flags.bHasKeys = pSoldier->flags.bHasKeys >> 1;
+
+		}
+		break;
+
+	case 763:
+
+		// CODE: Drop item at gridno
+		if ( pSoldier->pTempObject != NULL )
+		{
+			if ( pSoldier->bVisible != -1 )
+			{
+				if (Water(pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel))
+				{
+					UINT16 usItem = pSoldier->pTempObject->usItem;
+					INT32 sGridNo = pSoldier->aiData.sPendingActionData2;
+
+					if (HasItemFlag(usItem, CORPSE))
+						PlayJA2Sample(ENTER_DEEP_WATER_1, RATE_11025, SoundVolume(MIDVOLUME, sGridNo), 1, SoundDir(sGridNo));
+					else if (Item[usItem].ubWeight > 10)
+						PlayJA2Sample(ENTER_WATER_1, RATE_11025, SoundVolume(MIDVOLUME, sGridNo), 1, SoundDir(sGridNo));
+					else
+						PlaySplashSound(sGridNo);
+				}
+				else
+				{
+					PlayJA2Sample(THROW_IMPACT_2, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
+				}
+			}
+
+			AddItemToPool( pSoldier->aiData.sPendingActionData2, pSoldier->pTempObject, 1, pSoldier->pathing.bLevel, 0 , -1 );
+			NotifySoldiersToLookforItems( );
+
+			OBJECTTYPE::DeleteMe( &pSoldier->pTempObject );
+		}
+		break;
+
+	case 764:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, PICKING_LOCK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 765:
+
+		// Flyback hit - do blood!
+		// PLace in existing tile and one back...
+		{
+				INT32 sNewGridNo;
+
+				InternalDropBlood(pSoldier->sGridNo, pSoldier->pathing.bLevel, 0, (UINT8)(MAXBLOODQUANTITY), pSoldier->bVisible);
+
+			// Move forward one gridno....
+				sNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( gOppositeDirection[ pSoldier->ubDirection ] ) );
+
+			InternalDropBlood( sNewGridNo, pSoldier->pathing.bLevel, 0, (UINT8)(MAXBLOODQUANTITY), pSoldier->bVisible );
+
+		}
+		break;
+
+	case 766:
+
+		// Say COOL quote
+		// sevenfm: don't play COOL quote when doing fortification actions
+		if (pSoldier->inv[HANDPOS].exists() && 
+			!(HasItemFlag(pSoldier->inv[HANDPOS].usItem, (EMPTY_SANDBAG | FULL_SANDBAG | CONCERTINA | SHOVEL))))
+			pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
+		break;
+
+	case 767:
+
+		// Slap sound effect
+		PlaySoldierJA2Sample( pSoldier->ubID, SLAP_2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 768:
+
+		// OK, after ending first aid, stand up if not in combat....
+		if ( NumCapableEnemyInSector( ) == 0 )
+		{
+			// Stand up...
+			pSoldier->ChangeSoldierStance( ANIM_STAND );
+			return( FALSE );
+		}
+		break;
+
+	case 769:
+
+		// ATE: LOOK HERE FOR CODE IN INTERNALS FOR
+		// REFUELING A VEHICLE
+		// THE GAS_CAN IS IN THE MERCS MAIN HAND AT THIS TIME
+		{
+			UINT8				ubPerson;
+			SOLDIERTYPE *pVehicle;
+
+			// Get pointer to vehicle...
+			ubPerson = WhoIsThere2( pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel );
+			pVehicle = MercPtrs[ ubPerson ];
+
+			// this is a ubID for soldiertype....
+			AddFuelToVehicle( pSoldier, pVehicle );
+
+			fInterfacePanelDirty = DIRTYLEVEL2;
+		}
+		break;
+
+	case 770:
+
+		// sevenfm: don't play wire cutter sound for fortification actions
+		if(pSoldier->inv[HANDPOS].exists())
+		{
+			INT32 sWorkGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
+
+			// cutting fence with wirecutters
+			if (Item[pSoldier->inv[HANDPOS].usItem].wirecutters)
+			{
+				if (PlayerCanHearNoise(pSoldier))
+					PlayJA2Sample(USE_WIRE_CUTTERS, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN);
+			}
+			// repairing fence using toolbox
+			else if (Item[pSoldier->inv[HANDPOS].usItem].toolkit)
+			{
+				if (PlayerCanHearNoise(pSoldier))
+					PlayJA2Sample(USE_WIRE_CUTTERS, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN);
+			}
+			// filling empty sandbag
+			else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, EMPTY_SANDBAG))
+			{
+				if(!PlayMiscSound("FillSandbag", MIDVOLUME, pSoldier->sGridNo))
+					PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+			}
+			// placing sandbag or concertina
+			// can place sandbag with a shovel if merc has empty sandbag in inventory
+			else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, FULL_SANDBAG|CONCERTINA) ||
+					HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL) && !FortificationExists(sWorkGridNo) && CanBuildSandbagsHere(pSoldier, sWorkGridNo))
+			{
+				if(!PlayMiscSound("BuildFortification", MIDVOLUME, pSoldier->sGridNo))
+					PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+			}
+			// removing fortification using shovel
+			else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL))
+			{
+				if(!PlayMiscSound("RemoveFortification", MIDVOLUME, pSoldier->sGridNo))
+					PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+			}
+			// for future use
+			else
+			{
+				PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+			}
+		}
+		break;
+
+	case 771:
+
+		PlayJA2Sample( BLOODCAT_ATTACK, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN );
+		break;
+
+	case 772:
+
+		//CODE: FOR A REALTIME NON-INTERRUPTABLE SCRIPT - SIGNAL DONE
+		pSoldier->flags.fRTInNonintAnim = FALSE;
+		break;
+
+	case 773:
+
+		// Kneel up...
+		if ( !pSoldier->bStealthMode )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, KNEEL_UP_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 774:
+
+		// Kneel down..
+		if ( !pSoldier->bStealthMode )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, KNEEL_DOWN_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 775:
+
+		// prone up..
+		if ( !pSoldier->bStealthMode )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, PRONE_UP_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 776:
+
+		// prone down..
+		if ( !pSoldier->bStealthMode )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, PRONE_DOWN_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 777:
+
+		// picking something up
+		if ( !pSoldier->bStealthMode )
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, PICKING_SOMETHING_UP, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 778:
+
+		if (!pSoldier->bStealthMode && PlayerCanHearNoise(pSoldier))
+		{
+			PlaySoldierJA2Sample( pSoldier->ubID, ENTER_DEEP_WATER_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 779:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, COW_FALL, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 780:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, COW_HIT_SND, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 781:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, ACR_DIE_PART2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 782:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, CREATURE_DISSOLVE_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 784:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, CREATURE_FALL, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 785:
+
+		if ( Random( 5 ) == 0 )
+		{
+			if (PlayerCanHearNoise(pSoldier))
+				PlaySoldierJA2Sample( pSoldier->ubID, CROW_PECKING_AT_FLESH, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		}
+		break;
+
+	case 786:
+
+		if (PlayerCanHearNoise(pSoldier))
+			PlaySoldierJA2Sample( pSoldier->ubID, CROW_FLYING_AWAY, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 787:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, SLAP_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
+		break;
+
+	case 788:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, MORTAR_START, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 789:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, MORTAR_LOAD, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 790:
+
+		PlaySoldierJA2Sample( pSoldier->ubID, COW_FALL_2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+		break;
+
+	case 791:
+		{
+				INT32 sWorkGridno = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
+				// sevenfm: play fence open sound only when working with fence
+				if (IsCuttableWireFenceAtGridNo(sWorkGridno) ||
+					IsCutWireFenceAtGridNo(sWorkGridno) ||
+					FindConcertina(sWorkGridno))
+				{
+					if (PlayerCanHearNoise(pSoldier))
+						PlaySoldierJA2Sample(pSoldier->ubID, FENCE_OPEN, RATE_11025, SoundVolume(HIGHVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo), TRUE);
+				}
+				else
+				{
+					PlaySoldierJA2Sample(pSoldier->ubID, PICKING_SOMETHING_UP, RATE_11025, SoundVolume(HIGHVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo), TRUE);
+				}
+				break;
+		}
+	case 792:
+
+		
+		break;
+	}
+
+	return( TRUE );
+}
+
+// Gemini: return status for extracted 400-499 animation event handlers that can return TRUE, FALSE, or continue
+enum AniEventResult
+{
+	ANI_EVENT_CONTINUE = 0,
+	ANI_EVENT_RETURN_TRUE,
+	ANI_EVENT_RETURN_FALSE
+};
+
+// Gemini: extracted case 408 from AdjustToNextAnimationFrame
+static void HandleAniCode_ClimbUpRoof_408( SOLDIERTYPE *pSoldier )
+{
+	UINT8 ubDesiredHeight;
+	UINT16 usUIMovementMode;
+
+
+	// CODE: SPECIAL MOVE CLIMB UP ROOF EVENT
+
+	// Moved here because this represents "already on the roof", so breath collapses and interrupts should
+	// keep the soldier on the roof where he belongs
+	// Move merc up specific height
+	pSoldier->SetSoldierHeight( (FLOAT)50 );
+
+	{
+		INT16		sXPos, sYPos;
+
+		//sNewGridNo = NewGridNo( pSoldier->sGridNo, (UINT16)DirectionInc( pSoldier->ubDirection ) );
+		ConvertMapPosToWorldTileCenter( pSoldier->sTempNewGridNo, &sXPos, &sYPos );
+		pSoldier->EVENT_SetSoldierPosition( (FLOAT)sXPos, (FLOAT)sYPos );
+	}
+
+	// re-enable sight
+	gTacticalStatus.uiFlags &= (~DISALLOW_SIGHT);
+
+	// Move two CC directions
+	pSoldier->EVENT_SetSoldierDirection( gTwoCCDirection[ pSoldier->ubDirection ] );
+
+	pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubDirection );
+
+	// Set desired anim height!
+	pSoldier->ubDesiredHeight = ANIM_CROUCH;
+
+	// Madd
+	usUIMovementMode = pSoldier->GetMoveStateBasedOnStance( gAnimControl[ pSoldier->usAnimState ].ubEndHeight );
+	pSoldier->usMovementMode = usUIMovementMode;
+
+	// ATE: Change interface level.....
+	// CJC: only if we are a player merc
+	if (pSoldier->bTeam == OUR_TEAM)
+	{
+
+		if (gTacticalStatus.fAutoBandageMode)
+		{
+			// in autobandage, handle as AI, but add roof marker too
+			FreeUpNPCFromRoofClimb( pSoldier );
+			HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, TRUE, TRUE );
+		}
+		else
+		{
+			// OK, UNSET INTERFACE FIRST
+			UnSetUIBusy( pSoldier->ubID );
+
+			if ( pSoldier->ubID == gusSelectedSoldier )
+			{
+				ChangeInterfaceLevel( 1 );
+			}
+			HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, TRUE, TRUE );
+		}
+	}
+	else
+	{
+		FreeUpNPCFromRoofClimb( pSoldier );
+	}
+
+	// ATE: Handle sight...
+	HandleSight( pSoldier,SIGHT_LOOK | SIGHT_RADIO | SIGHT_INTERRUPT );
+	return;
+
+}
+
+// Gemini: extracted case 430 from AdjustToNextAnimationFrame
+static void HandleAniCode_FireWeapon_430( SOLDIERTYPE *pSoldier )
+{
+	EV_S_FIREWEAPON SFireWeapon;
+	UINT16 usItem;
+
+	{
+		//ScreenMsg(FONT_LTGREEN, MSG_INTERFACE, L"ani frame %d", sNewAniFrame);
+
+		if (pSoldier->inv[HANDPOS].exists() && 
+			(Item[pSoldier->inv[HANDPOS].usItem].crowbar &&	Item[pSoldier->inv[HANDPOS].usItem].usItemClass & (IC_PUNCH) ||
+			Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_GUN && Item[pSoldier->inv[HANDPOS].usItem].twohanded && Item[pSoldier->inv[HANDPOS].usItem].metal))
+		{
+			INT32 sWindowGridNo = pSoldier->sTargetGridNo;
+			if (pSoldier->ubDirection == NORTH || pSoldier->ubDirection == WEST)
+				sWindowGridNo = NewGridNo(pSoldier->sGridNo, (UINT16)DirectionInc((UINT8)pSoldier->ubDirection));
+
+			// is there really an intact window that we jump through?
+			if (IsJumpableWindowPresentAtGridNo(sWindowGridNo, pSoldier->ubDirection, TRUE) && !IsJumpableWindowPresentAtGridNo(sWindowGridNo, pSoldier->ubDirection, FALSE))
+			{
+				STRUCTURE * pStructure = FindStructure(sWindowGridNo, STRUCTURE_WALLNWINDOW);
+				if (pStructure && !(pStructure->fFlags & STRUCTURE_OPEN))
+				{
+					// intact window found. Smash it!
+					WindowHit(sWindowGridNo, pStructure->usStructureID, (pSoldier->ubDirection == SOUTH || pSoldier->ubDirection == EAST), TRUE);
+					// damage weapon
+					if (Chance(50 - 10 * min(5, Item[pSoldier->inv[HANDPOS].usItem].bReliability)))
+					{
+						pSoldier->inv[HANDPOS][0]->data.objectStatus--;
+						if (Random(100) < Item[pSoldier->inv[HANDPOS].usItem].usDamageChance)
+						{
+							pSoldier->inv[HANDPOS][0]->data.sRepairThreshold--;
+						}
+					}
+				}
+			}						
+		}
+
+		DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: case 430");
+		// SHOOT GUN
+		// MAKE AN EVENT, BUT ONLY DO STUFF IF WE OWN THE GUY!
+		SFireWeapon.usSoldierID			= pSoldier->ubID;
+		SFireWeapon.uiUniqueId			= pSoldier->uiUniqueSoldierIdValue;
+		SFireWeapon.sTargetGridNo		= pSoldier->sTargetGridNo;
+		SFireWeapon.bTargetLevel		= pSoldier->bTargetLevel;
+		SFireWeapon.bTargetCubeLevel= pSoldier->bTargetCubeLevel;
+		AddGameEvent( S_FIREWEAPON, 0, &SFireWeapon );
+
+		OBJECTTYPE* pObjHand = pSoldier->GetUsedWeapon( &pSoldier->inv[HANDPOS] );
+
+		//DIGICRAB: Burst UnCap
+		//Loop around in the animation if we still have burst rounds to fire
+		if (pSoldier->bDoBurst && !(pSoldier->IsValidSecondHandBurst())
+			&& ( pSoldier->bDoBurst <= ( (pSoldier->bDoAutofire)?(pSoldier->bDoAutofire):(GetShotsPerBurst( pObjHand ))	) 
+			|| (( pSoldier->bWeaponMode == WM_ATTACHED_GL_BURST && pSoldier->bDoBurst <= Weapon[GetAttachedGrenadeLauncher(&pSoldier->inv[HANDPOS])].ubShotsPerBurst)) ))
+		{
+			if(pSoldier->usAnimState == STANDING_BURST || pSoldier->usAnimState == CROUCHED_BURST || pSoldier->usAnimState == PRONE_BURST || pSoldier->usAnimState == BURST_ALTERNATIVE_STAND && pSoldier->usAniCode == 33) //we are standing, crounching or prone, firing the fast shot
+				pSoldier->usAniCode = 3;
+			else if(pSoldier->usAnimState == FIRE_BURST_LOW_STAND || pSoldier->usAnimState == LOW_BURST_ALTERNATIVE_STAND && pSoldier->usAniCode == 37) //we are firing down to something very close, last shot
+				pSoldier->usAniCode = 14;
+			else if(pSoldier->usAnimState == TANK_BURST)//dnl ch64 280813 fix 6 round burst limitation
+			{
+				if(pSoldier->bDoBurst < pSoldier->bDoAutofire)//!!! this will be fine as long you not decide to equip tank with other weapons add limitted ammo, weapon jam, etc.
+					pSoldier->usAniCode = 4;
+				else
+					pSoldier->usAniCode = 34;
+			}
+			else if(pSoldier->usAnimState == ROBOT_BURST_SHOOT)	//silversurfer: Bugfix JaggZilla #532 6 round burst limitation
+			{
+				if(pSoldier->bDoBurst < pSoldier->bDoAutofire)
+					pSoldier->usAniCode = 4;
+				else
+					pSoldier->usAniCode = 34;
+			}
+		}
+
+		OBJECTTYPE* pObjUsed = pSoldier->GetUsedWeapon( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
+		UINT16 usedGun = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
+		//DIGICRAB: Burst Sound
+		//This code is stolen from Tactical\Weapons.c - UseGun(...)
+		if (pSoldier->bDoBurst && pSoldier->iBurstSoundID == NO_SAMPLE && Weapon[ usedGun ].sSound != 0 && Item[ usedGun ].usItemClass != IC_THROWING_KNIFE )
+		{
+			// Switch on silencer...
+			INT16 noisefactor = GetPercentNoiseVolume( pObjUsed );
+			if( noisefactor < gGameExternalOptions.gubMaxPercentNoiseSilencedSound || Weapon[ usedGun ].ubAttackVolume <= 10 )
+			{
+				INT32 uiSound;
+
+				uiSound = Weapon [	usedGun ].silencedSound;
+				//if ( Weapon[ pSoldier->usAttackingWeapon ].ubCalibre == AMMO9 || Weapon[ pSoldier->usAttackingWeapon ].ubCalibre == AMMO38 || Weapon[ pSoldier->usAttackingWeapon ].ubCalibre == AMMO57 )
+				//{
+				//	uiSound = S_SILENCER_1;
+				//}
+				//else
+				//{
+				//	uiSound = S_SILENCER_2;
+				//}
+
+				//randomize the rate a bit so that the sound is more believable
+				PlayJA2Sample( uiSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+
+			}
+			else
+			{
+				INT8 volume = HIGHVOLUME;
+				if ( noisefactor < 100 ) volume = (volume * noisefactor) / 100;
+				//randomize the rate a bit so that the sound is more believable
+				PlayJA2Sample( Weapon[ usedGun ].sSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( volume, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+			}
+		}
+	}
+	return;
+
+}
+
+// Gemini: extracted case 441 from AdjustToNextAnimationFrame
+static void HandleAniCode_MuzzleFlash_441( SOLDIERTYPE *pSoldier )
+{
+	// CODE: Show muzzle flash
+	if ( pSoldier->bVisible == -1 )
+	{
+		return;
+	}
+
+	{					
+		OBJECTTYPE* pObjAttHand = pSoldier->GetUsedWeapon(&pSoldier->inv[pSoldier->ubAttackingHand]);
+
+		// sevenfm: find laser type					
+		UINT8 ubLaserType = LASER_TYPE_NORMAL;
+		INT16 sLaserBonus = 0;
+		INT16 sFullLaserBonus = 0;
+		if (pSoldier && pObjAttHand && !TileIsOutOfBounds(pSoldier->sTargetGridNo) && !TileIsOutOfBounds(pSoldier->sGridNo))
+		{
+			UINT8 ubLightLevel = LightTrueLevel(pSoldier->sTargetGridNo, pSoldier->bTargetLevel);
+			UINT16 usRange = GetRangeInCellCoordsFromGridNoDiff(pSoldier->sGridNo, pSoldier->sTargetGridNo);
+			BOOLEAN fLaserSight;
+
+			sLaserBonus = LaserBonus(pSoldier, pObjAttHand, usRange, ubLightLevel, (UINT8)pSoldier->aiData.bAimTime, ubLaserType, sFullLaserBonus, fLaserSight);
+		}
+
+		// r9279 muzzle flash fix (by Asdow)
+		if (IsFlashSuppressor(pObjAttHand, pSoldier) || (*pObjAttHand)[0]->data.gun.bGunAmmoStatus < 0)
+			//(ubLaserType != LASER_TYPE_WHITE || pSoldier->bDoBurst > 1) || (*pObjAttHand)[0]->data.gun.bGunAmmoStatus < 0)
+			pSoldier->flags.fMuzzleFlash = FALSE;
+		else
+			pSoldier->flags.fMuzzleFlash = TRUE;
+
+		// using laser also activates muzzle flash code
+		if (pSoldier->flags.fMuzzleFlash == FALSE && sFullLaserBonus > 0 && (*pObjAttHand)[0]->data.gun.bGunAmmoStatus >= 0)
+		{
+			pSoldier->flags.fMuzzleFlash = 10 + ubLaserType;
+		}
+
+		DebugMsg(TOPIC_JA2, DBG_LEVEL_3, String("UseGun: Muzzle flash = %d", pSoldier->flags.fMuzzleFlash));
+
+		//if(pSoldier->flags.fMuzzleFlash)
+			//ScreenMsg(FONT_LTBLUE, MSG_INTERFACE, L"start MuzzleFlash %d for %s laser type %d", pSoldier->flags.fMuzzleFlash, pSoldier->GetName(), ubLaserType);
+
+		// stop if not regular flash from shot or white laser
+		/*if (pSoldier->flags.fMuzzleFlash != TRUE)
+		{
+			return;
+		}*/
+
+		// DO ONLY IF WE'RE AT A GOOD LEVEL
+		if (ubAmbientLightLevel < MIN_AMB_LEVEL_FOR_MERC_LIGHTS)
+		{
+			return;
+		}
+
+		if (pSoldier->flags.fMuzzleFlash)
+		{
+			if (pSoldier->flags.fMuzzleFlash == TRUE)
+			{
+				pSoldier->iMuzFlash = LightSpriteCreate("L-R03.LHT", 0);
+				if (pSoldier->iMuzFlash != -1)
+				{
+					LightSpritePower(pSoldier->iMuzFlash, TRUE);
+					// Get one move forward
+					INT32	usNewGridNo;
+					INT16 sXPos, sYPos;
+
+					usNewGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
+					ConvertGridNoToCenterCellXY(usNewGridNo, &sXPos, &sYPos);
+					LightSpritePosition(pSoldier->iMuzFlash, (INT16)(sXPos / CELL_X_SIZE), (INT16)(sYPos / CELL_Y_SIZE));
+
+					// Start count
+					pSoldier->bMuzFlashCount = 1;
+				}
+			}
+			
+			// create target muzzle flash
+			if (ubLaserType == LASER_TYPE_WHITE &&
+				sFullLaserBonus > 0 &&
+				pSoldier->bDoBurst <= 1 &&
+				pSoldier->bTargetLevel == 0 &&
+				!TileIsOutOfBounds(pSoldier->sTargetGridNo) &&
+				!InLightAtNight(pSoldier->sTargetGridNo, pSoldier->bTargetLevel) && 
+				SoldierToVirtualSoldierLineOfSightTest(pSoldier, pSoldier->sTargetGridNo, pSoldier->bTargetLevel, ANIM_STAND, TRUE, NO_DISTANCE_LIMIT))
+			{
+				pSoldier->iTargetMuzFlash = LightSpriteCreate("L-R03.LHT", 0);
+				if (pSoldier->iTargetMuzFlash != -1)
+				{
+					// possibly blind enemy
+					SOLDIERTYPE *pTargetSoldier = SimpleFindSoldier(pSoldier->sTargetGridNo, pSoldier->bTargetLevel);
+					if (pTargetSoldier &&
+						(pSoldier->bAimShotLocation == AIM_SHOT_HEAD || pTargetSoldier->AnimEndHeight() == ANIM_PRONE) &&
+						pTargetSoldier->IsHumanBodyType() &&
+						pTargetSoldier->bBlindedCounter == 0 &&
+						!pTargetSoldier->WearsSunGoggles() &&
+						!pTargetSoldier->WearsNVG() &&
+						!pTargetSoldier->IsUnconscious() &&
+						pTargetSoldier->stats.bLife >= OKLIFE &&
+						Chance(sFullLaserBonus) &&
+						(AIDirection(pSoldier->sGridNo, pTargetSoldier->sGridNo) == gOppositeDirection[pTargetSoldier->ubDirection] ||
+						AIDirection(pSoldier->sGridNo, pTargetSoldier->sGridNo) == gOneCDirection[gOppositeDirection[pTargetSoldier->ubDirection]] ||
+						AIDirection(pSoldier->sGridNo, pTargetSoldier->sGridNo) == gOneCCDirection[gOppositeDirection[pTargetSoldier->ubDirection]]) &&
+						SoldierToSoldierLineOfSightTest(pSoldier, pTargetSoldier, TRUE, CALC_FROM_ALL_DIRS))
+					{
+						pTargetSoldier->bBlindedCounter += Random(3);
+
+						if (pTargetSoldier->bVisible != -1)
+							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_BLINDED_BY_FLASH], pTargetSoldier->GetName());
+					}
+
+					LightSpritePower(pSoldier->iTargetMuzFlash, TRUE);
+					INT16 sXPos, sYPos;
+					ConvertGridNoToCenterCellXY(pSoldier->sTargetGridNo, &sXPos, &sYPos);
+					LightSpritePosition(pSoldier->iTargetMuzFlash, (INT16)(sXPos / CELL_X_SIZE), (INT16)(sYPos / CELL_Y_SIZE));
+					// Start count
+					pSoldier->bTargetMuzFlashCount = 1;
+				}
+			}
+		}
+	}
+	return;
+
+}
+
+// Gemini: extracted case 447 from AdjustToNextAnimationFrame
+static BOOLEAN HandleAniCode_TryFall_447( SOLDIERTYPE *pSoldier )
+{
+	INT32 sNewGridNo;
+
+
+	// TRY TO FALL!!!
+	if ( pSoldier->flags.fTryingToFall )
+	{
+		INT16 sLastAniFrame;
+
+		// TRY FORWARDS...
+		// FIRST GRIDNO
+			sNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( pSoldier->ubDirection ) );
+
+		if ( OKFallDirection( pSoldier, sNewGridNo, pSoldier->pathing.bLevel, pSoldier->ubDirection, FALLFORWARD_HITDEATH_STOP ) )
+		{
+			// SECOND GRIDNO
+			// sNewGridNo = NewGridNo( sNewGridNo, (UINT16)( DirectionInc( pSoldier->ubDirection ) ) );
+
+			// if ( OKFallDirection( pSoldier, sNewGridNo, pSoldier->pathing.bLevel, pSoldier->ubDirection, FALLFORWARD_HITDEATH_STOP ) )
+			{
+				// ALL'S OK HERE...
+				pSoldier->flags.fTryingToFall = FALSE;
+				return( FALSE );
+			}
+		}
+
+
+		// IF HERE, INCREMENT DIRECTION
+		// ATE: Added Feb1 - can be either direction....
+		if ( pSoldier->flags.fFallClockwise )
+		{
+			pSoldier->EVENT_SetSoldierDirection(	gOneCDirection[ pSoldier->ubDirection ] );
+		}
+		else
+		{
+			pSoldier->EVENT_SetSoldierDirection(	gOneCCDirection[ pSoldier->ubDirection ] );
+		}
+		pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubDirection );
+		sLastAniFrame = gusAnimInst[ pSoldier->usAnimState ][ ( pSoldier->usAniCode - 2 ) ];
+		pSoldier->ConvertAniCodeToAniFrame( (INT16)( sLastAniFrame ) );
+
+		if ( pSoldier->ubDirection == pSoldier->bStartFallDir )
+		{
+			// GO FORWARD HERE...
+			pSoldier->flags.fTryingToFall = FALSE;
+			return( FALSE );;
+		}
+		// IF HERE, RETURN SO WE DONOT INCREMENT DIR
+		return( TRUE );
+	}
+	return( FALSE );
+
+
+}
+
+// Gemini: extracted case 448 from AdjustToNextAnimationFrame
+static BOOLEAN HandleAniCode_HandleBurst_448( SOLDIERTYPE *pSoldier )
+{
+	BOOLEAN fStop;
+	BOOLEAN bWeaponJammed;
+	BOOLEAN fFreeUpAttacker = FALSE;
+
+	{
+		// CODE: HANDLE BURST
+		// FIRST CHECK IF WE'VE REACHED MAX FOR GUN
+		fStop = FALSE;
+
+		OBJECTTYPE* pObjHand = pSoldier->GetUsedWeapon( &pSoldier->inv[HANDPOS] );
+
+		if ( ( pSoldier->bWeaponMode == WM_ATTACHED_GL_BURST && pSoldier->bDoBurst > Weapon[GetAttachedGrenadeLauncher(&pSoldier->inv[HANDPOS])].ubShotsPerBurst) )
+		{
+			DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: Burst case 448, stopping because gl max burst size reached");
+			fStop = TRUE;
+			fFreeUpAttacker = TRUE;
+		}
+		else if (pSoldier->bWeaponMode != WM_ATTACHED_GL_BURST && !(pSoldier->IsValidSecondHandBurst()) && (pSoldier->bDoBurst > ((pSoldier->bDoAutofire)?(pSoldier->bDoAutofire):(GetShotsPerBurst( pObjHand )))))
+		{
+			DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: Burst case 448, stopping because gun max burst size reached");
+			fStop = TRUE;
+			fFreeUpAttacker = TRUE;
+		}
+		else if (pSoldier->bWeaponMode != WM_ATTACHED_GL_BURST && pSoldier->IsValidSecondHandBurst() && (pSoldier->bDoBurst > ((pSoldier->bDoAutofire)?(2*pSoldier->bDoAutofire):(2*GetShotsPerBurst( pObjHand )))))
+		{
+			DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: Burst case 448, stopping because dual max burst size reached");
+			fStop = TRUE;
+			fFreeUpAttacker = TRUE;
+		}
+
+		// CHECK IF WE HAVE AMMO LEFT, IF NOT, END ANIMATION!
+		if ( !EnoughAmmo( pSoldier, FALSE, pSoldier->ubAttackingHand ) )
+		{
+			DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: Burst case 448, stopping because not enough ammo");
+			fStop = TRUE;
+			fFreeUpAttacker = TRUE;
+			if ( pSoldier->bTeam == OUR_TEAM	)
+			{
+				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[ BURST_FIRE_DEPLETED_CLIP_STR ] );
+			}
+		}
+		// Why only check for a jam on the first bullet?
+		else if (pSoldier->bDoBurst == 1)
+		{
+			// CHECK FOR GUN JAM
+			bWeaponJammed = CheckForGunJam( pSoldier );
+			if ( bWeaponJammed == TRUE )
+			{
+				DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: Burst case 448, stopping because weapon jammed");
+				fStop = TRUE;
+				fFreeUpAttacker = TRUE;
+				// stop shooting!
+				// Yeah, but what does this have to do with that?
+				//							pSoldier->bBulletsLeft = 0;
+
+				// OK, Stop burst sound...
+				if ( pSoldier->iBurstSoundID != NO_SAMPLE )
+				{
+					SoundStop( pSoldier->iBurstSoundID );
+				}
+
+				if (PlayerCanHearNoise(pSoldier))
+				{
+					PlayJA2Sample( S_DRYFIRE1, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+					//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Gun jammed!" );
+				}
+
+				DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Freeing up attacker - aborting start of attack due to burst gun jam") );
+				FreeUpAttacker( );
+			}
+			else if ( bWeaponJammed == 255 )
+			{
+				// Play intermediate animation...
+				if ( HandleUnjamAnimation( pSoldier ) )
+				{
+					return( TRUE );
+				}
+			}
+		}
+
+		if ( fStop )
+		{
+			if(pSoldier->bDoAutofire) //reset the autofire cursor after firing
+			{
+				pSoldier->flags.autofireLastStep = FALSE;
+				pSoldier->bDoAutofire = 1;
+			}
+
+			pSoldier->flags.fDoSpread = FALSE;
+			pSoldier->bDoBurst = 1;
+			// pSoldier->flags.fBurstCompleted = TRUE;
+			if ( fFreeUpAttacker )
+			{
+				// DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Freeing up attacker - aborting start of attack") );
+				// FreeUpAttacker( pSoldier->ubID );
+			}
+
+			// ATE; Reduce it due to animation being stopped...
+			// 0verhaul: No longer necessary or desired
+			// DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Freeing up attacker - Burst animation ended") );
+			// ReduceAttackBusyCount( pSoldier->ubID, FALSE );
+
+
+			if ( CheckForImproperFireGunEnd( pSoldier ) )
+			{
+				return( TRUE );
+			}
+
+			// END: GOTO AIM STANCE BASED ON HEIGHT
+			// If we are a robot - we need to do stuff different here
+			// 0verhaul:	Ya know, if the robot simply used the same animation for standing and rifle standing,
+			// we probably wouldn't need this special case code.
+			if ( AM_A_ROBOT( pSoldier ) )
+			{
+				pSoldier->ChangeSoldierState( STANDING, 0 , FALSE );
+			}
+			else
+			{
+				switch ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
+				{
+				case ANIM_STAND:
+					if ( pSoldier->usAnimState == BURST_DUAL_STAND )
+						pSoldier->ChangeSoldierState( AIM_DUAL_STAND, 0 , FALSE );
+					else if ( pSoldier->usAnimState == BURST_ALTERNATIVE_STAND || pSoldier->usAnimState == LOW_BURST_ALTERNATIVE_STAND )
+						pSoldier->ChangeSoldierState( AIM_ALTERNATIVE_STAND, 0 , FALSE );
+					else 
+						pSoldier->ChangeSoldierState( AIM_RIFLE_STAND, 0 , FALSE );
+					break;
+
+				case ANIM_PRONE:
+					if ( pSoldier->usAnimState == BURST_DUAL_PRONE )
+						pSoldier->ChangeSoldierState( AIM_DUAL_PRONE, 0 , FALSE );
+					else
+						pSoldier->ChangeSoldierState( AIM_RIFLE_PRONE, 0 , FALSE );
+					break;
+
+				case ANIM_CROUCH:
+					if ( pSoldier->usAnimState == BURST_DUAL_CROUCH )
+						pSoldier->ChangeSoldierState( AIM_DUAL_CROUCH, 0 , FALSE );
+					else
+						pSoldier->ChangeSoldierState( AIM_RIFLE_CROUCH, 0 , FALSE );
+					break;
+
+				}
+			}
+			return( TRUE );
+		}
+
+		// MOVETO CURRENT SPREAD LOCATION
+		if ( pSoldier->flags.fDoSpread )
+		{
+			if ( pSoldier->sSpreadLocations[ pSoldier->flags.fDoSpread - 1 ] != 0 )
+			{
+				pSoldier->EVENT_SetSoldierDirection( (INT8)GetDirection( pSoldier->sGridNo, pSoldier->sSpreadLocations[ pSoldier->flags.fDoSpread - 1 ] ) );
+				pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubDirection );
+			}
+		}
+	}
+	return( FALSE );
+
+}
+
+// Gemini: extracted case 461 from AdjustToNextAnimationFrame
+static void HandleAniCode_ThrowItem_461( SOLDIERTYPE *pSoldier )
+{
+	UINT16 usItem;
+
+
+	//CODE: THROW ITEM
+	// Launch ITem!
+	if ( pSoldier->pTempObject != NULL && pSoldier->pThrowParams != NULL )
+	{					
+		// ATE: If we are armed...
+		if ( pSoldier->pThrowParams->ubActionCode == THROW_ARM_ITEM )
+		{
+			//AXP 25.03.2007: MinAPsToThrow now actually returns the real cost, not 0
+			// ATE: Deduct points!
+			INT16 sAP = MinAPsToThrow(pSoldier, pSoldier->sTargetGridNo, FALSE);
+			// increase AP in case of double throw
+			if (pSoldier->pTempObject2 != NULL && pSoldier->pThrowParams2 != NULL)
+			{
+				sAP += sAP / 5;
+			}
+			DeductPoints(pSoldier, sAP, 0, AFTERACTION_INTERRUPT);
+		}
+		else
+		{
+			// ATE: Deduct points!
+			DeductPoints( pSoldier, APBPConstants[AP_TOSS_ITEM], 0, AFTERACTION_INTERRUPT );
+		}
+
+		// sevenfm: enable muzzle flash
+		UINT16 usItem = pSoldier->pTempObject->usItem;
+		UINT16 usBuddyItem = Item[usItem].usBuddyItem;
+		if (pSoldier->pThrowParams->ubActionCode == THROW_ARM_ITEM &&
+			(Item[usItem].flare ||
+			Item[usItem].needszippo ||
+			Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_FLARE ||
+			//Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_BURNABLEGAS ||
+			usBuddyItem && (Item[usBuddyItem].usItemClass & IC_EXPLOSV) && (Item[usBuddyItem].flare || Explosive[Item[usBuddyItem].ubClassIndex].ubType == EXPLOSV_FLARE)))
+		{
+			if ((pSoldier->iMuzFlash = LightSpriteCreate("L-R03.LHT", 0)) != -1)
+			{
+				LightSpritePower(pSoldier->iMuzFlash, TRUE);
+
+				INT32	usNewGridNo;
+				INT16 sXPos, sYPos;
+
+				usNewGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
+				ConvertGridNoToCenterCellXY(usNewGridNo, &sXPos, &sYPos);
+				LightSpritePosition(pSoldier->iMuzFlash, (INT16)(sXPos / CELL_X_SIZE), (INT16)(sYPos / CELL_Y_SIZE));
+
+				// Start count
+				pSoldier->bMuzFlashCount = 1;
+			}
+		}
+
+		INT32 iRealObjectID = CreatePhysicalObject( pSoldier->pTempObject, pSoldier->pThrowParams->dLifeSpan,	pSoldier->pThrowParams->dX, pSoldier->pThrowParams->dY, pSoldier->pThrowParams->dZ, pSoldier->pThrowParams->dForceX, pSoldier->pThrowParams->dForceY, pSoldier->pThrowParams->dForceZ, pSoldier->ubID, pSoldier->pThrowParams->ubActionCode, pSoldier->pThrowParams->uiActionData, FALSE );
+
+		// Remove object
+		//RemoveObjFrom( &(pSoldier->inv[ HANDPOS ] ), 0 );
+
+		// Update UI
+		DirtyMercPanelInterface( pSoldier, DIRTYLEVEL2 );
+
+		OBJECTTYPE::DeleteMe( &pSoldier->pTempObject );
+
+		MemFree( pSoldier->pThrowParams );
+		pSoldier->pThrowParams = NULL;
+	}
+
+	// sevenfm: launch second item!
+	if (pSoldier->pTempObject2 != NULL && pSoldier->pThrowParams2 != NULL)
+	{
+		// sevenfm: enable muzzle flash
+		UINT16 usItem = pSoldier->pTempObject2->usItem;
+		UINT16 usBuddyItem = Item[usItem].usBuddyItem;
+		if (pSoldier->bMuzFlashCount == 0 &&	// don't create second light
+			pSoldier->pThrowParams2->ubActionCode == THROW_ARM_ITEM &&
+			(Item[usItem].flare ||
+			Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_FLARE ||
+			Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_BURNABLEGAS ||
+			usBuddyItem && (Item[usBuddyItem].usItemClass & IC_EXPLOSV) && (Item[usBuddyItem].flare || Explosive[Item[usBuddyItem].ubClassIndex].ubType == EXPLOSV_FLARE)))
+		{
+			if ((pSoldier->iMuzFlash = LightSpriteCreate("L-R03.LHT", 0)) != -1)
+			{
+				LightSpritePower(pSoldier->iMuzFlash, TRUE);
+
+				INT32	usNewGridNo;
+				INT16 sXPos, sYPos;
+
+				usNewGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
+				ConvertGridNoToCenterCellXY(usNewGridNo, &sXPos, &sYPos);
+				LightSpritePosition(pSoldier->iMuzFlash, (INT16)(sXPos / CELL_X_SIZE), (INT16)(sYPos / CELL_Y_SIZE));
+
+				// Start count
+				pSoldier->bMuzFlashCount = 1;
+			}
+		}
+
+		INT32 iRealObjectID = CreatePhysicalObject(pSoldier->pTempObject2, pSoldier->pThrowParams2->dLifeSpan, pSoldier->pThrowParams2->dX, pSoldier->pThrowParams2->dY, pSoldier->pThrowParams2->dZ, pSoldier->pThrowParams2->dForceX, pSoldier->pThrowParams2->dForceY, pSoldier->pThrowParams2->dForceZ, pSoldier->ubID, pSoldier->pThrowParams2->ubActionCode, pSoldier->pThrowParams2->uiActionData, FALSE);
+
+		// Remove object
+		//RemoveObjFrom( &(pSoldier->inv[ HANDPOS ] ), 0 );
+
+		// Update UI
+		DirtyMercPanelInterface(pSoldier, DIRTYLEVEL2);
+
+		OBJECTTYPE::DeleteMe(&pSoldier->pTempObject2);
+
+		MemFree(pSoldier->pThrowParams2);
+		pSoldier->pThrowParams2 = NULL;
+	}
+	return;
+
+}
+
+// Gemini: extracted case 466 from AdjustToNextAnimationFrame
+static AniEventResult HandleAniCode_AdjustDestHeight_466( SOLDIERTYPE *pSoldier )
+{
+
+	// CODE: ADJUST TO OUR DEST HEIGHT
+	if ( pSoldier->sHeightAdjustment != pSoldier->sDesiredHeight )
+	{
+		INT16 sDiff = pSoldier->sHeightAdjustment - pSoldier->sDesiredHeight;
+
+		if ( abs( sDiff ) > 4 )
+		{
+			if ( sDiff > 0 )
+			{
+				// Adjust!
+				pSoldier->SetSoldierHeight( (FLOAT)(pSoldier->aiData.dHeightAdjustment - 2 ) );
+			}
+			else
+			{
+				// Adjust!
+				pSoldier->SetSoldierHeight( (FLOAT)(pSoldier->aiData.dHeightAdjustment + 2 ) );
+			}
+		}
+		else
+		{
+			// Adjust!
+			pSoldier->SetSoldierHeight( (FLOAT)(pSoldier->sDesiredHeight) );
+		}
+	}
+	else
+	{
+		// Goto eating animation
+		if ( pSoldier->sDesiredHeight == 0 )
+		{
+			pSoldier->ChangeSoldierState( CROW_EAT, 0 , FALSE );
+		}
+		else
+		{
+			// We should leave now!
+			TacticalRemoveSoldier( pSoldier->ubID );
+			return( ANI_EVENT_RETURN_FALSE );
+		}
+		return( ANI_EVENT_RETURN_TRUE );
+	}
+	return( ANI_EVENT_CONTINUE );
+
+}
+
+// Gemini: extracted case 468 from AdjustToNextAnimationFrame
+static BOOLEAN HandleAniCode_EndPunch_468( SOLDIERTYPE *pSoldier )
+{
+
+	// CODE: End PUNCH
+	{
+		BOOLEAN fNPCPunch = FALSE;
+
+		// ATE: Put some code in for NPC punches...
+		if ( pSoldier->flags.uiStatusFlags & SOLDIER_NPC_DOING_PUNCH )
+		{
+			fNPCPunch = TRUE;
+
+			// Turn off
+			pSoldier->flags.uiStatusFlags &= (~SOLDIER_NPC_DOING_PUNCH );
+
+			// Trigger approach...
+			TriggerNPCWithGivenApproach( pSoldier->ubProfile, (UINT8)pSoldier->aiData.uiPendingActionData4, FALSE );
+		}
+
+
+		// Are we a martial artist?
+		{
+			BOOLEAN fMartialArtist = FALSE;
+
+			if ( pSoldier->ubProfile != NO_PROFILE && pSoldier->ubBodyType == REGMALE ) // SANDRO - added check for body type
+			{
+				// SANDRO - old/new traits
+				if ( NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 ) )
+				{
+					fMartialArtist = TRUE;
+				}
+			}
+
+			if ( gAnimControl[ pSoldier->usAnimState ].ubHeight == ANIM_CROUCH )
+			{
+				if ( fNPCPunch )
+				{
+					pSoldier->ChangeSoldierStance( ANIM_STAND );
+					return( TRUE );
+				}
+				else
+				{
+					pSoldier->ChangeSoldierState( CROUCHING, 0, FALSE );
+					return( TRUE );
+				}
+			}
+			else
+			{
+#ifdef JA2UB
+		//Ja25 No meanwhiles		
+		          	if ( fMartialArtist )
+#else
+				if ( fMartialArtist && !AreInMeanwhile( ) )
+
+#endif
+				{
+					pSoldier->ChangeSoldierState( NINJA_BREATH, 0, FALSE );
+					return( TRUE );
+				}
+				else
+				{
+					pSoldier->ChangeSoldierState( PUNCH_BREATH, 0, FALSE );
+					return( TRUE );
+				}
+			}
+		}
+	}
+	return( FALSE );
+
+}
+
+// Gemini: extracted case 472 from AdjustToNextAnimationFrame
+static BOOLEAN HandleAniCode_GoBackToAimAfterHit_472( SOLDIERTYPE *pSoldier )
+{
+	UINT16 usItem;
+
+
+	{
+		INT8 bGoBackToAimAfterHit;
+
+		// Save old flag, then reset. If we do nothing special here, at least go back
+		// to aim if we were.
+		bGoBackToAimAfterHit = pSoldier->flags.bGoBackToAimAfterHit;
+		pSoldier->flags.bGoBackToAimAfterHit = NO_SPEC_STANCE_AFTER_HIT;
+
+		// CODE: HANDLE ANY RANDOM HIT VARIATIONS WE WISH TO DO.....
+		if ( pSoldier->stats.bLife >= OKLIFE && bGoBackToAimAfterHit)
+		{
+			if ( bGoBackToAimAfterHit == GO_TO_AIM_AFTER_HIT )
+			{				
+				pSoldier->InternalSoldierReadyWeapon(pSoldier->ubDirection, FALSE, FALSE );
+			}
+			else if ( bGoBackToAimAfterHit == GO_TO_ALTERNATIVE_AIM_AFTER_HIT && (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND) )
+			{						
+				pSoldier->InternalSoldierReadyWeapon(pSoldier->ubDirection, FALSE, TRUE );
+			}
+			else if ( bGoBackToAimAfterHit == GO_TO_HTH_BREATH_AFTER_HIT && (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND))
+			{						
+				if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_NONE | IC_PUNCH) )
+				{
+					if ((NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && pSoldier->ubBodyType == REGMALE )
+					{
+						pSoldier->EVENT_InitNewSoldierAnim( NINJA_BREATH, 0 , FALSE );
+					}
+					else
+					{
+						pSoldier->EVENT_InitNewSoldierAnim( PUNCH_BREATH, 0 , FALSE );
+					}
+				}
+				else if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_BLADE) )
+				{
+					pSoldier->EVENT_InitNewSoldierAnim( KNIFE_BREATH, 0 , FALSE );
+				}
+			}
+			else if ( bGoBackToAimAfterHit == GO_TO_COWERING_AFTER_HIT )
+			{			
+				if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH)
+				{
+					pSoldier->EVENT_InitNewSoldierAnim( START_COWER_CROUCHED, 0 , FALSE );
+				}
+				else if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_PRONE) 
+				{
+					pSoldier->EVENT_InitNewSoldierAnim( START_COWER_PRONE, 0 , FALSE );
+				}
+			}
+			return( TRUE );
+		}
+	}
+	return( FALSE );
+
+}
+
+// Gemini: extracted case 478 from AdjustToNextAnimationFrame
+static void HandleAniCode_TurnFromHit_478( SOLDIERTYPE *pSoldier )
+{
+
+	// CODE: Decide to turn from hit.......
+	{
+		INT8		bNewDirection;
+		UINT32	uiChance;
+
+		// ONLY DO THIS IF CERTAIN CONDITIONS ARISE!
+		// For one, only do for mercs!
+		if ( pSoldier->ubBodyType <= REGFEMALE )
+		{
+			// Secondly, don't if we are going to collapse
+			if ( pSoldier->stats.bLife >= OKLIFE && pSoldier->bBreath > 0 && pSoldier->pathing.bLevel == 0 )
+			{
+				// Save old direction
+				pSoldier->aiData.uiPendingActionData1 = pSoldier->ubDirection;
+
+				// If we got a head shot...more chance of turning...
+				if ( pSoldier->ubHitLocation != AIM_SHOT_HEAD )
+				{
+					uiChance = Random( 100 );
+
+					// 30 % chance to change direction one way
+					if ( uiChance	< 30 )
+					{
+						bNewDirection = gOneCDirection[ pSoldier->ubDirection ];
+					}
+					// 30 % chance to change direction the other way
+					else if ( uiChance >= 30 && uiChance < 60 )
+					{
+						bNewDirection = gOneCCDirection[ pSoldier->ubDirection ];
+					}
+					// 30 % normal....
+					else
+					{
+						bNewDirection = pSoldier->ubDirection;
+					}
+
+					pSoldier->EVENT_SetSoldierDirection( bNewDirection );
+					pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubDirection );
+
+				}
+				else
+				{
+					// OK, 50% chance here to turn...
+					uiChance = Random( 100 );
+
+					if ( uiChance < 50 )
+					{
+						// OK, pick a larger direction to goto....
+						pSoldier->flags.uiStatusFlags |= SOLDIER_TURNINGFROMHIT;
+						// This becomes an attack busy situation
+						// 0verhaul:  There is an attack busy problem with this.  The soldier could be in mid-turn
+						// when another bullet is fired (auto-fire or dual-wield, for instance), and the soldier is
+						// knocked down in the middle of the turn.  In such a case, the attack busy does not get
+						// cancelled.  So if we indeed need to keep the attack busy (which may not be the case),
+						// we will need to find a more reliable method.  For now, I'm going to cancel out the
+						// ABC adjustment here and we'll see if there needs to be something in its place.
+						//gTacticalStatus.ubAttackBusyCount++;
+						DebugAttackBusy( String( "Soldier turning from a hit.  Not Increasing attack busy.  Now %d\n", gTacticalStatus.ubAttackBusyCount ) );
+
+						// Pick evenly between both
+						if ( Random( 50 ) < 25 )
+						{
+							bNewDirection = gOneCDirection[ pSoldier->ubDirection ];
+							bNewDirection = gOneCDirection[ bNewDirection ];
+							bNewDirection = gOneCDirection[ bNewDirection ];
+						}
+						else
+						{
+							bNewDirection = gOneCCDirection[ pSoldier->ubDirection ];
+							bNewDirection = gOneCCDirection[ bNewDirection ];
+							bNewDirection = gOneCCDirection[ bNewDirection ];
+						}
+
+						pSoldier->EVENT_SetSoldierDesiredDirection( bNewDirection );
+					}
+				}
+			}
+		}
+		return;
+	}
+
+}
+
+// Gemini: extracted case 481 from AdjustToNextAnimationFrame
+static void HandleAniCode_CutFence_481( SOLDIERTYPE *pSoldier )
+{
+	UINT16 usItem;
+
+	//INT32 sGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
+	//pSoldier->sTargetGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection))
+	if (pSoldier->sTargetGridNo == pSoldier->sGridNo)
+		pSoldier->sTargetGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
+
+	// CODE: CUT FENCE...
+	if (IsCuttableWireFenceAtGridNo(pSoldier->sTargetGridNo))
+	{
+		CutWireFence(pSoldier->sTargetGridNo);
+	}
+	else if (FindConcertina(pSoldier->sTargetGridNo))
+	{
+		RemoveFortification(pSoldier->sTargetGridNo);
+	}
+	else if (IsCutWireFenceAtGridNo(pSoldier->sTargetGridNo))
+	{
+		if(RepairWireFence(pSoldier->sTargetGridNo))
+		{
+			UseKitPoints(&(pSoldier->inv[HANDPOS]), 5 + Random(11), pSoldier);
+		}
+	}
+	else
+	{
+		pSoldier->usSoldierFlagMask &= ~SOLDIER_DOING_FORTIFICATION;
+
+		OBJECTTYPE* pObj = &(pSoldier->inv[HANDPOS]);					
+		
+		BOOLEAN fSuccess = FALSE;
+
+		if (pObj && pObj->exists() && HasItemFlag(pSoldier->inv[HANDPOS].usItem, (EMPTY_SANDBAG | FULL_SANDBAG | SHOVEL | CONCERTINA)))
+		{
+			if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, (FULL_SANDBAG | CONCERTINA)))
+			{
+				// Build the thing
+				//pSoldier->StartMultiTurnAction(MTA_FORTIFY);
+				fSuccess = pSoldier->ExecuteFortificationAction(MTA_FORTIFY);
+			}
+			else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, (EMPTY_SANDBAG)))
+			{
+				INT8 bOverTerrainType = GetTerrainType(pSoldier->sTargetGridNo);
+				if (bOverTerrainType == FLAT_GROUND || bOverTerrainType == DIRT_ROAD || bOverTerrainType == LOW_GRASS)
+				{
+					// check if we have a shovel in our second hand
+					OBJECTTYPE* pShovelObj = &(pSoldier->inv[SECONDHANDPOS]);
+
+					if (pShovelObj && pShovelObj->exists() && HasItemFlag(pSoldier->inv[SECONDHANDPOS].usItem, (SHOVEL)))
+					{
+						//pSoldier->StartMultiTurnAction(MTA_FILL_SANDBAG);
+						fSuccess = pSoldier->ExecuteFortificationAction(MTA_FILL_SANDBAG);
+					}
+				}
+			}
+			else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, (SHOVEL)))
+			{
+				//pSoldier->StartMultiTurnAction(MTA_REMOVE_FORTIFY);
+				if (FortificationExists(pSoldier->sTargetGridNo))
+					fSuccess = pSoldier->ExecuteFortificationAction(MTA_REMOVE_FORTIFY);
+				else
+					fSuccess = pSoldier->ExecuteFortificationAction(MTA_FORTIFY);
+			}
+		}
+		DirtyMercPanelInterface(pSoldier, DIRTYLEVEL2);
+	}
+	return;
+
+}
+
+// Gemini: extracted case 491 from AdjustToNextAnimationFrame
+static BOOLEAN HandleAniCode_RandomBreathAnim_491( SOLDIERTYPE *pSoldier )
+{
+	UINT32 cnt;
+	UINT8 ubDiceRoll;
+	UINT8 ubRandomHandIndex;
+	UINT16 usItem;
+	RANDOM_ANI_DEF *pAnimDef;
+
+	// SANDRO - I've been here, messing with stuff...
+
+	// CODE: HANDLE RANDOM BREATH ANIMATION
+	//if ( pSoldier->stats.bLife > INJURED_CHANGE_THREASHOLD )
+	if ( pSoldier->stats.bLife >= OKLIFE )
+	{
+		// Increment time from last update
+		pSoldier->uiTimeOfLastRandomAction++;
+
+		if ( pSoldier->uiTimeOfLastRandomAction > TIME_FOR_RANDOM_ANIM_CHECK || pSoldier->stats.bLife < INJURED_CHANGE_THREASHOLD || GetDrunkLevel( pSoldier ) >= BORDERLINE )
+		{
+			pSoldier->uiTimeOfLastRandomAction = 0;
+
+			// Don't play these generally if this is the guy selected by player, as this one is "awaiting orders"
+			if (pSoldier->ubID != (UINT8)gusSelectedSoldier || Random( 10 ) == 0 ) 
+			{
+				// Don't do any in water!
+				// Also don't play if we are in the middle of something
+				if ( !pSoldier->MercInWater( ) && !pSoldier->flags.fTurningUntilDone )
+				{
+					// OK, make a dice roll
+					ubDiceRoll = (UINT8)Random( 100 );
+
+					// Determine what is in our hand;
+					usItem = pSoldier->inv[ HANDPOS ].usItem;
+
+					// Default to nothing in hand ( nothing in quotes, we do have something but not just visible )
+					ubRandomHandIndex = RANDOM_ANIM_NOTHINGINHAND;
+
+					if ( pSoldier->inv[ HANDPOS ].exists() == true )
+					{
+						if ( Item[ usItem ].usItemClass == IC_GUN )
+						{
+							//										if ( (Item[ usItem ].fFlags & ITEM_TWO_HANDED) )
+							if ( (Item[ usItem ].twohanded ) )
+							{
+								// Set to rifle
+								ubRandomHandIndex = RANDOM_ANIM_RIFLEINHAND;
+							}
+							//else
+							//{
+							//	// Don't EVER do a trivial anim...
+							//	break;
+							//	ubRandomHandIndex = RANDOM_ANIM_NOTHINGORPISTOLINHAND;
+							//}
+						}
+					}
+
+					// Check which animation to play....
+					for ( cnt = 0; cnt < MAX_RANDOM_ANIMS_PER_BODYTYPE; cnt++ )
+					{
+						pAnimDef = &( gRandomAnimDefs[ pSoldier->ubBodyType ][ cnt ] );
+
+						if ( pAnimDef->sAnimID	!= 0 )
+						{
+							BOOLEAN fStarving = FALSE;
+							UINT8 foodsituation;
+							UINT8 watersituation;
+							GetFoodSituation( pSoldier, &foodsituation, &watersituation );
+							if ( foodsituation >= FOOD_VERY_LOW || watersituation >= FOOD_VERY_LOW )
+								fStarving = TRUE;
+
+							// If it's an injured animation and we are not in the threashold....
+							if ( ( pAnimDef->ubFlags & RANDOM_ANIM_INJURED ) && pSoldier->stats.bLife >= INJURED_CHANGE_THREASHOLD && pSoldier->bPoisonSum <= 0 && !fStarving )
+							{
+								continue;
+							}
+
+							// If we need to do an injured one, don't do any others...
+							if ( !( pAnimDef->ubFlags & RANDOM_ANIM_INJURED ) && (pSoldier->stats.bLife < INJURED_CHANGE_THREASHOLD || pSoldier->bPoisonSum > 0 || fStarving) )
+							{
+								continue;
+							}
+
+							// If it's a drunk animation and we are not in the threashold....
+							if ( ( pAnimDef->ubFlags & RANDOM_ANIM_DRUNK ) && GetDrunkLevel( pSoldier ) < BORDERLINE && pSoldier->bPoisonSum <= 0 && !fStarving )
+							{
+								continue;
+							}
+
+							// If we need to do an injured one, don't do any others...
+							if ( !( pAnimDef->ubFlags & RANDOM_ANIM_DRUNK ) && (GetDrunkLevel( pSoldier ) >= BORDERLINE || pSoldier->bPoisonSum > 0 || fStarving) )
+							{
+								continue;
+							}
+
+							// Check if it's our hand
+							/*if ( pAnimDef->ubHandRestriction != RANDOM_ANIM_IRRELEVENTINHAND && pAnimDef->ubHandRestriction != ubRandomHandIndex )
+							{
+								continue;
+							}*/
+
+							// Don't do this if a pistol in hand
+							if ( ubRandomHandIndex == RANDOM_ANIM_RIFLEINHAND && pAnimDef->sAnimID == BIGGUY_STONE )
+							{
+								continue;
+							}
+
+							// Check if it's casual and we're in combat and it's not our guy
+							if ( ( pAnimDef->ubFlags & RANDOM_ANIM_CASUAL ) )
+							{
+								// If he's a bad guy, do not do it!
+								if ( pSoldier->bTeam != OUR_TEAM	|| ( gTacticalStatus.uiFlags & INCOMBAT ) )
+								{
+									continue;
+								}
+							}
+							
+							// If it is lookaround animation, don't play it if we see at least one enemy
+							if ( pAnimDef->ubFlags & RANDOM_ANIM_LOOKAROUND )
+							{
+								// enemy on sight, don't pretend we don't see him!
+								if ( pSoldier->aiData.bOppCnt > 0 )
+								{
+									continue;
+								}
+							}
+							
+							// If it is lookaround animation, don't play it if we see at least one enemy
+							if ( pAnimDef->ubFlags & RANDOM_ANIM_SHOWOFF )
+							{
+								// enemy on sight, don't pretend we don't see him!
+								if ( pSoldier->ubProfile != NO_PROFILE )
+								{
+									if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait != CHAR_TRAIT_SHOWOFF && Random( 10 ) < 9 )
+									{
+										continue;
+									}
+								}
+								else 
+								{
+									if ( Random( 10 ) < 7 )
+									{
+										continue;
+									}
+								}
+							}
+
+							// If we are an alternate big guy and have been told to use a normal big merc ani...
+							//if ( ( pAnimDef->ubFlags & RANDOM_ANIM_FIRSTBIGMERC ) && ( pSoldier->uiAnimSubFlags & SUB_ANIM_BIGGUYTHREATENSTANCE ) )
+							if ( ( pAnimDef->ubFlags & RANDOM_ANIM_FIRSTBIGMERC ) && !( DecideAltAnimForBigMerc( pSoldier )) )
+							{
+								continue;
+							}
+
+							// If we are a normal big guy and have been told to use an alternate big merc ani...
+							//if ( ( pAnimDef->ubFlags & RANDOM_ANIM_SECONDBIGMERC ) && !( pSoldier->uiAnimSubFlags & SUB_ANIM_BIGGUYTHREATENSTANCE ) )
+							if ( ( pAnimDef->ubFlags & RANDOM_ANIM_SECONDBIGMERC ) && ( DecideAltAnimForBigMerc( pSoldier )) )
+							{
+								continue;
+							}
+
+							// Check if it's the proper height
+							if ( pAnimDef->ubAnimHeight == gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
+							{
+								// OK, If we rolled a value that lies within the range for this random animation, use this one!
+								if ( ubDiceRoll >= pAnimDef->ubStartRoll && ubDiceRoll <= pAnimDef->ubEndRoll )
+								{
+									// Are we playing a sound
+									if ( pAnimDef->sAnimID == RANDOM_ANIM_SOUND )
+									{
+										if (!IsFastForwardMode() && PlayerCanHearNoise(pSoldier))
+										{
+											if (pSoldier->ubBodyType == COW)
+											{
+												if (Random(10) == 1)
+												{
+													if ((gTacticalStatus.uiFlags & INCOMBAT) && pSoldier->bVisible == -1)
+													{
+														// DO this every 10th time or so...
+														if (Random(100) < 10)
+														{
+															// Play sound
+															PlayJA2SampleFromFile(pAnimDef->zSoundFile, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
+														}
+													}
+													else
+													{
+														// Play sound
+														PlayJA2SampleFromFile(pAnimDef->zSoundFile, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
+													}
+												}
+											}
+											else if (pSoldier->ubBodyType == CROW)
+											{
+												if (Random(4) == 1)
+												{
+													if ((gTacticalStatus.uiFlags & INCOMBAT) && pSoldier->bVisible == -1)
+													{
+														// DO this every 10th time or so...
+														if (Random(100) < 10)
+														{
+															// Play sound
+															PlayJA2SampleFromFile(pAnimDef->zSoundFile, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
+														}
+													}
+													else
+													{
+														// Play sound
+														PlayJA2SampleFromFile(pAnimDef->zSoundFile, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
+													}
+												}
+											}
+											else
+											{
+												// Play sound
+												PlayJA2SampleFromFile(pAnimDef->zSoundFile, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
+											}
+										}
+									}
+									else
+									{
+										if ( pAnimDef->ubHandRestriction != RANDOM_ANIM_IRRELEVENTINHAND && pAnimDef->ubHandRestriction != ubRandomHandIndex )
+										{
+											// only if we are told to play an anim without rifle and we have a rifle (we can lower it for an instance), not vice versa
+											if ( pAnimDef->ubHandRestriction == RANDOM_ANIM_RIFLEINHAND && ubRandomHandIndex != RANDOM_ANIM_RIFLEINHAND )
+											{
+												continue;
+											}
+											// this is not for enemy fools, only for cool mercs
+											if ( pSoldier->bTeam != OUR_TEAM )
+											{
+												continue;
+											}
+											// these funny moves are not likely to be used in combat
+											if ( ( gTacticalStatus.uiFlags & INCOMBAT ) )
+											{
+												if ( pSoldier->aiData.bMorale < 95 ) // .. unless we are really confident about ourselves
+												{ 
+													continue;
+												}
+												else 
+												{ 
+													if ( Random( 2 ) == 1 ) // even if we are, still make them show seldom
+														continue;
+												}
+											}
+											if ( Random( 4 ) == 1 ) // make this rare as we need to lower the weapon -> make the move -> raise the weapon again... rather show off
+											{ 
+												continue;
+											}
+										}
+										// generally make funny moves less common in combat, we need to focus!
+										if ( ( gTacticalStatus.uiFlags & INCOMBAT ) && !( pAnimDef->ubFlags & ( RANDOM_ANIM_INJURED )) && !( pAnimDef->ubFlags & ( RANDOM_ANIM_DRUNK )) && !( pAnimDef->ubFlags & ( RANDOM_ANIM_LOOKAROUND )) )
+										{
+											if ( Random( 3 ) == 1 )
+												continue;
+										}
+										// finally if we got here, send state change
+										pSoldier->ChangeSoldierState( pAnimDef->sAnimID, 0 , FALSE );
+									}
+									return( TRUE );
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return( FALSE );
+
+}
+
+// Gemini: extracted case 492 from AdjustToNextAnimationFrame
+static void HandleAniCode_SignalDodge_492( SOLDIERTYPE *pSoldier )
+{
+	UINT16 usItem;
+
+
+
+	// SIGNAL DODGE!
+	// ATE: Only do if we're not in special case...
+	if ( !( pSoldier->flags.uiStatusFlags & SOLDIER_NPC_DOING_PUNCH ) )
+	{
+		SOLDIERTYPE *pTSoldier;
+		UINT32 uiMercFlags;
+		UINT16 usSoldierIndex;
+
+		if ( FindSoldier( pSoldier->sTargetGridNo, &usSoldierIndex, &uiMercFlags, FIND_SOLDIER_GRIDNO ) )
+		{
+			GetSoldier( &pTSoldier, usSoldierIndex );
+
+			// IF WE ARE AN ANIMAL, CAR, MONSTER, DONT'T DODGE
+			if ( IS_MERC_BODY_TYPE( pTSoldier ) )
+			{
+				// ONLY DODGE IF WE ARE SEEN
+				//if (pTSoldier->aiData.bOppList[pSoldier->ubID] != NOT_HEARD_OR_SEEN || pTSoldier->bTeam == pSoldier->bTeam)
+				if (pTSoldier->aiData.bOppList[pSoldier->ubID] == SEEN_CURRENTLY || pTSoldier->bTeam == pSoldier->bTeam)
+				{
+					if ( gAnimControl[ pTSoldier->usAnimState ].ubHeight == ANIM_STAND )
+					{
+						// OK, stop merc....
+						pTSoldier->EVENT_StopMerc( pTSoldier->sGridNo, pTSoldier->ubDirection );
+
+						if ( pTSoldier->bTeam != OUR_TEAM )
+						{
+							DebugAI(AI_MSG_INFO, pTSoldier, String("CancelAIAction: dodge"));
+							CancelAIAction( pTSoldier, TRUE );
+						}
+
+						// SANDRO - Set go back to aim after hit flag
+						if (( Item[ pTSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_BLADE | IC_PUNCH | IC_NONE) ) && 
+							pTSoldier->stats.bLife > 30 && 
+							pTSoldier->bBreath > 25 && 
+							(gAnimControl[ pTSoldier->usAnimState ].ubEndHeight == ANIM_STAND) )
+						{
+							pTSoldier->flags.bGoBackToAimAfterHit = GO_TO_HTH_BREATH_AFTER_HIT;
+						}
+						// If we were aiming
+						// actually no... favor htH a bit more, by making the opponent drop his readied stance when attacked in close combat, regardless he will dodge it or not
+						//else if ( gAnimControl[ pTSoldier->usAnimState ].uiFlags & ANIM_FIREREADY )
+						//{
+						//	if ( gAnimControl[ pTSoldier->usAnimState ].uiFlags & ANIM_ALT_WEAPON_HOLDING ) // alternative weapon holding stance
+						//		pTSoldier->flags.bGoBackToAimAfterHit = GO_TO_ALTERNATIVE_AIM_AFTER_HIT;
+						//	else // standard
+						//		pTSoldier->flags.bGoBackToAimAfterHit = GO_TO_AIM_AFTER_HIT;
+						//}
+						// if we were cowering (this is different from the bellow, we don't use that status flag for this animation)
+						else if ( pTSoldier->usAnimState == COWERING )
+						{
+							pTSoldier->flags.bGoBackToAimAfterHit = GO_TO_COWERING_AFTER_HIT;
+						}
+						else 
+						{
+							pTSoldier->flags.bGoBackToAimAfterHit = NO_SPEC_STANCE_AFTER_HIT;
+						}
+
+						// Turn towards the person!
+						pTSoldier->EVENT_SetSoldierDesiredDirection( GetDirectionToSpot( pSoldier->sGridNo, pTSoldier ) );						
+
+						// PLAY SOLDIER'S DODGE ANIMATION
+						pTSoldier->ChangeSoldierState( DODGE_ONE, 0 , FALSE );
+
+						// SANDRO - after dodging melee attack go to apropriate stance
+						//if ( (gAnimControl[ pTSoldier->usAnimState ].ubHeight == ANIM_STAND) && pTSoldier->stats.bLife > 30 && pTSoldier->bBreath > 25 && (Item[pTSoldier->inv[HANDPOS].usItem].usItemClass == IC_PUNCH || Item[pTSoldier->inv[HANDPOS].usItem].usItemClass == IC_NONE))
+						//{
+						//	if ((((NUM_SKILL_TRAITS( pTSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) ) ||
+						//		(HAS_SKILL_TRAIT( pTSoldier, MARTIALARTS_OT ) && !gGameOptions.fNewTraitSystem ) ) &&
+						//		 pTSoldier->ubBodyType == REGMALE )
+						//	{
+						//		//pTSoldier->usPendingAnimation = NINJA_GOTOBREATH;
+						//		pTSoldier->usPendingAnimation = NINJA_BREATH ;
+						//	}
+						//	else
+						//	{
+						//		pTSoldier->usPendingAnimation = PUNCH_BREATH ;
+						//	}
+						//}
+						//else if ( (gAnimControl[ pTSoldier->usAnimState ].ubHeight == ANIM_STAND) && pTSoldier->stats.bLife > 30 && pTSoldier->bBreath > 25 && (Item[pTSoldier->inv[HANDPOS].usItem].usItemClass == IC_BLADE))
+						//{
+						//	//pTSoldier->usPendingAnimation = KNIFE_GOTOBREATH;
+						//	pTSoldier->usPendingAnimation = KNIFE_BREATH ;
+						//}
+					}
+				}
+			}
+		}
+	}
+	return;
+
+}
+
+// Gemini: extracted case 497 from AdjustToNextAnimationFrame
+static AniEventResult HandleAniCode_CheckUnconsciousOrDeath_497( SOLDIERTYPE *pSoldier )
+{
+
+	// CODE: CHECK FOR UNCONSCIOUS OR DEATH
+	// IF 496 - GOTO PREVIOUS ANIMATION, OTHERWISE PAUSE ANIMATION
+	if ( pSoldier->stats.bLife == 0 )
+	{
+
+		//HandleSoldierDeath( pSoldier );
+		// If guy is now dead, and we have not played death sound before, play
+		if ( !pSoldier->flags.fDeadSoundPlayed	)
+		{
+			if ( pSoldier->usAnimState != JFK_HITDEATH )
+			{
+				pSoldier->DoMercBattleSound( BATTLE_SOUND_DIE1 );
+				pSoldier->flags.fDeadSoundPlayed = TRUE;
+			}
+		}
+
+		if ( gGameSettings.fOptions[ TOPTION_BLOOD_N_GORE ] )
+		{
+			// If we are dead, play some death animations!!
+			switch( pSoldier->usAnimState )
+			{
+			case FLYBACK_HIT:
+				pSoldier->ChangeSoldierState( FLYBACK_HIT_DEATH, 0, FALSE );
+				break;
+
+			case GENERIC_HIT_DEATHTWITCHNB:
+			case FALLFORWARD_FROMHIT_STAND:
+			case ENDFALLFORWARD_FROMHIT_CROUCH:
+
+				pSoldier->ChangeSoldierState( GENERIC_HIT_DEATH, 0, FALSE );
+				break;
+
+			case FALLBACK_HIT_DEATHTWITCHNB:
+			case FALLBACK_HIT_STAND:
+				pSoldier->ChangeSoldierState( FALLBACK_HIT_DEATH, 0, FALSE );
+				break;
+
+			case PRONE_HIT_DEATHTWITCHNB:
+			case PRONE_LAY_FROMHIT:
+
+				pSoldier->ChangeSoldierState( PRONE_HIT_DEATH, 0, FALSE );
+				break;
+
+			case FALLOFF:
+				pSoldier->ChangeSoldierState( FALLOFF_DEATH, 0, FALSE );
+				break;
+
+			case FALLFORWARD_ROOF:
+				pSoldier->ChangeSoldierState( FALLOFF_FORWARD_DEATH, 0, FALSE);
+				break;
+
+			case ADULTMONSTER_DYING:
+				pSoldier->ChangeSoldierState( ADULTMONSTER_DYING_STOP, 0, FALSE);
+				break;
+
+			case LARVAE_DIE:
+				pSoldier->ChangeSoldierState( LARVAE_DIE_STOP, 0, FALSE);
+				break;
+
+			case QUEEN_DIE:
+				pSoldier->ChangeSoldierState( QUEEN_DIE_STOP, 0, FALSE);
+				break;
+
+			case INFANT_DIE:
+				pSoldier->ChangeSoldierState( INFANT_DIE_STOP, 0, FALSE);
+				break;
+
+			case CRIPPLE_DIE:
+				pSoldier->ChangeSoldierState( CRIPPLE_DIE_STOP, 0, FALSE);
+				break;
+
+			case ROBOTNW_DIE:
+				pSoldier->ChangeSoldierState( ROBOTNW_DIE_STOP, 0, FALSE);
+				break;
+
+			case CRIPPLE_DIE_FLYBACK:
+				pSoldier->ChangeSoldierState( CRIPPLE_DIE_FLYBACK_STOP, 0, FALSE);
+				break;
+
+			default:
+				// IF we are here - something is wrong - we should have a death animation here
+				DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Soldier Ani: Death sequence needed for animation %d", pSoldier->usAnimState ) );
+
+			}
+		}
+		else
+		{
+			BOOLEAN fMadeCorpse;
+
+			CheckForAndHandleSoldierDeath( pSoldier, &fMadeCorpse );
+
+			// ATE: Needs to be FALSE!
+			return( ANI_EVENT_RETURN_FALSE );
+		}
+		return( ANI_EVENT_RETURN_TRUE );
+
+	}
+	else
+	{
+		// We can safely be here as well.. ( ie - next turn we may be able to get up )
+		// DO SOME CHECKS HERE TO FREE UP ATTACKERS IF WE ARE WAITING AT SPECIFIC ANIMATIONS
+		if ( ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_HITFINISH ) )
+		{
+			gfPotentialTeamChangeDuringDeath = TRUE;
+
+			// 0verhaul: This is now already handled
+			// Release attacker
+			// DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Releasesoldierattacker, code 497 = check for death") );
+			// ReleaseSoldiersAttacker( pSoldier );
+
+			// ATE: OK - the above call can potentially
+			// render the soldier bactive to false - check heare
+			if ( !pSoldier->bActive )
+			{
+				return( ANI_EVENT_RETURN_FALSE );
+			}
+
+			gfPotentialTeamChangeDuringDeath = FALSE;
+
+			// FREEUP GETTING HIT FLAG
+			pSoldier->flags.fGettingHit = FALSE;
+		}
+
+		HandleCheckForDeathCommonCode( pSoldier );
+
+		return( ANI_EVENT_RETURN_TRUE );
+	}
+	return( ANI_EVENT_CONTINUE );
+
+}
+
+// Gemini: extracted case 499 from AdjustToNextAnimationFrame
+static BOOLEAN HandleAniCode_EndOfAnimStanceChain_499( SOLDIERTYPE *pSoldier )
+{
+	INT8 ubCurrentHeight;
+	UINT16 usItem;
+	UINT8 ubDesiredHeight;
+	UINT16 usUIMovementMode;
+
+
+	if (!(pSoldier->flags.uiStatusFlags & SOLDIER_PC))
+	{
+		if ( pSoldier->aiData.bAction == AI_ACTION_PULL_TRIGGER )
+		{
+			if ( pSoldier->usAnimState == AI_PULL_SWITCH && gTacticalStatus.ubAttackBusyCount == 0 && gubElementsOnExplosionQueue == 0 )
+			{
+				FreeUpNPCFromPendingAction( pSoldier );
+			}
+		}
+		else if ( pSoldier->aiData.bAction == AI_ACTION_PENDING_ACTION
+			|| pSoldier->aiData.bAction == AI_ACTION_OPEN_OR_CLOSE_DOOR
+			|| pSoldier->aiData.bAction == AI_ACTION_YELLOW_ALERT
+			|| pSoldier->aiData.bAction == AI_ACTION_RED_ALERT
+			|| pSoldier->aiData.bAction == AI_ACTION_PULL_TRIGGER
+			|| pSoldier->aiData.bAction == AI_ACTION_CREATURE_CALL
+			|| pSoldier->aiData.bAction == AI_ACTION_UNLOCK_DOOR
+			|| pSoldier->aiData.bAction == AI_ACTION_LOCK_DOOR	)
+		{
+			if ( pSoldier->usAnimState == PICKUP_ITEM || pSoldier->usAnimState == ADJACENT_GET_ITEM || pSoldier->usAnimState == ADJACENT_GET_ITEM_CROUCHED || pSoldier->usAnimState == DROP_ITEM || pSoldier->usAnimState == END_OPEN_DOOR || pSoldier->usAnimState == END_OPEN_DOOR_CROUCHED || pSoldier->usAnimState == CLOSE_DOOR || pSoldier->usAnimState == MONSTER_UP || pSoldier->usAnimState == AI_RADIO || pSoldier->usAnimState == AI_CR_RADIO || pSoldier->usAnimState == END_OPENSTRUCT || pSoldier->usAnimState == END_OPENSTRUCT_CROUCHED || pSoldier->usAnimState == QUEEN_CALL )
+			{
+				FreeUpNPCFromPendingAction( pSoldier );
+			}
+		}
+	}
+
+	ubDesiredHeight = pSoldier->ubDesiredHeight;
+
+	// Check if we are at the desired height
+	if ( pSoldier->ubDesiredHeight == gAnimControl[ pSoldier->usAnimState ].ubEndHeight || pSoldier->ubDesiredHeight == NO_DESIRED_HEIGHT )
+	{
+		// Adjust movement mode......
+		if ( pSoldier->bTeam == OUR_TEAM && !pSoldier->flags.fContinueMoveAfterStanceChange )
+		{
+			usUIMovementMode =	pSoldier->GetMoveStateBasedOnStance( gAnimControl[ pSoldier->usAnimState ].ubEndHeight );
+
+			// ATE: if we are currently running but have been told to walk, don't!
+			if ( pSoldier->usMovementMode == RUNNING && usUIMovementMode == WALKING )
+			{
+				// No!
+			}
+			else
+			{
+				pSoldier->usMovementMode = usUIMovementMode;
+			}
+		}
+
+		if (pSoldier->usAnimState == DODGE_ONE && pSoldier->usPendingAnimation == NO_PENDING_ANIMATION )
+		{						
+			INT8 bGoBackToAimAfterHit = pSoldier->flags.bGoBackToAimAfterHit;
+			pSoldier->flags.bGoBackToAimAfterHit = NO_SPEC_STANCE_AFTER_HIT;
+
+			// CODE: HANDLE ANY RANDOM HIT VARIATIONS WE WISH TO DO.....
+			if ( pSoldier->stats.bLife >= OKLIFE && bGoBackToAimAfterHit )
+			{
+				if ( bGoBackToAimAfterHit == GO_TO_AIM_AFTER_HIT )
+				{		
+					pSoldier->InternalSoldierReadyWeapon(pSoldier->ubDirection, FALSE, FALSE );
+				}
+				else if ( bGoBackToAimAfterHit == GO_TO_ALTERNATIVE_AIM_AFTER_HIT && (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND) )
+				{						
+					pSoldier->InternalSoldierReadyWeapon(pSoldier->ubDirection, FALSE, TRUE );
+				}
+				else if ( bGoBackToAimAfterHit == GO_TO_HTH_BREATH_AFTER_HIT && (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND))
+				{						
+					if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_NONE | IC_PUNCH) )
+					{
+						if ((NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && pSoldier->ubBodyType == REGMALE )
+						{
+							pSoldier->EVENT_InitNewSoldierAnim( NINJA_BREATH, 0 , FALSE );
+						}
+						else
+						{
+							pSoldier->EVENT_InitNewSoldierAnim( PUNCH_BREATH, 0 , FALSE );
+						}
+					}
+					else if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_BLADE) )
+					{
+						pSoldier->EVENT_InitNewSoldierAnim( KNIFE_BREATH, 0 , FALSE );
+					}
+				}
+				else if ( bGoBackToAimAfterHit == GO_TO_COWERING_AFTER_HIT )
+				{			
+					if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH)
+					{
+						pSoldier->EVENT_InitNewSoldierAnim( START_COWER_CROUCHED, 0 , FALSE );
+					}
+					else if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_PRONE) 
+					{
+						pSoldier->EVENT_InitNewSoldierAnim( START_COWER_PRONE, 0 , FALSE );
+					}
+				}
+				return( TRUE );
+			}
+		}
+
+		pSoldier->ubDesiredHeight = NO_DESIRED_HEIGHT;
+
+		// 0verhaul:	This is moved to the animation state transition code to make sure it isn't sidestepped.
+		// if (pSoldier->flags.fChangingStanceDueToSuppression)
+		// {
+		//	pSoldier->flags.fChangingStanceDueToSuppression = FALSE;
+		//	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Freeing up attacker - end of suppression stance change") );
+		//	ReduceAttackBusyCount( pSoldier->ubSuppressorID, FALSE );
+		// }
+
+		if ( pSoldier->usPendingAnimation == NO_PENDING_ANIMATION && 
+			( pSoldier->flags.bTurningFromPronePosition != TURNING_FROM_PRONE_ENDING_UP_FROM_MOVE ) && 
+			( pSoldier->flags.bTurningFromPronePosition != TURNING_FROM_PRONE_ON ) )
+		{
+			if ( gTacticalStatus.ubAttackBusyCount == 0 )
+			{
+				// OK, UNSET INTERFACE FIRST
+				UnSetUIBusy( pSoldier->ubID );
+				// ( before we could get interrupted potentially by an interrupt )
+			}
+		}
+
+		// Check to see if we have changed stance and need to update visibility
+		if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_STANCECHANGEANIM)
+		{
+			if ( pSoldier->usPendingAnimation == NO_PENDING_ANIMATION && 
+				gTacticalStatus.ubAttackBusyCount == 0 && 
+				pSoldier->flags.bTurningFromPronePosition != TURNING_FROM_PRONE_ENDING_UP_FROM_MOVE && 
+				pSoldier->flags.bTurningFromPronePosition != TURNING_FROM_PRONE_ON )
+			{
+				HandleSight(pSoldier,SIGHT_LOOK | SIGHT_RADIO | SIGHT_INTERRUPT );
+			}
+			else
+			{
+				HandleSight(pSoldier,SIGHT_LOOK | SIGHT_RADIO );
+			}
+
+			// Keep ui busy if we are now in a hidden interrupt
+			// say we're prone and we crouch, we may get a hidden
+			// interrupt and in such a case we'd really like the UI
+			// still locked
+			if ( gfHiddenInterrupt && gTacticalStatus.ubCurrentTeam != OUR_TEAM )
+			{
+				guiPendingOverrideEvent	= LA_BEGINUIOURTURNLOCK;
+				HandleTacticalUI( );
+			}
+
+			// ATE: Now, check AI guy to cancel what he was going....
+			HandleSystemNewAISituation( pSoldier, TRUE );
+
+			// sevenfm: update tree visibility after changing stance
+			if (//pSoldier->bVisible != -1 && 
+				pSoldier->bTeam != OUR_TEAM && 
+				(pSoldier->bTeam != MILITIA_TEAM || !gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa))
+				UpdateTreeVisibility();
+		}
+
+		// Have we finished opening doors?
+		// 0verhaul:  Added additional check:  Are we told to stop at this point, maybe due to being interrupted?
+		if ( !pSoldier->flags.fNoAPToFinishMove &&
+			(pSoldier->usAnimState == END_OPEN_DOOR || 
+			pSoldier->usAnimState == END_OPEN_DOOR_CROUCHED || 
+			pSoldier->usAnimState == CRIPPLE_CLOSE_DOOR || 
+			pSoldier->usAnimState == CRIPPLE_END_OPEN_DOOR ) )
+		{
+			// Are we told to continue movement...?
+			if ( pSoldier->bEndDoorOpenCode == 1 )
+			{
+				DebugAI(String("AdjustToNextAnimationFrame: bEndDoorOpenCode = %d", pSoldier->bEndDoorOpenCode));
+				// OK, set this value to 2 such that once we are into a new gridno,
+				// we close the door!
+				pSoldier->bEndDoorOpenCode = 2;
+
+				// yes..
+				pSoldier->EVENT_GetNewSoldierPath( pSoldier->pathing.sFinalDestination, pSoldier->usMovementMode );
+				DebugAI(String("AdjustToNextAnimationFrame: found new path to sFinalDestination %d", pSoldier->pathing.sFinalDestination));
+
+				if ( !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_MOVING ) ) )
+				{								
+					if (!TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination))
+					{
+						DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: end door open code"));
+						CancelAIAction( pSoldier, FORCE );
+					}
+				}
+
+				// OK, this code, pSoldier->bEndDoorOpenCode will be set to 0 if anythiing
+				// cuases guy to stop - StopMerc() will set it...
+
+				return( TRUE );
+			}
+		}
+
+		// Check if we should contine into a moving animation
+		if ( pSoldier->usPendingAnimation != NO_PENDING_ANIMATION )
+		{
+			UINT16 usPendingAnimation = pSoldier->usPendingAnimation;
+
+			pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
+			pSoldier->ChangeSoldierState( usPendingAnimation, 0, FALSE );
+			return( TRUE );
+		}
+
+		// Alrighty, do we wish to continue
+		if ( pSoldier->flags.fContinueMoveAfterStanceChange )
+		{
+			// OK, if the code is == 2, get the path and try to move....
+			if ( pSoldier->flags.fContinueMoveAfterStanceChange == 2 )
+			{
+				pSoldier->pathing.usPathIndex++;
+
+				if ( pSoldier->pathing.usPathIndex > pSoldier->pathing.usPathDataSize )
+				{
+					pSoldier->pathing.usPathIndex = pSoldier->pathing.usPathDataSize;
+				}
+
+				if ( pSoldier->pathing.usPathIndex == pSoldier->pathing.usPathDataSize )
+				{
+					// Stop, don't do anything.....
+					// 0verhaul:	Only if not at the final destination
+					// Another reason for rebuilding the animation system.	This should be part of a common
+					// path continuation code so that any other bug fixes won't need to be duplicated in other areas.
+					if ( pSoldier->sGridNo != pSoldier->pathing.sFinalDestination)
+					{
+						if ( !pSoldier->EVENT_InternalGetNewSoldierPath( pSoldier->pathing.sFinalDestination, pSoldier->usMovementMode, 2, FALSE ) )
+						{
+						}
+					}
+				}
+				else
+				{
+					pSoldier->EVENT_InitNewSoldierAnim( pSoldier->usMovementMode, 0 , FALSE );
+
+					// UNSET LOCK PENDING ACTION COUNTER FLAG
+					pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
+
+				}
+			}
+			else
+			{
+				SelectMoveAnimationFromStance( pSoldier );
+			}
+
+			pSoldier->flags.fContinueMoveAfterStanceChange = FALSE;
+			return( TRUE );
+		}
+		pSoldier->SoldierGotoStationaryStance( );
+		return( TRUE );
+	}
+	else
+	{
+		ubCurrentHeight = gAnimControl[ pSoldier->usAnimState ].ubEndHeight;
+
+		// We need to go more, continue
+		if ( ubDesiredHeight == ANIM_STAND && ubCurrentHeight == ANIM_CROUCH )
+		{
+			// Return here because if now, we will skipp a few frames
+			pSoldier->ChangeSoldierState( KNEEL_UP, 0 , FALSE );
+			return( TRUE );
+		}
+		if ( ubDesiredHeight == ANIM_CROUCH && ubCurrentHeight == ANIM_STAND )
+		{
+			// Return here because if now, we will skipp a few frames
+			pSoldier->ChangeSoldierState( KNEEL_DOWN, 0 , FALSE );
+			return( TRUE );
+		}
+		else if ( ubDesiredHeight == ANIM_PRONE && ubCurrentHeight == ANIM_CROUCH )
+		{
+			// Return here because if now, we will skipp a few frames
+			pSoldier->ChangeSoldierState( PRONE_DOWN, 0 , FALSE );
+			return( TRUE );
+		}
+		else if ( ubDesiredHeight == ANIM_CROUCH && ubCurrentHeight == ANIM_PRONE )
+		{
+			// Return here because if now, we will skipp a few frames
+			pSoldier->ChangeSoldierState( PRONE_UP, 0 , FALSE );
+			return( TRUE );
+		}
+	}
+	// IF we are here - something is wrong - we should have a death animation here
+#ifdef JA2BETAVERSION
+	ScreenMsg( FONT_ORANGE, MSG_BETAVERSION, L"Soldier Ani: GOTO Stance not chained properly: %d %d %d", ubDesiredHeight, ubCurrentHeight, pSoldier->usAnimState );
+#endif
+
+	pSoldier->SoldierGotoStationaryStance( );
+	return( TRUE );
+}
 
 BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 {
@@ -149,76 +2795,10 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 		// Get new frame code
 		sNewAniFrame = gusAnimInst[ pSoldier->usAnimState ][ pSoldier->usAniCode ];
 
-		// Handle muzzle flashes
-		if ( pSoldier->bMuzFlashCount > 0 )
+		// Gemini: pre-frame muzzle flash and breath collapse check
+		if ( HandlePreFrameMuzzleAndCollapse( pSoldier ) )
 		{
-			// FLash for about 3 frames
-			if ( pSoldier->bMuzFlashCount > MAX_ANIFRAMES_PER_FLASH )
-			{
-				pSoldier->bMuzFlashCount = 0;
-				if ( pSoldier->iMuzFlash != -1 )
-				{
-					LightSpriteDestroy( pSoldier->iMuzFlash );
-					pSoldier->iMuzFlash = -1;
-				}
-			}
-			else
-			{
-				pSoldier->bMuzFlashCount++;
-			}
-		}
-		// sevenfm: handle target muzzle flash
-		if (pSoldier->bTargetMuzFlashCount > 0)
-		{
-			// FLash for about 3 frames
-			if (pSoldier->bTargetMuzFlashCount > MAX_ANIFRAMES_PER_FLASH)
-			{
-				pSoldier->bTargetMuzFlashCount = 0;
-				if (pSoldier->iTargetMuzFlash != -1)
-				{
-					LightSpriteDestroy(pSoldier->iTargetMuzFlash);
-					pSoldier->iTargetMuzFlash = -1;
-				}
-			}
-			else
-			{
-				pSoldier->bTargetMuzFlashCount++;
-			}
-		}
-
-		if ( pSoldier->bBreathCollapsed )
-		{
-			// ATE: If we have fallen, and we can't get up... no
-			// really, if we were told to collapse but have been hit after, don't
-			// do anything...
-			if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_HITSTOP | ANIM_HITFINISH ) )
-			{
-				pSoldier->bBreathCollapsed = FALSE;
-			}
-			else if ( pSoldier->stats.bLife == 0 )
-			{
-				// Death takes precedence...
-				pSoldier->bBreathCollapsed = FALSE;
-			}
-			else if ( pSoldier->usPendingAnimation == FALLFORWARD_ROOF || pSoldier->usPendingAnimation == FALLOFF || pSoldier->usAnimState == FALLFORWARD_ROOF || pSoldier->usAnimState == FALLOFF )
-			{
-				pSoldier->bBreathCollapsed = FALSE;
-			}
-			else
-			{
-				// Wait here until we are free....
-				if ( !pSoldier->flags.fInNonintAnim )
-				{
-					// UNset UI
-					UnSetUIBusy( pSoldier->ubID );
-
-					SoldierCollapse( pSoldier );
-
-					pSoldier->bBreathCollapsed = FALSE;
-
-					return( TRUE );
-				}
-			}
+			return( TRUE );
 		}
 
 		// Check for special code
@@ -282,67 +2862,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				break;
 
 			case 408:
-
-				// CODE: SPECIAL MOVE CLIMB UP ROOF EVENT
-
-				// Moved here because this represents "already on the roof", so breath collapses and interrupts should
-				// keep the soldier on the roof where he belongs
-				// Move merc up specific height
-				pSoldier->SetSoldierHeight( (FLOAT)50 );
-
-				{
-					INT16		sXPos, sYPos;
-
-					//sNewGridNo = NewGridNo( pSoldier->sGridNo, (UINT16)DirectionInc( pSoldier->ubDirection ) );
-					ConvertMapPosToWorldTileCenter( pSoldier->sTempNewGridNo, &sXPos, &sYPos );
-					pSoldier->EVENT_SetSoldierPosition( (FLOAT)sXPos, (FLOAT)sYPos );
-				}
-
-				// re-enable sight
-				gTacticalStatus.uiFlags &= (~DISALLOW_SIGHT);
-
-				// Move two CC directions
-				pSoldier->EVENT_SetSoldierDirection( gTwoCCDirection[ pSoldier->ubDirection ] );
-
-				pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubDirection );
-
-				// Set desired anim height!
-				pSoldier->ubDesiredHeight = ANIM_CROUCH;
-
-				// Madd
-				usUIMovementMode = pSoldier->GetMoveStateBasedOnStance( gAnimControl[ pSoldier->usAnimState ].ubEndHeight );
-				pSoldier->usMovementMode = usUIMovementMode;
-
-				// ATE: Change interface level.....
-				// CJC: only if we are a player merc
-				if (pSoldier->bTeam == gbPlayerNum)
-				{
-
-					if (gTacticalStatus.fAutoBandageMode)
-					{
-						// in autobandage, handle as AI, but add roof marker too
-						FreeUpNPCFromRoofClimb( pSoldier );
-						HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, TRUE, TRUE );
-					}
-					else
-					{
-						// OK, UNSET INTERFACE FIRST
-						UnSetUIBusy( pSoldier->ubID );
-
-						if ( pSoldier->ubID == gusSelectedSoldier )
-						{
-							ChangeInterfaceLevel( 1 );
-						}
-						HandlePlacingRoofMarker( pSoldier, pSoldier->sGridNo, TRUE, TRUE );
-					}
-				}
-				else
-				{
-					FreeUpNPCFromRoofClimb( pSoldier );
-				}
-
-				// ATE: Handle sight...
-				HandleSight( pSoldier,SIGHT_LOOK | SIGHT_RADIO | SIGHT_INTERRUPT );
+				HandleAniCode_ClimbUpRoof_408( pSoldier );
 				break;
 
 			case 409:
@@ -386,119 +2906,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				break;
 
 			case 430:
-				{
-					//ScreenMsg(FONT_LTGREEN, MSG_INTERFACE, L"ani frame %d", sNewAniFrame);
-
-					if (pSoldier->inv[HANDPOS].exists() && 
-						(Item[pSoldier->inv[HANDPOS].usItem].crowbar &&	Item[pSoldier->inv[HANDPOS].usItem].usItemClass & (IC_PUNCH) ||
-						Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_GUN && Item[pSoldier->inv[HANDPOS].usItem].twohanded && Item[pSoldier->inv[HANDPOS].usItem].metal))
-					{
-						INT32 sWindowGridNo = pSoldier->sTargetGridNo;
-						if (pSoldier->ubDirection == NORTH || pSoldier->ubDirection == WEST)
-							sWindowGridNo = NewGridNo(pSoldier->sGridNo, (UINT16)DirectionInc((UINT8)pSoldier->ubDirection));
-
-						// is there really an intact window that we jump through?
-						if (IsJumpableWindowPresentAtGridNo(sWindowGridNo, pSoldier->ubDirection, TRUE) && !IsJumpableWindowPresentAtGridNo(sWindowGridNo, pSoldier->ubDirection, FALSE))
-						{
-							STRUCTURE * pStructure = FindStructure(sWindowGridNo, STRUCTURE_WALLNWINDOW);
-							if (pStructure && !(pStructure->fFlags & STRUCTURE_OPEN))
-							{
-								// intact window found. Smash it!
-								WindowHit(sWindowGridNo, pStructure->usStructureID, (pSoldier->ubDirection == SOUTH || pSoldier->ubDirection == EAST), TRUE);
-								// damage weapon
-								if (Chance(50 - 10 * min(5, Item[pSoldier->inv[HANDPOS].usItem].bReliability)))
-								{
-									pSoldier->inv[HANDPOS][0]->data.objectStatus--;
-									if (Random(100) < Item[pSoldier->inv[HANDPOS].usItem].usDamageChance)
-									{
-										pSoldier->inv[HANDPOS][0]->data.sRepairThreshold--;
-									}
-								}
-							}
-						}						
-					}
-
-					DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: case 430");
-					// SHOOT GUN
-					// MAKE AN EVENT, BUT ONLY DO STUFF IF WE OWN THE GUY!
-					SFireWeapon.usSoldierID			= pSoldier->ubID;
-					SFireWeapon.uiUniqueId			= pSoldier->uiUniqueSoldierIdValue;
-					SFireWeapon.sTargetGridNo		= pSoldier->sTargetGridNo;
-					SFireWeapon.bTargetLevel		= pSoldier->bTargetLevel;
-					SFireWeapon.bTargetCubeLevel= pSoldier->bTargetCubeLevel;
-					if((is_server && pSoldier->ubID<120) || (!is_server && is_client && pSoldier->ubID<20) || (!is_server && !is_client) )
-					{
-						//only carry on if own merc
-						AddGameEvent( S_FIREWEAPON, 0, &SFireWeapon );
-				
-						//hayden
-						if(is_server || (is_client && pSoldier->ubID <20) ) 
-							send_fireweapon( &SFireWeapon );
-					}
-
-					OBJECTTYPE* pObjHand = pSoldier->GetUsedWeapon( &pSoldier->inv[HANDPOS] );
-
-					//DIGICRAB: Burst UnCap
-					//Loop around in the animation if we still have burst rounds to fire
-					if (pSoldier->bDoBurst && !(pSoldier->IsValidSecondHandBurst())
-						&& ( pSoldier->bDoBurst <= ( (pSoldier->bDoAutofire)?(pSoldier->bDoAutofire):(GetShotsPerBurst( pObjHand ))	) 
-						|| (( pSoldier->bWeaponMode == WM_ATTACHED_GL_BURST && pSoldier->bDoBurst <= Weapon[GetAttachedGrenadeLauncher(&pSoldier->inv[HANDPOS])].ubShotsPerBurst)) ))
-					{
-						if(pSoldier->usAnimState == STANDING_BURST || pSoldier->usAnimState == CROUCHED_BURST || pSoldier->usAnimState == PRONE_BURST || pSoldier->usAnimState == BURST_ALTERNATIVE_STAND && pSoldier->usAniCode == 33) //we are standing, crounching or prone, firing the fast shot
-							pSoldier->usAniCode = 3;
-						else if(pSoldier->usAnimState == FIRE_BURST_LOW_STAND || pSoldier->usAnimState == LOW_BURST_ALTERNATIVE_STAND && pSoldier->usAniCode == 37) //we are firing down to something very close, last shot
-							pSoldier->usAniCode = 14;
-						else if(pSoldier->usAnimState == TANK_BURST)//dnl ch64 280813 fix 6 round burst limitation
-						{
-							if(pSoldier->bDoBurst < pSoldier->bDoAutofire)//!!! this will be fine as long you not decide to equip tank with other weapons add limitted ammo, weapon jam, etc.
-								pSoldier->usAniCode = 4;
-							else
-								pSoldier->usAniCode = 34;
-						}
-						else if(pSoldier->usAnimState == ROBOT_BURST_SHOOT)	//silversurfer: Bugfix JaggZilla #532 6 round burst limitation
-						{
-							if(pSoldier->bDoBurst < pSoldier->bDoAutofire)
-								pSoldier->usAniCode = 4;
-							else
-								pSoldier->usAniCode = 34;
-						}
-					}
-
-					OBJECTTYPE* pObjUsed = pSoldier->GetUsedWeapon( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
-					UINT16 usedGun = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
-					//DIGICRAB: Burst Sound
-					//This code is stolen from Tactical\Weapons.c - UseGun(...)
-					if (pSoldier->bDoBurst && pSoldier->iBurstSoundID == NO_SAMPLE && Weapon[ usedGun ].sSound != 0 && Item[ usedGun ].usItemClass != IC_THROWING_KNIFE )
-					{
-						// Switch on silencer...
-						INT16 noisefactor = GetPercentNoiseVolume( pObjUsed );
-						if( noisefactor < gGameExternalOptions.gubMaxPercentNoiseSilencedSound || Weapon[ usedGun ].ubAttackVolume <= 10 )
-						{
-							INT32 uiSound;
-
-							uiSound = Weapon [	usedGun ].silencedSound;
-							//if ( Weapon[ pSoldier->usAttackingWeapon ].ubCalibre == AMMO9 || Weapon[ pSoldier->usAttackingWeapon ].ubCalibre == AMMO38 || Weapon[ pSoldier->usAttackingWeapon ].ubCalibre == AMMO57 )
-							//{
-							//	uiSound = S_SILENCER_1;
-							//}
-							//else
-							//{
-							//	uiSound = S_SILENCER_2;
-							//}
-
-							//randomize the rate a bit so that the sound is more believable
-							PlayJA2Sample( uiSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-
-						}
-						else
-						{
-							INT8 volume = HIGHVOLUME;
-							if ( noisefactor < 100 ) volume = (volume * noisefactor) / 100;
-							//randomize the rate a bit so that the sound is more believable
-							PlayJA2Sample( Weapon[ usedGun ].sSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( volume, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-						}
-					}
-				}
+				HandleAniCode_FireWeapon_430( pSoldier );
 				break;
 
 			case 431:
@@ -629,123 +3037,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				break;
 
 			case 441:
-				// CODE: Show muzzle flash
-				if ( pSoldier->bVisible == -1 )
-				{
-					break;
-				}
-
-				{					
-					OBJECTTYPE* pObjAttHand = pSoldier->GetUsedWeapon(&pSoldier->inv[pSoldier->ubAttackingHand]);
-
-					// sevenfm: find laser type					
-					UINT8 ubLaserType = LASER_TYPE_NORMAL;
-					INT16 sLaserBonus = 0;
-					INT16 sFullLaserBonus = 0;
-					if (pSoldier && pObjAttHand && !TileIsOutOfBounds(pSoldier->sTargetGridNo) && !TileIsOutOfBounds(pSoldier->sGridNo))
-					{
-						UINT8 ubLightLevel = LightTrueLevel(pSoldier->sTargetGridNo, pSoldier->bTargetLevel);
-						UINT16 usRange = GetRangeInCellCoordsFromGridNoDiff(pSoldier->sGridNo, pSoldier->sTargetGridNo);
-						BOOLEAN fLaserSight;
-
-						sLaserBonus = LaserBonus(pSoldier, pObjAttHand, usRange, ubLightLevel, (UINT8)pSoldier->aiData.bAimTime, ubLaserType, sFullLaserBonus, fLaserSight);
-					}
-
-					// r9279 muzzle flash fix (by Asdow)
-					if (IsFlashSuppressor(pObjAttHand, pSoldier) || (*pObjAttHand)[0]->data.gun.bGunAmmoStatus < 0)
-						//(ubLaserType != LASER_TYPE_WHITE || pSoldier->bDoBurst > 1) || (*pObjAttHand)[0]->data.gun.bGunAmmoStatus < 0)
-						pSoldier->flags.fMuzzleFlash = FALSE;
-					else
-						pSoldier->flags.fMuzzleFlash = TRUE;
-
-					// using laser also activates muzzle flash code
-					if (pSoldier->flags.fMuzzleFlash == FALSE && sFullLaserBonus > 0 && (*pObjAttHand)[0]->data.gun.bGunAmmoStatus >= 0)
-					{
-						pSoldier->flags.fMuzzleFlash = 10 + ubLaserType;
-					}
-
-					DebugMsg(TOPIC_JA2, DBG_LEVEL_3, String("UseGun: Muzzle flash = %d", pSoldier->flags.fMuzzleFlash));
-
-					//if(pSoldier->flags.fMuzzleFlash)
-						//ScreenMsg(FONT_LTBLUE, MSG_INTERFACE, L"start MuzzleFlash %d for %s laser type %d", pSoldier->flags.fMuzzleFlash, pSoldier->GetName(), ubLaserType);
-
-					// stop if not regular flash from shot or white laser
-					/*if (pSoldier->flags.fMuzzleFlash != TRUE)
-					{
-						break;
-					}*/
-
-					// DO ONLY IF WE'RE AT A GOOD LEVEL
-					if (ubAmbientLightLevel < MIN_AMB_LEVEL_FOR_MERC_LIGHTS)
-					{
-						break;
-					}
-
-					if (pSoldier->flags.fMuzzleFlash)
-					{
-						if (pSoldier->flags.fMuzzleFlash == TRUE)
-						{
-							pSoldier->iMuzFlash = LightSpriteCreate("L-R03.LHT", 0);
-							if (pSoldier->iMuzFlash != -1)
-							{
-								LightSpritePower(pSoldier->iMuzFlash, TRUE);
-								// Get one move forward
-								INT32	usNewGridNo;
-								INT16 sXPos, sYPos;
-
-								usNewGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
-								ConvertGridNoToCenterCellXY(usNewGridNo, &sXPos, &sYPos);
-								LightSpritePosition(pSoldier->iMuzFlash, (INT16)(sXPos / CELL_X_SIZE), (INT16)(sYPos / CELL_Y_SIZE));
-
-								// Start count
-								pSoldier->bMuzFlashCount = 1;
-							}
-						}
-						
-						// create target muzzle flash
-						if (ubLaserType == LASER_TYPE_WHITE &&
-							sFullLaserBonus > 0 &&
-							pSoldier->bDoBurst <= 1 &&
-							pSoldier->bTargetLevel == 0 &&
-							!TileIsOutOfBounds(pSoldier->sTargetGridNo) &&
-							!InLightAtNight(pSoldier->sTargetGridNo, pSoldier->bTargetLevel) && 
-							SoldierToVirtualSoldierLineOfSightTest(pSoldier, pSoldier->sTargetGridNo, pSoldier->bTargetLevel, ANIM_STAND, TRUE, NO_DISTANCE_LIMIT))
-						{
-							pSoldier->iTargetMuzFlash = LightSpriteCreate("L-R03.LHT", 0);
-							if (pSoldier->iTargetMuzFlash != -1)
-							{
-								// possibly blind enemy
-								SOLDIERTYPE *pTargetSoldier = SimpleFindSoldier(pSoldier->sTargetGridNo, pSoldier->bTargetLevel);
-								if (pTargetSoldier &&
-									(pSoldier->bAimShotLocation == AIM_SHOT_HEAD || pTargetSoldier->AnimEndHeight() == ANIM_PRONE) &&
-									pTargetSoldier->IsHumanBodyType() &&
-									pTargetSoldier->bBlindedCounter == 0 &&
-									!pTargetSoldier->WearsSunGoggles() &&
-									!pTargetSoldier->WearsNVG() &&
-									!pTargetSoldier->IsUnconscious() &&
-									pTargetSoldier->stats.bLife >= OKLIFE &&
-									Chance(sFullLaserBonus) &&
-									(AIDirection(pSoldier->sGridNo, pTargetSoldier->sGridNo) == gOppositeDirection[pTargetSoldier->ubDirection] ||
-									AIDirection(pSoldier->sGridNo, pTargetSoldier->sGridNo) == gOneCDirection[gOppositeDirection[pTargetSoldier->ubDirection]] ||
-									AIDirection(pSoldier->sGridNo, pTargetSoldier->sGridNo) == gOneCCDirection[gOppositeDirection[pTargetSoldier->ubDirection]]) &&
-									SoldierToSoldierLineOfSightTest(pSoldier, pTargetSoldier, TRUE, CALC_FROM_ALL_DIRS))
-								{
-									pTargetSoldier->bBlindedCounter += Random(3);
-
-									if (pTargetSoldier->bVisible != -1)
-										ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_BLINDED_BY_FLASH], pTargetSoldier->GetName());
-								}
-
-								LightSpritePower(pSoldier->iTargetMuzFlash, TRUE);
-								INT16 sXPos, sYPos;
-								ConvertGridNoToCenterCellXY(pSoldier->sTargetGridNo, &sXPos, &sYPos);
-								LightSpritePosition(pSoldier->iTargetMuzFlash, (INT16)(sXPos / CELL_X_SIZE), (INT16)(sYPos / CELL_Y_SIZE));
-								// Start count
-								pSoldier->bTargetMuzFlashCount = 1;
-							}
-						}
-					}
-				}
+				HandleAniCode_MuzzleFlash_441( pSoldier );
 				break;
 
 			case 442:
@@ -769,7 +3061,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 						pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
 						pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
 						// "artificially" set lock ui flag in this case
-						if (pSoldier->bTeam == gbPlayerNum)
+						if (pSoldier->bTeam == OUR_TEAM)
 						{
 							//AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, Message[STR_INTERRUPT] );
 							guiPendingOverrideEvent = LU_BEGINUILOCK;								
@@ -865,210 +3157,16 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				break;
 
 			case 447:
-
-				// TRY TO FALL!!!
-				if ( pSoldier->flags.fTryingToFall )
+				if ( HandleAniCode_TryFall_447( pSoldier ) )
 				{
-					INT16 sLastAniFrame;
-
-					// TRY FORWARDS...
-					// FIRST GRIDNO
-						sNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( pSoldier->ubDirection ) );
-
-					if ( OKFallDirection( pSoldier, sNewGridNo, pSoldier->pathing.bLevel, pSoldier->ubDirection, FALLFORWARD_HITDEATH_STOP ) )
-					{
-						// SECOND GRIDNO
-						// sNewGridNo = NewGridNo( sNewGridNo, (UINT16)( DirectionInc( pSoldier->ubDirection ) ) );
-
-						// if ( OKFallDirection( pSoldier, sNewGridNo, pSoldier->pathing.bLevel, pSoldier->ubDirection, FALLFORWARD_HITDEATH_STOP ) )
-						{
-							// ALL'S OK HERE...
-							pSoldier->flags.fTryingToFall = FALSE;
-							break;
-						}
-					}
-
-
-					// IF HERE, INCREMENT DIRECTION
-					// ATE: Added Feb1 - can be either direction....
-					if ( pSoldier->flags.fFallClockwise )
-					{
-						pSoldier->EVENT_SetSoldierDirection(	gOneCDirection[ pSoldier->ubDirection ] );
-					}
-					else
-					{
-						pSoldier->EVENT_SetSoldierDirection(	gOneCCDirection[ pSoldier->ubDirection ] );
-					}
-					pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubDirection );
-					sLastAniFrame = gusAnimInst[ pSoldier->usAnimState ][ ( pSoldier->usAniCode - 2 ) ];
-					pSoldier->ConvertAniCodeToAniFrame( (INT16)( sLastAniFrame ) );
-
-					if ( pSoldier->ubDirection == pSoldier->bStartFallDir )
-					{
-						// GO FORWARD HERE...
-						pSoldier->flags.fTryingToFall = FALSE;
-						break;;
-					}
-					// IF HERE, RETURN SO WE DONOT INCREMENT DIR
 					return( TRUE );
 				}
 				break;
 
-
 			case 448:
+				if ( HandleAniCode_HandleBurst_448( pSoldier ) )
 				{
-					// CODE: HANDLE BURST
-					// FIRST CHECK IF WE'VE REACHED MAX FOR GUN
-					fStop = FALSE;
-
-					OBJECTTYPE* pObjHand = pSoldier->GetUsedWeapon( &pSoldier->inv[HANDPOS] );
-
-					if ( ( pSoldier->bWeaponMode == WM_ATTACHED_GL_BURST && pSoldier->bDoBurst > Weapon[GetAttachedGrenadeLauncher(&pSoldier->inv[HANDPOS])].ubShotsPerBurst) )
-					{
-						DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: Burst case 448, stopping because gl max burst size reached");
-						fStop = TRUE;
-						fFreeUpAttacker = TRUE;
-					}
-					else if (pSoldier->bWeaponMode != WM_ATTACHED_GL_BURST && !(pSoldier->IsValidSecondHandBurst()) && (pSoldier->bDoBurst > ((pSoldier->bDoAutofire)?(pSoldier->bDoAutofire):(GetShotsPerBurst( pObjHand )))))
-					{
-						DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: Burst case 448, stopping because gun max burst size reached");
-						fStop = TRUE;
-						fFreeUpAttacker = TRUE;
-					}
-					else if (pSoldier->bWeaponMode != WM_ATTACHED_GL_BURST && pSoldier->IsValidSecondHandBurst() && (pSoldier->bDoBurst > ((pSoldier->bDoAutofire)?(2*pSoldier->bDoAutofire):(2*GetShotsPerBurst( pObjHand )))))
-					{
-						DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: Burst case 448, stopping because dual max burst size reached");
-						fStop = TRUE;
-						fFreeUpAttacker = TRUE;
-					}
-
-					// CHECK IF WE HAVE AMMO LEFT, IF NOT, END ANIMATION!
-					if ( !EnoughAmmo( pSoldier, FALSE, pSoldier->ubAttackingHand ) )
-					{
-						DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: Burst case 448, stopping because not enough ammo");
-						fStop = TRUE;
-						fFreeUpAttacker = TRUE;
-						if ( pSoldier->bTeam == gbPlayerNum	)
-						{
-							ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[ BURST_FIRE_DEPLETED_CLIP_STR ] );
-						}
-					}
-					// Why only check for a jam on the first bullet?
-					else if (pSoldier->bDoBurst == 1)
-					{
-						// CHECK FOR GUN JAM
-						bWeaponJammed = CheckForGunJam( pSoldier );
-						if ( bWeaponJammed == TRUE )
-						{
-							DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"AdjustToNextAnimationFrame: Burst case 448, stopping because weapon jammed");
-							fStop = TRUE;
-							fFreeUpAttacker = TRUE;
-							// stop shooting!
-							// Yeah, but what does this have to do with that?
-							//							pSoldier->bBulletsLeft = 0;
-
-							// OK, Stop burst sound...
-							if ( pSoldier->iBurstSoundID != NO_SAMPLE )
-							{
-								SoundStop( pSoldier->iBurstSoundID );
-							}
-
-							if (PlayerCanHearNoise(pSoldier))
-							{
-								PlayJA2Sample( S_DRYFIRE1, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-								//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Gun jammed!" );
-							}
-
-							DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Freeing up attacker - aborting start of attack due to burst gun jam") );
-							FreeUpAttacker( );
-						}
-						else if ( bWeaponJammed == 255 )
-						{
-							// Play intermediate animation...
-							if ( HandleUnjamAnimation( pSoldier ) )
-							{
-								return( TRUE );
-							}
-						}
-					}
-
-					if ( fStop )
-					{
-						if(pSoldier->bDoAutofire) //reset the autofire cursor after firing
-						{
-							pSoldier->flags.autofireLastStep = FALSE;
-							pSoldier->bDoAutofire = 1;
-						}
-
-						pSoldier->flags.fDoSpread = FALSE;
-						pSoldier->bDoBurst = 1;
-						// pSoldier->flags.fBurstCompleted = TRUE;
-						if ( fFreeUpAttacker )
-						{
-							// DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Freeing up attacker - aborting start of attack") );
-							// FreeUpAttacker( pSoldier->ubID );
-						}
-
-						// ATE; Reduce it due to animation being stopped...
-						// 0verhaul: No longer necessary or desired
-						// DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Freeing up attacker - Burst animation ended") );
-						// ReduceAttackBusyCount( pSoldier->ubID, FALSE );
-
-
-						if ( CheckForImproperFireGunEnd( pSoldier ) )
-						{
-							return( TRUE );
-						}
-
-						// END: GOTO AIM STANCE BASED ON HEIGHT
-						// If we are a robot - we need to do stuff different here
-						// 0verhaul:	Ya know, if the robot simply used the same animation for standing and rifle standing,
-						// we probably wouldn't need this special case code.
-						if ( AM_A_ROBOT( pSoldier ) )
-						{
-							pSoldier->ChangeSoldierState( STANDING, 0 , FALSE );
-						}
-						else
-						{
-							switch ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
-							{
-							case ANIM_STAND:
-								if ( pSoldier->usAnimState == BURST_DUAL_STAND )
-									pSoldier->ChangeSoldierState( AIM_DUAL_STAND, 0 , FALSE );
-								else if ( pSoldier->usAnimState == BURST_ALTERNATIVE_STAND || pSoldier->usAnimState == LOW_BURST_ALTERNATIVE_STAND )
-									pSoldier->ChangeSoldierState( AIM_ALTERNATIVE_STAND, 0 , FALSE );
-								else 
-									pSoldier->ChangeSoldierState( AIM_RIFLE_STAND, 0 , FALSE );
-								break;
-
-							case ANIM_PRONE:
-								if ( pSoldier->usAnimState == BURST_DUAL_PRONE )
-									pSoldier->ChangeSoldierState( AIM_DUAL_PRONE, 0 , FALSE );
-								else
-									pSoldier->ChangeSoldierState( AIM_RIFLE_PRONE, 0 , FALSE );
-								break;
-
-							case ANIM_CROUCH:
-								if ( pSoldier->usAnimState == BURST_DUAL_CROUCH )
-									pSoldier->ChangeSoldierState( AIM_DUAL_CROUCH, 0 , FALSE );
-								else
-									pSoldier->ChangeSoldierState( AIM_RIFLE_CROUCH, 0 , FALSE );
-								break;
-
-							}
-						}
-						return( TRUE );
-					}
-
-					// MOVETO CURRENT SPREAD LOCATION
-					if ( pSoldier->flags.fDoSpread )
-					{
-						if ( pSoldier->sSpreadLocations[ pSoldier->flags.fDoSpread - 1 ] != 0 )
-						{
-							pSoldier->EVENT_SetSoldierDirection( (INT8)GetDirection( pSoldier->sGridNo, pSoldier->sSpreadLocations[ pSoldier->flags.fDoSpread - 1 ] ) );
-							pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubDirection );
-						}
-					}
+					return( TRUE );
 				}
 				break;
 
@@ -1185,130 +3283,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 
 			case 460:
 			case 461:
-
-				//CODE: THROW ITEM
-				// Launch ITem!
-				if ( pSoldier->pTempObject != NULL && pSoldier->pThrowParams != NULL )
-				{					
-					// ATE: If we are armed...
-					if ( pSoldier->pThrowParams->ubActionCode == THROW_ARM_ITEM )
-					{
-						//AXP 25.03.2007: MinAPsToThrow now actually returns the real cost, not 0
-						// ATE: Deduct points!
-						INT16 sAP = MinAPsToThrow(pSoldier, pSoldier->sTargetGridNo, FALSE);
-						// increase AP in case of double throw
-						if (pSoldier->pTempObject2 != NULL && pSoldier->pThrowParams2 != NULL)
-						{
-							sAP += sAP / 5;
-						}
-						DeductPoints(pSoldier, sAP, 0, AFTERACTION_INTERRUPT);
-					}
-					else
-					{
-						// ATE: Deduct points!
-						DeductPoints( pSoldier, APBPConstants[AP_TOSS_ITEM], 0, AFTERACTION_INTERRUPT );
-					}
-
-					// sevenfm: enable muzzle flash
-					UINT16 usItem = pSoldier->pTempObject->usItem;
-					UINT16 usBuddyItem = Item[usItem].usBuddyItem;
-					if (pSoldier->pThrowParams->ubActionCode == THROW_ARM_ITEM &&
-						(Item[usItem].flare ||
-						Item[usItem].needszippo ||
-						Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_FLARE ||
-						//Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_BURNABLEGAS ||
-						usBuddyItem && (Item[usBuddyItem].usItemClass & IC_EXPLOSV) && (Item[usBuddyItem].flare || Explosive[Item[usBuddyItem].ubClassIndex].ubType == EXPLOSV_FLARE)))
-					{
-						if ((pSoldier->iMuzFlash = LightSpriteCreate("L-R03.LHT", 0)) != -1)
-						{
-							LightSpritePower(pSoldier->iMuzFlash, TRUE);
-
-							INT32	usNewGridNo;
-							INT16 sXPos, sYPos;
-
-							usNewGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
-							ConvertGridNoToCenterCellXY(usNewGridNo, &sXPos, &sYPos);
-							LightSpritePosition(pSoldier->iMuzFlash, (INT16)(sXPos / CELL_X_SIZE), (INT16)(sYPos / CELL_Y_SIZE));
-
-							// Start count
-							pSoldier->bMuzFlashCount = 1;
-						}
-					}
-
-					INT32 iRealObjectID = CreatePhysicalObject( pSoldier->pTempObject, pSoldier->pThrowParams->dLifeSpan,	pSoldier->pThrowParams->dX, pSoldier->pThrowParams->dY, pSoldier->pThrowParams->dZ, pSoldier->pThrowParams->dForceX, pSoldier->pThrowParams->dForceY, pSoldier->pThrowParams->dForceZ, pSoldier->ubID, pSoldier->pThrowParams->ubActionCode, pSoldier->pThrowParams->uiActionData, FALSE );
-
-					// OJW - 20091002 - Explosives
-					if (is_networked && is_client)
-					{
-						if (pSoldier->bTeam == 0 || (pSoldier->bTeam == 1 && is_server))
-						{
-							send_grenade( pSoldier->pTempObject , pSoldier->pThrowParams->dLifeSpan,	pSoldier->pThrowParams->dX, pSoldier->pThrowParams->dY, pSoldier->pThrowParams->dZ, pSoldier->pThrowParams->dForceX, pSoldier->pThrowParams->dForceY, pSoldier->pThrowParams->dForceZ, pSoldier->sTargetGridNo, pSoldier->ubID, pSoldier->pThrowParams->ubActionCode, pSoldier->pThrowParams->uiActionData, iRealObjectID , true);
-						}
-					}
-
-					// Remove object
-					//RemoveObjFrom( &(pSoldier->inv[ HANDPOS ] ), 0 );
-
-					// Update UI
-					DirtyMercPanelInterface( pSoldier, DIRTYLEVEL2 );
-
-					OBJECTTYPE::DeleteMe( &pSoldier->pTempObject );
-
-					MemFree( pSoldier->pThrowParams );
-					pSoldier->pThrowParams = NULL;
-				}
-
-				// sevenfm: launch second item!
-				if (pSoldier->pTempObject2 != NULL && pSoldier->pThrowParams2 != NULL)
-				{
-					// sevenfm: enable muzzle flash
-					UINT16 usItem = pSoldier->pTempObject2->usItem;
-					UINT16 usBuddyItem = Item[usItem].usBuddyItem;
-					if (pSoldier->bMuzFlashCount == 0 &&	// don't create second light
-						pSoldier->pThrowParams2->ubActionCode == THROW_ARM_ITEM &&
-						(Item[usItem].flare ||
-						Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_FLARE ||
-						Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_BURNABLEGAS ||
-						usBuddyItem && (Item[usBuddyItem].usItemClass & IC_EXPLOSV) && (Item[usBuddyItem].flare || Explosive[Item[usBuddyItem].ubClassIndex].ubType == EXPLOSV_FLARE)))
-					{
-						if ((pSoldier->iMuzFlash = LightSpriteCreate("L-R03.LHT", 0)) != -1)
-						{
-							LightSpritePower(pSoldier->iMuzFlash, TRUE);
-
-							INT32	usNewGridNo;
-							INT16 sXPos, sYPos;
-
-							usNewGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
-							ConvertGridNoToCenterCellXY(usNewGridNo, &sXPos, &sYPos);
-							LightSpritePosition(pSoldier->iMuzFlash, (INT16)(sXPos / CELL_X_SIZE), (INT16)(sYPos / CELL_Y_SIZE));
-
-							// Start count
-							pSoldier->bMuzFlashCount = 1;
-						}
-					}
-
-					INT32 iRealObjectID = CreatePhysicalObject(pSoldier->pTempObject2, pSoldier->pThrowParams2->dLifeSpan, pSoldier->pThrowParams2->dX, pSoldier->pThrowParams2->dY, pSoldier->pThrowParams2->dZ, pSoldier->pThrowParams2->dForceX, pSoldier->pThrowParams2->dForceY, pSoldier->pThrowParams2->dForceZ, pSoldier->ubID, pSoldier->pThrowParams2->ubActionCode, pSoldier->pThrowParams2->uiActionData, FALSE);
-
-					// OJW - 20091002 - Explosives
-					if (is_networked && is_client)
-					{
-						if (pSoldier->bTeam == 0 || (pSoldier->bTeam == 1 && is_server))
-						{
-							send_grenade(pSoldier->pTempObject2, pSoldier->pThrowParams2->dLifeSpan, pSoldier->pThrowParams2->dX, pSoldier->pThrowParams2->dY, pSoldier->pThrowParams2->dZ, pSoldier->pThrowParams2->dForceX, pSoldier->pThrowParams2->dForceY, pSoldier->pThrowParams2->dForceZ, pSoldier->sTargetGridNo, pSoldier->ubID, pSoldier->pThrowParams2->ubActionCode, pSoldier->pThrowParams2->uiActionData, iRealObjectID, true);
-						}
-					}
-
-					// Remove object
-					//RemoveObjFrom( &(pSoldier->inv[ HANDPOS ] ), 0 );
-
-					// Update UI
-					DirtyMercPanelInterface(pSoldier, DIRTYLEVEL2);
-
-					OBJECTTYPE::DeleteMe(&pSoldier->pTempObject2);
-
-					MemFree(pSoldier->pThrowParams2);
-					pSoldier->pThrowParams2 = NULL;
-				}
+				HandleAniCode_ThrowItem_461( pSoldier );
 				break;
 
 			case 462:
@@ -1365,45 +3340,10 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				break;
 
 			case 466:
-
-				// CODE: ADJUST TO OUR DEST HEIGHT
-				if ( pSoldier->sHeightAdjustment != pSoldier->sDesiredHeight )
 				{
-					INT16 sDiff = pSoldier->sHeightAdjustment - pSoldier->sDesiredHeight;
-
-					if ( abs( sDiff ) > 4 )
-					{
-						if ( sDiff > 0 )
-						{
-							// Adjust!
-							pSoldier->SetSoldierHeight( (FLOAT)(pSoldier->aiData.dHeightAdjustment - 2 ) );
-						}
-						else
-						{
-							// Adjust!
-							pSoldier->SetSoldierHeight( (FLOAT)(pSoldier->aiData.dHeightAdjustment + 2 ) );
-						}
-					}
-					else
-					{
-						// Adjust!
-						pSoldier->SetSoldierHeight( (FLOAT)(pSoldier->sDesiredHeight) );
-					}
-				}
-				else
-				{
-					// Goto eating animation
-					if ( pSoldier->sDesiredHeight == 0 )
-					{
-						pSoldier->ChangeSoldierState( CROW_EAT, 0 , FALSE );
-					}
-					else
-					{
-						// We should leave now!
-						TacticalRemoveSoldier( pSoldier->ubID );
-						return( FALSE );
-					}
-					return( TRUE );
+					AniEventResult eRes = HandleAniCode_AdjustDestHeight_466( pSoldier );
+					if ( eRes == ANI_EVENT_RETURN_TRUE ) return( TRUE );
+					if ( eRes == ANI_EVENT_RETURN_FALSE ) return( FALSE );
 				}
 				break;
 
@@ -1431,80 +3371,9 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				break;
 
 			case 468:
-
-				// CODE: End PUNCH
+				if ( HandleAniCode_EndPunch_468( pSoldier ) )
 				{
-					BOOLEAN fNPCPunch = FALSE;
-
-					// ATE: Put some code in for NPC punches...
-					if ( pSoldier->flags.uiStatusFlags & SOLDIER_NPC_DOING_PUNCH )
-					{
-						fNPCPunch = TRUE;
-
-						// Turn off
-						pSoldier->flags.uiStatusFlags &= (~SOLDIER_NPC_DOING_PUNCH );
-
-						// Trigger approach...
-						TriggerNPCWithGivenApproach( pSoldier->ubProfile, (UINT8)pSoldier->aiData.uiPendingActionData4, FALSE );
-					}
-
-
-					// Are we a martial artist?
-					{
-						BOOLEAN fMartialArtist = FALSE;
-
-						if ( pSoldier->ubProfile != NO_PROFILE && pSoldier->ubBodyType == REGMALE ) // SANDRO - added check for body type
-						{
-							// SANDRO - old/new traits
-							if (gGameOptions.fNewTraitSystem)
-							{
-								if ( NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 ) )
-								{
-									fMartialArtist = TRUE;
-								}
-							}
-							else
-							{
-								if ( ProfileHasSkillTrait( pSoldier->ubProfile, MARTIALARTS_OT ) > 0 )
-								{
-									fMartialArtist = TRUE;
-								}
-							}
-						}
-
-						if ( gAnimControl[ pSoldier->usAnimState ].ubHeight == ANIM_CROUCH )
-						{
-							if ( fNPCPunch )
-							{
-								pSoldier->ChangeSoldierStance( ANIM_STAND );
-								return( TRUE );
-							}
-							else
-							{
-								pSoldier->ChangeSoldierState( CROUCHING, 0, FALSE );
-								return( TRUE );
-							}
-						}
-						else
-						{
-#ifdef JA2UB
-					//Ja25 No meanwhiles		
-					          	if ( fMartialArtist )
-#else
-							if ( fMartialArtist && !AreInMeanwhile( ) )
-
-#endif
-							{
-								pSoldier->ChangeSoldierState( NINJA_BREATH, 0, FALSE );
-								return( TRUE );
-							}
-							else
-							{
-								pSoldier->ChangeSoldierState( PUNCH_BREATH, 0, FALSE );
-								return( TRUE );
-							}
-						}
-					}
+					return( TRUE );
 				}
 				break;
 
@@ -1556,73 +3425,9 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				break;
 
 			case 472:
-
+				if ( HandleAniCode_GoBackToAimAfterHit_472( pSoldier ) )
 				{
-					INT8 bGoBackToAimAfterHit;
-
-					// Save old flag, then reset. If we do nothing special here, at least go back
-					// to aim if we were.
-					bGoBackToAimAfterHit = pSoldier->flags.bGoBackToAimAfterHit;
-					pSoldier->flags.bGoBackToAimAfterHit = NO_SPEC_STANCE_AFTER_HIT;
-
-					// CODE: HANDLE ANY RANDOM HIT VARIATIONS WE WISH TO DO.....
-					if ( pSoldier->stats.bLife >= OKLIFE && bGoBackToAimAfterHit)
-					{
-						if ( bGoBackToAimAfterHit == GO_TO_AIM_AFTER_HIT )
-						{				
-							pSoldier->InternalSoldierReadyWeapon(pSoldier->ubDirection, FALSE, FALSE );
-						}
-						else if ( bGoBackToAimAfterHit == GO_TO_ALTERNATIVE_AIM_AFTER_HIT && (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND) )
-						{						
-							pSoldier->InternalSoldierReadyWeapon(pSoldier->ubDirection, FALSE, TRUE );
-						}
-						else if ( bGoBackToAimAfterHit == GO_TO_HTH_BREATH_AFTER_HIT && (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND))
-						{						
-							if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_NONE | IC_PUNCH) )
-							{
-								if ((((NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && gGameOptions.fNewTraitSystem ) ||
-									(HAS_SKILL_TRAIT( pSoldier, MARTIALARTS_OT ) && !gGameOptions.fNewTraitSystem ) ) && pSoldier->ubBodyType == REGMALE )
-								{
-									if(is_networked)
-										pSoldier->ChangeSoldierState( NINJA_BREATH, 0 , FALSE );
-									else
-										pSoldier->EVENT_InitNewSoldierAnim( NINJA_BREATH, 0 , FALSE );
-								}
-								else
-								{
-									if(is_networked)
-										pSoldier->ChangeSoldierState( PUNCH_BREATH, 0 , FALSE );
-									else
-										pSoldier->EVENT_InitNewSoldierAnim( PUNCH_BREATH, 0 , FALSE );
-								}
-							}
-							else if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_BLADE) )
-							{
-								if(is_networked)
-									pSoldier->ChangeSoldierState( KNIFE_BREATH, 0 , FALSE );
-								else
-									pSoldier->EVENT_InitNewSoldierAnim( KNIFE_BREATH, 0 , FALSE );
-							}
-						}
-						else if ( bGoBackToAimAfterHit == GO_TO_COWERING_AFTER_HIT )
-						{			
-							if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH)
-							{
-								if(is_networked)
-									pSoldier->ChangeSoldierState( START_COWER_CROUCHED, 0 , FALSE );
-								else
-									pSoldier->EVENT_InitNewSoldierAnim( START_COWER_CROUCHED, 0 , FALSE );
-							}
-							else if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_PRONE) 
-							{
-								if(is_networked)
-									pSoldier->ChangeSoldierState( START_COWER_PRONE, 0 , FALSE );
-								else
-									pSoldier->EVENT_InitNewSoldierAnim( START_COWER_PRONE, 0 , FALSE );
-							}
-						}
-						return( TRUE );
-					}
+					return( TRUE );
 				}
 				break;
 
@@ -1653,7 +3458,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 
 				// ATE: Change interface level.....
 				// CJC: only if we are a player merc
-				if ( (pSoldier->bTeam == gbPlayerNum) && !gTacticalStatus.fAutoBandageMode)
+				if ( (pSoldier->bTeam == OUR_TEAM) && !gTacticalStatus.fAutoBandageMode)
 				{
 					if ( pSoldier->ubID == gusSelectedSoldier )
 					{
@@ -1689,10 +3494,10 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				// CODE: Locate to target ( if an AI guy.. )
 				if ( gTacticalStatus.uiFlags & TURNBASED && (gTacticalStatus.uiFlags & INCOMBAT ) )
 				{
-					if ( pSoldier->bTeam != gbPlayerNum )
+					if ( pSoldier->bTeam != OUR_TEAM )
 					{
 						// only locate if the enemy is visible or he's aiming at a player
-						if ( pSoldier->bVisible != -1 || (pSoldier->ubTargetID != NOBODY && MercPtrs[ pSoldier->ubTargetID ]->bTeam == gbPlayerNum) )
+						if ( pSoldier->bVisible != -1 || (pSoldier->ubTargetID != NOBODY && MercPtrs[ pSoldier->ubTargetID ]->bTeam == OUR_TEAM) )
 						{
 							LocateGridNo( pSoldier->sTargetGridNo );
 						}
@@ -1701,87 +3506,8 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				break;
 
 			case 478:
-
-				// CODE: Decide to turn from hit.......
-				{
-					INT8		bNewDirection;
-					UINT32	uiChance;
-
-					// ONLY DO THIS IF CERTAIN CONDITIONS ARISE!
-					// For one, only do for mercs!
-					if ( pSoldier->ubBodyType <= REGFEMALE )
-					{
-						// Secondly, don't if we are going to collapse
-						if ( pSoldier->stats.bLife >= OKLIFE && pSoldier->bBreath > 0 && pSoldier->pathing.bLevel == 0 )
-						{
-							// Save old direction
-							pSoldier->aiData.uiPendingActionData1 = pSoldier->ubDirection;
-
-							// If we got a head shot...more chance of turning...
-							if ( pSoldier->ubHitLocation != AIM_SHOT_HEAD )
-							{
-								uiChance = Random( 100 );
-
-								// 30 % chance to change direction one way
-								if ( uiChance	< 30 )
-								{
-									bNewDirection = gOneCDirection[ pSoldier->ubDirection ];
-								}
-								// 30 % chance to change direction the other way
-								else if ( uiChance >= 30 && uiChance < 60 )
-								{
-									bNewDirection = gOneCCDirection[ pSoldier->ubDirection ];
-								}
-								// 30 % normal....
-								else
-								{
-									bNewDirection = pSoldier->ubDirection;
-								}
-
-								pSoldier->EVENT_SetSoldierDirection( bNewDirection );
-								pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubDirection );
-
-							}
-							else
-							{
-								// OK, 50% chance here to turn...
-								uiChance = Random( 100 );
-
-								if ( uiChance < 50 )
-								{
-									// OK, pick a larger direction to goto....
-									pSoldier->flags.uiStatusFlags |= SOLDIER_TURNINGFROMHIT;
-									// This becomes an attack busy situation
-									// 0verhaul:  There is an attack busy problem with this.  The soldier could be in mid-turn
-									// when another bullet is fired (auto-fire or dual-wield, for instance), and the soldier is
-									// knocked down in the middle of the turn.  In such a case, the attack busy does not get
-									// cancelled.  So if we indeed need to keep the attack busy (which may not be the case),
-									// we will need to find a more reliable method.  For now, I'm going to cancel out the
-									// ABC adjustment here and we'll see if there needs to be something in its place.
-									//gTacticalStatus.ubAttackBusyCount++;
-									DebugAttackBusy( String( "Soldier turning from a hit.  Not Increasing attack busy.  Now %d\n", gTacticalStatus.ubAttackBusyCount ) );
-
-									// Pick evenly between both
-									if ( Random( 50 ) < 25 )
-									{
-										bNewDirection = gOneCDirection[ pSoldier->ubDirection ];
-										bNewDirection = gOneCDirection[ bNewDirection ];
-										bNewDirection = gOneCDirection[ bNewDirection ];
-									}
-									else
-									{
-										bNewDirection = gOneCCDirection[ pSoldier->ubDirection ];
-										bNewDirection = gOneCCDirection[ bNewDirection ];
-										bNewDirection = gOneCCDirection[ bNewDirection ];
-									}
-
-									pSoldier->EVENT_SetSoldierDesiredDirection( bNewDirection );
-								}
-							}
-						}
-					}
-					break;
-				}
+				HandleAniCode_TurnFromHit_478( pSoldier );
+				break;
 
 			case 479:
 
@@ -1814,69 +3540,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				break;
 
 			case 481:
-				//INT32 sGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
-				//pSoldier->sTargetGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection))
-				if (pSoldier->sTargetGridNo == pSoldier->sGridNo)
-					pSoldier->sTargetGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
-
-				// CODE: CUT FENCE...
-				if (IsCuttableWireFenceAtGridNo(pSoldier->sTargetGridNo))
-				{
-					CutWireFence(pSoldier->sTargetGridNo);
-				}
-				else if (FindConcertina(pSoldier->sTargetGridNo))
-				{
-					RemoveFortification(pSoldier->sTargetGridNo);
-				}
-				else if (IsCutWireFenceAtGridNo(pSoldier->sTargetGridNo))
-				{
-					if(RepairWireFence(pSoldier->sTargetGridNo))
-					{
-						UseKitPoints(&(pSoldier->inv[HANDPOS]), 5 + Random(11), pSoldier);
-					}
-				}
-				else
-				{
-					pSoldier->usSoldierFlagMask &= ~SOLDIER_DOING_FORTIFICATION;
-
-					OBJECTTYPE* pObj = &(pSoldier->inv[HANDPOS]);					
-					
-					BOOLEAN fSuccess = FALSE;
-
-					if (pObj && pObj->exists() && HasItemFlag(pSoldier->inv[HANDPOS].usItem, (EMPTY_SANDBAG | FULL_SANDBAG | SHOVEL | CONCERTINA)))
-					{
-						if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, (FULL_SANDBAG | CONCERTINA)))
-						{
-							// Build the thing
-							//pSoldier->StartMultiTurnAction(MTA_FORTIFY);
-							fSuccess = pSoldier->ExecuteFortificationAction(MTA_FORTIFY);
-						}
-						else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, (EMPTY_SANDBAG)))
-						{
-							INT8 bOverTerrainType = GetTerrainType(pSoldier->sTargetGridNo);
-							if (bOverTerrainType == FLAT_GROUND || bOverTerrainType == DIRT_ROAD || bOverTerrainType == LOW_GRASS)
-							{
-								// check if we have a shovel in our second hand
-								OBJECTTYPE* pShovelObj = &(pSoldier->inv[SECONDHANDPOS]);
-
-								if (pShovelObj && pShovelObj->exists() && HasItemFlag(pSoldier->inv[SECONDHANDPOS].usItem, (SHOVEL)))
-								{
-									//pSoldier->StartMultiTurnAction(MTA_FILL_SANDBAG);
-									fSuccess = pSoldier->ExecuteFortificationAction(MTA_FILL_SANDBAG);
-								}
-							}
-						}
-						else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, (SHOVEL)))
-						{
-							//pSoldier->StartMultiTurnAction(MTA_REMOVE_FORTIFY);
-							if (FortificationExists(pSoldier->sTargetGridNo))
-								fSuccess = pSoldier->ExecuteFortificationAction(MTA_REMOVE_FORTIFY);
-							else
-								fSuccess = pSoldier->ExecuteFortificationAction(MTA_FORTIFY);
-						}
-					}
-					DirtyMercPanelInterface(pSoldier, DIRTYLEVEL2);
-				}
+				HandleAniCode_CutFence_481( pSoldier );
 				break;
 
 			case 482:
@@ -1965,359 +3629,14 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				break;
 
 			case 491:
-				// SANDRO - I've been here, messing with stuff...
-
-				// CODE: HANDLE RANDOM BREATH ANIMATION
-				//if ( pSoldier->stats.bLife > INJURED_CHANGE_THREASHOLD )
-				if ( pSoldier->stats.bLife >= OKLIFE )
+				if ( HandleAniCode_RandomBreathAnim_491( pSoldier ) )
 				{
-					// Increment time from last update
-					pSoldier->uiTimeOfLastRandomAction++;
-
-					if ( pSoldier->uiTimeOfLastRandomAction > TIME_FOR_RANDOM_ANIM_CHECK || pSoldier->stats.bLife < INJURED_CHANGE_THREASHOLD || GetDrunkLevel( pSoldier ) >= BORDERLINE )
-					{
-						pSoldier->uiTimeOfLastRandomAction = 0;
-
-						// Don't play these generally if this is the guy selected by player, as this one is "awaiting orders"
-						if (pSoldier->ubID != (UINT8)gusSelectedSoldier || Random( 10 ) == 0 ) 
-						{
-							// Don't do any in water!
-							// Also don't play if we are in the middle of something
-							if ( !pSoldier->MercInWater( ) && !pSoldier->flags.fTurningUntilDone )
-							{
-								// OK, make a dice roll
-								ubDiceRoll = (UINT8)Random( 100 );
-
-								// Determine what is in our hand;
-								usItem = pSoldier->inv[ HANDPOS ].usItem;
-
-								// Default to nothing in hand ( nothing in quotes, we do have something but not just visible )
-								ubRandomHandIndex = RANDOM_ANIM_NOTHINGINHAND;
-
-								if ( pSoldier->inv[ HANDPOS ].exists() == true )
-								{
-									if ( Item[ usItem ].usItemClass == IC_GUN )
-									{
-										//										if ( (Item[ usItem ].fFlags & ITEM_TWO_HANDED) )
-										if ( (Item[ usItem ].twohanded ) )
-										{
-											// Set to rifle
-											ubRandomHandIndex = RANDOM_ANIM_RIFLEINHAND;
-										}
-										//else
-										//{
-										//	// Don't EVER do a trivial anim...
-										//	break;
-										//	ubRandomHandIndex = RANDOM_ANIM_NOTHINGORPISTOLINHAND;
-										//}
-									}
-								}
-
-								// Check which animation to play....
-								for ( cnt = 0; cnt < MAX_RANDOM_ANIMS_PER_BODYTYPE; cnt++ )
-								{
-									pAnimDef = &( gRandomAnimDefs[ pSoldier->ubBodyType ][ cnt ] );
-
-									if ( pAnimDef->sAnimID	!= 0 )
-									{
-										BOOLEAN fStarving = FALSE;
-										UINT8 foodsituation;
-										UINT8 watersituation;
-										GetFoodSituation( pSoldier, &foodsituation, &watersituation );
-										if ( foodsituation >= FOOD_VERY_LOW || watersituation >= FOOD_VERY_LOW )
-											fStarving = TRUE;
-
-										// If it's an injured animation and we are not in the threashold....
-										if ( ( pAnimDef->ubFlags & RANDOM_ANIM_INJURED ) && pSoldier->stats.bLife >= INJURED_CHANGE_THREASHOLD && pSoldier->bPoisonSum <= 0 && !fStarving )
-										{
-											continue;
-										}
-
-										// If we need to do an injured one, don't do any others...
-										if ( !( pAnimDef->ubFlags & RANDOM_ANIM_INJURED ) && (pSoldier->stats.bLife < INJURED_CHANGE_THREASHOLD || pSoldier->bPoisonSum > 0 || fStarving) )
-										{
-											continue;
-										}
-
-										// If it's a drunk animation and we are not in the threashold....
-										if ( ( pAnimDef->ubFlags & RANDOM_ANIM_DRUNK ) && GetDrunkLevel( pSoldier ) < BORDERLINE && pSoldier->bPoisonSum <= 0 && !fStarving )
-										{
-											continue;
-										}
-
-										// If we need to do an injured one, don't do any others...
-										if ( !( pAnimDef->ubFlags & RANDOM_ANIM_DRUNK ) && (GetDrunkLevel( pSoldier ) >= BORDERLINE || pSoldier->bPoisonSum > 0 || fStarving) )
-										{
-											continue;
-										}
-
-										// Check if it's our hand
-										/*if ( pAnimDef->ubHandRestriction != RANDOM_ANIM_IRRELEVENTINHAND && pAnimDef->ubHandRestriction != ubRandomHandIndex )
-										{
-											continue;
-										}*/
-
-										// Don't do this if a pistol in hand
-										if ( ubRandomHandIndex == RANDOM_ANIM_RIFLEINHAND && pAnimDef->sAnimID == BIGGUY_STONE )
-										{
-											continue;
-										}
-
-										// Check if it's casual and we're in combat and it's not our guy
-										if ( ( pAnimDef->ubFlags & RANDOM_ANIM_CASUAL ) )
-										{
-											// If he's a bad guy, do not do it!
-											if ( pSoldier->bTeam != gbPlayerNum	|| ( gTacticalStatus.uiFlags & INCOMBAT ) )
-											{
-												continue;
-											}
-										}
-										
-										// If it is lookaround animation, don't play it if we see at least one enemy
-										if ( pAnimDef->ubFlags & RANDOM_ANIM_LOOKAROUND )
-										{
-											// enemy on sight, don't pretend we don't see him!
-											if ( pSoldier->aiData.bOppCnt > 0 )
-											{
-												continue;
-											}
-										}
-										
-										// If it is lookaround animation, don't play it if we see at least one enemy
-										if ( pAnimDef->ubFlags & RANDOM_ANIM_SHOWOFF )
-										{
-											// enemy on sight, don't pretend we don't see him!
-											if ( pSoldier->ubProfile != NO_PROFILE )
-											{
-												if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait != CHAR_TRAIT_SHOWOFF && Random( 10 ) < 9 )
-												{
-													continue;
-												}
-											}
-											else 
-											{
-												if ( Random( 10 ) < 7 )
-												{
-													continue;
-												}
-											}
-										}
-
-										// If we are an alternate big guy and have been told to use a normal big merc ani...
-										//if ( ( pAnimDef->ubFlags & RANDOM_ANIM_FIRSTBIGMERC ) && ( pSoldier->uiAnimSubFlags & SUB_ANIM_BIGGUYTHREATENSTANCE ) )
-										if ( ( pAnimDef->ubFlags & RANDOM_ANIM_FIRSTBIGMERC ) && !( DecideAltAnimForBigMerc( pSoldier )) )
-										{
-											continue;
-										}
-
-										// If we are a normal big guy and have been told to use an alternate big merc ani...
-										//if ( ( pAnimDef->ubFlags & RANDOM_ANIM_SECONDBIGMERC ) && !( pSoldier->uiAnimSubFlags & SUB_ANIM_BIGGUYTHREATENSTANCE ) )
-										if ( ( pAnimDef->ubFlags & RANDOM_ANIM_SECONDBIGMERC ) && ( DecideAltAnimForBigMerc( pSoldier )) )
-										{
-											continue;
-										}
-
-										// Check if it's the proper height
-										if ( pAnimDef->ubAnimHeight == gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
-										{
-											// OK, If we rolled a value that lies within the range for this random animation, use this one!
-											if ( ubDiceRoll >= pAnimDef->ubStartRoll && ubDiceRoll <= pAnimDef->ubEndRoll )
-											{
-												// Are we playing a sound
-												if ( pAnimDef->sAnimID == RANDOM_ANIM_SOUND )
-												{
-													if (!IsFastForwardMode() && PlayerCanHearNoise(pSoldier))
-													{
-														if (pSoldier->ubBodyType == COW)
-														{
-															if (Random(10) == 1)
-															{
-																if ((gTacticalStatus.uiFlags & INCOMBAT) && pSoldier->bVisible == -1)
-																{
-																	// DO this every 10th time or so...
-																	if (Random(100) < 10)
-																	{
-																		// Play sound
-																		PlayJA2SampleFromFile(pAnimDef->zSoundFile, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
-																	}
-																}
-																else
-																{
-																	// Play sound
-																	PlayJA2SampleFromFile(pAnimDef->zSoundFile, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
-																}
-															}
-														}
-														else if (pSoldier->ubBodyType == CROW)
-														{
-															if (Random(4) == 1)
-															{
-																if ((gTacticalStatus.uiFlags & INCOMBAT) && pSoldier->bVisible == -1)
-																{
-																	// DO this every 10th time or so...
-																	if (Random(100) < 10)
-																	{
-																		// Play sound
-																		PlayJA2SampleFromFile(pAnimDef->zSoundFile, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
-																	}
-																}
-																else
-																{
-																	// Play sound
-																	PlayJA2SampleFromFile(pAnimDef->zSoundFile, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
-																}
-															}
-														}
-														else
-														{
-															// Play sound
-															PlayJA2SampleFromFile(pAnimDef->zSoundFile, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
-														}
-													}
-												}
-												else
-												{
-													if ( pAnimDef->ubHandRestriction != RANDOM_ANIM_IRRELEVENTINHAND && pAnimDef->ubHandRestriction != ubRandomHandIndex )
-													{
-														// only if we are told to play an anim without rifle and we have a rifle (we can lower it for an instance), not vice versa
-														if ( pAnimDef->ubHandRestriction == RANDOM_ANIM_RIFLEINHAND && ubRandomHandIndex != RANDOM_ANIM_RIFLEINHAND )
-														{
-															continue;
-														}
-														// this is not for enemy fools, only for cool mercs
-														if ( pSoldier->bTeam != gbPlayerNum )
-														{
-															continue;
-														}
-														// these funny moves are not likely to be used in combat
-														if ( ( gTacticalStatus.uiFlags & INCOMBAT ) )
-														{
-															if ( pSoldier->aiData.bMorale < 95 ) // .. unless we are really confident about ourselves
-															{ 
-																continue;
-															}
-															else 
-															{ 
-																if ( Random( 2 ) == 1 ) // even if we are, still make them show seldom
-																	continue;
-															}
-														}
-														if ( Random( 4 ) == 1 ) // make this rare as we need to lower the weapon -> make the move -> raise the weapon again... rather show off
-														{ 
-															continue;
-														}
-													}
-													// generally make funny moves less common in combat, we need to focus!
-													if ( ( gTacticalStatus.uiFlags & INCOMBAT ) && !( pAnimDef->ubFlags & ( RANDOM_ANIM_INJURED )) && !( pAnimDef->ubFlags & ( RANDOM_ANIM_DRUNK )) && !( pAnimDef->ubFlags & ( RANDOM_ANIM_LOOKAROUND )) )
-													{
-														if ( Random( 3 ) == 1 )
-															continue;
-													}
-													// finally if we got here, send state change
-													pSoldier->ChangeSoldierState( pAnimDef->sAnimID, 0 , FALSE );
-												}
-												return( TRUE );
-											}
-										}
-									}
-								}
-							}
-						}
-					}
+					return( TRUE );
 				}
 				break;
 
 			case 492:
-
-
-				// SIGNAL DODGE!
-				// ATE: Only do if we're not in special case...
-				if ( !( pSoldier->flags.uiStatusFlags & SOLDIER_NPC_DOING_PUNCH ) )
-				{
-					SOLDIERTYPE *pTSoldier;
-					UINT32 uiMercFlags;
-					UINT16 usSoldierIndex;
-
-					if ( FindSoldier( pSoldier->sTargetGridNo, &usSoldierIndex, &uiMercFlags, FIND_SOLDIER_GRIDNO ) )
-					{
-						GetSoldier( &pTSoldier, usSoldierIndex );
-
-						// IF WE ARE AN ANIMAL, CAR, MONSTER, DONT'T DODGE
-						if ( IS_MERC_BODY_TYPE( pTSoldier ) )
-						{
-							// ONLY DODGE IF WE ARE SEEN
-							//if (pTSoldier->aiData.bOppList[pSoldier->ubID] != NOT_HEARD_OR_SEEN || pTSoldier->bTeam == pSoldier->bTeam)
-							if (pTSoldier->aiData.bOppList[pSoldier->ubID] == SEEN_CURRENTLY || pTSoldier->bTeam == pSoldier->bTeam)
-							{
-								if ( gAnimControl[ pTSoldier->usAnimState ].ubHeight == ANIM_STAND )
-								{
-									// OK, stop merc....
-									pTSoldier->EVENT_StopMerc( pTSoldier->sGridNo, pTSoldier->ubDirection );
-
-									if ( pTSoldier->bTeam != gbPlayerNum )
-									{
-										DebugAI(AI_MSG_INFO, pTSoldier, String("CancelAIAction: dodge"));
-										CancelAIAction( pTSoldier, TRUE );
-									}
-
-									// SANDRO - Set go back to aim after hit flag
-									if (( Item[ pTSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_BLADE | IC_PUNCH | IC_NONE) ) && 
-										pTSoldier->stats.bLife > 30 && 
-										pTSoldier->bBreath > 25 && 
-										(gAnimControl[ pTSoldier->usAnimState ].ubEndHeight == ANIM_STAND) )
-									{
-										pTSoldier->flags.bGoBackToAimAfterHit = GO_TO_HTH_BREATH_AFTER_HIT;
-									}
-									// If we were aiming
-									// actually no... favor htH a bit more, by making the opponent drop his readied stance when attacked in close combat, regardless he will dodge it or not
-									//else if ( gAnimControl[ pTSoldier->usAnimState ].uiFlags & ANIM_FIREREADY )
-									//{
-									//	if ( gAnimControl[ pTSoldier->usAnimState ].uiFlags & ANIM_ALT_WEAPON_HOLDING ) // alternative weapon holding stance
-									//		pTSoldier->flags.bGoBackToAimAfterHit = GO_TO_ALTERNATIVE_AIM_AFTER_HIT;
-									//	else // standard
-									//		pTSoldier->flags.bGoBackToAimAfterHit = GO_TO_AIM_AFTER_HIT;
-									//}
-									// if we were cowering (this is different from the bellow, we don't use that status flag for this animation)
-									else if ( pTSoldier->usAnimState == COWERING )
-									{
-										pTSoldier->flags.bGoBackToAimAfterHit = GO_TO_COWERING_AFTER_HIT;
-									}
-									else 
-									{
-										pTSoldier->flags.bGoBackToAimAfterHit = NO_SPEC_STANCE_AFTER_HIT;
-									}
-
-									// Turn towards the person!
-									pTSoldier->EVENT_SetSoldierDesiredDirection( GetDirectionToSpot( pSoldier->sGridNo, pTSoldier ) );						
-
-									// PLAY SOLDIER'S DODGE ANIMATION
-									pTSoldier->ChangeSoldierState( DODGE_ONE, 0 , FALSE );
-
-									// SANDRO - after dodging melee attack go to apropriate stance
-									//if ( (gAnimControl[ pTSoldier->usAnimState ].ubHeight == ANIM_STAND) && pTSoldier->stats.bLife > 30 && pTSoldier->bBreath > 25 && (Item[pTSoldier->inv[HANDPOS].usItem].usItemClass == IC_PUNCH || Item[pTSoldier->inv[HANDPOS].usItem].usItemClass == IC_NONE))
-									//{
-									//	if ((((NUM_SKILL_TRAITS( pTSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && gGameOptions.fNewTraitSystem ) ||
-									//		(HAS_SKILL_TRAIT( pTSoldier, MARTIALARTS_OT ) && !gGameOptions.fNewTraitSystem ) ) &&
-									//		 pTSoldier->ubBodyType == REGMALE )
-									//	{
-									//		//pTSoldier->usPendingAnimation = NINJA_GOTOBREATH;
-									//		pTSoldier->usPendingAnimation = NINJA_BREATH ;
-									//	}
-									//	else
-									//	{
-									//		pTSoldier->usPendingAnimation = PUNCH_BREATH ;
-									//	}
-									//}
-									//else if ( (gAnimControl[ pTSoldier->usAnimState ].ubHeight == ANIM_STAND) && pTSoldier->stats.bLife > 30 && pTSoldier->bBreath > 25 && (Item[pTSoldier->inv[HANDPOS].usItem].usItemClass == IC_BLADE))
-									//{
-									//	//pTSoldier->usPendingAnimation = KNIFE_GOTOBREATH;
-									//	pTSoldier->usPendingAnimation = KNIFE_BREATH ;
-									//}
-								}
-							}
-						}
-					}
-				}
+				HandleAniCode_SignalDodge_492( pSoldier );
 				break;
 
 			case 493:
@@ -2393,133 +3712,10 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 				return( TRUE );
 
 			case 497:
-
-				// CODE: CHECK FOR UNCONSCIOUS OR DEATH
-				// IF 496 - GOTO PREVIOUS ANIMATION, OTHERWISE PAUSE ANIMATION
-				if ( pSoldier->stats.bLife == 0 )
 				{
-
-					//HandleSoldierDeath( pSoldier );
-					// If guy is now dead, and we have not played death sound before, play
-					if ( !pSoldier->flags.fDeadSoundPlayed	)
-					{
-						if ( pSoldier->usAnimState != JFK_HITDEATH )
-						{
-							pSoldier->DoMercBattleSound( BATTLE_SOUND_DIE1 );
-							pSoldier->flags.fDeadSoundPlayed = TRUE;
-						}
-					}
-
-					if ( gGameSettings.fOptions[ TOPTION_BLOOD_N_GORE ] )
-					{
-						// If we are dead, play some death animations!!
-						switch( pSoldier->usAnimState )
-						{
-						case FLYBACK_HIT:
-							pSoldier->ChangeSoldierState( FLYBACK_HIT_DEATH, 0, FALSE );
-							break;
-
-						case GENERIC_HIT_DEATHTWITCHNB:
-						case FALLFORWARD_FROMHIT_STAND:
-						case ENDFALLFORWARD_FROMHIT_CROUCH:
-
-							pSoldier->ChangeSoldierState( GENERIC_HIT_DEATH, 0, FALSE );
-							break;
-
-						case FALLBACK_HIT_DEATHTWITCHNB:
-						case FALLBACK_HIT_STAND:
-							pSoldier->ChangeSoldierState( FALLBACK_HIT_DEATH, 0, FALSE );
-							break;
-
-						case PRONE_HIT_DEATHTWITCHNB:
-						case PRONE_LAY_FROMHIT:
-
-							pSoldier->ChangeSoldierState( PRONE_HIT_DEATH, 0, FALSE );
-							break;
-
-						case FALLOFF:
-							pSoldier->ChangeSoldierState( FALLOFF_DEATH, 0, FALSE );
-							break;
-
-						case FALLFORWARD_ROOF:
-							pSoldier->ChangeSoldierState( FALLOFF_FORWARD_DEATH, 0, FALSE);
-							break;
-
-						case ADULTMONSTER_DYING:
-							pSoldier->ChangeSoldierState( ADULTMONSTER_DYING_STOP, 0, FALSE);
-							break;
-
-						case LARVAE_DIE:
-							pSoldier->ChangeSoldierState( LARVAE_DIE_STOP, 0, FALSE);
-							break;
-
-						case QUEEN_DIE:
-							pSoldier->ChangeSoldierState( QUEEN_DIE_STOP, 0, FALSE);
-							break;
-
-						case INFANT_DIE:
-							pSoldier->ChangeSoldierState( INFANT_DIE_STOP, 0, FALSE);
-							break;
-
-						case CRIPPLE_DIE:
-							pSoldier->ChangeSoldierState( CRIPPLE_DIE_STOP, 0, FALSE);
-							break;
-
-						case ROBOTNW_DIE:
-							pSoldier->ChangeSoldierState( ROBOTNW_DIE_STOP, 0, FALSE);
-							break;
-
-						case CRIPPLE_DIE_FLYBACK:
-							pSoldier->ChangeSoldierState( CRIPPLE_DIE_FLYBACK_STOP, 0, FALSE);
-							break;
-
-						default:
-							// IF we are here - something is wrong - we should have a death animation here
-							DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Soldier Ani: Death sequence needed for animation %d", pSoldier->usAnimState ) );
-
-						}
-					}
-					else
-					{
-						BOOLEAN fMadeCorpse;
-
-						CheckForAndHandleSoldierDeath( pSoldier, &fMadeCorpse );
-
-						// ATE: Needs to be FALSE!
-						return( FALSE );
-					}
-					return( TRUE );
-
-				}
-				else
-				{
-					// We can safely be here as well.. ( ie - next turn we may be able to get up )
-					// DO SOME CHECKS HERE TO FREE UP ATTACKERS IF WE ARE WAITING AT SPECIFIC ANIMATIONS
-					if ( ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_HITFINISH ) )
-					{
-						gfPotentialTeamChangeDuringDeath = TRUE;
-
-						// 0verhaul: This is now already handled
-						// Release attacker
-						// DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Releasesoldierattacker, code 497 = check for death") );
-						// ReleaseSoldiersAttacker( pSoldier );
-
-						// ATE: OK - the above call can potentially
-						// render the soldier bactive to false - check heare
-						if ( !pSoldier->bActive )
-						{
-							return( FALSE );
-						}
-
-						gfPotentialTeamChangeDuringDeath = FALSE;
-
-						// FREEUP GETTING HIT FLAG
-						pSoldier->flags.fGettingHit = FALSE;
-					}
-
-					HandleCheckForDeathCommonCode( pSoldier );
-
-					return( TRUE );
+					AniEventResult eRes = HandleAniCode_CheckUnconsciousOrDeath_497( pSoldier );
+					if ( eRes == ANI_EVENT_RETURN_TRUE ) return( TRUE );
+					if ( eRes == ANI_EVENT_RETURN_FALSE ) return( FALSE );
 				}
 				break;
 
@@ -2537,7 +3733,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 						pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
 						pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
 						// "artificially" set lock ui flag in this case
-						if (pSoldier->bTeam == gbPlayerNum)
+						if (pSoldier->bTeam == OUR_TEAM)
 						{
 							//AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, Message[STR_INTERRUPT] );
 							guiPendingOverrideEvent = LU_BEGINUILOCK;								
@@ -2560,304 +3756,8 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 
 				// JUMP TO NEXT STATIONARY ANIMATION ACCORDING TO HEIGHT
 			case 499:
+				return( HandleAniCode_EndOfAnimStanceChain_499( pSoldier ) );
 
-				if (!(pSoldier->flags.uiStatusFlags & SOLDIER_PC))
-				{
-					if ( pSoldier->aiData.bAction == AI_ACTION_PULL_TRIGGER )
-					{
-						if ( pSoldier->usAnimState == AI_PULL_SWITCH && gTacticalStatus.ubAttackBusyCount == 0 && gubElementsOnExplosionQueue == 0 )
-						{
-							FreeUpNPCFromPendingAction( pSoldier );
-						}
-					}
-					else if ( pSoldier->aiData.bAction == AI_ACTION_PENDING_ACTION
-						|| pSoldier->aiData.bAction == AI_ACTION_OPEN_OR_CLOSE_DOOR
-						|| pSoldier->aiData.bAction == AI_ACTION_YELLOW_ALERT
-						|| pSoldier->aiData.bAction == AI_ACTION_RED_ALERT
-						|| pSoldier->aiData.bAction == AI_ACTION_PULL_TRIGGER
-						|| pSoldier->aiData.bAction == AI_ACTION_CREATURE_CALL
-						|| pSoldier->aiData.bAction == AI_ACTION_UNLOCK_DOOR
-						|| pSoldier->aiData.bAction == AI_ACTION_LOCK_DOOR	)
-					{
-						if ( pSoldier->usAnimState == PICKUP_ITEM || pSoldier->usAnimState == ADJACENT_GET_ITEM || pSoldier->usAnimState == ADJACENT_GET_ITEM_CROUCHED || pSoldier->usAnimState == DROP_ITEM || pSoldier->usAnimState == END_OPEN_DOOR || pSoldier->usAnimState == END_OPEN_DOOR_CROUCHED || pSoldier->usAnimState == CLOSE_DOOR || pSoldier->usAnimState == MONSTER_UP || pSoldier->usAnimState == AI_RADIO || pSoldier->usAnimState == AI_CR_RADIO || pSoldier->usAnimState == END_OPENSTRUCT || pSoldier->usAnimState == END_OPENSTRUCT_CROUCHED || pSoldier->usAnimState == QUEEN_CALL )
-						{
-							FreeUpNPCFromPendingAction( pSoldier );
-						}
-					}
-				}
-
-				ubDesiredHeight = pSoldier->ubDesiredHeight;
-
-				// Check if we are at the desired height
-				if ( pSoldier->ubDesiredHeight == gAnimControl[ pSoldier->usAnimState ].ubEndHeight || pSoldier->ubDesiredHeight == NO_DESIRED_HEIGHT )
-				{
-					// Adjust movement mode......
-					if ( pSoldier->bTeam == gbPlayerNum && !pSoldier->flags.fContinueMoveAfterStanceChange )
-					{
-						usUIMovementMode =	pSoldier->GetMoveStateBasedOnStance( gAnimControl[ pSoldier->usAnimState ].ubEndHeight );
-
-						// ATE: if we are currently running but have been told to walk, don't!
-						if ( pSoldier->usMovementMode == RUNNING && usUIMovementMode == WALKING )
-						{
-							// No!
-						}
-						else
-						{
-							pSoldier->usMovementMode = usUIMovementMode;
-						}
-					}
-
-					if (pSoldier->usAnimState == DODGE_ONE && pSoldier->usPendingAnimation == NO_PENDING_ANIMATION )
-					{						
-						INT8 bGoBackToAimAfterHit = pSoldier->flags.bGoBackToAimAfterHit;
-						pSoldier->flags.bGoBackToAimAfterHit = NO_SPEC_STANCE_AFTER_HIT;
-
-						// CODE: HANDLE ANY RANDOM HIT VARIATIONS WE WISH TO DO.....
-						if ( pSoldier->stats.bLife >= OKLIFE && bGoBackToAimAfterHit )
-						{
-							if ( bGoBackToAimAfterHit == GO_TO_AIM_AFTER_HIT )
-							{		
-								pSoldier->InternalSoldierReadyWeapon(pSoldier->ubDirection, FALSE, FALSE );
-							}
-							else if ( bGoBackToAimAfterHit == GO_TO_ALTERNATIVE_AIM_AFTER_HIT && (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND) )
-							{						
-								pSoldier->InternalSoldierReadyWeapon(pSoldier->ubDirection, FALSE, TRUE );
-							}
-							else if ( bGoBackToAimAfterHit == GO_TO_HTH_BREATH_AFTER_HIT && (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND))
-							{						
-								if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_NONE | IC_PUNCH) )
-								{
-									if ((((NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 )) && gGameOptions.fNewTraitSystem ) ||
-										(HAS_SKILL_TRAIT( pSoldier, MARTIALARTS_OT ) && !gGameOptions.fNewTraitSystem ) ) && pSoldier->ubBodyType == REGMALE )
-									{
-										if(is_networked)
-											pSoldier->ChangeSoldierState( NINJA_BREATH, 0 , FALSE );
-										else
-											pSoldier->EVENT_InitNewSoldierAnim( NINJA_BREATH, 0 , FALSE );
-									}
-									else
-									{
-										if(is_networked)
-											pSoldier->ChangeSoldierState( PUNCH_BREATH, 0 , FALSE );
-										else
-											pSoldier->EVENT_InitNewSoldierAnim( PUNCH_BREATH, 0 , FALSE );
-									}
-								}
-								else if ( Item[ pSoldier->inv[HANDPOS].usItem ].usItemClass & (IC_BLADE) )
-								{
-									if(is_networked)
-										pSoldier->ChangeSoldierState( KNIFE_BREATH, 0 , FALSE );
-									else
-										pSoldier->EVENT_InitNewSoldierAnim( KNIFE_BREATH, 0 , FALSE );
-								}
-							}
-							else if ( bGoBackToAimAfterHit == GO_TO_COWERING_AFTER_HIT )
-							{			
-								if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH)
-								{
-									if(is_networked)
-										pSoldier->ChangeSoldierState( START_COWER_CROUCHED, 0 , FALSE );
-									else
-										pSoldier->EVENT_InitNewSoldierAnim( START_COWER_CROUCHED, 0 , FALSE );
-								}
-								else if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_PRONE) 
-								{
-									if(is_networked)
-										pSoldier->ChangeSoldierState( START_COWER_PRONE, 0 , FALSE );
-									else
-										pSoldier->EVENT_InitNewSoldierAnim( START_COWER_PRONE, 0 , FALSE );
-								}
-							}
-							return( TRUE );
-						}
-					}
-
-					pSoldier->ubDesiredHeight = NO_DESIRED_HEIGHT;
-
-					// 0verhaul:	This is moved to the animation state transition code to make sure it isn't sidestepped.
-					// if (pSoldier->flags.fChangingStanceDueToSuppression)
-					// {
-					//	pSoldier->flags.fChangingStanceDueToSuppression = FALSE;
-					//	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Freeing up attacker - end of suppression stance change") );
-					//	ReduceAttackBusyCount( pSoldier->ubSuppressorID, FALSE );
-					// }
-
-					if ( pSoldier->usPendingAnimation == NO_PENDING_ANIMATION && 
-						( pSoldier->flags.bTurningFromPronePosition != TURNING_FROM_PRONE_ENDING_UP_FROM_MOVE ) && 
-						( pSoldier->flags.bTurningFromPronePosition != TURNING_FROM_PRONE_ON ) )
-					{
-						if ( gTacticalStatus.ubAttackBusyCount == 0 )
-						{
-							// OK, UNSET INTERFACE FIRST
-							UnSetUIBusy( pSoldier->ubID );
-							// ( before we could get interrupted potentially by an interrupt )
-						}
-					}
-
-					// Check to see if we have changed stance and need to update visibility
-					if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_STANCECHANGEANIM)
-					{
-						if ( pSoldier->usPendingAnimation == NO_PENDING_ANIMATION && 
-							gTacticalStatus.ubAttackBusyCount == 0 && 
-							pSoldier->flags.bTurningFromPronePosition != TURNING_FROM_PRONE_ENDING_UP_FROM_MOVE && 
-							pSoldier->flags.bTurningFromPronePosition != TURNING_FROM_PRONE_ON )
-						{
-							HandleSight(pSoldier,SIGHT_LOOK | SIGHT_RADIO | SIGHT_INTERRUPT );
-						}
-						else
-						{
-							HandleSight(pSoldier,SIGHT_LOOK | SIGHT_RADIO );
-						}
-
-						// Keep ui busy if we are now in a hidden interrupt
-						// say we're prone and we crouch, we may get a hidden
-						// interrupt and in such a case we'd really like the UI
-						// still locked
-						if ( gfHiddenInterrupt )
-						{
-							guiPendingOverrideEvent	= LA_BEGINUIOURTURNLOCK;
-							HandleTacticalUI( );
-						}
-
-						// ATE: Now, check AI guy to cancel what he was going....
-						HandleSystemNewAISituation( pSoldier, TRUE );
-
-						// sevenfm: update tree visibility after changing stance
-						if (//pSoldier->bVisible != -1 && 
-							pSoldier->bTeam != OUR_TEAM && 
-							(pSoldier->bTeam != MILITIA_TEAM || !gGameExternalOptions.bWeSeeWhatMilitiaSeesAndViceVersa))
-							UpdateTreeVisibility();
-					}
-
-					// Have we finished opening doors?
-					// 0verhaul:  Added additional check:  Are we told to stop at this point, maybe due to being interrupted?
-					if ( !pSoldier->flags.fNoAPToFinishMove &&
-						(pSoldier->usAnimState == END_OPEN_DOOR || 
-						pSoldier->usAnimState == END_OPEN_DOOR_CROUCHED || 
-						pSoldier->usAnimState == CRIPPLE_CLOSE_DOOR || 
-						pSoldier->usAnimState == CRIPPLE_END_OPEN_DOOR ) )
-					{
-						// Are we told to continue movement...?
-						if ( pSoldier->bEndDoorOpenCode == 1 )
-						{
-							DebugAI(String("AdjustToNextAnimationFrame: bEndDoorOpenCode = %d", pSoldier->bEndDoorOpenCode));
-							// OK, set this value to 2 such that once we are into a new gridno,
-							// we close the door!
-							pSoldier->bEndDoorOpenCode = 2;
-
-							// yes..
-							pSoldier->EVENT_GetNewSoldierPath( pSoldier->pathing.sFinalDestination, pSoldier->usMovementMode );
-							DebugAI(String("AdjustToNextAnimationFrame: found new path to sFinalDestination %d", pSoldier->pathing.sFinalDestination));
-
-							if ( !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_MOVING ) ) )
-							{								
-								if (!TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination))
-								{
-									DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: end door open code"));
-									CancelAIAction( pSoldier, FORCE );
-								}
-							}
-
-							// OK, this code, pSoldier->bEndDoorOpenCode will be set to 0 if anythiing
-							// cuases guy to stop - StopMerc() will set it...
-
-							return( TRUE );
-						}
-					}
-
-					// Check if we should contine into a moving animation
-					if ( pSoldier->usPendingAnimation != NO_PENDING_ANIMATION )
-					{
-						UINT16 usPendingAnimation = pSoldier->usPendingAnimation;
-
-						pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
-						pSoldier->ChangeSoldierState( usPendingAnimation, 0, FALSE );
-						return( TRUE );
-					}
-
-					// Alrighty, do we wish to continue
-					if ( pSoldier->flags.fContinueMoveAfterStanceChange )
-					{
-						// OK, if the code is == 2, get the path and try to move....
-						if ( pSoldier->flags.fContinueMoveAfterStanceChange == 2 )
-						{
-							pSoldier->pathing.usPathIndex++;
-
-							if ( pSoldier->pathing.usPathIndex > pSoldier->pathing.usPathDataSize )
-							{
-								pSoldier->pathing.usPathIndex = pSoldier->pathing.usPathDataSize;
-							}
-
-							if ( pSoldier->pathing.usPathIndex == pSoldier->pathing.usPathDataSize )
-							{
-								// Stop, don't do anything.....
-								// 0verhaul:	Only if not at the final destination
-								// Another reason for rebuilding the animation system.	This should be part of a common
-								// path continuation code so that any other bug fixes won't need to be duplicated in other areas.
-								if ( pSoldier->sGridNo != pSoldier->pathing.sFinalDestination)
-								{
-									if ( !pSoldier->EVENT_InternalGetNewSoldierPath( pSoldier->pathing.sFinalDestination, pSoldier->usMovementMode, 2, FALSE ) )
-									{
-									}
-								}
-							}
-							else
-							{
-								pSoldier->EVENT_InitNewSoldierAnim( pSoldier->usMovementMode, 0 , FALSE );
-
-								// UNSET LOCK PENDING ACTION COUNTER FLAG
-								pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
-
-							}
-						}
-						else
-						{
-							SelectMoveAnimationFromStance( pSoldier );
-						}
-
-						pSoldier->flags.fContinueMoveAfterStanceChange = FALSE;
-						return( TRUE );
-					}
-					pSoldier->SoldierGotoStationaryStance( );
-					return( TRUE );
-				}
-				else
-				{
-					ubCurrentHeight = gAnimControl[ pSoldier->usAnimState ].ubEndHeight;
-
-					// We need to go more, continue
-					if ( ubDesiredHeight == ANIM_STAND && ubCurrentHeight == ANIM_CROUCH )
-					{
-						// Return here because if now, we will skipp a few frames
-						pSoldier->ChangeSoldierState( KNEEL_UP, 0 , FALSE );
-						return( TRUE );
-					}
-					if ( ubDesiredHeight == ANIM_CROUCH && ubCurrentHeight == ANIM_STAND )
-					{
-						// Return here because if now, we will skipp a few frames
-						pSoldier->ChangeSoldierState( KNEEL_DOWN, 0 , FALSE );
-						return( TRUE );
-					}
-					else if ( ubDesiredHeight == ANIM_PRONE && ubCurrentHeight == ANIM_CROUCH )
-					{
-						// Return here because if now, we will skipp a few frames
-						pSoldier->ChangeSoldierState( PRONE_DOWN, 0 , FALSE );
-						return( TRUE );
-					}
-					else if ( ubDesiredHeight == ANIM_CROUCH && ubCurrentHeight == ANIM_PRONE )
-					{
-						// Return here because if now, we will skipp a few frames
-						pSoldier->ChangeSoldierState( PRONE_UP, 0 , FALSE );
-						return( TRUE );
-					}
-				}
-				// IF we are here - something is wrong - we should have a death animation here
-#ifdef JA2BETAVERSION
-				ScreenMsg( FONT_ORANGE, MSG_BETAVERSION, L"Soldier Ani: GOTO Stance not chained properly: %d %d %d", ubDesiredHeight, ubCurrentHeight, pSoldier->usAnimState );
-#endif
-
-				pSoldier->SoldierGotoStationaryStance( );
-				return( TRUE );
 			}
 
 			// Adjust frame control pos, and try again
@@ -2918,781 +3818,10 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 		}
 		else if ( sNewAniFrame > 699 && sNewAniFrame < 799 )
 		{
-			switch( sNewAniFrame )
+			// Gemini: handle 700-798 sound animation codes
+			if ( !HandleAnimationSoundCode( pSoldier, sNewAniFrame ) )
 			{
-			case 702:
-				// Play fall to knees sound
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_1 + Random(2) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 703:
-			case 704:
-
-				// Play footprints
-				PlaySoldierFootstepSound( pSoldier );
-				break;
-
-			case 705:
-				// PLay body splat sound
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)BODY_SPLAT_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 706:
-				// PLay head splat
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)HEADSPLAT_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) , TRUE );
-				break;
-
-			case 707:
-				// PLay creature battle cry
-				//PlayJA2StreamingSample( (UINT8)CREATURE_BATTLECRY_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-				PlayJA2Sample( (UINT8)CREATURE_BATTLECRY_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-				break;
-
-			case 708:
-
-				// PLay lock n' load sound for gun....
-				// Get LNL sound for current gun
-				{
-					UINT16	usItem;
-					UINT16	usSoundID;
-
-					usItem = pSoldier->inv[ HANDPOS ].usItem;
-
-					OBJECTTYPE* pObjUsed =  pSoldier->GetUsedWeapon( &pSoldier->inv[ HANDPOS ] );
-					UINT16 usItemUsemUsed = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ HANDPOS ] );
-
-					if ( pObjUsed->exists() == true )
-					{
-						usSoundID = Weapon[ usItemUsemUsed ].sLocknLoadSound;
-
-						if ( usSoundID != 0 )
-						{
-							if (PlayerCanHearNoise(pSoldier))
-								PlayJA2Sample( usSoundID, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-						}
-					}
-				}
-				break;
-
-			case 709:
-
-				// Knife throw sound...
-				// anv: possibility to use custom sounds for throwing knives
-				{
-					UINT16 usedWeapon = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
-					if ( Weapon[ usedWeapon ].sSound != 0 )
-					{
-						PlayJA2Sample( Weapon[ usedWeapon ].sSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-					}
-					else
-					{
-						PlayJA2Sample( Weapon[ THROWING_KNIFE ].sSound, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-					}
-				}
-				break;
-
-			case 710:
-
-				// Monster footstep in
-				if ( SoldierOnScreen( pSoldier->ubID ) )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, ACR_STEP_1, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 711:
-
-				// Monster footstep in
-				if ( SoldierOnScreen( pSoldier->ubID ) )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, ACR_STEP_2, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 712:
-
-				// Monster footstep in
-				if ( SoldierOnScreen( pSoldier->ubID ) )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, LCR_MOVEMENT, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 713:
-
-				// Monster footstep in
-				if ( pSoldier->ubBodyType == INFANT_MONSTER )
-				{
-					if ( SoldierOnScreen( pSoldier->ubID ) )
-					{
-						PlaySoldierJA2Sample( pSoldier->ubID, BCR_DRAGGING, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-					}
-				}
-				break;
-
-			case 714:
-
-				// Lunges....
-				PlaySoldierJA2Sample( pSoldier->ubID, ACR_LUNGE, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 715:
-
-				// Swipe
-				PlaySoldierJA2Sample( pSoldier->ubID, ACR_SWIPE, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 716:
-
-				// Eat flesh
-				PlaySoldierJA2Sample( pSoldier->ubID, ACR_EATFLESH, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 717:
-
-				// Battle cry
-				{
-					INT32			iSoundID=0;
-					BOOLEAN		fDoCry = FALSE;
-
-					//if ( SoldierOnScreen( pSoldier->ubID ) )
-					{
-						switch( pSoldier->aiData.usActionData )
-						{
-						case CALL_1_PREY:
-
-							if ( pSoldier->ubBodyType == QUEENMONSTER )
-							{
-								iSoundID = LQ_SMELLS_THREAT;
-							}
-							else
-							{
-								iSoundID = ACR_SMEEL_PREY;
-							}
-							fDoCry = TRUE;
-							break;
-
-						case CALL_MULTIPLE_PREY:
-
-							if ( pSoldier->ubBodyType == QUEENMONSTER )
-							{
-								iSoundID = LQ_SMELLS_THREAT;
-							}
-							else
-							{
-								iSoundID = ACR_SMELL_THREAT;
-							}
-							fDoCry = TRUE;
-							break;
-
-						case CALL_ATTACKED:
-
-							if ( pSoldier->ubBodyType == QUEENMONSTER )
-							{
-								iSoundID = LQ_ENRAGED_ATTACK;
-							}
-							else
-							{
-								iSoundID = ACR_SMELL_THREAT;
-							}
-							fDoCry = TRUE;
-							break;
-
-						case CALL_CRIPPLED:
-
-							if ( pSoldier->ubBodyType == QUEENMONSTER )
-							{
-								iSoundID = LQ_CRIPPLED;
-							}
-							else
-							{
-								iSoundID = ACR_CRIPPLED;
-							}
-							fDoCry = TRUE;
-							break;
-						}
-
-						if ( fDoCry )
-						{
-							PlayJA2Sample( iSoundID, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-						}
-					}
-				}
-				break;
-
-			case 718:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, LQ_RUPTURING, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 719:
-
-				// Spit attack start sound...
-				PlaySoldierJA2Sample( pSoldier->ubID, LQ_ENRAGED_ATTACK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 720:
-
-				// Spit attack start sound...
-				PlaySoldierJA2Sample( pSoldier->ubID, LQ_WHIP_ATTACK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 721:
-				// Play fall from knees to ground...
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_TO_GROUND_1 + Random(3) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				if ( pSoldier->usAnimState == FALLFORWARD_FROMHIT_STAND )
-				{
-					CheckEquipmentForFragileItemDamage( pSoldier, 20 );
-				}
-				break;
-
-			case 722:
-				// Play fall heavy
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( HEAVY_FALL_1 ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				if ( pSoldier->usAnimState == FALLFORWARD_FROMHIT_CROUCH )
-				{
-					CheckEquipmentForFragileItemDamage( pSoldier, 15 );
-				}
-				break;
-
-			case 723:
-
-				// Play armpit noise...
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_ARMPIT ), RATE_11025, SoundVolume( LOWVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 724:
-
-				// Play ass scratch
-				// PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_SCRATCH ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 725:
-
-				// Play back crack
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( IDLE_BACKCRACK ), RATE_11025, SoundVolume( LOWVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 726:
-
-				// Kickin door
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( KICKIN_DOOR ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 727:
-
-				// Swoosh
-				// anv: possiblity to use custom sounds for melee weapons
-				{
-					UINT16 usedWeapon = pSoldier->GetUsedWeaponNumber( &pSoldier->inv[ pSoldier->ubAttackingHand ] );
-					if ( Weapon[ usedWeapon ].sSound != 0 )
-					{
-						PlayJA2Sample( Weapon[ usedWeapon ].sSound, 44100-Random(5000)-Random(5000)-Random(5000), SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-					}
-					else
-					{
-						PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( SWOOSH_1 + Random( 6 ) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-					}
-
-					// Flugente: play a little sound for melee attacks
-					if (!usedWeapon || Item[usedWeapon].usItemClass & IC_PUNCH)
-					{
-						pSoldier->DoMercBattleSound(BATTLE_SOUND_PUNCH);
-					}
-					else if (Item[usedWeapon].usItemClass & (IC_BLADE | IC_THROWING_KNIFE))
-					{
-						pSoldier->DoMercBattleSound(BATTLE_SOUND_KNIFE);
-					}
-				}
-				break;
-
-			case 728:
-
-				// Creature fall
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( ACR_FALL_1 ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 729:
-
-				// grab roof....
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( GRAB_ROOF ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 730:
-
-				// end climb roof....
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( LAND_ON_ROOF ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 731:
-
-				// Stop climb roof..
-				PlaySoldierJA2Sample( pSoldier->ubID, (UINT8)( FALL_TO_GROUND_1 + Random(3) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 732:
-
-				// Play die sound
-				pSoldier->DoMercBattleSound( BATTLE_SOUND_DIE1 );
-				pSoldier->flags.fDeadSoundPlayed = TRUE;
-				break;
-
-			case 750:
-
-				// CODE: Move Vehicle UP
-				if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
-				{
-					//	pSoldier->SetSoldierHeight( (FLOAT)( pSoldier->sHeightAdjustment + 1 ) );
-				}
-				break;
-
-			case 751:
-
-				// CODE: Move vehicle down
-				if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
-				{
-					//		pSoldier->SetSoldierHeight( (FLOAT)( pSoldier->sHeightAdjustment - 1 ) );
-				}
-				break;
-
-			case 752:
-								
-				// sevenfm: only decapitating for AI
-				if(pSoldier->IsSoldierPC())
-				{
-					// Flugente: instead of jsut decapitating, we call a selection window where we can choose what to do with the corpse
-					HandleSoldierUseCorpse(pSoldier, pSoldier->sTargetGridNo, pSoldier->bTargetLevel);	// Flugente: handle corpses
-				}
-				else
-				{
-					// Code: decapitate
-					DecapitateCorpse( pSoldier, pSoldier->sTargetGridNo, pSoldier->bTargetLevel );
-				}
-				break;
-
-			case 753:
-
-				// code: freeup attcker
-				DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Reducing attacker busy count..., CODE FROM ANIMATION %s ( %d )", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
-				DebugAttackBusy( String("@@@@@@@ Reducing attacker busy count..., CODE FROM ANIMATION %s ( %d )\n", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
-				// ReduceAttackBusyCount( pSoldier->ubID, FALSE );
-
-				// ATE: Here, reduce again if creaturequeen tentical attack...
-				// Uh, why not add a second 753 code to the queen swipe instead of adding code to make things more complex?
-				if ( pSoldier->usAnimState == QUEEN_SWIPE )
-				{
-					DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Reducing attacker busy count for end of queen swipe\n" ) );
-					DebugAttackBusy( "@@@@@@@ Reducing attacker busy count for end of queen swipe" );
-					// ReduceAttackBusyCount( pSoldier->ubID, FALSE );
-				}
-				
-				////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-				// SANDRO - if pending interrupt flag was set for after-attack type of interupt, try to resolve it now
-				if ( gGameOptions.fImprovedInterruptSystem )
-				{
-					ResolvePendingInterrupt( pSoldier, AFTERACTION_INTERRUPT );
-				}
-				////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-				break;
-
-			case 754:
-
-				HandleFallIntoPitFromAnimation( pSoldier->ubID );
-				break;
-
-			case 755 :
-
-				DishoutQueenSwipeDamage( pSoldier );
-				break;
-
-			case 756:
-
-				// Reload robot....
-				{
-					UINT8				ubPerson;
-					SOLDIERTYPE	*pRobot;
-
-					// Get pointer...
-					ubPerson = WhoIsThere2( pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel );
-
-					if ( ubPerson != NOBODY && MercPtrs[ ubPerson ]->flags.uiStatusFlags & SOLDIER_ROBOT )
-					{
-						pRobot = MercPtrs[ ubPerson ];
-
-						ReloadGun( pRobot, &(pRobot->inv[ HANDPOS ] ), pSoldier->pTempObject );
-
-						// OK, check what was returned and place in inventory if it's non-zero
-						if ( pSoldier->pTempObject->exists() == true )
-						{
-							// Add to inv..
-							AutoPlaceObject( pSoldier, pSoldier->pTempObject, TRUE );
-						}
-
-						OBJECTTYPE::DeleteMe( &pSoldier->pTempObject );
-					}
-				}
-				break;
-
-			case 757:
-
-				// INcrement attacker busy count....
-//				gTacticalStatus.ubAttackBusyCount++;
-				DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("!!!!! Incrementing attacker busy count..., CODE FROM ANIMATION %s ( %d ) : Count now %d", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState, gTacticalStatus.ubAttackBusyCount ) );
-				DebugAttackBusy( String("!!!!! CODE FROM ANIMATION %s ( %d )\n", gAnimControl[ pSoldier->usAnimState ].zAnimStr, pSoldier->usAnimState ) );
-				break;
-
-			case 758:
-
-				// Trigger after slap...
-				TriggerNPCWithGivenApproach( QUEEN, APPROACH_DONE_SLAPPED , TRUE );
-				break;
-
-			case 759:
-
-				// Getting hit by slap
-				{
-					SOLDIERTYPE *pTarget;
-
-					pTarget = FindSoldierByProfileID( ELLIOT, FALSE );
-
-					if ( pTarget )
-					{
-						pTarget->EVENT_InitNewSoldierAnim( SLAP_HIT, 0 , FALSE );
-
-						// Play noise....
-						//PlaySoldierJA2Sample( pTarget->ubID, ( S_SLAP_IMPACT ), RATE_11025, SoundVolume( HIGHVOLUME, pTarget->sGridNo ), 1, SoundDir( pTarget->sGridNo ), TRUE );
-
-						//DoMercBattleSound( pTarget, (INT8)( BATTLE_SOUND_HIT1 + Random( 2 ) ) );
-
-					}
-				}
-				break;
-
-			case 760:
-
-				// Get some blood.....
-				// Corpse Id is from pending action data
-				GetBloodFromCorpse( pSoldier );
-				// Dirty interface....
-				DirtyMercPanelInterface( pSoldier, DIRTYLEVEL2 );
-				break;
-
-			case 761:
-
-				{
-					// Dish out damage!
-					MercPtrs[ pSoldier->aiData.uiPendingActionData4 ]->EVENT_SoldierGotHit( TAKE_DAMAGE_BLADE, (INT16) 25, (INT16) 25, gOppositeDirection[ pSoldier->ubDirection ], 50, pSoldier->ubID, 0, ANIM_PRONE, 0, 0 );
-				}
-				break;
-
-			case 762:
-				{
-					// CODE: Set off Trigger
-					INT8	bPanicTrigger;
-					bPanicTrigger = ClosestPanicTrigger( pSoldier );
-					if(bPanicTrigger != -1)
-					{
-						SetOffPanicBombs(pSoldier->ubID, bPanicTrigger);
-					}
-					// any AI guy has been specially given keys for this, now take them
-					// away
-					pSoldier->flags.bHasKeys = pSoldier->flags.bHasKeys >> 1;
-
-				}
-				break;
-
-			case 763:
-
-				// CODE: Drop item at gridno
-				if ( pSoldier->pTempObject != NULL )
-				{
-					if ( pSoldier->bVisible != -1 )
-					{
-						if (Water(pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel))
-						{
-							UINT16 usItem = pSoldier->pTempObject->usItem;
-							INT32 sGridNo = pSoldier->aiData.sPendingActionData2;
-
-							if (HasItemFlag(usItem, CORPSE))
-								PlayJA2Sample(ENTER_DEEP_WATER_1, RATE_11025, SoundVolume(MIDVOLUME, sGridNo), 1, SoundDir(sGridNo));
-							else if (Item[usItem].ubWeight > 10)
-								PlayJA2Sample(ENTER_WATER_1, RATE_11025, SoundVolume(MIDVOLUME, sGridNo), 1, SoundDir(sGridNo));
-							else
-								PlaySplashSound(sGridNo);
-						}
-						else
-						{
-							PlayJA2Sample(THROW_IMPACT_2, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
-						}
-					}
-
-					AddItemToPool( pSoldier->aiData.sPendingActionData2, pSoldier->pTempObject, 1, pSoldier->pathing.bLevel, 0 , -1 );
-					NotifySoldiersToLookforItems( );
-
-					OBJECTTYPE::DeleteMe( &pSoldier->pTempObject );
-				}
-				break;
-
-			case 764:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, PICKING_LOCK, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 765:
-
-				// Flyback hit - do blood!
-				// PLace in existing tile and one back...
-				{
-						INT32 sNewGridNo;
-
-						InternalDropBlood(pSoldier->sGridNo, pSoldier->pathing.bLevel, 0, (UINT8)(MAXBLOODQUANTITY), pSoldier->bVisible);
-
-					// Move forward one gridno....
-						sNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( gOppositeDirection[ pSoldier->ubDirection ] ) );
-
-					InternalDropBlood( sNewGridNo, pSoldier->pathing.bLevel, 0, (UINT8)(MAXBLOODQUANTITY), pSoldier->bVisible );
-
-				}
-				break;
-
-			case 766:
-
-				// Say COOL quote
-				// sevenfm: don't play COOL quote when doing fortification actions
-				if (pSoldier->inv[HANDPOS].exists() && 
-					!(HasItemFlag(pSoldier->inv[HANDPOS].usItem, (EMPTY_SANDBAG | FULL_SANDBAG | CONCERTINA | SHOVEL))))
-					pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
-				break;
-
-			case 767:
-
-				// Slap sound effect
-				PlaySoldierJA2Sample( pSoldier->ubID, SLAP_2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 768:
-
-				// OK, after ending first aid, stand up if not in combat....
-				if ( NumCapableEnemyInSector( ) == 0 )
-				{
-					// Stand up...
-					pSoldier->ChangeSoldierStance( ANIM_STAND );
-					return( FALSE );
-				}
-				break;
-
-			case 769:
-
-				// ATE: LOOK HERE FOR CODE IN INTERNALS FOR
-				// REFUELING A VEHICLE
-				// THE GAS_CAN IS IN THE MERCS MAIN HAND AT THIS TIME
-				{
-					UINT8				ubPerson;
-					SOLDIERTYPE *pVehicle;
-
-					// Get pointer to vehicle...
-					ubPerson = WhoIsThere2( pSoldier->aiData.sPendingActionData2, pSoldier->pathing.bLevel );
-					pVehicle = MercPtrs[ ubPerson ];
-
-					// this is a ubID for soldiertype....
-					AddFuelToVehicle( pSoldier, pVehicle );
-
-					fInterfacePanelDirty = DIRTYLEVEL2;
-				}
-				break;
-
-			case 770:
-
-				// sevenfm: don't play wire cutter sound for fortification actions
-				if(pSoldier->inv[HANDPOS].exists())
-				{
-					INT32 sWorkGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
-
-					// cutting fence with wirecutters
-					if (Item[pSoldier->inv[HANDPOS].usItem].wirecutters)
-					{
-						if (PlayerCanHearNoise(pSoldier))
-							PlayJA2Sample(USE_WIRE_CUTTERS, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN);
-					}
-					// repairing fence using toolbox
-					else if (Item[pSoldier->inv[HANDPOS].usItem].toolkit)
-					{
-						if (PlayerCanHearNoise(pSoldier))
-							PlayJA2Sample(USE_WIRE_CUTTERS, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN);
-					}
-					// filling empty sandbag
-					else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, EMPTY_SANDBAG))
-					{
-						if(!PlayMiscSound("FillSandbag", MIDVOLUME, pSoldier->sGridNo))
-							PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
-					}
-					// placing sandbag or concertina
-					// can place sandbag with a shovel if merc has empty sandbag in inventory
-					else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, FULL_SANDBAG|CONCERTINA) ||
-							HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL) && !FortificationExists(sWorkGridNo) && CanBuildSandbagsHere(pSoldier, sWorkGridNo))
-					{
-						if(!PlayMiscSound("BuildFortification", MIDVOLUME, pSoldier->sGridNo))
-							PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
-					}
-					// removing fortification using shovel
-					else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL))
-					{
-						if(!PlayMiscSound("RemoveFortification", MIDVOLUME, pSoldier->sGridNo))
-							PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
-					}
-					// for future use
-					else
-					{
-						PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
-					}
-				}
-				break;
-
-			case 771:
-
-				PlayJA2Sample( BLOODCAT_ATTACK, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN );
-				break;
-
-			case 772:
-
-				//CODE: FOR A REALTIME NON-INTERRUPTABLE SCRIPT - SIGNAL DONE
-				pSoldier->flags.fRTInNonintAnim = FALSE;
-				break;
-
-			case 773:
-
-				// Kneel up...
-				if ( !pSoldier->bStealthMode )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, KNEEL_UP_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 774:
-
-				// Kneel down..
-				if ( !pSoldier->bStealthMode )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, KNEEL_DOWN_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 775:
-
-				// prone up..
-				if ( !pSoldier->bStealthMode )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, PRONE_UP_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 776:
-
-				// prone down..
-				if ( !pSoldier->bStealthMode )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, PRONE_DOWN_SOUND, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 777:
-
-				// picking something up
-				if ( !pSoldier->bStealthMode )
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, PICKING_SOMETHING_UP, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 778:
-
-				if (!pSoldier->bStealthMode && PlayerCanHearNoise(pSoldier))
-				{
-					PlaySoldierJA2Sample( pSoldier->ubID, ENTER_DEEP_WATER_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 779:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, COW_FALL, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 780:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, COW_HIT_SND, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 781:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, ACR_DIE_PART2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 782:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, CREATURE_DISSOLVE_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 784:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, CREATURE_FALL, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 785:
-
-				if ( Random( 5 ) == 0 )
-				{
-					if (PlayerCanHearNoise(pSoldier))
-						PlaySoldierJA2Sample( pSoldier->ubID, CROW_PECKING_AT_FLESH, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				}
-				break;
-
-			case 786:
-
-				if (PlayerCanHearNoise(pSoldier))
-					PlaySoldierJA2Sample( pSoldier->ubID, CROW_FLYING_AWAY, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 787:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, SLAP_1, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), FALSE );
-				break;
-
-			case 788:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, MORTAR_START, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 789:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, MORTAR_LOAD, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 790:
-
-				PlaySoldierJA2Sample( pSoldier->ubID, COW_FALL_2, RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-				break;
-
-			case 791:
-				{
-						INT32 sWorkGridno = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
-						// sevenfm: play fence open sound only when working with fence
-						if (IsCuttableWireFenceAtGridNo(sWorkGridno) ||
-							IsCutWireFenceAtGridNo(sWorkGridno) ||
-							FindConcertina(sWorkGridno))
-						{
-							if (PlayerCanHearNoise(pSoldier))
-								PlaySoldierJA2Sample(pSoldier->ubID, FENCE_OPEN, RATE_11025, SoundVolume(HIGHVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo), TRUE);
-						}
-						else
-						{
-							PlaySoldierJA2Sample(pSoldier->ubID, PICKING_SOMETHING_UP, RATE_11025, SoundVolume(HIGHVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo), TRUE);
-						}
-						break;
-				}
-			case 792:
-
-				
-				break;
+				return( FALSE );
 			}
 			// Adjust frame control pos, and try again
 			pSoldier->usAniCode++;
@@ -3810,10 +3939,10 @@ void SayBuddyWitnessedQuoteFromKill( SOLDIERTYPE *pKillerSoldier, INT32 sGridNo,
 	// Loop through all our guys and randomly say one from someone in our sector
 
 	// set up soldier ptr as first element in mercptrs list
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// run through list
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++ )
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++ )
 	{
 		// Add guy if he's a candidate...		
 		if ( OK_INSECTOR_MERC( pTeamSoldier ) && !AM_AN_EPC( pTeamSoldier ) && !pTeamSoldier->IsGassed() && !(AM_A_ROBOT( pTeamSoldier )) && !pTeamSoldier->flags.fMercAsleep && !TileIsOutOfBounds(pTeamSoldier->sGridNo))
@@ -4009,10 +4138,10 @@ void HandleKilledQuote( SOLDIERTYPE *pKilledSoldier, SOLDIERTYPE *pKillerSoldier
 			if ( fDoSomeoneElse )
 			{
 				// Check if a person is here that has this quote....
-				cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+				cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 				// run through list
-				for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++ )
+				for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++ )
 				{
 					if ( cnt != pKillerSoldier->ubID )
 					{
@@ -4129,15 +4258,6 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 
 	if ( pSoldier->stats.bLife == 0 && !( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD )	)
 	{
-		// Haydent/send death info
-		if (is_networked)
-		{			
-			if(pSoldier->bTeam == 0) 
-				send_death(pSoldier);
-			else if(pSoldier->bTeam <6 && ((gTacticalStatus.ubTopMessageType == PLAYER_TURN_MESSAGE) || (gTacticalStatus.ubTopMessageType == PLAYER_INTERRUPT_MESSAGE)))
-				send_death(pSoldier);						
-		}
-
 		// anv: enemy taunts after kill
 		SOLDIERTYPE *pKillerSoldier = NULL;
 		if(pSoldier->ubAttackerID != NOBODY)
@@ -4178,8 +4298,8 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 		// sevenfm: stop inspired
 		if (pKillerSoldier)
 		{
-			UINT8 ubID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-			for (SOLDIERTYPE *pTeamSoldier = MercPtrs[ubID]; ubID <= gTacticalStatus.Team[gbPlayerNum].bLastID; ubID++, pTeamSoldier++)
+			UINT8 ubID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+			for (SOLDIERTYPE *pTeamSoldier = MercPtrs[ubID]; ubID <= gTacticalStatus.Team[OUR_TEAM].bLastID; ubID++, pTeamSoldier++)
 			{
 				if (pTeamSoldier->stats.bLife >= OKLIFE &&
 					pTeamSoldier->bActive &&
@@ -4221,7 +4341,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 		pSoldier->flags.fGettingHit = FALSE;
 
 		// Find next closest team member!
-		if ( pSoldier->bTeam == gbPlayerNum )
+		if ( pSoldier->bTeam == OUR_TEAM )
 		{
 			// Set guy to close panel!
 			// ONLY IF VISIBLE ON SCREEN
@@ -4275,7 +4395,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 				// IF this guy has an attacker and he's a good guy, play sound
 				if (pSoldier->ubAttackerID != NOBODY)
 				{								
-					if ( MercPtrs[ pSoldier->ubAttackerID ] != NULL && MercPtrs[ pSoldier->ubAttackerID ]->bTeam == gbPlayerNum && gTacticalStatus.ubAttackBusyCount > 0 )
+					if ( MercPtrs[ pSoldier->ubAttackerID ] != NULL && MercPtrs[ pSoldier->ubAttackerID ]->bTeam == OUR_TEAM && gTacticalStatus.ubAttackBusyCount > 0 )
 					{
 						gTacticalStatus.fKilledEnemyOnAttack	= TRUE;
 						gTacticalStatus.ubEnemyKilledOnAttack = pSoldier->ubID;
@@ -4312,7 +4432,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 				// sevenfm: safety check
 				if (ubAttacker != NOBODY && MercPtrs[ubAttacker])
 				{
-					if ( MercPtrs[ ubAttacker ]->bTeam == gbPlayerNum )
+					if ( MercPtrs[ ubAttacker ]->bTeam == OUR_TEAM )
 					{
 						// increment kills
 						/////////////////////////////////////////////////////////////////////////////////////
@@ -4339,7 +4459,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 									gMercProfiles[ MercPtrs[ ubAttacker ]->ubProfile ].records.usKillsCreatures++;
 								else if ( TANK( pSoldier ) )
 									gMercProfiles[ MercPtrs[ ubAttacker ]->ubProfile ].records.usKillsTanks++;
-								else if ( pSoldier->bTeam == CIV_TEAM && !pSoldier->aiData.bNeutral && pSoldier->bSide != gbPlayerNum )
+								else if ( pSoldier->bTeam == CIV_TEAM && !pSoldier->aiData.bNeutral && pSoldier->bSide != OUR_TEAM )
 									gMercProfiles[ MercPtrs[ ubAttacker ]->ubProfile ].records.usKillsHostiles++;
 								else
 									gMercProfiles[ MercPtrs[ ubAttacker ]->ubProfile ].records.usKillsOthers++;
@@ -4359,13 +4479,13 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 				
 				if ( ubAssister != NOBODY && ubAssister != ubAttacker )
 				{
-					if ( MercPtrs[ ubAssister ]->bTeam == gbPlayerNum )
+					if ( MercPtrs[ ubAssister ]->bTeam == OUR_TEAM )
 					{
 						/////////////////////////////////////////////////////////////////////////////////////
 						// SANDRO - new mercs' records
 						if( MercPtrs[ ubAttacker ] != NULL )
 						{
-							if( MercPtrs[ ubAttacker ]->bTeam == gbPlayerNum )
+							if( MercPtrs[ ubAttacker ]->bTeam == OUR_TEAM )
 								gMercProfiles[ MercPtrs[ ubAssister ]->ubProfile ].records.usAssistsMercs++;
 							else if ( MercPtrs[ ubAttacker ]->bTeam == MILITIA_TEAM )
 								gMercProfiles[ MercPtrs[ ubAssister ]->ubProfile ].records.usAssistsMilitia++;
@@ -4390,7 +4510,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 				// if killer is assister, don't increment
 				if ( pSoldier->ubPreviousAttackerID != NOBODY && pSoldier->ubPreviousAttackerID != pSoldier->ubAttackerID )
 				{
-				if ( MercPtrs[ pSoldier->ubPreviousAttackerID ]->bTeam == gbPlayerNum )
+				if ( MercPtrs[ pSoldier->ubPreviousAttackerID ]->bTeam == OUR_TEAM )
 				{
 				gMercProfiles[ MercPtrs[ pSoldier->ubPreviousAttackerID ]->ubProfile ].usAssists++;
 				}
@@ -4419,7 +4539,7 @@ BOOLEAN HandleSoldierDeath( SOLDIERTYPE *pSoldier , BOOLEAN *pfMadeCorpse )
 		BetweenTurnsVisibilityAdjustments();
 
 		// 0verhaul: This is now handled in the death state transitions
-		// if ( pSoldier->bTeam != gbPlayerNum )
+		// if ( pSoldier->bTeam != OUR_TEAM )
 		// {
 		//	if ( !pSoldier->flags.fDoingExternalDeath )
 				//	{
@@ -4616,7 +4736,7 @@ void CheckForAndHandleSoldierIncompacitated( SOLDIERTYPE *pSoldier )
 			if ( 0 )
 #else
 			// SANDRO - if Martial Artist took someone down, always fall back if possible (for the fun)
-			if ( pSoldier->ubAttackerID != NOBODY && gGameOptions.fNewTraitSystem )
+			if ( pSoldier->ubAttackerID != NOBODY )
 			{ 
 				if ( HAS_SKILL_TRAIT( MercPtrs[ pSoldier->ubAttackerID ], MARTIAL_ARTS_NT ) && (!MercPtrs[ pSoldier->ubAttackerID ]->usAttackingWeapon || Item[MercPtrs[ pSoldier->ubAttackerID ]->inv[HANDPOS].usItem].brassknuckles ) )
 				{
@@ -4753,14 +4873,6 @@ BOOLEAN CheckForAndHandleSoldierDyingNotFromHit( SOLDIERTYPE *pSoldier )
 		// 0verhaul:	The bBeingAttackedCount is now obsolete.
 		// Increment	being attacked count
 		// pSoldier->bBeingAttackedCount++;
-
-		// OJW - Send bleeding death
-		if (is_networked)
-		{
-			if(pSoldier->bTeam == 0) send_death(pSoldier);
-			else if(pSoldier->bTeam <6 && ((gTacticalStatus.ubTopMessageType == PLAYER_TURN_MESSAGE) || (gTacticalStatus.ubTopMessageType == PLAYER_INTERRUPT_MESSAGE)))send_death(pSoldier);
-			else if (pSoldier->bTeam < 6 && (is_server)) send_death(pSoldier);
-		}
 
 		// Flugente: cows only have one death animation. If we're not in the proper aniamtion, enforce it, otherwise the corpse isn't created
 		if (pSoldier->ubBodyType == COW && pSoldier->usAnimState != COW_HIT)
@@ -5018,48 +5130,6 @@ BOOLEAN HandleUnjamAnimation( SOLDIERTYPE *pSoldier )
 
 
 
-#if 0
-//OK, if here, if our health is still good, but we took a lot of damage, try to fall down!
-if ( pSoldier->stats.bLife >= OKLIFE )
-{
-	// Randomly fall back or forward, if we are in the standing hit animation
-	if ( pSoldier->usAnimState == GENERIC_HIT_STAND || pSoldier->usAnimState == RIFLE_STAND_HIT )
-	{
-		INT8			bTestDirection = pSoldier->ubDirection;
-		BOOLEAN		fForceDirection = FALSE;
-		BOOLEAN		fDoFallback			= FALSE;
-
-		// As the damage pretty brutal?
-
-		// TRY FALLING BACKWARDS, ( ONLY IF WE ARE A MERC! )
-		if ( Random( 1000 ) > 40 && IS_MERC_BODY_TYPE( pSoldier ) )
-		{
-			// CHECK IF WE HAVE AN ATTACKER, TAKE OPPOSITE DIRECTION!
-			if ( pSoldier->ubAttackerID != NOBODY )
-			{
-				// Find direction!
-				bTestDirection = (INT8)GetDirectionFromGridNo( MercPtrs[ pSoldier->ubAttackerID ]->sGridNo, pSoldier );
-				fForceDirection = TRUE;
-			}
-
-			sNewGridNo = NewGridNo( pSoldier->sGridNo, (UINT16)(-1 * DirectionInc( bTestDirection ) ) );
-
-			if ( NewOKDestination( pSoldier, sNewGridNo, TRUE, pSoldier->pathing.bLevel ) && OKHeightDest( pSoldier, sNewGridNo ) )
-			{
-				// ALL'S OK HERE..... IF WE FORCED DIRECTION, SET!
-				if ( fForceDirection )
-				{
-					pSoldier->EVENT_SetSoldierDirection( bTestDirection );
-					pSoldier->EVENT_SetSoldierDesiredDirection( bTestDirection );
-				}
-				pSoldier->ChangeSoldierState( FALLBACK_HIT_STAND, 0, FALSE );
-				return;
-			}
-		}
-	}
-}
-
-#endif
 
 BOOLEAN OKFallDirection( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel, UINT8 ubTestDirection, UINT16 usAnimState )
 {

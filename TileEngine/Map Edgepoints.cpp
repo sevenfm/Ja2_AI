@@ -17,9 +17,10 @@
 	#include "strategicmap.h"
 	#include "environment.h"
 	#include "worldman.h"
+	#include "GameSettings.h"
 #endif
+#include "Soldier Create.h"
 
-#include "connect.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -1112,7 +1113,7 @@ INT32 ChooseMapEdgepoint( UINT8 *ubStrategicInsertionCode, UINT8 lastValidICode 
 	if( *ubStrategicInsertionCode == INSERTION_CODE_GRIDNO)
 		*ubStrategicInsertionCode = lastValidICode;
 
-	if ( (is_networked && *ubStrategicInsertionCode == INSERTION_CODE_CENTER) || *ubStrategicInsertionCode == INSERTION_CODE_CHOPPER )
+	if ( *ubStrategicInsertionCode == INSERTION_CODE_CHOPPER )
 	{
 		InitCenterEdgepoint( *ubStrategicInsertionCode == INSERTION_CODE_CENTER );
 
@@ -1503,8 +1504,7 @@ INT32 SearchForClosestPrimaryMapEdgepoint(INT32 sGridNo, UINT8 ubInsertionCode, 
 			AssertMsg(0, String("Sector %c%d level %d doesn't have any west mapedgepoints. LC:1", gWorldSectorY+'A'-1, gWorldSectorX, gbWorldSectorZ));
 		break;
 	}
-	// WANNE - MP: Center
-	if( (is_networked && ubInsertionCode == INSERTION_CODE_CENTER) || ubInsertionCode == INSERTION_CODE_CHOPPER )
+	if( ubInsertionCode == INSERTION_CODE_CHOPPER )
 	{
 		InitCenterEdgepoint( ubInsertionCode == INSERTION_CODE_CENTER );
 		psArray = gps1stCenterEdgepointArray;

@@ -385,7 +385,7 @@ void ScrollString()
 	INT32 iMaxAge = 0;
 	BOOLEAN fDitchLastMessage = FALSE;
 
-	INT16 iMsgYStart = ((UsingNewInventorySystem() == false)) ? SCREEN_HEIGHT - 150 : SCREEN_HEIGHT - 210;
+	INT16 iMsgYStart = SCREEN_HEIGHT - 210;
 
 
 	// UPDATE TIMER

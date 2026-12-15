@@ -31,13 +31,14 @@ extern INT8 bSelectedInfoChar;
 // travnik: SAM-site artillery
 #include "ArtillerySAM.h"
 #include "strategicmap.h"
+#include "GameSettings.h"
+#include "TacticalActionHandlers.h"
 //#include "renderworld.h"
 
 // sevenfm: need this for correct calculation of traits menu position
 extern INT16 gsInterfaceLevel;
 // for calling help screen
 extern BOOLEAN ShouldTheHelpScreenComeUp(UINT8 ubScreenID, BOOLEAN fForceHelpScreenToComeUp);
-extern void HandleTBOptionsMenu(void);
 
 UINT16 usTraitMenuPosX = 0;
 UINT16 usTraitMenuPosY = 0;
@@ -931,7 +932,7 @@ ArtillerySAM::Setup( UINT32 aVal )
 			INT16 sSamX = gpSamSectorX[ubSamId - 1];
 			INT16 sSamY = gpSamSectorY[ubSamId - 1];
 
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 				swprintf( pStr, L"%c%d ($%d)", sSamY + 'A' - 1, sSamX, SAMArtillery::GetSAMArtilleryCost() );
 			else
 				swprintf( pStr, L"%c%d", sSamY + 'A' - 1, sSamX );
@@ -941,7 +942,7 @@ ArtillerySAM::Setup( UINT32 aVal )
 			// travnik: grey out if the computer is destroyed, the radio operator's sector is out of range or the player cannot afford it
 			if ( !SAMArtillery::IsSAMSiteOperationalForTeam( ubSamId, pSoldier->bTeam ) ||
 				!SAMArtillery::IsSectorInSAMRange( ubSamId, pSoldier->sSectorX, pSoldier->sSectorY ) ||
-				( pSoldier->bTeam == gbPlayerNum && LaptopSaveInfo.iCurrentBalance < (INT32)SAMArtillery::GetSAMArtilleryCost() ) )
+				( pSoldier->bTeam == OUR_TEAM && LaptopSaveInfo.iCurrentBalance < (INT32)SAMArtillery::GetSAMArtilleryCost() ) )
 			{
 				pOption->setAvail(new popupCallbackFunction<bool,void*>( &Popup_OptionOff, NULL ));
 			}
@@ -1400,9 +1401,6 @@ DragSelection::FunctionsGridNo(INT32 aVal)
 
 /////////////////////////////// Covert Selection ////////////////////////////////////////////
 
-extern BOOLEAN HandleTBCheckCanDisguise(void);
-extern BOOLEAN HandleTBCheckCanLoseDisguise(void);
-extern BOOLEAN HandleTBCheckCanTestDisguise(void);
 
 void CovertSelection::Setup(UINT32 aVal)
 {
@@ -1473,9 +1471,6 @@ void CovertSelection::Functions(UINT32 aVal)
 
 /////////////////////////////// Driver Selection ////////////////////////////////////////////
 
-extern BOOLEAN HandleTBCheckCanDisguise(void);
-extern BOOLEAN HandleTBCheckCanLoseDisguise(void);
-extern BOOLEAN HandleTBCheckCanTestDisguise(void);
 
 void DriverSelection::Setup(UINT32 aVal)
 {
@@ -1546,9 +1541,6 @@ void DriverSelection::Functions(UINT32 aVal)
 
 /////////////////////////////// Officer Selection ////////////////////////////////////////////
 
-extern BOOLEAN HandleTBCheckCanDisguise(void);
-extern BOOLEAN HandleTBCheckCanLoseDisguise(void);
-extern BOOLEAN HandleTBCheckCanTestDisguise(void);
 
 void OfficerSelection::Setup(UINT32 aVal)
 {

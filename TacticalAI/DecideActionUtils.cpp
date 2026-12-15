@@ -38,10 +38,6 @@
 #include "Keys.h"
 #endif
 
-// sevenfm
-extern UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
-extern SECTOR_EXT_DATA	SectorExternalData[256][4];
-
 BOOLEAN DecideCuttingFenceFlank(SOLDIERTYPE *pSoldier)
 {
 	INT8 bWirecutterSlot = FindWirecutters(pSoldier);

@@ -1022,12 +1022,12 @@ void CompileQuestionsInStatsAndWhatNot( void )
 						if( fCharacterIsMale )
 						{
 							// Martial arts
-							AddSkillToSkillList( MARTIALARTS_OT );
+							AddSkillToSkillList( MARTIAL_ARTS_NT );
 						}
 						else
 						{
 							// for women, ambidexterious
-							AddSkillToSkillList( AMBIDEXT_OT );
+							AddSkillToSkillList( AMBIDEXTROUS_NT );
 						}
 				break;
 			case( 1 ):
@@ -1035,15 +1035,15 @@ void CompileQuestionsInStatsAndWhatNot( void )
 					break;
 					case( 2 ):
 							// hand to hand
-						AddSkillToSkillList( HANDTOHAND_OT );
+						AddSkillToSkillList( MARTIAL_ARTS_NT );
 					break;
 			case( 3 ):
 					// lock picking
-			AddSkillToSkillList( LOCKPICKING_OT );
+			AddSkillToSkillList( TECHNICIAN_NT );
 					break;
 					case( 4 ):
 					// throwing
-						AddSkillToSkillList( THROWING_OT );
+						AddSkillToSkillList( THROWING_NT );
 					break;
 					case( 5 ):
 					// optimist
@@ -1056,10 +1056,10 @@ void CompileQuestionsInStatsAndWhatNot( void )
 				{
 				case( 0 ):
 						// teaching
-			 AddSkillToSkillList( TEACHING_OT );
+			 AddSkillToSkillList( TEACHING_NT );
 				break;
 			case( 1 ):
-					AddSkillToSkillList( STEALTHY_OT );
+					AddSkillToSkillList( STEALTHY_NT );
 					break;
 					case( 2 ):
 					// psycho
@@ -1075,14 +1075,14 @@ void CompileQuestionsInStatsAndWhatNot( void )
 				{
 				case( 0 ):
 						// lock picking
-			AddSkillToSkillList( LOCKPICKING_OT );
+			AddSkillToSkillList( TECHNICIAN_NT );
 				break;
 			case( 1 ):
 					// arrogant
 						AddAnAttitudeToAttitudeList( ATT_ARROGANT );
 					break;
 					case( 2 ):
-						AddSkillToSkillList( STEALTHY_OT );
+						AddSkillToSkillList( STEALTHY_NT );
 					break;
 			case( 3 ):
 							// normal
@@ -1096,7 +1096,7 @@ void CompileQuestionsInStatsAndWhatNot( void )
 				{
 				case( 0 ):
 						// automatic weapons
-			AddSkillToSkillList( AUTO_WEAPS_OT );
+			AddSkillToSkillList( AUTO_WEAPONS_NT );
 				break;
 			case( 1 ):
 						// friendly
@@ -1144,7 +1144,7 @@ void CompileQuestionsInStatsAndWhatNot( void )
 						AddAnAttitudeToAttitudeList( ATT_COWARD );
 				break;
 			case( 1 ):
-						AddSkillToSkillList( NIGHTOPS_OT );
+						AddSkillToSkillList( NIGHT_OPS_NT );
 					break;
 					case( 2 ):
 						// dont like boxes much
@@ -1163,14 +1163,14 @@ void CompileQuestionsInStatsAndWhatNot( void )
 				{
 				case( 0 ):
 						// electronics
-			AddSkillToSkillList( ELECTRONICS_OT );
+			AddSkillToSkillList( TECHNICIAN_NT );
 				break;
 			case( 1 ):
 							//knifing
-			AddSkillToSkillList( KNIFING_OT );
+			AddSkillToSkillList( MELEE_NT );
 					break;
 					case( 2 ):
-					AddSkillToSkillList( NIGHTOPS_OT );
+					AddSkillToSkillList( NIGHT_OPS_NT );
 					break;
 			case( 3 ):
 						// none
@@ -1182,7 +1182,7 @@ void CompileQuestionsInStatsAndWhatNot( void )
 				{
 				case( 0 ):
 						// ambidexterous
-						AddSkillToSkillList( AMBIDEXT_OT );
+						AddSkillToSkillList( AMBIDEXTROUS_NT );
 				break;
 			case( 1 ):
 			// none
@@ -1245,7 +1245,7 @@ void CompileQuestionsInStatsAndWhatNot( void )
 				break;
 			case( 1 ):
 					// teaching
-			 AddSkillToSkillList( TEACHING_OT );
+			 AddSkillToSkillList( TEACHING_NT );
 					break;
 					case( 2 ):
 						// aggressive
@@ -1267,32 +1267,32 @@ void CompileQuestionsInStatsAndWhatNot( void )
 						if( fCharacterIsMale )
 						{
 							// Martial arts
-							AddSkillToSkillList( MARTIALARTS_OT );
+							AddSkillToSkillList( MARTIAL_ARTS_NT );
 						}
 						else
 						{
 							// for women, ambidexterious
-							AddSkillToSkillList( AMBIDEXT_OT );
+							AddSkillToSkillList( AMBIDEXTROUS_NT );
 						}
 				break;
 			case( 1 ):
 							//knifing
-			AddSkillToSkillList( KNIFING_OT );
+			AddSkillToSkillList( MELEE_NT );
 					break;
 					case( 2 ):
 					// none
 					break;
 			case( 3 ):
 						// automatic weapons
-			AddSkillToSkillList( AUTO_WEAPS_OT );
+			AddSkillToSkillList( AUTO_WEAPONS_NT );
 					break;
 					case( 4 ):
 							// hand to hand
-						AddSkillToSkillList( HANDTOHAND_OT );
+						AddSkillToSkillList( MARTIAL_ARTS_NT );
 					break;
 					case( 5 ):
 					// electronics
-			AddSkillToSkillList( ELECTRONICS_OT );
+			AddSkillToSkillList( TECHNICIAN_NT );
 					break;
 					case( 6 ):
 					// ashole
@@ -1348,11 +1348,11 @@ void CompileQuestionsInStatsAndWhatNot( void )
 				{
 				case( 0 ):
 						// throwing
-			AddSkillToSkillList( THROWING_OT );
+			AddSkillToSkillList( THROWING_NT );
 				break;
 			case( 1 ):
 						// ambidexterous
-						AddSkillToSkillList( AMBIDEXT_OT );
+						AddSkillToSkillList( AMBIDEXTROUS_NT );
 					break;
 					case( 3 ):
 					// none

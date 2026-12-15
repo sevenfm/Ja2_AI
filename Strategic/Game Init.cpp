@@ -64,7 +64,6 @@
 
 #include "Vehicles.h"
 #include "text.h"
-#include "connect.h"
 // travnik: ContainerLoot new-game lifecycle hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
 #include "Feature/SaveSections/SaveSections.h"
@@ -125,7 +124,6 @@ void InitNPCs( void )
 	// add the pilot at a random location!
 	pProfile = &(gMercProfiles[ SKYRIDER ]);
 
-	if (!is_networked)
 	{
 		switch( Random( 4 ) )
 		{
@@ -153,13 +151,6 @@ void InitNPCs( void )
 				AssertMsg(false, "Skyrider was not set up properly");
 		}
 	}
-	// WANNE - MP: Set Skyrider in a MP game hardcoded to 15/B
-	else
-	{
-		pProfile->sSectorX = 15;
-		pProfile->sSectorY = MAP_ROW_B;
-		pProfile->bSectorZ = 0;
-	}
 
 	#ifdef JA2TESTVERSION
 		ScreenMsg( MSG_FONT_RED, MSG_DEBUG, L"Skyrider in %c %d", 'A' + pProfile->sSectorY - 1, pProfile->sSectorX );
@@ -170,7 +161,6 @@ void InitNPCs( void )
 
 	// set up Madlab's secret lab (he'll be added when the meanwhile scene occurs)
 
-	if (!is_networked)
 	{
 		switch( Random( 4 ) )
 		{
@@ -189,17 +179,11 @@ void InitNPCs( void )
 				break;
 		}
 	}
-	// WANNE - MP: Set Madlab in a MP game hardcoded to 7/H
-	else
-	{
-		SectorInfo[ SECTOR( 7, MAP_ROW_H ) ].uiFlags |= SF_USE_ALTERNATE_MAP;
-	}
 
 	// add Micky in random location
 
 	pProfile = &(gMercProfiles[MICKY]);
 
-	if (!is_networked)
 	{
 		switch( Random( 5 ) )
 		{
@@ -229,13 +213,6 @@ void InitNPCs( void )
 				pProfile->bSectorZ = 0;
 				break;
 		}
-	}
-	// WANNE - MP: Set Micky in a MP game hardcoded to 9/G
-	else
-	{
-		pProfile->sSectorX = 9;
-		pProfile->sSectorY = MAP_ROW_G;
-		pProfile->bSectorZ = 0;
 	}
 
 	#ifdef JA2TESTVERSION
@@ -587,18 +564,9 @@ fFirstTimeInMapScreen = TRUE;
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"InitNewGame: set initial inventory coords");
 	if( gubScreenCount == 0 )
 	{
-		if((UsingNewInventorySystem() == true))
-		{
-			InitNewInventorySystem();
-			InitializeSMPanelCoordsNew();
-			InitializeInvPanelCoordsNew();
-		}
-		else
-		{
-			InitOldInventorySystem();
-			InitializeSMPanelCoordsOld();
-			InitializeInvPanelCoordsOld();
-		}
+		InitNewInventorySystem();
+		InitializeSMPanelCoordsNew();
+		InitializeInvPanelCoordsNew();
 	}
 
 	if(gGameExternalOptions.fEnableInventoryPoolQ)//dnl ch51 081009
@@ -632,8 +600,7 @@ fFirstTimeInMapScreen = TRUE;
 	ClearTacticalMessageQueue( );
 
 	// clear mapscreen messages
-	if(!is_networked)
-		FreeGlobalMessageList(); //hayden
+	FreeGlobalMessageList();
 
 	// Do not hide any person names
 	if ( gGameExternalOptions.fIndividualHiddenPersonNames == FALSE )
@@ -662,17 +629,6 @@ fFirstTimeInMapScreen = TRUE;
 			gCamoFace[i].gSnowCamoface = FALSE;
 		}
 		
-		if ( !gGameOptions.fNewTraitSystem ) // SANDRO - only with old traits, we get the camo instantly
-		{
-			for(int uiLoop=0; uiLoop < NUM_PROFILES; uiLoop++)
-			{
-				if ( ProfileHasSkillTrait( uiLoop, CAMOUFLAGED_OT ) > 0 )
-				{
-					gCamoFace[uiLoop].gCamoface = TRUE;
-				}									
-			}
-		}
-
 		// sevenfm: set camo face for <wood_camo> background
 		for (int uiLoop = 0; uiLoop < NUM_PROFILES; uiLoop++)
 		{
@@ -806,12 +762,6 @@ fFirstTimeInMapScreen = TRUE;
 		gsMercArriveSectorX = gGameExternalOptions.ubDefaultArrivalSectorX;
 		gsMercArriveSectorY = gGameExternalOptions.ubDefaultArrivalSectorY;
 
-		if(is_networked)
-		{
-			SetLaptopExitScreen( MAP_SCREEN ); //hayden
-			SetPendingNewScreen( MAP_SCREEN );						
-		}
-		else
 		{
 			#ifdef JA113DEMO
 			
@@ -887,9 +837,9 @@ BOOLEAN AnyMercsHired( )
 	INT16				bLastTeamID;
 
 	// Find first guy availible in team
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	// look for all mercs on the same team,
 	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pTeamSoldier++)
@@ -965,10 +915,7 @@ void QuickSetupOfMercProfileItems( UINT32 uiCount, UINT8 ubProfileIndex )
 		gMercProfiles[ ubProfileIndex ].bInvStatus[ BIGPOCK1POS ] = 100;
 		gMercProfiles[ ubProfileIndex ].bInvNumber[ BIGPOCK1POS ] = 1;
 
-		if (gGameOptions.fNewTraitSystem) // SANDRO - traits
-			gMercProfiles[ ubProfileIndex ].bSkillTraits[0] = MARTIAL_ARTS_NT;
-		else
-			gMercProfiles[ ubProfileIndex ].bSkillTraits[0] = MARTIALARTS_OT;
+		gMercProfiles[ ubProfileIndex ].bSkillTraits[0] = MARTIAL_ARTS_NT;
 
 		gMercProfiles[ ubProfileIndex ].inv[ SMALLPOCK3POS ] = KEY_2;
 		gMercProfiles[ ubProfileIndex ].bInvStatus[ SMALLPOCK3POS ] = 100;
@@ -1153,17 +1100,6 @@ void ReStartingGame()
 			gCamoFace[i].gSnowCamoface = FALSE;
 		}
 		
-		if (!gGameOptions.fNewTraitSystem) // SANDRO - only with old traits, we get the camo instantly
-		{
-			for (int uiLoop = 0; uiLoop< NUM_PROFILES; uiLoop++)
-			{
-				if (ProfileHasSkillTrait(uiLoop, CAMOUFLAGED_OT) > 0)
-				{
-					gCamoFace[uiLoop].gCamoface = TRUE;
-				}
-			}
-		}
-
 		// sevenfm: set camo face for <wood_camo> background
 		for (int uiLoop = 0; uiLoop < NUM_PROFILES; uiLoop++)
 		{
@@ -1268,10 +1204,6 @@ void ReStartingGame()
 	// Reset timer callbacks
 	gpCustomizableTimerCallback = NULL;
 
-	// WANNE - MP: Set cheat level to 0 for mp
-	if (!is_networked)
-		gubCheatLevel = STARTING_CHEAT_LEVEL;
-	else
-		gubCheatLevel = 0;
+	gubCheatLevel = STARTING_CHEAT_LEVEL;
 
 }

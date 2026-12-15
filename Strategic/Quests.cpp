@@ -34,7 +34,6 @@
 #endif
 
 #include "BobbyRMailOrder.h"
-#include "connect.h"
 
 #ifdef JA2UB
 #include "email.h"
@@ -684,7 +683,7 @@ BOOLEAN CheckNPCIsEnemy( UINT8 ubProfileID )
 	{
 		return( FALSE );
 	}
-	if (pNPC->bSide == gbPlayerNum || pNPC->aiData.bNeutral)
+	if (pNPC->bSide == OUR_TEAM || pNPC->aiData.bNeutral)
 	{
 		if (pNPC->ubCivilianGroup != NON_CIV_GROUP)
 		{
@@ -749,7 +748,7 @@ INT8 NumWoundedMercsNearby( UINT8 ubProfileID )
 	{
 		pSoldier = MercSlots[ uiLoop ];
 
-		if (pSoldier && pSoldier->bTeam == gbPlayerNum && pSoldier->stats.bLife > 0 && 
+		if (pSoldier && pSoldier->bTeam == OUR_TEAM && pSoldier->stats.bLife > 0 && 
 			(pSoldier->stats.bLife < pSoldier->stats.bLifeMax || NumberOfDamagedStats(pSoldier) > 0) && pSoldier->bAssignment != ASSIGNMENT_HOSPITAL &&
 			pSoldier->sSectorX == pNPC->sSectorX && pSoldier->sSectorY == pNPC->sSectorY && pSoldier->bSectorZ == pNPC->bSectorZ)
 		{
@@ -782,7 +781,7 @@ INT8 NumMercsNear( UINT8 ubProfileID, UINT8 ubMaxDist )
 	{
 		pSoldier = MercSlots[ uiLoop ];
 
-		if ( pSoldier && pSoldier->bTeam == gbPlayerNum && pSoldier->stats.bLife >= OKLIFE )
+		if ( pSoldier && pSoldier->bTeam == OUR_TEAM && pSoldier->stats.bLife >= OKLIFE )
 		{
 			if (PythSpacesAway( sGridNo, pSoldier->sGridNo ) <= ubMaxDist)
 			{
@@ -868,7 +867,7 @@ BOOLEAN PCInSameRoom( UINT8 ubProfileID )
 	}
 	usRoom = gusWorldRoomInfo[ pNPC->sGridNo ];
 
-	for ( bLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; bLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; bLoop++ )
+	for ( bLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; bLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; bLoop++ )
 	{
 		pSoldier = MercPtrs[ bLoop ];
 		if ( pSoldier && pSoldier->bActive && pSoldier->bInSector )
@@ -886,11 +885,11 @@ BOOLEAN PCInSameRoom( UINT8 ubProfileID )
 
 BOOLEAN CheckTalkerStrong( void )
 {
-	if (gpSrcSoldier && gpSrcSoldier->bTeam == gbPlayerNum)
+	if (gpSrcSoldier && gpSrcSoldier->bTeam == OUR_TEAM)
 	{
 		return( gpSrcSoldier->stats.bStrength >= 84 );
 	}
-	else if (gpDestSoldier && gpDestSoldier->bTeam == gbPlayerNum)
+	else if (gpDestSoldier && gpDestSoldier->bTeam == OUR_TEAM)
 	{
 		return( gpDestSoldier->stats.bStrength >= 84 );
 	}
@@ -899,11 +898,11 @@ BOOLEAN CheckTalkerStrong( void )
 
 BOOLEAN CheckTalkerFemale( void )
 {
-	if (gpSrcSoldier && gpSrcSoldier->bTeam == gbPlayerNum && gpSrcSoldier->ubProfile != NO_PROFILE)
+	if (gpSrcSoldier && gpSrcSoldier->bTeam == OUR_TEAM && gpSrcSoldier->ubProfile != NO_PROFILE)
 	{
 		return( gMercProfiles[ gpSrcSoldier->ubProfile ].bSex == FEMALE );
 	}
-	else if (gpDestSoldier && gpDestSoldier->bTeam == gbPlayerNum && gpDestSoldier->ubProfile != NO_PROFILE)
+	else if (gpDestSoldier && gpDestSoldier->bTeam == OUR_TEAM && gpDestSoldier->ubProfile != NO_PROFILE)
 	{
 		return( gMercProfiles[ gpDestSoldier->ubProfile ].bSex == FEMALE );
 	}
@@ -912,14 +911,14 @@ BOOLEAN CheckTalkerFemale( void )
 
 BOOLEAN CheckTalkerUnpropositionedFemale( void )
 {
-	if (gpSrcSoldier && gpSrcSoldier->bTeam == gbPlayerNum && gpSrcSoldier->ubProfile != NO_PROFILE)
+	if (gpSrcSoldier && gpSrcSoldier->bTeam == OUR_TEAM && gpSrcSoldier->ubProfile != NO_PROFILE)
 	{
 		if ( !(gMercProfiles[ gpSrcSoldier->ubProfile ].ubMiscFlags2 & PROFILE_MISC_FLAG2_ASKED_BY_HICKS) )
 		{
 			return( gMercProfiles[ gpSrcSoldier->ubProfile ].bSex == FEMALE );
 		}
 	}
-	else if (gpDestSoldier && gpDestSoldier->bTeam == gbPlayerNum && gpDestSoldier->ubProfile != NO_PROFILE)
+	else if (gpDestSoldier && gpDestSoldier->bTeam == OUR_TEAM && gpDestSoldier->ubProfile != NO_PROFILE)
 	{
 		if ( !(gMercProfiles[ gpDestSoldier->ubProfile ].ubMiscFlags2 & PROFILE_MISC_FLAG2_ASKED_BY_HICKS) )
 		{
@@ -948,7 +947,7 @@ INT8 NumMalesPresent( UINT8 ubProfileID )
 	{
 		pSoldier = MercSlots[ uiLoop ];
 
-		if ( pSoldier && pSoldier->bTeam == gbPlayerNum && pSoldier->stats.bLife >= OKLIFE)
+		if ( pSoldier && pSoldier->bTeam == OUR_TEAM && pSoldier->stats.bLife >= OKLIFE)
 		{
 			if ( pSoldier->ubProfile != NO_PROFILE && gMercProfiles[ pSoldier->ubProfile].bSex == MALE )
 			{
@@ -982,7 +981,7 @@ BOOLEAN FemalePresent( UINT8 ubProfileID )
 	{
 		pSoldier = MercSlots[ uiLoop ];
 
-		if ( pSoldier && pSoldier->bTeam == gbPlayerNum && pSoldier->stats.bLife >= OKLIFE)
+		if ( pSoldier && pSoldier->bTeam == OUR_TEAM && pSoldier->stats.bLife >= OKLIFE)
 		{
 			if ( pSoldier->ubProfile != NO_PROFILE && gMercProfiles[ pSoldier->ubProfile].bSex == FEMALE )
 			{
@@ -1003,7 +1002,7 @@ BOOLEAN CheckPlayerHasHead( void )
 	INT8						bLoop;
 	SOLDIERTYPE *		pSoldier;
 
-	for ( bLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; bLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; bLoop++ )
+	for ( bLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; bLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; bLoop++ )
 	{
 		pSoldier = MercPtrs[ bLoop ];
 
@@ -1055,7 +1054,7 @@ BOOLEAN AIMMercWithin( INT32 sGridNo, INT16 sDistance )
 	{
 		pSoldier = MercSlots[ uiLoop ];
 
-		if ( pSoldier && (pSoldier->bTeam == gbPlayerNum) && (pSoldier->stats.bLife >= OKLIFE) && ( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__AIM_MERC ) )
+		if ( pSoldier && (pSoldier->bTeam == OUR_TEAM) && (pSoldier->stats.bLife >= OKLIFE) && ( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__AIM_MERC ) )
 		{
 			if (PythSpacesAway( sGridNo, pSoldier->sGridNo ) <= sDistance)
 			{
@@ -1865,7 +1864,6 @@ void InternalStartQuest( UINT8 ubQuest, INT16 sSectorX, INT16 sSectorY, BOOLEAN 
 
 	if ( fUpdateHistory )
 	{
-			if (!is_networked)
 		SetHistoryFact( HISTORY_QUEST_STARTED, ubQuest, GetWorldTotalMin(), sSectorX, sSectorY );
 	}
 	}
@@ -2095,7 +2093,6 @@ void CheckForQuests( UINT32 uiDay )
 		StartQuest( QUEST_DELIVER_LETTER, -1, -1 );
 #ifdef TESTQUESTS
 
-		if (!is_networked)
 		ScreenMsg( MSG_FONT_RED, MSG_DEBUG, L"Started DELIVER LETTER quest");
 #endif
 	}
@@ -2156,10 +2153,10 @@ void GiveQuestRewardPoint( INT16 sQuestSectorX, INT16 sQuestsSectorY, INT8 bExpR
 {
 	ScreenMsg( FONT_MCOLOR_LTBLUE, MSG_TESTVERSION, L"QUEST COMPLETED - Adding to merc records and awarding experiences (%d).", (bExpReward * gGameExternalOptions.usAwardSpecialExpForQuests) );
 
-	for ( UINT8 i = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; i <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; i++ )
+	for ( UINT8 i = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; i <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; i++ )
 	{
 		if( MercPtrs[ i ]->bActive && MercPtrs[ i ]->stats.bLife >= CONSCIOUSNESS && !(MercPtrs[ i ]->flags.uiStatusFlags & SOLDIER_VEHICLE) && MercPtrs[ i ]->ubProfile != NO_PROFILE &&
-			MercPtrs[ i ]->sSectorX == sQuestSectorX && MercPtrs[ i ]->sSectorY == sQuestsSectorY && !MercPtrs[ i ]->flags.fBetweenSectors && MercPtrs[ i ]->bTeam == gbPlayerNum &&
+			MercPtrs[ i ]->sSectorX == sQuestSectorX && MercPtrs[ i ]->sSectorY == sQuestsSectorY && !MercPtrs[ i ]->flags.fBetweenSectors && MercPtrs[ i ]->bTeam == OUR_TEAM &&
 			MercPtrs[ i ]->bAssignment != IN_TRANSIT && MercPtrs[ i ]->bAssignment != ASSIGNMENT_DEAD && gMercProfiles[ MercPtrs[ i ]->ubProfile ].ubBodyType != 21 ) // != ROBOTNOWEAPON )
 		{
 			if ( MercPtrs[ i ]->ubProfile != bException )

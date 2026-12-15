@@ -1493,9 +1493,6 @@ void HandleShopKeeperInterface()
 		fInterfacePanelDirty = DIRTYLEVEL0;
 	}
 
-	// CHRISL: If in NIV mode, don't display the clock
-	if( UsingNewInventorySystem() == false )
-		RenderClock( INTERFACE_CLOCK_X, INTERFACE_CLOCK_Y );
 	// CHRISL: Added X,Y parameters to allow control of TownID string placement.
 	//RenderTownIDString( CLOCK_X, (CLOCK_Y - 29) );
 	RenderTownIDString( LOCATION_NAME_X, LOCATION_NAME_Y );
@@ -1668,9 +1665,6 @@ BOOLEAN RenderShopKeeperInterface()
 	CrossOutUnwantedItems( );
 
 	//Render the clock and the town name
-	// CHRISL: If in NIV mode, don't display the clock
-	if( UsingNewInventorySystem() == false )
-		RenderClock( INTERFACE_CLOCK_X, INTERFACE_CLOCK_Y );
 	// CHRISL: Added X,Y parameters to allow control of TownID string placement.
 	RenderTownIDString( LOCATION_NAME_X, LOCATION_NAME_Y );
 	//RenderTownIDString( CLOCK_X, (CLOCK_Y - 29) );
@@ -2959,7 +2953,7 @@ UINT32 DisplayInvSlot( UINT16 ubSlotNum, UINT16 usItemIndex, UINT16 usPosX, UINT
 	}
 
 	// CHRISL: if item is LBENODE
-	else if( (UsingNewInventorySystem() == true) && pItemObject->HasAnyActiveLBEs() == true)
+	else if( pItemObject->HasAnyActiveLBEs() == true)
 	{
 		//Display the '*' in the bottom right corner of the square
 		swprintf( zTemp, L"*" );
@@ -4493,14 +4487,13 @@ void BeginSkiItemPointer( UINT8 ubSource, INT16 bSlotNum, BOOLEAN fOfferToDealer
 			Rect.iTop = SKI_DEALER_OFFER_AREA_Y;
 			Rect.iRight = SKI_ITEM_MOVEMENT_AREA_X + SKI_ITEM_MOVEMENT_AREA_WIDTH;
 			Rect.iBottom = SKI_ITEM_MOVEMENT_AREA_Y + SKI_ITEM_MOVEMENT_AREA_HEIGHT;
-			if((UsingNewInventorySystem() == true)){
-				Rect.iBottom += 60;
-			}
+			Rect.iBottom += 60;
 
 			gpItemPointer = &gMoveingItem.ItemObject;
 
 			//if there is an owner of the item
-			if( gMoveingItem.ubIdOfMercWhoOwnsTheItem != -1 )
+			// Gemini: compare UINT8 owner against NO_PROFILE (matching other sites) instead of always-true != -1
+			if( gMoveingItem.ubIdOfMercWhoOwnsTheItem != NO_PROFILE )
 			{
 				gpItemPointerSoldier = FindSoldierByProfileID( gMoveingItem.ubIdOfMercWhoOwnsTheItem, TRUE );
 				//make sure the soldier is not null
@@ -4540,14 +4533,13 @@ void BeginSkiItemPointer( UINT8 ubSource, INT16 bSlotNum, BOOLEAN fOfferToDealer
 			Rect.iTop = SKI_ITEM_MOVEMENT_AREA_Y;
 			Rect.iRight = SKI_ITEM_MOVEMENT_AREA_X + SKI_ITEM_MOVEMENT_AREA_WIDTH;
 			Rect.iBottom = SKI_ITEM_MOVEMENT_AREA_Y + SKI_ITEM_MOVEMENT_AREA_HEIGHT;
-			if((UsingNewInventorySystem() == true)){
-				Rect.iBottom += 60;
-			}
+			Rect.iBottom += 60;
 
 			gpItemPointer = &gMoveingItem.ItemObject;
 
 			//if there is an owner of the item
-			if( gMoveingItem.ubIdOfMercWhoOwnsTheItem != -1 )
+			// Gemini: compare UINT8 owner against NO_PROFILE (matching other sites) instead of always-true != -1
+			if( gMoveingItem.ubIdOfMercWhoOwnsTheItem != NO_PROFILE )
 			{
 				gpItemPointerSoldier = FindSoldierByProfileID( gMoveingItem.ubIdOfMercWhoOwnsTheItem, TRUE );
 				//make sure the soldier is not null
@@ -4631,9 +4623,7 @@ void BeginSkiItemPointer( UINT8 ubSource, INT16 bSlotNum, BOOLEAN fOfferToDealer
 				Rect.iTop = SKI_ITEM_MOVEMENT_AREA_Y;
 				Rect.iRight = SKI_ITEM_MOVEMENT_AREA_X + SKI_ITEM_MOVEMENT_AREA_WIDTH;
 				Rect.iBottom = SKI_ITEM_MOVEMENT_AREA_Y + SKI_ITEM_MOVEMENT_AREA_HEIGHT;
-				if((UsingNewInventorySystem() == true)){
-					Rect.iBottom += 60;
-				}
+				Rect.iBottom += 60;
 
 				gpItemPointer = &gMoveingItem.ItemObject;
 				gpItemPointerSoldier = gpSMCurrentMerc;
@@ -6920,16 +6910,8 @@ void InitShopKeeperItemDescBox( OBJECTTYPE *pObject, UINT16 ubPocket, UINT8 ubFr
 
 			UINT16	ubSelectedInvSlot = ubPocket - gSelectArmsDealerInfo.ubFirstItemIndexOnPage;
 
-			if(gGameSettings.fOptions[ TOPTION_ENHANCED_DESC_BOX ] == FALSE)
-			{
-				sPosX = SKI_ARMS_DEALERS_INV_START_X; // + ( SKI_INV_OFFSET_X * ( ubSelectedInvSlot % SKI_NUM_ARMS_DEALERS_INV_COLS ) - ( 358 / 2 ) ) + SKI_INV_SLOT_WIDTH / 2;
-				sPosY = SKI_ARMS_DEALERS_INV_START_Y; // + ( ( SKI_INV_OFFSET_Y * ubSelectedInvSlot / SKI_NUM_ARMS_DEALERS_INV_COLS ) + 1 ) - ( 128 / 2 ) + SKI_INV_SLOT_HEIGHT / 2;
-			}
-			else
-			{
-				sPosX = SCREEN_X_OFFSET + 2;
-				sPosY = SCREEN_Y_OFFSET + 146;
-			}
+			sPosX = SCREEN_X_OFFSET + 2;
+			sPosY = SCREEN_Y_OFFSET + 146;
 
 			//if the start position + the height of the box is off the screen, reposition
 			if( sPosY < (0 + SCREEN_Y_OFFSET) )
@@ -7746,6 +7728,19 @@ void DealWithItemsStillOnTheTable()
 
 void ReturnItemToPlayerSomehow( INVENTORY_IN_SLOT *pInvSlot, SOLDIERTYPE *pDropSoldier )
 {
+	//CHRISL: We need to handle LBENODE items a little differently so we don't lose anything stored in them.  Instead of
+	// trying to return the item, simply drop the item to the ground.
+	// gemini: handle active LBE first and guard slot index to avoid inv[-1] OOB and item duplication
+	if ( pInvSlot->ItemObject.IsActiveLBE(0) == true )
+	{
+		if ( pInvSlot->bSlotIdInOtherLocation >= 0 && pInvSlot->bSlotIdInOtherLocation < (INT32)pDropSoldier->inv.size() )
+		{
+			pDropSoldier->inv[pInvSlot->bSlotIdInOtherLocation].initialize();
+		}
+		ShopkeeperAddItemToPool( pDropSoldier->sGridNo, &pInvSlot->ItemObject, VISIBLE, pDropSoldier->pathing.bLevel, 0, 0 );
+		return;
+	}
+
 	//if the item doesn't have a duplicate copy in its owner merc's inventory slot
 	if( pInvSlot->bSlotIdInOtherLocation == -1 )
 	{
@@ -7756,13 +7751,6 @@ void ReturnItemToPlayerSomehow( INVENTORY_IN_SLOT *pInvSlot, SOLDIERTYPE *pDropS
 			// drop it at the specified guy's feet instead
 			ShopkeeperAddItemToPool( pDropSoldier->sGridNo, &pInvSlot->ItemObject, VISIBLE, pDropSoldier->pathing.bLevel, 0, 0 );
 		}
-	}
-	//CHRISL: We need to handle LBENODE items a little differently so we don't lose anything stored in them.  Instead of
-	// trying to return the item, simply drop the item to the ground.
-	if(UsingNewInventorySystem() == true && pInvSlot->ItemObject.IsActiveLBE(0) == true)
-	{
-		pDropSoldier->inv[pInvSlot->bSlotIdInOtherLocation].initialize();
-		ShopkeeperAddItemToPool( pDropSoldier->sGridNo, &pInvSlot->ItemObject, VISIBLE, pDropSoldier->pathing.bLevel, 0, 0 );
 	}
 }
 

@@ -17,7 +17,6 @@
 #include "Map Information.h"
 #include "Sys Globals.h"
 #include "Meanwhile.h"
-#include "connect.h"
 #include "GameSettings.h"
 #include "strategic.h"
 #include "strategicmap.h"
@@ -212,12 +211,6 @@ void ContainerLoot::ProcessSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 		return;
 	}
 
-	if (is_networked)
-	{
-		Trace("ProcessSector: skipped — multiplayer");
-		return;
-	}
-
 	if (AreInMeanwhile())
 	{
 		Trace("ProcessSector: skipped — meanwhile");
@@ -320,7 +313,7 @@ BOOLEAN ContainerLoot::OnContainerOpening(SOLDIERTYPE* pSoldier, INT32 sGridNo, 
 		return TRUE;
 
 	// travnik: only the player opens loot containers; switches are not loot sites.
-	if (pSoldier == NULL || pSoldier->bTeam != gbPlayerNum)
+	if (pSoldier == NULL || pSoldier->bTeam != OUR_TEAM)
 		return TRUE;
 
 	if (pStructure->fFlags & STRUCTURE_SWITCH)

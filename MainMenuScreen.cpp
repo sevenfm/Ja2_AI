@@ -32,7 +32,6 @@
 #endif
 
 #include "gamesettings.h"
-#include "connect.h"
 #include "strategic.h"
 #include "strategic movement.h"
 #include "overhead.h"
@@ -55,7 +54,6 @@ extern	HVSURFACE		ghBackBuffer;
 enum
 {
 	NEW_GAME,
-	NEW_MP_GAME,
 	LOAD_GAME,
 	PREFERENCES,
 	CREDITS,
@@ -213,9 +211,6 @@ void HandleMainMenuScreen()
 			case NEW_GAME:
 				break;
 
-			case NEW_MP_GAME:
-				break;
-
 			case LOAD_GAME:
 				// Select the game which is to be restored
 				guiPreviousOptionScreen = guiCurrentScreen;
@@ -249,26 +244,6 @@ BOOLEAN InitMainMenu( )
 	//main Menu by JAzz
 	UINT16 iCounter2; 
 
-	if(is_networked)
-	{	
-		is_networked = FALSE;
-
-#ifdef USE_VFS
-		// remove Multiplayer profile if it exists
-		vfs::CProfileStack *PS = getVFS()->getProfileStack();
-		vfs::CVirtualProfile *pProf = PS->getProfile("_MULTIPLAYER");
-		if( pProf && (pProf == PS->topProfile()) )
-		{
-			SGP_THROW_IFFALSE(PS->popProfile(), "Leaving Multiplayer mode : Could not remove \"_MULTIPLAYER\" profile");
-		}
-#endif
-
-		// Snap: UN-Init MP save game directory
-		if ( !InitSaveDir() )
-		{
-			//if something didnt work, dont even know how to make error code...//hayden
-		}
-	}
 
 	//Check to see whatr saved game files exist
 	InitSaveGameArray();
@@ -322,10 +297,6 @@ BOOLEAN InitMainMenu( )
 		DisableButton( iMenuButtons[ LOAD_GAME ] );
 		
 		
-	#ifdef JA113DEMO
-		DisableButton( iMenuButtons[ NEW_MP_GAME ] );
-	#endif
-
 	gbHandledMainMenu = 0;
 	fInitialRender		= TRUE;
 
@@ -349,10 +320,6 @@ void ExitMainMenu( )
 	{			
 		if (gMainMenulayout[iCounter2].Visible == 1)
 		{
-			// WANNE: This is a dirty fix. I don't know when that was introduced, but when clicking on "Multiplayer Game", the game crashes when trying to call DeleteVideoSurfaceFromIndex()
-			if (is_networked && iCounter2 == 1)
-				continue;		
-
 //			DeleteVideoObjectFromIndex( gMainMenulayout[iCounter2].uiIndex );
 			DeleteVideoSurfaceFromIndex( gMainMenulayout[iCounter2].uiIndex );
 		}
@@ -465,11 +432,6 @@ void HandleMainMenuKeyboardInput()
 					HandleMainMenuInput();
 					break;
 
-				case 'm':
-					gbHandledMainMenu = NEW_MP_GAME;
-					HandleMainMenuInput();
-					break;
-
 				case 'i':
 					SetPendingNewScreen( INTRO_SCREEN );
 					gfMainMenuScreenExit = TRUE;
@@ -505,58 +467,13 @@ void HandleMainMenuInput()
 	{
 		case NEW_GAME:
 			giMAXIMUM_NUMBER_OF_PLAYER_SLOTS = CODE_MAXIMUM_NUMBER_OF_PLAYER_SLOTS;
-			if(is_networked)
-			{
-				is_networked = FALSE;
-				// Snap: UN-Init MP save game directory
-				if ( !InitSaveDir() )
-				{
-					//if something didnt work, dont even know how to make error code...//hayden
-				}
-			};
-
 			SetMainMenuExitScreen( GAME_INIT_OPTIONS_SCREEN );
-
-			InitDependingGameStyleOptions();
-			break;
-
-		case NEW_MP_GAME:
-			is_networked = TRUE;
-
-			// WANNE - MP: Only reset this here, because otherwise after a MP game ends and a new starts, we would receive the files again.
-			fClientReceivedAllFiles = FALSE;
-
-			giMAXIMUM_NUMBER_OF_PLAYER_SLOTS = 7;
-
-			// Snap: Re-Init MP save game directory
-			if ( !InitSaveDir() )
-			{
-
-				//if something didnt work, dont even know how to make error code...//hayden
-			}
-
-			// WANNE: Removed, cause I don't think it is needed if we only want to play a multiplayer game!
-			// Reload the external gameplay data, because maybe we started a MP game before!
-			//LoadExternalGameplayData(TABLEDATA_DIRECTORY);
-
-			SetMainMenuExitScreen( MP_JOIN_SCREEN ); // OJW - 20081129
-			//SetMainMenuExitScreen( GAME_INIT_OPTIONS_SCREEN );
 
 			InitDependingGameStyleOptions();
 			break;
 
 		case LOAD_GAME:
 			giMAXIMUM_NUMBER_OF_PLAYER_SLOTS = CODE_MAXIMUM_NUMBER_OF_PLAYER_SLOTS;
-			if(is_networked)
-			{	
-				is_networked = FALSE;
-				// Snap: UN-Init MP save game directory
-				if ( !InitSaveDir() )
-				{
-
-					//if something didnt work, dont even know how to make error code...//hayden
-				}
-			}
 
 			if( gfKeyState[ ALT ] )
 				gfLoadGameUponEntry = TRUE;
@@ -639,7 +556,6 @@ BOOLEAN CreateDestroyMainMenuButtons( BOOLEAN fCreate )
 	static BOOLEAN fButtonsCreated = FALSE;
 	INT32 cnt;
 	SGPFILENAME filename;
-	SGPFILENAME filenameMP;
 	INT16 sSlot;
 	
 	MAINMENU_X = SCREEN_WIDTH * gMainMenulayout[0].MAINMENU_X / 640;
@@ -675,7 +591,6 @@ BOOLEAN CreateDestroyMainMenuButtons( BOOLEAN fCreate )
 
 		// Load button images
 		GetMLGFilename( filename, MLG_TITLETEXT );
-		GetMLGFilename( filenameMP, MLG_TITLETEXT_MP );
 
 #ifdef JA113DEMO
 		// Load the "Start Demo" image
@@ -683,8 +598,6 @@ BOOLEAN CreateDestroyMainMenuButtons( BOOLEAN fCreate )
 #else
 		iMenuImages[ NEW_GAME ]	= LoadButtonImage( filename, 0,0, 1, 2 ,-1 );
 #endif
-			
-		iMenuImages[ NEW_MP_GAME ] = LoadButtonImage( filenameMP, 0, 0, 1, 2, -1 );
 
 		sSlot = 0;
 		iMenuImages[ LOAD_GAME ] = UseLoadedButtonImage( iMenuImages[ NEW_GAME ] ,6,3,4,5,-1 );
@@ -698,7 +611,6 @@ BOOLEAN CreateDestroyMainMenuButtons( BOOLEAN fCreate )
 			switch( cnt )
 			{
 				case NEW_GAME:		gusMainMenuButtonWidths[cnt] = GetWidthOfButtonPic( (UINT16)iMenuImages[cnt], sSlot );	break;
-				case NEW_MP_GAME:	gusMainMenuButtonWidths[cnt] = GetWidthOfButtonPic( (UINT16)iMenuImages[cnt], 0);	break;
 				case LOAD_GAME:		gusMainMenuButtonWidths[cnt] = GetWidthOfButtonPic( (UINT16)iMenuImages[cnt], 3 );			break;
 				case PREFERENCES:	gusMainMenuButtonWidths[cnt] = GetWidthOfButtonPic( (UINT16)iMenuImages[cnt], 7 );			break;
 				case CREDITS:			gusMainMenuButtonWidths[cnt] = GetWidthOfButtonPic( (UINT16)iMenuImages[cnt], 10 );			break;

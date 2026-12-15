@@ -5,4 +5,6 @@ BOOLEAN IsItAllowedToRenderRain();
 void RenderRain();
 void ResetRain();
 
+extern INT8 gbCurrentRainIntensity;
+
 #endif

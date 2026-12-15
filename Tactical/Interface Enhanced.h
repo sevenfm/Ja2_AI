@@ -3,7 +3,6 @@
 
 extern INV_DESC_STATS gMiscItemStatsEDB[];
 
-UINT8 UsingEDBSystem();
 void InitItemDescriptionBoxOffsets(OBJECTTYPE * gpItemDescObject);
 BOOLEAN InternalInitEnhancedDescBox();
 void InternalInitEDBTooltipRegion( OBJECTTYPE * gpItemDescObject, UINT32 guiCurrentItemDescriptionScreen );

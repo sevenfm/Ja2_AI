@@ -145,7 +145,6 @@ bool Loc::ExportStrings()
 	ExportSection(props, L"PersonnelTitle",				Loc::pPersonnelTitle,				0,	1);
 	ExportSection(props, L"PersonnelScreen",			Loc::pPersonnelScreenStrings,		0,	TEXT_NUM_PRSNL);
 
-	ExportSection(props, L"MercSkill",					Loc::gzMercSkillText,				0,	NUM_SKILLTRAITS_OT);
 	ExportSection(props, L"TacticalPopupButton",		Loc::pTacticalPopupButtonStrings,	0,	NUM_ICONS);
 	ExportSection(props, L"DoorTrap",					Loc::pDoorTrapStrings,				0,	NUM_DOOR_TRAPS);
 	ExportSection(props, L"ContractExtend",				Loc::pContractExtendStrings,		0,	NUM_CONTRACT_EXTEND);
@@ -311,9 +310,6 @@ bool Loc::ExportStrings()
 	ExportSection(props, L"OptionsToggle",				Loc::zOptionsToggleText,			0,	49);
 	ExportSection(props, L"OptionsScreenHelp",			Loc::zOptionsScreenHelpText,		0,	49);
 	ExportSection(props, L"GIOScreen",					Loc::gzGIOScreenText,				0,	TEXT_NUM_GIO_TEXT);
-	ExportSection(props, L"MPJScreen",					Loc::gzMPJScreenText,				0,	TEXT_NUM_MPJ_TEXT);
-	ExportSection(props, L"MPJHelpText",				Loc::gzMPJHelpText,					0,	10);
-	ExportSection(props, L"MPHScreen",					Loc::gzMPHScreenText,				0,	TEXT_NUM_MPH_TEXT);	
 	ExportSection(props, L"DeliveryLocation",			Loc::pDeliveryLocationStrings,		0,	17);
 	ExportSection(props, L"SkillAtZeroWarning",			Loc::pSkillAtZeroWarning,			0,	1);
 	ExportSection(props, L"IMPBeginScreen",				Loc::pIMPBeginScreenStrings,		0,	1);
@@ -356,16 +352,6 @@ bool Loc::ExportStrings()
 	ExportSection(props, L"New113AIMMercMail",			Loc::New113AIMMercMailTexts,		0,	16);
 	ExportSection(props, L"MissingIMPSkills",			Loc::MissingIMPSkillsDescriptions,	0,	2);
 	ExportSection(props, L"NewInvMessage",				Loc::NewInvMessage,					0,	TEXT_NUM_NIV);
-	ExportSection(props, L"MPServerMessage",			Loc::MPServerMessage,				0,	13);
-	ExportSection(props, L"MPClientMessage",			Loc::MPClientMessage,				0,	69);	
-	ExportSection(props, L"MPEdges",					Loc::gszMPEdgesText,				0,	5);
-	ExportSection(props, L"MPTeamName",					Loc::gszMPTeamNames,				0,	5);
-	ExportSection(props, L"MPMapscreen",				Loc::gszMPMapscreenText,			0,	9);
-
-	ExportSection(props, L"MPSScreen",					Loc::gzMPSScreenText,				0,	TEXT_NUM_MPS_TEXT);
-	ExportSection(props, L"MPCScreen",					Loc::gzMPCScreenText,				0,	TEXT_NUM_MPC_TEXT);
-	ExportSection(props, L"MPChatToggle",				Loc::gzMPChatToggleText,			0,	2);
-	ExportSection(props, L"MPChatbox",					Loc::gzMPChatboxText,				0,	2);
 
 	props.writeToXMLFile(L"Localization/GameStrings.xml",tmap);
 	props.writeToIniFile(L"Localization/GameStrings.ini",true);

@@ -1153,7 +1153,7 @@ BOOLEAN CanSomeoneNearbyScoutThisSector(INT16 sSectorX, INT16 sSectorY, BOOLEAN 
 			sSectorValue = SECTOR(sCounterA, sCounterB);
 
 			// SANDRO - STOMP traits - Scouting check
-			if (fScoutTraitCheck && gGameOptions.fNewTraitSystem && ScoutIsPresentInSquad(sCounterA, sCounterB, FALSE))
+			if (fScoutTraitCheck && ScoutIsPresentInSquad(sCounterA, sCounterB, FALSE))
 			{
 				if (fBinocsCheck && !ScoutIsPresentInSquad(sCounterA, sCounterB, TRUE))
 					return FALSE;
@@ -1886,7 +1886,7 @@ UINT8 FindBestMilitiaTrainingLeadershipInSector ( INT16 sMapX, INT16 sMapY, INT8
 	UINT8 ubBestLeadership = 0;
 
 	// HEADROCK HAM 3.3: Add search for best trainer in sector
-	for ( pCheckedTrainer = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pCheckedTrainer++)
+	for ( pCheckedTrainer = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pCheckedTrainer++)
 	{
 		if (pCheckedTrainer->bActive && pCheckedTrainer->stats.bLife >= OKLIFE && 
 			((ubMilitiaType == TOWN_MILITIA && pCheckedTrainer->bAssignment == TRAIN_TOWN) ||
@@ -1896,25 +1896,13 @@ UINT8 FindBestMilitiaTrainingLeadershipInSector ( INT16 sMapX, INT16 sMapY, INT8
 			{
 				usTrainerEffectiveLeadership = EffectiveLeadership(pCheckedTrainer);
 
-				if ( gGameOptions.fNewTraitSystem ) // SANDRO - old/new traits
-				{
-					// -10% penalty for untrained mercs
-					usTrainerEffectiveLeadership = (usTrainerEffectiveLeadership * (100 + gSkillTraitValues.bSpeedModifierTrainingMilitia) / 100);
+				// -10% penalty for untrained mercs
+				usTrainerEffectiveLeadership = (usTrainerEffectiveLeadership * (100 + gSkillTraitValues.bSpeedModifierTrainingMilitia) / 100);
 
-					if (HAS_SKILL_TRAIT( pCheckedTrainer, TEACHING_NT ))
-					{
-						// bonus from Teaching trait
-						usTrainerEffectiveLeadership = __min(100,(usTrainerEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 ));
-					}
-				}
-				// Effective leadership is modified by an INI-based percentage, once for every TEACHING trait level.
-				else if ( gGameExternalOptions.usTeacherTraitEffectOnLeadership > 0 && gGameExternalOptions.usTeacherTraitEffectOnLeadership != 100 )
+				if (HAS_SKILL_TRAIT( pCheckedTrainer, TEACHING_NT ))
 				{
-					for (UINT8 i = 0; i < NUM_SKILL_TRAITS( pCheckedTrainer, TEACHING_OT ); i++ )
-					{
-						// percentage-based.
-						usTrainerEffectiveLeadership = __min(100,((usTrainerEffectiveLeadership * gGameExternalOptions.usTeacherTraitEffectOnLeadership)/100));
-					}
+					// bonus from Teaching trait
+					usTrainerEffectiveLeadership = __min(100,(usTrainerEffectiveLeadership * (100 + gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia) / 100 ));
 				}
 
 				if (usTrainerEffectiveLeadership > ubBestLeadership)

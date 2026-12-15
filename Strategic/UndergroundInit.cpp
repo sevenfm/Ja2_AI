@@ -16,7 +16,6 @@ extern "C" {
 #include "lua_state.h"
 #include "lua_table.h"
 #include "lua_function.h"
-#include "connect.h"
 
 // externals
 UNDERGROUND_SECTORINFO* NewUndergroundNode( UINT8 ubSectorX, UINT8 ubSectorY, UINT8 ubSectorZ );
@@ -52,9 +51,6 @@ bool LuaTable::getValue<UINT8>(const char * index, UINT8& value)
 // Calls into Lua script to let build underground sector list.
 BOOLEAN LuaUnderground::InitializeSectorList()
 {
-	// WANNE: Skip initialization in a multiplayer game, because some variables are not yet set
-	// No problem: Underground sectors are not currently used in a multiplayer game
-	if ( !is_networked || gGameOptions.ubDifficultyLevel > 0)
 	{
 		LuaState L = GetLuaState();
 
@@ -129,10 +125,6 @@ BOOLEAN LuaUnderground::InitializeSectorList()
 			}
 		}
 		lua_pop(L(), 1); // result
-	}
-	else
-	{
-		return FALSE;
 	}
 
 	return TRUE;

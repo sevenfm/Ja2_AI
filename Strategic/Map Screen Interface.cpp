@@ -60,7 +60,6 @@
 	#include "Drugs And Alcohol.h"
 #endif
 
-#include "connect.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -875,42 +874,18 @@ INT16 GetRefreshHeightForMercList( void )
 	// WANNE: Get maximum refresh height depending on the resolution!
 	if (iResolution >= _640x480 && iResolution < _800x600)
 	{
-		if (!is_networked)
-		{
-			if (yHeight > 224)
-				yHeight = 224;
-		}
-		else
-		{
-			if (yHeight > 131)
-				yHeight = 131;
-		}
+		if (yHeight > 224)
+			yHeight = 224;
 	}
 	else if (iResolution < _1024x768)
 	{
-		if (!is_networked)
-		{
-			if (yHeight > 340)
-				yHeight = 340;
-		}
-		else
-		{
-			if (yHeight > 249)
-				yHeight = 249;
-		}
+		if (yHeight > 340)
+			yHeight = 340;
 	}
 	else
 	{
-		if (!is_networked)
-		{
-			if (yHeight > 510)
-				yHeight = 510;
-		}
-		else
-		{
-			if (yHeight > 415)
-				yHeight = 415;
-		}
+		if (yHeight > 510)
+			yHeight = 510;
 	}
 
 	return yHeight;
@@ -2123,70 +2098,35 @@ void UpdateCharRegionHelpText( void )
 			// clear pStr value
 			swprintf( sString, L"");
 
-			if (gGameOptions.fNewTraitSystem) // SANDRO - old/new traits check
+			UINT8 ubTempSkillArray[30];
+			INT8 bNumSkillTraits = 0;
+
+			// lets rearrange our skills to a temp array
+			// we also get the number of lines (skills) to be displayed 
+			for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
 			{
-				UINT8 ubTempSkillArray[30];
-				INT8 bNumSkillTraits = 0;
+				if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 2 )
+				{
+					ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+					bNumSkillTraits++;
+				}
+				else if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 1 )
+				{
+					ubTempSkillArray[bNumSkillTraits] = ubCnt;
+					bNumSkillTraits++;
+				}
+			}
 
-				// lets rearrange our skills to a temp array
-				// we also get the number of lines (skills) to be displayed 
-				for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
-				{
-					if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 2 )
-					{
-						ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-						bNumSkillTraits++;
-					}
-					else if ( ProfileHasSkillTrait( pSoldier->ubProfile, ubCnt ) == 1 )
-					{
-						ubTempSkillArray[bNumSkillTraits] = ubCnt;
-						bNumSkillTraits++;
-					}
-				}
-
-				if ( bNumSkillTraits == 0 )
-				{
-					swprintf( sString, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-				}
-				else
-				{
-					for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
-					{
-						swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
-						wcscat( sString, sTemp );
-					}
-				}
+			if ( bNumSkillTraits == 0 )
+			{
+				swprintf( sString, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
 			}
 			else
 			{
-				INT8 bSkill1 = 0, bSkill2 = 0; 	
-				bSkill1 = gMercProfiles[ pSoldier->ubProfile ].bSkillTraits[0];
-				bSkill2 = gMercProfiles[ pSoldier->ubProfile ].bSkillTraits[1];
-
-				if ( bSkill1 == 0 && bSkill2 == 0 )
+				for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
 				{
-					swprintf( sString, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-				}
-				else
-				{
-					//if the 2 skills are the same, add the '(expert)' at the end
-					if( bSkill1 == bSkill2 )
-					{
-						swprintf( sString, L"%s %s", gzMercSkillText[bSkill1], gzMercSkillText[EXPERT] );
-					}
-					else
-					{
-						//Display the first skill
-						if( bSkill1 != 0 )
-						{
-							swprintf( sString, L"%s\n", gzMercSkillText[bSkill1] );
-						}
-						if( bSkill2 != 0 )
-						{
-							swprintf( sTemp, L"%s", gzMercSkillText[bSkill2] );
-							wcscat( sString, sTemp );
-						}
-					}
+					swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
+					wcscat( sString, sTemp );
 				}
 			}
 			SetRegionFastHelpText( &gCharInfoFaceRegion, sString );
@@ -5903,34 +5843,19 @@ BOOLEAN HandleTimeCompressWithTeamJackedInAndGearedToGo( void )
 		return( FALSE );
 	}
 
-	if (!is_networked)
-		// select starting sector (A9 - Omerta)
-		// HEADROCK HAM 3.5: Externalized.
-		ChangeSelectedMapSector( gGameExternalOptions.ubDefaultArrivalSectorX, gGameExternalOptions.ubDefaultArrivalSectorY, startingZ );
-	
-	if (is_networked)
-	{
-		// load starting sector
-		if ( !SetCurrentWorldSector( gsMercArriveSectorX, gsMercArriveSectorY, 0 ) )
-		{
-			return( FALSE );
-		}
+	// select starting sector (A9 - Omerta)
+	// HEADROCK HAM 3.5: Externalized.
+	ChangeSelectedMapSector( gGameExternalOptions.ubDefaultArrivalSectorX, gGameExternalOptions.ubDefaultArrivalSectorY, startingZ );
 
-		gubPBSectorX = (UINT8)gsMercArriveSectorX;
-		gubPBSectorY = (UINT8)gsMercArriveSectorY;
-	}
-	else
+	// load starting sector
+	// Externalized
+	if ( !SetCurrentWorldSector( gGameExternalOptions.ubDefaultArrivalSectorX, gGameExternalOptions.ubDefaultArrivalSectorY, startingZ ) )
 	{
-		// load starting sector
-		// Externalized
-		if ( !SetCurrentWorldSector( gGameExternalOptions.ubDefaultArrivalSectorX, gGameExternalOptions.ubDefaultArrivalSectorY, startingZ ) )
-		{
-			return( FALSE );
-		}
-
-		gubPBSectorX = (UINT8)gGameExternalOptions.ubDefaultArrivalSectorX;
-		gubPBSectorY = (UINT8)gGameExternalOptions.ubDefaultArrivalSectorY;
+		return( FALSE );
 	}
+
+	gubPBSectorX = (UINT8)gGameExternalOptions.ubDefaultArrivalSectorX;
+	gubPBSectorY = (UINT8)gGameExternalOptions.ubDefaultArrivalSectorY;
 	gubPBSectorZ = 0;	
 
 	//Setup variables in the PBI for this first battle.  We need to support the
@@ -6317,9 +6242,9 @@ BOOLEAN CanCharacterMoveInStrategic( SOLDIERTYPE *pSoldier, INT8 *pbErrorNumber 
 		if ( InARoom( pSoldier->sGridNo, &usRoom ) && usRoom >= 22 && usRoom <= 41 )
 		{
 
-			cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+			cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
-			for ( pSoldier2 = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier2++)
+			for ( pSoldier2 = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier2++)
 			{
 				if ( pSoldier2->bActive )
 				{

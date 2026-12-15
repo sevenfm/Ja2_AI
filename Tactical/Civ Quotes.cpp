@@ -32,8 +32,8 @@
 #include "NPC.h"
 #include "Strategic Mines.h"
 #include "Random.h"
+#include "GameSettings.h"
 #endif
-#include "connect.h"
 
 // for enemy taunts
 #include "Soldier Profile.h"
@@ -212,9 +212,9 @@ void SurrenderMessageBoxCallBack( UINT8 ubExitValue )
 		BeginCaptureSquence();
 
 	// Do capture....
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
-		for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++)
+		for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++)
 		{
 			// Are we active and in sector.....
 			if ( pTeamSoldier->bActive && pTeamSoldier->bInSector )
@@ -266,16 +266,7 @@ void ShutDownQuoteBox( BOOLEAN fForce )
 		// do we need to do anything at the end of the civ quote?
 		if ( gCivQuoteData.pCiv && gCivQuoteData.pCiv->aiData.bAction == AI_ACTION_OFFER_SURRENDER )
 		{
-// Haydent
-			if(!is_networked)
-			{
-				DoMessageBox( MSG_BOX_BASIC_STYLE, Message[ STR_SURRENDER ], GAME_SCREEN, ( UINT8 )MSG_BOX_FLAG_YESNO, SurrenderMessageBoxCallBack, NULL );
-			}
-			else 
-			{
-				ScreenMsg( FONT_LTGREEN, MSG_MPSYSTEM, MPClientMessage[39] );
-				ActionDone( gCivQuoteData.pCiv );
-			}
+			DoMessageBox( MSG_BOX_BASIC_STYLE, Message[ STR_SURRENDER ], GAME_SCREEN, ( UINT8 )MSG_BOX_FLAG_YESNO, SurrenderMessageBoxCallBack, NULL );
 		}
 #endif
 	}
@@ -306,7 +297,7 @@ INT8 GetCivType( SOLDIERTYPE *pCiv )
 	if ( gWorldSectorX == 10 && gWorldSectorY == 6 && gbWorldSectorZ == 0 )
 	{
 	// 2 ) the only female....
-	if ( pCiv->ubCivilianGroup == 0 && pCiv->bTeam != gbPlayerNum && pCiv->ubBodyType == REGFEMALE )
+	if ( pCiv->ubCivilianGroup == 0 && pCiv->bTeam != OUR_TEAM && pCiv->ubBodyType == REGFEMALE )
 		{
 			// She's a ho!
 			return( CIV_TYPE_MARRIED_PC );
@@ -1072,9 +1063,6 @@ void PossiblyStartEnemyTaunt(SOLDIERTYPE *pCiv, TAUNTTYPE iTauntType, UINT32 uiT
 	{
 		pTarget = MercPtrs[uiTargetID];
 	}
-	if (is_networked)	// No taunts in multiplayer
-		return;
-
 	// taunts disabled?
 	if( gGameSettings.fOptions[TOPTION_ALLOW_TAUNTS] == FALSE )
 	{
@@ -1958,14 +1946,14 @@ void StartEnemyTaunt( SOLDIERTYPE *pCiv, TAUNTTYPE iTauntType, SOLDIERTYPE *pTar
 		{
 			if(gTauntsSettings.fTauntShowPopupBox == TRUE)
 			{	
-				if( gbPublicOpplist[gbPlayerNum][pCiv->ubID] == SEEN_CURRENTLY || gTauntsSettings.fTauntAlwaysShowPopupBox == TRUE )
+				if( gbPublicOpplist[OUR_TEAM][pCiv->ubID] == SEEN_CURRENTLY || gTauntsSettings.fTauntAlwaysShowPopupBox == TRUE )
 				{
 					ShowTauntPopupBox( pCiv, gzTauntQuote );
 				}
 			}
 			if(gTauntsSettings.fTauntShowInLog == TRUE)
 			{
-				if( gbPublicOpplist[gbPlayerNum][pCiv->ubID] == SEEN_CURRENTLY || gTauntsSettings.fTauntAlwaysShowInLog == TRUE )
+				if( gbPublicOpplist[OUR_TEAM][pCiv->ubID] == SEEN_CURRENTLY || gTauntsSettings.fTauntAlwaysShowInLog == TRUE )
 				{
 					ScreenMsg( FONT_GRAY2, MSG_INTERFACE, L"%s: %s", pCiv->GetName(), gzTauntQuote );
 				}
@@ -2182,7 +2170,7 @@ BOOLEAN PlayVoiceTaunt(SOLDIERTYPE *pCiv, TAUNTTYPE iTauntType, SOLDIERTYPE *pTa
 	if (gTauntsSettings.fTauntRadio && 
 		(!gTauntsSettings.fTauntMakeNoise && !PlayerCanHearNoise(pCiv) ||
 			gTauntsSettings.fTauntMakeNoise && (!PlayerCanHearNoise(pCiv) || !PlayerCanHearVoiceTaunt(pCiv, (UINT8)gTauntsSettings.sVolume))) &&
-		(!gTauntsSettings.fTauntRadioListen || TeamHasListeningRadioOperator(gbPlayerNum)))
+		(!gTauntsSettings.fTauntRadioListen || TeamHasListeningRadioOperator(OUR_TEAM)))
 	{
 		if (gTauntsSettings.fTauntVoiceShowInfo)
 			ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"Radio taunt");

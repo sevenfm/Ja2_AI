@@ -2650,28 +2650,6 @@ STR16 pPersonnelRecordsHelpTexts[] =
 };
 
 
-//These string correspond to enums used in by the SkillTrait enums in SoldierProfileType.h
-STR16 gzMercSkillText[] = 
-{
-	L"Brak umiejętności",
-	L"Otwieranie zamków",
-	L"Walka wręcz",		//JA25: modified
-	L"Elektronika",
-	L"Nocne operacje",			//JA25: modified
-	L"Rzucanie",
-	L"Szkolenie",
-	L"Ciężka broń",
-	L"Broń automatyczna",
-	L"Skradanie się",
-	L"Oburęczność",
-	L"Kradzież",
-	L"Sztuki walki",
-	L"Broń biała",
-	L"Snajper",				//JA25: modified
-	L"Kamuflaż",						//JA25: modified
-	L"(Eksp.)",
-};
-
 //////////////////////////////////////////////////////////
 // SANDRO - added this
 STR16 gzMercSkillTextNew[] = 
@@ -6185,8 +6163,6 @@ STR16	gzGIOScreenText[] =
 	L"Ekwipunek / Dodatki",
 	L"Nie używany",
 	L"Nie używany",
-	L"Wczytaj grę MP",
-	L"POCZĄTKOWE USTAWIENIA GRY (Only the server settings take effect)",
 	// Added by SANDRO
 	L"Cechy umiejętności",
 	L"Stare",
@@ -6240,121 +6216,8 @@ STR16	gzGIOScreenText[] =
 	L"Bobby Ray Quantity", // TODO.Translate
 };
 
-STR16	gzMPJScreenText[] =
-{
-	L"MULTIPLAYER",
-	L"Dołącz",
-	L"Uruchom serwer",
-	L"Anuluj",
-	L"Odśwież",
-	L"Nazwa gracza",
-	L"IP Serwera",
-	L"Port",
-	L"Nazwa serwera",
-	L"# Plrs",			// ?? if plrs=players then "# graczy"
-	L"Wersja",
-	L"Typ rozgrywki",
-	L"Ping",
-	L"Musisz podać nazwę gracza",
-	L"Musisz podać odpowiedni numer IP serwera. (np. 84.114.195.239).",
-	L"Musisz podać odpowiedni port serwera pomiędzy 1 i 65535.",
-};
-
 // TODO.Translate
-STR16 gzMPJHelpText[] =
-{
-	L"Visit http://webchat.quakenet.org/?channels=ja2-multiplayer to find other players.",
-	L"You can press 'y' to open the ingame chat window, after you have been connected to the server.",	// TODO.Translate
-
-	L"HOST",
-	L"Enter '127.0.0.1' for the IP and the Port number should be greater than 60000.",
-	L"Be sure that the Port (UDP, TCP) is forwarded on your Router. For more information see: http://portforward.com",
-	L"You have to send (via IRC, ICQ, etc) your external IP (http://www.whatismyip.com) and the Port number to the other players.",
-	L"Click on 'Host' to host a new Multiplayer Game.",
-	
-	L"JOIN",
-	L"The host has to send (via IRC, ICQ, etc) you the external IP and the Port number.",
-	L"Enter the external IP and the Port number from the host.",
-	L"Click on 'Join' to join an already hosted Multiplayer Game.",
-};
-
 // TODO.Translate
-STR16	gzMPHScreenText[] =
-{
-	L"HOST GAME",
-	L"Start",
-	L"Cancel",
-	L"Server Name",
-	L"Game Type",
-	L"Deathmatch",
-	L"Team-Deathmatch",
-	L"Co-Operative",
-	L"Maximum Players",
-	L"Maximum Mercs",
-	L"Merc Selection",
-	L"Merc Hiring",
-	L"Hired by Player",
-	L"Starting Cash",
-	L"Allow Hiring Same Merc",
-	L"Report Hired Mercs",
-	L"Bobby Rays",
-	L"Sector Starting Edge",
-	L"You must enter a server name",
-	L"",
-	L"",
-	L"Starting Time",
-	L"",
-	L"",
-	L"Weapon Damage",
-	L"",
-	L"Timed Turns",
-	L"",
-	L"Enable Civilians in CO-OP",
-	L"",
-	L"Maximum Enemies in CO-OP",
-	L"Synchronize Game Directory",
-	L"MP Sync. Directory",
-	L"You must enter a file transfer directory.",
-	L"(Use '/' instead of '\\' for directory delimiters.)",
-	L"The specified synchronisation directory does not exist.",
-	L"1",
-	L"2",
-	L"3",
-	L"4",
-	L"5",
-	L"6",
-	// Max. Enemies / Report Hired Merc / Enable Civs in CO-OP
-	L"Yes",
-	L"No",
-	// Starting Time
-	L"Morning",
-	L"Afternoon",
-	L"Night",
-	// Starting Cash
-	L"Low",
-	L"Medium",
-	L"Heigh",
-	L"Unlimited",
-	// Time Turns
-	L"Never",
-	L"Slow",
-	L"Medium",
-	L"Fast",
-	// Weapon Damage
-	L"Very low",
-	L"Low",
-	L"Normal",
-	// Merc Hire
-	L"Random",
-	L"Normal",
-	// Sector Edge
-	L"Random",
-	L"Selectable",
-	// Bobby Ray / Hire same merc
-	L"Disable",
-	L"Allow",
-};
-
 STR16 pDeliveryLocationStrings[] =
 {
 	L"Austin",			//Austin, Texas, USA	
@@ -6540,8 +6403,6 @@ STR16 pMessageStrings[] =
 	L"Exit combat mode",
 	L"Forced Turn Mode Active, Entering Combat",
 	L"Automatyczny zapis został pomyślnie wykonany.",
-	L"..\\SavedGames\\MP_SavedGames", //The name of the directory where games are saved.
-	L"Client",
 
 	L"Nie możesz używać nowego trybu wyposażenia i nowego systemu dodatków jednocześnie.",
 	
@@ -7317,201 +7178,6 @@ STR16 NewInvMessage[] =
 	L"All owned backpacks picked up",
 };
 
-// WANNE - MP: Multiplayer messages
-STR16 MPServerMessage[] =
-{
-	// 0
-	L"Inicjacja serwera RakNet...",
-	L"Serwer wł., oczekiwanie na połączenie",
-	L"Musisz teraz połączyć swojego klienta z serwerem, wciskając 2",
-	L"Serwer już działa",
-	L"Wł. nie powiodło się. Przerwanie.",
-	// 5
-	L"%d/%d klientów gotowych na tryb realtime.",
-	L"Serwer rozłączony i wył.",
-	L"Serwer nie działa",
-	L"Ładowanie klientów, czekaj.",
-	L"Nie można zmieniać miejsc zrzutu po starcie serwera.",
-	// 10
-	L"Wysłano '%S' pliku - 100/100",
-	L"Zakończono wysyłanie plików do '%S'.",
-	L"Rozpoczęto wysyłanie plików do '%S'.",
-	L"Use the Airspace view to select a map you wish to play. If you want to change the map you have to do this before clicking the 'Start Game' button.",	// TODO.Translate
-};
-
-STR16 MPClientMessage[] =
-{
-	// 0
-	L"Inicjacja klienta RakNet…",
-	L"Łączenie z IP: %S ...",
-	L"Otrzymano ustawienia:",
-	L"Jesteś już połączony.",
-	L"Jesteś już w trakcie łączenia",
-	// 5
-	L"Klient #%d - '%S' wynajął '%s'.",
-	L"Klient #%d - '%S' has hired another merc.",
-	L"Gotowy! Wszystkich gotowych - %d/%d.",
-	L"Nie jesteś już gotowy. Gotowych - %d/%d.",
-	L"Początek bitwy...",
-	// 10
-	L"Klient #%d - '%S' jest gotów. Gotowych - %d/%d.",
-	L"Klient #%d - '%S' nie jest już gotowy. Gotowych - %d/%d",
-	L"Jesteś gotów. Czekanie na pozostałych… Naciśnij OK., jeśli już nie jesteś gotów.",
-	L"Zaczynajmy już!",
-	L"Klient A musi działać, by zacząć grę.",
-	// 15
-	L"Nie można zacząć. Brak najemników.",
-	L"Czekaj na zgodę serwera, by odblokować laptopa…",
-	L"Przerwano",
-	L"Koniec przerwania",
-	L"Położenie siatki myszy:",
-	// 20
-	L"X: %d, Y: %d",
-	L"Numer siatki %d",
-	L"Właściwości serwera",
-	L"Ustaw ręcznie stopień nadrzędności serwera: ‘1’ – wł.laptop/rekrut.; ‘2’- wł./ładuj poziom; ‘3’ – odblok. UI; ‘4’ – kończy rozmieszczanie",	
-	L"Sektor=%s, MaxKlientów=%d, Max Najem=%d, Tryb_Gry=%d, TenSamNaj=%d, Mnożnik obraż.=%f, TuryCzas=%d, Sek/ruch=%d, Dis BobbyRay=%d, Wył Aim/Merc Ekwip=%d, Wył morale=%d, Test=%d",
-	// 25
-	L"",
-	L"Nowe połączenie Client #%d - '%S'.",
-	L"Drużyna: %d.",//not used any more
-	L"'%s' (klient %d - '%S') zabity przez '%s' (client %d - '%S')",
-	L"Wyrzucono #%d - '%S'",
-	// 30
-	L"Zacząć turę dla klientów. #1: %S, #2: %S, #3: %S, #4: %S",
-	L"Początek tury dla #%d",
-	L"Żądanie trybu realtime…",
-	L"Zmieniono w tryb realtime.",
-	L"Błąd. Coś poszło nie tak przy przełączaniu.",
-	// 35
-	L"Odblokować laptopy? (Czy gracze są już podłączeni?)",
-	L"Serwer odblokował laptopa. Zaczynaj rekrutować!",
-	L"Przerywający",
-	L"Nie możesz zmieniać strefy zrzutu, jeśli nie  jesteś serwerem gry.",
-	L"Odrzuciłeś ofertę poddania się, gdyż grasz w trybie Multiplayer.",
-	// 40
-	L"Wszyscy twoi ludzie są martwi!",
-	L"Tryb obserwatora wł..",
-	L"Zostałeś pokonany!",
-	L"Wspinanie wyłączone w MP",
-	L"Wynajęto '%s'",
-	// 45
-	L"Nie możesz zmienić mapy w trakcie dokonywania zakupu",
-	L"Mapa zmieniona na '%s'",
-	L"Klient '%s' rozłączony, usuwanie z gry",
-	L"Zostałeś rozłączony, powrót do głównego menu",
-	L"Próba połączenia zakończona niepowodzeniem, kolejna poróba za 5 sekund, %i prób pozostało...",
-	//50
-	L"Próba połączenia zakończona niepowodzeniem, rezygnacja z kolejnych prób...",
-	L"Nie możesz rozpocząć gry dopóki nie są podłączeni inni gracze",
-	L"%s : %s",
-	L"Wyślij do wszystkich",
-	L"Wyślij do sprzymierzeńców",
-	// 55
-	L"Nie można dołączyć do gry. Ta gra już się rozpoczęła",
-	L"%s (drużyna): %s",
-	L"#%i - '%s'",
-	L"%S - 100/100",
-	L"%S - %i/100",
-	// 60
-	L"Pobrano wszystkie pliki z serwera.",
-	L"Pobrano '%S' z serwera",
-	L"Rozpoczęto pobieranie '%s' z serwera",
-	L"Nie można rozpocząć gry dopóki wszyscy nie zakończą pobierania plików z serwera",
-	L"Ten serwer przed rozpoczęciem gry wymaga pobrania zmodyfikowanych plików, czy chcesz kontynuować",
-	// 65
-	L"Naciśnij 'Gotowe' aby przejść do ekranu taktycznego",
-	L"Nie można się połączyć ponieważ twoja wersja %S różni się od wersji %S na serwerze.",
-	L"Zabiłeś wrogą jednostkę",
-	L"Nie można dołączyć do gry. Ta gra już się rozpoczęła",
-	L"The server has choosen New Inventory (NIV), but your screen resolution does not support NIV.",
-	// 70		// TODO.Translate
-	L"Could not save received file '%S'",
-	L"%s's bomb was disarmed by %s",
-	L"You loose, what a shame",	// All over red rover
-	L"Spectator mode disabled",
-	L"Choose client to kick from game. #1: <Cancel>, #2: %S, #3: %S, #4: %S",
-	// 75
-	L"Team %s is wiped out.",
-	L"Client failed to start. Terminating.",
-	L"Client disconnected and shutdown.",
-	L"Client is not running.",
-	L"INFO: If the game is stuck (the opponents progress bar is not moving), notify the server to press ALT + E to give the turn back to you!",	// TODO.Translate
-	// 80
-	L"AI's turn - %d left",		// TODO.Translate
-};
-
-STR16 gszMPEdgesText[] =
-{
-	L"Pn", //- Północ
-	L"W", //- Wschód
-	L"Pd", //- Południe
-	L"Z", //- Zachód
-	L"C",   // "C" - Centralny
-};
-
-STR16 gszMPTeamNames[] =
-{
-	L"Foxtrot",
-	L"Bravo",
-	L"Delta",
-	L"Charlie",
-	L"N/D",         // Acronym of Not Applicable
-};
-
-STR16 gszMPMapscreenText[] =
-{
-	L"Tryb gry: ",
-	L"Gracze: ",
-	L"Mercs each: ",
-	L"Nie możesz zmienić początkowego wierzchołka dopóki laptop jest odblokowany.",
-	L"Nie możesz zmieniać drużyn dopóki laptop jest odblokowany.",
-	L"Losowi najemnicy: ",
-	L"T", //if "Y" means Yes here
-	L"Poziom trudności:",
-	L"Wersja serwera:",
-};
-
-STR16 gzMPSScreenText[] =
-{
-	L"Tabela punktów",
-	L"Kontynuuj",
-	L"Anuluj",
-	L"Gracz",
-	L"Zabitych",
-	L"Liczba zgonów",
-	L"Armia królowej",
-	L"Trafienia",
-	L"Strzały chybione",
-	L"Celność",
-	L"Obrażenia zadane",
-	L"Obrażenia otrzymane",
-	L"Czekaj na połączenie z serwerem aby nacisnąć 'Kontynuuj'",
-};
-
-STR16 gzMPCScreenText[] =
-{
-	L"Anuluj",
-	L"Łączenie z serwerem",
-	L"Pobieranie ustawień serwera",
-	L"Pobieranie plików",
-	L"Naciśnij 'ESC' aby anulować lub 'Y' aby wejść na chat",
-	L"Naciśnij 'ESC'aby anuować",
-	L"Gotowe",
-};
-
-STR16 gzMPChatToggleText[] =
-{
-	L"Wyślij do wszystkich",
-	L"Wyślij do sprzymierzeńców",
-};
-
-STR16 gzMPChatboxText[] =
-{
-	L"Multiplayer Chat",
-	L"Chat: Naciśnij 'ENTER' aby wysłać lub 'ESC' by anulować",
-};
-
 // Following strings added - SANDRO
 STR16 pSkillTraitBeginIMPStrings[] =
 {
@@ -7545,21 +7211,6 @@ STR16 pCharacterTraitBeginIMPStrings[] =
 	L"Analiza charakteru I.M.P.",
 	L"Analiza charakteru to następny krok w tworzeniu twojego profile. Na pierwszej stronie zostanie ci przedstawiona lista cech charakteru do wybrania. Domyślamy się, że możesz identyfikować się z większą ich ilością, jednak będziesz mógł wybrać tylko jedną. Wybierz taką, z którą czujesz się najbardziej związany.",
 	L"Druga strona przedstawia listę niepełnosprawności, na które możesz cierpieć. Jeśli cierpisz na jedną z nich, wybierz ją (wierzymy, że każdy ma tylko jedną taką niepełnosprawność). Bądź szczery, ponieważ to ważne, by poinformować potencjalnych pracodawców o twoim faktycznym stanie zdrowia.",
-};
-
-STR16 gzIMPAttitudesText[]=
-{
-	L"Normalny",
-	L"Przyjazny",
-	L"Samotnik",
-	L"Optymista",
-	L"Pesymista",
-	L"Agresywny",
-	L"Arogancki",
-	L"Gruba ryba",
-	L"Dupek",
-	L"Tchórz",
-	L"Nastawienie I.M.P.-a",
 };
 
 STR16 gzIMPCharacterTraitText[]=

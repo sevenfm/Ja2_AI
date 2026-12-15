@@ -23,68 +23,14 @@
 	#include "Text.h"
 #endif
 
-#if 0//dnl ch86 180214
-BOOLEAN gfLoadingExitGrids = FALSE;
-
-//used by editor.
-EXITGRID		gExitGrid	= {0,1,1,0};
-
-BOOLEAN gfOverrideInsertionWithExitGrid = FALSE;
-
-//<SB>
-
-#define MAX_EXITGRIDS	4096
-
-EXITGRID gpExitGrids[MAX_EXITGRIDS];
-UINT guiExitGridsCount = 0;
-
-
-//INT32 ConvertExitGridToINT32( EXITGRID *pExitGrid )
-//{
-//	INT32 iExitGridInfo;
-//	iExitGridInfo  = (pExitGrid->ubGotoSectorX-1)<< 28;
-//	iExitGridInfo += (pExitGrid->ubGotoSectorY-1)<< 24;
-//	iExitGridInfo += pExitGrid->ubGotoSectorZ    << 20;
-//	iExitGridInfo += pExitGrid->usGridNo & 0x0000ffff;
-//	return iExitGridInfo;
-//}
-//
-//void ConvertINT32ToExitGrid( INT32 iExitGridInfo, EXITGRID *pExitGrid )
-//{
-//	//convert the int into 4 unsigned bytes.
-//	pExitGrid->ubGotoSectorX		= (UINT8)(((iExitGridInfo & 0xf0000000)>>28)+1);
-//	pExitGrid->ubGotoSectorY		= (UINT8)(((iExitGridInfo & 0x0f000000)>>24)+1);
-//	pExitGrid->ubGotoSectorZ		= (UINT8)((iExitGridInfo & 0x00f00000)>>20);
-//	pExitGrid->usGridNo					= (UINT16)(iExitGridInfo & 0x0000ffff);
-//}
-#else
 BOOLEAN gfLoadingExitGrids = FALSE;
 BOOLEAN gfOverrideInsertionWithExitGrid = FALSE;
 EXITGRID gExitGrid;
 EXITGRID *ExitGridTable = NULL;
 UINT16 gusNumExitGrids = 0;
-#endif
 
 BOOLEAN	GetExitGrid( UINT32 usMapIndex, EXITGRID *pExitGrid )
 {
-#if 0//dnl ch86 170214
-	LEVELNODE *pShadow;
-	pShadow = gpWorldLevelData[ usMapIndex ].pShadowHead;
-	//Search through object layer for an exitgrid
-	while( pShadow )
-	{
-		if ( pShadow->uiFlags & LEVELNODE_EXITGRID )
-		{
-//<SB>
-//			ConvertINT32ToExitGrid( pShadow->iExitGridInfo, pExitGrid );
-			memcpy(pExitGrid, pShadow->pExitGridInfo, sizeof(EXITGRID));
-//</SB>
-			return TRUE;
-		}
-		pShadow = pShadow->pNext;
-	}
-	return FALSE;
-#else
 	INT32 i = 0;
 	while(i < gusNumExitGrids)
 	{
@@ -96,7 +42,6 @@ BOOLEAN	GetExitGrid( UINT32 usMapIndex, EXITGRID *pExitGrid )
 		i++;
 	}
 	return(FALSE);
-#endif
 }
 
 BOOLEAN	ExitGridAtGridNo( UINT32 usMapIndex )
@@ -175,13 +120,6 @@ void AddExitGridToWorld( INT32 iMapIndex, EXITGRID *pExitGrid )
 
 void RemoveExitGridFromWorld( INT32 iMapIndex )
 {
-#if 0//dnl ch86 180214
-	UINT16 usDummy;
-	if( TypeExistsInShadowLayer( iMapIndex, MOCKFLOOR, &usDummy ) )
-	{
-		RemoveAllShadowsOfTypeRange( iMapIndex, MOCKFLOOR, MOCKFLOOR );
-	}
-#else
 	INT32 i = 0;
 	while(i < gusNumExitGrids)
 	{
@@ -193,7 +131,6 @@ void RemoveExitGridFromWorld( INT32 iMapIndex )
 		}
 		i++;
 	}
-#endif
 }
 
 void TrashExitGridTable(void)//dnl ch86 170214
@@ -258,37 +195,15 @@ void LoadExitGrids(INT8** hBuffer, FLOAT dMajorMapVersion)
 	UINT16 usNumExitGrids;
 	INT32 usMapIndex;
 	EXITGRID ExitGrid;
-#if 0//dnl ch86 170214
-	// New world is loading so trash all old EXITGRID's
-	memset(gpExitGrids, 0, sizeof(gpExitGrids));
-	guiExitGridsCount = 0;
-#else
 	TrashExitGridTable();
-#endif
 	gfLoadingExitGrids = TRUE;
 	LOADDATA(&usNumExitGrids, *hBuffer, sizeof(usNumExitGrids));
 	for(int i=0; i<usNumExitGrids; i++)
 	{
-#if 0//dnl ch86 170214
-		if(dMajorMapVersion < 7.0)
-		{
-			UINT16 usOldMapIndex;
-			LOADDATA(&usOldMapIndex, *hBuffer, sizeof(usOldMapIndex));
-			usMapIndex = usOldMapIndex;
-		}
-		else
-			LOADDATA(&usMapIndex, *hBuffer, sizeof(usMapIndex));
-		ExitGrid.Load(hBuffer, dMajorMapVersion);
-		//dnl ch44 280909 EXITGRID translation
-		gMapTrn.GetTrnCnt(usMapIndex);
-		//gMapTrn.GetTrnCnt(ExitGrid.usGridNo);//dnl ch56 151009 This is gridno in sector which size you don't know, so no translation here
-		AddExitGridToWorld(usMapIndex, &ExitGrid);
-#else
 		ExitGrid.Load(hBuffer, dMajorMapVersion);
 		gMapTrn.GetTrnCnt(ExitGrid.iMapIndex);
 		usMapIndex = ExitGrid.iMapIndex;
 		AddExitGridToWorld(usMapIndex, &ExitGrid);
-#endif
 	}
 	gfLoadingExitGrids = FALSE;
 }
@@ -303,15 +218,6 @@ void SaveExitGrids(HWFILE hFile, UINT16 usNumExitGrids, FLOAT dMajorMapVersion, 
 	{
 		if(GetExitGrid(i, &ExitGrid))
 		{
-#if 0//dnl ch86 170214
-			if(dMajorMapVersion < 7.0)
-			{
-				UINT16 usOldMapIndex = i;
-				FileWrite(hFile, &usOldMapIndex, sizeof(usOldMapIndex), &uiBytesWritten);
-			}
-			else
-				FileWrite(hFile, &i, sizeof(i), &uiBytesWritten);
-#endif
 			ExitGrid.Save(hFile, dMajorMapVersion, ubMinorMapVersion);
 			usNumSaved++;
 		}

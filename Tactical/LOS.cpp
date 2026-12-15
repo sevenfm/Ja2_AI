@@ -1,4 +1,3 @@
-#include "connect.h"
 #ifdef PRECOMPILEDHEADERS
 #include "Tactical All.h"
 #else
@@ -44,7 +43,6 @@
 #include "items.h"
 #include "Item Types.h"
 #endif
-#include "fresh_header.h"
 #include "WorldDat.h"
 // HEADROCK HAM 3.6: This must be included, for testing whether Bloodcats and Enemies can see one another.
 #include "Campaign Types.h"
@@ -58,6 +56,7 @@
 #include "Game Clock.h"
 #include "ai.h"
 #include "renderworld.h"		// added by Flugente for SetRenderFlags( RENDER_FLAG_FULL );
+#include "OCTH.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -475,10 +474,8 @@ INT8 GetStealth( SOLDIERTYPE* pSoldier )
 	// sevenfm: add soldier bonuses here
 	stealth += pSoldier->GetBackgroundValue(BG_PERC_STEALTH);
 
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
+	if (HAS_SKILL_TRAIT(pSoldier, STEALTHY_NT))
 		stealth += gSkillTraitValues.ubSTStealthBonus;
-	else if (!gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, STEALTHY_OT))
-		stealth += gGameExternalOptions.ubStealthTraitCoverValue * NUM_SKILL_TRAITS( pSoldier, STEALTHY_OT );
 
 	// sevenfm: muzzle flash removes stealth effect
 	if (pSoldier->flags.fMuzzleFlash && pSoldier->flags.fMuzzleFlash != (1 + LASER_TYPE_IR))
@@ -744,7 +741,7 @@ INT8 GetSightAdjustmentThroughMovement( SOLDIERTYPE* pSoldier, const INT8& bTile
 	INT8 bMovementAdjustment = bTilesMoved * ( 100 - bStealthPercent ) / 100;
 
 	// SANDRO - added reduction of penalty for moving for Stealthy trait with new traits
-	if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT ))
+	if ( HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT ))
 		bMovementAdjustment = max(0, (bMovementAdjustment * (100 - gSkillTraitValues.ubSTStealthPenaltyForMovingReduction) / 100) );
 
 	// sevenfm: r7780 fix
@@ -785,34 +782,31 @@ INT8 GetSightAdjustmentBasedOnLBE( SOLDIERTYPE* pSoldier )
 	UINT16 usItem;
 	INT8 bItemBonus;
 
-	if (UsingNewInventorySystem())
+	for (UINT8 ubSlot = HANDPOS; ubSlot <= GUNSLINGPOCKPOS; ubSlot ++)
 	{
-		for (UINT8 ubSlot = HANDPOS; ubSlot <= GUNSLINGPOCKPOS; ubSlot ++)
-		{
-			if (ubSlot != HANDPOS && ubSlot != SECONDHANDPOS && ubSlot != GUNSLINGPOCKPOS)
-				continue;
+		if (ubSlot != HANDPOS && ubSlot != SECONDHANDPOS && ubSlot != GUNSLINGPOCKPOS)
+			continue;
 
-			if (pSoldier->inv[ubSlot].exists())
+		if (pSoldier->inv[ubSlot].exists())
+		{
+			usItem = pSoldier->inv[ubSlot].usItem;
+			ubItemCapacity = LBEPocketType[VEHICLE_POCKET_TYPE].ItemCapacityPerSize[Item[usItem].ItemSize];
+			if (ubItemCapacity > 0)
 			{
-				usItem = pSoldier->inv[ubSlot].usItem;
-				ubItemCapacity = LBEPocketType[VEHICLE_POCKET_TYPE].ItemCapacityPerSize[Item[usItem].ItemSize];
-				if (ubItemCapacity > 0)
-				{
-					bItemBonus = 10 - min(10, 2 * (ubItemCapacity - 1));
-					bScale += bItemBonus;
-				}
+				bItemBonus = 10 - min(10, 2 * (ubItemCapacity - 1));
+				bScale += bItemBonus;
 			}
 		}
+	}
 
-		if (pSoldier->inv[CPACKPOCKPOS].exists())
-		{
-			bScale += 5;
-		}
+	if (pSoldier->inv[CPACKPOCKPOS].exists())
+	{
+		bScale += 5;
+	}
 
-		if (pSoldier->inv[BPACKPOCKPOS].exists())
-		{
-			bScale += 15;
-		}
+	if (pSoldier->inv[BPACKPOCKPOS].exists())
+	{
+		bScale += 15;
 	}
 
 	bScale = gGameExternalOptions.ubLBEEffectiveness * bScale / 50;
@@ -2268,7 +2262,7 @@ INT32 SoldierToSoldierLineOfSightTest(SOLDIERTYPE *pStartSoldier, SOLDIERTYPE *p
 		else if (gBloodcatPlacements[ ubSectorID ][ gGameOptions.ubDifficultyLevel-1 ].ubFactionAffiliation > NON_CIV_GROUP)
 		{
 			// Bloodcats in this sector belong to a faction. They adhere to certain rules as a result.
-			if ( pEndSoldier->bTeam == CREATURE_TEAM && pEndSoldier->ubBodyType == BLOODCAT && pStartSoldier->bSide != gbPlayerNum)
+			if ( pEndSoldier->bTeam == CREATURE_TEAM && pEndSoldier->ubBodyType == BLOODCAT && pStartSoldier->bSide != OUR_TEAM)
 			{
 				// Target is a bloodcat. He can't be spotted by civilians no matter what.
 				{
@@ -2278,7 +2272,7 @@ INT32 SoldierToSoldierLineOfSightTest(SOLDIERTYPE *pStartSoldier, SOLDIERTYPE *p
 			else if ( pStartSoldier->bTeam == CREATURE_TEAM && pStartSoldier->ubBodyType == BLOODCAT )
 			{
 				// Source is a bloodcat. He can only spot player-side soldiers, and only if hostile.
-				if ( pEndSoldier->bSide != gbPlayerNum || pStartSoldier->aiData.bNeutral )
+				if ( pEndSoldier->bSide != OUR_TEAM || pStartSoldier->aiData.bNeutral )
 				{
 					return ( 0 );
 				}
@@ -3161,7 +3155,7 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 		// we aimed though, so now that the bullet hits the intended target, we can calculate extra experience
 		// based on the aiming value.
 
-		if (UsingNewCTHSystem() && pBullet->ubFirerID != NOBODY && pFirer->bTeam == gbPlayerNum && pBullet->fAimed) // Only for single shot, first bullet in volley, or first bullet in spread.
+		if (UsingNewCTHSystem() && pBullet->ubFirerID != NOBODY && pFirer->bTeam == OUR_TEAM && pBullet->fAimed) // Only for single shot, first bullet in volley, or first bullet in spread.
 		{
 			UINT16 usExpGain = 10;
 
@@ -3247,7 +3241,7 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 	}
 
 	// check to see if the guy is a friendly?..if so, up the number of times wounded
-	if ((pTarget->bTeam == gbPlayerNum) && iDamage > 1) // damage of 1 is just a scratch, not a real wound
+	if ((pTarget->bTeam == OUR_TEAM) && iDamage > 1) // damage of 1 is just a scratch, not a real wound
 	{
 		if (pBullet->usFlags & BULLET_FLAG_BUCKSHOT)
 		{
@@ -3266,7 +3260,7 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 	}
 
 	// check to see if someone was accidentally hit when no target was specified by the player
-	if (pBullet->ubFirerID != NOBODY && pFirer->bTeam == gbPlayerNum && pFirer->ubTargetID == NOBODY && pTarget->aiData.bNeutral)
+	if (pBullet->ubFirerID != NOBODY && pFirer->bTeam == OUR_TEAM && pFirer->ubTargetID == NOBODY && pTarget->aiData.bNeutral)
 	{
 		if (pTarget->ubCivilianGroup == KINGPIN_CIV_GROUP || pTarget->ubCivilianGroup == HICKS_CIV_GROUP)
 		{
@@ -3351,30 +3345,14 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 		}		
 	}
 
-	if (gTacticalStatus.ubCurrentTeam != OUR_TEAM && pTarget->bTeam == gbPlayerNum)
+	if (gTacticalStatus.ubCurrentTeam != OUR_TEAM && pTarget->bTeam == OUR_TEAM)
 	{
 		// someone has been hit so no close-call quotes
 		gTacticalStatus.fSomeoneHit = TRUE;
 	}
 
 	// handle hit! Handle damage before deleting the bullet though
-	//hayden
-	if (SWeaponHit.ubAttackerID < 20 || (is_server && SWeaponHit.ubAttackerID < 120) || !is_client) // 124 last possible ai 
-	{
-		if (is_client)
-			SWeaponHit.sDamage = (INT16)(SWeaponHit.sDamage * cDamageMultiplier); // adjust damage from external variable //hayden
-
-		WeaponHit(SWeaponHit.usSoldierID, SWeaponHit.usWeaponIndex, SWeaponHit.sDamage, SWeaponHit.sBreathLoss, SWeaponHit.usDirection, SWeaponHit.sXPos, SWeaponHit.sYPos, SWeaponHit.sZPos, SWeaponHit.sRange, SWeaponHit.ubAttackerID, SWeaponHit.fHit, SWeaponHit.ubSpecial, SWeaponHit.ubLocation);
-
-
-		if (is_server || (is_client && SWeaponHit.ubAttackerID < 20))
-		{
-			SWeaponHit.fStopped = fStopped;
-			SWeaponHit.iBullet = pBullet->iBullet;
-
-			send_hit(&SWeaponHit);
-		}
-	}
+	WeaponHit(SWeaponHit.usSoldierID, SWeaponHit.usWeaponIndex, SWeaponHit.sDamage, SWeaponHit.sBreathLoss, SWeaponHit.usDirection, SWeaponHit.sXPos, SWeaponHit.sYPos, SWeaponHit.sZPos, SWeaponHit.sRange, SWeaponHit.ubAttackerID, SWeaponHit.fHit, SWeaponHit.ubSpecial, SWeaponHit.ubLocation);
 
 	if (pTarget)
 	{
@@ -3624,48 +3602,17 @@ void BulletHitStructure( BULLET * pBullet, UINT16 usStructureID, INT32 iImpact, 
 	SStructureHit.usStructureID = usStructureID;
 	SStructureHit.iImpact		= iImpact;
 	SStructureHit.iBullet		= pBullet->iBullet;
-	
-	if (is_networked)
-		SStructureHit.fStopped = fStopped;
-
-	//hayden
-	if(is_client)
-		send_hitstruct(&SStructureHit);
 
 	StructureHit( SStructureHit.iBullet, SStructureHit.usWeaponIndex, SStructureHit.bWeaponStatus, SStructureHit.ubAttackerID, SStructureHit.sXPos, SStructureHit.sYPos, SStructureHit.sZPos, SStructureHit.usStructureID, SStructureHit.iImpact, fStopped );
 }
 
 void BulletHitWindow( BULLET *pBullet, INT32 sGridNo, UINT16 usStructureID, BOOLEAN fBlowWindowSouth )
 {
-	if (is_networked)
-	{
-		EV_S_WINDOWHIT	SWindowHit;
-		SWindowHit.sGridNo = sGridNo;
-		SWindowHit.usStructureID = usStructureID;
-		SWindowHit.fBlowWindowSouth = fBlowWindowSouth;
-		SWindowHit.fLargeForce = FALSE;
-		SWindowHit.iBullet = pBullet->iBullet;
-		SWindowHit.ubAttackerID=pBullet->pFirer->ubID;
-		//hayden
-		if(is_client)
-			send_hitwindow(&SWindowHit);
-	}
-
 	WindowHit( sGridNo, usStructureID, fBlowWindowSouth, FALSE );
 }
 
 void BulletMissed( BULLET *pBullet, SOLDIERTYPE * pFirer )
 {
-	if (is_networked)
-	{
-		EV_S_MISS SMiss;
-		SMiss.iBullet=pBullet->iBullet;
-		SMiss.ubAttackerID=pFirer->ubID;
-		//hayden
-		if(is_client)
-			send_miss(&SMiss);
-	}
-
 	ShotMiss(  pBullet->ubFirerID, pBullet->iBullet );
 }
 
@@ -4916,8 +4863,6 @@ UINT8 CTGT(SOLDIERTYPE *pStartSoldier, INT32 sStartGridNo, INT8 bStartLevel, UIN
 	return ubCTGT;
 }
 
-extern INT16 gsOCTHTotalAutoPenalty;
-
 void CalculateFiringIncrements( DOUBLE ddHorizAngle, DOUBLE ddVerticAngle, DOUBLE dd2DDistance, BULLET * pBullet, DOUBLE * pddNewHorizAngle, DOUBLE * pddNewVerticAngle )
 {
 	INT32 iMissedBy = - pBullet->sHitBy;
@@ -5123,7 +5068,7 @@ INT8 FireBullet( UINT8 ubFirer, BULLET * pBullet, BOOLEAN fFake )
 
 		// increment shots fired if shooter has a merc profile
 		// SANDRO - this was moved elsewhere
-		//if( ( pFirer->ubProfile != NO_PROFILE ) && ( pFirer->bTeam == gbPlayerNum ) )
+		//if( ( pFirer->ubProfile != NO_PROFILE ) && ( pFirer->bTeam == OUR_TEAM ) )
 		//{
 		//	// another shot fired
 		//	/////////////////////////////////////////////////////////////////////////////////////
@@ -5633,15 +5578,13 @@ INT8 FireBulletGivenTargetNCTH( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, 
 			//				// this is an error!!
 			//				ubLoop = ubLoop;
 			//			}
-			//hayden
-			if(is_client)send_bullet( pBullet, usHandItem );
 			FireBullet( pFirer->ubID, pBullet, FALSE );
 		}
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// SANDRO - new mercs' records
-	if( !fFake && ( pFirer->ubProfile != NO_PROFILE ) && ( pFirer->bTeam == gbPlayerNum ) )
+	if( !fFake && ( pFirer->ubProfile != NO_PROFILE ) && ( pFirer->bTeam == OUR_TEAM ) )
 	{
 		// another shot fired
 		if ( Item[usHandItem].usItemClass == IC_LAUNCHER || Item[usHandItem].grenadelauncher || Item[usHandItem].rocketlauncher || Item[usHandItem].singleshotrocketlauncher || Item[usHandItem].mortar)
@@ -6078,17 +6021,13 @@ INT8 FireBulletGivenTarget( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, FLOA
 		}
 		else
 		{
-			//hayden
-			if(is_client)
-				send_bullet( pBullet, usHandItem );
-
 			FireBullet( pFirer->ubID, pBullet, FALSE );
 		}
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// SANDRO - new mercs' records
-	if( !fFake && ( pFirer->ubProfile != NO_PROFILE ) && ( pFirer->bTeam == gbPlayerNum ) )
+	if( !fFake && ( pFirer->ubProfile != NO_PROFILE ) && ( pFirer->bTeam == OUR_TEAM ) )
 	{
 		// another shot fired
 		if ( Item[usHandItem].usItemClass == IC_LAUNCHER || Item[usHandItem].grenadelauncher || Item[usHandItem].rocketlauncher || Item[usHandItem].singleshotrocketlauncher || Item[usHandItem].mortar)
@@ -6242,13 +6181,12 @@ INT8 FireFragmentGivenTarget( UINT8 ubOwner, FLOAT dStartX, FLOAT dStartY, FLOAT
 	
 	pBullet->fTracer = false;
 
-	if(is_client)send_bullet( pBullet, usExplosiveItem );
 	FireBullet( ubOwner, pBullet, FALSE );
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// SANDRO - new mercs' records
 	/* Make a new record for these if you want, but right now it's disabled for fragments.
-	if( !fFake && ( pFirer->ubProfile != NO_PROFILE ) && ( pFirer->bTeam == gbPlayerNum ) )
+	if( !fFake && ( pFirer->ubProfile != NO_PROFILE ) && ( pFirer->bTeam == OUR_TEAM ) )
 	{
 		// another shot fired
 		if ( Item[usHandItem].usItemClass == IC_LAUNCHER || Item[usHandItem].grenadelauncher || Item[usHandItem].rocketlauncher || Item[usHandItem].singleshotrocketlauncher || Item[usHandItem].mortar)
@@ -6632,9 +6570,6 @@ INT8 FireBulletGivenTargetTrapOnly( SOLDIERTYPE* pThrower, OBJECTTYPE* pObj, INT
 		pBullet->bStartCubesAboveLevelZ = (INT8) CONVERT_HEIGHTUNITS_TO_INDEX( (INT32)dStartZ );
 		pBullet->bEndCubesAboveLevelZ = (INT8) CONVERT_HEIGHTUNITS_TO_INDEX( (INT32)dEndZ );
 
-		if(is_client)
-			send_bullet( pBullet, usItem );
-
 		FireBullet(pThrower ? pThrower->ubID : NOBODY, pBullet, FALSE);
 	}
 
@@ -6966,8 +6901,7 @@ void MoveBullet( INT32 iBullet )
 			// information in the structure
 			RemoveBullet( pBullet->iBullet );
 
-			if(ENABLE_COLLISION)
-					BulletMissed( pBullet, pBullet->pFirer );//only if local origin
+			BulletMissed( pBullet, pBullet->pFirer );
 			
 			return;
 		}
@@ -6989,8 +6923,7 @@ void MoveBullet( INT32 iBullet )
 			// information in the structure
 			RemoveBullet(pBullet->iBullet);
 
-			if (ENABLE_COLLISION)
-				BulletMissed(pBullet, pBullet->pFirer);//only if local origin
+			BulletMissed(pBullet, pBullet->pFirer);
 
 			return;
 		}
@@ -7034,9 +6967,6 @@ void MoveBullet( INT32 iBullet )
 		}
 
 		//check for structures at target, and calc chance to hit
-		//hayden, disable any structure t avoid collision
-		if(ENABLE_COLLISION)
-		{
 		while( pStructure )
 		{
 			if (pStructure->fFlags & ALWAYS_CONSIDER_HIT)
@@ -7173,7 +7103,7 @@ void MoveBullet( INT32 iBullet )
 							(MercPtrs[pStructure->usStructureID]->bVisible == TRUE || !MercPtrs[pStructure->usStructureID]->aiData.bNeutral) &&
 							// allow 3% chance of friendly fire for AI, 100% chance for player team, reduce chance with distance when shooting at enemy
 							(pBullet->ubFirerID == NOBODY ||
-							pBullet->pFirer->bTeam == gbPlayerNum && pBullet->pFirer->bSide == MercPtrs[pStructure->usStructureID]->bSide ||
+							pBullet->pFirer->bTeam == OUR_TEAM && pBullet->pFirer->bSide == MercPtrs[pStructure->usStructureID]->bSide ||
 							pBullet->pFirer->bSide != MercPtrs[pStructure->usStructureID]->bSide && Chance(100 * 100 / (100 + pBullet->iLoop)) ||
 							Chance(MIN_CHANCE_TO_ACCIDENTALLY_HIT_SOMEONE)))
 					{
@@ -7184,8 +7114,8 @@ void MoveBullet( INT32 iBullet )
 
 					// this might be a close call
 					if ( pBullet->ubFirerID != NOBODY && 
-						MercPtrs[ pStructure->usStructureID ]->bTeam == gbPlayerNum && 
-						pBullet->pFirer->bTeam != gbPlayerNum && 
+						MercPtrs[ pStructure->usStructureID ]->bTeam == OUR_TEAM && 
+						pBullet->pFirer->bTeam != OUR_TEAM && 
 						sDesiredLevel == MercPtrs[ pStructure->usStructureID ]->pathing.bLevel )
 					{
 						MercPtrs[ pStructure->usStructureID ]->flags.fCloseCall = TRUE;
@@ -7246,8 +7176,6 @@ void MoveBullet( INT32 iBullet )
 				}
 			}
 			pStructure = pStructure->pNext;
-		}
-
 		}
 		// check to see if any soldiers are nearby; those soldiers
 		// have their near-miss value incremented
@@ -7323,16 +7251,12 @@ void MoveBullet( INT32 iBullet )
 
 			// check for collision with the ground
 			iCurrAboveLevelZ = FIXEDPT_TO_INT32( pBullet->qCurrZ - qLandHeight );
-//hayden	not hit	ground
-			if(ENABLE_COLLISION)	
+			if (iCurrAboveLevelZ < 0)
 			{
-				if (iCurrAboveLevelZ < 0)
-				{
-					// ground is in the way!
-					StopBullet( pBullet->iBullet );
-					BulletHitStructure( pBullet, INVALID_STRUCTURE_ID, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
-					return;
-				}
+				// ground is in the way!
+				StopBullet( pBullet->iBullet );
+				BulletHitStructure( pBullet, INVALID_STRUCTURE_ID, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
+				return;
 			}
 			// check for the existence of structures
 			if (iNumLocalStructures == 0 && !pRoofStructure)
@@ -7381,23 +7305,19 @@ void MoveBullet( INT32 iBullet )
 
 				// special coding (compared with other versions above) to deal with
 				// bullets hitting the ground
-//hayden, stop hit ground
-				if(ENABLE_COLLISION)
+				if (pBullet->qCurrZ + pBullet->qIncrZ * iStepsToTravel < qLandHeight)
 				{
-					if (pBullet->qCurrZ + pBullet->qIncrZ * iStepsToTravel < qLandHeight)
-					{
-						// WANNE - BMP: BUGFIX: Had to change abs to _abs64 because FIXEDPT is now INT64
-						//iStepsToTravel = __min( iStepsToTravel, abs( (pBullet->qCurrZ - qLandHeight) / pBullet->qIncrZ ) );
-						iStepsToTravel = min(iStepsToTravel, (INT32)_abs64((pBullet->qCurrZ - qLandHeight) / pBullet->qIncrZ));
+					// WANNE - BMP: BUGFIX: Had to change abs to _abs64 because FIXEDPT is now INT64
+					//iStepsToTravel = __min( iStepsToTravel, abs( (pBullet->qCurrZ - qLandHeight) / pBullet->qIncrZ ) );
+					iStepsToTravel = min(iStepsToTravel, (INT32)_abs64((pBullet->qCurrZ - qLandHeight) / pBullet->qIncrZ));
 
-						pBullet->qCurrX += pBullet->qIncrX * iStepsToTravel;
-						pBullet->qCurrY += pBullet->qIncrY * iStepsToTravel;
-						pBullet->qCurrZ += pBullet->qIncrZ * iStepsToTravel;
+					pBullet->qCurrX += pBullet->qIncrX * iStepsToTravel;
+					pBullet->qCurrY += pBullet->qIncrY * iStepsToTravel;
+					pBullet->qCurrZ += pBullet->qIncrZ * iStepsToTravel;
 
-						StopBullet( pBullet->iBullet );
-						BulletHitStructure( pBullet, INVALID_STRUCTURE_ID, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
-						return;
-					}
+					StopBullet( pBullet->iBullet );
+					BulletHitStructure( pBullet, INVALID_STRUCTURE_ID, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
+					return;
 				}
 
 				// HEADROCK HAM B2.5: Changed condition to read fTracer flag directly from bullet's struct.
@@ -7655,30 +7575,17 @@ void MoveBullet( INT32 iBullet )
 				{
 					pBullet->qCurrX += pBullet->qIncrX;
 					pBullet->qCurrY += pBullet->qIncrY;
-//no hit on lan//pRoofStructure//hayden
-					if (is_networked && pRoofStructure)
+					// Gemini: restore mid-tile roof collision check (previously skipped in SP due to inverted MP condition)
+					if ( pRoofStructure )
 					{
 						qLastZ = pBullet->qCurrZ;
 						pBullet->qCurrZ += pBullet->qIncrZ;
-						if ( (qLastZ > qWallHeight && pBullet->qCurrZ <= qWallHeight) || (qLastZ < qWallHeight && pBullet->qCurrZ >= qWallHeight))
+						if ( (qLastZ > qWallHeight && pBullet->qCurrZ <= qWallHeight) || (qLastZ < qWallHeight && pBullet->qCurrZ >= qWallHeight) )
 						{
-							// generate roof-hitting event
-							// always stop with roofs
-
-							if ( 1 /*HandleBulletStructureInteraction( pBullet, pRoofStructure, &fHitStructure ) <= 0 */)
-							{
-								StopBullet( pBullet->iBullet );
-								BulletHitStructure( pBullet, 0, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
-								return;
-							}
-							/*
-							else
-							{
-							// ATE: Found this: Should we be calling this because if we do, it will
-							// delete a bullet that was not supposed to be deleted....
-							//BulletHitStructure( pBullet, 0, 0, pBullet->pFirer, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ );
-							}
-							*/
+							// generate roof-hitting event; always stop with roofs
+							StopBullet( pBullet->iBullet );
+							BulletHitStructure( pBullet, 0, 0, pBullet->qCurrX, pBullet->qCurrY, qLastZ, TRUE );
+							return;
 						}
 					}
 					else
@@ -7750,7 +7657,7 @@ void MoveBullet( INT32 iBullet )
 		{
 			// bullet outside of world!
 			RemoveBullet( pBullet->iBullet );
-			if(ENABLE_COLLISION)BulletMissed( pBullet, pBullet->pFirer );//hayden: only play event if local
+			BulletMissed( pBullet, pBullet->pFirer );
 			return;
 		}
 
@@ -8865,7 +8772,7 @@ FLOAT CalcMagFactor( SOLDIERTYPE *pShooter, OBJECTTYPE *pWeapon, FLOAT d2DDistan
 FLOAT CalcEffectiveMagFactor( SOLDIERTYPE *pShooter, FLOAT fRealMagFactor )
 {
 	// only for player
-	if(pShooter->bTeam != gbPlayerNum)
+	if(pShooter->bTeam != OUR_TEAM)
 		return fRealMagFactor;
 
 	// can't be a scope...
@@ -8878,13 +8785,10 @@ FLOAT CalcEffectiveMagFactor( SOLDIERTYPE *pShooter, FLOAT fRealMagFactor )
 	INT8 bWisdom = EffectiveWisdom(pShooter);
 	INT8 bScopeDifficulty = 100 - (INT8)(100 / fRealMagFactor);
 	INT8 bNumSpecialSkills = 0;
-	if (gGameOptions.fNewTraitSystem)
-	{
-		if (HAS_SKILL_TRAIT(pShooter, SNIPER_NT))
-			bNumSpecialSkills = 2 * NUM_SKILL_TRAITS(pShooter, SNIPER_NT);
-		else if (HAS_SKILL_TRAIT(pShooter, RANGER_NT))
-			bNumSpecialSkills = NUM_SKILL_TRAITS(pShooter, RANGER_NT) == 2;
-	}
+	if (HAS_SKILL_TRAIT(pShooter, SNIPER_NT))
+		bNumSpecialSkills = 2 * NUM_SKILL_TRAITS(pShooter, SNIPER_NT);
+	else if (HAS_SKILL_TRAIT(pShooter, RANGER_NT))
+		bNumSpecialSkills = NUM_SKILL_TRAITS(pShooter, RANGER_NT) == 2;
 	INT8 bScopeSkill = (2 * bMarksmanship + bWisdom + 10 * bExpLevel + 25 * bNumSpecialSkills) / 5;
 
 	if (bScopeSkill < bScopeDifficulty)
@@ -8898,20 +8802,17 @@ FLOAT CalcEffectiveMagFactor( SOLDIERTYPE *pShooter, FLOAT fRealMagFactor )
 	FLOAT fFinalEffectiveFactor = 0.1f;
 
 	// new trait system grants special thresholds
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		// snipers have most training
-		if ( NUM_SKILL_TRAITS( pShooter, SNIPER_NT ) == 2 )
-			fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_SNIPER / 100.0f;
+	// snipers have most training
+	if ( NUM_SKILL_TRAITS( pShooter, SNIPER_NT ) == 2 )
+		fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_SNIPER / 100.0f;
 
-		// marksmen also have sniper training but not as much
-		else if ( NUM_SKILL_TRAITS( pShooter, SNIPER_NT ) == 1 )
-			fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_MARKSMAN / 100.0f;
+	// marksmen also have sniper training but not as much
+	else if ( NUM_SKILL_TRAITS( pShooter, SNIPER_NT ) == 1 )
+		fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_MARKSMAN / 100.0f;
 
-		// rangers have some scope training too
-		else if ( NUM_SKILL_TRAITS( pShooter, RANGER_NT ) == 2 )
-			fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_RANGER / 100.0f;
-	}
+	// rangers have some scope training too
+	else if ( NUM_SKILL_TRAITS( pShooter, RANGER_NT ) == 2 )
+		fFinalEffectiveFactor = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM_RANGER / 100.0f;
 
 	// this defines the minimum effective magnification any shooter gets
 	FLOAT fFixedPart = fMaxEffectiveMagFactor * (FLOAT)gGameCTHConstants.SCOPE_EFFECTIVENESS_MINIMUM / 100.0f;
@@ -9779,25 +9680,14 @@ UINT32 CalcCounterForceAccuracy(SOLDIERTYPE *pShooter, OBJECTTYPE *pWeapon, UINT
 	// SANDRO - shooting dual bursts is somehow harder to control, unless we are ambidextrous
 	if ( pShooter->IsValidSecondHandBurst() )
 	{
-		if ( gGameOptions.fNewTraitSystem )
-		{
-			if ( !(HAS_SKILL_TRAIT( pShooter, AMBIDEXTROUS_NT )) )
-				uiCounterForceAccuracy = uiCounterForceAccuracy*9/10; // -10% 
-		}
-		else
-		{
-			if ( !(HAS_SKILL_TRAIT( pShooter, AMBIDEXT_OT )) )
-				uiCounterForceAccuracy = uiCounterForceAccuracy*9/10; // -10% 
-		}
+		if ( !(HAS_SKILL_TRAIT( pShooter, AMBIDEXTROUS_NT )) )
+			uiCounterForceAccuracy = uiCounterForceAccuracy*9/10; // -10% 
 	}
 
 	// Now add the effect of the AutoWeapons skill. It "bridges" a portion of the gap between shooter's actual accuracy 
 	// and 100% accuracy. For instance, if the divisor is set to 2 in the INI, the first skill level will close 50% of 
 	// the gap, the second skill level closes another 25%.
-	if(gGameOptions.fNewTraitSystem)
-		traitLoop = NUM_SKILL_TRAITS( pShooter, AUTO_WEAPONS_NT );
-	else
-		traitLoop = NUM_SKILL_TRAITS( pShooter, AUTO_WEAPS_OT );
+	traitLoop = NUM_SKILL_TRAITS( pShooter, AUTO_WEAPONS_NT );
 
 	for (INT32 x = 0; x < traitLoop; x++)
 	{
@@ -9971,16 +9861,6 @@ void CalcPreRecoilOffset( SOLDIERTYPE *pShooter, OBJECTTYPE *pWeapon, FLOAT *dMu
 
 	// AUTO-WEAPONS skill is used to bridge the gap between Combined Skill and 100%. 
 	// Each level of the skill adds a fraction of the distance, as defined by the INI file.
-	/*if(gGameOptions.fNewTraitSystem)
-		traitLoop = NUM_SKILL_TRAITS( pShooter, AUTO_WEAPONS_NT );
-	else
-		traitLoop = NUM_SKILL_TRAITS( pShooter, AUTO_WEAPS_OT );
-
-	for (INT8 bLoop = 0; bLoop < traitLoop; bLoop++)
-	{
-		iDifference = (100.0 - iCombinedSkill) / gGameCTHConstants.PRE_RECOIL_AUTO_WEAPONS_SKILL;
-		iCombinedSkill += iDifference;
-	}*/
 
 	// Limit to a 0-100 scale, just in case.
 	UINT32 uiPreRecoilAbility = (UINT32)min(100, max(iCombinedSkill, 0));

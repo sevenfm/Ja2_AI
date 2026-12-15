@@ -4,11 +4,15 @@
 - Before writing or modifying any code, read and strictly follow `docs/CODING_GUIDELINES.md` (mirrored verbatim in `.agents/rules/CODING_GUIDELINES.md` for Antigravity; keep both copies identical when updating guidelines).
 - If explicitly asked to refactor existing legacy code, read and follow `docs/REFACTORING_GUIDELINES.md` (mirrored verbatim in `.agents/rules/REFACTORING_GUIDELINES.md`).
 - **Summary of non-negotiable rules:**
-  - **Small localized edits & bugfixes (up to ~20–30 lines):** May be written directly inside existing legacy functions—or in a file-local `static` helper within the same `.cpp` file—when no new data structures, persistent state, or cross-file logic are needed.
-  - **Substantial new features & complex logic:** Isolate in dedicated `.h` and `.cpp` files inside a new class (ISO C++14, MSVC `v143`) with clean hooks in legacy files.
+  - **Proportional Isolation (4-Tier Rule — see `docs/CODING_GUIDELINES.md` §1):**
+    1. **Inline legacy edit (≤ ~20–30 lines):** Localized bugfix or single-use logic in an existing legacy function (C++03 style).
+    2. **File-local `static` helper (or existing domain file):** Small helper (~15–80 lines) reused inside one legacy `.cpp`, or an addition that naturally belongs to an existing focused domain file (e.g., `SoldierUtils.cpp`, `TacticalActionHandlers.cpp`).
+    3. **Separate `.h`/`.cpp` with a named `namespace` (ISO C++14):** Standalone feature or cross-subsystem helper module whose API is a group of functions with no per-instance state (hide internal helpers/state in an anonymous `namespace` in the `.cpp`; **do not** create all-`static` "fake classes").
+    4. **Separate `.h`/`.cpp` with a real C++ `class` (ISO C++14):** Only when you need instantiated objects (multiple instances, scoped multi-phase execution context, RAII, or polymorphism/inheritance). Avoid splitting small features into premature micro-files.
   - Keep all edits in existing legacy files strictly ISO C++03 (`NULL`, legacy typedefs, no `auto`/`nullptr`/lambdas/new STL headers).
-  - Never add new global variables or externally visible free global functions (file-local `static` helpers in a single legacy `.cpp` are allowed).
-  - Mark every edit in an existing legacy file with `// author: description` (or `// author: begin` / `// author: end`).
+  - Never add new global variables or free functions in the global namespace (use a named `namespace` or `class` for new cross-file APIs, an anonymous `namespace` in a new `.cpp`, or file-local `static` in a single legacy `.cpp`).
+  - Mark behavioral/logic changes, bugfixes, and feature hooks in existing legacy files with `// author: description` (or `// author: begin` / `// author: end`). Do **not** add tombstone or noise comments for pure deletions, dead-code removal, mechanical `#include` edits, or moving existing declarations into headers (git history tracks those).
+  - When an AI agent creates a git commit automatically (or a commit is significantly AI-authored), append an AI attribution tag to the first line of the commit message—such as `(by AI)`, `(by Gemini)`, `(by Claude)`, `(by Codex)`, or `(co-authored with AI/Claude)`—so AI-authored commits are clearly identifiable in `git log` regardless of which agent a contributor uses.
   - Only modify `.vcxproj` and `.vcxproj.filters` to register newly created `.h` and `.cpp` files—never change compiler or project settings. Update **VS2022** (main project) and **VS2013** (Windows XP compatibility); do not update unmaintained older project files (VS2005/VS2010).
   - Preserve existing file encodings and BOMs in legacy files (write plain ASCII in legacy edits; never add a BOM to BOM-less legacy files and never strip the UTF-8 BOM from `Utils/_*Text.cpp` or files with non-ASCII `L"..."` literals). Save new `Feature/` files as UTF-8 without BOM (see section 6 of `docs/CODING_GUIDELINES.md`).
 
@@ -16,14 +20,29 @@
 
 ## 2. Repository Search & Context Boundaries
 This repository is a large (~1.12M LOC) legacy C/C++ project. To avoid wasting context tokens and slowing down searches:
-- **Always scope file searches (`grep`, symbol lookup, directory listing)** to the specific module directories relevant to the active task or feature specification.
+- **Always scope file searches (`rg`, `git grep`, symbol lookup, directory listing)** to the specific module directories relevant to the active task or feature specification. Prefer `rg` for untracked `GameDirectory/` XML/INI/Lua, logs, and external `Bugs/` folders, and `gh` for GitHub PRs/issues on `sevenfm/Ja2_AI`.
 - **Do NOT scan or read unrelated subsystems** (such as UI/front-end screens, map/world editors, multiplayer networking, low-level platform/graphics wrappers, or third-party external libraries) unless explicitly instructed by the user.
 - When inspecting simulation headers for struct layouts or function signatures, read only the specific declarations needed rather than dumping entire large files into context.
+- **CodeGraph MCP (`codegraph_explore`) — use selectively, not blindly:**
+  - **Use it when** tracing multi-file call chains, checking callers/blast radius before hooking or modifying a legacy function, or mapping connections across subsystems (pass `projectPath` pointing to the `Ja2_AI` repo root when working from a multi-folder workspace).
+  - **Skip it (use `read_file` or scoped `grep` instead) when** you already know the target file/lines, inspecting docs/configs/`.vcxproj`, auditing preprocessor macros/`#ifdef` branches, or tracking all reads/writes of a global variable or struct field (tree-sitter does not expand macros or track global state mutations).
+- **Clangd MCP (`clangd_*`) — use selectively for compiler-accurate bug hunting:**
+  - **Use it when** you need compiler/preprocessor-exact answers that tree-sitter cannot provide: finding all references to a specific struct field (e.g. `SOLDIERTYPE::bAction`) or global variable (`clangd_find_references`), resolving macros/overloads/typedefs (`clangd_definition`, `clangd_hover`), or checking file diagnostics (`clangd_diagnostics`). Always pass `projectPath` pointing to the `Ja2_AI` repo root, and pass 1-based `line` + `symbol` name.
+  - **Skip it when** you only need to read known files, inspect docs/configs, or map high-level multi-hop call flows (CodeGraph is faster for broad call-graph exploration).
 
 ---
 
 ## 3. Execution & Build Workflow
 1. **Plan First, Code in Phases:** Break implementation into small, logical phases (e.g., class interface & scoring -> state execution -> legacy hook injection).
-2. **Verify Compilation Continuously:** After completing each phase, run `msbuild` via the terminal on the target project/solution and resolve all compiler errors and warnings before moving to the next phase.
+2. **Verify Compilation Continuously:** After completing each phase, run `python .agents/skills/ja2-review/scripts/ja2_build.py` (wraps VS2022 `MSBuild.exe` for `--file`, `--project`, `--diff`, or `--all`, supports `--configs Debug MapEditor` and `--check-vs2013-parity`, and supports isolated `--asan` builds in `build/ASAN_<Config>/` without modifying `.vcxproj` files) and resolve all compiler errors before moving to the next phase.
 3. **Never Guess Legacy Signatures:** Always verify exact struct fields, enum values, macro definitions, and function signatures in existing headers before writing hook calls.
 4. **Preserve Side-Effect Safety:** Verify whether existing legacy functions mutate global buffers or entity state before calling them inside evaluation loops.
+5. **Deterministic Static Analysis (`Cppcheck` + `clang-tidy`) — for PR reviews, commit checks, and bug hunts:**
+   - Run `python .agents/skills/ja2-review/scripts/ja2_static_analyze.py` (wraps **Cppcheck** + VS2022 **`clang-tidy`** `clang-analyzer-*`/`bugprone-*` and auto-refreshes `compile_commands.json` when `*_VS2022.vcxproj` changes).
+   - **When to run:** Always during PR reviews and commit audits (`--diff <base> <head> --diff-lines-only` for legacy diffs; full-file `--strict` on newly added `Feature/` files), before finalizing non-trivial C++ changes (`--diff HEAD --diff-lines-only`), and during targeted bug hunts (`--files <file_or_module>`).
+   - **When to skip:** Pure docs/config/INI/XML/Lua edits, trivial 1–5 line edits, or whole-repo sweeps (never run across all 570 legacy files at once).
+   - **Mandatory triage:** Always verify every reported finding directly in source before reporting or fixing it—never dump raw analyzer warnings or act on unverified legacy false positives.
+6. **Crash Dumps, ASan & `Feature/` Unit Tests:**
+   - **Crash `.dmp` files:** Run `python .agents/skills/ja2-review/scripts/ja2_dump_analyze.py --dump <file.dmp>` (wraps `cdb.exe` with local PDB resolution) to extract exact exception codes, stacks, and local variables before guessing root causes.
+   - **Runtime memory bugs (heap overflow / UAF):** Use `ja2_build.py --all --configs Debug --asan` to produce an isolated ASan-instrumented build in `build/ASAN_Debug/out/` without touching `.vcxproj` files or normal builds.
+   - **Decoupled `Feature/` logic:** Keep pure C++14 math/scoring/parsing/state helpers free of legacy global headers when practical, and verify them with standalone `doctest` suites via `python .agents/tests/run_tests.py` (add `--asan` to check memory safety in ~4s).

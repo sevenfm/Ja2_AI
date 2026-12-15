@@ -49,8 +49,6 @@
 #endif
 
 #include "Strategic Town Loyalty.h"
-#include "connect.h"
-#include "fresh_header.h"
 #include "Encrypted File.h"
 #include "InterfaceItemImages.h"
 #include <sstream>
@@ -2622,7 +2620,7 @@ INT8 AimMemberHireMerc()
 	}
 
 	//add an entry in the history page for the hiring of the merc
-	if(!is_client)AddHistoryToPlayersLog(HISTORY_HIRED_MERC_FROM_AIM, ubCurrentSoldier, GetWorldTotalMin(), -1, -1 );
+	AddHistoryToPlayersLog(HISTORY_HIRED_MERC_FROM_AIM, ubCurrentSoldier, GetWorldTotalMin(), -1, -1 );
 	return(TRUE);
 }
 
@@ -2799,7 +2797,7 @@ UINT32 DisplayMercChargeAmount()
 		// if there is a medical deposit, add it in
 		if( gMercProfiles[ gbCurrentSoldier ].bMedicalDeposit )
 		{
-			if(!is_client)giContractAmount += gMercProfiles[gbCurrentSoldier].sMedicalDepositAmount;//hayden
+			giContractAmount += gMercProfiles[gbCurrentSoldier].sMedicalDepositAmount;
 		}
 
 		//If hired with the equipment, add it in aswell
@@ -4077,10 +4075,7 @@ BOOLEAN InitDeleteVideoConferencePopUp( )
 		gubVideoConferencingPreviousMode = gubVideoConferencingMode;
  		gubMercAttitudeLevel = 0;
 
-		if (is_networked)
-			gubContractLength = AIM_CONTRACT_LENGTH_ONE_DAY;
-		else
-			gubContractLength = AIM_CONTRACT_LENGTH_ONE_WEEK;
+		gubContractLength = AIM_CONTRACT_LENGTH_ONE_WEEK;
 
 		if( gMercProfiles[gbCurrentSoldier].usOptionalGearCost == 0 )
 			gfBuyEquipment = FALSE;
@@ -4164,11 +4159,6 @@ BOOLEAN InitDeleteVideoConferencePopUp( )
 			usPosY += AIM_MEMBER_BUY_EQUIPMENT_GAP;
 		}
 
-		if(is_client)//hayden : only needed for 1 day...
-		{
-						DisableButton( giContractLengthButton[1] );
-						DisableButton( giContractLengthButton[2] );
-		}
 		// BuyEquipment button
 		usPosY = AIM_MEMBER_BUY_CONTRACT_LENGTH_Y;
 		for(i=0; i<2; i++)
@@ -4188,13 +4178,6 @@ BOOLEAN InitDeleteVideoConferencePopUp( )
 		}
 		if( gMercProfiles[gbCurrentSoldier].usOptionalGearCost == 0 )
 			DisableButton( giBuyEquipmentButton[1] );
-
-		if(!cAllowMercEquipment && is_networked)
-		{
-			gfBuyEquipment = FALSE;
-			DisableButton( giBuyEquipmentButton[0] );
-			DisableButton( giBuyEquipmentButton[1] );
-		}
 
 		// Authorize button
 		usPosX = AIM_MEMBER_AUTHORIZE_PAY_X;
@@ -5234,7 +5217,7 @@ void HandleAimMemberKeyBoardInput()
 					break;
 #endif
 				case '1':
-					if((gGameExternalOptions.gfUseNewStartingGearInterface) && (UsingNewInventorySystem() == true))
+					if(gGameExternalOptions.gfUseNewStartingGearInterface)
 					{
 						// kit 1
 						//gbCurrentSoldier = AimMercArray[gbCurrentIndex];
@@ -5257,7 +5240,7 @@ void HandleAimMemberKeyBoardInput()
 					}
 				break;
 				case '2':
-					if((gGameExternalOptions.gfUseNewStartingGearInterface) && (UsingNewInventorySystem() == true))
+					if(gGameExternalOptions.gfUseNewStartingGearInterface)
 					{
 						// kit 2
 						//gbCurrentSoldier = AimMercArray[gbCurrentIndex];
@@ -5280,7 +5263,7 @@ void HandleAimMemberKeyBoardInput()
 					}
 				break;
 				case '3':
-					if((gGameExternalOptions.gfUseNewStartingGearInterface) && (UsingNewInventorySystem() == true))
+					if(gGameExternalOptions.gfUseNewStartingGearInterface)
 					{
 						// kit 3
 						//gbCurrentSoldier = AimMercArray[gbCurrentIndex];
@@ -5303,7 +5286,7 @@ void HandleAimMemberKeyBoardInput()
 					}
 				break;
 				case '4':
-					if((gGameExternalOptions.gfUseNewStartingGearInterface) && (UsingNewInventorySystem() == true))
+					if(gGameExternalOptions.gfUseNewStartingGearInterface)
 					{
 						// kit 4
 						//gbCurrentSoldier = AimMercArray[gbCurrentIndex];
@@ -5326,7 +5309,7 @@ void HandleAimMemberKeyBoardInput()
 					}
 				break;
 				case '5':
-					if((gGameExternalOptions.gfUseNewStartingGearInterface) && (UsingNewInventorySystem() == true))
+					if(gGameExternalOptions.gfUseNewStartingGearInterface)
 					{
 						// kit 5
 						//gbCurrentSoldier = AimMercArray[gbCurrentIndex];
@@ -5584,8 +5567,6 @@ void DisplayPopUpBoxExplainingMercArrivalLocationAndTime( )
 	if( LaptopSaveInfo.sLastHiredMerc.fHaveDisplayedPopUpInLaptop )
 		return;
 
-	if(is_client)
-		return;
 	pSoldier = FindSoldierByProfileID( (UINT8)LaptopSaveInfo.sLastHiredMerc.iIdOfMerc, TRUE );
 
 	if( pSoldier == NULL )
@@ -5670,70 +5651,35 @@ void DisplayAimMemberClickOnFaceHelpText()
 		// clear string value
 		swprintf( sString, L"");
 
-		if (gGameOptions.fNewTraitSystem) // SANDRO - old/new traits check
+		UINT8 ubTempSkillArray[30];
+		INT8 bNumSkillTraits = 0;
+
+		// lets rearrange our skills to a temp array
+		// we also get the number of lines (skills) to be displayed 
+		for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
 		{
-			UINT8 ubTempSkillArray[30];
-			INT8 bNumSkillTraits = 0;
+			if ( ProfileHasSkillTrait( gbCurrentSoldier, ubCnt ) == 2 )
+			{
+				ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+				bNumSkillTraits++;
+			}
+			else if ( ProfileHasSkillTrait( gbCurrentSoldier, ubCnt ) == 1 )
+			{
+				ubTempSkillArray[bNumSkillTraits] = ubCnt;
+				bNumSkillTraits++;
+			}
+		}
 
-			// lets rearrange our skills to a temp array
-			// we also get the number of lines (skills) to be displayed 
-			for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
-			{
-				if ( ProfileHasSkillTrait( gbCurrentSoldier, ubCnt ) == 2 )
-				{
-					ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-					bNumSkillTraits++;
-				}
-				else if ( ProfileHasSkillTrait( gbCurrentSoldier, ubCnt ) == 1 )
-				{
-					ubTempSkillArray[bNumSkillTraits] = ubCnt;
-					bNumSkillTraits++;
-				}
-			}
-
-			if ( bNumSkillTraits == 0 )
-			{
-				swprintf( sString, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-			}
-			else
-			{
-				for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
-				{
-					swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
-					wcscat( sString, sTemp );
-				}
-			}
+		if ( bNumSkillTraits == 0 )
+		{
+			swprintf( sString, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
 		}
 		else
 		{
-			INT8 bSkill1 = 0, bSkill2 = 0; 	
-			bSkill1 = gMercProfiles[ gbCurrentSoldier ].bSkillTraits[0];
-			bSkill2 = gMercProfiles[ gbCurrentSoldier ].bSkillTraits[1];
-
-			if ( bSkill1 == 0 && bSkill2 == 0 )
+			for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
 			{
-				swprintf( sString, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-			}
-			else
-			{
-				//if the 2 skills are the same, add the '(expert)' at the end
-				if( bSkill1 == bSkill2 )
-				{
-					swprintf( sString, L"%s %s", gzMercSkillText[bSkill1], gzMercSkillText[EXPERT] );
-				}
-				else
-				{
-					//Display the first skill
-					if( bSkill1 != 0 )
-					{
-						swprintf( sString, L"%s\n", gzMercSkillText[bSkill1] );
-					}
-					if( bSkill2 != 0 )
-					{
-						swprintf( sTemp, L"%s", gzMercSkillText[bSkill2] );
-						wcscat( sString, sTemp );
-					}
-				}
+				swprintf( sTemp, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
+				wcscat( sString, sTemp );
 			}
 		}
 		SetRegionFastHelpText( &gSelectedFaceRegion, sString );
@@ -5883,28 +5829,26 @@ void EnableWeaponKitSelectionButtons()
 	UINT8 buttonCount = 0;
 	BOOL buttonEnabled[5];
 	//tais: weaponbox gear selection buttons
-	if(UsingNewInventorySystem() == true) {
-		if(!(gMercProfiles[gbCurrentSoldier].ubMiscFlags & PROFILE_MISC_FLAG_ALREADY_USED_ITEMS)) {
-			for(i=0; i<NUM_MERCSTARTINGGEAR_KITS; i++)
+	if(!(gMercProfiles[gbCurrentSoldier].ubMiscFlags & PROFILE_MISC_FLAG_ALREADY_USED_ITEMS)) {
+		for(i=0; i<NUM_MERCSTARTINGGEAR_KITS; i++)
+		{
+			buttonEnabled[i] = FALSE;
+			for(j=INV_START_POS; j<NUM_INV_SLOTS; j++)
 			{
-				buttonEnabled[i] = FALSE;
-				for(j=INV_START_POS; j<NUM_INV_SLOTS; j++)
+				if(gMercProfileGear[gbCurrentSoldier][i].inv[j] != NONE)
 				{
-					if(gMercProfileGear[gbCurrentSoldier][i].inv[j] != NONE)
-					{
-						buttonEnabled[i] = TRUE;
-						buttonCount++;
-						break;
-					}
+					buttonEnabled[i] = TRUE;
+					buttonCount++;
+					break;
 				}
 			}
-			if(buttonCount > 1) {
-				if(buttonEnabled[0] == TRUE) ShowButton(giWeaponboxSelectionButtonOne);
-				if(buttonEnabled[1] == TRUE) ShowButton(giWeaponboxSelectionButtonTwo);
-				if(buttonEnabled[2] == TRUE) ShowButton(giWeaponboxSelectionButtonThree);
-				if(buttonEnabled[3] == TRUE) ShowButton(giWeaponboxSelectionButtonFour);
-				if(buttonEnabled[4] == TRUE) ShowButton(giWeaponboxSelectionButtonFive);
-			}
+		}
+		if(buttonCount > 1) {
+			if(buttonEnabled[0] == TRUE) ShowButton(giWeaponboxSelectionButtonOne);
+			if(buttonEnabled[1] == TRUE) ShowButton(giWeaponboxSelectionButtonTwo);
+			if(buttonEnabled[2] == TRUE) ShowButton(giWeaponboxSelectionButtonThree);
+			if(buttonEnabled[3] == TRUE) ShowButton(giWeaponboxSelectionButtonFour);
+			if(buttonEnabled[4] == TRUE) ShowButton(giWeaponboxSelectionButtonFive);
 		}
 	}
 }
@@ -5913,50 +5857,31 @@ void WeaponKitSelectionUpdate(UINT8 selectedInventory = 0)
 {
 	UINT32 uiLoop;
 	INT16 usItem;
-	if(UsingNewInventorySystem() == true){
-		// Start by resetting all profile inventory values to 0
-		gMercProfiles[gbCurrentSoldier].clearInventory();
-		gMercProfiles[gbCurrentSoldier].ubInvUndroppable = 0;
-		// Next, go through and assign everything but lbe gear
-		for(uiLoop=INV_START_POS; uiLoop<NUM_INV_SLOTS; uiLoop++)
+	// Start by resetting all profile inventory values to 0
+	gMercProfiles[gbCurrentSoldier].clearInventory();
+	gMercProfiles[gbCurrentSoldier].ubInvUndroppable = 0;
+	// Next, go through and assign everything but lbe gear
+	for(uiLoop=INV_START_POS; uiLoop<NUM_INV_SLOTS; uiLoop++)
+	{
+		//if(gMercProfileGear[gbCurrentSoldier][selectedInventory].inv[uiLoop] != NONE)
+		if (gMercProfileGear[gbCurrentSoldier][selectedInventory].inv[uiLoop] != NONE)
 		{
-			//if(gMercProfileGear[gbCurrentSoldier][selectedInventory].inv[uiLoop] != NONE)
-			if (gMercProfileGear[gbCurrentSoldier][selectedInventory].inv[uiLoop] != NONE && 
-				(Item[gMercProfileGear[gbCurrentSoldier][selectedInventory].inv[uiLoop]].usItemClass != IC_LBEGEAR || UsingNewInventorySystem() == true))
-			{
-				gMercProfiles[gbCurrentSoldier].inv[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].inv[uiLoop];
-				gMercProfiles[gbCurrentSoldier].bInvStatus[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].iStatus[uiLoop];
-				if(uiLoop > 5)
-					gMercProfiles[gbCurrentSoldier].bInvNumber[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].iNumber[uiLoop];
-				else
-					gMercProfiles[gbCurrentSoldier].bInvNumber[uiLoop] = 1;
-			}
+			gMercProfiles[gbCurrentSoldier].inv[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].inv[uiLoop];
+			gMercProfiles[gbCurrentSoldier].bInvStatus[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].iStatus[uiLoop];
+			if(uiLoop > 5)
+				gMercProfiles[gbCurrentSoldier].bInvNumber[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].iNumber[uiLoop];
+			else
+				gMercProfiles[gbCurrentSoldier].bInvNumber[uiLoop] = 1;
 		}
-		// Last, go through and assign LBE items.  Only needed for new inventory system
-		if((UsingNewInventorySystem() == true))
+	}
+	for(uiLoop=0; uiLoop<5; uiLoop++)
+	{
+		UINT32 uiLoop2 = uiLoop + VESTPOCKPOS;
+		if(gMercProfileGear[gbCurrentSoldier][selectedInventory].lbe[uiLoop] != NONE)
 		{
-			for (uiLoop = INV_START_POS; uiLoop<NUM_INV_SLOTS; uiLoop++)
-			{
-				if (gMercProfileGear[gbCurrentSoldier][selectedInventory].inv[uiLoop] != NONE && Item[gMercProfileGear[uiLoop][0].inv[uiLoop]].usItemClass == IC_LBEGEAR)
-				{
-					gMercProfiles[gbCurrentSoldier].inv[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].inv[uiLoop];
-					gMercProfiles[gbCurrentSoldier].bInvStatus[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].iStatus[uiLoop];
-					if (uiLoop > 5)
-						gMercProfiles[gbCurrentSoldier].bInvNumber[uiLoop] = gMercProfileGear[gbCurrentSoldier][selectedInventory].iNumber[uiLoop];
-					else
-						gMercProfiles[gbCurrentSoldier].bInvNumber[uiLoop] = 1;
-				}
-			}
-			for(uiLoop=0; uiLoop<5; uiLoop++)
-			{
-				UINT32 uiLoop2 = uiLoop + VESTPOCKPOS;
-				if(gMercProfileGear[gbCurrentSoldier][selectedInventory].lbe[uiLoop] != NONE)
-				{
-					gMercProfiles[gbCurrentSoldier].inv[uiLoop2] = gMercProfileGear[gbCurrentSoldier][selectedInventory].lbe[uiLoop];
-					gMercProfiles[gbCurrentSoldier].bInvStatus[uiLoop2] = gMercProfileGear[gbCurrentSoldier][selectedInventory].lStatus[uiLoop];
-					gMercProfiles[gbCurrentSoldier].bInvNumber[uiLoop2] = 1;
-				}
-			}
+			gMercProfiles[gbCurrentSoldier].inv[uiLoop2] = gMercProfileGear[gbCurrentSoldier][selectedInventory].lbe[uiLoop];
+			gMercProfiles[gbCurrentSoldier].bInvStatus[uiLoop2] = gMercProfileGear[gbCurrentSoldier][selectedInventory].lStatus[uiLoop];
+			gMercProfiles[gbCurrentSoldier].bInvNumber[uiLoop2] = 1;
 		}
 	}
 	gMercProfiles[gbCurrentSoldier].bMainGunAttractiveness		= -1;

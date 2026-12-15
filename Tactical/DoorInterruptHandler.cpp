@@ -175,7 +175,7 @@ namespace
 		{
 			return false;
 		}
-		if ( pSoldier->bTeam == gbPlayerNum && pSoldier->bAssignment >= ON_DUTY )
+		if ( pSoldier->bTeam == OUR_TEAM && pSoldier->bAssignment >= ON_DUTY )
 		{
 			return false;
 		}
@@ -262,22 +262,19 @@ namespace
 		const INT32 iRange = GetRangeInCellCoordsFromGridNoDiff( pInterrupter->sGridNo, pTarget->sGridNo );
 		iPercent -= (std::min)( 25, static_cast<INT32>( 25 * iRange / iDistVisible ) );
 
-		if ( gGameOptions.fNewTraitSystem )
+		if ( !HAS_SKILL_TRAIT( pInterrupter, NIGHT_OPS_NT ) &&
+			 pInterrupter->aiData.bOppList[pTarget->ubID] == SEEN_CURRENTLY )
 		{
-			if ( !HAS_SKILL_TRAIT( pInterrupter, NIGHT_OPS_NT ) &&
-				 pInterrupter->aiData.bOppList[pTarget->ubID] == SEEN_CURRENTLY )
+			const INT8 bLightLevel = static_cast<INT8>( LightTrueLevel( pTarget->sGridNo, pTarget->pathing.bLevel ) );
+			if ( bLightLevel > 6 )
 			{
-				const INT8 bLightLevel = static_cast<INT8>( LightTrueLevel( pTarget->sGridNo, pTarget->pathing.bLevel ) );
-				if ( bLightLevel > 6 )
-				{
-					iPercent -= bLightLevel;
-				}
+				iPercent -= bLightLevel;
 			}
+		}
 
-			if ( HAS_SKILL_TRAIT( pOpener, STEALTHY_NT ) )
-			{
-				iPercent -= gSkillTraitValues.ubSTReducedAPsRegistered;
-			}
+		if ( HAS_SKILL_TRAIT( pOpener, STEALTHY_NT ) )
+		{
+			iPercent -= gSkillTraitValues.ubSTReducedAPsRegistered;
 		}
 
 		iPercent = (std::max)( 20, (std::min)( 100, iPercent ) );
@@ -319,7 +316,7 @@ namespace
 			{
 				continue;
 			}
-			if ( pOpponent->bTeam == gbPlayerNum && pOpponent->bAssignment >= ON_DUTY )
+			if ( pOpponent->bTeam == OUR_TEAM && pOpponent->bAssignment >= ON_DUTY )
 			{
 				continue;
 			}
@@ -448,7 +445,7 @@ namespace
 							( pTeammate->stats.bAgility * 2 ) +
 							( pTeammate->stats.bWisdom ) ) / 100 ) );
 
-						if ( HAS_SKILL_TRAIT( pInterrupter, SQUADLEADER_NT ) && gGameOptions.fNewTraitSystem )
+						if ( HAS_SKILL_TRAIT( pInterrupter, SQUADLEADER_NT ) )
 						{
 							usColIntChance += gSkillTraitValues.ubSLCollectiveInterruptsBonus * NUM_SKILL_TRAITS( pInterrupter, SQUADLEADER_NT );
 						}

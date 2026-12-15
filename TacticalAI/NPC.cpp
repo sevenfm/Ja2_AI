@@ -48,6 +48,7 @@
 #include "GameSettings.h" // added by SANDRO
 #include "Soldier Profile.h"
 #include "GameVersion.h"
+#include "SaveLoadGame.h"
 #endif
 #include "Soldier Profile.h"
 #include "BriefingRoom_Data.h"
@@ -139,8 +140,6 @@ UINT8	gubAlternateNPCFileNumsForElliotMeanwhiles[] = { 180, 181, 182, 183, 184, 
 BOOLEAN gfDisplayScreenMsgOnRecordUsage = FALSE;
 #endif
 
-extern void PauseAITemporarily( void );
-extern void PayOffSkyriderDebtIfAny( );
 //
 // NPC QUOTE LOW LEVEL ROUTINES
 //
@@ -463,7 +462,6 @@ void BackupOriginalQuoteFile( UINT8 ubNPC )
 	gpNPCQuoteInfoArray[ubNPC] = NULL;
 }
 
-extern UINT32 guiCurrentSaveGameVersion;
 BOOLEAN EnsureQuoteFileLoaded( UINT8 ubNPC )
 {
 	BOOLEAN			fLoadFile = FALSE;
@@ -929,7 +927,7 @@ INT32 CalcThreateningEffectiveness( UINT8 ubMerc )
 	}
 
 	// SANDRO - bonus for threatening for assertive people
-	if ( gGameOptions.fNewTraitSystem && gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
+	if ( gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
 	{
 		iDeadliness += 50;
 	}
@@ -954,7 +952,7 @@ UINT8 CalcDesireToTalk( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach )
 	}
 
 	// SANDRO - bonus for communication with people for assertive people
-	if ( gGameOptions.fNewTraitSystem && bApproach != APPROACH_THREATEN)
+	if ( bApproach != APPROACH_THREATEN)
 	{
 		if ( pMercProfile->bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
 			iPersonalVal += 50;
@@ -2386,7 +2384,7 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 					pSoldier = FindSoldierByProfileID( ubMerc, FALSE );
 
 					// Is this one of us?
-					if (pSoldier && pSoldier->bTeam == gbPlayerNum )
+					if (pSoldier && pSoldier->bTeam == OUR_TEAM )
 					{
 						for (int x = INV_START_POS; x < NUM_INV_SLOTS; ++x) {
 							if (&(pSoldier->inv[x]) == pObj) {
@@ -2682,7 +2680,7 @@ INT32 NPCConsiderInitiatingConv( SOLDIERTYPE * pNPC, UINT8 * pubDesiredMerc )
 		if (pMerc != NULL)
 		{
 			// only look for mercs on the side of the player
-			if (pMerc->bSide != gbPlayerNum)
+			if (pMerc->bSide != OUR_TEAM)
 			{
 				continue;
 			}
@@ -2808,7 +2806,7 @@ void NPCReachedDestination( SOLDIERTYPE * pNPC, BOOLEAN fAlreadyThere )
 
 	// Clear values!
 	pNPC->ubQuoteRecord = 0;
-	if (pNPC->bTeam == gbPlayerNum)
+	if (pNPC->bTeam == OUR_TEAM)
 	{
 		// the "under ai control" flag was set temporarily; better turn it off now
 		pNPC->flags.uiStatusFlags &= (~SOLDIER_PCUNDERAICONTROL);
@@ -3028,10 +3026,10 @@ void TriggerClosestMercWhoCanSeeNPC( UINT8 ubNPC, NPCQuoteInfo *pQuotePtr )
 	// Loop through all our guys and randomly say one from someone in our sector
 
 	// set up soldier ptr as first element in mercptrs list
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// run through list
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pTeamSoldier++ )
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pTeamSoldier++ )
 	{
 		// Add guy if he's a candidate...
 		if ( OK_INSECTOR_MERC( pTeamSoldier ) && pTeamSoldier->aiData.bOppList[ pSoldier->ubID ] == SEEN_CURRENTLY )
@@ -3328,8 +3326,6 @@ BOOLEAN SaveNPCInfoToSaveGameFile( HWFILE hFile )
 
 	return( TRUE );
 }
-
-extern INT32 ReadFieldByField(HWFILE hFile, PTR pDest, UINT32 uiFieldSize, UINT32 uiElementSize, UINT32  uiCurByteCount);
 
 BOOLEAN LoadNPCInfoFromSavedGameFile( HWFILE hFile, UINT32 uiSaveGameVersion )
 {

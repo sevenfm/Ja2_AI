@@ -43,7 +43,6 @@ typedef struct
 
 extern FoodMoraleMod FoodMoraleMods[NUM_FOOD_MORALE_TYPES];
 
-extern	UINT8	gbPlayerNum;
 
 typedef struct
 {

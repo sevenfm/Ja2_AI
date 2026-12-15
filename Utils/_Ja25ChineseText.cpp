@@ -22,30 +22,6 @@ void this_is_the_Ja25ChineseText_public_symbol(void){;}
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // SANDRO - New STOMP laptop strings
 //these strings match up with the defines in IMP Skill trait.cpp
-STR16 gzIMPSkillTraitsText[]=
-{
-	// made this more elegant
-	L"开锁",	//"Lock picking",
-	L"格斗",  //"Hand to hand combat",
-	L"电子",	//"Electronics",
-	L"夜战",	//"Night operations",
-	L"投掷",	//"Throwing",
-	L"教学",	//"Teaching",
-	L"重武器",	//"Heavy Weapons",
-	L"自动武器",	//"Auto Weapons",
-	L"潜行",	//"Stealth",
-	L"双持",	//"Ambidextrous",
-	L"刀技",	//"Knifing",
-	L"狙击",	//"Sniper",
-	L"伪装",	//"Camouflage",
-	L"武术",	//"Martial Arts",
-
-	L"无",	//"None",
-	L"I.M.P 专属技能",	//"I.M.P. Specialties",
-	L"(专家)",
-
-};
-
 //added another set of skill texts for new major traits
 STR16 gzIMPSkillTraitsTextNewMajor[]=
 {
@@ -392,46 +368,6 @@ STR16 gzIMPMinorTraitsHelpTextsSnitch[]=
 };
 STR16 gzIMPMinorTraitsHelpTextsNone[]=
 {
-	L"无奖励",// L"No bonuses",
-};
-
-STR16 gzIMPOldSkillTraitsHelpTexts[]=
-{
-	L"开锁成功率 +%d%s\n",// L"+%d%s bonus to lockpicking\n",	// 0
-	L"格斗命中率 +%d%s\n",// L"+%d%s hand to hand chance to hit\n",
-	L"格斗伤害 +%d%s\n",// L"+%d%s hand to hand damage\n",
-	L"格斗攻击躲避率 +%d%s\n",// L"+%d%s chance to dodge hand to hand attacks\n",
-	L"消除修理和使用电子设备的惩罚（锁、陷阱、遥控引爆器、机器人等）\n",// L"Eliminates the penalty to repair and handle\nelectronic things (locks, traps, rem. detonators, robot, etc.)\n",
-	L"黑暗中视距 +%d\n",// L"+%d to effective sight range in dark\n",
-	L"综合听力范围 +%d\n",// L"+%d to general effective hearing range\n",
-	L"黑暗中额外听力范围 +%d\n",// L"+%d to effective hearing range in dark on top\n",
-	L"黑暗中中断率 +%d\n",// L"+%d to interrupts modifier in dark\n",
-	L"睡眠的需求 -%d\n",// L"-%d need to sleep\n",
-	L"投掷任何物体的最远距离 +%d%s\n",// L"+%d%s max range when throwing anything\n",	// 10
-	L"投掷任何物体的命中率 +%d%s\n",// L"+%d%s chance to hit when throwing anything\n",
-	L"未被察觉时飞刀的一击必杀率 +%d%s\n",// L"+%d%s chance to instantly kill by throwing knife if not seen or heard\n",
-	L"训练民兵和其他佣兵的速度 +%d%s\n",// L"+%d%s bonus to militia training and other mercs instructing speed\n",
-	L"训练民兵时的有效领导能力 +%d%s\n",// L"+%d%s effective leadership for militia training calculations\n",
-	L"火箭、榴弹和迫击炮的命中率 +%d%s\n",// L"+%d%s chance to hit with rocket/greande launchers and mortar\n",
-	L"自动/点射模式命中惩罚除以%d\n",// L"Auto fire/burst chance to hit penalty is divided by %d\n",
-	L"降低浪费子弹的几率\n",// L"Reduced chance for shooting unwanted bullets on autofire\n",
-	L"潜行保持无声的几率 +%d%s\n",// L"+%d%s chance to move quietly\n",
-	L"隐蔽性 +%d%s(没被发现判定为“隐身”)\n",// L"+%d%s stealth (being 'invisible' if unnoticed)\n",
-	L"消除双持武器时的命中惩罚\n",// L"Eliminates the CtH penalty when firing two weapons at once\n",	// 20
-	L"刀具攻击的命中率 +%d%s\n",// L"+%d%s chance to hit with melee blades\n",
-	L"持刀状态下躲避刀具攻击的几率 +%d%s\n",// L"+%d%s chance to dodge attacks by melee blades if having blade in hands\n",
-	L"持其他非刀具物品状态下躲避刀具攻击的几率 +%d%s \n",// L"+%d%s chance to dodge attacks by melee blades if having anything else in hands\n",
-	L"持刀状态下躲避格斗攻击的几率 +%d%s\n",// L"+%d%s chance to dodge hand to hand attacks if having blade in hands\n",
-	L"所有武器的有效射程 -%d%s\n",// L"-%d%s effective range to target with all weapons\n",
-	L"每次精瞄瞄准加成 +%d%s\n",// L"+%d%s aiming bonus per aim click\n",
-	L"提供永久的迷彩涂装\n",// L"Provides permanent camouflage\n",
-	L"格斗命中率 +%d%s\n",// L"+%d%s hand to hand chance to hit\n",
-	L"格斗伤害 +%d%s\n",// L"+%d%s hand to hand damage\n",
-	L"空手状态下躲避格斗攻击几率 +%d%s\n",// L"+%d%s chance to dodge hand to hand attacks if having empty hands\n",	// 30
-	L"非空手状态下躲避格斗攻击几率 +%d%s\n",// L"+%d%s chance to dodge hand to hand attacks if not having empty hands\n",
-	L"躲避刀具攻击的几率 +%d%s\n",// L"+%d%s chance to dodge attacks by melee blades\n",
-	L"可向虚弱的敌人施展回旋踢, 造成双倍的格斗伤害 \n",// L"Can perform spinning kick attack on weakened enemies to deal double damage\n",
-	L"你将得到特别的格斗搏击动画效果\n",// L"You gain special animations for hand to hand combat\n",
 	L"无奖励",// L"No bonuses",
 };
 

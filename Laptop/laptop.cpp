@@ -89,7 +89,6 @@
 	#include "CampaignHistory_Summary.h"	// added by Flugente
 #endif
 
-#include "connect.h"
 #include "BriefingRoom_Data.h"
 #include "BriefingRoom.h"
 #include "BriefingRoomM.h"
@@ -1036,18 +1035,17 @@ INT32 EnterLaptop()
 	gfShowBookmarks=FALSE;
 	LoadBookmark( );
 
-	if (!is_networked)
-		SetBookMark(AIM_BOOKMARK);
+	SetBookMark(AIM_BOOKMARK);
 
 #ifdef JA2UB		
 	//JA25 UB
 	 SetBookMark(MERC_BOOKMARK);
 #endif	
 		
-	if ( gGameExternalOptions.gBriefingRoom == TRUE && !is_networked )
+	if ( gGameExternalOptions.gBriefingRoom == TRUE )
 		SetBookMark(BRIEFING_ROOM_BOOKMARK);
 
-	if ( gGameExternalOptions.fCampaignHistoryWebSite && !is_networked )
+	if ( gGameExternalOptions.fCampaignHistoryWebSite )
 		SetBookMark(CAMPAIGNHISTORY_BOOKMARK);
 	
 	LoadLoadPending( );

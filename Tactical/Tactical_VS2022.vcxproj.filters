@@ -276,6 +276,12 @@
     <ClInclude Include="Vehicles.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="NCTH.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="OCTH.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Weapons.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -295,6 +301,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="SkillMenu.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="TacticalActionHandlers.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ArtillerySAM.h">
@@ -443,6 +452,9 @@
     <ClCompile Include="GAP.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="GunFire.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Handle Doors.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -453,6 +465,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Handle UI.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="HandToHand.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Interface Control.cpp">
@@ -551,6 +566,21 @@
     <ClCompile Include="Soldier Control.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="SoldierUtils.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SoldierSkillsRadio.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="TacticalActionHandlers.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SoldierDamage.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Merc Profile Gear.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Soldier Create.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -597,6 +627,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Vehicles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="NCTH.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="OCTH.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Weapons.cpp">
@@ -726,6 +762,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_Vehicles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Weapons.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Ja25_Tactical.cpp">

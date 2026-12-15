@@ -2274,7 +2274,7 @@ void HandleHelicopterOnGroundGraphic( void )
 					pSoldier = FindSoldierByProfileID( SKYRIDER, FALSE );
 
 			// ATE: Don't do this if buddy is on our team!
-					if ( pSoldier != NULL && pSoldier->bTeam != gbPlayerNum )
+					if ( pSoldier != NULL && pSoldier->bTeam != OUR_TEAM )
 					{
 						TacticalRemoveSoldier( pSoldier->ubID );
 					}
@@ -2330,7 +2330,7 @@ void HandleHelicopterOnGroundSkyriderProfile( void )
 					pSoldier = FindSoldierByProfileID( SKYRIDER, FALSE );
 
 			// ATE: Don't do this if buddy is on our team!
-					if ( pSoldier != NULL && pSoldier->bTeam != gbPlayerNum )
+					if ( pSoldier != NULL && pSoldier->bTeam != OUR_TEAM )
 					{
 						TacticalRemoveSoldier( pSoldier->ubID );
 					}

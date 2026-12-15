@@ -145,4 +145,6 @@ UINT8				StructureFlagToType( UINT32 uiFlag );
 
 UINT32 GetStructureOpenSound( STRUCTURE *pStructure, BOOLEAN fClose );
 
+extern UINT8 gubMaterialArmour[];
+
 #endif

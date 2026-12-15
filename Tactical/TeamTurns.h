@@ -1,6 +1,7 @@
 #ifndef TEAMTURNS_H
 #define TEAMTURNS_H
 
+#include <time.h>
 #include "Soldier Control.h"
 
 extern UINT8 gubOutOfTurnPersons;
@@ -27,7 +28,11 @@ BOOLEAN	LoadTeamTurnsFromTheSavedGameFile( HWFILE hFile );
 
 void EndAllAITurns( void );
 void EndTurnEvents( void );
+BOOLEAN SanitizeInvalidHiddenInterruptState( const CHAR8* szContext );
 
 BOOLEAN NPCFirstDraw( SOLDIERTYPE * pSoldier, SOLDIERTYPE * pTargetSoldier );
+
+void DisplayHiddenTurnbased( SOLDIERTYPE * pActingSoldier );
+extern time_t gtTimeSinceMercAIStart;
 
 #endif

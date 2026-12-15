@@ -39,7 +39,6 @@
 #include "Speck Quotes.h"
 #endif
 
-#include "connect.h"
 
 UINT8	NUMBER_OF_MERCS = 0;
 UINT8	LAST_MERC_ID = -1;
@@ -1386,9 +1385,6 @@ void InitMercVideoFace()
 
 BOOLEAN	StartSpeckTalking(UINT16 usQuoteNum)
 {
-
-	if(is_networked)
-		return( FALSE );
 
 	if( usQuoteNum == MERC_VIDEO_SPECK_SPEECH_NOT_TALKING || usQuoteNum == MERC_VIDEO_SPECK_HAS_TO_TALK_BUT_QUOTE_NOT_CHOSEN_YET )
 		return( FALSE );

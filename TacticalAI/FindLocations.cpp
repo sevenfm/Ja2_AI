@@ -51,13 +51,9 @@ INT16	gsBestCover;
 // NB Change this to true to get visible cover debug -- CJC
 BOOLEAN gfDisplayCoverValues = FALSE;
 #endif
-extern void RenderCoverDebug( void );
 #endif
 
 INT16	gubAIPathCosts[AI_PATHCOST_DIM][AI_PATHCOST_DIM];
-
-extern UINT8 gubAICounter;
-extern BOOLEAN gfTurnBasedAI;
 
 INT32 CalcPercentBetter(INT32 iOldValue, INT32 iNewValue, INT32 iOldScale, INT32 iNewScale)
 {
@@ -901,8 +897,6 @@ UINT8 NumberOfTeamMatesAdjacent( SOLDIERTYPE * pSoldier, INT32 sGridNo )
 
 	return( ubCount );
 }
-
-extern UINT32 guiAILastCoverCounter;
 
 INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bReserveAP, BOOLEAN fAttack)
 {
@@ -2588,7 +2582,8 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 								iTempValue = 0;
 							}
 							// sevenfm: take into account trait skills
-							else if (fHasGun && gGameOptions.fNewTraitSystem)
+							// gemini: merge trait mismatch check with deadliness comparison so matching guns are evaluated
+							else if (fHasGun)
 							{
 								if (NUM_SKILL_TRAITS(pSoldier, SNIPER_NT) > 1 && Weapon[pObj->usItem].ubWeaponType != GUN_SN_RIFLE ||
 									HAS_SKILL_TRAIT(pSoldier, SNIPER_NT) && Weapon[pObj->usItem].ubWeaponType != GUN_SN_RIFLE && Weapon[pObj->usItem].ubWeaponType != GUN_RIFLE && Weapon[pObj->usItem].ubWeaponType != GUN_AS_RIFLE ||
@@ -2598,20 +2593,19 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 									DebugAI(AI_MSG_INFO, pSoldier, String("---weapon not matching soldier's skill trait, skip it!"));
 									iTempValue = 0;
 								}
-							}
-							//else if ( Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON )
-							// sevenfm: compare deadliness only if weapon in hand is a gun (not a launcher, knife etc...)
-							// for example, we should pick up a gun if we hold a launcher in our hands
-							else if (fHasGun)
-							{
-								DebugAI( AI_MSG_INFO, pSoldier, String("---compare with gun in hand") );
-								if (Weapon[pObj->usItem].ubDeadliness > ubDeadliness)
-								{
-									iTempValue = 100 + (Weapon[pObj->usItem].ubDeadliness - ubDeadliness);
-								}
 								else
 								{
-									iTempValue = 0;
+									// sevenfm: compare deadliness only if weapon in hand is a gun (not a launcher, knife etc...)
+									// for example, we should pick up a gun if we hold a launcher in our hands
+									DebugAI( AI_MSG_INFO, pSoldier, String("---compare with gun in hand") );
+									if (Weapon[pObj->usItem].ubDeadliness > ubDeadliness)
+									{
+										iTempValue = 100 + (Weapon[pObj->usItem].ubDeadliness - ubDeadliness);
+									}
+									else
+									{
+										iTempValue = 0;
+									}
 								}
 							}
 							else
@@ -2652,7 +2646,8 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 								iTempValue = 0;
 							}
 							// sevenfm: take into account trait skills
-							else if (fHasGun && gGameOptions.fNewTraitSystem)
+							// gemini: merge trait mismatch check with deadliness comparison so matching guns are evaluated
+							else if (fHasGun)
 							{
 								if (NUM_SKILL_TRAITS(pSoldier, SNIPER_NT) > 1 && Weapon[pObj->usItem].ubWeaponType != GUN_SN_RIFLE ||
 									HAS_SKILL_TRAIT(pSoldier, SNIPER_NT) && Weapon[pObj->usItem].ubWeaponType != GUN_SN_RIFLE && Weapon[pObj->usItem].ubWeaponType != GUN_RIFLE && Weapon[pObj->usItem].ubWeaponType != GUN_AS_RIFLE ||
@@ -2662,17 +2657,17 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 									DebugAI(AI_MSG_INFO, pSoldier, String("---weapon not matching soldier's skill trait, skip it!"));
 									iTempValue = 0;
 								}
-							}
-							else if (fHasGun)
-							{
-								DebugAI( AI_MSG_INFO, pSoldier, String("---compare with weapon in hand") );
-								if (Weapon[pObj->usItem].ubDeadliness > ubDeadliness)
-								{
-									iTempValue = 100 + (Weapon[pObj->usItem].ubDeadliness - Weapon[pSoldier->inv[HANDPOS].usItem].ubDeadliness);
-								}
 								else
 								{
-									iTempValue = 0;
+									DebugAI( AI_MSG_INFO, pSoldier, String("---compare with weapon in hand") );
+									if (Weapon[pObj->usItem].ubDeadliness > ubDeadliness)
+									{
+										iTempValue = 100 + (Weapon[pObj->usItem].ubDeadliness - Weapon[pSoldier->inv[HANDPOS].usItem].ubDeadliness);
+									}
+									else
+									{
+										iTempValue = 0;
+									}
 								}
 							}
 							else
@@ -3125,7 +3120,7 @@ INT32 FindClosestBoxingRingSpot( SOLDIERTYPE * pSoldier, BOOLEAN fInRing )
 	sMaxRight = min( iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
 	//NumMessage("sMaxRight = ",sMaxRight);
 
-	/*if ( (pSoldier->bTeam == gbPlayerNum) && (fInRing == FALSE) )
+	/*if ( (pSoldier->bTeam == OUR_TEAM) && (fInRing == FALSE) )
 	{
 		// have player not go to the left of the ring
 		sMaxLeft = 0;
@@ -3159,7 +3154,7 @@ INT32 FindClosestBoxingRingSpot( SOLDIERTYPE * pSoldier, BOOLEAN fInRing )
 					LegalNPCDestination(pSoldier,sGridNo,IGNORE_PATH,NOWATER,0) )
 				{
 					// sevenfm: for player merc, find spot closest to Darren
-					if (pDarren && pSoldier->bTeam == gbPlayerNum)
+					if (pDarren && pSoldier->bTeam == OUR_TEAM)
 						iDistance = PythSpacesAway(pDarren->sGridNo, sGridNo) + PythSpacesAway(pSoldier->sGridNo, sGridNo);
 					else
 						iDistance = abs(sXOffset) + abs(sYOffset);
@@ -3582,9 +3577,6 @@ BOOLEAN CanClimbFromHere (SOLDIERTYPE * pSoldier)
 	// sevenfm: new calculation using FindHeigherLevel/FindLowerLevel
 	return FindDirectionForClimbing( pSoldier, pSoldier->sGridNo ) != DIRECTION_IRRELEVANT;
 }
-
-extern BUILDING gBuildings[ MAX_BUILDINGS ];
-extern UINT8 gubNumberOfBuildings;
 
 // sevenfm: new calculation using FindHeigherLevel/FindLowerLevel
 INT8 FindDirectionForClimbing( SOLDIERTYPE *pSoldier, INT32 sGridNo )

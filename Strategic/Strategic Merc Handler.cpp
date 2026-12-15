@@ -220,8 +220,8 @@ void MercDailyUpdate()
 	AddSameDayStrategicEvent( EVENT_BEGIN_CONTRACT_RENEWAL_SEQUENCE, MERC_ARRIVE_TIME_SLOT_3,	0 );
 
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	//loop though all the mercs
 	for ( pSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pSoldier++)
@@ -618,8 +618,8 @@ void BuildMercQuitList( SOLDIERTYPE *pMercList )
 	SOLDIERTYPE		*pSoldier;
 	INT32 iCounter = 0;
 
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	//loop though all the mercs
 	for ( pSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pSoldier++, iCounter++ )
@@ -917,8 +917,8 @@ void UpdateBuddyAndHatedCounters( void )
 
 	BOOLEAN								fUpdatedTimeTillNextHatedComplaint = FALSE;
 
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	//loop though all the mercs
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; bMercID++,pSoldier++)
@@ -938,7 +938,7 @@ void UpdateBuddyAndHatedCounters( void )
 
 			fUpdatedTimeTillNextHatedComplaint = FALSE;
 
-			bOtherID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+			bOtherID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 			for ( pOtherSoldier = MercPtrs[ bOtherID ]; bOtherID <= bLastTeamID; bOtherID++, pOtherSoldier++)
 			{
@@ -1259,8 +1259,8 @@ void HourlyCamouflageUpdate( void )
 	INT8 bMercID, bLastTeamID;
 	SOLDIERTYPE * pSoldier;
 	BOOLEAN camoWoreOff = FALSE;
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	// loop through all mercs
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; bMercID++,pSoldier++)
@@ -1269,216 +1269,135 @@ void HourlyCamouflageUpdate( void )
 		{
 			// SANDRO - new Ranger trait reduces camo degrading, which replaces camouflage trait
 			// may be a little awkward solution with chances, but can work
-			if (gGameOptions.fNewTraitSystem)
+			if (ProfileHasCamouflagedTrait(pSoldier->ubProfile) && 
+				!IsCharacterInTransit(pSoldier) &&
+				pSoldier->stats.bLife >= OKLIFE &&
+				!pSoldier->flags.fBetweenSectors &&
+				!pSoldier->flags.fMercAsleep &&
+				pSoldier->bAssignment != ASSIGNMENT_POW)
 			{
-				if (ProfileHasCamouflagedTrait(pSoldier->ubProfile) && 
-					!IsCharacterInTransit(pSoldier) &&
-					pSoldier->stats.bLife >= OKLIFE &&
-					!pSoldier->flags.fBetweenSectors &&
-					!pSoldier->flags.fMercAsleep &&
-					pSoldier->bAssignment != ASSIGNMENT_POW)
-				{
-					pSoldier->bCamo = gGameExternalOptions.bCamoKitArea;
-					pSoldier->urbanCamo = 0;
-					pSoldier->desertCamo = 0;
-					pSoldier->snowCamo = 0;
+				pSoldier->bCamo = gGameExternalOptions.bCamoKitArea;
+				pSoldier->urbanCamo = 0;
+				pSoldier->desertCamo = 0;
+				pSoldier->snowCamo = 0;
 
-					if (gGameExternalOptions.fShowCamouflageFaces == TRUE)
-					{
-						gCamoFace[pSoldier->ubProfile].gCamoface = TRUE;
-						gCamoFace[pSoldier->ubProfile].gUrbanCamoface = FALSE;
-						gCamoFace[pSoldier->ubProfile].gDesertCamoface = FALSE;
-						gCamoFace[pSoldier->ubProfile].gSnowCamoface = FALSE;
-						DeleteSoldierFace(pSoldier);
-						pSoldier->iFaceIndex = InitSoldierFace(pSoldier);
-					}
+				if (gGameExternalOptions.fShowCamouflageFaces == TRUE)
+				{
+					gCamoFace[pSoldier->ubProfile].gCamoface = TRUE;
+					gCamoFace[pSoldier->ubProfile].gUrbanCamoface = FALSE;
+					gCamoFace[pSoldier->ubProfile].gDesertCamoface = FALSE;
+					gCamoFace[pSoldier->ubProfile].gSnowCamoface = FALSE;
+					DeleteSoldierFace(pSoldier);
+					pSoldier->iFaceIndex = InitSoldierFace(pSoldier);
 				}
+			}
 
-				if( pSoldier->bCamo > 0 && !ProfileHasCamouflagedTrait( pSoldier->ubProfile ) )
+			if( pSoldier->bCamo > 0 && !ProfileHasCamouflagedTrait( pSoldier->ubProfile ) )
+			{
+				// first limit camo to valid values
+				pSoldier->bCamo = __min( gGameExternalOptions.bCamoKitArea, pSoldier->bCamo );
+
+				if (HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
 				{
-					// first limit camo to valid values
-					pSoldier->bCamo = __min( gGameExternalOptions.bCamoKitArea, pSoldier->bCamo );
-
-					if (HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
-					{
-						pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					}
-					else
-						pSoldier->bCamo -= 1;	// 2
-
-					if (pSoldier->bCamo <= 0)
-					{
-						pSoldier->bCamo = 0;
-						camoWoreOff = TRUE;
-						// ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_CAMMO_WORN_OFF], pSoldier->name );
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_JUNGLE_WORN_OFF], pSoldier->name );
-
-						if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
-						{
-							//legion camo, remove camo face and create face
-							gCamoFace[pSoldier->ubProfile].gCamoface = FALSE;
-							DeleteSoldierFace( pSoldier );
-							pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
-						}
-					}
+					pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
 				}
-				if( pSoldier->urbanCamo > 0)
+				else
+					pSoldier->bCamo -= 1;	// 2
+
+				if (pSoldier->bCamo <= 0)
 				{
-					// first limit camo to valid values
-					pSoldier->urbanCamo = __min( gGameExternalOptions.bCamoKitArea, pSoldier->urbanCamo );
+					pSoldier->bCamo = 0;
+					camoWoreOff = TRUE;
+					// ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_CAMMO_WORN_OFF], pSoldier->name );
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_JUNGLE_WORN_OFF], pSoldier->name );
 
-					if (HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
+					if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
 					{
-						pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					}
-					else
-						pSoldier->urbanCamo -= 1;	// 2
-
-					if (pSoldier->urbanCamo <= 0)
-					{
-						pSoldier->urbanCamo = 0;
-						camoWoreOff = TRUE;
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_URBAN_WORN_OFF], pSoldier->name );
-
-						if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
-						{
-							//legion camo, remove camo face and create face
-							gCamoFace[pSoldier->ubProfile].gUrbanCamoface = FALSE;
-							DeleteSoldierFace( pSoldier );
-							pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
-						}
-					}
-				}
-				if( pSoldier->desertCamo > 0)
-				{
-					// first limit camo to valid values
-					pSoldier->desertCamo = __min( gGameExternalOptions.bCamoKitArea, pSoldier->desertCamo );
-
-					if (HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
-					{
-						pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					}
-					else
-						pSoldier->desertCamo -= 1;	// 2
-
-					if (pSoldier->desertCamo <= 0)
-					{
-						pSoldier->desertCamo = 0;
-						camoWoreOff = TRUE;
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_DESERT_WORN_OFF], pSoldier->name );
-
-						if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
-						{
-							//legion camo, remove camo face and create face
-							gCamoFace[pSoldier->ubProfile].gDesertCamoface = FALSE;
-							DeleteSoldierFace( pSoldier );
-							pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
-						}
-					}
-				}
-				if( pSoldier->snowCamo > 0)
-				{
-					// first limit camo to valid values
-					pSoldier->snowCamo = __min( gGameExternalOptions.bCamoKitArea, pSoldier->snowCamo );
-
-					if (HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
-					{
-						pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					}
-					else
-						pSoldier->snowCamo -= 1;	// 2
-
-					if (pSoldier->snowCamo <= 0)
-					{
-						pSoldier->snowCamo = 0;
-						camoWoreOff = TRUE;
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_SNOW_WORN_OFF], pSoldier->name );
-
-						if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
-						{
-							//legion camo, remove camo face and create face
-							gCamoFace[pSoldier->ubProfile].gSnowCamoface = FALSE;
-							DeleteSoldierFace( pSoldier );
-							pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
-						}
+						//legion camo, remove camo face and create face
+						gCamoFace[pSoldier->ubProfile].gCamoface = FALSE;
+						DeleteSoldierFace( pSoldier );
+						pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
 					}
 				}
 			}
-			else
+			if( pSoldier->urbanCamo > 0)
 			{
-				// if the merc has non-zero camo, degrade it by 1%
-				// SANDRO - different types of Camouflaged trait have been merged together
-				if( ( pSoldier->bCamo > 0) && ( !( HAS_SKILL_TRAIT( pSoldier, CAMOUFLAGED_OT) ) ) )
-				{
-					pSoldier->bCamo -= 1;	// 2
-					if (pSoldier->bCamo <= 0)
-					{
-						pSoldier->bCamo = 0;
-						camoWoreOff = TRUE;
-						// ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_CAMMO_WORN_OFF], pSoldier->name );
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_JUNGLE_WORN_OFF], pSoldier->name );
+				// first limit camo to valid values
+				pSoldier->urbanCamo = __min( gGameExternalOptions.bCamoKitArea, pSoldier->urbanCamo );
 
-						if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
-						{
-							//legion camo, remove camo face and create face
-							gCamoFace[pSoldier->ubProfile].gCamoface = FALSE;
-							DeleteSoldierFace( pSoldier );
-							pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
-						}
-					}
-				}
-				if( ( pSoldier->urbanCamo > 0) && ( !( HAS_SKILL_TRAIT( pSoldier, CAMOUFLAGED_OT) ) ) )
+				if (HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
 				{
+					pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+				}
+				else
 					pSoldier->urbanCamo -= 1;	// 2
-					if (pSoldier->urbanCamo <= 0)
-					{
-						pSoldier->urbanCamo = 0;
-						camoWoreOff = TRUE;
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_URBAN_WORN_OFF], pSoldier->name );
 
-						if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
-						{
-							//legion camo, remove camo face and create face
-							gCamoFace[pSoldier->ubProfile].gUrbanCamoface = FALSE;
-							DeleteSoldierFace( pSoldier );
-							pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
-						}
+				if (pSoldier->urbanCamo <= 0)
+				{
+					pSoldier->urbanCamo = 0;
+					camoWoreOff = TRUE;
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_URBAN_WORN_OFF], pSoldier->name );
+
+					if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
+					{
+						//legion camo, remove camo face and create face
+						gCamoFace[pSoldier->ubProfile].gUrbanCamoface = FALSE;
+						DeleteSoldierFace( pSoldier );
+						pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
 					}
 				}
-				if( ( pSoldier->desertCamo > 0) && ( !( HAS_SKILL_TRAIT( pSoldier, CAMOUFLAGED_OT) ) ) )
+			}
+			if( pSoldier->desertCamo > 0)
+			{
+				// first limit camo to valid values
+				pSoldier->desertCamo = __min( gGameExternalOptions.bCamoKitArea, pSoldier->desertCamo );
+
+				if (HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
 				{
+					pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+				}
+				else
 					pSoldier->desertCamo -= 1;	// 2
-					if (pSoldier->desertCamo <= 0)
-					{
-						pSoldier->desertCamo = 0;
-						camoWoreOff = TRUE;
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_DESERT_WORN_OFF], pSoldier->name );
 
-						if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
-						{
-							//legion camo, remove camo face and create face
-							gCamoFace[pSoldier->ubProfile].gDesertCamoface = FALSE;
-							DeleteSoldierFace( pSoldier );
-							pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
-						}
+				if (pSoldier->desertCamo <= 0)
+				{
+					pSoldier->desertCamo = 0;
+					camoWoreOff = TRUE;
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_DESERT_WORN_OFF], pSoldier->name );
+
+					if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
+					{
+						//legion camo, remove camo face and create face
+						gCamoFace[pSoldier->ubProfile].gDesertCamoface = FALSE;
+						DeleteSoldierFace( pSoldier );
+						pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
 					}
 				}
-				if( ( pSoldier->snowCamo > 0) && ( !( HAS_SKILL_TRAIT( pSoldier, CAMOUFLAGED_OT) ) ) )
-				{
-					pSoldier->snowCamo -= 1;	// 2
-					if (pSoldier->snowCamo <= 0)
-					{
-						pSoldier->snowCamo = 0;
-						camoWoreOff = TRUE;
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_SNOW_WORN_OFF], pSoldier->name );
+			}
+			if( pSoldier->snowCamo > 0)
+			{
+				// first limit camo to valid values
+				pSoldier->snowCamo = __min( gGameExternalOptions.bCamoKitArea, pSoldier->snowCamo );
 
-						if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
-						{
-							//legion camo, remove camo face and create face
-							gCamoFace[pSoldier->ubProfile].gSnowCamoface = FALSE;
-							DeleteSoldierFace( pSoldier );
-							pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
-						}
+				if (HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
+				{
+					pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+				}
+				else
+					pSoldier->snowCamo -= 1;	// 2
+
+				if (pSoldier->snowCamo <= 0)
+				{
+					pSoldier->snowCamo = 0;
+					camoWoreOff = TRUE;
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_SNOW_WORN_OFF], pSoldier->name );
+
+					if (gGameExternalOptions.fShowCamouflageFaces == TRUE )
+					{
+						//legion camo, remove camo face and create face
+						gCamoFace[pSoldier->ubProfile].gSnowCamoface = FALSE;
+						DeleteSoldierFace( pSoldier );
+						pSoldier->iFaceIndex = InitSoldierFace( pSoldier );
 					}
 				}
 			}

@@ -47,7 +47,6 @@
 #endif
 
 #include "Quests.h"
-#include "connect.h"
 #include "Strategic Mines.h"
 // HEADROCK HAM 3.5: included for detectionlevels
 #include "Facilities.h"
@@ -761,7 +760,6 @@ UINT32 DrawMap( void )
 			for ( cnt2 = 1; cnt2 < MAP_WORLD_Y - 1; cnt2++ )
 			{
 				// LATE DESIGN CHANGE: darken sectors not yet visited, instead of those under known enemy control
-				if(!is_networked) //hayden - dont darken anything
 				{
 					// HEADROCK HAM 4: Mobile View shows all tiles as explored.
 					if (!fShowMobileRestrictionsFlag && !iCurrentMapSectorZ )
@@ -969,10 +967,6 @@ UINT32 DrawMap( void )
 		if ( fShowAircraftFlag && !gfInChangeArrivalSectorMode )
 		{
 			DrawBullseye();
-		}
-		else if(is_networked)
-		{
-			DrawBullseye();//haydent (allow client to see map deployment bullseye)
 		}
 	}
 	else
@@ -1312,7 +1306,7 @@ INT32 ShowVehicles(INT16 sMapX, INT16 sMapY, INT32 iCount)
 					// this skips the chopper, which has no soldier
 					if ( pVehicleSoldier )
 					{
-						if ( pVehicleSoldier->bTeam == gbPlayerNum )
+						if ( pVehicleSoldier->bTeam == OUR_TEAM )
 						{
 							sNumberOfVehiclesInSector++;
 						}
@@ -4625,7 +4619,7 @@ UINT8 NumFriendlyInSector( INT16 sX, INT16 sY, INT8 bZ )
 	{
 		if ( pTeamSoldier->bActive && pTeamSoldier->stats.bLife > 0 )
 		{
-			if ( (pTeamSoldier->bSide == gbPlayerNum ) && ( pTeamSoldier->sSectorX == sX ) && ( pTeamSoldier->sSectorY == sY ) && ( pTeamSoldier->bSectorZ == bZ ) )
+			if ( (pTeamSoldier->bSide == OUR_TEAM ) && ( pTeamSoldier->sSectorX == sX ) && ( pTeamSoldier->sSectorY == sY ) && ( pTeamSoldier->bSectorZ == bZ ) )
 			{
 				ubNumFriendlies++;
 			}

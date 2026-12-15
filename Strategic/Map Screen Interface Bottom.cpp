@@ -57,7 +57,6 @@
 #include "strategicmap.h"
 #endif
 
-#include "connect.h"
 
 /* CHRISL: Adjusted settings to allow new Map_Screen_Bottom_800x600.sti to work.  This is needed if we
 want to have the new inventory panel not overlap the message text area. */
@@ -318,9 +317,7 @@ void RenderMapScreenInterfaceBottom( BOOLEAN fForceMapscreenFullRender )
 
 		BltVideoObject( guiSAVEBUFFER , hHandle, 0, xResOffset + MAP_BOTTOM_X, MAP_BOTTOM_Y, VO_BLT_SRCTRANSPARENCY,NULL );
 	
-		// WANNE - MP: Radarmap image should be displayed on every sector in multiplayer game
-		if( GetSectorFlagStatus( sSelMapX, sSelMapY, ( UINT8 )iCurrentMapSectorZ, SF_ALREADY_VISITED ) == TRUE 
-			|| is_networked)
+		if( GetSectorFlagStatus( sSelMapX, sSelMapY, ( UINT8 )iCurrentMapSectorZ, SF_ALREADY_VISITED ) == TRUE )
 		{
 			GetMapFileName( sSelMapX, sSelMapY, ( UINT8 )iCurrentMapSectorZ, bFilename, TRUE, TRUE );
 			LoadRadarScreenBitmap( bFilename );
@@ -1309,12 +1306,6 @@ void EnableDisAbleMapScreenOptionsButton( BOOLEAN fEnable )
 
 BOOLEAN AllowedToTimeCompress( void )
 {
-	// WANNE - MP: In multiplayer mode we do not allow compress time, for now.
-	if (is_networked)
-	{
-		return ( FALSE );
-	}
-
 	// if already leaving, disallow any other attempts to exit
 	if ( fLeavingMapScreen )
 	{
@@ -1751,18 +1742,6 @@ void RequestTriggerExitFromMapscreen( INT8 bExitToWhere )
 				return;
 			}
 		}
-		else if (!(bExitToWhere == MAP_EXIT_TO_TACTICAL || bExitToWhere == MAP_EXIT_TO_MAINMENU))
-		{
-			// OJW - 20090301
-			if (is_networked && is_client)
-			{
-				if (client_ready[CLIENT_NUM-1]==1 && is_game_started == false)
-				{
-					// un-ready if we are not on map screen
-					start_battle();
-				}
-			}
-		}
 
 		// permit it, and get the ball rolling
 		gbExitingMapScreenToWhere = bExitToWhere;
@@ -1881,21 +1860,10 @@ BOOLEAN AllowedToExitFromMapscreenTo( INT8 bExitToWhere )
 		{
 			return( FALSE );
 		}
-		if ( (( sSelMapX != gWorldSectorX ) || ( sSelMapY != gWorldSectorY ) || (( UINT8 )iCurrentMapSectorZ ) != gbWorldSectorZ  ) && is_client) //hayden (PBI only)
-		{
-			return (FALSE);
-		}
 	}
 
 	//if we are map screen sector inventory
 	if( fShowMapInventoryPool )
-	{
-		//dont allow it
-		return( FALSE );
-	}
-
-	//hayden
-	if( bExitToWhere == MAP_EXIT_TO_LAPTOP && !allowlaptop && is_networked /*&& (is_client || is_server)*/)
 	{
 		//dont allow it
 		return( FALSE );

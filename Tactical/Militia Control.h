@@ -26,4 +26,6 @@ void SetTacticalPopUpMilitiaControlBoxXY( SOLDIERTYPE *pSoldier );
 
 BOOLEAN CreateDestroyMilitiaControlPopUpBoxes( void );
 
+extern UINT8 gubRadioCursorMode;
+
 #endif

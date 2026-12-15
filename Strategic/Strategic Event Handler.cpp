@@ -30,7 +30,6 @@
 #endif
 
 #include "Luaglobal.h"
-#include "connect.h"
 #include "LuaInitNPCs.h"
 
 //forward declarations of common classes to eliminate includes
@@ -79,13 +78,6 @@ void BobbyRayPurchaseEventCallback( UINT8 ubOrderID )
 	UINT8		ubItemsPurchased;
 
 	sStandardMapPos = BOBBYR_SHIPPING_DEST_GRIDNO;
-
-	// Haydent
-	if(gpNewBobbyrShipments[ ubOrderID ].fActive && is_client)
-	{
-		DropOffItemsInSector( ubOrderID );//hayden
-		return;
-	}
 
 
 	// if the delivery is for meduna, drop the items off there instead

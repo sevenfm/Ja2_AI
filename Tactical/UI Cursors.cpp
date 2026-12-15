@@ -3038,10 +3038,7 @@ UINT32 ChanceToHitApproximation( SOLDIERTYPE * pSoldier, UINT32 uiChance )
 
 	if ( pSoldier->ubProfile != NO_PROFILE )
 	{
-		if ( gGameOptions.fNewTraitSystem ) // old/new traits - SANDRO
-			iSniper = NUM_SKILL_TRAITS( pSoldier, SNIPER_NT );
-		else
-			iSniper = NUM_SKILL_TRAITS( pSoldier, PROF_SNIPER_OT );
+		iSniper = NUM_SKILL_TRAITS( pSoldier, SNIPER_NT );
 	}
 	else
 	{

@@ -30,7 +30,6 @@
 #endif
 
 #include "Strategic Event Handler.h"
-#include "connect.h"
 #include "GameSettings.h"
 #include <vfs/Core/vfs.h>
 #include <vfs/Core/File/vfs_file.h>
@@ -404,10 +403,7 @@ void HandleBobbyRMailOrderKeyBoardInput();
 
 void GameInitBobbyRMailOrder()
 {
-	if (is_networked)
-		gubSelectedLight = 2; //hayden
-	else
-		gubSelectedLight = 0;
+	gubSelectedLight = 0;
 
 	gpNewBobbyrShipments = NULL;
 	giNumberOfNewBobbyRShipment = 0;
@@ -879,15 +875,11 @@ void BtnBobbyRAcceptOrderCallback(GUI_BUTTON *btn,INT32 reason)
 				CHAR16	zTemp[ 128 ];
 
 				//Dealtar's Airport Externalization.
-				/*Old Code:
-				//if the city is Drassen, and the airport sector is player controlled
-				if( gbSelectedCity == BR_DRASSEN && !StrategicMap[ SECTOR_INFO_TO_STRATEGIC_INDEX( SEC_B13 ) ].fEnemyControlled || is_client )
-				* Dealtar's New Code: */
 				//if the selected destination's sector is player controlled
 				if( (gDestinationTable[gbSelectedCity]->ubMapX >= 0 ||
 					 gDestinationTable[gbSelectedCity]->ubMapY >= 0 ||
 					 gDestinationTable[gbSelectedCity]->sGridNo >= 0) &&				
-					 !StrategicMap[ CALCULATE_STRATEGIC_INDEX(gDestinationTable[gbSelectedCity]->ubMapX, gDestinationTable[gbSelectedCity]->ubMapY) ].fEnemyControlled || is_client)
+					 !StrategicMap[ CALCULATE_STRATEGIC_INDEX(gDestinationTable[gbSelectedCity]->ubMapX, gDestinationTable[gbSelectedCity]->ubMapY) ].fEnemyControlled )
 				//End Dealtar's Code.
 				{
 					//Quick hack to bypass the confirmation box
@@ -2580,17 +2572,11 @@ void EnterInitBobbyRayOrder()
 {
 	memset(&BobbyRayPurchases, 0, sizeof(BobbyRayPurchaseStruct) * gGameExternalOptions.ubBobbyRayMaxPurchaseAmount);
 	
-	if (is_networked)
-		gubSelectedLight = 2; //hayden
-	else
-		gubSelectedLight = 0;
+	gubSelectedLight = 0;
 
 	gfReDrawBobbyOrder = TRUE;
 
-	if (is_networked)
-		gbSelectedCity = 2; //hayden , was -1
-	else
-		gbSelectedCity = -1;
+	gbSelectedCity = -1;
 
 	gubCityAtTopOfList = 0;
 
@@ -2781,15 +2767,7 @@ BOOLEAN AddNewBobbyRShipment( BobbyRayPurchaseStruct *pPurchaseStruct, UINT8 ubD
 
 
 	//AddStrategicEvent( EVENT_BOBBYRAY_PURCHASE, uiResetTimeSec, cnt);
-	if(is_client)
-	{
-	BobbyRayPurchaseEventCallback( iFoundSpot); //hayden - instant delivery ?
-	//AddStrategicEventUsingSeconds( EVENT_BOBBYRAY_PURCHASE, GetWorldDayInSeconds() + 10, iFoundSpot );
-	}
-	else
-	{
 	AddFutureDayStrategicEvent( EVENT_BOBBYRAY_PURCHASE, (8 + Random(4) ) * 60, iFoundSpot, bDaysAhead );
-	}
 
 	return( TRUE );
 }

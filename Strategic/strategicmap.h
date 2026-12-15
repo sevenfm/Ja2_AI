@@ -216,4 +216,8 @@ void HandleEmailBeingSentWhenEnteringSector( INT16 sMapX, INT16 sMapY, INT8 bMap
 // Bob: check and try to fix issues with squad and group assignment
 UINT8 tryToRecoverSquadsAndMovementGroups(SOLDIERTYPE* pCharacter);
 
+extern INT16 DirXIncrementer[8];
+extern INT16 DirYIncrementer[8];
+extern INT8 gbSAMGraphicList[ MAX_NUMBER_OF_SAMS ];
+
 #endif

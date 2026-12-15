@@ -51,6 +51,12 @@
 #include <vfs/Core/vfs.h>
 BOOLEAN gfWasInMeanwhile = FALSE;
 
+// Gemini: compile-time tactical temp file ABI guards (update only with explicit temp-file migration)
+static_assert( sizeof( ROTTING_CORPSE_DEFINITION ) == 184, "ROTTING_CORPSE_DEFINITION ABI changed - adjust ubFiller or breaks corpse temp files" );
+static_assert( sizeof( DOOR_STATUS ) == 8, "DOOR_STATUS ABI changed - breaks door temp files" );
+static_assert( sizeof( SMOKEEFFECT ) == 28, "SMOKEEFFECT ABI changed - breaks smoke temp files" );
+static_assert( sizeof( LIGHTEFFECT ) == 28, "LIGHTEFFECT ABI changed - breaks light temp files" );
+
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -1044,28 +1050,7 @@ BOOLEAN AddItemsToUnLoadedSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ, INT32 sG
 
 		if( cnt == ( uiNumberOfItems ) )
 		{
-#if 0//dnl ch75 271013
-			//Error, there wasnt a free spot.  Reallocate memory for the array
-			WORLDITEM* pTemp = new WORLDITEM[uiNumberOfItems + 1];
-			if( pTemp == NULL )
-			{
-				//error realloctin memory
-				return( FALSE );
-			}
-			for (unsigned int x = 0; x < uiNumberOfItems; ++x) {
-				pTemp[x] = pWorldItems[x];
-			}
-			delete[] pWorldItems;
-			pWorldItems = pTemp;
-
-			//Increment the total number of item in the array
-			uiNumberOfItems++;
-
-			//set the spot were the item is to be added
-			cnt = uiNumberOfItems - 1;
-#else
 			pWorldItems.resize(++uiNumberOfItems);
-#endif
 		}
 
 		pWorldItems[ cnt ].fExists = TRUE;
@@ -1293,7 +1278,7 @@ void HandleAllReachAbleItemsInTheSector( INT16 sSectorX, INT16 sSectorY, INT8 bS
 	{
 		sGridNo2 = gMapInformation.sIsolatedGridNo;
 
-		for( uiCounter = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; uiCounter <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; uiCounter++ )
+		for( uiCounter = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; uiCounter <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; uiCounter++ )
 		{
 			pSoldier = MercPtrs[ uiCounter ];
 			if ( pSoldier && pSoldier->bActive && pSoldier->stats.bLife > 0 && pSoldier->sSectorX == sSectorX && pSoldier->sSectorY == sSectorY && pSoldier->bSectorZ == bSectorZ )
@@ -2904,7 +2889,7 @@ BOOLEAN SetSectorFlag( INT16 sMapX, INT16 sMapY, UINT8 bMapZ, UINT32 uiFlagToSet
 				UpdateLastDayOfPlayerActivity( (UINT16) GetWorldDay() );
 			}
 
-			for ( UINT8 i = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; i <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; i++ )
+			for ( UINT8 i = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; i <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; i++ )
 			{
 				if( MercPtrs[ i ]->bActive && MercPtrs[ i ]->stats.bLife && !(MercPtrs[ i ]->flags.uiStatusFlags & SOLDIER_VEHICLE) && MercPtrs[ i ]->ubProfile != NO_PROFILE &&
 					MercPtrs[ i ]->sSectorX == sMapX && MercPtrs[ i ]->sSectorY == sMapY && MercPtrs[ i ]->bSectorZ == bMapZ && !MercPtrs[ i ]->flags.fBetweenSectors &&
@@ -2986,14 +2971,14 @@ BOOLEAN AddDeadSoldierToUnLoadedSector( INT16 sMapX, INT16 sMapY, UINT8 bMapZ, S
 		if( pSoldier->inv[ i ].exists() )
 		{
 			// Flugente: if we don't want items to drop in autoresolve, this is the place to set that
-			if (pSoldier->bTeam != gbPlayerNum && !gGameExternalOptions.fNPCAutoresolveItemDrop)
+			if (pSoldier->bTeam != OUR_TEAM && !gGameExternalOptions.fNPCAutoresolveItemDrop)
 			{
 				// mark it undroppable...
 				pSoldier->inv[i].fFlags |= OBJECT_UNDROPPABLE;
 			}
 
 			//if the item can be dropped
-			if( !( pSoldier->inv[ i ].fFlags & OBJECT_UNDROPPABLE ) || pSoldier->bTeam == gbPlayerNum )
+			if( !( pSoldier->inv[ i ].fFlags & OBJECT_UNDROPPABLE ) || pSoldier->bTeam == OUR_TEAM )
 			{
 				++uiNumberOfItems;
 			}
@@ -3019,7 +3004,7 @@ BOOLEAN AddDeadSoldierToUnLoadedSector( INT16 sMapX, INT16 sMapY, UINT8 bMapZ, S
 			if( pSoldier->inv[ i ].exists() == true )
 			{
 				//if the item can be dropped
-				if( !(pSoldier->inv[ i ].fFlags & OBJECT_UNDROPPABLE) || pSoldier->bTeam == gbPlayerNum )
+				if( !(pSoldier->inv[ i ].fFlags & OBJECT_UNDROPPABLE) || pSoldier->bTeam == OUR_TEAM )
 				{
 					ReduceAmmoDroppedByNonPlayerSoldiers( pSoldier, i );
 

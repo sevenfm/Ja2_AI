@@ -252,5 +252,6 @@ BOOLEAN CorpseOkToSpawnZombie(ROTTING_CORPSE *	pCorpse, UINT16* pAnimState);
 BOOLEAN CorpseOkToDress( ROTTING_CORPSE* pCorpse );
 
 void HandleTankCorpses(void);
+void ReduceAttachmentsOnGunForNonPlayerChars( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj, BOOLEAN fRemove );
 
 #endif

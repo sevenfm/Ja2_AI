@@ -6,24 +6,37 @@ This document defines the architectural, C++ dialect, and safety standards for d
 
 ---
 
-## 1. Core Architectural Principle: Proportional Isolation
+## 1. Core Architectural Principle: Proportional Isolation (4-Tier Rule)
 
-Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly instructed. Choose the structure that matches the scope and complexity of the change instead of creating extra files and wrapper classes for minor edits:
+Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly instructed. Choose the **simplest** tier below that fits the scope and lifetime of the change—do **not** create extra `.h`/`.cpp` files or all-`static` wrapper classes for minor changes:
 
-### A. Small Localized Changes & Bugfixes (Inline in Legacy Files)
-When a change is localized, self-contained, and does not require new data structures, internal/persistent state, or cross-file coordination:
-1. **Inline Legacy Edits:** Up to **~20–30 lines** of new code may be added directly inside an existing legacy function when keeping it inline is clearer than extracting a separate function or class.
-2. **File-Local `static` Helpers:** When a small helper is reused in multiple places *within a single legacy `.cpp` file*, define a file-local `static` helper function in that `.cpp` file rather than creating a single-method wrapper class and additional `.h`/`.cpp` files.
-3. **Strict Boundaries:** Match the surrounding C/C++03 style, avoid touching or reformatting unrelated surrounding lines, and document every edit inline (Section 4).
+### Tier 1 — Inline Edit in an Existing Legacy Function
+- **When to use:** Bugfixes, condition/threshold tweaks, or localized logic (**up to ~20–30 lines**) used in **one place** that need no new data structures, persistent state, C++14/STL, or cross-file hooks.
+- **Rules:** Match the surrounding C/C++03 style, do not reformat unrelated surrounding lines, and mark behavioral edits inline (Section 4).
 
-### B. New Features & Complex Logic (Isolate & Inject)
-Whenever a change introduces complex logic (>~20–30 lines), new data structures, persistent/session state, save/load lifecycle hooks, configuration/XML/Lua integration, hooks across multiple files/subsystems, or benefits from ISO C++14 / STL containers:
-1. **Dedicated Files for New Features:** Create separate `.h` and `.cpp` files for the feature.
-2. **Class Encapsulation:** Encapsulate new data structures, evaluation logic, and state machines inside a dedicated C++ class.
-3. **Minimal Legacy Hooks:** Modify existing legacy `.cpp`/`.h` files only to inject clean hook calls into the new class. Never embed complex new feature logic directly inside large legacy procedural functions.
+### Tier 2 — File-Local `static` Helper (or Existing Domain File)
+- **When to use:**
+  - A small helper (**~15–80 lines**) reused in 2+ places *within a single legacy `.cpp` file* → define it as a file-local `static` function in that `.cpp` file (C++03 style).
+  - A small addition that naturally belongs to an **existing focused domain file** (e.g., `SoldierUtils.cpp`, `TacticalActionHandlers.cpp`, `DecideActionUtils.cpp`) → add it there rather than creating a brand-new `.h`/`.cpp` pair and editing 4 `.vcxproj` files.
 
-### C. Global Symbol Discipline
-- **No New Externally Visible Globals:** Do **not** introduce new global variables or externally visible (non-`static`) free global functions. Keep helpers `private` within your class, inside an anonymous `namespace` in a new `.cpp` file, or `static` (internal linkage) within a single legacy `.cpp` file.
+### Tier 3 — Separate `.h` / `.cpp` with a Named `namespace` (Preferred for Stateless / Module-Level Features)
+- **When to use:** A standalone new feature or cross-subsystem module (**~80+ lines**, hooked from multiple subsystems, or needing XML/Lua/INI/ISO C++14) whose public API is a **cohesive group of functions** with no per-instance object state.
+- **How to structure:**
+  - Expose only the minimal public API inside `namespace FeatureName { ... }` in the `.h` file.
+  - Keep all internal helpers and module-private state inside an **anonymous `namespace { ... }`** in the `.cpp` file so private implementation details never pollute the public header or force caller rebuilds.
+  - **Do NOT write all-`static` "fake classes"** (classes where every method is `static` and no instance is ever constructed)—use a `namespace` instead.
+
+### Tier 4 — Separate `.h` / `.cpp` with a Real C++ `class`
+- **When to use:** Only when the feature genuinely needs **instantiated objects**, specifically at least one of:
+  1. **Multiple live instances** (e.g., per-soldier AI plan, popup menu widget, container record).
+  2. **Scoped execution context** where 4+ phase methods share many computed variables (e.g., stack-allocated `LegacyDecideRed`/`LegacyDecideBlack` holding `m_*` state to avoid 10-parameter helper chains).
+  3. **RAII ownership / lifecycle management** (constructor acquires/initializes, destructor cleans up).
+  4. **Polymorphism / inheritance** (`virtual` interface or base/derived hierarchy).
+- **Minimal Legacy Hooks (Tiers 3 & 4):** Modify existing legacy `.cpp`/`.h` files only to inject clean hook calls into the new namespace or class. Never embed complex new feature logic directly inside large legacy procedural functions.
+
+### File Sprawl & Global Symbol Discipline
+- **Avoid Micro-File Sprawl:** Start a new feature folder (e.g., `Feature/Foo/`) with **one** `Foo.h` + `Foo.cpp` (or two if separating a substantial XML/Lua parser from runtime logic). Only split into additional `.cpp` files when a file grows past ~600–800 lines or separates genuinely independent responsibilities.
+- **No New Global-Scope Symbols:** Do **not** introduce new global variables or externally visible free functions in the global namespace. Place new cross-file functions inside a named `namespace` or `class`, private module helpers/state inside an anonymous `namespace` in a new `.cpp`, or `static` (internal linkage) within a single legacy `.cpp` file.
 
 ---
 
@@ -61,9 +74,9 @@ This codebase relies heavily on preprocessor macros, shared global arrays, and s
 
 ---
 
-## 4. Mandatory Documentation of Legacy Edits
+## 4. Documentation of Legacy Edits & AI Commits
 
-Every single modification made to an existing legacy file **must** be documented inline with a comment identifying the author/feature and purpose:
+Behavioral/logic changes, bugfixes, and feature hooks made inside existing legacy files **must** be documented inline with a comment identifying the author/feature and purpose:
 
 ```cpp
 // author: description of change
@@ -79,7 +92,14 @@ if ( CNewFeature::Evaluate( pEntity ) )
 // author: end
 ```
 
-*(Replace `author` with your contributor handle or feature tag so all legacy edits can be located via a single text search.)*
+*(Replace `author` with your contributor handle or feature tag so behavioral legacy edits can be located via a single text search.)*
+
+**Do NOT add inline comments for purely mechanical edits:**
+- Pure deletions or dead-code removal (`#if 0`, unused `extern`s, dead helpers) — never leave tombstone comments explaining what was removed; git history tracks deletions.
+- Mechanical `#include` additions/removals or moving existing `extern`/function declarations into their owning headers.
+
+**AI-Authored & AI-Assisted Commits:**
+- Whenever an AI agent creates a git commit automatically (or a commit is significantly AI-authored), append a clear AI attribution tag to the **first line (subject)** of the commit message—for example `(by AI)`, `(by Gemini)`, `(by Claude)`, `(by Codex)`, or `(co-authored with AI)` / `(co-authored with Claude)`—so AI-authored work from any tool or contributor is immediately identifiable in `git log`.
 
 ---
 

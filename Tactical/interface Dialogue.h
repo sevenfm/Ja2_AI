@@ -416,4 +416,7 @@ BOOLEAN IsMineEntranceInSectorI13AtThisGridNo( UINT32 sGridNo );
 
 void ReplaceMineEntranceGraphicWithCollapsedEntrance();
 #endif
+
+extern BOOLEAN gfWaitingForTriggerTimer;
+
 #endif

@@ -49,6 +49,21 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
   - `GAME_OPTIONS` (`gGameOptions`) and `GAME_SETTINGS` (`gGameSettings`) are `memset`'d and serialized directly into savegames (`GENERAL_SAVE_INFO`). **Never** change their layout without savegame version migration.
   - `GAME_EXTERNAL_OPTIONS` (`gGameExternalOptions`) is INI-only (never serialized via `sizeof`/`FileWrite` or `memset`'d) — safe to extend.
 
+### `InitAI()` Inside `LoadSavedGame()` Deletes `Logs\aidebug.txt`
+- **Where:** `SaveLoadGame.cpp:5099, 5847`, `TacticalAI/AIMain.cpp:207`
+- **Trap:** `LoadSavedGame()` invokes `InitAI()` at line 5847 — *after* loading tactical status, soldiers, and team turns (`LoadTeamTurnsFromTheSavedGameFile` at line 5099). `InitAI()` calls `remove("Logs\\aidebug.txt")` (and other `Logs\AI_*.txt` files), silently erasing any `DebugAI()` diagnostics written by earlier `Load*FromSavedGameFile()` helpers.
+- **Check:** Any post-load validation, recovery, or `DebugAI()` logging during savegame load must execute *after* `InitAI()` (near the end of `LoadSavedGame()`).
+
+### `FileSeek()` Under `USE_VFS` Casts `UINT32` to Signed `INT32` and Rethrows Exceptions
+- **Where:** `Standard Gaming Platform/FileMan.cpp:1056-1105`, `ext/VFS/src/Core/File/vfs_file.cpp:311-328`
+- **Trap:** `FileSeek(HWFILE, UINT32 uiDistance, UINT8 uiHow)` casts `uiDistance` to signed `INT32 iDistance`. For `FILE_SEEK_FROM_CURRENT`, any untrusted/corrupted size `>= 0x80000000` seeks **backwards** (potentially causing an infinite read loop, or failing `SetFilePointerEx` with `ERROR_NEGATIVE_SEEK`, which `VFS_THROW` + `SGP_TRYCATCH_RETHROW` propagates as an uncaught C++ exception instead of returning `FALSE`). Meanwhile, seeking past EOF succeeds on Win32 without error.
+- **Check:** Always validate untrusted skip/chunk sizes against `FileGetSize(hFile) - FileGetPos(hFile)` (and a sane upper cap `< 0x80000000`) *before* calling `FileSeek(..., FILE_SEEK_FROM_CURRENT)`.
+
+### `OBJECTTYPE::Load()` Pushes into Global `LBEArray` While `~OBJECTTYPE()` Does Not Clean It Up
+- **Where:** `SaveLoadGame.cpp:2799-2805`, `Tactical/Item Types.cpp:23, 186-216, 1838-1841`
+- **Trap:** `OBJECTTYPE::Load(HWFILE)` calls `LBEArray.push_back(LBENODE())` for every active LBE item (vests/backpacks), whereas `OBJECTTYPE::~OBJECTTYPE()` only clears `objectStack` and never removes entries from global `LBEArray`. Loading a temporary local `OBJECTTYPE` to parse/skip stream data leaks orphaned `LBENODE`s into `LBEArray` for the remainder of the session (and runs `RemoveProhibitedAttachments()` on half-loaded state).
+- **Check:** Never discard a loaded `OBJECTTYPE` by scope exit without calling `DestroyLBE(&obj, x)` for every active LBE stack element (or avoiding `OBJECTTYPE::Load()` when skipping).
+
 ---
 
 ## 3. Lifecycle & Startup Ordering
@@ -61,6 +76,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Where:** `Tactical/Soldier Control.cpp:465-468`, `Tactical/Vehicles.cpp:278`, `Strategic/strategicmap.cpp:2121, 2229`
 - **Trap:** `SOLDIERTYPE::initialize()` zeroes the struct (`bVehicleID = 0`) and only sets `iVehicleId = -1` (the passenger's vehicle ID). Meanwhile, `AddVehicleToList()` assigns ID `0` to the first acquired vehicle—normally Skyrider's helicopter (`iHelicopterVehicleId == 0`). Checking `pSoldier->bVehicleID == iHelicopterVehicleId` without guarding `(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE)` and `iHelicopterVehicleId != -1` evaluates to `TRUE` for **every on-foot soldier** in the game.
 - **Check:** For passengers, check `pSoldier->bAssignment == VEHICLE` (and `iHelicopterVehicleId != -1 && pSoldier->iVehicleId == iHelicopterVehicleId`); for the vehicle entity itself, always guard `bVehicleID` with `(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && iHelicopterVehicleId != -1`.
+
+### `EndTurnEvents()` Runs After `ubCurrentTeam = OUR_TEAM` — Mid-Transition Interrupts Strand `gfHiddenInterrupt`
+- **Where:** `Tactical/TeamTurns.cpp:517-695` (`EndTurnEvents`, `BeginTeamTurn`, `StartPlayerTeamTurn`), `TileEngine/SmokeEffects.cpp:678`, `Tactical/Rotting Corpses.cpp:3393`, `Tactical/Soldier Ani.cpp:2716`
+- **Trap:** When `BeginTeamTurn()` wraps past `LAST_TEAM`, it sets `ubTeam = OUR_TEAM` and `gTacticalStatus.ubCurrentTeam = OUR_TEAM` *before* calling `EndTurnEvents()`, and afterward unconditionally runs `EVENT_BeginMercTurn()` + `StartPlayerTeamTurn()` using the local `ubTeam`. If anything inside `EndTurnEvents()` calls `AllTeamsLookForAll(TRUE)` or triggers a turn-based interrupt (e.g., `DecaySmokeEffects()` or `RaiseZombies()`), `StartInterrupt()` starts an AI hidden interrupt (`gfHiddenInterrupt = TRUE`, `gubOutOfTurnPersons = 1`, `ubCurrentTeam = ENEMY_TEAM`, enemy `SOLDIER_UNDERAICONTROL = 1`), and `StartPlayerTeamTurn()` immediately overwrites `ubCurrentTeam` back to `OUR_TEAM` and unlocks the UI without ending the interrupt. The orphaned `gfHiddenInterrupt = TRUE` then causes every subsequent stance change in `Soldier Ani.cpp:2716` (`if (gfHiddenInterrupt)`) to lock the UI with a 25-second clock.
+- **Check:** Any sighting/visibility update triggered during between-turns maintenance (`EndTurnEvents`) must pass `FALSE`/`NO_INTERRUPTS` to `AllTeamsLookForAll()` when `INCOMBAT`, and `EndTurnEvents()` must keep `InterruptsAllowed = FALSE`. Never check `gfHiddenInterrupt` to lock player UI without also checking `gTacticalStatus.ubCurrentTeam != OUR_TEAM`.
 
 ---
 
@@ -105,6 +125,44 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Where:** `TileEngine/worlddef.cpp:1186-1359`, `Tactical/Overhead.cpp:6022-6045` (`FindAdjacentGridEx`)
 - **Trap:** `gubWorldMovementCosts[sSpot][ubDir][bLevel]` stores the cost of **stepping in direction `ubDir` to arrive AT `sSpot`** (coming from `sSpot - DirectionInc(ubDir)`), NOT the cost of leaving `sSpot` in direction `ubDir`. When testing whether a wall/fence blocks movement between `gridNo` and `neighbour = gridNo + DirectionInc(dir)`, checking `gubWorldMovementCosts[neighbour][gOppositeDirection[dir]][0]` inspects the **far edge of `neighbour`** (between `neighbour` and `neighbour + dir`) instead of the edge between `gridNo` and `neighbour`—both letting neighbours across a wall pass and rejecting reachable tiles in narrow 1-tile corridors.
 - **Check:** Always index `gubWorldMovementCosts[neighbour][dir][level]` using the travel direction `dir` *from* `gridNo` *to* `neighbour`, matching `FindAdjacentGridEx` (`Overhead.cpp:6032, 6041`).
+
+---
+
+## 6. Strategic Movement, Enemy Groups & Event Queue
+
+### `HandleNonCombatGroupArrival()` Skips `pGroup->uiFlags = 0` on Reassigned Enemy Groups
+- **Where:** `Strategic/Strategic Movement.cpp:2163-2166, 2224`, `Strategic/Strategic AI.cpp:2310-2316, 2368-2370, 6179-6315`
+- **Trap:** `HandleNonCombatGroupArrival()` returns immediately when `StrategicAILookForAdjacentGroups()` returns `TRUE` (assuming the enemy group was deleted), skipping `pGroup->uiFlags = 0;` at line 2224. However, for a `ONE_WAY` enemy group arriving at an empty destination, `EvaluateGroupSituation()` calls `ReassignAIGroup()` and returns `TRUE` even when the group survives and is routed elsewhere—and neither `ReassignAIGroup()` nor `MoveSAIGroupToSector()` clears `pGroup->uiFlags`. Temporary flags such as `GROUPFLAG_RAID_GROUP` or `GROUPFLAG_HIGH_POTENTIAL_FOR_AMBUSH` therefore leak onto the group's next hop.
+- **Check:** Any code relying on one-shot `GROUPFLAG_*` flags on `ONE_WAY` enemy groups must clear them on reassignment (`ReassignAIGroup` / `EvaluateGroupSituation`) or before returning from `HandleNonCombatGroupArrival()`.
+
+### `CreateNewEnemyGroupDepartingFromSector()` Defaults & `AddWaypointToGroup()` Auto-Initiation
+- **Where:** `Strategic/Strategic Movement.cpp:633-641, 731, 2678`, `Strategic/Game Events.cpp:614-648`, `Strategic/AI Viewer.cpp:1570-1580`
+- **Trap:** `CreateNewEnemyGroupDepartingFromSector()` defaults `ubMoveType = CIRCULAR` and `ubIntention = NO_INTENTIONS` (0). Adding the first waypoint via `AddWaypointToGroup()` immediately calls `InitiateGroupMovementToNextSector()` and posts `EVENT_GROUP_ARRIVAL`; calling `InitiateGroupMovementToNextSector()` again (or calling `AddWaypointToGroup()` on a group with `fBetweenSectors == TRUE` without resetting movement first) posts duplicate `EVENT_GROUP_ARRIVAL` nodes that a single `DeleteStrategicEvent()` will not fully remove. Leaving `ubMoveType == CIRCULAR` on a 1-waypoint group asserts in `InitiateGroupMovementToNextSector:2548` on non-combat arrival; leaving `ubIntention == NO_INTENTIONS` asserts in `AI Viewer.cpp:1579`.
+- **Check:** Always set `ubMoveType = ONE_WAY` and a valid `ubIntention` (e.g. `ASSAULT` / `PURSUIT`), reset active movement (`SetEnemyGroupSector`) before replacing waypoints on moving groups, check `AddWaypointToGroup()`'s boolean return value, and never call `InitiateGroupMovementToNextSector()` after `AddWaypointToGroup()`.
+
+### `DeployGroupToSector()` Is an Empty Stub — `ONE_WAY` Enemy Groups Arriving While `!gfQueenAIAwake` Become Floating Groups
+- **Where:** `Strategic/Strategic Movement.cpp:1273-1282, 1330-1335`, `Strategic/Strategic AI.cpp:804-818, 2331-2360`
+- **Trap:** When a `ONE_WAY` enemy group reaches an empty final destination while `gfQueenAIAwake == FALSE` (or under `#ifdef JA2UB`), if `StrategicAILookForAdjacentGroups()` returns `FALSE` without removing or reassigning it, `CalculateNextMoveIntention()` calls `DeployGroupToSector()`—which is a no-op stub for enemy groups. The group remains in `gpGroupList` indefinitely with `ubNextX = 0, ubNextY = 0`, `fBetweenSectors = FALSE`, and non-null `pWaypoints`, triggering `"Strategic AI: Internal error (floating group)"` in `ValidateGroup()` on save/load.
+- **Check:** Any `ONE_WAY` enemy group allowed to spawn while `!gfQueenAIAwake` must be explicitly removed or redirected on non-combat arrival (e.g. `RemovePGroup(pGroup); return TRUE;` for `GROUPFLAG_RAID_GROUP`) rather than falling through to `DeployGroupToSector()`.
+
+---
+
+## 7. Profiles, XML Loaders & Speech / Localization
+
+### `LoadMercProfiles()` Checks `DialogueDataFileExistsForProfile()` Before `OverwriteMercProfileWithXMLData()`
+- **Where:** `Tactical/Soldier Profile.cpp:886, 948, 2606`
+- **Trap:** In `LoadMercProfiles()`, `DialogueDataFileExistsForProfile()` (which decides `bMercStatus = 0` vs `MERC_HAS_NO_TEXT_FILE`) executes at line 886—62 lines **before** `OverwriteMercProfileWithXMLData(uiLoop)` at line 948. Any XML-driven profile property that affects dialogue/voice lookup (such as a custom voice index) is still uninitialized (`0`) at line 886, causing profiles that depend on XML voice remapping to be marked unhireable. Furthermore, `DialogueDataFileExistsForProfile(ubCharacterNum, ...)` already routes through `GetDialogueDataFilename(ubCharacterNum, ...)`, so passing a voice index instead of `uiLoop` causes double-indirection and `UINT8` truncation.
+- **Check:** Always pass `(UINT8)uiLoop` to `DialogueDataFileExistsForProfile()`, and move or re-run the dialogue-existence check **after** `OverwriteMercProfileWithXMLData(uiLoop)` whenever XML profile fields affect dialogue filenames.
+
+### `LoadExternalGameplayData()` Runs Multiple Times (`std::vector` XML Loaders Duplicate Entries)
+- **Where:** `Init.cpp:1518`, `MPConnectScreen.cpp:441`, `MPHostScreen.cpp:2793`
+- **Trap:** `LoadExternalGameplayData()` is called at game startup and again when hosting or joining a multiplayer session. Any XML loader that stores entries in a `std::vector` using `push_back()` without calling `.clear()` at the start of `ReadIn*()` silently appends duplicate entries on every reload.
+- **Check:** Every `ReadIn*()` XML loader targeting a `std::vector` (or other growing container) must call `.clear()` at the start of a non-localized (`localizedVersion == FALSE`) load, and `memset` its per-element scratch struct when entering each item tag.
+
+### `QuoteExp[ubProfile].BattleSoundSearchDone` Is Never Cleared Across Games, Saves, or IMP Replacements
+- **Where:** `Tactical/qarray.h:25`, `Tactical/QARRAY.cpp:8`, `Tactical/Soldier Control.cpp:10908-10934`
+- **Trap:** `QuoteExp[]` is a process-wide global array keyed by `ubProfile` that caches discovered `BATTLESNDS\` variant counts (`BattleSoundSearchDone[]` / `numBattleSounds[]`) and is never reset on new game, savegame load, or IMP creation/replacement. Whenever a profile slot can change its voice set (e.g., decoupled IMP voices), stale counts from the previous voiceset either skip extra variants or pick missing indices and fall back to generic `m_`/`f_` sounds.
+- **Check:** Any feature that decouples a profile's voice set from `ubProfile` must either key the battle-sound count cache by `usVoiceSet` or clear `QuoteExp[ubProfile].BattleSoundSearchDone` and `numBattleSounds` whenever a profile is loaded or its voice changes.
 
 ---
 

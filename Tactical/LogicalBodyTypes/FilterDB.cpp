@@ -70,6 +70,7 @@ namespace LogicalBodyTypes {
 		{
 			data->state = E_CRITERION;
 			data->criterionType = 0;
+			data->criterionText.clear();
 			int ord;
 			data->criterionName = name;
 			std::string enumeratorString = "Filter::REQ_";
@@ -142,6 +143,86 @@ namespace LogicalBodyTypes {
 		switch (data->state) {
 		case E_CRITERION:
 			if (strcmp(name, data->criterionName.c_str()) == 0) {
+				std::string trimmed = data->criterionText;
+				data->criterionText.clear();
+				const char* ws = " \t\r\n";
+				std::string::size_type first = trimmed.find_first_not_of(ws);
+				if (first != std::string::npos) {
+					std::string::size_type last = trimmed.find_last_not_of(ws);
+					trimmed = trimmed.substr(first, last - first + 1);
+
+					if (data->criterionType & Filter::_TYPE_STRING) {
+						STR16 wStr = NULL;
+						int wlen = MultiByteToWideChar(CP_UTF8, 0, trimmed.c_str(), -1, wStr, 0);
+						wStr = (STR16)MemAlloc(wlen * sizeof(CHAR16));
+						MultiByteToWideChar(CP_UTF8, 0, trimmed.c_str(), -1, wStr, wlen);
+						if (data->criterionType & Filter::_TYPE_LIST) {
+							Filter::StringList list;
+							wchar_t* token = wcstok(wStr, L", \t\r\n");
+							while (token != NULL) {
+								list.push_back(token);
+								token = wcstok(NULL, L", \t\r\n");
+							}
+							data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, list);
+						}
+						else {
+							data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, wStr);
+						}
+						MemFree(wStr);
+					}
+					else if (data->criterionType & Filter::_TYPE_INTEGER) {
+						if ((data->criterionType & Filter::_TYPE_LIST) || (data->criterionType & Filter::_TYPE_PAIR)) {
+							std::vector<char> buf(trimmed.begin(), trimmed.end());
+							buf.push_back('\0');
+							Filter::NumberList list;
+							char* token = strtok(&buf[0], ", \t\r\n");
+							while (token != NULL) {
+								INT32 val;
+								if (!ConvertStringToINT32(token, &val)) {
+									throw XMLParseException("Invalid value!", data->criterionName.c_str(), data->pParser);
+								}
+								list.push_back(val);
+								token = strtok(NULL, ", \t\r\n");
+							}
+							if (data->criterionType & Filter::_TYPE_PAIR) {
+								if (list.size() != 2) {
+									throw XMLParseException("Exactly 2 operands must be specified for 'between' operator!", data->criterionName.c_str(), data->pParser);
+								}
+								data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, list.front(), list.back());
+							}
+							else if (data->criterionType & Filter::_TYPE_LIST) {
+								data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, list);
+							}
+						}
+						else {
+							INT32 val;
+							if (!ConvertStringToINT32(trimmed.c_str(), &val)) {
+								throw XMLParseException("Invalid value!", data->criterionName.c_str(), data->pParser);
+							}
+							data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, val);
+						}
+					}
+					else if (data->criterionType & Filter::_TYPE_ENUM) {
+						INT32 ord;
+						if (EnumeratorDB::Instance().GetEnumeratorByStr(data->criterionName.c_str(), trimmed.c_str(), ord)) {
+							// For the filter no enum type exists.
+							// Since we now know the integer value of the enumerator we treat it like any other integer criterion
+							data->criterionType &= ~Filter::_TYPE_ENUM;
+							data->criterionType |= Filter::_TYPE_INTEGER;
+							data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, ord);
+						}
+						else {
+							throw XMLParseException("Can't find specified enumerator!", data->criterionName.c_str(), data->pParser);
+						}
+					}
+					else if (data->criterionType & Filter::_TYPE_FILTER) {
+						Filter* f = Instance().FindFilter(trimmed);
+						if (f == NULL) {
+							throw XMLParseException("Can't find specified filter. Make sure it is defined before the filter that references it!", data->criterionName.c_str(), data->pParser);
+						}
+						data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, f);
+					}
+				}
 				data->state = E_OPERATION;
 				break;
 			}
@@ -174,84 +255,9 @@ namespace LogicalBodyTypes {
 		ParseData* data = (ParseData*)userData;
 		switch (data->state) {
 		case E_CRITERION:
-			// TODO: trim character data!
-			char* text = new char[len + 1];
-			strncpy(text, str, len);
-			text[len] = '\0';
-			if (data->criterionType & Filter::_TYPE_STRING) {
-				STR16 wStr = NULL;
-				int len = MultiByteToWideChar(CP_UTF8, 0, text, -1, wStr, 0);
-				wStr = (STR16)MemAlloc(len * sizeof(CHAR16));
-				MultiByteToWideChar(CP_UTF8, 0, text, -1, wStr, len);
-				if (data->criterionType & Filter::_TYPE_LIST) {
-					Filter::StringList list;
-					wchar_t* token = wcstok(wStr, L", ");
-					while (token != NULL) {
-						list.push_back(token);
-						token = wcstok(NULL, L", ");
-					}
-					data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, list);
-				}
-				else {
-					data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, wStr);
-				}
-				MemFree(wStr);
+			if (len > 0) {
+				data->criterionText.append(str, len);
 			}
-			else if (data->criterionType & Filter::_TYPE_INTEGER) {
-				if ((data->criterionType & Filter::_TYPE_LIST) || (data->criterionType & Filter::_TYPE_PAIR)) {
-					Filter::NumberList list;
-					char* token = strtok(text, ", ");
-					while (token != NULL) {
-						INT32 val;
-						if (!ConvertStringToINT32(token, &val)) {
-							delete text;
-							throw XMLParseException("Invalid value!", data->criterionName.c_str(), data->pParser);
-						}
-						list.push_back(val);
-						token = strtok(NULL, ", ");
-					}
-					if (data->criterionType & Filter::_TYPE_PAIR) {
-						if (list.size() != 2) {
-							delete text;
-							throw XMLParseException("Exactly 2 operands must be specified for 'between' operator!", data->criterionName.c_str(), data->pParser);
-						}
-						data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, list.front(), list.back());
-					}
-					else if (data->criterionType & Filter::_TYPE_LIST) {
-						data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, list);
-					}
-				}
-				else {
-					INT32 val;
-					if (!ConvertStringToINT32(text, &val)) {
-						delete text;
-						throw XMLParseException("Invalid value!", data->criterionName.c_str(), data->pParser);
-					}
-					data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, val);
-				}
-			}
-			else if (data->criterionType & Filter::_TYPE_ENUM) {
-				INT32 ord;
-				if (EnumeratorDB::Instance().GetEnumeratorByStr(data->criterionName.c_str(), text, ord)) {
-					// For the filter no enum type exists.
-					// Since we now know the integer value of the enumerator we treat it like any other integer criterion
-					data->criterionType &= ~Filter::_TYPE_ENUM;
-					data->criterionType |= Filter::_TYPE_INTEGER;
-					data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, ord);
-				}
-				else {
-					delete text;
-					throw XMLParseException("Can't find specified enumerator!", data->criterionName.c_str(), data->pParser);
-				}
-			}
-			else if (data->criterionType & Filter::_TYPE_FILTER) {
-				Filter* f = Instance().FindFilter(text);
-				if (f == NULL) {
-					throw XMLParseException("Can't find specified filter. Make sure it is defined before the filter that references it!", data->criterionName.c_str(), data->pParser);
-				}
-				data->currentFilter->AddCriterion(data->operationFlags | data->criterionType, f);
-			}
-			delete text;
 			break;
 		}
 	}

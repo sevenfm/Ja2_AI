@@ -16,8 +16,6 @@
 #include "BobbyRMailOrder.h"
 #include "message.h"	// sevenfm
 
-// WANNE - MP: Used for multiplayer
-#include "connect.h"
 #include "Strategic Event Handler.h"
 
 #ifdef JA2UB
@@ -233,25 +231,15 @@ BOOLEAN CPostalService::SendShipment(UINT16 usShipmentID)
 
 	SHIPMENT(sli).ShipmentStatus = SHIPMENT_INTRANSIT;
 
-	if (is_networked)
+	//JMich
+	//Jenilee: now faster shipments
+	if (!BR_FAST_SHIP)
 	{
-		if (is_client)
-		{
-			this->DeliverShipmentForMultiplayer(usShipmentID);
-		}
+		AddFutureDayStrategicEvent( EVENT_POSTAL_SERVICE_SHIPMENT, (8 + Random(4) ) * 60, usShipmentID, SHIPMENT(sli).pDestinationDeliveryInfo->bDaysAhead);
 	}
 	else
-	{	
-		//JMich
-		//Jenilee: now faster shipments
-		if (!BR_FAST_SHIP)
-		{
-			AddFutureDayStrategicEvent( EVENT_POSTAL_SERVICE_SHIPMENT, (8 + Random(4) ) * 60, usShipmentID, SHIPMENT(sli).pDestinationDeliveryInfo->bDaysAhead);
-		}
-		else
-		{
-			AddStrategicEvent(EVENT_POSTAL_SERVICE_SHIPMENT, GetWorldTotalMin() + ((SHIPMENT(sli).pDestinationDeliveryInfo->bDaysAhead * (5 + Random(3))) * 60), usShipmentID);
-		}
+	{
+		AddStrategicEvent(EVENT_POSTAL_SERVICE_SHIPMENT, GetWorldTotalMin() + ((SHIPMENT(sli).pDestinationDeliveryInfo->bDaysAhead * (5 + Random(3))) * 60), usShipmentID);
 	}
 
 	return TRUE;
@@ -453,14 +441,7 @@ BOOLEAN CPostalService::DeliverShipment(UINT16 usShipmentID)
 				cnt++;
 
 				// Check how many items we can group together on one stack
-				if (UsingNewInventorySystem() == false)
-				{
-					ubTempNumItems = __min( ubItemsDelivered, ItemSlotLimit(&tempObject, BIGPOCK1POS) );
-				}
-				else
-				{
-					ubTempNumItems = __min( ubItemsDelivered, ItemSlotLimit(&tempObject, STACK_SIZE_LIMIT) );
-				}
+				ubTempNumItems = __min( ubItemsDelivered, ItemSlotLimit(&tempObject, STACK_SIZE_LIMIT) );
 				
 				// Create all the items that are grouped together
 				CreateItems( usItem, shs.ShipmentPackages[i].bItemQuality, ubTempNumItems, &tempObject );
@@ -570,10 +551,6 @@ BOOLEAN CPostalService::DeliverShipment(UINT16 usShipmentID)
 		SetFactFalse( FACT_PLAYER_FOUND_ITEMS_MISSING );
 		SetFactFalse( FACT_LARGE_SIZED_OLD_SHIPMENT_WAITING );
 
-		// WANNE - MP: Do not send email notification from Bobby Ray in a multiplayer game
-		if (!is_networked)
-		{
-		
 		StopTimeCompression();
 #ifdef JA2UB
 
@@ -596,163 +573,6 @@ BOOLEAN CPostalService::DeliverShipment(UINT16 usShipmentID)
 			else
 				AddEmail( JOHN_KULBA_GIFT_IN_DRASSEN, JOHN_KULBA_GIFT_IN_DRASSEN_LENGTH, JOHN_KULBA, GetWorldTotalMin(), -1, gusCurShipmentDestinationID, TYPE_EMAIL_EMAIL_EDT);
 #endif
-		}
-
-		shs.ShipmentPackages.clear();
-		shs.pDestination = NULL;
-		shs.pDestinationDeliveryInfo = NULL;
-		shs.ShipmentStatus = SHIPMENT_STATIONARY;
-		_UsedShipmentIDList[usShipmentID] = FALSE;
-
-		_Shipments.erase(sli);
-
-		return TRUE;
-	}
-	else
-		Assert(0);
-
-	return FALSE;
-}
-
-BOOLEAN CPostalService::DeliverShipmentForMultiplayer(UINT16 usShipmentID)
-{
-	if(	usShipmentID > _UsedShipmentIDList.size() ||
-		!_UsedShipmentIDList[usShipmentID])
-	{
-		Assert(0);
-		return FALSE;
-	}
-
-	RefToShipmentListIterator sli = _Shipments.begin();
-
-	while(SHIPMENT(sli).usID != usShipmentID)
-	{
-		if(sli == _Shipments.end())
-		{
-			Assert(0);
-			return FALSE;
-		}
-		sli++;
-	}
-
-	if(SHIPMENT(sli).ShipmentStatus == SHIPMENT_STATIONARY)
-	{
-		return FALSE;
-	}
-	
-	PCShipmentManipulator ShipmentManipulator = new CShipmentManipulator(this, &SHIPMENT(sli));
-
-	// Delivery callback code goes here
-	if(_DeliveryCallbacks[0].DeliveryCallbackFunc)
-	{
-		_DeliveryCallbacks[0].DeliveryCallbackFunc(*ShipmentManipulator);
-	}
-
-	if(ShipmentManipulator->_fContinueCallbackChain)
-	{
-		if( SHIPMENT(sli).sSenderID + 2 <= (INT16)_DeliveryCallbacks.size() &&
-			_DeliveryCallbacks[SHIPMENT(sli).sSenderID + 1].DeliveryCallbackFunc)
-		{
-			_DeliveryCallbacks[SHIPMENT(sli).sSenderID + 1].DeliveryCallbackFunc(*ShipmentManipulator);
-		}
-	}
-	
-
-	if(SHIPMENT(sli).ShipmentStatus == SHIPMENT_CANCEL_DELIVERY)
-	{
-		SHIPMENT(sli).ShipmentStatus = SHIPMENT_STATIONARY;
-		return FALSE;
-	}
-
-
-	RefToShipmentStruct shs = SHIPMENT(sli);
-
-	if( (shs.pDestination->ubMapX > 0) && 
-		(shs.pDestination->ubMapX < MAP_WORLD_X - 1) &&
-		(shs.pDestination->ubMapY > 0) && 
-		(shs.pDestination->ubMapY < MAP_WORLD_Y - 1) && 
-		GridNoOnVisibleWorldTile(shs.pDestination->sGridNo) )
-	{
-		BOOLEAN fSectorLoaded = ( gWorldSectorX == shs.pDestination->ubMapX ) && 
-								( gWorldSectorY == shs.pDestination->ubMapY ) && 
-								( gbWorldSectorZ == shs.pDestination->ubMapZ);
-
-		if(fSectorLoaded)
-		{
-			SetOpenableStructureToClosed( shs.pDestination->sGridNo, 0 );
-		}
-		else
-		{
-			ChangeStatusOfOpenableStructInUnloadedSector(	shs.pDestination->ubMapX, shs.pDestination->ubMapY, 
-															shs.pDestination->ubMapZ, shs.pDestination->sGridNo, FALSE );
-		}
-
-		UINT16 usNumberOfItems=0;
-		for(int i = 0; i < (int)shs.ShipmentPackages.size(); i++)
-		{
-			usNumberOfItems += shs.ShipmentPackages[i].ubNumber;
-		}
-
-		OBJECTTYPE *pObject;
-		if(!fSectorLoaded)
-		{
-			pObject = new OBJECTTYPE[usNumberOfItems];
-
-			if(!pObject)
-			{
-				Assert(0);
-				return FALSE;
-			}
-		}
-
-		UINT		uiCount=0;
-		UINT8		ubItemsDelivered, ubTempNumItems;
-		UINT16		usItem;
-		
-		for(int i=0; i < (int)shs.ShipmentPackages.size(); i++)
-		{
-			ubItemsDelivered = shs.ShipmentPackages[i].ubNumber;
-			usItem = shs.ShipmentPackages[i].usItemIndex;
-
-			CreateItem(usItem, 100, &tempObject);
-
-			while ( ubItemsDelivered )
-			{
-				if (UsingNewInventorySystem() == false)
-				{
-					ubTempNumItems = __min( ubItemsDelivered, ItemSlotLimit(&tempObject, BIGPOCK1POS) );
-				}
-				else
-				{
-					ubTempNumItems = __min( ubItemsDelivered, ItemSlotLimit(&tempObject, STACK_SIZE_LIMIT) );
-				}
-				
-				CreateItems( usItem, shs.ShipmentPackages[i].bItemQuality, ubTempNumItems, &tempObject );
-
-				if( fSectorLoaded )
-				{
-					AddItemToPool( 12880, &tempObject, 1, 0, WOLRD_ITEM_FIND_SWEETSPOT_FROM_GRIDNO | WORLD_ITEM_REACHABLE, 0 );
-				}
-				else
-				{
-					pObject[ uiCount ] = tempObject;
-					uiCount++;
-				}
-
-				ubItemsDelivered -= ubTempNumItems;
-			}
-		}
-
-		if( !fSectorLoaded )
-		{
-			if( !AddItemsToUnLoadedSector(	gsMercArriveSectorX, gsMercArriveSectorY, 
-				0, 12880, uiCount, pObject, 0, WOLRD_ITEM_FIND_SWEETSPOT_FROM_GRIDNO | WORLD_ITEM_REACHABLE, 0, 1, FALSE ) )
-			{
-				Assert( 0 );
-			}
-			delete[]( pObject );
-			pObject = NULL;
-		}
 
 		shs.ShipmentPackages.clear();
 		shs.pDestination = NULL;

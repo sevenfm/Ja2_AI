@@ -177,4 +177,6 @@ BOOLEAN GetArtilleryLaunchParams( INT32 sStartingGridNo, INT32 sTargetGridNo, UI
 
 void DebugPhysics(STR szOutput);
 
+void PlaySplashSound( INT32 sGridNo );
+
 #endif

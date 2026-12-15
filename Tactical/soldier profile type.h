@@ -105,34 +105,6 @@ inline bool OKToCheckOpinion(int profileNumber) {
 	return (profileNumber != NO_PROFILE && profileNumber < NUMBER_OF_OPINIONS);
 }
 
-// SANDRO - replaced this list to represent the old traits only
-typedef enum
-{
-	NO_SKILLTRAIT_OT = 0,
-	LOCKPICKING_OT,
-	HANDTOHAND_OT,
-	ELECTRONICS_OT,
-	NIGHTOPS_OT,
-	THROWING_OT,
-	TEACHING_OT,
-	HEAVY_WEAPS_OT,
-	AUTO_WEAPS_OT,
-	STEALTHY_OT,
-	AMBIDEXT_OT,
-	THIEF_OT,
-	MARTIALARTS_OT,
-	KNIFING_OT,
-	PROF_SNIPER_OT,
-	CAMOUFLAGED_OT,
-	// SANDRO - I dared to remove these for it is really useless,
-	//   with the camo removing/repainting feature you only need the basic camouflage trait anyway
-	//CAMOUFLAGED_URBAN,
-	//CAMOUFLAGED_DESERT,
-	//CAMOUFLAGED_SNOW,
-	EXPERT,
-	NUM_SKILLTRAITS_OT
-} SkillTrait;
-
 //////////////////////////////////////////////////////////////////////
 // SANDRO - the list for new traits
 typedef enum

@@ -446,4 +446,6 @@ void SetExternMapscreenSpeechPanelXY( INT16 sXPos, INT16 sYPos );
 void RemoveJerryMiloBrokenLaptopOverlay();
 #endif
 
+extern FACETYPE *gpCurrentTalkingFace;
+
 #endif

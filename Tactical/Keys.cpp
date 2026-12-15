@@ -833,9 +833,7 @@ BOOLEAN AttemptToBlowUpLock( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 		// possibly damage lock
 		UINT16 usExplosiveDamage;
 
-		if (!gGameOptions.fNewTraitSystem)
-			usExplosiveDamage = usDamage * 2;
-		else if (HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT))
+		if (HAS_SKILL_TRAIT(pSoldier, DEMOLITIONS_NT))
 			usExplosiveDamage = usDamage * gSkillTraitValues.ubDEShapedChargeDamageMultiplier;
 		else
 			usExplosiveDamage = usDamage;
@@ -1278,9 +1276,6 @@ BOOLEAN ModifyDoorStatus( INT32 sGridNo, BOOLEAN fOpen, BOOLEAN fPerceivedOpen )
 
 	if ( pBaseStructure == NULL )
 	{
-#if 0
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_BETAVERSION, L"Door structure data at %d was not found", sGridNo );
-#endif
 		return( FALSE );
 	}
 
@@ -1403,9 +1398,6 @@ BOOLEAN	IsDoorOpen( INT32 sGridNo )
 
 	if ( pBaseStructure == NULL )
 	{
-#if 0
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_BETAVERSION, L"Door structure data at %d was not found", sGridNo );
-#endif
 		return( FALSE );
 	}
 
@@ -1491,10 +1483,10 @@ BOOLEAN AllMercsLookForDoor( INT32 sGridNo, BOOLEAN fUpdateValue )
 	}
 
 	// IF IT'S THE SELECTED GUY, MAKE ANOTHER SELECTED!
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// look for all mercs on the same team,
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++ )
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++ )
 	{
 		// ATE: Ok, lets check for some basic things here!		
 		if ( pSoldier->stats.bLife >= OKLIFE && !TileIsOutOfBounds(pSoldier->sGridNo) && pSoldier->bActive && pSoldier->bInSector )
@@ -1616,9 +1608,6 @@ void SyncronizeDoorStatusToStructureData( DOOR_STATUS *pDoorStatus )
 
 	if ( pBaseStructure == NULL )
 	{
-#if 0
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_BETAVERSION, L"Door structure data at %d was not found", pDoorStatus->sGridNo );
-#endif
 		return;
 	}
 
@@ -1700,9 +1689,6 @@ void InternalUpdateDoorGraphicFromStatus( DOOR_STATUS *pDoorStatus, BOOLEAN fUse
 
 	if ( pBaseStructure == NULL )
 	{
-#if 0
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_BETAVERSION, L"Door structure data at %d was not found", pDoorStatus->sGridNo );
-#endif
 		return;
 	}
 
@@ -2283,8 +2269,8 @@ void HandleDoorsChangeWhenEnteringSectorCurrentlyLoaded( )
 	}
 
 	// Loop through our team now....
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++ ,pSoldier++ )
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++ ,pSoldier++ )
 	{
 		if ( pSoldier->bActive && pSoldier->bInSector && gbMercIsNewInThisSector[ cnt ] )
 		{

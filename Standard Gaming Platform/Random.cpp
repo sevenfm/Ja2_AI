@@ -1,37 +1,6 @@
 #include "Random.h"
 #include "debug control.h"
 
-extern bool is_client;
-extern bool is_server;
-extern bool is_networked;
-
-bool gfMPDebugOutputRandoms = false;
-
-// OJW - 091024 - MP random syncing
-// need to syncronise the randomness of events in a multiplayer game on all clients
-UINT32 MPPreRandom( UINT32 uiRange )
-{
-	UINT32 uiNum;
-	if( uiRange == 0 )
-		return 0;
-	//Extract the current pregenerated number
-	uiNum = guiPreRandomNums[ guiPreRandomIndex ] * uiRange / RAND_MAX % uiRange;
-
-	if (gfMPDebugOutputRandoms)
-	{
-		char tmpMPDbgString[512];
-		sprintf(tmpMPDbgString,"MPPreRandom ( uiRange : %i , uiPreRandomIndex : %i , uiResult : %i  )\n",uiRange, guiPreRandomIndex , uiNum );
-		MPDebugMsg(tmpMPDbgString);
-	}
-
-	//Go to the next index.
-	guiPreRandomIndex++;
-
-	if (guiPreRandomIndex >= MAX_PREGENERATED_NUMS)
-		guiPreRandomIndex = 0;
-
-	return uiNum;
-}
 
 #ifdef BMP_RANDOM//dnl ch55 111009
 
@@ -47,9 +16,6 @@ std::mt19937 gRandomNumberGenerator(gRandomDevice());    // random-number engine
 
 UINT32 NewRandom(UINT32 max)
 {
-	if (is_networked && is_client)
-		return MPPreRandom(max);
-
 	if (max <= 1)
 		return 0;
 
@@ -63,9 +29,6 @@ UINT32 NewRandom(UINT32 max)
 
 UINT32 GetRndNum(UINT32 maxnum)
 {
-	if (is_networked && is_client)
-		return MPPreRandom(maxnum);
-
 	static UINT32 rnd=0, cnt=0;
 	POINT pt;
 

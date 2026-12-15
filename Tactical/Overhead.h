@@ -171,7 +171,6 @@ struct TacticalStatusType
 #define TACTICAL_STATUS_BACKPACK_WARNING 2
 #define TACTICAL_STATUS_DEADLOCK_WARNING 4
 
-extern UINT8    gbPlayerNum;
 extern INT8     gbShowEnemies;
 
 extern UINT16   gusSelectedSoldier;
@@ -401,5 +400,8 @@ BOOLEAN InCombat(void);
 void CalculateSurrenderStrength(SOLDIERTYPE *pAskingSoldier, UINT32 &playersidestrength, UINT32 &enemysidestrength);
 void CaptureEnemyTeam(void);
 UINT8 CountActiveSoldiers(INT8 bTeam);
+
+extern BOOLEAN gfKillingGuysForLosingBattle;
+
 #endif
 

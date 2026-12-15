@@ -15,7 +15,6 @@
 #include <vector>
 #include <iterator>
 #include <functional>
-#include "GameSettings.h"		// added by Flugente
 #include "lighting.h"			// sevenfm
 
 #define PTR_CIVILIAN	(pSoldier->bTeam == CIV_TEAM)

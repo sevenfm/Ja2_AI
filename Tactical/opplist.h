@@ -191,4 +191,8 @@ INT32 MaxDistanceVisible( void );
 
 // HEADROCK HAM 3.6: Moved here from cpp
 void MakeBloodcatsHostile( void );
+
+void IncrementWatchedLoc( UINT8 ubID, INT32 sGridNo, INT8 bLevel, BOOLEAN fCommunicate );
+extern UINT8 gubInterruptProvoker;
+
 #endif

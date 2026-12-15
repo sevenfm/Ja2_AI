@@ -15,6 +15,7 @@
 #include "Message.h"
 #include "Text.h"
 #include "Loading Screen.h"
+#include "GameSettings.h"
 
 double rStart, rEnd;
 double rActual;
@@ -289,7 +290,7 @@ void SetNewLoadScreenHint()
 				fShow = TRUE;
 			else if ( zLoadScreenHint[cnt].usFlags & LOADSCREEN_NCTH && UsingNewCTHSystem() )
 				fShow = TRUE;
-			else if ( zLoadScreenHint[cnt].usFlags & LOADSCREEN_COVERTOPS && gGameOptions.fNewTraitSystem )
+			else if ( zLoadScreenHint[cnt].usFlags & LOADSCREEN_COVERTOPS )
 				fShow = TRUE;
 						
 			if ( fShow )

@@ -44,7 +44,7 @@ namespace AI
                     get_npc()->aiData.bAction =  AI_ACTION_WAIT;
                     return;
                 }
-                if (get_npc()->bTeam == gbPlayerNum)
+                if (get_npc()->bTeam == OUR_TEAM)
                 {
                     if (environment.get_tactical_status().fAutoBandageMode)
                     {
@@ -76,6 +76,11 @@ namespace AI
             {
 				if (get_npc()->IsTank())
 					get_npc()->aiData.bAction = TankDecideActionGreen(get_npc());
+				// Gemini: route active boxers and neutral/non-combatant civilians to dedicated AI
+				else if (get_npc()->IsBoxer())
+					get_npc()->aiData.bAction = BoxerDecideActionGreen(get_npc());
+				else if (IsNeutralCivilianAI(get_npc()))
+					get_npc()->aiData.bAction = CivilianDecideActionGreen(get_npc());
 				else
 					get_npc()->aiData.bAction = DecideActionGreen(get_npc());
 
@@ -92,24 +97,41 @@ namespace AI
                     case STATUS_GREEN:
 						if (get_npc()->IsTank())
 							get_npc()->aiData.bAction = TankDecideActionGreen(get_npc());
+						// Gemini: route active boxers and neutral/non-combatant civilians to dedicated AI
+						else if (get_npc()->IsBoxer())
+							get_npc()->aiData.bAction = BoxerDecideActionGreen(get_npc());
+						else if (IsNeutralCivilianAI(get_npc()))
+							get_npc()->aiData.bAction = CivilianDecideActionGreen(get_npc());
 						else
 							get_npc()->aiData.bAction = DecideActionGreen(get_npc());
                         break;
                     case STATUS_YELLOW:
 						if (get_npc()->IsTank())
 							get_npc()->aiData.bAction = TankDecideActionYellow(get_npc());
+						else if (get_npc()->IsBoxer())
+							get_npc()->aiData.bAction = BoxerDecideActionYellow(get_npc());
+						else if (IsNeutralCivilianAI(get_npc()))
+							get_npc()->aiData.bAction = CivilianDecideActionYellow(get_npc());
 						else
 							get_npc()->aiData.bAction = DecideActionYellow(get_npc());
                         break;
                     case STATUS_RED:
 						if (get_npc()->IsTank())
 							get_npc()->aiData.bAction = TankDecideActionRed(get_npc());
+						else if (get_npc()->IsBoxer())
+							get_npc()->aiData.bAction = BoxerDecideActionRed(get_npc());
+						else if (IsNeutralCivilianAI(get_npc()))
+							get_npc()->aiData.bAction = CivilianDecideActionRed(get_npc());
 						else
 							get_npc()->aiData.bAction = DecideActionRed(get_npc());
                         break;
                     case STATUS_BLACK:
 						if (get_npc()->IsTank())
 							get_npc()->aiData.bAction = TankDecideActionBlack(get_npc());
+						else if (get_npc()->IsBoxer())
+							get_npc()->aiData.bAction = BoxerDecideActionBlack(get_npc());
+						else if (IsNeutralCivilianAI(get_npc()))
+							get_npc()->aiData.bAction = CivilianDecideActionBlack(get_npc());
 						else
 							get_npc()->aiData.bAction = DecideActionBlack(get_npc());
                         break;

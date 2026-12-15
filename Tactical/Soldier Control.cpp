@@ -103,6 +103,7 @@
 #include "Music Control.h"
 #include "Ambient Control.h"
 #endif
+#include "TacticalActionHandlers.h"
 
 #include "ub_config.h"
 #include "../ModularizedTacticalAI/include/Plan.h" // for plan destructor call
@@ -112,7 +113,6 @@
 #include "Ja25 Strategic Ai.h"
 #endif
 
-#include "fresh_header.h"
 
 #include "Dialogue Control.h"
 
@@ -126,6 +126,8 @@
 
 // travnik: artillery strike via captured SAM site
 #include "ArtillerySAM.h"
+#include "AIInternals.h"
+#include "Militia Control.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -143,11 +145,8 @@ UINT16 usForceAnimState = INVALID_ANIMATION;//dnl ch70 170913
 
 //extern BOOLEAN fAllowTacticalMilitiaCommand; //lal
 
-extern INT16 DirIncrementer[8];
-
 // sevenfm: used in auto taking concertina/sandbag items from inventory
 extern BOOLEAN gfShiftBombPlant;
-extern UINT8	gubRadioCursorMode;
 
 extern INT32 iHelicopterVehicleId;
 
@@ -157,15 +156,10 @@ extern INT32 iHelicopterVehicleId;
 
 
 #define		MIN_SUBSEQUENT_SNDS_DELAY									2000
-#include "connect.h"
 
 extern void TeleportSelectedSoldier( void );
 extern BOOLEAN AddSoldierToSectorNoCalculateDirectionUseAnimation( UINT8 ubID, UINT16 usAnimState, UINT16 usAnimCode );
-extern void PlaySplashSound(INT32 sGridNo);
 extern BOOLEAN IsShowOffNearBy(SOLDIERTYPE * pSoldier); // Added by SANDRO
-
-// Flugente: external sector data
-extern SECTOR_EXT_DATA	SectorExternalData[256][4];
 
 // Enumerate extended directions
 enum
@@ -275,148 +269,6 @@ BATTLESNDS_STRUCT	 gBattleSndsData[] =
 
 extern void ReduceAttachmentsOnGunForNonPlayerChars(SOLDIERTYPE *pSoldier, OBJECTTYPE * pObj, BOOLEAN fRemove);
 
-// CHRISL:
-MERCPROFILEGEAR::MERCPROFILEGEAR()
-{
-	clearInventory();
-	initialize();
-}
-
-// Assignment operator
-MERCPROFILEGEAR& MERCPROFILEGEAR::operator=(const MERCPROFILEGEAR& src) {
-    if (this != &src) {
-		memcpy(this, &src, SIZEOF_MERCPROFILEGEAR_POD);
-		inv = src.inv;
-		iStatus = src.iStatus;
-		iDrop = src.iDrop;
-		iNumber = src.iNumber;
-		lbe = src.lbe;
-		lStatus = src.lStatus;
-		invCnt = src.invCnt;
-		lbeCnt = src.lbeCnt;
-		PriceModifier = src.PriceModifier;
-		AbsolutePrice = src.AbsolutePrice;
-    }
-	return *this;
-}
-
-// Copy constructor
-MERCPROFILEGEAR::MERCPROFILEGEAR(const MERCPROFILEGEAR& src)
-{
-	if (this != &src) {
-		memcpy(this, &src, SIZEOF_MERCPROFILEGEAR_POD);
-		inv = src.inv;
-		iStatus = src.iStatus;
-		iDrop = src.iDrop;
-		iNumber = src.iNumber;
-		lbe = src.lbe;
-		lStatus = src.lStatus;
-		invCnt = src.invCnt;
-		lbeCnt = src.lbeCnt;
-		PriceModifier = src.PriceModifier;
-		AbsolutePrice = src.AbsolutePrice;
-	}
-}
-
-// Destructor
-MERCPROFILEGEAR::~MERCPROFILEGEAR() {
-}
-
-// Initialize the soldier.  
-//  Use this instead of the old method of calling memset!
-//  Note that the constructor does this automatically.
-void MERCPROFILEGEAR::initialize() {
-	memset( this, 0, SIZEOF_MERCPROFILEGEAR_POD);
-	clearInventory();
-}
-
-void MERCPROFILEGEAR::clearInventory() {
-	//ADB these really should be defines
-	invCnt = 55;
-	lbeCnt = 5;
-	PriceModifier = 0;
-
-	inv.clear();
-	iStatus.clear();
-	iDrop.clear();
-	iNumber.clear();
-
-	inv.resize(invCnt);
-	iStatus.resize(invCnt);
-	iDrop.resize(invCnt);
-	iNumber.resize(invCnt);
-
-	lbe.clear();
-	lStatus.clear();
-
-	lbe.resize(lbeCnt);
-	lStatus.resize(lbeCnt);
-}
-
-// ----------------------------------------
-// New inventory handling code.
-// ----------------------------------------
-
-Inventory::Inventory(int slotCount) {
-	inv.resize(slotCount);//calls the OBJECTTYPE constructor, will work with non POD data
-	bNewItemCount.resize(slotCount);
-	bNewItemCycleCount.resize(slotCount);
-};
-
-Inventory::Inventory(const Inventory& src) {
-	inv = src.inv;
-	bNewItemCount = src.bNewItemCount;
-	bNewItemCycleCount = src.bNewItemCycleCount;
-}
-
-unsigned int Inventory::size() const {
-	return inv.size();
-}
-
-auto Inventory::get() const -> const std::vector<OBJECTTYPE>& {
-	return inv;
-}
-
-// Assignment operator
-Inventory& Inventory::operator=(const Inventory& src)
-{
-	if (this != &src) {
-		inv = src.inv;
-		bNewItemCount = src.bNewItemCount;
- 		bNewItemCycleCount = src.bNewItemCycleCount;
-   }
-    return *this;
-}
-
-Inventory::~Inventory() {
-	inv.clear();
-	bNewItemCount.clear();
-	bNewItemCycleCount.clear();
-};
-
-OBJECTTYPE& Inventory::operator [] (unsigned int idx)
-{
-	if (idx >= inv.size()) {
-		inv.resize(idx+1);
-		bNewItemCount.resize(idx+1);
-		bNewItemCycleCount.resize(idx+1);
-		DebugBreakpoint();
-	}
-	return inv[idx];
-};
-
-void Inventory::clear() {
-	int size = inv.size();
-	inv.clear();
-	bNewItemCount.clear();
-	bNewItemCycleCount.clear();
-
-	inv.resize(size);
-	bNewItemCount.resize(size);
-	bNewItemCycleCount.resize(size);
-};
-
-// ----------------------------------------
 
 SOLDIERTYPE::~SOLDIERTYPE()
 {
@@ -496,408 +348,6 @@ bool SOLDIERTYPE::exists()
 	return (TRUE);
 }
 
-UINT32 MERCPROFILESTRUCT::GetChecksum( )
-{
-	UINT32	uiChecksum = 1;
-	UINT32	uiLoop;
-
-	uiChecksum += (this->bLife + 1);
-	uiChecksum *= (this->bLifeMax + 1);
-	uiChecksum += (this->bAgility + 1);
-	uiChecksum *= (this->bDexterity + 1);
-	uiChecksum += (this->bStrength + 1);
-	uiChecksum *= (this->bMarksmanship + 1);
-	uiChecksum += (this->bMedical + 1);
-	uiChecksum *= (this->bMechanical + 1);
-	uiChecksum += (this->bExplosive + 1);
-
-	// put in some multipliers too!
-	uiChecksum *= (this->bExpLevel + 1);
-
-	UINT32 invsize = this->inv.size();
-	for ( uiLoop = 0; uiLoop < invsize; ++uiLoop )
-	{
-		uiChecksum += this->inv[ uiLoop ];
-		uiChecksum += this->bInvNumber[ uiLoop ];
-	}
-
-	return( uiChecksum );
-}
-
-OLD_MERCPROFILESTRUCT_101::OLD_MERCPROFILESTRUCT_101()
-{
-	memset(this, 0, SIZEOF_OLD_MERCPROFILESTRUCT_101_POD);
-}
-
-MERCPROFILESTRUCT::MERCPROFILESTRUCT()
-{
-	initialize();
-}
-
-// Copy Constructor
-MERCPROFILESTRUCT::MERCPROFILESTRUCT(const MERCPROFILESTRUCT& src)
-{
-	memcpy(this, &src, SIZEOF_MERCPROFILESTRUCT_POD);
-	inv = src.inv;
-	bInvStatus = src.bInvStatus;
-	bInvNumber = src.bInvNumber;
-}
-
-// Conversion Constructor
-MERCPROFILESTRUCT& MERCPROFILESTRUCT::operator=(const OLD_MERCPROFILESTRUCT_101& src)
-{
-	//Why do we need this if the inv is an array of ints?  Because some data will be lost otherwise!
-    if ((void*)this != (void*)&src) {
-		CopyOldInventoryToNew(src);
-
-		//arrays
-		memcpy( &(this->zName), &(src.zName), sizeof(CHAR16) * NAME_LENGTH );
-		memcpy( &(this->zNickname), &(src.zNickname), sizeof(CHAR16) * NICKNAME_LENGTH );
-		memcpy( &(this->PANTS), &(src.PANTS), sizeof(PaletteRepID) );	// 30
-		memcpy( &(this->VEST), &(src.VEST), sizeof(PaletteRepID) );	// 30
-		memcpy( &(this->SKIN), &(src.SKIN), sizeof(PaletteRepID) );	// 30
-		memcpy( &(this->HAIR), &(src.HAIR), sizeof(PaletteRepID) );	// 30
-
-		memcpy( &(this->bBuddy), &(src.bBuddy), 5 * sizeof (UINT8));
-		memcpy( &(this->bHated), &(src.bHated), 5 * sizeof (UINT8));
-		memcpy( &(this->usRoomRangeStart), &(src.ubRoomRangeStart), 2 * sizeof (UINT8));
-		memcpy( &(this->bMercTownReputation), &(src.bMercTownReputation),  20  * sizeof (INT8));
-		memcpy( &(this->usApproachFactor), &(src.usApproachFactor), 4 * sizeof (UINT16));
-
-		memcpy( &(this->ubApproachVal), &(src.ubApproachVal), 4 * sizeof (UINT8));
-		memcpy( &(this->ubApproachMod), &(src.ubApproachMod), 3 * 4 * sizeof (UINT8));
-
-		// Flugente: opinion has 255 entries now, old had 75 - only copy over the old
-		memcpy( &(this->bMercOpinion), &(src.bMercOpinion), NUMBER_OF_OPINIONS_OLD * sizeof (INT8));
-
-		memcpy( &(this->usStatChangeChances), &(src.usStatChangeChances),  12  * sizeof (UINT16));// used strictly for balancing, never shown!
-		memcpy( &(this->usStatChangeSuccesses), &(src.usStatChangeSuccesses),  12  * sizeof (UINT16));// used strictly for balancing, never shown!
-		memcpy( &(this->usRoomRangeEnd), &(src.ubRoomRangeEnd), 2 * sizeof (UINT8));
-		memcpy( &(this->bHatedTime), &(src.bHatedTime), 5 * sizeof (INT8));
-		memcpy( &(this->bHatedCount), &(src.bHatedCount), 5 * sizeof (INT8));
-
-		this->bLearnToLike = src.bLearnToLike;
-		this->uiAttnSound = src.uiAttnSound;
-		this->uiCurseSound = src.uiCurseSound;
-		this->uiDieSound = src.uiDieSound;
-		this->uiGoodSound = src.uiGoodSound;
-		this->uiGruntSound = src.uiGruntSound;
-		this->uiGrunt2Sound = src.uiGrunt2Sound;
-		this->uiOkSound = src.uiOkSound;
-		this->ubFaceIndex = src.ubFaceIndex;
-		this->bSex = src.bSex;
-		this->bArmourAttractiveness = src.bArmourAttractiveness;
-		this->ubMiscFlags2 = src.ubMiscFlags2;
-		this->bEvolution = src.bEvolution;
-		this->ubMiscFlags = src.ubMiscFlags;
-		this->bSexist = src.bSexist;
-		this->bLearnToHate = src.bLearnToHate;
-
-		// skills
-		this->bStealRate = src.bStealRate;
-		this->bVocalVolume = src.bVocalVolume;
-		this->ubQuoteRecord = src.ubQuoteRecord;
-		this->bDeathRate = src.bDeathRate;
-		this->bScientific = src.bScientific;
-
-		this->sExpLevelGain = src.sExpLevelGain;
-		this->sLifeGain = src.sLifeGain;
-		this->sAgilityGain = src.sAgilityGain;
-		this->sDexterityGain = src.sDexterityGain;
-		this->sWisdomGain = src.sWisdomGain;
-		this->sMarksmanshipGain = src.sMarksmanshipGain;
-		this->sMedicalGain = src.sMedicalGain;
-		this->sMechanicGain = src.sMechanicGain;
-		this->sExplosivesGain = src.sExplosivesGain;
-
-		this->ubBodyType = src.ubBodyType;
-		this->bMedical = src.bMedical;
-
-		this->usEyesX = src.usEyesX;
-		this->usEyesY = src.usEyesY;
-		this->usMouthX = src.usMouthX;
-		this->usMouthY = src.usMouthY;
-		this->uiEyeDelay = src.uiEyeDelay;
-		this->uiMouthDelay = src.uiMouthDelay;
-		this->uiBlinkFrequency = src.uiBlinkFrequency;
-		this->uiExpressionFrequency = src.uiExpressionFrequency;
-		this->sSectorX = src.sSectorX;
-		this->sSectorY = src.sSectorY;
-
-		this->uiDayBecomesAvailable = src.uiDayBecomesAvailable;//day the merc will be available.used with the bMercStatus
-
-		this->bStrength = src.bStrength;
-
-		this->bLifeMax = src.bLifeMax;
-		this->bExpLevelDelta = src.bExpLevelDelta;
-		this->bLifeDelta = src.bLifeDelta;
-		this->bAgilityDelta = src.bAgilityDelta;
-		this->bDexterityDelta = src.bDexterityDelta;
-		this->bWisdomDelta = src.bWisdomDelta;
-		this->bMarksmanshipDelta = src.bMarksmanshipDelta;
-		this->bMedicalDelta = src.bMedicalDelta;
-		this->bMechanicDelta = src.bMechanicDelta;
-		this->bExplosivesDelta = src.bExplosivesDelta;
-		this->bStrengthDelta = src.bStrengthDelta;
-		this->bLeadershipDelta = src.bLeadershipDelta;
-		/////////////////////////////////////////////////////////////////////////////////////
-		// SANDRO - new records
-		this->records.usKillsElites = (src.usKills/4);
-		this->records.usKillsRegulars = (src.usKills/2);
-		this->records.usKillsAdmins = (src.usKills/4);
-		this->records.usKillsHostiles = 0;
-		this->records.usKillsCreatures = 0;
-		this->records.usKillsZombies = 0;
-		this->records.usKillsTanks = 0;
-		this->records.usKillsOthers = 0;
-		this->records.usAssistsMercs = (src.usAssists*3/4);
-		this->records.usAssistsMilitia = (src.usAssists/4);
-		this->records.usAssistsOthers = 0;
-		this->records.usShotsFired = src.usShotsFired;
-		this->records.usMissilesLaunched = 0;
-		this->records.usGrenadesThrown = 0;
-		this->records.usKnivesThrown = 0;
-		this->records.usBladeAttacks = 0;
-		this->records.usHtHAttacks = 0;
-		this->records.usShotsHit = src.usShotsHit;
-		this->records.usBattlesTactical = (src.usBattlesFought*3/4);
-		this->records.usBattlesAutoresolve = src.usBattlesFought/4;
-		this->records.usBattlesRetreated = 0;
-		this->records.usAmbushesExperienced = 0;
-		this->records.usLargestBattleFought = 0;
-		this->records.usTimesWoundedShot = src.usTimesWounded;
-		this->records.usTimesWoundedStabbed = 0;
-		this->records.usTimesWoundedPunched = 0;
-		this->records.usTimesWoundedBlasted = 0;
-		this->records.usTimesStatDamaged = 0;
-		this->records.usTimesSurgeryUndergoed = 0;
-		this->records.usFacilityAccidents = 0;
-		this->records.usLocksPicked = 0;
-		this->records.usLocksBreached = 0;
-		this->records.usTrapsRemoved = 0;
-		this->records.usExpDetonated = 0;
-		this->records.usItemsRepaired = 0;
-		this->records.usItemsCombined = 0;
-		this->records.usItemsStolen = 0;
-		this->records.usMercsBandaged = 0;
-		this->records.usSurgeriesMade = 0;
-		this->records.usNPCsDiscovered = 0;
-		this->records.usSectorsDiscovered = 0;
-		this->records.usMilitiaTrained = 0;
-		//this->records.usFacilityEvents = 0;
-		this->records.ubQuestsHandled = 0;
-
-		/////////////////////////////////////////////////////////////////////////////////////
-		this->usTotalDaysServed = src.usTotalDaysServed;
-
-		this->sLeadershipGain = src.sLeadershipGain;
-		this->sStrengthGain = src.sStrengthGain;
-
-
-
-		// BODY TYPE SUBSITUTIONS
-		this->uiBodyTypeSubFlags = src.uiBodyTypeSubFlags;
-
-		this->sSalary = src.sSalary;
-		this->bLife = src.bLife;
-		this->bDexterity = src.bDexterity;// dexterity (hand coord) value
-		this->bDisability = src.bDisability;
-	
-		this->bSkillTraits[0] = src.bSkillTrait;
-		this->bSkillTraits[1] = src.bSkillTrait2;
-
-		this->bReputationTolerance = src.bReputationTolerance;
-		this->bExplosive = src.bExplosive;
-		this->bLeadership = src.bLeadership;
-
-		this->bExpLevel = src.bExpLevel;// general experience level
-
-		this->bMarksmanship = src.bMarksmanship;
-		this->bMinService = src.bMinService;
-		this->bWisdom = src.bWisdom;
-		this->bResigned = src.bResigned;
-		this->bActive = src.bActive;
-
-		this->bMainGunAttractiveness = src.bMainGunAttractiveness;
-		this->bAgility = src.bAgility;// agility (speed) value
-
-		this->fUseProfileInsertionInfo = src.fUseProfileInsertionInfo;// Set to various flags, ( contained in TacticalSave.h )
-		this->sGridNo = src.sGridNo;// The Gridno the NPC was in before leaving the sector
-		this->ubQuoteActionID = src.ubQuoteActionID;
-		this->bMechanical = src.bMechanical;
-
-		this->ubInvUndroppable = src.ubInvUndroppable;
-
-		this->ubStrategicInsertionCode = src.ubStrategicInsertionCode;
-
-
-		this->ubLastQuoteSaid = src.ubLastQuoteSaid;
-
-		this->bRace = src.bRace;
-		this->bNationality = src.bNationality;
-		this->bAppearance = src.bAppearance;
-		this->bAppearanceCareLevel = src.bAppearanceCareLevel;
-		this->bRefinement = src.bRefinement;
-		this->bRefinementCareLevel = src.bRefinementCareLevel;
-		this->bHatedNationality = src.bHatedNationality;
-		this->bHatedNationalityCareLevel = src.bHatedNationalityCareLevel;
-		this->bRacist = src.bRacist;
-		this->uiWeeklySalary = src.uiWeeklySalary;
-		this->uiBiWeeklySalary = src.uiBiWeeklySalary;
-		this->bMedicalDeposit = src.bMedicalDeposit;
-		this->bAttitude = src.bAttitude;
-		this->bBaseMorale = src.bBaseMorale;
-		this->sMedicalDepositAmount = src.sMedicalDepositAmount;
-
-		this->bTown = src.bTown;
-		this->bTownAttachment = src.bTownAttachment;
-		this->usOptionalGearCost = src.usOptionalGearCost;
-		this->bApproached = src.bApproached;
-		this->bMercStatus = src.bMercStatus;//The status of the merc.If negative, see flags at the top of this file.Positive:The number of days the merc is away for.0:Not hired but ready to be.
-		this->bLearnToLikeTime = src.bLearnToLikeTime;
-		this->bLearnToHateTime = src.bLearnToHateTime;
-		this->bLearnToLikeCount = src.bLearnToLikeCount;
-		this->bLearnToHateCount = src.bLearnToHateCount;
-		this->ubLastDateSpokenTo = src.ubLastDateSpokenTo;
-		this->bLastQuoteSaidWasSpecial = src.bLastQuoteSaidWasSpecial;
-		this->bSectorZ = src.bSectorZ;
-		this->usStrategicInsertionData = src.usStrategicInsertionData;
-		this->bFriendlyOrDirectDefaultResponseUsedRecently = src.bFriendlyOrDirectDefaultResponseUsedRecently;
-		this->bRecruitDefaultResponseUsedRecently = src.bRecruitDefaultResponseUsedRecently;
-		this->bThreatenDefaultResponseUsedRecently = src.bThreatenDefaultResponseUsedRecently;
-		this->bNPCData = src.bNPCData;// NPC specific
-		this->iBalance = src.iBalance;
-		this->sTrueSalary = src.sTrueSalary; // for use when the person is working for us for free but has a positive salary value
-		this->ubCivilianGroup = src.ubCivilianGroup;
-		this->ubNeedForSleep = src.ubNeedForSleep;
-		this->uiMoney = src.uiMoney;
-		this->bNPCData2 = src.bNPCData2;// NPC specific
-
-		this->ubMiscFlags3 = src.ubMiscFlags3;
-
-		this->ubDaysOfMoraleHangover = src.ubDaysOfMoraleHangover;// used only when merc leaves team while having poor morale
-		this->ubNumTimesDrugUseInLifetime = src.ubNumTimesDrugUseInLifetime;// The # times a drug has been used in the player's lifetime...
-
-		// Flags used for the precedent to repeating oneself in Contract negotiations.Used for quote 80 -~107.Gets reset every day
-		this->uiPrecedentQuoteSaid = src.uiPrecedentQuoteSaid;
-		this->uiProfileChecksum = src.uiProfileChecksum;
-		this->sPreCombatGridNo = src.sPreCombatGridNo;
-		this->ubTimeTillNextHatedComplaint = src.ubTimeTillNextHatedComplaint;
-		this->ubSuspiciousDeath = src.ubSuspiciousDeath;
-
-		this->iMercMercContractLength = src.iMercMercContractLength;//Used for MERC mercs, specifies how many days the merc has gone since last page
-
-		this->uiTotalCostToDate = src.uiTotalCostToDate;// The total amount of money that has been paid to the merc for their salary				
-	}
-	return *this;
-}
-
-// Assignment operator
-MERCPROFILESTRUCT& MERCPROFILESTRUCT::operator=(const MERCPROFILESTRUCT& src)
-{
-    if (this != &src) {
-		memcpy(this, &src, SIZEOF_MERCPROFILESTRUCT_POD);
-		inv = src.inv;
-		bInvStatus = src.bInvStatus;
-		bInvNumber = src.bInvNumber;
-    }
-	return *this;
-}
-
-// Destructor
-MERCPROFILESTRUCT::~MERCPROFILESTRUCT()
-{
-}
-
-// Initialize the soldier.
-//  Use this instead of the old method of calling memset!
-//  Note that the constructor does this automatically.
-void MERCPROFILESTRUCT::initialize()
-{
-	memset( this, 0, SIZEOF_MERCPROFILESTRUCT_POD);
-	clearInventory();
-	// SANDRO - added this
-	memset( &records, 0, sizeof(STRUCT_Records) );
-	memset( &usBackground, 0, sizeof(UINT16) );
-}
-
-// Initialize the soldier.
-//  Use this instead of the old method of calling memset!
-//  Note that the constructor does this automatically.
-void MERCPROFILESTRUCT::clearInventory()
-{
-	inv.clear();
-	bInvStatus.clear();
-	bInvNumber.clear();
-
-	inv.resize(NUM_INV_SLOTS);
-	bInvStatus.resize(NUM_INV_SLOTS);
-	bInvNumber.resize(NUM_INV_SLOTS);
-}
-
-void MERCPROFILESTRUCT::CopyOldInventoryToNew(const OLD_MERCPROFILESTRUCT_101& src)
-{
-	// Do not use a loop in case the new inventory slots are arranged differently than the old
-	inv[HELMETPOS] = src.DO_NOT_USE_inv[OldInventory::HELMETPOS];
-	inv[VESTPOS] = src.DO_NOT_USE_inv[OldInventory::VESTPOS];
-	inv[LEGPOS] = src.DO_NOT_USE_inv[OldInventory::LEGPOS];
-	inv[HEAD1POS] = src.DO_NOT_USE_inv[OldInventory::HEAD1POS];
-	inv[HEAD2POS] = src.DO_NOT_USE_inv[OldInventory::HEAD2POS];
-	inv[HANDPOS] = src.DO_NOT_USE_inv[OldInventory::HANDPOS];
-	inv[SECONDHANDPOS] = src.DO_NOT_USE_inv[OldInventory::SECONDHANDPOS];
-	inv[BIGPOCK1POS] = src.DO_NOT_USE_inv[OldInventory::BIGPOCK1POS];
-	inv[BIGPOCK2POS] = src.DO_NOT_USE_inv[OldInventory::BIGPOCK2POS];
-	inv[BIGPOCK3POS] = src.DO_NOT_USE_inv[OldInventory::BIGPOCK3POS];
-	inv[BIGPOCK4POS] = src.DO_NOT_USE_inv[OldInventory::BIGPOCK4POS];
-	inv[SMALLPOCK1POS] = src.DO_NOT_USE_inv[OldInventory::SMALLPOCK1POS];
-	inv[SMALLPOCK2POS] = src.DO_NOT_USE_inv[OldInventory::SMALLPOCK2POS];
-	inv[SMALLPOCK3POS] = src.DO_NOT_USE_inv[OldInventory::SMALLPOCK3POS];
-	inv[SMALLPOCK4POS] = src.DO_NOT_USE_inv[OldInventory::SMALLPOCK4POS];
-	inv[SMALLPOCK5POS] = src.DO_NOT_USE_inv[OldInventory::SMALLPOCK5POS];
-	inv[SMALLPOCK6POS] = src.DO_NOT_USE_inv[OldInventory::SMALLPOCK6POS];
-	inv[SMALLPOCK7POS] = src.DO_NOT_USE_inv[OldInventory::SMALLPOCK7POS];
-	inv[SMALLPOCK8POS] = src.DO_NOT_USE_inv[OldInventory::SMALLPOCK8POS];
-
-	bInvStatus[HELMETPOS] = src.DO_NOT_USE_bInvStatus[OldInventory::HELMETPOS];
-	bInvStatus[VESTPOS] = src.DO_NOT_USE_bInvStatus[OldInventory::VESTPOS];
-	bInvStatus[LEGPOS] = src.DO_NOT_USE_bInvStatus[OldInventory::LEGPOS];
-	bInvStatus[HEAD1POS] = src.DO_NOT_USE_bInvStatus[OldInventory::HEAD1POS];
-	bInvStatus[HEAD2POS] = src.DO_NOT_USE_bInvStatus[OldInventory::HEAD2POS];
-	bInvStatus[HANDPOS] = src.DO_NOT_USE_bInvStatus[OldInventory::HANDPOS];
-	bInvStatus[SECONDHANDPOS] = src.DO_NOT_USE_bInvStatus[OldInventory::SECONDHANDPOS];
-	bInvStatus[BIGPOCK1POS] = src.DO_NOT_USE_bInvStatus[OldInventory::BIGPOCK1POS];
-	bInvStatus[BIGPOCK2POS] = src.DO_NOT_USE_bInvStatus[OldInventory::BIGPOCK2POS];
-	bInvStatus[BIGPOCK3POS] = src.DO_NOT_USE_bInvStatus[OldInventory::BIGPOCK3POS];
-	bInvStatus[BIGPOCK4POS] = src.DO_NOT_USE_bInvStatus[OldInventory::BIGPOCK4POS];
-	bInvStatus[SMALLPOCK1POS] = src.DO_NOT_USE_bInvStatus[OldInventory::SMALLPOCK1POS];
-	bInvStatus[SMALLPOCK2POS] = src.DO_NOT_USE_bInvStatus[OldInventory::SMALLPOCK2POS];
-	bInvStatus[SMALLPOCK3POS] = src.DO_NOT_USE_bInvStatus[OldInventory::SMALLPOCK3POS];
-	bInvStatus[SMALLPOCK4POS] = src.DO_NOT_USE_bInvStatus[OldInventory::SMALLPOCK4POS];
-	bInvStatus[SMALLPOCK5POS] = src.DO_NOT_USE_bInvStatus[OldInventory::SMALLPOCK5POS];
-	bInvStatus[SMALLPOCK6POS] = src.DO_NOT_USE_bInvStatus[OldInventory::SMALLPOCK6POS];
-	bInvStatus[SMALLPOCK7POS] = src.DO_NOT_USE_bInvStatus[OldInventory::SMALLPOCK7POS];
-	bInvStatus[SMALLPOCK8POS] = src.DO_NOT_USE_bInvStatus[OldInventory::SMALLPOCK8POS];
-
-	bInvNumber[HELMETPOS] = src.DO_NOT_USE_bInvNumber[OldInventory::HELMETPOS];
-	bInvNumber[VESTPOS] = src.DO_NOT_USE_bInvNumber[OldInventory::VESTPOS];
-	bInvNumber[LEGPOS] = src.DO_NOT_USE_bInvNumber[OldInventory::LEGPOS];
-	bInvNumber[HEAD1POS] = src.DO_NOT_USE_bInvNumber[OldInventory::HEAD1POS];
-	bInvNumber[HEAD2POS] = src.DO_NOT_USE_bInvNumber[OldInventory::HEAD2POS];
-	bInvNumber[HANDPOS] = src.DO_NOT_USE_bInvNumber[OldInventory::HANDPOS];
-	bInvNumber[SECONDHANDPOS] = src.DO_NOT_USE_bInvNumber[OldInventory::SECONDHANDPOS];
-	bInvNumber[BIGPOCK1POS] = src.DO_NOT_USE_bInvNumber[OldInventory::BIGPOCK1POS];
-	bInvNumber[BIGPOCK2POS] = src.DO_NOT_USE_bInvNumber[OldInventory::BIGPOCK2POS];
-	bInvNumber[BIGPOCK3POS] = src.DO_NOT_USE_bInvNumber[OldInventory::BIGPOCK3POS];
-	bInvNumber[BIGPOCK4POS] = src.DO_NOT_USE_bInvNumber[OldInventory::BIGPOCK4POS];
-	bInvNumber[SMALLPOCK1POS] = src.DO_NOT_USE_bInvNumber[OldInventory::SMALLPOCK1POS];
-	bInvNumber[SMALLPOCK2POS] = src.DO_NOT_USE_bInvNumber[OldInventory::SMALLPOCK2POS];
-	bInvNumber[SMALLPOCK3POS] = src.DO_NOT_USE_bInvNumber[OldInventory::SMALLPOCK3POS];
-	bInvNumber[SMALLPOCK4POS] = src.DO_NOT_USE_bInvNumber[OldInventory::SMALLPOCK4POS];
-	bInvNumber[SMALLPOCK5POS] = src.DO_NOT_USE_bInvNumber[OldInventory::SMALLPOCK5POS];
-	bInvNumber[SMALLPOCK6POS] = src.DO_NOT_USE_bInvNumber[OldInventory::SMALLPOCK6POS];
-	bInvNumber[SMALLPOCK7POS] = src.DO_NOT_USE_bInvNumber[OldInventory::SMALLPOCK7POS];
-	bInvNumber[SMALLPOCK8POS] = src.DO_NOT_USE_bInvNumber[OldInventory::SMALLPOCK8POS];
-}
 
 BOOLEAN IsValidSecondHandShot( SOLDIERTYPE *pSoldier );
 
@@ -1052,26 +502,6 @@ void SOLDIERTYPE::AdjustNoAPToFinishMove( BOOLEAN fSet )
 	}
 
 
-	//send it on
-		if (is_networked && this->ubID < 120)
-	{
-		//if(this->ubID>=120) 
-		//	return;//hayden
-		EV_S_STOP_MERC				SStopMerc;
-
-		SStopMerc.sGridNo					= this->sGridNo;
-		SStopMerc.ubDirection			= this->ubDirection;
-		SStopMerc.usSoldierID			= this->ubID;
-		SStopMerc.fset=fSet;
-			SStopMerc.sXPos=this->sX;
-		SStopMerc.sYPos=this->sY;
-
-		//AddGameEvent( S_STOP_MERC, 0, &SStopMerc ); //hayden.
-		if (!is_server && this->ubID >=20)return;
-
-		if(is_client)
-			send_stop(&SStopMerc);
-	}
 
 
 
@@ -1296,8 +726,8 @@ INT16 SOLDIERTYPE::CalcActionPoints( void )
 		AdjustVehicleAPs( this, &sPoints );
 	}
 	// SANDRO - squadleader's bonus to APs
-	else if ( gGameOptions.fNewTraitSystem && IS_MERC_BODY_TYPE( this ) &&  
-		(this->bTeam == ENEMY_TEAM || this->bTeam == MILITIA_TEAM || this->bTeam == gbPlayerNum) )
+	else if ( IS_MERC_BODY_TYPE( this ) &&  
+		(this->bTeam == ENEMY_TEAM || this->bTeam == MILITIA_TEAM || this->bTeam == OUR_TEAM) )
 	{
 		// +5% APs per trait (+15% is max) (as a default)
 		sPoints += (sPoints * gSkillTraitValues.ubSLBonusAPsPercent * GetSquadleadersCountInVicinity( this, FALSE, FALSE ) / 100);
@@ -1328,7 +758,7 @@ INT16 SOLDIERTYPE::CalcActionPoints( void )
 	// and then externalized it. AND added it to the Dont max out points section below.
 	///////////////////////////////////////////////////////////////////////////////////////////
 	// SANDRO - following code messed a bit
-	//if ( this->bTeam != CIV_TEAM && this->bTeam != gbPlayerNum)
+	//if ( this->bTeam != CIV_TEAM && this->bTeam != OUR_TEAM)
 	if ( this->bTeam == ENEMY_TEAM )
 	{
 		// sevenfm: these AP values have been adjusted to current system while reading from INI
@@ -1362,7 +792,7 @@ INT16 SOLDIERTYPE::CalcActionPoints( void )
 			sPoints += gGameExternalOptions.bVeteranMilitiaAPsBonus;
 	}
 	//Kaiden: Players just max out normally unless drugged
-	else if ( this->bTeam == gbPlayerNum )
+	else if ( this->bTeam == OUR_TEAM )
 	{
 		sPoints += gGameExternalOptions.iPlayerAPBonus;
 	}
@@ -1488,8 +918,8 @@ void SOLDIERTYPE::CalcNewActionPoints( void )
 		// No sense in giving them a bonus if some of the points are wasted because we
 		// Didn't raise their cap by the same amount.
 		// squadleader's bonus to APs
-		if ( gGameOptions.fNewTraitSystem  && IS_MERC_BODY_TYPE( this ) &&  
-		   (this->bTeam == ENEMY_TEAM || this->bTeam == MILITIA_TEAM || this->bTeam == gbPlayerNum) )
+		if ( IS_MERC_BODY_TYPE( this ) &&  
+		   (this->bTeam == ENEMY_TEAM || this->bTeam == MILITIA_TEAM || this->bTeam == OUR_TEAM) )
 		{
 			// +5% APs per trait (+15% is max)
 			usMaxActionPnts += (usMaxActionPnts * gSkillTraitValues.ubSLBonusAPsPercent * GetSquadleadersCountInVicinity( this, FALSE, FALSE ) / 100);
@@ -1523,7 +953,7 @@ void SOLDIERTYPE::CalcNewActionPoints( void )
 				usMaxActionPnts += gGameExternalOptions.bVeteranMilitiaAPsBonus;
 		}
 		//Kaiden: Players just max out normally unless drugged
-		else if ( this->bTeam == gbPlayerNum )
+		else if ( this->bTeam == OUR_TEAM )
 		{
 			usMaxActionPnts += gGameExternalOptions.iPlayerAPBonus;
 		}
@@ -1588,7 +1018,7 @@ void SOLDIERTYPE::CalcNewActionPoints( void )
 
 	this->bInitialActionPoints	= this->bActionPoints;
 
-	if(this->bTeam == gbPlayerNum)
+	if(this->bTeam == OUR_TEAM)
 	{
 		//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"%s AP before %d after %d shock %d percent %d APLost %d", this->GetName(), bOldActionPoints, this->bActionPoints, this->aiData.bShock, this->ShockLevelPercent(), this->ubAPsLostToSuppression);
 	}
@@ -1681,7 +1111,7 @@ void	SOLDIERTYPE::DoNinjaAttack( void )
 		spParms.uiVolume = (INT8)CalculateSpeechVolume( HIGHVOLUME );
 
 		// If we are an enemy.....reduce due to volume
-		if ( this->bTeam != gbPlayerNum )
+		if ( this->bTeam != OUR_TEAM )
 		{
 			spParms.uiVolume = SoundVolume( (UINT8)spParms.uiVolume, this->sGridNo );
 		}
@@ -1981,7 +1411,7 @@ BOOLEAN SOLDIERTYPE::DeleteSoldier( void )
 
 BOOLEAN SOLDIERTYPE::CreateSoldierLight( void )
 {
-	if ( this->bTeam != gbPlayerNum )
+	if ( this->bTeam != OUR_TEAM )
 	{
 		return( FALSE );
 	}
@@ -2040,7 +1470,7 @@ BOOLEAN SOLDIERTYPE::CreateSoldierLight( void )
 
 BOOLEAN SOLDIERTYPE::ReCreateSoldierLight( void  )
 {
-	if ( this->bTeam != gbPlayerNum )
+	if ( this->bTeam != OUR_TEAM )
 	{
 		return( FALSE );
 	}
@@ -2112,20 +1542,7 @@ BOOLEAN SOLDIERTYPE::ChangeSoldierState( UINT16 usNewState, UINT16 usStartingAni
 	SChangeState.usTargetGridNo = this->sTargetGridNo;
 
 
-	//AddGameEvent( S_CHANGESTATE, 0, &SChangeState );
-	if((is_server && this->ubID < 120)||(is_client && this->ubID < 20))
-	{
-		send_changestate(&SChangeState);
-	}
-	//else if((is_client && !is_server) && (this->ubID < 20 || (this->ubID < 120 && gTacticalStatus.ubCurrentTeam == OUR_TEAM)))
-	//{
-	//	this->EVENT_InitNewSoldierAnim( SChangeState.usNewState, SChangeState.usStartingAniCode, SChangeState.fForce );
-	//	send_changestate(&SChangeState);
-	//}
-	//else if (!is_client)
-	//{
-		this->EVENT_InitNewSoldierAnim( SChangeState.usNewState, SChangeState.usStartingAniCode, SChangeState.fForce );
-	//}
+	this->EVENT_InitNewSoldierAnim( SChangeState.usNewState, SChangeState.usStartingAniCode, SChangeState.fForce );
 	return( TRUE );
 }
 
@@ -2264,7 +1681,7 @@ void CheckForFreeupFromHit( SOLDIERTYPE *pSoldier, UINT32 uiOldAnimFlags, UINT32
 		// pSoldier->flags.fGettingHit = FALSE;
 
 		// ATE: if our guy, have 10% change of say damn, if still conscious...
-		if ( pSoldier->bTeam == gbPlayerNum && pSoldier->stats.bLife >= OKLIFE )
+		if ( pSoldier->bTeam == OUR_TEAM && pSoldier->stats.bLife >= OKLIFE )
 		{
 			if ( Random( 10 ) == 0 )
 			{
@@ -2295,30 +1712,12 @@ void CheckForFreeupFromHit( SOLDIERTYPE *pSoldier, UINT32 uiOldAnimFlags, UINT32
 }
 
 
-// THIS IS CALLED FROM AN EVENT ( S_CHANGESTATE )!
-BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStartingAniCode, BOOLEAN fForce )
+// Gemini: extracted grenade pin/throw init sound playback from EVENT_InitNewSoldierAnim
+static void PlayGrenadeThrowInitSounds( SOLDIERTYPE *pSoldier, UINT16 usNewState )
 {
-	DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"EVENT_InitNewSoldierAnim");
-	INT32  usNewGridNo = 0;
-	INT16		sAPCost = 0;
-	INT32		sBPCost = 0;
-	UINT32	uiOldAnimFlags;
-	UINT32  uiNewAnimFlags;
-	UINT16	usSubState;
-	UINT16	usItem;
-	BOOLEAN	fTryingToRestart = FALSE;
-
-	CHECKF( usNewState < NUMANIMATIONSTATES );
-	//DebugAI(AI_MSG_INFO, this, String("EVENT_InitNewSoldierAnim usNewState %d %s usStartingAniCode %d fForce %d", usNewState, gAnimControl[usNewState].zAnimStr, usStartingAniCode, fForce));
-	//DebugAI(AI_MSG_INFO, this, String("current height %d new height %d", gAnimControl[this->usAnimState].ubEndHeight, gAnimControl[usNewState].ubEndHeight));
-
-	///////////////////////////////////////////////////////////////////////
-	//			DO SOME CHECKS ON OUR NEW ANIMATION!
-	/////////////////////////////////////////////////////////////////////
-
 	if (usNewState == THROW_GRENADE_STANCE || usNewState == LOB_GRENADE_STANCE || usNewState == THROW_ITEM || usNewState == THROW_ITEM_CROUCHED)
 	{
-		UINT16 usItem = this->usGrenadeItem;
+		UINT16 usItem = pSoldier->usGrenadeItem;
 		UINT8 ubVolume = Weapon[usItem].ubAttackVolume;
 
 		// play grenade pin sound
@@ -2329,7 +1728,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 			BOOLEAN fDelay = FALSE;
 
-			if (usNewState == THROW_GRENADE_STANCE && gAnimControl[this->usAnimState].ubEndHeight == ANIM_STAND && this->ubBodyType < REGFEMALE)
+			if (usNewState == THROW_GRENADE_STANCE && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND && pSoldier->ubBodyType < REGFEMALE)
 			{
 				fDelay = TRUE;
 			}
@@ -2337,7 +1736,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 			// check if custom sound is set in Weapons.xml
 			if (Weapon[usItem].sSound)
 			{
-				PlayJA2Sample(Weapon[Item[usItem].ubClassIndex].sSound, RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
+				PlayJA2Sample(Weapon[Item[usItem].ubClassIndex].sSound, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
 			}
 			else
 			{
@@ -2390,12 +1789,12 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 				if (strlen(zFilename) > 0 && FileExists(zFilename))
 				{
-					PlayJA2SampleFromFile(zFilename, RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
+					PlayJA2SampleFromFile(zFilename, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
 				}
 			}
 		}
 
-		usItem = this->usGrenadeItem2;
+		usItem = pSoldier->usGrenadeItem2;
 		ubVolume = Weapon[usItem].ubAttackVolume;
 
 		// play grenade pin sound
@@ -2406,7 +1805,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 			BOOLEAN fDelay = FALSE;
 
-			if (usNewState == THROW_GRENADE_STANCE && gAnimControl[this->usAnimState].ubEndHeight == ANIM_STAND && this->ubBodyType < REGFEMALE)
+			if (usNewState == THROW_GRENADE_STANCE && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND && pSoldier->ubBodyType < REGFEMALE)
 			{
 				fDelay = TRUE;
 			}
@@ -2414,7 +1813,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 			// check if custom sound is set in Weapons.xml
 			if (Weapon[usItem].sSound)
 			{
-				PlayJA2Sample(Weapon[Item[usItem].ubClassIndex].sSound, RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
+				PlayJA2Sample(Weapon[Item[usItem].ubClassIndex].sSound, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
 			}
 			else
 			{
@@ -2456,11 +1855,933 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 				if (strlen(zFilename) > 0 && FileExists(zFilename))
 				{
-					PlayJA2SampleFromFile(zFilename, RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
+					PlayJA2SampleFromFile(zFilename, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
 				}
 			}
 		}
 	}
+}
+
+// Gemini: extracted pending-direction redirect checks from EVENT_InitNewSoldierAnim
+static BOOLEAN HandlePendingDirectionAnimRedirect( SOLDIERTYPE *pSoldier, UINT16 usNewState )
+{
+	if ( usNewState == ADJACENT_GET_ITEM )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			EVENT_InternalSetSoldierDesiredDirection( pSoldier, pSoldier->ubPendingDirection, FALSE, pSoldier->usAnimState );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = ADJACENT_GET_ITEM;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+
+	if ( usNewState == ADJACENT_GET_ITEM_CROUCHED )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			EVENT_InternalSetSoldierDesiredDirection( pSoldier, pSoldier->ubPendingDirection, FALSE, pSoldier->usAnimState );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = ADJACENT_GET_ITEM_CROUCHED;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+
+	if ( usNewState == CLIMBUPROOF )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = CLIMBUPROOF;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+
+	if ( usNewState == CLIMBDOWNROOF )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = CLIMBDOWNROOF;
+			pSoldier->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+	
+	if ( usNewState == JUMPUPWALL )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = JUMPUPWALL;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+
+	if ( usNewState == JUMPDOWNWALL )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = JUMPDOWNWALL;
+			pSoldier->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+
+	if ( usNewState == START_AID_PRN )
+	{
+		if ( pSoldier->ubPendingDirection != NO_PENDING_DIRECTION )
+		{
+			pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubPendingDirection );
+			pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
+			pSoldier->usPendingAnimation = START_AID_PRN;
+			pSoldier->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_ON;
+			pSoldier->flags.fTurningUntilDone	 = TRUE;
+			pSoldier->ubPendingStanceChange = ANIM_PRONE;
+			pSoldier->SoldierGotoStationaryStance( );
+			return( TRUE );
+		}
+	}
+	return( FALSE );
+}
+
+// Gemini: extracted weapon-raise/cower/swat/hurt-walk state remapping from EVENT_InitNewSoldierAnim
+static void RemapPreBodyTypeAnimState( SOLDIERTYPE *pSoldier, UINT16 usItem, UINT16 *pusNewState )
+{
+	UINT16 usNewState = *pusNewState;
+
+	if (!pSoldier->MercInWater())
+	{
+		// Don't do some of this if we are a monster!
+		// ATE: LOWER AIMATION IS GOOD, RAISE ONE HOWEVER MAY CAUSE PROBLEMS FOR AI....
+		if ( !(pSoldier->flags.uiStatusFlags & SOLDIER_MONSTER ) && pSoldier->ubBodyType != ROBOTNOWEAPON && pSoldier->bTeam == OUR_TEAM )
+		{
+			// If this animation is a raise_weapon animation
+			if ( ( gAnimControl[ usNewState ].uiFlags & ANIM_RAISE_WEAPON ) && !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_RAISE_WEAPON | ANIM_NOCHANGE_WEAPON ) ) )
+			{
+				// We are told that we need to rasie weapon
+				// Do so only if
+				// 1) We have a rifle in hand...
+				//usItem = this->inv[ HANDPOS ].usItem;
+
+				if ( pSoldier->inv[ HANDPOS ].exists() == true && (Item[ usItem ].twohanded ) && !Item[usItem].rocketlauncher )
+				{
+					// Switch on height!
+					switch( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
+					{
+					case ANIM_STAND:
+
+						// 2) OK, all's fine... lower weapon first....
+						pSoldier->usPendingAnimation = usNewState;
+						// Set new state to be animation to move to new stance
+						usNewState = RAISE_RIFLE;
+					}
+				}
+			}
+
+			// If this animation is a lower_weapon animation
+			if ( ( gAnimControl[ usNewState ].uiFlags & ANIM_LOWER_WEAPON ) && !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ( ANIM_LOWER_WEAPON | ANIM_NOCHANGE_WEAPON ) ) )
+			{
+				// We are told that we need to rasie weapon
+				// Do so only if
+				// 1) We have a rifle in hand...
+				//usItem = this->inv[ HANDPOS ].usItem;
+
+				if ( pSoldier->inv[ HANDPOS ].exists() == true && (Item[ usItem ].twohanded ) && !Item[usItem].rocketlauncher )
+				{
+					// Switch on height!
+					switch( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
+					{
+					case ANIM_STAND:
+
+						// 2) OK, all's fine... lower weapon first....
+						pSoldier->usPendingAnimation = usNewState;
+						// Set new state to be animation to move to new stance
+						usNewState = LOWER_RIFLE;
+					}
+				}
+			}
+		}
+	}
+
+	// Are we cowering and are trying to move, getup first...
+	//if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && this->usAnimState == COWERING && gAnimControl[ usNewState ].ubEndHeight == ANIM_STAND )
+	if ( pSoldier->usAnimState == COWERING )
+	{
+		if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_STAND )
+		{
+			pSoldier->usPendingAnimation = usNewState;
+			pSoldier->ubDesiredHeight = ANIM_STAND;
+			usNewState = END_COWER;
+		}
+		else if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_CROUCH )
+		{
+			pSoldier->usPendingAnimation = usNewState;
+			pSoldier->ubDesiredHeight = ANIM_CROUCH;
+			usNewState = END_COWER_CROUCHED;
+		}
+	}
+	else if( pSoldier->usAnimState == COWERING_PRONE )
+	{
+		if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_PRONE )
+		{
+			pSoldier->usPendingAnimation = usNewState;
+			pSoldier->ubDesiredHeight = ANIM_PRONE;
+			usNewState = END_COWER_PRONE;
+		}
+	}
+
+	// If we want to start swatting, put a pending animation
+	if( pSoldier->usAnimState != START_SWAT && usNewState == SWATTING )
+	{
+		// Set new state to be animation to move to new stance
+		usNewState = START_SWAT;
+	}
+
+	if( pSoldier->usAnimState == SWATTING && usNewState == CROUCHING )
+	{
+		// Set new state to be animation to move to new stance
+		usNewState = END_SWAT;
+	}
+	///***ddd{
+	if( (pSoldier->usAnimState == SWATTING_WK || pSoldier->usAnimState == SWAT_BACKWARDS 
+		|| pSoldier->usAnimState == SWAT_BACKWARDS_NOTHING || pSoldier->usAnimState == SWAT_BACKWARDS_WK)
+		&& usNewState == CROUCHING )
+	{
+		// Set new state to be animation to move to new stance
+		usNewState = END_SWAT;
+	}
+	///***ddd}
+
+	if( pSoldier->usAnimState == WALKING && usNewState == STANDING && pSoldier->stats.bLife < INJURED_CHANGE_THREASHOLD && pSoldier->ubBodyType <= REGFEMALE && !pSoldier->MercInWater( ) )
+	{
+		// Set new state to be animation to move to new stance
+		usNewState = END_HURT_WALKING;
+	}
+
+	*pusNewState = usNewState;
+}
+
+// Gemini: extracted big-merc/reverse/breath-collapse/water/raised-walk remapping from EVENT_InitNewSoldierAnim
+static BOOLEAN RemapPostBodyTypeAnimState( SOLDIERTYPE *pSoldier, UINT16 usItem, UINT16 *pusNewState )
+{
+	UINT16 usNewState = *pusNewState;
+
+	if ( pSoldier->ubBodyType == BIGMALE )
+	{
+		// SANDRO - we are changing crouching animation here to the old vanilla one, don't do that if alt animations are used
+		if ( !DecideAltAnimForBigMerc( pSoldier ) )
+		{
+			if ( usNewState == KNEEL_DOWN && pSoldier->usAnimState != BIGMERC_CROUCH_TRANS_INTO )
+			{
+				//UINT16 usItem;
+
+				// Do we have a rifle?
+				//usItem = this->inv[ HANDPOS ].usItem;
+
+				if ( pSoldier->inv[ HANDPOS ].exists() == true )
+				{
+					if ( Item[ usItem ].usItemClass == IC_GUN && !Item[usItem].rocketlauncher )
+					{
+						//						if ( (Item[ usItem ].fFlags & ITEM_TWO_HANDED) )
+						if ( (Item[ usItem ].twohanded ) )
+						{
+							usNewState = BIGMERC_CROUCH_TRANS_INTO;
+						}
+					}
+				}
+			}
+
+			if ( usNewState == KNEEL_UP && pSoldier->usAnimState != BIGMERC_CROUCH_TRANS_OUTOF )
+			{
+				//UINT16 usItem;
+
+				// Do we have a rifle?
+				//usItem = this->inv[ HANDPOS ].usItem;
+
+				if ( pSoldier->inv[ HANDPOS ].exists() == true )
+				{
+					if ( Item[ usItem ].usItemClass == IC_GUN && !Item[usItem].rocketlauncher )
+					{
+						//						if ( (Item[ usItem ].fFlags & ITEM_TWO_HANDED) )
+						if ( (Item[ usItem ].twohanded ) )
+						{
+							usNewState = BIGMERC_CROUCH_TRANS_OUTOF;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// OK, if we have reverse set, do the side step!
+	if ( pSoldier->bReverse )
+	{
+		if ( usNewState == WALKING || usNewState == RUNNING || usNewState == SWATTING
+			//*** ddd
+			|| usNewState == SWATTING_WK)
+		{
+			// CHECK FOR SIDEWAYS!
+			//if ( this->ubDirection == gPurpendicularDirection[ this->ubDirection ][ this->pathing.usPathingData[ this->pathing.usPathIndex ] ] )
+			if (!(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && pSoldier->ubDirection == gPurpendicularDirection[pSoldier->ubDirection][pSoldier->pathing.usPathingData[pSoldier->pathing.usPathIndex]])
+			{
+				// We are perpendicular!
+				// SANDRO - wait wait wait!!! We need to determine if gonna sidestep with weapon raised
+				if (( (gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FIREREADY ) ||
+					(gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FIRE ) ) && gGameExternalOptions.fAllowWalkingWithWeaponRaised )
+				{
+					if ( pSoldier->inv[ HANDPOS ].exists() && 
+						(Item[usItem].usItemClass == IC_GUN || Item[usItem].usItemClass == IC_LAUNCHER && Item[usItem].grenadelauncher) &&
+						!Item[usItem].rocketlauncher)
+					{
+						if ( pSoldier->IsValidSecondHandShot() )
+						{
+							usNewState = SIDE_STEP_DUAL_RDY;
+						}
+						else if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_ALT_WEAPON_HOLDING )
+						{
+							usNewState = SIDE_STEP_ALTERNATIVE_RDY;
+						}
+						else   
+						{
+							usNewState = SIDE_STEP_WEAPON_RDY;	
+						}
+					}
+				}
+				else
+				{
+					usNewState = SIDE_STEP;
+				}
+			}
+			else
+			{
+				if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH )
+				{	
+					if( pSoldier->inv[ HANDPOS ].exists() == true && Item[ usItem ].usItemClass == IC_GUN && Item[ usItem ].twohanded && !Item[usItem].rocketlauncher)   
+						usNewState = SWAT_BACKWARDS;
+					else
+						usNewState = SWAT_BACKWARDS_NOTHING;
+                        // move backward crouching, with a knife
+					if( pSoldier->inv[ HANDPOS ].exists() == true && 
+						//(this->ubBodyType == BIGMALE || this->ubBodyType == REGFEMALE )&&
+						(Item[ usItem ].usItemClass == IC_BLADE || Item[ usItem ].usItemClass == IC_THROWING_KNIFE)   )
+						usNewState = SWAT_BACKWARDS_WK;
+																	
+				}
+				else
+				{
+					// Here, change to  opposite direction
+					usNewState = WALK_BACKWARDS;
+				}
+			}
+		}
+		//***08.12.2008*** added roll animation ;) ddd			
+		else if( usNewState == CRAWLING 
+			&& pSoldier->ubDirection == 
+			gPurpendicularDirection[ pSoldier->ubDirection ][ pSoldier->pathing.usPathingData
+			[ pSoldier->pathing.usPathIndex  ] ])
+		{
+			if( QuickestDirection( pSoldier->ubDirection, pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex] ) > 0 )
+				usNewState = ROLL_PRONE_R;
+			else if( QuickestDirection( pSoldier->ubDirection, pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ) < 0 )
+				usNewState = ROLL_PRONE_L;
+
+			if( usNewState != CRAWLING )
+			{
+				if( pSoldier->ubDirection % 2 == 0 )
+					gAnimControl[usNewState].dMovementChange = (FLOAT)0.8;
+				else
+					gAnimControl[usNewState].dMovementChange = (FLOAT)1.1;
+			}
+		}///
+
+	}
+
+	// ATE: Patch hole for breath collapse for roofs, fences
+	if ( usNewState == JUMPUPWALL || usNewState == JUMPDOWNWALL || usNewState == CLIMBUPROOF || usNewState == CLIMBDOWNROOF || usNewState == HOPFENCE || usNewState == JUMPWINDOWS)
+	{
+		// Check for breath collapse if a given animation like
+		if ( pSoldier->CheckForBreathCollapse( ) || pSoldier->bCollapsed )
+		{
+			// UNset UI
+			UnSetUIBusy( pSoldier->ubID );
+
+			SoldierCollapse( pSoldier );
+
+			pSoldier->bBreathCollapsed = FALSE;
+
+			return( FALSE );
+
+		}
+	}
+
+	// If we are in water.....and trying to run, change to run
+	if ( pSoldier->MercInWater() )
+	{
+		// Check animation
+		// Change to walking
+		if ( usNewState == RUNNING )
+		{
+			usNewState = WALKING;
+		}
+	}
+	// SANDRO - check if we are gonna move with weapon raised
+	else if (( (gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FIREREADY ) ||
+			(gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FIRE ) ) && ( usNewState == WALKING ) && gGameExternalOptions.fAllowWalkingWithWeaponRaised )
+	{
+		if ( pSoldier->inv[ HANDPOS ].exists() && 
+			(Item[usItem].usItemClass == IC_GUN || Item[usItem].usItemClass == IC_LAUNCHER && Item[usItem].grenadelauncher) &&
+			!Item[usItem].rocketlauncher)
+		{
+			if ( pSoldier->IsValidSecondHandShot() )
+			{
+				usNewState = WALKING_DUAL_RDY;
+			}
+			else if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_ALT_WEAPON_HOLDING )
+			{
+				usNewState = WALKING_ALTERNATIVE_RDY;	
+			}
+			else
+			{
+				usNewState = WALKING_WEAPON_RDY;	
+			}
+		}
+	}
+
+	*pusNewState = usNewState;
+	return( TRUE );
+}
+
+// Gemini: extracted movement-start grid/service/vehicle-sound handling from EVENT_InitNewSoldierAnim
+static BOOLEAN HandleMoveAnimStart( SOLDIERTYPE *pSoldier, UINT16 usNewState, BOOLEAN fForce )
+{
+	if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && !( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_MOVING ) || ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && fForce ) )
+	{
+		BOOLEAN fKeepMoving;
+
+		if (usNewState == CRAWLING && pSoldier->usDontUpdateNewGridNoOnMoveAnimChange == LOCKED_NO_NEWGRIDNO)
+		{
+			// Turn off lock once we are crawling once...
+			pSoldier->usDontUpdateNewGridNoOnMoveAnimChange = 1;
+		}
+
+		// ATE: Additional check here if we have just been told to update animation ONLY, not goto gridno stuff...
+		if (!pSoldier->usDontUpdateNewGridNoOnMoveAnimChange && pSoldier->usAnimState != PRONE_UP)
+		{
+			if ( usNewState != SWATTING  )
+			{
+				DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Handling New gridNo for %d: Old %s, New %s", pSoldier->ubID, gAnimControl[ pSoldier->usAnimState ].zAnimStr , gAnimControl[ usNewState ].zAnimStr)  );
+
+				if ( !( gAnimControl[ usNewState ].uiFlags & ANIM_SPECIALMOVE ) )
+				{
+					// Handle goto new tile...
+					if ( HandleGotoNewGridNo( pSoldier, &fKeepMoving, TRUE, usNewState ) )
+					{
+						DebugAI(String("EVENT_InitNewSoldierAnim: HandleGotoNewGridNo returned fKeepMoving=%d", fKeepMoving));
+						if ( !fKeepMoving )
+						{
+							return( FALSE );
+						}
+
+						// Make sure desy = zeroed out...
+						// this->flags.fPastXDest = this->flags.fPastYDest = FALSE;
+					}
+					else
+					{
+						if ( pSoldier->bBreathCollapsed )
+						{
+							// UNset UI
+							UnSetUIBusy( pSoldier->ubID );
+
+							SoldierCollapse( pSoldier );
+
+							pSoldier->bBreathCollapsed = FALSE;
+						}
+						return( FALSE );
+					}
+				}
+				else
+				{
+					// Change desired direction
+					// Just change direction
+					pSoldier->EVENT_InternalSetSoldierDestination( (UINT8) pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], FALSE, pSoldier->usAnimState );
+				}
+
+				//check for services
+				pSoldier->ReceivingSoldierCancelServices( );
+				pSoldier->GivingSoldierCancelServices( );
+
+
+				// Check if we are a vehicle, and start playing noise sound....
+				if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
+				{
+					HandleVehicleMovementSound( pSoldier, TRUE );
+				}
+			}
+		}
+	}
+	else
+	{
+		// Check for stopping movement noise...
+		if ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
+		{
+			HandleVehicleMovementSound( pSoldier, FALSE );
+
+			// If a vehicle, set hewight to 0
+			pSoldier->SetSoldierHeight( (FLOAT)( 0 ) );
+		}
+
+	}
+
+	// Reset to false always.....
+	// ( Unless locked )
+	if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING )
+	{
+		// 0verhaul:  **** Special hack!!!!
+		//   If a merc begins to go prone while moving, the LOCKED_NO_NEWGRIDNO is set.  If the merc never finishes
+		// going prone, either due to interrupting the stance change with a different stance change, or other possible
+		// factors such as maybe getting shot (this is realtime so an enemy could see him), it stays on locked.  Once
+		// it stays on locked, the soldier will be unable to navigate around obstacles but will simply stay put
+		// twitching.  Since the LOCKED is only set when going prone, this unsets it.
+		if ( pSoldier->usDontUpdateNewGridNoOnMoveAnimChange != LOCKED_NO_NEWGRIDNO || 
+			(pSoldier->usDontUpdateNewGridNoOnMoveAnimChange == LOCKED_NO_NEWGRIDNO && pSoldier->usAnimState != PRONE_DOWN))
+		{
+			pSoldier->usDontUpdateNewGridNoOnMoveAnimChange = FALSE;
+		}
+	}
+
+	return( TRUE );
+}
+
+// Gemini: extracted state-specific AP/BP deduction and setup switch from EVENT_InitNewSoldierAnim
+static void ApplyNewSoldierAnimStateEffects( SOLDIERTYPE *pSoldier, UINT16 usNewState )
+{
+	INT16		sAPCost = 0;
+	INT32		sBPCost = 0;
+
+	if ( pSoldier->ubID < MAX_NUM_SOLDIERS )
+	{
+
+		// Do special things based on new state
+		// CHRISL: Make changes so that we charge extra APs while wearing a backpack while using new inventory system
+		switch( usNewState )
+		{
+		case STANDING:
+
+			// Update desired height
+			pSoldier->ubDesiredHeight		 = ANIM_STAND;
+			break;
+
+		case CROUCHING:
+
+			// Update desired height
+			pSoldier->ubDesiredHeight		 = ANIM_CROUCH;
+			break;
+
+		case PRONE:
+
+			// Update desired height
+			pSoldier->ubDesiredHeight		 = ANIM_PRONE;
+			break;
+
+		case READY_RIFLE_STAND:
+		case READY_RIFLE_PRONE:
+		case READY_RIFLE_CROUCH:
+		case READY_DUAL_STAND:
+		case READY_DUAL_CROUCH:
+		case READY_DUAL_PRONE:
+		case READY_ALTERNATIVE_STAND:
+			// OK, get points to ready weapon....
+			if ( !pSoldier->flags.fDontChargeReadyAPs )
+			{
+				sAPCost = GetAPsToReadyWeapon( pSoldier, usNewState );
+				// SANDRO - get BP cost for weapon manipulating
+				if ( gGameExternalOptions.ubEnergyCostForWeaponWeight )
+					sBPCost = sAPCost * GetBPCostPer10APsForGunHolding( pSoldier ) / 10;
+				else 
+					sBPCost = 0;
+				DeductPoints( pSoldier, sAPCost, sBPCost, BEFORESHOT_INTERRUPT );
+			}
+			else
+			{
+				pSoldier->flags.fDontChargeReadyAPs = FALSE;
+			}
+			break;
+
+		case WALKING:
+		case WALKING_WEAPON_RDY:
+		case WALKING_DUAL_RDY:
+		case WALKING_ALTERNATIVE_RDY:
+
+			pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			break;
+
+		case SWATTING:
+
+			pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			break;
+
+		case CRAWLING:
+
+			// Turn off flag...
+			pSoldier->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
+			break;
+
+		case RUNNING:
+
+			// Only if our previous is not running
+			if ( pSoldier->usAnimState != RUNNING )
+			{
+				sAPCost = GetAPsStartRun(pSoldier);
+				DeductPoints( pSoldier, sAPCost, sBPCost, MOVEMENT_INTERRUPT );
+			}
+			// Set pending action count to 0
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
+			break;
+
+		case ADULTMONSTER_WALKING:
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			break;
+
+		case ROBOT_WALK:
+			pSoldier->aiData.ubPendingActionAnimCount = 0;
+			break;
+
+		case KNEEL_UP:
+		case KNEEL_DOWN:
+		case BIGMERC_CROUCH_TRANS_INTO:
+		case BIGMERC_CROUCH_TRANS_OUTOF:
+
+			if ( !pSoldier->flags.fDontChargeAPsForStanceChange )
+			{
+				// CHRISL
+				// SANDRO - APBPConstants[AP_CROUCH] changed to GetAPsCrouch()
+				if(usNewState == KNEEL_UP || usNewState == BIGMERC_CROUCH_TRANS_OUTOF)
+				{
+					sAPCost=GetAPsCrouch(pSoldier, TRUE*2);
+					sBPCost=APBPConstants[BP_CROUCH]+2;
+				}
+				else
+				{
+					sAPCost=GetAPsCrouch(pSoldier, TRUE);
+					sBPCost=APBPConstants[BP_CROUCH]+1;
+				}
+				DeductPoints( pSoldier, sAPCost, sBPCost );
+			}
+			pSoldier->flags.fDontChargeAPsForStanceChange = FALSE;
+			break;
+
+		case PRONE_UP:
+		case PRONE_DOWN:
+
+			// ATE: If we are NOT waiting for prone down...
+			if ( pSoldier->flags.bTurningFromPronePosition < TURNING_FROM_PRONE_START_UP_FROM_MOVE && !pSoldier->flags.fDontChargeAPsForStanceChange )
+			{
+				// r8635
+				// silversurfer: of course we deduct points for stance changes!
+				// ATE: Don't do this if we are still 'moving'....
+				// SANDRO - APBPConstants[AP_PRONE] changed to GetAPsProne()
+				//if ( this->sGridNo == this->pathing.sFinalDestination || this->pathing.usPathIndex == 0 )
+				//{
+					// CHRISL
+					if(usNewState == PRONE_UP)
+					{
+						sAPCost=GetAPsProne(pSoldier, TRUE*2);
+						sBPCost=APBPConstants[BP_PRONE]+2;
+					}
+					else
+					{
+						sAPCost=GetAPsProne(pSoldier, TRUE);
+						sBPCost=APBPConstants[BP_PRONE]+1;
+					}
+					DeductPoints( pSoldier, sAPCost, sBPCost );
+				//}
+			}
+			pSoldier->flags.fDontChargeAPsForStanceChange = FALSE;
+			break;
+
+			//Deduct points for stance change
+			//sAPCost = GetAPsToChangeStance( this, gAnimControl[ usNewState ].ubEndHeight );
+			//DeductPoints( this, sAPCost, 0 );
+			//break;
+
+		case START_AID:
+		case START_AID_PRN:
+
+			DeductPoints(pSoldier, APBPConstants[AP_START_FIRST_AID], pSoldier->IsSoldierPC() ? APBPConstants[BP_START_FIRST_AID] : 0);
+			break;
+
+		case CUTTING_FENCE:
+			DeductPoints( pSoldier, APBPConstants[AP_USEWIRECUTTERS], APBPConstants[BP_USEWIRECUTTERS], AFTERACTION_INTERRUPT );
+			break;
+
+		case PLANT_BOMB:
+
+			if(Item[pSoldier->inv[HANDPOS].usItem].mine == 1)	// bury a mine
+				DeductPoints( pSoldier, GetAPsToPlantMine( pSoldier ), APBPConstants[BP_BURY_MINE] ); // changed by SANDRO
+			else
+				DeductPoints( pSoldier, GetAPsToDropBomb( pSoldier ), APBPConstants[BP_DROP_BOMB] ); // changed by SANDRO
+			break;
+
+		case STEAL_ITEM:
+
+			// we will deduct APs for this elsewhere (see weapons.cpp) - SANDRO
+			//DeductPoints( this, APBPConstants[AP_STEAL_ITEM], 0 );
+			break;
+
+		case CROW_DIE:
+
+			// Delete shadow of crow....
+			if ( pSoldier->pAniTile != NULL )
+			{
+				DeleteAniTile( pSoldier->pAniTile );
+				pSoldier->pAniTile = NULL;
+			}
+			break;
+
+		case CROW_FLY:
+
+			// Ate: startup a shadow ( if gridno is set )
+			HandleCrowShadowNewGridNo( pSoldier );
+			break;
+
+		case CROW_EAT:
+
+			// ATE: Make sure height level is 0....
+			pSoldier->SetSoldierHeight( (FLOAT)(0) );
+			HandleCrowShadowRemoveGridNo( pSoldier );
+			break;
+
+		case USE_REMOTE:
+
+			DeductPoints( pSoldier, APBPConstants[AP_USE_REMOTE], 0, AFTERACTION_INTERRUPT );
+			break;
+
+		case REFUEL_VEHICLE:
+
+			DeductPoints(pSoldier, APBPConstants[AP_REFUEL_VEHICLE], 0, AFTERACTION_INTERRUPT);
+			break;
+
+		case GOTO_REPAIRMAN:
+
+			DeductPoints(pSoldier, APBPConstants[AP_START_REPAIR], 0, AFTERACTION_INTERRUPT);
+			break;
+
+		case TAKE_BLOOD_FROM_CORPSE:
+
+			DeductPoints(pSoldier, APBPConstants[AP_TAKE_BLOOD], 0, AFTERACTION_INTERRUPT);
+			break;
+
+		//case PUNCH:
+
+			//Deduct points for punching
+			//sAPCost = MinAPsToAttack( this, this->sGridNo, FALSE );
+			//DeductPoints( this, sAPCost, 0 );
+			//break;
+
+		case HOPFENCE:
+
+			// CHRISL
+			// SANDRO - changed this a bit
+			if(FindBackpackOnSoldier( pSoldier ) != ITEM_NOT_FOUND )
+				DeductPoints( pSoldier, GetAPsToJumpFence( pSoldier, TRUE ), GetBPsToJumpFence( pSoldier, TRUE ), SP_MOVEMENT_INTERRUPT );
+			else
+				DeductPoints( pSoldier, GetAPsToJumpFence( pSoldier, FALSE ), GetBPsToJumpFence( pSoldier, FALSE ), SP_MOVEMENT_INTERRUPT );
+			break;
+			
+		case JUMPWINDOWS:
+			if (FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
+				DeductPoints(pSoldier, GetAPsToJumpThroughWindows(pSoldier, TRUE), GetBPsToJumpThroughWindows(pSoldier, TRUE), SP_MOVEMENT_INTERRUPT);
+			else
+				DeductPoints(pSoldier, GetAPsToJumpThroughWindows(pSoldier, FALSE), GetBPsToJumpThroughWindows(pSoldier, FALSE), SP_MOVEMENT_INTERRUPT);
+			break;
+
+			// Deduct aps for falling down....
+		case FALLBACK_HIT_STAND:
+		case FALLFORWARD_FROMHIT_STAND:
+
+			DeductPoints( pSoldier, APBPConstants[AP_FALL_DOWN], APBPConstants[BP_FALL_DOWN], DISABLED_INTERRUPT );
+			break;
+
+		case FALLFORWARD_FROMHIT_CROUCH:
+
+			DeductPoints( pSoldier, (APBPConstants[AP_FALL_DOWN]/2), (APBPConstants[BP_FALL_DOWN]/2), DISABLED_INTERRUPT );
+			break;
+
+		case QUEEN_SWIPE:
+
+			// ATE: set damage counter...
+			pSoldier->aiData.uiPendingActionData1 = 0;
+			break;
+
+		case CLIMBDOWNROOF:
+
+			// disable sight
+			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
+
+			DeductPoints( pSoldier, GetAPsToClimbRoof( pSoldier, TRUE), GetBPsToClimbRoof( pSoldier, TRUE), SP_MOVEMENT_INTERRUPT ); // changed by SANDRO
+			break;
+
+		case CLIMBUPROOF:
+
+			// disable sight
+			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
+
+			DeductPoints( pSoldier, GetAPsToClimbRoof( pSoldier, FALSE), GetBPsToClimbRoof( pSoldier, FALSE), SP_MOVEMENT_INTERRUPT ); // changed by SANDRO
+			break;
+			
+		case JUMPDOWNWALL:
+
+			// disable sight
+			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
+
+			DeductPoints( pSoldier, GetAPsToJumpWall( pSoldier, TRUE), GetBPsToJumpWall( pSoldier, TRUE), SP_MOVEMENT_INTERRUPT ); 
+			break;
+
+		case JUMPUPWALL:
+
+			// disable sight
+			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
+
+			DeductPoints( pSoldier, GetAPsToJumpWall( pSoldier, FALSE), GetBPsToJumpWall( pSoldier, FALSE), SP_MOVEMENT_INTERRUPT ); 
+			break;
+
+		case JUMP_OVER_BLOCKING_PERSON:
+			// Set path....
+			{
+				INT32 usNewGridNo;
+
+				DeductPoints( pSoldier, GetAPsToJumpOver( pSoldier ), APBPConstants[BP_JUMP_OVER], SP_MOVEMENT_INTERRUPT );
+
+				usNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( pSoldier->ubDirection ) );
+				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( pSoldier->ubDirection ) );
+
+				pSoldier->sPlotSrcGrid = pSoldier->sGridNo;
+				pSoldier->flags.fPastXDest = FALSE;
+				pSoldier->flags.fPastYDest = FALSE;
+				pSoldier->pathing.usPathDataSize = 0;
+				pSoldier->pathing.usPathIndex    = 0;
+				pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathDataSize ] = pSoldier->ubDirection;
+				pSoldier->pathing.usPathDataSize++;
+				pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathDataSize ] = pSoldier->ubDirection;
+				pSoldier->pathing.usPathDataSize++;
+				pSoldier->pathing.sFinalDestination = usNewGridNo;
+				// Set direction
+				pSoldier->EVENT_InternalSetSoldierDestination( (UINT8) pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], FALSE, JUMP_OVER_BLOCKING_PERSON );
+			}
+			break;
+
+		case LONG_JUMP:
+			// Set path....
+			{
+				INT32 usNewGridNo;
+
+				DeductPoints( pSoldier, GetAPsToJumpOver( pSoldier ), APBPConstants[BP_JUMP_OVER], SP_MOVEMENT_INTERRUPT );
+
+				usNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( pSoldier->ubDirection ) );
+				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( pSoldier->ubDirection ) );
+				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( pSoldier->ubDirection ) );
+
+				pSoldier->sPlotSrcGrid = pSoldier->sGridNo;
+				pSoldier->flags.fPastXDest = FALSE;
+				pSoldier->flags.fPastYDest = FALSE;
+				pSoldier->pathing.usPathDataSize = 0;
+				pSoldier->pathing.usPathIndex    = 0;
+				pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathDataSize ] = pSoldier->ubDirection;
+				pSoldier->pathing.usPathDataSize++;
+				pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathDataSize ] = pSoldier->ubDirection;
+				pSoldier->pathing.usPathDataSize++;
+				pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathDataSize ] = pSoldier->ubDirection;
+				pSoldier->pathing.usPathDataSize++;
+				pSoldier->pathing.sFinalDestination = usNewGridNo;
+				// Set direction
+				pSoldier->EVENT_InternalSetSoldierDestination( (UINT8) pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], FALSE, LONG_JUMP );
+			}
+			break;
+
+
+		case GENERIC_HIT_STAND:
+		case GENERIC_HIT_CROUCH:
+		case STANDING_BURST_HIT:
+		case ADULTMONSTER_HIT:
+		case ADULTMONSTER_DYING:
+		case COW_HIT:
+		case COW_DYING:
+		case BLOODCAT_HIT:
+		case BLOODCAT_DYING:
+		case WATER_HIT:
+		case WATER_DIE:
+		case DEEP_WATER_HIT:
+		case DEEP_WATER_DIE:
+		case RIFLE_STAND_HIT:
+		case LARVAE_HIT:
+		case LARVAE_DIE:
+		case QUEEN_HIT:
+		case QUEEN_DIE:
+		case INFANT_HIT:
+		case INFANT_DIE:
+		case CRIPPLE_HIT:
+		case CRIPPLE_DIE:
+		case CRIPPLE_DIE_FLYBACK:
+		case ROBOTNW_HIT:
+		case ROBOTNW_DIE:
+
+			// Set getting hit flag to TRUE
+			pSoldier->flags.fGettingHit = TRUE;
+			break;
+
+		case CHARIOTS_OF_FIRE:
+		case BODYEXPLODING:
+
+			// Merc on fire!
+			pSoldier->aiData.uiPendingActionData1 = PlaySoldierJA2Sample( pSoldier->ubID, ( FIRE_ON_MERC ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 5, SoundDir( pSoldier->sGridNo ), TRUE );
+			break;
+		}
+	}
+}
+
+// THIS IS CALLED FROM AN EVENT ( S_CHANGESTATE )!
+BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStartingAniCode, BOOLEAN fForce )
+{
+	DebugMsg(TOPIC_JA2,DBG_LEVEL_3,"EVENT_InitNewSoldierAnim");
+	INT32  usNewGridNo = 0;
+	UINT32	uiOldAnimFlags;
+	UINT32  uiNewAnimFlags;
+	UINT16	usSubState;
+	UINT16	usItem;
+	BOOLEAN	fTryingToRestart = FALSE;
+
+	CHECKF( usNewState < NUMANIMATIONSTATES );
+	//DebugAI(AI_MSG_INFO, this, String("EVENT_InitNewSoldierAnim usNewState %d %s usStartingAniCode %d fForce %d", usNewState, gAnimControl[usNewState].zAnimStr, usStartingAniCode, fForce));
+	//DebugAI(AI_MSG_INFO, this, String("current height %d new height %d", gAnimControl[this->usAnimState].ubEndHeight, gAnimControl[usNewState].ubEndHeight));
+
+	///////////////////////////////////////////////////////////////////////
+	//			DO SOME CHECKS ON OUR NEW ANIMATION!
+	/////////////////////////////////////////////////////////////////////
+
+	PlayGrenadeThrowInitSounds( this, usNewState );
 
 	// If we are NOT loading a game, continue normally
 	if( !(gTacticalStatus.uiFlags & LOADING_SAVED_GAME ) )
@@ -2557,212 +2878,15 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 			} 
 		}
 
-		if ( usNewState == ADJACENT_GET_ITEM )
+		if ( HandlePendingDirectionAnimRedirect( this, usNewState ) )
 		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				EVENT_InternalSetSoldierDesiredDirection( this, this->ubPendingDirection, FALSE, this->usAnimState );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = ADJACENT_GET_ITEM;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-
-		if ( usNewState == ADJACENT_GET_ITEM_CROUCHED )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				EVENT_InternalSetSoldierDesiredDirection( this, this->ubPendingDirection, FALSE, this->usAnimState );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = ADJACENT_GET_ITEM_CROUCHED;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-
-		if ( usNewState == CLIMBUPROOF )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				this->EVENT_SetSoldierDesiredDirection( this->ubPendingDirection );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = CLIMBUPROOF;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-
-		if ( usNewState == CLIMBDOWNROOF )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				this->EVENT_SetSoldierDesiredDirection( this->ubPendingDirection );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = CLIMBDOWNROOF;
-				this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-		
-		if ( usNewState == JUMPUPWALL )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				this->EVENT_SetSoldierDesiredDirection( this->ubPendingDirection );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = JUMPUPWALL;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-
-		if ( usNewState == JUMPDOWNWALL )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				this->EVENT_SetSoldierDesiredDirection( this->ubPendingDirection );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = JUMPDOWNWALL;
-				this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
-		}
-
-		if ( usNewState == START_AID_PRN )
-		{
-			if ( this->ubPendingDirection != NO_PENDING_DIRECTION )
-			{
-				this->EVENT_SetSoldierDesiredDirection( this->ubPendingDirection );
-				this->ubPendingDirection = NO_PENDING_DIRECTION;
-				this->usPendingAnimation = START_AID_PRN;
-				this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_ON;
-				this->flags.fTurningUntilDone	 = TRUE;
-				this->ubPendingStanceChange = ANIM_PRONE;
-				this->SoldierGotoStationaryStance( );
-				return( TRUE );
-			}
+			return( TRUE );
 		}
 
 		// ATE: Don't raise/lower automatically if we are low on health,
 		// as our gun looks lowered anyway....
 		//if ( this->stats.bLife > INJURED_CHANGE_THREASHOLD )
-		if (!this->MercInWater())
-		{
-			// Don't do some of this if we are a monster!
-			// ATE: LOWER AIMATION IS GOOD, RAISE ONE HOWEVER MAY CAUSE PROBLEMS FOR AI....
-			if ( !(this->flags.uiStatusFlags & SOLDIER_MONSTER ) && this->ubBodyType != ROBOTNOWEAPON && this->bTeam == gbPlayerNum )
-			{
-				// If this animation is a raise_weapon animation
-				if ( ( gAnimControl[ usNewState ].uiFlags & ANIM_RAISE_WEAPON ) && !( gAnimControl[ this->usAnimState ].uiFlags & ( ANIM_RAISE_WEAPON | ANIM_NOCHANGE_WEAPON ) ) )
-				{
-					// We are told that we need to rasie weapon
-					// Do so only if
-					// 1) We have a rifle in hand...
-					//usItem = this->inv[ HANDPOS ].usItem;
-
-					if ( this->inv[ HANDPOS ].exists() == true && (Item[ usItem ].twohanded ) && !Item[usItem].rocketlauncher )
-					{
-						// Switch on height!
-						switch( gAnimControl[ this->usAnimState ].ubEndHeight )
-						{
-						case ANIM_STAND:
-
-							// 2) OK, all's fine... lower weapon first....
-							this->usPendingAnimation = usNewState;
-							// Set new state to be animation to move to new stance
-							usNewState = RAISE_RIFLE;
-						}
-					}
-				}
-
-				// If this animation is a lower_weapon animation
-				if ( ( gAnimControl[ usNewState ].uiFlags & ANIM_LOWER_WEAPON ) && !( gAnimControl[ this->usAnimState ].uiFlags & ( ANIM_LOWER_WEAPON | ANIM_NOCHANGE_WEAPON ) ) )
-				{
-					// We are told that we need to rasie weapon
-					// Do so only if
-					// 1) We have a rifle in hand...
-					//usItem = this->inv[ HANDPOS ].usItem;
-
-					if ( this->inv[ HANDPOS ].exists() == true && (Item[ usItem ].twohanded ) && !Item[usItem].rocketlauncher )
-					{
-						// Switch on height!
-						switch( gAnimControl[ this->usAnimState ].ubEndHeight )
-						{
-						case ANIM_STAND:
-
-							// 2) OK, all's fine... lower weapon first....
-							this->usPendingAnimation = usNewState;
-							// Set new state to be animation to move to new stance
-							usNewState = LOWER_RIFLE;
-						}
-					}
-				}
-			}
-		}
-
-		// Are we cowering and are trying to move, getup first...
-		//if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && this->usAnimState == COWERING && gAnimControl[ usNewState ].ubEndHeight == ANIM_STAND )
-		if ( this->usAnimState == COWERING )
-		{
-			if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_STAND )
-			{
-				this->usPendingAnimation = usNewState;
-				this->ubDesiredHeight = ANIM_STAND;
-				usNewState = END_COWER;
-			}
-			else if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_CROUCH )
-			{
-				this->usPendingAnimation = usNewState;
-				this->ubDesiredHeight = ANIM_CROUCH;
-				usNewState = END_COWER_CROUCHED;
-			}
-		}
-		else if( this->usAnimState == COWERING_PRONE )
-		{
-			if ( gAnimControl[ usNewState ].ubEndHeight == ANIM_PRONE )
-			{
-				this->usPendingAnimation = usNewState;
-				this->ubDesiredHeight = ANIM_PRONE;
-				usNewState = END_COWER_PRONE;
-			}
-		}
-
-		// If we want to start swatting, put a pending animation
-		if( this->usAnimState != START_SWAT && usNewState == SWATTING )
-		{
-			// Set new state to be animation to move to new stance
-			usNewState = START_SWAT;
-		}
-
-		if( this->usAnimState == SWATTING && usNewState == CROUCHING )
-		{
-			// Set new state to be animation to move to new stance
-			usNewState = END_SWAT;
-		}
-		///***ddd{
-		if( (this->usAnimState == SWATTING_WK || this->usAnimState == SWAT_BACKWARDS 
-			|| this->usAnimState == SWAT_BACKWARDS_NOTHING || this->usAnimState == SWAT_BACKWARDS_WK)
-			&& usNewState == CROUCHING )
-		{
-			// Set new state to be animation to move to new stance
-			usNewState = END_SWAT;
-		}
-		///***ddd}
-
-		if( this->usAnimState == WALKING && usNewState == STANDING && this->stats.bLife < INJURED_CHANGE_THREASHOLD && this->ubBodyType <= REGFEMALE && !this->MercInWater( ) )
-		{
-			// Set new state to be animation to move to new stance
-			usNewState = END_HURT_WALKING;
-		}
+		RemapPreBodyTypeAnimState( this, usItem, &usNewState );
 
 		// Check if we are an enemy, and we are in an animation what should be overriden
 		// by if he sees us or not.
@@ -2792,185 +2916,9 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 		// OK, make guy transition if a big merc...
 		//if ( ( this->uiAnimSubFlags & SUB_ANIM_BIGGUYTHREATENSTANCE ) && !( this->uiAnimSubFlags & SUB_ANIM_BIGGUYSHOOT2 ) )
-		if ( this->ubBodyType == BIGMALE )
+		if ( !RemapPostBodyTypeAnimState( this, usItem, &usNewState ) )
 		{
-			// SANDRO - we are changing crouching animation here to the old vanilla one, don't do that if alt animations are used
-			if ( !DecideAltAnimForBigMerc( this ) )
-			{
-				if ( usNewState == KNEEL_DOWN && this->usAnimState != BIGMERC_CROUCH_TRANS_INTO )
-				{
-					//UINT16 usItem;
-
-					// Do we have a rifle?
-					//usItem = this->inv[ HANDPOS ].usItem;
-
-					if ( this->inv[ HANDPOS ].exists() == true )
-					{
-						if ( Item[ usItem ].usItemClass == IC_GUN && !Item[usItem].rocketlauncher )
-						{
-							//						if ( (Item[ usItem ].fFlags & ITEM_TWO_HANDED) )
-							if ( (Item[ usItem ].twohanded ) )
-							{
-								usNewState = BIGMERC_CROUCH_TRANS_INTO;
-							}
-						}
-					}
-				}
-
-				if ( usNewState == KNEEL_UP && this->usAnimState != BIGMERC_CROUCH_TRANS_OUTOF )
-				{
-					//UINT16 usItem;
-
-					// Do we have a rifle?
-					//usItem = this->inv[ HANDPOS ].usItem;
-
-					if ( this->inv[ HANDPOS ].exists() == true )
-					{
-						if ( Item[ usItem ].usItemClass == IC_GUN && !Item[usItem].rocketlauncher )
-						{
-							//						if ( (Item[ usItem ].fFlags & ITEM_TWO_HANDED) )
-							if ( (Item[ usItem ].twohanded ) )
-							{
-								usNewState = BIGMERC_CROUCH_TRANS_OUTOF;
-							}
-						}
-					}
-				}
-			}
-		}
-
-		// OK, if we have reverse set, do the side step!
-		if ( this->bReverse )
-		{
-			if ( usNewState == WALKING || usNewState == RUNNING || usNewState == SWATTING
-				//*** ddd
-				|| usNewState == SWATTING_WK)
-			{
-				// CHECK FOR SIDEWAYS!
-				//if ( this->ubDirection == gPurpendicularDirection[ this->ubDirection ][ this->pathing.usPathingData[ this->pathing.usPathIndex ] ] )
-				if (!(this->flags.uiStatusFlags & SOLDIER_VEHICLE) && this->ubDirection == gPurpendicularDirection[this->ubDirection][this->pathing.usPathingData[this->pathing.usPathIndex]])
-				{
-					// We are perpendicular!
-					// SANDRO - wait wait wait!!! We need to determine if gonna sidestep with weapon raised
-					if (( (gAnimControl[ this->usAnimState ].uiFlags & ANIM_FIREREADY ) ||
-						(gAnimControl[ this->usAnimState ].uiFlags & ANIM_FIRE ) ) && gGameExternalOptions.fAllowWalkingWithWeaponRaised )
-					{
-						if ( this->inv[ HANDPOS ].exists() && 
-							(Item[usItem].usItemClass == IC_GUN || Item[usItem].usItemClass == IC_LAUNCHER && Item[usItem].grenadelauncher) &&
-							!Item[usItem].rocketlauncher)
-						{
-							if ( this->IsValidSecondHandShot() )
-							{
-								usNewState = SIDE_STEP_DUAL_RDY;
-							}
-							else if ( gAnimControl[ this->usAnimState ].uiFlags & ANIM_ALT_WEAPON_HOLDING )
-							{
-								usNewState = SIDE_STEP_ALTERNATIVE_RDY;
-							}
-							else   
-							{
-								usNewState = SIDE_STEP_WEAPON_RDY;	
-							}
-						}
-					}
-					else
-					{
-						usNewState = SIDE_STEP;
-					}
-				}
-				else
-				{
-					if ( gAnimControl[ this->usAnimState ].ubEndHeight == ANIM_CROUCH )
-					{	
-						if( this->inv[ HANDPOS ].exists() == true && Item[ usItem ].usItemClass == IC_GUN && Item[ usItem ].twohanded && !Item[usItem].rocketlauncher)   
-							usNewState = SWAT_BACKWARDS;
-						else
-							usNewState = SWAT_BACKWARDS_NOTHING;
-                        // move backward crouching, with a knife
-						if( this->inv[ HANDPOS ].exists() == true && 
-							//(this->ubBodyType == BIGMALE || this->ubBodyType == REGFEMALE )&&
-							(Item[ usItem ].usItemClass == IC_BLADE || Item[ usItem ].usItemClass == IC_THROWING_KNIFE)   )
-							usNewState = SWAT_BACKWARDS_WK;
-																		
-					}
-					else
-					{
-						// Here, change to  opposite direction
-						usNewState = WALK_BACKWARDS;
-					}
-				}
-			}
-			//***08.12.2008*** added roll animation ;) ddd			
-			else if( usNewState == CRAWLING 
-				&& this->ubDirection == 
-				gPurpendicularDirection[ this->ubDirection ][ this->pathing.usPathingData
-				[ this->pathing.usPathIndex  ] ])
-			{
-				if( QuickestDirection( this->ubDirection, this->pathing.usPathingData[ this->pathing.usPathIndex] ) > 0 )
-					usNewState = ROLL_PRONE_R;
-				else if( QuickestDirection( this->ubDirection, this->pathing.usPathingData[ this->pathing.usPathIndex ] ) < 0 )
-					usNewState = ROLL_PRONE_L;
-
-				if( usNewState != CRAWLING )
-				{
-					if( this->ubDirection % 2 == 0 )
-						gAnimControl[usNewState].dMovementChange = (FLOAT)0.8;
-					else
-						gAnimControl[usNewState].dMovementChange = (FLOAT)1.1;
-				}
-			}///
-
-		}
-
-		// ATE: Patch hole for breath collapse for roofs, fences
-		if ( usNewState == JUMPUPWALL || usNewState == JUMPDOWNWALL || usNewState == CLIMBUPROOF || usNewState == CLIMBDOWNROOF || usNewState == HOPFENCE || usNewState == JUMPWINDOWS)
-		{
-			// Check for breath collapse if a given animation like
-			if ( this->CheckForBreathCollapse( ) || this->bCollapsed )
-			{
-				// UNset UI
-				UnSetUIBusy( this->ubID );
-
-				SoldierCollapse( this );
-
-				this->bBreathCollapsed = FALSE;
-
-				return( FALSE );
-
-			}
-		}
-
-		// If we are in water.....and trying to run, change to run
-		if ( this->MercInWater() )
-		{
-			// Check animation
-			// Change to walking
-			if ( usNewState == RUNNING )
-			{
-				usNewState = WALKING;
-			}
-		}
-		// SANDRO - check if we are gonna move with weapon raised
-		else if (( (gAnimControl[ this->usAnimState ].uiFlags & ANIM_FIREREADY ) ||
-				(gAnimControl[ this->usAnimState ].uiFlags & ANIM_FIRE ) ) && ( usNewState == WALKING ) && gGameExternalOptions.fAllowWalkingWithWeaponRaised )
-		{
-			if ( this->inv[ HANDPOS ].exists() && 
-				(Item[usItem].usItemClass == IC_GUN || Item[usItem].usItemClass == IC_LAUNCHER && Item[usItem].grenadelauncher) &&
-				!Item[usItem].rocketlauncher)
-			{
-				if ( this->IsValidSecondHandShot() )
-				{
-					usNewState = WALKING_DUAL_RDY;
-				}
-				else if ( gAnimControl[ this->usAnimState ].uiFlags & ANIM_ALT_WEAPON_HOLDING )
-				{
-					usNewState = WALKING_ALTERNATIVE_RDY;	
-				}
-				else
-				{
-					usNewState = WALKING_WEAPON_RDY;	
-				}
-			}
+			return( FALSE );
 		}
 
 		// Turn off anipause flag for any anim!
@@ -2983,99 +2931,9 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 		// Handle buddy beginning to move...
 		// check new gridno, etc
 		// ATE: Added: Make check that old anim is not a moving one as well
-		if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && !( gAnimControl[ this->usAnimState ].uiFlags & ANIM_MOVING ) || ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING && fForce ) )
+		if ( !HandleMoveAnimStart( this, usNewState, fForce ) )
 		{
-			BOOLEAN fKeepMoving;
-
-			if (usNewState == CRAWLING && this->usDontUpdateNewGridNoOnMoveAnimChange == LOCKED_NO_NEWGRIDNO)
-			{
-				// Turn off lock once we are crawling once...
-				this->usDontUpdateNewGridNoOnMoveAnimChange = 1;
-			}
-
-			// ATE: Additional check here if we have just been told to update animation ONLY, not goto gridno stuff...
-			if (!this->usDontUpdateNewGridNoOnMoveAnimChange && this->usAnimState != PRONE_UP)
-			{
-				if ( usNewState != SWATTING  )
-				{
-					DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Handling New gridNo for %d: Old %s, New %s", this->ubID, gAnimControl[ this->usAnimState ].zAnimStr , gAnimControl[ usNewState ].zAnimStr)  );
-
-					if ( !( gAnimControl[ usNewState ].uiFlags & ANIM_SPECIALMOVE ) )
-					{
-						// Handle goto new tile...
-						if ( HandleGotoNewGridNo( this, &fKeepMoving, TRUE, usNewState ) )
-						{
-							DebugAI(String("EVENT_InitNewSoldierAnim: HandleGotoNewGridNo returned fKeepMoving=%d", fKeepMoving));
-							if ( !fKeepMoving )
-							{
-								return( FALSE );
-							}
-
-							// Make sure desy = zeroed out...
-							// this->flags.fPastXDest = this->flags.fPastYDest = FALSE;
-						}
-						else
-						{
-							if ( this->bBreathCollapsed )
-							{
-								// UNset UI
-								UnSetUIBusy( this->ubID );
-
-								SoldierCollapse( this );
-
-								this->bBreathCollapsed = FALSE;
-							}
-							return( FALSE );
-						}
-					}
-					else
-					{
-						// Change desired direction
-						// Just change direction
-						this->EVENT_InternalSetSoldierDestination( (UINT8) this->pathing.usPathingData[ this->pathing.usPathIndex ], FALSE, this->usAnimState );
-					}
-
-					//check for services
-					this->ReceivingSoldierCancelServices( );
-					this->GivingSoldierCancelServices( );
-
-
-					// Check if we are a vehicle, and start playing noise sound....
-					if ( this->flags.uiStatusFlags & SOLDIER_VEHICLE )
-					{
-						HandleVehicleMovementSound( this, TRUE );
-					}
-				}
-			}
-		}
-		else
-		{
-			// Check for stopping movement noise...
-			if ( this->flags.uiStatusFlags & SOLDIER_VEHICLE )
-			{
-				HandleVehicleMovementSound( this, FALSE );
-
-				// If a vehicle, set hewight to 0
-				this->SetSoldierHeight( (FLOAT)( 0 ) );
-			}
-
-		}
-
-		// Reset to false always.....
-		// ( Unless locked )
-		if ( gAnimControl[ usNewState ].uiFlags & ANIM_MOVING )
-		{
-			// 0verhaul:  **** Special hack!!!!
-			//   If a merc begins to go prone while moving, the LOCKED_NO_NEWGRIDNO is set.  If the merc never finishes
-			// going prone, either due to interrupting the stance change with a different stance change, or other possible
-			// factors such as maybe getting shot (this is realtime so an enemy could see him), it stays on locked.  Once
-			// it stays on locked, the soldier will be unable to navigate around obstacles but will simply stay put
-			// twitching.  Since the LOCKED is only set when going prone, this unsets it.
-			if ( this->usDontUpdateNewGridNoOnMoveAnimChange != LOCKED_NO_NEWGRIDNO || 
-				(this->usDontUpdateNewGridNoOnMoveAnimChange == LOCKED_NO_NEWGRIDNO && this->usAnimState != PRONE_DOWN))
-			{
-				this->usDontUpdateNewGridNoOnMoveAnimChange = FALSE;
-			}
+			return( FALSE );
 		}
 
 		if ( fTryingToRestart )
@@ -3140,7 +2998,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 
 	if ( gAnimControl[ usNewState ].uiFlags & ANIM_UPDATEMOVEMENTMODE )
 	{
-		if ( this->bTeam == gbPlayerNum )
+		if ( this->bTeam == OUR_TEAM )
 		{
 			// this->usUIMovementMode =  GetMoveStateBasedOnStance( this, gAnimControl[ usNewState ].ubEndHeight );
 		}
@@ -3153,406 +3011,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 	}
 
 	// ONLY DO FOR EVERYONE BUT PLANNING GUYS
-	if ( this->ubID < MAX_NUM_SOLDIERS )
-	{
-
-		// Do special things based on new state
-		// CHRISL: Make changes so that we charge extra APs while wearing a backpack while using new inventory system
-		switch( usNewState )
-		{
-		case STANDING:
-
-			// Update desired height
-			this->ubDesiredHeight		 = ANIM_STAND;
-			break;
-
-		case CROUCHING:
-
-			// Update desired height
-			this->ubDesiredHeight		 = ANIM_CROUCH;
-			break;
-
-		case PRONE:
-
-			// Update desired height
-			this->ubDesiredHeight		 = ANIM_PRONE;
-			break;
-
-		case READY_RIFLE_STAND:
-		case READY_RIFLE_PRONE:
-		case READY_RIFLE_CROUCH:
-		case READY_DUAL_STAND:
-		case READY_DUAL_CROUCH:
-		case READY_DUAL_PRONE:
-		case READY_ALTERNATIVE_STAND:
-			// OK, get points to ready weapon....
-			if ( !this->flags.fDontChargeReadyAPs )
-			{
-				sAPCost = GetAPsToReadyWeapon( this, usNewState );
-				// SANDRO - get BP cost for weapon manipulating
-				if ( gGameExternalOptions.ubEnergyCostForWeaponWeight )
-					sBPCost = sAPCost * GetBPCostPer10APsForGunHolding( this ) / 10;
-				else 
-					sBPCost = 0;
-				DeductPoints( this, sAPCost, sBPCost, BEFORESHOT_INTERRUPT );
-			}
-			else
-			{
-				this->flags.fDontChargeReadyAPs = FALSE;
-			}
-			break;
-
-		case WALKING:
-		case WALKING_WEAPON_RDY:
-		case WALKING_DUAL_RDY:
-		case WALKING_ALTERNATIVE_RDY:
-
-			this->usPendingAnimation = NO_PENDING_ANIMATION;
-			this->aiData.ubPendingActionAnimCount = 0;
-			break;
-
-		case SWATTING:
-
-			this->usPendingAnimation = NO_PENDING_ANIMATION;
-			this->aiData.ubPendingActionAnimCount = 0;
-			break;
-
-		case CRAWLING:
-
-			// Turn off flag...
-			this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
-			this->aiData.ubPendingActionAnimCount = 0;
-			this->usPendingAnimation = NO_PENDING_ANIMATION;
-			break;
-
-		case RUNNING:
-
-			// Only if our previous is not running
-			if ( this->usAnimState != RUNNING )
-			{
-				sAPCost = GetAPsStartRun(this);
-				DeductPoints( this, sAPCost, sBPCost, MOVEMENT_INTERRUPT );
-			}
-			// Set pending action count to 0
-			this->aiData.ubPendingActionAnimCount = 0;
-			this->usPendingAnimation = NO_PENDING_ANIMATION;
-			break;
-
-		case ADULTMONSTER_WALKING:
-			this->aiData.ubPendingActionAnimCount = 0;
-			break;
-
-		case ROBOT_WALK:
-			this->aiData.ubPendingActionAnimCount = 0;
-			break;
-
-		case KNEEL_UP:
-		case KNEEL_DOWN:
-		case BIGMERC_CROUCH_TRANS_INTO:
-		case BIGMERC_CROUCH_TRANS_OUTOF:
-
-			if ( !this->flags.fDontChargeAPsForStanceChange )
-			{
-				// CHRISL
-				// SANDRO - APBPConstants[AP_CROUCH] changed to GetAPsCrouch()
-				if(UsingNewInventorySystem())
-				{
-					if(usNewState == KNEEL_UP || usNewState == BIGMERC_CROUCH_TRANS_OUTOF)
-					{
-						sAPCost=GetAPsCrouch(this, TRUE*2);
-						sBPCost=APBPConstants[BP_CROUCH]+2;
-					}
-					else
-					{
-						sAPCost=GetAPsCrouch(this, TRUE);
-						sBPCost=APBPConstants[BP_CROUCH]+1;
-					}
-				}
-				else
-				{
-					sAPCost=GetAPsCrouch(this, FALSE);
-					sBPCost=APBPConstants[BP_CROUCH];
-				}
-				DeductPoints( this, sAPCost, sBPCost );
-			}
-			this->flags.fDontChargeAPsForStanceChange = FALSE;
-			break;
-
-		case PRONE_UP:
-		case PRONE_DOWN:
-
-			// ATE: If we are NOT waiting for prone down...
-			if ( this->flags.bTurningFromPronePosition < TURNING_FROM_PRONE_START_UP_FROM_MOVE && !this->flags.fDontChargeAPsForStanceChange )
-			{
-				// r8635
-				// silversurfer: of course we deduct points for stance changes!
-				// ATE: Don't do this if we are still 'moving'....
-				// SANDRO - APBPConstants[AP_PRONE] changed to GetAPsProne()
-				//if ( this->sGridNo == this->pathing.sFinalDestination || this->pathing.usPathIndex == 0 )
-				//{
-					// CHRISL
-					if(UsingNewInventorySystem())
-					{
-						if(usNewState == PRONE_UP)
-						{
-							sAPCost=GetAPsProne(this, TRUE*2);
-							sBPCost=APBPConstants[BP_PRONE]+2;
-						}
-						else
-						{
-							sAPCost=GetAPsProne(this, TRUE);
-							sBPCost=APBPConstants[BP_PRONE]+1;
-						}
-					}
-					else
-					{
-						sAPCost=GetAPsProne(this, FALSE);
-						sBPCost=APBPConstants[BP_PRONE];
-					}
-					DeductPoints( this, sAPCost, sBPCost );
-				//}
-			}
-			this->flags.fDontChargeAPsForStanceChange = FALSE;
-			break;
-
-			//Deduct points for stance change
-			//sAPCost = GetAPsToChangeStance( this, gAnimControl[ usNewState ].ubEndHeight );
-			//DeductPoints( this, sAPCost, 0 );
-			//break;
-
-		case START_AID:
-		case START_AID_PRN:
-
-			DeductPoints(this, APBPConstants[AP_START_FIRST_AID], this->IsSoldierPC() ? APBPConstants[BP_START_FIRST_AID] : 0);
-			break;
-
-		case CUTTING_FENCE:
-			DeductPoints( this, APBPConstants[AP_USEWIRECUTTERS], APBPConstants[BP_USEWIRECUTTERS], AFTERACTION_INTERRUPT );
-			break;
-
-		case PLANT_BOMB:
-
-			if(Item[this->inv[HANDPOS].usItem].mine == 1)	// bury a mine
-				DeductPoints( this, GetAPsToPlantMine( this ), APBPConstants[BP_BURY_MINE] ); // changed by SANDRO
-			else
-				DeductPoints( this, GetAPsToDropBomb( this ), APBPConstants[BP_DROP_BOMB] ); // changed by SANDRO
-			break;
-
-		case STEAL_ITEM:
-
-			// we will deduct APs for this elsewhere (see weapons.cpp) - SANDRO
-			//DeductPoints( this, APBPConstants[AP_STEAL_ITEM], 0 );
-			break;
-
-		case CROW_DIE:
-
-			// Delete shadow of crow....
-			if ( this->pAniTile != NULL )
-			{
-				DeleteAniTile( this->pAniTile );
-				this->pAniTile = NULL;
-			}
-			break;
-
-		case CROW_FLY:
-
-			// Ate: startup a shadow ( if gridno is set )
-			HandleCrowShadowNewGridNo( this );
-			break;
-
-		case CROW_EAT:
-
-			// ATE: Make sure height level is 0....
-			this->SetSoldierHeight( (FLOAT)(0) );
-			HandleCrowShadowRemoveGridNo( this );
-			break;
-
-		case USE_REMOTE:
-
-			DeductPoints( this, APBPConstants[AP_USE_REMOTE], 0, AFTERACTION_INTERRUPT );
-			break;
-
-		case REFUEL_VEHICLE:
-
-			DeductPoints(this, APBPConstants[AP_REFUEL_VEHICLE], 0, AFTERACTION_INTERRUPT);
-			break;
-
-		case GOTO_REPAIRMAN:
-
-			DeductPoints(this, APBPConstants[AP_START_REPAIR], 0, AFTERACTION_INTERRUPT);
-			break;
-
-		case TAKE_BLOOD_FROM_CORPSE:
-
-			DeductPoints(this, APBPConstants[AP_TAKE_BLOOD], 0, AFTERACTION_INTERRUPT);
-			break;
-
-		//case PUNCH:
-
-			//Deduct points for punching
-			//sAPCost = MinAPsToAttack( this, this->sGridNo, FALSE );
-			//DeductPoints( this, sAPCost, 0 );
-			//break;
-
-		case HOPFENCE:
-
-			// CHRISL
-			// SANDRO - changed this a bit
-			if((UsingNewInventorySystem() == true) && FindBackpackOnSoldier( this ) != ITEM_NOT_FOUND )
-				DeductPoints( this, GetAPsToJumpFence( this, TRUE ), GetBPsToJumpFence( this, TRUE ), SP_MOVEMENT_INTERRUPT );
-			else
-				DeductPoints( this, GetAPsToJumpFence( this, FALSE ), GetBPsToJumpFence( this, FALSE ), SP_MOVEMENT_INTERRUPT );
-			break;
-			
-		case JUMPWINDOWS:
-			if (UsingNewInventorySystem() && FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
-				DeductPoints(this, GetAPsToJumpThroughWindows(this, TRUE), GetBPsToJumpThroughWindows(this, TRUE), SP_MOVEMENT_INTERRUPT);
-			else
-				DeductPoints(this, GetAPsToJumpThroughWindows(this, FALSE), GetBPsToJumpThroughWindows(this, FALSE), SP_MOVEMENT_INTERRUPT);
-			break;
-
-			// Deduct aps for falling down....
-		case FALLBACK_HIT_STAND:
-		case FALLFORWARD_FROMHIT_STAND:
-
-			DeductPoints( this, APBPConstants[AP_FALL_DOWN], APBPConstants[BP_FALL_DOWN], DISABLED_INTERRUPT );
-			break;
-
-		case FALLFORWARD_FROMHIT_CROUCH:
-
-			DeductPoints( this, (APBPConstants[AP_FALL_DOWN]/2), (APBPConstants[BP_FALL_DOWN]/2), DISABLED_INTERRUPT );
-			break;
-
-		case QUEEN_SWIPE:
-
-			// ATE: set damage counter...
-			this->aiData.uiPendingActionData1 = 0;
-			break;
-
-		case CLIMBDOWNROOF:
-
-			// disable sight
-			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
-
-			DeductPoints( this, GetAPsToClimbRoof( this, TRUE), GetBPsToClimbRoof( this, TRUE), SP_MOVEMENT_INTERRUPT ); // changed by SANDRO
-			break;
-
-		case CLIMBUPROOF:
-
-			// disable sight
-			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
-
-			DeductPoints( this, GetAPsToClimbRoof( this, FALSE), GetBPsToClimbRoof( this, FALSE), SP_MOVEMENT_INTERRUPT ); // changed by SANDRO
-			break;
-			
-		case JUMPDOWNWALL:
-
-			// disable sight
-			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
-
-			DeductPoints( this, GetAPsToJumpWall( this, TRUE), GetBPsToJumpWall( this, TRUE), SP_MOVEMENT_INTERRUPT ); 
-			break;
-
-		case JUMPUPWALL:
-
-			// disable sight
-			gTacticalStatus.uiFlags |= DISALLOW_SIGHT;
-
-			DeductPoints( this, GetAPsToJumpWall( this, FALSE), GetBPsToJumpWall( this, FALSE), SP_MOVEMENT_INTERRUPT ); 
-			break;
-
-		case JUMP_OVER_BLOCKING_PERSON:
-			// Set path....
-			{
-				INT32 usNewGridNo;
-
-				DeductPoints( this, GetAPsToJumpOver( this ), APBPConstants[BP_JUMP_OVER], SP_MOVEMENT_INTERRUPT );
-
-				usNewGridNo = NewGridNo( this->sGridNo, DirectionInc( this->ubDirection ) );
-				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( this->ubDirection ) );
-
-				this->sPlotSrcGrid = this->sGridNo;
-				this->flags.fPastXDest = FALSE;
-				this->flags.fPastYDest = FALSE;
-				this->pathing.usPathDataSize = 0;
-				this->pathing.usPathIndex    = 0;
-				this->pathing.usPathingData[ this->pathing.usPathDataSize ] = this->ubDirection;
-				this->pathing.usPathDataSize++;
-				this->pathing.usPathingData[ this->pathing.usPathDataSize ] = this->ubDirection;
-				this->pathing.usPathDataSize++;
-				this->pathing.sFinalDestination = usNewGridNo;
-				// Set direction
-				this->EVENT_InternalSetSoldierDestination( (UINT8) this->pathing.usPathingData[ this->pathing.usPathIndex ], FALSE, JUMP_OVER_BLOCKING_PERSON );
-			}
-			break;
-
-		case LONG_JUMP:
-			// Set path....
-			{
-				INT32 usNewGridNo;
-
-				DeductPoints( this, GetAPsToJumpOver( this ), APBPConstants[BP_JUMP_OVER], SP_MOVEMENT_INTERRUPT );
-
-				usNewGridNo = NewGridNo( this->sGridNo, DirectionInc( this->ubDirection ) );
-				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( this->ubDirection ) );
-				usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( this->ubDirection ) );
-
-				this->sPlotSrcGrid = this->sGridNo;
-				this->flags.fPastXDest = FALSE;
-				this->flags.fPastYDest = FALSE;
-				this->pathing.usPathDataSize = 0;
-				this->pathing.usPathIndex    = 0;
-				this->pathing.usPathingData[ this->pathing.usPathDataSize ] = this->ubDirection;
-				this->pathing.usPathDataSize++;
-				this->pathing.usPathingData[ this->pathing.usPathDataSize ] = this->ubDirection;
-				this->pathing.usPathDataSize++;
-				this->pathing.usPathingData[ this->pathing.usPathDataSize ] = this->ubDirection;
-				this->pathing.usPathDataSize++;
-				this->pathing.sFinalDestination = usNewGridNo;
-				// Set direction
-				this->EVENT_InternalSetSoldierDestination( (UINT8) this->pathing.usPathingData[ this->pathing.usPathIndex ], FALSE, LONG_JUMP );
-			}
-			break;
-
-
-		case GENERIC_HIT_STAND:
-		case GENERIC_HIT_CROUCH:
-		case STANDING_BURST_HIT:
-		case ADULTMONSTER_HIT:
-		case ADULTMONSTER_DYING:
-		case COW_HIT:
-		case COW_DYING:
-		case BLOODCAT_HIT:
-		case BLOODCAT_DYING:
-		case WATER_HIT:
-		case WATER_DIE:
-		case DEEP_WATER_HIT:
-		case DEEP_WATER_DIE:
-		case RIFLE_STAND_HIT:
-		case LARVAE_HIT:
-		case LARVAE_DIE:
-		case QUEEN_HIT:
-		case QUEEN_DIE:
-		case INFANT_HIT:
-		case INFANT_DIE:
-		case CRIPPLE_HIT:
-		case CRIPPLE_DIE:
-		case CRIPPLE_DIE_FLYBACK:
-		case ROBOTNW_HIT:
-		case ROBOTNW_DIE:
-
-			// Set getting hit flag to TRUE
-			this->flags.fGettingHit = TRUE;
-			break;
-
-		case CHARIOTS_OF_FIRE:
-		case BODYEXPLODING:
-
-			// Merc on fire!
-			this->aiData.uiPendingActionData1 = PlaySoldierJA2Sample( this->ubID, ( FIRE_ON_MERC ), RATE_11025, SoundVolume( HIGHVOLUME, this->sGridNo ), 5, SoundDir( this->sGridNo ), TRUE );
-			break;
-		}
-	}
+	ApplyNewSoldierAnimStateEffects( this, usNewState );
 
 	// Remove old animation profile
 	this->HandleAnimationProfile( this->usAnimState, TRUE );
@@ -3676,7 +3135,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InitNewSoldierAnim( UINT16 usNewState, UINT16 usStart
 	}
 
 	// If our own guy...
-	if ( this->bTeam == gbPlayerNum )
+	if ( this->bTeam == OUR_TEAM )
 	{
 		// Are we stationary?
 		if ( gAnimControl[ usNewState ].uiFlags & ANIM_STATIONARY )
@@ -4207,7 +3666,7 @@ void SOLDIERTYPE::SetSoldierGridNo( INT32 sNewGridNo, BOOLEAN fForceRemove )
 		!this->WearsGasMask(TRUE))
 	{
 		if ((!this->IsGassed() || Chance(10)) &&
-			(this->bVisible || TeamMemberNear(gbPlayerNum, this->sGridNo, TACTICAL_RANGE)))
+			(this->bVisible || TeamMemberNear(OUR_TEAM, this->sGridNo, TACTICAL_RANGE)))
 		{
 			if (this->IsMaleBodyType() || this->IsCivMaleBodyType())
 				PlayMiscSound("CoughMan", MIDVOLUME, this->sGridNo);
@@ -4224,7 +3683,7 @@ void SOLDIERTYPE::SetSoldierGridNo( INT32 sNewGridNo, BOOLEAN fForceRemove )
 	// do NOT award this bonus if we are currently loading a game - otherwise one could increase agility by repeatedly saving and reloading the game
 	if (!(gTacticalStatus.uiFlags & LOADING_SAVED_GAME))
 	{
-		if (this->bTeam == gbPlayerNum && this->bStealthMode)
+		if (this->bTeam == OUR_TEAM && this->bStealthMode)
 		{
 			// Merc got to a new tile by "sneaking". Did we theoretically sneak
 			// past an enemy?
@@ -4338,7 +3797,7 @@ void SOLDIERTYPE::EVENT_FireSoldierWeapon( INT32 sTargetGridNo )
 			this->usPendingAnimation = NO_PENDING_ANIMATION;
 			this->ubPendingDirection = NO_PENDING_DIRECTION;
 			// "artificially" set lock ui flag
-			if (this->bTeam == gbPlayerNum)
+			if (this->bTeam == OUR_TEAM)
 			{
 				//AddTopMessage( COMPUTER_INTERRUPT_MESSAGE, Message[STR_INTERRUPT] );
 				guiPendingOverrideEvent = LU_BEGINUILOCK;			
@@ -4378,7 +3837,7 @@ void SOLDIERTYPE::EVENT_FireSoldierWeapon( INT32 sTargetGridNo )
 				// Set flag indicating we are about to shoot once destination direction is hit
 				this->flags.fTurningToShoot = TRUE;
 
-				if ( this->bTeam != gbPlayerNum)
+				if ( this->bTeam != OUR_TEAM)
 				{
 					if(this->bVisible != -1)
 					{
@@ -4766,14 +4225,7 @@ BOOLEAN SOLDIERTYPE::InternalSoldierReadyWeapon( UINT8 sFacingDir, BOOLEAN fEndR
 	}
 	if ( usAnimState != INVALID_ANIMATION )
 	{
-		if(is_networked)
-		{
-			ChangeSoldierState( usAnimState, 0 , FALSE );//this passes it to an area where it gets sent over the network.
-		}
-		else
-		{
-			this->EVENT_InitNewSoldierAnim( usAnimState, 0 , FALSE );
-		}
+		this->EVENT_InitNewSoldierAnim( usAnimState, 0 , FALSE );
 		fReturnVal = TRUE;
 		
 	}
@@ -5034,1526 +4486,6 @@ UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOL
 
 
 // ATE: THIS FUNCTION IS USED FOR ALL SOLDIER TAKE DAMAGE FUNCTIONS!
-void SOLDIERTYPE::EVENT_SoldierGotHit( UINT16 usWeaponIndex, INT16 sDamage, INT16 sBreathLoss, UINT16 bDirection, UINT16 sRange, UINT8 ubAttackerID, UINT8 ubSpecial, UINT8 ubHitLocation, INT16 sSubsequent, INT32 sLocationGrid )
-{
-	UINT8	ubCombinedLoss, ubVolume, ubReason;
-	BOOLEAN fFlame = FALSE;
-
-	ubReason = 0;
-
-	DebugMsg(TOPIC_JA2,DBG_LEVEL_3 , "EVENT_SoldierGotHit");	
-
-	// DO STUFF COMMON FOR ALL TYPES
-	if ( ubAttackerID != NOBODY )
-	{
-		MercPtrs[ubAttackerID]->aiData.bLastAttackHit = TRUE;
-		// sevenfm: flag for AI
-		MercPtrs[ubAttackerID]->usSoldierFlagMask2 |= SOLDIER_SUCCESSFUL_ATTACK;
-	}
-
-	if (usWeaponIndex == FLAMETHROWER ||
-		ubAttackerID != NOBODY && AmmoTypes[MercPtrs[ubAttackerID]->inv[MercPtrs[ubAttackerID]->ubAttackingHand][0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)
-	{
-		fFlame = TRUE;
-	}
-
-	// Set attacker's ID
-	this->ubAttackerID = ubAttackerID;
-
-	// ATE; Save hit location info...( for later anim determination stuff )
-	this->ubHitLocation = ubHitLocation;
-
-	// sevenfm: stop bloodlust when soldier got hit
-	this->StopBloodlust();
-
-	// handle morale for heavy damage attacks
-	if ( sDamage > 25 )
-	{
-		if (this->ubAttackerID != NOBODY && 
-			MercPtrs[ this->ubAttackerID ]->bTeam == gbPlayerNum)
-		{
-			HandleMoraleEvent( MercPtrs[ this->ubAttackerID ], MORALE_DID_LOTS_OF_DAMAGE, MercPtrs[ this->ubAttackerID ]->sSectorX, MercPtrs[ this->ubAttackerID ]->sSectorY, MercPtrs[ this->ubAttackerID ]->bSectorZ );
-			this->ubLastMoraleFromHit++;
-		}
-		if (this->bTeam == gbPlayerNum)
-		{
-			HandleMoraleEvent( this, MORALE_TOOK_LOTS_OF_DAMAGE, this->sSectorX, this->sSectorY, this->bSectorZ );
-			this->ubLastMoraleFromHit++;
-		}
-	}
-		
-	// SWITCH IN TYPE OF WEAPON
-	if ( ubSpecial == FIRE_WEAPON_TOSSED_OBJECT_SPECIAL )
-	{
-		ubReason = TAKE_DAMAGE_OBJECT;
-	}
-	else if ( Item[ usWeaponIndex ].usItemClass & IC_TENTACLES )
-	{
-		ubReason = TAKE_DAMAGE_TENTACLES;
-	}
-	else if (ubSpecial == FIRE_WEAPON_VEHICLE_TRAUMA)
-	{
-		ubReason = TAKE_DAMAGE_VEHICLE_TRAUMA;
-	}	
-	// marke take out gunfire if ammotype is explosive
-
-	// callahan update start
-	// setting new func to intercept testhit
-	else if ( Item[ usWeaponIndex ].usItemClass & ( IC_GUN | IC_THROWING_KNIFE ) 
-			&& ubAttackerID == NOBODY)
-	{
-		sBreathLoss += APBPConstants[BP_GET_HIT];
-		ubReason = TAKE_DAMAGE_GUNFIRE;
-	}
-	// callahan update end
-
-	else if ( Item[ usWeaponIndex ].usItemClass & ( IC_GUN | IC_THROWING_KNIFE ) && 
-			ubAttackerID != NOBODY &&
-			MercPtrs[ubAttackerID] &&
-			AmmoTypes[MercPtrs[ubAttackerID]->inv[MercPtrs[ubAttackerID]->ubAttackingHand ][0]->data.gun.ubGunAmmoType].explosionSize <= 1)
-	{
-		if ( ubSpecial == FIRE_WEAPON_SLEEP_DART_SPECIAL )
-		{
-			UINT32	uiChance;
-
-			// put the drug in!
-			this->bSleepDrugCounter = 10;
-
-			uiChance = SleepDartSuccumbChance( this );
-
-			if ( PreRandom( 100 ) < uiChance )
-			{
-				// succumb to the drug!
-				sBreathLoss = (INT16)( this->bBreathMax * 100 );
-			}
-
-		}
-		else if ( ubSpecial == FIRE_WEAPON_BLINDED_BY_SPIT_SPECIAL )
-		{
-			// blinded!!
-			if (this->bBlindedCounter == 0)
-			{
-				// say quote
-				if (this->flags.uiStatusFlags & SOLDIER_PC)
-					TacticalCharacterDialogue( this, QUOTE_BLINDED );
-				else if (this->bVisible != -1)
-					ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_BLINDED_BY_ATTACK], this->GetName());
-
-				DecayIndividualOpplist( this );
-			}
-			// will always increase counter by at least 1
-			this->bBlindedCounter += (sDamage / 8) + 1;
-
-			// Dirty panel
-			fInterfacePanelDirty = DIRTYLEVEL2;
-		}
-		// Flugente: like FIRE_WEAPON_BLINDED_BY_SPIT_SPECIAL but without the damage dependency
-		else if ( ubSpecial == FIRE_WEAPON_BLINDED_SPECIAL )
-		{
-			// blinded!!
-			if ( (this->bBlindedCounter == 0)  )
-			{
-				// say quote
-				if (this->flags.uiStatusFlags & SOLDIER_PC)
-					TacticalCharacterDialogue( this, QUOTE_BLINDED );
-				else if (this->bVisible != -1)
-					ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_BLINDED_BY_ATTACK], this->GetName());
-
-				DecayIndividualOpplist( this );
-			}
-
-			this->bBlindedCounter += 2* Random(3) + 2;
-
-			// Dirty panel
-			fInterfacePanelDirty = DIRTYLEVEL2;
-		}
-		sBreathLoss += APBPConstants[BP_GET_HIT];
-		ubReason = TAKE_DAMAGE_GUNFIRE;
-	}
-	else if ( Item[ usWeaponIndex ].usItemClass & IC_BLADE )
-	{
-		// SANDRO - slightly reduce breath damage of melee weapons, it is an issue for martial arts
-		if (gGameOptions.fNewTraitSystem)
-			sBreathLoss = (APBPConstants[BP_GET_HIT] * (100 + gSkillTraitValues.bPercentModifierBladesBreathLoss) / 100); 
-		else
-			sBreathLoss = APBPConstants[BP_GET_HIT]; 
-		ubReason = TAKE_DAMAGE_BLADE;
-
-		// Flugente: check whether we can make this blade bloody
-		if (ubAttackerID != NOBODY && 
-			MercPtrs[ubAttackerID]->inv[HANDPOS].exists( ) && 
-			Item[MercPtrs[ubAttackerID]->inv[HANDPOS].usItem].bloodieditem > 0)
-		{
-			// magic happens
-			MercPtrs[ubAttackerID]->inv[HANDPOS].usItem = Item[MercPtrs[ubAttackerID]->inv[HANDPOS].usItem].bloodieditem;
-		}
-	}
-	else if ( Item[ usWeaponIndex ].usItemClass & IC_PUNCH )
-	{
-		////////////////////////////////////////////////////////////////////////////
-		// SANDRO - STOMP traits
-		if (gGameOptions.fNewTraitSystem)
-		{
-			if ( ubAttackerID != NOBODY )
-			{
-				if (!(MercPtrs[ubAttackerID]->inv[HANDPOS].exists()) || Item[MercPtrs[ubAttackerID]->inv[HANDPOS].usItem].brassknuckles)
-				{
-					sBreathLoss = sDamage * ( 100 + gSkillTraitValues.bPercentModifierHtHBreathLoss); // 80% only for untrained mercs
-
-					// martial arts bonus for breath damage
-					if ( HAS_SKILL_TRAIT( MercPtrs[ubAttackerID], MARTIAL_ARTS_NT ))
-					{
-						sBreathLoss += sDamage * gSkillTraitValues.ubMABonusBreathDamageHandToHand * NUM_SKILL_TRAITS( MercPtrs[ubAttackerID], MARTIAL_ARTS_NT );
-					}
-				}
-				else
-				{
-					sBreathLoss = sDamage * (100 + gSkillTraitValues.bPercentModifierBluntBreathLoss); // 50% only for melee weapons
-				}
-			}
-			else
-			{
-				sBreathLoss = sDamage * ( 100 + gSkillTraitValues.bPercentModifierHtHBreathLoss);
-			}
-			// bodybuilding reduces this to half
-			if (HAS_SKILL_TRAIT(this, BODYBUILDING_NT))
-				sBreathLoss = sBreathLoss * (100 - gSkillTraitValues.ubBBBreathLossForHtHImpactReduction) / 100;
-			// sevenfm: add resistance from alcohol
-			else if (this->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA) && GetDrunkLevel(this) < HUNGOVER)
-				sBreathLoss = sBreathLoss * (100 - GetDrunkLevel(this) * 10) / 100;
-		}
-		else 
-		{
-			// damage from hand-to-hand is 1/4 normal, 3/4 breath.. the sDamage value
-			// is actually how much breath we'll take away
-			sBreathLoss = sDamage * 100;
-		}
-		////////////////////////////////////////////////////////////////////////////
-		sDamage = sDamage / PUNCH_REAL_DAMAGE_PORTION;
-
-		/*if(this->IsBoxer() && this->bTeam == gbPlayerNum)
-		{
-			sDamage = 100;
-		}*/
-
-#ifdef JA2UB
-//Ja25: No meanwhiles
-#else
-		if ( AreInMeanwhile() && gCurrentMeanwhileDef.ubMeanwhileID == INTERROGATION )
-		{
-			sBreathLoss = 0;
-			sDamage /= 4;
-			sDamage = max(1, sDamage);
-		}
-#endif
-		ubReason = TAKE_DAMAGE_HANDTOHAND;
-
-		// Flugente: if the weapon is a taser and has enough batteries, the damage will be 0, but the breathdamage will knock out anyone
-		if ( HasItemFlag(usWeaponIndex, TASER) &&
-			Item[usWeaponIndex].needsbatteries &&
-			ubAttackerID != NOBODY &&
-			MercPtrs[ubAttackerID])
-		{
-			// check for batteries
-			OBJECTTYPE* pObj = &(MercPtrs[ubAttackerID]->inv[HANDPOS]);
-			OBJECTTYPE* pBatteries = FindAttachedBatteries(pObj);
-			if (pObj && pBatteries)
-			{
-				sDamage = 0;
-				ubReason = TAKE_DAMAGE_ELECTRICITY;
-				//sBreathLoss = 30000;
-				//INT16 sBaseBreathLoss = INT16(this->bBreathMax * 100);
-				INT16 sBaseBreathLoss = 100 * 100 * (100 + (*pObj)[0]->data.objectStatus) / 200;
-				sBreathLoss = sBaseBreathLoss / 2 + (INT16)Random(sBaseBreathLoss);
-
-				if (ubHitLocation == AIM_SHOT_LEGS)
-					sBreathLoss /= 2;
-				else if (ubHitLocation == AIM_SHOT_HEAD)
-					sBreathLoss *= 2;
-
-				if (gGameOptions.fNewTraitSystem)
-				{
-					if (HAS_SKILL_TRAIT(this, BODYBUILDING_NT))
-						sBreathLoss = sBreathLoss * (100 - gSkillTraitValues.ubBBBreathLossForHtHImpactReduction) / 100;
-					// sevenfm: add resistance from alcohol
-					else if (this->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA) && GetDrunkLevel(this) < HUNGOVER)
-						sBreathLoss = sBreathLoss * (100 - GetDrunkLevel(this) * 10) / 100;
-				}
-
-				INT16 sPercentDrain = max(1, 100 - Item[(*pBatteries)[0]->data.objectStatus].percentstatusdrainreduction);
-				// use up 8-12 percent of batteries
-				if (Item[pBatteries->usItem].percentstatusdrainreduction > 0)
-					(*pBatteries)[0]->data.objectStatus -= max(1, (8 + Random(5)) * sPercentDrain / 100);
-				else
-					(*pBatteries)[0]->data.objectStatus -= 8 + Random(5);
-
-				if ((*pBatteries)[0]->data.objectStatus <= 0)
-				{
-					// destroy batteries
-					pBatteries->RemoveObjectsFromStack(1);
-					if (pBatteries->exists() == false)
-					{
-						MercPtrs[ubAttackerID]->inv[HANDPOS].RemoveAttachment(pBatteries);
-					}
-				}
-
-				// insert electrical sound effect here
-				PlayJA2Sample(DOOR_ELECTRICITY, RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
-			}
-		}
-	}
-	// mark added one 'or' for explosive ammo. variation of: AmmoTypes[this->inv[this->ubAttackingHand ][0]->data.gun.ubGunAmmoType].explosionSize > 1
-	//  extracting attacker's ammo type
-	else if (Item[ usWeaponIndex ].usItemClass & IC_EXPLOSV ||
-			ubAttackerID != NOBODY && MercPtrs[ubAttackerID] && AmmoTypes[MercPtrs[ubAttackerID]->inv[MercPtrs[ubAttackerID]->ubAttackingHand][0]->data.gun.ubGunAmmoType].explosionSize > 1)
-	{
-		INT8 bDeafValue;
-
-		bDeafValue = Explosive[ Item[ usWeaponIndex ].ubClassIndex ].ubVolume / 10;
-		if ( bDeafValue == 0 )
-			bDeafValue = 1;
-
-		// Lesh: flashbang does damage
-		switch ( ubSpecial )
-		{
-		case FIRE_WEAPON_BLINDED_AND_DEAFENED:
-			this->bDeafenedCounter = bDeafValue;
-			//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Soldier is blinded and deafened" );
-
-			// if soldier in building OR underground
-			if ( InBuilding(sLocationGrid) || (gbWorldSectorZ) )
-			{
-				// deal max special damage
-				this->bBlindedCounter = (INT8)Explosive[ Item[ usWeaponIndex ].ubClassIndex ].ubDuration;
-				// say quote
-				if (this->flags.uiStatusFlags & SOLDIER_PC)
-					TacticalCharacterDialogue( this, QUOTE_BLINDED );
-				else if (this->bVisible != -1)
-					ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_BLINDED_BY_ATTACK], this->GetName());
-			}
-			else if ( NightTime() ) // if soldier outside at night
-			{
-				// halve effect
-				this->bBlindedCounter = (INT8)Explosive[ Item[ usWeaponIndex ].ubClassIndex ].ubDuration / 2;
-				if ( this->bBlindedCounter == 0 )
-					this->bBlindedCounter = 1;
-				this->bDeafenedCounter /= 2;
-				// say quote
-				if (this->flags.uiStatusFlags & SOLDIER_PC)
-					TacticalCharacterDialogue( this, QUOTE_BLINDED );
-				else if (this->bVisible != -1)
-					ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_BLINDED_BY_ATTACK], this->GetName());
-			}
-			DecayIndividualOpplist( this );
-			PossiblyStartEnemyTaunt(this, TAUNT_GOT_BLINDED, ubAttackerID);
-			PossiblyStartEnemyTaunt(this, TAUNT_GOT_DEAFENED, ubAttackerID);
-			break;
-
-		case FIRE_WEAPON_BLINDED:
-			// if soldier in building OR underground
-			if (InBuilding(sLocationGrid) || (gbWorldSectorZ))
-			{
-				// deal max special damage
-				this->bBlindedCounter = (INT8)Explosive[Item[usWeaponIndex].ubClassIndex].ubDuration;
-				// say quote
-				if (this->flags.uiStatusFlags & SOLDIER_PC)
-					TacticalCharacterDialogue(this, QUOTE_BLINDED);
-				else if (this->bVisible != -1)
-					ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_BLINDED_BY_ATTACK], this->GetName());
-			}
-			else if (NightTime()) // if soldier outside at night
-			{
-				// halve effect
-				this->bBlindedCounter = (INT8)Explosive[Item[usWeaponIndex].ubClassIndex].ubDuration / 2;
-				if (this->bBlindedCounter == 0)
-					this->bBlindedCounter = 1;
-				// say quote
-				if (this->flags.uiStatusFlags & SOLDIER_PC)
-					TacticalCharacterDialogue(this, QUOTE_BLINDED);
-				else if (this->bVisible != -1)
-					ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_BLINDED_BY_ATTACK], this->GetName());
-			}
-			DecayIndividualOpplist(this);
-			PossiblyStartEnemyTaunt(this, TAUNT_GOT_BLINDED, ubAttackerID);
-			break;
-
-		case FIRE_WEAPON_DEAFENED:
-			this->bDeafenedCounter = bDeafValue;
-			PossiblyStartEnemyTaunt(this, TAUNT_GOT_DEAFENED, ubAttackerID);
-			break;
-		};
-
-		if ( usWeaponIndex == STRUCTURE_EXPLOSION )
-		{
-			ubReason = TAKE_DAMAGE_STRUCTURE_EXPLOSION;
-			PossiblyStartEnemyTaunt(this, TAUNT_GOT_HIT_STRUCTURE_EXPLOSION, ubAttackerID);
-		}
-		else
-		{
-			ubReason = TAKE_DAMAGE_EXPLOSION;
-			PossiblyStartEnemyTaunt(this, TAUNT_GOT_HIT_EXPLOSION, ubAttackerID);
-		}
-	}
-	else
-	{
-		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Soldier Control: Weapon class not handled in SoldierGotHit( ) %d", usWeaponIndex ) );
-	}
-
-	// Flugente: moved the damage calculation into a separate function
-	sBreathLoss = max( 1, (INT16)(sBreathLoss * (100 - this->GetDamageResistance(FALSE, TRUE)) / 100 ) );
-	
-	// OK, If we are a vehicle.... damage vehicle...( people inside... )
-	if ( this->flags.uiStatusFlags & SOLDIER_VEHICLE )
-	{
-		this->SoldierTakeDamage(ANIM_CROUCH, sDamage, 0, sBreathLoss, ubReason, this->ubAttackerID, NOWHERE, FALSE, TRUE, fFlame);
-		return;
-	}
-
-	INT16 poisondamage = 0;
-	if (ubAttackerID != NOBODY && MercPtrs[ubAttackerID])
-	{
-		poisondamage = (INT16)((sDamage * MercPtrs[ubAttackerID]->GetPoisonDamagePercentage()) / 100);
-	}
-
-	//ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"sDamage %d bLife %d usItemClass %d usWeaponIndex %d ubSpecial %d", sDamage, this->stats.bLife, Item[ usWeaponIndex ].usItemClass, usWeaponIndex, ubSpecial);
-
-	// sevenfm: player mercs should not die instantly
-	if (sDamage > 0 &&
-		this->IsSoldierPC() &&
-		this->IsMercBodyType() &&
-		!AreInMeanwhile( ) &&
-		!gGameSettings.fOptions[TOPTION_ALLOW_INSTANT_DEATH] &&
-		!fFlame &&
-		(ubReason == TAKE_DAMAGE_GUNFIRE || ubReason == TAKE_DAMAGE_EXPLOSION || ubReason == TAKE_DAMAGE_STRUCTURE_EXPLOSION) &&
-		//Item[ usWeaponIndex ].usItemClass & (IC_GUN | IC_THROWING_KNIFE  | IC_BLADE | IC_EXPLOSV | IC_PUNCH) &&
-		(ubSpecial != FIRE_WEAPON_HEAD_EXPLODE_SPECIAL && ubSpecial != FIRE_WEAPON_CHEST_EXPLODE_SPECIAL ||	gAnimControl[ this->usAnimState ].ubEndHeight < ANIM_STAND) ) 
-	{
-		if(this->stats.bLife >= OKLIFE)
-		{
-			INT8 sBonus = gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, BODYBUILDING_NT) ? 1 : 0;
-			sDamage = min(sDamage, this->stats.bLife - OKLIFE + max((INT32)Random(sDamage / 8), 10 - sBonus + (INT32)Random(5)));
-		}
-		else
-		{
-			sDamage = min(sDamage, max(1, (INT16)Random(sDamage / 4)));
-		}
-	}
-
-	// sevenfm: boxers should not die instantly
-	if (sDamage >0 &&
-		this->IsBoxer() &&
-		gTacticalStatus.bBoxingState == BOXING &&
-		ubReason == TAKE_DAMAGE_HANDTOHAND &&
-		this->stats.bLife >= OKLIFE)
-	{
-		INT8 sBonus = gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, BODYBUILDING_NT) ? 1 : 0;
-		sDamage = min(sDamage, this->stats.bLife - OKLIFE + max((INT32)Random(sDamage / 8), 10 - sBonus + (INT32)Random(5)));
-	}
-
-// ubReason
-// TAKE_DAMAGE_GUNFIRE
-// TAKE_DAMAGE_BLADE
-// TAKE_DAMAGE_HANDTOHAND
-// TAKE_DAMAGE_FALLROOF
-// TAKE_DAMAGE_BLOODLOSS
-// TAKE_DAMAGE_EXPLOSION
-// TAKE_DAMAGE_ELECTRICITY
-// TAKE_DAMAGE_GAS
-// TAKE_DAMAGE_TENTACLES
-// TAKE_DAMAGE_STRUCTURE_EXPLOSION
-// TAKE_DAMAGE_OBJECT
-
-	// sevenfm: robots should not die instantly
-	if (sDamage > 0 &&
-		this->IsRobot() )
-	{
-		if( this->stats.bLife >= OKLIFE )
-		{
-			sDamage = min(sDamage, this->stats.bLife - OKLIFE + 1 + (INT16)Random(sDamage / 10));
-		}
-		else
-		{
-			sDamage = min(sDamage, max(1, (INT16)Random(sDamage / 4)) );
-		}
-	}
-
-	// sevenfm: zombies should not die instantly
-	if (sDamage > 0 &&
-		this->IsZombie() &&
-		this->IsMercBodyType() &&
-		ubReason == TAKE_DAMAGE_GUNFIRE &&
-		!fFlame &&
-		//Item[ usWeaponIndex ].usItemClass & (IC_GUN | IC_THROWING_KNIFE | IC_PUNCH) &&
-		(ubSpecial != FIRE_WEAPON_HEAD_EXPLODE_SPECIAL && ubSpecial != FIRE_WEAPON_CHEST_EXPLODE_SPECIAL || gAnimControl[ this->usAnimState ].ubEndHeight < ANIM_STAND) ) 
-	{
-		if(this->stats.bLife >= OKLIFE)
-		{
-			sDamage = min(sDamage, this->stats.bLife - OKLIFE + max((INT32)Random(sDamage / 8), 5 + (INT32)Random(5)));
-		}
-		else
-		{
-			sDamage = min(sDamage, max(1, (INT16)Random(sDamage / 4)));
-		}
-	}
-
-	// DEDUCT LIFE
-	ubCombinedLoss = this->SoldierTakeDamage( ANIM_CROUCH, sDamage, poisondamage, sBreathLoss, ubReason, this->ubAttackerID, NOWHERE, FALSE, TRUE, fFlame );
-
-	// ATE: OK, Let's check our ASSIGNMENT state,
-	// If anything other than on a squad or guard, make them guard....
-	if ( this->bTeam == gbPlayerNum )
-	{
-		if ( this->bAssignment >= ON_DUTY && this->bAssignment != ASSIGNMENT_POW )
-		{
-			if( this->flags.fMercAsleep )
-			{
-				this->flags.fMercAsleep = FALSE;
-				this->flags.fForcedToStayAwake = FALSE;
-
-				// refresh map screen
-				fCharacterInfoPanelDirty = TRUE;
-				fTeamPanelDirty = TRUE;
-			}
-
-			AddCharacterToAnySquad( this );
-		}
-	}
-
-	// SCREAM!!!!
-	ubVolume = CalcScreamVolume( this, ubCombinedLoss );
-
-	// IF WE ARE AT A HIT_STOP ANIMATION
-	// DO APPROPRIATE HITWHILE DOWN ANIMATION
-	if ( !( gAnimControl[ this->usAnimState ].uiFlags & ANIM_HITSTOP ) || this->usAnimState != JFK_HITDEATH_STOP )
-	{
-		MakeNoise( this->ubID, this->sGridNo, this->pathing.bLevel, this->bOverTerrainType, ubVolume, NOISE_SCREAM);
-	}
-
-	// IAN ADDED THIS SAT JUNE 14th : HAVE TO SHOW VICTIM!
-	if (gTacticalStatus.uiFlags & TURNBASED && (gTacticalStatus.uiFlags & INCOMBAT) && this->bVisible != -1 && this->bTeam == gbPlayerNum)
-		LocateSoldier(this->ubID, DONTSETLOCATOR);
-
-	if ( Item[ usWeaponIndex ].usItemClass & IC_BLADE )
-	{
-		PlayJA2Sample( (UINT32)( KNIFE_IMPACT ), RATE_11025, SoundVolume( MIDVOLUME, this->sGridNo ), 1, SoundDir( this->sGridNo ) );
-	}
-	// sevenfm: don't play bullet impact sound when using flamethrower
-	else if (!fFlame)
-	{
-		PlayJA2Sample( (UINT32)( BULLET_IMPACT_1 + Random(3) ), RATE_11025, SoundVolume( MIDVOLUME, this->sGridNo ), 1, SoundDir( this->sGridNo ) );
-	}
-
-	// PLAY RANDOM GETTING HIT SOUND
-	// ONLY IF WE ARE CONSCIOUS!
-	if ( this->stats.bLife >= CONSCIOUSNESS )
-	{
-		if ( this->ubBodyType == CROW )
-		{
-			// Exploding crow...
-			PlayJA2Sample( CROW_EXPLODE_1, RATE_11025, SoundVolume( HIGHVOLUME, this->sGridNo ), 1, SoundDir( this->sGridNo ) );
-		}
-		else
-		{
-			// ATE: This is to disallow large amounts of samples being played which is load!
-			if ( this->flags.fGettingHit && this->usAniCode != STANDING_BURST_HIT )
-			{
-
-			}
-			else
-			{
-				// sevenfm: fix for r8504
-				//ScreenMsg(FONT_RED, MSG_INTERFACE, L"battlesound hit for profile %d", this->ubProfile);
-				// sevenfm: do special sound when hit with flame
-				if(fFlame && this->ubProfile == NO_PROFILE && this->IsMercBodyType())
-					this->DoMercBattleSound( (INT8)( BATTLE_SOUND_FLAME) );
-				else
-					this->DoMercBattleSound((INT8)(BATTLE_SOUND_HIT1));
-			}
-		}
-	}
-
-	// anv: soldier got rammed by vehicle
-	if (ubSpecial == FIRE_WEAPON_VEHICLE_TRAUMA)
-	{
-		SoldierGotHitVehicle(this, usWeaponIndex, sDamage, bDirection, sRange, ubAttackerID, ubSpecial, ubHitLocation);
-		return;
-	}
-
-	// sevenfm: possibly start bloodlust for attacker
-	if (Item[usWeaponIndex].usItemClass & (IC_GUN) &&
-		ubAttackerID != NOBODY &&
-		MercPtrs[ubAttackerID] &&
-		MercPtrs[ubAttackerID]->bTeam != this->bTeam &&
-		!this->aiData.bNeutral &&
-		(this->IsHumanBodyType() || this->IsBloodcat()) &&
-		MercPtrs[ubAttackerID]->HasBackgroundFlag(BACKGROUND_BLOODLUST) &&
-		!MercUnderTheInfluence(MercPtrs[ubAttackerID], DRUG_TYPE_ALCOHOL))
-	{
-		if (MercPtrs[ubAttackerID]->Bloodlustlevel() == 0)
-		{
-			if ((Chance(Weapon[usWeaponIndex].ubImpact) || Chance(sDamage)) && Chance(MercPtrs[ubAttackerID]->aiData.bMorale))
-				MercPtrs[ubAttackerID]->StartBloodlust(this->ubID);
-		}
-		else
-		{
-			MercPtrs[ubAttackerID]->IncrementBloodlustLevel();
-		}
-	}
-
-	// CHECK FOR DOING HIT WHILE DOWN
-	if ( ( gAnimControl[ this->usAnimState ].uiFlags & ANIM_HITSTOP ) )
-	{
-		switch( this->usAnimState )
-		{
-		case FLYBACKHIT_STOP:
-			this->ChangeSoldierState( FALLBACK_DEATHTWICH, 0, FALSE );
-			break;
-
-		case STAND_FALLFORWARD_STOP:
-			this->ChangeSoldierState( GENERIC_HIT_DEATHTWITCHNB, 0, FALSE );
-			break;
-
-		case JFK_HITDEATH_STOP:
-			this->ChangeSoldierState( JFK_HITDEATH_TWITCHB, 0, FALSE );
-			break;
-
-		case FALLBACKHIT_STOP:
-			this->ChangeSoldierState( FALLBACK_HIT_DEATHTWITCHNB, 0, FALSE );
-			break;
-
-		case PRONE_LAYFROMHIT_STOP:
-			this->ChangeSoldierState( PRONE_HIT_DEATHTWITCHNB, 0, FALSE );
-			break;
-
-		case PRONE_HITDEATH_STOP:
-			this->ChangeSoldierState( PRONE_HIT_DEATHTWITCHB, 0 , FALSE );
-			break;
-
-		case FALLFORWARD_HITDEATH_STOP:
-			this->ChangeSoldierState( GENERIC_HIT_DEATHTWITCHB, 0 , FALSE );
-			break;
-
-		case FALLBACK_HITDEATH_STOP:
-			this->ChangeSoldierState( FALLBACK_HIT_DEATHTWITCHB, 0 , FALSE );
-			break;
-
-		case FALLOFF_DEATH_STOP:
-			this->ChangeSoldierState( FALLOFF_TWITCHB, 0 , FALSE );
-			break;
-
-		case FALLOFF_STOP:
-			this->ChangeSoldierState( FALLOFF_TWITCHNB, 0 , FALSE );
-			break;
-
-		case FALLOFF_FORWARD_DEATH_STOP:
-			this->ChangeSoldierState( FALLOFF_FORWARD_TWITCHB, 0 , FALSE );
-			break;
-
-		case FALLOFF_FORWARD_STOP:
-			this->ChangeSoldierState( FALLOFF_FORWARD_TWITCHNB, 0 , FALSE );
-			break;
-
-		default:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Soldier Control: Death state %d has no death hit", this->usAnimState ) );
-
-		}
-		return;
-	}
-
-	// Set goback to aim after hit flag!
-	// SANDRO - added more cases, alternative weapon holding, go back to cowering, and go back to hth/blade stance 
-	// If we were in hth or blade stance, and we were hit by HtH or blade attack, go back to the fighting stance (if we can still keep up)
-	if (( Item[ usWeaponIndex ].usItemClass & (IC_BLADE | IC_PUNCH) ) && Item[ this->inv[HANDPOS].usItem ].usItemClass & (IC_NONE | IC_BLADE | IC_PUNCH) && 
-		(this->usAnimState == PUNCH_BREATH || this->usAnimState == KNIFE_BREATH || this->usAnimState == NINJA_BREATH) && (gAnimControl[ this->usAnimState ].ubEndHeight == ANIM_STAND) )
-	{
-		if ( this->stats.bLife > 30 && this->bBreath > 25 )
-		{
-			this->flags.bGoBackToAimAfterHit = GO_TO_HTH_BREATH_AFTER_HIT;
-		}
-	}
-	// If we were aiming
-	else if ( gAnimControl[ this->usAnimState ].uiFlags & ANIM_FIREREADY )
-	{
-		if ( gAnimControl[ this->usAnimState ].uiFlags & ANIM_ALT_WEAPON_HOLDING ) // alternative weapon holding stance
-			this->flags.bGoBackToAimAfterHit = GO_TO_ALTERNATIVE_AIM_AFTER_HIT;
-		else // standard
-			this->flags.bGoBackToAimAfterHit = GO_TO_AIM_AFTER_HIT;
-	}
-	// if we were cowering (this is different from the bellow, we don't use that status flag for this animation)
-	else if ( this->usAnimState == COWERING )
-	{
-		this->flags.bGoBackToAimAfterHit = GO_TO_COWERING_AFTER_HIT;
-	}
-	else 
-	{
-		this->flags.bGoBackToAimAfterHit = NO_SPEC_STANCE_AFTER_HIT;
-	}
-
-	// IF COWERING, PLAY SPECIFIC GENERIC HIT STAND...
-	if ( this->flags.uiStatusFlags & SOLDIER_COWERING )
-	{
-		if ( this->stats.bLife == 0 || IS_MERC_BODY_TYPE( this ) )
-		{
-			this->EVENT_InitNewSoldierAnim( GENERIC_HIT_STAND, 0 , FALSE );
-		}
-		else
-		{
-			this->EVENT_InitNewSoldierAnim( CIV_COWER_HIT, 0 , FALSE );
-		}
-		return;
-	}
-
-	// Change based on body type
-	switch( this->ubBodyType )
-	{
-	case COW:
-		this->EVENT_InitNewSoldierAnim( COW_HIT, 0 , FALSE );
-		return;
-		break;
-
-	case BLOODCAT:
-		this->EVENT_InitNewSoldierAnim( BLOODCAT_HIT, 0 , FALSE );
-		// r8659
-		if (Item[usWeaponIndex].usItemClass & (IC_EXPLOSV | IC_BOBBY_GUN))
-			this->usSoldierFlagMask |= SOLDIER_DAMAGED_VEST;
-		return;
-		break;
-
-	case ADULTFEMALEMONSTER:
-	case AM_MONSTER:
-	case YAF_MONSTER:
-	case YAM_MONSTER:
-		this->EVENT_InitNewSoldierAnim( ADULTMONSTER_HIT, 0 , FALSE );
-		return;
-		break;
-
-	case LARVAE_MONSTER:
-		this->EVENT_InitNewSoldierAnim( LARVAE_HIT, 0 , FALSE );
-		return;
-		break;
-
-	case QUEENMONSTER:
-		this->EVENT_InitNewSoldierAnim( QUEEN_HIT, 0 , FALSE );
-		return;
-		break;
-
-	case CRIPPLECIV:
-
-		{
-			// OK, do some code here to allow the fact that poor buddy can be thrown back if it's a big enough hit...
-			this->EVENT_InitNewSoldierAnim( CRIPPLE_HIT, 0 , FALSE );
-
-			//this->stats.bLife = 0;
-			//this->EVENT_InitNewSoldierAnim( CRIPPLE_DIE_FLYBACK, 0 , FALSE );
-
-
-		}
-		return;
-		break;
-
-	case ROBOTNOWEAPON:
-		this->EVENT_InitNewSoldierAnim( ROBOTNW_HIT, 0 , FALSE );
-		return;
-		break;
-
-
-	case INFANT_MONSTER:
-		this->EVENT_InitNewSoldierAnim( INFANT_HIT, 0 , FALSE );
-		return;
-
-	case CROW:
-
-		this->EVENT_InitNewSoldierAnim( CROW_DIE, 0 , FALSE );
-		return;
-
-		//case FATCIV:
-	case MANCIV:
-	case MINICIV:
-	case DRESSCIV:
-	case HATKIDCIV:
-	case KIDCIV:
-
-		// OK, if life is 0 and not set as dead ( this is a death hit... )
-		if ( !( this->flags.uiStatusFlags & SOLDIER_DEAD ) && this->stats.bLife == 0 )
-		{
-			// Randomize death!
-			if ( Random( 2 ) )
-			{
-				this->EVENT_InitNewSoldierAnim( CIV_DIE2, 0 , FALSE );
-				return;
-			}
-		}
-
-		// IF here, go generic hit ALWAYS.....
-		this->EVENT_InitNewSoldierAnim( GENERIC_HIT_STAND, 0 , FALSE );
-		return;
-		break;
-	}
-
-	// If here, we are a merc, check if we are in water
-	if ( this->MercInShallowWater( ) )
-	{
-		this->EVENT_InitNewSoldierAnim( WATER_HIT, 0 , FALSE );
-		return;
-	}
-	if ( this->MercInDeepWater( ) )
-	{
-		this->EVENT_InitNewSoldierAnim( DEEP_WATER_HIT, 0 , FALSE );
-		return;
-	}
-
-	// SWITCH IN TYPE OF WEAPON
-	if ( Item[ usWeaponIndex ].usItemClass & ( IC_GUN | IC_THROWING_KNIFE ) )
-	{
-		SoldierGotHitGunFire( this, usWeaponIndex, sDamage, bDirection, sRange, ubAttackerID, ubSpecial, ubHitLocation );
-		if( Item[ usWeaponIndex ].usItemClass & IC_GUN )
-		{
-			PossiblyStartEnemyTaunt( this, TAUNT_GOT_HIT_GUNFIRE, ubAttackerID );
-			if (ubAttackerID != NOBODY && MercPtrs[ubAttackerID])
-			{
-				PossiblyStartEnemyTaunt(MercPtrs[ubAttackerID], TAUNT_HIT_GUNFIRE, this->ubID);
-			}
-		}
-		else
-		{
-			PossiblyStartEnemyTaunt( this, TAUNT_GOT_HIT_THROWING_KNIFE, ubAttackerID );
-			if (ubAttackerID != NOBODY && (MercPtrs[ubAttackerID]))
-			{
-				PossiblyStartEnemyTaunt(MercPtrs[ubAttackerID], TAUNT_HIT_THROWING_KNIFE, this->ubID);
-			}
-		}
-	}
-	if ( Item[ usWeaponIndex ].usItemClass & IC_BLADE )
-	{
-		SoldierGotHitBlade( this, usWeaponIndex, sDamage, bDirection, sRange, ubAttackerID, ubSpecial, ubHitLocation );
-		// anv: taunts are called from UseBlade()
-	}
-	// marke setting ammo explosions included here with 3rd 'or' including ubReason
-	if ( Item[ usWeaponIndex ].usItemClass & IC_EXPLOSV || Item[ usWeaponIndex ].usItemClass & IC_TENTACLES || ubReason == TAKE_DAMAGE_EXPLOSION )
-	{
-		SoldierGotHitExplosion( this, usWeaponIndex, sDamage, bDirection, sRange, ubAttackerID, ubSpecial, ubHitLocation );
-		if( Item[ usWeaponIndex ].usItemClass & IC_EXPLOSV || ubReason == TAKE_DAMAGE_EXPLOSION )
-		{
-			PossiblyStartEnemyTaunt( this, TAUNT_GOT_HIT_EXPLOSION, ubAttackerID );
-		}
-		else if(Item[ usWeaponIndex ].usItemClass & IC_TENTACLES)
-		{
-			PossiblyStartEnemyTaunt( this, TAUNT_GOT_HIT_TENTACLES, ubAttackerID );
-		}
-	}
-	if ( Item[ usWeaponIndex ].usItemClass & IC_PUNCH )
-	{
-		SoldierGotHitPunch( this, usWeaponIndex, sDamage, bDirection, sRange, ubAttackerID, ubSpecial, ubHitLocation );
-		// anv: taunts are called from UseHandToHand()
-	}
-}
-
-UINT8 CalcScreamVolume( SOLDIERTYPE * pSoldier, UINT8 ubCombinedLoss )
-{
-	// NB explosions are so loud they should drown out screams
-	UINT8 ubVolume;
-
-	if (ubCombinedLoss < 1)
-	{
-		ubVolume = 1;
-	}
-	else
-	{
-		ubVolume = ubCombinedLoss;
-	}
-
-	// Victim yells out in pain, making noise.  Yelps are louder from greater
-	// wounds, but softer for more experienced soldiers.
-
-	if (ubVolume > (10 - EffectiveExpLevel( pSoldier, TRUE ) ))
-	{
-		ubVolume = 10 - EffectiveExpLevel( pSoldier, TRUE );
-	}
-
-	return( ubVolume );
-}
-
-
-void DoGenericHit( SOLDIERTYPE *pSoldier, UINT8 ubSpecial, INT16 bDirection )
-{
-	// Based on stance, select generic hit animation
-	switch ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
-	{
-	case ANIM_STAND:
-		// For now, check if we are affected by a burst
-		// For now, if the weapon was a gun, special 1 == burst
-		// ATE: Only do this for mercs!
-		if ( ubSpecial == FIRE_WEAPON_BURST_SPECIAL && pSoldier->ubBodyType <= REGFEMALE )
-		{
-			//SetSoldierDesiredDirection( pSoldier, bDirection );
-			pSoldier->EVENT_SetSoldierDirection( (INT8)bDirection );
-			pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubDirection );
-
-			pSoldier->EVENT_InitNewSoldierAnim( STANDING_BURST_HIT, 0 , FALSE );
-		}
-		else
-		{
-			// Check in hand for rifle
-			if ( pSoldier->SoldierCarriesTwoHandedWeapon( ) )
-			{
-				pSoldier->EVENT_InitNewSoldierAnim( RIFLE_STAND_HIT, 0 , FALSE );
-			}
-			else
-			{
-				pSoldier->EVENT_InitNewSoldierAnim( GENERIC_HIT_STAND, 0 , FALSE );
-			}
-		}
-		break;
-
-	case ANIM_PRONE:
-
-		pSoldier->EVENT_InitNewSoldierAnim( GENERIC_HIT_PRONE, 0 , FALSE );
-		break;
-
-	case ANIM_CROUCH:
-		pSoldier->EVENT_InitNewSoldierAnim( GENERIC_HIT_CROUCH, 0 , FALSE );
-		break;
-
-	}
-}
-
-
-void SoldierGotHitGunFire( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sDamage, UINT16 bDirection, UINT16 sRange, UINT8 ubAttackerID, UINT8 ubSpecial, UINT8 ubHitLocation )
-{
-	INT32	usNewGridNo;
-	BOOLEAN	fBlownAway = FALSE;
-	BOOLEAN	fHeadHit = FALSE;
-	BOOLEAN	fFallenOver = FALSE;
-	BOOLEAN fFlame = FALSE;
-	UINT8 ubAmmoType = 0;
-
-	//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"%s damage %d", pSoldier->GetName(), sDamage);
-
-	if (ubAttackerID != NOBODY && MercPtrs[ubAttackerID])
-	{
-		ubAmmoType = MercPtrs[ubAttackerID]->inv[MercPtrs[ubAttackerID]->ubAttackingHand][0]->data.gun.ubGunAmmoType;
-	}
-
-	if (usWeaponIndex == FLAMETHROWER ||
-		AmmoTypes[ubAmmoType].ammoflag & AMMOFLAG_FLAME)
-	{
-		fFlame = TRUE;
-	}
-
-	//if (ubAttackerID != NOBODY)
-	//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"ubAttackerID %d background %d bloodlust %d", ubAttackerID, MercPtrs[ubAttackerID]->HasBackgroundFlag(BACKGROUND_BLOODLUST), MercPtrs[ubAttackerID]->Bloodlustlevel());
-
-	// sevenfm: special death animation for flamethrower
-	if (gGameSettings.fOptions[TOPTION_BLOOD_N_GORE])
-	{
-		if (fFlame &&
-			pSoldier->IsMercBodyType() && 			
-			pSoldier->stats.bLife <= 0 && 
-			ubHitLocation == AIM_SHOT_TORSO && 
-			pSoldier->AnimEndHeight() > ANIM_PRONE)
-		{
-			if(pSoldier->ubProfile == NO_PROFILE)
-				pSoldier->DoMercBattleSound(BATTLE_SOUND_FLAME);
-			else
-				pSoldier->DoMercBattleSound(BATTLE_SOUND_HIT1);
-			pSoldier->EVENT_InitNewSoldierAnim(CHARIOTS_OF_FIRE, 0, FALSE);
-			return;
-		}
-	}
-
-	// MAYBE CHANGE TO SPECIAL ANIMATION BASED ON VALUE SET BY DAMAGE CALCULATION CODE
-	// ALL THESE ONLY WORK ON STANDING PEOPLE
-	// sevenfm: no special animations for flame
-	if (!(pSoldier->flags.uiStatusFlags & SOLDIER_MONSTER) && !fFlame)
-	{
-		if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND )
-		{
-			if (ubSpecial == FIRE_WEAPON_HEAD_EXPLODE_SPECIAL)
-			{
-				if ( gGameSettings.fOptions[ TOPTION_BLOOD_N_GORE ] )
-				{
-					// HEADROCK HAM 3.6: Reattached "Max Distance For Messy Death" tag from the XML! God knows why it wasn't attached when they MADE THAT TAG.
-					//if (SpacesAway( pSoldier->sGridNo, Menptr[ubAttackerID].sGridNo ) <= Weapon[usWeaponIndex].maxdistformessydeath || (SpacesAway( pSoldier->sGridNo, Menptr[ubAttackerID].sGridNo ) <= MAX_BARRETT_DISTANCE_FOR_MESSY_DEATH && usWeaponIndex == BARRETT ))
-
-					UINT8 ubDistMessy = Weapon[ usWeaponIndex ].maxdistformessydeath;
-					// modify by ini values
-					if ( Item[ usWeaponIndex ].usItemClass == IC_GUN )
-						ubDistMessy = (UINT8)(ubDistMessy * gItemSettings.fDistMessyModifierGun[Weapon[usWeaponIndex].ubWeaponType]);
-
-					// sevenfm: check min weapon damage
-					//if( Weapon[ usWeaponIndex ].ubImpact >= 30 &&
-					if( SpacesAway( pSoldier->sGridNo, Menptr[ubAttackerID].sGridNo ) <= ubDistMessy )
-					{
-						usNewGridNo = NewGridNo( pSoldier->sGridNo, (INT8)( DirectionInc( pSoldier->ubDirection ) ) );
-
-						// CHECK OK DESTINATION!
-						if ( OKFallDirection( pSoldier, usNewGridNo, pSoldier->pathing.bLevel, pSoldier->ubDirection, JFK_HITDEATH ) )
-						{
-							usNewGridNo = NewGridNo( usNewGridNo, (INT8)( DirectionInc( pSoldier->ubDirection ) ) );
-
-							if ( OKFallDirection( pSoldier, usNewGridNo, pSoldier->pathing.bLevel, pSoldier->ubDirection, pSoldier->usAnimState ) )
-							{
-								fHeadHit = TRUE;
-							}
-						}
-					}
-				}
-			}
-			else if (ubSpecial == FIRE_WEAPON_CHEST_EXPLODE_SPECIAL)
-			{
-				if ( gGameSettings.fOptions[ TOPTION_BLOOD_N_GORE ] )
-				{
-					// HEADROCK HAM 3.6: Reattached "Max Distance For Messy Death" tag from the XML! God knows why it wasn't attached when they MADE THAT TAG.
-					//if (SpacesAway( pSoldier->sGridNo, Menptr[ubAttackerID].sGridNo ) <= Weapon[usWeaponIndex].maxdistformessydeath || (SpacesAway( pSoldier->sGridNo, Menptr[ubAttackerID].sGridNo ) <= MAX_BARRETT_DISTANCE_FOR_MESSY_DEATH && usWeaponIndex == BARRETT ))
-
-					UINT8 ubDistMessy = Weapon[ usWeaponIndex ].maxdistformessydeath;
-					// modify by ini values
-					if ( Item[ usWeaponIndex ].usItemClass == IC_GUN )
-						ubDistMessy = (UINT8)(ubDistMessy * gItemSettings.fDistMessyModifierGun[Weapon[usWeaponIndex].ubWeaponType]);
-
-					// sevenfm: use fly back animation only for powerful weapons
-					if (SpacesAway(pSoldier->sGridNo, Menptr[ubAttackerID].sGridNo) <= ubDistMessy)
-					{
-						// possibly play torso explosion anim!
-						if (pSoldier->ubDirection == bDirection)
-						{
-							usNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( gOppositeDirection[ pSoldier->ubDirection ] ) );
-
-							if ( OKFallDirection( pSoldier, usNewGridNo, pSoldier->pathing.bLevel, gOppositeDirection[ bDirection ], FLYBACK_HIT ) )
-							{
-								usNewGridNo = NewGridNo( usNewGridNo, DirectionInc( gOppositeDirection[ bDirection ] ) );
-
-								if ( OKFallDirection( pSoldier, usNewGridNo, pSoldier->pathing.bLevel, gOppositeDirection[ bDirection ], pSoldier->usAnimState ) )
-								{
-									fBlownAway = TRUE;
-								}
-							}
-						}
-					}
-				}
-			}
-			else if (ubSpecial == FIRE_WEAPON_LEG_FALLDOWN_SPECIAL)
-			{
-				// possibly play fall over anim!
-				// this one is NOT restricted by distance
-				if (IsValidStance( pSoldier, ANIM_PRONE ) )
-				{
-					// Can't be in water, or not standing
-					if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND && !pSoldier->MercInWater( ) )
-					{
-						fFallenOver = TRUE;
-						if(pSoldier->bVisible != -1)
-							ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[ 20 ], pSoldier->GetName() );
-					}
-				}
-			}
-		}
-	}
-
-	// sevenfm: special effects for head hit
-	if(pSoldier->IsMercBodyType() &&
-		ubHitLocation == AIM_SHOT_HEAD &&
-		!fFallenOver &&
-		!fBlownAway &&
-		!fHeadHit &&
-		!fFlame &&
-		sDamage > pSoldier->stats.bLife / 4)
-	{
-		if (Chance(sDamage / 10))
-		{
-			if (pSoldier->bVisible != -1)
-				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_CONCUSSED], pSoldier->GetName());
-			pSoldier->AddDrugValues(DRUG_TYPE_KNOCKOUT, 1, 1, 1 + Random(3));
-		}
-		else if (pSoldier->IsSoldierPC() && Chance(sDamage / 10))
-		{
-			if (pSoldier->bVisible != -1)
-				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_SHELL_SHOCKED], pSoldier->GetName());
-			pSoldier->AddDrugValues(DRUG_TYPE_FORGETFUL, 5, 5, 0);
-		}
-	}
-
-	// sevenfm: special effects for head hit
-	if (pSoldier->IsMercBodyType() &&
-		pSoldier->bVisible != -1 &&
-		pSoldier->inv[HELMETPOS].exists() &&
-		ubHitLocation == AIM_SHOT_HEAD &&
-		ubSpecial != FIRE_WEAPON_SLEEP_DART_SPECIAL &&
-		!fFallenOver &&
-		!fBlownAway &&
-		!fHeadHit &&
-		!fFlame &&
-		sDamage > 20 &&
-		Chance(sDamage / 5))
-	{
-		INT8	bVisible = -1;
-		UINT16	usItemFlags = 0;
-
-		/*if (pSoldier->bVisible == TRUE)
-			bVisible = 1;
-			else
-			//add a flag to the item so when all enemies are killed, we can run through and reveal all the enemies items
-			usItemFlags |= WORLD_ITEM_DROPPED_FROM_ENEMY;*/
-
-		if (UsingNewAttachmentSystem())
-		{
-			ReduceAttachmentsOnGunForNonPlayerChars(pSoldier, &(pSoldier->inv[HELMETPOS]), TRUE);
-		}
-
-		/*if (pSoldier->bVisible != -1)
-		{
-		if (!Water(pSoldier->sGridNo, pSoldier->pathing.bLevel))
-		{
-		AddItemToPool(pSoldier->sGridNo, &(pSoldier->inv[HELMETPOS]), bVisible, pSoldier->pathing.bLevel, usItemFlags, -1); //Madd: added usItemFlags to function arguments
-		PlayJA2Sample(THROW_IMPACT_2, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
-		}
-		else
-		{
-		PlaySplashSound(pSoldier->sGridNo);
-		}
-		}
-
-		DeleteObj(&(pSoldier->inv[HELMETPOS]));*/
-
-		//INT32 sTargetSpot = NewGridNo(pSoldier->sGridNo, DirectionInc(gOppositeDirection[bDirection]));
-		INT32 sTargetSpot = pSoldier->sGridNo;
-		sTargetSpot = NewGridNo(sTargetSpot, DirectionInc(gOppositeDirection[bDirection]));
-
-		for (UINT8 ubCounter = 0; ubCounter < sDamage / 20; ubCounter++)
-		{
-			sTargetSpot = NewGridNo(sTargetSpot, DirectionInc(gOppositeDirection[bDirection]));
-		}
-
-		INT16 sEndZ = 0;
-		INT8 bLevel = pSoldier->pathing.bLevel;
-
-		// try to throw helmet a few tiles
-		CalculateLaunchItemParamsForThrow(pSoldier, sTargetSpot, bLevel, bLevel * HEIGHT_UNITS, &(pSoldier->inv[HELMETPOS]), 0, NO_THROW_ACTION, NO_THROW_ACTION);
-		//CalculateLaunchItemParamsForThrow(pSoldier, sTargetSpot, bLevel, bLevel * HEIGHT_UNITS, &(pSoldier->inv[HELMETPOS]), 0, THROW_ARM_ITEM, 0);
-
-		INT32 iRealObjectID = CreatePhysicalObject(&(pSoldier->inv[HELMETPOS]), pSoldier->pThrowParams->dLifeSpan, pSoldier->pThrowParams->dX, pSoldier->pThrowParams->dY, pSoldier->pThrowParams->dZ, pSoldier->pThrowParams->dForceX, pSoldier->pThrowParams->dForceY, pSoldier->pThrowParams->dForceZ, pSoldier->ubID, pSoldier->pThrowParams->ubActionCode, pSoldier->pThrowParams->uiActionData, FALSE);
-
-		DeleteObj(&(pSoldier->inv[HELMETPOS]));
-		//OBJECTTYPE::DeleteMe(&pSoldier->pTempObject);
-
-		MemFree(pSoldier->pThrowParams);
-		pSoldier->pThrowParams = NULL;
-
-		//pSoldier->usSoldierFlagMask |= SOLDIER_REDOFLASHLIGHT;
-		/*OBJECTTYPE::CopyToOrCreateAt(&pSoldier->pTempObject, &pSoldier->inv[HELMETPOS]);
-
-		SoldierHandleDropItem(pSoldier);
-		//pSoldier->SoldierGotoStationaryStance();
-		//ActionDone(pSoldier);
-
-		DeleteObj(&(pSoldier->inv[HELMETPOS]));*/
-
-		//pSoldier->HandleFlashLights();
-		// sevenfm: update sight
-		//HandleSight(pSoldier, SIGHT_LOOK);
-	}
-
-
-	// Flugente: if hit in legs or torso, blood will be on our uniform - parts of the clothes cannot be worn anymore
-	// sevenfm: excluding dart
-	if (ubSpecial != FIRE_WEAPON_SLEEP_DART_SPECIAL)
-	{
-		if (ubHitLocation == AIM_SHOT_TORSO)
-		{
-			pSoldier->usSoldierFlagMask |= SOLDIER_DAMAGED_VEST;
-			// loose any covert flags
-			pSoldier->usSoldierFlagMask &= ~(SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER | SOLDIER_COVERT_NPC_SPECIAL);
-		}
-		else if (ubHitLocation == AIM_SHOT_LEGS)
-		{
-			pSoldier->usSoldierFlagMask |= SOLDIER_DAMAGED_PANTS;
-			// loose any covert flags
-			pSoldier->usSoldierFlagMask &= ~(SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER | SOLDIER_COVERT_NPC_SPECIAL);
-		}
-	}
-
-	// IF HERE AND GUY IS DEAD, RETURN!
-	if ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD )
-	{
-		// 0verhaul:  Handled in the soldier state change code
-		// DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("@@@@@@@ Releasesoldierattacker,Dead soldier hit" ) );
-		// ReleaseSoldiersAttacker( pSoldier );
-		return;
-	}
-
-	if ( fFallenOver )
-	{
-		// HEADROCK HAM 3.2: Critical legshots cost an extra number of APs, based on shot damage.
-		if (gGameExternalOptions.fCriticalLegshotCausesAPLoss)
-		{
-			DeductPoints( pSoldier, APBPConstants[AP_LOSS_PER_LEGSHOT_DAMAGE]*sDamage, 0, DISABLED_INTERRUPT);
-		}
-		SoldierCollapse( pSoldier );
-		return;
-	}
-
-	if ( fBlownAway )
-	{
-		// Only for mercs...
-		if ( pSoldier->ubBodyType < 4 )
-		{
-			pSoldier->ChangeToFlybackAnimation( (UINT8)bDirection );
-			return;
-		}
-	}
-
-	if ( fHeadHit )
-	{
-		// Only for mercs ( or KIDS! )
-		if ( pSoldier->ubBodyType < 4 || pSoldier->ubBodyType == HATKIDCIV || pSoldier->ubBodyType == KIDCIV )
-		{
-			pSoldier->EVENT_InitNewSoldierAnim( JFK_HITDEATH, 0 , FALSE );
-			return;
-		}
-	}
-
-	DoGenericHit( pSoldier, ubSpecial, bDirection );
-
-}
-
-void SoldierGotHitExplosion( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sDamage, UINT16 bDirection, UINT16 sRange, UINT8 ubAttackerID, UINT8 ubSpecial, UINT8 ubHitLocation )
-{
-	// Flugente: if hit in legs or torso, blood will be on our uniform - parts of the clothes cannot be worn anymore
-	if ( ubHitLocation == AIM_SHOT_TORSO  )
-	{
-		pSoldier->usSoldierFlagMask |= SOLDIER_DAMAGED_VEST;
-		// loose any covert flags
-		pSoldier->usSoldierFlagMask &= ~(SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER | SOLDIER_COVERT_NPC_SPECIAL);
-	}
-	else if ( ubHitLocation == AIM_SHOT_LEGS )
-	{
-		pSoldier->usSoldierFlagMask |= SOLDIER_DAMAGED_PANTS;
-		// loose any covert flags
-		pSoldier->usSoldierFlagMask &= ~(SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER | SOLDIER_COVERT_NPC_SPECIAL);
-	}
-
-	INT32 sNewGridNo;
-
-	// IF HERE AND GUY IS DEAD, RETURN!
-	if ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD )
-	{
-		return;
-	}
-
-	//check for services
-	pSoldier->ReceivingSoldierCancelServices( );
-	pSoldier->GivingSoldierCancelServices( );
-
-	if ( gGameSettings.fOptions[ TOPTION_BLOOD_N_GORE ] )
-	{
-		if( Explosive[ Item[ usWeaponIndex ].ubClassIndex ].ubRadius >= 3 && 
-			pSoldier->stats.bLife == 0 && gAnimControl[ pSoldier->usAnimState ].ubEndHeight != ANIM_PRONE )
-		{
-			if ( sRange >= 2 && sRange <= 4 )
-			{
-				// sevenfm: r8504
-				//pSoldier->DoMercBattleSound( (INT8)( BATTLE_SOUND_HIT1 + Random( 2 ) ) );
-				pSoldier->DoMercBattleSound( (INT8)( BATTLE_SOUND_HIT1 ) );
-
-				pSoldier->EVENT_InitNewSoldierAnim( CHARIOTS_OF_FIRE, 0 , FALSE );
-				return;
-			}
-			else if ( sRange <= 1 )
-			{
-				// sevenfm: r8504
-				//pSoldier->DoMercBattleSound( (INT8)( BATTLE_SOUND_HIT1 + Random( 2 ) ) );
-				pSoldier->DoMercBattleSound( (INT8)( BATTLE_SOUND_HIT1 ) );
-
-				pSoldier->EVENT_InitNewSoldierAnim( BODYEXPLODING, 0 , FALSE );
-				return;
-			}
-		}
-	}
-
-	// If we can't fal back or such, so generic hit...
-	if ( pSoldier->ubBodyType >= 4 )
-	{
-		DoGenericHit( pSoldier, 0, bDirection );
-		return;
-	}
-
-	// Lesh: possible soldier behavior when affected by flashbang
-	// Soldier can:
-	//   1. stand as if there was no explosion at all
-	//   2. crouch. represent that soldier didn't expect such blow and instinctively
-	//      made defensive movement to protect his body
-	//   3. fall forward. again, he didn't expect that something will explode behind
-	//      him and deafens him
-	//   4. fall backward. unexpected blast, fear, clumsy moves and soldier flies backward.
-
-	// Based on stance, select generic hit animation
-	switch ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
-	{
-	case ANIM_STAND:
-		if ( ubSpecial == FIRE_WEAPON_DEAFENED )
-		{
-			switch( Random(10) )
-			{
-			case 0:
-			case 1:
-			case 2:
-			case 3:
-			case 4:
-			case 5:
-				// 6 of 10 - crouch
-				pSoldier->ChangeSoldierStance( ANIM_CROUCH );
-				break;
-			case 6:
-			case 7:
-			case 8:
-				// 3 of 10 - fall forward
-				pSoldier->BeginTyingToFall( );
-				pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_STAND, 0, FALSE );
-				break;
-			case 9:
-				// 1 of 10 - still standing
-				DoGenericHit( pSoldier, 0, bDirection );
-				break;
-			};
-			break;
-		}
-		else if ( ubSpecial == FIRE_WEAPON_BLINDED_AND_DEAFENED )
-		{
-			switch( Random(10) )
-			{
-			case 0:
-			case 1:
-			case 2:
-			case 3:
-			case 4:
-				// 5 of 10 - crouch
-				pSoldier->ChangeSoldierStance( ANIM_CROUCH );
-				break;
-			case 5:
-			case 6:
-			case 7:
-			case 8:
-				// 4 of 10 - fall backward (if possible) either forward
-				// Check behind us!
-				sNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( gOppositeDirection[ bDirection ] ) );
-				if( sRange <= max(2, Explosive[ Item[ usWeaponIndex ].ubClassIndex ].ubRadius / 2) &&
-					Explosive[ Item[ usWeaponIndex ].ubClassIndex ].ubDamage >= 40 &&
-					OKFallDirection( pSoldier, sNewGridNo, pSoldier->pathing.bLevel, gOppositeDirection[ bDirection ], FLYBACK_HIT ) )
-				{
-					pSoldier->EVENT_SetSoldierDirection( (INT8)bDirection );
-					pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubDirection );
-					pSoldier->ChangeToFallbackAnimation( (UINT8)bDirection );
-				}
-				else
-				{
-					pSoldier->BeginTyingToFall( );
-					pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_STAND, 0, FALSE );
-				}
-				break;
-			case 9:
-				// 1 of 10 - still standing
-				DoGenericHit( pSoldier, 0, bDirection );
-				break;
-			};
-			break;
-		}
-		else if ( ubSpecial == FIRE_WEAPON_BLINDED )
-		{
-		}
-
-	case ANIM_CROUCH:
-
-		if ( ubSpecial == FIRE_WEAPON_BLINDED ||
-			ubSpecial == FIRE_WEAPON_BLINDED_AND_DEAFENED ||
-			ubSpecial == FIRE_WEAPON_DEAFENED )
-		{
-			DoGenericHit( pSoldier, 0, bDirection );
-			break;
-		}
-
-		pSoldier->EVENT_SetSoldierDirection( (INT8)bDirection );
-		pSoldier->EVENT_SetSoldierDesiredDirection( pSoldier->ubDirection );
-
-		// Check behind us!
-		sNewGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( gOppositeDirection[ bDirection ] ) );
-		// sDamage >= 40 &&
-		if( sRange <= Explosive[ Item[ usWeaponIndex ].ubClassIndex ].ubRadius / 2 &&
-			Explosive[ Item[ usWeaponIndex ].ubClassIndex ].ubDamage >= 40 &&
-			OKFallDirection( pSoldier, sNewGridNo, pSoldier->pathing.bLevel, gOppositeDirection[ bDirection ], FLYBACK_HIT ) )
-		{
-			pSoldier->ChangeToFallbackAnimation( (UINT8)bDirection );
-		}
-		else
-		{
-			if ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_STAND )
-			{
-				pSoldier->BeginTyingToFall( );
-				pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_STAND, 0, FALSE );
-			}
-			else
-			{
-				SoldierCollapse( pSoldier );
-			}
-		}
-		break;
-
-	case ANIM_PRONE:
-
-		SoldierCollapse( pSoldier );
-		break;
-	}
-
-}
-
-
-void SoldierGotHitBlade( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sDamage, UINT16 bDirection, UINT16 sRange, UINT8 ubAttackerID, UINT8 ubSpecial, UINT8 ubHitLocation )
-{
-	// Flugente: if hit in legs or torso, blood will be on our uniform - parts of the clothes cannot be worn anymore
-	if ( ubHitLocation == AIM_SHOT_TORSO  )
-	{
-		pSoldier->usSoldierFlagMask |= SOLDIER_DAMAGED_VEST;
-		// loose any covert flags
-		pSoldier->usSoldierFlagMask &= ~(SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER | SOLDIER_COVERT_NPC_SPECIAL);
-	}
-	else if ( ubHitLocation == AIM_SHOT_LEGS )
-	{
-		pSoldier->usSoldierFlagMask |= SOLDIER_DAMAGED_PANTS;
-		// loose any covert flags
-		pSoldier->usSoldierFlagMask &= ~(SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER | SOLDIER_COVERT_NPC_SPECIAL);
-	}
-
-	// IF HERE AND GUY IS DEAD, RETURN!
-	if ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD )
-	{
-		return;
-	}
-
-	// Based on stance, select generic hit animation
-	switch ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
-	{
-	case ANIM_STAND:
-
-		// Check in hand for rifle
-		if ( pSoldier->SoldierCarriesTwoHandedWeapon( ) )
-		{
-			pSoldier->EVENT_InitNewSoldierAnim( RIFLE_STAND_HIT, 0 , FALSE );
-		}
-		else
-		{
-			pSoldier->EVENT_InitNewSoldierAnim( GENERIC_HIT_STAND, 0 , FALSE );
-		}
-		break;
-
-	case ANIM_CROUCH:
-		pSoldier->EVENT_InitNewSoldierAnim( GENERIC_HIT_CROUCH, 0 , FALSE );
-		break;
-
-	case ANIM_PRONE:
-		pSoldier->EVENT_InitNewSoldierAnim( GENERIC_HIT_PRONE, 0 , FALSE );
-		break;
-	}
-}
-
-
-void SoldierGotHitPunch( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sDamage, UINT16 bDirection, UINT16 sRange, UINT8 ubAttackerID, UINT8 ubSpecial, UINT8 ubHitLocation )
-{
-	// IF HERE AND GUY IS DEAD, RETURN!
-	if ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD )
-	{
-		return;
-	}
-
-	// Based on stance, select generic hit animation
-	switch ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
-	{
-	case ANIM_STAND:
-		// Check in hand for rifle
-		if ( pSoldier->SoldierCarriesTwoHandedWeapon( ) )
-		{
-			pSoldier->EVENT_InitNewSoldierAnim( RIFLE_STAND_HIT, 0 , FALSE );
-		}
-		else
-		{
-			pSoldier->EVENT_InitNewSoldierAnim( GENERIC_HIT_STAND, 0 , FALSE );
-		}
-		break;
-
-	case ANIM_CROUCH:
-		pSoldier->EVENT_InitNewSoldierAnim( GENERIC_HIT_CROUCH, 0 , FALSE );
-		break;
-
-	case ANIM_PRONE:
-		pSoldier->EVENT_InitNewSoldierAnim( GENERIC_HIT_PRONE, 0 , FALSE );
-		break;
-	}
-
-	// sevenfm: audience reaction when hitting at head
-	if ((ubHitLocation == AIM_SHOT_HEAD && Chance(sDamage + max(0, 100 - sDamage) / 2) || Chance(sDamage)) &&
-		pSoldier->IsBoxer())
-	{
-		PlayMiscSound("BoxingHitPlayer", HIGHVOLUME, NOWHERE);
-	}
-}
-
-void SoldierGotHitVehicle(SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sDamage, UINT16 bDirection, UINT16 sRange, UINT8 ubAttackerID, UINT8 ubSpecial, UINT8 ubHitLocation)
-{
-	INT32 sNewGridNo = 0;
-	// IF HERE AND GUY IS DEAD, RETURN!
-	if (pSoldier->flags.uiStatusFlags & SOLDIER_DEAD)
-	{
-		return;
-	}
-
-	if (pSoldier->flags.fTryingToFall)
-	{
-		return;
-	}
-
-	switch (gAnimControl[pSoldier->usAnimState].ubEndHeight)
-	{
-	case ANIM_STAND:
-		sNewGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(bDirection));//DirectionInc( gOppositeDirection[ bDirection ] ) );
-		if (IS_MERC_BODY_TYPE(pSoldier) && OKFallDirection(pSoldier, sNewGridNo, pSoldier->pathing.bLevel, bDirection, FLYBACK_HIT))
-		{
-			pSoldier->EVENT_SetSoldierDirection((INT8)gOppositeDirection[bDirection]);
-			pSoldier->EVENT_SetSoldierDesiredDirection(pSoldier->ubDirection);
-			pSoldier->ChangeToFallbackAnimation((UINT8)gOppositeDirection[bDirection]);
-		}
-		else if (IS_MERC_BODY_TYPE(pSoldier))
-		{
-			pSoldier->EVENT_SetSoldierDirection(bDirection);
-			pSoldier->EVENT_SetSoldierDesiredDirection(pSoldier->ubDirection);
-			pSoldier->BeginTyingToFall();
-			pSoldier->EVENT_InitNewSoldierAnim(FALLFORWARD_FROMHIT_STAND, 0, FALSE);
-		}
-		else
-		{
-			SoldierCollapse(pSoldier);
-		}
-		break;
-
-	case ANIM_CROUCH:
-		pSoldier->EVENT_SetSoldierDirection((INT8)gOppositeDirection[bDirection]);
-		pSoldier->EVENT_SetSoldierDesiredDirection(pSoldier->ubDirection);
-
-		// Check behind us!
-		sNewGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(bDirection));
-
-		if (IS_MERC_BODY_TYPE(pSoldier) && OKFallDirection(pSoldier, sNewGridNo, pSoldier->pathing.bLevel, gOppositeDirection[pSoldier->ubDirection], FLYBACK_HIT))
-		{
-			pSoldier->ChangeToFallbackAnimation((UINT8)gOppositeDirection[bDirection]);
-		}
-		else
-		{
-			SoldierCollapse(pSoldier);
-		}
-		break;
-
-	case ANIM_PRONE:
-		SoldierCollapse(pSoldier);
-		break;
-	}
-}
 
 BOOLEAN SOLDIERTYPE::EVENT_InternalGetNewSoldierPath( INT32 sDestGridNo, UINT16 usMovementAnim, BOOLEAN fFromUI, BOOLEAN fForceRestartAnim )
 {
@@ -6579,7 +4511,7 @@ BOOLEAN SOLDIERTYPE::EVENT_InternalGetNewSoldierPath( INT32 sDestGridNo, UINT16 
 	// Ifd this code, make true if a player
 	if ( fFromUI == 3 )
 	{
-		if ( this->bTeam == gbPlayerNum )
+		if ( this->bTeam == OUR_TEAM )
 		{
 			fFromUI = 1;
 		}
@@ -6691,11 +4623,9 @@ BOOLEAN SOLDIERTYPE::EVENT_InternalGetNewSoldierPath( INT32 sDestGridNo, UINT16 
 				this->usDontUpdateNewGridNoOnMoveAnimChange = TRUE;
 				
 				this->EVENT_InitNewSoldierAnim( usMoveAnimState, 0, FALSE );
-				if(is_server || (is_client && this->ubID <20) ) send_path( this, sDestGridNo, usMoveAnimState , 0 , FALSE );
 
 				return( TRUE );
 			}
-			if(is_server || (is_client && this->ubID <20) ) send_path( this, sDestGridNo, this->usAnimState , 255 , FALSE );
 
 			return( TRUE );
 		}
@@ -6752,13 +4682,11 @@ BOOLEAN SOLDIERTYPE::EVENT_InternalGetNewSoldierPath( INT32 sDestGridNo, UINT16 
 		{
 			this->EVENT_InitNewSoldierAnim( usAnimState, 0, FALSE );
 			this->usPendingAnimation = usMoveAnimState;
-			if(is_server || (is_client && this->ubID <20) ) send_path( this, sDestGridNo, usAnimState , 0 , FALSE );
 		}
 		else
 		{
 			// Call local copy for change soldier state!
 			this->EVENT_InitNewSoldierAnim( usMoveAnimState, 0, fForceRestartAnim );
-			if(is_server || (is_client && this->ubID <20) ) send_path( this, sDestGridNo, usMovementAnim , 0 , fForceRestartAnim );
 
 		}
 
@@ -6800,7 +4728,7 @@ void SOLDIERTYPE::SoldierGotoStationaryStance( void )
 {
 	// ATE: This is to turn off fast movement, that us used to change movement mode
 	// for ui display on stance changes....
-	if ( this->bTeam == gbPlayerNum )
+	if ( this->bTeam == OUR_TEAM )
 	{
 		//this->flags.fUIMovementFast = FALSE;
 	}
@@ -6808,7 +4736,7 @@ void SOLDIERTYPE::SoldierGotoStationaryStance( void )
 	// The queen, if she sees anybody, goes to ready, not normal breath....
 	if ( this->ubBodyType == QUEENMONSTER )
 	{
-		if ( this->aiData.bOppCnt > 0 || this->bTeam == gbPlayerNum )
+		if ( this->aiData.bOppCnt > 0 || this->bTeam == OUR_TEAM )
 		{
 			this->EVENT_InitNewSoldierAnim( QUEEN_READY, 0 , TRUE );
 			return;
@@ -6825,17 +4753,11 @@ void SOLDIERTYPE::SoldierGotoStationaryStance( void )
 	{
 		if ( gAnimControl[ this->usAnimState ].ubEndHeight == ANIM_PRONE )
 		{
-			if(!is_networked)
-				this->EVENT_InitNewSoldierAnim( GIVING_AID_PRN, 0 , FALSE );
-			else 
-				this->ChangeSoldierState( GIVING_AID_PRN, 0, 0 );
+			this->EVENT_InitNewSoldierAnim( GIVING_AID_PRN, 0 , FALSE );
 		}
 		else
 		{
-			if(!is_networked)
-				this->EVENT_InitNewSoldierAnim( GIVING_AID, 0 , FALSE );
-			else 
-				this->ChangeSoldierState( GIVING_AID, 0, 0 );
+			this->EVENT_InitNewSoldierAnim( GIVING_AID, 0 , FALSE );
 		}		
 		
 	}
@@ -7147,7 +5069,7 @@ void EVENT_InternalSetSoldierDesiredDirection( SOLDIERTYPE *pSoldier, UINT8	ubNe
 				break;
 			}
 			// martial artists can turn faster
-			if (HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) && gGameOptions.fNewTraitSystem )
+			if (HAS_SKILL_TRAIT( pSoldier, MARTIAL_ARTS_NT ) )
 				sAPCost = max( 1, (INT16)(((FLOAT)sAPCost * (FLOAT)(100 - gSkillTraitValues.ubMAApsTurnAroundReduction * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT )) / 100.0f) + 0.5f ));
 
 			// SANDRO: get BP cost for weapon manipulating
@@ -7279,10 +5201,6 @@ void SOLDIERTYPE::EVENT_SetSoldierDirection( UINT16	usNewDirection )
 		//ScreenMsg(FONT_YELLOW, MSG_INTERFACE, L"refresh morale for [%d]", this->ubID);
 	}*/
 }
-
-extern std::map<CoverCacheInfo, BOOLEAN, std::less<>> gCoverCache;
-extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gSpotDangerCache;
-extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gPathCoverCache;
 
 void SOLDIERTYPE::EVENT_BeginMercTurn( BOOLEAN fFromRealTime, INT32 iRealTimeCounter )
 {
@@ -7592,7 +5510,7 @@ void SOLDIERTYPE::EVENT_BeginMercTurn( BOOLEAN fFromRealTime, INT32 iRealTimeCou
 				}
 			}
 
-			if ( (this->bTeam == gbPlayerNum) && (this->ubProfile != NO_PROFILE) )
+			if ( (this->bTeam == OUR_TEAM) && (this->ubProfile != NO_PROFILE) )
 			{
 				// Flugente: drugs can temporarily cause a merc get a new disability
 				// therefore we change this routine
@@ -8686,7 +6604,7 @@ void CalculateSoldierAniSpeed( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pStatsSoldier
 		// ATE: If realtime, and stealth mode...
 		if ( pStatsSoldier->bStealthMode )
 		{
-			if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT ))
+			if ( HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT ))
 			{
 				// Stealthy skill decreases movement speed penalty while on stealthy mode - SANDRO
 				pSoldier->sAniDelay = (INT16)( (pSoldier->sAniDelay * (200 - gSkillTraitValues.ubSTStealthModeSpeedBonus)) / 100 );
@@ -8697,7 +6615,7 @@ void CalculateSoldierAniSpeed( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pStatsSoldier
 			}
 		}
 		// SANDRO - STOMP traits - bonus to movement speed for Athletics
-		if ( gGameOptions.fNewTraitSystem && (gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_MOVING ) )
+		if ( (gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_MOVING ) )
 		{
 			if ( HAS_SKILL_TRAIT( pSoldier, ATHLETICS_NT ) )
 			{
@@ -8742,8 +6660,6 @@ void SetSoldierAniSpeed( SOLDIERTYPE *pSoldier )
 
 	// ATE: If we are an enemy and are not visible......
 	// Set speed to 0
-	if(!is_client)
-	{
 	if ( ( gTacticalStatus.uiFlags & TURNBASED && ( gTacticalStatus.uiFlags & INCOMBAT ) ) || gTacticalStatus.fAutoBandageMode )
 	{
 		if ( ( ( pSoldier->bVisible == -1 && pSoldier->bVisible == pSoldier->bLastRenderVisibleValue ) || gTacticalStatus.fAutoBandageMode ) && pSoldier->usAnimState != MONSTER_UP )
@@ -8759,7 +6675,6 @@ void SetSoldierAniSpeed( SOLDIERTYPE *pSoldier )
 			RESETTIMECOUNTER( pSoldier->timeCounters.UpdateCounter, pSoldier->sAniDelay );
 			return;
 		}
-	}
 	}
 
 	// Default stats soldier to same as normal soldier.....
@@ -9118,11 +7033,6 @@ void SOLDIERTYPE::BeginSoldierClimbUpRoof(void)
 
 	INT8							bNewDirection;
 	UINT8							ubWhoIsThere;
-	if (is_client)
-	{
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, MPClientMessage[43]);
-		return;//hayden disable climbing roof
-	}
 	if (FindHeigherLevel(this, this->sGridNo, this->ubDirection, &bNewDirection) && (this->pathing.bLevel == 0))
 	{
 		if (EnoughPoints(this, GetAPsToClimbRoof(this, FALSE), 0, TRUE))
@@ -9137,7 +7047,7 @@ void SOLDIERTYPE::BeginSoldierClimbUpRoof(void)
 			}
 			else
 			{
-				if (this->bTeam == gbPlayerNum)
+				if (this->bTeam == OUR_TEAM)
 				{
 					// OK, SET INTERFACE FIRST
 					SetUIBusy(this->ubID);
@@ -9262,7 +7172,7 @@ void SOLDIERTYPE::BeginSoldierJumpWindowAI(void)
 			DebugAI(AI_MSG_INFO, this, String("teleport soldier to %d", this->sTempNewGridNo));
 
 			// sevenfm: deduct APs for jumping
-			if (UsingNewInventorySystem() && FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
+			if (FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
 				DeductPoints(this, GetAPsToJumpThroughWindows(this, TRUE), GetBPsToJumpThroughWindows(this, TRUE), SP_MOVEMENT_INTERRUPT);
 			else
 				DeductPoints(this, GetAPsToJumpThroughWindows(this, FALSE), GetBPsToJumpThroughWindows(this, FALSE), SP_MOVEMENT_INTERRUPT);
@@ -9317,7 +7227,7 @@ void SOLDIERTYPE::BeginSoldierClimbWindow( void )
 		if (IsAnimationValidForBodyType(this, JUMPWINDOWS) == FALSE)
 		{
 			// sevenfm: deduct APs for jumping
-			if (UsingNewInventorySystem() && FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
+			if (FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
 				DeductPoints(this, GetAPsToJumpThroughWindows(this, TRUE), GetBPsToJumpThroughWindows(this, TRUE), SP_MOVEMENT_INTERRUPT);
 			else
 				DeductPoints(this, GetAPsToJumpThroughWindows(this, FALSE), GetBPsToJumpThroughWindows(this, FALSE), SP_MOVEMENT_INTERRUPT);
@@ -9377,7 +7287,7 @@ void SOLDIERTYPE::BeginSoldierClimbWall( void )
 			}
 			else
 			{
-				if (this->bTeam == gbPlayerNum)
+				if (this->bTeam == OUR_TEAM)
 				{
 					SetUIBusy( this->ubID );
 				}
@@ -9415,7 +7325,7 @@ void SOLDIERTYPE::BeginSoldierClimbWallUp( void )
 		 else
 		 {
 
-			if (this->bTeam == gbPlayerNum)
+			if (this->bTeam == OUR_TEAM)
 			{
 				SetUIBusy( this->ubID );
 			}
@@ -9875,764 +7785,6 @@ void HandleTakeDamageDeath( SOLDIERTYPE *pSoldier, UINT8 bOldLife, UINT8 ubReaso
 }
 
 
-UINT8 SOLDIERTYPE::SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPoisonAdd, INT16 sBreathLoss, UINT8 ubReason, UINT8 ubAttacker, INT32 sSourceGrid, INT16 sSubsequent, BOOLEAN fShowDamage, BOOLEAN fFlame )
-{
-#ifdef JA2BETAVERSION
-	if (is_networked) {
-	CHAR tmpMPDbgString[512];
-	sprintf(tmpMPDbgString,"SoldierTakeDamage ( bHeight : %i , sLifeDeduct : %i , sPoisonAdd : %i , sBreathLoss : %i , ubReason : %i , ubAttacker : %i , sSourceGrid : %i , sSubsequent : %i , fShowDamage : %i )\n", bHeight , sLifeDeduct , sPoisonAdd, sBreathLoss , ubReason , ubAttacker , sSourceGrid , sSubsequent , fShowDamage );
-	MPDebugMsg(tmpMPDbgString);
-	}
-#endif
-
-	//DebugMiscInfo(String("SoldierTakeDamage: [%d] bHeight %d sLifeDeduct %d sPoisonAdd %d sBreathLoss %d ubReason %d ubAttacker %d sSourceGrid %d sSubsequent %d fShowDamage %d", this->ubID, bHeight, sLifeDeduct, sPoisonAdd, sBreathLoss, ubReason, ubAttacker, sSourceGrid, sSubsequent, fShowDamage));
-
-	INT8		bOldLife;
-	UINT8		ubCombinedLoss;
-	INT8		bBandage;
-	INT16		sAPCost;
-	UINT8		ubBlood;
-	UINT16		usItemFlags=0; // Kaiden: Needed for the reveal all items after combat code from UB.
-
-	this->ubLastDamageReason = ubReason;
-
-	// check: poison damage cannot be higher than damage
-	sPoisonAdd = min(sPoisonAdd, sLifeDeduct);
-
-	// reduce poison damage by poison resistance
-	sPoisonAdd = (INT16)(sPoisonAdd * (100 - this->GetPoisonResistance())/100);
-
-	// CJC Jan 21 99: add check to see if we are hurting an enemy in an enemy-controlled
-	// sector; if so, this is a sign of player activity
-	switch ( this->bTeam )
-	{
-	case ENEMY_TEAM:
-		// if we're in the wilderness this always counts
-		if ( StrategicMap[ CALCULATE_STRATEGIC_INDEX( gWorldSectorX, gWorldSectorY ) ].fEnemyControlled || SectorInfo[ SECTOR( gWorldSectorX, gWorldSectorY ) ].ubTraversability[ THROUGH_STRATEGIC_MOVE ] != TOWN )
-		{
-			// update current day of activity!
-			// sevenfm: don't reset inactivity time from single attack
-			//UpdateLastDayOfPlayerActivity( (UINT16) GetWorldDay() );
-		}
-		break;
-	case CREATURE_TEAM:
-		// always a sign of activity?
-		// sevenfm: don't reset inactivity time from single attack
-		//UpdateLastDayOfPlayerActivity( (UINT16) GetWorldDay() );
-		break;
-	case CIV_TEAM:
-		if ( this->ubCivilianGroup == KINGPIN_CIV_GROUP && gubQuest[ QUEST_RESCUE_MARIA ] == QUESTINPROGRESS && gTacticalStatus.bBoxingState == NOT_BOXING )
-		{
-			SOLDIERTYPE * pMaria = FindSoldierByProfileID( MARIA, FALSE );
-			if ( pMaria && pMaria->bActive && pMaria->bInSector )
-			{
-				SetFactTrue( FACT_MARIA_ESCAPE_NOTICED );
-			}
-		}
-		break;
-	default:
-		break;
-	}
-
-	// Deduct life!, Show damage if we want!
-	bOldLife = this->stats.bLife;
-
-	// we need this to relation to decide how to redistribute poison points
-	FLOAT dpoisonliferelation = 1.0;
-	if ( bOldLife > 0 )
-		dpoisonliferelation = (FLOAT)(this->bPoisonLife / bOldLife);
-
-	// sevenfm: moved here so all soldiers can set this flag
-	if (sLifeDeduct >= 20)
-	{
-		this->usSoldierFlagMask2 |= SOLDIER_TAKEN_LARGE_HIT;
-	}
-
-	// sevenfm: indicate that soldier received damage this turn
-	if (sLifeDeduct > 0 &&
-		(ubReason == TAKE_DAMAGE_GUNFIRE ||
-		ubReason == TAKE_DAMAGE_BLADE ||
-		ubReason == TAKE_DAMAGE_HANDTOHAND ||
-		ubReason == TAKE_DAMAGE_EXPLOSION))
-	{
-		this->usSoldierFlagMask2 |= SOLDIER_TAKEN_HIT;
-	}
-
-	// sevenfm: stop inspiration
-	if (sLifeDeduct > 0)
-		this->StopInspire();
-
-	// sevenfm: stop bloodlust when taking damage for any reason
-	if (sLifeDeduct > 0)
-		this->StopBloodlust();
-
-	// OK, If we are a vehicle.... damage vehicle...( people inside... )
-	if ( this->flags.uiStatusFlags & SOLDIER_VEHICLE )
-	{
-		if ( TANK( this ) )
-		{
-			//sLifeDeduct = (sLifeDeduct * 2) / 3;
-		}
-		else
-		{
-			if ( ubReason == TAKE_DAMAGE_GUNFIRE && !fFlame)
-			{
-				sLifeDeduct /= 3;
-			}
-			else if ( ubReason == TAKE_DAMAGE_EXPLOSION && sLifeDeduct > 50 )
-			{
-				// boom!
-				sLifeDeduct *= 2;
-			}
-		}
-
-		VehicleTakeDamage( this->bVehicleID, ubReason, sLifeDeduct, this->sGridNo, ubAttacker );
-		HandleTakeDamageDeath( this, bOldLife, ubReason );
-		//DebugMiscInfo(String("SoldierTakeDamage: return 0"));
-		return( 0 );
-	}	
-
-	// ATE: If we are Elliot being attacked in a meanwhile...
-	if ( this->flags.uiStatusFlags & SOLDIER_NPC_SHOOTING )
-	{
-		// Almost kill but not quite.....
-		sLifeDeduct = ( this->stats.bLife - 1 );
-		// Turn off
-		this->flags.uiStatusFlags &= ( ~SOLDIER_NPC_SHOOTING );
-	}
-#ifdef JA2UB
-//Ja25: No meanwhiles
-#else
-	// CJC: make sure Elliot doesn't bleed to death!
-	if ( ubReason == TAKE_DAMAGE_BLOODLOSS && AreInMeanwhile() )
-	{
-		//DebugMiscInfo(String("SoldierTakeDamage: TAKE_DAMAGE_BLOODLOSS & meanwhile, return"));
-		return( 0 );
-	}
-#endif
-
-	// sevenfm: make sure that bleeding does not exceed bLifeMax - bLife
-	this->bBleeding = __min(this->bBleeding, this->stats.bLifeMax - this->stats.bLife);
-
-	// Calculate bandage
-	bBandage = this->stats.bLifeMax - this->stats.bLife - this->bBleeding;
-
-	if( guiCurrentScreen == MAP_SCREEN )
-	{
-		fReDrawFace = TRUE;
-	}
-
-	// sevenfm: no damage/breath reduction from flame attack
-	if ( CREATURE_OR_BLOODCAT( this ))
-	{
-		INT16 sReductionFactor = 0;
-
-		if ( this->ubBodyType == BLOODCAT )
-		{
-			sReductionFactor = 2;
-		}
-		else if (this->flags.uiStatusFlags & SOLDIER_MONSTER)
-		{
-			switch( this->ubBodyType )
-			{
-			case LARVAE_MONSTER:
-			case INFANT_MONSTER:
-				sReductionFactor = 1;
-				break;
-			case YAF_MONSTER:
-			case YAM_MONSTER:
-				sReductionFactor = 4;
-				break;
-			case ADULTFEMALEMONSTER:
-			case AM_MONSTER:
-				sReductionFactor = 6;
-				break;
-			case QUEENMONSTER:
-				// increase with range!
-				if ( ubAttacker == NOBODY )
-				{
-					sReductionFactor = 8;
-				}
-				else
-				{
-					sReductionFactor = min(8, 4 + PythSpacesAway( MercPtrs[ ubAttacker ]->sGridNo, this->sGridNo ) / 2);
-				}
-				break;
-			}
-		}
-
-		if ( ubReason == TAKE_DAMAGE_EXPLOSION )
-		{
-			sReductionFactor /= 4;
-		}
-
-		// greatly reduce reduction factor for flame attacks
-		if (fFlame)
-		{
-			if (this->ubBodyType == QUEENMONSTER)
-				sReductionFactor /= 2;
-			else
-				sReductionFactor = 0;
-		}
-
-		if ( sReductionFactor > 1 )
-		{
-			sLifeDeduct = (sLifeDeduct + (sReductionFactor / 2 ) ) / sReductionFactor;
-		}
-		else if ( ubReason == TAKE_DAMAGE_EXPLOSION )
-		{
-			// take at most 2/3rds
-			sLifeDeduct = (sLifeDeduct * 2) / 3;
-		}
-
-		// reduce breath loss to a smaller degree, except for the queen...
-		if ( this->ubBodyType == QUEENMONSTER )
-		{
-			// in fact, reduce breath loss by MORE!
-			sReductionFactor *= 2;
-		}
-		else if (this->ubBodyType == BLOODCAT)
-		{
-			sReductionFactor *= 2;
-		}
-		else
-		{
-			sReductionFactor /= 2;
-		}
-
-		if ( sReductionFactor > 1 )
-		{
-			sBreathLoss = (sBreathLoss + (sReductionFactor / 2 ) ) / sReductionFactor;
-		}
-	}
-
-	if (sLifeDeduct > this->stats.bLife)
-	{
-		this->stats.bLife = 0;
-
-		this->bPoisonSum = 0;
-		this->bPoisonLife = 0;
-		this->bPoisonBleeding = 0;
-	}
-	else
-	{
-		// we might have poison absorption
-		INT16 sLifeGainAbsorption = (INT16) ((sPoisonAdd * this->GetPoisonAbsorption())/100);
-
-		// life reduction gets reduced itself by life gained through absorption
-		sLifeDeduct -= sLifeGainAbsorption;
-
-		// poison points however get increased by absorbed life points (poison was absorbed, not resisted)
-		INT16 poisongained = sPoisonAdd + sLifeGainAbsorption;
-		
-		// Decrease Health
-		this->stats.bLife -= sLifeDeduct;
-
-		// life may increase by poison absorption, so make sure it doesn't rise too much
-		this->stats.bLife = min(this->stats.bLife, this->stats.bLifeMax);
-				
-		// increase poisoning
-		this->bPoisonSum = min(this->stats.bLifeMax, this->bPoisonSum + poisongained);
-
-		// increase poison life if we gained life through absorption
-		if ( sLifeGainAbsorption > 0 )
-			this->bPoisonLife = min(this->bPoisonSum, this->bPoisonLife + sLifeGainAbsorption);
-
-		// if no life was lost, also add sPoisonAdd to bPoisonLife
-		if ( sLifeDeduct <= 0 )
-			this->bPoisonLife = min(this->bPoisonSum, this->bPoisonLife + sPoisonAdd);
-		else
-			// we reduce bPoisonLife according to old percentage of poison life to life
-			this->bPoisonLife -= (INT8) (dpoisonliferelation * sLifeDeduct);
-
-		// sevenfm: max life loss for damage to health below OKLIFE
-		if (this->IsSoldierPC() &&
-			this->IsMercBodyType() &&
-			sLifeDeduct > 0 && 
-			this->stats.bLife < OKLIFE)
-		{
-			// stat loss
-			INT16 sStatLoss = min(min(bOldLife, OKLIFE) - this->stats.bLife, (this->stats.bLifeMax - OKLIFE) / 2);
-
-			if (sStatLoss > 0)
-			{
-				this->stats.bLifeMax -= sStatLoss;
-				this->bBleeding -= sStatLoss;	// r9189
-				this->ubCriticalStatDamage[DAMAGED_STAT_HEALTH] += sStatLoss;
-
-				if (this->ubProfile != NO_PROFILE)
-				{
-					gMercProfiles[this->ubProfile].bLifeMax = this->stats.bLifeMax;
-					gMercProfiles[this->ubProfile].records.usTimesStatDamaged++;
-				}
-				//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"[%d] loses %d max life", this->ubID, sStatLoss);
-			}
-		}
-	}
-
-	/////////////////////////////////////////////////////////////////////////////////////////////////
-	// SANDRO - Doctor trait - need a variable holding the number of insta-healable hit points
-	if ((IS_MERC_BODY_TYPE( this ) || IS_CIV_BODY_TYPE( this )) && ( gGameOptions.fNewTraitSystem ))
-	{
-		if ( this->stats.bLife <= 0 )
-		{
-			// noone can help him now, he's gone
-			this->iHealableInjury = 0;
-		}
-		else
-		{
-			// Otherwise add healable injury value - it's in hundredths for better precision
-			this->iHealableInjury += (sLifeDeduct * 100);
-			// check if we are not mysteriously beyond a limit - we cannot have more than life we actually lost
-			if (this->iHealableInjury > ((this->stats.bLifeMax - this->stats.bLife) * 100) )
-				this->iHealableInjury = ((this->stats.bLifeMax - this->stats.bLife) * 100);
-		}
-	}
-	/////////////////////////////////////////////////////////////////////////////////////////////////
-
-	// ATE: Put some logic in here to allow enemies to die quicker.....
-	// Are we an enemy?
-	// zombies don't die suddenly, as they regenerate health by bloodloss and poison. You have to make sure they die!
-	if ( this->bSide != gbPlayerNum && !this->aiData.bNeutral && this->ubProfile == NO_PROFILE && !this->IsZombie() )
-	{
-		// ATE: Give them a chance to fall down...
-		if ( this->stats.bLife > 0 && this->stats.bLife < ( OKLIFE - 1 ) )
-		{
-			// Are we taking damage from bleeding?
-			if ( ubReason == TAKE_DAMAGE_BLOODLOSS )
-			{
-				// Fifty-fifty chance to die now!				
-				if ( Random( 3 ) == 0 || gTacticalStatus.Team[ this->bTeam ].bMenInSector == 1 )
-				{
-					// Kill!
-					this->stats.bLife = 0;
-
-					this->bPoisonSum = 0;
-					this->bPoisonLife = 0;
-					this->bPoisonBleeding = 0;
-				}
-			}
-			else
-			{
-				// OK, see how far we are..
-				if ( this->stats.bLife < ( OKLIFE - 3 ) )
-				{
-					// Kill!
-					this->stats.bLife = 0;
-
-					this->bPoisonSum = 0;
-					this->bPoisonLife = 0;
-					this->bPoisonBleeding = 0;
-				}
-			}
-		}
-	}
-	// sevenfm: allow zombies to die normally
-	/*else if ( this->IsZombie() && this->stats.bLife > 0 && this->stats.bLife < OKLIFE )
-	{
-		// a zombie doesn't automatically die, so he would normally stand up again after being hit. 
-		// We don't want that, because he is dying, so we manually skip that animation
-		this->usPendingAnimation = NO_PENDING_ANIMATION;
-	}*/
-
-	if ( fShowDamage )
-	{
-		this->sDamage += sLifeDeduct;
-	}
-
-	// Truncate life
-	if ( this->stats.bLife < 0 )
-	{
-		this->stats.bLife = 0;
-
-		this->bPoisonSum = 0;
-		this->bPoisonLife = 0;
-		this->bPoisonBleeding = 0;
-	}
-
-	// Flugente: note we received a fresh wound
-	if ( sLifeDeduct > 0 )
-		this->usSoldierFlagMask |= SOLDIER_FRESHWOUND;
-
-	// Calculate damage to our items if from an explosion!
-	if ( ubReason == TAKE_DAMAGE_EXPLOSION || ubReason == TAKE_DAMAGE_STRUCTURE_EXPLOSION)
-	{
-		CheckEquipmentForDamage( this, sLifeDeduct );
-	}
-
-	// Calculate bleeding
-	if ( ubReason != TAKE_DAMAGE_GAS && !AM_A_ROBOT( this ) && !fFlame)
-	{
-		if ( ubReason == TAKE_DAMAGE_HANDTOHAND  )
-		{
-			if ( sLifeDeduct > 0 )
-			{
-				// HTH does 1 pt bleeding per hit
-				this->bBleeding = this->bBleeding + 1;
-
-				// add poison point according to poison/life relation
-				this->bPoisonBleeding += (INT8) (dpoisonliferelation );
-			}
-		}
-		else
-		{
-			// if we would actually bleed _less_ after applying the damage received (poison absorption), we reduce bleeding only if the new bBandage would be zero
-			// by this, we can continue bleeding, and eventually bleeding
-			// the normal behaviour is unchanged, as this case can't happen without poison absorption
-			if ( sLifeDeduct < 0 )
-			{
-				INT8 oldBleeding = this->bBleeding;
-				this->bBleeding = min(this->bBleeding, this->stats.bLifeMax - this->stats.bLife );
-				this->bPoisonBleeding = max(0, this->bPoisonBleeding - (oldBleeding - this->bBleeding));
-			}
-			else
-			{
-				this->bBleeding = this->stats.bLifeMax - ( this->stats.bLife + bBandage );
-
-				// we increase bPoisonLife according to old percentage of poison life to life
-				this->bPoisonBleeding += (INT8) (dpoisonliferelation * sLifeDeduct);
-			}
-		}
-	}
-
-	//CHRISL: We need this to dynamically adjust based on maxAP.  Otherwise sLifeDeduct=16 results in a greater effective penalty
-	//	the lower our AP_MAXIMUM value is set to.
-	// Deduct breath AND APs!
-	sAPCost = (sLifeDeduct / APBPConstants[AP_GET_WOUNDED_DIVISOR]) * APBPConstants[AP_MAXIMUM] / 100;
-
-	// sevenfm: halve AP loss when under adrenaline
-	if( this->drugs.bDrugEffect[ DRUG_TYPE_ADRENALINE ] )
-	{
-		sAPCost = sAPCost / 2;
-	}
-
-	// sevenfm: limit max bleeding
-	this->bBleeding = min(this->bBleeding, this->stats.bLifeMax - this->stats.bLife);
-
-	// ATE: if the robot, do not deduct
-	if ( !AM_A_ROBOT( this ) )
-	{
-		DeductPoints( this, sAPCost, sBreathLoss, DISABLED_INTERRUPT );
-		this->ubLastAPFromHit += sAPCost;
-	}
-
-	ubCombinedLoss = (UINT8) sLifeDeduct / 10 + sBreathLoss / 2000;
-
-	// Add shock
-	if (!this->IsRobot() && !this->IsZombie() && !this->IsVehicle())
-	{
-		// sevenfm: no suppression shock from wounds
-		//this->aiData.bShock += min(gGameExternalOptions.ubMaxSuppressionShock / 2, 2 * ubCombinedLoss);
-		//this->ubLastShockFromHit += min(gGameExternalOptions.ubMaxSuppressionShock / 2, 2 * ubCombinedLoss);
-		this->aiData.bWoundShock = min(100, this->aiData.bWoundShock + sLifeDeduct + sBreathLoss / 200);
-	}
-
-	// start the stopwatch - the blood is gushing!
-	this->dNextBleed = CalcSoldierNextBleed( this );
-
-	if ( this->bInSector && this->bVisible != -1 )
-	{
-		// If we are already dead, don't show damage!
-		if ( bOldLife != 0 && fShowDamage && sLifeDeduct != 0 && sLifeDeduct < 1000 )
-		{
-			// sevenfm: moved code to function
-			SetDamageDisplayCounter(this);
-			// zero suppression values stored from last attack
-			this->ubLastShock = 0;
-			this->ubLastSuppression = 0;
-			this->ubLastMorale = 0;
-			this->ubLastAP = 0;
-			//this->iLastBulletImpact = 0;
-			//this->iLastArmourProtection = 0;
-		}
-	}
-
-	// OK, if here, let's see if we should drop our weapon....
-	// sevenfm: civilians with profile should not drop items from hand as it may break quests
-	if (ubReason != TAKE_DAMAGE_BLOODLOSS && this->IsHumanBodyType() && !(this->bTeam == CIV_TEAM && this->ubProfile != NO_PROFILE))
-	{
-		INT16	sTestOne, sTestTwo, sChanceToDrop;
-		INT8	bVisible = -1;
-
-		sTestOne = EffectiveStrength( this, FALSE );
-		sTestTwo = (2 * (max(sLifeDeduct, (sBreathLoss / 100))));
-
-		if (this->ubAttackerID != NOBODY && MercPtrs[ this->ubAttackerID ]->ubBodyType == BLOODCAT )
-		{
-			// bloodcat boost, let them make people drop items more
-			sTestTwo += 20;
-		}
-
-		// sevenfm: higher chance to drop weapon when attacked with flamethrower
-		if(fFlame)
-		{
-			sTestTwo += 20;
-		}
-
-		// If damage > effective strength....
-		sChanceToDrop = sTestTwo - sTestOne;
-
-		// ATE: Increase odds of NOT dropping an UNDROPPABLE OBJECT
-		if ( ( this->inv[ HANDPOS ].fFlags & OBJECT_UNDROPPABLE ) )
-		{
-			sChanceToDrop -= 30;
-		}
-
-#ifdef JA2TESTVERSION
-		//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_TESTVERSION, L"Chance To Drop Weapon: str: %d Dam: %d Chance: %d", sTestOne, sTestTwo, sChanceToDrop );
-#endif
-
-		if ((INT16)Random(100) < sChanceToDrop)
-		{
-			// OK, drop item in main hand...
-			if ( this->inv[ HANDPOS ].exists() == true )
-			{
-				// Flugente: If item has an attached rifle sling, place it the sling position instead
-				int bSlot = GUNSLINGPOCKPOS;
-				if ( HasAttachmentOfClass(&(this->inv[ HANDPOS ]), AC_SLING) && TryToPlaceInSlot(this, &(this->inv[ HANDPOS ]), FALSE, bSlot, GUNSLINGPOCKPOS) )
-				{
-					// gun was moved to sling
-
-					// set flag to update flashlight
-					this->usSoldierFlagMask |= SOLDIER_REDOFLASHLIGHT;
-				}
-				else if (!(this->inv[HANDPOS].fFlags & OBJECT_UNDROPPABLE))
-				{
-					if (this->bVisible == TRUE)
-						bVisible = 1;
-					else
-						//add a flag to the item so when all enemies are killed, we can run through and reveal all the enemies items
-						usItemFlags |= WORLD_ITEM_DROPPED_FROM_ENEMY;
-
-					// ATE: if our guy, make visible....
-					/*if ( this->bTeam == gbPlayerNum )
-					{
-						bVisible = 1;
-					}
-					//if this soldier was an enemy
-					// Kaiden Added for UB reveal All items after combat feature!
-					// sevenfm: reveal all items
-					else //if( this->bTeam == ENEMY_TEAM )
-					{
-						//add a flag to the item so when all enemies are killed, we can run through and reveal all the enemies items
-						usItemFlags |= WORLD_ITEM_DROPPED_FROM_ENEMY;
-					}*/
-
-					if(UsingNewAttachmentSystem()==true)
-					{
-						ReduceAttachmentsOnGunForNonPlayerChars(this, &(this->inv[ HANDPOS ]), TRUE);
-					}
-					AddItemToPool( this->sGridNo, &(this->inv[ HANDPOS ]), bVisible, this->pathing.bLevel, usItemFlags, -1 ); //Madd: added usItemFlags to function arguments
-					DeleteObj( &(this->inv[HANDPOS]) );
-
-					// set flag to update flashlight
-					this->usSoldierFlagMask |= SOLDIER_REDOFLASHLIGHT;
-				}				
-			}
-		}
-	}
-
-	// Drop some blood!
-	// decide blood amt, if any
-	ubBlood = sLifeDeduct / BLOODDIVISOR;
-	ubBlood = min(ubBlood, MAXBLOODQUANTITY);
-
-	if (!(this->flags.uiStatusFlags & (SOLDIER_VEHICLE | SOLDIER_ROBOT)) && !fFlame)
-	{
-		if ( ubBlood != 0 )
-		{
-			if ( this->bInSector )
-			{
-				DropBlood( this, ubBlood, this->bVisible );
-			}
-		}
-	}
-
-	//Set UI Flag for unconscious, if it's our own guy!
-	if ( this->bTeam == gbPlayerNum  )
-	{
-		if ( this->stats.bLife < OKLIFE && this->stats.bLife > 0 && bOldLife >= OKLIFE )
-		{
-			this->flags.fUIFirstTimeUNCON = TRUE;
-			fInterfacePanelDirty = DIRTYLEVEL2;
-		}
-	}
-
-	if ( this->bInSector )
-	{
-		this->CheckForBreathCollapse( );
-	}
-
-	// EXPERIENCE CLASS GAIN (combLoss): Getting wounded in battle
-
-	DirtyMercPanelInterface( this, DIRTYLEVEL1 );
-
-	if ( ubAttacker != NOBODY )
-	{
-		// don't give exp for hitting friends!
-		if ( (MercPtrs[ ubAttacker ]->bTeam == gbPlayerNum) && (this->bTeam != gbPlayerNum) )
-		{
-			if ( ubReason == TAKE_DAMAGE_EXPLOSION )
-			{
-				// EXPLOSIVES GAIN (combLoss):  Causing wounds in battle
-				StatChange( MercPtrs[ ubAttacker ], EXPLODEAMT, (UINT16)( 10 * ubCombinedLoss ), FROM_FAILURE );
-			}
-			/*
-			else if ( ubReason == TAKE_DAMAGE_GUNFIRE )
-			{
-			// MARKSMANSHIP GAIN (combLoss):  Causing wounds in battle
-			StatChange( MercPtrs[ ubAttacker ], MARKAMT, (UINT16)( 5 * ubCombinedLoss ), FALSE );
-			}
-			*/
-		}
-	}
-
-	if (this->bTeam == gbPlayerNum)
-	{
-		// EXPERIENCE GAIN: Took some damage
-		if ( ubReason != TAKE_DAMAGE_BLOODLOSS ) 
-			StatChange( this, EXPERAMT, ( UINT16 )( 5 * ubCombinedLoss ), FROM_FAILURE );
-
-		// SANDRO - gain some exp towards max health if bleeding
-		if ( this->stats.bLifeMax < 100 && ubReason == TAKE_DAMAGE_BLOODLOSS && !(AM_A_ROBOT( this )) )
-		{
-			StatChange( this, HEALTHAMT, ( UINT16 )( 3 * ubCombinedLoss ), FROM_FAILURE );
-		}
-
-		// Check for quote
-		if ( !(this->usQuoteSaidFlags & SOLDIER_QUOTE_SAID_BEING_PUMMELED ) )
-		{
-			// Check attacker!
-			if ( ubAttacker != NOBODY && ubAttacker != this->ubID )
-			{
-				this->bQuoteNumHitsThisTurn++;
-
-				if ( (this->bQuoteNumHitsThisTurn >= 3) && ( this->stats.bLife - this->bOldLife > 20 ) )
-				{
-					if ( Random(100) < (UINT16)((40 * ( this->bQuoteNumHitsThisTurn - 2))))
-					{
-						DelayedTacticalCharacterDialogue( this, QUOTE_TAKEN_A_BREATING );
-						this->usQuoteSaidFlags |= SOLDIER_QUOTE_SAID_BEING_PUMMELED;
-						this->bQuoteNumHitsThisTurn = 0;
-					}
-				}
-			}
-		}
-	}
-
-	if ( (ubAttacker != NOBODY) && (Menptr[ubAttacker].bTeam == OUR_TEAM) && (this->ubProfile != NO_PROFILE) && gProfilesRPC[this->ubProfile].ProfilId == this->ubProfile || gProfilesNPC[this->ubProfile].ProfilId == this->ubProfile )			
-	{
-		gMercProfiles[this->ubProfile].ubMiscFlags |= PROFILE_MISC_FLAG_WOUNDEDBYPLAYER;
-		if (this->ubProfile == 114)
-		{
-			SetFactTrue( FACT_PACOS_KILLED );
-		}
-	}
-
-	// sevenfm: increase suspicion for all player spies
-	if (this->bInSector && ubAttacker != NOBODY && (this->bTeam == ENEMY_TEAM || this->bTeam == CIV_TEAM && !this->aiData.bNeutral))
-	{
-		//DebugMiscInfo(String("SoldierTakeDamage: increase suspicion"));
-
-		RaiseSuspicionVictim(this, min(100, ubCombinedLoss * 10) * APBPConstants[AP_MAXIMUM] / 100);
-
-		// if attacker is covert and we can see/hear him, he looses disguise
-		if (this->stats.bLife >= OKLIFE && 
-			!this->bCollapsed && 
-			ubAttacker != NOBODY && 
-			MercPtrs[ubAttacker] && 
-			MercPtrs[ubAttacker]->IsCovert() &&
-			this->bSide != MercPtrs[ubAttacker]->bSide &&
-			(PersonalKnowledge(this, ubAttacker) == SEEN_CURRENTLY || PersonalKnowledge(this, ubAttacker) == SEEN_THIS_TURN || PersonalKnowledge(this, ubAttacker) == HEARD_THIS_TURN))
-		{
-			//MercPtrs[ubAttacker]->LooseDisguise(TRUE);
-			MercPtrs[ubAttacker]->usSoldierFlagMask2 |= SOLDIER_COVERT_ACTION;
-		}
-	}
-
-	HandleTakeDamageDeath( this, bOldLife, ubReason );
-
-	// Check if we are < unconscious, and shutup if so! also wipe sight
-	if ( this->stats.bLife < CONSCIOUSNESS )
-	{
-		ShutupaYoFace( this->iFaceIndex );
-	}
-
-	if ( this->stats.bLife < OKLIFE )
-	{
-		DecayIndividualOpplist( this );
-
-		// sevenfm: stop flashlights on death
-		// set flag to update flashlight
-		this->usSoldierFlagMask |= SOLDIER_REDOFLASHLIGHT;
-	}
-
-#ifdef JA2UB	
-	//if the attacker is MORRIS, AND he didnt kill the person
-	if( Menptr[ ubAttacker ].ubProfile == MORRIS_UB )	//MORRIS
-	{
-		//if the soldier is hurt, but not dead
-		if( this->stats.bLife < bOldLife && this->stats.bLife > 0 )
-		{
-			//if he hasnt said his quote #1 before
-			if( !( Menptr[ ubAttacker ].usQuoteSaidExtFlags & SOLDIER_QUOTE_SAID_THOUGHT_KILLED_YOU ) )
-			{
-				//said a flag so morris can say this quote next turn
-				gJa25SaveStruct.fMorrisToSayHurtPlayerQuoteNextTurn = TRUE;
-
-				//Remeber who Morris is saying the quote too
-				gJa25SaveStruct.ubPlayerMorrisHurt = this->ubProfile;
-			}
-		}
-
-		// else if morris is to say the quote, he hasnt said it yet and he just killed the person he WAS going to say it to
-		else if(	gJa25SaveStruct.fMorrisToSayHurtPlayerQuoteNextTurn && 
-							gJa25SaveStruct.ubPlayerMorrisHurt == this->ubProfile &&
-							this->stats.bLife <= 0 &&
-							!( Menptr[ ubAttacker ].usQuoteSaidExtFlags & SOLDIER_QUOTE_SAID_THOUGHT_KILLED_YOU ) )
-		{
-			//said a flag so morris can say this quote next turn
-			gJa25SaveStruct.fMorrisToSayHurtPlayerQuoteNextTurn = FALSE;
-
-			//Remember who Morris is saying the quote too
-			gJa25SaveStruct.ubPlayerMorrisHurt = NO_PROFILE;
-		}
-	}
-#endif
-	switch(ubReason)
-	{
-		case TAKE_DAMAGE_FALLROOF:
-			PossiblyStartEnemyTaunt( this, TAUNT_GOT_HIT_FALLROOF );
-			break;
-		case TAKE_DAMAGE_BLOODLOSS:
-			PossiblyStartEnemyTaunt( this, TAUNT_GOT_HIT_BLOODLOSS );
-			break;
-		case TAKE_DAMAGE_GAS:
-			PossiblyStartEnemyTaunt( this, TAUNT_GOT_HIT_GAS );
-			break;
-		default:
-			break;
-	}
-	//DebugMiscInfo(String("SoldierTakeDamage: end of function, ubCombinedLoss %d", ubCombinedLoss));
-	return( ubCombinedLoss );
-}
-
-void SOLDIERTYPE::SoldierTakeDelayedDamage(INT8 bHeight, INT16 sLifeDeduct, INT16 sBreathLoss, UINT8 ubReason, UINT8 ubAttacker, INT32 sSourceGrid, INT16 sSubsequent, BOOLEAN fShowDamage, BOOLEAN fFlame)
-{
-	delayedDamageFunction = [this, bHeight, sLifeDeduct, sBreathLoss, ubReason, ubAttacker, sSourceGrid, sSubsequent, fShowDamage, fFlame]()
-	{
-		this->SoldierTakeDamage(bHeight, sLifeDeduct, sBreathLoss, ubReason, ubAttacker, sSourceGrid, sSubsequent, fShowDamage, fFlame);
-	};
-}
-
-void SOLDIERTYPE::ResolveDelayedDamage()
-{
-	if (delayedDamageFunction)
-	{
-		delayedDamageFunction();
-		delayedDamageFunction = nullptr;
-	}
-}
 
 extern BOOLEAN IsMercSayingDialogue( UINT8 ubProfileID );
 
@@ -11300,7 +8452,7 @@ BOOLEAN SOLDIERTYPE::InternalDoMercBattleSound( UINT8 ubBattleSoundID, INT8 bSpe
 	}
 
 	// If we are an enemy.....reduce due to volume
-	if ( pSoldier->bTeam != gbPlayerNum )
+	if ( pSoldier->bTeam != OUR_TEAM )
 	{
 		// sevenfm: lower volume for curse and laugh battlesounds
 		if( ubBattleSoundID == BATTLE_SOUND_CURSE1 || ubBattleSoundID == BATTLE_SOUND_LAUGH1)
@@ -11520,7 +8672,7 @@ void SOLDIERTYPE::BeginSoldierClimbDownRoof(void)
 			}
 			else
 			{
-				if (this->bTeam == gbPlayerNum)
+				if (this->bTeam == OUR_TEAM)
 				{
 					// OK, SET INTERFACE FIRST
 					SetUIBusy(this->ubID);
@@ -11571,7 +8723,7 @@ if ( FindLowerLevel( pSoldier, pSoldier->sGridNo, pSoldier->ubDirection, &bNewDi
 {
 if ( EnoughPoints( pSoldier, GetAPsToClimbRoof( pSoldier, TRUE ), 0, TRUE ) )
 {
-if (pSoldier->bTeam == gbPlayerNum)
+if (pSoldier->bTeam == OUR_TEAM)
 {
 // OK, SET INTERFACE FIRST
 SetUIBusy( pSoldier->ubID );
@@ -12250,7 +9402,7 @@ void AdjustForFastTurnAnimation( SOLDIERTYPE *pSoldier )
 
 	// CHECK FOR FASTTURN ANIMATIONS
 	// ATE: Mod: Only fastturn for OUR guys!
-	if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FASTTURN && pSoldier->bTeam == gbPlayerNum && !( pSoldier->flags.uiStatusFlags & SOLDIER_TURNINGFROMHIT ) )
+	if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_FASTTURN && pSoldier->bTeam == OUR_TEAM && !( pSoldier->flags.uiStatusFlags & SOLDIER_TURNINGFROMHIT ) )
 	{
 		if ( pSoldier->ubDirection != pSoldier->pathing.bDesiredDirection )
 		{
@@ -12326,7 +9478,6 @@ void SendSoldierSetDesiredDirectionEvent( SOLDIERTYPE *pSoldier, UINT16 usDesire
 	SSetDesiredDirection.uiUniqueId = pSoldier->uiUniqueSoldierIdValue;
 
 	AddGameEvent( S_SETDESIREDDIRECTION, 0, &SSetDesiredDirection );
-	if(is_server || (is_client && pSoldier->ubID <20) ) send_dir( pSoldier, usDesiredDirection );
 
 }
 
@@ -12345,10 +9496,7 @@ void SendGetNewSoldierPathEvent( SOLDIERTYPE *pSoldier, INT32 sDestGridNo, UINT1
 
 void SendChangeSoldierStanceEvent( SOLDIERTYPE *pSoldier, UINT8 ubNewStance )
 {
-	if(((pSoldier->ubID > 19 && !is_server) || (pSoldier->ubID > 119 && is_server) )&& is_networked)return;
-						
 	pSoldier->ChangeSoldierStance( ubNewStance );
-	if(is_server || (is_client && pSoldier->ubID <20) ) send_stance( pSoldier, ubNewStance );
 }
 
 
@@ -12439,10 +9587,10 @@ void RevivePlayerTeam( )
 	SOLDIERTYPE		*pSoldier;
 
 	// End the turn of player charactors
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// look for all mercs on the same team,
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		pSoldier->ReviveSoldier( );
 	}
@@ -12810,7 +9958,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginBladeAttack( INT32 sGridNo, UINT8 ubDirectio
 						// OK, stop merc....
 						pTSoldier->EVENT_StopMerc(pTSoldier->sGridNo, pTSoldier->ubDirection);
 
-						if (pTSoldier->bTeam != gbPlayerNum)
+						if (pTSoldier->bTeam != OUR_TEAM)
 						{
 							DebugAI(AI_MSG_INFO, pTSoldier, String("CancelAIAction: begin blade attack"));
 							CancelAIAction(pTSoldier, TRUE);
@@ -12945,8 +10093,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginPunchAttack( INT32 sGridNo, UINT8 ubDirectio
 	}
 
 	// Are we a martial artist? - SANDRO - added new/old traits check
-	if ( ((NUM_SKILL_TRAITS( this, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 ) ) && gGameOptions.fNewTraitSystem ) ||
-		 (HAS_SKILL_TRAIT( this, MARTIALARTS_OT ) && !gGameOptions.fNewTraitSystem ) )
+	if ( NUM_SKILL_TRAITS( this, MARTIAL_ARTS_NT ) >= ((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA) ? 2 : 1 ) )
 	{
 		fMartialArtist = TRUE;
 	}
@@ -13185,7 +10332,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginPunchAttack( INT32 sGridNo, UINT8 ubDirectio
 						// OK, stop merc....
 						pTSoldier->EVENT_StopMerc(pTSoldier->sGridNo, pTSoldier->ubDirection);
 
-						if (pTSoldier->bTeam != gbPlayerNum)
+						if (pTSoldier->bTeam != OUR_TEAM)
 						{
 							DebugAI(AI_MSG_INFO, pTSoldier, String("CancelAIAction: begin punch attack"));
 							CancelAIAction(pTSoldier, TRUE);
@@ -13240,7 +10387,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginKnifeThrowAttack( INT32 sGridNo, UINT8 ubDir
 	DebugAttackBusy( String( "Begin knife throwing attack: ATB  %d\n", gTacticalStatus.ubAttackBusyCount) );
 
 	// SANDRO - new animation for throwing for big mercs by PasHancock
-	if ( this->ubBodyType == BIGMALE && ((this->ubProfile != NO_PROFILE && gMercProfiles[ this->ubProfile ].bCharacterTrait == CHAR_TRAIT_SHOWOFF) || (HAS_SKILL_TRAIT( this, THROWING_NT ) && gGameOptions.fNewTraitSystem) || (HAS_SKILL_TRAIT( this, THROWING_OT ) && !gGameOptions.fNewTraitSystem) ) )
+	if ( this->ubBodyType == BIGMALE && ((this->ubProfile != NO_PROFILE && gMercProfiles[ this->ubProfile ].bCharacterTrait == CHAR_TRAIT_SHOWOFF) || HAS_SKILL_TRAIT( this, THROWING_NT ) ) )
 	{
 		this->EVENT_InitNewSoldierAnim( THROW_KNIFE_SP_BM, 0 , FALSE );
 	}
@@ -13344,133 +10491,6 @@ void SOLDIERTYPE::EVENT_SoldierBeginUseDetonator( void )
 	}
 }
 
-void SOLDIERTYPE::EVENT_SoldierBeginFirstAid( INT32 sGridNo, UINT8 ubDirection )
-{
-	SOLDIERTYPE *pTSoldier;
-	//UINT32 uiMercFlags;
-	UINT16 usSoldierIndex;
-	BOOLEAN fRefused = FALSE;	
-
-	if (this->IsDragging())
-		this->CancelDrag();
-
-	usSoldierIndex = WhoIsThere2( sGridNo, this->pathing.bLevel );
-
-	if ( usSoldierIndex != NOBODY )
-	{
-		pTSoldier = MercPtrs[ usSoldierIndex ];
-
-		//SANDRO - hack! Find out if we are a doctor with medical bag trying to make a surgery
-		this->fDoingSurgery = FALSE;
-		if ((NUM_SKILL_TRAITS( this, DOCTOR_NT ) >= gSkillTraitValues.ubDONumberTraitsNeededForSurgery) && Item[ this->inv[HANDPOS].usItem].medicalkit && gGameOptions.fNewTraitSystem )
-		{
-			if (((pTSoldier->bTeam == OUR_TEAM) || (pTSoldier->bTeam == MILITIA_TEAM)) 
-				&& (IS_MERC_BODY_TYPE( pTSoldier ) || IS_CIV_BODY_TYPE( pTSoldier )) 
-				&& (pTSoldier->iHealableInjury >= MIN_HEALABLE_INJURY) && pTSoldier->ubID != this->ubID
-				&& (gTacticalStatus.ubLastRequesterSurgeryTargetID == pTSoldier->ubID ))
-			{
-				this->fDoingSurgery = TRUE;
-			}
-		}
-
-		// OK, check if we should play quote...
-		if ( pTSoldier->bTeam != gbPlayerNum )
-		{
-//			if ( pTSoldier->ubProfile != NO_PROFILE && pTSoldier->ubProfile >= FIRST_RPC && pTSoldier->ubProfile < GASTON && !RPC_RECRUITED( pTSoldier ) )
-			//new profiles by Jazz	
-			if ( pTSoldier->ubProfile != NO_PROFILE && ( gProfilesRPC[pTSoldier->ubProfile].ProfilId == pTSoldier->ubProfile || gProfilesNPC[pTSoldier->ubProfile].ProfilId == pTSoldier->ubProfile ) && !RPC_RECRUITED( pTSoldier )  )			
-			{
-				fRefused = PCDoesFirstAidOnNPC( pTSoldier->ubProfile );
-			}
-
-			if ( !fRefused )
-			{
-				/*
-				if ( CREATURE_OR_BLOODCAT( pTSoldier ) )
-				{
-					// nope!!
-					fRefused = TRUE;
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, Message[ STR_REFUSE_FIRSTAID_FOR_CREATURE ] );
-				}
-				else if ( !pTSoldier->aiData.bNeutral && pTSoldier->stats.bLife >= OKLIFE && pTSoldier->bSide != this->bSide )
-				*/
-				// Flugente: people we captured don't refuse to be bandaged
-				if ( !pTSoldier->aiData.bNeutral && pTSoldier->stats.bLife >= OKLIFE && pTSoldier->bSide != this->bSide && !(pTSoldier->usSoldierFlagMask & SOLDIER_POW) )
-				{
-					fRefused = TRUE;
-					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, Message[ STR_REFUSE_FIRSTAID ] );
-				}
-
-			}
-		}
-
-		if ( fRefused )
-		{
-			this->fDoingSurgery = FALSE; // SANDRO
-
-			UnSetUIBusy( this->ubID );
-			return;
-		}
-
-		// ATE: We can only give first aid to one person at a time... cancel
-		// any now...
-		this->InternalGivingSoldierCancelServices( FALSE );
-
-		BOOLEAN fInProne = FALSE;
-		// sevenfm: disable prone first aid as it doesn't work correctly
-		/*if ( gAnimControl[ this->usAnimState ].ubEndHeight == ANIM_PRONE && gAnimControl[ pTSoldier->usAnimState ].ubEndHeight == ANIM_PRONE && this->fDoingSurgery == FALSE )
-		{
-			fInProne = TRUE;
-		}*/
-		// CHANGE DIRECTION AND GOTO ANIMATION NOW
-		if (this->ubDirection != ubDirection)
-		{
-			this->flags.uiStatusFlags |= SOLDIER_LOOK_NEXT_TURNSOLDIER;//shadooow: fix for vision not updating
-			this->EVENT_SetSoldierDesiredDirection(ubDirection);
-			this->EVENT_SetSoldierDirection(ubDirection);
-		}
-
-		// CHANGE TO ANIMATION
-		if ( fInProne )
-		{
-			// HACK! If we are not prone after the above stance change and we should be, send us down before start
-			if ( gAnimControl[ this->usAnimState ].ubEndHeight != ANIM_PRONE )
-			{
-				this->usPendingAnimation = START_AID_PRN;
-				SendChangeSoldierStanceEvent( this, ANIM_PRONE );
-			}
-			else
-			{
-				if(!is_networked)
-					this->EVENT_InitNewSoldierAnim( START_AID_PRN, 0 , FALSE );
-				else 
-					this->ChangeSoldierState( START_AID_PRN, 0, 0 );
-			}
-		}
-		else
-		{
-			if(!is_networked)
-				this->EVENT_InitNewSoldierAnim( START_AID, 0 , FALSE );
-			else 
-				this->ChangeSoldierState( START_AID, 0, 0 );
-		}
-
-		// SET TARGET GRIDNO
-		this->sTargetGridNo = sGridNo;
-
-		// SET PARTNER ID
-		this->ubServicePartner = (UINT8)usSoldierIndex;
-
-		// SET PARTNER'S COUNT REFERENCE
-		pTSoldier->ubServiceCount++;
-
-		// If target and doer are no the same guy...
-		if ( pTSoldier->ubID != this->ubID && !pTSoldier->bCollapsed )
-		{
-			pTSoldier->SoldierGotoStationaryStance( );
-		}
-	}
-}
 
 
 void SOLDIERTYPE::EVENT_SoldierEnterVehicle( INT32 sGridNo, UINT8 ubDirection )
@@ -13492,585 +10512,11 @@ void SOLDIERTYPE::EVENT_SoldierEnterVehicle( INT32 sGridNo, UINT8 ubDirection )
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////
 // SANDRO - This whole procedure was merged with the surgery ability of the doctor trait
-UINT32 SOLDIERTYPE::SoldierDressWound( SOLDIERTYPE *pVictim, INT16 sKitPts, INT16 sStatus )
-{
-	UINT32 uiDressSkill, uiPossible, uiActual, uiMedcost, uiDeficiency, uiAvailAPs, uiUsedAPs;
-	UINT8 ubBelowOKlife = 0, ubPtsLeft = 0;
-	BOOLEAN	fRanOut = FALSE;
-	BOOLEAN	fOnSurgery = FALSE;
-	INT8 bInitialBleeding;
-	BOOLEAN fMedicAI = FALSE;
-
-	if (this->bTeam == ENEMY_TEAM || this->bTeam == MILITIA_TEAM)
-	{
-		fMedicAI = TRUE;
-	}
-
-	if ((pVictim->bBleeding < 1 && pVictim->stats.bLife >= OKLIFE) && !(pVictim->iHealableInjury > 0 && this->fDoingSurgery))
-	{
-		return(0);		// nothing to do, shouldn't have even been called!
-	}
-
-	if ( pVictim->stats.bLife == 0 )
-	{
-		return(0);
-	}
-
-	bInitialBleeding = pVictim->bBleeding;
-
-	// in case he has multiple kits in hand, limit influence of kit status to 100%!
-	if (sStatus >= 100)
-	{
-		sStatus = 100;
-	}
-
-	// if we are going to do the surgery
-	// Flugente: AI medics are allowed to perform surgery without first aid kits, and can do this on themselves
-	if (pVictim->iHealableInjury > 0 && 
-		this->fDoingSurgery && 
-		(this->ubID != pVictim->ubID || fMedicAI) &&
-		(gGameOptions.fNewTraitSystem && (NUM_SKILL_TRAITS(this, DOCTOR_NT) >= gSkillTraitValues.ubDONumberTraitsNeededForSurgery) || fMedicAI) &&
-		(Item[this->inv[HANDPOS].usItem].medicalkit || fMedicAI))
-	{
-		fOnSurgery = TRUE;
-	}
-
-	INT8 bEffMedical = EffectiveMedical(this);
-
-	// sevenfm: ensure sufficient medical skill for AI
-	if (fMedicAI && gGameOptions.fNewTraitSystem)
-	{
-		bEffMedical = max(50 + 25 * NUM_SKILL_TRAITS(this, DOCTOR_NT), bEffMedical);
-	}
-
-	// calculate wound-dressing skill (3x medical, 2x equip, 1x level, 1x dex)
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		uiDressSkill = ((7 * bEffMedical) +					// medical knowledge
-			(sStatus) + 									// state of medical kit
-			(10 * EffectiveExpLevel(this, TRUE)) +			// battle injury experience
-			EffectiveDexterity(this, FALSE)) / 10;			// general "handiness"
-	}
-	else
-	{
-		uiDressSkill = ((3 * bEffMedical) +					// medical knowledge
-			(2 * sStatus) + 								// state of medical kit
-			(10 * EffectiveExpLevel(this, TRUE)) +			// battle injury experience
-			EffectiveDexterity(this, FALSE)) / 7;			// general "handiness"
-	}
-
-	// try to use every AP that the merc has left
-	uiAvailAPs = this->bActionPoints;
-
-	// OK, If we are in real-time, use another value...
-	if (!(gTacticalStatus.uiFlags & TURNBASED) || !(gTacticalStatus.uiFlags & INCOMBAT ) )
-	{
-		// Set to a value which looks good based on our tactical turns duration
-		uiAvailAPs = RT_FIRST_AID_GAIN_MODIFIER;
-	}
-
-	// calculate how much bandaging CAN be done this turn
-	uiPossible = ( uiAvailAPs * uiDressSkill ) / 50;	// max rate is 2 * fullAPs
-
-	// if no healing is possible (insufficient APs or insufficient dressSkill)
-	if (!uiPossible)
-		return(0);
-
-	// using the GOOD medic stuff
-	if (Item[this->inv[ HANDPOS ].usItem].medicalkit && !(fOnSurgery)) // added check
-	{
-		uiPossible += ( uiPossible / 2);			// add extra 50 %
-	}
-
-	// when prone, bandaging is harder
-	if ( gAnimControl[ this->usAnimState ].ubEndHeight == ANIM_PRONE )
-	{
-		// if we bandage ourselves, make it rather had when prone
-		if ( this->ubID == pVictim->ubID )
-			uiPossible = uiPossible / 2; // -50% speed
-		else
-			uiPossible = uiPossible * 4 / 5; // -20% speed
-	}
-
-	// Doctor trait improves basic bandaging ability
-	if (!(fOnSurgery) && gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( this, DOCTOR_NT ))
-	{
-		uiPossible = uiPossible * (100 - gSkillTraitValues.bSpeedModifierBandaging) / 100;
-		uiPossible += (uiPossible * gSkillTraitValues.ubDOBandagingSpeedPercent * NUM_SKILL_TRAITS( this, DOCTOR_NT ) + this->GetBackgroundValue(BG_PERC_BANDAGING)) / 100;
-	}
-
-	uiActual = uiPossible;		// start by assuming maximum possible
-
-	// figure out how far below OKLIFE the victim is
-	// SANDRO - only if we are actually here to bandage the target
-	if (pVictim->bBleeding)
-	{
-		if (pVictim->stats.bLife >= OKLIFE)
-			ubBelowOKlife = 0;
-		else
-			ubBelowOKlife = OKLIFE - pVictim->stats.bLife;
-
-		// figure out how many healing pts we need to stop dying (2x cost)
-		uiDeficiency = (2 * ubBelowOKlife );
-
-		// if, after that, the patient will still be bleeding
-		if ( (pVictim->bBleeding - ubBelowOKlife ) > 0)
-		{
-			// then add how many healing pts we need to stop bleeding (1x cost)
-			uiDeficiency += ( pVictim->bBleeding - ubBelowOKlife );
-		}
-		// On surgery, alter this by amount of life we can heal
-		if ( fOnSurgery )
-		{
-			uiDeficiency += (pVictim->iHealableInjury / 100);
-		}
-
-		// now, make sure we weren't going to give too much
-		if ( uiActual > uiDeficiency)	// if we were about to apply too much
-			uiActual = uiDeficiency;	// reduce actual not to waste anything
-	}
-
-	// now make sure we HAVE that much
-	if (Item[this->inv[ HANDPOS ].usItem].medicalkit )
-	{
-		if (fOnSurgery)
-			uiMedcost = (uiActual * gSkillTraitValues.usDOSurgeryMedBagConsumption ) /100;		// surgery drains the kit a lot
-		else
-			uiMedcost = (uiActual + 1) / 2;		// cost is only half, rounded up
-
-		if ( uiMedcost > (UINT32)sKitPts )     		// if we can't afford this
-		{
-			fRanOut = TRUE;
-			uiMedcost = sKitPts;		// what CAN we afford?
-			if (fOnSurgery) // surgery check
-				uiActual = (uiMedcost * 100 )/ gSkillTraitValues.usDOSurgeryMedBagConsumption;
-			else
-				uiActual = uiMedcost * 2;		// give double this as aid
-		}
-	}
-	else
-	{
-		uiMedcost = uiActual;
-
-		if ( uiMedcost > (UINT32)sKitPts)		// can't afford it
-		{
-			fRanOut = TRUE;
-			uiMedcost = uiActual = sKitPts;   	// recalc cost AND aid
-		}
-	}
-
-	ubPtsLeft = (UINT8)uiActual;
-
-	// heal real life points first (if below OKLIFE) because we don't want the
-	// patient still DYING if bandages run out, or medic is disabled/distracted!
-	// NOTE: Dressing wounds for life below OKLIFE now costs 2 pts/life point!
-	if ( ubPtsLeft && pVictim->stats.bLife < OKLIFE)
-	{
-		// if we have enough points to bring him all the way to OKLIFE this turn
-		if ( ubPtsLeft >= (2 * ubBelowOKlife ) )
-		{
-			// insta-healable injury check
-			if (pVictim->iHealableInjury > 0)
-			{
-				pVictim->iHealableInjury -= ((OKLIFE - pVictim->stats.bLife) * 100);
-				if (pVictim->iHealableInjury < 0)
-						pVictim->iHealableInjury = 0;
-			}
-
-			// raise life to OKLIFE
-			pVictim->stats.bLife = OKLIFE;
-
-			// reduce bleeding by the same number of life points healed up
-			pVictim->bBleeding -= ubBelowOKlife;
-
-			// use up appropriate # of actual healing points
-			ubPtsLeft -= (2 * ubBelowOKlife);
-
-			// raise bPoisonLife, reduce bPoisonBleeding
-			pVictim->bPoisonLife = min(pVictim->bPoisonLife + ubBelowOKlife, pVictim->bPoisonSum);
-			pVictim->bPoisonBleeding = max(0, pVictim->bPoisonBleeding - ubBelowOKlife);
-		}
-		else
-		{
-			// SANDRO - insta-healable injury check
-			if (pVictim->iHealableInjury > 0)
-			{
-				pVictim->iHealableInjury -= (( ubPtsLeft / 2) * 100);
-				if (pVictim->iHealableInjury < 0)
-						pVictim->iHealableInjury = 0;
-			}
-
-			pVictim->stats.bLife += ( ubPtsLeft / 2);
-			pVictim->bBleeding -= ( ubPtsLeft / 2);
-
-			ubPtsLeft = ubPtsLeft % 2;	// if ptsLeft was odd, ptsLeft = 1
-
-			// raise bPoisonLife, reduce bPoisonBleeding
-			pVictim->bPoisonLife = min(pVictim->bPoisonLife + ( ubPtsLeft / 2), pVictim->bPoisonSum);
-			pVictim->bPoisonBleeding = max(0, pVictim->bPoisonBleeding - ( ubPtsLeft / 2));
-		}
-
-		// this should never happen any more, but make sure bleeding not negative
-		if (pVictim->bBleeding < 0)
-		{
-			pVictim->bBleeding = 0;
-			pVictim->bPoisonBleeding = 0;
-		}
-
-		// if this healing brought the patient out of the worst of it, cancel dying
-		if (pVictim->stats.bLife >= OKLIFE )
-		{
-			//pVictim->dying = pVictim->dyingComment = FALSE;
-			//pVictim->shootOn = TRUE;
-
-			// turn off merc QUOTE flags
-			pVictim->flags.fDyingComment = FALSE;
-
-		}
-
-		// update patient's entire panel (could have regained consciousness, etc.)
-	}
-
-	// SURGERY 
-	// first return the real life back, then bandage the rest if possible
-	if (fOnSurgery && gGameOptions.fNewTraitSystem ) // double check for new traits
-	{
-		UINT16 usLifeReturned = 0;
-		UINT16 usReturnDamagedStatRate = 0;
-		// find out if we will repair any stats...
-		if ( NumberOfDamagedStats( pVictim ) > 0 ) 
-		{
-			usReturnDamagedStatRate = (gSkillTraitValues.usDORepairStatsRateBasic + gSkillTraitValues.usDORepairStatsRateOnTop * NUM_SKILL_TRAITS( this, DOCTOR_NT ));
-			usReturnDamagedStatRate -= max( 0, ((usReturnDamagedStatRate * gSkillTraitValues.ubDORepStPenaltyIfAlsoHealing ) / 100));
-
-			// ... in which case, reduce the points
-			ubPtsLeft = max(0,((ubPtsLeft * (100 - gSkillTraitValues.ubDOHealingPenaltyIfAlsoStatRepair )) / 100));
-		}
-
-		// Important note! : HealableInjury is always stores the total HPs the victim is missing, not the amount which we will heal,
-		// so we always take a portion of patient's damage here, reduce the HealableInjury by this portion, while only healing a portion of this portion in actual HPs;
-		// this means the rest of HPs will remain as "unhealable", the patient will miss X HPs but has no HealableInjury on self..
-		if (ubPtsLeft >= (pVictim->iHealableInjury/100))
-		{
-			usLifeReturned = pVictim->iHealableInjury * (gSkillTraitValues.ubDOSurgeryHealPercentBase + gSkillTraitValues.ubDOSurgeryHealPercentOnTop * NUM_SKILL_TRAITS( this, DOCTOR_NT ))/100;
-				
-			pVictim->iHealableInjury = 0;
-			//CHRISL: Why would we arbitrarily use all ubPtsLeft when a victim isn't bleeding?  And why would the medical bag, which we have to use in order to 
-			//	do surgery, have any extra benefit?  Plus, the medical back bonus can actually result in ubPtsLeft being HIGHER then it was before we healed the
-			//	victim, which makes no sense.
-			// keep the rest of the points to bandaging if necessary
-			//if (pVictim->bBleeding > 0)
-			//{
-				ubPtsLeft = max(0, (ubPtsLeft - (usLifeReturned / 100)));
-			//	ubPtsLeft += (ubPtsLeft/2); // we use medical bag so add the bonus for that.
-			//}
-			//else
-			//{
-			//	ubPtsLeft = 0;
-			//}
-
-			// We are finished !!!
-			this->fDoingSurgery = FALSE;
-			gTacticalStatus.ubLastRequesterSurgeryTargetID = NOBODY; // reset last target
-
-			if (!fMedicAI)
-			{
-				// throw message
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_SURGERY_FINISHED ], pVictim->GetName() );
-			}
-
-			// add to record - another surgery undergoed
-			if ( pVictim->ubProfile != NO_PROFILE && usLifeReturned >= 100 )
-				gMercProfiles[ pVictim->ubProfile ].records.usTimesSurgeryUndergoed++;
-
-			// add to record - another surgery made
-			if ( this->ubProfile != NO_PROFILE && usLifeReturned >= 100 )
-				gMercProfiles[ this->ubProfile ].records.usSurgeriesMade++;
-		}
-		else
-		{
-			usLifeReturned = ubPtsLeft * (gSkillTraitValues.ubDOSurgeryHealPercentBase + gSkillTraitValues.ubDOSurgeryHealPercentOnTop * NUM_SKILL_TRAITS( this, DOCTOR_NT ));
-				
-			pVictim->iHealableInjury -= (ubPtsLeft * 100);
-			ubPtsLeft = 0;
-		}
-		// repair the stats here!
-		if ( usReturnDamagedStatRate > 0 ) 
-		{
-			RegainDamagedStats( pVictim, (usLifeReturned * usReturnDamagedStatRate / 100) );
-		}
-		
-		// some paranoya checks for sure
-		if ((pVictim->stats.bLife + (usLifeReturned / 100)) <= pVictim->stats.bLifeMax)
-		{
-			pVictim->stats.bLife += (usLifeReturned/100);
-			if (pVictim->bBleeding >= (usLifeReturned/100))
-			{
-				pVictim->bBleeding -= (usLifeReturned/100);
-				pVictim->bPoisonBleeding = max(0, pVictim->bPoisonBleeding - (usLifeReturned/100) );
-				uiMedcost += (usLifeReturned / 200); // add medkit points cost for unbandaged part
-			}
-			else
-			{
-				pVictim->bBleeding = 0;
-				pVictim->bPoisonBleeding = 0;
-				uiMedcost += max( 0, (((usLifeReturned/100) - pVictim->bBleeding) / 2)); // add medkit points cost for unbandaged part 
-			}
-		}
-		else // this shouldn't even happen, but we still want to have it here for sure
-		{
-			pVictim->stats.bLife = pVictim->stats.bLifeMax;
-			pVictim->iHealableInjury = 0;
-			pVictim->bBleeding = 0;
-			pVictim->bPoisonBleeding = 0;
-		}
-		// Reduce max breath based on life returned
-		if ( (pVictim->bBreathMax - (((usLifeReturned/100) * gSkillTraitValues.usDOSurgeryMaxBreathLoss )/ 100)) <= BREATHMAX_ABSOLUTE_MINIMUM )
-		{
-			pVictim->bBreathMax = BREATHMAX_ABSOLUTE_MINIMUM;
-		}
-		else
-		{
-			pVictim->bBreathMax -= (((usLifeReturned/100) * gSkillTraitValues.usDOSurgeryMaxBreathLoss )/ 100);
-		}
-
-		if (pVictim->iHealableInjury > ((pVictim->stats.bLifeMax - pVictim->stats.bLife)*100))
-			pVictim->iHealableInjury = ((pVictim->stats.bLifeMax - pVictim->stats.bLife)*100);
-		else if (pVictim->iHealableInjury < 0)
-			pVictim->iHealableInjury = 0;
-
-		// Flugente: campaign stats
-		// sevenfm: not for AI
-		if (!fMedicAI)
-		{
-			gCurrentIncident.usIncidentFlags |= INCIDENT_SURGERY;
-		}
-	}
-
-	// if any healing points remain, apply that to any remaining bleeding (1/1)
-	// DON'T spend any APs/kit pts to cure bleeding until merc is no longer dying
-	//if ( ubPtsLeft && pVictim->bBleeding && !pVictim->dying)
-	if ( ubPtsLeft && pVictim->bBleeding ) 
-	{
-		// if we have enough points to bandage all remaining bleeding this turn
-		if (ubPtsLeft >= pVictim->bBleeding )
-		{
-			ubPtsLeft -= pVictim->bBleeding;
-			pVictim->bBleeding = 0;
-			pVictim->bPoisonBleeding = 0;
-		}
-		else		// bandage what we can
-		{
-			pVictim->bBleeding -= ubPtsLeft;
-			pVictim->bPoisonBleeding = max(0, pVictim->bPoisonBleeding - ubPtsLeft);
-			ubPtsLeft = 0;
-		}
-
-		// update patient's life bar only
-	}
-
-	// if wound has been dressed enough so that bleeding won't occur, turn off
-	// the "warned about bleeding" flag so merc tells us about the next bleeding
-	if ( pVictim->bBleeding <= MIN_BLEEDING_THRESHOLD )
-	{
-		pVictim->flags.fWarnedAboutBleeding = FALSE;
-	}
-
-	//CHRISL: If by some chance ubPtsLeft ends up being higher then uiActual, we'll end up with a huge value since uiActual is an unsigned variable.
-	// if there are any ptsLeft now, then we didn't actually get to use them
-	uiActual = max(0, (INT32)(uiActual - ubPtsLeft));
-
-	// usedAPs equals (actionPts) * (%of possible points actually used)
-	uiUsedAPs = ( uiActual * uiAvailAPs ) / uiPossible;
-
-	if (Item[this->inv[ HANDPOS ].usItem].medicalkit && !(fOnSurgery))	// using the GOOD medic stuff
-	{
-		uiUsedAPs = ( uiUsedAPs * 2) / 3;	// reverse 50% bonus by taking 2/3rds
-	}
-
-	// SANDRO - surgery is harder so cost more BPs
-	if (fOnSurgery) 
-		DeductPoints(this, (INT16)uiUsedAPs, fMedicAI ? 0 : (INT16)(uiUsedAPs * 15));
-	else
-		DeductPoints(this, (INT16)uiUsedAPs, fMedicAI ? 0 : (INT16)((uiUsedAPs * APBPConstants[BP_PER_AP_LT_EFFORT])));
-
-	// sevenfm: apply poison damage here
-	if (!pVictim->IsZombie() && !fMedicAI && Item[this->inv[HANDPOS].usItem].bPoisonPercentage && pVictim->stats.bLife >= OKLIFE)
-	{
-		//pVictim->SoldierTakeDamage(0, 2, Item[this->inv[HANDPOS].usItem].bPoisonPercentage, 0, TAKE_DAMAGE_BLOODLOSS, NOBODY, pVictim->sGridNo, FALSE, FALSE);
-		pVictim->AddPoison(Item[this->inv[HANDPOS].usItem].bPoisonPercentage);
-	}
-
-	if ( this->bTeam == gbPlayerNum )
-	{
-		// surgery is harder so gives more exp
-		if (fOnSurgery) 
-		{
-			// MEDICAL GAIN   (actual / 2):  Helped someone by giving first aid
-			StatChange(this, MEDICALAMT, (UINT16)(uiActual + 2), FALSE);
-
-			// DEXTERITY GAIN (actual / 6):  Helped someone by giving first aid
-			StatChange(this, DEXTAMT,    (UINT16)((uiActual / 3) + 2), FALSE);
-		}
-		else
-		{
-			// MEDICAL GAIN   (actual / 2):  Helped someone by giving first aid
-			StatChange(this, MEDICALAMT, (UINT16)(uiActual / 2), FALSE);
-
-			// DEXTERITY GAIN (actual / 6):  Helped someone by giving first aid
-			StatChange(this, DEXTAMT,    (UINT16)(uiActual / 6), FALSE);
-		}
-	}
-
-	// merc records - bandaging
-	if( bInitialBleeding > 1 && pVictim->bBleeding == 0 && this->ubProfile != NO_PROFILE )
-		gMercProfiles[ this->ubProfile ].records.usMercsBandaged++;
-
-	if(is_networked && pVictim->ubID > 19)send_heal(pVictim);
-	
-	return( uiMedcost );
-}
-//////////////////////////////////////////////////////////////////////////////////////////////////////
-
-
-void SOLDIERTYPE::InternalReceivingSoldierCancelServices( BOOLEAN fPlayEndAnim )
-{
-	SOLDIERTYPE	*pTSoldier;
-	INT32		cnt;
-
-	if ( this->ubServiceCount > 0 )
-	{
-		// Loop through guys who have us as servicing
-		for ( pTSoldier = Menptr, cnt = 0; cnt < MAX_NUM_SOLDIERS; pTSoldier++, cnt++ )
-		{
-			if ( pTSoldier->bActive )
-			{
-				if ( pTSoldier->ubServicePartner == this->ubID )
-				{
-					// END SERVICE!
-					this->ubServiceCount--;
-
-					// SANDRO - added end of surgery attempt
-					if (pTSoldier->fDoingSurgery)
-						pTSoldier->fDoingSurgery = FALSE; // Surgery finished
-
-					pTSoldier->ubServicePartner = NOBODY;
-
-					if ( gTacticalStatus.fAutoBandageMode )
-					{
-						this->ubAutoBandagingMedic = NOBODY;
-
-						ActionDone( pTSoldier );
-					}
-					else
-					{
-						// don't use end aid animation in autobandage
-						if ( pTSoldier->stats.bLife >= OKLIFE && pTSoldier->bBreath > 0 && fPlayEndAnim )
-						{
-							if ( gAnimControl[ pTSoldier->usAnimState ].ubEndHeight == ANIM_PRONE )
-							{
-								if(!is_networked)
-									pTSoldier->EVENT_InitNewSoldierAnim( END_AID_PRN, 0 , FALSE );
-								else 
-									pTSoldier->ChangeSoldierState( END_AID_PRN, 0, 0 );
-							}
-							else
-							{
-								if(!is_networked)
-									pTSoldier->EVENT_InitNewSoldierAnim( END_AID, 0 , FALSE );
-								else 
-									pTSoldier->ChangeSoldierState( END_AID, 0, 0 );
-							}
-						}
-					}
-
-
-				}
-			}
-		}
-
-	}
-
-}
-
-
-void SOLDIERTYPE::ReceivingSoldierCancelServices( void )
-{
-	this->InternalReceivingSoldierCancelServices( TRUE );
-}
-
-
-void SOLDIERTYPE::InternalGivingSoldierCancelServices( BOOLEAN fPlayEndAnim )
-{
-	SOLDIERTYPE	*pTSoldier;
-
-	// GET TARGET SOLDIER
-	if ( this->ubServicePartner != NOBODY )
-	{
-		pTSoldier = MercPtrs[ this->ubServicePartner ];
-
-		// END SERVICE!
-		pTSoldier->ubServiceCount--;
-
-		this->ubServicePartner = NOBODY;
-
-		// SANDRO - added end of surgery attempt
-		if (this->fDoingSurgery)
-			this->fDoingSurgery = FALSE; // Surgery finished
-
-		if ( gTacticalStatus.fAutoBandageMode )
-		{
-			pTSoldier->ubAutoBandagingMedic = NOBODY;
-
-			ActionDone( this );
-		}
-		else
-		{
-			if ( this->stats.bLife >= OKLIFE && this->bBreath > 0 && fPlayEndAnim )
-			{
-				// don't use end aid animation in autobandage
-				if ( gAnimControl[ this->usAnimState ].ubEndHeight == ANIM_PRONE )
-				{
-					if(!is_networked)
-						this->EVENT_InitNewSoldierAnim( END_AID_PRN, 0 , FALSE );
-					else 
-						this->ChangeSoldierState( END_AID_PRN, 0, 0 );
-				}
-				else
-				{
-					if(!is_networked)
-						this->EVENT_InitNewSoldierAnim( END_AID, 0 , FALSE );
-					else 
-						this->ChangeSoldierState( END_AID, 0, 0 );
-				}
-			}
-		}
-	}
-
-}
-
-void SOLDIERTYPE::GivingSoldierCancelServices( void )
-{
-	this->InternalGivingSoldierCancelServices( TRUE );
-}
 
 
 void SOLDIERTYPE::HaultSoldierFromSighting( BOOLEAN fFromSightingEnemy )
 {
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("HaultSoldierFromSighting") );
-	// SEND HUALT EVENT!
-	EV_S_STOP_MERC				SStopMerc;
-
-	SStopMerc.sGridNo					= this->sGridNo;
-	SStopMerc.ubDirection			= this->ubDirection;
-	SStopMerc.usSoldierID			= this->ubID;
-	SStopMerc.fset=TRUE;
-		SStopMerc.sXPos=this->sX;
-		SStopMerc.sYPos=this->sY;
-	//AddGameEvent( S_STOP_MERC, 0, &SStopMerc ); //hayden.
-	if((is_networked) && (this->ubID>=120 || (!is_server && this->ubID >=20))) return;//hayden
-	if(is_client)send_stop(&SStopMerc);
-
 	// If we are a 'specialmove... ignore...
 	if ( ( gAnimControl[ this->usAnimState ].uiFlags & ANIM_SPECIALMOVE ) )
 	{
@@ -14338,10 +10784,10 @@ void SOLDIERTYPE::ReLoadSoldierAnimationDueToHandItemChange( UINT16 usOldItem, U
 	// Did we have a rifle and do we now not have one?
 	if ( usOldItem != NOTHING )
 	{
-		if ( Item[ usOldItem ].usItemClass == IC_GUN )
+		if ( Item[ usOldItem ].usItemClass == IC_GUN || Item[ usOldItem ].usItemClass == IC_LAUNCHER )
 		{
 			//			if ( (Item[ usOldItem ].fFlags & ITEM_TWO_HANDED) && usOldItem != ROCKET_LAUNCHER )
-			if ( (Item[ usOldItem ].twohanded ) && !Item[usOldItem].rocketlauncher )
+			if ( (Item[ usOldItem ].twohanded ) && !Item[usOldItem].rocketlauncher && !Item[usOldItem].mortar )
 			{
 				fOldRifle = TRUE;
 			}
@@ -14350,10 +10796,10 @@ void SOLDIERTYPE::ReLoadSoldierAnimationDueToHandItemChange( UINT16 usOldItem, U
 
 	if ( usNewItem != NOTHING )
 	{
-		if ( Item[ usNewItem ].usItemClass == IC_GUN )
+		if ( Item[ usNewItem ].usItemClass == IC_GUN || Item[ usNewItem ].usItemClass == IC_LAUNCHER )
 		{
 			//			if ( (Item[ usNewItem ].fFlags & ITEM_TWO_HANDED) && usNewItem != ROCKET_LAUNCHER )
-			if ( (Item[ usNewItem ].twohanded ) && !Item[usNewItem].rocketlauncher )
+			if ( (Item[ usNewItem ].twohanded ) && !Item[usNewItem].rocketlauncher && !Item[usNewItem].mortar )
 			{
 				fNewRifle = TRUE;
 			}
@@ -14548,10 +10994,10 @@ void ContinueMercMovement( SOLDIERTYPE *pSoldier )
 	{
 		sAPCost = PtsToMoveDirection( pSoldier, (UINT8)guiPathingData[ 0 ] );
 
-		if ( EnoughPoints( pSoldier, sAPCost, 0 , (BOOLEAN)( pSoldier->bTeam == gbPlayerNum )  ) )
+		if ( EnoughPoints( pSoldier, sAPCost, 0 , (BOOLEAN)( pSoldier->bTeam == OUR_TEAM )  ) )
 		{
 			// Acknowledge
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 			{
 				pSoldier->DoMercBattleSound( BATTLE_SOUND_OK1 );
 
@@ -14927,7 +11373,7 @@ void SOLDIERTYPE::SoldierInventoryCoolDown(void)
 					pBattery->RemoveObjectsFromStack(1);
 					if (pBattery->exists() == false)
 					{
-						if (this->bTeam == gbPlayerNum)
+						if (this->bTeam == OUR_TEAM)
 							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[usFlashlightItem].szItemName);
 						this->inv[HANDPOS].RemoveAttachment(pBattery);
 					}
@@ -14978,9 +11424,10 @@ void SOLDIERTYPE::UseBatteries(void)
 					pBattery->RemoveObjectsFromStack(1);
 					if (pBattery->exists() == false)
 					{
-						if (this->bTeam == gbPlayerNum)
+						if (this->bTeam == OUR_TEAM)
 							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
-						this->inv[HANDPOS].RemoveAttachment(pBattery);
+						// gemini: remove battery from the head-slot item pObj, not HANDPOS
+						pObj->RemoveAttachment(pBattery);
 					}
 				}
 			}
@@ -15006,7 +11453,7 @@ void SOLDIERTYPE::UseBatteries(void)
 						pBattery->RemoveObjectsFromStack(1);
 						if (pBattery->exists() == false)
 						{
-							if (this->bTeam == gbPlayerNum)
+							if (this->bTeam == OUR_TEAM)
 								ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
 							this->inv[HANDPOS].RemoveAttachment(pBattery);
 						}
@@ -15044,9 +11491,10 @@ void SOLDIERTYPE::UseExtendedEarBattery(INT16 sPoints)
 				pBattery->RemoveObjectsFromStack(1);
 				if (pBattery->exists() == false)
 				{
-					if(this->bTeam == gbPlayerNum)
+					if(this->bTeam == OUR_TEAM)
 						ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
-					this->inv[HANDPOS].RemoveAttachment(pBattery);
+					// gemini: remove battery from the head-slot item pObj, not HANDPOS
+					pObj->RemoveAttachment(pBattery);
 				}
 			}
 		}
@@ -15424,26 +11872,23 @@ INT32 SOLDIERTYPE::GetDamageResistance(BOOLEAN fAutoResolve, BOOLEAN fCalcBreath
 
 	////////////////////////////////////////////////////////////////////////////////////
 	// STOMP traits - Bodybuilding damage resistance
-	if (gGameOptions.fNewTraitSystem)
+	if (HAS_SKILL_TRAIT(this, BODYBUILDING_NT))
 	{
-		if (HAS_SKILL_TRAIT(this, BODYBUILDING_NT))
+		resistance += gSkillTraitValues.ubBBDamageResistance;
+	}
+	else if (this->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA) && GetDrunkLevel(this) < HUNGOVER)
+	{
+		resistance += GetDrunkLevel(this) * 10;
+	}
+	else
+	{
+		// sevenfm: AI boxer damage resistance
+		for (UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop)
 		{
-			resistance += gSkillTraitValues.ubBBDamageResistance;
-		}
-		else if (this->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA) && GetDrunkLevel(this) < HUNGOVER)
-		{
-			resistance += GetDrunkLevel(this) * 10;
-		}
-		else
-		{
-			// sevenfm: AI boxer damage resistance
-			for (UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop)
+			if (gubBoxerID[ubLoop] == this->ubID)
 			{
-				if (gubBoxerID[ubLoop] == this->ubID)
-				{
-					resistance += min(gSkillTraitValues.ubBBDamageResistance, gubBoxersRests * 5);
-					break;
-				}
+				resistance += min(gSkillTraitValues.ubBBDamageResistance, gubBoxersRests * 5);
+				break;
 			}
 		}
 	}
@@ -15506,22 +11951,12 @@ INT16	SOLDIERTYPE::GetHearingBonus(INT32 sSpot)
 		//if (!HasExtendedEarOn(this))
 		{
 			// old/new traits check - SANDRO
-			if (gGameOptions.fNewTraitSystem)
-			{
-				if (HAS_SKILL_TRAIT(this, NIGHT_OPS_NT))
-					sBonus += gSkillTraitValues.ubNOHearingRangeBonus;
-				if (HAS_SKILL_TRAIT(this, SNITCH_NT))
-					sBonus += gSkillTraitValues.ubSNTHearingRangeBonus;
-				if (HAS_SKILL_TRAIT(this, NIGHT_OPS_NT) && this->NightSkillActive(this->sGridNo, this->pathing.bLevel))
-					sBonus += gSkillTraitValues.ubNOHearingRangeBonusInDark;
-			}
-			else
-			{
-				if (HAS_SKILL_TRAIT( this, NIGHTOPS_OT ))
-					sBonus += NUM_SKILL_TRAITS( this, NIGHTOPS_OT );
-				if (NightTime() && HAS_SKILL_TRAIT(this, NIGHTOPS_OT))
-					sBonus += NUM_SKILL_TRAITS(this, NIGHTOPS_OT);
-			}
+			if (HAS_SKILL_TRAIT(this, NIGHT_OPS_NT))
+				sBonus += gSkillTraitValues.ubNOHearingRangeBonus;
+			if (HAS_SKILL_TRAIT(this, SNITCH_NT))
+				sBonus += gSkillTraitValues.ubSNTHearingRangeBonus;
+			if (HAS_SKILL_TRAIT(this, NIGHT_OPS_NT) && this->NightSkillActive(this->sGridNo, this->pathing.bLevel))
+				sBonus += gSkillTraitValues.ubNOHearingRangeBonusInDark;
 
 			if ( NightTime() )
 			//if (this->NightSkillActive(this->sGridNo, this->pathing.bLevel))
@@ -15914,7 +12349,7 @@ BOOLEAN		SOLDIERTYPE::IsFeedingExternal(UINT8* pubId1, UINT16* pGunSlot1, UINT16
 	UINT16 lastslotforammo  = MEDPOCK3POS;
 
 	// for robots and AI-controlled soldiers (who don't have any LBE gear), we put a change in here so that ALL their slots are checked for ammo
-	if ( this->bTeam != gbPlayerNum || MercPtrs[ this->ubID ]->flags.uiStatusFlags & SOLDIER_ROBOT )
+	if ( this->bTeam != OUR_TEAM || MercPtrs[ this->ubID ]->flags.uiStatusFlags & SOLDIER_ROBOT )
 	{
 		firstslotforammo = HANDPOS;
 		lastslotforammo  = NUM_INV_SLOTS;
@@ -16197,143 +12632,117 @@ BOOLEAN		SOLDIERTYPE::LooksLikeACivilian(BOOLEAN fCloseLook, BOOLEAN fShowResult
 		return FALSE;
 	}
 
-	if ( UsingNewInventorySystem() )
+	INT8 invsize = (INT8)this->inv.size();	
+	for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
 	{
-		INT8 invsize = (INT8)this->inv.size();	
-		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
+		if ( this->inv[bLoop].exists() )
 		{
-			if ( this->inv[bLoop].exists() )
+			// sevenfm: allow wearing backpack for civilians, use suspicion counter instead
+			// if we have a back pack: not covert
+			/*if ( bLoop == BPACKPOCKPOS )
 			{
-				// sevenfm: allow wearing backpack for civilians, use suspicion counter instead
-				// if we have a back pack: not covert
-				/*if ( bLoop == BPACKPOCKPOS )
-				{
-					if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_BACKPACKFOUND], this->GetName() );
-					return FALSE;
-				}*/
+				if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_BACKPACKFOUND], this->GetName() );
+				return FALSE;
+			}*/
 
-				// do not check the LBE itself (we already checked for camo above)
-				if ( bLoop >= VESTPOCKPOS && bLoop <= CPACKPOCKPOS )
-					continue;
+			// do not check the LBE itself (we already checked for camo above)
+			if ( bLoop >= VESTPOCKPOS && bLoop <= CPACKPOCKPOS )
+				continue;
 
-				// seriously? a corpse? of course this is suspicious!
-				if ( HasItemFlag(this->inv[bLoop].usItem, CORPSE) )
-				{
-					if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_CARRYCORPSEFOUND], this->GetName() );
-					return FALSE;
-				}
+			// seriously? a corpse? of course this is suspicious!
+			if ( HasItemFlag(this->inv[bLoop].usItem, CORPSE) )
+			{
+				if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_CARRYCORPSEFOUND], this->GetName() );
+				return FALSE;
+			}
 
-				BOOLEAN checkfurther = FALSE;
-				
-				// guns/launchers in our hands will always be noticed, even if covert
-				if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER)) && (bLoop == HANDPOS || bLoop == SECONDHANDPOS ) )
-					checkfurther = TRUE;
-				// sevenfm: always check guns with suppressors
-				//if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) && Item[this->inv[bLoop].usItem].usItemClass & IC_GUN && GetPercentNoiseVolume( &(this->inv[bLoop]) ) < 100 )
-					//checkfurther = TRUE;
+			BOOLEAN checkfurther = FALSE;
+			
+			// guns/launchers in our hands will always be noticed, even if covert
+			if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER)) && (bLoop == HANDPOS || bLoop == SECONDHANDPOS ) )
+				checkfurther = TRUE;
+			// sevenfm: always check guns with suppressors
+			//if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) && Item[this->inv[bLoop].usItem].usItemClass & IC_GUN && GetPercentNoiseVolume( &(this->inv[bLoop]) ) < 100 )
+				//checkfurther = TRUE;
+			// visible slots are always checked if not covert
+			/*else if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) && (bLoop == HANDPOS || bLoop == SECONDHANDPOS || bLoop == GUNSLINGPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS) )
+				checkfurther = TRUE;
+			// knife slot is checked if the knife is not covert
+			else if ( bLoop == KNIFEPOCKPOS && !HasItemFlag(this->inv[bLoop].usItem, COVERT) )
+				checkfurther = TRUE;*/
+			// further checks it item is not covert. This means that a gun that has that tag will not be detected if its inside a pocket!
+			// sevenfm: also check gun if it has suppressor and not in a covert LBE, even if gun is covert
+			else if (!HasItemFlag(this->inv[bLoop].usItem, COVERT) ||
+				Item[this->inv[bLoop].usItem].usItemClass & IC_GUN && GetPercentNoiseVolume(&(this->inv[bLoop])) < 100 ||
+				fCloseLook)
+			{
+				checkfurther = TRUE;
+
 				// visible slots are always checked if not covert
-				/*else if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) && (bLoop == HANDPOS || bLoop == SECONDHANDPOS || bLoop == GUNSLINGPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS) )
-					checkfurther = TRUE;
-				// knife slot is checked if the knife is not covert
-				else if ( bLoop == KNIFEPOCKPOS && !HasItemFlag(this->inv[bLoop].usItem, COVERT) )
-					checkfurther = TRUE;*/
-				// further checks it item is not covert. This means that a gun that has that tag will not be detected if its inside a pocket!
-				// sevenfm: also check gun if it has suppressor and not in a covert LBE, even if gun is covert
-				else if (!HasItemFlag(this->inv[bLoop].usItem, COVERT) ||
-					Item[this->inv[bLoop].usItem].usItemClass & IC_GUN && GetPercentNoiseVolume(&(this->inv[bLoop])) < 100 ||
-					fCloseLook)
+				if (bLoop == HANDPOS || bLoop == SECONDHANDPOS || bLoop == GUNSLINGPOCKPOS || bLoop == KNIFEPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS)
+					;
+				else
 				{
-					checkfurther = TRUE;
-
-					// visible slots are always checked if not covert
-					if (bLoop == HANDPOS || bLoop == SECONDHANDPOS || bLoop == GUNSLINGPOCKPOS || bLoop == KNIFEPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS)
-						;
-					else
+					// check for the pocket the item is in
+					// item will be detected if someone looks - check for the LBE item that gave us this slot. If that one is covert, this item is also covert
+					UINT8 checkslot = 0;
+					switch (uiNIVSlotType[bLoop])
 					{
-						// check for the pocket the item is in
-						// item will be detected if someone looks - check for the LBE item that gave us this slot. If that one is covert, this item is also covert
-						UINT8 checkslot = 0;
-						switch (uiNIVSlotType[bLoop])
-						{
-						case 2:
-							// this is worn LBE gear itself
-							break;
-						case 3:
-							checkslot = VESTPOCKPOS;
-							break;
-						case 4:
-							if (bLoop == MEDPOCK3POS || bLoop == SMALLPOCK11POS || bLoop == SMALLPOCK12POS || bLoop == SMALLPOCK13POS || bLoop == SMALLPOCK14POS)
-								checkslot = LTHIGHPOCKPOS;
-							else
-								checkslot = RTHIGHPOCKPOS;
-							break;
-						case 5:
-							checkslot = CPACKPOCKPOS;
-							break;
-						case 6:
-							checkslot = BPACKPOCKPOS;
-							break;
-						default:
-							   //ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEM_SUSPICIOUS], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
-							   //return FALSE;
-							break;
-						}
-
-						// found a slot to check for LBE
-						if (checkslot > 0)
-						{
-							// if LBE is covert
-							if (this->inv[checkslot].exists() &&
-								// sevenfm: allow civilians to carry suspicious item in backpack/combat pack except for close look
-								(HasItemFlag(this->inv[checkslot].usItem, COVERT) || (checkslot == CPACKPOCKPOS || checkslot == BPACKPOCKPOS) && !fCloseLook))
-								// pass for this item
-								checkfurther = FALSE;
-						}
+					case 2:
+						// this is worn LBE gear itself
+						break;
+					case 3:
+						checkslot = VESTPOCKPOS;
+						break;
+					case 4:
+						if (bLoop == MEDPOCK3POS || bLoop == SMALLPOCK11POS || bLoop == SMALLPOCK12POS || bLoop == SMALLPOCK13POS || bLoop == SMALLPOCK14POS)
+							checkslot = LTHIGHPOCKPOS;
+						else
+							checkslot = RTHIGHPOCKPOS;
+						break;
+					case 5:
+						checkslot = CPACKPOCKPOS;
+						break;
+					case 6:
+						checkslot = BPACKPOCKPOS;
+						break;
+					default:
+						   //ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEM_SUSPICIOUS], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
+						   //return FALSE;
+						break;
 					}
-				}
 
-				if ( checkfurther )
-				{
-					// if that item is a gun, explosives, military armour or face wear, we're screwed
-					// sevenfm: consider suppressors, lasers and trigger groups as military hardware
-					if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_WEAPON|IC_GRENADE|IC_BOMB) ) || 
-						( (Item[this->inv[bLoop].usItem].usItemClass & (IC_ARMOUR) ) && !Item[this->inv[bLoop].usItem].leatherjacket && Armour[ Item[this->inv[bLoop].usItem].ubClassIndex ].ubProtection > 5  ) ||
-						( Item[this->inv[bLoop].usItem].nightvisionrangebonus > 0 || Item[this->inv[bLoop].usItem].hearingrangebonus > 0 ||
-						  Item[this->inv[bLoop].usItem].percentnoisereduction > 0 || Item[this->inv[bLoop].usItem].burstsizebonus > 0 || Item[this->inv[bLoop].usItem].bestlaserrange > 0 ) 
-						)
+					// found a slot to check for LBE
+					if (checkslot > 0)
 					{
-						if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_MILITARYGEARFOUND], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
-						return FALSE;
-					}
-					// sevenfm: uncover if civilian carries uniform
-					if (fCloseLook && Item[this->inv[bLoop].usItem].clothestype > 0 && Item[this->inv[bLoop].usItem].clothestype <= CLOTHES_MAX)
-					{
-						if (fShowResult) ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_SUSPICIOUS_UNIFORM], this->GetName());
-						return FALSE;
+						// if LBE is covert
+						if (this->inv[checkslot].exists() &&
+							// sevenfm: allow civilians to carry suspicious item in backpack/combat pack except for close look
+							(HasItemFlag(this->inv[checkslot].usItem, COVERT) || (checkslot == CPACKPOCKPOS || checkslot == BPACKPOCKPOS) && !fCloseLook))
+							// pass for this item
+							checkfurther = FALSE;
 					}
 				}
 			}
-		}
-	}
-	else	// old inventory system. No LBE here, nothing fancy
-	{
-		INT8 invsize = (INT8)this->inv.size();	
-		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
-		{
-			if ( this->inv[bLoop].exists() )
+
+			if ( checkfurther )
 			{
-				if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) )
+				// if that item is a gun, explosives, military armour or face wear, we're screwed
+				// sevenfm: consider suppressors, lasers and trigger groups as military hardware
+				if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_WEAPON|IC_GRENADE|IC_BOMB) ) || 
+					( (Item[this->inv[bLoop].usItem].usItemClass & (IC_ARMOUR) ) && !Item[this->inv[bLoop].usItem].leatherjacket && Armour[ Item[this->inv[bLoop].usItem].ubClassIndex ].ubProtection > 5  ) ||
+					( Item[this->inv[bLoop].usItem].nightvisionrangebonus > 0 || Item[this->inv[bLoop].usItem].hearingrangebonus > 0 ||
+					  Item[this->inv[bLoop].usItem].percentnoisereduction > 0 || Item[this->inv[bLoop].usItem].burstsizebonus > 0 || Item[this->inv[bLoop].usItem].bestlaserrange > 0 ) 
+					)
 				{
-					// if that item is a gun, explosives, military armour or facewear, we're screwed
-					if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_WEAPON|IC_GRENADE|IC_BOMB) ) || 
-						( (Item[this->inv[bLoop].usItem].usItemClass & (IC_ARMOUR) ) && !Item[this->inv[bLoop].usItem].leatherjacket && Armour[ Item[this->inv[bLoop].usItem].ubClassIndex ].ubProtection > 10  ) ||
-						( Item[this->inv[bLoop].usItem].nightvisionrangebonus > 0 || Item[this->inv[bLoop].usItem].hearingrangebonus > 0 ||
-						Item[this->inv[bLoop].usItem].percentnoisereduction > 0 || Item[this->inv[bLoop].usItem].burstsizebonus > 0 || Item[this->inv[bLoop].usItem].bestlaserrange > 0 ) 
-						)
-					{
-						if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_MILITARYGEARFOUND], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
-						return FALSE;
-					}
+					if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_MILITARYGEARFOUND], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
+					return FALSE;
+				}
+				// sevenfm: uncover if civilian carries uniform
+				if (fCloseLook && Item[this->inv[bLoop].usItem].clothestype > 0 && Item[this->inv[bLoop].usItem].clothestype <= CLOTHES_MAX)
+				{
+					if (fShowResult) ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_SUSPICIOUS_UNIFORM], this->GetName());
+					return FALSE;
 				}
 			}
 		}
@@ -16424,190 +12833,116 @@ BOOLEAN		SOLDIERTYPE::EquipmentTooGood( BOOLEAN fCloselook, BOOLEAN fShowResult 
 		break;
 	}
 
-	if ( UsingNewInventorySystem() )
+	INT8 invsize = (INT8)this->inv.size();	
+	for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
 	{
-		INT8 invsize = (INT8)this->inv.size();	
-		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
+		if ( this->inv[bLoop].exists() )
 		{
-			if ( this->inv[bLoop].exists() )
+			// sevenfm: allow wearing backpack, use suspicion counter instead
+			// if we have a back pack: not covert
+			/*if ( bLoop == BPACKPOCKPOS )
 			{
-				// sevenfm: allow wearing backpack, use suspicion counter instead
-				// if we have a back pack: not covert
-				/*if ( bLoop == BPACKPOCKPOS )
-				{
-					if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_BACKPACKFOUND], this->GetName() );
-					return TRUE;
-				}*/
+				if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_BACKPACKFOUND], this->GetName() );
+				return TRUE;
+			}*/
 
-				// guns/launchers in our hands will always be noticed, even if covert, so we need to check them later
-				if ( bLoop == HANDPOS || bLoop == SECONDHANDPOS )
-					;
-				// other covert items are simply ignored
-				else if ( HasItemFlag(this->inv[bLoop].usItem, COVERT) )
+			// guns/launchers in our hands will always be noticed, even if covert, so we need to check them later
+			if ( bLoop == HANDPOS || bLoop == SECONDHANDPOS )
+				;
+			// other covert items are simply ignored
+			else if ( HasItemFlag(this->inv[bLoop].usItem, COVERT) )
+				continue;
+			// further checks it item is not covert. This means that an item that has that tag will not be detected if it is inside a pocket!
+			else if ( (bLoop == GUNSLINGPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS || bLoop == KNIFEPOCKPOS) )
+				;
+			else
+			{
+				// sevenfm: r7799 fix
+				// if we're not that close, we wont even see this, so don't check
+				if ( !fCloselook )
 					continue;
-				// further checks it item is not covert. This means that an item that has that tag will not be detected if it is inside a pocket!
-				else if ( (bLoop == GUNSLINGPOCKPOS || bLoop == HELMETPOS || bLoop == VESTPOS || bLoop == LEGPOS || bLoop == HEAD1POS || bLoop == HEAD2POS || bLoop == KNIFEPOCKPOS) )
-					;
-				else
+
+				// item will be detected if someone looks - check for the LBE item that gave us this slot. If that one is covert, this item is also covert
+				UINT8 checkslot = 0;
+				switch (uiNIVSlotType[bLoop])
 				{
-					// sevenfm: r7799 fix
-					// if we're not that close, we wont even see this, so don't check
-					if ( !fCloselook )
+				case 2:
+					// this is worn LBE gear itself
+					break;
+				case 3:
+					checkslot = VESTPOCKPOS;
+					break;
+				case 4:
+					if ( bLoop == MEDPOCK3POS ||  bLoop == SMALLPOCK11POS ||  bLoop == SMALLPOCK12POS ||  bLoop == SMALLPOCK13POS ||  bLoop == SMALLPOCK14POS )
+						checkslot = LTHIGHPOCKPOS;
+					else
+						checkslot = RTHIGHPOCKPOS;
+					break;
+				case 5:
+					checkslot = CPACKPOCKPOS;
+					break;
+				default:
+					{
+						//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEM_SUSPICIOUS], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
+						//return FALSE;
+					}
+					break;
+				}
+
+				// found a slot to check for LBE
+				if ( checkslot > 0 )
+				{
+					// if LBE is covert
+					if ( this->inv[checkslot].exists() && HasItemFlag(this->inv[checkslot].usItem, COVERT) )
+						// pass for this item
 						continue;
-
-					// item will be detected if someone looks - check for the LBE item that gave us this slot. If that one is covert, this item is also covert
-					UINT8 checkslot = 0;
-					switch (uiNIVSlotType[bLoop])
-					{
-					case 2:
-						// this is worn LBE gear itself
-						break;
-					case 3:
-						checkslot = VESTPOCKPOS;
-						break;
-					case 4:
-						if ( bLoop == MEDPOCK3POS ||  bLoop == SMALLPOCK11POS ||  bLoop == SMALLPOCK12POS ||  bLoop == SMALLPOCK13POS ||  bLoop == SMALLPOCK14POS )
-							checkslot = LTHIGHPOCKPOS;
-						else
-							checkslot = RTHIGHPOCKPOS;
-						break;
-					case 5:
-						checkslot = CPACKPOCKPOS;
-						break;
-					default:
-						{
-							//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEM_SUSPICIOUS], this->GetName(), Item[this->inv[bLoop].usItem].szItemName );
-							//return FALSE;
-						}
-						break;
-					}
-
-					// found a slot to check for LBE
-					if ( checkslot > 0 )
-					{
-						// if LBE is covert
-						if ( this->inv[checkslot].exists() && HasItemFlag(this->inv[checkslot].usItem, COVERT) )
-							// pass for this item
-							continue;
-					}
-				}
-
-				// if that item is a gun, explosives, military armour or face wear, investigate further
-				if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER|IC_ARMOUR|IC_FACE) ) )
-				{
-					if ( Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER) && !HasItemFlag(this->inv[bLoop].usItem, COVERT) )
-					{
-						++numberofguns;
-
-						if ( numberofguns > 2 )
-						{
-							if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_TOOMANYGUNS], this->GetName() );
-							return TRUE;
-						}
-					}
-
-					OBJECTTYPE * pObj = &(this->inv[bLoop]);								// ... get pointer for this item ...
-
-					if ( pObj != NULL )	
-					{
-						for(INT16 i = 0; i < pObj->ubNumberOfObjects; ++i)				// ... there might be multiple items here (item stack), so for each one ...
-						{
-							// loop over every item and its attachments
-							if ( Item[pObj->usItem].ubCoolness > maxcoolnessallowed )
-							{
-								if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[pObj->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
-								return TRUE;
-							}
-
-							UINT8 numberofattachments = 0;
-							// for every objects, we also have to check whether there are weapon attachments (eg. underbarrel grenade launchers), and cool them down too
-							attachmentList::iterator iterend = (*pObj)[i]->attachments.end();
-							for (attachmentList::iterator iter = (*pObj)[i]->attachments.begin(); iter != iterend; ++iter) 
-							{
-								if ( iter->exists()  )
-								{
-									// loop over every item and its attachments
-									if ( Item[iter->usItem].ubCoolness > maxcoolnessallowed )
-									{
-										if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[iter->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
-										return TRUE;
-									}
-					
-									++numberofattachments;
-
-									// no ordinary soldier is allowed that many attachments -> not covert
-									// sevenfm: r7799 fix
-									if ( fCloselook && numberofattachments > gGameExternalOptions.iMaxEnemyAttachments )
-									{
-										if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_TOOMANYATTACHMENTS], this->GetName(), Item[pObj->usItem].szItemName );
-										return TRUE;
-									}
-								}
-							}								
-						}
-					}
-				}
-				// sevenfm: uncover if soldier carries uniform
-				else if (Item[this->inv[bLoop].usItem].clothestype > 0 && Item[this->inv[bLoop].usItem].clothestype <= CLOTHES_MAX)
-				{
-					if (fShowResult) ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_SUSPICIOUS_UNIFORM], this->GetName());
-					return FALSE;
 				}
 			}
-		}
-	}
-	else	// old inventory system. No LBE here, nothing fancy
-	{
-		INT8 invsize = (INT8)this->inv.size();	
-		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)									// ... for all items in our inventory ...
-		{
-			if ( this->inv[bLoop].exists() )
-			{
-				// if that item is a gun, explosives, military armour or facewear, investigate further
-				if ( !HasItemFlag(this->inv[bLoop].usItem, COVERT) && (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER|IC_ARMOUR|IC_FACE) ) )
-				{
-					if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER) ) )
-					{
-						++numberofguns;
 
-						if ( numberofguns > 2 )
+			// if that item is a gun, explosives, military armour or face wear, investigate further
+			if ( (Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER|IC_ARMOUR|IC_FACE) ) )
+			{
+				if ( Item[this->inv[bLoop].usItem].usItemClass & (IC_GUN|IC_LAUNCHER) && !HasItemFlag(this->inv[bLoop].usItem, COVERT) )
+				{
+					++numberofguns;
+
+					if ( numberofguns > 2 )
+					{
+						if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_TOOMANYGUNS], this->GetName() );
+						return TRUE;
+					}
+				}
+
+				OBJECTTYPE * pObj = &(this->inv[bLoop]);								// ... get pointer for this item ...
+
+				if ( pObj != NULL )	
+				{
+					for(INT16 i = 0; i < pObj->ubNumberOfObjects; ++i)				// ... there might be multiple items here (item stack), so for each one ...
+					{
+						// loop over every item and its attachments
+						if ( Item[pObj->usItem].ubCoolness > maxcoolnessallowed )
 						{
-							if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_TOOMANYGUNS], this->GetName() );
+							if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[pObj->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
 							return TRUE;
 						}
 
-						OBJECTTYPE * pObj = &(this->inv[bLoop]);								// ... get pointer for this item ...
-
-						if ( pObj != NULL )	
+						UINT8 numberofattachments = 0;
+						// for every objects, we also have to check whether there are weapon attachments (eg. underbarrel grenade launchers), and cool them down too
+						attachmentList::iterator iterend = (*pObj)[i]->attachments.end();
+						for (attachmentList::iterator iter = (*pObj)[i]->attachments.begin(); iter != iterend; ++iter) 
 						{
-							for(INT16 i = 0; i < pObj->ubNumberOfObjects; ++i)				// ... there might be multiple items here (item stack), so for each one ...
+							if ( iter->exists()  )
 							{
 								// loop over every item and its attachments
-								if ( Item[pObj->usItem].ubCoolness > maxcoolnessallowed )
+								if ( Item[iter->usItem].ubCoolness > maxcoolnessallowed )
 								{
-									if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[pObj->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
+									if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[iter->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
 									return TRUE;
 								}
+				
+								++numberofattachments;
 
-								UINT8 numberofattachments = 0;
-								// for every objects, we also have to check whether there are weapon attachments (eg. underbarrel grenade launchers), and cool them down too
-								attachmentList::iterator iterend = (*pObj)[i]->attachments.end();
-								for (attachmentList::iterator iter = (*pObj)[i]->attachments.begin(); iter != iterend; ++iter) 
-								{
-									if ( iter->exists()  )
-									{
-										// loop over every item and its attachments
-										if ( Item[iter->usItem].ubCoolness > maxcoolnessallowed )
-										{
-											if(fShowResult) ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ITEMSTOOGOOD], this->GetName(), Item[iter->usItem].szItemName, pCountryNames[COUNTRY_NOUN] );
-											return TRUE;
-										}
-					
-										++numberofattachments;
-									}
-								}
-
-								// no ordinary soldier is allowed that many attachments > not covert
+								// no ordinary soldier is allowed that many attachments -> not covert
 								// sevenfm: r7799 fix
 								if ( fCloselook && numberofattachments > gGameExternalOptions.iMaxEnemyAttachments )
 								{
@@ -16615,9 +12950,15 @@ BOOLEAN		SOLDIERTYPE::EquipmentTooGood( BOOLEAN fCloselook, BOOLEAN fShowResult 
 									return TRUE;
 								}
 							}
-						}
+						}								
 					}
 				}
+			}
+			// sevenfm: uncover if soldier carries uniform
+			else if (Item[this->inv[bLoop].usItem].clothestype > 0 && Item[this->inv[bLoop].usItem].clothestype <= CLOTHES_MAX)
+			{
+				if (fShowResult) ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_SUSPICIOUS_UNIFORM], this->GetName());
+				return FALSE;
 			}
 		}
 	}
@@ -16931,7 +13272,7 @@ BOOLEAN		SOLDIERTYPE::SeemsLegit(UINT8 ubObserverID, BOOLEAN fShowResult, BOOLEA
 
 	// uncover when seen in combat close to a soldier or near enemy
 	/*if( gGameExternalOptions.fUncoverInCombat &&
-		pSoldier->bTeam != gbPlayerNum &&
+		pSoldier->bTeam != OUR_TEAM &&
 		pSoldier->aiData.bAlertStatus >= STATUS_RED &&
 		(pSoldier->aiData.bOppCnt > 0 || pSoldier->aiData.bUnderFire || GuySawEnemy(pSoldier, SEEN_LAST_TURN)) &&
 		PythSpacesAway(pSoldier->sGridNo, this->sGridNo) < DAY_VISION_RANGE / 2 )
@@ -16954,7 +13295,7 @@ INT16 SOLDIERTYPE::CloseInspectDistance(void)
 		//sCloseDistance++;
 	}
 
-	if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
+	if (HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
 	{
 		sCloseDistance += NUM_SKILL_TRAITS(this, SQUADLEADER_NT);
 	}	
@@ -17025,9 +13366,6 @@ BOOLEAN SOLDIERTYPE::SkipCoverCheck( void )
 BOOLEAN		SOLDIERTYPE::RecognizeAsCombatant(UINT8 ubTargetID)
 {
 	// this will only work with the new trait system
-	if (!gGameOptions.fNewTraitSystem)
-		return TRUE;
-
 	if (ubTargetID == NOBODY)
 		return TRUE;
 
@@ -17157,12 +13495,6 @@ void	SOLDIERTYPE::LooseDisguise(BOOLEAN fUncovered)
 void SOLDIERTYPE::Disguise(BOOLEAN fShowMessage)
 {
 	// this will only work with the new trait system
-	if (!gGameOptions.fNewTraitSystem)
-	{
-		if (fShowMessage) ScreenMsg(FONT_ORANGE, MSG_INTERFACE, szCovertTextStr[STR_COVERT_NEW_TRAIT_SYSTEM]);
-		return;
-	}
-
 	// check if we already disguised
 	if( this->usSoldierFlagMask & (SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER) )
 	{
@@ -17493,7 +13825,7 @@ UINT32	SOLDIERTYPE::GetSurrenderStrength()
 		value = (UINT8)(value * 0.75f);
 
 	// sevenfm: more value to enemy officers
-	if (this->bTeam == ENEMY_TEAM && gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
+	if (this->bTeam == ENEMY_TEAM && HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
 		value = value * 2 * NUM_SKILL_TRAITS(this, SQUADLEADER_NT);
 
 	// tanks won't surrender that easy
@@ -17901,9 +14233,6 @@ void SOLDIERTYPE::DropSectorTacticalEquipment()
 // sevenfm: take item from inventory to HANDPOS
 void SOLDIERTYPE::TakeNewItemFromInventory(UINT16 usItem)
 {	
-	if ( !UsingNewInventorySystem() )
-		return;
-
 	// this feature works now only in realtime
 	if( (gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT) )
 		return;
@@ -17927,9 +14256,6 @@ void SOLDIERTYPE::TakeNewItemFromInventory(UINT16 usItem)
 void SOLDIERTYPE::TakeNewBombFromInventory(UINT16 usItem)
 {
 	INT8 i;	
-
-	if ( !UsingNewInventorySystem() )
-		return;
 
 	if(this->inv[HANDPOS].exists())
 		return;
@@ -17972,27 +14298,8 @@ void	SOLDIERTYPE::SwitchWeapons( BOOLEAN fKnife, BOOLEAN fSideArm )
 
 	// The slot we move our hand object from and the new object to is obviously always HANDPOS
 	
-	// first pocket to search in OIV & NIV
-	if ( UsingNewInventorySystem() )
-		pocketsearch = GUNSLINGPOCKPOS;
-	else
-		pocketsearch = BIGPOCK1POS;
-	
-	// The second slot is the one from where we retrieve the object we search
-	if ( UsingNewInventorySystem() )
-		retrieveslot = GUNSLINGPOCKPOS;
-	else // search for gun in OIV
-	{
-		for(UINT8 i = pocketsearch; i < NUM_INV_SLOTS; ++i)
-		{
-			// we use the first gun we can find
-			if ( this->inv[i].exists() && Item[this->inv[i].usItem].usItemClass & IC_GUN && this->inv[i].ubNumberOfObjects == 1 )
-			{
-				retrieveslot = i;
-				break;
-			}
-		}
-	}
+	pocketsearch = GUNSLINGPOCKPOS;
+	retrieveslot = GUNSLINGPOCKPOS;
 	
 	// The third slot is where we put our hand item into
 	handobjstorageslot = HANDPOS;
@@ -18201,176 +14508,165 @@ INT8 SOLDIERTYPE::GetTraitCTHModifier( UINT16 usItem, INT16 ubAimTime, UINT8 ubT
 		fFlame = TRUE;
 
 	// Modify for traits
-	if( gGameOptions.fNewTraitSystem )
+	// sevenfm: only apply CTH penalty if soldier can have skill
+	if (this->CanHaveSkill())
 	{
-		// sevenfm: only apply CTH penalty if soldier can have skill
-		if (this->CanHaveSkill())
+		// Bonus for heavy weapons moved here from above to get instant CtH bonus and not marksmanship bonus, 
+		// which is suppressed by weapon condition
+		if (Item[usItem].rocketlauncher || Item[usItem].singleshotrocketlauncher)
 		{
-			// Bonus for heavy weapons moved here from above to get instant CtH bonus and not marksmanship bonus, 
-			// which is suppressed by weapon condition
-			if (Item[usItem].rocketlauncher || Item[usItem].singleshotrocketlauncher)
-			{
-				modifier += gSkillTraitValues.bCtHModifierRocketLaunchers; // -25% for untrained mercs !!!
+			modifier += gSkillTraitValues.bCtHModifierRocketLaunchers; // -25% for untrained mercs !!!
 
-				if (HAS_SKILL_TRAIT(this, HEAVY_WEAPONS_NT))
-					modifier += gSkillTraitValues.ubHWBonusCtHRocketLaunchers * NUM_SKILL_TRAITS(this, HEAVY_WEAPONS_NT); // +25% per trait
-			}
-			// Technician gets bonus for flamethrower
-			else if (fFlame && gSkillTraitValues.ubTEBonusCtHFlamethrower > 0)
-			{
-				if (HAS_SKILL_TRAIT(this, TECHNICIAN_NT))
-					modifier += gSkillTraitValues.ubTEBonusCtHFlamethrower * NUM_SKILL_TRAITS(this, TECHNICIAN_NT); // +10% per trait
-			}
-			else if (Item[usItem].rocketrifle && gSkillTraitValues.ubTEBonusCtHRocketRifle > 0)
-			{
-				if (HAS_SKILL_TRAIT(this, TECHNICIAN_NT))
-					modifier += gSkillTraitValues.ubTEBonusCtHRocketRifle * NUM_SKILL_TRAITS(this, TECHNICIAN_NT); // +10% per trait
-			}
-			// Added CtH bonus for Gunslinger trait on pistols and machine-pistols
-			else if (Weapon[usItem].ubWeaponType == GUN_PISTOL)
-			{
-				modifier += gSkillTraitValues.bCtHModifierPistols; // -5% for untrained mercs.
+			if (HAS_SKILL_TRAIT(this, HEAVY_WEAPONS_NT))
+				modifier += gSkillTraitValues.ubHWBonusCtHRocketLaunchers * NUM_SKILL_TRAITS(this, HEAVY_WEAPONS_NT); // +25% per trait
+		}
+		// Technician gets bonus for flamethrower
+		else if (fFlame && gSkillTraitValues.ubTEBonusCtHFlamethrower > 0)
+		{
+			if (HAS_SKILL_TRAIT(this, TECHNICIAN_NT))
+				modifier += gSkillTraitValues.ubTEBonusCtHFlamethrower * NUM_SKILL_TRAITS(this, TECHNICIAN_NT); // +10% per trait
+		}
+		else if (Item[usItem].rocketrifle && gSkillTraitValues.ubTEBonusCtHRocketRifle > 0)
+		{
+			if (HAS_SKILL_TRAIT(this, TECHNICIAN_NT))
+				modifier += gSkillTraitValues.ubTEBonusCtHRocketRifle * NUM_SKILL_TRAITS(this, TECHNICIAN_NT); // +10% per trait
+		}
+		// Added CtH bonus for Gunslinger trait on pistols and machine-pistols
+		else if (Weapon[usItem].ubWeaponType == GUN_PISTOL)
+		{
+			modifier += gSkillTraitValues.bCtHModifierPistols; // -5% for untrained mercs.
 
-				// this bonus is applied only on single shots!
-				if (HAS_SKILL_TRAIT(this, GUNSLINGER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
-					modifier += gSkillTraitValues.ubGSBonusCtHPistols * NUM_SKILL_TRAITS(this, GUNSLINGER_NT); // +10% per trait
-			}
-			else if (Weapon[usItem].ubWeaponType == GUN_M_PISTOL)
+			// this bonus is applied only on single shots!
+			if (HAS_SKILL_TRAIT(this, GUNSLINGER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
+				modifier += gSkillTraitValues.ubGSBonusCtHPistols * NUM_SKILL_TRAITS(this, GUNSLINGER_NT); // +10% per trait
+		}
+		else if (Weapon[usItem].ubWeaponType == GUN_M_PISTOL)
+		{
+			modifier += gSkillTraitValues.bCtHModifierMachinePistols; // -5% for untrained mercs.
+
+			// this bonus is applied only on single shots!
+			if (HAS_SKILL_TRAIT(this, GUNSLINGER_NT) && ((this->bDoBurst == 0 && this->bDoAutofire == 0) || !gSkillTraitValues.ubGSCtHMPExcludeAuto))
+				modifier += gSkillTraitValues.ubGSBonusCtHMachinePistols * NUM_SKILL_TRAITS(this, GUNSLINGER_NT); // +5% per trait
+		}
+		// Added CtH bonus for Machinegunner skill on assault rifles, SMGs and LMGs
+		else if (Weapon[usItem].ubWeaponType == GUN_AS_RIFLE)
+		{
+			modifier += gSkillTraitValues.bCtHModifierAssaultRifles; // -5% for untrained mercs.
+
+			if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
+				modifier += gSkillTraitValues.ubAWBonusCtHAssaultRifles * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+		}
+		else if (Weapon[usItem].ubWeaponType == GUN_SMG)
+		{
+			modifier += gSkillTraitValues.bCtHModifierSMGs; // -5% for untrained mercs.
+
+			if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
+				modifier += gSkillTraitValues.ubAWBonusCtHSMGs * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+		}
+		else if (Weapon[usItem].ubWeaponType == GUN_LMG)
+		{
+			modifier += gSkillTraitValues.bCtHModifierLMGs; // -10% for untrained mercs.
+
+			if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
+				modifier += gSkillTraitValues.ubAWBonusCtHLMGs * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+		}
+		// Added CtH bonus for Gunslinger trait on pistols and machine-pistols
+		else if (Weapon[usItem].ubWeaponType == GUN_SN_RIFLE)
+		{
+			modifier += gSkillTraitValues.bCtHModifierSniperRifles; // -5% for untrained mercs.
+
+			// this bonus is applied only on single shots!
+			if (HAS_SKILL_TRAIT(this, SNIPER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
+				modifier += gSkillTraitValues.ubSNBonusCtHSniperRifles * NUM_SKILL_TRAITS(this, SNIPER_NT); // +5% per trait
+		}
+		// Added CtH bonus for Ranger skill on rifles and shotguns
+		else if (Weapon[usItem].ubWeaponType == GUN_RIFLE)
+		{
+			modifier += gSkillTraitValues.bCtHModifierRifles; // -5% for untrained mercs.
+
+			// this bonus is applied only on single shots!
+			if (HAS_SKILL_TRAIT(this, RANGER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
+				modifier += gSkillTraitValues.ubRABonusCtHRifles * NUM_SKILL_TRAITS(this, RANGER_NT); // +5% per trait
+			//CHRISL: Why wouldn't sniper training include standard rifles which are often used as "poor-man sniper rifles"
+			// this bonus is applied only on single shots!
+			if (HAS_SKILL_TRAIT(this, SNIPER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
+				modifier += gSkillTraitValues.ubSNBonusCtHRifles * NUM_SKILL_TRAITS(this, SNIPER_NT); // +5% per trait
+		}
+		else if (Weapon[usItem].ubWeaponType == GUN_SHOTGUN)
+		{
+			modifier += gSkillTraitValues.bCtHModifierShotguns; // -5% for untrained mercs.
+
+			if (HAS_SKILL_TRAIT(this, RANGER_NT))
+				modifier += gSkillTraitValues.ubRABonusCtHShotguns * NUM_SKILL_TRAITS(this, RANGER_NT); // +10% per trait
+		}
+
+		// Added small CtH penalty for robot if controller hasn't the Technician trait
+		if (AM_A_ROBOT(this))
+		{
+			modifier += gSkillTraitValues.bCtHModifierRobot; // -10% 
+
+			if (HAS_SKILL_TRAIT(this->GetRobotController(), TECHNICIAN_NT))
+				modifier += gSkillTraitValues.ubTECtHControlledRobotBonus * NUM_SKILL_TRAITS(this->GetRobotController(), TECHNICIAN_NT); // +10% per trait
+		}
+
+		// Added character traits influence
+		if (this->ubProfile != NO_PROFILE)
+		{
+			// Sociable - better performance in groups
+			if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_SOCIABLE)
 			{
-				modifier += gSkillTraitValues.bCtHModifierMachinePistols; // -5% for untrained mercs.
-
-				// this bonus is applied only on single shots!
-				if (HAS_SKILL_TRAIT(this, GUNSLINGER_NT) && ((this->bDoBurst == 0 && this->bDoAutofire == 0) || !gSkillTraitValues.ubGSCtHMPExcludeAuto))
-					modifier += gSkillTraitValues.ubGSBonusCtHMachinePistols * NUM_SKILL_TRAITS(this, GUNSLINGER_NT); // +5% per trait
+				INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_SOCIABLE);
+				if (bNumMercs > 2)
+					modifier += 5;
+				else if (bNumMercs > 0)
+					modifier += 2;
 			}
-			// Added CtH bonus for Machinegunner skill on assault rifles, SMGs and LMGs
-			else if (Weapon[usItem].ubWeaponType == GUN_AS_RIFLE)
+			// Loner - better performance when alone
+			else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_LONER)
 			{
-				modifier += gSkillTraitValues.bCtHModifierAssaultRifles; // -5% for untrained mercs.
-
-				if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
-					modifier += gSkillTraitValues.ubAWBonusCtHAssaultRifles * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+				INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_LONER);
+				if (bNumMercs == 0)
+					modifier += 5;
+				else if (bNumMercs <= 1)
+					modifier += 2;
 			}
-			else if (Weapon[usItem].ubWeaponType == GUN_SMG)
+			// Aggressive - bonus on bursts/autofire
+			else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE)
 			{
-				modifier += gSkillTraitValues.bCtHModifierSMGs; // -5% for untrained mercs.
-
-				if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
-					modifier += gSkillTraitValues.ubAWBonusCtHSMGs * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+				if ((this->bDoBurst || this->bDoAutofire) && !ubAimTime)
+					modifier += 10;
 			}
-			else if (Weapon[usItem].ubWeaponType == GUN_LMG)
+			// Show-off - better performance if some babes around to impress
+			else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_SHOWOFF)
 			{
-				modifier += gSkillTraitValues.bCtHModifierLMGs; // -10% for untrained mercs.
-
-				if (HAS_SKILL_TRAIT(this, AUTO_WEAPONS_NT))
-					modifier += gSkillTraitValues.ubAWBonusCtHLMGs * NUM_SKILL_TRAITS(this, AUTO_WEAPONS_NT); // +5% per trait
+				INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_SHOWOFF);
+				if (bNumMercs > 1)
+					modifier += 5;
+				else if (bNumMercs > 0)
+					modifier += 2;
 			}
-			// Added CtH bonus for Gunslinger trait on pistols and machine-pistols
-			else if (Weapon[usItem].ubWeaponType == GUN_SN_RIFLE)
-			{
-				modifier += gSkillTraitValues.bCtHModifierSniperRifles; // -5% for untrained mercs.
-
-				// this bonus is applied only on single shots!
-				if (HAS_SKILL_TRAIT(this, SNIPER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
-					modifier += gSkillTraitValues.ubSNBonusCtHSniperRifles * NUM_SKILL_TRAITS(this, SNIPER_NT); // +5% per trait
-			}
-			// Added CtH bonus for Ranger skill on rifles and shotguns
-			else if (Weapon[usItem].ubWeaponType == GUN_RIFLE)
-			{
-				modifier += gSkillTraitValues.bCtHModifierRifles; // -5% for untrained mercs.
-
-				// this bonus is applied only on single shots!
-				if (HAS_SKILL_TRAIT(this, RANGER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
-					modifier += gSkillTraitValues.ubRABonusCtHRifles * NUM_SKILL_TRAITS(this, RANGER_NT); // +5% per trait
-				//CHRISL: Why wouldn't sniper training include standard rifles which are often used as "poor-man sniper rifles"
-				// this bonus is applied only on single shots!
-				if (HAS_SKILL_TRAIT(this, SNIPER_NT) && this->bDoBurst == 0 && this->bDoAutofire == 0)
-					modifier += gSkillTraitValues.ubSNBonusCtHRifles * NUM_SKILL_TRAITS(this, SNIPER_NT); // +5% per trait
-			}
-			else if (Weapon[usItem].ubWeaponType == GUN_SHOTGUN)
-			{
-				modifier += gSkillTraitValues.bCtHModifierShotguns; // -5% for untrained mercs.
-
-				if (HAS_SKILL_TRAIT(this, RANGER_NT))
-					modifier += gSkillTraitValues.ubRABonusCtHShotguns * NUM_SKILL_TRAITS(this, RANGER_NT); // +10% per trait
-			}
-
-			// Added small CtH penalty for robot if controller hasn't the Technician trait
-			if (AM_A_ROBOT(this))
-			{
-				modifier += gSkillTraitValues.bCtHModifierRobot; // -10% 
-
-				if (HAS_SKILL_TRAIT(this->GetRobotController(), TECHNICIAN_NT))
-					modifier += gSkillTraitValues.ubTECtHControlledRobotBonus * NUM_SKILL_TRAITS(this->GetRobotController(), TECHNICIAN_NT); // +10% per trait
-			}
-
-			// Added character traits influence
+			// Added disabilities
 			if (this->ubProfile != NO_PROFILE)
 			{
-				// Sociable - better performance in groups
-				if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_SOCIABLE)
+				// Heat intolerant penalty
+				if (MercIsHot(this))
 				{
-					INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_SOCIABLE);
-					if (bNumMercs > 2)
-						modifier += 5;
-					else if (bNumMercs > 0)
-						modifier += 2;
+					modifier -= 15;
 				}
-				// Loner - better performance when alone
-				else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_LONER)
+				// Small penalty for fear of insects in tropical sectors
+				// Flugente: drugs can temporarily cause a merc get a new disability
+				else if (((gMercProfiles[this->ubProfile].bDisability == FEAR_OF_INSECTS) || MercUnderTheInfluence(this, DRUG_TYPE_FEAROFINSECTS)) && MercIsInTropicalSector(this))
 				{
-					INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_LONER);
-					if (bNumMercs == 0)
-						modifier += 5;
-					else if (bNumMercs <= 1)
-						modifier += 2;
+					// fear of insects, and we are in tropical sector
+					modifier -= 5;
 				}
-				// Aggressive - bonus on bursts/autofire
-				else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE)
-				{
-					if ((this->bDoBurst || this->bDoAutofire) && !ubAimTime)
-						modifier += 10;
-				}
-				// Show-off - better performance if some babes around to impress
-				else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_SHOWOFF)
-				{
-					INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_SHOWOFF);
-					if (bNumMercs > 1)
-						modifier += 5;
-					else if (bNumMercs > 0)
-						modifier += 2;
-				}
-				// Added disabilities
-				if (this->ubProfile != NO_PROFILE)
-				{
-					// Heat intolerant penalty
-					if (MercIsHot(this))
-					{
-						modifier -= 15;
-					}
-					// Small penalty for fear of insects in tropical sectors
-					// Flugente: drugs can temporarily cause a merc get a new disability
-					else if (((gMercProfiles[this->ubProfile].bDisability == FEAR_OF_INSECTS) || MercUnderTheInfluence(this, DRUG_TYPE_FEAROFINSECTS)) && MercIsInTropicalSector(this))
-					{
-						// fear of insects, and we are in tropical sector
-						modifier -= 5;
-					}
-				}
-			}
-			// Dauntless - penalty for not taking proper cover
-			if (ubTargetProfile != NO_PROFILE)
-			{
-				if (gMercProfiles[ubTargetProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
-					modifier += 5;
 			}
 		}
-	}
-	else
-	{
-		// this rather unlogical bonus for psychotic characters applies only with old traits
-		if ( this->ubProfile != NO_PROFILE && gMercProfiles[ this->ubProfile ].bDisability == PSYCHO || MercUnderTheInfluence(this, DRUG_TYPE_PSYCHO))
+		// Dauntless - penalty for not taking proper cover
+		if (ubTargetProfile != NO_PROFILE)
 		{
-			modifier += AIM_BONUS_PSYCHO;
+			if (gMercProfiles[ubTargetProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
+				modifier += 5;
 		}
 	}
 
@@ -18771,7 +15067,7 @@ INT16 SOLDIERTYPE::GetBackgroundValue( UINT16 aNr )
 	// sevenfm: swimming background for AI
 	if (!this->IsSoldierPC() && 
 		aNr == BG_SWIMMING &&
-		(this->ubSoldierClass == SOLDIER_CLASS_ELITE || this->ubSoldierClass == SOLDIER_CLASS_ARMY && this->ubID % 2 || gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, ATHLETICS_NT)))
+		(this->ubSoldierClass == SOLDIER_CLASS_ELITE || this->ubSoldierClass == SOLDIER_CLASS_ARMY && this->ubID % 2 || HAS_SKILL_TRAIT(this, ATHLETICS_NT)))
 	{
 		return -25;
 	}
@@ -19130,7 +15426,7 @@ void SOLDIERTYPE::SoldierPropertyUpkeep()
 		DrinkFromInventory(this);
 	}
 
-	UINT8 ubTotalPeople = gTacticalStatus.Team[ENEMY_TEAM].bMenInSector + gTacticalStatus.Team[MILITIA_TEAM].bMenInSector + gTacticalStatus.Team[gbPlayerNum].bMenInSector;
+	UINT8 ubTotalPeople = gTacticalStatus.Team[ENEMY_TEAM].bMenInSector + gTacticalStatus.Team[MILITIA_TEAM].bMenInSector + gTacticalStatus.Team[OUR_TEAM].bMenInSector;
 
 	// sevenfm: enemy soldiers may reveal themselves on map
 	if (InCombat() && 
@@ -19182,2268 +15478,6 @@ void SOLDIERTYPE::SoldierPropertyUpkeep()
 			this->sLastListenPosition = RandomizeOpponentLocation(this->sGridNo, this, TACTICAL_RANGE / 4);
 		}
 	}
-}
-
-extern COVER_DRAW_MODE gubDrawMode;
-extern MINES_DRAW_MODE gubDrawModeMine;
-
-extern BOOLEAN HandleTBCheckCanCleanGun(BOOLEAN fAPCheck);
-extern BOOLEAN HandleTBCheckDropBackpacks(BOOLEAN fAll);
-extern BOOLEAN HandleTBCheckPickUpBackpacks(BOOLEAN fAll);
-extern BOOLEAN HandleTBCheckAutoBandage(void);
-extern BOOLEAN HandleTBCheckWaterDrum(void);
-extern BOOLEAN HandleTBCheckBadWater(void);
-extern BOOLEAN HandleTBCheckSwapGoggles(void);
-extern BOOLEAN HandleTBCheckActiveMerc(void);
-extern BOOLEAN HandleTBCheckCanCleanAllGuns(void);
-extern BOOLEAN HandleTBCheckManageItems(void);
-extern BOOLEAN HandleTBCheckMilitiaDropGear(void);
-extern BOOLEAN HandleTBCheckMilitiaTakeGear(void);
-extern BOOLEAN HandleTBCheckDrinkCanteen(BOOLEAN fAPCheck);
-
-// check if Soldier can use the spell skillwise, with fAPCheck = TRUE also check current APs
-BOOLEAN	SOLDIERTYPE::CanUseSkill(INT8 iSkill, BOOLEAN fAPCheck, INT32 sGridNo, INT8 bLevel)
-{
-	if ( fAPCheck )
-	{
-		if ( this->bCollapsed )
-			return FALSE;
-	}
-
-	BOOLEAN canuse = FALSE;
-
-	switch (iSkill)
-	{
-		// radio operator
-		case SKILLS_RADIO_ARTILLERY:
-			if ((!fAPCheck || EnoughPoints(this, GetAPsToUseRadioSet(SKILLS_RADIO_ARTILLERY), APBPConstants[BP_RADIO], FALSE)) && CanUseRadio())
-			{
-				// we also have to check whether we can really order a strike from a sector
-				UINT32 sector = 0;
-				if (this->CanAnyArtilleryStrikeBeOrdered(&sector))
-					canuse = TRUE;
-				// travnik: a captured SAM site covering our sector can also direct a strike
-				else if (SAMArtillery::CanTeamOrderSAMArtilleryStrike(this->sSectorX, this->sSectorY, this->bTeam, this))
-					canuse = TRUE;
-			}
-			break;
-
-		case SKILLS_RADIO_JAM:
-			if ((!fAPCheck || EnoughPoints(this, GetAPsToUseRadioSet(SKILLS_RADIO_JAM), APBPConstants[BP_RADIO], FALSE)) && CanUseRadio() && !ArtilleryStrikeActive(this->bTeam))
-				canuse = TRUE;
-			break;
-		case SKILLS_RADIO_SCAN_FOR_JAM:
-			if ((!fAPCheck || EnoughPoints(this, GetAPsToUseRadioSet(SKILLS_RADIO_SCAN_FOR_JAM), APBPConstants[BP_RADIO], FALSE)) && CanUseRadio())
-				canuse = TRUE;
-			break;
-		case SKILLS_RADIO_LISTEN:
-			if ((!fAPCheck || EnoughPoints(this, GetAPsToUseRadioSet(SKILLS_RADIO_LISTEN), APBPConstants[BP_RADIO], FALSE)) && CanUseRadio())
-				canuse = TRUE;
-			break;
-		case SKILLS_RADIO_CALLREINFORCEMENTS:
-			if ((!fAPCheck || EnoughPoints(this, GetAPsToUseRadioSet(SKILLS_RADIO_CALLREINFORCEMENTS), APBPConstants[BP_RADIO], FALSE)) && CanUseRadio())
-				canuse = TRUE;
-			break;
-		case SKILLS_RADIO_DEMANDSURRENDER:
-			if ((!fAPCheck || EnoughPoints(this, GetAPsToUseRadioSet(SKILLS_RADIO_DEMANDSURRENDER), APBPConstants[BP_RADIO], FALSE)) && CanUseRadio())
-				canuse = TRUE;
-			if (!gGameExternalOptions.fEnemyCanSurrender || (gWorldSectorX == gModSettings.ubMeanwhilePalaceSectorX && gWorldSectorY == gModSettings.ubMeanwhilePalaceSectorY))
-				canuse = FALSE;
-
-			break;
-		case SKILLS_RADIO_TURNOFF:
-			if ((!fAPCheck || EnoughPoints(this, GetAPsToUseRadioSet(SKILLS_RADIO_TURNOFF), APBPConstants[BP_RADIO], FALSE)) && (IsJamming() || IsScanning() || IsListening()))
-				canuse = TRUE;
-		break;
-
-		case SKILLS_SPOTTER:
-			if ((!fAPCheck || EnoughPoints(this, GetAPsToSpot(this, sGridNo), 0, FALSE)) && CanSpot(sGridNo, bLevel))
-				canuse = TRUE;
-		break;
-
-		case SKILLS_FOCUS:
-			if ((!fAPCheck || EnoughPoints(this, GetAPsToFocus(this, sGridNo), 0, FALSE)) && CanFocus(sGridNo, bLevel))
-				canuse = TRUE;
-			break;
-
-		case SKILLS_DRAG:
-			// TODO: a better check would be whether we can drag anything at the moment - CanDrag is more used for a specific person
-			if ((!fAPCheck || EnoughPoints(this, GetAPsToStartDrag(this, sGridNo), 0, FALSE)) && CanDragInPrinciple())
-				canuse = TRUE;
-			break;
-
-		case SKILLS_COVERT:
-			if(this->IsMercBodyType())
-				canuse = TRUE;
-			break;
-
-		case SKILLS_DRIVER:
-			if ((!fAPCheck || EnoughPoints(this, APBPConstants[AP_RADIO], APBPConstants[BP_RADIO], FALSE)) && (this->flags.uiStatusFlags & SOLDIER_DRIVER))
-				canuse = TRUE;
-			break;
-
-		case SKILLS_OFFICER:
-			//if ((!fAPCheck || EnoughPoints(this, APBPConstants[AP_RADIO], APBPConstants[BP_RADIO], FALSE)) && (HAS_SKILL_TRAIT(this, SQUADLEADER_NT)))
-			if (HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
-				canuse = TRUE;
-			break;
-		
-		case SKILLS_DISPLAY_OFF:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_OFF);
-			break;
-		case SKILLS_DISPLAY_MERC_VIEW:
-			canuse = !(gubDrawMode == COVER_DRAW_MERC_VIEW && gubDrawModeMine == MINES_DRAW_OFF);
-			break;
-		case SKILLS_DISPLAY_ENEMY_VIEW:
-			canuse = !(gubDrawMode == COVER_DRAW_ENEMY_VIEW && gubDrawModeMine == MINES_DRAW_OFF);
-			break;
-		case SKILLS_DISPLAY_TRAPS:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_PLAYERTEAM_NETWORKS);
-			break;
-		case SKILLS_DISPLAY_NETWORK:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NETWORKCOLOURING);
-			break;
-		case SKILLS_DISPLAY_DETECTOR:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_DETECT_ENEMY);
-			break;
-		case  SKILLS_DISPLAY_NETWORK_A:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_A);
-			break;
-		case SKILLS_DISPLAY_NETWORK_B:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_B);
-			break;
-		case SKILLS_DISPLAY_NETWORK_C:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_C);
-			break;
-		case SKILLS_DISPLAY_NETWORK_D:
-			canuse = !(gubDrawMode == COVER_DRAW_OFF && gubDrawModeMine == MINES_DRAW_NET_D);
-			break;
-		case SKILLS_ACTION_COWER:
-			canuse = CheckCanStartCower(fAPCheck);
-			break;
-		case SKILLS_ACTION_STOP_COWERING:
-			canuse = CheckCanStopCower(fAPCheck);
-			break;
-		case SKILLS_ACTION_DRINK_CANTEEN:
-			canuse = HandleTBCheckDrinkCanteen(fAPCheck);
-			break;
-		case SKILLS_ACTION_CLIMB:
-			canuse = CheckCanClimb(fAPCheck);
-			break;
-		case SKILLS_ACTION_JUMP:
-			canuse = CheckCanJumpWindow(fAPCheck);
-			break;
-		case SKILLS_ACTION_BREAK_WINDOW:
-			canuse = CheckCanBreakWindow(fAPCheck);
-			break;
-		case SKILLS_ACTION_DRAG:
-			canuse = CheckCanStartDrag(fAPCheck);
-			break;
-		case SKILLS_ACTION_STOP_DRAGGING:
-			canuse = CheckCanStopDrag(fAPCheck);
-			break;
-		case SKILLS_ACTION_DROP_BACKPACK:
-			canuse = CheckCanDropBackpack(fAPCheck);
-			break;
-		case SKILLS_ACTION_PICKUP_BACKPACK:
-			canuse = CheckCanPickupBackpack(fAPCheck);
-			break;
-		case SKILLS_ACTION_CLEAN_GUN:
-			canuse = HandleTBCheckCanCleanGun(fAPCheck);
-			break;
-		case SKILLS_WEAPON_FIRE_MODE:
-			canuse = CheckCanSwitchFireMode(fAPCheck);			
-			break;
-		case SKILLS_WEAPON_SCOPE_MODE:
-			canuse = CheckCanSwitchScopeMode(fAPCheck);			
-			break;
-		case SKILLS_WEAPON_RELOAD:
-			canuse = CheckCanReload(fAPCheck);			
-			break;
-		case SKILLS_WEAPON_UNJAM:
-			canuse = CheckCanUnjam(fAPCheck);			
-			break;
-		case SKILLS_WEAPON_TRANSFORM:
-			canuse = CheckCanTransform(fAPCheck);			
-			break;
-		case SKILLS_WEAPON_SWITCH_LASER:
-			canuse = CheckCanSwitchLaser(fAPCheck);			
-			break;
-		case SKILLS_WEAPON_SWITCH_FLASHLIGHT:
-			canuse = CheckCanSwitchFlashlight(fAPCheck);			
-			break;
-		case SKILLS_WEAPON_SWITCH_SCOPE:
-			canuse = CheckCanSwithScope(fAPCheck);
-			break;
-		case SKILLS_WEAPON_SWITCH_STOCK:
-			canuse = CheckCanSwitchStock(fAPCheck);
-			break;
-		case SKILLS_SQUAD_TOGGLE_STEALTH:
-			canuse = CheckCanSquadToggleStealth();
-			break;
-		case SKILLS_SQUAD_DROP_BACKPACKS:
-			canuse = CheckCanSquadDropBackpacks();
-			break;
-		case SKILLS_SQUAD_PICKUP_BACKPACKS:
-			canuse = CheckCanSquadPickupBackpacks();
-			break;
-		case SKILLS_SECTOR_AUTO_BANDAGE:
-			canuse = HandleTBCheckAutoBandage();
-			break;
-		case SKILLS_SECTOR_DROP_BACKPACKS:
-			canuse = HandleTBCheckDropBackpacks(TRUE);
-			break;
-		case SKILLS_SECTOR_PICKUP_BACKPCAKS:
-			canuse = HandleTBCheckPickUpBackpacks(TRUE);
-			break;
-		case SKILLS_SECTOR_RELOAD_ALL:
-			canuse = HandleTBCheckActiveMerc();
-			break;
-		case SKILLS_SECTOR_SWAP_GOGGLES:
-			canuse = HandleTBCheckSwapGoggles();
-			break;
-		case SKILLS_SECTOR_REFILL_BAD_WATER:
-			canuse = HandleTBCheckBadWater();
-			break;
-		case SKILLS_SECTOR_REFILL_WATER_DRUM:
-			canuse = HandleTBCheckWaterDrum();
-			break;
-		case SKILLS_SECTOR_CLEAN_ALL_GUNS:
-			canuse = HandleTBCheckCanCleanAllGuns();
-			break;
-		case SKILLS_SECTOR_MILITIA_DROP_GEAR:
-			canuse = HandleTBCheckMilitiaDropGear();
-			break;
-		case SKILLS_SECTOR_MILITIA_TAKE_GEAR:
-			canuse = HandleTBCheckMilitiaTakeGear();
-			break;
-		case SKILLS_INVENTORY_MOVE_ITEMS:
-		case SKILLS_INVENTORY_SORT_ITEMS:
-		case SKILLS_INVENTORY_MERGE_ITEMS:
-		case SKILLS_INVENTORY_REMOVE_UNLOAD:
-		case SKILLS_INVENTORY_ORGANIZE_ITEMS:
-		case SKILLS_INVENTORY_AMMO_BOXES:
-		case SKILLS_INVENTORY_AMMO_CRATES:
-			canuse = HandleTBCheckManageItems();
-			break;
-		default:
-		break;
-	}
-	
-	return( canuse );
-}
-
-extern void HandleTBClimb(void);
-extern void HandleTBJumpThroughWindow(void);
-extern void HandleTBBreakWindow(void);
-extern void HandleTBStartDrag(void);
-extern void HandleTBStopDrag(void);
-extern void HandleTBStartCower(void);
-extern void HandleTBStopCower(void);
-extern void HandleTBDropBackpack(void);
-extern void HandleTBPickupBackpack(void);
-extern void HandleCleanWeapons(BOOLEAN fEntireTeam);
-extern void SetScopeMode(INT32 usMapPos);
-extern INT32 sTraitsMenuTargetGridNo;
-extern void HandleTBReload(void);
-extern void HandleTBUnjamGun(void);
-extern void HandleTacticalTransformItem(void);
-extern void HandleTacticalTransformLaser(void);
-extern void HandleTacticalTransformFlashlight(void);
-extern void HandleTacticalTransformScope(void);
-extern void HandleTacticalTransformStock(void);
-extern void HandleTBToggleStealthAll(void);
-extern void HandleTBDropBackpacks(BOOLEAN fAll);
-extern void HandleTBPickUpBackpacks(BOOLEAN fAll);
-extern void BeginAutoBandage();
-extern void HandleTBReloadAll(void);
-extern void HandleTBSwapGoggles(void);
-extern void HandleTBSwapGoggles(void);
-extern void HandleTacticalMoveItems();
-extern void StackAndSort(BOOLEAN fRestrictToAmmo);
-extern void SeparateItems(void);
-extern void HandleTacticalAmmoCrates(UINT8 magType);
-extern void HandleTacticalDrinkCanteen(void);
-
-// use a skill. For safety reasons, this calls CanUseSkill again
-BOOLEAN SOLDIERTYPE::UseSkill(UINT8 iSkill, INT32 usMapPos, INT8 bLevel, UINT32 ID)
-{
-	if (!CanUseSkill(iSkill, TRUE, usMapPos))
-	{
-		if(this->bTeam == gbPlayerNum)
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_CANNOT_USE_SKILL ] );
-		else
-			DebugMiscInfo(String("[%d] cannot use skill %d: spot %d level %d if %d", this->ubID, iSkill, usMapPos, bLevel, ID));
-
-		return FALSE;
-	}
-
-	switch ( iSkill )
-	{
-		// radio operator
-	// the call for SKILLS_RADIO_ARTILLERY is only used by the AI
-	case SKILLS_RADIO_ARTILLERY:
-		{
-			UINT32 sector = 0;
-			if ( this->CanAnyArtilleryStrikeBeOrdered(&sector) )
-			{
-				return OrderArtilleryStrike(sector, usMapPos, this->bTeam );
-			}
-			// travnik: fallback - artillery strike via a captured SAM site covering this sector
-			else if ( SAMArtillery::CanTeamOrderSAMArtilleryStrike( this->sSectorX, this->sSectorY, this->bTeam, this ) )
-			{
-				return OrderSAMArtilleryStrike( usMapPos );
-			}
-		}
-		break;
-
-	case SKILLS_RADIO_JAM:
-		return JamCommunications();
-		break;
-
-	case SKILLS_RADIO_SCAN_FOR_JAM:
-		return ScanForJam();
-		break;
-
-	case SKILLS_RADIO_LISTEN:
-		return RadioListen();
-		break;
-
-	case SKILLS_RADIO_CALLREINFORCEMENTS:
-		// called separately
-		//return RadioCallReinforcements();
-		break;
-
-	case SKILLS_RADIO_DEMANDSURRENDER:
-		return RadioDemandSurrender();
-		break;
-
-	case SKILLS_RADIO_TURNOFF:
-		return SwitchOffRadio();
-		break;
-
-	case SKILLS_SPOTTER:
-		return BecomeSpotter(usMapPos, bLevel);
-		break;
-
-	case SKILLS_FOCUS:
-		// activating skill on same gridno again deactivates it
-		return StartFocusing(usMapPos, bLevel);
-		break;
-
-	case SKILLS_DRAG:
-		if (this->AnimEndHeight() != ANIM_CROUCH)
-		{
-			HandleStanceChangeFromUIKeys(ANIM_CROUCH);
-		}
-		if (usMapPos != NOWHERE)
-			SetDragOrderStructure(usMapPos);
-		else if (ID < NOBODY)
-			SetDragOrderPerson(ID);
-		else
-			SetDragOrderCorpse(ID - NOBODY);
-
-		return TRUE;
-		break;
-
-	case SKILLS_COVERT:
-		//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"use covert skill ID %d", ID);
-		if (ID == 1)
-		{
-			if (gusSelectedSoldier != NOBODY)
-			{
-				SOLDIERTYPE *pSoldier = MercPtrs[gusSelectedSoldier];
-
-				pSoldier->Disguise(TRUE);
-
-				if (pSoldier->usSoldierFlagMask & (SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER))
-				{
-					pSoldier->usSoldierFlagMask2 |= SOLDIER_COVERT_AUTO_DISGUISE;
-					pSoldier->SpySelfTest();
-				}
-			}
-		}
-		else if (ID == 2)
-		{
-			if (gusSelectedSoldier != NOBODY)
-			{
-				SOLDIERTYPE *pSoldier = MercPtrs[gusSelectedSoldier];
-
-				if (pSoldier->usSoldierFlagMask & (SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER))
-				{
-					pSoldier->usSoldierFlagMask2 &= ~SOLDIER_COVERT_AUTO_DISGUISE;
-					pSoldier->LooseDisguise();
-				}
-			}
-		}
-		else if (ID == 3)
-		{
-			if (gusSelectedSoldier != NOBODY)
-			{
-				SOLDIERTYPE *pSoldier = MercPtrs[gusSelectedSoldier];
-				if (pSoldier->usSoldierFlagMask & (SOLDIER_COVERT_CIV | SOLDIER_COVERT_SOLDIER))
-					pSoldier->SpySelfTest();
-			}
-		}
-		return TRUE;
-		break;
-
-	case SKILLS_DRIVER:
-		if (ID == 1)
-		{
-			if (gusSelectedSoldier != NOBODY)
-			{
-				SOLDIERTYPE *pSoldier = MercPtrs[gusSelectedSoldier];
-				if (pSoldier && pSoldier->flags.uiStatusFlags & (SOLDIER_DRIVER))
-				{
-					DeductPoints(this, APBPConstants[AP_RADIO], APBPConstants[BP_RADIO], DISABLED_INTERRUPT);
-
-					PlayMiscSound("CarHorn", MIDVOLUME, this->sGridNo);
-				}
-			}
-		}
-		else if (ID == 2)
-		{
-			if (gusSelectedSoldier != NOBODY)
-			{
-				SOLDIERTYPE *pSoldier = MercPtrs[gusSelectedSoldier];
-				if (pSoldier && pSoldier->flags.uiStatusFlags & (SOLDIER_DRIVER))
-				{
-					// find vehicle
-					SOLDIERTYPE* pVehicle = GetSoldierStructureForVehicle(pSoldier->iVehicleId);
-
-					if (pVehicle)
-					{
-						DeductPoints(this, APBPConstants[AP_RADIO], APBPConstants[BP_RADIO], DISABLED_INTERRUPT);
-
-						if (pVehicle->usSoldierFlagMask2 & SOLDIER_VEHICLE_FLASHLIGHT)
-						{
-							PlayJA2Sample(SM_SWITCH2_OUT, RATE_11025, MIDVOLUME, 1, SoundDir(this->sGridNo));
-							pVehicle->usSoldierFlagMask2 &= ~SOLDIER_VEHICLE_FLASHLIGHT;
-						}
-						else
-						{
-							PlayJA2Sample(SM_SWITCH2_IN, RATE_11025, MIDVOLUME, 1, SoundDir(this->sGridNo));
-							pVehicle->usSoldierFlagMask2 |= SOLDIER_VEHICLE_FLASHLIGHT;
-						}
-
-						pVehicle->HandleFlashLights();
-						HandleSight(pVehicle, SIGHT_LOOK);
-					}					
-				}
-			}
-		}
-		else if (ID == 3)
-		{
-			if (gusSelectedSoldier != NOBODY)
-			{
-				SOLDIERTYPE *pSoldier = MercPtrs[gusSelectedSoldier];
-				if (pSoldier && pSoldier->flags.uiStatusFlags & (SOLDIER_DRIVER))
-				{
-					// find vehicle
-					SOLDIERTYPE* pVehicle = GetSoldierStructureForVehicle(pSoldier->iVehicleId);
-
-					if (pVehicle)
-					{
-						DeductPoints(this, APBPConstants[AP_RADIO], APBPConstants[BP_RADIO], DISABLED_INTERRUPT);
-
-						if (pVehicle->usSoldierFlagMask2 & SOLDIER_VEHICLE_MUSIC)
-						{
-							PlayJA2Sample(SM_SWITCH2_OUT, RATE_11025, MIDVOLUME, 1, SoundDir(this->sGridNo));
-							pVehicle->usSoldierFlagMask2 &= ~SOLDIER_VEHICLE_MUSIC;
-						}
-						else
-						{
-							PlayJA2Sample(SM_SWITCH2_IN, RATE_11025, MIDVOLUME, 1, SoundDir(this->sGridNo));
-							pVehicle->usSoldierFlagMask2 |= SOLDIER_VEHICLE_MUSIC;							
-						}
-						MusicPlay("CarMusic");
-						/*if (MusicGetVolume() == 0)
-							MusicSetVolume(25)*/
-						/*MusicSetVolume(0);
-						SetSSA();*/
-					}
-				}
-			}
-		}
-		break;
-
-	case SKILLS_OFFICER:
-		if (ID == 1)
-		{
-			//DeductPoints(this, APBPConstants[AP_RADIO], APBPConstants[BP_RADIO], DISABLED_INTERRUPT);
-			gubRadioCursorMode = 2;
-			guiPendingOverrideEvent = R_CHANGE_TO_RADIO;
-			//return TRUE;
-		}
-
-		break;
-
-	case SKILLS_DISPLAY_OFF:
-		gubDrawModeMine = MINES_DRAW_OFF;
-		gubDrawMode = COVER_DRAW_OFF;
-		DisplayMines(TRUE);
-		break;
-	case SKILLS_DISPLAY_MERC_VIEW:
-		gubDrawMode = COVER_DRAW_MERC_VIEW;
-		gubDrawModeMine = MINES_DRAW_OFF;
-		DisplayMines(TRUE);
-		break;
-	case SKILLS_DISPLAY_ENEMY_VIEW:
-		gubDrawMode = COVER_DRAW_ENEMY_VIEW;
-		gubDrawModeMine = MINES_DRAW_OFF;
-		DisplayMines(TRUE);
-		break;
-	case SKILLS_DISPLAY_TRAPS:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_PLAYERTEAM_NETWORKS;
-		DisplayMines(TRUE);
-		break;
-	case SKILLS_DISPLAY_NETWORK:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NETWORKCOLOURING;
-		DisplayMines(TRUE);
-		break;
-	case SKILLS_DISPLAY_DETECTOR:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_DETECT_ENEMY;
-		DisplayMines(TRUE);
-		break;
-	case  SKILLS_DISPLAY_NETWORK_A:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_A;
-		DisplayMines(TRUE);
-		break;
-	case SKILLS_DISPLAY_NETWORK_B:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_B;
-		DisplayMines(TRUE);
-		break;
-	case SKILLS_DISPLAY_NETWORK_C:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_C;
-		DisplayMines(TRUE);
-		break;
-	case SKILLS_DISPLAY_NETWORK_D:
-		gubDrawMode = COVER_DRAW_OFF;
-		gubDrawModeMine = MINES_DRAW_NET_D;
-		DisplayMines(TRUE);
-		break;
-	case SKILLS_ACTION_COWER:
-		HandleTBStartCower();
-		break;
-	case SKILLS_ACTION_STOP_COWERING:
-		HandleTBStopCower();
-		break;
-	case SKILLS_ACTION_DRINK_CANTEEN:
-		HandleTacticalDrinkCanteen();
-		break;
-	case SKILLS_ACTION_CLIMB:
-		if (gusSelectedSoldier != NOBODY && MercPtrs[gusSelectedSoldier])
-		{
-			MercPtrs[gusSelectedSoldier]->SoldierGotoStationaryStance();
-			HandleTBClimb();
-			//guiPendingOverrideEvent = A_CHANGE_TO_MOVE;
-		}
-		break;
-	case SKILLS_ACTION_JUMP:
-		HandleTBJumpThroughWindow();
-		break;
-	case SKILLS_ACTION_BREAK_WINDOW:
-		HandleTBBreakWindow();
-		break;
-	case SKILLS_ACTION_DRAG:
-		HandleTBStartDrag();
-		break;
-	case SKILLS_ACTION_STOP_DRAGGING:
-		HandleTBStopDrag();
-		break;
-	case SKILLS_ACTION_DROP_BACKPACK:
-		HandleTBDropBackpack();		
-		break;
-	case SKILLS_ACTION_PICKUP_BACKPACK:
-		HandleTBPickupBackpack();
-		break;
-	case SKILLS_ACTION_CLEAN_GUN:
-		CleanWeapons(FALSE);
-		break;
-	case SKILLS_WEAPON_FIRE_MODE:
-		if (gusSelectedSoldier != NOBODY)
-		{
-			ChangeWeaponMode(MercPtrs[gusSelectedSoldier]);
-		}
-		break;
-	case SKILLS_WEAPON_SCOPE_MODE:
-		SetScopeMode(sTraitsMenuTargetGridNo);
-		break;
-	case SKILLS_WEAPON_RELOAD:
-		HandleTBReload();
-		break;
-	case SKILLS_WEAPON_UNJAM:
-		HandleTBUnjamGun();
-		break;
-	case SKILLS_WEAPON_TRANSFORM:
-		HandleTacticalTransformItem();
-		break;
-	case SKILLS_WEAPON_SWITCH_LASER:
-		HandleTacticalTransformLaser();
-		break;
-	case SKILLS_WEAPON_SWITCH_FLASHLIGHT:
-		HandleTacticalTransformFlashlight();
-		break;
-	case SKILLS_WEAPON_SWITCH_SCOPE:
-		HandleTacticalTransformScope();
-		break;
-	case SKILLS_WEAPON_SWITCH_STOCK:
-		HandleTacticalTransformStock();
-		break;
-	case SKILLS_SQUAD_TOGGLE_STEALTH:
-		HandleTBToggleStealthAll();
-		break;
-	case SKILLS_SQUAD_DROP_BACKPACKS:
-		HandleTBDropBackpacks(FALSE);
-		break;
-	case SKILLS_SQUAD_PICKUP_BACKPACKS:
-		HandleTBPickUpBackpacks(FALSE);
-		break;
-	case SKILLS_SECTOR_AUTO_BANDAGE:
-		BeginAutoBandage();
-		break;
-	case SKILLS_SECTOR_DROP_BACKPACKS:
-		HandleTBDropBackpacks(TRUE);
-		break;
-	case SKILLS_SECTOR_PICKUP_BACKPCAKS:
-		HandleTBPickUpBackpacks(TRUE);
-		break;
-	case SKILLS_SECTOR_RELOAD_ALL:
-		HandleTBReloadAll();
-		break;
-	case SKILLS_SECTOR_SWAP_GOGGLES:
-		HandleTBSwapGoggles();
-		break;
-	case SKILLS_SECTOR_REFILL_BAD_WATER:
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[BAD_WATER_REFILL]);
-		SectorFillCanteens(TRUE);
-		break;
-	case SKILLS_SECTOR_REFILL_WATER_DRUM:
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[WATER_DRUM_REFILL]);
-		SectorFillCanteensFromWaterDrum();
-		break;
-	case SKILLS_SECTOR_CLEAN_ALL_GUNS:
-		HandleCleanWeapons(TRUE);
-		break;
-	case SKILLS_SECTOR_MILITIA_DROP_GEAR:
-		TeamDropAll(MILITIA_TEAM);
-		break;
-	case SKILLS_SECTOR_MILITIA_TAKE_GEAR:
-		TeamRestock(MILITIA_TEAM);
-		break;
-	case SKILLS_INVENTORY_MOVE_ITEMS:
-		HandleTacticalMoveItems();
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, pImpButtonText[11]);
-		break;
-	case SKILLS_INVENTORY_SORT_ITEMS:
-		StackAndSort(TRUE);
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, pImpButtonText[11]);
-		break;
-	case SKILLS_INVENTORY_MERGE_ITEMS:
-		StackAndSort(FALSE);
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, pImpButtonText[11]);
-		break;
-	case SKILLS_INVENTORY_REMOVE_UNLOAD:
-		SeparateItems();
-		break;
-	case SKILLS_INVENTORY_ORGANIZE_ITEMS:
-		SeparateItems();
-		StackAndSort(TRUE);
-		break;
-	case SKILLS_INVENTORY_AMMO_BOXES:
-		HandleTacticalAmmoCrates(AMMO_BOX);
-		break;
-	case SKILLS_INVENTORY_AMMO_CRATES:
-		HandleTacticalAmmoCrates(AMMO_CRATE);
-		break;
-	default:
-		break;
-	}
-
-	return FALSE;
-}
-
-// is the AI allowed to use a skill? we have to check how much breath and life using this skill would cost, as otherwise the AI might commit suicide by casting
-BOOLEAN SOLDIERTYPE::IsAIAllowedtoUseSkill( INT8 iSkill )
-{
-	if ( CanUseSkill(iSkill, TRUE, NOWHERE, 0) )
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-static CHAR16 skilldescarray[500];
-
-// print a small description of the skill if we can use it, or its requirements if we cannot
-STR16	SOLDIERTYPE::PrintSkillDesc( INT8 iSkill )
-{		
-	if (CanUseSkill(iSkill, TRUE) || iSkill >= SKILLS_ACTION_FIRST)
-	{
-		return pTraitSkillsMenuDescStrings[iSkill];
-	}
-	else
-	{
-		CHAR16	atStr[200];
-		swprintf(skilldescarray, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_REQ]);
-
-		if ( iSkill >= SKILLS_RADIO_FIRST && iSkill <= SKILLS_RADIO_LAST )
-		{
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_X_AP], GetAPsToUseRadioSet(iSkill));
-			wcscat( skilldescarray, atStr );
-		}
-
-		switch (iSkill)
-		{
-			// radio operator
-		case SKILLS_RADIO_ARTILLERY:
-		case SKILLS_RADIO_JAM:
-		case SKILLS_RADIO_SCAN_FOR_JAM:
-		case SKILLS_RADIO_LISTEN:
-		case SKILLS_RADIO_CALLREINFORCEMENTS:
-		case SKILLS_RADIO_DEMANDSURRENDER:
-		case SKILLS_RADIO_TURNOFF:
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_X_TXT], gzMercSkillTextNew[RADIO_OPERATOR_NT]);
-			wcscat(skilldescarray, atStr);
-
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_X_TXT], New113Message[MSG113_WORKING_RADIO_SET]);
-			wcscat(skilldescarray, atStr);
-
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_DEAFENED]);
-			wcscat(skilldescarray, atStr);
-
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_WALKMAN]);
-			wcscat(skilldescarray, atStr);
-			break;
-
-		case SKILLS_SPOTTER:
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_X_AP], APBPConstants[AP_SPOTTER]);
-			wcscat(skilldescarray, atStr);
-
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_X_TXT], New113Message[MSG113_BINOCULAR]);
-			wcscat(skilldescarray, atStr);
-
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_X_TXT], New113Message[MSG113_PATIENCE]);
-			wcscat(skilldescarray, atStr);
-			break;
-
-		case SKILLS_FOCUS:
-
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_VISIBLE_SPOT]);
-			wcscat(skilldescarray, atStr);
-
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_AIMEDGUN]);
-			wcscat(skilldescarray, atStr);
-			break;
-
-		case SKILLS_DRAG:
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_PRONEPERSONORCORPSE]);
-			wcscat(skilldescarray, atStr);
-			break;
-
-		case SKILLS_DRIVER:
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_X_AP], APBPConstants[AP_RADIO]);
-			wcscat(skilldescarray, atStr);
-
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_VEHICLE]);
-			wcscat(skilldescarray, atStr);
-			break;
-
-		case SKILLS_OFFICER:
-			//swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_X_AP], APBPConstants[AP_RADIO]);
-			//wcscat(skilldescarray, atStr);
-
-			swprintf(atStr, pTraitSkillsDenialStrings[TEXT_SKILL_DENIAL_SQUADLEADER]);
-			wcscat(skilldescarray, atStr);
-
-			break;
-
-		default:
-			break;
-		}
-	}
-	
-	return skilldescarray;
-}
-
-BOOLEAN SOLDIERTYPE::CanUseRadio(BOOLEAN fCheckForAP)
-{
-	// new inventory system required, as the radio set has to be in a specific slot
-	if ( !UsingNewInventorySystem() )
-		return FALSE;
-
-	if (!gGameOptions.fNewTraitSystem)
-		return FALSE;
-
-	// only radio operators can use this equipment
-	if (!NUM_SKILL_TRAITS(this, RADIO_OPERATOR_NT))
-		return FALSE;
-
-	// sevenfm: cannot use radio when deafened or listening to music
-	if (this->bDeafenedCounter > 0 || HasWalkmanOn(this) && this->IsSoldierPC() || this->bBlindedCounter)
-		return FALSE;
-
-	// if we check whether we have enough AP, exit if we don't
-	if (fCheckForAP && !EnoughPoints(this, GetAPsToUseRadioSet(SKILLS_RADIO_TURNOFF), 0, FALSE))
-		return FALSE;
-
-	// only player mercs use new inventory system
-	if ( this->bTeam == OUR_TEAM )
-	{
-		OBJECTTYPE* pObj = &(inv[CPACKPOCKPOS]);
-
-		if ( pObj && HasItemFlag(pObj->usItem, RADIO_SET) )
-		{
-			//search power pack
-			attachmentList::iterator iterend = (*pObj)[0]->attachments.end();
-			for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != iterend; ++iter)
-			{
-				// do we have a power pack on our armor?
-				if ( iter->exists() && HasItemFlag(iter->usItem, POWER_PACK) )
-				{
-					// Hack (or clever use of unused memory, depending on your view):
-					// data.bTemperature has to exist on all items, as it is used on weapons and certain attachments (barrels)
-					// It isn't used on armor... that's why we can use it now. The idea is that the temperature of the power pack represents its available energy.
-					// The cooling down represents its energy depleting.
-					if ( (*iter)[0]->data.bTemperature > 0.0f )
-						return( TRUE );
-				}
-			}
-		}
-	}
-	else
-	{
-		INT8 invsize = (INT8)inv.size();									// remember inventorysize, so we don't call size() repeatedly
-		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)
-		{
-			if (inv[bLoop].exists() )
-			{
-				OBJECTTYPE* pObj = &(inv[bLoop]);
-
-				if ( pObj && HasItemFlag(pObj->usItem, RADIO_SET) )
-				{
-					//search power pack
-					attachmentList::iterator iterend = (*pObj)[0]->attachments.end();
-					for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != iterend; ++iter)
-					{
-						// do we have a power pack on our armor?
-						if ( iter->exists() && HasItemFlag(iter->usItem, POWER_PACK) )
-						{
-							// Hack (or clever use of unused memory, depending on your view):
-							// data.bTemperature has to exist on all items, as it is used on weapons and certain attachments (barrels)
-							// It isn't used on armor... that's why we can use it now. The idea is that the temperature of the power pack represents its available energy.
-							// The cooling down represents its energy depleting.
-							if ( (*iter)[0]->data.bTemperature > 0.0f )
-								return( TRUE );
-						}
-					}
-				}
-			}
-		}
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::UseRadio(INT8 bSkill)
-{
-	BOOLEAN success = FALSE;
-
-	// new inventory system required, as the radio set has to be in a specific slot
-	if ( UsingNewInventorySystem() )
-	{
-		// only player mercs use new inventory system
-		if ( this->bTeam == OUR_TEAM )
-		{
-			// check for fail depending on status of radio set
-			OBJECTTYPE* pObj = &(inv[CPACKPOCKPOS]);
-
-			if ( pObj && HasItemFlag(pObj->usItem, RADIO_SET) )
-			{
-				// status % chance of success
-				if ( Chance( (*pObj)[0]->data.objectStatus ) )
-					success = TRUE;
-			}
-		}
-		else
-		{
-			INT8 invsize = (INT8)inv.size();									// remember inventory size, so we don't call size() repeatedly
-			for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)
-			{
-				if (inv[bLoop].exists() )
-				{
-					OBJECTTYPE* pObj = &(inv[bLoop]);
-
-					if ( pObj && HasItemFlag(pObj->usItem, RADIO_SET) )
-					{
-						// status % chance of success
-						if ( Chance( (*pObj)[0]->data.objectStatus ) )
-							success = TRUE;
-
-						break;
-					}
-				}
-			}
-		}
-	}
-
-	// even if we fail, we still use up AP, use animation an use up batteries
-	DepleteActiveRadioSetEnergy(TRUE);
-
-	this->StartRadioAnimation();
-
-	DeductPoints(this, GetAPsToUseRadioSet(bSkill), APBPConstants[BP_RADIO], 0);
-
-	// we gain a bit of experience... - even more if we are the one who began the communication
-	StatChange( this, EXPERAMT, this->bInSector ? 8 : 4, TRUE );
-	StatChange( this, MECHANAMT,	1, TRUE );
-	
-	if ( !success )
-	{
-		RadioFail();
-		return FALSE;
-	}
-
-	return TRUE;
-}
-
-BOOLEAN SOLDIERTYPE::HasMortar(BOOLEAN fCheckAmmo)
-{
-	INT8 invsize = (INT8)inv.size();									// remember inventorysize, so we don't call size() repeatedly
-	for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)
-	{
-		if (inv[bLoop].exists() == true && 
-			Item[inv[bLoop].usItem].mortar &&
-			(!fCheckAmmo || EnoughAmmo(this, FALSE, bLoop) || FindLaunchable(this, bLoop) != NO_SLOT))
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::GetSlotOfSignalShellIfMortar(UINT8* pbLoop)
-{
-	UINT16 mortaritem = 0;
-
-	INT8 invsize = (INT8)inv.size();									// remember inventorysize, so we don't call size() repeatedly
-	for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)
-	{
-		if (inv[bLoop].exists() == true && Item[inv[bLoop].usItem].mortar )
-		{
-			mortaritem = inv[bLoop].usItem;
-			break;
-		}
-	}
-
-	if ( mortaritem )
-	{
-		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)
-		{
-			if (inv[bLoop].exists() == true )
-			{
-				if ( Item[inv[bLoop].usItem].usItemClass == IC_BOMB && HasItemFlag(inv[bLoop].usItem, SIGNAL_SHELL) && ValidLaunchable( inv[bLoop].usItem, mortaritem ) )
-				{
-					(*pbLoop) = bLoop;
-					return TRUE;
-				}
-
-				if ( Item[inv[bLoop].usItem].mortar )
-				{
-					OBJECTTYPE* pAttObj =  FindAttachmentByClass( &(inv[bLoop]), IC_BOMB );
-
-					if ( pAttObj )
-					{
-						if ( HasItemFlag(inv[bLoop].usItem, SIGNAL_SHELL) )
-						{
-							(*pbLoop) = bLoop;
-							return TRUE;
-						}
-					}
-				}
-			}
-		}
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::CanAnyArtilleryStrikeBeOrdered(UINT32* pSectorID)		// can any artillery strikes be ordered by this guy's team from the neighbouring sectors?
-{
-	if ( !gSkillTraitValues.fROAllowArtillery )
-		return FALSE;
-
-	if ( this->bSectorZ )
-		return FALSE;
-
-	// if we are AI-controlled, we have to wait for our timer to run out
-	if ( this->bTeam != gbPlayerNum && this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] )
-		return FALSE;
-
-	// check whether we can call artillery from the 4 adjacent sectors
-	for (UINT8 i = 0; i < 4; ++i)
-	{
-		INT16 loopX = this->sSectorX;
-		INT16 loopY = this->sSectorY;
-
-		if ( i == 0 )		++loopY;
-		else if ( i == 1 )	++loopX;
-		else if ( i == 2 )	--loopY;
-		else if ( i == 3 )	--loopX;
-
-		if ( loopX < 1 || loopX >= MAP_WORLD_X - 1 || loopY < 1 || loopY >= MAP_WORLD_Y - 1 )
-			continue;
-		
-		// as the player team can order artillery from the militia, we have to check that too.
-		if ( IsValidArtilleryOrderSector( loopX, loopY, this->bSectorZ, this->bTeam ) || (this->bTeam == gbPlayerNum && IsValidArtilleryOrderSector( loopX, loopY, this->bSectorZ, MILITIA_TEAM )) )
-		{
-			*pSectorID = (UINT32)SECTOR( loopX, loopY );
-			return TRUE;
-		}
-	}
-
-	return FALSE;
-}
-
-UINT16 GetArtilleryAmmoExplosiveType( UINT8 ubAmmoIndex )
-{
-	switch ( ubAmmoIndex )
-	{
-	case ARTILLERY_AMMO_SMOKE:		return EXPLOSV_SMOKE;
-	case ARTILLERY_AMMO_TEARGAS:	return EXPLOSV_TEARGAS;
-	case ARTILLERY_AMMO_MUSTARDGAS:	return EXPLOSV_MUSTGAS;
-	case ARTILLERY_AMMO_NAPALM:		return EXPLOSV_BURNABLEGAS;
-	case ARTILLERY_AMMO_HE:
-	default:						return EXPLOSV_NORMAL;
-	}
-}
-
-UINT32 GetArtilleryAmmoCost( UINT8 ubAmmoIndex )
-{
-	if ( ubAmmoIndex >= ARTILLERY_AMMO_MAX )
-		return 0;
-
-	// base cost scaled linearly by player progress: at 100% progress it is changed by sVOArtilleryAmmoCostProgress percent
-	INT64 llPercent = 100 + (INT64)gSkillTraitValues.sVOArtilleryAmmoCostProgress[ubAmmoIndex] * HighestPlayerProgressPercentage() / 100;
-	if ( llPercent < 0 )
-		llPercent = 0;
-
-	return (UINT32)( (INT64)gSkillTraitValues.usVOArtilleryAmmoCost[ubAmmoIndex] * llPercent / 100 );
-}
-
-BOOLEAN IsArtilleryAmmoAllowed( UINT8 ubAmmoIndex )
-{
-	if ( ubAmmoIndex >= ARTILLERY_AMMO_MAX )
-		return FALSE;
-
-	if ( !gSkillTraitValues.fVOArtilleryAmmoAllowed[ubAmmoIndex] )
-		return FALSE;
-
-	if ( HighestPlayerProgressPercentage() < gSkillTraitValues.ubVOArtilleryAmmoMinProgress[ubAmmoIndex] )
-		return FALSE;
-
-	// a shell of this type must exist. HE falls back to the hardcoded mortar shell
-	UINT16 usItem = GetMortarShellOfType( GetArtilleryAmmoExplosiveType( ubAmmoIndex ) );
-	if ( usItem == 0 && ubAmmoIndex == ARTILLERY_AMMO_HE )
-		usItem = MORTAR_SHELL;
-
-	return usItem != 0 && ItemIsMortarShell( usItem );
-}
-
-BOOLEAN SOLDIERTYPE::OrderArtilleryStrike( UINT32 usSectorNr, INT32 sTargetGridNo, UINT8 bTeam, INT8 bAmmoIndex )
-{
-	if ( !CanUseSkill(SKILLS_RADIO_ARTILLERY, TRUE) )
-	{
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_CANNOT_USE_SKILL ] );
-		return FALSE;
-	}
-
-	// militia strike with a chosen shell type: check config, progress and funds before anything is used up
-	UINT32 uiArtilleryCost = 0;
-	if ( bTeam == MILITIA_TEAM && bAmmoIndex >= 0 )
-	{
-		if ( bAmmoIndex >= ARTILLERY_AMMO_MAX || !IsArtilleryAmmoAllowed( (UINT8)bAmmoIndex ) )
-		{
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ARTILLERY_AMMO_UNAVAILABLE ] );
-			return FALSE;
-		}
-
-		uiArtilleryCost = GetArtilleryAmmoCost( (UINT8)bAmmoIndex );
-		if ( uiArtilleryCost > 0 && LaptopSaveInfo.iCurrentBalance < (INT32)uiArtilleryCost )
-		{
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ARTILLERY_NOT_ENOUGH_MONEY ] );
-			return FALSE;
-		}
-	}
-
-	// check whether radio frequencies are jammed. Not possible to do this in CanUseSkill(), as CanUseRadio() only checks if we theoretically
-	if ( SectorJammed() )
-	{
-		// only display message and play sound on our team - no need to signify to player that AI is trying to call in artillery
-		if ( bTeam == OUR_TEAM ||  bTeam == MILITIA_TEAM )
-		{
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_RADIO_JAMMED_NO_COMMUNICATION ] );		
-			PlayJA2SampleFromFile( "Sounds\\radioerror.wav", RATE_11025, SoundVolume( MIDVOLUME, this->sGridNo ), 1, SoundDir( this->sGridNo ) );
-		}
-		
-		return FALSE;
-	}
-
-	// sector number is in UINT32, even though INT16 would be normal
-	INT16 sSectorX = SECTORX( (UINT8)usSectorNr );
-	INT16 sSectorY = SECTORY( (UINT8)usSectorNr );
-
-	// just to make sure...
-	if ( !IsValidArtilleryOrderSector( sSectorX, sSectorY, this->bSectorZ, bTeam ) )
-		return FALSE;
-
-	// use the radio, this handles animation, batteries etc.
-	if (!UseRadio(SKILLS_RADIO_ARTILLERY))
-		return FALSE;
-
-	// stop other radio activities
-	SwitchOffRadio();
-
-	// determine from where the shells will come
-	INT32 sStartingGridNo = gMapInformation.sNorthGridNo;
-	if ( sSectorX < this->sSectorX )
-		sStartingGridNo = gMapInformation.sWestGridNo;
-	else if ( sSectorX > this->sSectorX )
-		sStartingGridNo = gMapInformation.sEastGridNo;
-	else if ( sSectorY > this->sSectorY )
-		sStartingGridNo = gMapInformation.sSouthGridNo;
-
-	if (sStartingGridNo == -1)
-		sStartingGridNo = gMapInformation.sCenterGridNo;
-	
-	if ( TileIsOutOfBounds(sStartingGridNo) )
-	{
-		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[ MSG113_INCORRECT_GRIDNO_ARTILLERY ]);
-		return FALSE;
-	}
-
-	static UINT16 usSignalShellIndex = 1700;
-	if (!HasItemFlag(usSignalShellIndex, SIGNAL_SHELL) && !GetFirstItemWithFlag(&usSignalShellIndex, SIGNAL_SHELL))
-	{
-		ScreenMsg(FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_NO_SIGNAL_SHELL]);
-		return FALSE;
-	}
-
-	// if a strike is ordered from the ENEMY_TEAM or MILITIA_TEAM, the number of mortars depends on the number of enemies/militia in that sector
-	// number of waves depends on the number and quality of enemies/soldiers
-	// only HE shells will be fired this way
-	if ( bTeam == ENEMY_TEAM || bTeam == MILITIA_TEAM )
-	{
-		INT16 nummortars = 0;	// number of mortars determines size of wave (1 - 4)
-		INT16 numwaves	 = 0;	// number of waves
-		INT16 numshells  = 0;	// number of shells
-		INT16 numwavesMax = (INT16)Explosive[Item[usSignalShellIndex].ubClassIndex].ubDuration;
-			
-		SECTORINFO *pSector = &SectorInfo[ SECTOR( sSectorX, sSectorY ) ];
-
-		if ( bTeam == ENEMY_TEAM )
-		{
-			// we also have to account for mobile groups
-			GROUP *pGroup = gpGroupList;
-			while( pGroup )
-			{
-				if( !pGroup->fPlayer && !pGroup->fVehicle && pGroup->ubSectorX == sSectorX && pGroup->ubSectorY == sSectorY )
-				{
-					nummortars += pGroup->ubGroupSize;
-					numshells  += gSkillTraitValues.usVOMortarPointsTroop * pGroup->ubGroupSize;
-				}
-				pGroup = pGroup->next;
-			}
-
-			nummortars	+= pSector->ubNumAdmins + pSector->ubNumTroops + pSector->ubNumElites;
-			nummortars  /= gSkillTraitValues.usVOMortarCountDivisor;
-			numshells   +=  gSkillTraitValues.usVOMortarPointsAdmin * pSector->ubNumAdmins + gSkillTraitValues.usVOMortarPointsTroop * pSector->ubNumTroops + gSkillTraitValues.usVOMortarPointsElite * pSector->ubNumElites;
-		}
-		else if ( bTeam == MILITIA_TEAM )
-		{
-			nummortars	= (SectorInfo[usSectorNr].ubNumberOfCivsAtLevel[ GREEN_MILITIA ] + SectorInfo[usSectorNr].ubNumberOfCivsAtLevel[ REGULAR_MILITIA ] + SectorInfo[usSectorNr].ubNumberOfCivsAtLevel[ ELITE_MILITIA ]) / gSkillTraitValues.usVOMortarCountDivisor;
-			numshells   = gSkillTraitValues.usVOMortarPointsAdmin * SectorInfo[usSectorNr].ubNumberOfCivsAtLevel[ GREEN_MILITIA ] + gSkillTraitValues.usVOMortarPointsTroop * SectorInfo[usSectorNr].ubNumberOfCivsAtLevel[ REGULAR_MILITIA ] + gSkillTraitValues.usVOMortarPointsElite * SectorInfo[usSectorNr].ubNumberOfCivsAtLevel[ ELITE_MILITIA ];
-		}
-
-		if ( gSkillTraitValues.usVOMortarShellDivisor * nummortars < 1 )
-		{
-			if (bTeam == MILITIA_TEAM)  // player does not care if enemy team has not enough men to strike
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_NOT_ENOUGH_MORTAR_SHELLS ]);
-			return FALSE;
-		}
-
-		numwaves = numshells / (gSkillTraitValues.usVOMortarShellDivisor * nummortars);
-
-		// if delay between waves is enabled, we shouldn't overextend, so trim to signal duration; it doesn't matter if delay is disabled.
-		if (gSkillTraitValues.fROArtilleryDistributedOverTurns)
-			numwaves = min(numwaves, numwavesMax);
-
-		if ( !numwaves )
-		{
-			if (bTeam == MILITIA_TEAM)  // player does not care if enemy team has not enough men to strike
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_NOT_ENOUGH_MORTAR_SHELLS ]);
-			return FALSE;
-		}
-
-		// send a signal shell at first. This marks the area that the shells will come in
-		ArtilleryStrike( usSignalShellIndex, this->ubID + 2, sStartingGridNo, sTargetGridNo );
-
-		// we just 'plant' the mortar shells as bombs. We time them so that they will be fired at the beginning of the next turn
-		// for every 'wave' of shells, we just plant one and then clone them when firing
-		// create mortar shell item
-		OBJECTTYPE shellobj;
-		// sevenfm: find first mortar shell item instead of using hardcoded item
-		UINT16 usMortarItem = 0;
-		UINT8 ubProgress = HighestPlayerProgressPercentage();
-
-		if (bTeam == MILITIA_TEAM && bAmmoIndex >= 0)
-		{
-			// shell type chosen by the player
-			usMortarItem = GetMortarShellOfType( GetArtilleryAmmoExplosiveType( (UINT8)bAmmoIndex ) );
-		}
-		else
-		{
-			if (ubProgress < 25 && Chance(25))
-				usMortarItem = GetMortarShellOfType(EXPLOSV_SMOKE);
-
-			if (usMortarItem == 0 && ubProgress < 50 && Chance(50))
-				usMortarItem = GetMortarShellOfType(EXPLOSV_TEARGAS);
-
-			if (usMortarItem == 0 && ubProgress > 50 && Chance(25))
-				usMortarItem = GetMortarShellOfType(EXPLOSV_MUSTGAS);
-
-			if (usMortarItem == 0)
-				usMortarItem = GetMortarShellOfType(EXPLOSV_NORMAL);
-		}
-
-		// if all fails, use default hardcoded item (only for HE or random choice)
-		if (usMortarItem == 0 && (bTeam != MILITIA_TEAM || bAmmoIndex < 0 || bAmmoIndex == ARTILLERY_AMMO_HE))
-			usMortarItem = MORTAR_SHELL;
-
-		if (usMortarItem == 0 || !ItemIsMortarShell(usMortarItem))
-		{
-			ScreenMsg(FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_NO_MORTAR_SHELL]);
-			return FALSE;
-		}
-
-		// the militia strike costs money
-		if ( uiArtilleryCost > 0 )
-		{
-			AddTransactionToPlayersBook( FACILITY_OPERATIONS, 0, GetWorldTotalMin(), -(INT32)uiArtilleryCost );
-		}
-
-		CreateItem(usMortarItem, 100, &shellobj);	// 140 is mortar HE shell
-
-		shellobj.fFlags |= OBJECT_ARMED_BOMB;
-		shellobj[0]->data.misc.bDetonatorType = BOMB_TIMED;
-		shellobj[0]->data.misc.usBombItem = shellobj.usItem;
-		shellobj[0]->data.misc.ubBombOwner = this->ubID + 2;
-		
-		// delay in RT is one turn. In TB we have to make that 2 turns, as otherwise the attack can happen instantly.
-		// Also use 2 if we are AI, otherwise the shells will fly immediately at the player's turn, giving him no chance to react (blame the way turns are handled)
-		// sevenfm: also add turn if we are ordering strike during interrupt
-		shellobj[0]->data.misc.bDelay = 1;
-		if (bTeam == ENEMY_TEAM ||
-			!(gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT) ||
-			(gTacticalStatus.ubTopMessageType == COMPUTER_INTERRUPT_MESSAGE || gTacticalStatus.ubTopMessageType == PLAYER_INTERRUPT_MESSAGE || gTacticalStatus.ubTopMessageType == MILITIA_INTERRUPT_MESSAGE))
-		{
-			shellobj[0]->data.misc.bDelay += 1;
-		}
-
-		// now set special flags - we simply abuse the ubWireNetworkFlag
-		switch ( nummortars )
-		{
-		case 1: 
-			shellobj[0]->data.ubWireNetworkFlag = ARTILLERY_STRIKE_COUNT_1;
-			break;
-
-		case 2: 
-			shellobj[0]->data.ubWireNetworkFlag = ARTILLERY_STRIKE_COUNT_2;
-			break;
-
-		case 3: 
-			shellobj[0]->data.ubWireNetworkFlag = (ARTILLERY_STRIKE_COUNT_1|ARTILLERY_STRIKE_COUNT_2);
-			break;
-
-		case 4: 
-		default:
-			shellobj[0]->data.ubWireNetworkFlag = ARTILLERY_STRIKE_COUNT_4;
-			break;
-		}
-				
-		for (INT16 i = 0; i < numwaves; ++i)
-		{
-			AddItemToPool( sStartingGridNo, &shellobj, HIDDEN_ITEM, 1, WORLD_ITEM_ARMED_BOMB, 0 );
-
-			// if option is set, delay each wave by one turn
-			if ( gSkillTraitValues.fROArtilleryDistributedOverTurns )
-				shellobj[0]->data.misc.bDelay += 1;
-		}
-
-		// update the sector Artillery time
-		pSector->uiTimeAIArtillerywasOrdered = GetWorldTotalMin();
-
-		// extra xp for successfully ordering an artillery strike
-		StatChange( this, EXPERAMT, 10, TRUE );
-		
-		// we add a bit to the counter, thus the AI has to wait a bit between ordering strikes (otherwise they'll instantly order all available strikes)
-		this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] = 2;
-	}
-	else if ( bTeam == OUR_TEAM )
-	{
-		// if we call a strike from our mercs, everything gets more complicated. We don't calculate the number of mortars or shells as an estimate, we have to search the inventory 
-		// of every merc fit for shelling in that sector for mortars and shells. But thanks to this, we can also other shell-types, like mustard or phosphor
-		// we already know from IsValidArtilleryOrderSector(..) that someone in there must have a radio set and a mortar, no need to check that again
-		// sadly, we have to run over this 2 times. On the first run, we have to search for all mortar items and remember them (there can be different mortar systems, can't fire a 40mm shell with a 60mm mortar)
-
-		// as of 2013-09-25, I say it is no longer necessary to fire a signal shell first. The player can fire a signal shell (by mortar or hand) manually to mark one or more targets if he wants
-		// if he does not do so, active vox operators will be targetted. Who knows, the vox operator might be doing a heroic last stand for all we know...
-		const UINT8 maxFiringMortarsAmount = 5;
-		UINT8	radiooperatorID = 0;
-		UINT8 mortaritemcnt = 0;
-		UINT16 mortararray[maxFiringMortarsAmount] = { 0 };
-				
-		SOLDIERTYPE* pSoldier = NULL;
-		INT32 cnt = gTacticalStatus.Team[ bTeam ].bFirstID;
-		INT32 lastid = gTacticalStatus.Team[ bTeam ].bLastID;
-		for (pSoldier = MercPtrs[cnt]; (cnt < lastid) && (mortaritemcnt < maxFiringMortarsAmount); ++cnt, ++pSoldier)
-		{
-			// check if soldier exists in this sector
-			if ( !pSoldier || !pSoldier->bActive || pSoldier->sSectorX != sSectorX || pSoldier->sSectorY != sSectorY || pSoldier->bSectorZ != bSectorZ|| pSoldier->bAssignment > ON_DUTY )
-				continue;
-
-			if ( pSoldier->CanUseRadio() )
-				radiooperatorID = cnt;
-
-			INT8 invsize = (INT8)pSoldier->inv.size();									// remember inventory size, so we don't call size() repeatedly
-
-			for (INT8 bLoop = 0; (bLoop < invsize) && (mortaritemcnt < maxFiringMortarsAmount); ++bLoop)
-			{
-				if (pSoldier->inv[bLoop].exists() == true && Item[pSoldier->inv[bLoop].usItem].mortar)
-				{
-					// if not already in list, remember this mortar
-					bool alreadyInList = false;
-					for (INT8 i = 0; i < mortaritemcnt; i++)
-					if (mortararray[i] == pSoldier->inv[bLoop].usItem)
-					{
-						alreadyInList = true;
-						break;
-					}
-
-					if (alreadyInList == false)
-						mortararray[mortaritemcnt++] = pSoldier->inv[bLoop].usItem;
-				}
-			}
-		}
-
-		// safety check, this shouldn't be happening
-		if ( !mortaritemcnt )
-		{
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_NO_MORTARS ]);
-			return FALSE;
-		}
-
-		// depending on whether the mortars have ammunition, a radio operator will give a different dialogue
-		BOOLEAN shellsfired = FALSE;
-		
-		// second loop: check for all mortar shells and 'fire' them		
-		cnt = gTacticalStatus.Team[ bTeam ].bFirstID;
-		for ( pSoldier = MercPtrs[ cnt ]; cnt <= lastid; ++cnt, ++pSoldier)
-		{
-			// check if soldier exists in this sector
-			if ( !pSoldier || !pSoldier->bActive || pSoldier->sSectorX != sSectorX || pSoldier->sSectorY != sSectorY || pSoldier->bSectorZ != bSectorZ|| pSoldier->bAssignment > ON_DUTY )
-				continue;
-
-			INT8 shelldelay = 1;
-			// In realtime the player could choose to put down a bomb right before a turn expires, so add 1 to the setting in RT
-			if ( !(gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT) )
-				++shelldelay;
-									
-			INT8 invsize = (INT8)pSoldier->inv.size();									// remember inventorysize, so we don't call size() repeatedly
-			for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop)
-			{
-				if (pSoldier->inv[bLoop].exists() == true )
-				{
-					if ( Item[pSoldier->inv[bLoop].usItem].mortar )
-					{
-						OBJECTTYPE* pAttObj =  FindAttachmentByClass( &(pSoldier->inv[bLoop]), IC_BOMB );
-
-						// as of 2013-09-25, also fire these, as they are no longer necessary for a barrage
-						// only fire if not signal shell, we already fired one, no need to do so again
-						if (pAttObj && HasItemFlag(pAttObj->usItem, SIGNAL_SHELL) == FALSE)
-						{
-							// if option is set, delay each wave by one turn
-							if ( gSkillTraitValues.fROArtilleryDistributedOverTurns )
-								++shelldelay;
-
-							// create mortar shell item
-							OBJECTTYPE shellobj;
-							CreateItem( pAttObj->usItem, 100, &shellobj );
-
-							// plant bomb data
-							shellobj.fFlags |= OBJECT_ARMED_BOMB;
-							shellobj[0]->data.misc.bDetonatorType = BOMB_TIMED;								
-							shellobj[0]->data.misc.usBombItem = shellobj.usItem;
-							shellobj[0]->data.misc.ubBombOwner = this->ubID + 2;
-
-							shellobj[0]->data.misc.bDelay = shelldelay;
-
-							shellobj[0]->data.ubWireNetworkFlag = ARTILLERY_STRIKE_COUNT_1;
-
-							AddItemToPool( sStartingGridNo, &shellobj, HIDDEN_ITEM, 1, WORLD_ITEM_ARMED_BOMB, 0 );
-
-							shellsfired = TRUE;
-
-							DeductAmmo( pSoldier, bLoop );
-						}
-					}
-
-					if ( Item[pSoldier->inv[bLoop].usItem].usItemClass == IC_BOMB )
-					{					
-						// found a bomb - if this fits any found mortar, fire it
-						for ( UINT8 i = 0; i < mortaritemcnt; ++i)
-						{
-							if ( ValidLaunchable( pSoldier->inv[bLoop].usItem, mortararray[i] ) )
-							{
-								OBJECTTYPE* pShellObj = &(pSoldier->inv[bLoop]);							// ... get pointer for this item ...
-
-								// only fire if not signal shell, we already fired one, no need to do so again
-								if ( pShellObj && !HasItemFlag(pShellObj->usItem, SIGNAL_SHELL) )
-								{
-									// if option is set, delay each wave by one turn
-									if ( gSkillTraitValues.fROArtilleryDistributedOverTurns )
-										++shelldelay;
-
-									// create mortar shell item
-									OBJECTTYPE shellobj;
-									CreateItem( pShellObj->usItem, 100, &shellobj );
-
-									// plant bomb data
-									shellobj.fFlags |= OBJECT_ARMED_BOMB;
-									shellobj[0]->data.misc.bDetonatorType = BOMB_TIMED;								
-									shellobj[0]->data.misc.usBombItem = shellobj.usItem;
-									shellobj[0]->data.misc.ubBombOwner = this->ubID + 2;
-
-									shellobj[0]->data.misc.bDelay = shelldelay;
-
-									shellobj[0]->data.ubWireNetworkFlag = ARTILLERY_STRIKE_COUNT_1;
-
-									for(INT16 j = 0; j < pShellObj->ubNumberOfObjects; ++j)	
-									{
-										AddItemToPool( sStartingGridNo, &shellobj, HIDDEN_ITEM, 1, WORLD_ITEM_ARMED_BOMB, 0 );
-
-										shellsfired = TRUE;
-									}
-
-									// remove the shells: Delete object
-									DeleteObj( pShellObj );
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-
-		if ( radiooperatorID )
-		{
-			pSoldier = MercPtrs[ radiooperatorID ];
-
-			// also drain the other guy's radio batteries
-			pSoldier->UseRadio(SKILLS_RADIO_ARTILLERY);
-
-			if ( shellsfired )
-				TacticalCharacterDialogueWithSpecialEvent( pSoldier, 0, DIALOGUE_SPECIAL_EVENT_DO_BATTLE_SND, BATTLE_SOUND_OK1 , 500 );
-			else
-				DelayedTacticalCharacterDialogue( pSoldier, QUOTE_OUT_OF_AMMO );
-		}
-
-		if ( shellsfired )
-		{
-			// extra xp for successfully ordering an artillery strike
-			StatChange( this, EXPERAMT, 10, TRUE );
-
-			// we add a bit to the counter, thus the AI has to wait a bit between ordering strikes (otherwise they'll instantly order all available strikes)
-			this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] = 2;
-		}
-	}
-	else
-		// how did this even happen?
-		return FALSE;
-
-	if ( bTeam == ENEMY_TEAM )
-		gCurrentIncident.usIncidentFlags |= INCIDENT_ARTILLERY_ENEMY;
-	else
-		gCurrentIncident.usIncidentFlags |= INCIDENT_ARTILLERY_PLAYERSIDE;
-	
-	return TRUE;
-}
-
-// travnik: artillery strike guided by a captured SAM site - see ArtillerySAM.h for the rules
-BOOLEAN SOLDIERTYPE::OrderSAMArtilleryStrike( INT32 sTargetGridNo, INT8 ubSamId )
-{
-	// travnik: механика должна быть включена настройкой
-	if ( !SAMArtillery::IsEnabled() )
-		return FALSE;
-
-	// travnik: налёты возможны только на поверхности
-	if ( this->bSectorZ > 0 )
-		return FALSE;
-
-	// travnik: ополчение не заказывает налёты ПВО - защита от прямого вызова
-	// в обход CanTeamOrderSAMArtilleryStrike
-	if ( this->bTeam == MILITIA_TEAM )
-		return FALSE;
-
-	// travnik: ИИ не должен повторно вызывать налёт, пока не истёк индивидуальный кулдаун радиста
-	// (для игрока ограничением служит таймер перезарядки артиллерии сектора ниже)
-	if ( this->bTeam != gbPlayerNum && this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] )
-		return FALSE;
-
-	if ( ubSamId > 0 )
-	{
-		// travnik: игрок выбрал конкретную базу ПВО в меню - используем именно её, а не первую подходящую
-		if ( !SAMArtillery::IsSAMSiteOperationalForTeam( ubSamId, this->bTeam ) ||
-			!SAMArtillery::IsSectorInSAMRange( ubSamId, this->sSectorX, this->sSectorY ) )
-		{
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_SAM_ARTILLERY_UNAVAILABLE ] );
-			return FALSE;
-		}
-	}
-	else
-	{
-		// travnik: заказ без указания базы (AI/fallback) - берём первую работающую ПВО, накрывающую сектор радиста
-		ubSamId = SAMArtillery::FindOperationalSAMIdForTeamAtSector( this->bTeam, this->sSectorX, this->sSectorY );
-		if ( ubSamId <= 0 )
-		{
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_SAM_ARTILLERY_UNAVAILABLE ] );
-			return FALSE;
-		}
-	}
-
-	// travnik: цель должна быть задана
-	if ( TileIsOutOfBounds(sTargetGridNo) )
-		return FALSE;
-
-	// travnik: частота налётов ограничена настройкой (единый таймер артиллерии сектора)
-	SECTORINFO *pSector = &SectorInfo[ SECTOR( this->sSectorX, this->sSectorY ) ];
-	if ( GetWorldTotalMin() < pSector->uiTimeAIArtillerywasOrdered + gSkillTraitValues.bVOArtillerySectorFrequency )
-	{
-		// travnik: игроку сообщаем о неготовности, AI просто не может вызвать налёт
-		if ( this->bTeam == gbPlayerNum )
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ARTILLERY_NOT_READY_YET ] );
-
-		return FALSE;
-	}
-
-	// travnik: проверить, что боеприпас доступен и денег хватает (без списания)
-	if ( !SAMArtillery::VerifyCost( this->bTeam ) )
-		return FALSE;
-
-	// travnik: использовать радио (анимация, батареи)
-	if ( !UseRadio(SKILLS_RADIO_ARTILLERY) )
-		return FALSE;
-
-	// travnik: остановить прочую радиоактивность
-	SwitchOffRadio();
-
-	// travnik: предмет снаряда из настроек
-	UINT16 usMortarItem = SAMArtillery::GetShellItem();
-	if ( usMortarItem == 0 || !ItemIsMortarShell(usMortarItem) )
-	{
-		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[ MSG113_NO_MORTAR_SHELL ] );
-		return FALSE;
-	}
-
-	// travnik: нужен сигнальный снаряд - он первым прилетает в зону вызова и обозначает цель
-	static UINT16 usSignalShellIndex = 1700;
-	if ( !HasItemFlag(usSignalShellIndex, SIGNAL_SHELL) && !GetFirstItemWithFlag(&usSignalShellIndex, SIGNAL_SHELL) )
-	{
-		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[ MSG113_NO_SIGNAL_SHELL ] );
-		return FALSE;
-	}
-
-	// travnik: снаряды прилетают от края карты со стороны базы ПВО
-	INT32 sStartingGridNo = SAMArtillery::GetLaunchGridNoTowardsSAM( this, ubSamId );
-	if ( TileIsOutOfBounds(sStartingGridNo) )
-	{
-		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[ MSG113_INCORRECT_GRIDNO_ARTILLERY ] );
-		return FALSE;
-	}
-
-	// travnik: параметры залпа
-	INT16 sNumMortars = 0;
-	INT16 sNumWaves = 0;
-	SAMArtillery::GetStrikeParams( &sNumMortars, &sNumWaves );
-
-	// travnik: при распределении по ходам не выходить за длительность дымовой завесы сигнального снаряда
-	if ( gSkillTraitValues.fROArtilleryDistributedOverTurns )
-	{
-		INT16 numwavesMax = (INT16)Explosive[Item[usSignalShellIndex].ubClassIndex].ubDuration;
-		sNumWaves = min( sNumWaves, numwavesMax );
-	}
-
-	// travnik: все проверки пройдены, налёт точно состоится - списываем деньги
-	SAMArtillery::ChargeCost( this->bTeam );
-
-	// travnik: сначала пускаем сигнальный снаряд, как при налёте ополчения.
-	// Он прилетает в точку вызова и помечает зону, по которой затем бьёт артиллерия.
-	ArtilleryStrike( usSignalShellIndex, this->ubID + 2, sStartingGridNo, sTargetGridNo );
-
-	// travnik: создать боеприпас
-	OBJECTTYPE shellobj;
-	CreateItem( usMortarItem, 100, &shellobj );
-
-	shellobj.fFlags |= OBJECT_ARMED_BOMB;
-	shellobj[0]->data.misc.bDetonatorType = BOMB_TIMED;
-	shellobj[0]->data.misc.usBombItem = shellobj.usItem;
-	shellobj[0]->data.misc.ubBombOwner = this->ubID + 2;
-
-	// travnik: задержка как у обычного артналёта
-	shellobj[0]->data.misc.bDelay = 1;
-	if ( this->bTeam == ENEMY_TEAM ||
-		!(gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT) ||
-		(gTacticalStatus.ubTopMessageType == COMPUTER_INTERRUPT_MESSAGE || gTacticalStatus.ubTopMessageType == PLAYER_INTERRUPT_MESSAGE || gTacticalStatus.ubTopMessageType == MILITIA_INTERRUPT_MESSAGE) )
-	{
-		shellobj[0]->data.misc.bDelay += 1;
-	}
-
-	// travnik: число миномётов определяет размер волны
-	SAMArtillery::SetShellCountFlags( &shellobj, sNumMortars );
-
-	// travnik: выложить волны
-	for ( INT16 i = 0; i < sNumWaves; ++i )
-	{
-		AddItemToPool( sStartingGridNo, &shellobj, HIDDEN_ITEM, 1, WORLD_ITEM_ARMED_BOMB, 0 );
-
-		// travnik: если включено распределение по ходам, каждая следующая волна задерживается на ход
-		if ( gSkillTraitValues.fROArtilleryDistributedOverTurns )
-			shellobj[0]->data.misc.bDelay += 1;
-	}
-
-	// travnik: обновить таймер артиллерии в секторе
-	pSector->uiTimeAIArtillerywasOrdered = GetWorldTotalMin();
-
-	// travnik: пометить инцидент как артналёт
-	if ( this->bTeam == ENEMY_TEAM )
-		gCurrentIncident.usIncidentFlags |= INCIDENT_ARTILLERY_ENEMY;
-	else
-		gCurrentIncident.usIncidentFlags |= INCIDENT_ARTILLERY_PLAYERSIDE;
-
-	// travnik: дополнительный опыт за вызов налёта
-	StatChange( this, EXPERAMT, 10, TRUE );
-
-	// travnik: задержка между налётами этого радиста (как у AI)
-	this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] = 2;
-
-	return TRUE;
-}
-
-BOOLEAN SOLDIERTYPE::IsJamming()
-{
-	if (usSoldierFlagMask & SOLDIER_RADIO_JAMMING)
-	{
-		if (CanUseRadio(FALSE))
-			return TRUE;
-		// if we cannot use the radio, remove that flag while we're at it
-		//else
-			//usSoldierFlagMask &= ~SOLDIER_RADIO_OPERATOR_JAMMING;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::JamCommunications()
-{
-	// not possible if already jamming
-	if ( usSoldierFlagMask & SOLDIER_RADIO_JAMMING )
-	{
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ALREADY_JAMMING ]);
-		return FALSE;
-	}
-	
-	// use the radio, this handles animation, batteries etc.
-	if (!UseRadio(SKILLS_RADIO_JAM))
-		return FALSE;
-
-	// stop other radio activities
-	SwitchOffRadio();
-
-	// add flag
-	usSoldierFlagMask |= SOLDIER_RADIO_JAMMING;
-
-	// play sound
-	PlayJA2SampleFromFile( "Sounds\\radioerror2.wav", RATE_11025, SoundVolume( MIDVOLUME, this->sGridNo ), 1, SoundDir( this->sGridNo ) );
-
-	return TRUE;
-}
-
-BOOLEAN SOLDIERTYPE::IsScanning()
-{
-	if (usSoldierFlagMask & SOLDIER_RADIO_SCANNING)
-	{
-		if (CanUseRadio(FALSE))
-			return TRUE;
-		// if we cannot use the radio, remove that flag while we're at it
-		//else
-			//usSoldierFlagMask &= ~SOLDIER_RADIO_OPERATOR_SCANNING;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::ScanForJam()
-{
-	// not possible if already scanning
-	if ( usSoldierFlagMask & SOLDIER_RADIO_SCANNING )
-	{
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ALREADY_SCANNING ]);
-		return FALSE;
-	}
-	
-	// use the radio, this handles animation, batteries etc.
-	if (!UseRadio(SKILLS_RADIO_SCAN_FOR_JAM))
-		return FALSE;
-
-	// stop other radio activities
-	SwitchOffRadio();
-
-	// add flag
-	usSoldierFlagMask |= SOLDIER_RADIO_SCANNING;
-
-	// play sound
-	PlayJA2SampleFromFile( "Sounds\\scan1.wav", RATE_11025, SoundVolume( MIDVOLUME, this->sGridNo ), 1, SoundDir( this->sGridNo ) );
-
-	return TRUE;
-}
-
-BOOLEAN SOLDIERTYPE::RadioListen()
-{
-	// not possible if already listening
-	if ( usSoldierFlagMask & SOLDIER_RADIO_LISTENING )
-	{
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ALREADY_LISTENING ]);
-		return FALSE;
-	}
-	
-	// use the radio, this handles animation, batteries etc.
-	if (!UseRadio(SKILLS_RADIO_LISTEN))
-		return FALSE;
-
-	// stop other radio activities
-	SwitchOffRadio();
-
-	// add flag
-	usSoldierFlagMask |= SOLDIER_RADIO_LISTENING;
-
-	// sevenfm: clear AP and turn counter
-	this->usSkillCounter[SOLDIER_COUNTER_LISTEN_TURNS] = 0;
-	this->usSkillCounter[SOLDIER_COUNTER_LISTEN_AP] = 0;
-
-	// play sound
-	PlayJA2SampleFromFile( "Sounds\\scan1.wav", RATE_11025, SoundVolume( MIDVOLUME, this->sGridNo ), 1, SoundDir( this->sGridNo ) );
-
-	return TRUE;
-}
-
-BOOLEAN SOLDIERTYPE::RadioDemandSurrender()
-{
-	if (!gGameExternalOptions.fEnemyCanSurrender)
-	{
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szPrisonerTextStr[SRT_PRISONER_INI_SETTING_OFF]);
-		return FALSE;
-	}
-
-	// check whether radio frequencies are jammed
-	if (SectorJammed())
-	{
-		// only display message and play sound on our team - no need to signify to player that AI is trying to call in artillery
-		if (bTeam == OUR_TEAM || bTeam == MILITIA_TEAM)
-		{
-			ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_RADIO_JAMMED_NO_COMMUNICATION]);
-			PlayJA2SampleFromFile("Sounds\\radioerror.wav", RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
-		}
-
-		return FALSE;
-	}
-
-	if (!UseRadio(SKILLS_RADIO_DEMANDSURRENDER))
-		return FALSE;
-
-	// stop other radio activities
-	SwitchOffRadio();
-
-	if (CountActiveSoldiers(ENEMY_TEAM) == 0)
-	{
-		// no active soldiers at the moment
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szPrisonerTextStr[STR_PRISONER_NOBODY]);
-		return FALSE;
-	}
-
-	if (gTacticalStatus.fEnemyFlags & PLAYER_OFFERED_SURRENDER)
-	{
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szPrisonerTextStr[STR_PRISONER_REFUSE_TALK]);
-		return FALSE;
-	}
-
-	gTacticalStatus.fEnemyFlags |= PLAYER_OFFERED_SURRENDER;
-
-	// we determine the chance that enemy will surrender. This depends on the strength of our and their side
-	UINT32 playersidestrength;
-	UINT32 enemysidestrength;
-
-	CalculateSurrenderStrength(this, playersidestrength, enemysidestrength);
-
-	// print out values
-	if (gGameExternalOptions.fDisplaySurrenderSValues)
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_SURRENDER_VALUES], playersidestrength, gGameExternalOptions.fSurrenderMultiplier * enemysidestrength);
-
-	// perhaps this can be fleshed out more, for now, let's see if this is acceptable behaviour
-	if (playersidestrength >= gGameExternalOptions.fSurrenderMultiplier * enemysidestrength)
-	{
-		CaptureEnemyTeam();
-	}
-	else
-	{
-		// sevenfm: morale hit from unsuccessful surrender demand
-		HandleMoraleEvent(this, MORALE_SUPPRESSED, this->sSectorX, this->sSectorY, this->bSectorZ);
-
-		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szPrisonerTextStr[STR_PRISONER_REFUSE_SURRENDER]);
-	}
-
-	// play sound
-	PlayJA2SampleFromFile("Sounds\\scan1.wav", RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
-
-	return TRUE;
-}
-
-// Flugente: order reinforcements from src sector to target sector
-extern BOOLEAN CallMilitiaReinforcements( INT16 sTargetMapX, INT16 sTargetMapY, INT16 sSrcMapX, INT16 sSrcMapY, UINT16 sNumber );
-
-BOOLEAN SOLDIERTYPE::RadioCallReinforcements( UINT32 usSector, UINT16 sNumber )
-{
-	if( !gGameExternalOptions.gfAllowReinforcements )
-		return FALSE;
-
-	// use the radio, this handles animation, batteries etc.
-	if (!UseRadio(SKILLS_RADIO_CALLREINFORCEMENTS))
-		return FALSE;
-
-	// check wether radio frequencies are jammed. Not possible to do this in CanUseSkill(), as CanUseRadio() only checks if we can theoretically order
-	if (SectorJammed())
-	{
-		// only display message and play sound on our team - no need to signify to player that AI is trying to call in artillery
-		if (bTeam == OUR_TEAM || bTeam == MILITIA_TEAM)
-		{
-			ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_RADIO_JAMMED_NO_COMMUNICATION]);
-			PlayJA2SampleFromFile("Sounds\\radioerror.wav", RATE_11025, SoundVolume(MIDVOLUME, this->sGridNo), 1, SoundDir(this->sGridNo));
-		}
-
-		return FALSE;
-	}
-
-	// stop other radio activities
-	SwitchOffRadio();
-
-	// Flugente: order reinforcements from src sector to target sector
-	if ( CallMilitiaReinforcements( this->sSectorX, this->sSectorY, SECTORX( usSector ), SECTORY( usSector ), sNumber ) )
-	{
-		CHAR16 pStr2[128];
-		GetSectorIDString( SECTORX( usSector ), SECTORY( usSector ), 0, pStr2, FALSE );
-
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ORDERS_REINFORCEMENTS ], this->name, pStr2 );
-
-		// play sound
-		PlayJA2SampleFromFile( "Sounds\\scan1.wav", RATE_11025, SoundVolume( MIDVOLUME, this->sGridNo ), 1, SoundDir( this->sGridNo ) );
-
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::SwitchOffRadio(BOOLEAN fUseAP)
-{
-	// sevenfm: switching off radio uses AP
-	if (fUseAP)
-	{
-		DeductPoints(this, APBPConstants[AP_RADIO], APBPConstants[BP_RADIO], DISABLED_INTERRUPT);
-	}
-
-	// erasing the flags is enough
-	usSoldierFlagMask &= ~(SOLDIER_RADIO_JAMMING|SOLDIER_RADIO_SCANNING|SOLDIER_RADIO_LISTENING);
-
-	this->usSkillCounter[SOLDIER_COUNTER_LISTEN_TURNS] = 0;
-	this->usSkillCounter[SOLDIER_COUNTER_LISTEN_AP] = 0;
-
-	return TRUE;
-}
-
-BOOLEAN SOLDIERTYPE::IsUsingRadio()
-{
-	if (usSoldierFlagMask & (SOLDIER_RADIO_JAMMING | SOLDIER_RADIO_SCANNING | SOLDIER_RADIO_LISTENING))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-// display and error sound used either when the radio set fails or the sector is jammed - the player knows of the error, but cannot be sure of the cause
-void
-SOLDIERTYPE::RadioFail()
-{
-	// only display message and play sound if on player team
-	if ( this->bTeam == gbPlayerNum && this->bInSector )
-	{
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_RADIO_ACTION_FAILED ] );
-		
-		PlayJA2SampleFromFile( "Sounds\\radioerror.wav", RATE_11025, SoundVolume( MIDVOLUME, this->sGridNo ), 1, SoundDir( this->sGridNo ) );
-	}
-}
-
-void SOLDIERTYPE::DepleteActiveRadioSetEnergy(BOOLEAN fActivation, BOOLEAN fAssignment)
-{
-	if ( !CanUseRadio(FALSE) )
-		return;
-	
-	FLOAT cost = 0;
-	if (fActivation)
-		cost = gItemSettings.energy_cost_radioset_activate;
-	else if (fAssignment)
-		cost = gItemSettings.energy_cost_radioset_scan_assignment;
-	else if (usSoldierFlagMask & SOLDIER_RADIO_JAMMING)
-		cost = gItemSettings.energy_cost_radioset_jam;
-	else if (usSoldierFlagMask & (SOLDIER_RADIO_SCANNING | SOLDIER_RADIO_LISTENING))
-		cost = gItemSettings.energy_cost_radioset_scan;
-	else
-		return;
-
-	// sevenfm: less power consumption in realtime
-	if (!fActivation && !fAssignment && !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)))
-	{
-		cost = cost / 4;
-	}
-
-	OBJECTTYPE* pObj = &(inv[CPACKPOCKPOS]);
-
-	if ( pObj && HasItemFlag(pObj->usItem, RADIO_SET) )
-	{
-		//search power pack
-		attachmentList::iterator iterend = (*pObj)[0]->attachments.end();
-		for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != iterend; ++iter)
-		{
-			// do we have a power pack on our armor?
-			if ( iter->exists() && HasItemFlag(iter->usItem, POWER_PACK) )
-			{
-				(*iter)[0]->data.bTemperature = max(0.0f, (*iter)[0]->data.bTemperature - cost);
-
-				if ( (*iter)[0]->data.bTemperature <= 0.0f )
-				{
-					// destroy batteries
-					iter->RemoveObjectsFromStack(1);
-					if (iter->exists() == false)
-						pObj->RemoveAttachment( &(*iter) );
-
-					if(this->IsSoldierPC())
-					{
-						ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_RADIO_NO_ENERGY], this->GetName());
-					}					
-				}
-
-				// there can only be one battery on a radio set
-				return;
-			}
-		}
-	}
-}
-
-// sevenfm: spotting bonus for item in main hand
-UINT16 SOLDIERTYPE::SpottingBonus()
-{
-	UINT16 itembonus = 0;   
-
-	if( !this->inv[HANDPOS].exists() )
-		return 0;
-
-	if( IsWeapon(this->inv[HANDPOS].usItem) )
-		return 0;
-
-	itembonus += min(100, GetObjectModifier( this, &(this->inv[ HANDPOS ]), gAnimControl[ this->usAnimState ].ubEndHeight, ITEMMODIFIER_SPOTTER ) );
-
-	return itembonus;
-}
-
-// sevenfm: max vision bonus for item in main hand
-INT16 SOLDIERTYPE::MaxVisionBonus()
-{
-	INT16 sBonus = 0;
-
-	if ( !this->inv[HANDPOS].exists() )
-		return 0;
-
-	if( IsWeapon(this->inv[HANDPOS].usItem) )
-		return 0;
-
-	sBonus = __max( sBonus, Item[this->inv[HANDPOS].usItem].visionrangebonus );
-	sBonus = __max( sBonus, Item[this->inv[HANDPOS].usItem].dayvisionrangebonus );
-	sBonus = __max( sBonus, Item[this->inv[HANDPOS].usItem].brightlightvisionrangebonus );
-	sBonus = __max( sBonus, Item[this->inv[HANDPOS].usItem].nightvisionrangebonus );
-	sBonus = __max( sBonus, Item[this->inv[HANDPOS].usItem].cavevisionrangebonus );
-
-	return sBonus;
-}
-
-BOOLEAN SOLDIERTYPE::IsFocusing(void)
-{
-	if (this->usSkillCounter[SOLDIER_COUNTER_FOCUS] &&
-		!TileIsOutOfBounds(this->sFocusGridNo))// &&
-		//this->inv[HANDPOS].exists() &&
-		//IsWeapon(this->inv[HANDPOS].usItem) &&
-		//WeaponReady(this))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsFocusing(INT32 sSpot, INT8 bLevel)
-{
-	UINT8 ubActive = (gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT) ? 1 : 2;
-
-	if (this->IsFocusing() &&
-		this->usSkillCounter[SOLDIER_COUNTER_FOCUS] >= ubActive &&
-		!TileIsOutOfBounds(sSpot) &&
-		!TileIsOutOfBounds(this->sFocusGridNo) &&
-		this->bFocusLevel == bLevel &&
-		SpacesAway(sSpot, this->sFocusGridNo) <= 1)
-		return TRUE;
-
-	return FALSE;
-}
-
-void SOLDIERTYPE::StopFocusing(void)
-{
-	this->usSkillCounter[SOLDIER_COUNTER_FOCUS] = 0;
-	this->sFocusGridNo = NOWHERE;
-	this->bFocusLevel = 0;
-
-	// sevenfm: update vision
-	//HandleSight(this, SIGHT_LOOK);
-	if (this->bTeam == gbPlayerNum)
-		DirtyMercPanelInterface(this, DIRTYLEVEL1);
-}
-
-BOOLEAN SOLDIERTYPE::StartFocusing(INT32 sSpot, INT8 bLevel)
-{
-	if (!TileIsOutOfBounds(sSpot) && EnoughPoints(this, GetAPsToFocus(this, sSpot), 0, FALSE))
-	{
-		// deduct APs
-		DeductPoints(this, GetAPsToFocus(this, sSpot), 0, 0);
-
-		this->usSkillCounter[SOLDIER_COUNTER_FOCUS] = 1;
-		this->sFocusGridNo = sSpot;
-		this->bFocusLevel = bLevel;
-		
-		HandleSight(this, SIGHT_LOOK);
-
-		DirtyMercPanelInterface(this, DIRTYLEVEL1);
-
-		return TRUE;
-	}	
-
-	return FALSE;
-}
-
-// Flugente: spotter
-BOOLEAN SOLDIERTYPE::IsSpotting()
-{
-	if (this->usSkillCounter[SOLDIER_COUNTER_SPOTTER] > 0 && 
-		!TileIsOutOfBounds(this->sFocusGridNo))// &&
-		//CanSpot())
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-// sevenfm: check if spotting at certain spot
-BOOLEAN SOLDIERTYPE::IsSpotting(INT32 sSpot, INT8 bLevel)
-{
-	UINT8 ubActive = (gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT) ? 1 : 2;
-
-	if (this->IsSpotting() && 
-		this->usSkillCounter[SOLDIER_COUNTER_SPOTTER] >= ubActive && 
-		!TileIsOutOfBounds(sSpot) && 
-		!TileIsOutOfBounds(this->sFocusGridNo) && 
-		this->bFocusLevel == bLevel &&
-		PythSpacesAway(sSpot, this->sFocusGridNo) <= this->GetSpottingRadius())
-		return TRUE;
-
-	return FALSE;
-}
-
-void SOLDIERTYPE::StopSpotting(void)
-{
-	this->usSkillCounter[SOLDIER_COUNTER_SPOTTER] = 0;
-	this->sFocusGridNo = NOWHERE;
-	this->bFocusLevel = 0;
-
-	// sevenfm: update vision
-	//HandleSight(this, SIGHT_LOOK);
-	if(this->bTeam == gbPlayerNum)
-		DirtyMercPanelInterface(this, DIRTYLEVEL1);
-}
-
-UINT8 SOLDIERTYPE::GetSpottingRadius(void)
-{
-	UINT8 ubRadius = 1;
-
-	if (!TileIsOutOfBounds(this->sFocusGridNo) &&
-		PythSpacesAway(this->sGridNo, this->sFocusGridNo) > DAY_VISION_RANGE / 2 &&
-		gGameOptions.fNewTraitSystem && 
-		gSkillTraitValues.fSCSpottingRadiusIncreased &&
-		HAS_SKILL_TRAIT(this, SCOUTING_NT))
-	{
-		ubRadius += 1;
-	}
-
-	return ubRadius;
-}
-
-BOOLEAN SOLDIERTYPE::CanFocus(INT32 sTargetGridNo, INT8 bTargetLevel)
-{	
-	if (this->stats.bLife < OKLIFE || this->flags.fMercAsleep || this->bCollapsed || (this->usSoldierFlagMask & SOLDIER_POW))
-		return FALSE;
-
-	// sevenfm: cannot focus while cowering or in shock
-	//if(this->IsCowering() || this->InShock())
-		//return FALSE;
-
-	// requires aimed gun and only works on gridnos in our direction
-	if (gGameOptions.fNewTraitSystem &&
-		this->inv[HANDPOS].exists() && 
-		Item[this->inv[HANDPOS].usItem].usItemClass & IC_GUN && 
-		WeaponReady(this) &&
-		this->bScopeMode != USE_ALT_WEAPON_HOLD)
-	{
-		// additional checks if we want to know whether we can target a specific location
-		if (!TileIsOutOfBounds(sTargetGridNo))
-		{
-			if (this->ubDirection != AIDirection(this->sGridNo, sTargetGridNo))
-				return FALSE;
-
-			gbForceWeaponReady = true;
-			// sevenfm: check if we can see spot after activating binocs
-			//UINT16 usSightLimit = this->GetMaxDistanceVisible(sTargetGridNo, this->pathing.bLevel, CALC_FROM_WANTED_DIR);
-			INT32 val = SoldierToVirtualSoldierLineOfSightTest(this, sTargetGridNo, bTargetLevel, ANIM_STAND, TRUE, CALC_FROM_WANTED_DIR);
-			gbForceWeaponReady = false;
-
-			// error if we cannot see the target
-			if (!val)
-				return FALSE;
-		}
-
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::CanSpot(INT32 sTargetGridNo, INT8 bTargetLevel)
-{
-	if ( this->stats.bLife < OKLIFE || this->flags.fMercAsleep || this->bCollapsed  || (this->usSoldierFlagMask & SOLDIER_POW) )
-		return FALSE;
-
-	// additional checks if we want to know whether we can target a specific location
-	if (!TileIsOutOfBounds(sTargetGridNo))
-	{
-		//if (PythSpacesAway(this->sGridNo, sTargetGridNo) < 2 * gGameExternalOptions.usSpotterRange)
-			//return FALSE;
-
-		gbForceBinocsReady = true;
-		// sevenfm: check if we can see spot after activating binocs
-		//UINT16 usSightLimit = this->GetMaxDistanceVisible(sTargetGridNo, this->pathing.bLevel, CALC_FROM_WANTED_DIR);
-		INT32 val = SoldierToVirtualSoldierLineOfSightTest(this, sTargetGridNo, bTargetLevel, ANIM_STAND, TRUE, CALC_FROM_WANTED_DIR);
-		gbForceBinocsReady = false;
-
-		// error if we cannot see the target
-		if ( !val )
-			return FALSE;
-	}
-
-	// no item -> no spotting
-	if( !this->inv[HANDPOS].exists() )
-		return FALSE;
-
-	// cannot spot with weapons
-	if( IsWeapon(this->inv[HANDPOS].usItem) )
-		return FALSE;
-
-	// sevenfm: can spot from main hand only
-	if( GetObjectModifier( this, &(this->inv[ HANDPOS ]), gAnimControl[ this->usAnimState ].ubEndHeight, ITEMMODIFIER_SPOTTER ) == 0 )
-		return FALSE;
-
-	return TRUE;
-}
-
-BOOLEAN SOLDIERTYPE::BecomeSpotter(INT32 sTargetGridNo, INT8 bTargetLevel)
-{
-	// not possible if already spotting
-	if (this->IsSpotting() && this->sFocusGridNo == sTargetGridNo && this->bFocusLevel == bTargetLevel)
-	{
-		if (this->bTeam == gbPlayerNum)
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ALREADY_SPOTTING ]);
-
-		return FALSE;
-	}
-
-	if (!CanSpot(sTargetGridNo, bTargetLevel))
-	{
-		if (this->bTeam == gbPlayerNum)
-			ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_CANNOT_SPOT_LOCATION]);
-
-		return FALSE;
-	}
-
-	// deduct APs
-	DeductPoints(this, GetAPsToSpot(this, sTargetGridNo), 0, 0);
-
-	// add to counter
-	this->usSkillCounter[SOLDIER_COUNTER_SPOTTER] = 1;
-	this->sFocusGridNo = sTargetGridNo;
-	this->bFocusLevel = bTargetLevel;
-
-	// sevenfm: update vision
-	HandleSight(this, SIGHT_LOOK | SIGHT_INTERRUPT);
-
-	DirtyMercPanelInterface(this, DIRTYLEVEL1);
-
-	return TRUE;
-}
-
-BOOLEAN SOLDIERTYPE::CanDoubleToss(void)
-{
-	if (this->HasBackgroundFlag(BACKGROUND_DOUBLE_TOSS) &&
-		this->inv[HANDPOS].exists() &&
-		this->inv[SECONDHANDPOS].exists() &&
-		Item[this->inv[HANDPOS].usItem].usItemClass == IC_GRENADE &&
-		Item[this->inv[HANDPOS].usItem].ubCursor == TOSSCURS &&
-		Item[this->inv[SECONDHANDPOS].usItem].usItemClass == IC_GRENADE &&
-		Item[this->inv[SECONDHANDPOS].usItem].ubCursor == TOSSCURS)
-		return TRUE;
-	return FALSE;
 }
 
 // Flugente: boxing fix: this shall be the only location where the boxing flag gets removed (easier debugging)
@@ -21918,363 +15952,6 @@ void	SOLDIERTYPE::CancelDrag()
 	this->sDragGridNo = NOWHERE;
 }
 
-INT32 CheckBleeding( SOLDIERTYPE *pSoldier )
-{
-	DebugAI(String("CheckBleeding %s [%d]", pSoldier->GetNameS().c_str(), pSoldier->ubID));
-
-	INT8		bBandaged; //,savedOurTurn;
-	INT32	iBlood = NOBLOOD;
-
-	if ( pSoldier->stats.bLife != 0 )
-	{
-		// if merc is hurt beyond the minimum required to bleed, or he's dying
-		// Flugente: also allow bleeding if we would regenerate health through it, which happens when we have enough absorption and are poisoned enough (only guaranteed if fully poisoned)
-		if ( ( ( pSoldier->bBleeding > MIN_BLEEDING_THRESHOLD) || pSoldier->stats.bLife < OKLIFE ) || ( pSoldier->bPoisonSum == pSoldier->stats.bLifeMax && pSoldier->GetPoisonAbsorption() >= 200 ) )
-		{
-			// if he's NOT in the process of being bandaged or DOCTORed
-			if ( ( pSoldier->ubServiceCount == 0 ) && ( AnyDoctorWhoCanHealThisPatient( pSoldier, HEALABLE_EVER ) == NULL ) )
-			{
-				DebugAI(String("CheckBleeding: may drop blood"));
-				// may drop blood whether or not any bleeding takes place this turn
-				if ( pSoldier->bTilesMoved < 1 )
-				{
-					iBlood = (pSoldier->bBleeding - MIN_BLEEDING_THRESHOLD) / BLOODDIVISOR; // + pSoldier->dying;
-
-					iBlood = min(iBlood, MAXBLOODQUANTITY);
-				}
-				else
-				{
-					iBlood = NOBLOOD;
-				}
-
-				// Are we in a different mode?
-				if ( !(gTacticalStatus.uiFlags & TURNBASED ) || !(gTacticalStatus.uiFlags & INCOMBAT ) )
-				{
-					pSoldier->dNextBleed -= (FLOAT)RT_NEXT_BLEED_MODIFIER;
-				}
-				else
-				{
-					// Do a single step decrease
-					pSoldier->dNextBleed--;
-					// sevenfm: faster bleeding in turnbased when moving
-					pSoldier->dNextBleed -= (FLOAT)pSoldier->bTilesMoved / 10.0f;
-				}
-
-				// if it's time to lose some blood
-				if ( pSoldier->dNextBleed <= 0)
-				{
-					 // first, calculate if soldier is bandaged
-					 bBandaged = pSoldier->stats.bLifeMax - pSoldier->bBleeding - pSoldier->stats.bLife;
-
-					 // as long as he's bandaged and not "dying"
-					 if ( bBandaged && pSoldier->stats.bLife >= OKLIFE )
-					 {
-						 // just bleeding through existing bandages
-						 pSoldier->bBleeding++;
-						 DebugAI(String("CheckBleeding: bandaged bleed"));
-						 SoldierBleed( pSoldier, TRUE, TRUE );
-					 }
-					 else	// soldier is either not bandaged at all or is dying
-					 {
-						 if ( pSoldier->stats.bLife < OKLIFE )		// if he's dying
-						 {
-							 // if he's conscious, and he hasn't already, say his "dying quote"
-							 if ( ( pSoldier->stats.bLife >= CONSCIOUSNESS ) && !pSoldier->flags.fDyingComment )
-							 {
-								 DebugAI(String("CheckBleeding: QUOTE_SERIOUSLY_WOUNDED"));
-								 TacticalCharacterDialogue( pSoldier, QUOTE_SERIOUSLY_WOUNDED );
-
-								 pSoldier->flags.fDyingComment = TRUE;
-							 }
-
-							 // can't permit lifemax to ever bleed beneath OKLIFE, or that
-							 // soldier might as well be dead!
-							 if (pSoldier->stats.bLifeMax >= OKLIFE)
-							 {
-									// Flugente: reduce PERMANENT points of life only if through 'normal' bleeding, not by poisoning
-									// problem is that this function applies every bleeding cycle, while loosing points through natural restoration (too much poison in body) only happens every hour.
-									// so one might lose 1pt of life through poisoning at 8:00, and then lose 30 points of life PERMANTENLY in the following hour without dying
-									// We bypass this by only allowing PERMANTENT lifeloss if really bleeding
-									if ( pSoldier->bBleeding )
-									{
-										// bleeding while "dying" costs a PERMANENT point of life each time!
-										pSoldier->stats.bLifeMax--;
-										pSoldier->bBleeding = max(0, pSoldier->bBleeding - 1);
-
-										// the lost point might be poisoned
-										pSoldier->bPoisonSum	  = max(0, pSoldier->bPoisonSum - 1);
-
-										// also adjust poisoned bleeding
-										pSoldier->bPoisonBleeding = max(0, pSoldier->bPoisonBleeding - 1);
-
-										if ( pSoldier->iHealableInjury >= MIN_HEALABLE_INJURY) // added check for insta-healable injury - SANDRO
-											pSoldier->iHealableInjury -= MIN_HEALABLE_INJURY;
-									}
-							 }
-						  }
-					 }
-
-					 // either way, a point of life (health) is lost because of bleeding
-					 // Flugente: not true anymore! We might be fully bandaged, not bleeding, but still receive poison damage that will lower our life. So check if we're bleeding!
-					 if ( pSoldier->bBleeding )
-					 {
-						 DebugAI(String("CheckBleeding: bleeding, bleed"));
-						 // This will also update the life bar
-						 SoldierBleed( pSoldier, FALSE, TRUE );
-					 }
-					 else
-					 {
-						 DebugAI(String("CheckBleeding: take damage"));
-						 // just to update everything, like going unconscious or dying
-						 pSoldier->SoldierTakeDamage( ANIM_CROUCH, 0, 0, 0, TAKE_DAMAGE_BLOODLOSS, NOBODY, NOWHERE, 0, TRUE);
-					 }
-
-
-					 // if he's not dying (which includes him saying the dying quote just
-					 // now), and he hasn't warned us that he's bleeding yet, he does so
-					 // Also, not if they are being bandaged....
-					 if ( ( pSoldier->stats.bLife >= OKLIFE ) && !pSoldier->flags.fDyingComment && !pSoldier->flags.fWarnedAboutBleeding && !gTacticalStatus.fAutoBandageMode && pSoldier->ubServiceCount == 0 )
-					 {
-						 DebugAI(String("CheckBleeding: QUOTE_STARTING_TO_BLEED"));
-						TacticalCharacterDialogue( pSoldier, QUOTE_STARTING_TO_BLEED );
-
-						// "starting to bleed" quote
-						pSoldier->flags.fWarnedAboutBleeding = TRUE;
-					 }
-
-					 DebugAI(String("CheckBleeding: CalcSoldierNextBleed"));
-					 pSoldier->dNextBleed = CalcSoldierNextBleed( pSoldier );
-				}
-			}
-		}
-	}
-
-	DebugAI(String("CheckBleeding: return iBlood %d", iBlood));
-	return( iBlood );
-}
-
-
-void SoldierBleed( SOLDIERTYPE *pSoldier, BOOLEAN fBandagedBleed, BOOLEAN fAllowPoisoning )
-{
-	// OK, here make some stuff happen for bleeding
-	// A bandaged bleed does not show damage taken , just through existing bandages
-
-	// ATE: Do this ONLY if buddy is in sector.....
-	if ( ( pSoldier->bInSector && guiCurrentScreen == GAME_SCREEN ) || guiCurrentScreen != GAME_SCREEN )
-	{
-		pSoldier->flags.fFlashPortrait = TRUE;
-		pSoldier->bFlashPortraitFrame = FLASH_PORTRAIT_STARTSHADE;
-		RESETTIMECOUNTER( pSoldier->timeCounters.PortraitFlashCounter, FLASH_PORTRAIT_DELAY );
-
-		// If we are in mapscreen, set this person as selected
-		if ( guiCurrentScreen == MAP_SCREEN )
-		{
-			SetInfoChar( pSoldier->ubID );
-		}
-	}
-	
-	INT16 sLifeDeduct = 1;
-
-	// sevenfm: faster bleeding
-	if (pSoldier->stats.bLife >= OKLIFE)
-	{
-		if (InTurnbasedCombat())
-			sLifeDeduct = 1 + Random(10) + Random(pSoldier->bTilesMoved / 2);
-		else if (InCombat())
-			sLifeDeduct = 1 + Random(5);
-
-		sLifeDeduct = min(sLifeDeduct, 1 + pSoldier->stats.bLife - OKLIFE);
-	}
-	// faster dying enemies
-	else if (!pSoldier->IsSoldierPC() || gGameSettings.fOptions[TOPTION_ALLOW_INSTANT_DEATH])
-	{
-		sLifeDeduct = 1 + Random(5);
-	}
-
-	// if poisoning is allowed, if we are poisoned and we can be sure that we are really bleeding (safety reasons), there is a chance that the poisoning spreads
-	// this simply means that the new Bleeding point will also be a poisoned bleeding point
-	INT16 poisondamage = 0;
-	if ( fAllowPoisoning && pSoldier->bPoisonSum > 0 && pSoldier->bBleeding )
-	{
-		INT8 bleedingpercentagepoison = (INT8) (100 * pSoldier->bPoisonSum / pSoldier->stats.bLifeMax);
-
-		if ( (INT8) Random(100) < bleedingpercentagepoison )
-			poisondamage = sLifeDeduct;
-	}
-
-	// If we are already dead, don't show damage!
-	if ( !fBandagedBleed )
-	{
-		// SANDRO - if the soldier is bleeding out, consider this damage as done by the last attacker
-		if ( pSoldier->ubAttackerID != NOBODY )
-			pSoldier->SoldierTakeDamage(ANIM_CROUCH, sLifeDeduct, poisondamage, 100, TAKE_DAMAGE_BLOODLOSS, pSoldier->ubAttackerID, NOWHERE, 0, TRUE);
-		else if ( pSoldier->ubPreviousAttackerID != NOBODY )
-			pSoldier->SoldierTakeDamage(ANIM_CROUCH, sLifeDeduct, poisondamage, 100, TAKE_DAMAGE_BLOODLOSS, pSoldier->ubPreviousAttackerID, NOWHERE, 0, TRUE);
-		else if ( pSoldier->ubNextToPreviousAttackerID != NOBODY )
-			pSoldier->SoldierTakeDamage(ANIM_CROUCH, sLifeDeduct, poisondamage, 100, TAKE_DAMAGE_BLOODLOSS, pSoldier->ubNextToPreviousAttackerID, NOWHERE, 0, TRUE);
-		else 
-			pSoldier->SoldierTakeDamage(ANIM_CROUCH, sLifeDeduct, poisondamage, 100, TAKE_DAMAGE_BLOODLOSS, NOBODY, NOWHERE, 0, TRUE);
-	}
-}
-
-
-void SoldierCollapse( SOLDIERTYPE *pSoldier )
-{
-	BOOLEAN fMerc = FALSE;
-
-	if ( pSoldier->ubBodyType <= REGFEMALE )
-	{
-		fMerc = TRUE;
-	}	
-
-	// If we are an animal, etc, don't do anything....
-	switch( pSoldier->ubBodyType )
-	{
-	case ADULTFEMALEMONSTER:
-	case AM_MONSTER:
-	case YAF_MONSTER:
-	case YAM_MONSTER:
-	case LARVAE_MONSTER:
-	case INFANT_MONSTER:
-	case QUEENMONSTER:
-
-		// Give breath back....
-		DeductPoints( pSoldier,0, (INT16)-5000 );
-		return;
-		//break;
-	}
-
-	// sevenfm: bloodcats and other non human bodytypes don't do anything
-	if(!pSoldier->IsHumanBodyType())
-	{
-		// Give breath back....
-		//DeductPoints(pSoldier, 0, (INT16)-5000);
-		return;
-	}
-
-	pSoldier->bCollapsed			 = TRUE;
-	// VR fix: Fixed UI movement mode not switching to crawl on character collapse, leading to deadlocks (by anv)
-	// sevenfm: fix bloodcats switching to crawling mode
-	if(pSoldier->IsHumanBodyType())
-		pSoldier->usMovementMode = CRAWLING;
-
-	pSoldier->ReceivingSoldierCancelServices( );
-
-	// CC has requested - handle sight here...
-	HandleSight( pSoldier, SIGHT_LOOK );
-
-	// Check height
-	switch( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
-	{
-	case ANIM_STAND:
-
-		if ( pSoldier->MercInDeepWater( ) )
-		{
-			pSoldier->EVENT_InitNewSoldierAnim( DEEP_WATER_DIE, 0, FALSE );
-		}
-		else if ( pSoldier->MercInShallowWater( ) )
-		{
-			pSoldier->EVENT_InitNewSoldierAnim( WATER_DIE, 0, FALSE );
-		}
-		else
-		{
-			pSoldier->BeginTyingToFall( );
-			if(!is_networked)pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_STAND, 0, FALSE );
-			else pSoldier->ChangeSoldierState( FALLFORWARD_FROMHIT_STAND, 0, FALSE );
-		}
-		break;
-
-	case ANIM_CROUCH:
-
-		// Crouched or prone, only for mercs!
-		pSoldier->BeginTyingToFall( );
-
-		// 0verhaul:  No special case here!  First the FALLFORWARD_FROMHIT_CROUCH can be filled in to use the FALLFORWARD_FROMHIT_STAND anim
-		// then when real anims come, use them instead.
-		//if ( fMerc )
-		//{
-			if(!is_networked)pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_CROUCH, 0 , FALSE);
-			else pSoldier->ChangeSoldierState( FALLFORWARD_FROMHIT_CROUCH, 0, FALSE );
-		//}
-		//else
-		//{
-		//	// For civs... use fall from stand...
-		//	pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_STAND, 0 , FALSE);
-		//}
-		break;
-
-	case ANIM_PRONE:
-
-		switch( pSoldier->usAnimState )
-		{
-		case FALLFORWARD_FROMHIT_STAND:
-		case ENDFALLFORWARD_FROMHIT_CROUCH:
-
-			pSoldier->ChangeSoldierState( STAND_FALLFORWARD_STOP, 0, FALSE );
-			break;
-
-		case FALLBACK_HIT_STAND:
-			pSoldier->ChangeSoldierState( FALLBACKHIT_STOP, 0, FALSE );
-			break;
-
-		default:
-			if(!is_networked)pSoldier->EVENT_InitNewSoldierAnim( PRONE_LAY_FROMHIT, 0 , FALSE );
-			else pSoldier->ChangeSoldierState( PRONE_LAY_FROMHIT, 0, FALSE );
-			break;
-		}
-		break;
-	}
-
-	if (pSoldier->flags.uiStatusFlags & SOLDIER_ENEMY)
-	{
-		if (gTacticalStatus.ubTheChosenOne == pSoldier->ubID)
-		{
-			// sevenfm: find closest panic trigger and if it's not alarm, assign new chosen one
-			INT8 bPanicTrigger = ClosestPanicTrigger(pSoldier);
-			if (bPanicTrigger != -1 && !(gTacticalStatus.bPanicTriggerIsAlarm[bPanicTrigger]))
-			{
-				// replace this guy as the chosen one!
-				gTacticalStatus.ubTheChosenOne = NOBODY;
-				MakeClosestEnemyChosenOne();
-			}
-		}
-
-		if ( (gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT) && (pSoldier->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL))
-		{
-#ifdef TESTAICONTROL
-			DebugAI( String("Ending turn for %d because of error from HandleItem", pSoldier->ubID ) );
-#endif
-
-			EndAIGuysTurn( pSoldier );
-		}
-	}
-}
-
-
-FLOAT CalcSoldierNextBleed( SOLDIERTYPE *pSoldier )
-{
-	// calculate how many turns before he bleeds again
-	// bleeding faster the lower life gets, and if merc is running around
-	//pSoldier->nextbleed = 2 + (pSoldier->life / (10 + pSoldier->tilesMoved));  // min = 2
-
-	// if bandaged, give 1/2 of the bandaged life points back into equation
-	INT8 bBandaged = pSoldier->stats.bLifeMax - pSoldier->stats.bLife - pSoldier->bBleeding;
-	FLOAT iNextBleed = 1.0f + ((FLOAT)pSoldier->stats.bLife + bBandaged / 2.0f) / (20.0f + (FLOAT)pSoldier->bTilesMoved);  // min = 1
-
-	return iNextBleed;
-}
-
-FLOAT CalcSoldierNextUnmovingBleed( SOLDIERTYPE *pSoldier )
-{
-	INT8		bBandaged;
-
-	// calculate bleeding rate without the penalty for tiles moved
-
-	// if bandaged, give 1/2 of the bandaged life points back into equation
-	bBandaged = pSoldier->stats.bLifeMax - pSoldier->stats.bLife - pSoldier->bBleeding;
-
-	return( (FLOAT)1 + (FLOAT)( (pSoldier->stats.bLife + bBandaged / 2) / 10 ) );  // min = 1
-}
 
 void HandlePlacingRoofMarker( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEAN fSet, BOOLEAN fForce )
 {
@@ -22290,7 +15967,7 @@ void HandlePlacingRoofMarker( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEAN fSet
 	if ( sGridNo == -1 )
 		return;
 
-	if ( pSoldier->bTeam != gbPlayerNum )
+	if ( pSoldier->bTeam != OUR_TEAM )
 	{
 		//return;
 	}
@@ -22345,7 +16022,7 @@ void SOLDIERTYPE::PositionSoldierLight( void )
 		return;
 	}
 
-	if ( this->bTeam != gbPlayerNum )
+	if ( this->bTeam != OUR_TEAM )
 	{
 		return;
 	}
@@ -22558,10 +16235,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginCutFence( INT32 sGridNo, UINT8 ubDirection )
 		this->sTargetGridNo = sGridNo;
 
 		// CHANGE TO ANIMATION
-		if (!is_networked)
-			this->EVENT_InitNewSoldierAnim( CUTTING_FENCE, 0 , FALSE );
-		else
-			this->ChangeSoldierState( CUTTING_FENCE, 0, 0 );
+		this->EVENT_InitNewSoldierAnim( CUTTING_FENCE, 0 , FALSE );
 
 		// sevenfm: make noise
 		MakeNoise(this->ubID, this->sGridNo, this->pathing.bLevel, this->bOverTerrainType, WEAPON_LNL_VOLUME, NOISE_BULLET_IMPACT);
@@ -22594,10 +16268,7 @@ void SOLDIERTYPE::EVENT_SoldierBeginRepair( INT32 sGridNo, UINT8 ubDirection )
 			this->sTargetGridNo = sGridNo;
 
 			// CHANGE TO ANIMATION
-			if (!is_networked)
-				this->EVENT_InitNewSoldierAnim(CUTTING_FENCE, 0, FALSE);
-			else
-				this->ChangeSoldierState(CUTTING_FENCE, 0, 0);
+			this->EVENT_InitNewSoldierAnim(CUTTING_FENCE, 0, FALSE);
 		}
 		else
 		{
@@ -22748,7 +16419,7 @@ void SOLDIERTYPE::EVENT_SoldierBuildStructure( INT32 sGridNo, UINT8 ubDirection 
 		if( gWorldSectorX != -1 && gWorldSectorY != -1 && gWorldSectorX != 0 && gWorldSectorY != 0 && 
 			NumEnemiesInAnySector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ ) > 0 )
 		{
-			if(this->bTeam == gbPlayerNum)
+			if(this->bTeam == OUR_TEAM)
 				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_CANNOT_BUILD ] );
 			return;
 		}
@@ -22808,10 +16479,7 @@ void SOLDIERTYPE::EVENT_SoldierBuildStructure( INT32 sGridNo, UINT8 ubDirection 
 			this->EVENT_SetSoldierDirection(ubDirection);
 		}
 
-		if (!is_networked)
-			this->EVENT_InitNewSoldierAnim( CUTTING_FENCE, 0 , FALSE );
-		else
-			this->ChangeSoldierState( CUTTING_FENCE, 0, 0 );
+		this->EVENT_InitNewSoldierAnim( CUTTING_FENCE, 0 , FALSE );
 	}
 }
 
@@ -22837,16 +16505,8 @@ void SOLDIERTYPE::EVENT_SoldierHandcuffPerson( INT32 sGridNo, UINT8 ubDirection 
 			UINT32 attackrating  = 10 * EffectiveExpLevel( this, TRUE )     +     EffectiveStrength( this, FALSE )     + 2 * EffectiveDexterity( this, FALSE )     +     EffectiveAgility( this, FALSE );
 			UINT32 defenserating = 10 * EffectiveExpLevel( pSoldier, TRUE ) + 2 * EffectiveStrength( pSoldier, FALSE ) + 2 * EffectiveDexterity( pSoldier, FALSE ) + 2 * EffectiveAgility( pSoldier, FALSE );
 
-			if (gGameOptions.fNewTraitSystem)
-			{
-				attackrating  += 25 * NUM_SKILL_TRAITS( this, MARTIAL_ARTS_NT )     + 10 * HAS_SKILL_TRAIT( this, MELEE_NT );
-				defenserating += 25 * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) + 10 * HAS_SKILL_TRAIT( pSoldier, MELEE_NT );
-			}
-			else
-			{
-				attackrating  += 25 * NUM_SKILL_TRAITS( this, MARTIALARTS_OT )     + 25 * NUM_SKILL_TRAITS( this, HANDTOHAND_OT )     + 10 * HAS_SKILL_TRAIT( this, KNIFING_OT );
-				defenserating += 25 * NUM_SKILL_TRAITS( pSoldier, MARTIALARTS_OT ) + 25 * NUM_SKILL_TRAITS( pSoldier, HANDTOHAND_OT ) + 10 * HAS_SKILL_TRAIT( pSoldier, KNIFING_OT );
-			}
+			attackrating  += 25 * NUM_SKILL_TRAITS( this, MARTIAL_ARTS_NT )     + 10 * HAS_SKILL_TRAIT( this, MELEE_NT );
+			defenserating += 25 * NUM_SKILL_TRAITS( pSoldier, MARTIAL_ARTS_NT ) + 10 * HAS_SKILL_TRAIT( pSoldier, MELEE_NT );
 
 			ReducePointsForFatigue( this, &attackrating );
 			ReducePointsForFatigue( pSoldier, &defenserating );
@@ -22878,13 +16538,12 @@ void SOLDIERTYPE::EVENT_SoldierHandcuffPerson( INT32 sGridNo, UINT8 ubDirection 
 			if ( pSoldier->inv[ HANDPOS ].exists() == true && !( pSoldier->inv[ HANDPOS ].fFlags & OBJECT_UNDROPPABLE ))
 			{
 				// ATE: if our guy, make visible....
-				INT8 bVisible = (pSoldier->bTeam == gbPlayerNum) ? 1 : 0;
+				INT8 bVisible = (pSoldier->bTeam == OUR_TEAM) ? 1 : 0;
 				// sevenfm: reveal all items
 				//UINT16 itemflags = ( pSoldier->bTeam == ENEMY_TEAM ) ? 0 : WORLD_ITEM_DROPPED_FROM_ENEMY;
 				UINT16 itemflags = WORLD_ITEM_DROPPED_FROM_ENEMY;
 
-				if(UsingNewAttachmentSystem()==true)
-					ReduceAttachmentsOnGunForNonPlayerChars(pSoldier, &(pSoldier->inv[ HANDPOS ]), TRUE);
+				ReduceAttachmentsOnGunForNonPlayerChars(pSoldier, &(pSoldier->inv[ HANDPOS ]), TRUE);
 
 				AddItemToPool( pSoldier->sGridNo, &(pSoldier->inv[ HANDPOS ]), bVisible, pSoldier->pathing.bLevel, itemflags, -1 ); //Madd: added usItemFlags to function arguments
 				DeleteObj( &(pSoldier->inv[HANDPOS]) );
@@ -22893,13 +16552,12 @@ void SOLDIERTYPE::EVENT_SoldierHandcuffPerson( INT32 sGridNo, UINT8 ubDirection 
 			if ( pSoldier->inv[ SECONDHANDPOS ].exists() == true && !( pSoldier->inv[ SECONDHANDPOS ].fFlags & OBJECT_UNDROPPABLE ))
 			{
 				// ATE: if our guy, make visible....
-				INT8 bVisible = (pSoldier->bTeam == gbPlayerNum) ? 1 : 0;
+				INT8 bVisible = (pSoldier->bTeam == OUR_TEAM) ? 1 : 0;
 				// sevenfm: reveal all items
 				//UINT16 itemflags = ( pSoldier->bTeam == ENEMY_TEAM ) ? 0 : WORLD_ITEM_DROPPED_FROM_ENEMY;
 				UINT16 itemflags = WORLD_ITEM_DROPPED_FROM_ENEMY;
 
-				if(UsingNewAttachmentSystem()==true)
-					ReduceAttachmentsOnGunForNonPlayerChars(pSoldier, &(pSoldier->inv[ SECONDHANDPOS ]), TRUE);
+				ReduceAttachmentsOnGunForNonPlayerChars(pSoldier, &(pSoldier->inv[ SECONDHANDPOS ]), TRUE);
 
 				AddItemToPool( pSoldier->sGridNo, &(pSoldier->inv[ SECONDHANDPOS ]), bVisible, pSoldier->pathing.bLevel, itemflags, -1 ); //Madd: added usItemFlags to function arguments
 				DeleteObj( &(pSoldier->inv[SECONDHANDPOS]) );
@@ -23819,7 +17477,7 @@ BOOLEAN SOLDIERTYPE::ControllingRobot( void )
 	// Don't require this->bInSector here, it must work from mapscreen!
 
 	// are we in ok shape?
-	if ( this->stats.bLife < OKLIFE || ( this->bTeam != gbPlayerNum ) )
+	if ( this->stats.bLife < OKLIFE || ( this->bTeam != OUR_TEAM ) )
 	{
 		return( FALSE );
 	}
@@ -23903,10 +17561,10 @@ void SOLDIERTYPE::UpdateRobotControllerGivenRobot( void )
 	// Loop through guys and look for a controller!
 
 	// set up soldier ptr as first element in mercptrs list
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// run through list
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pTeamSoldier++)
 	{
 		if ( pTeamSoldier->bActive )
 		{
@@ -23934,10 +17592,10 @@ void SOLDIERTYPE::UpdateRobotControllerGivenController( void )
 	}
 
 	// set up soldier ptr as first element in mercptrs list
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 
 	// Loop through guys to find the robot....
-	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++, pTeamSoldier++)
+	for ( pTeamSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++, pTeamSoldier++)
 	{
 		if ( pTeamSoldier->bActive && ( pTeamSoldier->flags.uiStatusFlags & SOLDIER_ROBOT ) )
 		{
@@ -23947,33 +17605,6 @@ void SOLDIERTYPE::UpdateRobotControllerGivenController( void )
 }
 
 
-void SOLDIERTYPE::HandleSoldierTakeDamageFeedback( void )
-{
-	// Do sound.....
-	// if ( this->stats.bLife >= CONSCIOUSNESS )
-	{
-		// ATE: Limit how often we grunt...
-		if ( ( GetJA2Clock( ) - this->uiTimeSinceLastBleedGrunt ) > 1000 )
-		{
-			this->uiTimeSinceLastBleedGrunt = GetJA2Clock( );
-
-			// sevenfm: r8504
-			//this->DoMercBattleSound( (INT8)( BATTLE_SOUND_HIT1 + Random( 2 ) ) );
-			// sevenfm: no hit sound if target is unseen enemy
-			if (this->IsSoldierPC() || this->bVisible != -1)
-				this->DoMercBattleSound(BATTLE_SOUND_HIT1);
-		}
-	}
-
-	// shadooow: Do this ONLY if buddy is in sector.....
-	if ((this->bInSector && guiCurrentScreen == GAME_SCREEN) || guiCurrentScreen != GAME_SCREEN)
-	{
-		// Flash portrait....
-		this->flags.fFlashPortrait = TRUE;
-		this->bFlashPortraitFrame = FLASH_PORTRAIT_STARTSHADE;
-		RESETTIMECOUNTER(this->timeCounters.PortraitFlashCounter, FLASH_PORTRAIT_DELAY);
-	}
-}
 
 
 void HandleSystemNewAISituation( SOLDIERTYPE *pSoldier, BOOLEAN fResetABC )
@@ -23985,7 +17616,7 @@ void HandleSystemNewAISituation( SOLDIERTYPE *pSoldier, BOOLEAN fResetABC )
 	// after the interrupt is triggered, so if the AI causes an interrupt and it's the player's turn, he will
 	// continue doing what he was going to do.  We need this function to work even when it's the player's turn,
 	// at least in this case.
-	//if ( gTacticalStatus.ubCurrentTeam != gbPlayerNum && pSoldier->bTeam != gbPlayerNum )
+	//if ( gTacticalStatus.ubCurrentTeam != OUR_TEAM && pSoldier->bTeam != OUR_TEAM )
 	{
 		if ( pSoldier->aiData.bNewSituation == IS_NEW_SITUATION )
 		{
@@ -24187,8 +17818,8 @@ void DebugValidateSoldierData( )
 
 
 	// Loop through our team...
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++,pSoldier++)
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ cnt ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++,pSoldier++)
 	{
 		if ( pSoldier->bActive )
 		{
@@ -24392,7 +18023,7 @@ void BeginSoldierClimbWallUp( SOLDIERTYPE *pSoldier )
 		 else
 		 {
 
-			if (pSoldier->bTeam == gbPlayerNum)
+			if (pSoldier->bTeam == OUR_TEAM)
 			{
 				SetUIBusy( pSoldier->ubID );
 			}
@@ -24425,497 +18056,11 @@ void BeginSoldierClimbWallUp( SOLDIERTYPE *pSoldier )
 }*/
 
 // sevenfm
-extern BOOLEAN HandleTBCheckOptionsMenu(void);
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // SANDRO - added following functions
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////
-BOOLEAN HAS_SKILL_TRAIT( SOLDIERTYPE * pSoldier, UINT8 uiSkillTraitNumber )
-{
-	if ( pSoldier == NULL )
-		return( FALSE );
 
-	if(uiSkillTraitNumber == OPTIONSSKILLS)
-	{
-		return HandleTBCheckOptionsMenu();
-	}
-
-	// Flugente: compatibility with skills
-	if ( uiSkillTraitNumber >= VARIOUSSKILLS)
-		return TRUE;
-
-	INT8 bNumMajorTraitsCounted = 0;
-	INT8 bMaxTraits = gSkillTraitValues.ubMaxNumberOfTraits;
-	INT8 bMaxMajorTraits = gSkillTraitValues.ubNumberOfMajorTraitsAllowed;
-
-	// check old/new traits
-	if (gGameOptions.fNewTraitSystem)
-	{
-		// exception for special merc
-		//if ( gSkillTraitValues.fAllowSpecialMercTraitsException && pSoldier->ubProfile == gSkillTraitValues.ubSpecialMercID)
-		//{
-		//	bMaxTraits++;
-		//	bMaxMajorTraits++;
-		//}
-		
-		for ( INT8 bCnt = 0; bCnt < min(30,bMaxTraits); bCnt++ )
-		{
-			if ( TwoStagedTrait( uiSkillTraitNumber ) )
-			{
-				if (pSoldier->stats.ubSkillTraits[ bCnt ] == uiSkillTraitNumber)
-				{
-					return( TRUE );
-				}
-				else if ( TwoStagedTrait(pSoldier->stats.ubSkillTraits[ bCnt ]) )
-				{
-					bNumMajorTraitsCounted++;
-				}
-				// if we exceeded the allowed number of major traits, ignore the rest of them
-				if ( bNumMajorTraitsCounted >= min(20,bMaxMajorTraits) )
-				{
-					break;
-				}
-			}
-			else
-			{
-				if (pSoldier->stats.ubSkillTraits[ bCnt ] == uiSkillTraitNumber)
-				{
-					return( TRUE );
-				}
-			}
-		}
-	}
-	else
-	{
-		if (pSoldier->stats.ubSkillTraits[ 0 ] == uiSkillTraitNumber)
-			return( TRUE );
-		if (pSoldier->stats.ubSkillTraits[ 1 ] == uiSkillTraitNumber)
-			return( TRUE );
-	}
-	return( FALSE );
-}
-
-UINT8 NUM_SKILL_TRAITS( SOLDIERTYPE * pSoldier, UINT8 uiSkillTraitNumber )
-{
-	if ( pSoldier == NULL )
-		return( 0 );
-
-	UINT8 ubNumberOfTraits = 0;
-	UINT8 ubNumMajorTraitsCounted = 0;
-	UINT8 ubMaxTraits = gSkillTraitValues.ubMaxNumberOfTraits;
-	UINT8 ubMaxMajorTraits = gSkillTraitValues.ubNumberOfMajorTraitsAllowed;
-
-	// check old/new traits
-	if (gGameOptions.fNewTraitSystem)
-	{
-		// exception for special merc
-		//if ( gSkillTraitValues.fAllowSpecialMercTraitsException && pSoldier->ubProfile == gSkillTraitValues.ubSpecialMercID)
-		//{
-		//	bMaxTraits++;
-		//	bMaxMajorTraits++;
-		//}
-		
-		for ( UINT8 ubCnt = 0; ubCnt < min(30,ubMaxTraits); ubCnt++ )
-		{
-			if ( TwoStagedTrait( uiSkillTraitNumber ) )
-			{
-				if ( pSoldier->stats.ubSkillTraits[ ubCnt ] == uiSkillTraitNumber )
-				{
-					ubNumberOfTraits++;
-					ubNumMajorTraitsCounted++;
-				}
-				else if ( TwoStagedTrait( pSoldier->stats.ubSkillTraits[ ubCnt ] ) )
-				{
-					ubNumMajorTraitsCounted++;
-				}
-				// if we exceeded the allowed number of major traits, ignore the rest of them
-				if ( ubNumMajorTraitsCounted >= min(20,ubMaxMajorTraits) )
-				{
-					break;
-				}
-			}
-			else
-			{
-				if ( pSoldier->stats.ubSkillTraits[ ubCnt ] == uiSkillTraitNumber )
-				{
-					ubNumberOfTraits++;
-				}
-			}
-		}
-		// cannot have more than one same minor trait
-		if( !TwoStagedTrait(uiSkillTraitNumber) )
-			return ( min(1, ubNumberOfTraits) );
-		else
-			return ( min(2, ubNumberOfTraits) );
-	}
-	else
-	{
-		if (pSoldier->stats.ubSkillTraits[ 0 ] == uiSkillTraitNumber)
-			ubNumberOfTraits++;
-		if (pSoldier->stats.ubSkillTraits[ 1 ] == uiSkillTraitNumber)
-			ubNumberOfTraits++;	
-
-		// Electronics, Ambidextrous and Camouflaged can only be of one grade
-		if( uiSkillTraitNumber == ELECTRONICS_OT || 
-			 uiSkillTraitNumber == AMBIDEXT_OT ||
-			  uiSkillTraitNumber == CAMOUFLAGED_OT )
-			return ( min(1, ubNumberOfTraits) );
-		else
-			return ( ubNumberOfTraits );
-	}
-}
-
-UINT8 GetSquadleadersCountInVicinity( SOLDIERTYPE * pSoldier, BOOLEAN fWithHigherLevel, BOOLEAN fDontCheckDistance )
-{
-	UINT8 cnt = 0;
-	UINT8 ubNumberSL = 0;
-
-	// loop through all soldiers around
-	for ( cnt = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID ; cnt <= gTacticalStatus.Team[ pSoldier->bTeam ].bLastID ; cnt++ )
-	{
-		// Get active conscious soldier
-		if (MercPtrs[cnt] != pSoldier &&
-			MercPtrs[cnt]->bActive &&
-			MercPtrs[cnt]->stats.bLife >= OKLIFE &&
-			!MercPtrs[cnt]->IsUnconscious() &&
-			!MercPtrs[cnt]->IsPOW() &&
-			HAS_SKILL_TRAIT(MercPtrs[cnt], SQUADLEADER_NT))
-		{
-			// check if within distance
-			// if both have extended ear, the distance is bigger and they don't need to see each other 
-			// note that enemy always get the bonus if within distance, regardless of extended ears
-			// Flugente: moved around arguments for speed reason
-			if (fDontCheckDistance ||
-				(PythSpacesAway(pSoldier->sGridNo, MercPtrs[cnt]->sGridNo) <= gSkillTraitValues.usSLRadiusExtendedEar &&
-				HasExtendedEarOn(pSoldier, TRUE) &&
-				HasExtendedEarOn(MercPtrs[cnt], TRUE) &&
-				!SectorJammed() &&
-				pSoldier->bDeafenedCounter == 0 &&
-				MercPtrs[cnt]->bDeafenedCounter == 0) ||
-				(PythSpacesAway(pSoldier->sGridNo, MercPtrs[cnt]->sGridNo) <= gSkillTraitValues.usSLRadiusNormal))
-				// sevenfm: disabled for speed reason
-				//SoldierToSoldierLineOfSightTest(pSoldier, MercPtrs[cnt], TRUE, CALC_FROM_ALL_DIRS) &&
-				//SoldierToSoldierLineOfSightTest(MercPtrs[cnt], pSoldier, TRUE, CALC_FROM_ALL_DIRS)))
-			{
-				// If checking for higher level SL
-				// also count in already acquired level increases from other SLs
-				if (fWithHigherLevel)
-				{
-					if ( MercPtrs[ cnt ]->stats.bExpLevel > (pSoldier->stats.bExpLevel+(ubNumberSL*gSkillTraitValues.ubSLEffectiveLevelInRadius)) )
-						ubNumberSL += min( (max(0,(MercPtrs[ cnt ]->stats.bExpLevel - (pSoldier->stats.bExpLevel+(ubNumberSL*gSkillTraitValues.ubSLEffectiveLevelInRadius))))), (NUM_SKILL_TRAITS( MercPtrs[ cnt ], SQUADLEADER_NT )));
-				}
-				else
-				{
-					ubNumberSL += NUM_SKILL_TRAITS( MercPtrs[ cnt ], SQUADLEADER_NT );
-				}
-
-				if (ubNumberSL >= gSkillTraitValues.ubSLMaxBonuses)
-					break;
-			}
-		}
-	}
-
-	// special loop for militia - they can get a bonus from our mercs
-	if ( pSoldier->bTeam == MILITIA_TEAM && ubNumberSL < gSkillTraitValues.ubSLMaxBonuses )
-	{
-		for ( cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID ; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID ; ++cnt )
-		{
-			// Get active conscious soldier
-			if (MercPtrs[ cnt ] != pSoldier && 
-				MercPtrs[ cnt ]->bActive &&
-				MercPtrs[ cnt ]->stats.bLife >= OKLIFE && 
-				!MercPtrs[cnt]->IsUnconscious() &&
-				HAS_SKILL_TRAIT( MercPtrs[ cnt ], SQUADLEADER_NT ))
-			{
-				// check if within distance
-				// Flugente: moved around arguments for speed reason
-				if (fDontCheckDistance ||
-					(PythSpacesAway(pSoldier->sGridNo, MercPtrs[cnt]->sGridNo) <= gSkillTraitValues.usSLRadiusExtendedEar &&
-					HasExtendedEarOn(pSoldier, TRUE) &&
-					HasExtendedEarOn(MercPtrs[cnt], TRUE) &&
-					!SectorJammed() &&
-					pSoldier->bDeafenedCounter == 0 &&
-					MercPtrs[cnt]->bDeafenedCounter == 0) ||
-					(PythSpacesAway(pSoldier->sGridNo, MercPtrs[cnt]->sGridNo) <= gSkillTraitValues.usSLRadiusNormal))
-					// sevenfm: disabled for speed reason
-					//SoldierToSoldierLineOfSightTest(pSoldier, MercPtrs[cnt], TRUE, CALC_FROM_ALL_DIRS) &&
-					//SoldierToSoldierLineOfSightTest(MercPtrs[cnt], pSoldier, TRUE, CALC_FROM_ALL_DIRS)))
-				{
-					// If checking for higher level SL
-					// also count in already acquired level increases from other SLs
-					if (fWithHigherLevel)
-					{
-						if ( MercPtrs[ cnt ]->stats.bExpLevel > (pSoldier->stats.bExpLevel+(ubNumberSL*gSkillTraitValues.ubSLEffectiveLevelInRadius)) )
-							ubNumberSL += min( (max(0,(MercPtrs[ cnt ]->stats.bExpLevel - (pSoldier->stats.bExpLevel+(ubNumberSL*gSkillTraitValues.ubSLEffectiveLevelInRadius))))), (NUM_SKILL_TRAITS( MercPtrs[ cnt ], SQUADLEADER_NT )));
-					}
-					else
-					{
-						ubNumberSL += NUM_SKILL_TRAITS( MercPtrs[ cnt ], SQUADLEADER_NT );
-					}
-
-					if (ubNumberSL >= gSkillTraitValues.ubSLMaxBonuses)
-						break;
-				}
-			}
-		}
-	}
-
-	// 3 bonuses are a max by default
-	return( min( gSkillTraitValues.ubSLMaxBonuses, ubNumberSL));
-}
-
-UINT16 NumberOfDamagedStats( SOLDIERTYPE * pSoldier )
-{
-	UINT16 ubTotalStatsDamaged = 0;
-	for (UINT8 cnt = 0; cnt < NUM_DAMAGABLE_STATS; cnt++)
-	{
-		if (pSoldier->ubCriticalStatDamage[cnt] > 0 )
-			ubTotalStatsDamaged += pSoldier->ubCriticalStatDamage[cnt];
-	}
-
-	// sevenfm: only allow healing starve damaged stats if they can be healed
-	if (pSoldier->CanHealStarveDamagedStat())
-	{
-		ubTotalStatsDamaged += pSoldier->usStarveDamageHealth;
-		ubTotalStatsDamaged += pSoldier->usStarveDamageStrength;
-	}
-
-	return( ubTotalStatsDamaged );
-}
-
-UINT8 RegainDamagedStats( SOLDIERTYPE * pSoldier, UINT16 usAmountRegainedHundredths )
-{
-	UINT16 usStatIncreasement;
-	//BOOLEAN fAnyStatToBeRepaired = FALSE;
-	UINT8 cnt, ubAmountRegained;
-	STR16 sStat = L"";
-
-	UINT8 bStatsReturned = 0;
-
-	// First determine how much we can return
-	ubAmountRegained = (usAmountRegainedHundredths / 100); //transfer to whole numbers
-	usAmountRegainedHundredths %= 100; // keep rest
-	if( usAmountRegainedHundredths > 0 ) // if some remains, solve it as a chance
-	{
-		if (Chance(usAmountRegainedHundredths)) // if rolled true, add one point
-		{
-			ubAmountRegained += 1;
-			usAmountRegainedHundredths = 0;
-		}
-		else // otherwise ignore the rest
-		{
-			usAmountRegainedHundredths = 0;
-		}
-	}
-
-	// sevenfm: always allow to regain stat in hospital
-	if (pSoldier->bAssignment == ASSIGNMENT_HOSPITAL)
-		ubAmountRegained = max(1, ubAmountRegained);
-
-	// return zero if we are not able to heal anything
-	if (ubAmountRegained <= 0)
-		return( 0 );
-		
-	// Second, run through all damagable stats
-	for (cnt = 0; cnt < NUM_DAMAGABLE_STATS; cnt++)
-	{
-		// if we have a damaged stat here
-		if (pSoldier->ubCriticalStatDamage[cnt] > 0 )
-		{
-			if (ubAmountRegained >= pSoldier->ubCriticalStatDamage[cnt])
-			{
-				// if the amount we can return is bigger than what we need, keep the rest, for other stats
-				usStatIncreasement = pSoldier->ubCriticalStatDamage[cnt];
-				ubAmountRegained = max(0,(ubAmountRegained - usStatIncreasement));
-				pSoldier->ubCriticalStatDamage[cnt] = 0;
-			}
-			else
-			{
-				// if not having full amount, heal what we can
-				usStatIncreasement = ubAmountRegained;
-				ubAmountRegained = 0;
-				pSoldier->ubCriticalStatDamage[cnt] = max( 0, (pSoldier->ubCriticalStatDamage[cnt] - usStatIncreasement));
-			}
-			// so we can start regaining the stats
-			if ( usStatIncreasement > 0 )
-			{
-				bStatsReturned += usStatIncreasement; // keep value for feedback
-				
-				switch(cnt) // look on the stat
-				{
-					// actually we only test Health, Dexterity, Agility, Strength and Wisdom now, 
-					// as there are no ways to lost other stats in the current code
-					case DAMAGED_STAT_HEALTH:
-						sStat = sStatGainStrings[0]; // set string
-						pSoldier->stats.bLifeMax += usStatIncreasement;
-						pSoldier->stats.bLife += usStatIncreasement;
-						pSoldier->iHealableInjury -= (usStatIncreasement * 100); // don't forget the healable injury
-						if (pSoldier->iHealableInjury < 0)
-							pSoldier->iHealableInjury = 0;
-						if (pSoldier->stats.bLifeMax >= 100 || pSoldier->stats.bLife >= 100 ) // repair if going too far
-						{
-							pSoldier->stats.bLifeMax = 100;
-							pSoldier->stats.bLife = 100;
-							pSoldier->iHealableInjury = 0;
-							pSoldier->ubCriticalStatDamage[cnt] = 0;
-						}
-						gMercProfiles[ pSoldier->ubProfile ].bLifeMax = pSoldier->stats.bLifeMax; // update profile
-						break;
-					case DAMAGED_STAT_DEXTERITY:
-						sStat = sStatGainStrings[2]; // set string
-						pSoldier->stats.bDexterity += usStatIncreasement;
-						if (pSoldier->stats.bDexterity >= 100 ) // repair if going too far
-						{
-							pSoldier->stats.bDexterity = 100;
-							pSoldier->ubCriticalStatDamage[cnt] = 0;
-						}
-						gMercProfiles[ pSoldier->ubProfile ].bDexterity = pSoldier->stats.bDexterity; // update profile
-						break;
-					case DAMAGED_STAT_AGILITY:
-						sStat = sStatGainStrings[1]; // set string
-						pSoldier->stats.bAgility += usStatIncreasement;
-						if (pSoldier->stats.bAgility >= 100 ) // repair if going too far
-						{
-							pSoldier->stats.bAgility = 100;
-							pSoldier->ubCriticalStatDamage[cnt] = 0;
-						}
-						gMercProfiles[ pSoldier->ubProfile ].bAgility = pSoldier->stats.bAgility; // update profile
-						break;
-					case DAMAGED_STAT_STRENGTH:
-						sStat = sStatGainStrings[9]; // set string
-						pSoldier->stats.bStrength += usStatIncreasement;
-						if (pSoldier->stats.bStrength >= 100 ) // repair if going too far
-						{
-							pSoldier->stats.bStrength = 100;
-							pSoldier->ubCriticalStatDamage[cnt] = 0;
-						}
-						gMercProfiles[ pSoldier->ubProfile ].bStrength = pSoldier->stats.bStrength; // update profile
-						break;
-					case DAMAGED_STAT_WISDOM:
-						sStat = sStatGainStrings[3]; // set string
-						pSoldier->stats.bWisdom += usStatIncreasement;
-						if (pSoldier->stats.bWisdom >= 100 ) // repair if going too far
-						{
-							pSoldier->stats.bWisdom = 100;
-							pSoldier->ubCriticalStatDamage[cnt] = 0;
-						}
-						gMercProfiles[ pSoldier->ubProfile ].bWisdom = pSoldier->stats.bWisdom; // update profile
-						break;
-				}
-				// Throw a message if healed anything
-				if ( gSkillTraitValues.fDORepStShouldThrowMessage && pSoldier->bTeam != ENEMY_TEAM )
-				{
-					if ( usStatIncreasement == 1 )
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_REGAINED_ONE_POINTS_OF_STAT], pSoldier->GetName(), sStat  );
-					else
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_REGAINED_X_POINTS_OF_STATS], pSoldier->GetName(), usStatIncreasement, sStat  );
-				}
-			}
-			//if( pSoldier->ubCriticalStatDamage[cnt] > 0 )
-			//	fAnyStatToBeRepaired = TRUE;
-			
-		}
-	}
-
-	// Flugente: Third, heal damage from starvation if possible
-	if (!gGameOptions.fFoodSystem || gGameOptions.fFoodSystem && ubAmountRegained > 0 && pSoldier->CanHealStarveDamagedStat())
-	{
-		// if we have a damaged stat here
-		if (pSoldier->usStarveDamageHealth > 0 )
-		{
-			if (ubAmountRegained >= pSoldier->usStarveDamageHealth)
-			{
-				// if the amount we can return is bigger than what we need, keep the rest, for other stats
-				usStatIncreasement = pSoldier->usStarveDamageHealth;
-				ubAmountRegained = max(0,(ubAmountRegained - usStatIncreasement));
-				pSoldier->usStarveDamageHealth = 0;
-			}
-			else
-			{
-				// if not having full amount, heal what we can
-				usStatIncreasement = ubAmountRegained;
-				ubAmountRegained = 0;
-				pSoldier->usStarveDamageHealth = max( 0, (pSoldier->usStarveDamageHealth - usStatIncreasement));
-			}
-
-			// so we can start regaining the stats
-			if ( usStatIncreasement > 0 )
-			{
-				bStatsReturned += usStatIncreasement; // keep value for feedback
-				
-				sStat = sStatGainStrings[0]; // set string
-				pSoldier->stats.bLifeMax += usStatIncreasement;
-				pSoldier->stats.bLife += usStatIncreasement;
-				pSoldier->iHealableInjury -= (usStatIncreasement * 100); // don't forget the healable injury
-				if (pSoldier->iHealableInjury < 0)
-					pSoldier->iHealableInjury = 0;
-				if (pSoldier->stats.bLifeMax >= 100 || pSoldier->stats.bLife >= 100 ) // repair if going too far
-				{
-					pSoldier->stats.bLifeMax = 100;
-					pSoldier->stats.bLife = 100;
-					pSoldier->iHealableInjury = 0;
-					pSoldier->usStarveDamageHealth = 0;
-				}
-				gMercProfiles[ pSoldier->ubProfile ].bLifeMax = pSoldier->stats.bLifeMax; // update profile
-
-				// Throw a message if healed anything
-				if ( gSkillTraitValues.fDORepStShouldThrowMessage && pSoldier->bTeam != ENEMY_TEAM )
-				{
-					if ( usStatIncreasement == 1 )
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_REGAINED_ONE_POINTS_OF_STAT], pSoldier->GetName(), sStat  );
-					else
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_REGAINED_X_POINTS_OF_STATS], pSoldier->GetName(), usStatIncreasement, sStat  );
-				}
-			}
-		}
-
-		// if we have a damaged stat here
-		if (pSoldier->usStarveDamageStrength > 0 )
-		{
-			if (ubAmountRegained >= pSoldier->usStarveDamageStrength)
-			{
-				// if the amount we can return is bigger than what we need, keep the rest, for other stats
-				usStatIncreasement = pSoldier->usStarveDamageStrength;
-				ubAmountRegained = max(0,(ubAmountRegained - usStatIncreasement));
-				pSoldier->usStarveDamageStrength = 0;
-			}
-			else
-			{
-				// if not having full amount, heal what we can
-				usStatIncreasement = ubAmountRegained;
-				ubAmountRegained = 0;
-				pSoldier->usStarveDamageStrength = max( 0, (pSoldier->usStarveDamageStrength - usStatIncreasement));
-			}
-
-			// so we can start regaining the stats
-			if ( usStatIncreasement > 0 )
-			{
-				bStatsReturned += usStatIncreasement; // keep value for feedback
-				
-				sStat = sStatGainStrings[9]; // set string
-				pSoldier->stats.bStrength += usStatIncreasement;
-				if (pSoldier->stats.bStrength >= 100 ) // repair if going too far
-				{
-					pSoldier->stats.bStrength = 100;
-					pSoldier->usStarveDamageStrength = 0;
-				}
-				gMercProfiles[ pSoldier->ubProfile ].bStrength = pSoldier->stats.bStrength; // update profile
-
-				// Throw a message if healed anything
-				if ( gSkillTraitValues.fDORepStShouldThrowMessage && pSoldier->bTeam != ENEMY_TEAM )
-				{
-					if ( usStatIncreasement == 1 )
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_REGAINED_ONE_POINTS_OF_STAT], pSoldier->GetName(), sStat  );
-					else
-						ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_REGAINED_X_POINTS_OF_STATS], pSoldier->GetName(), usStatIncreasement, sStat  );
-				}
-			}
-		}
-	}
-
-	// Done, return what we healed
-	return( bStatsReturned );
-}
 
 ////////////////////////////////////////////////////////////////////////////////////////////
 // SANDRO - Improved Interrupt System
@@ -24990,7 +18135,7 @@ BOOLEAN ResolvePendingInterrupt( SOLDIERTYPE * pSoldier, UINT8 ubInterruptType )
 			if (!pInterrupter->bActive ||
 				!pInterrupter->bInSector ||
 				!pInterrupter->CanInterrupt() ||				
-				pInterrupter->bTeam == gbPlayerNum && pInterrupter->bAssignment >= ON_DUTY)
+				pInterrupter->bTeam == OUR_TEAM && pInterrupter->bAssignment >= ON_DUTY)
 				continue;			// not active
 
 			if ( pSoldier->bTeam == pInterrupter->bTeam )
@@ -25147,7 +18292,7 @@ BOOLEAN ResolvePendingInterrupt( SOLDIERTYPE * pSoldier, UINT8 ubInterruptType )
 													(pTeammate->stats.bAgility * 2) + 
 													(pTeammate->stats.bWisdom) ) / 100 );
 							// add bonus per Squadleader trait of the original interrupter
-							if ( HAS_SKILL_TRAIT( pInterrupter, SQUADLEADER_NT ) && gGameOptions.fNewTraitSystem )
+							if ( HAS_SKILL_TRAIT( pInterrupter, SQUADLEADER_NT ) )
 							{
 								usColIntChance += gSkillTraitValues.ubSLCollectiveInterruptsBonus * NUM_SKILL_TRAITS( pInterrupter, SQUADLEADER_NT );							
 							}
@@ -25296,320 +18441,6 @@ BOOLEAN DecideAltAnimForBigMerc( SOLDIERTYPE * pSoldier )
 	return FALSE;
 }
 
-BOOLEAN TwoStagedTrait( UINT8 uiSkillTraitNumber )
-{
-	return( uiSkillTraitNumber > 0 && (uiSkillTraitNumber <= NUM_ORIGINAL_MAJOR_TRAITS || uiSkillTraitNumber == COVERT_NT) );
-}
-
-BOOLEAN GetRadioOperatorSignal(UINT8 usOwner, INT32* psTargetGridNo)
-{
-	// get the 'real owner'
-	if ( usOwner > 1 )
-	{
-		// a merc planted this - if he's a radio operator, use his gridno
-		SOLDIERTYPE* pSoldier = MercPtrs[usOwner - 2];
-
-		if ( pSoldier && pSoldier->CanUseRadio(FALSE) && pSoldier->bActive && pSoldier->bInSector && ( pSoldier->sSectorX == gWorldSectorX ) && ( pSoldier->sSectorY == gWorldSectorY ) && ( pSoldier->bSectorZ == gbWorldSectorZ) )
-		{
-			*psTargetGridNo = pSoldier->sGridNo;
-			//! sevenfm: what's this for?
-			// pSoldier->bSide;
-			return TRUE;
-		}
-	}
-	// check for the side that ordered this
-	else
-	{
-		UINT8 bTeam = MILITIA_TEAM;
-		if ( usOwner )
-			bTeam = ENEMY_TEAM;
-
-		SOLDIERTYPE* pSoldier = NULL;
-		INT32 cnt = gTacticalStatus.Team[ bTeam ].bFirstID;
-		INT32 lastid = gTacticalStatus.Team[ bTeam ].bLastID;
-		for ( pSoldier = MercPtrs[ cnt ]; cnt <= lastid; ++cnt, ++pSoldier)
-		{
-			if ( pSoldier && pSoldier->CanUseRadio(FALSE) && pSoldier->bActive && pSoldier->bInSector && ( pSoldier->sSectorX == gWorldSectorX ) && ( pSoldier->sSectorY == gWorldSectorY ) && ( pSoldier->bSectorZ == gbWorldSectorZ) )
-			{
-				*psTargetGridNo = pSoldier->sGridNo;
-				//! sevenfm: what's this for?
-				//pSoldier->bSide;
-				return TRUE;
-			}
-		}
-	}
-
-	return FALSE;
-}
-
-BOOLEAN IsValidArtilleryOrderSector( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, UINT8 bTeam )
-{
-	// is the sector valid?
-	if ( bSectorZ > 0 || sSectorX < 1 || sSectorX >= MAP_WORLD_X - 1 || sSectorY < 1 || sSectorY >= MAP_WORLD_Y - 1 )
-		return FALSE;
-
-	UINT16 usEnemies = (UINT16)NumEnemiesInAnySector( sSectorX, sSectorY, bSectorZ );
-	UINT16 usMilitia = (UINT16)GetNumberOfMilitiaInSector( sSectorX, sSectorY, (INT16)bSectorZ );
-	// sevenfm: r8380
-	//UINT16 usMercs   = (UINT16)PlayerMercsInSector( (UINT8)sSectorX, (UINT8)sSectorY, (UINT8)bSectorZ );
-	// sevenfm: r8399
-	//UINT16 usMercs = NumPlayerTeamMembersInSector( sSectorX, sSectorY, bSectorZ );
-	UINT16 usMercs = (UINT16)PlayerMercsInSector( (UINT8)sSectorX, (UINT8)sSectorY, (UINT8)bSectorZ );
-
-	SECTORINFO *pSectorInfo = &(SectorInfo[SECTOR( sSectorX, sSectorY )]);
-
-	// sector must be free of members of an opposing team
-	if ( bTeam == ENEMY_TEAM )
-	{
-		if ( !usEnemies || usMilitia || usMercs )
-			return FALSE;
-
-		// there have to be enough guys here to fire at least one shot
-		if ( usEnemies < gSkillTraitValues.usVOMortarCountDivisor )
-			return FALSE;
-
-		if ( (usEnemies * gSkillTraitValues.usVOMortarPointsAdmin) < (gSkillTraitValues.usVOMortarShellDivisor * (usEnemies / gSkillTraitValues.usVOMortarCountDivisor)) )
-			return FALSE;
-
-		// cannot fire if artillery was used recently
-		if ( GetWorldTotalMin( ) < pSectorInfo->uiTimeAIArtillerywasOrdered + gSkillTraitValues.bVOArtillerySectorFrequency )
-			return FALSE;
-	}
-	else if ( bTeam == MILITIA_TEAM )
-	{
-		if ( usEnemies || !usMilitia )
-			return FALSE;
-
-		// there have to be enough guys here to fire at least one shot
-		if ( usMilitia < gSkillTraitValues.usVOMortarCountDivisor )
-			return FALSE;
-
-		if ( (usMilitia * gSkillTraitValues.usVOMortarPointsAdmin) < (gSkillTraitValues.usVOMortarShellDivisor * (usMilitia / gSkillTraitValues.usVOMortarCountDivisor)) )
-			return FALSE;
-
-		// cannot fire if artillery was used recently
-		if ( GetWorldTotalMin( ) < pSectorInfo->uiTimeAIArtillerywasOrdered + gSkillTraitValues.bVOArtillerySectorFrequency )
-			return FALSE;
-	}
-	else if ( bTeam == OUR_TEAM )
-	{
-		if ( usEnemies || !usMercs )
-			return FALSE;
-
-		// we can relay orders only if someone in the sector has a working radio set and a mortar
-		BOOLEAN activeradio = FALSE;
-		BOOLEAN mortarfound = FALSE;
-		SOLDIERTYPE* pSoldier = NULL;
-		INT32 cnt = gTacticalStatus.Team[ bTeam ].bFirstID;
-		INT32 lastid = gTacticalStatus.Team[ bTeam ].bLastID;
-		for ( pSoldier = MercPtrs[ cnt ]; cnt <= lastid; ++cnt, ++pSoldier)
-		{
-			// check if soldier exists in this sector, and is on duty
-			if ( !pSoldier || !pSoldier->bActive || pSoldier->sSectorX != sSectorX || pSoldier->sSectorY != sSectorY || pSoldier->bSectorZ != bSectorZ || pSoldier->bAssignment > ON_DUTY )
-				continue;
-
-			if ( pSoldier->CanUseRadio(FALSE) )
-				activeradio = TRUE;
-
-			if ( pSoldier->HasMortar() )
-				mortarfound = TRUE;
-		}
-
-		if ( !activeradio || !mortarfound )
-			return FALSE;
-	}
-
-	return TRUE;
-}
-
-BOOLEAN SectorJammed()
-{
-	// check every soldier: are we jamming frequencies?
-	SOLDIERTYPE* pSoldier = NULL;
-	INT32 cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
-	INT32 lastid = MAX_NUM_SOLDIERS;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt < lastid; ++cnt, ++pSoldier)
-	{
-		if ( pSoldier->sSectorX == gWorldSectorX && pSoldier->sSectorY == gWorldSectorY && pSoldier->bSectorZ == gbWorldSectorZ && pSoldier->stats.bLife > 0 && pSoldier->IsJamming() )
-			return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN TeamIsScanning(INT8 bTeam)
-{
-	if( bTeam >= MAXTEAMS )
-	{
-		return FALSE;
-	}
-
-	// check every soldier: are we jamming frequencies?
-	SOLDIERTYPE* pSoldier = NULL;
-	INT32 cnt = gTacticalStatus.Team[ bTeam ].bFirstID;
-	INT32 lastid = gTacticalStatus.Team[ bTeam ].bLastID;
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= lastid; ++cnt, ++pSoldier)
-	{
-		if ( pSoldier->sSectorX == gWorldSectorX && pSoldier->sSectorY == gWorldSectorY && pSoldier->bSectorZ == gbWorldSectorZ && pSoldier->stats.bLife > 0 && pSoldier->IsScanning() )
-			return TRUE;
-	}
-
-	return FALSE;
-}
-
-// bonus for snipers firing at this location (we get this if there are spotters)
-UINT16	GridNoSpotterCTHBonus( SOLDIERTYPE* pSniper, INT32 sGridNo, INT8 bTeam)
-{
-	CHECKF(pSniper);
-	CHECKF(!TileIsOutOfBounds(sGridNo));
-
-	UINT16 bestvalue = 0;
-	UINT16 usCounter;
-
-	SOLDIERTYPE* pSoldier = NULL;
-	INT32 cnt = gTacticalStatus.Team[ bTeam ].bFirstID;
-	INT32 lastid = gTacticalStatus.Team[ bTeam ].bLastID;
-
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= lastid; ++cnt, ++pSoldier)
-	{
-		if ( pSoldier != pSniper && 
-			pSoldier->sSectorX == gWorldSectorX && 
-			pSoldier->sSectorY == gWorldSectorY && 
-			pSoldier->bSectorZ == gbWorldSectorZ &&
-			pSoldier->IsSpotting() &&
-			!TileIsOutOfBounds(pSoldier->sFocusGridNo) &&
-			PythSpacesAway(pSoldier->sFocusGridNo, sGridNo) <= pSoldier->GetSpottingRadius() &&
-			PythSpacesAway(pSoldier->sGridNo, pSniper->sGridNo) <= gGameExternalOptions.usSpotterRange)
-		{
-			BOOLEAN targetseen = FALSE;
-
-			UINT usID = WhoIsThere2( sGridNo, pSniper->bTargetLevel );
-
-			// is someone is at the sGridNo, check whether the spotter can see any part of him check whether head can be seen)
-			if ( usID != NOBODY && SoldierToSoldierLineOfSightTest( pSoldier, MercPtrs[usID], 0, NO_DISTANCE_LIMIT, AIM_SHOT_HEAD ) > 0 )
-				targetseen = TRUE;
-			// otherwise check whether we can see the ground floor
-			else if ( SoldierToVirtualSoldierLineOfSightTest( pSoldier, sGridNo, pSniper->pathing.bLevel, ANIM_PRONE, FALSE, NO_DISTANCE_LIMIT ) > 0 )
-				targetseen = TRUE;
-
-			if ( targetseen )
-			{
-				// spotter items are used to determine effectiveness. cap each hand item to a maximum of 100 pts (to keep players from using guns with tons of attachments that have been declared 'spotter items')
-				UINT16 itembonus = 0;
-				if ( pSoldier->inv[HANDPOS].exists() )
-					itembonus += min(100, GetObjectModifier( pSoldier, &(pSoldier->inv[ HANDPOS ]), gAnimControl[ pSoldier->usAnimState ].ubEndHeight, ITEMMODIFIER_SPOTTER ) );
-				
-				usCounter = pSoldier->usSkillCounter[SOLDIER_COUNTER_SPOTTER];
-
-				// base spotter effectivity depends on 40% items, 30% experience, 20% marksmanship an 10% leadership 
-				// the nominal value is between 0 and 1000 (though the actual value can be raised higher, due to effective stat and level boni)
-				// sevenfm: use Wisdom instead of leadership, also doubled value of itembonus to actually reach theoretical value 1000
-				//UINT32 value = 4 * itembonus + 30 * EffectiveExpLevel(pSoldier, TRUE) + EffectiveMarksmanship(pSoldier) + EffectiveWisdom(pSoldier) + EffectiveLeadership(pSoldier);
-				UINT32 value = 4 * itembonus + 30 * EffectiveExpLevel(pSoldier, TRUE) + EffectiveMarksmanship(pSoldier) + 2 * EffectiveWisdom(pSoldier);
-
-				// sevenfm: bonus for scout trait
-				if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
-				{
-					value += 200;
-				}
-				
-				// lowered effectivity if we're fatigued
-				ReducePointsForFatigue( pSoldier, &value );
-
-				// lowered effectivity if we're wounded
-				value = (value * pSoldier->stats.bLife / pSoldier->stats.bLifeMax);
-				
-				// effectivity of spotter and sniper working together in percent
-				UINT16 effectivity = 100;
-
-				// sociable mercs get a bonus, loners get a malus
-				if ( OKToCheckOpinion(pSoldier->ubProfile) )
-				{
-					MERCPROFILESTRUCT*	pProfile = &(gMercProfiles[ pSoldier->ubProfile ]);
-
-					switch( pProfile->bCharacterTrait )
-					{
-					case CHAR_TRAIT_SOCIABLE:
-						effectivity += 10;
-						break;
-
-					case CHAR_TRAIT_LONER:
-						effectivity -= 10;
-						break;
-					}
-				}
-
-				if ( OKToCheckOpinion(pSniper->ubProfile) )
-				{
-					MERCPROFILESTRUCT*	pProfile_Sniper = &(gMercProfiles[ pSniper->ubProfile ]);
-
-					switch( pProfile_Sniper->bCharacterTrait )
-					{
-					case CHAR_TRAIT_SOCIABLE:
-						effectivity += 10;
-						break;
-
-					case CHAR_TRAIT_LONER:
-						effectivity -= 10;
-						break;
-					}
-				}
-
-				// relation between sniper and spotter is important - they need to trust each other (-50 to 50)
-				INT8 relation = min( 2*BUDDY_OPINION, max( 2*HATED_OPINION, SoldierRelation(pSoldier, pSniper) + SoldierRelation(pSniper, pSoldier) ) );
-
-				// relation counts twice. Also account for special background. Effectivity cannot be lower than 0%!
-				effectivity = max(0, effectivity + 2 * relation + pSoldier->GetBackgroundValue(BG_PERC_SPOTTER) );
-				
-				// a good relation boosts value tremendously - a bad relation makes spotting useless
-				// the spotter background also alters effectiveness
-				// -> value between 0 and 2000
-				value = (value * effectivity ) / 100;
-
-				// longer spotting gives a linear bonus - up to 100% -> value between 0 and 4600
-				value = value * min(usCounter, gGameExternalOptions.usSpotterPreparationTurns) / gGameExternalOptions.usSpotterPreparationTurns;
-				
-				// sevenfm: reduce effect on close distance
-				if (PythSpacesAway(pSoldier->sGridNo, sGridNo) < 2 * gGameExternalOptions.usSpotterRange)
-					value = value * PythSpacesAway(pSoldier->sGridNo, sGridNo) / (2 * gGameExternalOptions.usSpotterRange);
-
-				value = (value * gGameExternalOptions.usSpotterMaxCTHBoost) / 2000;
-								
-				if ( value > bestvalue )
-					bestvalue = value;
-			}
-		}
-	}
-
-	// limit value
-	bestvalue = min(gGameExternalOptions.usSpotterMaxCTHBoost, bestvalue);
-
-	return bestvalue;
-}
-
-BOOLEAN	HasSpotterNearby(SOLDIERTYPE* pSniper, INT8 bTeam)
-{
-	CHECKF(pSniper);
-
-	SOLDIERTYPE* pSoldier = NULL;
-	INT32 cnt = gTacticalStatus.Team[bTeam].bFirstID;
-	INT32 lastid = gTacticalStatus.Team[bTeam].bLastID;
-
-	for (pSoldier = MercPtrs[cnt]; cnt <= lastid; ++cnt, ++pSoldier)
-	{
-		if (pSoldier != pSniper &&
-			pSoldier->sSectorX == gWorldSectorX &&
-			pSoldier->sSectorY == gWorldSectorY &&
-			pSoldier->bSectorZ == gbWorldSectorZ &&
-			pSoldier->IsSpotting() &&
-			PythSpacesAway(pSoldier->sGridNo, pSniper->sGridNo) <= gGameExternalOptions.usSpotterRange)
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
-}
 
 // get overt penalty duration in AP for using an animation
 BOOLEAN	CheckSuspiciousAnimation(UINT16 usAnimation)
@@ -25661,31 +18492,6 @@ BOOLEAN	CheckSuspiciousAnimation(UINT16 usAnimation)
 	return FALSE;
 }
 
-void SetDamageDisplayCounter(SOLDIERTYPE* pSoldier)
-{
-	INT16 sOffsetX, sOffsetY;
-
-	if( pSoldier->flags.fDisplayDamage )
-	{
-		pSoldier->bDisplayDamageCount = 0;
-		return;
-	}
-
-	pSoldier->flags.fDisplayDamage = TRUE;
-	pSoldier->bDisplayDamageCount = 0;
-
-	if ( pSoldier->ubBodyType == QUEENMONSTER )
-	{
-		pSoldier->sDamageX = 0;
-		pSoldier->sDamageY = 0;
-	}
-	else
-	{
-		GetSoldierAnimOffsets( pSoldier, &sOffsetX, &sOffsetY );
-		pSoldier->sDamageX = sOffsetX;
-		pSoldier->sDamageY = sOffsetY;
-	}
-}
 
 void StopCoweringAnimation( SOLDIERTYPE* pSoldier)
 {
@@ -25717,1716 +18523,4 @@ void StopCoweringAnimation( SOLDIERTYPE* pSoldier)
 	pSoldier->usSoldierFlagMask2 &= ~SOLDIER_STARTED_COWERING;
 }
 
-INT8 SOLDIERTYPE::CalcNewShock( void )
-{
-	INT8 bShock = this->aiData.bShock;
 
-	// sevenfm: new shock calculation
-	if (this->ubAPsLostToSuppression || this->aiData.bUnderFire)
-	{
-		if( gGameOptions.fNewTraitSystem &&
-			this->ubProfile != NO_PROFILE &&
-			(gMercProfiles[ this->ubProfile ].bCharacterTrait == CHAR_TRAIT_DAUNTLESS || gMercProfiles[ this->ubProfile ].bDisability == PSYCHO) )
-		{
-			// dauntless/psycho will lose 1/2 shock with high morale
-			bShock = bShock * 100 / (100 + this->aiData.bMorale);
-		}
-		else
-		{
-			// soldier will lose 1/4 shock with high morale
-			bShock = bShock * 300 / (300 + this->aiData.bMorale);
-		}
-	}
-	else
-	{
-		bShock = bShock / 2;
-	}
-
-	if ( this->IsZombie() )
-	{
-		bShock = 0;
-	}
-
-	return bShock;
-}
-
-BOOLEAN SOLDIERTYPE::HasItem(UINT16 usItem)
-{
-	for (size_t bLoop = 0, invsize = inv.size(); bLoop < invsize; ++bLoop)
-	{
-		if ( inv[bLoop].exists( ) == true && inv[bLoop].usItem == usItem )
-			return TRUE;
-	}
-
-	return FALSE;
-}
-
-// AI-only: detonate grenade. Do NOT, repeat, NOT use this with mercs!
-BOOLEAN		SOLDIERTYPE::SelfDetonate( )
-{
-	if ( !(this->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL) )
-		return FALSE;
-
-	for (size_t bLoop = 0, invsize = inv.size(); bLoop < invsize; ++bLoop)
-	{
-		if ( inv[bLoop].exists( ) == true && inv[bLoop].usItem == this->aiData.usActionData )
-		{
-			IgniteExplosion( this->ubID, this->sX, this->sY, (INT16)(gpWorldLevelData[this->sGridNo].ubHeight), this->sGridNo, inv[bLoop].usItem, this->pathing.bLevel, this->ubDirection );
-
-			// Remove item!
-			DeleteObj( &(this->inv[bLoop]) );
-
-			return TRUE;
-		}
-	}
-
-	return FALSE;
-}
-
-// AI-only: can we heal a wounded ally? Do NOT, repeat, NOT use this with mercs!
-BOOLEAN	SOLDIERTYPE::CanMedicAI()
-{
-	// sevenfm: allow militia to become medics
-	if ( this->bTeam != ENEMY_TEAM && this->bTeam != MILITIA_TEAM )
-		return FALSE;
-
-	// this is not for tanks
-	// sevenfm: changed to merc bodytype check
-	//if ( TANK(this) )
-	if(!this->IsMercBodyType())	
-		return FALSE;
-
-	// sevenfm: AI medics need doctor skill and medical bag
-	if (HAS_SKILL_TRAIT(this, DOCTOR_NT) && FindMedKit(this) != NO_SLOT)
-		return TRUE;
-
-	return FALSE;
-}
-
-// sevenfm: can bandage but not heal
-BOOLEAN SOLDIERTYPE::CanFirstAidAI()
-{
-	if (this->bTeam != ENEMY_TEAM && this->bTeam != MILITIA_TEAM)
-		return FALSE;
-
-	if (!this->IsMercBodyType())
-		return FALSE;
-
-	// sevenfm: AI can use first aid without medical skill
-	if (FindFirstAidKit(this) != NO_SLOT)
-		return TRUE;
-
-	return FALSE;
-}
-
-// AI-only: heal a nearby friend. Do NOT, repeat, NOT use this with mercs!
-BOOLEAN		SOLDIERTYPE::AIDoctorFriend()
-{
-	if (this->bTeam != ENEMY_TEAM && this->bTeam != MILITIA_TEAM)
-		return FALSE;
-
-	// we can only free people we are facing
-	INT32 nextGridNoinSight = NewGridNo( this->sGridNo, DirectionInc( this->ubDirection ) );
-
-	UINT8 target = WhoIsThere2( nextGridNoinSight, this->pathing.bLevel );
-
-	// is there somebody?
-	if ( target != NOBODY )
-	{
-		SOLDIERTYPE* pSoldier = MercPtrs[target];
-
-		if ( pSoldier->bTeam != ENEMY_TEAM && pSoldier->bTeam != MILITIA_TEAM )
-			return FALSE;
-
-		// this is only for humans with merc bodytype
-		if ( !pSoldier->IsMercBodyType() )
-			return FALSE;
-
-		// if this guy is wounded should always be the case, otherwise this function was called needlessly
-		if ( pSoldier->iHealableInjury > 0 )
-		{
-			// move medkit into hand - if we don't have a medkit in our hands, abort
-			if (!MakeSureMedKitIsInHand(this, true))
-				return FALSE;
-
-			// sevenfm: first change to stationary
-			this->SoldierGotoStationaryStance();
-
-			// sevenfm: change target to stationary
-			if (pSoldier->stats.bLife >= OKLIFE && pSoldier->bBreath >= OKBREATH && !pSoldier->bCollapsed)
-				pSoldier->SoldierGotoStationaryStance();
-			else if (pSoldier->stats.bLife > 0)
-				pSoldier->ChangeSoldierState(PRONE_LAY_FROMHIT, 0, FALSE);
-
-			if( gAnimControl[ this->usAnimState ].ubEndHeight == ANIM_CROUCH )
-			{
-				this->EVENT_InitNewSoldierAnim( START_AID, 0 , FALSE );
-			}
-			else
-			{
-				// sevenfm: just deduct APs
-				DeductPoints(this, APBPConstants[AP_START_FIRST_AID], 0);
-			}
-
-			// AI medics always perform surgery
-			// sevenfm: only if has medical kit and skills
-			if (Item[this->inv[HANDPOS].usItem].medicalkit &&
-				gGameOptions.fNewTraitSystem &&
-				//NUM_SKILL_TRAITS(this, DOCTOR_NT) >= gSkillTraitValues.ubDONumberTraitsNeededForSurgery)
-				HAS_SKILL_TRAIT(this, DOCTOR_NT))
-			{
-				this->fDoingSurgery = TRUE;
-			}
-
-			//this->fDoingSurgery = TRUE;
-
-			UINT16 usKitPts = TotalPoints( &(this->inv[ HANDPOS ] ) );
-
-			// note the current hp
-			INT8 oldlife = pSoldier->stats.bLife;
-
-			UINT16 uiPointsUsed = this->SoldierDressWound( pSoldier, usKitPts, usKitPts );
-
-			this->fDoingSurgery = FALSE;
-
-			UseKitPoints( &(this->inv[ HANDPOS ] ), (UINT16)(uiPointsUsed * 0.1), this );
-
-			// healing done will be displayed the next time the player sees this soldier
-			pSoldier->flags.fDisplayDamage = TRUE;
-			pSoldier->sDamage -= pSoldier->stats.bLife - oldlife;
-
-			// alert both soldiers
-			this->aiData.bAlertStatus	  = max(this->aiData.bAlertStatus,  STATUS_RED);
-			pSoldier->aiData.bAlertStatus = max(pSoldier->aiData.bAlertStatus,  STATUS_RED);
-
-			return TRUE;
-		}
-	}
-
-	return FALSE;
-}
-
-// AI-only: heal self. Do NOT, repeat, NOT use this with mercs!
-BOOLEAN		SOLDIERTYPE::AIDoctorSelf()
-{
-	if ( this->bTeam != ENEMY_TEAM && this->bTeam != MILITIA_TEAM )
-		return FALSE;
-
-	// if this guy is wounded, heal him (should always be the case, otherwise this function was called needlessly)
-	if ( this->iHealableInjury > 0 )
-	{
-		// move medkit into hand - if we don't have a medkit in our hands, abort
-		if (!MakeSureMedKitIsInHand(this, true))
-			return FALSE;
-
-		// sevenfm: first change to stationary
-		this->SoldierGotoStationaryStance();
-
-		if( gAnimControl[ this->usAnimState ].ubEndHeight == ANIM_CROUCH )
-		{
-			this->EVENT_InitNewSoldierAnim( START_AID, 0 , FALSE );
-		}
-		else
-		{
-			// sevenfm: just deduct APs
-			DeductPoints(this, APBPConstants[AP_START_FIRST_AID], 0);
-		}
-
-		// AI medics always perform surgery
-		// sevenfm: only if has medical kit and skills
-		if (Item[this->inv[HANDPOS].usItem].medicalkit &&
-			gGameOptions.fNewTraitSystem && 
-			//NUM_SKILL_TRAITS(this, DOCTOR_NT) >= gSkillTraitValues.ubDONumberTraitsNeededForSurgery)
-			HAS_SKILL_TRAIT(this, DOCTOR_NT))
-		{
-			this->fDoingSurgery = TRUE;
-		}
-
-		//this->fDoingSurgery = TRUE;
-
-		UINT16 usKitPts = TotalPoints( &(this->inv[ HANDPOS ] ) );
-
-		// note the current hp
-		INT8 oldlife = this->stats.bLife;
-
-		UINT16 uiPointsUsed = this->SoldierDressWound( this, usKitPts, usKitPts );
-
-		this->fDoingSurgery = FALSE;
-
-		UseKitPoints( &(this->inv[ HANDPOS ] ), (UINT16)(uiPointsUsed * 0.1), this );
-
-		// healing done will be displayed the next time the player sees this soldier
-		this->flags.fDisplayDamage = TRUE;
-		this->sDamage -= this->stats.bLife - oldlife;
-
-		// alert ourself
-		this->aiData.bAlertStatus	  =max(this->aiData.bAlertStatus,  STATUS_RED);
-
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::InHelicopter(void)
-{
-	if (this->bAssignment == VEHICLE && iHelicopterVehicleId != -1 && this->iVehicleId == iHelicopterVehicleId)
-	{
-			return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsPOW( void )
-{
-	if( this->usSoldierFlagMask & SOLDIER_POW )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsEmptyVehicle( void )
-{
-	if( this->IsVehicle() && GetNumberInVehicle( this->bVehicleID ) == 0 )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsVehicle( void )
-{
-	if (this->ubWhatKindOfMercAmI == MERC_TYPE__VEHICLE || this->flags.uiStatusFlags & SOLDIER_VEHICLE)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsTank( void )
-{
-	if( TANK(this) )
-		return TRUE;
-	
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsCivilian(void)
-{
-	//BOOLEAN fCivilian = (this->bTeam == CIV_TEAM && (this->ubCivilianGroup == NON_CIV_GROUP || this->aiData.bNeutral || (this->ubBodyType >= FATCIV && this->ubBodyType <= CRIPPLECIV)));
-	BOOLEAN fCivilian = (this->bTeam == CIV_TEAM && 
-						(this->ubCivilianGroup == NON_CIV_GROUP || this->aiData.bNeutral && gTacticalStatus.fCivGroupHostile[this->ubCivilianGroup] == CIV_GROUP_NEUTRAL ||	this->ubBodyType >= FATCIV && this->ubBodyType <= CRIPPLECIV));
-
-	return fCivilian;
-}
-
-BOOLEAN SOLDIERTYPE::IsBoxer( void )
-{
-	if( this->flags.uiStatusFlags & SOLDIER_BOXER )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE:: IsDragged(void)
-{
-	SOLDIERTYPE *pSoldier;
-	for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
-	{
-		pSoldier = MercPtrs[uiLoop];
-		if (pSoldier && pSoldier->ubDragPersonID == this->ubID)
-		{
-			return TRUE;
-		}
-	}
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsCrow(void)
-{
-	if (this->ubBodyType == CROW)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsRobot( void )
-{
-	if( AM_A_ROBOT( this ) )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsCovert( void )
-{
-	if( this->IsCovertCiv() || this->IsCovertSoldier() )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsCovertCiv( void )
-{
-	if( this->usSoldierFlagMask & SOLDIER_COVERT_CIV )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsCovertCivSpecial( void )
-{
-	if( this->usSoldierFlagMask & SOLDIER_COVERT_CIV && this->usSoldierFlagMask & SOLDIER_COVERT_NPC_SPECIAL )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsCovertSoldier( void )
-{
-	if( this->usSoldierFlagMask & SOLDIER_COVERT_SOLDIER )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsMercBodyType( void )
-{
-	if (IS_MERC_BODY_TYPE(this))
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsMaleBodyType(void)
-{
-	if (this->ubBodyType == REGMALE || this->ubBodyType == STOCKYMALE || this->ubBodyType == BIGMALE)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsFemaleBodyType(void)
-{
-	if (this->ubBodyType == REGFEMALE)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsKidBodyType(void)
-{
-	if (this->ubBodyType == KIDCIV || this->ubBodyType == HATKIDCIV)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsCivBodyType(void)
-{
-	if (IS_CIV_BODY_TYPE(this))
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsCivMaleBodyType(void)
-{
-	if (this->ubBodyType == FATCIV || this->ubBodyType == MANCIV || this->ubBodyType == CRIPPLECIV)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsCivFemaleBodyType(void)
-{
-	if (this->ubBodyType == MINICIV || this->ubBodyType == DRESSCIV)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsHumanBodyType(void)
-{
-	if (IsMercBodyType() || IsCivBodyType())
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsMonster( void )
-{
-	if( this->flags.uiStatusFlags & SOLDIER_MONSTER )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsSoldierPC( void )
-{
-	if( this->flags.uiStatusFlags & SOLDIER_PC )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsCowering( void )
-{
-	if( this->usAnimState == COWERING || this->usAnimState == COWERING_PRONE )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsUnconscious(void)
-{
-	if (this->bCollapsed && this->bBreath < OKBREATH)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsGivingAid(void)
-{
-	if (this->usAnimState == GIVING_AID || this->usAnimState == GIVING_AID_PRN || this->usAnimState == START_AID || this->usAnimState == START_AID_PRN)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsGassed(void)
-{
-	if (this->flags.uiStatusFlags & SOLDIER_GASSED)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::HighWoodCamo(void)
-{
-	if (this->wornCamo >= 65)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::HighDesertCamo(void)
-{
-	if (this->wornDesertCamo >= 65)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::HighUrbanCamo(void)
-{
-	if (this->wornUrbanCamo >= 65)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::HighSnowCamo(void)
-{
-	if (this->wornSnowCamo >= 65)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::HighWornStealth(void)
-{
-	if (GetWornStealth(this) >= 65)
-		return TRUE;
-
-	return FALSE;
-}
-
-extern BOOLEAN InLightAtNight(INT32 sGridNo, INT8 bLevel);
-
-BOOLEAN SOLDIERTYPE::IsHidingInShadow(BOOLEAN fStartCheck)
-{
-	if (this->bInSector &&
-		this->HasBackgroundFlag(BACKGROUND_SHADOW_HIDING) &&
-		this->AnimEndHeight() < ANIM_STAND &&
-		(!fStartCheck || this->bStealthMode) &&
-		this->GetBestEquippedFlashLightRange() == 0 &&
-		!InLightAtNight(this->sGridNo, this->pathing.bLevel) &&
-		!this->IsWearingBackpack() &&
-		FindShadowAtSpot(this->sGridNo, this->pathing.bLevel) &&
-		(!fStartCheck || CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_LONER) == 0) &&
-		!(this->usSoldierFlagMask & SOLDIER_ENEMY_OBSERVEDTHISTURN) &&
-		!EnemySeenSoldierRecently(this, SEEN_LAST_TURN, FALSE) &&
-		!EnemyHeardSoldierRecently(this, HEARD_LAST_TURN, FALSE) &&
-		!(this->usSoldierFlagMask & SOLDIER_SPENT_AP) &&
-		this->bBleeding <= MIN_BLEEDING_THRESHOLD)
-		return TRUE;
-
-	return FALSE;
-}
-
-void SOLDIERTYPE::UpdateShadowHiding()
-{
-	if (this->usSkillCounter[SOLDIER_COUNTER_SHADOW_HIDING] > 0 &&
-		!this->IsHidingInShadow())
-	{
-		this->usSkillCounter[SOLDIER_COUNTER_SHADOW_HIDING] = 0;
-		// Reload palettes....
-		if (this->bInSector)
-		{
-			this->CreateSoldierPalettes();
-		}
-		// sevenfm: refresh sight
-		//HandleSight(this, SIGHT_INTERRUPT);
-	}
-}
-
-BOOLEAN SOLDIERTYPE::IsShadowHidingActive(void)
-{
-	if (InTurnbasedCombat() && this->usSkillCounter[SOLDIER_COUNTER_SHADOW_HIDING] > 0 ||
-		this->usSkillCounter[SOLDIER_COUNTER_SHADOW_HIDING] > 1)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::HasStunningLooks(void)
-{
-	if (!this->IsFemaleBodyType())
-		return FALSE;
-
-	if (!this->HasBackgroundFlag(BACKGROUND_STUNNING_LOOKS))
-		return FALSE;
-
-	if (this->WearsGasMask())
-		return FALSE;
-
-	if (this->inv[HELMETPOS].exists() && (Armour[Item[this->inv[HELMETPOS].usItem].ubClassIndex].ubProtection > 1))
-		//(Armour[Item[this->inv[HELMETPOS].usItem].ubClassIndex].ubProtection > 1 || Armour[Item[this->inv[HELMETPOS].usItem].ubClassIndex].ubCoverage))
-	{
-		return FALSE;
-	}
-
-	return TRUE;
-}
-
-void SOLDIERTYPE::StartBloodlust(UINT8 ubTargetID)
-{
-	if (ubTargetID != NOBODY)
-	{
-		this->ubLastTargetID = ubTargetID;
-		this->usSkillCounter[SOLDIER_COUNTER_BLOODLUST] = 1;
-
-		fInterfacePanelDirty = DIRTYLEVEL2;
-
-		if (this->ubProfile == LEECH)
-		{
-			UINT8 ubRandom = Random(3);
-			if (ubRandom == 0)
-				this->DoMercBattleSound(BATTLE_SOUND_COOL1);
-			else if (ubRandom == 1)
-				this->DoMercBattleSound(BATTLE_SOUND_HUMM);
-			else if (ubRandom == 2)
-				this->DoMercBattleSound(BATTLE_SOUND_LAUGH1);
-		}
-	}
-}
-
-void SOLDIERTYPE::StopBloodlust(void)
-{
-	if (this->usSkillCounter[SOLDIER_COUNTER_BLOODLUST] > 0)
-		fInterfacePanelDirty = DIRTYLEVEL2;
-
-	this->usSkillCounter[SOLDIER_COUNTER_BLOODLUST] = 0;
-	this->ubLastTargetID = NOBODY;
-}
-
-UINT16 SOLDIERTYPE::Bloodlustlevel(void)
-{
-	if (this->ubLastTargetID == NOBODY ||
-		!MercPtrs[this->ubLastTargetID] ||
-		!MercPtrs[this->ubLastTargetID]->bActive ||
-		//MercPtrs[this->ubLastTargetID]->stats.bLife < OKLIFE ||
-		MercPtrs[this->ubLastTargetID]->stats.bLife <= 0 ||
-		MercPtrs[this->ubLastTargetID]->IsPOW() ||
-		MercUnderTheInfluence(this, DRUG_TYPE_ALCOHOL))
-	{
-		if (this->usSkillCounter[SOLDIER_COUNTER_BLOODLUST] > 0 ||
-			this->ubLastTargetID != NOBODY)
-			this->StopBloodlust();
-	}
-
-	return this->usSkillCounter[SOLDIER_COUNTER_BLOODLUST];
-}
-
-void SOLDIERTYPE::UpdateBloodlustLevel(void)
-{
-	if (this->Bloodlustlevel() > 0 &&
-		this->ubLastTargetID != NOBODY &&
-		MercPtrs[this->ubLastTargetID])
-	{
-		if (!LOS_Soldier(this, MercPtrs[this->ubLastTargetID], LOS_NORMAL, CALC_FROM_ALL_DIRS) &&
-			Chance(100 - this->aiData.bMorale / 2))
-		{
-			this->StopBloodlust();
-		}
-	}
-}
-
-void SOLDIERTYPE::IncrementBloodlustLevel(void)
-{
-	UINT16 usOldLevel = this->usSkillCounter[SOLDIER_COUNTER_BLOODLUST];
-
-	this->usSkillCounter[SOLDIER_COUNTER_BLOODLUST] = min(3, this->usSkillCounter[SOLDIER_COUNTER_BLOODLUST] + 1);
-	/*if (this->usSkillCounter[SOLDIER_COUNTER_BLOODLUST] == 2 &&
-	this->ubProfile == LEECH)
-	{
-	TacticalCharacterDialogue(this, QUOTE_AIR_RAID);
-	// QUOTE_NEGATIVE_COMPANY
-	// QUOTE_ASSIGNMENT_COMPLETE
-	}*/
-	if (usOldLevel < 3 &&
-		this->usSkillCounter[SOLDIER_COUNTER_BLOODLUST] == 3 &&
-		this->ubProfile == LEECH)
-	{
-		UINT8 ubQuote = Random(10);
-		if (ubQuote == 0)
-			TacticalCharacterDialogue(this, QUOTE_ENEMY_PRESENCE);
-		else if (ubQuote == 1)
-			TacticalCharacterDialogue(this, QUOTE_NEGATIVE_COMPANY);
-		else if (ubQuote == 2)
-			TacticalCharacterDialogue(this, QUOTE_AIR_RAID);
-	}
-	fInterfacePanelDirty = DIRTYLEVEL2;
-}
-
-BOOLEAN SOLDIERTYPE::IsWearingBackpack()
-{
-	if (FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::CanInterrupt()
-{
-	if (this->stats.bLife < OKLIFE ||
-		this->bBreath < OKBREATH ||
-		this->bActionPoints < APBPConstants[MIN_APS_TO_INTERRUPT] ||
-		this->IsUnconscious() ||
-		this->IsCowering() ||
-		this->IsSpotting() ||
-		this->IsCovert() ||
-		this->IsPOW())
-		//this->bCollapsed ||
-		//this->bBreathCollapsed ||
-		//this->IsGassed() ||
-		//this->CoweringShockLevel() ||
-		//this->TakenLargeHit() ||
-		//this->usSoldierFlagMask2 & SOLDIER_COWER_THIS_TURN ||
-		//DeepWater(this->sGridNo, this->pathing.bLevel) ||
-		//this->IsSuppressed() ||
-		//this->aiData.bUnderFire == 2 ||
-		//this->ubSuppressionPoints > 0
-		return FALSE;
-
-	return TRUE;
-}
-
-BOOLEAN SOLDIERTYPE::IsDead( void )
-{
-	if( this->flags.uiStatusFlags & SOLDIER_DEAD )
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsDying(void)
-{
-	if (this->stats.bLife < OKLIFE)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsLightDeafened(void)
-{
-	if (this->usSkillCounter[SOLDIER_COUNTER_NOISE_VOLUME] > MAX_MOVEMENT_NOISE * 2)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsDriver(void)
-{
-	if (this->flags.uiStatusFlags & (SOLDIER_DRIVER))
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsPassenger(void)
-{
-	if (this->flags.uiStatusFlags & (SOLDIER_PASSENGER))
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsListening()
-{
-	if ((usSoldierFlagMask & SOLDIER_RADIO_LISTENING) && CanUseRadio(FALSE))
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::CheckInitialAP( void )
-{
-	if( this->bActionPoints < this->bInitialActionPoints || this->usSoldierFlagMask & SOLDIER_SPENT_AP )
-	{
-		return FALSE;
-	}
-
-	return TRUE;
-}
-
-BOOLEAN SOLDIERTYPE::LastAttackHit(void)
-{
-	if (this->aiData.bLastAttackHit && this->sLastTarget != NOWHERE)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::FiredThisTurn(void)
-{
-	if (this->usSoldierFlagMask2 & SOLDIER_FIRED_THIS_TURN)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::TakenLargeHit(void)
-{
-	if (this->usSoldierFlagMask2 & SOLDIER_TAKEN_LARGE_HIT)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::TakenHit(void)
-{
-	if (this->usSoldierFlagMask2 & SOLDIER_TAKEN_HIT)
-		return TRUE;
-
-	return FALSE;	
-}
-
-BOOLEAN SOLDIERTYPE::SuppressedThisTurn(void)
-{
-	if (this->usSoldierFlagMask2 & SOLDIER_SUPRESSED_THIS_TURN)
-		return TRUE;
-
-	return FALSE;
-}
-
-// check for positive effect only, ignore side effect
-BOOLEAN SOLDIERTYPE::HasAdrenalineEffect(void)
-{
-	if (this->drugs.bDrugEffect[DRUG_TYPE_ADRENALINE] > 0)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsNervousAndAlone(void)
-{
-	if (this->bActive &&
-		this->bInSector &&
-		this->ubProfile != NO_PROFILE &&
-		(gMercProfiles[this->ubProfile].bDisability == NERVOUS || MercUnderTheInfluence(this, DRUG_TYPE_NERVOUS)) &&
-		this->aiData.bMorale < 50 &&
-		(this->ubGroupID != 0 && this->bAssignment < ON_DUTY && PlayerIDGroupInMotion(this->ubGroupID) && NumberOfPeopleInSquad(this->bAssignment) == 1 ||
-		this->bActive && this->bInSector && DistanceToClosestFriend(this) > NERVOUS_RADIUS ||
-		NumPlayerTeamMembersInSector(this->sSectorX, this->sSectorY, this->bSectorZ) == 1))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsSociableAndAlone(void)
-{
-	// sociable
-	if (this->bActive &&
-		this->bInSector &&
-		this->ubProfile != NO_PROFILE &&
-		gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_SOCIABLE)
-	{
-		INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_SOCIABLE);
-		if (bNumMercs == 0)	// -5
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsSociableAndNotEnoughFriends(void)
-{
-	// sociable
-	if (this->bActive &&
-		this->bInSector &&
-		this->ubProfile != NO_PROFILE &&
-		gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_SOCIABLE)
-	{
-		INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_SOCIABLE);
-		if (bNumMercs == 1)	// -2
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsLonerAndNotAlone(void)
-{
-	if (this->bActive &&
-		this->bInSector &&
-		this->ubProfile != NO_PROFILE &&
-		gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_LONER)
-	{
-		INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_LONER);
-		if (bNumMercs == 1)
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsLonerAndCrowded(void)
-{
-	if (this->bActive &&
-		this->bInSector &&
-		this->ubProfile != NO_PROFILE &&
-		gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_LONER)
-	{
-		INT8 bNumMercs = CheckMercsNearForCharTraits(this->ubProfile, CHAR_TRAIT_LONER);
-		if (bNumMercs > 1)
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsShowOffFriendNearBy(void)
-{
-	if (this->bActive &&
-		this->bInSector &&
-		this->ubProfile != NO_PROFILE &&
-		IsShowOffNearBy(this))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsHeatIntolerantActive(void)
-{
-	if (this->bActive &&
-		this->bInSector &&
-		this->ubProfile != NO_PROFILE &&
-		(gMercProfiles[this->ubProfile].bDisability == HEAT_INTOLERANT || MercUnderTheInfluence(this, DRUG_TYPE_HEATINTOLERANT)) &&
-		MercIsHot(this))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsClaustrophobicActive(void)
-{
-	if (this->bActive &&
-		this->bInSector &&
-		this->ubProfile != NO_PROFILE &&
-		(gMercProfiles[this->ubProfile].bDisability == CLAUSTROPHOBIC || MercUnderTheInfluence(this, DRUG_TYPE_CLAUSTROPHOBIC)) &&
-		gbWorldSectorZ > 0)
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsFearOfInsectsActive(void)
-{
-	// fear of insects
-	if (this->bActive &&
-		this->bInSector &&
-		this->ubProfile != NO_PROFILE &&
-		(gMercProfiles[this->ubProfile].bDisability == FEAR_OF_INSECTS || MercUnderTheInfluence(this, DRUG_TYPE_FEAROFINSECTS)) &&
-		MercSeesCreature(this))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsBloodlustActive(void)
-{
-	// bloodlust
-	if (this->bActive &&
-		this->bInSector &&
-		this->ubProfile != NO_PROFILE &&
-		this->usSkillCounter[SOLDIER_COUNTER_BLOODLUST] > 0 &&
-		this->HasBackgroundFlag(BACKGROUND_BLOODLUST))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsOverweight(void)
-{	
-	if (CalculateCarriedWeight(this, TRUE) > 100)
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsOverweightHeavy(void)
-{
-	if (CalculateCarriedWeight(this, TRUE) > 150)
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::InShock(void)
-{
-	UINT8 ubShock = this->ShockLevelPercent();
-	UINT8 ubMoraleLevel = this->aiData.bMorale;
-	UINT8 ubShockLevel = 10 + EffectiveExpLevel(this, TRUE) * 5;
-	INT8 bDrunkLevel = GetDrunkLevel(this);
-	
-	if (bDrunkLevel == HUNGOVER)
-		ubShockLevel -= 10;
-	else if (bDrunkLevel > SOBER)
-		ubShockLevel += bDrunkLevel * 10;
-	else if (this->ubProfile != NO_PROFILE && gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
-		ubShockLevel += 10;
-
-	if (ubShock >= ubShockLevel || ubShock >= ubMoraleLevel)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsInspired(void)
-{
-	//if (this->InShock())
-	//return FALSE;
-
-	if (MercUnderTheInfluence(this))
-		return FALSE;
-
-	if (usSkillCounter[SOLDIER_COUNTER_INSPIRED] > 0)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::CanInspire(SOLDIERTYPE *pTarget)
-{
-	//ScreenMsg(FONT_LTGREEN, MSG_INTERFACE, L"CanInspire: %s morale %d", this->GetName(), this->aiData.bMorale);
-
-	//if ((this->bTeam == pTarget->bTeam || this->bTeam == gbPlayerNum && pTarget->bTeam == MILITIA_TEAM) &&
-	if (this->bTeam == pTarget->bTeam &&
-		this->stats.bLife >= OKLIFE &&
-		!this->IsUnconscious() &&
-		!this->IsPOW() &&
-		!this->IsSpotting() &&
-		!this->IsFocusing() &&
-		this->aiData.bMorale > MIN_INSPIRE_MORALE &&
-		pTarget->stats.bLife >= OKLIFE &&
-		!pTarget->IsUnconscious() &&
-		!pTarget->IsPOW() &&
-		!pTarget->IsInspired() &&
-		!MercUnderTheInfluence(pTarget, DRUG_TYPE_ALCOHOL) &&
-		!MercUnderTheInfluence(pTarget, DRUG_TYPE_ADRENALINE) &&
-		(this->HasStunningLooks() && pTarget->IsMaleBodyType() ||
-		gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, SQUADLEADER_NT) ||
-		SoldierRelation(this, pTarget) >= BUDDY_OPINION && SoldierRelation(pTarget, this) >= BUDDY_OPINION))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-extern void HandleMoraleEventForSoldier(SOLDIERTYPE * pSoldier, INT8 bMoraleEvent);
-
-void SOLDIERTYPE::Inspire(UINT8 ubValue, BOOLEAN fInspire)
-{
-	if (this->IsCowering())
-	{
-		// stop cowering, reduce shock
-		StopCoweringAnimation(this);
-		this->aiData.bShock = this->aiData.bShock / 2;
-		this->DoMercBattleSound(BATTLE_SOUND_LOWMARALE_OK1);
-		HandleMoraleEventForSoldier(this, MORALE_SEX);
-	}
-	else if (this->InShock())
-	{
-		// reduce shock
-		this->aiData.bShock = this->aiData.bShock / 2;
-		this->DoMercBattleSound(BATTLE_SOUND_HUMM);
-		HandleMoraleEventForSoldier(this, MORALE_SEX);
-	}
-	//else if (fInspire && this->bBleeding < MIN_BLEEDING_THRESHOLD && this->stats.bLife > this->stats.bLifeMax * 3 / 4)
-	if (fInspire && this->bBleeding < MIN_BLEEDING_THRESHOLD)
-	{
-		// inspire
-		usSkillCounter[SOLDIER_COUNTER_INSPIRED] += ubValue;
-		DirtyMercPanelInterface(this, DIRTYLEVEL1);
-		this->DoMercBattleSound(BATTLE_SOUND_COOL1);
-		HandleMoraleEventForSoldier(this, MORALE_SEX);
-	}
-	else
-	{
-		HandleMoraleEventForSoldier(this, MORALE_SEX);
-		this->DoMercBattleSound(BATTLE_SOUND_HUMM);
-	}
-}
-
-void SOLDIERTYPE::Rally(void)
-{
-	if (this->IsCowering())
-	{
-		// stop cowering, reduce shock
-		StopCoweringAnimation(this);
-		this->aiData.bShock = this->aiData.bShock / 2;
-		this->DoMercBattleSound(BATTLE_SOUND_LOWMARALE_OK1);
-		HandleMoraleEventForSoldier(this, MORALE_SPECIAL_POSITIVE);
-	}
-	else if (this->InShock())
-	{
-		// reduce shock
-		this->aiData.bShock = this->aiData.bShock / 2;
-		this->DoMercBattleSound(BATTLE_SOUND_HUMM);
-		HandleMoraleEventForSoldier(this, MORALE_SPECIAL_POSITIVE);
-	}
-	else
-	{
-		// apply adrenaline effect
-		if (this->stats.bLife >= OKLIFE &&
-			this->bBreath >= OKBREATH &&
-			!this->IsUnconscious() &&
-			!this->IsBoxer() &&
-			!this->IsPOW() &&
-			this->ubProfile != NO_PROFILE)
-		{
-			// FLO may lose consciousness when rallied
-			if (this->ubProfile == FLO)	// gMercProfiles[this->ubProfile].bDisability == NERVOUS
-			{
-				this->AddDrugValues(DRUG_TYPE_KNOCKOUT, 1, 1, 1 + Random(3));
-				this->DoMercBattleSound(BATTLE_SOUND_LOWMARALE_OK1);
-			}
-			else
-			{
-				if (!MercUnderTheInfluence(this, DRUG_TYPE_ADRENALINE))
-				{
-					// AP bonus
-					/*const INT16 sMaxAP = APBPConstants[AP_MAXIMUM];
-					if (this->bActionPoints > 0 && this->bActionPoints < sMaxAP && sMaxAP > 0)
-					{
-						this->bActionPoints += (sMaxAP / 4) * (sMaxAP - this->bActionPoints) / sMaxAP;
-					}*/
-					
-					// add adrenaline effect
-					UINT8 ubEffect = min(APBPConstants[MAX_AP_CARRIED], Drug[DRUG_TYPE_ADRENALINE].ubDrugWearoffRate * 4);
-					this->AddDrugValues(DRUG_TYPE_ADRENALINE, ubEffect, ubEffect / 2, 0);
-
-					if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE ||
-						gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
-					{
-						// also add psycho effect
-						this->AddDrugValues(DRUG_TYPE_PSYCHO, 5, 5, 0);
-						this->DoMercBattleSound(BATTLE_SOUND_LAUGH1);
-					}
-					else
-					{
-						this->DoMercBattleSound(BATTLE_SOUND_OK1);
-					}
-				}
-				else
-				{
-					// if merc has some active drug effect, just add morale boost
-					HandleMoraleEventForSoldier(this, MORALE_SPECIAL_POSITIVE);
-					this->DoMercBattleSound(BATTLE_SOUND_OK1);
-				}
-			}
-		}
-		/*else
-		{
-			HandleMoraleEventForSoldier(this, MORALE_SPECIAL_POSITIVE);
-			this->DoMercBattleSound(BATTLE_SOUND_HUMM);
-		}*/
-	}
-}
-
-void SOLDIERTYPE::StopInspire()
-{
-	usSkillCounter[SOLDIER_COUNTER_INSPIRED] = 0;
-	DirtyMercPanelInterface(this, DIRTYLEVEL1);
-}
-
-BOOLEAN SOLDIERTYPE::LastTargetCollapsed(void)
-{
-	UINT8 ubTarget;
-
-	if (TileIsOutOfBounds(this->sLastTarget))
-	{
-		return FALSE;
-	}
-
-	// since we don't know the level of target, check both ground and roof levels
-	ubTarget = WhoIsThere2(this->sLastTarget, 0);
-	if (ubTarget == NOBODY)
-	{
-		ubTarget = WhoIsThere2(this->sLastTarget, 1);
-	}
-
-	// if still cannot find somebody, return FALSE
-	if (ubTarget == NOBODY)
-	{
-		return FALSE;
-	}
-
-	// now check target state
-	if (MercPtrs[ubTarget]->stats.bLife < OKLIFE ||
-		MercPtrs[ubTarget]->IsUnconscious())
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::LastTargetSuppressed(void)
-{
-	UINT8 ubTarget;
-
-	if (TileIsOutOfBounds(this->sLastTarget))
-	{
-		return FALSE;
-	}
-
-	// since we don't know the level of target, check both ground and roof levels
-	ubTarget = WhoIsThere2(this->sLastTarget, 0);
-	if (ubTarget == NOBODY)
-	{
-		ubTarget = WhoIsThere2(this->sLastTarget, 1);
-	}
-
-	// if still cannot find somebody, return FALSE
-	if (ubTarget == NOBODY)
-	{
-		return FALSE;
-	}
-
-	// now check target state
-	if (MercPtrs[ubTarget]->IsCowering())
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::IsFlanking(void)
-{
-	if (this->bTacticalOrder != TACTICAL_ORDER_FLANK_LEFT && this->bTacticalOrder != TACTICAL_ORDER_FLANK_RIGHT)
-	{
-		return FALSE;
-	}
-
-	return TRUE;
-}
-
-BOOLEAN SOLDIERTYPE::CanHealStarveDamagedStat(void)
-{
-	if (this->bFoodLevel >= FoodMoraleMods[FOOD_LOW].bThreshold && this->bDrinkLevel >= FoodMoraleMods[FOOD_LOW].bThreshold ||
-		this->bAssignment == ASSIGNMENT_HOSPITAL)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::CanHaveSkill(void)
-{
-	if (this->ubProfile != NO_PROFILE ||
-		this->IsBoxer() ||
-		(this->bTeam == ENEMY_TEAM && gGameExternalOptions.fAssignTraitsToEnemy) ||
-		(this->bTeam == MILITIA_TEAM && gGameExternalOptions.fAssignTraitsToMilitia))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-void	SOLDIERTYPE::StopTacticalOrder(void)
-{
-	this->bTacticalOrder = TACTICAL_ORDER_NONE;
-	this->sTacticalSpot = NOWHERE;
-	this->bTacticalLevel = 0;
-	this->sTacticalData = 0;
-	this->flags.ubTacticalFlags = 0;
-	this->ubTacticalTurns = 0;
-}
-
-void	SOLDIERTYPE::StartTacticalOrder(INT8 bOrder, INT32 sSpot, INT8 bLevel, INT16 sData, UINT8 ubFlags, UINT8 ubTurns)
-{
-	this->bTacticalOrder = bOrder;
-	this->sTacticalSpot = sSpot;
-	this->bTacticalLevel = bLevel;
-	this->sTacticalData = sData;	
-	this->flags.ubTacticalFlags = ubFlags;
-	this->ubTacticalTurns = ubTurns;
-}
-
-BOOLEAN SOLDIERTYPE::NightSkillActive(INT32 sSpot, INT8 bLevel)
-{
-	if (TileIsOutOfBounds(sSpot) || TileIsOutOfBounds(this->sGridNo))
-		return FALSE;
-
-	if (gubEnvLightValue >= NORMAL_LIGHTLEVEL_NIGHT && LightTrueLevel(sSpot, bLevel) >= NORMAL_LIGHTLEVEL_NIGHT && LightTrueLevel(this->sGridNo, bLevel) >= NORMAL_LIGHTLEVEL_NIGHT)
-		return TRUE;
-
-	return FALSE;
-}
-
-UINT8 SOLDIERTYPE::TilesMoved(void)
-{
-	return (UINT8)usSkillCounter[SOLDIER_COUNTER_MOVEMENT];
-}
-
-void SOLDIERTYPE::InitializeExtraData(void)
-{
-	this->ubLastShock = 0;
-	this->ubLastSuppression = 0;
-	this->ubLastAP = 0;
-	this->ubLastMorale = 0;
-	this->ubLastShockFromHit = 0;
-	this->ubLastMoraleFromHit = 0;
-	this->ubLastAPFromHit = 0;
-	this->iLastBulletImpact = 0;
-	this->iLastArmourProtection = 0;
-
-	this->usQuickItemId = 0;
-	this->ubQuickItemSlot = 0;
-
-	//this->fCacheLOS = FALSE;
-	//this->InitializeCache();
-
-	this->usGrenadeItem = 0;
-	this->usGrenadeItem2 = 0;
-
-	this->ubClosestReachableOpponentID = NOBODY;
-	this->ubClosestReachableFriendID = NOBODY;
-
-	this->ubPreviousSelected = NOBODY;	
-
-	this->iTargetMuzFlash = -1;
-	this->bTargetMuzFlashCount = 0;
-
-	this->ResetVisionRangeCache();
-
-	this->delayedDamageFunction = nullptr;
-
-	this->pTempObject2 = NULL;
-	this->pThrowParams2 = NULL;
-
-	this->sLastListenPosition = NOWHERE;
-	this->sLastScanPosition = NOWHERE;
-
-	// sevenfm: init tactical data
-	/*this->bTacticalOrder = TACTICAL_ORDER_NONE;
-	this->sTacticalData = 0;
-	this->sTacticalSpot = NOWHERE;
-	this->bTacticalLevel = 0;
-	this->flags.ubTacticalFlags = 0;
-	this->ubTacticalTurns = 0;*/
-}
-
-// clear vision range cache
-void	SOLDIERTYPE::ResetVisionRangeCache(void)
-{
-	this->mapVisionRangeCache.clear();
-	this->mapTunnelVisionCache.clear();
-	this->mapThermalOpticsCache.clear();
-}
-
-UINT8 SOLDIERTYPE::AnimHeight( void )
-{
-	return gAnimControl[ this->usAnimState ].ubHeight;
-}
-
-UINT8 SOLDIERTYPE::AnimEndHeight( void )
-{
-	return gAnimControl[ this->usAnimState ].ubEndHeight;
-}
-
-UINT8	SOLDIERTYPE::AnimMovementMode(void)
-{
-	switch (this->usAnimState)
-	{
-	case CRAWLING:
-		return CRAWLING;
-	case SWATTING:
-	case SWAT_BACKWARDS:
-	case SWATTING_WK:
-	case SWAT_BACKWARDS_WK:
-	case SWAT_BACKWARDS_NOTHING:
-		return SWATTING;
-	case RUNNING:
-	case RUNNING_W_PISTOL:
-		return RUNNING;
-	default:
-		return WALKING;
-	}
-}
-
-void SOLDIERTYPE::StartRadioAnimation(void)
-{
-	if (this->bInSector)
-	{
-		if ((this->ubBodyType == REGMALE || this->ubBodyType == BIGMALE) &&
-			!Water(this->sGridNo, this->pathing.bLevel) &&
-			this->bVisible == TRUE)
-		{
-			switch (gAnimControl[this->usAnimState].ubEndHeight)
-			{
-			case ANIM_STAND:
-				this->EVENT_InitNewSoldierAnim(AI_RADIO, 0, FALSE);
-				break;
-
-			case ANIM_CROUCH:
-				this->EVENT_InitNewSoldierAnim(AI_CR_RADIO, 0, FALSE);
-				break;
-			}
-		}
-
-		if (WeaponReady(this) && PickSoldierReadyAnimation(this, TRUE, FALSE) != INVALID_ANIMATION)
-		{
-			this->InternalSoldierReadyWeapon(this->ubDirection, TRUE, FALSE);
-			//HandleSight(pSoldier, SIGHT_LOOK);
-		}
-	}	
-}
-
-BOOLEAN SOLDIERTYPE::CanOrderSectorMilitia(void)
-{
-	if (this->bDeafenedCounter || SectorJammed())
-		return FALSE;
-
-	if (HasExtendedEarOn(this, TRUE) || this->CanUseRadio(FALSE))
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::CanOrderMilitia(SOLDIERTYPE *pTarget, BOOLEAN fRadio)
-{
-	CHECKF(pTarget);
-
-	if (pTarget->stats.bLife < OKLIFE || pTarget->IsUnconscious() || pTarget->bDeafenedCounter > 0)
-		return FALSE;
-
-	//if (fRadio && HasExtendedEarOn(this, TRUE) && !SectorJammed() && (!gTacticalStatus.fEnemyInSector || gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, SQUADLEADER_NT)) ||
-	if (fRadio && HasExtendedEarOn(this, TRUE) && !SectorJammed() && gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(this, SQUADLEADER_NT) ||
-		fRadio && this->CanUseRadio(FALSE) && !SectorJammed() ||
-		SoldierToSoldierLineOfSightTest(this, pTarget, TRUE, CALC_FROM_ALL_DIRS) && (fRadio && HasExtendedEarOn(this, TRUE) && !SectorJammed() || LOS_Soldier(this, pTarget, LOS_UNREADY, CALC_FROM_ALL_DIRS)))
-		return TRUE;
-	
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::HasGasMask(void)
-{
-	INT8 bPosOfMask = FindGasMask(this);
-
-	if (bPosOfMask != NO_SLOT && this->inv[bPosOfMask][0]->data.objectStatus >= USABLE)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::WearsGasMask(BOOLEAN fCheckStatus)
-{
-	INT8 bPosOfMask = FindGasMask(this);
-
-	if ((bPosOfMask == HEAD1POS || bPosOfMask == HEAD2POS) && 
-		this->inv[bPosOfMask][0]->data.objectStatus >= USABLE &&
-		(!fCheckStatus || this->inv[bPosOfMask][0]->data.objectStatus >= GASMASK_MIN_STATUS))
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::WearsBallisticGoggles(void)
-{
-	if (this->inv[HEAD1POS].exists() &&
-		Item[this->inv[HEAD1POS].usItem].usItemClass == IC_FACE &&
-		Item[this->inv[HEAD1POS].usItem].brightlightvisionrangebonus == 1)
-	{
-		return TRUE;
-	}
-
-	if (this->inv[HEAD2POS].exists() &&
-		Item[this->inv[HEAD2POS].usItem].usItemClass == IC_FACE &&
-		Item[this->inv[HEAD2POS].usItem].brightlightvisionrangebonus == 1)
-	{
-		return TRUE;
-	}
-
-	if (this->inv[HELMETPOS].exists() &&
-		Item[this->inv[HELMETPOS].usItem].usItemClass == IC_ARMOUR &&
-		(Item[this->inv[HELMETPOS].usItem].nightvisionrangebonus == 1 || Item[this->inv[HEAD2POS].usItem].cavevisionrangebonus == 1))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::WearsSunGoggles( void )
-{
-	if( this->inv[HEAD1POS].exists() && 
-		Item[ this->inv[HEAD1POS].usItem ].usItemClass == IC_FACE &&
-		Item[ this->inv[HEAD1POS].usItem ].brightlightvisionrangebonus > 1 )
-	{
-		return TRUE;
-	}
-
-	if( this->inv[HEAD2POS].exists() &&
-		Item[ this->inv[HEAD2POS].usItem ].usItemClass == IC_FACE &&
-		Item[ this->inv[HEAD2POS].usItem ].brightlightvisionrangebonus > 1 )
-	{
-		return TRUE;
-	}
-
-	if (this->inv[HELMETPOS].exists() &&
-		Item[this->inv[HELMETPOS].usItem].usItemClass == IC_ARMOUR &&
-		(Item[this->inv[HELMETPOS].usItem].nightvisionrangebonus > 1 || Item[this->inv[HEAD2POS].usItem].cavevisionrangebonus > 1))
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::WearsNVG( void )
-{
-	if( this->inv[HEAD1POS].exists() && 
-		Item[ this->inv[HEAD1POS].usItem ].usItemClass == IC_FACE &&
-		(Item[ this->inv[HEAD1POS].usItem ].nightvisionrangebonus > 0 || Item[ this->inv[HEAD1POS].usItem ].cavevisionrangebonus > 0) )
-	{
-		return TRUE;
-	}
-
-	if( this->inv[HEAD2POS].exists() &&
-		Item[ this->inv[HEAD2POS].usItem ].usItemClass == IC_FACE &&
-		(Item[ this->inv[HEAD2POS].usItem ].nightvisionrangebonus > 0 || Item[ this->inv[HEAD2POS].usItem ].cavevisionrangebonus > 0) )
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-UINT8 SOLDIERTYPE::AIFlashlightRange( void )
-{
-	if( this->aiData.bAlertStatus < STATUS_RED )
-		return DAY_VISION_RANGE / 3;
-	else
-		return DAY_VISION_RANGE / 2;
-}
-
-UINT8 SOLDIERTYPE::ShockLevelPercent(void)
-{
-	if (gGameExternalOptions.ubMaxSuppressionShock == 0)
-		return 0;
-
-	return min(100, 100 * this->aiData.bShock / gGameExternalOptions.ubMaxSuppressionShock);
-}
-
-BOOLEAN SOLDIERTYPE::HighShockLevel(void)
-{
-	// if suppression shock is disabled
-	if (gGameExternalOptions.ubMaxSuppressionShock == 0)
-		return FALSE;
-
-	if (this->ShockLevelPercent() >= this->aiData.bMorale)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::HighWoundShock(void)
-{
-	if (this->aiData.bWoundShock >= this->bBreath)
-		return TRUE;
-
-	return FALSE;
-}
-
-BOOLEAN SOLDIERTYPE::CoweringShockLevel(void)
-{
-	// if suppression shock is disabled
-	if (gGameExternalOptions.ubMaxSuppressionShock == 0)
-		return FALSE;
-
-	// check that character is cowering
-	if (this->aiData.bShock >= gGameExternalOptions.ubMaxSuppressionShock)
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-// lower shock from suppression by this percent
-INT8 SOLDIERTYPE::FearResistancePercent(void)
-{
-	INT8 bResistance = 0;
-
-	if (gGameOptions.fNewTraitSystem)
-	{
-		// Squadleader's resistance to cowering
-		if (HAS_SKILL_TRAIT(this, SQUADLEADER_NT))
-		{
-			bResistance += gSkillTraitValues.ubSLFearResistance * NUM_SKILL_TRAITS(this, SQUADLEADER_NT);
-		}
-		if (this->ubProfile != NO_PROFILE)
-		{
-			// Check for character traits
-			if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_INTELLECTUAL)
-			{
-				bResistance -= 15;
-			}
-			else if (gMercProfiles[this->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
-			{
-				bResistance += 15;
-			}
-		}
-	}
-
-	// Flugente: personal fear resistance
-	bResistance += this->GetFearResistanceBonus();
-
-	// sevenfm: alcohol affects fear resistance
-	if (GetDrunkLevel(this) == HUNGOVER)
-		bResistance -= 25;
-	else
-		bResistance += 25 * GetDrunkLevel(this);
-
-	bResistance = min(100, bResistance);
-	bResistance = max(-100, bResistance);
-
-	return bResistance;
-}
-
-UINT8 SoldierClassLevel(UINT8 ubSoldierClass)
-{
-	switch (ubSoldierClass)
-	{
-	case SOLDIER_CLASS_ELITE:
-		return 3;
-	case SOLDIER_CLASS_ARMY:
-		return 2;
-	case SOLDIER_CLASS_ADMINISTRATOR:
-		return 1;
-	case SOLDIER_CLASS_ELITE_MILITIA:
-		return 3;
-	case SOLDIER_CLASS_REG_MILITIA:
-		return 2;
-	case SOLDIER_CLASS_GREEN_MILITIA:
-		return 1;
-	}
-
-	return 2;
-}
-
-UINT8 MaxMorale(UINT8 ubSoldierClass, INT8 bExpLevel)
-{
-	return 30 + 10 * SoldierClassLevel(ubSoldierClass) + 4 * bExpLevel;
-}
-
-/*
-// Flugente: are we crouched against cover from a specific direction? WARNING: This does not suffice to determine our cover!
-BOOLEAN	SOLDIERTYPE::IsCrouchedAgainstCoverFromDir( UINT8 aDirection )
-{
-// we must be active
-if ( !bActive )
-return FALSE;
-
-// only valid directions, please
-if ( aDirection >= NUM_WORLD_DIRECTIONS )
-return FALSE;
-
-// only possible if crouched
-if ( gAnimControl[this->usAnimState].ubEndHeight != ANIM_CROUCH )
-return FALSE;
-
-// we must be in a sector
-if ( !bInSector )
-return FALSE;
-
-// this is odd - invalid GridNo...
-if ( TileIsOutOfBounds( this->sGridNo ) )
-return FALSE;
-
-// not in a car...
-if ( this->flags.uiStatusFlags & (SOLDIER_DRIVER | SOLDIER_PASSENGER) )
-return FALSE;
-
-// we test whether we are crouched against cover in a specific direction, so determine the gridno to test
-INT32 covergridno = NewGridNo( this->sGridNo, DirectionInc( aDirection ) );
-
-// this is odd - invalid GridNo...
-if ( TileIsOutOfBounds( covergridno ) )
-return FALSE;
-
-// people don't count
-if ( WhoIsThere2( covergridno, this->pathing.bLevel ) != NOBODY )
-return FALSE;
-
-// if we can sit there, then it's obviously not dense enough for us to cover against it
-if ( IsLocationSittable( covergridno, this->pathing.bLevel ) )
-return FALSE;
-
-INT8 adjacenttileheight = GetTallestStructureHeight( covergridno, this->pathing.bLevel );
-
-if ( adjacenttileheight >= 2 )
-return TRUE;
-
-return FALSE;
-}
-*/

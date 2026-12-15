@@ -251,7 +251,7 @@ BOOLEAN ApplyFood( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObject, BOOLEAN fForce, B
 	DeductPoints( pSoldier, APBPConstants[type], sBPAdjustment );
 
 	// let it be known that we are eating
-	if ( pSoldier->bTeam == gbPlayerNum && gGameExternalOptions.fFoodEatingSounds )
+	if ( pSoldier->bTeam == OUR_TEAM && gGameExternalOptions.fFoodEatingSounds )
 	{
 		if ( type == AP_EAT )
 		{
@@ -878,9 +878,6 @@ void DrinkFromHydrationBladder(SOLDIERTYPE *pSoldier)
 	if (!pSoldier)
 		return;
 
-	if (!UsingNewInventorySystem())
-		return;
-
 	// only for player mercs as AI doesn't use LBE
 	if (!pSoldier->IsSoldierPC())
 		return;
@@ -940,8 +937,8 @@ void HourlyFoodUpdate( void )
 	INT8									bMercID, bLastTeamID;
 	SOLDIERTYPE *							pSoldier = NULL;
 
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	// loop through all mercs to calculate their morale
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; ++bMercID, ++pSoldier)
@@ -963,8 +960,8 @@ void HourlyCanteenUpdate( void )
 	INT8									bMercID, bLastTeamID;
 	SOLDIERTYPE *							pSoldier = NULL;
 
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; ++bMercID, ++pSoldier)
 	{
@@ -1023,8 +1020,8 @@ void SectorFillCanteens(BOOLEAN fAllowBadWater)
 		INT8									bMercID, bLastTeamID;
 		SOLDIERTYPE *							pSoldier = NULL;
 
-		bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+		bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 		// loop through all mercs
 		for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; ++bMercID, pSoldier++)
@@ -1133,8 +1130,8 @@ void SectorFillCanteensFromWaterDrum(void)
 		INT8									bMercID, bLastTeamID;
 		SOLDIERTYPE *							pSoldier = NULL;
 
-		bMercID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[gbPlayerNum].bLastID;
+		bMercID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[OUR_TEAM].bLastID;
 
 		// loop through all mercs
 		for (pSoldier = MercPtrs[bMercID]; bMercID <= bLastTeamID; ++bMercID, pSoldier++)

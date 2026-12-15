@@ -60,9 +60,9 @@
 #include "SkillCheck.h"
 #include "Meanwhile.h"
 #include "WCheck.h"
+#include "Game Clock.h"
 #endif
 
-#include "connect.h"
 // needed to use the modularized tactical AI:
 #include "ModularizedTacticalAI/include/Plan.h"
 #include "ModularizedTacticalAI/include/PlanFactoryLibrary.h"
@@ -73,25 +73,12 @@
 #include "Ja25 Strategic Ai.h"
 #endif
 
-extern void PauseAITemporarily( void );
-extern void UpdateEnemyUIBar( void );
-extern void DisplayHiddenTurnbased( SOLDIERTYPE * pActingSoldier );
-extern void AdjustNoAPToFinishMove( SOLDIERTYPE *pSoldier, BOOLEAN fSet );
-
 void TurnBasedHandleNPCAI(SOLDIERTYPE *pSoldier);
 void HandleAITacticalTraversal( SOLDIERTYPE * pSoldier );
 
 void UpdateFastForwardMode( SOLDIERTYPE* pSoldier, INT8 bAction );
 
-extern UINT8 gubElementsOnExplosionQueue;
-
-extern BOOLEAN gfWaitingForTriggerTimer;
-
 UINT8 gubAICounter;
-
-extern STR16 gStrAction[];
-extern STR szAction[];
-extern STR szSkillName[];
 
 //
 // Commented out/ to fix:
@@ -104,7 +91,9 @@ extern STR szSkillName[];
 //#define DEADLOCK_DELAY							( gGameExternalOptions.gubDeadLockDelay * 1000 )
 
 // Very representing if this computer is the host, therefore controlling the ai
+#ifdef NETWORKED
 extern	BYTE			gfAmIHost;
+#endif
 
 //#define TESTAI
 
@@ -124,13 +113,6 @@ INT8 gbDiff[MAX_DIFF_PARMS][5] =
 	{   50,   65,    80,    90,     95  },     // DIFF_RADIO_RED_ALERT
 	{    4,    6,     8,    10,     13  }      // DIFF_MAX_COVER_RANGE
 };
-
-// sevenfm
-extern time_t gtTimeSinceMercAIStart;
-
-extern std::map<CoverCacheInfo, BOOLEAN, std::less<>> gCoverCache;
-extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gSpotDangerCache;
-extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gPathCoverCache;
 
 BOOLEAN gfLogsEnabled = TRUE;
 
@@ -275,7 +257,7 @@ void HandleSoldierAI( SOLDIERTYPE *pSoldier ) // FIXME - this function is named 
 	// If TURN BASED and NOT NPC's turn, or realtime and not our chance to think, bail...
 	if (gfTurnBasedAI)
 	{
-		if ( (pSoldier->bTeam != OUR_TEAM) && gTacticalStatus.ubCurrentTeam == gbPlayerNum )
+		if ( (pSoldier->bTeam != OUR_TEAM) && gTacticalStatus.ubCurrentTeam == OUR_TEAM )
 		{
 			return;
 		}
@@ -756,7 +738,7 @@ void EndAIGuysTurn( SOLDIERTYPE *pSoldier )
 		}
 
 		// search for any player merc to say close call quote
-		for ( ubID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; ubID <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubID++ )
+		for ( ubID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; ubID <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubID++ )
 		{
 			if ( OK_INSECTOR_MERC( MercPtrs[ ubID ] ) )
 			{
@@ -895,8 +877,7 @@ void StartNPCAI(SOLDIERTYPE *pSoldier)
 	//SetSoldierAsUnderAiControl( pSoldier );
 	//}
 
-	if (!is_networked || is_server)
-		pSoldier->SetSoldierAsUnderAiControl( );
+	pSoldier->SetSoldierAsUnderAiControl( );
 
 	pSoldier->flags.fTurnInProgress = TRUE;
 
@@ -1765,6 +1746,574 @@ UINT32 GetTankCannonIndex()
 
 
 
+// Gemini: extracted AI_ACTION_DROP_ITEM handling from ExecuteAction
+static void ExecuteAIActionDropItem( SOLDIERTYPE *pSoldier )
+{
+    //CHRISL: If we have a weapon in both hands, we need to drop the weapon that isn't usable
+    if(pSoldier->inv[HANDPOS].exists() && pSoldier->inv[HANDPOS].fFlags & OBJECT_AI_UNUSABLE)
+    {
+        SoldierDropItem( pSoldier, &(pSoldier->inv[HANDPOS]) );
+        DeleteObj( &(pSoldier->inv[HANDPOS]) );
+    }
+	else if(pSoldier->inv[SECONDHANDPOS].exists() && pSoldier->inv[SECONDHANDPOS].fFlags & OBJECT_AI_UNUSABLE)
+    {
+        SoldierDropItem( pSoldier, &(pSoldier->inv[SECONDHANDPOS]) );
+        DeleteObj( &(pSoldier->inv[SECONDHANDPOS]) );
+    }
+	// sevenfm: drop item from specified slot
+	else if (pSoldier->aiData.usActionData < NUM_INV_SLOTS && pSoldier->inv[pSoldier->aiData.usActionData].exists() && pSoldier->inv[pSoldier->aiData.usActionData].fFlags & OBJECT_AI_UNUSABLE)
+	{
+		SoldierDropItem(pSoldier, &(pSoldier->inv[pSoldier->aiData.usActionData]));
+		DeleteObj(&(pSoldier->inv[pSoldier->aiData.usActionData]));
+	}
+	else
+	{
+		DebugAI( String( "AI_ACTION_DROP_ITEM: not found object to drop") );
+		ActionDone( pSoldier );
+	}
+    // 0verhaul:  Moved into PickDropAnimation because when something is dropped while crouched there's nothing to wait for
+    // pSoldier->aiData.bAction = AI_ACTION_PENDING_ACTION;
+}
+
+// Gemini: extracted AI movement action pathing and dispatch from ExecuteAction
+static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTaunts )
+{
+	if ( fCheckCoverAndTaunts )
+	{
+		// sevenfm: set flag to skip cover check next time
+		if( pSoldier->aiData.bAction == AI_ACTION_TAKE_COVER )
+		{
+			pSoldier->usSoldierFlagMask2 |= SOLDIER_SKIP_COVER_CHECK;
+			pSoldier->usSkillCounter[SOLDIER_COUNTER_COVER]++;
+			DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction (AI_ACTION_TAKE_COVER): <set SkipCoverCheck>"));
+		}
+
+		// SANDRO - ENEMY TAUNTS
+		if (gGameSettings.fOptions[TOPTION_ALLOW_TAUNTS] == TRUE && 
+			( ( pSoldier->bTeam == ENEMY_TEAM && SOLDIER_CLASS_ENEMY( pSoldier->ubSoldierClass ) && pSoldier->bVisible != -1 ) ||
+			( pSoldier->bTeam == MILITIA_TEAM && SOLDIER_CLASS_MILITIA( pSoldier->ubSoldierClass ) && pSoldier->bVisible != -1 ) ) )
+		{
+			if (pSoldier->aiData.bAction == AI_ACTION_SEEK_NOISE )
+				PossiblyStartEnemyTaunt( pSoldier, TAUNT_SEEK_NOISE );
+			else if (pSoldier->aiData.bAction == AI_ACTION_RUN_AWAY )
+				PossiblyStartEnemyTaunt( pSoldier, TAUNT_RUN_AWAY );
+
+			if ( Random( 5 ) == 0 )
+			{
+				if ( pSoldier->IsZombie() ) // Madd:  Zombies randomly moan...
+					pSoldier->DoMercBattleSound( (INT8)( BATTLE_SOUND_LAUGH1 ) );
+			}
+		}
+	}
+
+    if ( pSoldier->aiData.bAction == AI_ACTION_MOVE_TO_CLIMB )
+    {
+        DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"Executing: AI_ACTION_MOVE_TO_CLIMB");
+        DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("Soldier GridNo = %d, action data = %d ", pSoldier->sGridNo , pSoldier->aiData.usActionData));
+    }
+
+	// sevenfm: reset stop seek counter
+	if( pSoldier->aiData.bAction == AI_ACTION_SEEK_OPPONENT || 
+		pSoldier->aiData.bAction == AI_ACTION_SEEK_FRIEND || 
+		pSoldier->aiData.bAction == AI_ACTION_FLANK_LEFT ||
+		pSoldier->aiData.bAction == AI_ACTION_FLANK_RIGHT ||
+		pSoldier->aiData.bAction == AI_ACTION_MOVE_TO_CLIMB )
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: reset stop seek counter", pSoldier->aiData.bAction));
+		pSoldier->StopSeekReset();
+	}
+
+    if ( gfTurnBasedAI && pSoldier->aiData.bAlertStatus <= STATUS_BLACK )
+    {			
+        if (TileIsOutOfBounds(pSoldier->sLastTwoLocations[0]))
+        {
+            pSoldier->sLastTwoLocations[0] = pSoldier->sGridNo;
+        }			
+        else if (TileIsOutOfBounds(pSoldier->sLastTwoLocations[1]))
+        {
+            pSoldier->sLastTwoLocations[1] = pSoldier->sGridNo;
+        }
+        // check for loop
+        else if ( pSoldier->aiData.usActionData == pSoldier->sLastTwoLocations[1] && pSoldier->sGridNo == pSoldier->sLastTwoLocations[0] )
+        {
+			DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: in movement loop, aborting turn", pSoldier->aiData.bAction));
+
+            // loop found!
+            ActionDone( pSoldier );
+            EndAIGuysTurn( pSoldier );
+        }
+        else
+        {
+            pSoldier->sLastTwoLocations[0] = pSoldier->sLastTwoLocations[1];
+            pSoldier->sLastTwoLocations[1] = pSoldier->sGridNo;
+        }
+    }
+
+    // Randomly do growl...
+    if ( pSoldier->ubBodyType == BLOODCAT )
+    {
+        if ( ( gTacticalStatus.uiFlags & INCOMBAT ) )
+        {
+            if ( Random( 2 ) == 0 )
+            {
+                PlaySoldierJA2Sample( pSoldier->ubID, ( BLOODCAT_GROWL_1 + Random( 4 ) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
+            }
+        }
+    }
+
+    // on YELLOW/GREEN status, NPCs keep the actions from turn to turn
+    // (newSituation is intentionally NOT set in NewSelectedNPC()), so the
+    // possibility exists that NOW the actionData is no longer a valid
+    // NPC->pathing.sDestination (path got blocked, someone is now standing at that
+    // gridno, etc.)  So we gotta check again that the->pathing.sDestination's legal!
+
+    // optimization - Ian (if up-to-date path is known, do not check again)
+    if (!pSoldier->pathing.bPathStored)
+    {
+		DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: path not stored", pSoldier->aiData.bAction));
+        if ( (!TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination) || gTacticalStatus.fAutoBandageMode) && !(gTacticalStatus.uiFlags & INCOMBAT) )
+        {
+            // NPC system move, allow path through
+            if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE ))
+            {
+				DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: LegalNPCDestination (PATH_THROUGH_PEOPLE) ok, set path stored", pSoldier->aiData.bAction));
+                // optimization - Ian: prevent another path call in SetNewCourse()
+                pSoldier->pathing.bPathStored = TRUE;
+            }
+        }
+        else
+        {
+            if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, 0))
+            {
+				DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: LegalNPCDestination ok, set path stored", pSoldier->aiData.bAction));
+                // optimization - Ian: prevent another path call in SetNewCourse()
+                pSoldier->pathing.bPathStored = TRUE;
+            }
+        }
+
+        // if we STILL don't have a path
+        if ( !pSoldier->pathing.bPathStored )
+        {
+			DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: still don't have a path", pSoldier->aiData.bAction));
+            // Check if we were told to move by NPC stuff				
+            if ( !TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination) && !(gTacticalStatus.uiFlags & INCOMBAT) )
+            {
+                //ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_ERROR, L"AI %s failed to get path for dialogue-related move!", pSoldier->name );
+
+                // Are we close enough?
+                if ( !ACTING_ON_SCHEDULE( pSoldier ) && SpacesAway( pSoldier->sGridNo, pSoldier->sAbsoluteFinalDestination ) < 4 )
+                {
+                    // This is close enough...
+                    ReplaceLocationInNPCDataFromProfileID( pSoldier->ubProfile, pSoldier->sAbsoluteFinalDestination, pSoldier->sGridNo );
+                    NPCGotoGridNo( pSoldier->ubProfile, pSoldier->sGridNo, (UINT8) (pSoldier->ubQuoteRecord - 1) );
+                }
+                else
+                {
+                    // This is important, so try taking a path through people (and bumping them aside)
+                    if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE))
+                    {
+                        // optimization - Ian: prevent another path call in SetNewCourse()
+                        pSoldier->pathing.bPathStored = TRUE;
+                    }
+                    else
+                    {
+                        // Have buddy wait a while...
+                        pSoldier->aiData.bNextAction = AI_ACTION_WAIT;
+                        pSoldier->aiData.usNextActionData = (UINT16)REALTIME_AI_DELAY;
+                    }
+                }
+
+                if (!pSoldier->pathing.bPathStored)
+                {
+					DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: no path stored, could not find path"));
+                    CancelAIAction(pSoldier,FORCE);
+                    return(FALSE);         // nothing is in progress
+                }
+            }
+            else
+            {
+				DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: no path stored"));
+                CancelAIAction(pSoldier,FORCE);
+                return(FALSE);         // nothing is in progress
+            }
+        }
+    }
+
+    // add on anything necessary to traverse off map edge
+    switch( pSoldier->ubQuoteActionID )
+    {
+    case QUOTE_ACTION_ID_TRAVERSE_EAST:
+        pSoldier->sOffWorldGridNo = pSoldier->aiData.usActionData;
+        AdjustSoldierPathToGoOffEdge( pSoldier, pSoldier->aiData.usActionData, EAST );
+        break;
+    case QUOTE_ACTION_ID_TRAVERSE_SOUTH:
+        pSoldier->sOffWorldGridNo = pSoldier->aiData.usActionData;
+        AdjustSoldierPathToGoOffEdge( pSoldier, pSoldier->aiData.usActionData, SOUTH );
+        break;
+    case QUOTE_ACTION_ID_TRAVERSE_WEST:
+        pSoldier->sOffWorldGridNo = pSoldier->aiData.usActionData;
+        AdjustSoldierPathToGoOffEdge( pSoldier, pSoldier->aiData.usActionData, WEST );
+        break;
+    case QUOTE_ACTION_ID_TRAVERSE_NORTH:
+        pSoldier->sOffWorldGridNo = pSoldier->aiData.usActionData;
+        AdjustSoldierPathToGoOffEdge( pSoldier, pSoldier->aiData.usActionData, NORTH );
+        break;
+    default:
+        break;
+    }
+
+	// sevenfm: check path for doors etc
+	/*if (pSoldier->AnimEndHeight() == ANIM_PRONE && 
+		IsValidStance(pSoldier, ANIM_CROUCH) &&
+		pSoldier->aiData.bNextAction == 0 &&
+		CheckNextPathForObstacles(pSoldier))
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction: found obstacle, crouch first before moving"));
+		pSoldier->aiData.bNextAction = pSoldier->aiData.bAction;
+		pSoldier->aiData.usNextActionData = pSoldier->aiData.usActionData;
+		pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+		pSoldier->aiData.usActionData = ANIM_CROUCH;
+		return ExecuteAction(pSoldier);
+	}*/
+
+	NewDest(pSoldier, pSoldier->aiData.usActionData);    // set new->pathing.sDestination to actionData
+
+    // make sure it worked (check that pSoldier->pathing.sDestination == pSoldier->aiData.usActionData)
+    if (pSoldier->pathing.sFinalDestination != pSoldier->aiData.usActionData)
+    {
+#ifdef BETAVERSION
+        // this should NEVER happen, indicates AI picked an illegal spot!
+        sprintf(tempstr,"ExecuteAction: ERROR - %s tried MOVE to gridno %d, NewDest failed, action %d CANCELED",
+            pSoldier->name,pSoldier->aiData.usActionData,pSoldier->aiData.bAction);
+
+        PopMessage(tempstr);
+
+        sprintf(tempstr,"BLACK-LISTING gridno %d for %s",pSoldier->aiData.usActionData,pSoldier->name);
+        PopMessage(tempstr);
+
+        SaveGame(ERROR_SAVE);
+#endif
+        // temporarily black list this gridno to stop enemy from going there
+        pSoldier->pathing.sBlackList = (INT16) pSoldier->aiData.usActionData;
+
+        DebugAI( String( "Setting blacklist for %d to %d", pSoldier->ubID, pSoldier->pathing.sBlackList ) );
+
+		DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: sFinalDestination != usActionData"));
+        CancelAIAction(pSoldier,FORCE);
+        return(FALSE);         // nothing is in progress
+    }
+
+    // cancel any old black-listed gridno, got a valid new->pathing.sDestination
+    pSoldier->pathing.sBlackList = NOWHERE;
+	return( TRUE );
+}
+
+// Gemini: extracted attack/throw/knife execution from ExecuteAction
+static void ExecuteAIActionAttack( SOLDIERTYPE *pSoldier, UINT16 usHandItem )
+{
+	INT32 iRetCode;
+
+	if ( pSoldier->aiData.bAction == AI_ACTION_TOSS_PROJECTILE )
+	{
+		LoadWeaponIfNeeded(pSoldier);
+		PossiblyStartEnemyTaunt( pSoldier, TAUNT_THROW_GRENADE );
+	}
+	else if ( pSoldier->aiData.bAction == AI_ACTION_KNIFE_MOVE )
+	{
+		pSoldier->usMovementMode = DetermineMovementMode( pSoldier, AI_ACTION_KNIFE_MOVE );
+	}
+
+	// sevenfm: allow cover check after attack
+	pSoldier->usSoldierFlagMask2 &= ~SOLDIER_SKIP_COVER_CHECK;
+	DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction (attack): <disable SkipCoverCheck>"));
+
+    // randomly decide whether to say civ quote
+    if (Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_GUN )
+		PossiblyStartEnemyTaunt( pSoldier, TAUNT_FIRE_GUN, pSoldier->ubOppNum );
+    else if (Item[pSoldier->inv[HANDPOS].usItem].grenadelauncher || Item[pSoldier->inv[HANDPOS].usItem].mortar || Item[pSoldier->inv[HANDPOS].usItem].rocketlauncher )
+        PossiblyStartEnemyTaunt( pSoldier, TAUNT_FIRE_LAUNCHER, pSoldier->ubOppNum );
+    else if (pSoldier->aiData.bAction == AI_ACTION_TOSS_PROJECTILE && Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_THROWN && !Item[pSoldier->inv[HANDPOS].usItem].flare )
+		PossiblyStartEnemyTaunt( pSoldier, TAUNT_THROW_KNIFE, pSoldier->ubOppNum );
+    else if (pSoldier->aiData.bAction == AI_ACTION_KNIFE_MOVE )
+    {
+        if (Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_BLADE )
+            PossiblyStartEnemyTaunt( pSoldier, TAUNT_CHARGE_BLADE );
+        else if (Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_PUNCH )
+			PossiblyStartEnemyTaunt( pSoldier, TAUNT_CHARGE_HTH );
+    }
+
+    // CC, ATE here - I put in some TEMP randomness...
+	if ( Random( 50 ) == 0 && gGameSettings.fOptions[TOPTION_ALLOW_TAUNTS] == FALSE &&
+			IS_MERC_BODY_TYPE( pSoldier ) && pSoldier->ubProfile == NO_PROFILE && pSoldier->bVisible != -1)
+	{
+		StartCivQuote( pSoldier );
+	}
+#ifdef TESTVERSION
+    if (pSoldier->aiData.bAction == AI_ACTION_KNIFE_MOVE)
+    {
+        sprintf(tempstr,"TEST MSG: %s is about to go stab %s. MAKE SURE HE DOES!",
+            pSoldier->name,
+            ExtMen[WhoIsThere(pSoldier->aiData.usActionData)].name);
+
+        SimulMessage(tempstr,3000,NODECRYPT);
+    }
+#endif
+
+    if ( pSoldier->aiData.bAction == AI_ACTION_TOSS_PROJECTILE && IsGrenadeLauncherAttached(&pSoldier->inv[HANDPOS]) )
+        usHandItem = GetAttachedGrenadeLauncher(&pSoldier->inv[HANDPOS]);
+
+    iRetCode = HandleItem( pSoldier, pSoldier->aiData.usActionData, pSoldier->bTargetLevel, usHandItem, FALSE );
+
+// If AI cannot shoot because of lack of APs, attempt to try again with lower aim.
+// Usually happens when they have to turn before shooting. Without this, the game would cancel soldier's whole turn
+if (iRetCode == ITEM_HANDLE_NOAPS && pSoldier->aiData.bAimTime > 0)
+{
+	DebugAI(AI_MSG_INFO, pSoldier, String("ITEM_HANDLE_NOAPS, try to lower bAimTime"));
+	do
+	{
+		pSoldier->aiData.bAimTime -= 1;
+		iRetCode = HandleItem(pSoldier, pSoldier->aiData.usActionData, pSoldier->bTargetLevel, usHandItem, FALSE);
+	} while (iRetCode == ITEM_HANDLE_NOAPS && pSoldier->aiData.bAimTime > 0);
+}
+
+    if ( iRetCode != ITEM_HANDLE_OK)
+    {
+        if ( iRetCode != ITEM_HANDLE_BROKEN ) // if the item broke, this is 'legal' and doesn't need reporting
+        {
+            // Gemini: match format specifier to INT32 iRetCode
+            DebugAI( String( "AI %d got error code %d from HandleItem, doing action %d, has %d APs... aborting deadlock!", pSoldier->ubID, iRetCode, pSoldier->aiData.bAction, pSoldier->bActionPoints ) );
+            ScreenMsg( FONT_MCOLOR_LTRED, MSG_BETAVERSION, L"AI %d got error code %ld from HandleItem, doing action %d... aborting deadlock!", pSoldier->ubID, iRetCode, pSoldier->aiData.bAction );
+        }
+		DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: !ITEM_HANDLE_OK"));
+        CancelAIAction( pSoldier, FORCE);
+        EndAIGuysTurn( pSoldier );
+    }
+}
+
+// Gemini: extracted red/yellow alert radio execution from ExecuteAction
+static void ExecuteAIActionAlert( SOLDIERTYPE *pSoldier )
+{
+	if ( pSoldier->aiData.bAction == AI_ACTION_RED_ALERT )
+	{
+        // if a computer merc, and up to now they didn't know you're here
+        if (!pSoldier->IsSoldierPC() &&
+			(!gTacticalStatus.Team[pSoldier->bTeam].bAwareOfOpposition || (gTacticalStatus.fPanicFlags & PANIC_TRIGGERS_HERE) && gTacticalStatus.ubTheChosenOne == NOBODY))
+		{
+			// SANDRO - ENEMY TAUNTS
+			// sevenfm: taunt only when raising alert for the first time
+			if (!gTacticalStatus.Team[pSoldier->bTeam].bAwareOfOpposition)
+				PossiblyStartEnemyTaunt(pSoldier, TAUNT_ALERT);
+
+			HandleInitialRedAlert(pSoldier->bTeam);
+		}
+		else
+		{
+			// sevenfm: only when soldier sees enemy
+			//if (pSoldier->bVisible != 0 && pSoldier->aiData.bAlertStatus == STATUS_BLACK)
+			if (pSoldier->aiData.bAlertStatus == STATUS_BLACK)
+				PossiblyStartEnemyTaunt(pSoldier, TAUNT_INFORM_ABOUT);
+		}
+
+	// don't try to raise alert again this turn
+	pSoldier->usSoldierFlagMask |= SOLDIER_RAISED_REDALERT;
+	}
+
+    DeductPoints(pSoldier,APBPConstants[AP_RADIO],APBPConstants[BP_RADIO], AFTERACTION_INTERRUPT); // pay for it!
+    
+    RadioSightings(pSoldier,EVERYBODY,pSoldier->bTeam);      // about everybody
+    // action completed immediately, cancel it right away
+
+    // ATE: Change to an animation!
+	AIDecideRadioAnimation(pSoldier);
+
+	// SANDRO - ENEMY TAUNTS
+	if (pSoldier->aiData.bAction == AI_ACTION_YELLOW_ALERT )
+		PossiblyStartEnemyTaunt( pSoldier, TAUNT_SUSPICIOUS );
+
+	// sevenfm: start radio call counter
+	pSoldier->RadioCallStart();
+
+}
+
+// Gemini: extracted door open/close/lock/unlock execution from ExecuteAction
+static void ExecuteAIActionDoor( SOLDIERTYPE *pSoldier )
+{
+    STRUCTURE *		pStructure;
+    UINT8					ubDirection;
+        INT32					sDoorGridNo;
+
+    ubDirection = GetDirectionToSpot( pSoldier->aiData.usActionData, pSoldier );
+    if (ubDirection == EAST || ubDirection == SOUTH)
+    {
+        sDoorGridNo = pSoldier->sGridNo;
+    }
+    else
+    {
+        sDoorGridNo = pSoldier->sGridNo + DirectionInc( ubDirection );
+    }
+
+    pStructure = FindStructure( sDoorGridNo, STRUCTURE_ANYDOOR );
+    if (pStructure == NULL)
+    {
+#ifdef JA2TESTVERSION
+        ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_ERROR, L"AI %d tried to open door it could not then find in %d", pSoldier->ubID, sDoorGridNo );
+#endif
+		DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: door: cannot find structure"));
+        CancelAIAction( pSoldier, FORCE);
+#ifdef TESTAICONTROL
+        if (gfTurnBasedAI)
+        {
+            DebugAI( String("Ending turn for %d because of error opening door", pSoldier->ubID ) );
+        }
+#endif
+        EndAIGuysTurn( pSoldier );
+		return;
+    }
+
+    StartInteractiveObject( sDoorGridNo, pStructure->usStructureID, pSoldier, ubDirection );
+    InteractWithInteractiveObject( pSoldier, pStructure, ubDirection );
+}
+
+// Gemini: extracted AI_ACTION_JUMP_WINDOW execution from ExecuteAction
+static void ExecuteAIActionJumpWindow( SOLDIERTYPE *pSoldier )
+{
+	pSoldier->BeginSoldierJumpWindowAI();
+	if(gfTurnBasedAI)
+	{
+		//if (pSoldier->bActionPoints >= GetAPsToJumpThroughWindows(pSoldier, FALSE) + GetAPsToLook(pSoldier))
+		if (pSoldier->bActionPoints >= GetAPsToLook(pSoldier))
+		{
+			pSoldier->aiData.bNextAction = AI_ACTION_CHANGE_FACING;
+			INT32 sClosestOpponent = ClosestKnownOpponent(pSoldier, NULL, NULL);
+			if(!TileIsOutOfBounds(sClosestOpponent))
+				pSoldier->aiData.usNextActionData = AIDirection(pSoldier->sGridNo, sClosestOpponent);
+			else
+				pSoldier->aiData.usNextActionData = PreRandom(8);
+		}
+		else
+		{
+			pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
+			pSoldier->aiData.usNextActionData = 0;
+		}					
+	}
+	else
+	{
+		pSoldier->aiData.bNextAction = AI_ACTION_WAIT;
+		pSoldier->aiData.usNextActionData = REALTIME_AI_DELAY / 10;
+	}								
+	ActionDone( pSoldier );
+}
+
+// Gemini: extracted AI_ACTION_USE_SKILL execution from ExecuteAction
+static void ExecuteAIActionUseSkill( SOLDIERTYPE *pSoldier )
+{
+	UINT8 ubID = NOBODY;
+	if (pSoldier->aiData.usActionData != NOWHERE)
+	{
+		ubID = WhoIsThere2(pSoldier->aiData.usActionData, pSoldier->bTargetLevel);
+	}
+
+	if (pSoldier->ubAISkillUse >= SKILLS_RADIO_ARTILLERY && pSoldier->ubAISkillUse <= SKILLS_RADIO_TURNOFF)
+	{
+		ScreenMsg(FONT_LTBLUE, MSG_INTERFACE, L"%s: %s", pSoldier->GetName(), pTraitSkillsMenuStrings[pSoldier->ubAISkillUse]);
+	}
+
+	if(pSoldier->ubAISkillUse < SKILLS_MAX)
+		DebugAI(AI_MSG_INFO, pSoldier, String("UseSkill %d %s action data %d target level %d", pSoldier->ubAISkillUse, szSkillName[pSoldier->ubAISkillUse], pSoldier->aiData.usActionData, pSoldier->bTargetLevel));
+	else
+		DebugAI(AI_MSG_INFO, pSoldier, String("UseSkill %d action data %d target level %d", pSoldier->ubAISkillUse, pSoldier->aiData.usActionData, pSoldier->bTargetLevel));
+
+	pSoldier->UseSkill(pSoldier->ubAISkillUse, pSoldier->aiData.usActionData, pSoldier->bTargetLevel, ubID);
+	ActionDone(pSoldier);
+}
+
+// Gemini: extracted AI_ACTION_PLANT_BOMB execution from ExecuteAction
+static void ExecuteAIActionPlantBomb( SOLDIERTYPE *pSoldier )
+{
+	if (pSoldier->inv[HANDPOS].exists() &&
+		(Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_BOMB))
+	{
+		OBJECTTYPE bombobj;
+		INT32 sSpot = pSoldier->sGridNo;
+		//INT32 sSpot = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
+
+		if (!TileIsOutOfBounds(sSpot) &&
+			pSoldier->inv[HANDPOS].MoveThisObjectTo(bombobj, 1) == 0)
+		{
+			bombobj.fFlags |= OBJECT_ARMED_BOMB;
+			bombobj[0]->data.misc.bDetonatorType = BOMB_TIMED;
+			bombobj[0]->data.misc.usBombItem = bombobj.usItem;
+			//bombobj[0]->data.misc.ubBombOwner = pSoldier->ubID + 2;
+			bombobj[0]->data.misc.ubBombOwner = 1;
+			bombobj[0]->data.misc.bDelay = 1 + Random(2);
+			//pSoldier->inv[HANDPOS][0]->data.bTrap = EffectiveExplosive(pSoldier) / 20 + EffectiveExpLevel(pSoldier, TRUE) / 2;
+			pSoldier->inv[HANDPOS][0]->data.bTrap = 6 + SoldierDifficultyLevel(pSoldier);
+			AddItemToPool(sSpot, &bombobj, INVISIBLE, pSoldier->pathing.bLevel, WORLD_ITEM_ARMED_BOMB, 0);
+			NotifySoldiersToLookforItems();
+			DeductPoints(pSoldier, APBPConstants[AP_INVENTORY_ARM] + APBPConstants[AP_DROP_BOMB], APBPConstants[BP_INVENTORY_ARM] + APBPConstants[BP_DROP_BOMB]);
+			if (gAnimControl[pSoldier->usAnimState].ubHeight == ANIM_STAND)
+			{
+				pSoldier->EVENT_InitNewSoldierAnim(DROP_ITEM, 0, FALSE);
+			}
+			else if (gAnimControl[pSoldier->usAnimState].ubHeight == ANIM_CROUCH)
+			{
+				pSoldier->EVENT_InitNewSoldierAnim(CUTTING_FENCE, 0, FALSE);
+			}
+			if (pSoldier->bVisible != -1)
+			{
+				PlayJA2Sample(THROW_IMPACT_2, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
+			}
+			ActionDone(pSoldier);
+		}
+		else
+		{
+			DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction (AI_ACTION_PLANT_BOMB): failed to move object"));
+			CancelAIAction(pSoldier, FORCE);
+			EndAIGuysTurn(pSoldier);
+		}
+	}
+	else
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction (AI_ACTION_PLANT_BOMB): failed to find bomb in hand"));
+		CancelAIAction(pSoldier, FORCE);
+		EndAIGuysTurn(pSoldier);
+	}
+
+	/*if (pSoldier->inv[HANDPOS].exists() &&
+		(Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_BOMB) &&
+		ArmTimedBomb(&(pSoldier->inv[HANDPOS]), 1))
+	{
+		pSoldier->inv[HANDPOS][0]->data.bTrap = EffectiveExplosive(pSoldier) / 20 + EffectiveExpLevel(pSoldier, TRUE) / 2;
+		//pSoldier->inv[HANDPOS][0]->data.misc.ubBombOwner = pSoldier->ubID + 2;
+		pSoldier->inv[HANDPOS][0]->data.misc.ubBombOwner = 1;
+		pSoldier->inv[HANDPOS][0]->data.ubDirection = pSoldier->ubDirection;
+
+		INT32 sSpot = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
+
+		if (!TileIsOutOfBounds(sSpot) && 
+			pSoldier->inv[HANDPOS].MoveThisObjectTo(gTempObject, 1) == 0)
+		{
+			AddItemToPool(sSpot, &gTempObject, VISIBLE, pSoldier->pathing.bLevel, WORLD_ITEM_ARMED_BOMB, 0);
+			NotifySoldiersToLookforItems();
+			//gpWorldLevelData[sSpot].usFlags |= MAPELEMENT_ENEMY_MINE_PRESENT;
+
+			ActionDone(pSoldier);
+		}
+		else
+		{
+			DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction (AI_ACTION_PLANT_BOMB): MoveThisObjectTo returned !0"));
+			CancelAIAction(pSoldier, FORCE);
+			EndAIGuysTurn(pSoldier);
+		}
+	}
+	else
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction (AI_ACTION_PLANT_BOMB): ArmTimedBomb returned FALSE"));
+		CancelAIAction(pSoldier, FORCE);
+		EndAIGuysTurn(pSoldier);
+	}*/
+}
+
 INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
 {
 	INT32 iRetCode;
@@ -1791,7 +2340,8 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
 	}
 #endif
 
-	DebugAI( String( "%d does %s (action data %d) at time %lu", pSoldier->ubID, szAction[pSoldier->aiData.bAction], pSoldier->aiData.usActionData, GetJA2Clock() ) );
+	// Gemini: match format specifier to UINT32 GetJA2Clock()
+	DebugAI( String( "%d does %s (action data %d) at time %u", pSoldier->ubID, szAction[pSoldier->aiData.bAction], pSoldier->aiData.usActionData, GetJA2Clock() ) );
 
 	// 0verhaul:  The decideaction stage does so many path plots and overrides that
 	// relying on a stored path from there is a bad idea.
@@ -1838,30 +2388,7 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
             break;
 
         case AI_ACTION_DROP_ITEM:					 // drop item in hand
-            //CHRISL: If we have a weapon in both hands, we need to drop the weapon that isn't usable
-            if(pSoldier->inv[HANDPOS].exists() && pSoldier->inv[HANDPOS].fFlags & OBJECT_AI_UNUSABLE)
-            {
-                SoldierDropItem( pSoldier, &(pSoldier->inv[HANDPOS]) );
-                DeleteObj( &(pSoldier->inv[HANDPOS]) );
-            }
-			else if(pSoldier->inv[SECONDHANDPOS].exists() && pSoldier->inv[SECONDHANDPOS].fFlags & OBJECT_AI_UNUSABLE)
-            {
-                SoldierDropItem( pSoldier, &(pSoldier->inv[SECONDHANDPOS]) );
-                DeleteObj( &(pSoldier->inv[SECONDHANDPOS]) );
-            }
-			// sevenfm: drop item from specified slot
-			else if (pSoldier->aiData.usActionData < NUM_INV_SLOTS && pSoldier->inv[pSoldier->aiData.usActionData].exists() && pSoldier->inv[pSoldier->aiData.usActionData].fFlags & OBJECT_AI_UNUSABLE)
-			{
-				SoldierDropItem(pSoldier, &(pSoldier->inv[pSoldier->aiData.usActionData]));
-				DeleteObj(&(pSoldier->inv[pSoldier->aiData.usActionData]));
-			}
-			else
-			{
-				DebugAI( String( "AI_ACTION_DROP_ITEM: not found object to drop") );
-				ActionDone( pSoldier );
-			}
-            // 0verhaul:  Moved into PickDropAnimation because when something is dropped while crouched there's nothing to wait for
-            // pSoldier->aiData.bAction = AI_ACTION_PENDING_ACTION;
+            ExecuteAIActionDropItem( pSoldier );
             break;
 
 		// fall through
@@ -1875,35 +2402,10 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
         case AI_ACTION_LEAVE_WATER_GAS:       // seek nearest spot of ungassed land
         case AI_ACTION_SEEK_NOISE:            // seek most important noise heard
         case AI_ACTION_RUN_AWAY:              // run away from nearby opponent(s)			
+            if ( !ExecuteAIActionMove( pSoldier, TRUE ) )
+                return( FALSE );
+            break;
 
-			// sevenfm: set flag to skip cover check next time
-			if( pSoldier->aiData.bAction == AI_ACTION_TAKE_COVER )
-			{
-				pSoldier->usSoldierFlagMask2 |= SOLDIER_SKIP_COVER_CHECK;
-				pSoldier->usSkillCounter[SOLDIER_COUNTER_COVER]++;
-				DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction (AI_ACTION_TAKE_COVER): <set SkipCoverCheck>"));
-			}
-
-			if (!is_networked)
-			{
-				// SANDRO - ENEMY TAUNTS
-				if (gGameSettings.fOptions[TOPTION_ALLOW_TAUNTS] == TRUE && 
-					( ( pSoldier->bTeam == ENEMY_TEAM && SOLDIER_CLASS_ENEMY( pSoldier->ubSoldierClass ) && pSoldier->bVisible != -1 ) ||
-					( pSoldier->bTeam == MILITIA_TEAM && SOLDIER_CLASS_MILITIA( pSoldier->ubSoldierClass ) && pSoldier->bVisible != -1 ) ) )
-				{
-					if (pSoldier->aiData.bAction == AI_ACTION_SEEK_NOISE )
-						PossiblyStartEnemyTaunt( pSoldier, TAUNT_SEEK_NOISE );
-					else if (pSoldier->aiData.bAction == AI_ACTION_RUN_AWAY )
-						PossiblyStartEnemyTaunt( pSoldier, TAUNT_RUN_AWAY );
-
-					if ( Random( 5 ) == 0 )
-					{
-						if ( pSoldier->IsZombie() ) // Madd:  Zombies randomly moan...
-							pSoldier->DoMercBattleSound( (INT8)( BATTLE_SOUND_LAUGH1 ) );
-
-					}
-				}
-			}
         case AI_ACTION_APPROACH_MERC:				 // walk up to someone to talk
         case AI_ACTION_TRACK:								 // track by ground scent
         case AI_ACTION_EAT:									 // monster approaching corpse
@@ -1914,205 +2416,8 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
         case AI_ACTION_FLANK_RIGHT:
         case AI_ACTION_RUN:
         case AI_ACTION_MOVE_TO_CLIMB:
-            if ( pSoldier->aiData.bAction == AI_ACTION_MOVE_TO_CLIMB )
-            {
-                DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"Executing: AI_ACTION_MOVE_TO_CLIMB");
-                DebugMsg (TOPIC_JA2,DBG_LEVEL_3,String("Soldier GridNo = %d, action data = %d ", pSoldier->sGridNo , pSoldier->aiData.usActionData));
-            }
-
-			// sevenfm: reset stop seek counter
-			if( pSoldier->aiData.bAction == AI_ACTION_SEEK_OPPONENT || 
-				pSoldier->aiData.bAction == AI_ACTION_SEEK_FRIEND || 
-				pSoldier->aiData.bAction == AI_ACTION_FLANK_LEFT ||
-				pSoldier->aiData.bAction == AI_ACTION_FLANK_RIGHT ||
-				pSoldier->aiData.bAction == AI_ACTION_MOVE_TO_CLIMB )
-			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: reset stop seek counter", pSoldier->aiData.bAction));
-				pSoldier->StopSeekReset();
-			}
-
-            if ( gfTurnBasedAI && pSoldier->aiData.bAlertStatus <= STATUS_BLACK )
-            {			
-                if (TileIsOutOfBounds(pSoldier->sLastTwoLocations[0]))
-                {
-                    pSoldier->sLastTwoLocations[0] = pSoldier->sGridNo;
-                }			
-                else if (TileIsOutOfBounds(pSoldier->sLastTwoLocations[1]))
-                {
-                    pSoldier->sLastTwoLocations[1] = pSoldier->sGridNo;
-                }
-                // check for loop
-                else if ( pSoldier->aiData.usActionData == pSoldier->sLastTwoLocations[1] && pSoldier->sGridNo == pSoldier->sLastTwoLocations[0] )
-                {
-					DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: in movement loop, aborting turn", pSoldier->aiData.bAction));
-
-                    // loop found!
-                    ActionDone( pSoldier );
-                    EndAIGuysTurn( pSoldier );
-                }
-                else
-                {
-                    pSoldier->sLastTwoLocations[0] = pSoldier->sLastTwoLocations[1];
-                    pSoldier->sLastTwoLocations[1] = pSoldier->sGridNo;
-                }
-            }
-
-            // Randomly do growl...
-            if ( pSoldier->ubBodyType == BLOODCAT )
-            {
-                if ( ( gTacticalStatus.uiFlags & INCOMBAT ) )
-                {
-                    if ( Random( 2 ) == 0 )
-                    {
-                        PlaySoldierJA2Sample( pSoldier->ubID, ( BLOODCAT_GROWL_1 + Random( 4 ) ), RATE_11025, SoundVolume( HIGHVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ), TRUE );
-                    }
-                }
-            }
-
-            // on YELLOW/GREEN status, NPCs keep the actions from turn to turn
-            // (newSituation is intentionally NOT set in NewSelectedNPC()), so the
-            // possibility exists that NOW the actionData is no longer a valid
-            // NPC->pathing.sDestination (path got blocked, someone is now standing at that
-            // gridno, etc.)  So we gotta check again that the->pathing.sDestination's legal!
-
-            // optimization - Ian (if up-to-date path is known, do not check again)
-            if (!pSoldier->pathing.bPathStored)
-            {
-				DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: path not stored", pSoldier->aiData.bAction));
-                if ( (!TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination) || gTacticalStatus.fAutoBandageMode) && !(gTacticalStatus.uiFlags & INCOMBAT) )
-                {
-                    // NPC system move, allow path through
-                    if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE ))
-                    {
-						DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: LegalNPCDestination (PATH_THROUGH_PEOPLE) ok, set path stored", pSoldier->aiData.bAction));
-                        // optimization - Ian: prevent another path call in SetNewCourse()
-                        pSoldier->pathing.bPathStored = TRUE;
-                    }
-                }
-                else
-                {
-                    if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, 0))
-                    {
-						DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: LegalNPCDestination ok, set path stored", pSoldier->aiData.bAction));
-                        // optimization - Ian: prevent another path call in SetNewCourse()
-                        pSoldier->pathing.bPathStored = TRUE;
-                    }
-                }
-
-                // if we STILL don't have a path
-                if ( !pSoldier->pathing.bPathStored )
-                {
-					DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: still don't have a path", pSoldier->aiData.bAction));
-                    // Check if we were told to move by NPC stuff				
-                    if ( !TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination) && !(gTacticalStatus.uiFlags & INCOMBAT) )
-                    {
-                        //ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_ERROR, L"AI %s failed to get path for dialogue-related move!", pSoldier->name );
-
-                        // Are we close enough?
-                        if ( !ACTING_ON_SCHEDULE( pSoldier ) && SpacesAway( pSoldier->sGridNo, pSoldier->sAbsoluteFinalDestination ) < 4 )
-                        {
-                            // This is close enough...
-                            ReplaceLocationInNPCDataFromProfileID( pSoldier->ubProfile, pSoldier->sAbsoluteFinalDestination, pSoldier->sGridNo );
-                            NPCGotoGridNo( pSoldier->ubProfile, pSoldier->sGridNo, (UINT8) (pSoldier->ubQuoteRecord - 1) );
-                        }
-                        else
-                        {
-                            // This is important, so try taking a path through people (and bumping them aside)
-                            if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE))
-                            {
-                                // optimization - Ian: prevent another path call in SetNewCourse()
-                                pSoldier->pathing.bPathStored = TRUE;
-                            }
-                            else
-                            {
-                                // Have buddy wait a while...
-                                pSoldier->aiData.bNextAction = AI_ACTION_WAIT;
-                                pSoldier->aiData.usNextActionData = (UINT16)REALTIME_AI_DELAY;
-                            }
-                        }
-
-                        if (!pSoldier->pathing.bPathStored)
-                        {
-							DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: no path stored, could not find path"));
-                            CancelAIAction(pSoldier,FORCE);
-                            return(FALSE);         // nothing is in progress
-                        }
-                    }
-                    else
-                    {
-						DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: no path stored"));
-                        CancelAIAction(pSoldier,FORCE);
-                        return(FALSE);         // nothing is in progress
-                    }
-                }
-            }
-
-            // add on anything necessary to traverse off map edge
-            switch( pSoldier->ubQuoteActionID )
-            {
-            case QUOTE_ACTION_ID_TRAVERSE_EAST:
-                pSoldier->sOffWorldGridNo = pSoldier->aiData.usActionData;
-                AdjustSoldierPathToGoOffEdge( pSoldier, pSoldier->aiData.usActionData, EAST );
-                break;
-            case QUOTE_ACTION_ID_TRAVERSE_SOUTH:
-                pSoldier->sOffWorldGridNo = pSoldier->aiData.usActionData;
-                AdjustSoldierPathToGoOffEdge( pSoldier, pSoldier->aiData.usActionData, SOUTH );
-                break;
-            case QUOTE_ACTION_ID_TRAVERSE_WEST:
-                pSoldier->sOffWorldGridNo = pSoldier->aiData.usActionData;
-                AdjustSoldierPathToGoOffEdge( pSoldier, pSoldier->aiData.usActionData, WEST );
-                break;
-            case QUOTE_ACTION_ID_TRAVERSE_NORTH:
-                pSoldier->sOffWorldGridNo = pSoldier->aiData.usActionData;
-                AdjustSoldierPathToGoOffEdge( pSoldier, pSoldier->aiData.usActionData, NORTH );
-                break;
-            default:
-                break;
-            }
-
-			// sevenfm: check path for doors etc
-			/*if (pSoldier->AnimEndHeight() == ANIM_PRONE && 
-				IsValidStance(pSoldier, ANIM_CROUCH) &&
-				pSoldier->aiData.bNextAction == 0 &&
-				CheckNextPathForObstacles(pSoldier))
-			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction: found obstacle, crouch first before moving"));
-				pSoldier->aiData.bNextAction = pSoldier->aiData.bAction;
-				pSoldier->aiData.usNextActionData = pSoldier->aiData.usActionData;
-				pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
-				pSoldier->aiData.usActionData = ANIM_CROUCH;
-				return ExecuteAction(pSoldier);
-			}*/
-
-			NewDest(pSoldier, pSoldier->aiData.usActionData);    // set new->pathing.sDestination to actionData
-
-            // make sure it worked (check that pSoldier->pathing.sDestination == pSoldier->aiData.usActionData)
-            if (pSoldier->pathing.sFinalDestination != pSoldier->aiData.usActionData)
-            {
-#ifdef BETAVERSION
-                // this should NEVER happen, indicates AI picked an illegal spot!
-                sprintf(tempstr,"ExecuteAction: ERROR - %s tried MOVE to gridno %d, NewDest failed, action %d CANCELED",
-                    pSoldier->name,pSoldier->aiData.usActionData,pSoldier->aiData.bAction);
-
-                PopMessage(tempstr);
-
-                sprintf(tempstr,"BLACK-LISTING gridno %d for %s",pSoldier->aiData.usActionData,pSoldier->name);
-                PopMessage(tempstr);
-
-                SaveGame(ERROR_SAVE);
-#endif
-                // temporarily black list this gridno to stop enemy from going there
-                pSoldier->pathing.sBlackList = (INT16) pSoldier->aiData.usActionData;
-
-                DebugAI( String( "Setting blacklist for %d to %d", pSoldier->ubID, pSoldier->pathing.sBlackList ) );
-
-				DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: sFinalDestination != usActionData"));
-                CancelAIAction(pSoldier,FORCE);
-                return(FALSE);         // nothing is in progress
-            }
-
-            // cancel any old black-listed gridno, got a valid new->pathing.sDestination
-            pSoldier->pathing.sBlackList = NOWHERE;
+            if ( !ExecuteAIActionMove( pSoldier, FALSE ) )
+                return( FALSE );
             break;
 
         case AI_ACTION_ESCORTED_MOVE:         // go where told to by escortPlayer
@@ -2131,86 +2436,10 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
             break;
 
         case AI_ACTION_TOSS_PROJECTILE:       // throw grenade at/near opponent(s)
-            LoadWeaponIfNeeded(pSoldier);
-            // drop through here...
-			PossiblyStartEnemyTaunt( pSoldier, TAUNT_THROW_GRENADE );
-
-        case AI_ACTION_KNIFE_MOVE:            // preparing to stab opponent			
-            if (pSoldier->aiData.bAction == AI_ACTION_KNIFE_MOVE) // if statement because toss falls through
-            {
-                pSoldier->usMovementMode = DetermineMovementMode( pSoldier, AI_ACTION_KNIFE_MOVE );
-            }
-
-            // fall through
+        case AI_ACTION_KNIFE_MOVE:            // preparing to stab opponent
         case AI_ACTION_FIRE_GUN:              // shoot at nearby opponent
-        case AI_ACTION_THROW_KNIFE:						// throw knife at nearby opponent
-			// sevenfm: allow cover check after attack
-			pSoldier->usSoldierFlagMask2 &= ~SOLDIER_SKIP_COVER_CHECK;
-			DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction (attack): <disable SkipCoverCheck>"));
-
-            // randomly decide whether to say civ quote
-            if (Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_GUN )
-				PossiblyStartEnemyTaunt( pSoldier, TAUNT_FIRE_GUN, pSoldier->ubOppNum );
-            else if (Item[pSoldier->inv[HANDPOS].usItem].grenadelauncher || Item[pSoldier->inv[HANDPOS].usItem].mortar || Item[pSoldier->inv[HANDPOS].usItem].rocketlauncher )
-                PossiblyStartEnemyTaunt( pSoldier, TAUNT_FIRE_LAUNCHER, pSoldier->ubOppNum );
-            else if (pSoldier->aiData.bAction == AI_ACTION_TOSS_PROJECTILE && Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_THROWN && !Item[pSoldier->inv[HANDPOS].usItem].flare )
-				PossiblyStartEnemyTaunt( pSoldier, TAUNT_THROW_KNIFE, pSoldier->ubOppNum );
-            else if (pSoldier->aiData.bAction == AI_ACTION_KNIFE_MOVE )
-            {
-                if (Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_BLADE )
-                    PossiblyStartEnemyTaunt( pSoldier, TAUNT_CHARGE_BLADE );
-                else if (Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_PUNCH )
-					PossiblyStartEnemyTaunt( pSoldier, TAUNT_CHARGE_HTH );
-            }
-
-            // CC, ATE here - I put in some TEMP randomness...
-			if (!is_networked)
-			{
-				if ( Random( 50 ) == 0 && gGameSettings.fOptions[TOPTION_ALLOW_TAUNTS] == FALSE &&
-						IS_MERC_BODY_TYPE( pSoldier ) && pSoldier->ubProfile == NO_PROFILE && pSoldier->bVisible != -1)
-				{
-					StartCivQuote( pSoldier );
-				}
-			}
-#ifdef TESTVERSION
-            if (pSoldier->aiData.bAction == AI_ACTION_KNIFE_MOVE)
-            {
-                sprintf(tempstr,"TEST MSG: %s is about to go stab %s. MAKE SURE HE DOES!",
-                    pSoldier->name,
-                    ExtMen[WhoIsThere(pSoldier->aiData.usActionData)].name);
-
-                SimulMessage(tempstr,3000,NODECRYPT);
-            }
-#endif
-
-            if ( pSoldier->aiData.bAction == AI_ACTION_TOSS_PROJECTILE && IsGrenadeLauncherAttached(&pSoldier->inv[HANDPOS]) )
-                usHandItem = GetAttachedGrenadeLauncher(&pSoldier->inv[HANDPOS]);
-
-            iRetCode = HandleItem( pSoldier, pSoldier->aiData.usActionData, pSoldier->bTargetLevel, usHandItem, FALSE );
-
-		// If AI cannot shoot because of lack of APs, attempt to try again with lower aim.
-		// Usually happens when they have to turn before shooting. Without this, the game would cancel soldier's whole turn
-		if (iRetCode == ITEM_HANDLE_NOAPS && pSoldier->aiData.bAimTime > 0)
-		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("ITEM_HANDLE_NOAPS, try to lower bAimTime"));
-			do
-			{
-				pSoldier->aiData.bAimTime -= 1;
-				iRetCode = HandleItem(pSoldier, pSoldier->aiData.usActionData, pSoldier->bTargetLevel, usHandItem, FALSE);
-			} while (iRetCode == ITEM_HANDLE_NOAPS && pSoldier->aiData.bAimTime > 0);
-		}
-
-            if ( iRetCode != ITEM_HANDLE_OK)
-            {
-                if ( iRetCode != ITEM_HANDLE_BROKEN ) // if the item broke, this is 'legal' and doesn't need reporting
-                {
-                    DebugAI( String( "AI %d got error code %ld from HandleItem, doing action %d, has %d APs... aborting deadlock!", pSoldier->ubID, iRetCode, pSoldier->aiData.bAction, pSoldier->bActionPoints ) );
-                    ScreenMsg( FONT_MCOLOR_LTRED, MSG_BETAVERSION, L"AI %d got error code %ld from HandleItem, doing action %d... aborting deadlock!", pSoldier->ubID, iRetCode, pSoldier->aiData.bAction );
-                }
-				DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: !ITEM_HANDLE_OK"));
-                CancelAIAction( pSoldier, FORCE);
-                EndAIGuysTurn( pSoldier );
-            }
+        case AI_ACTION_THROW_KNIFE:           // throw knife at nearby opponent
+            ExecuteAIActionAttack( pSoldier, usHandItem );
             break;
 
         case AI_ACTION_PULL_TRIGGER:          // activate an adjacent panic trigger
@@ -2253,45 +2482,8 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
             break;
 
         case AI_ACTION_RED_ALERT:             // tell friends opponent(s) seen
-            // if a computer merc, and up to now they didn't know you're here
-            if (!pSoldier->IsSoldierPC() &&
-				(!gTacticalStatus.Team[pSoldier->bTeam].bAwareOfOpposition || (gTacticalStatus.fPanicFlags & PANIC_TRIGGERS_HERE) && gTacticalStatus.ubTheChosenOne == NOBODY))
-			{
-				// SANDRO - ENEMY TAUNTS
-				// sevenfm: taunt only when raising alert for the first time
-				if (!gTacticalStatus.Team[pSoldier->bTeam].bAwareOfOpposition)
-					PossiblyStartEnemyTaunt(pSoldier, TAUNT_ALERT);
-
-				HandleInitialRedAlert(pSoldier->bTeam);
-			}
-			else
-			{
-				// sevenfm: only when soldier sees enemy
-				//if (pSoldier->bVisible != 0 && pSoldier->aiData.bAlertStatus == STATUS_BLACK)
-				if (pSoldier->aiData.bAlertStatus == STATUS_BLACK)
-					PossiblyStartEnemyTaunt(pSoldier, TAUNT_INFORM_ABOUT);
-			}
-
-		// don't try to raise alert again this turn
-		pSoldier->usSoldierFlagMask |= SOLDIER_RAISED_REDALERT;
-
-		// DROP THROUGH HERE!
         case AI_ACTION_YELLOW_ALERT:          // tell friends opponent(s) heard
-            DeductPoints(pSoldier,APBPConstants[AP_RADIO],APBPConstants[BP_RADIO], AFTERACTION_INTERRUPT); // pay for it!
-            
-            RadioSightings(pSoldier,EVERYBODY,pSoldier->bTeam);      // about everybody
-            // action completed immediately, cancel it right away
-
-            // ATE: Change to an animation!
-			AIDecideRadioAnimation(pSoldier);
-
-			// SANDRO - ENEMY TAUNTS
-			if (pSoldier->aiData.bAction == AI_ACTION_YELLOW_ALERT )
-				PossiblyStartEnemyTaunt( pSoldier, TAUNT_SUSPICIOUS );
-
-			// sevenfm: start radio call counter
-			pSoldier->RadioCallStart();
-
+            ExecuteAIActionAlert( pSoldier );
             break;
 
         case AI_ACTION_CREATURE_CALL:									// creature calling to others
@@ -2364,42 +2556,7 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
         case AI_ACTION_OPEN_OR_CLOSE_DOOR:
         case AI_ACTION_UNLOCK_DOOR:
         case AI_ACTION_LOCK_DOOR:
-            {
-                STRUCTURE *		pStructure;
-                UINT8					ubDirection;
-                    INT32					sDoorGridNo;
-
-                ubDirection = GetDirectionToSpot( pSoldier->aiData.usActionData, pSoldier );
-                if (ubDirection == EAST || ubDirection == SOUTH)
-                {
-                    sDoorGridNo = pSoldier->sGridNo;
-                }
-                else
-                {
-                    sDoorGridNo = pSoldier->sGridNo + DirectionInc( ubDirection );
-                }
-
-                pStructure = FindStructure( sDoorGridNo, STRUCTURE_ANYDOOR );
-                if (pStructure == NULL)
-                {
-#ifdef JA2TESTVERSION
-                    ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_ERROR, L"AI %d tried to open door it could not then find in %d", pSoldier->ubID, sDoorGridNo );
-#endif
-					DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: door: cannot find structure"));
-                    CancelAIAction( pSoldier, FORCE);
-#ifdef TESTAICONTROL
-                    if (gfTurnBasedAI)
-                    {
-                        DebugAI( String("Ending turn for %d because of error opening door", pSoldier->ubID ) );
-                    }
-#endif
-                    EndAIGuysTurn( pSoldier );
-					break;
-                }
-
-                StartInteractiveObject( sDoorGridNo, pStructure->usStructureID, pSoldier, ubDirection );
-                InteractWithInteractiveObject( pSoldier, pStructure, ubDirection );
-            }
+            ExecuteAIActionDoor( pSoldier );
             break;
 
         case AI_ACTION_LOWER_GUN:
@@ -2495,33 +2652,7 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
             break;
 
         case AI_ACTION_JUMP_WINDOW:
-            {
-				pSoldier->BeginSoldierJumpWindowAI();
-				if(gfTurnBasedAI)
-				{
-					//if (pSoldier->bActionPoints >= GetAPsToJumpThroughWindows(pSoldier, FALSE) + GetAPsToLook(pSoldier))
-					if (pSoldier->bActionPoints >= GetAPsToLook(pSoldier))
-					{
-						pSoldier->aiData.bNextAction = AI_ACTION_CHANGE_FACING;
-						INT32 sClosestOpponent = ClosestKnownOpponent(pSoldier, NULL, NULL);
-						if(!TileIsOutOfBounds(sClosestOpponent))
-							pSoldier->aiData.usNextActionData = AIDirection(pSoldier->sGridNo, sClosestOpponent);
-						else
-							pSoldier->aiData.usNextActionData = PreRandom(8);
-					}
-					else
-					{
-						pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
-						pSoldier->aiData.usNextActionData = 0;
-					}					
-				}
-				else
-				{
-					pSoldier->aiData.bNextAction = AI_ACTION_WAIT;
-					pSoldier->aiData.usNextActionData = REALTIME_AI_DELAY / 10;
-				}								
-				ActionDone( pSoldier );
-            }
+            ExecuteAIActionJumpWindow( pSoldier );
             break;
 
 		case AI_ACTION_FREE_PRISONER:
@@ -2532,26 +2663,7 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
 			break;
 
 		case AI_ACTION_USE_SKILL:
-			{
-				UINT8 ubID = NOBODY;
-				if (pSoldier->aiData.usActionData != NOWHERE)
-				{
-					ubID = WhoIsThere2(pSoldier->aiData.usActionData, pSoldier->bTargetLevel);
-				}
-
-				if (pSoldier->ubAISkillUse >= SKILLS_RADIO_ARTILLERY && pSoldier->ubAISkillUse <= SKILLS_RADIO_TURNOFF)
-				{
-					ScreenMsg(FONT_LTBLUE, MSG_INTERFACE, L"%s: %s", pSoldier->GetName(), pTraitSkillsMenuStrings[pSoldier->ubAISkillUse]);
-				}
-
-				if(pSoldier->ubAISkillUse < SKILLS_MAX)
-					DebugAI(AI_MSG_INFO, pSoldier, String("UseSkill %d %s action data %d target level %d", pSoldier->ubAISkillUse, szSkillName[pSoldier->ubAISkillUse], pSoldier->aiData.usActionData, pSoldier->bTargetLevel));
-				else
-					DebugAI(AI_MSG_INFO, pSoldier, String("UseSkill %d action data %d target level %d", pSoldier->ubAISkillUse, pSoldier->aiData.usActionData, pSoldier->bTargetLevel));
-
-				pSoldier->UseSkill(pSoldier->ubAISkillUse, pSoldier->aiData.usActionData, pSoldier->bTargetLevel, ubID);
-				ActionDone(pSoldier);
-			}
+			ExecuteAIActionUseSkill( pSoldier );
 			break;
 
 		case AI_ACTION_STOP_FOCUS:
@@ -2662,88 +2774,7 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
 			break;
 
 		case AI_ACTION_PLANT_BOMB:
-			if (pSoldier->inv[HANDPOS].exists() &&
-				(Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_BOMB))
-			{
-				OBJECTTYPE bombobj;
-				INT32 sSpot = pSoldier->sGridNo;
-				//INT32 sSpot = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
-
-				if (!TileIsOutOfBounds(sSpot) &&
-					pSoldier->inv[HANDPOS].MoveThisObjectTo(bombobj, 1) == 0)
-				{
-					bombobj.fFlags |= OBJECT_ARMED_BOMB;
-					bombobj[0]->data.misc.bDetonatorType = BOMB_TIMED;
-					bombobj[0]->data.misc.usBombItem = bombobj.usItem;
-					//bombobj[0]->data.misc.ubBombOwner = pSoldier->ubID + 2;
-					bombobj[0]->data.misc.ubBombOwner = 1;
-					bombobj[0]->data.misc.bDelay = 1 + Random(2);
-					//pSoldier->inv[HANDPOS][0]->data.bTrap = EffectiveExplosive(pSoldier) / 20 + EffectiveExpLevel(pSoldier, TRUE) / 2;
-					pSoldier->inv[HANDPOS][0]->data.bTrap = 6 + SoldierDifficultyLevel(pSoldier);
-					AddItemToPool(sSpot, &bombobj, INVISIBLE, pSoldier->pathing.bLevel, WORLD_ITEM_ARMED_BOMB, 0);
-					NotifySoldiersToLookforItems();
-					DeductPoints(pSoldier, APBPConstants[AP_INVENTORY_ARM] + APBPConstants[AP_DROP_BOMB], APBPConstants[BP_INVENTORY_ARM] + APBPConstants[BP_DROP_BOMB]);
-					if (gAnimControl[pSoldier->usAnimState].ubHeight == ANIM_STAND)
-					{
-						pSoldier->EVENT_InitNewSoldierAnim(DROP_ITEM, 0, FALSE);
-					}
-					else if (gAnimControl[pSoldier->usAnimState].ubHeight == ANIM_CROUCH)
-					{
-						pSoldier->EVENT_InitNewSoldierAnim(CUTTING_FENCE, 0, FALSE);
-					}
-					if (pSoldier->bVisible != -1)
-					{
-						PlayJA2Sample(THROW_IMPACT_2, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
-					}
-					ActionDone(pSoldier);
-				}
-				else
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction (AI_ACTION_PLANT_BOMB): failed to move object"));
-					CancelAIAction(pSoldier, FORCE);
-					EndAIGuysTurn(pSoldier);
-				}
-			}
-			else
-			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction (AI_ACTION_PLANT_BOMB): failed to find bomb in hand"));
-				CancelAIAction(pSoldier, FORCE);
-				EndAIGuysTurn(pSoldier);
-			}
-
-			/*if (pSoldier->inv[HANDPOS].exists() &&
-				(Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_BOMB) &&
-				ArmTimedBomb(&(pSoldier->inv[HANDPOS]), 1))
-			{
-				pSoldier->inv[HANDPOS][0]->data.bTrap = EffectiveExplosive(pSoldier) / 20 + EffectiveExpLevel(pSoldier, TRUE) / 2;
-				//pSoldier->inv[HANDPOS][0]->data.misc.ubBombOwner = pSoldier->ubID + 2;
-				pSoldier->inv[HANDPOS][0]->data.misc.ubBombOwner = 1;
-				pSoldier->inv[HANDPOS][0]->data.ubDirection = pSoldier->ubDirection;
-
-				INT32 sSpot = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
-
-				if (!TileIsOutOfBounds(sSpot) && 
-					pSoldier->inv[HANDPOS].MoveThisObjectTo(gTempObject, 1) == 0)
-				{
-					AddItemToPool(sSpot, &gTempObject, VISIBLE, pSoldier->pathing.bLevel, WORLD_ITEM_ARMED_BOMB, 0);
-					NotifySoldiersToLookforItems();
-					//gpWorldLevelData[sSpot].usFlags |= MAPELEMENT_ENEMY_MINE_PRESENT;
-
-					ActionDone(pSoldier);
-				}
-				else
-				{
-					DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction (AI_ACTION_PLANT_BOMB): MoveThisObjectTo returned !0"));
-					CancelAIAction(pSoldier, FORCE);
-					EndAIGuysTurn(pSoldier);
-				}
-			}
-			else
-			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction (AI_ACTION_PLANT_BOMB): ArmTimedBomb returned FALSE"));
-				CancelAIAction(pSoldier, FORCE);
-				EndAIGuysTurn(pSoldier);
-			}*/
+			ExecuteAIActionPlantBomb( pSoldier );
 			break;
         default:
 #ifdef BETAVERSION
@@ -3046,7 +3077,7 @@ void ManChecksOnFriends(SOLDIERTYPE *pSoldier)
 
 void SetNewSituation( SOLDIERTYPE * pSoldier )
 {
-	if ( pSoldier->bTeam != gbPlayerNum )
+	if ( pSoldier->bTeam != OUR_TEAM )
 	{
 		if ( pSoldier->ubQuoteRecord == 0 && !gTacticalStatus.fAutoBandageMode && !(pSoldier->aiData.bNeutral && gTacticalStatus.uiFlags & ENGAGED_IN_CONV) )
 		{
@@ -3147,14 +3178,12 @@ void HandleAITacticalTraversal( SOLDIERTYPE * pSoldier )
 	CheckForEndOfBattle( TRUE );
 }
 
-extern FACETYPE	*gpCurrentTalkingFace;
-
 void UpdateFastForwardMode( SOLDIERTYPE* pSoldier, INT8 bAction )
 {
 	BOOLEAN action = FALSE;
 
 	// check if fast forward mode disabled - do nothing
-	if( !gGameSettings.fOptions[TOPTION_AUTO_FAST_FORWARD_MODE] || is_networked )
+	if( !gGameSettings.fOptions[TOPTION_AUTO_FAST_FORWARD_MODE] )
 	{
 		return;
 	}
@@ -3180,7 +3209,7 @@ void UpdateFastForwardMode( SOLDIERTYPE* pSoldier, INT8 bAction )
 	if( !( gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT ) ||
 		pSoldier->flags.uiStatusFlags & SOLDIER_PC ||
 		pSoldier->bVisible == TRUE ||
-		gTacticalStatus.ubCurrentTeam == gbPlayerNum ||
+		gTacticalStatus.ubCurrentTeam == OUR_TEAM ||
 		gTacticalStatus.bBoxingState != NOT_BOXING ||
 		gTacticalStatus.uiFlags & ENGAGED_IN_CONV ||
 		gpCurrentTalkingFace != NULL && gpCurrentTalkingFace->fTalking ||
@@ -3620,10 +3649,6 @@ void DebugBRInfo(STR szOutput)
 		gfLogsEnabled = FALSE;
 	}
 }
-
-extern	UINT32			guiDay;
-extern	UINT32			guiHour;
-extern	UINT32			guiMin;
 
 void DebugQuestInfo(STR szOutput)
 {

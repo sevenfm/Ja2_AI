@@ -208,7 +208,6 @@ typedef PARSE_STAGE;
 
 #define BRIEFINGROOMFILENAME					"BriefingRoom\\BriefingRoom.xml"
 
-#define MULTIPLAYERTEAMSFILENAME				"Multiplayer\\RandomTeams.xml"
 
 #define ACTIONITEMSFILENAME						"MapAction\\Actionitems.xml"
 

@@ -311,10 +311,6 @@ void IMPGearDisplay( )
 				}
 			}
 
-			if (!UsingNewInventorySystem()) //Only 4 magazine slots for old inventory
-			{
-				SetChoiceForPocket(SMALLPOCK5POS, 0, 0);
-			}
 		}
 	}
 
@@ -426,10 +422,6 @@ void IMPGearDisplay( )
 				}
 			}
 
-			if (!UsingNewInventorySystem()) //Only 4 magazine slots for old inventory
-			{
-				SetChoiceForPocket(SMALLPOCK10POS, 0, 0);
-			}
 		}
 	}
 
@@ -700,126 +692,71 @@ void CalculatePossibleItems()
 	AddItemCategoryToPossibleGear(IMP_SIDEARM);
 
 	//loop through all the buttons and reset them
-	for ( UINT8 uiCnt = 0; uiCnt< (gGameOptions.fNewTraitSystem ? IMP_SKILL_TRAITS_NEW_MAJOR_NONE : IMP_SKILL_TRAITS__NONE); ++uiCnt )
+	for ( UINT8 uiCnt = 0; uiCnt< IMP_SKILL_TRAITS_NEW_MAJOR_NONE; ++uiCnt )
 	{
 		//if the trait is selected
 		if ( gfSkillTraitQuestions[uiCnt] && gfSkillTraitQuestions2[uiCnt] )
 		{
-			if ( gGameOptions.fNewTraitSystem )
-			{				
-				switch ( uiCnt )
-				{
-				case IMP_SKILL_TRAITS_NEW_AUTO_WEAPONS:		AddItemCategoryToPossibleGear( IMP_AUTO_WEAPONS_EXP );	break;
-				case IMP_SKILL_TRAITS_NEW_HEAVY_WEAPONS:	AddItemCategoryToPossibleGear( IMP_HEAVY_WEAPONS_EXP );	break;
-				case IMP_SKILL_TRAITS_NEW_PROF_SNIPER:		AddItemCategoryToPossibleGear( IMP_SNIPER_EXP );	break;
-				case IMP_SKILL_TRAITS_NEW_RANGER:			AddItemCategoryToPossibleGear( IMP_RANGER_EXP );	break;
-				case IMP_SKILL_TRAITS_NEW_GUNSLINGER:		AddItemCategoryToPossibleGear( IMP_GUNSLINGER_EXP );	break;
-				case IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS:		AddItemCategoryToPossibleGear( IMP_MARTIAL_ARTS_EXP );	break;
-				case IMP_SKILL_TRAITS_NEW_SQUADLEADER:		AddItemCategoryToPossibleGear( IMP_SQUADLEADER_EXP );	break;
-				case IMP_SKILL_TRAITS_NEW_TECHNICIAN:		AddItemCategoryToPossibleGear( IMP_TECHNICIAN_EXP );	break;
-				case IMP_SKILL_TRAITS_NEW_DOCTOR:			AddItemCategoryToPossibleGear( IMP_DOCTOR_EXP );	break;
-				case IMP_SKILL_TRAITS_NEW_COVERT:			AddItemCategoryToPossibleGear( IMP_COVERT_EXP );	break;
-
-				default:
-					break;
-				}
-			}
-			else
+			switch ( uiCnt )
 			{
-				switch ( uiCnt )
-				{
-				case IMP_SKILL_TRAITS__LOCKPICK:		AddItemCategoryToPossibleGear( IMP_LOCKPICKING_EXP );	break;
-				case IMP_SKILL_TRAITS__HAND_2_HAND:		AddItemCategoryToPossibleGear( IMP_MARTIAL_ARTS_EXP );	break;
-				case IMP_SKILL_TRAITS__ELECTRONICS:		AddItemCategoryToPossibleGear( IMP_ELECTRONICS );	break;
-				case IMP_SKILL_TRAITS__NIGHT_OPS:		AddItemCategoryToPossibleGear( IMP_NIGHT_OPS_EXP );	break;
-				case IMP_SKILL_TRAITS__THROWING:		AddItemCategoryToPossibleGear( IMP_THROWING_EXP );	break;
-				case IMP_SKILL_TRAITS__TEACHING:		AddItemCategoryToPossibleGear( IMP_TEACHING_EXP );	break;
-				case IMP_SKILL_TRAITS__HEAVY_WEAPONS:	AddItemCategoryToPossibleGear( IMP_HEAVY_WEAPONS_EXP );	break;
-				case IMP_SKILL_TRAITS__AUTO_WEAPONS:	AddItemCategoryToPossibleGear( IMP_AUTO_WEAPONS_EXP );	break;
-				case IMP_SKILL_TRAITS__STEALTHY:		AddItemCategoryToPossibleGear( IMP_STEALTHY_EXP );	break;
-				case IMP_SKILL_TRAITS__AMBIDEXTROUS:	AddItemCategoryToPossibleGear( IMP_AMBIDEXTROUS );	break;
-				case IMP_SKILL_TRAITS__KNIFING:			AddItemCategoryToPossibleGear( IMP_MELEE_EXP );
-				case IMP_SKILL_TRAITS__PROF_SNIPER:		AddItemCategoryToPossibleGear( IMP_SNIPER_EXP );	break;
-				case IMP_SKILL_TRAITS__CAMO:			AddItemCategoryToPossibleGear( IMP_CAMOUFLAGED );	break;
-				case IMP_SKILL_TRAITS__MARTIAL_ARTS:	AddItemCategoryToPossibleGear( IMP_MARTIAL_ARTS_EXP );	break;
+			case IMP_SKILL_TRAITS_NEW_AUTO_WEAPONS:		AddItemCategoryToPossibleGear( IMP_AUTO_WEAPONS_EXP );	break;
+			case IMP_SKILL_TRAITS_NEW_HEAVY_WEAPONS:	AddItemCategoryToPossibleGear( IMP_HEAVY_WEAPONS_EXP );	break;
+			case IMP_SKILL_TRAITS_NEW_PROF_SNIPER:		AddItemCategoryToPossibleGear( IMP_SNIPER_EXP );	break;
+			case IMP_SKILL_TRAITS_NEW_RANGER:			AddItemCategoryToPossibleGear( IMP_RANGER_EXP );	break;
+			case IMP_SKILL_TRAITS_NEW_GUNSLINGER:		AddItemCategoryToPossibleGear( IMP_GUNSLINGER_EXP );	break;
+			case IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS:		AddItemCategoryToPossibleGear( IMP_MARTIAL_ARTS_EXP );	break;
+			case IMP_SKILL_TRAITS_NEW_SQUADLEADER:		AddItemCategoryToPossibleGear( IMP_SQUADLEADER_EXP );	break;
+			case IMP_SKILL_TRAITS_NEW_TECHNICIAN:		AddItemCategoryToPossibleGear( IMP_TECHNICIAN_EXP );	break;
+			case IMP_SKILL_TRAITS_NEW_DOCTOR:			AddItemCategoryToPossibleGear( IMP_DOCTOR_EXP );	break;
+			case IMP_SKILL_TRAITS_NEW_COVERT:			AddItemCategoryToPossibleGear( IMP_COVERT_EXP );	break;
 
-				default:
-					break;
-				}
+			default:
+				break;
 			}
 		}
 		else if ( gfSkillTraitQuestions[uiCnt] || gfSkillTraitQuestions2[uiCnt] )
 		{
-			if ( gGameOptions.fNewTraitSystem )
+			switch ( uiCnt )
 			{
-				switch ( uiCnt )
-				{
-				case IMP_SKILL_TRAITS_NEW_AUTO_WEAPONS:		AddItemCategoryToPossibleGear( IMP_AUTO_WEAPONS );	break;
-				case IMP_SKILL_TRAITS_NEW_HEAVY_WEAPONS:	AddItemCategoryToPossibleGear( IMP_HEAVY_WEAPONS );	break;
-				case IMP_SKILL_TRAITS_NEW_PROF_SNIPER:		AddItemCategoryToPossibleGear( IMP_SNIPER );	break;
-				case IMP_SKILL_TRAITS_NEW_RANGER:			AddItemCategoryToPossibleGear( IMP_RANGER );	break;
-				case IMP_SKILL_TRAITS_NEW_GUNSLINGER:		AddItemCategoryToPossibleGear( IMP_GUNSLINGER );	break;
-				case IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS:		AddItemCategoryToPossibleGear( IMP_MARTIAL_ARTS );	break;
-				case IMP_SKILL_TRAITS_NEW_SQUADLEADER:		AddItemCategoryToPossibleGear( IMP_SQUADLEADER );	break;
-				case IMP_SKILL_TRAITS_NEW_TECHNICIAN:		AddItemCategoryToPossibleGear( IMP_TECHNICIAN );	break;
-				case IMP_SKILL_TRAITS_NEW_DOCTOR:			AddItemCategoryToPossibleGear( IMP_DOCTOR );	break;
-				case IMP_SKILL_TRAITS_NEW_COVERT:			AddItemCategoryToPossibleGear( IMP_COVERT );	break;
+			case IMP_SKILL_TRAITS_NEW_AUTO_WEAPONS:		AddItemCategoryToPossibleGear( IMP_AUTO_WEAPONS );	break;
+			case IMP_SKILL_TRAITS_NEW_HEAVY_WEAPONS:	AddItemCategoryToPossibleGear( IMP_HEAVY_WEAPONS );	break;
+			case IMP_SKILL_TRAITS_NEW_PROF_SNIPER:		AddItemCategoryToPossibleGear( IMP_SNIPER );	break;
+			case IMP_SKILL_TRAITS_NEW_RANGER:			AddItemCategoryToPossibleGear( IMP_RANGER );	break;
+			case IMP_SKILL_TRAITS_NEW_GUNSLINGER:		AddItemCategoryToPossibleGear( IMP_GUNSLINGER );	break;
+			case IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS:		AddItemCategoryToPossibleGear( IMP_MARTIAL_ARTS );	break;
+			case IMP_SKILL_TRAITS_NEW_SQUADLEADER:		AddItemCategoryToPossibleGear( IMP_SQUADLEADER );	break;
+			case IMP_SKILL_TRAITS_NEW_TECHNICIAN:		AddItemCategoryToPossibleGear( IMP_TECHNICIAN );	break;
+			case IMP_SKILL_TRAITS_NEW_DOCTOR:			AddItemCategoryToPossibleGear( IMP_DOCTOR );	break;
+			case IMP_SKILL_TRAITS_NEW_COVERT:			AddItemCategoryToPossibleGear( IMP_COVERT );	break;
 
-				default:
-					break;
-				}
-			}
-			else
-			{
-				switch ( uiCnt )
-				{
-				case IMP_SKILL_TRAITS__LOCKPICK:		AddItemCategoryToPossibleGear( IMP_LOCKPICKING );	break;
-				case IMP_SKILL_TRAITS__HAND_2_HAND:		AddItemCategoryToPossibleGear( IMP_MARTIAL_ARTS_EXP );	break;
-				case IMP_SKILL_TRAITS__ELECTRONICS:		AddItemCategoryToPossibleGear( IMP_ELECTRONICS );	break;
-				case IMP_SKILL_TRAITS__NIGHT_OPS:		AddItemCategoryToPossibleGear( IMP_NIGHT_OPS );	break;
-				case IMP_SKILL_TRAITS__THROWING:		AddItemCategoryToPossibleGear( IMP_THROWING );	break;
-				case IMP_SKILL_TRAITS__TEACHING:		AddItemCategoryToPossibleGear( IMP_TEACHING );	break;
-				case IMP_SKILL_TRAITS__HEAVY_WEAPONS:	AddItemCategoryToPossibleGear( IMP_HEAVY_WEAPONS );	break;
-				case IMP_SKILL_TRAITS__AUTO_WEAPONS:	AddItemCategoryToPossibleGear( IMP_AUTO_WEAPONS );	break;
-				case IMP_SKILL_TRAITS__STEALTHY:		AddItemCategoryToPossibleGear( IMP_STEALTHY );	break;
-				case IMP_SKILL_TRAITS__AMBIDEXTROUS:	AddItemCategoryToPossibleGear( IMP_AMBIDEXTROUS );	break;
-				case IMP_SKILL_TRAITS__KNIFING:			AddItemCategoryToPossibleGear( IMP_MELEE );
-				case IMP_SKILL_TRAITS__PROF_SNIPER:		AddItemCategoryToPossibleGear( IMP_SNIPER );	break;
-				case IMP_SKILL_TRAITS__CAMO:			AddItemCategoryToPossibleGear( IMP_CAMOUFLAGED );	break;
-				case IMP_SKILL_TRAITS__MARTIAL_ARTS:	AddItemCategoryToPossibleGear( IMP_MARTIAL_ARTS );	break;
-
-				default:
-					break;
-				}
+			default:
+				break;
 			}
 		}
 	}
 
-	if ( gGameOptions.fNewTraitSystem )
+	for ( UINT8 uiCnt = 0; uiCnt < IMP_SKILL_TRAITS_NEW_MINOR_NONE; ++uiCnt )
 	{
-		for ( UINT8 uiCnt = 0; uiCnt < IMP_SKILL_TRAITS_NEW_MINOR_NONE; ++uiCnt )
+		//if the trait is selected
+		if ( gfMinorTraitQuestions[uiCnt] )
 		{
-			//if the trait is selected
-			if ( gfMinorTraitQuestions[uiCnt] )
+			//switch on the trait, and add it to the list
+			switch ( uiCnt )
 			{
-				//switch on the trait, and add it to the list
-				switch ( uiCnt )
-				{
-				case IMP_SKILL_TRAITS_NEW_AMBIDEXTROUS:		AddItemCategoryToPossibleGear( IMP_AMBIDEXTROUS );	break;
-				case IMP_SKILL_TRAITS_NEW_MELEE:			AddItemCategoryToPossibleGear( IMP_MELEE );	break;
-				case IMP_SKILL_TRAITS_NEW_THROWING:			AddItemCategoryToPossibleGear( IMP_THROWING );	break;
-				case IMP_SKILL_TRAITS_NEW_NIGHT_OPS:		AddItemCategoryToPossibleGear( IMP_NIGHT_OPS );	break;
-				case IMP_SKILL_TRAITS_NEW_STEALTHY:			AddItemCategoryToPossibleGear( IMP_STEALTHY );	break;
-				case IMP_SKILL_TRAITS_NEW_ATHLETICS:		AddItemCategoryToPossibleGear( IMP_ATHLETICS );	break;
-				case IMP_SKILL_TRAITS_NEW_BODYBUILDING:		AddItemCategoryToPossibleGear( IMP_BODYBUILDING );	break;
-				case IMP_SKILL_TRAITS_NEW_DEMOLITIONS:		AddItemCategoryToPossibleGear( IMP_DEMOLITIONS );	break;
-				case IMP_SKILL_TRAITS_NEW_TEACHING:			AddItemCategoryToPossibleGear( IMP_TEACHING );	break;
-				case IMP_SKILL_TRAITS_NEW_SCOUTING:			AddItemCategoryToPossibleGear( IMP_SCOUTING );	break;
-				case IMP_SKILL_TRAITS_NEW_RADIO_OPERATOR:	AddItemCategoryToPossibleGear( IMP_RADIO_OPERATOR );	break;
+			case IMP_SKILL_TRAITS_NEW_AMBIDEXTROUS:		AddItemCategoryToPossibleGear( IMP_AMBIDEXTROUS );	break;
+			case IMP_SKILL_TRAITS_NEW_MELEE:			AddItemCategoryToPossibleGear( IMP_MELEE );	break;
+			case IMP_SKILL_TRAITS_NEW_THROWING:			AddItemCategoryToPossibleGear( IMP_THROWING );	break;
+			case IMP_SKILL_TRAITS_NEW_NIGHT_OPS:		AddItemCategoryToPossibleGear( IMP_NIGHT_OPS );	break;
+			case IMP_SKILL_TRAITS_NEW_STEALTHY:			AddItemCategoryToPossibleGear( IMP_STEALTHY );	break;
+			case IMP_SKILL_TRAITS_NEW_ATHLETICS:		AddItemCategoryToPossibleGear( IMP_ATHLETICS );	break;
+			case IMP_SKILL_TRAITS_NEW_BODYBUILDING:		AddItemCategoryToPossibleGear( IMP_BODYBUILDING );	break;
+			case IMP_SKILL_TRAITS_NEW_DEMOLITIONS:		AddItemCategoryToPossibleGear( IMP_DEMOLITIONS );	break;
+			case IMP_SKILL_TRAITS_NEW_TEACHING:			AddItemCategoryToPossibleGear( IMP_TEACHING );	break;
+			case IMP_SKILL_TRAITS_NEW_SCOUTING:			AddItemCategoryToPossibleGear( IMP_SCOUTING );	break;
+			case IMP_SKILL_TRAITS_NEW_RADIO_OPERATOR:	AddItemCategoryToPossibleGear( IMP_RADIO_OPERATOR );	break;
 
-				default:
-					break;
-				}
+			default:
+				break;
 			}
 		}
 	}
@@ -1083,127 +1020,64 @@ void InitImpGearCoords(void)
 	const auto x = gIMPGearLayout.x;
 	const auto y = gIMPGearLayout.y;
 
-	if (UsingNewInventorySystem())
-	{
-		const auto vestRow1y = 40;
-		const auto vestRow2y = 64;
+	const auto vestRow1y = 40;
+	const auto vestRow2y = 64;
 
-		gIMPGearInvData[HELMETPOS].sX = x + 125;		gIMPGearInvData[HELMETPOS].sY = y + 8;					gIMPGearInvData[HELMETPOS].sWidth = HEAD_INV_SLOT_WIDTH; gIMPGearInvData[HELMETPOS].sHeight = HEAD_INV_SLOT_HEIGHT;		// HELMETPOS
-		gIMPGearInvData[VESTPOS].sX = x + 125;			gIMPGearInvData[VESTPOS].sY = y + 36;					gIMPGearInvData[VESTPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[VESTPOS].sHeight = VEST_INV_SLOT_HEIGHT; // VESTPOS
-		gIMPGearInvData[LEGPOS].sX = x + 125;			gIMPGearInvData[LEGPOS].sY = y + 96;					gIMPGearInvData[LEGPOS].sWidth = LEGS_INV_SLOT_WIDTH; gIMPGearInvData[LEGPOS].sHeight = LEGS_INV_SLOT_HEIGHT; // LEGPOS
-		gIMPGearInvData[HEAD1POS].sX = x + 12;			gIMPGearInvData[HEAD1POS].sY = y + 8;					gIMPGearInvData[HEAD1POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[HEAD1POS].sHeight = SM_INV_SLOT_HEIGHT; // HEAD1POS
-		gIMPGearInvData[HEAD2POS].sX = x + 12;			gIMPGearInvData[HEAD2POS].sY = y + 31;					gIMPGearInvData[HEAD2POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[HEAD2POS].sHeight = SM_INV_SLOT_HEIGHT; // HEAD2POS
-		gIMPGearInvData[HANDPOS].sX = x + 14;			gIMPGearInvData[HANDPOS].sY = y + 86;					gIMPGearInvData[HANDPOS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[HANDPOS].sHeight = BIG_INV_SLOT_HEIGHT; // HANDPOS
-		gIMPGearInvData[SECONDHANDPOS].sX = x + 14;		gIMPGearInvData[SECONDHANDPOS].sY = y + 110;			gIMPGearInvData[SECONDHANDPOS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[SECONDHANDPOS].sHeight = BIG_INV_SLOT_HEIGHT; // SECONDHANDPOS
-		gIMPGearInvData[VESTPOCKPOS].sX = x + 207;		gIMPGearInvData[VESTPOCKPOS].sY = y + 8;				gIMPGearInvData[VESTPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[VESTPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // VESTPOCK
-		gIMPGearInvData[LTHIGHPOCKPOS].sX = x + 32;		gIMPGearInvData[LTHIGHPOCKPOS].sY = y + 144;			gIMPGearInvData[LTHIGHPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[LTHIGHPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // LTHIGHPOCK
-		gIMPGearInvData[RTHIGHPOCKPOS].sX = x + 115;	gIMPGearInvData[RTHIGHPOCKPOS].sY = y + 144;			gIMPGearInvData[RTHIGHPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[RTHIGHPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // RTHIGHPOCK
-		gIMPGearInvData[CPACKPOCKPOS].sX = x + 206;		gIMPGearInvData[CPACKPOCKPOS].sY = y + 96;				gIMPGearInvData[CPACKPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[CPACKPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // CPACKPOCK
-		gIMPGearInvData[BPACKPOCKPOS].sX = x + 277;		gIMPGearInvData[BPACKPOCKPOS].sY = y + 96;				gIMPGearInvData[BPACKPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[BPACKPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // BPACKPOCK
-		gIMPGearInvData[GUNSLINGPOCKPOS].sX = x + 281;	gIMPGearInvData[GUNSLINGPOCKPOS].sY = y + 8;			gIMPGearInvData[GUNSLINGPOCKPOS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[GUNSLINGPOCKPOS].sHeight = BIG_INV_SLOT_HEIGHT; // GUNSLINGPOCKPOS
-		gIMPGearInvData[KNIFEPOCKPOS].sX = x + 371;		gIMPGearInvData[KNIFEPOCKPOS].sY = y + 8;				gIMPGearInvData[KNIFEPOCKPOS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[KNIFEPOCKPOS].sHeight = SM_INV_SLOT_HEIGHT; // KNIFEPOCKPOS
-		gIMPGearInvData[BIGPOCK1POS].sX = x + 198;		gIMPGearInvData[BIGPOCK1POS].sY = y + 176;				gIMPGearInvData[BIGPOCK1POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK1POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK1
-		gIMPGearInvData[BIGPOCK2POS].sX = x + 198;		gIMPGearInvData[BIGPOCK2POS].sY = y + 200;				gIMPGearInvData[BIGPOCK2POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK2POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK2
-		gIMPGearInvData[BIGPOCK3POS].sX = x + 198;		gIMPGearInvData[BIGPOCK3POS].sY = y + 224;				gIMPGearInvData[BIGPOCK3POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK3POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK3
-		gIMPGearInvData[BIGPOCK4POS].sX = x + 344;		gIMPGearInvData[BIGPOCK4POS].sY = y + 128;				gIMPGearInvData[BIGPOCK4POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK4POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK4
-		gIMPGearInvData[BIGPOCK5POS].sX = x + 344;		gIMPGearInvData[BIGPOCK5POS].sY = y + 152;				gIMPGearInvData[BIGPOCK5POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK5POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK5
-		gIMPGearInvData[BIGPOCK6POS].sX = x + 344;		gIMPGearInvData[BIGPOCK6POS].sY = y + 176;				gIMPGearInvData[BIGPOCK6POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK6POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK6
-		gIMPGearInvData[BIGPOCK7POS].sX = x + 344;		gIMPGearInvData[BIGPOCK7POS].sY = y + 200;				gIMPGearInvData[BIGPOCK7POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK7POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK7
-		gIMPGearInvData[MEDPOCK1POS].sX = x + 190;		gIMPGearInvData[MEDPOCK1POS].sY = y + vestRow1y;		gIMPGearInvData[MEDPOCK1POS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK1POS].sHeight = VEST_INV_SLOT_HEIGHT; // MEDPOCK1
-		gIMPGearInvData[MEDPOCK2POS].sX = x + 190;		gIMPGearInvData[MEDPOCK2POS].sY = y + vestRow2y;		gIMPGearInvData[MEDPOCK2POS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK2POS].sHeight = VEST_INV_SLOT_HEIGHT; // MEDPOCK2
-		gIMPGearInvData[MEDPOCK3POS].sX = x + 32;		gIMPGearInvData[MEDPOCK3POS].sY = y + 224;				gIMPGearInvData[MEDPOCK3POS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK3POS].sHeight = VEST_INV_SLOT_HEIGHT; // MEDPOCK3
-		gIMPGearInvData[MEDPOCK4POS].sX = x + 115;		gIMPGearInvData[MEDPOCK4POS].sY = y + 224;				gIMPGearInvData[MEDPOCK4POS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK4POS].sHeight = VEST_INV_SLOT_HEIGHT; // MEDPOCK4
-		gIMPGearInvData[SMALLPOCK1POS].sX = x + 241;	gIMPGearInvData[SMALLPOCK1POS].sY = y + vestRow1y;		gIMPGearInvData[SMALLPOCK1POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK1POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK1
-		gIMPGearInvData[SMALLPOCK2POS].sX = x + 277;	gIMPGearInvData[SMALLPOCK2POS].sY = y + vestRow1y;		gIMPGearInvData[SMALLPOCK2POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK2POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK2
-		gIMPGearInvData[SMALLPOCK3POS].sX = x + 313;	gIMPGearInvData[SMALLPOCK3POS].sY = y + vestRow1y;		gIMPGearInvData[SMALLPOCK3POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK3POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK3
-		gIMPGearInvData[SMALLPOCK4POS].sX = x + 349;	gIMPGearInvData[SMALLPOCK4POS].sY = y + vestRow1y;		gIMPGearInvData[SMALLPOCK4POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK4POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK4
-		gIMPGearInvData[SMALLPOCK5POS].sX = x + 385;	gIMPGearInvData[SMALLPOCK5POS].sY = y + vestRow1y;		gIMPGearInvData[SMALLPOCK5POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK5POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK5
-		gIMPGearInvData[SMALLPOCK6POS].sX = x + 241;	gIMPGearInvData[SMALLPOCK6POS].sY = y + vestRow2y;		gIMPGearInvData[SMALLPOCK6POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK6POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK6
-		gIMPGearInvData[SMALLPOCK7POS].sX = x + 277;	gIMPGearInvData[SMALLPOCK7POS].sY = y + vestRow2y;		gIMPGearInvData[SMALLPOCK7POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK7POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK7
-		gIMPGearInvData[SMALLPOCK8POS].sX = x + 313;	gIMPGearInvData[SMALLPOCK8POS].sY = y + vestRow2y;		gIMPGearInvData[SMALLPOCK8POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK8POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK8	
-		gIMPGearInvData[SMALLPOCK9POS].sX = x + 349;	gIMPGearInvData[SMALLPOCK9POS].sY = y + vestRow2y;		gIMPGearInvData[SMALLPOCK9POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK9POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK9
-		gIMPGearInvData[SMALLPOCK10POS].sX = x + 385;	gIMPGearInvData[SMALLPOCK10POS].sY = y + vestRow2y;		gIMPGearInvData[SMALLPOCK10POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK10POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK10
-		gIMPGearInvData[SMALLPOCK11POS].sX = x + 21;	gIMPGearInvData[SMALLPOCK11POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK11POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK11POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK11
-		gIMPGearInvData[SMALLPOCK12POS].sX = x + 57;	gIMPGearInvData[SMALLPOCK12POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK12POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK12POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK12
-		gIMPGearInvData[SMALLPOCK13POS].sX = x + 21;	gIMPGearInvData[SMALLPOCK13POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK13POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK13POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK13
-		gIMPGearInvData[SMALLPOCK14POS].sX = x + 57;	gIMPGearInvData[SMALLPOCK14POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK14POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK14POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK14
-		gIMPGearInvData[SMALLPOCK15POS].sX = x + 103;	gIMPGearInvData[SMALLPOCK15POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK15POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK15POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK15
-		gIMPGearInvData[SMALLPOCK16POS].sX = x + 139;	gIMPGearInvData[SMALLPOCK16POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK16POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK16POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK16
-		gIMPGearInvData[SMALLPOCK17POS].sX = x + 103;	gIMPGearInvData[SMALLPOCK17POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK17POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK17POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK17
-		gIMPGearInvData[SMALLPOCK18POS].sX = x + 139;	gIMPGearInvData[SMALLPOCK18POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK18POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK18POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK18
-		gIMPGearInvData[SMALLPOCK19POS].sX = x + 195;	gIMPGearInvData[SMALLPOCK19POS].sY = y + 128;			gIMPGearInvData[SMALLPOCK19POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK19POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK19
-		gIMPGearInvData[SMALLPOCK20POS].sX = x + 231;	gIMPGearInvData[SMALLPOCK20POS].sY = y + 128;			gIMPGearInvData[SMALLPOCK20POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK20POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK20
-		gIMPGearInvData[SMALLPOCK21POS].sX = x + 195;	gIMPGearInvData[SMALLPOCK21POS].sY = y + 152;			gIMPGearInvData[SMALLPOCK21POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK21POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK21
-		gIMPGearInvData[SMALLPOCK22POS].sX = x + 231;	gIMPGearInvData[SMALLPOCK22POS].sY = y + 152;			gIMPGearInvData[SMALLPOCK22POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK22POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK22
-		gIMPGearInvData[SMALLPOCK23POS].sX = x + 272;	gIMPGearInvData[SMALLPOCK23POS].sY = y + 128;			gIMPGearInvData[SMALLPOCK23POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK23POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK23
-		gIMPGearInvData[SMALLPOCK24POS].sX = x + 272;	gIMPGearInvData[SMALLPOCK24POS].sY = y + 152;			gIMPGearInvData[SMALLPOCK24POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK24POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK24
-		gIMPGearInvData[SMALLPOCK25POS].sX = x + 272;	gIMPGearInvData[SMALLPOCK25POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK25POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK25POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK25
-		gIMPGearInvData[SMALLPOCK26POS].sX = x + 272;	gIMPGearInvData[SMALLPOCK26POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK26POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK26POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK26
-		gIMPGearInvData[SMALLPOCK27POS].sX = x + 308;	gIMPGearInvData[SMALLPOCK27POS].sY = y + 128;			gIMPGearInvData[SMALLPOCK27POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK27POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK27
-		gIMPGearInvData[SMALLPOCK28POS].sX = x + 308;	gIMPGearInvData[SMALLPOCK28POS].sY = y + 152;			gIMPGearInvData[SMALLPOCK28POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK28POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK28
-		gIMPGearInvData[SMALLPOCK29POS].sX = x + 308;	gIMPGearInvData[SMALLPOCK29POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK29POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK29POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK29
-		gIMPGearInvData[SMALLPOCK30POS].sX = x + 308;	gIMPGearInvData[SMALLPOCK30POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK30POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK30POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK30
-	}
-	else
-	{
-		gIMPGearInvData[HELMETPOS].sX = x + 205;		gIMPGearInvData[HELMETPOS].sY = y + 10;					gIMPGearInvData[HELMETPOS].sWidth = HEAD_INV_SLOT_WIDTH; gIMPGearInvData[HELMETPOS].sHeight = HEAD_INV_SLOT_HEIGHT;		// HELMETPOS
-		gIMPGearInvData[VESTPOS].sX = x + 205;			gIMPGearInvData[VESTPOS].sY = y + 38;					gIMPGearInvData[VESTPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[VESTPOS].sHeight = VEST_INV_SLOT_HEIGHT; // VESTPOS
-		gIMPGearInvData[LEGPOS].sX = x + 205;			gIMPGearInvData[LEGPOS].sY = y + 98;					gIMPGearInvData[LEGPOS].sWidth = LEGS_INV_SLOT_WIDTH; gIMPGearInvData[LEGPOS].sHeight = LEGS_INV_SLOT_HEIGHT; // LEGPOS
-		gIMPGearInvData[HEAD1POS].sX = x + 21;			gIMPGearInvData[HEAD1POS].sY = y + 9;					gIMPGearInvData[HEAD1POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[HEAD1POS].sHeight = SM_INV_SLOT_HEIGHT; // HEAD1POS
-		gIMPGearInvData[HEAD2POS].sX = x + 21;			gIMPGearInvData[HEAD2POS].sY = y + 33;					gIMPGearInvData[HEAD2POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[HEAD2POS].sHeight = SM_INV_SLOT_HEIGHT; // HEAD2POS
-		gIMPGearInvData[HANDPOS].sX = x + 22;			gIMPGearInvData[HANDPOS].sY = y + 87;					gIMPGearInvData[HANDPOS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[HANDPOS].sHeight = BIG_INV_SLOT_HEIGHT; // HANDPOS
-		gIMPGearInvData[SECONDHANDPOS].sX = x + 22;		gIMPGearInvData[SECONDHANDPOS].sY = y + 111;			gIMPGearInvData[SECONDHANDPOS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[SECONDHANDPOS].sHeight = BIG_INV_SLOT_HEIGHT; // SECONDHANDPOS
-		gIMPGearInvData[GUNSLINGPOCKPOS].sX = x + 98;	gIMPGearInvData[GUNSLINGPOCKPOS].sY = y + 144;			gIMPGearInvData[GUNSLINGPOCKPOS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[GUNSLINGPOCKPOS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK1
-		gIMPGearInvData[KNIFEPOCKPOS].sX = x + 98;		gIMPGearInvData[KNIFEPOCKPOS].sY = y + 169;				gIMPGearInvData[KNIFEPOCKPOS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[KNIFEPOCKPOS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK2
-		gIMPGearInvData[MEDPOCK1POS].sX = x + 98;		gIMPGearInvData[MEDPOCK1POS].sY = y + 192;				gIMPGearInvData[MEDPOCK1POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK1POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK3
-		gIMPGearInvData[MEDPOCK2POS].sX = x + 98;		gIMPGearInvData[MEDPOCK2POS].sY = y + 217;				gIMPGearInvData[MEDPOCK2POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK2POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK4
-		gIMPGearInvData[SMALLPOCK1POS].sX = x + 23;		gIMPGearInvData[SMALLPOCK1POS].sY = y + 144;			gIMPGearInvData[SMALLPOCK1POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK1POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK1
-		gIMPGearInvData[SMALLPOCK2POS].sX = x + 23;		gIMPGearInvData[SMALLPOCK2POS].sY = y + 168;			gIMPGearInvData[SMALLPOCK2POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK2POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK2
-		gIMPGearInvData[SMALLPOCK3POS].sX = x + 23;		gIMPGearInvData[SMALLPOCK3POS].sY = y + 192;			gIMPGearInvData[SMALLPOCK3POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK3POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK3
-		gIMPGearInvData[SMALLPOCK4POS].sX = x + 23;		gIMPGearInvData[SMALLPOCK4POS].sY = y + 216;			gIMPGearInvData[SMALLPOCK4POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK4POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK4
-		gIMPGearInvData[SMALLPOCK11POS].sX = x + 61;		gIMPGearInvData[SMALLPOCK11POS].sY = y + 144;			gIMPGearInvData[SMALLPOCK11POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK11POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK5
-		gIMPGearInvData[SMALLPOCK12POS].sX = x + 61;		gIMPGearInvData[SMALLPOCK12POS].sY = y + 168;			gIMPGearInvData[SMALLPOCK12POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK12POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK6
-		gIMPGearInvData[SMALLPOCK13POS].sX = x + 61;		gIMPGearInvData[SMALLPOCK13POS].sY = y + 192;			gIMPGearInvData[SMALLPOCK13POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK13POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK7
-		gIMPGearInvData[SMALLPOCK14POS].sX = x + 61;		gIMPGearInvData[SMALLPOCK14POS].sY = y + 216;			gIMPGearInvData[SMALLPOCK14POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK14POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK8	
-		gIMPGearInvData[SMALLPOCK6POS].sX = x + 180;	gIMPGearInvData[SMALLPOCK6POS].sY = y + 144;			gIMPGearInvData[SMALLPOCK6POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK6POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK9
-		gIMPGearInvData[SMALLPOCK7POS].sX = x + 180;	gIMPGearInvData[SMALLPOCK7POS].sY = y + 168;			gIMPGearInvData[SMALLPOCK7POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK7POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK10
-		gIMPGearInvData[SMALLPOCK8POS].sX = x + 180;	gIMPGearInvData[SMALLPOCK8POS].sY = y + 192;			gIMPGearInvData[SMALLPOCK8POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK8POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK11
-		gIMPGearInvData[SMALLPOCK9POS].sX = x + 180;	gIMPGearInvData[SMALLPOCK9POS].sY = y + 216;			gIMPGearInvData[SMALLPOCK9POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK9POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK12
-		gIMPGearInvData[SMALLPOCK19POS].sX = x + 219;	gIMPGearInvData[SMALLPOCK19POS].sY = y + 144;			gIMPGearInvData[SMALLPOCK19POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK19POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK13
-		gIMPGearInvData[SMALLPOCK20POS].sX = x + 219;	gIMPGearInvData[SMALLPOCK20POS].sY = y + 168;			gIMPGearInvData[SMALLPOCK20POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK20POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK14
-		gIMPGearInvData[SMALLPOCK21POS].sX = x + 219;	gIMPGearInvData[SMALLPOCK21POS].sY = y + 192;			gIMPGearInvData[SMALLPOCK21POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK21POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK15
-		gIMPGearInvData[SMALLPOCK22POS].sX = x + 219;	gIMPGearInvData[SMALLPOCK22POS].sY = y + 216;			gIMPGearInvData[SMALLPOCK22POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK22POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK16
-
-		// Move unused slots to lower right corner so they are unreachable
-		gIMPGearInvData[VESTPOCKPOS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[VESTPOCKPOS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[VESTPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[VESTPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // VESTPOCK
-		gIMPGearInvData[LTHIGHPOCKPOS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[LTHIGHPOCKPOS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[LTHIGHPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[LTHIGHPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // LTHIGHPOCK
-		gIMPGearInvData[RTHIGHPOCKPOS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[RTHIGHPOCKPOS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[RTHIGHPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[RTHIGHPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // RTHIGHPOCK
-		gIMPGearInvData[CPACKPOCKPOS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[CPACKPOCKPOS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[CPACKPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[CPACKPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // CPACKPOCK
-		gIMPGearInvData[BPACKPOCKPOS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[BPACKPOCKPOS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[BPACKPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[BPACKPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // BPACKPOCK
-		gIMPGearInvData[BIGPOCK1POS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[BIGPOCK1POS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[BIGPOCK1POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK1POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK1
-		gIMPGearInvData[BIGPOCK2POS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[BIGPOCK2POS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[BIGPOCK2POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK2POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK2
-		gIMPGearInvData[BIGPOCK3POS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[BIGPOCK3POS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[BIGPOCK3POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK3POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK3
-		gIMPGearInvData[BIGPOCK4POS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[BIGPOCK4POS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[BIGPOCK4POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK4POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK4
-		gIMPGearInvData[BIGPOCK5POS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[BIGPOCK5POS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[BIGPOCK5POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK5POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK5
-		gIMPGearInvData[BIGPOCK6POS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[BIGPOCK6POS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[BIGPOCK6POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK6POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK6
-		gIMPGearInvData[BIGPOCK7POS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[BIGPOCK7POS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[BIGPOCK7POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK7POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK7
-		gIMPGearInvData[MEDPOCK3POS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[MEDPOCK3POS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[MEDPOCK3POS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK3POS].sHeight = VEST_INV_SLOT_HEIGHT; // MEDPOCK3
-		gIMPGearInvData[MEDPOCK4POS].sX = SCREEN_WIDTH + 1;		gIMPGearInvData[MEDPOCK4POS].sY = SCREEN_HEIGHT + 1;				gIMPGearInvData[MEDPOCK4POS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK4POS].sHeight = VEST_INV_SLOT_HEIGHT; // MEDPOCK4
-		gIMPGearInvData[SMALLPOCK5POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK5POS].sY = SCREEN_HEIGHT + 1;		gIMPGearInvData[SMALLPOCK5POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK5POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK5
-		gIMPGearInvData[SMALLPOCK10POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK10POS].sY = SCREEN_HEIGHT + 1;		gIMPGearInvData[SMALLPOCK10POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK10POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK10
-		gIMPGearInvData[SMALLPOCK15POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK15POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK15POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK15POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK15
-		gIMPGearInvData[SMALLPOCK16POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK16POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK16POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK16POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK16
-		gIMPGearInvData[SMALLPOCK17POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK17POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK17POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK17POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK17
-		gIMPGearInvData[SMALLPOCK18POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK18POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK18POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK18POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK18
-		gIMPGearInvData[SMALLPOCK23POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK23POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK23POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK23POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK23
-		gIMPGearInvData[SMALLPOCK24POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK24POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK24POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK24POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK24
-		gIMPGearInvData[SMALLPOCK25POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK25POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK25POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK25POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK25
-		gIMPGearInvData[SMALLPOCK26POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK26POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK26POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK26POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK26
-		gIMPGearInvData[SMALLPOCK27POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK27POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK27POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK27POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK27
-		gIMPGearInvData[SMALLPOCK28POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK28POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK28POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK28POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK28
-		gIMPGearInvData[SMALLPOCK29POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK29POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK29POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK29POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK29
-		gIMPGearInvData[SMALLPOCK30POS].sX = SCREEN_WIDTH + 1;	gIMPGearInvData[SMALLPOCK30POS].sY = SCREEN_HEIGHT + 1;			gIMPGearInvData[SMALLPOCK30POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK30POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK30
-	}
+	gIMPGearInvData[HELMETPOS].sX = x + 125;		gIMPGearInvData[HELMETPOS].sY = y + 8;					gIMPGearInvData[HELMETPOS].sWidth = HEAD_INV_SLOT_WIDTH; gIMPGearInvData[HELMETPOS].sHeight = HEAD_INV_SLOT_HEIGHT;		// HELMETPOS
+	gIMPGearInvData[VESTPOS].sX = x + 125;			gIMPGearInvData[VESTPOS].sY = y + 36;					gIMPGearInvData[VESTPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[VESTPOS].sHeight = VEST_INV_SLOT_HEIGHT; // VESTPOS
+	gIMPGearInvData[LEGPOS].sX = x + 125;			gIMPGearInvData[LEGPOS].sY = y + 96;					gIMPGearInvData[LEGPOS].sWidth = LEGS_INV_SLOT_WIDTH; gIMPGearInvData[LEGPOS].sHeight = LEGS_INV_SLOT_HEIGHT; // LEGPOS
+	gIMPGearInvData[HEAD1POS].sX = x + 12;			gIMPGearInvData[HEAD1POS].sY = y + 8;					gIMPGearInvData[HEAD1POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[HEAD1POS].sHeight = SM_INV_SLOT_HEIGHT; // HEAD1POS
+	gIMPGearInvData[HEAD2POS].sX = x + 12;			gIMPGearInvData[HEAD2POS].sY = y + 31;					gIMPGearInvData[HEAD2POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[HEAD2POS].sHeight = SM_INV_SLOT_HEIGHT; // HEAD2POS
+	gIMPGearInvData[HANDPOS].sX = x + 14;			gIMPGearInvData[HANDPOS].sY = y + 86;					gIMPGearInvData[HANDPOS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[HANDPOS].sHeight = BIG_INV_SLOT_HEIGHT; // HANDPOS
+	gIMPGearInvData[SECONDHANDPOS].sX = x + 14;		gIMPGearInvData[SECONDHANDPOS].sY = y + 110;			gIMPGearInvData[SECONDHANDPOS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[SECONDHANDPOS].sHeight = BIG_INV_SLOT_HEIGHT; // SECONDHANDPOS
+	gIMPGearInvData[VESTPOCKPOS].sX = x + 207;		gIMPGearInvData[VESTPOCKPOS].sY = y + 8;				gIMPGearInvData[VESTPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[VESTPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // VESTPOCK
+	gIMPGearInvData[LTHIGHPOCKPOS].sX = x + 32;		gIMPGearInvData[LTHIGHPOCKPOS].sY = y + 144;			gIMPGearInvData[LTHIGHPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[LTHIGHPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // LTHIGHPOCK
+	gIMPGearInvData[RTHIGHPOCKPOS].sX = x + 115;	gIMPGearInvData[RTHIGHPOCKPOS].sY = y + 144;			gIMPGearInvData[RTHIGHPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[RTHIGHPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // RTHIGHPOCK
+	gIMPGearInvData[CPACKPOCKPOS].sX = x + 206;		gIMPGearInvData[CPACKPOCKPOS].sY = y + 96;				gIMPGearInvData[CPACKPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[CPACKPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // CPACKPOCK
+	gIMPGearInvData[BPACKPOCKPOS].sX = x + 277;		gIMPGearInvData[BPACKPOCKPOS].sY = y + 96;				gIMPGearInvData[BPACKPOCKPOS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[BPACKPOCKPOS].sHeight = VEST_INV_SLOT_HEIGHT; // BPACKPOCK
+	gIMPGearInvData[GUNSLINGPOCKPOS].sX = x + 281;	gIMPGearInvData[GUNSLINGPOCKPOS].sY = y + 8;			gIMPGearInvData[GUNSLINGPOCKPOS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[GUNSLINGPOCKPOS].sHeight = BIG_INV_SLOT_HEIGHT; // GUNSLINGPOCKPOS
+	gIMPGearInvData[KNIFEPOCKPOS].sX = x + 371;		gIMPGearInvData[KNIFEPOCKPOS].sY = y + 8;				gIMPGearInvData[KNIFEPOCKPOS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[KNIFEPOCKPOS].sHeight = SM_INV_SLOT_HEIGHT; // KNIFEPOCKPOS
+	gIMPGearInvData[BIGPOCK1POS].sX = x + 198;		gIMPGearInvData[BIGPOCK1POS].sY = y + 176;				gIMPGearInvData[BIGPOCK1POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK1POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK1
+	gIMPGearInvData[BIGPOCK2POS].sX = x + 198;		gIMPGearInvData[BIGPOCK2POS].sY = y + 200;				gIMPGearInvData[BIGPOCK2POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK2POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK2
+	gIMPGearInvData[BIGPOCK3POS].sX = x + 198;		gIMPGearInvData[BIGPOCK3POS].sY = y + 224;				gIMPGearInvData[BIGPOCK3POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK3POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK3
+	gIMPGearInvData[BIGPOCK4POS].sX = x + 344;		gIMPGearInvData[BIGPOCK4POS].sY = y + 128;				gIMPGearInvData[BIGPOCK4POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK4POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK4
+	gIMPGearInvData[BIGPOCK5POS].sX = x + 344;		gIMPGearInvData[BIGPOCK5POS].sY = y + 152;				gIMPGearInvData[BIGPOCK5POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK5POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK5
+	gIMPGearInvData[BIGPOCK6POS].sX = x + 344;		gIMPGearInvData[BIGPOCK6POS].sY = y + 176;				gIMPGearInvData[BIGPOCK6POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK6POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK6
+	gIMPGearInvData[BIGPOCK7POS].sX = x + 344;		gIMPGearInvData[BIGPOCK7POS].sY = y + 200;				gIMPGearInvData[BIGPOCK7POS].sWidth = BIG_INV_SLOT_WIDTH; gIMPGearInvData[BIGPOCK7POS].sHeight = BIG_INV_SLOT_HEIGHT; // BIGPOCK7
+	gIMPGearInvData[MEDPOCK1POS].sX = x + 190;		gIMPGearInvData[MEDPOCK1POS].sY = y + vestRow1y;		gIMPGearInvData[MEDPOCK1POS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK1POS].sHeight = VEST_INV_SLOT_HEIGHT; // MEDPOCK1
+	gIMPGearInvData[MEDPOCK2POS].sX = x + 190;		gIMPGearInvData[MEDPOCK2POS].sY = y + vestRow2y;		gIMPGearInvData[MEDPOCK2POS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK2POS].sHeight = VEST_INV_SLOT_HEIGHT; // MEDPOCK2
+	gIMPGearInvData[MEDPOCK3POS].sX = x + 32;		gIMPGearInvData[MEDPOCK3POS].sY = y + 224;				gIMPGearInvData[MEDPOCK3POS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK3POS].sHeight = VEST_INV_SLOT_HEIGHT; // MEDPOCK3
+	gIMPGearInvData[MEDPOCK4POS].sX = x + 115;		gIMPGearInvData[MEDPOCK4POS].sY = y + 224;				gIMPGearInvData[MEDPOCK4POS].sWidth = VEST_INV_SLOT_WIDTH; gIMPGearInvData[MEDPOCK4POS].sHeight = VEST_INV_SLOT_HEIGHT; // MEDPOCK4
+	gIMPGearInvData[SMALLPOCK1POS].sX = x + 241;	gIMPGearInvData[SMALLPOCK1POS].sY = y + vestRow1y;		gIMPGearInvData[SMALLPOCK1POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK1POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK1
+	gIMPGearInvData[SMALLPOCK2POS].sX = x + 277;	gIMPGearInvData[SMALLPOCK2POS].sY = y + vestRow1y;		gIMPGearInvData[SMALLPOCK2POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK2POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK2
+	gIMPGearInvData[SMALLPOCK3POS].sX = x + 313;	gIMPGearInvData[SMALLPOCK3POS].sY = y + vestRow1y;		gIMPGearInvData[SMALLPOCK3POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK3POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK3
+	gIMPGearInvData[SMALLPOCK4POS].sX = x + 349;	gIMPGearInvData[SMALLPOCK4POS].sY = y + vestRow1y;		gIMPGearInvData[SMALLPOCK4POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK4POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK4
+	gIMPGearInvData[SMALLPOCK5POS].sX = x + 385;	gIMPGearInvData[SMALLPOCK5POS].sY = y + vestRow1y;		gIMPGearInvData[SMALLPOCK5POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK5POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK5
+	gIMPGearInvData[SMALLPOCK6POS].sX = x + 241;	gIMPGearInvData[SMALLPOCK6POS].sY = y + vestRow2y;		gIMPGearInvData[SMALLPOCK6POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK6POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK6
+	gIMPGearInvData[SMALLPOCK7POS].sX = x + 277;	gIMPGearInvData[SMALLPOCK7POS].sY = y + vestRow2y;		gIMPGearInvData[SMALLPOCK7POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK7POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK7
+	gIMPGearInvData[SMALLPOCK8POS].sX = x + 313;	gIMPGearInvData[SMALLPOCK8POS].sY = y + vestRow2y;		gIMPGearInvData[SMALLPOCK8POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK8POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK8	
+	gIMPGearInvData[SMALLPOCK9POS].sX = x + 349;	gIMPGearInvData[SMALLPOCK9POS].sY = y + vestRow2y;		gIMPGearInvData[SMALLPOCK9POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK9POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK9
+	gIMPGearInvData[SMALLPOCK10POS].sX = x + 385;	gIMPGearInvData[SMALLPOCK10POS].sY = y + vestRow2y;		gIMPGearInvData[SMALLPOCK10POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK10POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK10
+	gIMPGearInvData[SMALLPOCK11POS].sX = x + 21;	gIMPGearInvData[SMALLPOCK11POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK11POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK11POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK11
+	gIMPGearInvData[SMALLPOCK12POS].sX = x + 57;	gIMPGearInvData[SMALLPOCK12POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK12POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK12POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK12
+	gIMPGearInvData[SMALLPOCK13POS].sX = x + 21;	gIMPGearInvData[SMALLPOCK13POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK13POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK13POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK13
+	gIMPGearInvData[SMALLPOCK14POS].sX = x + 57;	gIMPGearInvData[SMALLPOCK14POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK14POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK14POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK14
+	gIMPGearInvData[SMALLPOCK15POS].sX = x + 103;	gIMPGearInvData[SMALLPOCK15POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK15POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK15POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK15
+	gIMPGearInvData[SMALLPOCK16POS].sX = x + 139;	gIMPGearInvData[SMALLPOCK16POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK16POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK16POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK16
+	gIMPGearInvData[SMALLPOCK17POS].sX = x + 103;	gIMPGearInvData[SMALLPOCK17POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK17POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK17POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK17
+	gIMPGearInvData[SMALLPOCK18POS].sX = x + 139;	gIMPGearInvData[SMALLPOCK18POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK18POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK18POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK18
+	gIMPGearInvData[SMALLPOCK19POS].sX = x + 195;	gIMPGearInvData[SMALLPOCK19POS].sY = y + 128;			gIMPGearInvData[SMALLPOCK19POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK19POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK19
+	gIMPGearInvData[SMALLPOCK20POS].sX = x + 231;	gIMPGearInvData[SMALLPOCK20POS].sY = y + 128;			gIMPGearInvData[SMALLPOCK20POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK20POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK20
+	gIMPGearInvData[SMALLPOCK21POS].sX = x + 195;	gIMPGearInvData[SMALLPOCK21POS].sY = y + 152;			gIMPGearInvData[SMALLPOCK21POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK21POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK21
+	gIMPGearInvData[SMALLPOCK22POS].sX = x + 231;	gIMPGearInvData[SMALLPOCK22POS].sY = y + 152;			gIMPGearInvData[SMALLPOCK22POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK22POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK22
+	gIMPGearInvData[SMALLPOCK23POS].sX = x + 272;	gIMPGearInvData[SMALLPOCK23POS].sY = y + 128;			gIMPGearInvData[SMALLPOCK23POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK23POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK23
+	gIMPGearInvData[SMALLPOCK24POS].sX = x + 272;	gIMPGearInvData[SMALLPOCK24POS].sY = y + 152;			gIMPGearInvData[SMALLPOCK24POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK24POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK24
+	gIMPGearInvData[SMALLPOCK25POS].sX = x + 272;	gIMPGearInvData[SMALLPOCK25POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK25POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK25POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK25
+	gIMPGearInvData[SMALLPOCK26POS].sX = x + 272;	gIMPGearInvData[SMALLPOCK26POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK26POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK26POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK26
+	gIMPGearInvData[SMALLPOCK27POS].sX = x + 308;	gIMPGearInvData[SMALLPOCK27POS].sY = y + 128;			gIMPGearInvData[SMALLPOCK27POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK27POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK27
+	gIMPGearInvData[SMALLPOCK28POS].sX = x + 308;	gIMPGearInvData[SMALLPOCK28POS].sY = y + 152;			gIMPGearInvData[SMALLPOCK28POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK28POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK28
+	gIMPGearInvData[SMALLPOCK29POS].sX = x + 308;	gIMPGearInvData[SMALLPOCK29POS].sY = y + 176;			gIMPGearInvData[SMALLPOCK29POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK29POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK29
+	gIMPGearInvData[SMALLPOCK30POS].sX = x + 308;	gIMPGearInvData[SMALLPOCK30POS].sY = y + 200;			gIMPGearInvData[SMALLPOCK30POS].sWidth = SM_INV_SLOT_WIDTH; gIMPGearInvData[SMALLPOCK30POS].sHeight = SM_INV_SLOT_HEIGHT; // SMALLPOCK30
 
 	// Add regions for inventory pocket slots
 	for (UINT8 cnt = 0; cnt < NUM_INV_SLOTS; ++cnt)
@@ -1546,27 +1420,17 @@ void DistributePossibleItemsToVectors(void)
 	SetChoiceForPocket(KNIFEPOCKPOS, 1, 1);
 	SetChoiceForPocket(MEDPOCK1POS, 1, 1);
 
-	if (UsingNewInventorySystem())
-	{
-		SetChoiceForPocket(VESTPOCKPOS, 1, 1);
-		SetChoiceForPocket(CPACKPOCKPOS, 1, 1);
-		SetChoiceForPocket(BPACKPOCKPOS, 1, 1);
-		SetChoiceForPocket(LTHIGHPOCKPOS, 1, 1);
-		SetChoiceForPocket(RTHIGHPOCKPOS, 1, 1);
+	SetChoiceForPocket(VESTPOCKPOS, 1, 1);
+	SetChoiceForPocket(CPACKPOCKPOS, 1, 1);
+	SetChoiceForPocket(BPACKPOCKPOS, 1, 1);
+	SetChoiceForPocket(LTHIGHPOCKPOS, 1, 1);
+	SetChoiceForPocket(RTHIGHPOCKPOS, 1, 1);
 
-		SetChoiceForPocket(SMALLPOCK19POS, 4, 1);
-		SetChoiceForPocket(SMALLPOCK20POS, 3, 1);
-		SetChoiceForPocket(SMALLPOCK21POS, 2, 1);
-		SetChoiceForPocket(SMALLPOCK22POS, 1, 1);
-		SetChoiceForPocket(SMALLPOCK23POS, 1, 1);
-	}
-	else
-	{
-		SetChoiceForPocket(SMALLPOCK19POS, 4, 1);
-		SetChoiceForPocket(SMALLPOCK20POS, 3, 1);
-		SetChoiceForPocket(SMALLPOCK21POS, 2, 1);
-		SetChoiceForPocket(SMALLPOCK22POS, 1, 1);
-	}
+	SetChoiceForPocket(SMALLPOCK19POS, 4, 1);
+	SetChoiceForPocket(SMALLPOCK20POS, 3, 1);
+	SetChoiceForPocket(SMALLPOCK21POS, 2, 1);
+	SetChoiceForPocket(SMALLPOCK22POS, 1, 1);
+	SetChoiceForPocket(SMALLPOCK23POS, 1, 1);
 
 }
 
@@ -1637,11 +1501,6 @@ void RenderIMPGearBodytype(void)
 
 	INT32 x = gIMPGearLayout.x + 31;
 	INT32 y = gIMPGearLayout.y + 8;
-	if (!UsingNewInventorySystem())
-	{
-		x = gIMPGearLayout.x + 71;
-		y = gIMPGearLayout.y + 9;
-	}
 
 	BltVideoObjectFromIndex(FRAME_BUFFER, gIMPINVENTORY, index, x, y, VO_BLT_SRCTRANSPARENCY, NULL);
 }

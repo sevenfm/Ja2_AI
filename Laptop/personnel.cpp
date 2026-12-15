@@ -1755,15 +1755,9 @@ void DisplayCharStats(INT32 iId, INT32 iSlot)
 		// Character Trait
 
 			// WANNE: With old trait system, display "Attitudes" instead of "Character"
-			if (gGameOptions.fNewTraitSystem)			
-				mprintf((INT16)(pPersonnelScreenPoints[23].x+(iSlot*TEXT_BOX_WIDTH)),(pPersonnelScreenPoints[23].y + 15),pPersonnelRecordsHelpTexts[43]); //L"Character:"
-			else
-				mprintf((INT16)(pPersonnelScreenPoints[23].x+(iSlot*TEXT_BOX_WIDTH)),(pPersonnelScreenPoints[23].y + 15),pPersonnelRecordsHelpTexts[45]); //L"Attitudes:"
+			mprintf((INT16)(pPersonnelScreenPoints[23].x+(iSlot*TEXT_BOX_WIDTH)),(pPersonnelScreenPoints[23].y + 15),pPersonnelRecordsHelpTexts[43]); //L"Character:"
 
-			if ( gGameOptions.fNewTraitSystem)
-				swprintf(sString, gzIMPCharacterTraitText[gMercProfiles[Menptr[iId].ubProfile].bCharacterTrait]);
-			else
-				swprintf(sString, gzIMPAttitudesText[gMercProfiles[Menptr[iId].ubProfile].bAttitude]);
+			swprintf(sString, gzIMPCharacterTraitText[gMercProfiles[Menptr[iId].ubProfile].bCharacterTrait]);
 
 			FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[23].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, PERS_FONT,	&sX, &sY);
 			mprintf(sX,(pPersonnelScreenPoints[23].y + 15),sString);
@@ -1787,8 +1781,7 @@ void DisplayCharStats(INT32 iId, INT32 iSlot)
 			// Assign the text
 
 			// Only new traits have help text
-			if (gGameOptions.fNewTraitSystem)
-				AssignPersonnelCharacterTraitHelpText( gMercProfiles[Menptr[iId].ubProfile].bCharacterTrait );
+			AssignPersonnelCharacterTraitHelpText( gMercProfiles[Menptr[iId].ubProfile].bCharacterTrait );
 
 		break;
 
@@ -1840,305 +1833,158 @@ void DisplayCharStats(INT32 iId, INT32 iSlot)
 
 				if( !fAmIaRobot )
 				{
-					if (gGameOptions.fNewTraitSystem) // SANDRO - old/new traits check
+					UINT8 ubTempSkillArray[30];
+					INT8 bNumSkillTraits = 0;
+
+					// lets rearrange our skills to a temp array
+					// we also get the number of lines (skills) to be displayed 
+					for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
 					{
-						UINT8 ubTempSkillArray[30];
-						INT8 bNumSkillTraits = 0;
-
-						// lets rearrange our skills to a temp array
-						// we also get the number of lines (skills) to be displayed 
-						for ( UINT8 ubCnt = 1; ubCnt < NUM_SKILLTRAITS_NT; ubCnt++ )
+						if ( ProfileHasSkillTrait( Menptr[iId].ubProfile, ubCnt ) == 2 )
 						{
-							if ( ProfileHasSkillTrait( Menptr[iId].ubProfile, ubCnt ) == 2 )
-							{
-								ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-								bNumSkillTraits++;
-							}
-							else if ( ProfileHasSkillTrait( Menptr[iId].ubProfile, ubCnt ) == 1 )
-							{
-								ubTempSkillArray[bNumSkillTraits] = ubCnt;
-								bNumSkillTraits++;
-							}
+							ubTempSkillArray[bNumSkillTraits] = (ubCnt + NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+							bNumSkillTraits++;
 						}
-
-						if ( bNumSkillTraits == 0 )
+						else if ( ProfileHasSkillTrait( Menptr[iId].ubProfile, ubCnt ) == 1 )
 						{
-							swprintf( sString, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-
-							FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[bScreenLocIndex].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, PERS_FONT,	&sX, &sY);
-							mprintf(sX,pPersonnelScreenPoints[bScreenLocIndex].y,sString);
-
-							// Add specific region for fast help window
-							if( fAddedTraitRegion[0] )
-							{
-								MSYS_RemoveRegion( &gSkillTraitHelpTextRegion[0] );
-							}
-							MSYS_DefineRegion( &gSkillTraitHelpTextRegion[0], ( sX - 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y ),
-											( sX + StringPixLength(sString,PERS_FONT) + 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y + 7 ), MSYS_PRIORITY_HIGH,
-												MSYS_NO_CURSOR, MSYS_NO_CALLBACK, NULL );
-							MSYS_AddRegion( &gSkillTraitHelpTextRegion[0] );
-							fAddedTraitRegion[0] = TRUE;
-
-							// Assign the text
-							CHAR16	apStr[5000];
-							swprintf( apStr, L"" );
-							AssignPersonnelSkillTraitHelpText( 0, FALSE, (gMercProfiles[iId].ubBodyType == REGMALE), apStr );
-
-							// Set region help text
-							SetRegionFastHelpText( &(gSkillTraitHelpTextRegion[0]), apStr );
-							SetRegionHelpEndCallback( &gSkillTraitHelpTextRegion[0], MSYS_NO_CALLBACK );
+							ubTempSkillArray[bNumSkillTraits] = ubCnt;
+							bNumSkillTraits++;
 						}
-						else
+					}
+
+					if ( bNumSkillTraits == 0 )
+					{
+						swprintf( sString, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
+
+						FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[bScreenLocIndex].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, PERS_FONT,	&sX, &sY);
+						mprintf(sX,pPersonnelScreenPoints[bScreenLocIndex].y,sString);
+
+						// Add specific region for fast help window
+						if( fAddedTraitRegion[0] )
 						{
-							CHAR16 sString2[500];
-							swprintf( sString2, L"" );
-							BOOLEAN fDisplayMoreTraits = FALSE;
-
-							for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
-							{
-								if ( ubCnt >= 3 && bNumSkillTraits > 4 )
-								{
-									fDisplayMoreTraits = TRUE;
-									swprintf( sString, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
-									wcscat( sString2, sString );
-								}
-								else
-								{
-									swprintf( sString, L"%s", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
-								
-									if ( ubTempSkillArray[ubCnt] > NEWTRAIT_MERCSKILL_EXPERTOFFSET )
-									{
-										FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, FONT10ARIALBOLD,	&sX, &sY);
-
-										if( sX <= iMinimumX )
-										{
-											FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH) + TEXT_BOX_WIDTH-20 +TEXT_DELTA_OFFSET),0,30,0,sString, FONT10ARIALBOLD,	&sX, &sY);
-											sX = (INT16)max( sX, iMinimumX );
-										}
-										sY = (INT16)(pPersonnelScreenPoints[19].y + (ubCnt * 12));
-
-										SetFont( FONT10ARIALBOLD );
-										mprintf(sX,sY,sString);
-										SetFont( PERS_FONT );
-									}
-									else
-									{
-										FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, PERS_FONT,	&sX, &sY);
-										if( sX <= iMinimumX )
-										{
-											FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH) + TEXT_BOX_WIDTH-20 +TEXT_DELTA_OFFSET),0,30,0,sString, PERS_FONT,	&sX, &sY);
-											sX = (INT16)max( sX, iMinimumX );
-										}
-										sY = (INT16)(pPersonnelScreenPoints[19].y + (ubCnt * 12));
-
-										mprintf(sX,sY,sString);
-
-									}
-
-									// Add specific region for fast help window
-									if( fAddedTraitRegion[ubCnt] )
-									{
-										MSYS_RemoveRegion( &gSkillTraitHelpTextRegion[ubCnt] );
-									}
-									MSYS_DefineRegion( &gSkillTraitHelpTextRegion[ubCnt], ( sX ), ( sY ),
-													( sX + StringPixLength(sString,PERS_FONT) ), ( sY + 7 ), MSYS_PRIORITY_HIGH,
-														MSYS_NO_CURSOR, MSYS_NO_CALLBACK, NULL );
-									MSYS_AddRegion( &gSkillTraitHelpTextRegion[ubCnt] );
-									fAddedTraitRegion[ubCnt] = TRUE;
-
-									// Assign the text
-									BOOLEAN fExpert = (ubTempSkillArray[ubCnt] > NEWTRAIT_MERCSKILL_EXPERTOFFSET);
-
-									UINT8 traitnr = ubTempSkillArray[ubCnt];
-									if ( fExpert )
-										traitnr -= NEWTRAIT_MERCSKILL_EXPERTOFFSET;
-
-									CHAR16	apStr[5000];
-									swprintf( apStr, L"" );
-									AssignPersonnelSkillTraitHelpText( traitnr, fExpert, (gMercProfiles[Menptr[iId].ubProfile].ubBodyType == REGMALE), apStr );
-
-									// Set region help text
-									SetRegionFastHelpText( &(gSkillTraitHelpTextRegion[ubCnt]), apStr );
-									SetRegionHelpEndCallback( &gSkillTraitHelpTextRegion[ubCnt], MSYS_NO_CALLBACK );
-								}
-							}
-
-							// if we have more skills than we can display, show "more" and create a tooltip box with the rest of them
-							if ( fDisplayMoreTraits )
-							{
-								//swprintf( sString, L"%s", gzMercSkillTextNew[ 2 * NEWTRAIT_MERCSKILL_OFFSET_ALL + 1 ]); // display "More..."
-								swprintf(sString, L"%s", gzMercSkillTextNew[2 * NEWTRAIT_MERCSKILL_EXPERTOFFSET + 1]); // display "More..."
-								
-								FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, PERS_FONT,	&sX, &sY);
-								if( sX <= iMinimumX )
-								{
-									FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH) + TEXT_BOX_WIDTH-20 +TEXT_DELTA_OFFSET),0,30,0,sString, PERS_FONT,	&sX, &sY);
-									sX = (INT16)max( sX, iMinimumX );
-								}
-								//sY = (INT16)(pPersonnelScreenPoints[19].y + 48);
-								sY = (INT16)(pPersonnelScreenPoints[19].y + 36);
-
-								mprintf(sX,sY,sString);
-
-								// Add specific region for fast help window
-								if( fAddedTraitRegion[3] )
-								{
-									MSYS_RemoveRegion( &gSkillTraitHelpTextRegion[3] );
-								}
-								MSYS_DefineRegion( &gSkillTraitHelpTextRegion[3], ( sX ), ( sY ),
-												( sX + StringPixLength(sString,PERS_FONT) ), ( sY + 7 ), MSYS_PRIORITY_HIGH,
-													MSYS_NO_CURSOR, MSYS_NO_CALLBACK, NULL );
-								MSYS_AddRegion( &gSkillTraitHelpTextRegion[3] );
-								fAddedTraitRegion[3] = TRUE;
-								// Set region help text
-								SetRegionFastHelpText( &(gSkillTraitHelpTextRegion[3]), sString2 );
-								SetRegionHelpEndCallback( &gSkillTraitHelpTextRegion[3], MSYS_NO_CALLBACK );
-							}
+							MSYS_RemoveRegion( &gSkillTraitHelpTextRegion[0] );
 						}
+						MSYS_DefineRegion( &gSkillTraitHelpTextRegion[0], ( sX - 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y ),
+										( sX + StringPixLength(sString,PERS_FONT) + 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y + 7 ), MSYS_PRIORITY_HIGH,
+											MSYS_NO_CURSOR, MSYS_NO_CALLBACK, NULL );
+						MSYS_AddRegion( &gSkillTraitHelpTextRegion[0] );
+						fAddedTraitRegion[0] = TRUE;
+
+						// Assign the text
+						CHAR16	apStr[5000];
+						swprintf( apStr, L"" );
+						// gemini: index gMercProfiles by profile ID rather than soldier slot iId
+						AssignPersonnelSkillTraitHelpText( 0, FALSE, (gMercProfiles[Menptr[iId].ubProfile].ubBodyType == REGMALE), apStr );
+
+						// Set region help text
+						SetRegionFastHelpText( &(gSkillTraitHelpTextRegion[0]), apStr );
+						SetRegionHelpEndCallback( &gSkillTraitHelpTextRegion[0], MSYS_NO_CALLBACK );
 					}
 					else
 					{
-						INT8 bSkill1 = 0, bSkill2 = 0; 	
-						bSkill1 = gMercProfiles[ Menptr[iId].ubProfile ].bSkillTraits[0];
-						bSkill2 = gMercProfiles[ Menptr[iId].ubProfile ].bSkillTraits[1];
+						CHAR16 sString2[500];
+						swprintf( sString2, L"" );
+						BOOLEAN fDisplayMoreTraits = FALSE;
 
-						//if the 2 skills are the same, add the '(expert)' at the end
-						if( bSkill1 == bSkill2 && bSkill1 != 0 )
+						for ( UINT8 ubCnt = 0; ubCnt < bNumSkillTraits; ubCnt++ )
 						{
-							swprintf( sString, L"%s %s", gzMercSkillText[bSkill1], gzMercSkillText[EXPERT] );
+							if ( ubCnt >= 3 && bNumSkillTraits > 4 )
+							{
+								fDisplayMoreTraits = TRUE;
+								swprintf( sString, L"%s\n", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
+								wcscat( sString2, sString );
+							}
+							else
+							{
+								swprintf( sString, L"%s", gzMercSkillTextNew[ ubTempSkillArray[ubCnt] ] );
+							
+								if ( ubTempSkillArray[ubCnt] > NEWTRAIT_MERCSKILL_EXPERTOFFSET )
+								{
+									FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, FONT10ARIALBOLD,	&sX, &sY);
 
-							FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[bScreenLocIndex].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, PERS_FONT,	&sX, &sY);
+									if( sX <= iMinimumX )
+									{
+										FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH) + TEXT_BOX_WIDTH-20 +TEXT_DELTA_OFFSET),0,30,0,sString, FONT10ARIALBOLD,	&sX, &sY);
+										sX = (INT16)max( sX, iMinimumX );
+									}
+									sY = (INT16)(pPersonnelScreenPoints[19].y + (ubCnt * 12));
 
-							//KM: April 16, 1999
-							//Perform the potential overrun check
+									SetFont( FONT10ARIALBOLD );
+									mprintf(sX,sY,sString);
+									SetFont( PERS_FONT );
+								}
+								else
+								{
+									FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, PERS_FONT,	&sX, &sY);
+									if( sX <= iMinimumX )
+									{
+										FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH) + TEXT_BOX_WIDTH-20 +TEXT_DELTA_OFFSET),0,30,0,sString, PERS_FONT,	&sX, &sY);
+										sX = (INT16)max( sX, iMinimumX );
+									}
+									sY = (INT16)(pPersonnelScreenPoints[19].y + (ubCnt * 12));
+
+									mprintf(sX,sY,sString);
+
+								}
+
+								// Add specific region for fast help window
+								if( fAddedTraitRegion[ubCnt] )
+								{
+									MSYS_RemoveRegion( &gSkillTraitHelpTextRegion[ubCnt] );
+								}
+								MSYS_DefineRegion( &gSkillTraitHelpTextRegion[ubCnt], ( sX ), ( sY ),
+												( sX + StringPixLength(sString,PERS_FONT) ), ( sY + 7 ), MSYS_PRIORITY_HIGH,
+													MSYS_NO_CURSOR, MSYS_NO_CALLBACK, NULL );
+								MSYS_AddRegion( &gSkillTraitHelpTextRegion[ubCnt] );
+								fAddedTraitRegion[ubCnt] = TRUE;
+
+								// Assign the text
+								BOOLEAN fExpert = (ubTempSkillArray[ubCnt] > NEWTRAIT_MERCSKILL_EXPERTOFFSET);
+
+								UINT8 traitnr = ubTempSkillArray[ubCnt];
+								if ( fExpert )
+									traitnr -= NEWTRAIT_MERCSKILL_EXPERTOFFSET;
+
+								CHAR16	apStr[5000];
+								swprintf( apStr, L"" );
+								AssignPersonnelSkillTraitHelpText( traitnr, fExpert, (gMercProfiles[Menptr[iId].ubProfile].ubBodyType == REGMALE), apStr );
+
+								// Set region help text
+								SetRegionFastHelpText( &(gSkillTraitHelpTextRegion[ubCnt]), apStr );
+								SetRegionHelpEndCallback( &gSkillTraitHelpTextRegion[ubCnt], MSYS_NO_CALLBACK );
+							}
+						}
+
+						// if we have more skills than we can display, show "more" and create a tooltip box with the rest of them
+						if ( fDisplayMoreTraits )
+						{
+							//swprintf( sString, L"%s", gzMercSkillTextNew[ 2 * NEWTRAIT_MERCSKILL_OFFSET_ALL + 1 ]); // display "More..."
+							swprintf(sString, L"%s", gzMercSkillTextNew[2 * NEWTRAIT_MERCSKILL_EXPERTOFFSET + 1]); // display "More..."
+							
+							FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, PERS_FONT,	&sX, &sY);
 							if( sX <= iMinimumX )
 							{
-								FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[iCounter].x+(iSlot*TEXT_BOX_WIDTH) + TEXT_BOX_WIDTH-20 +TEXT_DELTA_OFFSET),0,30,0,sString, PERS_FONT,	&sX, &sY);
+								FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[19].x+(iSlot*TEXT_BOX_WIDTH) + TEXT_BOX_WIDTH-20 +TEXT_DELTA_OFFSET),0,30,0,sString, PERS_FONT,	&sX, &sY);
 								sX = (INT16)max( sX, iMinimumX );
 							}
+							//sY = (INT16)(pPersonnelScreenPoints[19].y + 48);
+							sY = (INT16)(pPersonnelScreenPoints[19].y + 36);
 
-							mprintf(sX,pPersonnelScreenPoints[bScreenLocIndex].y,sString);
-							
+							mprintf(sX,sY,sString);
+
 							// Add specific region for fast help window
-							if( fAddedTraitRegion[0] )
+							if( fAddedTraitRegion[3] )
 							{
-								MSYS_RemoveRegion( &gSkillTraitHelpTextRegion[0] );
+								MSYS_RemoveRegion( &gSkillTraitHelpTextRegion[3] );
 							}
-							MSYS_DefineRegion( &gSkillTraitHelpTextRegion[0], ( sX - 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y ),
-											( sX + StringPixLength(sString,PERS_FONT) + 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y + 7 ), MSYS_PRIORITY_HIGH,
+							MSYS_DefineRegion( &gSkillTraitHelpTextRegion[3], ( sX ), ( sY ),
+											( sX + StringPixLength(sString,PERS_FONT) ), ( sY + 7 ), MSYS_PRIORITY_HIGH,
 												MSYS_NO_CURSOR, MSYS_NO_CALLBACK, NULL );
-							MSYS_AddRegion( &gSkillTraitHelpTextRegion[0] );
-							fAddedTraitRegion[0] = TRUE;
-
-							// Assign the text
-							CHAR16	apStr[5000];
-							swprintf( apStr, L"" );
-							AssignPersonnelSkillTraitHelpText( bSkill1, TRUE, (gMercProfiles[iId].ubBodyType == REGMALE), apStr );
-
+							MSYS_AddRegion( &gSkillTraitHelpTextRegion[3] );
+							fAddedTraitRegion[3] = TRUE;
 							// Set region help text
-							SetRegionFastHelpText( &(gSkillTraitHelpTextRegion[0]), apStr );
-							SetRegionHelpEndCallback( &gSkillTraitHelpTextRegion[0], MSYS_NO_CALLBACK );
-						}
-						else
-						{
-							//Display the first skill
-							if( bSkill1 != 0 )
-							{
-								swprintf( sString, L"%s", gzMercSkillText[bSkill1] );
-
-								FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[bScreenLocIndex].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, PERS_FONT,	&sX, &sY);
-
-								//KM: April 16, 1999
-								//Perform the potential overrun check
-								sX = (INT16)max( sX, iMinimumX );
-								mprintf(sX,pPersonnelScreenPoints[bScreenLocIndex].y,sString);
-
-								// Add specific region for fast help window
-								if( fAddedTraitRegion[0] )
-								{
-									MSYS_RemoveRegion( &gSkillTraitHelpTextRegion[0] );
-								}
-								MSYS_DefineRegion( &gSkillTraitHelpTextRegion[0], ( sX - 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y ),
-												( sX + StringPixLength(sString,PERS_FONT) + 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y + 7 ), MSYS_PRIORITY_HIGH,
-													MSYS_NO_CURSOR, MSYS_NO_CALLBACK, NULL );
-								MSYS_AddRegion( &gSkillTraitHelpTextRegion[0] );
-								fAddedTraitRegion[0] = TRUE;
-
-								// Assign the text
-								CHAR16	apStr[5000];
-								swprintf( apStr, L"" );
-								AssignPersonnelSkillTraitHelpText( bSkill1, FALSE, (gMercProfiles[iId].ubBodyType == REGMALE), apStr );
-
-								// Set region help text
-								SetRegionFastHelpText( &(gSkillTraitHelpTextRegion[0]), apStr );
-								SetRegionHelpEndCallback( &gSkillTraitHelpTextRegion[0], MSYS_NO_CALLBACK );
-	
-								++bScreenLocIndex;
-							}
-
-							//Display the second skill
-							if( bSkill2 != 0 )
-							{
-								swprintf( sString, L"%s", gzMercSkillText[bSkill2] );
-
-								FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[bScreenLocIndex].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, PERS_FONT,	&sX, &sY);
-
-								//KM: April 16, 1999
-								//Perform the potential overrun check
-								sX = (INT16)max( sX, iMinimumX );
-								mprintf(sX,pPersonnelScreenPoints[bScreenLocIndex].y,sString);
-
-								// Add specific region for fast help window
-								if( fAddedTraitRegion[1] )
-								{
-									MSYS_RemoveRegion( &gSkillTraitHelpTextRegion[1] );
-								}
-								MSYS_DefineRegion( &gSkillTraitHelpTextRegion[1], ( sX - 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y ),
-												( sX + StringPixLength(sString,PERS_FONT) + 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y + 7 ), MSYS_PRIORITY_HIGH,
-													MSYS_NO_CURSOR, MSYS_NO_CALLBACK, NULL );
-								MSYS_AddRegion( &gSkillTraitHelpTextRegion[1] );
-								fAddedTraitRegion[1] = TRUE;
-
-								// Assign the text
-								CHAR16	apStr[5000];
-								swprintf( apStr, L"" );
-								AssignPersonnelSkillTraitHelpText( bSkill2, FALSE, (gMercProfiles[iId].ubBodyType == REGMALE), apStr );
-
-								// Set region help text
-								SetRegionFastHelpText( &(gSkillTraitHelpTextRegion[1]), apStr );
-								SetRegionHelpEndCallback( &gSkillTraitHelpTextRegion[1], MSYS_NO_CALLBACK );
-	
-								++bScreenLocIndex;
-							}
-
-							//if no skill was displayed
-							if( bScreenLocIndex == 19 )
-							{
-								swprintf( sString, L"%s", pPersonnelScreenStrings[ PRSNL_TXT_NOSKILLS ] );
-
-								FindFontRightCoordinates((INT16)(pPersonnelScreenPoints[bScreenLocIndex].x+(iSlot*TEXT_BOX_WIDTH)),0,TEXT_BOX_WIDTH-20,0,sString, PERS_FONT,	&sX, &sY);
-								mprintf(sX,pPersonnelScreenPoints[bScreenLocIndex].y,sString);
-
-								// Add specific region for fast help window
-								if( fAddedTraitRegion[0] )
-								{
-									MSYS_RemoveRegion( &gSkillTraitHelpTextRegion[0] );
-								}
-								MSYS_DefineRegion( &gSkillTraitHelpTextRegion[0], ( sX - 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y ),
-												( sX + StringPixLength(sString,PERS_FONT) + 3 ), (UINT16)( pPersonnelScreenPoints[bScreenLocIndex].y + 7 ), MSYS_PRIORITY_HIGH,
-													MSYS_NO_CURSOR, MSYS_NO_CALLBACK, NULL );
-								MSYS_AddRegion( &gSkillTraitHelpTextRegion[0] );
-								fAddedTraitRegion[0] = TRUE;
-
-								// Assign the text
-								CHAR16	apStr[5000];
-								swprintf( apStr, L"" );
-								AssignPersonnelSkillTraitHelpText( bSkill1, FALSE, (gMercProfiles[iId].ubBodyType == REGMALE), apStr );
-
-								// Set region help text
-								SetRegionFastHelpText( &(gSkillTraitHelpTextRegion[0]), apStr );
-								SetRegionHelpEndCallback( &gSkillTraitHelpTextRegion[0], MSYS_NO_CALLBACK );
-							}
+							SetRegionFastHelpText( &(gSkillTraitHelpTextRegion[3]), sString2 );
+							SetRegionHelpEndCallback( &gSkillTraitHelpTextRegion[3], MSYS_NO_CALLBACK );
 						}
 					}
 				}
@@ -7259,1268 +7105,1083 @@ void AssignPersonnelSkillTraitHelpText( UINT8 ubTraitNumber, BOOLEAN fExpertLeve
 	//CHAR16	apStr[ 5000 ];
 	CHAR16	atStr[ 1500 ];
 
-	if( gGameOptions.fNewTraitSystem )
+	switch( ubTraitNumber )
 	{
-		switch( ubTraitNumber )
+		case AUTO_WEAPONS_NT:
 		{
-			case AUTO_WEAPONS_NT:
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubAWBonusCtHAssaultRifles != 0 )
 			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubAWBonusCtHAssaultRifles != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[0], ( gSkillTraitValues.ubAWBonusCtHAssaultRifles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAWBonusCtHSMGs != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[1], ( gSkillTraitValues.ubAWBonusCtHSMGs * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAWBonusCtHLMGs != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[2], ( gSkillTraitValues.ubAWBonusCtHLMGs * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAWFiringSpeedBonusLMGs != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[3], ( gSkillTraitValues.ubAWFiringSpeedBonusLMGs * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAWPercentReadyLMGReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[4], ( gSkillTraitValues.ubAWPercentReadyLMGReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAWAutoFirePenaltyReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[5], ( gSkillTraitValues.ubAWAutoFirePenaltyReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAWUnwantedBulletsReduction > 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[6]);
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case HEAVY_WEAPONS_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubHWGrenadeLaunchersAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[0], ( gSkillTraitValues.ubHWGrenadeLaunchersAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubHWRocketLaunchersAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[1], ( gSkillTraitValues.ubHWRocketLaunchersAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubHWBonusCtHGrenadeLaunchers != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[2], ( gSkillTraitValues.ubHWBonusCtHGrenadeLaunchers * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubHWBonusCtHRocketLaunchers != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[3], ( gSkillTraitValues.ubHWBonusCtHRocketLaunchers * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubHWMortarAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[4], ( gSkillTraitValues.ubHWMortarAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubHWMortarCtHPenaltyReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[5], ( gSkillTraitValues.ubHWMortarCtHPenaltyReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubHWDamageTanksBonusPercent != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[6], ( gSkillTraitValues.ubHWDamageTanksBonusPercent * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubHWDamageBonusPercentForHW != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[7], ( gSkillTraitValues.ubHWDamageBonusPercentForHW * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case SNIPER_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubSNBonusCtHRifles != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[0], ( gSkillTraitValues.ubSNBonusCtHRifles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSNBonusCtHSniperRifles != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[1], ( gSkillTraitValues.ubSNBonusCtHSniperRifles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSNEffRangeToTargetReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[2], ( gSkillTraitValues.ubSNEffRangeToTargetReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSNAimingBonusPerClick != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[3], ( gSkillTraitValues.ubSNAimingBonusPerClick * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSNDamageBonusPerClick != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[4], ( gSkillTraitValues.ubSNDamageBonusPerClick * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					if( gSkillTraitValues.ubSNDamageBonusFromNumClicks == 0)
-					{
-						wcscat( apStr, gzIMPMajorTraitsHelpTextsSniper[5] );
-						wcscat( apStr, gzIMPMajorTraitsHelpTextsSniper[6] );
-					}
-					else if( gSkillTraitValues.ubSNDamageBonusFromNumClicks == 1 )
-					{
-						wcscat( atStr, gzIMPMajorTraitsHelpTextsSniper[6] );
-					}
-					else
-					{
-						wcscat( atStr, gzIMPMajorTraitsHelpTextsSniper[6] );
-						wcscat( atStr, gzIMPMajorTraitsHelpTextsSniper[gSkillTraitValues.ubSNDamageBonusFromNumClicks + 4] );
-					}
-					wcscat( atStr, L"\n" );
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSNChamberRoundAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[14], ( gSkillTraitValues.ubSNChamberRoundAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSNAimClicksAdded != 0 )
-				{
-					if( UsingNewCTHSystem() == true )
-					{
-						if( gSkillTraitValues.ubSNAimClicksAdded == 1 && !fExpertLevel )
-							swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[17]);
-						else
-							swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[18], ( gSkillTraitValues.ubSNAimClicksAdded * (fExpertLevel ? 2 : 1)));
-					}
-					else
-					{
-						if( gSkillTraitValues.ubSNAimClicksAdded == 1 && !fExpertLevel )
-							swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[15]);
-						else
-							swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[16], ( gSkillTraitValues.ubSNAimClicksAdded * (fExpertLevel ? 2 : 1)));
-					}
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case RANGER_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubRABonusCtHRifles != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[0], ( gSkillTraitValues.ubRABonusCtHRifles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubRABonusCtHShotguns != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[1], ( gSkillTraitValues.ubRABonusCtHShotguns * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubRAPumpShotgunsAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[2], ( gSkillTraitValues.ubRAPumpShotgunsAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubRAFiringSpeedBonusShotguns != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[3], ( gSkillTraitValues.ubRAFiringSpeedBonusShotguns * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubRAAimClicksAdded != 0 )
-				{
-					if( gSkillTraitValues.ubRAAimClicksAdded == 1 && !fExpertLevel )
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[4], ( gSkillTraitValues.ubRAAimClicksAdded * (fExpertLevel ? 2 : 1)));
-					else
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[5], ( gSkillTraitValues.ubRAAimClicksAdded * (fExpertLevel ? 2 : 1)));
-
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubRAGroupTimeSpentForTravellingFoot != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[6], ( gSkillTraitValues.ubRAGroupTimeSpentForTravellingFoot * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubRAGroupTimeSpentForTravellingVehicle != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[7], ( gSkillTraitValues.ubRAGroupTimeSpentForTravellingVehicle * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubRABreathForTravellingReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[8], ( gSkillTraitValues.ubRABreathForTravellingReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubRAWeatherPenaltiesReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[9], ( gSkillTraitValues.ubRAWeatherPenaltiesReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				//if( gSkillTraitValues.ubRACamoEffectivenessBonus != 0 )
-				//{
-				//	swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[10], ( gSkillTraitValues.ubRACamoEffectivenessBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-				//	wcscat( apStr, atStr );
-				//}
-				if( gSkillTraitValues.ubRACamoWornountSpeedReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[11], ( gSkillTraitValues.ubRACamoWornountSpeedReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case GUNSLINGER_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubGSFiringSpeedBonusPistols != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[0], ( gSkillTraitValues.ubGSFiringSpeedBonusPistols * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubGSEffectiveRangeBonusPistols != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[1], ( gSkillTraitValues.ubGSEffectiveRangeBonusPistols * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubGSBonusCtHPistols != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[2], ( gSkillTraitValues.ubGSBonusCtHPistols * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubGSBonusCtHMachinePistols != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[3], ( gSkillTraitValues.ubGSBonusCtHMachinePistols * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					if( gSkillTraitValues.ubGSCtHMPExcludeAuto )
-						wcscat( atStr, gzIMPMajorTraitsHelpTextsGunslinger[4] );
-					wcscat( atStr, L"\n");
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubGSAimingBonusPerClick != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[5], ( gSkillTraitValues.ubGSAimingBonusPerClick * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubGSPercentReadyPistolsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[6], ( gSkillTraitValues.ubGSPercentReadyPistolsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubGSRealoadSpeedHandgunsBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[7], ( gSkillTraitValues.ubGSRealoadSpeedHandgunsBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubGSAimClicksAdded != 0 )
-				{
-					if( gSkillTraitValues.ubGSAimClicksAdded == 1 && !fExpertLevel )
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[8], ( gSkillTraitValues.ubGSAimClicksAdded * (fExpertLevel ? 2 : 1)));
-					else
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[9], ( gSkillTraitValues.ubGSAimClicksAdded * (fExpertLevel ? 2 : 1)));
-
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case MARTIAL_ARTS_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubMAPunchAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[0], ( gSkillTraitValues.ubMAPunchAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMABonusCtHBareHands != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[1], ( gSkillTraitValues.ubMABonusCtHBareHands * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMABonusCtHBrassKnuckles != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[2], ( gSkillTraitValues.ubMABonusCtHBrassKnuckles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMABonusDamageHandToHand != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[3], ( gSkillTraitValues.ubMABonusDamageHandToHand * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMABonusBreathDamageHandToHand != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[4], ( gSkillTraitValues.ubMABonusBreathDamageHandToHand * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.usMALostBreathRegainPenalty != 0 )
-				{
-					if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 25)
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[5]);
-					else if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 50)
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[6]);
-					else if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 100)
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[7]);
-					else if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 200)
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[8]);
-					else if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 400)
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[9]);
-					else if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 700)
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[10]);
-					else
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[11]);
-
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.usMAAimedPunchDamageBonus != 0 )
-				{
-					if ( !fRegMale || (gSkillTraitValues.fPermitExtraAnimationsOnlyToMA && !fExpertLevel) )
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[12], ( gSkillTraitValues.usMAAimedPunchDamageBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					else
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[13], ( gSkillTraitValues.usMAAimedPunchDamageBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMAChanceToDodgeHtH != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[14], ( gSkillTraitValues.ubMAChanceToDodgeHtH * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMAOnTopCTDHtHBareHanded != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[15], ( gSkillTraitValues.ubMAOnTopCTDHtHBareHanded * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					if( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles == gSkillTraitValues.ubMAOnTopCTDHtHBareHanded ) 
-						wcscat( apStr, gzIMPMajorTraitsHelpTextsMartialArts[16] );
-					else if( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles > 0 )
-					{
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[17], ( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-						wcscat( apStr, atStr );
-					}
-					wcscat( apStr, L"\n" );
-				}
-				else if( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[18], ( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMAChanceToDodgeMelee != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[19], ( gSkillTraitValues.ubMAChanceToDodgeMelee * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMAReducedAPsToSteal != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[20], ( gSkillTraitValues.ubMAReducedAPsToSteal * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMAAPsChangeStanceReduction != 0 && ( gSkillTraitValues.ubMAAPsChangeStanceReduction == gSkillTraitValues.ubMAApsTurnAroundReduction == gSkillTraitValues.ubMAAPsClimbOrJumpReduction ))
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[21], ( gSkillTraitValues.ubMAAPsChangeStanceReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				else 
-				{
-					if( gSkillTraitValues.ubMAAPsChangeStanceReduction != 0 )
-					{
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[22], ( gSkillTraitValues.ubMAAPsChangeStanceReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-						wcscat( apStr, atStr );
-					}
-					if( gSkillTraitValues.ubMAApsTurnAroundReduction != 0 )
-					{
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[23], ( gSkillTraitValues.ubMAApsTurnAroundReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-						wcscat( apStr, atStr );
-					}
-					if( gSkillTraitValues.ubMAAPsClimbOrJumpReduction != 0 )
-					{
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[24], ( gSkillTraitValues.ubMAAPsClimbOrJumpReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-						wcscat( apStr, atStr );
-					}
-				}
-				if( gSkillTraitValues.ubMAReducedAPsRegisteredWhenMoving != 0 && gGameOptions.fImprovedInterruptSystem )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[27], ( gSkillTraitValues.ubMAReducedAPsRegisteredWhenMoving * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMAChanceToCkickDoors != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[25], ( gSkillTraitValues.ubMAChanceToCkickDoors * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-
-				if ( fRegMale &&
-					((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA && fExpertLevel) ||
-					!gSkillTraitValues.fPermitExtraAnimationsOnlyToMA ))
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[26]);
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case SQUADLEADER_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubSLBonusAPsPercent != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[0], ( gSkillTraitValues.ubSLBonusAPsPercent * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSLEffectiveLevelInRadius != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[1], ( gSkillTraitValues.ubSLEffectiveLevelInRadius * (fExpertLevel ? 2 : 1)), (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSLEffectiveLevelAsStandby != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[2], ( gSkillTraitValues.ubSLEffectiveLevelAsStandby * (fExpertLevel ? 2 : 1)));
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSLCollectiveInterruptsBonus != 0 && gGameOptions.fImprovedInterruptSystem )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[11], ( gSkillTraitValues.ubSLCollectiveInterruptsBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSLOverallSuppresionBonusPercent != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[3], ( gSkillTraitValues.ubSLOverallSuppresionBonusPercent * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0], (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSLMoraleGainBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[4], ( gSkillTraitValues.ubSLMoraleGainBonus * (fExpertLevel ? 2 : 1)));
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSLMoraleLossReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[5], ( gSkillTraitValues.ubSLMoraleLossReduction * (fExpertLevel ? 2 : 1)));
-					wcscat( apStr, atStr );
-				}
-							
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[6], gSkillTraitValues.usSLRadiusNormal);
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[0], ( gSkillTraitValues.ubAWBonusCtHAssaultRifles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
 				wcscat( apStr, atStr );
-				if( gSkillTraitValues.usSLRadiusExtendedEar > gSkillTraitValues.usSLRadiusNormal )
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[7], gSkillTraitValues.usSLRadiusExtendedEar);
-
-				wcscat( apStr, atStr );
-				wcscat( apStr, L"\n" );
-
-				if( gSkillTraitValues.ubSLMaxBonuses > 1 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[8], gSkillTraitValues.ubSLMaxBonuses ) ;
-					wcscat( apStr, atStr );
-				}
-				
-				if( gSkillTraitValues.ubSLFearResistance != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[9], ( gSkillTraitValues.ubSLFearResistance * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0], (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSLDeathMoralelossMultiplier != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[10], (1 + ( gSkillTraitValues.ubSLDeathMoralelossMultiplier * (fExpertLevel ? 2 : 1))), (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
-					wcscat( apStr, atStr );
-				}
-				break;
 			}
-			case TECHNICIAN_NT:
+			if( gSkillTraitValues.ubAWBonusCtHSMGs != 0 )
 			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.usTERepairSpeedBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[0], ( gSkillTraitValues.usTERepairSpeedBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.usTELockpickingBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[1], ( gSkillTraitValues.usTELockpickingBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.usTEDisarmElTrapBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[2], ( gSkillTraitValues.usTEDisarmElTrapBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.usTEAttachingItemsBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[3], ( gSkillTraitValues.usTEAttachingItemsBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTEUnjamGunBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[4], ( gSkillTraitValues.ubTEUnjamGunBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTERepairElectronicsPenaltyReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[5], ( gSkillTraitValues.ubTERepairElectronicsPenaltyReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTEChanceToDetectTrapsBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[6], ( gSkillTraitValues.ubTEChanceToDetectTrapsBonus * (fExpertLevel ? 2 : 1)));
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTECtHControlledRobotBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[7], ( gSkillTraitValues.ubTECtHControlledRobotBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0], (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTETraitsNumToRepairRobot == 2 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[8], (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
-					wcscat( apStr, atStr );
-				}
-				else if( gSkillTraitValues.ubTETraitsNumToRepairRobot == 1 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[8], (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
-					wcscat( apStr, atStr );
-
-					if( gSkillTraitValues.ubTERepairRobotPenaltyReduction != 0 && fExpertLevel)
-					{
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[9], ( gSkillTraitValues.ubTERepairRobotPenaltyReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-						wcscat( apStr, atStr );
-					}
-				}
-				if (gSkillTraitValues.ubTEBonusCtHFlamethrower != 0)
-				{
-					swprintf(atStr, gzIMPMajorTraitsHelpTextsTechnician[10], (gSkillTraitValues.ubTEBonusCtHFlamethrower * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat(apStr, atStr);
-				}
-				break;
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[1], ( gSkillTraitValues.ubAWBonusCtHSMGs * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
 			}
-			case DOCTOR_NT:
+			if( gSkillTraitValues.ubAWBonusCtHLMGs != 0 )
 			{
-				BOOLEAN fCanSurgery = FALSE;
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubDONumberTraitsNeededForSurgery != 0 && ((gSkillTraitValues.ubDOSurgeryHealPercentBase + gSkillTraitValues.ubDOSurgeryHealPercentOnTop) > 0))
-				{
-					if( gSkillTraitValues.ubDONumberTraitsNeededForSurgery <= (fExpertLevel ? 2 : 1))
-					{
-						fCanSurgery = TRUE;
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[0]);
-						wcscat( apStr, atStr );
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[1], (gSkillTraitValues.ubDOSurgeryHealPercentBase + ( gSkillTraitValues.ubDOSurgeryHealPercentOnTop * (fExpertLevel ? 2 : 1))), sSpecialCharacters[0]);
-						wcscat( apStr, atStr );
-						if( gSkillTraitValues.usDOSurgeryMedBagConsumption >= 60 )
-							wcscat( apStr, gzIMPMajorTraitsHelpTextsDoctor[2] );
-
-						wcscat( apStr, L"\n" );
-					}
-				}
-				if( (gSkillTraitValues.usDORepairStatsRateBasic + gSkillTraitValues.usDORepairStatsRateOnTop) > 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[3]);
-					wcscat( apStr, atStr );
-					if( fCanSurgery )
-						wcscat( apStr, gzIMPMajorTraitsHelpTextsDoctor[4] );
-
-					wcscat( apStr, gzIMPMajorTraitsHelpTextsDoctor[5] );
-				}
-				if( gSkillTraitValues.usDODoctorAssignmentBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[6], ( gSkillTraitValues.usDODoctorAssignmentBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubDOBandagingSpeedPercent != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[7], ( gSkillTraitValues.ubDOBandagingSpeedPercent * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubDONaturalRegenBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[8], ( gSkillTraitValues.ubDONaturalRegenBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					if( gSkillTraitValues.ubDOMaxRegenBonuses > 1 )
-					{
-						swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[9], gSkillTraitValues.ubDOMaxRegenBonuses ) ;
-						wcscat( apStr, atStr );
-					}
-					wcscat( apStr, L"\n" );
-				}
-				break;
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[2], ( gSkillTraitValues.ubAWBonusCtHLMGs * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
 			}
-			case AMBIDEXTROUS_NT:
+			if( gSkillTraitValues.ubAWFiringSpeedBonusLMGs != 0 )
 			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubAMPenaltyDoubleReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[0], gSkillTraitValues.ubAMPenaltyDoubleReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAMReloadSpeedMagazines != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[1], gSkillTraitValues.ubAMReloadSpeedMagazines, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAMReloadSpeedLoose != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[2], gSkillTraitValues.ubAMReloadSpeedLoose, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAMPickItemsAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[3], gSkillTraitValues.ubAMPickItemsAPsReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAMWorkBackpackAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[4], gSkillTraitValues.ubAMWorkBackpackAPsReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAMHandleDoorsAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[5], gSkillTraitValues.ubAMHandleDoorsAPsReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAMHandleBombsAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[6], gSkillTraitValues.ubAMHandleBombsAPsReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubAMAttachingItemsAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[7], gSkillTraitValues.ubAMAttachingItemsAPsReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				break;
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[3], ( gSkillTraitValues.ubAWFiringSpeedBonusLMGs * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
 			}
-			case MELEE_NT:
+			if( gSkillTraitValues.ubAWPercentReadyLMGReduction != 0 )
 			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubMEBladesAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[0], gSkillTraitValues.ubMEBladesAPsReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMECtHBladesBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[1], gSkillTraitValues.ubMECtHBladesBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMECtHBluntBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[2], gSkillTraitValues.ubMECtHBluntBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMEDamageBonusBlades != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[3], gSkillTraitValues.ubMEDamageBonusBlades, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMEDamageBonusBlunt != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[4], gSkillTraitValues.ubMEDamageBonusBlunt, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.usMEAimedMeleeAttackDamageBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[5], gSkillTraitValues.usMEAimedMeleeAttackDamageBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMEDodgeBladesBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[6], gSkillTraitValues.ubMEDodgeBladesBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMECtDBladesOnTopWithBladeInHands != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[7], gSkillTraitValues.ubMECtDBladesOnTopWithBladeInHands, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMEDodgeBluntBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[8], gSkillTraitValues.ubMEDodgeBluntBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubMECtDBluntOnTopWithBladeInHands != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[9], gSkillTraitValues.ubMECtDBluntOnTopWithBladeInHands, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				break;
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[4], ( gSkillTraitValues.ubAWPercentReadyLMGReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
 			}
-			case THROWING_NT:
+			if( gSkillTraitValues.ubAWAutoFirePenaltyReduction != 0 )
 			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubTHBladesAPsReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[0], gSkillTraitValues.ubTHBladesAPsReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTHBladesMaxRange != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[1], gSkillTraitValues.ubTHBladesMaxRange, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTHBladesCtHBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[2], gSkillTraitValues.ubTHBladesCtHBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTHBladesCtHBonusPerClick != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[3], gSkillTraitValues.ubTHBladesCtHBonusPerClick, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTHBladesDamageBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[4], gSkillTraitValues.ubTHBladesDamageBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTHBladesDamageBonusPerClick != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[5], gSkillTraitValues.ubTHBladesDamageBonusPerClick, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTHBladesSilentCriticalHitChance != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[6], gSkillTraitValues.ubTHBladesSilentCriticalHitChance, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTHBladesCriticalHitMultiplierBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[7], gSkillTraitValues.ubTHBladesCriticalHitMultiplierBonus);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTHBladesAimClicksAdded != 0 )
-				{
-					if( gSkillTraitValues.ubTHBladesAimClicksAdded == 1 )
-						swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[8], gSkillTraitValues.ubTHBladesAimClicksAdded );
-					else
-						swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[9], gSkillTraitValues.ubTHBladesAimClicksAdded );
-
-					wcscat( apStr, atStr );
-				}
-				if (gSkillTraitValues.ubTHAPsNeededToThrowGrenadesReduction != 0)
-				{
-					swprintf(atStr, gzIMPMinorTraitsHelpTextsDemolitions[0], gSkillTraitValues.ubTHAPsNeededToThrowGrenadesReduction, sSpecialCharacters[0]);
-					wcscat(apStr, atStr);
-				}
-				if (gSkillTraitValues.ubTHMaxRangeToThrowGrenades != 0)
-				{
-					swprintf(atStr, gzIMPMinorTraitsHelpTextsDemolitions[1], gSkillTraitValues.ubTHMaxRangeToThrowGrenades, sSpecialCharacters[0]);
-					wcscat(apStr, atStr);
-				}
-				if (gSkillTraitValues.ubTHCtHWhenThrowingGrenades != 0)
-				{
-					swprintf(atStr, gzIMPMinorTraitsHelpTextsDemolitions[2], gSkillTraitValues.ubTHCtHWhenThrowingGrenades, sSpecialCharacters[0]);
-					wcscat(apStr, atStr);
-				}
-				break;
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[5], ( gSkillTraitValues.ubAWAutoFirePenaltyReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
 			}
-			case NIGHT_OPS_NT:
+			if( gSkillTraitValues.ubAWUnwantedBulletsReduction > 0 )
 			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubNOSightRangeBonusInDark != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsNightOps[0], gSkillTraitValues.ubNOSightRangeBonusInDark, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubNOHearingRangeBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsNightOps[1], gSkillTraitValues.ubNOHearingRangeBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubNOHearingRangeBonusInDark != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsNightOps[2], gSkillTraitValues.ubNOHearingRangeBonusInDark, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubNOIterruptsBonusInDark != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsNightOps[3], gSkillTraitValues.ubNOIterruptsBonusInDark, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubNONeedForSleepReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsNightOps[4], gSkillTraitValues.ubNONeedForSleepReduction);
-					wcscat( apStr, atStr );
-				}
-				break;
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsAutoWeapons[6]);
+				wcscat( apStr, atStr );
 			}
-			case STEALTHY_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubSTStealthModeSpeedBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsStealthy[0], gSkillTraitValues.ubSTStealthModeSpeedBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSTBonusToMoveQuietly != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsStealthy[1], gSkillTraitValues.ubSTBonusToMoveQuietly, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSTStealthBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsStealthy[2], gSkillTraitValues.ubSTStealthBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSTReducedAPsRegistered != 0 && gGameOptions.fImprovedInterruptSystem )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsStealthy[4], gSkillTraitValues.ubSTReducedAPsRegistered, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSTStealthPenaltyForMovingReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsStealthy[3], gSkillTraitValues.ubSTStealthPenaltyForMovingReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case ATHLETICS_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubATAPsMovementReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsAthletics[0], gSkillTraitValues.ubATAPsMovementReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubATBPsMovementReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsAthletics[1], gSkillTraitValues.ubATBPsMovementReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case BODYBUILDING_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubBBDamageResistance != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsBodybuilding[0], gSkillTraitValues.ubBBDamageResistance, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubBBCarryWeightBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsBodybuilding[1], gSkillTraitValues.ubBBCarryWeightBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubBBBreathLossForHtHImpactReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsBodybuilding[2], gSkillTraitValues.ubBBBreathLossForHtHImpactReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.usBBIncreasedNeededDamageToFallDown != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsBodybuilding[3], gSkillTraitValues.usBBIncreasedNeededDamageToFallDown, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				// sevenfm: +AI
-				swprintf(atStr, gzIMPMinorTraitsHelpTextsBodybuilding[4]);
-				wcscat(apStr, atStr);
-
-				swprintf(atStr, gzIMPMinorTraitsHelpTextsBodybuilding[5]);
-				wcscat(apStr, atStr);
-
-				swprintf(atStr, gzIMPMinorTraitsHelpTextsBodybuilding[6]);
-				wcscat(apStr, atStr);
-
-				swprintf(atStr, gzIMPMinorTraitsHelpTextsBodybuilding[7]);
-				wcscat(apStr, atStr);
-				break;
-			}
-			case DEMOLITIONS_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubDEAPsNeededToThrowGrenadesReduction != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[0], gSkillTraitValues.ubDEAPsNeededToThrowGrenadesReduction, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubDEMaxRangeToThrowGrenades != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[1], gSkillTraitValues.ubDEMaxRangeToThrowGrenades, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubDECtHWhenThrowingGrenades != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[2], gSkillTraitValues.ubDECtHWhenThrowingGrenades, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubDEDamageOfBombsAndMines != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[3], gSkillTraitValues.ubDEDamageOfBombsAndMines, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubDEAttachDetonatorCheckBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[4], gSkillTraitValues.ubDEAttachDetonatorCheckBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubDEPlantAndRemoveBombCheckBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[5], gSkillTraitValues.ubDEPlantAndRemoveBombCheckBonus, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubDEPlacedBombLevelBonus != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[6], gSkillTraitValues.ubDEPlacedBombLevelBonus);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubDEShapedChargeDamageMultiplier != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[7], gSkillTraitValues.ubDEShapedChargeDamageMultiplier);
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case TEACHING_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubTGBonusToTrainMilitia != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsTeaching[0], gSkillTraitValues.ubTGBonusToTrainMilitia, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsTeaching[1], gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTGBonusToTeachOtherMercs != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsTeaching[2], gSkillTraitValues.ubTGBonusToTeachOtherMercs, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTGEffectiveSkillValueForTeaching != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsTeaching[3], gSkillTraitValues.ubTGEffectiveSkillValueForTeaching);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubTGBonusOnPractising != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsTeaching[4], gSkillTraitValues.ubTGBonusOnPractising, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case SCOUTING_NT:
-			{
-				swprintf( apStr, L"" );
-				if( gSkillTraitValues.ubSCSightRangebonusWithScopes != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[0], gSkillTraitValues.ubSCSightRangebonusWithScopes, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.usSCSightRangebonusWithBinoculars != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[1], gSkillTraitValues.usSCSightRangebonusWithBinoculars, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSCTunnelVisionReducedWithBinoculars != 0 )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[2], gSkillTraitValues.ubSCTunnelVisionReducedWithBinoculars, sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.fSCCanDetectEnemyPresenseAround  )
-				{
-					if( gSkillTraitValues.fSCCanDetermineEnemyNumbersAround )
-					{
-						swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[3]);
-						wcscat( apStr, atStr );
-					}
-					else
-					{
-						swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[4]);
-						wcscat( apStr, atStr );
-					}
-				}
-				if( gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[5]);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.fSCPreventsBloodcatsAmbushes )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[6]);
-					wcscat( apStr, atStr );
-				}
-				if (gSkillTraitValues.ubSCSightRangeBonusInDaylight)
-				{
-					swprintf(atStr, gzIMPMinorTraitsHelpTextsScouting[7], gSkillTraitValues.ubSCSightRangeBonusInDaylight);
-					wcscat(apStr, atStr);
-				}
-				if (gSkillTraitValues.fSCSpottingRadiusIncreased)
-				{
-					swprintf(atStr, gzIMPMinorTraitsHelpTextsScouting[8]);
-					wcscat(apStr, atStr);
-				}
-				
-				swprintf(atStr, gzIMPMinorTraitsHelpTextsScouting[9]);
-				wcscat(apStr, atStr);
-				break;
-			}
-			case COVERT_NT:
-			{
-				swprintf( apStr, L"" );
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[0]);
-				wcscat( apStr, atStr );
-
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[1]);
-				wcscat( apStr, atStr );
-
-				if ( !fExpertLevel )
-				{
-					swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[2], gSkillTraitValues.sCOCloseDetectionRange);
-					wcscat( apStr, atStr );
-				}
-
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[3], gSkillTraitValues.sCOCloseDetectionRangeSoldierCorpse);
-				wcscat( apStr, atStr );
-
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[4], ( gSkillTraitValues.sCOMeleeCTHBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-				wcscat( apStr, atStr );
-
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[5], ( gSkillTraitValues.sCoMeleeInstakillBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-				wcscat( apStr, atStr );
-				
-				INT16 apreduction =  ( gSkillTraitValues.sCODisguiseAPReduction * (fExpertLevel ? 2 : 1));
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[6], apreduction, sSpecialCharacters[0]);
-				wcscat( apStr, atStr );
-				break;
-			}
-
-			// Flugente: Radio Operator
-			case RADIO_OPERATOR_NT:
-			{
-				swprintf( apStr, L"" );
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[0]);
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[1]);
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[2]);
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[3]);
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[4]);
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[5]);
-				wcscat( apStr, atStr );
-				break;
-			}
-			case SNITCH_NT:
-			{
-				swprintf( apStr, L"" );
-				swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[0]);
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[1]);
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[2]);
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[3]);
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[4]);
-				wcscat( apStr, atStr );
-				if( gSkillTraitValues.ubSNTPassiveReputationGain )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[5],gSkillTraitValues.ubSNTPassiveReputationGain);
-					wcscat( apStr, atStr );
-				}
-				if( gSkillTraitValues.ubSNTHearingRangeBonus )
-				{
-					swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[6],gSkillTraitValues.ubSNTHearingRangeBonus);
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case NO_SKILLTRAIT_NT:
-			{
-				swprintf( apStr, L"" );
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsNone[0] );
-				wcscat( apStr, atStr );
-				break;
-			}
+			break;
 		}
-	}
-	else
-	{
-		switch( ubTraitNumber )
+		case HEAVY_WEAPONS_NT:
 		{
-			case LOCKPICKING_OT:
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubHWGrenadeLaunchersAPsReduction != 0 )
 			{
-				swprintf( apStr, L"" );
-				if( gbSkillTraitBonus[LOCKPICKING_OT] != 0 )
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[0], ( gSkillTraitValues.ubHWGrenadeLaunchersAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubHWRocketLaunchersAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[1], ( gSkillTraitValues.ubHWRocketLaunchersAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubHWBonusCtHGrenadeLaunchers != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[2], ( gSkillTraitValues.ubHWBonusCtHGrenadeLaunchers * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubHWBonusCtHRocketLaunchers != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[3], ( gSkillTraitValues.ubHWBonusCtHRocketLaunchers * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubHWMortarAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[4], ( gSkillTraitValues.ubHWMortarAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubHWMortarCtHPenaltyReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[5], ( gSkillTraitValues.ubHWMortarCtHPenaltyReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubHWDamageTanksBonusPercent != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[6], ( gSkillTraitValues.ubHWDamageTanksBonusPercent * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubHWDamageBonusPercentForHW != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsHeavyWeapons[7], ( gSkillTraitValues.ubHWDamageBonusPercentForHW * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case SNIPER_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubSNBonusCtHRifles != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[0], ( gSkillTraitValues.ubSNBonusCtHRifles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSNBonusCtHSniperRifles != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[1], ( gSkillTraitValues.ubSNBonusCtHSniperRifles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSNEffRangeToTargetReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[2], ( gSkillTraitValues.ubSNEffRangeToTargetReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSNAimingBonusPerClick != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[3], ( gSkillTraitValues.ubSNAimingBonusPerClick * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSNDamageBonusPerClick != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[4], ( gSkillTraitValues.ubSNDamageBonusPerClick * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				if( gSkillTraitValues.ubSNDamageBonusFromNumClicks == 0)
 				{
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[0], ( gbSkillTraitBonus[LOCKPICKING_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+					wcscat( apStr, gzIMPMajorTraitsHelpTextsSniper[5] );
+					wcscat( apStr, gzIMPMajorTraitsHelpTextsSniper[6] );
+				}
+				else if( gSkillTraitValues.ubSNDamageBonusFromNumClicks == 1 )
+				{
+					wcscat( atStr, gzIMPMajorTraitsHelpTextsSniper[6] );
+				}
+				else
+				{
+					wcscat( atStr, gzIMPMajorTraitsHelpTextsSniper[6] );
+					wcscat( atStr, gzIMPMajorTraitsHelpTextsSniper[gSkillTraitValues.ubSNDamageBonusFromNumClicks + 4] );
+				}
+				wcscat( atStr, L"\n" );
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSNChamberRoundAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[14], ( gSkillTraitValues.ubSNChamberRoundAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSNAimClicksAdded != 0 )
+			{
+				if( UsingNewCTHSystem() == true )
+				{
+					if( gSkillTraitValues.ubSNAimClicksAdded == 1 && !fExpertLevel )
+						swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[17]);
+					else
+						swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[18], ( gSkillTraitValues.ubSNAimClicksAdded * (fExpertLevel ? 2 : 1)));
+				}
+				else
+				{
+					if( gSkillTraitValues.ubSNAimClicksAdded == 1 && !fExpertLevel )
+						swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[15]);
+					else
+						swprintf( atStr, gzIMPMajorTraitsHelpTextsSniper[16], ( gSkillTraitValues.ubSNAimClicksAdded * (fExpertLevel ? 2 : 1)));
+				}
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case RANGER_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubRABonusCtHRifles != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[0], ( gSkillTraitValues.ubRABonusCtHRifles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubRABonusCtHShotguns != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[1], ( gSkillTraitValues.ubRABonusCtHShotguns * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubRAPumpShotgunsAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[2], ( gSkillTraitValues.ubRAPumpShotgunsAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubRAFiringSpeedBonusShotguns != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[3], ( gSkillTraitValues.ubRAFiringSpeedBonusShotguns * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubRAAimClicksAdded != 0 )
+			{
+				if( gSkillTraitValues.ubRAAimClicksAdded == 1 && !fExpertLevel )
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[4], ( gSkillTraitValues.ubRAAimClicksAdded * (fExpertLevel ? 2 : 1)));
+				else
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[5], ( gSkillTraitValues.ubRAAimClicksAdded * (fExpertLevel ? 2 : 1)));
+
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubRAGroupTimeSpentForTravellingFoot != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[6], ( gSkillTraitValues.ubRAGroupTimeSpentForTravellingFoot * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubRAGroupTimeSpentForTravellingVehicle != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[7], ( gSkillTraitValues.ubRAGroupTimeSpentForTravellingVehicle * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubRABreathForTravellingReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[8], ( gSkillTraitValues.ubRABreathForTravellingReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubRAWeatherPenaltiesReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[9], ( gSkillTraitValues.ubRAWeatherPenaltiesReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			//if( gSkillTraitValues.ubRACamoEffectivenessBonus != 0 )
+			//{
+			//	swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[10], ( gSkillTraitValues.ubRACamoEffectivenessBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+			//	wcscat( apStr, atStr );
+			//}
+			if( gSkillTraitValues.ubRACamoWornountSpeedReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsRanger[11], ( gSkillTraitValues.ubRACamoWornountSpeedReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case GUNSLINGER_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubGSFiringSpeedBonusPistols != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[0], ( gSkillTraitValues.ubGSFiringSpeedBonusPistols * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubGSEffectiveRangeBonusPistols != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[1], ( gSkillTraitValues.ubGSEffectiveRangeBonusPistols * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubGSBonusCtHPistols != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[2], ( gSkillTraitValues.ubGSBonusCtHPistols * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubGSBonusCtHMachinePistols != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[3], ( gSkillTraitValues.ubGSBonusCtHMachinePistols * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				if( gSkillTraitValues.ubGSCtHMPExcludeAuto )
+					wcscat( atStr, gzIMPMajorTraitsHelpTextsGunslinger[4] );
+				wcscat( atStr, L"\n");
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubGSAimingBonusPerClick != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[5], ( gSkillTraitValues.ubGSAimingBonusPerClick * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubGSPercentReadyPistolsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[6], ( gSkillTraitValues.ubGSPercentReadyPistolsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubGSRealoadSpeedHandgunsBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[7], ( gSkillTraitValues.ubGSRealoadSpeedHandgunsBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubGSAimClicksAdded != 0 )
+			{
+				if( gSkillTraitValues.ubGSAimClicksAdded == 1 && !fExpertLevel )
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[8], ( gSkillTraitValues.ubGSAimClicksAdded * (fExpertLevel ? 2 : 1)));
+				else
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsGunslinger[9], ( gSkillTraitValues.ubGSAimClicksAdded * (fExpertLevel ? 2 : 1)));
+
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case MARTIAL_ARTS_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubMAPunchAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[0], ( gSkillTraitValues.ubMAPunchAPsReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMABonusCtHBareHands != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[1], ( gSkillTraitValues.ubMABonusCtHBareHands * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMABonusCtHBrassKnuckles != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[2], ( gSkillTraitValues.ubMABonusCtHBrassKnuckles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMABonusDamageHandToHand != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[3], ( gSkillTraitValues.ubMABonusDamageHandToHand * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMABonusBreathDamageHandToHand != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[4], ( gSkillTraitValues.ubMABonusBreathDamageHandToHand * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.usMALostBreathRegainPenalty != 0 )
+			{
+				if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 25)
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[5]);
+				else if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 50)
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[6]);
+				else if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 100)
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[7]);
+				else if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 200)
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[8]);
+				else if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 400)
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[9]);
+				else if( (gSkillTraitValues.usMALostBreathRegainPenalty * (fExpertLevel ? 2 : 1)) <= 700)
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[10]);
+				else
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[11]);
+
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.usMAAimedPunchDamageBonus != 0 )
+			{
+				if ( !fRegMale || (gSkillTraitValues.fPermitExtraAnimationsOnlyToMA && !fExpertLevel) )
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[12], ( gSkillTraitValues.usMAAimedPunchDamageBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				else
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[13], ( gSkillTraitValues.usMAAimedPunchDamageBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMAChanceToDodgeHtH != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[14], ( gSkillTraitValues.ubMAChanceToDodgeHtH * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMAOnTopCTDHtHBareHanded != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[15], ( gSkillTraitValues.ubMAOnTopCTDHtHBareHanded * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+				if( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles == gSkillTraitValues.ubMAOnTopCTDHtHBareHanded ) 
+					wcscat( apStr, gzIMPMajorTraitsHelpTextsMartialArts[16] );
+				else if( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles > 0 )
+				{
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[17], ( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
 					wcscat( apStr, atStr );
 				}
-				break;
+				wcscat( apStr, L"\n" );
 			}
-			case HANDTOHAND_OT:
+			else if( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles != 0 )
 			{
-				swprintf( apStr, L"" );
-				if( gbSkillTraitBonus[HANDTOHAND_OT] != 0 )
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[18], ( gSkillTraitValues.ubMAOnTopCTDHtHBrassKnuckles * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMAChanceToDodgeMelee != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[19], ( gSkillTraitValues.ubMAChanceToDodgeMelee * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMAReducedAPsToSteal != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[20], ( gSkillTraitValues.ubMAReducedAPsToSteal * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			// gemini: fix chained == == comparison
+			if( gSkillTraitValues.ubMAAPsChangeStanceReduction != 0 && ( gSkillTraitValues.ubMAAPsChangeStanceReduction == gSkillTraitValues.ubMAApsTurnAroundReduction && gSkillTraitValues.ubMAAPsChangeStanceReduction == gSkillTraitValues.ubMAAPsClimbOrJumpReduction ))
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[21], ( gSkillTraitValues.ubMAAPsChangeStanceReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			else 
+			{
+				if( gSkillTraitValues.ubMAAPsChangeStanceReduction != 0 )
 				{
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[1], (  gbSkillTraitBonus[HANDTOHAND_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[2], (  3 * gbSkillTraitBonus[HANDTOHAND_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[3], (  gbSkillTraitBonus[HANDTOHAND_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[22], ( gSkillTraitValues.ubMAAPsChangeStanceReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
 					wcscat( apStr, atStr );
 				}
-				break;
-			}
-			case ELECTRONICS_OT:
-			{
-				swprintf( apStr, L"" );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[4] );
-				wcscat( apStr, atStr );
-				break;
-			}
-			case NIGHTOPS_OT:
-			{
-				swprintf( apStr, L"" );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[5], (fExpertLevel ? 2 : 1));
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[6], (fExpertLevel ? 2 : 1));
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[7], (fExpertLevel ? 2 : 1));
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[8], (fExpertLevel ? 2 : 1));
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[9], (fExpertLevel ? 2 : 1));
-				wcscat( apStr, atStr );
-				break;
-			}
-			case THROWING_OT:
-			{
-				swprintf( apStr, L"" );
-				if( gbSkillTraitBonus[THROWING_OT] != 0 )
+				if( gSkillTraitValues.ubMAApsTurnAroundReduction != 0 )
 				{
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[10], (  gbSkillTraitBonus[THROWING_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[11], (  gbSkillTraitBonus[THROWING_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[12], (  10 * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[23], ( gSkillTraitValues.ubMAApsTurnAroundReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
 					wcscat( apStr, atStr );
 				}
-				break;
-			}
-			case TEACHING_OT:
-			{
-				swprintf( apStr, L"" );
-				if( gGameExternalOptions.ubTeachBonusToTrain != 0 )
+				if( gSkillTraitValues.ubMAAPsClimbOrJumpReduction != 0 )
 				{
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[13], (  gGameExternalOptions.ubTeachBonusToTrain * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[24], ( gSkillTraitValues.ubMAAPsClimbOrJumpReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
 					wcscat( apStr, atStr );
 				}
-				if( (gGameExternalOptions.usTeacherTraitEffectOnLeadership - 100) > 0 )
+			}
+			if( gSkillTraitValues.ubMAReducedAPsRegisteredWhenMoving != 0 && gGameOptions.fImprovedInterruptSystem )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[27], ( gSkillTraitValues.ubMAReducedAPsRegisteredWhenMoving * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMAChanceToCkickDoors != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[25], ( gSkillTraitValues.ubMAChanceToCkickDoors * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+
+			if ( fRegMale &&
+				((gSkillTraitValues.fPermitExtraAnimationsOnlyToMA && fExpertLevel) ||
+				!gSkillTraitValues.fPermitExtraAnimationsOnlyToMA ))
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsMartialArts[26]);
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case SQUADLEADER_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubSLBonusAPsPercent != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[0], ( gSkillTraitValues.ubSLBonusAPsPercent * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSLEffectiveLevelInRadius != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[1], ( gSkillTraitValues.ubSLEffectiveLevelInRadius * (fExpertLevel ? 2 : 1)), (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSLEffectiveLevelAsStandby != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[2], ( gSkillTraitValues.ubSLEffectiveLevelAsStandby * (fExpertLevel ? 2 : 1)));
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSLCollectiveInterruptsBonus != 0 && gGameOptions.fImprovedInterruptSystem )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[11], ( gSkillTraitValues.ubSLCollectiveInterruptsBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSLOverallSuppresionBonusPercent != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[3], ( gSkillTraitValues.ubSLOverallSuppresionBonusPercent * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0], (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSLMoraleGainBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[4], ( gSkillTraitValues.ubSLMoraleGainBonus * (fExpertLevel ? 2 : 1)));
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSLMoraleLossReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[5], ( gSkillTraitValues.ubSLMoraleLossReduction * (fExpertLevel ? 2 : 1)));
+				wcscat( apStr, atStr );
+			}
+						
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[6], gSkillTraitValues.usSLRadiusNormal);
+			wcscat( apStr, atStr );
+			if( gSkillTraitValues.usSLRadiusExtendedEar > gSkillTraitValues.usSLRadiusNormal )
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[7], gSkillTraitValues.usSLRadiusExtendedEar);
+
+			wcscat( apStr, atStr );
+			wcscat( apStr, L"\n" );
+
+			if( gSkillTraitValues.ubSLMaxBonuses > 1 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[8], gSkillTraitValues.ubSLMaxBonuses ) ;
+				wcscat( apStr, atStr );
+			}
+			
+			if( gSkillTraitValues.ubSLFearResistance != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[9], ( gSkillTraitValues.ubSLFearResistance * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0], (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSLDeathMoralelossMultiplier != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsSquadleader[10], (1 + ( gSkillTraitValues.ubSLDeathMoralelossMultiplier * (fExpertLevel ? 2 : 1))), (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case TECHNICIAN_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.usTERepairSpeedBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[0], ( gSkillTraitValues.usTERepairSpeedBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.usTELockpickingBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[1], ( gSkillTraitValues.usTELockpickingBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.usTEDisarmElTrapBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[2], ( gSkillTraitValues.usTEDisarmElTrapBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.usTEAttachingItemsBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[3], ( gSkillTraitValues.usTEAttachingItemsBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTEUnjamGunBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[4], ( gSkillTraitValues.ubTEUnjamGunBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTERepairElectronicsPenaltyReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[5], ( gSkillTraitValues.ubTERepairElectronicsPenaltyReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTEChanceToDetectTrapsBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[6], ( gSkillTraitValues.ubTEChanceToDetectTrapsBonus * (fExpertLevel ? 2 : 1)));
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTECtHControlledRobotBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[7], ( gSkillTraitValues.ubTECtHControlledRobotBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0], (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTETraitsNumToRepairRobot == 2 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[8], (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
+				wcscat( apStr, atStr );
+			}
+			else if( gSkillTraitValues.ubTETraitsNumToRepairRobot == 1 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[8], (fExpertLevel ? gzMercSkillTextNew[ubTraitNumber + NEWTRAIT_MERCSKILL_EXPERTOFFSET] : gzMercSkillTextNew[ubTraitNumber]));
+				wcscat( apStr, atStr );
+
+				if( gSkillTraitValues.ubTERepairRobotPenaltyReduction != 0 && fExpertLevel)
 				{
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[14], (  (gGameExternalOptions.usTeacherTraitEffectOnLeadership - 100) * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsTechnician[9], ( gSkillTraitValues.ubTERepairRobotPenaltyReduction * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
 					wcscat( apStr, atStr );
 				}
-				break;
 			}
-			case HEAVY_WEAPS_OT:
+			if (gSkillTraitValues.ubTEBonusCtHFlamethrower != 0)
 			{
-				swprintf( apStr, L"" );
-				if( gbSkillTraitBonus[HEAVY_WEAPS_OT] != 0 )
+				swprintf(atStr, gzIMPMajorTraitsHelpTextsTechnician[10], (gSkillTraitValues.ubTEBonusCtHFlamethrower * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat(apStr, atStr);
+			}
+			break;
+		}
+		case DOCTOR_NT:
+		{
+			BOOLEAN fCanSurgery = FALSE;
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubDONumberTraitsNeededForSurgery != 0 && ((gSkillTraitValues.ubDOSurgeryHealPercentBase + gSkillTraitValues.ubDOSurgeryHealPercentOnTop) > 0))
+			{
+				if( gSkillTraitValues.ubDONumberTraitsNeededForSurgery <= (fExpertLevel ? 2 : 1))
 				{
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[15], (  gbSkillTraitBonus[HEAVY_WEAPS_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+					fCanSurgery = TRUE;
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[0]);
+					wcscat( apStr, atStr );
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[1], (gSkillTraitValues.ubDOSurgeryHealPercentBase + ( gSkillTraitValues.ubDOSurgeryHealPercentOnTop * (fExpertLevel ? 2 : 1))), sSpecialCharacters[0]);
+					wcscat( apStr, atStr );
+					if( gSkillTraitValues.usDOSurgeryMedBagConsumption >= 60 )
+						wcscat( apStr, gzIMPMajorTraitsHelpTextsDoctor[2] );
+
+					wcscat( apStr, L"\n" );
+				}
+			}
+			if( (gSkillTraitValues.usDORepairStatsRateBasic + gSkillTraitValues.usDORepairStatsRateOnTop) > 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[3]);
+				wcscat( apStr, atStr );
+				if( fCanSurgery )
+					wcscat( apStr, gzIMPMajorTraitsHelpTextsDoctor[4] );
+
+				wcscat( apStr, gzIMPMajorTraitsHelpTextsDoctor[5] );
+			}
+			if( gSkillTraitValues.usDODoctorAssignmentBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[6], ( gSkillTraitValues.usDODoctorAssignmentBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubDOBandagingSpeedPercent != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[7], ( gSkillTraitValues.ubDOBandagingSpeedPercent * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubDONaturalRegenBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[8], ( gSkillTraitValues.ubDONaturalRegenBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+				if( gSkillTraitValues.ubDOMaxRegenBonuses > 1 )
+				{
+					swprintf( atStr, gzIMPMajorTraitsHelpTextsDoctor[9], gSkillTraitValues.ubDOMaxRegenBonuses ) ;
 					wcscat( apStr, atStr );
 				}
-				break;
+				wcscat( apStr, L"\n" );
 			}
-			case AUTO_WEAPS_OT:
+			break;
+		}
+		case AMBIDEXTROUS_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubAMPenaltyDoubleReduction != 0 )
 			{
-				swprintf( apStr, L"" );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[16], (  2 * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[0], gSkillTraitValues.ubAMPenaltyDoubleReduction, sSpecialCharacters[0]);
 				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[17] );
-				wcscat( apStr, atStr );
-				break;
 			}
-			case STEALTHY_OT:
+			if( gSkillTraitValues.ubAMReloadSpeedMagazines != 0 )
 			{
-				swprintf( apStr, L"" );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[18], (  25 * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[1], gSkillTraitValues.ubAMReloadSpeedMagazines, sSpecialCharacters[0]);
 				wcscat( apStr, atStr );
-				if( gGameExternalOptions.ubStealthTraitCoverValue != 0 )
+			}
+			if( gSkillTraitValues.ubAMReloadSpeedLoose != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[2], gSkillTraitValues.ubAMReloadSpeedLoose, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubAMPickItemsAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[3], gSkillTraitValues.ubAMPickItemsAPsReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubAMWorkBackpackAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[4], gSkillTraitValues.ubAMWorkBackpackAPsReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubAMHandleDoorsAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[5], gSkillTraitValues.ubAMHandleDoorsAPsReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubAMHandleBombsAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[6], gSkillTraitValues.ubAMHandleBombsAPsReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubAMAttachingItemsAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsAmbidextrous[7], gSkillTraitValues.ubAMAttachingItemsAPsReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case MELEE_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubMEBladesAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[0], gSkillTraitValues.ubMEBladesAPsReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMECtHBladesBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[1], gSkillTraitValues.ubMECtHBladesBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMECtHBluntBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[2], gSkillTraitValues.ubMECtHBluntBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMEDamageBonusBlades != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[3], gSkillTraitValues.ubMEDamageBonusBlades, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMEDamageBonusBlunt != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[4], gSkillTraitValues.ubMEDamageBonusBlunt, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.usMEAimedMeleeAttackDamageBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[5], gSkillTraitValues.usMEAimedMeleeAttackDamageBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMEDodgeBladesBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[6], gSkillTraitValues.ubMEDodgeBladesBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMECtDBladesOnTopWithBladeInHands != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[7], gSkillTraitValues.ubMECtDBladesOnTopWithBladeInHands, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMEDodgeBluntBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[8], gSkillTraitValues.ubMEDodgeBluntBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubMECtDBluntOnTopWithBladeInHands != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsMelee[9], gSkillTraitValues.ubMECtDBluntOnTopWithBladeInHands, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case THROWING_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubTHBladesAPsReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[0], gSkillTraitValues.ubTHBladesAPsReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTHBladesMaxRange != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[1], gSkillTraitValues.ubTHBladesMaxRange, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTHBladesCtHBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[2], gSkillTraitValues.ubTHBladesCtHBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTHBladesCtHBonusPerClick != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[3], gSkillTraitValues.ubTHBladesCtHBonusPerClick, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTHBladesDamageBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[4], gSkillTraitValues.ubTHBladesDamageBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTHBladesDamageBonusPerClick != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[5], gSkillTraitValues.ubTHBladesDamageBonusPerClick, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTHBladesSilentCriticalHitChance != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[6], gSkillTraitValues.ubTHBladesSilentCriticalHitChance, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTHBladesCriticalHitMultiplierBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[7], gSkillTraitValues.ubTHBladesCriticalHitMultiplierBonus);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTHBladesAimClicksAdded != 0 )
+			{
+				if( gSkillTraitValues.ubTHBladesAimClicksAdded == 1 )
+					swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[8], gSkillTraitValues.ubTHBladesAimClicksAdded );
+				else
+					swprintf( atStr, gzIMPMinorTraitsHelpTextsThrowing[9], gSkillTraitValues.ubTHBladesAimClicksAdded );
+
+				wcscat( apStr, atStr );
+			}
+			if (gSkillTraitValues.ubTHAPsNeededToThrowGrenadesReduction != 0)
+			{
+				swprintf(atStr, gzIMPMinorTraitsHelpTextsDemolitions[0], gSkillTraitValues.ubTHAPsNeededToThrowGrenadesReduction, sSpecialCharacters[0]);
+				wcscat(apStr, atStr);
+			}
+			if (gSkillTraitValues.ubTHMaxRangeToThrowGrenades != 0)
+			{
+				swprintf(atStr, gzIMPMinorTraitsHelpTextsDemolitions[1], gSkillTraitValues.ubTHMaxRangeToThrowGrenades, sSpecialCharacters[0]);
+				wcscat(apStr, atStr);
+			}
+			if (gSkillTraitValues.ubTHCtHWhenThrowingGrenades != 0)
+			{
+				swprintf(atStr, gzIMPMinorTraitsHelpTextsDemolitions[2], gSkillTraitValues.ubTHCtHWhenThrowingGrenades, sSpecialCharacters[0]);
+				wcscat(apStr, atStr);
+			}
+			break;
+		}
+		case NIGHT_OPS_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubNOSightRangeBonusInDark != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsNightOps[0], gSkillTraitValues.ubNOSightRangeBonusInDark, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubNOHearingRangeBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsNightOps[1], gSkillTraitValues.ubNOHearingRangeBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubNOHearingRangeBonusInDark != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsNightOps[2], gSkillTraitValues.ubNOHearingRangeBonusInDark, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubNOIterruptsBonusInDark != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsNightOps[3], gSkillTraitValues.ubNOIterruptsBonusInDark, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubNONeedForSleepReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsNightOps[4], gSkillTraitValues.ubNONeedForSleepReduction);
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case STEALTHY_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubSTStealthModeSpeedBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsStealthy[0], gSkillTraitValues.ubSTStealthModeSpeedBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSTBonusToMoveQuietly != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsStealthy[1], gSkillTraitValues.ubSTBonusToMoveQuietly, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSTStealthBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsStealthy[2], gSkillTraitValues.ubSTStealthBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSTReducedAPsRegistered != 0 && gGameOptions.fImprovedInterruptSystem )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsStealthy[4], gSkillTraitValues.ubSTReducedAPsRegistered, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSTStealthPenaltyForMovingReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsStealthy[3], gSkillTraitValues.ubSTStealthPenaltyForMovingReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case ATHLETICS_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubATAPsMovementReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsAthletics[0], gSkillTraitValues.ubATAPsMovementReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubATBPsMovementReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsAthletics[1], gSkillTraitValues.ubATBPsMovementReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case BODYBUILDING_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubBBDamageResistance != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsBodybuilding[0], gSkillTraitValues.ubBBDamageResistance, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubBBCarryWeightBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsBodybuilding[1], gSkillTraitValues.ubBBCarryWeightBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubBBBreathLossForHtHImpactReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsBodybuilding[2], gSkillTraitValues.ubBBBreathLossForHtHImpactReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.usBBIncreasedNeededDamageToFallDown != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsBodybuilding[3], gSkillTraitValues.usBBIncreasedNeededDamageToFallDown, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			// sevenfm: +AI
+			swprintf(atStr, gzIMPMinorTraitsHelpTextsBodybuilding[4]);
+			wcscat(apStr, atStr);
+
+			swprintf(atStr, gzIMPMinorTraitsHelpTextsBodybuilding[5]);
+			wcscat(apStr, atStr);
+
+			swprintf(atStr, gzIMPMinorTraitsHelpTextsBodybuilding[6]);
+			wcscat(apStr, atStr);
+
+			swprintf(atStr, gzIMPMinorTraitsHelpTextsBodybuilding[7]);
+			wcscat(apStr, atStr);
+			break;
+		}
+		case DEMOLITIONS_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubDEAPsNeededToThrowGrenadesReduction != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[0], gSkillTraitValues.ubDEAPsNeededToThrowGrenadesReduction, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubDEMaxRangeToThrowGrenades != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[1], gSkillTraitValues.ubDEMaxRangeToThrowGrenades, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubDECtHWhenThrowingGrenades != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[2], gSkillTraitValues.ubDECtHWhenThrowingGrenades, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubDEDamageOfBombsAndMines != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[3], gSkillTraitValues.ubDEDamageOfBombsAndMines, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubDEAttachDetonatorCheckBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[4], gSkillTraitValues.ubDEAttachDetonatorCheckBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubDEPlantAndRemoveBombCheckBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[5], gSkillTraitValues.ubDEPlantAndRemoveBombCheckBonus, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubDEPlacedBombLevelBonus != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[6], gSkillTraitValues.ubDEPlacedBombLevelBonus);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubDEShapedChargeDamageMultiplier != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsDemolitions[7], gSkillTraitValues.ubDEShapedChargeDamageMultiplier);
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case TEACHING_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubTGBonusToTrainMilitia != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsTeaching[0], gSkillTraitValues.ubTGBonusToTrainMilitia, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsTeaching[1], gSkillTraitValues.ubTGEffectiveLDRToTrainMilitia, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTGBonusToTeachOtherMercs != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsTeaching[2], gSkillTraitValues.ubTGBonusToTeachOtherMercs, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTGEffectiveSkillValueForTeaching != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsTeaching[3], gSkillTraitValues.ubTGEffectiveSkillValueForTeaching);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubTGBonusOnPractising != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsTeaching[4], gSkillTraitValues.ubTGBonusOnPractising, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case SCOUTING_NT:
+		{
+			swprintf( apStr, L"" );
+			if( gSkillTraitValues.ubSCSightRangebonusWithScopes != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[0], gSkillTraitValues.ubSCSightRangebonusWithScopes, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.usSCSightRangebonusWithBinoculars != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[1], gSkillTraitValues.usSCSightRangebonusWithBinoculars, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSCTunnelVisionReducedWithBinoculars != 0 )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[2], gSkillTraitValues.ubSCTunnelVisionReducedWithBinoculars, sSpecialCharacters[0]);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.fSCCanDetectEnemyPresenseAround  )
+			{
+				if( gSkillTraitValues.fSCCanDetermineEnemyNumbersAround )
 				{
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[19], (  gGameExternalOptions.ubStealthTraitCoverValue * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+					swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[3]);
 					wcscat( apStr, atStr );
 				}
-				break;
-			}
-			case AMBIDEXT_OT:
-			{
-				swprintf( apStr, L"" );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[20] );
-				wcscat( apStr, atStr );
-				break;
-			}
-			case MARTIALARTS_OT:
-			{
-				swprintf( apStr, L"" );
-				if( gbSkillTraitBonus[MARTIALARTS_OT] != 0 )
+				else
 				{
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[28], (  gbSkillTraitBonus[MARTIALARTS_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[29], (  gbSkillTraitBonus[MARTIALARTS_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[30], (  gbSkillTraitBonus[MARTIALARTS_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[31], (  gbSkillTraitBonus[MARTIALARTS_OT] * 2 / 3 * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[32], (  gbSkillTraitBonus[MARTIALARTS_OT] / 2 * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+					swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[4]);
 					wcscat( apStr, atStr );
 				}
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[33]);
-				wcscat( apStr, atStr );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[34]);
-				wcscat( apStr, atStr );
-				break;
 			}
-			case KNIFING_OT:
+			if( gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs )
 			{
-				swprintf( apStr, L"" );
-				if( gbSkillTraitBonus[KNIFING_OT] != 0 )
-				{
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[21], (  gbSkillTraitBonus[KNIFING_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[22], (  gbSkillTraitBonus[KNIFING_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[23], (  gbSkillTraitBonus[KNIFING_OT] / 3 * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[24], (  gbSkillTraitBonus[KNIFING_OT] / 2 * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				break;
-			}
-			case PROF_SNIPER_OT:
-			{
-				swprintf( apStr, L"" );
-				if( gbSkillTraitBonus[PROF_SNIPER_OT] != 0 )
-				{
-					swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[25], (  gbSkillTraitBonus[PROF_SNIPER_OT] * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
-					wcscat( apStr, atStr );
-				}
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[26], (  10 * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[5]);
 				wcscat( apStr, atStr );
-				break;
 			}
-			case CAMOUFLAGED_OT:
+			if( gSkillTraitValues.fSCPreventsBloodcatsAmbushes )
 			{
-				swprintf( apStr, L"" );
-				swprintf( atStr, gzIMPOldSkillTraitsHelpTexts[27] );
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsScouting[6]);
 				wcscat( apStr, atStr );
-				break;
 			}
-			case NO_SKILLTRAIT_OT:
+			if (gSkillTraitValues.ubSCSightRangeBonusInDaylight)
 			{
-				swprintf( apStr, L"" );
-				swprintf( atStr, gzIMPMajorTraitsHelpTextsNone[0] );
-				wcscat( apStr, atStr );
-				break;
+				swprintf(atStr, gzIMPMinorTraitsHelpTextsScouting[7], gSkillTraitValues.ubSCSightRangeBonusInDaylight);
+				wcscat(apStr, atStr);
 			}
+			if (gSkillTraitValues.fSCSpottingRadiusIncreased)
+			{
+				swprintf(atStr, gzIMPMinorTraitsHelpTextsScouting[8]);
+				wcscat(apStr, atStr);
+			}
+			
+			swprintf(atStr, gzIMPMinorTraitsHelpTextsScouting[9]);
+			wcscat(apStr, atStr);
+			break;
+		}
+		case COVERT_NT:
+		{
+			swprintf( apStr, L"" );
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[0]);
+			wcscat( apStr, atStr );
+
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[1]);
+			wcscat( apStr, atStr );
+
+			if ( !fExpertLevel )
+			{
+				swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[2], gSkillTraitValues.sCOCloseDetectionRange);
+				wcscat( apStr, atStr );
+			}
+
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[3], gSkillTraitValues.sCOCloseDetectionRangeSoldierCorpse);
+			wcscat( apStr, atStr );
+
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[4], ( gSkillTraitValues.sCOMeleeCTHBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+			wcscat( apStr, atStr );
+
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[5], ( gSkillTraitValues.sCoMeleeInstakillBonus * (fExpertLevel ? 2 : 1)), sSpecialCharacters[0]);
+			wcscat( apStr, atStr );
+			
+			INT16 apreduction =  ( gSkillTraitValues.sCODisguiseAPReduction * (fExpertLevel ? 2 : 1));
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsCovertOps[6], apreduction, sSpecialCharacters[0]);
+			wcscat( apStr, atStr );
+			break;
+		}
+
+		// Flugente: Radio Operator
+		case RADIO_OPERATOR_NT:
+		{
+			swprintf( apStr, L"" );
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[0]);
+			wcscat( apStr, atStr );
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[1]);
+			wcscat( apStr, atStr );
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[2]);
+			wcscat( apStr, atStr );
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[3]);
+			wcscat( apStr, atStr );
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[4]);
+			wcscat( apStr, atStr );
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsRadioOperator[5]);
+			wcscat( apStr, atStr );
+			break;
+		}
+		case SNITCH_NT:
+		{
+			swprintf( apStr, L"" );
+			swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[0]);
+			wcscat( apStr, atStr );
+			swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[1]);
+			wcscat( apStr, atStr );
+			swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[2]);
+			wcscat( apStr, atStr );
+			swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[3]);
+			wcscat( apStr, atStr );
+			swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[4]);
+			wcscat( apStr, atStr );
+			if( gSkillTraitValues.ubSNTPassiveReputationGain )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[5],gSkillTraitValues.ubSNTPassiveReputationGain);
+				wcscat( apStr, atStr );
+			}
+			if( gSkillTraitValues.ubSNTHearingRangeBonus )
+			{
+				swprintf( atStr, gzIMPMinorTraitsHelpTextsSnitch[6],gSkillTraitValues.ubSNTHearingRangeBonus);
+				wcscat( apStr, atStr );
+			}
+			break;
+		}
+		case NO_SKILLTRAIT_NT:
+		{
+			swprintf( apStr, L"" );
+			swprintf( atStr, gzIMPMajorTraitsHelpTextsNone[0] );
+			wcscat( apStr, atStr );
+			break;
 		}
 	}
 }
@@ -8745,31 +8406,28 @@ void AssignPersonnelAchievementsHelpText( INT32 IMercId )
 	}
 	if (gMercProfiles[Menptr[IMercId].ubProfile].records.usSurgeriesMade > 0 || fShowRecordsIfZero)
 	{
-		if ( gGameOptions.fNewTraitSystem )
+		switch( gSkillTraitValues.ubDONumberTraitsNeededForSurgery )
 		{
-			switch( gSkillTraitValues.ubDONumberTraitsNeededForSurgery )
-			{
-				case 0: 
+			case 0: 
+				swprintf(atStr, pPersonnelRecordsHelpTexts[ 26 ], gMercProfiles[Menptr[IMercId].ubProfile].records.usSurgeriesMade );
+				wcscat( apStr, atStr );
+				break;
+			case 1: 
+				if ( ProfileHasSkillTrait( Menptr[IMercId].ubProfile, DOCTOR_NT ) > 0 )
+				{
 					swprintf(atStr, pPersonnelRecordsHelpTexts[ 26 ], gMercProfiles[Menptr[IMercId].ubProfile].records.usSurgeriesMade );
 					wcscat( apStr, atStr );
-					break;
-				case 1: 
-					if ( ProfileHasSkillTrait( Menptr[IMercId].ubProfile, DOCTOR_NT ) > 0 )
-					{
-						swprintf(atStr, pPersonnelRecordsHelpTexts[ 26 ], gMercProfiles[Menptr[IMercId].ubProfile].records.usSurgeriesMade );
-						wcscat( apStr, atStr );
-					}
-					break;
-				case 2: 
-					if ( ProfileHasSkillTrait( Menptr[IMercId].ubProfile, DOCTOR_NT ) > 1 )
-					{
-						swprintf(atStr, pPersonnelRecordsHelpTexts[ 26 ], gMercProfiles[Menptr[IMercId].ubProfile].records.usSurgeriesMade );
-						wcscat( apStr, atStr );
-					}
-					break;
-				default:
-					break;
-			}
+				}
+				break;
+			case 2: 
+				if ( ProfileHasSkillTrait( Menptr[IMercId].ubProfile, DOCTOR_NT ) > 1 )
+				{
+					swprintf(atStr, pPersonnelRecordsHelpTexts[ 26 ], gMercProfiles[Menptr[IMercId].ubProfile].records.usSurgeriesMade );
+					wcscat( apStr, atStr );
+				}
+				break;
+			default:
+				break;
 		}
 	}
 	if (gMercProfiles[Menptr[IMercId].ubProfile].records.usNPCsDiscovered > 0 || fShowRecordsIfZero)
@@ -8784,7 +8442,7 @@ void AssignPersonnelAchievementsHelpText( INT32 IMercId )
 	}
 	if (gMercProfiles[Menptr[IMercId].ubProfile].records.usAmbushesExperienced > 0 || fShowRecordsIfZero)
 	{
-		if ( gGameOptions.fNewTraitSystem && ( ProfileHasSkillTrait( Menptr[IMercId].ubProfile, SCOUTING_NT ) > 0 ) )
+		if ( ( ProfileHasSkillTrait( Menptr[IMercId].ubProfile, SCOUTING_NT ) > 0 ) )
 		{
 			swprintf(atStr, pPersonnelRecordsHelpTexts[ 29 ], gMercProfiles[Menptr[IMercId].ubProfile].records.usAmbushesExperienced );
 			wcscat( apStr, atStr );
@@ -8826,7 +8484,7 @@ void AssignPersonnelBattlesHelpText( INT32 IMercId )
 	}
 	if (gMercProfiles[Menptr[IMercId].ubProfile].records.usAmbushesExperienced > 0 || fShowRecordsIfZero)
 	{		
-		if (!( gGameOptions.fNewTraitSystem && ( ProfileHasSkillTrait( Menptr[IMercId].ubProfile, SCOUTING_NT ) > 0 ) ))
+		if (!( ( ProfileHasSkillTrait( Menptr[IMercId].ubProfile, SCOUTING_NT ) > 0 ) ))
 		{
 			swprintf(atStr, pPersonnelRecordsHelpTexts[ 34 ], gMercProfiles[Menptr[IMercId].ubProfile].records.usAmbushesExperienced );
 			wcscat( apStr, atStr );
@@ -8874,11 +8532,8 @@ void AssignPersonnelWoundsHelpText( INT32 IMercId )
 	
 	if (gMercProfiles[Menptr[IMercId].ubProfile].records.usTimesSurgeryUndergoed > 0 || fShowRecordsIfZero)
 	{
-		if ( gGameOptions.fNewTraitSystem )
-		{
-			swprintf(atStr, pPersonnelRecordsHelpTexts[ 41 ], gMercProfiles[Menptr[IMercId].ubProfile].records.usTimesSurgeryUndergoed );
-			wcscat( apStr, atStr );
-		}
+		swprintf(atStr, pPersonnelRecordsHelpTexts[ 41 ], gMercProfiles[Menptr[IMercId].ubProfile].records.usTimesSurgeryUndergoed );
+		wcscat( apStr, atStr );
 	}
 
 	if (gMercProfiles[Menptr[IMercId].ubProfile].records.usFacilityAccidents > 0 || fShowRecordsIfZero)
@@ -8909,7 +8564,7 @@ INT8 CalculateMercsAchievemntPercentage( INT32 IMercId )
 	unsigned long ulTotalMercPoints = 0;
 
 	// run through active soldiers
-	for ( cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; cnt <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; cnt++)
+	for ( cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++)
 	{
 		pTeamSoldier = MercPtrs[cnt];
 		// Only count stats of merc (not vehicles)

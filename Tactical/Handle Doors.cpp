@@ -37,8 +37,6 @@
 	#include "GameSettings.h"
 	#include "Environment.h"	// sevenfm
 #endif
-#include "fresh_header.h"
-#include "connect.h"
 #include "DoorInterruptHandler.h"	// door_interrupt: deferred IIS door AP registration
 // travnik: ContainerLoot hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
@@ -349,7 +347,7 @@ void InteractWithOpenableStruct( SOLDIERTYPE *pSoldier, STRUCTURE *pStructure, U
 			// Send this guy into stationary stance....
 			pSoldier->EVENT_StopMerc( pSoldier->sGridNo, pSoldier->ubDirection );
 
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, TacticalStr[ DOOR_IS_BUSY ] );
 			else
 				DebugMsg(TOPIC_JA2, DBG_LEVEL_3, String("Trying to open door and door is busy: %d", pSoldier->ubID));
@@ -366,7 +364,7 @@ void InteractWithOpenableStruct( SOLDIERTYPE *pSoldier, STRUCTURE *pStructure, U
 	if ( pStructure->fFlags & STRUCTURE_OPEN )
 	{
 		DebugAI(String("InteractWithOpenableStruct: close door"));
-		if ( pSoldier->ubID <= gTacticalStatus.Team[ gbPlayerNum ].bLastID && !( pStructure->fFlags & STRUCTURE_SWITCH ) )
+		if ( pSoldier->ubID <= gTacticalStatus.Team[ OUR_TEAM ].bLastID && !( pStructure->fFlags & STRUCTURE_SWITCH ) )
 		{
 			// Bring up menu to decide what to do....
 			pSoldier->SoldierGotoStationaryStance( );
@@ -399,7 +397,7 @@ void InteractWithOpenableStruct( SOLDIERTYPE *pSoldier, STRUCTURE *pStructure, U
 	{
 		DebugAI(String("InteractWithOpenableStruct: open door"));
 		// Bring up the menu, only if it has a lock!
-		if (pSoldier->ubID <= gTacticalStatus.Team[gbPlayerNum].bLastID)
+		if (pSoldier->ubID <= gTacticalStatus.Team[OUR_TEAM].bLastID)
 		{
 			pDoor = FindDoorInfoAtGridNo(pBaseStructure->sGridNo);
 
@@ -1080,30 +1078,7 @@ BOOLEAN HandleOpenableStruct( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE *p
 	{
 		if ( fDoor )
 		{
-			if (is_networked)
-			{
-				// If we are the server, always handle the doors
-				if (is_server)
-					HandleDoorChangeFromGridNo( pSoldier, sGridNo, FALSE );
-				// if we are the pure client, only handle doors for MERC (and not for enemies)!!
-				// The reason for this is, because the method "receive_door" (client.cpp) handles the "HandleDoorChangeFromGridNo()"
-				else
-				{
-					if (pSoldier->ubID <= 19)
-						HandleDoorChangeFromGridNo( pSoldier, sGridNo, FALSE );
-				}
-				
-				// WANNE - MP: The "receive_door" method only gets called for the pure clients and not for the server!
-				// WANNE - MP: General Info!
-				// If pure client calls "send_door" also the method "receive_door" (client.cpp) gets called
-				// If server calls "send_door", the method "receive_door" on the server doest not get called.
-				if(is_client)
-					send_door( pSoldier, sGridNo, FALSE );
-			}
-			else
-			{
-				HandleDoorChangeFromGridNo( pSoldier, sGridNo, FALSE );
-			}
+			HandleDoorChangeFromGridNo( pSoldier, sGridNo, FALSE );
 		}
 		else
 		{
@@ -1228,7 +1203,7 @@ BOOLEAN HandleDoorsOpenClose( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE * 
 		if (pSoldier )
 		{
 			// OK, Are we a player merc or AI?
-			if ( pSoldier->bTeam != gbPlayerNum )
+			if ( pSoldier->bTeam != OUR_TEAM )
 			{
 				// If an AI guy... do LOS check first....
 				// If guy is visible... OR fading...
@@ -1368,7 +1343,7 @@ BOOLEAN HandleDoorsOpenClose( SOLDIERTYPE *pSoldier, INT32 sGridNo, STRUCTURE * 
 		if (pSoldier )
 		{
 			// OK, Are we a player merc or AI?
-			if ( pSoldier->bTeam != gbPlayerNum )
+			if ( pSoldier->bTeam != OUR_TEAM )
 			{
 				// If an AI guy... do LOS check first....
 				// If guy is visible... OR fading...

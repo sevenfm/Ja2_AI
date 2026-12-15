@@ -11,13 +11,6 @@
 #include "overhead.h"		// added by BOB for missing LBE info messages
 #include "Map Screen Interface.h" // added by BOB for missing LBE info messages
 
-int		BODYPOSFINAL		= GUNSLINGPOCKPOS;//RESET in initInventory
-int		BIGPOCKFINAL		= MEDPOCK1POS;//RESET in initInventory
-int		MEDPOCKSTART		= MEDPOCK1POS;//RESET in initInventory
-int		MEDPOCKFINAL		= SMALLPOCK1POS;//RESET in initInventory
-int		SMALLPOCKFINAL		= NUM_INV_SLOTS;//RESET in initInventory
-
-
 OBJECTTYPE gTempObject;
 OBJECTTYPE gStackTempObject;
 std::list<LBENODE>	LBEArray;
@@ -798,7 +791,7 @@ int OBJECTTYPE::AddObjectsToStack(OBJECTTYPE& sourceObject, int howMany, SOLDIER
 	//this recalcs weight too!
 	SpliceData(sourceObject, numToAdd, sourceObject.objectStack.begin());
 	
-	if (numToAdd && UsingNewInventorySystem() == true && pSoldier != NULL) {
+	if (numToAdd && pSoldier != NULL) {
 		//CHRISL: For New Inventory system.  Are we handling an LBE item FROM a soldier?
 		if(IsSlotAnLBESlot(slot) == true && allowLBETransfer == true)
 		{
@@ -844,7 +837,7 @@ int OBJECTTYPE::PrivateRemoveObjectsFromStack(int howMany, OBJECTTYPE* destObjec
 	int numToRemove = min(ubNumberOfObjects, howMany);
 
 	bool allowLBETransfer = false;
-	if (numToRemove && UsingNewInventorySystem() == true && pSoldier != NULL) {
+	if (numToRemove && pSoldier != NULL) {
 		//CHRISL: For New Inventory system.  Are we handling an LBE item FROM a soldier?
 		if(IsSlotAnLBESlot(slot) == true) {
 			//we know this must be an LBE because of the slot and ubNumberOfObjects
@@ -1052,23 +1045,14 @@ BOOLEAN StackedObjectData::RemoveAttachmentAtIndex(UINT16 index, attachmentList:
 	attachmentList::iterator iter = attachments.begin();
 	for (int x = 0; iter != attachments.end(); ++x, ++iter) {
 		if(x == index){
-			if(UsingNewAttachmentSystem()==true){
-				OBJECTTYPE null;
-				iter = attachments.erase(iter);
-				if(returnIter){
-					*returnIter = attachments.insert(iter, null);
-				} else {
-					attachments.insert(iter, null);
-				}
-				return TRUE;
+			OBJECTTYPE null;
+			iter = attachments.erase(iter);
+			if(returnIter){
+				*returnIter = attachments.insert(iter, null);
 			} else {
-				if(returnIter){
-					*returnIter = attachments.erase(iter);
-				} else {
-					attachments.erase(iter);
-				}
-				return TRUE;
+				attachments.insert(iter, null);
 			}
+			return TRUE;
 		}
 	}
 	return FALSE;
@@ -1076,21 +1060,14 @@ BOOLEAN StackedObjectData::RemoveAttachmentAtIndex(UINT16 index, attachmentList:
 
 attachmentList::iterator StackedObjectData::RemoveAttachmentAtIter(attachmentList::iterator iter)
 {
-	if(UsingNewAttachmentSystem()==true){
-		OBJECTTYPE null;
-		iter = attachments.erase(iter);
-		iter = attachments.insert(iter, null);
-		return iter;
-	} else {
-		iter = attachments.erase(iter);
-		return iter;
-	}
+	OBJECTTYPE null;
+	iter = attachments.erase(iter);
+	iter = attachments.insert(iter, null);
+	return iter;
 }
 
 BOOLEAN StackedObjectData::AddAttachmentAtIndex(UINT16 index, OBJECTTYPE Attachment)
 {
-	AssertMsg(UsingNewAttachmentSystem()==true, "Cannot use the AddAttachmentAtIndex function without NAS");
-
 	attachmentList::iterator iter = attachments.begin();
 	for (int x = 0; iter != attachments.end(); ++x, ++iter) {
 		if(x == index){

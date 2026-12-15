@@ -54,8 +54,6 @@
 // arynn : render mouse regions
 #include "line.h"
 
-//network headers
-#include "connect.h"
 
 UINT32 guiCurrentScreen;
 UINT32 guiPendingScreen = NO_PENDING_SCREEN;
@@ -73,7 +71,6 @@ extern BOOLEAN gfTacticalPlacementGUIActive;
 extern BOOLEAN gfTacticalPlacementGUIDirty;
 extern BOOLEAN gfValidLocationsChanged;
 extern BOOLEAN	gfInMsgBox;
-extern BOOLEAN gfInChatBox; // OJW - 20090314 - new chatbox
 extern void InitSightRange(); //lal
 
 
@@ -113,9 +110,6 @@ BOOLEAN InitializeGame(void)
 	giStartingMemValue = MemGetFree( );
 
 	//InitializeLua();
-	is_networked = FALSE;
-	is_client = FALSE;
-	is_server = FALSE;
 
 	// Set up the debugging topics
 	//
@@ -360,12 +354,6 @@ void GameLoop(void)
 		//DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"GameLoop: message box");
 		guiPendingScreen = MSG_BOX_SCREEN;
 	}
-
-	// OJW - 20090314 - new chatbox
-	if (gfInChatBox)
-	{
-		guiPendingScreen = MP_CHAT_SCREEN;
-	}
 	if ( guiPendingScreen != NO_PENDING_SCREEN )
 	{
 		// Based on active screen, deinit!
@@ -374,7 +362,7 @@ void GameLoop(void)
 			switch( guiCurrentScreen )
 			{
 			case MAP_SCREEN:
-				if( guiPendingScreen != MSG_BOX_SCREEN && guiPendingScreen != MP_CHAT_SCREEN )
+				if( guiPendingScreen != MSG_BOX_SCREEN )
 				{
 					EndMapScreen( FALSE );
 				}
@@ -493,11 +481,6 @@ void GameLoop(void)
 	}
 	*/
 
-	if ( is_networked )
-	{
-		client_packet();
-		server_packet();
-	}
 	//DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"GameLoop done");
 }
 
@@ -524,7 +507,7 @@ extern UINT32 guiCurrentSteadyStateSoundHandle;
 void HandleNewScreenChange( UINT32 uiNewScreen, UINT32 uiOldScreen )
 {
 	//if we are not going into the message box screen, and we didnt just come from it
-	if( ( uiNewScreen != MSG_BOX_SCREEN && uiOldScreen != MSG_BOX_SCREEN && uiNewScreen != MP_CHAT_SCREEN && uiOldScreen != MP_CHAT_SCREEN ) )
+	if( ( uiNewScreen != MSG_BOX_SCREEN && uiOldScreen != MSG_BOX_SCREEN ) )
 	{
 		//reset the help screen
 		NewScreenSoResetHelpScreen( );

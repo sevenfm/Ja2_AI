@@ -184,22 +184,10 @@ BOOLEAN ItemIsLegal( UINT16 usItemIndex, BOOLEAN fIgnoreCoolness )
 	}
 
 	// CHRISL: Restrict system specific items
-	if (UsingNewInventorySystem())
-	{
-		if(Item[usItemIndex].ItemSize == gGameExternalOptions.guiOIVSizeNumber)
-			return FALSE;
-	}
-	else
-	{
-		if(Item[usItemIndex].usItemClass == IC_LBEGEAR || Item[usItemIndex].newinv)
-			return FALSE;
-	}
-
-	if(UsingNewAttachmentSystem()==true && Item[usItemIndex].ubAttachmentSystem == 1)
-	{
+	if(Item[usItemIndex].ItemSize == gGameExternalOptions.guiOIVSizeNumber)
 		return FALSE;
-	} 
-	else if(UsingNewAttachmentSystem()==false && Item[usItemIndex].ubAttachmentSystem == 2)
+
+	if(Item[usItemIndex].ubAttachmentSystem == 1)
 	{
 		return FALSE;
 	}
@@ -312,14 +300,6 @@ BOOLEAN WeaponInHand( SOLDIERTYPE * pSoldier )
 	return( FALSE );
 }
 
-bool FitsInSmallPocket(OBJECTTYPE* pObj)
-{
-	if (UsingNewInventorySystem() == true) {
-		return true;
-	}
-	return Item[pObj->usItem].ubPerPocket != 0;
-}
-
 bool IsBackpackSlot(INT8 bSlot)
 {
 	std::vector<INT8> pocketKey;
@@ -370,33 +350,14 @@ UINT8 ItemSlotLimit( OBJECTTYPE * pObject, INT16 bSlot, SOLDIERTYPE *pSoldier, B
 	if (bSlot < BODYPOSFINAL)
 		return 1;
 
-	ubSlotLimit = min(Item[usItem].ubPerPocket, MAX_OBJECTS_PER_SLOT);
-
 	if (bSlot == STACK_SIZE_LIMIT) 
 	{
 		//if it is stack size limit we want it to be a big slot or a vehicle slot
-		if (UsingNewInventorySystem() == false)
-			return (max(1, ubSlotLimit));
-		else if(pSoldier != NULL && (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+		if(pSoldier != NULL && (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
 			return (max(1, LBEPocketType[VEHICLE_POCKET_TYPE].ItemCapacityPerSize[__min(gGameExternalOptions.guiMaxItemSize,Item[pObject->usItem].ItemSize)])); //JMich
 		else
 			return (max(1, min(255,LBEPocketType[VEHICLE_POCKET_TYPE].ItemCapacityPerSize[__min(gGameExternalOptions.guiMaxItemSize,Item[pObject->usItem].ItemSize)]*4)));
 	}
-
-	if (UsingNewInventorySystem() == false) 
-	{
-		if (ubSlotLimit == 0 && bSlot < BIGPOCKFINAL) 
-		{
-			return 1;
-		}
-		if (bSlot >= BIGPOCKFINAL && ubSlotLimit > 1)
-		{
-			ubSlotLimit /= 2;
-		}
-		return( ubSlotLimit );
-	}
-
-	//UsingNewInventorySystem == true
 
 	// sevenfm: use unified function (with disabled Assert checks)
 	pIndex = GetPocketIndex(pSoldier, bSlot);
@@ -680,7 +641,7 @@ INT8 FindObj( SOLDIERTYPE * pSoldier, UINT16 usItem, INT8 bLower, INT8 bUpper )
 	for (bLoop = bLower; bLoop < bUpper; bLoop++)
 	{
 		//CHRISL: If in NIV, in combat and backpack is closed, don't look inside
-		if(UsingNewAttachmentSystem() == true && (gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
+		if((gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
 			continue;
 
 		//CHRISL: If we check exists() then we can't search for an empty pocket with this function, which is done.
@@ -804,9 +765,6 @@ INT8 FindEmptySlotWithin( SOLDIERTYPE * pSoldier, INT8 bLower, INT8 bUpper )
 
 	for (bLoop = bLower; bLoop < bUpper; bLoop++)
 	{
-		// CHRISL: Only look at valid pockets
-		if((UsingNewInventorySystem() == false) && !oldInv[bLoop])
-			continue;
 		if((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && !vehicleInv[bLoop])
 			continue;
 		if (pSoldier->inv[bLoop].exists() == false)
@@ -954,7 +912,7 @@ UINT8 CountThrowableGrenades(SOLDIERTYPE * pSoldier, UINT8 ubGrenadeType, UINT8 
 
 INT16 FindAttachmentSlot( OBJECTTYPE* pObj, UINT16 usItem, UINT8 subObject)
 {
-	if(UsingNewAttachmentSystem()==false || pObj->exists() == false)
+	if(pObj->exists() == false)
 		return -1;
 
 	UINT8 loop = 0;
@@ -1094,8 +1052,6 @@ UINT16 FindLegalGrenade(UINT16 usItem)
 {
 	UINT16	newItem = 0;
 	UINT16	usClass = Item[usItem].ubClassIndex;
-	if(UsingNewAttachmentSystem()==false)
-		return usItem;
 	// find matching explosive entry in explosives.xml
 	for (UINT16 loop = 0; loop < MAXITEMS + 1; loop++)
 	{
@@ -1246,7 +1202,8 @@ INT32 GetAttachmentInfoIndex( UINT16 usItem )
 	{
 		if ( AttachmentInfo[ iLoop ].usItem == usItem )
 		{
-			return( (INT8) iLoop );
+			// gemini: return full INT32 index without INT8 truncation
+			return( iLoop );
 		}
 		iLoop++;
 		if (AttachmentInfo[iLoop].usItem == 0)
@@ -1334,11 +1291,8 @@ BOOLEAN ValidAttachment( UINT16 usAttachment, UINT16 usItem, UINT8 * pubAPCost )
 	{
 		if (Attachment[iLoop].itemIndex == usItem)
 		{
-			if (UsingNewAttachmentSystem() || Attachment[iLoop].NASOnly != 1)
-			{
-				if (pubAPCost)
-					*pubAPCost = (UINT8)Attachment[iLoop].APCost; //Madd: get ap cost of attaching items :)
-			}
+			if (pubAPCost)
+				*pubAPCost = (UINT8)Attachment[iLoop].APCost; //Madd: get ap cost of attaching items :)
 			return TRUE;
 		}
 	}
@@ -1358,65 +1312,58 @@ BOOLEAN ValidAttachment( UINT16 usAttachment, OBJECTTYPE *pObj, UINT8 *pubAPCost
 		!((Item[usAttachment].usItemClass & IC_GUN) && Item[pObj->usItem].tripwire))
 		return FALSE;
 
-	if(UsingNewAttachmentSystem()==true)
+	UINT16 usSlotIndex = 0;
+	BOOLEAN foundValidAttachment = FALSE;
+	UINT16 usLoop = 0;
+
+	//It's possible we've entered this function without being passed the usAttachmentSlotIndexVector parameter
+	if(usAttachmentSlotIndexVector.empty())
+		usAttachmentSlotIndexVector = GetItemSlots(pObj);
+
+	//Still no slots means nothing will ever be valid
+	if(usAttachmentSlotIndexVector.empty())
+		return FALSE;
+
+	//Madd: Common Attachment Framework
+	if (pubAPCost && IsAttachmentPointAvailable(pObj, subObject, usAttachment))
 	{
-		UINT16 usSlotIndex = 0;
-		BOOLEAN foundValidAttachment = FALSE;
-		UINT16 usLoop = 0;
+		*pubAPCost = Item[usAttachment].ubAttachToPointAPCost;
 
-		//It's possible we've entered this function without being passed the usAttachmentSlotIndexVector parameter
-		if(usAttachmentSlotIndexVector.empty())
-			usAttachmentSlotIndexVector = GetItemSlots(pObj);
+		return TRUE;
+	}
+	else
+	{
+		//Check if the attachment is valid with the main item
+		foundValidAttachment = (ValidAttachment(usAttachment, pObj->usItem, pubAPCost) || ValidLaunchable(usAttachment, pObj->usItem));
 
-		//Still no slots means nothing will ever be valid
-		if(usAttachmentSlotIndexVector.empty())
-			return FALSE;
-
-		//Madd: Common Attachment Framework
-		if (pubAPCost && IsAttachmentPointAvailable(pObj, subObject, usAttachment))
+		//Loop through all attachment points on the main item
+		for(attachmentList::iterator iter = (*pObj)[subObject]->attachments.begin(); iter != (*pObj)[subObject]->attachments.end() && !foundValidAttachment; ++iter)
 		{
-			*pubAPCost = Item[usAttachment].ubAttachToPointAPCost;
-
-			return TRUE;
+			if(iter->exists())
+				foundValidAttachment = (ValidAttachment(usAttachment, iter->usItem, pubAPCost) || ValidLaunchable(usAttachment, iter->usItem));
 		}
-		else
+
+		// sevenfm: determine if we attach launchable to launcher
+		if (foundValidAttachment && pubAPCost)
 		{
-			//Check if the attachment is valid with the main item
-			foundValidAttachment = (ValidAttachment(usAttachment, pObj->usItem, pubAPCost) || ValidLaunchable(usAttachment, pObj->usItem));
-
-			//Loop through all attachment points on the main item
-			for(attachmentList::iterator iter = (*pObj)[subObject]->attachments.begin(); iter != (*pObj)[subObject]->attachments.end() && !foundValidAttachment; ++iter)
+			if (Item[pObj->usItem].usItemClass == IC_LAUNCHER && ValidLaunchable(usAttachment, pObj->usItem))
 			{
-				if(iter->exists())
-					foundValidAttachment = (ValidAttachment(usAttachment, iter->usItem, pubAPCost) || ValidLaunchable(usAttachment, iter->usItem));
+				*pubAPCost = (UINT8)GetAPsToReload(pObj);
 			}
-
-			// sevenfm: determine if we attach launchable to launcher
-			if (foundValidAttachment && pubAPCost)
+			else if (Item[pObj->usItem].usItemClass & IC_WEAPON && Item[usAttachment].usItemClass & IC_EXPLOSV)
 			{
-				if (Item[pObj->usItem].usItemClass == IC_LAUNCHER && ValidLaunchable(usAttachment, pObj->usItem))
+				for (attachmentList::iterator iter_launcher = (*pObj)[0]->attachments.begin(); iter_launcher != (*pObj)[0]->attachments.end(); ++iter_launcher)
 				{
-					*pubAPCost = (UINT8)GetAPsToReload(pObj);
-				}
-				else if (Item[pObj->usItem].usItemClass & IC_WEAPON && Item[usAttachment].usItemClass & IC_EXPLOSV)
-				{
-					for (attachmentList::iterator iter_launcher = (*pObj)[0]->attachments.begin(); iter_launcher != (*pObj)[0]->attachments.end(); ++iter_launcher)
+					if (iter_launcher->exists() && ValidLaunchable(usAttachment, iter_launcher->usItem))
 					{
-						if (iter_launcher->exists() && ValidLaunchable(usAttachment, iter_launcher->usItem))
-						{
-							*pubAPCost = (UINT8)GetAPsToReload(&(*iter_launcher));
-							break;
-						}
+						*pubAPCost = (UINT8)GetAPsToReload(&(*iter_launcher));
+						break;
 					}
 				}
 			}
 		}
-		return ( foundValidAttachment );
 	}
-	else
-	{
-		return( ValidAttachment(usAttachment, pObj->usItem, pubAPCost) );
-	}
+	return ( foundValidAttachment );
 }
 
 UINT8 AttachmentAPCost( UINT16 usAttachment, UINT16 usItem, SOLDIERTYPE * pSoldier ) // SANDRO - added argument
@@ -1428,7 +1375,7 @@ UINT8 AttachmentAPCost( UINT16 usAttachment, UINT16 usItem, SOLDIERTYPE * pSoldi
 	// SANDRO - STOMP traits - Ambidextrous attaching objects speed bonus
 	if ( pSoldier != NULL )
 	{
-		if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
+		if ( HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
 		{
 			ubAPCost = (UINT8)(((FLOAT)ubAPCost * (FLOAT)(100 - gSkillTraitValues.ubAMAttachingItemsAPsReduction) / 100.0f) + 0.5f);
 		}
@@ -1465,7 +1412,7 @@ UINT8 AttachmentAPCost( UINT16 usAttachment, OBJECTTYPE * pObj, SOLDIERTYPE * pS
 	// sevenfm: don't apply when attaching launchable to launcher
 	if (pSoldier != NULL && !fLaunchable)
 	{
-		if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
+		if ( HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
 		{
 			ubAPCost = (UINT8)(((FLOAT)ubAPCost * (FLOAT)(100 - gSkillTraitValues.ubAMAttachingItemsAPsReduction) / 100.0f) + 0.5f);
 		}
@@ -2224,7 +2171,7 @@ UINT16 OBJECTTYPE::GetWeightOfObjectInStack(unsigned int index)
 	UINT16 weight = pItem->ubWeight;
 
 	// Are we looking at an LBENODE item?  New inventory only.
-	if (pItem->usItemClass == IC_LBEGEAR && IsActiveLBE(index) && (UsingNewInventorySystem() == true))
+	if (pItem->usItemClass == IC_LBEGEAR && IsActiveLBE(index))
 	{
 		LBENODE* pLBE = GetLBEPointer(index);
 		if (pLBE)
@@ -2335,7 +2282,7 @@ UINT32 CalculateCarriedWeight(SOLDIERTYPE * pSoldier, BOOLEAN fConsiderDragging)
 	}
 
 	// SANDRO - STOMP traits - Bodybuilding carry weight bonus
-	if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, BODYBUILDING_NT ) )
+	if ( HAS_SKILL_TRAIT( pSoldier, BODYBUILDING_NT ) )
 	{
 		ubStrengthForCarrying = (ubStrengthForCarrying * (100 + gSkillTraitValues.ubBBCarryWeightBonus) / 100); // plus one third
 	}
@@ -2793,7 +2740,7 @@ BOOLEAN ReloadGun( SOLDIERTYPE * pSoldier, OBJECTTYPE * pGun, OBJECTTYPE * pAmmo
 		}
 	}
 
-	if (pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->bTeam == OUR_TEAM)
 	{
 		// spit out a message if this is one of our folks reloading
 		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_PLAYER_RELOADS], pSoldier->GetName() );
@@ -2873,7 +2820,7 @@ INT8 FindAmmo( SOLDIERTYPE * pSoldier, UINT8 ubCalibre, UINT16 ubMagSize, UINT8 
 	for (bLoop = HANDPOS; bLoop < invsize; ++bLoop)
 	{
 		//CHRISL: If in NIV, in combat and backpack is closed, don't look inside
-		if(UsingNewAttachmentSystem() == true && (gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
+		if((gTacticalStatus.uiFlags & INCOMBAT) && IsBackpackSlot(bLoop) == true && pSoldier->flags.ZipperFlag == FALSE)
 			continue;
 
 		if (pSoldier->inv[bLoop].exists() == true) {
@@ -3053,21 +3000,14 @@ BOOLEAN AutoReload( SOLDIERTYPE * pSoldier )
 
 		////////////////////////////////////////////////////////////////////////////////////////////////////////
 		// STOMP traits - SANDRO
-		if ( gGameOptions.fNewTraitSystem )
-		{
-			// Sniper trait makes chambering a round faster
-			if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
-				DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100), 0);
-			// Ranger trait makes pumping shotguns faster
-			else if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
-				DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100), 0);
-			else
-				DeductPoints(pSoldier, sModifiedReloadAP, 0);
-		}
+		// Sniper trait makes chambering a round faster
+		if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
+			DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100), 0);
+		// Ranger trait makes pumping shotguns faster
+		else if (( Weapon[Item[(pObj)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
+			DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100), 0);
 		else
-		{
 			DeductPoints(pSoldier, sModifiedReloadAP, 0);
-		}
 		////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 		//PlayJA2Sample(Weapon[Item[pObj->usItem].ubClassIndex].ManualReloadSound, RATE_11025, SoundVolume(LNLVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
@@ -3110,21 +3050,14 @@ BOOLEAN AutoReload( SOLDIERTYPE * pSoldier )
 
 				////////////////////////////////////////////////////////////////////////////////////////////////////////
 				// STOMP traits - SANDRO
-				if ( gGameOptions.fNewTraitSystem )
-				{
-					// Sniper trait makes chambering a round faster
-					if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
-						DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100), 0);
-					// Ranger trait makes pumping shotguns faster
-					else if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
-						DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100), 0);
-					else
-						DeductPoints(pSoldier, sModifiedReloadAP, 0);
-				}
+				// Sniper trait makes chambering a round faster
+				if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE || Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE ) && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ))
+					DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubSNChamberRoundAPsReduction * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT )))/100), 0);
+				// Ranger trait makes pumping shotguns faster
+				else if (( Weapon[Item[(pObj2)->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN ) && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ))
+					DeductPoints(pSoldier, ((sModifiedReloadAP * (100 - gSkillTraitValues.ubRAPumpShotgunsAPsReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT )))/100), 0);
 				else
-				{
 					DeductPoints(pSoldier, sModifiedReloadAP, 0);
-				}
 				////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 				//PlayJA2Sample(Weapon[Item[pObj2->usItem].ubClassIndex].ManualReloadSound, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
@@ -3310,597 +3243,7 @@ void PerformAttachmentComboMerge( OBJECTTYPE * pObj, INT8 bAttachmentComboMerge 
 	(*pObj)[0]->data.objectStatus = (INT8) (uiStatusTotal / bNumStatusContributors );
 }
 
-BOOLEAN OBJECTTYPE::AttachObjectOAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound, UINT8 subObject )
-{
-	if (pAttachment->exists() == false) 
-	{
-		return FALSE;
-	}
-	if ((*this)[subObject]->attachments.size() >= OLD_MAX_ATTACHMENTS_101) 
-	{
-		return FALSE;
-	}
-	//CHRISL: If we're adding a loaded UGL, then we have to make sure there are actually 2 open attachment slots instead of 1
-	if(Item[pAttachment->usItem].grenadelauncher && (*pAttachment)[0]->attachments.size() > 0) 
-	{
-		if ((*this)[subObject]->attachments.size() >= (OLD_MAX_ATTACHMENTS_101-1))
-			return FALSE;
-	}
-	// sevenfm: don't allow attaching activated grenades
-	if (Item[pAttachment->usItem].usItemClass & IC_EXPLOSV && (*pAttachment)[0]->data.misc.bDelay)
-	{
-		return FALSE;
-	}
-
-	static OBJECTTYPE attachmentObject;
-
-	UINT16		usResult, usResult2, ubLimit;
-	INT8		bLoop;
-	UINT8		ubType, ubAPCost;
-	INT32		iCheckResult;
-	INT8		bAttachInfoIndex = -1;
-	INT8		bAttachComboMerge;
-	BOOLEAN		fValidLaunchable = FALSE;
-	UINT16		oldMagSize = 0;
-
-	// extra tags
-	UINT16	usPointsUsed;
-	UINT16	usPointsAdded;
-	UINT16	usExtraItem;
-	UINT16	usExtraItemPointsUsed;
-	UINT16	usSkillCheck;
-	UINT16	usSkillDifficulty;
-
-	//CHRISL: This is so we can try to determine if the removed attachment altered our mag size.
-	if(Item[this->usItem].usItemClass == IC_GUN)
-		oldMagSize = GetMagSize(this);
-
-	bool canOnlyAttach1 = false;
-
-	//if this is an attachment or ammo for a launchable item
-	fValidLaunchable = ValidLaunchable( pAttachment->usItem, this->usItem );
-	//CHRISL: If we don't want to play the sound, it's a good bet we don't want to display any messages either
-	if ( fValidLaunchable || ValidItemAttachment( this, pAttachment->usItem, TRUE, playSound, subObject ) )
-	{
-		//if there is already an attachment of the same type, we want to try swapping / replacing it
-		OBJECTTYPE* pAttachmentPosition = 0;
-
-		// find an attachment position...
-		// second half of this 'if' is for attaching GL grenades to a gun w/attached GL
-		if ( fValidLaunchable || (Item[pAttachment->usItem].glgrenade && FindAttachmentByClass(this, IC_LAUNCHER, subObject) != 0 ) )
-		{
-			canOnlyAttach1 = true;
-			// try replacing if possible
-			pAttachmentPosition = FindAttachmentByClass( this, Item[ pAttachment->usItem ].usItemClass, subObject );
-		}
-		else
-		{
-			// try replacing if possible
-			pAttachmentPosition = FindAttachment( this, pAttachment->usItem, subObject );
-		}
-
-		if ( pSoldier )
-		{
-			//did the soldier damage it?
-			bAttachInfoIndex = GetAttachmentInfoIndex( pAttachment->usItem );
-			// in-game (not behind the scenes) attachment
-			if ( bAttachInfoIndex != -1 && AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheck != NO_CHECK )
-			{
-				iCheckResult = SkillCheck( pSoldier, AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheck, AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheckMod );
-				if (iCheckResult < 0)
-				{
-					// the attach failure damages both items
-					DamageObj( this, (INT8) -iCheckResult, subObject );
-					DamageObj( pAttachment, (INT8) -iCheckResult, subObject );
-
-					// there should be a quote here!
-					pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-					if ( gfInItemDescBox )
-					{
-						DeleteItemDescriptionBox();
-					}
-					return( FALSE );
-				}
-			}
-			else if ( Item[this->usItem].tripwire && Item[pAttachment->usItem].usItemClass & IC_GUN ) // Madd: gun on tripwire
-			{
-				iCheckResult = SkillCheck( pSoldier, ATTACHING_DETONATOR_CHECK, 0 );
-				if (iCheckResult < 0)
-				{
-					// the attach failure damages both items
-					DamageObj( this, (INT8) -iCheckResult, subObject );
-					DamageObj( pAttachment, (INT8) -iCheckResult, subObject );
-
-					// there should be a quote here!
-					pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-					if ( gfInItemDescBox )
-					{
-						DeleteItemDescriptionBox();
-					}
-					return( FALSE );
-				}
-			}
-
-			if ( ValidItemAttachment( this, pAttachment->usItem, TRUE, TRUE, subObject  ) && playSound ) // not launchable
-			{
-				// attachment sounds
-				if ( Item[ this->usItem ].usItemClass & IC_WEAPON || Item[this->usItem].tripwire )  //Madd: attaching items to tripwire makes gun attach sound
-				{
-					PlayJA2Sample( ATTACH_TO_GUN, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-				}
-				else if ( Item[ this->usItem ].usItemClass & IC_ARMOUR )
-				{
-					PlayJA2Sample( ATTACH_CERAMIC_PLATES, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-				}
-				else if ( Item[ this->usItem ].usItemClass & IC_BOMB )
-				{
-					PlayJA2Sample( ATTACH_DETONATOR, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
-				}
-			}
-		}
-
-		if (pAttachmentPosition) {
-			if (canOnlyAttach1 == true) {
-				if(pAttachment->ubNumberOfObjects > 1)
-				{
-					//We don't want to inadvertantly load two rounds during a swap so don't allow a swap if we're holding a stack
-					return(FALSE);
-				}
-				//we have requested to swap the attachment on the cursor with the current attachment
-				SwapObjs(pAttachmentPosition,pAttachment);
-				return(TRUE);
-			}
-		}
-
-		//ADB moved after skill check!
-		//lalien: added to make a GL/RL work when reloaded manually
-		// the AP costs for reloading GL/RL will be taken from weapons.xml ( wrong place!!! the AP's are deducted in DeleteItemDescriptionBox() )
-		//if (pAttachmentPosition) {
-		if(pAttachmentPosition || (pAttachmentPosition == NULL && (*this)[subObject]->attachments.size() < OLD_MAX_ATTACHMENTS_101)){
-			//we know we are replacing this attachment
-			if ( Item[ this->usItem ].usItemClass == IC_LAUNCHER || Item[this->usItem].cannon )
-			{
-				if ( fValidLaunchable )
-				{
-					(*this)[subObject]->data.gun.usGunAmmoItem = pAttachment->usItem;
-					//we have reloaded a launchable, so the ammo is gone from the original object
-				}
-			}
-		}
-
-		//unfortunately must come before possible attachment swap
-		if (Item[pAttachment->usItem].grenadelauncher )
-		{
-			// transfer any attachments from the grenade launcher to the gun
-			(*this)[subObject]->attachments.splice((*this)[subObject]->attachments.begin(), (*pAttachment)[0]->attachments,
-				(*pAttachment)[0]->attachments.begin(), (*pAttachment)[0]->attachments.end());
-		}
-
-		if (pAttachmentPosition) {
-			//we are swapping the attachments, and we know we do NOT need to worry about attachment stack size
-			//CHRISL: Actually, we do need to worry about attachment stack size since we might have a stack in our cursor.
-			//	Rather then doing a simple swap, try moving the existing attachment to our cursor stack, then attach one item
-			//	from the cursor stack.
-
-			pAttachment->AddObjectsToStack(*pAttachmentPosition,-1,pSoldier,NUM_INV_SLOTS,MAX_OBJECTS_PER_SLOT);
-			pAttachment->MoveThisObjectTo(attachmentObject,1,pSoldier,NUM_INV_SLOTS,1);
-			*pAttachmentPosition = attachmentObject;
-			//backup the original attachment
-			//attachmentObject = *pAttachmentPosition;
-
-			//place the new one
-			//*pAttachmentPosition = *pAttachment;
-
-			//whatever pAttachment pointed to is now the original attachment
-			//*pAttachment = attachmentObject;
-		}
-		else {
-			//we only placed one of the stack, pAttachment could have any number of objects
-			if (pAttachment->MoveThisObjectTo(attachmentObject, 1, pSoldier, NUM_INV_SLOTS, 1) == 0)
-			{
-				(*this)[subObject]->attachments.push_back(attachmentObject);
-			}
-		}
-
-		//Ammo might have changed after adding an attachment.
-		if ( Item[this->usItem].usItemClass == IC_GUN && (*this)[subObject]->data.gun.usGunAmmoItem != NONE && (*this)[subObject]->data.gun.ubGunShotsLeft > 0 && oldMagSize != GetMagSize(this, subObject) )
-		{
-			if ( (*this)[subObject]->data.gun.ubGunShotsLeft > GetMagSize(this, subObject) )
-			{ //Too many rounds, eject ammo
-				EjectAmmoAndPlace(pSoldier, this, subObject);
-			}
-			//CHRISL: We should update the usGunAmmoItem if we've changed the ammo capacity
-			if((*this)[subObject]->data.gun.usGunAmmoItem != NONE){
-				UINT16 usNewAmmoItem;
-				usNewAmmoItem = FindReplacementMagazine(Weapon[this->usItem].ubCalibre ,GetMagSize(this, subObject),Magazine[Item[(*this)[subObject]->data.gun.usGunAmmoItem].ubClassIndex].ubAmmoType);
-				(*this)[subObject]->data.gun.usGunAmmoItem = usNewAmmoItem;
-			}
-		}
-
-		if(Item[this->usItem].usItemClass == IC_GUN && oldMagSize != GetMagSize(this, subObject)){
-			fInterfacePanelDirty = DIRTYLEVEL2;
-			RenderBulletIcon(this, subObject);
-		}
-
-		// Check for attachment merge combos here
-		//CHRISL: Only do this if we're looking at a single item.  Don't try a combo merge when dealing with a stack
-		bAttachComboMerge = GetAttachmentComboMerge( this, subObject );
-		if ( bAttachComboMerge != -1 )
-		{
-			if(this->ubNumberOfObjects == 1)
-			{
-				PerformAttachmentComboMerge( this, bAttachComboMerge );
-				if ( bAttachInfoIndex != -1 && AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheckMod < 20 )
-				{
-					StatChange( pSoldier, MECHANAMT, (INT8) ( 20 - AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheckMod ), FALSE );
-					StatChange( pSoldier, WISDOMAMT, (INT8) ( 20 - AttachmentInfo[ bAttachInfoIndex ].bAttachmentSkillCheckMod ), FALSE );
-				}
-			}
-			//CHRISL: If we're looking at a stack, we need to unattach the object we just attached
-			else if(this->RemoveAttachment(&attachmentObject, pAttachmentPosition, subObject))
-			{
-				pAttachment->AddObjectsToStack(attachmentObject, -1, pSoldier, NUM_INV_SLOTS, MAX_OBJECTS_PER_SLOT);
-			}
-		}
-
-		//ADB ubWeight has been removed, see comments in OBJECTTYPE
-		//this->ubWeight = CalculateObjectWeight( this );
-		//ADB ubWeight has been removed, see comments in OBJECTTYPE
-		//pAttachment->ubWeight = CalculateObjectWeight(pAttachment);
-
-		if ( pSoldier != NULL )
-			ApplyEquipmentBonuses(pSoldier);
-
-		return( TRUE );
-	}
-	// check for merges
-	else if (EvaluateValidMerge( pAttachment->usItem, this->usItem, &usResult, &usResult2, &ubType, &ubAPCost, &usPointsUsed, &usPointsAdded, &usExtraItem, &usExtraItemPointsUsed, &usSkillCheck, &usSkillDifficulty ))
-	{
-		//CHRISL: we don't want to try to merge IC_LBEGEAR items that are currently storing items.
-		if(Item[this->usItem].usItemClass == IC_LBEGEAR)
-		{
-			if(this->IsActiveLBE(subObject) == true)
-				return( FALSE );
-		}
-		//CHRISL: We don't want to do any merges if we're looking at a stack of items, with the exception of combines.
-		if ( this->ubNumberOfObjects > 1 && ubType != COMBINE_POINTS )
-		{
-			return( FALSE );
-		}
-		//if ( ubType != COMBINE_POINTS )
-		{
-			if ( pSoldier )
-			{
-				if ( !EnoughPoints( pSoldier, ubAPCost, 0, TRUE ) )
-				{
-					return( FALSE );
-				}
-
-				DeductPoints( pSoldier, ubAPCost, 0 );
-			}
-		}
-
-		switch( ubType )
-		{
-			case USE_ITEM:
-			case USE_ITEM_HARD:
-				// the merge will combine the two items
-				if ( pSoldier )
-				{
-					if ( ubType == USE_ITEM_HARD )
-					{
-						// requires a skill check, and gives experience
-						iCheckResult = SkillCheck( pSoldier, ATTACHING_SPECIAL_ITEM_CHECK, -30 );
-						if (iCheckResult < 0)
-						{
-							// could have a chance of detonation
-							// for now, damage both objects
-							DamageObj( this, (INT8) -iCheckResult );
-							DamageObj( pAttachment, (INT8) -iCheckResult );
-							pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-							return( FALSE );
-						}
-						StatChange( pSoldier, MECHANAMT, 25, FALSE );
-						StatChange( pSoldier, WISDOMAMT, 5, FALSE );
-
-						// SANDRO - merc records - merging items
-						if ( pSoldier->ubProfile != NO_PROFILE )
-							gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-					}
-
-					//Madd: note that use_item cannot produce two different items!!! so it doesn't use usResult2
-
-					//Madd: unload guns after merge if ammo caliber or mag size don't match
-					if ( Item[this->usItem].usItemClass == IC_GUN && (*this)[0]->data.gun.usGunAmmoItem != NONE && (*this)[0]->data.gun.ubGunShotsLeft > 0 )
-					{
-						if ( Item[usResult].usItemClass != IC_GUN || Weapon[Item[usResult].ubClassIndex].ubCalibre != Weapon[Item[this->usItem].ubClassIndex].ubCalibre || (*this)[0]->data.gun.ubGunShotsLeft > Weapon[Item[usResult].ubClassIndex].ubMagSize )
-						{ // item types/calibers/magazines don't match, spit out old ammo
-							EjectAmmoAndPlace(pSoldier, this);
-						}
-					}
-
-					RemoveProhibitedAttachments(pSoldier, this, usResult);
-
-					this->usItem = usResult;
-					//AutoPlaceObject( pAttachment );
-					//ADB ubWeight has been removed, see comments in OBJECTTYPE
-					//this->ubWeight = CalculateObjectWeight( this );
-					if (pSoldier->bTeam == gbPlayerNum)
-					{
-						pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
-					}
-					ApplyEquipmentBonuses(pSoldier);
-					return TRUE;
-				}
-				else
-					return FALSE;
-			case COMBINE_POINTS:
-				// transfer points...
-				UINT32 combinedAmount;
-				UINT32 attachmentAmount;
-				//CHRISL: Treat differently if we're combining money items (other then MONEY)
-				if(Item[this->usItem].usItemClass != IC_MONEY)
-				{
-					if ( Item[ this->usItem ].usItemClass == IC_AMMO )
-					{
-						ubLimit = Magazine[ Item[ this->usItem ].ubClassIndex ].ubMagSize;
-					}
-					else
-					{
-						ubLimit = 100;
-					}
-
-					// count down through # of attaching items and add to status of item in position 0
-					for (bLoop = 0; bLoop < pAttachment->ubNumberOfObjects; )
-					{
-						//ADB need to watch for overflow here (thus UINT32), and need to cast to UINT8 before adding
-						combinedAmount = (UINT16)(*this)[subObject]->data.objectStatus + (UINT16)(*pAttachment)[0]->data.objectStatus;
-						if (combinedAmount <= ubLimit)
-						{
-							// consume this one totally and continue
-							(*this)[subObject]->data.objectStatus = combinedAmount;
-							pAttachment->RemoveObjectsFromStack(1);
-						}
-						else
-						{
-							// add part of this one and then we're done
-							attachmentAmount = (UINT16)(*pAttachment)[0]->data.objectStatus;
-							attachmentAmount -= (ubLimit - (UINT16)(*this)[subObject]->data.objectStatus);
-							(*pAttachment)[0]->data.objectStatus = attachmentAmount;
-							if ((*pAttachment)[0]->data.ubShotsLeft == 0) {
-								pAttachment->RemoveObjectsFromStack(1);
-							}
-							(*this)[subObject]->data.ubShotsLeft = ubLimit;
-							break;
-						}
-					}
-				}
-				else
-				{
-					ubLimit = MAX_MONEY_PER_SLOT;
-					combinedAmount = (*this)[subObject]->data.money.uiMoneyAmount + (*pAttachment)[0]->data.money.uiMoneyAmount;
-					if (combinedAmount <= ubLimit)
-					{
-						(*this)[subObject]->data.money.uiMoneyAmount = combinedAmount;
-						pAttachment->RemoveObjectsFromStack(1);
-					}
-					else
-					{
-						attachmentAmount = (*pAttachment)[0]->data.money.uiMoneyAmount;
-						attachmentAmount -= (ubLimit - (*this)[subObject]->data.money.uiMoneyAmount);
-						(*pAttachment)[0]->data.money.uiMoneyAmount = attachmentAmount;
-						if((*pAttachment)[0]->data.money.uiMoneyAmount == 0)
-						{
-							pAttachment->RemoveObjectsFromStack(1);
-						}
-						(*this)[subObject]->data.money.uiMoneyAmount = ubLimit;
-						break;
-					}
-				}
-				break;
-			case DESTRUCTION:
-				// the merge destroyed both items!
-				this->RemoveObjectsFromStack(1);
-				pAttachment->RemoveObjectsFromStack(1);
-				if ( pSoldier )
-				{
-					pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-				}
-				break;
-			case ELECTRONIC_MERGE:
-				if ( pSoldier )
-				{
-					iCheckResult = SkillCheck( pSoldier, ATTACHING_SPECIAL_ELECTRONIC_ITEM_CHECK, -30 );
-					if ( iCheckResult < 0 )
-					{
-						DamageObj( this, (INT8) -iCheckResult );
-						DamageObj( pAttachment, (INT8) -iCheckResult );
-						pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-						return( FALSE );
-					}
-					// grant experience! ... SANDRO - so what?! Grant them already!
-					StatChange( pSoldier, MECHANAMT, 40, FALSE ); //Madd: upped this to 40, since standard is now 25
-					StatChange( pSoldier, WISDOMAMT, 10, FALSE );
-					
-					// SANDRO - merc records - merging items
-					if ( pSoldier->ubProfile != NO_PROFILE )
-						gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-				}
-				// fall through
-			case EXPLOSIVE_MERGE_HARD: //Madd: new merge types
-				if ( ubType == EXPLOSIVE_MERGE_HARD ) /// coulda fallen through
-				{
-					if (pSoldier)
-					{
-						// requires a skill check, and gives experience
-						iCheckResult = SkillCheck( pSoldier, ATTACHING_DETONATOR_CHECK, -30 );
-						if (iCheckResult < 0)
-						{
-							// could have a chance of detonation
-							// for now, damage both objects
-							DamageObj( this, (INT8) -iCheckResult );
-							DamageObj( pAttachment, (INT8) -iCheckResult );
-							pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-							return( FALSE );
-						}
-						StatChange( pSoldier, EXPLODEAMT, 25, FALSE );
-						StatChange( pSoldier, WISDOMAMT, 5, FALSE );
-
-						// SANDRO - merc records - merging items
-						if ( pSoldier->ubProfile != NO_PROFILE )
-							gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-					}
-				}
-				// fall through
-			case EXPLOSIVE_MERGE_EASY:
-				if ( ubType == EXPLOSIVE_MERGE_EASY ) /// coulda fallen through
-				{
-					if (pSoldier)
-					{
-						// requires a skill check, and gives experience
-						iCheckResult = SkillCheck( pSoldier, ATTACHING_DETONATOR_CHECK, 0 );
-						if (iCheckResult < 0)
-						{
-							// could have a chance of detonation
-							// for now, damage both objects
-							DamageObj( this, (INT8) -iCheckResult );
-							DamageObj( pAttachment, (INT8) -iCheckResult );
-							pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-							return( FALSE );
-						}
-						StatChange( pSoldier, EXPLODEAMT, 10, FALSE );
-						StatChange( pSoldier, WISDOMAMT, 2, FALSE );
-
-						// SANDRO - merc records - merging items
-						if ( pSoldier->ubProfile != NO_PROFILE )
-							gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-					}
-				}
-				// fall through
-			case MECHANICAL_MERGE_HARD:
-				if ( ubType == MECHANICAL_MERGE_HARD ) /// coulda fallen through
-				{
-					if (pSoldier)
-					{
-						// requires a skill check, and gives experience
-						iCheckResult = SkillCheck( pSoldier, ATTACHING_SPECIAL_ITEM_CHECK, -30 );
-						if (iCheckResult < 0)
-						{
-							// could have a chance of detonation
-							// for now, damage both objects
-							DamageObj( this, (INT8) -iCheckResult );
-							DamageObj( pAttachment, (INT8) -iCheckResult );
-							pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-							return( FALSE );
-						}
-						StatChange( pSoldier, MECHANAMT, 25, FALSE );
-						StatChange( pSoldier, WISDOMAMT, 10, FALSE );
-
-						// SANDRO - merc records - merging items
-						if ( pSoldier->ubProfile != NO_PROFILE )
-							gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-					}
-				}
-				// fall through
-			case MECHANICAL_MERGE_EASY:
-				if ( ubType == MECHANICAL_MERGE_EASY ) /// coulda fallen through
-				{
-					if (pSoldier)
-					{
-						// requires a skill check, and gives experience
-						iCheckResult = SkillCheck( pSoldier, ATTACHING_SPECIAL_ITEM_CHECK, 0 );
-						if (iCheckResult < 0)
-						{
-							// could have a chance of detonation
-							// for now, damage both objects
-							DamageObj( this, (INT8) -iCheckResult );
-							DamageObj( pAttachment, (INT8) -iCheckResult );
-							pSoldier->DoMercBattleSound( BATTLE_SOUND_CURSE1 );
-							return( FALSE );
-						}
-						StatChange( pSoldier, MECHANAMT, 10, FALSE );
-						StatChange( pSoldier, WISDOMAMT, 2, FALSE );
-
-						// SANDRO - merc records - merging items
-						if ( pSoldier->ubProfile != NO_PROFILE )
-							gMercProfiles[ pSoldier->ubProfile ].records.usItemsCombined++;
-					}
-				}
-				// fall through
-			default:
-				// the merge will combine the two items
-				//Madd: usResult2 only works for standard merges->item1 + item2 = item3 + item4
-
-				//Madd: unload guns after merge if ammo caliber or mag size don't match
-				if ( Item[this->usItem].usItemClass == IC_GUN && (*this)[subObject]->data.gun.usGunAmmoItem != NONE && (*this)[subObject]->data.gun.ubGunShotsLeft > 0 )
-				{
-					if ( Item[usResult].usItemClass != IC_GUN || Weapon[Item[usResult].ubClassIndex].ubCalibre != Weapon[Item[this->usItem].ubClassIndex].ubCalibre || (*this)[subObject]->data.gun.ubGunShotsLeft > Weapon[Item[usResult].ubClassIndex].ubMagSize )
-					{ // item types/calibers/magazines don't match, spit out old ammo
-						EjectAmmoAndPlace(pSoldier, this);
-					}
-				}
-
-				RemoveProhibitedAttachments(pSoldier, this, usResult);
-
-				this->usItem = usResult;
-				if ( ubType != TREAT_ARMOUR )
-				{
-					(*this)[subObject]->data.objectStatus = ((*this)[subObject]->data.objectStatus + (*pAttachment)[0]->data.objectStatus) / 2;
-				}
-
-				//ADB ubWeight has been removed, see comments in OBJECTTYPE
-				//this->ubWeight = CalculateObjectWeight( this );
-
-				if ( usResult2 != NOTHING )
-				{
-					//Madd: usResult2 is what the original attachment/source item turns into
-
-					//Madd: unload guns after merge if ammo caliber or mag size don't match
-					if ( Item[pAttachment->usItem].usItemClass == IC_GUN && (*pAttachment)[0]->data.gun.usGunAmmoItem != NONE && (*pAttachment)[0]->data.gun.ubGunShotsLeft > 0 )
-					{
-						if ( Item[usResult2].usItemClass != IC_GUN || Weapon[Item[usResult2].ubClassIndex].ubCalibre != Weapon[Item[pAttachment->usItem].ubClassIndex].ubCalibre || (*pAttachment)[0]->data.gun.ubGunShotsLeft > Weapon[Item[usResult2].ubClassIndex].ubMagSize )
-						{ // item types/calibers/magazines don't match, spit out old ammo
-							EjectAmmoAndPlace(pSoldier, pAttachment);
-						}
-					}
-
-					RemoveProhibitedAttachments(pSoldier, pAttachment, usResult2);
-
-					pAttachment->usItem = usResult2;
-					if ( ubType != TREAT_ARMOUR )
-					{
-						(*pAttachment)[0]->data.objectStatus = ((*pAttachment)[0]->data.objectStatus + (*this)[subObject]->data.objectStatus) / 2;
-					}
-					//ADB ubWeight has been removed, see comments in OBJECTTYPE
-					//pAttachment->ubWeight = CalculateObjectWeight( pAttachment );
-				}
-				else
-					pAttachment->RemoveObjectsFromStack(1);
-
-				if (pSoldier && pSoldier->bTeam == gbPlayerNum)
-				{
-					pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
-				}
-				break;
-			}
-			if ( pSoldier != NULL )
-				ApplyEquipmentBonuses(pSoldier);
-			return( TRUE );
-	}
-	return( FALSE );
-}
-
 BOOLEAN OBJECTTYPE::AttachObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound, UINT8 subObject, INT32 iItemPos, BOOLEAN fRemoveProhibited, std::vector<UINT16> usAttachmentSlotIndexVector )
-{	
-	if(UsingNewAttachmentSystem()==true){
-		return( this->AttachObjectNAS(pSoldier, pAttachment, playSound, subObject, iItemPos, fRemoveProhibited, usAttachmentSlotIndexVector ) );
-	} else {
-		return( this->AttachObjectOAS( pSoldier, pAttachment, playSound, subObject) );
-	}
-}
-
-
-BOOLEAN OBJECTTYPE::AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttachment, BOOLEAN playSound, UINT8 subObject, INT32 iItemPos, BOOLEAN fRemoveProhibited, std::vector<UINT16> usAttachmentSlotIndexVector )
 {
 	//ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, L"AttachObjectNAS attachment %d iItemPos %d", pAttachment->usItem, iItemPos);
 	if (pAttachment->exists() == false) 
@@ -4069,15 +3412,6 @@ BOOLEAN OBJECTTYPE::AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttac
 				//we have reloaded a launchable, so the ammo is gone from the original object
 			}
 		}
-
-		/* //WarmSteel - splice won't work with attachments anymore, because of the null attachments. Replaced this function somewhere lower, because it needs to be done after the attaching of the GL.
-		//Unfortunately this must come before any attachment swap
-		if (Item[pAttachment->usItem].grenadelauncher && gGameOptions.ubAttachmentSystem == ATTACHMENT_OLD)
-		{
-			// transfer any attachments from the grenade launcher to the gun
-			(*this)[subObject]->attachments.splice((*this)[subObject]->attachments.begin(), (*pAttachment)[0]->attachments,
-				(*pAttachment)[0]->attachments.begin(), (*pAttachment)[0]->attachments.end());
-		}*/
 
 		//WarmSteel - Attachment swapping prevents multiple objects that are the same to be attached.
 		//This takes away freedom, which is bad. This is why I turned it off in NAS (If you want to turn it back on, it also doesn't work properly because it needs to swap xml slot indexes aswell).
@@ -4508,14 +3842,14 @@ BOOLEAN OBJECTTYPE::AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttac
 			if ((*this)[subObject]->data.objectStatus == 0)
 			{
 				this->RemoveObjectsFromStack(1);
-				if (pSoldier->bTeam == gbPlayerNum)
+				if (pSoldier->bTeam == OUR_TEAM)
 				{
 					pSoldier->DoMercBattleSound(BATTLE_SOUND_CURSE1);
 				}
 			}
 			else
 			{
-				if (pSoldier->bTeam == gbPlayerNum)
+				if (pSoldier->bTeam == OUR_TEAM)
 				{
 					pSoldier->DoMercBattleSound(BATTLE_SOUND_COOL1);
 				}
@@ -4692,7 +4026,7 @@ BOOLEAN OBJECTTYPE::AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttac
 				//AutoPlaceObject( pAttachment );
 				//ADB ubWeight has been removed, see comments in OBJECTTYPE
 				//this->ubWeight = CalculateObjectWeight( this );
-				if (pSoldier->bTeam == gbPlayerNum)
+				if (pSoldier->bTeam == OUR_TEAM)
 				{
 					pSoldier->DoMercBattleSound(BATTLE_SOUND_COOL1);
 				}
@@ -5223,7 +4557,7 @@ BOOLEAN OBJECTTYPE::AttachObjectNAS( SOLDIERTYPE * pSoldier, OBJECTTYPE * pAttac
 				pAttachment->RemoveObjectsFromStack(1);
 			}
 
-			if (pSoldier->bTeam == gbPlayerNum)
+			if (pSoldier->bTeam == OUR_TEAM)
 			{
 				pSoldier->DoMercBattleSound(BATTLE_SOUND_COOL1);
 			}
@@ -5360,7 +4694,7 @@ std::vector<UINT16> GetItemSlots(OBJECTTYPE* pObj, UINT8 subObject, BOOLEAN fAtt
 	UINT64				fItemLayout = 0;
 	BOOLEAN				fIsLBE = FALSE;
 
-	if (!UsingNewAttachmentSystem() || !pObj->exists())
+	if (!pObj->exists())
 		return tempItemSlots;
 
 	//CHRISL: We no longer need the ItemSlotAssign.xml file but we do still need to figure out which slots an item can have
@@ -5511,9 +4845,6 @@ std::vector<UINT16> GetItemSlots(OBJECTTYPE* pObj, UINT8 subObject, BOOLEAN fAtt
 
 void InitItemAttachments(OBJECTTYPE* pObj){
 
-	if(UsingNewAttachmentSystem()==false)
-		return;
-
 	//pObj->usAttachmentSlotIndexVector = GetItemSlots(pObj);
 	(*pObj)[0]->attachments.resize((GetItemSlots(pObj).size()));
 }
@@ -5527,210 +4858,175 @@ void RemoveProhibitedAttachments(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, UINT16
 	if(!pObj->exists() || !(*pObj)[0]->AttachmentListSize())//dnl ch75 261013
 		return;
 
-	if(UsingNewAttachmentSystem()==true){
-		UINT32				curSlot = 0;
-		BOOLEAN				fCanAttach = FALSE;
-		BOOLEAN				fRemoveProhibitedAttachments = FALSE;
-		BOOLEAN				fDoneRemovingProhibited = FALSE;
-		attachmentList		tempAttachList;
-		std::vector<UINT16> tempItemSlots;
-		std::vector<UINT16>	usAttachmentSlotIndexVector = GetItemSlots(pObj);
+	UINT32				curSlot = 0;
+	BOOLEAN				fCanAttach = FALSE;
+	BOOLEAN				fRemoveProhibitedAttachments = FALSE;
+	BOOLEAN				fDoneRemovingProhibited = FALSE;
+	attachmentList		tempAttachList;
+	std::vector<UINT16> tempItemSlots;
+	std::vector<UINT16>	usAttachmentSlotIndexVector = GetItemSlots(pObj);
 
-		//Get the item slots this item SHOULD have (but may not have right now), also counting any slots that were added or removed.
-		//tempItemSlots = GetItemSlots(pObj);
+	//Get the item slots this item SHOULD have (but may not have right now), also counting any slots that were added or removed.
+	//tempItemSlots = GetItemSlots(pObj);
 
-		//Check if the slots have changed.
-		if(fOnlyRemoveWhenSlotsChange)
+	//Check if the slots have changed.
+	if(fOnlyRemoveWhenSlotsChange)
+	{
+		if(usAttachmentSlotIndexVector.size() != (*pObj)[0]->attachments.size())
 		{
-			if(usAttachmentSlotIndexVector.size() != (*pObj)[0]->attachments.size())
-			{
-				fRemoveProhibitedAttachments = TRUE;
-			}
-			else 
-			{
-				for(attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end() && !fRemoveProhibitedAttachments; ++iter, ++curSlot)
-				{
-					if(iter->exists())
-					{
-						UINT16 slotIndex = usAttachmentSlotIndexVector[curSlot];
-						UINT16 sItem = iter->usItem;
-						if(!(AttachmentSlots[slotIndex].nasAttachmentClass & Item[sItem].nasAttachmentClass))
-						{
-							fRemoveProhibitedAttachments = TRUE;
-						}
-					}
-				}
-			}
+			fRemoveProhibitedAttachments = TRUE;
 		}
-
-		if(fRemoveProhibitedAttachments){
-			UINT16 usInfiniteLoopCount = 0;
-			//CHRISL: There is the chance that we could have attachments in slots that are no longer valid, but if we arbitrarily resize the attachmentList
-			//	we could actually lose attachments.  So let's just remove all attachments and replace them in correct locations
-			for(attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) 
+		else 
+		{
+			for(attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end() && !fRemoveProhibitedAttachments; ++iter, ++curSlot)
 			{
 				if(iter->exists())
 				{
-					tempAttachList.push_back((*iter));
-					iter = (*pObj)[0]->RemoveAttachmentAtIter(iter);
+					UINT16 slotIndex = usAttachmentSlotIndexVector[curSlot];
+					UINT16 sItem = iter->usItem;
+					if(!(AttachmentSlots[slotIndex].nasAttachmentClass & Item[sItem].nasAttachmentClass))
+					{
+						fRemoveProhibitedAttachments = TRUE;
+					}
 				}
 			}
-			//pObj->usAttachmentSlotIndexVector = tempItemSlots;
-			//Keep checking till slots stop changing.
-			while(!fDoneRemovingProhibited){
-				//Surely 500 tries is enough to fix ANY item...
-				AssertMsg(usInfiniteLoopCount < 500, "There was an inifinite loop while removing prohibited attachments");
+		}
+	}
 
-				//Resize the object to the correct size
-				(*pObj)[0]->attachments.resize(usAttachmentSlotIndexVector.size());
+	if(fRemoveProhibitedAttachments){
+		UINT16 usInfiniteLoopCount = 0;
+		//CHRISL: There is the chance that we could have attachments in slots that are no longer valid, but if we arbitrarily resize the attachmentList
+		//	we could actually lose attachments.  So let's just remove all attachments and replace them in correct locations
+		for(attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) 
+		{
+			if(iter->exists())
+			{
+				tempAttachList.push_back((*iter));
+				iter = (*pObj)[0]->RemoveAttachmentAtIter(iter);
+			}
+		}
+		//pObj->usAttachmentSlotIndexVector = tempItemSlots;
+		//Keep checking till slots stop changing.
+		while(!fDoneRemovingProhibited){
+			//Surely 500 tries is enough to fix ANY item...
+			AssertMsg(usInfiniteLoopCount < 500, "There was an inifinite loop while removing prohibited attachments");
 
-				//Start by trying to re-attach inseperable items.  They take precedence over items that can normally be removed
-				for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
+			//Resize the object to the correct size
+			(*pObj)[0]->attachments.resize(usAttachmentSlotIndexVector.size());
+
+			//Start by trying to re-attach inseperable items.  They take precedence over items that can normally be removed
+			for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
+			{
+				if (iter->exists() && Item[iter->usItem].inseparable && ValidItemAttachmentSlot(pObj, iter->usItem, TRUE, FALSE, 0, -1, 0, NULL, usAttachmentSlotIndexVector))
 				{
-					if (iter->exists() && Item[iter->usItem].inseparable && ValidItemAttachmentSlot(pObj, iter->usItem, TRUE, FALSE, 0, -1, 0, NULL, usAttachmentSlotIndexVector))
+					//This seems to be rather valid. Can't be 100% sure though.
+					if(pObj->AttachObject(NULL, &(*iter), FALSE, 0, -1, FALSE, usAttachmentSlotIndexVector))
 					{
-						//This seems to be rather valid. Can't be 100% sure though.
-						if(pObj->AttachObject(NULL, &(*iter), FALSE, 0, -1, FALSE, usAttachmentSlotIndexVector))
-						{
-							//Ok now we can be sure, lets remove this object so we don't try to drop it later.
-							iter = tempAttachList.erase(iter);
-						} 
-						else 
-						{
-							 ++iter;
-						}
+						//Ok now we can be sure, lets remove this object so we don't try to drop it later.
+						iter = tempAttachList.erase(iter);
 					} 
 					else 
 					{
-						++iter;
+						 ++iter;
 					}
-				}
-				//Try to attach all the other attachments that didn't fit their current slot.
-				for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
-				{
-					if (iter->exists() && ValidItemAttachmentSlot(pObj, iter->usItem, TRUE, FALSE, 0, -1, 0, NULL, usAttachmentSlotIndexVector))
-					{
-						//This seems to be rather valid. Can't be 100% sure though.
-						if(pObj->AttachObject(NULL, &(*iter), FALSE, 0, -1, FALSE, usAttachmentSlotIndexVector))
-						{
-							//Ok now we can be sure, lets remove this object so we don't try to drop it later.
-							iter = tempAttachList.erase(iter);
-						}
-						else 
-						{
-							 ++iter;
-						}
-					}
-					else 
-					{
-						++iter;
-					}
-				}
-
-				tempItemSlots = GetItemSlots(pObj);
-
-				//assume all attachments are replaced and we're good to break the look
-				fDoneRemovingProhibited = TRUE;
-
-				//Check if the slots have changed after possibly removing attachments.
-				if(tempItemSlots.size() != usAttachmentSlotIndexVector.size()){
-					//Changed, we need to correct again.
-					fDoneRemovingProhibited = FALSE;
-				} else if(!tempItemSlots.empty()){
-					for (UINT16 cnt = 0; cnt < tempItemSlots.size(); ++cnt) {
-						//If these slots don't match, something has changed, keep checking.
-						if(tempItemSlots[cnt] != usAttachmentSlotIndexVector[cnt]){
-							fDoneRemovingProhibited = FALSE;
-							break;
-						}
-					}
-				}
-
-				if(usInfiniteLoopCount > 10){	//run through the loop 10 times before we drop items.
-					//Anything that's still in our tempAttachList couldn't be attached, and should be dropped.
-					for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
-					{
-						if (iter->exists())
-						{
-							// Flugente: placing objects at a soldier is only advised if the soldier exists in the first place
-							if ( pSoldier )
-							{
-								if ( !AutoPlaceObject( pSoldier, &(*iter), FALSE ) )
-								{
-									AutoPlaceObjectToWorld(pSoldier, &(*iter), TRUE);
-								}
-							}
-							else
-							{
-								// put it on the ground //dnl ch75 281013
-								INT32 sGridNo = NOWHERE;
-								UINT8 ubLevel = 0;
-								for(UINT32 i=0; i<guiNumWorldItems; ++i)
-								{
-									if(gWorldItems[i].fExists && (pObj == &gWorldItems[i].object))
-									{
-										sGridNo = gWorldItems[i].sGridNo;
-										ubLevel = gWorldItems[i].ubLevel;
-										break;
-									}
-								}
-
-								if(sGridNo != NOWHERE)
-								{
-									if(guiCurrentItemDescriptionScreen == MAP_SCREEN && fShowMapInventoryPool)
-										AutoPlaceObjectInInventoryStash(&(*iter), sGridNo, ubLevel);
-									else
-										AddItemToPool(sGridNo, &(*iter), 1, ubLevel, WORLD_ITEM_REACHABLE, 0);
-								}
-							}
-							iter = tempAttachList.erase(iter);
-						}
-						else
-						{
-							++iter;
-						}
-					}
-				}
-				if(!tempAttachList.empty()){
-					fDoneRemovingProhibited = FALSE;
-				}
-
-				usAttachmentSlotIndexVector = GetItemSlots(pObj);
-				usInfiniteLoopCount++;
-			}
-		}
-	} else {
-		UINT16 x = 0;
-		for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end();) 
-		{
-			if(!iter->exists())
-			{
-				//WarmSteel - erase null objects, we don't need them without the NAS.
-				iter = (*pObj)[0]->attachments.erase(iter);
-			} 
-			else 
-			{
-				if ( (!ValidAttachment(iter->usItem, pObj) && !ValidLaunchable(iter->usItem, usItem) && !ValidLaunchable(iter->usItem, GetAttachedGrenadeLauncher(pObj)) ) || x >= OLD_MAX_ATTACHMENTS_101)
-				{
-					if ( !Item[iter->usItem].inseparable )
-					{
-						if (pSoldier) {
-							if ( !AutoPlaceObject( pSoldier, &(*iter), FALSE ) )
-							{   // put it on the ground
-								AddItemToPool( pSoldier->sGridNo, &(*iter), 1, pSoldier->pathing.bLevel, 0 , -1 );
-							}
-						}
-					}
-					pObj->RemoveAttachment(&(*iter),0 ,0 , pSoldier, TRUE, FALSE);
-					iter = (*pObj)[0]->attachments.begin();
-					x = 0;
 				} 
 				else 
 				{
-					++x;
-					++iter; 
+					++iter;
 				}
 			}
+			//Try to attach all the other attachments that didn't fit their current slot.
+			for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
+			{
+				if (iter->exists() && ValidItemAttachmentSlot(pObj, iter->usItem, TRUE, FALSE, 0, -1, 0, NULL, usAttachmentSlotIndexVector))
+				{
+					//This seems to be rather valid. Can't be 100% sure though.
+					if(pObj->AttachObject(NULL, &(*iter), FALSE, 0, -1, FALSE, usAttachmentSlotIndexVector))
+					{
+						//Ok now we can be sure, lets remove this object so we don't try to drop it later.
+						iter = tempAttachList.erase(iter);
+					}
+					else 
+					{
+						 ++iter;
+					}
+				}
+				else 
+				{
+					++iter;
+				}
+			}
+
+			tempItemSlots = GetItemSlots(pObj);
+
+			//assume all attachments are replaced and we're good to break the look
+			fDoneRemovingProhibited = TRUE;
+
+			//Check if the slots have changed after possibly removing attachments.
+			if(tempItemSlots.size() != usAttachmentSlotIndexVector.size()){
+				//Changed, we need to correct again.
+				fDoneRemovingProhibited = FALSE;
+			} else if(!tempItemSlots.empty()){
+				for (UINT16 cnt = 0; cnt < tempItemSlots.size(); ++cnt) {
+					//If these slots don't match, something has changed, keep checking.
+					if(tempItemSlots[cnt] != usAttachmentSlotIndexVector[cnt]){
+						fDoneRemovingProhibited = FALSE;
+						break;
+					}
+				}
+			}
+
+			if(usInfiniteLoopCount > 10){	//run through the loop 10 times before we drop items.
+				//Anything that's still in our tempAttachList couldn't be attached, and should be dropped.
+				for (attachmentList::iterator iter = tempAttachList.begin(); iter != tempAttachList.end();) 
+				{
+					if (iter->exists())
+					{
+						// Flugente: placing objects at a soldier is only advised if the soldier exists in the first place
+						if ( pSoldier )
+						{
+							if ( !AutoPlaceObject( pSoldier, &(*iter), FALSE ) )
+							{
+								AutoPlaceObjectToWorld(pSoldier, &(*iter), TRUE);
+							}
+						}
+						else
+						{
+							// put it on the ground //dnl ch75 281013
+							INT32 sGridNo = NOWHERE;
+							UINT8 ubLevel = 0;
+							for(UINT32 i=0; i<guiNumWorldItems; ++i)
+							{
+								if(gWorldItems[i].fExists && (pObj == &gWorldItems[i].object))
+								{
+									sGridNo = gWorldItems[i].sGridNo;
+									ubLevel = gWorldItems[i].ubLevel;
+									break;
+								}
+							}
+
+							if(sGridNo != NOWHERE)
+							{
+								if(guiCurrentItemDescriptionScreen == MAP_SCREEN && fShowMapInventoryPool)
+									AutoPlaceObjectInInventoryStash(&(*iter), sGridNo, ubLevel);
+								else
+									AddItemToPool(sGridNo, &(*iter), 1, ubLevel, WORLD_ITEM_REACHABLE, 0);
+							}
+						}
+						iter = tempAttachList.erase(iter);
+					}
+					else
+					{
+						++iter;
+					}
+				}
+			}
+			if(!tempAttachList.empty()){
+				fDoneRemovingProhibited = FALSE;
+			}
+
+			usAttachmentSlotIndexVector = GetItemSlots(pObj);
+			usInfiniteLoopCount++;
 		}
 	}
 	return;
@@ -5954,7 +5250,7 @@ held in the cursor that each active pocket can hold.*/
 extern BOOLEAN CompatibleAmmoForGun( OBJECTTYPE *pTryObject, OBJECTTYPE *pTestObject );
 BOOLEAN CanItemFitInVehicle( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj, INT8 bPos, BOOLEAN fDoingPlacement )
 {
-	if((UsingNewInventorySystem() == false) || !(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+	if(!(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
 		return(FALSE);
 	if(!vehicleInv[bPos])
 		return(FALSE);
@@ -5975,10 +5271,7 @@ BOOLEAN CanItemFitInPosition( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj, INT8 bPos
 	INT8	bNewPos = ITEM_NOT_FOUND;
 	UINT32	pRestrict=0;
 
-	// CHRISL: Only check valid pockets
-	if((UsingNewInventorySystem() == false) && !oldInv[bPos])
-		return(FALSE);
-	if((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) && UsingNewInventorySystem() == true)
+	if(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE)
 		return(CanItemFitInVehicle(pSoldier, pObj, bPos, fDoingPlacement));
 
 	ubSlotLimit = ItemSlotLimit( pObj, bPos, pSoldier );
@@ -5997,14 +5290,7 @@ BOOLEAN CanItemFitInPosition( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj, INT8 bPos
 				if (pSoldier->inv[HANDPOS].exists() == true && pSoldier->inv[SECONDHANDPOS].exists() == true)
 				{
 					// two items in hands; try moving the second one so we can swap
-					if (FitsInSmallPocket(&pSoldier->inv[SECONDHANDPOS]) == true)
-					{
-						bNewPos = FindEmptySlotWithin( pSoldier, BIGPOCKSTART, NUM_INV_SLOTS );
-					}
-					else
-					{
-						bNewPos = FindEmptySlotWithin( pSoldier, BIGPOCKSTART, MEDPOCKFINAL );
-					}
+					bNewPos = FindEmptySlotWithin( pSoldier, BIGPOCKSTART, NUM_INV_SLOTS );
 
 					if (bNewPos == NO_SLOT)
 					{
@@ -6161,45 +5447,27 @@ BOOLEAN CanItemFitInPosition( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj, INT8 bPos
 		case SMALLPOCK28POS:
 		case SMALLPOCK29POS:
 		case SMALLPOCK30POS:
-			if((UsingNewInventorySystem() == true))
-			{
-				//if(icLBE[bPos] == BPACKPOCKPOS && (!(pSoldier->flags.ZipperFlag) || (pSoldier->flags.ZipperFlag && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND)) && (gTacticalStatus.uiFlags & INCOMBAT))
-				if (icLBE[bPos] == BPACKPOCKPOS && (!(pSoldier->flags.ZipperFlag) || (pSoldier->flags.ZipperFlag && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND)) && (gTacticalStatus.uiFlags & INCOMBAT) && fDoingPlacement)
-					return( FALSE );
+			//if(icLBE[bPos] == BPACKPOCKPOS && (!(pSoldier->flags.ZipperFlag) || (pSoldier->flags.ZipperFlag && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND)) && (gTacticalStatus.uiFlags & INCOMBAT))
+			if (icLBE[bPos] == BPACKPOCKPOS && (!(pSoldier->flags.ZipperFlag) || (pSoldier->flags.ZipperFlag && gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND)) && (gTacticalStatus.uiFlags & INCOMBAT) && fDoingPlacement)
+				return( FALSE );
 
-				lbePocket = (pSoldier->inv[icLBE[bPos]].exists() == false) ? LoadBearingEquipment[Item[icDefault[bPos]].ubClassIndex].lbePocketIndex[icPocket[bPos]] : LoadBearingEquipment[Item[pSoldier->inv[icLBE[bPos]].usItem].ubClassIndex].lbePocketIndex[icPocket[bPos]];
-				if( lbePocket == 0 && LoadBearingEquipment[Item[pSoldier->inv[icLBE[bPos]].usItem].ubClassIndex].lbePocketsAvailable & (UINT16)pow((double)2, icPocket[bPos])){
-					lbePocket = GetPocketFromAttachment(&pSoldier->inv[icLBE[bPos]], icPocket[bPos]);
-				}
-				
-				pRestrict = LBEPocketType[lbePocket].pRestriction;
-				if(pRestrict != 0)
-					if(!(pRestrict & Item[pObj->usItem].usItemClass))
-						lbePocket = 0;
+			lbePocket = (pSoldier->inv[icLBE[bPos]].exists() == false) ? LoadBearingEquipment[Item[icDefault[bPos]].ubClassIndex].lbePocketIndex[icPocket[bPos]] : LoadBearingEquipment[Item[pSoldier->inv[icLBE[bPos]].usItem].ubClassIndex].lbePocketIndex[icPocket[bPos]];
+			if( lbePocket == 0 && LoadBearingEquipment[Item[pSoldier->inv[icLBE[bPos]].usItem].ubClassIndex].lbePocketsAvailable & (UINT16)pow((double)2, icPocket[bPos])){
+				lbePocket = GetPocketFromAttachment(&pSoldier->inv[icLBE[bPos]], icPocket[bPos]);
 			}
+			
+			pRestrict = LBEPocketType[lbePocket].pRestriction;
+			if(pRestrict != 0)
+				if(!(pRestrict & Item[pObj->usItem].usItemClass))
+					lbePocket = 0;
 			break;
 		default:
 			break;
 	}
 
-	if((UsingNewInventorySystem() == false))
-	{
-		if (ubSlotLimit == 0 && bPos >= SMALLPOCKSTART )
-		{
-			// doesn't fit!
-			return( FALSE );
-		}
-	}
-	else
-	{
-		// CHRISL: lbePocket==0 means pocket disabled.  ubSlotLimit==0 means pocket can't hold item
-		if ( lbePocket == 0 || ubSlotLimit == 0 )
-			return ( CompatibleAmmoForGun(pObj, &pSoldier->inv[bPos]) || ValidAttachment(pObj->usItem, &(pSoldier->inv[bPos]) ) || ValidLaunchable(pObj->usItem, pSoldier->inv[bPos].usItem) );
-
-		// CHRISL: Adjust parameters to include the new inventory system
-		if (ubSlotLimit == 0 && bPos >= BIGPOCKFINAL )
-			return( CompatibleAmmoForGun(pObj, &pSoldier->inv[bPos]) || ValidAttachment(pObj->usItem, &(pSoldier->inv[bPos]) ) || ValidLaunchable(pObj->usItem, pSoldier->inv[bPos].usItem) );
-	}
+	// CHRISL: lbePocket==0 means pocket disabled.  ubSlotLimit==0 means pocket can't hold item
+	if ( lbePocket == 0 || ubSlotLimit == 0 )
+		return ( CompatibleAmmoForGun(pObj, &pSoldier->inv[bPos]) || ValidAttachment(pObj->usItem, &(pSoldier->inv[bPos]) ) || ValidLaunchable(pObj->usItem, pSoldier->inv[bPos].usItem) );
 
 	return( TRUE );
 }
@@ -6577,11 +5845,6 @@ BOOLEAN PlaceObject( SOLDIERTYPE * pSoldier, INT8 bPos, OBJECTTYPE * pObj )
 			}
 		//if we didn't reload, then we know we are stacking or swapping!
 
-		if (IsSlotASmallPocket(bPos) == true && FitsInSmallPocket(pObj) == false) {
-			//there is nothing we can do, just return
-			return FALSE;
-		}
-
 		// CHRISL: When holding ammo and clicking on an appropriate ammo crate, add ammo to crate
 		if(Magazine[Item[pInSlot->usItem].ubClassIndex].ubMagType >= AMMO_BOX && Item[pObj->usItem].usItemClass == IC_AMMO && Magazine[Item[pObj->usItem].ubClassIndex].ubMagType < AMMO_BOX )
 		{
@@ -6671,7 +5934,7 @@ BOOLEAN PlaceObject( SOLDIERTYPE * pSoldier, INT8 bPos, OBJECTTYPE * pObj )
 	}
 
 	// ATE: Put this in to see if we should update the robot, if we were given a controller...
-	if ( pSoldier->bTeam == gbPlayerNum && fObjectWasRobotRemote )
+	if ( pSoldier->bTeam == OUR_TEAM && fObjectWasRobotRemote )
 	{
 		pSoldier->UpdateRobotControllerGivenController( );
 	}
@@ -6746,71 +6009,45 @@ bool PlaceInAnySlot(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, i
 			return true;
 	}
 
-	if(UsingNewInventorySystem() == true)
+	//CHRISL: Rather then a simple slot search, use PickPocket to find the most appropriate pocket to use
+	INT32	sPocket=-1, mPocket=-1, lPocket=-1;
+	UINT8	sCapacity=0;
+	UINT8	mCapacity=0;
+	UINT8	lCapacity=0;
+	UINT8	capacity=0;
+	int		bSlot;
+	
+	for( UINT8 i = 0; i < ubInitialNumberOfObjects; i++)
 	{
-		//CHRISL: Rather then a simple slot search, use PickPocket to find the most appropriate pocket to use
-		INT32	sPocket=-1, mPocket=-1, lPocket=-1;
-		UINT8	sCapacity=0;
-		UINT8	mCapacity=0;
-		UINT8	lCapacity=0;
-		UINT8	capacity=0;
-		int		bSlot;
-		
-		for( UINT8 i = 0; i < ubInitialNumberOfObjects; i++)
+		// pocket may not accomodate entire stack
+		for( UINT8 ubCurrentObjects = pObj->ubNumberOfObjects; ubCurrentObjects > 0; ubCurrentObjects--)
 		{
-			// pocket may not accomodate entire stack
-			for( UINT8 ubCurrentObjects = pObj->ubNumberOfObjects; ubCurrentObjects > 0; ubCurrentObjects--)
-			{
-				//Start with active small pockets
-				sPocket=PickPocket(pSoldier, SMALLPOCKSTART, SMALLPOCKFINAL, pObj->usItem, ubCurrentObjects, &sCapacity, bExcludeSlot);
-				//Next search active medium pockets
-				mPocket=PickPocket(pSoldier, MEDPOCKSTART, MEDPOCKFINAL, pObj->usItem, ubCurrentObjects, &mCapacity, bExcludeSlot);
-				//Lastly search active big pockets
-				lPocket=PickPocket(pSoldier, BIGPOCKSTART, BIGPOCKFINAL, pObj->usItem, ubCurrentObjects, &lCapacity, bExcludeSlot);
-				//Finally, compare the three pockets we've found and return the pocket that is most logical to use
-				capacity = min(sCapacity, mCapacity);
-				capacity = min(lCapacity, capacity);
-				
-				// pocket can fit slot
-				if(capacity != 254)
-					break;
-			}
-
-			if(capacity == 254)	//no pocket found
-				return false;
-			else if(capacity == sCapacity)
-				bSlot = sPocket;
-			else if(capacity == mCapacity)
-				bSlot = mPocket;
-			else if(capacity == lCapacity)
-				bSlot = lPocket;
+			//Start with active small pockets
+			sPocket=PickPocket(pSoldier, SMALLPOCKSTART, SMALLPOCKFINAL, pObj->usItem, ubCurrentObjects, &sCapacity, bExcludeSlot);
+			//Next search active medium pockets
+			mPocket=PickPocket(pSoldier, MEDPOCKSTART, MEDPOCKFINAL, pObj->usItem, ubCurrentObjects, &mCapacity, bExcludeSlot);
+			//Lastly search active big pockets
+			lPocket=PickPocket(pSoldier, BIGPOCKSTART, BIGPOCKFINAL, pObj->usItem, ubCurrentObjects, &lCapacity, bExcludeSlot);
+			//Finally, compare the three pockets we've found and return the pocket that is most logical to use
+			capacity = min(sCapacity, mCapacity);
+			capacity = min(lCapacity, capacity);
 			
-			if(TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, NUM_INV_SLOTS) == true || fStackOrSingleSlot)
-				return true;
-		}
-	}
-	else
-	{
-		if (FitsInSmallPocket(pObj) == true) {
-			//try to PLACE in small pockets
-			for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
-				if (bSlot != bExcludeSlot && TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, NUM_INV_SLOTS) == true)
-					return true;
-
-				if(pObj->ubNumberOfObjects < ubInitialNumberOfObjects && fStackOrSingleSlot)
-					return true;
-			}
+			// pocket can fit slot
+			if(capacity != 254)
+				break;
 		}
 
-		//try to PLACE in big pockets, and possibly medium pockets
-		int bigPocketEnd = (UsingNewInventorySystem() == true) ? MEDPOCKFINAL : BIGPOCKFINAL;
-		for(int bSlot = BIGPOCKSTART; bSlot < bigPocketEnd; bSlot++) {
-			if (bSlot != bExcludeSlot && TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, bigPocketEnd) == true)
-				return true;
-
-			if(pObj->ubNumberOfObjects < ubInitialNumberOfObjects && fStackOrSingleSlot)
-				return true;
-		}
+		if(capacity == 254)	//no pocket found
+			return false;
+		else if(capacity == sCapacity)
+			bSlot = sPocket;
+		else if(capacity == mCapacity)
+			bSlot = mPocket;
+		else if(capacity == lCapacity)
+			bSlot = lPocket;
+		
+		if(TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, NUM_INV_SLOTS) == true || fStackOrSingleSlot)
+			return true;
 	}
 
 	return false;
@@ -6819,30 +6056,25 @@ bool PlaceInAnySlot(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, i
 bool PlaceInAnyPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, int bExcludeSlot)
 {
 	//first, try to STACK the item
-	if (FitsInSmallPocket(pObj) == true) {
-		//try to STACK in small pockets
-		for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
-			if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
-				return true;
-			}
+	//try to STACK in small pockets
+	for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
+		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
+			return true;
 		}
 	}
 
-	//try to STACK in big pockets, and possibly medium pockets
-	int bigPocketEnd = (UsingNewInventorySystem() == true) ? MEDPOCKFINAL : BIGPOCKFINAL;
+	//try to STACK in big and medium pockets
+	int bigPocketEnd = MEDPOCKFINAL;
 	for(int bSlot = BIGPOCKSTART; bSlot < bigPocketEnd; bSlot++) {
 		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
 			return true;
 		}
 	}
 
-
-	if (FitsInSmallPocket(pObj) == true) {
-		//try to PLACE in small pockets
-		for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
-			if (bSlot != bExcludeSlot && TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, NUM_INV_SLOTS) == true) {
-				return true;
-			}
+	//try to PLACE in small pockets
+	for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
+		if (bSlot != bExcludeSlot && TryToPlaceInSlot(pSoldier, pObj, fNewItem, bSlot, NUM_INV_SLOTS) == true) {
+			return true;
 		}
 	}
 	//try to PLACE in big pockets, and possibly medium pockets
@@ -6859,7 +6091,7 @@ bool PlaceInAnyBigOrMediumPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEA
 	//a special note, although some items do not fit in small pockets, and under the old system are restricted to big pockets,
 	//under the new system they are intended to fit in medium pockets, if the item size and the pocket agree
 	//An example would be a SMG fitting in a gun holster, which is medium.
-	int bigPocketEnd = (UsingNewInventorySystem() == true) ? MEDPOCKFINAL : BIGPOCKFINAL;
+	int bigPocketEnd = MEDPOCKFINAL;
 	//first, try to STACK the item
 	for(int bSlot = BIGPOCKSTART; bSlot < bigPocketEnd; bSlot++) {
 		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
@@ -6878,10 +6110,6 @@ bool PlaceInAnyBigOrMediumPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEA
 
 bool PlaceInAnySmallPocket(SOLDIERTYPE* pSoldier, OBJECTTYPE* pObj, BOOLEAN fNewItem, int bExcludeSlot)
 {
-	if (FitsInSmallPocket(pObj) == false) {
-		return false;
-	}
-
 	//first, try to STACK the item
 	for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
 		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
@@ -7015,17 +6243,15 @@ BOOLEAN AutoPlaceObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN fNew
 		}
 	}
 
-	if (FitsInSmallPocket(pObj) == true) {
-		//try to STACK in small pockets
-		for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
-			if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
-				return true;
-			}
+	//try to STACK in small pockets
+	for(int bSlot = SMALLPOCKSTART; bSlot < SMALLPOCKFINAL; bSlot++) {
+		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
+			return true;
 		}
 	}
 
-	//try to STACK in big pockets, and possibly medium pockets
-	int bigPocketEnd = (UsingNewInventorySystem() == true) ? MEDPOCKFINAL : BIGPOCKFINAL;
+	//try to STACK in big and medium pockets
+	int bigPocketEnd = MEDPOCKFINAL;
 	for(int bSlot = BIGPOCKSTART; bSlot < bigPocketEnd; bSlot++) {
 		if (bSlot != bExcludeSlot && TryToStackInSlot(pSoldier, pObj, bSlot) == true) {
 			return true;
@@ -7069,32 +6295,29 @@ BOOLEAN AutoPlaceObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN fNew
 			// which checks the hands first anyhow
 			//CHRISL: New switch.  Place items into Gunsling or Knife pocket is using NewInv, item is appropriate, and we
 			//	didn't manage to place in hands.
-			if(UsingNewInventorySystem() == true)
+			switch (pItem->usItemClass)
 			{
-				switch (pItem->usItemClass)
-				{
-					case IC_GUN:
-						if(pSoldier->inv[GUNSLINGPOCKPOS].exists() == false)	// Long Gun use Gun Sling
+				case IC_GUN:
+					if(pSoldier->inv[GUNSLINGPOCKPOS].exists() == false)	// Long Gun use Gun Sling
+					{
+						if( PlaceObject( pSoldier, GUNSLINGPOCKPOS, pObj, fNewItem ) )
 						{
-							if( PlaceObject( pSoldier, GUNSLINGPOCKPOS, pObj, fNewItem ) )
-							{
-								if (pObj->exists() == false || fStackOrSingleSlot)
-									return( TRUE );
-							}
+							if (pObj->exists() == false || fStackOrSingleSlot)
+								return( TRUE );
 						}
-						break;
-					case IC_THROWING_KNIFE:
-					case IC_BLADE:
-						if(pSoldier->inv[KNIFEPOCKPOS].exists() == false)	// Knife
+					}
+					break;
+				case IC_THROWING_KNIFE:
+				case IC_BLADE:
+					if(pSoldier->inv[KNIFEPOCKPOS].exists() == false)	// Knife
+					{
+						if( PlaceObject( pSoldier, KNIFEPOCKPOS, pObj, fNewItem ) )
 						{
-							if( PlaceObject( pSoldier, KNIFEPOCKPOS, pObj, fNewItem ) )
-							{
-								if (pObj->exists() == false || fStackOrSingleSlot)
-									return( TRUE );
-							}
+							if (pObj->exists() == false || fStackOrSingleSlot)
+								return( TRUE );
 						}
-						break;
-				}
+					}
+					break;
 			}
 			break;
 		case IC_ARMOUR:
@@ -7167,9 +6390,6 @@ BOOLEAN AutoPlaceObject( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN fNew
 			break;
 		// CHRISL:
 		case IC_LBEGEAR:
-			if(UsingNewInventorySystem() == false) {
-				break;
-			}
 			lbeClass = LoadBearingEquipment[pItem->ubClassIndex].lbeClass;
 			if(lbeClass == THIGH_PACK)	// Thigh pack
 			{
@@ -7931,8 +7151,7 @@ BOOLEAN CreateGun( UINT16 usItem, INT16 bStatus, OBJECTTYPE * pObj )
 	}
 
 	//WarmSteel - Init item slots.
-	if(UsingNewAttachmentSystem()==true)
-		InitItemAttachments(pObj);
+	InitItemAttachments(pObj);
 
 	//ADB ubWeight has been removed, see comments in OBJECTTYPE
 	//pObj->ubWeight = CalculateObjectWeight( pObj );
@@ -7952,8 +7171,7 @@ BOOLEAN CreateAmmo( UINT16 usItem, OBJECTTYPE * pObj, UINT16 ubShotsLeft )
 	(*pObj)[0]->data.ubShotsLeft = ubShotsLeft;
 
 	//WarmSteel - Init attachment slots.
-	if(UsingNewAttachmentSystem()==true)
-		InitItemAttachments(pObj);
+	InitItemAttachments(pObj);
 
 	//ADB ubWeight has been removed, see comments in OBJECTTYPE
 	//pObj->ubWeight = CalculateObjectWeight( pObj );
@@ -8036,8 +7254,7 @@ BOOLEAN CreateItem( UINT16 usItem, INT16 bStatus, OBJECTTYPE * pObj )
 		//pObj->ubWeight = CalculateObjectWeight( pObj );
 		fRet = TRUE;
 		//WarmSteel - Init attachment slots.
-		if(UsingNewAttachmentSystem()==true)
-			InitItemAttachments(pObj);
+		InitItemAttachments(pObj);
 
 		if (Item[ usItem ].usItemClass == IC_ARMOUR)
 			(*pObj)[0]->data.sRepairThreshold = (200 + bStatus)/3;	// arbitrary threshold
@@ -8482,7 +7699,7 @@ BOOLEAN OBJECTTYPE::RemoveAttachment( OBJECTTYPE * pAttachment, OBJECTTYPE * pNe
 	}
 
 	//Removing an attachment can alter slots, check them.
-	if(UsingNewAttachmentSystem()==true && fRemoveProhibited){
+	if(fRemoveProhibited){
 		RemoveProhibitedAttachments(pSoldier, this, this->usItem);
 	}
 
@@ -8954,8 +8171,7 @@ BOOLEAN DamageItem( OBJECTTYPE * pObject, INT32 iDamage, BOOLEAN fOnGround, INT3
 					{
 						iter = (*pObject)[bLoop]->RemoveAttachmentAtIter(iter);
 
-						if(UsingNewAttachmentSystem()==true)
-							++iter;
+						++iter;
 					}
 				}
 			}
@@ -9062,12 +8278,6 @@ void CheckEquipmentForFragileItemDamage( SOLDIERTYPE *pSoldier, INT32 iDamage )
 
 BOOLEAN DamageItemOnGround( OBJECTTYPE * pObject, INT32 sGridNo, INT8 bLevel, INT32 iDamage, UINT8 ubOwner )
 {
-#ifdef JA2BETAVERSION
-	CHAR tmpMPDbgString[512];
-	sprintf(tmpMPDbgString,"DamageItemOnGround ( usItem : %i , sGridNo : %i , bLevel : %i , iDamage : %i , ubOwner : %i )\n",pObject->usItem, sGridNo , bLevel , iDamage , ubOwner );
-	MPDebugMsg(tmpMPDbgString);
-#endif
-
 	BOOLEAN			fBlowsUp;
 
 	fBlowsUp = DamageItem( pObject, iDamage, TRUE );
@@ -9079,7 +8289,7 @@ BOOLEAN DamageItemOnGround( OBJECTTYPE * pObject, INT32 sGridNo, INT8 bLevel, IN
 		// SANDRO - merc records
 		if ( (pObject->fFlags & OBJECT_ARMED_BOMB) && ((*pObject)[0]->data.misc.ubBombOwner > 1) )
 		{
-			if ( MercPtrs[ ((*pObject)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObject)[0]->data.misc.ubBombOwner - 2) ]->bTeam == gbPlayerNum ) 
+			if ( MercPtrs[ ((*pObject)[0]->data.misc.ubBombOwner - 2) ]->ubProfile != NO_PROFILE && MercPtrs[ ((*pObject)[0]->data.misc.ubBombOwner - 2) ]->bTeam == OUR_TEAM ) 
 				gMercProfiles[ MercPtrs[ ((*pObject)[0]->data.misc.ubBombOwner - 2) ]->ubProfile ].records.usExpDetonated++;
 		}
 
@@ -9236,186 +8446,125 @@ void WaterDamage( SOLDIERTYPE *pSoldier )
 	/////////////////////////////////////////////////////////////////////////////////////
 	// ADDED BY SANDRO - Ranger trait makes camouflage reduction lesser
 	// I've messed this part a little to be more clean, the different camouflaged traits have been merged into one
-	if ( gGameOptions.fNewTraitSystem)
+	// silversurfer: We only allow painting the face and hands now so in medium water camo shouldn't wear off anymore.
+	// reduce camouflage by 1% //2% per tile of deep water
+	// and 0% //1% for medium water
+	if (pSoldier->bCamo > 0 && !ProfileHasCamouflagedTrait(pSoldier->ubProfile))
 	{
-		// silversurfer: We only allow painting the face and hands now so in medium water camo shouldn't wear off anymore.
-		// reduce camouflage by 1% //2% per tile of deep water
-		// and 0% //1% for medium water
-		if (pSoldier->bCamo > 0 && !ProfileHasCamouflagedTrait(pSoldier->ubProfile))
+		if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
 		{
-			if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+			if ( pSoldier->MercInDeepWater( ) )
 			{
-				if ( pSoldier->MercInDeepWater( ) )
-				{
-					pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					//pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}
+				pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+				//pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}
 /*				else
-				{
-					pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}*/
-			}
-			else
 			{
-				if ( pSoldier->MercInDeepWater( ) )
-					pSoldier->bCamo = __max( 0, pSoldier->bCamo - 1 );	// 2
-				//else
-				//	pSoldier->bCamo = __max( 0, pSoldier->bCamo - 1 );
-			}
-
-			if ( pSoldier->bCamo <= 0 )
-			{
-				pSoldier->bCamo = 0;
-				camoWoreOff = TRUE;
-				// ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_CAMMO_WASHED_OFF], pSoldier->GetName() );
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_JUNGLE_WASHED_OFF], pSoldier->GetName() );
-			}
+				pSoldier->bCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}*/
 		}
-		if (pSoldier->urbanCamo > 0)
-		{
-			if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-				{
-					pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					//pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}
-/*				else
-				{
-					pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}*/
-			}
-			else
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-					pSoldier->urbanCamo = __max( 0, pSoldier->urbanCamo - 1);	// 2
-				//else
-				//	pSoldier->urbanCamo = __max( 0, pSoldier->urbanCamo - 1);
-			}
-
-			if ( pSoldier->urbanCamo <= 0 )
-			{
-				pSoldier->urbanCamo = 0;
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_URBAN_WASHED_OFF], pSoldier->GetName() );
-			}
-		}
-		if ( pSoldier->desertCamo > 0)
-		{
-			if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-				{
-					pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					//pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}
-/*				else
-				{
-					pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}*/
-			}
-			else
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-					pSoldier->desertCamo = __max( 0, pSoldier->desertCamo - 1);	// 2
-				//else
-				//	pSoldier->desertCamo = __max( 0, pSoldier->desertCamo - 1);
-			}
-
-			if ( pSoldier->desertCamo <= 0 )
-			{
-				pSoldier->desertCamo = 0;
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_DESERT_WASHED_OFF], pSoldier->GetName() );
-			}
-		}
-		if ( pSoldier->snowCamo > 0)
-		{
-			if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-				{
-					pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-					//pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}
-/*				else
-				{
-					pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
-				}*/
-			}
-			else
-			{
-				if ( pSoldier->MercInDeepWater( ) )
-					pSoldier->snowCamo = __max( 0, pSoldier->snowCamo - 1);	// 2
-				//else
-				//	pSoldier->snowCamo = __max( 0, pSoldier->snowCamo - 1);
-			}
-
-			if ( pSoldier->snowCamo <= 0 )
-			{
-				pSoldier->snowCamo = 0;
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_SNOW_WASHED_OFF], pSoldier->GetName() );
-			}
-		}
-	}
-	else if ( !HAS_SKILL_TRAIT( pSoldier, CAMOUFLAGED_OT ) ) // Old Camouflaged trait
-	{
-		// reduce camouflage by 2% per tile of deep water
-		// and 1% for medium water
-		if ( pSoldier->bCamo > 0 )
+		else
 		{
 			if ( pSoldier->MercInDeepWater( ) )
 				pSoldier->bCamo = __max( 0, pSoldier->bCamo - 1 );	// 2
 			//else
 			//	pSoldier->bCamo = __max( 0, pSoldier->bCamo - 1 );
-
-			if ( (pSoldier->bCamo)== 0)
-			{
-				camoWoreOff = TRUE;
-				// ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_CAMMO_WASHED_OFF], pSoldier->GetName() );
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_JUNGLE_WASHED_OFF], pSoldier->GetName() );
-			}
 		}
-		if ( pSoldier->urbanCamo > 0 )
+
+		if ( pSoldier->bCamo <= 0 )
+		{
+			pSoldier->bCamo = 0;
+			camoWoreOff = TRUE;
+			// ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_CAMMO_WASHED_OFF], pSoldier->GetName() );
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_JUNGLE_WASHED_OFF], pSoldier->GetName() );
+		}
+	}
+	if (pSoldier->urbanCamo > 0)
+	{
+		if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+		{
+			if ( pSoldier->MercInDeepWater( ) )
+			{
+				pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+				//pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}
+/*				else
+			{
+				pSoldier->urbanCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}*/
+		}
+		else
 		{
 			if ( pSoldier->MercInDeepWater( ) )
 				pSoldier->urbanCamo = __max( 0, pSoldier->urbanCamo - 1);	// 2
 			//else
 			//	pSoldier->urbanCamo = __max( 0, pSoldier->urbanCamo - 1);
-			
-			if ( (pSoldier->urbanCamo)== 0)
-			{
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_URBAN_WASHED_OFF], pSoldier->GetName() );
-			}
 		}
-		if ( pSoldier->desertCamo > 0 )
+
+		if ( pSoldier->urbanCamo <= 0 )
+		{
+			pSoldier->urbanCamo = 0;
+			camoWoreOff = TRUE;
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_URBAN_WASHED_OFF], pSoldier->GetName() );
+		}
+	}
+	if ( pSoldier->desertCamo > 0)
+	{
+		if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+		{
+			if ( pSoldier->MercInDeepWater( ) )
+			{
+				pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+				//pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}
+/*				else
+			{
+				pSoldier->desertCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}*/
+		}
+		else
 		{
 			if ( pSoldier->MercInDeepWater( ) )
 				pSoldier->desertCamo = __max( 0, pSoldier->desertCamo - 1);	// 2
 			//else
 			//	pSoldier->desertCamo = __max( 0, pSoldier->desertCamo - 1);
-			
-			if ( (pSoldier->desertCamo)== 0)
-			{
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_DESERT_WASHED_OFF], pSoldier->GetName() );
-			}
 		}
-		if ( pSoldier->snowCamo > 0 )
+
+		if ( pSoldier->desertCamo <= 0 )
+		{
+			pSoldier->desertCamo = 0;
+			camoWoreOff = TRUE;
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_DESERT_WASHED_OFF], pSoldier->GetName() );
+		}
+	}
+	if ( pSoldier->snowCamo > 0)
+	{
+		if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+		{
+			if ( pSoldier->MercInDeepWater( ) )
+			{
+				pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+				//pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}
+/*				else
+			{
+				pSoldier->snowCamo -= (Chance(__max(0, 100 - gSkillTraitValues.ubRACamoWornountSpeedReduction * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ))) ? 1 : 0 );
+			}*/
+		}
+		else
 		{
 			if ( pSoldier->MercInDeepWater( ) )
 				pSoldier->snowCamo = __max( 0, pSoldier->snowCamo - 1);	// 2
 			//else
 			//	pSoldier->snowCamo = __max( 0, pSoldier->snowCamo - 1);
-			
-			if ( (pSoldier->snowCamo)== 0)
-			{
-				camoWoreOff = TRUE;
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_SNOW_WASHED_OFF], pSoldier->GetName() );
-			}
-		}	
+		}
+
+		if ( pSoldier->snowCamo <= 0 )
+		{
+			pSoldier->snowCamo = 0;
+			camoWoreOff = TRUE;
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_SNOW_WASHED_OFF], pSoldier->GetName() );
+		}
 	}
 	/////////////////////////////////////////////////////////////////////////////////////
 
@@ -9428,7 +8577,7 @@ void WaterDamage( SOLDIERTYPE *pSoldier )
 		}
 	}
 
-	if ( pSoldier->bTeam == gbPlayerNum && pSoldier->aiData.bMonsterSmell > 0 )
+	if ( pSoldier->bTeam == OUR_TEAM && pSoldier->aiData.bMonsterSmell > 0 )
 	{
 		if ( pSoldier->MercInDeepWater( ) )
 		{
@@ -9769,12 +8918,6 @@ BOOLEAN ApplyCammo( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN *pfGoodAP
 BOOLEAN ApplyClothes( SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN fUseAPs )
 {
 	// this will only work with the new trait system
-	if (!gGameOptions.fNewTraitSystem)
-	{
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szCovertTextStr[STR_COVERT_ERROR_OLDTRAITS] );
-		return FALSE;
-	}
-
 	if ( !pSoldier || pObj->exists() == false )
 		return( FALSE );
 
@@ -9925,7 +9068,7 @@ BOOLEAN ApplyCanteen(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, BOOLEAN *pfGoodA
 		return( TRUE );
 	}
 
-	if (pSoldier->bTeam == gbPlayerNum)
+	if (pSoldier->bTeam == OUR_TEAM)
 	{
 		if (gMercProfiles[pSoldier->ubProfile].bSex == MALE)
 			PlayJA2Sample(DRINK_CANTEEN_MALE, RATE_11025, LOWVOLUME, 1, MIDDLEPAN);
@@ -10972,21 +10115,14 @@ INT32 GetAimLevelsTraitModifier( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj )
 	INT8 ubSkillModifier = 0;
 	INT8 iCTHSystem = UsingNewCTHSystem() ? -1 : 1;	// silversurfer: NCTH benefits from reduced levels, OCTH benefits from increased levels
 
-	if( gGameOptions.fNewTraitSystem )
-	{
-		if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_PISTOL || Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_M_PISTOL )
-			ubSkillModifier += gSkillTraitValues.ubGSAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, GUNSLINGER_NT ) * iCTHSystem;
-		else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN )
-			ubSkillModifier += gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ) * iCTHSystem;
-		else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE )
-			ubSkillModifier += max(gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS(pSoldier, RANGER_NT) / 2, gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS(pSoldier, SNIPER_NT)) * iCTHSystem;
-		else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE )
-			ubSkillModifier += gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ) * iCTHSystem;
-	}
-	else
-	{
-		ubSkillModifier += NUM_SKILL_TRAITS( pSoldier, PROF_SNIPER_OT ) * iCTHSystem;
-	}
+	if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_PISTOL || Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_M_PISTOL )
+		ubSkillModifier += gSkillTraitValues.ubGSAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, GUNSLINGER_NT ) * iCTHSystem;
+	else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_SHOTGUN )
+		ubSkillModifier += gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ) * iCTHSystem;
+	else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_RIFLE )
+		ubSkillModifier += max(gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS(pSoldier, RANGER_NT) / 2, gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS(pSoldier, SNIPER_NT)) * iCTHSystem;
+	else if ( Weapon[Item[pObj->usItem].ubClassIndex].ubWeaponType == GUN_SN_RIFLE )
+		ubSkillModifier += gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ) * iCTHSystem;
 
 	return (INT32)ubSkillModifier;
 }
@@ -11666,7 +10802,7 @@ INT16 GetVisionRangeBonus(SOLDIERTYPE * pSoldier, INT32 sSpot, INT8 bLevel)
 				}
 			}
 
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && gGameOptions.fNewTraitSystem)
+			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 			{
 				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
 			}
@@ -11831,7 +10967,7 @@ INT16 GetNightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 
 				}
 			}
 
-			if (sScopebonus > 0 && gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
+			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 			{
 				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
 			}
@@ -11966,7 +11102,7 @@ INT16 GetCaveVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 s
 				}
 			}
 
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && gGameOptions.fNewTraitSystem)
+			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 			{
 				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
 			}
@@ -12120,7 +11256,7 @@ INT16 GetDayVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sS
 				}
 			}
 
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && gGameOptions.fNewTraitSystem)
+			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 			{
 				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
 			}
@@ -12146,8 +11282,7 @@ INT16 GetDayVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sS
 				sItemBonus = BonusReduceMore(idiv(pItem->dayvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*pObj)[0]->data.objectStatus);
 
 				// sevenfm: bonus for scouts using binocs
-				if (gGameOptions.fNewTraitSystem &&
-					HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) &&
+				if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) &&
 					pSoldier->bSectorZ == 0 &&
 					pItem->dayvisionrangebonus > 0)
 				{
@@ -12269,7 +11404,7 @@ INT16 GetBrightLightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, 
 				}
 			}
 
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && gGameOptions.fNewTraitSystem)
+			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
 			{
 				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
 			}
@@ -12296,8 +11431,7 @@ INT16 GetBrightLightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, 
 				sItemBonus = BonusReduceMore(idiv(pItem->brightlightvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*pObj)[0]->data.objectStatus);
 
 				// sevenfm: bonus for scouts using binocs
-				if (gGameOptions.fNewTraitSystem &&
-					HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) &&
+				if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) &&
 					pSoldier->bSectorZ == 0 &&
 					pItem->brightlightvisionrangebonus > 0)
 				{
@@ -12605,7 +11739,7 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 		}
 
 		// SANDRO - STOMP traits - Scouting tunnel vision reduction with binoculars and similar
-		if (gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && pSoldier->bSectorZ == 0)
+		if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) && pSoldier->bSectorZ == 0)
 		{
 			bonus_binocs = max(0, (bonus_binocs - gSkillTraitValues.ubSCTunnelVisionReducedWithBinoculars));
 		}
@@ -13357,7 +12491,7 @@ OBJECTTYPE* FindAttachedBatteries( OBJECTTYPE * pObj )
 
 OBJECTTYPE* FindAttachedCleaningKit(OBJECTTYPE * pObj, UINT8 subObject)
 {
-	if (!UsingNewAttachmentSystem() || pObj->exists() == false)
+	if (pObj->exists() == false)
 		return 0;
 
 	for (attachmentList::iterator iter = (*pObj)[subObject]->attachments.begin(); iter != (*pObj)[subObject]->attachments.end(); ++iter)
@@ -13798,44 +12932,38 @@ INT16 GetWornCamo( SOLDIERTYPE * pSoldier )
 		if ( pSoldier->inv[bLoop].exists() == true )
 		{
 			ttl += GetCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-			if ( UsingNewInventorySystem() )
+			if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
 			{
-				if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
-				{
-					// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
-					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].camobonus );
-				}
-				else if ( bLoop == LEGPOS )
-				{
-					FLOAT fLegPenalty = 0;
-					// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
-					fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
-					fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
-					// Using thigh rigs. Only apply partial bonus from armor pants.
-					if ( fLegPenalty > 0 )
-						ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].camobonus * fLegPenalty / 2 );
-				}
+				// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
+				ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].camobonus );
+			}
+			else if ( bLoop == LEGPOS )
+			{
+				FLOAT fLegPenalty = 0;
+				// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
+				fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
+				fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
+				// Using thigh rigs. Only apply partial bonus from armor pants.
+				if ( fLegPenalty > 0 )
+					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].camobonus * fLegPenalty / 2 );
 			}
 		}
 	}
 
 	// CHRISL: Add additional loop for LBE items while using new inventory system
-	if((UsingNewInventorySystem() == true))
+	for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
 	{
-		for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
-		{
-			if ( pSoldier->inv[bLoop].exists() == true )
-				ttl += GetCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-		}
-
-		//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
-		if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
-		if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
-		if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
+		if ( pSoldier->inv[bLoop].exists() == true )
+			ttl += GetCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
 	}
+
+	//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
+	if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
+	if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
+	if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
 
 	// sevenfm: cannot have negative camo
 	ttl = max(ttl, 0);
@@ -13852,42 +12980,38 @@ INT16 GetWornUrbanCamo( SOLDIERTYPE * pSoldier )
 		if ( pSoldier->inv[bLoop].exists() == true )
 		{
 			ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-			if ( UsingNewInventorySystem() )
-				if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
-				{
-					// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
-					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].urbanCamobonus );
-				}
-				else if ( bLoop == LEGPOS )
-				{
-					FLOAT fLegPenalty = 0;
-					// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
-					fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
-					fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
-					// Using thigh rigs. Only apply partial bonus from armor pants.
-					if ( fLegPenalty > 0 )
-						ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].urbanCamobonus * fLegPenalty / 2 );
-				}
+			if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
+			{
+				// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
+				ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].urbanCamobonus );
+			}
+			else if ( bLoop == LEGPOS )
+			{
+				FLOAT fLegPenalty = 0;
+				// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
+				fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
+				fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
+				// Using thigh rigs. Only apply partial bonus from armor pants.
+				if ( fLegPenalty > 0 )
+					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].urbanCamobonus * fLegPenalty / 2 );
+			}
 		}
 	}
 
 	// CHRISL: Add additional loop for LBE items while using new inventory system
-	if((UsingNewInventorySystem() == true))
+	for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
 	{
-		for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
-		{
-			if ( pSoldier->inv[bLoop].exists() == true )
-				ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-		}
-
-		//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
-		if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
-		if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
-		if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
+		if ( pSoldier->inv[bLoop].exists() == true )
+			ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
 	}
+
+	//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
+	if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
+	if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
+	if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetUrbanCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
 
 	// sevenfm: cannot have negative camo
 	ttl = max(ttl, 0);
@@ -13904,42 +13028,38 @@ INT16 GetWornDesertCamo( SOLDIERTYPE * pSoldier )
 		if ( pSoldier->inv[bLoop].exists() == true )
 		{
 			ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-			if ( UsingNewInventorySystem() )
-				if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
-				{
-					// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
-					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].desertCamobonus );
-				}
-				else if ( bLoop == LEGPOS )
-				{
-					FLOAT fLegPenalty = 0;
-					// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
-					fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
-					fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
-					// Using thigh rigs. Only apply partial bonus from armor pants.
-					if ( fLegPenalty > 0 )
-						ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].desertCamobonus * fLegPenalty / 2 );
-				}
+			if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
+			{
+				// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
+				ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].desertCamobonus );
+			}
+			else if ( bLoop == LEGPOS )
+			{
+				FLOAT fLegPenalty = 0;
+				// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
+				fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
+				fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
+				// Using thigh rigs. Only apply partial bonus from armor pants.
+				if ( fLegPenalty > 0 )
+					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].desertCamobonus * fLegPenalty / 2 );
+			}
 		}
 	}
 
 	// CHRISL: Add additional loop for LBE items while using new inventory system
-	if((UsingNewInventorySystem() == true))
+	for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
 	{
-		for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
-		{
-			if ( pSoldier->inv[bLoop].exists() == true )
-				ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-		}
-
-		//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
-		if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
-		if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
-		if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
+		if ( pSoldier->inv[bLoop].exists() == true )
+			ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
 	}
+
+	//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
+	if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
+	if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
+	if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetDesertCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
 
 	// sevenfm: cannot have negative camo
 	ttl = max(ttl, 0);
@@ -13956,42 +13076,38 @@ INT16 GetWornSnowCamo( SOLDIERTYPE * pSoldier )
 		if ( pSoldier->inv[bLoop].exists() == true )
 		{
 			ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-			if ( UsingNewInventorySystem() )
-				if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
-				{
-					// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
-					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].snowCamobonus );
-				}
-				else if ( bLoop == LEGPOS )
-				{
-					FLOAT fLegPenalty = 0;
-					// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
-					fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
-					fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
-					// Using thigh rigs. Only apply partial bonus from armor pants.
-					if ( fLegPenalty > 0 )
-						ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].snowCamobonus * fLegPenalty / 2 );
-				}
+			if ( bLoop == VESTPOS && pSoldier->inv[VESTPOCKPOS].exists() )
+			{
+				// silversurfer: Using LBE vest. Only apply partial bonus from armor vest.
+				ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverVestModifier ) * Item[ pSoldier->inv[bLoop].usItem ].snowCamobonus );
+			}
+			else if ( bLoop == LEGPOS )
+			{
+				FLOAT fLegPenalty = 0;
+				// depending on how many leg LBE we use the camo effect of the armor pants is higher or lower
+				fLegPenalty += pSoldier->inv[LTHIGHPOCKPOS].exists();
+				fLegPenalty += pSoldier->inv[RTHIGHPOCKPOS].exists();
+				// Using thigh rigs. Only apply partial bonus from armor pants.
+				if ( fLegPenalty > 0 )
+					ttl -= (INT16)( ( 1.0 - gItemSettings.fCamoLBEoverPantsModifier ) * Item[ pSoldier->inv[bLoop].usItem ].snowCamobonus * fLegPenalty / 2 );
+			}
 		}
 	}
 
 	// CHRISL: Add additional loop for LBE items while using new inventory system
-	if((UsingNewInventorySystem() == true))
+	for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
 	{
-		for (bLoop = VESTPOCKPOS; bLoop <= BPACKPOCKPOS; bLoop++)
-		{
-			if ( pSoldier->inv[bLoop].exists() == true )
-				ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
-		}
-
-		//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
-		if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
-		if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
-		if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
-			ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
+		if ( pSoldier->inv[bLoop].exists() == true )
+			ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[bLoop]);
 	}
+
+	//tais: guns can be camouflaged, this will make gun camo have effect when in main/second hand or on gunsling, did a check for guns and nothing else, hope that's enough.
+	if (pSoldier->inv[HANDPOS].exists() == true && Item[pSoldier->inv[HANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[HANDPOS]);
+	if (pSoldier->inv[SECONDHANDPOS].exists() == true && Item[pSoldier->inv[SECONDHANDPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[SECONDHANDPOS]);
+	if (pSoldier->inv[GUNSLINGPOCKPOS].exists() == true && Item[pSoldier->inv[GUNSLINGPOCKPOS].usItem].usItemClass & IC_WEAPON)
+		ttl += GetSnowCamoBonus(pSoldier, &pSoldier->inv[GUNSLINGPOCKPOS]);
 
 	// sevenfm: cannot have negative camo
 	ttl = max(ttl, 0);
@@ -14035,10 +13151,6 @@ void ApplyEquipmentBonuses(SOLDIERTYPE * pSoldier)
 
 	if ( (newCamo > oldCamo || newUrbanCamo > oldUrbanCamo || newDesertCamo > oldDesertCamo || newSnowCamo > oldSnowCamo )&& pSoldier->bTeam == OUR_TEAM )
 	{
-		//CHRISL: This sound interferes with some RPC hiring in NewInv because of the camo bonus some LBE Vests give
-		if(UsingNewInventorySystem() == false)
-			pSoldier->DoMercBattleSound( BATTLE_SOUND_COOL1 );
-
 		// WANNE: Only call the method if oldCame != newCamo
 		if ( pSoldier->bInSector)
 			pSoldier->CreateSoldierPalettes( );
@@ -14459,7 +13571,7 @@ INT16 GetMinRangeForAimBonus( SOLDIERTYPE* pSoldier, OBJECTTYPE * pObj )
 		bonus = Item[pObj->usItem].minrangeforaimbonus;
 
 		// use active scope
-		if ( gGameExternalOptions.fScopeModes && pSoldier && pSoldier->bTeam == gbPlayerNum && Item[pObj->usItem].usItemClass == IC_GUN )
+		if ( gGameExternalOptions.fScopeModes && pSoldier && pSoldier->bTeam == OUR_TEAM && Item[pObj->usItem].usItemClass == IC_GUN )
 		{
 			std::map<INT8, OBJECTTYPE*> ObjList;
 			GetScopeLists(pSoldier, pObj, ObjList);
@@ -14702,15 +13814,10 @@ FLOAT GetScopeRangeMultiplier( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj, FLOAT d2
 	if ( iScopeFactor <= 1.0 )
 		rangeModifier = 1.0;
 
-	if( gGameOptions.fNewTraitSystem )
-	{
-		if(iScopeFactor > 5.0f)
-			rangeModifier -= (NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ) * 0.05f);
-		else
-			rangeModifier -= (NUM_SKILL_TRAITS( pSoldier, RANGER_NT ) * 0.05f);
-	}
+	if(iScopeFactor > 5.0f)
+		rangeModifier -= (NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ) * 0.05f);
 	else
-		rangeModifier -= (NUM_SKILL_TRAITS( pSoldier, PROF_SNIPER_OT ) * 0.05f);
+		rangeModifier -= (NUM_SKILL_TRAITS( pSoldier, RANGER_NT ) * 0.05f);
 
 	return rangeModifier;
 }
@@ -14768,7 +13875,7 @@ UINT8 AllowedAimingLevelsNCTH( SOLDIERTYPE *pSoldier, INT32 sGridNo )
 		if ( Item[pSoldier->inv[pSoldier->ubAttackingHand].usItem].usItemClass == IC_THROWING_KNIFE )
 		{
 			// minus the bonus for Throwing trait
-			if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, THROWING_NT ) )
+			if ( HAS_SKILL_TRAIT( pSoldier, THROWING_NT ) )
 			{
 				aimLevels -= gSkillTraitValues.ubTHBladesAimClicksAdded;
 			}
@@ -14899,7 +14006,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 				 if ( Item[pSoldier->inv[pSoldier->ubAttackingHand].usItem].usItemClass == IC_THROWING_KNIFE )
 				 {
 					 aimLevels = 2;
-					 if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, THROWING_NT ) )
+					 if ( HAS_SKILL_TRAIT( pSoldier, THROWING_NT ) )
 					 {
 						 aimLevels += gSkillTraitValues.ubTHBladesAimClicksAdded;
 					 }
@@ -14940,7 +14047,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 				 maxAimWithoutBipod = 4;
 
 				 // SANDRO - STOMP traits - Gunslinger bonus aim clicks
-				 if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, GUNSLINGER_NT ) )
+				 if ( HAS_SKILL_TRAIT( pSoldier, GUNSLINGER_NT ) )
 				 {
 					 //maxAimForType += (gSkillTraitValues.ubGSAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, GUNSLINGER_NT ));
 					 aimLevels += (gSkillTraitValues.ubGSAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, GUNSLINGER_NT ));
@@ -14961,7 +14068,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 				 maxAimWithoutBipod = 4;
 
 				 // silversurfer added this - STOMP traits - Ranger bonus aim clicks
-				 if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+				 if ( HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
 				 {
 					 //maxAimForType += (gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ));
 					 aimLevels += (gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ));
@@ -14988,7 +14095,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 				 maxAimWithoutBipod = 4;
 
 				 // SANDRO - STOMP traits - Sniper bonus aim clicks
-				 if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
+				 if ( HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
 				 {
 					 //maxAimForType += (gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ));
 					 aimLevels += (gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ));
@@ -15002,7 +14109,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 				 maxAimWithoutBipod = 4;
 
 				 // SANDRO - STOMP traits - Sniper bonus aim clicks
-				 if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
+				 if ( HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
 				 {
 					 //maxAimForType += (gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ));
 					 aimLevels += (gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ));
@@ -15121,8 +14228,7 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 			 if (pSoldier->InShock())
 			 {
 				 UINT8 ubMaxSuppressedAimLevels = 1;
-				 if (gGameOptions.fNewTraitSystem && 
-					 pSoldier->ubProfile != NO_PROFILE && 
+				 if (pSoldier->ubProfile != NO_PROFILE && 
 					 gMercProfiles[pSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_DAUNTLESS)
 				 {
 					 ubMaxSuppressedAimLevels++;
@@ -15177,21 +14283,21 @@ UINT8 AllowedAimingLevels(SOLDIERTYPE * pSoldier, INT32 sGridNo)
 
 				 // SANDRO - STOMP traits - Sniper bonus aim clicks
 				 if ((weaponType == GUN_AS_RIFLE || weaponType == GUN_RIFLE || weaponType == GUN_SN_RIFLE) &&
-					 gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
+					 HAS_SKILL_TRAIT( pSoldier, SNIPER_NT ) )
 				 {
 					 aimLevels += (gSkillTraitValues.ubSNAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, SNIPER_NT ));
 				 }
 			 }
 			 // SANDRO - STOMP traits - Gunslinger bonus aim clicks
 			 if ((weaponType == GUN_PISTOL || weaponType == GUN_M_PISTOL) &&
-				 gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, GUNSLINGER_NT ) )
+				 HAS_SKILL_TRAIT( pSoldier, GUNSLINGER_NT ) )
 			 {
 				 aimLevels += (gSkillTraitValues.ubGSAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, GUNSLINGER_NT ));
 			 }
 
 			 // silversurfer added this - STOMP traits - Ranger bonus aim clicks
 			 if ( weaponType == GUN_SHOTGUN &&
-				 gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
+				 HAS_SKILL_TRAIT( pSoldier, RANGER_NT ) )
 			 {
 				 aimLevels += (gSkillTraitValues.ubRAAimClicksAdded * NUM_SKILL_TRAITS( pSoldier, RANGER_NT ));
 			 }
@@ -15320,6 +14426,12 @@ INT16 GetWornStealth( SOLDIERTYPE * pSoldier )
 {
 	CHECKF(pSoldier);
 
+	// bugfix: tanks and vehicles do not gain worn stealth from internal armor or elite AI bonuses
+	if (TANK(pSoldier) || (pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE))
+	{
+		return 0;
+	}
+
 	//note: Stealth bonus is capped at 100
 	//note: Stealth is not a perk! Stealth bonus only applies to equipment, and stacks with camouflage
 	//note: stealth bonus is not affected by terrain like the camo bonus, otherwise they're very similar
@@ -15342,7 +14454,9 @@ INT16 GetWornStealth( SOLDIERTYPE * pSoldier )
 	}
 
 	// sevenfm: stealth for elite AI soldiers at night
+	// bugfix: restrict elite AI night stealth bonus to merc body types
 	if (pSoldier->bTeam == ENEMY_TEAM && 
+		IS_MERC_BODY_TYPE(pSoldier) &&
 		NightLight() && 
 		pSoldier->ubSoldierClass == SOLDIER_CLASS_ELITE &&
 		pSoldier->wornCamo < 65 &&
@@ -15370,7 +14484,6 @@ INT16 GetWornStealth( SOLDIERTYPE * pSoldier )
 
 		//if( AICheckIsSniper(pSoldier) )
 		if (pSoldier->stats.bMarksmanship > 90 &&
-			gGameOptions.fNewTraitSystem &&
 			HAS_SKILL_TRAIT(pSoldier, SNIPER_NT))
 		{
 			ubChance += 5 + ubProgress / 5;
@@ -16572,6 +15685,27 @@ BOOLEAN HasAttachmentUnderArmor(OBJECTTYPE * pObj)
 	return FALSE;
 }
 
+BOOLEAN HasAttachmentKneepads(OBJECTTYPE * pObj)
+{
+	if (pObj->exists())
+	{
+		// check all attachments
+		attachmentList::iterator iterend = (*pObj)[0]->attachments.end();
+		for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != iterend; ++iter)
+		{
+			if (iter->exists() &&
+				(Item[iter->usItem].usItemClass & IC_ARMOUR) &&
+				Item[iter->usItem].camobonus == 0 &&
+				Item[iter->usItem].urbanCamobonus == 0 &&
+				Item[iter->usItem].desertCamobonus == 0 &&
+				Item[iter->usItem].snowCamobonus == 0)
+				return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
 //DBrot: calculate the volume already taken up by other pouches attached to this carrier
 UINT8 GetVolumeAlreadyTaken(OBJECTTYPE * pObj, INT16 exceptSlot){
 	UINT8 sum=0;
@@ -16650,6 +15784,8 @@ BOOLEAN OBJECTTYPE::TransformObject( SOLDIERTYPE * pSoldier, UINT8 ubStatusIndex
 	// Constants for storing details about the original item.
 	OBJECTTYPE TempItem;
 	UINT16 usOrigItem = this->usItem;
+	UINT16 usOldHandItem = pSoldier ? pSoldier->inv[HANDPOS].usItem : NOTHING;
+	UINT16 usOldSecondHandItem = pSoldier ? pSoldier->inv[SECONDHANDPOS].usItem : NOTHING;
 	UINT32 uiOrigClass = Item[this->usItem].usItemClass;
 	UINT8 ubOrigNumObjects = this->ubNumberOfObjects;
 	INT16 ubOrigStatus = (*this)[ubStatusIndex]->data.objectStatus; //Madd: moved this up here, since it was getting corrupted when applied to multiple results -- all statuses were coming back as 0
@@ -17017,6 +16153,19 @@ BOOLEAN OBJECTTYPE::TransformObject( SOLDIERTYPE * pSoldier, UINT8 ubStatusIndex
 			// inventory due to lack of space.
 			swprintf(pStr, gzTransformationMessage[MSG_TRANSFORMATION_SPLIT_GROUND], Item[usOrigItem].szItemName, pSoldier->GetName());
 			DoScreenIndependantMessageBox( pStr, MSG_BOX_FLAG_OK, NULL );
+		}
+	}
+
+	// Reload soldier animation/stance when transforming equipped hand or visible gear items (fixes LOBOT sprite/stance desync)
+	if ( pSoldier != NULL && !fItemInPool && pSoldier->bInSector )
+	{
+		if ( usOldHandItem != pSoldier->inv[HANDPOS].usItem || usOldSecondHandItem != pSoldier->inv[SECONDHANDPOS].usItem )
+		{
+			pSoldier->ReLoadSoldierAnimationDueToHandItemChange( usOldHandItem, pSoldier->inv[HANDPOS].usItem );
+		}
+		else
+		{
+			SetSoldierAnimationSurface( pSoldier, pSoldier->usAnimState );
 		}
 	}
 
@@ -17650,15 +16799,18 @@ UINT8 GetInventorySleepModifier( SOLDIERTYPE *pSoldier )
 
 void AttachDefaultAttachments(OBJECTTYPE *pObj, BOOLEAN fAllDefaultAttachments)//dnl ch75 261013
 {
-	if(pObj->usItem && gGameOptions.ubAttachmentSystem)
+	if(pObj->usItem)
 	{
 		RemoveProhibitedAttachments(NULL, pObj, pObj->usItem);
 		//Madd: ok, so this drives me nuts -- why bother with default attachments if the map isn't going to load them for you?  
 		//this should fix that...
 		for(UINT8 cnt=0; cnt<MAX_DEFAULT_ATTACHMENTS; cnt++)
 		{
-			if(Item[pObj->usItem].defaultattachments[cnt] == NONE || !(gGameOptions.ubAttachmentSystem && Item[Item[pObj->usItem].defaultattachments[cnt]].inseparable || fAllDefaultAttachments))
+			// gemini: break on NONE, continue on non-inseparable default attachments so later inseparable entries are not skipped
+			if(Item[pObj->usItem].defaultattachments[cnt] == NONE)
 				break;
+			if(!(Item[Item[pObj->usItem].defaultattachments[cnt]].inseparable || fAllDefaultAttachments))
+				continue;
 			OBJECTTYPE defaultAttachment;
 			CreateItem(Item[pObj->usItem].defaultattachments[cnt], (*pObj)[0]->data.gun.bGunStatus, &defaultAttachment);
 			pObj->AttachObject(NULL, &defaultAttachment, FALSE);

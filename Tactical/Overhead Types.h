@@ -98,7 +98,7 @@
 #define	FLASH_SELECTOR_DELAY		4000
 #define	BLINK_SELECTOR_DELAY		250
 
-#define PTR_OURTEAM	 (pSoldier->bTeam == gbPlayerNum)
+#define PTR_OURTEAM	 (pSoldier->bTeam == OUR_TEAM)
 
 
 #define DONTLOOK				0
@@ -344,7 +344,8 @@ extern UINT8	giMAXIMUM_NUMBER_OF_CIVS;
 #define CREATURE_TEAM		2
 #define MILITIA_TEAM		3
 #define CIV_TEAM				4
-#define LAST_TEAM				LAN_TEAM_FOUR
+// Gemini: restore LAST_TEAM to CIV_TEAM (LAN_TEAM_FOUR had bLastID == 0 in SP, breaking Team[LAST_TEAM].bLastID loops)
+#define LAST_TEAM				CIV_TEAM
 #define	PLAYER_PLAN			5
 
 #define LAN_TEAM_ONE 6

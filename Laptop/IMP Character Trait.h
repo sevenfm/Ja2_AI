@@ -46,6 +46,5 @@ typedef enum
 INT8 iChosenCharacterTrait();
 
 STR16 gzIMPCharacterTraitText[];
-STR16 gzIMPAttitudesText[];
 
 #endif

@@ -39,7 +39,6 @@
 #include "text.h"			//	: add forced turn mode
 #include "font control.h"	//	: add forced turn mode
 #include "message.h"		//  : add forced turn mode
-#include "connect.h"
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
@@ -1296,13 +1295,7 @@ BOOLEAN InternalAddSoldierToSector( UINT8 ubID, BOOLEAN fCalculateDirection, BOO
 			}
 			else
 			{
-				if(is_client && (pSoldier->ubStrategicInsertionCode == INSERTION_CODE_GRIDNO)) 
-				{
-					sGridNo = pSoldier->sInsertionGridNo;
-					ubCalculatedDirection = pSoldier->ubDirection;
-				}
-				else 
-					sGridNo = FindGridNoFromSweetSpot( pSoldier, pSoldier->sInsertionGridNo, 7, &ubCalculatedDirection );
+				sGridNo = FindGridNoFromSweetSpot( pSoldier, pSoldier->sInsertionGridNo, 7, &ubCalculatedDirection );
 				//hayden
 				// ATE: Error condition - if nowhere use insertion gridno!				
 				if (TileIsOutOfBounds(sGridNo))
@@ -1319,28 +1312,28 @@ BOOLEAN InternalAddSoldierToSector( UINT8 ubID, BOOLEAN fCalculateDirection, BOO
 			// we thus count them as coming from north if they have valid usStrategicInsertionData
 			if ( pSoldier->ubStrategicInsertionCode == INSERTION_CODE_NORTH && pSoldier->usStrategicInsertionData )//|| pSoldier->sGridNo != NOWHERE )
 			{
-				if ( pSoldier->bSide == gbPlayerNum )
+				if ( pSoldier->bSide == OUR_TEAM )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_NORTH;
 				else if ( !pSoldier->aiData.bNeutral )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_NORTH_ENEMY;
 			}
 			else if ( pSoldier->ubStrategicInsertionCode == INSERTION_CODE_SOUTH )
 			{
-				if ( pSoldier->bSide == gbPlayerNum )
+				if ( pSoldier->bSide == OUR_TEAM )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_SOUTH;
 				else if ( !pSoldier->aiData.bNeutral )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_SOUTH_ENEMY;
 			}
 			else if ( pSoldier->ubStrategicInsertionCode == INSERTION_CODE_EAST )
 			{
-				if ( pSoldier->bSide == gbPlayerNum )
+				if ( pSoldier->bSide == OUR_TEAM )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_EAST;
 				else if ( !pSoldier->aiData.bNeutral )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_EAST_ENEMY;
 			}
 			else if ( pSoldier->ubStrategicInsertionCode == INSERTION_CODE_WEST )
 			{
-				if ( pSoldier->bSide == gbPlayerNum )
+				if ( pSoldier->bSide == OUR_TEAM )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_WEST;
 				else if ( !pSoldier->aiData.bNeutral )
 					gCurrentIncident.usIncidentFlags |= INCIDENT_ATTACKDIR_WEST_ENEMY;
@@ -1699,7 +1692,7 @@ void AddSoldierToSectorGridNo( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubDir
 	{
 		if ( !( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD ) )
 		{
-			if ( pSoldier->bTeam == gbPlayerNum )
+			if ( pSoldier->bTeam == OUR_TEAM )
 			{
 				RevealRoofsAndItems( pSoldier, TRUE, FALSE, pSoldier->pathing.bLevel, TRUE );
 
@@ -1723,7 +1716,7 @@ void AddSoldierToSectorGridNo( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubDir
 		}
 
 		// If he's an enemy... set presence
-		if ( !pSoldier->aiData.bNeutral && (pSoldier->bSide != gbPlayerNum ) )
+		if ( !pSoldier->aiData.bNeutral && (pSoldier->bSide != OUR_TEAM ) )
 		{
 			// ATE: Added if not bloodcats
 			// only do this once they are seen.....
@@ -1731,8 +1724,6 @@ void AddSoldierToSectorGridNo( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubDir
 			{
 				SetEnemyPresence( );
 				// ary-05/05/2009 : add forced turn mode : note : not for bloodcats..
-				//  : note : no forced turn mode option for Multi Player
-				if ( is_networked ) gGameSettings.fOptions[ TOPTION_TOGGLE_TURN_MODE ] = FALSE;
 				if ( gGameSettings.fOptions[ TOPTION_TOGGLE_TURN_MODE ])
 				{
 					if( !((gTacticalStatus.uiFlags & TURNBASED) && ( gTacticalStatus.uiFlags & INCOMBAT )) )

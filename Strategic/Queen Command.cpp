@@ -50,7 +50,6 @@
 	extern BOOLEAN gfClearCreatureQuest;
 #endif
 
-#include "connect.h"
 #include "Reinforcement.h"
 #include "MilitiaSquads.h"
 
@@ -241,8 +240,8 @@ UINT16 NumPlayerTeamMembersInSector( INT16 sSectorX, INT16 sSectorY, INT8 sSecto
 	UINT16 teammemberspresent = 0;
 
 	SOLDIERTYPE*		pTeamSoldier = NULL;
-	UINT16				bMercID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-	UINT16				bLastTeamID = gTacticalStatus.Team[gbPlayerNum].bLastID;
+	UINT16				bMercID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+	UINT16				bLastTeamID = gTacticalStatus.Team[OUR_TEAM].bLastID;
 	for ( pTeamSoldier = MercPtrs[bMercID]; bMercID <= bLastTeamID; ++bMercID, pTeamSoldier++ )
 	{
 		// we test several conditions before we allow adding an opinion
@@ -285,9 +284,6 @@ UINT8 NumNonPlayerTeamMembersInSector(INT16 sSectorX, INT16 sSectorY, UINT8 ubTe
 	if (ubTeam == ENEMY_TEAM)
 	{
 		ubNumTroops = (UINT8)(pSector->ubNumAdmins + pSector->ubNumTroops + pSector->ubNumElites);
-
-		if (is_networked)
-			ubNumTroops += numenemyLAN((UINT8)sSectorX, (UINT8)sSectorY); //hayden
 	}
 	else if (ubTeam == MILITIA_TEAM)
 	{
@@ -334,9 +330,6 @@ UINT8 NumEnemiesInSector( INT16 sSectorX, INT16 sSectorY )
 
 	pSector = &SectorInfo[ SECTOR( sSectorX, sSectorY ) ];
 	ubNumTroops = (UINT8)(pSector->ubNumAdmins + pSector->ubNumTroops + pSector->ubNumElites);
-	
-	if (is_networked)
-		ubNumTroops += numenemyLAN((UINT8)sSectorX,(UINT8)sSectorY ); //hayden
 
 	pGroup = gpGroupList;
 	while( pGroup )
@@ -703,31 +696,6 @@ BOOLEAN PrepareEnemyForSectorBattle()
 
 	pSector = &SectorInfo[ SECTOR( gWorldSectorX, gWorldSectorY ) ];
 
-	// OJW - 20090403 - override max ai in co-op
-	if (is_networked && is_server && gMaxEnemiesEnabled == 1)
-	{
-		float totalEnemies = (float)(pSector->ubNumAdmins + pSector->ubNumTroops + pSector->ubNumElites);
-		ubTotalAdmins = (unsigned int)(((float)pSector->ubNumAdmins / totalEnemies) * mapMaximumNumberOfEnemies);
-		ubTotalTroops = (unsigned int)(((float)pSector->ubNumTroops / totalEnemies) * mapMaximumNumberOfEnemies);
-		ubTotalElites = (unsigned int)(((float)pSector->ubNumElites / totalEnemies) * mapMaximumNumberOfEnemies);
-		totalEnemies = (float)(ubTotalAdmins + ubTotalTroops + ubTotalElites);
-
-		// take care of any rounding losses
-		while (totalEnemies < mapMaximumNumberOfEnemies)
-		{
-			// just fill out with standard troops
-			ubTotalTroops++;
-			totalEnemies++;
-		}
-
-		pSector->ubNumAdmins = ubTotalAdmins;
-		pSector->ubNumTroops = ubTotalTroops;
-		pSector->ubNumElites = ubTotalElites;
-		pSector->ubAdminsInBattle = 0;
-		pSector->ubTroopsInBattle = 0;
-		pSector->ubElitesInBattle = 0;
-	}
-	else
 	{
 
 	if( pSector->uiFlags & SF_USE_MAP_SETTINGS )
@@ -1196,12 +1164,7 @@ void ProcessQueenCmdImplicationsOfDeath( SOLDIERTYPE *pSoldier )
 						if( pGroup->ubGroupSize <= iMaxEnemyGroupSize && pGroup->pEnemyGroup->ubNumTroops != pGroup->pEnemyGroup->ubTroopsInBattle && !gfPendingEnemies ||
 								pGroup->ubGroupSize > iMaxEnemyGroupSize /*|| pGroup->pEnemyGroup->ubNumTroops > 50 || pGroup->pEnemyGroup->ubTroopsInBattle > 50*/ )
 						{
-							// haydent
-							if (!is_client)
-							{
-								DoScreenIndependantMessageBox( L"Group troop counters are bad.  What were the last 2-3 things to die, and how?  Save game and send to KM with info!!!", MSG_BOX_FLAG_OK, NULL );
-						
-							}
+							DoScreenIndependantMessageBox( L"Group troop counters are bad.  What were the last 2-3 things to die, and how?  Save game and send to KM with info!!!", MSG_BOX_FLAG_OK, NULL );
 						}
 					}
 				#endif
@@ -1303,8 +1266,7 @@ void ProcessQueenCmdImplicationsOfDeath( SOLDIERTYPE *pSoldier )
 									!pSector->ubNumTroops || !pSector->ubTroopsInBattle ||
 									pSector->ubNumTroops > gGameExternalOptions.ubGameMaximumNumberOfEnemies || pSector->ubTroopsInBattle > gGameExternalOptions.ubGameMaximumNumberOfEnemies )
 							{
-								if(!is_client)DoScreenIndependantMessageBox( L"Sector troop counters are bad.  What were the last 2-3 things to die, and how?  Save game and send to KM with info!!!", MSG_BOX_FLAG_OK, NULL );
-								//disabled: hayden.
+								DoScreenIndependantMessageBox( L"Sector troop counters are bad.  What were the last 2-3 things to die, and how?  Save game and send to KM with info!!!", MSG_BOX_FLAG_OK, NULL );
 							}
 						}
 					#endif
@@ -1539,15 +1501,6 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 	UINT8 ubInsertionCode;
 	UINT8 ubNumEnemy = pSector->ubNumElites + pSector->ubNumTroops + pSector->ubNumAdmins;
 
-	// haydent
-	if (is_networked)
-	{
-		if ((is_client && !is_server) || gEnemyEnabled == 0)
-		{
-			return;
-		}
-	}
-
 	if (!PlayerMercsInSector((UINT8)gWorldSectorX, (UINT8)gWorldSectorY, 0) && !CountAllMilitiaInSector(gWorldSectorX, gWorldSectorY) || !NumEnemiesInSector(gWorldSectorX, gWorldSectorY))
 		return;
 
@@ -1593,7 +1546,7 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 				// reinforcements from other sectors
 				if (!fTactical || 
 					gGameExternalOptions.fTacticalReinforcements && !SectorJammed() && 
-					(!gGameExternalOptions.fRadioOperatorReinforcements || !gGameOptions.fNewTraitSystem || !gGameExternalOptions.fAssignTraitsToEnemy || TeamHasActiveRadioOperator(ENEMY_TEAM)))
+					(!gGameExternalOptions.fRadioOperatorReinforcements || !gGameExternalOptions.fAssignTraitsToEnemy || TeamHasActiveRadioOperator(ENEMY_TEAM)))
 				{
 					ubInsertionCode = DoReinforcementAsPendingEnemy(gWorldSectorX, gWorldSectorY);
 				}
@@ -1754,10 +1707,10 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 				UINT8 ubGoodPoints;
 				// use random insertion code as default, try to find better later
 				UINT8 ubBestInsertionCode = Random(4);
-				UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, gbPlayerNum);
+				UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, OUR_TEAM);
 				for (UINT8 ubCode = 0; ubCode < 4; ubCode++)
 				{
-					ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, gbPlayerNum);
+					ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, OUR_TEAM);
 					if (ubGoodPoints > ubMaxGoodPoints)
 					{
 						ubBestInsertionCode = ubCode;
@@ -1783,10 +1736,10 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 				UINT8 ubGoodPoints;				
 				// use random insertion code as default, try to find better later
 				UINT8 ubBestInsertionCode = Random(4);
-				UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, gbPlayerNum);
+				UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, OUR_TEAM);
 				for (UINT8 ubCode = 0; ubCode < 4; ubCode++)
 				{
-					ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, gbPlayerNum);
+					ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, OUR_TEAM);
 					if (ubGoodPoints > ubMaxGoodPoints)
 					{
 						ubBestInsertionCode = ubCode;
@@ -1803,10 +1756,10 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 			UINT8 ubGoodPoints;
 			// use random insertion code as default, try to find better later
 			UINT8 ubBestInsertionCode = Random(4);
-			UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, gbPlayerNum);
+			UINT8 ubMaxGoodPoints = CountGoodMapEdgePoints(ubBestInsertionCode, TRUE, OUR_TEAM);
 			for (UINT8 ubCode = 0; ubCode < 4; ubCode++)
 			{
-				ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, gbPlayerNum);
+				ubGoodPoints = CountGoodMapEdgePoints(ubCode, TRUE, OUR_TEAM);
 				if (ubGoodPoints > ubMaxGoodPoints)
 				{
 					ubBestInsertionCode = ubCode;
@@ -2110,7 +2063,7 @@ void AddEnemiesToBattle( GROUP *pGroup, UINT8 ubStrategicInsertionCode, UINT8 ub
 		}
 
 		// Flugente: campaign stats
-		if ( IsOurSoldier(pSoldier) )
+		if ( pSoldier->bTeam == OUR_TEAM )
 			gCurrentIncident.usIncidentFlags |= INCIDENT_REINFORCEMENTS_PLAYERSIDE;
 		else
 			gCurrentIncident.usIncidentFlags |= INCIDENT_REINFORCEMENTS_ENEMY;

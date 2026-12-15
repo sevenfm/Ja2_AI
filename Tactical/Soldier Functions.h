@@ -25,4 +25,11 @@ void HandleCrowShadowVisibility( SOLDIERTYPE *pSoldier );
 
 //BOOLEAN DoesSoldierWearGasMask(SOLDIERTYPE *pSoldier);//dnl ch40 200909
 
+UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fHipStance );
+void PlaySoldierFootstepSound( SOLDIERTYPE *pSoldier );
+void HandleSystemNewAISituation( SOLDIERTYPE *pSoldier, BOOLEAN fResetABC );
+INT32 CheckBleeding( SOLDIERTYPE *pSoldier );
+void SoldierBleed( SOLDIERTYPE *pSoldier, BOOLEAN fBandagedBleed, BOOLEAN fAllowPoisoning );
+UINT32 SleepDartSuccumbChance( SOLDIERTYPE *pSoldier );
+
 #endif

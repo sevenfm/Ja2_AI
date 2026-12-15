@@ -1232,7 +1232,7 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 							if ( (-1*Result) > (pSoldier->stats.bStrength - 1))
 								Result = -1*(pSoldier->stats.bStrength - 1);
 							pSoldier->stats.bStrength += Result;
-							if ( gGameOptions.fNewTraitSystem && (Result <= 0) )
+							if ( Result <= 0 )
 							{
 								pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_STRENGTH ] -= Result;
 							}
@@ -1284,7 +1284,7 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 							if ( (-1*Result) > (pSoldier->stats.bAgility - 1))
 								Result = -1*(pSoldier->stats.bAgility - 1);
 							pSoldier->stats.bAgility += Result;
-							if ( gGameOptions.fNewTraitSystem && (Result <= 0) )
+							if ( Result <= 0 )
 							{
 								pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_AGILITY ] -= Result;
 							}
@@ -1336,7 +1336,7 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 							if ( (-1*Result) > (pSoldier->stats.bDexterity - 1))
 								Result = -1*(pSoldier->stats.bDexterity - 1);
 							pSoldier->stats.bDexterity += Result;
-							if ( gGameOptions.fNewTraitSystem && (Result <= 0) )
+							if ( Result <= 0 )
 							{
 								pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_DEXTERITY ] -= Result;
 							}
@@ -1388,7 +1388,7 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 							if ( (-1*Result) > (pSoldier->stats.bWisdom - 1))
 								Result = -1*(pSoldier->stats.bWisdom - 1);
 							pSoldier->stats.bWisdom += Result;
-							if ( gGameOptions.fNewTraitSystem && (Result <= 0) )
+							if ( Result <= 0 )
 							{
 								pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_WISDOM ] -= Result;
 							}
@@ -1441,7 +1441,7 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 								Result = -1*(pSoldier->stats.bLifeMax - 1);
 							pSoldier->stats.bLifeMax += Result;
 							pSoldier->stats.bLife += Result;
-							if ( gGameOptions.fNewTraitSystem && (Result <= 0) )
+							if ( Result <= 0 )
 							{
 								pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_HEALTH ] -= Result;
 							}
@@ -1513,7 +1513,7 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 							if ( (-1*Result) > (pSoldier->stats.bMarksmanship - 1))
 								Result = -1*(pSoldier->stats.bMarksmanship - 1);
 							pSoldier->stats.bMarksmanship += Result;
-							if ( gGameOptions.fNewTraitSystem && (Result <= 0) )
+							if ( Result <= 0 )
 							{
 								pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_MARKSMANSHIP ] -= Result;
 							}
@@ -1565,7 +1565,7 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 							if ( (-1*Result) > (pSoldier->stats.bLeadership - 1))
 								Result = -1*(pSoldier->stats.bLeadership - 1);
 							pSoldier->stats.bLeadership += Result;
-							if ( gGameOptions.fNewTraitSystem && (Result <= 0) )
+							if ( Result <= 0 )
 							{
 								pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_LEADERSHIP ] -= Result;
 							}
@@ -1617,7 +1617,7 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 							if ( (-1*Result) > (pSoldier->stats.bMechanical - 1))
 								Result = -1*(pSoldier->stats.bMechanical - 1);
 							pSoldier->stats.bMechanical += Result;
-							if ( gGameOptions.fNewTraitSystem && (Result <= 0) )
+							if ( Result <= 0 )
 							{
 								pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_MECHANICAL ] -= Result;
 							}
@@ -1669,7 +1669,7 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 							if ( (-1*Result) > (pSoldier->stats.bMedical - 1))
 								Result = -1*(pSoldier->stats.bMedical - 1);
 							pSoldier->stats.bMedical += Result;
-							if ( gGameOptions.fNewTraitSystem && (Result <= 0) )
+							if ( Result <= 0 )
 							{
 								pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_MEDICAL ] -= Result;
 							}
@@ -1721,7 +1721,7 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 							if ( (-1*Result) > (pSoldier->stats.bExplosive - 1))
 								Result = -1*(pSoldier->stats.bExplosive - 1);
 							pSoldier->stats.bExplosive += Result;
-							if ( gGameOptions.fNewTraitSystem && (Result <= 0) )
+							if ( Result <= 0 )
 							{
 								pSoldier->ubCriticalStatDamage[ DAMAGED_STAT_EXPLOSIVES ] -= Result;
 							}
@@ -1852,7 +1852,6 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 							///////////////////////////////////////////////////////////////////////////////////////////
 							// SANDRO - if our stat is damaged through facility event, make it healable
 							// Permanently lower certain stats...
-							if ( gGameOptions.fNewTraitSystem )
 							{
 								UINT8 ubStatDamageType = Random(4);
 								UINT8 ubStatDamage;
@@ -1895,24 +1894,6 @@ void HandleRisksForSoldierFacilityAssignment( SOLDIERTYPE *pSoldier, UINT8 ubFac
 									}
 									break;
 								}
-							}
-							else // old system
-							{
-								pSoldier->stats.bAgility	= __max(1, pSoldier->stats.bWisdom-5);
-								pSoldier->stats.bDexterity	= __max(1, pSoldier->stats.bDexterity-5);
-								pSoldier->stats.bStrength	= __max(1, pSoldier->stats.bStrength-5);
-								pSoldier->stats.bAgility	= __max(1, pSoldier->stats.bAgility-5);
-
-								// make those stats RED for a while...
-								// SANDRO - we don't need to do this with new system, as we simply show all damaged stats in red until healed
-								pSoldier->timeChanges.uiChangeWisdomTime = GetJA2Clock();
-								pSoldier->usValueGoneUp &= ~( WIS_INCREASE );
-								pSoldier->timeChanges.uiChangeDexterityTime = GetJA2Clock();
-								pSoldier->usValueGoneUp &= ~( DEX_INCREASE );
-								pSoldier->timeChanges.uiChangeStrengthTime = GetJA2Clock();
-								pSoldier->usValueGoneUp &= ~( STRENGTH_INCREASE );
-								pSoldier->timeChanges.uiChangeAgilityTime = GetJA2Clock();
-								pSoldier->usValueGoneUp &= ~( AGIL_INCREASE );
 							}
 
 							// export stat changes to profile

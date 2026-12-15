@@ -2641,28 +2641,6 @@ STR16 pPersonnelRecordsHelpTexts[] =
 };
 
 
-//These string correspond to enums used in by the SkillTrait enums in SoldierProfileType.h
-STR16 gzMercSkillText[] = 
-{
-	// SANDRO - tweaked this
-	L"No Skill",
-	L"Lock Picking",
-	L"Hand to Hand",		//JA25: modified
-	L"Electronics",
-	L"Night Operations",			//JA25: modified
-	L"Throwing",
-	L"Teaching",
-	L"Heavy Weapons",
-	L"Auto Weapons",
-	L"Stealthy",
-	L"Ambidextrous",
-	L"Thief",
-	L"Martial Arts",
-	L"Knifing",
-	L"Sniper",
-	L"Camouflage",						//JA25: modified					
-	L"(Expert)",
-};
 //////////////////////////////////////////////////////////
 // SANDRO - added this
 STR16 gzMercSkillTextNew[] = 
@@ -6177,8 +6155,6 @@ STR16	gzGIOScreenText[] =
 	L"Inventory / Attachments",
 	L"NOT USED",
 	L"NOT USED",
-	L"Load MP Game",
-	L"INITIAL GAME SETTINGS (Only the server settings take effect)",
 	// Added by SANDRO
 	L"Skill Traits",
 	L"Old",
@@ -6229,119 +6205,6 @@ STR16	gzGIOScreenText[] =
 	L"Merc Story Backgrounds",
 	L"Food System",
 	L"Bobby Ray Quantity",
-};
-
-STR16	gzMPJScreenText[] =
-{
-	L"MULTIPLAYER",
-	L"Join",
-	L"Host",
-	L"Cancel",
-	L"Refresh",
-	L"Player Name",
-	L"Server IP",
-	L"Port",
-	L"Server Name",
-	L"# Plrs",
-	L"Version",
-	L"Game Type",
-	L"Ping",
-	L"You must enter a player name.",
-	L"You must enter a valid server IP address. For example: 84.114.195.239",
-	L"You must enter a valid Server Port between 1 and 65535.",	
-};
-
-STR16 gzMPJHelpText[] =
-{
-	L"Visit http://webchat.quakenet.org/?channels=ja2-multiplayer to find other players.",
-	L"You can press 'y' to open the ingame chat window, after you have been connected to the server.",
-
-	L"HOST",
-	L"Enter '127.0.0.1' for the IP and the Port number should be greater than 60000.",
-	L"Be sure that the Port (UDP, TCP) is forwarded on your Router. For more information see: http://portforward.com",
-	L"You have to send (via IRC, ICQ, etc) your external IP (http://www.whatismyip.com) and the Port number to the other players.",
-	L"Click on 'Host' to host a new Multiplayer Game.",
-	
-	L"JOIN",
-	L"The host has to send (via IRC, ICQ, etc) you the external IP and the Port number.",
-	L"Enter the external IP and the Port number from the host.",
-	L"Click on 'Join' to join an already hosted Multiplayer Game.",
-};
-
-STR16	gzMPHScreenText[] =
-{
-	L"HOST GAME",
-	L"Start",
-	L"Cancel",
-	L"Server Name",
-	L"Game Type",
-	L"Deathmatch",
-	L"Team-Deathmatch",
-	L"Co-Operative",
-	L"Maximum Players",
-	L"Maximum Mercs",
-	L"Merc Selection",
-	L"Merc Hiring",
-	L"Hired by Player",
-	L"Starting Cash",
-	L"Allow Hiring Same Merc",
-	L"Report Hired Mercs",
-	L"Bobby Rays",
-	L"Sector Starting Edge",
-	L"You must enter a server name",
-	L"",
-	L"",
-	L"Starting Time",
-	L"",
-	L"",
-	L"Weapon Damage",
-	L"",
-	L"Timed Turns",
-	L"",
-	L"Enable Civilians in CO-OP",
-	L"",
-	L"Maximum Enemies in CO-OP",
-	L"Synchronize Game Directory",
-	L"MP Sync. Directory",
-	L"You must enter a file transfer directory.",
-	L"(Use '/' instead of '\\' for directory delimiters.)",
-	L"The specified synchronisation directory does not exist.",
-	L"1",
-	L"2",
-	L"3",
-	L"4",
-	L"5",
-	L"6",
-	// Max. Enemies / Report Hired Merc / Enable Civs in CO-OP
-	L"Yes",
-	L"No",
-	// Starting Time
-	L"Morning",
-	L"Afternoon",
-	L"Night",
-	// Starting Cash
-	L"Low",
-	L"Medium",
-	L"High",
-	L"Unlimited",
-	// Time Turns
-	L"Never",
-	L"Slow",
-	L"Medium",
-	L"Fast",
-	// Weapon Damage
-	L"Very low",
-	L"Low",
-	L"Normal",
-	// Merc Hire
-	L"Random",
-	L"Normal",
-	// Sector Edge
-	L"Random",
-	L"Selectable",
-	// Bobby Ray / Hire same merc
-	L"Disable",
-	L"Allow",
 };
 
 STR16 pDeliveryLocationStrings[] =
@@ -6529,8 +6392,6 @@ STR16 pMessageStrings[] =
 	L"Exit combat mode",
 	L"Forced Turn Mode Active, Entering Combat",
 	L"Successfully Saved the Game into the End Turn Auto Save slot.",
-	L"..\\SavedGames\\MP_SavedGames", //The name of the directory where games are saved
-	L"Client",
 	L"You cannot use the Old Inventory and the New Attachment System at the same time.",	// 90
 	
 	L"Auto Save #", //91		// Text des Auto Saves im Load Screen mit ID
@@ -7305,201 +7166,6 @@ STR16 NewInvMessage[] =
 	L"All owned backpacks picked up",
 };
 
-// WANNE - MP: Multiplayer messages
-STR16 MPServerMessage[] =
-{
-	// 0
-	L"Initiating RakNet server...",
-	L"Server started, waiting for connections...",
-	L"You must now connect with your client to the server by pressing '2'.",	// No more used
-	L"Server is already running.",
-	L"Server failed to start. Terminating.",
-	// 5
-	L"%d/%d clients are ready for realtime-mode.",
-	L"Server disconnected and shutdown.",
-	L"Server is not running.",
-	L"Clients are still loading, please wait...",
-	L"You cannot change dropzone after the server has started.",
-	// 10
-	L"Sent file '%S' - 100/100",
-	L"Finished sending files to '%S'.",
-	L"Started sending files to '%S'.",
-	L"Use the Airspace view to select a map you wish to play. If you want to change the map you have to do this before clicking the 'Start Game' button.",
-};
-
-STR16 MPClientMessage[] =
-{
-	// 0
-	L"Initiating RakNet client...",		
-	L"Connecting to IP: %S ...",
-	L"Received game settings:",
-	L"You are already connected.",
-	L"You are already connecting...",
-	// 5
-	L"Client #%d - '%S' has hired '%s'.",
-	L"Client #%d - '%S' has hired another merc.",
-	L"You are ready - Total ready = %d/%d.",
-	L"You are no longer ready - Total ready = %d/%d.",
-	L"Starting battle...",
-	// 10
-	L"Client #%d - '%S' is ready - Total ready = %d/%d.",
-	L"Client #%d - '%S' is no longer ready - Total ready = %d/%d",
-	L"You are ready. Awaiting other clients... Press 'OK' if you are not ready anymore.",
-	L"Let us the battle begin!",
-	L"A client must be running for starting the game.",
-	// 15
-	L"Game cannot start. No mercs are hired...",
-	L"Awaiting 'OK' from server to unlock the laptop...",
-	L"Interrupted",
-	L"Finish from interrupt",
-	L"Mouse grid coordinates:",
-	// 20
-	L"X: %d, Y: %d",
-	L"Grid number: %d",
-	L"Server only feature",
-	L"Choose server manual override stage:  ('1' - Enable laptop/hiring)  ('2' - Launch/load level)  ('3' - Unlock UI)  ('4' - Finish placement)",	
-	L"Sector=%s, Max. clients=%d, Max. mercs=%d, Game type=%d, Same merc=%d, Damage multiplier=%f, Timed turns=%d, Secs/Tic=%d, Disable Bobby Ray=%d, Disable Aim/Merc Equipment=%d, Disable Morale=%d, Testing=%d.",
-	// 25
-	L"",	//not used any more
-	L"New connection: Client #%d - '%S'.",
-	L"Team: %d.",//not used any more
-	L"'%s' (client %d - '%S') was killed by '%s' (client %d - '%S').",
-	L"Kicked client #%d - '%S'.",
-	// 30
-	L"Start a new turn for the selected client. #1: %S, #2: %S, #3: %S, #4: %S",
-	L"Starting turn for client #%d.",
-	L"Requesting for realtime...",
-	L"Switched back to realtime.",
-	L"Error: Something went wrong switching back.",
-	// 35
-	L"Unlock laptop for hiring? (Are all clients connected?)",
-	L"The server has unlocked the laptop. Begin hiring!",
-	L"Interruptor.",
-	L"You cannot change dropzone if you are only the client and not the server.",
-	L"You declined the offer to surrender.",
-	// 40
-	L"All your mercs are wiped dead!",
-	L"Spectator mode enabled.",
-	L"You have been defeated!",
-	L"Sorry, climbing is disable in a multiplayer game.",
-	L"You Hired '%s'",
-	// 45
-	L"You can't change the map once purchasing has commenced.",
-	L"Map changed to '%s'.",
-	L"Client '%s' disconnected, removing from game",
-	L"You were disconnected from the game. Returning to Main Menu.",
-	L"Connection failed, Retrying in 5 seconds, %i retries left...",
-	//50
-	L"Connection failed, giving up...",
-	L"You cannot start the game until another player has connected.",
-	L"%s : %s",
-	L"Send to all",
-	L"Allies only",
-	// 55
-	L"Cannot join game. This game has already started.",
-	L"%s (team): %s",
-	L"#%i - '%s'",
-	L"%S - 100/100",
-	L"%S - %i/100",
-	// 60
-	L"Received all files from server.",
-	L"'%S' finished downloading from server.",
-	L"'%S' started downloading from server.",
-	L"Cannot start the game until all clients have finished receiving files.",
-	L"This server requires that you download modified files to play, do you wish to continue?",
-	// 65
-	L"Press 'Ready' to enter tactical screen.",
-	L"Cannot connect because your version %S is different from the server version %S.",
-	L"You killed an enemy soldier.",
-	L"Cannot start the game, because all teams are the same.",
-	L"The server has choosen New Inventory (NIV), but your screen resolution does not support NIV.",
-	// 70
-	L"Could not save received file '%S'",
-	L"%s's bomb was disarmed by %s",
-	L"You loose, what a shame",	// All over red rover
-	L"Spectator mode disabled",
-	L"Choose client to kick from game. #1: <Cancel>, #2: %S, #3: %S, #4: %S",
-	// 75
-	L"Team %s is wiped out.",
-	L"Client failed to start. Terminating.",
-	L"Client disconnected and shutdown.",
-	L"Client is not running.",
-	L"INFO: If the game is stuck (the opponents progress bar is not moving), notify the server to press ALT + E to give the turn back to you!",
-	// 80
-	L"AI's turn - %d left",
-};
-
-STR16 gszMPEdgesText[] =
-{
-	L"N",
-	L"E",
-	L"S",
-	L"W",
-	L"C",	// "C"enter
-};
-
-STR16 gszMPTeamNames[] =
-{
-	L"Foxtrot",
-	L"Bravo",
-	L"Delta",
-	L"Charlie",
-	L"N/A",		// Acronym of Not Applicable
-};
-
-STR16 gszMPMapscreenText[] =
-{
-	L"Game Type: ",
-	L"Players: ",
-	L"Mercs each: ",
-	L"You cannot change starting edge once Laptop is unlocked.",
-	L"You cannot change teams once the Laptop is unlocked.",
-	L"Random Mercs: ",
-	L"Y",
-	L"Difficulty:",
-	L"Server Version:",
-};
-
-STR16 gzMPSScreenText[] =
-{
-	L"Scoreboard",
-	L"Continue",
-	L"Cancel",
-	L"Player",
-	L"Kills",
-	L"Deaths",
-	L"Queen's Army",
-	L"Hits",
-	L"Misses",
-	L"Accuracy",
-	L"Damage Dealt",
-	L"Damage Taken",
-	L"Please wait for the server to press 'Continue'."
-};
-
-STR16 gzMPCScreenText[] =
-{
-	L"Cancel",
-	L"Connecting to Server",
-	L"Getting Server Settings",
-	L"Downloading custom files",
-	L"Press 'ESC' to cancel or 'Y' to chat",
-	L"Press 'ESC' to cancel",
-	L"Ready"
-};
-
-STR16 gzMPChatToggleText[] =
-{
-	L"Send to All",
-	L"Send to Allies only",
-};
-
-STR16 gzMPChatboxText[] =
-{
-	L"Multiplayer Chat",
-	L"'ENTER' to send, 'ESC' to cancel",
-};
-
 // Following strings added - SANDRO
 STR16 pSkillTraitBeginIMPStrings[] =
 {
@@ -7528,21 +7194,6 @@ STR16 pCharacterTraitBeginIMPStrings[] =
 	L"I.M.P. Character Analysis",
 	L"The analysis of your character is the next step on your profile creation. On the first page you will be shown a list of character traits to choose. We imagine you could identify yourself with more of them, but here you will be able to pick only one. Choose the one which you feel aligned with mostly. ",
 	L"The second page enlists possible disabilities you might have. If you suffer from any of these disabilities, choose which one (we believe that everyone has only one such disablement). Be honest, as it is important to inform potential employers of your true condition.",
-};
-
-STR16 gzIMPAttitudesText[]=
-{
-	L"Normal",
-	L"Friendly",
-	L"Loner",
-	L"Optimist",
-	L"Pessimist",
-	L"Aggressive",
-	L"Arrogant",
-	L"Big Shot",
-	L"Asshole",
-	L"Coward",
-	L"I.M.P. Attitudes",
 };
 
 STR16 gzIMPCharacterTraitText[]=
@@ -8552,7 +8203,8 @@ STR16	szFoodTextStr[]=
 	L"%s's strength was damaged due to lack of water!",
 	L"%s's health was damaged due to excessive drinking!",
 	L"%s's health was damaged due to lack of water!",
-	L"Sectorwide canteen filling not possible, Food System is off!"
+	// Gemini: fix missing comma that shifted STR_FOOD_HUNGRY/STR_FOOD_THIRSTY out of bounds
+	L"Sectorwide canteen filling not possible, Food System is off!",
 	L"%s is hungry!",
 	L"%s is thirsty!",
 };
@@ -9408,4 +9060,8 @@ STR16 szIMPGearPocketText[] =
 	L"Select additional items", //SMALLPOCK30POS
 	L"Left click to select item / Right click to close window",
 };
+
+// Gemini: compile-time string-table size guards
+#include "TextTableAsserts.h"
+
 #endif //ENGLISH

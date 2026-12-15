@@ -477,9 +477,18 @@ extern bool gbForceWeaponReady;
 extern bool gbForceBinocsReady;
 extern bool gbForceWhiteSpot;
 
+extern BOOLEAN gfReportHitChances;
+extern BOOLEAN fCalculateCTHDuringGunfire;
+
 extern INT32 EffectiveArmour( OBJECTTYPE * pObj );
 extern INT8 ArmourVersusExplosivesPercent( SOLDIERTYPE * pSoldier );
 extern BOOLEAN FireWeapon( SOLDIERTYPE *pSoldier , INT32 sTargetGridNo );
+extern BOOLEAN UseGun( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo );
+extern BOOLEAN UseGunNCTH( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo );
+extern BOOLEAN UseBlade( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo );
+extern void AdjustImpactByHitLocation( INT32 iImpact, UINT8 ubHitLocation, INT32 * piNewImpact, INT32 * piImpactForCrits, BOOLEAN fFlame );
+extern BOOLEAN WillExplosiveWeaponFail( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj );
+extern void PlayWeaponSound( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjHand, OBJECTTYPE *pObjAttHand, UINT16 usItem );
 extern void WeaponHit( UINT16 usSoldierID, UINT16 usWeaponIndex, INT16 sDamage, INT16 sBreathLoss, UINT16 usDirection, INT16 sXPos, INT16 sYPos, INT16 sZPos, INT16 sRange , UINT8 ubAttackerID, BOOLEAN fHit, UINT8 ubSpecial, UINT8 ubHitLocation );
 extern void StructureHit( INT32 iBullet, UINT16 usWeaponIndex, INT16 bWeaponStatus, UINT8 ubAttackerID, UINT16 sXPos, INT16 sYPos, INT16 sZPos, UINT16 usStructureID, INT32 iImpact, BOOLEAN fStopped );
 void WindowHit(INT32 sGridNo, UINT16 usStructureID, BOOLEAN fBlowWindowSouth, BOOLEAN fLargeForce, BOOLEAN fSound = TRUE);

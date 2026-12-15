@@ -667,14 +667,7 @@ void AddIMPColorChoiceButtons()
 		MSYS_SetBtnUserData( giIMPColorChoiceButton[10], 0, 10 );
 		SetButtonCursor( giIMPColorChoiceButton[10], CURSOR_WWW);
 		CHAR16 sBadAssHelpText[200];
-		if( gGameOptions.fNewTraitSystem )
-		{
-			swprintf( sBadAssHelpText, L"%s%s", gzIMPColorChoosingText[4], gzIMPColorChoosingText[5]);
-		}
-		else
-		{
-			swprintf( sBadAssHelpText, L"%s", gzIMPColorChoosingText[4]);
-		}
+		swprintf( sBadAssHelpText, L"%s%s", gzIMPColorChoosingText[4], gzIMPColorChoosingText[5]);
 		SetButtonFastHelpText( giIMPColorChoiceButton[ 10 ], sBadAssHelpText );
 
 

@@ -1917,196 +1917,156 @@ void SetAttributes( void )
 	// SANDRO - determine minimum attribute values due to chosen traits
 
 	// For new trait system only though
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		// reset bonus pts
-		iCurrentBonusPoints = gGameExternalOptions.iImpAttributePoints;
-		//Determine if the player has any extra points
-		iExtraPoints += iPlayersAttributePointsBonusForDisabilitySelected();
-		iExtraPoints += DoesPlayerHaveExtraAttibutePointsToDistributeBasedOnSkillSelection();
+	// reset bonus pts
+	iCurrentBonusPoints = gGameExternalOptions.iImpAttributePoints;
+	//Determine if the player has any extra points
+	iExtraPoints += iPlayersAttributePointsBonusForDisabilitySelected();
+	iExtraPoints += DoesPlayerHaveExtraAttibutePointsToDistributeBasedOnSkillSelection();
 
-		if( iExtraPoints > 0 )
-			iCurrentBonusPoints += iExtraPoints;
+	if( iExtraPoints > 0 )
+		iCurrentBonusPoints += iExtraPoints;
 
-		// Get Strength minimum
-		iStrengthMinimum = StrengthRequiredDueToMajorSkills();
-		if ( iStrengthMinimum < gGameExternalOptions.iMinAttribute )
-			iStrengthMinimum = gGameExternalOptions.iMinAttribute;
-
-		iStrengthMinimum += StrengthRequiredAdjustmentForMinorTraits( iStrengthMinimum );
-
-		// hehehe, make the alternative weapon holding anim requiring a big strength
-		if ( bBadAssSelected() && iStrengthMinimum < 80 )
-			iStrengthMinimum = 80;
-
-		if ( iStrengthMinimum > gGameExternalOptions.iMaxAttribute )
-			iStrengthMinimum = gGameExternalOptions.iMaxAttribute;
-
-		iCurrentStrength = iStrengthMinimum; 
-		iCurrentBonusPoints -= iStrengthMinimum;
-
-		// Get Agility minimum
-		iAgilityMinimum = AgilityRequiredDueToMajorSkills();
-		if ( iAgilityMinimum < gGameExternalOptions.iMinAttribute )
-			iAgilityMinimum = gGameExternalOptions.iMinAttribute;
-
-		iAgilityMinimum += AgilityRequiredAdjustmentForMinorTraits( iAgilityMinimum );
-
-		if ( iAgilityMinimum > gGameExternalOptions.iMaxAttribute )
-			iAgilityMinimum = gGameExternalOptions.iMaxAttribute;
-
-		iCurrentAgility = iAgilityMinimum; 
-		iCurrentBonusPoints -= iAgilityMinimum;
-
-		// Get Dexterity minimum
-		iDexterityMinimum = DexterityRequiredDueToMajorSkills();
-		if ( iDexterityMinimum < gGameExternalOptions.iMinAttribute )
-			iDexterityMinimum = gGameExternalOptions.iMinAttribute;
-
-		iDexterityMinimum += DexterityRequiredAdjustmentForMinorTraits( iDexterityMinimum );
-
-		if ( iDexterityMinimum > gGameExternalOptions.iMaxAttribute )
-			iDexterityMinimum = gGameExternalOptions.iMaxAttribute;
-
-		iCurrentDexterity = iDexterityMinimum; 
-		iCurrentBonusPoints -= iDexterityMinimum;
-
-		// Get Health minimum
-		iHealthMinimum = HealthRequiredDueToMajorSkills();
-		if ( iHealthMinimum <= 0 )
-			iHealthMinimum = gGameExternalOptions.iMinAttribute;
-
-		iHealthMinimum += HealthRequiredAdjustmentForMinorTraits( iHealthMinimum );
-
-		if ( iHealthMinimum > gGameExternalOptions.iMaxAttribute )
-			iHealthMinimum = gGameExternalOptions.iMaxAttribute;
-
-		// Flugente: make sure we have at least OKLIFE hp, otherwise we'll be useless
-		iHealthMinimum = max(OKLIFE, iHealthMinimum);
-
-		iCurrentHealth = iHealthMinimum; 
-		iCurrentBonusPoints -= iHealthMinimum;
-
-		// Get Leadership minimum
-		iLeaderShipMinimum = LeadershipRequiredDueToMajorSkills();
-		if ( iLeaderShipMinimum < gGameExternalOptions.iMinAttribute )
-			iLeaderShipMinimum = gGameExternalOptions.iMinAttribute;
-
-		iLeaderShipMinimum += LeaderShipRequiredAdjustmentForMinorTraits( iLeaderShipMinimum );
-
-		if ( iLeaderShipMinimum > gGameExternalOptions.iMaxAttribute )
-			iLeaderShipMinimum = gGameExternalOptions.iMaxAttribute;
-
-		iCurrentLeaderShip = iLeaderShipMinimum; 
-		iCurrentBonusPoints -= (iLeaderShipMinimum - gGameExternalOptions.iMinAttribute + gGameExternalOptions.iMaxZeroBonus);
-
-		// Get Wisdom minimum
-		iWisdomMinimum = WisdomRequiredDueToMajorSkills();
-		if ( iWisdomMinimum < gGameExternalOptions.iMinAttribute )
-			iWisdomMinimum = gGameExternalOptions.iMinAttribute;
-
-		iWisdomMinimum += WisdomRequiredAdjustmentForMinorTraits( iWisdomMinimum );
-
-		if ( iWisdomMinimum > gGameExternalOptions.iMaxAttribute )
-			iWisdomMinimum = gGameExternalOptions.iMaxAttribute;
-
-		iCurrentWisdom = iWisdomMinimum; 
-		iCurrentBonusPoints -= iWisdomMinimum;
-
-		// Get Marksmanship minimum
-		iMarkmanshipMinimum = MarksmanshipRequiredDueToMajorSkills();
-		if ( iMarkmanshipMinimum < gGameExternalOptions.iMinAttribute )
-			iMarkmanshipMinimum = gGameExternalOptions.iMinAttribute;
-		
-		iMarkmanshipMinimum += MarksmanshipRequiredAdjustmentForMinorTraits( iMarkmanshipMinimum );
-
-		if ( iMarkmanshipMinimum > gGameExternalOptions.iMaxAttribute )
-			iMarkmanshipMinimum = gGameExternalOptions.iMaxAttribute;
-
-		iCurrentMarkmanship = iMarkmanshipMinimum; 
-		iCurrentBonusPoints -= (iMarkmanshipMinimum - gGameExternalOptions.iMinAttribute + gGameExternalOptions.iMaxZeroBonus);
-
-		// Get Mechanical minimum
-		iMechanicalMinimum = MechanicalRequiredDueToMajorSkills();
-		if ( iMechanicalMinimum < gGameExternalOptions.iMinAttribute )
-			iMechanicalMinimum = gGameExternalOptions.iMinAttribute;
-
-		iMechanicalMinimum += MechanicalRequiredAdjustmentForMinorTraits( iMechanicalMinimum );
-
-		if ( iMechanicalMinimum > gGameExternalOptions.iMaxAttribute )
-			iMechanicalMinimum = gGameExternalOptions.iMaxAttribute;
-
-		iCurrentMechanical = iMechanicalMinimum; 
-		iCurrentBonusPoints -= (iMechanicalMinimum - gGameExternalOptions.iMinAttribute + gGameExternalOptions.iMaxZeroBonus);
-
-		// Get Medical minimum
-		iMedicalMinimum = MedicalRequiredDueToMajorSkills();
-		if ( iMedicalMinimum < gGameExternalOptions.iMinAttribute )
-			iMedicalMinimum = gGameExternalOptions.iMinAttribute;
-
-		iMedicalMinimum += MedicalRequiredAdjustmentForMinorTraits( iMedicalMinimum );
-
-		if ( iMedicalMinimum > gGameExternalOptions.iMaxAttribute )
-			iMedicalMinimum = gGameExternalOptions.iMaxAttribute;
-
-		iCurrentMedical = iMedicalMinimum; 
-		iCurrentBonusPoints -= (iMedicalMinimum - gGameExternalOptions.iMinAttribute + gGameExternalOptions.iMaxZeroBonus);
-
-		// Get Explosives minimum
-		iExplosivesMinimum = ExplosivesRequiredDueToMajorSkills();
-		if ( iExplosivesMinimum < gGameExternalOptions.iMinAttribute )
-			iExplosivesMinimum = gGameExternalOptions.iMinAttribute;
-
-		iExplosivesMinimum += ExplosivesRequiredAdjustmentForMinorTraits( iExplosivesMinimum );
-
-		if ( iExplosivesMinimum > gGameExternalOptions.iMaxAttribute )
-			iExplosivesMinimum = gGameExternalOptions.iMaxAttribute;
-
-		iCurrentExplosives = iExplosivesMinimum; 
-		iCurrentBonusPoints -= (iExplosivesMinimum - gGameExternalOptions.iMinAttribute + gGameExternalOptions.iMaxZeroBonus);
-
-
-		// if we exceeded points available, just give us zero points, but keep the attribute minimums untouched
-		if ( iCurrentBonusPoints < 0 )
-			iCurrentBonusPoints = 0;
-	}
-	/////////////////////////////////////////////////////////////////////////////////////////////////
-	else // ORIGINAL 
-	{
-		// default
+	// Get Strength minimum
+	iStrengthMinimum = StrengthRequiredDueToMajorSkills();
+	if ( iStrengthMinimum < gGameExternalOptions.iMinAttribute )
 		iStrengthMinimum = gGameExternalOptions.iMinAttribute;
-		iAgilityMinimum	 = gGameExternalOptions.iMinAttribute;
-		iDexterityMinimum	= gGameExternalOptions.iMinAttribute;
-		iHealthMinimum		= max(OKLIFE, gGameExternalOptions.iMinAttribute);
-		iLeaderShipMinimum	= gGameExternalOptions.iMinAttribute;
-		iWisdomMinimum		= gGameExternalOptions.iMinAttribute;
-		
+
+	iStrengthMinimum += StrengthRequiredAdjustmentForMinorTraits( iStrengthMinimum );
+
+	// hehehe, make the alternative weapon holding anim requiring a big strength
+	if ( bBadAssSelected() && iStrengthMinimum < 80 )
+		iStrengthMinimum = 80;
+
+	if ( iStrengthMinimum > gGameExternalOptions.iMaxAttribute )
+		iStrengthMinimum = gGameExternalOptions.iMaxAttribute;
+
+	iCurrentStrength = iStrengthMinimum; 
+	iCurrentBonusPoints -= iStrengthMinimum;
+
+	// Get Agility minimum
+	iAgilityMinimum = AgilityRequiredDueToMajorSkills();
+	if ( iAgilityMinimum < gGameExternalOptions.iMinAttribute )
+		iAgilityMinimum = gGameExternalOptions.iMinAttribute;
+
+	iAgilityMinimum += AgilityRequiredAdjustmentForMinorTraits( iAgilityMinimum );
+
+	if ( iAgilityMinimum > gGameExternalOptions.iMaxAttribute )
+		iAgilityMinimum = gGameExternalOptions.iMaxAttribute;
+
+	iCurrentAgility = iAgilityMinimum; 
+	iCurrentBonusPoints -= iAgilityMinimum;
+
+	// Get Dexterity minimum
+	iDexterityMinimum = DexterityRequiredDueToMajorSkills();
+	if ( iDexterityMinimum < gGameExternalOptions.iMinAttribute )
+		iDexterityMinimum = gGameExternalOptions.iMinAttribute;
+
+	iDexterityMinimum += DexterityRequiredAdjustmentForMinorTraits( iDexterityMinimum );
+
+	if ( iDexterityMinimum > gGameExternalOptions.iMaxAttribute )
+		iDexterityMinimum = gGameExternalOptions.iMaxAttribute;
+
+	iCurrentDexterity = iDexterityMinimum; 
+	iCurrentBonusPoints -= iDexterityMinimum;
+
+	// Get Health minimum
+	iHealthMinimum = HealthRequiredDueToMajorSkills();
+	if ( iHealthMinimum <= 0 )
+		iHealthMinimum = gGameExternalOptions.iMinAttribute;
+
+	iHealthMinimum += HealthRequiredAdjustmentForMinorTraits( iHealthMinimum );
+
+	if ( iHealthMinimum > gGameExternalOptions.iMaxAttribute )
+		iHealthMinimum = gGameExternalOptions.iMaxAttribute;
+
+	// Flugente: make sure we have at least OKLIFE hp, otherwise we'll be useless
+	iHealthMinimum = max(OKLIFE, iHealthMinimum);
+
+	iCurrentHealth = iHealthMinimum; 
+	iCurrentBonusPoints -= iHealthMinimum;
+
+	// Get Leadership minimum
+	iLeaderShipMinimum = LeadershipRequiredDueToMajorSkills();
+	if ( iLeaderShipMinimum < gGameExternalOptions.iMinAttribute )
+		iLeaderShipMinimum = gGameExternalOptions.iMinAttribute;
+
+	iLeaderShipMinimum += LeaderShipRequiredAdjustmentForMinorTraits( iLeaderShipMinimum );
+
+	if ( iLeaderShipMinimum > gGameExternalOptions.iMaxAttribute )
+		iLeaderShipMinimum = gGameExternalOptions.iMaxAttribute;
+
+	iCurrentLeaderShip = iLeaderShipMinimum; 
+	iCurrentBonusPoints -= (iLeaderShipMinimum - gGameExternalOptions.iMinAttribute + gGameExternalOptions.iMaxZeroBonus);
+
+	// Get Wisdom minimum
+	iWisdomMinimum = WisdomRequiredDueToMajorSkills();
+	if ( iWisdomMinimum < gGameExternalOptions.iMinAttribute )
+		iWisdomMinimum = gGameExternalOptions.iMinAttribute;
+
+	iWisdomMinimum += WisdomRequiredAdjustmentForMinorTraits( iWisdomMinimum );
+
+	if ( iWisdomMinimum > gGameExternalOptions.iMaxAttribute )
+		iWisdomMinimum = gGameExternalOptions.iMaxAttribute;
+
+	iCurrentWisdom = iWisdomMinimum; 
+	iCurrentBonusPoints -= iWisdomMinimum;
+
+	// Get Marksmanship minimum
+	iMarkmanshipMinimum = MarksmanshipRequiredDueToMajorSkills();
+	if ( iMarkmanshipMinimum < gGameExternalOptions.iMinAttribute )
 		iMarkmanshipMinimum = gGameExternalOptions.iMinAttribute;
-		iMechanicalMinimum	= gGameExternalOptions.iMinAttribute;
-		iMedicalMinimum	 = gGameExternalOptions.iMinAttribute;
-		iExplosivesMinimum	= gGameExternalOptions.iMinAttribute;
+	
+	iMarkmanshipMinimum += MarksmanshipRequiredAdjustmentForMinorTraits( iMarkmanshipMinimum );
 
-		iCurrentBonusPoints = gGameExternalOptions.iImpAttributePoints;
+	if ( iMarkmanshipMinimum > gGameExternalOptions.iMaxAttribute )
+		iMarkmanshipMinimum = gGameExternalOptions.iMaxAttribute;
 
-		//Determine if the player has any extra points
-		iExtraPoints += iPlayersAttributePointsBonusForDisabilitySelected();
-		iExtraPoints += DoesPlayerHaveExtraAttibutePointsToDistributeBasedOnSkillSelection();
-		if( iExtraPoints > 0 )
-			iCurrentBonusPoints += iExtraPoints;
+	iCurrentMarkmanship = iMarkmanshipMinimum; 
+	iCurrentBonusPoints -= (iMarkmanshipMinimum - gGameExternalOptions.iMinAttribute + gGameExternalOptions.iMaxZeroBonus);
 
-		iCurrentStrength = gGameExternalOptions.iMinAttribute;
-		iCurrentDexterity = gGameExternalOptions.iMinAttribute;
-		iCurrentHealth = gGameExternalOptions.iMinAttribute;
-		iCurrentLeaderShip = gGameExternalOptions.iMinAttribute;
-		iCurrentWisdom = gGameExternalOptions.iMinAttribute;
-		iCurrentAgility = gGameExternalOptions.iMinAttribute;
-		iCurrentMarkmanship = gGameExternalOptions.iMinAttribute;
-		iCurrentMechanical = gGameExternalOptions.iMinAttribute;
-		iCurrentMedical = gGameExternalOptions.iMinAttribute;
-		iCurrentExplosives = gGameExternalOptions.iMinAttribute;
-		
-		iCurrentBonusPoints -= ((5 * gGameExternalOptions.iMinAttribute) + (5 * gGameExternalOptions.iMaxZeroBonus));
-	}
+	// Get Mechanical minimum
+	iMechanicalMinimum = MechanicalRequiredDueToMajorSkills();
+	if ( iMechanicalMinimum < gGameExternalOptions.iMinAttribute )
+		iMechanicalMinimum = gGameExternalOptions.iMinAttribute;
+
+	iMechanicalMinimum += MechanicalRequiredAdjustmentForMinorTraits( iMechanicalMinimum );
+
+	if ( iMechanicalMinimum > gGameExternalOptions.iMaxAttribute )
+		iMechanicalMinimum = gGameExternalOptions.iMaxAttribute;
+
+	iCurrentMechanical = iMechanicalMinimum; 
+	iCurrentBonusPoints -= (iMechanicalMinimum - gGameExternalOptions.iMinAttribute + gGameExternalOptions.iMaxZeroBonus);
+
+	// Get Medical minimum
+	iMedicalMinimum = MedicalRequiredDueToMajorSkills();
+	if ( iMedicalMinimum < gGameExternalOptions.iMinAttribute )
+		iMedicalMinimum = gGameExternalOptions.iMinAttribute;
+
+	iMedicalMinimum += MedicalRequiredAdjustmentForMinorTraits( iMedicalMinimum );
+
+	if ( iMedicalMinimum > gGameExternalOptions.iMaxAttribute )
+		iMedicalMinimum = gGameExternalOptions.iMaxAttribute;
+
+	iCurrentMedical = iMedicalMinimum; 
+	iCurrentBonusPoints -= (iMedicalMinimum - gGameExternalOptions.iMinAttribute + gGameExternalOptions.iMaxZeroBonus);
+
+	// Get Explosives minimum
+	iExplosivesMinimum = ExplosivesRequiredDueToMajorSkills();
+	if ( iExplosivesMinimum < gGameExternalOptions.iMinAttribute )
+		iExplosivesMinimum = gGameExternalOptions.iMinAttribute;
+
+	iExplosivesMinimum += ExplosivesRequiredAdjustmentForMinorTraits( iExplosivesMinimum );
+
+	if ( iExplosivesMinimum > gGameExternalOptions.iMaxAttribute )
+		iExplosivesMinimum = gGameExternalOptions.iMaxAttribute;
+
+	iCurrentExplosives = iExplosivesMinimum; 
+	iCurrentBonusPoints -= (iExplosivesMinimum - gGameExternalOptions.iMinAttribute + gGameExternalOptions.iMaxZeroBonus);
+
+
+	// if we exceeded points available, just give us zero points, but keep the attribute minimums untouched
+	if ( iCurrentBonusPoints < 0 )
+		iCurrentBonusPoints = 0;
 	////////////////////////////////////////////////////
 
 	ResetIncrementCharacterAttributes( );

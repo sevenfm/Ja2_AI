@@ -31,8 +31,6 @@
 	#include "Text.h"
 #endif
 
-#include "connect.h"
-#include "fresh_header.h"
 
 #include "Random.h"
 
@@ -189,8 +187,8 @@ void DecayTacticalMoraleModifiers( void )
 	UINT8 ubLoop, ubLoop2;
 	BOOLEAN				fHandleNervous;
 
-	ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pSoldier++ )
+	ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pSoldier++ )
 	{
 		//if the merc is active, in Arulco
 		// CJC: decay modifiers while asleep! or POW!
@@ -257,7 +255,7 @@ void DecayTacticalMoraleModifiers( void )
 					{
 						// look for anyone else in same sector
 						fHandleNervous = TRUE;
-						for ( ubLoop2 = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; ubLoop2 <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop2++ )
+						for ( ubLoop2 = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; ubLoop2 <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop2++ )
 						{
 							if ( MercPtrs[ ubLoop2 ] != pSoldier && MercPtrs[ ubLoop2 ]->bActive && MercPtrs[ ubLoop2 ]->sSectorX == pSoldier->sSectorX && MercPtrs[ ubLoop2 ]->sSectorY == pSoldier->sSectorY && MercPtrs[ ubLoop2 ]->bSectorZ == pSoldier->bSectorZ )
 							{
@@ -300,8 +298,8 @@ void DecayStrategicMoraleModifiers( void )
 	SOLDIERTYPE * pSoldier;
 	UINT8 ubLoop;
 
-	ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	for ( pSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pSoldier++ )
+	ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	for ( pSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pSoldier++ )
 	{
 		//if the merc is active, in Arulco
 		// CJC: decay modifiers while asleep! or POW!
@@ -349,7 +347,7 @@ void RefreshSoldierMorale( SOLDIERTYPE * pSoldier )
 	}
 
 	// sevenfm: directly apply social modifiers
-	if (gGameOptions.fNewTraitSystem && pSoldier->ubProfile != NO_PROFILE)
+	if (pSoldier->ubProfile != NO_PROFILE)
 	{
 		INT8 bMoraleMod = 0;
 		INT8 bNumMercs = 0;
@@ -357,7 +355,7 @@ void RefreshSoldierMorale( SOLDIERTYPE * pSoldier )
 
 		// SANDRO - STOMP traits 
 		// Squadleader's bonus to morale 
-		if (IS_MERC_BODY_TYPE(pSoldier) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == gbPlayerNum))
+		if (IS_MERC_BODY_TYPE(pSoldier) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == OUR_TEAM))
 		{
 			bMoraleMod += 5 * GetSquadleadersCountInVicinity(pSoldier, FALSE, FALSE);
 		}
@@ -485,11 +483,6 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 	{
 		return;
 	}
-	
-	if(cDisableMorale && is_networked)
-	{
-		return;
-	}//hayden
 
 	ubType = gbMoraleEvent[bMoraleEvent].ubType;
 	bMoraleMod = gMoraleSettings.bValues[bMoraleEvent];//gbMoraleEvent[bMoraleEvent].bChange;
@@ -502,11 +495,11 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 		{
 			// do nothing
 		}
-		else if ( gGameOptions.fNewTraitSystem )
+		else
 		{
 			// SANDRO - STOMP traits 
 			// Squadleader's bonus to morale 
-			if ( IS_MERC_BODY_TYPE( pSoldier ) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == gbPlayerNum) )
+			if ( IS_MERC_BODY_TYPE( pSoldier ) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == OUR_TEAM) )
 			{
 				bMoraleMod += (gSkillTraitValues.ubSLMoraleGainBonus * GetSquadleadersCountInVicinity( pSoldier, FALSE, FALSE ));
 			}
@@ -564,23 +557,6 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 			}
 
 		}
-		else if ( bMoraleMod != MORALE_PSYCHO_UNABLE_TO_PSYCHO && bMoraleMod != MORALE_MALICIOUS_HIT)
-		{
-			switch( pProfile->bAttitude )
-			{
-				case ATT_OPTIMIST:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_OPTIMIST_GOOD_EVENT];//1;
-					break;
-				case ATT_AGGRESSIVE:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_AGGRESSIVE_GOOD_EVENT];//1;
-					break;
-				case ATT_PESSIMIST:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_PESSIMIST_GOOD_EVENT];//-= 1;
-					break;
-				default:
-					break;
-			}
-		}
 
 		if (bMoraleMod < 0)
 		{
@@ -594,10 +570,10 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 		{
 			// do nothing
 		}
-		else if ( gGameOptions.fNewTraitSystem )
+		else
 		{
 			// SANDRO - STOMP traits - squadleader's bonus to morale 
-			if ( IS_MERC_BODY_TYPE( pSoldier ) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == gbPlayerNum) )
+			if ( IS_MERC_BODY_TYPE( pSoldier ) && (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM || pSoldier->bTeam == OUR_TEAM) )
 			{
 				switch ( bMoraleEvent ) // certain thing are not supported by our squadleader
 				{
@@ -635,22 +611,6 @@ void UpdateSoldierMorale( SOLDIERTYPE * pSoldier, INT8 bMoraleEvent )
 						bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_DAUNTLESS_TEAMMATE_DIED];//2;
 						break;
 				}
-			}
-		}
-		else if ( bMoraleMod != MORALE_PSYCHO_UNABLE_TO_PSYCHO )
-		{
-			switch( pProfile->bAttitude )
-			{
-				case ATT_OPTIMIST:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_OPTIMIST_BAD_EVENT];//1;
-					break;
-				case ATT_PESSIMIST:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_PESSIMIST_BAD_EVENT];//-= 1;
-					break;
-				case ATT_COWARD:
-					bMoraleMod += gMoraleSettings.bModifiers[MORALE_MODIFIER_OT_COWARD_BAD_EVENT];//-= 2;
-				default:
-					break;
 			}
 		}
 
@@ -780,8 +740,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 
 		case MORALE_BATTLE_WON:
 			// affects everyone to varying degrees
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive )
 				{
@@ -790,7 +750,7 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 						HandleMoraleEventForSoldier( pTeamSoldier, MORALE_BATTLE_WON );
 					}
 					// SANDRO - Assertive people don't care about actions of others
-					else if ( !gGameOptions.fNewTraitSystem || gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_ASSERTIVE )
+					else if ( gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_ASSERTIVE )
 					{
 						HandleMoraleEventForSoldier( pTeamSoldier, MORALE_HEARD_BATTLE_WON );
 					}
@@ -799,8 +759,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 			break;
 		case MORALE_RAN_AWAY:
 			// affects everyone to varying degrees
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive )
 				{
@@ -812,39 +772,19 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 					//if (SOLDIER_IN_SECTOR(pTeamSoldier, sMapX, sMapY, bMapZ) || 
 						//(pTeamSoldier->flags.fBetweenSectors && SECTORX(pTeamSoldier->ubPrevSectorID) == sMapX && SECTORY(pTeamSoldier->ubPrevSectorID) == sMapY && (pTeamSoldier->bSectorZ == bMapZ)))
 					{			
-						if ( gGameOptions.fNewTraitSystem )
+						// Flugente: if we have the covert trait and are covert, we might simply be returning from a reconnaissance mission in enemy territory. No need for a morale drop in this case
+						if (!HAS_SKILL_TRAIT(pTeamSoldier, COVERT_NT) || !pTeamSoldier->IsCovert())
 						{
-							// Flugente: if we have the covert trait and are covert, we might simply be returning from a reconnaissance mission in enemy territory. No need for a morale drop in this case
-							if (!HAS_SKILL_TRAIT(pTeamSoldier, COVERT_NT) || !pTeamSoldier->IsCovert())
-							{
-								// SANDRO - no penalty for pacifists to run away
-								if (gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_PACIFIST)
-									HandleMoraleEventForSoldier(pTeamSoldier, MORALE_RAN_AWAY);
-								// Double morale drop for aggressive people
-								if (gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE)
-									HandleMoraleEventForSoldier(pTeamSoldier, MORALE_RAN_AWAY);
-							}
-						}
-						else
-						{
-							switch ( gMercProfiles[ pTeamSoldier->ubProfile ].bAttitude )
-							{
-								case ATT_AGGRESSIVE:
-									// double the penalty - these guys REALLY hate running away
-									HandleMoraleEventForSoldier( pTeamSoldier, MORALE_RAN_AWAY );
-									HandleMoraleEventForSoldier( pTeamSoldier, MORALE_RAN_AWAY );
-									break;
-								case ATT_COWARD:
-									// no penalty - cowards are perfectly happy to avoid fights!
-									break;
-								default:
-									HandleMoraleEventForSoldier( pTeamSoldier, MORALE_RAN_AWAY );
-									break;
-							}
+							// SANDRO - no penalty for pacifists to run away
+							if (gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_PACIFIST)
+								HandleMoraleEventForSoldier(pTeamSoldier, MORALE_RAN_AWAY);
+							// Double morale drop for aggressive people
+							if (gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE)
+								HandleMoraleEventForSoldier(pTeamSoldier, MORALE_RAN_AWAY);
 						}
 					}
 					// SANDRO - Assertive people don't care about actions of others
-					else if ( !gGameOptions.fNewTraitSystem || gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_ASSERTIVE )
+					else if ( gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait != CHAR_TRAIT_ASSERTIVE )
 					{
 						// sevenfm: no MORALE_HEARD_BATTLE_LOST penalty
 						//HandleMoraleEventForSoldier(pTeamSoldier, MORALE_HEARD_BATTLE_LOST);
@@ -866,12 +806,12 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 		case MORALE_MONSTER_QUEEN_KILLED:
 		case MORALE_DEIDRANNA_KILLED:
 			// affects everyone, everywhere
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive )
 				{
-					if ( gGameOptions.fNewTraitSystem && bMoraleEvent != MORALE_DEIDRANNA_KILLED)
+					if ( bMoraleEvent != MORALE_DEIDRANNA_KILLED)
 					{
 						if ( !SOLDIER_IN_SECTOR( pTeamSoldier, sMapX, sMapY, bMapZ ) && ( gMoraleSettings.bValues[bMoraleEvent] > 0 ) && //( gbMoraleEvent[bMoraleEvent].bChange > 0 ) && 
 							gMercProfiles[pTeamSoldier->ubProfile].bCharacterTrait == CHAR_TRAIT_ASSERTIVE )
@@ -895,8 +835,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 		case MORALE_GREAT_MORALE:
 		case MORALE_AIRSTRIKE:
 			// affects every in sector
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive && SOLDIER_IN_SECTOR( pTeamSoldier, sMapX, sMapY, bMapZ ) )
 				{
@@ -910,8 +850,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 			Assert( pSoldier );
 
 			// affects everyone
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive )
 				{
@@ -924,8 +864,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 			Assert( pSoldier );
 
 			// affects everyone, in sector differently than not, extra bonuses if it's a buddy or hated merc
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive && pTeamSoldier->ubProfile != NO_PROFILE)
 				{
@@ -944,7 +884,7 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 							HandleMoraleEventForSoldier( pTeamSoldier, MORALE_SQUADMATE_DIED );
 
 							// SANDRO - Squadleaders death cost a lot of morale
-							if( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, SQUADLEADER_NT ))
+							if( HAS_SKILL_TRAIT( pSoldier, SQUADLEADER_NT ))
 							{
 								for ( UINT8 i = 0; i < (gSkillTraitValues.ubSLDeathMoralelossMultiplier * NUM_SKILL_TRAITS( pSoldier, SQUADLEADER_NT )); i++ )
 								{
@@ -957,7 +897,7 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 						HandleMoraleEventForSoldier( pTeamSoldier, MORALE_TEAMMATE_DIED );
 
 						// SANDRO - Squadleaders death cost a lot of morale
-						if( gGameOptions.fNewTraitSystem && (NUM_SKILL_TRAITS( pSoldier, SQUADLEADER_NT ) > 1))
+						if( (NUM_SKILL_TRAITS( pSoldier, SQUADLEADER_NT ) > 1))
 						{
 							for ( UINT8 i = 0; i < gSkillTraitValues.ubSLDeathMoralelossMultiplier; i++ )
 							{
@@ -982,8 +922,8 @@ void HandleMoraleEvent( SOLDIERTYPE *pSoldier, INT8 bMoraleEvent, INT16 sMapX, I
 			// female mercs get unhappy based on how sexist they are (=hate men)
 			// gentlemen males get unhappy too
 
-			ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++, pTeamSoldier++ )
+			ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+			for ( pTeamSoldier = MercPtrs[ ubLoop ]; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++, pTeamSoldier++ )
 			{
 				if ( pTeamSoldier->bActive && pTeamSoldier->ubProfile != NO_PROFILE )
 				{
@@ -1139,8 +1079,8 @@ void HourlyMoraleUpdate( void )
 	BOOLEAN								fFoundHated = FALSE;
 	INT8									bHated;
 
-	bMercID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 
 	// loop through all mercs to calculate their morale
 	for ( pSoldier = MercPtrs[ bMercID ]; bMercID <= bLastTeamID; ++bMercID,pSoldier++)
@@ -1175,7 +1115,7 @@ void HourlyMoraleUpdate( void )
 			bHighestTeamLeadership = EffectiveLeadership( pSoldier );
 
 			// loop through all other mercs
-			bOtherID = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
+			bOtherID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 			for ( pOtherSoldier = MercPtrs[ bOtherID ]; bOtherID <= bLastTeamID; bOtherID++,pOtherSoldier++)
 			{
 				// skip past ourselves and all inactive mercs
@@ -1285,7 +1225,7 @@ void HourlyMoraleUpdate( void )
 				bTeamMoraleModChange = 0;
 			}
 			// SANDRO - morale is going down faster if not fighting for malicious characters
-			if ( gGameOptions.fNewTraitSystem && pProfile->bCharacterTrait == CHAR_TRAIT_MALICIOUS )
+			if ( pProfile->bCharacterTrait == CHAR_TRAIT_MALICIOUS )
 			{
 				bTeamMoraleModChange += gMoraleSettings.bModifiers[MORALE_MODIFIER_MALICIOUS_HOURLY_DECAY];//-= 1;
 			}
@@ -1329,8 +1269,8 @@ void HandleSnitchCheck( void )
 	// anv: save merc id and his negative morale event for snitches
 	std::vector<SnitchEvent>				snitcheventvector;
 
-	bMercID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[gbPlayerNum].bLastID;
+	bMercID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[OUR_TEAM].bLastID;
 
 	// loop through all mercs to calculate their morale
 	for ( pSoldier = MercPtrs[bMercID]; bMercID <= bLastTeamID; ++bMercID, pSoldier++ )
@@ -1356,7 +1296,7 @@ void HandleSnitchCheck( void )
 				fSameGroupOnly = FALSE;
 			}
 			// loop through all other mercs
-			bOtherID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
+			bOtherID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
 			for ( pOtherSoldier = MercPtrs[bOtherID]; bOtherID <= bLastTeamID; ++bOtherID, pOtherSoldier++ )
 			{
 				// skip past ourselves and all inactive mercs
@@ -1537,8 +1477,8 @@ void RememberSnitchableEvent( UINT8 ubTargetProfile, UINT8 ubSecondaryTargetProf
 	pOtherSoldier = FindSoldierByProfileID( ubSecondaryTargetProfile, FALSE );
 
 	// loop through all other mercs
-	bSnitchID = gTacticalStatus.Team[gbPlayerNum].bFirstID;
-	for ( pSnitch = MercPtrs[bSnitchID]; bSnitchID <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++bSnitchID, pSnitch++ )
+	bSnitchID = gTacticalStatus.Team[OUR_TEAM].bFirstID;
+	for ( pSnitch = MercPtrs[bSnitchID]; bSnitchID <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++bSnitchID, pSnitch++ )
 	{
 		ubSnitchProfile = pSnitch->ubProfile;
 		// skip past ourselves and all inactive mercs

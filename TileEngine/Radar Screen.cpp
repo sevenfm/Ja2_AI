@@ -33,6 +33,7 @@
 	//#include "GameSettings.h"
 	#include "Map Screen Interface.h"	// added by Flugente
 	#include "message.h"	// sevenfm
+	#include "GameSettings.h"
 #endif
 
 //forward declarations of common classes to eliminate includes
@@ -40,7 +41,6 @@ class OBJECTTYPE;
 class SOLDIERTYPE;
 extern INT8	gbWorldSectorZ;
 extern BOOLEAN AreInMeanwhile();
-#include "connect.h"
 
 extern BOOLEAN gfTacticalPlacementGUIActive;
 extern INT32 iCurrentMapSectorZ;
@@ -129,7 +129,7 @@ void InitRadarScreenCoords( )
 		RADAR_WINDOW_STRAT_Y = (SCREEN_HEIGHT - 107);
 
 		RADAR_WINDOW_TM_Y = gsPanelWindowY;
-		RADAR_WINDOW_SM_Y = ((UsingNewInventorySystem() == false)) ? (INV_INTERFACE_START_Y + 33) : (INV_INTERFACE_START_Y + 116);
+		RADAR_WINDOW_SM_Y = (INV_INTERFACE_START_Y + 116);
 		//RADAR_WINDOW_WIDTH = min(gsPanelWindowWidth, RADARMAP_WIDTH * 2);
 		//RADAR_WINDOW_HEIGHT = min(gsPanelWindowHeight, RADARMAP_HEIGHT * 2);
 		RADAR_WINDOW_WIDTH = min(gsPanelWindowWidth, 224);
@@ -144,7 +144,7 @@ void InitRadarScreenCoords( )
 		RADAR_WINDOW_STRAT_Y = (SCREEN_HEIGHT - 107);
 
 		RADAR_WINDOW_TM_Y = (INTERFACE_START_Y + 13);
-		RADAR_WINDOW_SM_Y = ((UsingNewInventorySystem() == false)) ? (INV_INTERFACE_START_Y + 33) : (INV_INTERFACE_START_Y + 116);
+		RADAR_WINDOW_SM_Y = (INV_INTERFACE_START_Y + 116);
 		RADAR_WINDOW_WIDTH = 88;
 		RADAR_WINDOW_HEIGHT = 44;
 	}
@@ -514,8 +514,7 @@ void RenderRadarScreen( )
 
 		//If night time and on surface, darken the radarmap.
 
-		// WANNE - MP: Only darken the radarmap in single player mode
-		if( NightTime() && !is_networked )//hayden
+		if( NightTime() )
 		{
 			if( guiCurrentScreen == MAP_SCREEN && !iCurrentMapSectorZ ||
 					guiCurrentScreen == GAME_SCREEN && !gbWorldSectorZ )
@@ -735,17 +734,7 @@ void RenderRadarScreen( )
 				// Don't place guys in radar until visible!
 				if ( pSoldier->bVisible == -1 && !(gTacticalStatus.uiFlags&SHOW_ALL_MERCS) && !(pSoldier->ubMiscSoldierFlags & SOLDIER_MISC_XRAYED) )
 				{
-#ifdef ENABLE_MP_FRIENDLY_PLAYERS_SHARE_SAME_FOV
 					continue;// ie dont render
-#else
-					if(is_networked && pSoldier->bSide == 0)
-					{
-					}
-					else
-					{
-						continue;// ie dont render
-					}
-#endif
 				}
 
 				// Don't render guys if they are dead!
@@ -784,10 +773,10 @@ void RenderRadarScreen( )
 					usLineColor = Get16BPPColor(gTacticalStatus.Team[pSoldier->bTeam].RadarColor);
 
 					// If on roof, make darker....
-					if (pSoldier->bTeam == gbPlayerNum && pSoldier->pathing.bLevel > 0)
+					if (pSoldier->bTeam == OUR_TEAM && pSoldier->pathing.bLevel > 0)
 						usLineColor = Get16BPPColor(FROMRGB(150, 150, 0));
 
-					if (pSoldier->bTeam == gbPlayerNum && pSoldier->bAssignment == gsSelectedSquadLine)
+					if (pSoldier->bTeam == OUR_TEAM && pSoldier->bAssignment == gsSelectedSquadLine)
 						usLineColor = Get16BPPColor(FROMRGB(240, 120, 0));
 
 					// Are we a selected guy?
@@ -797,7 +786,7 @@ void RenderRadarScreen( )
 					if (pSoldier->bTeam == CIV_TEAM)
 					{
 						// Override civ team with red if hostile...
-						if (pSoldier->bSide != gbPlayerNum && !pSoldier->aiData.bNeutral)
+						if (pSoldier->bSide != OUR_TEAM && !pSoldier->aiData.bNeutral)
 							usLineColor = Get16BPPColor(FROMRGB(255, 0, 0));
 						// if uncovered, different colour (so the player doesn't have to search for us)
 						else if (gGameExternalOptions.fKnownNPCsUseDifferentColour && pSoldier->ubProfile != NO_PROFILE && !zHiddenNames[pSoldier->ubProfile].Hidden)
@@ -819,7 +808,7 @@ void RenderRadarScreen( )
 						usLineColor = Get16BPPColor(gTacticalStatus.Team[MILITIA_TEAM].RadarColor);
 
 					// Render different color if an enemy and he's unconscious
-					if (pSoldier->bTeam != gbPlayerNum && pSoldier->stats.bLife < OKLIFE)
+					if (pSoldier->bTeam != OUR_TEAM && pSoldier->stats.bLife < OKLIFE)
 					{
 						usLineColor = Get16BPPColor(FROMRGB(128, 128, 128));
 					}

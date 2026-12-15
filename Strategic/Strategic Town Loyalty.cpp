@@ -1990,7 +1990,7 @@ UINT32 PlayerStrength( void )
 	SOLDIERTYPE *pSoldier;
 	UINT32		uiStrength, uiTotal = 0;
 
-	for ( ubLoop = gTacticalStatus.Team[ gbPlayerNum ].bFirstID; ubLoop <= gTacticalStatus.Team[ gbPlayerNum ].bLastID; ubLoop++ )
+	for ( ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ubLoop++ )
 	{
 		pSoldier = MercPtrs[ ubLoop ];
 		if ( pSoldier->bActive )

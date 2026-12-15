@@ -90,7 +90,6 @@
 	#include "KeyMap.h"
 #endif
 
-#include "connect.h"
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -524,9 +523,9 @@ UINT32	MainGameScreenHandle(void)
 	{
 		if ( gTacticalStatus.fEnemySightingOnTheirTurn )
 		{
-			if ( (( GetJA2Clock( ) - gTacticalStatus.uiTimeSinceDemoOn ) > 3000) || is_client)//unpause straight away if in MP
+			if ( ( GetJA2Clock( ) - gTacticalStatus.uiTimeSinceDemoOn ) > 3000 )
 			{
-				if ( gTacticalStatus.ubCurrentTeam != gbPlayerNum )
+				if ( gTacticalStatus.ubCurrentTeam != OUR_TEAM )
 				{
 					MercPtrs[ gTacticalStatus.ubEnemySightingOnTheirTurnEnemyID ]->AdjustNoAPToFinishMove( FALSE );
 				}
@@ -652,7 +651,7 @@ UINT32	MainGameScreenHandle(void)
 		return( GAME_SCREEN );
 	}
 
-	if ( guiCurrentScreen != MSG_BOX_SCREEN && guiCurrentScreen != MP_CHAT_SCREEN )
+	if ( guiCurrentScreen != MSG_BOX_SCREEN )
 	{
 		if ( HandleBeginFadeOut( GAME_SCREEN ) )
 		{
@@ -1104,8 +1103,8 @@ void TacticalScreenLocateToSoldier( )
 	if ( !fPreferedGuyUsed )
 	{
 		// Set locator to first merc
-		cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+		cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+		bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 		for ( pSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pSoldier++)
 		{
 			if ( OK_CONTROLLABLE_MERC( pSoldier ) && OK_INTERRUPT_MERC( pSoldier ) )
@@ -1137,8 +1136,8 @@ void UpdateTeamPanelAssignments( )
 	RemoveAllPlayersFromSlot( );
 
 	// Set locator to first merc
-	cnt = gTacticalStatus.Team[ gbPlayerNum ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ gbPlayerNum ].bLastID;
+	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
+	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
 	for ( pSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pSoldier++)
 	{
 		// Setup team interface

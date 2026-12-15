@@ -137,7 +137,7 @@ void ExitBoxing( void )
 // out of the ring!
 void EndBoxingMatch( SOLDIERTYPE * pLoser )
 {
-	if (pLoser->bTeam == gbPlayerNum )
+	if (pLoser->bTeam == OUR_TEAM )
 	{
 		SetBoxingState( LOST_ROUND );
 
@@ -421,36 +421,19 @@ BOOLEAN PickABoxer( void )
 					// sevenfm: give first boxer bodybuilding trait
 					if ( uiLoop == NUM_BOXERS - 3 )
 					{
-						if (gGameOptions.fNewTraitSystem)
-						{
-							pBoxer->stats.ubSkillTraits[0] = BODYBUILDING_NT;
-						}
+						pBoxer->stats.ubSkillTraits[0] = BODYBUILDING_NT;
 					}
 					// give the 2nd boxer Hand to hand - SANDRO
 					if ( uiLoop == NUM_BOXERS - 2 )
 					{
-						if (gGameOptions.fNewTraitSystem) // SANDRO - traits
-						{
-							pBoxer->stats.ubSkillTraits[0] = MARTIAL_ARTS_NT;
-							pBoxer->stats.ubSkillTraits[1] = ATHLETICS_NT;
-						}
-						else
-						{
-							pBoxer->stats.ubSkillTraits[0] = HANDTOHAND_OT;
-						}
+						pBoxer->stats.ubSkillTraits[0] = MARTIAL_ARTS_NT;
+						pBoxer->stats.ubSkillTraits[1] = ATHLETICS_NT;
 					}
 					// give the 3rd boxer martial arts
 					if ( uiLoop == NUM_BOXERS - 1 && pBoxer->ubBodyType == REGMALE )
 					{
-						if (gGameOptions.fNewTraitSystem) // SANDRO - traits
-						{
-							pBoxer->stats.ubSkillTraits[0] = MARTIAL_ARTS_NT;
-							pBoxer->stats.ubSkillTraits[1] = MARTIAL_ARTS_NT;
-						}
-						else
-						{
-							pBoxer->stats.ubSkillTraits[0] = MARTIALARTS_OT;
-						}
+						pBoxer->stats.ubSkillTraits[0] = MARTIAL_ARTS_NT;
+						pBoxer->stats.ubSkillTraits[1] = MARTIAL_ARTS_NT;
 					}
 					return( TRUE );
 				}
@@ -566,7 +549,7 @@ BOOLEAN AnotherFightPossible( void )
 	}
 
 	// Loop through all mercs on player team	
-	for (ubLoop = gTacticalStatus.Team[gbPlayerNum].bFirstID; ubLoop <= gTacticalStatus.Team[gbPlayerNum].bLastID; ++ubLoop)
+	for (ubLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID; ubLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++ubLoop)
 	{
 		pSoldier = MercPtrs[ubLoop];
 
@@ -661,7 +644,7 @@ void ClearAllBoxerFlags( void )
 
 			ManLooksForOtherTeams(MercSlots[uiSlot]);
 
-			if ( MercSlots[uiSlot]->bTeam == gbPlayerNum )
+			if ( MercSlots[uiSlot]->bTeam == OUR_TEAM )
 				MercSlots[uiSlot]->flags.uiStatusFlags &= (~SOLDIER_PCUNDERAICONTROL);
 		}
 	}

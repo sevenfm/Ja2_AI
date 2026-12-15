@@ -8,6 +8,7 @@
 #include "LogicalBodyTypes/EnumeratorDB.h"
 #include "LogicalBodyTypes/Filter.h"
 #include <map>
+#include <vector>
 
 namespace LogicalBodyTypes {
 
@@ -31,6 +32,7 @@ private:
 			operationFlags = 0;
 			criterionName = "";
 			criterionType = 0;
+			criterionText = "";
 		};
 		~ParseData() {
 			// don't like this one bit, but we have to handle this here in case an exception is thrown
@@ -42,6 +44,7 @@ private:
 		UINT32 operationFlags;
 		std::string criterionName;
 		UINT32 criterionType;
+		std::string criterionText;
 	} typedef ParseData;
 	FilterMap filters;
 

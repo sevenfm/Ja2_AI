@@ -40,6 +40,7 @@
 	#endif
 
 	#include "items.h"
+	#include "GameSettings.h"
 	#include "Soundman.h"
 	#include "soldier tile.h"
 	#include "soldier add.h"
@@ -127,7 +128,7 @@ void SetDelayedTileWaiting( SOLDIERTYPE *pSoldier, INT32 sCauseGridNo, INT8 bVal
 	if ( ubPerson != NOBODY )
 	{
 		// if they are our own team members ( both )
-		if ( MercPtrs[ ubPerson ]->bTeam == gbPlayerNum && pSoldier->bTeam == gbPlayerNum )
+		if ( MercPtrs[ ubPerson ]->bTeam == OUR_TEAM && pSoldier->bTeam == OUR_TEAM )
 		{
 			// Here we have another guy.... save his stats so we can use them for
 			// speed determinations....
@@ -157,7 +158,7 @@ void SetFinalTile( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEAN fGivenUp )
 		}
 	#endif
 
-	if ( pSoldier->bTeam == gbPlayerNum	&& fGivenUp )
+	if ( pSoldier->bTeam == OUR_TEAM	&& fGivenUp )
 	{
 		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[ NO_PATH_FOR_MERC ], pSoldier->name );
 	}
@@ -237,7 +238,7 @@ INT8 TileIsClear( SOLDIERTYPE *pSoldier, INT8 bDirection,  INT32 sGridNo, INT8 b
 		if ( ubPerson != pSoldier->ubID )
 		{
 			// OK, set flag indicating we are blocked by a merc....
-			if ( pSoldier->bTeam != gbPlayerNum ) // CJC: shouldn't this be in all cases???
+			if ( pSoldier->bTeam != OUR_TEAM ) // CJC: shouldn't this be in all cases???
 		//if ( 0 )
 			{
 				pSoldier->flags.fBlockedByAnotherMerc = TRUE;
@@ -282,7 +283,7 @@ INT8 TileIsClear( SOLDIERTYPE *pSoldier, INT8 bDirection,  INT32 sGridNo, INT8 b
 								if ( !( pSoldier->flags.uiStatusFlags & SOLDIER_MULTITILE ) )
 								{
 									// Is the next movement cost for a door?
-									if ( DoorTravelCost( pSoldier, sGridNo, gubWorldMovementCosts[ sGridNo ][ bDirection ][ pSoldier->pathing.bLevel ], (BOOLEAN)( pSoldier->bTeam == gbPlayerNum ), NULL ) == TRAVELCOST_DOOR )
+									if ( DoorTravelCost( pSoldier, sGridNo, gubWorldMovementCosts[ sGridNo ][ bDirection ][ pSoldier->pathing.bLevel ], (BOOLEAN)( pSoldier->bTeam == OUR_TEAM ), NULL ) == TRAVELCOST_DOOR )
 									{
 										fSwapInDoor = TRUE;
 									}
@@ -359,18 +360,6 @@ INT8 TileIsClear( SOLDIERTYPE *pSoldier, INT8 bDirection,  INT32 sGridNo, INT8 b
 			}
 			else
 			{
-#if 0
-				// Check if there is a reserved marker here at least....
-				sNewGridNo = NewGridNo( sGridNo, DirectionInc( bDirection ) );
-
-				if ( ( gpWorldLevelData[ sNewGridNo ].usFlags & MAPELEMENT_MOVEMENT_RESERVED ) )
-				{
-					if ( gpWorldLevelData[ sNewGridNo ].ubReservedSoldierID != pSoldier->ubID )
-					{
-						return( MOVE_TILE_TEMP_BLOCKED );
-					}
-				}
-#endif
 			}
 	}
 
@@ -411,7 +400,7 @@ BOOLEAN HandleNextTile( SOLDIERTYPE *pSoldier, INT8 bDirection, INT32 sGridNo, I
 		{
 			// Is the next gridno our destination?
 			// OK: Let's check if we are NOT walking off screen			
-			if ( sGridNo == sFinalDestTile && pSoldier->ubWaitActionToDo == 0 && (pSoldier->bTeam == gbPlayerNum || TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination)) )
+			if ( sGridNo == sFinalDestTile && pSoldier->ubWaitActionToDo == 0 && (pSoldier->bTeam == OUR_TEAM || TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination)) )
 			{
 				// Yah, well too bad, stop here.
 				SetFinalTile( pSoldier, pSoldier->sGridNo, FALSE );
@@ -677,7 +666,7 @@ BOOLEAN HandleNextTileWaiting( SOLDIERTYPE *pSoldier )
 					ubPerson = WhoIsThere2( pSoldier->sDelayedMovementCauseGridNo, pSoldier->pathing.bLevel );
 
 					// if either on a mission from god, or two AI guys not on stationary...
-					if ( ubPerson != NOBODY && ( pSoldier->ubQuoteRecord != 0 || ( pSoldier->bTeam != gbPlayerNum && pSoldier->aiData.bOrders != STATIONARY && MercPtrs[ ubPerson ]->bTeam != gbPlayerNum && MercPtrs[ ubPerson ]->aiData.bOrders != STATIONARY ) || (pSoldier->bTeam == gbPlayerNum && gTacticalStatus.fAutoBandageMode && !(MercPtrs[ ubPerson ]->bTeam == CIV_TEAM && MercPtrs[ ubPerson ]->aiData.bOrders == STATIONARY ) ) ) )
+					if ( ubPerson != NOBODY && ( pSoldier->ubQuoteRecord != 0 || ( pSoldier->bTeam != OUR_TEAM && pSoldier->aiData.bOrders != STATIONARY && MercPtrs[ ubPerson ]->bTeam != OUR_TEAM && MercPtrs[ ubPerson ]->aiData.bOrders != STATIONARY ) || (pSoldier->bTeam == OUR_TEAM && gTacticalStatus.fAutoBandageMode && !(MercPtrs[ ubPerson ]->bTeam == CIV_TEAM && MercPtrs[ ubPerson ]->aiData.bOrders == STATIONARY ) ) ) )
 					{
 						// Swap now!
 						//MercPtrs[ ubPerson ]->flags.fBlockedByAnotherMerc = FALSE;
@@ -719,7 +708,7 @@ BOOLEAN HandleNextTileWaiting( SOLDIERTYPE *pSoldier )
 				// Are we close enough to give up? ( and are a pc )
 				if ( pSoldier->flags.fDelayedMovement > 20 && pSoldier->flags.fDelayedMovement != 150)
 				{
-					if ( PythSpacesAway( pSoldier->sGridNo, pSoldier->pathing.sFinalDestination ) < 5 && pSoldier->bTeam == gbPlayerNum )
+					if ( PythSpacesAway( pSoldier->sGridNo, pSoldier->pathing.sFinalDestination ) < 5 && pSoldier->bTeam == OUR_TEAM )
 					{
 						// Quit...
 						SetFinalTile( pSoldier, pSoldier->sGridNo, FALSE );
@@ -730,7 +719,7 @@ BOOLEAN HandleNextTileWaiting( SOLDIERTYPE *pSoldier )
 				// Are we close enough to give up? ( and are a pc )
 				if ( pSoldier->flags.fDelayedMovement > 170 )
 				{
-					if ( PythSpacesAway( pSoldier->sGridNo, pSoldier->pathing.sFinalDestination ) < 5 && pSoldier->bTeam == gbPlayerNum )
+					if ( PythSpacesAway( pSoldier->sGridNo, pSoldier->pathing.sFinalDestination ) < 5 && pSoldier->bTeam == OUR_TEAM )
 					{
 						// Quit...
 						SetFinalTile( pSoldier, pSoldier->sGridNo, FALSE );

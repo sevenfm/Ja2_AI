@@ -129,8 +129,7 @@ BOOLEAN CameBackToSpecialtiesPageButNotFinished();
 
 BOOLEAN DoesSkillHaveExpertLevel( UINT32 uiSkillTrait );
 
-//MOUSE_REGION	gMR_SkillTraitHelpTextRegions[IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS];
-MOUSE_REGION	gMR_SkillTraitHelpTextRegions[IMP_SKILL_TRAITS__NUMBER_SKILLS];
+MOUSE_REGION	gMR_SkillTraitHelpTextRegions[IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS];
 //ppp
 
 //*******************************************************************
@@ -177,16 +176,8 @@ void EnterIMPSkillTrait( void )
 	if( iCurrentProfileMode != IMP__FINISH )
 	{
 		//Have the NONE trait initially selected
-		if( gGameOptions.fNewTraitSystem )
-		{
-			gfSkillTraitQuestions[ IMP_SKILL_TRAITS_NEW_MAJOR_NONE ] = TRUE;
-			gfSkillTraitQuestions2[ IMP_SKILL_TRAITS_NEW_MAJOR_NONE ] = TRUE;
-		}
-		else
-		{
-			gfSkillTraitQuestions[ IMP_SKILL_TRAITS__NONE ] = TRUE;
-			gfSkillTraitQuestions2[ IMP_SKILL_TRAITS__NONE ] = TRUE;
-		}
+		gfSkillTraitQuestions[ IMP_SKILL_TRAITS_NEW_MAJOR_NONE ] = TRUE;
+		gfSkillTraitQuestions2[ IMP_SKILL_TRAITS_NEW_MAJOR_NONE ] = TRUE;
 	}
 
 	HandleSkillTraitButtonStates( );
@@ -194,12 +185,12 @@ void EnterIMPSkillTrait( void )
 	// add regions for help texts
 	UINT16 usPosX = IMP_SKILL_TRAIT__LEFT_COLUMN_START_X + 62;
 	UINT16 usPosY = IMP_SKILL_TRAIT__LEFT_COLUMN_START_Y + 8;
-	for( UINT32 uiCnt=0; uiCnt < (UINT8)( gGameOptions.fNewTraitSystem ? IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS : IMP_SKILL_TRAITS__NUMBER_SKILLS ); uiCnt++ )
+	for( UINT32 uiCnt=0; uiCnt < (UINT8)IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS; uiCnt++ )
 	{
 		if( ShouldTraitBeSkipped( uiCnt ) )
 		{
 			//if its the none button
-			if( uiCnt == ( gGameOptions.fNewTraitSystem ? (IMP_SKILL_TRAITS_NEW_MAJOR_NONE-1) : (IMP_SKILL_TRAITS__NONE-1) ) )
+			if( uiCnt == (IMP_SKILL_TRAITS_NEW_MAJOR_NONE-1) )
 			{
 				usPosX = IMP_SKILL_TRAIT__NONE_BTN_LOC_X + 62;
 				usPosY = IMP_SKILL_TRAIT__NONE_BTN_LOC_Y + 8;
@@ -212,23 +203,20 @@ void EnterIMPSkillTrait( void )
 		MSYS_AddRegion( &gMR_SkillTraitHelpTextRegions[uiCnt] );
 		
 		//Determine the next x location
-		if( uiCnt < (UINT8)(gGameOptions.fNewTraitSystem ? 4 : 6) )
+		if( uiCnt < (UINT8)4 )
 			usPosX = IMP_SKILL_TRAIT__LEFT_COLUMN_START_X + 62;
 		else
 			usPosX = IMP_SKILL_TRAIT__RIGHT_COLUMN_START_X + 62;
 
 		//Determine the next Y location
-		if( uiCnt == (gGameOptions.fNewTraitSystem ? 4 : 6) )
+		if( uiCnt == 4 )
 			usPosY = IMP_SKILL_TRAIT__RIGHT_COLUMN_START_Y + 8;
 		else
 		{
-			if( gGameOptions.fNewTraitSystem )
-				usPosY += IMP_SKILL_TRAIT__SPACE_BTN_BUTTONS + 5;
-			else
-				usPosY += IMP_SKILL_TRAIT__SPACE_BTN_BUTTONS;
+			usPosY += IMP_SKILL_TRAIT__SPACE_BTN_BUTTONS + 5;
 		}
 		//if its the none button
-		if( uiCnt == (gGameOptions.fNewTraitSystem ? (IMP_SKILL_TRAITS_NEW_MAJOR_NONE-1) : (IMP_SKILL_TRAITS__NONE-1) ) )
+		if( uiCnt == (IMP_SKILL_TRAITS_NEW_MAJOR_NONE-1) )
 		{
 			usPosX = IMP_SKILL_TRAIT__NONE_BTN_LOC_X + 62;
 			usPosY = IMP_SKILL_TRAIT__NONE_BTN_LOC_Y + 8;
@@ -256,7 +244,7 @@ void ExitIMPSkillTrait( void )
 	DeleteVideoObjectFromIndex( guiIST_GreyGoldBox );
 
 	//remove the skill buttons
-	for(iCnt = 0; iCnt < ( gGameOptions.fNewTraitSystem ? IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS : IMP_SKILL_TRAITS__NUMBER_SKILLS ); iCnt++)
+	for(iCnt = 0; iCnt < IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS; iCnt++)
 	{
 		//if there is a button allocated
 		if( giIMPSkillTraitAnswerButton[iCnt] != -1 )
@@ -267,7 +255,7 @@ void ExitIMPSkillTrait( void )
 	}
 
 	//remove the skill buttons
-	for(iCnt = 0; iCnt < ( gGameOptions.fNewTraitSystem ? IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS : IMP_SKILL_TRAITS__NUMBER_SKILLS ); iCnt++)
+	for(iCnt = 0; iCnt < IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS; iCnt++)
 	{
 		//if there is a button allocated
 		if( giIMPSkillTraitAnswerButton2[iCnt] != -1 )
@@ -281,7 +269,7 @@ void ExitIMPSkillTrait( void )
 	UnloadButtonImage( giIMPSkillTraitFinsihButtonImage );
 
 	// SANDRO - remove regions
-	for( iCnt=0; iCnt < ( gGameOptions.fNewTraitSystem ? IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS : IMP_SKILL_TRAITS__NUMBER_SKILLS); iCnt++ )
+	for( iCnt=0; iCnt < IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS; iCnt++ )
 	{
 		if( ShouldTraitBeSkipped( iCnt ) )
 			continue;
@@ -309,18 +297,9 @@ void AddImpSkillTraitButtons()
 	INT8 iNumSkillsToStartRightColumn = 0;
 	UINT16 usPosX, usPosY, usSpaceBetweenButtons;
 
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		iCntMax = IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS;
-		iNumSkillsToStartRightColumn = 4;
-		usSpaceBetweenButtons = IMP_SKILL_TRAIT__SPACE_BTN_BUTTONS + 5;
-	}
-	else
-	{
-		iCntMax = IMP_SKILL_TRAITS__NUMBER_SKILLS;
-		iNumSkillsToStartRightColumn = 6;
-		usSpaceBetweenButtons = IMP_SKILL_TRAIT__SPACE_BTN_BUTTONS;
-	}
+	iCntMax = IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS;
+	iNumSkillsToStartRightColumn = 4;
+	usSpaceBetweenButtons = IMP_SKILL_TRAIT__SPACE_BTN_BUTTONS + 5;
 
 	///////////////////////////////////////////////////////////////////////////////////////////////
 	// FIRST COLUMN OF BUTTONS
@@ -490,10 +469,7 @@ void HandleIMPSkillTraitAnswers( UINT32 uiSkillPressed, BOOLEAN fSecondTrait )
 {
 	UINT32 uiCnt, uiCntMax;
 
-	if ( gGameOptions.fNewTraitSystem )
-		uiCntMax = IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS;
-	else
-		uiCntMax = IMP_SKILL_TRAITS__NUMBER_SKILLS;
+	uiCntMax = IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS;
 
 	//if we are DONE and are just reviewing
 	if( iCurrentProfileMode == IMP__FINISH )
@@ -749,10 +725,7 @@ INT8	CountNumSkillTraitsSelected( BOOLEAN fIncludeNoneSkill )
 	UINT32	uiCnt, uiCntMax;
 	INT8	iNumberSkills=0;
 
-	if ( gGameOptions.fNewTraitSystem )
-		uiCntMax = IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS;
-	else
-		uiCntMax = IMP_SKILL_TRAITS__NUMBER_SKILLS;
+	uiCntMax = IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS;
 
 	for( uiCnt=0; uiCnt < uiCntMax; uiCnt++ )
 	{
@@ -778,7 +751,7 @@ void HandleSkillTraitButtonStates( )
 {
 	INT32 uiCnt;
 
-	for( uiCnt=0; uiCnt<(gGameOptions.fNewTraitSystem ? IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS : IMP_SKILL_TRAITS__NUMBER_SKILLS); uiCnt++ )
+	for( uiCnt=0; uiCnt<IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS; uiCnt++ )
 	{
 			//if the merc is a FEMALE, skip this skill cause there isnt any fenmal martial artists
 		if( ShouldTraitBeSkipped( uiCnt ) )
@@ -816,24 +789,12 @@ void IMPSkillTraitDisplaySkills()
 	UINT8 uiNumSkillsToStartRightColumn;
 	HVOBJECT	hImageHandle;	
 
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		uiCntMax = IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS;
-		uiNumSkillsToStartRightColumn = 4;
-		usSpaceBetweenButtons = IMP_SKILL_TRAIT__SPACE_BTN_BUTTONS + 5;
+	uiCntMax = IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS;
+	uiNumSkillsToStartRightColumn = 4;
+	usSpaceBetweenButtons = IMP_SKILL_TRAIT__SPACE_BTN_BUTTONS + 5;
 
-		//Display the title
-		DrawTextToScreen( gzIMPSkillTraitsTextNewMajor[ IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS ], IMP_SKILL_TRAIT__TITLE_X, LAPTOP_TITLE_Y, LAPTOP_TEXT_WIDTH, IMP_SKILL_TRAIT__TITLE_FONT, IMP_SKILL_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
-	}
-	else
-	{
-		uiCntMax = IMP_SKILL_TRAITS__NUMBER_SKILLS;
-		uiNumSkillsToStartRightColumn = 6;
-		usSpaceBetweenButtons = IMP_SKILL_TRAIT__SPACE_BTN_BUTTONS;
-
-		//Display the title
-		DrawTextToScreen( gzIMPSkillTraitsText[ IMP_SKILL_TRAITS__NUMBER_SKILLS ], IMP_SKILL_TRAIT__TITLE_X, LAPTOP_TITLE_Y, LAPTOP_TEXT_WIDTH, IMP_SKILL_TRAIT__TITLE_FONT, IMP_SKILL_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
-	}
+	//Display the title
+	DrawTextToScreen( gzIMPSkillTraitsTextNewMajor[ IMP_SKILL_TRAITS_NEW_NUMBER_MAJOR_SKILLS ], IMP_SKILL_TRAIT__TITLE_X, LAPTOP_TITLE_Y, LAPTOP_TEXT_WIDTH, IMP_SKILL_TRAIT__TITLE_FONT, IMP_SKILL_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
 
 	// Stats
 	GetVideoObject(&hImageHandle, guiIST_GreyGoldBox );
@@ -871,24 +832,10 @@ void IMPSkillTraitDisplaySkills()
 		}
 
 		//draw the text to the screenx
-		if( gGameOptions.fNewTraitSystem )
-		{
-			if ( gfSkillTraitQuestions[ uiCnt ] && gfSkillTraitQuestions2[ uiCnt ] && uiCnt != IMP_SKILL_TRAITS_NEW_MAJOR_NONE )
-				DrawTextToScreen( gzIMPSkillTraitsTextNewMajor[ uiCnt+12 ], usPosX, usPosY, 0, IMP_SKILL_TRAIT__FONT, IMP_SKILL_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
-			else 
-				DrawTextToScreen( gzIMPSkillTraitsTextNewMajor[ uiCnt ], usPosX, usPosY, 0, IMP_SKILL_TRAIT__FONT, IMP_SKILL_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
-		}
-		else
-		{
-			if ( gfSkillTraitQuestions[ uiCnt ] && gfSkillTraitQuestions2[ uiCnt ] && uiCnt != IMP_SKILL_TRAITS__NONE )
-			{
-				CHAR16 sSkillTraitString[50];
-				swprintf(sSkillTraitString, L"%s %s", gzIMPSkillTraitsText[ uiCnt ], gzIMPSkillTraitsText[ IMP_SKILL_TRAITS__NUMBER_SKILLS+1 ]);
-				DrawTextToScreen( sSkillTraitString, usPosX, usPosY, 0, IMP_SKILL_TRAIT__FONT, IMP_SKILL_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
-			}
-			else
-				DrawTextToScreen( gzIMPSkillTraitsText[ uiCnt ], usPosX, usPosY, 0, IMP_SKILL_TRAIT__FONT, IMP_SKILL_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
-		}
+		if ( gfSkillTraitQuestions[ uiCnt ] && gfSkillTraitQuestions2[ uiCnt ] && uiCnt != IMP_SKILL_TRAITS_NEW_MAJOR_NONE )
+			DrawTextToScreen( gzIMPSkillTraitsTextNewMajor[ uiCnt+12 ], usPosX, usPosY, 0, IMP_SKILL_TRAIT__FONT, IMP_SKILL_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
+		else 
+			DrawTextToScreen( gzIMPSkillTraitsTextNewMajor[ uiCnt ], usPosX, usPosY, 0, IMP_SKILL_TRAIT__FONT, IMP_SKILL_TRAIT__COLOR, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
 
 		// assign help texts
 		CHAR16	apStr[5000];
@@ -931,33 +878,8 @@ void BtnIMPSkillTraitFinishCallback(GUI_BUTTON *btn,INT32 reason)
 	{
 		btn->uiFlags|=(BUTTON_CLICKED_ON);
 
-		if( gGameOptions.fNewTraitSystem )
-		{
-			iCurrentImpPage = IMP_MINOR_TRAITS_PAGE;
-			fButtonPendingFlag = TRUE;		
-		}
-		else
-		{
-			//if we are just reviewing the page
-			if( iCurrentProfileMode == IMP__FINISH )
-			{
-				//go back tot he done screen
-				iCurrentImpPage = IMP_FINISH;
-			}
-			else
-			{
-				iCurrentImpPage = IMP_MAIN_PAGE;
-
-				if( CameBackToSpecialtiesPageButNotFinished() )
-				{
-				}
-				else
-				{
-					//We are finished on this page
-					iCurrentProfileMode = IMP__ATTRIBUTES;
-				}
-			}		
-		}
+		iCurrentImpPage = IMP_MINOR_TRAITS_PAGE;
+		fButtonPendingFlag = TRUE;		
 	}
 }
 
@@ -983,17 +905,10 @@ INT32	DoesPlayerHaveExtraAttibutePointsToDistributeBasedOnSkillSelection()
 	bNumSkills = CountNumSkillTraitsSelected( FALSE );
 
 	// Externilized bonus for not taking skills - SANDRO
-	if( gGameOptions.fNewTraitSystem )
-	{
-		// add selected minor traits
-		bNumSkills += CountNumMinorTraitsSelected( FALSE );
+	// add selected minor traits
+	bNumSkills += CountNumMinorTraitsSelected( FALSE );
 
-		iExtraPoints = (max( 0, 3 - bNumSkills)) * (gGameExternalOptions.iBonusPointsPerSkillNotTaken); 
-	}
-	else
-	{
-		iExtraPoints = (max( 0, 2 - bNumSkills)) * (gGameExternalOptions.iBonusPointsPerSkillNotTaken); 
-	}
+	iExtraPoints = (max( 0, 3 - bNumSkills)) * (gGameExternalOptions.iBonusPointsPerSkillNotTaken); 
 
 	return( iExtraPoints );
 }
@@ -1003,44 +918,19 @@ INT32	DoesPlayerHaveExtraAttibutePointsToDistributeBasedOnSkillSelection()
 BOOLEAN ShouldTraitBeSkipped( UINT32 uiTrait )
 {
 	// there are no traits discriminating any gender in new trait system
-	if( gGameOptions.fNewTraitSystem )
-	{
-		return( FALSE );
-	}
-	else
-	{
-		// WANNE: No material arts selection allowed for big body types and females, because we don't have a material art animation on big body types!
-		if( uiTrait == IMP_SKILL_TRAITS__MARTIAL_ARTS && (!fCharacterIsMale || bBigBodySelected()) )
-			return( TRUE );
-		else
-			return( FALSE );
-	}
+	return( FALSE );
 }
 
 BOOLEAN DoesSkillHaveExpertLevel( UINT32 uiSkillTrait )
 {
-	if( gGameOptions.fNewTraitSystem )
-	{
-		// WANNE: Yes we have no animation, but the Trait bonus also works with the missing animations.
-		/*
-		// WANNE: No material arts allowed for big body types and females, because we don't have a material art animation on big body types!
-		if (uiSkillTrait == IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS && (!fCharacterIsMale || bBigBodySelected()))
-			return (FALSE);
-		*/
-		
-		return( TRUE );
-	}
-	else
-	{
-		if (uiSkillTrait == IMP_SKILL_TRAITS__ELECTRONICS || 
-			uiSkillTrait == IMP_SKILL_TRAITS__AMBIDEXTROUS || 
-			uiSkillTrait == IMP_SKILL_TRAITS__CAMO )
-		{
-			return( FALSE );
-		}
-		
-		return( TRUE );		
-	}
+	// WANNE: Yes we have no animation, but the Trait bonus also works with the missing animations.
+	/*
+	// WANNE: No material arts allowed for big body types and females, because we don't have a material art animation on big body types!
+	if (uiSkillTrait == IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS && (!fCharacterIsMale || bBigBodySelected()))
+		return (FALSE);
+	*/
+	
+	return( TRUE );
 
 	return( TRUE );
 }
@@ -1050,247 +940,108 @@ void AddSelectedSkillsToSkillsList()
 	INT32	uiCnt;
 
 	//loop through all the buttons and reset them
-	for( uiCnt=0; uiCnt<(gGameOptions.fNewTraitSystem ? IMP_SKILL_TRAITS_NEW_MAJOR_NONE : IMP_SKILL_TRAITS__NONE); uiCnt++ )
+	for( uiCnt=0; uiCnt<IMP_SKILL_TRAITS_NEW_MAJOR_NONE; uiCnt++ )
 	{
 		//if the trait is selected
 		if( gfSkillTraitQuestions[ uiCnt ] )
 		{
 			// ugly check for old/new traits - SANDRO
-			if( gGameOptions.fNewTraitSystem )
+			//switch on the trait, and add it to the list
+			switch( uiCnt )
 			{
-				//switch on the trait, and add it to the list
-				switch( uiCnt )
-				{
-					case IMP_SKILL_TRAITS_NEW_AUTO_WEAPONS:
-						AddSkillToSkillList( AUTO_WEAPONS_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_AUTO_WEAPONS:
+					AddSkillToSkillList( AUTO_WEAPONS_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_HEAVY_WEAPONS:
-						AddSkillToSkillList( HEAVY_WEAPONS_NT );
-						break;
-	
-					case IMP_SKILL_TRAITS_NEW_PROF_SNIPER:
-						AddSkillToSkillList( SNIPER_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_HEAVY_WEAPONS:
+					AddSkillToSkillList( HEAVY_WEAPONS_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_RANGER:
-						AddSkillToSkillList( RANGER_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_PROF_SNIPER:
+					AddSkillToSkillList( SNIPER_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_GUNSLINGER:
-						AddSkillToSkillList( GUNSLINGER_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_RANGER:
+					AddSkillToSkillList( RANGER_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS:
-						AddSkillToSkillList( MARTIAL_ARTS_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_GUNSLINGER:
+					AddSkillToSkillList( GUNSLINGER_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_SQUADLEADER:
-						AddSkillToSkillList( SQUADLEADER_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS:
+					AddSkillToSkillList( MARTIAL_ARTS_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_TECHNICIAN:
-						AddSkillToSkillList( TECHNICIAN_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_SQUADLEADER:
+					AddSkillToSkillList( SQUADLEADER_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_DOCTOR:
-						AddSkillToSkillList( DOCTOR_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_TECHNICIAN:
+					AddSkillToSkillList( TECHNICIAN_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_COVERT:
-						AddSkillToSkillList( COVERT_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_DOCTOR:
+					AddSkillToSkillList( DOCTOR_NT );
+					break;
 
-					default:
-						break;
-				}
-			}
-			else
-			{
-				//switch on the trait, and add it to the list
-				switch( uiCnt )
-				{
-					case IMP_SKILL_TRAITS__LOCKPICK:
-						AddSkillToSkillList( LOCKPICKING_OT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_COVERT:
+					AddSkillToSkillList( COVERT_NT );
+					break;
 
-					case IMP_SKILL_TRAITS__HAND_2_HAND:
-						AddSkillToSkillList( HANDTOHAND_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__ELECTRONICS:
-						AddSkillToSkillList( ELECTRONICS_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__NIGHT_OPS:
-						AddSkillToSkillList( NIGHTOPS_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__THROWING:
-						AddSkillToSkillList( THROWING_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__TEACHING:
-						AddSkillToSkillList( TEACHING_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__HEAVY_WEAPONS:
-						AddSkillToSkillList( HEAVY_WEAPS_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__AUTO_WEAPONS:
-						AddSkillToSkillList( AUTO_WEAPS_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__STEALTHY:
-						AddSkillToSkillList( STEALTHY_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__AMBIDEXTROUS:
-						AddSkillToSkillList( AMBIDEXT_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__KNIFING:
-						AddSkillToSkillList( KNIFING_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__PROF_SNIPER:
-						AddSkillToSkillList( PROF_SNIPER_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__CAMO:
-						AddSkillToSkillList( CAMOUFLAGED_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__MARTIAL_ARTS:
-						AddSkillToSkillList( MARTIALARTS_OT );
-						break;
-
-					default:
-						break;
-				}
+				default:
+					break;
 			}
 		}
 				//if the trait is selected
 		if( gfSkillTraitQuestions2[ uiCnt ] )
 		{
 			// ugly check for old/new traits - SANDRO
-			if( gGameOptions.fNewTraitSystem )
+			//switch on the trait, and add it to the list
+			switch( uiCnt )
 			{
-				//switch on the trait, and add it to the list
-				switch( uiCnt )
-				{
-					case IMP_SKILL_TRAITS_NEW_AUTO_WEAPONS:
-						AddSkillToSkillList( AUTO_WEAPONS_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_AUTO_WEAPONS:
+					AddSkillToSkillList( AUTO_WEAPONS_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_HEAVY_WEAPONS:
-						AddSkillToSkillList( HEAVY_WEAPONS_NT );
-						break;
-	
-					case IMP_SKILL_TRAITS_NEW_PROF_SNIPER:
-						AddSkillToSkillList( SNIPER_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_HEAVY_WEAPONS:
+					AddSkillToSkillList( HEAVY_WEAPONS_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_RANGER:
-						AddSkillToSkillList( RANGER_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_PROF_SNIPER:
+					AddSkillToSkillList( SNIPER_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_GUNSLINGER:
-						AddSkillToSkillList( GUNSLINGER_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_RANGER:
+					AddSkillToSkillList( RANGER_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS:
-						AddSkillToSkillList( MARTIAL_ARTS_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_GUNSLINGER:
+					AddSkillToSkillList( GUNSLINGER_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_SQUADLEADER:
-						AddSkillToSkillList( SQUADLEADER_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS:
+					AddSkillToSkillList( MARTIAL_ARTS_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_TECHNICIAN:
-						AddSkillToSkillList( TECHNICIAN_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_SQUADLEADER:
+					AddSkillToSkillList( SQUADLEADER_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_DOCTOR:
-						AddSkillToSkillList( DOCTOR_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_TECHNICIAN:
+					AddSkillToSkillList( TECHNICIAN_NT );
+					break;
 
-					case IMP_SKILL_TRAITS_NEW_COVERT:
-						AddSkillToSkillList( COVERT_NT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_DOCTOR:
+					AddSkillToSkillList( DOCTOR_NT );
+					break;
 
-					default:
-						break;
-				}
-			}
-			else
-			{
-				//switch on the trait, and add it to the list
-				switch( uiCnt )
-				{
-					case IMP_SKILL_TRAITS__LOCKPICK:
-						AddSkillToSkillList( LOCKPICKING_OT );
-						break;
+				case IMP_SKILL_TRAITS_NEW_COVERT:
+					AddSkillToSkillList( COVERT_NT );
+					break;
 
-					case IMP_SKILL_TRAITS__HAND_2_HAND:
-						AddSkillToSkillList( HANDTOHAND_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__ELECTRONICS:
-						if (gfSkillTraitQuestions[ uiCnt ] != gfSkillTraitQuestions2[ uiCnt ] )
-							AddSkillToSkillList( ELECTRONICS_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__NIGHT_OPS:
-						AddSkillToSkillList( NIGHTOPS_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__THROWING:
-						AddSkillToSkillList( THROWING_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__TEACHING:
-						AddSkillToSkillList( TEACHING_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__HEAVY_WEAPONS:
-						AddSkillToSkillList( HEAVY_WEAPS_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__AUTO_WEAPONS:
-						AddSkillToSkillList( AUTO_WEAPS_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__STEALTHY:
-						AddSkillToSkillList( STEALTHY_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__AMBIDEXTROUS:
-						if (gfSkillTraitQuestions[ uiCnt ] != gfSkillTraitQuestions2[ uiCnt ] )
-							AddSkillToSkillList( AMBIDEXT_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__KNIFING:
-						AddSkillToSkillList( KNIFING_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__PROF_SNIPER:
-						AddSkillToSkillList( PROF_SNIPER_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__CAMO:
-						if (gfSkillTraitQuestions[ uiCnt ] != gfSkillTraitQuestions2[ uiCnt ] )
-							AddSkillToSkillList( CAMOUFLAGED_OT );
-						break;
-
-					case IMP_SKILL_TRAITS__MARTIAL_ARTS:
-						AddSkillToSkillList( MARTIALARTS_OT );
-						break;
-						
-					default:
-						break;
-				}
+				default:
+					break;
 			}
 		}
 	}
@@ -1342,7 +1093,7 @@ INT8 GetLastSelectedSkill( void )
 INT32 StrengthRequiredDueToMajorSkills( void )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -1388,7 +1139,7 @@ INT32 StrengthRequiredDueToMajorSkills( void )
 INT32 AgilityRequiredDueToMajorSkills( void )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -1434,7 +1185,7 @@ INT32 AgilityRequiredDueToMajorSkills( void )
 INT32 DexterityRequiredDueToMajorSkills( void )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -1524,7 +1275,7 @@ INT32 DexterityRequiredDueToMajorSkills( void )
 INT32 HealthRequiredDueToMajorSkills( void )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -1570,7 +1321,7 @@ INT32 HealthRequiredDueToMajorSkills( void )
 INT32 LeadershipRequiredDueToMajorSkills( void )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -1617,7 +1368,7 @@ INT32 LeadershipRequiredDueToMajorSkills( void )
 INT32 WisdomRequiredDueToMajorSkills( void )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -1692,7 +1443,7 @@ INT32 WisdomRequiredDueToMajorSkills( void )
 INT32 MarksmanshipRequiredDueToMajorSkills( void )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -1749,7 +1500,7 @@ INT32 MarksmanshipRequiredDueToMajorSkills( void )
 INT32 MechanicalRequiredDueToMajorSkills( void )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -1773,7 +1524,7 @@ INT32 MechanicalRequiredDueToMajorSkills( void )
 INT32 MedicalRequiredDueToMajorSkills( void )
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
@@ -1797,7 +1548,7 @@ INT32 MedicalRequiredDueToMajorSkills( void )
 INT32 ExplosivesRequiredDueToMajorSkills(void)
 {
 	// Only for new trait system
-	if (!gGameOptions.fNewTraitSystem || !gSkillTraitValues.fAllowAttributePrereq)
+	if (!gSkillTraitValues.fAllowAttributePrereq)
 	{
 		return 0;
 	}
