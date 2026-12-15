@@ -634,17 +634,6 @@ fFirstTimeInMapScreen = TRUE;
 			gCamoFace[i].gSnowCamoface = FALSE;
 		}
 		
-		if ( !gGameOptions.fNewTraitSystem ) // SANDRO - only with old traits, we get the camo instantly
-		{
-			for(int uiLoop=0; uiLoop < NUM_PROFILES; uiLoop++)
-			{
-				if ( ProfileHasSkillTrait( uiLoop, CAMOUFLAGED_OT ) > 0 )
-				{
-					gCamoFace[uiLoop].gCamoface = TRUE;
-				}									
-			}
-		}
-
 		// sevenfm: set camo face for <wood_camo> background
 		for (int uiLoop = 0; uiLoop < NUM_PROFILES; uiLoop++)
 		{
@@ -931,10 +920,7 @@ void QuickSetupOfMercProfileItems( UINT32 uiCount, UINT8 ubProfileIndex )
 		gMercProfiles[ ubProfileIndex ].bInvStatus[ BIGPOCK1POS ] = 100;
 		gMercProfiles[ ubProfileIndex ].bInvNumber[ BIGPOCK1POS ] = 1;
 
-		if (gGameOptions.fNewTraitSystem) // SANDRO - traits
-			gMercProfiles[ ubProfileIndex ].bSkillTraits[0] = MARTIAL_ARTS_NT;
-		else
-			gMercProfiles[ ubProfileIndex ].bSkillTraits[0] = MARTIALARTS_OT;
+		gMercProfiles[ ubProfileIndex ].bSkillTraits[0] = MARTIAL_ARTS_NT;
 
 		gMercProfiles[ ubProfileIndex ].inv[ SMALLPOCK3POS ] = KEY_2;
 		gMercProfiles[ ubProfileIndex ].bInvStatus[ SMALLPOCK3POS ] = 100;
@@ -1119,17 +1105,6 @@ void ReStartingGame()
 			gCamoFace[i].gSnowCamoface = FALSE;
 		}
 		
-		if (!gGameOptions.fNewTraitSystem) // SANDRO - only with old traits, we get the camo instantly
-		{
-			for (int uiLoop = 0; uiLoop< NUM_PROFILES; uiLoop++)
-			{
-				if (ProfileHasSkillTrait(uiLoop, CAMOUFLAGED_OT) > 0)
-				{
-					gCamoFace[uiLoop].gCamoface = TRUE;
-				}
-			}
-		}
-
 		// sevenfm: set camo face for <wood_camo> background
 		for (int uiLoop = 0; uiLoop < NUM_PROFILES; uiLoop++)
 		{

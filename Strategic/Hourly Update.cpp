@@ -489,15 +489,8 @@ void HourlyLarryUpdate()
 										// 50-100% base chance
 										bPreventChance = 50 + ( EffectiveLeadership( pOtherSoldier ) / 2 + EffectiveExpLevel( pOtherSoldier, FALSE ) * 5 ) / 2;
 
-										if (gGameOptions.fNewTraitSystem)
-										{
-											//bPreventChance += 25 * NUM_SKILL_TRAITS( pOtherSoldier, SQUADLEADER_NT );
-											bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_NT );
-										}
-										else
-										{
-											bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_OT );
-										}
+										//bPreventChance += 25 * NUM_SKILL_TRAITS( pOtherSoldier, SQUADLEADER_NT );
+										bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_NT );
 									}									
 
 									// apply min/max limits
@@ -678,15 +671,8 @@ void HourlyStealUpdate()
 								{
 									// sevenfm: base chance is 50-100%
 									bPreventChance = 50 + ( EffectiveLeadership( pOtherSoldier ) / 2 + EffectiveExpLevel( pOtherSoldier, FALSE ) * 5 ) / 2;
-									if (gGameOptions.fNewTraitSystem)
-									{
-										//bPreventChance += 25 * NUM_SKILL_TRAITS( pOtherSoldier, SQUADLEADER_NT );
-										bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_NT );
-									}
-									else
-									{
-										bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_OT );
-									}
+									//bPreventChance += 25 * NUM_SKILL_TRAITS( pOtherSoldier, SQUADLEADER_NT );
+									bPreventChance -= 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_NT );
 								}
 
 								bPreventChance = max(0, bPreventChance);

@@ -1433,24 +1433,11 @@ UINT32 VirtualSoldierDressWound( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pVictim, OB
 
 	bInitialBleeding = pVictim->bBleeding;
 
-	if ( !gGameOptions.fNewTraitSystem && fOnSurgery) // cannot make surgery if not new traits
-		fOnSurgery = FALSE;
-
 	// calculate wound-dressing skill (3x medical, 2x equip, 1x level, 1x dex)
-	if ( gGameOptions.fNewTraitSystem )
-	{
-		uiDressSkill = ( ( 7 * EffectiveMedical( pSoldier ) ) +					// medical knowledge
-			( sStatus) + 																// state of medical kit
-			(10 * EffectiveExpLevel( pSoldier, FALSE ) ) +					// battle injury experience
-			EffectiveDexterity( pSoldier, FALSE ) )	/ 10;		// general "handiness"
-	}
-	else
-	{
-		uiDressSkill = ( ( 3 * EffectiveMedical( pSoldier ) ) +					// medical knowledge
-			( 2 * sStatus) + 																// state of medical kit
-			(10 * EffectiveExpLevel( pSoldier, FALSE ) ) +					// battle injury experience
-			EffectiveDexterity( pSoldier, FALSE ) )	/ 7;		// general "handiness"
-	}
+	uiDressSkill = ( ( 7 * EffectiveMedical( pSoldier ) ) +					// medical knowledge
+		( sStatus) + 																// state of medical kit
+		(10 * EffectiveExpLevel( pSoldier, FALSE ) ) +					// battle injury experience
+		EffectiveDexterity( pSoldier, FALSE ) )	/ 10;		// general "handiness"
 
 	// try to use every AP that the merc has left
 	uiAvailAPs = pSoldier->bActionPoints;
@@ -1472,7 +1459,7 @@ UINT32 VirtualSoldierDressWound( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pVictim, OB
 		uiPossible += ( uiPossible / 2);			// add extra 50 %
 
 	// Doctor trait improves basic bandaging ability
-	if (!(fOnSurgery) && gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, DOCTOR_NT ))
+	if (!(fOnSurgery) && HAS_SKILL_TRAIT( pSoldier, DOCTOR_NT ))
 	{
 		uiPossible = uiPossible * (100 - gSkillTraitValues.bSpeedModifierBandaging) / 100;
 		uiPossible += ( uiPossible * gSkillTraitValues.ubDOBandagingSpeedPercent * NUM_SKILL_TRAITS( pSoldier, DOCTOR_NT ) + pSoldier->GetBackgroundValue(BG_PERC_BANDAGING) ) / 100;
@@ -1599,7 +1586,7 @@ UINT32 VirtualSoldierDressWound( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pVictim, OB
 
 	// SURGERY 
 	// first return the real life back, then bandage the rest if possible
-	if (fOnSurgery && gGameOptions.fNewTraitSystem) // double check for new traits
+	if (fOnSurgery)
 	{
 		INT32 iLifeReturned = 0;
 		UINT16 usReturnDamagedStatRate = 0;
@@ -3974,8 +3961,7 @@ void CalculateAttackValues()
 		//usBonus += 7 * (pSoldier->stats.bExpLevel-2);
 		// SANDRO - STOMP traits - Squadleaders bonus to effective level
 		uiEffectiveLevelExp = pSoldier->stats.bExpLevel;
-		if ( gGameOptions.fNewTraitSystem )
-			uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
+		uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
 		usBonus += EXP_BONUS * (uiEffectiveLevelExp-5);
 
 		usBonus += gpAR->ubPlayerDefenceAdvantage;
@@ -4023,8 +4009,7 @@ void CalculateAttackValues()
 		//usBonus += 7 * (pSoldier->stats.bExpLevel-2);
 		// SANDRO - STOMP traits - Squadleaders bonus to effective level
 		uiEffectiveLevelExp = pSoldier->stats.bExpLevel;
-		if ( gGameOptions.fNewTraitSystem )
-			uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
+		uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
 		usBonus += EXP_BONUS * (uiEffectiveLevelExp-5);
 
 		usBonus += gpAR->ubPlayerDefenceAdvantage;
@@ -4087,8 +4072,7 @@ void CalculateAttackValues()
 		//usBonus += 7 * (pSoldier->stats.bExpLevel-2);
 		// SANDRO - STOMP traits - Squadleaders bonus to effective level
 		uiEffectiveLevelExp = pSoldier->stats.bExpLevel;
-		if ( gGameOptions.fNewTraitSystem )
-			uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
+		uiEffectiveLevelExp = min(10,(uiEffectiveLevelExp + (gSkillTraitValues.ubSLEffectiveLevelInRadius * GetSquadleadersCountInVicinity( pSoldier, TRUE, TRUE ))));
 		usBonus += EXP_BONUS * (uiEffectiveLevelExp-5);
 
 		usBonus += gpAR->ubEnemyDefenceAdvantage;
@@ -4686,7 +4670,7 @@ void AttackTarget( SOLDIERCELL *pAttacker, SOLDIERCELL *pTarget )
 		}
 		///////////////////////////////////////////////////////////////
 		// SANDRO - added the insta-healable value for doctor trait
-		else if ((IS_MERC_BODY_TYPE( pTarget->pSoldier ) || IS_CIV_BODY_TYPE( pTarget->pSoldier )) && ( gGameOptions.fNewTraitSystem ))
+		else if (IS_MERC_BODY_TYPE( pTarget->pSoldier ) || IS_CIV_BODY_TYPE( pTarget->pSoldier ))
 		{
 			pTarget->pSoldier->iHealableInjury += ((pTarget->pSoldier->stats.bLife - iNewLife) * 100);
 			if (pTarget->pSoldier->iHealableInjury > ((pTarget->pSoldier->stats.bLifeMax - pTarget->pSoldier->stats.bLife) * 100))
@@ -4961,7 +4945,7 @@ void TargetHitCallback( SOLDIERCELL *pTarget, INT32 index )
 	}
 	///////////////////////////////////////////////////////////////
 	// SANDRO - added the insta-healable value for doctor trait
-	else if ((IS_MERC_BODY_TYPE( pTarget->pSoldier ) || IS_CIV_BODY_TYPE( pTarget->pSoldier )) && ( gGameOptions.fNewTraitSystem ))
+	else if (IS_MERC_BODY_TYPE( pTarget->pSoldier ) || IS_CIV_BODY_TYPE( pTarget->pSoldier ))
 	{
 		pTarget->pSoldier->iHealableInjury += ((pTarget->pSoldier->stats.bLife - iNewLife) * 100);
 		if (pTarget->pSoldier->iHealableInjury > ((pTarget->pSoldier->stats.bLifeMax - pTarget->pSoldier->stats.bLife) * 100))

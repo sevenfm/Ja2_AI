@@ -548,8 +548,7 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 
 				// SANDRO - added check if we have a scout in group, needed later
 				// sevenfm: merc with binocs in inventory can prevent ambush during day in good weather
-				if (gGameOptions.fNewTraitSystem &&
-					gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs &&
+				if (gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs &&
 					(HAS_SKILL_TRAIT(MercPtrs[i], SCOUTING_NT) || HasActiveBinocsInHands(MercPtrs[i]) && EnoughTimeOnAssignment(MercPtrs[i], 15)))
 				{
 					fScoutPresent = TRUE;

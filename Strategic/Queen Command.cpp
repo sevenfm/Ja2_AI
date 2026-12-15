@@ -1546,7 +1546,7 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 				// reinforcements from other sectors
 				if (!fTactical || 
 					gGameExternalOptions.fTacticalReinforcements && !SectorJammed() && 
-					(!gGameExternalOptions.fRadioOperatorReinforcements || !gGameOptions.fNewTraitSystem || !gGameExternalOptions.fAssignTraitsToEnemy || TeamHasActiveRadioOperator(ENEMY_TEAM)))
+					(!gGameExternalOptions.fRadioOperatorReinforcements || !gGameExternalOptions.fAssignTraitsToEnemy || TeamHasActiveRadioOperator(ENEMY_TEAM)))
 				{
 					ubInsertionCode = DoReinforcementAsPendingEnemy(gWorldSectorX, gWorldSectorY);
 				}

@@ -2259,7 +2259,7 @@ void DrawCharStats( INT16 sCharNum )
 	swprintf( sString, L"%d", pSoldier->stats.bStrength);
 
 	// SANDRO - if damaged stat we could regain, show in red until repaired
-	if ( ( gGameOptions.fNewTraitSystem && ( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_STRENGTH] > 0 )) || (gGameOptions.fFoodSystem && pSoldier->usStarveDamageStrength > 0) )
+	if ( ( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_STRENGTH] > 0 ) || (gGameOptions.fFoodSystem && pSoldier->usStarveDamageStrength > 0) )
 	{
 		SetFontForeground( FONT_RED );
 	}
@@ -2287,7 +2287,7 @@ void DrawCharStats( INT16 sCharNum )
 	swprintf( sString, L"%d", pSoldier->stats.bDexterity );
 
 	// SANDRO - if damaged stat we could regain, show in red until repaired
-	if( gGameOptions.fNewTraitSystem && ( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_DEXTERITY] > 0 ))
+	if( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_DEXTERITY] > 0 )
 	{
 		SetFontForeground( FONT_RED );
 	}
@@ -2315,7 +2315,7 @@ void DrawCharStats( INT16 sCharNum )
 	swprintf( sString, L"%d", pSoldier->stats.bAgility );
 	
 	// SANDRO - if damaged stat we could regain, show in red until repaired
-	if( gGameOptions.fNewTraitSystem && ( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_AGILITY] > 0 ))
+	if( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_AGILITY] > 0 )
 	{
 		SetFontForeground( FONT_RED );
 	}
@@ -2343,7 +2343,7 @@ void DrawCharStats( INT16 sCharNum )
 	swprintf( sString, L"%d", pSoldier->stats.bWisdom );
 	
 	// SANDRO - if damaged stat we could regain, show in red until repaired
-	if( gGameOptions.fNewTraitSystem && ( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_WISDOM] > 0 ))
+	if( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_WISDOM] > 0 )
 	{
 		SetFontForeground( FONT_RED );
 	}
@@ -2371,7 +2371,7 @@ void DrawCharStats( INT16 sCharNum )
 	swprintf( sString, L"%d", pSoldier->stats.bLeadership );
 	
 	// SANDRO - if damaged stat we could regain, show in red until repaired
-	if( gGameOptions.fNewTraitSystem && ( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_LEADERSHIP] > 0 ))
+	if( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_LEADERSHIP] > 0 )
 	{
 		SetFontForeground( FONT_RED );
 	}
@@ -2422,7 +2422,7 @@ void DrawCharStats( INT16 sCharNum )
 	swprintf( sString, L"%d", pSoldier->stats.bMarksmanship );
 
 	// SANDRO - if damaged stat we could regain, show in red until repaired
-	if( gGameOptions.fNewTraitSystem && ( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_MARKSMANSHIP] > 0 ))
+	if( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_MARKSMANSHIP] > 0 )
 	{
 		SetFontForeground( FONT_RED );
 	}
@@ -2450,7 +2450,7 @@ void DrawCharStats( INT16 sCharNum )
 	swprintf( sString, L"%d", pSoldier->stats.bMechanical );
 	
 	// SANDRO - if damaged stat we could regain, show in red until repaired
-	if( gGameOptions.fNewTraitSystem && ( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_MECHANICAL] > 0 ))
+	if( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_MECHANICAL] > 0 )
 	{
 		SetFontForeground( FONT_RED );
 	}
@@ -2478,7 +2478,7 @@ void DrawCharStats( INT16 sCharNum )
 	swprintf( sString, L"%d", pSoldier->stats.bExplosive );
 	
 	// SANDRO - if damaged stat we could regain, show in red until repaired
-	if( gGameOptions.fNewTraitSystem && ( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_EXPLOSIVES] > 0 ))
+	if( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_EXPLOSIVES] > 0 )
 	{
 		SetFontForeground( FONT_RED );
 	}
@@ -2506,7 +2506,7 @@ void DrawCharStats( INT16 sCharNum )
 	swprintf( sString, L"%d", pSoldier->stats.bMedical );
 
 	// SANDRO - if damaged stat we could regain, show in red until repaired
-	if( gGameOptions.fNewTraitSystem && ( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_MEDICAL] > 0 ))
+	if( pSoldier->ubCriticalStatDamage[DAMAGED_STAT_MEDICAL] > 0 )
 	{
 		SetFontForeground( FONT_RED );
 	}
@@ -2596,7 +2596,7 @@ void DrawCharHealth( INT16 sCharNum )
 		usX += StringPixLength( sString, CHAR_FONT );
 
 		// r9187: maximum heath of merc on mapscreen will now show in red color if the merc suffered a health loss from critical hit
-		if (gGameOptions.fNewTraitSystem && pSoldier->ubCriticalStatDamage[DAMAGED_STAT_HEALTH] > 0)
+		if (pSoldier->ubCriticalStatDamage[DAMAGED_STAT_HEALTH] > 0)
 		{
 			SetFontForeground(FONT_RED);
 		}
@@ -8778,14 +8778,9 @@ void BltCharInvPanel()
 			{
 				bonusstealth += 50;
 			}
-			// SANDRO - new/old traits
-			else if ( gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT ))
+			else if ( HAS_SKILL_TRAIT( pSoldier, STEALTHY_NT ))
 			{
 				bonusstealth += gSkillTraitValues.ubSTBonusToMoveQuietly;
-			}
-			else if ( !gGameOptions.fNewTraitSystem && HAS_SKILL_TRAIT( pSoldier, STEALTHY_OT ))
-			{
-				bonusstealth += 25 * NUM_SKILL_TRAITS( pSoldier, STEALTHY_OT );
 			}*/
 
 			if ( bonusstealth != 0 || wornstealth!= 0 )

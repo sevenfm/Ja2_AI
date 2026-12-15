@@ -3156,7 +3156,7 @@ INT32 GetSectorMvtTimeForGroup( UINT8 ubSector, UINT8 ubDirection, GROUP *pGroup
 
 	///////////////////////////////////////////////////////////////////////////////
 	// SANDRO - STOMP traits - ranger reduces time needed for traveling around
-	if( pGroup->fPlayer && !fAir && gGameOptions.fNewTraitSystem)
+	if( pGroup->fPlayer && !fAir )
 	{
 		// see if we have any ranger here
 		UINT8 ubRangerHere = 0;
@@ -4955,8 +4955,7 @@ BOOLEAN TestForBloodcatAmbush( GROUP *pGroup )
 			}
 			else
 			{
-				if (gGameOptions.fNewTraitSystem &&
-					gSkillTraitValues.fSCPreventsBloodcatsAmbushes &&
+				if (gSkillTraitValues.fSCPreventsBloodcatsAmbushes &&
 					(ScoutIsPresentInSquad(pGroup->ubSectorX, pGroup->ubSectorY, FALSE) || RangerIsPresentInSquad(pGroup->ubSectorX, pGroup->ubSectorY) || SquadHasActiveBinocs(pGroup->ubSectorX, pGroup->ubSectorY)))
 				{	
 					// Ha..! We've found the lair, safely
@@ -4977,8 +4976,7 @@ BOOLEAN TestForBloodcatAmbush( GROUP *pGroup )
 		// Wilderness ambush
 		else
 		{
-			if (gGameOptions.fNewTraitSystem &&
-				gSkillTraitValues.fSCPreventsBloodcatsAmbushes &&
+			if (gSkillTraitValues.fSCPreventsBloodcatsAmbushes &&
 				(ScoutIsPresentInSquad(pGroup->ubSectorX, pGroup->ubSectorY, FALSE) || RangerIsPresentInSquad(pGroup->ubSectorX, pGroup->ubSectorY) || SquadHasActiveBinocs(pGroup->ubSectorX, pGroup->ubSectorY)))
 			{	
 				// We are safe
