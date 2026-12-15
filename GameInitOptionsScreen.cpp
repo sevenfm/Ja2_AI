@@ -653,13 +653,10 @@ UINT32	GameInitOptionsScreenInit( void )
 		// Old / Old
 		case 0:
 			gGameOptions.ubInventorySystem	= INVENTORY_OLD;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
+			gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 			break;
 		// New / Old
 		case 1:
-			gGameOptions.ubInventorySystem	= INVENTORY_NEW;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-			break;
 		// New / New
 		case 2:
 			gGameOptions.ubInventorySystem	= INVENTORY_NEW;
@@ -1061,8 +1058,7 @@ BOOLEAN		EnterGIOScreen()
 		MSYS_SetBtnUserData(giGIOInventorySettingButton[0],0, 0 );
 		MSYS_SetBtnUserData(giGIOInventorySettingButton[1],0, 1 );
 
-		if (UsingNewInventorySystem()==true &&
-			UsingNewAttachmentSystem()==true)
+		if (UsingNewInventorySystem()==true)
 		{
 			iCurrentInventorySetting = GIO_INV_NEW_NAS;
 		}
@@ -2933,12 +2929,9 @@ void DoneFadeOutForExitGameInitOptionScreen( void )
 		{
 			case GIO_INV_OLD:
 				gGameOptions.ubInventorySystem = INVENTORY_OLD;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
+				gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 				break;
 			case GIO_INV_NEW:
-				gGameOptions.ubInventorySystem = INVENTORY_NEW;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-				break;
 			case GIO_INV_NEW_NAS:
 				gGameOptions.ubInventorySystem = INVENTORY_NEW;
 				gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
@@ -3609,13 +3602,10 @@ UINT32	GameInitOptionsScreenInit( void )
 		// Old / Old
 		case 0:
 			gGameOptions.ubInventorySystem	= INVENTORY_OLD;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
+			gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 			break;
 		// New / Old
 		case 1:
-			gGameOptions.ubInventorySystem	= INVENTORY_NEW;
-			gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-			break;
 		// New / New
 		case 2:
 			gGameOptions.ubInventorySystem	= INVENTORY_NEW;
@@ -3983,8 +3973,7 @@ BOOLEAN		EnterGIOScreen()
 		MSYS_SetBtnUserData(giGIOInventorySettingButton[0],0, 0 );
 		MSYS_SetBtnUserData(giGIOInventorySettingButton[1],0, 1 );
 
-		if (UsingNewInventorySystem()==true &&
-			UsingNewAttachmentSystem()==true)
+		if (UsingNewInventorySystem()==true)
 		{
 			iCurrentInventorySetting = GIO_INV_NEW_NAS;
 		}
@@ -5833,12 +5822,9 @@ void DoneFadeOutForExitGameInitOptionScreen( void )
 		{
 			case GIO_INV_OLD:
 				gGameOptions.ubInventorySystem = INVENTORY_OLD;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
+				gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 				break;
 			case GIO_INV_NEW:
-				gGameOptions.ubInventorySystem = INVENTORY_NEW;
-				gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-				break;
 			case GIO_INV_NEW_NAS:
 				gGameOptions.ubInventorySystem = INVENTORY_NEW;
 				gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;

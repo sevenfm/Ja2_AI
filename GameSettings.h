@@ -279,7 +279,6 @@ typedef struct
 } GAME_OPTIONS;
 
 bool UsingNewInventorySystem();
-bool UsingNewAttachmentSystem();
 bool UsingNewCTHSystem();
 BOOLEAN UsingFoodSystem();
 BOOLEAN IsNIVModeValid(bool checkRes = true);

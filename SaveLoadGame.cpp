@@ -2729,17 +2729,7 @@ BOOLEAN StackedObjectData::Save( HWFILE hFile, bool fSavingMap )
 {
 	//if we are saving this to a map file it will be loaded with FileRead
 	UINT32 uiNumBytesWritten;
-	int size = 0;
-	for (attachmentList::iterator iter = attachments.begin(); iter != attachments.end(); ++iter) {
-		//WarmSteel - In fact, attachments CAN be null now with NAS.
-		if (iter->exists() == true || UsingNewAttachmentSystem()==true) {
-			++size;
-		}
-		else {
-			//attachments should always exist, if they didn't they should have been removed from the list
-			DebugBreakpoint();
-		}
-	}
+	int size = (int)attachments.size();
 
 	if ( !FileWrite( hFile, &(this->data), sizeof(ObjectData), &uiNumBytesWritten ) )
 	{
@@ -2750,11 +2740,8 @@ BOOLEAN StackedObjectData::Save( HWFILE hFile, bool fSavingMap )
 		return(FALSE);
 	}
 	for (attachmentList::iterator iter = attachments.begin(); iter != attachments.end(); ++iter) {
-		//WarmSteel - Can be null with NAS, sadly.
-		if (iter->exists() == true || UsingNewAttachmentSystem()==true) {
-			if (! iter->Save(hFile, fSavingMap)) {
-				return FALSE;
-			}
+		if (! iter->Save(hFile, fSavingMap)) {
+			return FALSE;
 		}
 	}
 	return TRUE;
@@ -4312,6 +4299,13 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 		gGameOptions.ubAttachmentSystem = SaveGameHeader.sInitialGameOptions.ubAttachmentSystem;
 	}
 
+	// gemini: reject unsupported legacy OAS saves cleanly (old attachment system removed)
+	if ( gGameOptions.ubAttachmentSystem != ATTACHMENT_NEW )
+	{
+		FileClose( hFile );
+		return(FALSE);
+	}
+
 	if((UsingNewInventorySystem() == true))
 	{
 		if(IsNIVModeValid(true) == FALSE){
@@ -4326,13 +4320,9 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	}
 	else
 	{
-		if(UsingNewAttachmentSystem()==true)
-			return(FALSE);
-
-		InitInventoryOld();
-		InitOldInventorySystem();
-		InitializeSMPanelCoordsOld();
-		InitializeInvPanelCoordsOld();
+		// gemini: OIV + NAS is unsupported; close file handle before rejecting
+		FileClose( hFile );
+		return(FALSE);
 	}
 
 	if ((gGameOptions.ubSquadSize == 8 && iResolution < _800x600) || 

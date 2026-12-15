@@ -119,11 +119,6 @@ bool UsingNewInventorySystem()
 	return (gGameOptions.ubInventorySystem == INVENTORY_NEW);
 }
 
-bool UsingNewAttachmentSystem()
-{
-	return (gGameOptions.ubAttachmentSystem == ATTACHMENT_NEW);
-}
-
 bool UsingNewCTHSystem()
 {
 	return (gGameOptions.fUseNCTH == TRUE);
@@ -725,14 +720,13 @@ void InitGameOptions()
 	if(IsNIVModeValid(true) == FALSE)
 	{
 		gGameOptions.ubInventorySystem	= INVENTORY_OLD;
-		gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
 	}
 	else
 	{
 		gGameOptions.ubInventorySystem	= INVENTORY_NEW;
-		//gGameOptions.ubAttachmentSystem = ATTACHMENT_OLD;
-		gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 	}
+	// always use new attachment system (kept in GAME_OPTIONS for savegame ABI compatibility)
+	gGameOptions.ubAttachmentSystem = ATTACHMENT_NEW;
 	
 	gGameOptions.fTurnTimeLimit	= FALSE;
 	gGameOptions.fIronManMode		= FALSE;
