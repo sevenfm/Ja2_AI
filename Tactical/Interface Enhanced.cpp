@@ -99,32 +99,6 @@ void DrawAdvancedValues( OBJECTTYPE *gpItemDescObject );
 
 extern void HelpTextDoneCallback( void );
 
-UINT8 UsingEDBSystem()
-{
-	if (iResolution >= _640x480 && iResolution < _800x600)	//640x480, never allow EDB
-		return 0;
-
-	if(gGameSettings.fOptions[ TOPTION_ENHANCED_DESC_BOX ] == TRUE)
-	{
-		if(guiCurrentScreen == MAP_SCREEN)	//Strategic
-		{
-			if(gGameExternalOptions.iEnhancedDescriptionBox == 0 || gGameExternalOptions.iEnhancedDescriptionBox == 1 )
-				return 1;
-		}
-		else	//Tactical
-		{
-			// HEADROCK HAM 4: With the introduction of UDB, it is no longer possible to display an extended
-			// description box for OIV (unless the interface panel is increased... which I doubt it will be).
-			if (UsingNewInventorySystem()==false)
-				return 0;
-			if(gGameExternalOptions.iEnhancedDescriptionBox == 0 || gGameExternalOptions.iEnhancedDescriptionBox == 2)
-				return 1;
-		}
-	}
-
-	return 0;
-}
-
 void InitEDBCoords(OBJECTTYPE * pObject)
 {
 	//////////////////////////////////////////////////////////////

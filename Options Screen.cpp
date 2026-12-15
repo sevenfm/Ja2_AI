@@ -387,6 +387,8 @@ void Establish_Options_Screen_Rules(void)
 ////// begining of options content rules ////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 	// these rules are first created in "normal" state. So change those where needed.
+	// gemini: Old Description Box removed; hide toggle while preserving fOptions/zOptionsToggleText indices
+	toggle_box_content_rules[TOPTION_ENHANCED_DESC_BOX] = 0;
 	if( !(gGameSettings.fOptions[ TOPTION_SHOW_RESET_ALL_OPTIONS ]) )
 	{
 		// hide this to prevent user mistake of reseting options

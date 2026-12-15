@@ -56,6 +56,7 @@ enum
 	TOPTION_USE_AUTO_SAVE,
 	TOPTION_SILENT_SKYRIDER,
 	//TOPTION_LOW_CPU_USAGE,
+	// gemini: Old Description Box removed; slot kept for GAME_SETTINGS/zOptionsToggleText ABI (always TRUE)
 	TOPTION_ENHANCED_DESC_BOX,
 
 	// arynn
@@ -815,10 +816,6 @@ typedef struct
 	// WANNE: Restrict female enemies from beeing in the queens army (except Female Elite enemies)?
 	BOOLEAN fRestrictFemaleEnemiesExceptElite;
 
-	// HEADROCK: Enhanced Item Description Box ON/OFF
-	// WANNE: Changed from BOOLEAN to INT32!
-	INT32 iEnhancedDescriptionBox;
-	
 	//WarmSteel - New Attachment System?	
 	BOOLEAN fUseDefaultSlots;
 	UINT32	usAttachmentDropRate;
