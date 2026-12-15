@@ -30,9 +30,6 @@
     <ClInclude Include="Cursor Control.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="DbMan.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="ddraw.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -231,9 +228,6 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Cursor Control.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="DbMan.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="DEBUG.cpp">

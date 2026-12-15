@@ -172,7 +172,6 @@ HIMAGE CreateImage( SGPFILENAME ImageFile, UINT16 fContents, ImageFileType::Test
 		}
 		else if ( _stricmp( Extension, "STI" ) == 0 )
 		{
-#ifdef USE_VFS
 			// see if there is a .jpc file first and when that fails, try .sti
 			vfs::Path str(ImageFile);
 			vfs::String::str_t const& findext = str.c_wcs();
@@ -185,7 +184,6 @@ HIMAGE CreateImage( SGPFILENAME ImageFile, UINT16 fContents, ImageFileType::Test
 				ImageFile[fname.length()] = 0;
 				break;
 			}
-#endif
 			iFileLoader = STCI_FILE_READER;
 			break;
 		}
@@ -194,13 +192,11 @@ HIMAGE CreateImage( SGPFILENAME ImageFile, UINT16 fContents, ImageFileType::Test
 			iFileLoader = PNG_FILE_READER;
 			break;
 		}
-#ifdef USE_VFS
 		else if ( vfs::StrCmp::Equal(Extension, L"jpc.7z") )
 		{
 			iFileLoader = JPC_FILE_READER;
 			break;
 		}
-#endif
 	} while ( FALSE );
 
 	// Determine if resource exists before creating image structure

@@ -47,7 +47,6 @@
 #include "Cursor Control.h"
 #include "wcheck.h"
 #include "FileMan.h"
-#include "DbMan.h"
 #include <windows.h>
 #include <ddeml.h>
 #include "TopicIDs.h"
