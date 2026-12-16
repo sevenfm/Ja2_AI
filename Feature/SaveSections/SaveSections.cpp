@@ -47,14 +47,11 @@ namespace
 		return NULL;
 	}
 
-	// travnik: пропуск payload неизвестной секции. uiSize уже проверен на границы
-	// travnik: вызывающим кодом, поэтому FileSeek не уйдёт в отрицательное смещение.
+	// travnik: пропуск payload неизвестной секции. Делегируем публичному SkipBytes,
+	// travnik: чтобы границы проверялись в одном месте.
 	BOOLEAN SkipSection(HWFILE hFile, UINT32 uiSize)
 	{
-		if (uiSize == 0)
-			return TRUE;
-
-		return FileSeek(hFile, uiSize, FILE_SEEK_FROM_CURRENT);
+		return SaveSections::SkipBytes(hFile, uiSize);
 	}
 
 	// travnik: записать magic + версию формата + флаги (шапка хвоста).
@@ -171,6 +168,17 @@ BOOLEAN SaveSections::SkipBytes(HWFILE hFile, UINT32 uiSize)
 {
 	if (uiSize == 0)
 		return TRUE;
+
+	// travnik: самозащита: не пропускаем больше лимита секции и не уходим за EOF.
+	// travnik: Иначе повреждённый размер подблока (>= 0x80000000) снова дал бы
+	// travnik: знаковое приведение INT32 в FileSeek и отрицательное смещение.
+	if (uiSize > SAVE_SECTION_MAX_SIZE)
+		return FALSE;
+
+	const INT32 iPos = FileGetPos(hFile);
+	const UINT32 uiFileSize = FileGetSize(hFile);
+	if (iPos < 0 || (UINT32)iPos > uiFileSize || uiSize > uiFileSize - (UINT32)iPos)
+		return FALSE;
 
 	return FileSeek(hFile, uiSize, FILE_SEEK_FROM_CURRENT);
 }
