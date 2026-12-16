@@ -35,14 +35,7 @@ jobs:
             exit 0
           fi
 
-          # 2. Skip if commit message explicitly opts out with [no-rev] (e.g., pure refactoring/dead-code cleanup).
-          FULL_MSG="$(git log -1 --format='%B' "$AFTER_SHA")"
-          if printf '%s\n' "$FULL_MSG" | grep -qi '\[no-rev\]'; then
-            echo "Commit contains [no-rev]; skipping revision tag."
-            exit 0
-          fi
-
-          # 3. Determine changed files in this push.
+          # 2. Determine changed files in this push.
           if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
             CHANGED_FILES="$(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA")"
           elif git rev-parse --verify "${AFTER_SHA}~1" >/dev/null 2>&1; then
