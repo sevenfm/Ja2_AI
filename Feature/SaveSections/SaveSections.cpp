@@ -308,8 +308,10 @@ BOOLEAN SaveSections::ReadAll(HWFILE hFile)
 		// travnik: границы payload: не больше остатка файла и разумного лимита.
 		// travnik: защищает FileSeek (знаковое приведение) от отрицательного смещения.
 		const INT32 iCurPos = FileGetPos(hFile);
-		const UINT32 uiRemaining = (iCurPos >= 0 && (UINT32)iCurPos <= uiFileSize)
-			? (uiFileSize - (UINT32)iCurPos) : 0;
+		if (iCurPos < 0 || (UINT32)iCurPos > uiFileSize)
+			return FALSE;
+
+		const UINT32 uiRemaining = uiFileSize - (UINT32)iCurPos;
 
 		if (header.uiSize > uiRemaining || header.uiSize > SAVE_SECTION_MAX_SIZE)
 			return FALSE;
