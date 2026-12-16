@@ -24,6 +24,7 @@
 
 #include "Reinforcement.h"
 #include "MilitiaSquads.h"
+#include "Feature/Reinforcements/ReinforcementLogic.h"
 
 UINT8 gubReinforcementMinEnemyStaticGroupSize = 12;
 
@@ -45,7 +46,7 @@ void GetNumberOfEnemiesInFiveSectors(INT16 sSectorX, INT16 sSectorY, UINT8 *pubN
 	if( !gGameExternalOptions.gfAllowReinforcements )
 		return;
 
-	if ( ( GetTownIdForSector( sSectorX, sSectorY ) == OMERTA )&&( gGameOptions.ubDifficultyLevel != DIF_LEVEL_INSANE ) ) //Madd: skip Omerta //Lal: but not on insane ;-)
+	if ( Reinforcements::IsOmertaReinforcementBlocked( GetTownIdForSector( sSectorX, sSectorY ) == OMERTA, gGameOptions.ubDifficultyLevel == DIF_LEVEL_INSANE ) ) //Madd: skip Omerta //Lal: but not on insane ;-)
 		return;
 
 	GenerateDirectionInfos( sSectorX, sSectorY, &ubDirNumber, pusMoveDir, FALSE, TRUE );
@@ -106,11 +107,11 @@ UINT8 NumEnemiesInFiveSectors(INT16 sMapX, INT16 sMapY, BOOLEAN fForPlayer)
 
 BOOLEAN AllowReinforceSector(INT16 sSectorX, INT16 sSectorY, INT16 sNextSectorX, INT16 sNextSectorY)
 {
-	if (!IsThisSectorASAMSector(sNextSectorX, sNextSectorY, 0) &&
-		(!gGameExternalOptions.gfAllowReinforcementsOnlyInCity || GetTownIdForSector(sSectorX, sSectorY) != BLANK_SECTOR && GetTownIdForSector(sNextSectorX, sNextSectorY) != BLANK_SECTOR))
-		return TRUE;
-
-	return FALSE;
+	return Reinforcements::IsSectorEligibleForReinforcement(
+		IsThisSectorASAMSector(sNextSectorX, sNextSectorY, 0) != FALSE,
+		gGameExternalOptions.gfAllowReinforcementsOnlyInCity != FALSE,
+		GetTownIdForSector(sSectorX, sSectorY) != BLANK_SECTOR,
+		GetTownIdForSector(sNextSectorX, sNextSectorY) != BLANK_SECTOR) ? TRUE : FALSE;
 }
 
 BOOLEAN IsGroupInARightSectorToReinforce( GROUP *pGroup, INT16 sSectorX, INT16 sSectorY )
@@ -199,7 +200,7 @@ UINT8 DoReinforcementAsPendingEnemy( INT16 sMapX, INT16 sMapY )
 	if( !gGameExternalOptions.gfAllowReinforcements )
 		return 255;
 
-	if ( ( GetTownIdForSector( sMapX, sMapY ) == OMERTA )&&( gGameOptions.ubDifficultyLevel != DIF_LEVEL_INSANE ) ) //Madd: skip Omerta //Lal: but not on insane ;-)
+	if ( Reinforcements::IsOmertaReinforcementBlocked( GetTownIdForSector( sMapX, sMapY ) == OMERTA, gGameOptions.ubDifficultyLevel == DIF_LEVEL_INSANE ) ) //Madd: skip Omerta //Lal: but not on insane ;-)
 		return 255;
 
 	pThisSector = &SectorInfo[ SECTOR( sMapX, sMapY ) ];
