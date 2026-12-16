@@ -1492,7 +1492,6 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 	GROUP *pGroup;
 	SECTORINFO *pSector = &SectorInfo[ SECTOR( gWorldSectorX, gWorldSectorY ) ];
 	GROUP **pGroupInSectorList;
-	static UINT8 ubPredefinedInsertionCode = 255;
 	UINT8 ubInsertionCode;
 	UINT8 ubNumEnemy = pSector->ubNumElites + pSector->ubNumTroops + pSector->ubNumAdmins;
 
@@ -1605,7 +1604,7 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 		{	
 			//This group has contributed forces, then add them now, because different
 			//groups appear on different sides of the map.
-			UINT8 ubStrategicInsertionCode = ubPredefinedInsertionCode;
+			UINT8 ubStrategicInsertionCode = 255;
 			//First, determine which entrypoint to use, based on the travel direction of the group.
 
 			if( ubStrategicInsertionCode == 255 )
@@ -1647,8 +1646,6 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 			gfPendingEnemies = TRUE;
 		}
 	}
-
-	ubPredefinedInsertionCode = 255;
 
 	// Figure out which groups are in the sector, so we can have reinforcements arrive at random
 	for (ubNumGroupsInSector = 0, pGroup = gpGroupList; pGroup; pGroup = pGroup->next)
