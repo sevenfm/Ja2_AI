@@ -25,6 +25,15 @@
     <Filter Include="ContainerLoot\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556604}</UniqueIdentifier>
     </Filter>
+    <Filter Include="SaveSections">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SaveSections\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556605}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SaveSections\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556606}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -368,6 +377,12 @@
     </ClInclude>
     <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h">
       <Filter>ContainerLoot\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSections.h">
+      <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
+      <Filter>SaveSections\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -874,6 +889,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSecurity.cpp">
       <Filter>ContainerLoot\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
+      <Filter>SaveSections\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

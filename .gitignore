@@ -79,6 +79,7 @@ ext/VFS/build/*
 /Python
 /.idea
 /.opencode/instructions
+/.opencode/skills
 /opencode.jsonc
 /sourcecraft_history.md
 

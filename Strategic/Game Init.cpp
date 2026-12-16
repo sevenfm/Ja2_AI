@@ -59,6 +59,7 @@
 #include "text.h"
 // travnik: ContainerLoot new-game lifecycle hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
+#include "Feature/SaveSections/SaveSections.h"
 #include "XML.h"
 #include "mercs.h"
 #include "aim.h"
@@ -438,6 +439,9 @@ BOOLEAN InitNewGame( BOOLEAN fReset )
 
 	// travnik: generated container locks belong to the current campaign only.
 	ContainerLoot::Reset();
+
+	// travnik: section-backed features must not leak state across campaigns either.
+	SaveSections::ResetAll();
 
 	if( fReset )
 	{

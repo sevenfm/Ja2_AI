@@ -136,6 +136,8 @@
 #include "Sys Globals.h"//dnl ch74 201013
 // travnik: ContainerLoot campaign seed hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
+// travnik: forward-compatible sectioned savegame tail.
+#include "Feature/SaveSections/SaveSections.h"
 #include "Ambient Control.h"		// added by Flugente for HandleNewSectorAmbience(...)
 
 /////////////////////////////////////////////////////
@@ -3930,6 +3932,15 @@ if( !SaveNewEmailDataToSaveGameFile( hFile ) )
 	SaveGameFilePosition( FileGetPos( hFile ), "Campaign Stats" );
 #endif	
 
+	// travnik: begin - forward-compatible section tail appended after the legacy prefix.
+	// travnik: version 151 is unchanged; the old exe ignores this tail (never checks EOF).
+	if( !SaveSections::WriteAll( hFile ) )
+	{
+		ScreenMsg( FONT_MCOLOR_WHITE, MSG_ERROR, L"ERROR writing save sections");
+		goto FAILED_TO_SAVE;
+	}
+	// travnik: end
+
 	//Close the saved game file
 	FileClose( hFile );
 
@@ -4077,6 +4088,10 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 
 	// travnik: begin - generated container locks must not leak into another saved game.
 	ContainerLoot::Reset();
+	// travnik: end
+
+	// travnik: begin - reset all section-backed features before reading (no-tail saves keep defaults).
+	SaveSections::ResetAll();
 	// travnik: end
 
 	TrashAllSoldiers( );
@@ -5577,6 +5592,16 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 			return( FALSE );
 		}
 	}
+
+	// travnik: begin - forward-compatible section tail appended after the legacy prefix.
+	// travnik: older saves have no tail (ReadAll detects EOF); unknown sections are skipped.
+	if( !SaveSections::ReadAll( hFile ) )
+	{
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("SaveSections::ReadAll failed" ) );
+		FileClose( hFile );
+		return( FALSE );
+	}
+	// travnik: end
 
 	//
 	//Close the saved game file
