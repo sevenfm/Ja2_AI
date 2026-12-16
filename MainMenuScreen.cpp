@@ -191,6 +191,8 @@ UINT32	MainMenuScreenInit( )
 {
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Version Label: %S", zVersionLabel ));
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Version #:	 %s", czVersionNumber ));
+	// Gemini: log full build revision info (hash + config)
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Build Info:  %s", czBuildInfo ));
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Tracking #:	%S", zTrackingNumber ));
 
 	return( TRUE );
@@ -863,6 +865,12 @@ void RenderMainMenu()
 	DrawTextToScreen( L"FONT14HUMANIST: ƒ¿¡¬«À»… œ÷“”‘‹Ÿ⁄€‰‡·‚ÁÎËÈÍÔˆÚÛÙ¸˘˙˚ÃŒÏÓ"/*gzCopyrightText[ 0 ]*/, 0, 465, 640, FONT14HUMANIST, FONT_MCOLOR_WHITE, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
 #else
 	DrawTextToScreen( gzCopyrightText[ 0 ], 0, SCREEN_HEIGHT - 20, SCREEN_WIDTH, FONT10ARIAL, FONT_MCOLOR_WHITE, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
+	// Gemini: display build revision in bottom-left corner of main menu
+	{
+		CHAR16 wzRevision[ 32 ];
+		swprintf( wzRevision, L"%S", czVersionNumber );
+		DrawTextToScreen( wzRevision, 10, SCREEN_HEIGHT - 20, SCREEN_WIDTH - 20, FONT10ARIAL, FONT_MCOLOR_WHITE, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
+	}
 #endif
 
 	InvalidateRegion( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT );

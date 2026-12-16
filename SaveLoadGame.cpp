@@ -3107,7 +3107,9 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 
 	SaveGameHeader.uiSavedGameVersion = SAVE_GAME_VERSION;
 	wcscpy( SaveGameHeader.sSavedGameDesc, pGameDesc );
-	strcpy( SaveGameHeader.zGameVersionNumber, czVersionNumber );
+	// Gemini: bounded copy of build revision into save header
+	strncpy( SaveGameHeader.zGameVersionNumber, czVersionNumber, GAME_VERSION_LENGTH - 1 );
+	SaveGameHeader.zGameVersionNumber[ GAME_VERSION_LENGTH - 1 ] = '\0';
 
 	SaveGameHeader.uiFlags;
 

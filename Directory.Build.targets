@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="GenerateJa2RevisionHeader"
+          BeforeTargets="PrepareForBuild;ClCompile;ResourceCompile"
+          Condition="'$(MSBuildProjectName)' == 'ja2_VS2022'">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)tools\generate_revision.ps1&quot; -RepoRoot &quot;$(MSBuildThisFileDirectory).&quot; -Output &quot;$(MSBuildThisFileDirectory)build\GeneratedRevision.h&quot;" />
+  </Target>
+</Project>
