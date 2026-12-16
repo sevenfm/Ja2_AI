@@ -1,0 +1,99 @@
+name: Auto-tag rXXXX revision on main
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-rev-tag-main
+  cancel-in-progress: false
+
+jobs:
+  tag-revision:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Create incremental rXXXX tag if .exe source files changed
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          # 1. Skip if this exact commit already has an rXXXX tag.
+          if git tag --points-at "$AFTER_SHA" 'r[0-9]*' | grep -Eq '^r[0-9]+$'; then
+            echo "Commit $AFTER_SHA already has an rXXXX tag; skipping."
+            exit 0
+          fi
+
+          # 2. Skip if commit message explicitly opts out with [no-rev] (e.g., pure refactoring/dead-code cleanup).
+          FULL_MSG="$(git log -1 --format='%B' "$AFTER_SHA")"
+          if printf '%s\n' "$FULL_MSG" | grep -qi '\[no-rev\]'; then
+            echo "Commit contains [no-rev]; skipping revision tag."
+            exit 0
+          fi
+
+          # 3. Determine changed files in this push.
+          if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            CHANGED_FILES="$(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA")"
+          elif git rev-parse --verify "${AFTER_SHA}~1" >/dev/null 2>&1; then
+            CHANGED_FILES="$(git diff --name-only "${AFTER_SHA}~1" "$AFTER_SHA")"
+          else
+            CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r "$AFTER_SHA")"
+          fi
+
+          # 4. Require at least one C/C++/resource source file outside docs/.agents/.github/GameDirectory.
+          HAS_EXE_SOURCE=0
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              docs/*|.agents/*|.github/*|GameDirectory/*)
+                continue
+                ;;
+            esac
+            case "$file" in
+              *.cpp|*.c|*.cc|*.cxx|*.h|*.hpp|*.inl|*.rc)
+                HAS_EXE_SOURCE=1
+                echo "Detected .exe source change: $file"
+                break
+                ;;
+            esac
+          done <<< "$CHANGED_FILES"
+
+          if [ "$HAS_EXE_SOURCE" -eq 0 ]; then
+            echo "No .exe C/C++ source files changed in this push; skipping revision tag."
+            exit 0
+          fi
+
+          # 5. Find highest existing rXXXX across both git tags and legacy commit titles.
+          MAX_TAG="$(git tag -l 'r[0-9]*' | sed -nE 's/^r([0-9]+)$/\1/p' | sort -n | tail -n 1 || true)"
+          MAX_COMMIT="$(git log --grep='^r[0-9]' --format='%s' | sed -nE 's/^r([0-9]+)([^0-9].*|$)/\1/p' | sort -n | tail -n 1 || true)"
+
+          MAX_REV=0
+          if [ -n "$MAX_TAG" ] && [ "$MAX_TAG" -gt "$MAX_REV" ]; then
+            MAX_REV="$MAX_TAG"
+          fi
+          if [ -n "$MAX_COMMIT" ] && [ "$MAX_COMMIT" -gt "$MAX_REV" ]; then
+            MAX_REV="$MAX_COMMIT"
+          fi
+
+          NEXT_REV=$((MAX_REV + 1))
+          NEW_TAG="r${NEXT_REV}"
+          SUBJECT="$(git log -1 --format='%s' "$AFTER_SHA")"
+
+          echo "Highest existing revision: r${MAX_REV} -> creating tag ${NEW_TAG} on ${AFTER_SHA}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git tag -a "$NEW_TAG" -m "${NEW_TAG} - ${SUBJECT}" "$AFTER_SHA"
+          git push origin "refs/tags/${NEW_TAG}"
