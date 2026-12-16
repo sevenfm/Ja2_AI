@@ -24,6 +24,7 @@
 
 #include "Reinforcement.h"
 #include "MilitiaSquads.h"
+#include "PreBattle Interface.h"
 #include "Feature/Reinforcements/ReinforcementLogic.h"
 
 UINT8 gubReinforcementMinEnemyStaticGroupSize = 12;
@@ -366,6 +367,10 @@ void AddPossiblePendingMilitiaToBattle()
 
 	// Check if no world is loaded, and is not underground level
 	if(!(gWorldSectorX > 0 && gWorldSectorY > 0 && gbWorldSectorZ == 0))//dnl ch57 161009
+		return;
+
+	// Gemini: no automatic militia reinforcements during an ambush (manual Radio Operator calls remain allowed)
+	if (gubEnemyEncounterCode == ENEMY_AMBUSH_CODE || gubEnemyEncounterCode == BLOODCAT_AMBUSH_CODE)
 		return;
 
 	// check if we are not in combat or don't want militia reinforcements

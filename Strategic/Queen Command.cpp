@@ -75,6 +75,8 @@ std::vector<SECTORINFO> SectorInfo (256);
 UNDERGROUND_SECTORINFO *gpUndergroundSectorInfoHead = NULL;
 extern UNDERGROUND_SECTORINFO* gpUndergroundSectorInfoTail;
 BOOLEAN gfPendingEnemies = FALSE;
+// Gemini: restrict ambush ring placement in AddEnemiesToBattle() to initial Turn-0 raid deployment only
+static BOOLEAN gfDeployingAmbushGroup = FALSE;
 extern void BuildUndergroundSectorInfoList();
 extern BOOLEAN TeamHasActiveRadioOperator(INT8 bTeam);
 extern void EndCreatureQuest();
@@ -609,10 +611,15 @@ BOOLEAN PrepareEnemyForSectorBattle()
 	{
 		//The enemy has instigated the battle which means they are the ones entering the conflict.
 		//The player was actually in the sector first, and the enemy doesn't use reinforced placements
+		// Gemini: scope ambush ring placement strictly to the initial ambushing group deployment
+		gfDeployingAmbushGroup = ( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE );
 		HandleArrivalOfReinforcements( gpBattleGroup );
+		gfDeployingAmbushGroup = FALSE;
 
 		// Reinforcement groups?  Bring it on!
+		// Gemini: do not pull instant turn-0 enemy reinforcements during an enemy ambush
 		if( gGameExternalOptions.gfAllowReinforcements &&
+			gubEnemyEncounterCode != ENEMY_AMBUSH_CODE &&
 			!(GetTownIdForSector(gWorldSectorX, gWorldSectorY) == OMERTA && gGameOptions.ubDifficultyLevel != DIF_LEVEL_INSANE))
 		{
 			UINT16 pusMoveDir[4][3];
@@ -1918,7 +1925,9 @@ void AddEnemiesToBattle( GROUP *pGroup, UINT8 ubStrategicInsertionCode, UINT8 ub
 
 	// travnik: night raid ambush - place the raiding party in a ring around the map center
 	// (player mercs are teleported there by PrepareEnemyForSectorBattle) instead of the map edge
-	BOOLEAN fAmbushRing = ( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE &&
+	// Gemini: only use ambush ring for initial Turn-0 ambush group deployment, never for delayed tactical reinforcements
+	BOOLEAN fAmbushRing = ( gfDeployingAmbushGroup &&
+							gubEnemyEncounterCode == ENEMY_AMBUSH_CODE &&
 							!TileIsOutOfBounds( gMapInformation.sCenterGridNo ) &&
 							ubStrategicInsertionCode >= INSERTION_CODE_NORTH && ubStrategicInsertionCode <= INSERTION_CODE_WEST );
 	INT32 sAmbushGridNo[ LARGEST_NUMBER_IN_ANY_GROUP ];

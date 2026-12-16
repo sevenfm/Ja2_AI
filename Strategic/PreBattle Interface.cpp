@@ -883,6 +883,20 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 		DisableButton( iPBButton[0] );
 #endif
 	DoTransitionFromMapscreenToPreBattleInterface();
+
+	// Gemini: ask for militia reinforcements only after PBI resolves encounter type, and skip during ambushes
+	if( gfPersistantPBI && !gfAutomaticallyStartAutoResolve && !gubPBSectorZ )
+	{
+		if( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE || gubEnemyEncounterCode == BLOODCAT_AMBUSH_CODE )
+		{
+			gTacticalStatus.uiFlags &= (~WANT_MILITIA_REINFORCEMENTS);
+			ClearPendingMilitiaHelp();
+		}
+		else
+		{
+			MilitiaHelpFromAdjacentSectors( gubPBSectorX, gubPBSectorY );
+		}
+	}
 }
 
 void DoTransitionFromMapscreenToPreBattleInterface()
@@ -1520,10 +1534,14 @@ void GoToSectorCallback( GUI_BUTTON *btn, INT32 reason )
 			}
 
 			// must come AFTER anything that needs gpBattleGroup, as it wipes it out
-			// Gemini: apply deferred militia reinforcements only when actually entering tactical
-			if( !gubPBSectorZ )
+			// Gemini: apply deferred militia reinforcements only when actually entering tactical (never during ambushes)
+			if( !gubPBSectorZ && gubEnemyEncounterCode != ENEMY_AMBUSH_CODE && gubEnemyEncounterCode != BLOODCAT_AMBUSH_CODE )
 			{
 				ApplyPendingMilitiaHelpForTactical( gubPBSectorX, gubPBSectorY );
+			}
+			else
+			{
+				ClearPendingMilitiaHelp();
 			}
 			SetCurrentWorldSector( gubPBSectorX, gubPBSectorY, gubPBSectorZ );
 
