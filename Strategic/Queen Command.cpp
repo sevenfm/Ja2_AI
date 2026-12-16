@@ -47,6 +47,7 @@
 
 #include "Reinforcement.h"
 #include "MilitiaSquads.h"
+#include "Feature/Reinforcements/ReinforcementLogic.h"
 
 #ifdef JA2UB
 #include "Explosion Control.h"
@@ -1493,7 +1494,6 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 	SECTORINFO *pSector = &SectorInfo[ SECTOR( gWorldSectorX, gWorldSectorY ) ];
 	GROUP **pGroupInSectorList;
 	UINT8 ubInsertionCode;
-	UINT8 ubNumEnemy = pSector->ubNumElites + pSector->ubNumTroops + pSector->ubNumAdmins;
 
 	if (!PlayerMercsInSector((UINT8)gWorldSectorX, (UINT8)gWorldSectorY, 0) && !CountAllMilitiaInSector(gWorldSectorX, gWorldSectorY) || !NumEnemiesInSector(gWorldSectorX, gWorldSectorY))
 		return;
@@ -1503,21 +1503,25 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 	// silversurfer: Only if there are enemy troops in the sector already we can talk about "reinforcements". 
 	// If no troops are there we will spawn the incoming troops without delay.
 	// sevenfm: skip restrictions when we don't have active soldiers in sector
-	// sevenfm: only apply restrictions if we have more soldiers in sector than free slots for them
-	if (gTacticalStatus.Team[ENEMY_TEAM].bTeamActive &&
-		ubNumEnemy > 0 &&
-		ubNumEnemy > ubSlots)
+	// Gemini: apply tactical pacing/wave cap for all active tactical battles (including mobile-only and <= 16 enemy sectors)
+	if (fTactical && gTacticalStatus.Team[ENEMY_TEAM].bTeamActive)
 	{
-		// check min delay for enemy reinforcements
-		if (gTacticalStatus.Team[ENEMY_TEAM].bAwareOfOpposition < gGameExternalOptions.sMinDelayEnemyReinforcements)
-			ubSlots = 0;
+		if (Reinforcements::ShouldDelayReinforcementWave(
+				gTacticalStatus.Team[ENEMY_TEAM].bAwareOfOpposition,
+				gGameExternalOptions.sMinDelayEnemyReinforcements))
+		{
+			return;
+		}
 
-		// limit number of arriving reinforcements
-		ubSlots = min(ubSlots, max(1, gGameExternalOptions.sMinEnterEnemyReinforcements) + Random(gGameExternalOptions.sRndEnterEnemyReinforcements + 1));
+		Reinforcements::WavePacingConfig cfg;
+		cfg.minDelay = gGameExternalOptions.sMinDelayEnemyReinforcements;
+		cfg.rndDelay = gGameExternalOptions.sRndDelayEnemyReinforcements;
+		cfg.minEnter = gGameExternalOptions.sMinEnterEnemyReinforcements;
+		cfg.rndEnter = gGameExternalOptions.sRndEnterEnemyReinforcements;
 
-		// allow reinforcements only in average once in RND_DELAY_ENEMY_REINFORCEMENTS turns
-		if (Random(gGameExternalOptions.sRndDelayEnemyReinforcements) != 0)
-			ubSlots = 0;
+		UINT32 uiRndEnter = Random(cfg.rndEnter + 1);
+		UINT32 uiRndDelay = (cfg.rndDelay > 1) ? Random(cfg.rndDelay) : 0;
+		ubSlots = Reinforcements::ComputeWaveBudget(ubSlots, cfg, uiRndEnter, uiRndDelay);
 	}
 
 	//no available slots to add enemies to.  Try again later...

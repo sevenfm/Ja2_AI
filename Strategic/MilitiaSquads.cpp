@@ -1920,12 +1920,31 @@ BOOLEAN CallMilitiaReinforcementsNoTactical( INT16 sTargetMapX, INT16 sTargetMap
 	return ( sMilitiaMoved > 0 );
 }
 
+// Gemini: defer militia relocation until player actually enters tactical (avoids premature move on Retreat/Auto-Resolve)
+static BOOLEAN gfPendingMilitiaHelp = FALSE;
+
+void ApplyPendingMilitiaHelpForTactical( INT16 sMapX, INT16 sMapY )
+{
+	if( gfPendingMilitiaHelp )
+	{
+		gfPendingMilitiaHelp = FALSE;
+		DoMilitiaHelpFromAdjacentSectors( sMapX, sMapY );
+	}
+}
+
+void ClearPendingMilitiaHelp()
+{
+	gfPendingMilitiaHelp = FALSE;
+	guiDirNumber = 0;
+}
+
 void MSCallBack( UINT8 ubResult )
 {
 	if( ubResult == MSG_BOX_RETURN_YES )
 	{
 		gTacticalStatus.uiFlags |= WANT_MILITIA_REINFORCEMENTS;
-		DoMilitiaHelpFromAdjacentSectors( sMSMapX, 	sMSMapY );
+		// Gemini: defer DoMilitiaHelpFromAdjacentSectors until GoToSectorCallback
+		gfPendingMilitiaHelp = TRUE;
 	}
 }
 
@@ -1959,7 +1978,7 @@ void MilitiaHelpFromAdjacentSectors( INT16 sMapX, INT16 sMapY )
 
 	gTacticalStatus.uiFlags &= (~WANT_MILITIA_REINFORCEMENTS);
 
-	guiDirNumber = 0;
+	ClearPendingMilitiaHelp();
 
 //	if( CountAllMilitiaInSector( sMapX, sMapY ) ) MSCallBack( MSG_BOX_RETURN_YES );
 

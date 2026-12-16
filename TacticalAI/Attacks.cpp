@@ -22,6 +22,7 @@
 #include "Vehicles.h"
 #include "Soldier Functions.h"	//dnl ch69 140913
 #include "Reinforcement.h"		// added by Flugente
+#include "Feature/Reinforcements/ReinforcementLogic.h"
 #include "Town Militia.h"		// added by Flugente
 #include "Queen Command.h"		// added by Flugente
 #include "Explosion Control.h"	// added by Flugente for GASMASK_MIN_STATUS
@@ -4626,8 +4627,18 @@ BOOLEAN GetFarthestOpponent(SOLDIERTYPE *pSoldier, UINT8* puID, INT16 sRange)
 // are there more allies than friends in adjacent sectors?
 BOOLEAN MoreFriendsThanEnemiesInNearbysectors(UINT8 ausTeam, INT16 aX, INT16 aY, INT8 aZ)
 {
-	UINT16 enemyteam = NumEnemiesInFiveSectors(aX, aY) - NumEnemiesInAnySector(aX, aY, aZ);
-	UINT16 militiateam = CountAllMilitiaInFiveSectors(aX, aY) - CountAllMilitiaInSector(aX, aY);
+	// Gemini: underground sectors have no surface neighbor reinforcements; prevent unsigned underflow
+	if (aZ > 0)
+		return FALSE;
+
+	UINT16 enemyteam = Reinforcements::ComputeNearbyReinforcementCount(
+		NumEnemiesInFiveSectors(aX, aY),
+		NumEnemiesInAnySector(aX, aY, aZ),
+		aZ);
+	UINT16 militiateam = Reinforcements::ComputeNearbyReinforcementCount(
+		CountAllMilitiaInFiveSectors(aX, aY),
+		CountAllMilitiaInSector(aX, aY),
+		aZ);
 
 	if ( ausTeam == ENEMY_TEAM )
 		return (enemyteam > militiateam);

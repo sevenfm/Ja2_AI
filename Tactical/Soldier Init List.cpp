@@ -3051,7 +3051,8 @@ void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNu
 		}
 		
 		// Flugente: campaign stats
-		if ( pSoldier->bTeam == OUR_TEAM )
+		// Gemini: militia belong to MILITIA_TEAM, not OUR_TEAM
+		if ( pSoldier->bTeam == OUR_TEAM || pSoldier->bTeam == MILITIA_TEAM )
 			gCurrentIncident.usIncidentFlags |= INCIDENT_REINFORCEMENTS_PLAYERSIDE;
 		else
 			gCurrentIncident.usIncidentFlags |= INCIDENT_REINFORCEMENTS_ENEMY;

@@ -25,6 +25,7 @@
 	#include "overhead.h"
 	#include "Tactical Placement GUI.h"
 	#include "Town Militia.h"
+	#include "MilitiaSquads.h"
 	#include "campaign.h"
 	#include "GameSettings.h"
 	#include "Random.h"
@@ -1428,6 +1429,8 @@ void AutoResolveBattleCallback( GUI_BUTTON *btn, INT32 reason )
 						return;
 					}
 					PlayJA2Sample( EXPLOSION_1, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN );
+					// Gemini: clear deferred militia help on cheat instant-win
+					ClearPendingMilitiaHelp();
 					gStrategicStatus.usPlayerKills += NumEnemiesInSector( gubPBSectorX, gubPBSectorY );
 					EliminateAllEnemies( gubPBSectorX, gubPBSectorY );
 					SetMusicMode( MUSIC_TACTICAL_VICTORY );
@@ -1464,6 +1467,8 @@ void GoToSectorCallback( GUI_BUTTON *btn, INT32 reason )
 						return;
 					}
 					PlayJA2Sample( EXPLOSION_1, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN );
+					// Gemini: clear deferred militia help on cheat instant-win
+					ClearPendingMilitiaHelp();
 					gStrategicStatus.usPlayerKills += NumEnemiesInSector( gubPBSectorX, gubPBSectorY );
 					EliminateAllEnemies( gubPBSectorX, gubPBSectorY );
 					SetMusicMode( MUSIC_TACTICAL_VICTORY );
@@ -1515,6 +1520,11 @@ void GoToSectorCallback( GUI_BUTTON *btn, INT32 reason )
 			}
 
 			// must come AFTER anything that needs gpBattleGroup, as it wipes it out
+			// Gemini: apply deferred militia reinforcements only when actually entering tactical
+			if( !gubPBSectorZ )
+			{
+				ApplyPendingMilitiaHelpForTactical( gubPBSectorX, gubPBSectorY );
+			}
 			SetCurrentWorldSector( gubPBSectorX, gubPBSectorY, gubPBSectorZ );
 
 			KillPreBattleInterface();
@@ -1542,6 +1552,8 @@ void RetreatMercsCallback( GUI_BUTTON *btn, INT32 reason )
 			/////////////////////////////////////////////////////////////////////////////////
 
 			// get them outta here!
+			// Gemini: discard deferred militia help on retreat so militia are not stranded in enemy sector
+			ClearPendingMilitiaHelp();
 			RetreatAllInvolvedPlayerGroups();
 
 			// NOTE: this code assumes you can never retreat while underground

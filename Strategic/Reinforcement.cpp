@@ -34,20 +34,29 @@ void GetNumberOfEnemiesInFiveSectors(INT16 sSectorX, INT16 sSectorY, UINT8 *pubN
 	UINT16 pusMoveDir[4][3];
 	UINT8 ubDirNumber, ubIndex;
 	UINT32 uiSectorKnowledge;
+	Reinforcements::EnemyCounts total;
 	
-	GetNumberOfStationaryEnemiesInSector( sSectorX, sSectorY, pubNumAdmins, pubNumTroops, pubNumElites );
+	GetNumberOfStationaryEnemiesInSector( sSectorX, sSectorY, &ubNumAdmins, &ubNumTroops, &ubNumElites );
+	total.admins = ubNumAdmins;
+	total.troops = ubNumTroops;
+	total.elites = ubNumElites;
 
 	GetNumberOfMobileEnemiesInSectorWithoutRoadBlock( sSectorX, sSectorY, &ubNumAdmins, &ubNumTroops, &ubNumElites );
 
-	*pubNumAdmins += ubNumAdmins;
-	*pubNumTroops += ubNumTroops;
-	*pubNumElites += ubNumElites;
+	total.admins = (UINT16)(total.admins + ubNumAdmins);
+	total.troops = (UINT16)(total.troops + ubNumTroops);
+	total.elites = (UINT16)(total.elites + ubNumElites);
 
-	if( !gGameExternalOptions.gfAllowReinforcements )
+	// Gemini: clamp five-sector totals to 255 to prevent UINT8 wrap and Auto-Resolve buffer overflow
+	if( !gGameExternalOptions.gfAllowReinforcements ||
+		Reinforcements::IsOmertaReinforcementBlocked( GetTownIdForSector( sSectorX, sSectorY ) == OMERTA, gGameOptions.ubDifficultyLevel == DIF_LEVEL_INSANE ) )
+	{
+		Reinforcements::ClampEnemyCountsToMax( total, 255 );
+		*pubNumAdmins = (UINT8)total.admins;
+		*pubNumTroops = (UINT8)total.troops;
+		*pubNumElites = (UINT8)total.elites;
 		return;
-
-	if ( Reinforcements::IsOmertaReinforcementBlocked( GetTownIdForSector( sSectorX, sSectorY ) == OMERTA, gGameOptions.ubDifficultyLevel == DIF_LEVEL_INSANE ) ) //Madd: skip Omerta //Lal: but not on insane ;-)
-		return;
+	}
 
 	GenerateDirectionInfos( sSectorX, sSectorY, &ubDirNumber, pusMoveDir, FALSE, TRUE );
 
@@ -67,33 +76,25 @@ void GetNumberOfEnemiesInFiveSectors(INT16 sSectorX, INT16 sSectorY, UINT8 *pubN
 			{
 				GetNumberOfStationaryEnemiesInSector(sNextSectorX, sNextSectorY, &ubNumAdmins, &ubNumTroops, &ubNumElites);
 
-				while (ubNumElites + ubNumTroops + ubNumAdmins > gubReinforcementMinEnemyStaticGroupSize)
-				{
-					if (ubNumElites)
-					{
-						*pubNumElites += 1;
-						ubNumElites--;
-					}
-					else if (ubNumTroops)
-					{
-						*pubNumTroops += 1;
-						ubNumTroops--;
-					}
-					else if (ubNumAdmins)
-					{
-						*pubNumAdmins += 1;
-						ubNumAdmins--;
-					}
-				}
+				Reinforcements::EnemyCounts neighbor;
+				neighbor.admins = ubNumAdmins;
+				neighbor.troops = ubNumTroops;
+				neighbor.elites = ubNumElites;
+				Reinforcements::AddStationaryExcessEnemies(total, neighbor, gubReinforcementMinEnemyStaticGroupSize);
 			}
 
 			GetNumberOfMobileEnemiesInSectorWithoutRoadBlock(sNextSectorX, sNextSectorY, &ubNumAdmins, &ubNumTroops, &ubNumElites);
 
-			*pubNumAdmins += ubNumAdmins;
-			*pubNumTroops += ubNumTroops;
-			*pubNumElites += ubNumElites;
+			total.admins = (UINT16)(total.admins + ubNumAdmins);
+			total.troops = (UINT16)(total.troops + ubNumTroops);
+			total.elites = (UINT16)(total.elites + ubNumElites);
 		}
 	}
+
+	Reinforcements::ClampEnemyCountsToMax( total, 255 );
+	*pubNumAdmins = (UINT8)total.admins;
+	*pubNumTroops = (UINT8)total.troops;
+	*pubNumElites = (UINT8)total.elites;
 }
 
 UINT8 NumEnemiesInFiveSectors(INT16 sMapX, INT16 sMapY, BOOLEAN fForPlayer)
@@ -125,6 +126,10 @@ BOOLEAN IsGroupInARightSectorToReinforce( GROUP *pGroup, INT16 sSectorX, INT16 s
 		return TRUE;  //Well, it's in the same sector, so allow to reinforce*/
 
 	if( !gGameExternalOptions.gfAllowReinforcements )
+		return FALSE;
+
+	// Gemini: keep Omerta exclusion consistent with GetNumberOfEnemiesInFiveSectors
+	if( Reinforcements::IsOmertaReinforcementBlocked( GetTownIdForSector( sSectorX, sSectorY ) == OMERTA, gGameOptions.ubDifficultyLevel == DIF_LEVEL_INSANE ) )
 		return FALSE;
 
 	// sevenfm: no reinforcements from SAM, only reinforcements between town sectors with option ALLOW_REINFORCEMENTS_ONLY_IN_CITIES
@@ -180,7 +185,8 @@ GROUP* GetEnemyGroupInSector( INT16 sMapX, INT16 sMapY )
 	curr = gpGroupList;
 	while( curr )
 	{
-		if( curr->ubSectorX == sMapX && curr->ubSectorY == sMapY && !curr->fPlayer && curr->ubGroupID )
+		// Gemini: skip in-transit groups (fBetweenSectors) so teleporting reinforcements does not leave stale EVENT_GROUP_ARRIVAL
+		if( curr->ubSectorX == sMapX && curr->ubSectorY == sMapY && !curr->fPlayer && !curr->fBetweenSectors && curr->ubGroupID )
 			return curr;
 		curr = curr->next;
 	}
@@ -239,10 +245,11 @@ UINT8 DoReinforcementAsPendingEnemy( INT16 sMapX, INT16 sMapY )
 
 		// sevenfm: no enemy reinforcements from SAM sector
 		// option ALLOW_REINFORCEMENTS_ONLY_IN_CITIES applies to enemy too
+		// Gemini: check stationary garrison count directly (in-transit mobile groups are skipped above)
+		pSector = &SectorInfo[ pusMoveDir[ ubIndex ][ 0 ] ];
 		if (AllowReinforceSector(sMapX, sMapY, sMapNextX, sMapNextY) &&
-			NumEnemiesInSector(sMapNextX, sMapNextY) > gubReinforcementMinEnemyStaticGroupSize)
+			(pSector->ubNumAdmins + pSector->ubNumTroops + pSector->ubNumElites) > gubReinforcementMinEnemyStaticGroupSize)
 		{
-			pSector = &SectorInfo[ pusMoveDir[ ubIndex ][ 0 ] ];
 
 			if( pSector->ubNumElites )
 			{
@@ -289,7 +296,11 @@ UINT8 NumFreeMilitiaSlots()
 		if( !pSoldier->bActive )
 			ubNumFreeSlots++;
 	}
-	return max( 0 , ubNumFreeSlots - ( gGameExternalOptions.ubGameMaximumNumberOfRebels - gGameExternalOptions.iMaxMilitiaPerSector ) );
+	// Gemini: signed militia slot calculation prevents unsigned underflow when active militia > iMaxMilitiaPerSector
+	return Reinforcements::ComputeFreeMilitiaSlots(
+		ubNumFreeSlots,
+		(INT32)gGameExternalOptions.ubGameMaximumNumberOfRebels,
+		gGameExternalOptions.iMaxMilitiaPerSector);
 }
 
 // strategic militia reinforcements
@@ -352,9 +363,6 @@ UINT8 DoReinforcementAsPendingMilitia( INT16 sMapX, INT16 sMapY, UINT8 *pubRank 
 void AddPossiblePendingMilitiaToBattle()
 {
 	UINT8 ubSlots;
-	UINT8 ubNumElites, ubNumRegulars, ubNumGreens;
-	static UINT8 ubPredefinedInsertionCode = 255;
-	static UINT8 ubPredefinedRank = 255;
 
 	// Check if no world is loaded, and is not underground level
 	if(!(gWorldSectorX > 0 && gWorldSectorY > 0 && gbWorldSectorZ == 0))//dnl ch57 161009
@@ -366,67 +374,73 @@ void AddPossiblePendingMilitiaToBattle()
 		(NumEnemiesInSector( gWorldSectorX, gWorldSectorY ) == 0)) 
 		return;
 
+	if (!gGameExternalOptions.gfAllowReinforcements || !gGameExternalOptions.fTacticalReinforcements || SectorJammed())
+		return;
+
 	ubSlots = NumFreeMilitiaSlots();
+	if (!ubSlots)
+		return;
 
-	if (gTacticalStatus.Team[MILITIA_TEAM].bAwareOfOpposition < gGameExternalOptions.sMinDelayMilitiaReinforcements)
-		ubSlots = 0;
-
-	// limit number of arriving reinforcements
-	ubSlots = min(ubSlots, max(1, gGameExternalOptions.sMinEnterMilitiaReinforcements) + Random(gGameExternalOptions.sRndEnterMilitiaReinforcements + 1));
-
-	// allow reinforcements only in average once in RND_DELAY_MILITIA_REINFORCEMENTS turns
-	if (Random(gGameExternalOptions.sRndDelayMilitiaReinforcements) != 0)
-		ubSlots = 0;
-
-	if( !ubSlots )
-	{ 
-		//no available slots to add militia  to.  Try again later...
+	// Gemini: begin - replace recursive single-soldier loop & static locals with clean wave loop
+	if (Reinforcements::ShouldDelayReinforcementWave(
+			gTacticalStatus.Team[MILITIA_TEAM].bAwareOfOpposition,
+			gGameExternalOptions.sMinDelayMilitiaReinforcements))
+	{
 		return;
 	}
 
-	if( ubPredefinedInsertionCode != 255 && 
-		ubPredefinedRank != 255 &&
-		CountAllMilitiaInSector( gWorldSectorX, gWorldSectorY ) )
+	Reinforcements::WavePacingConfig cfg;
+	cfg.minDelay = gGameExternalOptions.sMinDelayMilitiaReinforcements;
+	cfg.rndDelay = gGameExternalOptions.sRndDelayMilitiaReinforcements;
+	cfg.minEnter = gGameExternalOptions.sMinEnterMilitiaReinforcements;
+	cfg.rndEnter = gGameExternalOptions.sRndEnterMilitiaReinforcements;
+
+	UINT32 uiRndEnter = Random(cfg.rndEnter + 1);
+	UINT32 uiRndDelay = (cfg.rndDelay > 1) ? Random(cfg.rndDelay) : 0;
+	ubSlots = Reinforcements::ComputeWaveBudget(ubSlots, cfg, uiRndEnter, uiRndDelay);
+	if (!ubSlots)
 	{
-		ubNumElites = ubNumRegulars = ubNumGreens = 0;
-
-		//	while( ubSlots )
-		switch( ubPredefinedRank )
-		{
-		case ELITE_MILITIA:
-			ubSlots--;
-			ubNumElites++;
-			break;
-		case REGULAR_MILITIA:
-			ubSlots--;
-			ubNumRegulars++;
-			break;
-		case GREEN_MILITIA:
-			ubSlots--;
-			ubNumGreens++;
-			break;
-		default:
-			ubSlots--;
-		}
-
-		if( ubNumGreens || ubNumRegulars || ubNumElites )
-			AddSoldierInitListMilitiaOnEdge( ubPredefinedInsertionCode, ubNumGreens, ubNumRegulars, ubNumElites );
+		return;
 	}
 
-	ubPredefinedInsertionCode = 255;
-	ubPredefinedRank = 255;
+	UINT8 ubGreensByDir[4] = { 0, 0, 0, 0 };
+	UINT8 ubRegsByDir[4] = { 0, 0, 0, 0 };
+	UINT8 ubElitesByDir[4] = { 0, 0, 0, 0 };
+	BOOLEAN fAnyAdded = FALSE;
 
-	if( ubSlots )
-	{ 
-		//After going through the process, we have finished with some free slots and no more enemies to add.
-		//So, we can turn off the flag, as this check is no longer needed.
-		ubPredefinedInsertionCode = DoReinforcementAsPendingMilitia( gWorldSectorX, gWorldSectorY, &ubPredefinedRank );
-
-		if( ubPredefinedInsertionCode != 255 )
+	while (ubSlots > 0)
+	{
+		UINT8 ubRank = 255;
+		UINT8 ubInsertionCode = DoReinforcementAsPendingMilitia(gWorldSectorX, gWorldSectorY, &ubRank);
+		if (ubInsertionCode > INSERTION_CODE_WEST)
 		{
-			AddPossiblePendingMilitiaToBattle();
-			gfStrategicMilitiaChangesMade = FALSE; // Handled them here
+			break;
 		}
+
+		if (ubRank == ELITE_MILITIA)
+			ubElitesByDir[ubInsertionCode]++;
+		else if (ubRank == REGULAR_MILITIA)
+			ubRegsByDir[ubInsertionCode]++;
+		else if (ubRank == GREEN_MILITIA)
+			ubGreensByDir[ubInsertionCode]++;
+		else
+			break;
+
+		fAnyAdded = TRUE;
+		ubSlots--;
 	}
+
+	if (fAnyAdded)
+	{
+		for (UINT8 ubDir = INSERTION_CODE_NORTH; ubDir <= INSERTION_CODE_WEST; ubDir++)
+		{
+			if (ubGreensByDir[ubDir] || ubRegsByDir[ubDir] || ubElitesByDir[ubDir])
+			{
+				AddSoldierInitListMilitiaOnEdge(ubDir, ubGreensByDir[ubDir], ubRegsByDir[ubDir], ubElitesByDir[ubDir]);
+			}
+		}
+		gfStrategicMilitiaChangesMade = FALSE; // Handled them here
+	}
+	// Gemini: end
 }
 

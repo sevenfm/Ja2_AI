@@ -7790,14 +7790,14 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
     }	
 
     // NEW (Nov 24, 98)  by Kris
-	// sevenfm: disable to prevent bug with enemy appearing in sector after the battle end
-    if( !gbWorldSectorZ && fBattleWon )
+	// Gemini: only check for already-pending local enemies at battle end, never pull neighbor reinforcements
+    if( !gbWorldSectorZ && fBattleWon && gfPendingEnemies )
     { 
 		// Check to see if more enemy soldiers exist in the strategic layer
         // It is possible to have more than 20 enemies in a sector.  By failing here,
         // it gives the engine a chance to add these soldiers as reinforcements. This is naturally handled.
-        AddPossiblePendingEnemiesToBattle(TRUE);
-        if( gfPendingEnemies )
+        AddPossiblePendingEnemiesToBattle(FALSE);
+        if( gfPendingEnemies || NumCapableEnemyInSector( ) > 0 )
         {
             fBattleWon = FALSE;
         }

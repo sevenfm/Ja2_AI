@@ -1130,6 +1130,9 @@ ReinforcementNumber::Setup( UINT32 aVal )
 			pOption->setAvail(new popupCallbackFunction<bool,void*>( &Popup_OptionOff, NULL ));
 		}
 
+		// Gemini: add missing 20-militia option to popup (fixes missing choice and memory leak)
+		GetPopup()->addOption( *pOption );
+
 		// 30 militia option
 		swprintf( pStr, pSkillMenuStrings[SKILLMENU_X_MILITIA], 30 );
 		pOption = new POPUP_OPTION( &std::wstring( pStr ), new popupCallbackFunction<void, UINT32>( &Wrapper_Function_ReinforcementNumber, 30 ) );
@@ -1139,6 +1142,9 @@ ReinforcementNumber::Setup( UINT32 aVal )
 			// Set this option off.
 			pOption->setAvail( new popupCallbackFunction<bool, void*>( &Popup_OptionOff, NULL ) );
 		}
+
+		// Gemini: add missing 30-militia option to popup (fixes missing choice and memory leak)
+		GetPopup()->addOption( *pOption );
 
 		// 40 militia option
 		swprintf( pStr, pSkillMenuStrings[SKILLMENU_X_MILITIA], 40 );

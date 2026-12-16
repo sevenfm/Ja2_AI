@@ -68,6 +68,7 @@
 	#include "CampaignStats.h"				// added by Flugente
 
 #include "Reinforcement.h"
+#include "Feature/Reinforcements/ReinforcementLogic.h"
 
 //#define INVULNERABILITY
 
@@ -221,6 +222,7 @@ typedef struct AUTORESOLVE_STRUCT
 #define CELL_ASSIGNED					0x00080000
 #define CELL_EPC							0x00100000
 #define CELL_ROBOT						0x00200000
+#define CELL_REINFORCEMENT				0x00400000 // Gemini: mark adjacent-sector reinforcing enemies for AR entry delay
 
 //Combined flags
 #define CELL_PLAYER						( CELL_MERC | CELL_MILITIA )
@@ -562,7 +564,8 @@ extern UINT8 guiDirNumber;
 
 void EnterAutoResolveMode( UINT8 ubSectorX, UINT8 ubSectorY )
 {
-	guiDirNumber = 0;
+	// Gemini: clear any deferred pre-battle militia help state when entering auto-resolve
+	ClearPendingMilitiaHelp();
 
 	//Set up mapscreen for removal
 	SetPendingNewScreen( AUTORESOLVE_SCREEN );
@@ -765,9 +768,10 @@ void AssociateEnemiesWithStrategicGroups()
 		}
 	}
 
-	ubNumAdmins = gpAR->ubAdmins - pSector->ubNumAdmins;
-	ubNumTroops = gpAR->ubTroops - pSector->ubNumTroops;
-	ubNumElites = gpAR->ubElites - pSector->ubNumElites;
+	// Gemini: saturating subtraction prevents underflow if gpAR counts were clamped to MAX_AR_TEAM_SIZE
+	ubNumAdmins = (gpAR->ubAdmins > pSector->ubNumAdmins) ? (gpAR->ubAdmins - pSector->ubNumAdmins) : 0;
+	ubNumTroops = (gpAR->ubTroops > pSector->ubNumTroops) ? (gpAR->ubTroops - pSector->ubNumTroops) : 0;
+	ubNumElites = (gpAR->ubElites > pSector->ubNumElites) ? (gpAR->ubElites - pSector->ubNumElites) : 0;
 
 	if( !ubNumElites && !ubNumTroops && !ubNumAdmins )
 	{ 
@@ -838,7 +842,7 @@ void AssociateEnemiesWithStrategicGroups()
 					//if( ubNumElites && ubNumElitesInGroup )
 					{
 						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT; // Gemini: tag reinforcement cell
 						ubNumElites--;
 						ubNumElitesInGroup--;
 					}
@@ -846,7 +850,7 @@ void AssociateEnemiesWithStrategicGroups()
 					//else if( ubNumTroops && ubNumTroopsInGroup )
 					{
 						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT; // Gemini: tag reinforcement cell
 						ubNumTroops--;
 						ubNumTroopsInGroup--;
 					}
@@ -854,7 +858,7 @@ void AssociateEnemiesWithStrategicGroups()
 					//else if( ubNumAdmins && ubNumAdminsInGroup )
 					{
 						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT; // Gemini: tag reinforcement cell
 						ubNumAdmins--;
 						ubNumAdminsInGroup--;
 					}
@@ -866,6 +870,13 @@ void AssociateEnemiesWithStrategicGroups()
 
 
 // Set GroupID = 0 for the rest
+	// Gemini: guard adjacent stationary assignment with gfAllowReinforcements and Omerta check
+	if( !gGameExternalOptions.gfAllowReinforcements ||
+		Reinforcements::IsOmertaReinforcementBlocked( GetTownIdForSector( gpAR->ubSectorX, gpAR->ubSectorY ) == OMERTA, gGameOptions.ubDifficultyLevel == DIF_LEVEL_INSANE ) )
+	{
+		return;
+	}
+
 	ubDirAmount = GetAdjacentSectors( pSectors, gpAR->ubSectorX, gpAR->ubSectorY );
 	INT16 sNextSectorX, sNextSectorY;
 
@@ -877,7 +888,8 @@ void AssociateEnemiesWithStrategicGroups()
 		sNextSectorY = SECTORY(pSectors[ubCurrSI]);
 
 		// sevenfm: no reinforcements from SAM, only reinforcements between town sectors with option ALLOW_REINFORCEMENTS_ONLY_IN_CITIES
-		if (!AllowReinforceSector(gWorldSectorX, gWorldSectorY, sNextSectorX, sNextSectorY))
+		// Gemini: check gpAR->ubSectorX/Y (auto-resolve battle sector) instead of loaded tactical gWorldSectorX/Y
+		if (!AllowReinforceSector(gpAR->ubSectorX, gpAR->ubSectorY, sNextSectorX, sNextSectorY))
 			continue;
 
 		ubISNumAdmins = pSector->ubNumAdmins;
@@ -893,7 +905,7 @@ void AssociateEnemiesWithStrategicGroups()
 				if( gpEnemies[ i ].uiFlags & CELL_ELITE && ubISNumElites && ubNumElites )
 				{
 					gpEnemies[ i ].pSoldier->ubGroupID = 0;
-					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT;
 					gpEnemies[ i ].pSoldier->sSectorX = SECTORX( pSectors[ ubCurrSI ] );
 					gpEnemies[ i ].pSoldier->sSectorY = SECTORY( pSectors[ ubCurrSI ] );
 					ubISNumElites--;
@@ -902,7 +914,7 @@ void AssociateEnemiesWithStrategicGroups()
 				else if( gpEnemies[ i ].uiFlags & CELL_TROOP && ubISNumTroops && ubNumTroops )
 				{
 					gpEnemies[ i ].pSoldier->ubGroupID = 0;
-					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT;
 					gpEnemies[ i ].pSoldier->sSectorX = SECTORX( pSectors[ ubCurrSI ] );
 					gpEnemies[ i ].pSoldier->sSectorY = SECTORY( pSectors[ ubCurrSI ] );
 					ubISNumTroops--;
@@ -911,7 +923,7 @@ void AssociateEnemiesWithStrategicGroups()
 				else if( gpEnemies[ i ].uiFlags & CELL_ADMIN && ubISNumAdmins && ubNumAdmins )
 				{
 					gpEnemies[ i ].pSoldier->ubGroupID = 0;
-					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT;
 					gpEnemies[ i ].pSoldier->sSectorX = SECTORX( pSectors[ ubCurrSI ] );
 					gpEnemies[ i ].pSoldier->sSectorY = SECTORY( pSectors[ ubCurrSI ] );
 					ubISNumAdmins--;
@@ -3122,7 +3134,16 @@ void CalculateAutoResolveInfo()
 //		GetNumberOfEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY,
 		GetNumberOfEnemiesInFiveSectors( gpAR->ubSectorX, gpAR->ubSectorY,
 																&gpAR->ubAdmins, &gpAR->ubTroops, &gpAR->ubElites );
-		gpAR->ubEnemies = (UINT8)min( gpAR->ubAdmins + gpAR->ubTroops + gpAR->ubElites, MAX_AR_TEAM_SIZE );
+		// Gemini: clamp per-rank counts so CreateAutoResolveInterface never overflows gpEnemies[MAX_AR_TEAM_SIZE]
+		Reinforcements::EnemyCounts arEnemies;
+		arEnemies.admins = gpAR->ubAdmins;
+		arEnemies.troops = gpAR->ubTroops;
+		arEnemies.elites = gpAR->ubElites;
+		Reinforcements::ClampEnemyCountsToMax( arEnemies, MAX_AR_TEAM_SIZE );
+		gpAR->ubAdmins = (UINT8)arEnemies.admins;
+		gpAR->ubTroops = (UINT8)arEnemies.troops;
+		gpAR->ubElites = (UINT8)arEnemies.elites;
+		gpAR->ubEnemies = (UINT8)( gpAR->ubAdmins + gpAR->ubTroops + gpAR->ubElites );
 	}
 	else
 	{
@@ -4088,7 +4109,8 @@ void CalculateAttackValues()
 			pCell->usNextAttack += (UINT32)( ( i - 4 ) * 1000 );
 		}
 
-		if(i >= NumEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY	) && !(pCell->uiFlags & CELL_CREATURE) )
+		// Gemini: delay actual reinforcing enemy cells (tagged in AssociateEnemiesWithStrategicGroups) instead of rank-sorted index
+		if( (pCell->uiFlags & CELL_REINFORCEMENT) && !(pCell->uiFlags & CELL_CREATURE) )
 		{ //Extra delay if it's a reinforcement
 			pCell->usNextAttack += REINFORCMENT_ATTACK_DELAY_PER_SOLDIER_IN_SECTOR * NumEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY	);
 		}
