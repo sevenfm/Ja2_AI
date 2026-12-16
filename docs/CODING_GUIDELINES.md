@@ -130,3 +130,19 @@ The savegame is a sequential binary stream. New data is added through an optiona
 3. **Bump `SAVE_GAME_VERSION` only when the base structures or sector temp-files genuinely change** (`SOLDIERTYPE`, `MERCPROFILESTRUCT`, `OBJECTTYPE`, `TacticalStatusType`, `STRUCT_AIData`, `STRUCT_Statistics`, `GAME_OPTIONS`, `SOLDIERCREATE_STRUCT`). For those cases keep using the existing version-gated read logic.
 4. **Some entities cannot be section-keyed** — `OBJECTTYPE` / `WORLDITEM` have no stable unique id, and enemies/civilians in unloaded sectors serialize as `SOLDIERCREATE_STRUCT` into `Maps\Temp\*.dat` (no `SaveGame()`/`LoadSavedGame()` call). Do not force such data into the tail; use the version-bump path instead.
 
+---
+
+## 8. Graceful Degradation for New Assets & External Data
+
+Users frequently update the `+AI` executable on top of an older `Data` / `Data-User` install. New features that depend on new or extended game assets (`.sti`, `.png`, `.wav`/`.ogg`, `.xml`, `.ini`, `.lua`, tilesets, etc.) **must never crash** when those files are missing or outdated:
+
+1. **Validate Before Use:**
+   - Check `FileExists(...)` (or resource load success) before accessing any newly added asset file.
+   - When extending an **existing** vanilla `.sti` sprite sheet with additional subimages, also verify `hVObj->usNumberOfObjects` meets the required count—`FileExists()` alone will still return `TRUE` for the older vanilla file.
+2. **Fall Back or Disable Cleanly:**
+   - Whenever practical, keep the feature working with safe placeholder assets (e.g., reusing existing vanilla icons/frames, tooltips, or default values).
+   - If a feature (or sub-part of it) cannot function without the missing resource, disable only that part cleanly instead of asserting, reading out of bounds, or throwing a fatal error.
+3. **Inform the Player Clearly:**
+   - Surface an informative, non-crashing warning (e.g., register new/extended UI `.sti` assets in the startup check in `MainMenuScreen.cpp`, or report via `DebugMsg` / `ScreenMsg`) telling the user which file is missing or outdated so they know to update their `Data-User` files.
+
+
