@@ -3942,6 +3942,8 @@ STR16 pMapScreenInvenButtonHelpText[] =
 	// 16 - 20
 	L"|C|l|i|c |G|. : Avec/sans objets divers\n|C|l|i|c |D|. : Voir que les objets divers", // HEADROCK HAM 5: Filter Button
 	L"Toggle Move Item Display\nON: |T|A|B+|C|l|i|c|k on item to set move restriction\nOFF: |T|A|B+|C|l|i|c|k on item to set militia restriction", // Flugente: move item display	//TODO.Translate
+	L"Save gear template", // Gemini: gear template save button
+	L"Load gear template", // Gemini: gear template load button
 };
 
 STR16 pMapScreenBottomFastHelp[] =

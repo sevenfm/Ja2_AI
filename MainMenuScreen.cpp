@@ -4,6 +4,7 @@
 	#include "sysutil.h"
 	#include "vobject_blitters.h"
 	#include "MercTextBox.h"
+	#include "MessageBoxScreen.h"
 	#include "cursors.h"
 	#include "font control.h"
 	#include "mainmenuscreen.h"
@@ -96,6 +97,96 @@ MAIN_MENU_VALUES gMainMenulayout[MAX_MAIN_MENU_IMAGE];
 
 extern void InitSightRange(); //lal
 
+// Gemini: begin - combined startup check for +AI interface assets
+static BOOLEAN sfCheckedStartupInterfaceAssets = FALSE;
+
+static void StartupAssetWarningMsgBoxCallback( UINT8 bExitValue )
+{
+	fInitialRender = TRUE;
+}
+
+static BOOLEAN CheckStartupInterfaceAssets( void )
+{
+	typedef struct
+	{
+		const char *szPath;
+		const CHAR16 *szDisplayName;
+		UINT16 usMinSubImages;
+	} STARTUP_ASSET_CHECK;
+
+	static const STARTUP_ASSET_CHECK aAssets[] =
+	{
+		{ "INTERFACE\\Sector_Inventory_Buttons.sti", L"Sector_Inventory_Buttons.sti", 44 },
+		{ "INTERFACE\\newicons4.sti", L"newicons4.sti", 30 },
+		{ "INTERFACE\\AssignmentIconsX.sti", L"AssignmentIconsX.sti", 1 },
+		{ "INTERFACE\\button_frame4.sti", L"button_frame4.sti", 1 },
+	};
+
+	CHAR16 wzWarning[512];
+	CHAR16 wzLine[128];
+	BOOLEAN fHasIssues = FALSE;
+	const UINT32 uiWarningCap = sizeof(wzWarning) / sizeof(wzWarning[0]);
+	const UINT32 uiLineCap = sizeof(wzLine) / sizeof(wzLine[0]);
+	const UINT32 uiCount = sizeof(aAssets) / sizeof(aAssets[0]);
+
+	wcsncpy( wzWarning, L"Missing or outdated +AI interface files:\n", uiWarningCap - 1 );
+	wzWarning[uiWarningCap - 1] = L'\0';
+
+	for ( UINT32 i = 0; i < uiCount; ++i )
+	{
+		if ( !FileExists( (STR)aAssets[i].szPath ) )
+		{
+			_snwprintf( wzLine, uiLineCap - 1, L"- %s (missing)\n", aAssets[i].szDisplayName );
+			wzLine[uiLineCap - 1] = L'\0';
+			wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
+			fHasIssues = TRUE;
+		}
+		else if ( aAssets[i].usMinSubImages > 1 )
+		{
+			VOBJECT_DESC VObjectDesc;
+			memset( &VObjectDesc, 0, sizeof(VObjectDesc) );
+			VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
+			strncpy( VObjectDesc.ImageFile, aAssets[i].szPath, sizeof(VObjectDesc.ImageFile) - 1 );
+			VObjectDesc.ImageFile[sizeof(VObjectDesc.ImageFile) - 1] = '\0';
+
+			HVOBJECT hVObj = CreateVideoObject( &VObjectDesc );
+			if ( hVObj == NULL )
+			{
+				_snwprintf( wzLine, uiLineCap - 1, L"- %s (failed to load)\n", aAssets[i].szDisplayName );
+				wzLine[uiLineCap - 1] = L'\0';
+				wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
+				fHasIssues = TRUE;
+			}
+			else
+			{
+				UINT16 usFound = hVObj->usNumberOfObjects;
+				DeleteVideoObject( hVObj );
+
+				if ( usFound < aAssets[i].usMinSubImages )
+				{
+					_snwprintf( wzLine, uiLineCap - 1, L"- %s (outdated: %u/%u)\n",
+						aAssets[i].szDisplayName, (UINT32)usFound, (UINT32)aAssets[i].usMinSubImages );
+					wzLine[uiLineCap - 1] = L'\0';
+					wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
+					fHasIssues = TRUE;
+				}
+			}
+		}
+	}
+
+	if ( fHasIssues )
+	{
+		wcsncat( wzWarning, L"Fallback icons will be used. Update Data-User\\Interface files.",
+			uiWarningCap - wcslen(wzWarning) - 1 );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_0, String("Startup asset check failed: %S", wzWarning) );
+		DoMessageBox( MSG_BOX_BASIC_STYLE, wzWarning, MAINMENU_SCREEN, MSG_BOX_FLAG_OK, StartupAssetWarningMsgBoxCallback, NULL );
+		return( TRUE );
+	}
+
+	return( FALSE );
+}
+// Gemini: end
+
 UINT32	MainMenuScreenInit( )
 {
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Version Label: %S", zVersionLabel ));
@@ -169,6 +260,17 @@ UINT32	MainMenuScreenHandle( )
 	RenderButtons( );
 
 	EndFrameBufferRender( );
+
+	// Gemini: begin - show one-time warning if +AI interface assets are missing/outdated
+	if ( !sfCheckedStartupInterfaceAssets )
+	{
+		sfCheckedStartupInterfaceAssets = TRUE;
+		if ( CheckStartupInterfaceAssets() )
+		{
+			return( MAINMENU_SCREEN );
+		}
+	}
+	// Gemini: end
 
 	HandleMainMenuKeyboardInput();
 	HandleMainMenuScreen();

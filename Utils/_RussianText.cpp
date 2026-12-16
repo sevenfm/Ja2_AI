@@ -3937,6 +3937,8 @@ STR16 pMapScreenInvenButtonHelpText[] =
 	// 16 - 20
 	L"|Л|е|в|ы|й| |щ|е|л|ч|о|к|: Скрыть прочие предметы\n|П|р|а|в|ы|й| |щ|е|л|ч|о|к|: Показать прочие предметы",	// HEADROCK HAM 5: Filter Button
 	L"Переключить отображение перемещения предметов\nВКЛ: |T|A|B+|Л|е|в|ы|й| |щ|е|л|ч|о|к| на предмете - запретить перемещение\nВЫКЛ: |T|A|B+|Л|е|в|ы|й| |щ|е|л|ч|о|к| на предмете - запретить для ополчения", // Flugente: move item display
+	L"Сохранить шаблон снаряжения", // Gemini: gear template save button
+	L"Загрузить шаблон снаряжения", // Gemini: gear template load button
 };
 
 STR16 pMapScreenBottomFastHelp[] =
