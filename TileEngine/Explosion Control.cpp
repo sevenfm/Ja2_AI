@@ -1,10 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-#include "TileEngine All.h"
-#include "end game.h"
-#include "Morale.h"
-#else
 //#include <stdio.h>
 //#include <string.h>
 //#include "stdlib.h"
@@ -77,7 +72,6 @@
 #include "Militia Control.h"
 #include "structure.h"
 #include "Strategic Town Loyalty.h"
-#endif
 
 #include "Soldier Macros.h"
 #include "debug control.h"
@@ -3359,78 +3353,6 @@ void PerformItemAction( INT32 sGridNo, OBJECTTYPE * pObj )
 		break;
 	case ACTION_ITEM_ENTER_BROTHEL:
 		// JA2Gold: Disable brothel tracking
-		/*
-		if ( ! (gTacticalStatus.uiFlags & INCOMBAT) )
-		{
-		UINT8	ubID;
-
-		ubID = WhoIsThere2( sGridNo, 0 );
-		if ( (ubID != NOBODY) && (MercPtrs[ ubID ]->bTeam == OUR_TEAM) )
-		{
-		if ( MercPtrs[ ubID ]->sOldGridNo == sGridNo + DirectionInc( SOUTH ) )
-		{
-		gMercProfiles[ MADAME ].bNPCData2++;
-
-		SetFactTrue( FACT_PLAYER_USED_BROTHEL );
-		SetFactTrue( FACT_PLAYER_PASSED_GOON );
-
-		// If we for any reason trigger Madame's record 34 then we don't bother to do
-		// anything else
-
-		// Billy always moves back on a timer so that the player has a chance to sneak
-		// someone else through
-
-		// Madame's quote about female mercs should therefore not be made on a timer
-
-		if ( gMercProfiles[ MADAME ].bNPCData2 > 2 )
-		{
-		// more than 2 entering brothel
-		TriggerNPCRecord( MADAME, 35 );
-		return;
-		}
-
-		if ( gMercProfiles[ MADAME ].bNPCData2 == gMercProfiles[ MADAME ].bNPCData )
-		{
-		// full # of mercs who paid have entered brothel
-		// have Billy block the way again
-		SetCustomizableTimerCallbackAndDelay( 2000, BillyBlocksDoorCallback, FALSE );
-		//TriggerNPCRecord( BILLY, 6 );
-		}
-		else if ( gMercProfiles[ MADAME ].bNPCData2 > gMercProfiles[ MADAME ].bNPCData )
-		{
-		// more than full # of mercs who paid have entered brothel
-		// have Billy block the way again?
-		if ( CheckFact( FACT_PLAYER_FORCED_WAY_INTO_BROTHEL, 0 ) )
-		{
-		// player already did this once!
-		TriggerNPCRecord( MADAME, 35 );
-		return;
-		}
-		else
-		{
-		SetCustomizableTimerCallbackAndDelay( 2000, BillyBlocksDoorCallback, FALSE );
-		SetFactTrue( FACT_PLAYER_FORCED_WAY_INTO_BROTHEL );
-		TriggerNPCRecord( MADAME, 34 );
-		}
-		}
-
-		if ( gMercProfiles[ MercPtrs[ ubID ]->ubProfile ].bSex == FEMALE )
-		{
-		// woman walking into brothel
-		TriggerNPCRecordImmediately( MADAME, 33 );
-		}
-
-		}
-		else
-		{
-		// someone wants to leave the brothel
-		TriggerNPCRecord( BILLY, 5 );
-		}
-
-		}
-
-		}
-		*/
 		break;
 	case ACTION_ITEM_EXIT_BROTHEL:
 		// JA2Gold: Disable brothel tracking

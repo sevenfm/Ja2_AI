@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "sgp.h"
 	#include "message.h"
 	#include "quests.h"
@@ -31,7 +27,6 @@
 	#include "Assignments.h"
 	#include "strategic.h"
 	#include "Strategic Event Handler.h"
-#endif
 
 #include "BobbyRMailOrder.h"
 

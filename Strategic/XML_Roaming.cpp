@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "XML.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "XML.h"
@@ -11,7 +7,6 @@
 	#include "FileMan.h"
 	#include "MemMan.h"
 	#include "Debug Control.h"
-#endif
 
 #define MAX_CHAR_DATA_LENGTH			500
 

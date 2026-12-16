@@ -234,6 +234,7 @@ extern	void	_DebugMessage(const char *pSourceFile, unsigned uiLineNum, const cha
 
 #include <stdexcept>
 #include <list>
+#include <string>
 
 namespace vfs { class Exception; }
 namespace sgp
@@ -241,12 +242,9 @@ namespace sgp
 	class WString
 	{
 	public:
-		WString(std::string const& s){
-			convert_string(s,str);
-		}
-		WString(const char* s) {
-			convert_string(s,str);
-		}
+		// gemini: constructors defined out-of-line in DEBUG.cpp so DEBUG.H does not pull VFS string conversion headers
+		WString(std::string const& s);
+		WString(const char* s);
 		WString(std::wstring const& s) : str(s) {
 		}
 		WString(const wchar_t* s) : str(s) {
@@ -266,10 +264,8 @@ namespace sgp
 		// compatibility with std::exception
 		Exception(WString const& msg, std::exception& ex SGP_CALLER_LOCATION);
 
-#if defined(USE_VFS)
 		// compatibility with vfs::Exception
 		Exception(WString const& msg, vfs::Exception& ex SGP_CALLER_LOCATION);
-#endif
 
 		virtual const char* what() const throw();
 

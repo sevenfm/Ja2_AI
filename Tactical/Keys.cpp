@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <memory.h>
@@ -42,7 +39,6 @@
 	// sevenfm
 	#include "input.h"		
 	#include "english.h"
-#endif
 
 // travnik: procedural ContainerLoot locks use the class API.
 #include "Feature/ContainerLoot/ContainerLootSecurity.h"

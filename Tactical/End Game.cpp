@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "PreBattle Interface.h"
-	#include "Intro.h"
-#else
 
 	#include "Overhead.h"
 	#include "Render Fun.h"
@@ -39,7 +34,6 @@
 	#include "Tactical Save.h"
 	#include "screenids.h"
 	#include "GameSettings.h"
-#endif
 
 #ifdef JA2UB
 #include "email.h"
@@ -503,9 +497,6 @@ void HandleAddingTheEndGameEmails()
 	// Determine the EMAIL to be sent out to the player
 	//
 
-	#ifdef JA113DEMO
-	//no demo
-	#else
 	// email # 12a - Miguel dead, Manuel never recruited
 	if( !fMiguelAlive && !fManuelHired )
 	{
@@ -546,7 +537,6 @@ void HandleAddingTheEndGameEmails()
 	{
 		Assert( 0 );
 	}
-	#endif
 }
 
 

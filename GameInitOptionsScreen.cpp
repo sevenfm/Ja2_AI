@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "Intro.h"
-#else
 	#include "Types.h"
 	#include "GameInitOptionsScreen.h"
 	#include "GameSettings.h"
@@ -22,7 +18,6 @@
 	#include "Text.h"
 	#include "_Ja25EnglishText.h"
 	#include "Soldier Profile.h"
-#endif
 
 #include "gameloop.h"
 #include "saveloadscreen.h"
@@ -667,8 +662,6 @@ UINT32	GameInitOptionsScreenInit( void )
 	// Squad size (Default: 6)
 	UINT8 ubSquadSize = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_SQUAD_SIZE, 6);
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		ubSquadSize = 6;
 
 	gGameOptions.ubSquadSize = ubSquadSize;
 
@@ -759,9 +752,7 @@ BOOLEAN		EnterGIOScreen()
 	// load the Main trade screen backgroiund image
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		FilenameForBPP("INTERFACE\\OptionsScreenBackGround.sti", VObjectDesc.ImageFile);
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		FilenameForBPP("INTERFACE\\OptionsScreenBackGround_800x600.sti", VObjectDesc.ImageFile);
 	else
 		FilenameForBPP("INTERFACE\\OptionsScreenBackGround_1024x768.sti", VObjectDesc.ImageFile);
@@ -1081,37 +1072,34 @@ BOOLEAN		EnterGIOScreen()
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// SQUAD SIZE
-	if (iResolution > _640x480)
+	giGIOSquadSizeButtonImage[ 0 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,0,-1,1,-1 );
+	giGIOSquadSizeButtonImage[ 1 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,2,-1,3,-1 );
+
+	// left button - decrement difficulty level
+	giGIOSquadSizeButton[ 0 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 0 ], GIO_SQUAD_SIZE_SETTING_X + 39, GIO_SQUAD_SIZE_SETTING_Y ,
+										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
+										BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionLeftCallback );
+
+	// right button - increment difficulty level
+	giGIOSquadSizeButton[ 1 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 1 ], GIO_SQUAD_SIZE_SETTING_X + 158, GIO_SQUAD_SIZE_SETTING_Y ,
+										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
+										BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionRightCallback );
+	
+	// set user data
+	MSYS_SetBtnUserData(giGIOSquadSizeButton[0],0, 0 );
+	MSYS_SetBtnUserData(giGIOSquadSizeButton[1],0, 1 );
+	
+	switch (gGameOptions.ubSquadSize)
 	{
-		giGIOSquadSizeButtonImage[ 0 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,0,-1,1,-1 );
-		giGIOSquadSizeButtonImage[ 1 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,2,-1,3,-1 );
-
-		// left button - decrement difficulty level
-		giGIOSquadSizeButton[ 0 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 0 ], GIO_SQUAD_SIZE_SETTING_X + 39, GIO_SQUAD_SIZE_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionLeftCallback );
-
-		// right button - increment difficulty level
-		giGIOSquadSizeButton[ 1 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 1 ], GIO_SQUAD_SIZE_SETTING_X + 158, GIO_SQUAD_SIZE_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionRightCallback );
-		
-		// set user data
-		MSYS_SetBtnUserData(giGIOSquadSizeButton[0],0, 0 );
-		MSYS_SetBtnUserData(giGIOSquadSizeButton[1],0, 1 );
-		
-		switch (gGameOptions.ubSquadSize)
-		{
-			case 6:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_6;
-				break;
-			case 8:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_8;
-				break;
-			case 10:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_10;
-				break;
-		}
+		case 6:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_6;
+			break;
+		case 8:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_8;
+			break;
+		case 10:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_10;
+			break;
 	}
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2362,13 +2350,10 @@ BOOLEAN		ExitGIOScreen()
 	}
 
 	// Destroy Squad size setting buttons
-	if (iResolution > _640x480)
-	{
-		RemoveButton( giGIOSquadSizeButton[0] );
-		RemoveButton( giGIOSquadSizeButton[1] );
-		UnloadButtonImage( giGIOSquadSizeButtonImage[0] );
-		UnloadButtonImage( giGIOSquadSizeButtonImage[1] );
-	}
+	RemoveButton( giGIOSquadSizeButton[0] );
+	RemoveButton( giGIOSquadSizeButton[1] );
+	UnloadButtonImage( giGIOSquadSizeButtonImage[0] );
+	UnloadButtonImage( giGIOSquadSizeButtonImage[1] );
 
 	// Destroy Inventory AP Cost setting buttons
 	for( cnt=0; cnt<GIO_NUM_ONOFF_BUTTONS; cnt++)
@@ -3539,8 +3524,6 @@ UINT32	GameInitOptionsScreenInit( void )
 	// Squad size (Default: 8)
 	UINT8 ubSquadSize = (UINT8)props.getIntProperty(JA2SP_INI_INITIAL_SECTION, JA2SP_SQUAD_SIZE, 8);
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		ubSquadSize = 6;
 
 	gGameOptions.ubSquadSize = ubSquadSize;
 
@@ -3632,9 +3615,7 @@ BOOLEAN		EnterGIOScreen()
 	ColorFillVideoSurfaceArea( FRAME_BUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Get16BPPColor( FROMRGB( 0, 0, 0 ) ) );
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		FilenameForBPP("INTERFACE\\OptionsScreenBackGround.sti", VObjectDesc.ImageFile);
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		FilenameForBPP("INTERFACE\\OptionsScreenBackGround_800x600.sti", VObjectDesc.ImageFile);
 	else
 		FilenameForBPP("INTERFACE\\OptionsScreenBackGround_1024x768.sti", VObjectDesc.ImageFile);
@@ -3956,62 +3937,36 @@ BOOLEAN		EnterGIOScreen()
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// SQUAD SIZE
-	if (iResolution > _640x480)
+	giGIOSquadSizeButtonImage[ 0 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,0,-1,1,-1 );
+	giGIOSquadSizeButtonImage[ 1 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,2,-1,3,-1 );
+
+	// left button - decrement difficulty level
+	giGIOSquadSizeButton[ 0 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 0 ], GIO_SQUAD_SIZE_SETTING_X + 39, GIO_SQUAD_SIZE_SETTING_Y ,
+										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
+										BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionLeftCallback );
+
+	// right button - increment difficulty level
+	giGIOSquadSizeButton[ 1 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 1 ], GIO_SQUAD_SIZE_SETTING_X + 158, GIO_SQUAD_SIZE_SETTING_Y ,
+										BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
+										BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionRightCallback );
+	
+	// set user data
+	MSYS_SetBtnUserData(giGIOSquadSizeButton[0],0, 0 );
+	MSYS_SetBtnUserData(giGIOSquadSizeButton[1],0, 1 );
+	
+	switch (gGameOptions.ubSquadSize)
 	{
-		giGIOSquadSizeButtonImage[ 0 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,0,-1,1,-1 );
-		giGIOSquadSizeButtonImage[ 1 ]=	LoadButtonImage( "INTERFACE\\GIO_SELECTION_ARROWS.STI" ,-1,2,-1,3,-1 );
-
-		// left button - decrement difficulty level
-		giGIOSquadSizeButton[ 0 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 0 ], GIO_SQUAD_SIZE_SETTING_X + 39, GIO_SQUAD_SIZE_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionLeftCallback );
-
-		// right button - increment difficulty level
-		giGIOSquadSizeButton[ 1 ] = QuickCreateButton( giGIOSquadSizeButtonImage[ 1 ], GIO_SQUAD_SIZE_SETTING_X + 158, GIO_SQUAD_SIZE_SETTING_Y ,
-											BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST - 1,
-											BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnGIOSquadSizeSelectionRightCallback );
-		
-		// set user data
-		MSYS_SetBtnUserData(giGIOSquadSizeButton[0],0, 0 );
-		MSYS_SetBtnUserData(giGIOSquadSizeButton[1],0, 1 );
-		
-		switch (gGameOptions.ubSquadSize)
-		{
-			case 6:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_6;
-				break;
-			case 8:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_8;
-				break;
-			case 10:
-				iCurrentSquadSize = GIO_SQUAD_SIZE_10;
-				break;
-		}
+		case 6:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_6;
+			break;
+		case 8:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_8;
+			break;
+		case 10:
+			iCurrentSquadSize = GIO_SQUAD_SIZE_10;
+			break;
 	}
 
-	#ifdef JA113DEMO
-		DisableButton (giGIOSquadSizeButton[ 0 ]);
-		DisableButton (giGIOSquadSizeButton[ 1 ]);
-		
-		DisableButton (giGIOIMPNumberButton[ 0 ]);
-		DisableButton (giGIOIMPNumberButton[ 1 ]);
-		
-		DisableButton (giGIOBRQualitySettingButton[ 0 ]);
-		DisableButton (giGIOBRQualitySettingButton[ 1 ]);
-		
-		DisableButton (giGIOBRQuantitySettingButton[ 0 ]);
-		DisableButton (giGIOBRQuantitySettingButton[ 1 ]);
-
-		//DisableButton (guiFastBROptionToggles[ 0 ]);
-		//DisableButton (guiFastBROptionToggles[ 1 ]);
-		
-		//DisableButton (guiWeaponCachesOptionToggles[ 0 ]);
-		//DisableButton (guiWeaponCachesOptionToggles[ 1 ]);
-		
-		//DisableButton (guiTerroristsOptionToggles[ 0 ]);
-		//DisableButton (guiTerroristsOptionToggles[ 1 ]);
-	
-	#endif
 	
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// NCTH ON/OFF SETTING
@@ -5191,13 +5146,10 @@ BOOLEAN		ExitGIOScreen()
 	}
 
 	// Destroy Squad size setting buttons
-	if (iResolution > _640x480)
-	{
-		RemoveButton( giGIOSquadSizeButton[0] );
-		RemoveButton( giGIOSquadSizeButton[1] );
-		UnloadButtonImage( giGIOSquadSizeButtonImage[0] );
-		UnloadButtonImage( giGIOSquadSizeButtonImage[1] );
-	}
+	RemoveButton( giGIOSquadSizeButton[0] );
+	RemoveButton( giGIOSquadSizeButton[1] );
+	UnloadButtonImage( giGIOSquadSizeButtonImage[0] );
+	UnloadButtonImage( giGIOSquadSizeButtonImage[1] );
 
 	// Destroy Fast Bobby Ray setting buttons
 	//for( cnt=0; cnt<NUM_FAST_BR_OPTIONS; cnt++)

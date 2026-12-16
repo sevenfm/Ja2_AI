@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "laptop.h"
 	#include "aim.h"
 	#include "Utilities.h"
@@ -17,7 +14,6 @@
 	#include "GameSettings.h"
 	#include "english.h"
 	#include "sysutil.h"
-#endif
 
 #include "LocalizedStrings.h"
 #include "Soldier Profile.h"
@@ -1193,81 +1189,6 @@ BOOLEAN DisplayBobbyRAd( BOOLEAN fInit, BOOLEAN fRedraw )
 	InvalidateRegion(AIM_AD_TOP_LEFT_X,AIM_AD_TOP_LEFT_Y, AIM_AD_BOTTOM_RIGHT_X	,AIM_AD_BOTTOM_RIGHT_Y);
 	}
 
-/*
-
-		if( ubDuckImage < AIM_AD_BOBBYR_AD_NUM_DUCK_SUBIMAGES )
-		{
-			ubDuckImage++;
-		}
-
-		GetVideoObject(&hAdHandle, guiBobbyRAdImages);
-
-		if( ubDuckImage < AIM_AD_BOBBYR_AD_NUM_DUCK_SUBIMAGES * 2 )
-		{
-			if( ubDuckImage >= AIM_AD_BOBBYR_AD_NUM_DUCK_SUBIMAGES )
-				BltVideoObject(FRAME_BUFFER, hAdHandle, (UINT16)(ubDuckImage-AIM_AD_BOBBYR_AD_NUM_DUCK_SUBIMAGES), WARNING_X, WARNING_Y, VO_BLT_SRCTRANSPARENCY,NULL);
-			else
-				BltVideoObject(FRAME_BUFFER, hAdHandle, ubDuckImage,WARNING_X, WARNING_Y, VO_BLT_SRCTRANSPARENCY,NULL);
-
-			ubDuckImage++;
-		}
-		else
-			ubSubImage = 5;
-
-
-		if( ubSubImage == 5 )
-		{
-			if(ubCount == 0 || fRedraw)
-			{
-				//Blit the ad
-				BltVideoObject(FRAME_BUFFER, hAdHandle, ubSubImage,WARNING_X, WARNING_Y, VO_BLT_SRCTRANSPARENCY,NULL);
-
-				// redraw new mail warning, and create new mail button, if nessacary
-				fReDrawNewMailFlag = TRUE;
-
-				InvalidateRegion(AIM_AD_TOP_LEFT_X,AIM_AD_TOP_LEFT_Y, AIM_AD_BOTTOM_RIGHT_X	,AIM_AD_BOTTOM_RIGHT_Y);
-			}
-
-			uiLastTime = GetJA2Clock();
-
-
-			ubRetVal = AIM_AD_NOT_DONE;
-
-		}
-		else if( ubSubImage == AIM_AD_BOBBYR_AD__NUM_SUBIMAGES-1 )
-		{
-			if(ubCount == 0 || fRedraw)
-			{
-				//Blit the ad
-				GetVideoObject(&hAdHandle, guiBobbyRAdImages);
-				BltVideoObject(FRAME_BUFFER, hAdHandle, ubSubImage,WARNING_X, WARNING_Y, VO_BLT_SRCTRANSPARENCY,NULL);
-
-				// redraw new mail warning, and create new mail button, if nessacary
-				fReDrawNewMailFlag = TRUE;
-
-				InvalidateRegion(AIM_AD_TOP_LEFT_X,AIM_AD_TOP_LEFT_Y, AIM_AD_BOTTOM_RIGHT_X	,AIM_AD_BOTTOM_RIGHT_Y);
-			}
-
-			uiLastTime = GetJA2Clock();
-
-			//display last frame longer then rest
-			ubCount++;
-			if( ubCount > 12 )
-			{
-				ubRetVal = AIM_AD_DONE;
-			}
-		}
-		else
-		{
-			GetVideoObject(&hAdHandle, guiBobbyRAdImages);
-			BltVideoObject(FRAME_BUFFER, hAdHandle, ubSubImage,WARNING_X, WARNING_Y, VO_BLT_SRCTRANSPARENCY,NULL);
-
-			// redraw new mail warning, and create new mail button, if nessacary
-			fReDrawNewMailFlag = TRUE;
-
-			ubSubImage++;
-		}
-*/
 
 	return( ubRetVal );
 }

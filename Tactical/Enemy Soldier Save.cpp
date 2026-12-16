@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "Enemy Soldier Save.h"
-#else
 	#include "builddefines.h"
     #include "GameSettings.h"
 	#include <stdio.h>
@@ -32,7 +28,6 @@
 	#include "Game Clock.h"
 	#include "Queen Command.h"
 	#include "Scheduling.h"
-#endif
 
 #include "GameVersion.h"
 //ADB When a savegame is loaded, the enemy and civ stuff needs to be loaded and updated, but this can only happen
@@ -1760,75 +1755,6 @@ BOOLEAN CountNumberOfElitesRegularsAdminsAndCreaturesFromEnemySoldiersTempFile( 
 				(*pubNumCreatures)++;
 				break;
 		}
-/*
-		while( curr )
-		{
-			if( !curr->pBasicPlacement->fPriorityExistance )
-			{
-				if( curr->pBasicPlacement->bTeam == tempDetailedPlacement.bTeam )
-				{
-					curr->pBasicPlacement->fPriorityExistance = TRUE;
-					if( !curr->pDetailedPlacement )
-					{ //need to upgrade the placement to detailed placement
-						curr->pDetailedPlacement = new SOLDIERCREATE_STRUCT;
-					}
-					//now replace the map pristine placement info with the temp map file version..
-					*curr->pDetailedPlacement = tempDetailedPlacement;
-
-					curr->pBasicPlacement->fPriorityExistance	=	TRUE;
-					curr->pBasicPlacement->ubDirection					= curr->pDetailedPlacement->ubDirection;
-					curr->pBasicPlacement->bOrders						= curr->pDetailedPlacement->bOrders;
-					curr->pBasicPlacement->bAttitude					= curr->pDetailedPlacement->bAttitude;
-					curr->pBasicPlacement->bBodyType					= curr->pDetailedPlacement->bBodyType;
-					curr->pBasicPlacement->fOnRoof						= curr->pDetailedPlacement->fOnRoof;
-					curr->pBasicPlacement->ubSoldierClass			= curr->pDetailedPlacement->ubSoldierClass;
-					curr->pBasicPlacement->ubCivilianGroup		= curr->pDetailedPlacement->ubCivilianGroup;
-					curr->pBasicPlacement->fHasKeys						= curr->pDetailedPlacement->fHasKeys;
-					curr->pBasicPlacement->usStartingGridNo		= curr->pDetailedPlacement->sInsertionGridNo;
-
-					curr->pBasicPlacement->bPatrolCnt			= curr->pDetailedPlacement->bPatrolCnt;
-					memcpy( curr->pBasicPlacement->sPatrolGrid, curr->pDetailedPlacement->sPatrolGrid,
-						sizeof( INT32 ) * curr->pBasicPlacement->bPatrolCnt );
-
-
-					//Add preserved placements as long as they don't exceed the actual population.
-					switch( curr->pBasicPlacement->ubSoldierClass )
-					{
-						case SOLDIER_CLASS_ELITE:
-							ubNumElites++;
-							if( ubNumElites <= ubStrategicElites )
-							{
-								AddPlacementToWorld( curr );
-							}
-							break;
-						case SOLDIER_CLASS_ARMY:
-							ubNumTroops++;
-							if( ubNumTroops <= ubStrategicTroops )
-							{
-								AddPlacementToWorld( curr );
-							}
-							break;
-						case SOLDIER_CLASS_ADMINISTRATOR:
-							ubNumAdmins++;
-							if( ubNumAdmins <= ubStrategicAdmins )
-							{
-								AddPlacementToWorld( curr );
-							}
-							break;
-						case SOLDIER_CLASS_CREATURE:
-							ubNumCreatures++;
-							if( ubNumCreatures <= ubStrategicCreatures )
-							{
-								AddPlacementToWorld( curr );
-							}
-							break;
-					}
-					break;
-				}
-			}
-			curr = curr->next;
-		}
-*/
 	}
 
 	FileRead( hfile, &ubSectorID, 1, &uiNumBytesRead );

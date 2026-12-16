@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	//#include "Laptop All.h"
 	#include "laptop.h"
 	#include "aim.h"
@@ -15,7 +12,6 @@
 	#include "Quests.h"
 	#include "Tactical Save.h"
 	#include "BriefingRoom_Data.h"
-#endif	
 
 #define MAX_FILTR_LOCATION_BUTTONS 11
 #define FILTR_INVENTORY_BUTTONS 5
@@ -919,68 +915,6 @@ BOOLEAN SaveBriefingRoomToSaveGameFile( HWFILE hFile )
 		return( FALSE );
 	}
 #endif // ENABLE_BRIEFINGROOM
-/*
-	//ReservedData5
-	for(i=0; i<MAX_QUESTS; i++)
-	{
-		saveBriefingRoomReservedData5[i] = gLoadBriefingRoomReservedData5[ i ].Hidden;
-	}
-
-	FileWrite( hFile, &saveBriefingRoomReservedData5, sizeof( saveBriefingRoomReservedData5), &uiNumBytesWritten );
-	if( uiNumBytesWritten != sizeof( saveBriefingRoomReservedData5 ) )
-	{
-		return( FALSE );
-	}
-
-	//ReservedData1
-	for(i=0; i<NUM_SECTOR; i++)
-	{
-		saveBriefingRoomReservedData1[i] = gLoadBriefingRoomReservedData1[ i ].Hidden;
-	}
-
-	FileWrite( hFile, &saveBriefingRoomReservedData1, sizeof( saveBriefingRoomReservedData1), &uiNumBytesWritten );
-	if( uiNumBytesWritten != sizeof( saveBriefingRoomReservedData1 ) )
-	{
-		return( FALSE );
-	}
-	
-	//ReservedData2
-	for(i=0; i<NUM_PROFILES; i++)
-	{
-		saveBriefingRoomReservedData2[i].Hidden = gLoadBriefingRoomReservedData2[ i ].Hidden;
-		saveBriefingRoomReservedData2[i].bvisible = gLoadBriefingRoomReservedData2[ i ].bvisible;
-	}
-
-	FileWrite( hFile, &saveBriefingRoomReservedData2, sizeof( saveBriefingRoomReservedData2), &uiNumBytesWritten );
-	if( uiNumBytesWritten != sizeof( saveBriefingRoomReservedData2 ) )
-	{
-		return( FALSE );
-	}
-	
-	//ReservedData3
-	for(i=0; i<MAXITEMS; i++)
-	{
-		saveBriefingRoomReservedData3[i] = gLoadBriefingRoomReservedData3[ i ].Hidden;
-	}
-
-	FileWrite( hFile, &saveBriefingRoomReservedData3, sizeof( saveBriefingRoomReservedData3), &uiNumBytesWritten );
-	if( uiNumBytesWritten != sizeof( saveBriefingRoomReservedData3 ) )
-	{
-		return( FALSE );
-	}
-
-	//ReservedData4
-	for(i=0; i<NUM_PROFILES; i++)
-	{
-		saveBriefingRoomReservedData4[i] = gLoadBriefingRoomReservedData4[ i ].Hidden;
-	}
-
-	FileWrite( hFile, &saveBriefingRoomReservedData4, sizeof( saveBriefingRoomReservedData4), &uiNumBytesWritten );
-	if( uiNumBytesWritten != sizeof( saveBriefingRoomReservedData4 ) )
-	{
-		return( FALSE );
-	}
-*/
 	
 	return( TRUE );
 }
@@ -1031,67 +965,5 @@ BOOLEAN LoadBriefingRoomFromLoadGameFile( HWFILE hFile )
 	}
 #endif // ENABLE_BRIEFINGROOM
 
-/*
-	//ReservedData5
-	FileRead( hFile, &saveBriefingRoomReservedData5, sizeof( saveBriefingRoomReservedData5), &uiNumBytesRead );
-	if( uiNumBytesRead != sizeof( saveBriefingRoomReservedData5 ) )
-	{
-		return( FALSE );
-	}	
-	
-	for(i=0; i<MAX_QUESTS; i++)
-	{
-		gLoadBriefingRoomReservedData5[ i ].Hidden = FALSE;
-	}
-
-	//ReservedData1
-	FileRead( hFile, &saveBriefingRoomReservedData1, sizeof( saveBriefingRoomReservedData1), &uiNumBytesRead );
-	if( uiNumBytesRead != sizeof( saveBriefingRoomReservedData1 ) )
-	{
-		return( FALSE );
-	}
-	
-	for(i=0; i<NUM_SECTOR; i++)
-	{
-		gLoadBriefingRoomReservedData1[ i ].Hidden = saveBriefingRoomReservedData1[i];
-	}
-	
-	//ReservedData2
-	FileRead( hFile, &saveBriefingRoomReservedData2, sizeof( saveBriefingRoomReservedData2), &uiNumBytesRead );
-	if( uiNumBytesRead != sizeof( saveBriefingRoomReservedData2 ) )
-	{
-		return( FALSE );
-	}
-	
-	for(i=0; i<NUM_PROFILES; i++)
-	{
-		gLoadBriefingRoomReservedData2[ i ].Hidden = saveBriefingRoomReservedData2[i].Hidden;
-		gLoadBriefingRoomReservedData2[ i ].bvisible = saveBriefingRoomReservedData2[i].bvisible;
-	}	
-	
-	//ReservedData3
-	FileRead( hFile, &saveBriefingRoomReservedData3, sizeof( saveBriefingRoomReservedData3), &uiNumBytesRead );
-	if( uiNumBytesRead != sizeof( saveBriefingRoomReservedData3 ) )
-	{
-		return( FALSE );
-	}
-	
-	for(i=0; i<MAXITEMS; i++)
-	{
-		gLoadBriefingRoomReservedData3[ i ].Hidden = saveBriefingRoomReservedData3[i];
-	}
-	
-	//ReservedData4
-	FileRead( hFile, &saveBriefingRoomReservedData4, sizeof( saveBriefingRoomReservedData4), &uiNumBytesRead );
-	if( uiNumBytesRead != sizeof( saveBriefingRoomReservedData4 ) )
-	{
-		return( FALSE );
-	}
-	
-	for(i=0; i<NUM_PROFILES; i++)
-	{
-		gLoadBriefingRoomReservedData4[ i ].Hidden = saveBriefingRoomReservedData4[i];
-	}
-	*/
 	return( TRUE );
 }

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "Weapons.h"
 #include "opplist.h"
@@ -37,7 +34,6 @@
 #include "Structure Wrap.h"
 #include "Keys.h"
 #include "Rain.h"
-#endif
 
 //////////////////////////////////////////////////////////////////////////////
 // SANDRO - In this file, all APBPConstants[AP_CROUCH] and APBPConstants[AP_PRONE] were changed to GetAPsCrouch() and GetAPsProne()

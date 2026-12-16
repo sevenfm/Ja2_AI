@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#include "sound control.h"
-#include "Debug Control.h"
-#else
 #include "sgp.h"
 #include "ai.h"
 #include "Isometric Utils.h"
@@ -61,7 +56,6 @@
 #include "Meanwhile.h"
 #include "WCheck.h"
 #include "Game Clock.h"
-#endif
 
 // needed to use the modularized tactical AI:
 #include "ModularizedTacticalAI/include/Plan.h"
@@ -91,9 +85,6 @@ UINT8 gubAICounter;
 //#define DEADLOCK_DELAY							( gGameExternalOptions.gubDeadLockDelay * 1000 )
 
 // Very representing if this computer is the host, therefore controlling the ai
-#ifdef NETWORKED
-extern	BYTE			gfAmIHost;
-#endif
 
 //#define TESTAI
 
@@ -866,10 +857,6 @@ void StartNPCAI(SOLDIERTYPE *pSoldier)
 	BOOLEAN fInValidSoldier = FALSE;
 
 	// Only the host should do this
-#ifdef NETWORKED
-	if(!gfAmIHost)
-		return;
-#endif
 	////pSoldier->flags.uiStatusFlags |= SOLDIER_UNDERAICONTROL;
 	//if (!(pSoldier->flags.uiStatusFlags & SOLDIER_PC))
 

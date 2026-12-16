@@ -1,8 +1,4 @@
 
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "PreBattle Interface.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "sgp.h"
@@ -75,7 +71,6 @@
 	#include "Map Screen Helicopter.h"
 	#include "Cheats.h"
 	#include "Soldier Control.h"
-#endif
 
 #include "LuaInitNPCs.h"
 #include "Text.h"
@@ -5795,11 +5790,7 @@ void DisplayJerryBreakingLaptopTransmitterPopup()
 		swprintf( zString, zNewTacticalMessages[ TCTL_MSG__JERRY_BREAKIN_LAPTOP_ANTENA ], Menptr[ bID ].name );
 	}
 */
-	#ifdef UBMODSHADYJOB   //See file builddefines.h
-		swprintf( zString, XMLTacticalMessages[0] ); //Shady Job
-	#else
 		swprintf( zString, zNewTacticalMessages[TCTL_MSG__JERRY_BREAKIN_LAPTOP_ANTENA], Menptr[ bID ].name ); //UB
-	#endif
 	
 
 	//Display it

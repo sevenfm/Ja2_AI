@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include <stdlib.h>
 	#include "Morale.h"
 	#include "Overhead.h"
@@ -29,7 +26,6 @@
 	#include "Food.h"
 	// sevenfm
 	#include "Text.h"
-#endif
 
 
 #include "Random.h"

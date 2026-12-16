@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Assignments.h"
 	#include "Strategic Town Loyalty.h"
 	#include "Strategic Merc Handler.h"
@@ -22,7 +19,6 @@
 	#include "SkillCheck.h"			// added by Flugente
 	#include "Drugs And Alcohol.h"	
 	#include "boxing.h"
-#endif
 
 #include "Luaglobal.h"
 #include "LuaInitNPCs.h"

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "sgp.h"
@@ -21,7 +18,6 @@
 	#include "GameSettings.h"
 	// sevenfm: r7845 fix
 	#include "Utilities.h"	// added by Flugente
-#endif
 
 #define			LIFE_BAR_SHADOW							FROMRGB( 108, 12, 12 )
 #define			LIFE_BAR							FROMRGB( 200, 0, 0 )

@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "PreBattle Interface.h"
-#include "saveloadgame.h"
-#else
 	#include "sgp.h"
 	#include "Soldier Create.h"
 	#include "overhead.h"
@@ -45,7 +40,6 @@
 	#include "math.h"
 	#include "Game Clock.h" // added this one - SANDRO
 	#include "Interface.h"	// added by Flugente
-#endif
 
 #include "message.h"
 

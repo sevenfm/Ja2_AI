@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "SkillCheck.h"
 	#include "Soldier Profile.h"
 	#include "Random.h"
@@ -17,7 +14,6 @@
 	#include "Animation Data.h"
 	#include "Soldier Control.h"
 #include "Interface.h"				// added by Flugente for zBackground
-#endif
 
 extern void ReducePointsForHunger( SOLDIERTYPE *pSoldier, UINT32 *pusPoints );
 

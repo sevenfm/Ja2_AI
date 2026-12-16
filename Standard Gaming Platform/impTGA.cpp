@@ -16,11 +16,6 @@
 //
 //**************************************************************************
 
-#ifdef JA2_PRECOMPILED_HEADERS
-	#include "JA2 SGP ALL.H"
-#elif defined( WIZ8_PRECOMPILED_HEADERS )
-	#include "WIZ8 SGP ALL.H"
-#else
 	#include "types.h"
 	#include "Fileman.h"
 	#include "memman.h"
@@ -34,7 +29,6 @@
 		#include "video2.h"
 	#endif
 	#include "impTGA.h"
-#endif
 
 //**************************************************************************
 //
@@ -352,113 +346,3 @@ BOOLEAN ReadRLERGBImage( HIMAGE hImage, HWFILE hFile, UINT8 uiImgID, UINT8 uiCol
 	return( FALSE );
 }
 
-/*
-BOOLEAN	ConvertTGAToSystemBPPFormat( HIMAGE hImage )
-{
-	UINT16		usX, usY;
-	UINT16		Old16BPPValue;
-	UINT16		*pData;
-	UINT16		usR, usG, usB;
-	float			scale_val;
-	UINT32		uiRBitMask;
-	UINT32		uiGBitMask;
-	UINT32		uiBBitMask;
-	UINT8			ubRNewShift;
-	UINT8			ubGNewShift;
-	UINT8			ubBNewShift;
-	UINT8			ubScaleR;
-	UINT8			ubScaleB;
-	UINT8			ubScaleG;
-
-	// Basic algorithm for coonverting to different rgb distributions
-
-	// Get current Pixel Format from DirectDraw
-	CHECKF( GetPrimaryRGBDistributionMasks( &uiRBitMask, &uiGBitMask, &uiBBitMask ) );
-
-	// Only convert if different
-	if ( uiRBitMask == 0x7c00 && uiGBitMask == 0x3e0 && uiBBitMask == 0x1f )
-	{
-		return( TRUE );
-	}
-
-	// Default values
-	ubScaleR			= 0;
-	ubScaleG			= 0;
-	ubScaleB			= 0;
-	ubRNewShift	= 10;
-	ubGNewShift	= 5;
-	ubBNewShift	= 0;
-
-	// Determine values
-	switch( uiBBitMask )
-	{
-		case 0x3f: // 0000000000111111 pixel mask for blue
-
-			// 5-5-6
-			ubRNewShift = 11;
-			ubGNewShift = 6;
-			ubScaleB		= 1;
-			break;
-
-	case 0x1f: // 0000000000011111 pixel mask for blue
-			switch( uiGBitMask )
-		{
-				case 0x7e0: // 0000011111100000 pixel mask for green
-
-		 // 5-6-5
-					ubRNewShift = 11;
-					ubScaleG	= 1;
-					break;
-
-		case 0x3e0: // 0000001111100000 pixel mask for green
-
-					switch( uiRBitMask )
-			{
-						case 0xfc00: // 1111110000000000 pixel mask for red
-
-							// 6-5-5
-							ubScaleR	= 1;
-							break;
-			}
-			break;
-		}
-		break;
-	}
-
-	pData = hImage->pui16BPPPalette;
-	usX = 0;
-	do
-	{
-
-		usY = 0;
-
-		do
-		{
-
-			// Get Old 5,5,5 value
-			Old16BPPValue = hImage->p16BPPData[ usX * hImage->usWidth + usY ];
-
-			// Get component r,g,b values AT 5 5 5
-			usR = ( Old16BPPValue & 0x7c00 ) >> 10;
-			usG = ( Old16BPPValue & 0x3e0 ) >> 5;
-			usB = Old16BPPValue & 0x1f;
-
-			// Scale accordingly
-			usR = usR << ubScaleR;
-			usG = usG << ubScaleG;
-			usB = usB << ubScaleB;
-
-			hImage->p16BPPData[ usX * hImage->usWidth + usY ] = ((UINT16) ( ( usR << ubRNewShift | usG << ubGNewShift ) | usB	) );
-
-			usY++;
-
-		} while( usY < hImage->usWidth );
-
-		usX++;
-
-	} while( usX < hImage->usHeight );
-
-	return( TRUE );
-
-}
-*/

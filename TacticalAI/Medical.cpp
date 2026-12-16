@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "types.h"
 
 #include "Soldier Functions.h"
@@ -18,7 +15,6 @@
 #include "Soldier Profile.h"
 #include "GameSettings.h"
 #include "Auto Bandage.h"
-#endif
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;

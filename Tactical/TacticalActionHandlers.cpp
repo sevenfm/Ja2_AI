@@ -1,12 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#include "Language Defines.h"
-#include "HelpScreen.h"
-#include "Prebattle Interface.h"
-#include "ambient control.h"
-#include "DisplayCover.h"
-#include "_Ja25Englishtext.h"
-#else
 #include "builddefines.h"
 #include <stdio.h>
 #include <string.h>
@@ -41,10 +32,6 @@
 #include "worldman.h"
 #include "Handle UI Plan.h"
 #include "message.h"
-#ifdef NETWORKED
-#include "Networking.h"
-#include "Communication.h"
-#endif
 #include "overhead map.h"
 #include "world items.h"
 #include "Game Clock.h"
@@ -101,7 +88,6 @@
 #include "Militia Control.h"
 #include "Ambient Control.h"
 #include "Strategic AI.h"
-#endif
 
 #include "TacticalActionHandlers.h"
 #include "IMP Skill Trait.h"

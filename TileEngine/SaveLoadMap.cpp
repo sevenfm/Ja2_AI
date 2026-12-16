@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	#include "Types.h"
 	#include "SaveLoadMap.h"
 	#include "OverHead.h"
@@ -18,7 +15,6 @@
 	#include "Message.h"
 	#include "GameSettings.h"
 	#include "Smell.h"
-#endif
 
 // travnik: дополнительные типы тайлов для фортификаций
 #include "Feature/FortificationTiles/FortificationTiles.h"
@@ -639,12 +635,8 @@ BOOLEAN LoadAllMapChangesFromMapTempFileAndApplyThem( )
 	{
 		ReSetSectorFlag( gWorldSectorX, gWorldSectorY, gbWorldSectorZ, SF_MAP_MODIFICATIONS_TEMP_FILE_EXISTS );
 	}
-#ifndef USE_VFS
-	FileClose( hFile );
-#else
 	// FileClose( hFile );
 	// file already deleted. can't close it anymore (handle is invalid)
-#endif
 
 	//Free the memory used for the temp array
 	MemFree( pTempArrayOfMaps );

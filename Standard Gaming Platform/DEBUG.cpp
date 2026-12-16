@@ -24,12 +24,12 @@
 
 
 	#include "types.h"
+	#include "StringConvert.h"
 	#include <windows.h>
 	#include <stdio.h>
 	#include <string>
 	#include <sstream>
 	#include "debug.h"
-	#include "WizShare.h"
 
 	//Kris addition
 	#ifdef JA2
@@ -414,9 +414,7 @@ static sgp::Logger_ID GetAssertLoggerId()
 	if (g_AssertLoggerId == (sgp::Logger_ID)-1)
 	{
 		g_AssertLoggerId = sgp::Logger::instance().createLogger();
-#if defined(USE_VFS)
 		sgp::Logger::instance().connectFile(g_AssertLoggerId, L"assert.log", false, sgp::Logger::FLUSH_ON_ENDL);
-#endif
 	}
 	return g_AssertLoggerId;
 }
@@ -594,6 +592,17 @@ void _ExceptionMessage( vfs::Exception &ex )
 #include <vfs/Core/vfs_string.h>
 #include <vfs/Core/vfs_debug.h>
 
+// gemini: out-of-line sgp::WString constructors (moved from DEBUG.H to keep VFS string conversion out of headers)
+sgp::WString::WString(std::string const& s)
+{
+	convert_string(s, str);
+}
+
+sgp::WString::WString(const char* s)
+{
+	convert_string(s, str);
+}
+
 sgp::Exception::Exception(sgp::WString const& msg SGP_CALLER_LOCATION_IMPL)
 {
 	Excp excp;
@@ -618,7 +627,6 @@ sgp::Exception::Exception(sgp::WString const& msg, Exception& ex SGP_CALLER_LOCA
 	_msg.push_back(excp);
 }
 
-#if defined(USE_VFS)
 sgp::Exception::Exception(sgp::WString const& msg, vfs::Exception& ex SGP_CALLER_LOCATION_IMPL)
 {
 	vfs::Exception::CALLSTACK::iterator it = ex.m_CallStack.begin();
@@ -640,7 +648,6 @@ sgp::Exception::Exception(sgp::WString const& msg, vfs::Exception& ex SGP_CALLER
 
 	_msg.push_back(excp);
 }
-#endif
 
 sgp::Exception::Exception(WString const& msg, std::exception& ex SGP_CALLER_LOCATION_IMPL)
 {

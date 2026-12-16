@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include "worlddef.h"
 	//#include "worlddat.h"
 	//#include <stdio.h>
@@ -15,7 +12,6 @@
 	//#include "tiledat.h"
 	#include "Fileman.h"
 	#include "tiledef.h"
-#endif
 
 #include "XML.h"
 

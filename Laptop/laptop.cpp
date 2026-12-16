@@ -1,9 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-	#include "HelpScreen.h"
-	#include "BrokenLink.h"
-	#include "BobbyRShipments.h"
-#else
 	#include "sgp.h"
 	#include "Utilities.h"
 	#include "WCheck.h"
@@ -87,7 +81,6 @@
 	#include "Encyclopedia_Data_new.h"
 	#include "CampaignHistoryMain.h"		// added by Flugente
 	#include "CampaignHistory_Summary.h"	// added by Flugente
-#endif
 
 #include "BriefingRoom_Data.h"
 #include "BriefingRoom.h"
@@ -2073,12 +2066,7 @@ UINT32 LaptopScreenHandle()
 	//created in LaptopScreenInit()
 
 	// Correct the minor cosmetic bug (laptop zooming start not correct)
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		sXOffset = -2;
-		sYOffset = -2;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		sYOffset = -1;
 	}
@@ -2776,12 +2764,7 @@ BOOLEAN LeaveLapTopScreen( void )
 	INT16 sXOffset = 0;
 
 	// Correct the minor cosmetic bug (laptop zooming start not correct)
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		sXOffset = -2;
-		sYOffset = -2;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		sYOffset = -1;
 	}

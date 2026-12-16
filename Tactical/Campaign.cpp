@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include <wchar.h>
 	#include <stdio.h>
@@ -36,7 +33,6 @@
 	#include "Tactical Save.h"
 	#include "Strategic AI.h"
 	#include "interface Dialogue.h"
-#endif
 
 #ifdef JA2UB
 #include "Explosion Control.h"

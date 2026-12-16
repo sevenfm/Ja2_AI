@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "TileEngine All.h"
-#else
 #include <string.h>
 #include "types.h"
 #include "wcheck.h"
@@ -52,7 +49,6 @@
 #include "Animation Control.h"
 #include "Soldier Ani.h"
 #include "renderworld.h"		// added by Flugente for SetRenderFlags( RENDER_FLAG_FULL );
-#endif
 
 #ifdef COUNT_PATHS
 extern UINT32 guiSuccessfulPathChecks;

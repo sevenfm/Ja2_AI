@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "sgp.h"
 	#include "Game Clock.h"
 	#include "Font.h"
@@ -25,7 +22,6 @@
 	#include "gamescreen.h"
 	#include "Map Information.h"
 	#include "GameSettings.h"
-#endif
 
 #include "LuaInitNPCs.h"
 
@@ -316,17 +312,6 @@ void RenderClock( INT16 sX, INT16 sY )
 	SetFont( CLOCKFONT );
 	SetFontBackground( FONT_MCOLOR_BLACK );
 
-#ifdef CRIPPLED_VERSION
-	if( guiDay >= 8 )
-	{
-		SetFontForeground( FONT_FCOLOR_NICERED );
-		// Erase first!
-		RestoreExternBackgroundRect(sX, sY, CLOCK_STRING_WIDTH, CLOCK_STRING_HEIGHT );
-		swprintf( gswzWorldTimeStr, L"GAME OVER" );
-		mprintf( sX + (CLOCK_STRING_WIDTH - StringPixLength( WORLDTIMESTR, CLOCK_FONT ))/2, sY, WORLDTIMESTR );
-		return;
-	}
-#endif
 
 	// Are we in combat?
 	if ( gTacticalStatus.uiFlags & INCOMBAT )

@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Utils All.h"
-	#include "interface control.h"
-#else
 	#include <windows.h>
 	#include <mmsystem.h>
 	#include <string.h>
@@ -14,7 +10,6 @@
 	#include "renderworld.h"
 	#include "interface control.h"
 	#include "keymap.h"
-#endif
 
 #ifndef WIN32_LEAN_AND_MEAN
 	#define WIN32_LEAN_AND_MEAN
@@ -238,7 +233,6 @@ void CALLBACK TimeProc( UINT uID,	UINT uMsg, DWORD dwUser, DWORD dw1,	DWORD dw2	
 					timerDone |= UpdateTimeCounter( giTimerCustomizable, iTimeLeft );
 				}
 
-#ifndef BOUNDS_CHECKER
 
 				// If mapscreen...
 				if( guiTacticalInterfaceFlags & INTERFACE_MAPSCREEN )
@@ -277,7 +271,6 @@ void CALLBACK TimeProc( UINT uID,	UINT uMsg, DWORD dwUser, DWORD dw1,	DWORD dw2	
 						}
 					}
 				}
-#endif
 			}
 		}
 

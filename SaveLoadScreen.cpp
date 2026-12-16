@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-#else
 	#include	"Types.h"
 	#include	"SaveLoadScreen.h"
 	#include	"Video.h"
@@ -36,7 +33,6 @@
 	#include	"Multi Language Graphic Utils.h"
 	#include	"Campaign Types.h"
 	#include	"PostalService.h"
-#endif
 
 
 #include "FileMan.h"
@@ -1355,7 +1351,6 @@ BOOLEAN InitSaveGameArray()
 				gbSaveGameArray[VAL_SLOT_START + cnt] = TRUE;
 
 				// anv: read last modified date property of save file
-#ifdef USE_VFS
 				// get full path to save file
 				vfs::Path vfsPath;
 				vfs::COpenReadFile rfile(zSaveGameName);
@@ -1374,7 +1369,6 @@ BOOLEAN InitSaveGameArray()
 				// close
 				CloseHandle( hFile );
 				rfile->close();
-#endif
 			}
 		}
 		else
@@ -2486,19 +2480,12 @@ void DoneFadeOutForSaveLoadScreen( void )
 		}
 		else
 		{
-			//CHRISL: New fail message if we failed because of screen res
-			if(iResolution >= _640x480 && iResolution < _800x600)
-			{
-				DoSaveLoadMessageBox( MSG_BOX_BASIC_STYLE, zSaveLoadText[SLG_INV_RES_ERROR], SAVE_LOAD_SCREEN, MSG_BOX_FLAG_OK, FailedLoadingGameCallBack );
-				NextLoopCheckForEnoughFreeHardDriveSpace();
-			}
-			else if(IsNIVModeValid(false) == FALSE)
+			if(IsNIVModeValid(false) == FALSE)
 			{
 				DoSaveLoadMessageBox( MSG_BOX_BASIC_STYLE, zSaveLoadText[SLG_INV_CUSTUM_ERROR], SAVE_LOAD_SCREEN, MSG_BOX_FLAG_OK, FailedLoadingGameCallBack );
 				NextLoopCheckForEnoughFreeHardDriveSpace();
 			}
-			else if ((gGameOptions.ubSquadSize == 8 && iResolution < _800x600) || 
-				(gGameOptions.ubSquadSize == 10 && iResolution < _1024x768))
+			else if (gGameOptions.ubSquadSize == 10 && iResolution < _1024x768)
 			{
 				DoSaveLoadMessageBox( MSG_BOX_BASIC_STYLE, zSaveLoadText[SLG_SQUAD_SIZE_RES_ERROR], SAVE_LOAD_SCREEN, MSG_BOX_FLAG_OK, FailedLoadingGameCallBack );
 				NextLoopCheckForEnoughFreeHardDriveSpace();

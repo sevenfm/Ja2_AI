@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include <stdio.h>
 	//#include "FileMan.h"
 	#include "debug.h"
@@ -21,7 +18,6 @@
 	//#include "quests.h"
 	#include "SaveLoadMap.h"
 	#include "Text.h"
-#endif
 
 BOOLEAN gfLoadingExitGrids = FALSE;
 BOOLEAN gfOverrideInsertionWithExitGrid = FALSE;

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include <stdlib.h>
 #include "Isometric Utils.h"
 #include "ai.h"
@@ -34,7 +31,6 @@
 #include "vehicles.h"
 #include "soldier macros.h"
 #include "drugs and alcohol.h"
-#endif
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////

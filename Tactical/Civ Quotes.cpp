@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 #include "builddefines.h"
 #include <stdio.h>
 #include "Types.h"
@@ -33,7 +30,6 @@
 #include "Strategic Mines.h"
 #include "Random.h"
 #include "GameSettings.h"
-#endif
 
 // for enemy taunts
 #include "Soldier Profile.h"

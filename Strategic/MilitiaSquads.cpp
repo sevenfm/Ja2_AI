@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Town Militia.h"
 	#include "Militia Control.h"
 	#include "Campaign Types.h"
@@ -27,7 +24,6 @@
 	#include "Tactical Save.h"
 	#include "Campaign.h"
 	#include "message.h"
-#endif
 
 #include "MilitiaSquads.h"
 #include "Reinforcement.h"

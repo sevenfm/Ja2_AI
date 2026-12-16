@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "PreBattle Interface.h"
-#else
 
 	#include "Militia Control.h"
 	#include "Town Militia.h"
@@ -31,7 +27,6 @@
 	#include "ai.h"
 	#include "Isometric Utils.h"
 	#include "Interface Panels.h"
-#endif
 
 #include "MilitiaSquads.h"
 

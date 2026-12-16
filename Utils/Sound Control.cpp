@@ -1,8 +1,5 @@
 // MODULE FOR SOUND SYSTEM
 
-#ifdef PRECOMPILEDHEADERS
-	#include "Utils All.h"
-#else
 	#include "sgp.h"
 	#include "Sound Control.h"
 	#include "soundman.h"
@@ -14,7 +11,6 @@
 	// sevenfm
 	#include "random.h"
 	#include "message.h"
-#endif
 
 #define	SOUND_FAR_VOLUME_MOD	25
 

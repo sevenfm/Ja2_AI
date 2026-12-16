@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "items.h"
 	#include "Action Items.h"
 	#include "weapons.h"
@@ -61,7 +58,6 @@
 	#include "Map Information.h"
 	#include "ai.h"					// sevenfm
 	#include "DisplayCover.h"
-#endif
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -4609,78 +4605,6 @@ UINT64 SetAttachmentSlotsFlag(OBJECTTYPE* pObj)
 	return uiSlotFlag;
 }
 
-/*std::map<UINT64, UINT64, std::less<>> gPointSlotFlag;
-std::map<UINT32, UINT64, std::less<>> gItemSlotFlag;
-
-//CHRISL: Use this function to sort through Attachments.xml and Launchables.xml
-UINT64 SetAttachmentSlotsFlag(OBJECTTYPE* pObj)
-{
-	UINT64		uiSlotFlag = 0;
-	UINT32		uiLoop = 0;
-	UINT32		uiItem;
-
-	if(!pObj->exists())
-		return 0;
-
-	UINT64 point = GetAvailableAttachmentPoint(pObj, 0);
-
-	UINT64 uiPointSlotFlag = 0;
-	UINT64 uiItemSlotFlag = 0;
-
-	std::map<UINT64, UINT64, std::less<>>::iterator point_iter = gPointSlotFlag.find(point);
-	std::map<UINT32, UINT64, std::less<>>::iterator item_iter = gItemSlotFlag.find(pObj->usItem);
-
-	if (point_iter != gPointSlotFlag.end() &&
-		item_iter != gItemSlotFlag.end())
-	{
-		uiPointSlotFlag = point_iter->second;
-		uiItemSlotFlag = item_iter->second;
-
-		return uiPointSlotFlag | uiItemSlotFlag;
-	}
-
-	while (uiLoop < gMAXITEMS_READ && Item[uiLoop].usItemClass != 0 ||
-			uiLoop < gMAXATTACHMENTS_READ && Attachment[uiLoop][0] != 0 ||
-			uiLoop < gMAXLAUNCHABLES_READ && Launchable[uiLoop][0] != 0)
-	{
-		if (uiLoop > 0 && uiLoop < gMAXITEMS_READ && IsAttachmentPointAvailable(point, uiLoop, TRUE))
-		{
-			uiItem = uiLoop;
-			if (uiItem && ItemIsLegal(uiItem, TRUE))
-			{
-				uiSlotFlag |= Item[uiItem].nasAttachmentClass;
-				uiPointSlotFlag |= Item[uiItem].nasAttachmentClass;
-			}
-		}
-
-		if (uiLoop < gMAXATTACHMENTS_READ && Attachment[uiLoop][1] == pObj->usItem)
-		{
-			uiItem = Attachment[uiLoop][0];
-			if (uiItem && ItemIsLegal(uiItem, TRUE))
-			{
-				uiSlotFlag |= Item[uiItem].nasAttachmentClass;
-				uiItemSlotFlag |= Item[uiItem].nasAttachmentClass;
-			}
-		}
-
-		if (uiLoop < gMAXLAUNCHABLES_READ && Launchable[uiLoop][1] == pObj->usItem)
-		{
-			uiItem = Launchable[uiLoop][0];
-			if (uiItem && ItemIsLegal(uiItem, TRUE))
-			{
-				uiSlotFlag |= Item[uiItem].nasAttachmentClass;
-				uiItemSlotFlag |= Item[uiItem].nasAttachmentClass;
-			}
-		}
-
-		uiLoop++;
-	}
-
-	gPointSlotFlag[point] = uiPointSlotFlag;
-	gItemSlotFlag[pObj->usItem] = uiItemSlotFlag;
-
-	return uiSlotFlag;
-}*/
 
 //WarmSteel - This function returns the available item slot indexes in a vector.
 std::vector<UINT16> GetItemSlots(OBJECTTYPE* pObj, UINT8 subObject, BOOLEAN fAttachment)
@@ -5512,56 +5436,6 @@ BOOLEAN FreeUpSlotIfPossibleThenPlaceObject( SOLDIERTYPE * pSoldier, INT8 bPos, 
 }
 
 // CHRISL: Use to find best pocket to store item in.  Could probably be merged with FitsInSmallPocket
-/*INT32 PickPocket(SOLDIERTYPE *pSoldier, UINT8 ppStart, UINT8 ppStop, UINT16 usItem, UINT8 iNumber, UINT8 * cap, int bExcludeSlot)
-{
-	UINT16	pIndex=0;
-	INT32	pocket=0;
-	UINT8	capacity=254;
-
-	// sevenfm: r8436
-	// Flugente: if we're going to fail miserably, at least tell us why
-	AssertMsg( Item[usItem].ItemSize < gGameExternalOptions.guiMaxItemSize + 1, String( "Size of item %d (%d) exceeds max item size (%d)!", usItem, Item[usItem].ItemSize, gGameExternalOptions.guiMaxItemSize + 1 ) );
-
-	for(UINT32 uiPos=ppStart; uiPos<ppStop; ++uiPos)
-	{
-		if(pSoldier->inv[icLBE[uiPos]].exists() == false)
-		{
-			pIndex=LoadBearingEquipment[Item[icDefault[uiPos]].ubClassIndex].lbePocketIndex[icPocket[uiPos]];
-		}
-		else 
-		{
-			// allow storing in MOLLE pockets (by Shadooow)
-			if (pIndex == 0 && LoadBearingEquipment[Item[pSoldier->inv[icLBE[uiPos]].usItem].ubClassIndex].lbePocketsAvailable & (UINT16)pow((double)2, icPocket[uiPos]))
-			{
-				pIndex = GetPocketFromAttachment(&pSoldier->inv[icLBE[uiPos]], icPocket[uiPos]);
-			}
-		}
-
-		// Here's were we get complicated.  We should look for the smallest pocket all items can fit in
-		if(LBEPocketType[pIndex].ItemCapacityPerSize[Item[usItem].ItemSize] >= iNumber &&
-			LBEPocketType[pIndex].ItemCapacityPerSize[Item[usItem].ItemSize] < capacity &&
-			pSoldier->inv[uiPos].exists() == false && uiPos != bExcludeSlot) 
-		{
-				if((LBEPocketType[pIndex].pRestriction != 0 && (LBEPocketType[pIndex].pRestriction & Item[usItem].usItemClass)) ||
-					LBEPocketType[pIndex].pRestriction == 0) 
-				{
-						capacity = LBEPocketType[pIndex].ItemCapacityPerSize[Item[usItem].ItemSize];
-						pocket = uiPos;
-				}
-		}
-	}
-
-	if(pocket!=0)
-	{
-		*cap=capacity;
-		return pocket;
-	}
-	else
-	{
-		*cap=254;
-		return -1;
-	}
-}*/
 
 // CHRISL: Use to find best pocket to store item in.  Could probably be merged with FitsInSmallPocket
 INT32 PickPocket(SOLDIERTYPE *pSoldier, UINT8 ppStart, UINT8 ppStop, UINT16 usItem, UINT8 iNumber, UINT8 * cap, int bExcludeSlot)

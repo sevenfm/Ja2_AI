@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include <stdio.h>
 	//#include <string.h>
 	//#include "stdlib.h"
@@ -23,7 +20,6 @@
 	#include "opplist.h"
 	//#include "Campaign Types.h"
 	#include "Tactical Save.h"
-#endif
 
 #include "SaveLoadGame.h"
 #include "GameVersion.h"	// added by Flugente

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Types.h"
 
 	#include "Strategic Merc Handler.h"
@@ -46,7 +43,6 @@
 	#include "Facilities.h"
 	// HEADROCK HAM 3.6: And another include, for militia upkeep costs.
 	#include "Town Militia.h"
-#endif
 
 #ifdef JA2UB
 #include "ub_config.h"
@@ -608,72 +604,6 @@ void MercDailyUpdate()
 	HandleSnitchCheck();
 }
 
-/*
-void BuildMercQuitList( SOLDIERTYPE *pMercList )
-{
-	// go through list of mercs on players team, fill pMercList sorted from most recent leave time, to furthest leave time
-
-	INT32		cnt;
-	INT8		bLastTeamID;
-	SOLDIERTYPE		*pSoldier;
-	INT32 iCounter = 0;
-
-	cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
-	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
-
-	//loop though all the mercs
-	for ( pSoldier = MercPtrs[ cnt ]; cnt <= bLastTeamID; cnt++,pSoldier++, iCounter++ )
-	{
-		if ( pSoldier->bActive )
-		{
-			// copy to list
-			pMercList[ iCounter ] = pSoldier;
-		}
-	}
-
-	// now sort based on departure time..simple bubble sort
-	for( cnt = 0; cnt <=iCounter; cnt++ )
-	{
-		for( cntB = 0; cntB <=iCounter; cntB++ )
-		{
-			if( MercPtrs[ cntB ]->ubWhatKindOfMercAmI == MERC_TYPE__MERC )
-			{
-				//if the players account status is invalid
-				if( LaptopSaveInfo.gubPlayersMercAccountStatus == MERC_ACCOUNT_INVALID )
-				{
-					//if the soldier is alive anc concious
-					if( IsTheSoldierAliveAndConcious( MercPtrs[ cntB ] ) )
-					{
-						// swap
-						pSoldier =	MercPtrs[ cntB ];
-						MercPtrs[ cntB ] =	MercPtrs[ cnt ];
-						MercPtrs[ cnt ] = pSoldier;
-					}
-				}
-			}
-			else if(	MercPtrs[ cntB ]->ubWhatKindOfMercAmI == MERC_TYPE__AIM )
-			{
-				if( MercPtrs[ cntB ]->iEndofContractTime < MercPtrs[ cnt ]->iEndofContractTime )
-				{
-					// swap
-					pSoldier =	MercPtrs[ cntB ];
-					MercPtrs[ cntB ] =	MercPtrs[ cnt ];
-					MercPtrs[ cnt ] = pSoldier;
-				}
-			}
-			else
-			{
-				// not a hirable guy, move to the botton
-				pSoldier =	MercPtrs[ cnt ];
-				MercPtrs[ cnt ] =	MercPtrs[ cntB ];
-				MercPtrs[ cntB ] = pSoldier;
-			}
-		}
-	}
-
-	return;
-}
-*/
 /*
 void HandleMercsAboutToLeave( SOLDIERTYPE *pMercList )
 {

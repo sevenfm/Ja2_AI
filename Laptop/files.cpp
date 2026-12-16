@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "laptop.h"
@@ -17,7 +14,6 @@
 	// HEADROCK PROFEX: This is required to display the proper facial image.
 	#include "Soldier Profile.h"
 	#include "GameSettings.h"
-#endif
 
 #ifdef JA2UB
 #include "ub_config.h"

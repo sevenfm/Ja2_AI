@@ -1,9 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "Credits.h"
-	#include "Encrypted File.h"
-	#include "Language Defines.h"
-#else
 	#include "Types.h"
 	#include "Credits.h"
 	#include "Language Defines.h"
@@ -26,7 +20,6 @@
 	#include "english.h"
 	#include "encrypted file.h"
 	#include "Random.h"
-#endif
 
 //externals
 extern HVSURFACE ghFrameBuffer;
@@ -270,11 +263,7 @@ BOOLEAN		EnterCreditsScreen()
 	ColorFillVideoSurfaceArea( FRAME_BUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0 );
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		FilenameForBPP("INTERFACE\\Credits.sti", VObjectDesc.ImageFile);
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		FilenameForBPP("INTERFACE\\Credits_800x600.sti", VObjectDesc.ImageFile);
 	}

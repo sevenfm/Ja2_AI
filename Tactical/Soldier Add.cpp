@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 
 	#include "overhead.h"
@@ -27,7 +24,6 @@
 	#include "CampaignStats.h"		// added by Flugente
 	// sevenfm:
 	#include "Cheats.h"
-#endif
 
 #ifdef JA2UB
 #include "Ja25 Strategic Ai.h"

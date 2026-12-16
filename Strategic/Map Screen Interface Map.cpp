@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "Font.h"
 	#include "Font Control.h"
 	#include "mapscreen.h"
@@ -44,7 +40,6 @@
 	#include "Map Information.h"
 	#include "Air Raid.h"
 	#include "Auto Resolve.h"
-#endif
 
 #include "Quests.h"
 #include "Strategic Mines.h"
@@ -1387,12 +1382,7 @@ void ShowUncertainNumberEnemiesInSector( INT16 sSectorX, INT16 sSectorY )
 	UINT8 iconOffsetX = 0;
 	UINT8 iconOffsetY = 0;
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		iconOffsetX = 2;
-		iconOffsetY = 9;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		iconOffsetX = 8;
 		iconOffsetY = 12;
@@ -1761,12 +1751,7 @@ void InitializeMilitiaPopup(void)
 	UINT16 xVal = 330 + xResOffset;
 	UINT16 yVal = 25 + yResOffset;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		MAP_MILITIA_BOX_POS_X = xVal;
-		MAP_MILITIA_BOX_POS_Y = yVal;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		MAP_MILITIA_BOX_POS_X = xVal + 77;
 		MAP_MILITIA_BOX_POS_Y = yVal + 116;
@@ -1789,9 +1774,7 @@ BOOLEAN InitializePalettesForMap( void )
 	// load image
 	vs_desc.fCreateFlags = VSURFACE_CREATE_FROMFILE | VSURFACE_SYSTEM_MEM_USAGE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
- 		strcpy(vs_desc.ImageFile, "INTERFACE\\b_map.pcx");
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		strcpy(vs_desc.ImageFile, "INTERFACE\\b_map_800x600.pcx");
 	else
 		strcpy(vs_desc.ImageFile, "INTERFACE\\b_map_1024x768.pcx");
@@ -2910,12 +2893,7 @@ BOOLEAN TraceCharAnimatedRoute( PathStPtr pPath, BOOLEAN fCheckFlag, BOOLEAN fFo
 	iX = (iX*MAP_GRID_X) + MAP_VIEW_START_X;
 	iY = (iY*MAP_GRID_Y) + MAP_VIEW_START_Y;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		iArrowX = iX - 4;
-		iArrowY = iY - 4;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		iArrowX = iX - 5;
 		iArrowY = iY - 5;
@@ -3204,14 +3182,7 @@ void ShowPeopleInMotion( INT16 sX, INT16 sY )
 	UINT16 usArrowHeight;
 
 	INT32 MAP_MVT_ICON_FONT;
-	if (iResolution < _800x600 )
-	{
-		MAP_MVT_ICON_FONT = TINYFONT1;
-	}
-	else
-	{
-		MAP_MVT_ICON_FONT = FONT10ARIAL;
-	}
+	MAP_MVT_ICON_FONT = FONT10ARIAL;
 
 	if( iCurrentMapSectorZ != 0 )
 	{
@@ -3930,9 +3901,7 @@ void DisplayDistancesForHelicopter( void )
 	else
 		GetVideoObject( &hHandle, guiMapBorderHeliSectors );
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		imageIndex = 0;
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		imageIndex = 1;
 	else
 		imageIndex = 2;
@@ -4845,9 +4814,7 @@ BOOLEAN LoadMilitiaPopUpBox( void )
 	// load the militia pop up box
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		FilenameForBPP("INTERFACE\\Militia.sti", VObjectDesc.ImageFile);
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		FilenameForBPP("INTERFACE\\Militia_800x600.sti", VObjectDesc.ImageFile);
 	else
 		FilenameForBPP("INTERFACE\\Militia_1024x768.sti", VObjectDesc.ImageFile);
@@ -5252,9 +5219,7 @@ void CreateDestroyMilitiaSectorButtons( void )
 			sY += ( iCounter * ( MILITIA_BTN_HEIGHT ) + 2 );
 
 			// set the button image
-			if (iResolution >= _640x480 && iResolution < _800x600)
-				giMapMilitiaButtonImage[ iCounter ]=  LoadButtonImage( "INTERFACE\\militia.sti", -1,SMALL_NORMAL_BUTTON,-1,SMALL_PRESSED_BUTTON,-1 );
-			else if (iResolution < _1024x768)
+			if (iResolution < _1024x768)
 				giMapMilitiaButtonImage[ iCounter ]=  LoadButtonImage( "INTERFACE\\militia_800x600.sti", -1,SMALL_NORMAL_BUTTON,-1,SMALL_PRESSED_BUTTON,-1 );
 			else
 				giMapMilitiaButtonImage[ iCounter ]=  LoadButtonImage( "INTERFACE\\militia_1024x768.sti", -1,SMALL_NORMAL_BUTTON,-1,SMALL_PRESSED_BUTTON,-1 );
@@ -5858,13 +5823,7 @@ DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"Map Screen4");
 void CreateMilitiaPanelBottomButton( void )
 {
 	// set the button image
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		giMapMilitiaButtonImage[ 3 ]=  LoadButtonImage( "INTERFACE\\militia.sti" ,-1,BIG_NORMAL_BUTTON,-1,BIG_PRESSED_BUTTON,-1 );
-		giMapMilitiaButtonImage[ 4 ]=  LoadButtonImage( "INTERFACE\\militia.sti" ,-1,BIG_NORMAL_BUTTON,-1,BIG_PRESSED_BUTTON,-1 );
-		giMapMilitiaButtonImage[ 5 ]=  LoadButtonImage( "INTERFACE\\militia.sti" ,-1,BIG_NORMAL_BUTTON,-1,BIG_PRESSED_BUTTON,-1 );
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		giMapMilitiaButtonImage[ 3 ]=  LoadButtonImage( "INTERFACE\\militia_800x600.sti" ,-1,BIG_NORMAL_BUTTON,-1,BIG_PRESSED_BUTTON,-1 );
 		giMapMilitiaButtonImage[ 4 ]=  LoadButtonImage( "INTERFACE\\militia_800x600.sti" ,-1,BIG_NORMAL_BUTTON,-1,BIG_PRESSED_BUTTON,-1 );
@@ -6297,13 +6256,7 @@ void HandleLowerLevelMapBlit( void )
 	UINT8 xVal = 21;
 	UINT8 yVal = 17;
 	UINT8 imageIndex = 0;
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		offsetX = xVal;
-		offsetY = yVal;
-		imageIndex = 0;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		offsetX = xVal + 8;
 		offsetY = yVal + 7;
@@ -7073,11 +7026,7 @@ void DrawMapBoxIcon( HVOBJECT hIconHandle, UINT16 usVOIndex, INT16 sMapX, INT16 
 	UINT8 iconOffsetY = 1;
 	UINT8 iconSize = 0;
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		iconSize = 3;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		iconSize = 4;
 	}

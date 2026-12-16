@@ -12,9 +12,6 @@
     <ClInclude Include="QuestDebug.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="AI All.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="AIInternals.h">
       <Filter>Header Files</Filter>
     </ClInclude>

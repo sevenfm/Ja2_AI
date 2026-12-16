@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Player Command.h"
 	#include "Queen Command.h"
 	#include "Campaign Types.h"
@@ -28,7 +25,6 @@
 	// HEADROCK HAM 3.6: Added for facility string printing...
 	#include "PopUpBox.h"
 	#include "CampaignStats.h"	// added by Flugente
-#endif
 
 #include "postalservice.h"
 #include "LuaInitNPCs.h"
@@ -94,83 +90,6 @@ void AddFacilitiesToBox( INT16 sMapX, INT16 sMapY, UINT32 *uiHandle, BOOLEAN fCi
 		return;
 	}
 
-	/* HEADROCK HAM 3.4: Hardcodes removed.
-	// hospital
-	if( SectorInfo[ SECTOR( sMapX, sMapY ) ].uiFacilitiesFlags & (1 << FACILITY_HOSPITAL) )
-	{
-		swprintf( sFacilitiesString, L"%s", sFacilitiesStrings[ FACILITY_HOSPITAL ] );
-	}
-
-	// industry
-	if( SectorInfo[ SECTOR( sMapX, sMapY ) ].uiFacilitiesFlags & (1 << FACILITY_INDUSTRY) )
-	{
-		if( wcslen( sFacilitiesString ) == 0 )
-		{
-		swprintf( sFacilitiesString, L"%s", sFacilitiesStrings[ 2 ] );
-		}
-		else
-		{
-			wcscat( sFacilitiesString, L", ");
-			wcscat( sFacilitiesString, sFacilitiesStrings[ 2 ]);
-		}
-	}
-
-	// prison
-	if( SectorInfo[ SECTOR( sMapX, sMapY ) ].uiFacilitiesFlags & (1 << FACILITY_PRISON) )
-	{
-		if( wcslen( sFacilitiesString ) == 0 )
-		{
-		swprintf( sFacilitiesString, L"%s", sFacilitiesStrings[ 3 ] );
-		}
-		else
-		{
-			wcscat( sFacilitiesString, L", ");
-			wcscat( sFacilitiesString, sFacilitiesStrings[ 3 ]);
-		}
-	}
-
-	// HEADROCK HAM 3.4: What about the military base!
-	if( SectorInfo[ SECTOR( sMapX, sMapY ) ].uiFacilitiesFlags & (1 << FACILITY_MILITARY) )
-	{
-		if( wcslen( sFacilitiesString ) == 0 )
-		{
-		swprintf( sFacilitiesString, L"%s", sFacilitiesStrings[ 4 ] );
-		}
-		else
-		{
-			wcscat( sFacilitiesString, L", ");
-			wcscat( sFacilitiesString, sFacilitiesStrings[ 4 ]);
-		}
-	}
-
-	// airport
-	if( SectorInfo[ SECTOR( sMapX, sMapY ) ].uiFacilitiesFlags & (1 << FACILITY_AIRPORT) )
-	{
-		if( wcslen( sFacilitiesString ) == 0 )
-		{
-		swprintf( sFacilitiesString, L"%s", sFacilitiesStrings[ 5 ] );
-		}
-		else
-		{
-			wcscat( sFacilitiesString, L", ");
-			wcscat( sFacilitiesString, sFacilitiesStrings[ 5 ]);
-		}
-	}
-
-	// gun range
-	if( SectorInfo[ SECTOR( sMapX, sMapY ) ].uiFacilitiesFlags & (1 << FACILITY_GUNRANGE) )
-	{
-		if( wcslen( sFacilitiesString ) == 0 )
-		{
-		swprintf( sFacilitiesString, L"%s", sFacilitiesStrings[ 6 ] );
-		}
-		else
-		{
-			wcscat( sFacilitiesString, L", ");
-			wcscat( sFacilitiesString, sFacilitiesStrings[ 6 ]);
-		}
-	}
-	*/
 
 	return;
 }

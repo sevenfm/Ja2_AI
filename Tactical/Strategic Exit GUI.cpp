@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "PreBattle Interface.h"
-	#include "creature spreading.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "Button System.h"
@@ -34,7 +29,6 @@
 	#include "MessageBoxScreen.h"
 	#include "Quests.h"
 	#include "Creature Spreading.h"
-#endif
 
 #ifdef JA2UB
 #include "Explosion Control.h"

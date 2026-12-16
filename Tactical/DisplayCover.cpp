@@ -1,11 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "AI All.h"
-	#include "DisplayCover.h"
-	#include "Interface.h"
-	#include "opplist.h"
-	#include "_Ja25Englishtext.h"
-	//#include "Ja25 Strategic Ai.h"
-#else
 #include "builddefines.h"
 #include "Types.h"
 #include "Isometric Utils.h"
@@ -36,7 +28,6 @@
 #include "ai.h"
 // sevenfm
 #include "english.h"
-#endif
 
 #include "NCTH.h"
 

@@ -13,7 +13,7 @@
   - Never add new global variables or free functions in the global namespace (use a named `namespace` or `class` for new cross-file APIs, an anonymous `namespace` in a new `.cpp`, or file-local `static` in a single legacy `.cpp`).
   - Mark behavioral/logic changes, bugfixes, and feature hooks in existing legacy files with `// author: description` (or `// author: begin` / `// author: end`). Do **not** add tombstone or noise comments for pure deletions, dead-code removal, mechanical `#include` edits, or moving existing declarations into headers (git history tracks those).
   - When an AI agent creates a git commit automatically (or a commit is significantly AI-authored), append an AI attribution tag to the first line of the commit message—such as `(by AI)`, `(by Gemini)`, `(by Claude)`, `(by Codex)`, or `(co-authored with AI/Claude)`—so AI-authored commits are clearly identifiable in `git log` regardless of which agent a contributor uses.
-  - Only modify `.vcxproj` and `.vcxproj.filters` to register newly created `.h` and `.cpp` files—never change compiler or project settings. Update **VS2022** (main project) and **VS2013** (Windows XP compatibility); do not update unmaintained older project files (VS2005/VS2010).
+  - Only modify `*_VS2022.vcxproj` and `*_VS2022.vcxproj.filters` to register newly created `.h` and `.cpp` files—never change compiler or project settings.
   - Preserve existing file encodings and BOMs in legacy files (write plain ASCII in legacy edits; never add a BOM to BOM-less legacy files and never strip the UTF-8 BOM from `Utils/_*Text.cpp` or files with non-ASCII `L"..."` literals). Save new `Feature/` files as UTF-8 without BOM (see section 6 of `docs/CODING_GUIDELINES.md`).
 
 ---
@@ -34,7 +34,7 @@ This repository is a large (~1.12M LOC) legacy C/C++ project. To avoid wasting c
 
 ## 3. Execution & Build Workflow
 1. **Plan First, Code in Phases:** Break implementation into small, logical phases (e.g., class interface & scoring -> state execution -> legacy hook injection).
-2. **Verify Compilation Continuously:** After completing each phase, run `python .agents/skills/ja2-review/scripts/ja2_build.py` (wraps VS2022 `MSBuild.exe` for `--file`, `--project`, `--diff`, or `--all`, supports `--configs Debug MapEditor` and `--check-vs2013-parity`, and supports isolated `--asan` builds in `build/ASAN_<Config>/` without modifying `.vcxproj` files) and resolve all compiler errors before moving to the next phase.
+2. **Verify Compilation Continuously:** After completing each phase, run `python .agents/skills/ja2-review/scripts/ja2_build.py` (wraps VS2022 `MSBuild.exe` for `--file`, `--project`, `--diff`, or `--all`, supports `--configs Debug MapEditor`, and supports isolated `--asan` builds in `build/ASAN_<Config>/` without modifying `.vcxproj` files) and resolve all compiler errors before moving to the next phase.
 3. **Never Guess Legacy Signatures:** Always verify exact struct fields, enum values, macro definitions, and function signatures in existing headers before writing hook calls.
 4. **Preserve Side-Effect Safety:** Verify whether existing legacy functions mutate global buffers or entity state before calling them inside evaluation loops.
 5. **Deterministic Static Analysis (`Cppcheck` + `clang-tidy`) — for PR reviews, commit checks, and bug hunts:**

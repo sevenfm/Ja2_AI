@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "HelpScreen.h"
-	#include "PreBattle Interface.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <time.h>
@@ -47,9 +42,6 @@
 	#include "game init.h"
 
 	//DEF: Test Code
-	#ifdef NETWORKED
-	#include "Networking.h"
-	#endif
 	#include "interface control.h"
 	#include "game clock.h"
 	#include "physics.h"
@@ -88,7 +80,6 @@
 	#include "input.h"
 	#include "english.h"
 	#include "KeyMap.h"
-#endif
 
 
 #ifdef JA2UB
@@ -785,10 +776,6 @@ UINT32	MainGameScreenHandle(void)
 		//RenderTacticalInterface( );
 	}
 
-	#ifdef NETWORKED
-	// DEF:	Test Code
-	PrintNetworkInfo();
-	#endif
 
 	// Render Interface
 	RenderTopmostTacticalInterface( );

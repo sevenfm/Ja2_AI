@@ -1,10 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-	#include "winfont.h"
-
-#else
 	//#include "math.h"
 	//#include <stdio.h>
 	//#include <errno.h>
@@ -18,7 +13,6 @@
 	//#include "video.h"
 	#include "vobject_blitters.h"
 	//#include "Font Control.h"
-#endif
 
 #ifdef JA2BETAVERSION
 #include "Message.h"

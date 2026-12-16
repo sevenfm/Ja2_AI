@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include "builddefines.h"
 #include <wchar.h>
 #include <stdio.h>
@@ -34,10 +31,6 @@
 #include "english.h"
 #include "Squads.h"
 
-#ifdef NETWORKED
-#include "Networking.h"
-#include "NetworkEvent.h"
-#endif
 #include "items.h"
 #include "Soundman.h"
 #include "utilities.h"
@@ -66,7 +59,6 @@
 #include "Strategic Status.h"
 #include "civ quotes.h"
 #include "Debug Control.h"
-#endif
 
 #ifdef JA2UB
 

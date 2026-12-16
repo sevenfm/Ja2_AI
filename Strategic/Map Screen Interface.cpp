@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Map Screen Interface.h"
 	#include "string.h"
 	#include "Map Screen Interface Map.h"
@@ -58,7 +55,6 @@
 	#include "mapscreen.h"
 	#include "english.h"
 	#include "Drugs And Alcohol.h"
-#endif
 
 
 //forward declarations of common classes to eliminate includes
@@ -872,12 +868,7 @@ INT16 GetRefreshHeightForMercList( void )
 	INT16 yHeight = ( INT16 )( ( ( giMAXIMUM_NUMBER_OF_PLAYER_SLOTS + 1 ) * ( Y_SIZE + 2 ) ) + 1 );
 
 	// WANNE: Get maximum refresh height depending on the resolution!
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		if (yHeight > 224)
-			yHeight = 224;
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		if (yHeight > 340)
 			yHeight = 340;
@@ -1215,78 +1206,6 @@ void EnableTeamInfoPanels( void )
 }
 
 
-/*
-void ActivateSoldierPopup( SOLDIERTYPE *pSoldier, UINT8 ubPopupType, INT16 xp, INT16 yp )
-{
-	// will activate the pop up for prebattle interface
-
-	// get the soldier id number
-	INT8 bCounter = 0;
-	INT8 bCharacter = -1;
-
-
-	for( bCounter = 0; bCounter < CODE_MAXIMUM_NUMBER_OF_PLAYER_SLOTS; bCounter++ )
-	{
-		if( gCharactersList[ bCounter ].fValid == TRUE )
-		{
-			// is this guy the passed soldier?
-			if( pSoldier == &( Menptr[ gCharactersList[ bCounter ].usSolID ] ) )
-			{
-				bCharacter = bCounter;
-				break;
-			}
-		}
-	}
-
-	giBoxY = ( INT32 ) yp;
-	// which type of box do we show?
-	switch( ubPopupType )
-	{
-		case( ASSIGNMENT_POPUP ):
-			bSelectedDestChar = -1;
-			bSelectedContractChar = -1;
-			bSelectedAssignChar = bCharacter;
-			if( ( pSoldier->stats.bLife > 0 ) &&( pSoldier->bAssignment != ASSIGNMENT_POW ) )
-			{
-				fShowAssignmentMenu = TRUE;
-			}
-			else
-			{
-				fShowRemoveMenu = TRUE;
-			}
-
-			// set box y positions
-			AssignmentPosition.iY =	giBoxY;
-			TrainPosition.iY = AssignmentPosition.iY + GetFontHeight( MAP_SCREEN_FONT )* ASSIGN_MENU_TRAIN;
-			AttributePosition.iY = 	TrainPosition.iY;
-			SquadPosition.iY = 	AssignmentPosition.iY;
-			break;
-		case( DESTINATION_POPUP ):
-			bSelectedDestChar = bCharacter;
-			bSelectedContractChar = -1;
-			bSelectedAssignChar = -1;
-
-			// set box y value
-			ContractPosition.iY = giBoxY;
-			break;
-		case( CONTRACT_POPUP ):
-			bSelectedDestChar = -1;
-			bSelectedContractChar = bCharacter;
-			bSelectedAssignChar = -1;
-			RebuildContractBoxForMerc( pSoldier );
-
-			if( ( pSoldier->stats.bLife > 0 ) &&( pSoldier->bAssignment != ASSIGNMENT_POW ) )
-			{
-				fShowContractMenu = TRUE;
-			}
-			else
-			{
-				fShowRemoveMenu = TRUE;
-			}
-			break;
-	}
-}
-*/
 
 
 
@@ -5389,120 +5308,6 @@ void CreateDestroyUpdatePanelButtons(INT32 iX, INT32 iY, BOOLEAN fFourWideMode )
 }
 
 
-/*
-void CreateUpdateBox( void )
-{
-	SGPPoint MovePosition = {450 + xResOffset, 100 + yResOffset};
-
-	// create basic box
-	CreatePopUpBox(&ghUpdateBox, AssignmentDimensions, MovePosition, (POPUP_BOX_FLAG_CLIP_TEXT|POPUP_BOX_FLAG_RESIZE ));
-
-	// which buffer will box render to
-	SetBoxBuffer(ghUpdateBox, FRAME_BUFFER);
-
-	// border type?
-	SetBorderType(ghUpdateBox,guiPOPUPBORDERS);
-
-	// background texture
-	SetBackGroundSurface(ghUpdateBox, guiPOPUPTEX);
-
-	// margin sizes
-	SetMargins( ghUpdateBox, 6, 6, 4, 4 );
-
-	// space between lines
-	SetLineSpace(ghUpdateBox, 2);
-
-	// set current box to this one
-	SetCurrentBox( ghUpdateBox );
-
-	// add strings
-	CreateUpdateBoxStrings( );
-
-	// set font type
-	SetBoxFont(ghUpdateBox, MAP_SCREEN_FONT);
-
-	// set highlight color
-	SetBoxHighLight(ghUpdateBox, FONT_WHITE);
-
-	// unhighlighted color
-	SetBoxForeground(ghUpdateBox, FONT_LTGREEN);
-
-	// background color
-	SetBoxBackground(ghUpdateBox, FONT_BLACK);
-
-	// shaded color..for darkened text
-	SetBoxShade( ghUpdateBox, FONT_BLACK );
-
-	// resize box to text
-	ResizeBoxToText( ghUpdateBox );
-
-	// create screen mask
-	CreateScreenMaskForMoveBox( );
-
-	ShowBox( ghUpdateBox );
-
-	return;
-}
-
-
-void CreateUpdateBoxStrings( void )
-{
-	INT32 iCounter = 0;
-	CHAR16 sString[ 64 ];
-	INT32 hStringHandle;
-
-	swprintf( sString, L"%s", pUpdateMercStrings[ iReasonForSoldierUpDate ] );
-	AddMonoString(&hStringHandle, sString );
-
-	for( iCounter = 0; iCounter < SIZE_OF_UPDATE_BOX; iCounter++ )
-	{
-		// find valid soldier, add name
-		if( pUpdateSoldierBox[ iCounter ] )
-		{
-			swprintf( sString, L"%s", pUpdateSoldierBox[ iCounter ]->name );
-			AddMonoString(&hStringHandle, sString );
-		}
-	}
-
-	// add a few blank lines
-	sString[ 0 ] = 0;
-
-	AddMonoString(&hStringHandle, sString );
-	AddMonoString(&hStringHandle, sString );
-	AddMonoString(&hStringHandle, sString );
-	AddMonoString(&hStringHandle, sString );
-}
-
-
-
-void RemoveUpdateBox( void )
-{
-	// remove the box
-	RemoveBox( ghUpdateBox );
-	ghUpdateBox = -1;
-
-	iReasonForSoldierUpDate = NO_REASON_FOR_UPDATE;
-
-	// remove the screen mask
-	RemoveScreenMaskForMoveBox( );
-
-	// reset mercs that are in progress of being updated
-	ResetSoldierUpdateBox( );
-}
-
-
-
-void DisplayUpdateBox( void )
-{
-	if( fShowUpdateBox )
-	{
-		// show the box
-		ShowBox( ghUpdateBox );
-		PauseTime( TRUE );
-	}
-	return;
-}
-*/
 
 
 

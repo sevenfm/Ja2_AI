@@ -1,11 +1,7 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 	#include "Debug Control.h"
 	#include "expat.h"
 	#include "XML.h"
-#endif
 
 #include "Dialogue Control.h"
 #include "soldier profile type.h"

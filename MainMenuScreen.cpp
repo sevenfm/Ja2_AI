@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "Encrypted File.h"
-#else
 	#include "sgp.h"
 	#include "screenids.h"
 	#include "Timer Control.h"
@@ -29,7 +25,6 @@
 	#include "Encrypted File.h"
 	#include "ja2 splash.h"
 	#include "GameVersion.h"
-#endif
 
 #include "gamesettings.h"
 #include "strategic.h"
@@ -592,12 +587,7 @@ BOOLEAN CreateDestroyMainMenuButtons( BOOLEAN fCreate )
 		// Load button images
 		GetMLGFilename( filename, MLG_TITLETEXT );
 
-#ifdef JA113DEMO
-		// Load the "Start Demo" image
-		iMenuImages[ NEW_GAME ] = LoadButtonImage( filename ,17,17,18,19,-1 );
-#else
 		iMenuImages[ NEW_GAME ]	= LoadButtonImage( filename, 0,0, 1, 2 ,-1 );
-#endif
 
 		sSlot = 0;
 		iMenuImages[ LOAD_GAME ] = UseLoadedButtonImage( iMenuImages[ NEW_GAME ] ,6,3,4,5,-1 );

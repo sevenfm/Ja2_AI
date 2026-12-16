@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "AIInternals.h"
 #include "ai.h"
 #include "pathai.h"
@@ -14,7 +11,6 @@
 #include "message.h"
 #include "Font Control.h"
 #include "GameSettings.h"
-#endif
 
 #include "Queen Command.h"
 

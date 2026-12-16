@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-	#include "IMP Skill Trait.h"
-	#include "_Ja25Englishtext.h"
-#else
 	#include "IMP Background.h"
 	#include "IMP Skill Trait.h"
 	#include "Button System.h"
@@ -23,7 +18,6 @@
 	#include "IMP Disability Trait.h"
 	#include "GameSettings.h"
 	#include "Interface.h"
-#endif
 
 
 

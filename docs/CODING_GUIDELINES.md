@@ -17,7 +17,7 @@ Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly i
 ### Tier 2 — File-Local `static` Helper (or Existing Domain File)
 - **When to use:**
   - A small helper (**~15–80 lines**) reused in 2+ places *within a single legacy `.cpp` file* → define it as a file-local `static` function in that `.cpp` file (C++03 style).
-  - A small addition that naturally belongs to an **existing focused domain file** (e.g., `SoldierUtils.cpp`, `TacticalActionHandlers.cpp`, `DecideActionUtils.cpp`) → add it there rather than creating a brand-new `.h`/`.cpp` pair and editing 4 `.vcxproj` files.
+  - A small addition that naturally belongs to an **existing focused domain file** (e.g., `SoldierUtils.cpp`, `TacticalActionHandlers.cpp`, `DecideActionUtils.cpp`) → add it there rather than creating a brand-new `.h`/`.cpp` pair and editing project files.
 
 ### Tier 3 — Separate `.h` / `.cpp` with a Named `namespace` (Preferred for Stateless / Module-Level Features)
 - **When to use:** A standalone new feature or cross-subsystem module (**~80+ lines**, hooked from multiple subsystems, or needing XML/Lua/INI/ISO C++14) whose public API is a **cohesive group of functions** with no per-instance object state.
@@ -43,9 +43,9 @@ Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly i
 ## 2. Dual-Dialect C++ Rules (MSVC v143 / VS2022)
 
 ### A. New Feature Files (`.h` / `.cpp`) — ISO C++14
-- **Target Standard:** ISO C++14 (MSVC `v143` default).
-- **Forbidden (No C++17/20):** Do not use `std::optional`, `std::string_view`, `std::clamp`, structured bindings (`auto [a, b]`), `if constexpr`, or `std::filesystem`.
-- **Encouraged for Readability & Safety:** `nullptr`, `auto` (when the type is obvious), range-based `for`, simple lambdas (e.g., for `std::sort` or `std::find_if`), `std::vector`, `std::array`, `std::unique_ptr`, `enum class`, and small plain `struct`s.
+- **Target Standard:** Full ISO C++14 (MSVC `v143` default, also compatible with `v141_xp`; legacy VS2013/`v120` workarounds are no longer required).
+- **Forbidden (No C++17/20):** Do not use `std::optional`, `std::string_view`, `std::clamp`, structured bindings (`auto [a, b]`), `if constexpr`, single-argument `static_assert(cond)`, or `std::filesystem`.
+- **Encouraged for Readability & Safety:** `nullptr`, `auto` (when the type is obvious), `constexpr`, `noexcept`, range-based `for`, simple/generic lambdas (e.g., for `std::sort` or `std::find_if`), `std::snprintf`, `std::vector`, `std::array`, `std::unique_ptr`, `std::make_unique`, `enum class`, and small plain `struct`s.
 - **Public Header Hygiene:** Keep the public interface of new `.h` files clean, minimal, and free of heavy STL template bloat so legacy files including them remain fast to compile and easy to read.
 
 ### B. Existing Legacy Files — Strict ISO C++03 Style
@@ -106,10 +106,8 @@ if ( CNewFeature::Evaluate( pEntity ) )
 ## 5. Project & Build File Rules
 
 - **Maintained Visual Studio Projects:**
-  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** is the main active working project.
-  - **`*_VS2013.vcxproj` / `.vcxproj.filters`** is kept in sync for legacy Windows XP compilation compatibility.
-  - When adding new `.h` / `.cpp` files, register them in both **VS2022** and **VS2013** project/filter files.
-  - Older project versions (such as **VS2005** and **VS2010**) are **not maintained**—do not update them.
+  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** is the sole maintained Visual Studio project set.
+  - When adding new `.h` / `.cpp` files, register them in the relevant **VS2022** `.vcxproj` and `.vcxproj.filters` files.
 - **Minimal `.vcxproj` Edits:** Do **not** alter compiler flags, preprocessor definitions, `<LanguageStandard>`, or build configurations in project files.
 - **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files.
 

@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-	#include "Language Defines.h"
-#else
 	#include "email.h"
 	#include "laptop.h"
 	#include "AimMembers.h"
@@ -46,7 +42,6 @@
 	#include "Quests.h"
 	#include "strategicmap.h"
 	#include "Personnel.h"
-#endif
 
 #include "Strategic Town Loyalty.h"
 #include "Encrypted File.h"
@@ -4643,70 +4638,6 @@ BOOLEAN HandleAnsweringMachineMessage()
 	}
 
 	return(TRUE);
-}
-*/
-/*
-BOOLEAN DisplayAnimatedAnsweringMachineMsg( BOOLEAN fInit, UINT8 ubNumSubImages)
-{
-//	HVOBJECT	hImageHandle;
-	static UINT8	ubSubImage=0;
-	static UINT32 uiLastTime=0;
-	UINT32 uiCurTime = GetJA2Clock();
-	static UINT8		ubMode=0;
-
-	if( fInit )
-	{
-		ubSubImage = 0;
-		uiLastTime = 0;
-		ubMode = 0;
-	}
-
-	if( (uiCurTime - uiLastTime) > VC_ANSWER_IMAGE_DELAY )
-	{
-
-		if( ubMode == 0)
-		{
-			if( ubSubImage >= ubNumSubImages)
-				ubSubImage = 0;
-
-			// Display the Answering machine graphic
-
-			// For now just blit the guys face, and shade it
-//			GetVideoObject(&hImageHandle, guiAnsweringMachineImage);
-//			BltVideoObject(FRAME_BUFFER, hImageHandle, ubSubImage, AIM_MEMBER_VIDEO_FACE_X, AIM_MEMBER_VIDEO_FACE_Y, VO_BLT_SRCTRANSPARENCY,NULL);
-			InvalidateRegion(AIM_MEMBER_VIDEO_FACE_X,AIM_MEMBER_VIDEO_FACE_Y, AIM_MEMBER_VIDEO_FACE_X+AIM_MEMBER_VIDEO_FACE_WIDTH,AIM_MEMBER_VIDEO_FACE_Y+AIM_MEMBER_VIDEO_FACE_HEIGHT);
-
-			ubSubImage ++;
-			if( ubSubImage == ubNumSubImages)
-			{
-				ubSubImage = 0;
-				ubMode++;
-				return(TRUE);
-			}
-		}
-		else
-		{
-
-			//display the black background with text over it.
-			ColorFillVideoSurfaceArea( FRAME_BUFFER, AIM_MEMBER_VIDEO_FACE_X, AIM_MEMBER_VIDEO_FACE_Y, AIM_MEMBER_VIDEO_FACE_X+AIM_MEMBER_VIDEO_FACE_WIDTH,	AIM_MEMBER_VIDEO_FACE_Y+AIM_MEMBER_VIDEO_FACE_HEIGHT, Get16BPPColor( FROMRGB( 0, 0, 0 ) ) );
-			DisplayWrappedString(AIM_MEMBER_VIDEO_FACE_X, AIM_MEMBER_VIDEO_FACE_Y+20, AIM_MEMBER_VIDEO_FACE_WIDTH, 2, FONT14ARIAL, 145,	AimPopUpText[AIM_MEMBER_LEAVE_MSG], FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED);
-			InvalidateRegion(AIM_MEMBER_VIDEO_FACE_X,AIM_MEMBER_VIDEO_FACE_Y, AIM_MEMBER_VIDEO_FACE_X+AIM_MEMBER_VIDEO_FACE_WIDTH,AIM_MEMBER_VIDEO_FACE_Y+AIM_MEMBER_VIDEO_FACE_HEIGHT);
-
-			ubSubImage ++;
-			if( ubSubImage == ubNumSubImages * 2)
-			{
-				ubSubImage = 0;
-				ubMode=0;
-				return(TRUE);
-			}
-		}
-
-
-		//reset clock
-		uiLastTime = GetJA2Clock();
-	}
-
-	return(FALSE);
 }
 */
 

@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "strategic.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <string.h>
@@ -52,7 +48,6 @@
 	#include "Quests.h"
 	#include "GameSettings.h"
 	#include "Map Information.h"
-#endif
 
 #ifdef JA2UB
 #include "Soldier Control.h"

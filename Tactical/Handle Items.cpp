@@ -1,7 +1,4 @@
-﻿#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
-#include "items.h"
+﻿#include "items.h"
 #include "Action Items.h"
 #include "handle Items.h"
 #include "overhead.h"
@@ -68,7 +65,6 @@
 #include "english.h"	// for _keydown(SHIFT) to work
 #include "Boxing.h"		// to determine boxing ring
 #include "Cheats.h"
-#endif
 
 // travnik: дополнительные типы тайлов для фортификаций
 #include "Feature/FortificationTiles/FortificationTiles.h"

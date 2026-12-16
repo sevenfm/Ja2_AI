@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "Weapons.h"
 #include "opplist.h"
@@ -36,7 +33,6 @@
 #include "Soldier Profile.h"
 #include "NPC.h"
 #include "Quests.h"
-#endif
 
 void CallAvailableEnemiesTo( INT32 sGridNo )
 {

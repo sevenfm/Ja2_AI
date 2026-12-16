@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "Types.h"
 	#include "stdlib.h"
 	#include "Arms Dealer Init.h"
@@ -17,7 +14,6 @@
 	#include "Quests.h"
 	#include "Scheduling.h"
 	#include "GameSettings.h"
-#endif
 
 #ifdef JA2UB
 #include "Explosion Control.h"

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include "builddefines.h"
 #include <stdio.h>
 #include <string.h>
@@ -51,7 +48,6 @@
 #include "EnemyItemDrops.h"
 #include "LightEffects.h"	// sevenfm
 #include "Bullets.h"	// sevenfm
-#endif
 
 #include "Animation Control.h"
 

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include "builddefines.h"
 #include <stdio.h>
 #include <string.h>
@@ -19,7 +16,6 @@
 #include "Random.h"
 #include "Soldier Control.h"
 #include "GameSettings.h"
-#endif
 
 
 // Defines for Anim inst reading, taken from orig Jagged

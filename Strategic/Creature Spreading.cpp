@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "GameSettings.h"
-#else
 	#include "types.h"
 	#include "fileman.h"
 	#include "himage.h"
@@ -31,7 +27,6 @@
 	#include "Strategic AI.h"
 	#include "MessageBoxScreen.h"
 	#include "Map Information.h"
-#endif
 
 #include "Strategic Mines.h"
 
@@ -175,101 +170,6 @@ CREATURE_DIRECTIVE* NewDirective( UINT8 ubSectorID, UINT8 ubSectorZ, UINT8 ubCre
 	return curr;
 }
 
-/* // externalize to xml data
-void InitLairDrassen()
-{
-	CREATURE_DIRECTIVE *curr;
-	giLairID = 1;
-	//initialize the linked list of lairs
-	lair = NewDirective( SEC_F13, 3, QUEEN_LAIR );
-	curr = lair;
-	if( !curr->pLevel->ubNumCreatures )
-	{
-		curr->pLevel->ubNumCreatures = 1;	//for the queen.
-	}
-	curr->next = NewDirective( SEC_G13, 3, LAIR );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_G13, 2, LAIR_ENTRANCE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_F13, 2, INNER_MINE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_E13, 2, INNER_MINE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_E13, 1, OUTER_MINE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_D13, 1, MINE_EXIT );
-}
-
-void InitLairAlma()
-{
-	CREATURE_DIRECTIVE *curr;
-	giLairID = 2;
-	//initialize the linked list of lairs
-	lair = NewDirective( SEC_K13, 3, QUEEN_LAIR );
-	curr = lair;
-	if( !curr->pLevel->ubNumCreatures )
-	{
-		curr->pLevel->ubNumCreatures = 1;	//for the queen.
-	}
-	curr->next = NewDirective( SEC_J13, 3, LAIR );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_J13, 2, LAIR_ENTRANCE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_J14, 2, INNER_MINE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_J14, 1, OUTER_MINE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_I14, 1, MINE_EXIT );
-}
-
-void InitLairCambria()
-{
-	CREATURE_DIRECTIVE *curr;
-	giLairID = 3;
-	//initialize the linked list of lairs
-	lair = NewDirective( SEC_J8, 3, QUEEN_LAIR );
-	curr = lair;
-	if( !curr->pLevel->ubNumCreatures )
-	{
-		curr->pLevel->ubNumCreatures = 1;	//for the queen.
-	}
-	curr->next = NewDirective( SEC_I8, 3, LAIR );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_H8, 3, LAIR );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_H8, 2, LAIR_ENTRANCE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_H9, 2, INNER_MINE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_H9, 1, OUTER_MINE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_H8, 1, MINE_EXIT );
-}
-
-void InitLairGrumm()
-{
-	CREATURE_DIRECTIVE *curr;
-	giLairID = 4;
-	//initialize the linked list of lairs
-	lair = NewDirective( SEC_G4, 3, QUEEN_LAIR );
-	curr = lair;
-	if( !curr->pLevel->ubNumCreatures )
-	{
-		curr->pLevel->ubNumCreatures = 1;	//for the queen.
-	}
-	curr->next = NewDirective( SEC_H4, 3, LAIR );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_H4, 2, LAIR_ENTRANCE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_H3, 2, INNER_MINE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_I3, 2, INNER_MINE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_I3, 1, OUTER_MINE );
-	curr = curr->next;
-	curr->next = NewDirective( SEC_H3, 1, MINE_EXIT );
-}
-*/
 
 void InitLair(INT32 iChosenMine)
 {
@@ -811,123 +711,6 @@ void ChooseTownSectorToAttack( UINT8 ubSectorID, BOOLEAN fOverrideTest )
 	ubSectorX = SECTORX(ubSectorID);
 	ubSectorY = SECTORY(ubSectorID);
 
-	/* // externalize to xml data
-	if( !fOverrideTest )
-	{
-		iRandom = PreRandom( 100 );
-		switch( ubSectorID )
-		{
-			case SEC_D13: //DRASSEN
-				if( iRandom < 45 )
-					ubAttackSectorID = SEC_D13;
-				else if( iRandom < 70 )
-					ubAttackSectorID = SEC_C13;
-				else
-					ubAttackSectorID = SEC_B13;
-				break;
-			case SEC_H3: //GRUMM
-				if( iRandom < 35 )
-					ubAttackSectorID = SEC_H3;
-				else if( iRandom < 55 )
-					ubAttackSectorID = SEC_H2;
-				else if( iRandom < 70 )
-					ubAttackSectorID = SEC_G2;
-				else if( iRandom < 85 )
-					ubAttackSectorID = SEC_H1;
-				else
-					ubAttackSectorID = SEC_G1;
-				break;
-			case SEC_H8: //CAMBRIA
-				if( iRandom < 35 )
-					ubAttackSectorID = SEC_H8;
-				else if( iRandom < 55 )
-					ubAttackSectorID = SEC_G8;
-				else if( iRandom < 70 )
-					ubAttackSectorID = SEC_F8;
-				else if( iRandom < 85 )
-					ubAttackSectorID = SEC_G9;
-				else
-					ubAttackSectorID = SEC_F9;
-				break;
-			case SEC_I14: //ALMA
-				if( iRandom < 45 )
-					ubAttackSectorID = SEC_I14;
-				else if( iRandom < 65 )
-					ubAttackSectorID = SEC_I13;
-				else if( iRandom < 85 )
-					ubAttackSectorID = SEC_H14;
-				else
-					ubAttackSectorID = SEC_H13;
-				break;
-			default:
-				Assert( 0 );
-				return;
-		}
-	}
-	else
-		ubAttackSectorID = ubSectorID;
-
-	switch( ubAttackSectorID )
-	{
-		case SEC_D13: //DRASSEN
-			gsCreatureInsertionCode = INSERTION_CODE_GRIDNO;
-			gsCreatureInsertionGridNo = 20703;//dnl!!!
-			break;
-		case SEC_C13:
-			gsCreatureInsertionCode = INSERTION_CODE_SOUTH;
-			break;
-		case SEC_B13:
-			gsCreatureInsertionCode = INSERTION_CODE_SOUTH;
-			break;
-		case SEC_H3: //GRUMM
-			gsCreatureInsertionCode = INSERTION_CODE_GRIDNO;
-			gsCreatureInsertionGridNo = 10303; //dnl!!!
-			break;
-		case SEC_H2:
-			gsCreatureInsertionCode = INSERTION_CODE_EAST;
-			break;
-		case SEC_G2:
-			gsCreatureInsertionCode = INSERTION_CODE_SOUTH;
-			break;
-		case SEC_H1:
-			gsCreatureInsertionCode = INSERTION_CODE_EAST;
-			break;
-		case SEC_G1:
-			gsCreatureInsertionCode = INSERTION_CODE_SOUTH;
-			break;
-		case SEC_H8: //CAMBRIA
-			gsCreatureInsertionCode = INSERTION_CODE_GRIDNO;
-			gsCreatureInsertionGridNo = 13005; //dnl!!!
-			break;
-		case SEC_G8:
-			gsCreatureInsertionCode = INSERTION_CODE_SOUTH;
-			break;
-		case SEC_F8:
-			gsCreatureInsertionCode = INSERTION_CODE_SOUTH;
-			break;
-		case SEC_G9:
-			gsCreatureInsertionCode = INSERTION_CODE_WEST;
-			break;
-		case SEC_F9:
-			gsCreatureInsertionCode = INSERTION_CODE_SOUTH;
-			break;
-		case SEC_I14: //ALMA
-			gsCreatureInsertionCode = INSERTION_CODE_GRIDNO;
-			gsCreatureInsertionGridNo = 9726; //dnl!!!
-			break;
-		case SEC_I13:
-			gsCreatureInsertionCode = INSERTION_CODE_EAST;
-			break;
-		case SEC_H14:
-			gsCreatureInsertionCode = INSERTION_CODE_SOUTH;
-			break;
-		case SEC_H13:
-			gsCreatureInsertionCode = INSERTION_CODE_EAST;
-			break;
-		default:
-			return;
-	}
-	*/
 	
 	// determine the sector to attack
 	if( !fOverrideTest )
@@ -1539,63 +1322,6 @@ BOOLEAN PrepareCreaturesForBattle()
 		ubNumCreatures = gubNumCreaturesAttackingTown;
 	}
 
-	/* // externalize to xml data
-	switch( ubCreatureHabitat )
-	{
-		case QUEEN_LAIR:
-			fQueen = TRUE;
-			ubLarvaePercentage = 20;
-			ubInfantPercentage = 40;
-			ubYoungMalePercentage = 0;
-			ubYoungFemalePercentage = 0;
-			ubAdultMalePercentage = 30;
-			ubAdultFemalePercentage = 10;
-			break;
-		case LAIR:
-			fQueen = FALSE;
-			ubLarvaePercentage = 15;
-			ubInfantPercentage = 35;
-			ubYoungMalePercentage = 10;
-			ubYoungFemalePercentage = 5;
-			ubAdultMalePercentage = 25;
-			ubAdultFemalePercentage = 10;
-			break;
-		case LAIR_ENTRANCE:
-			fQueen = FALSE;
-			ubLarvaePercentage = 0;
-			ubInfantPercentage = 15;
-			ubYoungMalePercentage = 30;
-			ubYoungFemalePercentage = 10;
-			ubAdultMalePercentage = 35;
-			ubAdultFemalePercentage = 10;
-			break;
-		case INNER_MINE:
-			fQueen = FALSE;
-			ubLarvaePercentage = 0;
-			ubInfantPercentage = 0;
-			ubYoungMalePercentage = 20;
-			ubYoungFemalePercentage = 40;
-			ubAdultMalePercentage = 10;
-			ubAdultFemalePercentage = 30;
-			break;
-		case OUTER_MINE:
-		case FEEDING_GROUNDS:
-		case MINE_EXIT:
-			fQueen = FALSE;
-			ubLarvaePercentage = 0;
-			ubInfantPercentage = 0;
-			ubYoungMalePercentage = 10;
-			ubYoungFemalePercentage = 65;
-			ubAdultMalePercentage = 5;
-			ubAdultFemalePercentage = 20;
-			break;
-		default:
-			#ifdef JA2BETAVERSION
-				ScreenMsg( FONT_RED, MSG_ERROR, L"Invalid creature habitat ID of %d for PrepareCreaturesForBattle.	Ignoring...", ubCreatureHabitat );
-			#endif
-			return FALSE;
-	}
-	*/
 
 	//out-of-range habitat
 	if( ubCreatureHabitat >= NUMBER_OF_CREATURE_COMPOSITIONS )
@@ -2017,74 +1743,6 @@ BOOLEAN GetWarpOutOfMineCodes( INT16 *psSectorX, INT16 *psSectorY, INT8 *pbSecto
 		return( FALSE );
 	}
 	
-	/* // externalize to xml data
-	//Now make sure the mercs are in the previously infested mine
-	switch( iSwitchValue )
-	{
-		case 1: //Drassen
-			if( gWorldSectorX == 13 && gWorldSectorY == 6 && gbWorldSectorZ == 3 ||
-					gWorldSectorX == 13 && gWorldSectorY == 7 && gbWorldSectorZ == 3 ||
-					gWorldSectorX == 13 && gWorldSectorY == 7 && gbWorldSectorZ == 2 ||
-					gWorldSectorX == 13 && gWorldSectorY == 6 && gbWorldSectorZ == 2 ||
-					gWorldSectorX == 13 && gWorldSectorY == 5 && gbWorldSectorZ == 2 ||
-					gWorldSectorX == 13 && gWorldSectorY == 5 && gbWorldSectorZ == 1 ||
-					gWorldSectorX == 13 && gWorldSectorY == 4 && gbWorldSectorZ == 1 )
-			{
-				*psSectorX = 13;
-				*psSectorY = 4;
-				*pbSectorZ = 0;
-				*psInsertionGridNo = 20700;//dnl!!!
-				return TRUE;
-			}
-			break;
-		case 2: //Alma
-			if( gWorldSectorX == 13 && gWorldSectorY == 11 && gbWorldSectorZ == 3 ||
-					gWorldSectorX == 13 && gWorldSectorY == 10 && gbWorldSectorZ == 3 ||
-					gWorldSectorX == 13 && gWorldSectorY == 10 && gbWorldSectorZ == 2 ||
-					gWorldSectorX == 14 && gWorldSectorY == 10 && gbWorldSectorZ == 2 ||
-					gWorldSectorX == 14 && gWorldSectorY == 10 && gbWorldSectorZ == 1 ||
-					gWorldSectorX == 14 && gWorldSectorY == 9 && gbWorldSectorZ == 1 )
-			{
-				*psSectorX = 14;
-				*psSectorY = 9;
-				*pbSectorZ = 0;
-				*psInsertionGridNo = 9085;//dnl!!!
-				return TRUE;
-			}
-			break;
-		case 3: //Cambria
-			if( gWorldSectorX == 8 && gWorldSectorY == 9 && gbWorldSectorZ == 3 ||
-					gWorldSectorX == 8 && gWorldSectorY == 8 && gbWorldSectorZ == 3 ||
-					gWorldSectorX == 8 && gWorldSectorY == 8 && gbWorldSectorZ == 2 ||
-					gWorldSectorX == 9 && gWorldSectorY == 8 && gbWorldSectorZ == 2 ||
-					gWorldSectorX == 9 && gWorldSectorY == 8 && gbWorldSectorZ == 1 ||
-					gWorldSectorX == 8 && gWorldSectorY == 8 && gbWorldSectorZ == 1 )
-			{
-				*psSectorX = 8;
-				*psSectorY = 8;
-				*pbSectorZ = 0;
-				*psInsertionGridNo = 13002;//dnl!!!
-				return TRUE;
-			}
-			break;
-		case 4: //Grumm
-			if( gWorldSectorX == 4 && gWorldSectorY == 7 && gbWorldSectorZ == 3 ||
-					gWorldSectorX == 4 && gWorldSectorY == 8 && gbWorldSectorZ == 3 ||
-					gWorldSectorX == 3 && gWorldSectorY == 8 && gbWorldSectorZ == 2 ||
-					gWorldSectorX == 3 && gWorldSectorY == 8 && gbWorldSectorZ == 2 ||
-					gWorldSectorX == 3 && gWorldSectorY == 9 && gbWorldSectorZ == 2 ||
-					gWorldSectorX == 3 && gWorldSectorY == 9 && gbWorldSectorZ == 1 ||
-					gWorldSectorX == 3 && gWorldSectorY == 8 && gbWorldSectorZ == 1 )
-			{
-				*psSectorX = 3;
-				*psSectorY = 8;
-				*pbSectorZ = 0;
-				*psInsertionGridNo = 9822;//dnl!!!
-				return TRUE;
-			}
-			break;
-	}
-	*/
 
 	//Now make sure the mercs are in the previously infested mine
 	else

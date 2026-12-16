@@ -1,10 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "HelpScreen.h"
-	#include "Campaign.h"
-	#include "Cheats.h"
-	#include "INIReader.h"
-#else
 	#include	"Types.h"
 	#include	"GameSettings.h"
 	#include	"FileMan.h"
@@ -36,7 +29,6 @@
 	#include "Init.h"
 	#include "InterfaceItemImages.h"
 	#include "cheats.h"					// sevenfm
-#endif
 
 #include "KeyMap.h"
 #include "Timer Control.h"
@@ -147,7 +139,7 @@ BOOLEAN IsNIVModeValid(bool checkRes)
 		isValid = FALSE;
 
 	// Also check the resolution if needed.
-	if(checkRes == true && iResolution >= _640x480 && iResolution < _800x600)
+	if(checkRes == true && iResolution < _800x600)
 		isValid = FALSE;
 	
 	return isValid;
@@ -1106,9 +1098,7 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fTacticalConsoleLog = iniReader.ReadBoolean("Tactical Interface Settings", "TACTICAL_CONSOLE_LOG", FALSE, false);
 	// Apply a resolution-based limit.
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-		gGameExternalOptions.ubMaxMessagesTactical = __max(20, gGameExternalOptions.ubMaxMessagesTactical);
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 		gGameExternalOptions.ubMaxMessagesTactical = __max(26, gGameExternalOptions.ubMaxMessagesTactical);
 
 	gGameExternalOptions.bTacticalFaceIconStyle 			= iniReader.ReadInteger("Tactical Interface Settings","TACTICAL_FACE_ICON_STYLE", 0, 0, 3);
@@ -4036,58 +4026,6 @@ BOOLEAN GetCDromDriveLetter( STR8	pString )
 }
 
 
-/*
-
-
-	//Determine the type of drive the CDrom is on
-	uiDriveType = GetDriveType( zCdLocation );
-	switch( uiDriveType )
-	{
-		// The root directory does not exist. 
-		case DRIVE_NO_ROOT_DIR:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The root directory does not exist." ) );
-			break;
-
-
-		// The disk can be removed from the drive. 
-		case DRIVE_REMOVABLE:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The disk can be removed from the drive." ) );
-			break;
-
-
-		// The disk cannot be removed from the drive. 
-		case DRIVE_FIXED:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The disk cannot be removed from the drive." ) );
-			break;
-
-
-		// The drive is a remote (network) drive. 
-		case DRIVE_REMOTE: 
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive is a remote (network) drive." ) );
-			break;
-
-
-		// The drive is a CD-ROM drive. 
-		case DRIVE_CDROM:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive is a CD-ROM drive." ) );
-			break;
-
-
-		// The drive is a RAM disk. 
-		case DRIVE_RAMDISK:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive is a RAM disk." ) );
-			break;
-
-	
-		// The drive type cannot be determined. 
-		case DRIVE_UNKNOWN:
-		default:
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CDrom Info '%s': %s", zCdLocation, "The drive type cannot be determined." ) );
-			break;
-	}
-
-
-*/
 
 BOOLEAN CheckIfGameCdromIsInCDromDrive()
 {

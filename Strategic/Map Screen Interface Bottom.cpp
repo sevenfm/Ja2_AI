@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Map Screen Interface Bottom.h"
 	#include "Map Screen Interface Border.h"
 	#include "Types.h"
@@ -48,7 +45,6 @@
 	#include "Interface Control.h"
 	#include "Sys Globals.h"
 #include "game init.h"
-#endif
 
 #ifdef JA2UB
 #include "Ja25 Strategic Ai.h"
@@ -235,11 +231,7 @@ void HandleLoadOfMapBottomGraphics( void )
 	// will create buttons for interface bottom
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		FilenameForBPP( "INTERFACE\\map_screen_bottom.sti", VObjectDesc.ImageFile );
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		FilenameForBPP( "INTERFACE\\map_screen_bottom_800x600.sti", VObjectDesc.ImageFile );
 	}
@@ -375,9 +367,6 @@ void RenderMapScreenInterfaceBottom( BOOLEAN fForceMapscreenFullRender )
 
 	fMapBottomDirtied = FALSE;
 	
-	#ifdef JA113DEMO
-	DisableButton (guiMapBottomExitButtons[MAP_EXIT_TO_LAPTOP]);
-	#endif
 	
 	return;
 }
@@ -1145,71 +1134,6 @@ void DisplayScrollBarSlider( )
 }
 
 
-/*
-void CheckForAndHandleAutoMessageScroll( void )
-{
-	// will check if we are not at the most recent message, if not, scroll to it
-	static INT32 iBaseScrollTime =0;
-	static INT32 iBaseScrollDelay =0;
-	static BOOLEAN fScrollMessage = FALSE;
-
-	// check if we are at the last message, if so, leave
-	if( IsThisTheLastMessageInTheList( ) )
-	{
-		// leave
-		// reset flag
-		fScrollMessage = FALSE;
-		return;
-	}
-
-	// we are not, check how long we have been here?
-	if( gfNewScrollMessage == TRUE )
-	{
-		// we just scrolled to a new message, reset timer
-		iBaseScrollTime = GetJA2Clock( );
-
-		// reset flag
-		gfNewScrollMessage = FALSE;
-		fScrollMessage = FALSE;
-	}
-
-	// check timer
-
-	if( GetJA2Clock( ) - iBaseScrollTime > DELAY_TO_START_MESSAGE_SCROLL )
-	{
-
-		if( fScrollMessage == FALSE )
-		{
-		// set up scroll delay
-		iBaseScrollDelay = GetJA2Clock( );
-
-		// start scroll
-		fScrollMessage = TRUE;
-
-		}
-
-		iBaseScrollTime = GetJA2Clock( );
-	}
-
-	if( fScrollMessage == TRUE )
-	{
-		if( GetJA2Clock( ) - iBaseScrollDelay > DELAY_PER_MESSAGE_SCROLL )
-		{
-			// scroll to next message
-			MoveCurrentMessagePointerDownList( );
-
-			// dirty region
-			fMapScreenBottomDirty = TRUE;
-
-			// reset delay timer
-			iBaseScrollDelay = GetJA2Clock( );
-		}
-	}
-
-
-	return;
-}
-*/
 
 
 

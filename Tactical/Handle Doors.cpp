@@ -1,7 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-	#include "language defines.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <time.h>
@@ -36,7 +32,6 @@
 	#include "Event Pump.h"
 	#include "GameSettings.h"
 	#include "Environment.h"	// sevenfm
-#endif
 #include "DoorInterruptHandler.h"	// door_interrupt: deferred IIS door AP registration
 // travnik: ContainerLoot hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"

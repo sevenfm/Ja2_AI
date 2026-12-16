@@ -6,11 +6,6 @@
 * Derek Beland, May 28, 1997
 *
 *********************************************************************************/
-#ifdef JA2_PRECOMPILED_HEADERS
-	#include "JA2 SGP ALL.H"
-#elif defined( WIZ8_PRECOMPILED_HEADERS )
-	#include "WIZ8 SGP ALL.H"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <string.h>
@@ -27,7 +22,6 @@
 	#include "Sound Control.h"
 	#include <ctime>
 	#include <chrono>
-#endif
 
 // Uncomment this to disable the startup of sound hardware
 //#define SOUND_DISABLE
@@ -1904,15 +1898,7 @@ void SoundLog(CHAR8 *strMessage)
 		}
 	} s_SoundLog;
 
-#ifndef USE_VFS
-	if ((SndDebug = fopen(SndDebugFileName, "a+t")) != NULL)
-	{
-	 fprintf(SndDebug, "%s\n", strMessage);
-		fclose(SndDebug);
-	}
-#else
 	SGP_LOG(s_SoundLog.id, vfs::String::widen(strMessage,strlen(strMessage)));
-#endif
 }
 
 //*****************************************************************************************
@@ -1925,10 +1911,4 @@ void SoundLog(CHAR8 *strMessage)
 //*****************************************************************************************
 void InitLogging()
 {
-#ifndef USE_VFS
-	if ((SndDebug = fopen(SndDebugFileName, "wt")) != NULL)
-	{
-		fclose(SndDebug);
-	}
-#endif
 }

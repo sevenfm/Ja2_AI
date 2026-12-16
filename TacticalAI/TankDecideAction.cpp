@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "AIInternals.h"
 #include "Isometric utils.h"
@@ -42,7 +39,6 @@
 #include "Explosion Control.h"
 #include "Structure Wrap.h"
 #include "Campaign.h"
-#endif
 
 
 //////////////////////////////////////////////////////////////////////////////

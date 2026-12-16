@@ -16,15 +16,9 @@
 //
 //**************************************************************************
 
-#ifdef JA2_PRECOMPILED_HEADERS
-	#include "JA2 SGP ALL.H"
-#elif defined( WIZ8_PRECOMPILED_HEADERS )
-	#include "WIZ8 SGP ALL.H"
-#else
 	#include "types.h"
 	#include "RegInst.h"
 	#include "WCheck.h"
-#endif
 
 //**************************************************************************
 //
@@ -217,64 +211,6 @@ BOOLEAN GetProfileChar(STR lpszSection, STR lpszEntry, STR lpszDefault, STR lpsz
 BOOL GetProfileBinary(STR lpszSection, STR lpszEntry,
 	BYTE** ppData, UINT* pBytes)
 {
-//	DWORD dwType, dwCount;
-//	LONG lResult;
-//
-//	assert(lpszSection != NULL);
-//	assert(lpszEntry != NULL);
-//	assert(ppData != NULL);
-//	assert(pBytes != NULL);
-//	*ppData = NULL;
-//	*pBytes = 0;
-//
-//	if (gpszRegistryKey != NULL)
-//	{
-//		LPBYTE lpByte = NULL;
-//		HKEY hSecKey = GetSectionKey(lpszSection);
-//		if (hSecKey == NULL)
-//			return FALSE;
-//
-//		lResult = RegQueryValueEx(hSecKey, (LPTSTR)lpszEntry, NULL, &dwType,
-//			NULL, &dwCount);
-//		*pBytes = dwCount;
-//		if (lResult == ERROR_SUCCESS)
-//		{
-//			assert(dwType == REG_BINARY);
-//			*ppData = new BYTE[*pBytes];
-//			lResult = RegQueryValueEx(hSecKey, (LPTSTR)lpszEntry, NULL, &dwType,
-//				*ppData, &dwCount);
-//		}
-//		RegCloseKey(hSecKey);
-//		if (lResult == ERROR_SUCCESS)
-//		{
-//			assert(dwType == REG_BINARY);
-//			return TRUE;
-//		}
-//		else
-//		{
-//			delete [] *ppData;
-//			*ppData = NULL;
-//		}
-//		return FALSE;
-//	}
-//	else
-//	{
-//		//assert(gpszProfileName != NULL);
-//		//
-//		//CString str = GetProfileString(lpszSection, lpszEntry, NULL);
-//		//if (str.IsEmpty())
-//		//	return FALSE;
-//		//assert(str.GetLength()%2 == 0);
-//		//int nLen = str.GetLength();
-//		//*pBytes = nLen/2;
-//		//*ppData = new BYTE[*pBytes];
-//		//for (int i=0;i<nLen;i+=2)
-//		//{
-//		//	(*ppData)[i/2] = (BYTE)
-//		//		(((str[i+1] - _T('A')) << 4) + (str[i] - _T('A')));
-//		//}
-//		return TRUE;
-//	}
 	return TRUE;
 }
 

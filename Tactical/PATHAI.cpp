@@ -8,9 +8,6 @@
 	Date			:		1997-NOV
 	*/
 
-#ifdef PRECOMPILEDHEADERS
-#include "Tactical All.h"
-#else
 #include <stdio.h>
 #include <string.h>
 #include "stdlib.h"
@@ -49,7 +46,6 @@
 #include "Smell.h"
 #include "Soldier macros.h"
 #include "Drugs And Alcohol.h"
-#endif
 
 #include "LOS.h"  //ddd
 

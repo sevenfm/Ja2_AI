@@ -95,11 +95,6 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** Project files do not pass `/utf-8` or `/source-charset:utf-8`, so MSVC (`cl.exe`) interprets BOM-less files using the host OS ANSI codepage (`CP_ACP`). Stripping the UTF-8 BOM from any file containing non-ASCII wide string literals (`L"..."`) silently compiles localized in-game UI text into garbled mojibake (or C4819/syntax errors on DBCS locales).
 - **Check:** Never enforce a blanket "no UTF-8 BOM" rule across all `.cpp` files; preserve the existing BOM on all `Utils/_*Text.cpp` files and any file containing non-ASCII `L"..."` literals.
 
-### VS2013 (`v120`) Compatibility Trap in New C++14 `Feature/` Files
-- **Where:** `TileEngine/TileEngine_VS2013.vcxproj` (and other `*_VS2013.vcxproj` projects using `<PlatformToolset>v120</PlatformToolset>`)
-- **Trap:** `AGENTS.md` requires registering new feature files in both VS2022 (`v143`) and VS2013 (`v120`) for Windows XP builds, while `CODING_GUIDELINES.md` specifies ISO C++14. Valid C++11/C++14 features like `constexpr` and `std::snprintf` compile cleanly in VS2022 (`v143`) but **fail to compile in MSVC 2013 (`v120`)** (neither was added until VS2015 / `v140`).
-- **Check:** Whenever a new `.cpp`/`.h` file is added to any `*_VS2013.vcxproj`, flag `constexpr`, `std::snprintf`, generic lambdas (`auto` params), and binary literals (`0b...`)—prefer `const` and `_snprintf` (with explicit null-termination) if VS2013 builds must stay green.
-
 ---
 
 ## 5. Tactical UI & Item Pool Placement

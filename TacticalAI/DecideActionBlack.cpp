@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "AI All.h"
-#else
 	#include "ai.h"
 	#include "AIInternals.h"
 	#include "DecideActionBase.h"
@@ -42,7 +39,6 @@
 	#include "Campaign.h"
 	#include "TeamTurns.h"
 	#include "Strategic AI.h"
-#endif
 
 
 // Gemini: extracted DecideActionBlack from TacticalAI/DecideAction.cpp into LegacyDecideBlack

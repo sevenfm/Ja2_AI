@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "laptop.h"
 	#include "BobbyRMailOrder.h"
 	#include "BobbyR.h"
@@ -27,7 +24,6 @@
 	#include "postalservice.h"
 	#include "english.h"
 	#include <list>
-#endif
 
 #include "Strategic Event Handler.h"
 #include "GameSettings.h"
@@ -895,103 +891,6 @@ void BtnBobbyRAcceptOrderCallback(GUI_BUTTON *btn,INT32 reason)
 					DoLapTopMessageBox( MSG_BOX_LAPTOP_DEFAULT, zTemp, LAPTOP_SCREEN, MSG_BOX_FLAG_YESNO, ConfirmBobbyRPurchaseMessageBoxCallBack );
 				}
 
-/*				//if the shipment is going to Drassen, add the inventory
-				if( gbSelectedCity == BR_DRASSEN )
-				{
-//					BobbyRayOrderStruct *pBobbyRayPurchase;
-//					UINT32	uiResetTimeSec;
-					UINT8	i, ubCount;
-					UINT8	cnt;
-					INT8		bDaysAhead;
-
-					//if we need to add more array elements for the Order Array
-					if( LaptopSaveInfo.usNumberOfBobbyRayOrderItems <= LaptopSaveInfo.usNumberOfBobbyRayOrderUsed )
-					{
-						LaptopSaveInfo.usNumberOfBobbyRayOrderItems++;
-						LaptopSaveInfo.BobbyRayOrdersOnDeliveryArray = MemRealloc( LaptopSaveInfo.BobbyRayOrdersOnDeliveryArray, sizeof( BobbyRayOrderStruct ) * LaptopSaveInfo.usNumberOfBobbyRayOrderItems );
-						if( LaptopSaveInfo.BobbyRayOrdersOnDeliveryArray == NULL )
-							return;
-
-						memset( &LaptopSaveInfo.BobbyRayOrdersOnDeliveryArray[ LaptopSaveInfo.usNumberOfBobbyRayOrderItems - 1 ], 0, sizeof( BobbyRayOrderStruct ) );
-					}
-
-					for( cnt =0; cnt< LaptopSaveInfo.usNumberOfBobbyRayOrderItems; cnt++ )
-					{
-						//get an empty element in the array
-						if( !LaptopSaveInfo.BobbyRayOrdersOnDeliveryArray[ cnt ].fActive )
-							break;
-					}
-
-					//gets reset when the confirm order graphic disappears
-					gfCanAcceptOrder = FALSE;
-
-//					pBobbyRayPurchase = MemAlloc( sizeof( BobbyRayOrderStruct ) );
-//					memset(pBobbyRayPurchase, 0, sizeof( BobbyRayOrderStruct ) );
-
-
-					ubCount = 0;
-					for(i=0; i<gGameExternalOptions.ubBobbyRayMaxPurchaseAmount; i++)
-					{
-						//if the item was purchased
-						if( BobbyRayPurchases[ i ].ubNumberPurchased )
-						{
-							//copy the purchases into the struct that will be added to the queue
-							memcpy(&LaptopSaveInfo.BobbyRayOrdersOnDeliveryArray[ cnt ].BobbyRayPurchase[ ubCount ] , &BobbyRayPurchases[i],	sizeof(BobbyRayPurchaseStruct));
-							ubCount ++;
-						}
-					}
-
-					LaptopSaveInfo.BobbyRayOrdersOnDeliveryArray[ cnt ].ubNumberPurchases = ubCount;
-					LaptopSaveInfo.BobbyRayOrdersOnDeliveryArray[ cnt ].fActive = TRUE;
-					LaptopSaveInfo.usNumberOfBobbyRayOrderUsed++;
-
-					//get the length of time to receive the shipment
-					if( gubSelectedLight == 0 )
-					{
-						bDaysAhead = OVERNIGHT_EXPRESS;
-						//uiResetTimeSec = GetMidnightOfFutureDayInMinutes( OVERNIGHT_EXPRESS );
-					}
-					else if( gubSelectedLight == 1 )
-					{
-						bDaysAhead = TWO_BUSINESS_DAYS;
-						//uiResetTimeSec = GetMidnightOfFutureDayInMinutes( TWO_BUSINESS_DAYS );
-					}
-					else if( gubSelectedLight == 2 )
-					{
-						bDaysAhead = STANDARD_SERVICE;
-						//uiResetTimeSec = GetMidnightOfFutureDayInMinutes( STANDARD_SERVICE );
-					}
-					else
-					{
-						bDaysAhead = 0;
-						//uiResetTimeSec = 0;
-					}
-
-					if (gMercProfiles[99].bLife == 0)
-					{
-						// Sal is dead, so Pablo is dead, so the airport is badly run
-						bDaysAhead += (UINT8) Random( 5 ) + 1;
-					}
-
-					//add a random amount between so it arrives between 8:00 am and noon
-					//uiResetTimeSec += (8 + Random(4) ) * 60;
-
-					//AddStrategicEvent( EVENT_BOBBYRAY_PURCHASE, uiResetTimeSec, cnt);
-					AddFutureDayStrategicEvent(		EVENT_BOBBYRAY_PURCHASE, (8 + Random(4) ) * 60, cnt, bDaysAhead );
-
-				}
-
-				//Add the transaction to the finance page
-				AddTransactionToPlayersBook(BOBBYR_PURCHASE, 0, GetWorldTotalMin(), -giGrandTotal);
-
-				//display the confirm order graphic
-				gfDrawConfirmOrderGrpahic = TRUE;
-
-				//Get rid of the city drop dowm, if it is being displayed
-				gubDropDownAction = BR_DROP_DOWN_DESTROY;
-
-				MSYS_EnableRegion(&gSelectedConfirmOrderRegion);
-*/
 			}
 		}
 
@@ -2683,95 +2582,6 @@ void DrawBobbyROrderTitle()
 
 
 //Dealtar's Airport Externalization
-/*
-BOOLEAN AddNewBobbyRShipment( BobbyRayPurchaseStruct *pPurchaseStruct, UINT8 ubDeliveryLoc, UINT8 ubDeliveryMethod, BOOLEAN fPruchasedFromBobbyR, UINT32 uiPackageWeight )
-{
-	INT32	iCnt;
-	INT32	iFoundSpot = -1;
-	UINT8	ubItemCount=0;
-	UINT8	i;
-	INT8	bDaysAhead=0;
-//	UINT32	uiPackageWeight;
-//	gpNewBobbyrShipments = NULL;
-//	giNumberOfNewBobbyRShipment = 0;
-
-	//loop through and see if there is a free spot to insert the new order
-	for( iCnt=0; iCnt<giNumberOfNewBobbyRShipment; iCnt++ )
-	{
-		if( !gpNewBobbyrShipments->fActive )
-		{
-			iFoundSpot = iCnt;
-			break;
-		}
-	}
-
-	if( iFoundSpot == -1 )
-	{
-		//increment the number of spots used
-		giNumberOfNewBobbyRShipment++;
-
-		//allocate some more memory
-		gpNewBobbyrShipments = (NewBobbyRayOrderStruct *) MemRealloc( gpNewBobbyrShipments, sizeof( NewBobbyRayOrderStruct ) * giNumberOfNewBobbyRShipment );
-
-		iFoundSpot = giNumberOfNewBobbyRShipment - 1;
-	}
-
-	//memset the memory
-	memset( &gpNewBobbyrShipments[ iFoundSpot ], 0, sizeof( NewBobbyRayOrderStruct ) );
-
-	gpNewBobbyrShipments[ iFoundSpot ].fActive = TRUE;
-	gpNewBobbyrShipments[ iFoundSpot ].ubDeliveryLoc = ubDeliveryLoc;
-	gpNewBobbyrShipments[ iFoundSpot ].ubDeliveryMethod = ubDeliveryMethod;
-
-	if( fPruchasedFromBobbyR )
-		gpNewBobbyrShipments[ iFoundSpot ].fDisplayedInShipmentPage = TRUE;
-	else
-		gpNewBobbyrShipments[ iFoundSpot ].fDisplayedInShipmentPage = FALSE;
-
-	//get the package weight, if the weight is "below" the minimum, use the minimum
-	if(	uiPackageWeight < MIN_SHIPPING_WEIGHT )
-	{
-		gpNewBobbyrShipments[ iFoundSpot ].uiPackageWeight = MIN_SHIPPING_WEIGHT;
-	}
-	else
-	{
-		gpNewBobbyrShipments[ iFoundSpot ].uiPackageWeight = uiPackageWeight;
-	}
-
-	gpNewBobbyrShipments[ iFoundSpot ].uiOrderedOnDayNum = GetWorldDay();
-
-	//count the number of purchases
-	ubItemCount = 0;
-	for(i=0; i<gGameExternalOptions.ubBobbyRayMaxPurchaseAmount; i++)
-	{
-		//if the item was purchased
-		if( pPurchaseStruct[ i ].ubNumberPurchased )
-		{
-			// copy the new data into the order struct
-			memcpy( &gpNewBobbyrShipments[ iFoundSpot ].BobbyRayPurchase[ ubItemCount ], &pPurchaseStruct[i], sizeof( BobbyRayPurchaseStruct ) );
-
-			//copy the purchases into the struct that will be added to the queue
-//			memcpy(&LaptopSaveInfo.BobbyRayOrdersOnDeliveryArray[ cnt ].BobbyRayPurchase[ ubCount ] , &BobbyRayPurchases[i],	sizeof(BobbyRayPurchaseStruct));
-			ubItemCount++;
-		}
-	}
-
-	gpNewBobbyrShipments[ iFoundSpot ].ubNumberPurchases = ubItemCount;
-
-
-	//get the length of time to receive the shipment
-	if( fPruchasedFromBobbyR )
-		bDaysAhead = CalculateOrderDelay( ubDeliveryMethod );
-	else
-		bDaysAhead = ubDeliveryMethod;
-
-
-	//AddStrategicEvent( EVENT_BOBBYRAY_PURCHASE, uiResetTimeSec, cnt);
-	AddFutureDayStrategicEvent( EVENT_BOBBYRAY_PURCHASE, (8 + Random(4) ) * 60, iFoundSpot, bDaysAhead );
-
-	return( TRUE );
-}
-*/
 BOOLEAN AddNewBobbyRShipment( BobbyRayPurchaseStruct *pPurchaseStruct, UINT16 usDeliveryLoc, UINT8 ubDeliveryMethod, BOOLEAN fPurchasedFromBobbyR, UINT32 uiPackageWeight )
 {
 	UINT16 usID;

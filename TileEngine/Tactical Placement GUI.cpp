@@ -2,11 +2,6 @@
 
 // WANNE 2 <changed some lines>
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-	#include "PreBattle Interface.h"
-	#include "vehicles.h"
-#else
 	//sgp
 	//#include "types.h"
 	//#include "mousesystem.h"
@@ -45,7 +40,6 @@
 	#include "WordWrap.h"
 	#include "Game Clock.h"
 	#include "GameSettings.h"
-#endif
 //#include "saveloadscreen.h"
 //#include "Map Edgepoints.h"
 #include "renderworld.h"//dnl ch45 051009
@@ -261,15 +255,7 @@ void InitTacticalPlacementGUI()
 	//Load the images
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
 
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		sprintf( VObjectDesc.ImageFile, "Interface\\OverheadInterface.sti" );
-		if( !AddVideoObject( &VObjectDesc, (UINT32 *)&giOverheadPanelImage ) )
-		{
-			AssertMsg( 0, "Failed to load Interface\\OverheadInterface.sti" );
-		}
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		sprintf( VObjectDesc.ImageFile, "Interface\\OverheadInterface_800x600.sti" );
 		if( !AddVideoObject( &VObjectDesc, (UINT32 *)&giOverheadPanelImage ) )

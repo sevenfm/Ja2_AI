@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#else
 #include "ai.h"
 #include "AIInternals.h"
 #include "Isometric utils.h"
@@ -47,7 +44,6 @@
 #include "ArtillerySAM.h"
 #include "TeamTurns.h"
 #include "Strategic AI.h"
-#endif
 
 
 //////////////////////////////////////////////////////////////////////////////

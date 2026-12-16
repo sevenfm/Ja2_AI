@@ -1,9 +1,5 @@
 //Strategic AI Viewer
 
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "INIReader.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include "types.h"
@@ -37,7 +33,6 @@
 	#include "Auto Resolve.h"
 	#include "Strategic Status.h"
 	#include "wordwrap.h"
-#endif
 
 #ifdef JA2BETAVERSION
 

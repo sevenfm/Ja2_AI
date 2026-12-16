@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "AI All.h"
-#else
 	#include "ai.h"
 	#include "AIInternals.h"
 	#include "DecideActionBase.h"
@@ -21,7 +18,6 @@
 	#include "GameSettings.h"
 	#include "Game Clock.h"
 	#include "SkillCheck.h"
-#endif
 
 
 // Gemini: extracted DecideActionGreen from TacticalAI/DecideAction.cpp into LegacyDecideGreen

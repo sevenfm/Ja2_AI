@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-#else
 	#include "Town Militia.h"
 	#include "Militia Control.h"
 	#include "Campaign Types.h"
@@ -24,7 +21,6 @@
 	#include "Inventory Choosing.h"
 	// sevenfm
 	#include "Map Screen Interface Map.h"
-#endif
 
 #include "Reinforcement.h"
 #include "MilitiaSquads.h"

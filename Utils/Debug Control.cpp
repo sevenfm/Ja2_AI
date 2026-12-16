@@ -1,10 +1,6 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Utils All.h"
-#else
 	#include "types.h"
 	#include "Debug Control.h"
 	#include "stdio.h"
-#endif
 
 #include "sgp_logger.h"
 
@@ -66,15 +62,5 @@ static struct LiveLog {
 
 void LiveMessage( CHAR8 *strMessage)
 {
-#ifndef USE_VFS
-	FILE		*OutFile;
-
-	if ((OutFile = fopen("Log.txt", "a+t")) != NULL)
-	{ 
-	fprintf(OutFile, "%s\n", strMessage);
-		fclose(OutFile);
-	}
-#else
 	SGP_LOG(s_LiveLog.id, strMessage);
-#endif
 }

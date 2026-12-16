@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "builddefines.h"
 	#include <stdio.h>
 	#include <stdarg.h>
@@ -70,7 +67,6 @@
 	#include "Drugs And Alcohol.h"
 	#include "Cheats.h"
 	#include "Auto Resolve.h"
-#endif
 #include "TacticalActionHandlers.h"
 
 #include "InterfaceItemImages.h"
@@ -5396,15 +5392,7 @@ void CreateTopMessage( UINT32 uiSurface, UINT8 ubType, STR16 psString )
 	memset( &VObjectDesc, 0, sizeof( VObjectDesc ) );
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		iProgBarLength = 640 - 13;
-		if (gGameExternalOptions.fSmallSizeProgressbar)
-			fn = "INTERFACE\\rect_Thin.sti";
-		else
-			fn = "INTERFACE\\rect.sti";		
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		iProgBarLength = 800 - 13;
 		if (gGameExternalOptions.fSmallSizeProgressbar)
@@ -5431,14 +5419,7 @@ void CreateTopMessage( UINT32 uiSurface, UINT8 ubType, STR16 psString )
 		AssertMsg(0, msg );
 	}
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		if (gGameExternalOptions.fSmallSizeProgressbar)
-			fn = "INTERFACE\\timebargreen_Thin.sti";
-		else
-			fn = "INTERFACE\\timebargreen.sti";
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		if (gGameExternalOptions.fSmallSizeProgressbar)
 			fn = "INTERFACE\\timebargreen_800x600Thin.sti";
@@ -5462,14 +5443,7 @@ void CreateTopMessage( UINT32 uiSurface, UINT8 ubType, STR16 psString )
 		AssertMsg(0, msg );	
 	}
 	
-	if (iResolution >= _640x480 && iResolution < _800x600)
-	{
-		if (gGameExternalOptions.fSmallSizeProgressbar)
-			fn = "INTERFACE\\timebaryellow_Thin.sti";
-		else
-			fn = "INTERFACE\\timebaryellow.sti";
-	}
-	else if (iResolution < _1024x768)
+	if (iResolution < _1024x768)
 	{
 		if (gGameExternalOptions.fSmallSizeProgressbar)
 			fn = "INTERFACE\\timebaryellow_800x600Thin.sti";

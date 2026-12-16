@@ -10,7 +10,6 @@
 #include "Game Init.h"
 #include "interface Dialogue.h"
 #include "opplist.h"
-#include "Strategic All.h"
 #include "pits.h"
 #include  "Game Event Hook.h"
 #include "Creature Spreading.h"
@@ -39,6 +38,12 @@
 #include "soldier profile type.h"
 #include "history.h"
 #include "Merc Hiring.h"
+#include "Game Events.h"
+#include "email.h"
+#include "worldman.h"
+#include "text.h"
+#include "Dialogue Control.h"
+#include "Boxing.h"
 
 #include "LOS.h"
 #include "Music Control.h"
@@ -71,6 +76,23 @@ extern "C" {
 #include "Encrypted File.h"
 
 #include "BriefingRoom_Data.h"
+#include "Campaign.h"
+#include "strategic.h"
+#include "PreBattle Interface.h"
+#include "Strategic Event Handler.h"
+#include "files.h"
+#include "finances.h"
+#include "Sound Control.h"
+#include "SaveLoadMap.h"
+#include "renderworld.h"
+#include "Keys.h"
+#include "Render Fun.h"
+#include "Soldier Add.h"
+#include "gameloop.h"
+#include "Merc Contract.h"
+#include "message.h"
+#include "Town Militia.h"
+#include "environment.h"
 extern UINT8	gubWaitingForAllMercsToExitCode;
 
 //-------------------------- UB ------------------------------
@@ -2424,210 +2446,6 @@ static int l_SetMercProfiles(lua_State *L)
 
 	return 0;
 }
-/*
-BOOLEAN LuaCheckFact ( UINT16 usFact, UINT8 ubProfileID , UINT32 Init )
-{
-char * filename = "scripts\\Quests.lua";
-UINT32 size, bytesRead;
-char* buffer;
-
-HWFILE file = FileOpen(filename, FILE_ACCESS_READ, FALSE);
-
-if (!file)
-return false;
-
-size = FileSize(filename);
-buffer = new char[size+1];
-buffer[size] = 0;
-FileRead(file, buffer, size, &bytesRead);
-FileClose(file);
-
-lua_State *L = lua_open();
-luaL_openlibs(L);
-
-lua_register(L, "CheckForMissingHospitalSupplies", l_CheckForMissingHospitalSupplies);
-lua_register(L, "CheckForKingpinsMoneyMissing", l_FunctionCheckForKingpinsMoneyMissing);
-IniFunction(L,TRUE);
-IniGlobalGameSetting(L);
-
-if (luaL_dostring(L, buffer))
-{
-// oh noes, error
-// TODO: write to log or something
-return false;
-}
-
-if ( Init == 0 )
-{
-lua_getglobal(L , "CheckFact");
-lua_pushnumber (L, usFact );
-lua_pushnumber (L, ubProfileID );
-lua_call(L,2,0);
-}
-
-lua_close(L);
-
-delete[] buffer;
-
-
-return true;
-
-}
-
-BOOLEAN LuaCheckForKingpinsMoneyMissing( BOOLEAN fFirstCheck, UINT8 Init)
-{
-char * filename = "scripts\\strategicmap.lua";
-UINT32 size, bytesRead;
-char* buffer;
-
-HWFILE file = FileOpen(filename, FILE_ACCESS_READ, FALSE);
-
-if (!file)
-return false;
-
-size = FileSize(filename);
-buffer = new char[size+1];
-buffer[size] = 0;
-FileRead(file, buffer, size, &bytesRead);
-FileClose(file);
-
-lua_State *L = lua_open();
-luaL_openlibs(L);
-
-//init function
-lua_register(L, "CheckFact", l_CheckFact);
-lua_register(L, "CheckForMissingHospitalSupplies", l_CheckForMissingHospitalSupplies);
-IniFunction(L,TRUE);
-IniGlobalGameSetting(L);
-
-
-if (luaL_dostring(L, buffer))
-{
-// oh noes, error
-// TODO: write to log or something
-return false;
-}
-
-if ( Init == 0 )
-{
-lua_getglobal(L , "CheckForKingpinsMoneyMissing");
-lua_pushboolean (L, fFirstCheck );
-lua_call(L,1,0);
-}
-
-lua_close(L);
-
-delete[] buffer;
-
-
-return true;
-
-}
-
-BOOLEAN LuaHandleDelayedItemsArrival( UINT32 uiReason, UINT8 Init)
-{
-char * filename = "scripts\\strategicmap.lua";
-UINT32 size, bytesRead;
-char* buffer;
-
-HWFILE file = FileOpen(filename, FILE_ACCESS_READ, FALSE);
-
-if (!file)
-return false;
-
-size = FileSize(filename);
-buffer = new char[size+1];
-buffer[size] = 0;
-FileRead(file, buffer, size, &bytesRead);
-FileClose(file);
-
-lua_State *L = lua_open();
-luaL_openlibs(L);
-
-//init function
-lua_register(L, "CheckFact", l_CheckFact);
-lua_register(L, "CheckForMissingHospitalSupplies", l_CheckForMissingHospitalSupplies);
-lua_register(L, "CheckForKingpinsMoneyMissing", l_FunctionCheckForKingpinsMoneyMissing);
-IniFunction(L,TRUE);
-IniGlobalGameSetting(L);
-
-if (luaL_dostring(L, buffer))
-{
-// oh noes, error
-// TODO: write to log or something
-return false;
-}
-
-
-if ( Init == 0 )
-{
-lua_getglobal(L , "HandleDelayedItemsArrival");
-lua_pushnumber (L, uiReason );
-lua_call(L,1,0);
-}
-
-lua_close(L);
-
-delete[] buffer;
-
-
-return true;
-
-}
-
-BOOLEAN LuaHandleQuestCodeOnSectorEntry( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, UINT8 Init)
-{
-char * filename = "scripts\\strategicmap.lua";
-UINT32 size, bytesRead;
-char* buffer;
-
-HWFILE file = FileOpen(filename, FILE_ACCESS_READ, FALSE);
-
-if (!file)
-return false;
-
-size = FileSize(filename);
-buffer = new char[size+1];
-buffer[size] = 0;
-FileRead(file, buffer, size, &bytesRead);
-FileClose(file);
-
-lua_State *L = lua_open();
-luaL_openlibs(L);
-
-//init function
-lua_register(L, "CheckFact", l_CheckFact);
-lua_register(L, "CheckForMissingHospitalSupplies", l_CheckForMissingHospitalSupplies);
-lua_register(L, "CheckForKingpinsMoneyMissing", l_FunctionCheckForKingpinsMoneyMissing);
-IniFunction(L,TRUE);
-IniGlobalGameSetting(L);
-
-if (luaL_dostring(L, buffer))
-{
-// oh noes, error
-// TODO: write to log or something
-return false;
-}
-
-
-if ( Init == 0 )
-{
-lua_getglobal(L , "HandleQuestCodeOnSectorEntry");
-lua_pushnumber (L, sSectorX );
-lua_pushnumber (L, sSectorY );
-lua_pushnumber (L, bSectorZ );
-lua_call(L,3,0);
-}
-
-lua_close(L);
-
-delete[] buffer;
-
-
-return true;
-
-}
-*/
 
 BOOLEAN LuaHandleQuestCodeOnSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, UINT8 Init)
 {
@@ -8441,58 +8259,6 @@ BOOLEAN LetLuaHandleEarlyMorningEvents(UINT8 Init)
 	return true;
 }
 
-/*
-BOOLEAN LetLuaHandleNPCSystemEvent( UINT32 uiEvent, UINT8 Init)
-{
-char * filename = "scripts\\StrategicEventHandler.lua";
-UINT32 size, bytesRead;
-char* buffer;
-
-HWFILE file = FileOpen(filename, FILE_ACCESS_READ, FALSE);
-
-if (!file)
-return false;
-
-size = FileSize(filename);
-buffer = new char[size+1];
-buffer[size] = 0;
-FileRead(file, buffer, size, &bytesRead);
-FileClose(file);
-
-
-lua_State *L = lua_open();
-luaL_openlibs(L);
-
-//init function
-lua_register(L, "CheckFact", l_CheckFact);
-lua_register(L, "CheckForMissingHospitalSupplies", l_CheckForMissingHospitalSupplies);
-lua_register(L, "CheckForKingpinsMoneyMissing", l_FunctionCheckForKingpinsMoneyMissing);
-IniFunction(L,TRUE);
-IniGlobalGameSetting(L);
-
-if (luaL_dostring(L, buffer))
-{
-// oh noes, error
-// TODO: write to log or something
-return false;
-}
-
-
-if ( Init == 0 )
-{
-lua_getglobal(L , "HandleNPCSystemEvent");
-lua_pushnumber(L, uiEvent);
-lua_call(L,1,0);
-}
-
-lua_close(L);
-
-delete[] buffer;
-
-return true;
-
-}
-*/
 //---------------
 
 static int l_FindItem2Soldier(lua_State *L)
@@ -11360,70 +11126,6 @@ static int l_ubMiscFlags1Check(lua_State *L)
 }
 
 //check character MiscFlags1 
-/*static int l_ubMiscFlags1Check (lua_State *L)
-{
-UINT32 set = 0;
-UINT8 Profile = 0;
-UINT8 n = lua_gettop(L);
-
-UINT8 Flag = 0;
-int i = 0;
-
-for (i= 1; i<=n; i++ )
-{
-if (i == 1 ) Profile = lua_tointeger(L,i);
-if (i == 2 ) set = lua_tointeger(L,i);
-}
-
-if (set == 1)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_RECRUITED)
-Flag = 1;
-}
-else  if (set == 2)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_HAVESEENCREATURE)
-Flag = 1;
-}
-else  if (set == 4)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_FORCENPCQUOTE)
-Flag = 1;
-}
-else  if (set == 8)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_WOUNDEDBYPLAYER)
-Flag = 1;
-}
-else  if (set == 16)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_TEMP_NPC_QUOTE_DATA_EXISTS)
-Flag = 1;
-}
-else  if (set == 32)
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_SAID_HOSTILE_QUOTE)
-Flag = 1;
-}
-else  if (set == 64 )
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_EPCACTIVE)
-Flag = 1;
-}
-else  if (set == 128 )
-{
-if (gMercProfiles[Profile].ubMiscFlags2 & PROFILE_MISC_FLAG_ALREADY_USED_ITEMS)
-Flag = 1;
-}
-
-//Flag = (gMercProfiles[Profile].ubMiscFlags & set);
-
-
-lua_pushinteger(L, Flag);
-
-return 1;
-
-}*/
 
 //set character MiscFlags1
 static int l_ubMiscFlags1Set(lua_State *L)

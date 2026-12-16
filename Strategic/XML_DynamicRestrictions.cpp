@@ -9,9 +9,6 @@
 //
 ///////////////////////////////////////////////////////////////////////////////
 
-#ifdef PRECOMPILEDHEADERS
-	#include "Tactical All.h"
-#else
 	#include "sgp.h"
 	#include "Debug Control.h"
 	#include "expat.h"
@@ -21,7 +18,6 @@
 	#include "campaign types.h"
 	#include "militiasquads.h"
 	#include "mapscreen.h" 
-#endif
 
 // HEADROCK HAM 3.4: Stores restriction data from XML, including required cities for each sector to be allowed.
 extern DYNAMICRESTRICTIONS gDynamicRestrictions[5001];

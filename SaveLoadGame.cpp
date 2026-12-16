@@ -1,14 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "JA2 All.h"
-	#include "PreBattle Interface.h"
-	#include "civ quotes.h"
-	#include "Militia Control.h"
-	#include "Strategic Event Handler.h"
-	#include "HelpScreen.h"
-	#include "Cheats.h"
-	#include "Animated ProgressBar.h"
-	#include "Shopkeeper Interface.h"
-#else
 	#include "Types.h"
 	#include "Soldier Profile.h"
 	#include "FileMan.h"
@@ -117,7 +106,6 @@
 	// sevenfm
 	#include "input.h"		
 	#include "english.h"
-#endif
 
 #include		"BobbyR.h"
 #include		"Imp Portraits.h"
@@ -513,9 +501,7 @@ static_assert( sizeof( MINE_STATUS_TYPE ) == 52, "MINE_STATUS_TYPE ABI changed -
 static_assert( sizeof( GAME_SETTINGS ) == 116, "GAME_SETTINGS ABI changed - breaks Ja2.set / savegames" );
 static_assert( sizeof( GENERAL_SAVE_INFO ) == 2252, "GENERAL_SAVE_INFO ABI changed - adjust ubFiller or bump savegame version" );
 #endif
-#if !defined(CRIPPLED_VERSION)
 static_assert( sizeof( SAVED_GAME_HEADER ) == 1324, "SAVED_GAME_HEADER ABI changed - adjust ubFiller or bump savegame version" );
-#endif
 
 
 
@@ -3007,30 +2993,7 @@ BOOLEAN Inventory::Save( HWFILE hFile, bool fSavingMap )
 // The save directory now resides in the data directory (default or custom)
 BOOLEAN InitSaveDir()
 {
-#ifndef USE_VFS
-	// Look for a custom data dir first
-	std::string dataDir = gCustomDataCat.GetRootDir();
-	if( dataDir.empty() || FileGetAttributes( (STR) dataDir.c_str() ) == 0xFFFFFFFF ) {
-		dataDir = gDefaultDataCat.GetRootDir();
-	}
-
-	// The locale-specific save dir location is of the form L"..\\SavedGames"
-	// This has not changed; instead, we strip the ".." at the beginning
-	sprintf(	gSaveDir, "%s%S", dataDir.c_str(), pMessageStrings[ MSG_SAVEDIRECTORY ] + 2 );
-
-	// This was moved here from SaveGame
-	//Check to see if the save directory exists
-	if( FileGetAttributes( (STR) gSaveDir ) ==	0xFFFFFFFF )
-	{
-		//ok the direcotry doesnt exist, create it
-		if( !MakeFileManDirectory( (CHAR8 *)gSaveDir ) )
-		{
-			return FALSE;
-		}
-	}
-#else
 	sprintf(	gSaveDir, "%s", vfs::String::as_utf8(pMessageStrings[ MSG_SAVEDIRECTORY ] + 3).c_str() );
-#endif
 	return TRUE;
 }
 
@@ -3287,59 +3250,6 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 	//Get the sector value to save.
 	GetBestPossibleSectorXYZValues( &SaveGameHeader.sSectorX, &SaveGameHeader.sSectorY, &SaveGameHeader.bSectorZ );
 
-/*
-
-	//if the current sector is valid
-	if( gfWorldLoaded )
-	{
-		SaveGameHeader.sSectorX = gWorldSectorX;
-		SaveGameHeader.sSectorY = gWorldSectorY;
-		SaveGameHeader.bSectorZ = gbWorldSectorZ;
-	}
-	else if( Squad[ iCurrentTacticalSquad ][ 0 ] && iCurrentTacticalSquad != NO_CURRENT_SQUAD )
-	{
-//		if( Squad[ iCurrentTacticalSquad ][ 0 ]->bAssignment != IN_TRANSIT )
-		{
-			SaveGameHeader.sSectorX = Squad[ iCurrentTacticalSquad ][ 0 ]->sSectorX;
-			SaveGameHeader.sSectorY = Squad[ iCurrentTacticalSquad ][ 0 ]->sSectorY;
-			SaveGameHeader.bSectorZ = Squad[ iCurrentTacticalSquad ][ 0 ]->bSectorZ;
-		}
-	}
-	else
-	{
-		INT16					sSoldierCnt;
-		SOLDIERTYPE		*pSoldier;
-		INT16					bLastTeamID;
-		INT8					bCount=0;
-		BOOLEAN				fFoundAMerc=FALSE;
-
-		// Set locator to first merc
-		sSoldierCnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
-		bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
-
-		for ( pSoldier = MercPtrs[ sSoldierCnt ]; sSoldierCnt <= bLastTeamID; sSoldierCnt++,pSoldier++)
-		{
-			if( pSoldier->bActive )
-			{
-				if ( pSoldier->bAssignment != IN_TRANSIT && !pSoldier->flags.fBetweenSectors)
-				{
-					SaveGameHeader.sSectorX = pSoldier->sSectorX;
-					SaveGameHeader.sSectorY = pSoldier->sSectorY;
-					SaveGameHeader.bSectorZ = pSoldier->bSectorZ;
-					fFoundAMerc = TRUE;
-					break;
-				}
-			}
-		}
-
-		if( !fFoundAMerc )
-		{
-			SaveGameHeader.sSectorX = gWorldSectorX;
-			SaveGameHeader.sSectorY = gWorldSectorY;
-			SaveGameHeader.bSectorZ = gbWorldSectorZ;
-		}
-	}
-*/
 
 
 
@@ -4332,8 +4242,7 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	InitializeSMPanelCoordsNew();
 	InitializeInvPanelCoordsNew();
 
-	if ((gGameOptions.ubSquadSize == 8 && iResolution < _800x600) || 
-		(gGameOptions.ubSquadSize == 10 && iResolution < _1024x768))
+	if (gGameOptions.ubSquadSize == 10 && iResolution < _1024x768)
 	{
 		FileClose( hFile );
 		return(FALSE);
@@ -6497,93 +6406,6 @@ BOOLEAN LoadSoldierStructure( HWFILE hFile )
 }
 
 
-/*
-BOOLEAN SavePtrInfo( PTR *pData, UINT32 uiSizeOfObject, HWFILE hFile )
-{
-	UINT8		ubOne = 1;
-	UINT8		ubZero = 0;
-	UINT32	uiNumBytesWritten;
-
-	if( pData != NULL )
-	{
-		// write to the file saying we have the ....
-		FileWrite( hFile, &ubOne, 1, &uiNumBytesWritten );
-		if( uiNumBytesWritten != 1 )
-		{
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FAILED to Write Soldier Structure to File" ) );
-			return(FALSE);
-		}
-
-		// Now save the ....
-		FileWrite( hFile, pData, uiSizeOfObject, &uiNumBytesWritten );
-		if( uiNumBytesWritten != uiSizeOfObject )
-		{
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FAILED to Write Soldier Structure to File" ) );
-			return(FALSE);
-		}
-	}
-	else
-	{
-		// write to the file saying we DO NOT have the ...
-		FileWrite( hFile, &ubZero, 1, &uiNumBytesWritten );
-		if( uiNumBytesWritten != 1 )
-		{
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FAILED to Write Soldier Structure to File" ) );
-			return(FALSE);
-		}
-	}
-
-	return( TRUE );
-}
-
-
-
-BOOLEAN LoadPtrInfo( PTR *pData, UINT32 uiSizeOfObject, HWFILE hFile )
-{
-	UINT8		ubOne = 1;
-	UINT8		ubZero = 0;
-	UINT32	uiNumBytesRead;
-
-	// Read the file to see if we have to load the ....
-	FileRead( hFile, &ubOne, 1, &uiNumBytesRead );
-	if( uiNumBytesRead != 1 )
-	{
-		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FAILED to Read Soldier Structure from File" ) );
-		return(FALSE);
-	}
-
-	if( ubOne )
-	{
-		// if there is memory already allocated, free it
-		MemFree( pData );
-
-		//Allocate space for the structure data
-		*pData = MemAlloc( uiSizeOfObject );
-		if( pData == NULL )
-			return( FALSE );
-
-		// Now Load the ....
-		FileRead( hFile, pData, uiSizeOfObject, &uiNumBytesRead );
-		if( uiNumBytesRead != uiSizeOfObject )
-		{
-			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("FAILED to Write Soldier Structure to File" ) );
-			return(FALSE);
-		}
-	}
-	else
-	{
-		// if there is memory already allocated, free it
-		if( pData )
-		{
-			MemFree( pData );
-			pData = NULL;
-		}
-	}
-
-
-	return( TRUE );
-}
-*/
 
 BOOLEAN SaveFilesToSavedGame( STR pSrcFileName, HWFILE hFile )
 {

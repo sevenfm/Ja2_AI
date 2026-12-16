@@ -1,9 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Strategic All.h"
-	#include "Language Defines.h"
-	#include "HelpScreen.h"
-	#include "GameSettings.h"
-#else
 	#include "sgp.h"
 	#include "jascreens.h"
 	#include "laptop.h"
@@ -60,7 +54,6 @@
 	#include "MilitiaSquads.h"
 	#include "Map Screen Interface Map Inventory.h"//dnl ch51 081009
 	#include "CampaignStats.h"						// added by Flugente
-#endif
 
 #include "Vehicles.h"
 #include "text.h"
@@ -80,11 +73,6 @@
 #include "Luaglobal.h"
 #include "SaveLoadScreen.h"
 
-#ifdef JA113DEMO
-#include "Merc Contract.h"
-#include "Soldier Add.h"
-#include "Map Screen Interface Bottom.h"
-#endif
 
 #include "PostalService.h"
 extern CPostalService gPostalService;
@@ -335,73 +323,6 @@ void InitBloodCatSectors()
 		SGP_THROW(L"At least one Bloodcat Lair must be defined in BloodcatPlacements.XML!");
 	}
 
-	/*
-		
-
-	INT32 i;
-	//Hard coded table of bloodcat populations.	We don't have
-	//access to the real population (if different) until we physically
-	//load the map.	If the real population is different, then an error
-	//will be reported.
-	for( i = 0; i < 255; i++ )
-	{
-		SectorInfo[ i ].bBloodCats = -1;
-	}
-	SectorInfo[ SEC_A15	].bBloodCatPlacements = 9;
-	SectorInfo[ SEC_B4	].bBloodCatPlacements = 9;
-	SectorInfo[ SEC_B16	].bBloodCatPlacements = 8;
-	SectorInfo[ SEC_C3	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_C8	].bBloodCatPlacements = 13;
-	SectorInfo[ SEC_C11	].bBloodCatPlacements = 7;
-	SectorInfo[ SEC_D4	].bBloodCatPlacements = 8;
-	SectorInfo[ SEC_D9	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_E11	].bBloodCatPlacements = 10;
-	SectorInfo[ SEC_E13	].bBloodCatPlacements = 14;
-	SectorInfo[ SEC_F3	].bBloodCatPlacements = 13;
-	SectorInfo[ SEC_F5	].bBloodCatPlacements = 7;
-	SectorInfo[ SEC_F7	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_F12	].bBloodCatPlacements = 9;
-	SectorInfo[ SEC_F14	].bBloodCatPlacements = 14;
-	SectorInfo[ SEC_F15	].bBloodCatPlacements = 8;
-	SectorInfo[ SEC_G6	].bBloodCatPlacements = 7;
-	SectorInfo[ SEC_G10	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_G12	].bBloodCatPlacements = 11;
-	SectorInfo[ SEC_H5	].bBloodCatPlacements = 9;
-	SectorInfo[ SEC_I4	].bBloodCatPlacements = 8;
-	SectorInfo[ SEC_I15	].bBloodCatPlacements = 8;
-	SectorInfo[ SEC_J6	].bBloodCatPlacements = 11;
-	SectorInfo[ SEC_K3	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_K6	].bBloodCatPlacements = 14;
-	SectorInfo[ SEC_K10	].bBloodCatPlacements = 12;
-	SectorInfo[ SEC_K14	].bBloodCatPlacements = 14;
-
-	switch( gGameOptions.ubDifficultyLevel )
-	{
-		case DIF_LEVEL_EASY: //50%
-			SectorInfo[ SEC_I16	].bBloodCatPlacements = 14;
-			SectorInfo[ SEC_I16	].bBloodCats = 14;
-			SectorInfo[ SEC_N5	].bBloodCatPlacements = 8;
-			SectorInfo[ SEC_N5	].bBloodCats = 8;
-			break;
-		case DIF_LEVEL_MEDIUM: //75%
-			SectorInfo[ SEC_I16	].bBloodCatPlacements = 19;
-			SectorInfo[ SEC_I16	].bBloodCats = 19;
-			SectorInfo[ SEC_N5	].bBloodCatPlacements = 10;
-			SectorInfo[ SEC_N5	].bBloodCats = 10;
-			break;
-		case DIF_LEVEL_HARD: //100%
-			SectorInfo[ SEC_I16	].bBloodCatPlacements = 26;
-			SectorInfo[ SEC_I16	].bBloodCats = 26;
-			SectorInfo[ SEC_N5	].bBloodCatPlacements = 12;
-			SectorInfo[ SEC_N5	].bBloodCats = 12;
-			break;
-		case DIF_LEVEL_INSANE: //150%
-			SectorInfo[ SEC_I16	].bBloodCatPlacements = 39;
-			SectorInfo[ SEC_I16	].bBloodCats = 39;
-			SectorInfo[ SEC_N5	].bBloodCatPlacements = 18;
-			SectorInfo[ SEC_N5	].bBloodCats = 18;
-			break;
-	}*/
 }
 
 
@@ -763,30 +684,8 @@ fFirstTimeInMapScreen = TRUE;
 		gsMercArriveSectorY = gGameExternalOptions.ubDefaultArrivalSectorY;
 
 		{
-			#ifdef JA113DEMO
-			
-			//QuickSetupOfMercProfileItems( 0,4 ); //Vicki
-			//QuickGameMemberHireMerc( 4 );
-			
-			//QuickSetupOfMercProfileItems( 0,7 ); // Ivan
-			//QuickGameMemberHireMerc( 7 );
-			
-			//QuickSetupOfMercProfileItems( 0,10 ); // Shadow
-			//QuickGameMemberHireMerc( 10 );
-			
-			//QuickSetupOfMercProfileItems( 0,33 ); // 
-			//QuickGameMemberHireMerc( 33 );
-			
-			//QuickSetupOfMercProfileItems( 0,42 ); // 
-			//QuickGameMemberHireMerc( 42 );
-			
-			SetLaptopExitScreen( MAP_SCREEN );
-			SetPendingNewScreen( MAP_SCREEN );
-			
-			#else
 			SetLaptopExitScreen( INIT_SCREEN );
 			SetPendingNewScreen(LAPTOP_SCREEN);
-			#endif
 		}
 		
 		gubScreenCount = 1;
@@ -810,9 +709,6 @@ fFirstTimeInMapScreen = TRUE;
 		//Set the fact the game is in progress
 		gTacticalStatus.fHasAGameBeenStarted = TRUE;
 			
-	#ifdef JA113DEMO
-	RequestTriggerExitFromMapscreen( MAP_EXIT_TO_TACTICAL );
-	#endif	
 
 		return( TRUE );
 	}
@@ -1020,9 +916,6 @@ BOOLEAN QuickGameMemberHireMerc( UINT8 ubCurrentSoldier )
 {
 	MERC_HIRE_STRUCT HireMercStruct;
 	
-	#ifdef JA113DEMO
-	INT16		sSoldierID=0;
-	#endif
 
 	memset(&HireMercStruct, 0, sizeof(MERC_HIRE_STRUCT));
 
@@ -1035,11 +928,7 @@ BOOLEAN QuickGameMemberHireMerc( UINT8 ubCurrentSoldier )
 	HireMercStruct.fCopyProfileItemsOver =	TRUE;
 	HireMercStruct.ubInsertionCode				= INSERTION_CODE_CHOPPER;
 
-	#ifdef JA113DEMO
-	HireMercStruct.iTotalContractLength = 61;
-	#else
 	HireMercStruct.iTotalContractLength = 7;
-	#endif
 
 	//specify when the merc should arrive
 	HireMercStruct.uiTimeTillMercArrives = 0;
@@ -1050,12 +939,6 @@ BOOLEAN QuickGameMemberHireMerc( UINT8 ubCurrentSoldier )
 		return(FALSE);
 	}
 	
-	#ifdef JA113DEMO
-	sSoldierID = GetSoldierIDFromMercID( ubCurrentSoldier );
-	if( sSoldierID == -1 )
-		return( FALSE );
-	Menptr[ sSoldierID ].bTypeOfLastContract = CONTRACT_EXTEND_1_WEEK;
-	#endif
 	
 
 	//add an entry in the finacial page for the hiring of the merc

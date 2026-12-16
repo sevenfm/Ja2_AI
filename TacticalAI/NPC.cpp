@@ -1,8 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-#include "AI All.h"
-#include "interface items.h"
-
-#else
 #include "types.h"
 #include "wcheck.h"
 #include "overhead.h"
@@ -49,7 +44,6 @@
 #include "Soldier Profile.h"
 #include "GameVersion.h"
 #include "SaveLoadGame.h"
-#endif
 #include "Soldier Profile.h"
 #include "BriefingRoom_Data.h"
 #include "Map Screen Helicopter.h"
@@ -248,67 +242,6 @@ NPCQuoteInfo * LoadQuoteFile( UINT8 ubNPC )
 	{
 		sprintf( zFileName, "NPCData\\%03d.npc", ubNPC );
 	}
-	/*
-	if ( ubNPC == MANUEL_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", MANUEL_UB );
-	}
-
-	if ( ubNPC == BIGGENS_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", BIGGENS_UB );
-	}
-
-	if ( ubNPC == JOHN_K_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", JOHN_K_UB );
-	}
-
-	if ( ubNPC == TEX_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", TEX_UB );
-	}
-
-	if ( ubNPC == GASTON_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", GASTON_UB );
-	}
-
-	if ( ubNPC == STOGIE_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", STOGIE_UB );
-	}
-
-	if ( ubNPC == JERRY_MILO_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", JERRY_MILO_UB );
-	}
-
-	if ( ubNPC == PGMALE4_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", PGMALE4_UB );
-	}
-
-	if ( ubNPC == BETTY_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", BETTY_UB );
-	}
-
-	if ( ubNPC == RAUL_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", RAUL_UB );
-	}
-
-	if ( ubNPC == MORRIS_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", MORRIS_UB );
-	}
-
-	if ( ubNPC == RUDY_UB )
-	{
-		sprintf( zFileName, "NPCData\\%03d.npc", RUDY_UB );
-	}
-	*/
 #endif
 
 	//else if ( ubNPC < FIRST_RPC || ubNPC >= GASTON || (ubNPC < FIRST_NPC && gMercProfiles[ ubNPC ].ubMiscFlags & PROFILE_MISC_FLAG_RECRUITED ) )
@@ -534,14 +467,6 @@ BOOLEAN EnsureQuoteFileLoaded( UINT8 ubNPC )
 		gpNPCQuoteInfoArray[ubNPC] = LoadQuoteFile( ubNPC );
 		if (gpNPCQuoteInfoArray[ubNPC] == NULL)
 		{
-#ifdef CRIPPLED_VERSION
-			// make sure we're not trying to load NOPROFILE for some stupid reason
-			if ( ubNPC != NO_PROFILE )
-			{
-				SOLDIERTYPE * pNull = NULL;
-				pNull->stats.bLife = 0; // crash!
-			}
-#else
 
 #ifdef JA2TESTVERSION
 			if (!gfTriedToLoadQuoteInfoArray[ubNPC]) // don't report the error a second time
@@ -551,24 +476,9 @@ BOOLEAN EnsureQuoteFileLoaded( UINT8 ubNPC )
 				gfTriedToLoadQuoteInfoArray[ubNPC] = TRUE;
 			}
 #endif
-#endif
 			// error message at this point!
 			return( FALSE );
 		}
-#ifdef CRIPPLED_VERSION
-		// check a random record to make sure the bytes are set right in the header
-		if ( gpNPCQuoteInfoArray[ubNPC][ 0 ].ubIdentifier[0] != '9')
-		{
-			if ( gpNPCQuoteInfoArray[ubNPC][ 0 ].ubIdentifier[2] != '5')
-			{
-				// crash!
-				SOLDIERTYPE * pNull = NULL;
-				pNull->stats.bLife = 0;
-			}
-		}
-
-
-#endif
 	}
 
 	return( TRUE );

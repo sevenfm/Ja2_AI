@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "CharProfile.h"
 	#include "IMP Finish.h"
 	#include "IMP Portraits.h"
@@ -19,7 +16,6 @@
 	#include "IMP Text System.h"
 	#include "soundman.h"
 	#include "text.h"
-#endif
 
 
 #include "IMP Confirm.h"
@@ -495,143 +491,6 @@ void BtnIMPFinishVoiceCallback(GUI_BUTTON *btn,INT32 reason)
 	}
 }
 
-/*
-WDS - Unused?
-BOOLEAN RenderCharProfileFinishFace( void )
-{
-	// render the portrait of the current picture
-	VOBJECT_DESC	VObjectDesc;
-	HVOBJECT hHandle;
-	UINT32 uiGraphicHandle;
-
-	if( fCharacterIsMale == TRUE )
-	{
-	switch( LaptopSaveInfo.iCurrentVoice )
-		{
-		case( 0 ):
-		// first portrait
-
-			// load it
-		VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("Faces\\SmallFaces\\00.sti", VObjectDesc.ImageFile);
-		CHECKF(AddVideoObject(&VObjectDesc, &uiGraphicHandle));
-
-			// show it
-		GetVideoObject(&hHandle, uiGraphicHandle);
-		BltVideoObject(FRAME_BUFFER, hHandle, 0, LAPTOP_SCREEN_UL_X + sFaceX, LAPTOP_SCREEN_WEB_UL_Y + sFaceY , VO_BLT_SRCTRANSPARENCY,NULL);
-
-
-				// and kick it's sorry ..umm never mind, outta here
-		DeleteVideoObjectFromIndex( uiGraphicHandle );
-
-		break;
-		case( 1 ):
-		// first portrait
-
-			// load it
-		VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("Faces\\SmallFaces\\01.sti", VObjectDesc.ImageFile);
-		CHECKF(AddVideoObject(&VObjectDesc, &uiGraphicHandle));
-
-			// show it
-		GetVideoObject(&hHandle, uiGraphicHandle);
-		BltVideoObject(FRAME_BUFFER, hHandle, 0, LAPTOP_SCREEN_UL_X + sFaceX, LAPTOP_SCREEN_WEB_UL_Y + sFaceY , VO_BLT_SRCTRANSPARENCY,NULL);
-
-
-			// and kick it's sorry ..umm never mind, outta here
-		DeleteVideoObjectFromIndex( uiGraphicHandle );
-
-		break;
-		case( 2 ):
-		// first portrait
-
-			// load it
-		VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("Faces\\SmallFaces\\02.sti", VObjectDesc.ImageFile);
-		CHECKF(AddVideoObject(&VObjectDesc, &uiGraphicHandle));
-
-			// show it
-		GetVideoObject(&hHandle, uiGraphicHandle);
-		BltVideoObject(FRAME_BUFFER, hHandle, 0, LAPTOP_SCREEN_UL_X + sFaceX, LAPTOP_SCREEN_WEB_UL_Y + sFaceY , VO_BLT_SRCTRANSPARENCY,NULL);
-
-
-			// and kick it's sorry ..umm never mind, outta here
-		DeleteVideoObjectFromIndex( uiGraphicHandle );
-
-
-		break;
-		}
-
-	}
-	else
-	{
-	switch( LaptopSaveInfo.iCurrentVoice )
-		{
-		case( 0 ):
-		// first portrait
-
-			// load it
-		VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("Faces\\SmallFaces\\03.sti", VObjectDesc.ImageFile);
-		CHECKF(AddVideoObject(&VObjectDesc, &uiGraphicHandle));
-
-			// show it
-		GetVideoObject(&hHandle, uiGraphicHandle);
-		BltVideoObject(FRAME_BUFFER, hHandle, 0, LAPTOP_SCREEN_UL_X + sFaceX, LAPTOP_SCREEN_WEB_UL_Y + sFaceY , VO_BLT_SRCTRANSPARENCY,NULL);
-
-
-				// and kick it's sorry ..umm never mind, outta here
-		DeleteVideoObjectFromIndex( uiGraphicHandle );
-
-		break;
-		case( 1 ):
-		// first portrait
-
-			// load it
-		VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("Faces\\SmallFaces\\04.sti", VObjectDesc.ImageFile);
-		CHECKF(AddVideoObject(&VObjectDesc, &uiGraphicHandle));
-
-			// show it
-		GetVideoObject(&hHandle, uiGraphicHandle);
-		BltVideoObject(FRAME_BUFFER, hHandle, 0, LAPTOP_SCREEN_UL_X + sFaceX, LAPTOP_SCREEN_WEB_UL_Y + sFaceY , VO_BLT_SRCTRANSPARENCY,NULL);
-
-
-			// and kick it's sorry ..umm never mind, outta here
-		DeleteVideoObjectFromIndex( uiGraphicHandle );
-
-		break;
-		case( 2 ):
-		// first portrait
-
-			// load it
-		VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("Faces\\SmallFaces\\05.sti", VObjectDesc.ImageFile);
-		CHECKF(AddVideoObject(&VObjectDesc, &uiGraphicHandle));
-
-			// show it
-		GetVideoObject(&hHandle, uiGraphicHandle);
-		BltVideoObject(FRAME_BUFFER, hHandle, 0, LAPTOP_SCREEN_UL_X + sFaceX, LAPTOP_SCREEN_WEB_UL_Y + sFaceY , VO_BLT_SRCTRANSPARENCY,NULL);
-
-
-			// and kick it's sorry ..umm never mind, outta here
-		DeleteVideoObjectFromIndex( uiGraphicHandle );
-
-		break;
-		}
-	}
-
-	// render the nickname
-	SetFontForeground( FONT_WHITE );
-	SetFontBackground( FONT_BLACK );
-	SetFont( FONT12ARIAL );
-
-	mprintf( 253, 350, pNickName );
-
-	return( TRUE );
-
-}
-*/
 void RenderCharFullName( void )
 {
 	CHAR16 sString[ 64 ];

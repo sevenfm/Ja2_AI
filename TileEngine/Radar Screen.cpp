@@ -1,8 +1,5 @@
 #include "builddefines.h"
 
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include <stdio.h>
 	//#include <time.h>
 	#include "sgp.h"
@@ -34,7 +31,6 @@
 	#include "Map Screen Interface.h"	// added by Flugente
 	#include "message.h"	// sevenfm
 	#include "GameSettings.h"
-#endif
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;

@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "Laptop All.h"
-#else
 	#include "laptop.h"
 	#include "finances.h"
 	#include "Game clock.h"
@@ -21,7 +18,6 @@
 	// HEADROCK HAM 3.6: Militia upkeep
 	#include "Town Militia.h"
 	#include "CampaignStats.h"		// added by Flugente
-#endif
 
 // the global defines
 

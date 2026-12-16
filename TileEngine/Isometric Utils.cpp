@@ -1,6 +1,3 @@
-#ifdef PRECOMPILEDHEADERS
-	#include "TileEngine All.h"
-#else
 	//#include <stdio.h>
 	#include "debug.h"
 	//#include "mousesystem.h"
@@ -21,7 +18,6 @@
 	#include "Meanwhile.h"
 	#include "strategicmap.h"
 	#include "GameSettings.h"
-#endif
 
 
 UINT32 guiForceRefreshMousePositionCalculation = 0;
@@ -378,57 +374,6 @@ BOOLEAN FindHeigherLevelOkno( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bStarti
 
 	return( FALSE );
 	
-/*	INT32			cnt;
-	INT32			sNewGridNo;
-	BOOLEAN		fFound = FALSE;
-	UINT8			bMinNumTurns = 100;
-	INT8			bNumTurns;
-	INT8			bMinDirection = 0;
-	
-	//STRUCTURE * pStructure;
-
-	// IF there is a roof over our heads, this is an ivalid....
-	// return ( FALSE );l
-	if ( FindStructure( sGridNo, STRUCTURE_WALLNWINDOW ) != NULL  )
-	{
-
-		return( FALSE );
-	} 
-	
-	for ( cnt = 0; cnt < 8; cnt+= 2 )
-	{
-		sNewGridNo = NewGridNo( sGridNo, (UINT16)DirectionInc( (UINT8)cnt ) );
-	
-		if ( NewOKDestination( pSoldier, sNewGridNo, TRUE, 0 ) )
-		{
-			// Check if this tile has a higher level
-			if ( IsOknoLevel( sNewGridNo ) )
-			{
-				fFound = TRUE;
-
-				// FInd how many turns we should go to get here
-				bNumTurns =  FindNumTurnsBetweenDirs( (INT8)cnt, bStartingDir );
-
-				if ( bNumTurns < bMinNumTurns )
-				{
-					bMinNumTurns = bNumTurns;
-					bMinDirection = (INT8)cnt;
-				}
-			}
-		}
-		
-	}
-	
-	
-
-	if ( fFound )
-	{
-		*pbDirection = bMinDirection;
-		return( TRUE );
-	}
-
-	return( FALSE );
-*/
 }
 
 BOOLEAN FindHeigherLevelFence( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bStartingDir, INT8 *pbDirection )
