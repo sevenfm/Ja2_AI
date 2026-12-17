@@ -67,35 +67,35 @@ ModSpecificActions =
 }
 
 -- Handle the result of an interactive action that has a special id set in the xml.
--- Called from C++ (LuaHandleInteractiveActionResult) with:
---   sSectorX, sSectorY, bSectorZ : sector of the action
---   sGridNo, bLevel              : tile of the structure
---   ubID                         : soldier performing the action
---   usActionType                 : one of ActionTypes
---   sLuaactionid                 : the id set in InteractiveActions.xml
---   difficulty                   : required skill from the xml
---   skill                        : the soldier's skill for this action type
+-- Called from C++ (InteractiveActions::HandleLuaResult) with a single context table:
+--   ctx.sSectorX, ctx.sSectorY, ctx.bSectorZ : sector of the action
+--   ctx.sGridNo, ctx.bLevel                  : tile of the structure
+--   ctx.ubId                                 : soldier performing the action
+--   ctx.usActionType                         : one of ActionTypes
+--   ctx.sLuaactionid                         : the id set in InteractiveActions.xml
+--   ctx.difficulty                           : required skill from the xml
+--   ctx.skill                                : the soldier's skill for this action type
 --
--- Add your custom cases below, keyed on sLuaactionid. If a case does nothing,
+-- Add your custom cases below, keyed on ctx.sLuaactionid. If a case does nothing,
 -- fall through to the built-in result so the action still has a visible outcome.
-function HandleInteractiveActionResult(sSectorX, sSectorY, bSectorZ, sGridNo, bLevel, ubID, usActionType, sLuaactionid, difficulty, skill)
+function HandleInteractiveActionResult(ctx)
 
-	local success = ( skill >= difficulty )
+	local success = ( ctx.skill >= ctx.difficulty )
 
 	-- |||||||||||||||||||||||||||||||||| HACKING ||||||||||||||||||||||||||||||||||||||||
-	if ( usActionType == ActionTypes.ACTIONTYPE_HACKING ) then
+	if ( ctx.usActionType == ActionTypes.ACTIONTYPE_HACKING ) then
 
 		-- SAM control console. Note: with no <hackerskill> background the soldier's
 		-- skill is 0, so this branch currently always fails; the success path is ready
 		-- for when the hacking skill is enabled.
-		if ( sLuaactionid == ModSpecificActions.COMPUTER_SAM_CONSOLE ) then
+		if ( ctx.sLuaactionid == ModSpecificActions.COMPUTER_SAM_CONSOLE ) then
 
-			if ( GetModderLUAFact(sLuaactionid) == ActionState.STATE_OK ) then
+			if ( GetModderLUAFact(ctx.sLuaactionid) == ActionState.STATE_OK ) then
 
 				if ( success ) then
 					SetScreenMsg(FontColour.FONT_MCOLOR_LTGREEN, "Мы скачали данные системы ПВО.")
-					GiveExp(ubID, Stat.WISDOMAMT, 25)
-					SetModderLUAFact(sLuaactionid, ActionState.STATE_GAVEREWARD_OK)
+					GiveExp(ctx.ubId, Stat.WISDOMAMT, 25)
+					SetModderLUAFact(ctx.sLuaactionid, ActionState.STATE_GAVEREWARD_OK)
 				else
 					SetScreenMsg(FontColour.FONT_MCOLOR_RED, "Консоль ПВО защищена. Нужен специалист по взлому.")
 				end
@@ -108,15 +108,15 @@ function HandleInteractiveActionResult(sSectorX, sSectorY, bSectorZ, sGridNo, bL
 		end
 
 	-- |||||||||||||||||||||||||||||||||| READING ||||||||||||||||||||||||||||||||||||||||
-	elseif ( usActionType == ActionTypes.ACTIONTYPE_READFILE ) then
+	elseif ( ctx.usActionType == ActionTypes.ACTIONTYPE_READFILE ) then
 
 		-- Bookshelf. Reading is governed by wisdom, so this succeeds for most mercs
 		-- and is a good way to see a custom success outcome right away.
-		if ( sLuaactionid == ModSpecificActions.READING_OLD_BOOKS ) then
+		if ( ctx.sLuaactionid == ModSpecificActions.READING_OLD_BOOKS ) then
 
 			if ( success ) then
 				SetScreenMsg(FontColour.FONT_MCOLOR_DKWHITE, "Среди книг попадается полезная информация.")
-				GiveExp(ubID, Stat.WISDOMAMT, 10)
+				GiveExp(ctx.ubId, Stat.WISDOMAMT, 10)
 			else
 				SetScreenMsg(FontColour.FONT_MCOLOR_RED, "Мы не можем разобрать этот текст.")
 			end
@@ -128,6 +128,6 @@ function HandleInteractiveActionResult(sSectorX, sSectorY, bSectorZ, sGridNo, bL
 
 	-- travnik: no custom case matched - fall back to the built-in C++ result so the
 	-- action always produces a visible outcome (message/item/drink).
-	DoInteractiveActionDefaultResult(sGridNo, ubID, success and 1 or 0)
+	DoInteractiveActionDefaultResult(ctx.sGridNo, ctx.ubId, success and 1 or 0)
 
 end

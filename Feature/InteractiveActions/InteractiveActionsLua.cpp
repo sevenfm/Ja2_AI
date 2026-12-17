@@ -21,9 +21,7 @@ namespace
 	const char* const kLuaFunction = "HandleInteractiveActionResult";
 }
 
-void InteractiveActions::HandleLuaResult( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ,
-										  INT32 sGridNo, UINT8 bLevel, UINT8 ubId,
-										  UINT16 usActionType, INT32 sLuaactionid, INT32 difficulty, UINT16 skill )
+void InteractiveActions::HandleLuaResult( const ResultContext& ctx )
 {
 	LuaScopeState _LS( true );
 
@@ -33,9 +31,19 @@ void InteractiveActions::HandleLuaResult( INT16 sSectorX, INT16 sSectorY, INT8 b
 
 	SGP_THROW_IFFALSE( _LS.L.EvalFile( kLuaScript ), _BS("Cannot open file: ") << kLuaScript << _BS::cget );
 
+	// travnik: pass the context as a single table with named fields.
 	LuaFunction( _LS.L, kLuaFunction )
-		.Param<int>(sSectorX).Param<int>(sSectorY).Param<int>(bSectorZ)
-		.Param<int>(sGridNo).Param<int>(bLevel).Param<int>(ubId)
-		.Param<int>(usActionType).Param<int>(sLuaactionid).Param<int>(difficulty).Param<int>(skill)
-		.Call(10);
+		.TableOpen()
+		.TParam( "sSectorX", int(ctx.sSectorX) )
+		.TParam( "sSectorY", int(ctx.sSectorY) )
+		.TParam( "bSectorZ", int(ctx.bSectorZ) )
+		.TParam( "sGridNo", int(ctx.sGridNo) )
+		.TParam( "bLevel", int(ctx.bLevel) )
+		.TParam( "ubId", int(ctx.ubId) )
+		.TParam( "usActionType", int(ctx.usActionType) )
+		.TParam( "sLuaactionid", int(ctx.sLuaactionid) )
+		.TParam( "difficulty", int(ctx.difficulty) )
+		.TParam( "skill", int(ctx.skill) )
+		.TableClose()
+		.Call(0);
 }

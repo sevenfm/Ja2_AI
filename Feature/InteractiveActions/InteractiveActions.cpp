@@ -294,7 +294,19 @@ void InteractiveActions::ExecuteResult( SOLDIERTYPE *pSoldier, INT32 sGridNo, UI
 	// call lua with the action id - perhaps we might do something special here
 	if ( luaactionid >= 0 )
 	{
-		HandleLuaResult( gWorldSectorX, gWorldSectorY, gbWorldSectorZ, sGridNo, pSoldier->pathing.bLevel, pSoldier->ubID, possibleaction, luaactionid, difficulty, skill );
+		ResultContext ctx;
+		ctx.sSectorX = gWorldSectorX;
+		ctx.sSectorY = gWorldSectorY;
+		ctx.bSectorZ = gbWorldSectorZ;
+		ctx.sGridNo = sGridNo;
+		ctx.bLevel = pSoldier->pathing.bLevel;
+		ctx.ubId = pSoldier->ubID;
+		ctx.usActionType = possibleaction;
+		ctx.sLuaactionid = luaactionid;
+		ctx.difficulty = difficulty;
+		ctx.skill = skill;
+
+		HandleLuaResult( ctx );
 	}
 	else
 	{

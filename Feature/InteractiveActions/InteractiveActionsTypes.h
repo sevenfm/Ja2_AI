@@ -53,6 +53,28 @@ namespace InteractiveActions
 		// it is the item granted for free on success. Replaces the old SODA item flag.
 		UINT16	usItemIndex;
 	};
+
+	// travnik: everything the lua bridge needs to describe one resolved action. Passed to
+	// scripts\interactiveactions.lua as a single table with named fields (see InteractiveActionsLua.cpp).
+	struct ResultContext
+	{
+		ResultContext()
+			: sSectorX( 0 ), sSectorY( 0 ), bSectorZ( 0 ), sGridNo( 0 ), bLevel( 0 ), ubId( 0 ),
+			  usActionType( STRUCTURE_NO_ACTION ), sLuaactionid( -1 ), difficulty( 0 ), skill( 0 )
+		{
+		}
+
+		INT16	sSectorX;
+		INT16	sSectorY;
+		INT8	bSectorZ;
+		INT32	sGridNo;
+		UINT8	bLevel;
+		UINT8	ubId;
+		UINT16	usActionType;						// one of the STRUCTURE_* constants
+		INT32	sLuaactionid;						// the id set in InteractiveActions.xml
+		INT32	difficulty;							// required skill from the xml
+		UINT16	skill;								// the soldier's skill for this action type
+	};
 }
 
 #endif
