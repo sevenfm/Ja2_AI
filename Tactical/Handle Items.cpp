@@ -84,6 +84,12 @@
 #include "Map Screen Interface.h"		// added by Flugente
 #include "Map Screen Interface Map.h"	// added by Flugente
 
+// travnik: interactive actions - Flugente port (r8278)
+#include "LuaInitNPCs.h"
+#include "LaptopSave.h"
+#include "Game Clock.h"
+#include "finances.h"
+
 extern BOOL GetBetterObject_InventoryPool(UINT16 usItem, INT16 status, UINT32& arLoop, UINT8& arIndex);
 extern BOOL GetFittingAmmo_InventoryPool(UINT8 usCalibre, UINT8 usAmmoType, UINT32& arLoop);
 
@@ -401,6 +407,67 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 		{
 			TacticalCharacterDialogue(pSoldier, QUOTE_REFUSING_ORDER);
 			return(ITEM_HANDLE_REFUSAL);
+		}
+	}
+
+	// travnik: interactive actions - Flugente port (r8278)
+	if (Item[usHandItem].ubCursor == INVALIDCURS || usHandItem == NONE)
+	{
+		UINT16 structindex;
+		UINT16 possibleaction = InteractiveActionPossibleAtGridNo(sGridNo, pSoldier->pathing.bLevel, structindex);
+		if (possibleaction)
+		{
+			// ATE: AI CANNOT GO THROUGH HERE!
+			BOOLEAN	fHadToUseCursorPos = FALSE;
+
+			// See if we can get there
+			sActionGridNo = FindAdjacentGridEx(pSoldier, sGridNo, &ubDirection, &sAdjustedGridNo, TRUE, FALSE);
+			if (sActionGridNo == NOWHERE)
+			{
+				return(ITEM_HANDLE_CANNOT_GETTO_LOCATION);
+			}
+
+			// Calculate AP costs...
+			sAPCost = 0;
+			sAPCost += PlotPath(pSoldier, sActionGridNo, NO_COPYROUTE, FALSE, TEMPORARY, (UINT16)pSoldier->usMovementMode, NOT_STEALTH, FORWARD, pSoldier->bActionPoints);
+
+			if (EnoughPoints(pSoldier, sAPCost, 0, fFromUI))
+			{
+				// OK, set UI
+				SetUIBusy(pSoldier->ubID);
+
+				// CHECK IF WE ARE AT THIS GRIDNO NOW
+				if (pSoldier->sGridNo != sActionGridNo)
+				{
+					// SEND PENDING ACTION
+					pSoldier->aiData.ubPendingAction = MERC_INTERACTIVEACTION;
+
+					pSoldier->aiData.sPendingActionData2 = sGridNo;
+
+					pSoldier->aiData.bPendingActionData3 = (INT8)(possibleaction);
+					pSoldier->aiData.ubPendingActionAnimCount = 0;
+
+					// WALK UP TO DEST FIRST
+					pSoldier->EVENT_InternalGetNewSoldierPath(sActionGridNo, pSoldier->usMovementMode, FALSE, TRUE);
+				}
+				else
+				{
+					pSoldier->EVENT_SoldierInteractiveAction(sAdjustedGridNo, possibleaction);
+
+					UnSetUIBusy(pSoldier->ubID);
+				}
+
+				if (fFromUI)
+				{
+					guiPendingOverrideEvent = A_CHANGE_TO_MOVE;
+				}
+
+				return(ITEM_HANDLE_OK);
+			}
+			else
+			{
+				return(ITEM_HANDLE_NOAPS);
+			}
 		}
 	}
 
@@ -7864,5 +7931,175 @@ std::string GetNameToTileSet(UINT8 aIndex)
 	}
 
 	return "";
+}
+
+// travnik: interactive actions - Flugente port (r8278).
+// Called when the player uses an interactive structure. Hacking is a "long" action
+// (see the MTA note in docs); for the current one-turn implementation the result is
+// resolved immediately through ExecuteInteractiveActionResult().
+void DoInteractiveAction( INT32 sGridNo, SOLDIERTYPE *pSoldier )
+{
+	// we need a valid soldier and a valid object
+	if ( !pSoldier )
+		return;
+
+	// needs to be a valid location
+	if ( TileIsOutOfBounds( sGridNo ) )
+		return;
+
+	UINT16 structindex;
+	UINT16 possibleaction = InteractiveActionPossibleAtGridNo( sGridNo, pSoldier->pathing.bLevel, structindex );
+
+	UINT16 skill = pSoldier->GetInteractiveActionSkill( sGridNo, pSoldier->pathing.bLevel, possibleaction );
+
+	INT32 difficulty = gInteractiveStructure[structindex].difficulty;
+	INT32 luaactionid = gInteractiveStructure[structindex].luaactionid;
+
+	// play sounds
+	switch ( possibleaction )
+	{
+	case INTERACTIVE_STRUCTURE_HACKABLE:
+		PlayJA2SampleFromFile( "Sounds\\keyboard_typing.wav", RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+		break;
+
+	case INTERACTIVE_STRUCTURE_READFILE:
+		PlayJA2SampleFromFile( "Sounds\\book_pageturn1.wav", RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+		break;
+
+	default:
+		break;
+	}
+
+	if ( possibleaction == INTERACTIVE_STRUCTURE_HACKABLE )
+	{
+		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szInteractiveActionText[0], pSoldier->GetName() );
+	}
+
+	// travnik: single execution point for the action result. In the original this
+	// either starts a multi-turn action (MTA_HACK) or resolves right away; keeping
+	// this switch in one place makes a later MTA migration a local change.
+	ExecuteInteractiveActionResult( pSoldier, sGridNo, possibleaction, difficulty, luaactionid, skill );
+}
+
+// travnik: interactive actions - resolve the result of an interactive action.
+// This is the seam that would be replaced by UpdateMultiTurnAction() if the
+// feature is later migrated to the Flugente MTA system.
+void ExecuteInteractiveActionResult( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT16 possibleaction, INT32 difficulty, INT32 luaactionid, UINT16 skill )
+{
+	if ( !pSoldier )
+		return;
+
+	// call lua with the action id - perhaps we might do something special here
+	if ( luaactionid >= 0 )
+	{
+		LuaHandleInteractiveActionResult( gWorldSectorX, gWorldSectorY, gbWorldSectorZ, sGridNo, pSoldier->pathing.bLevel, pSoldier->ubID, possibleaction, luaactionid, difficulty, skill );
+	}
+	else
+	{
+		DoInteractiveActionDefaultResult( sGridNo, pSoldier->ubID, (skill >= difficulty) );
+	}
+}
+
+// travnik: interactive actions - handle the default result of an interactive action.
+// This is called either if no lua action id is set, or by lua if this should happen as a supplement to whatever lua does.
+void DoInteractiveActionDefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSuccess )
+{
+	SOLDIERTYPE* pSoldier = NULL;
+	if ( ubID != NOBODY )
+		pSoldier = MercPtrs[ubID];
+
+	// we need a valid soldier and a valid object
+	if ( !pSoldier )
+		return;
+
+	// needs to be a valid location
+	if ( TileIsOutOfBounds( sGridNo ) )
+		return;
+
+	UINT16 structindex;
+	UINT16 possibleaction = InteractiveActionPossibleAtGridNo( sGridNo, pSoldier->pathing.bLevel, structindex );
+
+	switch ( possibleaction )
+	{
+		case INTERACTIVE_STRUCTURE_HACKABLE:
+		{
+			if ( aSuccess )
+			{
+				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szInteractiveActionText[1], pSoldier->GetName() );
+			}
+			else
+			{
+				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szInteractiveActionText[2], pSoldier->GetName() );
+			}
+		}
+		break;
+
+		case INTERACTIVE_STRUCTURE_READFILE:
+		{
+			if ( aSuccess )
+			{
+				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szInteractiveActionText[3], pSoldier->GetName() );
+			}
+			else
+			{
+				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szInteractiveActionText[4], pSoldier->GetName() );
+			}
+		}
+		break;
+
+		case INTERACTIVE_STRUCTURE_WATERTAP:
+		{
+			if ( aSuccess )
+			{
+				DrinkFromWaterTap( pSoldier );
+			}
+			else
+			{
+				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szInteractiveActionText[5], pSoldier->GetName() );
+			}
+		}
+		break;
+
+		case INTERACTIVE_STRUCTURE_SODAMACHINE:
+		{
+			// travnik: the item sold by this machine comes from the xml (usItemIndex), no global flag lookup
+			UINT16 usSodaIndex = gInteractiveStructure[structindex].usItemIndex;
+
+			// we still have to determine whether the item exists, and whether we can pay for it
+			if ( aSuccess )
+			{
+				aSuccess = FALSE;
+
+				// only if a valid item is defined can we proceed to sell one
+				if ( usSodaIndex != 0 && usSodaIndex < MAXITEMS )
+				{
+					if ( LaptopSaveInfo.iCurrentBalance >= Item[usSodaIndex].usPrice )
+					{
+						aSuccess = TRUE;
+					}
+				}
+			}
+
+			if ( aSuccess )
+			{
+				if ( CreateItem( usSodaIndex, 100, &gTempObject ) && AutoPlaceObjectAnywhere( pSoldier, &gTempObject, TRUE ) )
+				{
+					AddTransactionToPlayersBook( TRANSFER_FUNDS_TO_MERC, pSoldier->ubProfile, GetWorldTotalMin(), Item[usSodaIndex].usPrice );
+
+					PlayJA2SampleFromFile( "Sounds\\soda_machine.wav", RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+
+					ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szInteractiveActionText[6], pSoldier->GetName(), Item[usSodaIndex].szItemName );
+				}
+			}
+			else
+			{
+				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szInteractiveActionText[7], pSoldier->GetName() );
+			}
+		}
+		break;
+
+	default:
+		break;
+	}
 }
 

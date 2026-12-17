@@ -179,6 +179,7 @@ typedef PARSE_STAGE;
 #define SECTORLEVEL1NAMESFILENAME				"Map\\SectorNamesLevel_1.xml"
 #define SECTORLEVEL2NAMESFILENAME				"Map\\SectorNamesLevel_2.xml"
 #define SECTORLEVEL3NAMESFILENAME				"Map\\SectorNamesLevel_3.xml"
+#define INTERACTIVEACTIONSFILENAME				"Map\\InteractiveActions.xml"
 
 #define GARRISONFILENAME						"Army\\GarrisonGroups.xml"
 #define PATROLFILENAME							"Army\\PatrolGroups.xml"
@@ -322,6 +323,9 @@ extern BOOLEAN WriteFoodStats();
 // Flugente: structure move
 extern BOOLEAN ReadInStructureMoveStats(STR fileName);
 extern BOOLEAN WriteStructureMoveStats();
+
+// travnik: interactive actions - Flugente port (r8278)
+extern BOOLEAN ReadInInteractiveActionsStats( STR fileName );
 
 // Flugente: merchants
 extern BOOLEAN ReadInMerchantStats(STR fileName);

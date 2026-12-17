@@ -236,6 +236,8 @@ enum
 	MERC_BUILD_FORTIFICATION,
 	MERC_HANDCUFF_PERSON,
 	MERC_APPLYITEM,
+	// travnik: interactive actions - Flugente port (r8278)
+	MERC_INTERACTIVEACTION,
 };
 
 // ENUMERATIONS FOR THROW ACTIONS
@@ -1723,6 +1725,8 @@ public:
 	void EVENT_SoldierBuildStructure( INT32 sGridNo, UINT8 ubDirection );		// added by Flugente
 	void EVENT_SoldierHandcuffPerson( INT32 sGridNo, UINT8 ubDirection );		// added by Flugente
 	void EVENT_SoldierApplyItemToPerson( INT32 sGridNo, UINT8 ubDirection );	// added by Flugente
+	// travnik: interactive actions - Flugente port (r8278)
+	void EVENT_SoldierInteractiveAction( INT32 sGridNo, UINT16 usActionType );
 
 	BOOLEAN EVENT_InternalGetNewSoldierPath( INT32 sDestGridNo, UINT16 usMovementAnim, BOOLEAN fFromUI, BOOLEAN fForceRestart );
 	void EVENT_InternalSetSoldierDestination( UINT16	usNewDirection, BOOLEAN fFromMove, UINT16 usAnimState );
@@ -2118,6 +2122,9 @@ public:
 	// Flugente: do we have a specific background flag?
 	BOOLEAN		HasBackgroundFlag( UINT64 aFlag );
 	INT16		GetBackgroundValue( UINT16 aNr );
+
+	// travnik: interactive actions - Flugente port (r8278)
+	UINT16		GetInteractiveActionSkill( INT32 sGridNo, UINT8 usLevel, UINT16 usType );
 
 	INT8		GetSuppressionResistanceBonus();			// bonus to resistance against suppression
 	INT16		GetMeleeDamageBonus();

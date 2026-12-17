@@ -19,6 +19,7 @@
 	#include "cursors.h"
 	#include "cursor control.h"
 	#include "structure wrap.h"
+	#include "Handle Items.h"	// travnik: interactive actions - INTERACTIVE_STRUCTURE
 	#include "physics.h"
 	#include "soldier macros.h"
 	#include "text.h"
@@ -54,6 +55,7 @@ UINT8 HandleTinCanCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT32 uiCursorF
 UINT8 HandleFortificationCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT32 uiCursorFlags );	//added by Flugente
 UINT8 HandleHandcuffCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT32 uiCursorFlags );		//added by Flugente
 UINT8 HandleApplyItemCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT32 uiCursorFlags );		//added by Flugente
+UINT8 HandleHackCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT32 uiCursorFlags );		// travnik: interactive actions
 
 extern BOOLEAN	HandleCheckForBadChangeToGetThrough( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pTargetSoldier, INT32 sTargetGridNo , INT8 bLevel );
 
@@ -292,6 +294,12 @@ UINT8	GetProperItemCursor( UINT8 ubSoldierID, UINT16 ubItemIndex, INT32 usMapPos
 		case APPLYITEMCURS:
 
 			ubCursorID = HandleApplyItemCursor( pSoldier, sTargetGridNo, uiCursorFlags );
+			break;
+
+		// travnik: interactive actions - Flugente port (r8278)
+		case INTERACTIVEACTIONCURS:
+
+			ubCursorID = HandleHackCursor( pSoldier, sTargetGridNo, uiCursorFlags );
 			break;
 
 		case INVALIDCURS:
@@ -2395,6 +2403,28 @@ UINT8 HandleApplyItemCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT32 uiCurs
 	return( APPLYITEM_RED_UICURSOR );
 }
 
+// travnik: interactive actions - Flugente port (r8278)
+UINT8 HandleHackCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT32 uiCursorFlags )
+{
+	// DRAW PATH TO GUY
+	HandleUIMovementCursor( pSoldier, uiCursorFlags, sGridNo, MOVEUI_TARGET_INTERACTIVEACTION );
+
+	UINT16 structindex;
+	UINT16 possibleaction = InteractiveActionPossibleAtGridNo( sGridNo, pSoldier->pathing.bLevel, structindex );
+	UINT16 skill = pSoldier->GetInteractiveActionSkill( sGridNo, pSoldier->pathing.bLevel, possibleaction );
+
+	if ( possibleaction == INTERACTIVE_STRUCTURE_HACKABLE )
+		return skill ? HACK_GREY_UICURSOR : HACK_RED_UICURSOR;
+	else if ( possibleaction == INTERACTIVE_STRUCTURE_READFILE )
+		return skill ? READFILE_GREY_UICURSOR : READFILE_RED_UICURSOR;
+	else if ( possibleaction == INTERACTIVE_STRUCTURE_WATERTAP )
+		return skill ? WATERTAP_GREY_UICURSOR : WATERTAP_RED_UICURSOR;
+	else if ( possibleaction == INTERACTIVE_STRUCTURE_SODAMACHINE )
+		return skill ? SODAMACHINE_GREY_UICURSOR : SODAMACHINE_RED_UICURSOR;
+
+	return NO_UICURSOR;
+}
+
 void HandleEndConfirmCursor( SOLDIERTYPE *pSoldier )
 {
 	UINT16	usInHand;
@@ -2963,6 +2993,21 @@ UINT8 GetActionModeCursor( SOLDIERTYPE *pSoldier )
 		else
 		{
 			ubCursor = APPLYITEMCURS;
+		}
+	}
+
+	// travnik: interactive actions - Flugente port (r8278)
+	// we only check whether an action is possible in principle, not whether this particular guy can do it.
+	// only do this if the item doesn't already allow us to do something else
+	if ( ubCursor == INVALIDCURS || usInHand == NONE )
+	{
+		INT32 usMapPos = NOWHERE;
+		if ( GetMouseMapPos( &usMapPos ) )
+		{
+			UINT16 structindex;
+			UINT16 possibleaction = InteractiveActionPossibleAtGridNo( usMapPos, pSoldier->pathing.bLevel, structindex );
+			if ( possibleaction > INTERACTIVE_STRUCTURE_NO_ACTION )
+				ubCursor = INTERACTIVEACTIONCURS;
 		}
 	}
 

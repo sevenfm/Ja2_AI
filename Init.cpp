@@ -373,6 +373,14 @@ BOOLEAN LoadExternalGameplayData(STR directoryName, BOOLEAN isMultiplayer)
 		SGP_THROW_IFFALSE(ReadInStructureMoveStats(fileName), STRUCTUREMOVEFILENAME);
 	}
 
+	// travnik: interactive actions - Flugente port (r8278)
+	strcpy(fileName, directoryName);
+	strcat(fileName, INTERACTIVEACTIONSFILENAME);
+	if (FileExists(fileName))
+	{
+		SGP_THROW_IFFALSE(ReadInInteractiveActionsStats(fileName), INTERACTIVEACTIONSFILENAME);
+	}
+
 	strcpy(fileName, directoryName);
 	strcat(fileName, MERCHANTSFILENAME);
 	SGP_THROW_IFFALSE(ReadInMerchantStats(fileName),MERCHANTSFILENAME);

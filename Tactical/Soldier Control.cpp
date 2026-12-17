@@ -97,6 +97,9 @@
 #include "Ambient Control.h"
 #include "TacticalActionHandlers.h"
 
+// travnik: interactive actions - Flugente port (r8278)
+#include "LuaInitNPCs.h"
+
 #include "ub_config.h"
 #include "../ModularizedTacticalAI/include/Plan.h" // for plan destructor call
 
@@ -16827,6 +16830,96 @@ void SOLDIERTYPE::EVENT_SoldierApplyItemToPerson( INT32 sGridNo, UINT8 ubDirecti
 			}
 		}
 	}
+}
+
+// travnik: interactive actions - Flugente port (r8278)
+void SOLDIERTYPE::EVENT_SoldierInteractiveAction( INT32 sGridNo, UINT16 usActionType )
+{
+	DoInteractiveAction( sGridNo, this );
+}
+
+// travnik: interactive actions - Flugente port (r8278).
+// Determine the skill a soldier brings to a given interactive action.
+UINT16 SOLDIERTYPE::GetInteractiveActionSkill( INT32 sGridNo, UINT8 usLevel, UINT16 usType )
+{
+	switch ( usType )
+	{
+	case INTERACTIVE_STRUCTURE_HACKABLE:
+	{
+		if ( this->ubProfile == ROBOT || this->IsVehicle() )
+			return 0;
+
+		UINT16 skill = this->GetBackgroundValue( BG_HACKERSKILL );
+
+		// without the background property, we cannot hack at all
+		if ( !skill )
+			return 0;
+
+		FLOAT bestmodifier = 1.0f;
+
+		OBJECTTYPE* pObj = NULL;
+
+		INT8 invsize = (INT8)inv.size();									// remember inventorysize, so we don't call size() repeatedly
+
+		for ( INT8 bLoop = 0; bLoop < invsize; ++bLoop )						// ... for all items in our inventory ...
+		{
+			// ... if Item exists and is a hacking tool ...
+			if ( inv[bLoop].exists() == true && Item[inv[bLoop].usItem].usHackingModifier )
+			{
+				pObj = &(this->inv[bLoop]);										// ... get pointer for this item ...
+
+				if ( pObj != NULL )													// ... if pointer is not obviously useless ...
+				{
+					for ( INT16 i = 0; i < pObj->ubNumberOfObjects; ++i )
+					{
+						FLOAT modifier = 1.0f + (Item[inv[bLoop].usItem].usHackingModifier * (*pObj)[i]->data.objectStatus) / 10000.0f;
+
+						if ( modifier > bestmodifier )
+							bestmodifier = modifier;
+					}
+				}
+			}
+		}
+
+		return (UINT16)(skill * bestmodifier);
+	}
+	break;
+
+	case INTERACTIVE_STRUCTURE_READFILE:
+	{
+		if ( this->ubProfile == ROBOT || this->IsVehicle() )
+			return 0;
+
+		// reading is governed by wisdom
+		return this->stats.bWisdom;
+	}
+	break;
+
+	case INTERACTIVE_STRUCTURE_WATERTAP:
+	{
+		if ( this->ubProfile == ROBOT || this->IsVehicle() )
+			return 0;
+
+		// we are pros at drinking water
+		return 100;
+	}
+	break;
+
+	case INTERACTIVE_STRUCTURE_SODAMACHINE:
+	{
+		if ( this->ubProfile == ROBOT || this->IsVehicle() )
+			return 0;
+
+		// we are pros at buying from a vending machine
+		return 100;
+	}
+	break;
+
+	default:
+		break;
+	}
+
+	return 0;
 }
 
 void SOLDIERTYPE::EVENT_SoldierBeginReloadRobot( INT32 sGridNo, UINT8 ubDirection, UINT8 ubMercSlot )

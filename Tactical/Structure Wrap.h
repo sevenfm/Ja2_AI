@@ -41,6 +41,9 @@ BOOLEAN IsRepairableStructAtGridNo( INT32 sGridNo, UINT8 *pubID );
 BOOLEAN IsRefuelableStructAtGridNo( INT32 sGridNo, UINT8 *pubID );
 BOOLEAN IsFortificationPossibleAtGridNo( INT32 sGridNo );	// added by Flugente
 
+// travnik: interactive actions - Flugente port (r8278)
+UINT16 InteractiveActionPossibleAtGridNo( INT32 sGridNo, UINT8 usLevel, UINT16& arusStructIndex );
+
 
 BOOLEAN	IsRoofPresentAtGridNo( INT32 sGridNo );
 

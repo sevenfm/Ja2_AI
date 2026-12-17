@@ -53,6 +53,7 @@
 #include "strategic.h"
 #include "exit grids.h"
 #include "structure wrap.h"
+#include "Handle Items.h"	// travnik: interactive actions - INTERACTIVE_STRUCTURE
 #include "soldier add.h"
 #include "Random.h"
 #include "english.h"
@@ -4401,6 +4402,27 @@ INT8 DrawUIMovementPath( SOLDIERTYPE *pSoldier, INT32 usMapPos, UINT32 uiFlags )
 			sAPCost += CalculateActionTurningCost(pSoldier, sActionGridNo, usMapPos, gfPlotPathEndDirection);
 		}
 	}
+	// travnik: interactive actions - Flugente port (r8278)
+	else if (uiFlags == MOVEUI_TARGET_INTERACTIVEACTION)
+	{
+		sActionGridNo = FindAdjacentGridEx(pSoldier, usMapPos, &ubDirection, NULL, FALSE, TRUE);
+		if (sActionGridNo == -1)
+		{
+			sActionGridNo = usMapPos;
+		}
+
+		UINT16 structindex;
+		UINT16 possibleaction = InteractiveActionPossibleAtGridNo(usMapPos, pSoldier->pathing.bLevel, structindex);
+
+		sAPCost = GetAPsForInteractiveAction(pSoldier, possibleaction);
+		sAPCost += UIPlotPath(pSoldier, sActionGridNo, NO_COPYROUTE, fPlot, TEMPORARY, (UINT16)pSoldier->usMovementMode, NOT_STEALTH, FORWARD, pSoldier->bActionPoints);
+
+		if (sActionGridNo != pSoldier->sGridNo)
+		{
+			gfUIHandleShowMoveGrid = TRUE;
+			gsUIHandleShowMoveGridLocation = sActionGridNo;
+		}
+	}
 	else if (uiFlags == MOVEUI_TARGET_MERCS)
 	{
 		// Check if we are on a target
@@ -4707,6 +4729,24 @@ BOOLEAN UIMouseOnValidAttackLocation( SOLDIERTYPE *pSoldier )
 		}
 
 		return( FALSE );
+	}
+
+	// travnik: interactive actions - Flugente port (r8278)
+	if ( ubItemCursor == INTERACTIVEACTIONCURS )
+	{
+		if ( gfUIFullTargetFound )
+		{
+			usMapPos = MercPtrs[ gusUIFullTargetID ]->sGridNo;
+		}
+
+		UINT16 structindex;
+		UINT16 possibleaction = InteractiveActionPossibleAtGridNo( usMapPos, pSoldier->pathing.bLevel, structindex );
+		if ( possibleaction )
+		{
+			return TRUE;
+		}
+
+		return FALSE;
 	}
 
 	if ( ubItemCursor == HANDCUFFCURS )

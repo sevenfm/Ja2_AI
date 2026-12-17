@@ -877,6 +877,8 @@ static int l_SetModderLUAFact(lua_State *L);
 static int l_GetNumHostilesInSector(lua_State *L);
 static int l_NumNonPlayerTeamInSector(lua_State *L);
 static int l_GiveExp(lua_State *L);
+// travnik: interactive actions - Flugente port (r8278)
+static int l_DoInteractiveActionDefaultResult(lua_State *L);
 static int l_HealBoxers(lua_State *L);
 static int l_PlaySound(lua_State *L);
 static int l_HasItemInInventory(lua_State *L);
@@ -1764,6 +1766,8 @@ void IniFunction(lua_State *L, BOOLEAN bQuests)
 	lua_register(L, "GetNumHostilesInSector", l_GetNumHostilesInSector);
 	lua_register(L, "NumNonPlayerTeamInSector", l_NumNonPlayerTeamInSector);
 	lua_register(L, "GiveExp", l_GiveExp);
+	// travnik: interactive actions - Flugente port (r8278)
+	lua_register(L, "DoInteractiveActionDefaultResult", l_DoInteractiveActionDefaultResult);
 	lua_register(L, "HealBoxers", l_HealBoxers);
 	lua_register(L, "PlaySound", l_PlaySound);
 	lua_register(L, "HasItemInInventory", l_HasItemInInventory);
@@ -2531,6 +2535,27 @@ void LuaHandleSectorLiberation( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, B
 	LuaFunction(_LS, "HandleSectorLiberation").Param<int>(sSectorX).Param<int>(sSectorY).Param<int>(bSectorZ).Param<bool>(fFirstTime ? true : false).Call(4);
 
 	lua_settop(_LS(), 0);
+}
+
+// travnik: interactive actions - Flugente port (r8278).
+// Called by DoInteractiveAction when a lua action id is set for the structure.
+void LuaHandleInteractiveActionResult( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ,
+									   INT32 sGridNo, UINT8 bLevel, UINT8 ubId,
+									   UINT8 usActionType, INT32 sLuaactionid, INT32 difficulty, UINT16 skill )
+{
+	// travnik: feature-local script instead of the shared vanilla Overhead.lua,
+	// so the mod does not have to overwrite a system script.
+	const char* filename = "scripts\\interactiveactions.lua";
+
+	LuaScopeState _LS(true);
+
+	lua_register(_LS.L(), "CheckFact", l_CheckFact);
+	IniFunction(_LS.L(), TRUE);
+	IniGlobalGameSetting(_LS.L());
+
+	SGP_THROW_IFFALSE(_LS.L.EvalFile(filename), _BS("Cannot open file: ") << filename << _BS::cget);
+
+	LuaFunction(_LS.L, "HandleInteractiveActionResult").Param<int>(sSectorX).Param<int>(sSectorY).Param<int>(bSectorZ).Param<int>(sGridNo).Param<int>(bLevel).Param<int>(ubId).Param<int>(usActionType).Param<int>(sLuaactionid).Param<int>(difficulty).Param<int>(skill).Call(10);
 }
 
 BOOLEAN LetLuaGameInit(UINT8 Init)
@@ -12908,6 +12933,21 @@ static int l_GiveExp(lua_State* L)
 		{
 			StatChange(MercPtrs[ubID], ubStat, usNumChances, FROM_SUCCESS);
 		}
+	}
+
+	return 0;
+}
+
+// travnik: interactive actions - Flugente port (r8278)
+static int l_DoInteractiveActionDefaultResult(lua_State* L)
+{
+	if (lua_gettop(L) >= 3)
+	{
+		INT32 sGridNo = (INT32)lua_tointeger(L, 1);
+		UINT8 ubID = (UINT8)lua_tointeger(L, 2);
+		BOOLEAN success = (BOOLEAN)lua_tointeger(L, 3);
+
+		DoInteractiveActionDefaultResult(sGridNo, ubID, success);
 	}
 
 	return 0;
