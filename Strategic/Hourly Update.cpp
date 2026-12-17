@@ -272,18 +272,37 @@ void HourlyQuestUpdate()
 {	
 	// travnik: HOURLY_QUEST_UPDATE_MODE (see HOURLY_QUEST_UPDATE_MODES in GameSettings.h)
 	UINT32 ubMode = gGameExternalOptions.ubHourlyQuestUpdateMode;
+	UINT32 uiHour = GetWorldHour();
+
+	// Gemini: track whether Lua already toggled boxing rest state in HOURLY_QUEST_CPP_AND_LUA mode to prevent double-toggling at 02:00
+	BOOLEAN fPrevBoxersResting = gfBoxersResting;
+	UINT8 ubPrevBoxersRests = gubBoxersRests;
+	BOOLEAN fLuaUpdatedBoxingRest = FALSE;
 
 	if ( ubMode != HOURLY_QUEST_CPP_ONLY )
 	{
 		BOOLEAN fLuaResult = LetLuaHourlyQuestUpdate(0);
+		if ( fLuaResult && ( gfBoxersResting != fPrevBoxersResting || gubBoxersRests != ubPrevBoxersRests ) )
+		{
+			fLuaUpdatedBoxingRest = TRUE;
+		}
 
 		if ( fLuaResult && ubMode == HOURLY_QUEST_LUA_ONLY )
 		{
+			// Gemini: reset Darren's last-spoken day when the club opens in LUA_ONLY mode too
+			if ( uiHour == 15 )
+			{
+				MERCPROFILESTRUCT *pProfile = &(gMercProfiles[DARREN]);
+				UINT32 uiDay = GetWorldDay();
+				if (pProfile && pProfile->ubLastDateSpokenTo >= uiDay && uiDay > 1)
+				{
+					pProfile->ubLastDateSpokenTo = (UINT8)(uiDay - 1);
+					DebugQuestInfo(String("reset day counter for Darren to allow starting boxing matches again, ubLastDateSpokenTo %d", pProfile->ubLastDateSpokenTo));
+				}
+			}
 			return;
 		}
 	}
-
-	UINT32 uiHour = GetWorldHour();
 
 	DebugQuestInfo(String("HourlyQuestUpdate: hour %d", uiHour));
 
@@ -304,24 +323,36 @@ void HourlyQuestUpdate()
 	if ( uiHour == 15 )
 	{
 		SetFactTrue( FACT_CLUB_OPEN );
-		SetFactFalse( FACT_PAST_CLUB_CLOSING_AND_PLAYER_WARNED );						
+		SetFactFalse( FACT_PAST_CLUB_CLOSING_AND_PLAYER_WARNED );
+
+		// Gemini: reset Darren's last-spoken day once when the club opens (fixes typo '= uiDay' in DebugQuestInfo that locked out repeat boxing days)
+		MERCPROFILESTRUCT *pProfile = &(gMercProfiles[DARREN]);
+		UINT32 uiDay = GetWorldDay();
+		if (pProfile && pProfile->ubLastDateSpokenTo >= uiDay && uiDay > 1)
+		{
+			pProfile->ubLastDateSpokenTo = (UINT8)(uiDay - 1);
+			DebugQuestInfo(String("reset day counter for Darren to allow starting boxing matches again, ubLastDateSpokenTo %d", pProfile->ubLastDateSpokenTo));
+		}
 	}
 	else if ( uiHour == 2 )
 	{
 		SetFactFalse( FACT_CLUB_OPEN );
-	
-		if (gfBoxersResting)
+
+		if ( !fLuaUpdatedBoxingRest )
 		{
-			gfBoxersResting = FALSE;
-			gubBoxersRests++;
-			DebugQuestInfo(String("Stop boxers resting, gfBoxersResting %d gubBoxersRests %d", gfBoxersResting, gubBoxersRests));
-		}
-		// set boxers to resting after every 3 fights
-		else if (gubBoxingMatchesWon / 3 > gubBoxersRests)
-		{
-			// time for the boxers to rest!
-			gfBoxersResting = TRUE;
-			DebugQuestInfo(String("Start boxers resting after 3 fights, gfBoxersResting %d", gfBoxersResting));
+			if (gfBoxersResting)
+			{
+				gfBoxersResting = FALSE;
+				gubBoxersRests++;
+				DebugQuestInfo(String("Stop boxers resting, gfBoxersResting %d gubBoxersRests %d", gfBoxersResting, gubBoxersRests));
+			}
+			// set boxers to resting after every 3 fights
+			else if (gubBoxingMatchesWon / 3 > gubBoxersRests)
+			{
+				// time for the boxers to rest!
+				gfBoxersResting = TRUE;
+				DebugQuestInfo(String("Start boxers resting after 3 fights, gfBoxersResting %d", gfBoxersResting));
+			}
 		}
 
 		// reset boxers fought when club is being closed
@@ -337,15 +368,6 @@ void HourlyQuestUpdate()
 		SetFactTrue( FACT_MUSEUM_OPEN );
 	else if ( uiHour == 18 )
 		SetFactFalse( FACT_MUSEUM_OPEN );
-
-	// sevenfm: reset day counter for Darren to allow starting boxing matches again
-	MERCPROFILESTRUCT *pProfile = &(gMercProfiles[DARREN]);
-	UINT32 uiDay = GetWorldDay();
-	if (pProfile && pProfile->ubLastDateSpokenTo > 0 && uiDay > 1)
-	{
-		pProfile->ubLastDateSpokenTo = uiDay - 1;
-		DebugQuestInfo(String("reset day counter for Darren to allow starting boxing matches again, ubLastDateSpokenTo %d", pProfile->ubLastDateSpokenTo = uiDay));
-	}
 }
 
 #define BAR_TEMPTATION 4

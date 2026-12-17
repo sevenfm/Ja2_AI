@@ -2405,14 +2405,18 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 			}
 			else if ( pQuotePtr->usGiftItem != 0 )
 			{
-				// Get soldier
-				pSoldier = FindSoldierByProfileID(ubNPC, FALSE);
-				if (pSoldier)
+				// Gemini: Darren record 32 (triggered by record 23) duplicates NPC_ACTION_DARREN_PAYS_PLAYER; skip in C++ so 087.npc needs no edit
+				if ( !( ubNPC == DARREN && ubRecordNum == 32 && pQuotePtr->usGiftItem == MONEY ) )
 				{
-					// Look for item....
-					INT8 bInvPos = FindObj(pSoldier, pQuotePtr->usGiftItem);
-					AssertMsg(bInvPos != NO_SLOT, "NPC.C:  Gift item does not exist in NPC.");
-					TalkingMenuGiveItem(ubNPC, &(pSoldier->inv[bInvPos]), bInvPos);
+					// Get soldier
+					pSoldier = FindSoldierByProfileID(ubNPC, FALSE);
+					if (pSoldier)
+					{
+						// Look for item....
+						INT8 bInvPos = FindObj(pSoldier, pQuotePtr->usGiftItem);
+						AssertMsg(bInvPos != NO_SLOT, "NPC.C:  Gift item does not exist in NPC.");
+						TalkingMenuGiveItem(ubNPC, &(pSoldier->inv[bInvPos]), bInvPos);
+					}
 				}
 			}
 			// Action before movement?

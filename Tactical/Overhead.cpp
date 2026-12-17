@@ -3242,7 +3242,8 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 				continue;			// next merc
 			}
 			
-			ubChance = EffectiveAgility(pSoldier, FALSE) * (100 + pSoldier->bBreath) / 200;
+			// Gemini: compute interception chance from the intercepting boxer (pOpponent), not the moving boxer (pSoldier)
+			ubChance = EffectiveAgility(pOpponent, FALSE) * (100 + pOpponent->bBreath) / 200;
 			ubDirection = AIDirection(pOpponent->sGridNo, pSoldier->sGridNo);
 			if (pOpponent->ubDirection == ubDirection)
 				ubChance = ubChance * 3 / 4;
@@ -3284,16 +3285,18 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 			if (pOpponent->bActionPoints >= MinAPsToAttack(pOpponent, pSoldier->sGridNo, TRUE, 1, 0) && Chance(pOpponent->stats.bLife))
 				pOpponent->aiData.bAimTime = 1;
 
-			pOpponent->bAimShotLocation = AIM_SHOT_RANDOM;
+			// Gemini: write bAimMeleeLocation (read by HandToHand/Soldier Control) and keep bAimShotLocation in sync
+			pOpponent->bAimMeleeLocation = AIM_SHOT_RANDOM;
 			if (pSoldier->AnimEndHeight() > ANIM_PRONE)
 			{
 				if (Chance((6 + EffectiveDexterity(pOpponent, FALSE) / 10 + 5 * NUM_SKILL_TRAITS(pOpponent, MARTIAL_ARTS_NT)) * 100 / (100 + pSoldier->bBreath)))
-					pOpponent->bAimShotLocation = AIM_SHOT_HEAD;
+					pOpponent->bAimMeleeLocation = AIM_SHOT_HEAD;
 				else if (Chance(pSoldier->bBreath * EffectiveWisdom(pOpponent) / (100 + EffectiveDexterity(pOpponent, FALSE))))
-					pOpponent->bAimShotLocation = AIM_SHOT_LEGS;
+					pOpponent->bAimMeleeLocation = AIM_SHOT_LEGS;
 				else
-					pOpponent->bAimShotLocation = AIM_SHOT_TORSO;
+					pOpponent->bAimMeleeLocation = AIM_SHOT_TORSO;
 			}
+			pOpponent->bAimShotLocation = pOpponent->bAimMeleeLocation;
 
 			HandleItem(pOpponent, pSoldier->sGridNo, pOpponent->pathing.bLevel, pOpponent->inv[HANDPOS].usItem, FALSE);
 		}
@@ -9845,7 +9848,8 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
     if ( gTacticalStatus.bBoxingState == BOXING )
     {
         // should have a check for "in boxing ring", no?
-        if ( ( pSoldier->usAttackingWeapon != NOTHING && !Item[pSoldier->usAttackingWeapon].brassknuckles ) || !( pSoldier->flags.uiStatusFlags & SOLDIER_BOXER ) )
+        // Gemini: exclude electronic/battery items (Stun Gun 1626, Flashlights 1636/1637) that share the BrassKnuckles XML flag
+        if ( ( pSoldier->usAttackingWeapon != NOTHING && !IsLegalBoxingKnuckles( pSoldier->usAttackingWeapon ) ) || !( pSoldier->flags.uiStatusFlags & SOLDIER_BOXER ) )
         {
             // someone's cheating!
             if ( (Item[ pSoldier->usAttackingWeapon ].usItemClass == IC_BLADE || Item[ pSoldier->usAttackingWeapon ].usItemClass == IC_PUNCH) && (pTarget->flags.uiStatusFlags & SOLDIER_BOXER) )

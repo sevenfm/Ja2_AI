@@ -11872,9 +11872,10 @@ INT32 SOLDIERTYPE::GetDamageResistance(BOOLEAN fAutoResolve, BOOLEAN fCalcBreath
 	{
 		resistance += GetDrunkLevel(this) * 10;
 	}
-	else
+	else if ( IsBoxingSector() )
 	{
 		// sevenfm: AI boxer damage resistance
+		// Gemini: gate on IsBoxingSector() so stale gubBoxerID cannot grant damage resistance in other sectors
 		for (UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop)
 		{
 			if (gubBoxerID[ubLoop] == this->ubID)

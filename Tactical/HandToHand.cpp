@@ -355,17 +355,8 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 			}
 			else
 			{
+				// Gemini: back-attack boxer CTH bonus is already applied inside CalcChanceToPunch() -> CalcChanceToHitHandToHand()
 				iHitChance = CalcChanceToPunch( pSoldier, pTargetSoldier, pSoldier->aiData.bAimTime );
-				// sevenfm: bonus for boxers for attack from the back
-				if (iHitChance < 100 && 
-					pSoldier->IsBoxer() && 
-					!pSoldier->bBlindedCounter && 
-					pTargetSoldier->AnimEndHeight() > ANIM_PRONE &&
-					pTargetSoldier->IsBoxer() && 
-					pTargetSoldier->usSoldierFlagMask2 & SOLDIER_BACK_ATTACK)
-				{
-					iHitChance += (100 - iHitChance) / 2;
-				}
 			}
 		}
 

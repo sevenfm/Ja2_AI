@@ -12915,23 +12915,8 @@ static int l_GiveExp(lua_State* L)
 
 static int l_HealBoxers(lua_State* L)
 {
-	for (UINT8 i = 0; i < NUM_BOXERS; ++i)
-	{
-		if (gubBoxerID[i] != NOBODY)
-		{
-			SOLDIERTYPE* pSoldier = MercPtrs[gubBoxerID[i]];
-
-			// Get breath back
-			pSoldier->bBreath = pSoldier->bBreathMax;
-			pSoldier->sBreathRed = 0;
-			// Get life back
-			pSoldier->stats.bLife = pSoldier->stats.bLifeMax;
-			pSoldier->bBleeding = 0;
-			// erase insta-healable injury
-			pSoldier->iHealableInjury = 0;
-		}
-	}
-
+	// Gemini: delegate to C++ HealBoxers() so sector D5, bActive, and alive (bLife > 0) guards apply consistently
+	HealBoxers();
 	return 0;
 }
 

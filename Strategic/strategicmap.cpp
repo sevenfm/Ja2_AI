@@ -91,6 +91,7 @@
 	#include "Strategic Event Handler.h"
 	#include "MessageBoxScreen.h"
 	#include "interface dialogue.h"
+	#include "Boxing.h"
 	#include "Map Screen Interface.h"
 	#include "history.h"
 	#include "Bullets.h"
@@ -2734,6 +2735,12 @@ void PrepareLoadedSector()
 	HandleJa25EnemyExpLevelModifier( );
 #endif
 
+	// Gemini: heal living rested boxers when entering San Mona boxing sector (D5) on a new club day
+	if ( !(gTacticalStatus.uiFlags & LOADING_SAVED_GAME) && IsBoxingSector() )
+	{
+		HealRestedBoxersOnSectorEntry();
+	}
+
 	AllTeamsLookForAll( TRUE );
 }
 
@@ -2851,6 +2858,11 @@ void HandleQuestCodeOnSectorEntry( INT16 sNewSectorX, INT16 sNewSectorY, INT8 bN
 
 void HandleQuestCodeOnSectorExit( INT16 sOldSectorX, INT16 sOldSectorY, INT8 bOldSectorZ )
 {
+	// Gemini: clear cached boxer soldier IDs when leaving San Mona boxing sector (D5)
+	if ( sOldSectorX == BOXING_SECTOR_X && sOldSectorY == BOXING_SECTOR_Y && bOldSectorZ == BOXING_SECTOR_Z )
+	{
+		ResetBoxerIDs();
+	}
 
 #ifdef JA2UB
 SOLDIERTYPE *pSoldier=NULL;

@@ -8517,6 +8517,10 @@ void AbandonBoxingCallback( UINT8 ubExitValue )
 	if ( ubExitValue == MSG_BOX_RETURN_YES )
 	{
 		// ok, proceed!
+		// Gemini: cleanly exit boxing (reset AI boxer neutrality, clear flags, unlock UI) before entering map screen
+		ExitBoxing();
+		ClearAllBoxerFlags();
+		guiPendingOverrideEvent = LU_ENDUILOCK;
 		SetBoxingState( NOT_BOXING );
 		gfEnteringMapScreen = TRUE;
 	}

@@ -86,7 +86,8 @@ static INT8 CivilianHandleBoxingSpectatorOrRingExit( SOLDIERTYPE *pSoldier, BOOL
 		UINT16 usRoom;
 		UINT8 ubLoop;
 
-		if ( InARoom(pSoldier->sGridNo, &usRoom) && usRoom == BOXING_RING )
+		// Gemini: gate Room 29 check on IsBoxingSector() so civilians in Room 29 on other maps are not ejected
+		if ( IsBoxingSector() && InARoom(pSoldier->sGridNo, &usRoom) && usRoom == BOXING_RING )
 		{
 			*pfHandled = TRUE;
 			DebugAI( AI_MSG_INFO, pSoldier, String("found not boxer in a ring, move him out") );
