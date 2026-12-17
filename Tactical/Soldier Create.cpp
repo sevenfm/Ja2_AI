@@ -28,6 +28,7 @@
 	#include "Scheduling.h"
 	#include "Rotting Corpses.h"
 	#include "vehicles.h"
+	#include "Feature/Reinforcements/ReinforcementState.h"
 	#include "handle ui.h"
 	#include "text.h"
 	#include "Campaign.h"
@@ -2150,6 +2151,12 @@ BOOLEAN InternalTacticalRemoveSoldier( UINT16 usSoldierIndex, BOOLEAN fRemoveVeh
 		// Set debug message
 
 		return( FALSE );
+	}
+
+	// Gemini: clear reinforcement origin / arrival AP tracking so reused soldier slots never inherit stale flags
+	if ( usSoldierIndex < Reinforcements::State::MAX_TRACKED_SOLDIERS )
+	{
+		Reinforcements::State::ClearSoldierTracking( (uint8_t)usSoldierIndex );
 	}
 
 

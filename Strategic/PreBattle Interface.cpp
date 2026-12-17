@@ -273,6 +273,9 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 	SECTORINFO *pSector;
 	BOOLEAN fScoutPresent = FALSE; // Added by SANDRO
 
+	// Gemini: reset per-battle militia-decline state at start of every Pre-Battle encounter
+	ResetMilitiaHelpDeclinedFlag();
+
 	// ARM: Feb01/98 - Cancel out of mapscreen movement plotting if PBI subscreen is coming up
 	if( ( bSelectedDestChar != -1 ) || ( fPlotForHelicopter == TRUE ) )
 	{

@@ -82,7 +82,6 @@
 INT32 giMaxEnemiesToRender = 40;
 INT32 giMaxMilitiaToRender = 20;//Changes depending on merc amount
 
-extern UINT8 gubReinforcementMinEnemyStaticGroupSize;
 extern BOOLEAN gfStrategicMilitiaChangesMade;
 
 extern void ResetMilitia();
@@ -870,27 +869,17 @@ void AssociateEnemiesWithStrategicGroups()
 
 
 // Set GroupID = 0 for the rest
-	// Gemini: guard adjacent stationary assignment with gfAllowReinforcements and Omerta check
-	if( !gGameExternalOptions.gfAllowReinforcements ||
-		Reinforcements::IsOmertaReinforcementBlocked( GetTownIdForSector( gpAR->ubSectorX, gpAR->ubSectorY ) == OMERTA, gGameOptions.ubDifficultyLevel == DIF_LEVEL_INSANE ) )
+	// Gemini: guard adjacent stationary assignment with unified Auto-Resolve policy
+	if( !gGameExternalOptions.gfAllowReinforcements || !gGameExternalOptions.fAutoresolveReinforcements )
 	{
 		return;
 	}
 
 	ubDirAmount = GetAdjacentSectors( pSectors, gpAR->ubSectorX, gpAR->ubSectorY );
-	INT16 sNextSectorX, sNextSectorY;
 
 	for( ubCurrSI = 0; ubCurrSI < ubDirAmount; ubCurrSI++ )
 	{
 		pSector = &SectorInfo[ pSectors[ ubCurrSI ] ];
-
-		sNextSectorX = SECTORX(pSectors[ubCurrSI]);
-		sNextSectorY = SECTORY(pSectors[ubCurrSI]);
-
-		// sevenfm: no reinforcements from SAM, only reinforcements between town sectors with option ALLOW_REINFORCEMENTS_ONLY_IN_CITIES
-		// Gemini: check gpAR->ubSectorX/Y (auto-resolve battle sector) instead of loaded tactical gWorldSectorX/Y
-		if (!AllowReinforceSector(gpAR->ubSectorX, gpAR->ubSectorY, sNextSectorX, sNextSectorY))
-			continue;
 
 		ubISNumAdmins = pSector->ubNumAdmins;
 		ubISNumTroops = pSector->ubNumTroops;
@@ -898,7 +887,7 @@ void AssociateEnemiesWithStrategicGroups()
 
 		for( i = 0; i < gpAR->ubEnemies; i++ )
 		{
-			if( ubISNumAdmins + ubISNumTroops + ubISNumElites <= gubReinforcementMinEnemyStaticGroupSize ) break;
+			if( ubISNumAdmins + ubISNumTroops + ubISNumElites <= gGameExternalOptions.ubMinEnemyGarrisonRemaining ) break;
 
 			if( !(gpEnemies[ i ].uiFlags & CELL_ASSIGNED) )
 			{
@@ -2412,18 +2401,37 @@ void CreateAutoResolveInterface()
 	ARCreateMilitiaSquad( &cnt, ubEliteMilitia, ubRegMilitia, ubGreenMilitia, gpAR->ubSectorX, gpAR->ubSectorY);
 
 	// Add the militia in the surrounding sectors
-	// HEADROCK HAM 3.4: Changed argument configuration.
-	GenerateDirectionInfos( gpAR->ubSectorX, gpAR->ubSectorY, &uiDirNumber, pMoveDir, FALSE, TRUE );
-	for( i=0; i<uiDirNumber; i++)
+	// Gemini: use unified Auto-Resolve militia policy, respect player "No" prompt and MIN_MILITIA_GARRISON_REMAINING
+	if( gGameExternalOptions.gfAllowReinforcements &&
+		gGameExternalOptions.fAutoresolveReinforcements &&
+		!IsMilitiaHelpDeclinedByPlayer() )
 	{
-		INT16 sX = SECTORX( pMoveDir[ i ][0] );
-		INT16 sY = SECTORY( pMoveDir[ i ][0] );
+		UINT8 ubAdjSectors[4];
+		UINT8 ubAdjInsertCodes[4];
+		uiDirNumber = GetReinforcingAdjacentSectors(
+			gpAR->ubSectorX,
+			gpAR->ubSectorY,
+			Reinforcements::Faction::Militia,
+			Reinforcements::Context::AutoResolve,
+			ubAdjSectors,
+			ubAdjInsertCodes,
+			0 );
+		for( i = 0; i < uiDirNumber; i++ )
+		{
+			INT16 sX = SECTORX( ubAdjSectors[ i ] );
+			INT16 sY = SECTORY( ubAdjSectors[ i ] );
 
-		ubEliteMilitia = MilitiaInSectorOfRank( sX, sY, ELITE_MILITIA );
-		ubRegMilitia = MilitiaInSectorOfRank( sX, sY, REGULAR_MILITIA );
-		ubGreenMilitia = MilitiaInSectorOfRank( sX, sY, GREEN_MILITIA );
+			Reinforcements::MilitiaCounts neighbor;
+			neighbor.elites = MilitiaInSectorOfRank( sX, sY, ELITE_MILITIA );
+			neighbor.regulars = MilitiaInSectorOfRank( sX, sY, REGULAR_MILITIA );
+			neighbor.greens = MilitiaInSectorOfRank( sX, sY, GREEN_MILITIA );
 
-		ARCreateMilitiaSquad( &cnt, ubEliteMilitia, ubRegMilitia, ubGreenMilitia, sX, sY );
+			Reinforcements::MilitiaCounts excess = Reinforcements::ComputeMilitiaExcess(
+				neighbor,
+				gGameExternalOptions.ubMinMilitiaGarrisonRemaining );
+
+			ARCreateMilitiaSquad( &cnt, (UINT8)excess.elites, (UINT8)excess.regulars, (UINT8)excess.greens, sX, sY );
+		}
 	}
 	if( gubEnemyEncounterCode != CREATURE_ATTACK_CODE )
 	{
@@ -2595,7 +2603,9 @@ DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"Autoresolve2");
 	LoadWorldInfoForAutoResolve(bFilename, worldRows, worldCols);
 
 	if( fDeleteForGood )
-	{ 
+	{
+		// Gemini: clear any pre-battle militia decline flag once Auto-Resolve concludes
+		ResetMilitiaHelpDeclinedFlag(); 
 		//Delete the soldier instances -- done when we are completely finished.
 
 		//KM: By request of AM, I have added this bleeding event in cases where autoresolve is
@@ -3131,9 +3141,10 @@ void CalculateAutoResolveInfo()
 
 	if( gubEnemyEncounterCode != CREATURE_ATTACK_CODE )
 	{
-//		GetNumberOfEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY,
+		// Gemini: pass Context::AutoResolve so AUTORESOLVE_REINFORCEMENTS controls Auto-Resolve independently
 		GetNumberOfEnemiesInFiveSectors( gpAR->ubSectorX, gpAR->ubSectorY,
-																&gpAR->ubAdmins, &gpAR->ubTroops, &gpAR->ubElites );
+																&gpAR->ubAdmins, &gpAR->ubTroops, &gpAR->ubElites,
+																FALSE, Reinforcements::Context::AutoResolve );
 		// Gemini: clamp per-rank counts so CreateAutoResolveInterface never overflows gpEnemies[MAX_AR_TEAM_SIZE]
 		Reinforcements::EnemyCounts arEnemies;
 		arEnemies.admins = gpAR->ubAdmins;
@@ -3173,8 +3184,8 @@ void CalculateAutoResolveInfo()
 	}
 	gfTransferTacticalOppositionToAutoResolve = FALSE;
 //	gpAR->ubCivs = CountAllMilitiaInSector( gpAR->ubSectorX, gpAR->ubSectorY );
-	//gpAR->ubCivs = CountAllMilitiaInFiveSectors( gpAR->ubSectorX, gpAR->ubSectorY );
-	const UINT16 militia = CountAllMilitiaInFiveSectors(gpAR->ubSectorX, gpAR->ubSectorY);
+	// Gemini: pass Context::AutoResolve so AUTORESOLVE_REINFORCEMENTS & pre-battle decline apply consistently
+	const UINT16 militia = CountAllMilitiaInFiveSectors(gpAR->ubSectorX, gpAR->ubSectorY, Reinforcements::Context::AutoResolve);
 	gpAR->ubCivs = min(militia, MAXUINT8);
 	gpAR->ubMercs = 0;
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;

@@ -10986,7 +10986,11 @@ void DrawTacticalPanel(SOLDIERTYPE* pSoldier)
 	{
 		// show remaining enemies in sector
 		UINT8 ubArmy = NumEnemiesInSector(gWorldSectorX, gWorldSectorY);
-		UINT8 ubReinforcements = NumEnemiesInFiveSectors(gWorldSectorX, gWorldSectorY, TRUE) - NumEnemiesInAnySector(gWorldSectorX, gWorldSectorY, gbWorldSectorZ);
+		// Gemini: guard against underground underflow via ComputeNearbyReinforcementCount
+		UINT8 ubReinforcements = (UINT8)Reinforcements::ComputeNearbyReinforcementCount(
+			NumEnemiesInFiveSectors(gWorldSectorX, gWorldSectorY, TRUE),
+			NumEnemiesInAnySector(gWorldSectorX, gWorldSectorY, gbWorldSectorZ),
+			gbWorldSectorZ);
 		UINT32 uiEnemyKnowledge = WhatPlayerKnowsAboutEnemiesInSector(gWorldSectorX, gWorldSectorY);
 		BOOLEAN fTeamListenArmy = FALSE;
 
@@ -11022,7 +11026,8 @@ void DrawTacticalPanel(SOLDIERTYPE* pSoldier)
 				sY = gsPanelWindowY;
 				if (SectorJammed())
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_BEIGE, sX, sY, pStr);
-				else if (gGameExternalOptions.fRadioOperatorReinforcements && gGameExternalOptions.fAssignTraitsToEnemy && !TeamHasActiveRadioOperator(ENEMY_TEAM))
+				// Gemini: use unified ENEMY_RADIO_OPERATOR_REINFORCEMENTS (0/1/2) check
+				else if (DoesEnemyNeedRadioOperatorInSector(gWorldSectorX, gWorldSectorY) && !TeamHasActiveRadioOperator(ENEMY_TEAM))
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_METALGRAY, sX, sY, pStr);
 				else
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_KHAKI, sX, sY, pStr);

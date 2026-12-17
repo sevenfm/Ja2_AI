@@ -507,7 +507,6 @@ typedef struct
 	FLOAT	gfpMobileMilitiaMaxActiveModifier;	//Moa: const multiplier for the mode used (precalculated with MOBILE_MILITIA_MAX_ACTIVE_MODIFIER * MAX_MILITIA_PER_SECTOR).
 	
 	BOOLEAN gfAllowReinforcements;
-	BOOLEAN gfAllowReinforcementsOnlyInCity;
 	UINT32	guiBaseQueenPoolIncrement;
 	
 	UINT32	guiAllowMilitiaGroupsDelay;
@@ -1418,15 +1417,25 @@ typedef struct
 	// Flugente: externalised squad names
 	BOOLEAN fUseXMLSquadNames;
 
-	//dnl ch68 090913 Reinforcements Setttings
-	UINT16 sMinDelayEnemyReinforcements;
-	UINT16 sRndDelayEnemyReinforcements;
-	UINT16 sMinEnterEnemyReinforcements;
-	UINT16 sRndEnterEnemyReinforcements;
-	UINT16 sMinDelayMilitiaReinforcements;
-	UINT16 sRndDelayMilitiaReinforcements;
-	UINT16 sMinEnterMilitiaReinforcements;
-	UINT16 sRndEnterMilitiaReinforcements;
+	// Gemini: unified [Reinforcements Settings] options (Phase 3 redesign)
+	UINT8	ubReinforcementsScope;
+	BOOLEAN fReinforcementsFromSam;
+	BOOLEAN fReinforcementsFromTown;
+	BOOLEAN fAutoresolveReinforcements;
+	BOOLEAN fTacticalReinforcements;
+	UINT16	sMinDelayReinforcements;
+	UINT16	sRndDelayReinforcements;
+	UINT16	sMinEnterReinforcements;
+	UINT16	sRndEnterReinforcements;
+	UINT8	ubReinforcementsArrivalApPercent;
+	UINT8	ubMinEnemyGarrisonRemaining;
+	UINT8	ubMinMilitiaGarrisonRemaining;
+	UINT8	ubBattleStartEnemyReinforcements;
+	UINT8	ubEnemyRadioOperatorReinforcements;
+	BOOLEAN fRadioCallIgnoreScope;
+	BOOLEAN fAllowStrategicRadioMilitiaCall;
+	BOOLEAN fMilitiaReinforcementsRespectRoamingRestrictions;
+	BOOLEAN fMilitiaReinforcementsReturnAfterBattle;
 
 	BOOLEAN fNoRemoveRandomSectorItems;//dnl ch68 090913
 
@@ -1482,8 +1491,6 @@ typedef struct
 	BOOLEAN fUpdatePatrolAdmins;	
 	BOOLEAN fChanceIgnoreArmour;
 	BOOLEAN	fRandomizeNoiseLocation;	
-	BOOLEAN fTacticalReinforcements;
-	BOOLEAN fRadioOperatorReinforcements;
 	BOOLEAN fRandomInterrupts;
 	BOOLEAN fReduceBulletImpact;
 	BOOLEAN fRedTracer;

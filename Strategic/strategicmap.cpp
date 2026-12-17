@@ -28,6 +28,7 @@
 	#include "renderworld.h"
 	#include "gamescreen.h"
 	#include "game clock.h"
+	#include "Feature/Reinforcements/ReinforcementState.h"
 	#include "Soldier Init List.h"
 	#include "strategic turns.h"
 	#include "merc entering.h"
@@ -2528,6 +2529,8 @@ void PrepareLoadedSector()
 #ifdef _DEBUG
 	LogAssertDiagnostic( "PrepareLoadedSector: begin" );
 #endif
+	// Gemini: reset per-battle reinforcement wave timers, militia origins, and arrival AP flags on sector load
+	Reinforcements::State::ResetForBattle();
 
 	BOOLEAN fEnemyPresenceInThisSector = FALSE;
 	BOOLEAN fAddCivs = TRUE;

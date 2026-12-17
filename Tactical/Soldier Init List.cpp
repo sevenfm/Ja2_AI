@@ -15,6 +15,8 @@
 #include "Random.h"
 #include "items.h"
 #include "GameSettings.h"
+#include "Feature/Reinforcements/ReinforcementLogic.h"
+#include "Feature/Reinforcements/ReinforcementState.h"
 
 
 #include "Map Information.h"
@@ -2879,7 +2881,7 @@ void StripEnemyDetailedPlacementsIfSectorWasPlayerLiberated()
 //#define CENTRAL_GRIDNO 13202
 //#define CENTRAL_RADIUS 30
 
-void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNumGreen, UINT8 ubNumReg, UINT8 ubNumElites )
+void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNumGreen, UINT8 ubNumReg, UINT8 ubNumElites, BOOLEAN fApplyArrivalAp )
 {
 	SOLDIERTYPE *pSoldier;
 	MAPEDGEPOINTINFO MapEdgepointInfo;
@@ -3050,6 +3052,21 @@ void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNu
 			UpdateMercInSector( pSoldier, gWorldSectorX, gWorldSectorY, 0 );
 		}
 		
+		// Gemini: apply Arrival AP% on mid-battle militia arrivals
+		if ( fApplyArrivalAp )
+		{
+			if ( gTacticalStatus.uiFlags & TURNBASED )
+			{
+				Reinforcements::State::MarkArrivalApPending( pSoldier->ubID );
+			}
+			else
+			{
+				pSoldier->bActionPoints = Reinforcements::ScaleArrivalActionPoints(
+					pSoldier->bActionPoints,
+					gGameExternalOptions.ubReinforcementsArrivalApPercent );
+			}
+		}
+
 		// Flugente: campaign stats
 		// Gemini: militia belong to MILITIA_TEAM, not OUR_TEAM
 		if ( pSoldier->bTeam == OUR_TEAM || pSoldier->bTeam == MILITIA_TEAM )

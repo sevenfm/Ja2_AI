@@ -33,6 +33,7 @@ extern INT8 bSelectedInfoChar;
 #include "strategicmap.h"
 #include "GameSettings.h"
 #include "TacticalActionHandlers.h"
+#include "Reinforcement.h"
 //#include "renderworld.h"
 
 // sevenfm: need this for correct calculation of traits menu position
@@ -1040,7 +1041,9 @@ ReinforcementSector::Setup( UINT32 aVal )
 			pOption = new POPUP_OPTION(&std::wstring( pStr ), new popupCallbackFunction<void, UINT32>( &Wrapper_Setup_ReinforcementNumber, sectornr ) );
 
 			// grey out if no reinforcements can be called from this sector
-			if( !CountAllMilitiaInSector( loopX, loopY ) )
+			// Gemini: check unified RadioCall scope policy (RADIO_CALL_IGNORE_SCOPE)
+			if( !CountAllMilitiaInSector( loopX, loopY ) ||
+				!CanSectorReinforce( pSoldier->sSectorX, pSoldier->sSectorY, loopX, loopY, Reinforcements::Faction::Militia, Reinforcements::Context::RadioCall, pSoldier->bSectorZ ) )
 			{
 				// Set this option off.
 				pOption->setAvail(new popupCallbackFunction<bool,void*>( &Popup_OptionOff, NULL ));

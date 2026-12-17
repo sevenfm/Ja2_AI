@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "Feature/SaveSections/SaveSections.h"
+#include "Feature/Reinforcements/ReinforcementState.h"
 #include "FileMan.h"
 
 using namespace SaveSectionsData;
@@ -31,6 +32,8 @@ namespace
 	const SectionEntry gRegistry[] =
 	{
 		// travnik: { uiId, pWrite, pRead, pReset },
+		// Gemini: persist reinforcement wave timers, militia return origins, and arrival AP flags
+		{ SAVE_SECTION_REINFORCEMENTS, Reinforcements::State::WriteSaveSection, Reinforcements::State::ReadSaveSection, Reinforcements::State::ResetSaveSection },
 		{ SAVE_SECTION_INVALID, NULL, NULL, NULL },	// travnik: терминатор реестра
 	};
 

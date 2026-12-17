@@ -28,6 +28,8 @@
 	#include "SmokeEffects.h"
 	#include "lighteffects.h"
 	#include "air raid.h"
+	#include "Feature/Reinforcements/ReinforcementLogic.h"
+	#include "Feature/Reinforcements/ReinforcementState.h"
 	#include "meanwhile.h"
 	#include "SkillCheck.h"
 	#include "AIInternals.h"
@@ -393,6 +395,9 @@ void EndTurn(UINT8 ubNextTeam)
 	}
 	else
 	{
+		// Gemini: advance per-battle reinforcement wave turn counter once per full round
+		Reinforcements::State::IncrementBattleTurnCounter();
+
 		// sevenfm: always allow check to add enemies that are already in this sector, moved options/jammed checks to AddPossiblePendingEnemiesToBattle
 		AddPossiblePendingEnemiesToBattle(TRUE);
 
@@ -629,6 +634,18 @@ void BeginTeamTurn( UINT8 ubTeam )
 				{
 					// decay personal opplist, and refresh APs and BPs
 					pSoldier->EVENT_BeginMercTurn( FALSE, 0 );
+
+					// Gemini: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT after BeginTeamTurn refreshes APs
+					if ( Reinforcements::State::ConsumeArrivalApPending( pSoldier->ubID ) )
+					{
+						pSoldier->bActionPoints = Reinforcements::ScaleArrivalActionPoints(
+							pSoldier->bActionPoints,
+							gGameExternalOptions.ubReinforcementsArrivalApPercent );
+						if ( pSoldier->bActionPoints <= 0 )
+						{
+							pSoldier->aiData.bMoved = TRUE;
+						}
+					}
 				}
 			}
 
