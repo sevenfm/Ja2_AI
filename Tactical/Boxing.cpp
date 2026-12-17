@@ -749,8 +749,8 @@ void HealBoxers(void)
 				pBoxer->bBreath = pBoxer->bBreathMax;
 				pBoxer->sBreathRed = 0;
 
-				// partially restore life
-				pBoxer->stats.bLife = min(pBoxer->stats.bLifeMax, pBoxer->stats.bLife + Random(3));
+				// Gemini: lower hourly boxer healing rate to Random(2) (0-1 HP/hour, ~12 HP/day) so recovery scales with injury
+				pBoxer->stats.bLife = min(pBoxer->stats.bLifeMax, pBoxer->stats.bLife + Random(2));
 				pBoxer->bBleeding = 0;
 
 				// erase insta-healable injury 
@@ -762,35 +762,33 @@ void HealBoxers(void)
 	}
 }
 
-// Gemini: heal living rested boxers to full HP when entering San Mona boxing sector (D5) on a new club day
-void HealRestedBoxersOnSectorEntry( void )
+// Gemini: check whether a tile is one of the 3 San Mona boxer starting tiles
+BOOLEAN IsBoxerGridNo( INT32 sGridNo )
 {
-	if ( !IsBoxingSector() )
-	{
-		return;
-	}
-
-	if ( !CheckOnBoxers() )
-	{
-		return;
-	}
-
 	for ( UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop )
 	{
-		if ( gubBoxerID[ ubLoop ] != NOBODY && !gfBoxerFought[ ubLoop ] )
+		if ( gsBoxerGridNo[ ubLoop ] == sGridNo )
 		{
-			SOLDIERTYPE * pBoxer = MercPtrs[ gubBoxerID[ ubLoop ] ];
-			if ( pBoxer && pBoxer->bActive && pBoxer->bInSector && pBoxer->stats.bLife > 0 &&
-				( pBoxer->bBreath < pBoxer->bBreathMax || pBoxer->sBreathRed > 0 || pBoxer->stats.bLife < pBoxer->stats.bLifeMax || pBoxer->bBleeding > 0 || pBoxer->iHealableInjury > 0 ) )
-			{
-				pBoxer->bBreath = pBoxer->bBreathMax;
-				pBoxer->sBreathRed = 0;
-				pBoxer->stats.bLife = pBoxer->stats.bLifeMax;
-				pBoxer->bBleeding = 0;
-				pBoxer->iHealableInjury = 0;
-
-				DebugQuestInfo( String( "HealRestedBoxersOnSectorEntry: healed boxer %d [%d], life %d maxlife %d", ubLoop, gubBoxerID[ ubLoop ], pBoxer->stats.bLife, pBoxer->stats.bLifeMax ) );
-			}
+			return( TRUE );
 		}
 	}
+	return( FALSE );
+}
+
+// Gemini: match offline boxer healing in unloaded D5 to HealBoxers() (Random(2) HP per elapsed hour)
+INT32 CalcOfflineBoxerHealing( UINT32 uiMinutesElapsed )
+{
+	UINT32 uiHours = uiMinutesElapsed / 60;
+	// Cap iterations on extreme time skips (300 hours averages ~150 HP, always exceeding max life 100)
+	if ( uiHours > 300 )
+	{
+		uiHours = 300;
+	}
+
+	INT32 iHeal = 0;
+	for ( UINT32 uiHour = 0; uiHour < uiHours; ++uiHour )
+	{
+		iHeal += Random( 2 );
+	}
+	return( iHeal );
 }

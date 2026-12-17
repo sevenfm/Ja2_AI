@@ -49,7 +49,8 @@ void HealBoxers(void);
 // Gemini: sector/item validation and boxer lifecycle helpers
 extern BOOLEAN IsBoxingSector( void );
 extern void ResetBoxerIDs( void );
-extern void HealRestedBoxersOnSectorEntry( void );
+extern BOOLEAN IsBoxerGridNo( INT32 sGridNo );
+extern INT32 CalcOfflineBoxerHealing( UINT32 uiMinutesElapsed );
 extern BOOLEAN IsLegalBoxingKnuckles( UINT16 usItem );
 
 #endif

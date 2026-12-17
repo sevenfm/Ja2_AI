@@ -2735,12 +2735,6 @@ void PrepareLoadedSector()
 	HandleJa25EnemyExpLevelModifier( );
 #endif
 
-	// Gemini: heal living rested boxers when entering San Mona boxing sector (D5) on a new club day
-	if ( !(gTacticalStatus.uiFlags & LOADING_SAVED_GAME) && IsBoxingSector() )
-	{
-		HealRestedBoxersOnSectorEntry();
-	}
-
 	AllTeamsLookForAll( TRUE );
 }
 
