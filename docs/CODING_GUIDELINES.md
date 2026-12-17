@@ -144,5 +144,9 @@ Users frequently update the `+AI` executable on top of an older `Data` / `Data-U
    - If a feature (or sub-part of it) cannot function without the missing resource, disable only that part cleanly instead of asserting, reading out of bounds, or throwing a fatal error.
 3. **Inform the Player Clearly:**
    - Surface an informative, non-crashing warning (e.g., register new/extended UI `.sti` assets in the startup check in `MainMenuScreen.cpp`, or report via `DebugMsg` / `ScreenMsg`) telling the user which file is missing or outdated so they know to update their `Data-User` files.
+4. **Mod-Safe C++ Workarounds & Backward-Compatible Shared Lua:**
+   - **Prefer C++ Fixes Over Binary Data Patches:** Fix vanilla script/data bugs in C++ when practical rather than requiring binary `.npc` or data-file edits across modpacks.
+   - **Guard Profile-Keyed C++ Fixes for Total-Conversion Mods:** Never trigger a vanilla-quest C++ workaround solely on a hardcoded NPC profile ID (mods like Urban Chaos reuse vanilla slots such as `DARREN` / `087.npc` for unrelated characters). Gate the fix on a vanilla quest fact or verify the loaded `.npc` record's exact trigger/action signature before applying it.
+   - **Keep Shared Lua Scripts Safe on Older Executables:** Do not make shared modpack Lua scripts (e.g., `HourlyUpdate.lua`) call newly added or newly fixed `Ja2_AI` C++ bindings when the logic can run directly in C++ instead—older or stock `1.13` `.exe` builds will either error on a `nil` global or execute buggy pre-fix handlers.
 
 

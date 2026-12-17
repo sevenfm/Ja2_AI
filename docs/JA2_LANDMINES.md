@@ -161,6 +161,20 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 
 ---
 
+## 8. Melee, Boxing & Hourly Quest Lua/C++ Split
+
+### Reaction Punches Intentionally Allow Negative AP (`bActionPoints > 0` Without `>= MinAPsToAttack`)
+- **Where:** `Tactical/Overhead.cpp` (`GetNextMercToProcess` / adjacent boxer reaction hook), `Tactical/HandToHand.cpp` (`CheckForBoxerAction`), `Tactical/Handle Items.cpp` (`HandleItem` `IC_PUNCH` branch)
+- **Trap:** `HandleItem()` deliberately skips `EnoughPoints()` for `IC_PUNCH`, allowing boxers and melee fighters to execute reaction punches into negative AP as long as they have `bActionPoints > 0`. Tightening `bActionPoints > 0` to `>= MinAPsToAttack(...)` breaks intentional reaction-punch behavior.
+- **Check:** Do not "fix" `bActionPoints > 0` checks in melee/boxing reaction-punch code by requiring `MinAPsToAttack`; only verify `bActionPoints > 0` and valid target/stance/status guards.
+
+### `fHourlyQuestLuaOnly` Short-Circuits C++ `HourlyQuestUpdate()`
+- **Where:** `Strategic/Hourly Update.cpp` (`HourlyQuestUpdate`), `GameDirectory/Data/Scripts/HourlyUpdate.lua`
+- **Trap:** When `gGameExternalOptions.fHourlyQuestLuaOnly` is enabled (default in `1.13` and modpacks), `HourlyQuestUpdate()` invokes Lua `HandleHourlyQuestUpdate()` and immediately `return`s, bypassing the C++ quest/boxing block below it. Placing a fix only in the lower C++ block leaves it inactive under Lua mode, while moving the call into shared `HourlyUpdate.lua` risks breaking older `.exe` builds.
+- **Check:** Place engine-level hourly invariants that must always run (regardless of `fHourlyQuestLuaOnly`) *above* the `if (gGameExternalOptions.fHourlyQuestLuaOnly)` early return so both C++ and Lua modes stay consistent and shared `HourlyUpdate.lua` remains backward-compatible.
+
+---
+
 ## Entry Template (For Newly Discovered Traps)
 
 ```markdown
