@@ -2405,8 +2405,16 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 			}
 			else if ( pQuotePtr->usGiftItem != 0 )
 			{
-				// Gemini: Darren record 32 (triggered by record 23) duplicates NPC_ACTION_DARREN_PAYS_PLAYER; skip in C++ so 087.npc needs no edit
-				if ( !( ubNPC == DARREN && ubRecordNum == 32 && pQuotePtr->usGiftItem == MONEY ) )
+				// Gemini: suppress Darren record 32's redundant MONEY gift only when 087.npc actually matches the boxing double-give pattern
+				// (record 23 runs NPC_ACTION_DARREN_PAYS_PLAYER and triggers DARREN:32), so mods reusing profile 87 with custom scripts are unaffected
+				BOOLEAN fSkipRedundantDarrenPayout = ( ubNPC == DARREN &&
+					ubRecordNum == 32 &&
+					pQuotePtr->usGiftItem == MONEY &&
+					pNPCQuoteInfoArray[ 23 ].sActionData == NPC_ACTION_DARREN_PAYS_PLAYER &&
+					pNPCQuoteInfoArray[ 23 ].ubTriggerNPC == DARREN &&
+					pNPCQuoteInfoArray[ 23 ].ubTriggerNPCRec == 32 );
+
+				if ( !fSkipRedundantDarrenPayout )
 				{
 					// Get soldier
 					pSoldier = FindSoldierByProfileID(ubNPC, FALSE);

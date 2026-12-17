@@ -268,11 +268,31 @@ void HandleQuarterHourUpdate()
 	DecayTacticalMoraleModifiers( );
 }
 
+// Gemini: reset Darren's last-spoken day once when the club opens (15:00), gated on FACT_VAN_HAUSSEN_EXPLAINED_BOXING_RULES
+// so total-conversion mods reusing profile 87 for non-boxing NPCs are unaffected
+static void ResetDarrenBoxingDialogueDay( UINT32 uiHour )
+{
+	if ( uiHour == 15 && CheckFact( FACT_VAN_HAUSSEN_EXPLAINED_BOXING_RULES, DARREN ) )
+	{
+		MERCPROFILESTRUCT *pProfile = &(gMercProfiles[DARREN]);
+		UINT32 uiDay = GetWorldDay();
+		if (pProfile && pProfile->ubLastDateSpokenTo >= uiDay && uiDay > 1)
+		{
+			pProfile->ubLastDateSpokenTo = (UINT8)(uiDay - 1);
+			DebugQuestInfo(String("reset day counter for Darren to allow starting boxing matches again, ubLastDateSpokenTo %d", pProfile->ubLastDateSpokenTo));
+		}
+	}
+}
+
 void HourlyQuestUpdate()
 {	
 	// travnik: HOURLY_QUEST_UPDATE_MODE (see HOURLY_QUEST_UPDATE_MODES in GameSettings.h)
 	UINT32 ubMode = gGameExternalOptions.ubHourlyQuestUpdateMode;
 	UINT32 uiHour = GetWorldHour();
+
+	// sevenfm: restore boxer health every hour (runs in all HOURLY_QUEST_UPDATE_MODE modes so HourlyUpdate.lua stays safe on older executables)
+	HealBoxers();
+	ResetDarrenBoxingDialogueDay( uiHour );
 
 	// Gemini: track whether Lua already toggled boxing rest state in HOURLY_QUEST_CPP_AND_LUA mode to prevent double-toggling at 02:00
 	BOOLEAN fPrevBoxersResting = gfBoxersResting;
@@ -289,17 +309,6 @@ void HourlyQuestUpdate()
 
 		if ( fLuaResult && ubMode == HOURLY_QUEST_LUA_ONLY )
 		{
-			// Gemini: reset Darren's last-spoken day when the club opens in LUA_ONLY mode too
-			if ( uiHour == 15 )
-			{
-				MERCPROFILESTRUCT *pProfile = &(gMercProfiles[DARREN]);
-				UINT32 uiDay = GetWorldDay();
-				if (pProfile && pProfile->ubLastDateSpokenTo >= uiDay && uiDay > 1)
-				{
-					pProfile->ubLastDateSpokenTo = (UINT8)(uiDay - 1);
-					DebugQuestInfo(String("reset day counter for Darren to allow starting boxing matches again, ubLastDateSpokenTo %d", pProfile->ubLastDateSpokenTo));
-				}
-			}
 			return;
 		}
 	}
@@ -316,23 +325,11 @@ void HourlyQuestUpdate()
 		SetFactTrue( FACT_BROTHEL_OPEN );
 	}
 
-	// sevenfm: restore boxer health every hour
-	HealBoxers();
-
 	// bar/nightclub
 	if ( uiHour == 15 )
 	{
 		SetFactTrue( FACT_CLUB_OPEN );
 		SetFactFalse( FACT_PAST_CLUB_CLOSING_AND_PLAYER_WARNED );
-
-		// Gemini: reset Darren's last-spoken day once when the club opens (fixes typo '= uiDay' in DebugQuestInfo that locked out repeat boxing days)
-		MERCPROFILESTRUCT *pProfile = &(gMercProfiles[DARREN]);
-		UINT32 uiDay = GetWorldDay();
-		if (pProfile && pProfile->ubLastDateSpokenTo >= uiDay && uiDay > 1)
-		{
-			pProfile->ubLastDateSpokenTo = (UINT8)(uiDay - 1);
-			DebugQuestInfo(String("reset day counter for Darren to allow starting boxing matches again, ubLastDateSpokenTo %d", pProfile->ubLastDateSpokenTo));
-		}
 	}
 	else if ( uiHour == 2 )
 	{

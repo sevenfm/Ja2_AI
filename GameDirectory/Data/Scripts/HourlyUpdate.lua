@@ -20,9 +20,6 @@ function HourlyQuestUpdate()
 		SetFactTrue( Facts.FACT_BROTHEL_OPEN )
 	end
 
-	-- Restore living boxers' health every hour (safe C++ HealBoxers checks D5 & bLife > 0)
-	HealBoxers()
-
 	-- Bar/night club
 	if ( cHour == 15 ) then
 		SetFactTrue( Facts.FACT_CLUB_OPEN )
