@@ -26,6 +26,7 @@
 #include "Handle Items.h"
 #include "Overhead.h"
 #include "LuaInitNPCs.h"
+#include "Feature/InteractiveActions/InteractiveActions.h"	// travnik: interactive actions
 #include "ShopKeeper Interface.h"
 #include "Explosion Control.h"
 #include "soldier tile.h"
@@ -2537,26 +2538,8 @@ void LuaHandleSectorLiberation( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, B
 	lua_settop(_LS(), 0);
 }
 
-// travnik: interactive actions - Flugente port (r8278).
-// Called by DoInteractiveAction when a lua action id is set for the structure.
-void LuaHandleInteractiveActionResult( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ,
-									   INT32 sGridNo, UINT8 bLevel, UINT8 ubId,
-									   UINT8 usActionType, INT32 sLuaactionid, INT32 difficulty, UINT16 skill )
-{
-	// travnik: feature-local script instead of the shared vanilla Overhead.lua,
-	// so the mod does not have to overwrite a system script.
-	const char* filename = "scripts\\interactiveactions.lua";
-
-	LuaScopeState _LS(true);
-
-	lua_register(_LS.L(), "CheckFact", l_CheckFact);
-	IniFunction(_LS.L(), TRUE);
-	IniGlobalGameSetting(_LS.L());
-
-	SGP_THROW_IFFALSE(_LS.L.EvalFile(filename), _BS("Cannot open file: ") << filename << _BS::cget);
-
-	LuaFunction(_LS.L, "HandleInteractiveActionResult").Param<int>(sSectorX).Param<int>(sSectorY).Param<int>(bSectorZ).Param<int>(sGridNo).Param<int>(bLevel).Param<int>(ubId).Param<int>(usActionType).Param<int>(sLuaactionid).Param<int>(difficulty).Param<int>(skill).Call(10);
-}
+// travnik: interactive actions - Flugente port (r8278): the lua bridge moved to
+// Feature/InteractiveActions/InteractiveActionsLua.cpp (InteractiveActions::HandleLuaResult).
 
 BOOLEAN LetLuaGameInit(UINT8 Init)
 {
@@ -12947,7 +12930,7 @@ static int l_DoInteractiveActionDefaultResult(lua_State* L)
 		UINT8 ubID = (UINT8)lua_tointeger(L, 2);
 		BOOLEAN success = (BOOLEAN)lua_tointeger(L, 3);
 
-		DoInteractiveActionDefaultResult(sGridNo, ubID, success);
+		InteractiveActions::DefaultResult(sGridNo, ubID, success);
 	}
 
 	return 0;

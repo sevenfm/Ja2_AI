@@ -324,9 +324,6 @@ extern BOOLEAN WriteFoodStats();
 extern BOOLEAN ReadInStructureMoveStats(STR fileName);
 extern BOOLEAN WriteStructureMoveStats();
 
-// travnik: interactive actions - Flugente port (r8278)
-extern BOOLEAN ReadInInteractiveActionsStats( STR fileName );
-
 // Flugente: merchants
 extern BOOLEAN ReadInMerchantStats(STR fileName);
 extern BOOLEAN WriteMerchantStats();

@@ -44,6 +44,7 @@
 	#include "Init.h"
 	#include "jascreens.h"
 	#include "XML.h"
+	#include "Feature/InteractiveActions/InteractiveActions.h"	// travnik: interactive actions
 	#include "SaveLoadGame.h"
 	#include "weapons.h"
 	#include "Strategic Movement.h"
@@ -378,7 +379,7 @@ BOOLEAN LoadExternalGameplayData(STR directoryName, BOOLEAN isMultiplayer)
 	strcat(fileName, INTERACTIVEACTIONSFILENAME);
 	if (FileExists(fileName))
 	{
-		SGP_THROW_IFFALSE(ReadInInteractiveActionsStats(fileName), INTERACTIVEACTIONSFILENAME);
+		SGP_THROW_IFFALSE(InteractiveActions::ReadStats(fileName), INTERACTIVEACTIONSFILENAME);
 	}
 
 	strcpy(fileName, directoryName);

@@ -110,8 +110,4 @@ extern BOOLEAN LetLuaMusicControl(UINT8 Init);
 extern void LuaHandleSectorTacticalEntry( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fHasEverBeenPlayerControlled );
 extern void LuaRecruitRPCAdditionalHandling( UINT8 usProfile );
 extern void LuaHandleSectorLiberation( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fFirstTime );
-// travnik: interactive actions - Flugente port (r8278)
-extern void LuaHandleInteractiveActionResult( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ,
-											  INT32 sGridNo, UINT8 bLevel, UINT8 ubId,
-											  UINT8 usActionType, INT32 sLuaactionid, INT32 difficulty, UINT16 skill );
 #endif

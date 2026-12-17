@@ -91,51 +91,10 @@ typedef struct STRUCTURE_MOVEPOSSIBLE {
 
 extern STRUCTURE_MOVEPOSSIBLE gStructureMovePossible[STRUCTURE_MOVEPOSSIBLE_MAX];
 
-// travnik: interactive actions - Flugente port (r8278). We can define what structures we can interact with
-// (example: we can hack computers or retrieve information from a file cabinet)
-enum
-{
-	INTERACTIVE_STRUCTURE_NO_ACTION = 0,
-
-	INTERACTIVE_STRUCTURE_HACKABLE,
-	INTERACTIVE_STRUCTURE_READFILE,
-	INTERACTIVE_STRUCTURE_WATERTAP,
-	INTERACTIVE_STRUCTURE_SODAMACHINE,
-
-	INTERACTIVE_STRUCTURE_TYPE_MAX,
-};
-
-typedef struct INTERACTIVE_STRUCTURE {
-	INTERACTIVE_STRUCTURE()
-		: sector( -1 ), sectorlevel( -1 ), sLevel( -1 ), sActionType( INTERACTIVE_STRUCTURE_NO_ACTION ), difficulty( 0 ), luaactionid( -1 ), usItemIndex( 0 )
-	{
-		memset( szTileSetName, 0, sizeof( szTileSetName ) );
-	}
-
-	INT16	sector;
-	INT8	sectorlevel;						// whether this is on the surface (0) or below (1-3)
-	char	szTileSetName[20];					// name of the tileset
-	std::vector<UINT16>	tileindexvector;		// possible indices in the tileset
-
-	// We can either specify a specific location, or simply leave this empty
-	// in that case, this action will apply to all locations fitting the above criteria, but a specific location definition always takes preference
-	std::vector<INT32> gridnovector;			// possible gridnos
-	INT8	sLevel;
-
-	UINT16	sActionType;						// one of the INTERACTIVE_STRUCTURE_* constants
-	INT32	difficulty;
-	INT32	luaactionid;						// call lua with this ID after performing the usual action - perhaps something special has to happen
-
-	// travnik: interactive actions - generic "item linked to this action" (0 = none).
-	// For SODAMACHINE it is the item sold (its price is charged), for READFILE/HACKABLE
-	// it is the item granted for free on success. Replaces the old SODA item flag.
-	UINT16	usItemIndex;
-} INTERACTIVE_STRUCTURE;
-
-#define INTERACTIVE_STRUCTURE_MAX		200
-
-extern INTERACTIVE_STRUCTURE gInteractiveStructure[INTERACTIVE_STRUCTURE_MAX];
-extern UINT32 gMaxInteractiveStructureRead;
+// travnik: interactive actions - Flugente port (r8278). The feature now lives in
+// Feature/InteractiveActions/ (Tier 3 module); this header only re-exposes its types
+// to the legacy call points that still reference them.
+#include "Feature/InteractiveActions/InteractiveActionsTypes.h"
 
 class SOLDIERTYPE;
 INT32 HandleItem( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHandItem, BOOLEAN fFromUI );
@@ -244,12 +203,6 @@ BOOLEAN BuildFortification(SOLDIERTYPE *pSoldier, INT32 sGridNo ,UINT32 flag = F
 BOOLEAN RemoveFortification(INT32 sGridNo);
 BOOLEAN FortificationExists(INT32 sGridNo);
 BOOLEAN CanBuildSandbagsHere(SOLDIERTYPE *pSoldier, INT32 sGridNo);
-
-// travnik: interactive actions - Flugente port (r8278)
-void DoInteractiveAction( INT32 sGridNo, SOLDIERTYPE *pSoldier );
-void DoInteractiveActionDefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSuccess );
-// travnik: single execution point for the action result (seam for a future MTA migration)
-void ExecuteInteractiveActionResult( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT16 possibleaction, INT32 difficulty, INT32 luaactionid, UINT16 skill );
 
 BOOLEAN	IsDragStructurePresent(INT32 sGridNo, INT8 sLevel, UINT32& arusTileType, UINT16& arusStructureNumber, UINT8& arusHitpoints, UINT8& arusDecalFlags);
 void	GetDragStructureXmlEntry(UINT32 ausTileType, UINT16 ausStructureNumber, int& arXmlVectorEntry);

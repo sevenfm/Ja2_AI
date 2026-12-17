@@ -14,7 +14,7 @@
 #include "structure wrap.h"
 #include "dialogue control.h"
 #include "items.h"
-#include "Handle Items.h"	// travnik: interactive actions - INTERACTIVE_STRUCTURE
+#include "Handle Items.h"
 #include "rt time defines.h"
 #include "ai.h"
 #include "handle ui.h"
@@ -3891,32 +3891,8 @@ INT16 GetAPsForMultiTurnAction(SOLDIERTYPE *pSoldier, UINT8 usActionType)
 	return sAPCost;
 }
 
-// travnik: interactive actions - Flugente port (r8278)
-INT16 GetAPsForInteractiveAction( SOLDIERTYPE *pSoldier, UINT8 usActionType )
-{
-	INT16 sAPCost = 0;
-
-	switch ( usActionType )
-	{
-	case INTERACTIVE_STRUCTURE_HACKABLE:
-		sAPCost = APBPConstants[AP_HACK];
-		break;
-	case INTERACTIVE_STRUCTURE_READFILE:
-		sAPCost += APBPConstants[AP_READFILE];
-		break;
-	case INTERACTIVE_STRUCTURE_WATERTAP:
-		sAPCost += APBPConstants[AP_WATERTAP];
-		break;
-	case INTERACTIVE_STRUCTURE_SODAMACHINE:
-		sAPCost += APBPConstants[AP_SODAMACHINE];
-		break;
-
-	default:
-		break;
-	}
-
-	return sAPCost;
-}
+// travnik: interactive actions - Flugente port (r8278): AP cost moved to
+// Feature/InteractiveActions/InteractiveActions.cpp (InteractiveActions::GetAPs).
 
 INT16 GetAPsToJumpOver(SOLDIERTYPE *pSoldier)
 {

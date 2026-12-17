@@ -54,6 +54,7 @@
 #include "exit grids.h"
 #include "structure wrap.h"
 #include "Handle Items.h"	// travnik: interactive actions - INTERACTIVE_STRUCTURE
+#include "Feature/InteractiveActions/InteractiveActions.h"	// travnik: interactive actions
 #include "soldier add.h"
 #include "Random.h"
 #include "english.h"
@@ -4412,9 +4413,9 @@ INT8 DrawUIMovementPath( SOLDIERTYPE *pSoldier, INT32 usMapPos, UINT32 uiFlags )
 		}
 
 		UINT16 structindex;
-		UINT16 possibleaction = InteractiveActionPossibleAtGridNo(usMapPos, pSoldier->pathing.bLevel, structindex);
+		UINT16 possibleaction = InteractiveActions::PossibleAtGridNo(usMapPos, pSoldier->pathing.bLevel, structindex);
 
-		sAPCost = GetAPsForInteractiveAction(pSoldier, possibleaction);
+		sAPCost = InteractiveActions::GetAPs(pSoldier, possibleaction);
 		sAPCost += UIPlotPath(pSoldier, sActionGridNo, NO_COPYROUTE, fPlot, TEMPORARY, (UINT16)pSoldier->usMovementMode, NOT_STEALTH, FORWARD, pSoldier->bActionPoints);
 
 		if (sActionGridNo != pSoldier->sGridNo)
@@ -4740,7 +4741,7 @@ BOOLEAN UIMouseOnValidAttackLocation( SOLDIERTYPE *pSoldier )
 		}
 
 		UINT16 structindex;
-		UINT16 possibleaction = InteractiveActionPossibleAtGridNo( usMapPos, pSoldier->pathing.bLevel, structindex );
+		UINT16 possibleaction = InteractiveActions::PossibleAtGridNo( usMapPos, pSoldier->pathing.bLevel, structindex );
 		if ( possibleaction )
 		{
 			return TRUE;
