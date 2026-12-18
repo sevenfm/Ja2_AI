@@ -1354,11 +1354,25 @@ void DistributePossibleItemsToVectors(void)
 				gIMPPossibleItems[RTHIGHPOCKPOS].push_back(std::make_pair(usItem, Item[usItem].szItemName));
 				break;
 			}
+			// Gemini: allow buying LBE gear (e.g. Radio Set, spare packs) into backpack big pockets
+			for (size_t i = BIGPOCK4POS; i < MEDPOCK1POS; ++i)
+			{
+				gIMPPossibleItems[i].push_back(std::make_pair(usItem, Item[usItem].szItemName));
+			}
 		}
 		else if (Item[usItem].usItemClass & IC_FACE)
 		{
 			gIMPPossibleItems[HEAD1POS].push_back(std::make_pair(usItem, Item[usItem].szItemName));
 			gIMPPossibleItems[HEAD2POS].push_back(std::make_pair(usItem, Item[usItem].szItemName));
+			// Gemini: allow buying spare face items (e.g. NVG + Sun Goggles + Extended Ear) into backpack pockets
+			for (size_t i = BIGPOCK4POS; i < MEDPOCK1POS; ++i)
+			{
+				gIMPPossibleItems[i].push_back(std::make_pair(usItem, Item[usItem].szItemName));
+			}
+			for (size_t i = SMALLPOCK24POS; i < NUM_INV_SLOTS; ++i)
+			{
+				gIMPPossibleItems[i].push_back(std::make_pair(usItem, Item[usItem].szItemName));
+			}
 		}
 		else if (Item[usItem].usItemClass & (IC_GRENADE | IC_BOMB))
 		{
