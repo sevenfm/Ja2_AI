@@ -34,6 +34,15 @@
     <Filter Include="SaveSections\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556606}</UniqueIdentifier>
     </Filter>
+    <Filter Include="InitialInventory">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InitialInventory\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556607}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InitialInventory\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556608}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -383,6 +392,12 @@
     </ClInclude>
     <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
       <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InitialInventory\InitialInventoryPolicy.h">
+      <Filter>InitialInventory\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InitialInventory\InitialInventoryOptimizer.h">
+      <Filter>InitialInventory\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -892,6 +907,12 @@
     </ClCompile>
     <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
       <Filter>SaveSections\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InitialInventory\InitialInventoryPolicy.cpp">
+      <Filter>InitialInventory\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InitialInventory\InitialInventoryOptimizer.cpp">
+      <Filter>InitialInventory\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

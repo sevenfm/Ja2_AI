@@ -1421,8 +1421,36 @@ void DistributePossibleItemsToVectors(void)
 	SetChoiceForPocket(MEDPOCK1POS, 1, 1);
 
 	SetChoiceForPocket(VESTPOCKPOS, 1, 1);
-	SetChoiceForPocket(CPACKPOCKPOS, 1, 1);
 	SetChoiceForPocket(BPACKPOCKPOS, 1, 1);
+	// Gemini: begin - avoid auto-selecting an incompatible CPACK+BPACK default pair (manual selection remains unrestricted)
+	{
+		INT16 sDefaultBP = gIMPPocketSelectedItems[BPACKPOCKPOS].first;
+		UINT32 uiBPCombo = (sDefaultBP > 0) ? LoadBearingEquipment[Item[sDefaultBP].ubClassIndex].lbeCombo : 0;
+		INT32 iCompatCPIndex = 0;
+		if (sDefaultBP == 0)
+		{
+			if (gIMPPossibleItems[CPACKPOCKPOS].size() > 1)
+				iCompatCPIndex = 1;
+		}
+		else if (uiBPCombo != 0)
+		{
+			for (size_t i = 1; i < gIMPPossibleItems[CPACKPOCKPOS].size(); ++i)
+			{
+				INT16 sCP = gIMPPossibleItems[CPACKPOCKPOS][i].first;
+				if (sCP > 0)
+				{
+					UINT32 uiCPCombo = LoadBearingEquipment[Item[sCP].ubClassIndex].lbeCombo;
+					if (uiCPCombo != 0 && (uiCPCombo & uiBPCombo) != 0)
+					{
+						iCompatCPIndex = (INT32)i;
+						break;
+					}
+				}
+			}
+		}
+		SetChoiceForPocket(CPACKPOCKPOS, iCompatCPIndex, 1);
+	}
+	// Gemini: end
 	SetChoiceForPocket(LTHIGHPOCKPOS, 1, 1);
 	SetChoiceForPocket(RTHIGHPOCKPOS, 1, 1);
 

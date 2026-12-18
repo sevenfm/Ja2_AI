@@ -139,6 +139,8 @@
     <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h" />
     <ClInclude Include="..\Feature\SaveSections\SaveSections.h" />
     <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h" />
+    <ClInclude Include="..\Feature\InitialInventory\InitialInventoryPolicy.h" />
+    <ClInclude Include="..\Feature\InitialInventory\InitialInventoryOptimizer.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp" />
@@ -310,6 +312,8 @@
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootRandomItems.cpp" />
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSecurity.cpp" />
     <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp" />
+    <ClCompile Include="..\Feature\InitialInventory\InitialInventoryPolicy.cpp" />
+    <ClCompile Include="..\Feature\InitialInventory\InitialInventoryOptimizer.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{433FBCC4-F612-489C-AA28-CCD6CF27D80C}</ProjectGuid>
