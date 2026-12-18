@@ -8367,6 +8367,8 @@ STR16	szBackgroundText_Value[]=
 	L" %s%d%% effectiveness as spotter for fellow snipers\n",	// TODO.Translate
 
 	L" refuses to take off certain item\n",	//TODO.Translate
+	// travnik: interactive actions - Flugente port (r8278)
+	L" hacking skill: %s%d\n",	//TODO.Translate
 };
 
 STR16		szBackgroundTitleText[] =	// TODO.Translate
@@ -9080,6 +9082,22 @@ STR16 szGearTemplateText[] =
 	L"%s is not in that sector.",
 	L"%s could not equip %s.",
 	L"We cannot attach %s (item %d) as that might damage items.",
+};
+
+// travnik: interactive actions - Flugente port (r8278)
+STR16	szInteractiveActionText[] =
+{
+	L"%s starts hacking.",
+	L"%s accesses the computer, but finds nothing of interest.",
+	L"%s is not skilled enough to hack the computer.",
+	L"%s reads the file, but learns nothing new.",
+
+	L"%s can't make sense out of this.",
+	L"%s couldn't use the watertap.",
+	L"%s has bought a %s.",
+	L"%s doesn't have enough money. That's just embarassing.",
+
+	L"%s drank from water tap",
 };
 
 #endif //POLISH

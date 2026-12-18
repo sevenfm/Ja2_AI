@@ -1325,6 +1325,12 @@ static BOOLEAN HandleSoldierPendingActionAtDest( SOLDIERTYPE *pSoldier, BOOLEAN 
         pSoldier->EVENT_SoldierBeginGiveItem( );
         pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
     }
+    // travnik: interactive actions - Flugente port (r8278)
+    else if ( pSoldier->aiData.ubPendingAction == MERC_INTERACTIVEACTION )
+    {
+        pSoldier->EVENT_SoldierInteractiveAction( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+    }
 
     if ( fNoAPsForPendingAction )
     {

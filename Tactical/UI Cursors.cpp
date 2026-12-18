@@ -19,6 +19,8 @@
 	#include "cursors.h"
 	#include "cursor control.h"
 	#include "structure wrap.h"
+	#include "Handle Items.h"	// travnik: interactive actions - INTERACTIVE_STRUCTURE
+	#include "Feature/InteractiveActions/InteractiveActions.h"
 	#include "physics.h"
 	#include "soldier macros.h"
 	#include "text.h"
@@ -292,6 +294,12 @@ UINT8	GetProperItemCursor( UINT8 ubSoldierID, UINT16 ubItemIndex, INT32 usMapPos
 		case APPLYITEMCURS:
 
 			ubCursorID = HandleApplyItemCursor( pSoldier, sTargetGridNo, uiCursorFlags );
+			break;
+
+		// travnik: interactive actions - Flugente port (r8278)
+		case INTERACTIVEACTIONCURS:
+
+			ubCursorID = InteractiveActions::GetCursor( pSoldier, sTargetGridNo, uiCursorFlags );
 			break;
 
 		case INVALIDCURS:
@@ -2395,6 +2403,9 @@ UINT8 HandleApplyItemCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT32 uiCurs
 	return( APPLYITEM_RED_UICURSOR );
 }
 
+// travnik: interactive actions - Flugente port (r8278): cursor selection moved to
+// Feature/InteractiveActions/InteractiveActions.cpp (InteractiveActions::GetCursor).
+
 void HandleEndConfirmCursor( SOLDIERTYPE *pSoldier )
 {
 	UINT16	usInHand;
@@ -2963,6 +2974,21 @@ UINT8 GetActionModeCursor( SOLDIERTYPE *pSoldier )
 		else
 		{
 			ubCursor = APPLYITEMCURS;
+		}
+	}
+
+	// travnik: interactive actions - Flugente port (r8278)
+	// we only check whether an action is possible in principle, not whether this particular guy can do it.
+	// only do this if the item doesn't already allow us to do something else
+	if ( ubCursor == INVALIDCURS || usInHand == NONE )
+	{
+		INT32 usMapPos = NOWHERE;
+		if ( GetMouseMapPos( &usMapPos ) )
+		{
+			UINT16 structindex;
+			UINT16 possibleaction = InteractiveActions::PossibleAtGridNo( usMapPos, pSoldier->pathing.bLevel, structindex );
+			if ( possibleaction > InteractiveActions::STRUCTURE_NO_ACTION )
+				ubCursor = INTERACTIVEACTIONCURS;
 		}
 	}
 

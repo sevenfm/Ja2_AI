@@ -2911,4 +2911,6 @@ extern STR16 szGearTemplateText[];
 // Flugente: IMP gear selection
 extern STR16	szIMPGearWebSiteText[];
 extern STR16	szIMPGearPocketText[];
+// travnik: interactive actions - Flugente port (r8278)
+extern STR16	szInteractiveActionText[];
 void this_is_the_Ja25RussianText_public_symbol(void);

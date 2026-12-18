@@ -252,6 +252,10 @@ enum {
 	// sevenfm:
 	BG_FETISH_ITEM,
 
+	// travnik: interactive actions - Flugente port (r8278). Appended before BG_MAX
+	// to keep existing background value indices stable.
+	BG_HACKERSKILL,			// hacking skill from 0 to 100, > 0 means hacking is possible
+
 	BG_MAX,
 };
 

@@ -1,0 +1,44 @@
+#ifndef __INTERACTIVE_ACTIONS_H
+#define __INTERACTIVE_ACTIONS_H
+
+#include "types.h"
+#include "Feature/InteractiveActions/InteractiveActionsTypes.h"
+
+class SOLDIERTYPE;
+
+// travnik: interactive actions - Flugente port (r8278, core commit 99f5be0e).
+// A structure (computer, file cabinet, water tap, soda machine, ...) can be
+// interacted with. Which structure maps to which action is defined in
+// TableData\Map\InteractiveActions.xml; the result is either handled here or
+// delegated to scripts\interactiveactions.lua.
+namespace InteractiveActions
+{
+	// travnik: load TableData\Map\InteractiveActions.xml into the module table.
+	BOOLEAN ReadStats( STR fileName );
+
+	// travnik: determine which interactive action (if any) is possible at this gridno.
+	// Multiple actions can fit; the best match (precise location > sector-specific >
+	// defined anywhere) is picked and its table index is returned via arusStructIndex.
+	UINT16 PossibleAtGridNo( INT32 sGridNo, UINT8 usLevel, UINT16& arusStructIndex );
+
+	// travnik: the skill a soldier brings to a given action type (0 = cannot do it).
+	UINT16 GetSkill( SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT8 usLevel, UINT16 usType );
+
+	// travnik: the AP cost of an action type.
+	INT16 GetAPs( SOLDIERTYPE* pSoldier, UINT16 usActionType );
+
+	// travnik: perform the action at this gridno (plays sounds, resolves the result).
+	void DoAction( INT32 sGridNo, SOLDIERTYPE* pSoldier );
+
+	// travnik: resolve the default result of an action (called directly or from lua).
+	void DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSuccess );
+
+	// travnik: single execution point for an action result. This is the seam that would be
+	// replaced by UpdateMultiTurnAction() if the feature is migrated to the MTA system.
+	void ExecuteResult( SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT16 possibleaction, INT32 difficulty, INT32 luaactionid, UINT16 skill );
+
+	// travnik: UI cursor for the interactive structure under the mouse (returns a UICursor id).
+	UINT8 GetCursor( SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT32 uiCursorFlags );
+}
+
+#endif

@@ -8339,6 +8339,8 @@ STR16	szBackgroundText_Value[]=
 	L" %s%d%% эффективность наблюдателя в снайперской паре\n",
 
 	L" отказывается снимать определенный предмет\n",
+	// travnik: interactive actions - Flugente port (r8278)
+	L" навык взлома: %s%d\n",
 };
 
 STR16		szBackgroundTitleText[] =	
@@ -9071,5 +9073,21 @@ STR16 szIMPGearPocketText[] =
 
 // Gemini: compile-time string-table size guards
 #include "TextTableAsserts.h"
+
+// travnik: interactive actions - Flugente port (r8278)
+STR16	szInteractiveActionText[] =
+{
+	L"%s начинает взлом.",
+	L"%s получает доступ к компьютеру, но не находит ничего интересного.",
+	L"%s недостаточно квалифицирован, чтобы взломать компьютер.",
+	L"%s читает файл, но не узнаёт ничего нового.",
+
+	L"%s не может в этом разобраться.",
+	L"%s не смог воспользоваться краном.",
+	L"%s купил %s.",
+	L"%s не хватает денег. Как неловко.",
+
+	L"%s попил из-под крана",
+};
 
 #endif //RUSSIAN

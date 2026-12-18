@@ -84,6 +84,13 @@
 #include "Map Screen Interface.h"		// added by Flugente
 #include "Map Screen Interface Map.h"	// added by Flugente
 
+// travnik: interactive actions - Flugente port (r8278)
+#include "Feature/InteractiveActions/InteractiveActions.h"
+#include "LuaInitNPCs.h"
+#include "LaptopSave.h"
+#include "Game Clock.h"
+#include "finances.h"
+
 extern BOOL GetBetterObject_InventoryPool(UINT16 usItem, INT16 status, UINT32& arLoop, UINT8& arIndex);
 extern BOOL GetFittingAmmo_InventoryPool(UINT8 usCalibre, UINT8 usAmmoType, UINT32& arLoop);
 
@@ -401,6 +408,68 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 		{
 			TacticalCharacterDialogue(pSoldier, QUOTE_REFUSING_ORDER);
 			return(ITEM_HANDLE_REFUSAL);
+		}
+	}
+
+	// travnik: interactive actions - Flugente port (r8278). Feature logic lives in
+	// Feature/InteractiveActions/; this is the legacy call point.
+	if (Item[usHandItem].ubCursor == INVALIDCURS || usHandItem == NONE)
+	{
+		UINT16 structindex;
+		UINT16 possibleaction = InteractiveActions::PossibleAtGridNo(sGridNo, pSoldier->pathing.bLevel, structindex);
+		if (possibleaction)
+		{
+			// ATE: AI CANNOT GO THROUGH HERE!
+			BOOLEAN	fHadToUseCursorPos = FALSE;
+
+			// See if we can get there
+			sActionGridNo = FindAdjacentGridEx(pSoldier, sGridNo, &ubDirection, &sAdjustedGridNo, TRUE, FALSE);
+			if (sActionGridNo == NOWHERE)
+			{
+				return(ITEM_HANDLE_CANNOT_GETTO_LOCATION);
+			}
+
+			// Calculate AP costs...
+			sAPCost = 0;
+			sAPCost += PlotPath(pSoldier, sActionGridNo, NO_COPYROUTE, FALSE, TEMPORARY, (UINT16)pSoldier->usMovementMode, NOT_STEALTH, FORWARD, pSoldier->bActionPoints);
+
+			if (EnoughPoints(pSoldier, sAPCost, 0, fFromUI))
+			{
+				// OK, set UI
+				SetUIBusy(pSoldier->ubID);
+
+				// CHECK IF WE ARE AT THIS GRIDNO NOW
+				if (pSoldier->sGridNo != sActionGridNo)
+				{
+					// SEND PENDING ACTION
+					pSoldier->aiData.ubPendingAction = MERC_INTERACTIVEACTION;
+
+					pSoldier->aiData.sPendingActionData2 = sGridNo;
+
+					pSoldier->aiData.bPendingActionData3 = (INT8)(possibleaction);
+					pSoldier->aiData.ubPendingActionAnimCount = 0;
+
+					// WALK UP TO DEST FIRST
+					pSoldier->EVENT_InternalGetNewSoldierPath(sActionGridNo, pSoldier->usMovementMode, FALSE, TRUE);
+				}
+				else
+				{
+					pSoldier->EVENT_SoldierInteractiveAction(sAdjustedGridNo, possibleaction);
+
+					UnSetUIBusy(pSoldier->ubID);
+				}
+
+				if (fFromUI)
+				{
+					guiPendingOverrideEvent = A_CHANGE_TO_MOVE;
+				}
+
+				return(ITEM_HANDLE_OK);
+			}
+			else
+			{
+				return(ITEM_HANDLE_NOAPS);
+			}
 		}
 	}
 
@@ -7865,4 +7934,3 @@ std::string GetNameToTileSet(UINT8 aIndex)
 
 	return "";
 }
-

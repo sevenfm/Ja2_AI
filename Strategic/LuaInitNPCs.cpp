@@ -26,6 +26,7 @@
 #include "Handle Items.h"
 #include "Overhead.h"
 #include "LuaInitNPCs.h"
+#include "Feature/InteractiveActions/InteractiveActions.h"	// travnik: interactive actions
 #include "ShopKeeper Interface.h"
 #include "Explosion Control.h"
 #include "soldier tile.h"
@@ -877,6 +878,8 @@ static int l_SetModderLUAFact(lua_State *L);
 static int l_GetNumHostilesInSector(lua_State *L);
 static int l_NumNonPlayerTeamInSector(lua_State *L);
 static int l_GiveExp(lua_State *L);
+// travnik: interactive actions - Flugente port (r8278)
+static int l_DoInteractiveActionDefaultResult(lua_State *L);
 static int l_HealBoxers(lua_State *L);
 static int l_PlaySound(lua_State *L);
 static int l_HasItemInInventory(lua_State *L);
@@ -1764,6 +1767,8 @@ void IniFunction(lua_State *L, BOOLEAN bQuests)
 	lua_register(L, "GetNumHostilesInSector", l_GetNumHostilesInSector);
 	lua_register(L, "NumNonPlayerTeamInSector", l_NumNonPlayerTeamInSector);
 	lua_register(L, "GiveExp", l_GiveExp);
+	// travnik: interactive actions - Flugente port (r8278)
+	lua_register(L, "DoInteractiveActionDefaultResult", l_DoInteractiveActionDefaultResult);
 	lua_register(L, "HealBoxers", l_HealBoxers);
 	lua_register(L, "PlaySound", l_PlaySound);
 	lua_register(L, "HasItemInInventory", l_HasItemInInventory);
@@ -2532,6 +2537,9 @@ void LuaHandleSectorLiberation( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, B
 
 	lua_settop(_LS(), 0);
 }
+
+// travnik: interactive actions - Flugente port (r8278): the lua bridge moved to
+// Feature/InteractiveActions/InteractiveActionsLua.cpp (InteractiveActions::HandleLuaResult).
 
 BOOLEAN LetLuaGameInit(UINT8 Init)
 {
@@ -12908,6 +12916,21 @@ static int l_GiveExp(lua_State* L)
 		{
 			StatChange(MercPtrs[ubID], ubStat, usNumChances, FROM_SUCCESS);
 		}
+	}
+
+	return 0;
+}
+
+// travnik: interactive actions - Flugente port (r8278)
+static int l_DoInteractiveActionDefaultResult(lua_State* L)
+{
+	if (lua_gettop(L) >= 3)
+	{
+		INT32 sGridNo = (INT32)lua_tointeger(L, 1);
+		UINT8 ubID = (UINT8)lua_tointeger(L, 2);
+		BOOLEAN success = (BOOLEAN)lua_tointeger(L, 3);
+
+		InteractiveActions::DefaultResult(sGridNo, ubID, success);
 	}
 
 	return 0;

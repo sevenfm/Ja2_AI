@@ -14,6 +14,7 @@
 #include "structure wrap.h"
 #include "dialogue control.h"
 #include "items.h"
+#include "Handle Items.h"
 #include "rt time defines.h"
 #include "ai.h"
 #include "handle ui.h"
@@ -3889,6 +3890,9 @@ INT16 GetAPsForMultiTurnAction(SOLDIERTYPE *pSoldier, UINT8 usActionType)
 
 	return sAPCost;
 }
+
+// travnik: interactive actions - Flugente port (r8278): AP cost moved to
+// Feature/InteractiveActions/InteractiveActions.cpp (InteractiveActions::GetAPs).
 
 INT16 GetAPsToJumpOver(SOLDIERTYPE *pSoldier)
 {
