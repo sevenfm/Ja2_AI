@@ -18,6 +18,16 @@ namespace InitialInventory
 	// - When fDropOverflowToSector is FALSE (during HireMerc while IN_TRANSIT), genuine overflow
 	//   is temporarily held in unused slots so nothing is lost before arrival.
 	void OptimizeHiredMercInventory(SOLDIERTYPE* pSoldier, BOOLEAN fIsDayTime, BOOLEAN fDropOverflowToSector);
+
+	// Returns TRUE if the merc is currently wearing vision goggles unsuitable for the current
+	// time of day / underground light condition (respects gGameExternalOptions.smartGoggleSwitch).
+	BOOLEAN HasBadVisionGoggles(SOLDIERTYPE* pSoldier);
+
+	// Smart vision-goggle swap (Shift+N / tactical action):
+	// Equips the best light-appropriate vision goggles from pockets or attachments, or unequips
+	// light-inappropriate goggles into HELMETPOS/pockets. Never touches non-goggle face items
+	// (gas masks, scuba masks, Extended Ear, Walkman) or reorganizes the rest of the inventory.
+	void SwapVisionGoggles(SOLDIERTYPE* pSoldier);
 }
 
 #endif

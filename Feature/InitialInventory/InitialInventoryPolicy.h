@@ -46,6 +46,11 @@ namespace InitialInventory
 		int32_t head2ItemIndex = -1;
 	};
 
+	bool IsVisionGoggle(const FaceItemSpec& spec) noexcept;
+	bool IsVisionGoggleBadForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept;
+	// Returns > 0 for vision goggles beneficial in the current light condition, or -1 if unsuitable/not a vision goggle.
+	int32_t ScoreVisionGoggle(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept;
+
 	bool IsFaceItemAllowedForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept;
 	int32_t ScoreFaceItem(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept;
 

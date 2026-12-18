@@ -6,13 +6,17 @@
 #include "InitialInventoryPolicy.h"
 
 #include "builddefines.h"
+#include "Animation Control.h"
 #include "Debug.h"
+#include "Game Clock.h"
 #include "GameSettings.h"
 #include "Handle Items.h"
+#include "Interface.h"
 #include "Isometric Utils.h"
 #include "Item Types.h"
 #include "Items.h"
 #include "Map Information.h"
+#include "mapscreen.h"
 #include "merc entering.h"
 #include "message.h"
 #include "Overhead.h"
@@ -21,6 +25,7 @@
 #include "strategic.h"
 #include "StrategicMap.h"
 #include "Tactical Save.h"
+#include "Text.h"
 #include "Weapons.h"
 #include "World Items.h"
 #include "WorldDef.h"
@@ -125,6 +130,89 @@ namespace InitialInventory
 			return count;
 		}
 
+		FaceItemSpec BuildFaceItemSpec(const OBJECTTYPE& obj, int32_t itemIndex) noexcept
+		{
+			FaceItemSpec spec;
+			spec.itemIndex = itemIndex;
+			if (!obj.exists() || obj.usItem == NOTHING)
+			{
+				return spec;
+			}
+			const UINT16 usItem = obj.usItem;
+			spec.nightVisionBonus = Item[usItem].nightvisionrangebonus;
+			spec.dayVisionBonus = Item[usItem].dayvisionrangebonus;
+			spec.brightLightVisionBonus = Item[usItem].brightlightvisionrangebonus;
+			spec.caveVisionBonus = Item[usItem].cavevisionrangebonus;
+			spec.visionBonus = Item[usItem].visionrangebonus;
+			spec.hearingBonus = Item[usItem].hearingrangebonus;
+			spec.isGasMask = (Item[usItem].gasmask != FALSE);
+			spec.isScubaMask = (HasItemFlag(usItem, SCUBA_MASK) != FALSE);
+			spec.isRobotRemote = (Item[usItem].robotremotecontrol != FALSE);
+			spec.isWalkman = (Item[usItem].walkman != FALSE);
+			spec.status = (obj[0] != nullptr) ? static_cast<uint8_t>(obj[0]->data.objectStatus) : 100;
+			return spec;
+		}
+
+		void TransferHostBatteryToNvg(OBJECTTYPE& hostObj, OBJECTTYPE& nvgObj)
+		{
+			if (!nvgObj.exists() || !hostObj.exists())
+			{
+				return;
+			}
+			if (!Item[nvgObj.usItem].needsbatteries || FindAttachedBatteries(&nvgObj) != nullptr)
+			{
+				return;
+			}
+			OBJECTTYPE* pBattery = FindAttachedBatteries(&hostObj);
+			if (pBattery == nullptr)
+			{
+				return;
+			}
+			OBJECTTYPE detachedBattery;
+			if (hostObj.RemoveAttachment(pBattery, &detachedBattery, 0, nullptr, FALSE, FALSE) && detachedBattery.exists())
+			{
+				if (!nvgObj.AttachObject(nullptr, &detachedBattery, FALSE))
+				{
+					hostObj.AttachObject(nullptr, &detachedBattery, FALSE);
+				}
+			}
+		}
+
+		bool IsPocketLockedInCombat(const SOLDIERTYPE* pSoldier, int slot) noexcept
+		{
+			if (slot < BIGPOCKSTART || slot >= NUM_INV_SLOTS)
+			{
+				return false;
+			}
+			if ((gTacticalStatus.uiFlags & INCOMBAT) == 0)
+			{
+				return false;
+			}
+			if (icLBE[slot] != BPACKPOCKPOS)
+			{
+				return false;
+			}
+			return (!pSoldier->flags.ZipperFlag || gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND);
+		}
+
+		bool TryStashReplacedGoggle(SOLDIERTYPE* pSoldier, INT8 headSlot)
+		{
+			if (!pSoldier->inv[headSlot].exists())
+			{
+				return true;
+			}
+			if (pSoldier->inv[HELMETPOS].exists() &&
+				pSoldier->inv[HELMETPOS].AttachObject(pSoldier, &pSoldier->inv[headSlot], FALSE))
+			{
+				return !pSoldier->inv[headSlot].exists();
+			}
+			if (PlaceInAnyPocket(pSoldier, &pSoldier->inv[headSlot], FALSE))
+			{
+				return !pSoldier->inv[headSlot].exists();
+			}
+			return false;
+		}
+
 		// Extracts helmet-attached face goggles (e.g., NVGs/sungoggles) back into the loose pool
 		// so day/night selection can equip them when appropriate, or re-attach them if unneeded.
 		void ExtractHelmetAttachedGoggles(OBJECTTYPE& helmetObj, std::vector<OBJECTTYPE>& pool)
@@ -156,23 +244,7 @@ namespace InitialInventory
 				OBJECTTYPE detached;
 				if (helmetObj.RemoveAttachment(&toDetach[i], &detached, 0, nullptr, FALSE, FALSE) && detached.exists())
 				{
-					// Move helmet-mounted battery onto detached NVG if it needs batteries (matches SwapGoggles)
-					if (Item[detached.usItem].needsbatteries && FindAttachedBatteries(&detached) == nullptr)
-					{
-						OBJECTTYPE* pBattery = FindAttachedBatteries(&helmetObj);
-						if (pBattery != nullptr)
-						{
-							OBJECTTYPE detachedBattery;
-							if (helmetObj.RemoveAttachment(pBattery, &detachedBattery, 0, nullptr, FALSE, FALSE) && detachedBattery.exists())
-							{
-								if (!detached.AttachObject(nullptr, &detachedBattery, FALSE))
-								{
-									// Put battery back on helmet if it couldn't attach
-									helmetObj.AttachObject(nullptr, &detachedBattery, FALSE);
-								}
-							}
-						}
-					}
+					TransferHostBatteryToNvg(helmetObj, detached);
 					pool.push_back(detached);
 				}
 			}
@@ -675,25 +747,11 @@ namespace InitialInventory
 			{
 				continue;
 			}
-			const UINT16 usItem = pool[i].usItem;
-			if (Item[usItem].usItemClass != IC_FACE)
+			if (Item[pool[i].usItem].usItemClass != IC_FACE)
 			{
 				continue;
 			}
-			FaceItemSpec spec;
-			spec.itemIndex = static_cast<int32_t>(i);
-			spec.nightVisionBonus = Item[usItem].nightvisionrangebonus;
-			spec.dayVisionBonus = Item[usItem].dayvisionrangebonus;
-			spec.brightLightVisionBonus = Item[usItem].brightlightvisionrangebonus;
-			spec.caveVisionBonus = Item[usItem].cavevisionrangebonus;
-			spec.visionBonus = Item[usItem].visionrangebonus;
-			spec.hearingBonus = Item[usItem].hearingrangebonus;
-			spec.isGasMask = (Item[usItem].gasmask != FALSE);
-			spec.isScubaMask = (HasItemFlag(usItem, SCUBA_MASK) != FALSE);
-			spec.isRobotRemote = (Item[usItem].robotremotecontrol != FALSE);
-			spec.isWalkman = (Item[usItem].walkman != FALSE);
-			spec.status = (pool[i][0] != nullptr) ? static_cast<uint8_t>(pool[i][0]->data.objectStatus) : 100;
-			faceSpecs.push_back(spec);
+			faceSpecs.push_back(BuildFaceItemSpec(pool[i], static_cast<int32_t>(i)));
 		}
 
 		if (!faceSpecs.empty())
@@ -975,5 +1033,229 @@ namespace InitialInventory
 			pSoldier->DeleteSoldierLight();
 			pSoldier->PositionSoldierLight();
 		}
+	}
+
+	BOOLEAN HasBadVisionGoggles(SOLDIERTYPE* pSoldier)
+	{
+		if (pSoldier == nullptr || !gGameExternalOptions.smartGoggleSwitch)
+		{
+			return FALSE;
+		}
+
+		const bool isDayTime = (DayTime() != FALSE);
+		const bool isUnderground = (pSoldier->bSectorZ > 0);
+
+		for (int headSlot = HEAD1POS; headSlot <= HEAD2POS; ++headSlot)
+		{
+			const OBJECTTYPE& obj = pSoldier->inv[headSlot];
+			if (!obj.exists() || Item[obj.usItem].usItemClass != IC_FACE)
+			{
+				continue;
+			}
+			const FaceItemSpec spec = BuildFaceItemSpec(obj, headSlot);
+			if (IsVisionGoggleBadForLight(spec, isDayTime, isUnderground))
+			{
+				return TRUE;
+			}
+		}
+
+		return FALSE;
+	}
+
+	void SwapVisionGoggles(SOLDIERTYPE* pSoldier)
+	{
+		if (pSoldier == nullptr)
+		{
+			return;
+		}
+
+		const bool isDayTime = (DayTime() != FALSE);
+		const bool isUnderground = (pSoldier->bSectorZ > 0);
+
+		// 1. Pick target head slot: prefer a slot holding bad vision goggles, else any vision goggle,
+		//    else an empty head slot. Never overwrite non-goggle face items (gas mask, Extended Ear, etc.).
+		INT8 slotToUse = NO_SLOT;
+		for (int headSlot = HEAD1POS; headSlot <= HEAD2POS; ++headSlot)
+		{
+			const OBJECTTYPE& obj = pSoldier->inv[headSlot];
+			if (obj.exists() && Item[obj.usItem].usItemClass == IC_FACE)
+			{
+				const FaceItemSpec spec = BuildFaceItemSpec(obj, headSlot);
+				if (IsVisionGoggle(spec))
+				{
+					slotToUse = static_cast<INT8>(headSlot);
+					if (IsVisionGoggleBadForLight(spec, isDayTime, isUnderground))
+					{
+						break;
+					}
+				}
+			}
+			else if (!obj.exists() && slotToUse == NO_SLOT)
+			{
+				slotToUse = static_cast<INT8>(headSlot);
+			}
+		}
+
+		if (slotToUse == NO_SLOT)
+		{
+			return;
+		}
+
+		const INT8 otherHeadSlot = (slotToUse == HEAD1POS) ? HEAD2POS : HEAD1POS;
+		const UINT16 otherHeadItem = pSoldier->inv[otherHeadSlot].exists() ? pSoldier->inv[otherHeadSlot].usItem : NONE;
+
+		FaceItemSpec currentSpec;
+		int32_t currentScore = -1;
+		const bool hadGoggle = pSoldier->inv[slotToUse].exists();
+		if (hadGoggle)
+		{
+			currentSpec = BuildFaceItemSpec(pSoldier->inv[slotToUse], slotToUse);
+			currentScore = ScoreVisionGoggle(currentSpec, isDayTime, isUnderground);
+		}
+
+		// 2. Find the best strictly-better compatible vision goggle across pockets and attachments
+		//    (excluding HEAD1POS/HEAD2POS to prevent self-swapping, and respecting locked backpacks in combat).
+		OBJECTTYPE* pBestObj = nullptr;
+		INT8 bestSlot = NO_SLOT;
+		UINT8 bestSubObj = 0;
+		bool bestIsAttach = false;
+		int32_t bestScore = currentScore;
+
+		for (int slot = HELMETPOS; slot < NUM_INV_SLOTS; ++slot)
+		{
+			if (slot == HEAD1POS || slot == HEAD2POS)
+			{
+				continue;
+			}
+			if (IsPocketLockedInCombat(pSoldier, slot))
+			{
+				continue;
+			}
+			if (!pSoldier->inv[slot].exists())
+			{
+				continue;
+			}
+
+			// Loose goggle in hand/pocket slot
+			if (slot >= HANDPOS && Item[pSoldier->inv[slot].usItem].usItemClass == IC_FACE)
+			{
+				if (otherHeadItem == NONE || CompatibleFaceItem(pSoldier->inv[slot].usItem, otherHeadItem))
+				{
+					const FaceItemSpec spec = BuildFaceItemSpec(pSoldier->inv[slot], slot);
+					const int32_t score = ScoreVisionGoggle(spec, isDayTime, isUnderground);
+					if (score > 0 && score > bestScore)
+					{
+						bestScore = score;
+						pBestObj = &pSoldier->inv[slot];
+						bestSlot = static_cast<INT8>(slot);
+						bestSubObj = 0;
+						bestIsAttach = false;
+					}
+				}
+			}
+
+			// Goggles attached to helmet, vest, or carried gear
+			for (UINT8 sub = 0; sub < pSoldier->inv[slot].ubNumberOfObjects; ++sub)
+			{
+				StackedObjectData* pData = pSoldier->inv[slot][sub];
+				if (pData == nullptr)
+				{
+					continue;
+				}
+				for (attachmentList::iterator it = pData->attachments.begin();
+					it != pData->attachments.end();
+					++it)
+				{
+					if (!it->exists() || Item[it->usItem].usItemClass != IC_FACE)
+					{
+						continue;
+					}
+					if (otherHeadItem != NONE && !CompatibleFaceItem(it->usItem, otherHeadItem))
+					{
+						continue;
+					}
+					const FaceItemSpec spec = BuildFaceItemSpec(*it, slot);
+					const int32_t score = ScoreVisionGoggle(spec, isDayTime, isUnderground);
+					if (score > 0 && score > bestScore)
+					{
+						bestScore = score;
+						pBestObj = &(*it);
+						bestSlot = static_cast<INT8>(slot);
+						bestSubObj = sub;
+						bestIsAttach = true;
+					}
+				}
+			}
+		}
+
+		// 3. Apply swap, equip, or unequip
+		if (pBestObj != nullptr)
+		{
+			if (!hadGoggle)
+			{
+				if (!bestIsAttach)
+				{
+					pBestObj->MoveThisObjectTo(pSoldier->inv[slotToUse], 1, pSoldier, slotToUse);
+				}
+				else
+				{
+					OBJECTTYPE detached;
+					if (pSoldier->inv[bestSlot].RemoveAttachment(pBestObj, &detached, bestSubObj, pSoldier, FALSE, FALSE) && detached.exists())
+					{
+						detached.MoveThisObjectTo(pSoldier->inv[slotToUse], 1, pSoldier, slotToUse);
+						TransferHostBatteryToNvg(pSoldier->inv[bestSlot], pSoldier->inv[slotToUse]);
+					}
+				}
+			}
+			else if (!bestIsAttach && CanItemFitInPosition(pSoldier, &pSoldier->inv[slotToUse], bestSlot, TRUE))
+			{
+				SwapObjs(pSoldier, slotToUse, pBestObj, TRUE);
+			}
+			else if (bestIsAttach)
+			{
+				// Detach new goggle first so its helmet attachment slot is free for the old goggle
+				OBJECTTYPE detached;
+				if (pSoldier->inv[bestSlot].RemoveAttachment(pBestObj, &detached, bestSubObj, pSoldier, FALSE, FALSE) && detached.exists())
+				{
+					if (TryStashReplacedGoggle(pSoldier, slotToUse))
+					{
+						detached.MoveThisObjectTo(pSoldier->inv[slotToUse], 1, pSoldier, slotToUse);
+						TransferHostBatteryToNvg(pSoldier->inv[bestSlot], pSoldier->inv[slotToUse]);
+					}
+					else
+					{
+						// Roll back cleanly if no helmet slot or active pocket can hold the old goggle
+						pSoldier->inv[bestSlot].AttachObject(nullptr, &detached, FALSE, bestSubObj);
+						CHAR16 zTemp[100];
+						swprintf(zTemp, Message[STR_CANNOT_ATTACH_ANY_SLOT], ItemNames[pSoldier->inv[slotToUse].usItem]);
+						ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, zTemp);
+					}
+				}
+			}
+			else
+			{
+				// Non-attached goggle in a slot that cannot accept the old goggle directly
+				if (TryStashReplacedGoggle(pSoldier, slotToUse))
+				{
+					pBestObj->MoveThisObjectTo(pSoldier->inv[slotToUse], 1, pSoldier, slotToUse);
+				}
+				else
+				{
+					CHAR16 zTemp[100];
+					swprintf(zTemp, Message[STR_CANNOT_ATTACH_ANY_SLOT], ItemNames[pSoldier->inv[slotToUse].usItem]);
+					ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, zTemp);
+				}
+			}
+		}
+		else if (hadGoggle && IsVisionGoggleBadForLight(currentSpec, isDayTime, isUnderground))
+		{
+			TryStashReplacedGoggle(pSoldier, slotToUse);
+		}
+
+		fCharacterInfoPanelDirty = TRUE;
+		fTeamPanelDirty = TRUE;
+		fInterfacePanelDirty = DIRTYLEVEL2;
+		pSoldier->DeleteSoldierLight();
+		pSoldier->PositionSoldierLight();
 	}
 }

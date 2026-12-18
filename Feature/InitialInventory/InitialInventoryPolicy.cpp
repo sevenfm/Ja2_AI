@@ -6,6 +6,99 @@
 
 namespace InitialInventory
 {
+	bool IsVisionGoggle(const FaceItemSpec& spec) noexcept
+	{
+		if (spec.isGasMask || spec.isScubaMask || spec.isRobotRemote)
+		{
+			return false;
+		}
+		return (spec.nightVisionBonus != 0 ||
+				spec.dayVisionBonus != 0 ||
+				spec.brightLightVisionBonus != 0 ||
+				spec.caveVisionBonus != 0);
+	}
+
+	bool IsVisionGoggleBadForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept
+	{
+		if (!IsVisionGoggle(spec))
+		{
+			return false;
+		}
+
+		if (isUnderground)
+		{
+			if (spec.caveVisionBonus < 0)
+			{
+				return true;
+			}
+			if (spec.dayVisionBonus > 0 && spec.caveVisionBonus <= 0)
+			{
+				return true;
+			}
+			if (spec.nightVisionBonus > 0 && spec.caveVisionBonus <= 0 && spec.hearingBonus <= 0)
+			{
+				return true;
+			}
+			return false;
+		}
+
+		if (isDayTime)
+		{
+			if (spec.nightVisionBonus > 0 ||
+				spec.dayVisionBonus < 0 ||
+				spec.brightLightVisionBonus < 0 ||
+				(spec.dayVisionBonus + spec.brightLightVisionBonus) < 0)
+			{
+				return true;
+			}
+			return false;
+		}
+
+		// Surface nighttime
+		if (spec.nightVisionBonus < 0)
+		{
+			return true;
+		}
+		if (spec.dayVisionBonus > 0 && spec.nightVisionBonus <= 0)
+		{
+			return true;
+		}
+		return false;
+	}
+
+	int32_t ScoreVisionGoggle(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept
+	{
+		if (!IsVisionGoggle(spec) || spec.visionBonus < 0)
+		{
+			return -1;
+		}
+		if (IsVisionGoggleBadForLight(spec, isDayTime, isUnderground))
+		{
+			return -1;
+		}
+
+		int32_t lightBonus = 0;
+		if (isUnderground)
+		{
+			lightBonus = static_cast<int32_t>(spec.caveVisionBonus);
+		}
+		else if (isDayTime)
+		{
+			lightBonus = static_cast<int32_t>(spec.dayVisionBonus) + static_cast<int32_t>(spec.brightLightVisionBonus);
+		}
+		else
+		{
+			lightBonus = static_cast<int32_t>(spec.nightVisionBonus);
+		}
+
+		if (lightBonus <= 0)
+		{
+			return -1;
+		}
+
+		return 100 + lightBonus * 10 + static_cast<int32_t>(spec.visionBonus) * 10 + static_cast<int32_t>(spec.status) / 10;
+	}
+
 	bool IsFaceItemAllowedForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept
 	{
 		if (spec.isGasMask || spec.isScubaMask || spec.isRobotRemote)
@@ -18,41 +111,18 @@ namespace InitialInventory
 			return false;
 		}
 
-		if (isUnderground)
-		{
-			if (spec.caveVisionBonus < 0)
-			{
-				return false;
-			}
-			if ((spec.dayVisionBonus > 0 || spec.brightLightVisionBonus > 0) && spec.caveVisionBonus <= 0)
-			{
-				return false;
-			}
-			if (spec.nightVisionBonus > 0 && spec.caveVisionBonus <= 0 && spec.hearingBonus <= 0)
-			{
-				return false;
-			}
-			return true;
-		}
-
-		if (isDayTime)
-		{
-			if (spec.nightVisionBonus > 0 || spec.dayVisionBonus < 0 || spec.brightLightVisionBonus < 0)
-			{
-				return false;
-			}
-			return true;
-		}
-
-		// Surface nighttime
-		if (spec.nightVisionBonus < 0)
+		if (IsVisionGoggleBadForLight(spec, isDayTime, isUnderground))
 		{
 			return false;
 		}
-		if ((spec.dayVisionBonus > 0 || spec.brightLightVisionBonus > 0) && spec.nightVisionBonus <= 0)
+
+		// Also avoid equipping day-only bright-light goggles (e.g. ballistic goggles) as initial gear at night/underground
+		if ((isUnderground && spec.brightLightVisionBonus > 0 && spec.caveVisionBonus <= 0) ||
+			(!isUnderground && !isDayTime && spec.brightLightVisionBonus > 0 && spec.nightVisionBonus <= 0))
 		{
 			return false;
 		}
+
 		return true;
 	}
 
