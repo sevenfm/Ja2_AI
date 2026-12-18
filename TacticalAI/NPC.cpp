@@ -47,8 +47,6 @@
 #include "Soldier Profile.h"
 #include "BriefingRoom_Data.h"
 #include "Map Screen Helicopter.h"
-// sevenfm
-#include "Boxing.h"
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -1971,12 +1969,6 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 	{
 		zHiddenNames[ubNPC].Hidden = FALSE;
 		ShowNPCEncyclopediaEntry(ubNPC, TRUE);
-	}
-
-	// sevenfm: hackfix for Darren to initialize boxers
-	if(ubNPC == DARREN)
-	{
-		CheckOnBoxers();
 	}
 
 	pProfile = &(gMercProfiles[ubNPC]);

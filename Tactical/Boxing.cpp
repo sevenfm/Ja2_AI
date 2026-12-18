@@ -729,8 +729,8 @@ void ClearAllBoxerFlags( void )
 
 void HealBoxers(void)
 {
-	// Gemini: only heal living active boxers while in the San Mona boxing sector (D5)
-	if ( !IsBoxingSector() )
+	// Gemini: only heal living active boxers while in D5, and ensure boxer IDs are initialized even before talking to Darren
+	if ( !IsBoxingSector() || !CheckOnBoxers() )
 	{
 		return;
 	}
