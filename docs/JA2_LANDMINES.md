@@ -121,6 +121,16 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** `gubWorldMovementCosts[sSpot][ubDir][bLevel]` stores the cost of **stepping in direction `ubDir` to arrive AT `sSpot`** (coming from `sSpot - DirectionInc(ubDir)`), NOT the cost of leaving `sSpot` in direction `ubDir`. When testing whether a wall/fence blocks movement between `gridNo` and `neighbour = gridNo + DirectionInc(dir)`, checking `gubWorldMovementCosts[neighbour][gOppositeDirection[dir]][0]` inspects the **far edge of `neighbour`** (between `neighbour` and `neighbour + dir`) instead of the edge between `gridNo` and `neighbour`—both letting neighbours across a wall pass and rejecting reachable tiles in narrow 1-tile corridors.
 - **Check:** Always index `gubWorldMovementCosts[neighbour][dir][level]` using the travel direction `dir` *from* `gridNo` *to* `neighbour`, matching `FindAdjacentGridEx` (`Overhead.cpp:6032, 6041`).
 
+### `SetCurrentCursorFromDatabase()` Ignores `LoadCursorData()` Failure → Fatal `BltVideoObject(NULL)` Crash
+- **Where:** `Standard Gaming Platform/Cursor Control.cpp:131-135, 446, 526`, `Standard Gaming Platform/VObject.cpp:493`, `Utils/Cursors.cpp`
+- **Trap:** `SetCurrentCursorFromDatabase()` calls `LoadCursorData(uiCursorIndex)` without checking its boolean return value. When a newly added cursor `.sti` file is missing (e.g., player updated `Ja2_AI.exe` without updating `Data\CURSORS\`), `LoadCursorData()` returns `FALSE` leaving `hVObject == NULL`, and `SetCurrentCursorFromDatabase()` immediately calls `BltVideoObject(MOUSE_BUFFER, NULL, ...)` which throws an uncaught `SGP_THROW_IFFALSE(hSrcVObject != NULL, L"No Source Object")` fatal crash on hover.
+- **Check:** Any new cursor `.sti` added to `CursorFileDatabase[]` must be guarded by `FileExists()` (falling back to an existing vanilla cursor) and registered in `MainMenuScreen.cpp` startup asset checks per `CODING_GUIDELINES.md` §8.
+
+### `HandleSoldierArrivedAtFinalDestination()` Skips `UnSetUIBusy()` and Stationary Stance When `ubPendingAction != NO_PENDING_ACTION`
+- **Where:** `Tactical/Overhead.cpp:1429-1455, 1672-1745`
+- **Trap:** When a soldier finishes walking to `sFinalDestination` with `aiData.ubPendingAction != NO_PENDING_ACTION`, `HandleSoldierArrivedAtFinalDestination()` dispatches `HandleSoldierPendingActionAtDest()` and bypasses the `else` branch that calls `UnSetUIBusy(pSoldier->ubID)` and `pSoldier->SoldierGotoStationaryStance()`. Any `MERC_*` pending action that executes synchronously without starting a soldier animation leaves the soldier in `WALKING`/`RUNNING` (`ANIM_MOVING`) so `MoveMerc()` walks past the tile on subsequent frames, and leaves the turn-based UI locked (`SetUIBusy`).
+- **Check:** Any synchronous `EVENT_*` handler invoked from `HandleSoldierPendingActionAtDest()` (that does not trigger an animation whose end handler unlocks UI) must explicitly call `SoldierGotoStationaryStance()` and `UnSetUIBusy(this->ubID)`.
+
 ---
 
 ## 6. Strategic Movement, Enemy Groups & Event Queue
@@ -172,6 +182,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Where:** `Strategic/Hourly Update.cpp` (`HourlyQuestUpdate`), `GameDirectory/Data/Scripts/HourlyUpdate.lua`
 - **Trap:** When `gGameExternalOptions.fHourlyQuestLuaOnly` is enabled (default in `1.13` and modpacks), `HourlyQuestUpdate()` invokes Lua `HandleHourlyQuestUpdate()` and immediately `return`s, bypassing the C++ quest/boxing block below it. Placing a fix only in the lower C++ block leaves it inactive under Lua mode, while moving the call into shared `HourlyUpdate.lua` risks breaking older `.exe` builds.
 - **Check:** Place engine-level hourly invariants that must always run (regardless of `fHourlyQuestLuaOnly`) *above* the `if (gGameExternalOptions.fHourlyQuestLuaOnly)` early return so both C++ and Lua modes stay consistent and shared `HourlyUpdate.lua` remains backward-compatible.
+
+### `MODDER_LUA_DATA_MAX == 1000` & `l_GetModderLUAFact()` Stack-Leak Bug on Out-of-Range IDs
+- **Where:** `Strategic/LuaInitNPCs.cpp:908-909, 12842-12867`
+- **Trap:** `gubModderLuaData[MODDER_LUA_DATA_MAX]` has size `1000` (valid indices `0..999`) and is **not serialized** in savegames. Worse, when Lua calls `GetModderLUAFact(num)` with `num >= 1000`, `l_GetModderLUAFact()` skips `lua_pushinteger(...)` yet still returns `1`, so Lua receives the original input argument `num` back from the stack instead of `0` or `nil`, while `SetModderLUAFact(num, val)` silently no-ops.
+- **Check:** Never pass indices `>= 1000` to `GetModderLUAFact`/`SetModderLUAFact`, and never rely on `gubModderLuaData` for state that must survive save/load (use game facts or `SaveSections`).
 
 ---
 
