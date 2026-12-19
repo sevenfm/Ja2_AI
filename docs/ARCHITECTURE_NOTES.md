@@ -49,7 +49,8 @@ The solution builds from root `ja2_VS2022.vcxproj` plus static library projects:
 
 ### 2.4 Build, Analysis & Verification Pipeline
 - **Builds:** `python .agents/skills/ja2-review/scripts/ja2_build.py` (wraps VS2022 MSBuild for `--file`, `--project`, `--diff`, `--all`, `--configs Debug MapEditor`, and isolated `--asan` builds in `build/ASAN_<Config>/`).
-- **Static analysis:** `python .agents/skills/ja2-review/scripts/ja2_static_analyze.py` (Cppcheck + VS2022 `clang-tidy`).
+- **Static analysis:** `python .agents/skills/ja2-review/scripts/ja2_static_analyze.py` (Cppcheck + VS2022 `clang-tidy`; `--tool all` adds MSVC `/analyze`).
+- **MSVC-exact inspection:** `ja2_build.py --layout <STRUCT> [--compare-ref <base>]` (struct layout / savegame ABI diff), `--preprocess --file <tu.cpp> --lines A-B` (macro expansion), `--show-includes --file <tu.cpp> --why <header>` (include chains).
 - **Unit tests:** `python .agents/tests/run_tests.py` (standalone `doctest` suites for decoupled `Feature/` logic; supports `--asan`).
 - **Revision tags:** Automatic `rXXXX` Git tags are managed by `.github/workflows/auto-rev-tag.yml` on C/C++ changes; do not prefix commits manually.
 
