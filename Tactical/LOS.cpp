@@ -2576,7 +2576,8 @@ INT32 LOS_Soldier(SOLDIERTYPE *pStartSoldier, SOLDIERTYPE *pEndSoldier, UINT8 ub
 	if (ubForceReady == LOS_READY)
 		gbForceWeaponReady = true;
 	else if (ubForceReady == LOS_UNREADY)
-		gbForceWeaponNotReady = false;
+		// sevenfm_AI: LOS_UNREADY must force weapon not ready (was false)
+		gbForceWeaponNotReady = true;
 	else
 	{
 		gbForceWeaponReady = false;

@@ -2057,7 +2057,11 @@ BOOLEAN AICheckSpotUnderAttack(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fChec
 
 			if (sNewSpot != sSpot && gubWorldMovementCosts[sNewSpot][ubDirection][pSoldier->pathing.bLevel] < TRAVELCOST_BLOCKED)
 			{
-				return AICheckSpotUnderAttack(pSoldier, sSpot, fCheckSuccessfull, FALSE);
+				// sevenfm_AI: check adjacent tile sNewSpot and continue checking remaining directions if FALSE
+				if (AICheckSpotUnderAttack(pSoldier, sNewSpot, fCheckSuccessfull, FALSE))
+				{
+					return TRUE;
+				}
 			}
 		}
 	}
