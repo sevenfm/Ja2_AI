@@ -1561,8 +1561,10 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 		fInCombat = TRUE;
 	}
 
-	// sevenfm_AI: surface sectors with <GarrisonAI>2</GarrisonAI> or active overrun rush in <GarrisonAI>3</GarrisonAI> lift alert roaming caps for non-STATIONARY defenders
-	BOOLEAN fAggressiveGarrison = (GarrisonAggressive(pSoldier) ||
+	// sevenfm_AI: lift alert roaming caps for non-STATIONARY soldiers when RESTRICTED_ROAMING_RANGE is disabled,
+	// or for defenders in surface sectors with <GarrisonAI>2</GarrisonAI> / active overrun rush in <GarrisonAI>3</GarrisonAI>
+	BOOLEAN fUnrestrictedRoaming = (!gGameExternalOptions.fRestrictedRoamingRange ||
+		GarrisonAggressive(pSoldier) ||
 		(GarrisonDefendBuildings(pSoldier) && pSoldier->RushAttackActive()));
 
 	switch (pSoldier->aiData.bOrders)
@@ -1579,7 +1581,7 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 			return 5;
 		else
 		{
-			if (fAggressiveGarrison)
+			if (fUnrestrictedRoaming)
 				return MAX_ROAMING_RANGE;
 			if (fInCombat)
 				return TACTICAL_RANGE;
@@ -1592,7 +1594,7 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 			return 15;
 		else
 		{
-			if (fAggressiveGarrison)
+			if (fUnrestrictedRoaming)
 				return MAX_ROAMING_RANGE;
 			if (fInCombat)
 				return TACTICAL_RANGE;
@@ -1606,7 +1608,7 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 			return 10;	// from nextPatrolGrid, not whereIWas
 		else
 		{
-			if (fInCombat || fAggressiveGarrison)
+			if (fInCombat || fUnrestrictedRoaming)
 				return MAX_ROAMING_RANGE;
 			else
 				return TACTICAL_RANGE / 2;
@@ -1617,7 +1619,7 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 			return 25;
 		else
 		{
-			if (fInCombat || fAggressiveGarrison)
+			if (fInCombat || fUnrestrictedRoaming)
 				return MAX_ROAMING_RANGE;
 			else
 				return TACTICAL_RANGE * 2;
@@ -1628,7 +1630,7 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 			return 10;
 		else
 		{
-			if (fInCombat || fAggressiveGarrison)
+			if (fInCombat || fUnrestrictedRoaming)
 				return MAX_ROAMING_RANGE;
 			else
 				return TACTICAL_RANGE;

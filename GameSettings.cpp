@@ -2363,6 +2363,9 @@ void LoadGameExternalOptions()
 
 	// Lua 1.13 port: can extra civilians be created via LUA?
 	gGameExternalOptions.bExtraCivilians = iniReader.ReadBoolean( "Tactical Interface Settings", "ALLOW_EXTRA_CIVILIANS", FALSE, false );
+
+	// sevenfm_AI: Tactical AI options
+	gGameExternalOptions.fRestrictedRoamingRange = iniReader.ReadBoolean("Tactical AI", "RESTRICTED_ROAMING_RANGE", TRUE, false);
 }
 
 // SANDRO - externalization of all skill trait values and STOMP settings into separate file

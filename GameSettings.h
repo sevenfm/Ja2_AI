@@ -1603,6 +1603,9 @@ typedef struct
 	FLOAT fContainerLootMoneyProgressScale;
 	FLOAT fContainerLootEmptyChanceScale;
 
+	// sevenfm_AI: Tactical AI options (Ja2_Options.ini [Tactical AI])
+	BOOLEAN fRestrictedRoamingRange;
+
 } GAME_EXTERNAL_OPTIONS;
 
 typedef struct
