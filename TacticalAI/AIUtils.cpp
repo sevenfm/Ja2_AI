@@ -1561,57 +1561,94 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 	{
 		fPublicNoise = TRUE;
 	}
-	if (pSoldier->aiData.bUnderFire || GuySawEnemy(pSoldier, SEEN_3_TURNS_AGO) || fPublicNoise)
+	if (pSoldier->aiData.bUnderFire || GuySawEnemy(pSoldier))
 	{
 		fInCombat = TRUE;
 	}
 
 	switch (pSoldier->aiData.bOrders)
 	{
-	// JA2 GOLD: give non-NPCs a 5 tile roam range for cover in combat when being shot at
-	case STATIONARY:	if (pSoldier->ubProfile != NO_PROFILE || !fInCombat)
-							return 0;
-						else
-							return 5;
+		// JA2 GOLD: give non-NPCs a 5 tile roam range for cover in combat when being shot at
+	case STATIONARY:
+		if (pSoldier->ubProfile != NO_PROFILE || !fInCombat)
+			return 0;
+		else
+			return 5;
 
-	case ONGUARD:		if (!fRedAlert)
-							return 5;
-						else
-							return MAX_ROAMING_RANGE;
+	case ONGUARD:
+		if (!fRedAlert)
+			return 5;
+		else
+		{
+			if (fInCombat)
+				return TACTICAL_RANGE;
+			else
+				return TACTICAL_RANGE / 4;
+		}
 
-	case CLOSEPATROL:	if (!fRedAlert)
-							return 15;
-						else
-							return MAX_ROAMING_RANGE;
+	case CLOSEPATROL:
+		if (!fRedAlert)
+			return 15;
+		else
+		{
+			if (fInCombat)
+				return TACTICAL_RANGE;
+			else
+				return TACTICAL_RANGE / 2;
+		}
 
-	case POINTPATROL:	if (!fRedAlert)
-							return 10;	// from nextPatrolGrid, not whereIWas
-						else
-							return MAX_ROAMING_RANGE;
+	case POINTPATROL:
+		if (!fRedAlert)
+			return 10;	// from nextPatrolGrid, not whereIWas
+		else
+		{
+			if(fInCombat)
+				return MAX_ROAMING_RANGE;
+			else
+				return TACTICAL_RANGE / 2;
+		}
 
-	case RNDPTPATROL:	if (!fRedAlert)
-							return 10;	// from nextPatrolGrid, not whereIWas
-						else
-							return MAX_ROAMING_RANGE;
+	case RNDPTPATROL:
+		if (!fRedAlert)
+			return 10;	// from nextPatrolGrid, not whereIWas
+		else
+		{
+			if (fInCombat)
+				return MAX_ROAMING_RANGE;
+			else
+				return TACTICAL_RANGE / 2;
+		}
 
-	case FARPATROL:		if (!fRedAlert && !fPublicNoise)
-							return 25;
-						else
-							return MAX_ROAMING_RANGE;
+	case FARPATROL:
+		if (!fRedAlert && !fPublicNoise)
+			return 25;
+		else
+		{
+			if (fInCombat)
+				return MAX_ROAMING_RANGE;
+			else
+				return TACTICAL_RANGE * 2;
+		}
 
-	case ONCALL:		if (!fRedAlert && !fPublicNoise)
-							return 10;
-						else
-							return MAX_ROAMING_RANGE;
+	case ONCALL:
+		if (!fRedAlert && !fPublicNoise)
+			return 10;
+		else
+		{
+			if (fInCombat)
+				return MAX_ROAMING_RANGE;
+			else
+				return TACTICAL_RANGE;
+		}
 
 	case SEEKENEMY:		*pusFromGridNo = pSoldier->sGridNo; // from current position!
-						return MAX_ROAMING_RANGE;
+		return MAX_ROAMING_RANGE;
 	default:
 #ifdef BETAVERSION
-		sprintf(tempstr,"%s has invalid orders = %d",pSoldier->GetName(),pSoldier->aiData.bOrders);
+		sprintf(tempstr, "%s has invalid orders = %d", pSoldier->GetName(), pSoldier->aiData.bOrders);
 		PopMessage(tempstr);
 #endif
-		return(0);
+		return 0;
 	}
 }
 

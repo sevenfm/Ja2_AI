@@ -4023,6 +4023,8 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	INT32	iPathCost = 0;
 	INT32	sClimbGridNo = NOWHERE;
 	INT32	sBestClimbGridno = NOWHERE;
+	INT32	usOrigin;
+	UINT16	usMaxDist = RoamingRange(pSoldier, &usOrigin);
 
 	INT32   cnt;
 	INT8	bLevel;
@@ -4062,6 +4064,11 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 
 			if (PythSpacesAway(sCurrentGridNo, cnt) > max(TACTICAL_RANGE, PythSpacesAway(sCurrentGridNo, sClosestOpponent)))
 				continue;
+
+			if (SpacesAway(usOrigin, cnt) > usMaxDist)
+			{
+				continue;
+			}
 
 			if (bLevel > 0 && !FlatRoofAboveGridNo(cnt))
 				continue;

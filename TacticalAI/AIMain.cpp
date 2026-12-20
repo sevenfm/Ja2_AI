@@ -2865,7 +2865,7 @@ void CheckForChangingOrders(SOLDIERTYPE *pSoldier)
 		}
 		else if ( pSoldier->bTeam == ENEMY_TEAM )
 		{
-			if (!AICheckUnderground() && !InARoom(pSoldier->sGridNo))
+			if (!AICheckUnderground() && !InARoom(pSoldier->sGridNo) && !GarrisonDefense(pSoldier))
 			{
 				if (pSoldier->aiData.bOrders == ONGUARD || pSoldier->aiData.bOrders == CLOSEPATROL)
 				{
