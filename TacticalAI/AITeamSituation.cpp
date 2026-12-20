@@ -943,7 +943,7 @@ static BOOLEAN IsEnemyDefendingSurfaceSector(void)
 BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier)
 {
 	// sevenfm_AI: use sector control & encounter code so attacking forces are never treated as defending garrison,
-	// and apply surface SectorNames.xml <GarrisonAI> override (0 = default, 1 = defensive, 2 = aggressive)
+	// and apply surface SectorNames.xml <GarrisonAI> override (0 = default, 1 = defensive, 2 = aggressive, 3 = defend buildings)
 	if (!pSoldier || pSoldier->bTeam != ENEMY_TEAM || !IsEnemyDefendingSurfaceSector())
 	{
 		return FALSE;
@@ -959,6 +959,11 @@ BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier)
 	if (ubGarrisonAI == GARRISON_AI_DEFENSIVE)
 	{
 		return TRUE;
+	}
+
+	if (ubGarrisonAI == GARRISON_AI_DEFEND_BUILDINGS)
+	{
+		return pSoldier->RushAttackActive() ? FALSE : TRUE;
 	}
 
 	// make soldiers defensive in town except SEEKENEMY
@@ -980,6 +985,17 @@ BOOLEAN GarrisonAggressive(SOLDIERTYPE *pSoldier)
 	}
 
 	return (SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI == GARRISON_AI_AGGRESSIVE) ? TRUE : FALSE;
+}
+
+// sevenfm_AI: true for defending ENEMY_TEAM garrison in surface sectors configured with <GarrisonAI>3</GarrisonAI>
+BOOLEAN GarrisonDefendBuildings(SOLDIERTYPE *pSoldier)
+{
+	if (!pSoldier || pSoldier->bTeam != ENEMY_TEAM || !IsEnemyDefendingSurfaceSector())
+	{
+		return FALSE;
+	}
+
+	return (SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI == GARRISON_AI_DEFEND_BUILDINGS) ? TRUE : FALSE;
 }
 
 // count neutral civilians

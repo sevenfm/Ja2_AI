@@ -389,6 +389,9 @@ BOOLEAN AllowComplexAI(SOLDIERTYPE *pSoldier);
 BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier);
 // sevenfm_AI: returns TRUE when defending enemy garrison has <GarrisonAI>2</GarrisonAI> on current surface sector
 BOOLEAN GarrisonAggressive(SOLDIERTYPE *pSoldier);
+// sevenfm_AI: returns TRUE when defending enemy garrison has <GarrisonAI>3</GarrisonAI> on current surface sector
+BOOLEAN GarrisonDefendBuildings(SOLDIERTYPE *pSoldier);
+BOOLEAN TryOfficerBuildingDefenseRush(SOLDIERTYPE *pSoldier, INT32 sEnemySpot);
 
 UINT8 CountTeamCombat( INT8 bTeam );
 UINT8 CountTeamSeeSoldier( INT8 bTeam, SOLDIERTYPE *pSoldier );
@@ -416,6 +419,10 @@ BOOLEAN CheckArtilleryStrike( void );
 BOOLEAN CheckRoof( INT32 sGridNo );
 BOOLEAN CheckWindow(INT32 sSpot, UINT8 ubDirection, BOOLEAN fAllowClosed);
 BOOLEAN CheckClosedWindow(INT32 sSpot, UINT8 ubDirection);
+// sevenfm_AI: terrain helpers for building-defense window, corner, and hard-cover positioning
+BOOLEAN IsSpotNearWindow(INT32 sSpot);
+BOOLEAN HasHardCoverNearSpot(INT32 sSpot, INT8 bLevel);
+BOOLEAN IsSpotNearCorner(INT32 sSpot, INT8 bLevel);
 UINT8 AIEstimateAttackWeight(SOLDIERTYPE *pAttacker, INT32 sAttackerSpot, SOLDIERTYPE *pMe, INT32 sMySpot);
 BOOLEAN FindClosestVisibleSmoke( SOLDIERTYPE *pSoldier, INT32 &sSpot, INT8 &bLevel, BOOLEAN fOnlyGas, INT32 sMaxDistance = -1);
 BOOLEAN FindClosestGas(SOLDIERTYPE *pSoldier, INT32 &sSpot, INT8 &bLevel, INT32 sMaxDistance = -1);

@@ -569,6 +569,7 @@ enum
 	GARRISON_AI_DEFAULT = 0,
 	GARRISON_AI_DEFENSIVE = 1,
 	GARRISON_AI_AGGRESSIVE = 2,
+	GARRISON_AI_DEFEND_BUILDINGS = 3,
 };
 
 // Flugente: additional xml data for sectors
@@ -579,7 +580,7 @@ typedef struct
 	UINT8		usCurfewValue;			// determines wether mercs disguising as civilian are automatically discovered (certain sectors are 'restricted' to civilians)
 	INT8		sRadioScanModifier;		// modifies the scan range of the radio scan assignment in this sector
 	UINT16		usPrisonRoomNumber[MAX_PRISON_ROOMS];		// room numbers of prisons
-	UINT8		ubGarrisonAI;			// sevenfm_AI: 0 = default, 1 = force defensive, 2 = force aggressive (surface only)
+	UINT8		ubGarrisonAI;			// sevenfm_AI: 0 = default, 1 = force defensive, 2 = force aggressive, 3 = defend buildings (surface only)
 
 } SECTOR_EXT_DATA;
 

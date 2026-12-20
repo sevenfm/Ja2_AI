@@ -2456,6 +2456,158 @@ BOOLEAN CheckClosedWindow(INT32 sSpot, UINT8 ubDirection)
 	return FALSE;
 }
 
+// sevenfm_AI: begin - window, hard-cover, and corner positioning helpers for GARRISON_AI_DEFEND_BUILDINGS
+static BOOLEAN IsSpotAtWindow(INT32 sSpot)
+{
+	if (TileIsOutOfBounds(sSpot))
+	{
+		return FALSE;
+	}
+
+	for (UINT8 ubDir = NORTH; ubDir < NUM_WORLD_DIRECTIONS; ubDir += 2)
+	{
+		if (CheckWindow(sSpot, ubDir, TRUE))
+		{
+			return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
+BOOLEAN IsSpotNearWindow(INT32 sSpot)
+{
+	if (TileIsOutOfBounds(sSpot))
+	{
+		return FALSE;
+	}
+
+	if (IsSpotAtWindow(sSpot))
+	{
+		return TRUE;
+	}
+
+	UINT16 usRoomNo = RoomNo(sSpot);
+	for (UINT8 ubDir = NORTH; ubDir < NUM_WORLD_DIRECTIONS; ubDir += 2)
+	{
+		INT32 sAdj = NewGridNo(sSpot, (UINT16)DirectionInc(ubDir));
+		if (sAdj != sSpot && !TileIsOutOfBounds(sAdj) &&
+			gubWorldMovementCosts[sAdj][ubDir][0] < TRAVELCOST_BLOCKED &&
+			RoomNo(sAdj) == usRoomNo &&
+			IsSpotAtWindow(sAdj))
+		{
+			return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
+static BOOLEAN HasHardCoverInDirection(INT32 sSpot, INT8 bLevel, UINT8 ubDir)
+{
+	INT32 sAdj = NewGridNo(sSpot, (UINT16)DirectionInc(ubDir));
+	if (sAdj == sSpot || TileIsOutOfBounds(sAdj))
+	{
+		return FALSE;
+	}
+
+	INT16 sDesiredLevel = (bLevel > 0) ? STRUCTURE_ON_ROOF : STRUCTURE_ON_GROUND;
+
+	// Wall/window edge between sSpot and sAdj (ground level)
+	if (bLevel == 0 && gubWorldMovementCosts[sAdj][ubDir][0] >= TRAVELCOST_BLOCKED)
+	{
+		INT32 sEdgeSpot = (ubDir == NORTH || ubDir == WEST) ? sAdj : sSpot;
+		STRUCTURE *pWall = FindStructure(sEdgeSpot, STRUCTURE_WALL | STRUCTURE_WALLNWINDOW | STRUCTURE_CAVEWALL);
+		if (pWall != NULL)
+		{
+			return TRUE;
+		}
+	}
+
+	// Solid non-fence, non-transparent obstacle on adjacent tile (rock, wall, vehicle, crate, pillar)
+	for (STRUCTURE *pCur = gpWorldLevelData[sAdj].pStructureHead; pCur != NULL; pCur = pCur->pNext)
+	{
+		if (pCur->sCubeOffset != sDesiredLevel)
+		{
+			continue;
+		}
+		if (pCur->fFlags & (STRUCTURE_TRANSPARENT | STRUCTURE_ANYFENCE))
+		{
+			continue;
+		}
+		if (pCur->fFlags & (STRUCTURE_GENERIC | STRUCTURE_VEHICLE | STRUCTURE_CAVEWALL | STRUCTURE_WALL | STRUCTURE_WALLNWINDOW))
+		{
+			return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
+BOOLEAN HasHardCoverNearSpot(INT32 sSpot, INT8 bLevel)
+{
+	if (TileIsOutOfBounds(sSpot))
+	{
+		return FALSE;
+	}
+
+	for (UINT8 ubDir = NORTH; ubDir < NUM_WORLD_DIRECTIONS; ubDir += 2)
+	{
+		if (HasHardCoverInDirection(sSpot, bLevel, ubDir))
+		{
+			return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
+BOOLEAN IsSpotNearCorner(INT32 sSpot, INT8 bLevel)
+{
+	if (TileIsOutOfBounds(sSpot))
+	{
+		return FALSE;
+	}
+
+	for (UINT8 ubDir = NORTH; ubDir < NUM_WORLD_DIRECTIONS; ubDir += 2)
+	{
+		if (!HasHardCoverInDirection(sSpot, bLevel, ubDir))
+		{
+			continue;
+		}
+
+		// Check both perpendicular directions for a passable 1-tile peek lane around the cover edge
+		UINT8 ubPerpDirs[2];
+		ubPerpDirs[0] = (UINT8)((ubDir + 2) % NUM_WORLD_DIRECTIONS);
+		ubPerpDirs[1] = (UINT8)((ubDir + 6) % NUM_WORLD_DIRECTIONS);
+
+		for (UINT8 i = 0; i < 2; i++)
+		{
+			INT32 sSide = NewGridNo(sSpot, (UINT16)DirectionInc(ubPerpDirs[i]));
+			if (sSide == sSpot || TileIsOutOfBounds(sSide))
+			{
+				continue;
+			}
+			if (gubWorldMovementCosts[sSide][ubPerpDirs[i]][bLevel] >= TRAVELCOST_BLOCKED ||
+				!IsLocationSittableExcludingPeople(sSide, bLevel))
+			{
+				continue;
+			}
+
+			INT32 sPeek = NewGridNo(sSide, (UINT16)DirectionInc(ubDir));
+			if (sPeek != sSide && !TileIsOutOfBounds(sPeek) &&
+				gubWorldMovementCosts[sPeek][ubDir][bLevel] < TRAVELCOST_BLOCKED &&
+				!HasHardCoverInDirection(sSide, bLevel, ubDir))
+			{
+				return TRUE;
+			}
+		}
+	}
+
+	return FALSE;
+}
+// sevenfm_AI: end
+
 // check if artillery strike was ordered by any team
 BOOLEAN CheckArtilleryStrike( void )
 {

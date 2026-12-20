@@ -1561,8 +1561,9 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 		fInCombat = TRUE;
 	}
 
-	// sevenfm_AI: surface sectors with <GarrisonAI>2</GarrisonAI> lift alert roaming caps for non-STATIONARY defenders
-	BOOLEAN fAggressiveGarrison = GarrisonAggressive(pSoldier);
+	// sevenfm_AI: surface sectors with <GarrisonAI>2</GarrisonAI> or active overrun rush in <GarrisonAI>3</GarrisonAI> lift alert roaming caps for non-STATIONARY defenders
+	BOOLEAN fAggressiveGarrison = (GarrisonAggressive(pSoldier) ||
+		(GarrisonDefendBuildings(pSoldier) && pSoldier->RushAttackActive()));
 
 	switch (pSoldier->aiData.bOrders)
 	{
