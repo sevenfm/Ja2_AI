@@ -40,6 +40,102 @@ std::map<CoverCacheInfo, BOOLEAN, std::less<>> gCoverCache;
 // sevenfm_AI: per-decision cache for CalcSpotValue() and unified cache reset
 static std::map<std::pair<INT32, INT8>, UINT8> sSpotValueCache;
 
+// sevenfm_AI: cached known-opponent list for SightCoverAtSpot/AnyCoverAtSpot/PathCoverAtSpot
+// Avoids rescanning guiNumMercSlots, inventory role scans, adjacent walkability checks, and heap sorting on every tile
+struct CoverOpponentEntry
+{
+	UINT8	ubOpponentID;
+	INT32	sThreatLoc;
+	INT8	bThreatLevel;
+	BOOLEAN	fActiveForAnyCover;
+	BOOLEAN	fSniperOrMarksman;
+	UINT8	ubAdjCount;
+	INT32	sAdjGridNo[NUM_WORLD_DIRECTIONS];
+};
+
+static UINT8 sCoverOpponentSoldierID = NOBODY;
+static INT32 sCoverOpponentSoldierGridNo = NOWHERE;
+static UINT32 suiCoverOpponentCount = 0;
+static CoverOpponentEntry sCoverOpponents[MAXMERCS];
+static INT32 sCachedClosestActiveOppSpot = NOWHERE;
+static INT8 sbCachedClosestActiveOppLevel = 0;
+
+static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
+{
+	if (sCoverOpponentSoldierID == pSoldier->ubID && sCoverOpponentSoldierGridNo == pSoldier->sGridNo)
+	{
+		return;
+	}
+
+	sCoverOpponentSoldierID = pSoldier->ubID;
+	sCoverOpponentSoldierGridNo = pSoldier->sGridNo;
+	suiCoverOpponentCount = 0;
+	sCachedClosestActiveOppSpot = NOWHERE;
+	sbCachedClosestActiveOppLevel = 0;
+
+	INT32 sClosestSpot = NOWHERE;
+	INT8 bClosestLevel = 0;
+	if (!TileIsOutOfBounds(ClosestActiveOpponent(pSoldier, &sClosestSpot, &bClosestLevel)))
+	{
+		sCachedClosestActiveOppSpot = sClosestSpot;
+		sbCachedClosestActiveOppLevel = bClosestLevel;
+	}
+
+	for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots && suiCoverOpponentCount < MAXMERCS; uiLoop++)
+	{
+		SOLDIERTYPE *pOpponent = MercSlots[uiLoop];
+
+		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
+		{
+			continue;
+		}
+
+		if (!ValidOpponent(pSoldier, pOpponent))
+		{
+			continue;
+		}
+
+		if (Knowledge(pSoldier, pOpponent->ubID) == NOT_HEARD_OR_SEEN)
+		{
+			continue;
+		}
+
+		INT32 sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
+		INT8 bThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
+
+		if (TileIsOutOfBounds(sThreatLoc))
+		{
+			continue;
+		}
+
+		CoverOpponentEntry &entry = sCoverOpponents[suiCoverOpponentCount];
+		entry.ubOpponentID = pOpponent->ubID;
+		entry.sThreatLoc = sThreatLoc;
+		entry.bThreatLevel = bThreatLevel;
+		entry.fActiveForAnyCover = (!pOpponent->IsCowering() && !pOpponent->IsUnconscious() && !pOpponent->IsEmptyVehicle());
+		entry.fSniperOrMarksman = (entry.fActiveForAnyCover && (AIRoleSniper(pOpponent) || AIRoleMarksman(pOpponent)));
+		entry.ubAdjCount = 0;
+
+		for (UINT8 ubDirection = 0; ubDirection < NUM_WORLD_DIRECTIONS; ubDirection++)
+		{
+			INT32 sTempGridNo = NewGridNo(sThreatLoc, DirectionInc(ubDirection));
+
+			if (sTempGridNo != sThreatLoc)
+			{
+				UINT8 ubMovementCost = gubWorldMovementCosts[sTempGridNo][ubDirection][bThreatLevel];
+
+				if (ubMovementCost < TRAVELCOST_BLOCKED &&
+					NewOKDestination(pOpponent, sTempGridNo, FALSE, bThreatLevel))
+				{
+					entry.sAdjGridNo[entry.ubAdjCount++] = sTempGridNo;
+				}
+			}
+		}
+
+		suiCoverOpponentCount++;
+	}
+}
+
 namespace AICoverCache
 {
 	void ClearAll()
@@ -48,6 +144,11 @@ namespace AICoverCache
 		gSpotDangerCache.clear();
 		gPathCoverCache.clear();
 		sSpotValueCache.clear();
+		sCoverOpponentSoldierID = NOBODY;
+		sCoverOpponentSoldierGridNo = NOWHERE;
+		suiCoverOpponentCount = 0;
+		sCachedClosestActiveOppSpot = NOWHERE;
+		sbCachedClosestActiveOppLevel = 0;
 	}
 }
 
@@ -506,124 +607,89 @@ BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOO
 		return cover_iter->second;
 	}
 
-	UINT32		uiLoop;
-	SOLDIERTYPE *pOpponent;
-	INT32		sThreatLoc;
-	INT8		bThreatLevel;
-	INT32		iDistanceVisible;
-	INT8		bKnowledge;
-	UINT8		ubForceReady;
-	UINT8		ubOpponentStance;
-
-	// for adjacent tiles check
-	UINT8	ubMovementCost;
-	INT32	sTempGridNo;
-	UINT8	ubDirection;
-
-	INT16 sDistance;
-	INT16 sMaxDistanceVisible = MAX_VISION_RANGE;
-	//std::map<INT16, UINT8, std::less<>> sorted_map;
-	std::vector<std::pair<INT16, UINT8>> vector;
-	std::vector<std::pair<INT16, UINT8>>::iterator iter;
-
-	// look through all opponents for those we know of
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	// sevenfm_AI: cross-implication cache lookup (fAdjacent=TRUE implies fAdjacent=FALSE)
+	CoverCacheInfo altInfo = coverInfo;
+	altInfo.fAdjacent = !fAdjacent;
+	std::map<CoverCacheInfo, BOOLEAN, std::less<>>::iterator alt_iter = gCoverCache.find(altInfo);
+	if (alt_iter != gCoverCache.end())
 	{
-		pOpponent = MercSlots[ uiLoop ];
-
-		// if this merc is inactive, at base, on assignment, dead, unconscious
-		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
+		if (fAdjacent && !alt_iter->second)
 		{
-			continue;			// next merc
+			gCoverCache[coverInfo] = FALSE;
+			return FALSE;
 		}
-
-		if (!ValidOpponent(pSoldier, pOpponent))
+		if (!fAdjacent && alt_iter->second)
 		{
-			continue;
+			gCoverCache[coverInfo] = TRUE;
+			return TRUE;
 		}
-
-		bKnowledge = Knowledge(pSoldier, pOpponent->ubID);
-
-		// if this opponent is unknown personally and publicly
-		if (bKnowledge == NOT_HEARD_OR_SEEN)
-		{
-			continue;
-		}
-
-		// obtain opponent's location and level
-		sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
-		bThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
-
-		// check that our knowledge is correct
-		if (TileIsOutOfBounds(sThreatLoc))
-		{
-			continue;
-		}
-
-		// sevenfm: store ID in map
-		sDistance = PythSpacesAway(sThreatLoc, sSpot);
-		vector.push_back(std::make_pair(sDistance, pOpponent->ubID));
 	}
 
-	if (vector.size() > 0)
+	EnsureCoverOpponentsCache(pSoldier);
+
+	if (suiCoverOpponentCount > 0)
 	{
-		std::sort(vector.begin(), vector.end());
+		struct SortedOpp { INT16 sDist; UINT8 ubIdx; };
+		SortedOpp aSorted[MAXMERCS];
+		UINT32 uiCount = suiCoverOpponentCount;
 
-		for (iter = vector.begin(); iter != vector.end(); iter++)
+		for (UINT32 uiLoop = 0; uiLoop < uiCount; uiLoop++)
 		{
-			pOpponent = MercPtrs[iter->second];
+			INT16 sDist = PythSpacesAway(sCoverOpponents[uiLoop].sThreatLoc, sSpot);
+			UINT32 uiPos = uiLoop;
+			while (uiPos > 0 && aSorted[uiPos - 1].sDist > sDist)
+			{
+				aSorted[uiPos] = aSorted[uiPos - 1];
+				uiPos--;
+			}
+			aSorted[uiPos].sDist = sDist;
+			aSorted[uiPos].ubIdx = (UINT8)uiLoop;
+		}
 
-			bKnowledge = Knowledge(pSoldier, pOpponent->ubID);
-			sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
-			bThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);			
+		for (UINT32 uiLoop = 0; uiLoop < uiCount; uiLoop++)
+		{
+			const CoverOpponentEntry &opp = sCoverOpponents[aSorted[uiLoop].ubIdx];
+			SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+			INT32 sThreatLoc = opp.sThreatLoc;
+			INT8 bThreatLevel = opp.bThreatLevel;
+			INT16 sDistance = aSorted[uiLoop].sDist;
+			INT16 sMaxDistanceVisible = MAX_VISION_RANGE;
+			INT32 iDistanceVisible;
 
-			sDistance = PythSpacesAway(sThreatLoc, sSpot);
-
-			// find opponent's vision at this spot
 			if (fUnlimited)
 			{
 				iDistanceVisible = NO_DISTANCE_LIMIT;
-				ubForceReady = LOS_NORMAL;
-				ubOpponentStance = ANIM_STAND;
 			}
 			else
 			{
 				sMaxDistanceVisible = AIMaxDistanceVisible(pOpponent, sSpot, bLevel);
-				
 				iDistanceVisible = AIDistanceVisible(pOpponent, sSpot, bLevel);
-				//iDistanceVisible = CALC_FROM_ALL_DIRS;
-				//iDistanceVisible = sMaxDistanceVisible;
-				ubForceReady = LOS_NORMAL;
-				ubOpponentStance = ANIM_STAND;
 			}
 
-			if (fUnlimited && LOS_LocationStance(sThreatLoc, bThreatLevel, ubOpponentStance, sSpot, bLevel, ubStance, NO_DISTANCE_LIMIT) ||
-				!fUnlimited && sDistance <= sMaxDistanceVisible && LOS_SoldierPos(pOpponent, sThreatLoc, bThreatLevel, ubOpponentStance, pSoldier, sSpot, bLevel, ubStance, ubForceReady, iDistanceVisible))
+			if (fUnlimited && LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, NO_DISTANCE_LIMIT) ||
+				!fUnlimited && sDistance <= sMaxDistanceVisible && LOS_SoldierPos(pOpponent, sThreatLoc, bThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ubStance, LOS_NORMAL, iDistanceVisible))
 			{
 				gCoverCache[coverInfo] = FALSE;
+				if (fAdjacent)
+				{
+					gCoverCache[altInfo] = FALSE;
+				}
 				return FALSE;
 			}
 
-			// check adjacent reachable tiles
+			// check precomputed adjacent reachable tiles
 			if (fAdjacent)
 			{
-				for (ubDirection = 0; ubDirection < NUM_WORLD_DIRECTIONS; ubDirection++)
+				for (UINT8 ubAdj = 0; ubAdj < opp.ubAdjCount; ubAdj++)
 				{
-					sTempGridNo = NewGridNo(sThreatLoc, DirectionInc(ubDirection));
+					INT32 sTempGridNo = opp.sAdjGridNo[ubAdj];
+					INT16 sAdjDist = PythSpacesAway(sTempGridNo, sSpot);
 
-					if (sTempGridNo != sThreatLoc)
+					if (fUnlimited && LOS_LocationStance(sTempGridNo, bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, NO_DISTANCE_LIMIT) ||
+						!fUnlimited && sAdjDist <= sMaxDistanceVisible && LOS_SoldierPos(pOpponent, sTempGridNo, bThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ubStance, LOS_NORMAL, iDistanceVisible))
 					{
-						ubMovementCost = gubWorldMovementCosts[sTempGridNo][ubDirection][bThreatLevel];
-						sDistance = PythSpacesAway(sTempGridNo, sSpot);
-
-						if (ubMovementCost < TRAVELCOST_BLOCKED &&
-							NewOKDestination(pOpponent, sTempGridNo, FALSE, bThreatLevel) &&
-							(fUnlimited && LOS_LocationStance(sTempGridNo, bThreatLevel, ubOpponentStance, sSpot, bLevel, ubStance, NO_DISTANCE_LIMIT) ||
-							!fUnlimited && sDistance <= sMaxDistanceVisible && LOS_SoldierPos(pOpponent, sTempGridNo, bThreatLevel, ubOpponentStance, pSoldier, sSpot, bLevel, ubStance, ubForceReady, iDistanceVisible)))
-						{
-							gCoverCache[coverInfo] = FALSE;
-							return(FALSE);
-						}
+						gCoverCache[coverInfo] = FALSE;
+						return FALSE;
 					}
 				}
 			}
@@ -631,6 +697,10 @@ BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOO
 	}
 
 	gCoverCache[coverInfo] = TRUE;
+	if (fAdjacent)
+	{
+		gCoverCache[altInfo] = TRUE;
+	}
 	return TRUE;
 }
 
@@ -669,140 +739,149 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 		return cover_iter->second;
 	}
 
-	UINT32		uiLoop;
-	SOLDIERTYPE *pOpponent;
-	INT32		sThreatLoc;
-	INT8		bThreatLevel;
-	INT16		sDistanceVisible;
-	UINT8		ubThreatDir;
+	// sevenfm_AI: cross-implication cache lookup (fAdjacent=TRUE implies fAdjacent=FALSE)
+	CoverCacheInfo altInfo = coverInfo;
+	altInfo.fAdjacent = !fAdjacent;
+	std::map<CoverCacheInfo, BOOLEAN, std::less<>>::iterator alt_iter = gCoverCache.find(altInfo);
+	if (alt_iter != gCoverCache.end())
+	{
+		if (fAdjacent && !alt_iter->second)
+		{
+			gCoverCache[coverInfo] = FALSE;
+			return FALSE;
+		}
+		if (!fAdjacent && alt_iter->second)
+		{
+			gCoverCache[coverInfo] = TRUE;
+			return TRUE;
+		}
+	}
 
-	INT32 sOpponentSpot;
-	INT8 bOpponentLevel;
-	//INT32 sClosestOpponent = ClosestKnownOpponent(pSoldier, &sOpponentSpot, &bOpponentLevel);
-	INT32 sClosestOpponent = ClosestActiveOpponent(pSoldier, &sOpponentSpot, &bOpponentLevel);
+	EnsureCoverOpponentsCache(pSoldier);
 
-	if (TileIsOutOfBounds(sClosestOpponent))
+	if (TileIsOutOfBounds(sCachedClosestActiveOppSpot))
+	{
 		return FALSE;
+	}
 
 	// always check cover from closest known opponent
-	if (!AnyCoverFromSpot(sSpot, bLevel, sOpponentSpot, bOpponentLevel))
+	if (!AnyCoverFromSpot(sSpot, bLevel, sCachedClosestActiveOppSpot, sbCachedClosestActiveOppLevel))
 	{
 		gCoverCache[coverInfo] = FALSE;
+		if (fAdjacent)
+		{
+			gCoverCache[altInfo] = FALSE;
+		}
 		return FALSE;
 	}
 
-	INT16 sDistance;
-	std::vector<std::pair<INT16, UINT8>> vector;
-	std::vector<std::pair<INT16, UINT8>>::iterator iter;
+	struct SortedOpp { INT16 sDist; UINT8 ubIdx; };
+	SortedOpp aSorted[MAXMERCS];
+	UINT32 uiCount = 0;
 
-	// look through all opponents for those we know of
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	for (UINT32 uiLoop = 0; uiLoop < suiCoverOpponentCount; uiLoop++)
 	{
-		pOpponent = MercSlots[ uiLoop ];
-
-		// if this merc is inactive, at base, on assignment, dead, unconscious
-		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
-		{
-			continue;			// next merc
-		}
-
-		if( !ValidOpponent(pSoldier, pOpponent) )
+		if (!sCoverOpponents[uiLoop].fActiveForAnyCover)
 		{
 			continue;
 		}
 
-		// if this opponent is unknown personally and publicly
-		if( Knowledge(pSoldier, pOpponent->ubID) == NOT_HEARD_OR_SEEN )
-		{
-			continue;
-		}
-
-		// obtain opponent's location and level
-		sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
-		bThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
-
-		// check that our knowledge is correct
-		if( TileIsOutOfBounds(sThreatLoc) )
-		{
-			continue;
-		}
-
-		// ignore opponents who are not threat to us
-		if (pOpponent->IsCowering() || pOpponent->IsUnconscious() || pOpponent->stats.bLife < OKLIFE || pOpponent->IsEmptyVehicle())
-		{
-			continue;
-		}
+		INT16 sDistance = PythSpacesAway(sCoverOpponents[uiLoop].sThreatLoc, sSpot);
 
 		// skip if opponent too far
-		if( PythSpacesAway(sThreatLoc, sSpot) > DAY_VISION_RANGE * 2 )
+		if (sDistance > DAY_VISION_RANGE * 2)
 		{
 			continue;
 		}
 
-		// sevenfm: store ID in map
-		sDistance = PythSpacesAway(sThreatLoc, sSpot);
-		vector.push_back(std::make_pair(sDistance, pOpponent->ubID));
+		UINT32 uiPos = uiCount;
+		while (uiPos > 0 && aSorted[uiPos - 1].sDist > sDistance)
+		{
+			aSorted[uiPos] = aSorted[uiPos - 1];
+			uiPos--;
+		}
+		aSorted[uiPos].sDist = sDistance;
+		aSorted[uiPos].ubIdx = (UINT8)uiLoop;
+		uiCount++;
 	}
 
-	if (vector.size() > 0)
+	for (UINT32 uiLoop = 0; uiLoop < uiCount; uiLoop++)
 	{
-		std::sort(vector.begin(), vector.end());
+		const CoverOpponentEntry &opp = sCoverOpponents[aSorted[uiLoop].ubIdx];
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+		INT32 sThreatLoc = opp.sThreatLoc;
+		INT8 bThreatLevel = opp.bThreatLevel;
+		INT16 sDistance = aSorted[uiLoop].sDist;
+		INT16 sDistanceVisible = AIMaxDistanceVisible(pOpponent, sSpot, bLevel);
 
-		for (iter = vector.begin(); iter != vector.end(); iter++)
+		if (sDistance <= MAX_VISION_RANGE &&
+			sDistance <= sDistanceVisible + 1 &&
+			!AnyCoverFromSpot(sSpot, bLevel, sThreatLoc, bThreatLevel) &&
+			!AnyCoverFromSpot2(sSpot, bLevel, sThreatLoc, bThreatLevel))
 		{
-			pOpponent = MercPtrs[iter->second];
+			UINT8 ubThreatDir = AIDirection(sSpot, sThreatLoc);
+			BOOLEAN fSideExposed = (sDistance < TACTICAL_RANGE ||
+				opp.fSniperOrMarksman ||
+				(!AnyCoverFromDirection(sSpot, bLevel, gOneCDirection[ubThreatDir]) &&
+				!AnyCoverFromDirection(sSpot, bLevel, gOneCCDirection[ubThreatDir])));
+			BOOLEAN fDaySight = FALSE;
 
-			//bKnowledge = Knowledge(pSoldier, pOpponent->ubID);
-			sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
-			bThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
-
-			sDistanceVisible = AIMaxDistanceVisible(pOpponent, sSpot, bLevel);
-			ubThreatDir = AIDirection(sSpot, sThreatLoc);
-
-			if (PythSpacesAway(sSpot, sThreatLoc) <= MAX_VISION_RANGE &&
-				!AnyCoverFromSpot(sSpot, bLevel, sThreatLoc, bThreatLevel) &&
-				//!AnyCoverFromDirection(sSpot, bLevel, ubThreatDir, TRUE, TRUE) &&
-				!AnyCoverFromSpot2(sSpot, bLevel, sThreatLoc, bThreatLevel) &&
-				(PythSpacesAway(sSpot, sThreatLoc) < TACTICAL_RANGE || !AnyCoverFromDirection(sSpot, bLevel, gOneCDirection[ubThreatDir]) || AIRoleSniper(pOpponent) || AIRoleMarksman(pOpponent) || LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, DAY_VISION_RANGE)) &&
-				(PythSpacesAway(sSpot, sThreatLoc) < TACTICAL_RANGE || !AnyCoverFromDirection(sSpot, bLevel, gOneCCDirection[ubThreatDir]) || AIRoleSniper(pOpponent) || AIRoleMarksman(pOpponent) || LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, DAY_VISION_RANGE)) &&
-				LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible))
+			if (!fSideExposed)
 			{
-				gCoverCache[coverInfo] = FALSE;
-				return FALSE;
+				fDaySight = (LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, DAY_VISION_RANGE) != 0);
+				fSideExposed = fDaySight;
 			}
 
-			// check adjacent reachable tiles
-			if (fAdjacent)
+			if (fSideExposed &&
+				((fDaySight && sDistanceVisible >= DAY_VISION_RANGE) ||
+				LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible)))
 			{
-				INT32 sTempGridNo;
-				UINT8 ubMovementCost;
-				UINT8 ubMoveDirection;
-
-				for (ubMoveDirection = 0; ubMoveDirection < NUM_WORLD_DIRECTIONS; ubMoveDirection++)
+				gCoverCache[coverInfo] = FALSE;
+				if (fAdjacent)
 				{
-					sTempGridNo = NewGridNo(sThreatLoc, DirectionInc(ubMoveDirection));
+					gCoverCache[altInfo] = FALSE;
+				}
+				return FALSE;
+			}
+		}
 
-					if (sTempGridNo != sThreatLoc && sTempGridNo != sSpot)
+		// check precomputed adjacent reachable tiles
+		if (fAdjacent)
+		{
+			for (UINT8 ubAdj = 0; ubAdj < opp.ubAdjCount; ubAdj++)
+			{
+				INT32 sTempGridNo = opp.sAdjGridNo[ubAdj];
+				if (sTempGridNo == sSpot)
+				{
+					continue;
+				}
+
+				INT16 sAdjDist = PythSpacesAway(sSpot, sTempGridNo);
+
+				if (sAdjDist <= MAX_VISION_RANGE &&
+					sAdjDist <= sDistanceVisible + 1 &&
+					!AnyCoverFromSpot(sSpot, bLevel, sTempGridNo, bThreatLevel) &&
+					!AnyCoverFromSpot2(sSpot, bLevel, sTempGridNo, bThreatLevel))
+				{
+					UINT8 ubThreatDir = AIDirection(sSpot, sTempGridNo);
+					BOOLEAN fSideExposed = (sAdjDist < TACTICAL_RANGE ||
+						opp.fSniperOrMarksman ||
+						(!AnyCoverFromDirection(sSpot, bLevel, gOneCDirection[ubThreatDir]) &&
+						!AnyCoverFromDirection(sSpot, bLevel, gOneCCDirection[ubThreatDir])));
+					BOOLEAN fDaySight = FALSE;
+
+					if (!fSideExposed)
 					{
-						ubMovementCost = gubWorldMovementCosts[sTempGridNo][ubMoveDirection][bThreatLevel];
+						fDaySight = (LOS_LocationStance(sTempGridNo, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, DAY_VISION_RANGE) != 0);
+						fSideExposed = fDaySight;
+					}
 
-						if (ubMovementCost < TRAVELCOST_BLOCKED &&
-							//IsLocationSittable(sTempGridNo, bThreatLevel) &&
-							NewOKDestination(pOpponent, sTempGridNo, FALSE, bThreatLevel))
-						{
-							ubThreatDir = AIDirection(sSpot, sTempGridNo);
-
-							if (PythSpacesAway(sSpot, sTempGridNo) <= MAX_VISION_RANGE &&
-								!AnyCoverFromSpot(sSpot, bLevel, sTempGridNo, bThreatLevel) &&
-								!AnyCoverFromSpot2(sSpot, bLevel, sTempGridNo, bThreatLevel) &&
-								(PythSpacesAway(sSpot, sTempGridNo) < TACTICAL_RANGE || !AnyCoverFromDirection(sSpot, bLevel, gOneCDirection[ubThreatDir]) || AIRoleSniper(pOpponent) || AIRoleMarksman(pOpponent) || LOS_LocationStance(sTempGridNo, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, DAY_VISION_RANGE)) &&
-								(PythSpacesAway(sSpot, sTempGridNo) < TACTICAL_RANGE || !AnyCoverFromDirection(sSpot, bLevel, gOneCCDirection[ubThreatDir]) || AIRoleSniper(pOpponent) || AIRoleMarksman(pOpponent) || LOS_LocationStance(sTempGridNo, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, DAY_VISION_RANGE)) &&
-								LOS_LocationStance(sTempGridNo, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible))
-							{
-								gCoverCache[coverInfo] = FALSE;
-								return FALSE;
-							}
-						}
+					if (fSideExposed &&
+						((fDaySight && sDistanceVisible >= DAY_VISION_RANGE) ||
+						LOS_LocationStance(sTempGridNo, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible)))
+					{
+						gCoverCache[coverInfo] = FALSE;
+						return FALSE;
 					}
 				}
 			}
@@ -810,6 +889,10 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 	}
 
 	gCoverCache[coverInfo] = TRUE;
+	if (fAdjacent)
+	{
+		gCoverCache[altInfo] = TRUE;
+	}
 	return TRUE;
 }
 
@@ -835,16 +918,14 @@ BOOLEAN PathCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 		return cover_iter->second;
 	}
 
-	INT32 sOpponentSpot;
-	INT8 bOpponentLevel;
-	INT32 sClosestOpponent = ClosestActiveOpponent(pSoldier, &sOpponentSpot, &bOpponentLevel);
+	EnsureCoverOpponentsCache(pSoldier);
 
-	if (TileIsOutOfBounds(sClosestOpponent))
+	if (TileIsOutOfBounds(sCachedClosestActiveOppSpot))
 		return FALSE;
 
 	// always check cover from closest known opponent
 	// sevenfm_AI: pass bLevel instead of pSoldier->pathing.bLevel
-	if (!AnyCoverFromSpot(sSpot, bLevel, sOpponentSpot, bOpponentLevel, TRUE, TRUE))
+	if (!AnyCoverFromSpot(sSpot, bLevel, sCachedClosestActiveOppSpot, sbCachedClosestActiveOppLevel, TRUE, TRUE))
 	{
 		gPathCoverCache[spotInfo] = FALSE;
 		return FALSE;
