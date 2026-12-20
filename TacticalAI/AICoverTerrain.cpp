@@ -1438,7 +1438,7 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 // sevenfm_AI: begin - enhanced Seek position evaluation (opponent cache reuse, 1-step corner peek, flat direct-attack cache)
 enum
 {
-	SEEK_ENHANCED_MAX_COMBATANTS = 36,
+	SEEK_ENHANCED_MAX_COMBATANTS = AI_SEEK_POSITION_MAX_COMBATANTS,
 	SEEK_PEEK_SKIP_DIRECT_THRESHOLD = 85,
 	SEEK_PEEK_EARLY_EXIT_THRESHOLD = 90,
 	SEEK_DANGER_SUPPORT_FLOOR_PCT = 40,

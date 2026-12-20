@@ -1749,10 +1749,10 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 	// sevenfm: possibly replace m_sClosestSeekSpot with tactical position
 	// keep m_sClosestDisturbance, m_ubThreatID, m_sThreatSpot, m_bThreatLevel
 	// set m_ubSeekType to SEEK_POSITION
-	// sevenfm_AI: skip search when soldier cannot move/seek; detect when current tile is already optimal
-	// In GARRISON_AI_DEFEND_BUILDINGS (when not rushing), run even without a spotted opponent and never fall back to outdoor SEEK_NORMAL
+	// sevenfm_AI: extend Seek position to any ENEMY_TEAM soldier with morale < MORALE_FEARLESS or specialist/support role
+	// (excluding rush attack and adrenaline, gated by CountNotNeutral() <= AI_SEEK_POSITION_MAX_COMBATANTS except mode-3 building defense)
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find seek position]"));
-	BOOLEAN fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive());
+	BOOLEAN fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive() && !pSoldier->HasAdrenalineEffect());
 	if (gfTurnBasedAI &&
 		AllowComplexAI(pSoldier) &&
 		m_ubCanMove &&
@@ -1761,10 +1761,19 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 		!pSoldier->SkipCoverCheck() &&
 		!pSoldier->usSkillCounter[SOLDIER_COUNTER_COVER] &&
 		!pSoldier->RushAttackActive() &&
+		!pSoldier->HasAdrenalineEffect() &&
 		pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE &&
 		m_ubSeekType == SEEK_NORMAL &&
-		(fDefendBuildings || !TileIsOutOfBounds(m_sClosestOpponent)) &&
-		GarrisonDefense(pSoldier))
+		(fDefendBuildings ||
+			(!TileIsOutOfBounds(m_sClosestOpponent) &&
+				CountNotNeutral() <= AI_SEEK_POSITION_MAX_COMBATANTS &&
+				(GarrisonDefense(pSoldier) ||
+					pSoldier->aiData.bAIMorale < MORALE_FEARLESS ||
+					AISpecialRole(pSoldier) ||
+					AIRoleOfficer(pSoldier) ||
+					AIRoleMarksman(pSoldier) ||
+					AIRoleRPGOperator(pSoldier) ||
+					AIRoleMedic(pSoldier)))))
 	{
 		INT32 sSeekPositionSpot = NOWHERE;
 		INT32 sSeekClimbGridNo = NOWHERE;
@@ -3104,9 +3113,9 @@ void LegacyDecideRed::ComputeRedActionScores()
 				m_bSeekPts = min(m_bSeekPts, m_bHidePts - 1);
 		}
 
-		// sevenfm_AI: in GARRISON_AI_DEFEND_BUILDINGS (when not rushing), Help is allowed strictly if Help weight > Seek weight;
+		// sevenfm_AI: in GARRISON_AI_DEFEND_BUILDINGS (when not rushing) or for AIRoleMedic, Help is allowed strictly if Help weight > Seek weight;
 		// otherwise preserve existing SEEK_POSITION / optimal-position arbitration
-		if (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive())
+		if ((GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive()) || AIRoleMedic(pSoldier))
 		{
 			BOOLEAN fHelpBeatsSeek = (m_bHelpPts > -90 && m_bHelpPts > m_bSeekPts);
 			if (m_fOptimalSeekPosition)

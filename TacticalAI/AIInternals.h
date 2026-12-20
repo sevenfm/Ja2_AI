@@ -93,6 +93,8 @@ enum
 #define SHELLS_PER_10TURNS		13		// max # of shells	firable	in 10 turns
 
 #define SEE_THRU_COVER_THRESHOLD		5		// min chance to get through
+// sevenfm_AI: shared combatant limit for enhanced Seek position evaluation
+#define AI_SEEK_POSITION_MAX_COMBATANTS	36
 
 #undef min
 #define min(a,b) ((a) < (b) ? (a) : (b))

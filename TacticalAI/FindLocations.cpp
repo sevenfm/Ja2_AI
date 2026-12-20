@@ -4595,8 +4595,8 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	if (!pSoldier || TileIsOutOfBounds(pSoldier->sGridNo))
 		return NOWHERE;
 
-	// sevenfm_AI: delegate to building-defense seek logic when <GarrisonAI>3</GarrisonAI> is active and not rushing
-	if (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive())
+	// sevenfm_AI: delegate to building-defense seek logic when <GarrisonAI>3</GarrisonAI> is active and not rushing / on adrenaline
+	if (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive() && !pSoldier->HasAdrenalineEffect())
 	{
 		return FindBuildingDefenseSeekSpot(pSoldier, bSeekLevel, sSeekClimbGridNo);
 	}
@@ -4609,6 +4609,16 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	INT32	iSearchRange = TACTICAL_RANGE;
 	INT32	sCurrentGridNo = pSoldier->sGridNo;
 	INT8	bCurrentLevel = pSoldier->pathing.bLevel;
+
+	// sevenfm_AI: skip grid scan when closest known opponent is beyond weapon + search + 1-tile peek reach
+	INT32 iMaxAttackRange = AICheckHasGun(pSoldier)
+		? max((INT32)AIGunRange(pSoldier) + TACTICAL_RANGE / 4, (INT32)TACTICAL_RANGE)
+		: (TACTICAL_RANGE * 2);
+	if (PythSpacesAway(sCurrentGridNo, sClosestOpponent) > iMaxAttackRange + iSearchRange + 1)
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot: closest opponent %d out of seek range", sClosestOpponent));
+		return NOWHERE;
+	}
 	INT32	sCurrentValue, sValue, sBestValue;
 	BOOLEAN	fClimbingNecessary = FALSE;
 	INT32	iPathCost = 0;
