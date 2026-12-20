@@ -166,8 +166,11 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 	BOOLEAN fMarksman = HAS_SKILL_TRAIT(pSoldier, SNIPER_NT);
 	BOOLEAN fAllowComplexAI = AllowComplexAI(pSoldier);
 	BOOLEAN fUnderFire = pSoldier->aiData.bUnderFire;
-	BOOLEAN fCloseCombat = (DistanceToClosestActiveOpponent(pSoldier, pSoldier->sGridNo) < TACTICAL_RANGE / 2);
+	// sevenfm_AI: DistanceToClosestActiveOpponent returns -1 when no active opponent is known
+	INT16 sClosestActiveDist = DistanceToClosestActiveOpponent(pSoldier, pSoldier->sGridNo);
+	BOOLEAN fCloseCombat = (sClosestActiveDist >= 0 && sClosestActiveDist < TACTICAL_RANGE / 2);
 	BOOLEAN fActiveCombat = (CountEngagedEnemiesLastTurn(pSoldier) > 1);
+	BOOLEAN fPreferMaxAccuracy = ((fSniper || fMarksman || !fActiveCombat) && !fUnderFire && !fCloseCombat);
 	UINT8 ubOpponents = CountSeenEnemiesLastTurn(pSoldier);
 
 	INT8 bKnowledge;
@@ -355,8 +358,20 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 			continue;
 		}		
 
+		// sevenfm_AI: reset bScopeMode before AP pre-check (previous opponent's scope loop leaves it at NUM_SCOPE_MODES)
+		pSoldier->bScopeMode = USE_BEST_SCOPE;
+
 		// later will decide if shot is possible this here is just best guess so ignore turnover
 		ubMinAPcost = MinAPsToAttack(pSoldier, sTarget, DONTADDTURNCOST, 0);
+		if (ubMinAPcost > pSoldier->bActionPoints &&
+			gGameExternalOptions.ubAllowAlternativeWeaponHolding == 3 &&
+			pSoldier->IsMercBodyType() &&
+			!(Item[pSoldier->usAttackingWeapon].usItemClass & IC_THROWING_KNIFE))
+		{
+			pSoldier->bScopeMode = USE_ALT_WEAPON_HOLD;
+			ubMinAPcost = MinAPsToAttack(pSoldier, sTarget, DONTADDTURNCOST, 0);
+			pSoldier->bScopeMode = USE_BEST_SCOPE;
+		}
 		//DebugShot(pSoldier, String("min APs to attack %d", ubMinAPcost));
 
 		// if we don't have enough APs left to shoot even a snap-shot at this guy
@@ -367,14 +382,14 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 		}
 
 		// calculate chance to get through the opponent's cover (if any)
-		// sevenfm: find current CTGT, before stance change
+		// sevenfm_AI: find actual current stance CTGT before stance change (AISoldierTo* always faked STANDING height)
 		//gUnderFire.Clear();
 		//gUnderFire.Enable();
 
 		if( fSuppression )
-			sCurrentChanceToGetThrough = AISoldierToLocationChanceToGetThrough( pSoldier, sTarget, bLevel, 3 );
+			sCurrentChanceToGetThrough = SoldierToLocationChanceToGetThrough( pSoldier, sTarget, bLevel, 3, NOBODY );
 		else
-			sCurrentChanceToGetThrough = AISoldierToSoldierChanceToGetThrough( pSoldier, pOpponent );		
+			sCurrentChanceToGetThrough = SoldierToSoldierChanceToGetThrough( pSoldier, pOpponent );		
 
 		//gUnderFire.Disable();
 		//ubFriendlyFireChance = gUnderFire.Chance(pSoldier->bTeam, pSoldier->bSide, TRUE);*/
@@ -422,7 +437,15 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 			}
 		}
 
+		// sevenfm_AI: reset all per-opponent best shot variables
 		iBestHitRate = 0;					 // reset best hit rate to minimum
+		sBestAimTime = 0;
+		sBestChanceToHit = 0;
+		sBestChanceToGetThrough = 0;
+		ubBestFriendlyFireChance = 0;
+		sBestAPcost = 0;
+		ubBestStance = ANIM_STAND;
+		bScopeMode = USE_BEST_SCOPE;
 
 		//DebugShot(pSoldier, String("find best hit rate"));
 
@@ -449,7 +472,10 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 				}
 			}			
 
-			if( pSoldier->bScopeMode == USE_ALT_WEAPON_HOLD || (pSoldier->bScopeMode >= USE_BEST_SCOPE && ObjList[pSoldier->bScopeMode] != NULL) )
+			// sevenfm_AI: allow USE_BEST_SCOPE for non-scope weapons (e.g. throwing knives) where GetScopeLists leaves ObjList empty
+			if( pSoldier->bScopeMode == USE_ALT_WEAPON_HOLD ||
+				(pSoldier->bScopeMode == USE_BEST_SCOPE && (!gGameExternalOptions.fScopeModes || !CanUseScopeMode(pSoldier->usAttackingWeapon))) ||
+				(pSoldier->bScopeMode >= USE_BEST_SCOPE && ObjList[pSoldier->bScopeMode] != NULL) )
 			{
 				usTrueState = pSoldier->usAnimState;		// because is used in CalculateRaiseGunCost, CalcAimingLevelsAvailableWithAP, CalculateTurningCost
 				iTrueLastTarget = pSoldier->sLastTarget;	// because is used in MinAPsToShootOrStab
@@ -514,7 +540,7 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 						{
 							sMinAimTime = 0;
 							// sevenfm: in some cases, only check max possible aim
-							if (!fAllowComplexAI || (fSniper || fMarksman || !fActiveCombat) && !fUnderFire && !fCloseCombat)
+							if (!fAllowComplexAI || fPreferMaxAccuracy)
 							{
 								sMinAimTime = ubMaxPossibleAimTime;
 							}
@@ -543,9 +569,10 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 									iHitRate = max(1, iHitRate * 100 / (100 + iGunHoldingBP));
 								}
 
+								// sevenfm_AI: factor in CTGT for accuracy-first selection so covered stances cannot override clear shots
 								if (iHitRate * sChanceToGetThrough > iBestHitRate * sBestChanceToGetThrough ||
-									(fSniper || fMarksman || !fActiveCombat) && !fUnderFire && !fCloseCombat && sChanceToHit > sBestChanceToHit ||
-									(Item[pSoldier->usAttackingWeapon].usItemClass & IC_THROWING_KNIFE) && sChanceToHit > sBestChanceToHit)// rather take best chance for throwing knives
+									(fPreferMaxAccuracy || (Item[pSoldier->usAttackingWeapon].usItemClass & IC_THROWING_KNIFE)) &&
+									sChanceToHit * sChanceToGetThrough > sBestChanceToHit * sBestChanceToGetThrough)
 								{
 									iBestHitRate = iHitRate;
 									sBestAimTime = sAimTime;
@@ -626,7 +653,7 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 						{
 							sMinAimTime = 0;
 							// sevenfm: in some cases, only check max possible aim
-							if (!fAllowComplexAI || (fSniper || fMarksman || !fActiveCombat) && !fUnderFire && !fCloseCombat)
+							if (!fAllowComplexAI || fPreferMaxAccuracy)
 							{
 								sMinAimTime = ubMaxPossibleAimTime;
 							}
@@ -655,8 +682,9 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 									iHitRate = max(1, iHitRate * 100 / (100 + iGunHoldingBP));
 								}
 
+								// sevenfm_AI: factor in CTGT for accuracy-first selection so covered stances cannot override clear shots
 								if (iHitRate * sChanceToGetThrough > iBestHitRate * sBestChanceToGetThrough ||
-									(fSniper || fMarksman || !fActiveCombat) && !fUnderFire && !fCloseCombat && sChanceToHit > sBestChanceToHit)
+									fPreferMaxAccuracy && sChanceToHit * sChanceToGetThrough > sBestChanceToHit * sBestChanceToGetThrough)
 								{
 									iBestHitRate = iHitRate;
 									sBestAimTime = sAimTime;
@@ -726,8 +754,8 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 						if (sChanceToGetThrough > 0 && ubFriendlyFireChance <= MIN_CHANCE_TO_ACCIDENTALLY_HIT_SOMEONE)
 						{
 							sMinAimTime = 0;
-							// sevenfm: in some cases, only check max possible aim
-							if (!fAllowComplexAI || !fUnderFire && !fCloseCombat)
+							// sevenfm_AI: align prone accuracy-first condition with standing/crouched and factor in CTGT
+							if (!fAllowComplexAI || fPreferMaxAccuracy)
 							{
 								sMinAimTime = ubMaxPossibleAimTime;
 							}
@@ -742,7 +770,7 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 								//DebugShot(pSoldier, String("hit rate %d", iHitRate));
 
 								if (iHitRate * sChanceToGetThrough > iBestHitRate * sBestChanceToGetThrough ||
-									!fUnderFire && !fCloseCombat && sChanceToHit > sBestChanceToHit)
+									fPreferMaxAccuracy && sChanceToHit * sChanceToGetThrough > sBestChanceToHit * sBestChanceToGetThrough)
 								{
 									iBestHitRate = iHitRate;
 									sBestAimTime = sAimTime;
@@ -803,7 +831,8 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 		// highest possible value before division should be about 1.8 billion...
 		// normal value before division should be about 5 million...
 
-		iAttackValue = (iEstDamage * iBestHitRate * ubChanceToReallyHit * iThreatValue) / 1000;
+		// sevenfm_AI: use INT64 intermediate math to prevent signed 32-bit overflow
+		INT64 i64AttackValue = ((INT64)iEstDamage * iBestHitRate * ubChanceToReallyHit * iThreatValue) / 1000;
 
 		//DebugShot(pSoldier, String("iAttackValue %d, iThreatValue %d, iEstDamage %d", iAttackValue, iThreatValue, iEstDamage));
 
@@ -811,7 +840,7 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 		if (ubBestFriendlyFireChance > 0)
 		{
 			//iAttackValue = iAttackValue * (100 - ubFriendlyFireChance) / 100;
-			iAttackValue = iAttackValue / 2;
+			i64AttackValue = i64AttackValue / 2;
 		}
 
 		// if this soldier attacked me, attack him!
@@ -830,11 +859,12 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 			AICheckHasFlamethrowerInHands(pOpponent)))
 		{
 			if (AICheckHasFlamethrowerInHands(pOpponent))
-				iAttackValue *= 8;
-			else if (AIRoleSniper(pSoldier) || AIRoleMachinegunner(pOpponent))
-				iAttackValue *= 4;
+				i64AttackValue *= 8;
+			// sevenfm_AI: check pOpponent (not pSoldier) for sniper target priority
+			else if (AIRoleSniper(pOpponent) || AIRoleMachinegunner(pOpponent))
+				i64AttackValue *= 4;
 			else
-				iAttackValue *= 2;
+				i64AttackValue *= 2;
 
 			//DebugShot(pSoldier, String("prefer to attack important targets, iAttackValue = %d", iAttackValue));
 		}
@@ -843,7 +873,7 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 		if( fSuppression )
 		{
 			// 25% penalty for shooting at invisible target
-			iAttackValue = iAttackValue / 2;
+			i64AttackValue = i64AttackValue / 2;
 			//DebugShot(pSoldier, String("penalize suppression fire, iAttackValue = %d", iAttackValue));
 		}
 
@@ -854,21 +884,21 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 		// special stuff for assassins to ignore militia more
 		if ( pSoldier->IsAssassin() && pOpponent->bTeam == MILITIA_TEAM )
 		{			
-			iAttackValue /= 2;
+			i64AttackValue /= 2;
 			//DebugShot(pSoldier, String("penalty for assassin to attack militia, iAttackValue = %d", iAttackValue));
 		}
 
 		// sevenfm: empty vehicles have very low priority
 		if( pOpponent->IsEmptyVehicle() )
 		{
-			iAttackValue /= 4;
+			i64AttackValue /= 4;
 			//DebugShot(pSoldier, String("penalty to attack empty vehicle, iAttackValue = %d", iAttackValue));
 		}
 
 		// sevenfm: dying, cowering or unconscious soldiers have very low priority
 		if (pOpponent->stats.bLife < OKLIFE || pOpponent->IsUnconscious())
 		{			
-			iAttackValue /= 4;
+			i64AttackValue /= 4;
 			//DebugShot(pSoldier, String("penalty to attack dying/collapsed soldier, iAttackValue = %d", iAttackValue));
 		}
 
@@ -879,19 +909,28 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 			pSoldier->ubPreviousAttackerID != pOpponent->ubID &&
 			pSoldier->ubNextToPreviousAttackerID != pOpponent->ubID)
 		{
-			iAttackValue /= 4;
+			i64AttackValue /= 4;
 		}
 		else if (pSoldier->IsFemaleBodyType() &&
 			pOpponent->HasStunningLooks() &&
 			PersonalSeenKnowledge(pSoldier, pOpponent->ubID))
 		{
-			iAttackValue *= 2;
+			i64AttackValue *= 2;
 
 			if (pSoldier->ubPreviousAttackerID != pOpponent->ubID &&
 				pSoldier->ubNextToPreviousAttackerID != pOpponent->ubID)
 			{
-				iAttackValue *= 2;
+				i64AttackValue *= 2;
 			}
+		}
+
+		if (i64AttackValue > INT_MAX)
+		{
+			iAttackValue = INT_MAX;
+		}
+		else
+		{
+			iAttackValue = (INT32)i64AttackValue;
 		}
 
 #ifdef DEBUGATTACKS
@@ -974,10 +1013,19 @@ void CalcBestShot(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestShot)
 				continue;
 			}
 
-			// sevenfm: if new opponent is empty vehicle and best opponent is regular opponent, ignore new opponent
+			// sevenfm_AI: if new opponent is unconscious and best opponent is active, ignore new opponent
 			if (pBestShot->ubOpponent != NOBODY &&
-				MercPtrs[pBestShot->ubOpponent]->IsEmptyVehicle() &&
-				!pOpponent->IsEmptyVehicle())
+				Menptr[pBestShot->ubOpponent].stats.bLife >= OKLIFE &&
+				!Menptr[pBestShot->ubOpponent].IsUnconscious() &&
+				pOpponent->IsUnconscious())
+			{
+				continue;
+			}
+
+			// sevenfm_AI: fix inverted check - if new opponent is empty vehicle and best opponent is regular opponent, ignore new opponent
+			if (pBestShot->ubOpponent != NOBODY &&
+				!MercPtrs[pBestShot->ubOpponent]->IsEmptyVehicle() &&
+				pOpponent->IsEmptyVehicle())
 			{
 				//DebugShot(pSoldier, String("new opponent is empty vehicle, best opponent is ok - skip"));
 				continue;
