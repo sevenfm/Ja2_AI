@@ -504,7 +504,6 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	BOOLEAN		fCamo = FALSE;
 	BOOLEAN		fSmartFlanking = FALSE;
 	BOOLEAN		fFlashlight = FALSE;
-	BOOLEAN		fGarrisonDefense = FALSE;
 
 #ifdef PATHAI_SKIPLIST_DEBUG
 	CHAR8				zTempString[1000], zTS[50];
@@ -560,7 +559,6 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			gfTurnBasedAI &&
 			GarrisonDefense(s))
 		{
-			fGarrisonDefense = TRUE;
 			fSmartFlanking = TRUE;
 		}
 	}

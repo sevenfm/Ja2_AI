@@ -919,7 +919,9 @@ BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier)
 {
 	// make soldiers defensive in town except SEEKENEMY
 	// make all soldiers defensive in SAM sector
+	// sevenfm_AI: exclude attacking forces (!WeAttack) so SAM counterattacks stay offensive
 	if (pSoldier->bTeam == ENEMY_TEAM && 
+		!WeAttack(pSoldier->bTeam) &&
 		(AICheckTown() || AICheckSAM()) && (pSoldier->aiData.bOrders != SEEKENEMY || AICheckSAM()))
 	{
 		return TRUE;
@@ -1358,8 +1360,8 @@ INT8 CalcMorale(SOLDIERTYPE *pSoldier)
 	{
 		bMoraleCategory = min(bMoraleCategory, MORALE_CONFIDENT);
 
-		if(InARoom(pSoldier->sGridNo, NULL) && 
-			(AIRoleSniper(pSoldier) || AIRoleCommander(pSoldier) && pSoldier->pathing.bLevel == 0))
+		if (InARoom(pSoldier->sGridNo, NULL) && 
+			(AIRoleSniper(pSoldier) || (AIRoleCommander(pSoldier) && pSoldier->pathing.bLevel == 0)))
 			bMoraleCategory = min(bMoraleCategory, MORALE_NORMAL);
 	}
 

@@ -1506,7 +1506,6 @@ INT16 EstimatePathCostToLocation( SOLDIERTYPE * pSoldier, INT32 sDestGridNo, INT
 // other orders - max roaming if enemy position is known
 INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 {
-	BOOLEAN fOppPosKnown = FALSE;
 	BOOLEAN fInCombat = FALSE;
 	BOOLEAN fRedAlert = FALSE;
 	BOOLEAN fPublicNoise = FALSE;
@@ -1547,10 +1546,6 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 		*pusFromGridNo = pSoldier->aiData.sPatrolGrid[0];
 	}
 
-	if( GuyKnowsEnemyPosition(pSoldier) )
-	{
-		fOppPosKnown = TRUE;
-	}
 	if( pSoldier->aiData.bAlertStatus >= STATUS_RED )
 	{
 		fRedAlert = TRUE;
@@ -1598,16 +1593,6 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 		}
 
 	case POINTPATROL:
-		if (!fRedAlert)
-			return 10;	// from nextPatrolGrid, not whereIWas
-		else
-		{
-			if(fInCombat)
-				return MAX_ROAMING_RANGE;
-			else
-				return TACTICAL_RANGE / 2;
-		}
-
 	case RNDPTPATROL:
 		if (!fRedAlert)
 			return 10;	// from nextPatrolGrid, not whereIWas

@@ -70,6 +70,10 @@ private:
 	UINT8 m_ubSectorLeader;
 	UINT8 m_ubSectorType;
 	INT32 m_sClosestFriend;
+	// sevenfm_AI: keep closest disturbance separate from tactical seek destination
+	INT32 m_sClosestDisturbance;
+	INT8 m_bClosestDisturbanceLevel;
+	BOOLEAN m_fOptimalSeekPosition;
 	INT32 m_sClosestSeenThisTurnOpponent;
 	INT32 m_sClosestSeenThisTurnOpponentGridNo;
 	INT8 m_bClosestSeenThisTurnOpponentLevel;
@@ -96,6 +100,9 @@ LegacyDecideRed::LegacyDecideRed( SOLDIERTYPE *pSoldier )
 	, m_ubSectorLeader( NOBODY )
 	, m_ubSectorType( 0 )
 	, m_sClosestFriend( NOWHERE )
+	, m_sClosestDisturbance( NOWHERE )
+	, m_bClosestDisturbanceLevel( 0 )
+	, m_fOptimalSeekPosition( FALSE )
 	, m_sClosestSeenThisTurnOpponent( NOWHERE )
 	, m_sClosestSeenThisTurnOpponentGridNo( NOWHERE )
 	, m_bClosestSeenThisTurnOpponentLevel( 0 )
@@ -704,20 +711,21 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 		}
 
 		// adrenaline when need to get closer to enemy
+		// sevenfm_AI: use m_sClosestOpponent/m_bOpponentLevel (m_sClosestSeekSpot is not populated until FindRedDisturbanceAndSeenPath)
 		if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) &&
 			pSoldier->aiData.bAIMorale == MORALE_FEARLESS &&
 			!pSoldier->aiData.bLastAttackHit &&
 			!AISpecialRole(pSoldier) &&
 			GuySawEnemy(pSoldier, SEEN_LAST_TURN) &&
 			!TileIsOutOfBounds(m_sClosestOpponent) &&
-			PythSpacesAway(pSoldier->sGridNo, m_sClosestSeekSpot) < TACTICAL_RANGE * 2 &&
+			PythSpacesAway(pSoldier->sGridNo, m_sClosestOpponent) < TACTICAL_RANGE * 2 &&
 			Chance(10 * CountSeenEnemiesLastTurn(pSoldier) + 10 * pSoldier->aiData.bUnderFire + pSoldier->ShockLevelPercent() / 2) &&
 			FindDrug(pSoldier, DRUG_ADRENALINE) &&
 			(!AICheckHasGun(pSoldier) || AICheckShortWeaponRange(pSoldier) || pSoldier->ubSoldierClass == SOLDIER_CLASS_ADMINISTRATOR))
 		{
 			BOOLEAN fClimbingNecessary;
 			INT32 sClimbGridNo;
-			INT32 sPathCost = EstimatePathCostToLocation(pSoldier, m_sClosestSeekSpot, m_bClosestSeekLevel, FALSE, &fClimbingNecessary, &sClimbGridNo);
+			INT32 sPathCost = EstimatePathCostToLocation(pSoldier, m_sClosestOpponent, m_bOpponentLevel, FALSE, &fClimbingNecessary, &sClimbGridNo);
 
 			if (sPathCost != 0 && sPathCost < APBPConstants[AP_MAXIMUM] * 2)
 			{
@@ -732,14 +740,14 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 			pSoldier->ShockLevelPercent() > 75 &&
 			!AICheckSuccessfulAttack(pSoldier, TRUE) &&			
 			!TileIsOutOfBounds(m_sClosestOpponent) &&
-			PythSpacesAway(pSoldier->sGridNo, m_sClosestSeekSpot) < TACTICAL_RANGE * 2 &&
+			PythSpacesAway(pSoldier->sGridNo, m_sClosestOpponent) < TACTICAL_RANGE * 2 &&
 			Chance(10 * CountSeenEnemiesLastTurn(pSoldier) + 10 * pSoldier->aiData.bUnderFire + pSoldier->ShockLevelPercent() / 2) &&
 			FindDrug(pSoldier, DRUG_ADRENALINE) &&
 			(!AnyCoverAtSpot(pSoldier, TRUE) && !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, FALSE) || AICheckSpotUnderAttack(pSoldier, pSoldier->sGridNo, FALSE)))
 		{
 			BOOLEAN fClimbingNecessary;
 			INT32 sClimbGridNo;
-			INT32 sPathCost = EstimatePathCostToLocation(pSoldier, m_sClosestSeekSpot, m_bClosestSeekLevel, FALSE, &fClimbingNecessary, &sClimbGridNo);
+			INT32 sPathCost = EstimatePathCostToLocation(pSoldier, m_sClosestOpponent, m_bOpponentLevel, FALSE, &fClimbingNecessary, &sClimbGridNo);
 
 			if (sPathCost != 0 && sPathCost < APBPConstants[AP_MAXIMUM] * 2)
 			{
@@ -1656,20 +1664,23 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 	DebugAI( AI_MSG_INFO, pSoldier, String("[MAIN RED AI]"));
 
 	// get the location of the closest reachable opponent
-	m_sClosestSeekSpot = ClosestReachableDisturbance(pSoldier, &m_fSeekClimb, m_ubThreatID, m_sThreatSpot, m_bThreatLevel, m_ubSeekType);
+	// sevenfm_AI: preserve closest disturbance separately when m_sClosestSeekSpot is overridden by SEEK_POSITION
+	m_sClosestDisturbance = ClosestReachableDisturbance(pSoldier, &m_fSeekClimb, m_ubThreatID, m_sThreatSpot, m_bThreatLevel, m_ubSeekType);
 	// determine opponent level
 	if (m_fSeekClimb)
 	{
 		if (pSoldier->pathing.bLevel > 0)
-			m_bClosestSeekLevel = 0;
+			m_bClosestDisturbanceLevel = 0;
 		else
-			m_bClosestSeekLevel = 1;
+			m_bClosestDisturbanceLevel = 1;
 	}
 	else
 	{
-		m_bClosestSeekLevel = pSoldier->pathing.bLevel;
+		m_bClosestDisturbanceLevel = pSoldier->pathing.bLevel;
 	}
-	DebugAI(AI_MSG_INFO, pSoldier, String("closest reachable disturbance %d climb %d threat ID %d spot %d level %d type %d", m_sClosestSeekSpot, m_fSeekClimb, m_ubThreatID, m_sThreatSpot, m_bThreatLevel, m_ubSeekType));	
+	m_sClosestSeekSpot = m_sClosestDisturbance;
+	m_bClosestSeekLevel = m_bClosestDisturbanceLevel;
+	DebugAI(AI_MSG_INFO, pSoldier, String("closest reachable disturbance %d climb %d threat ID %d spot %d level %d type %d", m_sClosestDisturbance, m_fSeekClimb, m_ubThreatID, m_sThreatSpot, m_bThreatLevel, m_ubSeekType));	
 
 	// get the location of possible seen spot of closest opponent
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find closest seen opponent spot]"));
@@ -1735,12 +1746,18 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 		}
 	}
 
-	// sevenfm: possibly replace m_sClosestDisturbance with tactical position
-	// keep m_ubThreatID, m_sThreatSpot, m_bThreatLevel
-	// set m_ubSeekType to SEEK_POSTTION
+	// sevenfm: possibly replace m_sClosestSeekSpot with tactical position
+	// keep m_sClosestDisturbance, m_ubThreatID, m_sThreatSpot, m_bThreatLevel
+	// set m_ubSeekType to SEEK_POSITION
+	// sevenfm_AI: skip search when soldier cannot move/seek; detect when current tile is already optimal
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find seek position]"));
 	if (gfTurnBasedAI &&
 		AllowComplexAI(pSoldier) &&
+		m_ubCanMove &&
+		pSoldier->bActionPoints > APBPConstants[MAX_AP_CARRIED] &&
+		pSoldier->aiData.bOrders != STATIONARY &&
+		!pSoldier->SkipCoverCheck() &&
+		!pSoldier->usSkillCounter[SOLDIER_COUNTER_COVER] &&
 		!pSoldier->RushAttackActive() &&
 		pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE &&
 		m_ubSeekType == SEEK_NORMAL &&
@@ -1748,14 +1765,22 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 		GarrisonDefense(pSoldier))
 	{
 		INT32 sSeekPositionSpot = NOWHERE;
-		//BOOLEAN fSeekClimbingNecessary;
-		INT32 sSeekClimbGridNo;
-		INT8 bSeekLevel;
+		INT32 sSeekClimbGridNo = NOWHERE;
+		INT8 bSeekLevel = pSoldier->pathing.bLevel;
 
 		DebugAI(AI_MSG_INFO, pSoldier, String("find seek position spot"));
 		sSeekPositionSpot = FindSeekPositionSpot(pSoldier, m_sClosestOpponent, bSeekLevel, sSeekClimbGridNo);
 
-		if (!TileIsOutOfBounds(sSeekPositionSpot))
+		if (sSeekPositionSpot == pSoldier->sGridNo && bSeekLevel == pSoldier->pathing.bLevel && TileIsOutOfBounds(sSeekClimbGridNo))
+		{
+			m_fOptimalSeekPosition = TRUE;
+			m_fSeekClimb = FALSE;
+			m_sClosestSeekSpot = pSoldier->sGridNo;
+			m_bClosestSeekLevel = pSoldier->pathing.bLevel;
+			m_ubSeekType = SEEK_POSITION;
+			DebugAI(AI_MSG_INFO, pSoldier, String("current spot %d level %d is optimal seek position", m_sClosestSeekSpot, m_bClosestSeekLevel));
+		}
+		else if (!TileIsOutOfBounds(sSeekPositionSpot))
 		{
 			if (!TileIsOutOfBounds(sSeekClimbGridNo))
 			{
@@ -1764,8 +1789,6 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 				m_bClosestSeekLevel = pSoldier->pathing.bLevel > 0 ? 0 : 1;
 
 				DebugAI(AI_MSG_INFO, pSoldier, String("found seek position climb, spot %d level %d", m_sClosestSeekSpot, m_bClosestSeekLevel));
-				//ScreenMsg(FONT_LTGREEN, MSG_INTERFACE, L"found seek position climb, spot %d level %d", m_sClosestSeekSpot, m_bClosestSeekLevel);
-				//BeginMultiPurposeLocator(m_sClosestSeekSpot, m_bClosestSeekLevel, FALSE);
 			}
 			else
 			{
@@ -1773,8 +1796,6 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 				m_sClosestSeekSpot = sSeekPositionSpot;
 				m_bClosestSeekLevel = pSoldier->pathing.bLevel;
 				DebugAI(AI_MSG_INFO, pSoldier, String("found seek position, spot %d level %d", m_sClosestSeekSpot, m_bClosestSeekLevel));
-				//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"found seek position, spot %d level %d", m_sClosestSeekSpot, m_bClosestSeekLevel);
-				//BeginMultiPurposeLocator(m_sClosestSeekSpot, m_bClosestSeekLevel, FALSE);
 			}
 			m_ubSeekType = SEEK_POSITION;
 		}
@@ -1953,9 +1974,9 @@ INT8 LegacyDecideRed::TryRedContinueFlanking()
 	INT8 bActionReturned;
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[continue flanking]") );
-	if ( !TileIsOutOfBounds(m_sClosestSeekSpot) )
+	if ( !TileIsOutOfBounds(m_sClosestDisturbance) )
 	{
-		pSoldier->sTacticalSpot = m_sClosestSeekSpot;
+		pSoldier->sTacticalSpot = m_sClosestDisturbance;
 	}
 
 	if ( pSoldier->IsFlanking() &&
@@ -1975,12 +1996,12 @@ INT8 LegacyDecideRed::TryRedContinueFlanking()
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[end flanking approach]"));
 	// stop end flanking approach if cannot find enemy or have contact with enemy or group has successful attack
 	if (pSoldier->bTacticalOrder == TACTICAL_ORDER_FLANK_APPROACH && 
-		(TileIsOutOfBounds(m_sClosestSeekSpot) ||
+		(TileIsOutOfBounds(m_sClosestDisturbance) ||
 		pSoldier->aiData.bUnderFire ||
 		MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) ||
 		GuySawEnemy(pSoldier) ||
 		AICheckSuccessfulAttack(pSoldier, TRUE) ||
-		CountFriendsBlack(pSoldier, m_sClosestSeekSpot) > 0))
+		CountFriendsBlack(pSoldier, m_sClosestDisturbance) > 0))
 	{
 		DebugAI(AI_MSG_INFO, pSoldier, String("stop end flanking approach"));
 		pSoldier->StopTacticalOrder();
@@ -1996,20 +2017,21 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 	INT8 bActionReturned;
 
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[officer possibly start rush attack]"));
+	// sevenfm_AI: officer rush attack evaluates enemy disturbance, not SEEK_POSITION target
 	if (pSoldier->bTeam == ENEMY_TEAM &&
 		pSoldier->CheckInitialAP() &&
 		!pSoldier->bBlindedCounter &&
 		IsActionAffordable(pSoldier, AI_ACTION_FAKE_ALERT) &&
 		AIRoleOfficer(pSoldier) &&
 		!pSoldier->aiData.bUnderFire &&
-		!TileIsOutOfBounds(m_sClosestSeekSpot) &&
+		!TileIsOutOfBounds(m_sClosestDisturbance) &&
 		pSoldier->pathing.bLevel == 0 &&
-		PythSpacesAway(pSoldier->sGridNo, m_sClosestSeekSpot) < VISION_RANGE + TACTICAL_RANGE / 2 &&
-		CountFriendsFlankSameSpot(pSoldier, m_sClosestSeekSpot) == 0 &&
-		AICheckWeOutnumberPublic(pSoldier, m_sClosestSeekSpot) &&
-		(CountFriendsBlack(pSoldier, m_sClosestSeekSpot) > 0 || 
-		CountFriendsLastAttackHit(pSoldier, m_sClosestSeekSpot, TACTICAL_RANGE) > 0 || 
-		CountRushAttackFriends(pSoldier, m_sClosestSeekSpot, TACTICAL_RANGE) > 0))
+		PythSpacesAway(pSoldier->sGridNo, m_sClosestDisturbance) < VISION_RANGE + TACTICAL_RANGE / 2 &&
+		CountFriendsFlankSameSpot(pSoldier, m_sClosestDisturbance) == 0 &&
+		AICheckWeOutnumberPublic(pSoldier, m_sClosestDisturbance) &&
+		(CountFriendsBlack(pSoldier, m_sClosestDisturbance) > 0 || 
+		CountFriendsLastAttackHit(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE) > 0 || 
+		CountRushAttackFriends(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE) > 0))
 	{
 		UINT8 ubCanRushFriends;
 		UINT8 ubRushAttackFriends;
@@ -2022,15 +2044,15 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 		UINT8 ubFriendsBlack;
 		UINT8 ubOutnumberBonus = 0;
 
-		iPathCost = EstimatePlotPath(pSoldier, m_sClosestSeekSpot, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
-		ubCanRushFriends = CountCanRushAttackFriends(pSoldier, m_sClosestSeekSpot, TACTICAL_RANGE, APBPConstants[AP_MAXIMUM] * 2, FALSE, FALSE);
-		ubRushAttackFriends = CountRushAttackFriends(pSoldier, m_sClosestSeekSpot, TACTICAL_RANGE);
-		ubFriendsUnderAttack = CountTeamUnderAttack(pSoldier->bTeam, m_sClosestSeekSpot, TACTICAL_RANGE);
-		ubFriendsShortRangeWeapon = CountFriendsShortRangeWeapon(pSoldier, m_sClosestSeekSpot, TACTICAL_RANGE);
-		ubCorpses = CountCorpses(pSoldier, m_sClosestSeekSpot, VISION_RANGE, FALSE);
-		ubPublicEnemies = CountPublicKnownEnemies(pSoldier, m_sClosestSeekSpot, VISION_RANGE);
-		ubFriendsAttackHit = CountFriendsLastAttackHit(pSoldier, m_sClosestSeekSpot, TACTICAL_RANGE);
-		ubFriendsBlack = CountFriendsBlack(pSoldier, m_sClosestSeekSpot);
+		iPathCost = EstimatePlotPath(pSoldier, m_sClosestDisturbance, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
+		ubCanRushFriends = CountCanRushAttackFriends(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE, APBPConstants[AP_MAXIMUM] * 2, FALSE, FALSE);
+		ubRushAttackFriends = CountRushAttackFriends(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE);
+		ubFriendsUnderAttack = CountTeamUnderAttack(pSoldier->bTeam, m_sClosestDisturbance, TACTICAL_RANGE);
+		ubFriendsShortRangeWeapon = CountFriendsShortRangeWeapon(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE);
+		ubCorpses = CountCorpses(pSoldier, m_sClosestDisturbance, VISION_RANGE, FALSE);
+		ubPublicEnemies = CountPublicKnownEnemies(pSoldier, m_sClosestDisturbance, VISION_RANGE);
+		ubFriendsAttackHit = CountFriendsLastAttackHit(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE);
+		ubFriendsBlack = CountFriendsBlack(pSoldier, m_sClosestDisturbance);
 
 		if (ubCanRushFriends > ubPublicEnemies)
 		{
@@ -2049,8 +2071,8 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 			ubCanRushFriends + ubRushAttackFriends > ubPublicEnemies + ubPublicEnemies * TeamPercentKilled(pSoldier->bTeam) / 100 &&
 			Chance(10 * ubRushAttackFriends)))
 		{
-			DebugAI(AI_MSG_INFO, pSoldier, String("start rush attack at spot %d", m_sClosestSeekSpot));
-			StartRushAttackFriends(pSoldier, m_sClosestSeekSpot, TACTICAL_RANGE, 0);
+			DebugAI(AI_MSG_INFO, pSoldier, String("start rush attack at spot %d", m_sClosestDisturbance));
+			StartRushAttackFriends(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE, 0);
 
 			// simulate radio communication
 			return(AI_ACTION_FAKE_ALERT);
@@ -2348,12 +2370,12 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 		!InLightAtNight(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
 		SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE) &&
 		!GuySawEnemy(pSoldier) &&
-		!TileIsOutOfBounds(m_sClosestSeekSpot) &&
-		!m_fSeekClimb &&
-		PythSpacesAway(pSoldier->sGridNo, m_sClosestSeekSpot) < DAY_VISION_RANGE &&
+		!TileIsOutOfBounds(m_sClosestDisturbance) &&
+		m_bClosestDisturbanceLevel == pSoldier->pathing.bLevel &&
+		PythSpacesAway(pSoldier->sGridNo, m_sClosestDisturbance) < DAY_VISION_RANGE &&
 		(pSoldier->aiData.bOrders == STATIONARY || RangeChangeDesire(pSoldier) < 4) &&
-		!LOS_Virtual(pSoldier, m_sClosestSeekSpot, pSoldier->pathing.bLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS) &&
-		CountFriendsBlack(pSoldier, m_sClosestSeekSpot) == 0 &&
+		!LOS_Virtual(pSoldier, m_sClosestDisturbance, pSoldier->pathing.bLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS) &&
+		CountFriendsBlack(pSoldier, m_sClosestDisturbance) == 0 &&
 		!TileIsOutOfBounds(m_sClosestSeenPathSpot))
 	{
 		DebugAI(AI_MSG_INFO, pSoldier, String("set watched location at path seen spot %d level %d", m_sClosestSeenPathSpot, pSoldier->pathing.bLevel));
@@ -2645,7 +2667,7 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 		pSoldier->aiData.bOrders != STATIONARY &&
 		pSoldier->aiData.bAIMorale >= MORALE_CONFIDENT &&
 		(pSoldier->RushAttackPrepare() || 
-		pSoldier->aiData.bOrders == SEEKENEMY && TileIsOutOfBounds(m_sClosestSeekSpot) ||
+		pSoldier->aiData.bOrders == SEEKENEMY && TileIsOutOfBounds(m_sClosestDisturbance) ||
 		Chance(20 * SoldierDifficultyLevel(pSoldier) + 10 * CountThrowableGrenades(pSoldier, EXPLOSV_NORMAL, 10))))
 	{
 		if ( (bActionReturned = TryExecuteSpecialGrenadeToss()) != AI_ACTION_NONE )
@@ -2778,15 +2800,17 @@ void LegacyDecideRed::ComputeRedActionScores()
 			m_bHelpPts = -99;
 		}
 		// disable seek/help if soldier is lying prone in safe place and saw enemy recently and can attack him
+		// sevenfm_AI: check enemy disturbance (and don't suppress SEEK_POSITION moving to a better tactical spot)
 		if (pSoldier->AnimEndHeight() == ANIM_PRONE &&
 			pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
 			m_fSafeSpot &&
 			!pSoldier->RushAttackAdvance() &&
 			!MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) &&
 			GuySawEnemy(pSoldier) &&
-			!TileIsOutOfBounds(m_sClosestSeekSpot) &&
-			AIGunRange(pSoldier) >= PythSpacesAway(pSoldier->sGridNo, m_sClosestSeekSpot) &&
-			CountFriendsBlack(pSoldier, m_sClosestSeekSpot) == 0 &&
+			m_ubSeekType != SEEK_POSITION &&
+			!TileIsOutOfBounds(m_sClosestDisturbance) &&
+			AIGunRange(pSoldier) >= PythSpacesAway(pSoldier->sGridNo, m_sClosestDisturbance) &&
+			CountFriendsBlack(pSoldier, m_sClosestDisturbance) == 0 &&
 			!AICheckSuccessfulAttack(pSoldier, TRUE))
 		{
 			m_bSeekPts = -99;
@@ -2866,14 +2890,16 @@ void LegacyDecideRed::ComputeRedActionScores()
 		// sevenfm: disable seek/help when in building and seen enemy recently
 		// check that closest reachable enemy is not in the same building
 		// check that we can attack enemy with current gun
+		// sevenfm_AI: check enemy disturbance (and don't suppress SEEK_POSITION moving to a better tactical spot)
 		if( (GuySawEnemy(pSoldier) && RangeChangeDesire(pSoldier) < 4 || CountSeenEnemiesLastTurn(pSoldier) > 0 ) &&
 			InARoom(pSoldier->sGridNo, NULL) &&
-			!TileIsOutOfBounds(m_sClosestSeekSpot) &&
-			!SameBuilding(pSoldier->sGridNo, m_sClosestSeekSpot) &&
+			m_ubSeekType != SEEK_POSITION &&
+			!TileIsOutOfBounds(m_sClosestDisturbance) &&
+			!SameBuilding(pSoldier->sGridNo, m_sClosestDisturbance) &&
 			!pSoldier->RushAttackAdvance() &&
 			AICheckHasGun(pSoldier) &&
 			//!AICheckShortWeaponRange(pSoldier) &&
-			AIGunRange(pSoldier) * 3 / 2 >= PythSpacesAway(pSoldier->sGridNo, m_sClosestSeekSpot) )
+			AIGunRange(pSoldier) * 3 / 2 >= PythSpacesAway(pSoldier->sGridNo, m_sClosestDisturbance) )
 		{					
 			m_bSeekPts = -99;
 			if(!AIRoleMedic(pSoldier))
@@ -3006,7 +3032,7 @@ void LegacyDecideRed::ComputeRedActionScores()
 			sSeekRange > 0 )
 		{
 			// penalize seek
-			if(!TileIsOutOfBounds(m_sClosestSeekSpot))
+			if (m_ubSeekType != SEEK_POSITION && !TileIsOutOfBounds(m_sClosestSeekSpot))
 			{
 				sCheckRange = PythSpacesAway(sFromSpot, m_sClosestSeekSpot);
 				m_bSeekPts -= sCheckRange / sSeekRange;
@@ -3054,10 +3080,18 @@ void LegacyDecideRed::ComputeRedActionScores()
 				m_bSeekPts = min(m_bSeekPts, m_bHidePts - 1);
 		}
 
-		// sevenfm: if seek priority higher than help, disable help completely
-		// this helps soldier to move more consistently when special seek location is decided
-		if (m_bSeekPts > - 90 && m_bSeekPts > m_bHidePts)
-			m_bHidePts = -99;
+		// sevenfm_AI: if current tile is already optimal seek position, stop seeking and block help (keep watch & hide);
+		// otherwise if SEEK_POSITION is active or seek beats help, disable help (do not break hide fallback)
+		if (m_fOptimalSeekPosition)
+		{
+			m_bSeekPts = -99;
+			m_bHelpPts = -99;
+			DebugAI(AI_MSG_INFO, pSoldier, String("current spot is optimal seek position - disable seek and help"));
+		}
+		else if (m_ubSeekType == SEEK_POSITION || (m_bSeekPts > -90 && m_bSeekPts > m_bHelpPts))
+		{
+			m_bHelpPts = -99;
+		}
 	}
 
 	DebugAI( AI_MSG_INFO, pSoldier, String("Decision weights: hide = %d, seek = %d, watch = %d, help = %d",m_bHidePts,m_bSeekPts,m_bWatchPts,m_bHelpPts));
@@ -3119,10 +3153,12 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 		INT16 bReserveSeekAP = 0;
 		UINT16 usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_SEEK_OPPONENT);
 		INT32 sTestMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, m_sClosestSeekSpot, bReserveSeekAP, AI_ACTION_SEEK_OPPONENT, 0);
+		INT32 sEnemyRefSpot = !TileIsOutOfBounds(m_sClosestDisturbance) ? m_sClosestDisturbance : m_sClosestOpponent;
 
-		if(!TileIsOutOfBounds(m_sClosestSeekSpot) && 
+		// sevenfm_AI: compare sTestMoveSpot distance against enemy reference spot, not friendly SEEK_POSITION
+		if(!TileIsOutOfBounds(sEnemyRefSpot) && 
 			!TileIsOutOfBounds(sTestMoveSpot) &&
-			PythSpacesAway(sTestMoveSpot, m_sClosestSeekSpot) <= DAY_VISION_RANGE &&
+			PythSpacesAway(sTestMoveSpot, sEnemyRefSpot) <= DAY_VISION_RANGE &&
 			!SightCoverAtSpot(pSoldier, sTestMoveSpot, ANIM_STAND, FALSE) &&
 			!pSoldier->RushAttackAdvance() &&
 			!MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE))
@@ -3422,13 +3458,14 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 
 				DebugAI( AI_MSG_INFO, pSoldier, String("found seek spot %d", pSoldier->aiData.usActionData));
 
-				fAbortSeek = AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_SEEK_OPPONENT, m_sClosestSeekSpot, m_bClosestSeekLevel, sDangerousSpot);
+				// sevenfm_AI: pass enemy disturbance to AbortFinalSpot/AbortPath (not SEEK_POSITION)
+				fAbortSeek = AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_SEEK_OPPONENT, m_sClosestDisturbance, m_bClosestDisturbanceLevel, sDangerousSpot);
 
 				// sevenfm: need to check path for fresh corpses
 				if(!fAbortSeek)
 				{
 					DebugAI(AI_MSG_INFO, pSoldier, String("check path for dangerous spots"));
-					fAbortSeek = AbortPath(pSoldier, AI_ACTION_SEEK_OPPONENT, m_sClosestSeekSpot, m_bClosestSeekLevel, sDangerousSpot, sLastSafeSpot);
+					fAbortSeek = AbortPath(pSoldier, AI_ACTION_SEEK_OPPONENT, m_sClosestDisturbance, m_bClosestDisturbanceLevel, sDangerousSpot, sLastSafeSpot);
 					if(fAbortSeek && sLastSafeSpot != NOWHERE)
 					{
 						fAbortSeek = FALSE;
@@ -3596,43 +3633,46 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 					{
 						DebugAI( AI_MSG_INFO, pSoldier, String("move to disturbance"));
 
-						BOOLEAN fSkipCautiousMove = FALSE;
+						BOOLEAN fSkipCautiousMove = (m_ubSeekType == SEEK_POSITION || TileIsOutOfBounds(m_sClosestDisturbance));
 						BOOLEAN fSlowMovement = FALSE;
 						BOOLEAN fApproachWatchedLocation = FALSE;
 
 						// reserve APs for a possible crouch plus a shot
-						INT8 bReserveAP = (INT8)(MinAPsToAttack(pSoldier, m_sClosestSeekSpot, ADDTURNCOST, 0, TRUE) + GetAPsCrouch(pSoldier, TRUE));										
+						// sevenfm_AI: evaluate cautious approach against enemy disturbance, not SEEK_POSITION tile
+						INT8 bReserveAP = 0;
+						INT32 sCautiousMoveSpot = NOWHERE;
 
-						// slow movement forces soldier to use walking mode instead of running when approaching enemy
-						if (!pSoldier->RushAttackAdvance() &&
-							!(pSoldier->aiData.bUnderFire && !GuySawEnemy(pSoldier)) &&
-							CountFriendsBlack(pSoldier, m_sClosestSeekSpot) == 0)
+						if (!fSkipCautiousMove)
 						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("use slow movement"));
-							fSlowMovement = TRUE;
-						}
+							bReserveAP = (INT8)(MinAPsToAttack(pSoldier, m_sClosestDisturbance, ADDTURNCOST, 0, TRUE) + GetAPsCrouch(pSoldier, TRUE));
 
-						// determine cautious move spot
-						INT32 sCautiousMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, pSoldier->aiData.usActionData, bReserveAP, AI_ACTION_SEEK_OPPONENT, fSlowMovement ? FLAG_CAUTIOUS : 0);
-						DebugAI(AI_MSG_INFO, pSoldier, String("found cautious move spot %d reserving %d AP moving to %d slow movement %d", sCautiousMoveSpot, bReserveAP, pSoldier->aiData.usActionData, fSlowMovement));										
+							// slow movement forces soldier to use walking mode instead of running when approaching enemy
+							if (!pSoldier->RushAttackAdvance() &&
+								!(pSoldier->aiData.bUnderFire && !GuySawEnemy(pSoldier)) &&
+								CountFriendsBlack(pSoldier, m_sClosestDisturbance) == 0)
+							{
+								DebugAI(AI_MSG_INFO, pSoldier, String("use slow movement"));
+								fSlowMovement = TRUE;
+							}
 
-						// standard check for cautious move, only allow in safe place when not rushing and not advancing to cover spot
-						if (TileIsOutOfBounds(sCautiousMoveSpot) ||
-							sCautiousMoveSpot == pSoldier->aiData.usActionData ||
-							PythSpacesAway(sCautiousMoveSpot, m_sClosestSeekSpot) >= PythSpacesAway(pSoldier->sGridNo, m_sClosestSeekSpot) ||
-							pSoldier->RushAttackAdvance() ||
-							!TileIsOutOfBounds(sAdvanceSpot) ||
-							InLightAtNight(sCautiousMoveSpot, pSoldier->pathing.bLevel) ||
-							CountFriendsBlack(pSoldier, m_sClosestSeekSpot) > 0 ||
-							pSoldier->aiData.bUnderFire && !GuySawEnemy(pSoldier) ||
-							FindBombNearby(pSoldier, sCautiousMoveSpot, BOMB_DETECTION_RANGE))
-							//CorpseWarning(pSoldier, sCautiousMoveSpot, pSoldier->pathing.bLevel) ||
-							//SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE) &&
-							//!SightCoverAtSpot(pSoldier, sCautiousMoveSpot, ANIM_STAND, FALSE) &&
-							//EnemyCanAttackSpot(pSoldier, sCautiousMoveSpot, pSoldier->pathing.bLevel)))
-						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("moving to advance spot or new spot is dangerous - skip cautious move"));
-							fSkipCautiousMove = TRUE;
+							// determine cautious move spot
+							sCautiousMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, pSoldier->aiData.usActionData, bReserveAP, AI_ACTION_SEEK_OPPONENT, fSlowMovement ? FLAG_CAUTIOUS : 0);
+							DebugAI(AI_MSG_INFO, pSoldier, String("found cautious move spot %d reserving %d AP moving to %d slow movement %d", sCautiousMoveSpot, bReserveAP, pSoldier->aiData.usActionData, fSlowMovement));
+
+							// standard check for cautious move, only allow in safe place when not rushing and not advancing to cover spot
+							if (TileIsOutOfBounds(sCautiousMoveSpot) ||
+								sCautiousMoveSpot == pSoldier->aiData.usActionData ||
+								PythSpacesAway(sCautiousMoveSpot, m_sClosestDisturbance) >= PythSpacesAway(pSoldier->sGridNo, m_sClosestDisturbance) ||
+								pSoldier->RushAttackAdvance() ||
+								!TileIsOutOfBounds(sAdvanceSpot) ||
+								InLightAtNight(sCautiousMoveSpot, pSoldier->pathing.bLevel) ||
+								CountFriendsBlack(pSoldier, m_sClosestDisturbance) > 0 ||
+								pSoldier->aiData.bUnderFire && !GuySawEnemy(pSoldier) ||
+								FindBombNearby(pSoldier, sCautiousMoveSpot, BOMB_DETECTION_RANGE))
+							{
+								DebugAI(AI_MSG_INFO, pSoldier, String("moving to advance spot or new spot is dangerous - skip cautious move"));
+								fSkipCautiousMove = TRUE;
+							}
 						}
 
 						if (!TileIsOutOfBounds(sCautiousMoveSpot) &&
@@ -3668,25 +3708,25 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 						if (!fSkipCautiousMove &&
 							!TileIsOutOfBounds(sCautiousMoveSpot) &&
 							(// moving very close to enemy, reserve AP for attack
-							PythSpacesAway(pSoldier->aiData.usActionData, m_sClosestSeekSpot) < 5 ||
+							PythSpacesAway(pSoldier->aiData.usActionData, m_sClosestDisturbance) < 5 ||
 							// approaching watched location, reserve AP to ambush enemy
 							fApproachWatchedLocation ||
 							// approaching enemy with raised weapon
 							pSoldier->AnimEndHeight() == ANIM_STAND &&
 							WeaponReady(pSoldier) &&
 							!pSoldier->aiData.bUnderFire &&
-							PythSpacesAway(pSoldier->aiData.usActionData, m_sClosestSeekSpot) < AIGunRange(pSoldier) &&
-							PythSpacesAway(pSoldier->sGridNo, m_sClosestSeekSpot) < TACTICAL_RANGE ||
+							PythSpacesAway(pSoldier->aiData.usActionData, m_sClosestDisturbance) < AIGunRange(pSoldier) &&
+							PythSpacesAway(pSoldier->sGridNo, m_sClosestDisturbance) < TACTICAL_RANGE ||
 							// moving out of sight cover close to currently unseen enemy
 							SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE) &&
 							!SightCoverAtSpot(pSoldier, pSoldier->aiData.usActionData, ANIM_STAND, FALSE) &&
-							PythSpacesAway(pSoldier->aiData.usActionData, m_sClosestSeekSpot) < TACTICAL_RANGE / 2) &&
-							CountFriendsBlack(pSoldier, m_sClosestSeekSpot) == 0)
+							PythSpacesAway(pSoldier->aiData.usActionData, m_sClosestDisturbance) < TACTICAL_RANGE / 2) &&
+							CountFriendsBlack(pSoldier, m_sClosestDisturbance) == 0)
 						{
 							DebugAI(AI_MSG_INFO, pSoldier, String("cautious move to %d", sCautiousMoveSpot));
 							DebugAI(AI_MSG_INFO, pSoldier, String("reserve %d AP for shot", bReserveAP));
 
-							ubOpponentDir = AIDirection(pSoldier->sGridNo, m_sClosestSeekSpot);
+							ubOpponentDir = AIDirection(pSoldier->sGridNo, m_sClosestDisturbance);
 
 							// raise gun first
 							if( PickSoldierReadyAnimation( pSoldier, FALSE, FALSE ) != INVALID_ANIMATION &&
@@ -3828,17 +3868,18 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 			}
 
 					// possibly start rush attack
+					// sevenfm_AI: evaluate local rush attack against enemy disturbance, not SEEK_POSITION
 					DebugAI(AI_MSG_TOPIC, pSoldier, String("[possibly start local rush attack]"));
 					if (pSoldier->bTeam == ENEMY_TEAM &&										
 						pSoldier->CheckInitialAP() &&
 						IsActionAffordable(pSoldier, AI_ACTION_FAKE_ALERT) &&
 						pSoldier->StopSeekValue() > 1 &&
 						CanRushAttack(pSoldier) &&										
-						!TileIsOutOfBounds(m_sClosestSeekSpot) &&
-						AICheckWeOutnumberLocal(pSoldier, m_sClosestSeekSpot) &&
+						!TileIsOutOfBounds(m_sClosestDisturbance) &&
+						AICheckWeOutnumberLocal(pSoldier, m_sClosestDisturbance) &&
 						pSoldier->pathing.bLevel == 0 &&
-						PythSpacesAway(pSoldier->sGridNo, m_sClosestSeekSpot) < TACTICAL_RANGE &&
-						CountFriendsFlankSameSpot(pSoldier, m_sClosestSeekSpot) == 0)
+						PythSpacesAway(pSoldier->sGridNo, m_sClosestDisturbance) < TACTICAL_RANGE &&
+						CountFriendsFlankSameSpot(pSoldier, m_sClosestDisturbance) == 0)
 					{
 						UINT8 ubCanRushFriends;
 						UINT8 ubRushAttackFriends;										
@@ -3848,20 +3889,17 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 						UINT8 ubOutnumberBonus = 0;
 						INT32 iPathCost;
 
-						iPathCost = EstimatePlotPath(pSoldier, m_sClosestSeekSpot, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
+						iPathCost = EstimatePlotPath(pSoldier, m_sClosestDisturbance, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
 						ubCanRushFriends = CountCanRushAttackFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, APBPConstants[AP_MAXIMUM], TRUE, FALSE);
-						ubRushAttackFriends = CountRushAttackFriends(pSoldier, m_sClosestSeekSpot, TACTICAL_RANGE);
+						ubRushAttackFriends = CountRushAttackFriends(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE);
 						ubFriendsUnderAttack = CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 4);
 						ubCorpses = CountCorpses(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, FALSE);
-						ubKnownEnemies = CountPublicKnownEnemies(pSoldier, m_sClosestSeekSpot, TACTICAL_RANGE / 4);
+						ubKnownEnemies = CountPublicKnownEnemies(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE / 4);
 
 						if (ubCanRushFriends > ubKnownEnemies)
 						{
 							ubOutnumberBonus = ubCanRushFriends - ubKnownEnemies;
 						}
-
-						//INT32 sMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, sClosestDisturbance, 0, AI_ACTION_SEEK_OPPONENT, 0);
-						//UINT8 ubCorpses = CountPathCorpses(pSoldier);										
 
 						DebugAI(AI_MSG_INFO, pSoldier, String("ubCanRushFriends %d ubFriendsUnderAttack %d ubCorpses %d ubKnownEnemies %d", ubCanRushFriends, ubFriendsUnderAttack, ubCorpses, ubKnownEnemies));
 
@@ -3872,7 +3910,7 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 							Chance(10 * pSoldier->StopSeekValue() + ubRushAttackFriends * 10) &&
 							(Chance(ubOutnumberBonus * 5) || Chance(ubFriendsUnderAttack * 10) || Chance(ubRushAttackFriends * 10)))
 						{
-							DebugAI(AI_MSG_INFO, pSoldier, String("start local rush attack at spot %d", m_sClosestSeekSpot));
+							DebugAI(AI_MSG_INFO, pSoldier, String("start local rush attack at spot %d", m_sClosestDisturbance));
 							StartRushAttackFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, APBPConstants[AP_MAXIMUM]);
 							pSoldier->RushAttackStart();
 
@@ -4078,14 +4116,14 @@ INT8 LegacyDecideRed::TryRedHelpAction()
 		sLastSafeSpot = NOWHERE;
 
 		if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) && 
-			AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_SEEK_FRIEND, m_sClosestFriend, m_bClosestSeekLevel, sDangerousSpot))
+			AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_SEEK_FRIEND, m_sClosestFriend, m_bClosestDisturbanceLevel, sDangerousSpot))
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("dangerous spot! abort!"));
 			pSoldier->aiData.usActionData = NOWHERE;
 		}
 
 		if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) &&
-			AbortPath(pSoldier, AI_ACTION_SEEK_FRIEND, m_sClosestSeekSpot, m_bClosestSeekLevel, sDangerousSpot, sLastSafeSpot))
+			AbortPath(pSoldier, AI_ACTION_SEEK_FRIEND, m_sClosestDisturbance, m_bClosestDisturbanceLevel, sDangerousSpot, sLastSafeSpot))
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("dangerous spot! abort!"));
 			pSoldier->aiData.usActionData = NOWHERE;
@@ -4175,7 +4213,7 @@ INT8 LegacyDecideRed::TryRedHideAction()
 	sLastSafeSpot = NOWHERE;
 
 	if (!TileIsOutOfBounds(pSoldier->aiData.usActionData) && 
-		AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_TAKE_COVER, m_sClosestSeekSpot, m_bClosestSeekLevel, sDangerousSpot))
+		AbortFinalSpot(pSoldier, pSoldier->aiData.usActionData, AI_ACTION_TAKE_COVER, m_sClosestDisturbance, m_bClosestDisturbanceLevel, sDangerousSpot))
 	{
 		DebugAI(AI_MSG_INFO, pSoldier, String("dangerous spot! abort!"));
 		// abort! abort!
@@ -4196,7 +4234,7 @@ INT8 LegacyDecideRed::TryRedHideAction()
 			sCheckGridNo = pSoldier->sGridNo;
 
 			DebugAI( AI_MSG_INFO, pSoldier, String("check path for dangerous places"));
-			if (AbortPath(pSoldier, AI_ACTION_TAKE_COVER, m_sClosestSeekSpot, m_bClosestSeekLevel, sDangerousSpot, sLastSafeSpot))
+			if (AbortPath(pSoldier, AI_ACTION_TAKE_COVER, m_sClosestDisturbance, m_bClosestDisturbanceLevel, sDangerousSpot, sLastSafeSpot))
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("dangerous path! abort!"));
 				pSoldier->aiData.usActionData = NOWHERE;
