@@ -1487,6 +1487,9 @@ enum
 	SEEK_ENHANCED_MAX_COMBATANTS = 36,
 	SEEK_PEEK_SKIP_DIRECT_THRESHOLD = 85,
 	SEEK_PEEK_EARLY_EXIT_THRESHOLD = 90,
+	SEEK_DANGER_SUPPORT_FLOOR_PCT = 40,
+	SEEK_VALUE_SUPPORT_MAX_BONUS_PCT = 25,
+	SEEK_FRIEND_SUPPORT_CAP = 400,
 };
 
 static BOOLEAN sfSeekEnhanced = FALSE;
@@ -1498,6 +1501,7 @@ static BOOLEAN sfSeekOppMelee[MAXMERCS];
 static BOOLEAN sfSeekOppMobile[MAXMERCS];
 static INT32 siSeekOppMaxRange[MAXMERCS];
 static UINT8 subSeekOppSafeAdjMask[MAXMERCS];
+static UINT32 suiSeekFriendSupport[MAXMERCS];
 
 // Flat search-box direct-attack cache for soldier tiles: stores (fHadSight << 7) | ubScore per opponent
 static INT32 siSeekBoxCenterX = 0;
@@ -1596,6 +1600,34 @@ static UINT8 BlendSeekAmbush(UINT8 ubDirect, UINT8 ubBestEnemyPeek)
 	}
 
 	return (UINT8)(((UINT32)ubBestEnemyPeek + (UINT32)ubDirect) / 2);
+}
+
+static UINT8 ApplySeekFriendDanger(UINT8 ubDanger, UINT32 uiFriendSupport)
+{
+	if (ubDanger == 0 || uiFriendSupport == 0)
+	{
+		return ubDanger;
+	}
+
+	UINT32 uiScale = 10000 / (100 + uiFriendSupport);
+	if (uiScale < SEEK_DANGER_SUPPORT_FLOOR_PCT)
+	{
+		uiScale = SEEK_DANGER_SUPPORT_FLOOR_PCT;
+	}
+
+	return (UINT8)(((UINT32)ubDanger * uiScale + 50) / 100);
+}
+
+static UINT8 ApplySeekFriendValue(UINT8 ubValue, UINT32 uiFriendSupport)
+{
+	if (ubValue == 0 || uiFriendSupport == 0)
+	{
+		return ubValue;
+	}
+
+	UINT32 uiBonusPct = min((UINT32)SEEK_VALUE_SUPPORT_MAX_BONUS_PCT, uiFriendSupport / 6);
+	UINT32 uiScaled = ((UINT32)ubValue * (100 + uiBonusPct) + 50) / 100;
+	return (UINT8)min((UINT32)100, uiScaled);
 }
 
 static UINT8 CalcSeekPairScore(
@@ -1704,6 +1736,7 @@ static void EnsureSeekEvalContext(SOLDIERTYPE *pSoldier)
 		sfSeekOppMobile[uiIdx] = FALSE;
 		siSeekOppMaxRange[uiIdx] = TACTICAL_RANGE / 2;
 		subSeekOppSafeAdjMask[uiIdx] = 0;
+		suiSeekFriendSupport[uiIdx] = 0;
 
 		if (!sfSeekOppValid[uiIdx])
 		{
@@ -1735,6 +1768,124 @@ static void EnsureSeekEvalContext(SOLDIERTYPE *pSoldier)
 		}
 	}
 
+	UINT32 uiMaxFriendSupport = 0;
+	if (sfSeekEnhanced && suiCoverOpponentCount > 0)
+	{
+		for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+		{
+			SOLDIERTYPE *pFriend = MercSlots[uiLoop];
+			if (!pFriend ||
+				pFriend == pSoldier ||
+				!pFriend->bActive ||
+				!pFriend->bInSector ||
+				pFriend->stats.bLife < OKLIFE ||
+				pFriend->bSide != pSoldier->bSide ||
+				pFriend->IsCowering() ||
+				pFriend->IsUnconscious() ||
+				pFriend->IsEmptyVehicle() ||
+				pFriend->IsZombie() ||
+				TileIsOutOfBounds(pFriend->sGridNo))
+			{
+				continue;
+			}
+
+			BOOLEAN fFriendHasGun = AICheckHasGun(pFriend);
+			INT32 iFriendMaxRange = fFriendHasGun ? max((INT32)AIGunRange(pFriend) + TACTICAL_RANGE / 4, (INT32)TACTICAL_RANGE) : (TACTICAL_RANGE / 2);
+			BOOLEAN fFriendInHazard = (DeepWater(pFriend->sGridNo, pFriend->pathing.bLevel) ||
+				InGasAtLevel(pFriend, pFriend->sGridNo, pFriend->pathing.bLevel) ||
+				InFire(pFriend->sGridNo, pFriend->pathing.bLevel)) ? TRUE : FALSE;
+			BOOLEAN fFriendCanPeek = (fFriendHasGun && pFriend->aiData.bOrders != STATIONARY && !fFriendInHazard) ? TRUE : FALSE;
+
+			BOOLEAN fFriendMaskReady = FALSE;
+			UINT8 ubFriendWalkMask = 0;
+
+			for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
+			{
+				if (!sfSeekOppValid[uiIdx] || suiSeekFriendSupport[uiIdx] >= SEEK_FRIEND_SUPPORT_CAP)
+				{
+					continue;
+				}
+
+				const CoverOpponentEntry &opp = sCoverOpponents[uiIdx];
+				if (Knowledge(pFriend, opp.ubOpponentID) == NOT_HEARD_OR_SEEN)
+				{
+					continue;
+				}
+
+				INT32 sDist = PythSpacesAway(pFriend->sGridNo, opp.sThreatLoc);
+				if (sDist > iFriendMaxRange + (fFriendCanPeek ? 1 : 0))
+				{
+					continue;
+				}
+
+				SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+				UINT8 ubDirect = (sDist <= iFriendMaxRange) ? CalcSeekPairScore(
+					pFriend, pFriend->sGridNo, pFriend->pathing.bLevel, !fFriendHasGun, iFriendMaxRange,
+					pOpponent, opp.sThreatLoc, opp.bThreatLevel, FALSE, NULL) : 0;
+				UINT8 ubEff = ubDirect;
+
+				if (fFriendCanPeek && ubDirect < SEEK_PEEK_SKIP_DIRECT_THRESHOLD)
+				{
+					if (!fFriendMaskReady)
+					{
+						ubFriendWalkMask = GetWalkableSeekPeekMask(pFriend, pFriend->sGridNo, pFriend->pathing.bLevel);
+						fFriendMaskReady = TRUE;
+					}
+
+					if (ubFriendWalkMask != 0)
+					{
+						UINT8 ubDirToOpp = AIDirection(pFriend->sGridNo, opp.sThreatLoc);
+						UINT8 ubPeekDirs[4] = {
+							gOneCDirection[ubDirToOpp],
+							gTwoCDirection[ubDirToOpp],
+							gOneCCDirection[ubDirToOpp],
+							gTwoCCDirection[ubDirToOpp]
+						};
+						UINT8 ubBestPeek = ubDirect;
+
+						for (UINT8 ubLoopDir = 0; ubLoopDir < 4; ubLoopDir++)
+						{
+							UINT8 ubDir = ubPeekDirs[ubLoopDir];
+							if (!(ubFriendWalkMask & (UINT8)(1u << ubDir)))
+							{
+								continue;
+							}
+
+							INT32 sFriendPeek = NewGridNo(pFriend->sGridNo, DirectionInc(ubDir));
+							if (sFriendPeek == opp.sThreatLoc && pFriend->pathing.bLevel == opp.bThreatLevel)
+							{
+								continue;
+							}
+
+							UINT8 ubPeek = CalcSeekPairScore(
+								pFriend, sFriendPeek, pFriend->pathing.bLevel, FALSE, iFriendMaxRange,
+								pOpponent, opp.sThreatLoc, opp.bThreatLevel, TRUE, NULL);
+							if (ubPeek > ubBestPeek)
+							{
+								ubBestPeek = ubPeek;
+								if (ubBestPeek >= SEEK_PEEK_EARLY_EXIT_THRESHOLD)
+								{
+									break;
+								}
+							}
+						}
+
+						ubEff = BlendSeekPeek(ubDirect, ubBestPeek);
+					}
+				}
+
+				if (ubEff > 0)
+				{
+					suiSeekFriendSupport[uiIdx] = min((UINT32)SEEK_FRIEND_SUPPORT_CAP, suiSeekFriendSupport[uiIdx] + (UINT32)ubEff);
+					if (suiSeekFriendSupport[uiIdx] > uiMaxFriendSupport)
+					{
+						uiMaxFriendSupport = suiSeekFriendSupport[uiIdx];
+					}
+				}
+			}
+		}
+	}
+
 	sSeekDirectOverflowIndex.clear();
 	sSeekDirectScorePool.clear();
 	if (suiCoverOpponentCount > 0 && !TileIsOutOfBounds(pSoldier->sGridNo))
@@ -1752,8 +1903,8 @@ static void EnsureSeekEvalContext(SOLDIERTYPE *pSoldier)
 		sSeekDirectFlatIndex.clear();
 	}
 
-	DebugAI(AI_MSG_INFO, pSoldier, String("SeekEvalContext: enhanced %d combatants %d opponents %u",
-		(INT32)sfSeekEnhanced, (INT32)ubCombatants, suiCoverOpponentCount));
+	DebugAI(AI_MSG_INFO, pSoldier, String("SeekEvalContext: enhanced %d combatants %d opponents %u maxFriendSupport %u",
+		(INT32)sfSeekEnhanced, (INT32)ubCombatants, suiCoverOpponentCount, uiMaxFriendSupport));
 }
 
 static UINT32 GetMyDirectAttackScoresOffset(SOLDIERTYPE *pSoldier, INT32 sTile, INT8 bLevel)
@@ -1896,6 +2047,11 @@ UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 			}
 
 			ubDanger = BlendSeekPeek(ubDirect, ubBestPeek);
+		}
+
+		if (sfSeekEnhanced)
+		{
+			ubDanger = ApplySeekFriendDanger(ubDanger, suiSeekFriendSupport[uiIdx]);
 		}
 
 		ubTotalDanger += (UINT8)((100 - ubTotalDanger) * ubDanger / 100);
@@ -2070,6 +2226,11 @@ UINT8 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 					}
 				}
 			}
+		}
+
+		if (sfSeekEnhanced)
+		{
+			ubValue = ApplySeekFriendValue(ubValue, suiSeekFriendSupport[uiIdx]);
 		}
 
 		ubTotalValue += (UINT8)((100 - ubTotalValue) * ubValue / 100);
