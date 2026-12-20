@@ -5894,13 +5894,13 @@ void DrawWeaponValues( OBJECTTYPE * gpItemDescObject )
 	OBJECTTYPE *gpComparedItemDescObject = NULL;
 
 	// ShotsPer4Turns -> ubAttackAPs, used later for all shot AP values
-	ubAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpItemDescObject, NULL );
-	// gemini: close description box if weapon has no valid attack APs (e.g. item was thrown/removed while box was open)
-	if ( ubAttackAPs == -1 )
+	// sevenfm_AI: only close description box if item was removed/destroyed, not for valid non-firing weapon parts with ubShotsPer4Turns == 0 (e.g. modular receivers)
+	if ( gpItemDescObject == NULL || !gpItemDescObject->exists() )
 	{
 		DeleteItemDescriptionBox( );
 		return;
 	}
+	ubAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpItemDescObject, NULL );
 	INT16 ubBasicAttackAPs = BaseAPsToShootOrStabNoModifier( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpItemDescObject );
 
 	//////////////////////////////////////////////////////////////////////////////////////////
