@@ -1561,6 +1561,9 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 		fInCombat = TRUE;
 	}
 
+	// sevenfm_AI: surface sectors with <GarrisonAI>2</GarrisonAI> lift alert roaming caps for non-STATIONARY defenders
+	BOOLEAN fAggressiveGarrison = GarrisonAggressive(pSoldier);
+
 	switch (pSoldier->aiData.bOrders)
 	{
 		// JA2 GOLD: give non-NPCs a 5 tile roam range for cover in combat when being shot at
@@ -1575,6 +1578,8 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 			return 5;
 		else
 		{
+			if (fAggressiveGarrison)
+				return MAX_ROAMING_RANGE;
 			if (fInCombat)
 				return TACTICAL_RANGE;
 			else
@@ -1586,6 +1591,8 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 			return 15;
 		else
 		{
+			if (fAggressiveGarrison)
+				return MAX_ROAMING_RANGE;
 			if (fInCombat)
 				return TACTICAL_RANGE;
 			else
@@ -1598,7 +1605,7 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 			return 10;	// from nextPatrolGrid, not whereIWas
 		else
 		{
-			if (fInCombat)
+			if (fInCombat || fAggressiveGarrison)
 				return MAX_ROAMING_RANGE;
 			else
 				return TACTICAL_RANGE / 2;
@@ -1609,7 +1616,7 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 			return 25;
 		else
 		{
-			if (fInCombat)
+			if (fInCombat || fAggressiveGarrison)
 				return MAX_ROAMING_RANGE;
 			else
 				return TACTICAL_RANGE * 2;
@@ -1620,7 +1627,7 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 			return 10;
 		else
 		{
-			if (fInCombat)
+			if (fInCombat || fAggressiveGarrison)
 				return MAX_ROAMING_RANGE;
 			else
 				return TACTICAL_RANGE;

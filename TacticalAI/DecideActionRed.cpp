@@ -3022,9 +3022,11 @@ void LegacyDecideRed::ComputeRedActionScores()
 		INT16 sCheckRange;
 		INT16 sSeekRange = SeekRange(pSoldier, &sFromSpot);
 
+		// sevenfm_AI: bypass seek/help distance penalty for aggressive garrison sectors (<GarrisonAI>2</GarrisonAI>)
 		if( pSoldier->bTeam == ENEMY_TEAM &&
 			pSoldier->ubSoldierClass != SOLDIER_CLASS_ADMINISTRATOR &&
 			pSoldier->aiData.bOrders != SEEKENEMY &&
+			!GarrisonAggressive(pSoldier) &&
 			!pSoldier->RushAttackAdvance() &&
 			(AICheckTown() || AICheckUnderground()) &&
 			CountPublicKnownEnemies(pSoldier) < 10 - 2 * gGameOptions.ubDifficultyLevel &&

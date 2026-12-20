@@ -15,6 +15,8 @@
 #include "Soldier macros.h"
 #include "Render Fun.h"
 #include "strategicmap.h"
+#include "strategic.h"
+#include "PreBattle Interface.h"
 #include "environment.h"
 #include "lighting.h"
 #include "Soldier Create.h"
@@ -915,19 +917,69 @@ BOOLEAN SectorAttack(INT8 bTeam)
 	return FALSE;
 }
 
+// sevenfm_AI: true when ENEMY_TEAM is defending an enemy-controlled surface sector (not invading/encountering/ambushing)
+static BOOLEAN IsEnemyDefendingSurfaceSector(void)
+{
+	if (gbWorldSectorZ != 0)
+	{
+		return FALSE;
+	}
+
+	if (!StrategicMap[CALCULATE_STRATEGIC_INDEX(gWorldSectorX, gWorldSectorY)].fEnemyControlled)
+	{
+		return FALSE;
+	}
+
+	if (gubEnemyEncounterCode == ENEMY_INVASION_CODE ||
+		gubEnemyEncounterCode == ENEMY_ENCOUNTER_CODE ||
+		gubEnemyEncounterCode == ENEMY_AMBUSH_CODE)
+	{
+		return FALSE;
+	}
+
+	return TRUE;
+}
+
 BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier)
 {
+	// sevenfm_AI: use sector control & encounter code so attacking forces are never treated as defending garrison,
+	// and apply surface SectorNames.xml <GarrisonAI> override (0 = default, 1 = defensive, 2 = aggressive)
+	if (!pSoldier || pSoldier->bTeam != ENEMY_TEAM || !IsEnemyDefendingSurfaceSector())
+	{
+		return FALSE;
+	}
+
+	UINT8 ubGarrisonAI = SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI;
+
+	if (ubGarrisonAI == GARRISON_AI_AGGRESSIVE)
+	{
+		return FALSE;
+	}
+
+	if (ubGarrisonAI == GARRISON_AI_DEFENSIVE)
+	{
+		return TRUE;
+	}
+
 	// make soldiers defensive in town except SEEKENEMY
 	// make all soldiers defensive in SAM sector
-	// sevenfm_AI: exclude attacking forces (!WeAttack) so SAM counterattacks stay offensive
-	if (pSoldier->bTeam == ENEMY_TEAM && 
-		!WeAttack(pSoldier->bTeam) &&
-		(AICheckTown() || AICheckSAM()) && (pSoldier->aiData.bOrders != SEEKENEMY || AICheckSAM()))
+	if ((AICheckTown() || AICheckSAM()) && (pSoldier->aiData.bOrders != SEEKENEMY || AICheckSAM()))
 	{
 		return TRUE;
 	}
 
 	return FALSE;
+}
+
+// sevenfm_AI: true for defending ENEMY_TEAM garrison in surface sectors configured with <GarrisonAI>2</GarrisonAI>
+BOOLEAN GarrisonAggressive(SOLDIERTYPE *pSoldier)
+{
+	if (!pSoldier || pSoldier->bTeam != ENEMY_TEAM || !IsEnemyDefendingSurfaceSector())
+	{
+		return FALSE;
+	}
+
+	return (SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI == GARRISON_AI_AGGRESSIVE) ? TRUE : FALSE;
 }
 
 // count neutral civilians

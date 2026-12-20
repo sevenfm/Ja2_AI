@@ -387,6 +387,8 @@ BOOLEAN SectorAttack(INT8 bTeam);
 UINT8 SectorLeader(INT8 bTeam);
 BOOLEAN AllowComplexAI(SOLDIERTYPE *pSoldier);
 BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier);
+// sevenfm_AI: returns TRUE when defending enemy garrison has <GarrisonAI>2</GarrisonAI> on current surface sector
+BOOLEAN GarrisonAggressive(SOLDIERTYPE *pSoldier);
 
 UINT8 CountTeamCombat( INT8 bTeam );
 UINT8 CountTeamSeeSoldier( INT8 bTeam, SOLDIERTYPE *pSoldier );
