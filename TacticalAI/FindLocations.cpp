@@ -1930,62 +1930,32 @@ INT32 FindSpotMaxDistFromOpponents(SOLDIERTYPE *pSoldier)
 
 	// sevenfm:
 	iSearchRange = AI_PATHCOST_RADIUS / 2;
-	gubNPCAPBudget = pSoldier->bActionPoints;
+	INT16 sAPBudget = pSoldier->bActionPoints;
 
 	if (!gfTurnBasedAI || gfHiddenInterrupt)
 	{
 		// don't search so far in realtime
 		iSearchRange /= 2;
-		gubNPCAPBudget /= 2;
+		sAPBudget /= 2;
 	}
 
 	// assume we have to stand up!
-	// use the min macro here to make sure we don't wrap the UINT8 to 255...
-	// Lesh: for some reason this code still allows to wrap UINT8 at low values of gubNPCAPBudget
-	//gubNPCAPBudget = 	gubNPCAPBudget = min( gubNPCAPBudget, gubNPCAPBudget - GetAPsToChangeStance( pSoldier, ANIM_STAND ) );
-	// Lesh: will be using this form
-	if ( gubNPCAPBudget > GetAPsToChangeStance( pSoldier, ANIM_STAND ) )
-		gubNPCAPBudget = gubNPCAPBudget - (UINT8) GetAPsToChangeStance( pSoldier, ANIM_STAND );
+	// Lesh: avoid UINT8 wrap at low values of AP budget
+	INT16 sStandAP = GetAPsToChangeStance( pSoldier, ANIM_STAND );
+	if ( sAPBudget > sStandAP )
+		sAPBudget -= sStandAP;
 
-	// determine maximum horizontal limits
-	sMaxLeft  = min( iSearchRange, (pSoldier->sGridNo % MAXCOL));
-	sMaxRight = min( iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
+	// sevenfm_AI: reuse CalcGridSearchBounds + BuildPathReachableGrid (fixes MAXROW vertical bounds on non-square maps) and hoist loop invariants
+	CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+	BuildPathReachableGrid(pSoldier, iSearchRange, DetermineMovementMode( pSoldier, AI_ACTION_RUN_AWAY ), sAPBudget);
 
-	// determine maximum vertical limits
-	sMaxUp   = min( iSearchRange, (pSoldier->sGridNo / MAXROW));
-	sMaxDown = min( iSearchRange, MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
-
-	// Call FindBestPath to set flags in all locations that we can
-	// walk into within range.	We have to set some things up first...
-
-	// set the distance limit of the square region
-	gubNPCDistLimit = (UINT8) iSearchRange;
-
-	// reset the "reachable" flags in the region we're looking at
-	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
-	{
-		for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
-		{
-			sGridNo = pSoldier->sGridNo + sXOffset + (MAXCOL * sYOffset);
-			if ( !(sGridNo >=0 && sGridNo < WORLD_MAX) )
-			{
-				continue;
-			}
-
-			gpWorldLevelData[sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
-		}
-	}
-
-	FindBestPath( pSoldier, GRIDSIZE, pSoldier->pathing.bLevel, DetermineMovementMode( pSoldier, AI_ACTION_RUN_AWAY ), COPYREACHABLE, 0 );//dnl ch50 121009
-
-	// Turn off the "reachable" flag for his current location
-	// so we don't consider it
-	gpWorldLevelData[pSoldier->sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
 	//dnl ch58 170813 also don't use last two locations to avoid looping same decisions per turn
 	if(!TileIsOutOfBounds(pSoldier->sLastTwoLocations[0]))
 		gpWorldLevelData[pSoldier->sLastTwoLocations[0]].usFlags &= ~(MAPELEMENT_REACHABLE);
 	else if(!TileIsOutOfBounds(pSoldier->sLastTwoLocations[1]))
 		gpWorldLevelData[pSoldier->sLastTwoLocations[1]].usFlags &= ~(MAPELEMENT_REACHABLE);
+
+	UINT8 ubCurrentDanger = SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
 
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
 	{
@@ -2011,7 +1981,6 @@ INT32 FindSpotMaxDistFromOpponents(SOLDIERTYPE *pSoldier)
 
 			if ( pSoldier->bTeam == CIV_TEAM )
 			{
-				iRoamRange = RoamingRange( pSoldier, &sOrigin );
 				if ( PythSpacesAway( sOrigin, sGridNo ) > iRoamRange )
 				{
 					continue;
@@ -2024,7 +1993,7 @@ INT32 FindSpotMaxDistFromOpponents(SOLDIERTYPE *pSoldier)
 				continue;		// skip on to the next potential grid
 			}
 
-			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
+			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > ubCurrentDanger)
 			{
 				continue;
 			}
@@ -2084,15 +2053,6 @@ INT32 FindSpotMaxDistFromOpponents(SOLDIERTYPE *pSoldier)
 
 	}
 
-	gubNPCAPBudget = 0;
-	gubNPCDistLimit = 0;
-
-	/*if (bBestEscapeDirection != -1)
-	{
-		// Woohoo!	We can escape!	Fake some stuff with the quote-related actions
-		pSoldier->ubQuoteActionID = GetTraversalQuoteActionID( bBestEscapeDirection );
-	}*/
-
 	return( sBestSpot );
 }
 
@@ -2136,48 +2096,9 @@ INT32 FindNearestUngassedLand(SOLDIERTYPE *pSoldier)
 	// sevenfm: stop searching if there is no reachable spots withing 5 tiles
 	for (iSearchRange = 5; iSearchRange <= iMaxSearchRange && (fFoundReachable || iSearchRange <= 5); iIgnoreRange = iSearchRange, iSearchRange += 10)
 	{
-		//NumMessage("Trying iSearchRange = ", iSearchRange);
-
-		// determine maximum horizontal limits
-		sMaxLeft  = min(iSearchRange,(pSoldier->sGridNo % MAXCOL));
-		//NumMessage("sMaxLeft = ",sMaxLeft);
-		sMaxRight = min(iSearchRange,MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
-		//NumMessage("sMaxRight = ",sMaxRight);
-
-		// determine maximum vertical limits
-		sMaxUp   = min(iSearchRange,(pSoldier->sGridNo / MAXROW));
-		//NumMessage("sMaxUp = ",sMaxUp);
-		sMaxDown = min(iSearchRange,MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
-		//NumMessage("sMaxDown = ",sMaxDown);
-
-		// Call FindBestPath to set flags in all locations that we can
-		// walk into within range.	We have to set some things up first...		
-
-		// reset the "reachable" flags in the region we're looking at
-		for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
-		{
-			for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
-			{
-				sGridNo = pSoldier->sGridNo + sXOffset + (MAXCOL * sYOffset);
-				if ( !(sGridNo >=0 && sGridNo < WORLD_MAX) )
-				{
-					continue;
-				}
-
-				gpWorldLevelData[sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
-			}
-		}
-
-		//gubNPCAPBudget = pSoldier->bActionPoints;
-		gubNPCAPBudget = 0;
-		gubNPCDistLimit = (UINT8)iSearchRange;		
-		FindBestPath( pSoldier, GRIDSIZE, pSoldier->pathing.bLevel, usMovementMode, COPYREACHABLE, 0 );	//dnl ch50 071009
-		gubNPCAPBudget = 0;
-		gubNPCDistLimit = 0;
-
-		// Turn off the "reachable" flag for his current location
-		// so we don't consider it
-		gpWorldLevelData[pSoldier->sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
+		// sevenfm_AI: reuse CalcGridSearchBounds + BuildPathReachableGrid (fixes MAXROW vertical bounds on non-square maps)
+		CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+		BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, 0);
 
 		// SET UP DOUBLE-LOOP TO STEP THROUGH POTENTIAL GRID #s
 		for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
@@ -2302,50 +2223,15 @@ INT32 FindNearbyDarkerSpot( SOLDIERTYPE *pSoldier )
 		iMaxSearchRange = 15;
 	}
 
+	UINT8 ubCurrentDanger = SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
+
 	// start with a small search area, and expand it if we're unsuccessful
 	// this should almost never need to search farther than 5 or 10 squares...
 	for (iSearchRange = 5; iSearchRange <= iMaxSearchRange && (fFoundReachable || iSearchRange <= 5); iIgnoreRange = iSearchRange, iSearchRange += 10)
 	{
-		// determine maximum horizontal limits
-		sMaxLeft  = min(iSearchRange,(pSoldier->sGridNo % MAXCOL));
-		//NumMessage("sMaxLeft = ",sMaxLeft);
-		sMaxRight = min(iSearchRange,MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
-		//NumMessage("sMaxRight = ",sMaxRight);
-
-		// determine maximum vertical limits
-		sMaxUp   = min(iSearchRange,(pSoldier->sGridNo / MAXROW));
-		//NumMessage("sMaxUp = ",sMaxUp);
-		sMaxDown = min(iSearchRange,MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
-		//NumMessage("sMaxDown = ",sMaxDown);
-
-		// Call FindBestPath to set flags in all locations that we can
-		// walk into within range.	We have to set some things up first...
-
-		// reset the "reachable" flags in the region we're looking at
-		for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
-		{
-			for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
-			{
-				sGridNo = pSoldier->sGridNo + sXOffset + (MAXCOL * sYOffset);
-				if ( !(sGridNo >=0 && sGridNo < WORLD_MAX) )
-				{
-					continue;
-				}
-
-				gpWorldLevelData[sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
-			}
-		}
-
-		//gubNPCAPBudget = pSoldier->bActionPoints;
-		gubNPCAPBudget = 0;
-		gubNPCDistLimit = (UINT8)iSearchRange;
-		FindBestPath(pSoldier, GRIDSIZE, pSoldier->pathing.bLevel, usMovementMode, COPYREACHABLE, 0);	//dnl ch50 071009
-		gubNPCAPBudget = 0;
-		gubNPCDistLimit = 0;
-
-		// Turn off the "reachable" flag for his current location
-		// so we don't consider it
-		gpWorldLevelData[pSoldier->sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
+		// sevenfm_AI: reuse CalcGridSearchBounds + BuildPathReachableGrid (fixes MAXROW vertical bounds on non-square maps)
+		CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+		BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, 0);
 
 		// SET UP DOUBLE-LOOP TO STEP THROUGH POTENTIAL GRID #s
 		for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
@@ -2407,7 +2293,8 @@ INT32 FindNearbyDarkerSpot( SOLDIERTYPE *pSoldier )
 					continue;		// skip on to the next potential grid
 				}
 
-				if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > 0 && SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) >= SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
+				UINT8 ubSpotDanger = SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel);
+				if (ubSpotDanger > 0 && ubSpotDanger >= ubCurrentDanger)
 				{
 					continue;
 				}
@@ -3345,52 +3232,10 @@ INT32 FindFlankingSpot(SOLDIERTYPE *pSoldier, INT32 sPos, INT8 bAction )
 	/*if ( FindNearestEdgePoint ( pSoldier->sGridNo ) == pSoldier->sGridNo	)
 		return NOWHERE;*/
 
-	// sevenfm: no reason to limit AP, we can reach that tile in the next turn
-	//gubNPCAPBudget= pSoldier->CalcActionPoints();
-	//gubNPCAPBudget= min(pSoldier->bInitialActionPoints, iSearchRange * 3 * APBPConstants[AP_MAXIMUM] / 25);
-	gubNPCAPBudget = min(pSoldier->bInitialActionPoints, APBPConstants[AP_MAXIMUM]);
-
-	// stay away from the edges
-
-	// determine maximum horizontal limits
-	sMaxLeft  = min( iSearchRange, (pSoldier->sGridNo % MAXCOL));
-	//NumMessage("sMaxLeft = ",sMaxLeft);
-	sMaxRight = min( iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
-	//NumMessage("sMaxRight = ",sMaxRight);
-
-	// determine maximum vertical limits
-	sMaxUp   = min( iSearchRange, (pSoldier->sGridNo / MAXROW));
-	//NumMessage("sMaxUp = ",sMaxUp);
-	sMaxDown = min( iSearchRange, MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
-	//NumMessage("sMaxDown = ",sMaxDown);
-
-	// Call FindBestPath to set flags in all locations that we can
-	// walk into within range.	We have to set some things up first...
-
-	// set the distance limit of the square region
-	gubNPCDistLimit = (UINT8) iSearchRange;
-
-	// reset the "reachable" flags in the region we're looking at
-	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
-	{
-		for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
-		{
-			sGridNo = pSoldier->sGridNo + sXOffset + (MAXCOL * sYOffset);
-			if ( !(sGridNo >=0 && sGridNo < WORLD_MAX) )
-			{
-				continue;
-			}
-
-			gpWorldLevelData[sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
-		}
-	}
-
+	// sevenfm_AI: reuse CalcGridSearchBounds + BuildPathReachableGrid (fixes MAXROW vertical bounds) and hoist loop invariants
 	usMovementMode = DetermineMovementMode( pSoldier, bAction );
-	FindBestPath( pSoldier, GRIDSIZE, pSoldier->pathing.bLevel, usMovementMode, COPYREACHABLE, 0 );
-
-	// Turn off the "reachable" flag for his current location
-	// so we don't consider it
-	gpWorldLevelData[pSoldier->sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
+	CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, min(pSoldier->bInitialActionPoints, APBPConstants[AP_MAXIMUM]));
 
 	// get direction of position to flank from soldier's position
 	INT16 sDir = GetDirectionToSpot ( sPos, pSoldier) ;
@@ -3416,16 +3261,18 @@ INT32 FindFlankingSpot(SOLDIERTYPE *pSoldier, INT32 sPos, INT8 bAction )
 
 	DebugMsg ( TOPIC_JA2AI , DBG_LEVEL_3 , String("FindFlankingSpot: direction to loc = %d, dir to flank = %d", sDir , sDesiredDir ));
 
+	BOOLEAN fOrigDeepWater = DeepWater(pSoldier->sGridNo, pSoldier->pathing.bLevel);
+	BOOLEAN fOrigInRoom = InARoom(pSoldier->sGridNo, NULL);
+	BOOLEAN fAllowDeepWaterFlank = AllowDeepWaterFlanking(pSoldier);
+	UINT8 ubCurrentDanger = SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
+
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
 	{
 		for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
 		{
 			// calculate the next potential gridno
 			sGridNo = pSoldier->sGridNo + sXOffset + (MAXCOL * sYOffset);
-			sTempDir = GetDirectionToSpot ( sGridNo, pSoldier );
-			sTempDist = GetRangeInCellCoordsFromGridNoDiff( pSoldier->sGridNo , sGridNo );
 
-			//NumMessage("Testing gridno #",gridno);
 			if ( !(sGridNo >=0 && sGridNo < WORLD_MAX) )
 			{
 				continue;
@@ -3441,23 +3288,43 @@ INT32 FindFlankingSpot(SOLDIERTYPE *pSoldier, INT32 sPos, INT8 bAction )
 				continue;
 			}
 
+			// sevenfm_AI: reject wrong-direction tiles before expensive terrain/danger/LOS checks
+			sTempDir = GetDirectionToSpot ( sGridNo, pSoldier );
+			if ( bAction == AI_ACTION_FLANK_LEFT || bAction == AI_ACTION_FLANK_RIGHT )
+			{
+				if ( sTempDir != sDesiredDir && sTempDir != gOneCDirection[sDesiredDir] && sTempDir != gOneCCDirection[sDesiredDir] )
+				{
+					continue;
+				}
+			}
+			else if ( sTempDir != sDesiredDir )
+			{
+				continue;
+			}
+
+			INT16 sPosDist = PythSpacesAway(sGridNo, sPos);
+			if (sPosDist > MAX_FLANK_DIST && pSoldier->aiData.bAttitude != CUNNINGSOLO)
+			{
+				continue;
+			}
+
+			sTempDist = GetRangeInCellCoordsFromGridNoDiff( pSoldier->sGridNo , sGridNo );
+
 			// sevenfm: skip tiles too close to north edge
-			//if ( PythSpacesAway( FindNearestEdgePoint ( sGridNo ), sGridNo ) <= 2 )
 			if (NorthSpot(sGridNo, pSoldier->pathing.bLevel))
 			{
 				continue;
 			}
 
 			// sevenfm: don't go into deep water for flanking
-			if (!AllowDeepWaterFlanking(pSoldier) &&
+			if (!fAllowDeepWaterFlank &&
 				DeepWater(sGridNo, pSoldier->pathing.bLevel) &&
-				!DeepWater(pSoldier->sGridNo, pSoldier->pathing.bLevel))
+				!fOrigDeepWater)
 			{
 				continue;
 			}
 
 			// sevenfm: penalize locations near fresh corpses
-			// avoid locations with fresh corpses
 			if( CorpseWarning(pSoldier, sGridNo, pSoldier->pathing.bLevel) )
 			{
 				continue;
@@ -3469,67 +3336,39 @@ INT32 FindFlankingSpot(SOLDIERTYPE *pSoldier, INT32 sPos, INT8 bAction )
 			}			
 
 			// sevenfm: skip buildings if not in building already, because soldiers often run into buildings and stop flanking
-			if( InARoom( sGridNo, NULL ) && 
-				!InARoom(pSoldier->sGridNo, NULL))
-				//!(pSoldier->flags.ubTacticalFlags & TACTICAL_FLAG_EXTRA_FLANKING))
+			if( InARoom( sGridNo, NULL ) && !fOrigInRoom )
 			{
 				continue;
 			}
 
-			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
+			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > ubCurrentDanger)
 			{
 				continue;
 			}
 
-			// sevenfm: penalize locations too far from noise gridno
-			if (PythSpacesAway(sGridNo, sPos) > MAX_FLANK_DIST && pSoldier->aiData.bAttitude != CUNNINGSOLO)
-			{
-				continue;
-			}
-
-			if (PythSpacesAway(sGridNo, sPos) > sDistanceVisible + MAX_TILES_MOVE_TURN / 2)
+			if (sPosDist > sDistanceVisible + MAX_TILES_MOVE_TURN / 2)
 			{
 				sTempDist = sTempDist / 2;
 			}
 
 			// avoid moving too close to enemy vision range
-			if (PythSpacesAway(sGridNo, sPos) < sDistanceVisible + MAX_TILES_MOVE_TURN / 4)
+			if (sPosDist < sDistanceVisible + MAX_TILES_MOVE_TURN / 4)
 			{
 				sTempDist = sTempDist / 2;
 			}
 
 			// sevenfm: penalize locations with no sight cover from noise gridno (supposed that we are sneaking)
 			if (InLightAtNight(sPos, pSoldier->pathing.bLevel) ||
-				PythSpacesAway(sGridNo, sPos) <= (INT16)(MAX_VISION_RANGE) &&
+				sPosDist <= (INT16)(MAX_VISION_RANGE) &&
 				LOS_Location( sGridNo, pSoldier->pathing.bLevel, sPos, pSoldier->pathing.bLevel, CALC_FROM_ALL_DIRS) )
 			{
-				//continue;
 				sTempDist = sTempDist / 2;
 			}
 
-			// allow extra directions for flanking
-			if ( bAction == AI_ACTION_FLANK_LEFT )
+			// prefer desired dir x1.5 when flanking left/right
+			if ( (bAction == AI_ACTION_FLANK_LEFT || bAction == AI_ACTION_FLANK_RIGHT) && sTempDir == sDesiredDir )
 			{
-				// sevenfm: allow two extra directions
-				if ( sTempDir != sDesiredDir && sTempDir != gOneCDirection[sDesiredDir] && sTempDir != gOneCCDirection[sDesiredDir])
-					continue;
-				// prefer desired dir x1.5
-				if( sTempDir == sDesiredDir )
-					sTempDist = 3*sTempDist/2;
-			}
-			else if ( bAction == AI_ACTION_FLANK_RIGHT )
-			{
-				// sevenfm: allow two extra directions
-				if ( sTempDir != sDesiredDir && sTempDir != gOneCDirection[sDesiredDir] && sTempDir != gOneCCDirection[sDesiredDir])
-					continue;
-				// prefer desired dir x1.5
-				if( sTempDir == sDesiredDir )
-					sTempDist = 3*sTempDist/2;
-			}
-			else
-			{
-				if ( sTempDir != sDesiredDir )
-					continue;
+				sTempDist = 3*sTempDist/2;
 			}
 
 			// if this is better than the best place found so far
@@ -3543,9 +3382,6 @@ INT32 FindFlankingSpot(SOLDIERTYPE *pSoldier, INT32 sPos, INT8 bAction )
 	}
 
 	DebugMsg ( TOPIC_JA2AI , DBG_LEVEL_3 , String("FindFlankingSpot: return grid no %d", sBestSpot ));
-
-	gubNPCAPBudget = 0;
-	gubNPCDistLimit = 0;
 
 	return( sBestSpot );
 }
@@ -3915,9 +3751,12 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 
 	iRoamRange = RoamingRange(pSoldier,&sOrigin);
 
-	// sevenfm_AI: initialize search box bounds matching BuildPathReachableGrid (fixes uninitialized loop hang)
+	// sevenfm_AI: initialize search box bounds matching BuildPathReachableGrid and hoist loop invariants
 	CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
 	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, pSoldier->bActionPoints - ubReserveAP);
+
+	INT16 sOrigTargetDist = PythSpacesAway(pSoldier->sGridNo, sTargetSpot);
+	UINT8 ubCurrentDanger = SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
 
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
 	{
@@ -3951,8 +3790,9 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 				}
 			}			
 
-			// check if we will be closer to target spot
-			if (PythSpacesAway(sGridNo, sTargetSpot) > PythSpacesAway(pSoldier->sGridNo, sTargetSpot))
+			// check if we will be closer to target spot and not too close
+			INT16 sTargetDist = PythSpacesAway(sGridNo, sTargetSpot);
+			if (sTargetDist > sOrigTargetDist || sTargetDist < (INT16)(TACTICAL_RANGE / 4))
 			{
 				continue;
 			}
@@ -3976,12 +3816,6 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 
 			// skip water
 			if (Water(sGridNo, pSoldier->pathing.bLevel))
-			{
-				continue;
-			}
-
-			// skip locations too close to target spot
-			if (PythSpacesAway(sGridNo, sTargetSpot) < (INT16)(TACTICAL_RANGE / 4))
 			{
 				continue;
 			}
@@ -4040,7 +3874,7 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 				continue;
 			}
 
-			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
+			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > ubCurrentDanger)
 			{
 				continue;
 			}
@@ -4972,47 +4806,13 @@ INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier)
 
 	iRoamRange = RoamingRange(pSoldier,&sOrigin);
 
-	// set AP limit
-	gubNPCAPBudget = pSoldier->bActionPoints;
-	// set the distance limit of the square region
-	gubNPCDistLimit = (UINT8) iSearchRange;
-
-	// determine maximum horizontal limits
-	sMaxLeft  = min( iSearchRange, (pSoldier->sGridNo % MAXCOL));
-	//NumMessage("sMaxLeft = ",sMaxLeft);
-	sMaxRight = min( iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
-	//NumMessage("sMaxRight = ",sMaxRight);
-
-	// determine maximum vertical limits
-	sMaxUp   = min( iSearchRange, (pSoldier->sGridNo / MAXROW));
-	//NumMessage("sMaxUp = ",sMaxUp);
-	sMaxDown = min( iSearchRange, MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
-	//NumMessage("sMaxDown = ",sMaxDown);
-
-	// Call FindBestPath to set flags in all locations that we can
-	// walk into within range.	We have to set some things up first...
-
-	// reset the "reachable" flags in the region we're looking at
-	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
-	{
-		for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
-		{
-			sGridNo = pSoldier->sGridNo + sXOffset + (MAXCOL * sYOffset);
-			if ( !(sGridNo >=0 && sGridNo < WORLD_MAX) )
-			{
-				continue;
-			}
-
-			gpWorldLevelData[sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
-		}
-	}
-
+	// sevenfm_AI: reuse CalcGridSearchBounds + BuildPathReachableGrid (fixes MAXROW vertical bounds) and hoist loop invariants
 	usMovementMode = DetermineMovementMode( pSoldier, bAction );
-	FindBestPath( pSoldier, GRIDSIZE, pSoldier->pathing.bLevel, usMovementMode, COPYREACHABLE, 0 );
+	CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, pSoldier->bActionPoints);
 
-	// Turn off the "reachable" flag for his current location
-	// so we don't consider it
-	gpWorldLevelData[pSoldier->sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
+	BOOLEAN fOrigInLight = InLightAtNight( pSoldier->sGridNo, pSoldier->pathing.bLevel );
+	UINT8 ubCurrentDanger = SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
 
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
 	{
@@ -5044,7 +4844,14 @@ INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier)
 				{
 					continue;
 				}
-			}			
+			}
+
+			// sevenfm_AI: reject tiles that cannot improve retreat distance before expensive danger/cover checks
+			sDistance = PythSpacesAway(sGridNo, sClosestOpponent);
+			if (sDistance < DAY_VISION_RANGE / 2 || sDistance <= sClosestDistance)
+			{
+				continue;
+			}
 
 			// exclude locations with tear/mustard gas (at this point, smoke is cool!)
 			if ( InGas( pSoldier, sGridNo ) )
@@ -5053,8 +4860,7 @@ INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier)
 			}
 
 			// skip lighted spots
-			if ( InLightAtNight( sGridNo, pSoldier->pathing.bLevel) &&
-				!InLightAtNight( pSoldier->sGridNo, pSoldier->pathing.bLevel) )
+			if ( InLightAtNight( sGridNo, pSoldier->pathing.bLevel) && !fOrigInLight )
 				continue;
 
 			// skip deep water
@@ -5080,26 +4886,12 @@ INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier)
 				continue;
 			}
 
-			// avoid smoke
-			/*if( InSmoke(sGridNo, pSoldier->pathing.bLevel, FALSE) )
-			{
-				continue;
-			}*/
-
 			if (!LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, NOWATER, 0))
 			{
 				continue;		// skip on to the next potential grid
 			}
 
-			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
-			{
-				continue;
-			}
-
-			// skip if too close to enemy
-			//sClosestOpponent = ClosestKnownOpponent(pSoldier, NULL, NULL);
-			sDistance = PythSpacesAway(sGridNo, sClosestOpponent);
-			if (sDistance < DAY_VISION_RANGE / 2)
+			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > ubCurrentDanger)
 			{
 				continue;
 			}
@@ -5121,22 +4913,10 @@ INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier)
 				continue;
 			}
 
-			// check prone sight cover at spot
-			/*if( !SightCoverAtSpot(pSoldier, sGridNo, ANIM_PRONE) )
-			{
-				continue;
-			}*/
-
-			if( sDistance > sClosestDistance )
-			{
-				sBestSpot = sGridNo;
-				sClosestDistance = sDistance;
-			}
+			sBestSpot = sGridNo;
+			sClosestDistance = sDistance;
 		}
 	}
-
-	gubNPCAPBudget = 0;
-	gubNPCDistLimit = 0;
 
 	return( sBestSpot );
 }
@@ -5172,13 +4952,8 @@ INT32 FindSafeMedicSpot(SOLDIERTYPE *pSoldier)
 	iRoamRange = RoamingRange(pSoldier, &sOrigin);
 	usMovementMode = DetermineMovementMode(pSoldier, bAction);
 
-	// determine maximum horizontal limits
-	sMaxLeft = min(iSearchRange, (pSoldier->sGridNo % MAXCOL));
-	sMaxRight = min(iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
-
-	// determine maximum vertical limits
-	sMaxUp = min(iSearchRange, (pSoldier->sGridNo / MAXROW));
-	sMaxDown = min(iSearchRange, MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
+	// sevenfm_AI: reuse CalcGridSearchBounds (fixes MAXROW vertical bounds on non-square maps)
+	CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
 
 	sAPBudget = APBPConstants[AP_MAXIMUM];
 	if (pSoldier->IsDragging())
@@ -5245,15 +5020,15 @@ INT32 FindSafeMedicSpot(SOLDIERTYPE *pSoldier)
 				}
 			}
 
-			if (!LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, NOWATER, 0))
-			{
-				continue;		// skip on to the next potential grid
-			}			
-
-			// skip if too close to enemy
+			// skip if too close to enemy before expensive legality/enemy/cover checks
 			if (PythSpacesAway(sGridNo, sClosestOpponent) < (INT16)(TACTICAL_RANGE / 2))
 			{
 				continue;
+			}
+
+			if (!LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, NOWATER, 0))
+			{
+				continue;		// skip on to the next potential grid
 			}
 
 			// skip if there are known enemies nearby
