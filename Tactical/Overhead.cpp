@@ -5746,6 +5746,67 @@ BOOLEAN PlayerCanHearVoiceTaunt(SOLDIERTYPE* pSoldier, UINT8 ubVolume)
 	return FALSE;
 }
 
+// sevenfm_AI: O(1) check whether soldier is already standing on a valid adjacent tile before running PlotPath loops
+static BOOLEAN IsSoldierAlreadyAdjacentToTarget(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, STRUCTURE *pDoor, BOOLEAN fDoor, INT8 bNumDirs, bool allow_diagonal)
+{
+    static const UINT8 sDirs[4] = { NORTH, EAST, SOUTH, WEST };
+
+    if ( TileIsOutOfBounds( sTargetGridNo ) || SpacesAway( pSoldier->sGridNo, sTargetGridNo ) != 1 )
+    {
+        return FALSE;
+    }
+
+    for ( INT8 cnt = 0; cnt < bNumDirs; ++cnt )
+    {
+        UINT8 ubOrigDir = (allow_diagonal ? cnt : sDirs[cnt]);
+        INT32 sSpot = NewGridNo( sTargetGridNo, DirectionInc( ubOrigDir ) );
+        if ( sSpot != pSoldier->sGridNo )
+        {
+            continue;
+        }
+
+        UINT8 ubTestDirection = ubOrigDir;
+        if ( pDoor && pDoor->fFlags & STRUCTURE_SWITCH )
+        {
+            ubTestDirection = gOppositeDirection[ ubTestDirection ];
+        }
+
+        if ( fDoor )
+        {
+            if ( gubWorldMovementCosts[ sSpot ][ ubTestDirection ][ pSoldier->pathing.bLevel ] >= TRAVELCOST_BLOCKED )
+            {
+                return FALSE;
+            }
+        }
+        else
+        {
+            if ( DoorTravelCost( pSoldier, sSpot, gubWorldMovementCosts[ sSpot ][ ubTestDirection ][ pSoldier->pathing.bLevel ], FALSE, NULL ) >= TRAVELCOST_BLOCKED )
+            {
+                return FALSE;
+            }
+        }
+
+        if ( pDoor != NULL )
+        {
+            UINT8 ubWallOrientation = pDoor->ubWallOrientation;
+            if ( (ubWallOrientation == OUTSIDE_TOP_RIGHT || ubWallOrientation == INSIDE_TOP_RIGHT) &&
+                 (ubOrigDir == NORTH || ubOrigDir == WEST || ubOrigDir == SOUTH) )
+            {
+                return FALSE;
+            }
+            if ( (ubWallOrientation == OUTSIDE_TOP_LEFT || ubWallOrientation == INSIDE_TOP_LEFT) &&
+                 (ubOrigDir == NORTH || ubOrigDir == WEST || ubOrigDir == EAST) )
+            {
+                return FALSE;
+            }
+        }
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
 INT32 FindAdjacentGridEx(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 *pubDirection, INT32 *psAdjustedGridNo, BOOLEAN fForceToPerson, BOOLEAN fDoor, bool allow_diagonal)
 {
     // psAdjustedGridNo gets the original gridno or the new one if updated
@@ -5863,6 +5924,29 @@ INT32 FindAdjacentGridEx(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 *pubDirecti
                 }
             }
         }
+    }
+
+    // sevenfm_AI: fast path when soldier is already on a valid adjacent tile (avoids up to 7-12 wasted PlotPath A* searches)
+    if ( IsSoldierAlreadyAdjacentToTarget( pSoldier, sGridNo, pDoor, fDoor, (allow_diagonal ? NUM_WORLD_DIRECTIONS : 4), allow_diagonal ) )
+    {
+        if ( pubDirection )
+        {
+            (*pubDirection) = (UINT8)GetDirectionToSpot( sGridNo, pSoldier );
+        }
+        return( pSoldier->sGridNo );
+    }
+
+    if ( sGridNoProne != -1 && IsSoldierAlreadyAdjacentToTarget( pSoldier, sGridNoProne, pDoor, fDoor, 4, allow_diagonal ) )
+    {
+        if ( pubDirection )
+        {
+            (*pubDirection) = (UINT8)GetDirectionToSpot( sGridNoProne, pSoldier );
+        }
+        if ( psAdjustedGridNo )
+        {
+            *psAdjustedGridNo = sGridNoProne;
+        }
+        return( pSoldier->sGridNo );
     }
 
     if ( NewOKDestination( pSoldier, sGridNo, TRUE, pSoldier->pathing.bLevel ) )   // no problem going there! nobody on it!
