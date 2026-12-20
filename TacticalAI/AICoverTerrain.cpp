@@ -37,8 +37,9 @@ std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gPathCoverCache;
 
 std::map<CoverCacheInfo, BOOLEAN, std::less<>> gCoverCache;
 
-// sevenfm_AI: per-decision cache for CalcSpotValue() and unified cache reset
+// sevenfm_AI: per-decision cache for CalcSpotValue() and EnemyCanAttackSpot()
 static std::map<std::pair<INT32, INT8>, UINT8> sSpotValueCache;
+static std::map<std::pair<INT32, INT8>, BOOLEAN> sEnemyCanAttackCache;
 
 // sevenfm_AI: cached known-opponent list for SightCoverAtSpot/AnyCoverAtSpot/PathCoverAtSpot/CalcSpotDanger/CalcSpotValue
 // Avoids rescanning guiNumMercSlots, inventory role scans, adjacent walkability checks, and heap sorting on every tile
@@ -156,6 +157,7 @@ namespace AICoverCache
 		gSpotDangerCache.clear();
 		gPathCoverCache.clear();
 		sSpotValueCache.clear();
+		sEnemyCanAttackCache.clear();
 		sCoverOpponentSoldierID = NOBODY;
 		sCoverOpponentSoldierGridNo = NOWHERE;
 		sCoverOpponentSoldierLevel = -1;
@@ -1292,67 +1294,36 @@ INT32 AICalcTotalEnemyThreatAtSpot( SOLDIERTYPE *pSoldier, INT32 sSpot )
 {
 	CHECKF(pSoldier);
 
-	UINT32		uiLoop;
-	SOLDIERTYPE *pOpponent;
-
-	INT32		sThreatLoc;
-	INT32		iThreatCertainty;
-	INT8		iThreatLevel;
+	// sevenfm_AI: reuse cached known-opponent list instead of rescanning guiNumMercSlots
+	EnsureCoverOpponentsCache(pSoldier);
 
 	INT32		iTotalThreat = 0;
-	INT32		iThreat;
-	UINT8		ubSeenEnemiesLastTurn;
 
-	// look through all opponents for those we know of
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
 	{
-		pOpponent = MercSlots[ uiLoop ];
+		const CoverOpponentEntry &opp = sCoverOpponents[uiIdx];
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
 
-		// if this merc is inactive, at base, on assignment, dead, unconscious
-		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
-		{
-			continue;			// next merc
-		}
-
-		if( !ValidOpponent(pSoldier, pOpponent) )
+		if (!pOpponent || pOpponent->bCollapsed || pOpponent->bBreathCollapsed)
 		{
 			continue;
 		}
 
-		if( pOpponent->bCollapsed || pOpponent->bBreathCollapsed )
-		{
-			continue;
-		}
+		INT32 sThreatLoc = opp.sThreatLoc;
+		INT32 iThreatCertainty = ThreatPercent[Knowledge(pSoldier, pOpponent->ubID) - OLDEST_HEARD_VALUE];
 
-		// if this opponent is unknown personally and publicly
-		if( Knowledge(pSoldier, pOpponent->ubID) == NOT_HEARD_OR_SEEN )
-		{
-			continue;
-		}
-
-		sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
-		iThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
-		iThreatCertainty = ThreatPercent[Knowledge(pSoldier, pOpponent->ubID) - OLDEST_HEARD_VALUE];
-
-		// safety check
-		if( TileIsOutOfBounds(sThreatLoc) )
-		{
-			continue;
-		}
-
-		iThreat = iThreatCertainty * CalcManThreatValue(pOpponent, sSpot, TRUE, pSoldier) / 100;
+		INT32 iThreat = iThreatCertainty * CalcManThreatValue(pOpponent, sSpot, TRUE, pSoldier) / 100;
 
 		// estimate CTH
 		iThreat = iThreat * AIEstimateCTH(pOpponent, pSoldier, sThreatLoc, sSpot, FALSE) / 100;
 
 		// sevenfm: reduce for number of enemies this opponent seen this/last turn
 		// so total threat value is divided between potential targets
-
-		ubSeenEnemiesLastTurn = CountSeenEnemiesLastTurn(pOpponent);
-		if( ubSeenEnemiesLastTurn > 0 )
+		UINT8 ubSeenEnemiesLastTurn = CountSeenEnemiesLastTurn(pOpponent);
+		if (ubSeenEnemiesLastTurn > 0)
 		{
 			iThreat = iThreat / ubSeenEnemiesLastTurn;
-		}			
+		}
 
 		iTotalThreat += iThreat;
 	}
@@ -1365,97 +1336,78 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 {
 	CHECKF(pSoldier);
 
-	UINT32		uiLoop;
-	SOLDIERTYPE *pOpponent;
-	INT8		bPersonalKnowledge, bPublicKnowledge, bKnowledge;
-
-	INT32		sThreatLoc;
-	INT32		iThreatCertainty;
-	INT8		iThreatLevel;
-
-	UINT8		ubSight;
-
-	// look through all opponents for those we know of
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	if (TileIsOutOfBounds(sSpot))
 	{
-		pOpponent = MercSlots[ uiLoop ];
+		return FALSE;
+	}
 
-		// if this merc is inactive, at base, on assignment, dead, unconscious
-		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
-		{
-			continue;			// next merc
-		}
+	// sevenfm_AI: reuse cached opponent list and per-decision spot cache; hoist AICheckSpotUnderAttack
+	EnsureCoverOpponentsCache(pSoldier);
 
-		if (!ValidOpponent(pSoldier, pOpponent))
-		{
-			continue;
-		}
+	std::pair<INT32, INT8> spotInfo(sSpot, bLevel);
+	std::map<std::pair<INT32, INT8>, BOOLEAN>::iterator cache_iter = sEnemyCanAttackCache.find(spotInfo);
+	if (cache_iter != sEnemyCanAttackCache.end())
+	{
+		return cache_iter->second;
+	}
 
-		if(pOpponent->IsEmptyVehicle())
-		{
-			continue;
-		}
+	INT8 bSpotUnderAttack = -1;
 
-		// if this opponent is unknown personally and publicly
-		if( Knowledge(pSoldier, pOpponent->ubID) == NOT_HEARD_OR_SEEN )
-		{
-			continue;
-		}
+	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
+	{
+		const CoverOpponentEntry &opp = sCoverOpponents[uiIdx];
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
 
-		sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
-		iThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
-		iThreatCertainty = ThreatPercent[Knowledge(pSoldier, pOpponent->ubID) - OLDEST_HEARD_VALUE];
-
-		bKnowledge = Knowledge(pSoldier, pOpponent->ubID);
-		bPersonalKnowledge = PersonalKnowledge(pSoldier, pOpponent->ubID);
-		bPublicKnowledge = PublicKnowledge(pSoldier->bTeam, pOpponent->ubID);
-
-		// safety check
-		if( TileIsOutOfBounds(sThreatLoc) )
+		if (!pOpponent || pOpponent->IsEmptyVehicle())
 		{
 			continue;
 		}
+
+		INT32 sThreatLoc = opp.sThreatLoc;
+		INT8 iThreatLevel = opp.bThreatLevel;
+
+		INT8 bKnowledge = Knowledge(pSoldier, pOpponent->ubID);
+		INT8 bPersonalKnowledge = PersonalKnowledge(pSoldier, pOpponent->ubID);
+		INT8 bPublicKnowledge = PublicKnowledge(pSoldier->bTeam, pOpponent->ubID);
 
 		// standard interrupt conditions
-		if( (bPersonalKnowledge == SEEN_CURRENTLY || bPersonalKnowledge == SEEN_THIS_TURN || bPersonalKnowledge == HEARD_THIS_TURN ||
-			bPublicKnowledge == SEEN_CURRENTLY || bPublicKnowledge == SEEN_THIS_TURN || bPublicKnowledge == HEARD_THIS_TURN) )
+		if ((bPersonalKnowledge == SEEN_CURRENTLY || bPersonalKnowledge == SEEN_THIS_TURN || bPersonalKnowledge == HEARD_THIS_TURN ||
+			bPublicKnowledge == SEEN_CURRENTLY || bPublicKnowledge == SEEN_THIS_TURN || bPublicKnowledge == HEARD_THIS_TURN))
 		{
-			if(!pOpponent->CanInterrupt())			
+			if (!pOpponent->CanInterrupt())
 			{
 				continue;
-			}			
+			}
 		}
 
+		INT32 sDist = PythSpacesAway(sThreatLoc, sSpot);
+
 		// ignore opponents without weapons
-		if( !AICheckHasGun(pOpponent) &&
-			PythSpacesAway(sThreatLoc, sSpot) > TACTICAL_RANGE / 2 )
+		if (!AICheckHasGun(pOpponent) && sDist > TACTICAL_RANGE / 2)
 		{
 			continue;
 		}
 
-		// sevenfm: use real location/level
-		//sThreatLoc = pOpponent->sGridNo;
-		//iThreatLevel = pOpponent->pathing.bLevel;
-
-		// if we have actual information, and this opponent has enough APs to attack
-		//if( AIGunDeadliness(pOpponent) > 0 && 
-		//	pOpponent->bActionPoints >= AIGunMinAPsToShoot(pOpponent) )
-
-		ubSight = LOS_UNREADY;
+		UINT8 ubSight = LOS_UNREADY;
 
 		if (bKnowledge == SEEN_CURRENTLY)
 		{
 			ubSight = LOS_NORMAL;
 		}
 
-		if(pSoldier->aiData.bAIMorale < MORALE_CONFIDENT)
+		if (pSoldier->aiData.bAIMorale < MORALE_CONFIDENT)
 		{
 			ubSight = LOS_READY;
 		}
 
-		// if enemy recently attacked this spot
-		if (AICheckSpotUnderAttack(pSoldier, sSpot, FALSE))
+		// if enemy recently attacked this spot (evaluate at most once per spot)
+		if (bSpotUnderAttack < 0)
 		{
+			bSpotUnderAttack = AICheckSpotUnderAttack(pSoldier, sSpot, FALSE) ? 1 : 0;
+		}
+		if (bSpotUnderAttack > 0)
+		{
+			sEnemyCanAttackCache[spotInfo] = TRUE;
 			return TRUE;
 		}
 
@@ -1466,18 +1418,20 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 			SpacesAway(sSpot, pOpponent->sFocusGridNo) < 2 &&
 			bLevel == pOpponent->bFocusLevel)
 		{
+			sEnemyCanAttackCache[spotInfo] = TRUE;
 			return TRUE;
 		}
 
 		// sevenfm: check only sight from enemy location to checked location
-		if (//LOS_Location(sThreatLoc, iThreatLevel, sSpot, bLevel, MAX_VISION_RANGE) &&
-			AIGunRange(pOpponent) * 3 / 2 >= PythSpacesAway(sThreatLoc, sSpot) &&
+		if (AIGunRange(pOpponent) * 3 / 2 >= sDist &&
 			LOS_SoldierPos(pOpponent, sThreatLoc, iThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ANIM_STAND, ubSight, CALC_FROM_ALL_DIRS))
 		{
+			sEnemyCanAttackCache[spotInfo] = TRUE;
 			return TRUE;
 		}
 	}
 
+	sEnemyCanAttackCache[spotInfo] = FALSE;
 	return FALSE;
 }
 
@@ -1522,6 +1476,7 @@ static void ResetSeekEvalContext(void)
 	siSeekBoxWidth = 0;
 	gSpotDangerCache.clear();
 	sSpotValueCache.clear();
+	sEnemyCanAttackCache.clear();
 	sSeekDirectFlatIndex.clear();
 	sSeekDirectOverflowIndex.clear();
 	sSeekDirectScorePool.clear();
