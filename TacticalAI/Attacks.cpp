@@ -1019,12 +1019,26 @@ BOOLEAN CloseEnoughForGrenadeToss( INT32 sGridNo, INT32 sGridNo2 )
 
 #define EXCLUDE_TILE_SIZE 100
 
+// sevenfm_AI: check if any active friend on the same level is within ubSafetyMargin of sGridNo
+static BOOLEAN HasThrowFriendNearby(const INT32 *psFriendTile, const INT8 *pbFriendLevel, UINT8 ubFriendCnt, INT32 sGridNo, INT8 bLevel, UINT8 ubSafetyMargin)
+{
+	for (UINT8 ubLoop = 0; ubLoop < ubFriendCnt; ubLoop++)
+	{
+		if (pbFriendLevel[ubLoop] == bLevel && PythSpacesAway(psFriendTile[ubLoop], sGridNo) <= ubSafetyMargin)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 {
 	//DebugShot(pSoldier, String("\nCalcBestThrow [%d] AP=%d", pSoldier->ubID, pSoldier->bActionPoints));
 
 	// September 9, 1998: added code for LAWs (CJC)
 	UINT8	ubLoop, ubLoop2;
+	UINT32	uiSlotLoop;
 	INT32	iAttackValue;
 	INT32	iHitRate, iThreatValue, iTotalThreatValue,iOppThreatValue[MAXMERCS];
 	INT32	sGridNo, sEndGridNo, sFriendTile[MAXMERCS], sOpponentTile[MAXMERCS];
@@ -1045,7 +1059,9 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 	INT8	bMaxLeft,bMaxRight,bMaxUp,bMaxDown,bXOffset,bYOffset;
 	INT8	bPersonalKnowledge, bPublicKnowledge, bKnowledge;
 	SOLDIERTYPE *pOpponent, *pFriend;
-	static INT16	sExcludeTile[EXCLUDE_TILE_SIZE]; // This array is for storing tiles that we have already considered, to prevent duplication of effort
+	// sevenfm_AI: use local INT32 gridno + INT8 level to avoid 16-bit big-map truncation and roof/ground collisions
+	INT32	sExcludeTile[EXCLUDE_TILE_SIZE];
+	INT8	bExcludeLevel[EXCLUDE_TILE_SIZE];
 	UINT8	ubNumExcludedTiles = 0;
 	INT32	iTossRange;
 	UINT8	ubSafetyMargin = 0;
@@ -1066,6 +1082,8 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 
 	// sevenfm
 	UINT16	usTrueState = pSoldier->usAnimState;
+	UINT16	usTrueAttackingWeapon = pSoldier->usAttackingWeapon;
+	UINT8	ubTrueAttackingHand = pSoldier->ubAttackingHand;
 	BOOLEAN fStandUp = FALSE;
 	BOOLEAN fAllowComplexAI = AllowComplexAI(pSoldier);
 	BOOLEAN fFoundTank = FALSE;
@@ -1074,9 +1092,12 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 	usGrenade = NOTHING;
 
 	// sevenfm: initialize
+	// sevenfm_AI: also initialize ubOpponent and sTarget so callers without InitAttackType cannot dereference garbage
 	pBestThrow->ubPossible = FALSE;
 	pBestThrow->ubChanceToReallyHit = 0;
 	pBestThrow->iAttackValue = 0;
+	pBestThrow->ubOpponent = NOBODY;
+	pBestThrow->sTarget = NOWHERE;
 
 	// use throw attacks more often when attacking town sector
 	if (SectorAttack(pSoldier->bTeam) && AICheckTown())
@@ -1162,15 +1183,19 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 			usGrenade = pAttachment->usItem;
 			ubSafetyMargin = (UINT8)(1 + max(Explosive[Item[usGrenade].ubClassIndex].ubRadius, min(TACTICAL_RANGE / 2, Explosive[Item[usGrenade].ubClassIndex].ubFragRange / CELL_X_SIZE)));
 		}
-		else if((bPayloadPocket=FindAmmoToReload(pSoldier, bPayloadPocket, NO_SLOT)) != NO_SLOT)
-		{
-			usGrenade = pSoldier->inv[bPayloadPocket].usItem;
-			ubSafetyMargin = (UINT8)(1 + max(Explosive[Item[usGrenade].ubClassIndex].ubRadius, min(TACTICAL_RANGE / 2, Explosive[Item[usGrenade].ubClassIndex].ubFragRange / CELL_X_SIZE)));
-		}
 		else
 		{
-			//DebugShot( pSoldier, String("no ammo to reload - return"));
-			return;
+			bPayloadPocket = FindAmmoToReload(pSoldier, bPayloadPocket, NO_SLOT);
+			if (bPayloadPocket != NO_SLOT)
+			{
+				usGrenade = pSoldier->inv[bPayloadPocket].usItem;
+				ubSafetyMargin = (UINT8)(1 + max(Explosive[Item[usGrenade].ubClassIndex].ubRadius, min(TACTICAL_RANGE / 2, Explosive[Item[usGrenade].ubClassIndex].ubFragRange / CELL_X_SIZE)));
+			}
+			else
+			{
+				//DebugShot( pSoldier, String("no ammo to reload - return"));
+				return;
+			}
 		}
 		if (usGrenade && Explosive[Item[usGrenade].ubClassIndex].ubType == EXPLOSV_SIGNAL_SMOKE)
 		{
@@ -1273,6 +1298,33 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 	//DebugShot( pSoldier, String("grenade %d", usGrenade));
 	//DebugShot( pSoldier, String("ammo in pocket %d", bPayloadPocket));
 
+	// use flares only at night
+	if( usGrenade != NOTHING &&
+		Item[usGrenade].flare &&
+		!NightLight() )
+	{
+		//DebugShot( pSoldier, String("flare in day time, exit"));
+		return;
+	}
+
+	// use red smoke only above ground
+	if (fRedSmoke && gbWorldSectorZ)
+	{
+		//DebugShot( pSoldier, String("red smoke underground, exit"));
+		return;
+	}
+
+	// sevenfm: don't use red smoke if artillery strikes disabled
+	if (fRedSmoke && !gSkillTraitValues.fROAllowArtillery)
+	{
+		//DebugShot( pSoldier, String("red smoke with artillery strikes disabled, exit"));
+		return;
+	}
+
+	// sevenfm_AI: set attacking weapon and hand for CTGT/NCTH/range helpers (restored on exit)
+	pSoldier->usAttackingWeapon = usInHand;
+	pSoldier->ubAttackingHand = HANDPOS;
+
 	if (EXPLOSIVE_GUN(usInHand))
 	{
 		//DebugShot( pSoldier, String("explosive gun"));
@@ -1297,36 +1349,14 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 		}
 	}
 	//DebugShot( pSoldier, String("max toss range %d", iTossRange));
-
-	// use flares only at night
-	if( usGrenade != NOTHING &&
-		Item[usGrenade].flare &&
-		!NightLight() )
-	{
-		//DebugShot( pSoldier, String("flare in day time, exit"));
-		return;
-	}
-
-	// use red smoke only above ground
-	if (fRedSmoke && gbWorldSectorZ)
-	{
-		//DebugShot( pSoldier, String("red smoke underground, exit"));
-		return;
-	}
-
-	// sevenfm: don't use red smoke if artillery strikes disabled
-	if (fRedSmoke && !gSkillTraitValues.fROAllowArtillery)
-	{
-		//DebugShot( pSoldier, String("red smoke with artillery strikes disabled, exit"));
-		return;
-	}
 	
 	ubDiff = SoldierDifficultyLevel( pSoldier );
+	INT32 iOppRange = max(3, (INT32)(ubSafetyMargin / 2));
 
 	// make a list of tiles one's friends are positioned in
-	for (ubLoop = 0; ubLoop < guiNumMercSlots; ubLoop++)
+	for (uiSlotLoop = 0; uiSlotLoop < guiNumMercSlots && ubFriendCnt < MAXMERCS; uiSlotLoop++)
 	{
-		pFriend = MercSlots[ubLoop];
+		pFriend = MercSlots[uiSlotLoop];
 
 		if ( !pFriend )
 		{
@@ -1359,9 +1389,9 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 	//DebugShot( pSoldier, String("finished making friends list, total friends %d", ubFriendCnt));
 
 	// make a list of tiles one's CURRENTLY SEEN opponents are positioned in
-	for (ubLoop = 0; ubLoop < guiNumMercSlots; ubLoop++)
+	for (uiSlotLoop = 0; uiSlotLoop < guiNumMercSlots && ubOpponentCnt < MAXMERCS; uiSlotLoop++)
 	{
-		pOpponent = MercSlots[ubLoop];
+		pOpponent = MercSlots[uiSlotLoop];
 
 		if (!pOpponent)
 		{
@@ -1512,14 +1542,6 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 
 		// only use red smoke against player team or if artillery strike already ordered
 		if (fRedSmoke && pOpponent->bTeam != OUR_TEAM && !fArtilleryStrikeOrdered)
-		{
-			continue;
-		}
-
-		// sevenfm: tanks cannot shoot at very close range
-		if (pSoldier->IsTank() &&
-			!pOpponent->IsVehicle() &&
-			PythSpacesAway(pSoldier->sGridNo, KnownLocation(pSoldier, pOpponent->ubID)) < 6)
 		{
 			continue;
 		}
@@ -1706,7 +1728,38 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 			}
 		}
 
-		// remember if we found tank as opponent
+		// finally, test opponent tile
+		if (TileIsOutOfBounds(sOpponentTile[ubOpponentCnt]))
+		{
+			//DebugShot(pSoldier, String("incorrect opponent tile %d, skip!", sOpponentTile[ubOpponentCnt]));
+			continue;
+		}
+
+		// hack fix - zero tile
+		if (sOpponentTile[ubOpponentCnt] == 0)
+		{
+			//DebugShot(pSoldier, String("zero opponent tile, skip!"));
+			continue;
+		}
+
+		// sevenfm_AI: check tank close-range after resolving valid sOpponentTile
+		if (pSoldier->IsTank() &&
+			!pOpponent->IsVehicle() &&
+			PythSpacesAway(pSoldier->sGridNo, sOpponentTile[ubOpponentCnt]) < 6)
+		{
+			continue;
+		}
+
+		// sevenfm: don't even check opponents too far for a throw
+		// sevenfm_AI: account for max search range (up to 4 for flares) as well as blast radius
+		if (PythSpacesAway(pSoldier->sGridNo, sOpponentTile[ubOpponentCnt]) > iTossRange + max(4, iOppRange))
+		{
+			//DebugShot(pSoldier, String("too far - skip opponent"));
+			// can't throw there!
+			continue;
+		}
+
+		// sevenfm_AI: only mark tank/vehicle/robot found if opponent is actually valid and in throw range
 		if (pOpponent->IsTank() || pOpponent->IsVehicle() || pOpponent->IsRobot())
 		{
 			fFoundTank = TRUE;
@@ -1717,28 +1770,6 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 
 		// remember how relatively dangerous this opponent is (ignore my cover)
 		iOppThreatValue[ubOpponentCnt] = CalcManThreatValue(pOpponent,pSoldier->sGridNo,FALSE,pSoldier);
-
-		// finally, test opponent tile
-		if (TileIsOutOfBounds(sOpponentTile[ubOpponentCnt]))
-		{
-			//DebugShot(pSoldier, String("incorrect opponent tile %d, skip!", sOpponentTile[ubOpponentCnt]));
-			continue;
-		}
-
-		// sevenfm: don't even check opponents too far for a throw
-		if (PythSpacesAway(pSoldier->sGridNo, sOpponentTile[ubOpponentCnt]) > iTossRange + max(3, ubSafetyMargin / 2))
-		{
-			//DebugShot(pSoldier, String("too far - skip opponent"));
-			// can't throw there!
-			continue;
-		}
-
-		// hack fix - zero tile
-		if (sOpponentTile[ubOpponentCnt] == 0)
-		{
-			//DebugShot(pSoldier, String("zero opponent tile, skip!"));
-			continue;
-		}
 
 		//DebugShot(pSoldier, String("added opponent [%d] spot %d level %d threat %d", pOpponent->ubID, sOpponentTile[ubOpponentCnt], bOpponentLevel[ubOpponentCnt], iOppThreatValue[ubOpponentCnt]));
 
@@ -1809,7 +1840,17 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 	// need 3 opponents for 0 difficulty, 1 opponent for max difficulty
 	if ( fSpare && ubOpponentCnt < 3 - ubDiff / 2 )
 	{
+		pSoldier->usAttackingWeapon = usTrueAttackingWeapon;
+		pSoldier->ubAttackingHand = ubTrueAttackingHand;
 		return;
+	}
+
+	// sevenfm_AI: cache stand-up AP cost and actual explosive-gun firing stance once before search
+	INT16 sStandUpAP = GetAPsToChangeStance(pSoldier, ANIM_STAND);
+	UINT16 usExplosiveGunFireAnim = usTrueState;
+	if (fRocketLauncher)
+	{
+		usExplosiveGunFireAnim = (gAnimControl[usTrueState].ubEndHeight == ANIM_STAND) ? STANDING : CROUCHING;
 	}
 
 	// look at the squares near each known opponent and try to find the one
@@ -1870,14 +1911,28 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 		bMaxUp	= ubSearchRange;
 		bMaxDown = ubSearchRange;
 
+		// sevenfm_AI: convert opponent tile to (x, y) to avoid horizontal map-edge row wrapping
+		INT16 sOppX, sOppY;
+		ConvertGridNoToXY(sOpponentTile[ubLoop], &sOppX, &sOppY);
+
 		//DebugShot( pSoldier, String("evaluate every tile for its opponent-damaging potential"));
 		// evaluate every tile for its opponent-damaging potential
 		for (bYOffset = -bMaxUp; bYOffset <= bMaxDown; bYOffset++)
 		{
+			INT32 iCheckY = sOppY + bYOffset;
+			if (iCheckY < 0 || iCheckY >= WORLD_ROWS)
+			{
+				continue;
+			}
 			for (bXOffset = -bMaxLeft; bXOffset <= bMaxRight; bXOffset++)
 			{
+				INT32 iCheckX = sOppX + bXOffset;
+				if (iCheckX < 0 || iCheckX >= WORLD_COLS)
+				{
+					continue;
+				}
 				// calculate the next potential gridno near this opponent
-				sGridNo = sOpponentTile[ubLoop] + bXOffset + (MAXCOL * bYOffset);
+				sGridNo = MAPROWCOLTOPOS(iCheckY, iCheckX);
 				//DebugShot(pSoldier, String("check gridno %d", sGridNo));
 
 				fStandUp = FALSE;
@@ -1923,17 +1978,31 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 				}
 			
 				// sevenfm: skip tile if there's obstacle between opponent and spot
+				// sevenfm_AI: compare actual room IDs on ground level only (InARoom is ground-only)
 				if (sOpponentTile[ubLoop] != sGridNo &&
-					!(usGrenade != NOTHING && Explosive[Item[usGrenade].ubClassIndex].ubType == EXPLOSV_NORMAL && Explosive[Item[usGrenade].ubClassIndex].ubDamage >= 40) &&
-					(InARoom(sOpponentTile[ubLoop], &usRoom1) != InARoom(sGridNo, &usRoom2) ||
-					!LOS_Location(sOpponentTile[ubLoop], bOpponentLevel[ubLoop], sGridNo, bOpponentLevel[ubLoop], NO_DISTANCE_LIMIT)) )
+					!(usGrenade != NOTHING && Explosive[Item[usGrenade].ubClassIndex].ubType == EXPLOSV_NORMAL && Explosive[Item[usGrenade].ubClassIndex].ubDamage >= 40))
 				{
-					//DebugShot( pSoldier, String("obstacle between opponent and spot - skip"));
-					continue;
+					BOOLEAN fDifferentRoom = FALSE;
+					if (bOpponentLevel[ubLoop] == 0)
+					{
+						InARoom(sOpponentTile[ubLoop], &usRoom1);
+						InARoom(sGridNo, &usRoom2);
+						if (usRoom1 != usRoom2)
+						{
+							fDifferentRoom = TRUE;
+						}
+					}
+					if (fDifferentRoom ||
+						!LOS_Location(sOpponentTile[ubLoop], bOpponentLevel[ubLoop], sGridNo, bOpponentLevel[ubLoop], NO_DISTANCE_LIMIT))
+					{
+						//DebugShot( pSoldier, String("obstacle between opponent and spot - skip"));
+						continue;
+					}
 				}
 
 				// don't throw signal smoke into room
-				if (fRedSmoke && bOpponentLevel[ubLoop] == 0 && InARoom(sOpponentTile[ubLoop], NULL))
+				// sevenfm_AI: also prevent throwing signal smoke directly into a room tile sGridNo
+				if (fRedSmoke && bOpponentLevel[ubLoop] == 0 && (InARoom(sOpponentTile[ubLoop], NULL) || InARoom(sGridNo, NULL)))
 				{
 					//DebugShot( pSoldier, String("throwing signal smoke into room - skip"));
 					continue;
@@ -1956,7 +2025,7 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 				// Check to see if we have considered this tile before:
 				for (ubLoop2 = 0; ubLoop2 < ubNumExcludedTiles; ubLoop2++)
 				{
-					if (sExcludeTile[ubLoop2] == sGridNo)
+					if (sExcludeTile[ubLoop2] == sGridNo && bExcludeLevel[ubLoop2] == bOpponentLevel[ubLoop])
 					{
 						// already checked!
 						fSkipLocation = TRUE;
@@ -1982,17 +2051,7 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 				}
 
 				// check whether there are any friends standing near this gridno
-				fFriendsNearby = FALSE;
-
-				for (ubLoop2 = 0; ubLoop2 < ubFriendCnt; ubLoop2++)
-				{
-					if ( (bFriendLevel[ubLoop2] == bOpponentLevel[ubLoop]) && ( PythSpacesAway(sFriendTile[ubLoop2],sGridNo) <= ubSafetyMargin ) )
-					{
-						//DebugShot( pSoldier, String("found friends nearby"));
-						fFriendsNearby = TRUE;
-						break;		// don't bother checking any other friends
-					}
-				}
+				fFriendsNearby = HasThrowFriendNearby(sFriendTile, bFriendLevel, ubFriendCnt, sGridNo, bOpponentLevel[ubLoop], ubSafetyMargin);
 
 				if (fFriendsNearby)
 				{
@@ -2008,23 +2067,28 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 				//DebugShot( pSoldier, String("check opponents"));
 				for (ubLoop2 = 0; ubLoop2 < ubOpponentCnt; ubLoop2++)
 				{
+					// sevenfm_AI: only count opponents on the same elevation level as the target tile
+					if (bOpponentLevel[ubLoop2] != bOpponentLevel[ubLoop])
+					{
+						continue;
+					}
+
 					usOppDist = PythSpacesAway( sOpponentTile[ubLoop2], sGridNo );
 
 					// if this opponent is close enough to the target gridno
-					if (usOppDist <= max(3, ubSafetyMargin / 2))
+					if (usOppDist <= iOppRange)
 					{
 						// start with this opponents base threat value
 						iThreatValue = iOppThreatValue[ubLoop2];
 
 						// estimate how much damage this tossed item would do to him
-						iEstDamage = EstimateThrowDamage(pSoldier,bPayloadPocket,MercPtrs[ubOpponentID[ubLoop2]],sGridNo);
+						iEstDamage = EstimateThrowDamage(pSoldier, bPayloadPocket, MercPtrs[ubOpponentID[ubLoop2]], sGridNo, bOpponentLevel[ubLoop]);
 						//DebugShot( pSoldier, String("estimate damage %d", iEstDamage));
 
 						if (usOppDist)
 						{
-							// reduce the estimated damage for his distance from gridno
-							// use 100% at range 0, 80% at range 1, and 60% at range 2, etc.
-							iEstDamage = (iEstDamage * (100 - (20 * usOppDist))) / 100;
+							// sevenfm_AI: scale blast falloff linearly across iOppRange (100% at 0 down to 20% at iOppRange; avoids negative damage at dist >= 6)
+							iEstDamage = (iEstDamage * (100 - (80 * (INT32)usOppDist) / iOppRange)) / 100;
 						}
 
 						// add the product of his threat value & damage caused to total
@@ -2052,6 +2116,7 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 				{
 					// add to exclusion list so we don't calculate for this location twice
 					sExcludeTile[ubNumExcludedTiles] = sGridNo;
+					bExcludeLevel[ubNumExcludedTiles] = bOpponentLevel[ubLoop];
 					ubNumExcludedTiles++;
 				}
 
@@ -2061,42 +2126,84 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 				if (EXPLOSIVE_GUN(usInHand))
 				{
 					//DebugShot( pSoldier, String("using explosive gun"));
+					// sevenfm_AI: evaluate CTGT in actual firing stance instead of always faking STANDING
+					UINT16 usActiveFireAnim = usExplosiveGunFireAnim;
+					pSoldier->usAnimState = usActiveFireAnim;
 					gUnderFire.Clear();
 					gUnderFire.Enable();
-					ubChanceToGetThrough = AISoldierToLocationChanceToGetThrough( pSoldier, sGridNo, bOpponentLevel[ubLoop], 0 );
+					ubChanceToGetThrough = SoldierToLocationChanceToGetThrough( pSoldier, sGridNo, bOpponentLevel[ubLoop], 0, NOBODY );
 					ubFriendlyFireChance = gUnderFire.Chance(pSoldier->bTeam, pSoldier->bSide, TRUE);
 					gUnderFire.Disable();
+					pSoldier->usAnimState = usTrueState;
+					INT32 sImpactSpot = gsLastBulletSpot;
 					//DebugShot( pSoldier, String("CTGT = %d", ubChanceToGetThrough));
 
+					// sevenfm_AI: for crouched/prone rocket launcher soldier with blocked CTGT, try standing up
+					if (ubChanceToGetThrough == 0 &&
+						fRocketLauncher &&
+						pSoldier->IsMercBodyType() &&
+						gAnimControl[usTrueState].ubEndHeight < ANIM_STAND &&
+						pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, sGridNo), ANIM_STAND))
+					{
+						pSoldier->usAnimState = STANDING;
+						INT16 sStandMinAP = MinAPsToAttack(pSoldier, sGridNo, ADDTURNCOST, 0);
+						if (sStandMinAP + sStandUpAP <= pSoldier->bActionPoints)
+						{
+							gUnderFire.Clear();
+							gUnderFire.Enable();
+							UINT8 ubStandCTGT = SoldierToLocationChanceToGetThrough( pSoldier, sGridNo, bOpponentLevel[ubLoop], 0, NOBODY );
+							UINT8 ubStandFF = gUnderFire.Chance(pSoldier->bTeam, pSoldier->bSide, TRUE);
+							gUnderFire.Disable();
+							if (ubStandCTGT > 0)
+							{
+								ubChanceToGetThrough = ubStandCTGT;
+								ubFriendlyFireChance = ubStandFF;
+								sImpactSpot = gsLastBulletSpot;
+								sMinAPcost = sStandMinAP;
+								usActiveFireAnim = STANDING;
+								fStandUp = TRUE;
+							}
+						}
+						pSoldier->usAnimState = usTrueState;
+					}
+
 					// if opponent is in a room, use last spot instead
+					// sevenfm_AI: fix CountNearbyNeutrals parentheses, validate wall breach distance/safety, and track winning impact spot
+					INT32 iMaxWallBreachOppDist = max((INT32)ubSafetyMargin, 8);
 					if( pSoldier->bTeam == ENEMY_TEAM &&
 						ubChanceToGetThrough == 0 &&
 						bOpponentLevel[ubLoop] == 0 &&
 						InARoom(sOpponentTile[ubLoop], NULL) &&
-						!TileIsOutOfBounds(gsLastBulletSpot) &&
+						!TileIsOutOfBounds(sImpactSpot) &&
+						GridNoOnVisibleWorldTile(sImpactSpot) &&
 						usGrenade != NOTHING &&
 						Explosive[Item[usGrenade].ubClassIndex].ubType == EXPLOSV_NORMAL &&
 						Explosive[Item[usGrenade].ubClassIndex].ubDamage >= 40 &&
-						PythSpacesAway(pSoldier->sGridNo, gsLastBulletSpot) > ubSafetyMargin * 2 &&
-						CountNearbyFriends(pSoldier, gsLastBulletSpot, ubSafetyMargin) == 0 &&
-						CountNearbyNeutrals(pSoldier, gsLastBulletSpot, ubSafetyMargin == 0) )
+						PythSpacesAway(pSoldier->sGridNo, sImpactSpot) <= iTossRange &&
+						PythSpacesAway(pSoldier->sGridNo, sImpactSpot) > ubSafetyMargin * 2 &&
+						PythSpacesAway(sOpponentTile[ubLoop], sImpactSpot) <= iMaxWallBreachOppDist &&
+						CountNearbyFriends(pSoldier, sImpactSpot, ubSafetyMargin) == 0 &&
+						CountNearbyNeutrals(pSoldier, sImpactSpot, ubSafetyMargin) == 0 )
 					{
-						//DebugShot( pSoldier, String("found last bullet spot %d", gsLastBulletSpot));
+						//DebugShot( pSoldier, String("found last bullet spot %d", sImpactSpot));
 						
 						UINT8	ubChanceToGetThrough2;
 						UINT8	ubFriendlyFireChance2;
-						INT32	sLastSpot;
+						INT32	sLastSpot = sImpactSpot;
+						INT32	sOrigGridNo = sGridNo;
+						INT32	sBestImpactSpot = sImpactSpot;
 
 						INT32	sTempGridNo;
 						UINT8	ubDirection;						
 
-						sLastSpot = gsLastBulletSpot;
-
+						pSoldier->usAnimState = usActiveFireAnim;
 						gUnderFire.Clear();
 						gUnderFire.Enable();
-						ubChanceToGetThrough2 = AISoldierToLocationChanceToGetThrough( pSoldier, sLastSpot, bOpponentLevel[ubLoop], 0 );
+						ubChanceToGetThrough2 = SoldierToLocationChanceToGetThrough( pSoldier, sLastSpot, bOpponentLevel[ubLoop], 0, NOBODY );
 						ubFriendlyFireChance2 = gUnderFire.Chance(pSoldier->bTeam, pSoldier->bSide, TRUE);
 						gUnderFire.Disable();
+						pSoldier->usAnimState = usTrueState;
+						INT32 sCandImpactSpot = gsLastBulletSpot;
 
 						if( ubChanceToGetThrough2 > 0 &&
 							ubFriendlyFireChance2 <= MIN_CHANCE_TO_ACCIDENTALLY_HIT_SOMEONE &&
@@ -2105,6 +2212,7 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 							sGridNo = sLastSpot;
 							ubChanceToGetThrough = ubChanceToGetThrough2;
 							ubFriendlyFireChance = ubFriendlyFireChance2;
+							sBestImpactSpot = sCandImpactSpot;
 							//DebugShot( pSoldier, String("use new sGridNo %d new CTGT %d", sGridNo, ubChanceToGetThrough));
 						}
 
@@ -2113,13 +2221,22 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 						{
 							sTempGridNo = NewGridNo( sLastSpot, DirectionInc( ubDirection ) );
 
-							if( sTempGridNo != sLastSpot )
+							if( sTempGridNo != sLastSpot &&
+								GridNoOnVisibleWorldTile(sTempGridNo) &&
+								PythSpacesAway(pSoldier->sGridNo, sTempGridNo) <= iTossRange &&
+								PythSpacesAway(pSoldier->sGridNo, sTempGridNo) > ubSafetyMargin * 2 &&
+								PythSpacesAway(sOpponentTile[ubLoop], sTempGridNo) <= iMaxWallBreachOppDist &&
+								CountNearbyFriends(pSoldier, sTempGridNo, ubSafetyMargin) == 0 &&
+								CountNearbyNeutrals(pSoldier, sTempGridNo, ubSafetyMargin) == 0 )
 							{
+								pSoldier->usAnimState = usActiveFireAnim;
 								gUnderFire.Clear();
 								gUnderFire.Enable();
-								ubChanceToGetThrough2 = AISoldierToLocationChanceToGetThrough( pSoldier, sTempGridNo, bOpponentLevel[ubLoop], 0 );
+								ubChanceToGetThrough2 = SoldierToLocationChanceToGetThrough( pSoldier, sTempGridNo, bOpponentLevel[ubLoop], 0, NOBODY );
 								ubFriendlyFireChance2 = gUnderFire.Chance(pSoldier->bTeam, pSoldier->bSide, TRUE);
 								gUnderFire.Disable();
+								pSoldier->usAnimState = usTrueState;
+								sCandImpactSpot = gsLastBulletSpot;
 
 								if( ubChanceToGetThrough2 > ubChanceToGetThrough &&
 									ubFriendlyFireChance2 <= MIN_CHANCE_TO_ACCIDENTALLY_HIT_SOMEONE &&
@@ -2128,18 +2245,31 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 									sGridNo = sTempGridNo;
 									ubChanceToGetThrough = ubChanceToGetThrough2;
 									ubFriendlyFireChance = ubFriendlyFireChance2;
+									sBestImpactSpot = sCandImpactSpot;
 									//DebugShot( pSoldier, String("use new adjacent sGridNo %d new CTGT %d", sGridNo, ubChanceToGetThrough));
 								}
 							}							
 						}
+
+						if (sGridNo != sOrigGridNo)
+						{
+							sImpactSpot = sBestImpactSpot;
+							sMinAPcost = MinAPsToAttack(pSoldier, sGridNo, ADDTURNCOST, 0);
+							if (sMinAPcost > pSoldier->bActionPoints)
+							{
+								continue;
+							}
+						}
 					}
 
 					// sevenfm: avoid using RPG if can hit friends
+					// sevenfm_AI: validate sImpactSpot from the winning raycast rather than stale global gsLastBulletSpot
 					if (ubChanceToGetThrough == 0 ||
+						TileIsOutOfBounds(sImpactSpot) ||
 						!pSoldier->IsTank() && ubFriendlyFireChance > MIN_CHANCE_TO_ACCIDENTALLY_HIT_SOMEONE ||
-						PythSpacesAway(pSoldier->sGridNo, gsLastBulletSpot) < ubSafetyMargin ||
-						CountNearbyFriends(pSoldier, gsLastBulletSpot, ubSafetyMargin) > 0 ||
-						!pSoldier->IsTank() && CountNearbyNeutrals(pSoldier, gsLastBulletSpot, ubSafetyMargin) > 0 && !pSoldier->aiData.bUnderFire ||
+						PythSpacesAway(pSoldier->sGridNo, sImpactSpot) < ubSafetyMargin ||
+						CountNearbyFriends(pSoldier, sImpactSpot, ubSafetyMargin) > 0 ||
+						!pSoldier->IsTank() && CountNearbyNeutrals(pSoldier, sImpactSpot, ubSafetyMargin) > 0 && !pSoldier->aiData.bUnderFire ||
 						!pSoldier->IsTank() && !MercPtrs[ubOpponentID[ubLoop]]->IsTank() && CountFriendsInDirection(pSoldier, AIDirection(pSoldier->sGridNo, sGridNo), PythSpacesAway(pSoldier->sGridNo, sGridNo), TRUE))
 					{
 						//DebugShot( pSoldier, String("CTGT = 0 - skip"));
@@ -2158,15 +2288,18 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 					if (ubChanceToGetThrough == 0 )
 					{
 						//DebugShot( pSoldier, String("CTGT = 0"));
-						if ( bEndLevel == bOpponentLevel[ubLoop] && ubSafetyMargin > 1 )
+						if ( bEndLevel == bOpponentLevel[ubLoop] && ubSafetyMargin > 1 &&
+							!TileIsOutOfBounds(sEndGridNo) &&
+							!HasThrowFriendNearby(sFriendTile, bFriendLevel, ubFriendCnt, sEndGridNo, bEndLevel, ubSafetyMargin) )
 						{
 							// rate "chance of hitting" according to how far away this is from the target
 							// but keeping in mind that we don't want to hit far, subtract 1 from the radius here
 							// to penalize being far from the target
 							uiPenalty = 100 * PythSpacesAway( sGridNo, sEndGridNo ) / (ubSafetyMargin - 1);
 							// sevenfm: check that spots are in the same room or there is LOS between
+							// sevenfm_AI: guard room equality check to ground level (bEndLevel == 0)
 							if (uiPenalty < 100 && 
-								(InARoom(sGridNo, &usRoom1) == InARoom(sEndGridNo, &usRoom2) && usRoom1 == usRoom2 && usRoom1 != NO_ROOM || 
+								(bEndLevel == 0 && InARoom(sGridNo, &usRoom1) && InARoom(sEndGridNo, &usRoom2) && usRoom1 == usRoom2 && usRoom1 != NO_ROOM || 
 								LOS_Location(sGridNo, bOpponentLevel[ubLoop], sEndGridNo, bEndLevel, NO_DISTANCE_LIMIT)))
 							{								
 								ubChanceToGetThrough = 100 - (UINT8) uiPenalty;
@@ -2185,7 +2318,8 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 								bOpponentLevel[ubLoop] == 0 && 
 								InARoom(sOpponentTile[ubLoop], NULL) &&
 								bEndLevel == 1 &&
-								PythSpacesAway(sGridNo, sEndGridNo) < DAY_VISION_RANGE / 4)
+								PythSpacesAway(sGridNo, sEndGridNo) < DAY_VISION_RANGE / 4 &&
+								!HasThrowFriendNearby(sFriendTile, bFriendLevel, ubFriendCnt, sGridNo, 1, ubSafetyMargin))
 						{
 							// calc new chance to hit roof above spot
 							ubChanceToGetThrough = 100 * CalculateLaunchItemChanceToGetThrough( pSoldier, (pObjGL ? pObjGL : &pSoldier->inv[bPayloadPocket]), sGridNo, 1, 0, &sEndGridNo, TRUE, &bEndLevel, FALSE );
@@ -2197,22 +2331,25 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 						}*/
 
 						// sevenfm: for hand grenade, try throwing from standing stance
+						// sevenfm_AI: use precomputed sStandUpAP (calling GetAPsToChangeStance while faked as STANDING returned 0)
 						if (ubChanceToGetThrough == 0 &&
 							fHandGrenade &&
 							pSoldier->IsMercBodyType() &&
 							pSoldier->InternalIsValidStance(AIDirection(pSoldier->sGridNo, sGridNo), ANIM_STAND) &&
-							gAnimControl[pSoldier->usAnimState].ubEndHeight < ANIM_STAND &&
-							MinAPsToThrow(pSoldier, sGridNo, TRUE) + GetAPsToChangeStance(pSoldier, ANIM_STAND) <= pSoldier->bActionPoints)
+							gAnimControl[usTrueState].ubEndHeight < ANIM_STAND &&
+							MinAPsToThrow(pSoldier, sGridNo, TRUE) + sStandUpAP <= pSoldier->bActionPoints)
 						{
 							// fake soldier standing
 							pSoldier->usAnimState = STANDING;
 							// calc APs to throw, including turning cost when standing
-							sMinAPcost = MinAPsToAttack(pSoldier, sGridNo, ADDTURNCOST, 0);
+							INT16 sStandMinAP = MinAPsToAttack(pSoldier, sGridNo, ADDTURNCOST, 0);
 							// if can afford AP cost, check toss chance from standing stance
-							if (sMinAPcost + GetAPsToChangeStance(pSoldier, ANIM_STAND) <= pSoldier->bActionPoints)
+							if (sStandMinAP + sStandUpAP <= pSoldier->bActionPoints)
 							{
 								ubChanceToGetThrough = 100 * CalculateLaunchItemChanceToGetThrough(pSoldier, (pObjGL ? pObjGL : &pSoldier->inv[bPayloadPocket]), sGridNo, bOpponentLevel[ubLoop], 0, &sEndGridNo, TRUE, &bEndLevel, FALSE);
-								if (ubChanceToGetThrough == 0 && bEndLevel == bOpponentLevel[ubLoop] && ubSafetyMargin > 1)
+								if (ubChanceToGetThrough == 0 && bEndLevel == bOpponentLevel[ubLoop] && ubSafetyMargin > 1 &&
+									!TileIsOutOfBounds(sEndGridNo) &&
+									!HasThrowFriendNearby(sFriendTile, bFriendLevel, ubFriendCnt, sEndGridNo, bEndLevel, ubSafetyMargin))
 								{
 									// rate "chance of hitting" according to how far away this is from the target
 									// but keeping in mind that we don't want to hit far, subtract 1 from the radius here
@@ -2220,18 +2357,21 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 									uiPenalty = 100 * PythSpacesAway(sGridNo, sEndGridNo) / (ubSafetyMargin - 1);
 									// sevenfm: check that spots are in the same room or there is LOS between
 									if (uiPenalty < 100 &&
-										(InARoom(sGridNo, &usRoom1) == InARoom(sEndGridNo, &usRoom2) && usRoom1 == usRoom2 && usRoom1 != NO_ROOM ||
+										(bEndLevel == 0 && InARoom(sGridNo, &usRoom1) && InARoom(sEndGridNo, &usRoom2) && usRoom1 == usRoom2 && usRoom1 != NO_ROOM ||
 										LOS_Location(sGridNo, bOpponentLevel[ubLoop], sEndGridNo, bEndLevel, NO_DISTANCE_LIMIT)))
 									{
 										ubChanceToGetThrough = 100 - (UINT8)uiPenalty;
 										//DebugShot( pSoldier, String("calculated CTGT %d", ubChanceToGetThrough));
 									}
 								}
+								if (ubChanceToGetThrough > 0)
+								{
+									sMinAPcost = sStandMinAP;
+									fStandUp = TRUE;
+								}
 							}
 							// restore soldier's state
 							pSoldier->usAnimState = usTrueState;
-
-							fStandUp = TRUE;
 						}
 
 						// if still cannot hit, skip location
@@ -2290,15 +2430,30 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 				if (EXPLOSIVE_GUN(usInHand))
 				{
 					//DebugShot( pSoldier, String("using explosive gun"));
+					// sevenfm_AI: account for stand-up AP and actual firing stance when aiming/evaluating explosive guns
+					INT16 sAimBudgetAP = pSoldier->bActionPoints - sMinAPcost - (fStandUp ? sStandUpAP : 0);
+					if (sAimBudgetAP < 0)
+					{
+						sAimBudgetAP = 0;
+					}
+					if (fStandUp)
+					{
+						pSoldier->usAnimState = STANDING;
+					}
 					// calculate the maximum possible aiming time
 					// HEADROCK HAM 4: Required for new Aiming Level Limits function
-					ubMaxPossibleAimTime = CalcAimingLevelsAvailableWithAP(pSoldier, sGridNo, pSoldier->bActionPoints - sMinAPcost);//dnl ch63 250813
+					ubMaxPossibleAimTime = CalcAimingLevelsAvailableWithAP(pSoldier, sGridNo, sAimBudgetAP);//dnl ch63 250813
 					//DebugShot( pSoldier, String("max aim time %d", ubMaxPossibleAimTime));
 
 					sRawAPCost = MinAPsToShootOrStab(pSoldier, sGridNo, ubMaxPossibleAimTime, FALSE);
 					//DebugShot(pSoldier, String("raw AP cost %d", sRawAPCost));
 
-					ubChanceToHit = (UINT8)AICalcChanceToHitGun(pSoldier, sGridNo, ubMaxPossibleAimTime, AIM_SHOT_TORSO, bOpponentLevel[ubLoop], STANDING);//dnl ch59 130813
+					if (fStandUp)
+					{
+						pSoldier->usAnimState = usTrueState;
+					}
+
+					ubChanceToHit = (UINT8)AICalcChanceToHitGun(pSoldier, sGridNo, ubMaxPossibleAimTime, AIM_SHOT_TORSO, bOpponentLevel[ubLoop], fStandUp ? STANDING : usExplosiveGunFireAnim);//dnl ch59 130813
 					//DebugShot( pSoldier, String("CTH %d", ubChanceToHit));
 				}
 				else
@@ -2308,6 +2463,9 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 					sRawAPCost = (UINT8) MinAPsToThrow(pSoldier, sGridNo, FALSE);
 					//DebugShot(pSoldier, String("raw AP cost %d", sRawAPCost));
 
+					// sevenfm_AI: set bTargetLevel for CalcThrownChanceToHit (SimpleFindSoldier reads pSoldier->bTargetLevel)
+					INT8 bTrueTargetLevel = pSoldier->bTargetLevel;
+					pSoldier->bTargetLevel = bOpponentLevel[ubLoop];
 					if (fStandUp)
 					{
 						pSoldier->usAnimState = STANDING;
@@ -2321,7 +2479,8 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 					else
 					{
 						ubChanceToHit = (UINT8)CalcThrownChanceToHit(pSoldier, sGridNo, ubMaxPossibleAimTime, AIM_SHOT_TORSO);
-					}					
+					}
+					pSoldier->bTargetLevel = bTrueTargetLevel;
 					//DebugShot( pSoldier, String("CTH %d", ubChanceToHit));
 				}
 
@@ -2367,24 +2526,27 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 				// calculate the combined "attack value" for this opponent
 				// maximum possible attack value here should be about 140 million
 				// typical attack value here should be about 500 thousand
-				
-				iAttackValue = (iHitRate * ubChanceToReallyHit * iTotalThreatValue) / 1000;
+				// sevenfm_AI: use INT64 intermediate math with INT_MAX clamp to avoid 32-bit overflow in 100-AP / multi-target throws
+				INT64 iAttackValue64 = ((INT64)iHitRate * ubChanceToReallyHit * iTotalThreatValue) / 1000;
 				//DebugShot( pSoldier, String("attack value %d", iAttackValue));
 
 				// modify smoke attack value depending on range
 				if (usGrenade && Explosive[Item[usGrenade].ubClassIndex].ubType == EXPLOSV_SMOKE && PythSpacesAway(pSoldier->sGridNo, sGridNo) < DAY_VISION_RANGE)
 				{
-					iAttackValue = iAttackValue * PythSpacesAway(pSoldier->sGridNo, sGridNo) / DAY_VISION_RANGE;
+					iAttackValue64 = (iAttackValue64 * PythSpacesAway(pSoldier->sGridNo, sGridNo)) / DAY_VISION_RANGE;
 					//DebugShot(pSoldier, String("lower smoke attack value %d", iAttackValue));
 				}
+				iAttackValue = (iAttackValue64 > INT_MAX) ? INT_MAX : (INT32)iAttackValue64;
 				
 				// unlike SHOOTing and STABbing, find strictly the highest attackValue
 				// sevenfm: empty vehicle has low priority
-				if ((iAttackValue > pBestThrow->iAttackValue || 
-					iAttackValue > 0 && pBestThrow->ubPossible == TRUE && pBestThrow->ubOpponent != NOBODY && MercPtrs[pBestThrow->ubOpponent]->IsEmptyVehicle()) &&
-					(pBestThrow->ubPossible == FALSE || 
-					pBestThrow->ubOpponent != NOBODY && MercPtrs[pBestThrow->ubOpponent]->IsEmptyVehicle() || 
-					ubOpponentID[ubLoop] != NOBODY && !MercPtrs[ubOpponentID[ubLoop]]->IsEmptyVehicle()))
+				// sevenfm_AI: compare attackValue normally when both current best and candidate are empty vehicles
+				BOOLEAN fBestIsEmptyVehicle = (pBestThrow->ubPossible == TRUE && pBestThrow->ubOpponent != NOBODY && MercPtrs[pBestThrow->ubOpponent]->IsEmptyVehicle());
+				BOOLEAN fOppIsEmptyVehicle = (ubOpponentID[ubLoop] != NOBODY && MercPtrs[ubOpponentID[ubLoop]]->IsEmptyVehicle());
+				if (iAttackValue > 0 &&
+					(!pBestThrow->ubPossible ||
+					 (fBestIsEmptyVehicle && !fOppIsEmptyVehicle) ||
+					 (fBestIsEmptyVehicle == fOppIsEmptyVehicle && iAttackValue > pBestThrow->iAttackValue)))
 				{
 #ifdef DEBUGATTACKS
 					DebugAI( String( "CalcBestThrow: new best attackValue vs %d = %d\n",ubOpponentID[ubLoop],iAttackValue ) );
@@ -2434,6 +2596,17 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 		}
 	}
 
+	// sevenfm_AI: restore attacking weapon and hand before exit checks
+	pSoldier->usAttackingWeapon = usTrueAttackingWeapon;
+	pSoldier->ubAttackingHand = ubTrueAttackingHand;
+
+	// sevenfm_AI: do not dereference MercPtrs[pBestThrow->ubOpponent] when no throw was found
+	if (!pBestThrow->ubPossible || pBestThrow->ubOpponent == NOBODY)
+	{
+		DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"calcbestthrow done");
+		return;
+	}
+
 	// this is try to minimize enemies wasting their (limited) toss attacks:
 	// sevenfm 80-40% depending on soldier difficulty
 	UINT8 ubMinChanceToReallyHit = 40 + 10 * ubDiff;
@@ -2454,7 +2627,7 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 	if (fRocketLauncher && 
 		!MercPtrs[pBestThrow->ubOpponent]->IsTank() && 
 		!MercPtrs[pBestThrow->ubOpponent]->IsVehicle() &&
-		!InARoom(pBestThrow->sTarget, NULL) &&
+		!(pBestThrow->bTargetLevel == 0 && InARoom(pBestThrow->sTarget, NULL)) &&
 		//!pSoldier->aiData.bUnderFire &&
 		!TeamHighPercentKilled(pSoldier->bTeam))
 	{
@@ -3110,13 +3283,14 @@ INT32 EstimateShotDamage(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 ub
 	return( iDamage );
 }
 
-INT32 EstimateThrowDamage( SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *pOpponent, INT32 sGridNo )
+INT32 EstimateThrowDamage( SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *pOpponent, INT32 sGridNo, INT8 bTargetLevel )
 {
 	UINT16	ubExplosiveIndex;
 	INT32	iExplosDamage, iBreathDamage, iArmourAmount, iDamage = 0;
 	INT8	bSlot;
 
-	if (pSoldier == NULL || pOpponent == NULL || ubItemPos > pSoldier->inv.size() || sGridNo > giNumberOfTiles)
+	// sevenfm_AI: fix off-by-one bounds checks (>= instead of >) and negative gridno
+	if (pSoldier == NULL || pOpponent == NULL || ubItemPos >= pSoldier->inv.size() || sGridNo < 0 || sGridNo >= giNumberOfTiles)
 		return 0;
 
 	if (pSoldier->inv[ubItemPos].exists() == false)
@@ -3125,19 +3299,21 @@ INT32 EstimateThrowDamage( SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *
 	//DebugShot(pSoldier, String("\nEstimateThrowDamage Soldier [%d], Opponent %d, itempos %d, gridno %d", pSoldier->ubID, pOpponent->ubID, ubItemPos, sGridNo));
 
 	UINT16 usItem = pSoldier->inv[ubItemPos].usItem;
+	// sevenfm_AI: resolve loaded payload item first so loaded 40mm smoke/flare/signal-smoke match unloaded grenades
+	UINT16 usPayloadItem = usItem;
 
 	if (Item[usItem].singleshotrocketlauncher)
 	{
 		if (Item[usItem].usBuddyItem != 0 && Item[Item[usItem].usBuddyItem].usItemClass & IC_EXPLOSV)
-			ubExplosiveIndex = Item[Item[usItem].usBuddyItem].ubClassIndex;
+			usPayloadItem = Item[usItem].usBuddyItem;
 		else
-			ubExplosiveIndex = Item[C1].ubClassIndex;
+			usPayloadItem = C1;
 	}
 	else if (Item[usItem].rocketlauncher || Item[usItem].grenadelauncher || Item[usItem].mortar)
 	{
 		OBJECTTYPE* pAttachment = FindLaunchableAttachment(&pSoldier->inv[ubItemPos], usItem);
 		if (pAttachment->exists())
-			ubExplosiveIndex = Item[pAttachment->usItem].ubClassIndex;
+			usPayloadItem = pAttachment->usItem;
 		else
 			return 0;
 	}
@@ -3145,11 +3321,14 @@ INT32 EstimateThrowDamage( SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *
 	{
 		OBJECTTYPE *pAttachment = FindLaunchableAttachment(&pSoldier->inv[ubItemPos], GetAttachedGrenadeLauncher(&pSoldier->inv[ubItemPos]));
 		if (pAttachment->exists())
-			ubExplosiveIndex = Item[pAttachment->usItem].ubClassIndex;
+			usPayloadItem = pAttachment->usItem;
 		else
 			return(0);
 	}
-	else if (Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_SMOKE)
+
+	ubExplosiveIndex = Item[usPayloadItem].ubClassIndex;
+
+	if (Explosive[ubExplosiveIndex].ubType == EXPLOSV_SMOKE)
 	{
 		// don't use smoke on melee opponents
 		if (pOpponent->IsZombie() || !AICheckHasGun(pOpponent) || AICheckShortWeaponRange(pOpponent))
@@ -3185,7 +3364,7 @@ INT32 EstimateThrowDamage( SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *
 		return iDamage;
 	}
 	// simulate C1 damage for red smoke as it will cause artillery strike
-	else if (Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_SIGNAL_SMOKE)
+	else if (Explosive[ubExplosiveIndex].ubType == EXPLOSV_SIGNAL_SMOKE)
 	{
 		ubExplosiveIndex = Item[C1].ubClassIndex;
 		iExplosDamage = (((INT32)GetModifiedExplosiveDamage(Explosive[ubExplosiveIndex].ubDamage, 0)) * 3) / 2;
@@ -3195,13 +3374,9 @@ INT32 EstimateThrowDamage( SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *
 		else
 			return iExplosDamage / 4;
 	}
-	else
-	{
-		ubExplosiveIndex = Item[usItem].ubClassIndex;
-	}
 
 	// JA2Gold: added
-	if (Item[usItem].flare)
+	if (Item[usPayloadItem].flare)
 	{
 		return max(0, 5 * ((INT16)LightTrueLevel(pOpponent->sGridNo, pOpponent->pathing.bLevel) - NORMAL_LIGHTLEVEL_DAY - (INT16)CountTeamSeeSoldier(pSoldier->bTeam, pOpponent)));
 	}
@@ -3209,8 +3384,10 @@ INT32 EstimateThrowDamage( SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *
 	iExplosDamage = (((INT32)GetModifiedExplosiveDamage(Explosive[ubExplosiveIndex].ubDamage, 0)) * 3) / 2;
 	iBreathDamage = (((INT32)GetModifiedExplosiveDamage(Explosive[ubExplosiveIndex].ubStunDamage, 1)) * 5) / 4;
 
+	BOOLEAN fIndoorTarget = (bTargetLevel == 0 && gpWorldLevelData[sGridNo].ubTerrainID == FLAT_FLOOR);
+
 	// sevenfm: IndoorModifier - increase damage inside buildings
-	if (gpWorldLevelData[sGridNo].ubTerrainID == FLAT_FLOOR)
+	if (fIndoorTarget)
 	{
 		iExplosDamage += (INT32)(iExplosDamage * Explosive[ubExplosiveIndex].bIndoorModifier);
 	}
@@ -3226,12 +3403,13 @@ INT32 EstimateThrowDamage( SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *
 	if (Explosive[ubExplosiveIndex].ubType == EXPLOSV_TEARGAS || Explosive[ubExplosiveIndex].ubType == EXPLOSV_MUSTGAS)
 	{
 		// if target gridno is outdoors (where tear gas lasts only 1-2 turns)
-		if (gpWorldLevelData[sGridNo].ubTerrainID != FLAT_FLOOR)
+		if (!fIndoorTarget)
 			iBreathDamage /= 2;		// reduce effective breath damage by 1/2
 
 		bSlot = FindGasMask(pOpponent); //FindObj( pOpponent, GASMASK );
 		// sevenfm: r8315
-		if ((bSlot == HEAD1POS || bSlot == HEAD2POS || bSlot == HELMETPOS) && pSoldier->inv[bSlot][0]->data.objectStatus >= GASMASK_MIN_STATUS)
+		// sevenfm_AI: check opponent's gas mask status (not thrower's slot)
+		if ((bSlot == HEAD1POS || bSlot == HEAD2POS || bSlot == HELMETPOS) && pOpponent->inv[bSlot].exists() && pOpponent->inv[bSlot][0]->data.objectStatus >= GASMASK_MIN_STATUS)
 			//if ((bSlot == HEAD1POS || bSlot == HEAD2POS || bSlot == HELMETPOS) && pSoldier->inv[bSlot][0]->data.objectStatus >= 70)
 		{
 			// take condition of the gas mask into account - it could be leaking
@@ -3244,13 +3422,14 @@ INT32 EstimateThrowDamage( SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *
 	if (Explosive[ubExplosiveIndex].ubType == EXPLOSV_BURNABLEGAS)
 	{
 		// if target gridno is outdoors (where tear gas lasts only 1-2 turns)
-		if (gpWorldLevelData[sGridNo].ubTerrainID != FLAT_FLOOR)
+		if (!fIndoorTarget)
 			iBreathDamage /= 2;		// reduce effective breath damage by 1/2
 	}
 	else if (iExplosDamage)
 	{
 		// EXPLOSION DAMAGE is spread amongst locations
-		iArmourAmount = ArmourVersusExplosivesPercent(pSoldier);
+		// sevenfm_AI: check opponent's explosive armor (not thrower's)
+		iArmourAmount = ArmourVersusExplosivesPercent(pOpponent);
 		iExplosDamage -= iExplosDamage * iArmourAmount / 100;
 
 		if (iExplosDamage < 1)
@@ -3259,7 +3438,8 @@ INT32 EstimateThrowDamage( SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *
 
 	// if this opponent is standing
 	// sevenfm: bonus only for normal type explosion
-	if (gAnimControl[pSoldier->usAnimState].ubEndHeight == ANIM_STAND &&
+	// sevenfm_AI: check opponent's stance (not thrower's)
+	if (gAnimControl[pOpponent->usAnimState].ubEndHeight == ANIM_STAND &&
 		Explosive[ubExplosiveIndex].ubType == EXPLOSV_NORMAL)
 	{
 		// 15 pt. flat bonus for knocking him down
