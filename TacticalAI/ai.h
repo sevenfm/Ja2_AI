@@ -584,8 +584,9 @@ enum{
 	SPOT_FLAG_SMOKE = 2
 };
 
-void BuildPathReachableGrid(SOLDIERTYPE* pSoldier, INT32 iSearchRange, UINT16 usMovementMode, INT8 bActionPoints);
-void BuildPathReachableGridAtSpot(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT32 iSearchRange, UINT16 usMovementMode, INT8 bActionPoints);
+// sevenfm_AI: use INT16 action points to prevent signed INT8 overflow/wrap into gubNPCAPBudget
+void BuildPathReachableGrid(SOLDIERTYPE* pSoldier, INT32 iSearchRange, UINT16 usMovementMode, INT16 sActionPoints);
+void BuildPathReachableGridAtSpot(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT32 iSearchRange, UINT16 usMovementMode, INT16 sActionPoints);
 INT32 EstimatePathCost(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, UINT16 usMovementMode);
 INT32 EstimatePathCostFromSpot(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, INT32 sSourceGridNo, UINT16 usMovementMode);
 

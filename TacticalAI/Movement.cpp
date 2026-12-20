@@ -60,8 +60,9 @@ int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel, UINT8
 	// AND the gridno hasn't been black-listed for us
 
 	// Nov 28 98: skip people in destination tile if in turnbased
+	// sevenfm_AI: allow sGridNo == pSoldier->sGridNo when checking a different elevation level
 	if ( NewOKDestination(pSoldier, sGridNo, fSkipTilesWithMercs, bLevel ) &&
-		sGridNo != pSoldier->sGridNo &&
+		(sGridNo != pSoldier->sGridNo || bLevel != pSoldier->pathing.bLevel) &&
 		sGridNo != pSoldier->pathing.sBlackList )
 	{
 		// if water's a problem, and gridno is in a water tile (bridges are OK)
@@ -88,7 +89,14 @@ int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel, UINT8
 								}
 
 								// *** NOTE: movement mode hardcoded to WALKING !!!!!
-		case ENSURE_PATH_COST:	return(PlotPath(pSoldier, sGridNo, FALSE, FALSE, FALSE, WALKING, pSoldier->bStealthMode, pSoldier->bReverse, 0));
+		// sevenfm_AI: respect bLevel parameter in ENSURE_PATH_COST
+		case ENSURE_PATH_COST:	{
+									INT8 bSavedLevel = pSoldier->pathing.bLevel;
+									pSoldier->pathing.bLevel = bLevel;
+									INT32 iPathCost = PlotPath(pSoldier, sGridNo, FALSE, FALSE, FALSE, WALKING, pSoldier->bStealthMode, pSoldier->bReverse, 0);
+									pSoldier->pathing.bLevel = bSavedLevel;
+									return iPathCost;
+								}
 
 		default				:
 #ifdef BETAVERSION

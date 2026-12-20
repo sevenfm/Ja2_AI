@@ -3661,29 +3661,38 @@ INT32 FindNearestPassableSpot( INT32 sGridNo, UINT8 usSearchRadius )
 	return( sNearestSpot );
 }
 
-void BuildPathReachableGrid(SOLDIERTYPE *pSoldier, INT32 iSearchRange, UINT16 usMovementMode, INT8 bActionPoints)
+// sevenfm_AI: shared clamped search box helper so BuildPathReachableGrid and callers iterate identical bounds
+static void CalcGridSearchBounds(INT32 sCenterGridNo, INT32 iSearchRange, INT16 *psMaxLeft, INT16 *psMaxRight, INT16 *psMaxUp, INT16 *psMaxDown)
+{
+	INT32 iCol = sCenterGridNo % MAXCOL;
+	INT32 iRow = sCenterGridNo / MAXCOL;
+	INT32 iClampedRange = max(0, iSearchRange);
+
+	*psMaxLeft = (INT16)min(iClampedRange, iCol);
+	*psMaxRight = (INT16)min(iClampedRange, MAXCOL - (iCol + 1));
+	*psMaxUp = (INT16)min(iClampedRange, iRow);
+	*psMaxDown = (INT16)min(iClampedRange, MAXROW - (iRow + 1));
+}
+
+// sevenfm_AI: use INT16 sActionPoints clamped to UINT8 range to prevent negative/overflow wrap into gubNPCAPBudget
+void BuildPathReachableGrid(SOLDIERTYPE *pSoldier, INT32 iSearchRange, UINT16 usMovementMode, INT16 sActionPoints)
 {
 	INT16	sMaxLeft, sMaxRight, sMaxUp, sMaxDown, sXOffset, sYOffset;
 	INT32	sGridNo;
+	INT32	iClampedRange = max(0, min(255, iSearchRange));
+	UINT8	ubAPBudget = (UINT8)max(0, min(255, (INT32)sActionPoints));
+
+	CHECKV(pSoldier);
+	CHECKV(!TileIsOutOfBounds(pSoldier->sGridNo));
 	
-	DebugAI(AI_MSG_INFO, pSoldier, String("BuildPathReachableGrid, spot %d, search range %d, movement mode %d, AP %d", pSoldier->sGridNo, iSearchRange, usMovementMode, bActionPoints));
+	DebugAI(AI_MSG_INFO, pSoldier, String("BuildPathReachableGrid, spot %d, search range %d, movement mode %d, AP %d", pSoldier->sGridNo, iClampedRange, usMovementMode, ubAPBudget));
 
 	// set AP limit
-	gubNPCAPBudget = bActionPoints;
+	gubNPCAPBudget = ubAPBudget;
 	// set the distance limit of the square region
-	gubNPCDistLimit = (UINT8)iSearchRange;
+	gubNPCDistLimit = (UINT8)iClampedRange;
 
-	// determine maximum horizontal limits
-	sMaxLeft = min(iSearchRange, (pSoldier->sGridNo % MAXCOL));
-	//NumMessage("sMaxLeft = ",sMaxLeft);
-	sMaxRight = min(iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
-	//NumMessage("sMaxRight = ",sMaxRight);
-
-	// determine maximum vertical limits
-	sMaxUp = min(iSearchRange, (pSoldier->sGridNo / MAXROW));
-	//NumMessage("sMaxUp = ",sMaxUp);
-	sMaxDown = min(iSearchRange, MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
-	//NumMessage("sMaxDown = ",sMaxDown);
+	CalcGridSearchBounds(pSoldier->sGridNo, iClampedRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
 
 	// Call FindBestPath to set flags in all locations that we can
 	// walk into within range.	We have to set some things up first...
@@ -3715,7 +3724,7 @@ void BuildPathReachableGrid(SOLDIERTYPE *pSoldier, INT32 iSearchRange, UINT16 us
 	gubNPCDistLimit = 0;
 }
 
-void BuildPathReachableGridAtSpot(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT32 iSearchRange, UINT16 usMovementMode, INT8 bActionPoints)
+void BuildPathReachableGridAtSpot(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT32 iSearchRange, UINT16 usMovementMode, INT16 sActionPoints)
 {
 	CHECKV(pSoldier);
 	CHECKV(!TileIsOutOfBounds(sGridNo));
@@ -3723,7 +3732,7 @@ void BuildPathReachableGridAtSpot(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT32 iS
 	// temporarily put soldier in wanted location
 	INT32 sRealGridNo = pSoldier->sGridNo;
 	pSoldier->sGridNo = sGridNo;
-	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, bActionPoints);
+	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, sActionPoints);
 	pSoldier->sGridNo = sRealGridNo;
 }
 
@@ -3745,7 +3754,7 @@ INT32 EstimatePathCostFromSpot(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, INT32 s
 
 INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UINT8 ubType, BOOLEAN fUnlimited, UINT8 ubSpotFlag)
 {
-	INT32	sGridNo, sRealGridNo;
+	INT32	sGridNo;
 	INT32	sBestSpot = NOWHERE;
 	INT32	iSearchRange = min(AI_PATHCOST_RADIUS, MAX_TILES_MOVE_TURN);
 	INT16	sMaxLeft, sMaxRight, sMaxUp, sMaxDown, sXOffset, sYOffset;
@@ -3803,6 +3812,8 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 
 	iRoamRange = RoamingRange(pSoldier,&sOrigin);
 
+	// sevenfm_AI: initialize search box bounds matching BuildPathReachableGrid (fixes uninitialized loop hang)
+	CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
 	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, pSoldier->bActionPoints - ubReserveAP);
 
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
