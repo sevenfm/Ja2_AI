@@ -1081,12 +1081,12 @@ INT16 RandomFriendWithin(SOLDIERTYPE *pSoldier)
 					continue;
 				}
 
-				if (SpotDangerLevel(pSoldier, usDest) > 0)
+				if (SpotDangerLevel(pSoldier, usDest, pSoldier->pathing.bLevel) > 0)
 				{
 					continue;
 				}
 
-				if (LegalNPCDestination(pSoldier, usDest, ENSURE_PATH, NOWATER, 0))
+				if (LegalNPCDestination(pSoldier, usDest, pSoldier->pathing.bLevel, ENSURE_PATH, NOWATER, 0))
 				{
 					fFound = TRUE;			// found a spot
 					pSoldier->aiData.usActionData = usDest;	// store this->pathing.sDestination
@@ -1202,7 +1202,7 @@ INT32 RandDestWithinRange(SOLDIERTYPE *pSoldier)
 				sRandDest = usOrigin + sXOffset + (MAXCOL * sYOffset);
 			}
 
-			if (!LegalNPCDestination(pSoldier,sRandDest,ENSURE_PATH,NOWATER,0))
+			if (!LegalNPCDestination(pSoldier,sRandDest, pSoldier->pathing.bLevel, ENSURE_PATH,NOWATER,0))
 			{
 				sRandDest = NOWHERE;
 				continue;					// try again!
@@ -1253,7 +1253,7 @@ INT32 RandDestWithinRange(SOLDIERTYPE *pSoldier)
 				continue;
 			}
 
-			if (SpotDangerLevel(pSoldier, sRandDest) > 0)
+			if (SpotDangerLevel(pSoldier, sRandDest, pSoldier->pathing.bLevel) > 0)
 			{
 				sRandDest = NOWHERE;
 				continue;
@@ -1276,7 +1276,7 @@ INT32 RandDestWithinRange(SOLDIERTYPE *pSoldier)
 				continue;
 			}*/
 
-			if (!LegalNPCDestination(pSoldier,sRandDest,ENSURE_PATH,NOWATER,0))
+			if (!LegalNPCDestination(pSoldier,sRandDest, pSoldier->pathing.bLevel, ENSURE_PATH,NOWATER,0))
 			{
 				sRandDest = NOWHERE;
 				continue;					// try again!
@@ -2439,7 +2439,7 @@ BOOLEAN AbortFinalSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bAction, INT32 s
 	BOOLEAN fProneSightCoverSpot = SightCoverAtSpot(pSoldier, sSpot, ANIM_PRONE, FALSE);
 	BOOLEAN fDangerousSpot = DangerousSpot(pSoldier);
 	BOOLEAN fSafeSpot = SafeSpot(pSoldier);
-	BOOLEAN fTerrainCover = TerrainCoverAtSpot(pSoldier, sSpot, pSoldier->pathing.bLevel);
+	BOOLEAN fTerrainCover = TerrainCamoAtSpot(pSoldier, sSpot, pSoldier->pathing.bLevel);
 	BOOLEAN fUnderAttack = AICheckSpotUnderAttack(pSoldier, pSoldier->sGridNo, FALSE);
 	BOOLEAN fUnderSuccessfulAttack = AICheckSpotUnderAttack(pSoldier, pSoldier->sGridNo, TRUE);
 	BOOLEAN fWeOutnumber = AICheckWeOutnumber(pSoldier, sClosestDisturbance);

@@ -423,7 +423,7 @@ INT32 CalcManThreatValue( SOLDIERTYPE *pEnemy, INT32 sMyGrid, UINT8 ubReduceForC
 	return iThreatValue;
 }
 
-BOOLEAN TerrainCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
+BOOLEAN TerrainCamoAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 {
 	CHECKF(pSoldier);
 
@@ -1341,8 +1341,8 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 
 		// sevenfm: check only sight from enemy location to checked location
 		if (//LOS_Location(sThreatLoc, iThreatLevel, sSpot, bLevel, MAX_VISION_RANGE) &&
-			LOS_SoldierPos(pOpponent, sThreatLoc, iThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ANIM_STAND, ubSight, CALC_FROM_ALL_DIRS) &&
-			AIGunRange(pOpponent) * 3 / 2 >= PythSpacesAway(sThreatLoc, sSpot))
+			AIGunRange(pOpponent) * 3 / 2 >= PythSpacesAway(sThreatLoc, sSpot) &&
+			LOS_SoldierPos(pOpponent, sThreatLoc, iThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ANIM_STAND, ubSight, CALC_FROM_ALL_DIRS))
 		{
 			return TRUE;
 		}
@@ -1475,9 +1475,142 @@ UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 		}
 	}
 
+	// sevenfm: limit total danger to 100%
+	ubTotalDanger = min(100, ubTotalDanger);
+
 	gSpotDangerCache[spotInfo] = ubTotalDanger;
 
 	return ubTotalDanger;
+}
+
+UINT8 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
+{
+	CHECKF(pSoldier);
+
+	//std::pair<INT32, INT8> spotInfo;
+	//spotInfo.first = sSpot;
+	//spotInfo.second = bLevel;
+
+	//std::map<std::pair<INT32, INT8>, UINT8, std::less<>> ::iterator danger_iter = gSpotDangerCache.find(spotInfo);
+
+	//if (danger_iter != gSpotDangerCache.end())
+	//{
+//		return danger_iter->second;
+//	}
+
+	UINT32	uiLoop;
+	SOLDIERTYPE* pOpponent;
+	INT8	bPersonalKnowledge, bPublicKnowledge, bKnowledge;
+
+	INT32	sThreatLoc;
+	INT32	iThreatCertainty;
+	INT8	bThreatLevel;
+
+	UINT8	ubTotalValue = 0;
+	UINT8	ubValue;
+	UINT8	ubMyCTH;
+	UINT8	ubMyCTGT;
+	INT32	sNewDistance;
+	INT32	iMySight;
+
+	// look through all opponents for those we know of
+	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	{
+		pOpponent = MercSlots[uiLoop];
+
+		// if this merc is inactive, at base, on assignment, dead, unconscious
+		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
+		{
+			continue;			// next merc
+		}
+
+		if (!ValidOpponent(pSoldier, pOpponent))
+		{
+			continue;
+		}
+
+		if (pOpponent->IsEmptyVehicle())
+		{
+			continue;
+		}
+
+		// if this opponent is unknown personally and publicly
+		if (Knowledge(pSoldier, pOpponent->ubID) == NOT_HEARD_OR_SEEN)
+		{
+			continue;
+		}
+
+		sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
+		bThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
+		iThreatCertainty = ThreatPercent[Knowledge(pSoldier, pOpponent->ubID) - OLDEST_HEARD_VALUE];
+
+		bKnowledge = Knowledge(pSoldier, pOpponent->ubID);
+		bPersonalKnowledge = PersonalKnowledge(pSoldier, pOpponent->ubID);
+		bPublicKnowledge = PublicKnowledge(pSoldier->bTeam, pOpponent->ubID);
+
+		// safety check
+		if (TileIsOutOfBounds(sThreatLoc))
+		{
+			continue;
+		}
+
+		sNewDistance = PythSpacesAway(sSpot, sThreatLoc);
+
+		if (sNewDistance <= AIDistanceVisible(pOpponent, sSpot, bLevel))
+			iMySight = LOS_SoldierPos(pSoldier, sSpot, bLevel, ANIM_STAND, pOpponent, sThreatLoc, bThreatLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS);
+		else
+			iMySight = 0;
+
+		// calculate CTGT and CTH for melee enemies
+		if (!AICheckHasGun(pSoldier))
+		{
+			if (sNewDistance < TACTICAL_RANGE / 2)
+				ubMyCTGT = 100 - 150 * sNewDistance / TACTICAL_RANGE;	// 100 - 25
+			else
+				ubMyCTGT = 100 * TACTICAL_RANGE * TACTICAL_RANGE / (16 * sNewDistance * sNewDistance);	// 25 - 0
+
+			ubMyCTH = 100;
+		}
+		else
+		{
+			if (sNewDistance <= max(AIGunRange(pSoldier) + TACTICAL_RANGE / 4, TACTICAL_RANGE))
+			{
+				ubMyCTGT = CTGT(pSoldier, sSpot, bLevel, ANIM_STAND, sThreatLoc, bThreatLevel, 1, pOpponent->ubID);
+				ubMyCTH = AIEstimateCTH(pSoldier, pOpponent, sSpot, sThreatLoc, FALSE);
+
+				// take into account close distance attack
+				if (sNewDistance < TACTICAL_RANGE)
+				{
+					ubMyCTGT = max(ubMyCTGT, 50 - 50 * sNewDistance * sNewDistance / (TACTICAL_RANGE * TACTICAL_RANGE));
+				}
+			}
+			else
+			{
+				ubMyCTGT = 0;
+				ubMyCTH = 0;
+			}
+		}
+
+		if (iMySight == 0)
+		{
+			ubMyCTH = ubMyCTH / 4;
+		}
+
+		ubValue = ubMyCTGT * ubMyCTH / 100;
+		ubTotalValue += (100 - ubTotalValue) * ubValue / 100;
+
+		if (ubTotalValue >= 100)
+		{
+			break;
+		}
+	}
+
+	// sevenfm: limit total danger to 100%
+	ubTotalValue = min(100, ubTotalValue);
+
+	//gSpotDangerCache[spotInfo] = ubTotalDanger;
+
+	return ubTotalValue;
 }
 
 INT32 AICalcThreatTolerance(SOLDIERTYPE *pSoldier)
@@ -2773,6 +2906,11 @@ BOOLEAN AICheckTown( void )
 	return TRUE;
 }
 
+BOOLEAN AICheckSAM(void)
+{
+	return IsThisSectorASAMSector(gWorldSectorX, gWorldSectorY, gbWorldSectorZ);
+}
+
 UINT8 AISectorType(void)
 {
 	UINT8	ubSectorID = SECTOR(gWorldSectorX, gWorldSectorY);
@@ -3014,7 +3152,7 @@ UINT16 RoomNo(INT32 sSpot)
 	return gusWorldRoomInfo[sSpot];
 }
 
-UINT8 SpotDangerLevel(SOLDIERTYPE *pSoldier, INT32 sGridNo)
+UINT8 SpotDangerLevel(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel)
 {
 	if (!pSoldier)
 		return 0;
@@ -3026,7 +3164,7 @@ UINT8 SpotDangerLevel(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 	BOOLEAN fGreen = FALSE;
 	BOOLEAN fProfile = FALSE;
 	BOOLEAN fNeutral = FALSE;
-	UINT8 ubLevel = 0;	
+	UINT8 ubDangerLevel = 0;	
 
 	if (pSoldier->aiData.bAlertStatus < STATUS_YELLOW)
 		fGreen = TRUE;
@@ -3040,29 +3178,29 @@ UINT8 SpotDangerLevel(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 	if ((pSoldier->aiData.bAlertStatus >= STATUS_RED || pSoldier->ubSoldierClass == SOLDIER_CLASS_ELITE))
 		fAlerted = TRUE;	
 
-	if (!fProfile && !fNeutral && NorthSpot(sGridNo, pSoldier->pathing.bLevel) ||
+	if (!fProfile && !fNeutral && NorthSpot(sGridNo, bLevel) ||
 		!fProfile && fGreen && CheckDoorNearGridno(sGridNo) ||
-		Water(sGridNo, pSoldier->pathing.bLevel) && !pSoldier->IsFlanking() ||
-		CorpseWarning(pSoldier, sGridNo, pSoldier->pathing.bLevel) > 1)		// sevenfm: count only fresh corpses
-		ubLevel = 1;
+		Water(sGridNo, bLevel) && !pSoldier->IsFlanking() ||
+		CorpseWarning(pSoldier, sGridNo, bLevel) > 1)		// sevenfm: count only fresh corpses
+		ubDangerLevel = 1;
 
 	if (fAlerted && !fNeutral && 
-		(InLightAtNight(sGridNo, pSoldier->pathing.bLevel) || FindNearbyExplosiveStructure(sGridNo, pSoldier->pathing.bLevel)))
-		ubLevel = 2;
+		(InLightAtNight(sGridNo, bLevel) || FindNearbyExplosiveStructure(sGridNo, bLevel)))
+		ubDangerLevel = 2;
 
 	// sevenfm: zombies avoid light, bloodcats avoid light when alerted
-	if ((pSoldier->IsZombie() || pSoldier->IsBloodcat() && pSoldier->aiData.bAlertStatus >= STATUS_RED) && InLightAtNight(sGridNo, pSoldier->pathing.bLevel))
-		ubLevel = 2;
+	if ((pSoldier->IsZombie() || pSoldier->IsBloodcat() && pSoldier->aiData.bAlertStatus >= STATUS_RED) && InLightAtNight(sGridNo, bLevel))
+		ubDangerLevel = 2;
 
-	if (DeepWater(sGridNo, pSoldier->pathing.bLevel) && !pSoldier->IsFlanking() ||
-		RedSmokeDanger(sGridNo, pSoldier->pathing.bLevel))
-		ubLevel = 3;
+	if (DeepWater(sGridNo, bLevel) && !pSoldier->IsFlanking() ||
+		RedSmokeDanger(sGridNo, bLevel))
+		ubDangerLevel = 3;
 
 	if (InGas(pSoldier, sGridNo) ||
 		FindBombNearby(pSoldier, sGridNo, BOMB_DETECTION_RANGE))
-		ubLevel = 4;
+		ubDangerLevel = 4;
 
-	return ubLevel;
+	return ubDangerLevel;
 }
 
 BOOLEAN CheckDangerousDirection(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)

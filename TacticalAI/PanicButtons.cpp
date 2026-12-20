@@ -428,7 +428,7 @@ INT8 PanicAI(SOLDIERTYPE *pSoldier, UINT8 ubCanMove)
 					{
 						// if we can get to the HandGrid spot to yank the trigger
 						// animations don't allow trigger-pulling from water, so we won't!
-						if (LegalNPCDestination(pSoldier,sPanicTriggerGridNo,ENSURE_PATH,NOWATER,0))
+						if (LegalNPCDestination(pSoldier,sPanicTriggerGridNo, pSoldier->pathing.bLevel, ENSURE_PATH,NOWATER,0))
 						{
 							pSoldier->aiData.usActionData = sPanicTriggerGridNo;
 							pSoldier->pathing.bPathStored = TRUE;
@@ -634,7 +634,7 @@ INT8 HeadForTheStairCase( SOLDIERTYPE * pSoldier )
 	}
 	else
 	{
-		if ( LegalNPCDestination( pSoldier, STAIRCASE_GRIDNO, ENSURE_PATH, WATEROK, 0 ) )
+		if ( LegalNPCDestination( pSoldier, STAIRCASE_GRIDNO, pSoldier->pathing.bLevel, ENSURE_PATH, WATEROK, 0 ) )
 		{
 			pSoldier->aiData.usActionData = STAIRCASE_GRIDNO;
 			return( AI_ACTION_GET_CLOSER );

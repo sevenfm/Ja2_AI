@@ -29,7 +29,7 @@ class SOLDIERTYPE;
 // GoAsFarAsPossibleTowards - C.O. stuff related to current animation esp first aid
 // SetCivilianDestination - C.O. stuff for if we don't control the civ
 
-int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubPathMode, UINT8 ubWaterOK, UINT8 fFlags)
+int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel, UINT8 ubPathMode, UINT8 ubWaterOK, UINT8 fFlags)
 {
 	BOOLEAN fSkipTilesWithMercs;
 
@@ -60,12 +60,12 @@ int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubPathMode, 
 	// AND the gridno hasn't been black-listed for us
 
 	// Nov 28 98: skip people in destination tile if in turnbased
-	if ( NewOKDestination(pSoldier, sGridNo, fSkipTilesWithMercs, pSoldier->pathing.bLevel ) &&
+	if ( NewOKDestination(pSoldier, sGridNo, fSkipTilesWithMercs, bLevel ) &&
 		sGridNo != pSoldier->sGridNo &&
 		sGridNo != pSoldier->pathing.sBlackList )
 	{
 		// if water's a problem, and gridno is in a water tile (bridges are OK)
-		if (!ubWaterOK && Water(sGridNo, pSoldier->pathing.bLevel))
+		if (!ubWaterOK && Water(sGridNo, bLevel))
 		{
 			return(FALSE);
 		}
@@ -77,7 +77,7 @@ int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubPathMode, 
 			// for example), don't bother
 		case IGNORE_PATH	 :	return(TRUE);
 
-		case ENSURE_PATH	 :	if ( FindBestPath( pSoldier, sGridNo, pSoldier->pathing.bLevel, WALKING, COPYROUTE, fFlags ) )
+		case ENSURE_PATH	 :	if ( FindBestPath( pSoldier, sGridNo, bLevel, WALKING, COPYROUTE, fFlags ) )
 								{
 									return(TRUE);		// legal destination
 								}
@@ -111,7 +111,7 @@ int TryToResumeMovement(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 
 	// have to make sure the old destination is still legal (somebody may
 	// have occupied the destination gridno in the meantime!)
-	if (LegalNPCDestination(pSoldier,sGridNo,ENSURE_PATH,WATEROK,0))
+	if (LegalNPCDestination(pSoldier,sGridNo, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK,0))
 	{
 #ifdef DEBUGDECISIONS
 		STR tempstr;
@@ -284,7 +284,7 @@ INT8 PointPatrolAI(SOLDIERTYPE *pSoldier)
 
 	// make sure we can get there from here at this time, if we can't get all
 	// the way there, at least do our best to get close
-	if (LegalNPCDestination(pSoldier,sPatrolPoint,ENSURE_PATH,WATEROK,0))
+	if (LegalNPCDestination(pSoldier,sPatrolPoint, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK,0))
 	{
 		pSoldier->pathing.bPathStored = TRUE;	 // optimization - Ian
 		pSoldier->aiData.usActionData = sPatrolPoint;
@@ -374,7 +374,7 @@ INT8 RandomPointPatrolAI(SOLDIERTYPE *pSoldier)
 
 	// make sure we can get there from here at this time, if we can't get all
 	// the way there, at least do our best to get close
-	if (LegalNPCDestination(pSoldier,sPatrolPoint,ENSURE_PATH,WATEROK,0))
+	if (LegalNPCDestination(pSoldier,sPatrolPoint, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK,0))
 	{
 		pSoldier->pathing.bPathStored = TRUE;	 // optimization - Ian
 		pSoldier->aiData.usActionData = sPatrolPoint;
@@ -490,7 +490,7 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 	}
 
 	// first step: try to find an OK destination at or near the desired gridno
-	if (!LegalNPCDestination(pSoldier,sDesGrid,ENSURE_PATH,NOWATER,fPathFlags))
+	if (!LegalNPCDestination(pSoldier,sDesGrid, pSoldier->pathing.bLevel, ENSURE_PATH,NOWATER,fPathFlags))
 	{
 #ifdef DEBUGDECISIONS
 		AIPopMessage("destination Grid # itself not valid, looking around it");
@@ -541,7 +541,7 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 				if (sTempDest == sDesGrid)
 					continue;
 
-				if (LegalNPCDestination(pSoldier,sTempDest,ENSURE_PATH,NOWATER,0))
+				if (LegalNPCDestination(pSoldier,sTempDest, pSoldier->pathing.bLevel, ENSURE_PATH,NOWATER,0))
 				{
 					fFound = TRUE;			// found a spot
 
@@ -655,7 +655,7 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 		// NOTE: It's OK to go *THROUGH* water to try and get to the destination!
 
 		// sevenfm: jump over fence fix from Ja2cw
-		if (!LegalNPCDestination(pSoldier, sTempDest, IGNORE_PATH, WATEROK, 0) &&
+		if (!LegalNPCDestination(pSoldier, sTempDest, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0) &&
 			(!IsJumpableFencePresentAtGridNo(sTempDest) || pSoldier->usMovementMode == CRAWLING))
 			break;           // quit here, sGoToGrid is where we are going
 
@@ -945,7 +945,7 @@ INT32 TrackScent( SOLDIERTYPE * pSoldier )
 					// wrapped across map!
 					continue;
 				}
-				if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK,0))
+				if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK,0))
 				{
 					// check this location out
 					pMapElement = &(gpWorldLevelData[iGridNo]);

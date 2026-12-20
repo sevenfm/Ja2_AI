@@ -31,7 +31,7 @@
 #include "vehicles.h"
 #include "soldier macros.h"
 #include "drugs and alcohol.h"
-
+#include "WCheck.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 // SANDRO - all "APBPConstants[AP_CROUCH]" and "APBPConstants[AP_PRONE]" here    
@@ -1157,7 +1157,7 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 	}
 
 	// bonus from terrain camo
-	if (fProneCover && TerrainCoverAtSpot(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) && !fRushAttack)
+	if (fProneCover && TerrainCamoAtSpot(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) && !fRushAttack)
 	{
 		iCurrentCoverValue += abs(iCurrentCoverValue) / 8;
 	}
@@ -1613,7 +1613,7 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 			}
 
 			// bonus from terrain camo
-			if (fProneCover && TerrainCoverAtSpot(pSoldier, sGridNo, pSoldier->pathing.bLevel) && !fRushAttack && !fAggressiveAI)
+			if (fProneCover && TerrainCamoAtSpot(pSoldier, sGridNo, pSoldier->pathing.bLevel) && !fRushAttack && !fAggressiveAI)
 			{
 				iCoverValue += abs(iCoverValue) / 8;
 			}
@@ -1916,12 +1916,12 @@ INT32 FindSpotMaxDistFromOpponents(SOLDIERTYPE *pSoldier)
 			}
 
 			// check that spot is allowed
-			if (!LegalNPCDestination(pSoldier, sGridNo, IGNORE_PATH, NOWATER, 0))
+			if (!LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, NOWATER, 0))
 			{
 				continue;		// skip on to the next potential grid
 			}
 
-			if (SpotDangerLevel(pSoldier, sGridNo) > SpotDangerLevel(pSoldier, pSoldier->sGridNo))
+			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
 			{
 				continue;
 			}
@@ -2004,7 +2004,7 @@ INT32 FindNearestUngassedLand(SOLDIERTYPE *pSoldier)
 	BOOLEAN fFoundReachable = FALSE;
 	BOOLEAN fAvoidEnemy = FALSE;
 	UINT8 ubSpotDangerLevel = 0;
-	UINT8 ubCurrentSpotDangerLevel = SpotDangerLevel(pSoldier, pSoldier->sGridNo);
+	UINT8 ubCurrentSpotDangerLevel = SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
 
 	sOriginalDistance = DistanceToClosestActiveOpponent(pSoldier, pSoldier->sGridNo);
 
@@ -2109,12 +2109,12 @@ INT32 FindNearestUngassedLand(SOLDIERTYPE *pSoldier)
 					continue;
 				}
 
-				if (!LegalNPCDestination(pSoldier, sGridNo, IGNORE_PATH, WATEROK, 0))
+				if (!LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0))
 				{
 					continue;		// skip on to the next potential grid
 				}
 
-				ubSpotDangerLevel = SpotDangerLevel(pSoldier, sGridNo);
+				ubSpotDangerLevel = SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel);
 				if (ubSpotDangerLevel > 0 && ubSpotDangerLevel >= ubCurrentSpotDangerLevel)
 				{
 					continue;
@@ -2299,12 +2299,12 @@ INT32 FindNearbyDarkerSpot( SOLDIERTYPE *pSoldier )
 					continue;
 				}
 
-				if (!LegalNPCDestination(pSoldier, sGridNo, IGNORE_PATH, WATEROK, 0))
+				if (!LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0))
 				{
 					continue;		// skip on to the next potential grid
 				}
 
-				if (SpotDangerLevel(pSoldier, sGridNo) > 0 && SpotDangerLevel(pSoldier, sGridNo) >= SpotDangerLevel(pSoldier, pSoldier->sGridNo))
+				if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > 0 && SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) >= SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
 				{
 					continue;
 				}
@@ -2485,12 +2485,12 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 				continue;
 			}
 
-			if (sGridNo != pSoldier->sGridNo && !LegalNPCDestination(pSoldier, sGridNo, IGNORE_PATH, NOWATER, 0))
+			if (sGridNo != pSoldier->sGridNo && !LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, NOWATER, 0))
 			{
 				continue;		// skip on to the next potential grid
 			}
 
-			if (sGridNo != pSoldier->sGridNo && SpotDangerLevel(pSoldier, sGridNo) > SpotDangerLevel(pSoldier, pSoldier->sGridNo))
+			if (sGridNo != pSoldier->sGridNo && SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
 			{
 				continue;
 			}
@@ -3148,7 +3148,7 @@ INT32 FindClosestBoxingRingSpot( SOLDIERTYPE * pSoldier, BOOLEAN fInRing )
 				}*/
 				// Gemini: parenthesize || before && so LegalNPCDestination() is checked for fInRing == TRUE as well
 				if ( ( (fInRing && usRoom == BOXING_RING) || (!fInRing && usRoom != BOXING_RING) ) && 
-					LegalNPCDestination(pSoldier,sGridNo,IGNORE_PATH,NOWATER,0) )
+					LegalNPCDestination(pSoldier,sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH,NOWATER,0) )
 				{
 					// sevenfm: for player merc, find spot closest to Darren
 					if (pDarren && pSoldier->bTeam == OUR_TEAM)
@@ -3360,7 +3360,7 @@ INT32 FindFlankingSpot(SOLDIERTYPE *pSoldier, INT32 sPos, INT8 bAction )
 				continue;
 			}			
 
-			if (!LegalNPCDestination(pSoldier, sGridNo, IGNORE_PATH, WATEROK, 0))
+			if (!LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0))
 			{
 				continue;		// skip on to the next potential grid
 			}			
@@ -3373,7 +3373,7 @@ INT32 FindFlankingSpot(SOLDIERTYPE *pSoldier, INT32 sPos, INT8 bAction )
 				continue;
 			}
 
-			if (SpotDangerLevel(pSoldier, sGridNo) > SpotDangerLevel(pSoldier, pSoldier->sGridNo))
+			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
 			{
 				continue;
 			}
@@ -3520,7 +3520,7 @@ INT32 FindClosestClimbPoint (SOLDIERTYPE *pSoldier, BOOLEAN fClimbUp )
 
 				// sevenfm: check path to climb point
 				if( FindHeigherLevel( pSoldier, sGridNo, pSoldier->ubDirection, &ubClimbDir ) &&
-					LegalNPCDestination(pSoldier, sGridNo, ENSURE_PATH, WATEROK, 0 ) )
+					LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, ENSURE_PATH, WATEROK, 0 ) )
 				{
 					// ubClimbDir is new direction
 					// check that there's noone there
@@ -3558,7 +3558,7 @@ INT32 FindClosestClimbPoint (SOLDIERTYPE *pSoldier, BOOLEAN fClimbUp )
 		// Climbing down is easier.  Just find the nearest climb point ;)
 		sBestSpot = FindClosestBuildingClimbPoint( pSoldier, pSoldier->sGridNo, pSoldier->sGridNo, fClimbUp);
 		// sevenfm: check path to climb point
-		if (!LegalNPCDestination(pSoldier, sBestSpot, ENSURE_PATH, WATEROK, 0))
+		if (!LegalNPCDestination(pSoldier, sBestSpot, pSoldier->pathing.bLevel, ENSURE_PATH, WATEROK, 0))
 		{
 			sBestSpot = NOWHERE;
 		}
@@ -3661,6 +3661,84 @@ INT32 FindNearestPassableSpot( INT32 sGridNo, UINT8 usSearchRadius )
 	return( sNearestSpot );
 }
 
+void BuildPathReachableGrid(SOLDIERTYPE *pSoldier, INT32 iSearchRange, UINT16 usMovementMode, INT8 bActionPoints)
+{
+	INT16	sMaxLeft, sMaxRight, sMaxUp, sMaxDown, sXOffset, sYOffset;
+	INT32	sGridNo;
+	
+	// set AP limit
+	gubNPCAPBudget = bActionPoints;
+	// set the distance limit of the square region
+	gubNPCDistLimit = (UINT8)iSearchRange;
+
+	// determine maximum horizontal limits
+	sMaxLeft = min(iSearchRange, (pSoldier->sGridNo % MAXCOL));
+	//NumMessage("sMaxLeft = ",sMaxLeft);
+	sMaxRight = min(iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
+	//NumMessage("sMaxRight = ",sMaxRight);
+
+	// determine maximum vertical limits
+	sMaxUp = min(iSearchRange, (pSoldier->sGridNo / MAXROW));
+	//NumMessage("sMaxUp = ",sMaxUp);
+	sMaxDown = min(iSearchRange, MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
+	//NumMessage("sMaxDown = ",sMaxDown);
+
+	// Call FindBestPath to set flags in all locations that we can
+	// walk into within range.	We have to set some things up first...
+
+	// reset the "reachable" flags in the region we're looking at
+	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
+	{
+		for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
+		{
+			sGridNo = pSoldier->sGridNo + sXOffset + (MAXCOL * sYOffset);
+			if (!(sGridNo >= 0 && sGridNo < WORLD_MAX))
+			{
+				continue;
+			}
+
+			gpWorldLevelData[sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
+		}
+	}
+
+	FindBestPath(pSoldier, GRIDSIZE, pSoldier->pathing.bLevel, usMovementMode, COPYREACHABLE, 0);
+
+	// Turn off the "reachable" flag for his current location
+	// so we don't consider it
+	gpWorldLevelData[pSoldier->sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
+
+	gubNPCAPBudget = 0;
+	gubNPCDistLimit = 0;
+}
+
+void BuildPathReachableGridAtSpot(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT32 iSearchRange, UINT16 usMovementMode, INT8 bActionPoints)
+{
+	CHECKV(pSoldier);
+	CHECKV(!TileIsOutOfBounds(sGridNo));
+
+	// temporarily put soldier in wanted location
+	INT32 sRealGridNo = pSoldier->sGridNo;
+	pSoldier->sGridNo = sGridNo;
+	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, bActionPoints);
+	pSoldier->sGridNo = sRealGridNo;
+}
+
+INT32 EstimatePathCost(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, UINT16 usMovementMode)
+{
+	return EstimatePlotPath(pSoldier, sDestGridNo, FALSE, FALSE, FALSE, usMovementMode, pSoldier->bStealthMode, FALSE, 0);
+}
+
+INT32 EstimatePathCostFromSpot(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, INT32 sSourceGridNo, UINT16 usMovementMode)
+{
+	// temporarily put soldier in wanted location
+	INT32 sRealGridNo = pSoldier->sGridNo;
+	pSoldier->sGridNo = sSourceGridNo;
+	INT32 sPathCost = EstimatePlotPath(pSoldier, sDestGridNo, FALSE, FALSE, FALSE, usMovementMode, pSoldier->bStealthMode, FALSE, 0);
+	pSoldier->sGridNo = sRealGridNo;
+
+	return sPathCost;
+}
+
 INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UINT8 ubType, BOOLEAN fUnlimited, UINT8 ubSpotFlag)
 {
 	INT32	sGridNo, sRealGridNo;
@@ -3668,10 +3746,8 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 	INT32	iSearchRange = min(AI_PATHCOST_RADIUS, MAX_TILES_MOVE_TURN);
 	INT16	sMaxLeft, sMaxRight, sMaxUp, sMaxDown, sXOffset, sYOffset;
 	INT32	iPathCost, iBestPathCost = 0;
-	INT16	usMovementMode;
+	UINT16	usMovementMode;
 	INT32	iRoamRange, iDistFromOrigin, sOrigin;
-	//BOOLEAN	fClimbingNecessary;
-	//INT32	sClimbGridNo;
 	BOOLEAN fHasMortar;
 
 	if( !pSoldier )
@@ -3715,7 +3791,7 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 	}	
 
 	// check that location is reachable
-	iBestPathCost = EstimatePlotPath(pSoldier, sTargetSpot, FALSE, FALSE, FALSE, usMovementMode, pSoldier->bStealthMode, FALSE, 0);
+	iBestPathCost = EstimatePathCost(pSoldier, sTargetSpot, usMovementMode);
 	if (iBestPathCost == 0)
 	{
 		return NOWHERE;
@@ -3723,46 +3799,7 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 
 	iRoamRange = RoamingRange(pSoldier,&sOrigin);
 
-	// set AP limit
-	gubNPCAPBudget = pSoldier->bActionPoints - ubReserveAP;
-	// set the distance limit of the square region
-	gubNPCDistLimit = (UINT8) iSearchRange;
-
-	// determine maximum horizontal limits
-	sMaxLeft  = min( iSearchRange, (pSoldier->sGridNo % MAXCOL));
-	//NumMessage("sMaxLeft = ",sMaxLeft);
-	sMaxRight = min( iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
-	//NumMessage("sMaxRight = ",sMaxRight);
-
-	// determine maximum vertical limits
-	sMaxUp   = min( iSearchRange, (pSoldier->sGridNo / MAXROW));
-	//NumMessage("sMaxUp = ",sMaxUp);
-	sMaxDown = min( iSearchRange, MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
-	//NumMessage("sMaxDown = ",sMaxDown);
-
-	// Call FindBestPath to set flags in all locations that we can
-	// walk into within range.	We have to set some things up first...
-
-	// reset the "reachable" flags in the region we're looking at
-	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
-	{
-		for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
-		{
-			sGridNo = pSoldier->sGridNo + sXOffset + (MAXCOL * sYOffset);
-			if ( !(sGridNo >=0 && sGridNo < WORLD_MAX) )
-			{
-				continue;
-			}
-
-			gpWorldLevelData[sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
-		}
-	}
-	
-	FindBestPath( pSoldier, GRIDSIZE, pSoldier->pathing.bLevel, usMovementMode, COPYREACHABLE, 0 );	
-
-	// Turn off the "reachable" flag for his current location
-	// so we don't consider it
-	gpWorldLevelData[pSoldier->sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
+	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, pSoldier->bActionPoints - ubReserveAP);
 
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
 	{
@@ -3871,7 +3908,7 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 				continue;
 			}
 
-			if (!LegalNPCDestination(pSoldier, sGridNo, IGNORE_PATH, NOWATER, 0))
+			if (!LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, NOWATER, 0))
 			{
 				continue;		// skip on to the next potential grid
 			}
@@ -3885,7 +3922,7 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 				continue;
 			}
 
-			if (SpotDangerLevel(pSoldier, sGridNo) > SpotDangerLevel(pSoldier, pSoldier->sGridNo))
+			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
 			{
 				continue;
 			}
@@ -3905,12 +3942,6 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 				{
 					continue;
 				}
-				// check that we'll have enough APs to go prone at target spot
-				/*iPathCost = EstimatePlotPath( pSoldier, sGridNo, FALSE, FALSE, FALSE, usMovementMode, pSoldier->bStealthMode, FALSE, 0);
-				if( pSoldier->bActionPoints - iPathCost < GetAPsCrouch(pSoldier, TRUE) + GetAPsProne(pSoldier, TRUE) + APBPConstants[AP_CHANGE_FACING] )
-				{
-					continue;
-				}*/
 			}
 			else if( ubType == ADVANCE_SPOT_ANY_COVER )
 			{
@@ -3919,20 +3950,9 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 				{
 					continue;
 				}
-				// check that we'll have enough APs to go prone at target spot
-				/*iPathCost = EstimatePlotPath( pSoldier, sGridNo, FALSE, FALSE, FALSE, usMovementMode, pSoldier->bStealthMode, FALSE, 0);
-				if( pSoldier->bActionPoints - iPathCost < GetAPsCrouch(pSoldier, TRUE) + GetAPsProne(pSoldier, TRUE) + APBPConstants[AP_CHANGE_FACING] )
-				{
-					continue;
-				}*/
 			}			
 
-			sRealGridNo = pSoldier->sGridNo;
-			pSoldier->sGridNo = sGridNo;
-			iPathCost = EstimatePlotPath( pSoldier, sTargetSpot, FALSE, FALSE, FALSE, usMovementMode, pSoldier->bStealthMode, FALSE, 0);
-			//iPathCost = PlotPath(pSoldier, sTargetSpot, FALSE, FALSE, FALSE, usMovementMode, pSoldier->bStealthMode, FALSE, 0);
-			//iPathCost = EstimatePathCostToLocation( pSoldier, sTargetSpot, pSoldier->pathing.bLevel, TRUE, &fClimbingNecessary, &sClimbGridNo );
-			pSoldier->sGridNo = sRealGridNo;
+			iPathCost = EstimatePathCostFromSpot(pSoldier, sTargetSpot, sGridNo, usMovementMode);
 			
 			// skip location if no path to target spot
 			if( iPathCost == 0 )
@@ -3950,10 +3970,156 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 		}
 	}
 
-	gubNPCAPBudget = 0;
-	gubNPCDistLimit = 0;
+	return sBestSpot;
+}
 
-	return( sBestSpot );
+INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
+{
+	INT32 iValue = 0;
+	UINT8 ubSpotDanger;
+	UINT8 ubSpotValue;
+
+	if (bLevel == 0 && 
+		!InARoom(sSpot) &&
+		!AnyCoverAtSpot(pSoldier, sSpot, FALSE) &&
+		!SightCoverAtSpot(pSoldier, sSpot, ANIM_STAND, TRUE))
+		return 0;
+
+	ubSpotDanger = CalcSpotDanger(pSoldier, sSpot, bLevel);
+	ubSpotValue = CalcSpotValue(pSoldier, sSpot, bLevel);
+
+	// modifiers
+	if ((AIRoleSniper(pSoldier) || AIRoleMarksman(pSoldier) || AIRoleCommander(pSoldier) || AIRoleMachinegunner(pSoldier)) && !InARoom(sSpot))
+		ubSpotValue = ubSpotValue / 2;
+
+	if (AIRoleMortarOperator(pSoldier) && FindObstacleNearSpot(sSpot, bLevel))
+		ubSpotValue = ubSpotValue / 2;
+
+	if (AIRoleMortarOperator(pSoldier) && bLevel == 0 && InARoom(sSpot))
+		ubSpotValue = ubSpotValue / 4;
+
+	if (AIRoleOfficer(pSoldier) && !AIRoleCommander(pSoldier))
+		ubSpotValue = ubSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10;
+
+	if (AIRoleMedic(pSoldier))
+		ubSpotValue = ubSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10;
+
+	// 100% danger reduces position value 10 times
+	iValue = (INT32)ubSpotValue * 10 / (10 + (INT32)ubSpotDanger);
+
+	return iValue;
+}
+
+INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& bSeekLevel, INT32& sSeekClimbGridNo)
+{
+	INT32	sBestSpot = NOWHERE;
+	INT8	bBestLevel = pSoldier->pathing.bLevel;
+	INT32	iSearchRange = min(AI_PATHCOST_RADIUS, MAX_TILES_MOVE_TURN);
+	INT32	iMaxMapSearchRange = TACTICAL_RANGE * 2;
+	INT32	sCurrentGridNo = pSoldier->sGridNo;
+	INT8	bCurrentLevel = pSoldier->pathing.bLevel;	
+	INT32	sCurrentValue, sValue, sBestValue;	
+	BOOLEAN	fClimbingNecessary = FALSE;
+	INT32	iPathCost = 0;
+	INT32	sClimbGridNo = NOWHERE;
+	INT32	sBestClimbGridno = NOWHERE;
+
+	INT32   cnt;
+	INT8	bLevel;
+
+	if (!pSoldier)
+		return NOWHERE;
+
+	if (TileIsOutOfBounds(sClosestOpponent))
+		return NOWHERE;
+
+	sCurrentValue = EvaluateSeekPosition(pSoldier, sCurrentGridNo, bCurrentLevel);
+	sBestValue = sCurrentValue;
+
+	// prepare reachable flags
+	UINT16 usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_SEEK_OPPONENT);
+	BuildPathReachableGrid(pSoldier, TACTICAL_RANGE, usMovementMode, APBPConstants[AP_MAXIMUM]);
+
+	// go through all tiles on map, determine best position
+	for (cnt = 0; cnt < WORLD_MAX; cnt++)
+	{
+		for(bLevel = 0; bLevel < 2; bLevel ++)
+		//bLevel = pSoldier->pathing.bLevel;
+		{
+			if (TileIsOutOfBounds(cnt))
+				continue;
+
+			if (bLevel == bCurrentLevel && !(gpWorldLevelData[cnt].usFlags & MAPELEMENT_REACHABLE))
+			{
+				continue;
+			}
+
+			if (!GridNoOnVisibleWorldTile(cnt))
+				continue;			
+
+			if (PythSpacesAway(sCurrentGridNo, cnt) > iMaxMapSearchRange)
+				continue;
+
+			if (PythSpacesAway(sCurrentGridNo, cnt) > max(TACTICAL_RANGE, PythSpacesAway(sCurrentGridNo, sClosestOpponent)))
+				continue;
+
+			if (bLevel > 0 && !FlatRoofAboveGridNo(cnt))
+				continue;
+
+			// check that spot is allowed
+			if (!LegalNPCDestination(pSoldier, cnt, bLevel, IGNORE_PATH, NOWATER, 0))
+			{
+				continue;		// skip on to the next potential grid
+			}
+
+			// standard checks for corpses, gas/fire, light at night, bomb nearby
+			if (SpotDangerLevel(pSoldier, cnt, bLevel) > 0)
+				continue;
+
+			// skip ground position if not in a room and has no cover or unlimited sight cover
+			if (bLevel == 0 &&
+				pSoldier->pathing.bLevel == 0 &&
+				!InARoom(cnt) &&
+				!AnyCoverAtSpot(pSoldier, cnt, FALSE) &&
+				EnemyCanAttackSpot(pSoldier, cnt, bLevel))// &&
+				//!SightCoverAtSpot(pSoldier, cnt, ANIM_STAND, TRUE))
+				continue;
+
+			// avoid roof edge and roof positions without sight cover
+			if (bLevel > 0 &
+				(RoofEdge(cnt) || EnemyCanAttackSpot(pSoldier, cnt, bLevel) && !SightCoverAtSpot(pSoldier, cnt, ANIM_PRONE, FALSE)));
+				continue;
+
+			sValue = EvaluateSeekPosition(pSoldier, cnt, bLevel);
+
+			if (sValue > 0 && sValue > sBestValue)
+			{
+				// check if position reachable
+				iPathCost = EstimatePathCostToLocation(pSoldier, cnt, bLevel, FALSE, &fClimbingNecessary, &sClimbGridNo);
+
+				if (iPathCost > 0)
+					sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 4);
+				else
+					sValue = 0;
+
+				if (sValue > sBestValue)
+				{
+					sBestValue = sValue;
+					sBestSpot = cnt;
+					bBestLevel = bLevel;
+					if (fClimbingNecessary)
+						sBestClimbGridno = sClimbGridNo;
+					else
+						sBestClimbGridno = NOWHERE;
+				}
+			}
+		}
+	}
+
+	bSeekLevel = bBestLevel;
+	sSeekClimbGridNo = sBestClimbGridno;
+
+	return sBestSpot;
 }
 
 // find spot with cover, max dist from opponents
@@ -4115,12 +4281,12 @@ INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier)
 				continue;
 			}*/
 
-			if (!LegalNPCDestination(pSoldier, sGridNo, IGNORE_PATH, NOWATER, 0))
+			if (!LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, NOWATER, 0))
 			{
 				continue;		// skip on to the next potential grid
 			}
 
-			if (SpotDangerLevel(pSoldier, sGridNo) > SpotDangerLevel(pSoldier, pSoldier->sGridNo))
+			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
 			{
 				continue;
 			}
@@ -4274,7 +4440,7 @@ INT32 FindSafeMedicSpot(SOLDIERTYPE *pSoldier)
 				}
 			}
 
-			if (!LegalNPCDestination(pSoldier, sGridNo, IGNORE_PATH, NOWATER, 0))
+			if (!LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, NOWATER, 0))
 			{
 				continue;		// skip on to the next potential grid
 			}			
@@ -4291,7 +4457,7 @@ INT32 FindSafeMedicSpot(SOLDIERTYPE *pSoldier)
 				continue;
 			}
 
-			if (SpotDangerLevel(pSoldier, sGridNo) > 0)
+			if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > 0)
 			{
 				continue;
 			}

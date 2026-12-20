@@ -918,7 +918,10 @@ BOOLEAN SectorAttack(INT8 bTeam)
 
 BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier)
 {
-	if (pSoldier->bTeam == ENEMY_TEAM && AICheckTown() && !WeAttack(pSoldier->bTeam))
+	// make soldiers defensive in town except SEEKENEMY
+	// make all soldiers defensive in SAM sector
+	if (pSoldier->bTeam == ENEMY_TEAM && 
+		(AICheckTown() || AICheckSAM()) && (pSoldier->aiData.bOrders != SEEKENEMY || AICheckSAM()))
 	{
 		return TRUE;
 	}
@@ -1345,6 +1348,20 @@ INT8 CalcMorale(SOLDIERTYPE *pSoldier)
 		(pSoldier->CanFirstAidAI() || GetClosestMedicSoldierID(pSoldier, TACTICAL_RANGE, pSoldier->bTeam) != NOBODY))
 	{
 		bMoraleCategory = min(bMoraleCategory, MORALE_WORRIED);
+	}
+
+	// sevenfm: limit morale when defending sector
+	if (pSoldier->bTeam == ENEMY_TEAM &&
+		fGarrisonDefense && 
+		!pSoldier->RushAttackActive() &&
+		!pSoldier->HasAdrenalineEffect() &&
+		!(AICheckSuccessfulAttack(pSoldier, TRUE) && CountFriendsBlack(pSoldier) > 1))
+	{
+		bMoraleCategory = min(bMoraleCategory, MORALE_CONFIDENT);
+
+		if(InARoom(pSoldier->sGridNo, NULL) && 
+			(AIRoleSniper(pSoldier) || AIRoleCommander(pSoldier) && pSoldier->pathing.bLevel == 0))
+			bMoraleCategory = min(bMoraleCategory, MORALE_NORMAL);
 	}
 
 	// prevent hopeless morale when not under attack

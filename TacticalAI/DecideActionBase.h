@@ -75,12 +75,13 @@ protected:
 
 	INT32 m_sClosestOpponent;
 	INT32 m_sClosestPossiblySeenOpponent;
-	INT32 m_sClosestDisturbance;
-	INT8 m_bClosestDisturbanceLevel;
+	INT32 m_sClosestSeekSpot;
+	INT8 m_bClosestSeekLevel;
 
 	UINT8 m_ubThreatID;
 	INT32 m_sThreatSpot;
 	INT8 m_bThreatLevel;
+
 	UINT8 m_ubSeekType;
 	BOOLEAN m_fSeekClimb;
 

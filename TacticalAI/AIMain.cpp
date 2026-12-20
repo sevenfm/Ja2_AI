@@ -1861,7 +1861,7 @@ static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTa
         if ( (!TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination) || gTacticalStatus.fAutoBandageMode) && !(gTacticalStatus.uiFlags & INCOMBAT) )
         {
             // NPC system move, allow path through
-            if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE ))
+            if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE ))
             {
 				DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: LegalNPCDestination (PATH_THROUGH_PEOPLE) ok, set path stored", pSoldier->aiData.bAction));
                 // optimization - Ian: prevent another path call in SetNewCourse()
@@ -1870,7 +1870,7 @@ static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTa
         }
         else
         {
-            if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, 0))
+            if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK, 0))
             {
 				DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: LegalNPCDestination ok, set path stored", pSoldier->aiData.bAction));
                 // optimization - Ian: prevent another path call in SetNewCourse()
@@ -1897,7 +1897,7 @@ static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTa
                 else
                 {
                     // This is important, so try taking a path through people (and bumping them aside)
-                    if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE))
+                    if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE))
                     {
                         // optimization - Ian: prevent another path call in SetNewCourse()
                         pSoldier->pathing.bPathStored = TRUE;

@@ -355,7 +355,7 @@ UINT8 CountFriendsInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom);
 UINT8 CountKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT8 bLevel = -1);
 UINT8 CountKnownEnemiesInDirection(SOLDIERTYPE *pSoldier, UINT8 ubDirection, INT16 sDistance, BOOLEAN fAdjacent);
 INT16 SeekRange(SOLDIERTYPE *pSoldier, INT32 *pusFromGridNo);
-BOOLEAN TerrainCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
+BOOLEAN TerrainCamoAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
 UINT8 CountNotNeutral(void);
 
 UINT8 ClosestSeenThreatID( SOLDIERTYPE *pSoldier, UINT8 ubMax = SEEN_CURRENTLY );	// first call PrepareThreatlist to make threat list
@@ -486,6 +486,7 @@ BOOLEAN AICheckHasFlamethrowerInHands(SOLDIERTYPE *pSoldier);
 BOOLEAN AICheckHasGun( SOLDIERTYPE *pSoldier );
 BOOLEAN AICheckShortWeaponRange( SOLDIERTYPE *pSoldier );
 BOOLEAN AICheckTown( void );
+BOOLEAN AICheckSAM(void);
 UINT8 AISectorType(void);
 BOOLEAN AICheckUnderground( void );
 BOOLEAN AICheckSpotTooFar( SOLDIERTYPE *pSoldier, INT32 sSpot );
@@ -537,6 +538,7 @@ BOOLEAN SightCoverNearSpot( SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, 
 BOOLEAN AnyCoverNearSpot(SOLDIERTYPE *pSoldier, INT32 sSpot);
 BOOLEAN EnemyCanAttackSpot( SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel );
 UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
+UINT8 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel);
 
 INT32 CalcSituationValue(SOLDIERTYPE *pSoldier, INT32 sSmokeSpot, INT8 bSmokeLevel, INT16 sDistance);
 BOOLEAN CheckBetween(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, INT16 sDistance, BOOLEAN fBestChance);
@@ -548,7 +550,7 @@ BOOLEAN SafeMedicSpot(SOLDIERTYPE *pSoldier, INT32 sSpot);
 BOOLEAN AbortFinalSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bAction, INT32 sClosestDisturbance, INT8 bDisturbanceLevel, INT32 &sDangerousSpot);
 BOOLEAN AbortPath(SOLDIERTYPE *pSoldier, INT8 bAction, INT32 sClosestDisturbance, INT8 bDisturbanceLevel, INT32 &sDangerousSpot, INT32 &sLastSafeSpot);	// needs prepared path before calling this function
 UINT8 CountPathCorpses(SOLDIERTYPE *pSoldier);
-UINT8 SpotDangerLevel(SOLDIERTYPE *pSoldier, INT32 sGridNo);
+UINT8 SpotDangerLevel(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel);
 
 BOOLEAN CanRushAttack(SOLDIERTYPE *pSoldier);
 UINT8 CountCanRushAttackFriends(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT16 sMaxPathAP, BOOLEAN fCheckStopSeek, BOOLEAN fCheckBlack);
@@ -582,9 +584,15 @@ enum{
 	SPOT_FLAG_SMOKE = 2
 };
 
+void BuildPathReachableGrid(SOLDIERTYPE* pSoldier, INT32 iSearchRange, UINT16 usMovementMode, INT8 bActionPoints);
+void BuildPathReachableGridAtSpot(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT32 iSearchRange, UINT16 usMovementMode, INT8 bActionPoints);
+INT32 EstimatePathCost(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, UINT16 usMovementMode);
+INT32 EstimatePathCostFromSpot(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, INT32 sSourceGridNo, UINT16 usMovementMode);
+
 INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UINT8 ubType, BOOLEAN fUnlimited, UINT8 ubSpotFlag = SPOT_FLAG_NONE);
 INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier);
 INT32 FindSafeMedicSpot(SOLDIERTYPE *pSoldier);
+INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo);
 BOOLEAN CheckSuppressionDirection( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, INT8 bTargetLevel );
 UINT8 AISuppressionEffectiveness(void);
 
@@ -719,7 +727,8 @@ enum
 {
 	SEEK_NORMAL,
 	SEEK_JUMP_WINDOW,
-	SEEK_PLANT_BOMB
+	SEEK_PLANT_BOMB,
+	SEEK_POSITION,
 };
 
 class CoverCacheInfo
