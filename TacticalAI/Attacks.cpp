@@ -2706,31 +2706,32 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 	INT32 iAttackValue;
 	INT32 iThreatValue,iHitRate,iBestHitRate,iPercentBetter, iEstDamage;
 	BOOLEAN fSurpriseStab;
-	INT16 ubRawAPCost,ubMinAPCost,ubMaxPossibleAimTime = 0;
+	INT16 ubRawAPCost,ubMinAPCost;
 	INT16 ubChanceToReallyHit = 0;
-	INT16 ubAimTime,ubChanceToHit,ubBestAimTime;
+	INT16 ubAimTime,ubChanceToHit,ubBestAimTime = 0;
 	SOLDIERTYPE *pOpponent;
 	UINT16 usTrueMovementMode;
-	INT16 ubBestChanceToHit;	
+	INT16 ubBestChanceToHit = 0;
+	// sevenfm_AI: save/restore attacking weapon, hand, and target level across CalcBestStab
+	UINT16 usTrueAttackingWeapon = pSoldier->usAttackingWeapon;
+	UINT8 ubTrueAttackingHand = pSoldier->ubAttackingHand;
+	INT8 bTrueTargetLevel = pSoldier->bTargetLevel;
 
 	//DebugShot(pSoldier, String("\nCalcBestStab [%d] AP=%d", pSoldier->ubID, pSoldier->bActionPoints));
 
 	pSoldier->usAttackingWeapon = pSoldier->inv[HANDPOS].usItem;
+	pSoldier->ubAttackingHand = HANDPOS;
 
 	// sevenfm: initialize
 	pBestStab->ubPossible = FALSE;
-	pBestStab->iAttackValue = 0;	
+	pBestStab->iAttackValue = 0;
 	pBestStab->ubChanceToReallyHit = 0;
 	pBestStab->ubOpponent = NOBODY;
+	pBestStab->sTarget = NOWHERE;
 
-	// temporarily make this guy run so we get a proper AP cost value
-	// from CalcTotalAPsToAttack
+	// sevenfm_AI: match ExecuteAIActionAttack movement mode so AP estimates match actual execution
 	usTrueMovementMode = pSoldier->usMovementMode;
-
-	if(pSoldier->bBlindedCounter > 0)
-		pSoldier->usMovementMode = SWATTING;
-	else
-		pSoldier->usMovementMode = RUNNING;
+	pSoldier->usMovementMode = DetermineMovementMode( pSoldier, AI_ACTION_KNIFE_MOVE );
 
 	// determine which attack against which target has the greatest attack value
 
@@ -2749,33 +2750,37 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 			continue;
 		}
 
-		// sevenfm: don't try to stab vehicle
-		if (pOpponent->IsEmptyVehicle())
+		// sevenfm: don't try to stab vehicle or tank
+		// sevenfm_AI: skip tanks and all vehicles (immune to melee damage/XP), not only empty vehicles
+		if (pOpponent->IsEmptyVehicle() || TANK(pOpponent) || (pOpponent->flags.uiStatusFlags & SOLDIER_VEHICLE))
 		{
 			continue;
 		}
 
-		// if this opponent is not currently in sight (ignore known but unseen!)
-		if (PersonalKnowledge(pSoldier, pOpponent->ubID) != SEEN_CURRENTLY &&
-			PublicKnowledge(pSoldier->bTeam, pOpponent->ubID) != SEEN_CURRENTLY)
+		// sevenfm_AI: blinded soldiers can attack adjacent personally seen/heard opponents without requiring public SEEN_CURRENTLY
+		if (pSoldier->bBlindedCounter > 0)
 		{
-			continue;			// next merc
-		}
+			if (SpacesAway(pSoldier->sGridNo, pOpponent->sGridNo) > 1)
+			{
+				continue;
+			}
 
-		// blind soldier can only attack personally seen/heard opponents
-		if (pSoldier->bBlindedCounter > 0 &&
-			PersonalKnowledge(pSoldier, pOpponent->ubID) != SEEN_CURRENTLY &&
-			PersonalKnowledge(pSoldier, pOpponent->ubID) != SEEN_THIS_TURN &&
-			PersonalKnowledge(pSoldier, pOpponent->ubID) != HEARD_THIS_TURN)
-		{
-			continue;			// next merc
+			INT8 bPersKnow = PersonalKnowledge(pSoldier, pOpponent->ubID);
+			if (bPersKnow != SEEN_CURRENTLY &&
+				bPersKnow != SEEN_THIS_TURN &&
+				bPersKnow != HEARD_THIS_TURN)
+			{
+				continue;
+			}
 		}
-
-		// blind soldier can attack only opponents next to him
-		if (pSoldier->bBlindedCounter > 0 &&
-			SpacesAway(pSoldier->sGridNo, pOpponent->sGridNo) > 1)
+		else
 		{
-			continue;			// next merc
+			// if this opponent is not currently in sight (ignore known but unseen!)
+			if (PersonalKnowledge(pSoldier, pOpponent->ubID) != SEEN_CURRENTLY &&
+				PublicKnowledge(pSoldier->bTeam, pOpponent->ubID) != SEEN_CURRENTLY)
+			{
+				continue;			// next merc
+			}
 		}
 
 		// if this opponent is not on the same level
@@ -2790,12 +2795,13 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 
 		//DebugShot(pSoldier, String("check opponent %d", pOpponent->ubID));
 
+		// sevenfm_AI: set bTargetLevel so MinAPsToPunch -> WhoIsThere2 finds the opponent's stance accurately
+		pSoldier->bTargetLevel = pOpponent->pathing.bLevel;
+
 		// calculate minimum action points required to stab at this opponent
 		ubMinAPCost = CalcTotalAPsToAttack( pSoldier,pOpponent->sGridNo,ADDTURNCOST, 0 );
 
 		//DebugShot(pSoldier, String("ubMinAPCost %d", ubMinAPCost));
-
-		//ubMinAPCost = MinAPsToAttack(pSoldier,pOpponent->sGridNo,ADDTURNCOST);
 
 		// Human: if I don't have enough APs left to get there & stab at this guy, skip 'im.
 		// Monster:	I'll do an extra check later on to see if I can reach the guy this turn.
@@ -2807,48 +2813,80 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 			continue;
 		}
 
-		//KeepInterfaceGoing();
-
 		// calc next attack's minimum stabbing cost (excludes movement & turning)
-		//ubRawAPCost = MinAPsToShootOrStab(pSoldier,pOpponent->sGridNo, FALSE) - APBPConstants[AP_CHANGE_TARGET];
-		ubRawAPCost = MinAPsToAttack(pSoldier, pOpponent->sGridNo, FALSE,0) - APBPConstants[AP_CHANGE_TARGET];
-		//DebugShot(pSoldier, String("ubRawAPCost %d", ubRawAPCost));
-
-		// sevenfm: minimum possible value for ubRawAPCost
+		// sevenfm_AI: use actual melee attack AP via MinAPsToPunch (legacy MinAPsToAttack returned 0 -> ubRawAPCost was always 1)
+		ubRawAPCost = MinAPsToPunch(pSoldier, pOpponent->sGridNo);
 		if (ubRawAPCost < 1)
 		{
-			//ubRawAPCost = ubMinAPCost;
 			ubRawAPCost = 1;
 		}
 
-		// determine if this is a surprise stab (must be next to opponent & unseen)
-		fSurpriseStab = FALSE;		// assume it is not a surprise stab
-
-		// if opponent doesn't see the attacker
-		if( PersonalKnowledge(pOpponent, pSoldier->ubID) != SEEN_CURRENTLY)
+		// determine if this is a surprise stab (must be next to opponent & unaware)
+		// sevenfm_AI: align surprise check with KnifeAttack / EVENT_SoldierBeginPunchAttack rules
+		fSurpriseStab = FALSE;
+		if (SpacesAway(pSoldier->sGridNo, pOpponent->sGridNo) == 1)
 		{
-			// and he's only one space away from attacker
-			if (SpacesAway(pSoldier->sGridNo,pOpponent->sGridNo) == 1)
+			INT8 bOppKnowsMe = PersonalKnowledge(pOpponent, pSoldier->ubID);
+			if (fBladeAttack)
 			{
-				fSurpriseStab = TRUE;	// we got 'im lined up where we want 'im!
-				//DebugShot(pSoldier, String("surprise stab!"));
+				if (bOppKnowsMe == NOT_HEARD_OR_SEEN)
+				{
+					fSurpriseStab = TRUE;
+				}
+			}
+			else
+			{
+				if (bOppKnowsMe != SEEN_CURRENTLY &&
+					bOppKnowsMe != SEEN_THIS_TURN &&
+					bOppKnowsMe != HEARD_THIS_TURN)
+				{
+					fSurpriseStab = TRUE;
+				}
 			}
 		}
 
 		iBestHitRate = 0;					 // reset best hit rate to minimum
+		ubBestAimTime = 0;
+		ubBestChanceToHit = 0;
+		INT32 iBestEstDamage = 0;
+		INT64 iBestAimScore = -1;
 
-		// calculate the maximum possible aiming time
-		// HEADROCK HAM 4: Required for new Aiming Level Limits function
-		//ubMaxPossibleAimTime = min(AllowedAimingLevels(pSoldier, pOpponent->sGridNo),pSoldier->bActionPoints - ubMinAPCost);
-		// sevenfm: 100 AP system
-		ubMaxPossibleAimTime = min(AllowedAimingLevels(pSoldier, pOpponent->sGridNo), (pSoldier->bActionPoints - ubMinAPCost) / APBPConstants[AP_CLICK_AIM]);
-		//DebugShot(pSoldier, String("ubMaxPossibleAimTime %d", ubMaxPossibleAimTime));
+		// sevenfm_AI: evaluate actual melee aim levels matching HandToHand.cpp (bAimTime / 2 clicks) and UI Cursors.h (REFINE_KNIFE_2 / REFINE_PUNCH_2)
+		INT16 sAimCandidates[4];
+		INT8 bNumAimCandidates = 1;
+		sAimCandidates[0] = 0;
+		INT16 sRemainingAP = pSoldier->bActionPoints - max((INT16)0, (INT16)(ubMinAPCost - ubRawAPCost));
 
-		// consider the various aiming times
-		for (ubAimTime = 0; ubAimTime <= ubMaxPossibleAimTime; ubAimTime++)
+		if (pSoldier->bBlindedCounter == 0)
 		{
-			//HandleMyMouseCursor(KEYBOARDALSO);
-			//DebugShot(pSoldier, String("check ubAimTime %d", ubAimTime));
+			if (gGameExternalOptions.fEnhancedCloseCombatSystem)
+			{
+				INT16 sFocusedAim = (INT16)(2 * (fBladeAttack ? gSkillTraitValues.ubModifierForAPsAddedOnAimedBladedAttackes : gSkillTraitValues.ubModifierForAPsAddedOnAimedPunches));
+				if (sFocusedAim > 0 && ubMinAPCost + (sFocusedAim / 2) * APBPConstants[AP_CLICK_AIM] <= pSoldier->bActionPoints)
+				{
+					sAimCandidates[bNumAimCandidates++] = sFocusedAim;
+				}
+			}
+			else
+			{
+				for (INT16 sAim = 2; sAim <= 6 && bNumAimCandidates < 4; sAim += 2)
+				{
+					if (ubMinAPCost + (sAim / 2) * APBPConstants[AP_CLICK_AIM] <= pSoldier->bActionPoints)
+					{
+						sAimCandidates[bNumAimCandidates++] = sAim;
+					}
+					else
+					{
+						break;
+					}
+				}
+			}
+		}
+
+		// consider the valid aiming levels
+		for (INT8 bAimIdx = 0; bAimIdx < bNumAimCandidates; bAimIdx++)
+		{
+			ubAimTime = sAimCandidates[bAimIdx];
 
 			if (!fSurpriseStab)
 			{
@@ -2863,29 +2901,28 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 			}
 			else
 			{
-				// HEADROCK (HAM): Externalized maximum to JA2_OPTIONS.INI
-				// ubChanceToHit = MAXCHANCETOHIT;
 				ubChanceToHit = gGameExternalOptions.ubMaximumCTH;
 			}
-			//DebugShot(pSoldier, String("ubChanceToHit %d", ubChanceToHit));
 
-			//sprintf(tempstr,"Vs. %s, at AimTime %d, ubChanceToHit = %d",ExtMen[pOpponent->ubID].name,ubAimTime,ubChanceToHit);
-			//PopMessage(tempstr);
+			INT16 sAimAP = (ubAimTime / 2) * APBPConstants[AP_CLICK_AIM];
+			iHitRate = (sRemainingAP * ubChanceToHit) / (ubRawAPCost + sAimAP);
 
-			// sevenfm: 100 AP system
-			// sevenfm: take into account pathing and turning
-			//iHitRate = (pSoldier->bActionPoints * ubChanceToHit) / (ubRawAPCost + ubAimTime * APBPConstants[AP_CLICK_AIM]);
-			iHitRate = (pSoldier->bActionPoints - (ubMinAPCost - ubRawAPCost)) * ubChanceToHit / (ubRawAPCost + ubAimTime * APBPConstants[AP_CLICK_AIM]);
-			//DebugShot(pSoldier, String("iHitRate %d", iHitRate));
-
-			// if aiming for this amount of time produces a better hit rate
-			if (iHitRate > iBestHitRate)
+			if (iHitRate <= 0)
 			{
+				continue;
+			}
+
+			// sevenfm_AI: score aim candidates by expected damage-weighted attack value so ECCS focused punches/stabs are evaluated fairly
+			INT32 iCandDamage = EstimateStabDamage(pSoldier, pOpponent, ubChanceToHit, fBladeAttack, ubAimTime);
+			INT64 iAimScore = (INT64)iCandDamage * iHitRate * ubChanceToHit;
+
+			if (iAimScore > iBestAimScore || (iAimScore == iBestAimScore && iHitRate > iBestHitRate))
+			{
+				iBestAimScore = iAimScore;
 				iBestHitRate = iHitRate;
 				ubBestAimTime = ubAimTime;
 				ubBestChanceToHit = ubChanceToHit;
-
-				//DebugShot(pSoldier, String("use best: ubBestAimTime %d, ubBestChanceToHit %d", ubBestAimTime, ubBestChanceToHit));
+				iBestEstDamage = iCandDamage;
 			}
 		}
 
@@ -2905,13 +2942,12 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 		//DebugShot(pSoldier, String("iThreatValue %d", iThreatValue));
 
 		// estimate the damage this stab would do to this opponent
-		iEstDamage = EstimateStabDamage(pSoldier,pOpponent,ubBestChanceToHit, fBladeAttack );
+		iEstDamage = iBestEstDamage;
 		//DebugShot(pSoldier, String("iEstDamage %d", iEstDamage));
 
 		// calculate the combined "attack value" for this opponent
-		// highest possible value before division should be about 1 billion...
-		// normal value before division should be about 5 million...
-		iAttackValue = ( iEstDamage * iBestHitRate * ubChanceToReallyHit * iThreatValue) / 1000;		
+		// sevenfm_AI: compute in INT64 with INT_MAX clamp to prevent signed 32-bit overflow
+		INT64 i64AttackValue = ((INT64)iEstDamage * iBestHitRate * ubChanceToReallyHit * iThreatValue) / 1000;
 		//DebugShot(pSoldier, String("iAttackValue %d", iAttackValue));
 
 		// sevenfm: lower value for attractive opponent
@@ -2921,22 +2957,36 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 			pSoldier->ubPreviousAttackerID != pOpponent->ubID &&
 			pSoldier->ubNextToPreviousAttackerID != pOpponent->ubID)
 		{
-			iAttackValue = iAttackValue / 4;
+			i64AttackValue = i64AttackValue / 4;
 		}
 		else if (pSoldier->IsFemaleBodyType() &&
 			pOpponent->HasStunningLooks() &&
 			PersonalSeenKnowledge(pSoldier, pOpponent->ubID))
 		{
-			iAttackValue = iAttackValue * 2;
+			i64AttackValue = i64AttackValue * 2;
+		}
+
+		if (i64AttackValue > INT_MAX)
+		{
+			iAttackValue = INT_MAX;
+		}
+		else if (i64AttackValue < 0)
+		{
+			iAttackValue = 0;
+		}
+		else
+		{
+			iAttackValue = (INT32)i64AttackValue;
 		}
 
 #ifdef DEBUGATTACKS
-		DebugAI( String( "CalcBestStab: best AttackValue vs %d = %d\n",ubLoop,iAttackValue ) );
+		DebugAI( String( "CalcBestStab: best AttackValue vs %d = %d\n", uiLoop, iAttackValue ) );
 #endif
 
 		// if we can hurt the guy, OR probably not, but at least it's our best
 		// chance to actually hit him and maybe scare him, knock him down, etc.
-		if ((iAttackValue > 0) || (ubChanceToReallyHit > pBestStab->ubChanceToReallyHit))
+		// sevenfm_AI: never let a 0-damage target overwrite an already found damaging target
+		if ((iAttackValue > 0) || (pBestStab->iAttackValue == 0 && ubChanceToReallyHit > pBestStab->ubChanceToReallyHit))
 		{
 			// if there already was another viable target
 			if (pBestStab->ubChanceToReallyHit > 0)
@@ -2965,16 +3015,6 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 						continue;			// next opponent
 					}
 				}
-
-				// sevenfm: skip attractive opponent if we have other opponent
-				/*if (pSoldier->IsMaleBodyType() &&
-					pOpponent->HasStunningLooks() &&
-					pSoldier->ubPreviousAttackerID != pOpponent->ubID &&
-					pSoldier->ubNextToPreviousAttackerID != pOpponent->ubID &&
-					pBestStab->ubOpponent != NOBODY)
-				{
-					continue;
-				}*/
 			}
 
 			// OOOF!	That was a lot of work!	But we've got a new best target!
@@ -2985,13 +3025,17 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 			pBestStab->sTarget			 = pOpponent->sGridNo;
 			pBestStab->bTargetLevel		= pOpponent->pathing.bLevel;
 			pBestStab->iAttackValue		= iAttackValue;
-			pBestStab->ubAPCost			= ubMinAPCost + ubBestAimTime;
+			// sevenfm_AI: match HandToHand.cpp AP deduction ((bAimTime / 2) * AP_CLICK_AIM)
+			pBestStab->ubAPCost			= ubMinAPCost + (ubBestAimTime / 2) * APBPConstants[AP_CLICK_AIM];
 
 			//DebugShot(pSoldier, String("best attack: opponent %d, ubAimTime %d, ubAPCost %d, iAttackValue %d, ubChanceToReallyHit", pBestStab->ubOpponent, pBestStab->ubAimTime, pBestStab->ubAPCost, pBestStab->iAttackValue, pBestStab->ubChanceToReallyHit));
 		}
 	}
 
 	pSoldier->usMovementMode = usTrueMovementMode;
+	pSoldier->usAttackingWeapon = usTrueAttackingWeapon;
+	pSoldier->ubAttackingHand = ubTrueAttackingHand;
+	pSoldier->bTargetLevel = bTrueTargetLevel;
 }
 
 void CalcTentacleAttack(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab )
@@ -3001,17 +3045,25 @@ void CalcTentacleAttack(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab )
 	INT32 iThreatValue,iHitRate,iBestHitRate, iEstDamage;
 	BOOLEAN fSurpriseStab;
 	UINT8 ubMaxPossibleAimTime = 0;
-	INT16 ubBestChanceToHit,ubAimTime,ubMinAPCost,ubChanceToHit,ubBestAimTime,ubRawAPCost;
+	INT16 ubBestChanceToHit = 0, ubAimTime, ubMinAPCost, ubChanceToHit, ubBestAimTime = 0, ubRawAPCost;
 	INT16 ubChanceToReallyHit = 0;
 	SOLDIERTYPE *pOpponent;
+	// sevenfm_AI: save/restore attacking weapon, hand, and target level across CalcTentacleAttack
+	UINT16 usTrueAttackingWeapon = pSoldier->usAttackingWeapon;
+	UINT8 ubTrueAttackingHand = pSoldier->ubAttackingHand;
+	INT8 bTrueTargetLevel = pSoldier->bTargetLevel;
 
 	// sevenfm: initialize
 	pBestStab->ubPossible = FALSE;
 	pBestStab->iAttackValue = 0;	
 	pBestStab->ubChanceToReallyHit = 0;
 	pBestStab->ubOpponent = NOBODY;
+	pBestStab->sTarget = NOWHERE;
 
 	pSoldier->usAttackingWeapon = pSoldier->inv[HANDPOS].usItem;
+	pSoldier->ubAttackingHand = HANDPOS;
+
+	UINT16 usRange = GetModifiedGunRange(CREATURE_QUEEN_TENTACLES);
 
 	// determine which attack against which target has the greatest attack value
 
@@ -3036,7 +3088,6 @@ void CalcTentacleAttack(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab )
 		if (pSoldier->pathing.bLevel != pOpponent->pathing.bLevel)
 			continue;			// next merc
 
-		UINT16 usRange = GetModifiedGunRange(CREATURE_QUEEN_TENTACLES);
 		// if this opponent is outside the range of our tentacles
 		if ( GetRangeInCellCoordsFromGridNoDiff( pSoldier->sGridNo, pOpponent->sGridNo ) > usRange )
 		{
@@ -3047,19 +3098,26 @@ void CalcTentacleAttack(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab )
 		DebugAI( String( "%s can see %s\n",pSoldier->GetName(),ExtMen[pOpponent->ubID].GetName() ) );
 #endif
 
-		// calculate minimum action points required to stab at this opponent
-		ubMinAPCost = CalcTotalAPsToAttack( pSoldier,pOpponent->sGridNo,ADDTURNCOST, 0 );
-		//ubMinAPCost = MinAPsToAttack(pSoldier,pOpponent->sGridNo,ADDTURNCOST);
+		pSoldier->bTargetLevel = pOpponent->pathing.bLevel;
 
 		// calc next attack's minimum stabbing cost (excludes movement & turning)
-		//ubRawAPCost = MinAPsToShootOrStab(pSoldier,pOpponent->sGridNo, FALSE) - APBPConstants[AP_CHANGE_TARGET];
-		ubRawAPCost = MinAPsToAttack(pSoldier,pOpponent->sGridNo, FALSE,0) - APBPConstants[AP_CHANGE_TARGET];
-
-		// sevenfm: set minimum possible AP cost
+		// sevenfm_AI: use real tentacle attack AP via MinAPsToPunch (legacy MinAPsToAttack returned 0 -> ubRawAPCost was always 1)
+		ubRawAPCost = MinAPsToPunch(pSoldier, pOpponent->sGridNo);
 		if (ubRawAPCost < 1)
 		{
-			//ubRawAPCost = ubMinAPCost;
 			ubRawAPCost = 1;
+		}
+
+		// calculate minimum action points required to stab at this opponent
+		ubMinAPCost = CalcTotalAPsToAttack( pSoldier,pOpponent->sGridNo,ADDTURNCOST, 0 );
+		// sevenfm_AI: stationary queen has no walk path (CalcTotalAPsToAttack can return 0 or sentinel); fall back to raw swipe AP and enforce AP budget
+		if (ubMinAPCost == 0 || (pSoldier->ubBodyType == QUEENMONSTER && ubMinAPCost >= 999))
+		{
+			ubMinAPCost = ubRawAPCost;
+		}
+		if (ubMinAPCost > pSoldier->bActionPoints)
+		{
+			continue;
 		}
 
 		// determine if this is a surprise stab (for tentacles, enemy must not see us, no dist limit)
@@ -3072,31 +3130,25 @@ void CalcTentacleAttack(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab )
 		}
 
 		iBestHitRate = 0;					 // reset best hit rate to minimum
+		ubBestAimTime = 0;
+		ubBestChanceToHit = 0;
 
-		// calculate the maximum possible aiming time
-
-		//ubMaxPossibleAimTime = min(AllowedAimingLevels(pSoldier),pSoldier->bActionPoints - ubMinAPCost);
 		ubMaxPossibleAimTime = 0;
+
+		INT16 sRemainingAP = pSoldier->bActionPoints - max((INT16)0, (INT16)(ubMinAPCost - ubRawAPCost));
 
 		// consider the various aiming times
 		for (ubAimTime = 0; ubAimTime <= ubMaxPossibleAimTime; ubAimTime++)
 		{
-			//HandleMyMouseCursor(KEYBOARDALSO);
-
 			if (!fSurpriseStab)
 			{
 				ubChanceToHit = (INT16) CalcChanceToStab(pSoldier,pOpponent,ubAimTime);
 			}
 			else
-				// HEADROCK (HAM): Externalized maximum to JA2_OPTIONS.INI
-				// ubChanceToHit = MAXCHANCETOHIT;
 				ubChanceToHit = gGameExternalOptions.ubMaximumCTH;
 
-			//sprintf(tempstr,"Vs. %s, at AimTime %d, ubChanceToHit = %d",ExtMen[pOpponent->ubID].name,ubAimTime,ubChanceToHit);
-			//PopMessage(tempstr);			
-
 			// sevenfm: 100AP system, take into account moving and turning
-			iHitRate = (pSoldier->bActionPoints - (ubMinAPCost - ubRawAPCost)) * ubChanceToHit / (ubRawAPCost + ubAimTime * APBPConstants[AP_CLICK_AIM]);
+			iHitRate = (sRemainingAP * ubChanceToHit) / (ubRawAPCost + (ubAimTime / 2) * APBPConstants[AP_CLICK_AIM]);
 
 			// if aiming for this amount of time produces a better hit rate
 			if (iHitRate > iBestHitRate)
@@ -3119,15 +3171,26 @@ void CalcTentacleAttack(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab )
 		iThreatValue = CalcManThreatValue(pOpponent,pSoldier->sGridNo,FALSE,pSoldier);
 
 		// estimate the damage this stab would do to this opponent
-		iEstDamage = EstimateStabDamage(pSoldier,pOpponent,ubBestChanceToHit, TRUE );
+		iEstDamage = EstimateStabDamage(pSoldier,pOpponent,ubBestChanceToHit, TRUE, ubBestAimTime );
 
 		// calculate the combined "attack value" for this opponent
-		// highest possible value before division should be about 1 billion...
-		// normal value before division should be about 5 million...
-		iAttackValue = ( iEstDamage * iBestHitRate * ubChanceToReallyHit * iThreatValue) / 1000;
+		// sevenfm_AI: compute in INT64 with INT_MAX clamp to prevent signed 32-bit overflow
+		INT64 i64AttackValue = ((INT64)iEstDamage * iBestHitRate * ubChanceToReallyHit * iThreatValue) / 1000;
+		if (i64AttackValue > INT_MAX)
+		{
+			iAttackValue = INT_MAX;
+		}
+		else if (i64AttackValue < 0)
+		{
+			iAttackValue = 0;
+		}
+		else
+		{
+			iAttackValue = (INT32)i64AttackValue;
+		}
 
 #ifdef DEBUGATTACKS
-		DebugAI( String( "CalcBestStab: best AttackValue vs %d = %d\n",ubLoop,iAttackValue ) );
+		DebugAI( String( "CalcTentacleAttack: best AttackValue vs %d = %d\n", uiLoop, iAttackValue ) );
 #endif
 
 		// if we can hurt the guy, OR probably not, but at least it's our best
@@ -3143,12 +3206,16 @@ void CalcTentacleAttack(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab )
 			pBestStab->bTargetLevel		= pOpponent->pathing.bLevel;
 
 			// ADD this target's attack value to our TOTAL...
-			pBestStab->iAttackValue				+= iAttackValue;
+			INT64 i64Total = (INT64)pBestStab->iAttackValue + iAttackValue;
+			pBestStab->iAttackValue = (i64Total > INT_MAX) ? INT_MAX : (INT32)i64Total;
 
-			pBestStab->ubAPCost			= ubMinAPCost + ubBestAimTime;
-
+			pBestStab->ubAPCost			= ubMinAPCost + (ubBestAimTime / 2) * APBPConstants[AP_CLICK_AIM];
 		}
 	}
+
+	pSoldier->usAttackingWeapon = usTrueAttackingWeapon;
+	pSoldier->ubAttackingHand = ubTrueAttackingHand;
+	pSoldier->bTargetLevel = bTrueTargetLevel;
 }
 
 UINT8 NumMercsCloseTo( INT32 sGridNo, UINT8 ubMaxDist )
@@ -3512,35 +3579,50 @@ INT32 EstimateThrowDamage( SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *
 	return(iDamage);
 }
 
-INT32 EstimateStabDamage( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 ubChanceToHit, BOOLEAN fBladeAttack )
+INT32 EstimateStabDamage( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 ubChanceToHit, BOOLEAN fBladeAttack, INT16 sAimTime )
 {
 	INT32 iImpact, iFluke, iBonus;
 	UINT16	usItem;
+	OBJECTTYPE *pObj;
 
 	CHECKF(pSoldier);
 	CHECKF(pOpponent);
 
 	//DebugShot(pSoldier, String("\nEstimateStabDamage Soldier [%d], Opponent %d, CTH %d, blade %d", pSoldier->ubID, pOpponent->ubID, ubChanceToHit, fBladeAttack));
 
-	usItem = pSoldier->inv[HANDPOS].usItem;
+	// sevenfm_AI: use GetUsedWeapon so attached bayonets use bayonet damage instead of rifle damage
+	pObj = pSoldier->GetUsedWeapon(&(pSoldier->inv[HANDPOS]));
+	if (!pObj)
+	{
+		pObj = &(pSoldier->inv[HANDPOS]);
+	}
+	usItem = pObj->usItem;
 	//DebugShot(pSoldier, String("using item %d", usItem));
+
+	// sevenfm_AI: add effective level before robot checks (matches HTHImpact)
+	iImpact = (EffectiveExpLevel(pSoldier, TRUE) / 2); // 0 to 4 for level
 
 	if (fBladeAttack)
 	{
-		iImpact = GetDamage(&pSoldier->inv[HANDPOS]);
+		iImpact += GetDamage(pObj);
 		//DebugShot(pSoldier, String("blade attack: iImpact %d", iImpact));
 
 		iImpact += EffectiveStrength( pSoldier, FALSE ) / 20; // 0 to 5 for strength, adjusted by damage taken
 		//DebugShot(pSoldier, String("blade attack: iImpact + strength %d", iImpact));
+
+		if (AM_A_ROBOT(pOpponent))
+		{
+			iImpact /= 4;
+		}
 	}
 	else
 	{
-		iImpact = EffectiveStrength(pSoldier, FALSE) / 10;
+		iImpact += EffectiveStrength(pSoldier, FALSE) / 10;
 
 		// NB martial artists don't get a bonus for using brass knuckles! - oh, they do in STOMP - SANDRO
-		if (pSoldier->usAttackingWeapon)
+		if (usItem)
 		{
-			iImpact += GetDamage(&pSoldier->inv[HANDPOS]);
+			iImpact += GetDamage(pObj);
 
 			if (AM_A_ROBOT(pOpponent))
 			{
@@ -3567,13 +3649,10 @@ INT32 EstimateStabDamage( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 u
 
 			if (AM_A_ROBOT(pOpponent))
 			{
-				iImpact = 0;
+				return 0;
 			}
 		}
 	}
-
-	iImpact += (pSoldier->stats.bExpLevel / 2); // 0 to 4 for level // SANDRO - added effective level calc
-	//DebugShot(pSoldier, String("iImpact + level %d", iImpact));
 
 	iFluke = 0;
 	iBonus = ubChanceToHit / 4;				// up to 50% extra impact for accurate attacks
@@ -3581,17 +3660,43 @@ INT32 EstimateStabDamage( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 u
 	iImpact = iImpact * (100 + iFluke + iBonus) / 100;
 	//DebugShot(pSoldier, String("iImpact + bonus from accurate attack %d", iImpact));
 
+	BOOLEAN fOppProne = (gAnimControl[ pOpponent->usAnimState ].ubEndHeight == ANIM_PRONE);
+
 	if (!fBladeAttack)
 	{
 		// add bonuses for hand-to-hand and martial arts
 		// Check for new traits - SANDRO
-		if (!pSoldier->usAttackingWeapon || Item[pSoldier->inv[HANDPOS].usItem].brassknuckles)
+		if (!usItem || Item[usItem].brassknuckles)
 		{
+			INT32 iHTHBonus = 0;
 			// add bonuses for martial arts
 			if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 			{
 				// also add breath damage bonus into consideration
-				iImpact = (INT32)(((FLOAT)iImpact * (FLOAT)(100 + (gSkillTraitValues.ubMABonusDamageHandToHand + gSkillTraitValues.ubMABonusBreathDamageHandToHand) * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT)) / 100.0f) + 0.5f);
+				iHTHBonus += (gSkillTraitValues.ubMABonusDamageHandToHand + gSkillTraitValues.ubMABonusBreathDamageHandToHand) * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT);
+			}
+			// sevenfm_AI: model focused punch/spinkick damage bonus (matches HTHImpact)
+			if (sAimTime > 0 && !CREATURE_OR_BLOODCAT(pSoldier))
+			{
+				if (gGameExternalOptions.fEnhancedCloseCombatSystem)
+				{
+					if (!fOppProne && !Item[usItem].crowbar)
+					{
+						iHTHBonus += 50;
+						if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
+						{
+							iHTHBonus += gSkillTraitValues.usMAAimedPunchDamageBonus * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT);
+						}
+					}
+				}
+				else if (HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT) && sAimTime >= 6)
+				{
+					iHTHBonus += (gSkillTraitValues.ubMABonusDamageHandToHand + 25) * NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT);
+				}
+			}
+			if (iHTHBonus > 0)
+			{
+				iImpact = (iImpact * (100 + iHTHBonus) + 50) / 100;
 			}
 		}
 		else
@@ -3599,11 +3704,16 @@ INT32 EstimateStabDamage( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 u
 			// +30% damage of blunt weapons for melee character
 			if (HAS_SKILL_TRAIT(pSoldier, MELEE_NT))
 			{
-				iImpact = (INT32)(((FLOAT)iImpact * (FLOAT)(100 + gSkillTraitValues.ubMEDamageBonusBlunt) / 100.0f) + 0.5f);
+				INT32 iBluntBonus = gSkillTraitValues.ubMEDamageBonusBlunt;
+				if (sAimTime >= (gGameExternalOptions.fEnhancedCloseCombatSystem ? gSkillTraitValues.ubModifierForAPsAddedOnAimedBladedAttackes : 6))
+				{
+					iBluntBonus += gSkillTraitValues.usMEAimedMeleeAttackDamageBonus;
+				}
+				iImpact = (iImpact * (100 + iBluntBonus) + 50) / 100;
 			}
 		}
 		// SANDRO - Enhanced Close Combat System - aiming at body parts makes difference
-		if (gGameExternalOptions.fEnhancedCloseCombatSystem && (gAnimControl[ pOpponent->usAnimState ].ubEndHeight == ANIM_PRONE))
+		if (gGameExternalOptions.fEnhancedCloseCombatSystem && fOppProne)
 		{
 			iImpact = (INT32)(iImpact * 150 / 100);  // 50% increased damage to lying characters
 		}
@@ -3616,20 +3726,30 @@ INT32 EstimateStabDamage( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 u
 	// SANDRO - damage bonus to melee trait
 	else 
 	{
-		// sevenfm: always give MELEE bonus when using bayonet
-		if (pSoldier->bWeaponMode == WM_ATTACHED_BAYONET || HAS_SKILL_TRAIT(pSoldier, MELEE_NT))
+		// sevenfm_AI: fix += typo (+130% -> +30%) and model focused stab damage bonus (matches HTHImpact)
+		INT32 iBladeBonus = 0;
+		if (pSoldier->bWeaponMode == WM_ATTACHED_BAYONET)
 		{
-			iImpact += (iImpact * (100 + gSkillTraitValues.ubMEDamageBonusBlades ) / 100); // +30% damage
+			iBladeBonus += gSkillTraitValues.ubMEDamageBonusBlades;
+		}
+		else if (HAS_SKILL_TRAIT(pSoldier, MELEE_NT))
+		{
+			iBladeBonus += gSkillTraitValues.ubMEDamageBonusBlades;
+			if (gGameExternalOptions.fEnhancedCloseCombatSystem && sAimTime > 0 && !fOppProne && !CREATURE_OR_BLOODCAT(pSoldier))
+			{
+				iBladeBonus += gSkillTraitValues.usMEAimedMeleeAttackDamageBonus;
+			}
+		}
+		if (iBladeBonus > 0)
+		{
+			iImpact = (iImpact * (100 + iBladeBonus)) / 100;
 		}
 
 		// SANDRO - Enhanced Close Combat System
-		if (gGameExternalOptions.fEnhancedCloseCombatSystem)
+		if (gGameExternalOptions.fEnhancedCloseCombatSystem && fOppProne)
 		{
-			if (gAnimControl[ pOpponent->usAnimState ].ubEndHeight == ANIM_PRONE)
-			{
-				iImpact = (INT32)(iImpact * 140 / 100);  // 40% increased damage to lying characters
-			}
-		}	
+			iImpact = (INT32)(iImpact * 140 / 100);  // 40% increased damage to lying characters
+		}
 	}
 	//DebugShot(pSoldier, String("iImpact %d", iImpact));
 
