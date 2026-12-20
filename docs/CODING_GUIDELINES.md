@@ -52,6 +52,9 @@ Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly i
 - Whenever editing an existing legacy file (whether inserting a hook, inline bugfix, or file-local `static` helper), strictly match the surrounding **C / C++03** style.
 - **Never** introduce `nullptr`, `auto`, lambdas, `enum class`, or modern STL headers into existing legacy files. Always use `NULL`, legacy boolean/integer typedefs, and raw pointers matching the surrounding code.
 
+### C. Type Declarations (Both Dialects)
+- **No `typedef` on enums/structs (C idiom):** In C++ an `enum`/`struct` tag is already a type name, so declare `enum Name { ... };` or `struct Name { ... };` directly. Never write `typedef enum { ... };` / `typedef enum Name { ... };` without an alias name — the `typedef` is ignored and triggers MSVC warning **C4091** (`'typedef ': ignored on left of ... when no variable is declared`). Use a plain anonymous `enum { ... };` for constant groups. Avoid adding new redundant `typedef enum Name { ... } Name;` forms too; leave existing ones alone unless you are already editing that declaration.
+
 ---
 
 ## 3. Working Safely with Legacy Code, Macros & Global State
