@@ -3994,10 +3994,11 @@ INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 	UINT8 ubSpotDanger;
 	UINT8 ubSpotValue;
 
+	// sevenfm_AI: pass explicit bLevel for cross-level cover checks
 	if (bLevel == 0 && 
 		!InARoom(sSpot) &&
-		!AnyCoverAtSpot(pSoldier, sSpot, FALSE) &&
-		!SightCoverAtSpot(pSoldier, sSpot, ANIM_STAND, TRUE))
+		!AnyCoverAtSpot(pSoldier, sSpot, FALSE, bLevel) &&
+		!SightCoverAtSpot(pSoldier, sSpot, ANIM_STAND, TRUE, TRUE, bLevel))
 		return 0;
 
 	ubSpotDanger = CalcSpotDanger(pSoldier, sSpot, bLevel);
@@ -4019,127 +4020,174 @@ INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 	if (AIRoleMedic(pSoldier))
 		ubSpotValue = ubSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10;
 
-	// 100% danger reduces position value 10 times
-	iValue = (INT32)ubSpotValue * 10 / (10 + (INT32)ubSpotDanger);
+	// 100% danger reduces position value ~10 times
+	// sevenfm_AI: scale by 100 (0..1000) to preserve precision before path-cost scaling
+	iValue = (INT32)ubSpotValue * 100 / (10 + (INT32)ubSpotDanger);
 
 	return iValue;
 }
 
 INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& bSeekLevel, INT32& sSeekClimbGridNo)
 {
+	// sevenfm_AI: initialize out-params and validate pointers before dereferencing pSoldier
+	bSeekLevel = 0;
+	sSeekClimbGridNo = NOWHERE;
+
+	if (!pSoldier || TileIsOutOfBounds(pSoldier->sGridNo) || TileIsOutOfBounds(sClosestOpponent))
+		return NOWHERE;
+
 	INT32	sBestSpot = NOWHERE;
 	INT8	bBestLevel = pSoldier->pathing.bLevel;
-	INT32	iSearchRange = min(AI_PATHCOST_RADIUS, MAX_TILES_MOVE_TURN);
-	INT32	iMaxMapSearchRange = TACTICAL_RANGE * 2;
+	INT32	iSearchRange = TACTICAL_RANGE;
 	INT32	sCurrentGridNo = pSoldier->sGridNo;
-	INT8	bCurrentLevel = pSoldier->pathing.bLevel;	
-	INT32	sCurrentValue, sValue, sBestValue;	
+	INT8	bCurrentLevel = pSoldier->pathing.bLevel;
+	INT32	sCurrentValue, sValue, sBestValue;
 	BOOLEAN	fClimbingNecessary = FALSE;
 	INT32	iPathCost = 0;
 	INT32	sClimbGridNo = NOWHERE;
 	INT32	sBestClimbGridno = NOWHERE;
-	INT32	usOrigin;
+	INT32	usOrigin = NOWHERE;
 	UINT16	usMaxDist = RoamingRange(pSoldier, &usOrigin);
-
-	INT32   cnt;
+	INT16	sMaxLeft, sMaxRight, sMaxUp, sMaxDown, sXOffset, sYOffset;
+	INT32	cnt;
 	INT8	bLevel;
 
-	if (!pSoldier)
-		return NOWHERE;
-
-	if (TileIsOutOfBounds(sClosestOpponent))
-		return NOWHERE;
-
-	sCurrentValue = EvaluateSeekPosition(pSoldier, sCurrentGridNo, bCurrentLevel);
-	sBestValue = sCurrentValue;
-
-	// prepare reachable flags
-	UINT16 usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_SEEK_OPPONENT);
-	BuildPathReachableGrid(pSoldier, TACTICAL_RANGE, usMovementMode, APBPConstants[AP_MAXIMUM]);
-
-	// go through all tiles on map, determine best position
-	for (cnt = 0; cnt < WORLD_MAX; cnt++)
+	// sevenfm_AI: if current spot is safe and has positive value, return sCurrentGridNo when no other tile beats it
+	BOOLEAN fCurrentSpotValid = (SpotDangerLevel(pSoldier, sCurrentGridNo, bCurrentLevel) == 0);
+	if (bCurrentLevel > 0 && RoofEdge(sCurrentGridNo))
 	{
-		for(bLevel = 0; bLevel < 2; bLevel ++)
-		//bLevel = pSoldier->pathing.bLevel;
+		fCurrentSpotValid = FALSE;
+	}
+
+	sCurrentValue = fCurrentSpotValid ? EvaluateSeekPosition(pSoldier, sCurrentGridNo, bCurrentLevel) : 0;
+	sBestValue = sCurrentValue;
+	if (sCurrentValue > 0)
+	{
+		sBestSpot = sCurrentGridNo;
+	}
+
+	// prepare reachable flags over the exact bounding box we will iterate
+	UINT16 usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_SEEK_OPPONENT);
+	CalcGridSearchBounds(sCurrentGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, APBPConstants[AP_MAXIMUM]);
+
+	// sevenfm_AI: cache per-building roof climb availability so unclimbable roofs skip expensive evaluation
+	INT8 bRoofClimbReachable[256];
+	memset(bRoofClimbReachable, -1, sizeof(bRoofClimbReachable));
+	BOOLEAN fCanClimbDown = TRUE;
+	if (bCurrentLevel > 0)
+	{
+		fCanClimbDown = !TileIsOutOfBounds(FindClosestClimbPointAvailableToAI(pSoldier, sCurrentGridNo, sCurrentGridNo, FALSE));
+	}
+
+	// go through tiles in the cleared search box, determine best position
+	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
+	{
+		for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
 		{
+			cnt = sCurrentGridNo + sXOffset + (MAXCOL * sYOffset);
+
 			if (TileIsOutOfBounds(cnt))
 				continue;
 
-			if (bLevel == bCurrentLevel && !(gpWorldLevelData[cnt].usFlags & MAPELEMENT_REACHABLE))
-			{
-				continue;
-			}
-
 			if (!GridNoOnVisibleWorldTile(cnt))
-				continue;			
-
-			if (PythSpacesAway(sCurrentGridNo, cnt) > iMaxMapSearchRange)
 				continue;
 
-			if (PythSpacesAway(sCurrentGridNo, cnt) > max(TACTICAL_RANGE, PythSpacesAway(sCurrentGridNo, sClosestOpponent)))
+			if (PythSpacesAway(sCurrentGridNo, cnt) > iSearchRange)
 				continue;
 
-			if (SpacesAway(usOrigin, cnt) > usMaxDist)
+			// sevenfm_AI: guard roaming range against MAX_ROAMING_RANGE and invalid origin
+			if (usMaxDist < MAX_ROAMING_RANGE && !TileIsOutOfBounds(usOrigin) && SpacesAway(usOrigin, cnt) > usMaxDist)
 			{
 				continue;
 			}
 
-			if (bLevel > 0 && !FlatRoofAboveGridNo(cnt))
-				continue;
-
-			// check that spot is allowed
-			if (!LegalNPCDestination(pSoldier, cnt, bLevel, IGNORE_PATH, NOWATER, 0))
+			for (bLevel = 0; bLevel < 2; bLevel++)
 			{
-				continue;		// skip on to the next potential grid
-			}
-
-			// standard checks for corpses, gas/fire, light at night, bomb nearby
-			if (SpotDangerLevel(pSoldier, cnt, bLevel) > 0)
-				continue;
-
-			// skip ground position if not in a room and has no cover or unlimited sight cover
-			if (bLevel == 0 &&
-				pSoldier->pathing.bLevel == 0 &&
-				!InARoom(cnt) &&
-				!AnyCoverAtSpot(pSoldier, cnt, FALSE) &&
-				EnemyCanAttackSpot(pSoldier, cnt, bLevel))// &&
-				//!SightCoverAtSpot(pSoldier, cnt, ANIM_STAND, TRUE))
-				continue;
-
-			// avoid roof edge and roof positions without sight cover
-			if (bLevel > 0 &
-				(RoofEdge(cnt) || EnemyCanAttackSpot(pSoldier, cnt, bLevel) && !SightCoverAtSpot(pSoldier, cnt, ANIM_PRONE, FALSE)));
-				continue;
-
-			sValue = EvaluateSeekPosition(pSoldier, cnt, bLevel);
-
-			if (sValue > 0 && sValue > sBestValue)
-			{
-				// check if position reachable
-				iPathCost = EstimatePathCostToLocation(pSoldier, cnt, bLevel, FALSE, &fClimbingNecessary, &sClimbGridNo);
-
-				if (iPathCost > 0)
-					sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 8);
-				else
-					sValue = 0;
-
-				if (sValue > sBestValue)
+				if (bLevel == bCurrentLevel && !(gpWorldLevelData[cnt].usFlags & MAPELEMENT_REACHABLE))
 				{
-					sBestValue = sValue;
-					sBestSpot = cnt;
-					bBestLevel = bLevel;
+					continue;
+				}
 
-					if (fClimbingNecessary)
-						sBestClimbGridno = sClimbGridNo;
+				if (bLevel == 0 && bCurrentLevel > 0 && !fCanClimbDown)
+				{
+					continue;
+				}
+
+				if (bLevel > 0)
+				{
+					if (!FlatRoofAboveGridNo(cnt))
+						continue;
+
+					if (bCurrentLevel == 0)
+					{
+						UINT8 ubBuildingID = gubBuildingInfo[cnt];
+						if (ubBuildingID == NO_BUILDING)
+							continue;
+
+						if (bRoofClimbReachable[ubBuildingID] == -1)
+						{
+							INT32 sTestClimb = FindClosestClimbPointAvailableToAI(pSoldier, sCurrentGridNo, cnt, TRUE);
+							bRoofClimbReachable[ubBuildingID] = TileIsOutOfBounds(sTestClimb) ? 0 : 1;
+						}
+						if (bRoofClimbReachable[ubBuildingID] == 0)
+							continue;
+					}
+				}
+
+				// check that spot is allowed
+				if (!LegalNPCDestination(pSoldier, cnt, bLevel, IGNORE_PATH, NOWATER, 0))
+				{
+					continue;		// skip on to the next potential grid
+				}
+
+				// standard checks for corpses, gas/fire, light at night, bomb nearby
+				if (SpotDangerLevel(pSoldier, cnt, bLevel) > 0)
+					continue;
+
+				// skip ground position if not in a room and has no cover and enemy can attack it
+				if (bLevel == 0 &&
+					!InARoom(cnt) &&
+					!AnyCoverAtSpot(pSoldier, cnt, FALSE, bLevel) &&
+					EnemyCanAttackSpot(pSoldier, cnt, bLevel))
+					continue;
+
+				// sevenfm_AI: fixed bitwise '&' -> '&&', removed stray semicolon, and passed bLevel to SightCoverAtSpot
+				if (bLevel > 0 &&
+					(RoofEdge(cnt) || EnemyCanAttackSpot(pSoldier, cnt, bLevel) && !SightCoverAtSpot(pSoldier, cnt, ANIM_PRONE, FALSE, TRUE, bLevel)))
+					continue;
+
+				sValue = EvaluateSeekPosition(pSoldier, cnt, bLevel);
+
+				if (sValue > 0 && sValue > sBestValue)
+				{
+					// check if position reachable (include post-climb roof distance)
+					fClimbingNecessary = FALSE;
+					sClimbGridNo = NOWHERE;
+					iPathCost = EstimatePathCostToLocation(pSoldier, cnt, bLevel, TRUE, &fClimbingNecessary, &sClimbGridNo);
+
+					if (iPathCost > 0)
+						sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 8);
 					else
-						sBestClimbGridno = NOWHERE;
+						sValue = 0;
+
+					if (sValue > sBestValue)
+					{
+						sBestValue = sValue;
+						sBestSpot = cnt;
+						bBestLevel = bLevel;
+
+						if (fClimbingNecessary)
+							sBestClimbGridno = sClimbGridNo;
+						else
+							sBestClimbGridno = NOWHERE;
+					}
 				}
 			}
 		}
 	}
 
-	DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot end: best spot %d best level %d climb gridno %d", sBestSpot, bBestLevel, sBestClimbGridno));
+	DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot end: best spot %d best level %d climb gridno %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sBestValue, sCurrentValue));
 
 	bSeekLevel = bBestLevel;
 	sSeekClimbGridNo = sBestClimbGridno;
