@@ -2248,6 +2248,36 @@ FLOAT CalculateForceFromRange(UINT16 usItem, INT16 sRange, FLOAT dDegrees, INT32
 	INT32 sSrcGridNo, sDestGridNo;
 	INT32 sFinalGridNo;
 
+	// Buggler: impact explosives requiring larger force to reach desired range due to no bounce
+	// Please change the if conditions too when definition of OBJECT_DETONATE_ON_IMPACT( object ) changes
+	BOOLEAN fImpactOrWater = ((Item[usItem].usItemClass == IC_BOMB) || 
+		((Item[usItem].usItemClass & IC_EXPLOSV) && Explosive[Item[usItem].ubClassIndex].fExplodeOnImpact) ||
+		Water(sTargetSpot, ubTargetLevel));
+
+	// sevenfm_AI: cache collisionless 45-degree force lookup by (fImpactOrWater, sRange) so repeated trajectory checks avoid redundant physics binary searches
+	static INT32 siForceCacheCols = 0;
+	static INT32 siForceCacheRows = 0;
+	static BOOLEAN sfForceCacheDamping = FALSE;
+	static FLOAT safForceCache[2][256];
+	static BOOLEAN safForceCached[2][256];
+
+	BOOLEAN fCanCache = (dDegrees == (FLOAT)(PI / 4) && sRange >= 0 && sRange < 256);
+	INT32 iImpactIdx = fImpactOrWater ? 1 : 0;
+	if (fCanCache)
+	{
+		if (siForceCacheCols != WORLD_COLS || siForceCacheRows != WORLD_ROWS || sfForceCacheDamping != fDampingActive)
+		{
+			memset(safForceCached, 0, sizeof(safForceCached));
+			siForceCacheCols = WORLD_COLS;
+			siForceCacheRows = WORLD_ROWS;
+			sfForceCacheDamping = fDampingActive;
+		}
+		else if (safForceCached[iImpactIdx][sRange])
+		{
+			return safForceCache[iImpactIdx][sRange];
+		}
+	}
+
 	// WANNE: This does not work, so I reverted back!
 	// SB: Now this works on all map sizes, I've tested it!
 	// OK, use a fake gridno, find the new gridno based on range, use height of merc, end height of ground,
@@ -2258,11 +2288,7 @@ FLOAT CalculateForceFromRange(UINT16 usItem, INT16 sRange, FLOAT dDegrees, INT32
 //	sSrcGridNo	= 4408;
 //	sDestGridNo = 4408 + ( sRange * WORLD_COLS );
 
-	// Buggler: impact explosives requiring larger force to reach desired range due to no bounce
-	// Please change the if conditions too when definition of OBJECT_DETONATE_ON_IMPACT( object ) changes
-	if ((Item[usItem].usItemClass == IC_BOMB) || 
-		((Item[usItem].usItemClass & IC_EXPLOSV) && Explosive[Item[usItem].ubClassIndex].fExplodeOnImpact) ||
-		Water(sTargetSpot, ubTargetLevel))
+	if (fImpactOrWater)
 		// Use a mortar shell objecttype to simulate impact explosives
 		CreateItem( MORTAR_SHELL, 100, &gTempObject );
 	else
@@ -2270,6 +2296,12 @@ FLOAT CalculateForceFromRange(UINT16 usItem, INT16 sRange, FLOAT dDegrees, INT32
 		CreateItem( HAND_GRENADE, 100, &gTempObject );
 
 	FindBestForceForTrajectory( sSrcGridNo, sDestGridNo, GET_SOLDIER_THROW_HEIGHT( 0 ), 0, dDegrees, &gTempObject, &sFinalGridNo, &dMagForce );
+
+	if (fCanCache && dMagForce > 0.0f)
+	{
+		safForceCache[iImpactIdx][sRange] = dMagForce;
+		safForceCached[iImpactIdx][sRange] = TRUE;
+	}
 
 	// WANNE: Problem is the FORCE!!
 	// dMagForce = 460.00;
