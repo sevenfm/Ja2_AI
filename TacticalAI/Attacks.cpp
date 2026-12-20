@@ -4627,7 +4627,7 @@ BOOLEAN GetFarthestOpponent(SOLDIERTYPE *pSoldier, UINT8* puID, INT16 sRange)
 // are there more allies than friends in adjacent sectors?
 BOOLEAN MoreFriendsThanEnemiesInNearbysectors(UINT8 ausTeam, INT16 aX, INT16 aY, INT8 aZ)
 {
-	// Gemini: underground sectors have no surface neighbor reinforcements; prevent unsigned underflow
+	// sevenfm_AI: underground sectors have no surface neighbor reinforcements; prevent unsigned underflow
 	if (aZ > 0)
 		return FALSE;
 

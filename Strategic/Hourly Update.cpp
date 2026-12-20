@@ -268,7 +268,7 @@ void HandleQuarterHourUpdate()
 	DecayTacticalMoraleModifiers( );
 }
 
-// Gemini: reset Darren's last-spoken day once when the club opens (15:00), gated on FACT_VAN_HAUSSEN_EXPLAINED_BOXING_RULES
+// sevenfm_AI: reset Darren's last-spoken day once when the club opens (15:00), gated on FACT_VAN_HAUSSEN_EXPLAINED_BOXING_RULES
 // so total-conversion mods reusing profile 87 for non-boxing NPCs are unaffected
 static void ResetDarrenBoxingDialogueDay( UINT32 uiHour )
 {
@@ -294,7 +294,7 @@ void HourlyQuestUpdate()
 	HealBoxers();
 	ResetDarrenBoxingDialogueDay( uiHour );
 
-	// Gemini: track whether Lua already toggled boxing rest state in HOURLY_QUEST_CPP_AND_LUA mode to prevent double-toggling at 02:00
+	// sevenfm_AI: track whether Lua already toggled boxing rest state in HOURLY_QUEST_CPP_AND_LUA mode to prevent double-toggling at 02:00
 	BOOLEAN fPrevBoxersResting = gfBoxersResting;
 	UINT8 ubPrevBoxersRests = gubBoxersRests;
 	BOOLEAN fLuaUpdatedBoxingRest = FALSE;

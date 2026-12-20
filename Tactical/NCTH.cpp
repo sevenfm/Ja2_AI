@@ -577,7 +577,7 @@ void NCTHCalculator::CalcAimCTH()
 	if (gfLogCTH) DebugCTHInfo(String("aim fraction divisor %.2f", dAimFractionsDivisor));
 
 	FLOAT fAimPoints = 0;
-	// Gemini: guard against division by zero when AllowedAimingLevels returns 0
+	// sevenfm_AI: guard against division by zero when AllowedAimingLevels returns 0
 	FLOAT fAimPointFraction = (dAimFractionsDivisor > 0.0f) ? (FLOAT)((FLOAT)fMaxAimBonus / dAimFractionsDivisor) : 0.0f;
 	for (UINT8 x = 0; x < m_sAimTime; x++)
 	{
@@ -1097,7 +1097,7 @@ FLOAT NCTHCalculator::CalcAimTraitBonus(FLOAT fAimCap, FLOAT fDifference, UINT32
 
 			for (INT8 cnt = 0; cnt < loop; cnt++)
 			{
-				// Gemini: subtract only the current iteration's bonus from fDifference, not the cumulative total
+				// sevenfm_AI: subtract only the current iteration's bonus from fDifference, not the cumulative total
 				FLOAT fStepBonus = 0.0f;
 				if (Weapon[m_usInHand].ubWeaponType == GUN_PISTOL || Weapon[m_usInHand].ubWeaponType == GUN_M_PISTOL)
 					fStepBonus = (FLOAT)((fDifference * gSkillTraitValues.ubGSAimingBonusPerClick * 2) / gGameExternalOptions.ubMaximumCTH);
@@ -1158,7 +1158,7 @@ FLOAT NCTHCalculator::CalcAimEffectBonus() const
 		if (m_pSoldier->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA))
 		{
 			if (iDrunkness != HUNGOVER)
-				fAimModifier -= gGameCTHConstants.AIM_DRUNK[iDrunkness - 1]; // Gemini: turn negative AIM_DRUNK into bonus (matches CalcBaseEffectBonus)
+				fAimModifier -= gGameCTHConstants.AIM_DRUNK[iDrunkness - 1]; // sevenfm_AI: turn negative AIM_DRUNK into bonus (matches CalcBaseEffectBonus)
 			else
 				fAimModifier += gGameCTHConstants.AIM_DRUNK[iDrunkness - 1] * 2;
 		}
@@ -1562,7 +1562,7 @@ FLOAT NCTHCalculator::CalcAimEmptyTileObstacleAndScopeModifier(UINT32 uiBestScop
 	// factor in scopes under their range
 	if (!m_fAltFireMode)
 	{
-		// Gemini: guard against division by zero when m_iRange == 0
+		// sevenfm_AI: guard against division by zero when m_iRange == 0
 		if (m_fScopeMagFactor > 1.0 && m_iRange > 0 && m_iRange < (INT32)(uiBestScopeRange * gGameCTHConstants.AIM_TOO_CLOSE_THRESHOLD))
 		{
 			// Calculate how much penalty this scope should give at this range

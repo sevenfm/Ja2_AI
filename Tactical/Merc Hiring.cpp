@@ -214,7 +214,7 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 			// CHRISL: This condition should resolve the issue of the letter not being issued to the first merc
 			if(!fReturn)
 			{
-				// Gemini: avoid overwriting an occupied last slot; find any empty slot first
+				// sevenfm_AI: avoid overwriting an occupied last slot; find any empty slot first
 				INT8 bEmptySlot = -1;
 				for (INT8 bSlot = BIGPOCKSTART; bSlot < NUM_INV_SLOTS; ++bSlot)
 				{
@@ -336,14 +336,14 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 	LaptopSaveInfo.sLastHiredMerc.iIdOfMerc = pHireMerc->ubProfileID;
 	LaptopSaveInfo.sLastHiredMerc.uiArrivalTime = pHireMerc->uiTimeTillMercArrives;
 
-	// Gemini: begin - optimize hired merc inventory for scheduled arrival time of day
+	// sevenfm_AI: begin - optimize hired merc inventory for scheduled arrival time of day
 	{
 		BOOLEAN fArrivalDayTime = ( pHireMerc->uiTimeTillMercArrives != 0 )
 			? ( InitialInventory::IsDayTimeMinute( pHireMerc->uiTimeTillMercArrives ) ? TRUE : FALSE )
 			: DayTime();
 		InitialInventory::OptimizeHiredMercInventory( pSoldier, fArrivalDayTime, FALSE );
 	}
-	// Gemini: end
+	// sevenfm_AI: end
 
 	//if we are trying to hire a merc that should arrive later, put the merc in the queue
 	if( pHireMerc->uiTimeTillMercArrives	!= 0 )
@@ -554,9 +554,9 @@ void MercArrivesCallback(	UINT8	ubSoldierID )
 #endif
 	}
 
-	// Gemini: begin - finalize arrival inventory (exact arrival day/night face gear, drop genuine overflow to sector)
+	// sevenfm_AI: begin - finalize arrival inventory (exact arrival day/night face gear, drop genuine overflow to sector)
 	InitialInventory::OptimizeHiredMercInventory( pSoldier, DayTime(), TRUE );
-	// Gemini: end
+	// sevenfm_AI: end
 
 	if ( pSoldier->ubStrategicInsertionCode != INSERTION_CODE_CHOPPER )
 	{

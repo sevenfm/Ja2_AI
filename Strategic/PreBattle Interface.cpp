@@ -273,7 +273,7 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 	SECTORINFO *pSector;
 	BOOLEAN fScoutPresent = FALSE; // Added by SANDRO
 
-	// Gemini: reset per-battle militia-decline state at start of every Pre-Battle encounter
+	// sevenfm_AI: reset per-battle militia-decline state at start of every Pre-Battle encounter
 	ResetMilitiaHelpDeclinedFlag();
 
 	// ARM: Feb01/98 - Cancel out of mapscreen movement plotting if PBI subscreen is coming up
@@ -887,7 +887,7 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 #endif
 	DoTransitionFromMapscreenToPreBattleInterface();
 
-	// Gemini: ask for militia reinforcements only after PBI resolves encounter type, and skip during ambushes
+	// sevenfm_AI: ask for militia reinforcements only after PBI resolves encounter type, and skip during ambushes
 	if( gfPersistantPBI && !gfAutomaticallyStartAutoResolve && !gubPBSectorZ )
 	{
 		if( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE || gubEnemyEncounterCode == BLOODCAT_AMBUSH_CODE )
@@ -1446,7 +1446,7 @@ void AutoResolveBattleCallback( GUI_BUTTON *btn, INT32 reason )
 						return;
 					}
 					PlayJA2Sample( EXPLOSION_1, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN );
-					// Gemini: clear deferred militia help on cheat instant-win
+					// sevenfm_AI: clear deferred militia help on cheat instant-win
 					ClearPendingMilitiaHelp();
 					gStrategicStatus.usPlayerKills += NumEnemiesInSector( gubPBSectorX, gubPBSectorY );
 					EliminateAllEnemies( gubPBSectorX, gubPBSectorY );
@@ -1484,7 +1484,7 @@ void GoToSectorCallback( GUI_BUTTON *btn, INT32 reason )
 						return;
 					}
 					PlayJA2Sample( EXPLOSION_1, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN );
-					// Gemini: clear deferred militia help on cheat instant-win
+					// sevenfm_AI: clear deferred militia help on cheat instant-win
 					ClearPendingMilitiaHelp();
 					gStrategicStatus.usPlayerKills += NumEnemiesInSector( gubPBSectorX, gubPBSectorY );
 					EliminateAllEnemies( gubPBSectorX, gubPBSectorY );
@@ -1537,7 +1537,7 @@ void GoToSectorCallback( GUI_BUTTON *btn, INT32 reason )
 			}
 
 			// must come AFTER anything that needs gpBattleGroup, as it wipes it out
-			// Gemini: apply deferred militia reinforcements only when actually entering tactical (never during ambushes)
+			// sevenfm_AI: apply deferred militia reinforcements only when actually entering tactical (never during ambushes)
 			if( !gubPBSectorZ && gubEnemyEncounterCode != ENEMY_AMBUSH_CODE && gubEnemyEncounterCode != BLOODCAT_AMBUSH_CODE )
 			{
 				ApplyPendingMilitiaHelpForTactical( gubPBSectorX, gubPBSectorY );
@@ -1573,7 +1573,7 @@ void RetreatMercsCallback( GUI_BUTTON *btn, INT32 reason )
 			/////////////////////////////////////////////////////////////////////////////////
 
 			// get them outta here!
-			// Gemini: discard deferred militia help on retreat so militia are not stranded in enemy sector
+			// sevenfm_AI: discard deferred militia help on retreat so militia are not stranded in enemy sector
 			ClearPendingMilitiaHelp();
 			RetreatAllInvolvedPlayerGroups();
 

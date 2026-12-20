@@ -1081,7 +1081,7 @@ int PASCAL HandledWinMain(HINSTANCE hInstance,	HINSTANCE hPrevInstance, LPSTR pC
 
 
 
-	// Gemini: stamp every VFS log header (game_log.log, assert.log, stack_trace.log, etc.) with build revision
+	// sevenfm_AI: stamp every VFS log header (game_log.log, assert.log, stack_trace.log, etc.) with build revision
 #ifdef JA2
 	vfs::Log::setSharedString( getGameID().c_wcs() + L" | " + vfs::String::as_utf16( czBuildInfo ) );
 #else

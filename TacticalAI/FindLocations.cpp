@@ -3146,7 +3146,7 @@ INT32 FindClosestBoxingRingSpot( SOLDIERTYPE * pSoldier, BOOLEAN fInRing )
 						break;
 					}
 				}*/
-				// Gemini: parenthesize || before && so LegalNPCDestination() is checked for fInRing == TRUE as well
+				// sevenfm_AI: parenthesize || before && so LegalNPCDestination() is checked for fInRing == TRUE as well
 				if ( ( (fInRing && usRoom == BOXING_RING) || (!fInRing && usRoom != BOXING_RING) ) && 
 					LegalNPCDestination(pSoldier,sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH,NOWATER,0) )
 				{

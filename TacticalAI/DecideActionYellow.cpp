@@ -17,7 +17,7 @@
 	#include "GameSettings.h"
 	#include "SkillCheck.h"
 
-// Gemini: extracted DecideActionYellow from TacticalAI/DecideAction.cpp into LegacyDecideYellow
+// sevenfm_AI: extracted DecideActionYellow from TacticalAI/DecideAction.cpp into LegacyDecideYellow
 
 class LegacyDecideYellow : protected LegacyDecideBase
 {

@@ -34,7 +34,7 @@ BOOLEAN gfBoxersResting = FALSE;
 
 extern void RecalculateOppCntsDueToBecomingNeutral( SOLDIERTYPE * pSoldier );
 
-// Gemini: shared boxing sector, boxer ID, and legal knuckles helpers
+// sevenfm_AI: shared boxing sector, boxer ID, and legal knuckles helpers
 BOOLEAN IsBoxingSector( void )
 {
 	return ( gWorldSectorX == BOXING_SECTOR_X && gWorldSectorY == BOXING_SECTOR_Y && gbWorldSectorZ == BOXING_SECTOR_Z );
@@ -78,7 +78,7 @@ void ExitBoxing( void )
 
 			if ( pSoldier != NULL )
 			{
-				// Gemini: handle boxers even if outside ring (e.g. PRE_BOXING abort or step-out) so AI boxers always return to neutral
+				// sevenfm_AI: handle boxers even if outside ring (e.g. PRE_BOXING abort or step-out) so AI boxers always return to neutral
 				BOOLEAN fInRing = ( InARoom( pSoldier->sGridNo, &usRoom ) && usRoom == BOXING_RING );
 				if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_BOXER ) && ( fInRing || !( pSoldier->flags.uiStatusFlags & SOLDIER_PC ) ) )
 				{
@@ -103,7 +103,7 @@ void ExitBoxing( void )
 						SetSoldierNeutral( pSoldier );
 						RecalculateOppCntsDueToBecomingNeutral( pSoldier );
 
-						// Gemini: remove temporary undroppable brass knuckles granted to match player's dusters
+						// sevenfm_AI: remove temporary undroppable brass knuckles granted to match player's dusters
 						if ( pSoldier->inv[ HANDPOS ].exists() &&
 							pSoldier->inv[ HANDPOS ].usItem == BRASS_KNUCKLES &&
 							( pSoldier->inv[ HANDPOS ].fFlags & OBJECT_UNDROPPABLE ) )
@@ -201,7 +201,7 @@ void TriggerEndOfBoxingRecord( SOLDIERTYPE * pSoldier )
 	// unlock UI
 	guiPendingOverrideEvent = LU_ENDUILOCK;
 
-	// Gemini: always resolve the player boxer's profile so history never logs NO_PROFILE (200) when the AI boxer exits last
+	// sevenfm_AI: always resolve the player boxer's profile so history never logs NO_PROFILE (200) when the AI boxer exits last
 	SOLDIERTYPE * pHistorySoldier = NULL;
 	if ( pSoldier && pSoldier->bTeam == OUR_TEAM && pSoldier->ubProfile != NO_PROFILE )
 	{
@@ -319,7 +319,7 @@ void CountPeopleInBoxingRingAndDoActions( void )
 
 	if ( ubPlayersInRing > 1 )
 	{
-		// Gemini: ensure non-null offender and clean up any already-picked AI boxer during PRE_BOXING
+		// sevenfm_AI: ensure non-null offender and clean up any already-picked AI boxer during PRE_BOXING
 		SOLDIERTYPE * pOffender = pNonBoxingPlayer ? pNonBoxingPlayer : pInRing[ 0 ];
 		if ( pOffender == NULL )
 		{
@@ -413,7 +413,7 @@ BOOLEAN CheckOnBoxers( void )
 	UINT32	uiLoop;
 	UINT8	ubID;
 
-	// Gemini: only look up boxers while in the San Mona boxing sector (D5)
+	// sevenfm_AI: only look up boxers while in the San Mona boxing sector (D5)
 	if ( !IsBoxingSector() )
 	{
 		return( FALSE );
@@ -428,7 +428,7 @@ BOOLEAN CheckOnBoxers( void )
 
 			if (ubID != NOBODY && MercPtrs[ubID])
 			{
-				// Gemini: verify CIV_TEAM unnamed civilian so unarmed player mercs standing on boxer tiles are never registered as AI boxers
+				// sevenfm_AI: verify CIV_TEAM unnamed civilian so unarmed player mercs standing on boxer tiles are never registered as AI boxers
 				if (MercPtrs[ubID]->bTeam == CIV_TEAM &&
 					MercPtrs[ubID]->ubProfile == NO_PROFILE &&
 					FindObjClass(MercPtrs[ubID], IC_WEAPON) == NO_SLOT &&
@@ -454,7 +454,7 @@ BOOLEAN BoxerExists( void )
 {
 	UINT32	uiLoop;
 
-	// Gemini: validate sector and check for a live unnamed CIV_TEAM boxer rather than any arbitrary soldier on the tile
+	// sevenfm_AI: validate sector and check for a live unnamed CIV_TEAM boxer rather than any arbitrary soldier on the tile
 	if ( !IsBoxingSector() )
 	{
 		return( FALSE );
@@ -505,7 +505,7 @@ BOOLEAN PickABoxer( void )
 					RESETTIMECOUNTER( pBoxer->timeCounters.AICounter, 0 );
 					gfBoxerFought[ uiLoop ] = TRUE;
 					DebugQuestInfo(String("PickABoxer: set gfBoxerFought[%d] %d", uiLoop, gfBoxerFought[uiLoop]));
-					// Gemini: apply linear +5 per rest cycle (instead of quadratic gubBoxersRests*5 on top of prior boosts) and keep bLife synced with bLifeMax
+					// sevenfm_AI: apply linear +5 per rest cycle (instead of quadratic gubBoxersRests*5 on top of prior boosts) and keep bLife synced with bLifeMax
 					if ( gubBoxersRests > 0 )
 					{
 						INT8 bOldLifeMax = pBoxer->stats.bLifeMax;
@@ -654,7 +654,7 @@ void BoxingMovementCheck( SOLDIERTYPE * pSoldier )
 	}
 	else if ( ( gTacticalStatus.bBoxingState == BOXING ) && ( pSoldier->flags.uiStatusFlags & SOLDIER_BOXER ) )
 	{
-		// Gemini: only disqualify the player if the player's own boxer stepped out of the ring
+		// sevenfm_AI: only disqualify the player if the player's own boxer stepped out of the ring
 		if ( pSoldier->bTeam == OUR_TEAM )
 		{
 			// boxer stepped out of the ring!
@@ -729,7 +729,7 @@ void ClearAllBoxerFlags( void )
 
 void HealBoxers(void)
 {
-	// Gemini: only heal living active boxers while in D5, and ensure boxer IDs are initialized even before talking to Darren
+	// sevenfm_AI: only heal living active boxers while in D5, and ensure boxer IDs are initialized even before talking to Darren
 	if ( !IsBoxingSector() || !CheckOnBoxers() )
 	{
 		return;
@@ -749,7 +749,7 @@ void HealBoxers(void)
 				pBoxer->bBreath = pBoxer->bBreathMax;
 				pBoxer->sBreathRed = 0;
 
-				// Gemini: lower hourly boxer healing rate to Random(2) (0-1 HP/hour, ~12 HP/day) so recovery scales with injury
+				// sevenfm_AI: lower hourly boxer healing rate to Random(2) (0-1 HP/hour, ~12 HP/day) so recovery scales with injury
 				pBoxer->stats.bLife = min(pBoxer->stats.bLifeMax, pBoxer->stats.bLife + Random(2));
 				pBoxer->bBleeding = 0;
 
@@ -762,7 +762,7 @@ void HealBoxers(void)
 	}
 }
 
-// Gemini: check whether a tile is one of the 3 San Mona boxer starting tiles
+// sevenfm_AI: check whether a tile is one of the 3 San Mona boxer starting tiles
 BOOLEAN IsBoxerGridNo( INT32 sGridNo )
 {
 	for ( UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop )
@@ -775,7 +775,7 @@ BOOLEAN IsBoxerGridNo( INT32 sGridNo )
 	return( FALSE );
 }
 
-// Gemini: match offline boxer healing in unloaded D5 to HealBoxers() (Random(2) HP per elapsed hour)
+// sevenfm_AI: match offline boxer healing in unloaded D5 to HealBoxers() (Random(2) HP per elapsed hour)
 INT32 CalcOfflineBoxerHealing( UINT32 uiMinutesElapsed )
 {
 	UINT32 uiHours = uiMinutesElapsed / 60;

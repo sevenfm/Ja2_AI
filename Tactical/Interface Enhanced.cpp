@@ -934,7 +934,7 @@ void InternalInitEDBTooltipRegion( OBJECTTYPE * gpItemDescObject, UINT32 guiCurr
 			}
 
 			///////////////// BURST/AUTOFIRE DATA - ICONS
-			// Gemini: NCTH tooltip tables end at index 21; avoid OOB read at cnt == 22 (upstream 1.13 e0978bcf1)
+			// sevenfm_AI: NCTH tooltip tables end at index 21; avoid OOB read at cnt == 22 (upstream 1.13 e0978bcf1)
 			for (cnt = 19; cnt < 22; cnt++)
 			{
 				MSYS_DefineRegion( &gUDBFasthelpRegions[ iRegionsCreated ],
@@ -956,7 +956,7 @@ void InternalInitEDBTooltipRegion( OBJECTTYPE * gpItemDescObject, UINT32 guiCurr
 					iRegionsCreated++;
 			}
 
-			// Gemini: AUTOFIRE PENALTY icon is OCTH-only (NCTH tables end at index 21)
+			// sevenfm_AI: AUTOFIRE PENALTY icon is OCTH-only (NCTH tables end at index 21)
 			if ( UsingNewCTHSystem() == false )
 			{
 				MSYS_DefineRegion( &gUDBFasthelpRegions[ iRegionsCreated ],

@@ -1354,7 +1354,7 @@ void DistributePossibleItemsToVectors(void)
 				gIMPPossibleItems[RTHIGHPOCKPOS].push_back(std::make_pair(usItem, Item[usItem].szItemName));
 				break;
 			}
-			// Gemini: allow buying LBE gear (e.g. Radio Set, spare packs) into backpack big pockets
+			// sevenfm_AI: allow buying LBE gear (e.g. Radio Set, spare packs) into backpack big pockets
 			for (size_t i = BIGPOCK4POS; i < MEDPOCK1POS; ++i)
 			{
 				gIMPPossibleItems[i].push_back(std::make_pair(usItem, Item[usItem].szItemName));
@@ -1364,7 +1364,7 @@ void DistributePossibleItemsToVectors(void)
 		{
 			gIMPPossibleItems[HEAD1POS].push_back(std::make_pair(usItem, Item[usItem].szItemName));
 			gIMPPossibleItems[HEAD2POS].push_back(std::make_pair(usItem, Item[usItem].szItemName));
-			// Gemini: allow buying spare face items (e.g. NVG + Sun Goggles + Extended Ear) into backpack pockets
+			// sevenfm_AI: allow buying spare face items (e.g. NVG + Sun Goggles + Extended Ear) into backpack pockets
 			for (size_t i = BIGPOCK4POS; i < MEDPOCK1POS; ++i)
 			{
 				gIMPPossibleItems[i].push_back(std::make_pair(usItem, Item[usItem].szItemName));
@@ -1436,7 +1436,7 @@ void DistributePossibleItemsToVectors(void)
 
 	SetChoiceForPocket(VESTPOCKPOS, 1, 1);
 	SetChoiceForPocket(BPACKPOCKPOS, 1, 1);
-	// Gemini: begin - avoid auto-selecting an incompatible CPACK+BPACK default pair (manual selection remains unrestricted)
+	// sevenfm_AI: begin - avoid auto-selecting an incompatible CPACK+BPACK default pair (manual selection remains unrestricted)
 	{
 		INT16 sDefaultBP = gIMPPocketSelectedItems[BPACKPOCKPOS].first;
 		UINT32 uiBPCombo = (sDefaultBP > 0) ? LoadBearingEquipment[Item[sDefaultBP].ubClassIndex].lbeCombo : 0;
@@ -1464,7 +1464,7 @@ void DistributePossibleItemsToVectors(void)
 		}
 		SetChoiceForPocket(CPACKPOCKPOS, iCompatCPIndex, 1);
 	}
-	// Gemini: end
+	// sevenfm_AI: end
 	SetChoiceForPocket(LTHIGHPOCKPOS, 1, 1);
 	SetChoiceForPocket(RTHIGHPOCKPOS, 1, 1);
 

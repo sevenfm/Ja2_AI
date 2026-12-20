@@ -32,7 +32,7 @@
 	#include "ArtillerySAM.h"
 	#include "Strategic AI.h"
 
-// Gemini: shared context initialization and unified cross-state helpers for combat AI
+// sevenfm_AI: shared context initialization and unified cross-state helpers for combat AI
 
 static BOOLEAN DecideBaseSoldierCondTrue( SOLDIERTYPE *pSoldier )  { return TRUE; }
 static BOOLEAN DecideBaseSoldierCondFalse( SOLDIERTYPE *pSoldier ) { return FALSE; }

@@ -2207,7 +2207,7 @@ void LoadGameExternalOptions()
 	
 	gGameExternalOptions.fUseXMLSquadNames					= iniReader.ReadBoolean("Strategic Assignment Settings", "USE_XML_SQUADNAMES", FALSE);
 
-	// Gemini: unified [Reinforcements Settings] options (Phase 3 redesign)
+	// sevenfm_AI: unified [Reinforcements Settings] options (Phase 3 redesign)
 	gGameExternalOptions.ubReinforcementsScope							= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "REINFORCEMENTS_SCOPE", 2, 0, 3);
 	gGameExternalOptions.fReinforcementsFromSam							= iniReader.ReadBoolean("Reinforcements Settings", "REINFORCEMENTS_FROM_SAM", false, false);
 	gGameExternalOptions.fReinforcementsFromTown						= iniReader.ReadBoolean("Reinforcements Settings", "REINFORCEMENTS_FROM_TOWN", false, false);

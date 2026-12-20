@@ -1417,7 +1417,7 @@ typedef struct
 	// Flugente: externalised squad names
 	BOOLEAN fUseXMLSquadNames;
 
-	// Gemini: unified [Reinforcements Settings] options (Phase 3 redesign)
+	// sevenfm_AI: unified [Reinforcements Settings] options (Phase 3 redesign)
 	UINT8	ubReinforcementsScope;
 	BOOLEAN fReinforcementsFromSam;
 	BOOLEAN fReinforcementsFromTown;

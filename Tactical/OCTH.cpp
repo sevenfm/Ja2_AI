@@ -212,7 +212,7 @@ void OCTHCalculator::ResetDebugGlobals()
 	gsOCTHWeaponRangePenalty = 0;
 	gsOCTHWeaponLongRangePenalty = 0;
 	gsOCTHSameSpotBonus = 0;
-	gsOCTHFocusBonus = 0; // Gemini: reset focus bonus between shots
+	gsOCTHFocusBonus = 0; // sevenfm_AI: reset focus bonus between shots
 	gsOCTHBloodlustBonus = 0;
 	gsOCTHVisualRangePenalty = 0;
 	gsOCTHScopeTooClosePenalty = 0;
@@ -300,7 +300,7 @@ void OCTHCalculator::InitContext()
 	INT16 sFullLaserBonus;
 	INT16 sLaserBonus = LaserBonus(m_pSoldier, m_pWeapon, m_iRange, m_ubLightLevel, m_sAimTime, ubLaserType, sFullLaserBonus, m_fLaserSight);
 
-	// Gemini: compute alternative fire mode flags before checking white laser
+	// sevenfm_AI: compute alternative fire mode flags before checking white laser
 	m_fAltFireMode = m_pSoldier->IsValidAlternativeFireMode(m_sAimTime, m_sGridNo);
 	m_fHipFiringMode = m_pSoldier->IsValidShotFromHip(m_sAimTime, m_sGridNo);
 	m_fFastShotPistolMode = m_pSoldier->IsValidPistolFastShot(m_sAimTime, m_sGridNo);
@@ -625,7 +625,7 @@ void OCTHCalculator::CalcRangeAndFocusModifiers()
 	// additional penalty 4%/tile when shooting beyond weapon range
 	if (m_iRange > m_iMaxRange)
 	{
-		// Gemini: fix inverted sign (m_iRange > m_iMaxRange) so shooting beyond max range applies a penalty instead of a bonus
+		// sevenfm_AI: fix inverted sign (m_iRange > m_iMaxRange) so shooting beyond max range applies a penalty instead of a bonus
 		iPenalty = min(40, 4 * (m_iRange - m_iMaxRange) / CELL_X_SIZE);
 		m_iChance -= iPenalty;
 		gsOCTHWeaponRangePenalty += iPenalty;
@@ -838,7 +838,7 @@ void OCTHCalculator::CalcBodyPartStanceAndHeightModifiers()
 			m_pSoldier->ubPreviousAttackerID != m_pTarget->ubID &&
 			m_pSoldier->ubNextToPreviousAttackerID != m_pTarget->ubID)
 		{
-			// Gemini: increase headshot penalty instead of reducing it
+			// sevenfm_AI: increase headshot penalty instead of reducing it
 			iPenalty += 20;
 		}
 
@@ -892,7 +892,7 @@ void OCTHCalculator::CalcBodyPartStanceAndHeightModifiers()
 				if (TANK(m_pSoldier) && m_iRange < MIN_TANK_RANGE)
 				{
 					// 25% penalty per tile closer than min range
-					// Gemini: remove bogus * iPenalty multiplier (matches crouch and empty-tile formulas)
+					// sevenfm_AI: remove bogus * iPenalty multiplier (matches crouch and empty-tile formulas)
 					iPenalty = (INT32)(25 * ((MIN_TANK_RANGE - m_iRange) / CELL_X_SIZE));
 					gsOCTHTargetStancePenalty = iPenalty;
 					m_iChance -= iPenalty;
@@ -1600,7 +1600,7 @@ void OCTHCalculator::CalcSuppressionModifiers()
 	if (m_pTarget != NULL && m_pTarget->IsCowering() && gGameExternalOptions.ubAimPenaltyPerTargetShock > 0)
 	{
 		INT16 sCoweringPenalty = 0;
-		// Gemini: share cowering penalty & roof elevation adjustment across both prone and crouch targets
+		// sevenfm_AI: share cowering penalty & roof elevation adjustment across both prone and crouch targets
 		UINT8 ubCoweringDivisor = 0;
 		const UINT8 ubTargetHeight = gAnimControl[m_pTarget->usAnimState].ubHeight;
 
@@ -1648,7 +1648,7 @@ void OCTHCalculator::CalcSuppressionModifiers()
 			// are not given when on the roof.
 			if (m_pSoldier->pathing.bLevel == m_pTarget->pathing.bLevel && m_pSoldier->pathing.bLevel > 0)
 				sCoweringPenalty = 0; // No cowering penalties when both are on the roof!
-			else if (m_pSoldier->pathing.bLevel < m_pTarget->pathing.bLevel && ubTargetHeight == ANIM_PRONE) // Gemini: reachable now for prone cowerers
+			else if (m_pSoldier->pathing.bLevel < m_pTarget->pathing.bLevel && ubTargetHeight == ANIM_PRONE) // sevenfm_AI: reachable now for prone cowerers
 				sCoweringPenalty *= 2; // Much harder to shoot at anyone cowering above you.
 			else if (m_pSoldier->pathing.bLevel > m_pTarget->pathing.bLevel)
 				sCoweringPenalty /= 2; // Much easier to shoot at cowerers below you.

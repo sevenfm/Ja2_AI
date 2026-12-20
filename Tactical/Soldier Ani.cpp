@@ -106,7 +106,7 @@ BOOLEAN HandleUnjamAnimation( SOLDIERTYPE *pSoldier );
 // 800-999:	Jump to new state x-700, frame 0 (starts with 100)
 //
 
-// Gemini: extracted pre-frame muzzle flash & breath collapse check from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted pre-frame muzzle flash & breath collapse check from AdjustToNextAnimationFrame
 static BOOLEAN HandlePreFrameMuzzleAndCollapse( SOLDIERTYPE *pSoldier )
 {
 	// Handle muzzle flashes
@@ -184,7 +184,7 @@ static BOOLEAN HandlePreFrameMuzzleAndCollapse( SOLDIERTYPE *pSoldier )
 	return( FALSE );
 }
 
-// Gemini: extracted 700-798 sound animation codes from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted 700-798 sound animation codes from AdjustToNextAnimationFrame
 static BOOLEAN HandleAnimationSoundCode( SOLDIERTYPE *pSoldier, UINT16 sNewAniFrame )
 {
 	INT32 sNewGridNo;
@@ -970,7 +970,7 @@ static BOOLEAN HandleAnimationSoundCode( SOLDIERTYPE *pSoldier, UINT16 sNewAniFr
 	return( TRUE );
 }
 
-// Gemini: return status for extracted 400-499 animation event handlers that can return TRUE, FALSE, or continue
+// sevenfm_AI: return status for extracted 400-499 animation event handlers that can return TRUE, FALSE, or continue
 enum AniEventResult
 {
 	ANI_EVENT_CONTINUE = 0,
@@ -978,7 +978,7 @@ enum AniEventResult
 	ANI_EVENT_RETURN_FALSE
 };
 
-// Gemini: extracted case 408 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 408 from AdjustToNextAnimationFrame
 static void HandleAniCode_ClimbUpRoof_408( SOLDIERTYPE *pSoldier )
 {
 	UINT8 ubDesiredHeight;
@@ -1049,7 +1049,7 @@ static void HandleAniCode_ClimbUpRoof_408( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 430 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 430 from AdjustToNextAnimationFrame
 static void HandleAniCode_FireWeapon_430( SOLDIERTYPE *pSoldier )
 {
 	EV_S_FIREWEAPON SFireWeapon;
@@ -1164,7 +1164,7 @@ static void HandleAniCode_FireWeapon_430( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 441 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 441 from AdjustToNextAnimationFrame
 static void HandleAniCode_MuzzleFlash_441( SOLDIERTYPE *pSoldier )
 {
 	// CODE: Show muzzle flash
@@ -1288,7 +1288,7 @@ static void HandleAniCode_MuzzleFlash_441( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 447 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 447 from AdjustToNextAnimationFrame
 static BOOLEAN HandleAniCode_TryFall_447( SOLDIERTYPE *pSoldier )
 {
 	INT32 sNewGridNo;
@@ -1345,7 +1345,7 @@ static BOOLEAN HandleAniCode_TryFall_447( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 448 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 448 from AdjustToNextAnimationFrame
 static BOOLEAN HandleAniCode_HandleBurst_448( SOLDIERTYPE *pSoldier )
 {
 	BOOLEAN fStop;
@@ -1510,7 +1510,7 @@ static BOOLEAN HandleAniCode_HandleBurst_448( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 461 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 461 from AdjustToNextAnimationFrame
 static void HandleAniCode_ThrowItem_461( SOLDIERTYPE *pSoldier )
 {
 	UINT16 usItem;
@@ -1625,7 +1625,7 @@ static void HandleAniCode_ThrowItem_461( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 466 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 466 from AdjustToNextAnimationFrame
 static AniEventResult HandleAniCode_AdjustDestHeight_466( SOLDIERTYPE *pSoldier )
 {
 
@@ -1672,7 +1672,7 @@ static AniEventResult HandleAniCode_AdjustDestHeight_466( SOLDIERTYPE *pSoldier 
 
 }
 
-// Gemini: extracted case 468 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 468 from AdjustToNextAnimationFrame
 static BOOLEAN HandleAniCode_EndPunch_468( SOLDIERTYPE *pSoldier )
 {
 
@@ -1744,7 +1744,7 @@ static BOOLEAN HandleAniCode_EndPunch_468( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 472 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 472 from AdjustToNextAnimationFrame
 static BOOLEAN HandleAniCode_GoBackToAimAfterHit_472( SOLDIERTYPE *pSoldier )
 {
 	UINT16 usItem;
@@ -1805,7 +1805,7 @@ static BOOLEAN HandleAniCode_GoBackToAimAfterHit_472( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 478 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 478 from AdjustToNextAnimationFrame
 static void HandleAniCode_TurnFromHit_478( SOLDIERTYPE *pSoldier )
 {
 
@@ -1892,7 +1892,7 @@ static void HandleAniCode_TurnFromHit_478( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 481 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 481 from AdjustToNextAnimationFrame
 static void HandleAniCode_CutFence_481( SOLDIERTYPE *pSoldier )
 {
 	UINT16 usItem;
@@ -1964,7 +1964,7 @@ static void HandleAniCode_CutFence_481( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 491 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 491 from AdjustToNextAnimationFrame
 static BOOLEAN HandleAniCode_RandomBreathAnim_491( SOLDIERTYPE *pSoldier )
 {
 	UINT32 cnt;
@@ -2237,7 +2237,7 @@ static BOOLEAN HandleAniCode_RandomBreathAnim_491( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 492 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 492 from AdjustToNextAnimationFrame
 static void HandleAniCode_SignalDodge_492( SOLDIERTYPE *pSoldier )
 {
 	UINT16 usItem;
@@ -2336,7 +2336,7 @@ static void HandleAniCode_SignalDodge_492( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted case 497 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 497 from AdjustToNextAnimationFrame
 static AniEventResult HandleAniCode_CheckUnconsciousOrDeath_497( SOLDIERTYPE *pSoldier )
 {
 
@@ -2471,7 +2471,7 @@ static AniEventResult HandleAniCode_CheckUnconsciousOrDeath_497( SOLDIERTYPE *pS
 
 }
 
-// Gemini: extracted case 499 from AdjustToNextAnimationFrame
+// sevenfm_AI: extracted case 499 from AdjustToNextAnimationFrame
 static BOOLEAN HandleAniCode_EndOfAnimStanceChain_499( SOLDIERTYPE *pSoldier )
 {
 	INT8 ubCurrentHeight;
@@ -2791,7 +2791,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 		// Get new frame code
 		sNewAniFrame = gusAnimInst[ pSoldier->usAnimState ][ pSoldier->usAniCode ];
 
-		// Gemini: pre-frame muzzle flash and breath collapse check
+		// sevenfm_AI: pre-frame muzzle flash and breath collapse check
 		if ( HandlePreFrameMuzzleAndCollapse( pSoldier ) )
 		{
 			return( TRUE );
@@ -3814,7 +3814,7 @@ BOOLEAN AdjustToNextAnimationFrame( SOLDIERTYPE *pSoldier )
 		}
 		else if ( sNewAniFrame > 699 && sNewAniFrame < 799 )
 		{
-			// Gemini: handle 700-798 sound animation codes
+			// sevenfm_AI: handle 700-798 sound animation codes
 			if ( !HandleAnimationSoundCode( pSoldier, sNewAniFrame ) )
 			{
 				return( FALSE );

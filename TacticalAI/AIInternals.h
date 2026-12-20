@@ -301,7 +301,7 @@ BOOLEAN GetFarthestOpponent(SOLDIERTYPE *pSoldier, UINT8* puID, INT16 sRange);
 // are there more allies than friends in adjacent sectors?
 BOOLEAN MoreFriendsThanEnemiesInNearbysectors(UINT8 ausTeam, INT16 aX, INT16 aY, INT8 aZ);
 
-// Gemini: shared schedule and named-NPC helpers used by both DecideAction and CivilianDecideAction
+// sevenfm_AI: shared schedule and named-NPC helpers used by both DecideAction and CivilianDecideAction
 INT8 DecideActionSchedule( SOLDIERTYPE *pSoldier );
 INT8 DecideActionNamedNPC( SOLDIERTYPE *pSoldier );
 

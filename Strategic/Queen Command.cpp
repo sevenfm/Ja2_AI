@@ -76,7 +76,7 @@ std::vector<SECTORINFO> SectorInfo (256);
 UNDERGROUND_SECTORINFO *gpUndergroundSectorInfoHead = NULL;
 extern UNDERGROUND_SECTORINFO* gpUndergroundSectorInfoTail;
 BOOLEAN gfPendingEnemies = FALSE;
-// Gemini: restrict ambush ring placement in AddEnemiesToBattle() to initial Turn-0 raid deployment only
+// sevenfm_AI: restrict ambush ring placement in AddEnemiesToBattle() to initial Turn-0 raid deployment only
 static BOOLEAN gfDeployingAmbushGroup = FALSE;
 extern void BuildUndergroundSectorInfoList();
 extern BOOLEAN TeamHasActiveRadioOperator(INT8 bTeam);
@@ -612,12 +612,12 @@ BOOLEAN PrepareEnemyForSectorBattle()
 	{
 		//The enemy has instigated the battle which means they are the ones entering the conflict.
 		//The player was actually in the sector first, and the enemy doesn't use reinforced placements
-		// Gemini: scope ambush ring placement strictly to the initial ambushing group deployment
+		// sevenfm_AI: scope ambush ring placement strictly to the initial ambushing group deployment
 		gfDeployingAmbushGroup = ( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE );
 		HandleArrivalOfReinforcements( gpBattleGroup );
 		gfDeployingAmbushGroup = FALSE;
 
-		// Gemini: begin - pull adjacent mobile enemy groups only when BATTLE_START_ENEMY_REINFORCEMENTS >= 1 and not an ambush
+		// sevenfm_AI: begin - pull adjacent mobile enemy groups only when BATTLE_START_ENEMY_REINFORCEMENTS >= 1 and not an ambush
 		if( gGameExternalOptions.gfAllowReinforcements &&
 			gGameExternalOptions.ubBattleStartEnemyReinforcements >= 1 &&
 			gubEnemyEncounterCode != ENEMY_AMBUSH_CODE &&
@@ -669,7 +669,7 @@ BOOLEAN PrepareEnemyForSectorBattle()
 				pGroup = pGroup->next;
 			}
 		}
-		// Gemini: end
+		// sevenfm_AI: end
 
 		ValidateEnemiesHaveWeapons();
 		// sevenfm: r8162 fix
@@ -678,7 +678,7 @@ BOOLEAN PrepareEnemyForSectorBattle()
 		return ( ( BOOLEAN) ( gpBattleGroup->ubGroupSize > 0 ) );
 	}
 
-	// Gemini: BATTLE_START_ENEMY_REINFORCEMENTS == 2 also pulls adjacent mobile enemy groups on player attacks (never on ambush)
+	// sevenfm_AI: BATTLE_START_ENEMY_REINFORCEMENTS == 2 also pulls adjacent mobile enemy groups on player attacks (never on ambush)
 	if( gGameExternalOptions.gfAllowReinforcements &&
 		gGameExternalOptions.ubBattleStartEnemyReinforcements == 2 &&
 		gpBattleGroup && gpBattleGroup->fPlayer &&
@@ -1543,7 +1543,7 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 
 	ubSlots = NumFreeEnemySlots();	
 
-	// Gemini: begin - deterministic per-battle wave timer and unified tactical pacing
+	// sevenfm_AI: begin - deterministic per-battle wave timer and unified tactical pacing
 	if (fTactical && gTacticalStatus.Team[ENEMY_TEAM].bTeamActive)
 	{
 		Reinforcements::WavePacingConfig cfg;
@@ -1590,7 +1590,7 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 			}
 		}
 	}
-	// Gemini: end
+	// sevenfm_AI: end
 
 	if( pSector->ubNumElites + pSector->ubNumTroops + pSector->ubNumAdmins )
 	{
@@ -1946,7 +1946,7 @@ void AddEnemiesToBattle( GROUP *pGroup, UINT8 ubStrategicInsertionCode, UINT8 ub
 
 	// travnik: night raid ambush - place the raiding party in a ring around the map center
 	// (player mercs are teleported there by PrepareEnemyForSectorBattle) instead of the map edge
-	// Gemini: only use ambush ring for initial Turn-0 ambush group deployment, never for delayed tactical reinforcements
+	// sevenfm_AI: only use ambush ring for initial Turn-0 ambush group deployment, never for delayed tactical reinforcements
 	BOOLEAN fAmbushRing = ( gfDeployingAmbushGroup &&
 							gubEnemyEncounterCode == ENEMY_AMBUSH_CODE &&
 							!TileIsOutOfBounds( gMapInformation.sCenterGridNo ) &&
@@ -2088,7 +2088,7 @@ void AddEnemiesToBattle( GROUP *pGroup, UINT8 ubStrategicInsertionCode, UINT8 ub
 			UpdateMercInSector( pSoldier, gWorldSectorX, gWorldSectorY, 0 );
 		}
 
-		// Gemini: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT on tactical mid-battle arrivals
+		// sevenfm_AI: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT on tactical mid-battle arrivals
 		if ( fApplyArrivalAp )
 		{
 			if ( gTacticalStatus.uiFlags & TURNBASED )

@@ -892,7 +892,7 @@ FLOAT gdRadiansForAngle[ ] =
 
 };
 
-// Gemini: extracted goggles and backpack warning checks from ExecuteOverhead
+// sevenfm_AI: extracted goggles and backpack warning checks from ExecuteOverhead
 static void CheckPlayerGogglesAndBackpackWarnings( SOLDIERTYPE *pSoldier )
 {
 	if (!AreInMeanwhile())
@@ -934,7 +934,7 @@ static void CheckPlayerGogglesAndBackpackWarnings( SOLDIERTYPE *pSoldier )
 	}		
 }
 
-// Gemini: extracted per-soldier face/damage/reload/fade/visibility/stationary updates from ExecuteOverhead
+// sevenfm_AI: extracted per-soldier face/damage/reload/fade/visibility/stationary updates from ExecuteOverhead
 static void UpdateSoldierOverheadVisualsAndCounters( SOLDIERTYPE *pSoldier )
 {
     INT8 bShadeLevel;
@@ -1127,7 +1127,7 @@ static void UpdateSoldierOverheadVisualsAndCounters( SOLDIERTYPE *pSoldier )
     }
 }
 
-// Gemini: extracted pending-action arrival dispatch from ExecuteOverhead
+// sevenfm_AI: extracted pending-action arrival dispatch from ExecuteOverhead
 static BOOLEAN HandleSoldierPendingActionAtDest( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 {
     INT16 sAPCost;
@@ -1338,7 +1338,7 @@ static BOOLEAN HandleSoldierPendingActionAtDest( SOLDIERTYPE *pSoldier, BOOLEAN 
     return TRUE;
 }
 
-// Gemini: extracted final-destination arrival handling from ExecuteOverhead
+// sevenfm_AI: extracted final-destination arrival handling from ExecuteOverhead
 static BOOLEAN HandleSoldierArrivedAtFinalDestination( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 {
     FLOAT dXPos, dYPos;
@@ -1525,7 +1525,7 @@ static BOOLEAN HandleSoldierArrivedAtFinalDestination( SOLDIERTYPE *pSoldier, BO
     return TRUE;
 }
 
-// Gemini: extracted next-tile path advancement from ExecuteOverhead
+// sevenfm_AI: extracted next-tile path advancement from ExecuteOverhead
 static BOOLEAN HandleSoldierAdvanceToNextPathTile( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 {
     // Increment path....
@@ -1627,7 +1627,7 @@ static BOOLEAN HandleSoldierAdvanceToNextPathTile( SOLDIERTYPE *pSoldier, BOOLEA
     return TRUE;
 }
 
-// Gemini: extracted animation-frame and tile-movement update from ExecuteOverhead
+// sevenfm_AI: extracted animation-frame and tile-movement update from ExecuteOverhead
 static BOOLEAN UpdateSoldierOverheadAnimAndMovement( SOLDIERTYPE *pSoldier )
 {
     FLOAT dAngle;
@@ -1756,7 +1756,7 @@ static BOOLEAN UpdateSoldierOverheadAnimAndMovement( SOLDIERTYPE *pSoldier )
     return TRUE;
 }
 
-// Gemini: extracted sector-exit wait timeout and completion handling from ExecuteOverhead
+// sevenfm_AI: extracted sector-exit wait timeout and completion handling from ExecuteOverhead
 static void HandleMercsWaitingToExitSector( void )
 {
     UINT32 cnt;
@@ -1958,7 +1958,7 @@ BOOLEAN ExecuteOverhead( )
         {
             if ( ResolvePendingInterrupt( pSoldier, UNDEFINED_INTERRUPT ) )
             {
-                // Gemini: removed dead local store to fKeepMoving before early return
+                // sevenfm_AI: removed dead local store to fKeepMoving before early return
                 pSoldier->AdjustNoAPToFinishMove( TRUE );
                 pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
                 pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
@@ -3242,7 +3242,7 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 				continue;			// next merc
 			}
 			
-			// Gemini: compute interception chance from the intercepting boxer (pOpponent), not the moving boxer (pSoldier)
+			// sevenfm_AI: compute interception chance from the intercepting boxer (pOpponent), not the moving boxer (pSoldier)
 			ubChance = EffectiveAgility(pOpponent, FALSE) * (100 + pOpponent->bBreath) / 200;
 			ubDirection = AIDirection(pOpponent->sGridNo, pSoldier->sGridNo);
 			if (pOpponent->ubDirection == ubDirection)
@@ -3285,7 +3285,7 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 			if (pOpponent->bActionPoints >= MinAPsToAttack(pOpponent, pSoldier->sGridNo, TRUE, 1, 0) && Chance(pOpponent->stats.bLife))
 				pOpponent->aiData.bAimTime = 1;
 
-			// Gemini: write bAimMeleeLocation (read by HandToHand/Soldier Control) and keep bAimShotLocation in sync
+			// sevenfm_AI: write bAimMeleeLocation (read by HandToHand/Soldier Control) and keep bAimShotLocation in sync
 			pOpponent->bAimMeleeLocation = AIM_SHOT_RANDOM;
 			if (pSoldier->AnimEndHeight() > ANIM_PRONE)
 			{
@@ -3960,7 +3960,7 @@ void HandlePlayerTeamMemberDeath( SOLDIERTYPE *pSoldier )
 void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
 {
     SOLDIERTYPE *pKiller = NULL;
-    INT8 bVisible; // Gemini: use INT8 (not unsigned BOOLEAN) so bVisible != -1 works when unseen
+    INT8 bVisible; // sevenfm_AI: use INT8 (not unsigned BOOLEAN) so bVisible != -1 works when unseen
 
     pSoldierOld->flags.uiStatusFlags |= SOLDIER_DEAD;
     bVisible = pSoldierOld->bVisible;
@@ -5042,7 +5042,7 @@ UINT8 FindPrevActiveAndAliveMerc( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKL
     bLastTeamID = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID;
     cnt = pSoldier->ubID - 1;
 
-    // Gemini: avoid reading MercPtrs[-1] when pSoldier->ubID == 0 (upstream 1.13 f902b0149)
+    // sevenfm_AI: avoid reading MercPtrs[-1] when pSoldier->ubID == 0 (upstream 1.13 f902b0149)
     for ( ; cnt >= bLastTeamID; cnt-- )
     {
         pTeamSoldier = MercPtrs[ cnt ];
@@ -7793,7 +7793,7 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
     }	
 
     // NEW (Nov 24, 98)  by Kris
-	// Gemini: only check for already-pending local enemies at battle end, never pull neighbor reinforcements
+	// sevenfm_AI: only check for already-pending local enemies at battle end, never pull neighbor reinforcements
     if( !gbWorldSectorZ && fBattleWon && gfPendingEnemies )
     { 
 		// Check to see if more enemy soldiers exist in the strategic layer
@@ -9848,7 +9848,7 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
     if ( gTacticalStatus.bBoxingState == BOXING )
     {
         // should have a check for "in boxing ring", no?
-        // Gemini: exclude electronic/battery items (Stun Gun 1626, Flashlights 1636/1637) that share the BrassKnuckles XML flag
+        // sevenfm_AI: exclude electronic/battery items (Stun Gun 1626, Flashlights 1636/1637) that share the BrassKnuckles XML flag
         if ( ( pSoldier->usAttackingWeapon != NOTHING && !IsLegalBoxingKnuckles( pSoldier->usAttackingWeapon ) ) || !( pSoldier->flags.uiStatusFlags & SOLDIER_BOXER ) )
         {
             // someone's cheating!

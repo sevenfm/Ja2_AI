@@ -20,7 +20,7 @@
 	#include "SkillCheck.h"
 
 
-// Gemini: extracted DecideActionGreen from TacticalAI/DecideAction.cpp into LegacyDecideGreen
+// sevenfm_AI: extracted DecideActionGreen from TacticalAI/DecideAction.cpp into LegacyDecideGreen
 
 class LegacyDecideGreen : protected LegacyDecideBase
 {

@@ -41,7 +41,7 @@
 	#include "Strategic AI.h"
 
 
-// Gemini: extracted DecideActionBlack from TacticalAI/DecideAction.cpp into LegacyDecideBlack
+// sevenfm_AI: extracted DecideActionBlack from TacticalAI/DecideAction.cpp into LegacyDecideBlack
 
 class LegacyDecideBlack : protected LegacyDecideCombatBase
 {
@@ -1660,7 +1660,7 @@ INT8 LegacyDecideBlack::TryCoverAdvanceAndArbitration()
 	// Black cover advance
 	if( SoldierAI(pSoldier) &&
 		gfTurnBasedAI &&
-		// Gemini: fix stray '!' typo so start-of-turn Black cover advance is reachable
+		// sevenfm_AI: fix stray '!' typo so start-of-turn Black cover advance is reachable
 		pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
 		pSoldier->bInitialActionPoints > APBPConstants[AP_MINIMUM] &&
 		!gfHiddenInterrupt &&

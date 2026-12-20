@@ -3250,7 +3250,7 @@ void HandleNPCDoAction( UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum
 
 						// have to separate out money from Darren's stash equal to the amount of the bet
 						// times 2 (returning the player's money, after all!)
-						// Gemini: sync profile uiMoney, guard against unsigned underflow, delete empty $0 stack, and clear iBalance
+						// sevenfm_AI: sync profile uiMoney, guard against unsigned underflow, delete empty $0 stack, and clear iBalance
 						UINT32 uiPayout = ( gMercProfiles[ ubTargetNPC ].iBalance > 0 ) ? (UINT32)( gMercProfiles[ ubTargetNPC ].iBalance * 2 ) : 0;
 						if ( uiPayout > 0 && bMoneySlot != NO_SLOT && bEmptySlot != NO_SLOT )
 						{

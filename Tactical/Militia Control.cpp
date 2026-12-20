@@ -197,7 +197,7 @@ void PrepareMilitiaForTactical( BOOLEAN fPrepareAll, BOOLEAN fApplyArrivalAp )
 	{
 		if (fPrepareAll)
 		{
-			// Gemini: record initial local militia count (non-returning) and pre-battle reinforcements by direction
+			// sevenfm_AI: record initial local militia count (non-returning) and pre-battle reinforcements by direction
 			Reinforcements::State::AddNonReturningMilitia( (UINT16)(gpAttackDirs[ 0 ][0] + gpAttackDirs[ 0 ][1] + gpAttackDirs[ 0 ][2]) );
 			AddSoldierInitListMilitia( gpAttackDirs[ 0 ][0], gpAttackDirs[ 0 ][1], gpAttackDirs[ 0 ][2] );
 		}
@@ -272,7 +272,7 @@ void HandleMilitiaPromotions( void )
 		}
 	}
 
-	// Gemini: counter-only return of surviving automatic/pre-battle militia reinforcements after clean victory.
+	// sevenfm_AI: counter-only return of surviving automatic/pre-battle militia reinforcements after clean victory.
 	// ResetMilitia() runs TeamDropAll(MILITIA_TEAM) next so all gear drops safely onto the battle sector ground.
 	if ( gGameExternalOptions.fMilitiaReinforcementsReturnAfterBattle &&
 		Reinforcements::State::HasAnyMilitiaSent() &&

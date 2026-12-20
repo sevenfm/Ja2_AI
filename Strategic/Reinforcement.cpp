@@ -31,7 +31,7 @@ extern UINT8 GetTraversability( INT16 sStartSector, INT16 sEndSector );
 #include "Feature/Reinforcements/ReinforcementLogic.h"
 #include "Feature/Reinforcements/ReinforcementState.h"
 
-// Gemini: begin - unified reinforcement policy bridge (Phase 3 redesign)
+// sevenfm_AI: begin - unified reinforcement policy bridge (Phase 3 redesign)
 static Reinforcements::PolicyConfig BuildCurrentPolicyConfig()
 {
 	Reinforcements::PolicyConfig cfg;
@@ -151,7 +151,7 @@ BOOLEAN DoesEnemyNeedRadioOperatorInSector( INT16 sSectorX, INT16 sSectorY )
 		gGameExternalOptions.fAssignTraitsToEnemy != FALSE,
 		GetTownIdForSector(sSectorX, sSectorY) != BLANK_SECTOR) ? TRUE : FALSE;
 }
-// Gemini: end
+// sevenfm_AI: end
 
 void GetNumberOfEnemiesInFiveSectors(
 	INT16 sSectorX,
@@ -180,7 +180,7 @@ void GetNumberOfEnemiesInFiveSectors(
 	total.troops = (UINT16)(total.troops + ubNumTroops);
 	total.elites = (UINT16)(total.elites + ubNumElites);
 
-	// Gemini: use unified CanSectorReinforce policy for both stationary and mobile neighbor enemies
+	// sevenfm_AI: use unified CanSectorReinforce policy for both stationary and mobile neighbor enemies
 	if (gGameExternalOptions.gfAllowReinforcements)
 	{
 		for (UINT8 ubDir = 0; ubDir < 4; ++ubDir)
@@ -282,7 +282,7 @@ UINT16 CountAllMilitiaInFiveSectors( INT16 sMapX, INT16 sMapY, Reinforcements::C
 	if (!gGameExternalOptions.gfAllowReinforcements)
 		return ubResult;
 
-	// Gemini: respect explicit "No" from pre-battle militia prompt in Auto-Resolve
+	// sevenfm_AI: respect explicit "No" from pre-battle militia prompt in Auto-Resolve
 	if (eCtx == Reinforcements::Context::AutoResolve && IsMilitiaHelpDeclinedByPlayer())
 		return ubResult;
 
@@ -320,7 +320,7 @@ GROUP* GetEnemyGroupInSector( INT16 sMapX, INT16 sMapY )
 	curr = gpGroupList;
 	while( curr )
 	{
-		// Gemini: skip in-transit groups (fBetweenSectors) so teleporting reinforcements does not leave stale EVENT_GROUP_ARRIVAL
+		// sevenfm_AI: skip in-transit groups (fBetweenSectors) so teleporting reinforcements does not leave stale EVENT_GROUP_ARRIVAL
 		if( curr->ubSectorX == sMapX && curr->ubSectorY == sMapY && !curr->fPlayer && !curr->fBetweenSectors && curr->ubGroupID )
 			return curr;
 		curr = curr->next;
@@ -328,7 +328,7 @@ GROUP* GetEnemyGroupInSector( INT16 sMapX, INT16 sMapY )
 	return NULL;
 }
 
-// Gemini: pull eligible adjacent mobile enemy groups + up to ubMaxSoldiers stationary enemies (batched by direction)
+// sevenfm_AI: pull eligible adjacent mobile enemy groups + up to ubMaxSoldiers stationary enemies (batched by direction)
 UINT8 PullEnemyReinforcementWave( INT16 sMapX, INT16 sMapY, UINT8 ubMaxSoldiers, BOOLEAN fApplyArrivalAp )
 {
 	if (!gGameExternalOptions.gfAllowReinforcements || ubMaxSoldiers == 0)
@@ -458,21 +458,21 @@ UINT8 NumFreeMilitiaSlots()
 		if( !pSoldier->bActive )
 			ubNumFreeSlots++;
 	}
-	// Gemini: signed militia slot calculation prevents unsigned underflow when active militia > iMaxMilitiaPerSector
+	// sevenfm_AI: signed militia slot calculation prevents unsigned underflow when active militia > iMaxMilitiaPerSector
 	return Reinforcements::ComputeFreeMilitiaSlots(
 		ubNumFreeSlots,
 		(INT32)gGameExternalOptions.ubGameMaximumNumberOfRebels,
 		gGameExternalOptions.iMaxMilitiaPerSector);
 }
 
-// Gemini: deterministic wave-timer tactical militia reinforcements using unified CanSectorReinforce policy
+// sevenfm_AI: deterministic wave-timer tactical militia reinforcements using unified CanSectorReinforce policy
 void AddPossiblePendingMilitiaToBattle()
 {
 	// Check if no world is loaded, and is not underground level
 	if(!(gWorldSectorX > 0 && gWorldSectorY > 0 && gbWorldSectorZ == 0))//dnl ch57 161009
 		return;
 
-	// Gemini: no automatic militia reinforcements during an ambush (manual Radio Operator calls remain allowed)
+	// sevenfm_AI: no automatic militia reinforcements during an ambush (manual Radio Operator calls remain allowed)
 	if (gubEnemyEncounterCode == ENEMY_AMBUSH_CODE || gubEnemyEncounterCode == BLOODCAT_AMBUSH_CODE)
 		return;
 

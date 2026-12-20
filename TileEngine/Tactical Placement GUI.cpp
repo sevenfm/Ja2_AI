@@ -400,7 +400,7 @@ void InitTacticalPlacementGUI()
 			// WANNE: We always want to have edgepoints
 			CheckForValidMapEdge( &MercPtrs[ i ]->ubStrategicInsertionCode );
 
-			// Gemini: copy insertion code after CheckForValidMapEdge so edge redirects are preserved (upstream 1.13 09c0b0ad6)
+			// sevenfm_AI: copy insertion code after CheckForValidMapEdge so edge redirects are preserved (upstream 1.13 09c0b0ad6)
 			gMercPlacement[ giPlacements ].ubStrategicInsertionCode = MercPtrs[ i ]->ubStrategicInsertionCode;
 			
 			// Flugente: campaign stats

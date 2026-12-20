@@ -2153,7 +2153,7 @@ BOOLEAN InternalTacticalRemoveSoldier( UINT16 usSoldierIndex, BOOLEAN fRemoveVeh
 		return( FALSE );
 	}
 
-	// Gemini: clear reinforcement origin / arrival AP tracking so reused soldier slots never inherit stale flags
+	// sevenfm_AI: clear reinforcement origin / arrival AP tracking so reused soldier slots never inherit stale flags
 	if ( usSoldierIndex < Reinforcements::State::MAX_TRACKED_SOLDIERS )
 	{
 		Reinforcements::State::ClearSoldierTracking( (uint8_t)usSoldierIndex );

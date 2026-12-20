@@ -6978,13 +6978,13 @@ INT32 PickPocket(MERCPROFILESTRUCT *pProfile, UINT8 ppStart, UINT8 ppStop, UINT1
 
 bool BadGoggles(SOLDIERTYPE *pTeamSoldier)
 {
-	// Gemini: delegate to unified vision-goggle light check
+	// sevenfm_AI: delegate to unified vision-goggle light check
 	return ( InitialInventory::HasBadVisionGoggles( pTeamSoldier ) != FALSE );
 }
 
 void SwapGoggles(SOLDIERTYPE *pTeamSoldier)
 {
-	// Gemini: delegate to unified vision-goggle swap (never touches non-goggle face items)
+	// sevenfm_AI: delegate to unified vision-goggle swap (never touches non-goggle face items)
 	InitialInventory::SwapVisionGoggles( pTeamSoldier );
 }
 
@@ -7034,7 +7034,7 @@ void SwapGogglesUniformly(SOLDIERTYPE *pTeamSoldier, BOOLEAN fToNightVision)
 				for(UINT8 gear = HELMETPOS; gear <= VESTPOS; gear++)
 				{
 					pObj = &(pTeamSoldier->inv[gear]);
-					// Gemini: guard empty helmet/vest slot before indexing (*pObj)[0]
+					// sevenfm_AI: guard empty helmet/vest slot before indexing (*pObj)[0]
 					if (!pObj->exists())
 						continue;
 					for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
@@ -7085,7 +7085,7 @@ void SwapGogglesUniformly(SOLDIERTYPE *pTeamSoldier, BOOLEAN fToNightVision)
 				for(UINT8 gear = HELMETPOS; gear <= VESTPOS; gear++)
 				{
 					pObj = &(pTeamSoldier->inv[gear]);
-					// Gemini: guard empty helmet/vest slot before indexing (*pObj)[0]
+					// sevenfm_AI: guard empty helmet/vest slot before indexing (*pObj)[0]
 					if (!pObj->exists())
 						continue;
 					for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
@@ -7127,7 +7127,7 @@ void SwapGogglesUniformly(SOLDIERTYPE *pTeamSoldier, BOOLEAN fToNightVision)
 			for(UINT8 gear = HELMETPOS; gear <= VESTPOS; gear++)
 			{
 				pObj = &(pTeamSoldier->inv[gear]);
-				// Gemini: guard empty helmet/vest slot before indexing (*pObj)[0]
+				// sevenfm_AI: guard empty helmet/vest slot before indexing (*pObj)[0]
 				if (!pObj->exists())
 					continue;
 				for(attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)

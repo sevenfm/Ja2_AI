@@ -95,7 +95,12 @@ if ( CNewFeature::Evaluate( pEntity ) )
 // author: end
 ```
 
-*(Replace `author` with your contributor handle or feature tag so behavioral legacy edits can be located via a single text search.)*
+**Author Tag = Responsible Developer, Not the Tool:**
+- Replace `author` with the **GitHub handle of the developer responsible for the change**, so other developers know whom to contact with questions and every edit by that person can be found with a single text search.
+- **Manual edits:** `// <handle>: ...` (e.g., `// sevenfm: ...`).
+- **AI-generated or AI-assisted edits** made from a developer's account: `// <handle>_AI: ...` (e.g., `// sevenfm_AI: ...`, also `// sevenfm_AI: begin` / `// sevenfm_AI: end`).
+- **Never** use a bare AI tool/model name as the tag (`// Gemini:`, `// Claude:`, `// Codex:`, `// AI:`) — it does not identify who is responsible. AI agents must use the handle of the developer operating them; if that handle is unknown, ask.
+- The AI model name belongs in the commit message tag (see below), not in code comments.
 
 **Do NOT add inline comments for purely mechanical edits:**
 - Pure deletions or dead-code removal (`#if 0`, unused `extern`s, dead helpers) — never leave tombstone comments explaining what was removed; git history tracks deletions.

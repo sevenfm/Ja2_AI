@@ -1733,7 +1733,7 @@ UINT32 GetTankCannonIndex()
 
 
 
-// Gemini: extracted AI_ACTION_DROP_ITEM handling from ExecuteAction
+// sevenfm_AI: extracted AI_ACTION_DROP_ITEM handling from ExecuteAction
 static void ExecuteAIActionDropItem( SOLDIERTYPE *pSoldier )
 {
     //CHRISL: If we have a weapon in both hands, we need to drop the weapon that isn't usable
@@ -1762,7 +1762,7 @@ static void ExecuteAIActionDropItem( SOLDIERTYPE *pSoldier )
     // pSoldier->aiData.bAction = AI_ACTION_PENDING_ACTION;
 }
 
-// Gemini: extracted AI movement action pathing and dispatch from ExecuteAction
+// sevenfm_AI: extracted AI movement action pathing and dispatch from ExecuteAction
 static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTaunts )
 {
 	if ( fCheckCoverAndTaunts )
@@ -1995,7 +1995,7 @@ static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTa
 	return( TRUE );
 }
 
-// Gemini: extracted attack/throw/knife execution from ExecuteAction
+// sevenfm_AI: extracted attack/throw/knife execution from ExecuteAction
 static void ExecuteAIActionAttack( SOLDIERTYPE *pSoldier, UINT16 usHandItem )
 {
 	INT32 iRetCode;
@@ -2067,7 +2067,7 @@ if (iRetCode == ITEM_HANDLE_NOAPS && pSoldier->aiData.bAimTime > 0)
     {
         if ( iRetCode != ITEM_HANDLE_BROKEN ) // if the item broke, this is 'legal' and doesn't need reporting
         {
-            // Gemini: match format specifier to INT32 iRetCode
+            // sevenfm_AI: match format specifier to INT32 iRetCode
             DebugAI( String( "AI %d got error code %d from HandleItem, doing action %d, has %d APs... aborting deadlock!", pSoldier->ubID, iRetCode, pSoldier->aiData.bAction, pSoldier->bActionPoints ) );
             ScreenMsg( FONT_MCOLOR_LTRED, MSG_BETAVERSION, L"AI %d got error code %ld from HandleItem, doing action %d... aborting deadlock!", pSoldier->ubID, iRetCode, pSoldier->aiData.bAction );
         }
@@ -2077,7 +2077,7 @@ if (iRetCode == ITEM_HANDLE_NOAPS && pSoldier->aiData.bAimTime > 0)
     }
 }
 
-// Gemini: extracted red/yellow alert radio execution from ExecuteAction
+// sevenfm_AI: extracted red/yellow alert radio execution from ExecuteAction
 static void ExecuteAIActionAlert( SOLDIERTYPE *pSoldier )
 {
 	if ( pSoldier->aiData.bAction == AI_ACTION_RED_ALERT )
@@ -2122,7 +2122,7 @@ static void ExecuteAIActionAlert( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted door open/close/lock/unlock execution from ExecuteAction
+// sevenfm_AI: extracted door open/close/lock/unlock execution from ExecuteAction
 static void ExecuteAIActionDoor( SOLDIERTYPE *pSoldier )
 {
     STRUCTURE *		pStructure;
@@ -2161,7 +2161,7 @@ static void ExecuteAIActionDoor( SOLDIERTYPE *pSoldier )
     InteractWithInteractiveObject( pSoldier, pStructure, ubDirection );
 }
 
-// Gemini: extracted AI_ACTION_JUMP_WINDOW execution from ExecuteAction
+// sevenfm_AI: extracted AI_ACTION_JUMP_WINDOW execution from ExecuteAction
 static void ExecuteAIActionJumpWindow( SOLDIERTYPE *pSoldier )
 {
 	pSoldier->BeginSoldierJumpWindowAI();
@@ -2191,7 +2191,7 @@ static void ExecuteAIActionJumpWindow( SOLDIERTYPE *pSoldier )
 	ActionDone( pSoldier );
 }
 
-// Gemini: extracted AI_ACTION_USE_SKILL execution from ExecuteAction
+// sevenfm_AI: extracted AI_ACTION_USE_SKILL execution from ExecuteAction
 static void ExecuteAIActionUseSkill( SOLDIERTYPE *pSoldier )
 {
 	UINT8 ubID = NOBODY;
@@ -2214,7 +2214,7 @@ static void ExecuteAIActionUseSkill( SOLDIERTYPE *pSoldier )
 	ActionDone(pSoldier);
 }
 
-// Gemini: extracted AI_ACTION_PLANT_BOMB execution from ExecuteAction
+// sevenfm_AI: extracted AI_ACTION_PLANT_BOMB execution from ExecuteAction
 static void ExecuteAIActionPlantBomb( SOLDIERTYPE *pSoldier )
 {
 	if (pSoldier->inv[HANDPOS].exists() &&
@@ -2327,7 +2327,7 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
 	}
 #endif
 
-	// Gemini: match format specifier to UINT32 GetJA2Clock()
+	// sevenfm_AI: match format specifier to UINT32 GetJA2Clock()
 	DebugAI( String( "%d does %s (action data %d) at time %u", pSoldier->ubID, szAction[pSoldier->aiData.bAction], pSoldier->aiData.usActionData, GetJA2Clock() ) );
 
 	// 0verhaul:  The decideaction stage does so many path plots and overrides that

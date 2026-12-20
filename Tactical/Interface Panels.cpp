@@ -8517,7 +8517,7 @@ void AbandonBoxingCallback( UINT8 ubExitValue )
 	if ( ubExitValue == MSG_BOX_RETURN_YES )
 	{
 		// ok, proceed!
-		// Gemini: cleanly exit boxing (reset AI boxer neutrality, clear flags, unlock UI) before entering map screen
+		// sevenfm_AI: cleanly exit boxing (reset AI boxer neutrality, clear flags, unlock UI) before entering map screen
 		ExitBoxing();
 		ClearAllBoxerFlags();
 		guiPendingOverrideEvent = LU_ENDUILOCK;
@@ -10990,7 +10990,7 @@ void DrawTacticalPanel(SOLDIERTYPE* pSoldier)
 	{
 		// show remaining enemies in sector
 		UINT8 ubArmy = NumEnemiesInSector(gWorldSectorX, gWorldSectorY);
-		// Gemini: guard against underground underflow via ComputeNearbyReinforcementCount
+		// sevenfm_AI: guard against underground underflow via ComputeNearbyReinforcementCount
 		UINT8 ubReinforcements = (UINT8)Reinforcements::ComputeNearbyReinforcementCount(
 			NumEnemiesInFiveSectors(gWorldSectorX, gWorldSectorY, TRUE),
 			NumEnemiesInAnySector(gWorldSectorX, gWorldSectorY, gbWorldSectorZ),
@@ -11030,7 +11030,7 @@ void DrawTacticalPanel(SOLDIERTYPE* pSoldier)
 				sY = gsPanelWindowY;
 				if (SectorJammed())
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_BEIGE, sX, sY, pStr);
-				// Gemini: use unified ENEMY_RADIO_OPERATOR_REINFORCEMENTS (0/1/2) check
+				// sevenfm_AI: use unified ENEMY_RADIO_OPERATOR_REINFORCEMENTS (0/1/2) check
 				else if (DoesEnemyNeedRadioOperatorInSector(gWorldSectorX, gWorldSectorY) && !TeamHasActiveRadioOperator(ENEMY_TEAM))
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_METALGRAY, sX, sY, pStr);
 				else

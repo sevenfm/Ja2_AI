@@ -182,7 +182,7 @@ void HandleTacticalEndTurn( )
 	// decay AI warning values from corpses
 	DecayRottingCorpseAIWarnings();
 
-	// Gemini: advance reinforcement wave turn counter in real-time tactical mode
+	// sevenfm_AI: advance reinforcement wave turn counter in real-time tactical mode
 	Reinforcements::State::IncrementBattleTurnCounter();
 
 	// sevenfm: always allow check to add enemies that are already in this sector, moved options/jammed checks to AddPossiblePendingEnemiesToBattle

@@ -1179,7 +1179,7 @@ BOOLEAN CheckStandardConditionsForDirection( INT16 sSMapX, INT16 sSMapY, INT16 s
 	if ( fForBattle && fReadyForBattle )
 	{
 		// Is reinforcement allowed only in cities?
-		// Gemini: legacy battle-direction fallback aligned with REINFORCEMENTS_SCOPE
+		// sevenfm_AI: legacy battle-direction fallback aligned with REINFORCEMENTS_SCOPE
 		if (gGameExternalOptions.ubReinforcementsScope == 1)
 		{
 			// Make sure both origin and destination are cities.
@@ -1762,7 +1762,7 @@ void DoMilitiaHelpFromAdjacentSectors( INT16 sMapX, INT16 sMapY )
 
 	guiDirNumber = 0;
 
-	// Gemini: use unified BattleStart militia policy and respect MIN_MILITIA_GARRISON_REMAINING
+	// sevenfm_AI: use unified BattleStart militia policy and respect MIN_MILITIA_GARRISON_REMAINING
 	uiDirNumber = GetReinforcingAdjacentSectors(
 		sMapX,
 		sMapY,
@@ -1871,7 +1871,7 @@ BOOLEAN CallMilitiaReinforcements( INT16 sTargetMapX, INT16 sTargetMapY, INT16 s
 		return FALSE;
 	}
 
-	// Gemini: enforce unified RadioCall scope policy (RADIO_CALL_IGNORE_SCOPE; always ignores roaming/min-garrison)
+	// sevenfm_AI: enforce unified RadioCall scope policy (RADIO_CALL_IGNORE_SCOPE; always ignores roaming/min-garrison)
 	if ( !CanSectorReinforce( sTargetMapX, sTargetMapY, sSrcMapX, sSrcMapY, Reinforcements::Faction::Militia, Reinforcements::Context::RadioCall, 0 ) )
 	{
 		return FALSE;
@@ -1911,7 +1911,7 @@ BOOLEAN CallMilitiaReinforcements( INT16 sTargetMapX, INT16 sTargetMapY, INT16 s
 	BOOLEAN wantreinforcements = (gTacticalStatus.uiFlags & WANT_MILITIA_REINFORCEMENTS);
 	gTacticalStatus.uiFlags |= WANT_MILITIA_REINFORCEMENTS;
 
-	// Gemini: manual Radio Operator calls apply Arrival AP%, and count as non-returning militia
+	// sevenfm_AI: manual Radio Operator calls apply Arrival AP%, and count as non-returning militia
 	Reinforcements::State::AddNonReturningMilitia( sMilitiaMoved );
 	PrepareMilitiaForTactical(FALSE, TRUE);
 
@@ -1946,7 +1946,7 @@ BOOLEAN CallMilitiaReinforcementsNoTactical( INT16 sTargetMapX, INT16 sTargetMap
 		return FALSE;
 	}
 
-	// Gemini: enforce ALLOW_STRATEGIC_RADIO_MILITIA_CALL and unified RadioCall scope policy
+	// sevenfm_AI: enforce ALLOW_STRATEGIC_RADIO_MILITIA_CALL and unified RadioCall scope policy
 	if ( !gGameExternalOptions.fAllowStrategicRadioMilitiaCall ||
 		!CanSectorReinforce( sTargetMapX, sTargetMapY, sSrcMapX, sSrcMapY, Reinforcements::Faction::Militia, Reinforcements::Context::RadioCall, 0 ) )
 	{
@@ -1960,7 +1960,7 @@ BOOLEAN CallMilitiaReinforcementsNoTactical( INT16 sTargetMapX, INT16 sTargetMap
 	return ( sMilitiaMoved > 0 );
 }
 
-// Gemini: defer militia relocation until player actually enters tactical (avoids premature move on Retreat/Auto-Resolve)
+// sevenfm_AI: defer militia relocation until player actually enters tactical (avoids premature move on Retreat/Auto-Resolve)
 static BOOLEAN gfPendingMilitiaHelp = FALSE;
 static BOOLEAN gfPlayerDeclinedMilitiaHelp = FALSE;
 
@@ -1994,13 +1994,13 @@ void MSCallBack( UINT8 ubResult )
 	if( ubResult == MSG_BOX_RETURN_YES )
 	{
 		gTacticalStatus.uiFlags |= WANT_MILITIA_REINFORCEMENTS;
-		// Gemini: defer DoMilitiaHelpFromAdjacentSectors until GoToSectorCallback
+		// sevenfm_AI: defer DoMilitiaHelpFromAdjacentSectors until GoToSectorCallback
 		gfPendingMilitiaHelp = TRUE;
 		gfPlayerDeclinedMilitiaHelp = FALSE;
 	}
 	else
 	{
-		// Gemini: remember explicit "No" so Auto-Resolve respects the player's choice
+		// sevenfm_AI: remember explicit "No" so Auto-Resolve respects the player's choice
 		gfPlayerDeclinedMilitiaHelp = TRUE;
 	}
 }

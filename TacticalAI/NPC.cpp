@@ -2397,7 +2397,7 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 			}
 			else if ( pQuotePtr->usGiftItem != 0 )
 			{
-				// Gemini: suppress Darren record 32's redundant MONEY gift only when 087.npc actually matches the boxing double-give pattern
+				// sevenfm_AI: suppress Darren record 32's redundant MONEY gift only when 087.npc actually matches the boxing double-give pattern
 				// (record 23 runs NPC_ACTION_DARREN_PAYS_PLAYER and triggers DARREN:32), so mods reusing profile 87 with custom scripts are unaffected
 				BOOLEAN fSkipRedundantDarrenPayout = ( ubNPC == DARREN &&
 					ubRecordNum == 32 &&

@@ -1578,7 +1578,7 @@ void SetGridNoForTraitDisplay( INT32 sGridNo )
 
 void DisplayTraitRange( const BOOLEAN& forceUpdate )
 {
-	// Gemini: cast -1 to UINT16 (matching DisplayCover/DisplayMines) so wait == -1 check is reachable
+	// sevenfm_AI: cast -1 to UINT16 (matching DisplayCover/DisplayMines) so wait == -1 check is reachable
 	if ( gGameExternalOptions.ubCoverDisplayUpdateWait == (UINT16)-1 )
 	{
 		return;

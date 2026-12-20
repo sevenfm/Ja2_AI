@@ -22,7 +22,7 @@ namespace SaveSectionsData
 
 	// travnik: идентификаторы служебных секций. 0 зарезервирован как невалидный.
 	const UINT32 SAVE_SECTION_INVALID        = 0x00000000;
-	// Gemini: per-battle reinforcement wave timers, militia origin tracking, and arrival AP flags
+	// sevenfm_AI: per-battle reinforcement wave timers, militia origin tracking, and arrival AP flags
 	const UINT32 SAVE_SECTION_REINFORCEMENTS = 0x00000001;
 	const UINT32 SAVE_SECTION_END            = 0xFFFFFFF0;
 

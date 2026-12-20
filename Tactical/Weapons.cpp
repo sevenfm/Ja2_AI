@@ -3025,7 +3025,7 @@ BOOLEAN InRange( SOLDIERTYPE *pSoldier, INT32 sGridNo )
 
 UINT32 CalcNewChanceToHitGun(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 ubAimTime, UINT8 ubAimPos )
 {
-	// Gemini: delegate NCTH calculation to Tactical/NCTH.cpp
+	// sevenfm_AI: delegate NCTH calculation to Tactical/NCTH.cpp
 	NCTHCalculator calc(pSoldier, sGridNo, ubAimTime, ubAimPos);
 	return calc.Calculate();
 }
@@ -6314,7 +6314,7 @@ UINT32 CalcChanceToHitGun(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sAimTime, 
 	if(UsingNewCTHSystem() == true)
 		return CalcNewChanceToHitGun(pSoldier, sGridNo, sAimTime, ubAimPos);
 
-	// Gemini: delegate OCTH calculation to Tactical/OCTH.cpp
+	// sevenfm_AI: delegate OCTH calculation to Tactical/OCTH.cpp
 	OCTHCalculator calc(pSoldier, sGridNo, sAimTime, ubAimPos);
 	return calc.Calculate();
 }

@@ -14,7 +14,7 @@ extern "C" {
 extern	CHAR16		zVersionLabel[256];
 extern	CHAR8		czVersionNumber[16];
 extern	CHAR16		zTrackingNumber[16];
-// Gemini: full build revision string (e.g. "r3335 (e8566b7) [Release]") for logs and crash reports
+// sevenfm_AI: full build revision string (e.g. "r3335 (e8566b7) [Release]") for logs and crash reports
 extern	CHAR8		czBuildInfo[128];
 
 

@@ -76,7 +76,7 @@ namespace AI
             {
 				if (get_npc()->IsTank())
 					get_npc()->aiData.bAction = TankDecideActionGreen(get_npc());
-				// Gemini: route active boxers and neutral/non-combatant civilians to dedicated AI
+				// sevenfm_AI: route active boxers and neutral/non-combatant civilians to dedicated AI
 				else if (get_npc()->IsBoxer())
 					get_npc()->aiData.bAction = BoxerDecideActionGreen(get_npc());
 				else if (IsNeutralCivilianAI(get_npc()))
@@ -97,7 +97,7 @@ namespace AI
                     case STATUS_GREEN:
 						if (get_npc()->IsTank())
 							get_npc()->aiData.bAction = TankDecideActionGreen(get_npc());
-						// Gemini: route active boxers and neutral/non-combatant civilians to dedicated AI
+						// sevenfm_AI: route active boxers and neutral/non-combatant civilians to dedicated AI
 						else if (get_npc()->IsBoxer())
 							get_npc()->aiData.bAction = BoxerDecideActionGreen(get_npc());
 						else if (IsNeutralCivilianAI(get_npc()))

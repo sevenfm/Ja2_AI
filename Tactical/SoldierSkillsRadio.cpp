@@ -212,7 +212,7 @@ BOOLEAN	SOLDIERTYPE::CanUseSkill(INT8 iSkill, BOOLEAN fAPCheck, INT32 sGridNo, I
 				canuse = TRUE;
 			break;
 		
-		// Gemini: delegate display-mode availability checks to TacticalActionAvailable
+		// sevenfm_AI: delegate display-mode availability checks to TacticalActionAvailable
 		case SKILLS_DISPLAY_OFF:
 			canuse = TacticalActionAvailable(TACTICAL_ACTION_DISPLAY_OFF);
 			break;
@@ -575,7 +575,7 @@ BOOLEAN SOLDIERTYPE::UseSkill(UINT8 iSkill, INT32 usMapPos, INT8 bLevel, UINT32 
 
 		break;
 
-	// Gemini: delegate display-mode actions to ExecuteTacticalAction
+	// sevenfm_AI: delegate display-mode actions to ExecuteTacticalAction
 	case SKILLS_DISPLAY_OFF:
 		ExecuteTacticalAction(TACTICAL_ACTION_DISPLAY_OFF);
 		break;
@@ -683,7 +683,7 @@ BOOLEAN SOLDIERTYPE::UseSkill(UINT8 iSkill, INT32 usMapPos, INT8 bLevel, UINT32 
 	case SKILLS_SQUAD_PICKUP_BACKPACKS:
 		HandleTBPickUpBackpacks(FALSE);
 		break;
-	// Gemini: delegate overlapping sector & inventory actions to ExecuteTacticalAction
+	// sevenfm_AI: delegate overlapping sector & inventory actions to ExecuteTacticalAction
 	case SKILLS_SECTOR_AUTO_BANDAGE:
 		ExecuteTacticalAction(TACTICAL_ACTION_AUTO_BANDAGE);
 		break;

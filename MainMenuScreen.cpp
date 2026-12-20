@@ -97,7 +97,7 @@ MAIN_MENU_VALUES gMainMenulayout[MAX_MAIN_MENU_IMAGE];
 
 extern void InitSightRange(); //lal
 
-// Gemini: begin - combined startup check for +AI interface assets
+// sevenfm_AI: begin - combined startup check for +AI interface assets
 static BOOLEAN sfCheckedStartupInterfaceAssets = FALSE;
 
 static void StartupAssetWarningMsgBoxCallback( UINT8 bExitValue )
@@ -185,13 +185,13 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 
 	return( FALSE );
 }
-// Gemini: end
+// sevenfm_AI: end
 
 UINT32	MainMenuScreenInit( )
 {
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Version Label: %S", zVersionLabel ));
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Version #:	 %s", czVersionNumber ));
-	// Gemini: log full build revision info (hash + config)
+	// sevenfm_AI: log full build revision info (hash + config)
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Build Info:  %s", czBuildInfo ));
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Tracking #:	%S", zTrackingNumber ));
 
@@ -263,7 +263,7 @@ UINT32	MainMenuScreenHandle( )
 
 	EndFrameBufferRender( );
 
-	// Gemini: begin - show one-time warning if +AI interface assets are missing/outdated
+	// sevenfm_AI: begin - show one-time warning if +AI interface assets are missing/outdated
 	if ( !sfCheckedStartupInterfaceAssets )
 	{
 		sfCheckedStartupInterfaceAssets = TRUE;
@@ -272,7 +272,7 @@ UINT32	MainMenuScreenHandle( )
 			return( MAINMENU_SCREEN );
 		}
 	}
-	// Gemini: end
+	// sevenfm_AI: end
 
 	HandleMainMenuKeyboardInput();
 	HandleMainMenuScreen();
@@ -865,7 +865,7 @@ void RenderMainMenu()
 	DrawTextToScreen( L"FONT14HUMANIST: ƒ¿¡¬«À»… œ÷“”‘‹Ÿ⁄€‰‡·‚ÁÎËÈÍÔˆÚÛÙ¸˘˙˚ÃŒÏÓ"/*gzCopyrightText[ 0 ]*/, 0, 465, 640, FONT14HUMANIST, FONT_MCOLOR_WHITE, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED );
 #else
 	DrawTextToScreen( gzCopyrightText[ 0 ], 0, SCREEN_HEIGHT - 20, SCREEN_WIDTH, FONT10ARIAL, FONT_MCOLOR_WHITE, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
-	// Gemini: display build revision in bottom-left corner of main menu
+	// sevenfm_AI: display build revision in bottom-left corner of main menu
 	{
 		CHAR16 wzRevision[ 32 ];
 		swprintf( wzRevision, L"%S", czVersionNumber );

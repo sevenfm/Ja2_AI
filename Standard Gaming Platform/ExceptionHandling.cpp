@@ -96,7 +96,7 @@ INT32 RecordExceptionInfo( EXCEPTION_POINTERS *pExceptInfo )
 #ifdef JA2
 
 	//Dispay Ja's version number
-	// Gemini: include full build revision info (hash + config) in crash report header
+	// sevenfm_AI: include full build revision info (hash + config) in crash report header
 	ErrorLog( hFile, "%S: %s.	%S",zVersionLabel, czBuildInfo, zTrackingNumber );
 
 	//Insert a new line

@@ -7571,7 +7571,7 @@ void MoveBullet( INT32 iBullet )
 				{
 					pBullet->qCurrX += pBullet->qIncrX;
 					pBullet->qCurrY += pBullet->qIncrY;
-					// Gemini: restore mid-tile roof collision check (previously skipped in SP due to inverted MP condition)
+					// sevenfm_AI: restore mid-tile roof collision check (previously skipped in SP due to inverted MP condition)
 					if ( pRoofStructure )
 					{
 						qLastZ = pBullet->qCurrZ;

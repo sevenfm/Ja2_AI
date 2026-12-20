@@ -32,7 +32,7 @@ namespace
 	const SectionEntry gRegistry[] =
 	{
 		// travnik: { uiId, pWrite, pRead, pReset },
-		// Gemini: persist reinforcement wave timers, militia return origins, and arrival AP flags
+		// sevenfm_AI: persist reinforcement wave timers, militia return origins, and arrival AP flags
 		{ SAVE_SECTION_REINFORCEMENTS, Reinforcements::State::WriteSaveSection, Reinforcements::State::ReadSaveSection, Reinforcements::State::ResetSaveSection },
 		{ SAVE_SECTION_INVALID, NULL, NULL, NULL },	// travnik: терминатор реестра
 	};

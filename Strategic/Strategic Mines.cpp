@@ -847,7 +847,7 @@ UINT8 GetHeadMinerIndexForMine( INT8 bMineIndex )
 
 void IssueHeadMinerQuote( INT8 bMineIndex, UINT8 ubQuoteType )
 {
-	// Gemini: use INT8 to match GetHeadMinerIndexForMine() so == -1 check is reachable
+	// sevenfm_AI: use INT8 to match GetHeadMinerIndexForMine() so == -1 check is reachable
 	INT8 ubHeadMinerIndex = 0;
 	UINT16 usHeadMinerProfileId = 0;
 	INT8 bQuoteNum = 0;

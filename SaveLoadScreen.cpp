@@ -1604,7 +1604,7 @@ BOOLEAN DisplaySaveGameEntry( INT32 bEntryID )
 			swprintf( zDifString, L"%s %s", gzGIOScreenText[ GIO_EASY_TEXT + SaveGameHeader.sInitialGameOptions.ubDifficultyLevel - 1 ], zSaveLoadText[ SLG_DIFF ] );
 
 			//make a string containing the extended options
-			// Gemini: include saved build revision (zGameVersionNumber) in CTRL info line
+			// sevenfm_AI: include saved build revision (zGameVersionNumber) in CTRL info line
 			CHAR8		zSaveBuild[ GAME_VERSION_LENGTH ];
 			strncpy( zSaveBuild, SaveGameHeader.zGameVersionNumber, GAME_VERSION_LENGTH - 1 );
 			zSaveBuild[ GAME_VERSION_LENGTH - 1 ] = '\0';

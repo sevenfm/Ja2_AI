@@ -2411,7 +2411,7 @@ static int l_SetMercProfiles(lua_State *L)
 		if (z <= 3)
 			pProfile->bSectorZ = z;
 
-		// Gemini: compare unsigned locals against (UINT16)-1 / (UINT8)-1 so omitted Lua keys do not overwrite profile data
+		// sevenfm_AI: compare unsigned locals against (UINT16)-1 / (UINT8)-1 so omitted Lua keys do not overwrite profile data
 		if (usEyesX != (UINT16)-1)
 			pProfile->usEyesX = usEyesX;
 
@@ -12915,7 +12915,7 @@ static int l_GiveExp(lua_State* L)
 
 static int l_HealBoxers(lua_State* L)
 {
-	// Gemini: delegate to C++ HealBoxers() so sector D5, bActive, and alive (bLife > 0) guards apply consistently
+	// sevenfm_AI: delegate to C++ HealBoxers() so sector D5, bActive, and alive (bLife > 0) guards apply consistently
 	HealBoxers();
 	return 0;
 }

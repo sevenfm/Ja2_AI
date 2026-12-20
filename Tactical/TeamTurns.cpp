@@ -395,7 +395,7 @@ void EndTurn(UINT8 ubNextTeam)
 	}
 	else
 	{
-		// Gemini: advance per-battle reinforcement wave turn counter once per full round
+		// sevenfm_AI: advance per-battle reinforcement wave turn counter once per full round
 		Reinforcements::State::IncrementBattleTurnCounter();
 
 		// sevenfm: always allow check to add enemies that are already in this sector, moved options/jammed checks to AddPossiblePendingEnemiesToBattle
@@ -518,7 +518,7 @@ void EndTurnEvents( void )
 	}
 	__except( EXCEPTION_EXECUTE_HANDLER )
 	{
-		// Gemini: match format specifier to DWORD (unsigned long) GetExceptionCode()
+		// sevenfm_AI: match format specifier to DWORD (unsigned long) GetExceptionCode()
 		DebugAI(String("EXCEPTION in DecaySmokeEffects! Code: 0x%08lx", GetExceptionCode()));
 	}
 	DebugAI(String("EndTurnEvents: DecaySmokeEffects done"));
@@ -635,7 +635,7 @@ void BeginTeamTurn( UINT8 ubTeam )
 					// decay personal opplist, and refresh APs and BPs
 					pSoldier->EVENT_BeginMercTurn( FALSE, 0 );
 
-					// Gemini: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT after BeginTeamTurn refreshes APs
+					// sevenfm_AI: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT after BeginTeamTurn refreshes APs
 					if ( Reinforcements::State::ConsumeArrivalApPending( pSoldier->ubID ) )
 					{
 						pSoldier->bActionPoints = Reinforcements::ScaleArrivalActionPoints(

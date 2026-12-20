@@ -436,7 +436,7 @@ INVTYPE* GearGetRandomLBE(INT8 min_coolness = -1, INT8 max_coolness = -1, UINT8 
 
 		if (min_coolness > -1 && (*it)->ubCoolness < min_coolness) continue;
 		if (max_coolness > -1 && (*it)->ubCoolness > max_coolness) continue;
-		// Gemini: compare UINT8 lbe_type against (UINT8)-1 so default parameter does not reject all LBE items
+		// sevenfm_AI: compare UINT8 lbe_type against (UINT8)-1 so default parameter does not reject all LBE items
 		if (lbe_type != (UINT8)-1 && lbe->lbeClass	!= lbe_type) continue;
 
 		candidates.push_back(*it);

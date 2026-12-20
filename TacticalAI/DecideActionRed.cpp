@@ -41,7 +41,7 @@
 	#include "Strategic AI.h"
 
 
-// Gemini: extracted DecideActionRed from TacticalAI/DecideAction.cpp into LegacyDecideRed
+// sevenfm_AI: extracted DecideActionRed from TacticalAI/DecideAction.cpp into LegacyDecideRed
 
 class LegacyDecideRed : protected LegacyDecideCombatBase
 {

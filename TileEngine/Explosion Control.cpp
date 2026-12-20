@@ -2869,7 +2869,7 @@ void SpreadEffect(INT32 sGridNo, UINT8 ubRadius, UINT16 usItem, UINT8 ubOwner, B
 		break;
 	}
 
-	// Gemini: restore mustard gas campaign stats (previously trapped inside dead MP block)
+	// sevenfm_AI: restore mustard gas campaign stats (previously trapped inside dead MP block)
 	if (fSubsequent != ERASE_SPREAD_EFFECT &&
 		Explosive[Item[usItem].ubClassIndex].ubType == EXPLOSV_MUSTGAS &&
 		ubOwner < TOTAL_SOLDIERS && MercPtrs[ubOwner] != NULL)

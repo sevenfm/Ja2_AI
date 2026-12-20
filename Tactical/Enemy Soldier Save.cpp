@@ -1231,7 +1231,7 @@ BOOLEAN NewWayOfLoadingCiviliansFromTempFile()
 						if( curr->pDetailedPlacement->bLife > 0 && curr->pDetailedPlacement->bLife < curr->pDetailedPlacement->bLifeMax )
 						{
 							INT32 iNewLife;
-							// Gemini: match offline San Mona boxer healing to HealBoxers() (Random(2) HP/hour) instead of +4 HP/hour
+							// sevenfm_AI: match offline San Mona boxer healing to HealBoxers() (Random(2) HP/hour) instead of +4 HP/hour
 							if ( IsBoxingSector() &&
 								 curr->pBasicPlacement->bTeam == CIV_TEAM &&
 								 IsBoxerGridNo( curr->pDetailedPlacement->sInsertionGridNo ) )

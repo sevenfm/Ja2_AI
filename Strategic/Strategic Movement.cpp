@@ -1249,7 +1249,7 @@ BOOLEAN CheckConditionsForBattle( GROUP *pGroup )
 
 		if( pPlayerDialogGroup )
 		{
-			// Gemini: moved MilitiaHelpFromAdjacentSectors into InitPreBattleInterface after encounter/ambush type is resolved
+			// sevenfm_AI: moved MilitiaHelpFromAdjacentSectors into InitPreBattleInterface after encounter/ambush type is resolved
 			PrepareForPreBattleInterface( pPlayerDialogGroup, pGroup );
 		}
 		return TRUE;

@@ -24,7 +24,7 @@
 	#include "SmokeEffects.h"
 	#include "SkillCheck.h"
 
-// Gemini: separated true neutral and non-combatant civilian AI from TacticalAI/DecideAction.cpp
+// sevenfm_AI: separated true neutral and non-combatant civilian AI from TacticalAI/DecideAction.cpp
 
 #define CENTER_OF_RING 11237//dnl!!!
 
@@ -86,7 +86,7 @@ static INT8 CivilianHandleBoxingSpectatorOrRingExit( SOLDIERTYPE *pSoldier, BOOL
 		UINT16 usRoom;
 		UINT8 ubLoop;
 
-		// Gemini: gate Room 29 check on IsBoxingSector() so civilians in Room 29 on other maps are not ejected
+		// sevenfm_AI: gate Room 29 check on IsBoxingSector() so civilians in Room 29 on other maps are not ejected
 		if ( IsBoxingSector() && InARoom(pSoldier->sGridNo, &usRoom) && usRoom == BOXING_RING )
 		{
 			*pfHandled = TRUE;

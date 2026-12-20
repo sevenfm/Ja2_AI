@@ -3052,7 +3052,7 @@ void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNu
 			UpdateMercInSector( pSoldier, gWorldSectorX, gWorldSectorY, 0 );
 		}
 		
-		// Gemini: apply Arrival AP% on mid-battle militia arrivals
+		// sevenfm_AI: apply Arrival AP% on mid-battle militia arrivals
 		if ( fApplyArrivalAp )
 		{
 			if ( gTacticalStatus.uiFlags & TURNBASED )
@@ -3068,7 +3068,7 @@ void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNu
 		}
 
 		// Flugente: campaign stats
-		// Gemini: militia belong to MILITIA_TEAM, not OUR_TEAM
+		// sevenfm_AI: militia belong to MILITIA_TEAM, not OUR_TEAM
 		if ( pSoldier->bTeam == OUR_TEAM || pSoldier->bTeam == MILITIA_TEAM )
 			gCurrentIncident.usIncidentFlags |= INCIDENT_REINFORCEMENTS_PLAYERSIDE;
 		else

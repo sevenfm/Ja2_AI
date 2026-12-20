@@ -2530,7 +2530,7 @@ void PrepareLoadedSector()
 #ifdef _DEBUG
 	LogAssertDiagnostic( "PrepareLoadedSector: begin" );
 #endif
-	// Gemini: reset per-battle reinforcement wave timers, militia origins, and arrival AP flags on sector load
+	// sevenfm_AI: reset per-battle reinforcement wave timers, militia origins, and arrival AP flags on sector load
 	Reinforcements::State::ResetForBattle();
 
 	BOOLEAN fEnemyPresenceInThisSector = FALSE;
@@ -2852,7 +2852,7 @@ void HandleQuestCodeOnSectorEntry( INT16 sNewSectorX, INT16 sNewSectorY, INT8 bN
 
 void HandleQuestCodeOnSectorExit( INT16 sOldSectorX, INT16 sOldSectorY, INT8 bOldSectorZ )
 {
-	// Gemini: clear cached boxer soldier IDs when leaving San Mona boxing sector (D5)
+	// sevenfm_AI: clear cached boxer soldier IDs when leaving San Mona boxing sector (D5)
 	if ( sOldSectorX == BOXING_SECTOR_X && sOldSectorY == BOXING_SECTOR_Y && bOldSectorZ == BOXING_SECTOR_Z )
 	{
 		ResetBoxerIDs();

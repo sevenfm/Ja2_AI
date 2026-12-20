@@ -1978,7 +1978,7 @@ UINT8 CountFriendsLastAttackHit( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDi
 			pFriend->stats.bLife >= OKLIFE &&
 			pFriend->aiData.bOrders > ONGUARD &&
 			PythSpacesAway( sGridNo, pFriend->sGridNo ) <= sDistance &&
-			// Gemini: LastAttackHit() returns BOOLEAN, comparing != NOWHERE (-1) was always true
+			// sevenfm_AI: LastAttackHit() returns BOOLEAN, comparing != NOWHERE (-1) was always true
 			(pFriend->LastAttackHit() || pFriend->usSoldierFlagMask2 & SOLDIER_SUCCESSFUL_ATTACK || pFriend->LastTargetSuppressed()))
 		{
 			ubFriendCount++;

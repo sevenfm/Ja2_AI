@@ -46,7 +46,7 @@ extern void ClearAllBoxerFlags( void );
 // sevenfm:
 void HealBoxers(void);
 
-// Gemini: sector/item validation and boxer lifecycle helpers
+// sevenfm_AI: sector/item validation and boxer lifecycle helpers
 extern BOOLEAN IsBoxingSector( void );
 extern void ResetBoxerIDs( void );
 extern BOOLEAN IsBoxerGridNo( INT32 sGridNo );

@@ -491,7 +491,7 @@ typedef struct
 
 } GENERAL_SAVE_INFO;
 
-// Gemini: compile-time savegame ABI guards (update only with explicit savegame migration)
+// sevenfm_AI: compile-time savegame ABI guards (update only with explicit savegame migration)
 static_assert( sizeof( GAME_OPTIONS ) == 515, "GAME_OPTIONS ABI changed - adjust ubFiller or bump savegame version" );
 static_assert( sizeof( MEANWHILE_DEFINITION ) == 8, "MEANWHILE_DEFINITION ABI changed - breaks savegames" );
 static_assert( sizeof( KEY_ON_RING ) == 2, "KEY_ON_RING ABI changed - breaks savegames" );
@@ -3107,7 +3107,7 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 
 	SaveGameHeader.uiSavedGameVersion = SAVE_GAME_VERSION;
 	wcscpy( SaveGameHeader.sSavedGameDesc, pGameDesc );
-	// Gemini: bounded copy of build revision into save header
+	// sevenfm_AI: bounded copy of build revision into save header
 	strncpy( SaveGameHeader.zGameVersionNumber, czVersionNumber, GAME_VERSION_LENGTH - 1 );
 	SaveGameHeader.zGameVersionNumber[ GAME_VERSION_LENGTH - 1 ] = '\0';
 

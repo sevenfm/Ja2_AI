@@ -715,7 +715,7 @@ UINT8 LightTrueLevel( INT32 sGridNo, INT16 bLevel )
 	LEVELNODE * pNode;
 	INT32 iSum;
 
-	// Gemini: guard against out-of-bounds gridNo before indexing gpWorldLevelData (upstream 1.13 de2b2cb71)
+	// sevenfm_AI: guard against out-of-bounds gridNo before indexing gpWorldLevelData (upstream 1.13 de2b2cb71)
 	if ( (UINT32)sGridNo == NOWHERE || (UINT32)sGridNo >= WORLD_MAX )
 		return( ubAmbientLightLevel );
 

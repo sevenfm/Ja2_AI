@@ -1861,7 +1861,7 @@ void CreateMapInventoryButtons(void)
 
 	HandleSetFilterButtons();
 
-	// Gemini: begin - fallback icons if Sector_Inventory_Buttons.sti lacks gear template frames (40..43) + tooltips
+	// sevenfm_AI: begin - fallback icons if Sector_Inventory_Buttons.sti lacks gear template frames (40..43) + tooltips
 	BOOLEAN fHasGearTemplateIcons = (guiMapInvenFilterButtonImage[0] < ButtonPictures.size() &&
 		ButtonPictures[guiMapInvenFilterButtonImage[0]].vobj != NULL &&
 		ButtonPictures[guiMapInvenFilterButtonImage[0]].vobj->usNumberOfObjects >= 44);
@@ -1893,7 +1893,7 @@ void CreateMapInventoryButtons(void)
 		BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
 		NULL, (GUI_CALLBACK)MapInventoryReadEquipmentTemplate);
 	SetButtonFastHelpText(guiMapInvenFilterButton[11], pMapScreenInvenButtonHelpText[19]);
-	// Gemini: end
+	// sevenfm_AI: end
 	return;
 }
 

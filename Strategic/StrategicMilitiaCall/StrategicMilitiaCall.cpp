@@ -74,7 +74,7 @@ BOOLEAN StrategicMilitiaCall::CanCharacterCallMilitia(SOLDIERTYPE* pSoldier) {
 			return FALSE;
 		}
 	}
-	// Gemini: enforce ALLOW_STRATEGIC_RADIO_MILITIA_CALL for operators outside the loaded tactical sector
+	// sevenfm_AI: enforce ALLOW_STRATEGIC_RADIO_MILITIA_CALL for operators outside the loaded tactical sector
 	BOOLEAN fOperatorInLoadedSector = (pSoldier->sSectorX == gWorldSectorX) &&
 		(pSoldier->sSectorY == gWorldSectorY) &&
 		(pSoldier->bSectorZ == gbWorldSectorZ);
@@ -222,7 +222,7 @@ void StrategicMilitiaCall::RebuildRadioSectorBox(SOLDIERTYPE* pSoldier) {
 		INT16 sLoopX = pSoldier->sSectorX + sDeltaX[i];
 		INT16 sLoopY = pSoldier->sSectorY + sDeltaY[i];
 
-		// Gemini: enforce unified RadioCall scope policy in Strategic Map radio sector menu
+		// sevenfm_AI: enforce unified RadioCall scope policy in Strategic Map radio sector menu
 		if (sLoopX < 1 || sLoopX >= MAP_WORLD_X - 1 || sLoopY < 1 || sLoopY >= MAP_WORLD_Y - 1 ||
 			!CanSectorReinforce(pSoldier->sSectorX, pSoldier->sSectorY, sLoopX, sLoopY, Reinforcements::Faction::Militia, Reinforcements::Context::RadioCall, pSoldier->bSectorZ)) {
 			swprintf(sString, L"-");

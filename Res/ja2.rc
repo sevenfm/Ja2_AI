@@ -52,7 +52,7 @@ END
 // Version
 //
 
-// Gemini: embed auto-generated git revision into Windows .exe version info
+// sevenfm_AI: embed auto-generated git revision into Windows .exe version info
 #ifndef APSTUDIO_INVOKED
 #include "../build/GeneratedRevision.h"
 #endif
