@@ -1949,10 +1949,10 @@ INT32 FindSpotMaxDistFromOpponents(SOLDIERTYPE *pSoldier)
 	CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
 	BuildPathReachableGrid(pSoldier, iSearchRange, DetermineMovementMode( pSoldier, AI_ACTION_RUN_AWAY ), sAPBudget);
 
-	//dnl ch58 170813 also don't use last two locations to avoid looping same decisions per turn
-	if(!TileIsOutOfBounds(pSoldier->sLastTwoLocations[0]))
+	// sevenfm_AI: exclude both last two locations (fixed 'else if' skipping sLastTwoLocations[1])
+	if (!TileIsOutOfBounds(pSoldier->sLastTwoLocations[0]))
 		gpWorldLevelData[pSoldier->sLastTwoLocations[0]].usFlags &= ~(MAPELEMENT_REACHABLE);
-	else if(!TileIsOutOfBounds(pSoldier->sLastTwoLocations[1]))
+	if (!TileIsOutOfBounds(pSoldier->sLastTwoLocations[1]))
 		gpWorldLevelData[pSoldier->sLastTwoLocations[1]].usFlags &= ~(MAPELEMENT_REACHABLE);
 
 	UINT8 ubCurrentDanger = SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
@@ -2154,7 +2154,8 @@ INT32 FindNearestUngassedLand(SOLDIERTYPE *pSoldier)
 				
 				if (fAvoidEnemy)
 				{
-					sDistance = DistanceToClosestActiveOpponent(pSoldier, pSoldier->sGridNo);
+					// sevenfm_AI: evaluate candidate sGridNo instead of pSoldier->sGridNo
+					sDistance = DistanceToClosestActiveOpponent(pSoldier, sGridNo);
 
 					// penalty if moving closer to enemy
 					if (sDistance >= 0 && sOriginalDistance >= 0 && sDistance < sOriginalDistance)
@@ -2309,7 +2310,8 @@ INT32 FindNearbyDarkerSpot( SOLDIERTYPE *pSoldier )
 
 				if (fAvoidEnemy)
 				{
-					sDistance = DistanceToClosestActiveOpponent(pSoldier, pSoldier->sGridNo);
+					// sevenfm_AI: evaluate candidate sGridNo instead of pSoldier->sGridNo
+					sDistance = DistanceToClosestActiveOpponent(pSoldier, sGridNo);
 
 					// penalty if moving closer to enemy
 					if (sDistance >= 0 && sOriginalDistance >= 0 && sDistance < sOriginalDistance)
@@ -3357,8 +3359,8 @@ INT32 FindFlankingSpot(SOLDIERTYPE *pSoldier, INT32 sPos, INT8 bAction )
 				sTempDist = sTempDist / 2;
 			}
 
-			// sevenfm: penalize locations with no sight cover from noise gridno (supposed that we are sneaking)
-			if (InLightAtNight(sPos, pSoldier->pathing.bLevel) ||
+			// sevenfm_AI: check candidate tile lighting (sGridNo) instead of target/noise spot (sPos)
+			if (InLightAtNight(sGridNo, pSoldier->pathing.bLevel) ||
 				sPosDist <= (INT16)(MAX_VISION_RANGE) &&
 				LOS_Location( sGridNo, pSoldier->pathing.bLevel, sPos, pSoldier->pathing.bLevel, CALC_FROM_ALL_DIRS) )
 			{
@@ -4806,10 +4808,10 @@ INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier)
 
 	iRoamRange = RoamingRange(pSoldier,&sOrigin);
 
-	// sevenfm_AI: reuse CalcGridSearchBounds + BuildPathReachableGrid (fixes MAXROW vertical bounds) and hoist loop invariants
+	// sevenfm_AI: reuse CalcGridSearchBounds + BuildPathReachableGrid and honor ubReserveAP for crouch/facing
 	usMovementMode = DetermineMovementMode( pSoldier, bAction );
 	CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
-	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, pSoldier->bActionPoints);
+	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, pSoldier->bActionPoints - ubReserveAP);
 
 	BOOLEAN fOrigInLight = InLightAtNight( pSoldier->sGridNo, pSoldier->pathing.bLevel );
 	UINT8 ubCurrentDanger = SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
