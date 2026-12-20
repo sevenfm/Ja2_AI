@@ -5242,10 +5242,8 @@ void SOLDIERTYPE::EVENT_BeginMercTurn( BOOLEAN fFromRealTime, INT32 iRealTimeCou
 		this->ubClosestReachableFriendID = NOBODY;
 	}
 
-	// sevenfm: clear global cover cache
-	gCoverCache.clear();
-	gSpotDangerCache.clear();
-	gPathCoverCache.clear();
+	// sevenfm_AI: clear all AI cover/danger/value caches
+	AICoverCache::ClearAll();
 	// clear vision cache
 	this->ResetVisionRangeCache();
 

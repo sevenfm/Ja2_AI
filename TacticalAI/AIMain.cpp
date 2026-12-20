@@ -575,10 +575,8 @@ void HandleSoldierAI( SOLDIERTYPE *pSoldier ) // FIXME - this function is named 
 
 		gubAICounter++;
 
-		// sevenfm: clear global cover cache before deciding AI action
-		gCoverCache.clear();
-		gSpotDangerCache.clear();
-		gPathCoverCache.clear();
+		// sevenfm_AI: clear all AI cover/danger/value caches before deciding AI action
+		AICoverCache::ClearAll();
 		// sevenfm: also stop individual LOS cache just in case
 		//StopCachingLOS();
 
@@ -1363,10 +1361,8 @@ void CancelAIAction(SOLDIERTYPE *pSoldier, UINT8 ubForce)
 		pSoldier->iNextActionSpecialData = 0;
 	}*/	
 
-	// sevenfm: clear global cover cache
-	gCoverCache.clear();
-	gSpotDangerCache.clear();
-	gPathCoverCache.clear();
+	// sevenfm_AI: clear all AI cover/danger/value caches
+	AICoverCache::ClearAll();
 	// sevenfm: also stop individual LOS cache just in case
 	//StopCachingLOS();
 }
@@ -1654,10 +1650,8 @@ void RefreshAI(SOLDIERTYPE *pSoldier)
 		pSoldier->aiData.bLastAction = AI_ACTION_NONE;
 	}
 
-	// sevenfm: clear global cover cache
-	gCoverCache.clear();
-	gSpotDangerCache.clear();
-	gPathCoverCache.clear();
+	// sevenfm_AI: clear all AI cover/danger/value caches
+	AICoverCache::ClearAll();
 	// sevenfm: also stop individual LOS cache just in case
 	//StopCachingLOS();
 }
@@ -3083,9 +3077,8 @@ void SetNewSituation( SOLDIERTYPE * pSoldier )
 			}
 		}
 
-		// sevenfm: clear global cover cache
-		gCoverCache.clear();
-		gSpotDangerCache.clear();
+		// sevenfm_AI: clear all AI cover/danger/value caches
+		AICoverCache::ClearAll();
 		// sevenfm: also stop individual LOS cache just in case
 		//StopCachingLOS();
 	}

@@ -558,8 +558,9 @@ UINT8 CountCanRushAttackTeam(INT8 bTeam);
 void StartRushAttackFriends(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT16 sMaxPathAP);
 void StartRushAttackTeam(INT8 bTeam, INT32 sSpot);
 
-BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOOLEAN fUnlimited, BOOLEAN fAdjacent = TRUE);
-BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent = TRUE);
+// sevenfm_AI: allow optional explicit bLevel for cross-level position evaluation
+BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOOLEAN fUnlimited, BOOLEAN fAdjacent = TRUE, INT8 bLevel = -1);
+BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent = TRUE, INT8 bLevel = -1);
 BOOLEAN PathCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
 BOOLEAN FindObstacleNearSpot(INT32 sSpot, INT8 bLevel);
 UINT8 CountObstaclesNearSpot(INT32 sSpot, INT8 bLevel);
