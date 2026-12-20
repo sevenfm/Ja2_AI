@@ -60,6 +60,8 @@ INT32 ClosestReachableFriendInTrouble(SOLDIERTYPE *pSoldier, BOOLEAN * pfClimbin
 	}
 
 	BOOLEAN fAllowComplexAI = AllowComplexAI(pSoldier);
+	// sevenfm_AI: in GARRISON_AI_DEFEND_BUILDINGS (when not rushing), Help targets building defenders under attack up to TACTICAL_RANGE * 2
+	BOOLEAN fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive());
 
 	// find new closest friend if this friend is dying, unconscious or became POW
 	if (pSoldier->ubClosestReachableFriendID != NOBODY && MercPtrs[pSoldier->ubClosestReachableFriendID])
@@ -127,16 +129,31 @@ INT32 ClosestReachableFriendInTrouble(SOLDIERTYPE *pSoldier, BOOLEAN * pfClimbin
 			continue;
 		}
 
-		// check if friend is too far
-		if (AICheckSpotTooFar(pSoldier, pFriend->sGridNo) || !gfTurnBasedAI && PythSpacesAway(pSoldier->sGridNo, pFriend->sGridNo) > TACTICAL_RANGE)
+		// sevenfm_AI: in GARRISON_AI_DEFEND_BUILDINGS, allow helping friends inside/on a building up to TACTICAL_RANGE * 2 (bypassing RoamingRange)
+		if (fDefendBuildings && !AIRoleMedic(pSoldier))
 		{
-			continue;
+			if (!InARoom(pFriend->sGridNo, NULL) && pFriend->pathing.bLevel == 0 && gubBuildingInfo[pFriend->sGridNo] == NO_BUILDING)
+			{
+				continue;
+			}
+			if (PythSpacesAway(pSoldier->sGridNo, pFriend->sGridNo) > (gfTurnBasedAI ? (TACTICAL_RANGE * 2) : TACTICAL_RANGE))
+			{
+				continue;
+			}
 		}
-
-		// check roaming range
-		if (!AICheckRoamingRange(pSoldier, pFriend->sGridNo))
+		else
 		{
-			continue;
+			// check if friend is too far
+			if (AICheckSpotTooFar(pSoldier, pFriend->sGridNo) || !gfTurnBasedAI && PythSpacesAway(pSoldier->sGridNo, pFriend->sGridNo) > TACTICAL_RANGE)
+			{
+				continue;
+			}
+
+			// check roaming range
+			if (!AICheckRoamingRange(pSoldier, pFriend->sGridNo))
+			{
+				continue;
+			}
 		}
 
 		// medics only help wounded friends
@@ -195,6 +212,14 @@ INT32 ClosestReachableFriendInTrouble(SOLDIERTYPE *pSoldier, BOOLEAN * pfClimbin
 		// allow help if more publicly known enemies than friends nearby
 		if (ubSeenEnemies > ubFriendsNearby ||
 			ubKnownEnemiesNearby > ubFriendsNearby)
+		{
+			fCallHelp = TRUE;
+		}
+
+		// sevenfm_AI: in GARRISON_AI_DEFEND_BUILDINGS, allow helping a building defender under attack or engaging enemies
+		if (fDefendBuildings &&
+			!AIRoleMedic(pSoldier) &&
+			(pFriend->aiData.bUnderFire || ubSeenEnemies > 0 || fRadio))
 		{
 			fCallHelp = TRUE;
 		}
@@ -2111,6 +2136,145 @@ void StartRushAttackTeam(INT8 bTeam, INT32 sSpot)
 		}
 	}
 }
+
+// sevenfm_AI: begin - officer-commanded overrun rush for GARRISON_AI_DEFEND_BUILDINGS
+static BOOLEAN IsBuildingDefenseRushEligible(SOLDIERTYPE *pFriend)
+{
+	if (!pFriend ||
+		pFriend->bTeam != ENEMY_TEAM ||
+		!pFriend->bActive ||
+		pFriend->stats.bLife < OKLIFE ||
+		!pFriend->IsMercBodyType() ||
+		pFriend->pathing.bLevel != 0 ||
+		pFriend->IsCowering() ||
+		pFriend->bCollapsed ||
+		pFriend->bBreathCollapsed ||
+		pFriend->stats.bLife < pFriend->stats.bLifeMax / 2 ||
+		pFriend->bBreath < 25 ||
+		pFriend->ShockLevelPercent() > 25 ||
+		pFriend->bTacticalOrder != TACTICAL_ORDER_NONE ||
+		pFriend->aiData.bOrders == STATIONARY ||
+		AIRoleMortarOperator(pFriend) ||
+		pFriend->IsFlanking())
+	{
+		return FALSE;
+	}
+
+	return TRUE;
+}
+
+BOOLEAN TryOfficerBuildingDefenseRush(SOLDIERTYPE *pSoldier, INT32 sEnemySpot)
+{
+	if (!pSoldier ||
+		!GarrisonDefendBuildings(pSoldier) ||
+		pSoldier->RushAttackActive() ||
+		!pSoldier->CheckInitialAP() ||
+		pSoldier->bBlindedCounter > 0 ||
+		!IsActionAffordable(pSoldier, AI_ACTION_FAKE_ALERT) ||
+		!AIRoleOfficer(pSoldier) ||
+		CountRushAttackTeam(ENEMY_TEAM) > 0 ||
+		TileIsOutOfBounds(sEnemySpot))
+	{
+		return FALSE;
+	}
+
+	// Target player merc must be caught outside a building
+	if (InARoom(sEnemySpot, NULL) || gubBuildingInfo[sEnemySpot] != NO_BUILDING)
+	{
+		return FALSE;
+	}
+
+	// Sum combat power of publicly known active OUR_TEAM mercs
+	UINT8 ubKnownMercs = 0;
+	INT32 iEnemyPower = 0;
+	for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	{
+		SOLDIERTYPE *pOpponent = MercSlots[uiLoop];
+		if (!pOpponent ||
+			pOpponent->bTeam != OUR_TEAM ||
+			!pOpponent->bActive ||
+			pOpponent->stats.bLife < OKLIFE ||
+			pOpponent->IsEmptyVehicle() ||
+			!ValidOpponent(pSoldier, pOpponent))
+		{
+			continue;
+		}
+
+		if (Knowledge(pSoldier, pOpponent->ubID) == NOT_HEARD_OR_SEEN)
+		{
+			continue;
+		}
+
+		ubKnownMercs++;
+		iEnemyPower += CalcManThreatValue(pOpponent, sEnemySpot, FALSE, pSoldier);
+	}
+
+	if (ubKnownMercs == 0 || ubKnownMercs > 6 || iEnemyPower <= 0)
+	{
+		return FALSE;
+	}
+
+	// Sum active ENEMY_TEAM combat power, count distinct AI-occupied buildings within TACTICAL_RANGE, and count fit ground-floor rushers
+	INT32 iAIPower = 0;
+	UINT8 ubNearbyBuildings = 0;
+	UINT8 ubRushEligible = 0;
+	BOOLEAN fBuildingSeen[MAX_BUILDINGS + 1];
+	memset(fBuildingSeen, 0, sizeof(fBuildingSeen));
+
+	for (UINT8 iCounter = gTacticalStatus.Team[ENEMY_TEAM].bFirstID; iCounter <= gTacticalStatus.Team[ENEMY_TEAM].bLastID; iCounter++)
+	{
+		SOLDIERTYPE *pFriend = MercPtrs[iCounter];
+		if (!pFriend ||
+			!pFriend->bActive ||
+			pFriend->stats.bLife < OKLIFE ||
+			pFriend->IsUnconscious() ||
+			pFriend->IsCowering() ||
+			pFriend->bCollapsed)
+		{
+			continue;
+		}
+
+		iAIPower += CalcManThreatValue(pFriend, sEnemySpot, FALSE, pSoldier);
+
+		UINT8 ubBldg = gubBuildingInfo[pFriend->sGridNo];
+		if (ubBldg != NO_BUILDING &&
+			!fBuildingSeen[ubBldg] &&
+			PythSpacesAway(sEnemySpot, pFriend->sGridNo) <= TACTICAL_RANGE)
+		{
+			fBuildingSeen[ubBldg] = TRUE;
+			ubNearbyBuildings++;
+		}
+
+		if (IsBuildingDefenseRushEligible(pFriend))
+		{
+			ubRushEligible++;
+		}
+	}
+
+	if (ubNearbyBuildings < 2 || ubRushEligible < 3 || iAIPower * 10 < iEnemyPower * 25)
+	{
+		return FALSE;
+	}
+
+	UINT8 ubChance = (iAIPower >= iEnemyPower * 3) ? 35 : 20;
+	if (!Chance(ubChance))
+	{
+		return FALSE;
+	}
+
+	for (UINT8 iCounter = gTacticalStatus.Team[ENEMY_TEAM].bFirstID; iCounter <= gTacticalStatus.Team[ENEMY_TEAM].bLastID; iCounter++)
+	{
+		SOLDIERTYPE *pFriend = MercPtrs[iCounter];
+		if (IsBuildingDefenseRushEligible(pFriend))
+		{
+			pFriend->RushAttackStart();
+		}
+	}
+
+	DebugAI(AI_MSG_INFO, pSoldier, String("officer orders building-defense overrun rush at spot %d (AI power %d vs player %d, %d mercs, %d buildings, %d rushers)", sEnemySpot, iAIPower, iEnemyPower, ubKnownMercs, ubNearbyBuildings, ubRushEligible));
+	return TRUE;
+}
+// sevenfm_AI: end
 
 UINT8 CountFriendsSeenEnemy( SOLDIERTYPE *pSoldier, INT16 sDistance, UINT8 ubMax )
 {

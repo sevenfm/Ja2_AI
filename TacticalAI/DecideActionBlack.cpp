@@ -1468,7 +1468,22 @@ INT8 LegacyDecideBlack::TryPostEvalTacticsAndGrenades( BOOLEAN *pfHandled )
 	}
 
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[officer possibly start black rush attack]"));
-	if (gfTurnBasedAI &&
+	// sevenfm_AI: in GARRISON_AI_DEFEND_BUILDINGS, regular black rush attack is disabled; officer may order team overrun rush
+	if (GarrisonDefendBuildings(pSoldier))
+	{
+		if (gfTurnBasedAI &&
+			!gfHiddenInterrupt &&
+			!gTacticalStatus.fInterruptOccurred &&
+			SoldierAI(pSoldier))
+		{
+			INT32 sRushRefSpot = !TileIsOutOfBounds(m_sClosestOpponent) ? m_sClosestOpponent : m_sClosestSeekSpot;
+			if (TryOfficerBuildingDefenseRush(pSoldier, sRushRefSpot))
+			{
+				return(AI_ACTION_FAKE_ALERT);
+			}
+		}
+	}
+	else if (gfTurnBasedAI &&
 		!m_bInWater &&
 		m_ubCanMove &&
 		!gfHiddenInterrupt &&

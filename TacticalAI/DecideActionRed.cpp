@@ -1750,7 +1750,9 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 	// keep m_sClosestDisturbance, m_ubThreatID, m_sThreatSpot, m_bThreatLevel
 	// set m_ubSeekType to SEEK_POSITION
 	// sevenfm_AI: skip search when soldier cannot move/seek; detect when current tile is already optimal
+	// In GARRISON_AI_DEFEND_BUILDINGS (when not rushing), run even without a spotted opponent and never fall back to outdoor SEEK_NORMAL
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find seek position]"));
+	BOOLEAN fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive());
 	if (gfTurnBasedAI &&
 		AllowComplexAI(pSoldier) &&
 		m_ubCanMove &&
@@ -1761,7 +1763,7 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 		!pSoldier->RushAttackActive() &&
 		pSoldier->bTacticalOrder == TACTICAL_ORDER_NONE &&
 		m_ubSeekType == SEEK_NORMAL &&
-		!TileIsOutOfBounds(m_sClosestOpponent) &&
+		(fDefendBuildings || !TileIsOutOfBounds(m_sClosestOpponent)) &&
 		GarrisonDefense(pSoldier))
 	{
 		INT32 sSeekPositionSpot = NOWHERE;
@@ -1799,6 +1801,17 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 			}
 			m_ubSeekType = SEEK_POSITION;
 		}
+		else if (fDefendBuildings)
+		{
+			m_sClosestSeekSpot = NOWHERE;
+			m_fSeekClimb = FALSE;
+			DebugAI(AI_MSG_INFO, pSoldier, String("building defense seek found no valid spot - disable outdoor seek"));
+		}
+	}
+	else if (fDefendBuildings && m_ubSeekType == SEEK_NORMAL && (InARoom(pSoldier->sGridNo, NULL) || pSoldier->pathing.bLevel > 0))
+	{
+		m_sClosestSeekSpot = NOWHERE;
+		m_fSeekClimb = FALSE;
 	}
 
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find closest reachable friend]"));
@@ -2017,8 +2030,17 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 	INT8 bActionReturned;
 
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[officer possibly start rush attack]"));
+	// sevenfm_AI: in GARRISON_AI_DEFEND_BUILDINGS, regular rush attack is disabled; officer may order team overrun rush when conditions hold
+	if (GarrisonDefendBuildings(pSoldier))
+	{
+		INT32 sRushRefSpot = !TileIsOutOfBounds(m_sClosestOpponent) ? m_sClosestOpponent : m_sClosestDisturbance;
+		if (TryOfficerBuildingDefenseRush(pSoldier, sRushRefSpot))
+		{
+			return(AI_ACTION_FAKE_ALERT);
+		}
+	}
 	// sevenfm_AI: officer rush attack evaluates enemy disturbance, not SEEK_POSITION target
-	if (pSoldier->bTeam == ENEMY_TEAM &&
+	else if (pSoldier->bTeam == ENEMY_TEAM &&
 		pSoldier->CheckInitialAP() &&
 		!pSoldier->bBlindedCounter &&
 		IsActionAffordable(pSoldier, AI_ACTION_FAKE_ALERT) &&
@@ -3082,9 +3104,22 @@ void LegacyDecideRed::ComputeRedActionScores()
 				m_bSeekPts = min(m_bSeekPts, m_bHidePts - 1);
 		}
 
-		// sevenfm_AI: if current tile is already optimal seek position, stop seeking and block help (keep watch & hide);
-		// otherwise if SEEK_POSITION is active or seek beats help, disable help (do not break hide fallback)
-		if (m_fOptimalSeekPosition)
+		// sevenfm_AI: in GARRISON_AI_DEFEND_BUILDINGS (when not rushing), Help is allowed strictly if Help weight > Seek weight;
+		// otherwise preserve existing SEEK_POSITION / optimal-position arbitration
+		if (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive())
+		{
+			BOOLEAN fHelpBeatsSeek = (m_bHelpPts > -90 && m_bHelpPts > m_bSeekPts);
+			if (m_fOptimalSeekPosition)
+			{
+				m_bSeekPts = -99;
+				DebugAI(AI_MSG_INFO, pSoldier, String("current spot is optimal seek position - disable seek"));
+			}
+			if (!fHelpBeatsSeek)
+			{
+				m_bHelpPts = -99;
+			}
+		}
+		else if (m_fOptimalSeekPosition)
 		{
 			m_bSeekPts = -99;
 			m_bHelpPts = -99;
@@ -3870,9 +3905,10 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 			}
 
 					// possibly start rush attack
-					// sevenfm_AI: evaluate local rush attack against enemy disturbance, not SEEK_POSITION
+					// sevenfm_AI: evaluate local rush attack against enemy disturbance, not SEEK_POSITION; disabled in GARRISON_AI_DEFEND_BUILDINGS
 					DebugAI(AI_MSG_TOPIC, pSoldier, String("[possibly start local rush attack]"));
 					if (pSoldier->bTeam == ENEMY_TEAM &&										
+						!GarrisonDefendBuildings(pSoldier) &&
 						pSoldier->CheckInitialAP() &&
 						IsActionAffordable(pSoldier, AI_ACTION_FAKE_ALERT) &&
 						pSoldier->StopSeekValue() > 1 &&
