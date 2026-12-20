@@ -51,6 +51,32 @@ BOOLEAN gfDisplayCoverValues = FALSE;
 
 INT16	gubAIPathCosts[AI_PATHCOST_DIM][AI_PATHCOST_DIM];
 
+// sevenfm_AI: forward declaration for FindBestNearbyCover bounds helper
+static void CalcGridSearchBounds(INT32 sCenterGridNo, INT32 iSearchRange, INT16 *psMaxLeft, INT16 *psMaxRight, INT16 *psMaxUp, INT16 *psMaxDown);
+
+// sevenfm_AI: symmetric night light cover penalty with signed diff to prevent UINT8 underflow
+static INT32 ApplyNightLightCoverPenalty(INT32 iCoverValue, INT32 sGridNo, INT8 bLevel, BOOLEAN fNight, UINT8 ubBackgroundLightPercent)
+{
+	if (fNight && !InARoom(sGridNo, NULL))
+	{
+		INT32 iLightPercentDifference = (INT32)gGameExternalOptions.ubBrightnessVisionMod[LightTrueLevel(sGridNo, bLevel)] - (INT32)ubBackgroundLightPercent;
+
+		if (iLightPercentDifference > 0)
+		{
+			if (iCoverValue >= 0)
+			{
+				iCoverValue -= (iCoverValue / 100) * iLightPercentDifference;
+			}
+			else
+			{
+				iCoverValue += (iCoverValue / 100) * iLightPercentDifference;
+			}
+		}
+	}
+
+	return iCoverValue;
+}
+
 INT32 CalcPercentBetter(INT32 iOldValue, INT32 iNewValue, INT32 iOldScale, INT32 iNewScale)
 {
 	INT32 iValueChange,iScaleSum,iPercentBetter;//,loopCnt,tempInt;
@@ -229,19 +255,24 @@ INT8 CalcCTGTForPositionNearby(SOLDIERTYPE *pSoldier, UINT8 ubOppID, INT32 sOppG
 	UINT8	ubMovementCost;
 	INT32	sTempSpot;
 	UINT8	ubDirection;
+	// sevenfm_AI: preserve shooter origin/coords across directions and check movement on shooter's elevation
+	INT32	sOrigGridNo = pSoldier->sGridNo;
+	FLOAT	dOrigX = pSoldier->dXPos;
+	FLOAT	dOrigY = pSoldier->dYPos;
+	INT8	bSoldierLevel = pSoldier->pathing.bLevel;
 
 	// check adjacent reachable tiles
 	for (ubDirection = 0; ubDirection < NUM_WORLD_DIRECTIONS; ubDirection++)
 	{
-		sTempSpot = NewGridNo(pSoldier->sGridNo, DirectionInc(ubDirection));
+		sTempSpot = NewGridNo(sOrigGridNo, DirectionInc(ubDirection));
 
-		if (sTempSpot != pSoldier->sGridNo)
+		if (sTempSpot != sOrigGridNo && sTempSpot != sOppGridNo)
 		{
-			ubMovementCost = gubWorldMovementCosts[sTempSpot][ubDirection][bLevel];
+			ubMovementCost = gubWorldMovementCosts[sTempSpot][ubDirection][bSoldierLevel];
 
 			if (ubMovementCost < TRAVELCOST_BLOCKED && 
 				!InWaterOrGas(pSoldier, sTempSpot) &&
-				NewOKDestination(pSoldier, sTempSpot, FALSE, bLevel) )
+				NewOKDestination(pSoldier, sTempSpot, FALSE, bSoldierLevel) )
 			{
 				// pretend he's standing at sTempSpot
 				pSoldier->sGridNo = sTempSpot;
@@ -261,6 +292,10 @@ INT8 CalcCTGTForPositionNearby(SOLDIERTYPE *pSoldier, UINT8 ubOppID, INT32 sOppG
 			}
 		}
 	}
+
+	pSoldier->sGridNo = sOrigGridNo;
+	pSoldier->dXPos = dOrigX;
+	pSoldier->dYPos = dOrigY;
 
 	return bBestCTGT;
 }
@@ -384,8 +419,9 @@ INT32 CalcCoverValue(SOLDIERTYPE *pMe, INT32 sMyGridNo, INT32 iMyThreat, INT32 i
 	BOOLEAN fMyCurrentSight = FALSE;	// sight to prone enemy at current spot
 	BOOLEAN fHisCurrentSight = FALSE;		// sight to prone enemy at new spot
 	//INT16	sHisSightRange = CALC_FROM_ALL_DIRS;
-	BOOLEAN fMyGun = AICheckHasGun(pHim);
-	BOOLEAN fHisGun = AICheckHasGun(pMe);
+	// sevenfm_AI: fix swapped pMe/pHim gun checks
+	BOOLEAN fMyGun = AICheckHasGun(pMe);
+	BOOLEAN fHisGun = AICheckHasGun(pHim);
 
 	BOOLEAN fForceRaise = TRUE;
 	BOOLEAN fMyAttack = FALSE;
@@ -409,6 +445,8 @@ INT32 CalcCoverValue(SOLDIERTYPE *pMe, INT32 sMyGridNo, INT32 iMyThreat, INT32 i
 	sHisRealGridNo = pHim->sGridNo;		// remember where he REALLY is
 	dHisX = pHim->dXPos;
 	dHisY = pHim->dYPos;
+	// sevenfm_AI: also save/restore opponent elevation to match known bHisLevel
+	INT8 bHisRealLevel = pHim->pathing.bLevel;
 
 	// if this is theoretical, and I'm not actually at sMyGridNo right now
 	if (pMe->sGridNo != sMyGridNo)
@@ -426,6 +464,10 @@ INT32 CalcCoverValue(SOLDIERTYPE *pMe, INT32 sMyGridNo, INT32 iMyThreat, INT32 i
 		ConvertGridNoToCenterCellXY( sHisGridNo, &sTempX, &sTempY );
 		pHim->dXPos = (FLOAT) sTempX;
 		pHim->dYPos = (FLOAT) sTempY;
+	}
+	if (pHim->pathing.bLevel != bHisLevel)
+	{
+		pHim->pathing.bLevel = bHisLevel;
 	}
 
 	if( DeepWater(sHisGridNo, bHisLevel) || InGas(pHim,sHisGridNo) )
@@ -550,6 +592,7 @@ INT32 CalcCoverValue(SOLDIERTYPE *pMe, INT32 sMyGridNo, INT32 iMyThreat, INT32 i
 		pHim->dXPos = dHisX;				// also change the 'x'
 		pHim->dYPos = dHisY;				// and the 'y'
 	}
+	pHim->pathing.bLevel = bHisRealLevel;
 
 	// find sight at current spot
 	usTrueState = pMe->usAnimState;
@@ -608,18 +651,19 @@ INT32 CalcCoverValue(SOLDIERTYPE *pMe, INT32 sMyGridNo, INT32 iMyThreat, INT32 i
 
 	// sevenfm: reduce enemy threat if we can crouch/prone at new location
 	// max bonus for crouch at 100
+	// sevenfm_AI: use INT64 intermediates to prevent 32-bit overflow for high threat/AP values
 	if( iMyAPsLeft >= GetAPsCrouch(pMe,TRUE) )
 	{
 		// -5% of enemy threat, +5% my threat
-		iHisPosValue -= 5 * iHisPosValue * min(100, iRange) / (100 * 100);
-		iMyPosValue += 5 * iMyPosValue * min(100, iRange) / (100 * 100);
+		iHisPosValue -= (INT32)((INT64)5 * iHisPosValue * min(100, iRange) / (100 * 100));
+		iMyPosValue += (INT32)((INT64)5 * iMyPosValue * min(100, iRange) / (100 * 100));
 	}
 	// max bonus for prone at 200
 	if( iMyAPsLeft >= GetAPsProne(pMe, TRUE) + GetAPsCrouch(pMe,TRUE) )
 	{
 		// -10% of enemy threat, +10% my threat
-		iHisPosValue -= 10 * iHisPosValue * min(200, iRange) / (200 * 100);
-		iMyPosValue += 10 * iMyPosValue * min(200, iRange) / (200 * 100);
+		iHisPosValue -= (INT32)((INT64)10 * iHisPosValue * min(200, iRange) / (200 * 100));
+		iMyPosValue += (INT32)((INT64)10 * iMyPosValue * min(200, iRange) / (200 * 100));
 	}
 
 	fMyCover = AnyCoverFromSpot(sMyGridNo, bMyLevel, sHisGridNo, bHisLevel);
@@ -836,10 +880,11 @@ INT32 CalcCoverValue(SOLDIERTYPE *pMe, INT32 sMyGridNo, INT32 iMyThreat, INT32 i
 		}
 	}
 
-	// sevenfm: add bonus if we can attack here this turn, penalty if cannot attack		
-	if (iMyPosValue + iHisPosValue > 0 && fMyAttack)
+	// sevenfm: add bonus if we can attack here this turn, penalty if cannot attack
+	// sevenfm_AI: use INT64 to avoid 32-bit overflow in iHisPosValue * iMyPosValue
+	if ((INT64)iMyPosValue + (INT64)iHisPosValue > 0 && fMyAttack)
 	{
-		iHisPosValue -= iHisPosValue * iMyPosValue/ (iMyPosValue + iHisPosValue);
+		iHisPosValue -= (INT32)(((INT64)iHisPosValue * (INT64)iMyPosValue) / ((INT64)iMyPosValue + (INT64)iHisPosValue));
 		/*else if (fHisAttack && pMe->aiData.bOrders != SEEKENEMY)
 		{
 			iMyPosValue -= iMyPosValue * iHisPosValue / (iMyPosValue + iHisPosValue);
@@ -915,7 +960,6 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 
 	UINT8	ubBackgroundLightLevel;
 	UINT8	ubBackgroundLightPercent = 0;
-	UINT8	ubLightPercentDifference;
 	BOOLEAN	fNight;
 
 	// sevenfm
@@ -1157,7 +1201,8 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 	}
 
 	// bonus from terrain camo
-	if (fProneCover && TerrainCamoAtSpot(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) && !fRushAttack)
+	// sevenfm_AI: match candidate spot !fAggressiveAI check
+	if (fProneCover && TerrainCamoAtSpot(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) && !fRushAttack && !fAggressiveAI)
 	{
 		iCurrentCoverValue += abs(iCurrentCoverValue) / 8;
 	}
@@ -1180,15 +1225,13 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 		iCurrentCoverValue -= abs(iCurrentCoverValue) / 2;
 	}
 
+	// sevenfm_AI: apply night light penalty symmetrically to current spot as well
+	iCurrentCoverValue = ApplyNightLightCoverPenalty(iCurrentCoverValue, pSoldier->sGridNo, pSoldier->pathing.bLevel, fNight, ubBackgroundLightPercent);
+
 	//DebugCover(pSoldier, String("current cover=%d prone cover=%d", iCurrentCoverValue, fOriginalProneCover));
 
-	// determine maximum horizontal limits
-	sMaxLeft  = min(iSearchRange,(pSoldier->sGridNo % MAXCOL));
-	sMaxRight = min(iSearchRange,MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
-
-	// determine maximum vertical limits
-	sMaxUp   = min(iSearchRange,(pSoldier->sGridNo / MAXROW));
-	sMaxDown = min(iSearchRange,MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
+	// sevenfm_AI: use CalcGridSearchBounds (fixes sGridNo / MAXROW on non-square maps)
+	CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
 
 	iRoamRange = RoamingRange(pSoldier,&sOrigin);
 
@@ -1232,13 +1275,14 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 	}
 
 	//DebugCover(pSoldier, String("AP budget %d", usAPBudget));
-	gubNPCAPBudget = usAPBudget;
+	// sevenfm_AI: clamp to UINT8 bounds
+	gubNPCAPBudget = (UINT8)min((INT16)255, usAPBudget);
 
 	// Call FindBestPath to set flags in all locations that we can
 	// walk into within range.	We have to set some things up first...
 
 	// set the distance limit of the square region
-	gubNPCDistLimit = (UINT8) iSearchRange;
+	gubNPCDistLimit = (UINT8)min(255, iSearchRange);
 	gusNPCMovementMode = usMovementMode;
 
 	//DebugAI(AI_MSG_INFO, pSoldier, String("usAPBudget %d bReserveAP %d iCurrentCoverValue %d", usAPBudget, bReserveAP, iCurrentCoverValue));
@@ -1637,24 +1681,8 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 				iCoverValue -= abs(iCoverValue) / 2;
 			}
 
-			if ( fNight && !( InARoom( sGridNo, NULL ) ) ) // ignore in buildings in case placed there
-			{
-				// reduce cover at nighttime based on how bright the light is at that location
-				// using the difference in sighting distance between the background and the
-				// light for this tile
-				//ubLightPercentDifference = (gbLightSighting[ 0 ][ LightTrueLevel( sGridNo, pSoldier->pathing.bLevel ) ] - ubBackgroundLightPercent );
-				ubLightPercentDifference = (gGameExternalOptions.ubBrightnessVisionMod[ LightTrueLevel( sGridNo, pSoldier->pathing.bLevel ) ] - ubBackgroundLightPercent );
-
-				if ( iCoverValue >= 0 )
-				{
-					iCoverValue -= (iCoverValue / 100) * ubLightPercentDifference;
-				}
-				else
-				{
-					iCoverValue += (iCoverValue / 100) * ubLightPercentDifference;
-				}
-				//DebugCover(pSoldier, String("light at night: cover %d", iCoverValue));
-			}
+			// sevenfm_AI: apply night light penalty without UINT8 underflow
+			iCoverValue = ApplyNightLightCoverPenalty(iCoverValue, sGridNo, pSoldier->pathing.bLevel, fNight, ubBackgroundLightPercent);
 
 			//DebugCover(pSoldier, String("cover value=%d", iCoverValue));
 
@@ -1718,9 +1746,10 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 		// are actually very significant once we get our APs back (if we live!)
 		*piPercentBetter = CalcPercentBetter(iCurrentCoverValue, iBestCoverValue, iCurrentScale, iBestCoverScale);
 
-		// if best cover value found was at least 5% better than our current cover
+		// if best cover value found was at least iMinPercentbetter better than our current cover
+		// sevenfm_AI: fix tautology (was iMinPercentbetter >= MIN_PERCENT_BETTER / 2); require real improvement scaled by cover counter
 		if (*piPercentBetter >= iMinPercentbetter || 
-			iMinPercentbetter >= MIN_PERCENT_BETTER / 2 &&
+			*piPercentBetter >= iMinPercentbetter / 2 &&
 			(AnyCoverAtSpot(pSoldier, sBestCover, FALSE) && !AnyCoverAtSpot(pSoldier, pSoldier->sGridNo, FALSE) ||
 			SightCoverAtSpot(pSoldier, sBestCover, ANIM_PRONE, FALSE) && !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, FALSE)))
 		{
