@@ -190,6 +190,20 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 
 ---
 
+## 9. Tactical AI & Pathfinding
+
+### `SightCoverAtSpot()`, `AnyCoverAtSpot()`, `InGas()`, and `PathCoverAtSpot()` Hardcode `pSoldier->pathing.bLevel`
+- **Where:** `TacticalAI/AICoverTerrain.cpp:122-129, 448-464, 563-594, 610-654, 783-812`
+- **Trap:** `SightCoverAtSpot()`, `AnyCoverAtSpot()`, and `InGas()` take no `bLevel` parameter and always inspect `pSoldier->pathing.bLevel` (and key `gCoverCache` by `pSoldier->pathing.bLevel`). Even `PathCoverAtSpot(pSoldier, sSpot, bLevel)` forwards `pSoldier->pathing.bLevel` to `AnyCoverFromSpot()`. Calling them while evaluating cross-level candidates (e.g., ground soldier evaluating roof tiles or roof soldier evaluating ground tiles) silently tests cover/gas on the wrong elevation.
+- **Check:** For cross-level candidate checks, use `InGasSpot(pSoldier, sGridNo, bLevel)` and pass an explicit `bLevel` (or overload/parameterize cover helpers) instead of calling `SightCoverAtSpot()`/`AnyCoverAtSpot()`/`InGas()` when `bLevel != pSoldier->pathing.bLevel`.
+
+### `MAPELEMENT_REACHABLE` Is Only Cleared Inside `[-iSearchRange..+iSearchRange]`
+- **Where:** `TacticalAI/FindLocations.cpp:1249-1260, 3664-3715`, `Tactical/PATHAI.cpp` (`COPYREACHABLE`)
+- **Trap:** `BuildPathReachableGrid()` and `FindBestNearbyCover()` clear `gpWorldLevelData[sGridNo].usFlags &= ~MAPELEMENT_REACHABLE` only inside the local `[-sMaxUp..sMaxDown] x [-sMaxLeft..sMaxRight]` box around `pSoldier->sGridNo`, leaving `MAPELEMENT_REACHABLE` bits set everywhere outside that box from earlier soldiers/calls (e.g., a larger `TACTICAL_RANGE` sweep). Any loop that iterates wider than `iSearchRange` (or uses uninitialized/mismatched bounds) treats stale bits from other soldiers as reachable tiles.
+- **Check:** Always iterate over the exact same `[-sMaxUp..sMaxDown] x [-sMaxLeft..sMaxRight]` box that was cleared and passed to `BuildPathReachableGrid()` / `FindBestPath(..., COPYREACHABLE)`, and never read `MAPELEMENT_REACHABLE` beyond `iSearchRange`.
+
+---
+
 ## Entry Template (For Newly Discovered Traps)
 
 ```markdown
