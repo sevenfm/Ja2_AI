@@ -755,7 +755,7 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
-	INT32 iChance;
+	//INT32 iChance;
 	UINT8 ubOpponentDir;
 	INT32 sCheckGridNo;
 
@@ -1738,10 +1738,6 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 	// sevenfm: possibly replace m_sClosestDisturbance with tactical position
 	// keep m_ubThreatID, m_sThreatSpot, m_bThreatLevel
 	// set m_ubSeekType to SEEK_POSTTION
-	// SEEK_NORMAL,
-	// SEEK_JUMP_WINDOW,
-	// SEEK_PLANT_BOMB
-	// SEEK_POSTTION
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find seek position]"));
 	if (gfTurnBasedAI &&
 		AllowComplexAI(pSoldier) &&
@@ -1752,7 +1748,7 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 		GarrisonDefense(pSoldier))
 	{
 		INT32 sSeekPositionSpot = NOWHERE;
-		BOOLEAN fSeekClimbingNecessary;
+		//BOOLEAN fSeekClimbingNecessary;
 		INT32 sSeekClimbGridNo;
 		INT8 bSeekLevel;
 
@@ -1787,6 +1783,7 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find closest reachable friend]"));
 	m_sClosestFriend = ClosestReachableFriendInTrouble(pSoldier, &m_fHelpClimb );
 	DebugAI( AI_MSG_INFO, pSoldier, String("closest reachable friend %d climb %d", m_sClosestFriend, m_fHelpClimb));
+
 	return AI_ACTION_NONE;
 }
 
@@ -3070,11 +3067,11 @@ void LegacyDecideRed::ComputeRedActionScores()
 INT8 LegacyDecideRed::TryRedSeekAction()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
-	INT32 sCheckGridNo;
+	//INT32 sCheckGridNo;
 	UINT8 ubOpponentDir;
 	INT32 sDangerousSpot;
 	INT32 sLastSafeSpot;
-	INT32 iDummy;
+	//INT32 iDummy;
 
 	DebugAI( AI_MSG_INFO, pSoldier, String("[seek]"));
 
@@ -3248,7 +3245,7 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 				PythSpacesAway(pSoldier->sGridNo, m_sClosestOpponent) > TACTICAL_RANGE / 4 &&								
 				(!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_STAND, FALSE) || InLightAtNight(sMoveSpot, pSoldier->pathing.bLevel) || CorpseWarning(pSoldier, sMoveSpot, pSoldier->pathing.bLevel)))
 			{
-				DebugAI( AI_MSG_INFO, pSoldier, String("find advance spot"));
+				DebugAI( AI_MSG_INFO, pSoldier, String("find advance spot to %d", m_sClosestSeekSpot));
 				sAdvanceSpot = FindAdvanceSpot(pSoldier, m_sClosestSeekSpot, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_SIGHT_COVER, TRUE);
 				
 				if( !TileIsOutOfBounds(sAdvanceSpot) )

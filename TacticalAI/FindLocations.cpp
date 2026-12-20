@@ -3666,6 +3666,8 @@ void BuildPathReachableGrid(SOLDIERTYPE *pSoldier, INT32 iSearchRange, UINT16 us
 	INT16	sMaxLeft, sMaxRight, sMaxUp, sMaxDown, sXOffset, sYOffset;
 	INT32	sGridNo;
 	
+	DebugAI(AI_MSG_INFO, pSoldier, String("BuildPathReachableGrid, spot %d, search range %d, movement mode %d, AP %d", pSoldier->sGridNo, iSearchRange, usMovementMode, bActionPoints));
+
 	// set AP limit
 	gubNPCAPBudget = bActionPoints;
 	// set the distance limit of the square region
@@ -3702,6 +3704,8 @@ void BuildPathReachableGrid(SOLDIERTYPE *pSoldier, INT32 iSearchRange, UINT16 us
 	}
 
 	FindBestPath(pSoldier, GRIDSIZE, pSoldier->pathing.bLevel, usMovementMode, COPYREACHABLE, 0);
+
+	DebugAI(AI_MSG_INFO, pSoldier, String("Finished BuildPathReachableGrid"));
 
 	// Turn off the "reachable" flag for his current location
 	// so we don't consider it
@@ -4105,7 +4109,7 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 				iPathCost = EstimatePathCostToLocation(pSoldier, cnt, bLevel, FALSE, &fClimbingNecessary, &sClimbGridNo);
 
 				if (iPathCost > 0)
-					sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 4);
+					sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 8);
 				else
 					sValue = 0;
 
@@ -4114,6 +4118,7 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 					sBestValue = sValue;
 					sBestSpot = cnt;
 					bBestLevel = bLevel;
+
 					if (fClimbingNecessary)
 						sBestClimbGridno = sClimbGridNo;
 					else
@@ -4122,6 +4127,8 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 			}
 		}
 	}
+
+	DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot end: best spot %d best level %d climb gridno %d", sBestSpot, bBestLevel, sBestClimbGridno));
 
 	bSeekLevel = bBestLevel;
 	sSeekClimbGridNo = sBestClimbGridno;
