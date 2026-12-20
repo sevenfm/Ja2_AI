@@ -40,7 +40,7 @@ std::map<CoverCacheInfo, BOOLEAN, std::less<>> gCoverCache;
 // sevenfm_AI: per-decision cache for CalcSpotValue() and unified cache reset
 static std::map<std::pair<INT32, INT8>, UINT8> sSpotValueCache;
 
-// sevenfm_AI: cached known-opponent list for SightCoverAtSpot/AnyCoverAtSpot/PathCoverAtSpot
+// sevenfm_AI: cached known-opponent list for SightCoverAtSpot/AnyCoverAtSpot/PathCoverAtSpot/CalcSpotDanger/CalcSpotValue
 // Avoids rescanning guiNumMercSlots, inventory role scans, adjacent walkability checks, and heap sorting on every tile
 struct CoverOpponentEntry
 {
@@ -51,27 +51,37 @@ struct CoverOpponentEntry
 	BOOLEAN	fSniperOrMarksman;
 	UINT8	ubAdjCount;
 	INT32	sAdjGridNo[NUM_WORLD_DIRECTIONS];
+	UINT8	ubAdjDir[NUM_WORLD_DIRECTIONS];
 };
 
 static UINT8 sCoverOpponentSoldierID = NOBODY;
 static INT32 sCoverOpponentSoldierGridNo = NOWHERE;
+static INT8 sCoverOpponentSoldierLevel = -1;
 static UINT32 suiCoverOpponentCount = 0;
 static CoverOpponentEntry sCoverOpponents[MAXMERCS];
 static INT32 sCachedClosestActiveOppSpot = NOWHERE;
 static INT8 sbCachedClosestActiveOppLevel = 0;
 
+// sevenfm_AI: lazy per-decision Seek evaluation cache (cleared alongside opponent cache)
+static BOOLEAN sfSeekContextReady = FALSE;
+static void ResetSeekEvalContext(void);
+
 static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
 {
-	if (sCoverOpponentSoldierID == pSoldier->ubID && sCoverOpponentSoldierGridNo == pSoldier->sGridNo)
+	if (sCoverOpponentSoldierID == pSoldier->ubID &&
+		sCoverOpponentSoldierGridNo == pSoldier->sGridNo &&
+		sCoverOpponentSoldierLevel == pSoldier->pathing.bLevel)
 	{
 		return;
 	}
 
 	sCoverOpponentSoldierID = pSoldier->ubID;
 	sCoverOpponentSoldierGridNo = pSoldier->sGridNo;
+	sCoverOpponentSoldierLevel = pSoldier->pathing.bLevel;
 	suiCoverOpponentCount = 0;
 	sCachedClosestActiveOppSpot = NOWHERE;
 	sbCachedClosestActiveOppLevel = 0;
+	ResetSeekEvalContext();
 
 	INT32 sClosestSpot = NOWHERE;
 	INT8 bClosestLevel = 0;
@@ -127,7 +137,9 @@ static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
 				if (ubMovementCost < TRAVELCOST_BLOCKED &&
 					NewOKDestination(pOpponent, sTempGridNo, FALSE, bThreatLevel))
 				{
-					entry.sAdjGridNo[entry.ubAdjCount++] = sTempGridNo;
+					entry.sAdjGridNo[entry.ubAdjCount] = sTempGridNo;
+					entry.ubAdjDir[entry.ubAdjCount] = ubDirection;
+					entry.ubAdjCount++;
 				}
 			}
 		}
@@ -146,9 +158,11 @@ namespace AICoverCache
 		sSpotValueCache.clear();
 		sCoverOpponentSoldierID = NOBODY;
 		sCoverOpponentSoldierGridNo = NOWHERE;
+		sCoverOpponentSoldierLevel = -1;
 		suiCoverOpponentCount = 0;
 		sCachedClosestActiveOppSpot = NOWHERE;
 		sbCachedClosestActiveOppLevel = 0;
+		ResetSeekEvalContext();
 	}
 }
 
@@ -1467,14 +1481,351 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 	return FALSE;
 }
 
+// sevenfm_AI: begin - enhanced Seek position evaluation (opponent cache reuse, 1-step corner peek, flat direct-attack cache)
+enum
+{
+	SEEK_ENHANCED_MAX_COMBATANTS = 36,
+	SEEK_PEEK_SKIP_DIRECT_THRESHOLD = 85,
+	SEEK_PEEK_EARLY_EXIT_THRESHOLD = 90,
+};
+
+static BOOLEAN sfSeekEnhanced = FALSE;
+static BOOLEAN sfSeekMyMelee = FALSE;
+static BOOLEAN sfSeekMyMobile = FALSE;
+static INT32 siSeekMyMaxRange = 0;
+static BOOLEAN sfSeekOppValid[MAXMERCS];
+static BOOLEAN sfSeekOppMelee[MAXMERCS];
+static BOOLEAN sfSeekOppMobile[MAXMERCS];
+static INT32 siSeekOppMaxRange[MAXMERCS];
+static UINT8 subSeekOppSafeAdjMask[MAXMERCS];
+
+// Flat search-box direct-attack cache for soldier tiles: stores (fHadSight << 7) | ubScore per opponent
+static INT32 siSeekBoxCenterX = 0;
+static INT32 siSeekBoxCenterY = 0;
+static INT32 siSeekBoxRadius = 0;
+static INT32 siSeekBoxWidth = 0;
+static std::vector<INT32> sSeekDirectFlatIndex;
+static std::map<std::pair<INT32, INT8>, INT32> sSeekDirectOverflowIndex;
+static std::vector<UINT8> sSeekDirectScorePool;
+
+static void ResetSeekEvalContext(void)
+{
+	sfSeekContextReady = FALSE;
+	sfSeekEnhanced = FALSE;
+	sfSeekMyMelee = FALSE;
+	sfSeekMyMobile = FALSE;
+	siSeekMyMaxRange = 0;
+	siSeekBoxWidth = 0;
+	gSpotDangerCache.clear();
+	sSpotValueCache.clear();
+	sSeekDirectFlatIndex.clear();
+	sSeekDirectOverflowIndex.clear();
+	sSeekDirectScorePool.clear();
+}
+
+static BOOLEAN IsSafeSeekPeekStep(SOLDIERTYPE *pActor, INT32 sFrom, UINT8 ubDir, INT32 sTo, INT8 bLevel)
+{
+	if (sTo == sFrom || TileIsOutOfBounds(sTo))
+	{
+		return FALSE;
+	}
+
+	UINT8 ubMovementCost = gubWorldMovementCosts[sTo][ubDir][bLevel];
+	if (ubMovementCost >= TRAVELCOST_BLOCKED || IS_TRAVELCOST_CLOSED_DOOR(ubMovementCost))
+	{
+		return FALSE;
+	}
+
+	if (bLevel > 0 && !FlatRoofAboveGridNo(sTo))
+	{
+		return FALSE;
+	}
+
+	if (DeepWater(sTo, bLevel) || InGasAtLevel(pActor, sTo, bLevel) || InFire(sTo, bLevel))
+	{
+		return FALSE;
+	}
+
+	if (!NewOKDestination(pActor, sTo, FALSE, bLevel))
+	{
+		return FALSE;
+	}
+
+	return TRUE;
+}
+
+static UINT8 GetWalkableSeekPeekMask(SOLDIERTYPE *pActor, INT32 sSpot, INT8 bLevel)
+{
+	UINT8 ubMask = 0;
+
+	for (UINT8 ubDir = 0; ubDir < NUM_WORLD_DIRECTIONS; ubDir++)
+	{
+		INT32 sAdj = NewGridNo(sSpot, DirectionInc(ubDir));
+		if (IsSafeSeekPeekStep(pActor, sSpot, ubDir, sAdj, bLevel))
+		{
+			ubMask |= (UINT8)(1u << ubDir);
+		}
+	}
+
+	return ubMask;
+}
+
+static BOOLEAN IsSeekPeekDirection(UINT8 ubDir, UINT8 ubBaseDir)
+{
+	return (ubDir == gOneCDirection[ubBaseDir] ||
+		ubDir == gTwoCDirection[ubBaseDir] ||
+		ubDir == gOneCCDirection[ubBaseDir] ||
+		ubDir == gTwoCCDirection[ubBaseDir]) ? TRUE : FALSE;
+}
+
+static UINT8 BlendSeekPeek(UINT8 ubDirect, UINT8 ubBestPeek)
+{
+	if (ubBestPeek <= ubDirect)
+	{
+		return ubDirect;
+	}
+
+	return (UINT8)(((UINT32)2 * (UINT32)ubBestPeek + (UINT32)ubDirect) / 3);
+}
+
+static UINT8 BlendSeekAmbush(UINT8 ubDirect, UINT8 ubBestEnemyPeek)
+{
+	if (ubBestEnemyPeek <= ubDirect)
+	{
+		return ubDirect;
+	}
+
+	return (UINT8)(((UINT32)ubBestEnemyPeek + (UINT32)ubDirect) / 2);
+}
+
+static UINT8 CalcSeekPairScore(
+	SOLDIERTYPE *pAttacker, INT32 sFrom, INT8 bFromLevel, BOOLEAN fAttackerMelee, INT32 iAttackerMaxRange,
+	SOLDIERTYPE *pTarget, INT32 sTo, INT8 bToLevel, BOOLEAN fPeekCheck, BOOLEAN *pfHadSight)
+{
+	if (pfHadSight != NULL)
+	{
+		*pfHadSight = FALSE;
+	}
+
+	INT32 sNewDistance = PythSpacesAway(sFrom, sTo);
+	UINT8 ubCTGT = 0;
+	UINT8 ubCTH = 0;
+	INT32 iSight = 0;
+
+	if (fAttackerMelee)
+	{
+		if (sNewDistance < TACTICAL_RANGE / 2)
+		{
+			ubCTGT = (UINT8)(100 - 150 * sNewDistance / TACTICAL_RANGE);
+		}
+		else
+		{
+			INT32 iDenom = 16 * max(1, sNewDistance * sNewDistance);
+			ubCTGT = (UINT8)(100 * TACTICAL_RANGE * TACTICAL_RANGE / iDenom);
+		}
+		ubCTH = 100;
+
+		if (sNewDistance <= AIDistanceVisible(pAttacker, sTo, bToLevel))
+		{
+			iSight = LOS_SoldierPos(pAttacker, sFrom, bFromLevel, ANIM_STAND, pTarget, sTo, bToLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS);
+		}
+	}
+	else
+	{
+		if (sNewDistance > iAttackerMaxRange)
+		{
+			return 0;
+		}
+
+		if (sNewDistance <= AIDistanceVisible(pAttacker, sTo, bToLevel))
+		{
+			iSight = LOS_SoldierPos(pAttacker, sFrom, bFromLevel, ANIM_STAND, pTarget, sTo, bToLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS);
+		}
+
+		// On peek checks, require LOS to skip blocked-wall CTGT raycasts
+		if (fPeekCheck && iSight == 0)
+		{
+			return 0;
+		}
+
+		ubCTGT = CTGT(pAttacker, sFrom, bFromLevel, ANIM_STAND, sTo, bToLevel, 1, pTarget->ubID);
+		ubCTH = AIEstimateCTH(pAttacker, pTarget, sFrom, sTo, FALSE);
+
+		// Take into account close distance attack (skip blind close-range floor on peek checks)
+		if (!fPeekCheck && sNewDistance < TACTICAL_RANGE)
+		{
+			INT32 iCloseFloor = 50 - 50 * sNewDistance * sNewDistance / (TACTICAL_RANGE * TACTICAL_RANGE);
+			if (iCloseFloor > (INT32)ubCTGT)
+			{
+				ubCTGT = (UINT8)iCloseFloor;
+			}
+		}
+	}
+
+	if (pfHadSight != NULL && iSight > 0)
+	{
+		*pfHadSight = TRUE;
+	}
+
+	if (iSight == 0)
+	{
+		ubCTH = ubCTH / 4;
+	}
+
+	return (UINT8)((UINT32)ubCTGT * (UINT32)ubCTH / 100);
+}
+
+static void EnsureSeekEvalContext(SOLDIERTYPE *pSoldier)
+{
+	EnsureCoverOpponentsCache(pSoldier);
+
+	if (sfSeekContextReady)
+	{
+		return;
+	}
+
+	sfSeekContextReady = TRUE;
+
+	UINT8 ubCombatants = gfTurnBasedAI ? CountNotNeutral() : 255;
+	sfSeekEnhanced = (gfTurnBasedAI && ubCombatants <= SEEK_ENHANCED_MAX_COMBATANTS) ? TRUE : FALSE;
+
+	BOOLEAN fMyHasGun = AICheckHasGun(pSoldier);
+	sfSeekMyMelee = (!fMyHasGun) ? TRUE : FALSE;
+	sfSeekMyMobile = (pSoldier->aiData.bOrders != STATIONARY && !pSoldier->IsZombie()) ? TRUE : FALSE;
+	siSeekMyMaxRange = fMyHasGun ? max((INT32)AIGunRange(pSoldier) + TACTICAL_RANGE / 4, (INT32)TACTICAL_RANGE) : (TACTICAL_RANGE / 2);
+
+	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
+	{
+		const CoverOpponentEntry &opp = sCoverOpponents[uiIdx];
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+
+		sfSeekOppValid[uiIdx] = (pOpponent != NULL && !pOpponent->IsEmptyVehicle()) ? TRUE : FALSE;
+		sfSeekOppMelee[uiIdx] = TRUE;
+		sfSeekOppMobile[uiIdx] = FALSE;
+		siSeekOppMaxRange[uiIdx] = TACTICAL_RANGE / 2;
+		subSeekOppSafeAdjMask[uiIdx] = 0;
+
+		if (!sfSeekOppValid[uiIdx])
+		{
+			continue;
+		}
+
+		BOOLEAN fHisHasGun = AICheckHasGun(pOpponent);
+		sfSeekOppMelee[uiIdx] = (pOpponent->IsZombie() || !fHisHasGun) ? TRUE : FALSE;
+		siSeekOppMaxRange[uiIdx] = fHisHasGun ? max((INT32)AIGunRange(pOpponent) + TACTICAL_RANGE / 4, (INT32)TACTICAL_RANGE) : (TACTICAL_RANGE / 2);
+
+		if (sfSeekEnhanced && !sfSeekOppMelee[uiIdx])
+		{
+			BOOLEAN fHisInHazard = (DeepWater(opp.sThreatLoc, opp.bThreatLevel) ||
+				InGasAtLevel(pOpponent, opp.sThreatLoc, opp.bThreatLevel) ||
+				InFire(opp.sThreatLoc, opp.bThreatLevel)) ? TRUE : FALSE;
+
+			sfSeekOppMobile[uiIdx] = (!pOpponent->IsCowering() && !pOpponent->IsUnconscious() && !fHisInHazard) ? TRUE : FALSE;
+
+			if (sfSeekOppMobile[uiIdx])
+			{
+				for (UINT8 ubAdj = 0; ubAdj < opp.ubAdjCount; ubAdj++)
+				{
+					if (IsSafeSeekPeekStep(pOpponent, opp.sThreatLoc, opp.ubAdjDir[ubAdj], opp.sAdjGridNo[ubAdj], opp.bThreatLevel))
+					{
+						subSeekOppSafeAdjMask[uiIdx] |= (UINT8)(1u << ubAdj);
+					}
+				}
+			}
+		}
+	}
+
+	sSeekDirectOverflowIndex.clear();
+	sSeekDirectScorePool.clear();
+	if (suiCoverOpponentCount > 0 && !TileIsOutOfBounds(pSoldier->sGridNo))
+	{
+		siSeekBoxCenterX = pSoldier->sGridNo % MAXCOL;
+		siSeekBoxCenterY = pSoldier->sGridNo / MAXCOL;
+		siSeekBoxRadius = TACTICAL_RANGE + 2;
+		siSeekBoxWidth = 2 * siSeekBoxRadius + 1;
+		sSeekDirectFlatIndex.assign((size_t)(siSeekBoxWidth * siSeekBoxWidth * 2), -1);
+		sSeekDirectScorePool.reserve((size_t)256 * (size_t)suiCoverOpponentCount);
+	}
+	else
+	{
+		siSeekBoxWidth = 0;
+		sSeekDirectFlatIndex.clear();
+	}
+
+	DebugAI(AI_MSG_INFO, pSoldier, String("SeekEvalContext: enhanced %d combatants %d opponents %u",
+		(INT32)sfSeekEnhanced, (INT32)ubCombatants, suiCoverOpponentCount));
+}
+
+static UINT32 GetMyDirectAttackScoresOffset(SOLDIERTYPE *pSoldier, INT32 sTile, INT8 bLevel)
+{
+	INT32 iFlatIdx = -1;
+	if (siSeekBoxWidth > 0 && !TileIsOutOfBounds(sTile) && (bLevel == 0 || bLevel == 1))
+	{
+		INT32 iDX = (sTile % MAXCOL) - siSeekBoxCenterX + siSeekBoxRadius;
+		INT32 iDY = (sTile / MAXCOL) - siSeekBoxCenterY + siSeekBoxRadius;
+		if (iDX >= 0 && iDX < siSeekBoxWidth && iDY >= 0 && iDY < siSeekBoxWidth)
+		{
+			iFlatIdx = ((INT32)bLevel * siSeekBoxWidth + iDY) * siSeekBoxWidth + iDX;
+			if (sSeekDirectFlatIndex[(size_t)iFlatIdx] >= 0)
+			{
+				return (UINT32)sSeekDirectFlatIndex[(size_t)iFlatIdx];
+			}
+		}
+	}
+
+	std::pair<INT32, INT8> tileKey(sTile, bLevel);
+	if (iFlatIdx < 0)
+	{
+		std::map<std::pair<INT32, INT8>, INT32>::iterator iter = sSeekDirectOverflowIndex.find(tileKey);
+		if (iter != sSeekDirectOverflowIndex.end())
+		{
+			return (UINT32)iter->second;
+		}
+	}
+
+	UINT32 uiBaseOffset = (UINT32)sSeekDirectScorePool.size();
+	sSeekDirectScorePool.resize((size_t)uiBaseOffset + (size_t)suiCoverOpponentCount, 0);
+
+	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
+	{
+		if (!sfSeekOppValid[uiIdx])
+		{
+			continue;
+		}
+
+		const CoverOpponentEntry &opp = sCoverOpponents[uiIdx];
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+		BOOLEAN fHadSight = FALSE;
+		UINT8 ubScore = CalcSeekPairScore(
+			pSoldier, sTile, bLevel, sfSeekMyMelee, siSeekMyMaxRange,
+			pOpponent, opp.sThreatLoc, opp.bThreatLevel, FALSE, &fHadSight);
+
+		sSeekDirectScorePool[(size_t)(uiBaseOffset + uiIdx)] = (UINT8)(ubScore | (fHadSight ? 0x80u : 0u));
+	}
+
+	if (iFlatIdx >= 0)
+	{
+		sSeekDirectFlatIndex[(size_t)iFlatIdx] = (INT32)uiBaseOffset;
+	}
+	else
+	{
+		sSeekDirectOverflowIndex[tileKey] = (INT32)uiBaseOffset;
+	}
+
+	return uiBaseOffset;
+}
+// sevenfm_AI: end
+
 UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 {
 	CHECKF(pSoldier);
 
-	std::pair<INT32, INT8> spotInfo;
-	spotInfo.first = sSpot;
-	spotInfo.second = bLevel;
-	
+	if (TileIsOutOfBounds(sSpot))
+	{
+		return 0;
+	}
+
+	std::pair<INT32, INT8> spotInfo(sSpot, bLevel);
 	std::map<std::pair<INT32, INT8>, UINT8, std::less<>> ::iterator danger_iter = gSpotDangerCache.find(spotInfo);
 
 	if (danger_iter != gSpotDangerCache.end())
@@ -1482,108 +1833,72 @@ UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 		return danger_iter->second;
 	}
 
-	UINT32	uiLoop;
-	SOLDIERTYPE *pOpponent;
-	INT8	bPersonalKnowledge, bPublicKnowledge, bKnowledge;
+	// sevenfm_AI: reuse cached opponent list and evaluate 1-step enemy peek when enhanced seek is enabled
+	EnsureSeekEvalContext(pSoldier);
 
-	INT32	sThreatLoc;
-	INT32	iThreatCertainty;
-	INT8	bThreatLevel;
+	UINT8 ubTotalDanger = 0;
 
-	UINT8	ubTotalDanger = 0;
-	UINT8	ubDanger;
-	UINT8	ubHisCTH;
-	UINT8	ubHisCTGT;
-	INT32	sNewDistance;
-	INT32	iHisSight;
-
-	// look through all opponents for those we know of
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
 	{
-		pOpponent = MercSlots[uiLoop];
-
-		// if this merc is inactive, at base, on assignment, dead, unconscious
-		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
-		{
-			continue;			// next merc
-		}
-
-		if (!ValidOpponent(pSoldier, pOpponent))
+		if (!sfSeekOppValid[uiIdx])
 		{
 			continue;
 		}
 
-		if (pOpponent->IsEmptyVehicle())
+		const CoverOpponentEntry &opp = sCoverOpponents[uiIdx];
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+		INT32 sThreatLoc = opp.sThreatLoc;
+		INT8 bThreatLevel = opp.bThreatLevel;
+
+		UINT8 ubDirect = CalcSeekPairScore(
+			pOpponent, sThreatLoc, bThreatLevel, sfSeekOppMelee[uiIdx], siSeekOppMaxRange[uiIdx],
+			pSoldier, sSpot, bLevel, FALSE, NULL);
+		UINT8 ubDanger = ubDirect;
+
+		if (sfSeekEnhanced &&
+			!sfSeekOppMelee[uiIdx] &&
+			sfSeekOppMobile[uiIdx] &&
+			subSeekOppSafeAdjMask[uiIdx] != 0 &&
+			ubDirect < SEEK_PEEK_SKIP_DIRECT_THRESHOLD &&
+			PythSpacesAway(sThreatLoc, sSpot) <= siSeekOppMaxRange[uiIdx] + 1)
 		{
-			continue;
-		}
+			UINT8 ubDirToSpot = AIDirection(sThreatLoc, sSpot);
+			UINT8 ubBestPeek = ubDirect;
 
-		// if this opponent is unknown personally and publicly
-		if (Knowledge(pSoldier, pOpponent->ubID) == NOT_HEARD_OR_SEEN)
-		{
-			continue;
-		}
-
-		sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
-		bThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
-		iThreatCertainty = ThreatPercent[Knowledge(pSoldier, pOpponent->ubID) - OLDEST_HEARD_VALUE];
-
-		bKnowledge = Knowledge(pSoldier, pOpponent->ubID);
-		bPersonalKnowledge = PersonalKnowledge(pSoldier, pOpponent->ubID);
-		bPublicKnowledge = PublicKnowledge(pSoldier->bTeam, pOpponent->ubID);
-
-		// safety check
-		if (TileIsOutOfBounds(sThreatLoc))
-		{
-			continue;
-		}
-
-		sNewDistance = PythSpacesAway(sSpot, sThreatLoc);
-
-		if (sNewDistance <= AIDistanceVisible(pOpponent, sSpot, bLevel))
-			iHisSight = LOS_SoldierPos(pOpponent, sThreatLoc, bThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS);
-		else
-			iHisSight = 0;
-
-		// calculate CTGT and CTH for melee enemies
-		if (pOpponent->IsZombie() || !AICheckHasGun(pOpponent))
-		{
-			if (sNewDistance < TACTICAL_RANGE / 2)
-				ubHisCTGT = 100 - 150 * sNewDistance / TACTICAL_RANGE;	// 100 - 25
-			else
-				ubHisCTGT = 100 * TACTICAL_RANGE * TACTICAL_RANGE / (16 * sNewDistance * sNewDistance);	// 25 - 0
-
-			ubHisCTH = 100;
-		}
-		else
-		{
-			//ubHisCTGT = AISoldierToLocationChanceToGetThrough(pOpponent, sSpot, bLevel, 1);
-			if (sNewDistance <= max(AIGunRange(pOpponent) + TACTICAL_RANGE / 4, TACTICAL_RANGE))
+			for (UINT8 ubAdj = 0; ubAdj < opp.ubAdjCount; ubAdj++)
 			{
-				ubHisCTGT = CTGT(pOpponent, sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, 1, pSoldier->ubID);
-				ubHisCTH = AIEstimateCTH(pOpponent, pSoldier, sThreatLoc, sSpot, FALSE);
-
-				// take into account close distance attack
-				if (sNewDistance < TACTICAL_RANGE)
+				if (!(subSeekOppSafeAdjMask[uiIdx] & (UINT8)(1u << ubAdj)))
 				{
-					ubHisCTGT = max(ubHisCTGT, 50 - 50 * sNewDistance * sNewDistance / (TACTICAL_RANGE * TACTICAL_RANGE));
+					continue;
+				}
+				if (!IsSeekPeekDirection(opp.ubAdjDir[ubAdj], ubDirToSpot))
+				{
+					continue;
+				}
+
+				INT32 sOppPeek = opp.sAdjGridNo[ubAdj];
+				if (sOppPeek == sSpot && bThreatLevel == bLevel)
+				{
+					continue;
+				}
+
+				UINT8 ubPeek = CalcSeekPairScore(
+					pOpponent, sOppPeek, bThreatLevel, FALSE, siSeekOppMaxRange[uiIdx],
+					pSoldier, sSpot, bLevel, TRUE, NULL);
+				if (ubPeek > ubBestPeek)
+				{
+					ubBestPeek = ubPeek;
+					if (ubBestPeek >= SEEK_PEEK_EARLY_EXIT_THRESHOLD)
+					{
+						break;
+					}
 				}
 			}
-			else
-			{
-				ubHisCTGT = 0;
-				ubHisCTH = 0;
-			}
+
+			ubDanger = BlendSeekPeek(ubDirect, ubBestPeek);
 		}
 
-		if (iHisSight == 0)
-		{
-			ubHisCTH = ubHisCTH / 4;
-		}
-
-		ubDanger = ubHisCTGT * ubHisCTH / 100;
-
-		ubTotalDanger += (100 - ubTotalDanger) * ubDanger / 100;
+		ubTotalDanger += (UINT8)((100 - ubTotalDanger) * ubDanger / 100);
 
 		if (ubTotalDanger >= 100)
 		{
@@ -1603,6 +1918,11 @@ UINT8 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 {
 	CHECKF(pSoldier);
 
+	if (TileIsOutOfBounds(sSpot))
+	{
+		return 0;
+	}
+
 	// sevenfm_AI: cache CalcSpotValue per decision alongside CalcSpotDanger
 	std::pair<INT32, INT8> spotInfo(sSpot, bLevel);
 	std::map<std::pair<INT32, INT8>, UINT8>::iterator value_iter = sSpotValueCache.find(spotInfo);
@@ -1611,100 +1931,148 @@ UINT8 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 		return value_iter->second;
 	}
 
-	UINT32	uiLoop;
-	SOLDIERTYPE* pOpponent;
+	// sevenfm_AI: reuse cached opponent list, flat direct-attack memoization, and asymmetric 1-step corner peek
+	EnsureSeekEvalContext(pSoldier);
 
-	INT32	sThreatLoc;
-	INT8	bThreatLevel;
-
-	UINT8	ubTotalValue = 0;
-	UINT8	ubValue;
-	UINT8	ubMyCTH;
-	UINT8	ubMyCTGT;
-	INT32	sNewDistance;
-	INT32	iMySight;
-
-	// look through all opponents for those we know of
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	if (suiCoverOpponentCount == 0)
 	{
-		pOpponent = MercSlots[uiLoop];
+		sSpotValueCache[spotInfo] = 0;
+		return 0;
+	}
 
-		// if this merc is inactive, at base, on assignment, dead, unconscious
-		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
-		{
-			continue;			// next merc
-		}
+	UINT32 uiSpotDirectOffset = GetMyDirectAttackScoresOffset(pSoldier, sSpot, bLevel);
+	BOOLEAN fMyWalkMaskReady = FALSE;
+	UINT8 ubMyWalkMask = 0;
+	UINT8 ubTotalValue = 0;
 
-		if (!ValidOpponent(pSoldier, pOpponent))
-		{
-			continue;
-		}
-
-		if (pOpponent->IsEmptyVehicle())
+	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
+	{
+		if (!sfSeekOppValid[uiIdx])
 		{
 			continue;
 		}
 
-		// if this opponent is unknown personally and publicly
-		if (Knowledge(pSoldier, pOpponent->ubID) == NOT_HEARD_OR_SEEN)
+		const CoverOpponentEntry &opp = sCoverOpponents[uiIdx];
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+		INT32 sThreatLoc = opp.sThreatLoc;
+		INT8 bThreatLevel = opp.bThreatLevel;
+
+		UINT8 ubDirect = (UINT8)(sSeekDirectScorePool[(size_t)(uiSpotDirectOffset + uiIdx)] & 0x7Fu);
+		UINT8 ubValue = ubDirect;
+
+		if (sfSeekEnhanced && !sfSeekMyMelee && ubDirect < SEEK_PEEK_SKIP_DIRECT_THRESHOLD)
 		{
-			continue;
-		}
+			INT32 sDist = PythSpacesAway(sSpot, sThreatLoc);
 
-		sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
-		bThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
-
-		// safety check
-		if (TileIsOutOfBounds(sThreatLoc))
-		{
-			continue;
-		}
-
-		sNewDistance = PythSpacesAway(sSpot, sThreatLoc);
-
-		// sevenfm_AI: check pSoldier's visibility to opponent's spot (not opponent's visibility to sSpot)
-		if (sNewDistance <= AIDistanceVisible(pSoldier, sThreatLoc, bThreatLevel))
-			iMySight = LOS_SoldierPos(pSoldier, sSpot, bLevel, ANIM_STAND, pOpponent, sThreatLoc, bThreatLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS);
-		else
-			iMySight = 0;
-
-		// calculate CTGT and CTH for melee enemies
-		if (!AICheckHasGun(pSoldier))
-		{
-			if (sNewDistance < TACTICAL_RANGE / 2)
-				ubMyCTGT = 100 - 150 * sNewDistance / TACTICAL_RANGE;	// 100 - 25
-			else
-				ubMyCTGT = 100 * TACTICAL_RANGE * TACTICAL_RANGE / (16 * sNewDistance * sNewDistance);	// 25 - 0
-
-			ubMyCTH = 100;
-		}
-		else
-		{
-			if (sNewDistance <= max(AIGunRange(pSoldier) + TACTICAL_RANGE / 4, TACTICAL_RANGE))
+			if (sDist <= siSeekMyMaxRange + 1)
 			{
-				ubMyCTGT = CTGT(pSoldier, sSpot, bLevel, ANIM_STAND, sThreatLoc, bThreatLevel, 1, pOpponent->ubID);
-				ubMyCTH = AIEstimateCTH(pSoldier, pOpponent, sSpot, sThreatLoc, FALSE);
-
-				// take into account close distance attack
-				if (sNewDistance < TACTICAL_RANGE)
+				// 1) Soldier 1-step peek around a corner (sSpot_adj -> enemy), using cached direct tile scores
+				if (sfSeekMyMobile)
 				{
-					ubMyCTGT = max(ubMyCTGT, 50 - 50 * sNewDistance * sNewDistance / (TACTICAL_RANGE * TACTICAL_RANGE));
+					if (!fMyWalkMaskReady)
+					{
+						ubMyWalkMask = GetWalkableSeekPeekMask(pSoldier, sSpot, bLevel);
+						fMyWalkMaskReady = TRUE;
+					}
+
+					if (ubMyWalkMask != 0)
+					{
+						UINT8 ubDirToOpp = AIDirection(sSpot, sThreatLoc);
+						UINT8 ubPeekDirs[4] = {
+							gOneCDirection[ubDirToOpp],
+							gTwoCDirection[ubDirToOpp],
+							gOneCCDirection[ubDirToOpp],
+							gTwoCCDirection[ubDirToOpp]
+						};
+						UINT8 ubBestMyPeek = ubDirect;
+
+						for (UINT8 ubLoopDir = 0; ubLoopDir < 4; ubLoopDir++)
+						{
+							UINT8 ubDir = ubPeekDirs[ubLoopDir];
+							if (!(ubMyWalkMask & (UINT8)(1u << ubDir)))
+							{
+								continue;
+							}
+
+							INT32 sMyPeek = NewGridNo(sSpot, DirectionInc(ubDir));
+							if (sMyPeek == sThreatLoc && bLevel == bThreatLevel)
+							{
+								continue;
+							}
+
+							UINT32 uiPeekOffset = GetMyDirectAttackScoresOffset(pSoldier, sMyPeek, bLevel);
+							UINT8 ubRawPeek = sSeekDirectScorePool[(size_t)(uiPeekOffset + uiIdx)];
+							if (ubRawPeek & 0x80u)
+							{
+								UINT8 ubPeekScore = (UINT8)(ubRawPeek & 0x7Fu);
+								if (ubPeekScore > ubBestMyPeek)
+								{
+									ubBestMyPeek = ubPeekScore;
+									if (ubBestMyPeek >= SEEK_PEEK_EARLY_EXIT_THRESHOLD)
+									{
+										break;
+									}
+								}
+							}
+						}
+
+						UINT8 ubMyPeekBlend = BlendSeekPeek(ubDirect, ubBestMyPeek);
+						if (ubMyPeekBlend > ubValue)
+						{
+							ubValue = ubMyPeekBlend;
+						}
+					}
+				}
+
+				// 2) Overwatch / ambush on enemy's peek lane (sSpot -> enemy_adj)
+				if (!sfSeekOppMelee[uiIdx] &&
+					sfSeekOppMobile[uiIdx] &&
+					subSeekOppSafeAdjMask[uiIdx] != 0 &&
+					ubValue < SEEK_PEEK_SKIP_DIRECT_THRESHOLD)
+				{
+					UINT8 ubDirFromOpp = AIDirection(sThreatLoc, sSpot);
+					UINT8 ubBestEnemyPeek = ubDirect;
+
+					for (UINT8 ubAdj = 0; ubAdj < opp.ubAdjCount; ubAdj++)
+					{
+						if (!(subSeekOppSafeAdjMask[uiIdx] & (UINT8)(1u << ubAdj)))
+						{
+							continue;
+						}
+						if (!IsSeekPeekDirection(opp.ubAdjDir[ubAdj], ubDirFromOpp))
+						{
+							continue;
+						}
+
+						INT32 sOppPeek = opp.sAdjGridNo[ubAdj];
+						if (sOppPeek == sSpot && bThreatLevel == bLevel)
+						{
+							continue;
+						}
+
+						UINT8 ubAmbush = CalcSeekPairScore(
+							pSoldier, sSpot, bLevel, FALSE, siSeekMyMaxRange,
+							pOpponent, sOppPeek, bThreatLevel, TRUE, NULL);
+						if (ubAmbush > ubBestEnemyPeek)
+						{
+							ubBestEnemyPeek = ubAmbush;
+							if (ubBestEnemyPeek >= SEEK_PEEK_EARLY_EXIT_THRESHOLD)
+							{
+								break;
+							}
+						}
+					}
+
+					UINT8 ubAmbushBlend = BlendSeekAmbush(ubDirect, ubBestEnemyPeek);
+					if (ubAmbushBlend > ubValue)
+					{
+						ubValue = ubAmbushBlend;
+					}
 				}
 			}
-			else
-			{
-				ubMyCTGT = 0;
-				ubMyCTH = 0;
-			}
 		}
 
-		if (iMySight == 0)
-		{
-			ubMyCTH = ubMyCTH / 4;
-		}
-
-		ubValue = ubMyCTGT * ubMyCTH / 100;
-		ubTotalValue += (100 - ubTotalValue) * ubValue / 100;
+		ubTotalValue += (UINT8)((100 - ubTotalValue) * ubValue / 100);
 
 		if (ubTotalValue >= 100)
 		{
