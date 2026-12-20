@@ -455,6 +455,7 @@ struct CoverSearchContext
 	UINT8	ubCalcDiff;
 	BOOLEAN	fAggressiveAI;
 	BOOLEAN	fRushAttack;
+	BOOLEAN	fDefendBuildings;
 	BOOLEAN	fRetreat;
 	BOOLEAN	fMortarOperator;
 	BOOLEAN	fSpecialRole;
@@ -597,6 +598,7 @@ static void InitCoverSearchContext(CoverSearchContext &ctx, SOLDIERTYPE *pSoldie
 	}
 
 	ctx.fRushAttack = pSoldier->RushAttackAdvance();
+	ctx.fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive());
 	ctx.fRetreat = pSoldier->RetreatActive();
 	ctx.fMortarOperator = AIRoleMortarOperator(pSoldier);
 	ctx.fSpecialRole = AISpecialRole(pSoldier);
@@ -1133,6 +1135,12 @@ static INT32 CalcCoverValueFast(const CoverSearchContext &ctx, INT32 sMyGridNo, 
 			fAdvance = TRUE;
 		}
 
+		// sevenfm_AI: disable forced closing-distance bonus (RangeChangeDesire advance) in GARRISON_AI_DEFEND_BUILDINGS
+		if (ctx.fDefendBuildings)
+		{
+			fAdvance = FALSE;
+		}
+
 		if ((pMe->aiData.bAIMorale < MORALE_CONFIDENT || fRetreatLocal) &&
 			!fHighMorale &&
 			(ctx.fCheckInitialAP || ctx.fAttackedThisTurn) &&
@@ -1276,6 +1284,26 @@ static INT32 ApplySpotCoverModifiers(const CoverSearchContext &ctx, INT32 iCover
 	if (ctx.bLevel > 0 && RoofEdge(sGridNo))
 	{
 		iCoverValue -= abs(iCoverValue) / 2;
+	}
+
+	// sevenfm_AI: GARRISON_AI_DEFEND_BUILDINGS hide modifiers (penalize outdoor ground tiles, lightly favor indoor windows/corners)
+	if (ctx.fDefendBuildings)
+	{
+		if (ctx.bLevel == 0 && !fInRoom && !ctx.fMortarOperator)
+		{
+			iCoverValue -= abs(iCoverValue) / 2;
+		}
+		else if (ctx.bLevel == 0 && fInRoom)
+		{
+			if (IsSpotNearWindow(sGridNo))
+			{
+				iCoverValue += abs(iCoverValue) / 8;
+			}
+			else if (IsSpotNearCorner(sGridNo, ctx.bLevel))
+			{
+				iCoverValue += abs(iCoverValue) / 10;
+			}
+		}
 	}
 
 	iCoverValue = ApplyNightLightCoverPenalty(iCoverValue, sGridNo, ctx.bLevel, ctx.fNight, ctx.ubBackgroundLightPercent);
@@ -4102,13 +4130,642 @@ INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 	return iValue;
 }
 
+// sevenfm_AI: begin - GARRISON_AI_DEFEND_BUILDINGS role floor preference and building seek helpers
+enum
+{
+	BUILDING_FLOOR_GROUND = 0,
+	BUILDING_FLOOR_ROOF_ONLY = 1,
+	BUILDING_FLOOR_ROOF_OR_GROUND = 2,
+};
+
+static UINT8 GetBuildingDefenseFloorPref(SOLDIERTYPE *pSoldier)
+{
+	// 2x Squadleader always defends on ground floor inside building
+	if (AIRoleCommander(pSoldier))
+	{
+		return BUILDING_FLOOR_GROUND;
+	}
+
+	// Mortar operator always prefers roof (outside enemy LOS) and never ground room
+	if (AIRoleMortarOperator(pSoldier))
+	{
+		return BUILDING_FLOOR_ROOF_ONLY;
+	}
+
+	// Snipers, marksmen, machinegunners, GL and RPG operators split 50/50 roof vs ground floor via ubID % 2
+	if ((AIRoleSniper(pSoldier) ||
+		AIRoleMarksman(pSoldier) ||
+		AIRoleMachinegunner(pSoldier) ||
+		AIRoleGLOperator(pSoldier) ||
+		AIRoleRPGOperator(pSoldier)) &&
+		((pSoldier->ubID % 2) == 1))
+	{
+		return BUILDING_FLOOR_ROOF_OR_GROUND;
+	}
+
+	return BUILDING_FLOOR_GROUND;
+}
+
+static BOOLEAN IsBuildingDefenseTile(INT32 sGridNo, INT8 bLevel)
+{
+	if (TileIsOutOfBounds(sGridNo))
+	{
+		return FALSE;
+	}
+
+	if (bLevel == 0)
+	{
+		return InARoom(sGridNo, NULL);
+	}
+
+	return (FlatRoofAboveGridNo(sGridNo) && gubBuildingInfo[sGridNo] != NO_BUILDING) ? TRUE : FALSE;
+}
+
+static BOOLEAN IsSameBuildingOrRoom(INT32 sSpot1, INT32 sSpot2)
+{
+	if (TileIsOutOfBounds(sSpot1) || TileIsOutOfBounds(sSpot2))
+	{
+		return FALSE;
+	}
+
+	if (gubBuildingInfo[sSpot1] != NO_BUILDING && gubBuildingInfo[sSpot2] != NO_BUILDING)
+	{
+		return (gubBuildingInfo[sSpot1] == gubBuildingInfo[sSpot2]) ? TRUE : FALSE;
+	}
+
+	if (InARoom(sSpot1, NULL) && InARoom(sSpot2, NULL))
+	{
+		return SameRoom(sSpot1, sSpot2);
+	}
+
+	return FALSE;
+}
+
+static BOOLEAN IsValidRoofDefenseTile(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fMortar)
+{
+	if (RoofEdge(sSpot))
+	{
+		return FALSE;
+	}
+
+	if (fMortar)
+	{
+		if (EnemyCanAttackSpot(pSoldier, sSpot, 1) ||
+			!SightCoverAtSpot(pSoldier, sSpot, ANIM_STAND, TRUE, TRUE, 1))
+		{
+			return FALSE;
+		}
+	}
+	else
+	{
+		if (!SightCoverAtSpot(pSoldier, sSpot, ANIM_PRONE, FALSE, TRUE, 1))
+		{
+			return FALSE;
+		}
+	}
+
+	return TRUE;
+}
+
+static INT32 EvaluateBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
+{
+	UINT8 ubSpotDanger = CalcSpotDanger(pSoldier, sSpot, bLevel);
+	UINT8 ubSpotValue = CalcSpotValue(pSoldier, sSpot, bLevel);
+
+	// Ensure valid building/cover spots still score positively when alert is just raised with no direct fire solution yet
+	if (ubSpotValue < 20)
+	{
+		ubSpotValue = 20;
+	}
+
+	if (AIRoleMortarOperator(pSoldier) && FindObstacleNearSpot(sSpot, bLevel))
+	{
+		ubSpotValue = ubSpotValue / 2;
+	}
+
+	if (AIRoleOfficer(pSoldier) && !AIRoleCommander(pSoldier))
+	{
+		ubSpotValue = ubSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10;
+	}
+
+	if (AIRoleMedic(pSoldier))
+	{
+		ubSpotValue = ubSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10;
+	}
+
+	INT32 iValue = (INT32)ubSpotValue * 100 / (10 + (INT32)ubSpotDanger);
+
+	if (bLevel == 0 && InARoom(sSpot, NULL))
+	{
+		if (IsSpotNearWindow(sSpot))
+		{
+			iValue += iValue * 30 / 100;
+		}
+		else if (IsSpotNearCorner(sSpot, bLevel))
+		{
+			iValue += iValue * 20 / 100;
+		}
+	}
+	else if (bLevel > 0)
+	{
+		if (SightCoverAtSpot(pSoldier, sSpot, ANIM_STAND, FALSE, TRUE, bLevel))
+		{
+			iValue += iValue * 25 / 100;
+		}
+	}
+	else
+	{
+		if (HasHardCoverNearSpot(sSpot, bLevel))
+		{
+			iValue += iValue * 30 / 100;
+		}
+		if (IsSpotNearCorner(sSpot, bLevel))
+		{
+			iValue += iValue * 25 / 100;
+		}
+		if (SightCoverAtSpot(pSoldier, sSpot, ANIM_STAND, FALSE, TRUE, bLevel))
+		{
+			iValue += iValue * 15 / 100;
+		}
+	}
+
+	return iValue;
+}
+
+static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo)
+{
+	INT32 sCurrentGridNo = pSoldier->sGridNo;
+	INT8 bCurrentLevel = pSoldier->pathing.bLevel;
+	UINT8 ubFloorPref = GetBuildingDefenseFloorPref(pSoldier);
+	BOOLEAN fMortar = (ubFloorPref == BUILDING_FLOOR_ROOF_ONLY);
+	BOOLEAN fInBuildingNow = IsBuildingDefenseTile(sCurrentGridNo, bCurrentLevel);
+	UINT16 usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_SEEK_OPPONENT);
+
+	INT32 sBestSpot = NOWHERE;
+	INT8 bBestLevel = bCurrentLevel;
+	INT32 sBestClimbGridno = NOWHERE;
+	INT32 sBestValue = 0;
+	INT32 sCurrentValue = 0;
+
+	INT8 bRoofClimbReachable[256];
+	memset(bRoofClimbReachable, -1, sizeof(bRoofClimbReachable));
+
+	BOOLEAN fCanClimbDown = TRUE;
+	if (bCurrentLevel > 0)
+	{
+		fCanClimbDown = !TileIsOutOfBounds(FindClosestClimbPointAvailableToAI(pSoldier, sCurrentGridNo, sCurrentGridNo, FALSE));
+	}
+
+	INT16 sMaxLeft, sMaxRight, sMaxUp, sMaxDown, sXOffset, sYOffset;
+	INT32 cnt;
+
+	// Case 1: Already inside/on a building -> move only within this building (including between rooms or its roof/ground)
+	if (fInBuildingNow)
+	{
+		INT32 iSearchRange = TACTICAL_RANGE;
+		CalcGridSearchBounds(sCurrentGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+		BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, 0);
+
+		BOOLEAN fCurrentBuildingHasClimbableRoof = FALSE;
+		if (bCurrentLevel > 0)
+		{
+			fCurrentBuildingHasClimbableRoof = TRUE;
+		}
+		else if (ubFloorPref != BUILDING_FLOOR_GROUND && gubBuildingInfo[sCurrentGridNo] != NO_BUILDING)
+		{
+			UINT8 ubCurBldg = gubBuildingInfo[sCurrentGridNo];
+			for (sYOffset = -sMaxUp; sYOffset <= sMaxDown && !fCurrentBuildingHasClimbableRoof; sYOffset++)
+			{
+				for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
+				{
+					cnt = sCurrentGridNo + sXOffset + (MAXCOL * sYOffset);
+					if (TileIsOutOfBounds(cnt) || !GridNoOnVisibleWorldTile(cnt))
+						continue;
+					if (gubBuildingInfo[cnt] == ubCurBldg && FlatRoofAboveGridNo(cnt))
+					{
+						if (bRoofClimbReachable[ubCurBldg] == -1)
+						{
+							INT32 sTestClimb = FindClosestClimbPointAvailableToAI(pSoldier, sCurrentGridNo, cnt, TRUE);
+							bRoofClimbReachable[ubCurBldg] = TileIsOutOfBounds(sTestClimb) ? 0 : 1;
+						}
+						if (bRoofClimbReachable[ubCurBldg] == 1)
+						{
+							fCurrentBuildingHasClimbableRoof = TRUE;
+							break;
+						}
+					}
+				}
+			}
+		}
+
+		// Mortar stuck on ground floor inside a building with no climbable roof must look elsewhere (Case 2)
+		if (!(fMortar && bCurrentLevel == 0 && !fCurrentBuildingHasClimbableRoof))
+		{
+			INT8 bTargetLevel = 0;
+			if (ubFloorPref == BUILDING_FLOOR_ROOF_ONLY)
+			{
+				bTargetLevel = 1;
+			}
+			else if (ubFloorPref == BUILDING_FLOOR_ROOF_OR_GROUND)
+			{
+				bTargetLevel = fCurrentBuildingHasClimbableRoof ? 1 : 0;
+			}
+			else
+			{
+				bTargetLevel = (bCurrentLevel > 0 && !fCanClimbDown) ? 1 : 0;
+			}
+
+			// If a 50/50 roof-assigned role finds no safe roof tile on this building (e.g. tiny roof or exposed to enemy), fall back to ground floor of same building
+			INT8 bMaxAttempts = (ubFloorPref == BUILDING_FLOOR_ROOF_OR_GROUND && bTargetLevel == 1) ? 2 : 1;
+			for (INT8 bAttempt = 0; bAttempt < bMaxAttempts; bAttempt++)
+			{
+				INT8 bEvalLevel = (bAttempt == 0) ? bTargetLevel : 0;
+				if (bEvalLevel == 0 && bCurrentLevel > 0 && !fCanClimbDown)
+				{
+					break;
+				}
+
+				BOOLEAN fCurrentSpotValid = (SpotDangerLevel(pSoldier, sCurrentGridNo, bCurrentLevel) == 0 &&
+					bCurrentLevel == bEvalLevel);
+				if (fCurrentSpotValid && bCurrentLevel > 0 && !IsValidRoofDefenseTile(pSoldier, sCurrentGridNo, fMortar))
+				{
+					fCurrentSpotValid = FALSE;
+				}
+
+				if (fCurrentSpotValid)
+				{
+					sCurrentValue = EvaluateBuildingDefenseSeekSpot(pSoldier, sCurrentGridNo, bCurrentLevel);
+					sBestValue = sCurrentValue;
+					if (sCurrentValue > 0)
+					{
+						sBestSpot = sCurrentGridNo;
+						bBestLevel = bCurrentLevel;
+					}
+				}
+
+				for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
+				{
+					for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
+					{
+						cnt = sCurrentGridNo + sXOffset + (MAXCOL * sYOffset);
+						if (TileIsOutOfBounds(cnt) || !GridNoOnVisibleWorldTile(cnt))
+							continue;
+						if (PythSpacesAway(sCurrentGridNo, cnt) > iSearchRange)
+							continue;
+						if (!IsSameBuildingOrRoom(sCurrentGridNo, cnt))
+							continue;
+						if (!IsBuildingDefenseTile(cnt, bEvalLevel))
+							continue;
+						if (bEvalLevel == bCurrentLevel && !(gpWorldLevelData[cnt].usFlags & MAPELEMENT_REACHABLE))
+							continue;
+						if (!LegalNPCDestination(pSoldier, cnt, bEvalLevel, IGNORE_PATH, NOWATER, 0))
+							continue;
+						if (SpotDangerLevel(pSoldier, cnt, bEvalLevel) > 0)
+							continue;
+						if (bEvalLevel > 0 && !IsValidRoofDefenseTile(pSoldier, cnt, fMortar))
+							continue;
+
+						INT32 sValue = EvaluateBuildingDefenseSeekSpot(pSoldier, cnt, bEvalLevel);
+						if (sValue > 0 && sValue > sBestValue)
+						{
+							BOOLEAN fClimbingNecessary = FALSE;
+							INT32 sClimbGridNo = NOWHERE;
+							INT32 iPathCost = EstimatePathCostToLocation(pSoldier, cnt, bEvalLevel, TRUE, &fClimbingNecessary, &sClimbGridNo);
+							if (iPathCost > 0)
+							{
+								sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 8);
+							}
+							else
+							{
+								sValue = 0;
+							}
+
+							if (sValue > sBestValue)
+							{
+								sBestValue = sValue;
+								sBestSpot = cnt;
+								bBestLevel = bEvalLevel;
+								sBestClimbGridno = fClimbingNecessary ? sClimbGridNo : NOWHERE;
+							}
+						}
+					}
+				}
+
+				if (!TileIsOutOfBounds(sBestSpot))
+				{
+					break;
+				}
+			}
+
+			DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (in building): best %d level %d climb %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sBestValue, sCurrentValue));
+			bSeekLevel = bBestLevel;
+			sSeekClimbGridNo = sBestClimbGridno;
+			return sBestSpot;
+		}
+	}
+
+	// Case 2: Outside a building (or Mortar exiting roofless ground room) -> seek closest reachable building up to TACTICAL_RANGE * 2
+	INT32 iFoundSearchRange = TACTICAL_RANGE;
+	UINT8 ubTargetBuildingID = NO_BUILDING;
+	UINT16 usTargetRoomNo = NO_ROOM;
+	INT8 bTargetLevel = 0;
+	BOOLEAN fFoundBuilding = FALSE;
+
+	for (INT32 iPass = 0; iPass < 2 && !fFoundBuilding; iPass++)
+	{
+		INT32 iRange = (iPass == 0) ? TACTICAL_RANGE : (TACTICAL_RANGE * 2);
+		iFoundSearchRange = iRange;
+		CalcGridSearchBounds(sCurrentGridNo, iRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+		BuildPathReachableGrid(pSoldier, iRange, usMovementMode, 0);
+
+		UINT8 ubBestRoofBldg = NO_BUILDING;
+		INT32 iBestRoofDist = 9999;
+		UINT8 ubBestGroundBldg = NO_BUILDING;
+		UINT16 usBestGroundRoom = NO_ROOM;
+		INT32 iBestGroundDist = 9999;
+
+		for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
+		{
+			for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
+			{
+				cnt = sCurrentGridNo + sXOffset + (MAXCOL * sYOffset);
+				if (TileIsOutOfBounds(cnt) || !GridNoOnVisibleWorldTile(cnt))
+					continue;
+				INT32 iDist = PythSpacesAway(sCurrentGridNo, cnt);
+				if (iDist > iRange)
+					continue;
+
+				// Check climbable roof candidate for roof-preferring roles
+				if (ubFloorPref != BUILDING_FLOOR_GROUND && iDist < iBestRoofDist &&
+					FlatRoofAboveGridNo(cnt) && gubBuildingInfo[cnt] != NO_BUILDING)
+				{
+					UINT8 ubBldg = gubBuildingInfo[cnt];
+					if (bCurrentLevel == 0)
+					{
+						if (bRoofClimbReachable[ubBldg] == -1)
+						{
+							INT32 sTestClimb = FindClosestClimbPointAvailableToAI(pSoldier, sCurrentGridNo, cnt, TRUE);
+							bRoofClimbReachable[ubBldg] = TileIsOutOfBounds(sTestClimb) ? 0 : 1;
+						}
+					}
+					else
+					{
+						bRoofClimbReachable[ubBldg] = (gpWorldLevelData[cnt].usFlags & MAPELEMENT_REACHABLE) ? 1 : 0;
+					}
+
+					if (bRoofClimbReachable[ubBldg] == 1 &&
+						LegalNPCDestination(pSoldier, cnt, 1, IGNORE_PATH, NOWATER, 0) &&
+						SpotDangerLevel(pSoldier, cnt, 1) == 0 &&
+						IsValidRoofDefenseTile(pSoldier, cnt, fMortar))
+					{
+						iBestRoofDist = iDist;
+						ubBestRoofBldg = ubBldg;
+					}
+				}
+
+				// Check reachable ground-floor building candidate (never for Mortar)
+				if (!fMortar && iDist < iBestGroundDist &&
+					InARoom(cnt, NULL) &&
+					(bCurrentLevel > 0 ? fCanClimbDown : ((gpWorldLevelData[cnt].usFlags & MAPELEMENT_REACHABLE) != 0)) &&
+					LegalNPCDestination(pSoldier, cnt, 0, IGNORE_PATH, NOWATER, 0) &&
+					SpotDangerLevel(pSoldier, cnt, 0) == 0)
+				{
+					iBestGroundDist = iDist;
+					ubBestGroundBldg = gubBuildingInfo[cnt];
+					usBestGroundRoom = RoomNo(cnt);
+				}
+			}
+		}
+
+		if (ubFloorPref == BUILDING_FLOOR_ROOF_ONLY)
+		{
+			if (ubBestRoofBldg != NO_BUILDING)
+			{
+				ubTargetBuildingID = ubBestRoofBldg;
+				bTargetLevel = 1;
+				fFoundBuilding = TRUE;
+			}
+		}
+		else if (ubFloorPref == BUILDING_FLOOR_ROOF_OR_GROUND)
+		{
+			if (ubBestRoofBldg != NO_BUILDING &&
+				(ubBestGroundBldg == NO_BUILDING && usBestGroundRoom == NO_ROOM || iBestRoofDist <= iBestGroundDist + 8))
+			{
+				ubTargetBuildingID = ubBestRoofBldg;
+				bTargetLevel = 1;
+				fFoundBuilding = TRUE;
+			}
+			else if (ubBestGroundBldg != NO_BUILDING || usBestGroundRoom != NO_ROOM)
+			{
+				ubTargetBuildingID = ubBestGroundBldg;
+				usTargetRoomNo = usBestGroundRoom;
+				bTargetLevel = 0;
+				fFoundBuilding = TRUE;
+			}
+		}
+		else
+		{
+			if (ubBestGroundBldg != NO_BUILDING || usBestGroundRoom != NO_ROOM)
+			{
+				ubTargetBuildingID = ubBestGroundBldg;
+				usTargetRoomNo = usBestGroundRoom;
+				bTargetLevel = 0;
+				fFoundBuilding = TRUE;
+			}
+		}
+	}
+
+	if (fFoundBuilding)
+	{
+		CalcGridSearchBounds(sCurrentGridNo, iFoundSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+
+		for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
+		{
+			for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
+			{
+				cnt = sCurrentGridNo + sXOffset + (MAXCOL * sYOffset);
+				if (TileIsOutOfBounds(cnt) || !GridNoOnVisibleWorldTile(cnt))
+					continue;
+				if (PythSpacesAway(sCurrentGridNo, cnt) > iFoundSearchRange)
+					continue;
+
+				if (ubTargetBuildingID != NO_BUILDING)
+				{
+					if (gubBuildingInfo[cnt] != ubTargetBuildingID)
+						continue;
+				}
+				else if (RoomNo(cnt) != usTargetRoomNo)
+				{
+					continue;
+				}
+
+				if (!IsBuildingDefenseTile(cnt, bTargetLevel))
+					continue;
+				if (bTargetLevel == bCurrentLevel && !(gpWorldLevelData[cnt].usFlags & MAPELEMENT_REACHABLE))
+					continue;
+				if (!LegalNPCDestination(pSoldier, cnt, bTargetLevel, IGNORE_PATH, NOWATER, 0))
+					continue;
+				if (SpotDangerLevel(pSoldier, cnt, bTargetLevel) > 0)
+					continue;
+				if (bTargetLevel > 0 && !IsValidRoofDefenseTile(pSoldier, cnt, fMortar))
+					continue;
+
+				INT32 sValue = EvaluateBuildingDefenseSeekSpot(pSoldier, cnt, bTargetLevel);
+				if (sValue > 0 && sValue > sBestValue)
+				{
+					BOOLEAN fClimbingNecessary = FALSE;
+					INT32 sClimbGridNo = NOWHERE;
+					INT32 iPathCost = EstimatePathCostToLocation(pSoldier, cnt, bTargetLevel, TRUE, &fClimbingNecessary, &sClimbGridNo);
+					if (iPathCost > 0)
+					{
+						sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 8);
+					}
+					else
+					{
+						sValue = 0;
+					}
+
+					if (sValue > sBestValue)
+					{
+						sBestValue = sValue;
+						sBestSpot = cnt;
+						bBestLevel = bTargetLevel;
+						sBestClimbGridno = fClimbingNecessary ? sClimbGridNo : NOWHERE;
+					}
+				}
+			}
+		}
+
+		if (!TileIsOutOfBounds(sBestSpot))
+		{
+			DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (enter building %d): best %d level %d climb %d value %d", ubTargetBuildingID, sBestSpot, bBestLevel, sBestClimbGridno, sBestValue));
+			bSeekLevel = bBestLevel;
+			sSeekClimbGridNo = sBestClimbGridno;
+			return sBestSpot;
+		}
+	}
+
+	// Case 3: Fallback (no path to any building, or Mortar with no climbable roof) -> best nearby hard cover / wall corner
+	INT32 iFallbackRange = TACTICAL_RANGE;
+	CalcGridSearchBounds(sCurrentGridNo, iFallbackRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+
+	BOOLEAN fOrigCoverValid = (bCurrentLevel == 0 && SpotDangerLevel(pSoldier, sCurrentGridNo, 0) == 0);
+	if (fOrigCoverValid)
+	{
+		if (fMortar)
+		{
+			if (InARoom(sCurrentGridNo, NULL) ||
+				EnemyCanAttackSpot(pSoldier, sCurrentGridNo, 0) ||
+				!SightCoverAtSpot(pSoldier, sCurrentGridNo, ANIM_STAND, TRUE, TRUE, 0))
+			{
+				fOrigCoverValid = FALSE;
+			}
+		}
+		else if (!HasHardCoverNearSpot(sCurrentGridNo, 0) &&
+			!IsSpotNearCorner(sCurrentGridNo, 0) &&
+			!AnyCoverAtSpot(pSoldier, sCurrentGridNo, FALSE, 0))
+		{
+			fOrigCoverValid = FALSE;
+		}
+	}
+
+	if (fOrigCoverValid)
+	{
+		sCurrentValue = EvaluateBuildingDefenseSeekSpot(pSoldier, sCurrentGridNo, 0);
+		sBestValue = sCurrentValue;
+		if (sCurrentValue > 0)
+		{
+			sBestSpot = sCurrentGridNo;
+			bBestLevel = 0;
+		}
+	}
+
+	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
+	{
+		for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
+		{
+			cnt = sCurrentGridNo + sXOffset + (MAXCOL * sYOffset);
+			if (TileIsOutOfBounds(cnt) || !GridNoOnVisibleWorldTile(cnt))
+				continue;
+			if (PythSpacesAway(sCurrentGridNo, cnt) > iFallbackRange)
+				continue;
+			if (bCurrentLevel == 0 && !(gpWorldLevelData[cnt].usFlags & MAPELEMENT_REACHABLE))
+				continue;
+			if (bCurrentLevel > 0 && !fCanClimbDown)
+				continue;
+			if (!LegalNPCDestination(pSoldier, cnt, 0, IGNORE_PATH, NOWATER, 0))
+				continue;
+			if (SpotDangerLevel(pSoldier, cnt, 0) > 0)
+				continue;
+
+			if (fMortar)
+			{
+				if (InARoom(cnt, NULL) ||
+					EnemyCanAttackSpot(pSoldier, cnt, 0) ||
+					!SightCoverAtSpot(pSoldier, cnt, ANIM_STAND, TRUE, TRUE, 0))
+				{
+					continue;
+				}
+			}
+			else
+			{
+				if (!HasHardCoverNearSpot(cnt, 0) &&
+					!IsSpotNearCorner(cnt, 0) &&
+					!AnyCoverAtSpot(pSoldier, cnt, FALSE, 0))
+				{
+					continue;
+				}
+			}
+
+			INT32 sValue = EvaluateBuildingDefenseSeekSpot(pSoldier, cnt, 0);
+			if (sValue > 0 && sValue > sBestValue)
+			{
+				BOOLEAN fClimbingNecessary = FALSE;
+				INT32 sClimbGridNo = NOWHERE;
+				INT32 iPathCost = EstimatePathCostToLocation(pSoldier, cnt, 0, TRUE, &fClimbingNecessary, &sClimbGridNo);
+				if (iPathCost > 0)
+				{
+					sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 8);
+				}
+				else
+				{
+					sValue = 0;
+				}
+
+				if (sValue > sBestValue)
+				{
+					sBestValue = sValue;
+					sBestSpot = cnt;
+					bBestLevel = 0;
+					sBestClimbGridno = fClimbingNecessary ? sClimbGridNo : NOWHERE;
+				}
+			}
+		}
+	}
+
+	DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (fallback cover): best %d level %d climb %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sBestValue, sCurrentValue));
+	bSeekLevel = bBestLevel;
+	sSeekClimbGridNo = sBestClimbGridno;
+	return sBestSpot;
+}
+// sevenfm_AI: end
+
 INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& bSeekLevel, INT32& sSeekClimbGridNo)
 {
 	// sevenfm_AI: initialize out-params and validate pointers before dereferencing pSoldier
 	bSeekLevel = 0;
 	sSeekClimbGridNo = NOWHERE;
 
-	if (!pSoldier || TileIsOutOfBounds(pSoldier->sGridNo) || TileIsOutOfBounds(sClosestOpponent))
+	if (!pSoldier || TileIsOutOfBounds(pSoldier->sGridNo))
+		return NOWHERE;
+
+	// sevenfm_AI: delegate to building-defense seek logic when <GarrisonAI>3</GarrisonAI> is active and not rushing
+	if (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive())
+	{
+		return FindBuildingDefenseSeekSpot(pSoldier, bSeekLevel, sSeekClimbGridNo);
+	}
+
+	if (TileIsOutOfBounds(sClosestOpponent))
 		return NOWHERE;
 
 	INT32	sBestSpot = NOWHERE;
