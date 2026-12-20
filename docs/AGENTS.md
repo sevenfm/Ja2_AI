@@ -1,5 +1,14 @@
 ﻿# Workspace Instructions for AI Agents
 
+## 0. Ask Instead of Assuming (Mandatory)
+- **When in doubt, ask the user first** — do not silently pick an interpretation for anything important. This applies especially to:
+  - **Intended game behavior & balance:** gameplay rules, AI decisions, formulas, numbers/thresholds, edge cases, and whether vanilla/1.13 behavior should be preserved or changed.
+  - **Feature design:** scope, UI/UX, INI/XML options and defaults, savegame impact, interaction with existing features and mods.
+  - **Specific places in code:** which function/hook/file is meant when several candidates exist, or whether a suspicious legacy behavior is a bug or intentional.
+  - **Ambiguous or conflicting requirements**, and any change that is risky, broad, or hard to revert.
+- Ask concise, concrete questions (offer options with a recommended choice when possible) and wait for the answer before implementing the affected part. Independent, clearly specified work may continue meanwhile.
+- Trivial, low-risk, easily reversible details (local naming, formatting, obvious mechanical fixes) do not need confirmation — but state any non-obvious assumptions explicitly in the final summary.
+- Never present guesses as facts: if something could not be verified in code, data, or docs, say so.
 ## 1. Mandatory Coding Standard
 - Before writing or modifying any code, read and strictly follow `docs/CODING_GUIDELINES.md` (mirrored verbatim in `.agents/rules/CODING_GUIDELINES.md` for Antigravity; keep both copies identical when updating guidelines).
 - If explicitly asked to refactor existing legacy code, read and follow `docs/REFACTORING_GUIDELINES.md` (mirrored verbatim in `.agents/rules/REFACTORING_GUIDELINES.md`).
