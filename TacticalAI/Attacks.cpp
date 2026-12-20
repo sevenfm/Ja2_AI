@@ -2700,6 +2700,59 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"calcbestthrow done");
 }
 
+// sevenfm_AI: conservative lower bound on per-tile movement AP for O(1) melee reachability pruning
+static INT16 CalcMinMeleeMoveAPPerTile(SOLDIERTYPE *pSoldier, UINT16 usMovementMode)
+{
+	if (pSoldier->MercInWater())
+	{
+		return 1;
+	}
+
+	INT16 sModeMod;
+	if (usMovementMode == INVALID_ANIMATION)
+	{
+		INT16 sCrawlMod = APBPConstants[AP_MODIFIER_CRAWL] - APBPConstants[AP_MAXIMUM] / 100;
+		sModeMod = min(min(APBPConstants[AP_MODIFIER_RUN], APBPConstants[AP_MODIFIER_WALK]),
+			min(APBPConstants[AP_MODIFIER_SWAT], sCrawlMod));
+	}
+	else
+	{
+		switch (usMovementMode)
+		{
+		case RUNNING:
+		case RUNNING_W_PISTOL:
+		case ADULTMONSTER_WALKING:
+		case BLOODCAT_RUN:
+			sModeMod = APBPConstants[AP_MODIFIER_RUN];
+			break;
+		case SWATTING:
+		case START_SWAT:
+		case SWAT_BACKWARDS:
+			sModeMod = APBPConstants[AP_MODIFIER_SWAT];
+			break;
+		case CRAWLING:
+			sModeMod = APBPConstants[AP_MODIFIER_CRAWL] - APBPConstants[AP_MAXIMUM] / 100;
+			break;
+		default:
+			sModeMod = APBPConstants[AP_MODIFIER_WALK];
+			break;
+		}
+		// ActionPointCost switches to WALKING when stepping into water
+		if (APBPConstants[AP_MODIFIER_WALK] < sModeMod)
+		{
+			sModeMod = APBPConstants[AP_MODIFIER_WALK];
+		}
+	}
+
+	INT16 sMinTileAP = APBPConstants[AP_MOVEMENT_FLAT] + sModeMod;
+	if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+	{
+		sMinTileAP = (INT16)(((INT32)sMinTileAP * (100 - gSkillTraitValues.ubATAPsMovementReduction)) / 100);
+	}
+
+	return (sMinTileAP < 1) ? 1 : sMinTileAP;
+}
+
 void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAttack )
 {
 	UINT32 uiLoop;
@@ -2729,9 +2782,32 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 	pBestStab->ubOpponent = NOBODY;
 	pBestStab->sTarget = NOWHERE;
 
-	// sevenfm_AI: match ExecuteAIActionAttack movement mode so AP estimates match actual execution
+	// sevenfm_AI: early exit when soldier cannot even afford a zero-movement base melee attack
+	INT16 sActionPoints = pSoldier->bActionPoints;
+	INT16 sBaseAttackAP = MinAPsToPunch(pSoldier, NOWHERE);
+	if (sBaseAttackAP > sActionPoints)
+	{
+		pSoldier->usAttackingWeapon = usTrueAttackingWeapon;
+		pSoldier->ubAttackingHand = ubTrueAttackingHand;
+		return;
+	}
+
+	// sevenfm_AI: hoist loop invariants and defer DetermineMovementMode until a candidate passes cheap O(1) reachability pruning
 	usTrueMovementMode = pSoldier->usMovementMode;
-	pSoldier->usMovementMode = DetermineMovementMode( pSoldier, AI_ACTION_KNIFE_MOVE );
+	BOOLEAN fMovementModeSet = FALSE;
+	INT16 sMinMoveAP = CalcMinMeleeMoveAPPerTile(pSoldier, INVALID_ANIMATION);
+	BOOLEAN fBlinded = (pSoldier->bBlindedCounter > 0);
+	BOOLEAN fIsCreatureOrBloodcat = CREATURE_OR_BLOODCAT(pSoldier);
+	INT32 sMaxReach = fIsCreatureOrBloodcat ? 2 : 1;
+	INT8 bSoldierLevel = pSoldier->pathing.bLevel;
+	INT32 sSoldierGridNo = pSoldier->sGridNo;
+	BOOLEAN fMale = pSoldier->IsMaleBodyType();
+	BOOLEAN fFemale = pSoldier->IsFemaleBodyType();
+	BOOLEAN fEnhancedCloseCombat = gGameExternalOptions.fEnhancedCloseCombatSystem;
+	INT16 sClickAimAP = APBPConstants[AP_CLICK_AIM];
+	INT16 sFocusedAim = fEnhancedCloseCombat
+		? (INT16)(2 * (fBladeAttack ? gSkillTraitValues.ubModifierForAPsAddedOnAimedBladedAttackes : gSkillTraitValues.ubModifierForAPsAddedOnAimedPunches))
+		: 0;
 
 	// determine which attack against which target has the greatest attack value
 
@@ -2745,9 +2821,10 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 			continue;			// next merc
 		}
 
-		if (!ValidOpponent(pSoldier, pOpponent))
+		// sevenfm_AI: run cheapest O(1) filters (level, vehicle/tank, distance/AP lower bound) before ValidOpponent/knowledge/PlotPath
+		if (bSoldierLevel != pOpponent->pathing.bLevel)
 		{
-			continue;
+			continue;			// next merc
 		}
 
 		// sevenfm: don't try to stab vehicle or tank
@@ -2757,14 +2834,27 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 			continue;
 		}
 
-		// sevenfm_AI: blinded soldiers can attack adjacent personally seen/heard opponents without requiring public SEEN_CURRENTLY
-		if (pSoldier->bBlindedCounter > 0)
+		INT32 sSpaces = SpacesAway(sSoldierGridNo, pOpponent->sGridNo);
+		if (fBlinded && sSpaces > 1)
 		{
-			if (SpacesAway(pSoldier->sGridNo, pOpponent->sGridNo) > 1)
-			{
-				continue;
-			}
+			continue;
+		}
 
+		BOOLEAN fMultiTileOpp = (CREATURE_OR_BLOODCAT(pOpponent) || gAnimControl[pOpponent->usAnimState].ubEndHeight == ANIM_PRONE);
+		INT32 sMinSteps = sSpaces - sMaxReach - (fMultiTileOpp ? 1 : 0);
+		if (sMinSteps > 0 && sBaseAttackAP + sMinSteps * sMinMoveAP > sActionPoints)
+		{
+			continue;
+		}
+
+		if (!ValidOpponent(pSoldier, pOpponent))
+		{
+			continue;
+		}
+
+		// sevenfm_AI: blinded soldiers can attack adjacent personally seen/heard opponents without requiring public SEEN_CURRENTLY
+		if (fBlinded)
+		{
 			INT8 bPersKnow = PersonalKnowledge(pSoldier, pOpponent->ubID);
 			if (bPersKnow != SEEN_CURRENTLY &&
 				bPersKnow != SEEN_THIS_TURN &&
@@ -2783,10 +2873,17 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 			}
 		}
 
-		// if this opponent is not on the same level
-		if (pSoldier->pathing.bLevel != pOpponent->pathing.bLevel)
+		// sevenfm_AI: resolve exact movement mode lazily once an opponent passes cheap pruning, then re-check tighter AP bound
+		if (!fMovementModeSet)
 		{
-			continue;			// next merc
+			pSoldier->usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_KNIFE_MOVE);
+			sMinMoveAP = CalcMinMeleeMoveAPPerTile(pSoldier, pSoldier->usMovementMode);
+			fMovementModeSet = TRUE;
+
+			if (sMinSteps > 0 && sBaseAttackAP + sMinSteps * sMinMoveAP > sActionPoints)
+			{
+				continue;
+			}
 		}
 
 #ifdef DEBUGATTACKS
@@ -2807,7 +2904,7 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 		// Monster:	I'll do an extra check later on to see if I can reach the guy this turn.
 
 		// if 0 is returned then no path!
-		if ( ubMinAPCost > pSoldier->bActionPoints || ubMinAPCost == 0 )
+		if ( ubMinAPCost > sActionPoints || ubMinAPCost == 0 )
 		{
 			//DebugShot(pSoldier, String("not enough AP or zero ubMinAPCost, skip"));
 			continue;
@@ -2824,7 +2921,7 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 		// determine if this is a surprise stab (must be next to opponent & unaware)
 		// sevenfm_AI: align surprise check with KnifeAttack / EVENT_SoldierBeginPunchAttack rules
 		fSurpriseStab = FALSE;
-		if (SpacesAway(pSoldier->sGridNo, pOpponent->sGridNo) == 1)
+		if (sSpaces == 1)
 		{
 			INT8 bOppKnowsMe = PersonalKnowledge(pOpponent, pSoldier->ubID);
 			if (fBladeAttack)
@@ -2855,14 +2952,13 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 		INT16 sAimCandidates[4];
 		INT8 bNumAimCandidates = 1;
 		sAimCandidates[0] = 0;
-		INT16 sRemainingAP = pSoldier->bActionPoints - max((INT16)0, (INT16)(ubMinAPCost - ubRawAPCost));
+		INT16 sRemainingAP = sActionPoints - max((INT16)0, (INT16)(ubMinAPCost - ubRawAPCost));
 
-		if (pSoldier->bBlindedCounter == 0)
+		if (!fBlinded)
 		{
-			if (gGameExternalOptions.fEnhancedCloseCombatSystem)
+			if (fEnhancedCloseCombat)
 			{
-				INT16 sFocusedAim = (INT16)(2 * (fBladeAttack ? gSkillTraitValues.ubModifierForAPsAddedOnAimedBladedAttackes : gSkillTraitValues.ubModifierForAPsAddedOnAimedPunches));
-				if (sFocusedAim > 0 && ubMinAPCost + (sFocusedAim / 2) * APBPConstants[AP_CLICK_AIM] <= pSoldier->bActionPoints)
+				if (sFocusedAim > 0 && ubMinAPCost + (sFocusedAim / 2) * sClickAimAP <= sActionPoints)
 				{
 					sAimCandidates[bNumAimCandidates++] = sFocusedAim;
 				}
@@ -2871,7 +2967,7 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 			{
 				for (INT16 sAim = 2; sAim <= 6 && bNumAimCandidates < 4; sAim += 2)
 				{
-					if (ubMinAPCost + (sAim / 2) * APBPConstants[AP_CLICK_AIM] <= pSoldier->bActionPoints)
+					if (ubMinAPCost + (sAim / 2) * sClickAimAP <= sActionPoints)
 					{
 						sAimCandidates[bNumAimCandidates++] = sAim;
 					}
@@ -2882,6 +2978,9 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 				}
 			}
 		}
+
+		// sevenfm_AI: under ECCS, CalcChanceToPunch ignores ubAimTime, so cache base CTH to avoid redundant LOS raycasts
+		INT16 sCachedPunchCTH = -1;
 
 		// consider the valid aiming levels
 		for (INT8 bAimIdx = 0; bAimIdx < bNumAimCandidates; bAimIdx++)
@@ -2894,9 +2993,17 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 				{
 					ubChanceToHit = (INT16) CalcChanceToStab(pSoldier,pOpponent,ubAimTime);
 				}
+				else if (fEnhancedCloseCombat && sCachedPunchCTH >= 0)
+				{
+					ubChanceToHit = sCachedPunchCTH;
+				}
 				else
 				{
 					ubChanceToHit = (INT16) CalcChanceToPunch(pSoldier,pOpponent,ubAimTime);
+					if (fEnhancedCloseCombat)
+					{
+						sCachedPunchCTH = ubChanceToHit;
+					}
 				}
 			}
 			else
@@ -2904,7 +3011,7 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 				ubChanceToHit = gGameExternalOptions.ubMaximumCTH;
 			}
 
-			INT16 sAimAP = (ubAimTime / 2) * APBPConstants[AP_CLICK_AIM];
+			INT16 sAimAP = (ubAimTime / 2) * sClickAimAP;
 			iHitRate = (sRemainingAP * ubChanceToHit) / (ubRawAPCost + sAimAP);
 
 			if (iHitRate <= 0)
@@ -2938,7 +3045,7 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 		// calculate this opponent's threat value
 		// NOTE: ignore my cover!	By the time I run beside him I won't have any!
 		//iThreatValue = CalcManThreatValue(pOpponent,pSoldier->sGridNo,FALSE,pSoldier);
-		iThreatValue = CalcManThreatValue(pOpponent,pSoldier->sGridNo,TRUE,pSoldier);
+		iThreatValue = CalcManThreatValue(pOpponent,sSoldierGridNo,TRUE,pSoldier);
 		//DebugShot(pSoldier, String("iThreatValue %d", iThreatValue));
 
 		// estimate the damage this stab would do to this opponent
@@ -2951,7 +3058,7 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 		//DebugShot(pSoldier, String("iAttackValue %d", iAttackValue));
 
 		// sevenfm: lower value for attractive opponent
-		if (pSoldier->IsMaleBodyType() &&
+		if (fMale &&
 			pOpponent->HasStunningLooks() &&
 			PersonalSeenKnowledge(pSoldier, pOpponent->ubID) &&
 			pSoldier->ubPreviousAttackerID != pOpponent->ubID &&
@@ -2959,7 +3066,7 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 		{
 			i64AttackValue = i64AttackValue / 4;
 		}
-		else if (pSoldier->IsFemaleBodyType() &&
+		else if (fFemale &&
 			pOpponent->HasStunningLooks() &&
 			PersonalSeenKnowledge(pSoldier, pOpponent->ubID))
 		{
@@ -3026,13 +3133,16 @@ void CalcBestStab(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab, BOOLEAN fBladeAt
 			pBestStab->bTargetLevel		= pOpponent->pathing.bLevel;
 			pBestStab->iAttackValue		= iAttackValue;
 			// sevenfm_AI: match HandToHand.cpp AP deduction ((bAimTime / 2) * AP_CLICK_AIM)
-			pBestStab->ubAPCost			= ubMinAPCost + (ubBestAimTime / 2) * APBPConstants[AP_CLICK_AIM];
+			pBestStab->ubAPCost			= ubMinAPCost + (ubBestAimTime / 2) * sClickAimAP;
 
 			//DebugShot(pSoldier, String("best attack: opponent %d, ubAimTime %d, ubAPCost %d, iAttackValue %d, ubChanceToReallyHit", pBestStab->ubOpponent, pBestStab->ubAimTime, pBestStab->ubAPCost, pBestStab->iAttackValue, pBestStab->ubChanceToReallyHit));
 		}
 	}
 
-	pSoldier->usMovementMode = usTrueMovementMode;
+	if (fMovementModeSet)
+	{
+		pSoldier->usMovementMode = usTrueMovementMode;
+	}
 	pSoldier->usAttackingWeapon = usTrueAttackingWeapon;
 	pSoldier->ubAttackingHand = ubTrueAttackingHand;
 	pSoldier->bTargetLevel = bTrueTargetLevel;
@@ -3063,6 +3173,15 @@ void CalcTentacleAttack(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab )
 	pSoldier->usAttackingWeapon = pSoldier->inv[HANDPOS].usItem;
 	pSoldier->ubAttackingHand = HANDPOS;
 
+	// sevenfm_AI: early exit when queen cannot afford base tentacle attack AP
+	INT16 sBaseAttackAP = MinAPsToPunch(pSoldier, NOWHERE);
+	if (sBaseAttackAP > pSoldier->bActionPoints)
+	{
+		pSoldier->usAttackingWeapon = usTrueAttackingWeapon;
+		pSoldier->ubAttackingHand = ubTrueAttackingHand;
+		return;
+	}
+
 	UINT16 usRange = GetModifiedGunRange(CREATURE_QUEEN_TENTACLES);
 
 	// determine which attack against which target has the greatest attack value
@@ -3075,6 +3194,15 @@ void CalcTentacleAttack(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab )
 		if (!pOpponent || !pOpponent->stats.bLife)
 			continue;			// next merc
 
+		// sevenfm_AI: check cheap level & range filters before ValidOpponent/knowledge
+		if (pSoldier->pathing.bLevel != pOpponent->pathing.bLevel)
+			continue;			// next merc
+
+		if ( GetRangeInCellCoordsFromGridNoDiff( pSoldier->sGridNo, pOpponent->sGridNo ) > usRange )
+		{
+			continue; // next merc
+		}
+
 		if( !ValidOpponent(pSoldier, pOpponent) )
 		{
 			continue;
@@ -3083,16 +3211,6 @@ void CalcTentacleAttack(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestStab )
 		// if this opponent is not currently in sight (ignore known but unseen!)
 		if( PersonalKnowledge(pSoldier, pOpponent->ubID) != SEEN_CURRENTLY )
 			continue;			// next merc
-
-		// if this opponent is not on the same level
-		if (pSoldier->pathing.bLevel != pOpponent->pathing.bLevel)
-			continue;			// next merc
-
-		// if this opponent is outside the range of our tentacles
-		if ( GetRangeInCellCoordsFromGridNoDiff( pSoldier->sGridNo, pOpponent->sGridNo ) > usRange )
-		{
-			continue; // next merc
-		}
 
 #ifdef DEBUGATTACKS
 		DebugAI( String( "%s can see %s\n",pSoldier->GetName(),ExtMen[pOpponent->ubID].GetName() ) );
