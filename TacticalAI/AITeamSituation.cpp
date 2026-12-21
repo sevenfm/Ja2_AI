@@ -17,6 +17,7 @@
 #include "strategicmap.h"
 #include "strategic.h"
 #include "PreBattle Interface.h"
+#include "Reinforcement.h"
 #include "environment.h"
 #include "lighting.h"
 #include "Soldier Create.h"
@@ -1105,6 +1106,116 @@ static void CalcAdaptiveTeamThreats(INT32 *piFriendThreat, INT32 *piEnemyThreat)
 	*piEnemyThreat = iEnemyThreat;
 }
 
+// sevenfm_AI: estimated full-AP threat per off-map militia rank (matches typical CalcAdaptiveSoldierThreat values)
+#define ADAPTIVE_REINF_THREAT_GREEN   75
+#define ADAPTIVE_REINF_THREAT_REGULAR 95
+#define ADAPTIVE_REINF_THREAT_ELITE   120
+
+static INT32 CalcAdaptivePotentialMilitiaReinforcementThreat(void)
+{
+	if (!gGameExternalOptions.gfAllowReinforcements ||
+		gbWorldSectorZ != 0 ||
+		gWorldSectorX < 1 || gWorldSectorX > 16 ||
+		gWorldSectorY < 1 || gWorldSectorY > 16)
+	{
+		return 0;
+	}
+
+	UINT8 ubFreeSlots = NumFreeMilitiaSlots();
+	if (ubFreeSlots == 0)
+	{
+		return 0;
+	}
+
+	// Intentionally ignore temporary radio jamming (SectorJammed()), as jamming can be turned off or lost on any turn
+	BOOLEAN fHasPlayerInSector = FALSE;
+	BOOLEAN fCanRadioCall = FALSE;
+	for (UINT8 iCounter = gTacticalStatus.Team[OUR_TEAM].bFirstID; iCounter <= gTacticalStatus.Team[OUR_TEAM].bLastID; iCounter++)
+	{
+		SOLDIERTYPE *pUnit = MercPtrs[iCounter];
+		if (!pUnit || !pUnit->bActive || !pUnit->bInSector || pUnit->stats.bLife <= 0)
+		{
+			continue;
+		}
+
+		fHasPlayerInSector = TRUE;
+
+		if (!fCanRadioCall &&
+			pUnit->stats.bLife >= OKLIFE &&
+			!pUnit->IsUnconscious() &&
+			!pUnit->IsPOW() &&
+			pUnit->ubWhatKindOfMercAmI != MERC_TYPE__EPC &&
+			pUnit->CanUseRadio(FALSE))
+		{
+			fCanRadioCall = TRUE;
+		}
+	}
+
+	BOOLEAN fCanAutoTactical =
+		(gGameExternalOptions.fTacticalReinforcements &&
+		 fHasPlayerInSector &&
+		 (gTacticalStatus.uiFlags & WANT_MILITIA_REINFORCEMENTS) &&
+		 gubEnemyEncounterCode != ENEMY_AMBUSH_CODE &&
+		 gubEnemyEncounterCode != BLOODCAT_AMBUSH_CODE) ? TRUE : FALSE;
+
+	if (!fCanRadioCall && !fCanAutoTactical)
+	{
+		return 0;
+	}
+
+	static const INT16 sDeltaX[4] = { 0, 1, 0, -1 };
+	static const INT16 sDeltaY[4] = { -1, 0, 1, 0 };
+
+	UINT32 uiElites = 0;
+	UINT32 uiRegulars = 0;
+	UINT32 uiGreens = 0;
+
+	for (UINT8 ubDir = 0; ubDir < 4; ubDir++)
+	{
+		INT16 sSrcX = (INT16)(gWorldSectorX + sDeltaX[ubDir]);
+		INT16 sSrcY = (INT16)(gWorldSectorY + sDeltaY[ubDir]);
+		if (sSrcX < 1 || sSrcX > 16 || sSrcY < 1 || sSrcY > 16)
+		{
+			continue;
+		}
+
+		SECTORINFO *pNeighbor = &SectorInfo[SECTOR(sSrcX, sSrcY)];
+		if (fCanRadioCall &&
+			CanSectorReinforce(gWorldSectorX, gWorldSectorY, sSrcX, sSrcY, Reinforcements::Faction::Militia, Reinforcements::Context::RadioCall, 0))
+		{
+			uiElites += pNeighbor->ubNumberOfCivsAtLevel[ELITE_MILITIA];
+			uiRegulars += pNeighbor->ubNumberOfCivsAtLevel[REGULAR_MILITIA];
+			uiGreens += pNeighbor->ubNumberOfCivsAtLevel[GREEN_MILITIA];
+		}
+		else if (fCanAutoTactical &&
+			CanSectorReinforce(gWorldSectorX, gWorldSectorY, sSrcX, sSrcY, Reinforcements::Faction::Militia, Reinforcements::Context::TacticalTurn, 0))
+		{
+			Reinforcements::MilitiaCounts neighbor;
+			neighbor.greens = pNeighbor->ubNumberOfCivsAtLevel[GREEN_MILITIA];
+			neighbor.regulars = pNeighbor->ubNumberOfCivsAtLevel[REGULAR_MILITIA];
+			neighbor.elites = pNeighbor->ubNumberOfCivsAtLevel[ELITE_MILITIA];
+
+			Reinforcements::MilitiaCounts excess = Reinforcements::ComputeMilitiaExcess(
+				neighbor,
+				gGameExternalOptions.ubMinMilitiaGarrisonRemaining);
+			uiElites += excess.elites;
+			uiRegulars += excess.regulars;
+			uiGreens += excess.greens;
+		}
+	}
+
+	UINT32 uiRemaining = ubFreeSlots;
+	UINT32 uiCountedElites = (uiElites < uiRemaining) ? uiElites : uiRemaining;
+	uiRemaining -= uiCountedElites;
+	UINT32 uiCountedRegulars = (uiRegulars < uiRemaining) ? uiRegulars : uiRemaining;
+	uiRemaining -= uiCountedRegulars;
+	UINT32 uiCountedGreens = (uiGreens < uiRemaining) ? uiGreens : uiRemaining;
+
+	return (INT32)(uiCountedElites * ADAPTIVE_REINF_THREAT_ELITE +
+		uiCountedRegulars * ADAPTIVE_REINF_THREAT_REGULAR +
+		uiCountedGreens * ADAPTIVE_REINF_THREAT_GREEN);
+}
+
 static BOOLEAN IsEngagedForAdaptiveRush(SOLDIERTYPE *pFriend)
 {
 	if (!pFriend)
@@ -1606,19 +1717,24 @@ void UpdateAdaptiveGarrisonAI(void)
 	BOOLEAN fThreatsCalculated = FALSE;
 	INT32 iFriendThreat = 0;
 	INT32 iEnemyThreat = 0;
+	INT32 iPotentialMilitiaReinfThreat = 0;
 
 	if (Chance(10))
 	{
 		CalcAdaptiveTeamThreats(&iFriendThreat, &iEnemyThreat);
+		// sevenfm_AI: gate Aggressive mode against eligible adjacent militia reinforcements to prevent small-squad baiting
+		iPotentialMilitiaReinfThreat = CalcAdaptivePotentialMilitiaReinforcementThreat();
 		fThreatsCalculated = TRUE;
 
 		if (iEnemyThreat > 0)
 		{
+			INT32 iEnemyThreatWithReinf = iEnemyThreat + iPotentialMilitiaReinfThreat;
 			FLOAT fRatio = (FLOAT)iFriendThreat / (FLOAT)iEnemyThreat;
+			FLOAT fRatioWithReinf = (FLOAT)iFriendThreat / (FLOAT)iEnemyThreatWithReinf;
 			UINT8 ubPrevState = gTacticalStatus.ubAdaptiveGarrisonAI;
 			UINT8 ubNewState;
 
-			if (fRatio >= gGameExternalOptions.fAggressiveSectorAIRatio)
+			if (fRatioWithReinf >= gGameExternalOptions.fAggressiveSectorAIRatio)
 			{
 				ubNewState = ADAPTIVE_GARRISON_AI_AGGRESSIVE;
 			}
@@ -1675,8 +1791,8 @@ void UpdateAdaptiveGarrisonAI(void)
 			}
 
 			gTacticalStatus.ubAdaptiveGarrisonAI = ubNewState;
-			DebugAI(String("AdaptiveGarrisonAI: threat %d vs %d (ratio %.2f), state %d -> %d (retreat %d, unstationed %d)",
-				iFriendThreat, iEnemyThreat, fRatio, ubPrevState, ubNewState, ubRetreatCount, ubUnstationedCount));
+			DebugAI(String("AdaptiveGarrisonAI: threat %d vs %d (+reinf %d, ratio %.2f / %.2f), state %d -> %d (retreat %d, unstationed %d)",
+				iFriendThreat, iEnemyThreat, iPotentialMilitiaReinfThreat, fRatio, fRatioWithReinf, ubPrevState, ubNewState, ubRetreatCount, ubUnstationedCount));
 		}
 	}
 
@@ -1687,10 +1803,12 @@ void UpdateAdaptiveGarrisonAI(void)
 		if (!fThreatsCalculated)
 		{
 			CalcAdaptiveTeamThreats(&iFriendThreat, &iEnemyThreat);
+			iPotentialMilitiaReinfThreat = CalcAdaptivePotentialMilitiaReinforcementThreat();
 		}
 
+		INT32 iEnemyThreatWithReinf = iEnemyThreat + iPotentialMilitiaReinfThreat;
 		if (iEnemyThreat > 0 &&
-			(FLOAT)iFriendThreat >= (FLOAT)iEnemyThreat * gGameExternalOptions.fAggressiveSectorAIRatio)
+			(FLOAT)iFriendThreat >= (FLOAT)iEnemyThreatWithReinf * gGameExternalOptions.fAggressiveSectorAIRatio)
 		{
 			SOLDIERTYPE *apRushers[MAXMERCS];
 			UINT8 ubRusherCount = 0;
@@ -1715,15 +1833,15 @@ void UpdateAdaptiveGarrisonAI(void)
 				}
 			}
 
-			if (ubRusherCount > 0 && iRushThreat >= iEnemyThreat * 2)
+			if (ubRusherCount > 0 && iRushThreat >= iEnemyThreatWithReinf * 2)
 			{
 				for (UINT8 ubIdx = 0; ubIdx < ubRusherCount; ubIdx++)
 				{
 					apRushers[ubIdx]->RushAttackStart();
 				}
 
-				DebugAI(String("AdaptiveGarrisonAI: global rush started for %d soldiers (rush threat %d vs enemy %d, total %d)",
-					ubRusherCount, iRushThreat, iEnemyThreat, iFriendThreat));
+				DebugAI(String("AdaptiveGarrisonAI: global rush started for %d soldiers (rush threat %d vs enemy %d +reinf %d, total %d)",
+					ubRusherCount, iRushThreat, iEnemyThreat, iPotentialMilitiaReinfThreat, iFriendThreat));
 			}
 		}
 	}

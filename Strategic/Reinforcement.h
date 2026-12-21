@@ -56,6 +56,7 @@ UINT8 NumEnemiesInFiveSectors(
 // For Tactical
 UINT8 DoReinforcementAsPendingEnemy( INT16 sMapX, INT16 sMapY );
 UINT8 PullEnemyReinforcementWave( INT16 sMapX, INT16 sMapY, UINT8 ubMaxSoldiers, BOOLEAN fApplyArrivalAp );
+UINT8 NumFreeMilitiaSlots();
 void AddPossiblePendingMilitiaToBattle();
 GROUP* GetEnemyGroupInSector( INT16 sMapX, INT16 sMapY );
 
