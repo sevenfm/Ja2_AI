@@ -547,7 +547,8 @@ BOOLEAN SightCoverNearSpot( SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, 
 BOOLEAN AnyCoverNearSpot(SOLDIERTYPE *pSoldier, INT32 sSpot);
 BOOLEAN EnemyCanAttackSpot( SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel );
 UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
-UINT8 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel);
+// sevenfm_AI: widened to UINT16 to preserve flanking bonus above 100
+UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel);
 
 INT32 CalcSituationValue(SOLDIERTYPE *pSoldier, INT32 sSmokeSpot, INT8 bSmokeLevel, INT16 sDistance);
 BOOLEAN CheckBetween(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, INT16 sDistance, BOOLEAN fBestChance);

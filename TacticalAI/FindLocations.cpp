@@ -3931,7 +3931,7 @@ INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 {
 	INT32 iValue = 0;
 	UINT8 ubSpotDanger;
-	UINT8 ubSpotValue;
+	UINT16 usSpotValue;
 
 	// sevenfm_AI: pass explicit bLevel for cross-level cover checks
 	if (bLevel == 0 && 
@@ -3941,27 +3941,27 @@ INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 		return 0;
 
 	ubSpotDanger = CalcSpotDanger(pSoldier, sSpot, bLevel);
-	ubSpotValue = CalcSpotValue(pSoldier, sSpot, bLevel);
+	usSpotValue = CalcSpotValue(pSoldier, sSpot, bLevel);
 
 	// modifiers
 	if ((AIRoleSniper(pSoldier) || AIRoleMarksman(pSoldier) || AIRoleCommander(pSoldier) || AIRoleMachinegunner(pSoldier)) && !InARoom(sSpot))
-		ubSpotValue = ubSpotValue / 2;
+		usSpotValue = usSpotValue / 2;
 
 	if (AIRoleMortarOperator(pSoldier) && FindObstacleNearSpot(sSpot, bLevel))
-		ubSpotValue = ubSpotValue / 2;
+		usSpotValue = usSpotValue / 2;
 
 	if (AIRoleMortarOperator(pSoldier) && bLevel == 0 && InARoom(sSpot))
-		ubSpotValue = ubSpotValue / 4;
+		usSpotValue = usSpotValue / 4;
 
 	if (AIRoleOfficer(pSoldier) && !AIRoleCommander(pSoldier))
-		ubSpotValue = ubSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10;
+		usSpotValue = (UINT16)(usSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10);
 
 	if (AIRoleMedic(pSoldier))
-		ubSpotValue = ubSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10;
+		usSpotValue = (UINT16)(usSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10);
 
 	// 100% danger reduces position value ~10 times
-	// sevenfm_AI: scale by 100 (0..1000) to preserve precision before path-cost scaling
-	iValue = (INT32)ubSpotValue * 100 / (10 + (INT32)ubSpotDanger);
+	// sevenfm_AI: scale by 100 (0..1750 with flanking) to preserve precision before path-cost scaling
+	iValue = (INT32)usSpotValue * 100 / (10 + (INT32)ubSpotDanger);
 
 	return iValue;
 }
@@ -4066,30 +4066,30 @@ static BOOLEAN IsValidRoofDefenseTile(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEA
 static INT32 EvaluateBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 {
 	UINT8 ubSpotDanger = CalcSpotDanger(pSoldier, sSpot, bLevel);
-	UINT8 ubSpotValue = CalcSpotValue(pSoldier, sSpot, bLevel);
+	UINT16 usSpotValue = CalcSpotValue(pSoldier, sSpot, bLevel);
 
 	// Ensure valid building/cover spots still score positively when alert is just raised with no direct fire solution yet
-	if (ubSpotValue < 20)
+	if (usSpotValue < 20)
 	{
-		ubSpotValue = 20;
+		usSpotValue = 20;
 	}
 
 	if (AIRoleMortarOperator(pSoldier) && FindObstacleNearSpot(sSpot, bLevel))
 	{
-		ubSpotValue = ubSpotValue / 2;
+		usSpotValue = usSpotValue / 2;
 	}
 
 	if (AIRoleOfficer(pSoldier) && !AIRoleCommander(pSoldier))
 	{
-		ubSpotValue = ubSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10;
+		usSpotValue = (UINT16)(usSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10);
 	}
 
 	if (AIRoleMedic(pSoldier))
 	{
-		ubSpotValue = ubSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10;
+		usSpotValue = (UINT16)(usSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10);
 	}
 
-	INT32 iValue = (INT32)ubSpotValue * 100 / (10 + (INT32)ubSpotDanger);
+	INT32 iValue = (INT32)usSpotValue * 100 / (10 + (INT32)ubSpotDanger);
 
 	if (bLevel == 0 && InARoom(sSpot, NULL))
 	{
