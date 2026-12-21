@@ -1278,10 +1278,12 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 
 					if (UsingNewCTHSystem())
 					{
+						// sevenfm_AI: reuse per-volley equipment recoil estimate (1dot13 b449e98a7)
+						const AIRecoilEstimate recoil(pSoldier, &weapon);
 						do
 						{
 							pSoldier->bDoAutofire++;
-							dTotalRecoil += AICalcRecoilForShot(pSoldier, &weapon, pSoldier->bDoAutofire);
+							dTotalRecoil += recoil.ForShot(pSoldier->bDoAutofire);
 							ubBurstAPs = CalcAPsToAutofire(pSoldier->CalcActionPoints(), &weapon, pSoldier->bDoAutofire, pSoldier);
 						} while (pSoldier->bActionPoints >= m_BestShot.ubAPCost + sActualAimAP + ubBurstAPs + sReserveAP &&
 							ubRemainingAmmo >= pSoldier->bDoAutofire &&

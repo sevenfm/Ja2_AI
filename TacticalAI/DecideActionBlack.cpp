@@ -2384,10 +2384,12 @@ INT8 LegacyDecideBlack::PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sAct
 
 			if (UsingNewCTHSystem())
 			{
+				// sevenfm_AI: reuse per-volley equipment recoil estimate (1dot13 b449e98a7)
+				const AIRecoilEstimate recoil(pSoldier, &(pSoldier->inv[m_BestShot.bWeaponIn]));
 				do
 				{
 					pSoldier->bDoAutofire++;
-					dTotalRecoil += AICalcRecoilForShot(pSoldier, &(pSoldier->inv[m_BestShot.bWeaponIn]), pSoldier->bDoAutofire);
+					dTotalRecoil += recoil.ForShot(pSoldier->bDoAutofire);
 					ubBurstAPs = CalcAPsToAutofire(pSoldier->CalcActionPoints(), &(pSoldier->inv[m_BestShot.bWeaponIn]), pSoldier->bDoAutofire, pSoldier);
 				} while (pSoldier->bActionPoints >= m_BestShot.ubAPCost + ubBurstAPs + sActualAimAP + sReserveAP &&
 					pSoldier->inv[m_BestAttack.bWeaponIn][0]->data.gun.ubGunShotsLeft >= pSoldier->bDoAutofire &&

@@ -324,6 +324,10 @@ enum {
 
 INT32 GetItemModifier(OBJECTTYPE* pObj, UINT8 ubRef, UINT8 usType);
 INT32 GetObjectModifier( SOLDIERTYPE* pSoldier, OBJECTTYPE *pObj, UINT8 ubStance, UINT8 type );
+namespace ShootingModifiers
+{
+	INT32 GetShootingModifier( SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeapon, UINT8 ubWeaponStance, UINT8 usType );
+}
 
 INT32 GetAimLevelsTraitModifier( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj );
 

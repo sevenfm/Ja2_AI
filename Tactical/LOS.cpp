@@ -9532,19 +9532,8 @@ FLOAT CalcCounterForceMax(SOLDIERTYPE *pShooter, OBJECTTYPE *pWeapon, UINT8 uiSt
 	FLOAT iDivisor = gGameCTHConstants.RECOIL_MAX_COUNTER_STR +	gGameCTHConstants.RECOIL_MAX_COUNTER_AGI + gGameCTHConstants.RECOIL_MAX_COUNTER_EXP_LEVEL;
 	iCounterForceMax /= iDivisor;
 
-	// Add the effects from the weapon and its attachments (foregrip, for instance). This is applied as a percentage.
-	INT32 iModifier = GetObjectModifier( pShooter, pWeapon, uiStance, ITEMMODIFIER_COUNTERFORCEMAX );
-
-	// sevenfm: also take into account armour modifiers
-	OBJECTTYPE *pArmourObj;
-	for (UINT8 ubInvPos = HELMETPOS; ubInvPos <= LEGPOS; ubInvPos++)
-	{
-		pArmourObj = &(pShooter->inv[ubInvPos]);
-		if (pArmourObj->exists())
-		{
-			iModifier += GetObjectModifier(pShooter, pArmourObj, uiStance, ITEMMODIFIER_COUNTERFORCEMAX);
-		}
-	}
+	// sevenfm_AI: apply weapon rested stance and worn armour actual stance with -100 clamp (1dot13 84d6abec5)
+	INT32 iModifier = ShootingModifiers::GetShootingModifier( pShooter, pWeapon, uiStance, ITEMMODIFIER_COUNTERFORCEMAX );
 
 	iCounterForceMax += (iCounterForceMax * iModifier) / 100;
 
@@ -9605,22 +9594,10 @@ UINT32 CalcCounterForceAccuracy(SOLDIERTYPE *pShooter, OBJECTTYPE *pWeapon, UINT
 	if ( gGameExternalOptions.fWeaponResting && pShooter->IsWeaponMounted() )
 		stance = ANIM_PRONE;
 
-	INT32 moda = GetObjectModifier( pShooter, pWeapon, stance, ITEMMODIFIER_COUNTERFORCEACCURACY );
-	INT32 modb = GetObjectModifier( pShooter, pWeapon, gAnimControl[ pShooter->usAnimState ].ubEndHeight, ITEMMODIFIER_COUNTERFORCEACCURACY );
+	// sevenfm_AI: apply weapon rested stance and worn armour actual stance with -100 clamp (1dot13 84d6abec5)
+	INT32 moda = ShootingModifiers::GetShootingModifier( pShooter, pWeapon, stance, ITEMMODIFIER_COUNTERFORCEACCURACY );
+	INT32 modb = ShootingModifiers::GetShootingModifier( pShooter, pWeapon, gAnimControl[ pShooter->usAnimState ].ubEndHeight, ITEMMODIFIER_COUNTERFORCEACCURACY );
 	INT32 iModifier = (INT32)((gGameExternalOptions.ubProneModifierPercentage * moda + (100 - gGameExternalOptions.ubProneModifierPercentage) * modb)/100);
-
-	// sevenfm: also take into account armour modifiers
-	OBJECTTYPE *pArmourObj;
-	for (UINT8 ubInvPos = HELMETPOS; ubInvPos <= LEGPOS; ubInvPos++)
-	{
-		pArmourObj = &(pShooter->inv[ubInvPos]);
-		if (pArmourObj->exists())
-		{
-			INT32 moda = GetObjectModifier(pShooter, pArmourObj, stance, ITEMMODIFIER_COUNTERFORCEACCURACY);
-			INT32 modb = GetObjectModifier(pShooter, pArmourObj, gAnimControl[pShooter->usAnimState].ubEndHeight, ITEMMODIFIER_COUNTERFORCEACCURACY);
-			iModifier += (INT32)((gGameExternalOptions.ubProneModifierPercentage * moda + (100 - gGameExternalOptions.ubProneModifierPercentage) * modb) / 100);
-		}
-	}
 
 	UINT32 uiCounterForceAccuracy = (UINT32)(iCounterForceAccuracy + ((iCounterForceAccuracy * iModifier) / 100));
 

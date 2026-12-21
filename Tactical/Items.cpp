@@ -10003,6 +10003,27 @@ INT32 GetObjectModifier(SOLDIERTYPE* pSoldier, OBJECTTYPE *pObj, UINT8 ubStance,
 	return (iModifier);
 }
 
+// sevenfm_AI: combine weapon modifier (with rested stance) and worn armour modifiers (with actual stance), clamped to >= -100 (1dot13 84d6abec5)
+namespace ShootingModifiers
+{
+	INT32 GetShootingModifier( SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeapon, UINT8 ubWeaponStance, UINT8 usType )
+	{
+		INT32 iModifier = GetObjectModifier( pSoldier, pWeapon, ubWeaponStance, usType );
+		const UINT8 ubStance = gAnimControl[ pSoldier->usAnimState ].ubEndHeight;
+
+		for ( INT32 slot = HELMETPOS; slot <= LEGPOS; ++slot )
+		{
+			OBJECTTYPE *pArmour = &pSoldier->inv[slot];
+			if ( pArmour->exists() && ( Item[pArmour->usItem].usItemClass & IC_ARMOUR ) )
+			{
+				iModifier += GetObjectModifier( pSoldier, pArmour, ubStance, usType );
+			}
+		}
+
+		return max( -100, iModifier );
+	}
+}
+
 // sevenfm: r7864 fix
 INT32 GetAimLevelsTraitModifier( SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj )
 {

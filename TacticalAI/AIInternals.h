@@ -275,12 +275,18 @@ INT8 FindDirectionForClimbing( SOLDIERTYPE *pSoldier, INT32 sGridNo );
 // SANDRO - added following functions
 BOOLEAN AIDetermineStealingWeaponAttempt( SOLDIERTYPE * pSoldier, SOLDIERTYPE * ubOpponent );
 
-// HEADROCK HAM 4: Calculate average recoil offset for a shot.
-FLOAT AICalcRecoilForShot( SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeapon, UINT8 ubShotNum);
+// sevenfm_AI: hoist equipment/stance counter-force calculation per autofire volley (1dot13 b449e98a7)
+class AIRecoilEstimate
+{
+public:
+	AIRecoilEstimate( SOLDIERTYPE *soldier, OBJECTTYPE *weapon );
+	FLOAT ForShot( UINT8 ubShotNum ) const;
 
-
-// HEADROCK HAM 4: Calculate average recoil offset for a shot.
-FLOAT AICalcRecoilForShot( SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeapon, UINT8 ubShotNum);
+private:
+	SOLDIERTYPE *pSoldier;
+	OBJECTTYPE *pWeapon;
+	FLOAT counterForce;
+};
 
 // Flugente AI functions
 typedef BOOLEAN (*SOLDIER_CONDITION)( SOLDIERTYPE *pSoldier );
