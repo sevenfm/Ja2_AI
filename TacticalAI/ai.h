@@ -393,6 +393,8 @@ BOOLEAN GarrisonAggressive(SOLDIERTYPE *pSoldier);
 BOOLEAN GarrisonDefendBuildings(SOLDIERTYPE *pSoldier);
 // sevenfm_AI: evaluates and updates Adaptive Garrison AI mode and global rush at start of ENEMY_TEAM combat turn
 void UpdateAdaptiveGarrisonAI(void);
+// sevenfm_AI: resolves per-group rally building or fallback squadleader anchor for Adaptive last-stand
+BOOLEAN GetAdaptiveRallyTarget(SOLDIERTYPE *pSoldier, UINT8 *pubRallyBuildingID, INT32 *psRallyAnchorGridNo);
 BOOLEAN TryOfficerBuildingDefenseRush(SOLDIERTYPE *pSoldier, INT32 sEnemySpot);
 
 UINT8 CountTeamCombat( INT8 bTeam );

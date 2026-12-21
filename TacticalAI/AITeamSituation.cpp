@@ -1130,8 +1130,462 @@ static BOOLEAN IsEngagedForAdaptiveRush(SOLDIERTYPE *pFriend)
 	return FALSE;
 }
 
+// sevenfm_AI: per-turn Adaptive last-stand rally cache (groups within TACTICAL_RANGE * 2 gather in closest building / neighbor cluster or around squadleader)
+#define ADAPTIVE_RALLY_GROUP_RANGE (TACTICAL_RANGE * 2)
+#define ADAPTIVE_RALLY_TILES_PER_SOLDIER 12
+#define ADAPTIVE_RALLY_MIN_BLDG_TILES 9
+
+static INT16 ssAdaptiveRallySectorX = -1;
+static INT16 ssAdaptiveRallySectorY = -1;
+static INT8 sbAdaptiveRallySectorZ = -1;
+static UINT8 subAdaptiveRallyTurn = 255;
+static UINT8 subAdaptiveRallyBuilding[TOTAL_SOLDIERS];
+static INT32 ssAdaptiveRallyAnchor[TOTAL_SOLDIERS];
+
+static void ResetAdaptiveRallyCache(void)
+{
+	ssAdaptiveRallySectorX = -1;
+	ssAdaptiveRallySectorY = -1;
+	sbAdaptiveRallySectorZ = -1;
+	subAdaptiveRallyTurn = 255;
+}
+
+static void EnsureAdaptiveRallyCache(void)
+{
+	if (ssAdaptiveRallySectorX == gWorldSectorX &&
+		ssAdaptiveRallySectorY == gWorldSectorY &&
+		sbAdaptiveRallySectorZ == gbWorldSectorZ &&
+		subAdaptiveRallyTurn == gTacticalStatus.ubCombatTurn)
+	{
+		return;
+	}
+
+	ssAdaptiveRallySectorX = gWorldSectorX;
+	ssAdaptiveRallySectorY = gWorldSectorY;
+	sbAdaptiveRallySectorZ = gbWorldSectorZ;
+	subAdaptiveRallyTurn = gTacticalStatus.ubCombatTurn;
+
+	for (INT32 i = 0; i < TOTAL_SOLDIERS; i++)
+	{
+		subAdaptiveRallyBuilding[i] = NO_BUILDING;
+		ssAdaptiveRallyAnchor[i] = NOWHERE;
+	}
+
+	// 1. Scan building floor areas and centroids once per turn
+	UINT16 ausGroundTiles[MAX_BUILDINGS];
+	INT32 aiSumX[MAX_BUILDINGS];
+	INT32 aiSumY[MAX_BUILDINGS];
+	INT32 asCenterGridNo[MAX_BUILDINGS];
+	UINT8 aubCapacity[MAX_BUILDINGS];
+	UINT8 aubHostileInBldg[MAX_BUILDINGS];
+	UINT8 aubAssignedCount[MAX_BUILDINGS];
+
+	memset(ausGroundTiles, 0, sizeof(ausGroundTiles));
+	memset(aiSumX, 0, sizeof(aiSumX));
+	memset(aiSumY, 0, sizeof(aiSumY));
+	memset(aubCapacity, 0, sizeof(aubCapacity));
+	memset(aubHostileInBldg, 0, sizeof(aubHostileInBldg));
+	memset(aubAssignedCount, 0, sizeof(aubAssignedCount));
+
+	for (INT32 b = 0; b < MAX_BUILDINGS; b++)
+	{
+		asCenterGridNo[b] = NOWHERE;
+	}
+
+	for (INT32 cnt = 0; cnt < WORLD_MAX; cnt++)
+	{
+		UINT8 ubBldg = gubBuildingInfo[cnt];
+		if (ubBldg == NO_BUILDING || ubBldg >= MAX_BUILDINGS)
+		{
+			continue;
+		}
+		if (InARoom(cnt, NULL))
+		{
+			ausGroundTiles[ubBldg]++;
+			aiSumX[ubBldg] += (cnt % WORLD_COLS);
+			aiSumY[ubBldg] += (cnt / WORLD_COLS);
+		}
+	}
+
+	for (INT32 b = 1; b < MAX_BUILDINGS; b++)
+	{
+		if (ausGroundTiles[b] > 0)
+		{
+			INT32 iCenterX = aiSumX[b] / ausGroundTiles[b];
+			INT32 iCenterY = aiSumY[b] / ausGroundTiles[b];
+			asCenterGridNo[b] = iCenterY * WORLD_COLS + iCenterX;
+			INT32 iCap = ausGroundTiles[b] / ADAPTIVE_RALLY_TILES_PER_SOLDIER;
+			if (iCap < 1)
+			{
+				iCap = 1;
+			}
+			else if (iCap > MAXMERCS)
+			{
+				iCap = MAXMERCS;
+			}
+			aubCapacity[b] = (UINT8)iCap;
+		}
+	}
+
+	// 2. Collect active hostile positions and mark buildings occupied by enemies
+	INT32 asHostileSpots[MAXMERCS];
+	UINT8 ubHostileCount = 0;
+	for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	{
+		SOLDIERTYPE *pUnit = MercSlots[uiLoop];
+		if (IsAdaptiveHostileOpponent(pUnit))
+		{
+			if (ubHostileCount < MAXMERCS)
+			{
+				asHostileSpots[ubHostileCount++] = pUnit->sGridNo;
+			}
+			if (!TileIsOutOfBounds(pUnit->sGridNo))
+			{
+				UINT8 ubBldg = gubBuildingInfo[pUnit->sGridNo];
+				if (ubBldg != NO_BUILDING && ubBldg < MAX_BUILDINGS)
+				{
+					aubHostileInBldg[ubBldg]++;
+				}
+			}
+		}
+	}
+
+	// 3. Collect all active non-STATIONARY human ENEMY_TEAM defenders
+	UINT8 aubMembers[MAXMERCS];
+	BOOLEAN afMemberGrouped[MAXMERCS];
+	UINT8 ubMemberCount = 0;
+	for (UINT8 iCounter = gTacticalStatus.Team[ENEMY_TEAM].bFirstID; iCounter <= gTacticalStatus.Team[ENEMY_TEAM].bLastID; iCounter++)
+	{
+		SOLDIERTYPE *pFriend = MercPtrs[iCounter];
+		if (pFriend &&
+			IsAdaptiveCombatant(pFriend) &&
+			pFriend->IsMercBodyType() &&
+			pFriend->aiData.bOrders != STATIONARY &&
+			!TileIsOutOfBounds(pFriend->sGridNo))
+		{
+			if (ubMemberCount < MAXMERCS)
+			{
+				aubMembers[ubMemberCount] = pFriend->ubID;
+				afMemberGrouped[ubMemberCount] = FALSE;
+				ubMemberCount++;
+			}
+		}
+	}
+
+	if (ubMemberCount == 0)
+	{
+		return;
+	}
+
+	UINT8 ubLeaderID = SectorLeader(ENEMY_TEAM);
+
+	// 4. Form diameter-bounded local groups (radius TACTICAL_RANGE * 2 around seed) and assign buildings per group
+	UINT8 ubRemaining = ubMemberCount;
+	while (ubRemaining > 0)
+	{
+		// Pick group seed: active officer first, otherwise unassigned member with most unassigned neighbors within group range
+		INT32 iSeedIdx = -1;
+		for (UINT8 i = 0; i < ubMemberCount; i++)
+		{
+			if (!afMemberGrouped[i] && aubMembers[i] == ubLeaderID)
+			{
+				iSeedIdx = i;
+				break;
+			}
+		}
+
+		if (iSeedIdx == -1)
+		{
+			INT32 iBestSeedScore = -1;
+			for (UINT8 i = 0; i < ubMemberCount; i++)
+			{
+				if (afMemberGrouped[i])
+				{
+					continue;
+				}
+				SOLDIERTYPE *pCand = MercPtrs[aubMembers[i]];
+				INT32 iNeighbors = 0;
+				for (UINT8 j = 0; j < ubMemberCount; j++)
+				{
+					if (!afMemberGrouped[j] &&
+						PythSpacesAway(pCand->sGridNo, MercPtrs[aubMembers[j]]->sGridNo) <= ADAPTIVE_RALLY_GROUP_RANGE)
+					{
+						iNeighbors++;
+					}
+				}
+				INT32 iInBldgBonus = (gubBuildingInfo[pCand->sGridNo] != NO_BUILDING) ? 1 : 0;
+				INT32 iScore = iNeighbors * 100 + iInBldgBonus * 20 + pCand->stats.bExpLevel;
+				if (iScore > iBestSeedScore)
+				{
+					iBestSeedScore = iScore;
+					iSeedIdx = i;
+				}
+			}
+		}
+
+		if (iSeedIdx == -1)
+		{
+			break;
+		}
+
+		SOLDIERTYPE *pSeed = MercPtrs[aubMembers[iSeedIdx]];
+		UINT8 aubGroup[MAXMERCS];
+		BOOLEAN afGroupAssigned[MAXMERCS];
+		UINT8 ubGroupSize = 0;
+		UINT8 aubGroupInBldg[MAX_BUILDINGS];
+		memset(aubGroupInBldg, 0, sizeof(aubGroupInBldg));
+
+		INT32 iGroupSumX = 0;
+		INT32 iGroupSumY = 0;
+		INT32 iGroupWeight = 0;
+		BOOLEAN fLeaderInGroup = FALSE;
+
+		for (UINT8 i = 0; i < ubMemberCount; i++)
+		{
+			if (afMemberGrouped[i])
+			{
+				continue;
+			}
+			SOLDIERTYPE *pMember = MercPtrs[aubMembers[i]];
+			if (PythSpacesAway(pSeed->sGridNo, pMember->sGridNo) <= ADAPTIVE_RALLY_GROUP_RANGE)
+			{
+				afMemberGrouped[i] = TRUE;
+				ubRemaining--;
+				aubGroup[ubGroupSize] = pMember->ubID;
+				afGroupAssigned[ubGroupSize] = FALSE;
+				ubGroupSize++;
+
+				INT32 iWeight = (pMember->ubID == ubLeaderID) ? 2 : 1;
+				if (pMember->ubID == ubLeaderID)
+				{
+					fLeaderInGroup = TRUE;
+				}
+				iGroupSumX += (pMember->sGridNo % WORLD_COLS) * iWeight;
+				iGroupSumY += (pMember->sGridNo / WORLD_COLS) * iWeight;
+				iGroupWeight += iWeight;
+
+				UINT8 ubCurBldg = gubBuildingInfo[pMember->sGridNo];
+				if (ubCurBldg != NO_BUILDING && ubCurBldg < MAX_BUILDINGS)
+				{
+					aubGroupInBldg[ubCurBldg]++;
+				}
+			}
+		}
+
+		if (ubGroupSize == 0 || iGroupWeight == 0)
+		{
+			break;
+		}
+
+		INT32 sGroupCenter = (iGroupSumY / iGroupWeight) * WORLD_COLS + (iGroupSumX / iGroupWeight);
+
+		// Pick primary rally building closest to group (with occupancy stability, soft capacity, and hostile safety bias)
+		UINT8 ubPrimaryBldg = NO_BUILDING;
+		INT32 iBestBldgScore = 999999;
+		for (INT32 b = 1; b < MAX_BUILDINGS; b++)
+		{
+			if (ausGroundTiles[b] < ADAPTIVE_RALLY_MIN_BLDG_TILES ||
+				aubHostileInBldg[b] > 0 ||
+				aubAssignedCount[b] >= aubCapacity[b] ||
+				TileIsOutOfBounds(asCenterGridNo[b]))
+			{
+				continue;
+			}
+
+			if (PythSpacesAway(sGroupCenter, asCenterGridNo[b]) > ADAPTIVE_RALLY_GROUP_RANGE)
+			{
+				continue;
+			}
+
+			INT32 iTotalDist = 0;
+			for (UINT8 g = 0; g < ubGroupSize; g++)
+			{
+				iTotalDist += PythSpacesAway(MercPtrs[aubGroup[g]]->sGridNo, asCenterGridNo[b]);
+			}
+			INT32 iAvgDist = iTotalDist / ubGroupSize;
+
+			INT32 iScore = iAvgDist;
+			// Stability bonus for buildings already occupied by this group
+			iScore -= min(15, (INT32)aubGroupInBldg[b] * 5);
+			// Prefer a building with enough soft capacity to hold the group
+			if ((INT32)(aubCapacity[b] - aubAssignedCount[b]) >= (INT32)ubGroupSize)
+			{
+				iScore -= 6;
+			}
+			// Penalize buildings with hostile combatants right outside
+			for (UINT8 h = 0; h < ubHostileCount; h++)
+			{
+				if (PythSpacesAway(asCenterGridNo[b], asHostileSpots[h]) <= 8)
+				{
+					iScore += 10;
+					break;
+				}
+			}
+
+			if (iScore < iBestBldgScore)
+			{
+				iBestBldgScore = iScore;
+				ubPrimaryBldg = (UINT8)b;
+			}
+		}
+
+		if (ubPrimaryBldg != NO_BUILDING)
+		{
+			UINT8 ubUnassignedInGroup = ubGroupSize;
+			UINT8 ubCurrTargetBldg = ubPrimaryBldg;
+
+			while (ubUnassignedInGroup > 0 && ubCurrTargetBldg != NO_BUILDING)
+			{
+				// Fill ubCurrTargetBldg up to its soft cap (preferring members already inside, then officer, then closest)
+				while (ubUnassignedInGroup > 0 && aubAssignedCount[ubCurrTargetBldg] < aubCapacity[ubCurrTargetBldg])
+				{
+					INT32 iBestMemberIdx = -1;
+					INT32 iBestMemberCost = 999999;
+					for (UINT8 g = 0; g < ubGroupSize; g++)
+					{
+						if (afGroupAssigned[g])
+						{
+							continue;
+						}
+						SOLDIERTYPE *pMember = MercPtrs[aubGroup[g]];
+						INT32 iCost = PythSpacesAway(pMember->sGridNo, asCenterGridNo[ubCurrTargetBldg]);
+						if (gubBuildingInfo[pMember->sGridNo] == ubCurrTargetBldg)
+						{
+							iCost -= 1000;
+						}
+						if (pMember->ubID == ubLeaderID && ubCurrTargetBldg == ubPrimaryBldg)
+						{
+							iCost -= 500;
+						}
+						if (iCost < iBestMemberCost)
+						{
+							iBestMemberCost = iCost;
+							iBestMemberIdx = g;
+						}
+					}
+
+					if (iBestMemberIdx == -1)
+					{
+						break;
+					}
+
+					UINT8 ubAssignedID = aubGroup[iBestMemberIdx];
+					afGroupAssigned[iBestMemberIdx] = TRUE;
+					ubUnassignedInGroup--;
+					aubAssignedCount[ubCurrTargetBldg]++;
+					subAdaptiveRallyBuilding[ubAssignedID] = ubCurrTargetBldg;
+					ssAdaptiveRallyAnchor[ubAssignedID] = asCenterGridNo[ubCurrTargetBldg];
+				}
+
+				if (ubUnassignedInGroup == 0)
+				{
+					break;
+				}
+
+				// Soft-cap spillover: pick the closest neighboring building to ubPrimaryBldg with free soft capacity
+				UINT8 ubNextBldg = NO_BUILDING;
+				INT32 iBestNeighborScore = 999999;
+				for (INT32 b = 1; b < MAX_BUILDINGS; b++)
+				{
+					if (ausGroundTiles[b] < ADAPTIVE_RALLY_MIN_BLDG_TILES ||
+						aubHostileInBldg[b] > 0 ||
+						aubAssignedCount[b] >= aubCapacity[b] ||
+						TileIsOutOfBounds(asCenterGridNo[b]))
+					{
+						continue;
+					}
+
+					INT32 iDistToPrimary = PythSpacesAway(asCenterGridNo[ubPrimaryBldg], asCenterGridNo[b]);
+					if (iDistToPrimary > ADAPTIVE_RALLY_GROUP_RANGE)
+					{
+						continue;
+					}
+
+					INT32 iScore = iDistToPrimary - min(15, (INT32)aubGroupInBldg[b] * 5);
+					if (iScore < iBestNeighborScore)
+					{
+						iBestNeighborScore = iScore;
+						ubNextBldg = (UINT8)b;
+					}
+				}
+
+				ubCurrTargetBldg = ubNextBldg;
+			}
+
+			// If all nearby buildings reached soft cap, still assign remaining group members to ubPrimaryBldg
+			if (ubUnassignedInGroup > 0)
+			{
+				for (UINT8 g = 0; g < ubGroupSize; g++)
+				{
+					if (!afGroupAssigned[g])
+					{
+						UINT8 ubAssignedID = aubGroup[g];
+						subAdaptiveRallyBuilding[ubAssignedID] = ubPrimaryBldg;
+						ssAdaptiveRallyAnchor[ubAssignedID] = asCenterGridNo[ubPrimaryBldg];
+					}
+				}
+			}
+		}
+		else
+		{
+			// Fallback when no usable building exists near this group: gather around the squadleader (or group seed)
+			INT32 sFallbackAnchor = pSeed->sGridNo;
+			if (ubLeaderID != NOBODY &&
+				MercPtrs[ubLeaderID] &&
+				!TileIsOutOfBounds(MercPtrs[ubLeaderID]->sGridNo) &&
+				(fLeaderInGroup || PythSpacesAway(sGroupCenter, MercPtrs[ubLeaderID]->sGridNo) <= ADAPTIVE_RALLY_GROUP_RANGE))
+			{
+				sFallbackAnchor = MercPtrs[ubLeaderID]->sGridNo;
+			}
+
+			for (UINT8 g = 0; g < ubGroupSize; g++)
+			{
+				UINT8 ubAssignedID = aubGroup[g];
+				subAdaptiveRallyBuilding[ubAssignedID] = NO_BUILDING;
+				ssAdaptiveRallyAnchor[ubAssignedID] = sFallbackAnchor;
+			}
+		}
+	}
+}
+
+BOOLEAN GetAdaptiveRallyTarget(SOLDIERTYPE *pSoldier, UINT8 *pubRallyBuildingID, INT32 *psRallyAnchorGridNo)
+{
+	if (pubRallyBuildingID)
+	{
+		*pubRallyBuildingID = NO_BUILDING;
+	}
+	if (psRallyAnchorGridNo)
+	{
+		*psRallyAnchorGridNo = NOWHERE;
+	}
+
+	if (!pSoldier ||
+		pSoldier->bTeam != ENEMY_TEAM ||
+		pSoldier->RushAttackActive() ||
+		!IsEnemyDefendingSurfaceSector() ||
+		GetConfiguredSectorGarrisonAI() != GARRISON_AI_ADAPTIVE ||
+		GetEffectiveSectorGarrisonAI() != GARRISON_AI_DEFEND_BUILDINGS)
+	{
+		return FALSE;
+	}
+
+	EnsureAdaptiveRallyCache();
+
+	if (pubRallyBuildingID)
+	{
+		*pubRallyBuildingID = subAdaptiveRallyBuilding[pSoldier->ubID];
+	}
+	if (psRallyAnchorGridNo)
+	{
+		*psRallyAnchorGridNo = ssAdaptiveRallyAnchor[pSoldier->ubID];
+	}
+	return TRUE;
+}
+
 void UpdateAdaptiveGarrisonAI(void)
 {
+	ResetAdaptiveRallyCache();
+
 	if (!IsEnemyDefendingSurfaceSector() ||
 		GetConfiguredSectorGarrisonAI() != GARRISON_AI_ADAPTIVE)
 	{
@@ -1182,20 +1636,32 @@ void UpdateAdaptiveGarrisonAI(void)
 			}
 
 			UINT8 ubRetreatCount = 0;
+			UINT8 ubUnstationedCount = 0;
 			if (ubNewState == ADAPTIVE_GARRISON_AI_DEFEND_BUILDINGS &&
 				ubPrevState != ADAPTIVE_GARRISON_AI_DEFEND_BUILDINGS)
 			{
 				for (UINT8 iCounter = gTacticalStatus.Team[ENEMY_TEAM].bFirstID; iCounter <= gTacticalStatus.Team[ENEMY_TEAM].bLastID; iCounter++)
 				{
 					SOLDIERTYPE *pFriend = MercPtrs[iCounter];
-					if (pFriend &&
-						pFriend->bActive &&
-						pFriend->bInSector &&
-						pFriend->stats.bLife >= OKLIFE &&
-						pFriend->IsMercBodyType() &&
-						!pFriend->IsUnconscious() &&
-						!pFriend->IsPOW() &&
-						!pFriend->IsCowering() &&
+					if (!pFriend ||
+						!pFriend->bActive ||
+						!pFriend->bInSector ||
+						pFriend->stats.bLife < OKLIFE ||
+						!pFriend->IsMercBodyType() ||
+						pFriend->IsUnconscious() ||
+						pFriend->IsPOW())
+					{
+						continue;
+					}
+
+					// Promote generic STATIONARY campers to FARPATROL so they can rally with the rest of the garrison
+					if (pFriend->aiData.bOrders == STATIONARY && pFriend->ubProfile == NO_PROFILE)
+					{
+						pFriend->aiData.bOrders = FARPATROL;
+						ubUnstationedCount++;
+					}
+
+					if (!pFriend->IsCowering() &&
 						!pFriend->bCollapsed &&
 						!pFriend->bBreathCollapsed &&
 						pFriend->aiData.bOrders != STATIONARY &&
@@ -1209,8 +1675,8 @@ void UpdateAdaptiveGarrisonAI(void)
 			}
 
 			gTacticalStatus.ubAdaptiveGarrisonAI = ubNewState;
-			DebugAI(String("AdaptiveGarrisonAI: threat %d vs %d (ratio %.2f), state %d -> %d (retreat %d)",
-				iFriendThreat, iEnemyThreat, fRatio, ubPrevState, ubNewState, ubRetreatCount));
+			DebugAI(String("AdaptiveGarrisonAI: threat %d vs %d (ratio %.2f), state %d -> %d (retreat %d, unstationed %d)",
+				iFriendThreat, iEnemyThreat, fRatio, ubPrevState, ubNewState, ubRetreatCount, ubUnstationedCount));
 		}
 	}
 
