@@ -1446,18 +1446,15 @@ INT8 CalcMorale(SOLDIERTYPE *pSoldier)
 		bMoraleCategory = min(bMoraleCategory, MORALE_WORRIED);
 	}
 
-	// sevenfm: limit morale when defending sector
+	// sevenfm: limit morale for soldiers in a room when defending sector
 	if (pSoldier->bTeam == ENEMY_TEAM &&
 		fGarrisonDefense && 
 		!pSoldier->RushAttackActive() &&
 		!pSoldier->HasAdrenalineEffect() &&
-		!(AICheckSuccessfulAttack(pSoldier, TRUE) && CountFriendsBlack(pSoldier) > 1))
+		InARoom(pSoldier->sGridNo, NULL))
+		//!(AICheckSuccessfulAttack(pSoldier, TRUE) && CountFriendsBlack(pSoldier) > 1))
 	{
 		bMoraleCategory = min(bMoraleCategory, MORALE_CONFIDENT);
-
-		if (InARoom(pSoldier->sGridNo, NULL) && 
-			(AIRoleSniper(pSoldier) || (AIRoleCommander(pSoldier) && pSoldier->pathing.bLevel == 0)))
-			bMoraleCategory = min(bMoraleCategory, MORALE_NORMAL);
 	}
 
 	// prevent hopeless morale when not under attack
@@ -1474,13 +1471,9 @@ INT8 CalcMorale(SOLDIERTYPE *pSoldier)
 }
 
 BOOLEAN gfTacticalLOS[256][256];
-
 UINT8 gubTacticalCTGT[256][256];
-
 UINT8 gubTacticalCTH[256][256];
-
 INT32 giTacticalThreat[256];
-
 INT32 giTacticalBestThreat[256][256];
 
 INT32 CalcSituationValue(SOLDIERTYPE *pSoldier, INT32 sSmokeSpot, INT8 bSmokeLevel, INT16 sDistance)
@@ -1605,16 +1598,6 @@ INT32 CalcSituationValue(SOLDIERTYPE *pSoldier, INT32 sSmokeSpot, INT8 bSmokeLev
 							fLOS = LOS_Location(pFriend->sGridNo, pFriend->pathing.bLevel, sEnemySpot, bEnemyLevel, MAX_VISION_RANGE) > 0;
 						}
 					}
-					/*else if (pFriend->pathing.bLevel == bEnemyLevel && pFriend->pathing.bLevel == bSmokeLevel ||
-							pFriend->pathing.bLevel == bSmokeLevel && PythSpacesAway(pFriend->sGridNo, sSmokeSpot) <= PythSpacesAway(sSmokeSpot, sEnemySpot) ||
-							bEnemyLevel == bSmokeLevel && PythSpacesAway(pFriend->sGridNo, sSmokeSpot) > PythSpacesAway(sSmokeSpot, sEnemySpot))
-					{
-						// use distance check
-						if (CheckSpotBetween(pFriend->sGridNo, sEnemySpot, sSmokeSpot))
-							fLOS = FALSE;
-						else
-							fLOS = gfTacticalLOS[pFriend->ubID][pOpponent->ubID];
-					}*/
 					else
 					{
 						// positive test, but friend and enemy are on different levels, do full test
@@ -1654,7 +1637,6 @@ INT32 CalcSituationValue(SOLDIERTYPE *pSoldier, INT32 sSmokeSpot, INT8 bSmokeLev
 					ubBestTarget = pOpponent->ubID;					
 				}
 				ubCnt++;
-				//iTotal += iThreat * iThreat;
 			}
 			// add best value
 			iMyTotalValue += iBestValue;
@@ -1664,10 +1646,6 @@ INT32 CalcSituationValue(SOLDIERTYPE *pSoldier, INT32 sSmokeSpot, INT8 bSmokeLev
 			{
 				giTacticalBestThreat[pFriend->ubID][ubBestTarget] = iBestValue;
 			}
-			/*if (ubCnt > 0)
-			{
-				iMyTotalValue += (INT32)sqrt(iTotal / ubCnt);
-			}*/
 		}
 	}
 
@@ -1736,8 +1714,6 @@ INT32 CalcSituationValue(SOLDIERTYPE *pSoldier, INT32 sSmokeSpot, INT8 bSmokeLev
 				}
 
 				// reduce from cover
-				//iEnemyThreat -= iEnemyThreat * SoldierToLocationChanceToGetThrough(pOpponent, pFriend->sGridNo, pFriend->pathing.bLevel, 0, pFriend->ubID) / 100;
-				//iThreat = iThreat * CalcAverageCTGTForPosition(pOpponent, pFriend->ubID, pFriend->sGridNo, pFriend->pathing.bLevel, APBPConstants[AP_MAXIMUM]) / 100;				
 				if (TileIsOutOfBounds(sSmokeSpot))
 				{
 					ubCTGT = SoldierToLocationChanceToGetThrough(pOpponent, pFriend->sGridNo, pFriend->pathing.bLevel, 0, pFriend->ubID);
@@ -1769,16 +1745,6 @@ INT32 CalcSituationValue(SOLDIERTYPE *pSoldier, INT32 sSmokeSpot, INT8 bSmokeLev
 							fLOS = LOS_Location(sEnemySpot, bEnemyLevel, pFriend->sGridNo, pFriend->pathing.bLevel, MAX_VISION_RANGE) > 0;
 						}
 					}
-					/*else if (pFriend->pathing.bLevel == bEnemyLevel && pFriend->pathing.bLevel == bSmokeLevel ||
-							pFriend->pathing.bLevel == bSmokeLevel && PythSpacesAway(pFriend->sGridNo, sSmokeSpot) <= PythSpacesAway(sSmokeSpot, sEnemySpot) ||
-							bEnemyLevel == bSmokeLevel && PythSpacesAway(pFriend->sGridNo, sSmokeSpot) > PythSpacesAway(sSmokeSpot, sEnemySpot))
-					{
-						// use distance check
-						if (CheckSpotBetween(pFriend->sGridNo, sEnemySpot, sSmokeSpot))
-							fLOS = FALSE;
-						else
-							fLOS = gfTacticalLOS[pOpponent->ubID][pFriend->ubID];
-					}*/
 					else
 					{
 						// do full test
@@ -1818,7 +1784,6 @@ INT32 CalcSituationValue(SOLDIERTYPE *pSoldier, INT32 sSmokeSpot, INT8 bSmokeLev
 					ubBestTarget = pFriend->ubID;
 				}
 				ubCnt++;
-				//iTotal += iThreat * iThreat;
 			}			
 		}
 		// add best value for this enemy
@@ -1829,10 +1794,6 @@ INT32 CalcSituationValue(SOLDIERTYPE *pSoldier, INT32 sSmokeSpot, INT8 bSmokeLev
 		{
 			giTacticalBestThreat[pFriend->ubID][ubBestTarget] = iBestValue;
 		}
-		/*if (ubCnt > 0)
-		{
-			iEnemyTotalValue += (INT32)sqrt(iTotal / ubCnt);
-		}*/
 	}
 	
 	//ScreenMsg(FONT_MCOLOR_LTRED, MSG_INTERFACE, L"my %d enemy %d", iMyTotalValue, iEnemyTotalValue);

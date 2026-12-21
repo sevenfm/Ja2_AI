@@ -973,7 +973,7 @@ BOOLEAN DestNotSpokenFor(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 INT32 FindAdjacentSpotBeside(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 {
 	INT32 cnt;
-	INT16 mods[4] = {-1,-WORLD_COLS,1,WORLD_COLS};
+	INT32 mods[4] = {-1,-WORLD_COLS,1,WORLD_COLS};
 	INT32 sTempGridNo = NOWHERE, sCheapestDest = MAX_MAP_POS;
 	INT16 sCheapestCost=500, sMovementCost;
 
@@ -2776,19 +2776,25 @@ void CheckForChangingOrders(SOLDIERTYPE *pSoldier)
 	if (pSoldier->aiData.bOrders == SNIPER)
 		pSoldier->aiData.bOrders = STATIONARY;
 
+	// sevenfm: prepare aggressive sector AI check
+	UINT8 ubGarrisonAI = SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI;
+	BOOLEAN fAggressiveSectorAI = FALSE;
+	if (ubGarrisonAI == GARRISON_AI_AGGRESSIVE)
+		fAggressiveSectorAI = TRUE;
+
 	// sevenfm: change attitude
 	if (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM && !(pSoldier->usSoldierFlagMask & SOLDIER_MILITIA_ORDER))
 	{
 		if (AISpecialRole(pSoldier))
 		{
-			//if (AIRoleCommander(pSoldier) || AIRoleMortarOperator(pSoldier) || AIRoleRadioOperator(pSoldier) || AIRoleMachinegunner(pSoldier) || AIRoleSniper(pSoldier) || AIRoleGLOperator(pSoldier) || AIRoleMedic(pSoldier))
+			if(!fAggressiveSectorAI)
 				pSoldier->aiData.bAttitude = DEFENSIVE;
-			/*else if (pSoldier->aiData.bAttitude == BRAVESOLO)
+			else if (pSoldier->aiData.bAttitude == BRAVESOLO)
 				pSoldier->aiData.bAttitude = CUNNINGSOLO;
 			else if (pSoldier->aiData.bAttitude == BRAVEAID)
 				pSoldier->aiData.bAttitude = CUNNINGAID;
 			else if (pSoldier->aiData.bAttitude == AGGRESSIVE)
-				pSoldier->aiData.bAttitude = CUNNINGSOLO;*/
+				pSoldier->aiData.bAttitude = CUNNINGSOLO;
 		}
 		else if (AIRoleOfficer(pSoldier) || AIRoleMedic(pSoldier) || AIRoleRPGOperator(pSoldier))
 		{
@@ -2843,7 +2849,7 @@ void CheckForChangingOrders(SOLDIERTYPE *pSoldier)
 			if (!pSoldier->aiData.bNeutral &&
 				(pSoldier->aiData.bUnderFire && !AICheckUnderground() && (!InARoom(pSoldier->sGridNo) || pSoldier->pathing.bLevel > 0)))
 			{
-				if ((pSoldier->aiData.bOrders == ONGUARD) || (pSoldier->aiData.bOrders == CLOSEPATROL))
+				if (pSoldier->aiData.bOrders == ONGUARD || pSoldier->aiData.bOrders == CLOSEPATROL)
 				{
 					pSoldier->aiData.bOrders++;
 				}
@@ -2861,7 +2867,7 @@ void CheckForChangingOrders(SOLDIERTYPE *pSoldier)
 		{
 			if (!AICheckUnderground() && !InARoom(pSoldier->sGridNo) && !GarrisonDefense(pSoldier))
 			{
-				if (pSoldier->aiData.bOrders == ONGUARD || pSoldier->aiData.bOrders == CLOSEPATROL)
+				if (pSoldier->aiData.bOrders == ONGUARD || pSoldier->aiData.bOrders == CLOSEPATROL || fAggressiveSectorAI && pSoldier->aiData.bOrders == STATIONARY)
 				{
 					// increase roaming range by 1 category
 					// crank up ONGUARD to CLOSEPATROL, and CLOSEPATROL to FARPATROL
@@ -2879,7 +2885,7 @@ void CheckForChangingOrders(SOLDIERTYPE *pSoldier)
 			}
 
 			// set order for AI medic to help other soldiers
-			if (AIRoleMedic(pSoldier) && (pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->aiData.bOrders == FARPATROL))
+			if (AIRoleMedic(pSoldier)) // && (pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->aiData.bOrders == FARPATROL))
 			{
 				pSoldier->aiData.bOrders = ONCALL;
 			}
