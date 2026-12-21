@@ -3938,20 +3938,48 @@ static INT32 CalcSeekRequiredValue(INT32 iCurrentValue)
 	return iCurrentValue + max(1, iCurrentValue * MIN_PERCENT_BETTER / 100);
 }
 
+enum
+{
+	SEEK_RELAXED_COVER_MAX_DANGER = 15,
+	SEEK_OPEN_GROUND_MAX_DANGER = 5,
+};
+
 INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 {
 	INT32 iValue = 0;
 	UINT8 ubSpotDanger;
 	UINT16 usSpotValue;
+	INT32 iCoverPct = 100;
 
-	// sevenfm_AI: pass explicit bLevel for cross-level cover checks
-	if (bLevel == 0 && 
-		!InARoom(sSpot) &&
-		!AnyCoverAtSpot(pSoldier, sSpot, FALSE, bLevel) &&
-		!SightCoverAtSpot(pSoldier, sSpot, ANIM_STAND, TRUE, TRUE, bLevel))
-		return 0;
+	// sevenfm_AI: pass explicit bLevel for cross-level cover checks; allow relaxed cover or open advance when spot danger is very low
+	BOOLEAN fStrictCover = (bLevel > 0 ||
+		InARoom(sSpot) ||
+		AnyCoverAtSpot(pSoldier, sSpot, FALSE, bLevel) ||
+		SightCoverAtSpot(pSoldier, sSpot, ANIM_STAND, TRUE, TRUE, bLevel)) ? TRUE : FALSE;
 
 	ubSpotDanger = CalcSpotDanger(pSoldier, sSpot, bLevel);
+
+	if (!fStrictCover)
+	{
+		if (ubSpotDanger > SEEK_RELAXED_COVER_MAX_DANGER)
+		{
+			return 0;
+		}
+
+		if (HasRelaxedSeekCover(pSoldier, sSpot, bLevel))
+		{
+			iCoverPct = 75;
+		}
+		else if (ubSpotDanger <= SEEK_OPEN_GROUND_MAX_DANGER)
+		{
+			iCoverPct = 60;
+		}
+		else
+		{
+			return 0;
+		}
+	}
+
 	usSpotValue = CalcSpotValue(pSoldier, sSpot, bLevel);
 
 	// modifiers
@@ -3973,6 +4001,11 @@ INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 	// 100% danger reduces position value ~10 times
 	// sevenfm_AI: scale by 100 (0..1750 with flanking) to preserve precision before path-cost scaling
 	iValue = (INT32)usSpotValue * 100 / (10 + (INT32)ubSpotDanger);
+
+	if (iCoverPct < 100)
+	{
+		iValue = iValue * iCoverPct / 100;
+	}
 
 	return iValue;
 }
@@ -4686,6 +4719,9 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 		fCanClimbDown = !TileIsOutOfBounds(FindClosestClimbPointAvailableToAI(pSoldier, sCurrentGridNo, sCurrentGridNo, FALSE));
 	}
 
+	// sevenfm_AI: hoist impaired-opponent flag so exposed ground pre-filter stays fast when all enemies are healthy
+	BOOLEAN fHasImpairedOpp = SeekHasImpairedOpponent(pSoldier);
+
 	// go through tiles in the cleared search box, determine best position
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
 	{
@@ -4752,10 +4788,13 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 					continue;
 
 				// skip ground position if not in a room and has no cover and enemy can attack it
+				// sevenfm_AI: allow low-threat candidates with directional object/grass or impaired enemy through to EvaluateSeekPosition
 				if (bLevel == 0 &&
 					!InARoom(cnt) &&
 					!AnyCoverAtSpot(pSoldier, cnt, FALSE, bLevel) &&
-					EnemyCanAttackSpot(pSoldier, cnt, bLevel))
+					EnemyCanAttackSpot(pSoldier, cnt, bLevel) &&
+					!fHasImpairedOpp &&
+					!HasRelaxedSeekCover(pSoldier, cnt, bLevel))
 					continue;
 
 				// sevenfm_AI: fixed bitwise '&' -> '&&', removed stray semicolon, and passed bLevel to SightCoverAtSpot

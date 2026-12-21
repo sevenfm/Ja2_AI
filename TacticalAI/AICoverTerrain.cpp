@@ -1458,6 +1458,8 @@ static INT32 siSeekOppMaxRange[MAXMERCS];
 static UINT8 subSeekOppSafeAdjMask[MAXMERCS];
 static UINT32 suiSeekFriendSupport[MAXMERCS];
 static UINT8 subSeekFriendDirMask[MAXMERCS];
+static UINT8 subSeekOppThreatPct[MAXMERCS];
+static BOOLEAN sfSeekHasImpairedOpponent = FALSE;
 
 // Flat search-box direct-attack cache for soldier tiles: stores (fCanEngage << 8) | (fHadSight << 7) | ubScore per opponent
 static INT32 siSeekBoxCenterX = 0;
@@ -1475,6 +1477,7 @@ static void ResetSeekEvalContext(void)
 	sfSeekMyMelee = FALSE;
 	sfSeekMyMobile = FALSE;
 	siSeekMyMaxRange = 0;
+	sfSeekHasImpairedOpponent = FALSE;
 	siSeekBoxWidth = 0;
 	gSpotDangerCache.clear();
 	sSpotValueCache.clear();
@@ -1727,6 +1730,7 @@ static void EnsureSeekEvalContext(SOLDIERTYPE *pSoldier)
 	sfSeekMyMelee = (!fMyHasGun) ? TRUE : FALSE;
 	sfSeekMyMobile = (pSoldier->aiData.bOrders != STATIONARY && !pSoldier->IsZombie()) ? TRUE : FALSE;
 	siSeekMyMaxRange = fMyHasGun ? max((INT32)AIGunRange(pSoldier) + TACTICAL_RANGE / 4, (INT32)TACTICAL_RANGE) : (TACTICAL_RANGE / 2);
+	sfSeekHasImpairedOpponent = FALSE;
 
 	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
 	{
@@ -1740,10 +1744,42 @@ static void EnsureSeekEvalContext(SOLDIERTYPE *pSoldier)
 		subSeekOppSafeAdjMask[uiIdx] = 0;
 		suiSeekFriendSupport[uiIdx] = 0;
 		subSeekFriendDirMask[uiIdx] = 0;
+		subSeekOppThreatPct[uiIdx] = 0;
 
 		if (!sfSeekOppValid[uiIdx])
 		{
 			continue;
+		}
+
+		// sevenfm_AI: scale opponent threat by unconscious/cowering/suppression shock/wounds
+		UINT32 uiThreatPct = 100;
+		if (pOpponent->IsUnconscious())
+		{
+			uiThreatPct = 0;
+		}
+		else
+		{
+			if (pOpponent->IsCowering())
+			{
+				uiThreatPct = uiThreatPct * 25 / 100;
+			}
+
+			INT32 iShock = (INT32)pOpponent->ShockLevelPercent() + (INT32)pOpponent->aiData.bWoundShock;
+			if (iShock > 0)
+			{
+				uiThreatPct = uiThreatPct * 100 / (100 + (UINT32)iShock);
+			}
+
+			if (pOpponent->stats.bLifeMax > 0 && pOpponent->stats.bLife * 4 < pOpponent->stats.bLifeMax * 3)
+			{
+				INT32 iThreeQuarterLife = max(1, (INT32)pOpponent->stats.bLifeMax * 3 / 4);
+				uiThreatPct = uiThreatPct * (UINT32)max(0, (INT32)pOpponent->stats.bLife) / (UINT32)iThreeQuarterLife;
+			}
+		}
+		subSeekOppThreatPct[uiIdx] = (UINT8)min((UINT32)100, uiThreatPct);
+		if (subSeekOppThreatPct[uiIdx] <= 50)
+		{
+			sfSeekHasImpairedOpponent = TRUE;
 		}
 
 		BOOLEAN fHisHasGun = AICheckHasGun(pOpponent);
@@ -1964,7 +2000,7 @@ static UINT32 GetMyDirectAttackScoresOffset(SOLDIERTYPE *pSoldier, INT32 sTile, 
 
 	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
 	{
-		if (!sfSeekOppValid[uiIdx])
+		if (!sfSeekOppValid[uiIdx] || subSeekOppThreatPct[uiIdx] == 0)
 		{
 			continue;
 		}
@@ -2017,7 +2053,7 @@ UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 
 	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
 	{
-		if (!sfSeekOppValid[uiIdx])
+		if (!sfSeekOppValid[uiIdx] || subSeekOppThreatPct[uiIdx] == 0)
 		{
 			continue;
 		}
@@ -2073,6 +2109,12 @@ UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 			}
 
 			ubDanger = BlendSeekPeek(ubDirect, ubBestPeek);
+		}
+
+		// sevenfm_AI: scale danger down for cowering/suppressed/wounded opponents before friendly support
+		if (subSeekOppThreatPct[uiIdx] < 100)
+		{
+			ubDanger = (UINT8)(((UINT32)ubDanger * (UINT32)subSeekOppThreatPct[uiIdx] + 50) / 100);
 		}
 
 		if (sfSeekEnhanced)
@@ -2131,7 +2173,7 @@ UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 
 	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
 	{
-		if (!sfSeekOppValid[uiIdx])
+		if (!sfSeekOppValid[uiIdx] || subSeekOppThreatPct[uiIdx] == 0)
 		{
 			continue;
 		}
@@ -2318,6 +2360,66 @@ UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 	sSpotValueCache[spotInfo] = usResult;
 
 	return usResult;
+}
+
+// sevenfm_AI: relaxed directional cover check (object/corpse/smoke/grass toward closest known opponent) for low-threat seek advance
+BOOLEAN HasRelaxedSeekCover(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
+{
+	CHECKF(pSoldier);
+
+	if (TileIsOutOfBounds(sSpot))
+	{
+		return FALSE;
+	}
+
+	if (bLevel < 0)
+	{
+		bLevel = pSoldier->pathing.bLevel;
+	}
+
+	if (bLevel == 0 && StructureArmour(sSpot, 0) == MATERIAL_LIGHT_VEGETATION)
+	{
+		return TRUE;
+	}
+
+	EnsureCoverOpponentsCache(pSoldier);
+
+	INT32 sClosestOpp = NOWHERE;
+	INT8 bClosestOppLevel = 0;
+	INT32 iClosestDist = 9999;
+
+	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
+	{
+		const CoverOpponentEntry &opp = sCoverOpponents[uiIdx];
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+		if (!pOpponent || pOpponent->IsEmptyVehicle())
+		{
+			continue;
+		}
+
+		INT32 iDist = PythSpacesAway(sSpot, opp.sThreatLoc);
+		if (iDist < iClosestDist)
+		{
+			iClosestDist = iDist;
+			sClosestOpp = opp.sThreatLoc;
+			bClosestOppLevel = opp.bThreatLevel;
+		}
+	}
+
+	if (TileIsOutOfBounds(sClosestOpp))
+	{
+		return FALSE;
+	}
+
+	return AnyCoverFromSpot(sSpot, bLevel, sClosestOpp, bClosestOppLevel, TRUE, TRUE);
+}
+
+BOOLEAN SeekHasImpairedOpponent(SOLDIERTYPE *pSoldier)
+{
+	CHECKF(pSoldier);
+
+	EnsureSeekEvalContext(pSoldier);
+	return sfSeekHasImpairedOpponent;
 }
 
 INT32 AICalcThreatTolerance(SOLDIERTYPE *pSoldier)
