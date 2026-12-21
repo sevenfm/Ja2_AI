@@ -993,7 +993,9 @@ BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier)
 
 	// make soldiers defensive in town except SEEKENEMY
 	// make all soldiers defensive in SAM sector
-	if ((AICheckTown() || AICheckSAM()) && (pSoldier->aiData.bOrders != SEEKENEMY || AICheckSAM()))
+	if (gGameExternalOptions.fDefensiveTownGarrison &&
+		(AICheckTown() || AICheckSAM()) && 
+		(pSoldier->aiData.bOrders != SEEKENEMY || AICheckSAM()))
 	{
 		return TRUE;
 	}
