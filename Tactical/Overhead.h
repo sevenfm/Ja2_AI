@@ -156,7 +156,7 @@ struct TacticalStatusType
     BOOLEAN				fAutoBandagePending;
     BOOLEAN				fHasEnteredCombatModeSinceEntering;
     BOOLEAN				fDontAddNewCrows;
-	UINT8				ubMorePadding;		// unused
+	UINT8				ubAdaptiveGarrisonAI;	// sevenfm_AI: persistent Adaptive Garrison AI state (reuses ubMorePadding)
 	UINT16				sCreatureTenseQuoteDelay;
 	UINT32				uiCreatureTenseQuoteLastUpdate;
     // SANDRO - added these
@@ -164,6 +164,16 @@ struct TacticalStatusType
     UINT8				ubInterruptPending;
 	UINT8				ubCombatTurn;
     // PADDING GONE!!!!!
+};
+
+// sevenfm_AI: persistent runtime state for Adaptive Garrison AI (stored in gTacticalStatus.ubAdaptiveGarrisonAI)
+enum
+{
+	ADAPTIVE_GARRISON_AI_UNSET = 0,
+	ADAPTIVE_GARRISON_AI_STANDARD = 1,
+	ADAPTIVE_GARRISON_AI_DEFENSIVE = 2,
+	ADAPTIVE_GARRISON_AI_AGGRESSIVE = 3,
+	ADAPTIVE_GARRISON_AI_DEFEND_BUILDINGS = 4,
 };
 
 // sevenfm: ubFlags

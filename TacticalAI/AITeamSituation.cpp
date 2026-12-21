@@ -965,7 +965,7 @@ static BOOLEAN IsEnemyDefendingSurfaceSector(void)
 	return TRUE;
 }
 
-// sevenfm_AI: resolve configured surface garrison AI mode (XML 1..4 overrides INI; 0/omitted uses DEFAULT_GARRISON_AI in town/SAM)
+// sevenfm_AI: begin - unified surface garrison AI resolution and Adaptive Garrison AI (mode 4)
 static UINT8 GetConfiguredSectorGarrisonAI(void)
 {
 	UINT8 ubGarrisonAI = SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI;
@@ -982,18 +982,297 @@ static UINT8 GetConfiguredSectorGarrisonAI(void)
 	return GARRISON_AI_DEFAULT;
 }
 
+static UINT8 GetEffectiveSectorGarrisonAI(void)
+{
+	UINT8 ubConfigured = GetConfiguredSectorGarrisonAI();
+	if (ubConfigured != GARRISON_AI_ADAPTIVE)
+	{
+		return ubConfigured;
+	}
+
+	if (gGameExternalOptions.fAdaptiveSectorAIRequiresOfficer &&
+		SectorLeader(ENEMY_TEAM) == NOBODY)
+	{
+		return GARRISON_AI_DEFAULT;
+	}
+
+	switch (gTacticalStatus.ubAdaptiveGarrisonAI)
+	{
+	case ADAPTIVE_GARRISON_AI_STANDARD:
+		return GARRISON_AI_DEFAULT;
+	case ADAPTIVE_GARRISON_AI_AGGRESSIVE:
+		return GARRISON_AI_AGGRESSIVE;
+	case ADAPTIVE_GARRISON_AI_DEFEND_BUILDINGS:
+		return GARRISON_AI_DEFEND_BUILDINGS;
+	case ADAPTIVE_GARRISON_AI_UNSET:
+	case ADAPTIVE_GARRISON_AI_DEFENSIVE:
+	default:
+		return GARRISON_AI_DEFENSIVE;
+	}
+}
+
+static BOOLEAN IsAdaptiveCombatant(SOLDIERTYPE *pUnit)
+{
+	if (!pUnit ||
+		!pUnit->bActive ||
+		!pUnit->bInSector ||
+		pUnit->stats.bLife < OKLIFE ||
+		pUnit->IsUnconscious() ||
+		pUnit->IsPOW() ||
+		pUnit->IsEmptyVehicle())
+	{
+		return FALSE;
+	}
+
+	return TRUE;
+}
+
+static BOOLEAN IsAdaptiveHostileOpponent(SOLDIERTYPE *pUnit)
+{
+	if (!IsAdaptiveCombatant(pUnit) ||
+		pUnit->bTeam == ENEMY_TEAM ||
+		pUnit->aiData.bNeutral ||
+		pUnit->bSide == gTacticalStatus.Team[ENEMY_TEAM].bSide)
+	{
+		return FALSE;
+	}
+
+	return TRUE;
+}
+
+static INT32 CalcAdaptiveSoldierThreat(SOLDIERTYPE *pUnit)
+{
+	if (!pUnit)
+	{
+		return 0;
+	}
+
+	INT32 iThreat = CalcManThreatValue(pUnit, NOWHERE, FALSE, pUnit);
+	if (iThreat == -999)
+	{
+		return 0;
+	}
+
+	if (!CREATURE_OR_BLOODCAT(pUnit) && !pUnit->IsZombie())
+	{
+		// Normalize current AP to full-turn AP so teams are compared fairly at enemy turn start
+		if (APBPConstants[AP_MAXIMUM] > 0)
+		{
+			iThreat += 25 * (pUnit->bInitialActionPoints - pUnit->bActionPoints) / (APBPConstants[AP_MAXIMUM] * 2);
+		}
+
+		// CalcManThreatValue skips cowering and tank adjustments when sMyGrid == NOWHERE
+		if (pUnit->IsCowering())
+		{
+			iThreat /= 2;
+		}
+		if (pUnit->IsTank())
+		{
+			iThreat += 100;
+		}
+	}
+
+	return (iThreat < 1) ? 1 : iThreat;
+}
+
+static void CalcAdaptiveTeamThreats(INT32 *piFriendThreat, INT32 *piEnemyThreat)
+{
+	INT32 iFriendThreat = 0;
+	INT32 iEnemyThreat = 0;
+
+	for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	{
+		SOLDIERTYPE *pUnit = MercSlots[uiLoop];
+		if (!pUnit)
+		{
+			continue;
+		}
+
+		if (pUnit->bTeam == ENEMY_TEAM)
+		{
+			if (IsAdaptiveCombatant(pUnit))
+			{
+				iFriendThreat += CalcAdaptiveSoldierThreat(pUnit);
+			}
+		}
+		else if (IsAdaptiveHostileOpponent(pUnit))
+		{
+			iEnemyThreat += CalcAdaptiveSoldierThreat(pUnit);
+		}
+	}
+
+	*piFriendThreat = iFriendThreat;
+	*piEnemyThreat = iEnemyThreat;
+}
+
+static BOOLEAN IsEngagedForAdaptiveRush(SOLDIERTYPE *pFriend)
+{
+	if (!pFriend)
+	{
+		return FALSE;
+	}
+
+	if (pFriend->aiData.bUnderFire || pFriend->aiData.bOppCnt > 0)
+	{
+		return TRUE;
+	}
+
+	for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	{
+		SOLDIERTYPE *pOpponent = MercSlots[uiLoop];
+		if (IsAdaptiveHostileOpponent(pOpponent) &&
+			PythSpacesAway(pFriend->sGridNo, pOpponent->sGridNo) <= TACTICAL_RANGE * 2)
+		{
+			return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
+void UpdateAdaptiveGarrisonAI(void)
+{
+	if (!IsEnemyDefendingSurfaceSector() ||
+		GetConfiguredSectorGarrisonAI() != GARRISON_AI_ADAPTIVE)
+	{
+		return;
+	}
+
+	if (gGameExternalOptions.fAdaptiveSectorAIRequiresOfficer &&
+		SectorLeader(ENEMY_TEAM) == NOBODY)
+	{
+		return;
+	}
+
+	if (gTacticalStatus.Team[ENEMY_TEAM].bAwareOfOpposition < 5)
+	{
+		return;
+	}
+
+	BOOLEAN fThreatsCalculated = FALSE;
+	INT32 iFriendThreat = 0;
+	INT32 iEnemyThreat = 0;
+
+	if (Chance(10))
+	{
+		CalcAdaptiveTeamThreats(&iFriendThreat, &iEnemyThreat);
+		fThreatsCalculated = TRUE;
+
+		if (iEnemyThreat > 0)
+		{
+			FLOAT fRatio = (FLOAT)iFriendThreat / (FLOAT)iEnemyThreat;
+			UINT8 ubPrevState = gTacticalStatus.ubAdaptiveGarrisonAI;
+			UINT8 ubNewState;
+
+			if (fRatio >= gGameExternalOptions.fAggressiveSectorAIRatio)
+			{
+				ubNewState = ADAPTIVE_GARRISON_AI_AGGRESSIVE;
+			}
+			else if (fRatio >= gGameExternalOptions.fDefensiveSectorAIRatio)
+			{
+				ubNewState = ADAPTIVE_GARRISON_AI_STANDARD;
+			}
+			else if (fRatio >= gGameExternalOptions.fBuildingSectorAIRatio)
+			{
+				ubNewState = ADAPTIVE_GARRISON_AI_DEFENSIVE;
+			}
+			else
+			{
+				ubNewState = ADAPTIVE_GARRISON_AI_DEFEND_BUILDINGS;
+			}
+
+			UINT8 ubRetreatCount = 0;
+			if (ubNewState == ADAPTIVE_GARRISON_AI_DEFEND_BUILDINGS &&
+				ubPrevState != ADAPTIVE_GARRISON_AI_DEFEND_BUILDINGS)
+			{
+				for (UINT8 iCounter = gTacticalStatus.Team[ENEMY_TEAM].bFirstID; iCounter <= gTacticalStatus.Team[ENEMY_TEAM].bLastID; iCounter++)
+				{
+					SOLDIERTYPE *pFriend = MercPtrs[iCounter];
+					if (pFriend &&
+						pFriend->bActive &&
+						pFriend->bInSector &&
+						pFriend->stats.bLife >= OKLIFE &&
+						pFriend->IsMercBodyType() &&
+						!pFriend->IsUnconscious() &&
+						!pFriend->IsPOW() &&
+						!pFriend->IsCowering() &&
+						!pFriend->bCollapsed &&
+						!pFriend->bBreathCollapsed &&
+						pFriend->aiData.bOrders != STATIONARY &&
+						!InARoom(pFriend->sGridNo, NULL) &&
+						gubBuildingInfo[pFriend->sGridNo] == NO_BUILDING)
+					{
+						pFriend->RetreatStart(RETREAT_DURATION);
+						ubRetreatCount++;
+					}
+				}
+			}
+
+			gTacticalStatus.ubAdaptiveGarrisonAI = ubNewState;
+			DebugAI(String("AdaptiveGarrisonAI: threat %d vs %d (ratio %.2f), state %d -> %d (retreat %d)",
+				iFriendThreat, iEnemyThreat, fRatio, ubPrevState, ubNewState, ubRetreatCount));
+		}
+	}
+
+	if (gTacticalStatus.ubAdaptiveGarrisonAI == ADAPTIVE_GARRISON_AI_AGGRESSIVE &&
+		CountRushAttackTeam(ENEMY_TEAM) == 0 &&
+		Chance(5))
+	{
+		if (!fThreatsCalculated)
+		{
+			CalcAdaptiveTeamThreats(&iFriendThreat, &iEnemyThreat);
+		}
+
+		if (iEnemyThreat > 0 &&
+			(FLOAT)iFriendThreat >= (FLOAT)iEnemyThreat * gGameExternalOptions.fAggressiveSectorAIRatio)
+		{
+			SOLDIERTYPE *apRushers[MAXMERCS];
+			UINT8 ubRusherCount = 0;
+			INT32 iRushThreat = 0;
+
+			for (UINT8 iCounter = gTacticalStatus.Team[ENEMY_TEAM].bFirstID; iCounter <= gTacticalStatus.Team[ENEMY_TEAM].bLastID; iCounter++)
+			{
+				SOLDIERTYPE *pFriend = MercPtrs[iCounter];
+				if (pFriend &&
+					pFriend->bActive &&
+					pFriend->bInSector &&
+					pFriend->stats.bLife >= OKLIFE &&
+					pFriend->pathing.bLevel == 0 &&
+					CanRushAttack(pFriend) &&
+					IsEngagedForAdaptiveRush(pFriend))
+				{
+					if (ubRusherCount < MAXMERCS)
+					{
+						apRushers[ubRusherCount++] = pFriend;
+					}
+					iRushThreat += CalcAdaptiveSoldierThreat(pFriend);
+				}
+			}
+
+			if (ubRusherCount > 0 && iRushThreat >= iEnemyThreat * 2)
+			{
+				for (UINT8 ubIdx = 0; ubIdx < ubRusherCount; ubIdx++)
+				{
+					apRushers[ubIdx]->RushAttackStart();
+				}
+
+				DebugAI(String("AdaptiveGarrisonAI: global rush started for %d soldiers (rush threat %d vs enemy %d, total %d)",
+					ubRusherCount, iRushThreat, iEnemyThreat, iFriendThreat));
+			}
+		}
+	}
+}
+
 BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier)
 {
-	// sevenfm_AI: use sector control & encounter code so attacking forces are never treated as defending garrison,
-	// and apply unified surface garrison AI (XML <GarrisonAI> 1..4 override or INI DEFAULT_GARRISON_AI in town/SAM)
 	if (!pSoldier || pSoldier->bTeam != ENEMY_TEAM || !IsEnemyDefendingSurfaceSector())
 	{
 		return FALSE;
 	}
 
-	UINT8 ubGarrisonAI = GetConfiguredSectorGarrisonAI();
+	UINT8 ubGarrisonAI = GetEffectiveSectorGarrisonAI();
 
-	if (ubGarrisonAI == GARRISON_AI_DEFENSIVE || ubGarrisonAI == GARRISON_AI_ADAPTIVE)
+	if (ubGarrisonAI == GARRISON_AI_DEFENSIVE)
 	{
 		return TRUE;
 	}
@@ -1006,7 +1285,6 @@ BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier)
 	return FALSE;
 }
 
-// sevenfm_AI: true for defending ENEMY_TEAM garrison with active Aggressive garrison AI
 BOOLEAN GarrisonAggressive(SOLDIERTYPE *pSoldier)
 {
 	if (!pSoldier || pSoldier->bTeam != ENEMY_TEAM || !IsEnemyDefendingSurfaceSector())
@@ -1014,10 +1292,9 @@ BOOLEAN GarrisonAggressive(SOLDIERTYPE *pSoldier)
 		return FALSE;
 	}
 
-	return (GetConfiguredSectorGarrisonAI() == GARRISON_AI_AGGRESSIVE) ? TRUE : FALSE;
+	return (GetEffectiveSectorGarrisonAI() == GARRISON_AI_AGGRESSIVE) ? TRUE : FALSE;
 }
 
-// sevenfm_AI: true for defending ENEMY_TEAM garrison with active Defend Buildings garrison AI
 BOOLEAN GarrisonDefendBuildings(SOLDIERTYPE *pSoldier)
 {
 	if (!pSoldier || pSoldier->bTeam != ENEMY_TEAM || !IsEnemyDefendingSurfaceSector())
@@ -1025,8 +1302,9 @@ BOOLEAN GarrisonDefendBuildings(SOLDIERTYPE *pSoldier)
 		return FALSE;
 	}
 
-	return (GetConfiguredSectorGarrisonAI() == GARRISON_AI_DEFEND_BUILDINGS) ? TRUE : FALSE;
+	return (GetEffectiveSectorGarrisonAI() == GARRISON_AI_DEFEND_BUILDINGS) ? TRUE : FALSE;
 }
+// sevenfm_AI: end
 
 // count neutral civilians
 UINT8 CountNearbyNeutrals( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance )

@@ -387,10 +387,12 @@ BOOLEAN SectorAttack(INT8 bTeam);
 UINT8 SectorLeader(INT8 bTeam);
 BOOLEAN AllowComplexAI(SOLDIERTYPE *pSoldier);
 BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier);
-// sevenfm_AI: returns TRUE when defending enemy garrison has <GarrisonAI>2</GarrisonAI> on current surface sector
+// sevenfm_AI: returns TRUE when defending enemy garrison has active Aggressive garrison AI on current surface sector
 BOOLEAN GarrisonAggressive(SOLDIERTYPE *pSoldier);
-// sevenfm_AI: returns TRUE when defending enemy garrison has <GarrisonAI>3</GarrisonAI> on current surface sector
+// sevenfm_AI: returns TRUE when defending enemy garrison has active Defend Buildings garrison AI on current surface sector
 BOOLEAN GarrisonDefendBuildings(SOLDIERTYPE *pSoldier);
+// sevenfm_AI: evaluates and updates Adaptive Garrison AI mode and global rush at start of ENEMY_TEAM combat turn
+void UpdateAdaptiveGarrisonAI(void);
 BOOLEAN TryOfficerBuildingDefenseRush(SOLDIERTYPE *pSoldier, INT32 sEnemySpot);
 
 UINT8 CountTeamCombat( INT8 bTeam );

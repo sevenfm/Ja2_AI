@@ -719,6 +719,8 @@ BOOLEAN InitOverhead( )
 
 	// sevenfmL initialize combat turns
 	gTacticalStatus.ubCombatTurn = 0;
+	// sevenfm_AI: reset adaptive garrison AI state
+	gTacticalStatus.ubAdaptiveGarrisonAI = ADAPTIVE_GARRISON_AI_UNSET;
 
     // Zero out merc slots!
     for ( cnt = 0; cnt < TOTAL_SOLDIERS; cnt++ )
@@ -8267,6 +8269,8 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 
 			// sevenfm: reset combat turns
 			gTacticalStatus.ubCombatTurn = 0;
+			// sevenfm_AI: reset adaptive garrison AI state
+			gTacticalStatus.ubAdaptiveGarrisonAI = ADAPTIVE_GARRISON_AI_UNSET;
 
 			SetThisSectorAsPlayerControlled(gWorldSectorX, gWorldSectorY, gbWorldSectorZ, TRUE);
 			HandleVictoryInNPCSector(gWorldSectorX, gWorldSectorY, (INT16)gbWorldSectorZ);
@@ -10849,6 +10853,8 @@ void InitializeTacticalStatusAtBattleStart( )
 
 	// sevenfm: initialize combat turns
 	gTacticalStatus.ubCombatTurn = 0;
+	// sevenfm_AI: reset adaptive garrison AI state
+	gTacticalStatus.ubAdaptiveGarrisonAI = ADAPTIVE_GARRISON_AI_UNSET;
 }
 
 

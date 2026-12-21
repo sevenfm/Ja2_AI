@@ -656,6 +656,12 @@ void BeginTeamTurn( UINT8 ubTeam )
 			}
 
 			BeginLoggingForBleedMeToos( FALSE );
+
+			// sevenfm_AI: evaluate adaptive garrison AI at the start of ENEMY_TEAM's combat turn
+			if ( ubTeam == ENEMY_TEAM && ( gTacticalStatus.uiFlags & INCOMBAT ) )
+			{
+				UpdateAdaptiveGarrisonAI();
+			}
 		}
 
 		RecalculateSoldiersAniSpeed();
