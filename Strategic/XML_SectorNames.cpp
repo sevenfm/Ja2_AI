@@ -416,12 +416,12 @@ SectorNameEndElementHandle(void *userData, const XML_Char *name)
 			pData->curElement = SECTORNAME_ELEMENT_SECTOR;
 			pData->usPrisonRoomNumber[15] = (UINT8) atoi(pData->szCharData);
 		}
-		// sevenfm_AI: parse <GarrisonAI> (0 = default, 1 = defensive, 2 = aggressive, 3 = defend buildings)
+		// sevenfm_AI: parse <GarrisonAI> (0 = default, 1 = defensive, 2 = aggressive, 3 = defend buildings, 4 = adaptive)
 		else if(strcmp(name, "GarrisonAI") == 0)
 		{
 			pData->curElement = SECTORNAME_ELEMENT_SECTOR;
 			INT32 iVal = atoi(pData->szCharData);
-			if (iVal >= GARRISON_AI_DEFAULT && iVal <= GARRISON_AI_DEFEND_BUILDINGS)
+			if (iVal >= GARRISON_AI_DEFAULT && iVal <= GARRISON_AI_ADAPTIVE)
 			{
 				pData->ubGarrisonAI = (UINT8)iVal;
 			}

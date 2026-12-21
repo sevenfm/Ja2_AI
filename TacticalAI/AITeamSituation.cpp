@@ -965,23 +965,35 @@ static BOOLEAN IsEnemyDefendingSurfaceSector(void)
 	return TRUE;
 }
 
+// sevenfm_AI: resolve configured surface garrison AI mode (XML 1..4 overrides INI; 0/omitted uses DEFAULT_GARRISON_AI in town/SAM)
+static UINT8 GetConfiguredSectorGarrisonAI(void)
+{
+	UINT8 ubGarrisonAI = SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI;
+	if (ubGarrisonAI != GARRISON_AI_DEFAULT)
+	{
+		return ubGarrisonAI;
+	}
+
+	if (AICheckTown() || AICheckSAM())
+	{
+		return gGameExternalOptions.ubDefaultGarrisonAI;
+	}
+
+	return GARRISON_AI_DEFAULT;
+}
+
 BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier)
 {
 	// sevenfm_AI: use sector control & encounter code so attacking forces are never treated as defending garrison,
-	// and apply surface SectorNames.xml <GarrisonAI> override (0 = default, 1 = defensive, 2 = aggressive, 3 = defend buildings)
+	// and apply unified surface garrison AI (XML <GarrisonAI> 1..4 override or INI DEFAULT_GARRISON_AI in town/SAM)
 	if (!pSoldier || pSoldier->bTeam != ENEMY_TEAM || !IsEnemyDefendingSurfaceSector())
 	{
 		return FALSE;
 	}
 
-	UINT8 ubGarrisonAI = SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI;
+	UINT8 ubGarrisonAI = GetConfiguredSectorGarrisonAI();
 
-	if (ubGarrisonAI == GARRISON_AI_AGGRESSIVE)
-	{
-		return FALSE;
-	}
-
-	if (ubGarrisonAI == GARRISON_AI_DEFENSIVE)
+	if (ubGarrisonAI == GARRISON_AI_DEFENSIVE || ubGarrisonAI == GARRISON_AI_ADAPTIVE)
 	{
 		return TRUE;
 	}
@@ -991,19 +1003,10 @@ BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier)
 		return pSoldier->RushAttackActive() ? FALSE : TRUE;
 	}
 
-	// make soldiers defensive in town except SEEKENEMY
-	// make all soldiers defensive in SAM sector
-	if (gGameExternalOptions.fDefensiveTownGarrison &&
-		(AICheckTown() || AICheckSAM()) && 
-		(pSoldier->aiData.bOrders != SEEKENEMY || AICheckSAM()))
-	{
-		return TRUE;
-	}
-
 	return FALSE;
 }
 
-// sevenfm_AI: true for defending ENEMY_TEAM garrison in surface sectors configured with <GarrisonAI>2</GarrisonAI>
+// sevenfm_AI: true for defending ENEMY_TEAM garrison with active Aggressive garrison AI
 BOOLEAN GarrisonAggressive(SOLDIERTYPE *pSoldier)
 {
 	if (!pSoldier || pSoldier->bTeam != ENEMY_TEAM || !IsEnemyDefendingSurfaceSector())
@@ -1011,10 +1014,10 @@ BOOLEAN GarrisonAggressive(SOLDIERTYPE *pSoldier)
 		return FALSE;
 	}
 
-	return (SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI == GARRISON_AI_AGGRESSIVE) ? TRUE : FALSE;
+	return (GetConfiguredSectorGarrisonAI() == GARRISON_AI_AGGRESSIVE) ? TRUE : FALSE;
 }
 
-// sevenfm_AI: true for defending ENEMY_TEAM garrison in surface sectors configured with <GarrisonAI>3</GarrisonAI>
+// sevenfm_AI: true for defending ENEMY_TEAM garrison with active Defend Buildings garrison AI
 BOOLEAN GarrisonDefendBuildings(SOLDIERTYPE *pSoldier)
 {
 	if (!pSoldier || pSoldier->bTeam != ENEMY_TEAM || !IsEnemyDefendingSurfaceSector())
@@ -1022,7 +1025,7 @@ BOOLEAN GarrisonDefendBuildings(SOLDIERTYPE *pSoldier)
 		return FALSE;
 	}
 
-	return (SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI == GARRISON_AI_DEFEND_BUILDINGS) ? TRUE : FALSE;
+	return (GetConfiguredSectorGarrisonAI() == GARRISON_AI_DEFEND_BUILDINGS) ? TRUE : FALSE;
 }
 
 // count neutral civilians

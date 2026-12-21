@@ -2776,11 +2776,8 @@ void CheckForChangingOrders(SOLDIERTYPE *pSoldier)
 	if (pSoldier->aiData.bOrders == SNIPER)
 		pSoldier->aiData.bOrders = STATIONARY;
 
-	// sevenfm: prepare aggressive sector AI check
-	UINT8 ubGarrisonAI = SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI;
-	BOOLEAN fAggressiveSectorAI = FALSE;
-	if (ubGarrisonAI == GARRISON_AI_AGGRESSIVE)
-		fAggressiveSectorAI = TRUE;
+	// sevenfm_AI: use unified GarrisonAggressive check (respects defending surface sector, XML, INI, and Adaptive AI)
+	BOOLEAN fAggressiveSectorAI = GarrisonAggressive(pSoldier);
 
 	// sevenfm: change attitude
 	if (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM && !(pSoldier->usSoldierFlagMask & SOLDIER_MILITIA_ORDER))

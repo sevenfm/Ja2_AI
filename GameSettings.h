@@ -1605,7 +1605,11 @@ typedef struct
 
 	// sevenfm_AI: Tactical AI options (Ja2_Options.ini [Tactical AI])
 	BOOLEAN fRestrictedRoamingRange;
-	BOOLEAN fDefensiveTownGarrison;
+	UINT8 ubDefaultGarrisonAI;
+	BOOLEAN fAdaptiveSectorAIRequiresOfficer;
+	FLOAT fAggressiveSectorAIRatio;
+	FLOAT fDefensiveSectorAIRatio;
+	FLOAT fBuildingSectorAIRatio;
 	UINT8 ubSeekBestPosition;
 
 } GAME_EXTERNAL_OPTIONS;

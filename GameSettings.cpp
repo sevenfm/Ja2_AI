@@ -2361,7 +2361,11 @@ void LoadGameExternalOptions()
 
 	// sevenfm_AI: Tactical AI options
 	gGameExternalOptions.fRestrictedRoamingRange = iniReader.ReadBoolean("Tactical AI", "RESTRICTED_ROAMING_RANGE", TRUE, false);
-	gGameExternalOptions.fDefensiveTownGarrison = iniReader.ReadBoolean("Tactical AI", "DEFENSIVE_TOWN_GARRISON", TRUE, false);
+	gGameExternalOptions.ubDefaultGarrisonAI = (UINT8)iniReader.ReadInteger("Tactical AI", "DEFAULT_GARRISON_AI", 4, 0, 4);
+	gGameExternalOptions.fAdaptiveSectorAIRequiresOfficer = iniReader.ReadBoolean("Tactical AI", "ADAPTIVE_SECTOR_AI_REQUIRES_OFFICER", TRUE, false);
+	gGameExternalOptions.fAggressiveSectorAIRatio = iniReader.ReadFloat("Tactical AI", "AGGRESSIVE_SECTOR_AI_RATIO", 4.0f, 0.1f, 100.0f);
+	gGameExternalOptions.fDefensiveSectorAIRatio = iniReader.ReadFloat("Tactical AI", "DEFENSIVE_SECTOR_AI_RATIO", 2.0f, 0.1f, 100.0f);
+	gGameExternalOptions.fBuildingSectorAIRatio = iniReader.ReadFloat("Tactical AI", "BUILDING_SECTOR_AI_RATIO", 1.0f, 0.0f, 100.0f);
 	gGameExternalOptions.ubSeekBestPosition = (UINT8)iniReader.ReadInteger("Tactical AI", "SEEK_BEST_POSITION", 3, 0, 3);
 }
 
