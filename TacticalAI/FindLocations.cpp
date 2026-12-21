@@ -3927,6 +3927,17 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 	return sBestSpot;
 }
 
+// sevenfm_AI: require at least MIN_PERCENT_BETTER (10%) improvement over a valid current seek spot
+static INT32 CalcSeekRequiredValue(INT32 iCurrentValue)
+{
+	if (iCurrentValue <= 0)
+	{
+		return 0;
+	}
+
+	return iCurrentValue + max(1, iCurrentValue * MIN_PERCENT_BETTER / 100);
+}
+
 INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 {
 	INT32 iValue = 0;
@@ -4231,11 +4242,16 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 				if (fCurrentSpotValid)
 				{
 					sCurrentValue = EvaluateBuildingDefenseSeekSpot(pSoldier, sCurrentGridNo, bCurrentLevel);
-					sBestValue = sCurrentValue;
+					// sevenfm_AI: require >= MIN_PERCENT_BETTER (10%) improvement over current spot before relocating
 					if (sCurrentValue > 0)
 					{
+						sBestValue = CalcSeekRequiredValue(sCurrentValue) - 1;
 						sBestSpot = sCurrentGridNo;
 						bBestLevel = bCurrentLevel;
+					}
+					else
+					{
+						sBestValue = 0;
 					}
 				}
 
@@ -4293,7 +4309,8 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 				}
 			}
 
-			DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (in building): best %d level %d climb %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sBestValue, sCurrentValue));
+			INT32 sLoggedBestValue = (sBestSpot == sCurrentGridNo && bBestLevel == bCurrentLevel) ? sCurrentValue : sBestValue;
+			DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (in building): best %d level %d climb %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sLoggedBestValue, sCurrentValue));
 			bSeekLevel = bBestLevel;
 			sSeekClimbGridNo = sBestClimbGridno;
 			return sBestSpot;
@@ -4508,11 +4525,16 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 	if (fOrigCoverValid)
 	{
 		sCurrentValue = EvaluateBuildingDefenseSeekSpot(pSoldier, sCurrentGridNo, 0);
-		sBestValue = sCurrentValue;
+		// sevenfm_AI: require >= MIN_PERCENT_BETTER (10%) improvement over current spot before relocating
 		if (sCurrentValue > 0)
 		{
+			sBestValue = CalcSeekRequiredValue(sCurrentValue) - 1;
 			sBestSpot = sCurrentGridNo;
 			bBestLevel = 0;
+		}
+		else
+		{
+			sBestValue = 0;
 		}
 	}
 
@@ -4579,7 +4601,8 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 		}
 	}
 
-	DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (fallback cover): best %d level %d climb %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sBestValue, sCurrentValue));
+	INT32 sLoggedFallbackBestValue = (sBestSpot == sCurrentGridNo && bBestLevel == 0) ? sCurrentValue : sBestValue;
+	DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (fallback cover): best %d level %d climb %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sLoggedFallbackBestValue, sCurrentValue));
 	bSeekLevel = bBestLevel;
 	sSeekClimbGridNo = sBestClimbGridno;
 	return sBestSpot;
@@ -4638,10 +4661,15 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	}
 
 	sCurrentValue = fCurrentSpotValid ? EvaluateSeekPosition(pSoldier, sCurrentGridNo, bCurrentLevel) : 0;
-	sBestValue = sCurrentValue;
+	// sevenfm_AI: require >= MIN_PERCENT_BETTER (10%) improvement over valid current spot to prevent oscillation and skip marginal path queries
 	if (sCurrentValue > 0)
 	{
+		sBestValue = CalcSeekRequiredValue(sCurrentValue) - 1;
 		sBestSpot = sCurrentGridNo;
+	}
+	else
+	{
+		sBestValue = 0;
 	}
 
 	// prepare reachable flags over the exact bounding box we will iterate
@@ -4765,7 +4793,8 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 		}
 	}
 
-	DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot end: best spot %d best level %d climb gridno %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sBestValue, sCurrentValue));
+	INT32 sLoggedBestValue = (sBestSpot == sCurrentGridNo && bBestLevel == bCurrentLevel) ? sCurrentValue : sBestValue;
+	DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot end: best spot %d best level %d climb gridno %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sLoggedBestValue, sCurrentValue));
 
 	bSeekLevel = bBestLevel;
 	sSeekClimbGridNo = sBestClimbGridno;
