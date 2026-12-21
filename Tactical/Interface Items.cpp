@@ -10905,7 +10905,11 @@ void RemoveItemPickupMenu( )
 		// Turn off Ignore scrolling
 		gfIgnoreScrolling = FALSE;
 		DisableTacticalTeamPanelButtons( FALSE );
-		gubSelectSMPanelToMerc = gpSMCurrentMerc->ubID;
+		// sevenfm_AI: guard NULL gpSMCurrentMerc when pickup menu closes in same frame (1dot13 ed53857be)
+		if ( gpSMCurrentMerc != NULL )
+		{
+			gubSelectSMPanelToMerc = gpSMCurrentMerc->ubID;
+		}
 
 	}
 }

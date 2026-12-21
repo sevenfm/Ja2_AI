@@ -6671,7 +6671,8 @@ void HandleEquipmentMove( INT16 sMapX, INT16 sMapY, INT8 bZ )
 		UINT16 moveditems = 0;
 		UINT32 movedweight = 0;
 		OBJECTTYPE* pObjectToMove = new OBJECTTYPE[uiTotalNumberOfRealItems_Target];
-		UINT8 moveobjectcounter = 0;
+		// sevenfm_AI: avoid UINT8 wrap when moving more than 255 stacks (1dot13 48d9f07c3)
+		UINT32 moveobjectcounter = 0;
 
 		for( UINT32 uiCount = 0; uiCount < uiTotalNumberOfRealItems_Target; ++uiCount )		// ... for all items in the world ...
 		{
@@ -6719,7 +6720,7 @@ void HandleEquipmentMove( INT16 sMapX, INT16 sMapY, INT8 bZ )
 			if (TileIsOutOfBounds(sDropOffGridNo))
 				flags |= WORLD_ITEM_GRIDNO_NOT_SET_USE_ENTRY_POINT;
 
-			for (UINT16 i = 0; i < moveobjectcounter; ++i)
+			for (UINT32 i = 0; i < moveobjectcounter; ++i)
 			{
 				AddItemToPool( sDropOffGridNo, &(pObjectToMove[i]), 1, 0, flags, -1 );
 			}

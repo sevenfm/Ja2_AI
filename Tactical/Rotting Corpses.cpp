@@ -2053,7 +2053,8 @@ BOOLEAN DecapitateCorpse(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel)
 		// Add head item.....
 
 		// Pick the head based on profile type...
-		switch (pCorpse->def.ubProfile)
+		// sevenfm_AI: use saved CorpseDef.ubProfile after RemoveCorpse and SLAY constant (1dot13 bb6fafb1d)
+		switch (CorpseDef.ubProfile)
 		{
 		case 83:
 			usHeadIndex = HEAD_2;
@@ -2063,7 +2064,7 @@ BOOLEAN DecapitateCorpse(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel)
 			usHeadIndex = HEAD_3;
 			break;
 
-		case 64:
+		case SLAY:
 			usHeadIndex = HEAD_4;
 			break;
 

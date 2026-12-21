@@ -406,6 +406,9 @@ BOOLEAN InitPathAI(void)
 	pQueueHead = &pathQ[QHEADNDX];
 	pClosedHead = &pathQ[QPOOLNDX];
 	memset(trailCostUsed, 0, WORLD_MAX);
+	// sevenfm_AI: reset stale path display state when guiPlottedPath is reallocated (1dot13 65e18dc45)
+	gusPathShown = FALSE;
+	giPlotCnt = 0;
 	RestorePathAIToDefaults();
 	return(TRUE);
 }
