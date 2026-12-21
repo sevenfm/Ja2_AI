@@ -13,7 +13,6 @@
 	#include	"Language Defines.h"
 	#include "HelpScreen.h"
 	#include "INIReader.h"
-	#include "Shade Table Util.h"
 	#include "soldier profile type.h"
 	#include "Random.h"
 	#include "SaveLoadGame.h"
@@ -281,10 +280,6 @@ BOOLEAN LoadGameSettings()
 		gGameSettings.fOptions[TOPTION_INVERT_WHEEL]					= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_INVERT_WHEEL"					,  FALSE );
 
 		gGameSettings.fOptions[NUM_ALL_GAME_OPTIONS]                    = iniReader.ReadBoolean("JA2 Game Settings","NUM_ALL_GAME_OPTIONS"                     ,  FALSE );
-
-		DeleteShadeTableDir();  // ary-05/05/2009 : Might be bad idea for it to be here. But its gotta happen for some reason every now and then.
-								//		 : The call to DeleteShadeTableDir() used to coincided with reseting an older settings file.
-								//		 : Shade Table Dir is rebuilt when ever LoadShadeTable() cant find it. Its only around ~1.5 MB. 
 
 		//
 		//Do checking to make sure the settings are valid

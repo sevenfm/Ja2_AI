@@ -45,7 +45,6 @@
     <ClInclude Include="Render Z.h" />
     <ClInclude Include="renderworld.h" />
     <ClInclude Include="SaveLoadMap.h" />
-    <ClInclude Include="Shade Table Util.h" />
     <ClInclude Include="Simple Render Utils.h" />
     <ClInclude Include="Smell.h" />
     <ClInclude Include="SmokeEffects.h" />
@@ -88,7 +87,6 @@
     <ClCompile Include="Render Z.cpp" />
     <ClCompile Include="renderworld.cpp" />
     <ClCompile Include="SaveLoadMap.cpp" />
-    <ClCompile Include="Shade Table Util.cpp" />
     <ClCompile Include="Simple Render Utils.cpp" />
     <ClCompile Include="Smell.cpp" />
     <ClCompile Include="SmokeEffects.cpp" />

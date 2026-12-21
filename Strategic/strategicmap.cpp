@@ -57,7 +57,6 @@
 	#include "Queen Command.h"
 	#include "cursor control.h"
 	#include "PreBattle Interface.h"
-	#include "Shade Table Util.h"
 	#include "Scheduling.h"
 	#include "gameloop.h"
 	#include "Random.h"
@@ -409,8 +408,6 @@ extern void HandleRPCDescription( );
 	UINT32 uiLoadMapTilesetTime;
 	UINT32 uiLoadMapLightsTime;
 	UINT32 uiBuildShadeTableTime;
-	UINT32 uiNumTablesSaved;
-	UINT32 uiNumTablesLoaded;
 	UINT32 uiNumImagesReloaded;
 	#include "render dirty.h"
 	#include "tiledat.h"
@@ -1701,19 +1698,6 @@ void EndLoadScreen( )
 
 	uiPercentage = uiNumImagesReloaded * 100 / giNumberOfTileTypes;
 	timeResults << "  2)  " << uiPercentage << "% of the tileset images were actually reloaded." << sgp::endl;
-	if ( ( uiNumTablesSaved+uiNumTablesLoaded ) != 0 )
-	{
-		uiPercentage = uiNumTablesSaved * 100 / (uiNumTablesSaved+uiNumTablesLoaded);
-	}
-	else
-	{
-		uiPercentage = 0;
-	}
-	timeResults << "  3)  Of that, " << uiPercentage << "% of the shade tables were generated (not loaded)." << sgp::endl;
-	if( gfForceBuildShadeTables )
-	{
-		timeResults << "  NOTE:  Force building of shadetables enabled on this local computer." << sgp::endl;
-	}
 
 	//Unaccounted
 	uiUnaccounted = uiLoadWorldTime - uiTrashWorldTime - uiLoadMapTilesetTime - uiLoadMapLightsTime;

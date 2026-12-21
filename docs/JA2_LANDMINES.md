@@ -16,12 +16,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** `InitNewOverheadDB()`, `DeleteOverheadDB()`, `CopyOverheadDBShadetablesFromTileset()`, and `UpdateOverheadTileShade()` all loop `0 .. giNumberOfTileTypes - 1`. Meanwhile `RenderOverheadMap()` checks `if (pNode->usIndex < giNumberOfTiles)` and immediately dereferences `gSmTileDB[pNode->usIndex].vo->pShadeCurrent`. Any tile appended past `giNumberOfTileTypes` with `usIndex < giNumberOfTiles` leaves `gSmTileDB[usIndex].vo == NULL` and causes an **instant NULL-dereference crash** when opening the Overhead Map.
 - **Check:** Whenever adding tiles or expanding `giNumberOfTiles`, update `overhead map.cpp` (plus `Tilesets/0/T/` thumbnails or NULL guards in `RenderOverheadMap`).
 
-### `TileEngine/worlddef.cpp` Shade-Table Rebuilds & `gbDefaultSurfaceUsed`
-- **Where:** `TileEngine/worlddef.cpp:527, 729-787, 811-834`, `TileEngine/lighting.cpp:3184, 3213, 3653-3670`, `TileEngine/Shade Table Util.cpp:163, 217`
+### `TileEngine/worlddef.cpp` Shade-Table Rebuilds & `JA2EDITOR` Flag
+- **Where:** `TileEngine/worlddef.cpp` (`BuildTileShadeTables`, `DestroyTileShadeTables`), `TileEngine/lighting.cpp` (`LightSetColors`, `CreateTilePaletteTables`), `Feature/FortificationTiles/FortificationTiles.cpp`
 - **Trap:**
-  1. Unconditionally reloading a `TLS_GENERIC_1` surface on every tileset change (ignoring `gbDefaultSurfaceUsed`) breaks colored ambient lighting when transitioning between two different tilesets with identical non-zero `gpLightColors[0]`: `BuildTileShadeTables()` sees `gpLightColors[0] == ubLast`, sets `gfForceBuildShadeTables = FALSE`, and reloads the neutral `(0,0,0)` cached `.sha` file from `ShadeTables\` instead of generating tinted shade tables.
-  2. `ShadeTables\*.sha` cache keys use the base filename only—loading a `Tilesets\0\` file with the same name as a mod tileset's `.sti` causes cache collisions.
-  3. Under `#ifdef JA2EDITOR`, `BuildTileShadeTables()` and `DestroyTileShadeTables()` also check `|| gfEditorForceShadeTableRebuild`. Any extra loop must include this condition.
+  1. *(Resolved — `.sha` disk cache removed)* Tile shade tables are now generated directly from each loaded surface's active palette; `BuildTileShadeTables()` clears `gbNewTileSurfaceLoaded[i] = FALSE` after building so unchanged surfaces reuse their palettes on subsequent calls. Any extra tile-surface builder (such as `FortificationTiles::BuildShadeTables()`) must also clear `gbNewTileSurfaceLoaded[uiType] = FALSE`.
+  2. Under `#ifdef JA2EDITOR`, `BuildTileShadeTables()` and `DestroyTileShadeTables()` also check `|| gfEditorForceShadeTableRebuild`. Any extra loop must include this condition.
 
 ### `DeleteAniTile()` on `ANI_ONROOF_LEVEL` Removes by `usTileIndex` and Skips `pStructureData`
 - **Where:** `TileEngine/Tile Animation.cpp:389-392`, `TileEngine/worldman.cpp:3111-3185`, `Tactical/Rotting Corpses.cpp:547, 728-738`
