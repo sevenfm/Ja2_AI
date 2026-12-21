@@ -131,6 +131,16 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** When a soldier finishes walking to `sFinalDestination` with `aiData.ubPendingAction != NO_PENDING_ACTION`, `HandleSoldierArrivedAtFinalDestination()` dispatches `HandleSoldierPendingActionAtDest()` and bypasses the `else` branch that calls `UnSetUIBusy(pSoldier->ubID)` and `pSoldier->SoldierGotoStationaryStance()`. Any `MERC_*` pending action that executes synchronously without starting a soldier animation leaves the soldier in `WALKING`/`RUNNING` (`ANIM_MOVING`) so `MoveMerc()` walks past the tile on subsequent frames, and leaves the turn-based UI locked (`SetUIBusy`).
 - **Check:** Any synchronous `EVENT_*` handler invoked from `HandleSoldierPendingActionAtDest()` (that does not trigger an animation whose end handler unlocks UI) must explicitly call `SoldierGotoStationaryStance()` and `UnSetUIBusy(this->ubID)`.
 
+### Non-Firing Modular `IC_GUN` Parts (`ubShotsPer4Turns == 0`) Return `-1` from `BaseAPsToShootOrStab()`
+- **Where:** `Tactical/Interface Enhanced.cpp:5897-5904` (`DrawWeaponValues`), `Tactical/Points.cpp:1840-1893` (`BaseAPsToShootOrStab`)
+- **Trap:** Modpacks such as AFS define modular weapon parts (e.g., upper/lower receivers meant to be merged via `Merges.xml`) with `usItemClass = IC_GUN` and `ubShotsPer4Turns = 0`. `BaseAPsToShootOrStab()` returns `-1` when `rof <= 0`. Checking `if (ubAttackAPs == -1) { DeleteItemDescriptionBox(); return; }` inside `DrawWeaponValues()` closes the description box mid-frame inside `RenderSMPanel()`, causing `HandleRenderInvSlots()` to paint pockets over the box for one frame and blocking right-click inspection/merging.
+- **Check:** Never use `ubAttackAPs == -1` to infer that a weapon item was removed/destroyed; check `gpItemDescObject == NULL || !gpItemDescObject->exists()`.
+
+### `RemoveVideoOverlay()` Does Not Restore `guiSAVEBUFFER` Directly
+- **Where:** `TileEngine/Render Dirty.cpp:955` (`RemoveVideoOverlay`), `Tactical/Interface.cpp:5166-5355` (`RenderUIMessage`, `InternalBeginUIMessage`, `EndUIMessage`)
+- **Trap:** `RemoveVideoOverlay()` leaves `RestoreExternBackgroundRectGivenID()` commented out and relies on `RestoreBackgroundRects()` finding `gBackSaves[uiBack].fFilled == TRUE`. If the background save is skipped or invalidated while replacing/ending `giUIMessageOverlay`, the popup ghosts onto `FRAME_BUFFER` until wiped by cursor/terrain redraws. Additionally, deferred overlay removal during map scrolling can invoke `RenderUIMessage()` after `EndUIMessage()` has already destroyed `iUIMessageBox` (`-1`).
+- **Check:** Tactical video overlays (`giUIMessageOverlay`) should explicitly call `RestoreExternBackgroundRect(...)` on `GAME_SCREEN` before replacing/removing the overlay, and blitter callbacks must guard `iUIMessageBox == -1`.
+
 ---
 
 ## 6. Strategic Movement, Enemy Groups & Event Queue
