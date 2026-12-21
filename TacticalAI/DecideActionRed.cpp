@@ -1656,6 +1656,43 @@ INT8 LegacyDecideRed::TryRedReloadSkillsMedicAndAlert()
 	return AI_ACTION_NONE;
 }
 
+// sevenfm_AI: check [Tactical AI] SEEK_BEST_POSITION (0 = off, 1 = special roles,
+// 2 = mode 1 + GarrisonDefense regular soldiers, 3 = mode 1 + all regular soldiers)
+static BOOLEAN AllowSeekBestPosition(SOLDIERTYPE *pSoldier)
+{
+	UINT8 ubMode = gGameExternalOptions.ubSeekBestPosition;
+	if (ubMode == 0)
+	{
+		return FALSE;
+	}
+
+	if (AISpecialRole(pSoldier) ||
+		AIRoleOfficer(pSoldier) ||
+		AIRoleMarksman(pSoldier) ||
+		AIRoleRPGOperator(pSoldier) ||
+		AIRoleMedic(pSoldier))
+	{
+		return TRUE;
+	}
+
+	if (ubMode == 1)
+	{
+		return FALSE;
+	}
+
+	if (pSoldier->aiData.bAIMorale >= MORALE_FEARLESS || AICheckShortWeaponRange(pSoldier))
+	{
+		return FALSE;
+	}
+
+	if (ubMode == 2)
+	{
+		return GarrisonDefense(pSoldier);
+	}
+
+	return TRUE;
+}
+
 INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
@@ -1749,8 +1786,8 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 	// sevenfm: possibly replace m_sClosestSeekSpot with tactical position
 	// keep m_sClosestDisturbance, m_ubThreatID, m_sThreatSpot, m_bThreatLevel
 	// set m_ubSeekType to SEEK_POSITION
-	// sevenfm_AI: extend Seek position to any ENEMY_TEAM soldier with morale < MORALE_FEARLESS or specialist/support role
-	// (excluding rush attack and adrenaline, gated by CountNotNeutral() <= AI_SEEK_POSITION_MAX_COMBATANTS except mode-3 building defense)
+	// sevenfm_AI: gate Seek position by [Tactical AI] SEEK_BEST_POSITION (0..3) and CountNotNeutral() <= AI_SEEK_POSITION_MAX_COMBATANTS
+	// (explicit <GarrisonAI>3</GarrisonAI> building defense remains independent)
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find seek position]"));
 	BOOLEAN fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive() && !pSoldier->HasAdrenalineEffect());
 	if (gfTurnBasedAI &&
@@ -1767,13 +1804,7 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 		(fDefendBuildings ||
 			(!TileIsOutOfBounds(m_sClosestOpponent) &&
 				CountNotNeutral() <= AI_SEEK_POSITION_MAX_COMBATANTS &&
-				(GarrisonDefense(pSoldier) ||
-					pSoldier->aiData.bAIMorale < MORALE_FEARLESS ||
-					AISpecialRole(pSoldier) ||
-					AIRoleOfficer(pSoldier) ||
-					AIRoleMarksman(pSoldier) ||
-					AIRoleRPGOperator(pSoldier) ||
-					AIRoleMedic(pSoldier)))))
+				AllowSeekBestPosition(pSoldier))))
 	{
 		INT32 sSeekPositionSpot = NOWHERE;
 		INT32 sSeekClimbGridNo = NOWHERE;

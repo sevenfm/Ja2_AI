@@ -2367,6 +2367,7 @@ void LoadGameExternalOptions()
 	// sevenfm_AI: Tactical AI options
 	gGameExternalOptions.fRestrictedRoamingRange = iniReader.ReadBoolean("Tactical AI", "RESTRICTED_ROAMING_RANGE", TRUE, false);
 	gGameExternalOptions.fDefensiveTownGarrison = iniReader.ReadBoolean("Tactical AI", "DEFENSIVE_TOWN_GARRISON", TRUE, false);
+	gGameExternalOptions.ubSeekBestPosition = (UINT8)iniReader.ReadInteger("Tactical AI", "SEEK_BEST_POSITION", 3, 0, 3);
 }
 
 // SANDRO - externalization of all skill trait values and STOMP settings into separate file
