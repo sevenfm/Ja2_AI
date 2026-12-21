@@ -1437,6 +1437,18 @@ INT32 iLightDecay;
 	return(TRUE);
 }
 
+// sevenfm_AI: skip consecutive duplicate light ray entries after an unblocked step (1dot13 a078d07d3)
+static UINT16 LightSkipRepeatedNodes( INT32 iLight, UINT16 usIndex )
+{
+	const UINT16 *pRay = pLightRayList[iLight];
+	const UINT16 usNode = pRay[usIndex];
+	while ( (UINT32)(usIndex + 1) < (UINT32)usRaySize[iLight] && pRay[usIndex + 1] == usNode )
+	{
+		++usIndex;
+	}
+	return( usIndex );
+}
+
 /****************************************************************************************
 	LightFindNextRay
 
@@ -2242,6 +2254,8 @@ BOOLEAN fOnlyWalls;
 			{
 				iOldX = iX+pLight->iDX;
 				iOldY = iY+pLight->iDY;
+				// sevenfm_AI: skip redundant consecutive nodes on unblocked ray step (1dot13 a078d07d3)
+				uiCount = LightSkipRepeatedNodes( iLight, uiCount );
 			}
 
 		}
@@ -2871,6 +2885,8 @@ BOOLEAN fOnlyWalls;
 			{
 				iOldX = iX+pLight->iDX;
 				iOldY = iY+pLight->iDY;
+				// sevenfm_AI: skip redundant consecutive nodes on unblocked ray step (1dot13 a078d07d3)
+				uiCount = LightSkipRepeatedNodes( iLight, uiCount );
 			}
 		}
 		else

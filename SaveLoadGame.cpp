@@ -134,6 +134,7 @@
 
 #include "Map Screen Interface Map Inventory.h"//dnl ch51 081009
 #include "Sys Globals.h"//dnl ch74 201013
+#include "worldman.h"
 // travnik: ContainerLoot campaign seed hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
 // travnik: forward-compatible sectioned savegame tail.
@@ -6040,6 +6041,12 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 
 	// Recover from saves affected by stale hidden-interrupt state during player turn
 	SanitizeInvalidHiddenInterruptState( "LoadSavedGame" );
+
+	// sevenfm_AI: refresh smart tree tops immediately on savegame load (1dot13 007df5f3d)
+	if ( gfWorldLoaded )
+	{
+		UpdateTreeVisibility();
+	}
 
 	return( TRUE );
 }
