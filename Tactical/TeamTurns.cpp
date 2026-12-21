@@ -830,6 +830,30 @@ BOOLEAN EveryoneInInterruptListOnSameTeam( void )
 	return( TRUE );
 }
 
+// sevenfm_AI: check each interrupting merc's own attack cost and AP (1dot13 69afb3fcf)
+static BOOLEAN CanAnyMercAffordInterrupt( INT32 sTargetGridNo )
+{
+	INT32 iSquad, iCounter;
+	for ( iSquad = 0; iSquad < NUMBER_OF_SQUADS; iSquad++ )
+	{
+		for ( iCounter = 0; iCounter < NUMBER_OF_SOLDIERS_PER_SQUAD; iCounter++ )
+		{
+			SOLDIERTYPE *pMerc = Squad[ iSquad ][ iCounter ];
+			if ( !pMerc || !pMerc->bActive || !pMerc->bInSector || pMerc->aiData.bMoved || pMerc->bActionPoints <= 0 )
+			{
+				continue;
+			}
+
+			INT16 sAPCost = MinAPsToAttack( pMerc, sTargetGridNo, ADDTURNCOST, 0 );
+			if ( sAPCost <= pMerc->bActionPoints )
+			{
+				return( TRUE );
+			}
+		}
+	}
+	return( FALSE );
+}
+
 void StartInterrupt( void )
 {
 	UINT8						ubFirstInterrupter;
@@ -908,37 +932,8 @@ void StartInterrupt( void )
 			}
 		}
 
-		// TODO: check here to see if we really can do anything with available mercs on this team
-		//   if not then end interrupt.  Probably should check if actions for for the interrupter but then we
-		//   would lose potential XP for being able to radio rest of team about enemy from the interrupt 
-		// Theoretically ubInterrupter is enemy causing interrupt
-
-
-		BOOL handleInterrupt = TRUE;
-		if (ubInterrupter != NOBODY)
-		{
-			handleInterrupt = FALSE;
-
-			// build string in separate loop here, want to linearly process squads...
-			SOLDIERTYPE *pInterruptedSoldier = MercPtrs[ubInterrupter];
-			for ( iSquad = 0; iSquad < NUMBER_OF_SQUADS; iSquad++ )
-			{
-				for ( iCounter = 0; iCounter < NUMBER_OF_SOLDIERS_PER_SQUAD; iCounter++ )
-				{
-					pTempSoldier = Squad[ iSquad ][ iCounter ];
-					if ( pTempSoldier && pTempSoldier->bActive && pTempSoldier->bInSector && !pTempSoldier->aiData.bMoved )
-					{
-						INT16 ubMinAPcost = MinAPsToAttack(pSoldier,pInterruptedSoldier->sGridNo,ADDTURNCOST, 0);
-						// if we don't have enough APs left to shoot even a snap-shot at this guy
-						if (ubMinAPcost < pSoldier->bActionPoints)
-						{
-							handleInterrupt = TRUE;
-						}
-					}
-				}
-			}
-		}
-		if (!handleInterrupt)
+		// sevenfm_AI: check each eligible interrupting merc's own attack cost and AP (1dot13 69afb3fcf)
+		if ( ubInterrupter != NOBODY && !CanAnyMercAffordInterrupt( MercPtrs[ubInterrupter]->sGridNo ) )
 		{
 			// no mercs can take even a snapshot at the guy
 			EndInterrupt(TRUE);

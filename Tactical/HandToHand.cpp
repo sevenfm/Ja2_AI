@@ -6,6 +6,7 @@
 	#include "weapons.h"
 	#include "Animation Control.h"
 	#include "Handle UI.h"
+	#include "Handle Items.h"
 	#include "Isometric Utils.h"
 	#include "worldman.h"
 	#include "math.h"
@@ -475,7 +476,9 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 			// Do we have luck on stealing?
 			else if (iDiceRoll <= iHitChance)
 			{
-				if ( pTargetSoldier->inv[HANDPOS].exists() == true )
+				// sevenfm_AI: keep reusable handcuffs on captured prisoners (1dot13 55b9e5e3e)
+				if ( pTargetSoldier->inv[HANDPOS].exists() == true &&
+					!PrisonerRestraint::IsPrisonerRestraint( pTargetSoldier, pTargetSoldier->inv[HANDPOS].usItem ) )
 				{
 					UINT16 usOldItemTarget = pTargetSoldier->inv[HANDPOS].usItem;
 

@@ -6831,6 +6831,15 @@ BOOLEAN CanPlayerUseRocketRifle(SOLDIERTYPE* pSoldier, BOOLEAN fDisplay)
 * of the opponent's slots.
 * if only one item, return in ubIndexRet the item's index
 */
+// sevenfm_AI: keep reusable handcuffs on captured prisoners (1dot13 55b9e5e3e)
+namespace PrisonerRestraint
+{
+	BOOLEAN IsPrisonerRestraint( const SOLDIERTYPE* pSoldier, UINT16 usItem )
+	{
+		return ( (pSoldier->usSoldierFlagMask & SOLDIER_POW) && HasItemFlag( usItem, HANDCUFFS ) && Item[usItem].usItemClass != IC_KIT ) ? TRUE : FALSE;
+	}
+}
+
 UINT8 StealItems(SOLDIERTYPE* pSoldier, SOLDIERTYPE* pOpponent, UINT8* ubIndexRet)
 {
 	UINT8		ubCount = 0;
@@ -6855,8 +6864,8 @@ UINT8 StealItems(SOLDIERTYPE* pSoldier, SOLDIERTYPE* pOpponent, UINT8* ubIndexRe
 			// Is the enemy collapsed
 			if (pOpponent->stats.bLife < OKLIFE || pOpponent->IsUnconscious() || pOpponent->IsPOW())
 			{
-				// We can steal any of his items in the inventory
-				fStealItem = TRUE;
+				// sevenfm_AI: do not allow stealing reusable restraints off POWs (1dot13 55b9e5e3e)
+				fStealItem = !PrisonerRestraint::IsPrisonerRestraint( pOpponent, pObject->usItem );
 			}
 			else
 			{

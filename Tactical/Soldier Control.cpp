@@ -14410,6 +14410,8 @@ void	SOLDIERTYPE::SwitchWeapons( BOOLEAN fKnife, BOOLEAN fSideArm )
 					SwapObjs(&this->inv[retrieveslot], &this->inv[handobjstorageslot]);
 
 				HandleTacticalEffectsOfEquipmentChange(this, HANDPOS, this->inv[retrieveslot].usItem, this->inv[HANDPOS].usItem);
+				// sevenfm_AI: refresh worn equipment/camo bonuses after weapon swap (1dot13 04831577a)
+				ApplyEquipmentBonuses(this);
 			}
 			else
 			{
@@ -14427,6 +14429,8 @@ void	SOLDIERTYPE::SwitchWeapons( BOOLEAN fKnife, BOOLEAN fSideArm )
 				SwapObjs(&this->inv[retrieveslot], &this->inv[handobjstorageslot]);
 
 			HandleTacticalEffectsOfEquipmentChange(this, HANDPOS, this->inv[retrieveslot].usItem, this->inv[HANDPOS].usItem);
+			// sevenfm_AI: refresh worn equipment/camo bonuses after weapon swap (1dot13 04831577a)
+			ApplyEquipmentBonuses(this);
 		}
 	}
 	fCharacterInfoPanelDirty = TRUE;
