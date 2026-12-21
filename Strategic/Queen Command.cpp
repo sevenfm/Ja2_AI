@@ -1471,7 +1471,11 @@ void ProcessQueenCmdImplicationsOfDeath( SOLDIERTYPE *pSoldier )
 								pSector->ubCreaturesInBattle--;
 							}
 
-							if( !pSector->ubNumCreatures && gWorldSectorX != 9 && gWorldSectorY != 10 )
+							// sevenfm_AI: exclude only the exact feeding sector (using configured INI coordinates)
+							if( !pSector->ubNumCreatures &&
+								!( gWorldSectorX == gCreaturesSettings.ubCrepitusFeedingSectorX &&
+								   gWorldSectorY == gCreaturesSettings.ubCrepitusFeedingSectorY &&
+								   gbWorldSectorZ == gCreaturesSettings.ubCrepitusFeedingSectorZ ) )
 							{ //If the player has successfully killed all creatures in ANY underground sector except J9
 								//then cancel any pending creature town attack.
 								DeleteAllStrategicEventsOfType( EVENT_CREATURE_ATTACK );

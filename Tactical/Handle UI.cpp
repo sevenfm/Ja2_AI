@@ -834,7 +834,8 @@ extern INT32 HEIGHT_PROGRESSBAR;
 void SetUIMouseCursor( )
 {
 	UINT32 uiCursorFlags;
-	UINT32 uiTraverseTimeInMinutes;
+	// sevenfm_AI: initialize traverse time to avoid uninitialized stack reads
+	UINT32 uiTraverseTimeInMinutes = 0;
 	BOOLEAN	fForceUpdateNewCursor = FALSE;
 	BOOLEAN	fUpdateNewCursor = TRUE;
 	static INT32 sOldExitGridNo = NOWHERE;

@@ -337,7 +337,8 @@ creatureplacementEndElementHandle(void *userData, const XML_Char *name)
 
 			pData->curIndex = atol(pData->szCharData);
 			// CompIndex starts at 0
-			if ( pData->curIndex < 0 || pData->curIndex > MAX_NUMBER_OF_CREATURE_COMPOSITIONS )
+			// sevenfm_AI: fix off-by-one upper bound (valid indices: 0..MAX_NUMBER_OF_CREATURE_COMPOSITIONS-1)
+			if ( pData->curIndex >= MAX_NUMBER_OF_CREATURE_COMPOSITIONS )
 			{
 				pData->curIndex = INVALID_COMPOSITION_INDEX;
 			}
@@ -437,7 +438,8 @@ creatureplacementEndElementHandle(void *userData, const XML_Char *name)
 			pData->curElement = CREATURE_ELEMENT_PLACEMENT;
 
 			pData->curIndex = atol(pData->szCharData);
-			if ( !pData->curIndex || pData->curIndex > MAX_NUMBER_OF_INFECTIBLE_SITES + 1 )
+			// sevenfm_AI: fix off-by-one upper bound (valid indices: 1..MAX_NUMBER_OF_INFECTIBLE_SITES)
+			if ( !pData->curIndex || pData->curIndex > MAX_NUMBER_OF_INFECTIBLE_SITES )
 			{
 				pData->curIndex = INVALID_CREATURESITE_INDEX;
 			}
@@ -563,7 +565,8 @@ creatureplacementEndElementHandle(void *userData, const XML_Char *name)
 
 			y = (UINT8)pData->szCharData[0] & 0x1F;
 			x = (UINT8)atol(&pData->szCharData[1]);
-			if ( x > 0 && x <= 16	&& y > 0 && y <= 16 )
+			// sevenfm_AI: guard Habitat array bounds
+			if ( pData->curHabitat < MAX_NUMBER_OF_CREATURE_SECTORS && x > 0 && x <= 16 && y > 0 && y <= 16 )
 			{
 				pData->curPlacementInfo.Habitat[pData->curHabitat].sX = x;
 				pData->curPlacementInfo.Habitat[pData->curHabitat].sY = y;
@@ -574,19 +577,25 @@ creatureplacementEndElementHandle(void *userData, const XML_Char *name)
 		{
 			pData->curElement = CREATURE_ELEMENT_HABITAT;
 
-			pData->curPlacementInfo.Habitat[pData->curHabitat].ubZ = (UINT8) atol(pData->szCharData);
+			if ( pData->curHabitat < MAX_NUMBER_OF_CREATURE_SECTORS )
+			{
+				pData->curPlacementInfo.Habitat[pData->curHabitat].ubZ = (UINT8) atol(pData->szCharData);
+			}
 		}
 		else if(strcmp(name, "Composition") == 0 && pData->curElement == CREATURE_ELEMENT_HABITAT_COMPOSITION)
 		{
 			pData->curElement = CREATURE_ELEMENT_HABITAT;
 
-			pData->curPlacementInfo.Habitat[pData->curHabitat].ubComposition = (UINT8) atol(pData->szCharData);
-			
-			// valid creature habitat if using other than queen habitat
-			if ( pData->curPlacementInfo.Habitat[pData->curHabitat].ubComposition )
-				pData->curPlacementInfo.Habitat[pData->curHabitat].fValid = TRUE;
+			if ( pData->curHabitat < MAX_NUMBER_OF_CREATURE_SECTORS )
+			{
+				pData->curPlacementInfo.Habitat[pData->curHabitat].ubComposition = (UINT8) atol(pData->szCharData);
+				
+				// valid creature habitat if using other than queen habitat
+				if ( pData->curPlacementInfo.Habitat[pData->curHabitat].ubComposition )
+					pData->curPlacementInfo.Habitat[pData->curHabitat].fValid = TRUE;
 
-			pData->curHabitat++;
+				pData->curHabitat++;
+			}
 		}
 
 		pData->maxReadDepth--;

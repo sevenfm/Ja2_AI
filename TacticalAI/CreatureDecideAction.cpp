@@ -35,21 +35,23 @@ enum
 #define FRENZY_THRESHOLD 8
 #define MAX_EAT_DIST 5
 
+// sevenfm_AI: add CALLER_INFANT column (0) so CALLER_QUEEN gets priority 12, and add CALL_NONE slot (0) to gbHuntCallPriority
 INT8 gbCallPriority[NUM_CREATURE_CALLS][NUM_CREATURE_CALLERS] =
 {
-	{0, 0, 0 },//CALL_NONE
-	{3, 5, 12},//CALL_1_PREY
-	{5, 9, 12},//CALL_MULTIPLE_PREY
-	{4, 7, 12},//CALL_ATTACKED
-	{6, 9, 12},//CALL_CRIPPLED
+	{0, 0, 0,  0},//CALL_NONE
+	{3, 5, 0, 12},//CALL_1_PREY
+	{5, 9, 0, 12},//CALL_MULTIPLE_PREY
+	{4, 7, 0, 12},//CALL_ATTACKED
+	{6, 9, 0, 12},//CALL_CRIPPLED
 };
 
 INT8 gbHuntCallPriority[NUM_CREATURE_CALLS] =
 {
+	0, //CALL_NONE
 	4, //CALL_1_PREY
 	5, //CALL_MULTIPLE_PREY
 	7, //CALL_ATTACKED
-	8	//CALL_CRIPPLED
+	8  //CALL_CRIPPLED
 };
 
 #define PRIORITY_DECR_DISTANCE 30
@@ -613,17 +615,18 @@ INT8 CreatureDecideActionRed(SOLDIERTYPE *pSoldier)
 			if (pSoldier->stats.bLife < pSoldier->bOldLife)
 			{
 				// got injured, maybe call
+				// sevenfm_AI: fix swapped CALL_ATTACKED and CALL_CRIPPLED constants
 				if ((pSoldier->bOldLife == pSoldier->stats.bLifeMax) && (pSoldier->bOldLife - pSoldier->stats.bLife > 10))
 				{
 					// hurt for first time!
-					pSoldier->aiData.usActionData = CALL_CRIPPLED;
+					pSoldier->aiData.usActionData = CALL_ATTACKED;
 					pSoldier->bOldLife = pSoldier->stats.bLife;	// don't want to call more than once
 					return(AI_ACTION_CREATURE_CALL);
 				}
 				else if (pSoldier->stats.bLifeMax / pSoldier->stats.bLife > 2)
 				{
 					// crippled, 1/3 or less health!
-					pSoldier->aiData.usActionData = CALL_ATTACKED;
+					pSoldier->aiData.usActionData = CALL_CRIPPLED;
 					pSoldier->bOldLife = pSoldier->stats.bLife;	// don't want to call more than once
 					return(AI_ACTION_CREATURE_CALL);
 				}
@@ -921,8 +924,8 @@ INT8 CreatureDecideActionBlack( SOLDIERTYPE * pSoldier )
 				if (pSoldier->stats.bLifeMax / pSoldier->stats.bLife > 2)
 				{
 					DebugAI(AI_MSG_INFO, pSoldier, String("wounded creature, call"));
-					// crippled, 1/3 or less health!
-					pSoldier->aiData.usActionData = CALL_ATTACKED;
+					// sevenfm_AI: crippled (<= 1/3 health) should send CALL_CRIPPLED
+					pSoldier->aiData.usActionData = CALL_CRIPPLED;
 					pSoldier->bOldLife = pSoldier->stats.bLife;	// don't want to call more than once
 					return(AI_ACTION_CREATURE_CALL);
 				}

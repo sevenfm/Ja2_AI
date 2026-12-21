@@ -4846,7 +4846,8 @@ BOOLEAN OKForSectorExit( INT8 bExitDirection, INT32 usAdditionalData, UINT32 *pu
 					{
 						*puiTraverseTimeInMinutes = GetSectorMvtTimeForGroup( (UINT8)SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ), bExitDirection, pGroup );
 					}
-					else if( gbWorldSectorZ > 1 )
+					// sevenfm_AI: include Z == 1 underground sectors (previously > 1 left traverse time uninitialized)
+					else if( gbWorldSectorZ > 0 )
 					{ //We are attempting to traverse in an underground environment.  We need to use a complete different
 						//method.  When underground, all sectors are instantly adjacent.
 						*puiTraverseTimeInMinutes = UndergroundTacticalTraversalTime( bExitDirection );
