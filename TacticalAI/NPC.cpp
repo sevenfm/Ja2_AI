@@ -928,6 +928,11 @@ UINT8 CalcDesireToTalk( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach )
 	{
 		iWillingness = 0;
 	}
+	// sevenfm_AI: cap willingness before UINT8 conversion to prevent wraparound (1dot13 5935a74f2)
+	else if (iWillingness > 255)
+	{
+		iWillingness = 255;
+	}
 
 	return( (UINT8) iWillingness );
 }

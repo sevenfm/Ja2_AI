@@ -3361,7 +3361,8 @@ static int l_SetDefaultArrivalSector(lua_State *L)
 		if (i == 2) sSectorY = lua_tointeger(L, i);
 	}
 
-	if ((sSectorX >= 1 || sSectorX <= 16) && (sSectorY >= 1 || sSectorY <= 16))
+	// sevenfm_AI: fix swapped || range check (1dot13 349bb1c92)
+	if ((sSectorX >= 1 && sSectorX <= 16) && (sSectorY >= 1 && sSectorY <= 16))
 	{
 		gsMercArriveSectorX = sSectorX;
 		gsMercArriveSectorY = sSectorY;
@@ -5423,39 +5424,40 @@ static int l_SetMusicID (lua_State *L)
 		INT16 z = lua_tointeger(L,3);
 		UINT8 MusicType = lua_tointeger(L,4);
 
+		// sevenfm_AI: fix swapped || range checks (1dot13 349bb1c92)
 		if ( MusicType == 1 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_NOTHING, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalNothing[z] );
 		}	
 		else if ( MusicType == 2 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_ENEMYPRESENT, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalTensor[z] );
 		}	
 		else if ( MusicType == 3 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_BATTLE, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattle[z] );
 		}	
 		else if ( MusicType == 4 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_VICTORY, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalVictory[z] );
 		}	
 		else if ( MusicType == 5 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_DEATH, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalDeath[z] );
 		}	
 		else if ( MusicType == 6 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_BATTLE, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreature[z] );
 		}	
 		else if ( MusicType == 7 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SetMusicModeID( MUSIC_TACTICAL_BATTLE, MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreepy[z] );
 		}	
 	}
@@ -5475,39 +5477,40 @@ static int l_GetMusicID (lua_State *L)
 		INT16 z = lua_tointeger(L,3);
 		UINT8 MusicType = lua_tointeger(L,4);
 
+		// sevenfm_AI: fix swapped || range checks (1dot13 349bb1c92)
 		if ( MusicType == 1 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[SECTOR( x, y )].SoundTacticalNothing[z];
 		}	
 		else if ( MusicType == 2 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[SECTOR( x, y )].SoundTacticalTensor[z];
 		}	
 		else if ( MusicType == 3 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[SECTOR( x, y )].SoundTacticalBattle[z];
 		}	
 		else if ( MusicType == 4 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[SECTOR( x, y )].SoundTacticalVictory[z];
 		}	
 		else if ( MusicType == 5 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalDeath[z];
 		}	
 		else if ( MusicType == 6 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreature[z];
 		}	
 		else if ( MusicType == 7 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				SoundID = MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreepy[z];
 		}	
 	}
@@ -5534,39 +5537,40 @@ static int l_gAddMusic(lua_State *L)
 		MUSIC_TACTICAL_BATTLE,3
 		MUSIC_TACTICAL_VICTORY,4
 		*/
+		// sevenfm_AI: fix swapped || range checks (1dot13 349bb1c92)
 		if ( MusicType == 1 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[SECTOR( x, y )].SoundTacticalNothing[z] = SoundId;
 		}	
 		else if ( MusicType == 2 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[SECTOR( x, y )].SoundTacticalTensor[z] = SoundId;
 		}	
 		else if ( MusicType == 3 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[SECTOR( x, y )].SoundTacticalBattle[z] = SoundId;
 		}	
 		else if ( MusicType == 4 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[SECTOR( x, y )].SoundTacticalVictory[z] = SoundId;
 		}	
 		else if ( MusicType == 5 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalDeath[z] = SoundId;
 		}	
 		else if ( MusicType == 6 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreature[z] = SoundId;
 		}	
 		else if ( MusicType == 7 ) 
 		{
-			if ((x>=1 || x<=16) && (y>=1 || y<=16) && (z>=0 || z<=3) )
+			if ((x>=1 && x<=16) && (y>=1 && y<=16) && (z>=0 && z<=3) )
 				MusicSoundValues[ SECTOR( x, y ) ].SoundTacticalBattleCreepy[z] = SoundId;
 		}		
 	}
@@ -5596,7 +5600,8 @@ static int l_MusicPlayId (lua_State *L)
 		UINT32 uiNum = lua_tointeger(L,1);
 		UINT32 uiType = lua_tointeger(L,2);
 
-		if (uiType>=1 || uiType<=5 )
+		// sevenfm_AI: fix swapped || range check
+		if (uiType>=1 && uiType<=5 )
 			MusicPlay( uiNum, uiType, TRUE);
 	}	
 	return 0;
@@ -7278,7 +7283,8 @@ static int l_SetOffBombsByFrequency(lua_State *L)
 		UINT8 ID = lua_tointeger(L, 2);
 
 
-		if (ACTION >= 1 || ACTION <= 4)
+		// sevenfm_AI: fix swapped || range check
+		if (ACTION >= 1 && ACTION <= 4)
 		{
 			//pSoldier = FindSoldierByProfileID( ID, TRUE );
 			//if (pSoldier)
@@ -10652,7 +10658,8 @@ static int l_AddAlternateSectorNew(lua_State *L)
 		if (i == 2) y = lua_tointeger(L, i);
 	}
 
-	if ((x >= 1 || x <= 16) && (y >= 1 || y <= 16))
+	// sevenfm_AI: fix swapped || range check (1dot13 349bb1c92)
+	if ((x >= 1 && x <= 16) && (y >= 1 && y <= 16))
 	{
 		SectorInfo[SECTOR(x, y)].uiFlags |= SF_USE_ALTERNATE_MAP;
 	}
