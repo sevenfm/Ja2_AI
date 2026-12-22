@@ -41,7 +41,8 @@ The solution builds from root `ja2_VS2022.vcxproj` plus static library projects:
 
 ### 2.2 Savegame & Backward-Compatibility Architecture
 - Legacy fixed-layout structs serialized with `sizeof`/`FileWrite` (e.g., `GAME_OPTIONS`, `GAME_SETTINGS`) must not have their layout altered without migration.
-- New optional persistent state belongs in **extensible save sections** (`Feature/SaveSections/`, see `docs/SAVE_SECTIONS_IMPLEMENTATION.md`) so older or newer binaries remain resilient.
+- For simple flags or 1–few small scalar fields, prefer reusing verified-unused flag bits, unused legacy fields, or trailing `ubFiller[]`/padding bytes in existing saved structs with zero layout change (see `docs/CODING_GUIDELINES.md` §7).
+- Reserve **extensible save sections** (`Feature/SaveSections/`, see `docs/SAVE_SECTIONS_IMPLEMENTATION.md`) for complex, multi-field, or future-extensible feature state that logically belongs together, keeping older and newer binaries resilient.
 - Map temp-file (`m_*.dat`) compatibility constraints are tracked in `docs/JA2_LANDMINES.md` §2.
 
 ### 2.3 Graceful Asset Degradation
