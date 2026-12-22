@@ -969,13 +969,15 @@ static BOOLEAN IsEnemyDefendingSurfaceSector(void)
 // sevenfm_AI: begin - unified surface garrison AI resolution and Adaptive Garrison AI (mode 4)
 static UINT8 GetConfiguredSectorGarrisonAI(void)
 {
-	UINT8 ubGarrisonAI = SectorExternalData[SECTOR(gWorldSectorX, gWorldSectorY)][0].ubGarrisonAI;
+	UINT8 ubSector = (UINT8)SECTOR(gWorldSectorX, gWorldSectorY);
+	UINT8 ubGarrisonAI = SectorExternalData[ubSector][0].ubGarrisonAI;
 	if (ubGarrisonAI != GARRISON_AI_DEFAULT)
 	{
 		return ubGarrisonAI;
 	}
 
-	if (AICheckTown() || AICheckSAM())
+	if (AICheckTown() || AICheckSAM() ||
+		(gGameExternalOptions.fAllGarrisonsUseDefaultAI && SectorInfo[ubSector].ubGarrisonID != NO_GARRISON))
 	{
 		return gGameExternalOptions.ubDefaultGarrisonAI;
 	}

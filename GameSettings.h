@@ -1606,6 +1606,7 @@ typedef struct
 	// sevenfm_AI: Tactical AI options (Ja2_Options.ini [Tactical AI])
 	BOOLEAN fRestrictedRoamingRange;
 	UINT8 ubDefaultGarrisonAI;
+	BOOLEAN fAllGarrisonsUseDefaultAI;
 	BOOLEAN fAdaptiveSectorAIRequiresOfficer;
 	FLOAT fAggressiveSectorAIRatio;
 	FLOAT fDefensiveSectorAIRatio;
