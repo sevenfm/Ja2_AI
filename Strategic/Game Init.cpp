@@ -52,6 +52,7 @@
 	#include "Facilities.h"
 	// HEADROCK HAM 4: Include for initializing Manual Restrictions
 	#include "MilitiaSquads.h"
+	#include "Town Militia.h"
 	#include "Map Screen Interface Map Inventory.h"//dnl ch51 081009
 	#include "CampaignStats.h"						// added by Flugente
 
@@ -600,6 +601,9 @@ fFirstTimeInMapScreen = TRUE;
 
 		// Flugente campaign stats
 		gCampaignStats.clear();
+
+		// sevenfm_AI: reset prior campaign militia upkeep before strategic setup (ported from 1dot13)
+		guiTotalUpkeepForMilitia = 0;
 
 		InitStrategicLayer();
 

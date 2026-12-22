@@ -919,7 +919,11 @@ BOOLEAN IsActionAffordable(SOLDIERTYPE *pSoldier, INT8 bAction)
 		bMinPointsNeeded = APBPConstants[AP_HANDCUFF];
 		break;
 	case AI_ACTION_USE_SKILL:
-		bMinPointsNeeded = GetAPsToUseSkill();
+		// sevenfm_AI: check actual configured AP cost for AI radio skills (ported from 1dot13)
+		if (pSoldier->ubAISkillUse >= SKILLS_RADIO_FIRST && pSoldier->ubAISkillUse <= SKILLS_RADIO_LAST)
+			bMinPointsNeeded = GetAPsToUseRadioSet(pSoldier->ubAISkillUse);
+		else
+			bMinPointsNeeded = GetAPsToUseSkill();
 		break;
 	case AI_ACTION_DOCTOR:
 	case AI_ACTION_DOCTOR_SELF:

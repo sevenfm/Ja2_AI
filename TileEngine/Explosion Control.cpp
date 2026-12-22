@@ -4339,7 +4339,12 @@ void SetOffBombsByFrequency( UINT8 ubID, INT8 bFrequency )
 							// remove old item
 							RemoveItemFromPool( sGridNo, gWorldBombs[uiWorldBombIndex].iItemIndex, ubLevel );
 
-							// TODO remove bomb from queue...
+							// sevenfm_AI: cancel pending explosion queue entries for the disarmed bomb (ported from 1dot13)
+							for (UINT8 i = 0; i < gubElementsOnExplosionQueue; ++i)
+							{
+								if (gExplosionQueue[i].uiWorldBombIndex == uiWorldBombIndex)
+									gExplosionQueue[i].fExists = FALSE;
+							}
 						}
 					}
 				}
