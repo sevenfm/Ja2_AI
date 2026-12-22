@@ -1607,6 +1607,7 @@ typedef struct
 	BOOLEAN fRestrictedRoamingRange;
 	UINT8 ubDefaultGarrisonAI;
 	BOOLEAN fAllGarrisonsUseDefaultAI;
+	UINT8 ubGarrisonReinforcementsAI;
 	BOOLEAN fAdaptiveSectorAIRequiresOfficer;
 	FLOAT fAggressiveSectorAIRatio;
 	FLOAT fDefensiveSectorAIRatio;

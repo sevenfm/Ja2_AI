@@ -417,7 +417,7 @@ enum
 #define SOLDIER_SNITCHING_OFF				0x00000001	//1				// isn't allowed to snitch
 #define SOLDIER_PREVENT_MISBEHAVIOUR_OFF	0x00000002	//2				// isn't allowed to prevent misbehavior
 #define SOLDIER_RAM_THROUGH_OBSTACLES		0x00000004	//4				// vehicle
-#define SOLDIER_FLAG_UNUSED2				0x00000008	//8				// 
+#define SOLDIER_REINFORCEMENT				0x00000008	//8				// sevenfm_AI: enemy soldier arrived on map edge as reinforcement
 
 #define SOLDIER_AI_TURN_UNSEEN				0x00000010					// limit turning to possible seen opponent per turn
 #define SOLDIER_AI_TURN_COVERT				0x00000020					// limit turning to closest covert opponent per turn

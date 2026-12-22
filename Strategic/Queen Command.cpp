@@ -2092,6 +2092,12 @@ void AddEnemiesToBattle( GROUP *pGroup, UINT8 ubStrategicInsertionCode, UINT8 ub
 			UpdateMercInSector( pSoldier, gWorldSectorX, gWorldSectorY, 0 );
 		}
 
+		// sevenfm_AI: mark edge-arriving enemy reinforcements for GARRISON_REINFORCEMENTS_AI
+		if ( pSoldier && pSoldier->bTeam == ENEMY_TEAM )
+		{
+			pSoldier->usSoldierFlagMask2 |= SOLDIER_REINFORCEMENT;
+		}
+
 		// sevenfm_AI: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT on tactical mid-battle arrivals
 		if ( fApplyArrivalAp )
 		{

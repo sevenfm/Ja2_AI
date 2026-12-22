@@ -4302,10 +4302,10 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 	INT16 sMaxLeft, sMaxRight, sMaxUp, sMaxDown, sXOffset, sYOffset;
 	INT32 cnt;
 
-	// sevenfm_AI: Adaptive last-stand group rally (gather group into shared rally building / nearby cluster)
+	// sevenfm_AI: Adaptive last-stand group rally & Defend Buildings mode-1 reinforcement building rally
 	UINT8 ubRallyBldg = NO_BUILDING;
 	INT32 sRallyAnchor = NOWHERE;
-	BOOLEAN fAdaptiveRally = GetAdaptiveRallyTarget(pSoldier, &ubRallyBldg, &sRallyAnchor);
+	BOOLEAN fAdaptiveRally = GetGarrisonBuildingRallyTarget(pSoldier, &ubRallyBldg, &sRallyAnchor);
 
 	if (fAdaptiveRally && ubRallyBldg != NO_BUILDING &&
 		(!fInBuildingNow || gubBuildingInfo[sCurrentGridNo] != ubRallyBldg))
@@ -4339,78 +4339,81 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 				pSoldier, ubRallyBldg, NO_ROOM, bTryLevel, iRallyRange, fMortar, bBestLevel, sBestClimbGridno, &sBestValue);
 			if (!TileIsOutOfBounds(sRallySpot))
 			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (adaptive rally building %d): best %d level %d climb %d value %d",
+				DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (rally building %d): best %d level %d climb %d value %d",
 					ubRallyBldg, sRallySpot, bBestLevel, sBestClimbGridno, sBestValue));
 				bSeekLevel = bBestLevel;
 				sSeekClimbGridNo = sBestClimbGridno;
 				return sRallySpot;
 			}
 		}
+	}
 
-		// If rally building centroid is beyond TACTICAL_RANGE * 2, advance through cover toward it
-		if (!TileIsOutOfBounds(sRallyAnchor) &&
-			(bCurrentLevel == 0 || fCanClimbDown) &&
-			PythSpacesAway(sCurrentGridNo, sRallyAnchor) > iRallyRange)
+	// sevenfm_AI: if rally building or ally anchor is beyond TACTICAL_RANGE * 2, advance through cover toward it
+	if (fAdaptiveRally &&
+		!TileIsOutOfBounds(sRallyAnchor) &&
+		(bCurrentLevel == 0 || fCanClimbDown) &&
+		(ubRallyBldg != NO_BUILDING ? (!fInBuildingNow || gubBuildingInfo[sCurrentGridNo] != ubRallyBldg) : !fInBuildingNow) &&
+		PythSpacesAway(sCurrentGridNo, sRallyAnchor) > TACTICAL_RANGE * 2)
+	{
+		INT32 iCurDistToRally = PythSpacesAway(sCurrentGridNo, sRallyAnchor);
+		INT32 iStepRange = TACTICAL_RANGE;
+		BuildPathReachableGrid(pSoldier, iStepRange, usMovementMode, 0);
+		CalcGridSearchBounds(sCurrentGridNo, iStepRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+
+		INT32 sStepBestSpot = NOWHERE;
+		INT32 sStepBestValue = 0;
+		INT32 sStepBestClimb = NOWHERE;
+
+		for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
 		{
-			INT32 iCurDistToRally = PythSpacesAway(sCurrentGridNo, sRallyAnchor);
-			INT32 iStepRange = TACTICAL_RANGE;
-			CalcGridSearchBounds(sCurrentGridNo, iStepRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
-
-			INT32 sStepBestSpot = NOWHERE;
-			INT32 sStepBestValue = 0;
-			INT32 sStepBestClimb = NOWHERE;
-
-			for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
+			for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
 			{
-				for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
+				cnt = sCurrentGridNo + sXOffset + (MAXCOL * sYOffset);
+				if (TileIsOutOfBounds(cnt) || !GridNoOnVisibleWorldTile(cnt))
+					continue;
+				if (PythSpacesAway(sCurrentGridNo, cnt) > iStepRange)
+					continue;
+				if (bCurrentLevel == 0 && !(gpWorldLevelData[cnt].usFlags & MAPELEMENT_REACHABLE))
+					continue;
+				if (!LegalNPCDestination(pSoldier, cnt, 0, IGNORE_PATH, NOWATER, 0))
+					continue;
+				if (SpotDangerLevel(pSoldier, cnt, 0) > 0)
+					continue;
+
+				INT32 iNewDist = PythSpacesAway(cnt, sRallyAnchor);
+				if (iNewDist >= iCurDistToRally - 4)
+					continue;
+
+				if (!InARoom(cnt, NULL) &&
+					!HasHardCoverNearSpot(cnt, 0) &&
+					!IsSpotNearCorner(cnt, 0) &&
+					!AnyCoverAtSpot(pSoldier, cnt, FALSE, 0))
+					continue;
+
+				INT32 sVal = EvaluateBuildingDefenseSeekSpot(pSoldier, cnt, 0);
+				sVal += (iCurDistToRally - iNewDist) * 15;
+				if (sVal > sStepBestValue)
 				{
-					cnt = sCurrentGridNo + sXOffset + (MAXCOL * sYOffset);
-					if (TileIsOutOfBounds(cnt) || !GridNoOnVisibleWorldTile(cnt))
-						continue;
-					if (PythSpacesAway(sCurrentGridNo, cnt) > iStepRange)
-						continue;
-					if (bCurrentLevel == 0 && !(gpWorldLevelData[cnt].usFlags & MAPELEMENT_REACHABLE))
-						continue;
-					if (!LegalNPCDestination(pSoldier, cnt, 0, IGNORE_PATH, NOWATER, 0))
-						continue;
-					if (SpotDangerLevel(pSoldier, cnt, 0) > 0)
-						continue;
-
-					INT32 iNewDist = PythSpacesAway(cnt, sRallyAnchor);
-					if (iNewDist >= iCurDistToRally - 4)
-						continue;
-
-					if (!InARoom(cnt, NULL) &&
-						!HasHardCoverNearSpot(cnt, 0) &&
-						!IsSpotNearCorner(cnt, 0) &&
-						!AnyCoverAtSpot(pSoldier, cnt, FALSE, 0))
-						continue;
-
-					INT32 sVal = EvaluateBuildingDefenseSeekSpot(pSoldier, cnt, 0);
-					sVal += (iCurDistToRally - iNewDist) * 15;
-					if (sVal > sStepBestValue)
+					BOOLEAN fClimbingNecessary = FALSE;
+					INT32 sClimbGridNo = NOWHERE;
+					INT32 iPathCost = EstimatePathCostToLocation(pSoldier, cnt, 0, TRUE, &fClimbingNecessary, &sClimbGridNo);
+					if (iPathCost > 0)
 					{
-						BOOLEAN fClimbingNecessary = FALSE;
-						INT32 sClimbGridNo = NOWHERE;
-						INT32 iPathCost = EstimatePathCostToLocation(pSoldier, cnt, 0, TRUE, &fClimbingNecessary, &sClimbGridNo);
-						if (iPathCost > 0)
-						{
-							sStepBestValue = sVal;
-							sStepBestSpot = cnt;
-							sStepBestClimb = fClimbingNecessary ? sClimbGridNo : NOWHERE;
-						}
+						sStepBestValue = sVal;
+						sStepBestSpot = cnt;
+						sStepBestClimb = fClimbingNecessary ? sClimbGridNo : NOWHERE;
 					}
 				}
 			}
+		}
 
-			if (!TileIsOutOfBounds(sStepBestSpot))
-			{
-				DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (adaptive rally step to bldg %d): spot %d climb %d value %d",
-					ubRallyBldg, sStepBestSpot, sStepBestClimb, sStepBestValue));
-				bSeekLevel = 0;
-				sSeekClimbGridNo = sStepBestClimb;
-				return sStepBestSpot;
-			}
+		if (!TileIsOutOfBounds(sStepBestSpot))
+		{
+			DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (rally advance step to bldg %d): spot %d climb %d value %d",
+				ubRallyBldg, sStepBestSpot, sStepBestClimb, sStepBestValue));
+			bSeekLevel = 0;
+			sSeekClimbGridNo = sStepBestClimb;
+			return sStepBestSpot;
 		}
 	}
 

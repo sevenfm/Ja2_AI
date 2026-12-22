@@ -2363,6 +2363,7 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fRestrictedRoamingRange = iniReader.ReadBoolean("Tactical AI", "RESTRICTED_ROAMING_RANGE", TRUE, false);
 	gGameExternalOptions.ubDefaultGarrisonAI = (UINT8)iniReader.ReadInteger("Tactical AI", "DEFAULT_GARRISON_AI", 4, 0, 4);
 	gGameExternalOptions.fAllGarrisonsUseDefaultAI = iniReader.ReadBoolean("Tactical AI", "ALL_GARRISONS_USE_DEFAULT_AI", TRUE, false);
+	gGameExternalOptions.ubGarrisonReinforcementsAI = (UINT8)iniReader.ReadInteger("Tactical AI", "GARRISON_REINFORCEMENTS_AI", 1, 0, 2);
 	gGameExternalOptions.fAdaptiveSectorAIRequiresOfficer = iniReader.ReadBoolean("Tactical AI", "ADAPTIVE_SECTOR_AI_REQUIRES_OFFICER", TRUE, false);
 	gGameExternalOptions.fAggressiveSectorAIRatio = iniReader.ReadFloat("Tactical AI", "AGGRESSIVE_SECTOR_AI_RATIO", 4.0f, 0.1f, 100.0f);
 	gGameExternalOptions.fDefensiveSectorAIRatio = iniReader.ReadFloat("Tactical AI", "DEFENSIVE_SECTOR_AI_RATIO", 2.0f, 0.1f, 100.0f);
