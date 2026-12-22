@@ -105,9 +105,11 @@ if ( CNewFeature::Evaluate( pEntity ) )
 
 ## 5. Project & Build File Rules
 
-- **Maintained Visual Studio Projects:**
-  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** is the sole maintained Visual Studio project set.
-  - When adding new `.h` / `.cpp` files, register them in the relevant **VS2022** `.vcxproj` and `.vcxproj.filters` files.
+- **Maintained Visual Studio Projects (two parallel sets):**
+  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** — projects for Visual Studio 2022 (`PlatformToolset=v143`), solution `ja2_VS2022.sln`.
+  - **`*_VS2026.vcxproj` / `.vcxproj.filters`** — projects for Visual Studio 2026 (`PlatformToolset=v145`), solution `ja2_VS2026.sln`.
+  - Both sets build the same sources; they differ only in the toolset and output folders (`lib\VS2022`/`build\VS2022` vs `lib\VS2026`/`build\VS2026`).
+  - **When adding new `.h` / `.cpp` files, register them in BOTH the VS2022 AND the VS2026 `.vcxproj` and `.vcxproj.filters` files** so the two sets stay in sync. (Generated feature files must be added to both; a mismatch will break one of the two builds.)
 - **Minimal `.vcxproj` Edits:** Do **not** alter compiler flags, preprocessor definitions, `<LanguageStandard>`, or build configurations in project files.
 - **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files.
 

@@ -3421,7 +3421,10 @@ void LoadGameAPBPConstants()
 	APBPConstants[AP_SPOTTER]						= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_SPOTTER",20));
 
 	// travnik: interactive actions - Flugente port (r8278)
-	APBPConstants[AP_HACK]							= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_HACK",300));
+	// The original value (300) assumed hacking was a multiturn action (MTA_HACK). MTA is not
+	// available in r7609 and the port resolves hacking in a single turn, so the default is a
+	// normal one-turn cost; the value is still tunable via the APConstants ini section.
+	APBPConstants[AP_HACK]							= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_HACK",50));
 	APBPConstants[AP_READFILE]						= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_READFILE",50));
 	APBPConstants[AP_WATERTAP]						= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_WATERTAP",20));
 	APBPConstants[AP_SODAMACHINE]					= DynamicAdjustAPConstants(iniReader.ReadInteger("APConstants","AP_SODAMACHINE",30));

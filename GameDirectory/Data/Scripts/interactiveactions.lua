@@ -56,14 +56,29 @@ Stat =
 
 -- travnik: reserved luaactionid slots for this mod. Add your own entries here and
 -- reference their number from <luaactionid> in InteractiveActions.xml.
--- Keep custom ids >= 1000 so they never clash with the reference feature (0..68).
+-- The id is also used as an index into the C++ ModderLUAFact store, whose valid
+-- range is 0..MODDER_LUA_DATA_MAX-1 (=0..999). Ids >= 1000 are silently rejected by
+-- Get/SetModderLUAFact, so keep custom ids well below 1000.
 ModSpecificActions =
 {
 	-- |||||||||||||||||||||||||||||||||| computers |||||||||||||||||||||||||||||||||||||
-	COMPUTER_SAM_CONSOLE = 1000,		-- SAM control console (control.sti), see InteractiveActions.xml
+	COMPUTER_SAM_CONSOLE = 5,			-- SAM control console (control.sti), see InteractiveActions.xml
 
 	-- |||||||||||||||||||||||||||||||||| reading ||||||||||||||||||||||||||||||||||||||||
-	READING_OLD_BOOKS = 1001,			-- bookshelf (furn_7.sti), see InteractiveActions.xml
+	READING_OLD_BOOKS = 6,				-- bookshelf (furn_7.sti), see InteractiveActions.xml
+}
+
+-- travnik: message strings for the custom outcomes below. The base Data/Scripts folder
+-- is shared by every language, so these stay in English; localise by overriding this
+-- table from a language-specific script if needed.
+Messages =
+{
+	SAM_SUCCESS		= "We downloaded the data of the air defence system.",
+	SAM_FAIL		= "The air defence console is protected. We need a skilled hacker.",
+	SAM_DONE		= "There is nothing left to take from this console.",
+	BOOKS_SUCCESS	= "We find some useful information among the books.",
+	BOOKS_FAIL		= "We cannot make sense of this text.",
+	BOOKS_DONE		= "We have already searched this shelf.",
 }
 
 -- Handle the result of an interactive action that has a special id set in the xml.
@@ -93,15 +108,15 @@ function HandleInteractiveActionResult(ctx)
 			if ( GetModderLUAFact(ctx.sLuaactionid) == ActionState.STATE_OK ) then
 
 				if ( success ) then
-					SetScreenMsg(FontColour.FONT_MCOLOR_LTGREEN, "Мы скачали данные системы ПВО.")
+					SetScreenMsg(FontColour.FONT_MCOLOR_LTGREEN, Messages.SAM_SUCCESS)
 					GiveExp(ctx.ubId, Stat.WISDOMAMT, 25)
 					SetModderLUAFact(ctx.sLuaactionid, ActionState.STATE_GAVEREWARD_OK)
 				else
-					SetScreenMsg(FontColour.FONT_MCOLOR_RED, "Консоль ПВО защищена. Нужен специалист по взлому.")
+					SetScreenMsg(FontColour.FONT_MCOLOR_RED, Messages.SAM_FAIL)
 				end
 
 			else
-				SetScreenMsg(FontColour.FONT_MCOLOR_DKWHITE, "С этой консоли больше нечего взять.")
+				SetScreenMsg(FontColour.FONT_MCOLOR_DKWHITE, Messages.SAM_DONE)
 			end
 
 			return
@@ -110,15 +125,23 @@ function HandleInteractiveActionResult(ctx)
 	-- |||||||||||||||||||||||||||||||||| READING ||||||||||||||||||||||||||||||||||||||||
 	elseif ( ctx.usActionType == ActionTypes.ACTIONTYPE_READFILE ) then
 
-		-- Bookshelf. Reading is governed by wisdom, so this succeeds for most mercs
-		-- and is a good way to see a custom success outcome right away.
+		-- Bookshelf. Reading is governed by wisdom, so this succeeds for most mercs.
+		-- The reward is granted only once per bookshelf id (stored in ModderLUAFact),
+		-- so the shelf cannot be used to farm wisdom endlessly.
 		if ( ctx.sLuaactionid == ModSpecificActions.READING_OLD_BOOKS ) then
 
-			if ( success ) then
-				SetScreenMsg(FontColour.FONT_MCOLOR_DKWHITE, "Среди книг попадается полезная информация.")
-				GiveExp(ctx.ubId, Stat.WISDOMAMT, 10)
+			if ( GetModderLUAFact(ctx.sLuaactionid) == ActionState.STATE_OK ) then
+
+				if ( success ) then
+					SetScreenMsg(FontColour.FONT_MCOLOR_DKWHITE, Messages.BOOKS_SUCCESS)
+					GiveExp(ctx.ubId, Stat.WISDOMAMT, 10)
+					SetModderLUAFact(ctx.sLuaactionid, ActionState.STATE_GAVEREWARD_OK)
+				else
+					SetScreenMsg(FontColour.FONT_MCOLOR_RED, Messages.BOOKS_FAIL)
+				end
+
 			else
-				SetScreenMsg(FontColour.FONT_MCOLOR_RED, "Мы не можем разобрать этот текст.")
+				SetScreenMsg(FontColour.FONT_MCOLOR_DKWHITE, Messages.BOOKS_DONE)
 			end
 
 			return

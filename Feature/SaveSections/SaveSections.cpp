@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "Feature/SaveSections/SaveSections.h"
+#include "Feature/InteractiveActions/InteractiveActions.h"
 #include "FileMan.h"
 
 using namespace SaveSectionsData;
@@ -24,13 +25,12 @@ namespace
 	};
 
 	// travnik: реестр секций фичи, терминированный записью с uiId == SAVE_SECTION_INVALID.
-	// travnik: Пока содержит только терминатор: хвост пишется и читается корректно,
-	// travnik: но новых данных ещё нет. Каждая новая фича, которой нужны сохраняемые
-	// travnik: данные, добавляет сюда одну запись с уникальным uiId и обработчиками.
-	// travnik: Порядок записей не важен; id никогда не переиспользуется.
+	// travnik: Порядок записей не важен; id никогда не переиспользуется. При merge с
+	// travnik: ветками, добавляющими свои секции, обе записи сохраняются (id уникальны).
 	const SectionEntry gRegistry[] =
 	{
 		// travnik: { uiId, pWrite, pRead, pReset },
+		{ SAVE_SECTION_INTERACTIVE_ACTIONS, InteractiveActions::SaveSection, InteractiveActions::LoadSection, InteractiveActions::ResetSection },
 		{ SAVE_SECTION_INVALID, NULL, NULL, NULL },	// travnik: терминатор реестра
 	};
 

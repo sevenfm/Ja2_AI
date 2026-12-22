@@ -1,4 +1,4 @@
-﻿# Workspace Instructions for AI Agents
+# Workspace Instructions for AI Agents
 
 ## 1. Mandatory Coding Standard
 - Before writing or modifying any code, read and strictly follow `docs/CODING_GUIDELINES.md` (mirrored verbatim in `.agents/rules/CODING_GUIDELINES.md` for Antigravity; keep both copies identical when updating guidelines).
@@ -13,7 +13,7 @@
   - Never add new global variables or free functions in the global namespace (use a named `namespace` or `class` for new cross-file APIs, an anonymous `namespace` in a new `.cpp`, or file-local `static` in a single legacy `.cpp`).
   - Mark behavioral/logic changes, bugfixes, and feature hooks in existing legacy files with `// author: description` (or `// author: begin` / `// author: end`). Do **not** add tombstone or noise comments for pure deletions, dead-code removal, mechanical `#include` edits, or moving existing declarations into headers (git history tracks those).
   - When an AI agent creates a git commit automatically (or a commit is significantly AI-authored), append an AI attribution tag to the first line of the commit message—such as `(by AI)`, `(by Gemini)`, `(by Claude)`, `(by Codex)`, or `(co-authored with AI/Claude)`—so AI-authored commits are clearly identifiable in `git log` regardless of which agent a contributor uses.
-  - Only modify `*_VS2022.vcxproj` and `*_VS2022.vcxproj.filters` to register newly created `.h` and `.cpp` files—never change compiler or project settings.
+  - Register newly created `.h` and `.cpp` files in BOTH `*_VS2022.vcxproj`/`.filters` AND `*_VS2026.vcxproj`/`.filters` (two parallel project sets)—never change compiler or project settings.
   - Preserve existing file encodings and BOMs in legacy files (write plain ASCII in legacy edits; never add a BOM to BOM-less legacy files and never strip the UTF-8 BOM from `Utils/_*Text.cpp` or files with non-ASCII `L"..."` literals). Save new `Feature/` files as UTF-8 without BOM (see section 6 of `docs/CODING_GUIDELINES.md`).
 
 ---

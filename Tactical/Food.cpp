@@ -1365,7 +1365,9 @@ void DrinkFromWaterTap( SOLDIERTYPE* pSoldier )
 
 	INT32 bpadded = 100 * min( 20, 100 - pSoldier->bBreath );
 
-	DeductPoints( pSoldier, 20, -bpadded );
+	// travnik: AP for the action is charged once in InteractiveActions::DoAction() (GetAPs),
+	// so this only applies the breath gain. Was a hardcoded "DeductPoints( pSoldier, 20, ... )".
+	DeductPoints( pSoldier, 0, -bpadded );
 
 	// play water sound
 	if ( pSoldier->bTeam == OUR_TEAM && gGameExternalOptions.fFoodEatingSounds )

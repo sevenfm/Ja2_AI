@@ -2,6 +2,7 @@
 #define __INTERACTIVE_ACTIONS_H
 
 #include "types.h"
+#include "FileMan.h"
 #include "Feature/InteractiveActions/InteractiveActionsTypes.h"
 
 class SOLDIERTYPE;
@@ -30,6 +31,12 @@ namespace InteractiveActions
 	// travnik: perform the action at this gridno (plays sounds, resolves the result).
 	void DoAction( INT32 sGridNo, SOLDIERTYPE* pSoldier );
 
+	// travnik: thin hook for the legacy HandleItem() call point. Encapsulates the whole
+	// interactive-action handling (eligibility guards, walk-to-target, AP cost, pending
+	// action) so Tactical/Handle Items.cpp only keeps a 1-line call. Returns an
+	// ITEM_HANDLE_* code (from Handle Items.h), exactly like the surrounding handlers.
+	INT32 TryHandleItem( SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT16 usHandItem, BOOLEAN fFromUI );
+
 	// travnik: resolve the default result of an action (called directly or from lua).
 	void DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSuccess );
 
@@ -39,6 +46,12 @@ namespace InteractiveActions
 
 	// travnik: UI cursor for the interactive structure under the mouse (returns a UICursor id).
 	UINT8 GetCursor( SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT32 uiCursorFlags );
+
+	// travnik: persistent per-object use counters, stored in the SaveSections tail
+	// (no SAVE_GAME_VERSION bump). Called from the SaveSections registry in SaveSections.cpp.
+	BOOLEAN SaveSection( HWFILE hFile );
+	BOOLEAN LoadSection( HWFILE hFile, UINT32 uiSectionVersion, UINT32 uiSize );
+	void    ResetSection();
 }
 
 #endif

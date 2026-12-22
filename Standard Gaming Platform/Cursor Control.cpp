@@ -309,6 +309,50 @@ void	CursorDatabaseClear(void)
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
+// travnik: index of the always-present default cursor (CURSOR_NORMAL in Utils/Cursors.h, i.e.
+// CursorDatabase[0] / "CURSORS\cursor.sti"). Used as a last-resort fallback when a requested
+// cursor's .sti asset is missing.
+#define FALLBACK_CURSOR_INDEX 0
+
+// travnik: TRUE if every video object this cursor needs for blitting is actually loaded.
+// LoadCursorData() leaves hVObject NULL when the .sti file is missing, and the blit below
+// (BltToMouseCursorFromVObject -> BltVideoObject) throws SGP_THROW_IFFALSE on a NULL object,
+// which would crash the game. Composites that are not drawn (HIDE_SUBCURSOR) and externally
+// supplied cursors (USE_EXTERN_VO_CURSOR) are not validated here.
+//
+// travnik: uiCursorIndex indexes gpCursorDatabase (CursorData[], one per CURSOR_* value), while
+// gusNumDataFiles is the number of FILES in gpCursorFileDatabase (NUM_CURSOR_FILES). They are
+// different index spaces - the bounds check below must use uiFileIndex against gusNumDataFiles.
+static BOOLEAN CursorVideoObjectsReady( UINT32 uiCursorIndex )
+{
+	if ( !gfCursorDatabaseInit )
+		return FALSE;
+
+	CursorData* pCurData = &( gpCursorDatabase[ uiCursorIndex ] );
+
+	for ( UINT32 cnt = 0; cnt < pCurData->usNumComposites; ++cnt )
+	{
+		CursorImage* pCurImage = &( pCurData->Composites[ cnt ] );
+
+		// not drawn this frame
+		if ( pCurImage->usPosX == HIDE_SUBCURSOR && pCurImage->usPosY == HIDE_SUBCURSOR )
+			continue;
+
+		// sanity check on the file index (gusNumDataFiles is the file count, not the cursor count)
+		if ( pCurImage->uiFileIndex >= gusNumDataFiles )
+			return FALSE;
+
+		// externally supplied video object - not loaded from a file
+		if ( gpCursorFileDatabase[ pCurImage->uiFileIndex ].ubFlags & USE_EXTERN_VO_CURSOR )
+			continue;
+
+		if ( gpCursorFileDatabase[ pCurImage->uiFileIndex ].hVObject == NULL )
+			return FALSE;
+	}
+
+	return TRUE;
+}
+
 BOOLEAN SetCurrentCursorFromDatabase( UINT32 uiCursorIndex	)
 {
 #ifdef JA2
@@ -444,6 +488,28 @@ BOOLEAN SetCurrentCursorFromDatabase( UINT32 uiCursorIndex	)
 				// Call LoadCursorData to make sure that the video object is loaded
 				//
 				LoadCursorData(uiCursorIndex);
+
+				// travnik: graceful degradation - if this cursor's .sti asset is missing,
+				// LoadCursorData left hVObject NULL and the blit below would throw (crash).
+				// Fall back to the always-present default cursor.
+				if ( !CursorVideoObjectsReady( uiCursorIndex ) )
+				{
+					if ( uiCursorIndex != FALLBACK_CURSOR_INDEX )
+					{
+						uiCursorIndex = FALLBACK_CURSOR_INDEX;
+						LoadCursorData( uiCursorIndex );
+						guiOldSetCursor = uiCursorIndex;
+					}
+
+					// even the fallback is unavailable - just hide the cursor instead of crashing
+					if ( !CursorVideoObjectsReady( uiCursorIndex ) )
+					{
+						EraseMouseCursor( );
+						SetMouseCursorProperties( 0, 0, 5, 5 );
+						DirtyCursor( );
+						return( TRUE );
+					}
+				}
 
 				// Erase old cursor
 				EraseMouseCursor( );

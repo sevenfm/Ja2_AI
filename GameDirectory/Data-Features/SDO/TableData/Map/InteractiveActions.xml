@@ -27,7 +27,7 @@
 								3: take water from a water tap
 								4: buy soda from a soda machine
 	difficulty					how hard it is to perform action
-	luaactionid					if this is set, lua script HandleInteractiveActionResult() in Overhead.lua is called
+	luaactionid					if this is set, lua script HandleInteractiveActionResult() in scripts\interactiveactions.lua is called
 								with this Id to perform special actions. If no ID is set, the standard action is called.
 
 	In this file we always define in general with what we can interact, and then set specific interactions.

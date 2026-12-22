@@ -11,6 +11,7 @@
 #include "lua_state.h"
 #include "lua_function.h"
 #include "Luaglobal.h"
+#include "FileMan.h"	// travnik: FileExists for graceful degradation
 
 // travnik: registers the whole vanilla Lua API set; defined in Strategic\LuaInitNPCs.cpp.
 extern void IniFunction( lua_State *L, BOOLEAN bQuests );
@@ -21,15 +22,26 @@ namespace
 	const char* const kLuaFunction = "HandleInteractiveActionResult";
 }
 
-void InteractiveActions::HandleLuaResult( const ResultContext& ctx )
+BOOLEAN InteractiveActions::HandleLuaResult( const ResultContext& ctx )
 {
+	// travnik: graceful degradation - if the script is not deployed, do NOT crash the
+	// game (the reference used SGP_THROW_IFFALSE); report and let the caller fall back
+	// to the built-in result (CODING_GUIDELINES §8).
+	if ( !FileExists( (STR)kLuaScript ) )
+	{
+		return FALSE;
+	}
+
 	LuaScopeState _LS( true );
 
 	// IniFunction(TRUE) already registers CheckFact, so no extra registration is needed.
 	IniFunction( _LS.L(), TRUE );
 	IniGlobalGameSetting( _LS.L() );
 
-	SGP_THROW_IFFALSE( _LS.L.EvalFile( kLuaScript ), _BS("Cannot open file: ") << kLuaScript << _BS::cget );
+	if ( !_LS.L.EvalFile( kLuaScript ) )
+	{
+		return FALSE;
+	}
 
 	// travnik: pass the context as a single table with named fields.
 	LuaFunction( _LS.L, kLuaFunction )
@@ -46,4 +58,6 @@ void InteractiveActions::HandleLuaResult( const ResultContext& ctx )
 		.TParam( "skill", int(ctx.skill) )
 		.TableClose()
 		.Call(0);
+
+	return TRUE;
 }

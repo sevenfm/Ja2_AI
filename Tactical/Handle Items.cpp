@@ -411,68 +411,6 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 		}
 	}
 
-	// travnik: interactive actions - Flugente port (r8278). Feature logic lives in
-	// Feature/InteractiveActions/; this is the legacy call point.
-	if (Item[usHandItem].ubCursor == INVALIDCURS || usHandItem == NONE)
-	{
-		UINT16 structindex;
-		UINT16 possibleaction = InteractiveActions::PossibleAtGridNo(sGridNo, pSoldier->pathing.bLevel, structindex);
-		if (possibleaction)
-		{
-			// ATE: AI CANNOT GO THROUGH HERE!
-			BOOLEAN	fHadToUseCursorPos = FALSE;
-
-			// See if we can get there
-			sActionGridNo = FindAdjacentGridEx(pSoldier, sGridNo, &ubDirection, &sAdjustedGridNo, TRUE, FALSE);
-			if (sActionGridNo == NOWHERE)
-			{
-				return(ITEM_HANDLE_CANNOT_GETTO_LOCATION);
-			}
-
-			// Calculate AP costs...
-			sAPCost = 0;
-			sAPCost += PlotPath(pSoldier, sActionGridNo, NO_COPYROUTE, FALSE, TEMPORARY, (UINT16)pSoldier->usMovementMode, NOT_STEALTH, FORWARD, pSoldier->bActionPoints);
-
-			if (EnoughPoints(pSoldier, sAPCost, 0, fFromUI))
-			{
-				// OK, set UI
-				SetUIBusy(pSoldier->ubID);
-
-				// CHECK IF WE ARE AT THIS GRIDNO NOW
-				if (pSoldier->sGridNo != sActionGridNo)
-				{
-					// SEND PENDING ACTION
-					pSoldier->aiData.ubPendingAction = MERC_INTERACTIVEACTION;
-
-					pSoldier->aiData.sPendingActionData2 = sGridNo;
-
-					pSoldier->aiData.bPendingActionData3 = (INT8)(possibleaction);
-					pSoldier->aiData.ubPendingActionAnimCount = 0;
-
-					// WALK UP TO DEST FIRST
-					pSoldier->EVENT_InternalGetNewSoldierPath(sActionGridNo, pSoldier->usMovementMode, FALSE, TRUE);
-				}
-				else
-				{
-					pSoldier->EVENT_SoldierInteractiveAction(sAdjustedGridNo, possibleaction);
-
-					UnSetUIBusy(pSoldier->ubID);
-				}
-
-				if (fFromUI)
-				{
-					guiPendingOverrideEvent = A_CHANGE_TO_MOVE;
-				}
-
-				return(ITEM_HANDLE_OK);
-			}
-			else
-			{
-				return(ITEM_HANDLE_NOAPS);
-			}
-		}
-	}
-
 	// Check HAND ITEM
 	if (Item[usHandItem].usItemClass == IC_GUN || Item[usHandItem].usItemClass == IC_THROWING_KNIFE)
 	{
@@ -1948,6 +1886,17 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 
 			return(ITEM_HANDLE_OK);
 		}
+	}
+
+	// travnik: interactive actions - Flugente port (r8278). Thin hook (review 5.4): the
+	// whole handling (eligibility guards, walk-to-target, AP cost, pending action) lives
+	// in InteractiveActions::TryHandleItem so this legacy function keeps only the call.
+	// It is intentionally placed AFTER all other item handlers (bombs, handcuffs,
+	// fortifications, applied items, punching, etc.) so it never steals their actions.
+	INT32 iInteractiveResult = InteractiveActions::TryHandleItem( pSoldier, sGridNo, usHandItem, fFromUI );
+	if ( iInteractiveResult != ITEM_HANDLE_OK )
+	{
+		return iInteractiveResult;
 	}
 
 	return(ITEM_HANDLE_OK);

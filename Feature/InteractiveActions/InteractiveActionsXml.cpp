@@ -1,7 +1,7 @@
 // travnik: interactive actions - Flugente port (r8278, core commit 99f5be0e).
 // Parses TableData\Map\InteractiveActions.xml which maps structures (computers,
-// file cabinets, water taps, soda machines) to actions. The table itself lives in
-// InteractiveActions.cpp and is reached through InteractiveActionsInternal.h.
+// file cabinets, water taps, soda machines) to actions. The parsed table is kept in
+// InteractiveActions.cpp and reached through InteractiveActionsInternal.h.
 
 #include <cstring>
 #include <stdio.h>
@@ -22,10 +22,11 @@ namespace
 		PARSE_STAGE	curElement;
 
 		CHAR8		szCharData[MAX_CHAR_DATA_LENGTH + 1];
-		InteractiveActions::Structure*	curArray;
 
-		UINT32			maxArraySize;
-		UINT32			curIndex;
+		// travnik: the entry currently being parsed; committed to the table in </ACTION>.
+		// No fixed-size backing array anymore - a large xml can no longer overflow it.
+		InteractiveActions::Structure	curStructure;
+
 		UINT32			currentDepth;
 		UINT32			maxReadDepth;
 	};
@@ -47,6 +48,10 @@ namespace
 			{
 				pData->curElement = ELEMENT;
 
+				// travnik: start each entry from a clean default so fields of a previous
+				// <ACTION> can never leak into the next one.
+				pData->curStructure = InteractiveActions::Structure();
+
 				pData->maxReadDepth++; //we are not skipping this element
 			}
 			else if ( pData->curElement == ELEMENT &&
@@ -58,6 +63,7 @@ namespace
 						strcmp( name, "sLevel" ) == 0 ||
 						strcmp( name, "sActionType" ) == 0 ||
 						strcmp( name, "difficulty" ) == 0 ||
+						strcmp( name, "usUses" ) == 0 ||
 						strcmp( name, "usItemIndex" ) == 0 ||
 						strcmp( name, "luaactionid" ) == 0 ) )
 			{
@@ -88,9 +94,6 @@ namespace
 	void XMLCALL
 	EndElement( void *userData, const XML_Char *name )
 	{
-		static std::vector<UINT16> tileindexvector;
-		static std::vector<INT32> gridnovector;
-
 		ParseData * pData = (ParseData *)userData;
 
 		if ( pData->currentDepth <= pData->maxReadDepth ) //we're at the end of an element that we've been reading
@@ -98,88 +101,85 @@ namespace
 			if ( strcmp( name, "INTERACTIVEACTIONS" ) == 0 )
 			{
 				pData->curElement = ELEMENT_NONE;
-
-				InteractiveActions::gStructureCount = pData->curIndex;
 			}
 			else if ( strcmp( name, "ACTION" ) == 0 )
 			{
 				pData->curElement = ELEMENT_LIST;
 
-				if ( pData->curIndex < pData->maxArraySize )
-				{
-					// travnik: copy the vectors by hand - assigning an empty vector crashed VS2010 debug builds
-					if ( !tileindexvector.empty() )
-					{
-						pData->curArray[pData->curIndex].tileindexvector = tileindexvector;
-						tileindexvector.clear();
-					}
-
-					if ( !gridnovector.empty() )
-					{
-						pData->curArray[pData->curIndex].gridnovector = gridnovector;
-						gridnovector.clear();
-					}
-				}
-
-				pData->curIndex++;
+				// travnik: append the finished entry; the table grows on demand.
+				InteractiveActions::gStructures.push_back( pData->curStructure );
 			}
 			else if ( strcmp( name, "SectorGrid" ) == 0 )
 			{
-				UINT8	x, y;
 				pData->curElement = ELEMENT;
 
-				y = (UINT8)pData->szCharData[0] & 0x1F;
-				x = (UINT8)atol( &pData->szCharData[1] );
-				if ( x > 0 && x <= 16 && y > 0 && y <= 16 )
+				// travnik: guard against an empty <SectorGrid/> before reading the y char.
+				if ( pData->szCharData[0] != '\0' )
 				{
-					pData->curArray[pData->curIndex].sector = SECTOR( x, y );
+					UINT8	x, y;
+
+					y = (UINT8)pData->szCharData[0] & 0x1F;
+					x = (UINT8)atol( &pData->szCharData[1] );
+					if ( x > 0 && x <= 16 && y > 0 && y <= 16 )
+					{
+						pData->curStructure.sector = SECTOR( x, y );
+					}
 				}
 			}
 			else if ( strcmp( name, "sectorlevel" ) == 0 )
 			{
 				pData->curElement = ELEMENT;
-				pData->curArray[pData->curIndex].sectorlevel = min( 3, max( -1, (INT8)atol( pData->szCharData ) ) );
+				pData->curStructure.sectorlevel = min( 3, max( -1, (INT8)atol( pData->szCharData ) ) );
 			}
 			else if ( strcmp( name, "szTileSetName" ) == 0 )
 			{
 				pData->curElement = ELEMENT;
 
-				strncpy( pData->curArray[pData->curIndex].szTileSetName, pData->szCharData, 20 );
+				// travnik: guarantee null-termination (strncpy does not, when the name is too long).
+				strncpy( pData->curStructure.szTileSetName, pData->szCharData, InteractiveActions::TILESET_NAME_LENGTH - 1 );
+				pData->curStructure.szTileSetName[InteractiveActions::TILESET_NAME_LENGTH - 1] = '\0';
 			}
 			else if ( strcmp( name, "usTileIndex" ) == 0 )
 			{
 				pData->curElement = ELEMENT;
-				tileindexvector.push_back( (UINT16)atol( pData->szCharData ) );
+				pData->curStructure.tileindexvector.push_back( (UINT16)atol( pData->szCharData ) );
 			}
 			else if ( strcmp( name, "sStructureGridno" ) == 0 )
 			{
 				pData->curElement = ELEMENT;
-				gridnovector.push_back( (INT32)atol( pData->szCharData ) );
+				pData->curStructure.gridnovector.push_back( (INT32)atol( pData->szCharData ) );
 			}
 			else if ( strcmp( name, "sLevel" ) == 0 )
 			{
 				pData->curElement = ELEMENT;
-				pData->curArray[pData->curIndex].sLevel = min( 1, max( 0, (INT8)atol( pData->szCharData ) ) );
+
+				// travnik: keep the documented range [-1, 1] (-1 = "any level"), do not clamp -1 to 0.
+				pData->curStructure.sLevel = min( 1, max( -1, (INT8)atol( pData->szCharData ) ) );
 			}
 			else if ( strcmp( name, "sActionType" ) == 0 )
 			{
 				pData->curElement = ELEMENT;
-				pData->curArray[pData->curIndex].sActionType = (UINT16)atol( pData->szCharData );
+				pData->curStructure.sActionType = (UINT16)atol( pData->szCharData );
 			}
 			else if ( strcmp( name, "difficulty" ) == 0 )
 			{
 				pData->curElement = ELEMENT;
-				pData->curArray[pData->curIndex].difficulty = (INT32)atol( pData->szCharData );
+				pData->curStructure.difficulty = (INT32)atol( pData->szCharData );
+			}
+			else if ( strcmp( name, "usUses" ) == 0 )
+			{
+				pData->curElement = ELEMENT;
+				pData->curStructure.usUses = (UINT16)atol( pData->szCharData );
 			}
 			else if ( strcmp( name, "usItemIndex" ) == 0 )
 			{
 				pData->curElement = ELEMENT;
-				pData->curArray[pData->curIndex].usItemIndex = (UINT16)atol( pData->szCharData );
+				pData->curStructure.usItemIndex = (UINT16)atol( pData->szCharData );
 			}
 			else if ( strcmp( name, "luaactionid" ) == 0 )
 			{
 				pData->curElement = ELEMENT;
-				pData->curArray[pData->curIndex].luaactionid = (INT32)atol( pData->szCharData );
+				pData->curStructure.luaactionid = (INT32)atol( pData->szCharData );
 			}
 
 			pData->maxReadDepth--;
@@ -197,14 +197,21 @@ BOOLEAN InteractiveActions::ReadStats( STR fileName )
 	CHAR8 *		lpcBuffer;
 	XML_Parser	parser = XML_ParserCreate( NULL );
 
-	ParseData pData;
-
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "Loading InteractiveActions.xml" );
+
+	// travnik: drop any previously parsed table so a reload cannot leave stale entries.
+	InteractiveActions::gStructures.clear();
+
+	if ( !parser )
+		return( FALSE );
 
 	// Open the file
 	hFile = FileOpen( fileName, FILE_ACCESS_READ, FALSE );
 	if ( !hFile )
+	{
+		XML_ParserFree( parser );
 		return( FALSE );
+	}
 
 	uiFSize = FileGetSize( hFile );
 	lpcBuffer = (CHAR8 *)MemAlloc( uiFSize + 1 );
@@ -213,6 +220,8 @@ BOOLEAN InteractiveActions::ReadStats( STR fileName )
 	if ( !FileRead( hFile, lpcBuffer, uiFSize, &uiBytesRead ) )
 	{
 		MemFree( lpcBuffer );
+		FileClose( hFile );
+		XML_ParserFree( parser );
 		return( FALSE );
 	}
 
@@ -223,10 +232,10 @@ BOOLEAN InteractiveActions::ReadStats( STR fileName )
 	XML_SetElementHandler( parser, StartElement, EndElement );
 	XML_SetCharacterDataHandler( parser, CharacterData );
 
-	memset( &pData, 0, sizeof( pData ) );
-	pData.maxArraySize = MAX_STRUCTURES;
-	pData.curIndex = 0;
-	pData.curArray = gStructures;
+	ParseData pData;
+	pData.curElement = ELEMENT_NONE;
+	pData.currentDepth = 0;
+	pData.maxReadDepth = 0;
 
 	XML_SetUserData( parser, &pData );
 
@@ -238,6 +247,7 @@ BOOLEAN InteractiveActions::ReadStats( STR fileName )
 		LiveMessage( errorBuf );
 
 		MemFree( lpcBuffer );
+		XML_ParserFree( parser );
 		return FALSE;
 	}
 

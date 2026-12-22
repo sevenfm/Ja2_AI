@@ -4,7 +4,7 @@
 > сопровождать фичу. Игровое описание — `docs/interactive_actions.md`.
 > Отчёт о ходе порта — `docs/interactive_actions_status.md`.
 >
-> Источник-референс: `D:\Projects\Ja2_1dot13_source\source` (Flugente, r8278+,
+> Источник-референс: репозиторий JA2 1.13 (Flugente) (Flugente, r8278+,
 > core commit `99f5be0e`). Целевая сборка: JA2 1.13 r7609 + AI (Seven), VS2022,
 > Win32.
 
@@ -57,10 +57,14 @@ Feature/InteractiveActions/
 | `UINT16 GetSkill( SOLDIERTYPE*, INT32 sGridNo, UINT8 usLevel, UINT16 usType )` | навык наёмника для действия (0 = не может) |
 | `INT16 GetAPs( SOLDIERTYPE*, UINT16 usActionType )` | стоимость действия в AP |
 | `void DoAction( INT32 sGridNo, SOLDIERTYPE* )` | выполнить действие (звуки + резолв результата) |
+| `INT32 TryHandleItem( SOLDIERTYPE*, INT32 sGridNo, UINT16 usHandItem, BOOLEAN fFromUI )` | тонкий хук для legacy `HandleItem`: guards, подход, AP, pending action (review 5.4) |
 | `void DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSuccess )` | встроенный C++-результат |
 | `void ExecuteResult( SOLDIERTYPE*, INT32 sGridNo, UINT16 possibleaction, INT32 difficulty, INT32 luaactionid, UINT16 skill )` | единая точка резолва (шов под MTA) |
 | `UINT8 GetCursor( SOLDIERTYPE*, INT32 sGridNo, UINT32 uiCursorFlags )` | UICursor для структуры под курсором |
 | `void HandleLuaResult( const ResultContext& ctx )` | вызов Lua-сценария (в `InteractiveActionsLua.h`) |
+| `BOOLEAN SaveSection( HWFILE )` | запись секции счётчиков использования в хвост сейва |
+| `BOOLEAN LoadSection( HWFILE, UINT32 uiVersion, UINT32 uiSize )` | чтение секции счётчиков |
+| `void ResetSection()` | сброс счётчиков (новая игра / перед загрузкой) |
 
 ---
 
@@ -85,6 +89,7 @@ namespace InteractiveActions
         INT32  difficulty;
         INT32  luaactionid;             // -1 = нет сценария
         UINT16 usItemIndex;             // 0 = нет
+        UINT16 usUses;                  // 0 = безлимит, иначе лимит успешных использований
     };
 
     struct ResultContext                // контекст для Lua-моста
@@ -107,7 +112,7 @@ namespace InteractiveActions
 Игрок кликает по структуре с пустыми руками
         │
         ▼
-HandleItem()  (Tactical/Handle Items.cpp, хук)          ── PossibleAtGridNo()
+HandleItem()  (Tactical/Handle Items.cpp, тонкий хук)   ── InteractiveActions::TryHandleItem()
         │   если действие есть:
         │   ├─ наёмник не у места → ubPendingAction = MERC_INTERACTIVEACTION
         │   │                        (разрешается в Overhead.cpp)
@@ -117,10 +122,12 @@ SOLDIERTYPE::EVENT_SoldierInteractiveAction()            (Soldier Control.cpp, �
         │
         ▼
 InteractiveActions::DoAction()                          (InteractiveActions.cpp)
-        │   ├─ PossibleAtGridNo()  → тип + индекс
+        │   ├─ PossibleAtGridNo()  → тип + индекс (учитывает лимит <usUses>)
         │   ├─ GetSkill()          → навык
         │   ├─ звук действия
-        │   └─ ExecuteResult()
+        │   ├─ ExecuteResult()
+        │   └─ при успехе (skill >= difficulty) → AddObjectUse() инкремент счётчика
+        │        и, если достигнут лимит, разовое сообщение «Объект больше не доступен»
         ▼
 InteractiveActions::ExecuteResult()
         │   ├─ luaactionid >= 0 → HandleLuaResult(ResultContext)   (InteractiveActionsLua.cpp)
@@ -148,7 +155,7 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
 | Файл | Что добавлено | Назначение |
 |---|---|---|
 | `Tactical/Handle Items.h` | `#include "Feature/InteractiveActions/InteractiveActionsTypes.h"` | доступ к типам |
-| `Tactical/Handle Items.cpp` | хук в `HandleItem` + include `InteractiveActions.h` | вход: клик по структуре |
+| `Tactical/Handle Items.cpp` | тонкий хук в `HandleItem` → `InteractiveActions::TryHandleItem(...)` | вход: клик по структуре (review 5.4) |
 | `Tactical/Soldier Control.h` | `MERC_INTERACTIVEACTION`, `EVENT_SoldierInteractiveAction`, `GetInteractiveActionSkill` | pending action и события |
 | `Tactical/Soldier Control.cpp` | тонкие обёртки `EVENT_*` → `DoAction`, `GetInteractiveActionSkill` → `GetSkill` | делегирование в модуль |
 | `Tactical/Overhead.cpp` | ветка `MERC_INTERACTIVEACTION` в обработчике pending action | запуск после подхода |
@@ -177,12 +184,12 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
 | Артефакт | Путь | Примечание |
 |---|---|---|
 | Правила действий | `GameDirectory/Data/TableData/Map/InteractiveActions.xml` | 20 записей, только generic |
-| Сценарии | `GameDirectory/Data/Scripts/interactiveactions.lua` | каркас + 2 примера (id 1000/1001) |
+| Сценарии | `GameDirectory/Data/Scripts/interactiveactions.lua` | каркас + 2 примера (id 5/6) |
 | Курсоры | `GameDirectory/Data/CURSORS/*.sti` | 8 файлов |
 | Звуки | `GameDirectory/Data/Sounds/*.wav` | `keyboard_typing`, `book_pageturn1`, `soda_machine` |
-| AP | `GameSettings.cpp` (`APConstants`, INI) | `AP_HACK=300`, `AP_READFILE=50`, `AP_WATERTAP=20`, `AP_SODAMACHINE=30` |
+| AP | `GameSettings.cpp` (`APConstants`, INI) | `AP_HACK=50`, `AP_READFILE=50`, `AP_WATERTAP=20`, `AP_SODAMACHINE=30` |
 
-Деплой данных в игру: `D:\Projects\JA2_Game\Data-Features\SDO\` (XML, Lua).
+Деплой данных в игру: `GameDirectory/Data-Features/SDO/` (XML, Lua).
 
 ---
 
@@ -212,9 +219,11 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
   `Strategic/UndergroundInit.cpp`.
 - Аргументов в вызове — `0` (функция читает поля `ctx`).
 
-**Отличие от референса:** оригинал передаёт 10 позиционных аргументов. Порт
-использует таблицу `ctx` — это осознанное отступление от байтовой совместимости.
-Эталонные сценарии из `Overhead.lua` при переносе требуют адаптации под `ctx`.
+**Отличие от референса:** оригинал (1.13) передаёт 10 позиционных аргументов.
+Порт использует таблицу `ctx` — это осознанное отступление от байтовой
+совместимости. Эталонные сценарии из `Overhead.lua` референса при переносе
+требуют адаптации под `ctx` (готовые сценарии 1.13 у нас всё равно не запустятся
+из-за отсутствующих подсистем — см. §10).
 
 ---
 
@@ -223,7 +232,8 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
 1. **Взлом недоступен** — нет `<hackerskill>` ни у одного фона
    (`BG_HACKERSKILL = 0`). Успех-ветка готова.
 2. **`gubModderLuaData` не сохраняется** в savegame → одноразовость через
-   `SetModderLUAFact` сбрасывается после загрузки.
+   `SetModderLUAFact` сбрасывается после загрузки. Для сохраняемого лимита
+   используйте `<usUses>` (см. §11.1).
 3. **Курсор только с пустыми руками** — поведение оригинала.
 4. **`Items.xml` не менялся** — предмет 312 без `<usPrice>` (бесплатно).
 5. **Wall-decorations/decals не распознаются** — в r7609 нет
@@ -232,7 +242,39 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
 
 ---
 
-## 11. Исправленные баги
+## 11. Сохранение счётчиков использования (`<usUses>`)
+
+Счётчики успешных использований хранятся **по экземпляру объекта**
+(ключ: `sectorX`, `sectorY`, `sectorZ`, базовый `gridNo`) в `std::map<ObjectKey, UINT16>`
+(`InteractiveActions.cpp`, анонимное пространство имён). Сохраняются через
+хвостовую секцию `SaveSections` — `SAVE_GAME_VERSION` **не поднимается**.
+
+- **id секции:** `SAVE_SECTION_INTERACTIVE_ACTIONS = 0x00000002`
+  (`Feature/SaveSections/SaveSectionTypes.h`). `0x00000001` занят фичей бивауков
+  (`SAVE_SECTION_SQUAD_BIVOUAC`) в ветке `release` — id не переиспользуется.
+- **Регистрация:** запись в `gRegistry[]` в `Feature/SaveSections/SaveSections.cpp`,
+  обработчики `InteractiveActions::SaveSection/LoadSection/ResetSection`.
+- **Payload:** `UINT32 uiCount`, затем `uiCount` записей
+  `{ INT16 sectorX, INT16 sectorY, INT8 sectorZ, INT32 gridNo, UINT16 used }`
+  (пишется по полям, без выравнивания структуры). Версия секции:
+  `INTERACTIVE_ACTIONS_SECTION_VERSION = 1`.
+- **Reset:** `ResetSection()` очищает карту; вызывается через `SaveSections::ResetAll()`
+  при новой игре (`Strategic/Game Init.cpp`) и перед загрузкой (`SaveLoadGame.cpp`).
+- **Читатель:** `ReadAll()` требует, чтобы `pRead` вычитал ровно `uiSize` байт;
+  при неизвестной (более новой) версии `LoadSection` пропускает payload через
+  `SaveSections::SkipBytes`.
+
+Логика лимита:
+- `PossibleAtGridNo` возвращает `STRUCTURE_NO_ACTION`, если
+  `usUses > 0 && GetObjectUses( baseGridNo ) >= usUses` (курсор исчезает).
+- `DoAction` при успехе (`skill >= difficulty`) вызывает `AddObjectUse( GetObjectBaseGridNo( sGridNo ) )`.
+  Если после инкремента достигнут лимит (`GetObjectUses() >= usUses`), игроку один раз
+  выводится `szInteractiveActionText[STR_INTERACTIVE_DEPLETED]` («Объект больше не доступен»),
+  после чего объект перестаёт предлагать действие (вариант C — сообщение в момент опустошения).
+
+---
+
+## 12. Исправленные баги
 
 ### `<usItemIndex>` не читался парсером
 
@@ -245,9 +287,9 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
 
 ---
 
-## 12. Задачи на будущее (по убыванию сложности)
+## 13. Задачи на будущее (по убыванию сложности)
 
-### 12.1. MTA-взлом (многоходовое действие)
+### 13.1. MTA-взлом (многоходовое действие)
 
 Оригинал делает взлом длительным действием через Multi-Turn Action
 (`StartMultiTurnAction(MTA_HACK, gridno)`, `UpdateMultiTurnAction()`,
@@ -261,7 +303,27 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
 Чтобы перейти на MTA, достаточно заменить вызов `HandleLuaResult`/`DefaultResult`
 на запуск MTA-действия, не трогая остальную логику.
 
-### 12.2. Подсистема взлома ПВО (`sSamHackStatus`)
+### 13.2. TryHandleItem — тонкий хук (сделано, review 5.4)
+
+Изначально 60+ строк интерактивной логики стояли прямо в `HandleItem()`
+(`Tactical/Handle Items.cpp`). По ревью sevenfm (§5.4) они вынесены в
+`InteractiveActions::TryHandleItem( pSoldier, sGridNo, usHandItem, fFromUI )`,
+а в legacy-функции остался тонкий вызов, возвращающий `ITEM_HANDLE_*`:
+
+```cpp
+INT32 iInteractiveResult = InteractiveActions::TryHandleItem( pSoldier, sGridNo, usHandItem, fFromUI );
+if ( iInteractiveResult != ITEM_HANDLE_OK )
+{
+    return iInteractiveResult;
+}
+```
+
+Функция сама содержит guards (`fFromUI && OUR_TEAM && пустые руки`), подход
+(`FindAdjacentGridEx`), проверку `ZipperFlag`, расчёт AP (`PlotPath` + `GetAPs`),
+`EnoughPoints`, установку pending action / немедленное выполнение и
+`guiPendingOverrideEvent`. Для неинтерактивного тайла возвращает `ITEM_HANDLE_OK`.
+
+### 13.3. Подсистема взлома ПВО (`sSamHackStatus`)
 
 Отдельный проект, затрагивает формат savegame и расчёт зон ПВО. Шаги:
 
@@ -274,13 +336,13 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
 5. Lua-обёртки `Get/SetSamSiteHackStatus` + регистрация в `IniFunction`.
 6. Сценарии «взломать/отвзломать» в `interactiveactions.lua`.
 
-### 12.3. Wall decorations / decals
+### 13.3. Wall decorations / decals
 
 Требует `GetStructForLevelNodeOfTypeRange` /
 `GetTypeRegionIndexForLevelNodeOfTypeRange` (в r7609 отсутствуют). Тогда
 `PossibleAtGridNo` сможет находить навесные терминалы и огнетушители.
 
-### 12.4. VARIOUS / MINIGAME
+### 13.4. VARIOUS / MINIGAME
 
 - **VARIOUS** — нет курсора `gearwheel.sti`; «картинные» действия требуют
   `DisplayPictureTactical`, крафтовые — wall-decal API. Реализуемо урезанно
@@ -289,19 +351,19 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
   (`SetMiniGameType`, `SetPendingNewScreen(MINIGAME_SCREEN)`), которого нет.
   **Непортируемо** без крупной разработки.
 
-### 12.5. Одноразовость через факты
+### 13.6. Одноразовость через факты
 
 Заменить `SetModderLUAFact`/`GetModderLUAFact` на игровые факты
 (`SetFact`/`CheckFact`), которые сохраняются в savegame.
 
-### 12.6. Конкретные сектора в XML
+### 13.6. Конкретные сектора в XML
 
 Добавить `<SectorGrid>`/`<sectorlevel>`/`<sStructureGridno>` ключевым объектам.
 Механика наслоения уже реализована в `PossibleAtGridNo` (§3.1 игрового дока).
 
 ---
 
-## 13. Инвентарь Lua-API (доступно / недоступно)
+## 14. Инвентарь Lua-API (доступно / недоступно)
 
 | Функция | Есть в r7609? |
 |---|---|
@@ -317,13 +379,13 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
 | `DestroyAndReplaceDecal` | ❌ |
 | `SetPhotoState` / `GetPhotoData` / `SetPhotoFactLaptopData` | ❌ |
 
-«Богатый» контент референса (~162 КБ `Overhead.lua`) на 90% опирается на
-отсутствующие подсистемы. Переносимы: сообщения, предметы, деньги, опыт, факты,
+«Богатый» контент референса (скрипт `Overhead.lua` 1.13, ~162 КБ) на 90% опирается
+на отсутствующие подсистемы. Переносимы: сообщения, предметы, деньги, опыт, факты,
 звуки.
 
 ---
 
-## 14. Проверки при доработке
+## 15. Проверки при доработке
 
 - Сборка: `ja2_VS2022.sln`, Debug Win32 (VS2022). Новые `.h`/`.cpp` — в
   `Tactical_VS2022.vcxproj` и `.filters`.
@@ -331,4 +393,4 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
   без mojibake).
 - Комментарии к своим правкам — строго с префиксом `// travnik:` (Lua — `-- travnik:`).
 - Новые Lua-функции регистрировать в `IniFunction` (`Strategic/LuaInitNPCs.cpp`).
-- Деплой данных в `D:\Projects\JA2_Game\Data-Features\SDO\`.
+- Деплой данных в `GameDirectory/Data-Features/SDO/`.

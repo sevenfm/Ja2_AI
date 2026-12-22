@@ -4735,11 +4735,8 @@ BOOLEAN UIMouseOnValidAttackLocation( SOLDIERTYPE *pSoldier )
 	// travnik: interactive actions - Flugente port (r8278)
 	if ( ubItemCursor == INTERACTIVEACTIONCURS )
 	{
-		if ( gfUIFullTargetFound )
-		{
-			usMapPos = MercPtrs[ gusUIFullTargetID ]->sGridNo;
-		}
-
+		// travnik: unlike handcuffs/apply-item, the target here is a structure tile,
+		// not a soldier, so do not redirect the map position to a found target soldier.
 		UINT16 structindex;
 		UINT16 possibleaction = InteractiveActions::PossibleAtGridNo( usMapPos, pSoldier->pathing.bLevel, structindex );
 		if ( possibleaction )

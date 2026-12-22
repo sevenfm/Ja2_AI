@@ -10,6 +10,9 @@
 // (example: we can hack computers or retrieve information from a file cabinet).
 namespace InteractiveActions
 {
+	// travnik: length of the tileset filename stored in Structure::szTileSetName.
+	enum { TILESET_NAME_LENGTH = 20 };
+
 	// travnik: the action type stored in the xml (sActionType).
 	enum
 	{
@@ -28,14 +31,14 @@ namespace InteractiveActions
 	struct Structure
 	{
 		Structure()
-			: sector( -1 ), sectorlevel( -1 ), sLevel( -1 ), sActionType( STRUCTURE_NO_ACTION ), difficulty( 0 ), luaactionid( -1 ), usItemIndex( 0 )
+			: sector( -1 ), sectorlevel( -1 ), sLevel( -1 ), sActionType( STRUCTURE_NO_ACTION ), difficulty( 0 ), luaactionid( -1 ), usItemIndex( 0 ), usUses( 0 )
 		{
 			memset( szTileSetName, 0, sizeof( szTileSetName ) );
 		}
 
 		INT16	sector;
 		INT8	sectorlevel;						// whether this is on the surface (0) or below (1-3)
-		char	szTileSetName[20];					// name of the tileset
+		char	szTileSetName[TILESET_NAME_LENGTH];	// name of the tileset
 		std::vector<UINT16>	tileindexvector;		// possible indices in the tileset
 
 		// We can either specify a specific location, or simply leave this empty.
@@ -52,6 +55,11 @@ namespace InteractiveActions
 		// For SODAMACHINE it is the item sold (its price is charged), for READFILE/HACKABLE
 		// it is the item granted for free on success. Replaces the old SODA item flag.
 		UINT16	usItemIndex;
+
+		// travnik: maximum number of successful uses of this object (0 = unlimited).
+		// The actual use count is persisted per object instance (sector + gridno) in a
+		// SaveSections tail; once used == usUses the action is no longer offered.
+		UINT16	usUses;
 	};
 
 	// travnik: everything the lua bridge needs to describe one resolved action. Passed to

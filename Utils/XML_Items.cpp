@@ -271,6 +271,7 @@ itemStartElementHandle(void *userData, const XML_Char *name, const XML_Char **at
 				strcmp(name, "CrowbarModifier") == 0 ||
 				strcmp(name, "DisarmModifier") == 0 ||
 				strcmp(name, "RepairModifier") == 0 ||
+				// travnik: interactive actions - Flugente port (r8278)
 				strcmp(name, "usHackingModifier") == 0 ||
 				
 				strcmp(name, "usActionItemFlag") == 0 ||
@@ -1320,10 +1321,12 @@ itemEndElementHandle(void *userData, const XML_Char *name)
 			pData->curElement = ELEMENT;
 			pData->curItem.RepairModifier = (INT8) atol(pData->szCharData);
 		}
+		// travnik: interactive actions - Flugente port (r8278)
 		else if (strcmp(name, "usHackingModifier") == 0)
 		{
 			pData->curElement = ELEMENT;
-			pData->curItem.usHackingModifier = min(100, (UINT8)atol(pData->szCharData));
+			// travnik: clamp before the UINT8 cast so negative values do not wrap to 255
+			pData->curItem.usHackingModifier = (UINT8)min(100, max(0, (INT32)atol(pData->szCharData)));
 		}
 		else if(strcmp(name, "DamageChance") == 0)
 		{
@@ -1450,15 +1453,22 @@ BOOLEAN ReadInItemStats(STR fileName, BOOLEAN localizedVersion )
 	// Open items file
 	hFile = FileOpen( fileName, FILE_ACCESS_READ, FALSE );
 	if ( !hFile )
+	{
+		// travnik: release the parser allocated above before bailing out
+		XML_ParserFree( parser );
 		return( localizedVersion );
-	
+	}
+
 	uiFSize = FileGetSize(hFile);
 	lpcBuffer = (CHAR8 *) MemAlloc(uiFSize+1);
 
 	//Read in block
 	if ( !FileRead( hFile, lpcBuffer, uiFSize, &uiBytesRead ) )
 	{
+		// travnik: close the file and release the parser on the error path
 		MemFree(lpcBuffer);
+		FileClose( hFile );
+		XML_ParserFree( parser );
 		return( FALSE );
 	}
 
@@ -1485,7 +1495,9 @@ BOOLEAN ReadInItemStats(STR fileName, BOOLEAN localizedVersion )
 		sprintf(errorBuf, "XML Parser Error in Items.xml: %s at line %d", XML_ErrorString(XML_GetErrorCode(parser)), XML_GetCurrentLineNumber(parser));
 		LiveMessage(errorBuf);
 
+		// travnik: release the parser on the parse-error path as well
 		MemFree(lpcBuffer);
+		XML_ParserFree( parser );
 		return FALSE;
 	}
 

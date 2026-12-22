@@ -9068,6 +9068,7 @@ STR16	szInteractiveActionText[] =
 	L"%s doesn't have enough money. That's just embarassing.",
 
 	L"%s drank from water tap",
+	L"The object is no longer available.",
 };
 
 #endif //FRENCH

@@ -2979,8 +2979,12 @@ UINT8 GetActionModeCursor( SOLDIERTYPE *pSoldier )
 
 	// travnik: interactive actions - Flugente port (r8278)
 	// we only check whether an action is possible in principle, not whether this particular guy can do it.
-	// only do this if the item doesn't already allow us to do something else
-	if ( ubCursor == INVALIDCURS || usInHand == NONE )
+	// only do this if the item doesn't already allow us to do something else.
+	// Exclude an activated grenade (its cursor is reset to INVALIDCURS above but must stay a throw cursor).
+	BOOLEAN fActivatedGrenade = ( Item[usInHand].usItemClass == IC_GRENADE &&
+		pSoldier->inv[HANDPOS][0]->data.misc.bDelay > 0 );
+
+	if ( !fActivatedGrenade && ( ubCursor == INVALIDCURS || usInHand == NONE ) )
 	{
 		INT32 usMapPos = NOWHERE;
 		if ( GetMouseMapPos( &usMapPos ) )

@@ -11,7 +11,9 @@ namespace InteractiveActions
 {
 	// travnik: hand the action result to scripts\interactiveactions.lua. The whole
 	// context is passed as one table with named fields.
-	void HandleLuaResult( const ResultContext& ctx );
+	// Returns FALSE if the script is missing or could not be evaluated, so the caller
+	// can degrade to the built-in C++ result (CODING_GUIDELINES §8).
+	BOOLEAN HandleLuaResult( const ResultContext& ctx );
 }
 
 #endif

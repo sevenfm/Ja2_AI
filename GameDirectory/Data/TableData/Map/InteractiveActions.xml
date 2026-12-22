@@ -27,8 +27,11 @@
 								3: take water from a water tap
 								4: buy soda from a soda machine
 	difficulty					how hard it is to perform action
-	luaactionid					if this is set, lua script HandleInteractiveActionResult() in Overhead.lua is called
+	luaactionid					if this is set, lua script HandleInteractiveActionResult() in scripts\interactiveactions.lua is called
 								with this Id to perform special actions. If no ID is set, the standard action is called.
+	usUses						maximum number of successful uses of this object (0 or omitted = unlimited).
+								The actual count is persisted per object (sector + gridno) in the savegame.
+								Once the limit is reached the object is no longer interactive (no cursor).
 
 	In this file we always define in general with what we can interact, and then set specific interactions.
 -->
@@ -90,7 +93,7 @@
 		<sActionType>1</sActionType>
 		<difficulty>40</difficulty>
 		<!-- luaactionid: COMPUTER_SAM_CONSOLE in scripts\interactiveactions.lua -->
-		<luaactionid>1000</luaactionid>
+		<luaactionid>5</luaactionid>
 	</ACTION>
 
 	<!-- |||||||||||||||||||| READING FILES |||||||||||||||||||| -->
@@ -144,7 +147,7 @@
 		<sActionType>2</sActionType>
 		<difficulty>30</difficulty>
 		<!-- luaactionid: READING_OLD_BOOKS in scripts\interactiveactions.lua -->
-		<luaactionid>1001</luaactionid>
+		<luaactionid>6</luaactionid>
 	</ACTION>
 
 	<!-- |||||||||||||||||||| WATER TAPS |||||||||||||||||||| -->

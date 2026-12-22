@@ -9069,10 +9069,7 @@ STR16 szIMPGearPocketText[] =
 	L"ЛКМ - выбрать предмет / ПКМ - закрыть окно",
 };
 
-// Gemini: compile-time string-table size guards
-#include "TextTableAsserts.h"
-
-// travnik: interactive actions - Flugente port (r8278)
+// travnik: interactive actions - Flugente port (r8278). Defined before the size guards below.
 STR16	szInteractiveActionText[] =
 {
 	L"%s начинает взлом.",
@@ -9086,6 +9083,10 @@ STR16	szInteractiveActionText[] =
 	L"%s не хватает денег. Как неловко.",
 
 	L"%s попил из-под крана",
+	L"Объект больше не доступен.",
 };
+
+// Gemini: compile-time string-table size guards
+#include "TextTableAsserts.h"
 
 #endif //RUSSIAN
