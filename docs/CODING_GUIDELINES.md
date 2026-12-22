@@ -108,6 +108,7 @@ if ( CNewFeature::Evaluate( pEntity ) )
 
 **AI-Authored & AI-Assisted Commits:**
 - Whenever an AI agent creates a git commit automatically (or a commit is significantly AI-authored), append a clear AI attribution tag to the **first line (subject)** of the commit message—for example `(by AI)`, `(by Gemini)`, `(by Claude)`, `(by Codex)`, or `(co-authored with AI)` / `(co-authored with Claude)`—so AI-authored work from any tool or contributor is immediately identifiable in `git log`.
+- For every feature, behavioral change, or bugfix commit, add a blank line after the subject followed by a short, human-readable description of **what was changed and why**—around one short paragraph for a single focused change, or one short paragraph per distinct logical change in a larger commit (concise, not a full article, without repeating the raw file list). Trivial changes and 1-line tweaks (such as typo fixes or minor doc edits) do not need a detailed body.
 
 ---
 
