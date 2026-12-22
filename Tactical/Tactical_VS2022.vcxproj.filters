@@ -686,19 +686,16 @@
     <ClCompile Include="XML_EnemyArmourDrops.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="XML_EnemyExplosiveDrops.cpp">
+    <ClCompile Include="XML_EnemyChoices.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="XML_EnemyItemChoice.cpp">
+    <ClCompile Include="XML_EnemyExplosiveDrops.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_EnemyMiscDrops.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_EnemyNames.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="XML_EnemyWeaponChoice.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="XML_EnemyWeaponDrops.cpp">

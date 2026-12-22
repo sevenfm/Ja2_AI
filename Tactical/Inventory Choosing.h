@@ -8,10 +8,16 @@
 #define MORTAR_GRENADE_CLASS	100
 #define RPG_GRENADE_CLASS	101
 
+// sevenfm_AI: support up to 255 choices per enemy/militia row (ported from 1dot13)
+enum
+{
+	MAX_ARMY_CHOICES = 255 // ubChoices is a UINT8
+};
+
 typedef struct ARMY_GUN_CHOICE_TYPE
 {
 	UINT8		ubChoices;						// how many valid choices there are in this category
-	INT16		bItemNo[MAX_ITEM_CHOICES];		// room for up to 50 choices of gun in each category
+	INT16		bItemNo[MAX_ARMY_CHOICES];
 
 	UINT32		uiIndex;						
 } ARMY_GUN_CHOICE_TYPE;
