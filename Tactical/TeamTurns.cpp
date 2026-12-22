@@ -636,8 +636,9 @@ void BeginTeamTurn( UINT8 ubTeam )
 					pSoldier->EVENT_BeginMercTurn( FALSE, 0 );
 
 					// sevenfm_AI: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT after BeginTeamTurn refreshes APs
-					if ( Reinforcements::State::ConsumeArrivalApPending( pSoldier->ubID ) )
+					if ( pSoldier->usSoldierFlagMask2 & SOLDIER_REINFORCEMENT_ARRIVAL_AP )
 					{
+						pSoldier->usSoldierFlagMask2 &= ~SOLDIER_REINFORCEMENT_ARRIVAL_AP;
 						pSoldier->bActionPoints = Reinforcements::ScaleArrivalActionPoints(
 							pSoldier->bActionPoints,
 							gGameExternalOptions.ubReinforcementsArrivalApPercent );

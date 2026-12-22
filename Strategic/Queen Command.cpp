@@ -2103,7 +2103,7 @@ void AddEnemiesToBattle( GROUP *pGroup, UINT8 ubStrategicInsertionCode, UINT8 ub
 		{
 			if ( gTacticalStatus.uiFlags & TURNBASED )
 			{
-				Reinforcements::State::MarkArrivalApPending( pSoldier->ubID );
+				pSoldier->usSoldierFlagMask2 |= SOLDIER_REINFORCEMENT_ARRIVAL_AP;
 			}
 			else
 			{

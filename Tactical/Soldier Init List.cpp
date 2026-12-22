@@ -16,7 +16,6 @@
 #include "items.h"
 #include "GameSettings.h"
 #include "Feature/Reinforcements/ReinforcementLogic.h"
-#include "Feature/Reinforcements/ReinforcementState.h"
 
 
 #include "Map Information.h"
@@ -3048,7 +3047,7 @@ void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNu
 		{
 			if ( gTacticalStatus.uiFlags & TURNBASED )
 			{
-				Reinforcements::State::MarkArrivalApPending( pSoldier->ubID );
+				pSoldier->usSoldierFlagMask2 |= SOLDIER_REINFORCEMENT_ARRIVAL_AP;
 			}
 			else
 			{

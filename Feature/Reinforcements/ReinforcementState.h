@@ -10,8 +10,6 @@ namespace Reinforcements
 {
 	namespace State
 	{
-		static const uint16_t MAX_TRACKED_SOLDIERS = 256u;
-
 		void ResetAll() noexcept;
 		void ResetForBattle() noexcept;
 
@@ -29,10 +27,6 @@ namespace Reinforcements
 		void CopyMilitiaSentFromDir(uint8_t outSent[4][3]) noexcept;
 		bool HasAnyMilitiaSent() noexcept;
 		void ClearMilitiaReturnCounters() noexcept;
-
-		void MarkArrivalApPending(uint8_t ubID) noexcept;
-		bool ConsumeArrivalApPending(uint8_t ubID) noexcept;
-		void ClearSoldierTracking(uint8_t ubID) noexcept;
 
 		// SaveSections TLV handlers (forward- and backward-compatible, no SAVE_GAME_VERSION bump)
 		BOOLEAN WriteSaveSection(HWFILE hFile);

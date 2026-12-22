@@ -4,6 +4,7 @@
 #include "Feature/SaveSections/SaveSections.h"
 #include "Feature/SaveSections/SaveSectionTypes.h"
 #include "FileMan.h"
+#include "Overhead.h"
 
 namespace Reinforcements
 {
@@ -11,9 +12,10 @@ namespace Reinforcements
 	{
 		namespace
 		{
-			const UINT32 REINFORCEMENT_SECTION_VERSION = 1u;
+			const UINT32 REINFORCEMENT_SECTION_VERSION = 2u;
+			const uint16_t LEGACY_V1_TRACKED_SOLDIERS = 256u;
 
-			struct SavePayloadV1
+			struct SavePayloadV2
 			{
 				uint32_t battleTurnCounter;
 				uint32_t enemyNextWaveTurn;
@@ -22,10 +24,9 @@ namespace Reinforcements
 				uint8_t enemyArmed;
 				uint8_t militiaArmed;
 				uint8_t militiaSentFromDir[4][3];
-				uint8_t arrivalApPending[MAX_TRACKED_SOLDIERS];
 			};
 
-			static_assert(sizeof(SavePayloadV1) == 284u, "Reinforcement SavePayloadV1 layout must stay fixed");
+			static_assert(sizeof(SavePayloadV2) == 28u, "Reinforcement SavePayloadV2 layout must stay fixed");
 
 			struct RuntimeBattleState
 			{
@@ -34,7 +35,6 @@ namespace Reinforcements
 				WaveTimerState militiaTimer;
 				uint16_t nonReturningMilitia;
 				uint8_t militiaSentFromDir[4][3];
-				uint8_t arrivalApPending[MAX_TRACKED_SOLDIERS];
 			};
 
 			RuntimeBattleState g_state = {};
@@ -121,26 +121,6 @@ namespace Reinforcements
 			std::memset(g_state.militiaSentFromDir, 0, sizeof(g_state.militiaSentFromDir));
 		}
 
-		void MarkArrivalApPending(uint8_t ubID) noexcept
-		{
-			g_state.arrivalApPending[ubID] = 1u;
-		}
-
-		bool ConsumeArrivalApPending(uint8_t ubID) noexcept
-		{
-			if (g_state.arrivalApPending[ubID] != 0u)
-			{
-				g_state.arrivalApPending[ubID] = 0u;
-				return true;
-			}
-			return false;
-		}
-
-		void ClearSoldierTracking(uint8_t ubID) noexcept
-		{
-			g_state.arrivalApPending[ubID] = 0u;
-		}
-
 		BOOLEAN WriteSaveSection(HWFILE hFile)
 		{
 			SaveSections::SectionWriteContext ctx = {};
@@ -149,7 +129,7 @@ namespace Reinforcements
 				return FALSE;
 			}
 
-			SavePayloadV1 payload = {};
+			SavePayloadV2 payload = {};
 			payload.battleTurnCounter = g_state.battleTurnCounter;
 			payload.enemyNextWaveTurn = g_state.enemyTimer.nextWaveTurn;
 			payload.militiaNextWaveTurn = g_state.militiaTimer.nextWaveTurn;
@@ -157,7 +137,6 @@ namespace Reinforcements
 			payload.enemyArmed = g_state.enemyTimer.armed ? 1u : 0u;
 			payload.militiaArmed = g_state.militiaTimer.armed ? 1u : 0u;
 			std::memcpy(payload.militiaSentFromDir, g_state.militiaSentFromDir, sizeof(payload.militiaSentFromDir));
-			std::memcpy(payload.arrivalApPending, g_state.arrivalApPending, sizeof(payload.arrivalApPending));
 
 			if (!SaveSections::WriteBlob(hFile, &payload, static_cast<UINT32>(sizeof(payload))))
 			{
@@ -167,16 +146,16 @@ namespace Reinforcements
 			return SaveSections::EndSection(hFile, &ctx);
 		}
 
-		BOOLEAN ReadSaveSection(HWFILE hFile, UINT32 /*uiSectionVersion*/, UINT32 uiSize)
+		BOOLEAN ReadSaveSection(HWFILE hFile, UINT32 uiSectionVersion, UINT32 uiSize)
 		{
 			ResetAll();
 
-			if (uiSize < static_cast<UINT32>(sizeof(SavePayloadV1)))
+			if (uiSize < static_cast<UINT32>(sizeof(SavePayloadV2)))
 			{
 				return SaveSections::SkipBytes(hFile, uiSize);
 			}
 
-			SavePayloadV1 payload = {};
+			SavePayloadV2 payload = {};
 			UINT32 uiBytesRead = 0;
 			if (!FileRead(hFile, &payload, static_cast<UINT32>(sizeof(payload)), &uiBytesRead)
 				|| uiBytesRead != static_cast<UINT32>(sizeof(payload)))
@@ -191,12 +170,32 @@ namespace Reinforcements
 			g_state.militiaTimer.nextWaveTurn = payload.militiaNextWaveTurn;
 			g_state.nonReturningMilitia = payload.nonReturningMilitia;
 			std::memcpy(g_state.militiaSentFromDir, payload.militiaSentFromDir, sizeof(g_state.militiaSentFromDir));
-			std::memcpy(g_state.arrivalApPending, payload.arrivalApPending, sizeof(g_state.arrivalApPending));
 
-			const UINT32 uiTrailing = uiSize - static_cast<UINT32>(sizeof(SavePayloadV1));
-			if (uiTrailing > 0u)
+			UINT32 uiRemaining = uiSize - static_cast<UINT32>(sizeof(SavePayloadV2));
+
+			// Backward compatibility: migrate V1 trailing arrivalApPending[256] flags onto SOLDIERTYPE::usSoldierFlagMask2
+			if (uiSectionVersion == 1u && uiRemaining >= LEGACY_V1_TRACKED_SOLDIERS)
 			{
-				return SaveSections::SkipBytes(hFile, uiTrailing);
+				uint8_t legacyArrivalAp[LEGACY_V1_TRACKED_SOLDIERS] = {};
+				if (!FileRead(hFile, legacyArrivalAp, LEGACY_V1_TRACKED_SOLDIERS, &uiBytesRead)
+					|| uiBytesRead != LEGACY_V1_TRACKED_SOLDIERS)
+				{
+					return FALSE;
+				}
+				uiRemaining -= LEGACY_V1_TRACKED_SOLDIERS;
+
+				for (uint16_t i = 0; i < LEGACY_V1_TRACKED_SOLDIERS && i < TOTAL_SOLDIERS; ++i)
+				{
+					if (legacyArrivalAp[i] != 0u && MercPtrs[i] != nullptr && MercPtrs[i]->bActive)
+					{
+						MercPtrs[i]->usSoldierFlagMask2 |= SOLDIER_REINFORCEMENT_ARRIVAL_AP;
+					}
+				}
+			}
+
+			if (uiRemaining > 0u)
+			{
+				return SaveSections::SkipBytes(hFile, uiRemaining);
 			}
 
 			return TRUE;

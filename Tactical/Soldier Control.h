@@ -424,7 +424,7 @@ enum
 #define SOLDIER_AI_TURN_THREAT				0x00000040					// limit turning to closest noise per turn
 #define SOLDIER_SUSPICIOUS_ACTIVITY				0x00000080					// 
 
-#define SOLDIER_FLAG_UNUSED7				0x00000100					// 
+#define SOLDIER_REINFORCEMENT_ARRIVAL_AP	0x00000100					// sevenfm_AI: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT on soldier's next turn
 #define SOLDIER_CONSIDERED					0x00000200					// this soldier was already considered
 #define SOLDIER_DID_SOMETHING				0x00000400					// soldier spent APs since start of the turn or start of the interrupt
 #define SOLDIER_TAKEN_LARGE_HIT				0x00000800					// we recently received a lot of damage in a single hit
