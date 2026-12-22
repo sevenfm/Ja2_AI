@@ -81,6 +81,7 @@ public:
 		REQ_VESTPOSATTACHMENT3,
 		REQ_KNEEPADS,
 		REQ_UNDERARMOR_SHIRT,
+		REQ_SKILLTRAIT, // sevenfm_AI: match any active soldier skill trait (ported from 1dot13)
 		NUM_REQTYPES,
 		// 3rd byte is for operator flags
 		_REQ_BTWN = 0x20000,

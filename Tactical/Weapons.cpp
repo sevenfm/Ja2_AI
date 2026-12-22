@@ -2204,32 +2204,36 @@ BOOLEAN DoSpecialEffectAmmoMiss( UINT8 ubAttackerID, UINT16 usWeaponIndex, INT32
 	  // DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Incrementing Attack: Explosion gone off, COunt now %d", gTacticalStatus.ubAttackBusyCount ) );
 
 		PlayJA2Sample( CREATURE_GAS_NOISE, RATE_11025, SoundVolume( HIGHVOLUME, sGridNo ), 1, SoundDir( sGridNo ) );
-		// 0verhaul:  Not ready to simplify this to a single call yet.  What we need in order to
-		// fix this correctly is to detach 'alien spit' as a special caliber and instead add 3 new calibers for actual "ammo":
-		// very small spit, small spit, and large spit.  Then we need to add a special effect miss index to point to the
-		// appropriate smoke effect to disperse.
-		//NewSmokeEffect( sGridNo, usItem, 0, ubAttackerID);
 
-	    // Do Spread effect.......
-		switch( usItem )
-	    {
-  			case CREATURE_YOUNG_MALE_SPIT:
-			case CREATURE_INFANT_SPIT:
-
-		  	NewSmokeEffect( sGridNo, VERY_SMALL_CREATURE_GAS, 0, ubAttackerID );
-	        break;
-	      case CREATURE_OLD_MALE_SPIT:
-		  	NewSmokeEffect( sGridNo, SMALL_CREATURE_GAS, 0, ubAttackerID );
-			break;
-
-	      case CREATURE_QUEEN_SPIT:
-		  	NewSmokeEffect( sGridNo, LARGE_CREATURE_GAS, 0, ubAttackerID );
-			break;
-	    }
+		// sevenfm_AI: share creature spit gas selection between impacts and AI estimates (ported from 1dot13)
+		const UINT16 usGas = CreatureSpit::GetGasItem( usItem );
+		if ( usGas != NOTHING )
+			NewSmokeEffect( sGridNo, usGas, 0, ubAttackerID );
 	}
 
 	return( FALSE );
 }
+
+// sevenfm_AI: begin - shared creature spit gas mapping (ported from 1dot13)
+namespace CreatureSpit
+{
+	UINT16 GetGasItem( UINT16 usItem )
+	{
+		switch ( usItem )
+		{
+		case CREATURE_YOUNG_MALE_SPIT:
+		case CREATURE_INFANT_SPIT:
+			return VERY_SMALL_CREATURE_GAS;
+		case CREATURE_OLD_MALE_SPIT:
+			return SMALL_CREATURE_GAS;
+		case CREATURE_QUEEN_SPIT:
+			return LARGE_CREATURE_GAS;
+		default:
+			return NOTHING;
+		}
+	}
+}
+// sevenfm_AI: end
 
 
 void WeaponHit( UINT16 usSoldierID, UINT16 usWeaponIndex, INT16 sDamage, INT16 sBreathLoss, UINT16 usDirection, INT16 sXPos, INT16 sYPos, INT16 sZPos, INT16 sRange , UINT8 ubAttackerID, BOOLEAN fHit, UINT8 ubSpecial, UINT8 ubHitLocation )

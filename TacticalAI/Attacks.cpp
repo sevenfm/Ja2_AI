@@ -3492,19 +3492,13 @@ INT32 EstimateShotDamage(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 ub
 
 	if (AmmoTypes[ubAmmoType].monsterSpit )
 	{
-		switch( usItem )
-		{
+		// sevenfm_AI: share creature spit gas selection with Weapons.cpp, keeping minimum estimate for unknown spit (ported from 1dot13)
+		UINT16 usGas = CreatureSpit::GetGasItem( usItem );
+		if ( usGas == NOTHING )
+			usGas = VERY_SMALL_CREATURE_GAS;
+		const UINT16 usGasClassIndex = Item[ usGas ].ubClassIndex;
 		// explosive damage is 100-200% that of the rated, so multiply by 3/2s here
-		case CREATURE_QUEEN_SPIT: //TODO: Madd - remove the hardcoding here
-			iDamage += ( 3 * Explosive[ Item[ LARGE_CREATURE_GAS ].ubClassIndex ].ubDamage * NumMercsCloseTo( pOpponent->sGridNo, (UINT8)Explosive[ Item[ LARGE_CREATURE_GAS ].ubClassIndex ].ubRadius ) ) / 2;
-			break;
-		case CREATURE_OLD_MALE_SPIT:
-			iDamage += ( 3 * Explosive[ Item[ SMALL_CREATURE_GAS ].ubClassIndex ].ubDamage * NumMercsCloseTo( pOpponent->sGridNo, (UINT8)Explosive[ Item[ SMALL_CREATURE_GAS ].ubClassIndex	].ubRadius ) ) / 2;
-			break;
-		default:
-			iDamage += ( 3 * Explosive[ Item[ VERY_SMALL_CREATURE_GAS ].ubClassIndex ].ubDamage * NumMercsCloseTo( pOpponent->sGridNo, (UINT8)Explosive[ Item[ VERY_SMALL_CREATURE_GAS ].ubClassIndex	].ubRadius ) ) / 2;
-			break;
-		}
+		iDamage += ( 3 * Explosive[ usGasClassIndex ].ubDamage * NumMercsCloseTo( pOpponent->sGridNo, (UINT8)Explosive[ usGasClassIndex ].ubRadius ) ) / 2;
 		//DebugShot(pSoldier, String("iDamage after monster modifier %d", iDamage));
 	}
 
