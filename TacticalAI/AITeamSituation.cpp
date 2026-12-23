@@ -2680,7 +2680,7 @@ INT8 CalcMorale(SOLDIERTYPE *pSoldier)
 		fGarrisonDefense && 
 		!pSoldier->RushAttackActive() &&
 		!pSoldier->HasAdrenalineEffect() &&
-		InARoom(pSoldier->sGridNo, NULL))
+		(InARoom(pSoldier->sGridNo, NULL) || !AICheckSuccessfulAttack(pSoldier, TRUE)))
 		//!(AICheckSuccessfulAttack(pSoldier, TRUE) && CountFriendsBlack(pSoldier) > 1))
 	{
 		bMoraleCategory = min(bMoraleCategory, MORALE_CONFIDENT);
