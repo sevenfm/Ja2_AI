@@ -45,7 +45,8 @@ Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly i
 ### A. New Feature Files (`.h` / `.cpp`) — ISO C++14
 - **Target Standard:** Full ISO C++14 (MSVC `v143` default, also compatible with `v141_xp`; legacy VS2013/`v120` workarounds are no longer required).
 - **Forbidden (No C++17/20):** Do not use `std::optional`, `std::string_view`, `std::clamp`, structured bindings (`auto [a, b]`), `if constexpr`, single-argument `static_assert(cond)`, or `std::filesystem`.
-- **Encouraged for Readability & Safety:** `nullptr`, `auto` (when the type is obvious), `constexpr`, `noexcept`, range-based `for`, simple/generic lambdas (e.g., for `std::sort` or `std::find_if`), `std::snprintf`, `std::vector`, `std::array`, `std::unique_ptr`, `std::make_unique`, `enum class`, and small plain `struct`s.
+- **Encouraged for Readability & Safety:** `nullptr`, `auto` (when the type is obvious), `constexpr`, range-based `for`, simple/generic lambdas (e.g., for `std::sort` or `std::find_if`), `std::snprintf`, `std::vector`, `std::array`, `std::unique_ptr`, `std::make_unique`, `enum class`, and small plain `struct`s.
+- **Use `noexcept` Selectively:** Apply `noexcept` to move constructors/assignment operators, `swap`, and small pure leaf helpers on plain values/PODs that trivially cannot throw (e.g., clamping, simple predicates, counter getters). Omit `noexcept` on functions that allocate or do I/O, call non-`noexcept` legacy engine functions, take pointers/buffers with preconditions, or implement larger multi-step logic that could later allocate or log — it avoids interface lock-in and noise with no practical downside in this codebase.
 - **Public Header Hygiene:** Keep the public interface of new `.h` files clean, minimal, and free of heavy STL template bloat so legacy files including them remain fast to compile and easy to read.
 
 ### B. Existing Legacy Files — Strict ISO C++03 Style

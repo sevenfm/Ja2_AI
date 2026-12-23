@@ -98,7 +98,7 @@ namespace Reinforcements
 			g_state.militiaSentFromDir[dir][2] = SaturateAddUint8(g_state.militiaSentFromDir[dir][2], elites);
 		}
 
-		void CopyMilitiaSentFromDir(uint8_t outSent[4][3]) noexcept
+		void CopyMilitiaSentFromDir(uint8_t outSent[4][3])
 		{
 			std::memcpy(outSent, g_state.militiaSentFromDir, sizeof(g_state.militiaSentFromDir));
 		}

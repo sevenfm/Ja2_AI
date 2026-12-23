@@ -26,7 +26,7 @@ namespace Reinforcements
 		return (sum > 65535u) ? static_cast<uint16_t>(65535u) : static_cast<uint16_t>(sum);
 	}
 
-	void AddStationaryExcessEnemies(EnemyCounts& target, const EnemyCounts& neighbor, uint8_t minGarrisonRemaining) noexcept
+	void AddStationaryExcessEnemies(EnemyCounts& target, const EnemyCounts& neighbor, uint8_t minGarrisonRemaining)
 	{
 		uint16_t elites = neighbor.elites;
 		uint16_t troops = neighbor.troops;
@@ -53,7 +53,7 @@ namespace Reinforcements
 		}
 	}
 
-	MilitiaCounts ComputeMilitiaExcess(const MilitiaCounts& neighbor, uint8_t minGarrisonRemaining) noexcept
+	MilitiaCounts ComputeMilitiaExcess(const MilitiaCounts& neighbor, uint8_t minGarrisonRemaining)
 	{
 		MilitiaCounts excess = { 0, 0, 0 };
 		uint16_t elites = neighbor.elites;
@@ -83,7 +83,7 @@ namespace Reinforcements
 		return excess;
 	}
 
-	void ClampEnemyCountsToMax(EnemyCounts& counts, uint8_t maxTotal) noexcept
+	void ClampEnemyCountsToMax(EnemyCounts& counts, uint8_t maxTotal)
 	{
 		uint32_t total = static_cast<uint32_t>(counts.admins)
 			+ static_cast<uint32_t>(counts.troops)
@@ -113,7 +113,7 @@ namespace Reinforcements
 		return battleIsOmerta && !isInsaneDifficulty;
 	}
 
-	bool CanSectorReinforce(const PolicyConfig& cfg, const BorderQuery& q, Faction faction, Context ctx) noexcept
+	bool CanSectorReinforce(const PolicyConfig& cfg, const BorderQuery& q, Faction faction, Context ctx)
 	{
 		if (!cfg.allowReinforcements || q.battleIsUnderground || !q.borderTraversable)
 		{
@@ -243,7 +243,7 @@ namespace Reinforcements
 		const WavePacingConfig& cfg,
 		uint32_t rndDelayRoll,
 		uint32_t rndEnterRoll,
-		uint8_t& outWaveBudget) noexcept
+		uint8_t& outWaveBudget)
 	{
 		outWaveBudget = 0;
 
@@ -303,7 +303,7 @@ namespace Reinforcements
 		return static_cast<uint16_t>(fiveSectorTotal - currentSectorTotal);
 	}
 
-	MilitiaReturnPlan ComputeMilitiaReturnPlan(const MilitiaReturnInput& input) noexcept
+	MilitiaReturnPlan ComputeMilitiaReturnPlan(const MilitiaReturnInput& input)
 	{
 		MilitiaReturnPlan plan = {};
 

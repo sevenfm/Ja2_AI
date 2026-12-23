@@ -47,12 +47,12 @@ namespace InitialInventory
 	};
 
 	bool IsVisionGoggle(const FaceItemSpec& spec) noexcept;
-	bool IsVisionGoggleBadForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept;
+	bool IsVisionGoggleBadForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground);
 	// Returns > 0 for vision goggles beneficial in the current light condition, or -1 if unsuitable/not a vision goggle.
-	int32_t ScoreVisionGoggle(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept;
+	int32_t ScoreVisionGoggle(const FaceItemSpec& spec, bool isDayTime, bool isUnderground);
 
-	bool IsFaceItemAllowedForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept;
-	int32_t ScoreFaceItem(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept;
+	bool IsFaceItemAllowedForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground);
+	int32_t ScoreFaceItem(const FaceItemSpec& spec, bool isDayTime, bool isUnderground);
 
 	// compatMatrix[i][j] != 0 means specs[i] and specs[j] are compatible face items.
 	FaceItemSelection SelectBestFaceItems(
@@ -117,7 +117,7 @@ namespace InitialInventory
 		const std::vector<PocketSpec>& pockets,
 		const std::vector<PackItemSpec>& items);
 
-	bool IsBetterLbeEvaluation(const LbeLoadoutEvaluation& candidate, const LbeLoadoutEvaluation& currentBest) noexcept;
+	bool IsBetterLbeEvaluation(const LbeLoadoutEvaluation& candidate, const LbeLoadoutEvaluation& currentBest);
 }
 
 #endif

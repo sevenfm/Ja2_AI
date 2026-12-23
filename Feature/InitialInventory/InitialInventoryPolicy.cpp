@@ -18,7 +18,7 @@ namespace InitialInventory
 				spec.caveVisionBonus != 0);
 	}
 
-	bool IsVisionGoggleBadForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept
+	bool IsVisionGoggleBadForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground)
 	{
 		if (!IsVisionGoggle(spec))
 		{
@@ -66,7 +66,7 @@ namespace InitialInventory
 		return false;
 	}
 
-	int32_t ScoreVisionGoggle(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept
+	int32_t ScoreVisionGoggle(const FaceItemSpec& spec, bool isDayTime, bool isUnderground)
 	{
 		if (!IsVisionGoggle(spec) || spec.visionBonus < 0)
 		{
@@ -99,7 +99,7 @@ namespace InitialInventory
 		return 100 + lightBonus * 10 + static_cast<int32_t>(spec.visionBonus) * 10 + static_cast<int32_t>(spec.status) / 10;
 	}
 
-	bool IsFaceItemAllowedForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept
+	bool IsFaceItemAllowedForLight(const FaceItemSpec& spec, bool isDayTime, bool isUnderground)
 	{
 		if (spec.isGasMask || spec.isScubaMask || spec.isRobotRemote)
 		{
@@ -126,7 +126,7 @@ namespace InitialInventory
 		return true;
 	}
 
-	int32_t ScoreFaceItem(const FaceItemSpec& spec, bool isDayTime, bool isUnderground) noexcept
+	int32_t ScoreFaceItem(const FaceItemSpec& spec, bool isDayTime, bool isUnderground)
 	{
 		if (!IsFaceItemAllowedForLight(spec, isDayTime, isUnderground))
 		{
@@ -239,7 +239,7 @@ namespace InitialInventory
 			uint8_t maxCapacity = 0;
 		};
 
-		uint32_t CountFittingPockets(const PackItemSpec& item, size_t numPockets) noexcept
+		uint32_t CountFittingPockets(const PackItemSpec& item, size_t numPockets)
 		{
 			uint32_t count = 0;
 			const size_t limit = (std::min)(numPockets, item.slotCapacity.size());
@@ -516,7 +516,7 @@ namespace InitialInventory
 		return plan;
 	}
 
-	bool IsBetterLbeEvaluation(const LbeLoadoutEvaluation& candidate, const LbeLoadoutEvaluation& currentBest) noexcept
+	bool IsBetterLbeEvaluation(const LbeLoadoutEvaluation& candidate, const LbeLoadoutEvaluation& currentBest)
 	{
 		// 1. Never overflow undroppable items if avoidable
 		if (candidate.plan.undroppableOverflowObjects != currentBest.plan.undroppableOverflowObjects)
