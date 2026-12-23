@@ -98,7 +98,6 @@
 #include "TacticalActionHandlers.h"
 
 // travnik: interactive actions - Flugente port (r8278)
-#include "LuaInitNPCs.h"
 #include "Feature/InteractiveActions/InteractiveActions.h"
 
 #include "ub_config.h"
@@ -16840,13 +16839,6 @@ void SOLDIERTYPE::EVENT_SoldierApplyItemToPerson( INT32 sGridNo, UINT8 ubDirecti
 void SOLDIERTYPE::EVENT_SoldierInteractiveAction( INT32 sGridNo, UINT16 usActionType )
 {
 	InteractiveActions::DoAction( sGridNo, this );
-}
-
-// travnik: interactive actions - Flugente port (r8278).
-// Thin call point; the skill logic lives in Feature/InteractiveActions/InteractiveActions.cpp.
-UINT16 SOLDIERTYPE::GetInteractiveActionSkill( INT32 sGridNo, UINT8 usLevel, UINT16 usType )
-{
-	return InteractiveActions::GetSkill( this, sGridNo, usLevel, usType );
 }
 
 void SOLDIERTYPE::EVENT_SoldierBeginReloadRobot( INT32 sGridNo, UINT8 ubDirection, UINT8 ubMercSlot )

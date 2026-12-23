@@ -21,14 +21,15 @@ Feature/InteractiveActions/
 ├── InteractiveActions.h            // публичный API (namespace InteractiveActions)
 ├── InteractiveActionsTypes.h       // enum + struct Structure + struct ResultContext
 ├── InteractiveActionsInternal.h    // общая таблица данных (внутреннее)
-├── InteractiveActions.cpp          // рантайм + определение таблицы + парсер XML
-├── InteractiveActionsXml.cpp       // парсер InteractiveActions.xml
+├── InteractiveActions.cpp          // рантайм (таблица читается из InteractiveActionsXml.cpp)
+├── InteractiveActionsXml.cpp       // парсер InteractiveActions.xml + определение таблицы
 └── InteractiveActionsLua.h/.cpp    // Lua-мост (HandleLuaResult)
 ```
 
-> Примечание: `InteractiveActions.cpp` содержит определения таблицы
-> `gStructures`/`gStructureCount`; парсер в `InteractiveActionsXml.cpp` их
-> заполняет. Общий доступ — через `InteractiveActionsInternal.h`.
+> Примечание: определение таблицы `gStructures` (теперь `std::vector<Structure>`,
+> растёт по мере надобности) живёт в `InteractiveActions.cpp`; парсер в
+> `InteractiveActionsXml.cpp` её заполняет через `ReadStats()`. Общий доступ —
+> через `InteractiveActionsInternal.h`.
 
 ---
 
@@ -37,7 +38,7 @@ Feature/InteractiveActions/
 | Файл | Ответственность |
 |---|---|
 | `InteractiveActionsTypes.h` | типы: `enum STRUCTURE_*`, `struct Structure`, `struct ResultContext` |
-| `InteractiveActionsInternal.h` | `MAX_STRUCTURES`, `extern gStructures[]`, `extern gStructureCount` |
+| `InteractiveActionsInternal.h` | `extern std::vector<Structure> gStructures` |
 | `InteractiveActions.h` | публичные функции модуля (см. §3) |
 | `InteractiveActions.cpp` | `PossibleAtGridNo`, `GetSkill`, `GetAPs`, `ExecuteResult`, `DoAction`, `DefaultResult`, `GetCursor`; определения таблицы |
 | `InteractiveActionsXml.cpp` | `ReadStats()` + Expat-обработчики `StartElement`/`CharacterData`/`EndElement` |
@@ -53,15 +54,15 @@ Feature/InteractiveActions/
 | Функция | Назначение |
 |---|---|
 | `BOOLEAN ReadStats( STR fileName )` | загрузка `InteractiveActions.xml` в таблицу |
-| `UINT16 PossibleAtGridNo( INT32 sGridNo, UINT8 usLevel, UINT16& arusStructIndex )` | тип действия в точке (0 = нет); индекс записи в `arusStructIndex` |
+| `UINT16 PossibleAtGridNo( INT32 sGridNo, UINT8 usLevel, UINT16& arusStructIndex, INT32* psBaseGridNo = NULL )` | тип действия в точке (0 = нет); индекс записи в `arusStructIndex`, базовый грид совпавшей структуры — в `psBaseGridNo` |
 | `UINT16 GetSkill( SOLDIERTYPE*, INT32 sGridNo, UINT8 usLevel, UINT16 usType )` | навык наёмника для действия (0 = не может) |
 | `INT16 GetAPs( SOLDIERTYPE*, UINT16 usActionType )` | стоимость действия в AP |
 | `void DoAction( INT32 sGridNo, SOLDIERTYPE* )` | выполнить действие (звуки + резолв результата) |
 | `INT32 TryHandleItem( SOLDIERTYPE*, INT32 sGridNo, UINT16 usHandItem, BOOLEAN fFromUI )` | тонкий хук для legacy `HandleItem`: guards, подход, AP, pending action (review 5.4) |
-| `void DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSuccess )` | встроенный C++-результат |
-| `void ExecuteResult( SOLDIERTYPE*, INT32 sGridNo, UINT16 possibleaction, INT32 difficulty, INT32 luaactionid, UINT16 skill )` | единая точка резолва (шов под MTA) |
+| `BOOLEAN DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSuccess )` | встроенный C++-результат (TRUE = реальный успех) |
+| `BOOLEAN ExecuteResult( SOLDIERTYPE*, INT32 sGridNo, UINT16 possibleaction, INT32 difficulty, INT32 luaactionid, UINT16 skill )` | единая точка резолва (шов под MTA); возвращает реальный исход |
 | `UINT8 GetCursor( SOLDIERTYPE*, INT32 sGridNo, UINT32 uiCursorFlags )` | UICursor для структуры под курсором |
-| `void HandleLuaResult( const ResultContext& ctx )` | вызов Lua-сценария (в `InteractiveActionsLua.h`) |
+| `BOOLEAN HandleLuaResult( const ResultContext& ctx, BOOLEAN* pfRealSuccess = NULL )` | вызов Lua-сценария (в `InteractiveActionsLua.h`); в `pfRealSuccess` — реальный исход от скрипта |
 | `BOOLEAN SaveSection( HWFILE )` | запись секции счётчиков использования в хвост сейва |
 | `BOOLEAN LoadSection( HWFILE, UINT32 uiVersion, UINT32 uiSize )` | чтение секции счётчиков |
 | `void ResetSection()` | сброс счётчиков (новая игра / перед загрузкой) |
@@ -126,7 +127,7 @@ InteractiveActions::DoAction()                          (InteractiveActions.cpp)
         │   ├─ GetSkill()          → навык
         │   ├─ звук действия
         │   ├─ ExecuteResult()
-        │   └─ при успехе (skill >= difficulty) → AddObjectUse() инкремент счётчика
+        │   └─ при реальном успехе (ExecuteResult() вернул TRUE) → AddObjectUse() инкремент счётчика
         │        и, если достигнут лимит, разовое сообщение «Объект больше не доступен»
         ▼
 InteractiveActions::ExecuteResult()
@@ -200,8 +201,8 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
 - Структура: `struct ParseData` + три обработчика `StartElement`,
   `CharacterData`, `EndElement` в анонимном `namespace`; вход —
   `InteractiveActions::ReadStats(STR fileName)`.
-- Заполняет таблицу `gStructures` (через `InteractiveActionsInternal.h`),
-  выставляет `gStructureCount` по закрытию корневого тега.
+- Заполняет таблицу `gStructures` (через `InteractiveActionsInternal.h`);
+  таблица растёт на `push_back` при закрытии каждого `<ACTION>`.
 - **Важно:** список распознаваемых элементов задаётся в `StartElement`. При
   добавлении нового тега его нужно внести **и** в список `StartElement`
   (иначе парсер в него не зайдёт), **и** в обработчик `EndElement`.

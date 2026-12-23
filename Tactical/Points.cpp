@@ -14,7 +14,6 @@
 #include "structure wrap.h"
 #include "dialogue control.h"
 #include "items.h"
-#include "Handle Items.h"
 #include "rt time defines.h"
 #include "ai.h"
 #include "handle ui.h"

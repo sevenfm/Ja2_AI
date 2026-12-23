@@ -13,7 +13,11 @@ namespace InteractiveActions
 	// context is passed as one table with named fields.
 	// Returns FALSE if the script is missing or could not be evaluated, so the caller
 	// can degrade to the built-in C++ result (CODING_GUIDELINES §8).
-	BOOLEAN HandleLuaResult( const ResultContext& ctx );
+	// When pfRealSuccess is not NULL it receives the action's real outcome: the boolean
+	// the script returned, or (skill >= difficulty) when the script returned nothing
+	// (nil). This lets a custom script refuse an action for a non-skill reason (no money,
+	// missing key/quest flag) and keep the finite <usUses> charge.
+	BOOLEAN HandleLuaResult( const ResultContext& ctx, BOOLEAN* pfRealSuccess = NULL );
 }
 
 #endif

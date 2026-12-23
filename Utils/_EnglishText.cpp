@@ -9079,7 +9079,7 @@ STR16	szInteractiveActionText[] =
 	L"The object is no longer available.",
 };
 
-// Gemini: compile-time string-table size guards
+// sevenfm_AI: compile-time string-table size guards
 #include "TextTableAsserts.h"
 
 #endif //ENGLISH

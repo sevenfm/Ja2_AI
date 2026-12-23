@@ -22,7 +22,7 @@ namespace
 	const char* const kLuaFunction = "HandleInteractiveActionResult";
 }
 
-BOOLEAN InteractiveActions::HandleLuaResult( const ResultContext& ctx )
+BOOLEAN InteractiveActions::HandleLuaResult( const ResultContext& ctx, BOOLEAN* pfRealSuccess )
 {
 	// travnik: graceful degradation - if the script is not deployed, do NOT crash the
 	// game (the reference used SGP_THROW_IFFALSE); report and let the caller fall back
@@ -43,7 +43,9 @@ BOOLEAN InteractiveActions::HandleLuaResult( const ResultContext& ctx )
 		return FALSE;
 	}
 
-	// travnik: pass the context as a single table with named fields.
+	// travnik: pass the context as a single table with named fields, and ask for one
+	// return value - the script's real outcome (true/false), or nil when it delegates
+	// to the built-in result without an opinion.
 	LuaFunction( _LS.L, kLuaFunction )
 		.TableOpen()
 		.TParam( "sSectorX", int(ctx.sSectorX) )
@@ -57,7 +59,15 @@ BOOLEAN InteractiveActions::HandleLuaResult( const ResultContext& ctx )
 		.TParam( "difficulty", int(ctx.difficulty) )
 		.TParam( "skill", int(ctx.skill) )
 		.TableClose()
-		.Call(0);
+		.Call(1);
+
+	// travnik: only report a real outcome when the script actually returned one. A nil
+	// return (or no return) leaves pfRealSuccess untouched so the caller keeps its own
+	// skill-based fallback.
+	if ( pfRealSuccess && !lua_isnoneornil( _LS.L(), -1 ) )
+	{
+		*pfRealSuccess = (BOOLEAN)lua_toboolean( _LS.L(), -1 );
+	}
 
 	return TRUE;
 }

@@ -74,6 +74,8 @@ ModSpecificActions =
 --
 -- Add your custom cases below, keyed on ctx.sLuaactionid. If a case does nothing,
 -- fall through to the built-in result so the action still has a visible outcome.
+-- Return true on a real success, false to refuse the action (C++ then keeps the finite
+-- <usUses> charge), or nothing (nil) to let C++ use its own skill-based fallback.
 function HandleInteractiveActionResult(ctx)
 
 	local success = ( ctx.skill >= ctx.difficulty )
@@ -94,7 +96,9 @@ function HandleInteractiveActionResult(ctx)
 				SetScreenMsg(FontColour.FONT_MCOLOR_RED, "Консоль ПВО защищена. Нужен специалист по взлому.")
 			end
 
-			return
+			-- travnik: return the real outcome so C++ keeps the finite <usUses> charge
+			-- when the hack failed.
+			return success
 		end
 
 	-- |||||||||||||||||||||||||||||||||| READING ||||||||||||||||||||||||||||||||||||||||
@@ -112,13 +116,16 @@ function HandleInteractiveActionResult(ctx)
 				SetScreenMsg(FontColour.FONT_MCOLOR_RED, "Мы не можем разобрать этот текст.")
 			end
 
-			return
+			-- travnik: return the real outcome so C++ keeps the finite <usUses> charge
+			-- when the read failed.
+			return success
 		end
 
 	end
 
 	-- travnik: no custom case matched - fall back to the built-in C++ result so the
-	-- action always produces a visible outcome (message/item/drink).
-	DoInteractiveActionDefaultResult(ctx.sGridNo, ctx.ubId, success and 1 or 0)
+	-- action always produces a visible outcome (message/item/drink). Propagate its
+	-- real outcome so a failed purchase / full inventory keeps the <usUses> charge.
+	return DoInteractiveActionDefaultResult(ctx.sGridNo, ctx.ubId, success and 1 or 0)
 
 end

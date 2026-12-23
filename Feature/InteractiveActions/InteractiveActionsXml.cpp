@@ -29,6 +29,18 @@ namespace
 
 		UINT32			currentDepth;
 		UINT32			maxReadDepth;
+
+		// travnik: initialize every field. Without this, szCharData is indeterminate and
+		// CharacterData() could call strlen() on garbage before the first tag opens (e.g.
+		// whitespace between <?xml?> and <INTERACTIVEACTIONS> at depth 0) - undefined
+		// behaviour (Cppcheck).
+		ParseData()
+			: curElement( ELEMENT_NONE ),
+			  currentDepth( 0 ),
+			  maxReadDepth( 0 )
+		{
+			szCharData[0] = '\0';
+		}
 	};
 
 	void XMLCALL
@@ -232,10 +244,7 @@ BOOLEAN InteractiveActions::ReadStats( STR fileName )
 	XML_SetElementHandler( parser, StartElement, EndElement );
 	XML_SetCharacterDataHandler( parser, CharacterData );
 
-	ParseData pData;
-	pData.curElement = ELEMENT_NONE;
-	pData.currentDepth = 0;
-	pData.maxReadDepth = 0;
+	ParseData pData;	// travnik: fields are initialized by its default constructor
 
 	XML_SetUserData( parser, &pData );
 

@@ -1,4 +1,4 @@
-# Workspace Instructions for AI Agents
+﻿# Workspace Instructions for AI Agents
 
 ## 0. Ask Instead of Assuming (Mandatory)
 - **When in doubt, ask the user first** — do not silently pick an interpretation for anything important. This applies especially to:

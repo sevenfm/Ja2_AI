@@ -2722,7 +2722,7 @@ void UIHandleMercAttack( SOLDIERTYPE *pSoldier , SOLDIERTYPE *pTargetSoldier, IN
 	INT8							bTargetLevel;
 	UINT16							usItem;
 	LEVELNODE*						pIntNode =  NULL;
-	STRUCTURE*						pStructure;
+	STRUCTURE*						pStructure = NULL;
 	INT32							sGridNo, sNewGridNo;
 	UINT8							ubItemCursor;
 
@@ -2746,7 +2746,19 @@ void UIHandleMercAttack( SOLDIERTYPE *pSoldier , SOLDIERTYPE *pTargetSoldier, IN
 		}
 	}
 
-	if ( pTargetSoldier != NULL )
+	// travnik: an interactive-action click must resolve on the structure tile under the
+	// cursor, never on a soldier that happens to stand there. GetActionModeCursor() only
+	// suppresses INTERACTIVEACTIONCURS over a soldier when the hands are empty (NONE);
+	// with an INVALIDCURS item in hand (canteen, ammo, key, tool) it stays interactive.
+	// Redirecting to pTargetSoldier->sGridNo would then find no structure there and the
+	// click would silently do nothing, so use the mouse tile instead.
+	if ( ubItemCursor == INTERACTIVEACTIONCURS )
+	{
+		sTargetGridNo = usMapPos;
+		bTargetLevel = (INT8)gsInterfaceLevel;
+		sGridNo = sTargetGridNo;
+	}
+	else if ( pTargetSoldier != NULL )
 	{
 		sTargetGridNo = pTargetSoldier->sGridNo;
 		bTargetLevel = pTargetSoldier->pathing.bLevel;

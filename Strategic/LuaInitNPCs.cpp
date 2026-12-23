@@ -12931,16 +12931,22 @@ static int l_GiveExp(lua_State* L)
 // travnik: interactive actions - Flugente port (r8278)
 static int l_DoInteractiveActionDefaultResult(lua_State* L)
 {
+	BOOLEAN fSuccess = FALSE;
+
 	if (lua_gettop(L) >= 3)
 	{
 		INT32 sGridNo = (INT32)lua_tointeger(L, 1);
 		UINT8 ubID = (UINT8)lua_tointeger(L, 2);
 		BOOLEAN success = (BOOLEAN)lua_tointeger(L, 3);
 
-		InteractiveActions::DefaultResult(sGridNo, ubID, success);
+		// travnik: return the real outcome (e.g. a failed soda purchase / full inventory is
+		// FALSE) so a script that delegates to the built-in result can propagate it and keep
+		// the finite <usUses> charge instead of always consuming it.
+		fSuccess = InteractiveActions::DefaultResult(sGridNo, ubID, success);
 	}
 
-	return 0;
+	lua_pushboolean(L, fSuccess ? 1 : 0);
+	return 1;
 }
 
 static int l_HealBoxers(lua_State* L)

@@ -315,6 +315,12 @@ void	CursorDatabaseClear(void)
 
 		gpCursorFileDatabase[uiIndex].fLoaded = FALSE;
 	}
+
+		// travnik: clear the failed-load latch too. Without this a file that failed once
+		// (e.g. a cursor .sti missing on the first sector) stays marked as failed after the
+		// database is cleared, so a later load attempt would be skipped even if the asset
+		// is available again.
+		gpCursorFileDatabase[uiIndex].ubFlags &= ~CURSOR_FILE_LOAD_FAILED;
 	}
 }
 

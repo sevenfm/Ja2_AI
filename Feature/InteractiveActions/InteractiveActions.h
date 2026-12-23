@@ -20,7 +20,10 @@ namespace InteractiveActions
 	// travnik: determine which interactive action (if any) is possible at this gridno.
 	// Multiple actions can fit; the best match (precise location > sector-specific >
 	// defined anywhere) is picked and its table index is returned via arusStructIndex.
-	UINT16 PossibleAtGridNo( INT32 sGridNo, UINT8 usLevel, UINT16& arusStructIndex );
+	// When psBaseGridNo is not NULL it receives the base gridno of the structure that
+	// actually matched, so callers key per-object state (e.g. the <usUses> counter) by the
+	// same instance this function inspected.
+	UINT16 PossibleAtGridNo( INT32 sGridNo, UINT8 usLevel, UINT16& arusStructIndex, INT32* psBaseGridNo = NULL );
 
 	// travnik: the skill a soldier brings to a given action type (0 = cannot do it).
 	UINT16 GetSkill( SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT8 usLevel, UINT16 usType );

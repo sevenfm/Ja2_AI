@@ -86,10 +86,6 @@
 
 // travnik: interactive actions - Flugente port (r8278)
 #include "Feature/InteractiveActions/InteractiveActions.h"
-#include "LuaInitNPCs.h"
-#include "LaptopSave.h"
-#include "Game Clock.h"
-#include "finances.h"
 
 extern BOOL GetBetterObject_InventoryPool(UINT16 usItem, INT16 status, UINT32& arLoop, UINT8& arIndex);
 extern BOOL GetFittingAmmo_InventoryPool(UINT8 usCalibre, UINT8 usAmmoType, UINT32& arLoop);

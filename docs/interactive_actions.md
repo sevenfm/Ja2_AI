@@ -49,7 +49,7 @@
 
 | Действие | AP |
 |---|---|
-| Взлом | 300 |
+| Взлом | 50 |
 | Чтение файла | 50 |
 | Вода | 20 |
 | Автомат | 30 |
@@ -200,6 +200,11 @@
 
 Успех в скрипте: `local success = (ctx.skill >= ctx.difficulty)`.
 
+Функция возвращает исход в C++: `true` — реальный успех, `false` — отказ (тогда заряд
+`<usUses>` **не** списывается), `nil`/без `return` — C++ использует собственный fallback
+`skill >= difficulty`. Возвращайте `false`, если ветка может отказать по не-скилловой
+причине (нет денег/ключа/квестового флага).
+
 ### 4.2. Соглашения об id
 
 `luaactionid` — произвольная метка для ветки `if` в скрипте, а не ключ состояния и
@@ -227,11 +232,11 @@ function HandleInteractiveActionResult(ctx)
             SetScreenMsg(144, "Мы скачали данные системы ПВО.")
             GiveExp(ctx.ubId, 4, 25)     -- 4 = WISDOMAMT
         end
-        return
+        return success   -- вернуть реальный исход (C++ сохранит заряд <usUses> при неудаче)
     end
 
     -- ничего не подошло — встроенный C++-результат (сообщение/предмет/вода)
-    DoInteractiveActionDefaultResult(ctx.sGridNo, ctx.ubId, success and 1 or 0)
+    return DoInteractiveActionDefaultResult(ctx.sGridNo, ctx.ubId, success and 1 or 0)
 end
 ```
 
@@ -246,7 +251,7 @@ end
 | `SoldierSpendMoney`, `AddTransactionToPlayersBook` | деньги |
 | `PlaySound` | звуки |
 | `CheckFact`, `GetFact`, `SetFactTrue`, `SetFactFalse` | факты |
-| `DoInteractiveActionDefaultResult(gridno, ubId, success)` | встроенный результат |
+| `DoInteractiveActionDefaultResult(gridno, ubId, success)` | встроенный результат; возвращает реальный исход (true/false) |
 
 Полный список ограничений и недоступных функций — §7 и
 `docs/interactive_actions_implementation.md`.

@@ -2123,9 +2123,6 @@ public:
 	BOOLEAN		HasBackgroundFlag( UINT64 aFlag );
 	INT16		GetBackgroundValue( UINT16 aNr );
 
-	// travnik: interactive actions - Flugente port (r8278)
-	UINT16		GetInteractiveActionSkill( INT32 sGridNo, UINT8 usLevel, UINT16 usType );
-
 	INT8		GetSuppressionResistanceBonus();			// bonus to resistance against suppression
 	INT16		GetMeleeDamageBonus();
 	INT16		GetAPBonus();

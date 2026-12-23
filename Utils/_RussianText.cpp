@@ -9089,7 +9089,7 @@ STR16	szInteractiveActionText[] =
 	L"Объект больше не доступен.",
 };
 
-// Gemini: compile-time string-table size guards
+// sevenfm_AI: compile-time string-table size guards
 #include "TextTableAsserts.h"
 
 #endif //RUSSIAN

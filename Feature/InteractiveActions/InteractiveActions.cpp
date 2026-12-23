@@ -121,40 +121,17 @@ namespace InteractiveActions
 
 			return ( pStruct->sCubeOffset != STRUCTURE_ON_GROUND );
 		}
-
-		// travnik: resolve the base gridno of the interactive structure at sGridNo, so the
-		// use counter is keyed by the same instance PossibleAtGridNo matches (multi-tile and
-		// floor aware). Returns sGridNo unchanged when no matching base structure is found.
-		INT32 GetObjectBaseGridNo( INT32 sGridNo, UINT8 usLevel )
-		{
-			if ( TileIsOutOfBounds( sGridNo ) )
-				return sGridNo;
-
-			for ( STRUCTURE* pStruct = FindStructure( sGridNo, (STRUCTURE_GENERIC) );
-				  pStruct != NULL;
-				  pStruct = FindNextStructure( pStruct, (STRUCTURE_GENERIC) ) )
-			{
-				if ( !StructureOnRequestedLevel( pStruct, usLevel ) )
-					continue;
-
-				if ( !( pStruct->fFlags & STRUCTURE_BASE_TILE ) )
-				{
-					STRUCTURE* pBase = FindBaseStructure( pStruct );
-					if ( pBase )
-						return pBase->sGridNo;
-				}
-
-				return sGridNo;
-			}
-
-			return sGridNo;
-		}
 	}
 }
 
-UINT16 InteractiveActions::PossibleAtGridNo( INT32 sGridNo, UINT8 usLevel, UINT16& arusStructIndex )
+UINT16 InteractiveActions::PossibleAtGridNo( INT32 sGridNo, UINT8 usLevel, UINT16& arusStructIndex, INT32* psBaseGridNo )
 {
 	arusStructIndex = 0;
+
+	// travnik: default to the queried gridno so callers that do not care about the matched
+	// instance still get a usable key.
+	if ( psBaseGridNo )
+		*psBaseGridNo = sGridNo;
 
 	if ( TileIsOutOfBounds( sGridNo ) )
 		return STRUCTURE_NO_ACTION;
@@ -279,6 +256,14 @@ UINT16 InteractiveActions::PossibleAtGridNo( INT32 sGridNo, UINT8 usLevel, UINT1
 				continue;
 
 			arusStructIndex = (UINT16)foundindex;
+
+			// travnik: report the base gridno of the structure that actually matched, so the
+			// caller keys the use counter by the same instance this loop inspected. When a
+			// tile holds several STRUCTURE_GENERIC (e.g. a table plus an interactive object),
+			// resolving the base gridno elsewhere could pick a different structure and let a
+			// finite <usUses> object be farmed forever.
+			if ( psBaseGridNo )
+				*psBaseGridNo = pCandidate->sGridNo;
 
 			return gStructures[foundindex].sActionType;
 		}
@@ -418,13 +403,18 @@ BOOLEAN InteractiveActions::ExecuteResult( SOLDIERTYPE *pSoldier, INT32 sGridNo,
 		ctx.difficulty = difficulty;
 		ctx.skill = skill;
 
+		// travnik: the script's own outcome, if it returned one. Default to the skill
+		// check (the reference behaviour) so a script that returns nothing keeps working.
+		BOOLEAN fRealSuccess = ( skill >= difficulty );
+
 		// travnik: if the lua script is unavailable, degrade to the built-in result
 		// instead of leaving the action without any outcome.
-		if ( HandleLuaResult( ctx ) )
+		if ( HandleLuaResult( ctx, &fRealSuccess ) )
 		{
-			// travnik: the scripted outcome is gated on the same skill check the script uses,
-			// so this is the action's real success (review 2.5).
-			return ( skill >= difficulty );
+			// travnik: a custom script may refuse the action for a non-skill reason
+			// (no money, missing key/quest flag) by returning false - that must keep the
+			// finite <usUses> charge (review: ExecuteResult lost the real outcome).
+			return fRealSuccess;
 		}
 
 		return DefaultResult( sGridNo, pSoldier->ubID, (skill >= difficulty) );
@@ -444,7 +434,8 @@ void InteractiveActions::DoAction( INT32 sGridNo, SOLDIERTYPE *pSoldier )
 		return;
 
 	UINT16 structindex;
-	UINT16 possibleaction = PossibleAtGridNo( sGridNo, pSoldier->pathing.bLevel, structindex );
+	INT32 sObjectGridNo = sGridNo;
+	UINT16 possibleaction = PossibleAtGridNo( sGridNo, pSoldier->pathing.bLevel, structindex, &sObjectGridNo );
 
 	// travnik: nothing to do here - do not fall through to gStructures[0].
 	if ( possibleaction == STRUCTURE_NO_ACTION )
@@ -457,7 +448,19 @@ void InteractiveActions::DoAction( INT32 sGridNo, SOLDIERTYPE *pSoldier )
 
 	// travnik: charge the action's AP cost here (the reference relied on a multiturn action
 	// to deduct points; the port is single-turn, so the cost must be applied explicitly).
-	DeductPoints( pSoldier, GetAPs( pSoldier, possibleaction ), 0 );
+	// travnik: unlike MERC_OPENDOOR/MERC_OPENSTRUCT (Overhead.cpp, which gate on EnoughPoints),
+	// the port resolves the action synchronously from the arrival handler. If the soldier
+	// reached the tile but has fewer AP left than the action costs (e.g. the real stealth
+	// walk cost more than the previewed path), DeductPoints() would drive bActionPoints
+	// negative and still run the action "on credit". Refuse the action instead.
+	INT16 sActionAPCost = GetAPs( pSoldier, possibleaction );
+
+	if ( !EnoughPoints( pSoldier, sActionAPCost, 0, TRUE ) )
+	{
+		return;
+	}
+
+	DeductPoints( pSoldier, sActionAPCost, 0 );
 
 	// play sounds
 	switch ( possibleaction )
@@ -482,16 +485,19 @@ void InteractiveActions::DoAction( INT32 sGridNo, SOLDIERTYPE *pSoldier )
 	// travnik: single execution point for the action result. In the original this
 	// either starts a multi-turn action (MTA_HACK) or resolves right away; keeping
 	// this switch in one place makes a later MTA migration a local change.
-	// travnik: the returned value is the action's REAL success - a failed purchase or a
-	// full inventory (item dropped to the ground instead of handed over) must not consume
-	// a finite <usUses> use (review 2.5).
+	// travnik: the returned value is the action's REAL success. AutoPlaceObjectAnywhere()
+	// returns TRUE even when the inventory was full: it then drops the item on the ground
+	// (AutoPlaceObjectToWorld -> AddItemToPool), so the item is never lost and the use is
+	// legitimately consumed. Only a genuine failure (e.g. a purchase with too little money)
+	// must not consume a finite <usUses> use (review 2.5).
 	BOOLEAN fRealSuccess = ExecuteResult( pSoldier, sGridNo, possibleaction, difficulty, luaactionid, skill );
 
 	// travnik: on success, record one use of this object (only objects with a finite
 	// <usUses> limit are stored). Once the limit is reached the action stops being offered.
 	if ( gStructures[structindex].usUses > 0 && fRealSuccess )
 	{
-		const INT32 sObjectGridNo = GetObjectBaseGridNo( sGridNo, pSoldier->pathing.bLevel );
+		// travnik: sObjectGridNo is the base gridno of the structure PossibleAtGridNo matched,
+		// so the counter is keyed by the exact same instance that enforces the <usUses> limit.
 		AddObjectUse( sObjectGridNo, pSoldier->pathing.bLevel );
 
 		// travnik: variant C - tell the player once, the moment the object is used up,
