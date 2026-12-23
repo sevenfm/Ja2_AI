@@ -46,20 +46,27 @@ BOOLEAN InteractiveActions::HandleLuaResult( const ResultContext& ctx, BOOLEAN* 
 	// travnik: pass the context as a single table with named fields, and ask for one
 	// return value - the script's real outcome (true/false), or nil when it delegates
 	// to the built-in result without an opinion.
-	LuaFunction( _LS.L, kLuaFunction )
-		.TableOpen()
-		.TParam( "sSectorX", int(ctx.sSectorX) )
-		.TParam( "sSectorY", int(ctx.sSectorY) )
-		.TParam( "bSectorZ", int(ctx.bSectorZ) )
-		.TParam( "sGridNo", int(ctx.sGridNo) )
-		.TParam( "bLevel", int(ctx.bLevel) )
-		.TParam( "ubId", int(ctx.ubId) )
-		.TParam( "usActionType", int(ctx.usActionType) )
-		.TParam( "sLuaactionid", int(ctx.sLuaactionid) )
-		.TParam( "difficulty", int(ctx.difficulty) )
-		.TParam( "skill", int(ctx.skill) )
-		.TableClose()
-		.Call(1);
+	// travnik: Call() returns FALSE without invoking Lua when the function is missing or
+	// was renamed (e.g. a mod ships a script without HandleInteractiveActionResult). In
+	// that case the context table stays on the stack and the read below would treat it as
+	// a truthy return value, so degrade to the built-in result instead.
+	if ( !LuaFunction( _LS.L, kLuaFunction )
+			.TableOpen()
+			.TParam( "sSectorX", int(ctx.sSectorX) )
+			.TParam( "sSectorY", int(ctx.sSectorY) )
+			.TParam( "bSectorZ", int(ctx.bSectorZ) )
+			.TParam( "sGridNo", int(ctx.sGridNo) )
+			.TParam( "bLevel", int(ctx.bLevel) )
+			.TParam( "ubId", int(ctx.ubId) )
+			.TParam( "usActionType", int(ctx.usActionType) )
+			.TParam( "sLuaactionid", int(ctx.sLuaactionid) )
+			.TParam( "difficulty", int(ctx.difficulty) )
+			.TParam( "skill", int(ctx.skill) )
+			.TableClose()
+			.Call(1) )
+	{
+		return FALSE;
+	}
 
 	// travnik: only report a real outcome when the script actually returned one. A nil
 	// return (or no return) leaves pfRealSuccess untouched so the caller keeps its own

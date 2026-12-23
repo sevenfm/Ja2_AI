@@ -21,8 +21,8 @@ Feature/InteractiveActions/
 ├── InteractiveActions.h            // публичный API (namespace InteractiveActions)
 ├── InteractiveActionsTypes.h       // enum + struct Structure + struct ResultContext
 ├── InteractiveActionsInternal.h    // общая таблица данных (внутреннее)
-├── InteractiveActions.cpp          // рантайм (таблица читается из InteractiveActionsXml.cpp)
-├── InteractiveActionsXml.cpp       // парсер InteractiveActions.xml + определение таблицы
+├── InteractiveActions.cpp          // рантайм + определение таблицы gStructures
+├── InteractiveActionsXml.cpp       // парсер InteractiveActions.xml (заполняет gStructures)
 └── InteractiveActionsLua.h/.cpp    // Lua-мост (HandleLuaResult)
 ```
 

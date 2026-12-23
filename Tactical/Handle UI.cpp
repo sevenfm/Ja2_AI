@@ -2722,7 +2722,7 @@ void UIHandleMercAttack( SOLDIERTYPE *pSoldier , SOLDIERTYPE *pTargetSoldier, IN
 	INT8							bTargetLevel;
 	UINT16							usItem;
 	LEVELNODE*						pIntNode =  NULL;
-	STRUCTURE*						pStructure = NULL;
+	STRUCTURE*						pStructure = NULL;	// travnik: initialize - only the interactive-tile branch sets it, the interactive-action branch leaves it NULL
 	INT32							sGridNo, sNewGridNo;
 	UINT8							ubItemCursor;
 
