@@ -1327,6 +1327,20 @@ static BOOLEAN HandleSoldierPendingActionAtDest( SOLDIERTYPE *pSoldier, BOOLEAN 
         pSoldier->EVENT_SoldierBeginGiveItem( );
         pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
     }
+    // travnik: interactive actions - Flugente port (r8278)
+    else if ( pSoldier->aiData.ubPendingAction == MERC_INTERACTIVEACTION )
+    {
+        pSoldier->EVENT_SoldierInteractiveAction( pSoldier->aiData.sPendingActionData2, pSoldier->aiData.bPendingActionData3 );
+        pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+
+        // travnik: unlike the other pending actions, the interactive action resolves
+        // synchronously without starting an animation. The soldier is still in a moving
+        // state here, so we must stop it, turn it to face the structure and release the
+        // UI busy lock - otherwise it walks on past the target and the turn-based UI
+        // stays locked (the reference relied on the MTA animation to do this).
+        pSoldier->SoldierGotoStationaryStance( );
+        UnSetUIBusy( pSoldier->ubID );
+    }
 
     if ( fNoAPsForPendingAction )
     {

@@ -84,6 +84,9 @@
 #include "Map Screen Interface.h"		// added by Flugente
 #include "Map Screen Interface Map.h"	// added by Flugente
 
+// travnik: interactive actions - Flugente port (r8278)
+#include "Feature/InteractiveActions/InteractiveActions.h"
+
 extern BOOL GetBetterObject_InventoryPool(UINT16 usItem, INT16 status, UINT32& arLoop, UINT8& arIndex);
 extern BOOL GetFittingAmmo_InventoryPool(UINT8 usCalibre, UINT8 usAmmoType, UINT32& arLoop);
 
@@ -1883,6 +1886,17 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 
 			return(ITEM_HANDLE_OK);
 		}
+	}
+
+	// travnik: interactive actions - Flugente port (r8278). Thin hook (review 5.4): the
+	// whole handling (eligibility guards, walk-to-target, AP cost, pending action) lives
+	// in InteractiveActions::TryHandleItem so this legacy function keeps only the call.
+	// It is intentionally placed AFTER all other item handlers (bombs, handcuffs,
+	// fortifications, applied items, punching, etc.) so it never steals their actions.
+	INT32 iInteractiveResult = InteractiveActions::TryHandleItem( pSoldier, sGridNo, usHandItem, fFromUI );
+	if ( iInteractiveResult != ITEM_HANDLE_OK )
+	{
+		return iInteractiveResult;
 	}
 
 	return(ITEM_HANDLE_OK);
@@ -7878,4 +7892,3 @@ std::string GetNameToTileSet(UINT8 aIndex)
 
 	return "";
 }
-

@@ -3893,6 +3893,9 @@ INT16 GetAPsForMultiTurnAction(SOLDIERTYPE *pSoldier, UINT8 usActionType)
 	return sAPCost;
 }
 
+// travnik: interactive actions - Flugente port (r8278): AP cost moved to
+// Feature/InteractiveActions/InteractiveActions.cpp (InteractiveActions::GetAPs).
+
 INT16 GetAPsToJumpOver(SOLDIERTYPE *pSoldier)
 {
 	// -25% APs needed to for MA traits

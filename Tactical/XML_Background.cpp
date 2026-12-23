@@ -122,6 +122,7 @@ backgroundStartElementHandle(void *userData, const XML_Char *name, const XML_Cha
 				strcmp(name, "insurance") == 0 ||
 				strcmp(name, "spotter") == 0 ||
 				strcmp(name, "fetish_item") == 0 ||		// sevenfm
+				strcmp(name, "hackerskill") == 0 ||		// travnik: interactive actions - Flugente port (r8278)
 				strcmp(name, "druguse") == 0 ||
 				strcmp(name, "xenophobic") == 0 ||				
 				strcmp(name, "corruptionspread") == 0 ||
@@ -528,6 +529,12 @@ backgroundEndElementHandle(void *userData, const XML_Char *name)
 		{
 			pData->curElement = ELEMENT;
 			pData->curBackground.value[BG_FETISH_ITEM] = min(MAXITEMS, max(0, (INT16)atol(pData->szCharData)));
+		}
+		// travnik: interactive actions - Flugente port (r8278)
+		else if (strcmp(name, "hackerskill") == 0)
+		{
+			pData->curElement = ELEMENT;
+			pData->curBackground.value[BG_HACKERSKILL] = min(100, max(0, (INT16)atol(pData->szCharData)));
 		}
 		else if(strcmp(name, "druguse") == 0)
 		{

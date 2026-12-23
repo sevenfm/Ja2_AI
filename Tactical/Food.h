@@ -105,4 +105,7 @@ OBJECTTYPE* GetUsableWaterDrumInSector( void );
 // soldier refills canteen while auto-consuming. Only clean sector water souces are consumed, an sector inventory is not touched (sector is likely not loaded)
 void SoldierAutoFillCanteens(SOLDIERTYPE *pSoldier);
 
+// travnik: interactive actions - Flugente port (r8278): drink from an interactive water tap
+void DrinkFromWaterTap( SOLDIERTYPE* pSoldier );
+
 #endif

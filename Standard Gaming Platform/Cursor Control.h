@@ -28,6 +28,10 @@ extern BOOLEAN	SetCurrentCursorFromDatabase( UINT32 uiCursorIndex	);
 #define	USE_EXTERN_VO_CURSOR				0x04
 #define USE_OUTLINE_BLITTER					0x08
 
+// travnik: set when a load attempt for this cursor's .sti file has already failed, so a
+// missing asset is not re-opened (CreateImage/VFS + DbgMessage) on every cursor-set frame.
+#define CURSOR_FILE_LOAD_FAILED				0x10
+
 #define	EXTERN_CURSOR				0xFFF0
 #define	EXTERN2_CURSOR			0xFFE0
 #define	MAX_COMPOSITES			5

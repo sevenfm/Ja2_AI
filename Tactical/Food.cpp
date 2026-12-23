@@ -1372,3 +1372,38 @@ void SoldierAutoFillCanteens(SOLDIERTYPE *pSoldier)
 		}
 	}
 }
+
+// travnik: interactive actions - Flugente port (r8278): drink from an interactive water tap
+void DrinkFromWaterTap( SOLDIERTYPE* pSoldier )
+{
+	if ( !pSoldier )
+		return;
+
+	// dont feed our machines
+	if ( pSoldier->ubProfile == ROBOT || IsVehicle( pSoldier ) )
+		return;
+
+	if ( gGameOptions.fFoodSystem )
+	{
+		INT32 watertoadd = max( 0, FoodMoraleMods[FOOD_NORMAL].bThreshold - pSoldier->bDrinkLevel );
+
+		if ( watertoadd > 0 )
+		{
+			AddFoodpoints( pSoldier->bDrinkLevel, watertoadd );
+		}
+	}
+
+	INT32 bpadded = 100 * min( 20, 100 - pSoldier->bBreath );
+
+	// travnik: AP for the action is charged once in InteractiveActions::DoAction() (GetAPs),
+	// so this only applies the breath gain. Was a hardcoded "DeductPoints( pSoldier, 20, ... )".
+	DeductPoints( pSoldier, 0, -bpadded );
+
+	// play water sound
+	if ( pSoldier->bTeam == OUR_TEAM && gGameExternalOptions.fFoodEatingSounds )
+	{
+		PlayJA2SampleFromFile( "Sounds\\watertap.wav", RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+	}
+
+	ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szInteractiveActionText[8], pSoldier->GetName() );
+}
