@@ -936,6 +936,23 @@ enum
 
 extern STR16		szMTATextStr[];
 
+// travnik: interactive actions - Flugente port (r8278). Indexes into szInteractiveActionText[].
+enum
+{
+	STR_INTERACTIVE_HACK_START = 0,
+	STR_INTERACTIVE_HACK_SUCCESS,
+	STR_INTERACTIVE_HACK_FAIL,
+	STR_INTERACTIVE_READ_SUCCESS,
+	STR_INTERACTIVE_READ_FAIL,
+	STR_INTERACTIVE_WATER_FAIL,
+	STR_INTERACTIVE_SODA_SUCCESS,
+	STR_INTERACTIVE_SODA_NOMONEY,
+	STR_INTERACTIVE_WATER_DRANK,
+	STR_INTERACTIVE_DEPLETED,
+
+	TEXT_NUM_INTERACTIVE_ACTION_STR
+};
+
 enum
 {
 	STR_INV_ARM_BLOWUP_AP,
@@ -2911,4 +2928,6 @@ extern STR16 szGearTemplateText[];
 // Flugente: IMP gear selection
 extern STR16	szIMPGearWebSiteText[];
 extern STR16	szIMPGearPocketText[];
+// travnik: interactive actions - Flugente port (r8278)
+extern STR16	szInteractiveActionText[];
 void this_is_the_Ja25RussianText_public_symbol(void);

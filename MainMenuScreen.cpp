@@ -120,16 +120,27 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 		{ "INTERFACE\\newicons4.sti", L"newicons4.sti", 30 },
 		{ "INTERFACE\\AssignmentIconsX.sti", L"AssignmentIconsX.sti", 1 },
 		{ "INTERFACE\\button_frame4.sti", L"button_frame4.sti", 1 },
+		// travnik: interactive actions cursors (Flugente port) - 3 subimages each
+		{ "CURSORS\\hack.sti", L"hack.sti", 3 },
+		{ "CURSORS\\hack_r.sti", L"hack_r.sti", 3 },
+		{ "CURSORS\\readfile.sti", L"readfile.sti", 3 },
+		{ "CURSORS\\readfile_r.sti", L"readfile_r.sti", 3 },
+		{ "CURSORS\\watertap.sti", L"watertap.sti", 3 },
+		{ "CURSORS\\watertap_r.sti", L"watertap_r.sti", 3 },
+		{ "CURSORS\\sodamachine.sti", L"sodamachine.sti", 3 },
+		{ "CURSORS\\sodamachine_r.sti", L"sodamachine_r.sti", 3 },
 	};
 
-	CHAR16 wzWarning[512];
+	// travnik: 1024, not 512 - all 12 assets missing/outdated would otherwise overflow
+	// (4 interface + 8 cursor lines, ~527 chars) and truncate the tail of the message.
+	CHAR16 wzWarning[1024];
 	CHAR16 wzLine[128];
 	BOOLEAN fHasIssues = FALSE;
 	const UINT32 uiWarningCap = sizeof(wzWarning) / sizeof(wzWarning[0]);
 	const UINT32 uiLineCap = sizeof(wzLine) / sizeof(wzLine[0]);
 	const UINT32 uiCount = sizeof(aAssets) / sizeof(aAssets[0]);
 
-	wcsncpy( wzWarning, L"Missing or outdated +AI interface files:\n", uiWarningCap - 1 );
+	wcsncpy( wzWarning, L"Missing or outdated +AI asset files:\n", uiWarningCap - 1 );	// travnik: "asset" covers the cursor .sti too, not only interface files
 	wzWarning[uiWarningCap - 1] = L'\0';
 
 	for ( UINT32 i = 0; i < uiCount; ++i )
@@ -176,7 +187,7 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 
 	if ( fHasIssues )
 	{
-		wcsncat( wzWarning, L"Fallback icons will be used. Update Data-User\\Interface files.",
+		wcsncat( wzWarning, L"Fallback icons/cursors will be used. Update Data-User files.",	// travnik: cursors are covered too
 			uiWarningCap - wcslen(wzWarning) - 1 );
 		DebugMsg( TOPIC_JA2, DBG_LEVEL_0, String("Startup asset check failed: %S", wzWarning) );
 		DoMessageBox( MSG_BOX_BASIC_STYLE, wzWarning, MAINMENU_SCREEN, MSG_BOX_FLAG_OK, StartupAssetWarningMsgBoxCallback, NULL );

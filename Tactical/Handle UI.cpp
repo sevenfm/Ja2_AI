@@ -53,6 +53,8 @@
 #include "strategic.h"
 #include "exit grids.h"
 #include "structure wrap.h"
+#include "Handle Items.h"	// travnik: interactive actions - INTERACTIVE_STRUCTURE
+#include "Feature/InteractiveActions/InteractiveActions.h"	// travnik: interactive actions
 #include "soldier add.h"
 #include "Random.h"
 #include "english.h"
@@ -2720,7 +2722,7 @@ void UIHandleMercAttack( SOLDIERTYPE *pSoldier , SOLDIERTYPE *pTargetSoldier, IN
 	INT8							bTargetLevel;
 	UINT16							usItem;
 	LEVELNODE*						pIntNode =  NULL;
-	STRUCTURE*						pStructure;
+	STRUCTURE*						pStructure = NULL;	// travnik: initialize - only the interactive-tile branch sets it, the interactive-action branch leaves it NULL
 	INT32							sGridNo, sNewGridNo;
 	UINT8							ubItemCursor;
 
@@ -2744,7 +2746,19 @@ void UIHandleMercAttack( SOLDIERTYPE *pSoldier , SOLDIERTYPE *pTargetSoldier, IN
 		}
 	}
 
-	if ( pTargetSoldier != NULL )
+	// travnik: an interactive-action click must resolve on the structure tile under the
+	// cursor, never on a soldier that happens to stand there. GetActionModeCursor() only
+	// suppresses INTERACTIVEACTIONCURS over a soldier when the hands are empty (NONE);
+	// with an INVALIDCURS item in hand (canteen, ammo, key, tool) it stays interactive.
+	// Redirecting to pTargetSoldier->sGridNo would then find no structure there and the
+	// click would silently do nothing, so use the mouse tile instead.
+	if ( ubItemCursor == INTERACTIVEACTIONCURS )
+	{
+		sTargetGridNo = usMapPos;
+		bTargetLevel = (INT8)gsInterfaceLevel;
+		sGridNo = sTargetGridNo;
+	}
+	else if ( pTargetSoldier != NULL )
 	{
 		sTargetGridNo = pTargetSoldier->sGridNo;
 		bTargetLevel = pTargetSoldier->pathing.bLevel;
@@ -4402,6 +4416,27 @@ INT8 DrawUIMovementPath( SOLDIERTYPE *pSoldier, INT32 usMapPos, UINT32 uiFlags )
 			sAPCost += CalculateActionTurningCost(pSoldier, sActionGridNo, usMapPos, gfPlotPathEndDirection);
 		}
 	}
+	// travnik: interactive actions - Flugente port (r8278)
+	else if (uiFlags == MOVEUI_TARGET_INTERACTIVEACTION)
+	{
+		sActionGridNo = FindAdjacentGridEx(pSoldier, usMapPos, &ubDirection, NULL, FALSE, TRUE);
+		if (sActionGridNo == -1)
+		{
+			sActionGridNo = usMapPos;
+		}
+
+		UINT16 structindex;
+		UINT16 possibleaction = InteractiveActions::PossibleAtGridNo(usMapPos, pSoldier->pathing.bLevel, structindex);
+
+		sAPCost = InteractiveActions::GetAPs(pSoldier, possibleaction);
+		sAPCost += UIPlotPath(pSoldier, sActionGridNo, NO_COPYROUTE, fPlot, TEMPORARY, (UINT16)pSoldier->usMovementMode, NOT_STEALTH, FORWARD, pSoldier->bActionPoints);
+
+		if (sActionGridNo != pSoldier->sGridNo)
+		{
+			gfUIHandleShowMoveGrid = TRUE;
+			gsUIHandleShowMoveGridLocation = sActionGridNo;
+		}
+	}
 	else if (uiFlags == MOVEUI_TARGET_MERCS)
 	{
 		// Check if we are on a target
@@ -4708,6 +4743,28 @@ BOOLEAN UIMouseOnValidAttackLocation( SOLDIERTYPE *pSoldier )
 		}
 
 		return( FALSE );
+	}
+
+	// travnik: interactive actions - Flugente port (r8278)
+	if ( ubItemCursor == INTERACTIVEACTIONCURS )
+	{
+		// travnik: merc and camera must be on the same level, otherwise the click would
+		// trigger a ground-floor action through the ceiling (review 2.3).
+		if ( pSoldier->pathing.bLevel != gsInterfaceLevel )
+		{
+			return FALSE;
+		}
+
+		// travnik: unlike handcuffs/apply-item, the target here is a structure tile,
+		// not a soldier, so do not redirect the map position to a found target soldier.
+		UINT16 structindex;
+		UINT16 possibleaction = InteractiveActions::PossibleAtGridNo( usMapPos, pSoldier->pathing.bLevel, structindex );
+		if ( possibleaction )
+		{
+			return TRUE;
+		}
+
+		return FALSE;
 	}
 
 	if ( ubItemCursor == HANDCUFFCURS )

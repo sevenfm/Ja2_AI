@@ -177,6 +177,7 @@ enum ATTACHMENT_SLOT{
 #define FORTICURS 24
 #define HANDCUFFCURS 25
 #define APPLYITEMCURS 26
+#define INTERACTIVEACTIONCURS 27	// travnik: interactive actions - Flugente port (r8278)
 
 #define CAMERARANGE 10
 
@@ -1175,6 +1176,9 @@ typedef struct
 	UINT8	CrowbarModifier;
 	UINT8	DisarmModifier;
 	INT8	RepairModifier;
+
+	// travnik: interactive actions - Flugente port (r8278): a modifier to hacking
+	UINT8	usHackingModifier;
 
 	// Flugente: advanced repair/dirt system
 	UINT8	usDamageChance;							// chance that damage to the status will also damage the repair threshold

@@ -91,6 +91,11 @@ typedef struct STRUCTURE_MOVEPOSSIBLE {
 
 extern STRUCTURE_MOVEPOSSIBLE gStructureMovePossible[STRUCTURE_MOVEPOSSIBLE_MAX];
 
+// travnik: interactive actions - Flugente port (r8278). The feature now lives in
+// Feature/InteractiveActions/ (Tier 3 module); this header only re-exposes its types
+// to the legacy call points that still reference them.
+#include "Feature/InteractiveActions/InteractiveActionsTypes.h"
+
 class SOLDIERTYPE;
 INT32 HandleItem( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHandItem, BOOLEAN fFromUI );
 void SoldierPickupItem( SOLDIERTYPE *pSoldier, INT32 iItemIndex, INT32 sGridNo, INT8 bZLevel );

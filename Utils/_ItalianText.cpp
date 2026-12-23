@@ -8333,6 +8333,8 @@ STR16	szBackgroundText_Value[]=
 	L" %s%d%% effectiveness as spotter for fellow snipers\n",	// TODO.Translate
 
 	L" refuses to take off certain item\n",	//TODO.Translate
+	// travnik: interactive actions - Flugente port (r8278)
+	L" hacking skill: %s%d\n",	//TODO.Translate
 };
 
 STR16		szBackgroundTitleText[] =	// TODO.Translate
@@ -9036,5 +9038,21 @@ STR16 szIMPGearPocketText[] =	// TODO.Translate
 	L"Select additional items",
 	L"Select additional items", //SMALLPOCK30POS
 	L"Left click to select item / Right click to close window",
+};
+// travnik: interactive actions - Flugente port (r8278)
+STR16	szInteractiveActionText[] =
+{
+	L"%s starts hacking.",
+	L"%s accesses the computer, but finds nothing of interest.",
+	L"%s is not skilled enough to hack the computer.",
+	L"%s reads the file, but learns nothing new.",
+
+	L"%s can't make sense out of this.",
+	L"%s couldn't use the watertap.",
+	L"%s has bought a %s.",
+	L"%s doesn't have enough money. That's just embarassing.",
+
+	L"%s drank from water tap",
+	L"The object is no longer available.",
 };
 #endif //ITALIAN

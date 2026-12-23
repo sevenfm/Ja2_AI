@@ -97,6 +97,9 @@
 #include "Ambient Control.h"
 #include "TacticalActionHandlers.h"
 
+// travnik: interactive actions - Flugente port (r8278)
+#include "Feature/InteractiveActions/InteractiveActions.h"
+
 #include "ub_config.h"
 #include "../ModularizedTacticalAI/include/Plan.h" // for plan destructor call
 
@@ -16830,6 +16833,12 @@ void SOLDIERTYPE::EVENT_SoldierApplyItemToPerson( INT32 sGridNo, UINT8 ubDirecti
 			}
 		}
 	}
+}
+
+// travnik: interactive actions - Flugente port (r8278)
+void SOLDIERTYPE::EVENT_SoldierInteractiveAction( INT32 sGridNo, UINT16 usActionType )
+{
+	InteractiveActions::DoAction( sGridNo, this );
 }
 
 void SOLDIERTYPE::EVENT_SoldierBeginReloadRobot( INT32 sGridNo, UINT8 ubDirection, UINT8 ubMercSlot )

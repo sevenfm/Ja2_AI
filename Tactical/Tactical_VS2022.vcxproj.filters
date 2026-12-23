@@ -34,6 +34,15 @@
     <Filter Include="SaveSections\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556606}</UniqueIdentifier>
     </Filter>
+    <Filter Include="InteractiveActions">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InteractiveActions\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556609}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InteractiveActions\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660A}</UniqueIdentifier>
+    </Filter>
     <Filter Include="InitialInventory">
       <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348D}</UniqueIdentifier>
     </Filter>
@@ -392,6 +401,18 @@
     </ClInclude>
     <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
       <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActions.h">
+      <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsTypes.h">
+      <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsInternal.h">
+      <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsLua.h">
+      <Filter>InteractiveActions\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\Feature\InitialInventory\InitialInventoryPolicy.h">
       <Filter>InitialInventory\Header Files</Filter>
@@ -904,6 +925,15 @@
     </ClCompile>
     <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
       <Filter>SaveSections\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InteractiveActions\InteractiveActions.cpp">
+      <Filter>InteractiveActions\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsXml.cpp">
+      <Filter>InteractiveActions\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsLua.cpp">
+      <Filter>InteractiveActions\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryPolicy.cpp">
       <Filter>InitialInventory\Source Files</Filter>

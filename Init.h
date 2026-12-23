@@ -230,6 +230,14 @@ BP_FILL_SANDBAG,
 BP_HANDCUFF,
 BP_APPLYITEM,
 BP_INVENTORY_ARM,
+
+// travnik: interactive actions - Flugente port (r8278). New AP values go at the end
+// of the enum (before the sentinel) to avoid shifting existing indexes on merges.
+AP_HACK,
+AP_READFILE,
+AP_WATERTAP,
+AP_SODAMACHINE,
+
 TOTAL_APBP_VALUES
 };
 #endif
