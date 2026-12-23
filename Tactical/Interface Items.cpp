@@ -6388,7 +6388,8 @@ void ItemDescAttachmentsCallback( MOUSE_REGION * pRegion, INT32 iReason )
 					}
 
 					// Flugente: if we altered a gun's attachments, re-evaluate the scope mode and sight
-					if ( gGameExternalOptions.fScopeModes && gpItemPointerSoldier && Item[gpItemDescObject->usItem].usItemClass == IC_GUN )
+					// sevenfm_AI: only re-evaluate scope mode when the modified gun is actually equipped in HANDPOS
+					if ( gGameExternalOptions.fScopeModes && gpItemPointerSoldier && gpItemDescObject == &(gpItemPointerSoldier->inv[HANDPOS]) && Item[gpItemDescObject->usItem].usItemClass == IC_GUN )
 					{
 						ChangeScopeMode( gpItemPointerSoldier, NOWHERE );
 

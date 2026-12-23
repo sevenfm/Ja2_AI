@@ -597,7 +597,11 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 							pSoldier->bDoAutofire = 0;
 
 							if (pSoldier->IsSoldierPC())
+							{
 								ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, gzLateLocalizedString[26], pSoldier->GetName());
+								// sevenfm_AI: apply unable-to-psycho morale penalty on burst-only guns as well as single-shot guns
+								HandleMoraleEvent(pSoldier, MORALE_PSYCHO_UNABLE_TO_PSYCHO, pSoldier->sSectorX, pSoldier->sSectorY, pSoldier->bSectorZ);
+							}
 						}
 					}
 					else if (pSoldier->IsSoldierPC())

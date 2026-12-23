@@ -649,6 +649,12 @@ BOOLEAN RemoveSoldierFromHelicopter( SOLDIERTYPE *pSoldier )
 	// reset between sectors
 	pSoldier->flags.fBetweenSectors = FALSE;
 
+	// sevenfm_AI: update assignment timestamp on arrival when merc is awake
+	if ( !pSoldier->flags.fMercAsleep )
+	{
+		pSoldier->uiLastAssignmentChangeMin = GetWorldTotalMin();
+	}
+
 
 	// remove from the vehicle
 	return( TakeSoldierOutOfVehicle( pSoldier ) );

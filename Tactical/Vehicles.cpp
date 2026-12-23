@@ -1133,6 +1133,11 @@ void UpdatePositionOfMercsInVehicle( INT32 iId )
 			pVehicleList[ iId ].pPassengers[ iCounter ]->sSectorY = pVehicleList[ iId ].sSectorY;
 			pVehicleList[ iId ].pPassengers[ iCounter ]->sSectorX = pVehicleList[ iId ].sSectorX;
 			pVehicleList[ iId ].pPassengers[ iCounter ]->flags.fBetweenSectors = FALSE;
+			// sevenfm_AI: update assignment timestamp on vehicle arrival when awake
+			if ( !pVehicleList[ iId ].pPassengers[ iCounter ]->flags.fMercAsleep )
+			{
+				pVehicleList[ iId ].pPassengers[ iCounter ]->uiLastAssignmentChangeMin = GetWorldTotalMin();
+			}
 		}
 	}
 

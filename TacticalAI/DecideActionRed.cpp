@@ -2103,7 +2103,7 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 		UINT8 ubFriendsShortRangeWeapon;
 		UINT8 ubCorpses;
 		UINT8 ubPublicEnemies;
-		INT32 iPathCost;
+		INT32 iPathCost = 0;
 		UINT8 ubFriendsAttackHit;
 		UINT8 ubFriendsBlack;
 		UINT8 ubOutnumberBonus = 0;
@@ -3967,7 +3967,7 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 						UINT8 ubCorpses;
 						UINT8 ubKnownEnemies;
 						UINT8 ubOutnumberBonus = 0;
-						INT32 iPathCost;
+						INT32 iPathCost = 0;
 
 						iPathCost = EstimatePlotPath(pSoldier, m_sClosestDisturbance, FALSE, FALSE, FALSE, RUNNING, pSoldier->bStealthMode, FALSE, 0);
 						ubCanRushFriends = CountCanRushAttackFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4, APBPConstants[AP_MAXIMUM], TRUE, FALSE);

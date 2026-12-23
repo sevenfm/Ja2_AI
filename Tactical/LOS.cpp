@@ -3888,7 +3888,8 @@ INT32 HandleBulletStructureInteraction( BULLET * pBullet, STRUCTURE * pStructure
 		}*/
 
 		// really weak stuff like grass should never *stop* a bullet, maybe slow it though
-		if ( pStructure->pDBStructureRef->pDBStructure->ubArmour == MATERIAL_LIGHT_VEGETATION )
+		// sevenfm_AI: only let the bullet continue through light vegetation if remaining impact is still positive
+		if ( pStructure->pDBStructureRef->pDBStructure->ubArmour == MATERIAL_LIGHT_VEGETATION && iCurrImpact - pBullet->iImpactReduction > 0 )
 		{
 			// just return a +ve value to indicate the bullet wasn't stopped
 			*pfHit = FALSE;

@@ -36,7 +36,7 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 	INT32		sGridNo = NOWHERE;
 	INT8		bLevel, bClosestLevel = 0;
 	BOOLEAN		fClimbingNecessary, fClosestClimbingNecessary = FALSE;
-	INT32		iPathCost;	
+	INT32		iPathCost = 0;
 	INT32		sClosestDisturbance = NOWHERE;
 	INT32		sDisturbance = NOWHERE;
 	UINT32		uiLoop;

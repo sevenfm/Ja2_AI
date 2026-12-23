@@ -8091,6 +8091,12 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
                         {
                             if( pTeamSoldier->bTeam == OUR_TEAM )
                             {
+								// sevenfm_AI: update assignment timestamp when tactical battle ends
+								if ( !pTeamSoldier->flags.fMercAsleep )
+								{
+									pTeamSoldier->uiLastAssignmentChangeMin = GetWorldTotalMin();
+								}
+
 								if (pTeamSoldier->bAssignment != ASSIGNMENT_POW)
 								{
 									// SANDRO - records - num tactical battles

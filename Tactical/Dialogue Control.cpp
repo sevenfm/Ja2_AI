@@ -1415,6 +1415,8 @@ void HandleDialogue( )
 			else
 			{
 				pSoldier->flags.fMercAsleep = FALSE;
+				// sevenfm_AI: update assignment timestamp when dialogue permanently wakes merc
+				pSoldier->uiLastAssignmentChangeMin = GetWorldTotalMin();
 			}
 
 			// refresh map screen

@@ -11933,16 +11933,29 @@ INT16 GetPercentNoiseVolume( OBJECTTYPE * pObj )
 {
 	INT16 sMod = 0;
 	if (pObj->exists() == true) {
-		sMod = 100 - BonusReduce( Item[pObj->usItem].percentnoisereduction, (*pObj)[0]->data.objectStatus );
-		sMod = sMod * ( 100 - Item[(*pObj)[0]->data.gun.usGunAmmoItem].percentnoisereduction ) / 100;
-
-		for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) 
+		// sevenfm_AI: begin - handle IC_AMMO separately (objectStatus is rounds left, not condition) and require suppressor/noise reduction before applying subsonic ammo noise reduction
+		if (Item[pObj->usItem].usItemClass == IC_AMMO)
 		{
-			if (iter->exists())
+			sMod = 100 - Item[pObj->usItem].percentnoisereduction;
+		}
+		else
+		{
+			sMod = 100 - BonusReduce( Item[pObj->usItem].percentnoisereduction, (*pObj)[0]->data.objectStatus );
+
+			for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) 
 			{
-				sMod = sMod * (100 - BonusReduce(Item[iter->usItem].percentnoisereduction, (*iter)[0]->data.objectStatus)) / 100;
+				if (iter->exists())
+				{
+					sMod = sMod * (100 - BonusReduce(Item[iter->usItem].percentnoisereduction, (*iter)[0]->data.objectStatus)) / 100;
+				}
+			}
+
+			if (sMod != 100 && (Item[pObj->usItem].usItemClass & IC_GUN) && (*pObj)[0]->data.gun.ubGunShotsLeft > 0)
+			{
+				sMod = sMod * ( 100 - Item[(*pObj)[0]->data.gun.usGunAmmoItem].percentnoisereduction ) / 100;
 			}
 		}
+		// sevenfm_AI: end
 	}
 	sMod = max(sMod, 0);
 	sMod = min(sMod, 100);

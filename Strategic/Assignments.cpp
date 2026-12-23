@@ -1884,7 +1884,8 @@ BOOLEAN CanCharacterBeTrainedByOther( SOLDIERTYPE *pSoldier )
 
 
 // can character sleep right now?
-BOOLEAN CanCharacterSleep( SOLDIERTYPE *pSoldier, BOOLEAN fExplainWhyNot )
+// sevenfm_AI: allow checking sleep eligibility without breath threshold for idle rest checks
+BOOLEAN CanCharacterSleep( SOLDIERTYPE *pSoldier, BOOLEAN fExplainWhyNot, BOOLEAN fIgnoreBreathMax )
 {
 	CHAR16 sString[ 128 ];
 
@@ -1985,16 +1986,20 @@ BOOLEAN CanCharacterSleep( SOLDIERTYPE *pSoldier, BOOLEAN fExplainWhyNot )
 	// not tired?
 	// HEADROCK HAM 3.5: Facilities can now reduce the maximum fatigue.
 
-	if( pSoldier->bBreathMax >= __min(BREATHMAX_FULLY_RESTED, GetSectorModifier( pSoldier, FACILITY_MAX_BREATH ) ) )
+	// sevenfm_AI: skip fully-rested check when called from CharacterIsTakingItEasy so rested idle mercs do not lose energy
+	if ( !fIgnoreBreathMax )
 	{
-		if( fExplainWhyNot )
+		if( pSoldier->bBreathMax >= __min(BREATHMAX_FULLY_RESTED, GetSectorModifier( pSoldier, FACILITY_MAX_BREATH ) ) )
 		{
-			swprintf( sString, zMarksMapScreenText[ 4 ], pSoldier->GetName() );
-			ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, sString);
-			//DoScreenIndependantMessageBox( sString, MSG_BOX_FLAG_OK, NULL );
-		}
+			if( fExplainWhyNot )
+			{
+				swprintf( sString, zMarksMapScreenText[ 4 ], pSoldier->GetName() );
+				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, sString);
+				//DoScreenIndependantMessageBox( sString, MSG_BOX_FLAG_OK, NULL );
+			}
 
-		return( FALSE );
+			return( FALSE );
+		}
 	}
 
 
@@ -2763,38 +2768,41 @@ UINT8 CalculateRepairPointsForRepairman(SOLDIERTYPE *pSoldier, UINT16 *pusMaxPts
 	//JMich_SkillsModifiers: We should have the best repair kit in hands, so the effectiveness is 100 + kit's effectiveness.
 	ubKitEffectiveness = 100 + Item[pSoldier->inv[HANDPOS].usItem].RepairModifier;
 
+	// sevenfm_AI: begin - keep x100 precision in UINT32 before applying repair bonuses to avoid integer truncation loss
+	UINT32 uiDivisor = max( (UINT32)1, (UINT32)gGameExternalOptions.ubRepairRateDivisor * (UINT32)gGameExternalOptions.ubAssignmentUnitsPerDay );
 	// calculate effective repair rate (adjusted for drugs, alcohol, etc.)
-	usRepairPts = (UINT16) ((EffectiveMechanical( pSoldier ) * EffectiveDexterity( pSoldier, FALSE ) * (100 + ( 5 * EffectiveExpLevel( pSoldier, FALSE ) ) ) ) / ( gGameExternalOptions.ubRepairRateDivisor * gGameExternalOptions.ubAssignmentUnitsPerDay ));
+	usRepairPts = (UINT32)EffectiveMechanical( pSoldier ) * (UINT32)EffectiveDexterity( pSoldier, FALSE ) * (UINT32)(100 + ( 5 * EffectiveExpLevel( pSoldier, FALSE ) )) * 100 / uiDivisor;
 
 	// calculate normal repair rate - what it would be if his stats were "normal" (ignoring drugs, fatigue, equipment condition)
 	// and equipment was not a hindrance
 	// r8050
 	INT16 mechanical = pSoldier->stats.bMechanical * (100 + pSoldier->GetBackgroundValue( BG_MECHANICAL )) / 100;
 	INT16 dexterity  = pSoldier->stats.bDexterity * (100 + pSoldier->GetBackgroundValue( BG_DEXTERITY )) / 100;
-	*pusMaxPts = (mechanical * dexterity * (100 + (5 * pSoldier->stats.bExpLevel))) / (gGameExternalOptions.ubRepairRateDivisor * gGameExternalOptions.ubAssignmentUnitsPerDay);
-	//*pusMaxPts = ( pSoldier->stats.bMechanical * pSoldier->stats.bDexterity * (100 + ( 5 * pSoldier->stats.bExpLevel) ) ) / ( gGameExternalOptions.ubRepairRateDivisor * gGameExternalOptions.ubAssignmentUnitsPerDay );
+	UINT32 uiMaxPts = (UINT32)max( (INT32)0, (INT32)mechanical ) * (UINT32)max( (INT32)0, (INT32)dexterity ) * (UINT32)(100 + (5 * pSoldier->stats.bExpLevel)) * 100 / uiDivisor;
 
 	// SANDRO - Technician trait gives a good bonus to repair items
 	usRepairPts = usRepairPts * (100 + gSkillTraitValues.bSpeedModifierRepairing) / 100;
-	*pusMaxPts = *pusMaxPts * (100 + gSkillTraitValues.bSpeedModifierRepairing) / 100;
+	uiMaxPts = uiMaxPts * (100 + gSkillTraitValues.bSpeedModifierRepairing) / 100;
 
 	if ( HAS_SKILL_TRAIT( pSoldier, TECHNICIAN_NT ) )
 	{
 		usRepairPts += usRepairPts * gSkillTraitValues.usTERepairSpeedBonus * (NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT )) / 100;
-		*pusMaxPts += *pusMaxPts * gSkillTraitValues.usTERepairSpeedBonus * (NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT )) / 100;
+		uiMaxPts += uiMaxPts * gSkillTraitValues.usTERepairSpeedBonus * (NUM_SKILL_TRAITS( pSoldier, TECHNICIAN_NT )) / 100;
 	}
 	// Penalty for aggressive people
 	if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_AGGRESSIVE )
-	{	
+	{
 		usRepairPts -= usRepairPts / 10;	// -10%
-		*pusMaxPts -= *pusMaxPts / 10;
+		uiMaxPts -= uiMaxPts / 10;
 	}
 	// Bonus for phlegmatic people
 	else if ( gMercProfiles[ pSoldier->ubProfile ].bCharacterTrait == CHAR_TRAIT_PHLEGMATIC )
-	{	
+	{
 		usRepairPts += usRepairPts / 20;	// +5%
-		*pusMaxPts += *pusMaxPts / 20;
+		uiMaxPts += uiMaxPts / 20;
 	}
+	*pusMaxPts = (UINT16)(uiMaxPts / 100);
+	// sevenfm_AI: end
 
 	// adjust for fatigue
 	ReducePointsForFatigue( pSoldier, &usRepairPts );
@@ -2839,8 +2847,11 @@ UINT8 CalculateRepairPointsForRepairman(SOLDIERTYPE *pSoldier, UINT16 *pusMaxPts
 	// adjust for equipment
 	usRepairPts = (usRepairPts * ubKitEffectiveness) / 100;
 
+	// sevenfm_AI: scale back down from x100 precision after all percentage modifiers
+	usRepairPts /= 100;
+
 	// return current repair pts
-	return(( UINT8 )usRepairPts);
+	return(( UINT8 )min( (UINT32)255, usRepairPts ));
 }
 
 extern INT32 CalcThreateningEffectiveness( UINT8 ubMerc );
@@ -4037,9 +4048,9 @@ static void CollectRepairableItems(SOLDIERTYPE* pRepairSoldier, SOLDIERTYPE* pSo
 			}
 
 			// Check for attachments (are there stackable items that can take attachments though?)
-			UINT8 attachmentIndex = 0;
-			for (attachmentList::const_iterator iter = (*pObj)[stackIndex]->attachments.begin(); iter != (*pObj)[stackIndex]->attachments.end(); ++iter, ++attachmentIndex) {
-				if (IsItemRepairable(pRepairSoldier, iter->usItem, (*iter)[attachmentIndex]->data.objectStatus, (*iter)[attachmentIndex]->data.sRepairThreshold )) {
+			// sevenfm_AI: check iter->exists() first and use subobject index 0 (not attachmentIndex) to prevent OOB access
+			for (attachmentList::const_iterator iter = (*pObj)[stackIndex]->attachments.begin(); iter != (*pObj)[stackIndex]->attachments.end(); ++iter) {
+				if (iter->exists() && IsItemRepairable(pRepairSoldier, iter->usItem, (*iter)[0]->data.objectStatus, (*iter)[0]->data.sRepairThreshold )) {
 					// Send the main item, not the attachment
 					RepairItem item(pObj, pSoldier, (INVENTORY_SLOT) pocketIndex);
 					itemsToFix.push(item);
@@ -15209,8 +15220,26 @@ BOOLEAN PutMercInAsleepState( SOLDIERTYPE *pSoldier )
 			}
 		}
 
+		// sevenfm_AI: begin - preserve rest credit when idle merc goes to sleep, but record sleep start time when switching from active work
+		BOOLEAN fWasResting = CharacterIsTakingItEasy( pSoldier );
+		UINT32 uiCurrentMin = GetWorldTotalMin();
+
 		// set merc asleep
 		pSoldier->flags.fMercAsleep = TRUE;
+
+		if ( fWasResting )
+		{
+			UINT32 uiHourStartMin = uiCurrentMin - (uiCurrentMin % 60);
+			if ( pSoldier->uiLastAssignmentChangeMin < uiHourStartMin )
+			{
+				pSoldier->uiLastAssignmentChangeMin = uiHourStartMin;
+			}
+		}
+		else
+		{
+			pSoldier->uiLastAssignmentChangeMin = uiCurrentMin;
+		}
+		// sevenfm_AI: end
 
 		// refresh panels
 		fCharacterInfoPanelDirty = TRUE;
@@ -15300,8 +15329,11 @@ void SetTimeOfAssignmentChangeForMerc( SOLDIERTYPE *pSoldier )
 		pSoldier->bHospitalPriceModifier = 0;
 	}
 
-	// set time of last assignment change
-	pSoldier->uiLastAssignmentChangeMin = GetWorldTotalMin( );
+	// sevenfm_AI: do not overwrite timestamp while asleep so changing assignment does not interrupt sleep duration
+	if ( pSoldier->flags.fMercAsleep == FALSE )
+	{
+		pSoldier->uiLastAssignmentChangeMin = GetWorldTotalMin( );
+	}
 
 	// assigning new PATIENTs gives a DOCTOR something to do, etc., so set flag to recheck them all.
 	// CAN'T DO IT RIGHT AWAY IN HERE 'CAUSE WE TYPICALLY GET CALLED *BEFORE* bAssignment GETS SET TO NEW VALUE!!
@@ -16406,14 +16438,20 @@ void UnEscortEPC( SOLDIERTYPE *pSoldier )
 
 BOOLEAN CharacterIsTakingItEasy( SOLDIERTYPE *pSoldier )
 {
+	// sevenfm_AI: begin - require at least 30 min of sleep in the hour to count as resting, and ignore breath cap for idle rest
 	// actually asleep?
 	if ( pSoldier->flags.fMercAsleep == TRUE )
 	{
+		if ( GetWorldTotalMin() - pSoldier->uiLastAssignmentChangeMin < 30 )
+		{
+			return( FALSE );
+		}
 		return( TRUE );
 	}
 
-	// if able to sleep
-	if ( CanCharacterSleep( pSoldier, FALSE ) )
+	// if able to sleep (ignoring fully-rested check so rested idle mercs stay rested)
+	if ( CanCharacterSleep( pSoldier, FALSE, TRUE ) )
+	// sevenfm_AI: end
 	{
 		// on duty, but able to catch naps (either not traveling, or not the driver of the vehicle)
 		// The actual checks for this are in the "can he sleep" check above
@@ -16464,6 +16502,13 @@ BOOLEAN CharacterIsTakingItEasy( SOLDIERTYPE *pSoldier )
 		}
 	}
 
+
+	// sevenfm_AI: if not traveling and newly placed on a work assignment for fewer minutes than required to count, do not fatigue
+	if ( !pSoldier->flags.fBetweenSectors &&
+		GetWorldTotalMin() - pSoldier->uiLastAssignmentChangeMin < (UINT32)gGameExternalOptions.ubMinutesForAssignmentToCount )
+	{
+		return( TRUE );
+	}
 
 	// on assignment, or walking/driving & unable to sleep
 	return( FALSE );

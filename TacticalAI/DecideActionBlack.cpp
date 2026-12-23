@@ -1508,7 +1508,7 @@ INT8 LegacyDecideBlack::TryPostEvalTacticsAndGrenades( BOOLEAN *pfHandled )
 		UINT8 ubFriendsShortRangeWeapon;
 		UINT8 ubCorpses;
 		UINT8 ubPublicEnemies;
-		INT32 iPathCost;
+		INT32 iPathCost = 0;
 		UINT8 ubFriendsAttackHit;
 		UINT8 ubOutnumberBonus = 0;
 

@@ -2396,6 +2396,28 @@ BOOLEAN ValidSelectableCharForNextOrPrev( INT32 iNewCharSlot )
 		}
 	}
 
+	// sevenfm_AI: when viewing sector inventory pool, prevent switching to a merc in another sector or in transit
+	if ( fShowInventoryFlag && fShowMapInventoryPool && bSelectedInfoChar != -1 && iNewCharSlot != -1 )
+	{
+		SOLDIERTYPE *pOldSoldier = MercPtrs[ gCharactersList[ bSelectedInfoChar ].usSolID ];
+		SOLDIERTYPE *pNewSoldier = MercPtrs[ gCharactersList[ iNewCharSlot ].usSolID ];
+
+		if ( pOldSoldier != NULL && pNewSoldier != NULL &&
+			pOldSoldier->sSectorX == sSelMapX &&
+			pOldSoldier->sSectorY == sSelMapY &&
+			pOldSoldier->bSectorZ == ( INT8 )( iCurrentMapSectorZ ) &&
+			!pOldSoldier->flags.fBetweenSectors )
+		{
+			if ( pOldSoldier->sSectorX != pNewSoldier->sSectorX ||
+				pOldSoldier->sSectorY != pNewSoldier->sSectorY ||
+				pOldSoldier->bSectorZ != pNewSoldier->bSectorZ ||
+				pNewSoldier->flags.fBetweenSectors )
+			{
+				return( FALSE );
+			}
+		}
+	}
+
 
 	if ( fHoldingItem )
 	{

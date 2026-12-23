@@ -204,7 +204,8 @@ INT32 EffectiveArmour( OBJECTTYPE * pObj )
 	iValue = iValue * (*pObj)[0]->data.objectStatus * Armour[ Item[pObj->usItem].ubClassIndex ].ubCoverage / 10000;
 
 	for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) {
-		if (Item[iter->usItem].usItemClass == IC_ARMOUR && (*iter)[0]->data.objectStatus > 0 && iter->exists())
+		// sevenfm_AI: check iter->exists() before dereferencing (*iter)[0]
+		if (iter->exists() && Item[iter->usItem].usItemClass == IC_ARMOUR && (*iter)[0]->data.objectStatus > 0)
 		{
 			INT32 iValue2;
 
@@ -230,7 +231,8 @@ INT32 EffectiveArmourLBE( OBJECTTYPE * pObj )
 	iValue = 0;
 	
 	for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) {
-		if (Item[iter->usItem].usItemClass == IC_ARMOUR && (*iter)[0]->data.objectStatus > 0 )
+		// sevenfm_AI: check iter->exists() before dereferencing (*iter)[0]
+		if (iter->exists() && Item[iter->usItem].usItemClass == IC_ARMOUR && (*iter)[0]->data.objectStatus > 0 )
 		{
 			INT32 iValue2;
 
@@ -256,7 +258,8 @@ INT32 ExplosiveEffectiveArmourLBE( OBJECTTYPE * pObj )
 	iValue = 0;
 	
 	for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) {
-		if (Item[iter->usItem].usItemClass == IC_ARMOUR && (*iter)[0]->data.objectStatus > 0 )
+		// sevenfm_AI: check iter->exists() before dereferencing (*iter)[0]
+		if (iter->exists() && Item[iter->usItem].usItemClass == IC_ARMOUR && (*iter)[0]->data.objectStatus > 0 )
 		{
 			INT32 iValue2;
 
@@ -382,7 +385,8 @@ INT32 ExplosiveEffectiveArmour( OBJECTTYPE * pObj )
 	}
 
 	for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) {
-		if (Item[iter->usItem].usItemClass == IC_ARMOUR && (*iter)[0]->data.objectStatus > 0 && iter->exists())
+		// sevenfm_AI: check iter->exists() before dereferencing (*iter)[0]
+		if (iter->exists() && Item[iter->usItem].usItemClass == IC_ARMOUR && (*iter)[0]->data.objectStatus > 0)
 		{
 			INT32 iValue2;
 
@@ -3258,10 +3262,8 @@ INT32 ArmourProtection( SOLDIERTYPE * pTarget, UINT16 ubArmourType, INT16 * pbSt
 		iFailure = PreRandom( 100 ) + 1 - iCoverage;
 		if (iFailure > 0)
 		{
-			if (Armour[ ubArmourType ].ubArmourClass == ARMOURCLASS_VEST && !AmmoTypes[ubAmmoType].ignoreArmour)
-			 	return iImpact/2;
-			else
-				return 0;
+			// sevenfm_AI: missed vest coverage provides no armor protection (fixes phantom iImpact/2 reduction)
+			return 0;
 		}
 		// check for the bullet hitting a weak spot in damaged armour
 		iFailure = PreRandom( 100 ) + 1 - *pbStatus;
@@ -3555,7 +3557,11 @@ INT32 BulletImpact( SOLDIERTYPE *pFirer, BULLET *pBullet, SOLDIERTYPE * pTarget,
 		fFragment = pBullet->fFragment;
 	}
 
-	INT32	iImpact, iFluke, iBonus, iImpactForCrits = 0;
+	// sevenfm_AI: explicitly initialize all locals instead of only the last in comma declaration
+	INT32	iImpact = 0;
+	INT32	iFluke = 0;
+	INT32	iBonus = 0;
+	INT32	iImpactForCrits = 0;
 	INT8	bStatLoss = 0;
 	UINT8	ubAmmoType;
 	BOOLEAN	fFlame = FALSE;
@@ -4953,10 +4959,24 @@ UINT32 CalcThrownChanceToHit(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 ubAimTi
 		iChance -= (bPenalty * (100 - ( EffectiveDexterity( pSoldier, FALSE ) - 10))) / 100;
 	}
 
-	// if iChance exists, but it's a mechanical item being used
-	if ((iChance > 0) && (Item[ usHandItem ].usItemClass == IC_LAUNCHER ))
-		// reduce iChance to hit DIRECTLY by the item's working condition
-		iChance = (iChance * WEAPON_STATUS_MOD(pSoldier->inv[HANDPOS][0]->data.objectStatus)) / 100;
+	// sevenfm_AI: begin - apply launcher condition to both standalone and attached underbarrel grenade launchers
+	if (iChance > 0)
+	{
+		OBJECTTYPE *pLauncher = NULL;
+		if (pSoldier->bWeaponMode == WM_ATTACHED_GL || pSoldier->bWeaponMode == WM_ATTACHED_GL_BURST || pSoldier->bWeaponMode == WM_ATTACHED_GL_AUTO)
+		{
+			pLauncher = FindAttachment(&pSoldier->inv[HANDPOS], usHandItem);
+		}
+		else if (Item[ usHandItem ].usItemClass == IC_LAUNCHER)
+		{
+			pLauncher = &pSoldier->inv[HANDPOS];
+		}
+		if (pLauncher != NULL && pLauncher->exists())
+		{
+			iChance = (iChance * WEAPON_STATUS_MOD((*pLauncher)[0]->data.objectStatus)) / 100;
+		}
+	}
+	// sevenfm_AI: end
 
 	////////////////////////////////////////////////////////////////////////////////////
 	// SANDRO - Bonus CtH for Militia
@@ -6175,7 +6195,8 @@ FLOAT GetOverheatJamThreshold( OBJECTTYPE *pObj )
 		jamthreshold *= modificator;
 	}
 
-	return jamthreshold;
+	// sevenfm_AI: prevent zero threshold causing division by zero in callers
+	return max( 1.0f, jamthreshold );
 }
 
 FLOAT GetOverheatDamageThresholdModifier( OBJECTTYPE *pObj )
@@ -6214,7 +6235,8 @@ FLOAT GetOverheatDamageThreshold( OBJECTTYPE *pObj )
 		damagethreshold *= modificator;
 	}
 
-	return damagethreshold;
+	// sevenfm_AI: prevent zero threshold causing division by zero in callers
+	return max( 1.0f, damagethreshold );
 }
 
 // Flugente: fire item from A to B (intended for mortar shells and launchable grenades)

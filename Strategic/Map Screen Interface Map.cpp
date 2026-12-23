@@ -3746,7 +3746,8 @@ void ShowEnemyGroupsInMotion( INT16 sX, INT16 sY )
 	//while( curr->next )
 	while (curr)
 	{
-		if (!curr->fPlayer && curr->ubSectorX == sX && curr->ubSectorY == sY && curr->ubSectorZ == 0)
+		// sevenfm_AI: guard against null pEnemyGroup before accessing enemy group fields
+		if (!curr->fPlayer && curr->pEnemyGroup != NULL && curr->ubSectorX == sX && curr->ubSectorY == sY && curr->ubSectorZ == 0)
 		{
 			if (curr->ubNextX != sX || curr->ubNextY != sY)
 			{

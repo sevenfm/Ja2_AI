@@ -162,7 +162,7 @@ void MakeClosestEnemyChosenOne()
 
 void PossiblyMakeThisEnemyChosenOne( SOLDIERTYPE * pSoldier )
 {
-	INT32		iAPCost, iPathCost;
+	INT32		iAPCost = 0, iPathCost = 0;
 	//INT8		bOldKeys;
 	INT8		bPanicTrigger;
 	INT32		sPanicTriggerGridNo;
@@ -239,7 +239,7 @@ INT8 PanicAI(SOLDIERTYPE *pSoldier, UINT8 ubCanMove)
 {
 	BOOLEAN		fFoundRoute = FALSE;
 	INT8		bSlot;
-	INT32		iPathCost;
+	INT32		iPathCost = 0;
 	INT8		bPanicTrigger;
 	INT32		sPanicTriggerGridNo;
 	UINT16		usMovementMode;

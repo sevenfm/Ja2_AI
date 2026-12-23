@@ -1831,8 +1831,11 @@ INT8 CalcInterruptDuelPts(SOLDIERTYPE * pSoldier, UINT8 ubOpponentID, BOOLEAN fU
 			iPoints += iBonus;
 			if (fLog) DebugMiscInfo(String("knife in hand %d", iBonus));
 		}
+		// sevenfm_AI: require empty offhand and standing stance to prevent offhand pistol abuse with Martial Arts interrupt bonus
 		else if (ubDistance < TACTICAL_RANGE / 4 &&
-			(!pSoldier->inv[HANDPOS].exists() || Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_PUNCH) &&			
+			(!pSoldier->inv[HANDPOS].exists() || Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_PUNCH) &&
+			!pSoldier->inv[SECONDHANDPOS].exists() &&
+			pSoldier->AnimEndHeight() == ANIM_STAND &&
 			HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 		{
 			//iBonus = NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT);
