@@ -29,15 +29,6 @@ ActionTypes =
 	ACTIONTYPE_SODAMACHINE = 4,
 }
 
--- state of a hackable computer, stored per luaactionid via Get/SetModderLUAFact
-ActionState =
-{
-	STATE_OK = 0,				-- starting state, we can hack this
-	STATE_END = 1,				-- computer is shut down and cannot be used
-	STATE_GAVEREWARD_OK = 2,	-- computer is still useable, we already got whatever reward there was
-	STATE_GAVEREWARD_END = 3,	-- computer is shut down and cannot be used, we already got whatever reward there was
-}
-
 -- stat ids accepted by GiveExp (mirrors Campaign.h)
 Stat =
 {
@@ -56,9 +47,11 @@ Stat =
 
 -- travnik: reserved luaactionid slots for this mod. Add your own entries here and
 -- reference their number from <luaactionid> in InteractiveActions.xml.
--- The id is also used as an index into the C++ ModderLUAFact store, whose valid
--- range is 0..MODDER_LUA_DATA_MAX-1 (=0..999). Ids >= 1000 are silently rejected by
--- Get/SetModderLUAFact, so keep custom ids well below 1000.
+-- One-time objects (SAM console, bookshelf) are made single-use through the
+-- per-object <usUses> in the xml, which is persisted per object instance
+-- (sector + gridno + level) in the savegame. Do NOT gate one-time state on
+-- Get/SetModderLUAFact here: that store is not saved and is keyed by a single
+-- global id, so it cannot tell two objects in different sectors apart.
 ModSpecificActions =
 {
 	-- |||||||||||||||||||||||||||||||||| computers |||||||||||||||||||||||||||||||||||||
@@ -75,10 +68,8 @@ Messages =
 {
 	SAM_SUCCESS		= "We downloaded the data of the air defence system.",
 	SAM_FAIL		= "The air defence console is protected. We need a skilled hacker.",
-	SAM_DONE		= "There is nothing left to take from this console.",
 	BOOKS_SUCCESS	= "We find some useful information among the books.",
 	BOOKS_FAIL		= "We cannot make sense of this text.",
-	BOOKS_DONE		= "We have already searched this shelf.",
 }
 
 -- Handle the result of an interactive action that has a special id set in the xml.
@@ -102,21 +93,15 @@ function HandleInteractiveActionResult(ctx)
 
 		-- SAM control console. Note: with no <hackerskill> background the soldier's
 		-- skill is 0, so this branch currently always fails; the success path is ready
-		-- for when the hacking skill is enabled.
+		-- for when the hacking skill is enabled. The console is single-use (<usUses>1):
+		-- after a successful hack it is no longer offered, so the reward cannot be farmed.
 		if ( ctx.sLuaactionid == ModSpecificActions.COMPUTER_SAM_CONSOLE ) then
 
-			if ( GetModderLUAFact(ctx.sLuaactionid) == ActionState.STATE_OK ) then
-
-				if ( success ) then
-					SetScreenMsg(FontColour.FONT_MCOLOR_LTGREEN, Messages.SAM_SUCCESS)
-					GiveExp(ctx.ubId, Stat.WISDOMAMT, 25)
-					SetModderLUAFact(ctx.sLuaactionid, ActionState.STATE_GAVEREWARD_OK)
-				else
-					SetScreenMsg(FontColour.FONT_MCOLOR_RED, Messages.SAM_FAIL)
-				end
-
+			if ( success ) then
+				SetScreenMsg(FontColour.FONT_MCOLOR_LTGREEN, Messages.SAM_SUCCESS)
+				GiveExp(ctx.ubId, Stat.WISDOMAMT, 25)
 			else
-				SetScreenMsg(FontColour.FONT_MCOLOR_DKWHITE, Messages.SAM_DONE)
+				SetScreenMsg(FontColour.FONT_MCOLOR_RED, Messages.SAM_FAIL)
 			end
 
 			return
@@ -126,22 +111,15 @@ function HandleInteractiveActionResult(ctx)
 	elseif ( ctx.usActionType == ActionTypes.ACTIONTYPE_READFILE ) then
 
 		-- Bookshelf. Reading is governed by wisdom, so this succeeds for most mercs.
-		-- The reward is granted only once per bookshelf id (stored in ModderLUAFact),
-		-- so the shelf cannot be used to farm wisdom endlessly.
+		-- The shelf is single-use (<usUses>1): after a successful read it is no longer
+		-- offered, so wisdom cannot be farmed from it (per object, across save/load).
 		if ( ctx.sLuaactionid == ModSpecificActions.READING_OLD_BOOKS ) then
 
-			if ( GetModderLUAFact(ctx.sLuaactionid) == ActionState.STATE_OK ) then
-
-				if ( success ) then
-					SetScreenMsg(FontColour.FONT_MCOLOR_DKWHITE, Messages.BOOKS_SUCCESS)
-					GiveExp(ctx.ubId, Stat.WISDOMAMT, 10)
-					SetModderLUAFact(ctx.sLuaactionid, ActionState.STATE_GAVEREWARD_OK)
-				else
-					SetScreenMsg(FontColour.FONT_MCOLOR_RED, Messages.BOOKS_FAIL)
-				end
-
+			if ( success ) then
+				SetScreenMsg(FontColour.FONT_MCOLOR_DKWHITE, Messages.BOOKS_SUCCESS)
+				GiveExp(ctx.ubId, Stat.WISDOMAMT, 10)
 			else
-				SetScreenMsg(FontColour.FONT_MCOLOR_DKWHITE, Messages.BOOKS_DONE)
+				SetScreenMsg(FontColour.FONT_MCOLOR_RED, Messages.BOOKS_FAIL)
 			end
 
 			return

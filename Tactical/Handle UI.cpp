@@ -4736,6 +4736,13 @@ BOOLEAN UIMouseOnValidAttackLocation( SOLDIERTYPE *pSoldier )
 	// travnik: interactive actions - Flugente port (r8278)
 	if ( ubItemCursor == INTERACTIVEACTIONCURS )
 	{
+		// travnik: merc and camera must be on the same level, otherwise the click would
+		// trigger a ground-floor action through the ceiling (review 2.3).
+		if ( pSoldier->pathing.bLevel != gsInterfaceLevel )
+		{
+			return FALSE;
+		}
+
 		// travnik: unlike handcuffs/apply-item, the target here is a structure tile,
 		// not a soldier, so do not redirect the map position to a found target soldier.
 		UINT16 structindex;

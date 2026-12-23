@@ -106,6 +106,13 @@ BOOLEAN LoadCursorData(UINT32 uiCursorIndex)
 
 		if ( gpCursorFileDatabase[ pCurImage->uiFileIndex ].fLoaded == FALSE )
 		{
+			// travnik: a previous attempt to load this .sti already failed - do not retry on
+			// every frame, otherwise CreateImage()/VFS is re-run (~60x/sec) and DbgMessage spams.
+			if ( gpCursorFileDatabase[ pCurImage->uiFileIndex ].ubFlags & CURSOR_FILE_LOAD_FAILED )
+			{
+				return( FALSE );
+			}
+
 			//
 			// The file containing the video object hasn't been loaded yet. Let's load it now
 			//
@@ -131,6 +138,8 @@ BOOLEAN LoadCursorData(UINT32 uiCursorIndex)
 				hImage = CreateImage( (CHAR8 *)gpCursorFileDatabase[ pCurImage->uiFileIndex ].ubFilename, IMAGE_ALLDATA );
 				if (hImage == NULL)
 				{
+					// travnik: remember the failure so we don't re-open the missing file every frame
+					gpCursorFileDatabase[ pCurImage->uiFileIndex ].ubFlags |= CURSOR_FILE_LOAD_FAILED;
 					return( FALSE );
 				}
 
@@ -139,6 +148,8 @@ BOOLEAN LoadCursorData(UINT32 uiCursorIndex)
 
 				if ( !AddVideoObject( &VideoObjectDescription, &( gpCursorFileDatabase[ pCurImage->uiFileIndex ].uiIndex) ) )
 				{
+					// travnik: remember the failure so we don't re-open the missing file every frame
+					gpCursorFileDatabase[ pCurImage->uiFileIndex ].ubFlags |= CURSOR_FILE_LOAD_FAILED;
 					return( FALSE );
 				}
 

@@ -38,11 +38,14 @@ namespace InteractiveActions
 	INT32 TryHandleItem( SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT16 usHandItem, BOOLEAN fFromUI );
 
 	// travnik: resolve the default result of an action (called directly or from lua).
-	void DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSuccess );
+	// Returns TRUE only if the action really succeeded (e.g. a soda was actually bought);
+	// the caller uses this to decide whether to consume a finite <usUses> use.
+	BOOLEAN DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSuccess );
 
 	// travnik: single execution point for an action result. This is the seam that would be
 	// replaced by UpdateMultiTurnAction() if the feature is migrated to the MTA system.
-	void ExecuteResult( SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT16 possibleaction, INT32 difficulty, INT32 luaactionid, UINT16 skill );
+	// Returns TRUE only if the action really succeeded (see DefaultResult).
+	BOOLEAN ExecuteResult( SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT16 possibleaction, INT32 difficulty, INT32 luaactionid, UINT16 skill );
 
 	// travnik: UI cursor for the interactive structure under the mouse (returns a UICursor id).
 	UINT8 GetCursor( SOLDIERTYPE* pSoldier, INT32 sGridNo, UINT32 uiCursorFlags );

@@ -55,8 +55,8 @@ namespace InteractiveActions
 }
 
 // travnik: persistent per-object use counters. Keyed by the object instance
-// (sector + base gridno), value = number of successful uses so far. Only objects with a
-// finite <usUses> limit are stored; unlimited objects never create an entry.
+// (sector + base gridno + level), value = number of successful uses so far. Only objects
+// with a finite <usUses> limit are stored; unlimited objects never create an entry.
 namespace InteractiveActions
 {
 	namespace
@@ -67,59 +67,84 @@ namespace InteractiveActions
 			INT16	sectorY;
 			INT8	sectorZ;
 			INT32	gridNo;
+			INT8	bLevel;
 
 			bool operator<( const ObjectKey& other ) const
 			{
 				if ( sectorX != other.sectorX ) return sectorX < other.sectorX;
 				if ( sectorY != other.sectorY ) return sectorY < other.sectorY;
 				if ( sectorZ != other.sectorZ ) return sectorZ < other.sectorZ;
-				return gridNo < other.gridNo;
+				if ( gridNo != other.gridNo ) return gridNo < other.gridNo;
+				return bLevel < other.bLevel;
 			}
 		};
 
 		std::map<ObjectKey, UINT16> gObjectUses;
 
 		// travnik: number of successful uses recorded for this object instance (0 if none).
-		UINT16 GetObjectUses( INT32 sGridNo )
+		UINT16 GetObjectUses( INT32 sGridNo, INT8 bLevel )
 		{
 			ObjectKey key;
 			key.sectorX = gWorldSectorX;
 			key.sectorY = gWorldSectorY;
 			key.sectorZ = gbWorldSectorZ;
 			key.gridNo = sGridNo;
+			key.bLevel = bLevel;
 
 			std::map<ObjectKey, UINT16>::const_iterator it = gObjectUses.find( key );
 			return ( it != gObjectUses.end() ) ? it->second : 0;
 		}
 
 		// travnik: record one more successful use for this object instance.
-		void AddObjectUse( INT32 sGridNo )
+		void AddObjectUse( INT32 sGridNo, INT8 bLevel )
 		{
 			ObjectKey key;
 			key.sectorX = gWorldSectorX;
 			key.sectorY = gWorldSectorY;
 			key.sectorZ = gbWorldSectorZ;
 			key.gridNo = sGridNo;
+			key.bLevel = bLevel;
 
 			UINT16 usUses = gObjectUses[key];
 			if ( usUses < 0xFFFF )
 				gObjectUses[key] = (UINT16)( usUses + 1 );
 		}
 
+		// travnik: TRUE if pStruct sits on the requested floor. usLevel 0 = ground, otherwise
+		// roof. FindStructure() returns the first STRUCTURE_GENERIC on a tile regardless of
+		// floor, so without this filter a merc on the roof could interact with a computer/water
+		// tap on the ground floor through the ceiling (review 2.3).
+		BOOLEAN StructureOnRequestedLevel( const STRUCTURE* pStruct, UINT8 usLevel )
+		{
+			if ( usLevel == 0 )
+				return ( pStruct->sCubeOffset == STRUCTURE_ON_GROUND );
+
+			return ( pStruct->sCubeOffset != STRUCTURE_ON_GROUND );
+		}
+
 		// travnik: resolve the base gridno of the interactive structure at sGridNo, so the
-		// use counter is keyed by the same instance PossibleAtGridNo matches (multi-tile aware).
-		// Returns sGridNo unchanged when no base structure is found.
-		INT32 GetObjectBaseGridNo( INT32 sGridNo )
+		// use counter is keyed by the same instance PossibleAtGridNo matches (multi-tile and
+		// floor aware). Returns sGridNo unchanged when no matching base structure is found.
+		INT32 GetObjectBaseGridNo( INT32 sGridNo, UINT8 usLevel )
 		{
 			if ( TileIsOutOfBounds( sGridNo ) )
 				return sGridNo;
 
-			STRUCTURE* pStruct = FindStructure( sGridNo, (STRUCTURE_GENERIC) );
-			if ( pStruct && !( pStruct->fFlags & STRUCTURE_BASE_TILE ) )
+			for ( STRUCTURE* pStruct = FindStructure( sGridNo, (STRUCTURE_GENERIC) );
+				  pStruct != NULL;
+				  pStruct = FindNextStructure( pStruct, (STRUCTURE_GENERIC) ) )
 			{
-				STRUCTURE* pBase = FindBaseStructure( pStruct );
-				if ( pBase )
-					return pBase->sGridNo;
+				if ( !StructureOnRequestedLevel( pStruct, usLevel ) )
+					continue;
+
+				if ( !( pStruct->fFlags & STRUCTURE_BASE_TILE ) )
+				{
+					STRUCTURE* pBase = FindBaseStructure( pStruct );
+					if ( pBase )
+						return pBase->sGridNo;
+				}
+
+				return sGridNo;
 			}
 
 			return sGridNo;
@@ -134,107 +159,128 @@ UINT16 InteractiveActions::PossibleAtGridNo( INT32 sGridNo, UINT8 usLevel, UINT1
 	if ( TileIsOutOfBounds( sGridNo ) )
 		return STRUCTURE_NO_ACTION;
 
-	STRUCTURE * pStruct = FindStructure( sGridNo, (STRUCTURE_GENERIC) );
-	if ( pStruct )
+	// travnik: a tile can hold several STRUCTURE_GENERIC structures (e.g. a table and an
+	// object on top of it) on different floors. Walk the whole list via FindNextStructure and
+	// only consider structures on the requested floor - otherwise a merc on the roof could
+	// interact with a ground-floor computer through the ceiling and any second structure on
+	// the tile was never inspected (review 2.3).
+	for ( STRUCTURE* pStruct = FindStructure( sGridNo, (STRUCTURE_GENERIC) );
+		  pStruct != NULL;
+		  pStruct = FindNextStructure( pStruct, (STRUCTURE_GENERIC) ) )
 	{
-		// if this is a multi-tile structure, be sure to use the base gridno
-		if ( !(pStruct->fFlags & STRUCTURE_BASE_TILE) )
-		{
-			pStruct = FindBaseStructure( pStruct );
+		if ( !StructureOnRequestedLevel( pStruct, usLevel ) )
+			continue;
 
-			if ( !pStruct )
-				return STRUCTURE_NO_ACTION;
+		// if this is a multi-tile structure, be sure to use the base gridno. Keep the loop
+		// variable intact - FindNextStructure() needs the original structure to advance.
+		STRUCTURE* pCandidate = pStruct;
+
+		if ( !(pCandidate->fFlags & STRUCTURE_BASE_TILE) )
+		{
+			pCandidate = FindBaseStructure( pCandidate );
+
+			if ( !pCandidate )
+				continue;
 		}
 
-		LEVELNODE* pNode = FindLevelNodeBasedOnStructure( pStruct->sGridNo, pStruct );
+		LEVELNODE* pNode = FindLevelNodeBasedOnStructure( pCandidate->sGridNo, pCandidate );
 
-		if ( pNode )
+		if ( !pNode )
+			continue;
+
+		// travnik: pDBStructureRef/pDBStructure may be NULL for structures without DB data
+		// (they are dereferenced below to read usStructureNumber) - skip those candidates.
+		if ( !pCandidate->pDBStructureRef || !pCandidate->pDBStructureRef->pDBStructure )
+			continue;
+
+		UINT16 usIndex = pNode->usIndex;
+		UINT32 uiTileType = 0;
+		if ( !GetTileType( usIndex, &uiTileType ) || uiTileType >= NUMBEROFTILETYPES )
+			continue;
+
+		BOOLEAN foundmatch_precise	= FALSE;
+		BOOLEAN foundmatch_sector	= FALSE;
+		BOOLEAN foundmatch_any		= FALSE;
+
+		UINT8 sector = SECTOR( gWorldSectorX, gWorldSectorY );
+
+		// travnik: the tileset filename of the tile we are standing on, compared against
+		// the xml <szTileSetName>. Tileset 0 (GENERIC 1) is used as a fallback when the
+		// current tileset has no entry for this tile type.
+		// travnik: giCurrentTilesetID can be -1 (no world loaded) and gTilesets[] holds
+		// MAX_TILESETS entries (NUM_TILESETS no longer caps the tileset count) - validate
+		// the index before using it, otherwise a stale/-1 id reads out of bounds.
+		const char* szTileSetName = NULL;
+		if ( giCurrentTilesetID >= 0 && giCurrentTilesetID < MAX_TILESETS &&
+			 gTilesets[giCurrentTilesetID].TileSurfaceFilenames[uiTileType][0] )
+			szTileSetName = gTilesets[giCurrentTilesetID].TileSurfaceFilenames[uiTileType];
+		else if ( gTilesets[0].TileSurfaceFilenames[uiTileType][0] )
+			szTileSetName = gTilesets[0].TileSurfaceFilenames[uiTileType];
+
+		int foundindex = 0;
+
+		if ( szTileSetName )
 		{
-			UINT16 usIndex = pNode->usIndex;
-			UINT32 uiTileType = 0;
-			if ( GetTileType( usIndex, &uiTileType ) && uiTileType < NUMBEROFTILETYPES )
+			for ( size_t i = 0; i < gStructures.size(); ++i )
 			{
-				BOOLEAN foundmatch_precise	= FALSE;
-				BOOLEAN foundmatch_sector	= FALSE;
-				BOOLEAN foundmatch_any		= FALSE;
+				const Structure& structure = gStructures[i];
 
-				UINT8 sector = SECTOR( gWorldSectorX, gWorldSectorY );
+				// travnik: no arbitrary 11-char limit - compare the whole name, so tilesets
+				// with longer names (e.g. jailstuf.sti, basefrn1.sti) match correctly.
+				if ( _stricmp( szTileSetName, structure.szTileSetName ) )
+					continue;
 
-				// travnik: the tileset filename of the tile we are standing on, compared against
-				// the xml <szTileSetName>. Tileset 0 (GENERIC 1) is used as a fallback when the
-				// current tileset has no entry for this tile type.
-				const char* szTileSetName = NULL;
-				if ( gTilesets[giCurrentTilesetID].TileSurfaceFilenames[uiTileType][0] )
-					szTileSetName = gTilesets[giCurrentTilesetID].TileSurfaceFilenames[uiTileType];
-				else if ( gTilesets[0].TileSurfaceFilenames[uiTileType][0] )
-					szTileSetName = gTilesets[0].TileSurfaceFilenames[uiTileType];
+				const std::vector<UINT16>& tileindexvec = structure.tileindexvector;
+				if ( std::find( tileindexvec.begin(), tileindexvec.end(), pCandidate->pDBStructureRef->pDBStructure->usStructureNumber ) == tileindexvec.end() )
+					continue;
 
-				int foundindex = 0;
-
-				if ( szTileSetName )
+				// travnik: the sector must match before this entry can win. The old code set
+				// foundmatch_sector/foundindex *before* checking sLevel and gridno, which let a
+				// sector-only entry shadow a precise entry that also matched.
+				if ( structure.sector == sector && structure.sectorlevel == gbWorldSectorZ )
 				{
-					for ( size_t i = 0; i < gStructures.size(); ++i )
+					// an entry with a specific gridno only matches if that gridno is ours
+					const std::vector<INT32>& gridnovec = structure.gridnovector;
+					if ( !gridnovec.empty() &&
+						 std::find( gridnovec.begin(), gridnovec.end(), pCandidate->sGridNo ) == gridnovec.end() )
+						continue;
+
+					if ( structure.sLevel == usLevel || structure.sLevel == -1 )
 					{
-						const Structure& structure = gStructures[i];
-
-						// travnik: no arbitrary 11-char limit - compare the whole name, so tilesets
-						// with longer names (e.g. jailstuf.sti, basefrn1.sti) match correctly.
-						if ( _stricmp( szTileSetName, structure.szTileSetName ) )
-							continue;
-
-						const std::vector<UINT16>& tileindexvec = structure.tileindexvector;
-						if ( std::find( tileindexvec.begin(), tileindexvec.end(), pStruct->pDBStructureRef->pDBStructure->usStructureNumber ) == tileindexvec.end() )
-							continue;
-
-						// travnik: the sector must match before this entry can win. The old code set
-						// foundmatch_sector/foundindex *before* checking sLevel and gridno, which let a
-						// sector-only entry shadow a precise entry that also matched.
-						if ( structure.sector == sector && structure.sectorlevel == gbWorldSectorZ )
+						if ( !gridnovec.empty() )
 						{
-							// an entry with a specific gridno only matches if that gridno is ours
-							const std::vector<INT32>& gridnovec = structure.gridnovector;
-							if ( !gridnovec.empty() &&
-								 std::find( gridnovec.begin(), gridnovec.end(), pStruct->sGridNo ) == gridnovec.end() )
-								continue;
-
-							if ( structure.sLevel == usLevel || structure.sLevel == -1 )
-							{
-								if ( !gridnovec.empty() )
-								{
-									foundmatch_precise = TRUE;
-									foundindex = i;
-									break;
-								}
-
-								if ( !foundmatch_sector )
-								{
-									foundmatch_sector = TRUE;
-									foundindex = i;
-								}
-							}
+							foundmatch_precise = TRUE;
+							foundindex = i;
+							break;
 						}
-						// some actions can be defined everywhere
-						else if ( !foundmatch_sector && !foundmatch_precise && structure.sector == -1 && structure.sectorlevel == -1 )
+
+						if ( !foundmatch_sector )
 						{
-							foundmatch_any = TRUE;
+							foundmatch_sector = TRUE;
 							foundindex = i;
 						}
 					}
 				}
-
-				if ( foundmatch_any || foundmatch_sector || foundmatch_precise )
+				// some actions can be defined everywhere
+				else if ( !foundmatch_sector && !foundmatch_precise && structure.sector == -1 && structure.sectorlevel == -1 )
 				{
-					// travnik: a finite-use object (<usUses>) that has been used up is no
-					// longer interactive - the cursor and HandleItem both stop offering it.
-					if ( gStructures[foundindex].usUses > 0 &&
-						 GetObjectUses( pStruct->sGridNo ) >= gStructures[foundindex].usUses )
-						return STRUCTURE_NO_ACTION;
-
-					arusStructIndex = (UINT16)foundindex;
-
-					return gStructures[foundindex].sActionType;
+					foundmatch_any = TRUE;
+					foundindex = i;
 				}
 			}
+		}
+
+		if ( foundmatch_any || foundmatch_sector || foundmatch_precise )
+		{
+			// travnik: a finite-use object (<usUses>) that has been used up is no
+			// longer interactive - the cursor and HandleItem both stop offering it.
+			if ( gStructures[foundindex].usUses > 0 &&
+				 GetObjectUses( pCandidate->sGridNo, (INT8)usLevel ) >= gStructures[foundindex].usUses )
+				continue;
+
+			arusStructIndex = (UINT16)foundindex;
+
+			return gStructures[foundindex].sActionType;
 		}
 	}
 
@@ -352,10 +398,10 @@ INT16 InteractiveActions::GetAPs( SOLDIERTYPE *pSoldier, UINT16 usActionType )
 	return sAPCost;
 }
 
-void InteractiveActions::ExecuteResult( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT16 possibleaction, INT32 difficulty, INT32 luaactionid, UINT16 skill )
+BOOLEAN InteractiveActions::ExecuteResult( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT16 possibleaction, INT32 difficulty, INT32 luaactionid, UINT16 skill )
 {
 	if ( !pSoldier )
-		return;
+		return FALSE;
 
 	// call lua with the action id - perhaps we might do something special here
 	if ( luaactionid >= 0 )
@@ -374,15 +420,17 @@ void InteractiveActions::ExecuteResult( SOLDIERTYPE *pSoldier, INT32 sGridNo, UI
 
 		// travnik: if the lua script is unavailable, degrade to the built-in result
 		// instead of leaving the action without any outcome.
-		if ( !HandleLuaResult( ctx ) )
+		if ( HandleLuaResult( ctx ) )
 		{
-			DefaultResult( sGridNo, pSoldier->ubID, (skill >= difficulty) );
+			// travnik: the scripted outcome is gated on the same skill check the script uses,
+			// so this is the action's real success (review 2.5).
+			return ( skill >= difficulty );
 		}
+
+		return DefaultResult( sGridNo, pSoldier->ubID, (skill >= difficulty) );
 	}
-	else
-	{
-		DefaultResult( sGridNo, pSoldier->ubID, (skill >= difficulty) );
-	}
+
+	return DefaultResult( sGridNo, pSoldier->ubID, (skill >= difficulty) );
 }
 
 void InteractiveActions::DoAction( INT32 sGridNo, SOLDIERTYPE *pSoldier )
@@ -434,18 +482,21 @@ void InteractiveActions::DoAction( INT32 sGridNo, SOLDIERTYPE *pSoldier )
 	// travnik: single execution point for the action result. In the original this
 	// either starts a multi-turn action (MTA_HACK) or resolves right away; keeping
 	// this switch in one place makes a later MTA migration a local change.
-	ExecuteResult( pSoldier, sGridNo, possibleaction, difficulty, luaactionid, skill );
+	// travnik: the returned value is the action's REAL success - a failed purchase or a
+	// full inventory (item dropped to the ground instead of handed over) must not consume
+	// a finite <usUses> use (review 2.5).
+	BOOLEAN fRealSuccess = ExecuteResult( pSoldier, sGridNo, possibleaction, difficulty, luaactionid, skill );
 
 	// travnik: on success, record one use of this object (only objects with a finite
 	// <usUses> limit are stored). Once the limit is reached the action stops being offered.
-	if ( gStructures[structindex].usUses > 0 && skill >= difficulty )
+	if ( gStructures[structindex].usUses > 0 && fRealSuccess )
 	{
-		const INT32 sObjectGridNo = GetObjectBaseGridNo( sGridNo );
-		AddObjectUse( sObjectGridNo );
+		const INT32 sObjectGridNo = GetObjectBaseGridNo( sGridNo, pSoldier->pathing.bLevel );
+		AddObjectUse( sObjectGridNo, pSoldier->pathing.bLevel );
 
 		// travnik: variant C - tell the player once, the moment the object is used up,
 		// so hiding the cursor afterwards is not confusing (CODING_GUIDELINES, no %s).
-		if ( GetObjectUses( sObjectGridNo ) >= gStructures[structindex].usUses )
+		if ( GetObjectUses( sObjectGridNo, pSoldier->pathing.bLevel ) >= gStructures[structindex].usUses )
 		{
 			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szInteractiveActionText[STR_INTERACTIVE_DEPLETED] );
 		}
@@ -495,7 +546,25 @@ INT32 InteractiveActions::TryHandleItem( SOLDIERTYPE* pSoldier, INT32 sGridNo, U
 	// Calculate AP costs... (movement plus the interactive action's own AP cost, which
 	// the movement plot above does not include).
 	INT16 sAPCost = 0;
-	sAPCost += PlotPath( pSoldier, sActionGridNo, NO_COPYROUTE, FALSE, TEMPORARY, (UINT16)pSoldier->usMovementMode, NOT_STEALTH, FORWARD, pSoldier->bActionPoints );
+	INT16 sMoveAPCost = 0;
+
+	// travnik: when we are not standing on the action tile, the movement part must be a real
+	// path. PlotPath() returns 0 (not -1) when no path exists, so a missing path would make
+	// EnoughPoints() pass, SetUIBusy() would lock the UI and EVENT_InternalGetNewSoldierPath()
+	// would then fail without ever releasing the lock - a turn-based deadlock. Treat a
+	// non-positive movement plot as "cannot get there". (When already on the tile the plot is
+	// trivially 0, so we simply skip it.)
+	if ( pSoldier->sGridNo != sActionGridNo )
+	{
+		sMoveAPCost = (INT16)PlotPath( pSoldier, sActionGridNo, NO_COPYROUTE, FALSE, TEMPORARY, (UINT16)pSoldier->usMovementMode, NOT_STEALTH, FORWARD, pSoldier->bActionPoints );
+
+		if ( sMoveAPCost <= 0 )
+		{
+			return ITEM_HANDLE_CANNOT_GETTO_LOCATION;
+		}
+	}
+
+	sAPCost += sMoveAPCost;
 	sAPCost += GetAPs( pSoldier, possibleaction );
 
 	if ( !EnoughPoints( pSoldier, sAPCost, 0, fFromUI ) )
@@ -517,8 +586,16 @@ INT32 InteractiveActions::TryHandleItem( SOLDIERTYPE* pSoldier, INT32 sGridNo, U
 		pSoldier->aiData.bPendingActionData3 = (INT8)(possibleaction);
 		pSoldier->aiData.ubPendingActionAnimCount = 0;
 
-		// WALK UP TO DEST FIRST
-		pSoldier->EVENT_InternalGetNewSoldierPath( sActionGridNo, pSoldier->usMovementMode, FALSE, TRUE );
+		// WALK UP TO DEST FIRST. If the soldier cannot actually start moving (no path,
+		// collapsed, ...), roll the pending action and the UI lock back so the turn does not
+		// stay locked forever.
+		if ( !pSoldier->EVENT_InternalGetNewSoldierPath( sActionGridNo, pSoldier->usMovementMode, FALSE, TRUE ) )
+		{
+			pSoldier->aiData.ubPendingAction = NO_PENDING_ACTION;
+			UnSetUIBusy( pSoldier->ubID );
+
+			return ITEM_HANDLE_CANNOT_GETTO_LOCATION;
+		}
 	}
 	else
 	{
@@ -532,7 +609,7 @@ INT32 InteractiveActions::TryHandleItem( SOLDIERTYPE* pSoldier, INT32 sGridNo, U
 	return ITEM_HANDLE_OK;
 }
 
-void InteractiveActions::DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSuccess )
+BOOLEAN InteractiveActions::DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSuccess )
 {
 	SOLDIERTYPE* pSoldier = NULL;
 	if ( ubID != NOBODY )
@@ -540,11 +617,11 @@ void InteractiveActions::DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSucc
 
 	// we need a valid soldier and a valid object
 	if ( !pSoldier )
-		return;
+		return FALSE;
 
 	// needs to be a valid location
 	if ( TileIsOutOfBounds( sGridNo ) )
-		return;
+		return FALSE;
 
 	UINT16 structindex;
 	UINT16 possibleaction = PossibleAtGridNo( sGridNo, pSoldier->pathing.bLevel, structindex );
@@ -552,7 +629,12 @@ void InteractiveActions::DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSucc
 	// travnik: nothing to resolve (e.g. a lua action id on a grid that is no longer
 	// interactive) - bail out instead of touching gStructures[0].
 	if ( possibleaction == STRUCTURE_NO_ACTION )
-		return;
+		return FALSE;
+
+	// travnik: TRUE only if the action really succeeded. For actions that grant an item this
+	// means the item was actually placed (inventory or ground); a failed grant must not
+	// consume a finite <usUses> use (review 2.5).
+	BOOLEAN fRealSuccess = aSuccess;
 
 	switch ( possibleaction )
 	{
@@ -564,9 +646,9 @@ void InteractiveActions::DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSucc
 
 				// travnik: a successful hack may grant the item set in the xml (<usItemIndex>).
 				UINT16 usGrantItem = gStructures[structindex].usItemIndex;
-				if ( usGrantItem != 0 && usGrantItem < MAXITEMS && CreateItem( usGrantItem, 100, &gTempObject ) )
+				if ( usGrantItem != 0 && usGrantItem < MAXITEMS )
 				{
-					AutoPlaceObjectAnywhere( pSoldier, &gTempObject, TRUE );
+					fRealSuccess = ( CreateItem( usGrantItem, 100, &gTempObject ) && AutoPlaceObjectAnywhere( pSoldier, &gTempObject, TRUE ) );
 				}
 			}
 			else
@@ -584,9 +666,9 @@ void InteractiveActions::DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSucc
 
 				// travnik: a successful read may grant the item set in the xml (<usItemIndex>).
 				UINT16 usGrantItem = gStructures[structindex].usItemIndex;
-				if ( usGrantItem != 0 && usGrantItem < MAXITEMS && CreateItem( usGrantItem, 100, &gTempObject ) )
+				if ( usGrantItem != 0 && usGrantItem < MAXITEMS )
 				{
-					AutoPlaceObjectAnywhere( pSoldier, &gTempObject, TRUE );
+					fRealSuccess = ( CreateItem( usGrantItem, 100, &gTempObject ) && AutoPlaceObjectAnywhere( pSoldier, &gTempObject, TRUE ) );
 				}
 			}
 			else
@@ -629,10 +711,15 @@ void InteractiveActions::DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSucc
 				}
 			}
 
+			// travnik: the purchase only counts as a use if the item was actually handed over.
+			fRealSuccess = FALSE;
+
 			if ( aSuccess )
 			{
 				if ( CreateItem( usSodaIndex, 100, &gTempObject ) && AutoPlaceObjectAnywhere( pSoldier, &gTempObject, TRUE ) )
 				{
+					fRealSuccess = TRUE;
+
 					// travnik: charge the player - AddTransactionToPlayersBook does balance += amount,
 					// so spending must be passed as a negative value (see Strategic/LuaInitNPCs.cpp).
 					AddTransactionToPlayersBook( TRANSFER_FUNDS_TO_MERC, pSoldier->ubProfile, GetWorldTotalMin(), -(INT32)Item[usSodaIndex].usPrice );
@@ -652,42 +739,55 @@ void InteractiveActions::DefaultResult( INT32 sGridNo, UINT8 ubID, BOOLEAN aSucc
 	default:
 		break;
 	}
+
+	return fRealSuccess;
 }
 
 UINT8 InteractiveActions::GetCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT32 uiCursorFlags )
 {
-	// travnik: only show the interactive cursor on the level the camera is on (same check
-	// as HandleHandcuffCursor/HandleApplyItemCursor), so it does not trigger through a roof.
-	if ( pSoldier->pathing.bLevel != gsInterfaceLevel )
-		return NO_UICURSOR;
-
 	// DRAW PATH TO GUY
 	HandleUIMovementCursor( pSoldier, uiCursorFlags, sGridNo, MOVEUI_TARGET_INTERACTIVEACTION );
 
 	UINT16 structindex;
 	UINT16 possibleaction = PossibleAtGridNo( sGridNo, pSoldier->pathing.bLevel, structindex );
 
+	// travnik: the merc and the camera must be on the same level. The reference returned
+	// NO_UICURSOR here, which made the mouse cursor disappear entirely (Interface Cursors
+	// maps NO_UICURSOR to VIDEO_NO_CURSOR). Mirror HandleHandcuffCursor/HandleApplyItemCursor
+	// and return a visible red cursor instead; only a same-level action can turn grey.
+	BOOLEAN fSameLevel = ( pSoldier->pathing.bLevel == gsInterfaceLevel );
+
 	UINT16 skill = GetSkill( pSoldier, sGridNo, pSoldier->pathing.bLevel, possibleaction );
 
 	// travnik: grey = the action will succeed, red = it will fail. Compare the actual skill
 	// against the xml difficulty (the reference used a plain "skill != 0" test).
-	BOOLEAN fWillSucceed = ( possibleaction != STRUCTURE_NO_ACTION && skill >= gStructures[structindex].difficulty );
+	BOOLEAN fWillSucceed = ( fSameLevel && possibleaction != STRUCTURE_NO_ACTION && skill >= gStructures[structindex].difficulty );
 
-	if ( possibleaction == STRUCTURE_HACKABLE )
+	switch ( possibleaction )
+	{
+	case STRUCTURE_HACKABLE:
 		return fWillSucceed ? HACK_GREY_UICURSOR : HACK_RED_UICURSOR;
-	else if ( possibleaction == STRUCTURE_READFILE )
+
+	case STRUCTURE_READFILE:
 		return fWillSucceed ? READFILE_GREY_UICURSOR : READFILE_RED_UICURSOR;
-	else if ( possibleaction == STRUCTURE_WATERTAP )
+
+	case STRUCTURE_WATERTAP:
 		return fWillSucceed ? WATERTAP_GREY_UICURSOR : WATERTAP_RED_UICURSOR;
-	else if ( possibleaction == STRUCTURE_SODAMACHINE )
+
+	case STRUCTURE_SODAMACHINE:
 		return fWillSucceed ? SODAMACHINE_GREY_UICURSOR : SODAMACHINE_RED_UICURSOR;
 
-	return NO_UICURSOR;
+	default:
+		break;
+	}
+
+	// travnik: never hide the cursor - fall back to the generic invalid-action cursor.
+	return INVALID_ACTION_UICURSOR;
 }
 
 // travnik: --- persistent per-object use counters (SaveSections tail) -------------------
 // travnik: payload layout: UINT32 uiCount, then uiCount records of
-// travnik: { INT16 sectorX, INT16 sectorY, INT8 sectorZ, INT32 gridNo, UINT16 used }.
+// travnik: { INT16 sectorX, INT16 sectorY, INT8 sectorZ, INT32 gridNo, INT8 bLevel, UINT16 used }.
 // travnik: The framing (id/version/size) is provided by SaveSections; SAVE_GAME_VERSION
 // travnik: is not bumped. A section version lets the layout evolve independently.
 
@@ -698,11 +798,19 @@ namespace
 
 	// travnik: packed on-disk record; written field-by-field (no struct padding).
 	// On-disk size of one record in bytes.
-	const UINT32 kObjectUseRecordSize = sizeof( INT16 ) + sizeof( INT16 ) + sizeof( INT8 ) + sizeof( INT32 ) + sizeof( UINT16 );
+	const UINT32 kObjectUseRecordSize = sizeof( INT16 ) + sizeof( INT16 ) + sizeof( INT8 ) + sizeof( INT32 ) + sizeof( INT8 ) + sizeof( UINT16 );
 }
 
 BOOLEAN InteractiveActions::SaveSection( HWFILE hFile )
 {
+	// travnik: nothing to persist - skip the section entirely instead of writing an empty
+	// one (header + zero count). WriteAll() only checks that a writer is registered, so
+	// returning TRUE here is safe; on load an absent section leaves the feature at its
+	// default (empty) state. This keeps the tail (and the savegame) smaller when the
+	// feature was never used.
+	if ( gObjectUses.empty() )
+		return TRUE;
+
 	SaveSections::SectionWriteContext ctx;
 	if ( !SaveSections::BeginSection( hFile, SaveSectionsData::SAVE_SECTION_INTERACTIVE_ACTIONS, INTERACTIVE_ACTIONS_SECTION_VERSION, &ctx ) )
 		return FALSE;
@@ -719,6 +827,7 @@ BOOLEAN InteractiveActions::SaveSection( HWFILE hFile )
 			 !SaveSections::WriteBlob( hFile, &key.sectorY, sizeof( key.sectorY ) ) ||
 			 !SaveSections::WriteBlob( hFile, &key.sectorZ, sizeof( key.sectorZ ) ) ||
 			 !SaveSections::WriteBlob( hFile, &key.gridNo, sizeof( key.gridNo ) ) ||
+			 !SaveSections::WriteBlob( hFile, &key.bLevel, sizeof( key.bLevel ) ) ||
 			 !SaveSections::WriteBlob( hFile, &it->second, sizeof( it->second ) ) )
 		{
 			return FALSE;
@@ -750,6 +859,11 @@ BOOLEAN InteractiveActions::LoadSection( HWFILE hFile, UINT32 uiSectionVersion, 
 	if ( (UINT64)uiSize != (UINT64)sizeof( uiCount ) + (UINT64)uiCount * kObjectUseRecordSize )
 		return FALSE;
 
+	// travnik: read into a local map and swap only on success, so a read error in the
+	// middle of the loop leaves gObjectUses fully replaced (empty) rather than partially
+	// filled with a truncated set of counters.
+	std::map<ObjectKey, UINT16> loaded;
+
 	for ( UINT32 i = 0; i < uiCount; ++i )
 	{
 		ObjectKey key;
@@ -759,13 +873,18 @@ BOOLEAN InteractiveActions::LoadSection( HWFILE hFile, UINT32 uiSectionVersion, 
 			 !FileRead( hFile, &key.sectorY, sizeof( key.sectorY ), &uiNumBytesRead ) || uiNumBytesRead != sizeof( key.sectorY ) ||
 			 !FileRead( hFile, &key.sectorZ, sizeof( key.sectorZ ), &uiNumBytesRead ) || uiNumBytesRead != sizeof( key.sectorZ ) ||
 			 !FileRead( hFile, &key.gridNo,  sizeof( key.gridNo ),  &uiNumBytesRead ) || uiNumBytesRead != sizeof( key.gridNo ) ||
+			 !FileRead( hFile, &key.bLevel, sizeof( key.bLevel ), &uiNumBytesRead ) || uiNumBytesRead != sizeof( key.bLevel ) ||
 			 !FileRead( hFile, &usUsed,     sizeof( usUsed ),      &uiNumBytesRead ) || uiNumBytesRead != sizeof( usUsed ) )
 		{
 			return FALSE;
 		}
 
-		gObjectUses[key] = usUsed;
+		loaded[key] = usUsed;
 	}
+
+	// travnik: commit the fully-read set; gObjectUses was cleared above, so on the early
+	// returns the feature is left with empty (default) state, never a partial one.
+	gObjectUses.swap( loaded );
 
 	return TRUE;
 }

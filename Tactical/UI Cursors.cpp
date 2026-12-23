@@ -2981,18 +2981,34 @@ UINT8 GetActionModeCursor( SOLDIERTYPE *pSoldier )
 	// we only check whether an action is possible in principle, not whether this particular guy can do it.
 	// only do this if the item doesn't already allow us to do something else.
 	// Exclude an activated grenade (its cursor is reset to INVALIDCURS above but must stay a throw cursor).
-	BOOLEAN fActivatedGrenade = ( Item[usInHand].usItemClass == IC_GRENADE &&
-		pSoldier->inv[HANDPOS][0]->data.misc.bDelay > 0 );
+	// travnik: match the reset above (line ~2926) exactly - it keys off ubCursor == TOSSCURS and a live
+	// bDelay, which also covers IC_THROWN/IC_BOMB items, not only IC_GRENADE (review 2.4).
+	BOOLEAN fActivatedGrenade = ( Item[usInHand].ubCursor == TOSSCURS &&
+		pSoldier->inv[HANDPOS].exists() && pSoldier->inv[HANDPOS][0]->data.misc.bDelay > 0 );
 
 	if ( !fActivatedGrenade && ( ubCursor == INVALIDCURS || usInHand == NONE ) )
 	{
-		INT32 usMapPos = NOWHERE;
-		if ( GetMouseMapPos( &usMapPos ) )
+		// travnik: only offer the interactive cursor when the merc and the camera are on the
+		// same level; otherwise a normal movement cursor is shown (review 2.3).
+		if ( pSoldier->pathing.bLevel == gsInterfaceLevel )
 		{
-			UINT16 structindex;
-			UINT16 possibleaction = InteractiveActions::PossibleAtGridNo( usMapPos, pSoldier->pathing.bLevel, structindex );
-			if ( possibleaction > InteractiveActions::STRUCTURE_NO_ACTION )
-				ubCursor = INTERACTIVEACTIONCURS;
+			INT32 usMapPos = NOWHERE;
+			if ( GetMouseMapPos( &usMapPos ) )
+			{
+				// travnik: with empty hands (Item[NONE]: ubCursor == PUNCHCURS) the interactive cursor
+				// must not shadow a punch on a soldier under the mouse - HandleItem() would punch
+				// (IC_PUNCH && pTargetSoldier), not run an interactive action. Only hijack the cursor
+				// when no soldier is under it (review 2.4).
+				BOOLEAN fTargetUnderCursor = ( gfUIFullTargetFound || WhoIsThere2( usMapPos, pSoldier->pathing.bLevel ) != NOBODY );
+
+				if ( !( usInHand == NONE && fTargetUnderCursor ) )
+				{
+					UINT16 structindex;
+					UINT16 possibleaction = InteractiveActions::PossibleAtGridNo( usMapPos, pSoldier->pathing.bLevel, structindex );
+					if ( possibleaction > InteractiveActions::STRUCTURE_NO_ACTION )
+						ubCursor = INTERACTIVEACTIONCURS;
+				}
+			}
 		}
 	}
 

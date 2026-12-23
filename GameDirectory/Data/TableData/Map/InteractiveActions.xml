@@ -94,6 +94,8 @@
 		<difficulty>40</difficulty>
 		<!-- luaactionid: COMPUTER_SAM_CONSOLE in scripts\interactiveactions.lua -->
 		<luaactionid>5</luaactionid>
+		<!-- usUses: a SAM console is a one-time object (per instance, persisted in the savegame) -->
+		<usUses>1</usUses>
 	</ACTION>
 
 	<!-- |||||||||||||||||||| READING FILES |||||||||||||||||||| -->
@@ -148,6 +150,8 @@
 		<difficulty>30</difficulty>
 		<!-- luaactionid: READING_OLD_BOOKS in scripts\interactiveactions.lua -->
 		<luaactionid>6</luaactionid>
+		<!-- usUses: a bookshelf is a one-time object (per instance, persisted in the savegame) -->
+		<usUses>1</usUses>
 	</ACTION>
 
 	<!-- |||||||||||||||||||| WATER TAPS |||||||||||||||||||| -->

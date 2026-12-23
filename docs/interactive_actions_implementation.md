@@ -231,9 +231,9 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
 
 1. **Взлом недоступен** — нет `<hackerskill>` ни у одного фона
    (`BG_HACKERSKILL = 0`). Успех-ветка готова.
-2. **`gubModderLuaData` не сохраняется** в savegame → одноразовость через
-   `SetModderLUAFact` сбрасывается после загрузки. Для сохраняемого лимита
-   используйте `<usUses>` (см. §11.1).
+2. **`gubModderLuaData` не сохраняется** в savegame и ключуется одним глобальным id,
+   поэтому `Get/SetModderLUAFact` нельзя использовать для одноразовости. Единый
+   механизм — `<usUses>`: сохраняемый счётчик по экземпляру объекта (см. §11).
 3. **Курсор только с пустыми руками** — поведение оригинала.
 4. **`Items.xml` не менялся** — предмет 312 без `<usPrice>` (бесплатно).
 5. **Wall-decorations/decals не распознаются** — в r7609 нет
@@ -244,20 +244,33 @@ InteractiveActions::GetCursor()  → HACK_* / READFILE_* / WATERTAP_* / SODAMACH
 
 ## 11. Сохранение счётчиков использования (`<usUses>`)
 
+**Единый механизм состояния.** `<usUses>` — единственное сохраняемое хранилище
+состояния интерактивных объектов, общее для C++ и Lua-сценариев. Оно заменяет
+собой `Get/SetModderLUAFact` (не сохраняется в сейве и ключуется одним глобальным
+id, поэтому не различает объекты в разных секторах). Сценарии Lua не хранят
+собственное состояние: одноразовость задаётся в XML полем `<usUses>`, а результат
+сценария возвращается в C++ (`ExecuteResult` → `fRealSuccess`), который и
+инкрементирует счётчик.
+
 Счётчики успешных использований хранятся **по экземпляру объекта**
 (ключ: `sectorX`, `sectorY`, `sectorZ`, базовый `gridNo`) в `std::map<ObjectKey, UINT16>`
 (`InteractiveActions.cpp`, анонимное пространство имён). Сохраняются через
 хвостовую секцию `SaveSections` — `SAVE_GAME_VERSION` **не поднимается**.
 
 - **id секции:** `SAVE_SECTION_INTERACTIVE_ACTIONS = 0x00000002`
-  (`Feature/SaveSections/SaveSectionTypes.h`). `0x00000001` занят фичей бивауков
-  (`SAVE_SECTION_SQUAD_BIVOUAC`) в ветке `release` — id не переиспользуется.
-- **Регистрация:** запись в `gRegistry[]` в `Feature/SaveSections/SaveSections.cpp`,
+  (`Feature/SaveSections/SaveSectionTypes.h`). `0x00000001` занят `SAVE_SECTION_REINFORCEMENTS`
+  (sevenfm_AI, origin/main). Фича бивауков зарезервировала id `1000`
+  (`SAVE_SECTION_SQUAD_BIVOUAC`), чтобы не конфликтовать с низкими id.
   обработчики `InteractiveActions::SaveSection/LoadSection/ResetSection`.
 - **Payload:** `UINT32 uiCount`, затем `uiCount` записей
-  `{ INT16 sectorX, INT16 sectorY, INT8 sectorZ, INT32 gridNo, UINT16 used }`
+  `{ INT16 sectorX, INT16 sectorY, INT8 sectorZ, INT32 gridNo, INT8 bLevel, UINT16 used }`
   (пишется по полям, без выравнивания структуры). Версия секции:
   `INTERACTIVE_ACTIONS_SECTION_VERSION = 1`.
+- **Пустая секция не пишется:** если `gObjectUses` пуст (фича не использовалась),
+  `SaveSection()` возвращает `TRUE` **до** `BeginSection()` — секция в хвост не попадает.
+  Это безопасно: `WriteAll()` проверяет лишь, что у секции зарегистрирован `pWrite`,
+  а отсутствие секции на загрузке оставляет фичу в дефолтном (пустом) состоянии и
+  экономит размер сейва.
 - **Reset:** `ResetSection()` очищает карту; вызывается через `SaveSections::ResetAll()`
   при новой игре (`Strategic/Game Init.cpp`) и перед загрузкой (`SaveLoadGame.cpp`).
 - **Читатель:** `ReadAll()` требует, чтобы `pRead` вычитал ровно `uiSize` байт;
@@ -351,10 +364,11 @@ if ( iInteractiveResult != ITEM_HANDLE_OK )
   (`SetMiniGameType`, `SetPendingNewScreen(MINIGAME_SCREEN)`), которого нет.
   **Непортируемо** без крупной разработки.
 
-### 13.6. Одноразовость через факты
+### 13.6. Одноразовость (решено через `<usUses>`)
 
-Заменить `SetModderLUAFact`/`GetModderLUAFact` на игровые факты
-(`SetFact`/`CheckFact`), которые сохраняются в savegame.
+Одноразовость реализована единым сохраняемым механизмом `<usUses>` (счётчик по
+экземпляру объекта), а не через `Get/SetModderLUAFact` (не сохраняется) и не через
+игровые факты. См. §11.
 
 ### 13.6. Конкретные сектора в XML
 
@@ -367,7 +381,8 @@ if ( iInteractiveResult != ITEM_HANDLE_OK )
 
 | Функция | Есть в r7609? |
 |---|---|
-| `SetScreenMsg`, `Get/SetModderLUAFact`, `GiveExp` | ✅ |
+| `SetScreenMsg`, `GiveExp` | ✅ |
+| `Get/SetModderLUAFact` | ✅, но не сохраняется в сейве (не для одноразовости) |
 | `CreateItemInvOrFloor`, `DestroyOneItemInInventory`, `HasItemInInventory` | ✅ |
 | `SoldierSpendMoney`, `AddTransactionToPlayersBook` | ✅ |
 | `PlaySound` | ✅ |

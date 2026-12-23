@@ -29,15 +29,6 @@ ActionTypes =
 	ACTIONTYPE_SODAMACHINE = 4,
 }
 
--- state of a hackable computer, stored per luaactionid via Get/SetModderLUAFact
-ActionState =
-{
-	STATE_OK = 0,				-- starting state, we can hack this
-	STATE_END = 1,				-- computer is shut down and cannot be used
-	STATE_GAVEREWARD_OK = 2,	-- computer is still useable, we already got whatever reward there was
-	STATE_GAVEREWARD_END = 3,	-- computer is shut down and cannot be used, we already got whatever reward there was
-}
-
 -- stat ids accepted by GiveExp (mirrors Campaign.h)
 Stat =
 {
@@ -57,6 +48,11 @@ Stat =
 -- travnik: reserved luaactionid slots for this mod. Add your own entries here and
 -- reference their number from <luaactionid> in InteractiveActions.xml.
 -- Keep custom ids >= 1000 so they never clash with the reference feature (0..68).
+-- One-time objects (SAM console, bookshelf) are made single-use through the
+-- per-object <usUses> in the xml, which is persisted per object instance
+-- (sector + gridno + level) in the savegame. Do NOT gate one-time state on
+-- Get/SetModderLUAFact here: that store is not saved and is keyed by a single
+-- global id, so it cannot tell two objects in different sectors apart.
 ModSpecificActions =
 {
 	-- |||||||||||||||||||||||||||||||||| computers |||||||||||||||||||||||||||||||||||||
@@ -87,21 +83,15 @@ function HandleInteractiveActionResult(ctx)
 
 		-- SAM control console. Note: with no <hackerskill> background the soldier's
 		-- skill is 0, so this branch currently always fails; the success path is ready
-		-- for when the hacking skill is enabled.
+		-- for when the hacking skill is enabled. The console is single-use (<usUses>1):
+		-- after a successful hack it is no longer offered, so the reward cannot be farmed.
 		if ( ctx.sLuaactionid == ModSpecificActions.COMPUTER_SAM_CONSOLE ) then
 
-			if ( GetModderLUAFact(ctx.sLuaactionid) == ActionState.STATE_OK ) then
-
-				if ( success ) then
-					SetScreenMsg(FontColour.FONT_MCOLOR_LTGREEN, "Мы скачали данные системы ПВО.")
-					GiveExp(ctx.ubId, Stat.WISDOMAMT, 25)
-					SetModderLUAFact(ctx.sLuaactionid, ActionState.STATE_GAVEREWARD_OK)
-				else
-					SetScreenMsg(FontColour.FONT_MCOLOR_RED, "Консоль ПВО защищена. Нужен специалист по взлому.")
-				end
-
+			if ( success ) then
+				SetScreenMsg(FontColour.FONT_MCOLOR_LTGREEN, "Мы скачали данные системы ПВО.")
+				GiveExp(ctx.ubId, Stat.WISDOMAMT, 25)
 			else
-				SetScreenMsg(FontColour.FONT_MCOLOR_DKWHITE, "С этой консоли больше нечего взять.")
+				SetScreenMsg(FontColour.FONT_MCOLOR_RED, "Консоль ПВО защищена. Нужен специалист по взлому.")
 			end
 
 			return
@@ -110,8 +100,9 @@ function HandleInteractiveActionResult(ctx)
 	-- |||||||||||||||||||||||||||||||||| READING ||||||||||||||||||||||||||||||||||||||||
 	elseif ( ctx.usActionType == ActionTypes.ACTIONTYPE_READFILE ) then
 
-		-- Bookshelf. Reading is governed by wisdom, so this succeeds for most mercs
-		-- and is a good way to see a custom success outcome right away.
+		-- Bookshelf. Reading is governed by wisdom, so this succeeds for most mercs.
+		-- The shelf is single-use (<usUses>1): after a successful read it is no longer
+		-- offered, so wisdom cannot be farmed from it (per object, across save/load).
 		if ( ctx.sLuaactionid == ModSpecificActions.READING_OLD_BOOKS ) then
 
 			if ( success ) then
