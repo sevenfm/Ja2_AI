@@ -115,7 +115,7 @@
 #include "Keys.h"
 #include "Rain.h"
 
-// Gemini: extracted shared tactical action handlers from Tactical/Turn Based Input.cpp
+// sevenfm_AI: extracted shared tactical action handlers from Tactical/Turn Based Input.cpp
 
 extern SOLDIERTYPE *gpSMCurrentMerc;
 extern COVER_DRAW_MODE gubDrawMode;
@@ -3523,7 +3523,7 @@ BOOLEAN CheckCanSquadPickupBackpacks(void)
 }
 
 
-// Gemini: moved ExecuteTacticalAction / TacticalActionActive from Tactical/Interface Panels.cpp
+// sevenfm_AI: moved ExecuteTacticalAction / TacticalActionActive from Tactical/Interface Panels.cpp
 extern void HandleCleanWeapons(BOOLEAN fEntireTeam);
 extern void BeginAutoBandage();
 extern BOOLEAN ShouldTheHelpScreenComeUp(UINT8 ubScreenID, BOOLEAN fForceHelpScreenToComeUp);

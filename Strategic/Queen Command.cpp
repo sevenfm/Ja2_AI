@@ -47,6 +47,8 @@
 
 #include "Reinforcement.h"
 #include "MilitiaSquads.h"
+#include "Feature/Reinforcements/ReinforcementLogic.h"
+#include "Feature/Reinforcements/ReinforcementState.h"
 
 #ifdef JA2UB
 #include "Explosion Control.h"
@@ -74,6 +76,8 @@ std::vector<SECTORINFO> SectorInfo (256);
 UNDERGROUND_SECTORINFO *gpUndergroundSectorInfoHead = NULL;
 extern UNDERGROUND_SECTORINFO* gpUndergroundSectorInfoTail;
 BOOLEAN gfPendingEnemies = FALSE;
+// sevenfm_AI: restrict ambush ring placement in AddEnemiesToBattle() to initial Turn-0 raid deployment only
+static BOOLEAN gfDeployingAmbushGroup = FALSE;
 extern void BuildUndergroundSectorInfoList();
 extern BOOLEAN TeamHasActiveRadioOperator(INT8 bTeam);
 extern void EndCreatureQuest();
@@ -608,33 +612,35 @@ BOOLEAN PrepareEnemyForSectorBattle()
 	{
 		//The enemy has instigated the battle which means they are the ones entering the conflict.
 		//The player was actually in the sector first, and the enemy doesn't use reinforced placements
+		// sevenfm_AI: scope ambush ring placement strictly to the initial ambushing group deployment
+		gfDeployingAmbushGroup = ( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE );
 		HandleArrivalOfReinforcements( gpBattleGroup );
+		gfDeployingAmbushGroup = FALSE;
 
-		// Reinforcement groups?  Bring it on!
+		// sevenfm_AI: begin - pull adjacent mobile enemy groups only when BATTLE_START_ENEMY_REINFORCEMENTS >= 1 and not an ambush
 		if( gGameExternalOptions.gfAllowReinforcements &&
-			!(GetTownIdForSector(gWorldSectorX, gWorldSectorY) == OMERTA && gGameOptions.ubDifficultyLevel != DIF_LEVEL_INSANE))
+			gGameExternalOptions.ubBattleStartEnemyReinforcements >= 1 &&
+			gubEnemyEncounterCode != ENEMY_AMBUSH_CODE &&
+			gubEnemyEncounterCode != BLOODCAT_AMBUSH_CODE )
 		{
-			UINT16 pusMoveDir[4][3];
-			UINT8 ubDirNumber = 0;
-			GROUP *pGroup;
-			SECTORINFO *pThisSector;
+			UINT8 ubSectors[4];
+			UINT8 ubInsertCodes[4];
+			UINT8 ubDirNumber = GetReinforcingAdjacentSectors(
+				gWorldSectorX,
+				gWorldSectorY,
+				Reinforcements::Faction::EnemyMobile,
+				Reinforcements::Context::BattleStart,
+				ubSectors,
+				ubInsertCodes,
+				gbWorldSectorZ );
 
-			// They arrived in multiple groups, so here they come
-			pThisSector = &SectorInfo[ SECTOR( gWorldSectorX, gWorldSectorY ) ];
-
-			GenerateDirectionInfos( gWorldSectorX, gWorldSectorY, &ubDirNumber, pusMoveDir,	FALSE, TRUE );
-
-			for( unsigned ubIndex = 0; ubIndex < ubDirNumber; ubIndex++ )
+			for( UINT8 ubIndex = 0; ubIndex < ubDirNumber; ++ubIndex )
 			{
-				sSectorX = SECTORX(pusMoveDir[ubIndex][0]);
-				sSectorY = SECTORY(pusMoveDir[ubIndex][0]);
+				sSectorX = SECTORX( ubSectors[ ubIndex ] );
+				sSectorY = SECTORY( ubSectors[ ubIndex ] );
 
-				// sevenfm: no strategic reinforcements from SAM, only reinforcements between town sectors with option ALLOW_REINFORCEMENTS_ONLY_IN_CITIES
-				//if (IsThisSectorASAMSector(sSectorX, sSectorY, 0) ||
-					//gGameExternalOptions.gfAllowReinforcementsOnlyInCity && (GetTownIdForSector(gWorldSectorX, gWorldSectorY) == BLANK_SECTOR || GetTownIdForSector(sSectorX, sSectorY) == BLANK_SECTOR))
-					//continue;
-
-				while (NumMobileEnemiesInSector(sSectorX, sSectorY) && (pGroup = GetEnemyGroupInSector(sSectorX, sSectorY)))
+				GROUP *pGroup;
+				while ( NumMobileEnemiesInSector( sSectorX, sSectorY ) && ( pGroup = GetEnemyGroupInSector( sSectorX, sSectorY ) ) )
 				{
 					pGroup->ubPrevX = pGroup->ubSectorX;
 					pGroup->ubPrevY = pGroup->ubSectorY;
@@ -643,9 +649,12 @@ BOOLEAN PrepareEnemyForSectorBattle()
 					pGroup->ubSectorY = pGroup->ubNextY = (UINT8)gWorldSectorY;
 				}
 			}
+		}
 
-			//It is now possible that other enemy groups have also arrived.  Add them in the same manner.
-			pGroup = gpGroupList;
+		// Always deploy any OTHER enemy groups ALREADY in this battle sector (e.g., multi-group strategic attacks
+		// like the Drassen counterattack), regardless of ALLOW_REINFORCEMENTS or REINFORCEMENTS_SCOPE.
+		{
+			GROUP *pGroup = gpGroupList;
 			while( pGroup )
 			{
 				if( pGroup != gpBattleGroup && !pGroup->fPlayer && !pGroup->fVehicle &&
@@ -659,14 +668,49 @@ BOOLEAN PrepareEnemyForSectorBattle()
 				}
 				pGroup = pGroup->next;
 			}
-
 		}
+		// sevenfm_AI: end
 
 		ValidateEnemiesHaveWeapons();
 		// sevenfm: r8162 fix
 		UnPauseGame();
 
 		return ( ( BOOLEAN) ( gpBattleGroup->ubGroupSize > 0 ) );
+	}
+
+	// sevenfm_AI: BATTLE_START_ENEMY_REINFORCEMENTS == 2 also pulls adjacent mobile enemy groups on player attacks (never on ambush)
+	if( gGameExternalOptions.gfAllowReinforcements &&
+		gGameExternalOptions.ubBattleStartEnemyReinforcements == 2 &&
+		gpBattleGroup && gpBattleGroup->fPlayer &&
+		gubEnemyEncounterCode != ENEMY_AMBUSH_CODE &&
+		gubEnemyEncounterCode != BLOODCAT_AMBUSH_CODE )
+	{
+		UINT8 ubSectors[4];
+		UINT8 ubInsertCodes[4];
+		UINT8 ubDirNumber = GetReinforcingAdjacentSectors(
+			gWorldSectorX,
+			gWorldSectorY,
+			Reinforcements::Faction::EnemyMobile,
+			Reinforcements::Context::BattleStart,
+			ubSectors,
+			ubInsertCodes,
+			gbWorldSectorZ );
+
+		for( UINT8 ubIndex = 0; ubIndex < ubDirNumber; ++ubIndex )
+		{
+			sSectorX = SECTORX( ubSectors[ ubIndex ] );
+			sSectorY = SECTORY( ubSectors[ ubIndex ] );
+
+			GROUP *pGroup;
+			while ( NumMobileEnemiesInSector( sSectorX, sSectorY ) && ( pGroup = GetEnemyGroupInSector( sSectorX, sSectorY ) ) )
+			{
+				pGroup->ubPrevX = pGroup->ubSectorX;
+				pGroup->ubPrevY = pGroup->ubSectorY;
+
+				pGroup->ubSectorX = pGroup->ubNextX = (UINT8)gWorldSectorX;
+				pGroup->ubSectorY = pGroup->ubNextY = (UINT8)gWorldSectorY;
+			}
+		}
 	}
 
 	// WDS Count the number of placements.  This will limit the maximum number of enemies we can place on the map
@@ -1427,7 +1471,11 @@ void ProcessQueenCmdImplicationsOfDeath( SOLDIERTYPE *pSoldier )
 								pSector->ubCreaturesInBattle--;
 							}
 
-							if( !pSector->ubNumCreatures && gWorldSectorX != 9 && gWorldSectorY != 10 )
+							// sevenfm_AI: exclude only the exact feeding sector (using configured INI coordinates)
+							if( !pSector->ubNumCreatures &&
+								!( gWorldSectorX == gCreaturesSettings.ubCrepitusFeedingSectorX &&
+								   gWorldSectorY == gCreaturesSettings.ubCrepitusFeedingSectorY &&
+								   gbWorldSectorZ == gCreaturesSettings.ubCrepitusFeedingSectorZ ) )
 							{ //If the player has successfully killed all creatures in ANY underground sector except J9
 								//then cancel any pending creature town attack.
 								DeleteAllStrategicEventsOfType( EVENT_CREATURE_ATTACK );
@@ -1492,33 +1540,38 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 	GROUP *pGroup;
 	SECTORINFO *pSector = &SectorInfo[ SECTOR( gWorldSectorX, gWorldSectorY ) ];
 	GROUP **pGroupInSectorList;
-	static UINT8 ubPredefinedInsertionCode = 255;
 	UINT8 ubInsertionCode;
-	UINT8 ubNumEnemy = pSector->ubNumElites + pSector->ubNumTroops + pSector->ubNumAdmins;
 
 	if (!PlayerMercsInSector((UINT8)gWorldSectorX, (UINT8)gWorldSectorY, 0) && !CountAllMilitiaInSector(gWorldSectorX, gWorldSectorY) || !NumEnemiesInSector(gWorldSectorX, gWorldSectorY))
 		return;
 
 	ubSlots = NumFreeEnemySlots();	
 
-	// silversurfer: Only if there are enemy troops in the sector already we can talk about "reinforcements". 
-	// If no troops are there we will spawn the incoming troops without delay.
-	// sevenfm: skip restrictions when we don't have active soldiers in sector
-	// sevenfm: only apply restrictions if we have more soldiers in sector than free slots for them
-	if (gTacticalStatus.Team[ENEMY_TEAM].bTeamActive &&
-		ubNumEnemy > 0 &&
-		ubNumEnemy > ubSlots)
+	// sevenfm_AI: begin - deterministic per-battle wave timer and unified tactical pacing
+	if (fTactical && gTacticalStatus.Team[ENEMY_TEAM].bTeamActive)
 	{
-		// check min delay for enemy reinforcements
-		if (gTacticalStatus.Team[ENEMY_TEAM].bAwareOfOpposition < gGameExternalOptions.sMinDelayEnemyReinforcements)
-			ubSlots = 0;
+		Reinforcements::WavePacingConfig cfg;
+		cfg.minDelay = gGameExternalOptions.sMinDelayReinforcements;
+		cfg.rndDelay = gGameExternalOptions.sRndDelayReinforcements;
+		cfg.minEnter = gGameExternalOptions.sMinEnterReinforcements;
+		cfg.rndEnter = gGameExternalOptions.sRndEnterReinforcements;
 
-		// limit number of arriving reinforcements
-		ubSlots = min(ubSlots, max(1, gGameExternalOptions.sMinEnterEnemyReinforcements) + Random(gGameExternalOptions.sRndEnterEnemyReinforcements + 1));
-
-		// allow reinforcements only in average once in RND_DELAY_ENEMY_REINFORCEMENTS turns
-		if (Random(gGameExternalOptions.sRndDelayEnemyReinforcements) != 0)
-			ubSlots = 0;
+		UINT32 uiRndDelay = Random(cfg.rndDelay + 1);
+		UINT32 uiRndEnter = Random(cfg.rndEnter + 1);
+		UINT8 ubBudget = 0;
+		if (!Reinforcements::EvaluateWaveTimer(
+				Reinforcements::State::GetEnemyWaveTimer(),
+				Reinforcements::State::GetBattleTurnCounter(),
+				gTacticalStatus.Team[ENEMY_TEAM].bAwareOfOpposition,
+				ubSlots,
+				cfg,
+				uiRndDelay,
+				uiRndEnter,
+				ubBudget))
+		{
+			return;
+		}
+		ubSlots = ubBudget;
 	}
 
 	//no available slots to add enemies to.  Try again later...
@@ -1529,37 +1582,19 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 
 	if (!gfPendingEnemies)
 	{
-		// Optimization.  No point in checking for group reinforcements if we know that there aren't any more enemies that can be added to this battle.
-		// This changes whenever a new enemy group arrives at the scene.
-
-		while (ubSlots)
+		if (gGameExternalOptions.gfAllowReinforcements && gTacticalStatus.Team[ENEMY_TEAM].bAwareOfOpposition)
 		{
-			ubInsertionCode = 255;
-
-			if (gGameExternalOptions.gfAllowReinforcements && gTacticalStatus.Team[ENEMY_TEAM].bAwareOfOpposition)
+			// reinforcements from other sectors (jamming always blocks tactical reinforcements)
+			if (!fTactical ||
+				(gGameExternalOptions.fTacticalReinforcements && !SectorJammed() &&
+				(!DoesEnemyNeedRadioOperatorInSector(gWorldSectorX, gWorldSectorY) || TeamHasActiveRadioOperator(ENEMY_TEAM))))
 			{
-				// reinforcements from other sectors
-				if (!fTactical || 
-					gGameExternalOptions.fTacticalReinforcements && !SectorJammed() && 
-					(!gGameExternalOptions.fRadioOperatorReinforcements || !gGameExternalOptions.fAssignTraitsToEnemy || TeamHasActiveRadioOperator(ENEMY_TEAM)))
-				{
-					ubInsertionCode = DoReinforcementAsPendingEnemy(gWorldSectorX, gWorldSectorY);
-				}
+				UINT8 ubPulled = PullEnemyReinforcementWave(gWorldSectorX, gWorldSectorY, ubSlots, fTactical);
+				ubSlots = (ubPulled < ubSlots) ? (UINT8)(ubSlots - ubPulled) : 0;
 			}
-
-			if (ubInsertionCode == 255)
-			{
-				break;
-			}
-
-			// Assume we added one since there are supposedly more available and room for them
-			ubSlots--;
 		}
-
-		// It's probable that the "pending enemies" flag isn't working right.  So we'll go ahead and continue into
-		// the group insertion code from here.
-		//return;
 	}
+	// sevenfm_AI: end
 
 	if( pSector->ubNumElites + pSector->ubNumTroops + pSector->ubNumAdmins )
 	{
@@ -1605,7 +1640,7 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 		{	
 			//This group has contributed forces, then add them now, because different
 			//groups appear on different sides of the map.
-			UINT8 ubStrategicInsertionCode = ubPredefinedInsertionCode;
+			UINT8 ubStrategicInsertionCode = 255;
 			//First, determine which entrypoint to use, based on the travel direction of the group.
 
 			if( ubStrategicInsertionCode == 255 )
@@ -1643,12 +1678,10 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 			if( ubStrategicInsertionCode < INSERTION_CODE_NORTH ||ubStrategicInsertionCode > INSERTION_CODE_WEST )
 				ubStrategicInsertionCode = INSERTION_CODE_NORTH + Random( 4 );
 
-			AddEnemiesToBattle( 0, ubStrategicInsertionCode, ubNumAdmins, ubNumTroops, ubNumElites, FALSE );
+			AddEnemiesToBattle( 0, ubStrategicInsertionCode, ubNumAdmins, ubNumTroops, ubNumElites, FALSE, fTactical );
 			gfPendingEnemies = TRUE;
 		}
 	}
-
-	ubPredefinedInsertionCode = 255;
 
 	// Figure out which groups are in the sector, so we can have reinforcements arrive at random
 	for (ubNumGroupsInSector = 0, pGroup = gpGroupList; pGroup; pGroup = pGroup->next)
@@ -1769,28 +1802,28 @@ void AddPossiblePendingEnemiesToBattle(BOOLEAN fTactical)
 			//Add an elite troop
 			pGroup->pEnemyGroup->ubElitesInBattle++;
 			ubSlots--;
-			AddEnemiesToBattle( pGroup, ubInsertionCode, 0, 0, 1, FALSE );
+			AddEnemiesToBattle( pGroup, ubInsertionCode, 0, 0, 1, FALSE, fTactical );
 		}
 		else if( pGroup->pEnemyGroup->ubTroopsInBattle < pGroup->pEnemyGroup->ubNumTroops )
 		{ 
 			//Add a regular troop.
 			pGroup->pEnemyGroup->ubTroopsInBattle++;
 			ubSlots--;
-			AddEnemiesToBattle( pGroup, ubInsertionCode, 0, 1, 0, FALSE );
+			AddEnemiesToBattle( pGroup, ubInsertionCode, 0, 1, 0, FALSE, fTactical );
 		}
 		else if( pGroup->pEnemyGroup->ubAdminsInBattle < pGroup->pEnemyGroup->ubNumAdmins )
 		{ 
 			//Add an admin troop
 			pGroup->pEnemyGroup->ubAdminsInBattle++;
 			ubSlots--;
-			AddEnemiesToBattle( pGroup, ubInsertionCode, 1, 0, 0, FALSE );
+			AddEnemiesToBattle( pGroup, ubInsertionCode, 1, 0, 0, FALSE, fTactical );
 		}
 		else
 		{
 			// WANNE: Instead of asserting, just add a regular troop
 			pGroup->pEnemyGroup->ubTroopsInBattle++;
 			ubSlots--;
-			AddEnemiesToBattle( pGroup, ubInsertionCode, 0, 1, 0, FALSE );
+			AddEnemiesToBattle( pGroup, ubInsertionCode, 0, 1, 0, FALSE, fTactical );
 		}
 	}
 
@@ -1860,7 +1893,7 @@ void NotifyPlayersOfNewEnemies()
 	}
 }
 
-void AddEnemiesToBattle( GROUP *pGroup, UINT8 ubStrategicInsertionCode, UINT8 ubNumAdmins, UINT8 ubNumTroops, UINT8 ubNumElites, BOOLEAN fMagicallyAppeared )
+void AddEnemiesToBattle( GROUP *pGroup, UINT8 ubStrategicInsertionCode, UINT8 ubNumAdmins, UINT8 ubNumTroops, UINT8 ubNumElites, BOOLEAN fMagicallyAppeared, BOOLEAN fApplyArrivalAp )
 {
 	SOLDIERTYPE *pSoldier;
 	MAPEDGEPOINTINFO MapEdgepointInfo;
@@ -1917,7 +1950,9 @@ void AddEnemiesToBattle( GROUP *pGroup, UINT8 ubStrategicInsertionCode, UINT8 ub
 
 	// travnik: night raid ambush - place the raiding party in a ring around the map center
 	// (player mercs are teleported there by PrepareEnemyForSectorBattle) instead of the map edge
-	BOOLEAN fAmbushRing = ( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE &&
+	// sevenfm_AI: only use ambush ring for initial Turn-0 ambush group deployment, never for delayed tactical reinforcements
+	BOOLEAN fAmbushRing = ( gfDeployingAmbushGroup &&
+							gubEnemyEncounterCode == ENEMY_AMBUSH_CODE &&
 							!TileIsOutOfBounds( gMapInformation.sCenterGridNo ) &&
 							ubStrategicInsertionCode >= INSERTION_CODE_NORTH && ubStrategicInsertionCode <= INSERTION_CODE_WEST );
 	INT32 sAmbushGridNo[ LARGEST_NUMBER_IN_ANY_GROUP ];
@@ -2055,6 +2090,27 @@ void AddEnemiesToBattle( GROUP *pGroup, UINT8 ubStrategicInsertionCode, UINT8 ub
 				pSoldier->ubStrategicInsertionCode = ubStrategicInsertionCode;
 			}
 			UpdateMercInSector( pSoldier, gWorldSectorX, gWorldSectorY, 0 );
+		}
+
+		// sevenfm_AI: mark edge-arriving enemy reinforcements for GARRISON_REINFORCEMENTS_AI
+		if ( pSoldier && pSoldier->bTeam == ENEMY_TEAM )
+		{
+			pSoldier->usSoldierFlagMask2 |= SOLDIER_REINFORCEMENT;
+		}
+
+		// sevenfm_AI: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT on tactical mid-battle arrivals
+		if ( fApplyArrivalAp )
+		{
+			if ( gTacticalStatus.uiFlags & TURNBASED )
+			{
+				pSoldier->usSoldierFlagMask2 |= SOLDIER_REINFORCEMENT_ARRIVAL_AP;
+			}
+			else
+			{
+				pSoldier->bActionPoints = Reinforcements::ScaleArrivalActionPoints(
+					pSoldier->bActionPoints,
+					gGameExternalOptions.ubReinforcementsArrivalApPercent );
+			}
 		}
 
 		// Flugente: campaign stats

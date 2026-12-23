@@ -97,7 +97,7 @@ static void PlayShotSoundAndDeductPoints(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObj
 		PlayWeaponSound(pSoldier, pObjHand, pObjAttHand, usUBItem);
 
 		// ONLY DEDUCT FOR THE FIRST HAND when doing two-pistol attacks
-		// Gemini: check attacking hand object consistently in both OCTH and NCTH
+		// sevenfm_AI: check attacking hand object consistently in both OCTH and NCTH
 		if (pSoldier->IsValidSecondHandShot() && (*pObjAttHand)[0]->data.gun.bGunStatus >= USABLE && (*pObjAttHand)[0]->data.gun.bGunAmmoStatus > 0)
 		{
 			// only deduct APs when the main gun fires
@@ -174,7 +174,7 @@ static BOOLEAN ApplyBarrelExtenderWear(SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeapo
 	}
 
 	OBJECTTYPE *pAttachment = FindAttachmentByAttachmentClass(pWeaponObj, AC_EXTENDER);
-	// Gemini: null-check before calling exists() to avoid UB when no barrel extender is attached
+	// sevenfm_AI: null-check before calling exists() to avoid UB when no barrel extender is attached
 	if (pAttachment == NULL || !pAttachment->exists())
 	{
 		return FALSE;
@@ -302,7 +302,7 @@ static BOOLEAN HandleRocketLauncherMisfire(SOLDIERTYPE *pSoldier, OBJECTTYPE *pW
 			IgniteExplosion(pSoldier->ubID, CenterX(pSoldier->sGridNo), CenterY(pSoldier->sGridNo), 0, pSoldier->sGridNo, (*pWeaponObj)[0]->data.gun.usGunAmmoItem, pSoldier->pathing.bLevel);
 		}
 
-		// Gemini: check FindLaunchableAttachment in both OCTH and NCTH (fixes underbarrel/multi-launchable clear in NCTH)
+		// sevenfm_AI: check FindLaunchableAttachment in both OCTH and NCTH (fixes underbarrel/multi-launchable clear in NCTH)
 		OBJECTTYPE *pLaunchable = FindLaunchableAttachment(pWeaponObj, usUBItem);
 		if (pLaunchable)
 		{
@@ -694,7 +694,7 @@ BOOLEAN UseGunNCTH(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 	OBJECTTYPE *pObjAttHand = pSoldier->GetUsedWeapon(&pSoldier->inv[pSoldier->ubAttackingHand]);
 	UINT16 usUBItem = pSoldier->GetUsedWeaponNumber(&pSoldier->inv[pSoldier->ubAttackingHand]);
 
-	// Gemini: use attacking hand weapon (pObjAttHand) consistently in NCTH for dual-wielding safety
+	// sevenfm_AI: use attacking hand weapon (pObjAttHand) consistently in NCTH for dual-wielding safety
 	ApplyPreShotFocusShockAndCovert(pSoldier, sTargetGridNo, pObjAttHand, usUBItem);
 
 	// CALC MUZZLE SWAY
@@ -730,7 +730,7 @@ BOOLEAN UseGunNCTH(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 	if (Item[usUBItem].usItemClass != IC_THROWING_KNIFE)
 	{
 		ApplyAmmoAndReloadDelay(pSoldier, pObjAttHand, usUBItem);
-		// Gemini: set fMuzzleFlash in NCTH too so MakeNoise reveals unseen night shooters (matches UseGun)
+		// sevenfm_AI: set fMuzzleFlash in NCTH too so MakeNoise reveals unseen night shooters (matches UseGun)
 		fBuckshot = SetMuzzleFlashAndBuckshot(pSoldier, pObjAttHand);
 	}
 	else // throwing knife

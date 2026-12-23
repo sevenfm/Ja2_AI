@@ -1,0 +1,113 @@
+name: Auto-tag rXXXX revision on main
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-rev-tag-main
+  cancel-in-progress: false
+
+jobs:
+  tag-revision:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Create incremental rXXXX tag for each commit changing .exe source files
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          # 1. Determine commits added to main in this push (oldest to newest, first-parent).
+          if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            COMMITS="$(git rev-list --reverse --first-parent "${BEFORE_SHA}..${AFTER_SHA}")"
+          else
+            COMMITS="$AFTER_SHA"
+          fi
+
+          if [ -z "$COMMITS" ]; then
+            echo "No new commits to inspect; skipping."
+            exit 0
+          fi
+
+          # 2. Find highest existing rXXXX across both git tags and legacy commit titles.
+          MAX_TAG="$(git tag -l 'r[0-9]*' | sed -nE 's/^r([0-9]+)$/\1/p' | sort -n | tail -n 1 || true)"
+          MAX_COMMIT="$(git log --grep='^r[0-9]' --format='%s' | sed -nE 's/^r([0-9]+)([^0-9].*|$)/\1/p' | sort -n | tail -n 1 || true)"
+
+          MAX_REV=0
+          if [ -n "$MAX_TAG" ] && [ "$MAX_TAG" -gt "$MAX_REV" ]; then
+            MAX_REV="$MAX_TAG"
+          fi
+          if [ -n "$MAX_COMMIT" ] && [ "$MAX_COMMIT" -gt "$MAX_REV" ]; then
+            MAX_REV="$MAX_COMMIT"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          TAGS_TO_PUSH=()
+
+          # 3. Inspect each commit individually and tag every commit that modifies .exe source files.
+          while IFS= read -r SHA; do
+            [ -z "$SHA" ] && continue
+
+            if git tag --points-at "$SHA" 'r[0-9]*' | grep -Eq '^r[0-9]+$'; then
+              echo "Commit $SHA already has an rXXXX tag; skipping."
+              continue
+            fi
+
+            if git rev-parse --verify "${SHA}^1" >/dev/null 2>&1; then
+              CHANGED_FILES="$(git diff --name-only "${SHA}^1" "$SHA")"
+            else
+              CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r "$SHA")"
+            fi
+
+            HAS_EXE_SOURCE=0
+            MATCHED_FILE=""
+            while IFS= read -r file; do
+              [ -z "$file" ] && continue
+              case "$file" in
+                docs/*|.agents/*|.github/*|GameDirectory/*)
+                  continue
+                  ;;
+              esac
+              case "$file" in
+                *.cpp|*.c|*.cc|*.cxx|*.h|*.hpp|*.inl|*.rc)
+                  HAS_EXE_SOURCE=1
+                  MATCHED_FILE="$file"
+                  break
+                  ;;
+              esac
+            done <<< "$CHANGED_FILES"
+
+            if [ "$HAS_EXE_SOURCE" -eq 0 ]; then
+              echo "Commit $SHA has no .exe C/C++ source changes; skipping."
+              continue
+            fi
+
+            MAX_REV=$((MAX_REV + 1))
+            NEW_TAG="r${MAX_REV}"
+            SUBJECT="$(git log -1 --format='%s' "$SHA")"
+
+            echo "Commit $SHA changed ${MATCHED_FILE} -> creating tag ${NEW_TAG}"
+            git tag -a "$NEW_TAG" -m "${NEW_TAG} - ${SUBJECT}" "$SHA"
+            TAGS_TO_PUSH+=("refs/tags/${NEW_TAG}")
+          done <<< "$COMMITS"
+
+          if [ "${#TAGS_TO_PUSH[@]}" -eq 0 ]; then
+            echo "No commits changed .exe C/C++ source files in this push; skipping revision tags."
+            exit 0
+          fi
+
+          git push origin "${TAGS_TO_PUSH[@]}"

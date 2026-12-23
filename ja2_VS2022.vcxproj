@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+﻿﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="12.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -103,10 +103,10 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>true</LinkIncremental>
-    <OutDir>..\..\JA2_Game</OutDir>
-    <TargetName>Ja2+AI_travnik_debug</TargetName>
+    <OutDir>j:\japack\7609\Full_7609en+SDO\</OutDir>
+    <TargetName>Ja2+AI_debug</TargetName>
     <TargetExt>.exe</TargetExt>
-    <IntDir>.\vs</IntDir>
+    <IntDir>c:\temp\vs\AI\</IntDir>
     <IncludePath>c:\Dev\Visual Leak Detector\Include;$(IncludePath)</IncludePath>
     <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
@@ -119,10 +119,10 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <LinkIncremental>false</LinkIncremental>
-    <OutDir>..\..\JA2_Game</OutDir>
-    <TargetName>ja2+AI_travnik_edition</TargetName>
+    <OutDir>j:\japack\7609\Full_7609en+SDO\</OutDir>
+    <TargetName>ja2+AI</TargetName>
     <TargetExt>.exe</TargetExt>
-    <IntDir>.\vs</IntDir>
+    <IntDir>c:\temp\vs\AI\</IntDir>
     <RunCodeAnalysis>false</RunCodeAnalysis>
     <IncludePath>c:\Dev\Visual Leak Detector\include;$(IncludePath)</IncludePath>
     <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>

@@ -13,7 +13,6 @@
 	#include	"Language Defines.h"
 	#include "HelpScreen.h"
 	#include "INIReader.h"
-	#include "Shade Table Util.h"
 	#include "soldier profile type.h"
 	#include "Random.h"
 	#include "SaveLoadGame.h"
@@ -281,10 +280,6 @@ BOOLEAN LoadGameSettings()
 		gGameSettings.fOptions[TOPTION_INVERT_WHEEL]					= iniReader.ReadBoolean("JA2 Game Settings","TOPTION_INVERT_WHEEL"					,  FALSE );
 
 		gGameSettings.fOptions[NUM_ALL_GAME_OPTIONS]                    = iniReader.ReadBoolean("JA2 Game Settings","NUM_ALL_GAME_OPTIONS"                     ,  FALSE );
-
-		DeleteShadeTableDir();  // ary-05/05/2009 : Might be bad idea for it to be here. But its gotta happen for some reason every now and then.
-								//		 : The call to DeleteShadeTableDir() used to coincided with reseting an older settings file.
-								//		 : Shade Table Dir is rebuilt when ever LoadShadeTable() cant find it. Its only around ~1.5 MB. 
 
 		//
 		//Do checking to make sure the settings are valid
@@ -1770,8 +1765,6 @@ void LoadGameExternalOptions()
 
 	// Allow enemy and militia Strategic Groups to reinforce one another for battles?
 	gGameExternalOptions.gfAllowReinforcements				= iniReader.ReadBoolean("Strategic Gameplay Settings","ALLOW_REINFORCEMENTS",FALSE);
-	// Allow reinforcements only between City sectors?
-	gGameExternalOptions.gfAllowReinforcementsOnlyInCity	= iniReader.ReadBoolean("Strategic Gameplay Settings","ALLOW_REINFORCEMENTS_ONLY_IN_CITIES",FALSE);
 
 	// Kaiden: Vehicle Inventory change - Added INI file Option VEHICLE_INVENTORY
 	gGameExternalOptions.fVehicleInventory					= iniReader.ReadBoolean("Strategic Gameplay Settings", "VEHICLE_INVENTORY", TRUE);
@@ -2209,15 +2202,25 @@ void LoadGameExternalOptions()
 	
 	gGameExternalOptions.fUseXMLSquadNames					= iniReader.ReadBoolean("Strategic Assignment Settings", "USE_XML_SQUADNAMES", FALSE);
 
-	//dnl ch68 090913 Reinforcements minimum+random turn delay and minimum+random units enter for enemy and militia after they have been called
-	gGameExternalOptions.sMinDelayEnemyReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "MIN_DELAY_ENEMY_REINFORCEMENTS", 7, 0, 100);
-	gGameExternalOptions.sRndDelayEnemyReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "RND_DELAY_ENEMY_REINFORCEMENTS", 8, 0, 100);
-	gGameExternalOptions.sMinEnterEnemyReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "MIN_ENTER_ENEMY_REINFORCEMENTS", 6, 1, 64);
-	gGameExternalOptions.sRndEnterEnemyReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "RND_ENTER_ENEMY_REINFORCEMENTS", 6, 1, 64);
-	gGameExternalOptions.sMinDelayMilitiaReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "MIN_DELAY_MILITIA_REINFORCEMENTS", 10, 0, 100);
-	gGameExternalOptions.sRndDelayMilitiaReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "RND_DELAY_MILITIA_REINFORCEMENTS", 10, 0, 100);
-	gGameExternalOptions.sMinEnterMilitiaReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "MIN_ENTER_MILITIA_REINFORCEMENTS", 6, 1, 64);
-	gGameExternalOptions.sRndEnterMilitiaReinforcements		= iniReader.ReadInteger("Strategic Gameplay Settings", "RND_ENTER_MILITIA_REINFORCEMENTS", 4, 1, 64);
+	// sevenfm_AI: unified [Reinforcements Settings] options (Phase 3 redesign)
+	gGameExternalOptions.ubReinforcementsScope							= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "REINFORCEMENTS_SCOPE", 2, 0, 3);
+	gGameExternalOptions.fReinforcementsFromSam							= iniReader.ReadBoolean("Reinforcements Settings", "REINFORCEMENTS_FROM_SAM", false, false);
+	gGameExternalOptions.fReinforcementsFromTown						= iniReader.ReadBoolean("Reinforcements Settings", "REINFORCEMENTS_FROM_TOWN", false, false);
+	gGameExternalOptions.fAutoresolveReinforcements						= iniReader.ReadBoolean("Reinforcements Settings", "AUTORESOLVE_REINFORCEMENTS", true, false);
+	gGameExternalOptions.fTacticalReinforcements						= iniReader.ReadBoolean("Reinforcements Settings", "TACTICAL_REINFORCEMENTS", true, false);
+	gGameExternalOptions.sMinDelayReinforcements						= (UINT16)iniReader.ReadInteger("Reinforcements Settings", "MIN_DELAY_REINFORCEMENTS", 3, 0, 100);
+	gGameExternalOptions.sRndDelayReinforcements						= (UINT16)iniReader.ReadInteger("Reinforcements Settings", "RND_DELAY_REINFORCEMENTS", 4, 0, 100);
+	gGameExternalOptions.sMinEnterReinforcements						= (UINT16)iniReader.ReadInteger("Reinforcements Settings", "MIN_ENTER_REINFORCEMENTS", 4, 1, 64);
+	gGameExternalOptions.sRndEnterReinforcements						= (UINT16)iniReader.ReadInteger("Reinforcements Settings", "RND_ENTER_REINFORCEMENTS", 4, 0, 64);
+	gGameExternalOptions.ubReinforcementsArrivalApPercent				= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "REINFORCEMENTS_ARRIVAL_AP_PERCENT", 50, 0, 100);
+	gGameExternalOptions.ubMinEnemyGarrisonRemaining					= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "MIN_ENEMY_GARRISON_REMAINING", 12, 0, 64);
+	gGameExternalOptions.ubMinMilitiaGarrisonRemaining					= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "MIN_MILITIA_GARRISON_REMAINING", 0, 0, 64);
+	gGameExternalOptions.ubBattleStartEnemyReinforcements				= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "BATTLE_START_ENEMY_REINFORCEMENTS", 1, 0, 2);
+	gGameExternalOptions.ubEnemyRadioOperatorReinforcements				= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "ENEMY_RADIO_OPERATOR_REINFORCEMENTS", 1, 0, 2);
+	gGameExternalOptions.fRadioCallIgnoreScope							= iniReader.ReadBoolean("Reinforcements Settings", "RADIO_CALL_IGNORE_SCOPE", false, false);
+	gGameExternalOptions.fAllowStrategicRadioMilitiaCall				= iniReader.ReadBoolean("Reinforcements Settings", "ALLOW_STRATEGIC_RADIO_MILITIA_CALL", true, false);
+	gGameExternalOptions.fMilitiaReinforcementsRespectRoamingRestrictions = iniReader.ReadBoolean("Reinforcements Settings", "MILITIA_REINFORCEMENTS_RESPECT_ROAMING_RESTRICTIONS", true, false);
+	gGameExternalOptions.fMilitiaReinforcementsReturnAfterBattle		= iniReader.ReadBoolean("Reinforcements Settings", "MILITIA_REINFORCEMENTS_RETURN_AFTER_BATTLE", false, false);
 
 	//dnl ch68 090913 Don't allow permanent items removal from sector
 	gGameExternalOptions.fNoRemoveRandomSectorItems			= iniReader.ReadBoolean("Strategic GamePlay Settings", "NO_REMOVE_RANDOM_SECTOR_ITEMS", true, false);
@@ -2273,8 +2276,6 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fEnableTA					= iniReader.ReadBoolean("Extended Options", "ENABLE_TA", false, false);
 	gGameExternalOptions.ubVolumeTA					= iniReader.ReadInteger("Extended Options", "VOLUME_TA", 25, 25, 127);
 
-	gGameExternalOptions.fTacticalReinforcements	= iniReader.ReadBoolean("Extended Options", "TACTICAL_REINFORCEMENTS", true, false);
-	gGameExternalOptions.fRadioOperatorReinforcements = iniReader.ReadBoolean("Extended Options", "RADIO_OPERATOR_REINFORCEMENTS", true, false);
 	gGameExternalOptions.fExtraItems				= iniReader.ReadBoolean("Extended Options", "EXTRA_ITEMS", true, false);
 	gGameExternalOptions.fRandomInterrupts			= iniReader.ReadBoolean("Extended Options", "RANDOM_INTERRUPTS", false, false);
 
@@ -2357,6 +2358,17 @@ void LoadGameExternalOptions()
 
 	// Lua 1.13 port: can extra civilians be created via LUA?
 	gGameExternalOptions.bExtraCivilians = iniReader.ReadBoolean( "Tactical Interface Settings", "ALLOW_EXTRA_CIVILIANS", FALSE, false );
+
+	// sevenfm_AI: Tactical AI options
+	gGameExternalOptions.fRestrictedRoamingRange = iniReader.ReadBoolean("Tactical AI", "RESTRICTED_ROAMING_RANGE", TRUE, false);
+	gGameExternalOptions.ubDefaultGarrisonAI = (UINT8)iniReader.ReadInteger("Tactical AI", "DEFAULT_GARRISON_AI", 4, 0, 4);
+	gGameExternalOptions.fAllGarrisonsUseDefaultAI = iniReader.ReadBoolean("Tactical AI", "ALL_GARRISONS_USE_DEFAULT_AI", TRUE, false);
+	gGameExternalOptions.ubGarrisonReinforcementsAI = (UINT8)iniReader.ReadInteger("Tactical AI", "GARRISON_REINFORCEMENTS_AI", 1, 0, 2);
+	gGameExternalOptions.fAdaptiveSectorAIRequiresOfficer = iniReader.ReadBoolean("Tactical AI", "ADAPTIVE_SECTOR_AI_REQUIRES_OFFICER", TRUE, false);
+	gGameExternalOptions.fAggressiveSectorAIRatio = iniReader.ReadFloat("Tactical AI", "AGGRESSIVE_SECTOR_AI_RATIO", 4.0f, 0.1f, 100.0f);
+	gGameExternalOptions.fDefensiveSectorAIRatio = iniReader.ReadFloat("Tactical AI", "DEFENSIVE_SECTOR_AI_RATIO", 2.0f, 0.1f, 100.0f);
+	gGameExternalOptions.fBuildingSectorAIRatio = iniReader.ReadFloat("Tactical AI", "BUILDING_SECTOR_AI_RATIO", 1.0f, 0.0f, 100.0f);
+	gGameExternalOptions.ubSeekBestPosition = (UINT8)iniReader.ReadInteger("Tactical AI", "SEEK_BEST_POSITION", 3, 0, 3);
 }
 
 // SANDRO - externalization of all skill trait values and STOMP settings into separate file

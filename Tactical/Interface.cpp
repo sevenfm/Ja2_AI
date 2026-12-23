@@ -194,6 +194,11 @@ INT32					iOverlayMessageBox = -1;
 INT32					iUIMessageBox = -1;
 UINT32				guiUIMessageTimeDelay = 0;
 BOOLEAN				gfUseSkullIconMessage = FALSE;
+// sevenfm_AI: track active tactical UI message rect so removal always restores background
+static INT16		gsUIMessageLeft = 0;
+static INT16		gsUIMessageTop = 0;
+static INT16		gsUIMessageWidth = 0;
+static INT16		gsUIMessageHeight = 0;
 
 // Overlay callback
 void BlitPopupText( VIDEO_OVERLAY *pBlitter );
@@ -206,7 +211,7 @@ extern BOOLEAN gfUserTurnRegionActive;
 extern UINT8 gubSelectSMPanelToMerc;
 extern BOOLEAN gfIgnoreOnSelectedGuy;
 
-typedef enum
+enum
 {
 	WALK_IMAGES = 0,
 	SNEAK_IMAGES,
@@ -5160,6 +5165,12 @@ BOOLEAN HandleOpenDoorMenu( )
 
 void RenderUIMessage( VIDEO_OVERLAY *pBlitter )
 {
+	// sevenfm_AI: guard against deferred overlay removal after popup box is destroyed
+	if ( iUIMessageBox == -1 )
+	{
+		return;
+	}
+
 	// Shade area first...
 	ShadowVideoSurfaceRect( pBlitter->uiDestBuff, pBlitter->sX, pBlitter->sY, pBlitter->sX + gusUIMessageWidth - 2, pBlitter->sY + gusUIMessageHeight - 2 );
 
@@ -5205,6 +5216,14 @@ void InternalBeginUIMessage( BOOLEAN fUseSkullIcon, STR16 pFontString, ... )
 
 	if ( giUIMessageOverlay != -1	)
 	{
+		// sevenfm_AI: explicitly restore previous tactical UI message area before replacing overlay
+		if ( guiCurrentScreen == GAME_SCREEN && gsUIMessageWidth > 0 && gsUIMessageHeight > 0 )
+		{
+			RestoreExternBackgroundRect( gsUIMessageLeft, gsUIMessageTop, gsUIMessageWidth, gsUIMessageHeight );
+		}
+		gsUIMessageWidth = 0;
+		gsUIMessageHeight = 0;
+
 		RemoveVideoOverlay( giUIMessageOverlay );
 
 		giUIMessageOverlay = -1;
@@ -5224,6 +5243,14 @@ void InternalBeginUIMessage( BOOLEAN fUseSkullIcon, STR16 pFontString, ... )
 		VideoOverlayDesc.BltCallback = RenderUIMessage;
 
 		giUIMessageOverlay =	RegisterVideoOverlay( 0, &VideoOverlayDesc );
+		// sevenfm_AI: record tactical overlay rect for explicit background restore on removal
+		if ( giUIMessageOverlay != -1 )
+		{
+			gsUIMessageLeft = VideoOverlayDesc.sLeft;
+			gsUIMessageTop = VideoOverlayDesc.sTop;
+			gsUIMessageWidth = (INT16)gusUIMessageWidth;
+			gsUIMessageHeight = (INT16)gusUIMessageHeight;
+		}
 	}
 
 	gfUseSkullIconMessage = fUseSkullIcon;
@@ -5293,6 +5320,9 @@ void BeginMapUIMessage( UINT8 ubPosition, STR16 pFontString, ... )
 		VideoOverlayDesc.BltCallback = RenderUIMessage;
 
 		giUIMessageOverlay =	RegisterVideoOverlay( 0, &VideoOverlayDesc );
+		// sevenfm_AI: clear tactical UI message rect so EndUIMessage does not restore stale coords
+		gsUIMessageWidth = 0;
+		gsUIMessageHeight = 0;
 	}
 
 }
@@ -5312,6 +5342,14 @@ void EndUIMessage( )
 		}
 
 //		DebugMsg( TOPIC_JA2, DBG_LEVEL_0, String( "Removing Overlay message") );
+
+		// sevenfm_AI: explicitly restore tactical background and dirty rect so UI message never ghosts
+		if ( guiCurrentScreen == GAME_SCREEN && gsUIMessageWidth > 0 && gsUIMessageHeight > 0 )
+		{
+			RestoreExternBackgroundRect( gsUIMessageLeft, gsUIMessageTop, gsUIMessageWidth, gsUIMessageHeight );
+		}
+		gsUIMessageWidth = 0;
+		gsUIMessageHeight = 0;
 
 		RemoveVideoOverlay( giUIMessageOverlay );
 

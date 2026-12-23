@@ -3,6 +3,7 @@
  * @author Flugente (bears-pit.com)
  */
 
+	#include <algorithm>
 	#include "IMP Prejudice.h"
 	#include "IMP Skill Trait.h"
 	#include "Button System.h"
@@ -84,6 +85,15 @@ template<>	void	DropDownTemplate<DROPDOWNNR_RACE>::SetRefresh()					{ gfIMPPreju
 template<>	void	DropDownTemplate<DROPDOWNNR_SEXIST>::SetRefresh()				{ gfIMPPrejudice_Redraw = TRUE; }
 template<>	void	DropDownTemplate<DROPDOWNNR_RACISTFEATURE>::SetRefresh()		{ gfIMPPrejudice_Redraw = TRUE; }
 
+// sevenfm_AI: C++03 comparator for sorting nationality dropdown entries by displayed name (1dot13 5872d95ca)
+struct CompareNationalityEntry
+{
+	bool operator()( const std::pair<INT16, STR16>& a, const std::pair<INT16, STR16>& b ) const
+	{
+		return wcscmp( a.second, b.second ) < 0;
+	}
+};
+
 void EnterIMPPrejudice( void )
 {
 	RenderProfileBackGround();
@@ -153,7 +163,11 @@ void EnterIMPPrejudice( void )
 	for(UINT8 i = 0; i < NUM_NATIONALITIES; ++i)
 		entryvecDropDown_Nationality.push_back( std::make_pair(i, szNationalityText[i]) );
 
+	// sevenfm_AI: sort nationality dropdown entries alphabetically while preserving profile ID keys (1dot13 5872d95ca)
+	std::stable_sort( entryvecDropDown_Nationality.begin(), entryvecDropDown_Nationality.end(), CompareNationalityEntry() );
+
 	DropDownTemplate<DROPDOWNNR_NATIONALITY>::getInstance().SetEntries(entryvecDropDown_Nationality);
+	DropDownTemplate<DROPDOWNNR_NATIONALITY>::getInstance().SetSelectedEntryKey( bNationality );
 	DropDownTemplate<DROPDOWNNR_NATIONALITY>::getInstance().SetHelpText( szPersonalityHelpText[DROPDOWNNR_NATIONALITY] );
 	DropDownTemplate<DROPDOWNNR_NATIONALITY>::getInstance().Create(usX, usY);
 	////////////////// DropDownTemplate<DROPDOWNNR_NATIONALITY> //////////////////////////
@@ -164,10 +178,11 @@ void EnterIMPPrejudice( void )
 	// we can also hate no nation at all...
 	entryvecDropDown_HatedNationality.push_back( std::make_pair(-1, szNationalityText_Special[1]) );
 
-	for(UINT8 i = 0; i < NUM_NATIONALITIES; ++i)
-		entryvecDropDown_HatedNationality.push_back( std::make_pair(i, szNationalityText[i]) );
+	entryvecDropDown_HatedNationality.insert( entryvecDropDown_HatedNationality.end(),
+		entryvecDropDown_Nationality.begin(), entryvecDropDown_Nationality.end() );
 
 	DropDownTemplate<DROPDOWNNR_HATEDNATIONALITY>::getInstance().SetEntries(entryvecDropDown_HatedNationality);
+	DropDownTemplate<DROPDOWNNR_HATEDNATIONALITY>::getInstance().SetSelectedEntryKey( bHatedNationality );
 	DropDownTemplate<DROPDOWNNR_HATEDNATIONALITY>::getInstance().SetHelpText( szPersonalityHelpText[DROPDOWNNR_HATEDNATIONALITY] );
 	DropDownTemplate<DROPDOWNNR_HATEDNATIONALITY>::getInstance().Create(usX, usY);
 	////////////////// DropDownTemplate<DROPDOWNNR_HATEDNATIONALITY> //////////////////////////

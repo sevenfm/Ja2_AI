@@ -52,9 +52,20 @@ END
 // Version
 //
 
+// sevenfm_AI: embed auto-generated git revision into Windows .exe version info
+#ifndef APSTUDIO_INVOKED
+#include "../build/GeneratedRevision.h"
+#endif
+#ifndef JA2_REV_NUM
+#define JA2_REV_NUM 0
+#define JA2_REV_NUM_STR "0"
+#define JA2_REV_SHORT "dev"
+#define JA2_REV_FULL "dev"
+#endif
+
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,0,0,1
- PRODUCTVERSION 1,0,0,1
+ FILEVERSION 1,13,7609,JA2_REV_NUM
+ PRODUCTVERSION 1,13,7609,JA2_REV_NUM
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -70,13 +81,13 @@ BEGIN
 		BLOCK "040904b0"
 		BEGIN
 			VALUE "CompanyName", "Sir-Tech Canada Ltd."
-			VALUE "FileDescription", "Jagged Alliance 2 Gold"
-			VALUE "FileVersion", "1, 0, 0, 6"
+			VALUE "FileDescription", "Jagged Alliance 2 v1.13.7609+AI"
+			VALUE "FileVersion", "1.13.7609." JA2_REV_NUM_STR
 			VALUE "InternalName", "Jagged Alliance 2"
 			VALUE "LegalCopyright", "Copyright © 1998"
 			VALUE "OriginalFilename", "Ja2.exe"
-			VALUE "ProductName", "Jagged Alliance 2 Gold"
-			VALUE "ProductVersion", "1, 0, 0, 6"
+			VALUE "ProductName", "Jagged Alliance 2 v1.13.7609+AI"
+			VALUE "ProductVersion", JA2_REV_FULL
 		END
 	END
 	BLOCK "VarFileInfo"

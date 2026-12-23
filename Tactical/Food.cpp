@@ -932,6 +932,9 @@ void HourlyFoodUpdate( void )
 {
 	INT8									bMercID, bLastTeamID;
 	SOLDIERTYPE *							pSoldier = NULL;
+	// sevenfm_AI: stop time compression when a merc crosses into starvation/dehydration damage range (1dot13 80231f659)
+	const INT32								damageThreshold = FoodMoraleMods[FOOD_VERY_LOW].bThreshold;
+	BOOLEAN									fWarned = FALSE;
 
 	bMercID = gTacticalStatus.Team[ OUR_TEAM ].bFirstID;
 	bLastTeamID = gTacticalStatus.Team[ OUR_TEAM ].bLastID;
@@ -942,12 +945,39 @@ void HourlyFoodUpdate( void )
 		//if the merc is active, and in Arulco
 		if ( pSoldier && pSoldier->bActive && !AM_AN_EPC(pSoldier) && pSoldier->ubProfile != ROBOT && !IsVehicle(pSoldier) && !(pSoldier->bAssignment == IN_TRANSIT || pSoldier->bAssignment == ASSIGNMENT_DEAD ) )
 		{			
+			const INT32 previousFood = pSoldier->bFoodLevel;
+			const INT32 previousDrink = pSoldier->bDrinkLevel;
+
 			// digestion
 			HourlyFoodSituationUpdate( pSoldier );
 
 			// if hungry, eat something automatically from the inventory
 			HourlyFoodAutoDigestion( pSoldier );
+
+			// The player cannot feed POW mercs
+			if ( pSoldier->bAssignment == ASSIGNMENT_POW )
+			{
+				continue;
+			}
+
+			// Warn only on entering the damage range, after automatic meals and drinks
+			if ( previousFood > damageThreshold && pSoldier->bFoodLevel <= damageThreshold )
+			{
+				ScreenMsg( FONT_MCOLOR_LTRED, MSG_INTERFACE, L"%s - %s - %s", pSoldier->GetName(), pMapScreenStatusStrings[7], TacticalStr[INSPECT_RESULT_HIGH_DANGER] );
+				fWarned = TRUE;
+			}
+			if ( previousDrink > damageThreshold && pSoldier->bDrinkLevel <= damageThreshold )
+			{
+				ScreenMsg( FONT_MCOLOR_LTRED, MSG_INTERFACE, L"%s - %s - %s", pSoldier->GetName(), pMapScreenStatusStrings[6], TacticalStr[INSPECT_RESULT_HIGH_DANGER] );
+				fWarned = TRUE;
+			}
 		}
+	}
+
+	if ( fWarned && IsTimeCompressionOn() )
+	{
+		StopTimeCompression();
+		InterruptTime();
 	}
 }
 

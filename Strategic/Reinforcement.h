@@ -1,25 +1,66 @@
 #ifndef __REINFORCEMENT_H__
 #define __REINFORCEMENT_H__
 
+#include "Feature/Reinforcements/ReinforcementLogic.h"
 
-#define IS_ONLY_IN_CITIES ( gGameExternalOptions.gfAllowReinforcementsOnlyInCity ? TRUE: FALSE )
+// Unified policy queries (single source of truth for Auto-Resolve, Battle-Start, Tactical, Radio, HUD, AI)
+BOOLEAN CanSectorReinforce(
+	INT16 sBattleX,
+	INT16 sBattleY,
+	INT16 sSrcX,
+	INT16 sSrcY,
+	Reinforcements::Faction eFaction,
+	Reinforcements::Context eCtx,
+	INT8 bBattleZ = 0 );
 
+UINT8 GetReinforcingAdjacentSectors(
+	INT16 sBattleX,
+	INT16 sBattleY,
+	Reinforcements::Faction eFaction,
+	Reinforcements::Context eCtx,
+	UINT8 outSectors[4],
+	UINT8 outInsertCodes[4],
+	INT8 bBattleZ = 0 );
 
-//For Autoresolve (mostly)
-void GetNumberOfEnemiesInFiveSectors(INT16 sSectorX, INT16 sSectorY, UINT8 *pubNumAdmins, UINT8 *pubNumTroops, UINT8 *pubNumElites, BOOLEAN fForPlayer = FALSE);
-BOOLEAN IsGroupInARightSectorToReinforce( GROUP *pGroup, INT16 sSectorX, INT16 sSectorY );
+BOOLEAN DoesEnemyNeedRadioOperatorInSector( INT16 sSectorX, INT16 sSectorY );
+
+// Five-sector force queries (context-aware: default TacticalTurn; Auto-Resolve passes Context::AutoResolve)
+void GetNumberOfEnemiesInFiveSectors(
+	INT16 sSectorX,
+	INT16 sSectorY,
+	UINT8 *pubNumAdmins,
+	UINT8 *pubNumTroops,
+	UINT8 *pubNumElites,
+	BOOLEAN fForPlayer = FALSE,
+	Reinforcements::Context eCtx = Reinforcements::Context::TacticalTurn );
+
+BOOLEAN IsGroupInARightSectorToReinforce(
+	GROUP *pGroup,
+	INT16 sSectorX,
+	INT16 sSectorY,
+	Reinforcements::Context eCtx = Reinforcements::Context::AutoResolve );
+
 UINT8 GetAdjacentSectors( UINT8 pSectors[4], INT16 sSectorX, INT16 sSectorY );
-UINT16 CountAllMilitiaInFiveSectors(INT16 sMapX, INT16 sMapY);
-UINT8 MilitiaInFiveSectorsOfRank(INT16 sMapX, INT16 sMapY, UINT8 ubRank);
-BOOLEAN ARRemoveMilitiaMan( INT16 sMapX, INT16 sMapY, UINT8 ubRank );
-UINT8 NumEnemiesInFiveSectors( INT16 sMapX, INT16 sMapY, BOOLEAN fForPlayer = FALSE );
 
-//For Tactical
+UINT16 CountAllMilitiaInFiveSectors(
+	INT16 sMapX,
+	INT16 sMapY,
+	Reinforcements::Context eCtx = Reinforcements::Context::TacticalTurn );
+
+UINT8 NumEnemiesInFiveSectors(
+	INT16 sMapX,
+	INT16 sMapY,
+	BOOLEAN fForPlayer = FALSE,
+	Reinforcements::Context eCtx = Reinforcements::Context::TacticalTurn );
+
+// For Tactical
 UINT8 DoReinforcementAsPendingEnemy( INT16 sMapX, INT16 sMapY );
+UINT8 PullEnemyReinforcementWave( INT16 sMapX, INT16 sMapY, UINT8 ubMaxSoldiers, BOOLEAN fApplyArrivalAp );
+UINT8 NumFreeMilitiaSlots();
 void AddPossiblePendingMilitiaToBattle();
 GROUP* GetEnemyGroupInSector( INT16 sMapX, INT16 sMapY );
 
-// sevenfm
-BOOLEAN AllowReinforceSector(INT16 sSectorX, INT16 sSectorY, INT16 sNextSectorX, INT16 sNextSectorY);
+// Compatibility wrapper delegating to CanSectorReinforce(..., EnemyStationary, AutoResolve)
+BOOLEAN AllowReinforceSector( INT16 sSectorX, INT16 sSectorY, INT16 sNextSectorX, INT16 sNextSectorY );
 
 #endif

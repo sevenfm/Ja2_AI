@@ -18,6 +18,7 @@
 	#ifdef JA2
 		#include "JA2 Splash.h"
 		#include "Timer Control.h"
+		#include "GameVersion.h"
 	#endif
 	#if !defined( JA2 ) && !defined( UTIL )
 		#include "GameData.h"				// for MoveTimer() [Wizardry specific]
@@ -748,7 +749,6 @@ BOOLEAN InitializeStandardGamingPlatform(HINSTANCE hInstance, int sCommandShow)
 	s_VfsIsInitialized = true;
 
 	getVFS()->getVirtualLocation(vfs::Path("Temp"),true)->setIsExclusive(true);
-	getVFS()->getVirtualLocation(vfs::Path("ShadeTables"),true)->setIsExclusive(true);
 	getVFS()->getVirtualLocation(vfs::Path(pMessageStrings[MSG_SAVEDIRECTORY]+3),true)->setIsExclusive(true);
 
 	if(!sp_force_load_jsd_xml_file.empty())
@@ -1080,7 +1080,12 @@ int PASCAL HandledWinMain(HINSTANCE hInstance,	HINSTANCE hPrevInstance, LPSTR pC
 
 
 
+	// sevenfm_AI: stamp every VFS log header (game_log.log, assert.log, stack_trace.log, etc.) with build revision
+#ifdef JA2
+	vfs::Log::setSharedString( getGameID().c_wcs() + L" | " + vfs::String::as_utf16( czBuildInfo ) );
+#else
 	vfs::Log::setSharedString( getGameID() );
+#endif
 	//if(!vfs::Aspects::getMutexFactory())
 	//{
 	//	vfs::Aspects::setMutexFactory( new VfsMutexFactory() );

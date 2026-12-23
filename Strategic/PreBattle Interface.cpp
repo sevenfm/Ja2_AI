@@ -25,6 +25,7 @@
 	#include "overhead.h"
 	#include "Tactical Placement GUI.h"
 	#include "Town Militia.h"
+	#include "MilitiaSquads.h"
 	#include "campaign.h"
 	#include "GameSettings.h"
 	#include "Random.h"
@@ -271,6 +272,9 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 	BOOLEAN fRetreatAnOption = TRUE;
 	SECTORINFO *pSector;
 	BOOLEAN fScoutPresent = FALSE; // Added by SANDRO
+
+	// sevenfm_AI: reset per-battle militia-decline state at start of every Pre-Battle encounter
+	ResetMilitiaHelpDeclinedFlag();
 
 	// ARM: Feb01/98 - Cancel out of mapscreen movement plotting if PBI subscreen is coming up
 	if( ( bSelectedDestChar != -1 ) || ( fPlotForHelicopter == TRUE ) )
@@ -882,6 +886,20 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 		DisableButton( iPBButton[0] );
 #endif
 	DoTransitionFromMapscreenToPreBattleInterface();
+
+	// sevenfm_AI: ask for militia reinforcements only after PBI resolves encounter type, and skip during ambushes
+	if( gfPersistantPBI && !gfAutomaticallyStartAutoResolve && !gubPBSectorZ )
+	{
+		if( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE || gubEnemyEncounterCode == BLOODCAT_AMBUSH_CODE )
+		{
+			gTacticalStatus.uiFlags &= (~WANT_MILITIA_REINFORCEMENTS);
+			ClearPendingMilitiaHelp();
+		}
+		else
+		{
+			MilitiaHelpFromAdjacentSectors( gubPBSectorX, gubPBSectorY );
+		}
+	}
 }
 
 void DoTransitionFromMapscreenToPreBattleInterface()
@@ -1428,6 +1446,8 @@ void AutoResolveBattleCallback( GUI_BUTTON *btn, INT32 reason )
 						return;
 					}
 					PlayJA2Sample( EXPLOSION_1, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN );
+					// sevenfm_AI: clear deferred militia help on cheat instant-win
+					ClearPendingMilitiaHelp();
 					gStrategicStatus.usPlayerKills += NumEnemiesInSector( gubPBSectorX, gubPBSectorY );
 					EliminateAllEnemies( gubPBSectorX, gubPBSectorY );
 					SetMusicMode( MUSIC_TACTICAL_VICTORY );
@@ -1464,6 +1484,8 @@ void GoToSectorCallback( GUI_BUTTON *btn, INT32 reason )
 						return;
 					}
 					PlayJA2Sample( EXPLOSION_1, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN );
+					// sevenfm_AI: clear deferred militia help on cheat instant-win
+					ClearPendingMilitiaHelp();
 					gStrategicStatus.usPlayerKills += NumEnemiesInSector( gubPBSectorX, gubPBSectorY );
 					EliminateAllEnemies( gubPBSectorX, gubPBSectorY );
 					SetMusicMode( MUSIC_TACTICAL_VICTORY );
@@ -1515,6 +1537,15 @@ void GoToSectorCallback( GUI_BUTTON *btn, INT32 reason )
 			}
 
 			// must come AFTER anything that needs gpBattleGroup, as it wipes it out
+			// sevenfm_AI: apply deferred militia reinforcements only when actually entering tactical (never during ambushes)
+			if( !gubPBSectorZ && gubEnemyEncounterCode != ENEMY_AMBUSH_CODE && gubEnemyEncounterCode != BLOODCAT_AMBUSH_CODE )
+			{
+				ApplyPendingMilitiaHelpForTactical( gubPBSectorX, gubPBSectorY );
+			}
+			else
+			{
+				ClearPendingMilitiaHelp();
+			}
 			SetCurrentWorldSector( gubPBSectorX, gubPBSectorY, gubPBSectorZ );
 
 			KillPreBattleInterface();
@@ -1542,6 +1573,8 @@ void RetreatMercsCallback( GUI_BUTTON *btn, INT32 reason )
 			/////////////////////////////////////////////////////////////////////////////////
 
 			// get them outta here!
+			// sevenfm_AI: discard deferred militia help on retreat so militia are not stranded in enemy sector
+			ClearPendingMilitiaHelp();
 			RetreatAllInvolvedPlayerGroups();
 
 			// NOTE: this code assumes you can never retreat while underground

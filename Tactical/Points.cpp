@@ -1701,7 +1701,8 @@ INT16 CalcTotalAPsToAttack(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubAddTurn
 			else
 			{
 				// See if we can get there to stab
-				sActionGridNo = FindAdjacentGridEx(pSoldier, sGridNo, &ubDirection, &sAdjustedGridNo, TRUE, FALSE, true);
+				// sevenfm_AI: match HandleItem diagonal reachability (blades allow diagonal, punches are cardinal-only)
+				sActionGridNo = FindAdjacentGridEx(pSoldier, sGridNo, &ubDirection, &sAdjustedGridNo, TRUE, FALSE, (uiItemClass != IC_PUNCH));
 			}
 
 			if (!TileIsOutOfBounds(sActionGridNo))
@@ -1725,7 +1726,8 @@ INT16 CalcTotalAPsToAttack(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubAddTurn
 						pSoldier->sWalkToAttackEndDirection = gfPlotPathEndDirection;
 						if (pSoldier->sWalkToAttackWalkToCost == 0)
 						{
-							return(99);
+							// sevenfm_AI: return value above any 100-AP soldier budget when unreachable (legacy 99 passed for 100 AP soldiers)
+							return(max((INT16)999, (INT16)(pSoldier->bActionPoints + 1)));
 						}
 						sAPCost += pSoldier->sWalkToAttackWalkToCost;
 					}
@@ -1786,8 +1788,9 @@ INT16 MinAPsToAttack(SOLDIERTYPE *pSoldier, INT32 sGridno, UINT8 ubAddTurningCos
 		sAPCost = MinAPsToShootOrStab(pSoldier, sGridno, bAimTime, ubAddTurningCost, ubForceRaiseGunCost);
 	else if (uiItemClass & (IC_GRENADE | IC_THROWN))
 		sAPCost = MinAPsToThrow(pSoldier, sGridno, ubAddTurningCost);
-	//else
-		//sAPCost = MinAPsToPunch(pSoldier, sGridno, ubAddTurningCost);	//! why removed?
+	// sevenfm_AI: restore melee fallback so melee AP checks do not return 0
+	else if (uiItemClass & (IC_BLADE | IC_PUNCH | IC_TENTACLES))
+		sAPCost = MinAPsToPunch(pSoldier, sGridno);
 
 	return sAPCost;
 }

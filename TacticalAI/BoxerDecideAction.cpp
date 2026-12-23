@@ -17,7 +17,7 @@
 	#include "GameSettings.h"
 	#include "SkillCheck.h"
 
-// Gemini: extracted boxing-only AI decision logic from TacticalAI/DecideAction.cpp
+// sevenfm_AI: extracted boxing-only AI decision logic from TacticalAI/DecideAction.cpp
 
 static INT8 DecideActionBoxerEnteringRing( SOLDIERTYPE *pSoldier )
 {
@@ -193,13 +193,16 @@ static INT8 BoxerEvaluateAndExecutePunch( SOLDIERTYPE *pSoldier )
 			if ( sTempGridNo != BestStab.sTarget )
 			{
 				ubMovementCost = gubWorldMovementCosts[sTempGridNo][ubDirection][pSoldier->pathing.bLevel];
+				UINT16 usTempRoom;
 
+				// sevenfm_AI: keep AI boxer inside BOXING_RING when flanking so it cannot step out and trigger disqualification
 				if ( ubMovementCost < TRAVELCOST_BLOCKED &&
+					InARoom( sTempGridNo, &usTempRoom ) && usTempRoom == BOXING_RING &&
 					NewOKDestination(pSoldier, sTempGridNo, FALSE, pSoldier->pathing.bLevel) &&
 					AIDirection(BestStab.sTarget, sTempGridNo) != MercPtrs[BestStab.ubOpponent]->ubDirection )
 				{
 					sPathCost = PlotPath( pSoldier, sTempGridNo, FALSE, FALSE, FALSE, DetermineMovementMode(pSoldier, AI_ACTION_GET_CLOSER), pSoldier->bStealthMode, pSoldier->bReverse, 0 );
-					// Gemini: ignore unreachable tiles (PlotPath returns 0) and compare against sBestPathCost
+					// sevenfm_AI: ignore unreachable tiles (PlotPath returns 0) and compare against sBestPathCost
 					if ( sPathCost > 0 && (TileIsOutOfBounds(sBestSpot) || sPathCost < sBestPathCost) )
 					{
 						sBestSpot = sTempGridNo;
@@ -209,7 +212,7 @@ static INT8 BoxerEvaluateAndExecutePunch( SOLDIERTYPE *pSoldier )
 			}
 		}
 
-		// Gemini: use sBestPathCost (cost to sBestSpot) instead of last loop iteration's sPathCost
+		// sevenfm_AI: use sBestPathCost (cost to sBestSpot) instead of last loop iteration's sPathCost
 		if ( !TileIsOutOfBounds(sBestSpot) &&
 			pSoldier->bActionPoints >= sBestPathCost + GetAPsToLook(pSoldier) + MinAPsToAttack(pSoldier, pSoldier->sLastTarget, FALSE, 0, 0) )
 		{
@@ -263,21 +266,25 @@ static INT8 BoxerEvaluateAndExecutePunch( SOLDIERTYPE *pSoldier )
 		}
 
 		// randomly decide hit location
+		// sevenfm_AI: use non-overlapping cumulative thresholds and write bAimMeleeLocation (read by HandToHand/Soldier Control)
 		uiRoll = PreRandom( 100 );
+		UINT8 ubEffectiveHead = ( pSoldier->IsMaleBodyType() && MercPtrs[BestStab.ubOpponent]->HasStunningLooks() && PersonalSeenKnowledge(pSoldier, BestStab.ubOpponent) ) ? 0 : min( 100, ubChanceHead );
 
-		if ( (INT32)uiRoll > 100 - min(100, ubChanceHead) &&
-			!(pSoldier->IsMaleBodyType() && MercPtrs[BestStab.ubOpponent]->HasStunningLooks() && PersonalSeenKnowledge(pSoldier, BestStab.ubOpponent)) )
+		if ( uiRoll < ubEffectiveHead )
 		{
+			pSoldier->bAimMeleeLocation = AIM_SHOT_HEAD;
 			pSoldier->bAimShotLocation = AIM_SHOT_HEAD;
 			DebugAI( AI_MSG_INFO, pSoldier, String("aim at head") );
 		}
-		else if ( (INT32)uiRoll > 100 - min(100, ubChanceLegs) )
+		else if ( uiRoll < (UINT32)ubEffectiveHead + (UINT32)min( 100, ubChanceLegs ) )
 		{
+			pSoldier->bAimMeleeLocation = AIM_SHOT_LEGS;
 			pSoldier->bAimShotLocation = AIM_SHOT_LEGS;
 			DebugAI( AI_MSG_INFO, pSoldier, String("aim at legs") );
 		}
 		else
 		{
+			pSoldier->bAimMeleeLocation = AIM_SHOT_TORSO;
 			pSoldier->bAimShotLocation = AIM_SHOT_TORSO;
 			DebugAI( AI_MSG_INFO, pSoldier, String("aim at torso") );
 		}
@@ -299,6 +306,32 @@ static INT8 BoxerEvaluateAndExecutePunch( SOLDIERTYPE *pSoldier )
 	return( AI_ACTION_KNIFE_MOVE );
 }
 
+// sevenfm_AI: match legal brass knuckles before punch evaluation so AI boxers equip dusters on turn 1 too
+static void BoxerEquipMatchingKnuckles( SOLDIERTYPE *pSoldier )
+{
+	UINT8 ubOpponentID = NOBODY;
+	INT32 sClosestOpponent = ClosestKnownOpponent( pSoldier, NULL, NULL, &ubOpponentID );
+
+	if ( !TileIsOutOfBounds( sClosestOpponent ) &&
+		ubOpponentID != NOBODY &&
+		MercPtrs[ ubOpponentID ] )
+	{
+		BOOLEAN fOppUsesKnuckles = ( MercPtrs[ ubOpponentID ]->inv[ HANDPOS ].exists() && IsLegalBoxingKnuckles( MercPtrs[ ubOpponentID ]->inv[ HANDPOS ].usItem ) ) ||
+			( MercPtrs[ ubOpponentID ]->inv[ SECONDHANDPOS ].exists() && IsLegalBoxingKnuckles( MercPtrs[ ubOpponentID ]->inv[ SECONDHANDPOS ].usItem ) );
+
+		if ( fOppUsesKnuckles &&
+			!pSoldier->inv[ HANDPOS ].exists() &&
+			Item[ BRASS_KNUCKLES ].ubCoolness > 0 &&
+			( Item[ BRASS_KNUCKLES ].usItemClass & IC_PUNCH ) &&
+			IsLegalBoxingKnuckles( BRASS_KNUCKLES ) )
+		{
+			DebugAI( AI_MSG_INFO, pSoldier, String("boxer: give dusters") );
+			CreateItem( BRASS_KNUCKLES, 60 + Random(40), &pSoldier->inv[ HANDPOS ] );
+			pSoldier->inv[ HANDPOS ].fFlags |= OBJECT_UNDROPPABLE;
+		}
+	}
+}
+
 static INT8 BoxerCloseOrReposition( SOLDIERTYPE *pSoldier )
 {
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Make boxer close if possible]") );
@@ -311,19 +344,6 @@ static INT8 BoxerCloseOrReposition( SOLDIERTYPE *pSoldier )
 		ubOpponentID != NOBODY &&
 		MercPtrs[ubOpponentID] )
 	{
-		// if opponent boxer uses dusters, give this boxer dusters too
-		if ( (MercPtrs[ubOpponentID]->inv[HANDPOS].exists() && Item[MercPtrs[ubOpponentID]->inv[HANDPOS].usItem].brassknuckles ||
-			MercPtrs[ubOpponentID]->inv[SECONDHANDPOS].exists() && Item[MercPtrs[ubOpponentID]->inv[SECONDHANDPOS].usItem].brassknuckles) &&
-			!pSoldier->inv[HANDPOS].exists() &&
-			Item[BRASS_KNUCKLES].ubCoolness > 0 &&
-			Item[BRASS_KNUCKLES].usItemClass & IC_PUNCH &&
-			Item[BRASS_KNUCKLES].brassknuckles )
-		{
-			DebugAI( AI_MSG_INFO, pSoldier, String("boxer: give dusters") );
-			CreateItem( BRASS_KNUCKLES, 60 + Random(40), &pSoldier->inv[HANDPOS] );
-			pSoldier->inv[HANDPOS].fFlags |= OBJECT_UNDROPPABLE;
-		}
-
 		if ( pSoldier->bActionPoints > 0 )
 		{
 			if ( SpacesAway(pSoldier->sGridNo, sClosestOpponent) > 1 )
@@ -355,11 +375,12 @@ static INT8 BoxerCloseOrReposition( SOLDIERTYPE *pSoldier )
 				pSoldier->aiData.bOrders = STATIONARY;
 
 				// decide to restore breath
+				// sevenfm_AI: fix integer division (was /(2*100*100) which always evaluated to 0)
 				if ( !TileIsOutOfBounds(pSoldier->aiData.usActionData) &&
 					(pSoldier->bBreath < OKBREATH ||
 					pSoldier->bBreath < pSoldier->bBreathMax &&
 					pSoldier->bBreath < MercPtrs[ubOpponentID]->bBreath &&
-					Chance((100 - pSoldier->bBreath) * (100 - pSoldier->bBreath) / (2 * 100 * 100))) )
+					Chance((100 - pSoldier->bBreath) * (100 - pSoldier->bBreath) / (2 * 100))) )
 				{
 					DebugAI( AI_MSG_INFO, pSoldier, String("boxer: restore breath") );
 					pSoldier->aiData.usActionData = NOWHERE;
@@ -386,6 +407,7 @@ static INT8 BoxerCloseOrReposition( SOLDIERTYPE *pSoldier )
 				// maybe move away from opponent
 				UINT8 ubOpponentDir = AIDirection( pSoldier->sGridNo, sClosestOpponent );
 				INT32 sCheckGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc(gOppositeDirection[ubOpponentDir]) );
+				UINT16 usCheckRoom;
 
 				// only use reverse movement if we are facing opponent
 				if ( pSoldier->ubDirection == ubOpponentDir ||
@@ -395,7 +417,9 @@ static INT8 BoxerCloseOrReposition( SOLDIERTYPE *pSoldier )
 					pSoldier->bReverse = TRUE;
 				}
 
-				if ( !NewOKDestination(pSoldier, sCheckGridNo, FALSE, pSoldier->pathing.bLevel) ||
+				// sevenfm_AI: ensure retreat tiles stay inside BOXING_RING so AI boxer never steps out of the ring
+				if ( !InARoom( sCheckGridNo, &usCheckRoom ) || usCheckRoom != BOXING_RING ||
+					!NewOKDestination(pSoldier, sCheckGridNo, FALSE, pSoldier->pathing.bLevel) ||
 					PlotPath(pSoldier, sCheckGridNo, FALSE, FALSE, FALSE, DetermineMovementMode(pSoldier, AI_ACTION_TAKE_COVER), pSoldier->bStealthMode, pSoldier->bReverse, 0) > pSoldier->bActionPoints - 1 )
 				{
 					DebugAI( AI_MSG_INFO, pSoldier, String("boxer: bad destination or high path cost, cannot move away") );
@@ -406,7 +430,8 @@ static INT8 BoxerCloseOrReposition( SOLDIERTYPE *pSoldier )
 				if ( TileIsOutOfBounds(sCheckGridNo) && Chance(50) )
 				{
 					sCheckGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc(gOneCDirection[gOppositeDirection[ubOpponentDir]]) );
-					if ( !NewOKDestination(pSoldier, sCheckGridNo, FALSE, pSoldier->pathing.bLevel) ||
+					if ( !InARoom( sCheckGridNo, &usCheckRoom ) || usCheckRoom != BOXING_RING ||
+						!NewOKDestination(pSoldier, sCheckGridNo, FALSE, pSoldier->pathing.bLevel) ||
 						PlotPath(pSoldier, sCheckGridNo, FALSE, FALSE, FALSE, DetermineMovementMode(pSoldier, AI_ACTION_TAKE_COVER), pSoldier->bStealthMode, pSoldier->bReverse, 0) > pSoldier->bActionPoints - 1 )
 					{
 						DebugAI( AI_MSG_INFO, pSoldier, String("boxer: bad destination or high path cost, cannot move away") );
@@ -416,7 +441,8 @@ static INT8 BoxerCloseOrReposition( SOLDIERTYPE *pSoldier )
 				if ( TileIsOutOfBounds(sCheckGridNo) && Chance(50) )
 				{
 					sCheckGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc(gOneCCDirection[gOppositeDirection[ubOpponentDir]]) );
-					if ( !NewOKDestination(pSoldier, sCheckGridNo, FALSE, pSoldier->pathing.bLevel) ||
+					if ( !InARoom( sCheckGridNo, &usCheckRoom ) || usCheckRoom != BOXING_RING ||
+						!NewOKDestination(pSoldier, sCheckGridNo, FALSE, pSoldier->pathing.bLevel) ||
 						PlotPath(pSoldier, sCheckGridNo, FALSE, FALSE, FALSE, DetermineMovementMode(pSoldier, AI_ACTION_TAKE_COVER), pSoldier->bStealthMode, pSoldier->bReverse, 0) > pSoldier->bActionPoints - 1 )
 					{
 						DebugAI( AI_MSG_INFO, pSoldier, String("boxer: bad destination or high path cost, cannot move away") );
@@ -574,6 +600,9 @@ INT8 BoxerDecideActionBlack( SOLDIERTYPE *pSoldier )
 	{
 		// sevenfm: for boxer, always use high morale
 		pSoldier->aiData.bAIMorale = MORALE_FEARLESS;
+
+		// sevenfm_AI: equip matching brass knuckles before punch evaluation
+		BoxerEquipMatchingKnuckles( pSoldier );
 
 		bActionReturned = BoxerEvaluateAndExecutePunch( pSoldier );
 		if ( bActionReturned != AI_ACTION_NONE )

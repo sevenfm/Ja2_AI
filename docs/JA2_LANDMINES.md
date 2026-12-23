@@ -16,12 +16,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** `InitNewOverheadDB()`, `DeleteOverheadDB()`, `CopyOverheadDBShadetablesFromTileset()`, and `UpdateOverheadTileShade()` all loop `0 .. giNumberOfTileTypes - 1`. Meanwhile `RenderOverheadMap()` checks `if (pNode->usIndex < giNumberOfTiles)` and immediately dereferences `gSmTileDB[pNode->usIndex].vo->pShadeCurrent`. Any tile appended past `giNumberOfTileTypes` with `usIndex < giNumberOfTiles` leaves `gSmTileDB[usIndex].vo == NULL` and causes an **instant NULL-dereference crash** when opening the Overhead Map.
 - **Check:** Whenever adding tiles or expanding `giNumberOfTiles`, update `overhead map.cpp` (plus `Tilesets/0/T/` thumbnails or NULL guards in `RenderOverheadMap`).
 
-### `TileEngine/worlddef.cpp` Shade-Table Rebuilds & `gbDefaultSurfaceUsed`
-- **Where:** `TileEngine/worlddef.cpp:527, 729-787, 811-834`, `TileEngine/lighting.cpp:3184, 3213, 3653-3670`, `TileEngine/Shade Table Util.cpp:163, 217`
+### `TileEngine/worlddef.cpp` Shade-Table Rebuilds & `JA2EDITOR` Flag
+- **Where:** `TileEngine/worlddef.cpp` (`BuildTileShadeTables`, `DestroyTileShadeTables`), `TileEngine/lighting.cpp` (`LightSetColors`, `CreateTilePaletteTables`), `Feature/FortificationTiles/FortificationTiles.cpp`
 - **Trap:**
-  1. Unconditionally reloading a `TLS_GENERIC_1` surface on every tileset change (ignoring `gbDefaultSurfaceUsed`) breaks colored ambient lighting when transitioning between two different tilesets with identical non-zero `gpLightColors[0]`: `BuildTileShadeTables()` sees `gpLightColors[0] == ubLast`, sets `gfForceBuildShadeTables = FALSE`, and reloads the neutral `(0,0,0)` cached `.sha` file from `ShadeTables\` instead of generating tinted shade tables.
-  2. `ShadeTables\*.sha` cache keys use the base filename only—loading a `Tilesets\0\` file with the same name as a mod tileset's `.sti` causes cache collisions.
-  3. Under `#ifdef JA2EDITOR`, `BuildTileShadeTables()` and `DestroyTileShadeTables()` also check `|| gfEditorForceShadeTableRebuild`. Any extra loop must include this condition.
+  1. *(Resolved — `.sha` disk cache removed)* Tile shade tables are now generated directly from each loaded surface's active palette; `BuildTileShadeTables()` clears `gbNewTileSurfaceLoaded[i] = FALSE` after building so unchanged surfaces reuse their palettes on subsequent calls. Any extra tile-surface builder (such as `FortificationTiles::BuildShadeTables()`) must also clear `gbNewTileSurfaceLoaded[uiType] = FALSE`.
+  2. Under `#ifdef JA2EDITOR`, `BuildTileShadeTables()` and `DestroyTileShadeTables()` also check `|| gfEditorForceShadeTableRebuild`. Any extra loop must include this condition.
 
 ### `DeleteAniTile()` on `ANI_ONROOF_LEVEL` Removes by `usTileIndex` and Skips `pStructureData`
 - **Where:** `TileEngine/Tile Animation.cpp:389-392`, `TileEngine/worldman.cpp:3111-3185`, `Tactical/Rotting Corpses.cpp:547, 728-738`
@@ -121,6 +120,26 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** `gubWorldMovementCosts[sSpot][ubDir][bLevel]` stores the cost of **stepping in direction `ubDir` to arrive AT `sSpot`** (coming from `sSpot - DirectionInc(ubDir)`), NOT the cost of leaving `sSpot` in direction `ubDir`. When testing whether a wall/fence blocks movement between `gridNo` and `neighbour = gridNo + DirectionInc(dir)`, checking `gubWorldMovementCosts[neighbour][gOppositeDirection[dir]][0]` inspects the **far edge of `neighbour`** (between `neighbour` and `neighbour + dir`) instead of the edge between `gridNo` and `neighbour`—both letting neighbours across a wall pass and rejecting reachable tiles in narrow 1-tile corridors.
 - **Check:** Always index `gubWorldMovementCosts[neighbour][dir][level]` using the travel direction `dir` *from* `gridNo` *to* `neighbour`, matching `FindAdjacentGridEx` (`Overhead.cpp:6032, 6041`).
 
+### `SetCurrentCursorFromDatabase()` Ignores `LoadCursorData()` Failure → Fatal `BltVideoObject(NULL)` Crash
+- **Where:** `Standard Gaming Platform/Cursor Control.cpp:131-135, 446, 526`, `Standard Gaming Platform/VObject.cpp:493`, `Utils/Cursors.cpp`
+- **Trap:** `SetCurrentCursorFromDatabase()` calls `LoadCursorData(uiCursorIndex)` without checking its boolean return value. When a newly added cursor `.sti` file is missing (e.g., player updated `Ja2_AI.exe` without updating `Data\CURSORS\`), `LoadCursorData()` returns `FALSE` leaving `hVObject == NULL`, and `SetCurrentCursorFromDatabase()` immediately calls `BltVideoObject(MOUSE_BUFFER, NULL, ...)` which throws an uncaught `SGP_THROW_IFFALSE(hSrcVObject != NULL, L"No Source Object")` fatal crash on hover.
+- **Check:** Any new cursor `.sti` added to `CursorFileDatabase[]` must be guarded by `FileExists()` (falling back to an existing vanilla cursor) and registered in `MainMenuScreen.cpp` startup asset checks per `CODING_GUIDELINES.md` §8.
+
+### `HandleSoldierArrivedAtFinalDestination()` Skips `UnSetUIBusy()` and Stationary Stance When `ubPendingAction != NO_PENDING_ACTION`
+- **Where:** `Tactical/Overhead.cpp:1429-1455, 1672-1745`
+- **Trap:** When a soldier finishes walking to `sFinalDestination` with `aiData.ubPendingAction != NO_PENDING_ACTION`, `HandleSoldierArrivedAtFinalDestination()` dispatches `HandleSoldierPendingActionAtDest()` and bypasses the `else` branch that calls `UnSetUIBusy(pSoldier->ubID)` and `pSoldier->SoldierGotoStationaryStance()`. Any `MERC_*` pending action that executes synchronously without starting a soldier animation leaves the soldier in `WALKING`/`RUNNING` (`ANIM_MOVING`) so `MoveMerc()` walks past the tile on subsequent frames, and leaves the turn-based UI locked (`SetUIBusy`).
+- **Check:** Any synchronous `EVENT_*` handler invoked from `HandleSoldierPendingActionAtDest()` (that does not trigger an animation whose end handler unlocks UI) must explicitly call `SoldierGotoStationaryStance()` and `UnSetUIBusy(this->ubID)`.
+
+### Non-Firing Modular `IC_GUN` Parts (`ubShotsPer4Turns == 0`) Return `-1` from `BaseAPsToShootOrStab()`
+- **Where:** `Tactical/Interface Enhanced.cpp:5897-5904` (`DrawWeaponValues`), `Tactical/Points.cpp:1840-1893` (`BaseAPsToShootOrStab`)
+- **Trap:** Modpacks such as AFS define modular weapon parts (e.g., upper/lower receivers meant to be merged via `Merges.xml`) with `usItemClass = IC_GUN` and `ubShotsPer4Turns = 0`. `BaseAPsToShootOrStab()` returns `-1` when `rof <= 0`. Checking `if (ubAttackAPs == -1) { DeleteItemDescriptionBox(); return; }` inside `DrawWeaponValues()` closes the description box mid-frame inside `RenderSMPanel()`, causing `HandleRenderInvSlots()` to paint pockets over the box for one frame and blocking right-click inspection/merging.
+- **Check:** Never use `ubAttackAPs == -1` to infer that a weapon item was removed/destroyed; check `gpItemDescObject == NULL || !gpItemDescObject->exists()`.
+
+### `RemoveVideoOverlay()` Does Not Restore `guiSAVEBUFFER` Directly
+- **Where:** `TileEngine/Render Dirty.cpp:955` (`RemoveVideoOverlay`), `Tactical/Interface.cpp:5166-5355` (`RenderUIMessage`, `InternalBeginUIMessage`, `EndUIMessage`)
+- **Trap:** `RemoveVideoOverlay()` leaves `RestoreExternBackgroundRectGivenID()` commented out and relies on `RestoreBackgroundRects()` finding `gBackSaves[uiBack].fFilled == TRUE`. If the background save is skipped or invalidated while replacing/ending `giUIMessageOverlay`, the popup ghosts onto `FRAME_BUFFER` until wiped by cursor/terrain redraws. Additionally, deferred overlay removal during map scrolling can invoke `RenderUIMessage()` after `EndUIMessage()` has already destroyed `iUIMessageBox` (`-1`).
+- **Check:** Tactical video overlays (`giUIMessageOverlay`) should explicitly call `RestoreExternBackgroundRect(...)` on `GAME_SCREEN` before replacing/removing the overlay, and blitter callbacks must guard `iUIMessageBox == -1`.
+
 ---
 
 ## 6. Strategic Movement, Enemy Groups & Event Queue
@@ -149,15 +168,43 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** In `LoadMercProfiles()`, `DialogueDataFileExistsForProfile()` (which decides `bMercStatus = 0` vs `MERC_HAS_NO_TEXT_FILE`) executes at line 886—62 lines **before** `OverwriteMercProfileWithXMLData(uiLoop)` at line 948. Any XML-driven profile property that affects dialogue/voice lookup (such as a custom voice index) is still uninitialized (`0`) at line 886, causing profiles that depend on XML voice remapping to be marked unhireable. Furthermore, `DialogueDataFileExistsForProfile(ubCharacterNum, ...)` already routes through `GetDialogueDataFilename(ubCharacterNum, ...)`, so passing a voice index instead of `uiLoop` causes double-indirection and `UINT8` truncation.
 - **Check:** Always pass `(UINT8)uiLoop` to `DialogueDataFileExistsForProfile()`, and move or re-run the dialogue-existence check **after** `OverwriteMercProfileWithXMLData(uiLoop)` whenever XML profile fields affect dialogue filenames.
 
-### `LoadExternalGameplayData()` Runs Multiple Times (`std::vector` XML Loaders Duplicate Entries)
-- **Where:** `Init.cpp:1518`, `MPConnectScreen.cpp:441`, `MPHostScreen.cpp:2793`
-- **Trap:** `LoadExternalGameplayData()` is called at game startup and again when hosting or joining a multiplayer session. Any XML loader that stores entries in a `std::vector` using `push_back()` without calling `.clear()` at the start of `ReadIn*()` silently appends duplicate entries on every reload.
-- **Check:** Every `ReadIn*()` XML loader targeting a `std::vector` (or other growing container) must call `.clear()` at the start of a non-localized (`localizedVersion == FALSE`) load, and `memset` its per-element scratch struct when entering each item tag.
-
 ### `QuoteExp[ubProfile].BattleSoundSearchDone` Is Never Cleared Across Games, Saves, or IMP Replacements
 - **Where:** `Tactical/qarray.h:25`, `Tactical/QARRAY.cpp:8`, `Tactical/Soldier Control.cpp:10908-10934`
 - **Trap:** `QuoteExp[]` is a process-wide global array keyed by `ubProfile` that caches discovered `BATTLESNDS\` variant counts (`BattleSoundSearchDone[]` / `numBattleSounds[]`) and is never reset on new game, savegame load, or IMP creation/replacement. Whenever a profile slot can change its voice set (e.g., decoupled IMP voices), stale counts from the previous voiceset either skip extra variants or pick missing indices and fall back to generic `m_`/`f_` sounds.
 - **Check:** Any feature that decouples a profile's voice set from `ubProfile` must either key the battle-sound count cache by `usVoiceSet` or clear `QuoteExp[ubProfile].BattleSoundSearchDone` and `numBattleSounds` whenever a profile is loaded or its voice changes.
+
+---
+
+## 8. Melee, Boxing & Hourly Quest Lua/C++ Split
+
+### Reaction Punches Intentionally Allow Negative AP (`bActionPoints > 0` Without `>= MinAPsToAttack`)
+- **Where:** `Tactical/Overhead.cpp` (`GetNextMercToProcess` / adjacent boxer reaction hook), `Tactical/HandToHand.cpp` (`CheckForBoxerAction`), `Tactical/Handle Items.cpp` (`HandleItem` `IC_PUNCH` branch)
+- **Trap:** `HandleItem()` deliberately skips `EnoughPoints()` for `IC_PUNCH`, allowing boxers and melee fighters to execute reaction punches into negative AP as long as they have `bActionPoints > 0`. Tightening `bActionPoints > 0` to `>= MinAPsToAttack(...)` breaks intentional reaction-punch behavior.
+- **Check:** Do not "fix" `bActionPoints > 0` checks in melee/boxing reaction-punch code by requiring `MinAPsToAttack`; only verify `bActionPoints > 0` and valid target/stance/status guards.
+
+### `fHourlyQuestLuaOnly` Short-Circuits C++ `HourlyQuestUpdate()`
+- **Where:** `Strategic/Hourly Update.cpp` (`HourlyQuestUpdate`), `GameDirectory/Data/Scripts/HourlyUpdate.lua`
+- **Trap:** When `gGameExternalOptions.fHourlyQuestLuaOnly` is enabled (default in `1.13` and modpacks), `HourlyQuestUpdate()` invokes Lua `HandleHourlyQuestUpdate()` and immediately `return`s, bypassing the C++ quest/boxing block below it. Placing a fix only in the lower C++ block leaves it inactive under Lua mode, while moving the call into shared `HourlyUpdate.lua` risks breaking older `.exe` builds.
+- **Check:** Place engine-level hourly invariants that must always run (regardless of `fHourlyQuestLuaOnly`) *above* the `if (gGameExternalOptions.fHourlyQuestLuaOnly)` early return so both C++ and Lua modes stay consistent and shared `HourlyUpdate.lua` remains backward-compatible.
+
+### `MODDER_LUA_DATA_MAX == 1000` & `l_GetModderLUAFact()` Stack-Leak Bug on Out-of-Range IDs
+- **Where:** `Strategic/LuaInitNPCs.cpp:908-909, 12842-12867`
+- **Trap:** `gubModderLuaData[MODDER_LUA_DATA_MAX]` has size `1000` (valid indices `0..999`) and is **not serialized** in savegames. Worse, when Lua calls `GetModderLUAFact(num)` with `num >= 1000`, `l_GetModderLUAFact()` skips `lua_pushinteger(...)` yet still returns `1`, so Lua receives the original input argument `num` back from the stack instead of `0` or `nil`, while `SetModderLUAFact(num, val)` silently no-ops.
+- **Check:** Never pass indices `>= 1000` to `GetModderLUAFact`/`SetModderLUAFact`, and never rely on `gubModderLuaData` for state that must survive save/load (use game facts or `SaveSections`).
+
+---
+
+## 9. Tactical AI & Pathfinding
+
+### `SightCoverAtSpot()`, `AnyCoverAtSpot()`, `InGas()`, and `PathCoverAtSpot()` Hardcode `pSoldier->pathing.bLevel`
+- **Where:** `TacticalAI/AICoverTerrain.cpp:122-129, 448-464, 563-594, 610-654, 783-812`
+- **Trap:** `SightCoverAtSpot()`, `AnyCoverAtSpot()`, and `InGas()` take no `bLevel` parameter and always inspect `pSoldier->pathing.bLevel` (and key `gCoverCache` by `pSoldier->pathing.bLevel`). Even `PathCoverAtSpot(pSoldier, sSpot, bLevel)` forwards `pSoldier->pathing.bLevel` to `AnyCoverFromSpot()`. Calling them while evaluating cross-level candidates (e.g., ground soldier evaluating roof tiles or roof soldier evaluating ground tiles) silently tests cover/gas on the wrong elevation.
+- **Check:** For cross-level candidate checks, use `InGasSpot(pSoldier, sGridNo, bLevel)` and pass an explicit `bLevel` (or overload/parameterize cover helpers) instead of calling `SightCoverAtSpot()`/`AnyCoverAtSpot()`/`InGas()` when `bLevel != pSoldier->pathing.bLevel`.
+
+### `MAPELEMENT_REACHABLE` Is Only Cleared Inside `[-iSearchRange..+iSearchRange]`
+- **Where:** `TacticalAI/FindLocations.cpp:1249-1260, 3664-3715`, `Tactical/PATHAI.cpp` (`COPYREACHABLE`)
+- **Trap:** `BuildPathReachableGrid()` and `FindBestNearbyCover()` clear `gpWorldLevelData[sGridNo].usFlags &= ~MAPELEMENT_REACHABLE` only inside the local `[-sMaxUp..sMaxDown] x [-sMaxLeft..sMaxRight]` box around `pSoldier->sGridNo`, leaving `MAPELEMENT_REACHABLE` bits set everywhere outside that box from earlier soldiers/calls (e.g., a larger `TACTICAL_RANGE` sweep). Any loop that iterates wider than `iSearchRange` (or uses uninitialized/mismatched bounds) treats stale bits from other soldiers as reachable tiles.
+- **Check:** Always iterate over the exact same `[-sMaxUp..sMaxDown] x [-sMaxLeft..sMaxRight]` box that was cleared and passed to `BuildPathReachableGrid()` / `FindBestPath(..., COPYREACHABLE)`, and never read `MAPELEMENT_REACHABLE` beyond `iSearchRange`.
 
 ---
 

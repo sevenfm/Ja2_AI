@@ -1797,11 +1797,12 @@ BOOLEAN registerPopupRegion(UINT16 rID, UINT32 cID)
 	}
 	*/
 
-	PopupIndex * pi = new PopupIndex;
-	pi->regionId = rID;
-	pi->classId = cID;
+	// sevenfm_AI: avoid heap allocation leak when registering popup region (ported from 1dot13)
+	PopupIndex pi;
+	pi.regionId = rID;
+	pi.classId = cID;
 
-	gPopupRegionIndex.push_back(*pi); // FIXME: memory leak
+	gPopupRegionIndex.push_back(pi);
 	gPopupRegionIndexCounter++;
 
 	return TRUE;

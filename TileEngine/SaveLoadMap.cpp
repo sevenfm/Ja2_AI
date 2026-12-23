@@ -23,7 +23,7 @@
 //SB: make size of gpRevealedMap dependable from variable tactical map dimensions
 #define			NUM_REVEALED_BYTES			(WORLD_MAX/8)
 
-// Gemini: compile-time map temp file (m_*.dat) ABI guard
+// sevenfm_AI: compile-time map temp file (m_*.dat) ABI guard
 static_assert( sizeof( MODIFY_MAP ) == 12, "MODIFY_MAP ABI changed - breaks m_*.dat map temp files and older binaries" );
 
 extern BOOLEAN gfLoadingExitGrids;

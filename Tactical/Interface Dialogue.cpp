@@ -3250,10 +3250,30 @@ void HandleNPCDoAction( UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum
 
 						// have to separate out money from Darren's stash equal to the amount of the bet
 						// times 2 (returning the player's money, after all!)
-						if (bMoneySlot != NO_SLOT && bEmptySlot != NO_SLOT)
+						// sevenfm_AI: sync profile uiMoney, guard against unsigned underflow, delete empty $0 stack, and clear iBalance
+						UINT32 uiPayout = ( gMercProfiles[ ubTargetNPC ].iBalance > 0 ) ? (UINT32)( gMercProfiles[ ubTargetNPC ].iBalance * 2 ) : 0;
+						if ( uiPayout > 0 && bMoneySlot != NO_SLOT && bEmptySlot != NO_SLOT )
 						{
-							CreateMoney( gMercProfiles[ ubTargetNPC ].iBalance * 2, &(pSoldier->inv[ bEmptySlot ] ) );
-							pSoldier->inv[ bMoneySlot ][0]->data.money.uiMoneyAmount -= gMercProfiles[ ubTargetNPC ].iBalance * 2;
+							CreateMoney( uiPayout, &(pSoldier->inv[ bEmptySlot ] ) );
+							if ( pSoldier->inv[ bMoneySlot ][0]->data.money.uiMoneyAmount > uiPayout )
+							{
+								pSoldier->inv[ bMoneySlot ][0]->data.money.uiMoneyAmount -= uiPayout;
+							}
+							else
+							{
+								DeleteObj( &(pSoldier->inv[ bMoneySlot ]) );
+							}
+
+							if ( gMercProfiles[ ubTargetNPC ].uiMoney > uiPayout )
+							{
+								gMercProfiles[ ubTargetNPC ].uiMoney -= uiPayout;
+							}
+							else
+							{
+								gMercProfiles[ ubTargetNPC ].uiMoney = 0;
+							}
+							gMercProfiles[ ubTargetNPC ].iBalance = 0;
+
 							if (bMoneySlot < bEmptySlot)
 							{
 								// move main stash to later in inventory!

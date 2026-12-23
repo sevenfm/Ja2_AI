@@ -43,7 +43,7 @@ extern INT32	giProfileCount;
 #define PROFILE_REPORT()		guiProfileTime=(GetTickCount()-guiProfileStart);	\
 								_RPT3(_CRT_WARN, "*** PROFILE REPORT: %d executions took %dms, average of %.2fms per iteration.\n", guiExecutions, guiProfileTime, (FLOAT)guiProfileTime/guiExecutions); 
 
-// Gemini: enable Clang printf format checking on String()
+// sevenfm_AI: enable Clang printf format checking on String()
 #if defined(__clang__)
 extern	STR8	String(const STR8 String, ...) __attribute__((format(printf, 1, 2)));
 #else

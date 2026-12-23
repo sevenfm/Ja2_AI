@@ -28,6 +28,8 @@
 	#include "SmokeEffects.h"
 	#include "lighteffects.h"
 	#include "air raid.h"
+	#include "Feature/Reinforcements/ReinforcementLogic.h"
+	#include "Feature/Reinforcements/ReinforcementState.h"
 	#include "meanwhile.h"
 	#include "SkillCheck.h"
 	#include "AIInternals.h"
@@ -393,6 +395,9 @@ void EndTurn(UINT8 ubNextTeam)
 	}
 	else
 	{
+		// sevenfm_AI: advance per-battle reinforcement wave turn counter once per full round
+		Reinforcements::State::IncrementBattleTurnCounter();
+
 		// sevenfm: always allow check to add enemies that are already in this sector, moved options/jammed checks to AddPossiblePendingEnemiesToBattle
 		AddPossiblePendingEnemiesToBattle(TRUE);
 
@@ -513,7 +518,7 @@ void EndTurnEvents( void )
 	}
 	__except( EXCEPTION_EXECUTE_HANDLER )
 	{
-		// Gemini: match format specifier to DWORD (unsigned long) GetExceptionCode()
+		// sevenfm_AI: match format specifier to DWORD (unsigned long) GetExceptionCode()
 		DebugAI(String("EXCEPTION in DecaySmokeEffects! Code: 0x%08lx", GetExceptionCode()));
 	}
 	DebugAI(String("EndTurnEvents: DecaySmokeEffects done"));
@@ -629,6 +634,19 @@ void BeginTeamTurn( UINT8 ubTeam )
 				{
 					// decay personal opplist, and refresh APs and BPs
 					pSoldier->EVENT_BeginMercTurn( FALSE, 0 );
+
+					// sevenfm_AI: apply REINFORCEMENTS_ARRIVAL_AP_PERCENT after BeginTeamTurn refreshes APs
+					if ( pSoldier->usSoldierFlagMask2 & SOLDIER_REINFORCEMENT_ARRIVAL_AP )
+					{
+						pSoldier->usSoldierFlagMask2 &= ~SOLDIER_REINFORCEMENT_ARRIVAL_AP;
+						pSoldier->bActionPoints = Reinforcements::ScaleArrivalActionPoints(
+							pSoldier->bActionPoints,
+							gGameExternalOptions.ubReinforcementsArrivalApPercent );
+						if ( pSoldier->bActionPoints <= 0 )
+						{
+							pSoldier->aiData.bMoved = TRUE;
+						}
+					}
 				}
 			}
 
@@ -639,6 +657,12 @@ void BeginTeamTurn( UINT8 ubTeam )
 			}
 
 			BeginLoggingForBleedMeToos( FALSE );
+
+			// sevenfm_AI: evaluate adaptive garrison AI at the start of ENEMY_TEAM's combat turn
+			if ( ubTeam == ENEMY_TEAM && ( gTacticalStatus.uiFlags & INCOMBAT ) )
+			{
+				UpdateAdaptiveGarrisonAI();
+			}
 		}
 
 		RecalculateSoldiersAniSpeed();
@@ -813,6 +837,30 @@ BOOLEAN EveryoneInInterruptListOnSameTeam( void )
 	return( TRUE );
 }
 
+// sevenfm_AI: check each interrupting merc's own attack cost and AP (1dot13 69afb3fcf)
+static BOOLEAN CanAnyMercAffordInterrupt( INT32 sTargetGridNo )
+{
+	INT32 iSquad, iCounter;
+	for ( iSquad = 0; iSquad < NUMBER_OF_SQUADS; iSquad++ )
+	{
+		for ( iCounter = 0; iCounter < NUMBER_OF_SOLDIERS_PER_SQUAD; iCounter++ )
+		{
+			SOLDIERTYPE *pMerc = Squad[ iSquad ][ iCounter ];
+			if ( !pMerc || !pMerc->bActive || !pMerc->bInSector || pMerc->aiData.bMoved || pMerc->bActionPoints <= 0 )
+			{
+				continue;
+			}
+
+			INT16 sAPCost = MinAPsToAttack( pMerc, sTargetGridNo, ADDTURNCOST, 0 );
+			if ( sAPCost <= pMerc->bActionPoints )
+			{
+				return( TRUE );
+			}
+		}
+	}
+	return( FALSE );
+}
+
 void StartInterrupt( void )
 {
 	UINT8						ubFirstInterrupter;
@@ -891,37 +939,8 @@ void StartInterrupt( void )
 			}
 		}
 
-		// TODO: check here to see if we really can do anything with available mercs on this team
-		//   if not then end interrupt.  Probably should check if actions for for the interrupter but then we
-		//   would lose potential XP for being able to radio rest of team about enemy from the interrupt 
-		// Theoretically ubInterrupter is enemy causing interrupt
-
-
-		BOOL handleInterrupt = TRUE;
-		if (ubInterrupter != NOBODY)
-		{
-			handleInterrupt = FALSE;
-
-			// build string in separate loop here, want to linearly process squads...
-			SOLDIERTYPE *pInterruptedSoldier = MercPtrs[ubInterrupter];
-			for ( iSquad = 0; iSquad < NUMBER_OF_SQUADS; iSquad++ )
-			{
-				for ( iCounter = 0; iCounter < NUMBER_OF_SOLDIERS_PER_SQUAD; iCounter++ )
-				{
-					pTempSoldier = Squad[ iSquad ][ iCounter ];
-					if ( pTempSoldier && pTempSoldier->bActive && pTempSoldier->bInSector && !pTempSoldier->aiData.bMoved )
-					{
-						INT16 ubMinAPcost = MinAPsToAttack(pSoldier,pInterruptedSoldier->sGridNo,ADDTURNCOST, 0);
-						// if we don't have enough APs left to shoot even a snap-shot at this guy
-						if (ubMinAPcost < pSoldier->bActionPoints)
-						{
-							handleInterrupt = TRUE;
-						}
-					}
-				}
-			}
-		}
-		if (!handleInterrupt)
+		// sevenfm_AI: check each eligible interrupting merc's own attack cost and AP (1dot13 69afb3fcf)
+		if ( ubInterrupter != NOBODY && !CanAnyMercAffordInterrupt( MercPtrs[ubInterrupter]->sGridNo ) )
 		{
 			// no mercs can take even a snapshot at the guy
 			EndInterrupt(TRUE);

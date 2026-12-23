@@ -14,6 +14,8 @@ extern "C" {
 extern	CHAR16		zVersionLabel[256];
 extern	CHAR8		czVersionNumber[16];
 extern	CHAR16		zTrackingNumber[16];
+// sevenfm_AI: full build revision string (e.g. "r3335 (e8566b7) [Release]") for logs and crash reports
+extern	CHAR8		czBuildInfo[128];
 
 
 //ADB:	I needed these here so I moved them, and why put them in *.cpp anyways?

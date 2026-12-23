@@ -10,7 +10,6 @@
 #include "tiledef.h"
 #include "worlddef.h"
 #include "Tile Surface.h"
-#include "Shade Table Util.h"
 #include "lighting.h"
 #include "vobject.h"
 #include "Item Types.h"
@@ -18,6 +17,7 @@
 
 // travnik: флаг перезагрузки поверхности объявлен в worlddef.cpp
 extern INT8 gbNewTileSurfaceLoaded[NUMBEROFTILETYPES];
+extern CHAR8 TileSurfaceFilenames[NUMBEROFTILETYPES][32];
 #ifdef JA2EDITOR
 #include "EditorMapInfo.h"
 #endif
@@ -263,7 +263,9 @@ void FortificationTiles::BuildShadeTables()
 #endif
 		if (fBuild)
 		{
-			CreateTilePaletteTables(gTileSurfaceArray[uiType]->vo, uiType, FALSE);
+			// sevenfm_AI: generate shade table from active palette and clear dirty flag (1dot13 3205cc0ea)
+			CreateTilePaletteTables(gTileSurfaceArray[uiType]->vo);
+			gbNewTileSurfaceLoaded[uiType] = FALSE;
 		}
 	}
 }

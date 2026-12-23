@@ -27,6 +27,8 @@
 	#include "ai.h"
 	#include "Isometric Utils.h"
 	#include "Interface Panels.h"
+	#include "Feature/Reinforcements/ReinforcementLogic.h"
+	#include "Feature/Reinforcements/ReinforcementState.h"
 
 #include "MilitiaSquads.h"
 
@@ -165,7 +167,7 @@ void RemoveMilitiaFromTactical()
 	}
 }
 
-void PrepareMilitiaForTactical( BOOLEAN fPrepareAll)
+void PrepareMilitiaForTactical( BOOLEAN fPrepareAll, BOOLEAN fApplyArrivalAp )
 {
 	SECTORINFO *pSector;
 	INT32 x;
@@ -195,18 +197,25 @@ void PrepareMilitiaForTactical( BOOLEAN fPrepareAll)
 	{
 		if (fPrepareAll)
 		{
+			// sevenfm_AI: record initial local militia count (non-returning) and pre-battle reinforcements by direction
+			Reinforcements::State::AddNonReturningMilitia( (UINT16)(gpAttackDirs[ 0 ][0] + gpAttackDirs[ 0 ][1] + gpAttackDirs[ 0 ][2]) );
 			AddSoldierInitListMilitia( gpAttackDirs[ 0 ][0], gpAttackDirs[ 0 ][1], gpAttackDirs[ 0 ][2] );
 		}
 		// If the sector is already loaded, don't add the existing militia
 		for( x = 1; x < guiDirNumber ; ++x )
 		{
-			AddSoldierInitListMilitiaOnEdge( gpAttackDirs[ x ][ 3 ], gpAttackDirs[ x ][0], gpAttackDirs[ x ][1], gpAttackDirs[ x ][2] );
+			if ( fPrepareAll && gpAttackDirs[ x ][ 3 ] <= INSERTION_CODE_WEST )
+			{
+				Reinforcements::State::AddMilitiaSentFromDir( gpAttackDirs[ x ][ 3 ], gpAttackDirs[ x ][0], gpAttackDirs[ x ][1], gpAttackDirs[ x ][2] );
+			}
+			AddSoldierInitListMilitiaOnEdge( gpAttackDirs[ x ][ 3 ], gpAttackDirs[ x ][0], gpAttackDirs[ x ][1], gpAttackDirs[ x ][2], fApplyArrivalAp );
 		}
 
 		guiDirNumber = 0;
 	}
 	else if (fPrepareAll)
 	{
+		Reinforcements::State::AddNonReturningMilitia( (UINT16)(ubGreen + ubRegs + ubElites) );
 		AddSoldierInitListMilitia( ubGreen, ubRegs, ubElites );
 	}
 
@@ -261,6 +270,61 @@ void HandleMilitiaPromotions( void )
 				pTeamSoldier->ubMilitiaKills = 0;
 			}
 		}
+	}
+
+	// sevenfm_AI: counter-only return of surviving automatic/pre-battle militia reinforcements after clean victory.
+	// ResetMilitia() runs TeamDropAll(MILITIA_TEAM) next so all gear drops safely onto the battle sector ground.
+	if ( gGameExternalOptions.fMilitiaReinforcementsReturnAfterBattle &&
+		Reinforcements::State::HasAnyMilitiaSent() &&
+		gbWorldSectorZ == 0 &&
+		gWorldSectorX >= 1 && gWorldSectorX <= 16 &&
+		gWorldSectorY >= 1 && gWorldSectorY <= 16 &&
+		NumEnemiesInSector( gWorldSectorX, gWorldSectorY ) == 0 &&
+		!gfAutomaticallyStartAutoResolve &&
+		gTacticalStatus.Team[ MILITIA_TEAM ].bSide == 0 )
+	{
+		static const INT16 sDeltaX[4] = { 0, 1, 0, -1 };
+		static const INT16 sDeltaY[4] = { -1, 0, 1, 0 };
+
+		Reinforcements::MilitiaReturnInput retIn;
+		memset( &retIn, 0, sizeof( retIn ) );
+		retIn.surviving[ GREEN_MILITIA ]   = MilitiaInSectorOfRank( gWorldSectorX, gWorldSectorY, GREEN_MILITIA );
+		retIn.surviving[ REGULAR_MILITIA ] = MilitiaInSectorOfRank( gWorldSectorX, gWorldSectorY, REGULAR_MILITIA );
+		retIn.surviving[ ELITE_MILITIA ]   = MilitiaInSectorOfRank( gWorldSectorX, gWorldSectorY, ELITE_MILITIA );
+		retIn.nonReturningCount = Reinforcements::State::GetNonReturningMilitia();
+		Reinforcements::State::CopyMilitiaSentFromDir( retIn.sentFromDir );
+
+		for ( UINT8 ubDir = 0; ubDir < 4; ++ubDir )
+		{
+			INT16 sOrigX = (INT16)(gWorldSectorX + sDeltaX[ ubDir ]);
+			INT16 sOrigY = (INT16)(gWorldSectorY + sDeltaY[ ubDir ]);
+			if ( sOrigX >= 1 && sOrigX <= 16 && sOrigY >= 1 && sOrigY <= 16 && NumEnemiesInSector( sOrigX, sOrigY ) == 0 )
+			{
+				UINT8 ubCurr = CountAllMilitiaInSector( sOrigX, sOrigY );
+				if ( ubCurr < gGameExternalOptions.iMaxMilitiaPerSector )
+				{
+					retIn.dirRoom[ ubDir ] = (UINT16)(gGameExternalOptions.iMaxMilitiaPerSector - ubCurr);
+				}
+			}
+		}
+
+		Reinforcements::MilitiaReturnPlan plan = Reinforcements::ComputeMilitiaReturnPlan( retIn );
+		for ( UINT8 ubDir = 0; ubDir < 4; ++ubDir )
+		{
+			INT16 sOrigX = (INT16)(gWorldSectorX + sDeltaX[ ubDir ]);
+			INT16 sOrigY = (INT16)(gWorldSectorY + sDeltaY[ ubDir ]);
+			for ( UINT8 ubRank = GREEN_MILITIA; ubRank <= ELITE_MILITIA; ++ubRank )
+			{
+				UINT8 ubCount = plan.returnToDir[ ubDir ][ ubRank ];
+				if ( ubCount > 0 )
+				{
+					StrategicRemoveMilitiaFromSector( gWorldSectorX, gWorldSectorY, ubRank, ubCount );
+					StrategicAddMilitiaToSector( sOrigX, sOrigY, ubRank, ubCount );
+					gfStrategicMilitiaChangesMade = TRUE;
+				}
+			}
+		}
+		Reinforcements::State::ClearMilitiaReturnCounters();
 	}
 	if( gbMilitiaPromotions )
 	{

@@ -934,7 +934,7 @@ void InternalInitEDBTooltipRegion( OBJECTTYPE * gpItemDescObject, UINT32 guiCurr
 			}
 
 			///////////////// BURST/AUTOFIRE DATA - ICONS
-			// Gemini: NCTH tooltip tables end at index 21; avoid OOB read at cnt == 22 (upstream 1.13 e0978bcf1)
+			// sevenfm_AI: NCTH tooltip tables end at index 21; avoid OOB read at cnt == 22 (upstream 1.13 e0978bcf1)
 			for (cnt = 19; cnt < 22; cnt++)
 			{
 				MSYS_DefineRegion( &gUDBFasthelpRegions[ iRegionsCreated ],
@@ -956,7 +956,7 @@ void InternalInitEDBTooltipRegion( OBJECTTYPE * gpItemDescObject, UINT32 guiCurr
 					iRegionsCreated++;
 			}
 
-			// Gemini: AUTOFIRE PENALTY icon is OCTH-only (NCTH tables end at index 21)
+			// sevenfm_AI: AUTOFIRE PENALTY icon is OCTH-only (NCTH tables end at index 21)
 			if ( UsingNewCTHSystem() == false )
 			{
 				MSYS_DefineRegion( &gUDBFasthelpRegions[ iRegionsCreated ],
@@ -5894,13 +5894,13 @@ void DrawWeaponValues( OBJECTTYPE * gpItemDescObject )
 	OBJECTTYPE *gpComparedItemDescObject = NULL;
 
 	// ShotsPer4Turns -> ubAttackAPs, used later for all shot AP values
-	ubAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpItemDescObject, NULL );
-	// gemini: close description box if weapon has no valid attack APs (e.g. item was thrown/removed while box was open)
-	if ( ubAttackAPs == -1 )
+	// sevenfm_AI: only close description box if item was removed/destroyed, not for valid non-firing weapon parts with ubShotsPer4Turns == 0 (e.g. modular receivers)
+	if ( gpItemDescObject == NULL || !gpItemDescObject->exists() )
 	{
 		DeleteItemDescriptionBox( );
 		return;
 	}
+	ubAttackAPs = BaseAPsToShootOrStab( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpItemDescObject, NULL );
 	INT16 ubBasicAttackAPs = BaseAPsToShootOrStabNoModifier( APBPConstants[DEFAULT_APS], APBPConstants[DEFAULT_AIMSKILL], gpItemDescObject );
 
 	//////////////////////////////////////////////////////////////////////////////////////////

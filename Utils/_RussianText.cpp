@@ -3937,6 +3937,8 @@ STR16 pMapScreenInvenButtonHelpText[] =
 	// 16 - 20
 	L"|Л|е|в|ы|й| |щ|е|л|ч|о|к|: Скрыть прочие предметы\n|П|р|а|в|ы|й| |щ|е|л|ч|о|к|: Показать прочие предметы",	// HEADROCK HAM 5: Filter Button
 	L"Переключить отображение перемещения предметов\nВКЛ: |T|A|B+|Л|е|в|ы|й| |щ|е|л|ч|о|к| на предмете - запретить перемещение\nВЫКЛ: |T|A|B+|Л|е|в|ы|й| |щ|е|л|ч|о|к| на предмете - запретить для ополчения", // Flugente: move item display
+	L"Сохранить шаблон снаряжения", // sevenfm_AI: gear template save button
+	L"Загрузить шаблон снаряжения", // sevenfm_AI: gear template load button
 };
 
 STR16 pMapScreenBottomFastHelp[] =
@@ -8193,7 +8195,7 @@ STR16	szFoodTextStr[]=
 	L"%s ослабел от жажды!",
 	L"%s потерял здоровье от того, что выпил слишком много воды!",
 	L"%s потерял здоровье от жажды!",
-	// Gemini: fix missing comma that shifted STR_FOOD_HUNGRY/STR_FOOD_THIRSTY out of bounds
+	// sevenfm_AI: fix missing comma that shifted STR_FOOD_HUNGRY/STR_FOOD_THIRSTY out of bounds
 	L"Наполнение фляжек в секторе невозможно, Система Еды отключена!",
 	L"%s голодает!",
 	L"%s страдает от жажды!",
@@ -9069,6 +9071,7 @@ STR16 szIMPGearPocketText[] =
 	L"ЛКМ - выбрать предмет / ПКМ - закрыть окно",
 };
 
+// sevenfm_AI: compile-time string-table size guards
 // travnik: interactive actions - Flugente port (r8278). Defined before the size guards below.
 STR16	szInteractiveActionText[] =
 {

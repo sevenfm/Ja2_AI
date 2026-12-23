@@ -12,7 +12,7 @@ Facts =
 }
 
 function HourlyQuestUpdate()
-	cHour = GetWorldHour()
+	local cHour = GetWorldHour()
 
 	if (cHour == 4) then
 		SetFactFalse( Facts.FACT_BROTHEL_OPEN )
@@ -24,29 +24,24 @@ function HourlyQuestUpdate()
 	if ( cHour == 15 ) then
 		SetFactTrue( Facts.FACT_CLUB_OPEN )
 		SetFactFalse( Facts.FACT_PAST_CLUB_CLOSING_AND_PLAYER_WARNED )
-
-		-- Reset boxes fought
-		for i = 0,2 do
-			-- Set false
-			gfBoxerFought(i,false)
-		end
+	elseif ( cHour == 2 ) then
+		SetFactFalse( Facts.FACT_CLUB_OPEN )
 
 		-- If # of boxing matches the player has won is a multiple of
 		-- 3, and the boxers haven't rested, then make them rest
-		
 		if ( gfBoxersResting == true ) then
 			-- Done resting now!
-			--SetgfBoxersResting(false)
-			--SetgubBoxersRests(gubBoxersRests + 1)
-			gfBoxersResting = false
-			gubBoxersRests = gubBoxersRests + 1
+			SetgfBoxersResting(false)
+			SetgubBoxersRests(gubBoxersRests + 1)
 		elseif ( math.floor(gubBoxingMatchesWon / 3) > gubBoxersRests ) then
 			-- Time for the boxers to rest!
-			--SetgfBoxersResting(true)
-			gfBoxersResting = true
+			SetgfBoxersResting(true)
 		end
-	elseif ( cHour == 2 ) then
-		SetFactFalse( Facts.FACT_CLUB_OPEN )
+
+		-- Reset boxers fought when club is being closed
+		for i = 0,2 do
+			gfBoxerFought(i,false)
+		end
 	end
 
 	-- travnik AI mod: night forest ambush check

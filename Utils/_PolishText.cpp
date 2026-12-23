@@ -3949,6 +3949,8 @@ STR16 pMapScreenInvenButtonHelpText[] =
 	// 16 - 20
 	L"|L|e|f|t |C|l|i|c|k: Toggle Misc. Items\n|R|i|g|h|t |C|l|i|c|k: Show only Misc. Items", // HEADROCK HAM 5: Filter Button
 	L"Toggle Move Item Display\nON: |T|A|B+|C|l|i|c|k on item to set move restriction\nOFF: |T|A|B+|C|l|i|c|k on item to set militia restriction", // Flugente: move item display	//TODO.Translate
+	L"Save gear template", // sevenfm_AI: gear template save button
+	L"Load gear template", // sevenfm_AI: gear template load button
 };
 
 STR16 pMapScreenBottomFastHelp[] =

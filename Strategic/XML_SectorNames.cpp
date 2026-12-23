@@ -52,6 +52,7 @@ typedef struct
 	UINT8			usCurfewValue;		// Covert Ops
 	INT8			sRadioScanModifier;	// Radio Operator
 	UINT16			usPrisonRoomNumber[MAX_PRISON_ROOMS];	// Prisoner System
+	UINT8			ubGarrisonAI;		// sevenfm_AI: per-sector surface garrison AI override
 	UINT32			currentDepth;
 	UINT32			maxReadDepth;
 } SectorNameParseData;
@@ -86,6 +87,12 @@ SectorNameStartElementHandle(void *userData, const XML_Char *name, const char **
 					gzSectorNames[x][1][0]=0;
 					gzSectorNames[x][2][0]=0;
 					gzSectorNames[x][3][0]=0;
+
+					// sevenfm_AI: reset surface garrison AI override before parsing SectorNames.xml
+					if (!SectorName_TextOnly)
+					{
+						SectorExternalData[x][0].ubGarrisonAI = GARRISON_AI_DEFAULT;
+					}
 				}				
 			}
 		}
@@ -125,7 +132,8 @@ SectorNameStartElementHandle(void *userData, const XML_Char *name, const char **
 				strcmp(name, "usPrisonRoomNumber12") == 0 ||
 				strcmp(name, "usPrisonRoomNumber13") == 0 ||
 				strcmp(name, "usPrisonRoomNumber14") == 0 ||
-				strcmp(name, "usPrisonRoomNumber15") == 0 ))
+				strcmp(name, "usPrisonRoomNumber15") == 0 ||
+				strcmp(name, "GarrisonAI") == 0 ))
 		{
 			pData->curElement = SECTORNAME_ELEMENT;
 
@@ -220,11 +228,15 @@ SectorNameEndElementHandle(void *userData, const XML_Char *name)
 						pData->usPrisonRoomNumber[i] = 0;
 					}
 
+					// sevenfm_AI: apply GarrisonAI tag to surface sector only
+					SectorExternalData[ubSectorId][0].ubGarrisonAI = pData->ubGarrisonAI;
+
 					// clean up values afterwards
 					pData->sWaterType = 0;
 					pData->usNaturalDirt = 100;
 					pData->usCurfewValue = 0;
 					pData->sRadioScanModifier = 0;
+					pData->ubGarrisonAI = GARRISON_AI_DEFAULT;
 				}
 			}	
 		}
@@ -403,6 +415,20 @@ SectorNameEndElementHandle(void *userData, const XML_Char *name)
 		{
 			pData->curElement = SECTORNAME_ELEMENT_SECTOR;
 			pData->usPrisonRoomNumber[15] = (UINT8) atoi(pData->szCharData);
+		}
+		// sevenfm_AI: parse <GarrisonAI> (0 = default, 1 = defensive, 2 = aggressive, 3 = defend buildings, 4 = adaptive)
+		else if(strcmp(name, "GarrisonAI") == 0)
+		{
+			pData->curElement = SECTORNAME_ELEMENT_SECTOR;
+			INT32 iVal = atoi(pData->szCharData);
+			if (iVal >= GARRISON_AI_DEFAULT && iVal <= GARRISON_AI_ADAPTIVE)
+			{
+				pData->ubGarrisonAI = (UINT8)iVal;
+			}
+			else
+			{
+				pData->ubGarrisonAI = GARRISON_AI_DEFAULT;
+			}
 		}
 
 		pData->maxReadDepth--;

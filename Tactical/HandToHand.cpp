@@ -6,6 +6,7 @@
 	#include "weapons.h"
 	#include "Animation Control.h"
 	#include "Handle UI.h"
+	#include "Handle Items.h"
 	#include "Isometric Utils.h"
 	#include "worldman.h"
 	#include "math.h"
@@ -355,17 +356,8 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 			}
 			else
 			{
+				// sevenfm_AI: back-attack boxer CTH bonus is already applied inside CalcChanceToPunch() -> CalcChanceToHitHandToHand()
 				iHitChance = CalcChanceToPunch( pSoldier, pTargetSoldier, pSoldier->aiData.bAimTime );
-				// sevenfm: bonus for boxers for attack from the back
-				if (iHitChance < 100 && 
-					pSoldier->IsBoxer() && 
-					!pSoldier->bBlindedCounter && 
-					pTargetSoldier->AnimEndHeight() > ANIM_PRONE &&
-					pTargetSoldier->IsBoxer() && 
-					pTargetSoldier->usSoldierFlagMask2 & SOLDIER_BACK_ATTACK)
-				{
-					iHitChance += (100 - iHitChance) / 2;
-				}
 			}
 		}
 
@@ -484,7 +476,9 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 			// Do we have luck on stealing?
 			else if (iDiceRoll <= iHitChance)
 			{
-				if ( pTargetSoldier->inv[HANDPOS].exists() == true )
+				// sevenfm_AI: keep reusable handcuffs on captured prisoners (1dot13 55b9e5e3e)
+				if ( pTargetSoldier->inv[HANDPOS].exists() == true &&
+					!PrisonerRestraint::IsPrisonerRestraint( pTargetSoldier, pTargetSoldier->inv[HANDPOS].usItem ) )
 				{
 					UINT16 usOldItemTarget = pTargetSoldier->inv[HANDPOS].usItem;
 

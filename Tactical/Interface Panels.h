@@ -11,7 +11,7 @@ struct EXTENDED_PANEL_STRING
 	UINT8 uiFontL;
 };
 
-typedef enum
+enum
 {
 	STANCEUP_BUTTON = 0,
 	UPDOWN_BUTTON,
@@ -34,7 +34,7 @@ typedef enum
 };
 
 
-typedef enum
+enum
 {
 	TEAM_DONE_BUTTON = 0,
 	TEAM_MAP_SCREEN_BUTTON,
@@ -226,7 +226,7 @@ BOOLEAN PrepareFaceData(SOLDIERTYPE *pSoldier, UINT32 &uiFaceID, UINT16 &usFaceI
 extern bool					g_bUsePngItemImages;
 
 // anv - extended panel functions
-typedef enum
+enum
 {
 	EXTENDED_PANEL_AGILITY,
 	EXTENDED_PANEL_DEXTERITY,

@@ -21,8 +21,10 @@ namespace SaveSectionsData
 	const UINT16 SAVE_SECTIONS_FORMAT_VERSION = 1;
 
 	// travnik: идентификаторы служебных секций. 0 зарезервирован как невалидный.
-	const UINT32 SAVE_SECTION_INVALID = 0x00000000;
-	const UINT32 SAVE_SECTION_END     = 0xFFFFFFF0;
+	const UINT32 SAVE_SECTION_INVALID        = 0x00000000;
+	// sevenfm_AI: per-battle reinforcement wave timers, militia origin tracking, and arrival AP flags
+	const UINT32 SAVE_SECTION_REINFORCEMENTS = 0x00000001;
+	const UINT32 SAVE_SECTION_END            = 0xFFFFFFF0;
 
 	// travnik: центральный реестр id секций конкретных фич. Уникальны и НИКОГДА не
 	// travnik: переиспользуются (удалённая фича оставляет id "выжженным").

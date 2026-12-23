@@ -75,9 +75,6 @@
     <ClInclude Include="SaveLoadMap.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Shade Table Util.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Simple Render Utils.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -195,9 +192,6 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="SaveLoadMap.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="Shade Table Util.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Simple Render Utils.cpp">

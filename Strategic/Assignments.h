@@ -195,12 +195,6 @@ INT8 CanCharacterSquad( SOLDIERTYPE *pCharacter, INT8 bSquadValue );
 // can character snitch
 BOOLEAN CanCharacterSnitch( SOLDIERTYPE *pCharacter );
 
-// can character use the radio submenu (call militia)
-BOOLEAN CanCharacterCallMilitia( SOLDIERTYPE *pCharacter );
-
-// strategic version of the radio operator's 'call militia' skill: pulls militia from usSector into the operator's sector
-BOOLEAN ExecuteStrategicMilitiaCall( SOLDIERTYPE *pSoldier, UINT32 usSector, UINT16 usNumber );
-
 // if merc could train militia here, do they have sufficient loyalty?
 BOOLEAN DoesSectorMercIsInHaveSufficientLoyaltyToTrainMilitia( SOLDIERTYPE *pSoldier );
 BOOLEAN DoesTownHaveRatingToTrainMilitia( INT8 bTownId );

@@ -47,8 +47,6 @@
 #include "Soldier Profile.h"
 #include "BriefingRoom_Data.h"
 #include "Map Screen Helicopter.h"
-// sevenfm
-#include "Boxing.h"
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -929,6 +927,11 @@ UINT8 CalcDesireToTalk( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach )
 	if (iWillingness < 0)
 	{
 		iWillingness = 0;
+	}
+	// sevenfm_AI: cap willingness before UINT8 conversion to prevent wraparound (1dot13 5935a74f2)
+	else if (iWillingness > 255)
+	{
+		iWillingness = 255;
 	}
 
 	return( (UINT8) iWillingness );
@@ -1973,12 +1976,6 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 		ShowNPCEncyclopediaEntry(ubNPC, TRUE);
 	}
 
-	// sevenfm: hackfix for Darren to initialize boxers
-	if(ubNPC == DARREN)
-	{
-		CheckOnBoxers();
-	}
-
 	pProfile = &(gMercProfiles[ubNPC]);
 	switch( bApproach )
 	{
@@ -2405,14 +2402,26 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 			}
 			else if ( pQuotePtr->usGiftItem != 0 )
 			{
-				// Get soldier
-				pSoldier = FindSoldierByProfileID(ubNPC, FALSE);
-				if (pSoldier)
+				// sevenfm_AI: suppress Darren record 32's redundant MONEY gift only when 087.npc actually matches the boxing double-give pattern
+				// (record 23 runs NPC_ACTION_DARREN_PAYS_PLAYER and triggers DARREN:32), so mods reusing profile 87 with custom scripts are unaffected
+				BOOLEAN fSkipRedundantDarrenPayout = ( ubNPC == DARREN &&
+					ubRecordNum == 32 &&
+					pQuotePtr->usGiftItem == MONEY &&
+					pNPCQuoteInfoArray[ 23 ].sActionData == NPC_ACTION_DARREN_PAYS_PLAYER &&
+					pNPCQuoteInfoArray[ 23 ].ubTriggerNPC == DARREN &&
+					pNPCQuoteInfoArray[ 23 ].ubTriggerNPCRec == 32 );
+
+				if ( !fSkipRedundantDarrenPayout )
 				{
-					// Look for item....
-					INT8 bInvPos = FindObj(pSoldier, pQuotePtr->usGiftItem);
-					AssertMsg(bInvPos != NO_SLOT, "NPC.C:  Gift item does not exist in NPC.");
-					TalkingMenuGiveItem(ubNPC, &(pSoldier->inv[bInvPos]), bInvPos);
+					// Get soldier
+					pSoldier = FindSoldierByProfileID(ubNPC, FALSE);
+					if (pSoldier)
+					{
+						// Look for item....
+						INT8 bInvPos = FindObj(pSoldier, pQuotePtr->usGiftItem);
+						AssertMsg(bInvPos != NO_SLOT, "NPC.C:  Gift item does not exist in NPC.");
+						TalkingMenuGiveItem(ubNPC, &(pSoldier->inv[bInvPos]), bInvPos);
+					}
 				}
 			}
 			// Action before movement?

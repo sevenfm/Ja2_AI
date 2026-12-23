@@ -474,10 +474,12 @@ INT8 TankDecideActionRed(SOLDIERTYPE *pSoldier)
 
 					if (UsingNewCTHSystem())
 					{
+						// sevenfm_AI: reuse per-volley equipment recoil estimate (1dot13 b449e98a7)
+						const AIRecoilEstimate recoil(pSoldier, &weapon);
 						do
 						{
 							pSoldier->bDoAutofire++;
-							dTotalRecoil += AICalcRecoilForShot(pSoldier, &weapon, pSoldier->bDoAutofire);
+							dTotalRecoil += recoil.ForShot(pSoldier->bDoAutofire);
 							ubBurstAPs = CalcAPsToAutofire(pSoldier->CalcActionPoints(), &weapon, pSoldier->bDoAutofire, pSoldier);
 						} while (pSoldier->bActionPoints >= BestShot.ubAPCost + sActualAimAP + ubBurstAPs + sReserveAP &&
 							ubRemainingAmmo >= pSoldier->bDoAutofire &&
@@ -993,10 +995,12 @@ INT8 TankDecideActionBlack(SOLDIERTYPE *pSoldier)
 
 				if (UsingNewCTHSystem())
 				{
+					// sevenfm_AI: reuse per-volley equipment recoil estimate (1dot13 b449e98a7)
+					const AIRecoilEstimate recoil(pSoldier, &(pSoldier->inv[BestShot.bWeaponIn]));
 					do
 					{
 						pSoldier->bDoAutofire++;
-						dTotalRecoil += AICalcRecoilForShot(pSoldier, &(pSoldier->inv[BestShot.bWeaponIn]), pSoldier->bDoAutofire);
+						dTotalRecoil += recoil.ForShot(pSoldier->bDoAutofire);
 						ubBurstAPs = CalcAPsToAutofire(pSoldier->CalcActionPoints(), &(pSoldier->inv[BestShot.bWeaponIn]), pSoldier->bDoAutofire, pSoldier);
 					} while (pSoldier->bActionPoints >= BestShot.ubAPCost + ubBurstAPs + sActualAimAP + sReserveAP &&
 						pSoldier->inv[BestAttack.bWeaponIn][0]->data.gun.ubGunShotsLeft >= pSoldier->bDoAutofire &&

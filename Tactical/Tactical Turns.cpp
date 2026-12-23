@@ -28,6 +28,7 @@
 	#include "GameSettings.h"
 
 #include "Reinforcement.h"
+#include "Feature/Reinforcements/ReinforcementState.h"
 
 extern void DecayPublicOpplist( INT8 bTeam );
 
@@ -180,6 +181,9 @@ void HandleTacticalEndTurn( )
 
 	// decay AI warning values from corpses
 	DecayRottingCorpseAIWarnings();
+
+	// sevenfm_AI: advance reinforcement wave turn counter in real-time tactical mode
+	Reinforcements::State::IncrementBattleTurnCounter();
 
 	// sevenfm: always allow check to add enemies that are already in this sector, moved options/jammed checks to AddPossiblePendingEnemiesToBattle
 	AddPossiblePendingEnemiesToBattle(TRUE);

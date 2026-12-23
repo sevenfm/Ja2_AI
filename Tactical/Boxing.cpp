@@ -34,6 +34,28 @@ BOOLEAN gfBoxersResting = FALSE;
 
 extern void RecalculateOppCntsDueToBecomingNeutral( SOLDIERTYPE * pSoldier );
 
+// sevenfm_AI: shared boxing sector, boxer ID, and legal knuckles helpers
+BOOLEAN IsBoxingSector( void )
+{
+	return ( gWorldSectorX == BOXING_SECTOR_X && gWorldSectorY == BOXING_SECTOR_Y && gbWorldSectorZ == BOXING_SECTOR_Z );
+}
+
+void ResetBoxerIDs( void )
+{
+	for ( UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop )
+	{
+		gubBoxerID[ ubLoop ] = NOBODY;
+	}
+}
+
+BOOLEAN IsLegalBoxingKnuckles( UINT16 usItem )
+{
+	return ( usItem != NOTHING &&
+		Item[ usItem ].brassknuckles &&
+		!Item[ usItem ].electronic &&
+		!Item[ usItem ].needsbatteries );
+}
+
 void ExitBoxing( void )
 {
 	//DBrot: More Rooms
@@ -56,7 +78,9 @@ void ExitBoxing( void )
 
 			if ( pSoldier != NULL )
 			{
-				if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_BOXER ) && InARoom( pSoldier->sGridNo, &usRoom ) && usRoom == BOXING_RING )
+				// sevenfm_AI: handle boxers even if outside ring (e.g. PRE_BOXING abort or step-out) so AI boxers always return to neutral
+				BOOLEAN fInRing = ( InARoom( pSoldier->sGridNo, &usRoom ) && usRoom == BOXING_RING );
+				if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_BOXER ) && ( fInRing || !( pSoldier->flags.uiStatusFlags & SOLDIER_PC ) ) )
 				{
 					if ( pSoldier->flags.uiStatusFlags & SOLDIER_PC )
 					{
@@ -78,6 +102,14 @@ void ExitBoxing( void )
 						// reset AI boxer to neutral
 						SetSoldierNeutral( pSoldier );
 						RecalculateOppCntsDueToBecomingNeutral( pSoldier );
+
+						// sevenfm_AI: remove temporary undroppable brass knuckles granted to match player's dusters
+						if ( pSoldier->inv[ HANDPOS ].exists() &&
+							pSoldier->inv[ HANDPOS ].usItem == BRASS_KNUCKLES &&
+							( pSoldier->inv[ HANDPOS ].fFlags & OBJECT_UNDROPPABLE ) )
+						{
+							DeleteObj( &(pSoldier->inv[ HANDPOS ]) );
+						}
 					}
 					DebugAI(AI_MSG_INFO, pSoldier, String("CancelAIAction: exit boxing"));
 					CancelAIAction( pSoldier, TRUE );
@@ -169,21 +201,50 @@ void TriggerEndOfBoxingRecord( SOLDIERTYPE * pSoldier )
 	// unlock UI
 	guiPendingOverrideEvent = LU_ENDUILOCK;
 
+	// sevenfm_AI: always resolve the player boxer's profile so history never logs NO_PROFILE (200) when the AI boxer exits last
+	SOLDIERTYPE * pHistorySoldier = NULL;
+	if ( pSoldier && pSoldier->bTeam == OUR_TEAM && pSoldier->ubProfile != NO_PROFILE )
+	{
+		pHistorySoldier = pSoldier;
+	}
+	else
+	{
+		for ( UINT8 ubLoop = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; ubLoop <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++ubLoop )
+		{
+			if ( MercPtrs[ ubLoop ] && MercPtrs[ ubLoop ]->bActive && MercPtrs[ ubLoop ]->bInSector &&
+				( MercPtrs[ ubLoop ]->flags.uiStatusFlags & SOLDIER_BOXER ) &&
+				MercPtrs[ ubLoop ]->ubProfile != NO_PROFILE )
+			{
+				pHistorySoldier = MercPtrs[ ubLoop ];
+				break;
+			}
+		}
+	}
+
 	if ( pSoldier )
 	{
 		switch( gTacticalStatus.bBoxingState )
 		{
 			case WON_ROUND:
-				AddHistoryToPlayersLog( HISTORY_WON_BOXING, pSoldier->ubProfile, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY );
+				if ( pHistorySoldier )
+				{
+					AddHistoryToPlayersLog( HISTORY_WON_BOXING, pHistorySoldier->ubProfile, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY );
+				}
 				TriggerNPCRecord( DARREN, 23 );
 				break;
 			case LOST_ROUND:
 				// log as lost
-				AddHistoryToPlayersLog( HISTORY_LOST_BOXING, pSoldier->ubProfile, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY );
+				if ( pHistorySoldier )
+				{
+					AddHistoryToPlayersLog( HISTORY_LOST_BOXING, pHistorySoldier->ubProfile, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY );
+				}
 				TriggerNPCRecord( DARREN, 24 );
 				break;
 			case DISQUALIFIED:
-				AddHistoryToPlayersLog( HISTORY_DISQUALIFIED_BOXING, pSoldier->ubProfile, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY );
+				if ( pHistorySoldier )
+				{
+					AddHistoryToPlayersLog( HISTORY_DISQUALIFIED_BOXING, pHistorySoldier->ubProfile, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY );
+				}
 				break;
 		}
 	}
@@ -258,16 +319,30 @@ void CountPeopleInBoxingRingAndDoActions( void )
 
 	if ( ubPlayersInRing > 1 )
 	{
-		// boxing match just became invalid!
-		if ( gTacticalStatus.bBoxingState <= PRE_BOXING )
+		// sevenfm_AI: ensure non-null offender and clean up any already-picked AI boxer during PRE_BOXING
+		SOLDIERTYPE * pOffender = pNonBoxingPlayer ? pNonBoxingPlayer : pInRing[ 0 ];
+		if ( pOffender == NULL )
 		{
-			BoxingPlayerDisqualified( pNonBoxingPlayer, NON_BOXER_IN_RING );
+			return;
+		}
+
+		// boxing match just became invalid!
+		INT8 bPrevBoxingState = gTacticalStatus.bBoxingState;
+		if ( bPrevBoxingState <= PRE_BOXING )
+		{
+			BoxingPlayerDisqualified( pOffender, NON_BOXER_IN_RING );
+			if ( bPrevBoxingState == PRE_BOXING )
+			{
+				ExitBoxing();
+				ClearAllBoxerFlags();
+				guiPendingOverrideEvent = LU_ENDUILOCK;
+			}
 			// set to not in boxing or it won't be handled otherwise
 			SetBoxingState( NOT_BOXING );
 		}
 		else
 		{
-			BoxingPlayerDisqualified( pNonBoxingPlayer, NON_BOXER_IN_RING );
+			BoxingPlayerDisqualified( pOffender, NON_BOXER_IN_RING );
 		}
 
 		return;
@@ -338,6 +413,12 @@ BOOLEAN CheckOnBoxers( void )
 	UINT32	uiLoop;
 	UINT8	ubID;
 
+	// sevenfm_AI: only look up boxers while in the San Mona boxing sector (D5)
+	if ( !IsBoxingSector() )
+	{
+		return( FALSE );
+	}
+
 	// get boxer soldier IDs!
 	for (uiLoop = 0; uiLoop < NUM_BOXERS; uiLoop++)
 	{
@@ -347,12 +428,15 @@ BOOLEAN CheckOnBoxers( void )
 
 			if (ubID != NOBODY && MercPtrs[ubID])
 			{
-				if (FindObjClass(MercPtrs[ubID], IC_WEAPON) == NO_SLOT &&
+				// sevenfm_AI: verify CIV_TEAM unnamed civilian so unarmed player mercs standing on boxer tiles are never registered as AI boxers
+				if (MercPtrs[ubID]->bTeam == CIV_TEAM &&
+					MercPtrs[ubID]->ubProfile == NO_PROFILE &&
+					FindObjClass(MercPtrs[ubID], IC_WEAPON) == NO_SLOT &&
 					IS_MERC_BODY_TYPE(MercPtrs[ubID]))
 				{
 					// no weapon and not a civilian so this guy is a boxer
 					gubBoxerID[uiLoop] = ubID;
-					DebugQuestInfo(String("CheckOnBoxers: set gubBoxerID[%d] %d", ubID, gubBoxerID[uiLoop]));
+					DebugQuestInfo(String("CheckOnBoxers: set gubBoxerID[%d] %d", uiLoop, gubBoxerID[uiLoop]));
 				}
 			}
 		}
@@ -370,9 +454,21 @@ BOOLEAN BoxerExists( void )
 {
 	UINT32	uiLoop;
 
+	// sevenfm_AI: validate sector and check for a live unnamed CIV_TEAM boxer rather than any arbitrary soldier on the tile
+	if ( !IsBoxingSector() )
+	{
+		return( FALSE );
+	}
+
 	for( uiLoop = 0; uiLoop < NUM_BOXERS; ++uiLoop )
 	{
-		if ( WhoIsThere2( gsBoxerGridNo[ uiLoop ], 0 ) != NOBODY )
+		UINT8 ubID = ( gubBoxerID[ uiLoop ] != NOBODY ) ? gubBoxerID[ uiLoop ] : WhoIsThere2( gsBoxerGridNo[ uiLoop ], 0 );
+		if ( ubID != NOBODY && MercPtrs[ ubID ] &&
+			MercPtrs[ ubID ]->bActive &&
+			MercPtrs[ ubID ]->bInSector &&
+			MercPtrs[ ubID ]->bTeam == CIV_TEAM &&
+			MercPtrs[ ubID ]->ubProfile == NO_PROFILE &&
+			MercPtrs[ ubID ]->stats.bLife > 0 )
 		{
 			return( TRUE );
 		}
@@ -409,11 +505,16 @@ BOOLEAN PickABoxer( void )
 					RESETTIMECOUNTER( pBoxer->timeCounters.AICounter, 0 );
 					gfBoxerFought[ uiLoop ] = TRUE;
 					DebugQuestInfo(String("PickABoxer: set gfBoxerFought[%d] %d", uiLoop, gfBoxerFought[uiLoop]));
-					// improve stats based on the # of rests these guys have had
-					pBoxer->stats.bStrength = min( 100, pBoxer->stats.bStrength + gubBoxersRests * 5 );
-					pBoxer->stats.bDexterity = min( 100, pBoxer->stats.bDexterity + gubBoxersRests * 5 );
-					pBoxer->stats.bAgility = min( 100, pBoxer->stats.bAgility + gubBoxersRests * 5 );
-					pBoxer->stats.bLifeMax = min( 100, pBoxer->stats.bLifeMax + gubBoxersRests * 5 );
+					// sevenfm_AI: apply linear +5 per rest cycle (instead of quadratic gubBoxersRests*5 on top of prior boosts) and keep bLife synced with bLifeMax
+					if ( gubBoxersRests > 0 )
+					{
+						INT8 bOldLifeMax = pBoxer->stats.bLifeMax;
+						pBoxer->stats.bStrength = min( 100, pBoxer->stats.bStrength + 5 );
+						pBoxer->stats.bDexterity = min( 100, pBoxer->stats.bDexterity + 5 );
+						pBoxer->stats.bAgility = min( 100, pBoxer->stats.bAgility + 5 );
+						pBoxer->stats.bLifeMax = min( 100, pBoxer->stats.bLifeMax + 5 );
+						pBoxer->stats.bLife = min( pBoxer->stats.bLifeMax, pBoxer->stats.bLife + ( pBoxer->stats.bLifeMax - bOldLifeMax ) );
+					}
 					// sevenfm: give first boxer bodybuilding trait
 					if ( uiLoop == NUM_BOXERS - 3 )
 					{
@@ -491,25 +592,6 @@ UINT8 BoxersAvailable( void )
 	return( ubCount );
 }
 
-UINT8 BoxersAlive(void)
-{
-	UINT8		ubCount = 0;
-	SOLDIERTYPE *pBoxer;
-
-	for (UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop)
-	{
-		if (gubBoxerID[ubLoop] != NOBODY)
-		{
-			pBoxer = MercPtrs[gubBoxerID[ubLoop]];
-
-			if (pBoxer && pBoxer->bActive && pBoxer->bInSector && pBoxer->stats.bLife >= OKLIFE)
-				++ubCount;
-		}
-	}
-
-	return(ubCount);
-}
-
 // sevenfm: count all fights today
 UINT8 BoxersFoughtToday(void)
 {
@@ -572,13 +654,20 @@ void BoxingMovementCheck( SOLDIERTYPE * pSoldier )
 	}
 	else if ( ( gTacticalStatus.bBoxingState == BOXING ) && ( pSoldier->flags.uiStatusFlags & SOLDIER_BOXER ) )
 	{
-		// boxer stepped out of the ring!
-		BoxingPlayerDisqualified( pSoldier, BOXER_OUT_OF_RING );
-		// add the history record here.
-		AddHistoryToPlayersLog( HISTORY_DISQUALIFIED_BOXING, pSoldier->ubProfile, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY );
-		// make not a boxer any more
-		pSoldier->DeleteBoxingFlag( );
-		pSoldier->flags.uiStatusFlags &= (~SOLDIER_PCUNDERAICONTROL);
+		// sevenfm_AI: only disqualify the player if the player's own boxer stepped out of the ring
+		if ( pSoldier->bTeam == OUR_TEAM )
+		{
+			// boxer stepped out of the ring!
+			BoxingPlayerDisqualified( pSoldier, BOXER_OUT_OF_RING );
+			// add the history record here.
+			if ( pSoldier->ubProfile != NO_PROFILE )
+			{
+				AddHistoryToPlayersLog( HISTORY_DISQUALIFIED_BOXING, pSoldier->ubProfile, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY );
+			}
+			// make not a boxer any more
+			pSoldier->DeleteBoxingFlag( );
+			pSoldier->flags.uiStatusFlags &= (~SOLDIER_PCUNDERAICONTROL);
+		}
 	}
 }
 
@@ -610,14 +699,6 @@ void SetBoxingState( INT8 bNewState )
 		{
 			// unpause time
 			UnPauseGame();
-
-			if ( BoxersAvailable() == NUM_BOXERS )
-			{
-				// set one boxer to be set as boxed so that the game will allow another
-				// fight to occur
-				gfBoxerFought[ 0 ] = TRUE;
-				DebugQuestInfo(String("SetBoxingState: set one boxer to be set as boxed so that the game will allow another, gfBoxerFought[ 0 ] %d", gfBoxerFought[0]));
-			}
 		}
 	}
 	gTacticalStatus.bBoxingState = bNewState;
@@ -648,6 +729,12 @@ void ClearAllBoxerFlags( void )
 
 void HealBoxers(void)
 {
+	// sevenfm_AI: only heal living active boxers while in D5, and ensure boxer IDs are initialized even before talking to Darren
+	if ( !IsBoxingSector() || !CheckOnBoxers() )
+	{
+		return;
+	}
+
 	SOLDIERTYPE *pBoxer;
 	for (UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop)
 	{
@@ -655,14 +742,15 @@ void HealBoxers(void)
 		{
 			pBoxer = MercPtrs[gubBoxerID[ubLoop]];
 
-			if (pBoxer && (pBoxer->bBreath < pBoxer->bBreathMax || pBoxer->sBreathRed > 0 || pBoxer->stats.bLife < pBoxer->stats.bLifeMax || pBoxer->bBleeding > 0 || pBoxer->iHealableInjury > 0))
+			if (pBoxer && pBoxer->bActive && pBoxer->bInSector && pBoxer->stats.bLife > 0 &&
+				(pBoxer->bBreath < pBoxer->bBreathMax || pBoxer->sBreathRed > 0 || pBoxer->stats.bLife < pBoxer->stats.bLifeMax || pBoxer->bBleeding > 0 || pBoxer->iHealableInjury > 0))
 			{
 				// restore breath
 				pBoxer->bBreath = pBoxer->bBreathMax;
 				pBoxer->sBreathRed = 0;
 
-				// partially restore life
-				pBoxer->stats.bLife = min(pBoxer->stats.bLifeMax, pBoxer->stats.bLife + Random(3));
+				// sevenfm_AI: lower hourly boxer healing rate to Random(2) (0-1 HP/hour, ~12 HP/day) so recovery scales with injury
+				pBoxer->stats.bLife = min(pBoxer->stats.bLifeMax, pBoxer->stats.bLife + Random(2));
 				pBoxer->bBleeding = 0;
 
 				// erase insta-healable injury 
@@ -672,4 +760,35 @@ void HealBoxers(void)
 			}
 		}
 	}
+}
+
+// sevenfm_AI: check whether a tile is one of the 3 San Mona boxer starting tiles
+BOOLEAN IsBoxerGridNo( INT32 sGridNo )
+{
+	for ( UINT8 ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop )
+	{
+		if ( gsBoxerGridNo[ ubLoop ] == sGridNo )
+		{
+			return( TRUE );
+		}
+	}
+	return( FALSE );
+}
+
+// sevenfm_AI: match offline boxer healing in unloaded D5 to HealBoxers() (Random(2) HP per elapsed hour)
+INT32 CalcOfflineBoxerHealing( UINT32 uiMinutesElapsed )
+{
+	UINT32 uiHours = uiMinutesElapsed / 60;
+	// Cap iterations on extreme time skips (300 hours averages ~150 HP, always exceeding max life 100)
+	if ( uiHours > 300 )
+	{
+		uiHours = 300;
+	}
+
+	INT32 iHeal = 0;
+	for ( UINT32 uiHour = 0; uiHour < uiHours; ++uiHour )
+	{
+		iHeal += Random( 2 );
+	}
+	return( iHeal );
 }

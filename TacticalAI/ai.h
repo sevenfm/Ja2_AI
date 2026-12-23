@@ -304,13 +304,13 @@ INT8 TankDecideActionYellow(SOLDIERTYPE *pSoldier);
 INT8 TankDecideActionRed(SOLDIERTYPE *pSoldier);
 INT8 TankDecideActionBlack(SOLDIERTYPE *pSoldier);
 
-// Gemini: boxing-only AI entry points separated into BoxerDecideAction.cpp
+// sevenfm_AI: boxing-only AI entry points separated into BoxerDecideAction.cpp
 INT8 BoxerDecideActionGreen(SOLDIERTYPE *pSoldier);
 INT8 BoxerDecideActionYellow(SOLDIERTYPE *pSoldier);
 INT8 BoxerDecideActionRed(SOLDIERTYPE *pSoldier);
 INT8 BoxerDecideActionBlack(SOLDIERTYPE *pSoldier);
 
-// Gemini: neutral/non-combatant civilian AI entry points separated into CivilianDecideAction.cpp
+// sevenfm_AI: neutral/non-combatant civilian AI entry points separated into CivilianDecideAction.cpp
 BOOLEAN IsNeutralCivilianAI(SOLDIERTYPE *pSoldier);
 INT8 CivilianDecideActionGreen(SOLDIERTYPE *pSoldier);
 INT8 CivilianDecideActionYellow(SOLDIERTYPE *pSoldier);
@@ -355,7 +355,7 @@ UINT8 CountFriendsInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom);
 UINT8 CountKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT8 bLevel = -1);
 UINT8 CountKnownEnemiesInDirection(SOLDIERTYPE *pSoldier, UINT8 ubDirection, INT16 sDistance, BOOLEAN fAdjacent);
 INT16 SeekRange(SOLDIERTYPE *pSoldier, INT32 *pusFromGridNo);
-BOOLEAN TerrainCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
+BOOLEAN TerrainCamoAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
 UINT8 CountNotNeutral(void);
 
 UINT8 ClosestSeenThreatID( SOLDIERTYPE *pSoldier, UINT8 ubMax = SEEN_CURRENTLY );	// first call PrepareThreatlist to make threat list
@@ -387,6 +387,15 @@ BOOLEAN SectorAttack(INT8 bTeam);
 UINT8 SectorLeader(INT8 bTeam);
 BOOLEAN AllowComplexAI(SOLDIERTYPE *pSoldier);
 BOOLEAN GarrisonDefense(SOLDIERTYPE *pSoldier);
+// sevenfm_AI: returns TRUE when defending enemy garrison has active Aggressive garrison AI on current surface sector
+BOOLEAN GarrisonAggressive(SOLDIERTYPE *pSoldier);
+// sevenfm_AI: returns TRUE when defending enemy garrison has active Defend Buildings garrison AI on current surface sector
+BOOLEAN GarrisonDefendBuildings(SOLDIERTYPE *pSoldier);
+// sevenfm_AI: evaluates and updates Adaptive Garrison AI mode and global rush at start of ENEMY_TEAM combat turn
+void UpdateAdaptiveGarrisonAI(void);
+// sevenfm_AI: resolves rally building or fallback anchor for Adaptive last-stand and Defend Buildings reinforcements
+BOOLEAN GetGarrisonBuildingRallyTarget(SOLDIERTYPE *pSoldier, UINT8 *pubRallyBuildingID, INT32 *psRallyAnchorGridNo);
+BOOLEAN TryOfficerBuildingDefenseRush(SOLDIERTYPE *pSoldier, INT32 sEnemySpot);
 
 UINT8 CountTeamCombat( INT8 bTeam );
 UINT8 CountTeamSeeSoldier( INT8 bTeam, SOLDIERTYPE *pSoldier );
@@ -414,6 +423,10 @@ BOOLEAN CheckArtilleryStrike( void );
 BOOLEAN CheckRoof( INT32 sGridNo );
 BOOLEAN CheckWindow(INT32 sSpot, UINT8 ubDirection, BOOLEAN fAllowClosed);
 BOOLEAN CheckClosedWindow(INT32 sSpot, UINT8 ubDirection);
+// sevenfm_AI: terrain helpers for building-defense window, corner, and hard-cover positioning
+BOOLEAN IsSpotNearWindow(INT32 sSpot);
+BOOLEAN HasHardCoverNearSpot(INT32 sSpot, INT8 bLevel);
+BOOLEAN IsSpotNearCorner(INT32 sSpot, INT8 bLevel);
 UINT8 AIEstimateAttackWeight(SOLDIERTYPE *pAttacker, INT32 sAttackerSpot, SOLDIERTYPE *pMe, INT32 sMySpot);
 BOOLEAN FindClosestVisibleSmoke( SOLDIERTYPE *pSoldier, INT32 &sSpot, INT8 &bLevel, BOOLEAN fOnlyGas, INT32 sMaxDistance = -1);
 BOOLEAN FindClosestGas(SOLDIERTYPE *pSoldier, INT32 &sSpot, INT8 &bLevel, INT32 sMaxDistance = -1);
@@ -486,6 +499,7 @@ BOOLEAN AICheckHasFlamethrowerInHands(SOLDIERTYPE *pSoldier);
 BOOLEAN AICheckHasGun( SOLDIERTYPE *pSoldier );
 BOOLEAN AICheckShortWeaponRange( SOLDIERTYPE *pSoldier );
 BOOLEAN AICheckTown( void );
+BOOLEAN AICheckSAM(void);
 UINT8 AISectorType(void);
 BOOLEAN AICheckUnderground( void );
 BOOLEAN AICheckSpotTooFar( SOLDIERTYPE *pSoldier, INT32 sSpot );
@@ -537,6 +551,11 @@ BOOLEAN SightCoverNearSpot( SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, 
 BOOLEAN AnyCoverNearSpot(SOLDIERTYPE *pSoldier, INT32 sSpot);
 BOOLEAN EnemyCanAttackSpot( SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel );
 UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
+// sevenfm_AI: widened to UINT16 to preserve flanking bonus above 100
+UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel);
+// sevenfm_AI: low-threat relaxed cover helpers for seek position advance
+BOOLEAN HasRelaxedSeekCover(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
+BOOLEAN SeekHasImpairedOpponent(SOLDIERTYPE *pSoldier);
 
 INT32 CalcSituationValue(SOLDIERTYPE *pSoldier, INT32 sSmokeSpot, INT8 bSmokeLevel, INT16 sDistance);
 BOOLEAN CheckBetween(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, INT16 sDistance, BOOLEAN fBestChance);
@@ -548,7 +567,7 @@ BOOLEAN SafeMedicSpot(SOLDIERTYPE *pSoldier, INT32 sSpot);
 BOOLEAN AbortFinalSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bAction, INT32 sClosestDisturbance, INT8 bDisturbanceLevel, INT32 &sDangerousSpot);
 BOOLEAN AbortPath(SOLDIERTYPE *pSoldier, INT8 bAction, INT32 sClosestDisturbance, INT8 bDisturbanceLevel, INT32 &sDangerousSpot, INT32 &sLastSafeSpot);	// needs prepared path before calling this function
 UINT8 CountPathCorpses(SOLDIERTYPE *pSoldier);
-UINT8 SpotDangerLevel(SOLDIERTYPE *pSoldier, INT32 sGridNo);
+UINT8 SpotDangerLevel(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel);
 
 BOOLEAN CanRushAttack(SOLDIERTYPE *pSoldier);
 UINT8 CountCanRushAttackFriends(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT16 sMaxPathAP, BOOLEAN fCheckStopSeek, BOOLEAN fCheckBlack);
@@ -556,8 +575,9 @@ UINT8 CountCanRushAttackTeam(INT8 bTeam);
 void StartRushAttackFriends(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT16 sMaxPathAP);
 void StartRushAttackTeam(INT8 bTeam, INT32 sSpot);
 
-BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOOLEAN fUnlimited, BOOLEAN fAdjacent = TRUE);
-BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent = TRUE);
+// sevenfm_AI: allow optional explicit bLevel for cross-level position evaluation
+BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOOLEAN fUnlimited, BOOLEAN fAdjacent = TRUE, INT8 bLevel = -1);
+BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent = TRUE, INT8 bLevel = -1);
 BOOLEAN PathCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
 BOOLEAN FindObstacleNearSpot(INT32 sSpot, INT8 bLevel);
 UINT8 CountObstaclesNearSpot(INT32 sSpot, INT8 bLevel);
@@ -582,9 +602,16 @@ enum{
 	SPOT_FLAG_SMOKE = 2
 };
 
+// sevenfm_AI: use INT16 action points to prevent signed INT8 overflow/wrap into gubNPCAPBudget
+void BuildPathReachableGrid(SOLDIERTYPE* pSoldier, INT32 iSearchRange, UINT16 usMovementMode, INT16 sActionPoints);
+void BuildPathReachableGridAtSpot(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT32 iSearchRange, UINT16 usMovementMode, INT16 sActionPoints);
+INT32 EstimatePathCost(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, UINT16 usMovementMode);
+INT32 EstimatePathCostFromSpot(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, INT32 sSourceGridNo, UINT16 usMovementMode);
+
 INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UINT8 ubType, BOOLEAN fUnlimited, UINT8 ubSpotFlag = SPOT_FLAG_NONE);
 INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier);
 INT32 FindSafeMedicSpot(SOLDIERTYPE *pSoldier);
+INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo);
 BOOLEAN CheckSuppressionDirection( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, INT8 bTargetLevel );
 UINT8 AISuppressionEffectiveness(void);
 
@@ -719,7 +746,8 @@ enum
 {
 	SEEK_NORMAL,
 	SEEK_JUMP_WINDOW,
-	SEEK_PLANT_BOMB
+	SEEK_PLANT_BOMB,
+	SEEK_POSITION,
 };
 
 class CoverCacheInfo

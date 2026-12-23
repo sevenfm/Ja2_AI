@@ -123,6 +123,7 @@
 #include "Interface Cursors.h"
 #include "food.h"
 #include "VehicleMenu.h"
+#include "..\Feature\InitialInventory\InitialInventoryOptimizer.h"
 #include "Strategic.h"
 #include "SaveLoadMap.h"
 #include "Map Information.h"
@@ -6977,224 +6978,14 @@ INT32 PickPocket(MERCPROFILESTRUCT *pProfile, UINT8 ppStart, UINT8 ppStop, UINT1
 
 bool BadGoggles(SOLDIERTYPE *pTeamSoldier)
 {
-    // WDS - Smart goggle switching
-	// NOTE: Investigate using GetItemVisionRangeBonus from Items.cpp???
-	if (!gGameExternalOptions.smartGoggleSwitch)
-		return false;
-	else
-	{
-		// Look through the head slots and find any sort of goggle.  Check if it is bad for this time of day.
-		// silversurfer: also check if we are underground, sun goggles and night vision bonus are useless underground
-		for (int headSlot = HEAD1POS; headSlot <= HEAD2POS; ++headSlot)
-		{
-			// check if we are below ground
-			if ( pTeamSoldier->bSectorZ > 0 )
-			{
-				// we don't want a cave vision penalty
-				if ( Item[pTeamSoldier->inv[headSlot].usItem].cavevisionrangebonus < 0 )
-					return true;
-			}
-			
-			// if we are above ground
-			else
-			{
-				// at night we don't want a night vision penalty
-				if ( NightTime() )
-				{
-					if ( Item[pTeamSoldier->inv[headSlot].usItem].nightvisionrangebonus < 0 )
-						return true;
-				}
-				// at daytime we don't want a day vision penalty
-				// also if we have a bright light penalty make sure that is doesn't exceed the day vision bonus
-				else if ( Item[pTeamSoldier->inv[headSlot].usItem].dayvisionrangebonus < 0 || 
-					( Item[pTeamSoldier->inv[headSlot].usItem].dayvisionrangebonus + Item[pTeamSoldier->inv[headSlot].usItem].brightlightvisionrangebonus ) < 0 )
-					return true;
-			}
-		}
-	}
-	return false;
+	// sevenfm_AI: delegate to unified vision-goggle light check
+	return ( InitialInventory::HasBadVisionGoggles( pTeamSoldier ) != FALSE );
 }
 
 void SwapGoggles(SOLDIERTYPE *pTeamSoldier)
 {
-    // WDS - Smart goggle switching
-	// NOTE: Investigate using GetItemVisionRangeBonus from Items.cpp???
-	// Look through the head slots and find any sort of goggle or an empty spot
-	OBJECTTYPE * pGoggles = 0;
-	int slotToUse = -1;
-	INT8 swapSlot = -1;
-	BOOLEAN isAttach = FALSE;
-
-	for (int headSlot = HEAD1POS; headSlot <= HEAD2POS; ++headSlot) 
-	{
-		if ( (Item[pTeamSoldier->inv[headSlot].usItem].brightlightvisionrangebonus != 0) ) 
-		{
-			slotToUse = headSlot;
-			break;
-		} 
-		if ( (Item[pTeamSoldier->inv[headSlot].usItem].dayvisionrangebonus != 0) ) 
-		{
-			slotToUse = headSlot;
-			break;
-		} 
-		else if ( (Item[pTeamSoldier->inv[headSlot].usItem].nightvisionrangebonus != 0) ) 
-		{
-			slotToUse = headSlot;
-			break;
-		} 
-		else if ( (Item[pTeamSoldier->inv[headSlot].usItem].cavevisionrangebonus != 0) ) 
-		{
-			slotToUse = headSlot;
-			break;
-		} 
-		else if (pTeamSoldier->inv[headSlot].exists() == false) 
-		{
-			slotToUse = headSlot;
-		}
-	}
-	
-	if (slotToUse == -1) 
-	{
-		// No place to swap in a new goggle, give up
-		return;
-	}
-
-	// Find the best goggles for the current time of day anywhere in inventory
-	// silversurfer: also check if underground
-	if (DayTime() && pTeamSoldier->bSectorZ == 0) 
-	{
-		pGoggles = FindSunGogglesInInv( pTeamSoldier, &swapSlot, &isAttach, TRUE );
-	} 
-	else 
-	{
-		pGoggles = FindNightGogglesInInv( pTeamSoldier, &swapSlot, &isAttach, TRUE );
-	}
-
-	if (pGoggles)
-	{
-		// We need to check that pGoggles is compatible with whatever is in the other face slot
-		int otherFaceSlot = (slotToUse == HEAD1POS?HEAD2POS:HEAD1POS);
-		if(pTeamSoldier->inv[otherFaceSlot].exists() == true && !CompatibleFaceItem(pGoggles->usItem, pTeamSoldier->inv[otherFaceSlot].usItem))
-			pGoggles = NULL;
-	}
-
-	if (pGoggles) 
-	{
-		// Now either swap or equip the best one that was found
-		if (pTeamSoldier->inv[slotToUse].exists()) 
-		{
-			if (CanItemFitInPosition(pTeamSoldier, &pTeamSoldier->inv[slotToUse], swapSlot, TRUE))
-			{
-				SwapObjs(pTeamSoldier, slotToUse, pGoggles, TRUE);
-			}
-			else if (swapSlot == HELMETPOS)
-			{
-				SwapObjs(pTeamSoldier, slotToUse, pGoggles, TRUE);
-
-				// sevenfm: move battery with NVG
-				if (isAttach && Item[pTeamSoldier->inv[slotToUse].usItem].needsbatteries)
-				{
-					OBJECTTYPE* pBattery = FindAttachedBatteries(&pTeamSoldier->inv[swapSlot]);
-					if (pBattery)
-					{
-						pTeamSoldier->inv[slotToUse].AttachObject(pTeamSoldier, pBattery, FALSE);
-					}
-				}
-			}
-			else if ((pTeamSoldier->inv[HELMETPOS].exists() == true && pTeamSoldier->inv[HELMETPOS].AttachObject(pTeamSoldier, &pTeamSoldier->inv[slotToUse], FALSE)) ||
-					AutoPlaceObject(pTeamSoldier, &pTeamSoldier->inv[slotToUse], FALSE))
-			{
-				pGoggles->MoveThisObjectTo(pTeamSoldier->inv[slotToUse], 1, pTeamSoldier, slotToUse);
-
-				// sevenfm: move battery with NVG
-				if (isAttach && Item[pTeamSoldier->inv[slotToUse].usItem].needsbatteries)
-				{
-					OBJECTTYPE* pBattery = FindAttachedBatteries(&pTeamSoldier->inv[swapSlot]);
-					if (pBattery)
-					{
-						pTeamSoldier->inv[slotToUse].AttachObject(pTeamSoldier, pBattery, FALSE);
-					}
-				}
-			}
-			else
-			{
-				CHAR16	zTemp[ 100 ];
-				swprintf( zTemp, Message[ STR_CANNOT_ATTACH_ANY_SLOT ], ItemNames[ pTeamSoldier->inv[slotToUse].usItem ] );
-				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, zTemp );
-			}
-		} 
-		else 
-		{
-			pGoggles->MoveThisObjectTo(pTeamSoldier->inv[slotToUse], 1, pTeamSoldier, slotToUse);
-
-			// sevenfm: move battery with NVG
-			if (isAttach && Item[pTeamSoldier->inv[slotToUse].usItem].needsbatteries)
-			{
-				OBJECTTYPE* pBattery = FindAttachedBatteries(&pTeamSoldier->inv[swapSlot]);
-				if (pBattery)
-				{
-					pTeamSoldier->inv[slotToUse].AttachObject(pTeamSoldier, pBattery, FALSE);
-				}
-			}
-		}
-	} 
-	else 
-	{
-		// No goggles to equip, should the current ones be unequiped?
-		if (pTeamSoldier->inv[slotToUse].exists()) 
-		{
-			if ((DayTime() && Item[pTeamSoldier->inv[slotToUse].usItem].nightvisionrangebonus > 0 && pTeamSoldier->bSectorZ == 0) ||
-			    ((!DayTime() || pTeamSoldier->bSectorZ > 0) && (Item[pTeamSoldier->inv[slotToUse].usItem].brightlightvisionrangebonus > 0))) 
-			{
-				// It's day and we're wearing night goggles (or vice-versa), find a place to stash them
-				if (pTeamSoldier->inv[ HELMETPOS ].exists()) 
-				{
-					if (pTeamSoldier->inv[ HELMETPOS ].AttachObject( NULL, &pTeamSoldier->inv[slotToUse] )) 
-					{
-						// It worked!
-					} 
-					else 
-					{
-						/* //If we're here we already know we can't attach, don't we?
-						// Try dumping it anywhere in inventory because it doesn't attach to the helmet
-						if (NASValidAttachment( pTeamSoldier->inv[slotToUse].usItem, pTeamSoldier->inv[HELMETPOS].usItem ) &&
-							pTeamSoldier->inv[slotToUse][0]->attachments.size() < MAX_ATTACHMENTS)
-						{
-							pTeamSoldier->inv[HELMETPOS].AttachObject( pTeamSoldier, &pTeamSoldier->inv[slotToUse], FALSE, 0 );
-						}
-						else
-						*/
-						//{
-							// Remove sungoggles.
-							PlaceInAnyPocket(pTeamSoldier, &pTeamSoldier->inv[slotToUse], FALSE);
-						//}
-					}
-				} 
-				else 
-				{
-					/* //again useless?
-					// Try dumping it anywhere in inventory given there's no helemt
-					if (NASValidAttachment( pTeamSoldier->inv[slotToUse].usItem, pTeamSoldier->inv[HELMETPOS].usItem ) &&
-						pTeamSoldier->inv[slotToUse][0]->attachments.size() < MAX_ATTACHMENTS)
-					{
-						pTeamSoldier->inv[HELMETPOS].AttachObject( pTeamSoldier, &pTeamSoldier->inv[slotToUse], FALSE, 0 );
-					}
-					else
-					*/
-					//{
-						// Remove sungoggles.
-						PlaceInAnyPocket(pTeamSoldier, &pTeamSoldier->inv[slotToUse], FALSE);
-					//}
-				}
-			}
-		}
-	}
-
-	fCharacterInfoPanelDirty = TRUE;
-	fTeamPanelDirty = TRUE;
-	fInterfacePanelDirty = DIRTYLEVEL2;
-	pTeamSoldier->DeleteSoldierLight( );
-	pTeamSoldier->PositionSoldierLight( );
+	// sevenfm_AI: delegate to unified vision-goggle swap (never touches non-goggle face items)
+	InitialInventory::SwapVisionGoggles( pTeamSoldier );
 }
 
 // HEADROCK HAM B2.8: This function does the same as SwapGoggles, with a twist. It changes all worn goggles in the
@@ -7243,6 +7034,9 @@ void SwapGogglesUniformly(SOLDIERTYPE *pTeamSoldier, BOOLEAN fToNightVision)
 				for(UINT8 gear = HELMETPOS; gear <= VESTPOS; gear++)
 				{
 					pObj = &(pTeamSoldier->inv[gear]);
+					// sevenfm_AI: guard empty helmet/vest slot before indexing (*pObj)[0]
+					if (!pObj->exists())
+						continue;
 					for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
 					{
 						if ( Item[ iter->usItem ].nightvisionrangebonus > bestBonus && Item[ iter->usItem ].usItemClass == IC_FACE && iter->exists())
@@ -7291,6 +7085,9 @@ void SwapGogglesUniformly(SOLDIERTYPE *pTeamSoldier, BOOLEAN fToNightVision)
 				for(UINT8 gear = HELMETPOS; gear <= VESTPOS; gear++)
 				{
 					pObj = &(pTeamSoldier->inv[gear]);
+					// sevenfm_AI: guard empty helmet/vest slot before indexing (*pObj)[0]
+					if (!pObj->exists())
+						continue;
 					for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
 					{
 						if ( Item[ iter->usItem ].brightlightvisionrangebonus > bestBonus && Item[ iter->usItem ].usItemClass == IC_FACE && iter->exists())
@@ -7330,6 +7127,9 @@ void SwapGogglesUniformly(SOLDIERTYPE *pTeamSoldier, BOOLEAN fToNightVision)
 			for(UINT8 gear = HELMETPOS; gear <= VESTPOS; gear++)
 			{
 				pObj = &(pTeamSoldier->inv[gear]);
+				// sevenfm_AI: guard empty helmet/vest slot before indexing (*pObj)[0]
+				if (!pObj->exists())
+					continue;
 				for(attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
 				{
 					if(iter->exists()){

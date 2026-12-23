@@ -32,7 +32,7 @@
 	#include "ArtillerySAM.h"
 	#include "Strategic AI.h"
 
-// Gemini: shared context initialization and unified cross-state helpers for combat AI
+// sevenfm_AI: shared context initialization and unified cross-state helpers for combat AI
 
 static BOOLEAN DecideBaseSoldierCondTrue( SOLDIERTYPE *pSoldier )  { return TRUE; }
 static BOOLEAN DecideBaseSoldierCondFalse( SOLDIERTYPE *pSoldier ) { return FALSE; }
@@ -671,8 +671,8 @@ LegacyDecideCombatBase::LegacyDecideCombatBase( SOLDIERTYPE *pSoldier )
 	, m_fAnyCover( FALSE )
 	, m_sClosestOpponent( NOWHERE )
 	, m_sClosestPossiblySeenOpponent( NOWHERE )
-	, m_sClosestDisturbance( NOWHERE )
-	, m_bClosestDisturbanceLevel( 0 )
+	, m_sClosestSeekSpot( NOWHERE )
+	, m_bClosestSeekLevel( 0 )
 	, m_ubThreatID( NOBODY )
 	, m_sThreatSpot( NOWHERE )
 	, m_bThreatLevel( 0 )
@@ -924,7 +924,7 @@ void LegacyDecideCombatBase::CheckStopRetreating()
 		m_pSoldier->RetreatValue() < RETREAT_DURATION )
 	{
 		if ( !AICheckUnderAttack(m_pSoldier, m_pSoldier->sGridNo, FALSE) &&
-			SpotDangerLevel(m_pSoldier, m_pSoldier->sGridNo) < 2 &&
+			SpotDangerLevel(m_pSoldier, m_pSoldier->sGridNo, m_pSoldier->pathing.bLevel) < 2 &&
 			AnyCoverAtSpot(m_pSoldier, m_pSoldier->sGridNo) &&
 			SightCoverAtSpot(m_pSoldier, m_pSoldier->sGridNo, ANIM_STAND, FALSE) )
 		{

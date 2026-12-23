@@ -56,6 +56,8 @@
     <ClInclude Include="Quest Debug System.h" />
     <ClInclude Include="Quests.h" />
     <ClInclude Include="QuestText.h" />
+    <ClInclude Include="..\Feature\Reinforcements\ReinforcementLogic.h" />
+    <ClInclude Include="..\Feature\Reinforcements\ReinforcementState.h" />
     <ClInclude Include="Reinforcement.h" />
     <ClInclude Include="Scheduling.h" />
     <ClInclude Include="Strategic AI.h" />
@@ -110,6 +112,8 @@
     <ClCompile Include="Quest Debug System.cpp" />
     <ClCompile Include="Quests.cpp" />
     <ClCompile Include="QuestText.cpp" />
+    <ClCompile Include="..\Feature\Reinforcements\ReinforcementLogic.cpp" />
+    <ClCompile Include="..\Feature\Reinforcements\ReinforcementState.cpp" />
     <ClCompile Include="Reinforcement.cpp" />
     <ClCompile Include="Scheduling.cpp" />
     <ClCompile Include="Strategic AI.cpp" />

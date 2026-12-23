@@ -454,26 +454,12 @@ void NCTHCalculator::CalcAimCTH()
 	fAimChance += aim_trait;
 	if (gfLogCTH) DebugCTHInfo(String("aim trait bonus %.2f, aim chance %.2f", aim_trait, fAimChance));
 
-	// Add percent-based modifier from the gun and its attachments
-	FLOAT moda = (FLOAT)(fAimChance * GetObjectModifier(m_pSoldier, m_pInHand, m_ubStance, ITEMMODIFIER_PERCENTCAP) / 100);
-	FLOAT modb = (FLOAT)(fAimChance * GetObjectModifier(m_pSoldier, m_pInHand, gAnimControl[m_pSoldier->usAnimState].ubEndHeight, ITEMMODIFIER_PERCENTCAP) / 100);
-	FLOAT aim_gun = (FLOAT)((gGameExternalOptions.ubProneModifierPercentage * moda + (100 - gGameExternalOptions.ubProneModifierPercentage) * modb) / 100);
-	fAimChance += aim_gun;
-
-	// sevenfm: take into account armour modifiers
-	FLOAT aim_armour = 0.0f;
-	for (UINT8 ubInvPos = HELMETPOS; ubInvPos <= LEGPOS; ubInvPos++)
-	{
-		OBJECTTYPE *pArmourObj = &(m_pSoldier->inv[ubInvPos]);
-		if (pArmourObj->exists())
-		{
-			FLOAT armourModA = (FLOAT)(fAimChance * GetObjectModifier(m_pSoldier, pArmourObj, m_ubStance, ITEMMODIFIER_PERCENTCAP) / 100);
-			FLOAT armourModB = (FLOAT)(fAimChance * GetObjectModifier(m_pSoldier, pArmourObj, gAnimControl[m_pSoldier->usAnimState].ubEndHeight, ITEMMODIFIER_PERCENTCAP) / 100);
-			aim_armour = (FLOAT)((gGameExternalOptions.ubProneModifierPercentage * armourModA + (100 - gGameExternalOptions.ubProneModifierPercentage) * armourModB) / 100);
-			fAimChance += aim_armour;
-		}
-	}
-	if (gfLogCTH) DebugCTHInfo(String("aim gun bonus %.2f, aim armour bonus %.2f aim chance %.2f", aim_gun, aim_armour, fAimChance));
+	// sevenfm_AI: combine weapon (rested stance) and worn armour (actual stance) without compounding slots (1dot13 84d6abec5)
+	FLOAT moda = (FLOAT)(fAimChance * ShootingModifiers::GetShootingModifier(m_pSoldier, m_pInHand, m_ubStance, ITEMMODIFIER_PERCENTCAP) / 100);
+	FLOAT modb = (FLOAT)(fAimChance * ShootingModifiers::GetShootingModifier(m_pSoldier, m_pInHand, gAnimControl[m_pSoldier->usAnimState].ubEndHeight, ITEMMODIFIER_PERCENTCAP) / 100);
+	FLOAT aim_equip = (FLOAT)((gGameExternalOptions.ubProneModifierPercentage * moda + (100 - gGameExternalOptions.ubProneModifierPercentage) * modb) / 100);
+	fAimChance += aim_equip;
+	if (gfLogCTH) DebugCTHInfo(String("aim weapon+armour bonus %.2f, aim chance %.2f", aim_equip, fAimChance));
 
 	FLOAT base_laser_bonus = m_sLaserBonus;
 	fAimModifier += base_laser_bonus;
@@ -577,7 +563,7 @@ void NCTHCalculator::CalcAimCTH()
 	if (gfLogCTH) DebugCTHInfo(String("aim fraction divisor %.2f", dAimFractionsDivisor));
 
 	FLOAT fAimPoints = 0;
-	// Gemini: guard against division by zero when AllowedAimingLevels returns 0
+	// sevenfm_AI: guard against division by zero when AllowedAimingLevels returns 0
 	FLOAT fAimPointFraction = (dAimFractionsDivisor > 0.0f) ? (FLOAT)((FLOAT)fMaxAimBonus / dAimFractionsDivisor) : 0.0f;
 	for (UINT8 x = 0; x < m_sAimTime; x++)
 	{
@@ -838,24 +824,11 @@ FLOAT NCTHCalculator::CalcBaseWeaponBonus() const
 	fBaseModifier -= fGunBaseDifficulty * gGameCTHConstants.BASE_DRAW_COST;
 	if (gfLogCTH) DebugCTHInfo(String("applied BASE_DRAW_COST, base modifier %.2f", fBaseModifier));
 
-	// Percentage based modifier from the weapon and its attachments
-	moda = (fGunBaseDifficulty * GetObjectModifier(m_pSoldier, m_pInHand, m_ubStance, ITEMMODIFIER_PERCENTBASE)) / 100;
-	modb = (fGunBaseDifficulty * GetObjectModifier(m_pSoldier, m_pInHand, gAnimControl[m_pSoldier->usAnimState].ubEndHeight, ITEMMODIFIER_PERCENTBASE)) / 100;
+	// sevenfm_AI: combine weapon (rested stance) and worn armour (actual stance) with -100 clamp (1dot13 84d6abec5)
+	moda = (fGunBaseDifficulty * ShootingModifiers::GetShootingModifier(m_pSoldier, m_pInHand, m_ubStance, ITEMMODIFIER_PERCENTBASE)) / 100;
+	modb = (fGunBaseDifficulty * ShootingModifiers::GetShootingModifier(m_pSoldier, m_pInHand, gAnimControl[m_pSoldier->usAnimState].ubEndHeight, ITEMMODIFIER_PERCENTBASE)) / 100;
 	fBaseModifier += ((gGameExternalOptions.ubProneModifierPercentage * moda + (100 - gGameExternalOptions.ubProneModifierPercentage) * modb) / 100);
-	if (gfLogCTH) DebugCTHInfo(String("applied gun modifiers, base modifier %.2f", fBaseModifier));
-
-	// sevenfm: also take into account armour
-	for (UINT8 ubInvPos = HELMETPOS; ubInvPos <= LEGPOS; ubInvPos++)
-	{
-		OBJECTTYPE *pArmourObj = &(m_pSoldier->inv[ubInvPos]);
-		if (pArmourObj->exists())
-		{
-			moda = (fGunBaseDifficulty * GetObjectModifier(m_pSoldier, pArmourObj, m_ubStance, ITEMMODIFIER_PERCENTBASE)) / 100;
-			modb = (fGunBaseDifficulty * GetObjectModifier(m_pSoldier, pArmourObj, gAnimControl[m_pSoldier->usAnimState].ubEndHeight, ITEMMODIFIER_PERCENTBASE)) / 100;
-			fBaseModifier += ((gGameExternalOptions.ubProneModifierPercentage * moda + (100 - gGameExternalOptions.ubProneModifierPercentage) * modb) / 100);
-		}
-	}
-	if (gfLogCTH) DebugCTHInfo(String("base modifier after armour modifiers %.2f", fBaseModifier));
+	if (gfLogCTH) DebugCTHInfo(String("base modifier after weapon+armour modifiers %.2f", fBaseModifier));
 
 	return fBaseModifier;
 }
@@ -1097,7 +1070,7 @@ FLOAT NCTHCalculator::CalcAimTraitBonus(FLOAT fAimCap, FLOAT fDifference, UINT32
 
 			for (INT8 cnt = 0; cnt < loop; cnt++)
 			{
-				// Gemini: subtract only the current iteration's bonus from fDifference, not the cumulative total
+				// sevenfm_AI: subtract only the current iteration's bonus from fDifference, not the cumulative total
 				FLOAT fStepBonus = 0.0f;
 				if (Weapon[m_usInHand].ubWeaponType == GUN_PISTOL || Weapon[m_usInHand].ubWeaponType == GUN_M_PISTOL)
 					fStepBonus = (FLOAT)((fDifference * gSkillTraitValues.ubGSAimingBonusPerClick * 2) / gGameExternalOptions.ubMaximumCTH);
@@ -1158,7 +1131,7 @@ FLOAT NCTHCalculator::CalcAimEffectBonus() const
 		if (m_pSoldier->HasBackgroundFlag(BACKGROUND_RUSSIAN_VODKA))
 		{
 			if (iDrunkness != HUNGOVER)
-				fAimModifier -= gGameCTHConstants.AIM_DRUNK[iDrunkness - 1]; // Gemini: turn negative AIM_DRUNK into bonus (matches CalcBaseEffectBonus)
+				fAimModifier -= gGameCTHConstants.AIM_DRUNK[iDrunkness - 1]; // sevenfm_AI: turn negative AIM_DRUNK into bonus (matches CalcBaseEffectBonus)
 			else
 				fAimModifier += gGameCTHConstants.AIM_DRUNK[iDrunkness - 1] * 2;
 		}
@@ -1562,7 +1535,7 @@ FLOAT NCTHCalculator::CalcAimEmptyTileObstacleAndScopeModifier(UINT32 uiBestScop
 	// factor in scopes under their range
 	if (!m_fAltFireMode)
 	{
-		// Gemini: guard against division by zero when m_iRange == 0
+		// sevenfm_AI: guard against division by zero when m_iRange == 0
 		if (m_fScopeMagFactor > 1.0 && m_iRange > 0 && m_iRange < (INT32)(uiBestScopeRange * gGameCTHConstants.AIM_TOO_CLOSE_THRESHOLD))
 		{
 			// Calculate how much penalty this scope should give at this range

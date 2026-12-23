@@ -1043,7 +1043,8 @@ INT32 SpecificFreePocket(MERCPROFILESTRUCT *pProfile, UINT16 usItem, UINT8 ubHow
 					return HANDPOS;
 				if ( pProfile->inv[SECONDHANDPOS] == NONE && !(Item[pProfile->inv[HANDPOS]].twohanded))
 					return SECONDHANDPOS;
-				if ( pProfile->inv[GUNSLINGPOCKPOS] == NONE && pProfile->inv[BPACKPOCKPOS] == NONE && LBEPocketType[1].ItemCapacityPerSize[Item[usItem].ItemSize]!=0)
+				// sevenfm_AI: GUNSLINGPOCKPOS no longer conflicts with BPACKPOCKPOS (matches Items.cpp)
+				if ( pProfile->inv[GUNSLINGPOCKPOS] == NONE && LBEPocketType[1].ItemCapacityPerSize[Item[usItem].ItemSize]!=0)
 					return GUNSLINGPOCKPOS;
 				for(int i=BIGPOCKSTART; i<NUM_INV_SLOTS; i++)
 				{

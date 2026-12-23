@@ -379,7 +379,7 @@ extern UINT32 guiCurrentItemDescriptionScreen;
 extern UINT32 guiCurrentItemDescriptionScreen;
 
 
-typedef enum
+enum
 {
 	STANCEUP_IMAGES = 0,
 	UPDOWN_IMAGES,
@@ -404,7 +404,7 @@ typedef enum
 	NUM_SM_BUTTON_IMAGES
 };
 
-typedef enum
+enum
 {
 	ENDTURN_IMAGES = 0,
 	ROSTERMODE_IMAGES,
@@ -8517,6 +8517,10 @@ void AbandonBoxingCallback( UINT8 ubExitValue )
 	if ( ubExitValue == MSG_BOX_RETURN_YES )
 	{
 		// ok, proceed!
+		// sevenfm_AI: cleanly exit boxing (reset AI boxer neutrality, clear flags, unlock UI) before entering map screen
+		ExitBoxing();
+		ClearAllBoxerFlags();
+		guiPendingOverrideEvent = LU_ENDUILOCK;
 		SetBoxingState( NOT_BOXING );
 		gfEnteringMapScreen = TRUE;
 	}
@@ -10986,7 +10990,11 @@ void DrawTacticalPanel(SOLDIERTYPE* pSoldier)
 	{
 		// show remaining enemies in sector
 		UINT8 ubArmy = NumEnemiesInSector(gWorldSectorX, gWorldSectorY);
-		UINT8 ubReinforcements = NumEnemiesInFiveSectors(gWorldSectorX, gWorldSectorY, TRUE) - NumEnemiesInAnySector(gWorldSectorX, gWorldSectorY, gbWorldSectorZ);
+		// sevenfm_AI: guard against underground underflow via ComputeNearbyReinforcementCount
+		UINT8 ubReinforcements = (UINT8)Reinforcements::ComputeNearbyReinforcementCount(
+			NumEnemiesInFiveSectors(gWorldSectorX, gWorldSectorY, TRUE),
+			NumEnemiesInAnySector(gWorldSectorX, gWorldSectorY, gbWorldSectorZ),
+			gbWorldSectorZ);
 		UINT32 uiEnemyKnowledge = WhatPlayerKnowsAboutEnemiesInSector(gWorldSectorX, gWorldSectorY);
 		BOOLEAN fTeamListenArmy = FALSE;
 
@@ -11022,7 +11030,8 @@ void DrawTacticalPanel(SOLDIERTYPE* pSoldier)
 				sY = gsPanelWindowY;
 				if (SectorJammed())
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_BEIGE, sX, sY, pStr);
-				else if (gGameExternalOptions.fRadioOperatorReinforcements && gGameExternalOptions.fAssignTraitsToEnemy && !TeamHasActiveRadioOperator(ENEMY_TEAM))
+				// sevenfm_AI: use unified ENEMY_RADIO_OPERATOR_REINFORCEMENTS (0/1/2) check
+				else if (DoesEnemyNeedRadioOperatorInSector(gWorldSectorX, gWorldSectorY) && !TeamHasActiveRadioOperator(ENEMY_TEAM))
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_METALGRAY, sX, sY, pStr);
 				else
 					PrintCustomSaveBuffer(sItemStatusFont, FONT_MCOLOR_BLACK, FONT_KHAKI, sX, sY, pStr);

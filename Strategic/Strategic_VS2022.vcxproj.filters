@@ -99,6 +99,12 @@
     <ClInclude Include="QuestText.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\Feature\Reinforcements\ReinforcementLogic.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Reinforcements\ReinforcementState.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Reinforcement.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -255,6 +261,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="QuestText.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Reinforcements\ReinforcementLogic.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Reinforcements\ReinforcementState.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Reinforcement.cpp">

@@ -213,7 +213,6 @@ void InitCreatureQuest()
 	INT32 iChosenMine;
 	INT32 iRandom;
 	INT32 iNumMinesInfectible=0;
-	INT32 iNumMinesInfectibleLUA=0;
 	#ifdef JA2BETAVERSION
 		INT32 iOrigRandom;
 	#endif
@@ -264,75 +263,42 @@ void InitCreatureQuest()
 	//are those that are player controlled and unlimited.	We don't want the creatures to
 	//infect the mine that runs out.
 
-	//Default them all to infectible
-	memset( fMineInfectible, 1, sizeof( BOOLEAN ) * MAX_NUMBER_OF_INFECTIBLE_SITES );
-	
-	/* // externalize to xml data
-	if( gMineStatus[ MINE_DRASSEN ].fAttackedHeadMiner ||
-			//gMineStatus[ MINE_DRASSEN ].uiOreRunningOutPoint ||
-			!gMineStatus[ MINE_DRASSEN ].fInfectible ||
-			//StrategicMap[ SECTOR_INFO_TO_STRATEGIC_INDEX( SEC_D13 ) ].fEnemyControlled
-			StrategicMap[ gMineStatus[MINE_DRASSEN].StrategicIndex() ].fEnemyControlled
-			)
-	{ //If head miner was attacked, ore will/has run out, or enemy controlled
-		fMineInfectible[ 0 ] = FALSE;
-	}
-	if( gMineStatus[ MINE_CAMBRIA ].fAttackedHeadMiner ||
-			//gMineStatus[ MINE_CAMBRIA ].uiOreRunningOutPoint ||
-			!gMineStatus[ MINE_CAMBRIA ].fInfectible ||
-			//StrategicMap[ SECTOR_INFO_TO_STRATEGIC_INDEX( SEC_H8 ) ].fEnemyControlled )
-			StrategicMap[ gMineStatus[MINE_CAMBRIA].StrategicIndex() ].fEnemyControlled )
-	{ //If head miner was attacked, ore will/has run out, or enemy controlled
-		fMineInfectible[ 1 ] = FALSE;
-	}
-	if( gMineStatus[ MINE_ALMA ].fAttackedHeadMiner ||
-			//gMineStatus[ MINE_ALMA ].uiOreRunningOutPoint ||
-			!gMineStatus[ MINE_ALMA ].fInfectible ||
-			//StrategicMap[ SECTOR_INFO_TO_STRATEGIC_INDEX( SEC_I14 ) ].fEnemyControlled )
-			StrategicMap[ gMineStatus[MINE_ALMA].StrategicIndex() ].fEnemyControlled )
-	{ //If head miner was attacked, ore will/has run out, or enemy controlled
-		fMineInfectible[ 2 ] = FALSE;
-	}
-	if( gMineStatus[ MINE_GRUMM ].fAttackedHeadMiner ||
-			//gMineStatus[ MINE_GRUMM ].uiOreRunningOutPoint ||
-			!gMineStatus[ MINE_GRUMM ].fInfectible ||
-			//StrategicMap[ SECTOR_INFO_TO_STRATEGIC_INDEX( SEC_H3 ) ].fEnemyControlled )
-			StrategicMap[ gMineStatus[MINE_GRUMM].StrategicIndex() ].fEnemyControlled )
-	{ //If head miner was attacked, ore will/has run out, or enemy controlled
-		fMineInfectible[ 3 ] = FALSE;
-	}
-	*/
-	
-	// determine mine infectible status in initmines.lua script
-	for (x = 0; x < MAX_NUMBER_OF_MINES; x++)
+	// sevenfm_AI: match CreaturePlacements sites to initmines.lua mines by sector coordinates
+	// so depleting a mine (fInfectible = 0) does not shift indices into the wrong lair slot.
+	memset( fMineInfectible, 0, sizeof( BOOLEAN ) * MAX_NUMBER_OF_INFECTIBLE_SITES );
+
+	INT32 iNumSites = min( (INT32)NUMBER_OF_INFECTIBLE_SITES, MAX_NUMBER_OF_INFECTIBLE_SITES );
+	for ( INT32 iSite = 1; iSite <= iNumSites; iSite++ )
 	{
-		if( gMineStatus[ x ].fInfectible )
+		for ( x = 0; x < MAX_NUMBER_OF_MINES; x++ )
 		{
-			if( gMineStatus[ x ].fAttackedHeadMiner ||
-				//gMineStatus[ x ].uiOreRunningOutPoint ||
-				StrategicMap[ gMineStatus[ x ].StrategicIndex() ].fEnemyControlled )
+			if ( gMineStatus[ x ].sSectorX == gCreaturePlacements[ iSite ].sAttackSourceX &&
+				 gMineStatus[ x ].sSectorY == gCreaturePlacements[ iSite ].sAttackSourceY )
 			{
-				//If head miner was attacked, ore will/has run out, or enemy controlled
-				fMineInfectible[ iNumMinesInfectibleLUA ] = FALSE;
+				if ( gMineStatus[ x ].fInfectible &&
+					 !gMineStatus[ x ].fAttackedHeadMiner &&
+					 !StrategicMap[ gMineStatus[ x ].StrategicIndex() ].fEnemyControlled )
+				{
+					fMineInfectible[ iSite - 1 ] = TRUE;
+				}
+				break;
 			}
-			iNumMinesInfectibleLUA++;
 		}
 	}
 
 	#ifdef JA2BETAVERSION
 	if( guiCurrentScreen == AIVIEWER_SCREEN )
 	{ //If in the AIViewer, allow any mine to get infected
-		memset( fMineInfectible, 1, sizeof( BOOLEAN ) * NUMBER_OF_INFECTIBLE_SITES );
+		memset( fMineInfectible, 1, sizeof( BOOLEAN ) * iNumSites );
 	}
 	#endif
-	
-	//// externalize to xml data
-	//iNumMinesInfectible = fMineInfectible[0] + fMineInfectible[1] + fMineInfectible[2] + fMineInfectible[3];
-	
-	//count actual infectible sites, use min of infectible sites defined in xml and initmines.lua script in case they do not tally
-	for (x = 0; x < min( NUMBER_OF_INFECTIBLE_SITES, iNumMinesInfectibleLUA ); x++)
+
+	for ( x = 0; x < iNumSites; x++ )
 	{
-		iNumMinesInfectible += fMineInfectible[x];
+		if ( fMineInfectible[ x ] )
+		{
+			iNumMinesInfectible++;
+		}
 	}
 
 	if( !iNumMinesInfectible )
@@ -349,7 +315,7 @@ void InitCreatureQuest()
 
 	iChosenMine = 0;
 
-	for( x = 0; x < min( NUMBER_OF_INFECTIBLE_SITES, iNumMinesInfectibleLUA ); x++ )
+	for( x = 0; x < iNumSites; x++ )
 	{
 		if( iRandom )
 		{
@@ -404,7 +370,11 @@ void InitCreatureQuest()
 	//load alternate map for creature changes
 	curr = FindUnderGroundSector( gCreaturePlacements[ giLairID ].sAltMapX, gCreaturePlacements[ giLairID ].sAltMapY,
 		gCreaturePlacements[ giLairID ].ubAltMapZ );
-	curr->uiFlags |= SF_PENDING_ALTERNATE_MAP;
+	// sevenfm_AI: guard against missing underground sector node
+	if( curr )
+	{
+		curr->uiFlags |= SF_PENDING_ALTERNATE_MAP;
+	}
 
 	//Now determine how often we will spread the creatures.
 	switch( gGameOptions.ubDifficultyLevel )
@@ -763,8 +733,9 @@ void ChooseTownSectorToAttack( UINT8 ubSectorID, BOOLEAN fOverrideTest )
 		gsCreatureInsertionCode = INSERTION_CODE_GRIDNO;
 		gsCreatureInsertionGridNo = gCreaturePlacements[ giLairID ].iAttackSourceGridNo;
 	}
+	// sevenfm_AI: fix swapped X/Y axis comparisons (Y is North-South, X is West-East)
 	// attack sector north of source sector
-	else if( ubAttackSectorX < ubSectorX )
+	else if( ubAttackSectorY < ubSectorY )
 	{
 		// valid entry
 		if( SectorInfo[ ubAttackSectorID ].ubTraversability[ SOUTH_STRATEGIC_MOVE ] != GROUNDBARRIER &&
@@ -786,7 +757,7 @@ void ChooseTownSectorToAttack( UINT8 ubSectorID, BOOLEAN fOverrideTest )
 		}
 	}
 	// attack sector south of source sector
-	else if ( ubAttackSectorX > ubSectorX )
+	else if ( ubAttackSectorY > ubSectorY )
 	{
 		// valid entry
 		if( SectorInfo[ ubAttackSectorID ].ubTraversability[ NORTH_STRATEGIC_MOVE ] != GROUNDBARRIER &&
@@ -808,7 +779,7 @@ void ChooseTownSectorToAttack( UINT8 ubSectorID, BOOLEAN fOverrideTest )
 		}
 	}
 	// attack sector west of source sector
-	else if( ubAttackSectorY < ubSectorY )
+	else if( ubAttackSectorX < ubSectorX )
 	{
 		// valid entry
 		if( SectorInfo[ ubAttackSectorID ].ubTraversability[ EAST_STRATEGIC_MOVE ] != GROUNDBARRIER &&
@@ -830,7 +801,7 @@ void ChooseTownSectorToAttack( UINT8 ubSectorID, BOOLEAN fOverrideTest )
 		}
 	}
 	// attack sector east of source sector
-	else if( ubAttackSectorY > ubSectorY )
+	else if( ubAttackSectorX > ubSectorX )
 	{
 		// valid entry
 		if( SectorInfo[ ubAttackSectorID ].ubTraversability[ WEST_STRATEGIC_MOVE ] != GROUNDBARRIER &&
@@ -1027,6 +998,11 @@ void EndCreatureQuest()
 	//They will get subtracted instead.
 	giDestroyedLairID = giLairID;
 	giLairID = -1;
+
+	// sevenfm_AI: stop creature spreading and nightly attack events after the queen dies
+	DeleteAllStrategicEventsOfType( EVENT_CREATURE_SPREAD );
+	DeleteAllStrategicEventsOfType( EVENT_CREATURE_NIGHT_PLANNING );
+	DeleteAllStrategicEventsOfType( EVENT_CREATURE_ATTACK );
 
 	//Also nuke all of the creatures in all of the other mine sectors.	This
 	//is keyed on the fact that the queen monster is killed.
@@ -1244,9 +1220,10 @@ BOOLEAN PrepareCreaturesForBattle()
 	{
 		ubNumColors = LightGetColors( LColors );
 
-		if (gbWorldSectorZ > 0)
+		// sevenfm_AI: fix inverted Z-level check (overworld is Z == 0, underground is Z > 0)
+		if ( !gbWorldSectorZ )
 		{
-			UseCreatureMusic(LColors->peBlue);
+			UseCreatureMusic( FALSE );
 			return FALSE;	//Creatures don't attack overworld with this battle code.
 		}
 
@@ -1301,22 +1278,25 @@ BOOLEAN PrepareCreaturesForBattle()
 		#endif
 		SetMusicMode( MUSIC_TACTICAL_NOTHING );
 					
-		// externalize to xml data
-		//ubCreatureHabitat = MINE_EXIT;
-		
+		// sevenfm_AI: default to MINE_EXIT and validate giLairID before lookup
+		ubCreatureHabitat = MINE_EXIT;
+
 		//assign the B1 underground habitat composition to the attacking creatures
-		for (UINT8 i = 0; i < MAX_NUMBER_OF_CREATURE_SECTORS; i++)
+		if ( giLairID > 0 && giLairID <= NUMBER_OF_INFECTIBLE_SITES )
 		{
-			INT16 sX = gCreaturePlacements[ giLairID ].sAttackSourceX;
-			INT16 sY = gCreaturePlacements[ giLairID ].sAttackSourceY;
-			UINT8 ubZ = 1;
-			
-			if( sX == gCreaturePlacements[ giLairID ].Habitat[ i ].sX &&
-				sY == gCreaturePlacements[ giLairID ].Habitat[ i ].sY &&
-				ubZ == gCreaturePlacements[ giLairID ].Habitat[ i ].ubZ )
+			for (UINT8 i = 0; i < MAX_NUMBER_OF_CREATURE_SECTORS; i++)
 			{
-				ubCreatureHabitat = gCreaturePlacements[ giLairID ].Habitat[ i ].ubComposition;
-				break;
+				INT16 sX = gCreaturePlacements[ giLairID ].sAttackSourceX;
+				INT16 sY = gCreaturePlacements[ giLairID ].sAttackSourceY;
+				UINT8 ubZ = 1;
+				
+				if( sX == gCreaturePlacements[ giLairID ].Habitat[ i ].sX &&
+					sY == gCreaturePlacements[ giLairID ].Habitat[ i ].sY &&
+					ubZ == gCreaturePlacements[ giLairID ].Habitat[ i ].ubZ )
+				{
+					ubCreatureHabitat = gCreaturePlacements[ giLairID ].Habitat[ i ].ubComposition;
+					break;
+				}
 			}
 		}
 		ubNumCreatures = gubNumCreaturesAttackingTown;
@@ -1389,9 +1369,11 @@ BOOLEAN PrepareCreaturesForBattle()
 	else
 	{
 		SECTORINFO *pSector;
+		// sevenfm_AI: count only creatures actually spawned on surface (AddCreaturesToBattle skips larvae/infants)
+		UINT8 ubSurfaceCreatures = (UINT8)( ubNumYoungMales + ubNumYoungFemales + ubNumAdultMales + ubNumAdultFemales );
 		pSector = &SectorInfo[ SECTOR( gWorldSectorX, gWorldSectorY ) ];
-		pSector->ubNumCreatures = ubNumCreatures;
-		pSector->ubCreaturesInBattle = ubNumCreatures;
+		pSector->ubNumCreatures = ubSurfaceCreatures;
+		pSector->ubCreaturesInBattle = ubSurfaceCreatures;
 	}
 
 	switch( gubCreatureBattleCode )
@@ -1439,6 +1421,12 @@ void CreatureNightPlanning()
 	}
 	*/
 	
+	// sevenfm_AI: guard against inactive or ended creature quest (giLairID == -1 causes OOB read)
+	if ( giLairID <= 0 || giLairID > NUMBER_OF_INFECTIBLE_SITES )
+	{
+		return;
+	}
+
 	UINT8 ubSectorID = SECTOR( gCreaturePlacements[ giLairID ].sAttackSourceX, gCreaturePlacements[ giLairID ].sAttackSourceY );
 
 	// Attacksource B1 underground sector must be a valid creature habitat!
@@ -1500,22 +1488,14 @@ void CheckConditionsForTriggeringCreatureQuest( INT16 sSectorX, INT16 sSectorY, 
 	if( giLairID )
 		return;	//Creature quest already begun
 
-	//Count the number of "infectible mines" the player occupies
-	if( !StrategicMap[ SECTOR_INFO_TO_STRATEGIC_INDEX( SEC_D13 ) ].fEnemyControlled )
+	// sevenfm_AI: count player-controlled infectible sites from CreaturePlacements.xml instead of hardcoded sectors
+	for ( UINT8 ubSite = 1; ubSite <= NUMBER_OF_INFECTIBLE_SITES && ubSite <= MAX_NUMBER_OF_INFECTIBLE_SITES; ubSite++ )
 	{
-		ubValidMines++;
-	}
-	if( !StrategicMap[ SECTOR_INFO_TO_STRATEGIC_INDEX( SEC_H8 ) ].fEnemyControlled )
-	{
-		ubValidMines++;
-	}
-	if( !StrategicMap[ SECTOR_INFO_TO_STRATEGIC_INDEX( SEC_I14 ) ].fEnemyControlled )
-	{
-		ubValidMines++;
-	}
-	if( !StrategicMap[ SECTOR_INFO_TO_STRATEGIC_INDEX( SEC_H3 ) ].fEnemyControlled )
-	{
-		ubValidMines++;
+		UINT8 ubSecID = (UINT8)SECTOR( gCreaturePlacements[ ubSite ].sAttackSourceX, gCreaturePlacements[ ubSite ].sAttackSourceY );
+		if ( !StrategicMap[ SECTOR_INFO_TO_STRATEGIC_INDEX( ubSecID ) ].fEnemyControlled )
+		{
+			ubValidMines++;
+		}
 	}
 
 	if( ubValidMines >= 3 )
@@ -1642,20 +1622,12 @@ BOOLEAN LoadCreatureDirectives( HWFILE hFile, UINT32 uiSavedGameVersion )
 	}
 	*/
 	
-	//count infectible sites defined initmines.lua script
-	INT32 iNumMinesInfectibleLUA=0;
-
-	for (INT32 x = 0; x < MAX_NUMBER_OF_MINES; x++)
-	{
-		if( gMineStatus[ x ].fInfectible )
-			iNumMinesInfectibleLUA++;
-	}
-
+	// sevenfm_AI: giLairID is a 1-based CreaturePlacements.xml index, independent of how many mines remain fInfectible
 	if( giLairID <= 0 )
 	{
 		//quest finished/lair doesn't exist yet -- it's okay
 	}
-	else if( giLairID <= min( NUMBER_OF_INFECTIBLE_SITES, iNumMinesInfectibleLUA ) )
+	else if( giLairID <= NUMBER_OF_INFECTIBLE_SITES && giLairID <= MAX_NUMBER_OF_INFECTIBLE_SITES )
 	{	
 		InitLair( giLairID );
 	}

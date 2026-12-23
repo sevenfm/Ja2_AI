@@ -200,6 +200,28 @@ INT32 FindFreeButtonSlot(void)
 
 
 
+// sevenfm_AI: begin - guard button subimage indices against out-of-bounds reads
+static INT32 ClampButtonImageIndex(HVOBJECT hVObj, INT32 iIndex, const char *szContext)
+{
+	if (iIndex == BUTTON_NO_IMAGE)
+	{
+		return BUTTON_NO_IMAGE;
+	}
+	if (hVObj == NULL || hVObj->usNumberOfObjects == 0)
+	{
+		return BUTTON_NO_IMAGE;
+	}
+	if (iIndex < 0 || iIndex >= (INT32)hVObj->usNumberOfObjects)
+	{
+		DbgMessage(TOPIC_BUTTON_HANDLER, DBG_LEVEL_0,
+			String("Button subimage index %d out of range [0..%u) for %s",
+				iIndex, (UINT32)hVObj->usNumberOfObjects, szContext));
+		return 0;
+	}
+	return iIndex;
+}
+// sevenfm_AI: end
+
 //=============================================================================
 //	LoadButtonImage
 //
@@ -243,6 +265,21 @@ INT32 LoadButtonImage(const STR8 filename, INT32 Grayed, INT32 OffNormal, INT32 
 	}
 	MemAfter = MemGetFree();
 	MemUsed = MemBefore-MemAfter;
+
+	// sevenfm_AI: begin - guard against empty VObject or out-of-range subimage indices
+	if (ButtonPictures[UseSlot].vobj->usNumberOfObjects == 0)
+	{
+		DbgMessage(TOPIC_BUTTON_HANDLER, DBG_LEVEL_0, String("VOBJECT has no subimages for %s", filename));
+		DeleteVideoObject(ButtonPictures[UseSlot].vobj);
+		ButtonPictures[UseSlot].vobj = NULL;
+		return(-1);
+	}
+	Grayed = ClampButtonImageIndex(ButtonPictures[UseSlot].vobj, Grayed, filename);
+	OffNormal = ClampButtonImageIndex(ButtonPictures[UseSlot].vobj, OffNormal, filename);
+	OffHilite = ClampButtonImageIndex(ButtonPictures[UseSlot].vobj, OffHilite, filename);
+	OnNormal = ClampButtonImageIndex(ButtonPictures[UseSlot].vobj, OnNormal, filename);
+	OnHilite = ClampButtonImageIndex(ButtonPictures[UseSlot].vobj, OnHilite, filename);
+	// sevenfm_AI: end
 
 	// Init the QuickButton image structure with indexes to use
 	ButtonPictures[UseSlot].Grayed=Grayed;
@@ -338,7 +375,8 @@ INT32 UseLoadedButtonImage(INT32 LoadedImg, INT32 Grayed, INT32 OffNormal, INT32
 
 
 	// Is button image index given valid?
-	if( ButtonPictures[LoadedImg].vobj == NULL )
+	// sevenfm_AI: guard LoadedImg vector bounds and empty VObject
+	if( LoadedImg < 0 || LoadedImg >= (INT32)ButtonPictures.size() || ButtonPictures[LoadedImg].vobj == NULL || ButtonPictures[LoadedImg].vobj->usNumberOfObjects == 0 )
 	{
 		DbgMessage(TOPIC_BUTTON_HANDLER, DBG_LEVEL_0, String("Invalid button picture handle given for pre-loaded button image %d",LoadedImg));
 		return(-1);
@@ -365,6 +403,14 @@ INT32 UseLoadedButtonImage(INT32 LoadedImg, INT32 Grayed, INT32 OffNormal, INT32
 		DbgMessage(TOPIC_BUTTON_HANDLER, DBG_LEVEL_0, String("Out of button image slots for pre-loaded button image %d",LoadedImg));
 		return(-1);
 	}
+
+	// sevenfm_AI: begin - guard against out-of-range subimage indices
+	Grayed = ClampButtonImageIndex(ButtonPictures[LoadedImg].vobj, Grayed, "UseLoadedButtonImage");
+	OffNormal = ClampButtonImageIndex(ButtonPictures[LoadedImg].vobj, OffNormal, "UseLoadedButtonImage");
+	OffHilite = ClampButtonImageIndex(ButtonPictures[LoadedImg].vobj, OffHilite, "UseLoadedButtonImage");
+	OnNormal = ClampButtonImageIndex(ButtonPictures[LoadedImg].vobj, OnNormal, "UseLoadedButtonImage");
+	OnHilite = ClampButtonImageIndex(ButtonPictures[LoadedImg].vobj, OnHilite, "UseLoadedButtonImage");
+	// sevenfm_AI: end
 
 	// Init the QuickButton image structure with indexes to use
 	ButtonPictures[UseSlot].vobj = ButtonPictures[LoadedImg].vobj;
@@ -467,7 +513,8 @@ INT32 UseVObjAsButtonImage(HVOBJECT hVObject, INT32 Grayed, INT32 OffNormal, INT
 
 
 	// Is button image index given valid?
-	if( hVObject == NULL )
+	// sevenfm_AI: guard empty VObject
+	if( hVObject == NULL || hVObject->usNumberOfObjects == 0 )
 	{
 		DbgMessage(TOPIC_BUTTON_HANDLER, DBG_LEVEL_0, String("UseVObjAsButtonImage: Invalid VObject image given"));
 		return(-1);
@@ -487,6 +534,14 @@ INT32 UseVObjAsButtonImage(HVOBJECT hVObject, INT32 Grayed, INT32 OffNormal, INT
 		DbgMessage(TOPIC_BUTTON_HANDLER, DBG_LEVEL_0, String("UseVObjAsButtonImage: Out of button image slots for VObject"));
 		return(-1);
 	}
+
+	// sevenfm_AI: begin - guard against out-of-range subimage indices
+	Grayed = ClampButtonImageIndex(hVObject, Grayed, "UseVObjAsButtonImage");
+	OffNormal = ClampButtonImageIndex(hVObject, OffNormal, "UseVObjAsButtonImage");
+	OffHilite = ClampButtonImageIndex(hVObject, OffHilite, "UseVObjAsButtonImage");
+	OnNormal = ClampButtonImageIndex(hVObject, OnNormal, "UseVObjAsButtonImage");
+	OnHilite = ClampButtonImageIndex(hVObject, OnHilite, "UseVObjAsButtonImage");
+	// sevenfm_AI: end
 
 	// Init the QuickButton image structure with indexes to use
 	ButtonPictures[UseSlot].vobj = hVObject;

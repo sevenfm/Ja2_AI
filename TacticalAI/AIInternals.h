@@ -93,6 +93,8 @@ enum
 #define SHELLS_PER_10TURNS		13		// max # of shells	firable	in 10 turns
 
 #define SEE_THRU_COVER_THRESHOLD		5		// min chance to get through
+// sevenfm_AI: shared combatant limit for enhanced Seek position evaluation
+#define AI_SEEK_POSITION_MAX_COMBATANTS	36
 
 #undef min
 #define min(a,b) ((a) < (b) ? (a) : (b))
@@ -222,8 +224,8 @@ INT8 DecideAutoBandage( SOLDIERTYPE * pSoldier );
 UINT16 DetermineMovementMode(SOLDIERTYPE * pSoldier, INT8 bAction, BOOLEAN fReverse = FALSE);
 
 INT32 EstimateShotDamage(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 ubChanceToHit);
-INT32 EstimateStabDamage(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent,	INT16 ubChanceToHit, BOOLEAN fBladeAttack);
-INT32 EstimateThrowDamage(SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *pOpponent, INT32 sGridNo);
+INT32 EstimateStabDamage(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT16 ubChanceToHit, BOOLEAN fBladeAttack, INT16 sAimTime = 0);
+INT32 EstimateThrowDamage(SOLDIERTYPE *pSoldier, UINT8 ubItemPos, SOLDIERTYPE *pOpponent, INT32 sGridNo, INT8 bTargetLevel = 0);
 INT16 EstimatePathCostToLocation( SOLDIERTYPE * pSoldier, INT32 sDestGridNo, INT8 bDestLevel, BOOLEAN fAddCostAfterClimbingUp, BOOLEAN * pfClimbingNecessary, INT32 * psClimbGridNo );
 
 BOOLEAN FindBetterSpotForItem( SOLDIERTYPE * pSoldier, INT8 bSlot );
@@ -242,7 +244,7 @@ BOOLEAN InGasOrSmoke( SOLDIERTYPE *pSoldier, INT32 sGridNo );
 
 INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, INT16 bReserveAPs, INT8 bAction, INT8 fFlags );
 
-int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridno, UINT8 ubPathMode, UINT8 ubWaterOK, UINT8 fFlags);
+int LegalNPCDestination(SOLDIERTYPE *pSoldier, INT32 sGridno, INT8 bLevel, UINT8 ubPathMode, UINT8 ubWaterOK, UINT8 fFlags);
 void LoadWeaponIfNeeded(SOLDIERTYPE *pSoldier);
 INT32 MostImportantNoiseHeard( SOLDIERTYPE *pSoldier, INT32 *piRetValue, BOOLEAN * pfClimbingNecessary, BOOLEAN * pfReachable );
 INT32 NPCConsiderInitiatingConv( SOLDIERTYPE * pNPC, UINT8 * pubDesiredMerc );
@@ -273,12 +275,18 @@ INT8 FindDirectionForClimbing( SOLDIERTYPE *pSoldier, INT32 sGridNo );
 // SANDRO - added following functions
 BOOLEAN AIDetermineStealingWeaponAttempt( SOLDIERTYPE * pSoldier, SOLDIERTYPE * ubOpponent );
 
-// HEADROCK HAM 4: Calculate average recoil offset for a shot.
-FLOAT AICalcRecoilForShot( SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeapon, UINT8 ubShotNum);
+// sevenfm_AI: hoist equipment/stance counter-force calculation per autofire volley (1dot13 b449e98a7)
+class AIRecoilEstimate
+{
+public:
+	AIRecoilEstimate( SOLDIERTYPE *soldier, OBJECTTYPE *weapon );
+	FLOAT ForShot( UINT8 ubShotNum ) const;
 
-
-// HEADROCK HAM 4: Calculate average recoil offset for a shot.
-FLOAT AICalcRecoilForShot( SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeapon, UINT8 ubShotNum);
+private:
+	SOLDIERTYPE *pSoldier;
+	OBJECTTYPE *pWeapon;
+	FLOAT counterForce;
+};
 
 // Flugente AI functions
 typedef BOOLEAN (*SOLDIER_CONDITION)( SOLDIERTYPE *pSoldier );
@@ -301,7 +309,7 @@ BOOLEAN GetFarthestOpponent(SOLDIERTYPE *pSoldier, UINT8* puID, INT16 sRange);
 // are there more allies than friends in adjacent sectors?
 BOOLEAN MoreFriendsThanEnemiesInNearbysectors(UINT8 ausTeam, INT16 aX, INT16 aY, INT8 aZ);
 
-// Gemini: shared schedule and named-NPC helpers used by both DecideAction and CivilianDecideAction
+// sevenfm_AI: shared schedule and named-NPC helpers used by both DecideAction and CivilianDecideAction
 INT8 DecideActionSchedule( SOLDIERTYPE *pSoldier );
 INT8 DecideActionNamedNPC( SOLDIERTYPE *pSoldier );
 
@@ -317,5 +325,11 @@ extern UINT32 guiAILastCoverCounter;
 extern std::map<CoverCacheInfo, BOOLEAN, std::less<>> gCoverCache;
 extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gSpotDangerCache;
 extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gPathCoverCache;
+
+// sevenfm_AI: centralized clearing of AI cover/danger/value caches
+namespace AICoverCache
+{
+	void ClearAll();
+}
 
 #endif

@@ -134,6 +134,7 @@
 
 #include "Map Screen Interface Map Inventory.h"//dnl ch51 081009
 #include "Sys Globals.h"//dnl ch74 201013
+#include "worldman.h"
 // travnik: ContainerLoot campaign seed hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
 // travnik: forward-compatible sectioned savegame tail.
@@ -491,7 +492,7 @@ typedef struct
 
 } GENERAL_SAVE_INFO;
 
-// Gemini: compile-time savegame ABI guards (update only with explicit savegame migration)
+// sevenfm_AI: compile-time savegame ABI guards (update only with explicit savegame migration)
 static_assert( sizeof( GAME_OPTIONS ) == 515, "GAME_OPTIONS ABI changed - adjust ubFiller or bump savegame version" );
 static_assert( sizeof( MEANWHILE_DEFINITION ) == 8, "MEANWHILE_DEFINITION ABI changed - breaks savegames" );
 static_assert( sizeof( KEY_ON_RING ) == 2, "KEY_ON_RING ABI changed - breaks savegames" );
@@ -3107,7 +3108,9 @@ BOOLEAN SaveGame( int ubSaveGameID, STR16 pGameDesc )
 
 	SaveGameHeader.uiSavedGameVersion = SAVE_GAME_VERSION;
 	wcscpy( SaveGameHeader.sSavedGameDesc, pGameDesc );
-	strcpy( SaveGameHeader.zGameVersionNumber, czVersionNumber );
+	// sevenfm_AI: bounded copy of build revision into save header
+	strncpy( SaveGameHeader.zGameVersionNumber, czVersionNumber, GAME_VERSION_LENGTH - 1 );
+	SaveGameHeader.zGameVersionNumber[ GAME_VERSION_LENGTH - 1 ] = '\0';
 
 	SaveGameHeader.uiFlags;
 
@@ -6039,6 +6042,12 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	// Recover from saves affected by stale hidden-interrupt state during player turn
 	SanitizeInvalidHiddenInterruptState( "LoadSavedGame" );
 
+	// sevenfm_AI: refresh smart tree tops immediately on savegame load (1dot13 007df5f3d)
+	if ( gfWorldLoaded )
+	{
+		UpdateTreeVisibility();
+	}
+
 	return( TRUE );
 }
 
@@ -6979,7 +6988,7 @@ BOOLEAN LoadTacticalStatusFromSavedGame( HWFILE hFile )
 	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus. fAutoBandagePending, sizeof(gTacticalStatus. fAutoBandagePending), sizeof(BOOLEAN), numBytesRead);
 	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus. fHasEnteredCombatModeSinceEntering, sizeof(gTacticalStatus. fHasEnteredCombatModeSinceEntering), sizeof(BOOLEAN), numBytesRead);
 	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus. fDontAddNewCrows, sizeof(gTacticalStatus. fDontAddNewCrows), sizeof(BOOLEAN), numBytesRead);
-	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus.ubMorePadding, sizeof(gTacticalStatus.ubMorePadding), sizeof(UINT8), numBytesRead);
+	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus.ubAdaptiveGarrisonAI, sizeof(gTacticalStatus.ubAdaptiveGarrisonAI), sizeof(UINT8), numBytesRead);
 	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus.sCreatureTenseQuoteDelay, sizeof(gTacticalStatus.sCreatureTenseQuoteDelay), sizeof(UINT16), numBytesRead);
 	numBytesRead = ReadFieldByField(hFile, &gTacticalStatus.uiCreatureTenseQuoteLastUpdate, sizeof(gTacticalStatus.uiCreatureTenseQuoteLastUpdate), sizeof(UINT32), numBytesRead);
 	if ( guiCurrentSaveGameVersion >= BUGFIX_NPC_DATA_FOR_BIG_MAPS )

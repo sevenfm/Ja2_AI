@@ -919,7 +919,11 @@ BOOLEAN IsActionAffordable(SOLDIERTYPE *pSoldier, INT8 bAction)
 		bMinPointsNeeded = APBPConstants[AP_HANDCUFF];
 		break;
 	case AI_ACTION_USE_SKILL:
-		bMinPointsNeeded = GetAPsToUseSkill();
+		// sevenfm_AI: check actual configured AP cost for AI radio skills (ported from 1dot13)
+		if (pSoldier->ubAISkillUse >= SKILLS_RADIO_FIRST && pSoldier->ubAISkillUse <= SKILLS_RADIO_LAST)
+			bMinPointsNeeded = GetAPsToUseRadioSet(pSoldier->ubAISkillUse);
+		else
+			bMinPointsNeeded = GetAPsToUseSkill();
 		break;
 	case AI_ACTION_DOCTOR:
 	case AI_ACTION_DOCTOR_SELF:
@@ -1081,12 +1085,12 @@ INT16 RandomFriendWithin(SOLDIERTYPE *pSoldier)
 					continue;
 				}
 
-				if (SpotDangerLevel(pSoldier, usDest) > 0)
+				if (SpotDangerLevel(pSoldier, usDest, pSoldier->pathing.bLevel) > 0)
 				{
 					continue;
 				}
 
-				if (LegalNPCDestination(pSoldier, usDest, ENSURE_PATH, NOWATER, 0))
+				if (LegalNPCDestination(pSoldier, usDest, pSoldier->pathing.bLevel, ENSURE_PATH, NOWATER, 0))
 				{
 					fFound = TRUE;			// found a spot
 					pSoldier->aiData.usActionData = usDest;	// store this->pathing.sDestination
@@ -1202,7 +1206,7 @@ INT32 RandDestWithinRange(SOLDIERTYPE *pSoldier)
 				sRandDest = usOrigin + sXOffset + (MAXCOL * sYOffset);
 			}
 
-			if (!LegalNPCDestination(pSoldier,sRandDest,ENSURE_PATH,NOWATER,0))
+			if (!LegalNPCDestination(pSoldier,sRandDest, pSoldier->pathing.bLevel, ENSURE_PATH,NOWATER,0))
 			{
 				sRandDest = NOWHERE;
 				continue;					// try again!
@@ -1253,7 +1257,7 @@ INT32 RandDestWithinRange(SOLDIERTYPE *pSoldier)
 				continue;
 			}
 
-			if (SpotDangerLevel(pSoldier, sRandDest) > 0)
+			if (SpotDangerLevel(pSoldier, sRandDest, pSoldier->pathing.bLevel) > 0)
 			{
 				sRandDest = NOWHERE;
 				continue;
@@ -1276,7 +1280,7 @@ INT32 RandDestWithinRange(SOLDIERTYPE *pSoldier)
 				continue;
 			}*/
 
-			if (!LegalNPCDestination(pSoldier,sRandDest,ENSURE_PATH,NOWATER,0))
+			if (!LegalNPCDestination(pSoldier,sRandDest, pSoldier->pathing.bLevel, ENSURE_PATH,NOWATER,0))
 			{
 				sRandDest = NOWHERE;
 				continue;					// try again!
@@ -1506,7 +1510,6 @@ INT16 EstimatePathCostToLocation( SOLDIERTYPE * pSoldier, INT32 sDestGridNo, INT
 // other orders - max roaming if enemy position is known
 INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 {
-	BOOLEAN fOppPosKnown = FALSE;
 	BOOLEAN fInCombat = FALSE;
 	BOOLEAN fRedAlert = FALSE;
 	BOOLEAN fPublicNoise = FALSE;
@@ -1547,10 +1550,6 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 		*pusFromGridNo = pSoldier->aiData.sPatrolGrid[0];
 	}
 
-	if( GuyKnowsEnemyPosition(pSoldier) )
-	{
-		fOppPosKnown = TRUE;
-	}
 	if( pSoldier->aiData.bAlertStatus >= STATUS_RED )
 	{
 		fRedAlert = TRUE;
@@ -1561,57 +1560,94 @@ INT16 RoamingRange(SOLDIERTYPE *pSoldier, INT32 * pusFromGridNo)
 	{
 		fPublicNoise = TRUE;
 	}
-	if (pSoldier->aiData.bUnderFire || GuySawEnemy(pSoldier, SEEN_3_TURNS_AGO) || fPublicNoise)
+	if (pSoldier->aiData.bUnderFire || GuySawEnemy(pSoldier))
 	{
 		fInCombat = TRUE;
 	}
 
+	// sevenfm_AI: lift alert roaming caps for non-STATIONARY soldiers when RESTRICTED_ROAMING_RANGE is disabled,
+	// or for defenders in surface sectors with <GarrisonAI>2</GarrisonAI> / active overrun rush in <GarrisonAI>3</GarrisonAI>
+	BOOLEAN fUnrestrictedRoaming = (!gGameExternalOptions.fRestrictedRoamingRange ||
+		GarrisonAggressive(pSoldier) ||
+		(GarrisonDefendBuildings(pSoldier) && pSoldier->RushAttackActive()));
+
 	switch (pSoldier->aiData.bOrders)
 	{
-	// JA2 GOLD: give non-NPCs a 5 tile roam range for cover in combat when being shot at
-	case STATIONARY:	if (pSoldier->ubProfile != NO_PROFILE || !fInCombat)
-							return 0;
-						else
-							return 5;
+		// JA2 GOLD: give non-NPCs a 5 tile roam range for cover in combat when being shot at
+	case STATIONARY:
+		if (pSoldier->ubProfile != NO_PROFILE || !fInCombat)
+			return 0;
+		else
+			return 5;
 
-	case ONGUARD:		if (!fRedAlert)
-							return 5;
-						else
-							return MAX_ROAMING_RANGE;
+	case ONGUARD:
+		if (!fRedAlert)
+			return 5;
+		else
+		{
+			if (fUnrestrictedRoaming)
+				return MAX_ROAMING_RANGE;
+			if (fInCombat)
+				return TACTICAL_RANGE;
+			else
+				return TACTICAL_RANGE / 4;
+		}
 
-	case CLOSEPATROL:	if (!fRedAlert)
-							return 15;
-						else
-							return MAX_ROAMING_RANGE;
+	case CLOSEPATROL:
+		if (!fRedAlert)
+			return 15;
+		else
+		{
+			if (fUnrestrictedRoaming)
+				return MAX_ROAMING_RANGE;
+			if (fInCombat)
+				return TACTICAL_RANGE;
+			else
+				return TACTICAL_RANGE / 2;
+		}
 
-	case POINTPATROL:	if (!fRedAlert)
-							return 10;	// from nextPatrolGrid, not whereIWas
-						else
-							return MAX_ROAMING_RANGE;
+	case POINTPATROL:
+	case RNDPTPATROL:
+		if (!fRedAlert)
+			return 10;	// from nextPatrolGrid, not whereIWas
+		else
+		{
+			if (fInCombat || fUnrestrictedRoaming)
+				return MAX_ROAMING_RANGE;
+			else
+				return TACTICAL_RANGE / 2;
+		}
 
-	case RNDPTPATROL:	if (!fRedAlert)
-							return 10;	// from nextPatrolGrid, not whereIWas
-						else
-							return MAX_ROAMING_RANGE;
+	case FARPATROL:
+		if (!fRedAlert && !fPublicNoise)
+			return 25;
+		else
+		{
+			if (fInCombat || fUnrestrictedRoaming)
+				return MAX_ROAMING_RANGE;
+			else
+				return TACTICAL_RANGE * 2;
+		}
 
-	case FARPATROL:		if (!fRedAlert && !fPublicNoise)
-							return 25;
-						else
-							return MAX_ROAMING_RANGE;
-
-	case ONCALL:		if (!fRedAlert && !fPublicNoise)
-							return 10;
-						else
-							return MAX_ROAMING_RANGE;
+	case ONCALL:
+		if (!fRedAlert && !fPublicNoise)
+			return 10;
+		else
+		{
+			if (fInCombat || fUnrestrictedRoaming)
+				return MAX_ROAMING_RANGE;
+			else
+				return TACTICAL_RANGE;
+		}
 
 	case SEEKENEMY:		*pusFromGridNo = pSoldier->sGridNo; // from current position!
-						return MAX_ROAMING_RANGE;
+		return MAX_ROAMING_RANGE;
 	default:
 #ifdef BETAVERSION
-		sprintf(tempstr,"%s has invalid orders = %d",pSoldier->GetName(),pSoldier->aiData.bOrders);
+		sprintf(tempstr, "%s has invalid orders = %d", pSoldier->GetName(), pSoldier->aiData.bOrders);
 		PopMessage(tempstr);
 #endif
-		return(0);
+		return 0;
 	}
 }
 
@@ -2439,7 +2475,7 @@ BOOLEAN AbortFinalSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bAction, INT32 s
 	BOOLEAN fProneSightCoverSpot = SightCoverAtSpot(pSoldier, sSpot, ANIM_PRONE, FALSE);
 	BOOLEAN fDangerousSpot = DangerousSpot(pSoldier);
 	BOOLEAN fSafeSpot = SafeSpot(pSoldier);
-	BOOLEAN fTerrainCover = TerrainCoverAtSpot(pSoldier, sSpot, pSoldier->pathing.bLevel);
+	BOOLEAN fTerrainCover = TerrainCamoAtSpot(pSoldier, sSpot, pSoldier->pathing.bLevel);
 	BOOLEAN fUnderAttack = AICheckSpotUnderAttack(pSoldier, pSoldier->sGridNo, FALSE);
 	BOOLEAN fUnderSuccessfulAttack = AICheckSpotUnderAttack(pSoldier, pSoldier->sGridNo, TRUE);
 	BOOLEAN fWeOutnumber = AICheckWeOutnumber(pSoldier, sClosestDisturbance);

@@ -4,7 +4,7 @@
 #include "ai.h"
 #include "AIInternals.h"
 
-// Gemini: base classes providing shared per-decision assessment context and
+// sevenfm_AI: base classes providing shared per-decision assessment context and
 // unified cross-state helpers for Green, Yellow, Red, and Black combat AI.
 
 class LegacyDecideBase
@@ -75,12 +75,13 @@ protected:
 
 	INT32 m_sClosestOpponent;
 	INT32 m_sClosestPossiblySeenOpponent;
-	INT32 m_sClosestDisturbance;
-	INT8 m_bClosestDisturbanceLevel;
+	INT32 m_sClosestSeekSpot;
+	INT8 m_bClosestSeekLevel;
 
 	UINT8 m_ubThreatID;
 	INT32 m_sThreatSpot;
 	INT8 m_bThreatLevel;
+
 	UINT8 m_ubSeekType;
 	BOOLEAN m_fSeekClimb;
 

@@ -27,6 +27,7 @@
 
 #include "MilitiaSquads.h"
 #include "Reinforcement.h"
+#include "Feature/Reinforcements/ReinforcementState.h"
 #include "Inventory Choosing.h"		// added by Flugente for MoveOneMilitiaEquipmentSet() and MoveMilitiaEquipment()
 
 // Debug defines
@@ -1178,7 +1179,8 @@ BOOLEAN CheckStandardConditionsForDirection( INT16 sSMapX, INT16 sSMapY, INT16 s
 	if ( fForBattle && fReadyForBattle )
 	{
 		// Is reinforcement allowed only in cities?
-		if (gGameExternalOptions.gfAllowReinforcementsOnlyInCity)
+		// sevenfm_AI: legacy battle-direction fallback aligned with REINFORCEMENTS_SCOPE
+		if (gGameExternalOptions.ubReinforcementsScope == 1)
 		{
 			// Make sure both origin and destination are cities.
 			if ( fSourceIsMajorTown && fTargetIsMajorTown )
@@ -1748,7 +1750,8 @@ extern BOOLEAN gfMSResetMilitia;
 
 void DoMilitiaHelpFromAdjacentSectors( INT16 sMapX, INT16 sMapY )
 {
-	UINT16 pMoveDir[4][3];
+	UINT8 ubSectors[4];
+	UINT8 ubInsertCodes[4];
 	UINT8 uiDirNumber = 0;
 	UINT8 x;
 	UINT8 uiNumGreen = 0, uiNumReg = 0, uiNumElite = 0;
@@ -1759,7 +1762,19 @@ void DoMilitiaHelpFromAdjacentSectors( INT16 sMapX, INT16 sMapY )
 
 	guiDirNumber = 0;
 
-	GenerateDirectionInfos( sMapX, sMapY, &uiDirNumber, pMoveDir, FALSE, TRUE );
+	// sevenfm_AI: use unified BattleStart militia policy and respect MIN_MILITIA_GARRISON_REMAINING
+	uiDirNumber = GetReinforcingAdjacentSectors(
+		sMapX,
+		sMapY,
+		Reinforcements::Faction::Militia,
+		Reinforcements::Context::BattleStart,
+		ubSectors,
+		ubInsertCodes,
+		0 );
+	if ( uiDirNumber == 0 )
+	{
+		return;
+	}
 
 	ZeroMemory( gpAttackDirs, sizeof( gpAttackDirs ) );
 
@@ -1774,7 +1789,17 @@ void DoMilitiaHelpFromAdjacentSectors( INT16 sMapX, INT16 sMapY )
 	while( CountMilitia(pSectorInfo ) < gGameExternalOptions.iMaxMilitiaPerSector &&
 		( fMoreTroopsLeft[0] || fMoreTroopsLeft[1] || fMoreTroopsLeft[2] || fMoreTroopsLeft[3] || fFirstLoop ) )
 	{
-		fMoreTroopsLeft[ x ] = MoveOneBestMilitiaMan( SECTORX( pMoveDir[ x ][0] ), SECTORY( pMoveDir[ x ][0] ), sMapX, sMapY );
+		INT16 sSrcX = SECTORX( ubSectors[ x ] );
+		INT16 sSrcY = SECTORY( ubSectors[ x ] );
+
+		if ( CountAllMilitiaInSector( sSrcX, sSrcY ) > gGameExternalOptions.ubMinMilitiaGarrisonRemaining )
+		{
+			fMoreTroopsLeft[ x ] = MoveOneBestMilitiaMan( sSrcX, sSrcY, sMapX, sMapY );
+		}
+		else
+		{
+			fMoreTroopsLeft[ x ] = FALSE;
+		}
 
 		if( fMoreTroopsLeft[ x ] )
 		{
@@ -1783,7 +1808,7 @@ void DoMilitiaHelpFromAdjacentSectors( INT16 sMapX, INT16 sMapY )
 			gpAttackDirs[ x + 1 ][0] += pSectorInfo->ubNumberOfCivsAtLevel[GREEN_MILITIA] - uiNumGreen;
 			gpAttackDirs[ x + 1 ][1] += pSectorInfo->ubNumberOfCivsAtLevel[REGULAR_MILITIA] - uiNumReg;
 			gpAttackDirs[ x + 1 ][2] += pSectorInfo->ubNumberOfCivsAtLevel[ELITE_MILITIA] - uiNumElite;
-			gpAttackDirs[ x + 1 ][3] = (UINT8)pMoveDir[ x ][2];
+			gpAttackDirs[ x + 1 ][3] = ubInsertCodes[ x ];
 
 			uiNumGreen = pSectorInfo->ubNumberOfCivsAtLevel[GREEN_MILITIA];
 			uiNumReg = pSectorInfo->ubNumberOfCivsAtLevel[REGULAR_MILITIA];
@@ -1846,6 +1871,12 @@ BOOLEAN CallMilitiaReinforcements( INT16 sTargetMapX, INT16 sTargetMapY, INT16 s
 		return FALSE;
 	}
 
+	// sevenfm_AI: enforce unified RadioCall scope policy (RADIO_CALL_IGNORE_SCOPE; always ignores roaming/min-garrison)
+	if ( !CanSectorReinforce( sTargetMapX, sTargetMapY, sSrcMapX, sSrcMapY, Reinforcements::Faction::Militia, Reinforcements::Context::RadioCall, 0 ) )
+	{
+		return FALSE;
+	}
+
 	guiDirNumber = 0;
 		
 	ZeroMemory( gpAttackDirs, sizeof( gpAttackDirs ) );
@@ -1880,7 +1911,9 @@ BOOLEAN CallMilitiaReinforcements( INT16 sTargetMapX, INT16 sTargetMapY, INT16 s
 	BOOLEAN wantreinforcements = (gTacticalStatus.uiFlags & WANT_MILITIA_REINFORCEMENTS);
 	gTacticalStatus.uiFlags |= WANT_MILITIA_REINFORCEMENTS;
 
-	PrepareMilitiaForTactical(FALSE);
+	// sevenfm_AI: manual Radio Operator calls apply Arrival AP%, and count as non-returning militia
+	Reinforcements::State::AddNonReturningMilitia( sMilitiaMoved );
+	PrepareMilitiaForTactical(FALSE, TRUE);
 
 	if ( !wantreinforcements )
 		gTacticalStatus.uiFlags &= ~WANT_MILITIA_REINFORCEMENTS;
@@ -1913,6 +1946,13 @@ BOOLEAN CallMilitiaReinforcementsNoTactical( INT16 sTargetMapX, INT16 sTargetMap
 		return FALSE;
 	}
 
+	// sevenfm_AI: enforce ALLOW_STRATEGIC_RADIO_MILITIA_CALL and unified RadioCall scope policy
+	if ( !gGameExternalOptions.fAllowStrategicRadioMilitiaCall ||
+		!CanSectorReinforce( sTargetMapX, sTargetMapY, sSrcMapX, sSrcMapY, Reinforcements::Faction::Militia, Reinforcements::Context::RadioCall, 0 ) )
+	{
+		return FALSE;
+	}
+
 	UINT16 sMilitiaMoved = 0;
 	while ( sMilitiaMoved < sNumber && CountMilitia( pSectorInfo ) < gGameExternalOptions.iMaxMilitiaPerSector && MoveOneBestMilitiaMan( sSrcMapX, sSrcMapY, sTargetMapX, sTargetMapY ) )
 		++sMilitiaMoved;
@@ -1920,29 +1960,73 @@ BOOLEAN CallMilitiaReinforcementsNoTactical( INT16 sTargetMapX, INT16 sTargetMap
 	return ( sMilitiaMoved > 0 );
 }
 
+// sevenfm_AI: defer militia relocation until player actually enters tactical (avoids premature move on Retreat/Auto-Resolve)
+static BOOLEAN gfPendingMilitiaHelp = FALSE;
+static BOOLEAN gfPlayerDeclinedMilitiaHelp = FALSE;
+
+void ApplyPendingMilitiaHelpForTactical( INT16 sMapX, INT16 sMapY )
+{
+	if( gfPendingMilitiaHelp )
+	{
+		gfPendingMilitiaHelp = FALSE;
+		DoMilitiaHelpFromAdjacentSectors( sMapX, sMapY );
+	}
+}
+
+void ClearPendingMilitiaHelp()
+{
+	gfPendingMilitiaHelp = FALSE;
+	guiDirNumber = 0;
+}
+
+BOOLEAN IsMilitiaHelpDeclinedByPlayer()
+{
+	return gfPlayerDeclinedMilitiaHelp;
+}
+
+void ResetMilitiaHelpDeclinedFlag()
+{
+	gfPlayerDeclinedMilitiaHelp = FALSE;
+}
+
 void MSCallBack( UINT8 ubResult )
 {
 	if( ubResult == MSG_BOX_RETURN_YES )
 	{
 		gTacticalStatus.uiFlags |= WANT_MILITIA_REINFORCEMENTS;
-		DoMilitiaHelpFromAdjacentSectors( sMSMapX, 	sMSMapY );
+		// sevenfm_AI: defer DoMilitiaHelpFromAdjacentSectors until GoToSectorCallback
+		gfPendingMilitiaHelp = TRUE;
+		gfPlayerDeclinedMilitiaHelp = FALSE;
+	}
+	else
+	{
+		// sevenfm_AI: remember explicit "No" so Auto-Resolve respects the player's choice
+		gfPlayerDeclinedMilitiaHelp = TRUE;
 	}
 }
 
 BOOLEAN IsThereMilitiaInAdjacentSector( INT16 sMapX, INT16 sMapY )
 {
-	UINT16 pMoveDir[4][3];
-	UINT8 uiDirNumber = 0;
-	UINT8 x;
-	BOOLEAN fResult = FALSE;
+	UINT8 ubSectors[4];
+	UINT8 ubInsertCodes[4];
+	UINT8 uiDirNumber = GetReinforcingAdjacentSectors(
+		sMapX,
+		sMapY,
+		Reinforcements::Faction::Militia,
+		Reinforcements::Context::BattleStart,
+		ubSectors,
+		ubInsertCodes,
+		0 );
 
-	GenerateDirectionInfos( sMapX, sMapY, &uiDirNumber, pMoveDir, FALSE, TRUE );
+	for( UINT8 x = 0; x < uiDirNumber; ++x )
+	{
+		if( CountAllMilitiaInSector( SECTORX( ubSectors[ x ] ), SECTORY( ubSectors[ x ] ) ) > gGameExternalOptions.ubMinMilitiaGarrisonRemaining )
+		{
+			return TRUE;
+		}
+	}
 
-	for( x = 0; x < uiDirNumber ; ++x )
-		if( CountAllMilitiaInSector( SECTORX( pMoveDir[ x ][ 0 ] ), SECTORY( pMoveDir[ x ][ 0 ] ) ) )
-			fResult = TRUE;
-
-	return fResult;
+	return FALSE;
 }
 
 void MilitiaHelpFromAdjacentSectors( INT16 sMapX, INT16 sMapY )
@@ -1959,7 +2043,7 @@ void MilitiaHelpFromAdjacentSectors( INT16 sMapX, INT16 sMapY )
 
 	gTacticalStatus.uiFlags &= (~WANT_MILITIA_REINFORCEMENTS);
 
-	guiDirNumber = 0;
+	ClearPendingMilitiaHelp();
 
 //	if( CountAllMilitiaInSector( sMapX, sMapY ) ) MSCallBack( MSG_BOX_RETURN_YES );
 

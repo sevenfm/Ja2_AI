@@ -48,6 +48,8 @@
 	#include "Quests.h"
 	#include "GameSettings.h"
 	#include "Map Information.h"
+	#include "..\Feature\InitialInventory\InitialInventoryOptimizer.h"
+	#include "..\Feature\InitialInventory\InitialInventoryPolicy.h"
 
 #ifdef JA2UB
 #include "Soldier Control.h"
@@ -212,7 +214,24 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 			// CHRISL: This condition should resolve the issue of the letter not being issued to the first merc
 			if(!fReturn)
 			{
-				(MercPtrs[iNewIndex]->inv[NUM_INV_SLOTS-1]) = gTempObject;
+				// sevenfm_AI: avoid overwriting an occupied last slot; find any empty slot first
+				INT8 bEmptySlot = -1;
+				for (INT8 bSlot = BIGPOCKSTART; bSlot < NUM_INV_SLOTS; ++bSlot)
+				{
+					if (MercPtrs[iNewIndex]->inv[bSlot].exists() == false)
+					{
+						bEmptySlot = bSlot;
+						break;
+					}
+				}
+				if (bEmptySlot != -1)
+				{
+					(MercPtrs[iNewIndex]->inv[bEmptySlot]) = gTempObject;
+				}
+				else
+				{
+					(MercPtrs[iNewIndex]->inv[NUM_INV_SLOTS-1]) = gTempObject;
+				}
 				fReturn = TRUE;
 			}
 			Assert( fReturn );
@@ -316,6 +335,15 @@ INT8 HireMerc( MERC_HIRE_STRUCT *pHireMerc)
 	//Set the time and ID of the last hired merc will arrive
 	LaptopSaveInfo.sLastHiredMerc.iIdOfMerc = pHireMerc->ubProfileID;
 	LaptopSaveInfo.sLastHiredMerc.uiArrivalTime = pHireMerc->uiTimeTillMercArrives;
+
+	// sevenfm_AI: begin - optimize hired merc inventory for scheduled arrival time of day
+	{
+		BOOLEAN fArrivalDayTime = ( pHireMerc->uiTimeTillMercArrives != 0 )
+			? ( InitialInventory::IsDayTimeMinute( pHireMerc->uiTimeTillMercArrives ) ? TRUE : FALSE )
+			: DayTime();
+		InitialInventory::OptimizeHiredMercInventory( pSoldier, fArrivalDayTime, FALSE );
+	}
+	// sevenfm_AI: end
 
 	//if we are trying to hire a merc that should arrive later, put the merc in the queue
 	if( pHireMerc->uiTimeTillMercArrives	!= 0 )
@@ -525,6 +553,10 @@ void MercArrivesCallback(	UINT8	ubSoldierID )
 		pSoldier->usStrategicInsertionData = gGameExternalOptions.iInitialMercArrivalLocation;
 #endif
 	}
+
+	// sevenfm_AI: begin - finalize arrival inventory (exact arrival day/night face gear, drop genuine overflow to sector)
+	InitialInventory::OptimizeHiredMercInventory( pSoldier, DayTime(), TRUE );
+	// sevenfm_AI: end
 
 	if ( pSoldier->ubStrategicInsertionCode != INSERTION_CODE_CHOPPER )
 	{

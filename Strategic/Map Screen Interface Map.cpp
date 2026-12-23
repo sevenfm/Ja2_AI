@@ -1379,29 +1379,13 @@ void ShowUncertainNumberEnemiesInSector( INT16 sSectorX, INT16 sSectorY )
 	INT16 sXPosition = 0, sYPosition = 0;
 	HVOBJECT hIconHandle;
 
-	UINT8 iconOffsetX = 0;
-	UINT8 iconOffsetY = 0;
-	
-	if (iResolution < _1024x768)
-	{
-		iconOffsetX = 8;
-		iconOffsetY = 12;
-	}
-	else
-	{
-		iconOffsetX = 12;
-		// r9234: Fix for the uncertain enemies question mark location in higher resolutions (by Asdow)
-		//iconOffsetY = 13;
-		iconOffsetY = 3;
-	}
-
 	// get the video object
 	GetVideoObject(&hIconHandle, guiCHARICONS);
 
-	// check if we are zoomed in...need to offset in case for scrolling purposes
-	sXPosition = ( INT16 )( iconOffsetX + ( MAP_VIEW_START_X + ( sSectorX * MAP_GRID_X + 1 )  ) - 1 );
-	sYPosition = ( INT16 )( ( ( iconOffsetY + ( yResOffset + sSectorY * MAP_GRID_Y ) + 1 )  ) );
-	sYPosition -= 2;
+	// sevenfm_AI: dynamically center uncertain-enemies question mark in sector cell (ported from 1dot13)
+	ETRLEObject *pQuestionMark = &hIconHandle->pETRLEObject[ SMALL_QUESTION_MARK ];
+	sXPosition = ( INT16 )( MAP_VIEW_START_X + sSectorX * MAP_GRID_X + 1 + ( MAP_GRID_X - 1 - (INT32)pQuestionMark->usWidth ) / 2 - pQuestionMark->sOffsetX );
+	sYPosition = ( INT16 )( MAP_VIEW_START_Y + sSectorY * MAP_GRID_Y + ( MAP_GRID_Y - 1 - (INT32)pQuestionMark->usHeight ) / 2 - pQuestionMark->sOffsetY );
 
 	// small question mark
 	BltVideoObject(guiSAVEBUFFER, hIconHandle, SMALL_QUESTION_MARK, sXPosition, sYPosition, VO_BLT_SRCTRANSPARENCY, NULL );

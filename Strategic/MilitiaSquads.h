@@ -18,6 +18,10 @@ void UpdateMilitiaSquads(INT16 sMapX, INT16 sMapY );
 // to the coordinates you pass to it.
 void CreateMilitiaSquads(INT16 sMapX, INT16 sMapY );
 void MilitiaHelpFromAdjacentSectors( INT16 sMapX, INT16 sMapY );
+void ApplyPendingMilitiaHelpForTactical( INT16 sMapX, INT16 sMapY );
+void ClearPendingMilitiaHelp();
+BOOLEAN IsMilitiaHelpDeclinedByPlayer();
+void ResetMilitiaHelpDeclinedFlag();
 
 // HEADROCK HAM 3.4: Now using different arguments for this function. All relevent instances have also been altered.
 void GenerateDirectionInfos( INT16 sMapX, INT16 sMapY, UINT8* uiDirNumber, UINT16 pMoveDir[4][3], BOOLEAN fForTraining, BOOLEAN fForBattle );

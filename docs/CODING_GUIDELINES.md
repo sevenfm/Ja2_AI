@@ -1,4 +1,4 @@
-﻿# JA2_AI Coding Guidelines & AI Agent Rules
+# JA2_AI Coding Guidelines & AI Agent Rules
 
 This document defines the architectural, C++ dialect, and safety standards for developing new features in `ja2_AI`. All contributors and AI coding assistants must follow these rules to preserve legacy stability while keeping new code clean and maintainable.
 
@@ -52,6 +52,9 @@ Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly i
 - Whenever editing an existing legacy file (whether inserting a hook, inline bugfix, or file-local `static` helper), strictly match the surrounding **C / C++03** style.
 - **Never** introduce `nullptr`, `auto`, lambdas, `enum class`, or modern STL headers into existing legacy files. Always use `NULL`, legacy boolean/integer typedefs, and raw pointers matching the surrounding code.
 
+### C. Type Declarations (Both Dialects)
+- **No `typedef` on enums/structs (C idiom):** In C++ an `enum`/`struct` tag is already a type name, so declare `enum Name { ... };` or `struct Name { ... };` directly. Never write `typedef enum { ... };` / `typedef enum Name { ... };` without an alias name — the `typedef` is ignored and triggers MSVC warning **C4091** (`'typedef ': ignored on left of ... when no variable is declared`). Use a plain anonymous `enum { ... };` for constant groups. Avoid adding new redundant `typedef enum Name { ... } Name;` forms too; leave existing ones alone unless you are already editing that declaration.
+
 ---
 
 ## 3. Working Safely with Legacy Code, Macros & Global State
@@ -92,7 +95,12 @@ if ( CNewFeature::Evaluate( pEntity ) )
 // author: end
 ```
 
-*(Replace `author` with your contributor handle or feature tag so behavioral legacy edits can be located via a single text search.)*
+**Author Tag = Responsible Developer, Not the Tool:**
+- Replace `author` with the **GitHub handle of the developer responsible for the change**, so other developers know whom to contact with questions and every edit by that person can be found with a single text search.
+- **Manual edits:** `// <handle>: ...` (e.g., `// sevenfm: ...`).
+- **AI-generated or AI-assisted edits** made from a developer's account: `// <handle>_AI: ...` (e.g., `// sevenfm_AI: ...`, also `// sevenfm_AI: begin` / `// sevenfm_AI: end`).
+- **Never** use a bare AI tool/model name as the tag (`// Gemini:`, `// Claude:`, `// Codex:`, `// AI:`) — it does not identify who is responsible. AI agents must use the handle of the developer operating them; if that handle is unknown, ask.
+- The AI model name belongs in the commit message tag (see below), not in code comments.
 
 **Do NOT add inline comments for purely mechanical edits:**
 - Pure deletions or dead-code removal (`#if 0`, unused `extern`s, dead helpers) — never leave tombstone comments explaining what was removed; git history tracks deletions.
@@ -100,16 +108,15 @@ if ( CNewFeature::Evaluate( pEntity ) )
 
 **AI-Authored & AI-Assisted Commits:**
 - Whenever an AI agent creates a git commit automatically (or a commit is significantly AI-authored), append a clear AI attribution tag to the **first line (subject)** of the commit message—for example `(by AI)`, `(by Gemini)`, `(by Claude)`, `(by Codex)`, or `(co-authored with AI)` / `(co-authored with Claude)`—so AI-authored work from any tool or contributor is immediately identifiable in `git log`.
+- For every feature, behavioral change, or bugfix commit, add a blank line after the subject followed by a short, human-readable description of **what was changed and why**—around one short paragraph for a single focused change, or one short paragraph per distinct logical change in a larger commit (concise, not a full article, without repeating the raw file list). Trivial changes and 1-line tweaks (such as typo fixes or minor doc edits) do not need a detailed body.
 
 ---
 
 ## 5. Project & Build File Rules
 
-- **Maintained Visual Studio Projects (two parallel sets):**
-  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** — projects for Visual Studio 2022 (`PlatformToolset=v143`), solution `ja2_VS2022.sln`.
-  - **`*_VS2026.vcxproj` / `.vcxproj.filters`** — projects for Visual Studio 2026 (`PlatformToolset=v145`), solution `ja2_VS2026.sln`.
-  - Both sets build the same sources; they differ only in the toolset and output folders (`lib\VS2022`/`build\VS2022` vs `lib\VS2026`/`build\VS2026`).
-  - **When adding new `.h` / `.cpp` files, register them in BOTH the VS2022 AND the VS2026 `.vcxproj` and `.vcxproj.filters` files** so the two sets stay in sync. (Generated feature files must be added to both; a mismatch will break one of the two builds.)
+- **Maintained Visual Studio Projects:**
+  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** is the sole maintained Visual Studio project set.
+  - When adding new `.h` / `.cpp` files, register them in the relevant **VS2022** `.vcxproj` and `.vcxproj.filters` files.
 - **Minimal `.vcxproj` Edits:** Do **not** alter compiler flags, preprocessor definitions, `<LanguageStandard>`, or build configurations in project files.
 - **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files.
 
@@ -125,10 +132,30 @@ if ( CNewFeature::Evaluate( pEntity ) )
 
 ## 7. Savegame Format Rules (Forward Compatibility)
 
-The savegame is a sequential binary stream. New data is added through an optional **section tail** (`SaveSections`, `Feature/SaveSections/`) appended at the very end of the file, after the frozen legacy stream. The save version (`SAVE_GAME_VERSION`) is **not** bumped for section-backed data.
+The savegame is a sequential binary stream. Optional complex feature data is added through a **section tail** (`SaveSections`, `Feature/SaveSections/`) appended at the very end of the file, after the frozen legacy stream. The save version (`SAVE_GAME_VERSION`) is **not** bumped for section-backed data or zero-layout-change reuse of existing slots.
 
-1. **Prefer `SaveSections` for new global / campaign / squad / profile data.** A new feature registers one entry in the `SaveSections` registry with a unique id (never reused) and write/read/reset handlers. Unknown sections are skipped by the reader; missing sections leave the feature at its default.
-2. **Never insert blocks into the middle of the legacy stream or reorder existing blocks** — this breaks the frozen prefix and old-executable loading.
-3. **Bump `SAVE_GAME_VERSION` only when the base structures or sector temp-files genuinely change** (`SOLDIERTYPE`, `MERCPROFILESTRUCT`, `OBJECTTYPE`, `TacticalStatusType`, `STRUCT_AIData`, `STRUCT_Statistics`, `GAME_OPTIONS`, `SOLDIERCREATE_STRUCT`). For those cases keep using the existing version-gated read logic.
-4. **Some entities cannot be section-keyed** — `OBJECTTYPE` / `WORLDITEM` have no stable unique id, and enemies/civilians in unloaded sectors serialize as `SOLDIERCREATE_STRUCT` into `Maps\Temp\*.dat` (no `SaveGame()`/`LoadSavedGame()` call). Do not force such data into the tail; use the version-bump path instead.
+1. **For simple flags or 1–few small scalar variables, reuse existing saved space first.** Before creating or extending a `SaveSections` block, check whether the owning saved structure already has verified-unused flag bits (e.g., `SOLDIER_FLAG_UNUSED*` in `SOLDIERTYPE::usSoldierFlagMask` / `usSoldierFlagMask2`), unused legacy fields (e.g., `TacticalStatusType` unused bytes), or explicit filler/padding arrays (`ubFiller[]`) that can be repurposed with **zero struct size or offset change**. Verify layout invariance with `ja2_build.py --layout <STRUCT> --compare-ref <base>` whenever replacing fields/filler, and make sure `0` is a safe default for existing saves.
+2. **Use `SaveSections` for complex, multi-field, or future-extensible state.** When a feature needs structured or grouped persistent data (arrays, tables, timers, multi-counter state, or state expected to grow together logically), register one entry in the `SaveSections` registry with a unique id (never reused) and write/read/reset handlers. Unknown sections are skipped by the reader; missing sections leave the feature at its default.
+3. **Never insert blocks into the middle of the legacy stream or reorder existing blocks** — this breaks the frozen prefix and old-executable loading.
+4. **Bump `SAVE_GAME_VERSION` only when the base structures or sector temp-files genuinely change size/layout** (`SOLDIERTYPE`, `MERCPROFILESTRUCT`, `OBJECTTYPE`, `TacticalStatusType`, `STRUCT_AIData`, `STRUCT_Statistics`, `GAME_OPTIONS`, `SOLDIERCREATE_STRUCT`). For those cases keep using the existing version-gated read logic.
+5. **Some entities cannot be section-keyed** — `OBJECTTYPE` / `WORLDITEM` have no stable unique id, and enemies/civilians in unloaded sectors serialize as `SOLDIERCREATE_STRUCT` into `Maps\Temp\*.dat` (no `SaveGame()`/`LoadSavedGame()` call). Do not force such data into the tail; reuse existing free bits/filler or use the version-bump path instead.
+
+---
+
+## 8. Graceful Degradation for New Assets & External Data
+
+Users frequently update the `+AI` executable on top of an older `Data` / `Data-User` install. New features that depend on new or extended game assets (`.sti`, `.png`, `.wav`/`.ogg`, `.xml`, `.ini`, `.lua`, tilesets, etc.) **must never crash** when those files are missing or outdated:
+
+1. **Validate Before Use:**
+   - Check `FileExists(...)` (or resource load success) before accessing any newly added asset file.
+   - When extending an **existing** vanilla `.sti` sprite sheet with additional subimages, also verify `hVObj->usNumberOfObjects` meets the required count—`FileExists()` alone will still return `TRUE` for the older vanilla file.
+2. **Fall Back or Disable Cleanly:**
+   - Whenever practical, keep the feature working with safe placeholder assets (e.g., reusing existing vanilla icons/frames, tooltips, or default values).
+   - If a feature (or sub-part of it) cannot function without the missing resource, disable only that part cleanly instead of asserting, reading out of bounds, or throwing a fatal error.
+3. **Inform the Player Clearly:**
+   - Surface an informative, non-crashing warning (e.g., register new/extended UI `.sti` assets in the startup check in `MainMenuScreen.cpp`, or report via `DebugMsg` / `ScreenMsg`) telling the user which file is missing or outdated so they know to update their `Data-User` files.
+4. **Mod-Safe C++ Workarounds & Backward-Compatible Shared Lua:**
+   - **Prefer C++ Fixes Over Binary Data Patches:** Fix vanilla script/data bugs in C++ when practical rather than requiring binary `.npc` or data-file edits across modpacks.
+   - **Guard Profile-Keyed C++ Fixes for Total-Conversion Mods:** Never trigger a vanilla-quest C++ workaround solely on a hardcoded NPC profile ID (mods like Urban Chaos reuse vanilla slots such as `DARREN` / `087.npc` for unrelated characters). Gate the fix on a vanilla quest fact or verify the loaded `.npc` record's exact trigger/action signature before applying it.
+   - **Keep Shared Lua Scripts Safe on Older Executables:** Do not make shared modpack Lua scripts (e.g., `HourlyUpdate.lua`) call newly added or newly fixed `Ja2_AI` C++ bindings when the logic can run directly in C++ instead—older or stock `1.13` `.exe` builds will either error on a `nil` global or execute buggy pre-fix handlers.
 

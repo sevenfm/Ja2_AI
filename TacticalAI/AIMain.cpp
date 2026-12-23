@@ -575,10 +575,8 @@ void HandleSoldierAI( SOLDIERTYPE *pSoldier ) // FIXME - this function is named 
 
 		gubAICounter++;
 
-		// sevenfm: clear global cover cache before deciding AI action
-		gCoverCache.clear();
-		gSpotDangerCache.clear();
-		gPathCoverCache.clear();
+		// sevenfm_AI: clear all AI cover/danger/value caches before deciding AI action
+		AICoverCache::ClearAll();
 		// sevenfm: also stop individual LOS cache just in case
 		//StopCachingLOS();
 
@@ -975,7 +973,7 @@ BOOLEAN DestNotSpokenFor(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 INT32 FindAdjacentSpotBeside(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 {
 	INT32 cnt;
-	INT16 mods[4] = {-1,-WORLD_COLS,1,WORLD_COLS};
+	INT32 mods[4] = {-1,-WORLD_COLS,1,WORLD_COLS};
 	INT32 sTempGridNo = NOWHERE, sCheapestDest = MAX_MAP_POS;
 	INT16 sCheapestCost=500, sMovementCost;
 
@@ -1363,10 +1361,8 @@ void CancelAIAction(SOLDIERTYPE *pSoldier, UINT8 ubForce)
 		pSoldier->iNextActionSpecialData = 0;
 	}*/	
 
-	// sevenfm: clear global cover cache
-	gCoverCache.clear();
-	gSpotDangerCache.clear();
-	gPathCoverCache.clear();
+	// sevenfm_AI: clear all AI cover/danger/value caches
+	AICoverCache::ClearAll();
 	// sevenfm: also stop individual LOS cache just in case
 	//StopCachingLOS();
 }
@@ -1654,10 +1650,8 @@ void RefreshAI(SOLDIERTYPE *pSoldier)
 		pSoldier->aiData.bLastAction = AI_ACTION_NONE;
 	}
 
-	// sevenfm: clear global cover cache
-	gCoverCache.clear();
-	gSpotDangerCache.clear();
-	gPathCoverCache.clear();
+	// sevenfm_AI: clear all AI cover/danger/value caches
+	AICoverCache::ClearAll();
 	// sevenfm: also stop individual LOS cache just in case
 	//StopCachingLOS();
 }
@@ -1733,7 +1727,7 @@ UINT32 GetTankCannonIndex()
 
 
 
-// Gemini: extracted AI_ACTION_DROP_ITEM handling from ExecuteAction
+// sevenfm_AI: extracted AI_ACTION_DROP_ITEM handling from ExecuteAction
 static void ExecuteAIActionDropItem( SOLDIERTYPE *pSoldier )
 {
     //CHRISL: If we have a weapon in both hands, we need to drop the weapon that isn't usable
@@ -1762,7 +1756,7 @@ static void ExecuteAIActionDropItem( SOLDIERTYPE *pSoldier )
     // pSoldier->aiData.bAction = AI_ACTION_PENDING_ACTION;
 }
 
-// Gemini: extracted AI movement action pathing and dispatch from ExecuteAction
+// sevenfm_AI: extracted AI movement action pathing and dispatch from ExecuteAction
 static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTaunts )
 {
 	if ( fCheckCoverAndTaunts )
@@ -1861,7 +1855,7 @@ static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTa
         if ( (!TileIsOutOfBounds(pSoldier->sAbsoluteFinalDestination) || gTacticalStatus.fAutoBandageMode) && !(gTacticalStatus.uiFlags & INCOMBAT) )
         {
             // NPC system move, allow path through
-            if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE ))
+            if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE ))
             {
 				DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: LegalNPCDestination (PATH_THROUGH_PEOPLE) ok, set path stored", pSoldier->aiData.bAction));
                 // optimization - Ian: prevent another path call in SetNewCourse()
@@ -1870,7 +1864,7 @@ static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTa
         }
         else
         {
-            if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, 0))
+            if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK, 0))
             {
 				DebugAI(AI_MSG_INFO, pSoldier, String("ExecuteAction %d: LegalNPCDestination ok, set path stored", pSoldier->aiData.bAction));
                 // optimization - Ian: prevent another path call in SetNewCourse()
@@ -1897,7 +1891,7 @@ static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTa
                 else
                 {
                     // This is important, so try taking a path through people (and bumping them aside)
-                    if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData,ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE))
+                    if (LegalNPCDestination(pSoldier,pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, ENSURE_PATH,WATEROK, PATH_THROUGH_PEOPLE))
                     {
                         // optimization - Ian: prevent another path call in SetNewCourse()
                         pSoldier->pathing.bPathStored = TRUE;
@@ -1995,7 +1989,7 @@ static INT8 ExecuteAIActionMove( SOLDIERTYPE *pSoldier, BOOLEAN fCheckCoverAndTa
 	return( TRUE );
 }
 
-// Gemini: extracted attack/throw/knife execution from ExecuteAction
+// sevenfm_AI: extracted attack/throw/knife execution from ExecuteAction
 static void ExecuteAIActionAttack( SOLDIERTYPE *pSoldier, UINT16 usHandItem )
 {
 	INT32 iRetCode;
@@ -2067,7 +2061,7 @@ if (iRetCode == ITEM_HANDLE_NOAPS && pSoldier->aiData.bAimTime > 0)
     {
         if ( iRetCode != ITEM_HANDLE_BROKEN ) // if the item broke, this is 'legal' and doesn't need reporting
         {
-            // Gemini: match format specifier to INT32 iRetCode
+            // sevenfm_AI: match format specifier to INT32 iRetCode
             DebugAI( String( "AI %d got error code %d from HandleItem, doing action %d, has %d APs... aborting deadlock!", pSoldier->ubID, iRetCode, pSoldier->aiData.bAction, pSoldier->bActionPoints ) );
             ScreenMsg( FONT_MCOLOR_LTRED, MSG_BETAVERSION, L"AI %d got error code %ld from HandleItem, doing action %d... aborting deadlock!", pSoldier->ubID, iRetCode, pSoldier->aiData.bAction );
         }
@@ -2077,7 +2071,7 @@ if (iRetCode == ITEM_HANDLE_NOAPS && pSoldier->aiData.bAimTime > 0)
     }
 }
 
-// Gemini: extracted red/yellow alert radio execution from ExecuteAction
+// sevenfm_AI: extracted red/yellow alert radio execution from ExecuteAction
 static void ExecuteAIActionAlert( SOLDIERTYPE *pSoldier )
 {
 	if ( pSoldier->aiData.bAction == AI_ACTION_RED_ALERT )
@@ -2122,7 +2116,7 @@ static void ExecuteAIActionAlert( SOLDIERTYPE *pSoldier )
 
 }
 
-// Gemini: extracted door open/close/lock/unlock execution from ExecuteAction
+// sevenfm_AI: extracted door open/close/lock/unlock execution from ExecuteAction
 static void ExecuteAIActionDoor( SOLDIERTYPE *pSoldier )
 {
     STRUCTURE *		pStructure;
@@ -2161,7 +2155,7 @@ static void ExecuteAIActionDoor( SOLDIERTYPE *pSoldier )
     InteractWithInteractiveObject( pSoldier, pStructure, ubDirection );
 }
 
-// Gemini: extracted AI_ACTION_JUMP_WINDOW execution from ExecuteAction
+// sevenfm_AI: extracted AI_ACTION_JUMP_WINDOW execution from ExecuteAction
 static void ExecuteAIActionJumpWindow( SOLDIERTYPE *pSoldier )
 {
 	pSoldier->BeginSoldierJumpWindowAI();
@@ -2191,7 +2185,7 @@ static void ExecuteAIActionJumpWindow( SOLDIERTYPE *pSoldier )
 	ActionDone( pSoldier );
 }
 
-// Gemini: extracted AI_ACTION_USE_SKILL execution from ExecuteAction
+// sevenfm_AI: extracted AI_ACTION_USE_SKILL execution from ExecuteAction
 static void ExecuteAIActionUseSkill( SOLDIERTYPE *pSoldier )
 {
 	UINT8 ubID = NOBODY;
@@ -2214,7 +2208,7 @@ static void ExecuteAIActionUseSkill( SOLDIERTYPE *pSoldier )
 	ActionDone(pSoldier);
 }
 
-// Gemini: extracted AI_ACTION_PLANT_BOMB execution from ExecuteAction
+// sevenfm_AI: extracted AI_ACTION_PLANT_BOMB execution from ExecuteAction
 static void ExecuteAIActionPlantBomb( SOLDIERTYPE *pSoldier )
 {
 	if (pSoldier->inv[HANDPOS].exists() &&
@@ -2327,7 +2321,7 @@ INT8 ExecuteAction(SOLDIERTYPE *pSoldier)
 	}
 #endif
 
-	// Gemini: match format specifier to UINT32 GetJA2Clock()
+	// sevenfm_AI: match format specifier to UINT32 GetJA2Clock()
 	DebugAI( String( "%d does %s (action data %d) at time %u", pSoldier->ubID, szAction[pSoldier->aiData.bAction], pSoldier->aiData.usActionData, GetJA2Clock() ) );
 
 	// 0verhaul:  The decideaction stage does so many path plots and overrides that
@@ -2782,19 +2776,22 @@ void CheckForChangingOrders(SOLDIERTYPE *pSoldier)
 	if (pSoldier->aiData.bOrders == SNIPER)
 		pSoldier->aiData.bOrders = STATIONARY;
 
+	// sevenfm_AI: use unified GarrisonAggressive check (respects defending surface sector, XML, INI, and Adaptive AI)
+	BOOLEAN fAggressiveSectorAI = GarrisonAggressive(pSoldier);
+
 	// sevenfm: change attitude
 	if (pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == MILITIA_TEAM && !(pSoldier->usSoldierFlagMask & SOLDIER_MILITIA_ORDER))
 	{
 		if (AISpecialRole(pSoldier))
 		{
-			//if (AIRoleCommander(pSoldier) || AIRoleMortarOperator(pSoldier) || AIRoleRadioOperator(pSoldier) || AIRoleMachinegunner(pSoldier) || AIRoleSniper(pSoldier) || AIRoleGLOperator(pSoldier) || AIRoleMedic(pSoldier))
+			if(!fAggressiveSectorAI)
 				pSoldier->aiData.bAttitude = DEFENSIVE;
-			/*else if (pSoldier->aiData.bAttitude == BRAVESOLO)
+			else if (pSoldier->aiData.bAttitude == BRAVESOLO)
 				pSoldier->aiData.bAttitude = CUNNINGSOLO;
 			else if (pSoldier->aiData.bAttitude == BRAVEAID)
 				pSoldier->aiData.bAttitude = CUNNINGAID;
 			else if (pSoldier->aiData.bAttitude == AGGRESSIVE)
-				pSoldier->aiData.bAttitude = CUNNINGSOLO;*/
+				pSoldier->aiData.bAttitude = CUNNINGSOLO;
 		}
 		else if (AIRoleOfficer(pSoldier) || AIRoleMedic(pSoldier) || AIRoleRPGOperator(pSoldier))
 		{
@@ -2849,7 +2846,7 @@ void CheckForChangingOrders(SOLDIERTYPE *pSoldier)
 			if (!pSoldier->aiData.bNeutral &&
 				(pSoldier->aiData.bUnderFire && !AICheckUnderground() && (!InARoom(pSoldier->sGridNo) || pSoldier->pathing.bLevel > 0)))
 			{
-				if ((pSoldier->aiData.bOrders == ONGUARD) || (pSoldier->aiData.bOrders == CLOSEPATROL))
+				if (pSoldier->aiData.bOrders == ONGUARD || pSoldier->aiData.bOrders == CLOSEPATROL)
 				{
 					pSoldier->aiData.bOrders++;
 				}
@@ -2865,9 +2862,9 @@ void CheckForChangingOrders(SOLDIERTYPE *pSoldier)
 		}
 		else if ( pSoldier->bTeam == ENEMY_TEAM )
 		{
-			if (!AICheckUnderground() && !InARoom(pSoldier->sGridNo))
+			if (!AICheckUnderground() && !InARoom(pSoldier->sGridNo) && !GarrisonDefense(pSoldier))
 			{
-				if (pSoldier->aiData.bOrders == ONGUARD || pSoldier->aiData.bOrders == CLOSEPATROL)
+				if (pSoldier->aiData.bOrders == ONGUARD || pSoldier->aiData.bOrders == CLOSEPATROL || fAggressiveSectorAI && pSoldier->aiData.bOrders == STATIONARY)
 				{
 					// increase roaming range by 1 category
 					// crank up ONGUARD to CLOSEPATROL, and CLOSEPATROL to FARPATROL
@@ -2885,7 +2882,7 @@ void CheckForChangingOrders(SOLDIERTYPE *pSoldier)
 			}
 
 			// set order for AI medic to help other soldiers
-			if (AIRoleMedic(pSoldier) && (pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->aiData.bOrders == FARPATROL))
+			if (AIRoleMedic(pSoldier)) // && (pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->aiData.bOrders == FARPATROL))
 			{
 				pSoldier->aiData.bOrders = ONCALL;
 			}
@@ -3083,9 +3080,8 @@ void SetNewSituation( SOLDIERTYPE * pSoldier )
 			}
 		}
 
-		// sevenfm: clear global cover cache
-		gCoverCache.clear();
-		gSpotDangerCache.clear();
+		// sevenfm_AI: clear all AI cover/danger/value caches
+		AICoverCache::ClearAll();
 		// sevenfm: also stop individual LOS cache just in case
 		//StopCachingLOS();
 	}

@@ -8,9 +8,7 @@ void RenderIMPDisabilityTrait( void );
 void ExitIMPDisabilityTrait( void );
 void HandleIMPDisabilityTrait( void );
 
-//enum
-//{
-typedef enum
+enum
 {
 	IMP_NO_DISABILITY = 0,
 	IMP_DISABILITY_HEAT_INTOLERANT,

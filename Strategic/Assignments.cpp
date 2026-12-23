@@ -2276,113 +2276,6 @@ BOOLEAN CanCharacterSnitch( SOLDIERTYPE *pSoldier )
 	return( FALSE );
 }
 
-BOOLEAN CanCharacterCallMilitia( SOLDIERTYPE *pSoldier )
-{
-	AssertNotNIL(pSoldier);
-
-	if ( !gGameExternalOptions.gfAllowReinforcements )
-	{
-		return( FALSE );
-	}
-
-	if ( !BasicCanCharacterAssignment( pSoldier, TRUE ) )
-	{
-		return( FALSE );
-	}
-
-	if ( pSoldier->stats.bLife < OKLIFE )
-	{
-		return( FALSE );
-	}
-
-	if ( pSoldier->bSectorZ != 0 )
-	{
-		return( FALSE );
-	}
-
-	if ( IsCharacterInTransit( pSoldier ) == TRUE )
-	{
-		return( FALSE );
-	}
-
-	if ( CharacterIsBetweenSectors( pSoldier ) )
-	{
-		return( FALSE );
-	}
-
-	if ( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__EPC )
-	{
-		return( FALSE );
-	}
-
-	if ( pSoldier->bAssignment == VEHICLE )
-	{
-		if ( ( iHelicopterVehicleId != -1 ) && ( pSoldier->iVehicleId == iHelicopterVehicleId ) )
-		{
-			return( FALSE );
-		}
-	}
-
-	return( pSoldier->CanUseRadio( FALSE ) );
-}
-
-BOOLEAN ExecuteStrategicMilitiaCall( SOLDIERTYPE *pSoldier, UINT32 usSector, UINT16 usNumber )
-{
-	if ( pSoldier == NULL || usNumber == 0 || usSector >= 256 )
-	{
-		return( FALSE );
-	}
-
-	if ( !CanCharacterCallMilitia( pSoldier ) )
-	{
-		return( FALSE );
-	}
-
-	// the operator's sector is the target, usSector is the sector militia is pulled from
-	INT16 sSrcX = SECTORX( usSector );
-	INT16 sSrcY = SECTORY( usSector );
-
-	if ( abs( sSrcX - pSoldier->sSectorX ) + abs( sSrcY - pSoldier->sSectorY ) != 1 )
-	{
-		return( FALSE );
-	}
-
-	// operator stands in the currently loaded sector: the tactical routine spawns the militia on the loaded map
-	BOOLEAN fOperatorInLoadedSector = ( pSoldier->sSectorX == gWorldSectorX ) && ( pSoldier->sSectorY == gWorldSectorY ) && ( pSoldier->bSectorZ == gbWorldSectorZ );
-
-	if ( fOperatorInLoadedSector )
-	{
-		return( pSoldier->RadioCallReinforcements( usSector, usNumber ) );
-	}
-
-	// operator is in an unloaded sector: only the strategic militia counts are changed
-	if ( CountAllMilitiaInSector( sSrcX, sSrcY ) == 0 )
-	{
-		return( FALSE );
-	}
-
-	if ( !pSoldier->UseRadio( SKILLS_RADIO_CALLREINFORCEMENTS ) )
-	{
-		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_RADIO_ACTION_FAILED ] );
-		PlayJA2SampleFromFile( "Sounds\\radioerror.wav", RATE_11025, MIDVOLUME, 1, MIDDLEPAN );
-		return( FALSE );
-	}
-
-	pSoldier->SwitchOffRadio();
-
-	if ( !CallMilitiaReinforcementsNoTactical( pSoldier->sSectorX, pSoldier->sSectorY, sSrcX, sSrcY, usNumber ) )
-	{
-		return( FALSE );
-	}
-
-	CHAR16 pStr[ 128 ];
-	GetSectorIDString( sSrcX, sSrcY, 0, pStr, FALSE );
-	ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ORDERS_REINFORCEMENTS ], pSoldier->name, pStr );
-	PlayJA2SampleFromFile( "Sounds\\scan1.wav", RATE_11025, MIDVOLUME, 1, MIDDLEPAN );
-
-	return( TRUE );
-}
-
 BOOLEAN CanCharacterSpreadPropaganda( SOLDIERTYPE *pSoldier )
 {
 	AssertNotNIL(pSoldier);
@@ -6778,7 +6671,8 @@ void HandleEquipmentMove( INT16 sMapX, INT16 sMapY, INT8 bZ )
 		UINT16 moveditems = 0;
 		UINT32 movedweight = 0;
 		OBJECTTYPE* pObjectToMove = new OBJECTTYPE[uiTotalNumberOfRealItems_Target];
-		UINT8 moveobjectcounter = 0;
+		// sevenfm_AI: avoid UINT8 wrap when moving more than 255 stacks (1dot13 48d9f07c3)
+		UINT32 moveobjectcounter = 0;
 
 		for( UINT32 uiCount = 0; uiCount < uiTotalNumberOfRealItems_Target; ++uiCount )		// ... for all items in the world ...
 		{
@@ -6826,7 +6720,7 @@ void HandleEquipmentMove( INT16 sMapX, INT16 sMapY, INT8 bZ )
 			if (TileIsOutOfBounds(sDropOffGridNo))
 				flags |= WORLD_ITEM_GRIDNO_NOT_SET_USE_ENTRY_POINT;
 
-			for (UINT16 i = 0; i < moveobjectcounter; ++i)
+			for (UINT32 i = 0; i < moveobjectcounter; ++i)
 			{
 				AddItemToPool( sDropOffGridNo, &(pObjectToMove[i]), 1, 0, flags, -1 );
 			}

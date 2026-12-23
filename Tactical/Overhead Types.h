@@ -344,7 +344,7 @@ extern UINT8	giMAXIMUM_NUMBER_OF_CIVS;
 #define CREATURE_TEAM		2
 #define MILITIA_TEAM		3
 #define CIV_TEAM				4
-// Gemini: restore LAST_TEAM to CIV_TEAM (LAN_TEAM_FOUR had bLastID == 0 in SP, breaking Team[LAST_TEAM].bLastID loops)
+// sevenfm_AI: restore LAST_TEAM to CIV_TEAM (LAN_TEAM_FOUR had bLastID == 0 in SP, breaking Team[LAST_TEAM].bLastID loops)
 #define LAST_TEAM				CIV_TEAM
 #define	PLAYER_PLAN			5
 

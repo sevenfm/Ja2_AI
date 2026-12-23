@@ -40,7 +40,6 @@
 	#include "lighting.h"
 	//#include "Structure Internals.h"
 	#include "structure wrap.h"
-	#include "Shade Table Util.h"
 	#include "rotting corpses.h"
 	//#include "Fileman.h"
 	#include "environment.h"
@@ -715,7 +714,7 @@ UINT8 LightTrueLevel( INT32 sGridNo, INT16 bLevel )
 	LEVELNODE * pNode;
 	INT32 iSum;
 
-	// Gemini: guard against out-of-bounds gridNo before indexing gpWorldLevelData (upstream 1.13 de2b2cb71)
+	// sevenfm_AI: guard against out-of-bounds gridNo before indexing gpWorldLevelData (upstream 1.13 de2b2cb71)
 	if ( (UINT32)sGridNo == NOWHERE || (UINT32)sGridNo >= WORLD_MAX )
 		return( ubAmbientLightLevel );
 
@@ -1435,6 +1434,18 @@ INT32 iLightDecay;
 	LightInsertRayNode(iLight, usLightIns, iX, iY, ubShade, uiFlags);
 
 	return(TRUE);
+}
+
+// sevenfm_AI: skip consecutive duplicate light ray entries after an unblocked step (1dot13 a078d07d3)
+static UINT16 LightSkipRepeatedNodes( INT32 iLight, UINT16 usIndex )
+{
+	const UINT16 *pRay = pLightRayList[iLight];
+	const UINT16 usNode = pRay[usIndex];
+	while ( (UINT32)(usIndex + 1) < (UINT32)usRaySize[iLight] && pRay[usIndex + 1] == usNode )
+	{
+		++usIndex;
+	}
+	return( usIndex );
 }
 
 /****************************************************************************************
@@ -2242,6 +2253,8 @@ BOOLEAN fOnlyWalls;
 			{
 				iOldX = iX+pLight->iDX;
 				iOldY = iY+pLight->iDY;
+				// sevenfm_AI: skip redundant consecutive nodes on unblocked ray step (1dot13 a078d07d3)
+				uiCount = LightSkipRepeatedNodes( iLight, uiCount );
 			}
 
 		}
@@ -2871,6 +2884,8 @@ BOOLEAN fOnlyWalls;
 			{
 				iOldX = iX+pLight->iDX;
 				iOldY = iY+pLight->iDY;
+				// sevenfm_AI: skip redundant consecutive nodes on unblocked ray step (1dot13 a078d07d3)
+				uiCount = LightSkipRepeatedNodes( iLight, uiCount );
 			}
 		}
 		else
@@ -3088,20 +3103,28 @@ BOOLEAN LightSetColors(SGPPaletteEntry *pPal, UINT8 ubNumColors)
 	Assert( ubNumColors >=1 && ubNumColors <=2 );
 	Assert( pPal );
 
-	if( pPal[0].peRed != gpLightColors[0].peRed ||
-			pPal[0].peGreen != gpLightColors[0].peGreen ||
-			pPal[0].peBlue != gpLightColors[0].peBlue )
-	{	//Set the entire tileset database so that it reloads everything.	It has to because the
-		//colors have changed.
-		SetAllNewTileSurfacesLoaded( TRUE );
+	// sevenfm_AI: check text-file override, light count, and all active original light colors before destroying palettes (1dot13 3205cc0ea)
+	BOOLEAN fRebuildAll = ( gfLoadShadeTablesFromTextFile || ubNumColors != gubNumLightColors ) ? TRUE : FALSE;
+	for ( UINT8 i = 0; i < ubNumColors && !fRebuildAll; ++i )
+	{
+		if ( pPal[i].peRed != gpOrigLights[i].peRed ||
+			pPal[i].peGreen != gpOrigLights[i].peGreen ||
+			pPal[i].peBlue != gpOrigLights[i].peBlue )
+		{
+			fRebuildAll = TRUE;
+		}
 	}
 
-	// before doing anything, get rid of all the old palettes
+	// Mark all affected surfaces before destroying any palettes
+	if ( fRebuildAll )
+	{
+		SetAllNewTileSurfacesLoaded( TRUE );
+	}
 	DestroyTileShadeTables( );
 
 	// we will have at least one light color
 	memcpy(&gpLightColors[0], &pPal[0], sizeof(SGPPaletteEntry));
-	memcpy(&gpOrigLights[0], &pPal[0], sizeof(SGPPaletteEntry)*2);
+	memcpy(&gpOrigLights[0], &pPal[0], sizeof(SGPPaletteEntry) * ubNumColors);
 
 	gubNumLightColors=ubNumColors;
 
@@ -3552,90 +3575,36 @@ BOOLEAN CreateSoldierShadedPalette( SOLDIERTYPE *pSoldier, UINT32 uiBase, SGPPal
 }
 
 
-/**********************************************************************************************
- CreateObjectPaletteTables
-
-		Creates the shading tables for 8-bit brushes. One highlight table is created, based on
-	the object-type, 3 brightening tables, 1 normal, and 11 darkening tables. The entries are
-	created iteratively, rather than in a loop to allow hand-tweaking of the values. If you
-	change the HVOBJECT_SHADE_TABLES symbol, remember to add/delete entries here, it won't
-	adjust automagically.
-
-**********************************************************************************************/
-#ifdef JA2TESTVERSION
-	extern UINT32 uiNumTablesSaved;
-#endif
-
-UINT16 CreateTilePaletteTables(HVOBJECT pObj, UINT32 uiTileIndex, BOOLEAN fForce )
+// sevenfm_AI: generate tile shade tables directly from the active surface palette and lighting (1dot13 3205cc0ea)
+void CreateTilePaletteTables(HVOBJECT pObj)
 {
-		UINT32 uiCount;
-		SGPPaletteEntry LightPal[256];
-		BOOLEAN fLoaded = FALSE;
+	Assert(pObj != NULL);
 
-		Assert(pObj!=NULL);
-
-		// create the basic shade table
-		if( !gfForceBuildShadeTables && !fForce )
-		{ //The overwhelming majority of maps use the neutral 0,0,0 light for outdoors.	These shadetables
-			//are extremely time consuming to generate, so we will attempt to load them.	If we do, then
-			//we skip the generation process altogether.
-			if( LoadShadeTable( pObj, uiTileIndex ) )
-			{
-				fLoaded = TRUE;
-			}
-		}
-		if( !fLoaded )
-		{ //This is expensive as hell to call!
-			for(uiCount=0; uiCount < 256; uiCount++)
-			{
-				// combine the rgb of the light color with the object's palette
-				LightPal[uiCount].peRed=(UINT8)(__min((UINT16)pObj->pPaletteEntry[uiCount].peRed+(UINT16)gpLightColors[0].peRed, 255));
-				LightPal[uiCount].peGreen=(UINT8)(__min((UINT16)pObj->pPaletteEntry[uiCount].peGreen+(UINT16)gpLightColors[0].peGreen, 255));
-				LightPal[uiCount].peBlue=(UINT8)(__min((UINT16)pObj->pPaletteEntry[uiCount].peBlue+(UINT16)gpLightColors[0].peBlue, 255));
-			}
-			// build the shade tables
-			CreateObjectPalette(pObj, 0, LightPal);
-
-			//We paid to generate the shade table, so now save it, so we don't have to regenerate it ever
-			//again!
-			if( !gfForceBuildShadeTables && !gpLightColors[0].peRed && !gpLightColors[0].peGreen && !gpLightColors[0].peBlue )
-			{
-				SaveShadeTable( pObj, uiTileIndex );
-			}
-			#ifdef JA2TESTVERSION
-			else
-				uiNumTablesSaved++;
-			#endif
-		}
-
-		// if two lights are active
-		if(gubNumLightColors==2)
+	const UINT32 uiPaletteCount = (gubNumLightColors == 2) ? 3 : 1;
+	for (UINT32 i = 0; i < uiPaletteCount; ++i)
+	{
+		const SGPPaletteEntry & light = gpLightColors[i];
+		const UINT32 uiBase = i * 16;
+		if (light.peRed == 0 && light.peGreen == 0 && light.peBlue == 0)
 		{
-			// build the second light's palette and table
-			for(uiCount=0; uiCount < 256; uiCount++)
-			{
-				LightPal[uiCount].peRed=(UINT8)(__min((UINT16)pObj->pPaletteEntry[uiCount].peRed+(UINT16)gpLightColors[1].peRed, 255));
-				LightPal[uiCount].peGreen=(UINT8)(__min((UINT16)pObj->pPaletteEntry[uiCount].peGreen+(UINT16)gpLightColors[1].peGreen, 255));
-				LightPal[uiCount].peBlue=(UINT8)(__min((UINT16)pObj->pPaletteEntry[uiCount].peBlue+(UINT16)gpLightColors[1].peBlue, 255));
-			}
-			CreateObjectPalette(pObj, 16, LightPal);
-
-			// build a table that is a mix of the first two
-			for(uiCount=0; uiCount < 256; uiCount++)
-			{
-				LightPal[uiCount].peRed=(UINT8)(__min((UINT16)pObj->pPaletteEntry[uiCount].peRed+(UINT16)gpLightColors[2].peRed, 255));
-				LightPal[uiCount].peGreen=(UINT8)(__min((UINT16)pObj->pPaletteEntry[uiCount].peGreen+(UINT16)gpLightColors[2].peGreen, 255));
-				LightPal[uiCount].peBlue=(UINT8)(__min((UINT16)pObj->pPaletteEntry[uiCount].peBlue+(UINT16)gpLightColors[2].peBlue, 255));
-			}
-			CreateObjectPalette(pObj, 32, LightPal);
+			CreateObjectPalette(pObj, uiBase, pObj->pPaletteEntry);
+			continue;
 		}
 
-		// build neutral palette as well!
-		// Set current shade table to neutral color
-		pObj->pShadeCurrent=pObj->pShades[4];
-		pObj->pGlow=pObj->pShades[0];
+		SGPPaletteEntry tinted[256];
+		memset(tinted, 0, sizeof(tinted));
+		for (UINT32 j = 0; j < 256; ++j)
+		{
+			const SGPPaletteEntry & color = pObj->pPaletteEntry[j];
+			tinted[j].peRed = (UINT8)__min((UINT16)color.peRed + (UINT16)light.peRed, 255);
+			tinted[j].peGreen = (UINT8)__min((UINT16)color.peGreen + (UINT16)light.peGreen, 255);
+			tinted[j].peBlue = (UINT8)__min((UINT16)color.peBlue + (UINT16)light.peBlue, 255);
+		}
+		CreateObjectPalette(pObj, uiBase, tinted);
+	}
 
-		return(TRUE);
+	pObj->pShadeCurrent = pObj->pShades[4];
+	pObj->pGlow = pObj->pShades[0];
 }
 
 

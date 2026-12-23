@@ -1427,19 +1427,22 @@ INT8 FindMaxEnemyInterruptLevel( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 blev
 UINT8 AIEstimateAttackWeight(SOLDIERTYPE *pAttacker, INT32 sAttackerSpot, SOLDIERTYPE *pMe, INT32 sMySpot)
 {
 	CHECKF(pAttacker);
+	// sevenfm_AI: validate pMe and fix UINT8 ubTotalWeight overflow, unused sMySpot, and melee integer division
+	CHECKF(pMe);
 	CHECKF(!TileIsOutOfBounds(sAttackerSpot));
 
 	UINT8	ubTeamLoop;
 	UINT8	ubIDLoop;
 	INT16	sDistance;
-	UINT8	ubWeight;
-	UINT8	ubMyWeight = 100;
-	UINT8	ubTotalWeight = 0;
-	UINT8	ubAttackWeight = 100;
+	UINT32	uiWeight;
+	UINT32	uiMyWeight = 100;
+	UINT32	uiTotalWeight = 0;
+	UINT32	uiAttackWeight = 100;
 	INT32	sTargetSpot;
 	INT8	bTargetLevel;
 	SOLDIERTYPE *pTarget;
-	INT32	sCloseDistance = TACTICAL_RANGE / 4;
+	INT32	sCloseDistance = max(1, (INT32)(TACTICAL_RANGE / 4));
+	BOOLEAN	fAttackerHasGun = AICheckHasGun(pAttacker);
 
 	// find number of seen enemies
 	// for each seen enemy, calculate his weight depending on distance
@@ -1460,66 +1463,76 @@ UINT8 AIEstimateAttackWeight(SOLDIERTYPE *pAttacker, INT32 sAttackerSpot, SOLDIE
 					ValidOpponent(pAttacker, pTarget) &&
 					Knowledge(pAttacker, pTarget->ubID) != NOT_HEARD_OR_SEEN)
 				{
-					// find enemy spot and level
-					sTargetSpot = KnownLocation(pAttacker, pTarget->ubID);
-					if (TileIsOutOfBounds(sTargetSpot))
+					// find enemy spot and level (use evaluated sMySpot for pMe)
+					if (pTarget->ubID == pMe->ubID && !TileIsOutOfBounds(sMySpot))
 					{
-						sTargetSpot = pTarget->sGridNo;
+						sTargetSpot = sMySpot;
+						bTargetLevel = pMe->pathing.bLevel;
 					}
-					bTargetLevel = KnownLevel(pAttacker, pTarget->ubID);
+					else
+					{
+						sTargetSpot = KnownLocation(pAttacker, pTarget->ubID);
+						if (TileIsOutOfBounds(sTargetSpot))
+						{
+							sTargetSpot = pTarget->sGridNo;
+						}
+						bTargetLevel = KnownLevel(pAttacker, pTarget->ubID);
+					}
 
 					// find distance to enemy, all distances less than sCloseDistance are considered equal
-					sDistance = max(PythSpacesAway(sAttackerSpot, sTargetSpot), sCloseDistance);
+					sDistance = max(PythSpacesAway(sAttackerSpot, sTargetSpot), (INT16)sCloseDistance);
 					
-					if (AICheckHasGun(pAttacker))
+					if (fAttackerHasGun)
 					{
 						// calculate weight based on estimated chance to hit
-						ubWeight = AIEstimateCTH(pAttacker, pTarget, sAttackerSpot, sTargetSpot, FALSE);						
+						uiWeight = AIEstimateCTH(pAttacker, pTarget, sAttackerSpot, sTargetSpot, FALSE);						
 
-						if (PersonalKnowledge(pAttacker, pTarget->ubID) != SEEN_CURRENTLY &&
-							PersonalKnowledge(pAttacker, pTarget->ubID) != SEEN_THIS_TURN &&
-							PersonalKnowledge(pAttacker, pTarget->ubID) != SEEN_LAST_TURN)
+						INT8 bPersonal = PersonalKnowledge(pAttacker, pTarget->ubID);
+						if (bPersonal != SEEN_CURRENTLY &&
+							bPersonal != SEEN_THIS_TURN &&
+							bPersonal != SEEN_LAST_TURN)
 							//!LOS_Soldier(pAttacker, pTarget, LOS_READY, CALC_FROM_ALL_DIRS))
 						{
-							ubWeight = ubWeight / 2;
+							uiWeight = uiWeight / 2;
 						}
 						/*if (AnyCoverFromSpot(sAttackerSpot, pAttacker->pathing.bLevel, sTargetSpot, bTargetLevel))
 						{
-							ubWeight -= ubWeight  * 25 * min(DAY_VISION_RANGE, PythSpacesAway(sAttackerSpot, sTargetSpot)) / (DAY_VISION_RANGE * 100);
+							uiWeight -= uiWeight  * 25 * min(DAY_VISION_RANGE, PythSpacesAway(sAttackerSpot, sTargetSpot)) / (DAY_VISION_RANGE * 100);
 						}*/
 						if (AnyCoverFromSpot(sTargetSpot, bTargetLevel, sAttackerSpot, pAttacker->pathing.bLevel))
 						{
-							ubWeight -= ubWeight * 25 * min(TACTICAL_RANGE, PythSpacesAway(sAttackerSpot, sTargetSpot)) / (TACTICAL_RANGE * 100);
+							uiWeight -= uiWeight * 25 * min(TACTICAL_RANGE, PythSpacesAway(sAttackerSpot, sTargetSpot)) / (TACTICAL_RANGE * 100);
 						}
 						if(pTarget->IsCowering() || pTarget->IsUnconscious())
 						{
-							ubWeight = ubWeight / 2;
+							uiWeight = uiWeight / 2;
 						}
 					}
 					else
 					{
-						ubWeight = sCloseDistance / sDistance;
+						uiWeight = (UINT32)(100 * sCloseDistance / max((INT16)1, sDistance));
 					}					
 
 					// if attacking me, remember my weight
 					if (pTarget->ubID == pMe->ubID)
 					{
-						ubMyWeight = ubWeight;
+						uiMyWeight = uiWeight;
 					}
 
-					ubTotalWeight += ubWeight;
+					uiTotalWeight += uiWeight;
 				}
 			}
 		}
 	}
 
 	// divide my weight on total weight to find chance that soldier will attack me
-	if( ubTotalWeight > 0 )
+	if( uiTotalWeight > 0 )
 	{
-		ubAttackWeight = max(1, 100 * ubMyWeight / ubTotalWeight);
+		uiAttackWeight = 100 * uiMyWeight / uiTotalWeight;
+		uiAttackWeight = max((UINT32)1, min((UINT32)100, uiAttackWeight));
 	}
 
-	return ubAttackWeight;
+	return (UINT8)uiAttackWeight;
 }
 
 BOOLEAN AICheckInterrupt(void)

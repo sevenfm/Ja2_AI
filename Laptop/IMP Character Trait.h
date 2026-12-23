@@ -10,7 +10,7 @@ void HandleIMPCharacterTrait( void );
 
 //enum
 //{
-typedef enum
+enum
 {
 	IMP_ATTITUDE_NORMAL = 0,
 	IMP_ATTITUDE_FRIENDLY,
@@ -25,7 +25,7 @@ typedef enum
 	IMP_NUMBER_ATTITUDES,
 };
 
-typedef enum
+enum
 {
 	IMP_CHARACTER_TRAIT_NORMAL = 0,
 	IMP_CHARACTER_TRAIT_SOCIABLE,

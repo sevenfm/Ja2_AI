@@ -1604,12 +1604,18 @@ BOOLEAN DisplaySaveGameEntry( INT32 bEntryID )
 			swprintf( zDifString, L"%s %s", gzGIOScreenText[ GIO_EASY_TEXT + SaveGameHeader.sInitialGameOptions.ubDifficultyLevel - 1 ], zSaveLoadText[ SLG_DIFF ] );
 
 			//make a string containing the extended options
-			swprintf( zMouseHelpTextString, L"%s   %d   %d   %22ls %22ls %22ld", zDifString,
+			// sevenfm_AI: include saved build revision (zGameVersionNumber) in CTRL info line
+			CHAR8		zSaveBuild[ GAME_VERSION_LENGTH ];
+			strncpy( zSaveBuild, SaveGameHeader.zGameVersionNumber, GAME_VERSION_LENGTH - 1 );
+			zSaveBuild[ GAME_VERSION_LENGTH - 1 ] = '\0';
+
+			swprintf( zMouseHelpTextString, L"%s   %d   %d   %16ls %16ls v%ld  %S", zDifString,
 				SaveGameHeader.sInitialGameOptions.ubBobbyRayQuality, 
 				SaveGameHeader.sInitialGameOptions.ubBobbyRayQuantity, 
 				SaveGameHeader.sInitialGameOptions.fGunNut ? zSaveLoadText[ SLG_ADDITIONAL_GUNS ] : zSaveLoadText[ SLG_NORMAL_GUNS ],
 				SaveGameHeader.sInitialGameOptions.ubGameStyle == STYLE_SCIFI ? zSaveLoadText[ SLG_SCIFI ] : (SaveGameHeader.sInitialGameOptions.ubGameStyle == STYLE_PLATINUM ? zSaveLoadText[ SLG_PLATINUM ]: zSaveLoadText[ SLG_REALISTIC ]),
-				SaveGameHeader.uiSavedGameVersion );
+				SaveGameHeader.uiSavedGameVersion,
+				zSaveBuild );
 
 			//The date
 			DrawTextToScreen( zMouseHelpTextString, (UINT16)(usPosX+SLG_DATE_OFFSET_X), (UINT16)(usPosY+SLG_DATE_OFFSET_Y), 0, uiFont, ubFontColor, FONT_MCOLOR_BLACK, FALSE, LEFT_JUSTIFIED	);		}

@@ -719,6 +719,8 @@ BOOLEAN InitOverhead( )
 
 	// sevenfmL initialize combat turns
 	gTacticalStatus.ubCombatTurn = 0;
+	// sevenfm_AI: reset adaptive garrison AI state
+	gTacticalStatus.ubAdaptiveGarrisonAI = ADAPTIVE_GARRISON_AI_UNSET;
 
     // Zero out merc slots!
     for ( cnt = 0; cnt < TOTAL_SOLDIERS; cnt++ )
@@ -892,7 +894,7 @@ FLOAT gdRadiansForAngle[ ] =
 
 };
 
-// Gemini: extracted goggles and backpack warning checks from ExecuteOverhead
+// sevenfm_AI: extracted goggles and backpack warning checks from ExecuteOverhead
 static void CheckPlayerGogglesAndBackpackWarnings( SOLDIERTYPE *pSoldier )
 {
 	if (!AreInMeanwhile())
@@ -934,7 +936,7 @@ static void CheckPlayerGogglesAndBackpackWarnings( SOLDIERTYPE *pSoldier )
 	}		
 }
 
-// Gemini: extracted per-soldier face/damage/reload/fade/visibility/stationary updates from ExecuteOverhead
+// sevenfm_AI: extracted per-soldier face/damage/reload/fade/visibility/stationary updates from ExecuteOverhead
 static void UpdateSoldierOverheadVisualsAndCounters( SOLDIERTYPE *pSoldier )
 {
     INT8 bShadeLevel;
@@ -1127,7 +1129,7 @@ static void UpdateSoldierOverheadVisualsAndCounters( SOLDIERTYPE *pSoldier )
     }
 }
 
-// Gemini: extracted pending-action arrival dispatch from ExecuteOverhead
+// sevenfm_AI: extracted pending-action arrival dispatch from ExecuteOverhead
 static BOOLEAN HandleSoldierPendingActionAtDest( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 {
     INT16 sAPCost;
@@ -1352,7 +1354,7 @@ static BOOLEAN HandleSoldierPendingActionAtDest( SOLDIERTYPE *pSoldier, BOOLEAN 
     return TRUE;
 }
 
-// Gemini: extracted final-destination arrival handling from ExecuteOverhead
+// sevenfm_AI: extracted final-destination arrival handling from ExecuteOverhead
 static BOOLEAN HandleSoldierArrivedAtFinalDestination( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 {
     FLOAT dXPos, dYPos;
@@ -1539,7 +1541,7 @@ static BOOLEAN HandleSoldierArrivedAtFinalDestination( SOLDIERTYPE *pSoldier, BO
     return TRUE;
 }
 
-// Gemini: extracted next-tile path advancement from ExecuteOverhead
+// sevenfm_AI: extracted next-tile path advancement from ExecuteOverhead
 static BOOLEAN HandleSoldierAdvanceToNextPathTile( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 {
     // Increment path....
@@ -1641,7 +1643,7 @@ static BOOLEAN HandleSoldierAdvanceToNextPathTile( SOLDIERTYPE *pSoldier, BOOLEA
     return TRUE;
 }
 
-// Gemini: extracted animation-frame and tile-movement update from ExecuteOverhead
+// sevenfm_AI: extracted animation-frame and tile-movement update from ExecuteOverhead
 static BOOLEAN UpdateSoldierOverheadAnimAndMovement( SOLDIERTYPE *pSoldier )
 {
     FLOAT dAngle;
@@ -1770,7 +1772,7 @@ static BOOLEAN UpdateSoldierOverheadAnimAndMovement( SOLDIERTYPE *pSoldier )
     return TRUE;
 }
 
-// Gemini: extracted sector-exit wait timeout and completion handling from ExecuteOverhead
+// sevenfm_AI: extracted sector-exit wait timeout and completion handling from ExecuteOverhead
 static void HandleMercsWaitingToExitSector( void )
 {
     UINT32 cnt;
@@ -1972,7 +1974,7 @@ BOOLEAN ExecuteOverhead( )
         {
             if ( ResolvePendingInterrupt( pSoldier, UNDEFINED_INTERRUPT ) )
             {
-                // Gemini: removed dead local store to fKeepMoving before early return
+                // sevenfm_AI: removed dead local store to fKeepMoving before early return
                 pSoldier->AdjustNoAPToFinishMove( TRUE );
                 pSoldier->usPendingAnimation = NO_PENDING_ANIMATION;
                 pSoldier->ubPendingDirection = NO_PENDING_DIRECTION;
@@ -3256,7 +3258,8 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 				continue;			// next merc
 			}
 			
-			ubChance = EffectiveAgility(pSoldier, FALSE) * (100 + pSoldier->bBreath) / 200;
+			// sevenfm_AI: compute interception chance from the intercepting boxer (pOpponent), not the moving boxer (pSoldier)
+			ubChance = EffectiveAgility(pOpponent, FALSE) * (100 + pOpponent->bBreath) / 200;
 			ubDirection = AIDirection(pOpponent->sGridNo, pSoldier->sGridNo);
 			if (pOpponent->ubDirection == ubDirection)
 				ubChance = ubChance * 3 / 4;
@@ -3298,16 +3301,18 @@ BOOLEAN HandleAtNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 			if (pOpponent->bActionPoints >= MinAPsToAttack(pOpponent, pSoldier->sGridNo, TRUE, 1, 0) && Chance(pOpponent->stats.bLife))
 				pOpponent->aiData.bAimTime = 1;
 
-			pOpponent->bAimShotLocation = AIM_SHOT_RANDOM;
+			// sevenfm_AI: write bAimMeleeLocation (read by HandToHand/Soldier Control) and keep bAimShotLocation in sync
+			pOpponent->bAimMeleeLocation = AIM_SHOT_RANDOM;
 			if (pSoldier->AnimEndHeight() > ANIM_PRONE)
 			{
 				if (Chance((6 + EffectiveDexterity(pOpponent, FALSE) / 10 + 5 * NUM_SKILL_TRAITS(pOpponent, MARTIAL_ARTS_NT)) * 100 / (100 + pSoldier->bBreath)))
-					pOpponent->bAimShotLocation = AIM_SHOT_HEAD;
+					pOpponent->bAimMeleeLocation = AIM_SHOT_HEAD;
 				else if (Chance(pSoldier->bBreath * EffectiveWisdom(pOpponent) / (100 + EffectiveDexterity(pOpponent, FALSE))))
-					pOpponent->bAimShotLocation = AIM_SHOT_LEGS;
+					pOpponent->bAimMeleeLocation = AIM_SHOT_LEGS;
 				else
-					pOpponent->bAimShotLocation = AIM_SHOT_TORSO;
+					pOpponent->bAimMeleeLocation = AIM_SHOT_TORSO;
 			}
+			pOpponent->bAimShotLocation = pOpponent->bAimMeleeLocation;
 
 			HandleItem(pOpponent, pSoldier->sGridNo, pOpponent->pathing.bLevel, pOpponent->inv[HANDPOS].usItem, FALSE);
 		}
@@ -3971,7 +3976,7 @@ void HandlePlayerTeamMemberDeath( SOLDIERTYPE *pSoldier )
 void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
 {
     SOLDIERTYPE *pKiller = NULL;
-    INT8 bVisible; // Gemini: use INT8 (not unsigned BOOLEAN) so bVisible != -1 works when unseen
+    INT8 bVisible; // sevenfm_AI: use INT8 (not unsigned BOOLEAN) so bVisible != -1 works when unseen
 
     pSoldierOld->flags.uiStatusFlags |= SOLDIER_DEAD;
     bVisible = pSoldierOld->bVisible;
@@ -5053,7 +5058,7 @@ UINT8 FindPrevActiveAndAliveMerc( SOLDIERTYPE *pSoldier, BOOLEAN fGoodForLessOKL
     bLastTeamID = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID;
     cnt = pSoldier->ubID - 1;
 
-    // Gemini: avoid reading MercPtrs[-1] when pSoldier->ubID == 0 (upstream 1.13 f902b0149)
+    // sevenfm_AI: avoid reading MercPtrs[-1] when pSoldier->ubID == 0 (upstream 1.13 f902b0149)
     for ( ; cnt >= bLastTeamID; cnt-- )
     {
         pTeamSoldier = MercPtrs[ cnt ];
@@ -5757,6 +5762,67 @@ BOOLEAN PlayerCanHearVoiceTaunt(SOLDIERTYPE* pSoldier, UINT8 ubVolume)
 	return FALSE;
 }
 
+// sevenfm_AI: O(1) check whether soldier is already standing on a valid adjacent tile before running PlotPath loops
+static BOOLEAN IsSoldierAlreadyAdjacentToTarget(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, STRUCTURE *pDoor, BOOLEAN fDoor, INT8 bNumDirs, bool allow_diagonal)
+{
+    static const UINT8 sDirs[4] = { NORTH, EAST, SOUTH, WEST };
+
+    if ( TileIsOutOfBounds( sTargetGridNo ) || SpacesAway( pSoldier->sGridNo, sTargetGridNo ) != 1 )
+    {
+        return FALSE;
+    }
+
+    for ( INT8 cnt = 0; cnt < bNumDirs; ++cnt )
+    {
+        UINT8 ubOrigDir = (allow_diagonal ? cnt : sDirs[cnt]);
+        INT32 sSpot = NewGridNo( sTargetGridNo, DirectionInc( ubOrigDir ) );
+        if ( sSpot != pSoldier->sGridNo )
+        {
+            continue;
+        }
+
+        UINT8 ubTestDirection = ubOrigDir;
+        if ( pDoor && pDoor->fFlags & STRUCTURE_SWITCH )
+        {
+            ubTestDirection = gOppositeDirection[ ubTestDirection ];
+        }
+
+        if ( fDoor )
+        {
+            if ( gubWorldMovementCosts[ sSpot ][ ubTestDirection ][ pSoldier->pathing.bLevel ] >= TRAVELCOST_BLOCKED )
+            {
+                return FALSE;
+            }
+        }
+        else
+        {
+            if ( DoorTravelCost( pSoldier, sSpot, gubWorldMovementCosts[ sSpot ][ ubTestDirection ][ pSoldier->pathing.bLevel ], FALSE, NULL ) >= TRAVELCOST_BLOCKED )
+            {
+                return FALSE;
+            }
+        }
+
+        if ( pDoor != NULL )
+        {
+            UINT8 ubWallOrientation = pDoor->ubWallOrientation;
+            if ( (ubWallOrientation == OUTSIDE_TOP_RIGHT || ubWallOrientation == INSIDE_TOP_RIGHT) &&
+                 (ubOrigDir == NORTH || ubOrigDir == WEST || ubOrigDir == SOUTH) )
+            {
+                return FALSE;
+            }
+            if ( (ubWallOrientation == OUTSIDE_TOP_LEFT || ubWallOrientation == INSIDE_TOP_LEFT) &&
+                 (ubOrigDir == NORTH || ubOrigDir == WEST || ubOrigDir == EAST) )
+            {
+                return FALSE;
+            }
+        }
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
 INT32 FindAdjacentGridEx(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 *pubDirection, INT32 *psAdjustedGridNo, BOOLEAN fForceToPerson, BOOLEAN fDoor, bool allow_diagonal)
 {
     // psAdjustedGridNo gets the original gridno or the new one if updated
@@ -5874,6 +5940,29 @@ INT32 FindAdjacentGridEx(SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 *pubDirecti
                 }
             }
         }
+    }
+
+    // sevenfm_AI: fast path when soldier is already on a valid adjacent tile (avoids up to 7-12 wasted PlotPath A* searches)
+    if ( IsSoldierAlreadyAdjacentToTarget( pSoldier, sGridNo, pDoor, fDoor, (allow_diagonal ? NUM_WORLD_DIRECTIONS : 4), allow_diagonal ) )
+    {
+        if ( pubDirection )
+        {
+            (*pubDirection) = (UINT8)GetDirectionToSpot( sGridNo, pSoldier );
+        }
+        return( pSoldier->sGridNo );
+    }
+
+    if ( sGridNoProne != -1 && IsSoldierAlreadyAdjacentToTarget( pSoldier, sGridNoProne, pDoor, fDoor, 4, allow_diagonal ) )
+    {
+        if ( pubDirection )
+        {
+            (*pubDirection) = (UINT8)GetDirectionToSpot( sGridNoProne, pSoldier );
+        }
+        if ( psAdjustedGridNo )
+        {
+            *psAdjustedGridNo = sGridNoProne;
+        }
+        return( pSoldier->sGridNo );
     }
 
     if ( NewOKDestination( pSoldier, sGridNo, TRUE, pSoldier->pathing.bLevel ) )   // no problem going there! nobody on it!
@@ -7804,14 +7893,14 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
     }	
 
     // NEW (Nov 24, 98)  by Kris
-	// sevenfm: disable to prevent bug with enemy appearing in sector after the battle end
-    if( !gbWorldSectorZ && fBattleWon )
+	// sevenfm_AI: only check for already-pending local enemies at battle end, never pull neighbor reinforcements
+    if( !gbWorldSectorZ && fBattleWon && gfPendingEnemies )
     { 
 		// Check to see if more enemy soldiers exist in the strategic layer
         // It is possible to have more than 20 enemies in a sector.  By failing here,
         // it gives the engine a chance to add these soldiers as reinforcements. This is naturally handled.
-        AddPossiblePendingEnemiesToBattle(TRUE);
-        if( gfPendingEnemies )
+        AddPossiblePendingEnemiesToBattle(FALSE);
+        if( gfPendingEnemies || NumCapableEnemyInSector( ) > 0 )
         {
             fBattleWon = FALSE;
         }
@@ -8194,6 +8283,8 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
 
 			// sevenfm: reset combat turns
 			gTacticalStatus.ubCombatTurn = 0;
+			// sevenfm_AI: reset adaptive garrison AI state
+			gTacticalStatus.ubAdaptiveGarrisonAI = ADAPTIVE_GARRISON_AI_UNSET;
 
 			SetThisSectorAsPlayerControlled(gWorldSectorX, gWorldSectorY, gbWorldSectorZ, TRUE);
 			HandleVictoryInNPCSector(gWorldSectorX, gWorldSectorY, (INT16)gbWorldSectorZ);
@@ -9859,7 +9950,8 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
     if ( gTacticalStatus.bBoxingState == BOXING )
     {
         // should have a check for "in boxing ring", no?
-        if ( ( pSoldier->usAttackingWeapon != NOTHING && !Item[pSoldier->usAttackingWeapon].brassknuckles ) || !( pSoldier->flags.uiStatusFlags & SOLDIER_BOXER ) )
+        // sevenfm_AI: exclude electronic/battery items (Stun Gun 1626, Flashlights 1636/1637) that share the BrassKnuckles XML flag
+        if ( ( pSoldier->usAttackingWeapon != NOTHING && !IsLegalBoxingKnuckles( pSoldier->usAttackingWeapon ) ) || !( pSoldier->flags.uiStatusFlags & SOLDIER_BOXER ) )
         {
             // someone's cheating!
             if ( (Item[ pSoldier->usAttackingWeapon ].usItemClass == IC_BLADE || Item[ pSoldier->usAttackingWeapon ].usItemClass == IC_PUNCH) && (pTarget->flags.uiStatusFlags & SOLDIER_BOXER) )
@@ -10775,6 +10867,8 @@ void InitializeTacticalStatusAtBattleStart( )
 
 	// sevenfm: initialize combat turns
 	gTacticalStatus.ubCombatTurn = 0;
+	// sevenfm_AI: reset adaptive garrison AI state
+	gTacticalStatus.ubAdaptiveGarrisonAI = ADAPTIVE_GARRISON_AI_UNSET;
 }
 
 

@@ -1861,16 +1861,39 @@ void CreateMapInventoryButtons(void)
 
 	HandleSetFilterButtons();
 
+	// sevenfm_AI: begin - fallback icons if Sector_Inventory_Buttons.sti lacks gear template frames (40..43) + tooltips
+	BOOLEAN fHasGearTemplateIcons = (guiMapInvenFilterButtonImage[0] < ButtonPictures.size() &&
+		ButtonPictures[guiMapInvenFilterButtonImage[0]].vobj != NULL &&
+		ButtonPictures[guiMapInvenFilterButtonImage[0]].vobj->usNumberOfObjects >= 44);
+
 	// Gear Template: Save template button
-	guiMapInvenFilterButtonImage[10] = LoadButtonImage("INTERFACE\\sector_inventory_buttons.sti", 40, 40, -1, 41, -1);
+	if (fHasGearTemplateIcons)
+	{
+		guiMapInvenFilterButtonImage[10] = LoadButtonImage("INTERFACE\\sector_inventory_buttons.sti", 40, 40, -1, 41, -1);
+	}
+	else
+	{
+		guiMapInvenFilterButtonImage[10] = LoadButtonImage("INTERFACE\\sector_inventory_buttons.sti", 19, 17, -1, 18, -1);
+	}
 	guiMapInvenFilterButton[10] = QuickCreateButton(guiMapInvenFilterButtonImage[10], INVEN_POOL_X + 371 + xResOffset, INVEN_POOL_Y + 10 + yResOffset,
 		BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
 		NULL, (GUI_CALLBACK)MapInventoryWriteEquipmentTemplate);
+	SetButtonFastHelpText(guiMapInvenFilterButton[10], pMapScreenInvenButtonHelpText[18]);
+
 	// Gear Template: Read template button
-	guiMapInvenFilterButtonImage[11] = LoadButtonImage("INTERFACE\\sector_inventory_buttons.sti", 42, 42, -1, 43, -1);
+	if (fHasGearTemplateIcons)
+	{
+		guiMapInvenFilterButtonImage[11] = LoadButtonImage("INTERFACE\\sector_inventory_buttons.sti", 42, 42, -1, 43, -1);
+	}
+	else
+	{
+		guiMapInvenFilterButtonImage[11] = LoadButtonImage("INTERFACE\\sector_inventory_buttons.sti", 19, 17, -1, 18, -1);
+	}
 	guiMapInvenFilterButton[11] = QuickCreateButton(guiMapInvenFilterButtonImage[11], INVEN_POOL_X + 406 + xResOffset, INVEN_POOL_Y + 10 + yResOffset,
 		BUTTON_TOGGLE, MSYS_PRIORITY_HIGHEST,
 		NULL, (GUI_CALLBACK)MapInventoryReadEquipmentTemplate);
+	SetButtonFastHelpText(guiMapInvenFilterButton[11], pMapScreenInvenButtonHelpText[19]);
+	// sevenfm_AI: end
 	return;
 }
 

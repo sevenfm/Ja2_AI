@@ -406,6 +406,9 @@ BOOLEAN InitPathAI(void)
 	pQueueHead = &pathQ[QHEADNDX];
 	pClosedHead = &pathQ[QPOOLNDX];
 	memset(trailCostUsed, 0, WORLD_MAX);
+	// sevenfm_AI: reset stale path display state when guiPlottedPath is reallocated (1dot13 65e18dc45)
+	gusPathShown = FALSE;
+	giPlotCnt = 0;
 	RestorePathAIToDefaults();
 	return(TRUE);
 }
@@ -537,7 +540,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 		fCamo ||
 		s->bStealthMode ||
 		AISpecialRole(s) || 
-		AIRoleMedic(s)))
+		AIRoleMedic(s) ||
+		GarrisonDefense(s)))
 		//!GuySawEnemy(s, SEEN_LAST_TURN))
 	{
 		fSneaking = TRUE;
@@ -550,6 +554,13 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			//(s->aiData.bAttitude == CUNNINGSOLO || s->aiData.bAttitude == CUNNINGAID || AISpecialRole(s) || AIRoleMedic(s)) &&
 			//!GuySawEnemy(s, SEEN_LAST_TURN) &&
 			(!(AICheckSuccessfulAttack(s, TRUE) && CountFriendsBlack(s)) && (fWornStealth || fCamo) || AISpecialRole(s) || AIRoleMedic(s) || s->bStealthMode))
+		{
+			fSmartFlanking = TRUE;
+		}
+
+		if (fAllowComplexAI &&
+			gfTurnBasedAI &&
+			GarrisonDefense(s))
 		{
 			fSmartFlanking = TRUE;
 		}
@@ -1800,6 +1811,11 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 						{
 							nextCost += 20;
 						}
+						//else if (fGarrisonDefense && (PythSpacesAway(s->sGridNo, newLoc) > TACTICAL_RANGE ||
+						//	!SightCoverAtSpot(s, newLoc, ANIM_STAND, FALSE)))
+						//{
+						//	nextCost += 20;
+						//}
 						else if (fSmartFlanking && !PathCoverAtSpot(s, newLoc, bLevel))
 						{
 							nextCost += 20;

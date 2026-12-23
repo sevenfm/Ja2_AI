@@ -68,6 +68,7 @@
 	#include "CampaignStats.h"				// added by Flugente
 
 #include "Reinforcement.h"
+#include "Feature/Reinforcements/ReinforcementLogic.h"
 
 //#define INVULNERABILITY
 
@@ -81,7 +82,6 @@
 INT32 giMaxEnemiesToRender = 40;
 INT32 giMaxMilitiaToRender = 20;//Changes depending on merc amount
 
-extern UINT8 gubReinforcementMinEnemyStaticGroupSize;
 extern BOOLEAN gfStrategicMilitiaChangesMade;
 
 extern void ResetMilitia();
@@ -221,6 +221,7 @@ typedef struct AUTORESOLVE_STRUCT
 #define CELL_ASSIGNED					0x00080000
 #define CELL_EPC							0x00100000
 #define CELL_ROBOT						0x00200000
+#define CELL_REINFORCEMENT				0x00400000 // sevenfm_AI: mark adjacent-sector reinforcing enemies for AR entry delay
 
 //Combined flags
 #define CELL_PLAYER						( CELL_MERC | CELL_MILITIA )
@@ -562,7 +563,8 @@ extern UINT8 guiDirNumber;
 
 void EnterAutoResolveMode( UINT8 ubSectorX, UINT8 ubSectorY )
 {
-	guiDirNumber = 0;
+	// sevenfm_AI: clear any deferred pre-battle militia help state when entering auto-resolve
+	ClearPendingMilitiaHelp();
 
 	//Set up mapscreen for removal
 	SetPendingNewScreen( AUTORESOLVE_SCREEN );
@@ -765,9 +767,10 @@ void AssociateEnemiesWithStrategicGroups()
 		}
 	}
 
-	ubNumAdmins = gpAR->ubAdmins - pSector->ubNumAdmins;
-	ubNumTroops = gpAR->ubTroops - pSector->ubNumTroops;
-	ubNumElites = gpAR->ubElites - pSector->ubNumElites;
+	// sevenfm_AI: saturating subtraction prevents underflow if gpAR counts were clamped to MAX_AR_TEAM_SIZE
+	ubNumAdmins = (gpAR->ubAdmins > pSector->ubNumAdmins) ? (gpAR->ubAdmins - pSector->ubNumAdmins) : 0;
+	ubNumTroops = (gpAR->ubTroops > pSector->ubNumTroops) ? (gpAR->ubTroops - pSector->ubNumTroops) : 0;
+	ubNumElites = (gpAR->ubElites > pSector->ubNumElites) ? (gpAR->ubElites - pSector->ubNumElites) : 0;
 
 	if( !ubNumElites && !ubNumTroops && !ubNumAdmins )
 	{ 
@@ -838,7 +841,7 @@ void AssociateEnemiesWithStrategicGroups()
 					//if( ubNumElites && ubNumElitesInGroup )
 					{
 						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT; // sevenfm_AI: tag reinforcement cell
 						ubNumElites--;
 						ubNumElitesInGroup--;
 					}
@@ -846,7 +849,7 @@ void AssociateEnemiesWithStrategicGroups()
 					//else if( ubNumTroops && ubNumTroopsInGroup )
 					{
 						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT; // sevenfm_AI: tag reinforcement cell
 						ubNumTroops--;
 						ubNumTroopsInGroup--;
 					}
@@ -854,7 +857,7 @@ void AssociateEnemiesWithStrategicGroups()
 					//else if( ubNumAdmins && ubNumAdminsInGroup )
 					{
 						gpEnemies[ i ].pSoldier->ubGroupID = pGroup->ubGroupID;
-						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+						gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT; // sevenfm_AI: tag reinforcement cell
 						ubNumAdmins--;
 						ubNumAdminsInGroup--;
 					}
@@ -866,19 +869,17 @@ void AssociateEnemiesWithStrategicGroups()
 
 
 // Set GroupID = 0 for the rest
+	// sevenfm_AI: guard adjacent stationary assignment with unified Auto-Resolve policy
+	if( !gGameExternalOptions.gfAllowReinforcements || !gGameExternalOptions.fAutoresolveReinforcements )
+	{
+		return;
+	}
+
 	ubDirAmount = GetAdjacentSectors( pSectors, gpAR->ubSectorX, gpAR->ubSectorY );
-	INT16 sNextSectorX, sNextSectorY;
 
 	for( ubCurrSI = 0; ubCurrSI < ubDirAmount; ubCurrSI++ )
 	{
 		pSector = &SectorInfo[ pSectors[ ubCurrSI ] ];
-
-		sNextSectorX = SECTORX(pSectors[ubCurrSI]);
-		sNextSectorY = SECTORY(pSectors[ubCurrSI]);
-
-		// sevenfm: no reinforcements from SAM, only reinforcements between town sectors with option ALLOW_REINFORCEMENTS_ONLY_IN_CITIES
-		if (!AllowReinforceSector(gWorldSectorX, gWorldSectorY, sNextSectorX, sNextSectorY))
-			continue;
 
 		ubISNumAdmins = pSector->ubNumAdmins;
 		ubISNumTroops = pSector->ubNumTroops;
@@ -886,14 +887,14 @@ void AssociateEnemiesWithStrategicGroups()
 
 		for( i = 0; i < gpAR->ubEnemies; i++ )
 		{
-			if( ubISNumAdmins + ubISNumTroops + ubISNumElites <= gubReinforcementMinEnemyStaticGroupSize ) break;
+			if( ubISNumAdmins + ubISNumTroops + ubISNumElites <= gGameExternalOptions.ubMinEnemyGarrisonRemaining ) break;
 
 			if( !(gpEnemies[ i ].uiFlags & CELL_ASSIGNED) )
 			{
 				if( gpEnemies[ i ].uiFlags & CELL_ELITE && ubISNumElites && ubNumElites )
 				{
 					gpEnemies[ i ].pSoldier->ubGroupID = 0;
-					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT;
 					gpEnemies[ i ].pSoldier->sSectorX = SECTORX( pSectors[ ubCurrSI ] );
 					gpEnemies[ i ].pSoldier->sSectorY = SECTORY( pSectors[ ubCurrSI ] );
 					ubISNumElites--;
@@ -902,7 +903,7 @@ void AssociateEnemiesWithStrategicGroups()
 				else if( gpEnemies[ i ].uiFlags & CELL_TROOP && ubISNumTroops && ubNumTroops )
 				{
 					gpEnemies[ i ].pSoldier->ubGroupID = 0;
-					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT;
 					gpEnemies[ i ].pSoldier->sSectorX = SECTORX( pSectors[ ubCurrSI ] );
 					gpEnemies[ i ].pSoldier->sSectorY = SECTORY( pSectors[ ubCurrSI ] );
 					ubISNumTroops--;
@@ -911,7 +912,7 @@ void AssociateEnemiesWithStrategicGroups()
 				else if( gpEnemies[ i ].uiFlags & CELL_ADMIN && ubISNumAdmins && ubNumAdmins )
 				{
 					gpEnemies[ i ].pSoldier->ubGroupID = 0;
-					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED;
+					gpEnemies[ i ].uiFlags |= CELL_ASSIGNED | CELL_REINFORCEMENT;
 					gpEnemies[ i ].pSoldier->sSectorX = SECTORX( pSectors[ ubCurrSI ] );
 					gpEnemies[ i ].pSoldier->sSectorY = SECTORY( pSectors[ ubCurrSI ] );
 					ubISNumAdmins--;
@@ -2400,18 +2401,37 @@ void CreateAutoResolveInterface()
 	ARCreateMilitiaSquad( &cnt, ubEliteMilitia, ubRegMilitia, ubGreenMilitia, gpAR->ubSectorX, gpAR->ubSectorY);
 
 	// Add the militia in the surrounding sectors
-	// HEADROCK HAM 3.4: Changed argument configuration.
-	GenerateDirectionInfos( gpAR->ubSectorX, gpAR->ubSectorY, &uiDirNumber, pMoveDir, FALSE, TRUE );
-	for( i=0; i<uiDirNumber; i++)
+	// sevenfm_AI: use unified Auto-Resolve militia policy, respect player "No" prompt and MIN_MILITIA_GARRISON_REMAINING
+	if( gGameExternalOptions.gfAllowReinforcements &&
+		gGameExternalOptions.fAutoresolveReinforcements &&
+		!IsMilitiaHelpDeclinedByPlayer() )
 	{
-		INT16 sX = SECTORX( pMoveDir[ i ][0] );
-		INT16 sY = SECTORY( pMoveDir[ i ][0] );
+		UINT8 ubAdjSectors[4];
+		UINT8 ubAdjInsertCodes[4];
+		uiDirNumber = GetReinforcingAdjacentSectors(
+			gpAR->ubSectorX,
+			gpAR->ubSectorY,
+			Reinforcements::Faction::Militia,
+			Reinforcements::Context::AutoResolve,
+			ubAdjSectors,
+			ubAdjInsertCodes,
+			0 );
+		for( i = 0; i < uiDirNumber; i++ )
+		{
+			INT16 sX = SECTORX( ubAdjSectors[ i ] );
+			INT16 sY = SECTORY( ubAdjSectors[ i ] );
 
-		ubEliteMilitia = MilitiaInSectorOfRank( sX, sY, ELITE_MILITIA );
-		ubRegMilitia = MilitiaInSectorOfRank( sX, sY, REGULAR_MILITIA );
-		ubGreenMilitia = MilitiaInSectorOfRank( sX, sY, GREEN_MILITIA );
+			Reinforcements::MilitiaCounts neighbor;
+			neighbor.elites = MilitiaInSectorOfRank( sX, sY, ELITE_MILITIA );
+			neighbor.regulars = MilitiaInSectorOfRank( sX, sY, REGULAR_MILITIA );
+			neighbor.greens = MilitiaInSectorOfRank( sX, sY, GREEN_MILITIA );
 
-		ARCreateMilitiaSquad( &cnt, ubEliteMilitia, ubRegMilitia, ubGreenMilitia, sX, sY );
+			Reinforcements::MilitiaCounts excess = Reinforcements::ComputeMilitiaExcess(
+				neighbor,
+				gGameExternalOptions.ubMinMilitiaGarrisonRemaining );
+
+			ARCreateMilitiaSquad( &cnt, (UINT8)excess.elites, (UINT8)excess.regulars, (UINT8)excess.greens, sX, sY );
+		}
 	}
 	if( gubEnemyEncounterCode != CREATURE_ATTACK_CODE )
 	{
@@ -2583,7 +2603,9 @@ DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"Autoresolve2");
 	LoadWorldInfoForAutoResolve(bFilename, worldRows, worldCols);
 
 	if( fDeleteForGood )
-	{ 
+	{
+		// sevenfm_AI: clear any pre-battle militia decline flag once Auto-Resolve concludes
+		ResetMilitiaHelpDeclinedFlag(); 
 		//Delete the soldier instances -- done when we are completely finished.
 
 		//KM: By request of AM, I have added this bleeding event in cases where autoresolve is
@@ -3119,10 +3141,20 @@ void CalculateAutoResolveInfo()
 
 	if( gubEnemyEncounterCode != CREATURE_ATTACK_CODE )
 	{
-//		GetNumberOfEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY,
+		// sevenfm_AI: pass Context::AutoResolve so AUTORESOLVE_REINFORCEMENTS controls Auto-Resolve independently
 		GetNumberOfEnemiesInFiveSectors( gpAR->ubSectorX, gpAR->ubSectorY,
-																&gpAR->ubAdmins, &gpAR->ubTroops, &gpAR->ubElites );
-		gpAR->ubEnemies = (UINT8)min( gpAR->ubAdmins + gpAR->ubTroops + gpAR->ubElites, MAX_AR_TEAM_SIZE );
+																&gpAR->ubAdmins, &gpAR->ubTroops, &gpAR->ubElites,
+																FALSE, Reinforcements::Context::AutoResolve );
+		// sevenfm_AI: clamp per-rank counts so CreateAutoResolveInterface never overflows gpEnemies[MAX_AR_TEAM_SIZE]
+		Reinforcements::EnemyCounts arEnemies;
+		arEnemies.admins = gpAR->ubAdmins;
+		arEnemies.troops = gpAR->ubTroops;
+		arEnemies.elites = gpAR->ubElites;
+		Reinforcements::ClampEnemyCountsToMax( arEnemies, MAX_AR_TEAM_SIZE );
+		gpAR->ubAdmins = (UINT8)arEnemies.admins;
+		gpAR->ubTroops = (UINT8)arEnemies.troops;
+		gpAR->ubElites = (UINT8)arEnemies.elites;
+		gpAR->ubEnemies = (UINT8)( gpAR->ubAdmins + gpAR->ubTroops + gpAR->ubElites );
 	}
 	else
 	{
@@ -3152,8 +3184,8 @@ void CalculateAutoResolveInfo()
 	}
 	gfTransferTacticalOppositionToAutoResolve = FALSE;
 //	gpAR->ubCivs = CountAllMilitiaInSector( gpAR->ubSectorX, gpAR->ubSectorY );
-	//gpAR->ubCivs = CountAllMilitiaInFiveSectors( gpAR->ubSectorX, gpAR->ubSectorY );
-	const UINT16 militia = CountAllMilitiaInFiveSectors(gpAR->ubSectorX, gpAR->ubSectorY);
+	// sevenfm_AI: pass Context::AutoResolve so AUTORESOLVE_REINFORCEMENTS & pre-battle decline apply consistently
+	const UINT16 militia = CountAllMilitiaInFiveSectors(gpAR->ubSectorX, gpAR->ubSectorY, Reinforcements::Context::AutoResolve);
 	gpAR->ubCivs = min(militia, MAXUINT8);
 	gpAR->ubMercs = 0;
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
@@ -4088,7 +4120,8 @@ void CalculateAttackValues()
 			pCell->usNextAttack += (UINT32)( ( i - 4 ) * 1000 );
 		}
 
-		if(i >= NumEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY	) && !(pCell->uiFlags & CELL_CREATURE) )
+		// sevenfm_AI: delay actual reinforcing enemy cells (tagged in AssociateEnemiesWithStrategicGroups) instead of rank-sorted index
+		if( (pCell->uiFlags & CELL_REINFORCEMENT) && !(pCell->uiFlags & CELL_CREATURE) )
 		{ //Extra delay if it's a reinforcement
 			pCell->usNextAttack += REINFORCMENT_ATTACK_DELAY_PER_SOLDIER_IN_SECTOR * NumEnemiesInSector( gpAR->ubSectorX, gpAR->ubSectorY	);
 		}

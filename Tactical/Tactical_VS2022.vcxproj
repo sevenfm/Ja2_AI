@@ -143,6 +143,8 @@
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsTypes.h" />
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsInternal.h" />
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsLua.h" />
+    <ClInclude Include="..\Feature\InitialInventory\InitialInventoryPolicy.h" />
+    <ClInclude Include="..\Feature\InitialInventory\InitialInventoryOptimizer.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp" />
@@ -264,12 +266,11 @@
     <ClCompile Include="XML_Drugs.cpp" />
     <ClCompile Include="XML_EnemyAmmoDrops.cpp" />
     <ClCompile Include="XML_EnemyArmourDrops.cpp" />
+    <ClCompile Include="XML_EnemyChoices.cpp" />
     <ClCompile Include="XML_EnemyExplosiveDrops.cpp" />
-    <ClCompile Include="XML_EnemyItemChoice.cpp" />
     <ClCompile Include="XML_EnemyMiscDrops.cpp" />
     <ClCompile Include="XML_EnemyNames.cpp" />
     <ClCompile Include="XML_EnemyRank.cpp" />
-    <ClCompile Include="XML_EnemyWeaponChoice.cpp" />
     <ClCompile Include="XML_EnemyWeaponDrops.cpp" />
     <ClCompile Include="XML_Explosive.cpp" />
     <ClCompile Include="XML_Food.cpp" />
@@ -317,6 +318,8 @@
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActions.cpp" />
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsXml.cpp" />
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsLua.cpp" />
+    <ClCompile Include="..\Feature\InitialInventory\InitialInventoryPolicy.cpp" />
+    <ClCompile Include="..\Feature\InitialInventory\InitialInventoryOptimizer.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{433FBCC4-F612-489C-AA28-CCD6CF27D80C}</ProjectGuid>

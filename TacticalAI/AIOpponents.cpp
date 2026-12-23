@@ -2322,7 +2322,8 @@ void PrepareThreatlist( SOLDIERTYPE *pSoldier )
 	INT32	sThreatLoc;
 	INT8	bThreatLevel;
 	INT32	iThreatCertainty;
-	INT32	iMaxThreatRange = MAX_THREAT_RANGE + AI_PATHCOST_RADIUS;
+	// sevenfm_AI: convert AI_PATHCOST_RADIUS from tiles to cell coords to match MAX_THREAT_RANGE
+	INT32	iMaxThreatRange = MAX_THREAT_RANGE + AI_PATHCOST_RADIUS * CELL_X_SIZE;
 
 	guiThreatCnt = 0;
 

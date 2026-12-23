@@ -22,7 +22,6 @@ enum DisqualificationReasons
 extern INT32 gsBoxerGridNo[ NUM_BOXERS ];
 extern UINT8 gubBoxerID[ NUM_BOXERS ];
 extern BOOLEAN gfBoxerFought[ NUM_BOXERS ];
-extern INT8 gbBoxingState;
 extern BOOLEAN gfLastBoxingMatchWonByPlayer;
 extern UINT8 gubBoxingMatchesWon;
 extern UINT8 gubBoxersRests;
@@ -38,7 +37,6 @@ extern void TriggerEndOfBoxingRecord( SOLDIERTYPE * pSolier );
 extern void BoxingMovementCheck( SOLDIERTYPE * pSoldier );
 extern void ExitBoxing( void );
 extern UINT8 BoxersAvailable( void );
-extern UINT8 BoxersAlive(void);
 extern UINT8 BoxersFoughtToday(void);
 extern void SetBoxingState( INT8 bNewState );
 extern BOOLEAN BoxerExists( void );
@@ -47,5 +45,12 @@ extern void ClearAllBoxerFlags( void );
 
 // sevenfm:
 void HealBoxers(void);
+
+// sevenfm_AI: sector/item validation and boxer lifecycle helpers
+extern BOOLEAN IsBoxingSector( void );
+extern void ResetBoxerIDs( void );
+extern BOOLEAN IsBoxerGridNo( INT32 sGridNo );
+extern INT32 CalcOfflineBoxerHealing( UINT32 uiMinutesElapsed );
+extern BOOLEAN IsLegalBoxingKnuckles( UINT16 usItem );
 
 #endif

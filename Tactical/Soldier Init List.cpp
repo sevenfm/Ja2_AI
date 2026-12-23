@@ -15,6 +15,7 @@
 #include "Random.h"
 #include "items.h"
 #include "GameSettings.h"
+#include "Feature/Reinforcements/ReinforcementLogic.h"
 
 
 #include "Map Information.h"
@@ -172,19 +173,10 @@ void RemoveSoldierNodeFromInitList( SOLDIERINITNODE *pNode )
 		delete( pNode->pDetailedPlacement );
 		pNode->pDetailedPlacement = NULL;
 	}
-	if( pNode->pSoldier )
+	// sevenfm_AI: preserve player soldiers by team instead of hardcoded ubID < 20 (1dot13 e8ab77a57)
+	if( pNode->pSoldier && pNode->pSoldier->bTeam != OUR_TEAM )
 	{
-		if( pNode->pSoldier->ubID >= 20 )
-		{
-			TacticalRemoveSoldier( pNode->pSoldier->ubID );
-		}
-		else
-		{
-			//bug if gets here and we aren't exiting the game, maybe a bug even if we are exiting (but who cares)
-			//bug exists since beginning of SVN
-			DebugBreakpoint();
-			//INT8 bug = 0;
-		}
+		TacticalRemoveSoldier( pNode->pSoldier->ubID );
 	}
 	if( pNode == gSoldierInitHead )
 	{
@@ -2879,7 +2871,7 @@ void StripEnemyDetailedPlacementsIfSectorWasPlayerLiberated()
 //#define CENTRAL_GRIDNO 13202
 //#define CENTRAL_RADIUS 30
 
-void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNumGreen, UINT8 ubNumReg, UINT8 ubNumElites )
+void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNumGreen, UINT8 ubNumReg, UINT8 ubNumElites, BOOLEAN fApplyArrivalAp )
 {
 	SOLDIERTYPE *pSoldier;
 	MAPEDGEPOINTINFO MapEdgepointInfo;
@@ -3050,8 +3042,24 @@ void AddSoldierInitListMilitiaOnEdge( UINT8 ubStrategicInsertionCode, UINT8 ubNu
 			UpdateMercInSector( pSoldier, gWorldSectorX, gWorldSectorY, 0 );
 		}
 		
+		// sevenfm_AI: apply Arrival AP% on mid-battle militia arrivals
+		if ( fApplyArrivalAp )
+		{
+			if ( gTacticalStatus.uiFlags & TURNBASED )
+			{
+				pSoldier->usSoldierFlagMask2 |= SOLDIER_REINFORCEMENT_ARRIVAL_AP;
+			}
+			else
+			{
+				pSoldier->bActionPoints = Reinforcements::ScaleArrivalActionPoints(
+					pSoldier->bActionPoints,
+					gGameExternalOptions.ubReinforcementsArrivalApPercent );
+			}
+		}
+
 		// Flugente: campaign stats
-		if ( pSoldier->bTeam == OUR_TEAM )
+		// sevenfm_AI: militia belong to MILITIA_TEAM, not OUR_TEAM
+		if ( pSoldier->bTeam == OUR_TEAM || pSoldier->bTeam == MILITIA_TEAM )
 			gCurrentIncident.usIncidentFlags |= INCIDENT_REINFORCEMENTS_PLAYERSIDE;
 		else
 			gCurrentIncident.usIncidentFlags |= INCIDENT_REINFORCEMENTS_ENEMY;

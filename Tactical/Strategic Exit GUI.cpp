@@ -116,7 +116,8 @@ INT32   gsWarpGridNo;
 //		and calculated upon entry to this function instead of passing in multiple arguments and calculating it prior.
 BOOLEAN InternalInitSectorExitMenu( UINT8 ubDirection, INT32 sAdditionalData )//dnl ch56 151009
 {
-	UINT32 uiTraverseTimeInMinutes;
+	// sevenfm_AI: initialize traverse time to avoid uninitialized stack reads
+	UINT32 uiTraverseTimeInMinutes = 0;
 	SOLDIERTYPE *pSoldier;
 	INT32 i;
 	SGPRect	aRect;

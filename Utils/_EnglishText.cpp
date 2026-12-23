@@ -3941,6 +3941,8 @@ STR16 pMapScreenInvenButtonHelpText[] =
 	// 16 - 20
 	L"|L|e|f|t |C|l|i|c|k: Toggle Misc. Items\n|R|i|g|h|t |C|l|i|c|k: Show only Misc. Items", // HEADROCK HAM 5: Filter Button
 	L"Toggle Move Item Display\nON: |T|A|B+|C|l|i|c|k on item to set move restriction\nOFF: |T|A|B+|C|l|i|c|k on item to set militia restriction", // Flugente: move item display
+	L"Save gear template", // sevenfm_AI: gear template save button
+	L"Load gear template", // sevenfm_AI: gear template load button
 };
 
 STR16 pMapScreenBottomFastHelp[] =
@@ -8199,7 +8201,7 @@ STR16	szFoodTextStr[]=
 	L"%s's strength was damaged due to lack of water!",
 	L"%s's health was damaged due to excessive drinking!",
 	L"%s's health was damaged due to lack of water!",
-	// Gemini: fix missing comma that shifted STR_FOOD_HUNGRY/STR_FOOD_THIRSTY out of bounds
+	// sevenfm_AI: fix missing comma that shifted STR_FOOD_HUNGRY/STR_FOOD_THIRSTY out of bounds
 	L"Sectorwide canteen filling not possible, Food System is off!",
 	L"%s is hungry!",
 	L"%s is thirsty!",
@@ -9059,6 +9061,7 @@ STR16 szIMPGearPocketText[] =
 	L"Left click to select item / Right click to close window",
 };
 
+// sevenfm_AI: compile-time string-table size guards
 // travnik: interactive actions - Flugente port (r8278). Defined before the size guards below.
 STR16	szInteractiveActionText[] =
 {

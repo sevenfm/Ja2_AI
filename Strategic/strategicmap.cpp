@@ -28,6 +28,7 @@
 	#include "renderworld.h"
 	#include "gamescreen.h"
 	#include "game clock.h"
+	#include "Feature/Reinforcements/ReinforcementState.h"
 	#include "Soldier Init List.h"
 	#include "strategic turns.h"
 	#include "merc entering.h"
@@ -56,7 +57,6 @@
 	#include "Queen Command.h"
 	#include "cursor control.h"
 	#include "PreBattle Interface.h"
-	#include "Shade Table Util.h"
 	#include "Scheduling.h"
 	#include "gameloop.h"
 	#include "Random.h"
@@ -90,6 +90,7 @@
 	#include "Strategic Event Handler.h"
 	#include "MessageBoxScreen.h"
 	#include "interface dialogue.h"
+	#include "Boxing.h"
 	#include "Map Screen Interface.h"
 	#include "history.h"
 	#include "Bullets.h"
@@ -407,8 +408,6 @@ extern void HandleRPCDescription( );
 	UINT32 uiLoadMapTilesetTime;
 	UINT32 uiLoadMapLightsTime;
 	UINT32 uiBuildShadeTableTime;
-	UINT32 uiNumTablesSaved;
-	UINT32 uiNumTablesLoaded;
 	UINT32 uiNumImagesReloaded;
 	#include "render dirty.h"
 	#include "tiledat.h"
@@ -1699,19 +1698,6 @@ void EndLoadScreen( )
 
 	uiPercentage = uiNumImagesReloaded * 100 / giNumberOfTileTypes;
 	timeResults << "  2)  " << uiPercentage << "% of the tileset images were actually reloaded." << sgp::endl;
-	if ( ( uiNumTablesSaved+uiNumTablesLoaded ) != 0 )
-	{
-		uiPercentage = uiNumTablesSaved * 100 / (uiNumTablesSaved+uiNumTablesLoaded);
-	}
-	else
-	{
-		uiPercentage = 0;
-	}
-	timeResults << "  3)  Of that, " << uiPercentage << "% of the shade tables were generated (not loaded)." << sgp::endl;
-	if( gfForceBuildShadeTables )
-	{
-		timeResults << "  NOTE:  Force building of shadetables enabled on this local computer." << sgp::endl;
-	}
 
 	//Unaccounted
 	uiUnaccounted = uiLoadWorldTime - uiTrashWorldTime - uiLoadMapTilesetTime - uiLoadMapLightsTime;
@@ -2528,6 +2514,8 @@ void PrepareLoadedSector()
 #ifdef _DEBUG
 	LogAssertDiagnostic( "PrepareLoadedSector: begin" );
 #endif
+	// sevenfm_AI: reset per-battle reinforcement wave timers, militia origins, and arrival AP flags on sector load
+	Reinforcements::State::ResetForBattle();
 
 	BOOLEAN fEnemyPresenceInThisSector = FALSE;
 	BOOLEAN fAddCivs = TRUE;
@@ -2848,6 +2836,11 @@ void HandleQuestCodeOnSectorEntry( INT16 sNewSectorX, INT16 sNewSectorY, INT8 bN
 
 void HandleQuestCodeOnSectorExit( INT16 sOldSectorX, INT16 sOldSectorY, INT8 bOldSectorZ )
 {
+	// sevenfm_AI: clear cached boxer soldier IDs when leaving San Mona boxing sector (D5)
+	if ( sOldSectorX == BOXING_SECTOR_X && sOldSectorY == BOXING_SECTOR_Y && bOldSectorZ == BOXING_SECTOR_Z )
+	{
+		ResetBoxerIDs();
+	}
 
 #ifdef JA2UB
 SOLDIERTYPE *pSoldier=NULL;
@@ -4837,7 +4830,8 @@ BOOLEAN OKForSectorExit( INT8 bExitDirection, INT32 usAdditionalData, UINT32 *pu
 					{
 						*puiTraverseTimeInMinutes = GetSectorMvtTimeForGroup( (UINT8)SECTOR( pGroup->ubSectorX, pGroup->ubSectorY ), bExitDirection, pGroup );
 					}
-					else if( gbWorldSectorZ > 1 )
+					// sevenfm_AI: include Z == 1 underground sectors (previously > 1 left traverse time uninitialized)
+					else if( gbWorldSectorZ > 0 )
 					{ //We are attempting to traverse in an underground environment.  We need to use a complete different
 						//method.  When underground, all sectors are instantly adjacent.
 						*puiTraverseTimeInMinutes = UndergroundTacticalTraversalTime( bExitDirection );
