@@ -1851,10 +1851,11 @@ static void HandleMercsWaitingToExitSector( void )
     }
 }
 
-BOOLEAN ExecuteOverhead( )
+// sevenfm_AI: removed unused BOOLEAN return value from ExecuteOverhead (ported from 1dot13)
+void ExecuteOverhead( )
 {
     if( !COUNTERDONE( TOVERHEAD ) )
-        return TRUE; // FIXME: return value is ignored and should be void
+        return;
     RESETCOUNTER( TOVERHEAD );
 
     UINT32                          cnt;
@@ -1991,7 +1992,7 @@ BOOLEAN ExecuteOverhead( )
                 gubNPCAPBudget = 0;
                 gubNPCDistLimit = 0;
 
-                return( TRUE );
+                return;
             }
         }
     }
@@ -2011,7 +2012,6 @@ BOOLEAN ExecuteOverhead( )
     // reset these AI-related global variables to 0 to ensure they don't interfere with the UI
     gubNPCAPBudget = 0;
     gubNPCDistLimit = 0;
-    return( TRUE );
 }
 
 void HaltGuyFromNewGridNoBecauseOfNoAPs( SOLDIERTYPE *pSoldier )

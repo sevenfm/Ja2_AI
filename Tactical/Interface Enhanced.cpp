@@ -4293,6 +4293,36 @@ void DrawArmorStats( OBJECTTYPE * gpItemDescObject )
 	}
 }
 
+// sevenfm_AI: share icon and value row definitions for advanced camo/stealth/hearing/vision bonuses (ported from 1dot13)
+static INT16 GetAdvancedHearingRangeBonus( SOLDIERTYPE *, OBJECTTYPE *pObj ) { return GetItemHearingRangeBonus( pObj ); }
+static INT16 GetAdvancedVisionGeneralBonus( SOLDIERTYPE *, OBJECTTYPE *pObj ) { return GetItemVisionRangeBonus( pObj, 0 ); }
+static INT16 GetAdvancedVisionNightBonus( SOLDIERTYPE *, OBJECTTYPE *pObj ) { return GetItemVisionRangeBonus( pObj, 2 ); }
+static INT16 GetAdvancedVisionDayBonus( SOLDIERTYPE *, OBJECTTYPE *pObj ) { return GetItemVisionRangeBonus( pObj, 1 ); }
+static INT16 GetAdvancedVisionBrightLightBonus( SOLDIERTYPE *, OBJECTTYPE *pObj ) { return GetItemVisionRangeBonus( pObj, 3 ); }
+static INT16 GetAdvancedVisionCaveBonus( SOLDIERTYPE *, OBJECTTYPE *pObj ) { return GetItemVisionRangeBonus( pObj, 4 ); }
+
+struct AdvancedBonusRow
+{
+	UINT16 icon;
+	INT16 (*getBonus)( SOLDIERTYPE *, OBJECTTYPE * );
+};
+
+static const AdvancedBonusRow gAdvancedBonusRows[] =
+{
+	{ 32, GetCamoBonus },
+	{ 33, GetUrbanCamoBonus },
+	{ 34, GetDesertCamoBonus },
+	{ 35, GetSnowCamoBonus },
+	{ 36, GetStealthBonus },
+	{ 37, GetAdvancedHearingRangeBonus },
+	{ 38, GetAdvancedVisionGeneralBonus },
+	{ 39, GetAdvancedVisionNightBonus },
+	{ 40, GetAdvancedVisionDayBonus },
+	{ 41, GetAdvancedVisionBrightLightBonus },
+	{ 42, GetAdvancedVisionCaveBonus },
+};
+static const size_t gNumAdvancedBonusRows = sizeof(gAdvancedBonusRows) / sizeof(gAdvancedBonusRows[0]);
+
 void DrawAdvancedStats( OBJECTTYPE * gpItemDescObject )
 {
 	if (gubDescBoxPage != 2)
@@ -4836,123 +4866,19 @@ void DrawAdvancedStats( OBJECTTYPE * gpItemDescObject )
 		cnt++;
 	}
 
-	///////////////////// WOODLAND CAMO
-	if ( (GetCamoBonus( gpItemDescSoldier, gpItemDescObject ) != 0 ) ||
-		( fComparisonMode && GetCamoBonus( gpItemDescSoldier, gpComparedItemDescObject ) != 0 ) )
+	// sevenfm_AI: render advanced camo/stealth/hearing/vision bonus icons from shared table (ported from 1dot13)
+	for ( size_t rowIdx = 0; rowIdx < gNumAdvancedBonusRows; ++rowIdx )
 	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, 32, gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX, gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
-		cnt++;
-	}
+		const AdvancedBonusRow& row = gAdvancedBonusRows[rowIdx];
+		if ( row.getBonus( gpItemDescSoldier, gpItemDescObject ) == 0 &&
+			(!fComparisonMode || row.getBonus( gpItemDescSoldier, gpComparedItemDescObject ) == 0) )
+			continue;
 
-	///////////////////// URBAN CAMO
-	if ( (GetUrbanCamoBonus( gpItemDescSoldier, gpItemDescObject ) != 0 ) ||
-		( fComparisonMode && GetUrbanCamoBonus( gpItemDescSoldier, gpComparedItemDescObject ) != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
+		if ( cnt >= sFirstLine && cnt < sLastLine )
 		{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, 33, gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX, gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
-		cnt++;
-	}
-
-	///////////////////// DESERT CAMO
-	if ( (GetDesertCamoBonus( gpItemDescSoldier, gpItemDescObject ) != 0 ) ||
-		( fComparisonMode && GetDesertCamoBonus( gpItemDescSoldier, gpComparedItemDescObject ) != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, 34, gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX, gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
-		cnt++;
-	}
-
-	///////////////////// SNOW CAMO
-	if ( (GetSnowCamoBonus( gpItemDescSoldier, gpItemDescObject ) != 0 ) ||
-		( fComparisonMode && GetSnowCamoBonus( gpItemDescSoldier, gpComparedItemDescObject ) != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, 35, gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX, gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
-		cnt++;
-	}
-
-	///////////////////// STEALTH MODIFIER
-	if ( (GetStealthBonus( gpItemDescSoldier, gpItemDescObject ) != 0 ) ||
-		( fComparisonMode && GetStealthBonus( gpItemDescSoldier, gpComparedItemDescObject ) != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, 36, gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX, gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
-		cnt++;
-	}
-
-	///////////////////// HEARING RANGE MODIFIER
-	if ( (GetItemHearingRangeBonus( gpItemDescObject ) != 0 ) ||
-		( fComparisonMode && GetItemHearingRangeBonus( gpComparedItemDescObject ) != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, 37, gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX, gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
-		cnt++;
-	}
-
-	///////////////////// VISION RANGE MODIFIER
-	if ( (GetItemVisionRangeBonus( gpItemDescObject, 0 ) != 0 ) ||
-		( fComparisonMode && GetItemVisionRangeBonus( gpComparedItemDescObject, 0 ) != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, 38, gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX, gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
-		cnt++;
-	}
-
-	///////////////////// NIGHT VISION RANGE MODIFIER
-	if ( (GetItemVisionRangeBonus( gpItemDescObject, 2 ) != 0 ) ||
-		( fComparisonMode && GetItemVisionRangeBonus( gpComparedItemDescObject, 2 ) != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, 39, gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX, gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
-		cnt++;
-	}
-
-	///////////////////// DAY VISION RANGE MODIFIER
-	if ( (GetItemVisionRangeBonus( gpItemDescObject, 1 ) != 0 ) ||
-		( fComparisonMode && GetItemVisionRangeBonus( gpComparedItemDescObject, 1 ) != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, 40, gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX, gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
-		cnt++;
-	}
-
-	///////////////////// BRIGHT LIGHT VISION RANGE MODIFIER
-	if ( (GetItemVisionRangeBonus( gpItemDescObject, 3 ) != 0 ) ||
-		( fComparisonMode && GetItemVisionRangeBonus( gpComparedItemDescObject, 3 ) != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, 41, gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX, gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
-		cnt++;
-	}
-
-	///////////////////// CAVE VISION RANGE MODIFIER
-	if ( (GetItemVisionRangeBonus( gpItemDescObject, 4 ) != 0 ) ||
-		( fComparisonMode && GetItemVisionRangeBonus( gpComparedItemDescObject, 4 ) != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, 42, gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX, gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
+			BltVideoObjectFromIndex( guiSAVEBUFFER, guiItemInfoAdvancedIcon, row.icon,
+				gItemDescAdvRegions[cnt-sFirstLine][0].sLeft + sOffsetX,
+				gItemDescAdvRegions[cnt-sFirstLine][0].sTop + sOffsetY, VO_BLT_SRCTRANSPARENCY, NULL );
 		}
 		cnt++;
 	}
@@ -11561,769 +11487,58 @@ void DrawAdvancedValues( OBJECTTYPE *gpItemDescObject )
 		cnt++;
 	}
 
-	///////////////////// WOODLAND CAMO
-	iModifier[0] = GetCamoBonus( gpItemDescSoldier, gpItemDescObject );
-	iModifier[1] = iModifier[0];
-	iModifier[2] = iModifier[0];
-	if( fComparisonMode )
+	// sevenfm_AI: render advanced camo/stealth/hearing/vision bonus values from shared table (ported from 1dot13)
+	for ( size_t rowIdx = 0; rowIdx < gNumAdvancedBonusRows; ++rowIdx )
 	{
-		iComparedModifier[0] = GetCamoBonus( gpItemDescSoldier, gpComparedItemDescObject );
-		iComparedModifier[1] = iComparedModifier[0];
-		iComparedModifier[2] = iComparedModifier[0];
-	}
-	if (iModifier[0] != 0 || ( fComparisonMode && iComparedModifier[0] != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
+		const AdvancedBonusRow& row = gAdvancedBonusRows[rowIdx];
+		const INT32 bonus = row.getBonus( gpItemDescSoldier, gpItemDescObject );
+		const INT32 compared = fComparisonMode ? row.getBonus( gpItemDescSoldier, gpComparedItemDescObject ) : 0;
+		if ( bonus == 0 && (!fComparisonMode || compared == 0) )
+			continue;
+
+		if ( cnt >= sFirstLine && cnt < sLastLine )
 		{
 			// Set Y coordinates
 			sTop = gItemDescAdvRegions[cnt-sFirstLine][1].sTop;
-			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;		
+			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;
+
+			const INT32 value = fComparisonMode ? (compared - bonus) : bonus;
 
 			// Print Values
-			for (UINT8 cnt2 = 0; cnt2 < 3; cnt2++)
+			for ( UINT8 cnt2 = 0; cnt2 < 3; cnt2++ )
 			{
-				if (UsingNewCTHSystem() == false && cnt2 > 0)
+				if ( UsingNewCTHSystem() == false && cnt2 > 0 )
 					break;
 				SetFontForeground( 5 );
 				sLeft = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sLeft;
 				sWidth = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sRight - sLeft;
-				if( fComparisonMode )
-				{
-					iModifier[cnt2] = iComparedModifier[cnt2] - iModifier[cnt2];
-				}
-				if (iModifier[cnt2] > 0)
+				if ( value > 0 )
 				{
 					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-					swprintf( pStr, L"+%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
+					swprintf( pStr, L"+%d%%", value );
 				}
-				else if (iModifier[cnt2] < 0)
+				else if ( value < 0 )
 				{
 					SetFontForeground( ITEMDESC_FONTNEGATIVE );
-					swprintf( pStr, L"%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
+					swprintf( pStr, L"%d%%", value );
 				}
-				else if( fComparisonMode )
+				else if ( fComparisonMode )
 				{
 					swprintf( pStr, L"=" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
 				}
 				else
 				{
 					swprintf( pStr, L"--" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
 				}
-				mprintf( usX, usY, pStr );
-			}
-		}
-		cnt++;
-	}
-
-	///////////////////// URBAN CAMO
-	iModifier[0] = GetUrbanCamoBonus( gpItemDescSoldier, gpItemDescObject );
-	iModifier[1] = iModifier[0];
-	iModifier[2] = iModifier[0];
-	if( fComparisonMode )
-	{
-		iComparedModifier[0] = GetUrbanCamoBonus( gpItemDescSoldier, gpComparedItemDescObject );
-		iComparedModifier[1] = iComparedModifier[0];
-		iComparedModifier[2] = iComparedModifier[0];
-	}
-	if (iModifier[0] != 0 || ( fComparisonMode && iComparedModifier[0] != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			// Set Y coordinates
-			sTop = gItemDescAdvRegions[cnt-sFirstLine][1].sTop;
-			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;		
-
-			// Print Values
-			for (UINT8 cnt2 = 0; cnt2 < 3; cnt2++)
-			{
-				if (UsingNewCTHSystem() == false && cnt2 > 0)
-					break;
-				SetFontForeground( 5 );
-				sLeft = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sLeft;
-				sWidth = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sRight - sLeft;
-				if( fComparisonMode )
+				FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY );
+				// Center the visible text before escaping the percent sign for mprintf.
+				if ( value != 0 )
 				{
-					iModifier[cnt2] = iComparedModifier[cnt2] - iModifier[cnt2];
-				}
-				if (iModifier[cnt2] > 0)
-				{
-					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-					swprintf( pStr, L"+%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
 					#ifdef CHINESE
 						wcscat( pStr, ChineseSpecString1 );
 					#else
 						wcscat( pStr, L"%" );
 					#endif
-				}
-				else if (iModifier[cnt2] < 0)
-				{
-					SetFontForeground( ITEMDESC_FONTNEGATIVE );
-					swprintf( pStr, L"%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if( fComparisonMode )
-				{
-					swprintf( pStr, L"=" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					swprintf( pStr, L"--" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				mprintf( usX, usY, pStr );
-			}
-		}
-		cnt++;
-	}
-
-	///////////////////// DESERT CAMO
-	iModifier[0] = GetDesertCamoBonus( gpItemDescSoldier, gpItemDescObject );
-	iModifier[1] = iModifier[0];
-	iModifier[2] = iModifier[0];
-	if( fComparisonMode )
-	{
-		iComparedModifier[0] = GetDesertCamoBonus( gpItemDescSoldier, gpComparedItemDescObject );
-		iComparedModifier[1] = iComparedModifier[0];
-		iComparedModifier[2] = iComparedModifier[0];
-	}
-	if (iModifier[0] != 0 || ( fComparisonMode && iComparedModifier[0] != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			// Set Y coordinates
-			sTop = gItemDescAdvRegions[cnt-sFirstLine][1].sTop;
-			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;		
-
-			// Print Values
-			for (UINT8 cnt2 = 0; cnt2 < 3; cnt2++)
-			{
-				if (UsingNewCTHSystem() == false && cnt2 > 0)
-					break;
-				SetFontForeground( 5 );
-				sLeft = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sLeft;
-				sWidth = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sRight - sLeft;
-				if( fComparisonMode )
-				{
-					iModifier[cnt2] = iComparedModifier[cnt2] - iModifier[cnt2];
-				}
-				if (iModifier[cnt2] > 0)
-				{
-					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-					swprintf( pStr, L"+%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if (iModifier[cnt2] < 0)
-				{
-					SetFontForeground( ITEMDESC_FONTNEGATIVE );
-					swprintf( pStr, L"%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if( fComparisonMode )
-				{
-					swprintf( pStr, L"=" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					swprintf( pStr, L"--" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				mprintf( usX, usY, pStr );
-			}
-		}
-		cnt++;
-	}
-
-	///////////////////// SNOW CAMO
-	iModifier[0] = GetSnowCamoBonus( gpItemDescSoldier, gpItemDescObject );
-	iModifier[1] = iModifier[0];
-	iModifier[2] = iModifier[0];
-	if( fComparisonMode )
-	{
-		iComparedModifier[0] = GetSnowCamoBonus( gpItemDescSoldier, gpComparedItemDescObject );
-		iComparedModifier[1] = iComparedModifier[0];
-		iComparedModifier[2] = iComparedModifier[0];
-	}
-	if (iModifier[0] != 0 || ( fComparisonMode && iComparedModifier[0] != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			// Set Y coordinates
-			sTop = gItemDescAdvRegions[cnt-sFirstLine][1].sTop;
-			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;		
-
-			// Print Values
-			for (UINT8 cnt2 = 0; cnt2 < 3; cnt2++)
-			{
-				if (UsingNewCTHSystem() == false && cnt2 > 0)
-					break;
-				SetFontForeground( 5 );
-				sLeft = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sLeft;
-				sWidth = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sRight - sLeft;
-				if( fComparisonMode )
-				{
-					iModifier[cnt2] = iComparedModifier[cnt2] - iModifier[cnt2];
-				}
-				if (iModifier[cnt2] > 0)
-				{
-					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-					swprintf( pStr, L"+%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if (iModifier[cnt2] < 0)
-				{
-					SetFontForeground( ITEMDESC_FONTNEGATIVE );
-					swprintf( pStr, L"%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if( fComparisonMode )
-				{
-					swprintf( pStr, L"=" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					swprintf( pStr, L"--" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				mprintf( usX, usY, pStr );
-			}
-		}
-		cnt++;
-	}
-
-	///////////////////// STEALTH MODIFIER
-	iModifier[0] = GetStealthBonus( gpItemDescSoldier, gpItemDescObject );
-	iModifier[1] = iModifier[0];
-	iModifier[2] = iModifier[0];
-	if( fComparisonMode )
-	{
-		iComparedModifier[0] = GetStealthBonus( gpItemDescSoldier, gpComparedItemDescObject );
-		iComparedModifier[1] = iComparedModifier[0];
-		iComparedModifier[2] = iComparedModifier[0];
-	}
-	if (iModifier[0] != 0 || ( fComparisonMode && iComparedModifier[0] != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			// Set Y coordinates
-			sTop = gItemDescAdvRegions[cnt-sFirstLine][1].sTop;
-			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;		
-
-			// Print Values
-			for (UINT8 cnt2 = 0; cnt2 < 3; cnt2++)
-			{
-				if (UsingNewCTHSystem() == false && cnt2 > 0)
-					break;
-				SetFontForeground( 5 );
-				sLeft = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sLeft;
-				sWidth = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sRight - sLeft;
-				if( fComparisonMode )
-				{
-					iModifier[cnt2] = iComparedModifier[cnt2] - iModifier[cnt2];
-				}
-				if (iModifier[cnt2] > 0)
-				{
-					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-					swprintf( pStr, L"+%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if (iModifier[cnt2] < 0)
-				{
-					SetFontForeground( ITEMDESC_FONTNEGATIVE );
-					swprintf( pStr, L"%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if( fComparisonMode )
-				{
-					swprintf( pStr, L"=" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					swprintf( pStr, L"--" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				mprintf( usX, usY, pStr );
-			}
-		}
-		cnt++;
-	}
-
-	///////////////////// HEARING RANGE MODIFIER
-	iModifier[0] = GetItemHearingRangeBonus( gpItemDescObject );
-	iModifier[1] = iModifier[0];
-	iModifier[2] = iModifier[0];
-	if( fComparisonMode )
-	{
-		iComparedModifier[0] = GetItemHearingRangeBonus( gpComparedItemDescObject );
-		iComparedModifier[1] = iComparedModifier[0];
-		iComparedModifier[2] = iComparedModifier[0];
-	}
-	if (iModifier[0] != 0 || ( fComparisonMode && iComparedModifier[0] != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			// Set Y coordinates
-			sTop = gItemDescAdvRegions[cnt-sFirstLine][1].sTop;
-			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;		
-
-			// Print Values
-			for (UINT8 cnt2 = 0; cnt2 < 3; cnt2++)
-			{
-				if (UsingNewCTHSystem() == false && cnt2 > 0)
-					break;
-				SetFontForeground( 5 );
-				sLeft = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sLeft;
-				sWidth = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sRight - sLeft;
-				if( fComparisonMode )
-				{
-					iModifier[cnt2] = iComparedModifier[cnt2] - iModifier[cnt2];
-				}
-				if (iModifier[cnt2] > 0)
-				{
-					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-					swprintf( pStr, L"+%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if (iModifier[cnt2] < 0)
-				{
-					SetFontForeground( ITEMDESC_FONTNEGATIVE );			
-					swprintf( pStr, L"%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if( fComparisonMode )
-				{
-					swprintf( pStr, L"=" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					swprintf( pStr, L"--" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				mprintf( usX, usY, pStr );
-			}
-		}
-		cnt++;
-	}
-
-	///////////////////// VISION RANGE MODIFIER
-	iModifier[0] = GetItemVisionRangeBonus( gpItemDescObject, 0 );
-	iModifier[1] = iModifier[0];
-	iModifier[2] = iModifier[0];
-	if( fComparisonMode )
-	{
-		iComparedModifier[0] = GetItemVisionRangeBonus( gpComparedItemDescObject, 0 );
-		iComparedModifier[1] = iComparedModifier[0];
-		iComparedModifier[2] = iComparedModifier[0];
-	}
-	if (iModifier[0] != 0 || ( fComparisonMode && iComparedModifier[0] != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			// Set Y coordinates
-			sTop = gItemDescAdvRegions[cnt-sFirstLine][1].sTop;
-			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;		
-
-			// Print Values
-			for (UINT8 cnt2 = 0; cnt2 < 3; cnt2++)
-			{
-				if (UsingNewCTHSystem() == false && cnt2 > 0)
-					break;
-				SetFontForeground( 5 );
-				sLeft = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sLeft;
-				sWidth = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sRight - sLeft;
-				if( fComparisonMode )
-				{
-					iModifier[cnt2] = iComparedModifier[cnt2] - iModifier[cnt2];
-				}
-				if (iModifier[cnt2] > 0)
-				{
-					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-					swprintf( pStr, L"+%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if (iModifier[cnt2] < 0)
-				{
-					SetFontForeground( ITEMDESC_FONTNEGATIVE );
-					swprintf( pStr, L"%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if( fComparisonMode )
-				{
-					swprintf( pStr, L"=" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					swprintf( pStr, L"--" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				mprintf( usX, usY, pStr );
-			}
-		}
-		cnt++;
-	}
-
-	///////////////////// NIGHT VISION RANGE MODIFIER
-	iModifier[0] = GetItemVisionRangeBonus( gpItemDescObject, 2 );
-	iModifier[1] = iModifier[0];
-	iModifier[2] = iModifier[0];
-	if( fComparisonMode )
-	{
-		iComparedModifier[0] = GetItemVisionRangeBonus( gpComparedItemDescObject, 2 );
-		iComparedModifier[1] = iComparedModifier[0];
-		iComparedModifier[2] = iComparedModifier[0];
-	}
-	if (iModifier[0] != 0 || ( fComparisonMode && iComparedModifier[0] != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			// Set Y coordinates
-			sTop = gItemDescAdvRegions[cnt-sFirstLine][1].sTop;
-			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;		
-
-			// Print Values
-			for (UINT8 cnt2 = 0; cnt2 < 3; cnt2++)
-			{
-				if (UsingNewCTHSystem() == false && cnt2 > 0)
-					break;
-				SetFontForeground( 5 );
-				sLeft = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sLeft;
-				sWidth = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sRight - sLeft;
-				if( fComparisonMode )
-				{
-					iModifier[cnt2] = iComparedModifier[cnt2] - iModifier[cnt2];
-				}
-				if (iModifier[cnt2] > 0)
-				{
-					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-					swprintf( pStr, L"+%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if (iModifier[cnt2] < 0)
-				{
-					SetFontForeground( ITEMDESC_FONTNEGATIVE );
-					swprintf( pStr, L"%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if( fComparisonMode )
-				{
-					swprintf( pStr, L"=" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					swprintf( pStr, L"--" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				mprintf( usX, usY, pStr );
-			}
-		}
-		cnt++;
-	}
-
-	///////////////////// DAY VISION RANGE MODIFIER
-	iModifier[0] = GetItemVisionRangeBonus( gpItemDescObject, 1 );
-	iModifier[1] = iModifier[0];
-	iModifier[2] = iModifier[0];
-	if( fComparisonMode )
-	{
-		iComparedModifier[0] = GetItemVisionRangeBonus( gpComparedItemDescObject, 1 );
-		iComparedModifier[1] = iComparedModifier[0];
-		iComparedModifier[2] = iComparedModifier[0];
-	}
-	if (iModifier[0] != 0 || ( fComparisonMode && iComparedModifier[0] != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			// Set Y coordinates
-			sTop = gItemDescAdvRegions[cnt-sFirstLine][1].sTop;
-			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;		
-
-			// Print Values
-			for (UINT8 cnt2 = 0; cnt2 < 3; cnt2++)
-			{
-				if (UsingNewCTHSystem() == false && cnt2 > 0)
-					break;
-				SetFontForeground( 5 );
-				sLeft = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sLeft;
-				sWidth = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sRight - sLeft;
-				if( fComparisonMode )
-				{
-					iModifier[cnt2] = iComparedModifier[cnt2] - iModifier[cnt2];
-				}
-				if (iModifier[cnt2] > 0)
-				{
-					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-					swprintf( pStr, L"+%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if (iModifier[cnt2] < 0)
-				{
-					SetFontForeground( ITEMDESC_FONTNEGATIVE );
-					swprintf( pStr, L"%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if( fComparisonMode )
-				{
-					swprintf( pStr, L"=" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					swprintf( pStr, L"--" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				mprintf( usX, usY, pStr );
-			}
-		}
-		cnt++;
-	}
-
-	///////////////////// BRIGHT LIGHT VISION RANGE MODIFIER
-	iModifier[0] = GetItemVisionRangeBonus( gpItemDescObject, 3 );
-	iModifier[1] = iModifier[0];
-	iModifier[2] = iModifier[0];
-	if( fComparisonMode )
-	{
-		iComparedModifier[0] = GetItemVisionRangeBonus( gpComparedItemDescObject, 3 );
-		iComparedModifier[1] = iComparedModifier[0];
-		iComparedModifier[2] = iComparedModifier[0];
-	}
-	if (iModifier[0] != 0 || ( fComparisonMode && iComparedModifier[0] != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			// Set Y coordinates
-			sTop = gItemDescAdvRegions[cnt-sFirstLine][1].sTop;
-			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;		
-
-			// Print Values
-			for (UINT8 cnt2 = 0; cnt2 < 3; cnt2++)
-			{
-				if (UsingNewCTHSystem() == false && cnt2 > 0)
-					break;
-				SetFontForeground( 5 );
-				sLeft = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sLeft;
-				sWidth = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sRight - sLeft;
-				if( fComparisonMode )
-				{
-					iModifier[cnt2] = iComparedModifier[cnt2] - iModifier[cnt2];
-				}
-				if (iModifier[cnt2] > 0)
-				{
-					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-					swprintf( pStr, L"+%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if (iModifier[cnt2] < 0)
-				{
-					SetFontForeground( ITEMDESC_FONTNEGATIVE );
-					swprintf( pStr, L"%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if( fComparisonMode )
-				{
-					swprintf( pStr, L"=" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					swprintf( pStr, L"--" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				mprintf( usX, usY, pStr );
-			}
-		}
-		cnt++;
-	}
-
-	///////////////////// CAVE VISION RANGE MODIFIER
-	iModifier[0] = GetItemVisionRangeBonus( gpItemDescObject, 4 );
-	iModifier[1] = iModifier[0];
-	iModifier[2] = iModifier[0];
-	if( fComparisonMode )
-	{
-		iComparedModifier[0] = GetItemVisionRangeBonus( gpComparedItemDescObject, 4 );
-		iComparedModifier[1] = iComparedModifier[0];
-		iComparedModifier[2] = iComparedModifier[0];
-	}
-	if (iModifier[0] != 0 || ( fComparisonMode && iComparedModifier[0] != 0 ) )
-	{
-		if (cnt >= sFirstLine && cnt < sLastLine)
-		{
-			// Set Y coordinates
-			sTop = gItemDescAdvRegions[cnt-sFirstLine][1].sTop;
-			sHeight = gItemDescAdvRegions[cnt-sFirstLine][1].sBottom - sTop;		
-
-			// Print Values
-			for (UINT8 cnt2 = 0; cnt2 < 3; cnt2++)
-			{
-				if (UsingNewCTHSystem() == false && cnt2 > 0)
-					break;
-				SetFontForeground( 5 );
-				sLeft = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sLeft;
-				sWidth = gItemDescAdvRegions[cnt-sFirstLine][cnt2+1].sRight - sLeft;
-				if( fComparisonMode )
-				{
-					iModifier[cnt2] = iComparedModifier[cnt2] - iModifier[cnt2];
-				}
-				if (iModifier[cnt2] > 0)
-				{
-					SetFontForeground( ITEMDESC_FONTPOSITIVE );
-					swprintf( pStr, L"+%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if (iModifier[cnt2] < 0)
-				{
-					SetFontForeground( ITEMDESC_FONTNEGATIVE );
-					swprintf( pStr, L"%d", iModifier[cnt2] );
-					wcscat( pStr, L"%" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-					#ifdef CHINESE
-						wcscat( pStr, ChineseSpecString1 );
-					#else
-						wcscat( pStr, L"%" );
-					#endif
-				}
-				else if( fComparisonMode )
-				{
-					swprintf( pStr, L"=" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
-				}
-				else
-				{
-					swprintf( pStr, L"--" );
-					FindFontCenterCoordinates( sLeft, sTop, sWidth, sHeight, pStr, BLOCKFONT2, &usX, &usY);
 				}
 				mprintf( usX, usY, pStr );
 			}
