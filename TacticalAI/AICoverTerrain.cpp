@@ -31,15 +31,208 @@
 #include "Keys.h"
 #include "Rain.h"
 
-std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gSpotDangerCache;
+// sevenfm_AI: begin - generation-stamped flat arrays replacing per-tile std::map caches
+template <typename T, UINT8 LEVELS>
+struct FlatTileCache
+{
+	struct TileEntry
+	{
+		UINT16 usGen;
+		T val;
+	};
 
-std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gPathCoverCache;
+	std::vector<TileEntry> aEntries;
+	UINT16 usGen;
+	INT32 iWorldMax;
 
-std::map<CoverCacheInfo, BOOLEAN, std::less<>> gCoverCache;
+	FlatTileCache() : usGen(1), iWorldMax(0) {}
 
-// sevenfm_AI: per-decision cache for CalcSpotValue() and EnemyCanAttackSpot()
-static std::map<std::pair<INT32, INT8>, UINT16> sSpotValueCache;
-static std::map<std::pair<INT32, INT8>, BOOLEAN> sEnemyCanAttackCache;
+	void EnsureSize(INT32 iCurWorldMax)
+	{
+		if (iCurWorldMax <= 0)
+		{
+			return;
+		}
+		if (iWorldMax != iCurWorldMax)
+		{
+			iWorldMax = iCurWorldMax;
+			TileEntry emptyEntry;
+			emptyEntry.usGen = 0;
+			emptyEntry.val = T();
+			aEntries.assign((size_t)iWorldMax * (size_t)LEVELS, emptyEntry);
+			usGen = 1;
+		}
+	}
+
+	void Clear()
+	{
+		if (aEntries.empty())
+		{
+			return;
+		}
+		usGen++;
+		if (usGen == 0)
+		{
+			for (size_t i = 0; i < aEntries.size(); i++)
+			{
+				aEntries[i].usGen = 0;
+			}
+			usGen = 1;
+		}
+	}
+
+	BOOLEAN TryGet(INT32 sSpot, INT8 bLevel, T *pOut) const
+	{
+		if (iWorldMax != WORLD_MAX || sSpot < 0 || sSpot >= iWorldMax || bLevel < 0 || (UINT8)bLevel >= LEVELS)
+		{
+			return FALSE;
+		}
+		size_t uiIdx = (LEVELS == 1) ? (size_t)sSpot : ((size_t)sSpot * (size_t)LEVELS + (size_t)bLevel);
+		const TileEntry &e = aEntries[uiIdx];
+		if (e.usGen == usGen)
+		{
+			*pOut = e.val;
+			return TRUE;
+		}
+		return FALSE;
+	}
+
+	void Set(INT32 sSpot, INT8 bLevel, T val)
+	{
+		EnsureSize(WORLD_MAX);
+		if (sSpot < 0 || sSpot >= iWorldMax || bLevel < 0 || (UINT8)bLevel >= LEVELS)
+		{
+			return;
+		}
+		size_t uiIdx = (LEVELS == 1) ? (size_t)sSpot : ((size_t)sSpot * (size_t)LEVELS + (size_t)bLevel);
+		TileEntry &e = aEntries[uiIdx];
+		e.usGen = usGen;
+		e.val = val;
+	}
+};
+
+struct FlatCoverBitCache
+{
+	struct CoverEntry
+	{
+		UINT16 usGen;
+		UINT16 usValidMask;
+		UINT16 usValueMask;
+	};
+
+	std::vector<CoverEntry> aEntries;
+	UINT16 usGen;
+	INT32 iWorldMax;
+
+	FlatCoverBitCache() : usGen(1), iWorldMax(0) {}
+
+	static UINT16 Bit(UINT8 ubType, BOOLEAN fUnlimited, BOOLEAN fAdjacent)
+	{
+		UINT32 uiShift = ((UINT32)(ubType & 3u) << 2) | (fUnlimited ? 2u : 0u) | (fAdjacent ? 1u : 0u);
+		return (UINT16)(1u << uiShift);
+	}
+
+	void EnsureSize(INT32 iCurWorldMax)
+	{
+		if (iCurWorldMax <= 0)
+		{
+			return;
+		}
+		if (iWorldMax != iCurWorldMax)
+		{
+			iWorldMax = iCurWorldMax;
+			CoverEntry emptyEntry = { 0, 0, 0 };
+			aEntries.assign((size_t)iWorldMax * 2u, emptyEntry);
+			usGen = 1;
+		}
+	}
+
+	void Clear()
+	{
+		if (aEntries.empty())
+		{
+			return;
+		}
+		usGen++;
+		if (usGen == 0)
+		{
+			for (size_t i = 0; i < aEntries.size(); i++)
+			{
+				aEntries[i].usGen = 0;
+			}
+			usGen = 1;
+		}
+	}
+
+	BOOLEAN TryGetWithAlt(INT32 sSpot, INT8 bLevel, UINT16 usBit, UINT16 usAltBit, BOOLEAN fAdjacent, BOOLEAN *pfOut)
+	{
+		if (iWorldMax != WORLD_MAX || sSpot < 0 || sSpot >= iWorldMax || bLevel < 0 || bLevel >= 2)
+		{
+			return FALSE;
+		}
+		CoverEntry &e = aEntries[(size_t)sSpot * 2u + (size_t)bLevel];
+		if (e.usGen != usGen)
+		{
+			return FALSE;
+		}
+		if (e.usValidMask & usBit)
+		{
+			*pfOut = (e.usValueMask & usBit) ? TRUE : FALSE;
+			return TRUE;
+		}
+		if (e.usValidMask & usAltBit)
+		{
+			BOOLEAN fAltVal = (e.usValueMask & usAltBit) ? TRUE : FALSE;
+			if (fAdjacent && !fAltVal)
+			{
+				e.usValidMask |= usBit;
+				e.usValueMask &= (UINT16)(~usBit);
+				*pfOut = FALSE;
+				return TRUE;
+			}
+			if (!fAdjacent && fAltVal)
+			{
+				e.usValidMask |= usBit;
+				e.usValueMask |= usBit;
+				*pfOut = TRUE;
+				return TRUE;
+			}
+		}
+		return FALSE;
+	}
+
+	void SetMask(INT32 sSpot, INT8 bLevel, UINT16 usMask, BOOLEAN fVal)
+	{
+		EnsureSize(WORLD_MAX);
+		if (sSpot < 0 || sSpot >= iWorldMax || bLevel < 0 || bLevel >= 2)
+		{
+			return;
+		}
+		CoverEntry &e = aEntries[(size_t)sSpot * 2u + (size_t)bLevel];
+		if (e.usGen != usGen)
+		{
+			e.usGen = usGen;
+			e.usValidMask = 0;
+			e.usValueMask = 0;
+		}
+		e.usValidMask |= usMask;
+		if (fVal)
+		{
+			e.usValueMask |= usMask;
+		}
+		else
+		{
+			e.usValueMask &= (UINT16)(~usMask);
+		}
+	}
+};
+
+static FlatTileCache<UINT8, 2> sSpotDangerCache;
+static FlatTileCache<UINT8, 1> sPathCoverCache;
+static FlatCoverBitCache sCoverCache;
+static FlatTileCache<UINT16, 2> sSpotValueCache;
+static FlatTileCache<UINT8, 2> sEnemyCanAttackCache;
+// sevenfm_AI: end
 
 // sevenfm_AI: cached known-opponent list for SightCoverAtSpot/AnyCoverAtSpot/PathCoverAtSpot/CalcSpotDanger/CalcSpotValue
 // Avoids rescanning guiNumMercSlots, inventory role scans, adjacent walkability checks, and heap sorting on every tile
@@ -153,11 +346,11 @@ namespace AICoverCache
 {
 	void ClearAll()
 	{
-		gCoverCache.clear();
-		gSpotDangerCache.clear();
-		gPathCoverCache.clear();
-		sSpotValueCache.clear();
-		sEnemyCanAttackCache.clear();
+		sCoverCache.Clear();
+		sSpotDangerCache.Clear();
+		sPathCoverCache.Clear();
+		sSpotValueCache.Clear();
+		sEnemyCanAttackCache.Clear();
 		sCoverOpponentSoldierID = NOBODY;
 		sCoverOpponentSoldierGridNo = NOWHERE;
 		sCoverOpponentSoldierLevel = -1;
@@ -166,36 +359,6 @@ namespace AICoverCache
 		sbCachedClosestActiveOppLevel = 0;
 		ResetSeekEvalContext();
 	}
-}
-
-bool operator<(const CoverCacheInfo& first, const CoverCacheInfo& second)
-{
-	if (first.sSpot < second.sSpot)
-		return true;
-	else if (first.sSpot > second.sSpot)
-		return false;
-
-	if (first.bLevel < second.bLevel)
-		return true;
-	else if (first.bLevel > second.bLevel)
-		return false;
-
-	if (first.ubType < second.ubType)
-		return true;
-	else if (first.ubType > second.ubType)
-		return false;
-
-	if (first.fUnlimited < second.fUnlimited)
-		return true;
-	else if (first.fUnlimited > second.fUnlimited)
-		return false;
-
-	if (first.fAdjacent < second.fAdjacent)
-		return true;
-	else if (first.fAdjacent > second.fAdjacent)
-		return false;
-
-	return false;
 }
 
 BOOLEAN InGasOrSmoke( SOLDIERTYPE *pSoldier, INT32 sGridNo )
@@ -604,41 +767,22 @@ BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOO
 		fAdjacent = FALSE;
 	}
 
-	CoverCacheInfo coverInfo;
-	coverInfo.sSpot = sSpot;
-	coverInfo.bLevel = bLevel;
+	UINT8 ubCoverType;
 	if (ubStance == ANIM_PRONE)
-		coverInfo.ubType = COVER_TYPE_PRONE;
+		ubCoverType = COVER_TYPE_PRONE;
 	else if (ubStance == ANIM_CROUCH)
-		coverInfo.ubType = COVER_TYPE_CROUCHED;
+		ubCoverType = COVER_TYPE_CROUCHED;
 	else
-		coverInfo.ubType = COVER_TYPE_STANDING;
-	coverInfo.fUnlimited = fUnlimited;
-	coverInfo.fAdjacent = fAdjacent;
+		ubCoverType = COVER_TYPE_STANDING;
 
-	std::map<CoverCacheInfo, BOOLEAN, std::less<>>::iterator cover_iter = gCoverCache.find(coverInfo);
-
-	if (cover_iter != gCoverCache.end())
+	// sevenfm_AI: O(1) generation-stamped bitmask cover lookup (includes fAdjacent cross-implication)
+	UINT16 usCoverBit = FlatCoverBitCache::Bit(ubCoverType, fUnlimited, fAdjacent);
+	UINT16 usAltBit = FlatCoverBitCache::Bit(ubCoverType, fUnlimited, !fAdjacent);
+	UINT16 usStoreMask = fAdjacent ? (UINT16)(usCoverBit | usAltBit) : usCoverBit;
+	BOOLEAN fCachedCover = FALSE;
+	if (sCoverCache.TryGetWithAlt(sSpot, bLevel, usCoverBit, usAltBit, fAdjacent, &fCachedCover))
 	{
-		return cover_iter->second;
-	}
-
-	// sevenfm_AI: cross-implication cache lookup (fAdjacent=TRUE implies fAdjacent=FALSE)
-	CoverCacheInfo altInfo = coverInfo;
-	altInfo.fAdjacent = !fAdjacent;
-	std::map<CoverCacheInfo, BOOLEAN, std::less<>>::iterator alt_iter = gCoverCache.find(altInfo);
-	if (alt_iter != gCoverCache.end())
-	{
-		if (fAdjacent && !alt_iter->second)
-		{
-			gCoverCache[coverInfo] = FALSE;
-			return FALSE;
-		}
-		if (!fAdjacent && alt_iter->second)
-		{
-			gCoverCache[coverInfo] = TRUE;
-			return TRUE;
-		}
+		return fCachedCover;
 	}
 
 	EnsureCoverOpponentsCache(pSoldier);
@@ -685,11 +829,7 @@ BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOO
 			if (fUnlimited && LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, NO_DISTANCE_LIMIT) ||
 				!fUnlimited && sDistance <= sMaxDistanceVisible && LOS_SoldierPos(pOpponent, sThreatLoc, bThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ubStance, LOS_NORMAL, iDistanceVisible))
 			{
-				gCoverCache[coverInfo] = FALSE;
-				if (fAdjacent)
-				{
-					gCoverCache[altInfo] = FALSE;
-				}
+				sCoverCache.SetMask(sSpot, bLevel, usStoreMask, FALSE);
 				return FALSE;
 			}
 
@@ -704,7 +844,7 @@ BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOO
 					if (fUnlimited && LOS_LocationStance(sTempGridNo, bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, NO_DISTANCE_LIMIT) ||
 						!fUnlimited && sAdjDist <= sMaxDistanceVisible && LOS_SoldierPos(pOpponent, sTempGridNo, bThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ubStance, LOS_NORMAL, iDistanceVisible))
 					{
-						gCoverCache[coverInfo] = FALSE;
+						sCoverCache.SetMask(sSpot, bLevel, usCoverBit, FALSE);
 						return FALSE;
 					}
 				}
@@ -712,11 +852,7 @@ BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOO
 		}
 	}
 
-	gCoverCache[coverInfo] = TRUE;
-	if (fAdjacent)
-	{
-		gCoverCache[altInfo] = TRUE;
-	}
+	sCoverCache.SetMask(sSpot, bLevel, usStoreMask, TRUE);
 	return TRUE;
 }
 
@@ -741,36 +877,14 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 		fAdjacent = FALSE;
 	}
 
-	CoverCacheInfo coverInfo;
-	coverInfo.sSpot = sSpot;
-	coverInfo.bLevel = bLevel;
-	coverInfo.ubType = COVER_TYPE_ANY;
-	coverInfo.fUnlimited = FALSE;
-	coverInfo.fAdjacent = fAdjacent;
-
-	std::map<CoverCacheInfo, BOOLEAN, std::less<>>::iterator cover_iter = gCoverCache.find(coverInfo);
-
-	if (cover_iter != gCoverCache.end())
+	// sevenfm_AI: O(1) generation-stamped bitmask cover lookup (includes fAdjacent cross-implication)
+	UINT16 usCoverBit = FlatCoverBitCache::Bit(COVER_TYPE_ANY, FALSE, fAdjacent);
+	UINT16 usAltBit = FlatCoverBitCache::Bit(COVER_TYPE_ANY, FALSE, !fAdjacent);
+	UINT16 usStoreMask = fAdjacent ? (UINT16)(usCoverBit | usAltBit) : usCoverBit;
+	BOOLEAN fCachedCover = FALSE;
+	if (sCoverCache.TryGetWithAlt(sSpot, bLevel, usCoverBit, usAltBit, fAdjacent, &fCachedCover))
 	{
-		return cover_iter->second;
-	}
-
-	// sevenfm_AI: cross-implication cache lookup (fAdjacent=TRUE implies fAdjacent=FALSE)
-	CoverCacheInfo altInfo = coverInfo;
-	altInfo.fAdjacent = !fAdjacent;
-	std::map<CoverCacheInfo, BOOLEAN, std::less<>>::iterator alt_iter = gCoverCache.find(altInfo);
-	if (alt_iter != gCoverCache.end())
-	{
-		if (fAdjacent && !alt_iter->second)
-		{
-			gCoverCache[coverInfo] = FALSE;
-			return FALSE;
-		}
-		if (!fAdjacent && alt_iter->second)
-		{
-			gCoverCache[coverInfo] = TRUE;
-			return TRUE;
-		}
+		return fCachedCover;
 	}
 
 	EnsureCoverOpponentsCache(pSoldier);
@@ -783,11 +897,7 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 	// always check cover from closest known opponent
 	if (!AnyCoverFromSpot(sSpot, bLevel, sCachedClosestActiveOppSpot, sbCachedClosestActiveOppLevel))
 	{
-		gCoverCache[coverInfo] = FALSE;
-		if (fAdjacent)
-		{
-			gCoverCache[altInfo] = FALSE;
-		}
+		sCoverCache.SetMask(sSpot, bLevel, usStoreMask, FALSE);
 		return FALSE;
 	}
 
@@ -852,11 +962,7 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 				((fDaySight && sDistanceVisible >= DAY_VISION_RANGE) ||
 				LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible)))
 			{
-				gCoverCache[coverInfo] = FALSE;
-				if (fAdjacent)
-				{
-					gCoverCache[altInfo] = FALSE;
-				}
+				sCoverCache.SetMask(sSpot, bLevel, usStoreMask, FALSE);
 				return FALSE;
 			}
 		}
@@ -896,7 +1002,7 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 						((fDaySight && sDistanceVisible >= DAY_VISION_RANGE) ||
 						LOS_LocationStance(sTempGridNo, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible)))
 					{
-						gCoverCache[coverInfo] = FALSE;
+						sCoverCache.SetMask(sSpot, bLevel, usCoverBit, FALSE);
 						return FALSE;
 					}
 				}
@@ -904,11 +1010,7 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 		}
 	}
 
-	gCoverCache[coverInfo] = TRUE;
-	if (fAdjacent)
-	{
-		gCoverCache[altInfo] = TRUE;
-	}
+	sCoverCache.SetMask(sSpot, bLevel, usStoreMask, TRUE);
 	return TRUE;
 }
 
@@ -923,15 +1025,11 @@ BOOLEAN PathCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 	if (bLevel > 0)
 		return FALSE;
 
-	std::pair<INT32, INT8> spotInfo;
-	spotInfo.first = sSpot;
-	spotInfo.second = bLevel;
-
-	std::map<std::pair<INT32, INT8>, UINT8, std::less<>>::iterator cover_iter = gPathCoverCache.find(spotInfo);
-
-	if (cover_iter != gPathCoverCache.end())
+	// sevenfm_AI: O(1) generation-stamped flat lookup for PathCoverAtSpot
+	UINT8 ubCachedPathCover = FALSE;
+	if (sPathCoverCache.TryGet(sSpot, bLevel, &ubCachedPathCover))
 	{
-		return cover_iter->second;
+		return ubCachedPathCover;
 	}
 
 	EnsureCoverOpponentsCache(pSoldier);
@@ -943,11 +1041,11 @@ BOOLEAN PathCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 	// sevenfm_AI: pass bLevel instead of pSoldier->pathing.bLevel
 	if (!AnyCoverFromSpot(sSpot, bLevel, sCachedClosestActiveOppSpot, sbCachedClosestActiveOppLevel, TRUE, TRUE))
 	{
-		gPathCoverCache[spotInfo] = FALSE;
+		sPathCoverCache.Set(sSpot, bLevel, FALSE);
 		return FALSE;
 	}
 
-	gPathCoverCache[spotInfo] = TRUE;
+	sPathCoverCache.Set(sSpot, bLevel, TRUE);
 	return TRUE;
 }
 
@@ -1341,14 +1439,13 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 		return FALSE;
 	}
 
-	// sevenfm_AI: reuse cached opponent list and per-decision spot cache; hoist AICheckSpotUnderAttack
+	// sevenfm_AI: reuse cached opponent list and per-decision flat spot cache; hoist AICheckSpotUnderAttack
 	EnsureCoverOpponentsCache(pSoldier);
 
-	std::pair<INT32, INT8> spotInfo(sSpot, bLevel);
-	std::map<std::pair<INT32, INT8>, BOOLEAN>::iterator cache_iter = sEnemyCanAttackCache.find(spotInfo);
-	if (cache_iter != sEnemyCanAttackCache.end())
+	UINT8 ubCachedCanAttack = FALSE;
+	if (sEnemyCanAttackCache.TryGet(sSpot, bLevel, &ubCachedCanAttack))
 	{
-		return cache_iter->second;
+		return ubCachedCanAttack ? TRUE : FALSE;
 	}
 
 	INT8 bSpotUnderAttack = -1;
@@ -1407,7 +1504,7 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 		}
 		if (bSpotUnderAttack > 0)
 		{
-			sEnemyCanAttackCache[spotInfo] = TRUE;
+			sEnemyCanAttackCache.Set(sSpot, bLevel, TRUE);
 			return TRUE;
 		}
 
@@ -1418,7 +1515,7 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 			SpacesAway(sSpot, pOpponent->sFocusGridNo) < 2 &&
 			bLevel == pOpponent->bFocusLevel)
 		{
-			sEnemyCanAttackCache[spotInfo] = TRUE;
+			sEnemyCanAttackCache.Set(sSpot, bLevel, TRUE);
 			return TRUE;
 		}
 
@@ -1426,12 +1523,12 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 		if (AIGunRange(pOpponent) * 3 / 2 >= sDist &&
 			LOS_SoldierPos(pOpponent, sThreatLoc, iThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ANIM_STAND, ubSight, CALC_FROM_ALL_DIRS))
 		{
-			sEnemyCanAttackCache[spotInfo] = TRUE;
+			sEnemyCanAttackCache.Set(sSpot, bLevel, TRUE);
 			return TRUE;
 		}
 	}
 
-	sEnemyCanAttackCache[spotInfo] = FALSE;
+	sEnemyCanAttackCache.Set(sSpot, bLevel, FALSE);
 	return FALSE;
 }
 
@@ -1479,9 +1576,9 @@ static void ResetSeekEvalContext(void)
 	siSeekMyMaxRange = 0;
 	sfSeekHasImpairedOpponent = FALSE;
 	siSeekBoxWidth = 0;
-	gSpotDangerCache.clear();
-	sSpotValueCache.clear();
-	sEnemyCanAttackCache.clear();
+	sSpotDangerCache.Clear();
+	sSpotValueCache.Clear();
+	sEnemyCanAttackCache.Clear();
 	sSeekDirectFlatIndex.clear();
 	sSeekDirectOverflowIndex.clear();
 	sSeekDirectScorePool.clear();
@@ -2038,12 +2135,11 @@ UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 		return 0;
 	}
 
-	std::pair<INT32, INT8> spotInfo(sSpot, bLevel);
-	std::map<std::pair<INT32, INT8>, UINT8, std::less<>> ::iterator danger_iter = gSpotDangerCache.find(spotInfo);
-
-	if (danger_iter != gSpotDangerCache.end())
+	// sevenfm_AI: O(1) generation-stamped flat lookup for CalcSpotDanger
+	UINT8 ubCachedDanger = 0;
+	if (sSpotDangerCache.TryGet(sSpot, bLevel, &ubCachedDanger))
 	{
-		return danger_iter->second;
+		return ubCachedDanger;
 	}
 
 	// sevenfm_AI: reuse cached opponent list and evaluate 1-step enemy peek when enhanced seek is enabled
@@ -2133,7 +2229,7 @@ UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 	// sevenfm: limit total danger to 100%
 	ubTotalDanger = min(100, ubTotalDanger);
 
-	gSpotDangerCache[spotInfo] = ubTotalDanger;
+	sSpotDangerCache.Set(sSpot, bLevel, ubTotalDanger);
 
 	return ubTotalDanger;
 }
@@ -2147,12 +2243,11 @@ UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 		return 0;
 	}
 
-	// sevenfm_AI: cache CalcSpotValue per decision alongside CalcSpotDanger
-	std::pair<INT32, INT8> spotInfo(sSpot, bLevel);
-	std::map<std::pair<INT32, INT8>, UINT16>::iterator value_iter = sSpotValueCache.find(spotInfo);
-	if (value_iter != sSpotValueCache.end())
+	// sevenfm_AI: cache CalcSpotValue per decision alongside CalcSpotDanger using flat array
+	UINT16 usCachedValue = 0;
+	if (sSpotValueCache.TryGet(sSpot, bLevel, &usCachedValue))
 	{
-		return value_iter->second;
+		return usCachedValue;
 	}
 
 	// sevenfm_AI: reuse cached opponent list, flat direct-attack memoization, asymmetric 1-step corner peek, and flanking multiplier
@@ -2160,7 +2255,7 @@ UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 
 	if (suiCoverOpponentCount == 0)
 	{
-		sSpotValueCache[spotInfo] = 0;
+		sSpotValueCache.Set(sSpot, bLevel, 0);
 		return 0;
 	}
 
@@ -2357,7 +2452,7 @@ UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 		usResult = (UINT16)(((UINT32)ubTotalValue * uiAvgFlankPct + 50) / 100);
 	}
 
-	sSpotValueCache[spotInfo] = usResult;
+	sSpotValueCache.Set(sSpot, bLevel, usResult);
 
 	return usResult;
 }
