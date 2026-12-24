@@ -743,7 +743,8 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 			PythSpacesAway(pSoldier->sGridNo, m_sClosestOpponent) < TACTICAL_RANGE * 2 &&
 			Chance(10 * CountSeenEnemiesLastTurn(pSoldier) + 10 * pSoldier->aiData.bUnderFire + pSoldier->ShockLevelPercent() / 2) &&
 			FindDrug(pSoldier, DRUG_ADRENALINE) &&
-			(!AnyCoverAtSpot(pSoldier, TRUE) && !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, FALSE) || AICheckSpotUnderAttack(pSoldier, pSoldier->sGridNo, FALSE)))
+			// sevenfm_AI: pass pSoldier->sGridNo instead of TRUE (gridno 1)
+			(!AnyCoverAtSpot(pSoldier, pSoldier->sGridNo) && !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, FALSE) || AICheckSpotUnderAttack(pSoldier, pSoldier->sGridNo, FALSE)))
 		{
 			BOOLEAN fClimbingNecessary;
 			INT32 sClimbGridNo;
@@ -1712,23 +1713,38 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 	DebugAI( AI_MSG_INFO, pSoldier, String("[MAIN RED AI]"));
 
 	// get the location of the closest reachable opponent
-	// sevenfm_AI: preserve closest disturbance separately when m_sClosestSeekSpot is overridden by SEEK_POSITION
-	m_sClosestDisturbance = ClosestReachableDisturbance(pSoldier, &m_fSeekClimb, m_ubThreatID, m_sThreatSpot, m_bThreatLevel, m_ubSeekType);
-	// determine opponent level
-	if (m_fSeekClimb)
+	// sevenfm_AI: in real-time garrison defense, skip ClosestReachableDisturbance A* (SEEK_NORMAL is blocked;
+	// keep m_sClosestOpponent as reference spot for building/path checks and let FindSeekPositionSpot set SEEK_POSITION)
+	if (HoldGarrisonDefenseInRealtime(pSoldier))
 	{
-		if (pSoldier->pathing.bLevel > 0)
-			m_bClosestDisturbanceLevel = 0;
-		else
-			m_bClosestDisturbanceLevel = 1;
+		m_sClosestDisturbance = m_sClosestOpponent;
+		m_bClosestDisturbanceLevel = m_bOpponentLevel;
+		m_sClosestSeekSpot = NOWHERE;
+		m_bClosestSeekLevel = pSoldier->pathing.bLevel;
+		m_fSeekClimb = FALSE;
+		m_ubSeekType = SEEK_NORMAL;
+		DebugAI(AI_MSG_INFO, pSoldier, String("garrison defense in realtime - skip ClosestReachableDisturbance A*, ref opp %d level %d", m_sClosestDisturbance, m_bClosestDisturbanceLevel));
 	}
 	else
 	{
-		m_bClosestDisturbanceLevel = pSoldier->pathing.bLevel;
+		// sevenfm_AI: preserve closest disturbance separately when m_sClosestSeekSpot is overridden by SEEK_POSITION
+		m_sClosestDisturbance = ClosestReachableDisturbance(pSoldier, &m_fSeekClimb, m_ubThreatID, m_sThreatSpot, m_bThreatLevel, m_ubSeekType);
+		// determine opponent level
+		if (m_fSeekClimb)
+		{
+			if (pSoldier->pathing.bLevel > 0)
+				m_bClosestDisturbanceLevel = 0;
+			else
+				m_bClosestDisturbanceLevel = 1;
+		}
+		else
+		{
+			m_bClosestDisturbanceLevel = pSoldier->pathing.bLevel;
+		}
+		m_sClosestSeekSpot = m_sClosestDisturbance;
+		m_bClosestSeekLevel = m_bClosestDisturbanceLevel;
+		DebugAI(AI_MSG_INFO, pSoldier, String("closest reachable disturbance %d climb %d threat ID %d spot %d level %d type %d", m_sClosestDisturbance, m_fSeekClimb, m_ubThreatID, m_sThreatSpot, m_bThreatLevel, m_ubSeekType));
 	}
-	m_sClosestSeekSpot = m_sClosestDisturbance;
-	m_bClosestSeekLevel = m_bClosestDisturbanceLevel;
-	DebugAI(AI_MSG_INFO, pSoldier, String("closest reachable disturbance %d climb %d threat ID %d spot %d level %d type %d", m_sClosestDisturbance, m_fSeekClimb, m_ubThreatID, m_sThreatSpot, m_bThreatLevel, m_ubSeekType));	
 
 	// get the location of possible seen spot of closest opponent
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find closest seen opponent spot]"));
@@ -1865,8 +1881,18 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 	}
 
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find closest reachable friend]"));
-	m_sClosestFriend = ClosestReachableFriendInTrouble(pSoldier, &m_fHelpClimb );
-	DebugAI( AI_MSG_INFO, pSoldier, String("closest reachable friend %d climb %d", m_sClosestFriend, m_fHelpClimb));
+	// sevenfm_AI: skip ClosestReachableFriendInTrouble A* in real-time garrison defense for non-medics (Help is blocked)
+	if (HoldGarrisonDefenseInRealtime(pSoldier) && !AIRoleMedic(pSoldier))
+	{
+		m_sClosestFriend = NOWHERE;
+		m_fHelpClimb = FALSE;
+		DebugAI(AI_MSG_INFO, pSoldier, String("garrison defense in realtime - skip ClosestReachableFriendInTrouble"));
+	}
+	else
+	{
+		m_sClosestFriend = ClosestReachableFriendInTrouble(pSoldier, &m_fHelpClimb);
+		DebugAI(AI_MSG_INFO, pSoldier, String("closest reachable friend %d climb %d", m_sClosestFriend, m_fHelpClimb));
+	}
 
 	return AI_ACTION_NONE;
 }

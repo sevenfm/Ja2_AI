@@ -233,7 +233,9 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 		}
 
 		// check if enemy is in a room and we can blow up wall
-		if (pSoldier->bTeam == ENEMY_TEAM &&
+		// sevenfm_AI: gate WORLD_MAX wall-breach scan on gfTurnBasedAI to avoid real-time frame hitches
+		if (gfTurnBasedAI &&
+			pSoldier->bTeam == ENEMY_TEAM &&
 			SoldierAI(pSoldier) &&
 			fHasTNT &&
 			pSoldier->pathing.bLevel == 0 &&
@@ -303,7 +305,9 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 		}
 
 		// check if enemy is in a room and we can jump into window
-		if (pSoldier->bTeam == ENEMY_TEAM &&
+		// sevenfm_AI: gate WORLD_MAX window-jump scan on gfTurnBasedAI to avoid real-time frame hitches
+		if (gfTurnBasedAI &&
+			pSoldier->bTeam == ENEMY_TEAM &&
 			SoldierAI(pSoldier) &&
 			gGameExternalOptions.fCanJumpThroughWindows &&
 			!fHasTNT &&

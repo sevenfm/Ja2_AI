@@ -2268,22 +2268,69 @@ BOOLEAN FindRandomFocusSpot(SOLDIERTYPE *pSoldier, INT32 &sFocusSpot, INT8 &bFoc
 
 	std::vector<std::pair<INT32, INT8>> focus_vector;
 
-	// check all tiles we can focus
-	for (INT32 cnt = 0; cnt < WORLD_MAX; cnt++)
+	// sevenfm_AI: bounded random sampling inside the facing cone instead of scanning WORLD_MAX x 2 levels
+	if (TileIsOutOfBounds(pSoldier->sGridNo) || pSoldier->ubDirection >= NUM_WORLD_DIRECTIONS)
 	{
-		if (!TileIsOutOfBounds(cnt) &&
-			GridNoOnVisibleWorldTile(cnt) &&
-			PythSpacesAway(pSoldier->sGridNo, cnt) >= (INT16)(TACTICAL_RANGE / 4) &&
-			pSoldier->ubDirection == AIDirection(pSoldier->sGridNo, cnt) &&
-			pSoldier->bActionPoints >= GetAPsToFocus(pSoldier, cnt))
+		return FALSE;
+	}
+
+	INT32 iMinRange = (INT32)(TACTICAL_RANGE / 4);
+	INT32 iMaxRange = (INT32)MAX_VISION_RANGE;
+	if (iMaxRange < iMinRange)
+	{
+		return FALSE;
+	}
+
+	static const INT8 sbDirX[NUM_WORLD_DIRECTIONS] = {  0,  1,  1,  1,  0, -1, -1, -1 };
+	static const INT8 sbDirY[NUM_WORLD_DIRECTIONS] = { -1, -1,  0,  1,  1,  1,  0, -1 };
+
+	UINT8 ubDir = pSoldier->ubDirection;
+	INT32 iFx = sbDirX[ubDir];
+	INT32 iFy = sbDirY[ubDir];
+	BOOLEAN fDiagonal = ((ubDir & 1) != 0);
+	INT32 iOrigX = pSoldier->sGridNo % MAXCOL;
+	INT32 iOrigY = pSoldier->sGridNo / MAXCOL;
+	INT32 iMaxSamples = gfTurnBasedAI ? 48 : 20;
+
+	for (INT32 iSample = 0; iSample < iMaxSamples && focus_vector.size() < 4; iSample++)
+	{
+		INT32 iDist = iMinRange + (INT32)Random((UINT32)(iMaxRange - iMinRange + 1));
+		INT32 iFwd = fDiagonal ? max(1, iDist * 7 / 10) : iDist;
+		INT32 iMaxLat = fDiagonal ? max(1, iDist * 3 / 10) : max(1, iDist * 4 / 10);
+		INT32 iLat = (INT32)Random((UINT32)(2 * iMaxLat + 1)) - iMaxLat;
+
+		INT32 iCandX = iOrigX + iFx * iFwd - iFy * iLat;
+		INT32 iCandY = iOrigY + iFy * iFwd + iFx * iLat;
+		if (iCandX < 0 || iCandX >= MAXCOL || iCandY < 0 || iCandY >= MAXROW)
 		{
-			for (INT8 bLevel = 0; bLevel < 2; bLevel++)
+			continue;
+		}
+
+		INT32 cnt = iCandY * MAXCOL + iCandX;
+		if (TileIsOutOfBounds(cnt) ||
+			!GridNoOnVisibleWorldTile(cnt) ||
+			PythSpacesAway(pSoldier->sGridNo, cnt) < (INT16)iMinRange ||
+			pSoldier->ubDirection != AIDirection(pSoldier->sGridNo, cnt) ||
+			pSoldier->bActionPoints < GetAPsToFocus(pSoldier, cnt))
+		{
+			continue;
+		}
+
+		for (INT8 bLevel = 0; bLevel < 2; bLevel++)
+		{
+			if (bLevel > 0 && !FlatRoofAboveGridNo(cnt))
 			{
-				if ((!fCover || bLevel > 0 && RoofEdge(cnt) || AnyCoverFromSpot(cnt, bLevel, pSoldier->sGridNo, pSoldier->pathing.bLevel)) &&
-					CheckFocusSpot(pSoldier, cnt, bLevel) &&
-					pSoldier->CanFocus(cnt, bLevel))
+				continue;
+			}
+
+			if ((!fCover || bLevel > 0 && RoofEdge(cnt) || AnyCoverFromSpot(cnt, bLevel, pSoldier->sGridNo, pSoldier->pathing.bLevel)) &&
+				CheckFocusSpot(pSoldier, cnt, bLevel) &&
+				pSoldier->CanFocus(cnt, bLevel))
+			{
+				focus_vector.push_back(std::make_pair(cnt, bLevel));
+				if (focus_vector.size() >= 4)
 				{
-					focus_vector.push_back(std::make_pair(cnt, bLevel));
+					break;
 				}
 			}
 		}
