@@ -7558,10 +7558,27 @@ BOOLEAN WatchedLocLocationIsEmpty(INT32 sGridNo, INT8 bLevel, INT8 bTeam, UINT8 
 void DecayWatchedLocs(INT8 bTeam)
 {
 	UINT8	cnt, cnt2;
+	// sevenfm_AI: in real-time, pause watched-location decay for garrison defenders and snipers,
+	// and slow decay to 1/4 speed for all other soldiers so ambushers hold watched spots longer
+	BOOLEAN fInCombat = (gTacticalStatus.uiFlags & INCOMBAT) != 0;
 
 	// loop through all soldiers
 	for (cnt = gTacticalStatus.Team[bTeam].bFirstID; cnt <= gTacticalStatus.Team[bTeam].bLastID; cnt++)
 	{
+		if (!fInCombat)
+		{
+			SOLDIERTYPE *pSoldier = MercPtrs[cnt];
+			if (pSoldier && pSoldier->bActive && pSoldier->bInSector && pSoldier->stats.bLife >= OKLIFE &&
+				(GarrisonDefense(pSoldier) || AIRoleSniper(pSoldier)))
+			{
+				continue;
+			}
+			if (PreRandom(4) != 0)
+			{
+				continue;
+			}
+		}
+
 		// for each watched location
 		for (cnt2 = 0; cnt2 < NUM_WATCHED_LOCS; cnt2++)
 		{

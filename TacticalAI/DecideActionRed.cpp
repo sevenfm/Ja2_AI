@@ -1695,6 +1695,15 @@ static BOOLEAN AllowSeekBestPosition(SOLDIERTYPE *pSoldier)
 	return TRUE;
 }
 
+// sevenfm_AI: true when a garrison defender should hold defensive posture in real-time (not rushing / on adrenaline)
+static BOOLEAN HoldGarrisonDefenseInRealtime(SOLDIERTYPE *pSoldier)
+{
+	return (!gfTurnBasedAI &&
+		GarrisonDefense(pSoldier) &&
+		!pSoldier->RushAttackActive() &&
+		!pSoldier->HasAdrenalineEffect()) ? TRUE : FALSE;
+}
+
 INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
@@ -2032,6 +2041,13 @@ INT8 LegacyDecideRed::TryRedContinueFlanking()
 	if ( !TileIsOutOfBounds(m_sClosestDisturbance) )
 	{
 		pSoldier->sTacticalSpot = m_sClosestDisturbance;
+	}
+
+	// sevenfm_AI: cancel lingering flank orders for garrison defenders in real-time
+	if ( pSoldier->IsFlanking() && HoldGarrisonDefenseInRealtime(pSoldier) )
+	{
+		DebugAI( AI_MSG_INFO, pSoldier, String("garrison defense in realtime - stop flanking") );
+		pSoldier->StopTacticalOrder();
 	}
 
 	if ( pSoldier->IsFlanking() &&
@@ -2925,15 +2941,20 @@ void LegacyDecideRed::ComputeRedActionScores()
 			m_bHelpPts = -99;
 		}
 
-		// don't search for cover in realtime
-		if (!gfTurnBasedAI && !(pSoldier->CheckInitialAP() && (GuySawEnemy(pSoldier) || GuyHeardEnemy(pSoldier, HEARD_2_TURNS_AGO)) && Random(3) == 0))
-		{					
-			DebugAI(AI_MSG_INFO, pSoldier, String("don't search for cover in realtime"));
-			m_bHidePts = -99;
-		}
-
+		// sevenfm_AI: compute real Hide weights in real-time too (cover search skip is handled in TryRedHideAction so Hide does not invert into Seek)
 		PrepareMainRedAIWeights(pSoldier, m_bSeekPts, m_bHelpPts, m_bHidePts, m_bWatchPts);				
 		DebugAI( AI_MSG_INFO, pSoldier, String("Basic weights: hide = %d, seek = %d, watch = %d, help = %d", m_bHidePts, m_bSeekPts, m_bWatchPts, m_bHelpPts));
+
+		// sevenfm_AI: in real-time, garrison defenders hold positions (block offensive Seek and non-medic Help; Watch/Hide still apply)
+		if (HoldGarrisonDefenseInRealtime(pSoldier))
+		{
+			m_bSeekPts = -99;
+			if (!AIRoleMedic(pSoldier))
+			{
+				m_bHelpPts = -99;
+			}
+			DebugAI(AI_MSG_INFO, pSoldier, String("garrison defense in realtime - disable seek and non-medic help"));
+		}
 
 		// sevenfm: snipers and soldiers with scoped guns should decide watch more often
 		if( AIGunScoped(pSoldier) )
@@ -4075,13 +4096,11 @@ INT8 LegacyDecideRed::TryRedWatchAction( BOOLEAN *pfHandled )
 		}						
 
 		// possibly go prone, check that we'll have line of sight to standing enemy at watched location
-		// only in turnbased and only at the start of new turn
+		// sevenfm_AI: allow going prone while watching in both turn-based and real-time
 		if (gAnimControl[ pSoldier->usAnimState ].ubEndHeight == ANIM_CROUCH &&
 			IsValidStance( pSoldier, ANIM_PRONE ) &&
 			pSoldier->bActionPoints >= GetAPsProne(pSoldier, TRUE) &&
 			(!InARoom(pSoldier->sGridNo, NULL) || pSoldier->pathing.bLevel > 0 || pSoldier->aiData.bUnderFire) &&
-			gfTurnBasedAI &&
-			//pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
 			LOS_LocationStance(pSoldier->sGridNo, pSoldier->pathing.bLevel, ANIM_PRONE, gsWatchedLoc[pSoldier->ubID][m_bHighestWatchLoc], gbWatchedLocLevel[pSoldier->ubID][m_bHighestWatchLoc], ANIM_STAND, MAX_VISION_RANGE))
 		{
 			pSoldier->aiData.usActionData = ANIM_PRONE;
@@ -4280,6 +4299,16 @@ INT8 LegacyDecideRed::TryRedHideAction()
 		m_bSeekPts = -99;
 	}
 
+	// sevenfm_AI: in real-time, skip expensive cover search unless recently in contact (1/3 chance),
+	// and disable Seek so defensive/worried soldiers hold position (or fall through to Watch) instead of seeking
+	if (!gfTurnBasedAI && !(pSoldier->CheckInitialAP() && (GuySawEnemy(pSoldier) || GuyHeardEnemy(pSoldier, HEARD_2_TURNS_AGO)) && Random(3) == 0))
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("skip cover search in realtime - hold position instead of seeking"));
+		m_bSeekPts = -99;
+		m_bHidePts = -99;
+		return AI_ACTION_NONE;
+	}
+
 	//////////////////////////////////////////////////////////////////////
 	// TAKE BEST NEARBY COVER FROM ALL KNOWN OPPONENTS
 	//////////////////////////////////////////////////////////////////////
@@ -4354,8 +4383,9 @@ INT8 LegacyDecideRed::ExecuteRedMainDecision( BOOLEAN *pfHandled )
 	{
 		ComputeRedActionScores();
 
-		// while any of the three main actions is still possible
-		while ( (m_bSeekPts > -90) || (m_bHelpPts > -90) || (m_bHidePts > -90) )
+		// while any of the main actions is still possible
+		// sevenfm_AI: include Watch in the loop condition so Watch still runs when Seek/Help/Hide are disabled
+		while ( (m_bSeekPts > -90) || (m_bHelpPts > -90) || (m_bHidePts > -90) || (m_bWatchPts > -90) )
 		{
 			// if SEEKING is possible and at least as desirable as helping or hiding
 			if ( (m_bSeekPts > -90) && (m_bSeekPts >= m_bHelpPts) && (m_bSeekPts >= m_bHidePts) && (m_bSeekPts >= m_bWatchPts) )
@@ -4574,7 +4604,8 @@ INT8 LegacyDecideRed::TryRedFallbackAndStance()
 		m_ubCanMove &&
 		(!gfTurnBasedAI || pSoldier->bActionPoints == pSoldier->bInitialActionPoints) &&
 		TileIsOutOfBounds(m_sClosestOpponent) &&
-		!CorpseWarning(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
+		!CorpseWarning(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
+		!HoldGarrisonDefenseInRealtime(pSoldier))
 	{
 		// addition:  if soldier is bleeding then reduce bleeding and do nothing
 		if ( pSoldier->bBleeding > MIN_BLEEDING_THRESHOLD )
@@ -4788,10 +4819,12 @@ INT8 LegacyDecideRed::TryRedFallbackAndStance()
 		}
 
 		// if weapon is raised and still cannot see anybody - go to yellow
+		// sevenfm_AI: keep alerted garrison defense snipers from wandering into Yellow/Green in real-time
 		if( pSoldier->aiData.bAlertStatus != STATUS_BLACK &&
 			WeaponReady(pSoldier) &&
 			CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2) == 0 &&
-			!CorpseWarning(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
+			!CorpseWarning(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
+			!HoldGarrisonDefenseInRealtime(pSoldier))
 		{
 			return DecideActionYellow(pSoldier);
 		}
