@@ -892,7 +892,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	if (s->inv[LEGPOS].exists() && (Armour[Item[s->inv[LEGPOS].usItem].ubClassIndex].ubCoverage < 30 || HasAttachmentItemClass(&(s->inv[LEGPOS]), IC_ARMOUR)))
 		fKneePads = TRUE;
 
-	// sevenfm_AI: begin - prepare 2.5D enemy visibility map once per sneaky path search (O(1) lookup per tile)
+	// sevenfm_AI: begin - prepare 2.5D enemy visibility map once per eligible sneaky path search (O(1) lookup per tile)
 	BOOLEAN fUseVisibilityMap = FALSE;
 	UINT8 ubPathVisStance = ANIM_STAND;
 	if (gGameExternalOptions.fSneakyPathVisibilityMap &&
@@ -902,21 +902,40 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 		s->IsMercBodyType() &&
 		!s->IsZombie() &&
 		s->aiData.bAlertStatus >= STATUS_RED &&
-		(s->bStealthMode || fSneaking))
+		!s->RushAttackActive() &&
+		!MercUnderTheInfluence(s, DRUG_TYPE_ADRENALINE))
 	{
-		if (usMovementMode == CRAWLING)
+		BOOLEAN fVisMapEligible =
+			GarrisonDefense(s) ||
+			AISpecialRole(s) ||
+			AIRoleMedic(s) ||
+			s->bStealthMode ||
+			fWornStealth ||
+			fCamo ||
+			s->IsFlanking() ||
+			s->bTacticalOrder == TACTICAL_ORDER_FLANK_APPROACH ||
+			s->bTacticalOrder == TACTICAL_ORDER_RETREAT ||
+			(!GarrisonAggressive(s) &&
+				(s->aiData.bAttitude == CUNNINGSOLO ||
+				s->aiData.bAttitude == CUNNINGAID ||
+				s->aiData.bAttitude == DEFENSIVE));
+
+		if (fVisMapEligible)
 		{
-			ubPathVisStance = ANIM_PRONE;
+			if (usMovementMode == CRAWLING)
+			{
+				ubPathVisStance = ANIM_PRONE;
+			}
+			else if (usMovementMode == SWATTING)
+			{
+				ubPathVisStance = ANIM_CROUCH;
+			}
+			else
+			{
+				ubPathVisStance = ANIM_STAND;
+			}
+			fUseVisibilityMap = AIVisibilityMap::PrepareForSoldier(s);
 		}
-		else if (usMovementMode == SWATTING)
-		{
-			ubPathVisStance = ANIM_CROUCH;
-		}
-		else
-		{
-			ubPathVisStance = ANIM_STAND;
-		}
-		fUseVisibilityMap = AIVisibilityMap::PrepareForSoldier(s);
 	}
 	// sevenfm_AI: end
 
@@ -1822,23 +1841,26 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 					{
 						nextCost += 40;
 					}
-					else if (s->bTeam == ENEMY_TEAM && (s->bStealthMode || fSneaking))
+					else if (s->bTeam == ENEMY_TEAM && (s->bStealthMode || fSneaking || fUseVisibilityMap))
 					{
-						if (s->HighWoodCamo() && !TerrainJungle(newLoc, bLevel))
+						if (s->bStealthMode || fSneaking)
 						{
-							nextCost += 20;
-						}
-						else if (s->HighDesertCamo() && !TerrainDesert(newLoc, bLevel))
-						{
-							nextCost += 20;
-						}
-						else if (s->HighUrbanCamo() && !TerrainUrban(newLoc, bLevel))
-						{
-							nextCost += 20;
-						}
-						else if (fWornStealth && !FindShadowAtSpot(newLoc, bLevel))
-						{
-							nextCost += 20;
+							if (s->HighWoodCamo() && !TerrainJungle(newLoc, bLevel))
+							{
+								nextCost += 20;
+							}
+							else if (s->HighDesertCamo() && !TerrainDesert(newLoc, bLevel))
+							{
+								nextCost += 20;
+							}
+							else if (s->HighUrbanCamo() && !TerrainUrban(newLoc, bLevel))
+							{
+								nextCost += 20;
+							}
+							else if (fWornStealth && !FindShadowAtSpot(newLoc, bLevel))
+							{
+								nextCost += 20;
+							}
 						}
 
 						// sevenfm_AI: begin - stance-matched 2.5D enemy visibility penalty stacked independently of camo/shadow
