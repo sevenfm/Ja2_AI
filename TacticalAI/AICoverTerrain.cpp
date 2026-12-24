@@ -285,12 +285,127 @@ static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
 		sbCachedClosestActiveOppLevel = bClosestLevel;
 	}
 
-	// sevenfm_AI: in real-time cap cover opponents to closest 3 and skip unused adjacent-tile precompute when !AllowComplexAI
-	enum { AI_RT_MAX_COVER_OPPONENTS = 3 };
+	// sevenfm_AI: in real-time keep 4 closest threats plus in-range snipers/scoped/currently-seen threats (up to 8 total),
+	// and skip unused adjacent-tile precompute when !AllowComplexAI
+	enum
+	{
+		AI_RT_CLOSEST_OPPONENTS = 4,
+		AI_RT_MAX_COVER_OPPONENTS = 8
+	};
 	BOOLEAN fAllowComplex = AllowComplexAI(pSoldier);
-	INT16 sOppDist[MAXMERCS];
 
-	for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	if (!gfTurnBasedAI)
+	{
+		struct RTCoverCandidate
+		{
+			CoverOpponentEntry	entry;
+			INT16				sDist;
+			BOOLEAN				fPriority;
+			BOOLEAN				fPicked;
+		};
+		RTCoverCandidate aCands[MAXMERCS];
+		UINT32 uiCandCount = 0;
+
+		for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots && uiCandCount < MAXMERCS; uiLoop++)
+		{
+			SOLDIERTYPE *pOpponent = MercSlots[uiLoop];
+
+			if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
+			{
+				continue;
+			}
+
+			if (!ValidOpponent(pSoldier, pOpponent))
+			{
+				continue;
+			}
+
+			INT8 bKnowledge = Knowledge(pSoldier, pOpponent->ubID);
+			if (bKnowledge == NOT_HEARD_OR_SEEN)
+			{
+				continue;
+			}
+
+			INT32 sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
+			INT8 bThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
+
+			if (TileIsOutOfBounds(sThreatLoc))
+			{
+				continue;
+			}
+
+			INT16 sDistToMe = PythSpacesAway(pSoldier->sGridNo, sThreatLoc);
+			BOOLEAN fActive = (!pOpponent->IsCowering() && !pOpponent->IsUnconscious() && !pOpponent->IsEmptyVehicle());
+			BOOLEAN fSniperOrMarksman = (fActive && (AIRoleSniper(pOpponent) || AIRoleMarksman(pOpponent)));
+			BOOLEAN fPriority = FALSE;
+			if (bKnowledge == SEEN_CURRENTLY)
+			{
+				fPriority = TRUE;
+			}
+			else if (fActive && (fSniperOrMarksman || AIGunScoped(pOpponent)))
+			{
+				INT32 iMaxThreatReach = (INT32)AIGunRange(pOpponent) * 3 / 2 + TACTICAL_RANGE;
+				if ((INT32)sDistToMe <= iMaxThreatReach)
+				{
+					fPriority = TRUE;
+				}
+			}
+
+			RTCoverCandidate &cand = aCands[uiCandCount];
+			cand.entry.ubOpponentID = pOpponent->ubID;
+			cand.entry.sThreatLoc = sThreatLoc;
+			cand.entry.bThreatLevel = bThreatLevel;
+			cand.entry.fActiveForAnyCover = fActive;
+			cand.entry.fSniperOrMarksman = fSniperOrMarksman;
+			cand.entry.ubAdjCount = 0;
+			cand.sDist = sDistToMe;
+			cand.fPriority = fPriority;
+			cand.fPicked = FALSE;
+			uiCandCount++;
+		}
+
+		// Pass 1: pick up to AI_RT_CLOSEST_OPPONENTS closest threats overall
+		for (UINT32 uiPick = 0; uiPick < AI_RT_CLOSEST_OPPONENTS && suiCoverOpponentCount < AI_RT_MAX_COVER_OPPONENTS; uiPick++)
+		{
+			UINT32 uiBest = uiCandCount;
+			for (UINT32 uiCheck = 0; uiCheck < uiCandCount; uiCheck++)
+			{
+				if (!aCands[uiCheck].fPicked && (uiBest == uiCandCount || aCands[uiCheck].sDist < aCands[uiBest].sDist))
+				{
+					uiBest = uiCheck;
+				}
+			}
+			if (uiBest == uiCandCount)
+			{
+				break;
+			}
+			aCands[uiBest].fPicked = TRUE;
+			sCoverOpponents[suiCoverOpponentCount++] = aCands[uiBest].entry;
+		}
+
+		// Pass 2: always include remaining in-range snipers/scoped and currently-seen threats up to AI_RT_MAX_COVER_OPPONENTS
+		while (suiCoverOpponentCount < AI_RT_MAX_COVER_OPPONENTS)
+		{
+			UINT32 uiBest = uiCandCount;
+			for (UINT32 uiCheck = 0; uiCheck < uiCandCount; uiCheck++)
+			{
+				if (!aCands[uiCheck].fPicked && aCands[uiCheck].fPriority &&
+					(uiBest == uiCandCount || aCands[uiCheck].sDist < aCands[uiBest].sDist))
+				{
+					uiBest = uiCheck;
+				}
+			}
+			if (uiBest == uiCandCount)
+			{
+				break;
+			}
+			aCands[uiBest].fPicked = TRUE;
+			sCoverOpponents[suiCoverOpponentCount++] = aCands[uiBest].entry;
+		}
+		return;
+	}
+
+	for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots && suiCoverOpponentCount < MAXMERCS; uiLoop++)
 	{
 		SOLDIERTYPE *pOpponent = MercSlots[uiLoop];
 
@@ -317,41 +432,13 @@ static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
 			continue;
 		}
 
-		UINT32 uiSlot = suiCoverOpponentCount;
-		INT16 sDistToMe = 0;
-		if (!gfTurnBasedAI)
-		{
-			sDistToMe = PythSpacesAway(pSoldier->sGridNo, sThreatLoc);
-			if (suiCoverOpponentCount >= AI_RT_MAX_COVER_OPPONENTS)
-			{
-				UINT32 uiFarthest = 0;
-				for (UINT32 uiCheck = 1; uiCheck < suiCoverOpponentCount; uiCheck++)
-				{
-					if (sOppDist[uiCheck] > sOppDist[uiFarthest])
-					{
-						uiFarthest = uiCheck;
-					}
-				}
-				if (sDistToMe >= sOppDist[uiFarthest])
-				{
-					continue;
-				}
-				uiSlot = uiFarthest;
-			}
-		}
-		else if (suiCoverOpponentCount >= MAXMERCS)
-		{
-			break;
-		}
-
-		CoverOpponentEntry &entry = sCoverOpponents[uiSlot];
+		CoverOpponentEntry &entry = sCoverOpponents[suiCoverOpponentCount];
 		entry.ubOpponentID = pOpponent->ubID;
 		entry.sThreatLoc = sThreatLoc;
 		entry.bThreatLevel = bThreatLevel;
 		entry.fActiveForAnyCover = (!pOpponent->IsCowering() && !pOpponent->IsUnconscious() && !pOpponent->IsEmptyVehicle());
 		entry.fSniperOrMarksman = (entry.fActiveForAnyCover && (AIRoleSniper(pOpponent) || AIRoleMarksman(pOpponent)));
 		entry.ubAdjCount = 0;
-		sOppDist[uiSlot] = sDistToMe;
 
 		if (fAllowComplex)
 		{
@@ -374,10 +461,7 @@ static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
 			}
 		}
 
-		if (uiSlot == suiCoverOpponentCount)
-		{
-			suiCoverOpponentCount++;
-		}
+		suiCoverOpponentCount++;
 	}
 }
 
