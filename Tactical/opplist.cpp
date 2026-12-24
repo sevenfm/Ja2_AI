@@ -3398,7 +3398,8 @@ void RadioSightings(SOLDIERTYPE *pSoldier, UINT8 ubAbout, UINT8 ubTeamToRadioTo)
 #endif
 
 		// if it's our merc, and he currently sees this opponent
-		if (PTR_OURTEAM && (*pPersOL == SEEN_CURRENTLY) && !((pOpponent->bSide == pSoldier->bSide) || pOpponent->aiData.bNeutral))
+		// sevenfm_AI: exclude captured POWs from hostile radio sightings while still sharing their location below (ported from 1dot13)
+		if (PTR_OURTEAM && (*pPersOL == SEEN_CURRENTLY) && !((pOpponent->bSide == pSoldier->bSide) || pOpponent->aiData.bNeutral) && !(pOpponent->usSoldierFlagMask & SOLDIER_POW))
 		{
 			// used by QueueDayMessage() to scroll to one of the new enemies
 			// scroll to the last guy seen, unless we see a hated guy, then use him!

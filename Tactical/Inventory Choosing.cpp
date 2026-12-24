@@ -3711,16 +3711,6 @@ void SearchItemRetrieval( std::vector<WORLDITEM>& pWorldItem, ItemSearchStruct* 
 			(pp->Inv[ pSi->soldierslot ])[0]->data.sObjectFlag |= TAKEN_BY_MILITIA_TABOO_GREEN;
 		if ( pWorldItem[ pSi->pos ].usFlags & WORLD_ITEM_TABOO_FOR_MILITIA_EQ_BLUE )
 			(pp->Inv[ pSi->soldierslot ])[0]->data.sObjectFlag |= TAKEN_BY_MILITIA_TABOO_BLUE;
-		
-		if ( pWorldItem[ pSi->pos ].object.ubNumberOfObjects < 1 )
-		{
-			// account for items with invalid gridnos...
-			if ( pWorldItem[ pSi->pos ].sGridNo != NOWHERE )
-				RemoveItemFromPool(pWorldItem[ pSi->pos ].sGridNo, (pSi->pos), pWorldItem[ pSi->pos ].ubLevel);
-
-			// setting this to false can lead to cases where we 'forget' items without a valid gridno - though I am unsure why.
-			//pWorldItem[ pSi->pos ].fExists = FALSE;
-		}
 	}
 
 	pSi->done = TRUE;
@@ -4025,7 +4015,9 @@ void TakeMilitiaEquipmentfromSector( INT16 sMapX, INT16 sMapY, INT8 sMapZ, SOLDI
 	//						early exit if no items are found in sector at all
 		
 	// open sector inv
-	if( ( gWorldSectorX == sMapX )&&( gWorldSectorY == sMapY ) && (gbWorldSectorZ == sMapZ ) )
+	// sevenfm_AI: track whether the target sector is currently loaded so tactical item pools are only modified for it (ported from 1dot13)
+	const BOOLEAN fSectorLoaded = ( gWorldSectorX == sMapX ) && ( gWorldSectorY == sMapY ) && ( gbWorldSectorZ == sMapZ );
+	if ( fSectorLoaded )
 	{
 		uiTotalNumberOfRealItems = guiNumWorldItems;
 		pWorldItem = gWorldItems;
@@ -4589,14 +4581,6 @@ void TakeMilitiaEquipmentfromSector( INT16 sMapX, INT16 sMapY, INT8 sMapZ, SOLDI
 									--i;
 								}
 							}
-							
-							if ( pWorldItem[ uiCount ].object.ubNumberOfObjects < 1 )
-							{
-								if ( pWorldItem[ uiCount ].sGridNo != NOWHERE )
-									RemoveItemFromPool(pWorldItem[ uiCount ].sGridNo, uiCount, pWorldItem[ uiCount ].ubLevel);
-
-								pWorldItem[uiCount].fExists = FALSE;
-							}
 						}
 					}
 					else if ( Item[pWorldItem[ uiCount ].object.usItem].usItemClass & IC_LAUNCHER && !si[SI_LAUNCHER].done )
@@ -4621,31 +4605,9 @@ void TakeMilitiaEquipmentfromSector( INT16 sMapX, INT16 sMapY, INT8 sMapZ, SOLDI
 							gTempObject[0]->data.sObjectFlag |= TAKEN_BY_MILITIA;
 
 							PlaceObjectInSoldierCreateStruct( pp, &gTempObject );
-		
-							if ( pWorldItem[ uiCount ].object.ubNumberOfObjects < 1 )
-							{
-								if ( pWorldItem[ uiCount ].sGridNo != NOWHERE )
-									RemoveItemFromPool(pWorldItem[ uiCount ].sGridNo, uiCount, pWorldItem[ uiCount ].ubLevel);
-
-								pWorldItem[uiCount].fExists = FALSE;
-							}
 						}
 					}
 				}
-			}
-			// found an empty slot - we can put the magazine we created here
-			else if ( fNewMagCreated  )
-			{
-				pWorldItem[uiCount].fExists										= TRUE;
-				pWorldItem[uiCount].sGridNo										= dummygridno;
-				pWorldItem[uiCount].ubLevel										= 0;
-				pWorldItem[uiCount].usFlags										= WORLD_ITEM_REACHABLE;
-				pWorldItem[uiCount].bVisible									= 1;
-				pWorldItem[uiCount].bRenderZHeightAboveLevel					= 0;
-				pWorldItem[uiCount].soldierID									= -1;
-				pWorldItem[uiCount].object										= newAmmoObj;
-
-				fNewMagCreated = FALSE;
 			}
 		}
 	}
@@ -4654,47 +4616,20 @@ void TakeMilitiaEquipmentfromSector( INT16 sMapX, INT16 sMapY, INT8 sMapZ, SOLDI
 
 	///////////////////////////////// 3rd loop afterwork /////////////////////////////////////////////////////////
 
-	// 3rd loop afterwork:	Take launcher
-	//						Add mag if created adn it couldn't be added to empty slot earlier by enlarging the inventory
+	SearchItemRetrieval( pWorldItem, &si[SI_LAUNCHER], pp );
 
-	SearchItemRetrieval( pWorldItem, &si[SI_LAUNCHER], pp );	
-
-	// it can happen that we create a new mag item (that happens if we search for guns but not ammo, and the gun we selected has ammo)
-	// if we didn't find an empty slot earlier, we still have to add the item, so we increase the sector inventory size by 1 to make room
-	if ( fNewMagCreated )
+	// sevenfm_AI: release emptied stacks together after selection, touching tactical pools only for the loaded sector (ported from 1dot13)
+	for ( uiCount = 0; uiCount < uiTotalNumberOfRealItems; ++uiCount )
 	{
-		// new total size needed is number of existing items found + number of needed ammo crate objects, but at least uiTotalNumberOfRealItems:
-		UINT32 uiNewInvSize = uiTotalNumberOfRealItems + 1;
+		WORLDITEM& stack = pWorldItem[uiCount];
+		if ( !stack.fExists || stack.object.exists() )
+			continue;
 
-		// create a bigger inventory wit big enough size
-		std::vector<WORLDITEM> pWorldItem_tmp(uiNewInvSize);//dnl ch75 271013
+		if ( fSectorLoaded && stack.sGridNo != NOWHERE )
+			RemoveItemFromPool( stack.sGridNo, uiCount, stack.ubLevel );
 
-		// copy over old inventory
-		for( uiCount = 0; uiCount < uiTotalNumberOfRealItems; ++uiCount )
-		{
-			pWorldItem_tmp[uiCount] = pWorldItem[uiCount];
-		}
-
-		pWorldItem_tmp[uiCount].fExists										= TRUE;
-		pWorldItem_tmp[uiCount].sGridNo										= dummygridno;
-		pWorldItem_tmp[uiCount].ubLevel										= 0;
-		pWorldItem_tmp[uiCount].usFlags										= WORLD_ITEM_REACHABLE;
-		pWorldItem_tmp[uiCount].bVisible									= 1;
-		pWorldItem_tmp[uiCount].bRenderZHeightAboveLevel					= 0;
-		pWorldItem_tmp[uiCount].soldierID									= -1;
-		pWorldItem_tmp[uiCount].object										= newAmmoObj;
-
-		fNewMagCreated = FALSE;
-
-		// use the new map
-		uiTotalNumberOfRealItems = uiNewInvSize;
-		pWorldItem = pWorldItem_tmp;
+		stack.fExists = FALSE;
 	}
-	///////////////////////////////// 3rd loop afterwork /////////////////////////////////////////////////////////
-
-	///////////////////////////////// Exit /////////////////////////////////////////////////////////
-
-	// Exit:				Save changed inventory
 
 #ifdef JA2TESTVERSION
 	std::vector<std::pair<BOOLEAN, UINT16> > overviewvector2;
@@ -4706,15 +4641,25 @@ void TakeMilitiaEquipmentfromSector( INT16 sMapX, INT16 sMapY, INT8 sMapZ, SOLDI
 
 	// save the changed inventory
 	// open sector inv
-	if( ( sMapX == gWorldSectorX )&&( gWorldSectorY == sMapY ) && (gbWorldSectorZ == sMapZ ) )
+	if ( fSectorLoaded )
 	{
-		guiNumWorldItems = uiTotalNumberOfRealItems;
 		gWorldItems = pWorldItem;
 	}
 	else
 	{
 		//Save the Items to the the file
 		SaveWorldItemsToTempItemFile( sMapX, sMapY, (INT8)sMapZ, uiTotalNumberOfRealItems, pWorldItem );
+	}
+
+	// sevenfm_AI: return any magazine ejected from the selected gun through the normal sector insertion path (ported from 1dot13)
+	if ( fNewMagCreated )
+	{
+		const WORLDITEM& gun = pWorldItem[si[SI_GUN].pos];
+		const INT32 grid = gun.sGridNo == NOWHERE ? dummygridno : gun.sGridNo;
+		if ( fSectorLoaded )
+			AddItemToPool( grid, &newAmmoObj, 1, gun.ubLevel, WORLD_ITEM_REACHABLE, -1 );
+		else
+			AddItemsToUnLoadedSector( sMapX, sMapY, sMapZ, grid, 1, &newAmmoObj, gun.ubLevel, WORLD_ITEM_REACHABLE, 0, 1, FALSE );
 	}
 
 	///////////////////////////////// Exit /////////////////////////////////////////////////////////

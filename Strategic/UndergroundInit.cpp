@@ -196,7 +196,8 @@ void LuaUnderground::GetSectorName(INT16 x, INT16 y, INT16 z, const UNDERGROUND_
 		if (lua_isstring(L(), -1))
 		{
 			const char * utf8 = lua_tostring(L(), -1);
-			int result = MultiByteToWideChar(CP_UTF8, 0, lua_tostring(L(), -1), -1, buffer, bufSizeInWChar-1);
+			// sevenfm_AI: cbMultiByte = -1 already includes the null terminator, so pass full bufSizeInWChar (ported from 1dot13)
+			int result = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, buffer, static_cast<int>(bufSizeInWChar));
 			if (result == 0)
 			{
 				// Houston, we have a problem...
