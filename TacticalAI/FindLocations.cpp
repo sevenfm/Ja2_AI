@@ -4839,6 +4839,141 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 }
 // sevenfm_AI: end
 
+// sevenfm_AI: begin - transient per-soldier seek-position cache (warmed in TB, reused in RT with Chance(10) refresh)
+struct SeekPositionCacheEntry
+{
+	BOOLEAN fValid;
+	BOOLEAN fBuildingDefense;
+	INT8	bTeam;
+	INT32	sSpot;
+	INT8	bLevel;
+	INT32	sClimbGridNo;
+	INT32	sRefOpponentSpot;
+	INT16	sSectorX;
+	INT16	sSectorY;
+	INT8	bSectorZ;
+};
+
+static SeekPositionCacheEntry sSeekPosCache[TOTAL_SOLDIERS];
+
+void ClearSeekPositionCache(void)
+{
+	memset(sSeekPosCache, 0, sizeof(sSeekPosCache));
+}
+
+static void StoreSeekPositionCache(
+	SOLDIERTYPE *pSoldier, INT32 sClosestOpponent, BOOLEAN fDefendBuildings,
+	INT32 sSpot, INT8 bLevel, INT32 sClimbGridNo)
+{
+	if (!pSoldier || pSoldier->ubID >= TOTAL_SOLDIERS)
+	{
+		return;
+	}
+
+	SeekPositionCacheEntry &entry = sSeekPosCache[pSoldier->ubID];
+	entry.fValid = TRUE;
+	entry.fBuildingDefense = fDefendBuildings;
+	entry.bTeam = pSoldier->bTeam;
+	entry.sSpot = sSpot;
+	entry.bLevel = bLevel;
+	entry.sClimbGridNo = sClimbGridNo;
+	entry.sRefOpponentSpot = sClosestOpponent;
+	entry.sSectorX = gWorldSectorX;
+	entry.sSectorY = gWorldSectorY;
+	entry.bSectorZ = gbWorldSectorZ;
+}
+
+static BOOLEAN TryGetCachedRTSeekPosition(
+	SOLDIERTYPE *pSoldier, INT32 sClosestOpponent, BOOLEAN fDefendBuildings,
+	INT32 *psOutSpot, INT8 *pbOutLevel, INT32 *psOutClimbGridNo)
+{
+	if (gfTurnBasedAI || !pSoldier || pSoldier->ubID >= TOTAL_SOLDIERS)
+	{
+		return FALSE;
+	}
+
+	SeekPositionCacheEntry &entry = sSeekPosCache[pSoldier->ubID];
+	if (!entry.fValid ||
+		entry.bTeam != pSoldier->bTeam ||
+		entry.fBuildingDefense != fDefendBuildings ||
+		entry.sSectorX != gWorldSectorX ||
+		entry.sSectorY != gWorldSectorY ||
+		entry.bSectorZ != gbWorldSectorZ)
+	{
+		return FALSE;
+	}
+
+	// Periodic random refresh in real-time (10% chance per decision)
+	if (Chance(10))
+	{
+		return FALSE;
+	}
+
+	// Invalidate if opponent intel appeared/disappeared or shifted significantly
+	BOOLEAN fHadOpp = !TileIsOutOfBounds(entry.sRefOpponentSpot);
+	BOOLEAN fHasOpp = !TileIsOutOfBounds(sClosestOpponent);
+	if (fHadOpp != fHasOpp)
+	{
+		return FALSE;
+	}
+	if (fHasOpp && PythSpacesAway(entry.sRefOpponentSpot, sClosestOpponent) > 5)
+	{
+		return FALSE;
+	}
+
+	// Cached negative result (no valid seek spot found)
+	if (TileIsOutOfBounds(entry.sSpot))
+	{
+		*psOutSpot = NOWHERE;
+		*pbOutLevel = pSoldier->pathing.bLevel;
+		*psOutClimbGridNo = NOWHERE;
+		return TRUE;
+	}
+
+	// Validate cached spot safety, occupancy, roof edge, roaming range, and level transition
+	if (SpotDangerLevel(pSoldier, entry.sSpot, entry.bLevel) > 0)
+	{
+		return FALSE;
+	}
+
+	if (entry.bLevel > 0 && RoofEdge(entry.sSpot))
+	{
+		return FALSE;
+	}
+
+	UINT8 ubOccupant = WhoIsThere2(entry.sSpot, entry.bLevel);
+	if (ubOccupant != NOBODY && ubOccupant != pSoldier->ubID)
+	{
+		return FALSE;
+	}
+
+	if (!fDefendBuildings)
+	{
+		INT32 sOrigin = NOWHERE;
+		UINT16 usMaxDist = RoamingRange(pSoldier, &sOrigin);
+		if (usMaxDist < MAX_ROAMING_RANGE && !TileIsOutOfBounds(sOrigin) && SpacesAway(sOrigin, entry.sSpot) > usMaxDist)
+		{
+			return FALSE;
+		}
+	}
+
+	INT32 sOutClimb = entry.sClimbGridNo;
+	if (pSoldier->pathing.bLevel == entry.bLevel)
+	{
+		sOutClimb = NOWHERE;
+	}
+	else if (TileIsOutOfBounds(sOutClimb))
+	{
+		return FALSE;
+	}
+
+	*psOutSpot = entry.sSpot;
+	*pbOutLevel = entry.bLevel;
+	*psOutClimbGridNo = sOutClimb;
+	return TRUE;
+}
+// sevenfm_AI: end
+
 INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& bSeekLevel, INT32& sSeekClimbGridNo)
 {
 	// sevenfm_AI: initialize out-params and validate pointers before dereferencing pSoldier
@@ -4848,18 +4983,38 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	if (!pSoldier || TileIsOutOfBounds(pSoldier->sGridNo))
 		return NOWHERE;
 
-	// sevenfm_AI: delegate to building-defense seek logic when <GarrisonAI>3</GarrisonAI> is active and not rushing / on adrenaline
-	if (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive() && !pSoldier->HasAdrenalineEffect())
+	BOOLEAN fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive() && !pSoldier->HasAdrenalineEffect()) ? TRUE : FALSE;
+
+	// sevenfm_AI: in real-time reuse valid cached seek spot (~90% hit rate) to avoid repeated full searches
+	INT32 sCachedSpot = NOWHERE;
+	INT8 bCachedLevel = pSoldier->pathing.bLevel;
+	INT32 sCachedClimb = NOWHERE;
+	if (TryGetCachedRTSeekPosition(pSoldier, sClosestOpponent, fDefendBuildings, &sCachedSpot, &bCachedLevel, &sCachedClimb))
 	{
-		return FindBuildingDefenseSeekSpot(pSoldier, bSeekLevel, sSeekClimbGridNo);
+		bSeekLevel = bCachedLevel;
+		sSeekClimbGridNo = sCachedClimb;
+		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot (RT cache hit): spot %d level %d climb %d", sCachedSpot, bSeekLevel, sSeekClimbGridNo));
+		return sCachedSpot;
+	}
+
+	// sevenfm_AI: delegate to building-defense seek logic when <GarrisonAI>3</GarrisonAI> is active and not rushing / on adrenaline
+	if (fDefendBuildings)
+	{
+		INT32 sBldgSpot = FindBuildingDefenseSeekSpot(pSoldier, bSeekLevel, sSeekClimbGridNo);
+		StoreSeekPositionCache(pSoldier, sClosestOpponent, TRUE, sBldgSpot, bSeekLevel, sSeekClimbGridNo);
+		return sBldgSpot;
 	}
 
 	if (TileIsOutOfBounds(sClosestOpponent))
+	{
+		StoreSeekPositionCache(pSoldier, sClosestOpponent, FALSE, NOWHERE, pSoldier->pathing.bLevel, NOWHERE);
 		return NOWHERE;
+	}
 
 	INT32	sBestSpot = NOWHERE;
 	INT8	bBestLevel = pSoldier->pathing.bLevel;
-	INT32	iSearchRange = TACTICAL_RANGE;
+	// sevenfm_AI: use slightly smaller search radius in real-time to keep cache-miss recomputes fast
+	INT32	iSearchRange = gfTurnBasedAI ? TACTICAL_RANGE : (TACTICAL_RANGE * 2 / 3);
 	INT32	sCurrentGridNo = pSoldier->sGridNo;
 	INT8	bCurrentLevel = pSoldier->pathing.bLevel;
 
@@ -4870,6 +5025,7 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	if (PythSpacesAway(sCurrentGridNo, sClosestOpponent) > iMaxAttackRange + iSearchRange + 1)
 	{
 		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot: closest opponent %d out of seek range", sClosestOpponent));
+		StoreSeekPositionCache(pSoldier, sClosestOpponent, FALSE, NOWHERE, bCurrentLevel, NOWHERE);
 		return NOWHERE;
 	}
 	INT32	sCurrentValue, sValue, sBestValue;
@@ -5034,6 +5190,9 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 
 	bSeekLevel = bBestLevel;
 	sSeekClimbGridNo = sBestClimbGridno;
+
+	// sevenfm_AI: store computed seek position for real-time reuse (warmed from TB and RT)
+	StoreSeekPositionCache(pSoldier, sClosestOpponent, FALSE, sBestSpot, bSeekLevel, sSeekClimbGridNo);
 
 	return sBestSpot;
 }

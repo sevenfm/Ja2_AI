@@ -148,6 +148,9 @@ BOOLEAN InitAI( void )
 	FILE *		DebugFile;
 #endif
 
+	// sevenfm_AI: clear transient per-soldier seek-position cache on AI init / sector load
+	ClearSeekPositionCache();
+
 #ifdef _DEBUG
 	if (gfDisplayCoverValues)
 	{

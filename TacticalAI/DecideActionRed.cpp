@@ -1798,11 +1798,10 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 	// keep m_sClosestDisturbance, m_ubThreatID, m_sThreatSpot, m_bThreatLevel
 	// set m_ubSeekType to SEEK_POSITION
 	// sevenfm_AI: gate Seek position by [Tactical AI] SEEK_BEST_POSITION (0..3) and CountNotNeutral() <= AI_SEEK_POSITION_MAX_COMBATANTS
-	// (explicit <GarrisonAI>3</GarrisonAI> building defense remains independent)
+	// (explicit <GarrisonAI>3</GarrisonAI> building defense remains independent); also enabled in real-time via cached FindSeekPositionSpot()
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Find seek position]"));
 	BOOLEAN fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive() && !pSoldier->HasAdrenalineEffect());
-	if (gfTurnBasedAI &&
-		AllowComplexAI(pSoldier) &&
+	if (pSoldier->bTeam == ENEMY_TEAM &&
 		m_ubCanMove &&
 		pSoldier->bActionPoints > APBPConstants[MAX_AP_CARRIED] &&
 		pSoldier->aiData.bOrders != STATIONARY &&
@@ -2945,15 +2944,19 @@ void LegacyDecideRed::ComputeRedActionScores()
 		PrepareMainRedAIWeights(pSoldier, m_bSeekPts, m_bHelpPts, m_bHidePts, m_bWatchPts);				
 		DebugAI( AI_MSG_INFO, pSoldier, String("Basic weights: hide = %d, seek = %d, watch = %d, help = %d", m_bHidePts, m_bSeekPts, m_bWatchPts, m_bHelpPts));
 
-		// sevenfm_AI: in real-time, garrison defenders hold positions (block offensive Seek and non-medic Help; Watch/Hide still apply)
+		// sevenfm_AI: in real-time, garrison defenders may move to a chosen defensive/tactical SEEK_POSITION
+		// (e.g. entering a building or cover), but still block SEEK_NORMAL charging and non-medic Help
 		if (HoldGarrisonDefenseInRealtime(pSoldier))
 		{
-			m_bSeekPts = -99;
+			if (m_ubSeekType != SEEK_POSITION || m_fOptimalSeekPosition)
+			{
+				m_bSeekPts = -99;
+			}
 			if (!AIRoleMedic(pSoldier))
 			{
 				m_bHelpPts = -99;
 			}
-			DebugAI(AI_MSG_INFO, pSoldier, String("garrison defense in realtime - disable seek and non-medic help"));
+			DebugAI(AI_MSG_INFO, pSoldier, String("garrison defense in realtime - block non-positional seek and non-medic help"));
 		}
 
 		// sevenfm: snipers and soldiers with scoped guns should decide watch more often

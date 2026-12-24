@@ -612,6 +612,8 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier);
 INT32 FindSafeMedicSpot(SOLDIERTYPE *pSoldier);
 INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo);
+// sevenfm_AI: clear transient per-soldier seek-position cache on sector load/AI init
+void ClearSeekPositionCache(void);
 BOOLEAN CheckSuppressionDirection( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, INT8 bTargetLevel );
 UINT8 AISuppressionEffectiveness(void);
 
