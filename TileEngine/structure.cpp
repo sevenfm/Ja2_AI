@@ -42,6 +42,7 @@
 #include "overhead.h"
 #include "message.h"
 #include "Explosion Control.h"
+#include "Feature/AIVisibilityMap/AIVisibilityMap.h"
 // anv: for ramming people with vehicles
 #include "Soldier macros.h"
 #include "Overhead.h"
@@ -1259,6 +1260,15 @@ STRUCTURE * InternalAddStructureToWorld(INT32 sBaseGridNo, INT8 bLevel, DB_STRUC
 	pBaseStructure = ppStructure[BASE_TILE];
 	pLevelNode->pStructureData = pBaseStructure;
 
+	// sevenfm_AI: invalidate cached 2.5D visibility tile summaries for non-person structure changes
+	if ((pDBStructure->fFlags & (STRUCTURE_PERSON | STRUCTURE_CORPSE)) == 0)
+	{
+		for (ubLoop = BASE_TILE; ubLoop < pDBStructure->ubNumberOfTiles; ubLoop++)
+		{
+			AIVisibilityMap::MarkTileDirty(ppStructure[ubLoop]->sGridNo);
+		}
+	}
+
 	MemFree(ppStructure);
 	// And we're done! return a pointer to the base structure!
 
@@ -1369,6 +1379,7 @@ BOOLEAN DeleteStructureFromWorld(STRUCTURE * pStructure)
 	ppTile = pBaseStructure->pDBStructureRef->ppTile;
 	sBaseGridNo = pBaseStructure->sGridNo;
 	ubNumberOfTiles = pBaseStructure->pDBStructureRef->pDBStructure->ubNumberOfTiles;
+	BOOLEAN fMarkVisDirty = ((pBaseStructure->fFlags & (STRUCTURE_PERSON | STRUCTURE_CORPSE)) == 0);
 	// Free all the tiles
 	for (ubLoop = BASE_TILE; ubLoop < ubNumberOfTiles; ubLoop++)
 	{
@@ -1380,6 +1391,11 @@ BOOLEAN DeleteStructureFromWorld(STRUCTURE * pStructure)
 		if (pCurrent)
 		{
 			DeleteStructureFromTile(&gpWorldLevelData[sGridNo], pCurrent);
+			// sevenfm_AI: invalidate cached 2.5D visibility tile summary on non-person structure removal
+			if (fMarkVisDirty)
+			{
+				AIVisibilityMap::MarkTileDirty(sGridNo);
+			}
 		}
 
 		if (!gfEditMode && (fRecompileMPs))

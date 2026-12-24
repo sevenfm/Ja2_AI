@@ -74,6 +74,7 @@
 
 // travnik: дополнительные типы тайлов для фортификаций
 #include "Feature/FortificationTiles/FortificationTiles.h"
+#include "Feature/AIVisibilityMap/AIVisibilityMap.h"
 
 #define	SET_MOVEMENTCOST( a, b, c, d )				( ( gubWorldMovementCosts[ a ][ b ][ c ] < d ) ? ( gubWorldMovementCosts[ a ][ b ][ c ] = d ) : 0 );
 #define	FORCE_SET_MOVEMENTCOST( a, b, c, d )	( gubWorldMovementCosts[ a ][ b ][ c ] = d )
@@ -3767,6 +3768,9 @@ void TrashWorld( void )
 	}
 
 	giTrashWorldDepth++;
+
+	// sevenfm_AI: reset cached 2.5D AI visibility geometry when unloading sector
+	AIVisibilityMap::ResetWorld();
 
 	MAP_ELEMENT		*pMapTile;
 	LEVELNODE			*pLandNode;

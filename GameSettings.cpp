@@ -2369,6 +2369,7 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fDefensiveSectorAIRatio = iniReader.ReadFloat("Tactical AI", "DEFENSIVE_SECTOR_AI_RATIO", 2.0f, 0.1f, 100.0f);
 	gGameExternalOptions.fBuildingSectorAIRatio = iniReader.ReadFloat("Tactical AI", "BUILDING_SECTOR_AI_RATIO", 1.0f, 0.0f, 100.0f);
 	gGameExternalOptions.ubSeekBestPosition = (UINT8)iniReader.ReadInteger("Tactical AI", "SEEK_BEST_POSITION", 3, 0, 3);
+	gGameExternalOptions.fSneakyPathVisibilityMap = iniReader.ReadBoolean("Tactical AI", "SNEAKY_PATH_VISIBILITY_MAP", TRUE, false);
 }
 
 // SANDRO - externalization of all skill trait values and STOMP settings into separate file

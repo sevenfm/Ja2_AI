@@ -48,6 +48,7 @@
 #include "Drugs And Alcohol.h"
 
 #include "LOS.h"  //ddd
+#include "Feature/AIVisibilityMap/AIVisibilityMap.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -890,6 +891,34 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 	if (s->inv[LEGPOS].exists() && (Armour[Item[s->inv[LEGPOS].usItem].ubClassIndex].ubCoverage < 30 || HasAttachmentItemClass(&(s->inv[LEGPOS]), IC_ARMOUR)))
 		fKneePads = TRUE;
+
+	// sevenfm_AI: begin - prepare 2.5D enemy visibility map once per sneaky path search (O(1) lookup per tile)
+	BOOLEAN fUseVisibilityMap = FALSE;
+	UINT8 ubPathVisStance = ANIM_STAND;
+	if (gGameExternalOptions.fSneakyPathVisibilityMap &&
+		s->bTeam == ENEMY_TEAM &&
+		!s->IsBoxer() &&
+		!AreInMeanwhile() &&
+		s->IsMercBodyType() &&
+		!s->IsZombie() &&
+		s->aiData.bAlertStatus >= STATUS_RED &&
+		(s->bStealthMode || fSneaking))
+	{
+		if (usMovementMode == CRAWLING)
+		{
+			ubPathVisStance = ANIM_PRONE;
+		}
+		else if (usMovementMode == SWATTING)
+		{
+			ubPathVisStance = ANIM_CROUCH;
+		}
+		else
+		{
+			ubPathVisStance = ANIM_STAND;
+		}
+		fUseVisibilityMap = AIVisibilityMap::PrepareForSoldier(s);
+	}
+	// sevenfm_AI: end
 
 	do
 	{
@@ -1811,16 +1840,24 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 						{
 							nextCost += 20;
 						}
-						//else if (fGarrisonDefense && (PythSpacesAway(s->sGridNo, newLoc) > TACTICAL_RANGE ||
-						//	!SightCoverAtSpot(s, newLoc, ANIM_STAND, FALSE)))
-						//{
-						//	nextCost += 20;
-						//}
+
+						// sevenfm_AI: begin - stance-matched 2.5D enemy visibility penalty stacked independently of camo/shadow
+						if (fUseVisibilityMap)
+						{
+							if (AIVisibilityMap::IsSpotExposed(newLoc, bLevel, ubPathVisStance))
+							{
+								nextCost += 30;
+							}
+							else if (fSmartFlanking && !PathCoverAtSpot(s, newLoc, bLevel))
+							{
+								nextCost += 10;
+							}
+						}
 						else if (fSmartFlanking && !PathCoverAtSpot(s, newLoc, bLevel))
 						{
 							nextCost += 20;
-							//nextCost += CalcSpotDanger(s, newLoc, bLevel) / 4;
 						}
+						// sevenfm_AI: end
 						/*else if (fAllowComplexAI &&
 							(usMovementMode == CRAWLING && !SightCoverAtSpot(s, newLoc, ANIM_PRONE, FALSE, FALSE) ||
 							usMovementMode == SWATTING && !SightCoverAtSpot(s, newLoc, ANIM_CROUCH, FALSE, FALSE)))

@@ -1613,6 +1613,7 @@ typedef struct
 	FLOAT fDefensiveSectorAIRatio;
 	FLOAT fBuildingSectorAIRatio;
 	UINT8 ubSeekBestPosition;
+	BOOLEAN fSneakyPathVisibilityMap;
 
 } GAME_EXTERNAL_OPTIONS;
 

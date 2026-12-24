@@ -29,6 +29,8 @@
     <ClInclude Include="DecideActionBase.h" />
     <ClInclude Include="NPC.h" />
     <ClInclude Include="QuestDebug.h" />
+    <ClInclude Include="..\Feature\AIVisibilityMap\AIVisibilityGrid.h" />
+    <ClInclude Include="..\Feature\AIVisibilityMap\AIVisibilityMap.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AICoverTerrain.cpp" />
@@ -59,6 +61,8 @@
     <ClCompile Include="Realtime.cpp" />
     <ClCompile Include="TankDecideAction.cpp" />
     <ClCompile Include="ZombieDecideAction.cpp" />
+    <ClCompile Include="..\Feature\AIVisibilityMap\AIVisibilityGrid.cpp" />
+    <ClCompile Include="..\Feature\AIVisibilityMap\AIVisibilityMap.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{B369A125-E62E-46AE-9285-58003D688301}</ProjectGuid>
