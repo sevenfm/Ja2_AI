@@ -1583,62 +1583,35 @@ BOOLEAN MERCPROFILESTRUCT::Load(HWFILE hFile, bool forceLoadOldVersion, bool for
 	return TRUE;
 }
 
+// sevenfm_AI: buffer merc profile fields in save-file order for a single FileWrite call (ported from 1dot13)
+static void AppendProfileBytes( std::vector<UINT8>& buffer, const void* src, size_t bytes )
+{
+	const UINT8* first = static_cast<const UINT8*>(src);
+	buffer.insert( buffer.end(), first, first + bytes );
+}
+
 BOOLEAN MERCPROFILESTRUCT::Save(HWFILE hFile)
 {
-	//for now the MERCPROFILESTRUCT remains unchanged
-	//it does not have any data types that need their own saving function
-	//if that ever changes this will make updating saves easier
-	UINT32 uiNumBytesWritten;
+	std::vector<UINT8> buffer;
+	const int count = static_cast<int>(inv.size());
+	buffer.reserve( SIZEOF_MERCPROFILESTRUCT_POD + sizeof(int) + inv.size() * 3 * sizeof(int) +
+		sizeof(STRUCT_Records) + sizeof(UINT16) + sizeof(ubSnitchExposedCooldown) );
+
 	this->uiProfileChecksum = this->GetChecksum();
-	if ( !FileWrite( hFile, this, SIZEOF_MERCPROFILESTRUCT_POD, &uiNumBytesWritten ) )
+	AppendProfileBytes( buffer, this, SIZEOF_MERCPROFILESTRUCT_POD );
+	AppendProfileBytes( buffer, &count, sizeof(count) );
+	for ( int x = 0; x < count; ++x )
 	{
-		return(FALSE);
-	}
-	int size = inv.size();
-	if ( !FileWrite( hFile, &size, sizeof(int), &uiNumBytesWritten ) )
-	{
-		return(FALSE);
-	}
-	for (int x = 0; x < size; ++x) {
-		int item = inv[x];
-		int status = bInvStatus[x];
-		int number = bInvNumber[x];
-		if ( !FileWrite( hFile, &item, sizeof(int), &uiNumBytesWritten ) )
-		{
-			return(FALSE);
-		}
-		if ( !FileWrite( hFile, &status, sizeof(int), &uiNumBytesWritten ) )
-		{
-			return(FALSE);
-		}
-		if ( !FileWrite( hFile, &number, sizeof(int), &uiNumBytesWritten ) )
-		{
-			return(FALSE);
-		}
-	}
-	// SANDRO - save records
-	if ( !FileWrite( hFile, &this->records, sizeof(STRUCT_Records), &uiNumBytesWritten ) )
-	{
-		return(FALSE);
+		const int slot[3] = { inv[x], bInvStatus[x], bInvNumber[x] };
+		AppendProfileBytes( buffer, slot, sizeof(slot) );
 	}
 
-	// Flugente: background
-	if ( !FileWrite( hFile, &this->usBackground, sizeof(UINT16), &uiNumBytesWritten ) )
-	{
-		return(FALSE);
-	}
+	AppendProfileBytes( buffer, &this->records, sizeof(STRUCT_Records) );
+	AppendProfileBytes( buffer, &this->usBackground, sizeof(UINT16) );
+	AppendProfileBytes( buffer, &this->ubSnitchExposedCooldown, sizeof(ubSnitchExposedCooldown) );
 
-	//if ( !FileWrite( hFile, &this->ubExposedInSector, sizeof(ubExposedInSector), &uiNumBytesWritten ) )
-	//{
-	//	return(FALSE);
-	//}
-
-	if ( !FileWrite( hFile, &this->ubSnitchExposedCooldown, sizeof(ubSnitchExposedCooldown), &uiNumBytesWritten ) )
-	{
-		return(FALSE);
-	}
-	
-	return TRUE;
+	UINT32 uiNumBytesWritten = 0;
+	return FileWrite( hFile, &buffer[0], static_cast<UINT32>(buffer.size()), &uiNumBytesWritten );
 }
 
 BOOLEAN SOLDIERTYPE::Save(HWFILE hFile)
