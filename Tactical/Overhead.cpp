@@ -127,6 +127,7 @@
 // travnik: reserved ContainerLoot lock template initialization.
 #include "Feature/ContainerLoot/ContainerLootSecurity.h"
 #include "Feature/WindowPathing/WindowPathing.h"
+#include "Feature/JumpOverPathing/JumpOverPathing.h"
 
 // OJW - 20090419
 UINT8   giMAXIMUM_NUMBER_OF_PLAYER_MERCS = CODE_MAXIMUM_NUMBER_OF_PLAYER_MERCS;
@@ -2227,6 +2228,48 @@ BOOLEAN HandleGotoNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving, BOOLE
                     {
                         pSoldier->flags.uiStatusFlags &= (~SOLDIER_LOCKPENDINGACTIONCOUNTER);
                     }
+                    UnMarkMovementReserved( pSoldier );
+                    (*pfKeepMoving) = FALSE;
+                }
+            }
+        }
+        else
+        {
+            HaltGuyFromNewGridNoBecauseOfNoAPs( pSoldier );
+            (*pfKeepMoving) = FALSE;
+        }
+
+        return( FALSE );
+    }
+    // sevenfm_AI: end
+    // sevenfm_AI: begin - execute seamless AI 2-tile jump-over along plotted path reusing HOPFENCE
+    else if ( pSoldier->pathing.usPathIndex + 1 < pSoldier->pathing.usPathDataSize &&
+        pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex + 1 ] == pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] &&
+        gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ] != TRAVELCOST_WALL &&
+        JumpOverPathing::IsSoldierJumpOverStep( pSoldier, pSoldier->sGridNo, usNewGridNo, (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], pSoldier->pathing.bLevel, usAnimState, TRUE ) )
+    {
+        INT8 bJumpDir = (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ];
+        sAPCost = ActionPointCost( pSoldier, usNewGridNo, bJumpDir, usAnimState );
+        sBPCost = TerrainBreathPoints( pSoldier, usNewGridNo, bJumpDir, usAnimState );
+
+        if ( EnoughPoints( pSoldier, sAPCost, sBPCost, FALSE ) )
+        {
+            sOverFenceGridNo = NewGridNo( usNewGridNo, DirectionInc( (UINT8)bJumpDir ) );
+
+            if ( HandleNextTile( pSoldier, bJumpDir, sOverFenceGridNo, pSoldier->pathing.sFinalDestination ) )
+            {
+                pSoldier->pathing.usPathIndex++;
+                pSoldier->flags.uiStatusFlags |= SOLDIER_LOCKPENDINGACTIONCOUNTER;
+                pSoldier->SoldierGotoStationaryStance( );
+
+                if ( pSoldier->BeginSoldierJumpOverPath( bJumpDir, sOverFenceGridNo ) )
+                {
+                    pSoldier->flags.fContinueMoveAfterStanceChange = 2;
+                }
+                else
+                {
+                    pSoldier->pathing.usPathIndex--;
+                    pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
                     UnMarkMovementReserved( pSoldier );
                     (*pfKeepMoving) = FALSE;
                 }

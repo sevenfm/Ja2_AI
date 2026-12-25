@@ -17,6 +17,7 @@
 #include "Structure Wrap.h"			// sevenfm
 #include "strategicmap.h"
 #include "Feature/WindowPathing/WindowPathing.h"
+#include "Feature/JumpOverPathing/JumpOverPathing.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -585,10 +586,11 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 	AINumMessage("Tracing along path, pathRouteToGo = ",pSoldier->pathing.usPathIndex);
 #endif
 
-	// sevenfm_AI: track current traced tile separately from last legal stopping tile so soldiers can jump TRAVELCOST_FENCE without stopping on a fence
+	// sevenfm_AI: track current traced tile separately from last legal stopping tile so soldiers can jump TRAVELCOST_FENCE / 2-tile jump-over without stopping mid-jump
 	INT32 sCurGrid = pSoldier->sGridNo;
 	sGoToGrid = pSoldier->sGridNo;		// start back where soldier is standing now
 	INT16 sLastLegalLoop = -1;
+	BOOLEAN fSkipNextJumpLandAP = FALSE;
 	sAPCost = 0;						// initialize path cost counter
 
 	// 0verhaul:  If the destination is within the patrol route, allow it.  This is necessary to allow an errant soldier
@@ -645,7 +647,7 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 		//
 		//ubAPsLeft = pSoldier->bActionPoints - PathCost(pSoldier,sTempDest,FALSE,FALSE,FALSE,FALSE,FALSE);
 
-		// sevenfm_AI: begin - detect AI window steps and enforce turn-based full-AP hold for human AI
+		// sevenfm_AI: begin - detect AI window steps and 2-tile jump-over steps
 		UINT8 ubStepMoveCost = gubWorldMovementCosts[sTempDest][ubStepDir][pSoldier->pathing.bLevel];
 		BOOLEAN fWindowStep = (ubStepMoveCost == TRAVELCOST_WALL &&
 			WindowPathing::IsSoldierWindowStep(pSoldier, sTempDest, (INT8)ubStepDir, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)) ? TRUE : FALSE;
@@ -653,6 +655,13 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 		{
 			break;			// stop in front of window; human AI waits for full APs next turn
 		}
+
+		BOOLEAN fJumpOverStep = (!fSkipNextJumpLandAP &&
+			ubStepMoveCost != TRAVELCOST_FENCE &&
+			ubStepMoveCost != TRAVELCOST_WALL &&
+			(sLoop + 1) < pSoldier->pathing.usPathDataSize &&
+			pSoldier->pathing.usPathingData[sLoop + 1] == pSoldier->pathing.usPathingData[sLoop] &&
+			JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sCurGrid, sTempDest, (INT8)ubStepDir, pSoldier->pathing.bLevel, pSoldier->usMovementMode, TRUE)) ? TRUE : FALSE;
 		// sevenfm_AI: end
 
 		if (gfTurnBasedAI)
@@ -660,17 +669,37 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 			// if we're just starting the "costing" process (first gridno)
 			if (sLoop == pSoldier->pathing.usPathIndex)
 			{
-				// sevenfm_AI: skip start-run AP charge when first step is a window jump (matches PlotPath)
-				if (pSoldier->usMovementMode == RUNNING && !fWindowStep)
+				// sevenfm_AI: skip start-run AP charge when first step is a window or 2-tile jump-over (matches PlotPath)
+				if (pSoldier->usMovementMode == RUNNING && !fWindowStep && !fJumpOverStep)
 				{
 					sAPCost += GetAPsStartRun( pSoldier ); // changed by SANDRO
 				}
 			}
 
-			// ATE: Direction here?
-			sAPCost += EstimateActionPointCost( pSoldier, sTempDest, (INT8) pSoldier->pathing.usPathingData[sLoop], pSoldier->usMovementMode, (INT8) sLoop, (INT8) pSoldier->pathing.usPathDataSize );
+			// sevenfm_AI: avoid double-charging APs on the landing tile B of a 2-tile jump-over step
+			if (fSkipNextJumpLandAP)
+			{
+				fSkipNextJumpLandAP = FALSE;
+			}
+			else
+			{
+				// ATE: Direction here?
+				sAPCost += EstimateActionPointCost( pSoldier, sTempDest, (INT8) pSoldier->pathing.usPathingData[sLoop], pSoldier->usMovementMode, (INT8) sLoop, (INT8) pSoldier->pathing.usPathDataSize );
+				if (fJumpOverStep)
+				{
+					fSkipNextJumpLandAP = TRUE;
+				}
+			}
 
 			bAPsLeft = pSoldier->bActionPoints - sAPCost;
+		}
+		else if (fSkipNextJumpLandAP)
+		{
+			fSkipNextJumpLandAP = FALSE;
+		}
+		else if (fJumpOverStep)
+		{
+			fSkipNextJumpLandAP = TRUE;
 		}
 
 		// if this gridno is NOT a legal NPC destination
@@ -678,9 +707,9 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 		// NOTE: It's OK to go *THROUGH* water to try and get to the destination!
 
 		// sevenfm: jump over fence fix from Ja2cw
-		// sevenfm_AI: check TRAVELCOST_FENCE directly (matching FindBestPath/Overhead) and only record legal stopping tiles in sGoToGrid
-		BOOLEAN fLegalStop = LegalNPCDestination(pSoldier, sTempDest, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0) ? TRUE : FALSE;
-		BOOLEAN fJumpableFenceStep = (ubStepMoveCost == TRAVELCOST_FENCE || IsJumpableFencePresentAtGridNo(sTempDest)) ? TRUE : FALSE;
+		// sevenfm_AI: check TRAVELCOST_FENCE / jump-over steps directly and never record an intermediate jump tile M as a legal stop
+		BOOLEAN fLegalStop = (!fJumpOverStep && LegalNPCDestination(pSoldier, sTempDest, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0)) ? TRUE : FALSE;
+		BOOLEAN fJumpableFenceStep = (ubStepMoveCost == TRAVELCOST_FENCE || IsJumpableFencePresentAtGridNo(sTempDest) || fJumpOverStep) ? TRUE : FALSE;
 		if (!fLegalStop && (!fJumpableFenceStep || pSoldier->usMovementMode == CRAWLING))
 			break;           // quit here, sGoToGrid is where we are going
 
@@ -702,8 +731,8 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 				sLastLegalLoop = sLoop;
 			}
 
-			// if exactly 5 APs left, don't bother checking any further
-			if ( gfTurnBasedAI && (bAPsLeft == bReserveAPs) )
+			// if exactly 5 APs left, don't bother checking any further (only stop on a legal landing tile, not mid-jump)
+			if ( gfTurnBasedAI && (bAPsLeft == bReserveAPs) && fLegalStop )
 			{
 				break;
 			}

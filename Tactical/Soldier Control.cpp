@@ -7266,6 +7266,25 @@ BOOLEAN SOLDIERTYPE::BeginSoldierJumpWindowPath(INT8 bDirection, INT32 sDestGrid
 	this->usPendingAnimation = JUMPWINDOWS;
 	return TRUE;
 }
+
+// sevenfm_AI: path-driven AI 2-tile jump-over helper reusing HOPFENCE animation
+BOOLEAN SOLDIERTYPE::BeginSoldierJumpOverPath(INT8 bDirection, INT32 sDestGridNo)
+{
+	if ((bDirection != NORTH && bDirection != EAST && bDirection != SOUTH && bDirection != WEST) ||
+		TileIsOutOfBounds(sDestGridNo) ||
+		IsAnimationValidForBodyType(this, HOPFENCE) == FALSE)
+	{
+		return FALSE;
+	}
+
+	this->sTempNewGridNo = sDestGridNo;
+	this->flags.fDontChargeTurningAPs = TRUE;
+	EVENT_InternalSetSoldierDesiredDirection(this, (UINT8)bDirection, FALSE, this->usAnimState);
+	this->flags.fTurningUntilDone = TRUE;
+	this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
+	this->usPendingAnimation = HOPFENCE;
+	return TRUE;
+}
 // sevenfm_AI: end
 
 //---legion by JAzz---------------------------------------

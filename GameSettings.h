@@ -1620,6 +1620,8 @@ typedef struct
 	UINT16 usDynamicAIRTMaxDecisionMs;
 	// sevenfm_AI: native AI window pathfinding toggle
 	BOOLEAN fAIWindowPathfinding;
+	// sevenfm_AI: native AI 2-tile jump-over pathfinding toggle
+	BOOLEAN fAIJumpOverPathfinding;
 
 } GAME_EXTERNAL_OPTIONS;
 

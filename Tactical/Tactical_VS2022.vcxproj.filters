@@ -61,6 +61,15 @@
     <Filter Include="WindowPathing\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="JumpOverPathing">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="JumpOverPathing\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="JumpOverPathing\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660F}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -434,6 +443,12 @@
     </ClInclude>
     <ClInclude Include="..\Feature\WindowPathing\WindowPathing.h">
       <Filter>WindowPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathingCore.h">
+      <Filter>JumpOverPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathing.h">
+      <Filter>JumpOverPathing\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -958,6 +973,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\WindowPathing\WindowPathing.cpp">
       <Filter>WindowPathing\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\JumpOverPathing\JumpOverPathing.cpp">
+      <Filter>JumpOverPathing\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

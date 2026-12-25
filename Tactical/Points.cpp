@@ -41,6 +41,7 @@
 #include "Render Fun.h"
 #include "Meanwhile.h"
 #include "Feature/WindowPathing/WindowPathing.h"
+#include "Feature/JumpOverPathing/JumpOverPathing.h"
 //rain
 //#define BREATH_GAIN_REDUCTION_PER_RAIN_INTENSITY 25
 //end rain
@@ -110,6 +111,21 @@ INT16 TerrainActionPoints(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, INT8 
 	else if (gfPlotPathToExitGrid && sSwitchValue == TRAVELCOST_EXITGRID)
 	{
 		sSwitchValue = gTileTypeMovementCost[gpWorldLevelData[sGridNo].ubTerrainID];
+	}
+
+	// sevenfm_AI: return fence-hop AP cost for eligible AI 2-tile jump-over steps
+	if ((bDir == NORTH || bDir == EAST || bDir == SOUTH || bDir == WEST) &&
+		sSwitchValue != TRAVELCOST_FENCE &&
+		sSwitchValue != TRAVELCOST_WALL)
+	{
+		INT32 sFromGridNo = NewGridNo(sGridNo, DirectionInc(gOppositeDirection[bDir]));
+		if (JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sFromGridNo, sGridNo, bDir, bLevel, pSoldier->usMovementMode, TRUE))
+		{
+			if (FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
+				return(GetAPsToJumpFence(pSoldier, TRUE));
+			else
+				return(GetAPsToJumpFence(pSoldier, FALSE));
+		}
 	}
 
 	if (sSwitchValue >= TRAVELCOST_BLOCKED && sSwitchValue != TRAVELCOST_DOOR)
@@ -268,6 +284,18 @@ INT16 TerrainBreathPoints(SOLDIERTYPE * pSoldier, INT32 sGridNo, INT8 bDir, UINT
 
 		// WANNE.WATER.BUGFIX: If we "walk on water", take the travelcost_flat BPs instead of the high swimming BPs ...
 		ubMovementCost = TRAVELCOST_FLAT;
+	}
+
+	// sevenfm_AI: use fence-hop BP cost for eligible AI 2-tile jump-over steps
+	if ((bDir == NORTH || bDir == EAST || bDir == SOUTH || bDir == WEST) &&
+		ubMovementCost != TRAVELCOST_FENCE &&
+		ubMovementCost != TRAVELCOST_WALL)
+	{
+		INT32 sFromGridNo = NewGridNo(sGridNo, DirectionInc(gOppositeDirection[bDir]));
+		if (JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sFromGridNo, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, TRUE))
+		{
+			ubMovementCost = TRAVELCOST_FENCE;
+		}
 	}
 
 	switch (ubMovementCost)
@@ -471,8 +499,22 @@ INT16 ActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, UINT16 us
 		return 100;
 	}
 
-	// sevenfm_AI: treat eligible AI window steps identically to fences for stance-transition APs
-	if (sSwitchValue == TRAVELCOST_FENCE || sSwitchValue == TRAVELCOST_WALL)
+	// sevenfm_AI: detect eligible AI 2-tile jump-over step (and reject blocked obstacles when movement mode is ineligible)
+	BOOLEAN fJumpOverStep = FALSE;
+	if ((bDir == NORTH || bDir == EAST || bDir == SOUTH || bDir == WEST) &&
+		sSwitchValue != TRAVELCOST_FENCE &&
+		sSwitchValue != TRAVELCOST_WALL)
+	{
+		INT32 sFromGridNo = NewGridNo(sGridNo, DirectionInc(gOppositeDirection[bDir]));
+		fJumpOverStep = JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sFromGridNo, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, TRUE);
+	}
+	if (sSwitchValue == TRAVELCOST_OBSTACLE && !fJumpOverStep)
+	{
+		return 100;
+	}
+
+	// sevenfm_AI: treat eligible AI window and 2-tile jump-over steps identically to fences for stance-transition APs
+	if (sSwitchValue == TRAVELCOST_FENCE || sSwitchValue == TRAVELCOST_WALL || fJumpOverStep)
 	{
 		switch (usMovementMode)
 		{
@@ -682,6 +724,17 @@ INT16 EstimateActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, U
 	// Get switch value...
 	sSwitchValue = gubWorldMovementCosts[sGridNo][bDir][pSoldier->pathing.bLevel];
 
+	// sevenfm_AI: detect eligible AI 2-tile jump-over step for running restart AP cost
+	BOOLEAN fJumpOverStep = FALSE;
+	if ((bPathIndex + 1) < bPathLength &&
+		(bDir == NORTH || bDir == EAST || bDir == SOUTH || bDir == WEST) &&
+		sSwitchValue != TRAVELCOST_FENCE &&
+		sSwitchValue != TRAVELCOST_WALL)
+	{
+		INT32 sFromGridNo = NewGridNo(sGridNo, DirectionInc(gOppositeDirection[bDir]));
+		fJumpOverStep = JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sFromGridNo, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, TRUE);
+	}
+
 	// sevenfm_AI: begin - include single-step running restart cost for AI window jumps
 	if (sSwitchValue == TRAVELCOST_WALL &&
 		WindowPathing::IsSoldierWindowStep(pSoldier, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, NULL))
@@ -691,7 +744,7 @@ INT16 EstimateActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, U
 			sPoints += GetAPsStartRun(pSoldier);
 		}
 	}
-	else if (sSwitchValue == TRAVELCOST_FENCE)
+	else if (sSwitchValue == TRAVELCOST_FENCE || fJumpOverStep)
 	{
 		// If we are changing stance ( either before or after getting there....
 		// We need to reflect that...

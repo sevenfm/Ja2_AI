@@ -147,6 +147,8 @@
     <ClInclude Include="..\Feature\InitialInventory\InitialInventoryOptimizer.h" />
     <ClInclude Include="..\Feature\WindowPathing\WindowPathingCore.h" />
     <ClInclude Include="..\Feature\WindowPathing\WindowPathing.h" />
+    <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathingCore.h" />
+    <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathing.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp" />
@@ -323,6 +325,7 @@
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryPolicy.cpp" />
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryOptimizer.cpp" />
     <ClCompile Include="..\Feature\WindowPathing\WindowPathing.cpp" />
+    <ClCompile Include="..\Feature\JumpOverPathing\JumpOverPathing.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{433FBCC4-F612-489C-AA28-CCD6CF27D80C}</ProjectGuid>

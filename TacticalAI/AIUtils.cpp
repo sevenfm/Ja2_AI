@@ -35,6 +35,7 @@
 #include "Keys.h"
 #include "Rain.h"
 #include "Feature/WindowPathing/WindowPathing.h"
+#include "Feature/JumpOverPathing/JumpOverPathing.h"
 
 //////////////////////////////////////////////////////////////////////////////
 // SANDRO - In this file, all APBPConstants[AP_CROUCH] and APBPConstants[AP_PRONE] were changed to GetAPsCrouch() and GetAPsProne()
@@ -698,6 +699,7 @@ BOOLEAN CheckPathForObstacles(SOLDIERTYPE *pSoldier)
 
 	for (sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
 	{
+		INT32 sPrevGridNo = sCheckGridNo;
 		ubDirection = (UINT8)pSoldier->pathing.usPathingData[sLoop];
 		sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc(ubDirection));
 
@@ -707,9 +709,13 @@ BOOLEAN CheckPathForObstacles(SOLDIERTYPE *pSoldier)
 			ubCost >= TRAVELCOST_SHORE && ubCost <= TRAVELCOST_DEEPWATER ||
 			ubCost == TRAVELCOST_DOOR ||
 			ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W ||
-			// sevenfm_AI: recognize AI window-jump steps as path obstacles
+			// sevenfm_AI: recognize AI window-jump and 2-tile jump-over steps as path obstacles
 			(ubCost == TRAVELCOST_WALL &&
-			WindowPathing::IsSoldierWindowStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)))
+			WindowPathing::IsSoldierWindowStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)) ||
+			(ubCost != TRAVELCOST_WALL &&
+			(sLoop + 1) < pSoldier->pathing.usPathDataSize &&
+			pSoldier->pathing.usPathingData[sLoop + 1] == pSoldier->pathing.usPathingData[sLoop] &&
+			JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sPrevGridNo, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, TRUE)))
 		{
 			return TRUE;
 		}
@@ -753,9 +759,13 @@ BOOLEAN CheckNextPathForObstacles(SOLDIERTYPE *pSoldier)
 		ubCost >= TRAVELCOST_SHORE && ubCost <= TRAVELCOST_DEEPWATER ||
 		ubCost == TRAVELCOST_DOOR ||
 		ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W ||
-		// sevenfm_AI: recognize next-step AI window jump as path obstacle
+		// sevenfm_AI: recognize next-step AI window jump and 2-tile jump-over as path obstacles
 		(ubCost == TRAVELCOST_WALL &&
-		WindowPathing::IsSoldierWindowStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)))
+		WindowPathing::IsSoldierWindowStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)) ||
+		(ubCost != TRAVELCOST_WALL &&
+		(pSoldier->pathing.usPathIndex + 1) < pSoldier->pathing.usPathDataSize &&
+		pSoldier->pathing.usPathingData[pSoldier->pathing.usPathIndex + 1] == pSoldier->pathing.usPathingData[pSoldier->pathing.usPathIndex] &&
+		JumpOverPathing::IsSoldierJumpOverStep(pSoldier, pSoldier->sGridNo, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, TRUE)))
 	{
 		return TRUE;
 	}

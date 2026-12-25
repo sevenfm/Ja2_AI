@@ -64,6 +64,7 @@
 	#include "gamesettings.h"
 	#include "editscreen.h"
 	#include "Feature/WindowPathing/WindowPathing.h"
+	#include "Feature/JumpOverPathing/JumpOverPathing.h"
 	//#include "Button Defines.h"
 	#include "Editor Taskbar Utils.h"
 
@@ -367,8 +368,9 @@ void DeinitializeWorld()
 		MemFree(gusWorldRoomInfo);
 	if(gubWorldMovementCosts)
 		MemFree(gubWorldMovementCosts);
-	// sevenfm_AI: release runtime window pathing flags alongside world movement costs
+	// sevenfm_AI: release runtime window/jump-over pathing flags alongside world movement costs
 	WindowPathing::Shutdown();
+	JumpOverPathing::Shutdown();
 	if(gpWorldLevelData)
 		MemFree(gpWorldLevelData);
 #ifdef _DEBUG
@@ -903,8 +905,9 @@ void CompileTileMovementCosts( INT32 usGridNo )
 		}
 		if (gpWorldLevelData[usGridNo].pStructureHead == NULL)
 		{
-			// sevenfm_AI: mark off-visible tile as landing-blocked for window pathing
+			// sevenfm_AI: mark off-visible tile for window and jump-over pathing
 			WindowPathing::CompileTile( usGridNo );
+			JumpOverPathing::CompileTile( usGridNo );
 			return;
 		}
 	}
@@ -1552,8 +1555,9 @@ void CompileTileMovementCosts( INT32 usGridNo )
 			}
 		}
 	}
-	// sevenfm_AI: update runtime jumpable window-edge and landing flags for this tile
+	// sevenfm_AI: update runtime jumpable window-edge, jump-over, and landing flags for this tile
 	WindowPathing::CompileTile( usGridNo );
+	JumpOverPathing::CompileTile( usGridNo );
 }
 
 #define LOCAL_RADIUS 4
@@ -1589,8 +1593,9 @@ void RecompileLocalMovementCosts( INT32 sCentreGridNo )
 					gubWorldMovementCosts[usGridNo][bDirLoop][0] = 0;
 					gubWorldMovementCosts[usGridNo][bDirLoop][1] = 0;
 				}
-				// sevenfm_AI: clear cached window flags before local recompilation
+				// sevenfm_AI: clear cached window/jump-over flags before local recompilation
 				WindowPathing::ClearTile( usGridNo );
+				JumpOverPathing::ClearTile( usGridNo );
 			}
 		}
 	}
@@ -1628,8 +1633,9 @@ void RecompileLocalMovementCostsFromRadius( INT32 sCentreGridNo, INT8 bRadius )
 			gubWorldMovementCosts[sCentreGridNo][bDirLoop][0] = 0;
 			gubWorldMovementCosts[sCentreGridNo][bDirLoop][1] = 0;
 		}
-		// sevenfm_AI: clear cached window flags before single-tile recompilation
+		// sevenfm_AI: clear cached window/jump-over flags before single-tile recompilation
 		WindowPathing::ClearTile( sCentreGridNo );
+		JumpOverPathing::ClearTile( sCentreGridNo );
 		CompileTileMovementCosts( sCentreGridNo );
 	}
 	else
@@ -1648,8 +1654,9 @@ void RecompileLocalMovementCostsFromRadius( INT32 sCentreGridNo, INT8 bRadius )
 						gubWorldMovementCosts[usGridNo][bDirLoop][0] = 0;
 						gubWorldMovementCosts[usGridNo][bDirLoop][1] = 0;
 					}
-					// sevenfm_AI: clear cached window flags before local radius recompilation
+					// sevenfm_AI: clear cached window/jump-over flags before local radius recompilation
 					WindowPathing::ClearTile( usGridNo );
+					JumpOverPathing::ClearTile( usGridNo );
 				}
 			}
 		}
@@ -1731,8 +1738,9 @@ void RecompileLocalMovementCostsInAreaWithFlags( void )
 					gubWorldMovementCosts[usGridNo][bDirLoop][0] = 0;
 					gubWorldMovementCosts[usGridNo][bDirLoop][1] = 0;
 				}
-				// sevenfm_AI: clear cached window flags before area recompilation
+				// sevenfm_AI: clear cached window/jump-over flags before area recompilation
 				WindowPathing::ClearTile( usGridNo );
+				JumpOverPathing::ClearTile( usGridNo );
 				// reset flag
 				gpWorldLevelData[ usGridNo ].usExtFlags[0] &= (~MAPELEMENT_EXT_RECALCULATE_MOVEMENT); 
 			}
@@ -1790,8 +1798,9 @@ void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation )
 				gubWorldMovementCosts[sTempGridNo][bDirLoop][0] = 0;
 				gubWorldMovementCosts[sTempGridNo][bDirLoop][1] = 0;
 			}
-			// sevenfm_AI: clear cached window flags before wall recompilation
+			// sevenfm_AI: clear cached window/jump-over flags before wall recompilation
 			WindowPathing::ClearTile( sTempGridNo );
+			JumpOverPathing::ClearTile( sTempGridNo );
 
 			CompileTileMovementCosts( sTempGridNo );
 		}
@@ -1803,8 +1812,9 @@ void CompileWorldMovementCosts(void)//dnl ch56 151009
 {
 	sguiWorldMovementCostGen++;
 	memset(gubWorldMovementCosts, 0, sizeof(UINT8)*WORLD_MAX*MAXDIR*2);
-	// sevenfm_AI: reset runtime window pathing flags before full compilation
+	// sevenfm_AI: reset runtime window/jump-over pathing flags before full compilation
 	WindowPathing::ClearAll();
+	JumpOverPathing::ClearAll();
 	CompileWorldTerrainIDs();
  	for(INT32 usGridNo=0; usGridNo<WORLD_MAX; usGridNo++)
 		CompileTileMovementCosts(usGridNo);
@@ -4735,8 +4745,9 @@ void SetWorldSize(INT32 nWorldRows, INT32 nWorldCols)
 		MemFree(gubWorldMovementCosts);
 	gubWorldMovementCosts = (UINT8(*)[MAXDIR][2])MemAlloc(WORLD_MAX*MAXDIR*2);
 	memset(gubWorldMovementCosts, 0, sizeof(UINT8)*WORLD_MAX*MAXDIR*2);
-	// sevenfm_AI: allocate/resize runtime window pathing flags alongside world movement costs
+	// sevenfm_AI: allocate/resize runtime window/jump-over pathing flags alongside world movement costs
 	WindowPathing::ResizeWorld(WORLD_MAX);
+	JumpOverPathing::ResizeWorld(WORLD_MAX);
 
 	if(gpWorldLevelData != NULL)
 		MemFree(gpWorldLevelData);

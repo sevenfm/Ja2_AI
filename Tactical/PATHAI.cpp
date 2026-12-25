@@ -51,6 +51,7 @@
 #include "LOS.h"  //ddd
 #include "Feature/AIVisibilityMap/AIVisibilityMap.h"
 #include "Feature/WindowPathing/WindowPathing.h"
+#include "Feature/JumpOverPathing/JumpOverPathing.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -125,6 +126,8 @@ typedef struct trail_s trail_t;
 enum
 {
 	STEP_BACKWARDS = 0x01,
+	// sevenfm_AI: 2-tile cardinal jump-over edge (A -> M -> B), reconstructed as [dir, dir]
+	STEP_JUMP_2 = 0x02,
 } TrailFlags;
 
 #define EASYWATERCOST	TRAVELCOST_FLAT / 2
@@ -230,7 +233,7 @@ static void EnsureAIUnreachCacheFresh(void)
 	}
 }
 
-static UINT16 BuildAIPathCapsFlags(SOLDIERTYPE *s, INT8 bLevel, BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer, BOOLEAN fCanJumpOpenWindow, BOOLEAN fCanJumpClosedWindow)
+static UINT16 BuildAIPathCapsFlags(SOLDIERTYPE *s, INT8 bLevel, BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer, BOOLEAN fCanJumpOpenWindow, BOOLEAN fCanJumpClosedWindow, BOOLEAN fCanJumpOver)
 {
 	UINT16 usCaps = 0;
 	if (fPathAroundPeople) usCaps |= (1u << 0);
@@ -244,9 +247,10 @@ static UINT16 BuildAIPathCapsFlags(SOLDIERTYPE *s, INT8 bLevel, BOOLEAN fPathAro
 	if ((!(s->flags.uiStatusFlags & SOLDIER_PC) || gTacticalStatus.fAutoBandageMode || (s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL)) && !InGasSpot(s, s->sGridNo, bLevel)) usCaps |= (1u << 8);
 	if (s->WearsGasMask() || s->HasGasMask()) usCaps |= (1u << 9);
 	if (s->flags.uiStatusFlags & (SOLDIER_MONSTER | SOLDIER_ANIMAL)) usCaps |= (1u << 10);
-	// sevenfm_AI: distinguish AI window-jump capabilities in unreachable path cache
+	// sevenfm_AI: distinguish AI window-jump and 2-tile jump-over capabilities in unreachable path cache
 	if (fCanJumpOpenWindow) usCaps |= (1u << 11);
 	if (fCanJumpClosedWindow) usCaps |= (1u << 12);
+	if (fCanJumpOver) usCaps |= (1u << 13);
 	return usCaps;
 }
 
@@ -323,7 +327,7 @@ static BOOLEAN IsAIPathTileBlockedByHazard(SOLDIERTYPE *s, INT32 sTile, INT8 bLe
 
 // Conservative reverse bounded BFS from sDestination: rejects tiles blocked by hazards or trapped in isolated pockets (< AI_LOCAL_BFS_LIMIT tiles) before running full A*
 static BOOLEAN CheckDestLocallyReachable(SOLDIERTYPE *s, INT32 iOrigination, INT32 sDestination, INT8 bLevel,
-	BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer, BOOLEAN fCanJumpOpenWindow, BOOLEAN fCanJumpClosedWindow)
+	BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer, BOOLEAN fCanJumpOpenWindow, BOOLEAN fCanJumpClosedWindow, BOOLEAN fCanJumpOver)
 {
 	BOOLEAN fNeutralCiv = (s->bTeam == CIV_TEAM && s->ubCivilianGroup == NON_CIV_GROUP && s->ubProfile == NO_PROFILE) ? TRUE : FALSE;
 	BOOLEAN fAvoidDeepWater = (!(s->flags.uiStatusFlags & SOLDIER_PC) && s->ubProfile == NO_PROFILE && s->aiData.bOrders != SEEKENEMY && !DeepWater(s->sGridNo, bLevel) && !s->IsFlanking()) ? TRUE : FALSE;
@@ -464,6 +468,74 @@ static BOOLEAN CheckDestLocallyReachable(SOLDIERTYPE *s, INT32 iOrigination, INT
 			aSeen[uiProbe] = prev;
 			aQueue[uiTail++] = prev;
 		}
+
+		// sevenfm_AI: begin - allow reverse local BFS to traverse 2-tile AI jump-over edges
+		if (fCanJumpOver)
+		{
+			for (UINT8 ubJumpDir = 0; ubJumpDir < NUM_WORLD_DIRECTIONS; ubJumpDir += 2)
+			{
+				INT32 mid = NewGridNo(cur, DirectionInc(ubJumpDir));
+				if (mid == cur || TileIsOutOfBounds(mid))
+				{
+					continue;
+				}
+				INT32 prev2 = NewGridNo(mid, DirectionInc(ubJumpDir));
+				if (prev2 == mid || TileIsOutOfBounds(prev2))
+				{
+					continue;
+				}
+
+				UINT32 uiProbe2 = ((UINT32)prev2 * 2654435761u) & 127u;
+				BOOLEAN fAlreadySeen2 = FALSE;
+				while (aSeen[uiProbe2] != NOWHERE)
+				{
+					if (aSeen[uiProbe2] == prev2)
+					{
+						fAlreadySeen2 = TRUE;
+						break;
+					}
+					uiProbe2 = (uiProbe2 + 1u) & 127u;
+				}
+				if (fAlreadySeen2)
+				{
+					continue;
+				}
+
+				UINT8 ubFwdJumpDir = gOppositeDirection[ubJumpDir];
+				if (JumpOverPathing::GetJumpOverStepTravelCost(s, prev2, mid, (INT8)ubFwdJumpDir, bLevel, fPathAroundPeople) == 0)
+				{
+					continue;
+				}
+
+				if (prev2 == iOrigination)
+				{
+					return TRUE;
+				}
+
+				if (IsAIPathTileBlockedByHazard(s, prev2, bLevel, fAvoidDeepWater, fAvoidGas, fNeutralCiv))
+				{
+					continue;
+				}
+
+				if (fPathAroundPeople)
+				{
+					UINT8 ubMerc2 = WhoIsThere2(prev2, bLevel);
+					if (ubMerc2 < TOTAL_SOLDIERS && ubMerc2 != s->ubID)
+					{
+						continue;
+					}
+				}
+
+				if (uiTail >= AI_LOCAL_BFS_LIMIT)
+				{
+					return TRUE;
+				}
+
+				aSeen[uiProbe2] = prev2;
+				aQueue[uiTail++] = prev2;
+			}
+		}
+		// sevenfm_AI: end
 	}
 
 	return FALSE;
@@ -953,8 +1025,9 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	//fNonFenceJumper = !( IS_MERC_BODY_TYPE( s ) ) || (UsingNewInventorySystem() == true && FindBackpackOnSoldier( s ) != ITEM_NOT_FOUND);//Moa: added backpack check
 	fNonFenceJumper = !(IS_MERC_BODY_TYPE(s));
 	fNonSwimmer = !(IS_MERC_BODY_TYPE(s));
-	// sevenfm_AI: evaluate AI window-jump pathfinding capabilities once per FindBestPath call
+	// sevenfm_AI: evaluate AI window-jump and 2-tile jump-over capabilities once per FindBestPath call
 	WindowPathing::CanSoldierJumpWindows(s, fPathingForPlayer, usMovementMode, &fCanJumpOpenWindow, &fCanJumpClosedWindow);
+	BOOLEAN fCanJumpOver = JumpOverPathing::CanSoldierJumpOver(s, fPathingForPlayer, usMovementMode);
 	if (fNonSwimmer)
 	{
 		if (Water(sDestination, bLevel))
@@ -1154,7 +1227,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 		{
 			EnsureAIUnreachCacheFresh();
 			fCanUseUnreachCache = TRUE;
-			usUnreachCaps = BuildAIPathCapsFlags(s, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer, fCanJumpOpenWindow, fCanJumpClosedWindow);
+			usUnreachCaps = BuildAIPathCapsFlags(s, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer, fCanJumpOpenWindow, fCanJumpClosedWindow, fCanJumpOver);
 			if (LookupAIUnreachCache(iOrigination, sDestination, bLevel, usUnreachCaps, fPathAroundPeople))
 			{
 				gubNPCAPBudget = 0;
@@ -1163,7 +1236,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			}
 		}
 
-		if (!CheckDestLocallyReachable(s, iOrigination, sDestination, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer, fCanJumpOpenWindow, fCanJumpClosedWindow))
+		if (!CheckDestLocallyReachable(s, iOrigination, sDestination, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer, fCanJumpOpenWindow, fCanJumpClosedWindow, fCanJumpOver))
 		{
 			if (fCanUseUnreachCache)
 			{
@@ -2675,6 +2748,343 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				fCheckedBehind = TRUE;
 			}
 		}
+
+		// sevenfm_AI: begin - expand 2-tile cardinal AI jump-over edges (A -> M -> B)
+		if (fCanJumpOver &&
+			prevCost != TRAVELCOST_FENCE &&
+			!fMultiTile &&
+			!fContinuousTurnNeeded &&
+			gfPathAroundObstacles &&
+			!fVehicleIgnoreObstacles &&
+			(bLevel > 0 || !TERRAIN_IS_WATER(gpWorldLevelData[curLoc].ubTerrainID)))
+		{
+			for (INT32 iJumpDir = 0; iJumpDir < MAXDIR; iJumpDir += 2)
+			{
+				INT32 iMidLoc = curLoc + dirDelta[iJumpDir];
+				if (iMidLoc < 0 || iMidLoc >= WORLD_MAX)
+				{
+					continue;
+				}
+				INT32 iLandLoc = iMidLoc + dirDelta[iJumpDir];
+				if (iLandLoc < 0 || iLandLoc >= WORLD_MAX)
+				{
+					continue;
+				}
+				if (fVisitSpotsOnlyOnce && trailCostUsed[iLandLoc] == gubGlobalPathCount)
+				{
+					continue;
+				}
+
+				if (gubNPCDistLimit)
+				{
+					if (gfNPCCircularDistLimit)
+					{
+						if (PythSpacesAway(iOrigination, iLandLoc) > gubNPCDistLimit)
+						{
+							continue;
+						}
+					}
+					else
+					{
+						if (SpacesAway(iOrigination, iLandLoc) > gubNPCDistLimit)
+						{
+							continue;
+						}
+					}
+				}
+				else if (iVisCorridorLimit > 0 &&
+					(SpacesAway(iOrigination, iLandLoc) + SpacesAway(iLandLoc, iDestination) > iVisCorridorLimit))
+				{
+					fCorridorClipped = TRUE;
+					continue;
+				}
+
+				// Landing tile hazard checks (same rules as normal 1-tile steps)
+				if (gpWorldLevelData[iLandLoc].usFlags & MAPELEMENT_ENEMY_MINE_PRESENT && s->bSide != 0)
+				{
+					continue;
+				}
+				if (gpWorldLevelData[iLandLoc].usFlags & MAPELEMENT_PLAYER_MINE_PRESENT && s->bSide == 0 && s->bTeam != OUR_TEAM)
+				{
+					continue;
+				}
+				if (!(s->flags.uiStatusFlags & SOLDIER_PC) &&
+					s->ubProfile == NO_PROFILE &&
+					s->aiData.bOrders != SEEKENEMY &&
+					DeepWater(iLandLoc, bLevel) &&
+					!DeepWater(s->sGridNo, bLevel) &&
+					!FindNotDeepWaterNearby(iLandLoc, bLevel) &&
+					!s->IsFlanking())
+				{
+					continue;
+				}
+				if ((!(s->flags.uiStatusFlags & SOLDIER_PC) || gTacticalStatus.fAutoBandageMode || (s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL)) &&
+					InGasSpot(s, iLandLoc, bLevel) &&
+					!InGasSpot(s, s->sGridNo, bLevel))
+				{
+					continue;
+				}
+
+				if (fPathAroundPeople && ((iLandLoc != iDestination) || fCopyReachable))
+				{
+					UINT8 ubLandMerc = WhoIsThere2(iLandLoc, bLevel);
+					if (ubLandMerc < TOTAL_SOLDIERS && ubLandMerc != s->ubID)
+					{
+						continue;
+					}
+				}
+
+				UINT8 ubJumpCost = JumpOverPathing::GetJumpOverStepTravelCost(s, curLoc, iMidLoc, (INT8)iJumpDir, bLevel, fPathAroundPeople);
+				if (ubJumpCost == 0)
+				{
+					continue;
+				}
+
+				INT32 iJumpStepCost = (INT32)ubJumpCost;
+
+				if (gubNPCAPBudget)
+				{
+					if (FindBackpackOnSoldier(s) != ITEM_NOT_FOUND)
+						ubAPCost = GetAPsToJumpFence(s, TRUE);
+					else
+						ubAPCost = GetAPsToJumpFence(s, FALSE);
+
+					switch (usMovementMode)
+					{
+					case RUNNING:
+					case WALKING:
+					case WALKING_WEAPON_RDY:
+					case WALKING_DUAL_RDY:
+					case WALKING_ALTERNATIVE_RDY:
+					case SWATTING:
+						ubAPCost += GetAPsCrouch(s, TRUE);
+						break;
+					default:
+						break;
+					}
+
+					ubNewAPCost = ubCurAPCost + ubAPCost;
+					if (ubNewAPCost > gubNPCAPBudget)
+					{
+						continue;
+					}
+				}
+
+				// Apply standard AI tactical penalties on landing tile
+				if (!sfPathFallbackRetry && !gfEstimatePath &&
+					s->bTeam != OUR_TEAM &&
+					!s->IsBoxer() &&
+					!AreInMeanwhile() &&
+					s->IsMercBodyType() &&
+					!s->IsZombie())
+				{
+					if (InGasSpot(s, iLandLoc, bLevel))
+					{
+						iJumpStepCost += 30;
+						fAppliedTacticalPenalty = TRUE;
+					}
+					else if (s->aiData.bAlertStatus >= STATUS_RED)
+					{
+						if ((InLightAtNight(iLandLoc, bLevel) && !fFlashlight) || CorpseWarning(s, iLandLoc, bLevel))
+						{
+							iJumpStepCost += 30;
+							fAppliedTacticalPenalty = TRUE;
+						}
+						else if (!fSkipSneakyPenalties && s->bTeam == ENEMY_TEAM && (s->bStealthMode || fSneaking || fUseVisibilityMap))
+						{
+							INT32 iStealthPenalty = 0;
+							if (s->bStealthMode || fSneaking)
+							{
+								if ((s->HighWoodCamo() && !TerrainJungle(iLandLoc, bLevel)) ||
+									(s->HighDesertCamo() && !TerrainDesert(iLandLoc, bLevel)) ||
+									(s->HighUrbanCamo() && !TerrainUrban(iLandLoc, bLevel)) ||
+									(fWornStealth && !FindShadowAtSpot(iLandLoc, bLevel)))
+								{
+									iStealthPenalty += 20;
+								}
+							}
+							if (fUseVisibilityMap)
+							{
+								if (AIVisibilityMap::IsSpotExposed(iLandLoc, bLevel, ubPathVisStance))
+									iStealthPenalty += 20;
+								else if (fSmartFlanking && !PathCoverAtSpot(s, iLandLoc, bLevel))
+									iStealthPenalty += 10;
+							}
+							else if (fSmartFlanking && !PathCoverAtSpot(s, iLandLoc, bLevel))
+							{
+								iStealthPenalty += 20;
+							}
+							if (iStealthPenalty > 30)
+								iStealthPenalty = 30;
+							if (iStealthPenalty > 0)
+							{
+								iJumpStepCost += iStealthPenalty;
+								fAppliedTacticalPenalty = TRUE;
+							}
+						}
+					}
+				}
+
+				newTotCost = curCost + iJumpStepCost;
+				if (trailCostUsed[iLandLoc] != gubGlobalPathCount || newTotCost < trailCost[iLandLoc])
+				{
+					if (queRequests < QPOOLNDX)
+					{
+						pNewPtr = pathQ + (queRequests);
+						queRequests++;
+						memset(pNewPtr->pNext, 0, sizeof(path_t *) * ABSMAX_SKIPLIST_LEVEL);
+						pNewPtr->bLevel = RandomSkipListLevel();
+					}
+					else if (iClosedListSize > 0)
+					{
+						pNewPtr = pClosedHead->pNext[0];
+						pClosedHead->pNext[0] = pNewPtr->pNext[0];
+						iClosedListSize--;
+						queRequests++;
+						memset(pNewPtr->pNext, 0, sizeof(path_t *) * ABSMAX_SKIPLIST_LEVEL);
+						pNewPtr->bLevel = RandomSkipListLevel();
+					}
+					else
+					{
+						pNewPtr = NULL;
+					}
+
+					if (pNewPtr == NULL)
+					{
+						if (!sfPathFallbackRetry && !fCopyReachable && fAppliedTacticalPenalty)
+						{
+							gubNPCAPBudget = sOrigNPCAPBudget;
+							gubNPCDistLimit = ubOrigNPCDistLimit;
+							sfPathFallbackRetry = TRUE;
+							INT32 iFallbackResult = FindBestPath(s, sOrigDestination, bLevel, usMovementMode, bCopy, fFlags);
+							sfPathFallbackRetry = FALSE;
+							return iFallbackResult;
+						}
+#ifdef COUNT_PATHS
+						guiFailedPathChecks++;
+#endif
+						gubNPCAPBudget = 0;
+						gubNPCDistLimit = 0;
+						return(0);
+					}
+
+					trailTree[trailTreeNdx].nextLink = sCurPathNdx;
+					trailTree[trailTreeNdx].stepDir = (INT8)iJumpDir;
+					trailTree[trailTreeNdx].fFlags = STEP_JUMP_2;
+					trailTree[trailTreeNdx].sGridNo = iLandLoc;
+					pNewPtr->sPathNdx = trailTreeNdx;
+					trailTreeNdx++;
+
+					if (trailTreeNdx >= iMaxTrailTree)
+					{
+						if (!sfPathFallbackRetry && !fCopyReachable && fAppliedTacticalPenalty)
+						{
+							gubNPCAPBudget = sOrigNPCAPBudget;
+							gubNPCDistLimit = ubOrigNPCDistLimit;
+							sfPathFallbackRetry = TRUE;
+							INT32 iFallbackResult = FindBestPath(s, sOrigDestination, bLevel, usMovementMode, bCopy, fFlags);
+							sfPathFallbackRetry = FALSE;
+							return iFallbackResult;
+						}
+#ifdef COUNT_PATHS
+						guiFailedPathChecks++;
+#endif
+						gubNPCAPBudget = 0;
+						gubNPCDistLimit = 0;
+						return(0);
+					}
+
+					iLocY = iLandLoc / WORLD_COLS;
+					iLocX = iLandLoc % WORLD_COLS;
+					SETLOC(*pNewPtr, iLandLoc);
+					pNewPtr->usCostSoFar = (UINT16)newTotCost;
+					if (fCopyReachable)
+					{
+						pNewPtr->usCostToGo = 100;
+					}
+					else if (fUseVisibilityMap)
+					{
+						dy = abs(iDestY - iLocY);
+						dx = abs(iDestX - iLocX);
+						pNewPtr->usCostToGo = (UINT16)((dx > dy) ? (20 * dx + 8 * dy) : (20 * dy + 8 * dx));
+					}
+					else
+					{
+						pNewPtr->usCostToGo = (UINT16)REMAININGCOST(pNewPtr);
+					}
+
+					pNewPtr->usTotalCost = newTotCost + pNewPtr->usCostToGo;
+					pNewPtr->ubLegDistance = (UINT8)LEGDISTANCE(iLocX, iLocY, iDestX, iDestY);
+
+					if (gubNPCAPBudget)
+					{
+						pNewPtr->ubTotalAPCost = ubNewAPCost;
+						if (fCopyPathCosts)
+						{
+							iX = AI_PATHCOST_RADIUS + iLocX - iOriginationX;
+							iY = AI_PATHCOST_RADIUS + iLocY - iOriginationY;
+							if (iX >= 0 && iX < AI_PATHCOST_DIM && iY >= 0 && iY < AI_PATHCOST_DIM)
+							{
+								gubAIPathCosts[iX][iY] = ubNewAPCost;
+							}
+						}
+					}
+
+					trailCost[iLandLoc] = (UINT16)newTotCost;
+					trailCostUsed[iLandLoc] = gubGlobalPathCount;
+
+					pCurr = pQueueHead;
+					uiCost = TOTALCOST(pNewPtr);
+					memset(pUpdate, 0, MAX_SKIPLIST_LEVEL * sizeof(path_t *));
+					AssertMsg((bSkipListLevel <= MAX_SKIPLIST_LEVEL), String("bSkipListLevel=%d but must be less then %d", bSkipListLevel, MAX_SKIPLIST_LEVEL));
+					for (iCurrLevel = bSkipListLevel - 1; iCurrLevel >= 0; iCurrLevel--)
+					{
+						pNext = pCurr->pNext[iCurrLevel];
+						while (pNext)
+						{
+							if (uiCost > TOTALCOST(pNext) || (uiCost == TOTALCOST(pNext) && FARTHER(pNewPtr, pNext)))
+							{
+								pCurr = pNext;
+								pNext = pCurr->pNext[iCurrLevel];
+							}
+							else
+							{
+								break;
+							}
+						}
+						pUpdate[iCurrLevel] = pCurr;
+					}
+					pCurr = pCurr->pNext[0];
+					for (iCurrLevel = 0; iCurrLevel < pNewPtr->bLevel; iCurrLevel++)
+					{
+						if (!(pUpdate[iCurrLevel]))
+						{
+							break;
+						}
+						pNewPtr->pNext[iCurrLevel] = pUpdate[iCurrLevel]->pNext[iCurrLevel];
+						pUpdate[iCurrLevel]->pNext[iCurrLevel] = pNewPtr;
+					}
+					iSkipListSize++;
+					if (iSkipListSize > iSkipListLevelLimit[bSkipListLevel])
+					{
+						pCurr = pQueueHead;
+						pNext = pQueueHead->pNext[bSkipListLevel - 1];
+						while (pNext)
+						{
+							if (pNext->bLevel > bSkipListLevel)
+							{
+								pCurr->pNext[bSkipListLevel] = pNext;
+								pCurr = pNext;
+							}
+							pNext = pNext->pNext[bSkipListLevel - 1];
+						}
+						pCurr->pNext[bSkipListLevel] = pNext;
+						bSkipListLevel++;
+					}
+				}
+			}
+		}
+		// sevenfm_AI: end
 	}
 	while (pathQNotEmpty && pathNotYetFound);
 
@@ -2720,9 +3130,22 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 		{
 			z = _z;
 
-			for (iCnt = 0; z && (iCnt < MAX_PATH_LIST_SIZE); iCnt++)
+			// sevenfm_AI: emit two consecutive cardinal steps for STEP_JUMP_2 edges (never half-truncate at MAX_PATH_LIST_SIZE)
+			for (iCnt = 0; z && (iCnt < MAX_PATH_LIST_SIZE); )
 			{
-				s->pathing.usPathingData[iCnt] = (INT16)trailTree[z].stepDir;
+				if (trailTree[z].fFlags & STEP_JUMP_2)
+				{
+					if (iCnt + 1 >= MAX_PATH_LIST_SIZE)
+					{
+						break;
+					}
+					s->pathing.usPathingData[iCnt++] = (INT16)trailTree[z].stepDir;
+					s->pathing.usPathingData[iCnt++] = (INT16)trailTree[z].stepDir;
+				}
+				else
+				{
+					s->pathing.usPathingData[iCnt++] = (INT16)trailTree[z].stepDir;
+				}
 				if (gfLogsEnabled && fUseVisibilityMap && s->bTeam != OUR_TEAM &&
 					AIVisibilityMap::IsSpotExposed(trailTree[z].sGridNo, bLevel, ubPathVisStance))
 				{
@@ -2739,9 +3162,22 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 		{
 			z = _z;
 
-			for (iCnt = 0; z != 0; iCnt++)
+			// sevenfm_AI: emit two consecutive cardinal steps for STEP_JUMP_2 edges in guiPathingData
+			for (iCnt = 0; z != 0 && iCnt < MAX_PATH_LIST_SIZE; )
 			{
-				guiPathingData[iCnt] = trailTree[z].stepDir;
+				if (trailTree[z].fFlags & STEP_JUMP_2)
+				{
+					if (iCnt + 1 >= MAX_PATH_LIST_SIZE)
+					{
+						break;
+					}
+					guiPathingData[iCnt++] = trailTree[z].stepDir;
+					guiPathingData[iCnt++] = trailTree[z].stepDir;
+				}
+				else
+				{
+					guiPathingData[iCnt++] = trailTree[z].stepDir;
+				}
 
 				z = trailTree[z].nextLink;
 			}
@@ -3097,7 +3533,10 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 
 		if (gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_FENCE ||
 			(gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_WALL &&
-			WindowPathing::IsSoldierWindowStep(pSold, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, NULL)))
+			WindowPathing::IsSoldierWindowStep(pSold, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, NULL)) ||
+			// sevenfm_AI: skip start-run AP charge when first step is a 2-tile AI jump-over
+			(giPathDataSize >= 2 && guiPathingData[1] == guiPathingData[0] &&
+			JumpOverPathing::IsSoldierJumpOverStep(pSold, pSold->sGridNo, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, TRUE)))
 		{
 			if (usMovementMode == RUNNING && pSold->usAnimState != RUNNING)
 			{
@@ -3169,7 +3608,12 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 			else
 			{
 				// ATE: If we have a 'special cost, like jump fence...
-				if (sSwitchValue == TRAVELCOST_FENCE)
+				// sevenfm_AI: treat 2-tile AI jump-over steps identically to TRAVELCOST_FENCE (2 steps, bIgnoreNextCost = TRUE)
+				if (sSwitchValue == TRAVELCOST_FENCE ||
+					(sSwitchValue != TRAVELCOST_WALL &&
+					(iCnt + 1) < iLastGrid &&
+					guiPathingData[iCnt + 1] == guiPathingData[iCnt] &&
+					JumpOverPathing::IsSoldierJumpOverStep(pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt], pSold->pathing.bLevel, usMovementModeToUseForAPs, TRUE)))
 				{
 					sPoints = sPoints + sTileCost;
 
