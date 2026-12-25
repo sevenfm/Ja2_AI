@@ -1,3 +1,4 @@
+#include <share.h>
 #include "sgp.h"
 #include "ai.h"
 #include "Isometric Utils.h"
@@ -107,6 +108,44 @@ INT8 gbDiff[MAX_DIFF_PARMS][5] =
 
 BOOLEAN gfLogsEnabled = TRUE;
 
+// sevenfm_AI: begin - keep DebugAI log handles open with shared-read access and fflush per line (crash-safe, avoids per-line open/close overhead)
+static FILE *sgpAIDebugLogFile = NULL;
+static FILE *sgpAIDecisionsLogFile = NULL;
+static FILE *sgpAISoldierLogFile = NULL;
+static INT32 sgiAISoldierLogID = -1;
+static BOOLEAN sgfAILogAtExitRegistered = FALSE;
+
+static void CloseAILogFiles(void)
+{
+	if (sgpAIDebugLogFile != NULL)
+	{
+		fclose(sgpAIDebugLogFile);
+		sgpAIDebugLogFile = NULL;
+	}
+	if (sgpAIDecisionsLogFile != NULL)
+	{
+		fclose(sgpAIDecisionsLogFile);
+		sgpAIDecisionsLogFile = NULL;
+	}
+	if (sgpAISoldierLogFile != NULL)
+	{
+		fclose(sgpAISoldierLogFile);
+		sgpAISoldierLogFile = NULL;
+	}
+	sgiAISoldierLogID = -1;
+}
+
+static FILE *OpenSharedAILog(const CHAR8 *szPath)
+{
+	if (!sgfAILogAtExitRegistered)
+	{
+		atexit(CloseAILogFiles);
+		sgfAILogAtExitRegistered = TRUE;
+	}
+	return _fsopen(szPath, "a+t", _SH_DENYWR);
+}
+// sevenfm_AI: end
+
 void EndAIGuysTurn( SOLDIERTYPE *pSoldier );
 
 void DebugAI( STR szOutput )
@@ -127,17 +166,21 @@ void DebugAI( STR szOutput )
 		AddTacticalAIMessage( buf16 );
 	}
 
-	FILE *		DebugFile;
-
-	if ((DebugFile = fopen( "Logs\\aidebug.txt", "a+t" )) != NULL)
+	// sevenfm_AI: reuse kept-open shared handle with fflush() per line for crash safety without open/close stall
+	if (sgpAIDebugLogFile == NULL)
 	{
-		fputs( szOutput, DebugFile );
-		fputs( "\n", DebugFile );
-		fclose( DebugFile );
+		sgpAIDebugLogFile = OpenSharedAILog("Logs\\aidebug.txt");
+	}
+	if (sgpAIDebugLogFile != NULL)
+	{
+		fputs( szOutput, sgpAIDebugLogFile );
+		fputs( "\n", sgpAIDebugLogFile );
+		fflush( sgpAIDebugLogFile );
 	}
 	else
 	{
 		gfLogsEnabled = FALSE;
+		CloseAILogFiles();
 	}
 }
 
@@ -173,6 +216,9 @@ BOOLEAN InitAI( void )
 		fclose( DebugFile );
 	}
 #endif
+
+	// sevenfm_AI: close cached log handles before removing old sector log files
+	CloseAILogFiles();
 
 	// sevenfm: Clear the AI debug txt file to prevent it from getting huge
 	remove("Logs\\AI_Decisions.txt");
@@ -3383,7 +3429,6 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 		return;
 
 	// Send regular debug msg AND AI debug message
-	FILE*	DebugFile;
 	CHAR8	msg[1024];
 	CHAR8	buf[1024];
 	//CHAR16	msg16[1024];
@@ -3452,68 +3497,65 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 	strcat(msg, " ");
 	strcat(msg, szOutput);
 
-	guiAILastCounter = GetJA2Clock();	
-
-	DebugFile = fopen("Logs\\AI_Decisions.txt", "a+t");
-	if (DebugFile != NULL)
+	// sevenfm_AI: begin - write via kept-open shared handles with fflush() per line and update guiAILastCounter after I/O
+	if (sgpAIDecisionsLogFile == NULL)
+	{
+		sgpAIDecisionsLogFile = OpenSharedAILog("Logs\\AI_Decisions.txt");
+	}
+	if (sgpAIDecisionsLogFile != NULL)
 	{
 		if( bMsgType == AI_MSG_START )
 		{
-			fputs( "\n", DebugFile );
+			fputs( "\n", sgpAIDecisionsLogFile );
 		}
-		fputs( msg, DebugFile );
-		fputs( "\n", DebugFile );
-		fclose( DebugFile );
+		fputs( msg, sgpAIDecisionsLogFile );
+		fputs( "\n", sgpAIDecisionsLogFile );
+		fflush( sgpAIDecisionsLogFile );
 	}
 	else
 	{
 		gfLogsEnabled = FALSE;
+		CloseAILogFiles();
 	}
 
-	// show only DECIDE type messages
-	/*if( pSoldier && pSoldier->ubID == gubAISelectedSoldier &&
-		bMsgType == AI_MSG_DECIDE )
+	// also log to individual file for selected soldier (cache active soldier handle to avoid per-line reopen)
+	if (gfLogsEnabled && pSoldier)
 	{
-		//mbstowcs( msg16, msg, strlen(msg)+1 );
-		mbstowcs( msg16, msg, 1024 - 1 );
-
-		switch( pSoldier->aiData.bAlertStatus )
+		if (sgpAISoldierLogFile == NULL || sgiAISoldierLogID != (INT32)pSoldier->ubID)
 		{
-		case STATUS_GREEN:
-			ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, msg16);
-			break;
-		case STATUS_YELLOW:
-			ScreenMsg(FONT_ORANGE, MSG_INTERFACE, msg16);
-			break;
-		case STATUS_RED:
-			ScreenMsg(FONT_MCOLOR_DKRED, MSG_INTERFACE, msg16);
-			break;
-		case STATUS_BLACK:
-			ScreenMsg(FONT_MCOLOR_DKGRAY, MSG_INTERFACE, msg16);
-			break;
+			if (sgpAISoldierLogFile != NULL)
+			{
+				fclose(sgpAISoldierLogFile);
+				sgpAISoldierLogFile = NULL;
+				sgiAISoldierLogID = -1;
+			}
+			sprintf(buf, "Logs\\AI_Decisions [%d].txt", pSoldier->ubID);
+			sgpAISoldierLogFile = OpenSharedAILog(buf);
+			if (sgpAISoldierLogFile != NULL)
+			{
+				sgiAISoldierLogID = (INT32)pSoldier->ubID;
+			}
 		}
-	}*/
 
-	// also log to individual file for selected soldier
-	if (pSoldier)
-	{
-		sprintf(buf, "Logs\\AI_Decisions [%d].txt", pSoldier->ubID);
-		DebugFile = fopen(buf, "a+t");
-		if (DebugFile != NULL)
+		if (sgpAISoldierLogFile != NULL)
 		{
 			if (bMsgType == AI_MSG_START)
 			{
-				fputs("\n", DebugFile);
+				fputs("\n", sgpAISoldierLogFile);
 			}
-			fputs(msg, DebugFile);
-			fputs("\n", DebugFile);
-			fclose(DebugFile);
+			fputs(msg, sgpAISoldierLogFile);
+			fputs("\n", sgpAISoldierLogFile);
+			fflush(sgpAISoldierLogFile);
 		}
 		else
 		{
 			gfLogsEnabled = FALSE;
+			CloseAILogFiles();
 		}
 	}
+
+	guiAILastCounter = GetJA2Clock();
+	// sevenfm_AI: end
 }
 
 UINT32 guiAILastCoverCounter = 0;
