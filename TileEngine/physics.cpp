@@ -1376,9 +1376,10 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 			//			if ( pObject->Obj.usItem == MORTAR_SHELL && pObject->uiNumTilesMoved > 2 && pObject->ubActionCode == THROW_ARM_ITEM )
 			//DebugMsg(TOPIC_JA2,DBG_LEVEL_3,String("physics.cpp line 1147"));
 
-			if ( Item[pObject->Obj.usItem].usItemClass == IC_BOMB && pObject->uiNumTilesMoved > 2 && pObject->ubActionCode == THROW_ARM_ITEM )
+			// sevenfm_AI: begin - keep armed IC_BOMB on smoke-trail path; render knocked-off items on tile 0 and fix off-by-one tile delay for normal throws / savegame restores
+			if ( Item[pObject->Obj.usItem].usItemClass == IC_BOMB && pObject->ubActionCode == THROW_ARM_ITEM )
 			{
-				if ( sNewGridNo != pObject->sGridNo )
+				if ( pObject->uiNumTilesMoved > 2 && sNewGridNo != pObject->sGridNo )
 				{
 					ANITILE_PARAMS	AniParams;
 
@@ -1396,17 +1397,20 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 					CreateAnimationTile( &AniParams );
 				}
 			}
-			else if ( pObject->uiNumTilesMoved > 0 )
+			else
 			{
-				if ( sNewGridNo != pObject->sGridNo )
+				BOOLEAN fShouldRender = ( pObject->ubActionCode == THROW_KNOCKED_OFF_ITEM ||
+					pObject->uiNumTilesMoved > 0 ||
+					sNewGridNo != pObject->sGridNo );
+
+				if ( fShouldRender && ( sNewGridNo != pObject->sGridNo || pObject->pNode == NULL ) )
 				{
-					// We're at a new gridno!
+					// We're at a new gridno (or creating the node for the first time / after savegame load)
 					if ( pObject->pNode != NULL )
 					{
 						RemoveStructFromLevelNode( pObject->sLevelNodeGridNo, pObject->pNode );
 					}
 
-					// We're at a new gridno!
 					if ( pObject->pShadow != NULL )
 					{
 						RemoveShadowFromLevelNode( pObject->sLevelNodeGridNo, pObject->pShadow );
@@ -1418,9 +1422,12 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 
 					// Set new gridno, add
 					pNode = AddStructToTail( sNewGridNo, sTileIndex );
-					pNode->ubShadeLevel=DEFAULT_SHADE_LEVEL;
-					pNode->ubNaturalShadeLevel=DEFAULT_SHADE_LEVEL;
-					pNode->uiFlags |= ( LEVELNODE_USEABSOLUTEPOS | LEVELNODE_IGNOREHEIGHT | LEVELNODE_PHYSICSOBJECT | LEVELNODE_DYNAMIC );
+					if ( pNode != NULL )
+					{
+						pNode->ubShadeLevel=DEFAULT_SHADE_LEVEL;
+						pNode->ubNaturalShadeLevel=DEFAULT_SHADE_LEVEL;
+						pNode->uiFlags |= ( LEVELNODE_USEABSOLUTEPOS | LEVELNODE_IGNOREHEIGHT | LEVELNODE_PHYSICSOBJECT | LEVELNODE_DYNAMIC );
+					}
 
 					// Set levelnode
 					pObject->pNode = pNode;
@@ -1428,9 +1435,12 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 					// Add shadow
 					AddShadowToHead( sNewGridNo, sTileIndex );
 					pNode = gpWorldLevelData[ sNewGridNo ].pShadowHead;
-					pNode->ubShadeLevel=DEFAULT_SHADE_LEVEL;
-					pNode->ubNaturalShadeLevel=DEFAULT_SHADE_LEVEL;
-					pNode->uiFlags |= ( LEVELNODE_USEABSOLUTEPOS | LEVELNODE_IGNOREHEIGHT | LEVELNODE_PHYSICSOBJECT | LEVELNODE_DYNAMIC );
+					if ( pNode != NULL )
+					{
+						pNode->ubShadeLevel=DEFAULT_SHADE_LEVEL;
+						pNode->ubNaturalShadeLevel=DEFAULT_SHADE_LEVEL;
+						pNode->uiFlags |= ( LEVELNODE_USEABSOLUTEPOS | LEVELNODE_IGNOREHEIGHT | LEVELNODE_PHYSICSOBJECT | LEVELNODE_DYNAMIC );
+					}
 
 					// Set levelnode
 					pObject->pShadow = pNode;
@@ -1438,6 +1448,7 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 					pObject->sLevelNodeGridNo = sNewGridNo;
 				}
 			}
+			// sevenfm_AI: end
 		}
 		else
 		{
@@ -1490,9 +1501,13 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 				pObject->pNode->sRelativeZ	= (INT16)CONVERT_HEIGHTUNITS_TO_PIXELS( (INT16)pObject->Position.z );
 
 				// Update position data
-				pObject->pShadow->sRelativeX	= (INT16)pObject->Position.x; // + pTrav->sOffsetX;
-				pObject->pShadow->sRelativeY	= (INT16)pObject->Position.y; // + pTrav->sOffsetY;
-				pObject->pShadow->sRelativeZ	= (INT16)gpWorldLevelData[ pObject->sGridNo ].ubHeight;
+				// sevenfm_AI: guard pShadow before updating its coordinates
+				if ( pObject->pShadow != NULL )
+				{
+					pObject->pShadow->sRelativeX	= (INT16)pObject->Position.x; // + pTrav->sOffsetX;
+					pObject->pShadow->sRelativeY	= (INT16)pObject->Position.y; // + pTrav->sOffsetY;
+					pObject->pShadow->sRelativeZ	= (INT16)gpWorldLevelData[ pObject->sGridNo ].ubHeight;
+				}
 			}
 		}
 	}
@@ -2638,6 +2653,36 @@ void CalculateLaunchItemParamsForThrow( SOLDIERTYPE *pSoldier, INT32 sTargetGrid
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"CalculateLaunchItemParamsForThrow done");
 }
 
+// sevenfm_AI: begin - launch a knocked-off item directly without mutating soldier throw state
+INT32 LaunchKnockedOffObject( OBJECTTYPE *pItem, INT32 sSrcGridNo, INT32 sTargetGridNo, UINT8 ubLevel, INT16 sStartZ, UINT8 ubOwner )
+{
+	INT16		sSrcX, sSrcY;
+	INT32		sFinalGridNo = NOWHERE;
+	FLOAT		dDegrees = OUTDOORS_START_ANGLE;
+	vector_3	vForce;
+
+	if ( pItem == NULL || TileIsOutOfBounds( sSrcGridNo ) || TileIsOutOfBounds( sTargetGridNo ) || sSrcGridNo == sTargetGridNo )
+	{
+		return( -1 );
+	}
+
+	if ( gfCaves || gfBasement )
+	{
+		dDegrees = OUTDOORS_START_ANGLE / 4;
+	}
+	else if ( ubLevel == 0 && ( IsRoofPresentAtGridNo( sSrcGridNo ) || IsRoofPresentAtGridNo( sTargetGridNo ) ) )
+	{
+		dDegrees = OUTDOORS_START_ANGLE / 5;
+	}
+
+	vForce = FindBestForceForTrajectory( sSrcGridNo, sTargetGridNo, sStartZ, (INT16)( ubLevel * HEIGHT_UNITS ), dDegrees, pItem, &sFinalGridNo, NULL );
+
+	ConvertGridNoToCenterCellXY( sSrcGridNo, &sSrcX, &sSrcY );
+
+	return( CreatePhysicalObject( pItem, -1, (FLOAT)sSrcX, (FLOAT)sSrcY, (FLOAT)sStartZ, vForce.x, vForce.y, vForce.z, ubOwner, THROW_KNOCKED_OFF_ITEM, 0, FALSE ) );
+}
+// sevenfm_AI: end
+
 
 BOOLEAN CheckForCatcher( REAL_OBJECT *pObject, UINT16 usStructureID )
 {
@@ -2671,7 +2716,8 @@ void CheckForObjectHittingMerc( REAL_OBJECT *pObject, UINT16 usStructureID )
 	INT16		sDamage, sBreath;
 
 	// Do we want to catch?
-	if ( pObject->fTestObject == NO_TEST_OBJECT )
+	// sevenfm_AI: knocked-off gear bounces harmlessly without damaging/flinching mercs
+	if ( pObject->fTestObject == NO_TEST_OBJECT && pObject->ubActionCode != THROW_KNOCKED_OFF_ITEM )
 	{
 		INT32 sGridNo = MAPROWCOLTOPOS(((INT16)pObject->Position.y / CELL_Y_SIZE), ((INT16)pObject->Position.x / CELL_X_SIZE));
 		STRUCTURE *pStructure = FindStructureByID(sGridNo, usStructureID);

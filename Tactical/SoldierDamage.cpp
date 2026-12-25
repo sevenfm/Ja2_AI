@@ -1001,6 +1001,68 @@ void DoGenericHit( SOLDIERTYPE *pSoldier, UINT8 ubSpecial, INT16 bDirection )
 }
 
 
+// sevenfm_AI: begin - cleanly launch a soldier's helmet on head hit without mutating throw state
+static void KnockOffSoldierHelmet( SOLDIERTYPE *pSoldier, INT16 sDamage, UINT16 bDirection )
+{
+	INT8	bLevel = pSoldier->pathing.bLevel;
+	INT16	sStartZ = (INT16)( bLevel * HEIGHT_UNITS );
+	INT32	sTargetSpot = pSoldier->sGridNo;
+
+	switch ( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
+	{
+	case ANIM_STAND:
+		sStartZ += (INT16)STANDING_HEIGHT;
+		break;
+
+	case ANIM_PRONE:
+		sStartZ += (INT16)PRONE_HEIGHT;
+		break;
+
+	case ANIM_CROUCH:
+	default:
+		sStartZ += (INT16)CROUCHED_HEIGHT;
+		break;
+	}
+
+	if ( bDirection < NUM_WORLD_DIRECTIONS )
+	{
+		UINT8	ubSteps = (UINT8)min( 6, 1 + ( sDamage / 20 ) );
+		INT8	bFlyDir = gOppositeDirection[ bDirection ];
+
+		for ( UINT8 ubCounter = 0; ubCounter < ubSteps; ubCounter++ )
+		{
+			INT32 sNextSpot = NewGridNo( sTargetSpot, DirectionInc( bFlyDir ) );
+			if ( sNextSpot == sTargetSpot || TileIsOutOfBounds( sNextSpot ) || !GridNoOnVisibleWorldTile( sNextSpot ) )
+			{
+				break;
+			}
+			sTargetSpot = sNextSpot;
+		}
+	}
+
+	ReduceAttachmentsOnGunForNonPlayerChars( pSoldier, &(pSoldier->inv[HELMETPOS]), TRUE );
+
+	INT32 iRealObjectID = LaunchKnockedOffObject( &(pSoldier->inv[HELMETPOS]), pSoldier->sGridNo, sTargetSpot, bLevel, sStartZ, pSoldier->ubID );
+
+	if ( iRealObjectID == -1 )
+	{
+		if ( !Water( pSoldier->sGridNo, bLevel ) )
+		{
+			AddItemToPool( pSoldier->sGridNo, &(pSoldier->inv[HELMETPOS]), 1, bLevel, 0, -1 );
+			PlayJA2Sample( THROW_IMPACT_2, RATE_11025, SoundVolume( MIDVOLUME, pSoldier->sGridNo ), 1, SoundDir( pSoldier->sGridNo ) );
+		}
+		else
+		{
+			PlaySplashSound( pSoldier->sGridNo );
+		}
+	}
+
+	DeleteObj( &(pSoldier->inv[HELMETPOS]) );
+	pSoldier->usSoldierFlagMask |= SOLDIER_REDOFLASHLIGHT;
+	DirtyMercPanelInterface( pSoldier, DIRTYLEVEL2 );
+}
+// sevenfm_AI: end
+
 void SoldierGotHitGunFire( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sDamage, UINT16 bDirection, UINT16 sRange, UINT8 ubAttackerID, UINT8 ubSpecial, UINT8 ubHitLocation )
 {
 	INT32	usNewGridNo;
@@ -1169,68 +1231,8 @@ void SoldierGotHitGunFire( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sD
 		sDamage > 20 &&
 		Chance(sDamage / 5))
 	{
-		INT8	bVisible = -1;
-		UINT16	usItemFlags = 0;
-
-		/*if (pSoldier->bVisible == TRUE)
-			bVisible = 1;
-			else
-			//add a flag to the item so when all enemies are killed, we can run through and reveal all the enemies items
-			usItemFlags |= WORLD_ITEM_DROPPED_FROM_ENEMY;*/
-
-		ReduceAttachmentsOnGunForNonPlayerChars(pSoldier, &(pSoldier->inv[HELMETPOS]), TRUE);
-
-		/*if (pSoldier->bVisible != -1)
-		{
-		if (!Water(pSoldier->sGridNo, pSoldier->pathing.bLevel))
-		{
-		AddItemToPool(pSoldier->sGridNo, &(pSoldier->inv[HELMETPOS]), bVisible, pSoldier->pathing.bLevel, usItemFlags, -1); //Madd: added usItemFlags to function arguments
-		PlayJA2Sample(THROW_IMPACT_2, RATE_11025, SoundVolume(MIDVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
-		}
-		else
-		{
-		PlaySplashSound(pSoldier->sGridNo);
-		}
-		}
-
-		DeleteObj(&(pSoldier->inv[HELMETPOS]));*/
-
-		//INT32 sTargetSpot = NewGridNo(pSoldier->sGridNo, DirectionInc(gOppositeDirection[bDirection]));
-		INT32 sTargetSpot = pSoldier->sGridNo;
-		sTargetSpot = NewGridNo(sTargetSpot, DirectionInc(gOppositeDirection[bDirection]));
-
-		for (UINT8 ubCounter = 0; ubCounter < sDamage / 20; ubCounter++)
-		{
-			sTargetSpot = NewGridNo(sTargetSpot, DirectionInc(gOppositeDirection[bDirection]));
-		}
-
-		INT16 sEndZ = 0;
-		INT8 bLevel = pSoldier->pathing.bLevel;
-
-		// try to throw helmet a few tiles
-		CalculateLaunchItemParamsForThrow(pSoldier, sTargetSpot, bLevel, bLevel * HEIGHT_UNITS, &(pSoldier->inv[HELMETPOS]), 0, NO_THROW_ACTION, NO_THROW_ACTION);
-		//CalculateLaunchItemParamsForThrow(pSoldier, sTargetSpot, bLevel, bLevel * HEIGHT_UNITS, &(pSoldier->inv[HELMETPOS]), 0, THROW_ARM_ITEM, 0);
-
-		INT32 iRealObjectID = CreatePhysicalObject(&(pSoldier->inv[HELMETPOS]), pSoldier->pThrowParams->dLifeSpan, pSoldier->pThrowParams->dX, pSoldier->pThrowParams->dY, pSoldier->pThrowParams->dZ, pSoldier->pThrowParams->dForceX, pSoldier->pThrowParams->dForceY, pSoldier->pThrowParams->dForceZ, pSoldier->ubID, pSoldier->pThrowParams->ubActionCode, pSoldier->pThrowParams->uiActionData, FALSE);
-
-		DeleteObj(&(pSoldier->inv[HELMETPOS]));
-		//OBJECTTYPE::DeleteMe(&pSoldier->pTempObject);
-
-		MemFree(pSoldier->pThrowParams);
-		pSoldier->pThrowParams = NULL;
-
-		//pSoldier->usSoldierFlagMask |= SOLDIER_REDOFLASHLIGHT;
-		/*OBJECTTYPE::CopyToOrCreateAt(&pSoldier->pTempObject, &pSoldier->inv[HELMETPOS]);
-
-		SoldierHandleDropItem(pSoldier);
-		//pSoldier->SoldierGotoStationaryStance();
-		//ActionDone(pSoldier);
-
-		DeleteObj(&(pSoldier->inv[HELMETPOS]));*/
-
-		//pSoldier->HandleFlashLights();
-		// sevenfm: update sight
-		//HandleSight(pSoldier, SIGHT_LOOK);
+		// sevenfm_AI: launch helmet directly from stance head height without mutating soldier throw state
+		KnockOffSoldierHelmet( pSoldier, sDamage, bDirection );
 	}
 
 

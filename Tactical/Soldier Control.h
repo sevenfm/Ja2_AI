@@ -246,6 +246,8 @@ enum
 	NO_THROW_ACTION,
 	THROW_ARM_ITEM,
 	THROW_TARGET_MERC_CATCH,
+	// sevenfm_AI: knocked-off gear (e.g. helmets) renders immediately on tile 0 and bounces harmlessly off mercs
+	THROW_KNOCKED_OFF_ITEM,
 };
 
 // An enumeration for playing battle sounds
