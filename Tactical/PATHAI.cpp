@@ -591,8 +591,52 @@ static path_t * pClosedHead;
 
 
 #define pathQNotEmpty (pQueueHead->pNext[0] != NULL)
-#define pathFound (pQueueHead->pNext[0]->iLocation == iDestination)
+// sevenfm_AI: support opt-in multi-goal target set with zero overhead when pMultiGoal == NULL
+#define pathFound ((pMultiGoal != NULL) ? (pMultiGoal->pGoalMask[pQueueHead->pNext[0]->iLocation] == pMultiGoal->ubGoalStamp) : (pQueueHead->pNext[0]->iLocation == iDestination))
 #define pathNotYetFound (!pathFound)
+
+static PathMultiGoal* spActiveMultiGoal = NULL;
+
+static void ComputeMultiGoalDelta(const PathMultiGoal* pMultiGoal, INT32 iLocX, INT32 iLocY, INT32* piDx, INT32* piDy)
+{
+	if (iLocX < pMultiGoal->iMinX)
+	{
+		*piDx = pMultiGoal->iMinX - iLocX;
+	}
+	else if (iLocX > pMultiGoal->iMaxX)
+	{
+		*piDx = iLocX - pMultiGoal->iMaxX;
+	}
+	else
+	{
+		*piDx = 0;
+	}
+
+	if (iLocY < pMultiGoal->iMinY)
+	{
+		*piDy = pMultiGoal->iMinY - iLocY;
+	}
+	else if (iLocY > pMultiGoal->iMaxY)
+	{
+		*piDy = iLocY - pMultiGoal->iMaxY;
+	}
+	else
+	{
+		*piDy = 0;
+	}
+}
+
+static UINT16 ComputeMultiGoalHeuristic(INT32 dx, INT32 dy)
+{
+	INT32 iEst = (dx < dy)
+		? (TRAVELCOST_FLAT * (dx * 14 + dy * 10) / 10)
+		: (TRAVELCOST_FLAT * (dy * 14 + dx * 10) / 10);
+	if (iEst > 65535)
+	{
+		iEst = 65535;
+	}
+	return (UINT16)iEst;
+}
 
 // Note, the closed list is maintained as a doubly-linked list;
 // it's a regular queue, essentially, as we always add to the end
@@ -848,6 +892,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	//{
 	INT32 iDestination = sDestination, iOrigination;
 	INT32 sOrigDestination = sDestination;
+	// sevenfm_AI: opt-in multi-goal target set (NULL for all normal single-target calls)
+	PathMultiGoal* pMultiGoal = spActiveMultiGoal;
 	INT16 sOrigNPCAPBudget = gubNPCAPBudget;
 	UINT8 ubOrigNPCDistLimit = gubNPCDistLimit;
 	BOOLEAN fAppliedTacticalPenalty = FALSE;
@@ -1387,6 +1433,12 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	{
 		pathQ[1].usCostToGo = 100;
 	}
+	else if (pMultiGoal != NULL)
+	{
+		// sevenfm_AI: admissible bounding-box octile heuristic for multi-goal estimation
+		ComputeMultiGoalDelta(pMultiGoal, iLocX, iLocY, &dx, &dy);
+		pathQ[1].usCostToGo = ComputeMultiGoalHeuristic(dx, dy);
+	}
 	else if (fUseVisibilityMap)
 	{
 		dy = abs(iDestY - iLocY);
@@ -1398,7 +1450,15 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 		pathQ[1].usCostToGo = REMAININGCOST(&(pathQ[1]));
 	}
 	pathQ[1].usTotalCost = pathQ[1].usCostSoFar + pathQ[1].usCostToGo;
-	pathQ[1].ubLegDistance = LEGDISTANCE(iLocX, iLocY, iDestX, iDestY);
+	if (pMultiGoal != NULL)
+	{
+		ComputeMultiGoalDelta(pMultiGoal, iLocX, iLocY, &dx, &dy);
+		pathQ[1].ubLegDistance = (UINT8)__min(255, dx + dy);
+	}
+	else
+	{
+		pathQ[1].ubLegDistance = LEGDISTANCE(iLocX, iLocY, iDestX, iDestY);
+	}
 	pathQ[1].bLevel = 1;
 	pQueueHead->pNext[0] = &(pathQ[1]);
 	iSkipListSize++;
@@ -1422,6 +1482,14 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 	// sevenfm_AI: track elapsed time for heavy AI path telemetry when logging is enabled
 	INT64 iPathStartUs = (gfLogsEnabled && s->bTeam != OUR_TEAM && !fCopyReachable) ? GetPathPerfUs() : 0;
+
+	// sevenfm_AI: cache origin hazard state (supports reverse multi-goal estimation override)
+	BOOLEAN fOriginInDeepWater = (pMultiGoal != NULL && pMultiGoal->fOverrideOriginHazards)
+		? (pMultiGoal->fAvoidDeepWater ? FALSE : TRUE)
+		: DeepWater(s->sGridNo, bLevel);
+	BOOLEAN fOriginInGas = (pMultiGoal != NULL && pMultiGoal->fOverrideOriginHazards)
+		? (pMultiGoal->fAvoidGas ? FALSE : TRUE)
+		: InGasSpot(s, s->sGridNo, bLevel);
 
 	do
 	{
@@ -1689,7 +1757,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				s->ubProfile == NO_PROFILE &&
 				s->aiData.bOrders != SEEKENEMY &&
 				DeepWater(newLoc, bLevel) &&
-				!DeepWater(s->sGridNo, bLevel) &&
+				!fOriginInDeepWater &&
 				!FindNotDeepWaterNearby(newLoc, bLevel) &&
 				!s->IsFlanking())
 			{
@@ -1698,7 +1766,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			// sevenfm: skip gas if not in gas already
 			if ((!(s->flags.uiStatusFlags & SOLDIER_PC) || gTacticalStatus.fAutoBandageMode || s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL) &&
 				InGasSpot(s, newLoc, bLevel) &&
-				!InGasSpot(s, s->sGridNo, bLevel))
+				!fOriginInGas)
 			{
 				goto NEXTDIR;
 			}
@@ -2628,6 +2696,11 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				{
 					pNewPtr->usCostToGo = 100;
 				}
+				else if (pMultiGoal != NULL)
+				{
+					ComputeMultiGoalDelta(pMultiGoal, iLocX, iLocY, &dx, &dy);
+					pNewPtr->usCostToGo = ComputeMultiGoalHeuristic(dx, dy);
+				}
 				else if (fUseVisibilityMap)
 				{
 					// sevenfm_AI: isotropic octile weighted A* heuristic matched to +20 visibility penalty
@@ -2641,7 +2714,15 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				}
 
 				pNewPtr->usTotalCost = newTotCost + pNewPtr->usCostToGo;
-				pNewPtr->ubLegDistance = (UINT8)LEGDISTANCE(iLocX, iLocY, iDestX, iDestY);
+				if (pMultiGoal != NULL)
+				{
+					ComputeMultiGoalDelta(pMultiGoal, iLocX, iLocY, &dx, &dy);
+					pNewPtr->ubLegDistance = (UINT8)__min(255, dx + dy);
+				}
+				else
+				{
+					pNewPtr->ubLegDistance = (UINT8)LEGDISTANCE(iLocX, iLocY, iDestX, iDestY);
+				}
 
 				if (gubNPCAPBudget)
 				{
@@ -2868,7 +2949,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 					s->ubProfile == NO_PROFILE &&
 					s->aiData.bOrders != SEEKENEMY &&
 					DeepWater(iLandLoc, bLevel) &&
-					!DeepWater(s->sGridNo, bLevel) &&
+					!fOriginInDeepWater &&
 					!FindNotDeepWaterNearby(iLandLoc, bLevel) &&
 					!s->IsFlanking())
 				{
@@ -2876,7 +2957,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				}
 				if ((!(s->flags.uiStatusFlags & SOLDIER_PC) || gTacticalStatus.fAutoBandageMode || (s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL)) &&
 					InGasSpot(s, iLandLoc, bLevel) &&
-					!InGasSpot(s, s->sGridNo, bLevel))
+					!fOriginInGas)
 				{
 					continue;
 				}
@@ -3058,6 +3139,11 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 					{
 						pNewPtr->usCostToGo = 100;
 					}
+					else if (pMultiGoal != NULL)
+					{
+						ComputeMultiGoalDelta(pMultiGoal, iLocX, iLocY, &dx, &dy);
+						pNewPtr->usCostToGo = ComputeMultiGoalHeuristic(dx, dy);
+					}
 					else if (fUseVisibilityMap)
 					{
 						dy = abs(iDestY - iLocY);
@@ -3070,7 +3156,15 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 					}
 
 					pNewPtr->usTotalCost = newTotCost + pNewPtr->usCostToGo;
-					pNewPtr->ubLegDistance = (UINT8)LEGDISTANCE(iLocX, iLocY, iDestX, iDestY);
+					if (pMultiGoal != NULL)
+					{
+						ComputeMultiGoalDelta(pMultiGoal, iLocX, iLocY, &dx, &dy);
+						pNewPtr->ubLegDistance = (UINT8)__min(255, dx + dy);
+					}
+					else
+					{
+						pNewPtr->ubLegDistance = (UINT8)LEGDISTANCE(iLocX, iLocY, iDestX, iDestY);
+					}
 
 					if (gubNPCAPBudget)
 					{
@@ -3163,6 +3257,11 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	// work finished. Did we find a path?
 	if (pathQNotEmpty && pathFound)
 	{
+		// sevenfm_AI: report exact goal tile reached during multi-goal estimation
+		if (pMultiGoal != NULL)
+		{
+			pMultiGoal->sMatchedGoalGridNo = pQueueHead->pNext[0]->iLocation;
+		}
 		//dnl ch53 121009
 		INT32 _nextLink;
 		INT32 z, _z;
@@ -4228,6 +4327,40 @@ INT32 EstimatePlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, I
 	sRet = PlotPath(pSold, sDestGridNo, bCopyRoute, bPlot, bStayOn, usMovementMode, bStealth, bReverse, sAPBudget);
 
 	gfEstimatePath = FALSE;
+
+	return(sRet);
+}
+
+// sevenfm_AI: single shortest-cost multi-goal A* estimation (disables sneaky/visibility/cover penalties via gfEstimatePath)
+INT32 EstimateMultiGoalPlotPath(SOLDIERTYPE *pSold, PathMultiGoal *pMultiGoal, UINT16 usMovementMode)
+{
+	if (pSold == NULL || pMultiGoal == NULL || pMultiGoal->pGoalMask == NULL || TileIsOutOfBounds(pSold->sGridNo))
+	{
+		if (pMultiGoal != NULL)
+		{
+			pMultiGoal->sMatchedGoalGridNo = NOWHERE;
+		}
+		return(0);
+	}
+
+	pMultiGoal->sMatchedGoalGridNo = NOWHERE;
+
+	if (pMultiGoal->pGoalMask[pSold->sGridNo] == pMultiGoal->ubGoalStamp)
+	{
+		pMultiGoal->sMatchedGoalGridNo = pSold->sGridNo;
+		return(0);
+	}
+
+	BOOLEAN fPrevEstimatePath = gfEstimatePath;
+	PathMultiGoal* pPrevMultiGoal = spActiveMultiGoal;
+
+	gfEstimatePath = TRUE;
+	spActiveMultiGoal = pMultiGoal;
+
+	INT32 sRet = PlotPath(pSold, GRIDSIZE, NO_COPYROUTE, FALSE, FALSE, usMovementMode, FALSE, FALSE, 0);
+
+	spActiveMultiGoal = pPrevMultiGoal;
+	gfEstimatePath = fPrevEstimatePath;
 
 	return(sRet);
 }

@@ -25,6 +25,77 @@ namespace RoofClimbPointsCore
 		int spotY;
 	};
 
+	struct GroundGoalBox
+	{
+		int minX;
+		int maxX;
+		int minY;
+		int maxY;
+		bool valid;
+
+		GroundGoalBox()
+			: minX(0)
+			, maxX(0)
+			, minY(0)
+			, maxY(0)
+			, valid(false)
+		{
+		}
+	};
+
+	inline void ComputeBoundingBoxDelta(int x, int y, int minX, int maxX, int minY, int maxY, int& outDx, int& outDy)
+	{
+		if (x < minX)
+		{
+			outDx = minX - x;
+		}
+		else if (x > maxX)
+		{
+			outDx = x - maxX;
+		}
+		else
+		{
+			outDx = 0;
+		}
+
+		if (y < minY)
+		{
+			outDy = minY - y;
+		}
+		else if (y > maxY)
+		{
+			outDy = y - maxY;
+		}
+		else
+		{
+			outDy = 0;
+		}
+	}
+
+	inline GroundGoalBox ComputeCandidateBoundingBox(const std::vector<ClimbCandidate>& candidates)
+	{
+		GroundGoalBox box;
+		if (candidates.empty())
+		{
+			return box;
+		}
+
+		box.minX = candidates[0].spotX;
+		box.maxX = candidates[0].spotX;
+		box.minY = candidates[0].spotY;
+		box.maxY = candidates[0].spotY;
+		box.valid = true;
+
+		for (size_t i = 1; i < candidates.size(); ++i)
+		{
+			if (candidates[i].spotX < box.minX) box.minX = candidates[i].spotX;
+			if (candidates[i].spotX > box.maxX) box.maxX = candidates[i].spotX;
+			if (candidates[i].spotY < box.minY) box.minY = candidates[i].spotY;
+			if (candidates[i].spotY > box.maxY) box.maxY = candidates[i].spotY;
+		}
+		return box;
+	}
+
 	struct RoofComponentData
 	{
 		std::vector<int> roofTiles;

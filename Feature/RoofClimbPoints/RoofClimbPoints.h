@@ -17,6 +17,8 @@ namespace RoofClimbPoints
 
 	INT32 FindReachableClimbSpot(SOLDIERTYPE* pSoldier, INT32 sStartGridNo, INT32 sRoofGridNo, BOOLEAN fClimbUp, INT16* psOutPathCost);
 
+	INT16 EstimateCrossLevelPath(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, INT8 bDestLevel, BOOLEAN fAddCostAfterClimbingUp, INT32* psOutClimbGridNo);
+
 	INT32 FindClosestNearbyClimbUpSpot(SOLDIERTYPE* pSoldier);
 
 	BOOLEAN HasAutobandageClimbPoint(INT32 sRoofGridNo, AutoBandageOccupantAllowedFn fnOccupantAllowed);

@@ -1417,102 +1417,38 @@ INT32 GetInterveningClimbingLocation( SOLDIERTYPE * pSoldier, INT32 sDestGridNo,
 INT16 EstimatePathCostToLocation( SOLDIERTYPE * pSoldier, INT32 sDestGridNo, INT8 bDestLevel, BOOLEAN fAddCostAfterClimbingUp, BOOLEAN * pfClimbingNecessary, INT32 * psClimbGridNo )
 {
 	INT16	sPathCost = 0;
-	INT32 sClimbGridNo;
+	INT32 sClimbGridNo = NOWHERE;
 
-	if (pSoldier->pathing.bLevel == bDestLevel)
+	if (pSoldier->pathing.bLevel == bDestLevel &&
+		((pSoldier->pathing.bLevel == 0) || RoofClimbPoints::AreOnSameConnectedRoof( pSoldier->sGridNo, sDestGridNo )))
 	{
-		// sevenfm_AI: check actual connected level-1 roof component and use hybrid reachable climb-point fallback
-		if ( (pSoldier->pathing.bLevel == 0) || RoofClimbPoints::AreOnSameConnectedRoof( pSoldier->sGridNo, sDestGridNo ) )
-		{
-			// on ground or same connected roof... normal!
-			sPathCost = EstimatePlotPath( pSoldier, sDestGridNo, FALSE, FALSE, FALSE, WALKING, FALSE, FALSE, 0);
-			if (pfClimbingNecessary)
-				*pfClimbingNecessary = FALSE;
-			if (psClimbGridNo)
-				*psClimbGridNo = NOWHERE;
-		}
-		else
-		{
-			// different buildings or disconnected roof halves!
-			sClimbGridNo = RoofClimbPoints::FindReachableClimbSpot( pSoldier, sDestGridNo, pSoldier->sGridNo, FALSE, &sPathCost );
-			if (TileIsOutOfBounds(sClimbGridNo))
-			{
-				sPathCost = 0;
-			}
-			else
-			{
-				// add in cost of climbing down
-				if (fAddCostAfterClimbingUp)
-				{
-					// add in cost of later climbing up, too
-					sPathCost += APBPConstants[AP_CLIMBOFFROOF] + APBPConstants[AP_CLIMBROOF];
-					// add in an estimate of getting there after climbing down
-					sPathCost += (APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK]) * PythSpacesAway( sClimbGridNo, sDestGridNo );
-				}
-				else
-				{
-					sPathCost += APBPConstants[AP_CLIMBOFFROOF];
-					// add in an estimate of getting there after climbing down, *but not on top of roof*
-					sPathCost += (APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK]) * PythSpacesAway( sClimbGridNo, sDestGridNo ) / 2;
-				}
-				if(pfClimbingNecessary)
-					*pfClimbingNecessary = TRUE;
-				if(psClimbGridNo)
-					*psClimbGridNo = sClimbGridNo;
-			}
-		}
+		// on ground or same connected roof... normal!
+		sPathCost = EstimatePlotPath( pSoldier, sDestGridNo, FALSE, FALSE, FALSE, WALKING, FALSE, FALSE, 0);
+		if (pfClimbingNecessary)
+			*pfClimbingNecessary = FALSE;
+		if (psClimbGridNo)
+			*psClimbGridNo = NOWHERE;
 	}
 	else
 	{
 		// sevenfm: check if zombie cannot climb
-		if( pSoldier->IsZombie() && !gGameExternalOptions.fZombieCanClimb )
+		if (pSoldier->IsZombie() && !gGameExternalOptions.fZombieCanClimb)
 		{
 			return 0;
 		}
 
-		// different levels
-		// sevenfm_AI: hybrid reachable climb-point lookup with alternate-side fallback
-		if (pSoldier->pathing.bLevel == 0)
+		// sevenfm_AI: single multi-goal A* shortest-cost cross-level estimation (Ground->Roof, Roof->Ground, Roof A->Roof B)
+		sPathCost = RoofClimbPoints::EstimateCrossLevelPath( pSoldier, sDestGridNo, bDestLevel, fAddCostAfterClimbingUp, &sClimbGridNo );
+		if (sPathCost > 0 && !TileIsOutOfBounds( sClimbGridNo ))
 		{
-			// got to go UP onto roof
-			sClimbGridNo = RoofClimbPoints::FindReachableClimbSpot(pSoldier, pSoldier->sGridNo, sDestGridNo, TRUE, &sPathCost);
+			if (pfClimbingNecessary)
+				*pfClimbingNecessary = TRUE;
+			if (psClimbGridNo)
+				*psClimbGridNo = sClimbGridNo;
 		}
 		else
-		{
-			// got to go DOWN off roof
-			sClimbGridNo = RoofClimbPoints::FindReachableClimbSpot(pSoldier, sDestGridNo, pSoldier->sGridNo, FALSE, &sPathCost);
-		}
-
-		if (TileIsOutOfBounds(sClimbGridNo))
 		{
 			sPathCost = 0;
-		}
-		else
-		{
-			// add in the cost of climbing up or down
-			if (pSoldier->pathing.bLevel == 0)
-			{
-				// must climb up
-				sPathCost += APBPConstants[AP_CLIMBROOF];
-				if (fAddCostAfterClimbingUp)
-				{
-					// add to path a rough estimate of how far to go from the climb gridno to the friend
-					// estimate walk cost
-					sPathCost += (APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK]) * PythSpacesAway( sClimbGridNo, sDestGridNo );
-				}
-			}
-			else
-			{
-				// must climb down
-				sPathCost += APBPConstants[AP_CLIMBOFFROOF];
-				// add to path a rough estimate of how far to go from the climb gridno to the friend
-				// estimate walk cost
-				sPathCost += (APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK]) * PythSpacesAway( sClimbGridNo, sDestGridNo );
-			}
-			if(pfClimbingNecessary)
-				*pfClimbingNecessary = TRUE;
-			if(psClimbGridNo)
-				*psClimbGridNo = sClimbGridNo;
 		}
 	}
 
