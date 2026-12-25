@@ -3986,20 +3986,66 @@ enum
 	SEEK_OPEN_GROUND_MAX_DANGER = 5,
 };
 
-INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
+// sevenfm_AI: shared role modifiers used identically by both Pass 1 (2.5D) and Pass 2 (exact 3D) seek scoring
+static UINT16 ApplySeekRoleValueModifiers(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel, UINT16 usSpotValue)
+{
+	if (usSpotValue == 0)
+	{
+		return 0;
+	}
+
+	if ((AIRoleSniper(pSoldier) || AIRoleMarksman(pSoldier) || AIRoleCommander(pSoldier) || AIRoleMachinegunner(pSoldier)) && !InARoom(sSpot))
+		usSpotValue = usSpotValue / 2;
+
+	if (AIRoleMortarOperator(pSoldier) && FindObstacleNearSpot(sSpot, bLevel))
+		usSpotValue = usSpotValue / 2;
+
+	if (AIRoleMortarOperator(pSoldier) && bLevel == 0 && InARoom(sSpot))
+		usSpotValue = usSpotValue / 4;
+
+	if (AIRoleOfficer(pSoldier) && !AIRoleCommander(pSoldier))
+		usSpotValue = (UINT16)(usSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10);
+
+	if (AIRoleMedic(pSoldier))
+		usSpotValue = (UINT16)(usSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10);
+
+	return usSpotValue;
+}
+
+// sevenfm_AI: exact C2 danger/value upper-bound pruning - checks CalcSpotDanger first and skips SightCoverAtSpot/CalcSpotValue when mathematically unable to beat sMinRequiredFinal
+static INT32 EvaluateSeekPositionBounded(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel, INT32 sMinRequiredFinal, INT32 iMinPathCost, BOOLEAN *pfPrunedByBound)
 {
 	INT32 iValue = 0;
 	UINT8 ubSpotDanger;
 	UINT16 usSpotValue;
 	INT32 iCoverPct = 100;
 
-	// sevenfm_AI: pass explicit bLevel for cross-level cover checks; allow relaxed cover or open advance when spot danger is very low
+	if (pfPrunedByBound)
+	{
+		*pfPrunedByBound = FALSE;
+	}
+
+	ubSpotDanger = CalcSpotDanger(pSoldier, sSpot, bLevel);
+
+	// Exact mathematical upper bound: max CalcSpotValue() is 175 (100 base * 175% flanking), role modifiers <= 1.0
+	if (sMinRequiredFinal > 0)
+	{
+		INT32 iMaxRaw = (175 * 100) / (10 + (INT32)ubSpotDanger);
+		if (iMaxRaw * TACTICAL_RANGE / (TACTICAL_RANGE + iMinPathCost / 8) <= sMinRequiredFinal)
+		{
+			if (pfPrunedByBound)
+			{
+				*pfPrunedByBound = TRUE;
+			}
+			return 0;
+		}
+	}
+
+	// sevenfm_AI: defer SightCoverAtSpot(fAdjacent=TRUE) until after danger upper-bound check; allow relaxed cover or open advance when spot danger is very low
 	BOOLEAN fStrictCover = (bLevel > 0 ||
 		InARoom(sSpot) ||
 		AnyCoverAtSpot(pSoldier, sSpot, FALSE, bLevel) ||
 		SightCoverAtSpot(pSoldier, sSpot, ANIM_STAND, TRUE, TRUE, bLevel)) ? TRUE : FALSE;
-
-	ubSpotDanger = CalcSpotDanger(pSoldier, sSpot, bLevel);
 
 	if (!fStrictCover)
 	{
@@ -4020,25 +4066,22 @@ INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 		{
 			return 0;
 		}
+
+		if (sMinRequiredFinal > 0)
+		{
+			INT32 iMaxRaw = ((175 * 100) / (10 + (INT32)ubSpotDanger)) * iCoverPct / 100;
+			if (iMaxRaw * TACTICAL_RANGE / (TACTICAL_RANGE + iMinPathCost / 8) <= sMinRequiredFinal)
+			{
+				if (pfPrunedByBound)
+				{
+					*pfPrunedByBound = TRUE;
+				}
+				return 0;
+			}
+		}
 	}
 
-	usSpotValue = CalcSpotValue(pSoldier, sSpot, bLevel);
-
-	// modifiers
-	if ((AIRoleSniper(pSoldier) || AIRoleMarksman(pSoldier) || AIRoleCommander(pSoldier) || AIRoleMachinegunner(pSoldier)) && !InARoom(sSpot))
-		usSpotValue = usSpotValue / 2;
-
-	if (AIRoleMortarOperator(pSoldier) && FindObstacleNearSpot(sSpot, bLevel))
-		usSpotValue = usSpotValue / 2;
-
-	if (AIRoleMortarOperator(pSoldier) && bLevel == 0 && InARoom(sSpot))
-		usSpotValue = usSpotValue / 4;
-
-	if (AIRoleOfficer(pSoldier) && !AIRoleCommander(pSoldier))
-		usSpotValue = (UINT16)(usSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10);
-
-	if (AIRoleMedic(pSoldier))
-		usSpotValue = (UINT16)(usSpotValue * (5 + min(5, CountNearbyFriends(pSoldier, sSpot, TACTICAL_RANGE))) / 10);
+	usSpotValue = ApplySeekRoleValueModifiers(pSoldier, sSpot, bLevel, CalcSpotValue(pSoldier, sSpot, bLevel));
 
 	// 100% danger reduces position value ~10 times
 	// sevenfm_AI: scale by 100 (0..1750 with flanking) to preserve precision before path-cost scaling
@@ -4050,6 +4093,11 @@ INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 	}
 
 	return iValue;
+}
+
+INT32 EvaluateSeekPosition(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
+{
+	return EvaluateSeekPositionBounded(pSoldier, sSpot, bLevel, 0, 0, NULL);
 }
 
 // sevenfm_AI: begin - GARRISON_AI_DEFEND_BUILDINGS role floor preference and building seek helpers
@@ -5133,10 +5181,31 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, 0);
 	INT64 iSeekReachUs = gfLogsEnabled ? (GetLocPerfUs() - iSeekReachStartUs) : 0;
 
-	UINT32 uiSeekEvalCount = 0;
+	UINT32 uiSeekPass1Count = 0;
+	UINT32 uiSeekPass2Count = 0;
 	UINT32 uiSeekPrunedCount = 0;
 	UINT32 uiSeekPathCount = 0;
 	INT64 iSeekPathUs = 0;
+
+	// sevenfm_AI: preserve any previously cached multi-turn seek spot so it is always re-evaluated in Pass 2 (prevents Top-K oscillation)
+	INT32 sPrevCachedSpot = NOWHERE;
+	INT8 bPrevCachedLevel = bCurrentLevel;
+	if (pSoldier->ubID < TOTAL_SOLDIERS)
+	{
+		const SeekPositionCacheEntry &prevEntry = sSeekPosCache[pSoldier->ubID];
+		if (prevEntry.fValid &&
+			!prevEntry.fBuildingDefense &&
+			prevEntry.bTeam == pSoldier->bTeam &&
+			prevEntry.sSectorX == gWorldSectorX &&
+			prevEntry.sSectorY == gWorldSectorY &&
+			prevEntry.bSectorZ == gbWorldSectorZ &&
+			!TileIsOutOfBounds(prevEntry.sSpot) &&
+			prevEntry.sSpot != sCurrentGridNo)
+		{
+			sPrevCachedSpot = prevEntry.sSpot;
+			bPrevCachedLevel = prevEntry.bLevel;
+		}
+	}
 
 	// sevenfm_AI: cache per-building roof climb availability so unclimbable roofs skip expensive evaluation
 	INT8 bRoofClimbReachable[256];
@@ -5162,7 +5231,22 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	}
 	UINT8 ubSeekPathDistLimit = (UINT8)min(255, iSearchRange + 10);
 
-	// go through tiles in the cleared search box, determine best position
+	// sevenfm_AI: begin - Pass 1 (deterministic 2.5D fast screen over all reachable tiles, keeping top 64 + previous cached spot)
+	enum { SEEK_TOPK_MAX = 64 };
+	struct SeekCandidate
+	{
+		INT32 sGridNo;
+		INT8 bLevel;
+		INT32 iPass1Score;
+		INT32 iMinPathCost;
+	};
+	SeekCandidate aTopCandidates[SEEK_TOPK_MAX + 1];
+	UINT32 uiTopCount = 0;
+	BOOLEAN fPrevCachedValid = FALSE;
+	INT32 iPrevCachedMinPathCost = 0;
+	INT64 iSeekPass1StartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
+
+	// go through tiles in the cleared search box, screen via fast 2.5D scoring into deterministic top-K list
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
 	{
 		for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
@@ -5201,6 +5285,9 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 					if (!FlatRoofAboveGridNo(cnt))
 						continue;
 
+					if (RoofEdge(cnt))
+						continue;
+
 					if (bCurrentLevel == 0)
 					{
 						UINT8 ubBuildingID = gubBuildingInfo[cnt];
@@ -5227,78 +5314,198 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 				if (SpotDangerLevel(pSoldier, cnt, bLevel) > 0)
 					continue;
 
-				// skip ground position if not in a room and has no cover and enemy can attack it
-				// sevenfm_AI: allow low-threat candidates with directional object/grass or impaired enemy through to EvaluateSeekPosition
-				if (bLevel == 0 &&
-					!InARoom(cnt) &&
-					!AnyCoverAtSpot(pSoldier, cnt, FALSE, bLevel) &&
-					EnemyCanAttackSpot(pSoldier, cnt, bLevel) &&
-					!fHasImpairedOpp &&
-					!HasRelaxedSeekCover(pSoldier, cnt, bLevel))
-					continue;
+				INT32 iClimbAP = (bLevel != bCurrentLevel)
+					? ((bCurrentLevel == 0) ? APBPConstants[AP_CLIMBROOF] : APBPConstants[AP_CLIMBOFFROOF])
+					: 0;
+				INT32 iMinPathCost = SpacesAway(sCurrentGridNo, cnt) * iMinWalkStepAP + iClimbAP;
 
-				// sevenfm_AI: fixed bitwise '&' -> '&&', removed stray semicolon, and passed bLevel to SightCoverAtSpot
-				if (bLevel > 0 &&
-					(RoofEdge(cnt) || EnemyCanAttackSpot(pSoldier, cnt, bLevel) && !SightCoverAtSpot(pSoldier, cnt, ANIM_PRONE, FALSE, TRUE, bLevel)))
-					continue;
-
-				uiSeekEvalCount++;
-				sValue = EvaluateSeekPosition(pSoldier, cnt, bLevel);
-
-				if (sValue > 0 && sValue > sBestValue)
+				if (cnt == sPrevCachedSpot && bLevel == bPrevCachedLevel)
 				{
-					// sevenfm_AI: O(1) minimum-walk-AP lower-bound prune before running A* path estimation
-					INT32 iClimbAP = (bLevel != bCurrentLevel)
-						? ((bCurrentLevel == 0) ? APBPConstants[AP_CLIMBROOF] : APBPConstants[AP_CLIMBOFFROOF])
-						: 0;
-					INT32 iMinPathCost = SpacesAway(sCurrentGridNo, cnt) * iMinWalkStepAP + iClimbAP;
-					if (sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iMinPathCost / 8) <= sBestValue)
+					fPrevCachedValid = TRUE;
+					iPrevCachedMinPathCost = iMinPathCost;
+				}
+
+				uiSeekPass1Count++;
+				UINT8 ubFastDanger = 0;
+				UINT16 usFastValue = 0;
+				BOOLEAN fFastSightCover = TRUE;
+				CalcSeekSpotFast25D(pSoldier, cnt, bLevel, &ubFastDanger, &usFastValue, &fFastSightCover);
+
+				if (usFastValue == 0)
+				{
+					continue;
+				}
+
+				INT32 iFastCoverPct = 100;
+				BOOLEAN fFastStrictCover = (bLevel > 0 ||
+					InARoom(cnt) ||
+					AnyCoverAtSpot(pSoldier, cnt, FALSE, bLevel) ||
+					fFastSightCover) ? TRUE : FALSE;
+
+				if (!fFastStrictCover)
+				{
+					if (ubFastDanger > SEEK_RELAXED_COVER_MAX_DANGER)
 					{
-						uiSeekPrunedCount++;
 						continue;
 					}
-
-					// check if position reachable (include post-climb roof distance), bounded to local search radius
-					fClimbingNecessary = FALSE;
-					sClimbGridNo = NOWHERE;
-					uiSeekPathCount++;
-					INT64 iPathCallStartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
-					gubNPCDistLimit = ubSeekPathDistLimit;
-					iPathCost = EstimatePathCostToLocation(pSoldier, cnt, bLevel, TRUE, &fClimbingNecessary, &sClimbGridNo);
-					gubNPCDistLimit = 0;
-					if (gfLogsEnabled)
+					if (HasRelaxedSeekCover(pSoldier, cnt, bLevel))
 					{
-						iSeekPathUs += (GetLocPerfUs() - iPathCallStartUs);
+						iFastCoverPct = 75;
 					}
-
-					if (iPathCost > 0)
-						sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 8);
+					else if (ubFastDanger <= SEEK_OPEN_GROUND_MAX_DANGER)
+					{
+						iFastCoverPct = 60;
+					}
 					else
-						sValue = 0;
-
-					if (sValue > sBestValue)
 					{
-						sBestValue = sValue;
-						sBestSpot = cnt;
-						bBestLevel = bLevel;
-
-						if (fClimbingNecessary)
-							sBestClimbGridno = sClimbGridNo;
-						else
-							sBestClimbGridno = NOWHERE;
+						continue;
 					}
+				}
+
+				usFastValue = ApplySeekRoleValueModifiers(pSoldier, cnt, bLevel, usFastValue);
+				INT32 iPass1Raw = (INT32)usFastValue * 100 / (10 + (INT32)ubFastDanger);
+				if (iFastCoverPct < 100)
+				{
+					iPass1Raw = iPass1Raw * iFastCoverPct / 100;
+				}
+				INT32 iPass1Final = iPass1Raw * TACTICAL_RANGE / (TACTICAL_RANGE + iMinPathCost / 8);
+				if (iPass1Final <= 0)
+				{
+					continue;
+				}
+
+				// Deterministic insertion into descending top-K list (tie-break by smaller sGridNo, then bLevel)
+				if (uiTopCount < SEEK_TOPK_MAX ||
+					iPass1Final > aTopCandidates[uiTopCount - 1].iPass1Score ||
+					(iPass1Final == aTopCandidates[uiTopCount - 1].iPass1Score && cnt < aTopCandidates[uiTopCount - 1].sGridNo))
+				{
+					UINT32 uiInsertPos = (uiTopCount < SEEK_TOPK_MAX) ? uiTopCount++ : (SEEK_TOPK_MAX - 1);
+					while (uiInsertPos > 0 &&
+						(iPass1Final > aTopCandidates[uiInsertPos - 1].iPass1Score ||
+						(iPass1Final == aTopCandidates[uiInsertPos - 1].iPass1Score && cnt < aTopCandidates[uiInsertPos - 1].sGridNo)))
+					{
+						aTopCandidates[uiInsertPos] = aTopCandidates[uiInsertPos - 1];
+						uiInsertPos--;
+					}
+					aTopCandidates[uiInsertPos].sGridNo = cnt;
+					aTopCandidates[uiInsertPos].bLevel = bLevel;
+					aTopCandidates[uiInsertPos].iPass1Score = iPass1Final;
+					aTopCandidates[uiInsertPos].iMinPathCost = iMinPathCost;
 				}
 			}
 		}
 	}
 
+	// Ensure previously chosen multi-turn seek spot is always evaluated in Pass 2 if still valid & reachable
+	if (fPrevCachedValid)
+	{
+		BOOLEAN fAlreadyInTop = FALSE;
+		for (UINT32 uiCheck = 0; uiCheck < uiTopCount; uiCheck++)
+		{
+			if (aTopCandidates[uiCheck].sGridNo == sPrevCachedSpot && aTopCandidates[uiCheck].bLevel == bPrevCachedLevel)
+			{
+				fAlreadyInTop = TRUE;
+				break;
+			}
+		}
+		if (!fAlreadyInTop)
+		{
+			aTopCandidates[uiTopCount].sGridNo = sPrevCachedSpot;
+			aTopCandidates[uiTopCount].bLevel = bPrevCachedLevel;
+			aTopCandidates[uiTopCount].iPass1Score = 0;
+			aTopCandidates[uiTopCount].iMinPathCost = iPrevCachedMinPathCost;
+			uiTopCount++;
+		}
+	}
+
+	INT64 iSeekPass1Us = gfLogsEnabled ? (GetLocPerfUs() - iSeekPass1StartUs) : 0;
+	INT64 iSeekPass2StartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
+
+	// Pass 2: exact 3D pre-filters + exact C2 danger/value-bounded EvaluateSeekPosition + bounded path cost on top-K only
+	for (UINT32 uiCand = 0; uiCand < uiTopCount; uiCand++)
+	{
+		cnt = aTopCandidates[uiCand].sGridNo;
+		bLevel = aTopCandidates[uiCand].bLevel;
+		INT32 iMinPathCost = aTopCandidates[uiCand].iMinPathCost;
+
+		// skip ground position if not in a room and has no cover and enemy can attack it (cheap relaxed-cover check before 3D EnemyCanAttackSpot)
+		if (bLevel == 0 &&
+			!InARoom(cnt) &&
+			!AnyCoverAtSpot(pSoldier, cnt, FALSE, bLevel) &&
+			!fHasImpairedOpp &&
+			!HasRelaxedSeekCover(pSoldier, cnt, bLevel) &&
+			EnemyCanAttackSpot(pSoldier, cnt, bLevel))
+		{
+			continue;
+		}
+
+		if (bLevel > 0 &&
+			(RoofEdge(cnt) || EnemyCanAttackSpot(pSoldier, cnt, bLevel) && !SightCoverAtSpot(pSoldier, cnt, ANIM_PRONE, FALSE, TRUE, bLevel)))
+		{
+			continue;
+		}
+
+		uiSeekPass2Count++;
+		BOOLEAN fPrunedByBound = FALSE;
+		sValue = EvaluateSeekPositionBounded(pSoldier, cnt, bLevel, sBestValue, iMinPathCost, &fPrunedByBound);
+		if (fPrunedByBound)
+		{
+			uiSeekPrunedCount++;
+			continue;
+		}
+
+		if (sValue > 0 && sValue > sBestValue)
+		{
+			// Exact O(1) minimum-walk-AP lower-bound prune before running A* path estimation
+			if (sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iMinPathCost / 8) <= sBestValue)
+			{
+				uiSeekPrunedCount++;
+				continue;
+			}
+
+			// check if position reachable (include post-climb roof distance), bounded to local search radius
+			fClimbingNecessary = FALSE;
+			sClimbGridNo = NOWHERE;
+			uiSeekPathCount++;
+			INT64 iPathCallStartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
+			gubNPCDistLimit = ubSeekPathDistLimit;
+			iPathCost = EstimatePathCostToLocation(pSoldier, cnt, bLevel, TRUE, &fClimbingNecessary, &sClimbGridNo);
+			gubNPCDistLimit = 0;
+			if (gfLogsEnabled)
+			{
+				iSeekPathUs += (GetLocPerfUs() - iPathCallStartUs);
+			}
+
+			if (iPathCost > 0)
+				sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 8);
+			else
+				sValue = 0;
+
+			if (sValue > sBestValue)
+			{
+				sBestValue = sValue;
+				sBestSpot = cnt;
+				bBestLevel = bLevel;
+
+				if (fClimbingNecessary)
+					sBestClimbGridno = sClimbGridNo;
+				else
+					sBestClimbGridno = NOWHERE;
+			}
+		}
+	}
+	INT64 iSeekPass2Us = gfLogsEnabled ? (GetLocPerfUs() - iSeekPass2StartUs) : 0;
+	// sevenfm_AI: end
+
 	INT32 sLoggedBestValue = (sBestSpot == sCurrentGridNo && bBestLevel == bCurrentLevel) ? sCurrentValue : sBestValue;
 	if (gfLogsEnabled)
 	{
 		INT64 iSeekTotalUs = GetLocPerfUs() - iSeekStartUs;
-		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot end: best spot %d best level %d climb gridno %d value %d (current %d) [evals %u pruned %u paths %u reach %.1f ms path %.1f ms total %.1f ms]",
+		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot end: best spot %d best level %d climb gridno %d value %d (current %d) [pass1 %u (%.1f ms) pass2 %u (%.1f ms) pruned %u paths %u reach %.1f ms path %.1f ms total %.1f ms]",
 			sBestSpot, bBestLevel, sBestClimbGridno, sLoggedBestValue, sCurrentValue,
-			uiSeekEvalCount, uiSeekPrunedCount, uiSeekPathCount,
+			uiSeekPass1Count, (double)iSeekPass1Us / 1000.0,
+			uiSeekPass2Count, (double)iSeekPass2Us / 1000.0,
+			uiSeekPrunedCount, uiSeekPathCount,
 			(double)iSeekReachUs / 1000.0, (double)iSeekPathUs / 1000.0, (double)iSeekTotalUs / 1000.0));
 	}
 

@@ -584,7 +584,10 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 	AINumMessage("Tracing along path, pathRouteToGo = ",pSoldier->pathing.usPathIndex);
 #endif
 
+	// sevenfm_AI: track current traced tile separately from last legal stopping tile so soldiers can jump TRAVELCOST_FENCE without stopping on a fence
+	INT32 sCurGrid = pSoldier->sGridNo;
 	sGoToGrid = pSoldier->sGridNo;		// start back where soldier is standing now
+	INT16 sLastLegalLoop = -1;
 	sAPCost = 0;						// initialize path cost counter
 
 	// 0verhaul:  If the destination is within the patrol route, allow it.  This is necessary to allow an errant soldier
@@ -601,11 +604,11 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 	//for (sLoop = 0; sLoop < (pSoldier->pathing.usPathDataSize - pSoldier->pathing.usPathIndex); sLoop++)
 	{
 		// what is the next gridno in the path?
-
-		sTempDest = NewGridNo( sGoToGrid,DirectionInc( (UINT8) (pSoldier->pathing.usPathingData[sLoop]) ) );
+		UINT8 ubStepDir = (UINT8)(pSoldier->pathing.usPathingData[sLoop]);
+		sTempDest = NewGridNo( sCurGrid, DirectionInc( ubStepDir ) );
 
 		// this should NEVER be out of bounds
-		if (sTempDest == sGoToGrid)
+		if (sTempDest == sCurGrid)
 		{
 #ifdef BETAVERSION
 			sprintf(tempstr,"GoAsFarAsPossibleTowards: ERROR - gridno along valid route is invalid!	guynum %d, sTempDest = %d",pSoldier->ubID,sTempDest);
@@ -663,8 +666,11 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 		// NOTE: It's OK to go *THROUGH* water to try and get to the destination!
 
 		// sevenfm: jump over fence fix from Ja2cw
-		if (!LegalNPCDestination(pSoldier, sTempDest, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0) &&
-			(!IsJumpableFencePresentAtGridNo(sTempDest) || pSoldier->usMovementMode == CRAWLING))
+		// sevenfm_AI: check TRAVELCOST_FENCE directly (matching FindBestPath/Overhead) and only record legal stopping tiles in sGoToGrid
+		BOOLEAN fLegalStop = LegalNPCDestination(pSoldier, sTempDest, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0) ? TRUE : FALSE;
+		UINT8 ubStepMoveCost = gubWorldMovementCosts[sTempDest][ubStepDir][pSoldier->pathing.bLevel];
+		BOOLEAN fJumpableFenceStep = (ubStepMoveCost == TRAVELCOST_FENCE || IsJumpableFencePresentAtGridNo(sTempDest)) ? TRUE : FALSE;
+		if (!fLegalStop && (!fJumpableFenceStep || pSoldier->usMovementMode == CRAWLING))
 			break;           // quit here, sGoToGrid is where we are going
 
 		// if after this, we have <= 5 APs remaining, that's far enough, break out
@@ -678,7 +684,12 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 		}
 		else
 		{
-			sGoToGrid = sTempDest;	// we're OK up to here
+			sCurGrid = sTempDest;
+			if (fLegalStop)
+			{
+				sGoToGrid = sTempDest;	// we're OK up to here
+				sLastLegalLoop = sLoop;
+			}
 
 			// if exactly 5 APs left, don't bother checking any further
 			if ( gfTurnBasedAI && (bAPsLeft == bReserveAPs) )
@@ -708,12 +719,12 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 			pSoldier->pathing.bPathStored = TRUE;
 			pSoldier->pathing.sFinalDestination = sGoToGrid;
 		}
-		else if ( pSoldier->pathing.usPathIndex == 0 )
+		else if ( pSoldier->pathing.usPathIndex == 0 && sLastLegalLoop >= 0 )
 		{
 			// we can hack this surely! -- CJC
 			pSoldier->pathing.bPathStored = TRUE;
 			pSoldier->pathing.sFinalDestination = sGoToGrid;
-			pSoldier->pathing.usPathDataSize = sLoop + 1;
+			pSoldier->pathing.usPathDataSize = sLastLegalLoop + 1;
 		}
 
 #ifdef DEBUGDECISIONS

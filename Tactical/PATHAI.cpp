@@ -1856,8 +1856,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			}
 
 			// bloodcats/zombies avoid light
-			// sevenfm_AI: lower gas/light/corpse penalties from +40 to +30 and bypass during overflow fallback retry
-			if (!sfPathFallbackRetry &&
+			// sevenfm_AI: lower gas/light/corpse penalties from +40 to +30 and bypass during gfEstimatePath or overflow fallback retry
+			if (!sfPathFallbackRetry && !gfEstimatePath &&
 				s->bTeam != OUR_TEAM &&
 				(s->IsZombie() || s->IsBloodcat()) &&
 				!AreInMeanwhile())
@@ -1878,7 +1878,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			}
 
 			// penalize locations with light and fresh corpses
-			if (!sfPathFallbackRetry &&
+			if (!sfPathFallbackRetry && !gfEstimatePath &&
 				s->bTeam != OUR_TEAM &&
 				!s->IsBoxer() &&
 				!AreInMeanwhile() &&
