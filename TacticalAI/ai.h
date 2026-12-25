@@ -641,6 +641,7 @@ UINT8 AIDirection(INT32 sSpot1, INT32 sSpot2);
 
 void PlayLNL( SOLDIERTYPE* pSoldier );
 
+extern BOOLEAN gfLogsEnabled;
 enum {AI_MSG_START, AI_MSG_DECIDE, AI_MSG_INFO, AI_MSG_TOPIC};
 void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction = -1 );
 void DebugCover( SOLDIERTYPE *pSoldier, STR szOutput );

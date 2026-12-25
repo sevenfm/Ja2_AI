@@ -172,6 +172,25 @@ static INT32 trailTreeNdx = 0;//dnl ch50 071009
 // sevenfm_AI: recursion guard for automatic non-penalized fallback when tactical path penalties exhaust pathQ/trailTree or clip corridor
 static BOOLEAN sfPathFallbackRetry = FALSE;
 
+// sevenfm_AI: high-resolution timer for heavy/fallback AI FindBestPath telemetry (only queried when gfLogsEnabled)
+static INT64 GetPathPerfUs(void)
+{
+	static LARGE_INTEGER sFreq = { 0 };
+	static BOOLEAN sfFreqInit = FALSE;
+	if (!sfFreqInit)
+	{
+		QueryPerformanceFrequency(&sFreq);
+		sfFreqInit = TRUE;
+	}
+	if (sFreq.QuadPart > 0)
+	{
+		LARGE_INTEGER liNow;
+		QueryPerformanceCounter(&liNow);
+		return (liNow.QuadPart * 1000000LL) / sFreq.QuadPart;
+	}
+	return (INT64)GetJA2Clock() * 1000LL;
+}
+
 #define QHEADNDX (0)
 #define QPOOLNDX (iMaxPathQ-1)
 
@@ -960,6 +979,9 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 	if (s->inv[LEGPOS].exists() && (Armour[Item[s->inv[LEGPOS].usItem].ubClassIndex].ubCoverage < 30 || HasAttachmentItemClass(&(s->inv[LEGPOS]), IC_ARMOUR)))
 		fKneePads = TRUE;
+
+	// sevenfm_AI: track elapsed time for heavy AI path telemetry when logging is enabled
+	INT64 iPathStartUs = (gfLogsEnabled && s->bTeam != OUR_TEAM && !fCopyReachable) ? GetPathPerfUs() : 0;
 
 	do
 	{
@@ -2018,6 +2040,12 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 					// sevenfm_AI: retry once without tactical penalties if pathQ overflowed during a penalized AI search
 					if (!sfPathFallbackRetry && !fCopyReachable && fAppliedTacticalPenalty)
 					{
+						if (gfLogsEnabled && s->bTeam != OUR_TEAM)
+						{
+							INT32 iDistLog = TileIsOutOfBounds(sOrigDestination) ? -1 : SpacesAway(iOrigination, sOrigDestination);
+							DebugAI(AI_MSG_INFO, s, String("FindBestPath fallback (pathQ): dest %d dist %d mode %d copy %d vis %d sneaky %d trail %d q %d",
+								sOrigDestination, iDistLog, usMovementMode, bCopy, fUseVisibilityMap, fSneaking, trailTreeNdx, iSkipListSize));
+						}
 						gubNPCAPBudget = sOrigNPCAPBudget;
 						gubNPCDistLimit = ubOrigNPCDistLimit;
 						sfPathFallbackRetry = TRUE;
@@ -2053,6 +2081,12 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 					// sevenfm_AI: retry once without tactical penalties if trailTree overflowed during a penalized AI search
 					if (!sfPathFallbackRetry && !fCopyReachable && fAppliedTacticalPenalty)
 					{
+						if (gfLogsEnabled && s->bTeam != OUR_TEAM)
+						{
+							INT32 iDistLog = TileIsOutOfBounds(sOrigDestination) ? -1 : SpacesAway(iOrigination, sOrigDestination);
+							DebugAI(AI_MSG_INFO, s, String("FindBestPath fallback (trailTree): dest %d dist %d mode %d copy %d vis %d sneaky %d trail %d q %d",
+								sOrigDestination, iDistLog, usMovementMode, bCopy, fUseVisibilityMap, fSneaking, trailTreeNdx, iSkipListSize));
+						}
 						gubNPCAPBudget = sOrigNPCAPBudget;
 						gubNPCDistLimit = ubOrigNPCDistLimit;
 						sfPathFallbackRetry = TRUE;
@@ -2348,6 +2382,18 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			return TRUE;
 		}
 
+		// sevenfm_AI: log heavy AI path searches (>= 1500 trail nodes or >= 10 ms) for performance profiling
+		if (gfLogsEnabled && s->bTeam != OUR_TEAM && !fCopyReachable)
+		{
+			INT64 iElapsedUs = GetPathPerfUs() - iPathStartUs;
+			if (trailTreeNdx >= 1500 || iElapsedUs >= 10000)
+			{
+				INT32 iDistLog = TileIsOutOfBounds(sOrigDestination) ? -1 : SpacesAway(iOrigination, sOrigDestination);
+				DebugAI(AI_MSG_INFO, s, String("FindBestPath heavy: dest %d dist %d mode %d copy %d est %d vis %d sneaky %d trail %d q %d ret %d (%.1f ms)",
+					sOrigDestination, iDistLog, usMovementMode, bCopy, gfEstimatePath, fUseVisibilityMap, fSneaking, trailTreeNdx, iSkipListSize, iCnt, (double)iElapsedUs / 1000.0));
+			}
+		}
+
 		//Assert(!iCnt);
 		return(iCnt);
 	}
@@ -2355,12 +2401,29 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	// sevenfm_AI: if detour corridor clipped the only route around a wide obstacle, retry once unrestricted
 	if (!sfPathFallbackRetry && !fCopyReachable && fCorridorClipped)
 	{
+		if (gfLogsEnabled && s->bTeam != OUR_TEAM)
+		{
+			INT32 iDistLog = TileIsOutOfBounds(sOrigDestination) ? -1 : SpacesAway(iOrigination, sOrigDestination);
+			DebugAI(AI_MSG_INFO, s, String("FindBestPath fallback (corridor): dest %d dist %d mode %d copy %d vis %d sneaky %d trail %d q %d",
+				sOrigDestination, iDistLog, usMovementMode, bCopy, fUseVisibilityMap, fSneaking, trailTreeNdx, iSkipListSize));
+		}
 		gubNPCAPBudget = sOrigNPCAPBudget;
 		gubNPCDistLimit = ubOrigNPCDistLimit;
 		sfPathFallbackRetry = TRUE;
 		INT32 iFallbackResult = FindBestPath(s, sOrigDestination, bLevel, usMovementMode, bCopy, fFlags);
 		sfPathFallbackRetry = FALSE;
 		return iFallbackResult;
+	}
+
+	if (gfLogsEnabled && s->bTeam != OUR_TEAM && !fCopyReachable)
+	{
+		INT64 iElapsedUs = GetPathPerfUs() - iPathStartUs;
+		if (trailTreeNdx >= 1500 || iElapsedUs >= 10000)
+		{
+			INT32 iDistLog = TileIsOutOfBounds(sOrigDestination) ? -1 : SpacesAway(iOrigination, sOrigDestination);
+			DebugAI(AI_MSG_INFO, s, String("FindBestPath heavy: dest %d dist %d mode %d copy %d est %d vis %d sneaky %d trail %d q %d ret 0 (%.1f ms)",
+				sOrigDestination, iDistLog, usMovementMode, bCopy, gfEstimatePath, fUseVisibilityMap, fSneaking, trailTreeNdx, iSkipListSize, (double)iElapsedUs / 1000.0));
+		}
 	}
 
 #ifdef COUNT_PATHS

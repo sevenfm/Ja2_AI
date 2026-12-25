@@ -31,8 +31,31 @@
 #include "Keys.h"
 #include "Rain.h"
 
+// sevenfm_AI: high-resolution timer for ClosestReachableDisturbance performance telemetry (only queried when gfLogsEnabled)
+static INT64 GetOppPerfUs(void)
+{
+	static LARGE_INTEGER sFreq = { 0 };
+	static BOOLEAN sfFreqInit = FALSE;
+	if (!sfFreqInit)
+	{
+		QueryPerformanceFrequency(&sFreq);
+		sfFreqInit = TRUE;
+	}
+	if (sFreq.QuadPart > 0)
+	{
+		LARGE_INTEGER liNow;
+		QueryPerformanceCounter(&liNow);
+		return (liNow.QuadPart * 1000000LL) / sFreq.QuadPart;
+	}
+	return (INT64)GetJA2Clock() * 1000LL;
+}
+
 INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel, UINT8 &ubThreatID, INT32 &sThreatSpot, INT8 &bThreatLevel, UINT8 &ubSeekType)
 {
+	INT64 iDistStartUs = gfLogsEnabled ? GetOppPerfUs() : 0;
+	UINT32 uiOppPaths = 0;
+	UINT32 uiNoisePaths = 0;
+	UINT32 uiBreachPaths = 0;
 	INT32		sGridNo = NOWHERE;
 	INT8		bLevel, bClosestLevel = 0;
 	BOOLEAN		fClimbingNecessary, fClosestClimbingNecessary = FALSE;
@@ -218,6 +241,7 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 			IsLocationSittableExcludingPeople(sGridNo, bLevel ? 0 : 1) &&
 			(CountCorpsesInRoom(pSoldier, RoomNo(sGridNo), bLevel) || TeamHighPercentKilled(pSoldier->bTeam)))
 		{
+			uiOppPaths++;
 			iPathCost = EstimatePathCostToLocation(pSoldier, sGridNo, bLevel ? 0 : 1, FALSE, &fClimbingNecessary, &sClimbGridNo);
 			// move to opponent's location but on different level, use climb spot if necessary
 			sDisturbance = fClimbingNecessary ? sClimbGridNo : sGridNo;
@@ -227,6 +251,7 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 		// if we don't have a valid path yet
 		if (iPathCost == 0)
 		{
+			uiOppPaths++;
 			iPathCost = EstimatePathCostToLocation(pSoldier, sGridNo, bLevel, FALSE, &fClimbingNecessary, &sClimbGridNo);
 			sDisturbance = fClimbingNecessary ? sClimbGridNo : sGridNo;
 			ubCurrentSeekType = SEEK_NORMAL;
@@ -287,6 +312,7 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 					{
 						//DebugAI(AI_MSG_INFO, pSoldier, String("found obstacle spot %d in a room %d", sNewSpot, RoomNo(sNewSpot)));
 						// fClimbingNecessary will be set to FALSE, sClimbGridNo will be set to NOWHERE as we search on the same level
+						uiBreachPaths++;
 						iNewPathCost = EstimatePathCostToLocation(pSoldier, sNewSpot, bLevel, FALSE, NULL, NULL);
 						if (iNewPathCost > 0 && (iPathCost == 0 || iNewPathCost < iPathCost))
 						{
@@ -355,6 +381,7 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 					{
 						//DebugAI(AI_MSG_INFO, pSoldier, String("found jumpable spot %d in a room %d", sNewSpot, RoomNo(sNewSpot)));
 						// fClimbingNecessary will be set to FALSE, sClimbGridNo will be set to NOWHERE as we search on the same level
+						uiBreachPaths++;
 						iWindowPathCost = EstimatePathCostToLocation(pSoldier, sNewSpot, bLevel, FALSE, NULL, NULL);
 						if (iWindowPathCost > 0 && (iPathCost == 0 || iWindowPathCost < iPathCost))
 						{
@@ -441,6 +468,7 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 			// get the AP cost to get to the location of the noise
 			sCheckedPersonalNoiseGrid = sGridNo;
 			bCheckedPersonalNoiseLevel = bLevel;
+			uiNoisePaths++;
 			iPathCost = EstimatePathCostToLocation( pSoldier, sGridNo, bLevel, FALSE, &fClimbingNecessary, &sClimbGridNo );
 			// if we can get there
 			// sevenfm: only if we don't know enemy location or noise source is close and we have not seen enemy recently
@@ -493,6 +521,7 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 				}
 
 				// get the AP cost to get to the location of the noise
+				uiNoisePaths++;
 				iPathCost = EstimatePathCostToLocation( pSoldier, sGridNo, bLevel, FALSE, &fClimbingNecessary, &sClimbGridNo );
 				// if we can get there
 				// sevenfm: only if we don't know enemy location or noise source is close and we have not seen enemy recently
@@ -589,6 +618,17 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 	if ( pfChangeLevel )
 	{
 		*pfChangeLevel = fClosestClimbingNecessary;
+	}
+
+	// sevenfm_AI: log breakdown when slow (>= 5 ms), wall/window breach scans ran, or search returned NOWHERE
+	if (gfLogsEnabled)
+	{
+		INT64 iDistElapsedUs = GetOppPerfUs() - iDistStartUs;
+		if (iDistElapsedUs >= 5000 || uiBreachPaths > 0 || TileIsOutOfBounds(sClosestDisturbance))
+		{
+			DebugAI(AI_MSG_INFO, pSoldier, String("ClosestReachableDisturbance stats: oppPaths %u noisePaths %u breachPaths %u ret %d (%.1f ms)",
+				uiOppPaths, uiNoisePaths, uiBreachPaths, sClosestDisturbance, (double)iDistElapsedUs / 1000.0));
+		}
 	}
 
 	return(sClosestDisturbance);

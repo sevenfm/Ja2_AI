@@ -54,6 +54,25 @@ INT16	gubAIPathCosts[AI_PATHCOST_DIM][AI_PATHCOST_DIM];
 // sevenfm_AI: forward declaration for FindBestNearbyCover bounds helper
 static void CalcGridSearchBounds(INT32 sCenterGridNo, INT32 iSearchRange, INT16 *psMaxLeft, INT16 *psMaxRight, INT16 *psMaxUp, INT16 *psMaxDown);
 
+// sevenfm_AI: high-resolution timer for FindBestNearbyCover / FindSeekPositionSpot phase profiling (only queried when gfLogsEnabled)
+static INT64 GetLocPerfUs(void)
+{
+	static LARGE_INTEGER sFreq = { 0 };
+	static BOOLEAN sfFreqInit = FALSE;
+	if (!sfFreqInit)
+	{
+		QueryPerformanceFrequency(&sFreq);
+		sfFreqInit = TRUE;
+	}
+	if (sFreq.QuadPart > 0)
+	{
+		LARGE_INTEGER liNow;
+		QueryPerformanceCounter(&liNow);
+		return (liNow.QuadPart * 1000000LL) / sFreq.QuadPart;
+	}
+	return (INT64)GetJA2Clock() * 1000LL;
+}
+
 // sevenfm_AI: symmetric night light cover penalty with signed diff to prevent UINT8 underflow
 static INT32 ApplyNightLightCoverPenalty(INT32 iCoverValue, INT32 sGridNo, INT8 bLevel, BOOLEAN fNight, UINT8 ubBackgroundLightPercent)
 {
@@ -1468,6 +1487,7 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 	}
 
 	guiAILastCoverCounter = GetJA2Clock();
+	INT64 iCoverStartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
 
 	// sevenfm_AI: check movement mode, search range, and AP budget BEFORE threat/cover setup
 	INT32 iSearchRange = AI_PATHCOST_RADIUS / 2;
@@ -1591,7 +1611,9 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 		}
 	}
 
+	INT64 iCoverReachStartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
 	FindBestPath( pSoldier, GRIDSIZE, pSoldier->pathing.bLevel, usMovementMode, COPYREACHABLE_AND_APS, 0 );
+	INT64 iCoverReachUs = gfLogsEnabled ? (GetLocPerfUs() - iCoverReachStartUs) : 0;
 
 	gubNPCAPBudget = 0;
 	gubNPCDistLimit = 0;
@@ -1602,6 +1624,8 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 	// sevenfm_AI: Pass 1 (fast) - filter reachable tiles using fAdjacent=FALSE cover and direct CTGT, keeping top K candidates
 	CoverCandidate aTopCandidates[COVER_TOPK_MAX];
 	UINT32 uiTopCount = 0;
+	UINT32 uiPass1Evaluated = 0;
+	INT64 iCoverPass1StartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
 	INT8 bLevel = sCoverCtx.bLevel;
 
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
@@ -1705,6 +1729,7 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 			}
 
 			INT32 iCoverScale = 0;
+			uiPass1Evaluated++;
 			INT32 iCoverValue = EvaluateCoverSpotFull(sCoverCtx, sGridNo, iPathCost,
 				fProneCover, fAnyCover, fSpotInSmoke, fSpotCorpse, ubSpotRedSmoke, fSpotExplosive, fSpotWater,
 				FALSE, &iCoverScale);
@@ -1732,10 +1757,14 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 		}
 	}
 
+	INT64 iCoverPass1Us = gfLogsEnabled ? (GetLocPerfUs() - iCoverPass1StartUs) : 0;
+
 	// sevenfm_AI: Pass 2 (accurate) - re-evaluate only top K candidates with full fAdjacent=TRUE cover and peek nearby CTGT
 	INT32 sBestCover = NOWHERE;
 	INT32 iBestCoverValue = iCurrentCoverValue;
 	INT32 iBestCoverScale = -1;
+	UINT32 uiPass2Evaluated = 0;
+	INT64 iCoverPass2StartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
 
 	if (!sCoverCtx.fComplexAI)
 	{
@@ -1752,6 +1781,7 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 		for (UINT32 uiCand = 0; uiCand < uiTopCount; uiCand++)
 		{
 			const CoverCandidate &cand = aTopCandidates[uiCand];
+			uiPass2Evaluated++;
 
 			// Full fAdjacent=TRUE cover checks (O(1) cache hit when Pass 1 was FALSE)
 			BOOLEAN fProneCover = SightCoverAtSpot(pSoldier, cand.sGridNo, ANIM_PRONE, FALSE, TRUE);
@@ -1776,6 +1806,8 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 			}
 		}
 	}
+
+	INT64 iCoverPass2Us = gfLogsEnabled ? (GetLocPerfUs() - iCoverPass2StartUs) : 0;
 
 #if defined( _DEBUG ) && !defined( PATHAI_VISIBLE_DEBUG )
 	if (gfDisplayCoverValues)
@@ -1810,6 +1842,7 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 	}	
 
 	// if a better cover location was found	
+	INT32 sChosenCover = NOWHERE;
 	if (!TileIsOutOfBounds(sBestCover))
 	{
 #if defined( _DEBUG ) && !defined( PATHAI_VISIBLE_DEBUG )
@@ -1828,12 +1861,23 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 			SightCoverAtSpot(pSoldier, sBestCover, ANIM_PRONE, FALSE) && !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, FALSE)))
 		{
 			//DebugCover(pSoldier, String("Found BestCoverValue=%d Scale=%d PercentBetter=%d\n", iBestCoverScale, iBestCoverScale, *piPercentBetter));
-			return(sBestCover);       // return the gridno of that cover
+			sChosenCover = sBestCover;
 		}
 	}
 
-	//DebugCover(pSoldier, String("Not found"));
-	return(NOWHERE);		// return that no suitable cover was found
+	if (gfLogsEnabled)
+	{
+		INT64 iCoverTotalUs = GetLocPerfUs() - iCoverStartUs;
+		DebugAI(AI_MSG_INFO, pSoldier, String("FindBestNearbyCover stats: range %d threats %u reach %.1f ms pass1 %u (%.1f ms) pass2 %u (%.1f ms) total %.1f ms best %d (%d%%)",
+			iSearchRange, guiThreatCnt,
+			(double)iCoverReachUs / 1000.0,
+			uiPass1Evaluated, (double)iCoverPass1Us / 1000.0,
+			uiPass2Evaluated, (double)iCoverPass2Us / 1000.0,
+			(double)iCoverTotalUs / 1000.0,
+			sChosenCover, TileIsOutOfBounds(sChosenCover) ? 0 : *piPercentBetter));
+	}
+
+	return sChosenCover;
 }
 
 INT32 FindSpotMaxDistFromOpponents(SOLDIERTYPE *pSoldier)
@@ -5060,6 +5104,8 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	INT32	cnt;
 	INT8	bLevel;
 
+	INT64 iSeekStartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
+
 	// sevenfm_AI: if current spot is safe and has positive value, return sCurrentGridNo when no other tile beats it
 	BOOLEAN fCurrentSpotValid = (SpotDangerLevel(pSoldier, sCurrentGridNo, bCurrentLevel) == 0);
 	if (bCurrentLevel > 0 && RoofEdge(sCurrentGridNo))
@@ -5083,7 +5129,14 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	// sevenfm_AI: limit reachability by distance (iSearchRange) only, not single-turn AP_MAXIMUM, so multi-turn seek spots are considered
 	UINT16 usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_SEEK_OPPONENT);
 	CalcGridSearchBounds(sCurrentGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
+	INT64 iSeekReachStartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
 	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, 0);
+	INT64 iSeekReachUs = gfLogsEnabled ? (GetLocPerfUs() - iSeekReachStartUs) : 0;
+
+	UINT32 uiSeekEvalCount = 0;
+	UINT32 uiSeekPrunedCount = 0;
+	UINT32 uiSeekPathCount = 0;
+	INT64 iSeekPathUs = 0;
 
 	// sevenfm_AI: cache per-building roof climb availability so unclimbable roofs skip expensive evaluation
 	INT8 bRoofClimbReachable[256];
@@ -5189,6 +5242,7 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 					(RoofEdge(cnt) || EnemyCanAttackSpot(pSoldier, cnt, bLevel) && !SightCoverAtSpot(pSoldier, cnt, ANIM_PRONE, FALSE, TRUE, bLevel)))
 					continue;
 
+				uiSeekEvalCount++;
 				sValue = EvaluateSeekPosition(pSoldier, cnt, bLevel);
 
 				if (sValue > 0 && sValue > sBestValue)
@@ -5200,15 +5254,22 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 					INT32 iMinPathCost = SpacesAway(sCurrentGridNo, cnt) * iMinWalkStepAP + iClimbAP;
 					if (sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iMinPathCost / 8) <= sBestValue)
 					{
+						uiSeekPrunedCount++;
 						continue;
 					}
 
 					// check if position reachable (include post-climb roof distance), bounded to local search radius
 					fClimbingNecessary = FALSE;
 					sClimbGridNo = NOWHERE;
+					uiSeekPathCount++;
+					INT64 iPathCallStartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
 					gubNPCDistLimit = ubSeekPathDistLimit;
 					iPathCost = EstimatePathCostToLocation(pSoldier, cnt, bLevel, TRUE, &fClimbingNecessary, &sClimbGridNo);
 					gubNPCDistLimit = 0;
+					if (gfLogsEnabled)
+					{
+						iSeekPathUs += (GetLocPerfUs() - iPathCallStartUs);
+					}
 
 					if (iPathCost > 0)
 						sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 8);
@@ -5232,7 +5293,14 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	}
 
 	INT32 sLoggedBestValue = (sBestSpot == sCurrentGridNo && bBestLevel == bCurrentLevel) ? sCurrentValue : sBestValue;
-	DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot end: best spot %d best level %d climb gridno %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sLoggedBestValue, sCurrentValue));
+	if (gfLogsEnabled)
+	{
+		INT64 iSeekTotalUs = GetLocPerfUs() - iSeekStartUs;
+		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot end: best spot %d best level %d climb gridno %d value %d (current %d) [evals %u pruned %u paths %u reach %.1f ms path %.1f ms total %.1f ms]",
+			sBestSpot, bBestLevel, sBestClimbGridno, sLoggedBestValue, sCurrentValue,
+			uiSeekEvalCount, uiSeekPrunedCount, uiSeekPathCount,
+			(double)iSeekReachUs / 1000.0, (double)iSeekPathUs / 1000.0, (double)iSeekTotalUs / 1000.0));
+	}
 
 	bSeekLevel = bBestLevel;
 	sSeekClimbGridNo = sBestClimbGridno;

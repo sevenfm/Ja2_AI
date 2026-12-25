@@ -3421,6 +3421,28 @@ STR szSkillName[] = {
 UINT32 guiAIStartCounter = 0, guiAILastCounter = 0;
 UINT8 gubAISelectedSoldier = NOBODY;
 
+// sevenfm_AI: high-resolution microsecond timer for DebugAI elapsed timings (replaces ~10 ms quantized GetJA2Clock ticks)
+static INT64 sgiAIStartUs = 0;
+static INT64 sgiAILastUs = 0;
+
+static INT64 GetAIPerfUs(void)
+{
+	static LARGE_INTEGER sFreq = { 0 };
+	static BOOLEAN sfFreqInit = FALSE;
+	if (!sfFreqInit)
+	{
+		QueryPerformanceFrequency(&sFreq);
+		sfFreqInit = TRUE;
+	}
+	if (sFreq.QuadPart > 0)
+	{
+		LARGE_INTEGER liNow;
+		QueryPerformanceCounter(&liNow);
+		return (liNow.QuadPart * 1000000LL) / sFreq.QuadPart;
+	}
+	return (INT64)GetJA2Clock() * 1000LL;
+}
+
 void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 {
 	DebugMsg(TOPIC_DECISIONS, DBG_LEVEL_3, szOutput);
@@ -3437,11 +3459,19 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 	//memset(msg16, 0, 1024 * sizeof(wchar_t));
 
 
+	INT64 iNowUs = GetAIPerfUs();
 	if( bMsgType == AI_MSG_START )
 	{
 		guiAIStartCounter = GetJA2Clock();
-		guiAILastCounter = GetJA2Clock();
-	}	
+		guiAILastCounter = guiAIStartCounter;
+		sgiAIStartUs = iNowUs;
+		sgiAILastUs = iNowUs;
+	}
+	else if (sgiAILastUs == 0)
+	{
+		sgiAIStartUs = iNowUs;
+		sgiAILastUs = iNowUs;
+	}
 
 	sprintf(msg, "");	
 
@@ -3464,12 +3494,12 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 
 	if( bAction >= 0 )
 	{
-		sprintf(buf, " (total %d ms)", GetJA2Clock() - guiAIStartCounter );
+		sprintf(buf, " (total %.1f ms)", (double)(iNowUs - sgiAIStartUs) / 1000.0 );
 		strcat(msg, buf);
 	}
 	else
 	{
-		sprintf(buf, " (%d ms)", GetJA2Clock() - guiAILastCounter );
+		sprintf(buf, " (%.1f ms)", (double)(iNowUs - sgiAILastUs) / 1000.0 );
 		strcat(msg, buf);
 	}
 
@@ -3555,6 +3585,7 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 	}
 
 	guiAILastCounter = GetJA2Clock();
+	sgiAILastUs = GetAIPerfUs();
 	// sevenfm_AI: end
 }
 
