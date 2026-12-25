@@ -1745,7 +1745,8 @@ public:
 	UINT8 SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPoisonAdd, INT16 sBreathDeduct, UINT8 ubReason, UINT8 ubAttacker, INT32 sSourceGrid, INT16 sSubsequent, BOOLEAN fShowDamage, BOOLEAN fFlame = FALSE);
 
 	// anv: resolve damage with delay, e.g. damage applied mid movement that would cause issues with world data if applied immediately
-	void SoldierTakeDelayedDamage(INT8 bHeight, INT16 sLifeDeduct, INT16 sBreathDeduct, UINT8 ubReason, UINT8 ubAttacker, INT32 sSourceGrid, INT16 sSubsequent, BOOLEAN fShowDamage, BOOLEAN fFlame = FALSE);
+	// sevenfm_AI: match SoldierTakeDamage signature by including sPoisonAdd
+	void SoldierTakeDelayedDamage(INT8 bHeight, INT16 sLifeDeduct, INT16 sPoisonAdd, INT16 sBreathDeduct, UINT8 ubReason, UINT8 ubAttacker, INT32 sSourceGrid, INT16 sSubsequent, BOOLEAN fShowDamage, BOOLEAN fFlame = FALSE);
 	void ResolveDelayedDamage();
 	
 	// Palette functions for soldiers

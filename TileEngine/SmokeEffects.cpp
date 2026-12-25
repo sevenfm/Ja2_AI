@@ -296,7 +296,8 @@ INT32 NewSmokeEffect( INT32 sGridNo, UINT16 usItem, INT8 bLevel, UINT8 ubOwner, 
 	{
 		// sevenfm: limit smoke effects in the rain
 
-		if( pSmoke->bType == EXPLOSV_BURNABLEGAS )
+		// sevenfm_AI: compare pSmoke->bType against SMOKE_EFFECT enum (not EXPLOSV_* enum)
+		if( pSmoke->bType == BURNABLEGAS_SMOKE_EFFECT )
 			pSmoke->ubDuration = 1;
 		else
 			pSmoke->ubDuration = max(1, pSmoke->ubDuration / 2);

@@ -149,10 +149,22 @@ void SOLDIERTYPE::EVENT_SoldierGotHit( UINT16 usWeaponIndex, INT16 sDamage, INT1
 		MercPtrs[ubAttackerID]->usSoldierFlagMask2 |= SOLDIER_SUCCESSFUL_ATTACK;
 	}
 
-	if (usWeaponIndex == FLAMETHROWER ||
-		ubAttackerID != NOBODY && AmmoTypes[MercPtrs[ubAttackerID]->inv[MercPtrs[ubAttackerID]->ubAttackingHand][0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)
+	// sevenfm_AI: only detect flame ammo for gun hits and resolve underbarrel weapons via GetUsedWeapon
+	if (Item[usWeaponIndex].usItemClass & IC_GUN)
 	{
-		fFlame = TRUE;
+		if (usWeaponIndex == FLAMETHROWER)
+		{
+			fFlame = TRUE;
+		}
+		else if (ubAttackerID != NOBODY && MercPtrs[ubAttackerID])
+		{
+			OBJECTTYPE* pAttWeapon = MercPtrs[ubAttackerID]->GetUsedWeapon(&MercPtrs[ubAttackerID]->inv[MercPtrs[ubAttackerID]->ubAttackingHand]);
+			if (pAttWeapon != NULL && pAttWeapon->exists() &&
+				(pAttWeapon->usItem == FLAMETHROWER || (AmmoTypes[(*pAttWeapon)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)))
+			{
+				fFlame = TRUE;
+			}
+		}
 	}
 
 	// Set attacker's ID
@@ -1074,9 +1086,14 @@ void SoldierGotHitGunFire( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sD
 
 	//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"%s damage %d", pSoldier->GetName(), sDamage);
 
+	// sevenfm_AI: resolve underbarrel weapon via GetUsedWeapon when checking flame ammo
 	if (ubAttackerID != NOBODY && MercPtrs[ubAttackerID])
 	{
-		ubAmmoType = MercPtrs[ubAttackerID]->inv[MercPtrs[ubAttackerID]->ubAttackingHand][0]->data.gun.ubGunAmmoType;
+		OBJECTTYPE* pAttWeapon = MercPtrs[ubAttackerID]->GetUsedWeapon(&MercPtrs[ubAttackerID]->inv[MercPtrs[ubAttackerID]->ubAttackingHand]);
+		if (pAttWeapon != NULL && pAttWeapon->exists())
+		{
+			ubAmmoType = (*pAttWeapon)[0]->data.gun.ubGunAmmoType;
+		}
 	}
 
 	if (usWeaponIndex == FLAMETHROWER ||
@@ -2368,11 +2385,12 @@ UINT8 SOLDIERTYPE::SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPo
 	return( ubCombinedLoss );
 }
 
-void SOLDIERTYPE::SoldierTakeDelayedDamage(INT8 bHeight, INT16 sLifeDeduct, INT16 sBreathLoss, UINT8 ubReason, UINT8 ubAttacker, INT32 sSourceGrid, INT16 sSubsequent, BOOLEAN fShowDamage, BOOLEAN fFlame)
+// sevenfm_AI: forward sPoisonAdd cleanly to SoldierTakeDamage (fixes shifted parameters and dropped fFlame)
+void SOLDIERTYPE::SoldierTakeDelayedDamage(INT8 bHeight, INT16 sLifeDeduct, INT16 sPoisonAdd, INT16 sBreathLoss, UINT8 ubReason, UINT8 ubAttacker, INT32 sSourceGrid, INT16 sSubsequent, BOOLEAN fShowDamage, BOOLEAN fFlame)
 {
-	delayedDamageFunction = [this, bHeight, sLifeDeduct, sBreathLoss, ubReason, ubAttacker, sSourceGrid, sSubsequent, fShowDamage, fFlame]()
+	delayedDamageFunction = [this, bHeight, sLifeDeduct, sPoisonAdd, sBreathLoss, ubReason, ubAttacker, sSourceGrid, sSubsequent, fShowDamage, fFlame]()
 	{
-		this->SoldierTakeDamage(bHeight, sLifeDeduct, sBreathLoss, ubReason, ubAttacker, sSourceGrid, sSubsequent, fShowDamage, fFlame);
+		this->SoldierTakeDamage(bHeight, sLifeDeduct, sPoisonAdd, sBreathLoss, ubReason, ubAttacker, sSourceGrid, sSubsequent, fShowDamage, fFlame);
 	};
 }
 

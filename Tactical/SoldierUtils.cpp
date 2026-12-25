@@ -1527,7 +1527,8 @@ BOOLEAN SOLDIERTYPE::WearsBallisticGoggles(void)
 
 	if (this->inv[HELMETPOS].exists() &&
 		Item[this->inv[HELMETPOS].usItem].usItemClass == IC_ARMOUR &&
-		(Item[this->inv[HELMETPOS].usItem].nightvisionrangebonus == 1 || Item[this->inv[HEAD2POS].usItem].cavevisionrangebonus == 1))
+		// sevenfm_AI: check helmet slot (not HEAD2POS) for built-in cavevisionrangebonus
+		(Item[this->inv[HELMETPOS].usItem].nightvisionrangebonus == 1 || Item[this->inv[HELMETPOS].usItem].cavevisionrangebonus == 1))
 	{
 		return TRUE;
 	}

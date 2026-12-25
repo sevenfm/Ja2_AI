@@ -2120,19 +2120,22 @@ BOOLEAN DamageStructure(STRUCTURE * pStructure, UINT8 ubDamage, UINT8 ubReason, 
 		ubDamage = 0;
 	}
 
-	if (ubOwner != NOBODY && MercPtrs[ubOwner])
+	// sevenfm_AI: only suppress direct gunfire structure damage for flame weapons (and inspect underbarrel weapon via GetUsedWeapon)
+	if (ubReason == STRUCTURE_DAMAGE_GUNFIRE && ubOwner != NOBODY && MercPtrs[ubOwner])
 	{
 		SOLDIERTYPE *pSoldier = MercPtrs[ubOwner];
-		UINT16 usWeapon = MercPtrs[ubOwner]->inv[MercPtrs[ubOwner]->ubAttackingHand].usItem;
-		UINT8 ubCalibre = Weapon[usWeapon].ubCalibre;
-		UINT8 ubAmmoType = MercPtrs[ubOwner]->inv[MercPtrs[ubOwner]->ubAttackingHand][0]->data.gun.ubGunAmmoType;
-		UINT32 usAmmoFlag = AmmoTypes[ubAmmoType].ammoflag;
-
-		//ScreenMsg(FONT_LTBLUE, MSG_INTERFACE, L"owner %d %s weapon %d ammo type %d calibre %d ammo flag %d", ubOwner, pSoldier->GetName(), usWeapon, ubAmmoType, ubCalibre, usAmmoFlag);
-		if (usWeapon == FLAMETHROWER || usAmmoFlag & AMMOFLAG_FLAME)
+		OBJECTTYPE *pUsedObj = pSoldier->GetUsedWeapon(&pSoldier->inv[pSoldier->ubAttackingHand]);
+		if (pUsedObj != NULL && pUsedObj->exists() && Item[pUsedObj->usItem].usItemClass == IC_GUN)
 		{
-			// sevenfm: no damage to structure from flame ammo
-			return FALSE;
+			UINT16 usWeapon = pUsedObj->usItem;
+			UINT8 ubAmmoType = (*pUsedObj)[0]->data.gun.ubGunAmmoType;
+			UINT32 usAmmoFlag = AmmoTypes[ubAmmoType].ammoflag;
+
+			if (usWeapon == FLAMETHROWER || (usAmmoFlag & AMMOFLAG_FLAME))
+			{
+				// sevenfm: no damage to structure from flame ammo
+				return FALSE;
+			}
 		}
 	}
 

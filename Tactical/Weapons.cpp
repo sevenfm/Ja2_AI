@@ -466,7 +466,13 @@ void AdjustImpactByHitLocation( INT32 iImpact, UINT8 ubHitLocation, INT32 * piNe
 				//*piImpactForCrits = HEAD_DAMAGE_ADJUSTMENT( iImpact ); //comm by ddd
 				*piImpactForCrits = INT32(gGameExternalOptions.fShotHeadMultiplier*iImpact);
 				*piNewImpact = *piImpactForCrits;
-			}			
+			}
+			else
+			{
+				// sevenfm_AI: always initialize output parameters when headshot multiplier is skipped for flame
+				*piImpactForCrits = iImpact;
+				*piNewImpact = iImpact;
+			}
 			break;
 		case AIM_SHOT_LEGS:
 			// half damage for determining critical hits
@@ -636,7 +642,10 @@ BOOLEAN CheckForGunJam( SOLDIERTYPE * pSoldier )
 						}
 
 						// sevenfm: special effect for jammed flamethrower
-						if (fFlame)
+						// sevenfm_AI: guard against highExplosive == 0 (Explosive[0] stun blast) and water tiles
+						if (fFlame &&
+							AmmoTypes[(*pObj)[0]->data.gun.ubGunAmmoType].highExplosive > 0 &&
+							!Water(pSoldier->sGridNo, pSoldier->pathing.bLevel))
 						{
 							NewSmokeEffect(pSoldier->sGridNo, AmmoTypes[(*pObj)[0]->data.gun.ubGunAmmoType].highExplosive, pSoldier->pathing.bLevel, pSoldier->ubID);
 						}
@@ -2087,16 +2096,19 @@ BOOLEAN DoSpecialEffectAmmoMiss( UINT8 ubAttackerID, UINT16 usWeaponIndex, INT32
 
 	INT8 bLevel = sZPos >= WALL_HEIGHT ? 1 : 0;
 
-	if ((usWeaponIndex == FLAMETHROWER || AmmoTypes[ubAmmoType].ammoflag & AMMOFLAG_FLAME) &&
-		ubAttackerID != NOBODY &&
-		!Water(sGridNo, bLevel) &&
-		//MercPtrs[ubAttackerID]->bTargetLevel == 0 &&
-		AmmoTypes[ubAmmoType].highExplosive)
+	// sevenfm_AI: handle flame ammo exclusively without falling through to explosionSize == 1 on water or ShotMiss(NOWHERE)
+	if (usWeaponIndex == FLAMETHROWER || (AmmoTypes[ubAmmoType].ammoflag & AMMOFLAG_FLAME))
 	{
-		NewSmokeEffect(sGridNo, AmmoTypes[ubAmmoType].highExplosive, bLevel, ubAttackerID);
-		// MercPtrs[ubAttackerID]->bTargetLevel
+		if (!fSoundOnly &&
+			!TileIsOutOfBounds(sGridNo) &&
+			ubAttackerID != NOBODY &&
+			!Water(sGridNo, bLevel) &&
+			AmmoTypes[ubAmmoType].highExplosive)
+		{
+			NewSmokeEffect(sGridNo, AmmoTypes[ubAmmoType].highExplosive, bLevel, ubAttackerID);
+		}
 
-		if (fFreeupAttacker)
+		if (!fSoundOnly && fFreeupAttacker)
 		{
 			RemoveBullet(iBullet);
 		}
@@ -2389,7 +2401,8 @@ void StructureHit( INT32 iBullet, UINT16 usWeaponIndex, INT16 bWeaponStatus, UIN
 	else
 	{
 		ubHitVolume = Weapon[usWeaponIndex].ubHitVolume;
-		ubAmmoType = (*pObj)[0]->data.gun.ubGunAmmoType;
+		// sevenfm_AI: guard against NULL pObj when ubAttackerID == NOBODY
+		ubAmmoType = (pObj != NULL && pObj->exists()) ? (*pObj)[0]->data.gun.ubGunAmmoType : 0;
 	}
 
 	if ( fStopped && ubAttackerID != NOBODY )
@@ -2520,7 +2533,17 @@ void StructureHit( INT32 iBullet, UINT16 usWeaponIndex, INT16 bWeaponStatus, UIN
 	// HEADROCK HAM 5: Fragments are not fired from guns, so they need a special case.
 	if (pBullet->fFragment == false)
 	{
-		switch(  Weapon[ usWeaponIndex ].ubWeaponClass )
+		// sevenfm_AI: handle flame ammo for any weapon class and use resolved underbarrel ubAmmoType
+		if (usWeaponIndex == FLAMETHROWER || (AmmoTypes[ubAmmoType].ammoflag & AMMOFLAG_FLAME))
+		{
+			DoSpecialEffectAmmoMiss(ubAttackerID, usWeaponIndex, sGridNo, sXPos, sYPos, sZPos, FALSE, FALSE, iBullet);
+
+			if (fStopped)
+			{
+				RemoveBullet(iBullet);
+			}
+		}
+		else switch(  Weapon[ usWeaponIndex ].ubWeaponClass )
 		{
 			case HANDGUNCLASS:
 			case RIFLECLASS:
@@ -2539,22 +2562,7 @@ void StructureHit( INT32 iBullet, UINT16 usWeaponIndex, INT16 bWeaponStatus, UIN
 						}
 					}
 				}
-				//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"check gun class");
-				// not for flamethrowers
-				if (usWeaponIndex == FLAMETHROWER ||
-					ubAttackerID != NOBODY && AmmoTypes[MercPtrs[ubAttackerID]->inv[MercPtrs[ubAttackerID]->ubAttackingHand][0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)
-				{
-					DoSpecialEffectAmmoMiss(ubAttackerID, usWeaponIndex, sGridNo, sXPos, sYPos, sZPos, FALSE, FALSE, iBullet);
-
-					if (fStopped)
-					{
-						RemoveBullet(iBullet);
-					}
-				}
-				else
-				{
-					fDoMissForGun = TRUE;
-				}
+				fDoMissForGun = TRUE;
 				
 				break;
 
@@ -3228,10 +3236,10 @@ INT32 CalcBodyImpactReduction( UINT8 ubAmmoType, UINT8 ubHitLocation )
 	return( iReduction );
 }
 
-INT32 ArmourProtection( SOLDIERTYPE * pTarget, UINT16 ubArmourType, INT16 * pbStatus, INT32 iImpact, UINT8 ubAmmoType, BOOLEAN *plateHit)
+// sevenfm_AI: propagate fFlame from weapon check and still account for damaged armor status (*pbStatus)
+INT32 ArmourProtection( SOLDIERTYPE * pTarget, UINT16 ubArmourType, INT16 * pbStatus, INT32 iImpact, UINT8 ubAmmoType, BOOLEAN *plateHit, BOOLEAN fFlame = FALSE)
 {
 	INT32	iProtection, iAppliedProtection, iFailure, iCoverage;
-	BOOLEAN	fFlame = FALSE;
 
 	iProtection = Armour[ ubArmourType ].ubProtection;
 	iCoverage = Armour [ ubArmourType ].ubCoverage;
@@ -3253,23 +3261,23 @@ INT32 ArmourProtection( SOLDIERTYPE * pTarget, UINT16 ubArmourType, INT16 * pbSt
 		if(!pTarget->IsVehicle() && !pTarget->IsRobot())
 		{
 			iProtection = iProtection * iCoverage / 100;
-
-			/*if (AmmoTypes[ubAmmoType].acidic || AmmoTypes[ubAmmoType].ignoreArmour)
-				iProtection = iProtection * iCoverage / 100;
-			else
-				iProtection = iProtection * iCoverage * iCoverage / (100 * 100);*/
-		}		
-	}
-	// sevenfm: for flame ammo, disable missing armour due to coverage code
-	else if(!pTarget->IsRobot())
-	{
-		// check for the bullet missing armor due to coverage
-		iFailure = PreRandom( 100 ) + 1 - iCoverage;
-		if (iFailure > 0)
-		{
-			// sevenfm_AI: missed vest coverage provides no armor protection (fixes phantom iImpact/2 reduction)
-			return 0;
 		}
+	}
+
+	if (!pTarget->IsRobot())
+	{
+		// sevenfm: for flame ammo, disable missing armour due to coverage code
+		if (!fFlame)
+		{
+			// check for the bullet missing armor due to coverage
+			iFailure = PreRandom( 100 ) + 1 - iCoverage;
+			if (iFailure > 0)
+			{
+				// sevenfm_AI: missed vest coverage provides no armor protection (fixes phantom iImpact/2 reduction)
+				return 0;
+			}
+		}
+
 		// check for the bullet hitting a weak spot in damaged armour
 		iFailure = PreRandom( 100 ) + 1 - *pbStatus;
 		if (iFailure > 0)
@@ -3277,7 +3285,7 @@ INT32 ArmourProtection( SOLDIERTYPE * pTarget, UINT16 ubArmourType, INT16 * pbSt
 			iProtection -= iFailure;
 			if (iProtection < 0)
 			{
-				if (Armour[ubArmourType].ubArmourClass == ARMOURCLASS_PLATE)
+				if (Armour[ubArmourType].ubArmourClass == ARMOURCLASS_PLATE && !fFlame)
 				{
 					*plateHit = TRUE;
 				}
@@ -3406,7 +3414,7 @@ BOOLEAN UsePlate(SOLDIERTYPE *pTarget, UINT8 ubHitLocation, INT32 sOrigGridNo, I
 	return fUsePlate;
 }
 
-INT32 TotalArmourProtection(SOLDIERTYPE *pTarget, UINT8 ubHitLocation, INT32 iImpact, UINT8 ubAmmoType, INT32 sOrigGridNo)
+INT32 TotalArmourProtection(SOLDIERTYPE *pTarget, UINT8 ubHitLocation, INT32 iImpact, UINT8 ubAmmoType, INT32 sOrigGridNo, BOOLEAN fFlame)
 {
 	INT32		iTotalProtection = 0, iSlot;
 	OBJECTTYPE	*pArmour;
@@ -3420,7 +3428,7 @@ INT32 TotalArmourProtection(SOLDIERTYPE *pTarget, UINT8 ubHitLocation, INT32 iIm
 
 		//bDummyStatus = pVehicleList[ pTarget->bVehicleID ].sExternalArmorLocationsStatus[ ubHitLocation ];
 
-		iTotalProtection += ArmourProtection( pTarget, (UINT8) pVehicleList[ pTarget->bVehicleID ].sArmourType, &bDummyStatus, iImpact, ubAmmoType, &dummyCoverage );
+		iTotalProtection += ArmourProtection( pTarget, (UINT8) pVehicleList[ pTarget->bVehicleID ].sArmourType, &bDummyStatus, iImpact, ubAmmoType, &dummyCoverage, fFlame );
 
 		//pVehicleList[ pTarget->bVehicleID ].sExternalArmorLocationsStatus[ ubHitLocation ] = bDummyStatus;
 	}
@@ -3452,7 +3460,7 @@ INT32 TotalArmourProtection(SOLDIERTYPE *pTarget, UINT8 ubHitLocation, INT32 iIm
 			{
 				if (Item[iter->usItem].usItemClass == IC_ARMOUR && (*iter)[0]->data.objectStatus > 0 && UsePlate(pTarget, ubHitLocation, sOrigGridNo, iter->usItem))
 				{
-					iTotalProtection += ArmourProtection( pTarget, Item[iter->usItem].ubClassIndex, &((*iter)[0]->data.objectStatus), iImpact, ubAmmoType, &fPlateHit );
+					iTotalProtection += ArmourProtection( pTarget, Item[iter->usItem].ubClassIndex, &((*iter)[0]->data.objectStatus), iImpact, ubAmmoType, &fPlateHit, fFlame );
 
 					if ( (*iter)[0]->data.objectStatus < USABLE )
 					{
@@ -3480,7 +3488,7 @@ INT32 TotalArmourProtection(SOLDIERTYPE *pTarget, UINT8 ubHitLocation, INT32 iIm
 					if (iter->exists() && Item[iter->usItem].usItemClass == IC_ARMOUR && (*iter)[0]->data.objectStatus > 0 && UsePlate(pTarget, ubHitLocation, sOrigGridNo, iter->usItem))
 					{
 						// bullet got through jacket; apply ceramic plate armour
-						iTotalProtection += ArmourProtection(pTarget, Item[iter->usItem].ubClassIndex, &((*iter)[0]->data.objectStatus), iImpact, ubAmmoType, &fPlateHit);
+						iTotalProtection += ArmourProtection(pTarget, Item[iter->usItem].ubClassIndex, &((*iter)[0]->data.objectStatus), iImpact, ubAmmoType, &fPlateHit, fFlame);
 
 						if ((*iter)[0]->data.objectStatus < USABLE)
 						{
@@ -3503,7 +3511,7 @@ INT32 TotalArmourProtection(SOLDIERTYPE *pTarget, UINT8 ubHitLocation, INT32 iIm
 				// if the plate didn't stop the bullet...
 				if ( iImpact > iTotalProtection )
 				{
-					iTotalProtection += ArmourProtection( pTarget, Item[pArmour->usItem].ubClassIndex, &((*pArmour)[0]->data.objectStatus), iImpact, ubAmmoType, &fPlateHit );
+					iTotalProtection += ArmourProtection( pTarget, Item[pArmour->usItem].ubClassIndex, &((*pArmour)[0]->data.objectStatus), iImpact, ubAmmoType, &fPlateHit, fFlame );
 					if ( (*pArmour)[0]->data.objectStatus < USABLE )
 					{
 						//Madd: put any attachments that someone might have added to the armour in the merc's inventory
@@ -3673,7 +3681,7 @@ INT32 BulletImpact( SOLDIERTYPE *pFirer, BULLET *pBullet, SOLDIERTYPE * pTarget,
 	}
 	else
 	{
-		iTotalArmourProtection = TotalArmourProtection( pTarget, ubHitLocation, iOrigImpact, ubAmmoType, sOrigGridNo ); 
+		iTotalArmourProtection = TotalArmourProtection( pTarget, ubHitLocation, iOrigImpact, ubAmmoType, sOrigGridNo, fFlame ); 
 
 		// sevenfm: chance to reduce armour protection value
 		if( gGameExternalOptions.fChanceIgnoreArmour &&

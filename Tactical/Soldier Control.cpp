@@ -8364,10 +8364,15 @@ BOOLEAN SOLDIERTYPE::InternalDoMercBattleSound( UINT8 ubBattleSoundID, INT8 bSpe
 			{
 				UINT8 ubNumSounds;
 
-				// find number of sounds
+				// sevenfm_AI: count both .ogg and .wav flame sounds and fall back to hit1 when none exist
 				for (ubNumSounds = 1; ubNumSounds <= 32; ubNumSounds++)
 				{
 					sprintf(zFilename, "BATTLESNDS\\bad%d_flame%d.ogg", pSoldier->ubBattleSoundID, ubNumSounds);
+
+					if (!FileExists(zFilename))
+					{
+						sprintf(zFilename, "BATTLESNDS\\bad%d_flame%d.wav", pSoldier->ubBattleSoundID, ubNumSounds);
+					}
 
 					if (!FileExists(zFilename))
 					{
@@ -8375,7 +8380,8 @@ BOOLEAN SOLDIERTYPE::InternalDoMercBattleSound( UINT8 ubBattleSoundID, INT8 bSpe
 						break;
 					}
 				}
-				//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"found %d sounds BATTLE_SOUND_FLAME ubBattleSoundID %d", ubNumSounds, pSoldier->ubBattleSoundID);
+				if (ubNumSounds > 32)
+					ubNumSounds = 32;
 
 				if (ubNumSounds > 0)
 				{
@@ -8386,6 +8392,13 @@ BOOLEAN SOLDIERTYPE::InternalDoMercBattleSound( UINT8 ubBattleSoundID, INT8 bSpe
 
 					if (!FileExists(zFilename))
 						sprintf(zFilename, "BATTLESNDS\\bad%d_flame%d.wav", pSoldier->ubBattleSoundID, uiRandomSound);
+				}
+				else
+				{
+					sprintf(zFilename, "BATTLESNDS\\bad%d_hit1.ogg", pSoldier->ubBattleSoundID);
+
+					if (!FileExists(zFilename))
+						sprintf(zFilename, "BATTLESNDS\\bad%d_hit1.wav", pSoldier->ubBattleSoundID);
 				}
 			}
 			else if (ubSoundID == BATTLE_SOUND_HIT1)

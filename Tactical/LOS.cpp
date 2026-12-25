@@ -2906,9 +2906,15 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 		// Read ammo type from the explosive data.
 		ubAmmoType = Explosive[Item[usAttackingWeapon].ubClassIndex].ubFragType;
 	}
+	else if (pFirer != NULL)
+	{
+		// sevenfm_AI: resolve underbarrel weapons via GetUsedWeapon and guard pFirer != NULL
+		OBJECTTYPE* pFirerObj = pFirer->GetUsedWeapon(&pFirer->inv[pFirer->ubAttackingHand]);
+		ubAmmoType = (pFirerObj != NULL && pFirerObj->exists()) ? (*pFirerObj)[0]->data.gun.ubGunAmmoType : 0;
+	}
 	else
 	{
-		ubAmmoType = pFirer->inv[pFirer->ubAttackingHand][0]->data.gun.ubGunAmmoType;
+		ubAmmoType = 0;
 	}
 
 	if (usAttackingWeapon == FLAMETHROWER ||
@@ -3050,13 +3056,15 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 		}
 
 		// sevenfm: added blind effect for bullets
+		// sevenfm_AI: prevent gas-masked targets from being blinded by flame/blind ammo via the goggles fallback clause
+		BOOLEAN fBlindByAmmo = ((AmmoTypes[ubAmmoType].ammoflag & AMMOFLAG_BLIND) || fFlame) ? TRUE : FALSE;
 		if (ubHitLocation == AIM_SHOT_HEAD &&
 			!pTarget->IsTank() &&
 			!pTarget->IsRobot() &&
 			!pTarget->IsVehicle() &&
 			(AmmoTypes[ubAmmoType].monsterSpit && !(pTarget->flags.uiStatusFlags & SOLDIER_MONSTER) ||	// monster spit has no effect on monsters
-			(AmmoTypes[ubAmmoType].ammoflag & AMMOFLAG_BLIND || fFlame) && !pTarget->WearsGasMask() ||	// pepper spray has no effect if target wears gas mask
-			!pTarget->WearsBallisticGoggles() && Chance(pBullet->iImpact)))										// goggles protect from blinding by bullet
+			fBlindByAmmo && !pTarget->WearsGasMask() ||													// flame and pepper spray have no effect if target wears gas mask
+			!fBlindByAmmo && !pTarget->WearsBallisticGoggles() && Chance(pBullet->iImpact)))			// goggles protect from blinding by regular bullets
 
 		{
 			UINT8 ubDirection = AIDirection(pTarget->sGridNo, pBullet->sOrigGridNo);
@@ -3333,7 +3341,8 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 	// sevenfm_AI: end
 	SWeaponHit.sXPos = (INT16)pTarget->dXPos;
 	SWeaponHit.sYPos = (INT16)pTarget->dYPos;
-	SWeaponHit.sZPos = 20;
+	// sevenfm_AI: preserve roof elevation so DoSpecialEffectAmmoMiss spawns flame/effects on target level
+	SWeaponHit.sZPos = (pTarget->pathing.bLevel > 0) ? (WALL_HEIGHT + 20) : 20;
 	SWeaponHit.sRange = sRange;
 	SWeaponHit.ubAttackerID = pBullet->ubFirerID;
 	SWeaponHit.fHit = TRUE;
@@ -3742,8 +3751,13 @@ INT32 HandleBulletStructureInteraction( BULLET * pBullet, STRUCTURE * pStructure
 	UINT8 ubAmmoType = 0;
 	if (pBullet->fFragment)
 		ubAmmoType = Explosive[Item[pBullet->fromItem].ubClassIndex].ubFragType;
-	else
-		ubAmmoType = pBullet->pFirer->inv[ pBullet->pFirer->ubAttackingHand ][0]->data.gun.ubGunAmmoType;
+	else if (pBullet->pFirer != NULL)
+	{
+		// sevenfm_AI: resolve underbarrel weapons via GetUsedWeapon
+		OBJECTTYPE* pFirerObj = pBullet->pFirer->GetUsedWeapon(&pBullet->pFirer->inv[pBullet->pFirer->ubAttackingHand]);
+		if (pFirerObj != NULL && pFirerObj->exists())
+			ubAmmoType = (*pFirerObj)[0]->data.gun.ubGunAmmoType;
+	}
 
 	INT32 iCurrImpact;
 	INT32 iImpactReduction;
@@ -3980,23 +3994,65 @@ INT32 CTGTHandleBulletStructureInteraction( BULLET * pBullet, STRUCTURE * pStruc
 
 	BOOLEAN fIsLightVegetation = pStructure->pDBStructureRef->pDBStructure->ubArmour == MATERIAL_LIGHT_VEGETATION;
 
+	// sevenfm_AI: resolve underbarrel weapon via GetUsedWeapon for CTGT ammo checks
+	UINT8 ubAmmoType = 0;
+	if (pBullet->fFragment)
+		ubAmmoType = Explosive[Item[pBullet->fromItem].ubClassIndex].ubFragType;
+	else if (pBullet->pFirer != NULL)
+	{
+		OBJECTTYPE* pFirerObj = pBullet->pFirer->GetUsedWeapon(&pBullet->pFirer->inv[pBullet->pFirer->ubAttackingHand]);
+		if (pFirerObj != NULL && pFirerObj->exists())
+			ubAmmoType = (*pFirerObj)[0]->data.gun.ubGunAmmoType;
+	}
+
 	if (pBullet->usFlags & BULLET_FLAG_KNIFE ||
-		pBullet->usFlags & BULLET_FLAG_MISSILE || 
-		pBullet->usFlags & BULLET_FLAG_FLAME || 
+		pBullet->usFlags & BULLET_FLAG_MISSILE ||
 		pBullet->usFlags & BULLET_FLAG_TANK_CANNON && !fIsLightVegetation)
 	{
 		// knife/rocket stops when it hits anything, and people block completely
-		// sevenfm: allow flame to go through people
-		if ((pBullet->usFlags & BULLET_FLAG_FLAME) && (pStructure->fFlags & STRUCTURE_PERSON))
+		return( pBullet->iImpact );
+	}
+	// sevenfm_AI: align CTGT flame structure interaction with HandleBulletStructureInteraction
+	else if (pBullet->usFlags & BULLET_FLAG_FLAME)
+	{
+		if (pStructure->fFlags & STRUCTURE_PERSON)
 			return 0;
-		else
-			return( pBullet->iImpact );
+
+		if ((pStructure->fFlags & STRUCTURE_WALLNWINDOW) && !(pStructure->fFlags & STRUCTURE_SPECIAL) && (pStructure->fFlags & STRUCTURE_OPEN))
+			return 0;
+
+		if (pStructure->fFlags & STRUCTURE_CORPSE)
+			return 0;
+
+		if ((pStructure->fFlags & STRUCTURE_WALLNWINDOW) ||
+			(pStructure->fFlags & STRUCTURE_WALL) ||
+			(pStructure->fFlags & STRUCTURE_SLIDINGDOOR) ||
+			(pStructure->fFlags & STRUCTURE_DOOR) ||
+			(pStructure->fFlags & STRUCTURE_ROOF) ||
+			(pStructure->fFlags & STRUCTURE_SLANTED_ROOF))
+			return pBullet->iImpact;
+
+		UINT8 ubArmour = pStructure->pDBStructureRef->pDBStructure->ubArmour;
+		UINT8 ubDensity = pStructure->pDBStructureRef->pDBStructure->ubDensity;
+
+		if (ubArmour == MATERIAL_LIGHT_VEGETATION ||
+			ubArmour == MATERIAL_LIVE_WOOD ||
+			ubArmour == MATERIAL_FURNITURE ||
+			ubArmour == MATERIAL_CACTUS ||
+			ubArmour == MATERIAL_RUBBER ||
+			ubArmour == MATERIAL_CLOTH ||
+			ubArmour == MATERIAL_WOOD_WALL ||
+			ubArmour == MATERIAL_PLYWOOD_WALL)
+		{
+			return (pBullet->iImpact * ubDensity) / 100;
+		}
+
+		return pBullet->iImpact;
 	}
 	//else if ( pBullet->usFlags & BULLET_FLAG_SMALL_MISSILE )
 	//{
 	// stops if using HE ammo
-	else if ( AmmoTypes[pBullet->pFirer->inv[ pBullet->pFirer->ubAttackingHand ][0]->data.gun.ubGunAmmoType].highExplosive && 
-			!AmmoTypes[pBullet->pFirer->inv[ pBullet->pFirer->ubAttackingHand ][0]->data.gun.ubGunAmmoType].antiTank )
+	else if ( AmmoTypes[ubAmmoType].highExplosive && !AmmoTypes[ubAmmoType].antiTank )
 	{
 		return( pBullet->iImpact );
 	}
@@ -4033,7 +4089,7 @@ INT32 CTGTHandleBulletStructureInteraction( BULLET * pBullet, STRUCTURE * pStruc
 		iImpactReduction = gubMaterialArmour[ pStructure->pDBStructureRef->pDBStructure->ubArmour ] * pStructure->pDBStructureRef->pDBStructure->ubDensity / 100;
 	iImpactReduction = StructureResistanceIncreasedByRange( iImpactReduction, pBullet->iRange, pBullet->iLoop );
 
-	iImpactReduction = (INT32)(iImpactReduction * AmmoTypes[pBullet->pFirer->inv[ pBullet->pFirer->ubAttackingHand ][0]->data.gun.ubGunAmmoType].structureImpactReductionMultiplier / max(1,AmmoTypes[pBullet->pFirer->inv[ pBullet->pFirer->ubAttackingHand ][0]->data.gun.ubGunAmmoType].structureImpactReductionDivisor));
+	iImpactReduction = (INT32)(iImpactReduction * AmmoTypes[ubAmmoType].structureImpactReductionMultiplier / max(1,AmmoTypes[ubAmmoType].structureImpactReductionDivisor));
 
 	//switch (pBullet->pFirer->inv[ pBullet->pFirer->ubAttackingHand ][0]->data.gun.ubGunAmmoType)
 	//{
@@ -4455,8 +4511,10 @@ UINT8 CalcChanceToGetThrough( BULLET * pBullet )
 
 									if (fResolveHit)
 									{
-										// the bullet would keep on going!	unless we're considering a knife...
-										if (pBullet->usFlags & BULLET_FLAG_KNIFE || pBullet->usFlags & BULLET_FLAG_FLAME)
+										// the bullet would keep on going!	unless we're considering a knife or a closed window with flame...
+										// sevenfm_AI: allow flame CTGT through open non-special windows
+										if ((pBullet->usFlags & BULLET_FLAG_KNIFE) ||
+											((pBullet->usFlags & BULLET_FLAG_FLAME) && ((pStructure->fFlags & STRUCTURE_SPECIAL) || !(pStructure->fFlags & STRUCTURE_OPEN))))
 										{
 											gubLocalStructureNumTimesHit[iStructureLoop]++;
 										}
@@ -4532,7 +4590,8 @@ UINT8 CalcChanceToGetThrough( BULLET * pBullet )
 				pBullet->iCurrTileX = FIXEDPT_TO_INT32( pBullet->qCurrX ) / CELL_X_SIZE;
 				pBullet->iCurrTileY = FIXEDPT_TO_INT32( pBullet->qCurrY ) / CELL_Y_SIZE;
 			}
-		} while ((pBullet->iLoop < pBullet->iDistanceLimit) && (pBullet->iCurrTileX == iOldTileX) && (pBullet->iCurrTileY == iOldTileY) && (!(pBullet->usFlags & BULLET_FLAG_FLAME) || pBullet->iLoop < pBullet->iRange));
+		// sevenfm_AI: keep inner loop strictly per-tile (fixes sub-tile gravity spam for flame past iRange)
+		} while ((pBullet->iLoop < pBullet->iDistanceLimit) && (pBullet->iCurrTileX == iOldTileX) && (pBullet->iCurrTileY == iOldTileY));
 
 		if ( pBullet->iCurrTileX < 0 || pBullet->iCurrTileX >= WORLD_COLS || pBullet->iCurrTileY < 0 || pBullet->iCurrTileY >= WORLD_ROWS )
 		{
@@ -4546,7 +4605,9 @@ UINT8 CalcChanceToGetThrough( BULLET * pBullet )
 
 		// HEADROCK HAM 4: Using new gravity constant from INI. See also a second change below.
 		// sevenfm: start drop at range/2 for fragments, at range in OCTH
+		// sevenfm_AI: also start flame drop at pBullet->iRange in NCTH (matching MoveBullet)
 		if (pBullet->fFragment && pBullet->iLoop > pBullet->iRange / 2 ||
+			(pBullet->usFlags & BULLET_FLAG_FLAME) && pBullet->iLoop > pBullet->iRange ||
 			!UsingNewCTHSystem() && pBullet->iLoop > pBullet->iRange ||
 			UsingNewCTHSystem() && pBullet->iLoop > (INT32)(pBullet->iRange * gGameCTHConstants.RANGE_COEFFICIENT))
 		{
@@ -5288,7 +5349,6 @@ INT8 FireBulletGivenTargetNCTH( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, 
 	else if (usHandItem == FLAMETHROWER || AmmoTypes[(*pObjAttHand)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)
 	{
 		usBulletFlags |= BULLET_FLAG_FLAME;
-		ubSpreadIndex = 2;
 	}
 	// HEADROCK HAM B2.5: Set tracer effect on/off for individual bullets in a Tracer Magazine, as part of the
 	// New Tracer System.
@@ -5329,6 +5389,11 @@ INT8 FireBulletGivenTargetNCTH( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, 
 		ObjectData *weapon = &((*pObjAttHand)[0]->data);
 		ubShots = AmmoTypes[ weapon->gun.ubGunAmmoType].numberOfBullets;
 		ubSpreadIndex = GetSpreadPattern(  pObjAttHand  );
+		// sevenfm_AI: apply built-in flamethrower spread index fallback when SpreadPatterns.xml is absent
+		if (ubSpreadIndex == 0 && (usBulletFlags & BULLET_FLAG_FLAME) && (gpSpreadPattern == NULL || giSpreadPatternCount < 1))
+		{
+			ubSpreadIndex = 2;
+		}
 		if( ubShots>1 && !fFake )
 		{
 			fBuckshot = true;
@@ -5758,7 +5823,6 @@ INT8 FireBulletGivenTarget( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, FLOA
 	else if (usHandItem == FLAMETHROWER || AmmoTypes[(*pObjAttHand)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)
 	{
 		usBulletFlags |= BULLET_FLAG_FLAME;
-		ubSpreadIndex = 2;
 	}
 	// HEADROCK HAM B2.5: Set tracer effect on/off for individual bullets in a Tracer Magazine, as part of the
 	// New Tracer System.
@@ -5800,6 +5864,11 @@ INT8 FireBulletGivenTarget( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, FLOA
 		ObjectData *weapon = &((*pObjAttHand)[0]->data);
 		ubShots = AmmoTypes[ weapon->gun.ubGunAmmoType].numberOfBullets;
 		ubSpreadIndex = GetSpreadPattern(  pObjAttHand  );
+		// sevenfm_AI: apply built-in flamethrower spread index fallback when SpreadPatterns.xml is absent
+		if (ubSpreadIndex == 0 && (usBulletFlags & BULLET_FLAG_FLAME) && (gpSpreadPattern == NULL || giSpreadPatternCount < 1))
+		{
+			ubSpreadIndex = 2;
+		}
 		if( ubShots>1 && !fFake )
 		{
 			fBuckshot = true;
@@ -6355,7 +6424,6 @@ INT8 FireBulletGivenTargetTrapOnly( SOLDIERTYPE* pThrower, OBJECTTYPE* pObj, INT
 	else if (usItem == FLAMETHROWER || AmmoTypes[(*pObj)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)
 	{
 		usBulletFlags |= BULLET_FLAG_FLAME;
-		ubSpreadIndex = 2;
 	}
 	else if (AmmoTypes[ammotype].tracerEffect)
 	{
@@ -6371,6 +6439,11 @@ INT8 FireBulletGivenTargetTrapOnly( SOLDIERTYPE* pThrower, OBJECTTYPE* pObj, INT
 	//zilpin: Begin new code block for spread patterns, number of projectiles, impact adjustment, etc.
 	ubShots = AmmoTypes[ammotype].numberOfBullets;
 	ubSpreadIndex = GetSpreadPattern(pObj);
+	// sevenfm_AI: apply built-in flamethrower spread index fallback when SpreadPatterns.xml is absent
+	if (ubSpreadIndex == 0 && (usBulletFlags & BULLET_FLAG_FLAME) && (gpSpreadPattern == NULL || giSpreadPatternCount < 1))
+	{
+		ubSpreadIndex = 2;
+	}
 	if (ubShots > 1)
 	{
 		fBuckshot = true;
@@ -7537,7 +7610,8 @@ void MoveBullet( INT32 iBullet )
 											if (HandleBulletStructureInteraction(pBullet, pStructure, &fHitStructure) <= 0)
 											{
 												StopBullet(pBullet->iBullet);
-												//BulletHitStructure(pBullet, pStructure->usStructureID, 1, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE);
+												// sevenfm_AI: invoke BulletHitStructure on shooter side so RemoveBullet frees bullet slot & ABC and spawns flame without breaking glass
+												BulletHitStructure(pBullet, pStructure->usStructureID, 1, pBullet->qCurrX - pBullet->qIncrX, pBullet->qCurrY - pBullet->qIncrY, pBullet->qCurrZ - pBullet->qIncrZ, TRUE);
 												return;
 											}
 										}
@@ -7813,6 +7887,9 @@ void MoveBullet( INT32 iBullet )
 		}
 		uiTileInc++;
 
+		// sevenfm_AI: guard against zero iRange division during gravity drop
+		INT32 iSafeRange = max(1, pBullet->iRange);
+
 		// HEADROCK HAM 5: Ignore if moving a fragment.
 		// sevenfm_AI: use iLoop-based gravity for ricocheted bullets (distance from firer shrinks on back-bounces)
 		if(UsingNewCTHSystem() && pBullet->fFragment == false && !(pBullet->usFlags & BULLET_FLAG_RICOCHET) )
@@ -7826,11 +7903,11 @@ void MoveBullet( INT32 iBullet )
 			if ( (pBullet->usFlags & BULLET_FLAG_FLAME) && (dDistanceMoved > pBullet->iRange) )
 			{
 				//pBullet->qIncrZ -= INT32_TO_FIXEDPT( 100 ) / (pBullet->iRange * (gGameCTHConstants.GRAVITY_COEFFICIENT / 2) );
-				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (pBullet->iRange * 2);
+				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (iSafeRange * 2);
 			}
 			else if ((pBullet->usFlags & BULLET_FLAG_BUCKSHOT) && dDistanceMoved > pBullet->iRange)
 			{
-				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (pBullet->iRange * 2);
+				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (iSafeRange * 2);
 			}
 			else if ( (dDistanceMoved > (FLOAT)pBullet->iRange*gGameCTHConstants.RANGE_COEFFICIENT) )
 			{
@@ -7838,7 +7915,7 @@ void MoveBullet( INT32 iBullet )
 				// since we're doing an increment based on distance, not time, the
 				// decrement is scaled down depending on how fast the bullet is (effective range)
 				//pBullet->qIncrZ -= INT32_TO_FIXEDPT( 100 ) / (pBullet->iRange * 2);
-				pBullet->qIncrZ -= INT32_TO_FIXEDPT( 100 ) / (FIXEDPT)(pBullet->iRange * gGameCTHConstants.GRAVITY_COEFFICIENT); 
+				pBullet->qIncrZ -= INT32_TO_FIXEDPT( 100 ) / (FIXEDPT)(iSafeRange * gGameCTHConstants.GRAVITY_COEFFICIENT); 
 			}
 		} 
 		else 
@@ -7846,15 +7923,15 @@ void MoveBullet( INT32 iBullet )
 			// sevenfm: first check for flame
 			if (pBullet->fFragment && pBullet->iLoop > pBullet->iRange / 2)
 			{
-				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (pBullet->iRange * 2);
+				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (iSafeRange * 2);
 			}
 			else if ((pBullet->usFlags & BULLET_FLAG_FLAME) && pBullet->iLoop > pBullet->iRange)
 			{
-				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (pBullet->iRange * 2);
+				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (iSafeRange * 2);
 			}
 			else if ((pBullet->usFlags & BULLET_FLAG_BUCKSHOT) && pBullet->iLoop > pBullet->iRange)
 			{
-				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (pBullet->iRange * 2);
+				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (iSafeRange * 2);
 			}
 			else if (pBullet->iLoop > pBullet->iRange)
 			{
@@ -7862,7 +7939,7 @@ void MoveBullet( INT32 iBullet )
 				// since we're doing an increment based on distance, not time, the
 				// decrement is scaled down depending on how fast the bullet is (effective range)
 				// sevenfm: for OCTH, use 4
-				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (pBullet->iRange * 4);
+				pBullet->qIncrZ -= INT32_TO_FIXEDPT(100) / (iSafeRange * 4);
 			}
 		}
 

@@ -1253,10 +1253,23 @@ BOOLEAN AICheckHasFlamethrowerInHands(SOLDIERTYPE *pSoldier)
 	for (INT8 bLoop = HANDPOS; bLoop <= SECONDHANDPOS; bLoop++)
 	{
 		if (pSoldier->inv[bLoop].exists() &&
-			Item[pSoldier->inv[bLoop].usItem].usItemClass == IC_GUN &&
-			(pSoldier->inv[bLoop].usItem == FLAMETHROWER || AmmoTypes[pSoldier->inv[bLoop][0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME))
+			Item[pSoldier->inv[bLoop].usItem].usItemClass == IC_GUN)
 		{
-			return TRUE;
+			if (pSoldier->inv[bLoop].usItem == FLAMETHROWER ||
+				(AmmoTypes[pSoldier->inv[bLoop][0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME))
+			{
+				return TRUE;
+			}
+
+			// sevenfm_AI: also check attached underbarrel weapons loaded with flame ammo
+			for (attachmentList::iterator iter = pSoldier->inv[bLoop][0]->attachments.begin(); iter != pSoldier->inv[bLoop][0]->attachments.end(); ++iter)
+			{
+				if (iter->exists() && Item[iter->usItem].usItemClass == IC_GUN &&
+					(iter->usItem == FLAMETHROWER || (AmmoTypes[(*iter)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)))
+				{
+					return TRUE;
+				}
+			}
 		}
 	}
 

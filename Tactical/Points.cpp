@@ -4607,7 +4607,9 @@ INT32 GetBPCostForRecoilkick(SOLDIERTYPE * pSoldier)
 	// sevenfm: scale kick power with energy left
 	iKickPower = iKickPower * min(100, pSoldier->bBreath) / 100;
 
-	UINT32 usItem = pSoldier->inv[pSoldier->ubAttackingHand].usItem;
+	// sevenfm_AI: resolve underbarrel weapon via GetUsedWeapon when checking flamethrower recoil kick
+	OBJECTTYPE *pUsedWeapon = pSoldier->GetUsedWeapon(&pSoldier->inv[pSoldier->ubAttackingHand]);
+	UINT32 usItem = (pUsedWeapon != NULL && pUsedWeapon->exists()) ? pUsedWeapon->usItem : pSoldier->inv[pSoldier->ubAttackingHand].usItem;
 
 	// sevenfm: rocket launchers should not produce much recoil kick
 	if (Item[usItem].rocketlauncher)
@@ -4616,8 +4618,9 @@ INT32 GetBPCostForRecoilkick(SOLDIERTYPE * pSoldier)
 	}
 
 	// sevenfm: flamethrower should not produce much recoil kick
-	if (usItem == FLAMETHROWER || 
-		AmmoTypes[pSoldier->inv[pSoldier->ubAttackingHand][0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)
+	if (usItem == FLAMETHROWER ||
+		(pUsedWeapon != NULL && pUsedWeapon->exists() &&
+		(AmmoTypes[(*pUsedWeapon)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)))
 	{
 		iKickPower /= 4;
 	}
