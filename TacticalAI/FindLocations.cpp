@@ -2419,17 +2419,8 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 
 	DebugAI( AI_MSG_INFO, pSoldier, String("---use search range %d", iSearchRange) );
 
-	// determine maximum horizontal limits
-	sMaxLeft  = min( iSearchRange, (pSoldier->sGridNo % MAXCOL));
-	//NumMessage("sMaxLeft = ",sMaxLeft);
-	sMaxRight = min( iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
-	//NumMessage("sMaxRight = ",sMaxRight);
-
-	// determine maximum vertical limits
-	sMaxUp   = min( iSearchRange, (pSoldier->sGridNo / MAXROW));
-	//NumMessage("sMaxUp = ",sMaxUp);
-	sMaxDown = min( iSearchRange, MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
-	//NumMessage("sMaxDown = ",sMaxDown);
+	// sevenfm_AI: reuse CalcGridSearchBounds (fixes MAXROW vertical bounds on non-square maps)
+	CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
 
 	// Call FindBestPath to set flags in all locations that we can
 	// walk into within range.	We have to set some things up first...
@@ -2465,6 +2456,9 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 		fDumbEnoughtoPickup = TRUE;
 	}
 
+	BOOLEAN fCurrentDangerReady = FALSE;
+	UINT8 ubCurrentSpotDanger = 0;
+
 	// SET UP DOUBLE-LOOP TO STEP THROUGH POTENTIAL GRID #s
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
 	{
@@ -2477,25 +2471,38 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 				continue;
 			}
 
+			// sevenfm_AI: check cheap item-pool, reachable, and blacklist flags before LegalNPCDestination/SpotDangerLevel
+			if ( !(gpWorldLevelData[sGridNo].usFlags & MAPELEMENT_ITEMPOOL_PRESENT)
+				|| !(gpWorldLevelData[sGridNo].usFlags & MAPELEMENT_REACHABLE) )
+			{
+				continue;
+			}
+
+			// ignore blacklisted spot
+			if ( sGridNo == pSoldier->pathing.sBlackList )
+			{
+				continue;
+			}
+
 			if (sGridNo != pSoldier->sGridNo && !LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, NOWATER, 0))
 			{
 				continue;		// skip on to the next potential grid
 			}
 
-			if (sGridNo != pSoldier->sGridNo && SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel))
+			if (sGridNo != pSoldier->sGridNo)
 			{
-				continue;
-			}
-
-			if ( (gpWorldLevelData[sGridNo].usFlags & MAPELEMENT_ITEMPOOL_PRESENT)
-				&& (gpWorldLevelData[sGridNo].usFlags & MAPELEMENT_REACHABLE) )
-			{
-				// ignore blacklisted spot
-				if ( sGridNo == pSoldier->pathing.sBlackList )
+				if (!fCurrentDangerReady)
+				{
+					ubCurrentSpotDanger = SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
+					fCurrentDangerReady = TRUE;
+				}
+				if (SpotDangerLevel(pSoldier, sGridNo, pSoldier->pathing.bLevel) > ubCurrentSpotDanger)
 				{
 					continue;
 				}
+			}
 
+			{
 				DebugAI( AI_MSG_INFO, pSoldier, String("check spot %d, found items", sGridNo) );
 
 				iValue = 0;
@@ -2824,17 +2831,8 @@ INT32 FindClosestDoor( SOLDIERTYPE * pSoldier )
 
 	iSearchRange = 5;
 
-	// determine maximum horizontal limits
-	sMaxLeft  = min( iSearchRange, (pSoldier->sGridNo % MAXCOL));
-	//NumMessage("sMaxLeft = ",sMaxLeft);
-	sMaxRight = min( iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
-	//NumMessage("sMaxRight = ",sMaxRight);
-
-	// determine maximum vertical limits
-	sMaxUp   = min( iSearchRange, (pSoldier->sGridNo / MAXROW));
-	//NumMessage("sMaxUp = ",sMaxUp);
-	sMaxDown = min( iSearchRange, MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
-	//NumMessage("sMaxDown = ",sMaxDown);
+	// sevenfm_AI: reuse CalcGridSearchBounds (fixes MAXROW vertical bounds on non-square maps)
+	CalcGridSearchBounds(pSoldier->sGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
 	// SET UP DOUBLE-LOOP TO STEP THROUGH POTENTIAL GRID #s
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
 	{
@@ -4839,12 +4837,16 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 }
 // sevenfm_AI: end
 
-// sevenfm_AI: begin - transient per-soldier seek-position cache (warmed in TB, reused in RT with Chance(10) refresh)
+// sevenfm_AI: begin - transient per-soldier seek-position cache (reused in TB within same turn while stationary, and in RT with Chance(10) refresh)
 struct SeekPositionCacheEntry
 {
 	BOOLEAN fValid;
+	BOOLEAN fTurnBased;
 	BOOLEAN fBuildingDefense;
 	INT8	bTeam;
+	INT32	sSoldierGridNo;
+	INT8	bSoldierLevel;
+	UINT8	ubCombatTurn;
 	INT32	sSpot;
 	INT8	bLevel;
 	INT32	sClimbGridNo;
@@ -4872,8 +4874,12 @@ static void StoreSeekPositionCache(
 
 	SeekPositionCacheEntry &entry = sSeekPosCache[pSoldier->ubID];
 	entry.fValid = TRUE;
+	entry.fTurnBased = gfTurnBasedAI;
 	entry.fBuildingDefense = fDefendBuildings;
 	entry.bTeam = pSoldier->bTeam;
+	entry.sSoldierGridNo = pSoldier->sGridNo;
+	entry.bSoldierLevel = pSoldier->pathing.bLevel;
+	entry.ubCombatTurn = gTacticalStatus.ubCombatTurn;
 	entry.sSpot = sSpot;
 	entry.bLevel = bLevel;
 	entry.sClimbGridNo = sClimbGridNo;
@@ -4883,11 +4889,11 @@ static void StoreSeekPositionCache(
 	entry.bSectorZ = gbWorldSectorZ;
 }
 
-static BOOLEAN TryGetCachedRTSeekPosition(
+static BOOLEAN TryGetCachedSeekPosition(
 	SOLDIERTYPE *pSoldier, INT32 sClosestOpponent, BOOLEAN fDefendBuildings,
 	INT32 *psOutSpot, INT8 *pbOutLevel, INT32 *psOutClimbGridNo)
 {
-	if (gfTurnBasedAI || !pSoldier || pSoldier->ubID >= TOTAL_SOLDIERS)
+	if (!pSoldier || pSoldier->ubID >= TOTAL_SOLDIERS)
 	{
 		return FALSE;
 	}
@@ -4903,22 +4909,37 @@ static BOOLEAN TryGetCachedRTSeekPosition(
 		return FALSE;
 	}
 
-	// Periodic random refresh in real-time (10% chance per decision)
-	if (Chance(10))
+	if (gfTurnBasedAI)
 	{
-		return FALSE;
+		// In turn-based mode, only reuse exact same-turn result when soldier has not moved and closest opponent is unchanged
+		if (!entry.fTurnBased ||
+			entry.ubCombatTurn != gTacticalStatus.ubCombatTurn ||
+			entry.sSoldierGridNo != pSoldier->sGridNo ||
+			entry.bSoldierLevel != pSoldier->pathing.bLevel ||
+			entry.sRefOpponentSpot != sClosestOpponent)
+		{
+			return FALSE;
+		}
 	}
+	else
+	{
+		// Periodic random refresh in real-time (10% chance per decision)
+		if (Chance(10))
+		{
+			return FALSE;
+		}
 
-	// Invalidate if opponent intel appeared/disappeared or shifted significantly
-	BOOLEAN fHadOpp = !TileIsOutOfBounds(entry.sRefOpponentSpot);
-	BOOLEAN fHasOpp = !TileIsOutOfBounds(sClosestOpponent);
-	if (fHadOpp != fHasOpp)
-	{
-		return FALSE;
-	}
-	if (fHasOpp && PythSpacesAway(entry.sRefOpponentSpot, sClosestOpponent) > 5)
-	{
-		return FALSE;
+		// Invalidate if opponent intel appeared/disappeared or shifted significantly
+		BOOLEAN fHadOpp = !TileIsOutOfBounds(entry.sRefOpponentSpot);
+		BOOLEAN fHasOpp = !TileIsOutOfBounds(sClosestOpponent);
+		if (fHadOpp != fHasOpp)
+		{
+			return FALSE;
+		}
+		if (fHasOpp && PythSpacesAway(entry.sRefOpponentSpot, sClosestOpponent) > 5)
+		{
+			return FALSE;
+		}
 	}
 
 	// Cached negative result (no valid seek spot found)
@@ -4985,15 +5006,15 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 
 	BOOLEAN fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive() && !pSoldier->HasAdrenalineEffect()) ? TRUE : FALSE;
 
-	// sevenfm_AI: in real-time reuse valid cached seek spot (~90% hit rate) to avoid repeated full searches
+	// sevenfm_AI: reuse valid cached seek spot (TB same-turn stationary or RT ~90% hit rate) to avoid repeated full searches
 	INT32 sCachedSpot = NOWHERE;
 	INT8 bCachedLevel = pSoldier->pathing.bLevel;
 	INT32 sCachedClimb = NOWHERE;
-	if (TryGetCachedRTSeekPosition(pSoldier, sClosestOpponent, fDefendBuildings, &sCachedSpot, &bCachedLevel, &sCachedClimb))
+	if (TryGetCachedSeekPosition(pSoldier, sClosestOpponent, fDefendBuildings, &sCachedSpot, &bCachedLevel, &sCachedClimb))
 	{
 		bSeekLevel = bCachedLevel;
 		sSeekClimbGridNo = sCachedClimb;
-		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot (RT cache hit): spot %d level %d climb %d", sCachedSpot, bSeekLevel, sSeekClimbGridNo));
+		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot (%s cache hit): spot %d level %d climb %d", gfTurnBasedAI ? "TB" : "RT", sCachedSpot, bSeekLevel, sCachedClimb));
 		return sCachedSpot;
 	}
 
@@ -5074,6 +5095,18 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 
 	// sevenfm_AI: hoist impaired-opponent flag so exposed ground pre-filter stays fast when all enemies are healthy
 	BOOLEAN fHasImpairedOpp = SeekHasImpairedOpponent(pSoldier);
+
+	// sevenfm_AI: strict O(1) lower bound on flat-ground walking AP per step (matches PlotPath WALKING)
+	INT32 iMinWalkStepAP = APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK];
+	if (HAS_SKILL_TRAIT(pSoldier, ATHLETICS_NT))
+	{
+		iMinWalkStepAP = max(1, (iMinWalkStepAP * (100 - (INT32)gSkillTraitValues.ubATAPsMovementReduction)) / 100);
+	}
+	if (iMinWalkStepAP < 1)
+	{
+		iMinWalkStepAP = 1;
+	}
+	UINT8 ubSeekPathDistLimit = (UINT8)min(255, iSearchRange + 10);
 
 	// go through tiles in the cleared search box, determine best position
 	for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
@@ -5159,10 +5192,22 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 
 				if (sValue > 0 && sValue > sBestValue)
 				{
-					// check if position reachable (include post-climb roof distance)
+					// sevenfm_AI: O(1) minimum-walk-AP lower-bound prune before running A* path estimation
+					INT32 iClimbAP = (bLevel != bCurrentLevel)
+						? ((bCurrentLevel == 0) ? APBPConstants[AP_CLIMBROOF] : APBPConstants[AP_CLIMBOFFROOF])
+						: 0;
+					INT32 iMinPathCost = SpacesAway(sCurrentGridNo, cnt) * iMinWalkStepAP + iClimbAP;
+					if (sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iMinPathCost / 8) <= sBestValue)
+					{
+						continue;
+					}
+
+					// check if position reachable (include post-climb roof distance), bounded to local search radius
 					fClimbingNecessary = FALSE;
 					sClimbGridNo = NOWHERE;
+					gubNPCDistLimit = ubSeekPathDistLimit;
 					iPathCost = EstimatePathCostToLocation(pSoldier, cnt, bLevel, TRUE, &fClimbingNecessary, &sClimbGridNo);
+					gubNPCDistLimit = 0;
 
 					if (iPathCost > 0)
 						sValue = sValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 8);

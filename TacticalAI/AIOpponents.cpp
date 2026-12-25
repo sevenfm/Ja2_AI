@@ -398,6 +398,10 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 	// remember closest reachable opponent
 	pSoldier->ubClosestReachableOpponentID = ubThreatID;
 
+	// sevenfm_AI: remember personal noise tile tested so public noise does not repeat EstimatePathCostToLocation on the same spot
+	INT32 sCheckedPersonalNoiseGrid = NOWHERE;
+	INT8 bCheckedPersonalNoiseLevel = 0;
+
 	// if any "misc. noise" was also heard recently
 	// sevenfm: skip noise location if too far
 	if( !TileIsOutOfBounds(pSoldier->aiData.sNoiseGridno) &&
@@ -435,6 +439,8 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 			}
 
 			// get the AP cost to get to the location of the noise
+			sCheckedPersonalNoiseGrid = sGridNo;
+			bCheckedPersonalNoiseLevel = bLevel;
 			iPathCost = EstimatePathCostToLocation( pSoldier, sGridNo, bLevel, FALSE, &fClimbingNecessary, &sClimbGridNo );
 			// if we can get there
 			// sevenfm: only if we don't know enemy location or noise source is close and we have not seen enemy recently
@@ -461,12 +467,12 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 	}
 
 	// if any PUBLIC "misc. noise" was also heard recently
-	// sevenfm: skip noise location if too far
+	// sevenfm_AI: check *pusNoiseGridNo (not personal sNoiseGridno) and skip duplicate path check when same spot was already tested above
 	if( !TileIsOutOfBounds(*pusNoiseGridNo) && 
 		*pusNoiseGridNo != sClosestDisturbance &&
-		!AICheckSpotTooFar(pSoldier, pSoldier->aiData.sNoiseGridno) &&
+		!AICheckSpotTooFar(pSoldier, *pusNoiseGridNo) &&
 		!GuySawEnemy(pSoldier) &&
-		(TileIsOutOfBounds(sClosestDisturbance) || PythSpacesAway(pSoldier->sGridNo, pSoldier->aiData.sNoiseGridno) < PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) || ubThreatID != NOBODY && Knowledge(pSoldier, ubThreatID) == HEARD_3_TURNS_AGO))
+		(TileIsOutOfBounds(sClosestDisturbance) || PythSpacesAway(pSoldier->sGridNo, *pusNoiseGridNo) < PythSpacesAway(pSoldier->sGridNo, sClosestDisturbance) || ubThreatID != NOBODY && Knowledge(pSoldier, ubThreatID) == HEARD_3_TURNS_AGO))
 	{
 		// test this gridno, too
 		sGridNo = *pusNoiseGridNo;
@@ -477,35 +483,38 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 			PythSpacesAway( pSoldier->sGridNo, sGridNo ) >= DAY_VISION_RANGE / 4 || 
 			LOS_Virtual(pSoldier, sGridNo, bLevel, ANIM_PRONE, LOS_NORMAL, CALC_FROM_ALL_DIRS) == 0)
 		{
-			BOOLEAN fFriendNoise = FALSE;
-			UINT8 ubNoiseID = WhoIsThere2(sGridNo, bLevel);
-			if( ubNoiseID != NOBODY && MercPtrs[ubNoiseID]->bSide == pSoldier->bSide )
+			if (sGridNo != sCheckedPersonalNoiseGrid || bLevel != bCheckedPersonalNoiseLevel)
 			{
-				fFriendNoise = TRUE;
-			}
+				BOOLEAN fFriendNoise = FALSE;
+				UINT8 ubNoiseID = WhoIsThere2(sGridNo, bLevel);
+				if( ubNoiseID != NOBODY && MercPtrs[ubNoiseID]->bSide == pSoldier->bSide )
+				{
+					fFriendNoise = TRUE;
+				}
 
-			// get the AP cost to get to the location of the noise
-			iPathCost = EstimatePathCostToLocation( pSoldier, sGridNo, bLevel, FALSE, &fClimbingNecessary, &sClimbGridNo );
-			// if we can get there
-			// sevenfm: only if we don't know enemy location or noise source is close and we have not seen enemy recently
-			//if (iPathCost != 0 )
-			if (iPathCost != 0 &&
-				!fFriendNoise &&
-				!pSoldier->IsFlanking() &&
-				(TileIsOutOfBounds(sClosestDisturbance) || iPathCost < iShortestPath))
-			{
-				if (fClimbingNecessary)
-					sClosestDisturbance = sClimbGridNo;
-				else
-					sClosestDisturbance = sGridNo;
+				// get the AP cost to get to the location of the noise
+				iPathCost = EstimatePathCostToLocation( pSoldier, sGridNo, bLevel, FALSE, &fClimbingNecessary, &sClimbGridNo );
+				// if we can get there
+				// sevenfm: only if we don't know enemy location or noise source is close and we have not seen enemy recently
+				//if (iPathCost != 0 )
+				if (iPathCost != 0 &&
+					!fFriendNoise &&
+					!pSoldier->IsFlanking() &&
+					(TileIsOutOfBounds(sClosestDisturbance) || iPathCost < iShortestPath))
+				{
+					if (fClimbingNecessary)
+						sClosestDisturbance = sClimbGridNo;
+					else
+						sClosestDisturbance = sGridNo;
 
-				iShortestPath = iPathCost;
-				fClosestClimbingNecessary = fClimbingNecessary;
+					iShortestPath = iPathCost;
+					fClosestClimbingNecessary = fClimbingNecessary;
 
-				ubThreatID = ubNoiseID;
-				sThreatSpot = sGridNo;
-				bThreatLevel = bLevel;
-				ubSeekType = SEEK_NORMAL;
+					ubThreatID = ubNoiseID;
+					sThreatSpot = sGridNo;
+					bThreatLevel = bLevel;
+					ubSeekType = SEEK_NORMAL;
+				}
 			}
 		}
 		else

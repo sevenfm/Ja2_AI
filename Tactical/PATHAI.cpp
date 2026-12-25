@@ -169,6 +169,8 @@ static UINT8 gubGlobalPathCount = 0;
 static trail_t * trailTree;
 
 static INT32 trailTreeNdx = 0;//dnl ch50 071009
+// sevenfm_AI: recursion guard for automatic non-penalized fallback when tactical path penalties exhaust pathQ/trailTree or clip corridor
+static BOOLEAN sfPathFallbackRetry = FALSE;
 
 #define QHEADNDX (0)
 #define QPOOLNDX (iMaxPathQ-1)
@@ -434,6 +436,12 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	//__try
 	//{
 	INT32 iDestination = sDestination, iOrigination;
+	INT32 sOrigDestination = sDestination;
+	INT16 sOrigNPCAPBudget = gubNPCAPBudget;
+	UINT8 ubOrigNPCDistLimit = gubNPCDistLimit;
+	BOOLEAN fAppliedTacticalPenalty = FALSE;
+	BOOLEAN fCorridorClipped = FALSE;
+	INT32 iVisCorridorLimit = 0;
 	INT32 iCnt = -1, iStructIndex;
 	INT32 iLoopStart = 0, iLoopEnd = 0;
 	INT8	bLoopState = LOOPING_CLOCKWISE;
@@ -525,7 +533,10 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 		fCamo = TRUE;
 
 	// sevenfm: sneaky behavior
-	if (s->bTeam == ENEMY_TEAM &&
+	// sevenfm_AI: skip sneaky/visibility penalties on cost estimation, COPYREACHABLE BFS (fVisitSpotsOnlyOnce), and fallback retries
+	BOOLEAN fSkipSneakyPenalties = (sfPathFallbackRetry || gfEstimatePath || (bCopy == COPYREACHABLE)) ? TRUE : FALSE;
+	if (!fSkipSneakyPenalties &&
+		s->bTeam == ENEMY_TEAM &&
 		s->IsMercBodyType() &&		
 		s->aiData.bAlertStatus >= STATUS_RED &&		
 		!s->IsBoxer() &&
@@ -854,48 +865,11 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	pClosedHead->pNext[0] = pClosedHead;
 	pClosedHead->pNext[1] = pClosedHead;
 
-	//setup first path record
-	iLocY = iOrigination / WORLD_COLS;
-	iLocX = iOrigination % WORLD_COLS;
-
-	SETLOC(pathQ[1], iOrigination);
-	pathQ[1].sPathNdx = 0;
-	pathQ[1].usCostSoFar = 0;
-	if (fCopyReachable)
-	{
-		pathQ[1].usCostToGo = 100;
-	}
-	else
-	{
-		pathQ[1].usCostToGo = REMAININGCOST(&(pathQ[1]));
-	}
-	pathQ[1].usTotalCost = pathQ[1].usCostSoFar + pathQ[1].usCostToGo;
-	pathQ[1].ubLegDistance = LEGDISTANCE(iLocX, iLocY, iDestX, iDestY);
-	pathQ[1].bLevel = 1;
-	pQueueHead->pNext[0] = &(pathQ[1]);
-	iSkipListSize++;
-
-	trailTreeNdx = 0;
-	trailCost[iOrigination] = 0;
-	pCurrPtr = pQueueHead->pNext[0];
-	pCurrPtr->sPathNdx = trailTreeNdx;
-	trailTreeNdx++;
-
-	// sevenfm: move some functions out of loop
-	INT16 sBackpackMovementPenalty = BackpackMovementPenalty(s);
-	BOOLEAN fScubaFins = FALSE;
-	BOOLEAN fKneePads = FALSE;
-
-	if (s->inv[LEGPOS].exists() && HasItemFlag(s->inv[LEGPOS].usItem, SCUBA_FINS) || s->bTeam == ENEMY_TEAM && FindUsableItemWithFlag(s, SCUBA_FINS) != NO_SLOT)
-		fScubaFins = TRUE;
-
-	if (s->inv[LEGPOS].exists() && (Armour[Item[s->inv[LEGPOS].usItem].ubClassIndex].ubCoverage < 30 || HasAttachmentItemClass(&(s->inv[LEGPOS]), IC_ARMOUR)))
-		fKneePads = TRUE;
-
-	// sevenfm_AI: begin - prepare 2.5D enemy visibility map once per eligible sneaky path search (O(1) lookup per tile)
+	// sevenfm_AI: begin - prepare 2.5D enemy visibility map before queue init (used for octile weighted A* heuristic and corridor cap)
 	BOOLEAN fUseVisibilityMap = FALSE;
 	UINT8 ubPathVisStance = ANIM_STAND;
-	if (gGameExternalOptions.fSneakyPathVisibilityMap &&
+	if (!fSkipSneakyPenalties &&
+		gGameExternalOptions.fSneakyPathVisibilityMap &&
 		s->bTeam == ENEMY_TEAM &&
 		!s->IsBoxer() &&
 		!AreInMeanwhile() &&
@@ -937,7 +911,55 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			fUseVisibilityMap = AIVisibilityMap::PrepareForSoldier(s);
 		}
 	}
+	if (fUseVisibilityMap && !fCopyReachable && gubNPCDistLimit == 0 && !TileIsOutOfBounds(iDestination))
+	{
+		iVisCorridorLimit = SpacesAway(iOrigination, iDestination) + 25;
+	}
 	// sevenfm_AI: end
+
+	//setup first path record
+	iLocY = iOrigination / WORLD_COLS;
+	iLocX = iOrigination % WORLD_COLS;
+
+	SETLOC(pathQ[1], iOrigination);
+	pathQ[1].sPathNdx = 0;
+	pathQ[1].usCostSoFar = 0;
+	if (fCopyReachable)
+	{
+		pathQ[1].usCostToGo = 100;
+	}
+	else if (fUseVisibilityMap)
+	{
+		dy = abs(iDestY - iLocY);
+		dx = abs(iDestX - iLocX);
+		pathQ[1].usCostToGo = (UINT16)((dx > dy) ? (20 * dx + 8 * dy) : (20 * dy + 8 * dx));
+	}
+	else
+	{
+		pathQ[1].usCostToGo = REMAININGCOST(&(pathQ[1]));
+	}
+	pathQ[1].usTotalCost = pathQ[1].usCostSoFar + pathQ[1].usCostToGo;
+	pathQ[1].ubLegDistance = LEGDISTANCE(iLocX, iLocY, iDestX, iDestY);
+	pathQ[1].bLevel = 1;
+	pQueueHead->pNext[0] = &(pathQ[1]);
+	iSkipListSize++;
+
+	trailTreeNdx = 0;
+	trailCost[iOrigination] = 0;
+	pCurrPtr = pQueueHead->pNext[0];
+	pCurrPtr->sPathNdx = trailTreeNdx;
+	trailTreeNdx++;
+
+	// sevenfm: move some functions out of loop
+	INT16 sBackpackMovementPenalty = BackpackMovementPenalty(s);
+	BOOLEAN fScubaFins = FALSE;
+	BOOLEAN fKneePads = FALSE;
+
+	if (s->inv[LEGPOS].exists() && HasItemFlag(s->inv[LEGPOS].usItem, SCUBA_FINS) || s->bTeam == ENEMY_TEAM && FindUsableItemWithFlag(s, SCUBA_FINS) != NO_SLOT)
+		fScubaFins = TRUE;
+
+	if (s->inv[LEGPOS].exists() && (Armour[Item[s->inv[LEGPOS].usItem].ubClassIndex].ubCoverage < 30 || HasAttachmentItemClass(&(s->inv[LEGPOS]), IC_ARMOUR)))
+		fKneePads = TRUE;
 
 	do
 	{
@@ -1169,6 +1191,13 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 						goto NEXTDIR;
 					}
 				}
+			}
+			// sevenfm_AI: bound sneaky visibility-map expansion to a generous detour corridor around start->dest
+			else if (iVisCorridorLimit > 0 &&
+				(SpacesAway(iOrigination, newLoc) + SpacesAway(newLoc, iDestination) > iVisCorridorLimit))
+			{
+				fCorridorClipped = TRUE;
+				goto NEXTDIR;
 			}
 
 			// AI check for mines
@@ -1805,13 +1834,16 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			}
 
 			// bloodcats/zombies avoid light
-			if (s->bTeam != OUR_TEAM &&
+			// sevenfm_AI: lower gas/light/corpse penalties from +40 to +30 and bypass during overflow fallback retry
+			if (!sfPathFallbackRetry &&
+				s->bTeam != OUR_TEAM &&
 				(s->IsZombie() || s->IsBloodcat()) &&
 				!AreInMeanwhile())
 			{
 				if (s->IsBloodcat() && InGasSpot(s, newLoc, bLevel))
 				{
-					nextCost += 40;
+					nextCost += 30;
+					fAppliedTacticalPenalty = TRUE;
 				}
 				else if ((s->aiData.bAlertStatus == STATUS_RED || s->IsZombie() && s->aiData.bAlertStatus < STATUS_BLACK) &&
 						!GuySawEnemy(s, SEEN_THIS_TURN) &&
@@ -1819,11 +1851,13 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 						(InLightAtNight(newLoc, bLevel) || s->IsBloodcat() && CorpseWarning(s, newLoc, bLevel)))
 				{
 					nextCost += 20;
+					fAppliedTacticalPenalty = TRUE;
 				}
 			}
 
 			// penalize locations with light and fresh corpses
-			if (s->bTeam != OUR_TEAM &&
+			if (!sfPathFallbackRetry &&
+				s->bTeam != OUR_TEAM &&
 				!s->IsBoxer() &&
 				!AreInMeanwhile() &&
 				s->IsMercBodyType() &&
@@ -1832,52 +1866,65 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				// common penalty
 				if (InGasSpot(s, newLoc, bLevel))
 				{
-					nextCost += 40;
+					nextCost += 30;
+					fAppliedTacticalPenalty = TRUE;
 				}
 				// for enemy soldiers
 				else if (s->aiData.bAlertStatus >= STATUS_RED)
 				{
 					if (InLightAtNight(newLoc, bLevel) && !fFlashlight || CorpseWarning(s, newLoc, bLevel))
 					{
-						nextCost += 40;
+						nextCost += 30;
+						fAppliedTacticalPenalty = TRUE;
 					}
-					else if (s->bTeam == ENEMY_TEAM && (s->bStealthMode || fSneaking || fUseVisibilityMap))
+					else if (!fSkipSneakyPenalties && s->bTeam == ENEMY_TEAM && (s->bStealthMode || fSneaking || fUseVisibilityMap))
 					{
+						// sevenfm_AI: begin - stance-matched 2.5D enemy visibility (+20), capped with camo/shadow at +30 total
+						INT32 iStealthPenalty = 0;
 						if (s->bStealthMode || fSneaking)
 						{
 							if (s->HighWoodCamo() && !TerrainJungle(newLoc, bLevel))
 							{
-								nextCost += 20;
+								iStealthPenalty += 20;
 							}
 							else if (s->HighDesertCamo() && !TerrainDesert(newLoc, bLevel))
 							{
-								nextCost += 20;
+								iStealthPenalty += 20;
 							}
 							else if (s->HighUrbanCamo() && !TerrainUrban(newLoc, bLevel))
 							{
-								nextCost += 20;
+								iStealthPenalty += 20;
 							}
 							else if (fWornStealth && !FindShadowAtSpot(newLoc, bLevel))
 							{
-								nextCost += 20;
+								iStealthPenalty += 20;
 							}
 						}
 
-						// sevenfm_AI: begin - stance-matched 2.5D enemy visibility penalty stacked independently of camo/shadow
 						if (fUseVisibilityMap)
 						{
 							if (AIVisibilityMap::IsSpotExposed(newLoc, bLevel, ubPathVisStance))
 							{
-								nextCost += 30;
+								iStealthPenalty += 20;
 							}
 							else if (fSmartFlanking && !PathCoverAtSpot(s, newLoc, bLevel))
 							{
-								nextCost += 10;
+								iStealthPenalty += 10;
 							}
 						}
 						else if (fSmartFlanking && !PathCoverAtSpot(s, newLoc, bLevel))
 						{
-							nextCost += 20;
+							iStealthPenalty += 20;
+						}
+
+						if (iStealthPenalty > 30)
+						{
+							iStealthPenalty = 30;
+						}
+						if (iStealthPenalty > 0)
+						{
+							nextCost += iStealthPenalty;
+							fAppliedTacticalPenalty = TRUE;
 						}
 						// sevenfm_AI: end
 						/*else if (fAllowComplexAI &&
@@ -1968,6 +2015,16 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 				if (pNewPtr == NULL)
 				{
+					// sevenfm_AI: retry once without tactical penalties if pathQ overflowed during a penalized AI search
+					if (!sfPathFallbackRetry && !fCopyReachable && fAppliedTacticalPenalty)
+					{
+						gubNPCAPBudget = sOrigNPCAPBudget;
+						gubNPCDistLimit = ubOrigNPCDistLimit;
+						sfPathFallbackRetry = TRUE;
+						INT32 iFallbackResult = FindBestPath(s, sOrigDestination, bLevel, usMovementMode, bCopy, fFlags);
+						sfPathFallbackRetry = FALSE;
+						return iFallbackResult;
+					}
 #ifdef COUNT_PATHS
 					guiFailedPathChecks++;
 #endif
@@ -1993,6 +2050,16 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 				if (trailTreeNdx >= iMaxTrailTree)
 				{
+					// sevenfm_AI: retry once without tactical penalties if trailTree overflowed during a penalized AI search
+					if (!sfPathFallbackRetry && !fCopyReachable && fAppliedTacticalPenalty)
+					{
+						gubNPCAPBudget = sOrigNPCAPBudget;
+						gubNPCDistLimit = ubOrigNPCDistLimit;
+						sfPathFallbackRetry = TRUE;
+						INT32 iFallbackResult = FindBestPath(s, sOrigDestination, bLevel, usMovementMode, bCopy, fFlags);
+						sfPathFallbackRetry = FALSE;
+						return iFallbackResult;
+					}
 #ifdef COUNT_PATHS
 					guiFailedPathChecks++;
 #endif
@@ -2005,10 +2072,16 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				iLocX = newLoc % WORLD_COLS;
 				SETLOC(*pNewPtr, newLoc);
 				pNewPtr->usCostSoFar = (UINT16)newTotCost;
-				pNewPtr->usCostToGo = (UINT16)REMAININGCOST(pNewPtr);
 				if (fCopyReachable)
 				{
 					pNewPtr->usCostToGo = 100;
+				}
+				else if (fUseVisibilityMap)
+				{
+					// sevenfm_AI: isotropic octile weighted A* heuristic matched to +20 visibility penalty
+					dy = abs(iDestY - iLocY);
+					dx = abs(iDestX - iLocX);
+					pNewPtr->usCostToGo = (UINT16)((dx > dy) ? (20 * dx + 8 * dy) : (20 * dy + 8 * dx));
 				}
 				else
 				{
@@ -2277,6 +2350,17 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 		//Assert(!iCnt);
 		return(iCnt);
+	}
+
+	// sevenfm_AI: if detour corridor clipped the only route around a wide obstacle, retry once unrestricted
+	if (!sfPathFallbackRetry && !fCopyReachable && fCorridorClipped)
+	{
+		gubNPCAPBudget = sOrigNPCAPBudget;
+		gubNPCDistLimit = ubOrigNPCDistLimit;
+		sfPathFallbackRetry = TRUE;
+		INT32 iFallbackResult = FindBestPath(s, sOrigDestination, bLevel, usMovementMode, bCopy, fFlags);
+		sfPathFallbackRetry = FALSE;
+		return iFallbackResult;
 	}
 
 #ifdef COUNT_PATHS

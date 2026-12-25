@@ -3387,9 +3387,12 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 			DebugAI(AI_MSG_INFO, pSoldier, String("try to move towards closest disturbance %d reserving %d AP", m_sClosestSeekSpot, bReserveSeekAP));
 
 			INT32 sAdvanceSpot = NOWHERE;
+			BOOLEAN fAdvanceSearchRan = FALSE;
 
-			// determine regular move spot
-			INT32 sMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, m_sClosestSeekSpot, bReserveSeekAP, AI_ACTION_SEEK_OPPONENT, 0);
+			// sevenfm_AI: reuse sTestMoveSpot (and its stored path) when bReserveSeekAP remained 0
+			INT32 sMoveSpot = (bReserveSeekAP == 0)
+				? sTestMoveSpot
+				: InternalGoAsFarAsPossibleTowards(pSoldier, m_sClosestSeekSpot, bReserveSeekAP, AI_ACTION_SEEK_OPPONENT, 0);
 			DebugAI(AI_MSG_INFO, pSoldier, String("move spot %d", sMoveSpot));
 
 			DebugAI(AI_MSG_INFO, pSoldier, String("possibly find unlimited sight cover advance spot"));
@@ -3411,6 +3414,7 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 				(!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_STAND, FALSE) || InLightAtNight(sMoveSpot, pSoldier->pathing.bLevel) || CorpseWarning(pSoldier, sMoveSpot, pSoldier->pathing.bLevel)))
 			{
 				DebugAI( AI_MSG_INFO, pSoldier, String("find advance spot to %d", m_sClosestSeekSpot));
+				fAdvanceSearchRan = TRUE;
 				sAdvanceSpot = FindAdvanceSpot(pSoldier, m_sClosestSeekSpot, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_SIGHT_COVER, TRUE);
 				
 				if( !TileIsOutOfBounds(sAdvanceSpot) )
@@ -3467,6 +3471,7 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 				!AnyCoverAtSpot(pSoldier, sMoveSpot) )
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("find any cover advance spot to %d", m_sClosestSeekSpot));
+				fAdvanceSearchRan = TRUE;
 				sAdvanceSpot = FindAdvanceSpot(pSoldier, m_sClosestSeekSpot, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_ANY_COVER, FALSE);
 				DebugAI(AI_MSG_INFO, pSoldier, String("advance spot %d", sAdvanceSpot));
 
@@ -3531,6 +3536,7 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 				!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_STAND, FALSE))
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("find sight advance spot"));
+				fAdvanceSearchRan = TRUE;
 				sAdvanceSpot = FindAdvanceSpot(pSoldier, m_sClosestSeekSpot, AI_ACTION_SEEK_OPPONENT, ADVANCE_SPOT_SIGHT_COVER, FALSE, SPOT_FLAG_SMOKE);
 
 				if (!TileIsOutOfBounds(sAdvanceSpot))
@@ -3572,8 +3578,15 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 			else
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("find path to disturbance %d", m_sClosestSeekSpot));
-				// failed to find any advance spot, use regular movement code								
-				pSoldier->aiData.usActionData = InternalGoAsFarAsPossibleTowards(pSoldier, m_sClosestSeekSpot, bReserveSeekAP, AI_ACTION_SEEK_OPPONENT, 0);
+				// sevenfm_AI: reuse sMoveSpot and its stored path when no FindAdvanceSpot search overwrote pSoldier->pathing
+				if (fAdvanceSearchRan)
+				{
+					pSoldier->aiData.usActionData = InternalGoAsFarAsPossibleTowards(pSoldier, m_sClosestSeekSpot, bReserveSeekAP, AI_ACTION_SEEK_OPPONENT, 0);
+				}
+				else
+				{
+					pSoldier->aiData.usActionData = sMoveSpot;
+				}
 				DebugAI(AI_MSG_INFO, pSoldier, String("check path to disturbance spot %d reserving %d AP, path spot %d", m_sClosestSeekSpot, bReserveSeekAP, pSoldier->aiData.usActionData));
 			}
 
