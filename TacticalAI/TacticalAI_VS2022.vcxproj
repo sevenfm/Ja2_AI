@@ -26,6 +26,8 @@
     <ClInclude Include="ai.h" />
     <ClInclude Include="AIInternals.h" />
     <ClInclude Include="AIList.h" />
+    <ClInclude Include="AISoldierQuery.h" />
+    <ClInclude Include="AISoldierQueryCore.h" />
     <ClInclude Include="DecideActionBase.h" />
     <ClInclude Include="NPC.h" />
     <ClInclude Include="QuestDebug.h" />
@@ -40,6 +42,7 @@
     <ClCompile Include="AIMain.cpp" />
     <ClCompile Include="AIOpponents.cpp" />
     <ClCompile Include="AIRolesWeapons.cpp" />
+    <ClCompile Include="AISoldierQuery.cpp" />
     <ClCompile Include="AITeamSituation.cpp" />
     <ClCompile Include="AIUtils.cpp" />
     <ClCompile Include="Attacks.cpp" />

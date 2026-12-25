@@ -325,7 +325,8 @@ void LogKnowledgeInfo(SOLDIERTYPE *pSoldier);
 INT16 MaxNormalVisionDistance( void );
 UINT8 FlankingDirection(SOLDIERTYPE *pSoldier);
 BOOLEAN GuySawEnemy( SOLDIERTYPE * pSoldier, UINT8 ubMax = SEEN_3_TURNS_AGO );
-BOOLEAN GuyHeardEnemy( SOLDIERTYPE * pSoldier, UINT8 ubMax = HEARD_2_TURNS_AGO );
+// sevenfm_AI: use signed INT8 for negative HEARD_* constants (was UINT8, making comparison always FALSE)
+BOOLEAN GuyHeardEnemy( SOLDIERTYPE * pSoldier, INT8 bMax = HEARD_2_TURNS_AGO );
 BOOLEAN CanClimbFlank(SOLDIERTYPE *pSoldier);
 INT32 ClosestSeenThisTurnOpponent(SOLDIERTYPE *pSoldier, INT32 * psGridNo, INT8 * pbLevel);
 INT32 ClosestSeenLastTurnOpponent(SOLDIERTYPE *pSoldier, INT32 * psGridNo, INT8 * pbLevel);
@@ -409,7 +410,8 @@ BOOLEAN TeamSeesGridNo( INT8 bTeam, INT32 sGridNo, INT8 bLevel, INT8 bStance );
 BOOLEAN TeamAtGridno( INT8 bTeam, INT32 sGridNo, INT8 bLevel);
 BOOLEAN TeamSawEnemy( INT8 bTeam, UINT8 ubMax = SEEN_3_TURNS_AGO );
 BOOLEAN TeamSawEnemyPublic( INT8 bTeam, UINT8 ubMax = SEEN_3_TURNS_AGO );
-BOOLEAN TeamHeardEnemyPublic(INT8 bTeam, UINT8 ubMax = HEARD_3_TURNS_AGO);
+// sevenfm_AI: use signed INT8 for negative HEARD_* constants (was UINT8, making comparison always FALSE)
+BOOLEAN TeamHeardEnemyPublic(INT8 bTeam, INT8 bMax = HEARD_3_TURNS_AGO);
 UINT8 CorpseWarning( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel);
 UINT16 CorpseMoralePenalty(SOLDIERTYPE *pSoldier);
 INT32	CountCorpses(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, BOOLEAN fCheckSight);

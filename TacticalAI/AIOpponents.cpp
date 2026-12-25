@@ -31,6 +31,66 @@
 #include "Keys.h"
 #include "Rain.h"
 #include "Feature/WindowPathing/WindowPathing.h"
+#include "AISoldierQuery.h"
+
+// sevenfm_AI: file-local predicates for unified AIQuery soldier queries
+static BOOLEAN PredOppGuySawEnemyCurrently(SOLDIERTYPE *pSoldier, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return GuySawEnemy(pSoldier, SEEN_CURRENTLY);
+}
+
+static BOOLEAN PredOppGuySawEnemy(SOLDIERTYPE *pSoldier, const AIQuery::Query *pQuery)
+{
+	const UINT8 *pubMax = (const UINT8 *)pQuery->pContext;
+	return GuySawEnemy(pSoldier, *pubMax);
+}
+
+static BOOLEAN PredEngagedLastTurn(SOLDIERTYPE *pOpponent, const AIQuery::Query *pQuery)
+{
+	SOLDIERTYPE *pSoldier = pQuery->pViewer;
+	INT8 bKnow = PersonalKnowledge(pSoldier, pOpponent->ubID);
+	return ((bKnow >= SEEN_CURRENTLY && bKnow <= SEEN_LAST_TURN) ||
+		pOpponent->ubID == pSoldier->ubPreviousAttackerID) ? TRUE : FALSE;
+}
+
+struct TeamSeesGridNoContext
+{
+	INT32 sGridNo;
+	INT8  bLevel;
+	INT8  bStance;
+};
+
+static BOOLEAN PredTeamSeesGridNo(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	const TeamSeesGridNoContext *pCtx = (const TeamSeesGridNoContext *)pQuery->pContext;
+	return ((PythSpacesAway(pFriend->sGridNo, pCtx->sGridNo) < (INT16)MAX_VISION_RANGE ||
+		(pFriend->ubDirection == AIDirection(pFriend->sGridNo, pCtx->sGridNo) && (WeaponReady(pFriend) || pFriend->IsSpotting()))) &&
+		LOS_Virtual(pFriend, pCtx->sGridNo, pCtx->bLevel, pCtx->bStance, LOS_NORMAL, CALC_FROM_ALL_DIRS)) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredTeamMemberKnowsID(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	const UINT8 *pubID = (const UINT8 *)pQuery->pContext;
+	return (pFriend->aiData.bOppList[*pubID] != NOT_HEARD_OR_SEEN) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredIsCovert(SOLDIERTYPE *pOpponent, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return pOpponent->IsCovert();
+}
+
+static BOOLEAN PredIsKnownCovert(SOLDIERTYPE *pOpponent, const AIQuery::Query *pQuery)
+{
+	INT8 bKnowledge = PersonalKnowledge(pQuery->pViewer, pOpponent->ubID);
+	return ((bKnowledge == SEEN_CURRENTLY ||
+		bKnowledge == SEEN_THIS_TURN ||
+		bKnowledge == SEEN_LAST_TURN ||
+		bKnowledge == HEARD_THIS_TURN ||
+		bKnowledge == HEARD_LAST_TURN) &&
+		pOpponent->IsCovert()) ? TRUE : FALSE;
+}
 
 // sevenfm_AI: high-resolution timer for ClosestReachableDisturbance performance telemetry (only queried when gfLogsEnabled; rebase QPC ticks to prevent INT64 overflow)
 static INT64 GetOppPerfUs(void)
@@ -1148,258 +1208,81 @@ INT32 ClosestUnDisguisedPC( SOLDIERTYPE *pSoldier, INT32 * psDistance )
 
 BOOLEAN TeamSawEnemyPublic( INT8 bTeam, UINT8 ubMax )
 {
-	UINT8		uiLoop;
-	SOLDIERTYPE *pOpponent;
-
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
-	{
-		pOpponent = MercSlots[ uiLoop ];
-
-		// if this merc is inactive, at base, on assignment, or dead
-		if (!pOpponent || !pOpponent->bActive || !pOpponent->bInSector)
-		{
-			continue;
-		}
-
-		if( !ValidTeamOpponent(bTeam, pOpponent) )
-		{
-			continue;
-		}
-
-		// check public knowledge
-		if( PublicKnowledge(bTeam, pOpponent->ubID) >= SEEN_CURRENTLY &&
-			PublicKnowledge(bTeam, pOpponent->ubID) <= ubMax )
-		{
-			return( TRUE );
-		}
-	}
-
-	return( FALSE );
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::TeamOpponents(bTeam)
+		.PublicKnowledgeRange(SEEN_CURRENTLY, (INT8)ubMax)
+		.Any();
 }
 
-BOOLEAN TeamHeardEnemyPublic(INT8 bTeam, UINT8 ubMax)
+BOOLEAN TeamHeardEnemyPublic(INT8 bTeam, INT8 bMax)
 {
-	UINT8		uiLoop;
-	SOLDIERTYPE *pOpponent;
-
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
-	{
-		pOpponent = MercSlots[uiLoop];
-
-		// if this merc is inactive, at base, on assignment, or dead
-		if (!pOpponent || !pOpponent->bActive || !pOpponent->bInSector)
-		{
-			continue;
-		}
-
-		if (!ValidTeamOpponent(bTeam, pOpponent))
-		{
-			continue;
-		}
-
-		// check public knowledge
-		if (PublicKnowledge(bTeam, pOpponent->ubID) <= HEARD_THIS_TURN &&
-			PublicKnowledge(bTeam, pOpponent->ubID) >= ubMax)
-		{
-			return(TRUE);
-		}
-	}
-
-	return(FALSE);
+	// sevenfm_AI: delegate to unified AIQuery engine (fixed INT8 bMax signedness for negative HEARD_* constants)
+	return AIQuery::TeamOpponents(bTeam)
+		.PublicKnowledgeRange(bMax, HEARD_THIS_TURN)
+		.Any();
 }
 
 BOOLEAN GuySawEnemy( SOLDIERTYPE * pSoldier, UINT8 ubMax )
 {
-	UINT8		uiLoop;
-	SOLDIERTYPE *pOpponent;
-
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
-	{
-		pOpponent = MercSlots[ uiLoop ];
-
-		// if this merc is inactive, at base, on assignment, or dead
-		if (!pOpponent || !pOpponent->bActive || !pOpponent->bInSector)
-		{
-			continue;
-		}
-
-		if( !ValidOpponent(pSoldier, pOpponent) )
-		{
-			continue;
-		}
-
-		// if this guy SAW an enemy recently...
-		if( PersonalKnowledge(pSoldier, pOpponent->ubID) >= SEEN_CURRENTLY &&
-			PersonalKnowledge(pSoldier, pOpponent->ubID) <= ubMax )
-		{
-			return( TRUE );
-		}
-	}
-
-	return( FALSE );
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Opponents(pSoldier)
+		.PersonalKnowledgeRange(SEEN_CURRENTLY, (INT8)ubMax)
+		.Any();
 }
 
-BOOLEAN GuyHeardEnemy( SOLDIERTYPE * pSoldier, UINT8 ubMax )
+BOOLEAN GuyHeardEnemy( SOLDIERTYPE * pSoldier, INT8 bMax )
 {
-	UINT8		uiLoop;
-	SOLDIERTYPE *pOpponent;
-
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
-	{
-		pOpponent = MercSlots[ uiLoop ];
-
-		// if this merc is inactive, at base, on assignment, or dead
-		if (!pOpponent || !pOpponent->bActive || !pOpponent->bInSector)
-		{
-			continue;
-		}
-
-		if( !ValidOpponent(pSoldier, pOpponent) )
-		{
-			continue;
-		}
-
-		// if this guy heard an enemy recently...
-		if( PersonalKnowledge(pSoldier, pOpponent->ubID) <= HEARD_THIS_TURN &&
-			PersonalKnowledge(pSoldier, pOpponent->ubID) >= ubMax )
-		{
-			return( TRUE );
-		}
-	}
-
-	return( FALSE );
+	// sevenfm_AI: delegate to unified AIQuery engine (fixed INT8 bMax signedness for negative HEARD_* constants)
+	return AIQuery::Opponents(pSoldier)
+		.PersonalKnowledgeRange(bMax, HEARD_THIS_TURN)
+		.Any();
 }
 
 BOOLEAN ArmySeesOpponents( void )
 {
-	INT32				cnt;
-	SOLDIERTYPE *		pSoldier;
-
-	for ( cnt = gTacticalStatus.Team[ ENEMY_TEAM ].bFirstID; cnt <= gTacticalStatus.Team[ ENEMY_TEAM ].bLastID; cnt++ )
-	{
-		pSoldier = MercPtrs[ cnt ];
-
-		// sevenfm: check only valid opponents
-		if( pSoldier->bActive && 
-			pSoldier->bInSector && 
-			pSoldier->stats.bLife >= OKLIFE && 
-			//pSoldier->aiData.bOppCnt > 0 &&
-			GuySawEnemy(pSoldier, SEEN_CURRENTLY) )
-		{
-			return( TRUE );
-		}
-	}
-
-	return( FALSE );
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Team(ENEMY_TEAM)
+		.OkLife()
+		.Filter(PredOppGuySawEnemyCurrently)
+		.Any();
 }
 
 UINT8 CountSeenEnemiesLastTurn( SOLDIERTYPE *pSoldier, BOOLEAN fOnlyPublicKnown )
 {
 	CHECKF(pSoldier);
 
-	UINT8		uiLoop;
-	SOLDIERTYPE *pOpponent;
-	UINT8		cnt = 0;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	AIQuery::Query q = AIQuery::Opponents(pSoldier)
+		.PersonalKnowledgeRange(SEEN_CURRENTLY, SEEN_LAST_TURN);
 
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
+	if (fOnlyPublicKnown)
 	{
-		pOpponent = MercSlots[ uiLoop ];
-
-		// if this merc is inactive, at base, on assignment, or dead
-		if (!pOpponent || !pOpponent->bActive || !pOpponent->bInSector)
-		{
-			continue;
-		}
-
-		if( !ValidOpponent(pSoldier, pOpponent) )
-		{
-			continue;
-		}
-
-		// if this guy SAW an enemy recently...
-		if( PersonalKnowledge(pSoldier, pOpponent->ubID) >= SEEN_CURRENTLY &&
-			PersonalKnowledge(pSoldier, pOpponent->ubID) <= SEEN_LAST_TURN &&
-			(!fOnlyPublicKnown || PublicKnowledge(pSoldier->bTeam, pOpponent->ubID) != NOT_HEARD_OR_SEEN) )
-		{
-			cnt++;
-		}
+		q = q.PublicKnown();
 	}
 
-	return cnt;
+	return q.Count();
 }
 
 UINT8 CountEngagedEnemiesLastTurn(SOLDIERTYPE *pSoldier)
 {
 	CHECKF(pSoldier);
 
-	UINT8		uiLoop;
-	SOLDIERTYPE *pOpponent;
-	UINT8		cnt = 0;
-
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
-	{
-		pOpponent = MercSlots[uiLoop];
-
-		// if this merc is inactive, at base, on assignment, or dead
-		if (!pOpponent || !pOpponent->bActive || !pOpponent->bInSector)
-		{
-			continue;
-		}
-
-		if (!ValidOpponent(pSoldier, pOpponent))
-		{
-			continue;
-		}
-
-		// check if we saw enemy or attacked him or he saw us or attacked us
-		/*if (PersonalKnowledge(pSoldier, pOpponent->ubID) >= SEEN_CURRENTLY && PersonalKnowledge(pSoldier, pOpponent->ubID) <= SEEN_LAST_TURN ||
-			PersonalKnowledge(pOpponent, pSoldier->ubID) >= SEEN_CURRENTLY && PersonalKnowledge(pOpponent, pSoldier->ubID) <= SEEN_LAST_TURN ||
-			pOpponent->ubID == pSoldier->ubPreviousAttackerID ||
-			pSoldier->ubID == pOpponent->ubPreviousAttackerID )
-		{
-			cnt++;
-		}*/
-
-		// check that we saw or attacked enemy last turn
-		if (PersonalKnowledge(pSoldier, pOpponent->ubID) >= SEEN_CURRENTLY && PersonalKnowledge(pSoldier, pOpponent->ubID) <= SEEN_LAST_TURN ||
-			pOpponent->ubID == pSoldier->ubPreviousAttackerID)
-		{
-			cnt++;
-		}
-	}
-
-	return cnt;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Opponents(pSoldier)
+		.Filter(PredEngagedLastTurn)
+		.Count();
 }
 
 // return TRUE if there are soldiers in team who see enemy currently
 BOOLEAN TeamSawEnemy( INT8 bTeam, UINT8 ubMax  )
 {
-	SOLDIERTYPE * pFriend;
-
-	if( bTeam >= MAXTEAMS )
-	{
-		return FALSE;
-	}
-
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];		
-
-		// Make sure that character is alive, not too shocked, and conscious
-		if (pFriend &&
-			pFriend->bActive &&	
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->IsCowering() &&
-			!pFriend->bCollapsed &&
-			!pFriend->bBreathCollapsed &&
-			GuySawEnemy(pFriend, ubMax) )
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.NotCowering()
+		.Conscious()
+		.Filter(PredOppGuySawEnemy, &ubMax)
+		.Any();
 }
 
 UINT8 ClosestOpponentInContactID(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fCheckSight)
@@ -1823,246 +1706,80 @@ INT32 ClosestSeenLastTurnOpponent(SOLDIERTYPE *pSoldier, INT32 * psGridNo, INT8 
 
 BOOLEAN TeamSeesGridNo( INT8 bTeam, INT32 sGridNo, INT8 bLevel, INT8 bStance )
 {
-	SOLDIERTYPE *pFriend;
-	UINT16 cnt;
-	UINT8 ubFriends = 0;
+	TeamSeesGridNoContext ctx;
+	ctx.sGridNo = sGridNo;
+	ctx.bLevel = bLevel;
+	ctx.bStance = bStance;
 
-	if( bTeam >= MAXTEAMS )
-	{
-		return 0;
-	}
-
-	for ( cnt = gTacticalStatus.Team[ bTeam ].bFirstID; cnt <= gTacticalStatus.Team[ bTeam ].bLastID; cnt++ )
-	{
-		pFriend = MercPtrs[ cnt ];
-
-		if( pFriend->bActive &&
-			pFriend->bInSector &&
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->bCollapsed &&
-			!pFriend->bBreathCollapsed )
-		{
-			if( (PythSpacesAway(pFriend->sGridNo, sGridNo) < (INT16)MAX_VISION_RANGE || pFriend->ubDirection == AIDirection(pFriend->sGridNo, sGridNo) && (WeaponReady(pFriend) || pFriend->IsSpotting())) &&
-				LOS_Virtual(pFriend, sGridNo, bLevel, bStance, LOS_NORMAL, CALC_FROM_ALL_DIRS) )
-			{
-				return TRUE;
-			}
-		}
-	}	
-
-	return FALSE;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.Conscious()
+		.Filter(PredTeamSeesGridNo, &ctx)
+		.Any();
 }
 
 BOOLEAN TeamAtGridno( INT8 bTeam, INT32 sGridNo, INT8 bLevel)
 {
-	SOLDIERTYPE *pFriend;
-	UINT16 cnt;
-	UINT8 ubFriends = 0;
-
-	if( bTeam >= MAXTEAMS )
-	{
-		return 0;
-	}
-
-	for ( cnt = gTacticalStatus.Team[ bTeam ].bFirstID; cnt <= gTacticalStatus.Team[ bTeam ].bLastID; cnt++ )
-	{
-		pFriend = MercPtrs[ cnt ];
-
-		if( pFriend->bActive &&
-			pFriend->bInSector &&
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->bCollapsed &&
-			!pFriend->bBreathCollapsed &&
-			pFriend->sGridNo == sGridNo &&
-			pFriend->pathing.bLevel == bLevel )
-		{
-			return TRUE;
-		}
-	}	
-
-	return FALSE;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.Conscious()
+		.AtSpot(sGridNo, bLevel)
+		.Any();
 }
 
 BOOLEAN TeamKnowsSoldier( INT8 bTeam, UINT8 ubID )
 {
-	SOLDIERTYPE *pFriend;
-	UINT16 cnt;
-
-	if( bTeam >= MAXTEAMS || ubID == NOBODY )
+	if (bTeam < 0 || bTeam >= MAXTEAMS || ubID == NOBODY || ubID >= TOTAL_SOLDIERS)
 	{
 		return FALSE;
 	}
 
-	if( gbPublicOpplist[bTeam][ubID] != NOT_HEARD_OR_SEEN )
+	if (gbPublicOpplist[bTeam][ubID] != NOT_HEARD_OR_SEEN)
 	{
 		return TRUE;
 	}
 
-	for ( cnt = gTacticalStatus.Team[ bTeam ].bFirstID; cnt <= gTacticalStatus.Team[ bTeam ].bLastID; cnt++ )
-	{
-		pFriend = MercPtrs[ cnt ];
-
-		if( pFriend->bActive &&
-			pFriend->bInSector &&
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->bCollapsed &&
-			!pFriend->bBreathCollapsed &&
-			pFriend->aiData.bOppList[ ubID ] != NOT_HEARD_OR_SEEN )
-		{
-			return TRUE;
-		}
-	}	
-
-	return FALSE;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.Conscious()
+		.Filter(PredTeamMemberKnowsID, &ubID)
+		.Any();
 }
 
 BOOLEAN GuyKnowsEnemyPosition( SOLDIERTYPE * pSoldier )
 {
 	CHECKF(pSoldier);
 
-	UINT8		uiLoop;
-	SOLDIERTYPE *pOpponent;
-
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
-	{
-		pOpponent = MercSlots[ uiLoop ];
-
-		// if this merc is inactive, at base, on assignment, or dead
-		if (!pOpponent || !pOpponent->bActive || !pOpponent->bInSector)
-		{
-			continue;
-		}
-
-		if( !ValidOpponent(pSoldier, pOpponent) )
-		{
-			continue;
-		}
-
-		// if this guy knows something about this enemy
-		if( Knowledge(pSoldier, pOpponent->ubID) != NOT_HEARD_OR_SEEN )
-		{
-			return( TRUE );
-		}
-	}
-
-	/*INT32 sGridNo;
-	INT8 bLevel;
-
-	// sevenfm: also consider watched locations
-	for ( INT8 bLoop = 0; bLoop < NUM_WATCHED_LOCS; bLoop++ )
-	{
-		sGridNo = gsWatchedLoc[ pSoldier->ubID ][ bLoop ];
-		bLevel = gbWatchedLocLevel[ pSoldier->ubID ][ bLoop ];
-
-		if ( !TileIsOutOfBounds(sGridNo) )
-		{
-			return TRUE;
-		}
-	}*/
-
-	return( FALSE );
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Opponents(pSoldier)
+		.Known()
+		.Any();
 }
 
 UINT8 CountPublicKnownEnemies( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance )
 {
 	CHECKF(pSoldier);
 
-	UINT32		uiLoop;
-	SOLDIERTYPE *pOpponent;
-
-	INT32		sThreatLoc;
-	INT8		iThreatLevel;
-
-	UINT8		ubNum = 0;
-
-	// loop through all the enemies
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; ++uiLoop)
-	{
-		pOpponent = MercSlots[ uiLoop ];
-
-		// if this merc is inactive, at base, on assignment, dead, unconscious
-		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
-		{
-			continue;
-		}
-
-		if( !ValidOpponent(pSoldier, pOpponent) )
-		{
-			continue;
-		}
-
-		// check public knowledge
-		if( PublicKnowledge(pSoldier->bTeam, pOpponent->ubID) == NOT_HEARD_OR_SEEN )
-		{
-			continue;
-		}
-
-		sThreatLoc = KnownPublicLocation(pSoldier->bTeam, pOpponent->ubID);
-		iThreatLevel = KnownPublicLevel(pSoldier->bTeam, pOpponent->ubID);
-
-		if( TileIsOutOfBounds(sThreatLoc) )
-		{
-			continue;
-		}
-
-		// check distance
-		if( PythSpacesAway(sThreatLoc, sGridNo ) > sDistance )
-		{
-			continue;
-		}
-
-		ubNum++;
-	}
-
-	return ubNum;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Opponents(pSoldier)
+		.OkLife()
+		.UsePublicKnownLocation()
+		.Near(sGridNo, sDistance)
+		.Count();
 }
 
 UINT8 CountPublicKnownEnemies(SOLDIERTYPE *pSoldier)
 {
 	CHECKF(pSoldier);
 
-	UINT32		uiLoop;
-	SOLDIERTYPE *pOpponent;
-
-	INT32		sThreatLoc;
-	INT8		iThreatLevel;
-
-	UINT8		ubNum = 0;
-
-	// loop through all the enemies
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; ++uiLoop)
-	{
-		pOpponent = MercSlots[uiLoop];
-
-		// if this merc is inactive, at base, on assignment, dead, unconscious
-		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
-		{
-			continue;
-		}
-
-		if (!ValidOpponent(pSoldier, pOpponent))
-		{
-			continue;
-		}
-
-		// check public knowledge
-		if (PublicKnowledge(pSoldier->bTeam, pOpponent->ubID) == NOT_HEARD_OR_SEEN)
-		{
-			continue;
-		}
-
-		sThreatLoc = KnownPublicLocation(pSoldier->bTeam, pOpponent->ubID);
-		iThreatLevel = KnownPublicLevel(pSoldier->bTeam, pOpponent->ubID);
-
-		if (TileIsOutOfBounds(sThreatLoc))
-		{
-			continue;
-		}
-
-		ubNum++;
-	}
-
-	return ubNum;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Opponents(pSoldier)
+		.OkLife()
+		.UsePublicKnownLocation()
+		.Count();
 }
 
 UINT16 SumDistanceToKnownEnemiesInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom, INT32 sSpot)
@@ -2131,177 +1848,43 @@ UINT8 CountKnownEnemiesInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom)
 {
 	CHECKF(pSoldier);
 
-	UINT32		uiLoop;
-	SOLDIERTYPE *pOpponent;
-
-	INT32		sThreatLoc;
-	INT8		iThreatLevel;
-
-	UINT8		ubNum = 0;
-	UINT16		usRoomNo;
-
-	// loop through all the enemies
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; ++uiLoop)
-	{
-		pOpponent = MercSlots[uiLoop];
-
-		// if this merc is inactive, at base, on assignment, dead, unconscious
-		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
-		{
-			continue;
-		}
-
-		if (!ValidOpponent(pSoldier, pOpponent))
-		{
-			continue;
-		}
-
-		// check public knowledge
-		if (Knowledge(pSoldier, pOpponent->ubID) == NOT_HEARD_OR_SEEN)
-		{
-			continue;
-		}
-
-		sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
-		iThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
-
-		if (TileIsOutOfBounds(sThreatLoc))
-		{
-			continue;
-		}
-
-		// check room
-		if (!InARoom(sThreatLoc, &usRoomNo))
-		{
-			continue;
-		}
-
-		if( usRoomNo != usRoom )
-		{
-			continue;
-		}
-
-		ubNum++;
-	}
-
-	return ubNum;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Opponents(pSoldier)
+		.OkLife()
+		.UseKnownLocation()
+		.InRoom(usRoom)
+		.Count();
 }
 
 UINT8 CountKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT8 bLevel)
 {
 	CHECKF(pSoldier);
 
-	UINT32		uiLoop;
-	SOLDIERTYPE *pOpponent;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	AIQuery::Query q = AIQuery::Opponents(pSoldier)
+		.OkLife()
+		.UseKnownLocation()
+		.Near(sSpot, sDistance);
 
-	INT32		sThreatLoc;
-	INT8		bThreatLevel;
-
-	UINT8		ubNum = 0;
-
-	// loop through all the enemies
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; ++uiLoop)
+	if (bLevel >= 0)
 	{
-		pOpponent = MercSlots[uiLoop];
-
-		// if this merc is inactive, at base, on assignment, dead, unconscious
-		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
-		{
-			continue;
-		}
-
-		if (!ValidOpponent(pSoldier, pOpponent))
-		{
-			continue;
-		}
-
-		// check knowledge
-		if (Knowledge(pSoldier, pOpponent->ubID) == NOT_HEARD_OR_SEEN)
-		{
-			continue;
-		}
-
-		sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
-		bThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
-
-		if (TileIsOutOfBounds(sThreatLoc))
-		{
-			continue;
-		}
-
-		if (PythSpacesAway(sSpot, sThreatLoc) > sDistance)
-		{
-			continue;
-		}
-
-		if (bLevel >= 0 && bThreatLevel != bLevel)
-		{
-			continue;
-		}
-
-		ubNum++;
+		q = q.OnLevel(bLevel);
 	}
 
-	return ubNum;
+	return q.Count();
 }
 
 UINT8 CountKnownEnemiesInDirection(SOLDIERTYPE *pSoldier, UINT8 ubDirection, INT16 sDistance, BOOLEAN fAdjacent)
 {
 	CHECKF(pSoldier);
 
-	UINT32		uiLoop;
-	SOLDIERTYPE *pOpponent;
-
-	INT32		sThreatLoc;
-	INT8		iThreatLevel;
-
-	UINT8		ubNum = 0;
-
-	// loop through all the enemies
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; ++uiLoop)
-	{
-		pOpponent = MercSlots[uiLoop];
-
-		// if this merc is inactive, at base, on assignment, dead, unconscious
-		if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
-		{
-			continue;
-		}
-
-		if (!ValidOpponent(pSoldier, pOpponent))
-		{
-			continue;
-		}
-
-		// check knowledge
-		if (Knowledge(pSoldier, pOpponent->ubID) == NOT_HEARD_OR_SEEN)
-		{
-			continue;
-		}
-
-		sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
-		iThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
-
-		if (TileIsOutOfBounds(sThreatLoc))
-		{
-			continue;
-		}
-
-		if (PythSpacesAway(pSoldier->sGridNo, sThreatLoc) > sDistance)
-		{
-			continue;
-		}
-
-		if (AIDirection(pSoldier->sGridNo, sThreatLoc) != ubDirection &&
-			(!fAdjacent || AIDirection(pSoldier->sGridNo, sThreatLoc) != gOneCDirection[ubDirection] &&	AIDirection(pSoldier->sGridNo, sThreatLoc) != gOneCCDirection[ubDirection]))
-		{
-			continue;
-		}
-
-		ubNum++;
-	}
-
-	return ubNum;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Opponents(pSoldier)
+		.OkLife()
+		.UseKnownLocation()
+		.Near(pSoldier->sGridNo, sDistance)
+		.InDirection(pSoldier->sGridNo, ubDirection, fAdjacent)
+		.Count();
 }
 
 // first call PrepareThreatlist to make threat list
@@ -2488,76 +2071,20 @@ UINT8 CountSeenCovertOpponents( SOLDIERTYPE *pSoldier, UINT8 ubMax )
 {
 	CHECKF(pSoldier);
 
-	UINT8	ubTeamLoop;
-	UINT8	ubIDLoop;
-	UINT8	cnt = 0;
-
-	for( ubTeamLoop = 0; ubTeamLoop < MAXTEAMS; ubTeamLoop++ )
-	{
-		if( !gTacticalStatus.Team[ubTeamLoop].bTeamActive )
-			continue;
-
-		if( gTacticalStatus.Team[ ubTeamLoop ].bSide != pSoldier->bSide )
-		{
-			// consider guys in this team, which isn't on our side
-			for( ubIDLoop = gTacticalStatus.Team[ ubTeamLoop ].bFirstID; ubIDLoop <= gTacticalStatus.Team[ ubTeamLoop ].bLastID; ubIDLoop++ )
-			{
-				// check that opponent is covert and we see him currently
-				if( MercPtrs[ubIDLoop] &&
-					PersonalKnowledge(pSoldier, ubIDLoop) >= SEEN_CURRENTLY &&
-					PersonalKnowledge(pSoldier, ubIDLoop) <= ubMax &&
-					MercPtrs[ubIDLoop]->IsCovert() )
-					//MercPtrs[ubIDLoop]->usSoldierFlagMask & (SOLDIER_COVERT_CIV|SOLDIER_COVERT_SOLDIER) )
-				{
-					cnt++;
-				}
-			}
-		}
-	}
-
-	return cnt;
+	// sevenfm_AI: delegate to unified AIQuery engine (OtherSides preserves covert detection excluded by ValidOpponent)
+	return AIQuery::OtherSides(pSoldier)
+		.PersonalKnowledgeRange(SEEN_CURRENTLY, (INT8)ubMax)
+		.Filter(PredIsCovert)
+		.Count();
 }
 
 UINT8 CountNearbyKnownCovertOpponents( SOLDIERTYPE *pSoldier )
 {
 	CHECKF(pSoldier);
 
-	UINT8	ubTeamLoop;
-	UINT8	ubIDLoop;
-	UINT8	cnt = 0;
-	INT8	bKnowledge;
-
-	for( ubTeamLoop = 0; ubTeamLoop < MAXTEAMS; ubTeamLoop++ )
-	{
-		if( !gTacticalStatus.Team[ubTeamLoop].bTeamActive )
-			continue;
-
-		if( gTacticalStatus.Team[ ubTeamLoop ].bSide != pSoldier->bSide )
-		{
-			// consider guys in this team, which isn't on our side
-			for( ubIDLoop = gTacticalStatus.Team[ ubTeamLoop ].bFirstID; ubIDLoop <= gTacticalStatus.Team[ ubTeamLoop ].bLastID; ubIDLoop++ )
-			{
-				if( !MercPtrs[ubIDLoop] )
-				{
-					continue;
-				}
-
-				bKnowledge = PersonalKnowledge(pSoldier, ubIDLoop);
-
-				// check that opponent is covert and we see him currently
-				if( (bKnowledge == SEEN_CURRENTLY ||
-					bKnowledge == SEEN_THIS_TURN ||
-					bKnowledge == SEEN_LAST_TURN ||
-					bKnowledge == HEARD_THIS_TURN ||
-					bKnowledge == HEARD_LAST_TURN ) &&
-					PythSpacesAway(pSoldier->sGridNo, MercPtrs[ubIDLoop]->sGridNo) < DAY_VISION_RANGE / 2 &&
-					MercPtrs[ubIDLoop]->IsCovert() )
-				{
-					cnt++;
-				}
-			}
-		}
-	}
-
-	return cnt;
+	// sevenfm_AI: delegate to unified AIQuery engine (OtherSides preserves covert detection excluded by ValidOpponent)
+	return AIQuery::OtherSides(pSoldier)
+		.NearStrict(pSoldier->sGridNo, DAY_VISION_RANGE / 2)
+		.Filter(PredIsKnownCovert)
+		.Count();
 }

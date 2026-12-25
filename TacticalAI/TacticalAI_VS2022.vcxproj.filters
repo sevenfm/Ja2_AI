@@ -18,6 +18,12 @@
     <ClInclude Include="AIList.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="AISoldierQuery.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="AISoldierQueryCore.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="NPC.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -123,6 +129,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="AIRolesWeapons.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="AISoldierQuery.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\AIVisibilityMap\AIVisibilityGrid.cpp">
