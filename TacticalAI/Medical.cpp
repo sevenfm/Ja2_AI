@@ -15,6 +15,7 @@
 #include "Soldier Profile.h"
 #include "GameSettings.h"
 #include "Auto Bandage.h"
+#include "Feature/RoofClimbPoints/RoofClimbPoints.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -36,36 +37,9 @@ BOOLEAN CanCharacterAutoBandageTeammate( SOLDIERTYPE *pSoldier );
 
 BOOLEAN FindAutobandageClimbPoint( INT32 sDesiredGridNo, BOOLEAN fClimbUp )
 {
-	// checks for existance of location to climb up to building, not occupied by a medic
-	BUILDING *	pBuilding;
-	UINT8				ubNumClimbSpots;
-	UINT8 ubLoop;
-	UINT8				ubWhoIsThere;
-
-	pBuilding = FindBuilding( sDesiredGridNo );
-	if (!pBuilding)
-	{
-		return( FALSE );
-	}
-
-	ubNumClimbSpots = pBuilding->ubNumClimbSpots;
-
-	for ( ubLoop = 0; ubLoop < ubNumClimbSpots; ubLoop++ )
-	{
-		ubWhoIsThere = WhoIsThere2( pBuilding->sUpClimbSpots[ ubLoop ], 1 );
-		if ( ubWhoIsThere != NOBODY && !CanCharacterAutoBandageTeammate( MercPtrs[ ubWhoIsThere ] ) )
-		{
-			continue;
-		}
-		ubWhoIsThere = WhoIsThere2( pBuilding->sDownClimbSpots[ ubLoop ], 0 );
-		if ( ubWhoIsThere != NOBODY && !CanCharacterAutoBandageTeammate( MercPtrs[ ubWhoIsThere ] ) )
-		{
-			continue;
-		}
-		return( TRUE );
-	}
-
-	return( FALSE );
+	// sevenfm_AI: use dynamic roof-component climb points with correct ground=0 / roof=1 levels
+	(void)fClimbUp;
+	return RoofClimbPoints::HasAutobandageClimbPoint( sDesiredGridNo, CanCharacterAutoBandageTeammate );
 }
 
 BOOLEAN FullPatientCheck( SOLDIERTYPE * pPatient )

@@ -33,6 +33,7 @@
 #include "drugs and alcohol.h"
 #include "WCheck.h"
 #include "Feature/AIComplexity/AIComplexity.h"
+#include "Feature/RoofClimbPoints/RoofClimbPoints.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 // SANDRO - all "APBPConstants[AP_CROUCH]" and "APBPConstants[AP_PRONE]" here    
@@ -4092,123 +4093,21 @@ INT32 FindFlankingSpot(SOLDIERTYPE *pSoldier, INT32 sPos, INT8 bAction )
 
 INT32 FindClosestClimbPoint (SOLDIERTYPE *pSoldier, BOOLEAN fClimbUp )
 {
-	INT32 sBestSpot = NOWHERE;
-
 	// sevenfm: safety check
 	if(!pSoldier)
 	{
 		return NOWHERE;
 	}
 
-	//DebugMsg( TOPIC_JA2AI , DBG_LEVEL_3 , "FindClosestClimbPoint");
-
+	// sevenfm_AI: dynamic roof climb lookup (sorts cheap local climb-up candidates before pathing, and supports room-less/damaged roofs on climb-down)
 	if (fClimbUp)
 	{
-		// For the climb up case, search the nearby limits for a climb up point and take the closest.
-		INT32 sGridNo;
-		INT32 iSearchRange = TACTICAL_RANGE;
-		INT16 sMaxLeft, sMaxRight, sMaxUp, sMaxDown, sXOffset, sYOffset;
-
-		INT8 ubClimbDir;
-		INT32 sClimbSpot;
-
-		if (!AllowComplexAI(pSoldier))
-		{
-			iSearchRange /= 2;
-		}
-
-		// determine maximum horizontal limits
-		sMaxLeft  = min( iSearchRange, (pSoldier->sGridNo % MAXCOL));
-		sMaxRight = min( iSearchRange, MAXCOL - ((pSoldier->sGridNo % MAXCOL) + 1));
-
-		// determine maximum vertical limits
-		sMaxUp   = min( iSearchRange, (pSoldier->sGridNo / MAXROW));
-		sMaxDown = min( iSearchRange, MAXROW - ((pSoldier->sGridNo / MAXROW) + 1));
-
-		for (sYOffset = -sMaxUp; sYOffset <= sMaxDown; sYOffset++)
-		{
-			for (sXOffset = -sMaxLeft; sXOffset <= sMaxRight; sXOffset++)
-			{
-				// calculate the next potential gridno
-				sGridNo = pSoldier->sGridNo + sXOffset + (MAXCOL * sYOffset);
-
-				if ( !(sGridNo >=0 && sGridNo < WORLD_MAX) )
-				{
-					continue;
-				}
-
-				if ( sGridNo == pSoldier->pathing.sBlackList )
-				{
-					continue;
-				}			
-
-				// exclude locations with tear/mustard gas (at this point, smoke is cool!)
-				if ( InGas( pSoldier, sGridNo ) )
-				{
-					continue;
-				}
-
-				// exclude water tiles
-				if ( Water( sGridNo, pSoldier->pathing.bLevel ) )
-				{
-					continue;
-				}
-
-				// check that there's noone at sGridNo at level 0 (this soldier is allowed)
-				if( WhoIsThere2( sGridNo, 0 ) != NOBODY &&
-					WhoIsThere2( sGridNo, 0 ) != pSoldier->ubID )
-				{
-					continue;
-				}
-
-				// sevenfm: check path to climb point
-				if( FindHeigherLevel( pSoldier, sGridNo, pSoldier->ubDirection, &ubClimbDir ) &&
-					LegalNPCDestination(pSoldier, sGridNo, pSoldier->pathing.bLevel, ENSURE_PATH, WATEROK, 0 ) )
-				{
-					// ubClimbDir is new direction
-					// check that there's noone there
-					sClimbSpot = NewGridNo( sGridNo, DirectionInc( ubClimbDir));
-					if (sClimbSpot != sGridNo &&
-						WhoIsThere2( sClimbSpot, 1 ) == NOBODY &&
-						!InGasSpot(pSoldier, sClimbSpot, 1))
-					{
-						// Good climb point.  Is it closer than the previous point?
-						if( TileIsOutOfBounds(sBestSpot) ||
-							GetRangeInCellCoordsFromGridNoDiff( pSoldier->sGridNo , sGridNo ) < GetRangeInCellCoordsFromGridNoDiff( pSoldier->sGridNo , sBestSpot ))
-						{
-							// If not, we have a new winnar!
-							sBestSpot = sGridNo;
-						}
-					}
-				}
-			}
-		}
-
-		// if could not find climb spot nearby, check climb points
-		/*if(sBestSpot == NOWHERE)
-		{
-			// need to correctly set sDesiredGridNo for building
-			sBestSpot = FindClosestBuildingClimbPoint(pSoldier, pSoldier->sGridNo, pSoldier->sGridNo, fClimbUp);
-			// sevenfm: check path to climb point
-			if (!LegalNPCDestination(pSoldier, sBestSpot, ENSURE_PATH, WATEROK, 0))
-			{
-				sBestSpot = NOWHERE;
-			}
-		}*/
+		return RoofClimbPoints::FindClosestNearbyClimbUpSpot( pSoldier );
 	}
 	else
 	{
-		// Climbing down is easier.  Just find the nearest climb point ;)
-		sBestSpot = FindClosestBuildingClimbPoint( pSoldier, pSoldier->sGridNo, pSoldier->sGridNo, fClimbUp);
-		// sevenfm: check path to climb point
-		if (!LegalNPCDestination(pSoldier, sBestSpot, pSoldier->pathing.bLevel, ENSURE_PATH, WATEROK, 0))
-		{
-			sBestSpot = NOWHERE;
-		}
+		return RoofClimbPoints::FindReachableClimbSpot( pSoldier, pSoldier->sGridNo, pSoldier->sGridNo, FALSE, NULL );
 	}
-
-	//	DebugMsg( TOPIC_JA2AI , DBG_LEVEL_3 , String("FindClosestClimbPoint Returning %d", sBestSpot ));
-	return( sBestSpot );
 }
 
 

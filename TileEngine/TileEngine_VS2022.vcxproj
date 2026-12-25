@@ -64,6 +64,8 @@
     <ClInclude Include="XML_StructureData.hpp" />
     <ClInclude Include="XML_TileSet.hpp" />
     <ClInclude Include="..\Feature\FortificationTiles\FortificationTiles.h" />
+    <ClInclude Include="..\Feature\RoofClimbPoints\RoofClimbPointsCore.h" />
+    <ClInclude Include="..\Feature\RoofClimbPoints\RoofClimbPoints.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Ambient Control.cpp" />
@@ -103,6 +105,7 @@
     <ClCompile Include="worldman.cpp" />
     <ClCompile Include="XML_ExplosionData.cpp" />
     <ClCompile Include="..\Feature\FortificationTiles\FortificationTiles.cpp" />
+    <ClCompile Include="..\Feature\RoofClimbPoints\RoofClimbPoints.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{D027A0E1-C661-4B8C-8159-4E0BF3D163AA}</ProjectGuid>

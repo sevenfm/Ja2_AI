@@ -6047,6 +6047,8 @@ void RoofDestruction( INT32 sGridNo )
 	}*/
 
 	RemoveAllRoofsOfTypeRangeAdjustSaveFile( sGridNo, FIRSTTEXTURE, WIREFRAMES );
+	// sevenfm_AI: recompile level-1 movement costs and bump movement-cost generation for collapsed roof tiles
+	RecompileLocalMovementCostsFromRadius( sGridNo, 0 );
 }
 
 // damage, or even destroy, a roof tile
