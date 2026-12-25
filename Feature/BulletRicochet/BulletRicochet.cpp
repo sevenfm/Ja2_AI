@@ -28,10 +28,19 @@ namespace BulletRicochet
 	namespace
 	{
 		// Keep Core constants locked to legacy JA2 enums.
+		static_assert(Core::kMaterialWoodWall == MATERIAL_WOOD_WALL, "MATERIAL_WOOD_WALL mismatch");
+		static_assert(Core::kMaterialPlywoodWall == MATERIAL_PLYWOOD_WALL, "MATERIAL_PLYWOOD_WALL mismatch");
+		static_assert(Core::kMaterialLiveWood == MATERIAL_LIVE_WOOD, "MATERIAL_LIVE_WOOD mismatch");
+		static_assert(Core::kMaterialFurniture == MATERIAL_FURNITURE, "MATERIAL_FURNITURE mismatch");
+		static_assert(Core::kMaterialPorcelain == MATERIAL_PORCELAIN, "MATERIAL_PORCELAIN mismatch");
+		static_assert(Core::kMaterialCactus == MATERIAL_CACTUS, "MATERIAL_CACTUS mismatch");
 		static_assert(Core::kMaterialStone == MATERIAL_STONE, "MATERIAL_STONE mismatch");
 		static_assert(Core::kMaterialConcrete1 == MATERIAL_CONCRETE1, "MATERIAL_CONCRETE1 mismatch");
 		static_assert(Core::kMaterialConcrete2 == MATERIAL_CONCRETE2, "MATERIAL_CONCRETE2 mismatch");
 		static_assert(Core::kMaterialRock == MATERIAL_ROCK, "MATERIAL_ROCK mismatch");
+		static_assert(Core::kMaterialRubber == MATERIAL_RUBBER, "MATERIAL_RUBBER mismatch");
+		static_assert(Core::kMaterialSand == MATERIAL_SAND, "MATERIAL_SAND mismatch");
+		static_assert(Core::kMaterialSandbag == MATERIAL_SANDBAG, "MATERIAL_SANDBAG mismatch");
 		static_assert(Core::kMaterialLightMetal == MATERIAL_LIGHT_METAL, "MATERIAL_LIGHT_METAL mismatch");
 		static_assert(Core::kMaterialThickerMetal == MATERIAL_THICKER_METAL, "MATERIAL_THICKER_METAL mismatch");
 		static_assert(Core::kMaterialHeavyMetal == MATERIAL_HEAVY_METAL, "MATERIAL_HEAVY_METAL mismatch");
@@ -77,6 +86,28 @@ namespace BulletRicochet
 			cfg.ubTankChancePct = gGameExternalOptions.ubBulletRicochetTankChance;
 			cfg.ubFragmentChanceScalePct = gGameExternalOptions.ubBulletRicochetFragmentScale;
 			return cfg;
+		}
+
+		Core::PenetrationDeflectionConfig ReadPenetrationDeflectionConfig() noexcept
+		{
+			Core::PenetrationDeflectionConfig cfg = {};
+			cfg.fEnabled = (gGameExternalOptions.fBulletPenetrationDeflection != FALSE);
+			cfg.usChanceModPct = gGameExternalOptions.usBulletPenetrationDeflectionChanceMod;
+			cfg.ubMaxAngleDeg = gGameExternalOptions.ubBulletPenetrationDeflectionMaxAngle;
+			return cfg;
+		}
+
+		bool IsEligiblePenetrationDeflectionBullet(const BULLET* pBullet) noexcept
+		{
+			if (pBullet == nullptr || !pBullet->fReal || pBullet->fFragment)
+			{
+				return false;
+			}
+			if ((pBullet->usFlags & kExcludedBulletFlags) != 0)
+			{
+				return false;
+			}
+			return true;
 		}
 
 		bool IsEligibleBullet(const BULLET* pBullet, const Core::Config& cfg) noexcept
@@ -165,6 +196,68 @@ namespace BulletRicochet
 			}
 			const int roll = static_cast<int>(PreRandom(static_cast<UINT32>(span + 1))) - (span / 2);
 			return (static_cast<double>(roll) / 10.0) * Core::kDegToRad;
+		}
+
+		// Rolls a signed deflection in [0.35 * maxDeg, maxDeg] (random sign) in degrees.
+		double RandomSignedDeflectionDeg(double maxDeg)
+		{
+			if (maxDeg <= 0.0)
+			{
+				return 0.0;
+			}
+			const double minDeg = maxDeg * 0.35;
+			const int span = static_cast<int>((maxDeg - minDeg) * 10.0);
+			const double mag = (span > 0)
+				? (minDeg + static_cast<double>(PreRandom(static_cast<UINT32>(span + 1))) / 10.0)
+				: maxDeg;
+			return (PreRandom(2) == 0) ? mag : -mag;
+		}
+
+		// Applies a penetration deflection roll; returns TRUE if total deviation >= kSignificantDeflectionDeg.
+		BOOLEAN ApplyPenetrationDeflection(BULLET* pBullet, const Core::PenetrationDeflectionEval& eval)
+		{
+			if (eval.chancePct <= 0 || static_cast<int>(PreRandom(100)) >= eval.chancePct)
+			{
+				return FALSE;
+			}
+
+			const double deltaHorizDeg = RandomSignedDeflectionDeg(eval.maxHorizDeg);
+			const double deltaVertRad = RandomScatterRad(eval.maxVertDeg);
+			const double deltaVertDeg = deltaVertRad * Core::kRadToDeg;
+
+			const Core::Vec3 dirWorld = {
+				FixedToDouble(pBullet->qIncrX),
+				FixedToDouble(pBullet->qIncrY),
+				FixedToDouble(pBullet->qIncrZ)
+			};
+
+			Core::Vec3 newIncr = {};
+			double newHorizAngle = 0.0;
+			if (!Core::ComputeDeflectedDirection(
+				dirWorld,
+				deltaHorizDeg * Core::kDegToRad,
+				deltaVertRad,
+				newIncr,
+				newHorizAngle))
+			{
+				return FALSE;
+			}
+
+			pBullet->qIncrX = DoubleToFixed(newIncr.x);
+			pBullet->qIncrY = DoubleToFixed(newIncr.y);
+			pBullet->qIncrZ = DoubleToFixed(newIncr.z);
+			pBullet->ddHorizAngle = newHorizAngle;
+
+			const double totalDeflectionDeg = std::sqrt(deltaHorizDeg * deltaHorizDeg + deltaVertDeg * deltaVertDeg);
+			if (totalDeflectionDeg >= Core::kSignificantDeflectionDeg)
+			{
+				pBullet->fAimed = FALSE;
+				pBullet->sTargetGridNo = NOWHERE;
+				pBullet->sHitBy = 0;
+				pBullet->sOrigGridNo = pBullet->sGridNo;
+				return TRUE;
+			}
+			return FALSE;
 		}
 
 		void EmitStructureHitNonStopping(
@@ -832,5 +925,143 @@ namespace BulletRicochet
 
 		ApplyRicochetState(pBullet, newIncr, newHorizAngle, iNewImpact, pTarget->ubID, 2u);
 		return TRUE;
+	}
+
+	BOOLEAN TryStructurePenetrationDeflection(
+		BULLET* pBullet,
+		const STRUCTURE* pStructure,
+		INT8 bOldLOSIndexX,
+		INT8 bOldLOSIndexY,
+		INT32 iOldCubesZ,
+		INT32 iCurrCubesAboveLevelZ,
+		INT32 iPreHitImpactReduction,
+		INT32 iRemainingImpact)
+	{
+		const Core::PenetrationDeflectionConfig cfg = ReadPenetrationDeflectionConfig();
+		if (!cfg.fEnabled || !IsEligiblePenetrationDeflectionBullet(pBullet) || pStructure == nullptr ||
+			pStructure->pDBStructureRef == nullptr || pStructure->pDBStructureRef->pDBStructure == nullptr)
+		{
+			return FALSE;
+		}
+
+		if ((pStructure->fFlags & (STRUCTURE_PERSON | STRUCTURE_CORPSE | STRUCTURE_ANYFENCE)) != 0)
+		{
+			return FALSE;
+		}
+
+		const UINT8 ubArmour = pStructure->pDBStructureRef->pDBStructure->ubArmour;
+		if (!Core::IsDeflectablePenetrationMaterial(ubArmour))
+		{
+			return FALSE;
+		}
+
+		const INT32 iImpactLost = pBullet->iImpactReduction - iPreHitImpactReduction;
+		const INT32 iImpactBefore = iRemainingImpact + iImpactLost;
+		if (iImpactLost <= 0 || iImpactBefore <= 0)
+		{
+			return FALSE;
+		}
+
+		UINT8 ubAmmoType = 0;
+		if (!ResolveBulletAmmoType(pBullet, ubAmmoType))
+		{
+			return FALSE;
+		}
+
+		const Core::Vec3 dirWorld = {
+			FixedToDouble(pBullet->qIncrX),
+			FixedToDouble(pBullet->qIncrY),
+			FixedToDouble(pBullet->qIncrZ)
+		};
+		const Core::Vec3 normalIso = ExtractStructureNormal(
+			pStructure,
+			pBullet,
+			bOldLOSIndexX,
+			bOldLOSIndexY,
+			iOldCubesZ,
+			iCurrCubesAboveLevelZ,
+			dirWorld);
+		const double grazingDeg = Core::ComputeGrazingAngleDeg(dirWorld, normalIso);
+
+		const Core::AmmoProfile ammo = BuildAmmoProfile(ubAmmoType);
+		const Core::PenetrationDeflectionEval eval = Core::EvaluateStructurePenetrationDeflection(
+			iImpactBefore,
+			iImpactLost,
+			pBullet->iImpact,
+			grazingDeg,
+			ammo,
+			cfg);
+
+		return ApplyPenetrationDeflection(pBullet, eval);
+	}
+
+	void TryWindowPenetrationDeflection(
+		BULLET* pBullet,
+		UINT8 ubWallOrientation)
+	{
+		const Core::PenetrationDeflectionConfig cfg = ReadPenetrationDeflectionConfig();
+		if (!cfg.fEnabled || !IsEligiblePenetrationDeflectionBullet(pBullet))
+		{
+			return;
+		}
+
+		UINT8 ubAmmoType = 0;
+		if (!ResolveBulletAmmoType(pBullet, ubAmmoType))
+		{
+			return;
+		}
+
+		const Core::Vec3 dirWorld = {
+			FixedToDouble(pBullet->qIncrX),
+			FixedToDouble(pBullet->qIncrY),
+			FixedToDouble(pBullet->qIncrZ)
+		};
+
+		Core::Vec3 normalIso = { 0.0, 0.0, 0.0 };
+		if (ubWallOrientation == INSIDE_TOP_RIGHT || ubWallOrientation == OUTSIDE_TOP_RIGHT)
+		{
+			normalIso.x = (dirWorld.x > 0.0) ? -1.0 : 1.0;
+		}
+		else if (ubWallOrientation == INSIDE_TOP_LEFT || ubWallOrientation == OUTSIDE_TOP_LEFT)
+		{
+			normalIso.y = (dirWorld.y > 0.0) ? -1.0 : 1.0;
+		}
+		else
+		{
+			return;
+		}
+
+		const double grazingDeg = Core::ComputeGrazingAngleDeg(dirWorld, normalIso);
+		const Core::AmmoProfile ammo = BuildAmmoProfile(ubAmmoType);
+		const Core::PenetrationDeflectionEval eval = Core::EvaluateWindowPenetrationDeflection(
+			pBullet->iImpact,
+			grazingDeg,
+			ammo,
+			cfg);
+
+		ApplyPenetrationDeflection(pBullet, eval);
+	}
+
+	void TryBodyPenetrationDeflection(
+		BULLET* pBullet,
+		UINT8 ubAmmoType,
+		INT32 iImpactBefore,
+		INT32 iImpactRemaining)
+	{
+		const Core::PenetrationDeflectionConfig cfg = ReadPenetrationDeflectionConfig();
+		if (!cfg.fEnabled || !IsEligiblePenetrationDeflectionBullet(pBullet))
+		{
+			return;
+		}
+
+		const Core::AmmoProfile ammo = BuildAmmoProfile(ubAmmoType);
+		const Core::PenetrationDeflectionEval eval = Core::EvaluateBodyPenetrationDeflection(
+			iImpactBefore,
+			iImpactRemaining,
+			pBullet->iImpact,
+			ammo,
+			cfg);
+
+		ApplyPenetrationDeflection(pBullet, eval);
 	}
 }

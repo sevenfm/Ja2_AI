@@ -1637,6 +1637,10 @@ typedef struct
 	UINT8 ubBulletRicochetHelmetChance;
 	UINT8 ubBulletRicochetTankChance;
 	UINT8 ubBulletRicochetFragmentScale;
+	// sevenfm_AI: bullet penetration deflection options (Ja2_Options.ini [Extended Options])
+	BOOLEAN fBulletPenetrationDeflection;
+	UINT16 usBulletPenetrationDeflectionChanceMod;
+	UINT8 ubBulletPenetrationDeflectionMaxAngle;
 
 } GAME_EXTERNAL_OPTIONS;
 

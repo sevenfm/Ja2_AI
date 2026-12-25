@@ -65,4 +65,30 @@ namespace BulletRicochet
 		INT16 sXPos,
 		INT16 sYPos,
 		INT16 sZPos);
+
+	// Applies post-penetration trajectory deflection after a bullet punches through
+	// a solid structure. Returns TRUE when deflection is significant (>= 4 deg) so
+	// MoveBullet() can end the current tick cleanly for crisp tracer bends.
+	BOOLEAN TryStructurePenetrationDeflection(
+		BULLET* pBullet,
+		const STRUCTURE* pStructure,
+		INT8 bOldLOSIndexX,
+		INT8 bOldLOSIndexY,
+		INT32 iOldCubesZ,
+		INT32 iCurrCubesAboveLevelZ,
+		INT32 iPreHitImpactReduction,
+		INT32 iRemainingImpact);
+
+	// Applies a subtle oblique glass deflection after shattering an intact window.
+	// ubWallOrientation must be captured before BulletHitWindow() deletes the structure.
+	void TryWindowPenetrationDeflection(
+		BULLET* pBullet,
+		UINT8 ubWallOrientation);
+
+	// Applies mild bone/armor exit deflection when a bullet punches through a soldier.
+	void TryBodyPenetrationDeflection(
+		BULLET* pBullet,
+		UINT8 ubAmmoType,
+		INT32 iImpactBefore,
+		INT32 iImpactRemaining);
 }

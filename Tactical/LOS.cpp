@@ -3388,12 +3388,16 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 			if (PreRandom(100) < uiChanceThrough)
 			{
 				// bullet MAY go through
+				// sevenfm_AI: capture pre-body impact for exit deflection scaling
+				INT32 iPreBodyImpact = iImpact;
 				// adjust for bullet going through person
 				iImpact -= CalcBodyImpactReduction(ubAmmoType, ubHitLocation);
 				// adjust for other side of armour!
 				iImpact -= TotalArmourProtection(pTarget, ubHitLocation, iImpact, ubAmmoType, sPreHitOrigGridNo);
 				if (iImpact > 0)
 				{
+					// sevenfm_AI: mild bone/armor deflection on through-body pass-through (before reducing pBullet->iImpact)
+					BulletRicochet::TryBodyPenetrationDeflection(pBullet, ubAmmoType, iPreBodyImpact, iImpact);
 					pBullet->iImpact = (INT8)iImpact;
 					// bullet was NOT stopped
 					fStopped = FALSE;
@@ -7551,6 +7555,9 @@ void MoveBullet( INT32 iBullet )
 										}
 										else
 										{
+											// sevenfm_AI: capture window orientation & intact flag before BulletHitWindow deletes pStructure
+											UINT8 ubWindowOrient = pStructure->ubWallOrientation;
+											BOOLEAN fIntactWindow = !(pStructure->fFlags & STRUCTURE_OPEN);
 											if (pStructure->ubWallOrientation == INSIDE_TOP_RIGHT || pStructure->ubWallOrientation == OUTSIDE_TOP_RIGHT)
 											{
 												if ( pBullet->qIncrX > 0)
@@ -7581,6 +7588,11 @@ void MoveBullet( INT32 iBullet )
 													LocateBullet( pBullet->iBullet );
 													gpLocalStructure[ iStructureLoop ] = NULL;
 												}
+											}
+											// sevenfm_AI: subtle oblique glass deflection on intact windows
+											if (fIntactWindow)
+											{
+												BulletRicochet::TryWindowPenetrationDeflection(pBullet, ubWindowOrient);
 											}
 											// but the bullet keeps on going!!!
 										}
@@ -7674,6 +7686,13 @@ void MoveBullet( INT32 iBullet )
 												// play animation to indicate structure being hit
 												BulletHitStructure( pBullet, pStructure->usStructureID, 1, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, FALSE );
 												gubLocalStructureNumTimesHit[iStructureLoop] = 1;
+
+												// sevenfm_AI: begin - post-penetration deflection through solid structures
+												if (BulletRicochet::TryStructurePenetrationDeflection(pBullet, pStructure, bOldLOSIndexX, bOldLOSIndexY, iOldCubesZ, iCurrCubesAboveLevelZ, iPreHitImpactReduction, iRemainingImpact))
+												{
+													return;
+												}
+												// sevenfm_AI: end
 											}
 										}
 									}

@@ -24,16 +24,29 @@ namespace BulletRicochet
 		constexpr double kPrePenetrationMaxGrazingDeg = 20.0;
 
 		// Legacy MATERIAL_* indices (TileEngine/structure.h) — static_asserted in .cpp.
+		constexpr uint8_t kMaterialWoodWall = 1;
+		constexpr uint8_t kMaterialPlywoodWall = 2;
+		constexpr uint8_t kMaterialLiveWood = 3;
+		constexpr uint8_t kMaterialFurniture = 5;
+		constexpr uint8_t kMaterialPorcelain = 6;
+		constexpr uint8_t kMaterialCactus = 7;
 		constexpr uint8_t kMaterialStone = 11;
 		constexpr uint8_t kMaterialConcrete1 = 12;
 		constexpr uint8_t kMaterialConcrete2 = 13;
 		constexpr uint8_t kMaterialRock = 14;
+		constexpr uint8_t kMaterialRubber = 15;
+		constexpr uint8_t kMaterialSand = 16;
+		constexpr uint8_t kMaterialSandbag = 18;
 		constexpr uint8_t kMaterialLightMetal = 21;
 		constexpr uint8_t kMaterialThickerMetal = 22;
 		constexpr uint8_t kMaterialHeavyMetal = 23;
 		constexpr uint8_t kMaterialIndestructableStone = 24;
 		constexpr uint8_t kMaterialIndestructableMetal = 25;
 		constexpr uint8_t kMaterialThickerMetalScreen = 26;
+
+		// Deflection magnitude (degrees) above which aimed-shot bonuses are cleared
+		// and MoveBullet() ends the current frame cleanly for crisp tracer bends.
+		constexpr double kSignificantDeflectionDeg = 4.0;
 
 		// Legacy TerrainTypeDefines indices (TileEngine/tiledef.h) — static_asserted in .cpp.
 		constexpr uint8_t kTerrainFlatFloor = 2;
@@ -676,6 +689,283 @@ namespace BulletRicochet
 				pitch = (std::max)(-kMaxReflectedPitchRad,
 					(std::min)(std::atan2(r.z, horizLen), kMaxReflectedPitchRad));
 			}
+
+			outHorizAngle = horiz;
+			outIncrWorld.x = std::cos(horiz);
+			outIncrWorld.y = std::sin(horiz);
+			outIncrWorld.z = std::tan(pitch) * kHeightUnitsPerCell;
+			return true;
+		}
+
+		struct PenetrationDeflectionConfig
+		{
+			bool fEnabled;
+			uint16_t usChanceModPct;  // 0..300, default 100
+			uint8_t ubMaxAngleDeg;    // 1..45, default 15
+		};
+
+		struct PenetrationDeflectionEval
+		{
+			int chancePct;
+			double maxHorizDeg;
+			double maxVertDeg;
+		};
+
+		inline PenetrationDeflectionConfig MakeDefaultPenetrationDeflectionConfig() noexcept
+		{
+			PenetrationDeflectionConfig cfg = { true, 100u, 15u };
+			return cfg;
+		}
+
+		// Eligible solid structure materials for post-penetration deflection.
+		// Explicitly excludes soft vegetation (grass/bushes) and cloth.
+		inline bool IsDeflectablePenetrationMaterial(uint8_t ubArmour) noexcept
+		{
+			switch (ubArmour)
+			{
+			case kMaterialWoodWall:
+			case kMaterialPlywoodWall:
+			case kMaterialLiveWood:
+			case kMaterialFurniture:
+			case kMaterialPorcelain:
+			case kMaterialCactus:
+			case kMaterialStone:
+			case kMaterialConcrete1:
+			case kMaterialConcrete2:
+			case kMaterialRock:
+			case kMaterialRubber:
+			case kMaterialSand:
+			case kMaterialSandbag:
+			case kMaterialLightMetal:
+			case kMaterialThickerMetal:
+			case kMaterialHeavyMetal:
+			case kMaterialIndestructableStone:
+			case kMaterialIndestructableMetal:
+			case kMaterialThickerMetalScreen:
+				return true;
+			default:
+				return false;
+			}
+		}
+
+		// Caliber/momentum instability proxy derived from bullet base impact (mod-safe):
+		// smaller/lighter rounds destabilize much more readily than heavy rifle / .50 BMG rounds.
+		inline double ComputeCaliberInstabilityFactor(int iBulletImpact) noexcept
+		{
+			if (iBulletImpact <= 24)
+			{
+				return 1.35;
+			}
+			if (iBulletImpact <= 32)
+			{
+				// 25..32 (5.56 / 5.45 / intermediate small-bore): 1.30 -> 1.10
+				const double t = static_cast<double>(iBulletImpact - 24) / 8.0;
+				return 1.35 - 0.25 * t;
+			}
+			if (iBulletImpact <= 45)
+			{
+				// 33..45 (7.62 NATO / battle rifles): 1.10 -> 0.70
+				const double t = static_cast<double>(iBulletImpact - 32) / 13.0;
+				return 1.10 - 0.40 * t;
+			}
+			return 0.50;
+		}
+
+		inline double ComputeAmmoPenetrationDeflectionFactor(const AmmoProfile& ammo) noexcept
+		{
+			if (ammo.fHighExplosive || ammo.ubExplosionSize > 0 || ammo.fAntiTank ||
+				ammo.fDart || ammo.fKnife || ammo.fMonsterSpit ||
+				ammo.fFlame || ammo.fBlind || ammo.fAirburst)
+			{
+				return 0.0;
+			}
+
+			const double ratio = ComputeStructureHardnessRatio(ammo);
+			if (ratio <= 0.85)
+			{
+				// Pointed hard-core AP / SAP / FMJ rounds yaw and glance off barriers readily.
+				return 1.25;
+			}
+			if (ratio >= 1.5 || !ammo.fCanGoThrough)
+			{
+				// Soft expanding HP rounds deform/slow rather than glancing sideways like AP.
+				return 0.60;
+			}
+			return 1.00;
+		}
+
+		inline PenetrationDeflectionEval EvaluateStructurePenetrationDeflection(
+			int iImpactBefore,
+			int iImpactLost,
+			int iBulletBaseImpact,
+			double grazingDeg,
+			const AmmoProfile& ammo,
+			const PenetrationDeflectionConfig& cfg) noexcept
+		{
+			const PenetrationDeflectionEval none = { 0, 0.0, 0.0 };
+			if (!cfg.fEnabled || cfg.usChanceModPct == 0 || cfg.ubMaxAngleDeg == 0)
+			{
+				return none;
+			}
+			if (iImpactBefore <= 0 || iImpactLost <= 0)
+			{
+				return none;
+			}
+
+			const double ammoFactor = ComputeAmmoPenetrationDeflectionFactor(ammo);
+			if (ammoFactor <= 0.0)
+			{
+				return none;
+			}
+
+			// Barrier resistance ratio rho = lost / before in (0, 1).
+			// Light barriers (rho < 0.25) are overmatched and do not deflect the bullet.
+			const double rho = (std::min)(0.99,
+				static_cast<double>(iImpactLost) / static_cast<double>(iImpactBefore));
+			if (rho < 0.25)
+			{
+				return none;
+			}
+
+			const double stress = (rho - 0.25) / 0.75; // 0..1
+			const double caliberFactor = ComputeCaliberInstabilityFactor(iBulletBaseImpact);
+
+			// Oblique penetrations (< 60 deg from surface plane) deflect more than straight 90 deg hits.
+			double obliqueFrac = 0.0;
+			if (grazingDeg < 60.0)
+			{
+				obliqueFrac = (std::min)(1.0, (60.0 - (std::max)(0.0, grazingDeg)) / 40.0);
+			}
+			const double obliqueFactor = 1.0 + 0.45 * obliqueFrac;
+
+			// Base chance scales quadratically with barrier stress: ~10% at rho=0.25 -> ~85% near rho=1.0.
+			const double baseChance = 10.0 + 75.0 * stress * (0.4 + 0.6 * stress);
+			const double rawChance = baseChance * caliberFactor * ammoFactor * obliqueFactor *
+				(static_cast<double>(cfg.usChanceModPct) / 100.0);
+
+			const int chancePct = (std::max)(0, (std::min)(static_cast<int>(std::lround(rawChance)), 95));
+			if (chancePct <= 0)
+			{
+				return none;
+			}
+
+			const double maxCfgAngle = static_cast<double>(cfg.ubMaxAngleDeg);
+			const double caliberAngleScale = (std::max)(0.50, (std::min)(caliberFactor, 1.20));
+			const double ammoAngleScale = (std::max)(0.70, (std::min)(ammoFactor, 1.15));
+			const double maxHoriz = (std::max)(1.0, (std::min)(maxCfgAngle,
+				maxCfgAngle * (0.20 + 0.80 * stress) * caliberAngleScale * ammoAngleScale * (0.85 + 0.30 * obliqueFrac)));
+			const double maxVert = maxHoriz * 0.40;
+
+			return { chancePct, maxHoriz, maxVert };
+		}
+
+		// Intact glass window: tiny 1-3 deg nudge only on oblique hits by non-heavy calibers.
+		inline PenetrationDeflectionEval EvaluateWindowPenetrationDeflection(
+			int iBulletBaseImpact,
+			double grazingDeg,
+			const AmmoProfile& ammo,
+			const PenetrationDeflectionConfig& cfg) noexcept
+		{
+			const PenetrationDeflectionEval none = { 0, 0.0, 0.0 };
+			if (!cfg.fEnabled || cfg.usChanceModPct == 0 || cfg.ubMaxAngleDeg == 0)
+			{
+				return none;
+			}
+			// Heavy rounds punch straight through glass; perpendicular hits stay straight.
+			if (iBulletBaseImpact >= 42 || grazingDeg >= 60.0)
+			{
+				return none;
+			}
+
+			const double ammoFactor = ComputeAmmoPenetrationDeflectionFactor(ammo);
+			if (ammoFactor <= 0.0)
+			{
+				return none;
+			}
+
+			const double obliqueFrac = (std::min)(1.0, (60.0 - (std::max)(0.0, grazingDeg)) / 45.0);
+			const double caliberFactor = ComputeCaliberInstabilityFactor(iBulletBaseImpact);
+			const double rawChance = (12.0 + 28.0 * obliqueFrac) * caliberFactor * ammoFactor *
+				(static_cast<double>(cfg.usChanceModPct) / 100.0);
+
+			const int chancePct = (std::max)(0, (std::min)(static_cast<int>(std::lround(rawChance)), 65));
+			if (chancePct <= 0)
+			{
+				return none;
+			}
+
+			const double capAngle = (std::min)(3.0, static_cast<double>(cfg.ubMaxAngleDeg) * 0.25);
+			const double maxHoriz = (std::max)(1.0, (std::min)(capAngle, 1.0 + 2.0 * obliqueFrac));
+			return { chancePct, maxHoriz, maxHoriz * 0.40 };
+		}
+
+		// Through-body pass-through: mild bone/armor exit deflection when a bullet exits a soldier.
+		inline PenetrationDeflectionEval EvaluateBodyPenetrationDeflection(
+			int iImpactBefore,
+			int iImpactRemaining,
+			int iBulletBaseImpact,
+			const AmmoProfile& ammo,
+			const PenetrationDeflectionConfig& cfg) noexcept
+		{
+			const PenetrationDeflectionEval none = { 0, 0.0, 0.0 };
+			if (!cfg.fEnabled || cfg.usChanceModPct == 0 || cfg.ubMaxAngleDeg == 0)
+			{
+				return none;
+			}
+			if (iImpactBefore <= 0 || iImpactRemaining <= 0 || iImpactRemaining >= iImpactBefore)
+			{
+				return none;
+			}
+
+			const double ammoFactor = ComputeAmmoPenetrationDeflectionFactor(ammo);
+			if (ammoFactor <= 0.0)
+			{
+				return none;
+			}
+
+			const double rho = static_cast<double>(iImpactBefore - iImpactRemaining) /
+				static_cast<double>(iImpactBefore);
+			if (rho < 0.25)
+			{
+				return none;
+			}
+
+			const double stress = (rho - 0.25) / 0.75;
+			const double caliberFactor = ComputeCaliberInstabilityFactor(iBulletBaseImpact);
+			const double rawChance = (15.0 + 45.0 * stress) * caliberFactor * ammoFactor *
+				(static_cast<double>(cfg.usChanceModPct) / 100.0);
+
+			const int chancePct = (std::max)(0, (std::min)(static_cast<int>(std::lround(rawChance)), 75));
+			if (chancePct <= 0)
+			{
+				return none;
+			}
+
+			const double bodyCap = (std::min)(8.0, static_cast<double>(cfg.ubMaxAngleDeg) * 0.60);
+			const double maxHoriz = (std::max)(1.0, (std::min)(bodyCap,
+				bodyCap * (0.25 + 0.75 * stress) * (std::min)(1.15, caliberFactor)));
+			return { chancePct, maxHoriz, maxHoriz * 0.40 };
+		}
+
+		// Perturbs dirWorld by (deltaHorizRad, deltaVertRad) in isotropic 3D space,
+		// clamping vertical pitch to +-kMaxReflectedPitchRad and returning JA2 world increments.
+		inline bool ComputeDeflectedDirection(
+			const Vec3& dirWorld,
+			double deltaHorizRad,
+			double deltaVertRad,
+			Vec3& outIncrWorld,
+			double& outHorizAngle) noexcept
+		{
+			const Vec3 d = ToIsotropicDir(dirWorld);
+			if (d.x == 0.0 && d.y == 0.0 && d.z == 0.0)
+			{
+				return false;
+			}
+
+			const double horiz = std::atan2(d.y, d.x) + deltaHorizRad;
+			const double horizLen = std::sqrt(d.x * d.x + d.y * d.y);
+			double pitch = std::atan2(d.z, horizLen) + deltaVertRad;
+			pitch = (std::max)(-kMaxReflectedPitchRad, (std::min)(pitch, kMaxReflectedPitchRad));
 
 			outHorizAngle = horiz;
 			outIncrWorld.x = std::cos(horiz);

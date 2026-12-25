@@ -2395,6 +2395,11 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.ubBulletRicochetTankChance = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_TANK_CHANCE", 50, 0, 100);
 	gGameExternalOptions.ubBulletRicochetFragmentScale = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_FRAGMENT_SCALE", 10, 0, 100);
 	// sevenfm_AI: end
+	// sevenfm_AI: begin - bullet penetration deflection options
+	gGameExternalOptions.fBulletPenetrationDeflection = iniReader.ReadBoolean("Extended Options", "BULLET_PENETRATION_DEFLECTION", TRUE, false);
+	gGameExternalOptions.usBulletPenetrationDeflectionChanceMod = (UINT16)iniReader.ReadInteger("Extended Options", "BULLET_PENETRATION_DEFLECTION_CHANCE_MOD", 100, 0, 300);
+	gGameExternalOptions.ubBulletPenetrationDeflectionMaxAngle = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_PENETRATION_DEFLECTION_MAX_ANGLE", 15, 1, 45);
+	// sevenfm_AI: end
 }
 
 // SANDRO - externalization of all skill trait values and STOMP settings into separate file
