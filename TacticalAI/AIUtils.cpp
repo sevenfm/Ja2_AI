@@ -34,6 +34,7 @@
 #include "Structure Wrap.h"
 #include "Keys.h"
 #include "Rain.h"
+#include "Feature/WindowPathing/WindowPathing.h"
 
 //////////////////////////////////////////////////////////////////////////////
 // SANDRO - In this file, all APBPConstants[AP_CROUCH] and APBPConstants[AP_PRONE] were changed to GetAPsCrouch() and GetAPsProne()
@@ -705,7 +706,10 @@ BOOLEAN CheckPathForObstacles(SOLDIERTYPE *pSoldier)
 		if (ubCost == TRAVELCOST_FENCE ||
 			ubCost >= TRAVELCOST_SHORE && ubCost <= TRAVELCOST_DEEPWATER ||
 			ubCost == TRAVELCOST_DOOR ||
-			ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W)
+			ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W ||
+			// sevenfm_AI: recognize AI window-jump steps as path obstacles
+			(ubCost == TRAVELCOST_WALL &&
+			WindowPathing::IsSoldierWindowStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)))
 		{
 			return TRUE;
 		}
@@ -748,7 +752,10 @@ BOOLEAN CheckNextPathForObstacles(SOLDIERTYPE *pSoldier)
 	if (ubCost == TRAVELCOST_FENCE ||
 		ubCost >= TRAVELCOST_SHORE && ubCost <= TRAVELCOST_DEEPWATER ||
 		ubCost == TRAVELCOST_DOOR ||
-		ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W)
+		ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W ||
+		// sevenfm_AI: recognize next-step AI window jump as path obstacle
+		(ubCost == TRAVELCOST_WALL &&
+		WindowPathing::IsSoldierWindowStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)))
 	{
 		return TRUE;
 	}

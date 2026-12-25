@@ -624,7 +624,9 @@ INT8 ZombieDecideActionRed(SOLDIERTYPE *pSoldier)
 		!gfHiddenInterrupt )
 	{
 		DebugAI(AI_MSG_TOPIC, pSoldier, String("[try to jump into window]"));
-		if (gGameExternalOptions.fCanJumpThroughWindows &&
+		// sevenfm_AI: zombies use native window pathfinding when AI_WINDOW_PATHFINDING is enabled; keep legacy block as fallback
+		if (!gGameExternalOptions.fAIWindowPathfinding &&
+			gGameExternalOptions.fCanJumpThroughWindows &&
 			gGameExternalOptions.fZombieCanJumpWindows &&
 			(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
 			//!pSoldier->aiData.bUnderFire &&
@@ -1172,7 +1174,9 @@ INT8 ZombieDecideActionBlack(SOLDIERTYPE *pSoldier)
 		pSoldier->bActionPoints > APBPConstants[MAX_AP_CARRIED] )
 	{
 		DebugAI(AI_MSG_TOPIC, pSoldier, String("[try to jump into window]"));
-		if (gGameExternalOptions.fCanJumpThroughWindows &&
+		// sevenfm_AI: zombies use native window pathfinding when AI_WINDOW_PATHFINDING is enabled; keep legacy block as fallback
+		if (!gGameExternalOptions.fAIWindowPathfinding &&
+			gGameExternalOptions.fCanJumpThroughWindows &&
 			gGameExternalOptions.fZombieCanJumpWindows &&
 			(pSoldier->CheckInitialAP() || gfTurnBasedAI) &&
 			//!pSoldier->aiData.bUnderFire &&

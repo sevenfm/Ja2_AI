@@ -2374,6 +2374,8 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.usDynamicAITBMaxDecisionMs = (UINT16)iniReader.ReadInteger("Tactical AI", "DYNAMIC_AI_TB_MAX_DECISION_MS", 500, 50, 5000);
 	gGameExternalOptions.usDynamicAITBAvgSoldierMs = (UINT16)iniReader.ReadInteger("Tactical AI", "DYNAMIC_AI_TB_AVG_SOLDIER_MS", 500, 20, 5000);
 	gGameExternalOptions.usDynamicAIRTMaxDecisionMs = (UINT16)iniReader.ReadInteger("Tactical AI", "DYNAMIC_AI_RT_MAX_DECISION_MS", 40, 10, 500);
+	// sevenfm_AI: native AI window pathfinding toggle
+	gGameExternalOptions.fAIWindowPathfinding = iniReader.ReadBoolean("Tactical AI", "AI_WINDOW_PATHFINDING", TRUE, false);
 }
 
 // SANDRO - externalization of all skill trait values and STOMP settings into separate file

@@ -2693,6 +2693,9 @@ static BOOLEAN HandleAniCode_EndOfAnimStanceChain_499( SOLDIERTYPE *pSoldier )
 
 				if ( pSoldier->pathing.usPathIndex == pSoldier->pathing.usPathDataSize )
 				{
+					// sevenfm_AI: always release lock counter even when jumping directly onto sFinalDestination
+					pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
+
 					// Stop, don't do anything.....
 					// 0verhaul:	Only if not at the final destination
 					// Another reason for rebuilding the animation system.	This should be part of a common

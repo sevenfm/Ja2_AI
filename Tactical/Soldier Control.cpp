@@ -96,6 +96,7 @@
 #include "Music Control.h"
 #include "Ambient Control.h"
 #include "TacticalActionHandlers.h"
+#include "Feature/WindowPathing/WindowPathing.h"
 
 // travnik: interactive actions - Flugente port (r8278)
 #include "Feature/InteractiveActions/InteractiveActions.h"
@@ -7193,6 +7194,79 @@ void SOLDIERTYPE::BeginSoldierJumpWindowAI(void)
 		CancelAIAction(this, TRUE);
 	}
 }
+
+// sevenfm_AI: begin - path-driven window jump triggered from HandleGotoNewGridNo
+BOOLEAN SOLDIERTYPE::BeginSoldierJumpWindowPath(INT8 bDirection, INT32 sDestGridNo, BOOLEAN fIntactWindow, BOOLEAN* pfTeleported)
+{
+	if (pfTeleported != NULL)
+	{
+		*pfTeleported = FALSE;
+	}
+
+	if (this->pathing.bLevel != 0 ||
+		(bDirection != NORTH && bDirection != EAST && bDirection != SOUTH && bDirection != WEST) ||
+		TileIsOutOfBounds(sDestGridNo))
+	{
+		return FALSE;
+	}
+
+	INT32 sWindowGridNo = WindowPathing::GetWindowStructureGridNo(sDestGridNo, bDirection);
+	if (TileIsOutOfBounds(sWindowGridNo) ||
+		!IsJumpableWindowPresentAtGridNo(sWindowGridNo, bDirection, gGameExternalOptions.fCanJumpThroughClosedWindows))
+	{
+		return FALSE;
+	}
+
+	if (fIntactWindow && gGameExternalOptions.fCanJumpThroughClosedWindows)
+	{
+		if (IsJumpableWindowPresentAtGridNo(sWindowGridNo, bDirection, TRUE) &&
+			!IsJumpableWindowPresentAtGridNo(sWindowGridNo, bDirection, FALSE))
+		{
+			STRUCTURE * pStructure = FindStructure(sWindowGridNo, STRUCTURE_WALLNWINDOW);
+			if (pStructure && !(pStructure->fFlags & STRUCTURE_OPEN))
+			{
+				WindowHit(sWindowGridNo, pStructure->usStructureID, (bDirection == SOUTH || bDirection == EAST), TRUE, PlayerCanHearNoise(this));
+				this->SoldierTakeDamage(0, 2 + 2 * Random(4), 0, 1000, TAKE_DAMAGE_ELECTRICITY, NOBODY, sWindowGridNo, 0, TRUE);
+				if (this->stats.bLife < OKLIFE || this->bCollapsed)
+				{
+					return FALSE;
+				}
+			}
+		}
+	}
+
+	if (IsAnimationValidForBodyType(this, JUMPWINDOWS) == FALSE)
+	{
+		INT32 sSavedFinalDest = this->pathing.sFinalDestination;
+		if (FindBackpackOnSoldier(this) != ITEM_NOT_FOUND)
+			DeductPoints(this, GetAPsToJumpThroughWindows(this, TRUE), GetBPsToJumpThroughWindows(this, TRUE), SP_MOVEMENT_INTERRUPT);
+		else
+			DeductPoints(this, GetAPsToJumpThroughWindows(this, FALSE), GetBPsToJumpThroughWindows(this, FALSE), SP_MOVEMENT_INTERRUPT);
+
+		this->EVENT_SetSoldierDirection((UINT16)bDirection);
+		UnMarkMovementReserved(this);
+		if (!TeleportSoldier(this, sDestGridNo, TRUE))
+		{
+			this->pathing.sFinalDestination = sSavedFinalDest;
+			return FALSE;
+		}
+		this->pathing.sFinalDestination = sSavedFinalDest;
+		if (pfTeleported != NULL)
+		{
+			*pfTeleported = TRUE;
+		}
+		return TRUE;
+	}
+
+	this->sTempNewGridNo = sDestGridNo;
+	this->flags.fDontChargeTurningAPs = TRUE;
+	EVENT_InternalSetSoldierDesiredDirection(this, (UINT8)bDirection, FALSE, this->usAnimState);
+	this->flags.fTurningUntilDone = TRUE;
+	this->flags.bTurningFromPronePosition = TURNING_FROM_PRONE_OFF;
+	this->usPendingAnimation = JUMPWINDOWS;
+	return TRUE;
+}
+// sevenfm_AI: end
 
 //---legion by JAzz---------------------------------------
 

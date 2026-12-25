@@ -40,6 +40,7 @@
 #include "Boxing.h"
 #include "Render Fun.h"
 #include "Meanwhile.h"
+#include "Feature/WindowPathing/WindowPathing.h"
 //rain
 //#define BREATH_GAIN_REDUCTION_PER_RAIN_INTENSITY 25
 //end rain
@@ -113,6 +114,15 @@ INT16 TerrainActionPoints(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, INT8 
 
 	if (sSwitchValue >= TRAVELCOST_BLOCKED && sSwitchValue != TRAVELCOST_DOOR)
 	{
+		// sevenfm_AI: return window-jump AP cost for eligible AI window steps
+		if (sSwitchValue == TRAVELCOST_WALL &&
+			WindowPathing::IsSoldierWindowStep(pSoldier, sGridNo, bDir, bLevel, pSoldier->usMovementMode, NULL))
+		{
+			if (FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
+				return(GetAPsToJumpThroughWindows(pSoldier, TRUE));
+			else
+				return(GetAPsToJumpThroughWindows(pSoldier, FALSE));
+		}
 		return(-1);	// Cost too much to be considered!
 	}
 
@@ -285,6 +295,16 @@ INT16 TerrainBreathPoints(SOLDIERTYPE * pSoldier, INT32 sGridNo, INT8 bDir, UINT
 			iPoints = APBPConstants[BP_MOVEMENT_FLAT];
 			break;
 		}
+		// sevenfm_AI: return window-jump BP cost for eligible AI window steps
+		if (ubMovementCost == TRAVELCOST_WALL &&
+			WindowPathing::IsSoldierWindowStep(pSoldier, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, NULL))
+		{
+			if (FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
+				iPoints = APBPConstants[BP_JUMPFENCEBPACK];
+			else
+				iPoints = APBPConstants[BP_JUMPFENCE];
+			break;
+		}
 		/*
 		#ifdef TESTVERSION
 		NumMessage("ERROR: TerrainBreathPoints: Unrecognized grid cost = ",
@@ -444,7 +464,15 @@ INT16 ActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, UINT16 us
 	// r8635
 	// silversurfer: after we jump over a fence we end in crouched stance so we have to spend AP to get back to the original stance.
 	// Also we have to spend AP to get up before jumping.
-	if (sSwitchValue == TRAVELCOST_FENCE)
+	// sevenfm_AI: reject wall steps that are not eligible for the requested movement mode (e.g. CRAWLING)
+	if (sSwitchValue == TRAVELCOST_WALL &&
+		!WindowPathing::IsSoldierWindowStep(pSoldier, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, NULL))
+	{
+		return 100;
+	}
+
+	// sevenfm_AI: treat eligible AI window steps identically to fences for stance-transition APs
+	if (sSwitchValue == TRAVELCOST_FENCE || sSwitchValue == TRAVELCOST_WALL)
 	{
 		switch (usMovementMode)
 		{
@@ -654,7 +682,16 @@ INT16 EstimateActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, U
 	// Get switch value...
 	sSwitchValue = gubWorldMovementCosts[sGridNo][bDir][pSoldier->pathing.bLevel];
 
-	if (sSwitchValue == TRAVELCOST_FENCE)
+	// sevenfm_AI: begin - include single-step running restart cost for AI window jumps
+	if (sSwitchValue == TRAVELCOST_WALL &&
+		WindowPathing::IsSoldierWindowStep(pSoldier, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, NULL))
+	{
+		if ((bPathIndex + 1) < bPathLength && usMovementMode == RUNNING)
+		{
+			sPoints += GetAPsStartRun(pSoldier);
+		}
+	}
+	else if (sSwitchValue == TRAVELCOST_FENCE)
 	{
 		// If we are changing stance ( either before or after getting there....
 		// We need to reflect that...

@@ -30,6 +30,7 @@
 #include "Structure Wrap.h"
 #include "Keys.h"
 #include "Rain.h"
+#include "Feature/WindowPathing/WindowPathing.h"
 
 // sevenfm_AI: high-resolution timer for ClosestReachableDisturbance performance telemetry (only queried when gfLogsEnabled; rebase QPC ticks to prevent INT64 overflow)
 static INT64 GetOppPerfUs(void)
@@ -371,14 +372,15 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 
 				//DebugAI(AI_MSG_INFO, pSoldier, String("check tile %d in a room %d", cnt, RoomNo(cnt)));
 				// check tiles around this spot
-				for (ubDirection = 0; ubDirection < NUM_WORLD_DIRECTIONS; ubDirection++)
+				// sevenfm_AI: windows are cardinal-only; use O(1) runtime window flag check
+				for (ubDirection = 0; ubDirection < NUM_WORLD_DIRECTIONS; ubDirection += 2)
 				{
 					sNewSpot = NewGridNo(cnt, DirectionInc(ubDirection));
 
 					// check if we can jump into this room here
 					if (sNewSpot != cnt &&
 						!InARoom(sNewSpot, NULL) &&
-						CheckWindow(cnt, ubDirection, gGameExternalOptions.fCanJumpThroughClosedWindows) &&
+						WindowPathing::HasJumpableWindowFromTile(cnt, ubDirection, gGameExternalOptions.fCanJumpThroughClosedWindows) &&
 						IsLocationSittable(sNewSpot, bLevel))
 					{
 						//DebugAI(AI_MSG_INFO, pSoldier, String("found jumpable spot %d in a room %d", sNewSpot, RoomNo(sNewSpot)));

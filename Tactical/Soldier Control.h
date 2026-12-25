@@ -1811,6 +1811,8 @@ public:
 
 	// sevenfm:
 	void BeginSoldierJumpWindowAI(void);
+	// sevenfm_AI: path-driven AI window jump helper (returns TRUE if animated jump started, FALSE if teleported/aborted)
+	BOOLEAN BeginSoldierJumpWindowPath(INT8 bDirection, INT32 sDestGridNo, BOOLEAN fIntactWindow, BOOLEAN* pfTeleported);
 	void BreakWindow(void);
 	BOOLEAN CanBreakWindow(void);
 	BOOLEAN CanStartDrag(void);

@@ -16,6 +16,7 @@
 #include "Soldier Functions.h"		// added by Flugente
 #include "Structure Wrap.h"			// sevenfm
 #include "strategicmap.h"
+#include "Feature/WindowPathing/WindowPathing.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -644,12 +645,23 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 		//
 		//ubAPsLeft = pSoldier->bActionPoints - PathCost(pSoldier,sTempDest,FALSE,FALSE,FALSE,FALSE,FALSE);
 
+		// sevenfm_AI: begin - detect AI window steps and enforce turn-based full-AP hold for human AI
+		UINT8 ubStepMoveCost = gubWorldMovementCosts[sTempDest][ubStepDir][pSoldier->pathing.bLevel];
+		BOOLEAN fWindowStep = (ubStepMoveCost == TRAVELCOST_WALL &&
+			WindowPathing::IsSoldierWindowStep(pSoldier, sTempDest, (INT8)ubStepDir, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)) ? TRUE : FALSE;
+		if (fWindowStep && !WindowPathing::IsWindowJumpAllowedNow(pSoldier, gfTurnBasedAI, (sLoop == pSoldier->pathing.usPathIndex)))
+		{
+			break;			// stop in front of window; human AI waits for full APs next turn
+		}
+		// sevenfm_AI: end
+
 		if (gfTurnBasedAI)
 		{
 			// if we're just starting the "costing" process (first gridno)
 			if (sLoop == pSoldier->pathing.usPathIndex)
 			{
-				if (pSoldier->usMovementMode == RUNNING)
+				// sevenfm_AI: skip start-run AP charge when first step is a window jump (matches PlotPath)
+				if (pSoldier->usMovementMode == RUNNING && !fWindowStep)
 				{
 					sAPCost += GetAPsStartRun( pSoldier ); // changed by SANDRO
 				}
@@ -668,7 +680,6 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 		// sevenfm: jump over fence fix from Ja2cw
 		// sevenfm_AI: check TRAVELCOST_FENCE directly (matching FindBestPath/Overhead) and only record legal stopping tiles in sGoToGrid
 		BOOLEAN fLegalStop = LegalNPCDestination(pSoldier, sTempDest, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0) ? TRUE : FALSE;
-		UINT8 ubStepMoveCost = gubWorldMovementCosts[sTempDest][ubStepDir][pSoldier->pathing.bLevel];
 		BOOLEAN fJumpableFenceStep = (ubStepMoveCost == TRAVELCOST_FENCE || IsJumpableFencePresentAtGridNo(sTempDest)) ? TRUE : FALSE;
 		if (!fLegalStop && (!fJumpableFenceStep || pSoldier->usMovementMode == CRAWLING))
 			break;           // quit here, sGoToGrid is where we are going

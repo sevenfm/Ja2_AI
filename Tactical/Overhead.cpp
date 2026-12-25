@@ -126,6 +126,7 @@
 #include "XML.h"
 // travnik: reserved ContainerLoot lock template initialization.
 #include "Feature/ContainerLoot/ContainerLootSecurity.h"
+#include "Feature/WindowPathing/WindowPathing.h"
 
 // OJW - 20090419
 UINT8   giMAXIMUM_NUMBER_OF_PLAYER_MERCS = CODE_MAXIMUM_NUMBER_OF_PLAYER_MERCS;
@@ -2173,6 +2174,73 @@ BOOLEAN HandleGotoNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving, BOOLE
 
         return( FALSE );
     }
+    // sevenfm_AI: begin - execute seamless AI window jump along plotted path
+    else if ( gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ] == TRAVELCOST_WALL &&
+        WindowPathing::IsSoldierWindowStep( pSoldier, usNewGridNo, (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], pSoldier->pathing.bLevel, usAnimState, NULL ) )
+    {
+        INT8 bWindowDir = (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ];
+        BOOLEAN fIntactWindow = FALSE;
+        WindowPathing::IsSoldierWindowStep( pSoldier, usNewGridNo, bWindowDir, pSoldier->pathing.bLevel, usAnimState, &fIntactWindow );
+
+        sAPCost = ActionPointCost( pSoldier, usNewGridNo, bWindowDir, usAnimState );
+        sBPCost = TerrainBreathPoints( pSoldier, usNewGridNo, bWindowDir, usAnimState );
+
+        if ( EnoughPoints( pSoldier, sAPCost, sBPCost, FALSE ) )
+        {
+            if ( HandleNextTile( pSoldier, bWindowDir, usNewGridNo, pSoldier->pathing.sFinalDestination ) )
+            {
+                BOOLEAN fTeleported = FALSE;
+                BOOLEAN fHasAnim = IsAnimationValidForBodyType( pSoldier, JUMPWINDOWS );
+                if ( fHasAnim )
+                {
+                    pSoldier->flags.uiStatusFlags |= SOLDIER_LOCKPENDINGACTIONCOUNTER;
+                    pSoldier->SoldierGotoStationaryStance( );
+                }
+
+                if ( pSoldier->BeginSoldierJumpWindowPath( bWindowDir, usNewGridNo, fIntactWindow, &fTeleported ) )
+                {
+                    if ( fTeleported )
+                    {
+                        pSoldier->pathing.usPathIndex++;
+                        if ( pSoldier->pathing.usPathIndex < pSoldier->pathing.usPathDataSize &&
+                            pSoldier->sGridNo != pSoldier->pathing.sFinalDestination &&
+                            !pSoldier->flags.fNoAPToFinishMove )
+                        {
+                            pSoldier->EVENT_InitNewSoldierAnim( pSoldier->usMovementMode, 0, FALSE );
+                        }
+                        else
+                        {
+                            pSoldier->SoldierGotoStationaryStance( );
+                            (*pfKeepMoving) = FALSE;
+                        }
+                    }
+                    else
+                    {
+                        // Do NOT pre-increment usPathIndex here: window is 1 step, and
+                        // Soldier Ani.cpp increments usPathIndex once when fContinueMoveAfterStanceChange == 2 finishes.
+                        pSoldier->flags.fContinueMoveAfterStanceChange = 2;
+                    }
+                }
+                else
+                {
+                    if ( fHasAnim )
+                    {
+                        pSoldier->flags.uiStatusFlags &= (~SOLDIER_LOCKPENDINGACTIONCOUNTER);
+                    }
+                    UnMarkMovementReserved( pSoldier );
+                    (*pfKeepMoving) = FALSE;
+                }
+            }
+        }
+        else
+        {
+            HaltGuyFromNewGridNoBecauseOfNoAPs( pSoldier );
+            (*pfKeepMoving) = FALSE;
+        }
+
+        return( FALSE );
+    }
+    // sevenfm_AI: end
     else if ( InternalDoorTravelCost( pSoldier, usNewGridNo, gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ], (BOOLEAN) (pSoldier->bTeam == OUR_TEAM), NULL, TRUE ) == TRAVELCOST_DOOR )
     {
         STRUCTURE * pStructure;

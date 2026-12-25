@@ -1618,6 +1618,8 @@ typedef struct
 	UINT16 usDynamicAITBMaxDecisionMs;
 	UINT16 usDynamicAITBAvgSoldierMs;
 	UINT16 usDynamicAIRTMaxDecisionMs;
+	// sevenfm_AI: native AI window pathfinding toggle
+	BOOLEAN fAIWindowPathfinding;
 
 } GAME_EXTERNAL_OPTIONS;
 

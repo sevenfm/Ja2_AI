@@ -2931,6 +2931,8 @@ void WindowHit(INT32 sGridNo, UINT16 usStructureID, BOOLEAN fBlowWindowSouth, BO
 
 	if (pWallAndWindowInDB->ubArmour == MATERIAL_THICKER_METAL_WITH_SCREEN_WINDOWS)
 	{
+		// sevenfm_AI: refresh local movement/window flags even for screen windows
+		RecompileLocalMovementCosts( sGridNo );
 		// don't play any sort of animation or sound
 		return;
 	}
@@ -2982,9 +2984,8 @@ void WindowHit(INT32 sGridNo, UINT16 usStructureID, BOOLEAN fBlowWindowSouth, BO
 	AniParams.uiFlags							= ANITILE_FORWARD;
 
 	pNode = CreateAnimationTile( &AniParams );
-	//ddd window{
-	CompileWorldMovementCosts();
-	//ddd window}
+	// sevenfm_AI: use local movement/window flag recompilation instead of full-map recompile on window shatter
+	RecompileLocalMovementCosts( sGridNo );
 	if (fSound)
 	{
 		PlayJA2Sample(GLASS_SHATTER1 + Random(2), RATE_11025, MIDVOLUME, 1, SoundDir(sGridNo));

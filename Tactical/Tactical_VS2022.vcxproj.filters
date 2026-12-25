@@ -52,6 +52,15 @@
     <Filter Include="InitialInventory\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556608}</UniqueIdentifier>
     </Filter>
+    <Filter Include="WindowPathing">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WindowPathing\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WindowPathing\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660C}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -419,6 +428,12 @@
     </ClInclude>
     <ClInclude Include="..\Feature\InitialInventory\InitialInventoryOptimizer.h">
       <Filter>InitialInventory\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WindowPathing\WindowPathingCore.h">
+      <Filter>WindowPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WindowPathing\WindowPathing.h">
+      <Filter>WindowPathing\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -940,6 +955,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryOptimizer.cpp">
       <Filter>InitialInventory\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\WindowPathing\WindowPathing.cpp">
+      <Filter>WindowPathing\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

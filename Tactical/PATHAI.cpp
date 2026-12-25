@@ -50,6 +50,7 @@
 
 #include "LOS.h"  //ddd
 #include "Feature/AIVisibilityMap/AIVisibilityMap.h"
+#include "Feature/WindowPathing/WindowPathing.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -229,7 +230,7 @@ static void EnsureAIUnreachCacheFresh(void)
 	}
 }
 
-static UINT16 BuildAIPathCapsFlags(SOLDIERTYPE *s, INT8 bLevel, BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer)
+static UINT16 BuildAIPathCapsFlags(SOLDIERTYPE *s, INT8 bLevel, BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer, BOOLEAN fCanJumpOpenWindow, BOOLEAN fCanJumpClosedWindow)
 {
 	UINT16 usCaps = 0;
 	if (fPathAroundPeople) usCaps |= (1u << 0);
@@ -243,6 +244,9 @@ static UINT16 BuildAIPathCapsFlags(SOLDIERTYPE *s, INT8 bLevel, BOOLEAN fPathAro
 	if ((!(s->flags.uiStatusFlags & SOLDIER_PC) || gTacticalStatus.fAutoBandageMode || (s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL)) && !InGasSpot(s, s->sGridNo, bLevel)) usCaps |= (1u << 8);
 	if (s->WearsGasMask() || s->HasGasMask()) usCaps |= (1u << 9);
 	if (s->flags.uiStatusFlags & (SOLDIER_MONSTER | SOLDIER_ANIMAL)) usCaps |= (1u << 10);
+	// sevenfm_AI: distinguish AI window-jump capabilities in unreachable path cache
+	if (fCanJumpOpenWindow) usCaps |= (1u << 11);
+	if (fCanJumpClosedWindow) usCaps |= (1u << 12);
 	return usCaps;
 }
 
@@ -319,7 +323,7 @@ static BOOLEAN IsAIPathTileBlockedByHazard(SOLDIERTYPE *s, INT32 sTile, INT8 bLe
 
 // Conservative reverse bounded BFS from sDestination: rejects tiles blocked by hazards or trapped in isolated pockets (< AI_LOCAL_BFS_LIMIT tiles) before running full A*
 static BOOLEAN CheckDestLocallyReachable(SOLDIERTYPE *s, INT32 iOrigination, INT32 sDestination, INT8 bLevel,
-	BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer)
+	BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer, BOOLEAN fCanJumpOpenWindow, BOOLEAN fCanJumpClosedWindow)
 {
 	BOOLEAN fNeutralCiv = (s->bTeam == CIV_TEAM && s->ubCivilianGroup == NON_CIV_GROUP && s->ubProfile == NO_PROFILE) ? TRUE : FALSE;
 	BOOLEAN fAvoidDeepWater = (!(s->flags.uiStatusFlags & SOLDIER_PC) && s->ubProfile == NO_PROFILE && s->aiData.bOrders != SEEKENEMY && !DeepWater(s->sGridNo, bLevel) && !s->IsFlanking()) ? TRUE : FALSE;
@@ -417,6 +421,15 @@ static BOOLEAN CheckDestLocallyReachable(SOLDIERTYPE *s, INT32 iOrigination, INT
 			else if ((nextCost == TRAVELCOST_SHORE || nextCost == TRAVELCOST_KNEEDEEP || nextCost == TRAVELCOST_DEEPWATER) && fNonSwimmer)
 			{
 				nextCost = TRAVELCOST_OBSTACLE;
+			}
+			// sevenfm_AI: allow reverse local BFS to traverse jumpable window edges when eligible
+			else if (nextCost == TRAVELCOST_WALL && bLevel == 0 && (fCanJumpOpenWindow || fCanJumpClosedWindow))
+			{
+				UINT8 ubWindowCost = WindowPathing::GetWindowStepTravelCost(s, cur, (INT8)ubFwdDir, bLevel, fCanJumpOpenWindow, fCanJumpClosedWindow, NULL);
+				if (ubWindowCost > 0)
+				{
+					nextCost = ubWindowCost;
+				}
 			}
 
 			if (nextCost >= NOPASS)
@@ -809,6 +822,10 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	BOOLEAN		fPathAroundPeople;
 	BOOLEAN		fConsiderPersonAtDestAsObstacle;
 	BOOLEAN		fGoingThroughDoor = FALSE; // for one tile
+	// sevenfm_AI: per-step flag & capabilities for native AI window pathfinding
+	BOOLEAN		fGoingThroughWindow = FALSE;
+	BOOLEAN		fCanJumpOpenWindow = FALSE;
+	BOOLEAN		fCanJumpClosedWindow = FALSE;
 	BOOLEAN		fContinuousTurnNeeded;
 	BOOLEAN		fCloseGoodEnough;
 	UINT16		usMovementModeToUseForAPs;
@@ -936,6 +953,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	//fNonFenceJumper = !( IS_MERC_BODY_TYPE( s ) ) || (UsingNewInventorySystem() == true && FindBackpackOnSoldier( s ) != ITEM_NOT_FOUND);//Moa: added backpack check
 	fNonFenceJumper = !(IS_MERC_BODY_TYPE(s));
 	fNonSwimmer = !(IS_MERC_BODY_TYPE(s));
+	// sevenfm_AI: evaluate AI window-jump pathfinding capabilities once per FindBestPath call
+	WindowPathing::CanSoldierJumpWindows(s, fPathingForPlayer, usMovementMode, &fCanJumpOpenWindow, &fCanJumpClosedWindow);
 	if (fNonSwimmer)
 	{
 		if (Water(sDestination, bLevel))
@@ -1135,7 +1154,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 		{
 			EnsureAIUnreachCacheFresh();
 			fCanUseUnreachCache = TRUE;
-			usUnreachCaps = BuildAIPathCapsFlags(s, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer);
+			usUnreachCaps = BuildAIPathCapsFlags(s, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer, fCanJumpOpenWindow, fCanJumpClosedWindow);
 			if (LookupAIUnreachCache(iOrigination, sDestination, bLevel, usUnreachCaps, fPathAroundPeople))
 			{
 				gubNPCAPBudget = 0;
@@ -1144,7 +1163,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			}
 		}
 
-		if (!CheckDestLocallyReachable(s, iOrigination, sDestination, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer))
+		if (!CheckDestLocallyReachable(s, iOrigination, sDestination, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer, fCanJumpOpenWindow, fCanJumpClosedWindow))
 		{
 			if (fCanUseUnreachCache)
 			{
@@ -1617,6 +1636,9 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				}
 			}
 
+			// sevenfm_AI: reset per-direction window crossing flag
+			fGoingThroughWindow = FALSE;
+
 			//how much is admission to the next tile
 			if (gfPathAroundObstacles && !fVehicleIgnoreObstacles)
 			{
@@ -1834,6 +1856,20 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 					// creatures and animals can't go in water
 					nextCost = TRAVELCOST_OBSTACLE;
 				}
+				// sevenfm_AI: begin - native AI pathfinding through jumpable window edges
+				else if (nextCost == TRAVELCOST_WALL && bLevel == 0 && (fCanJumpOpenWindow || fCanJumpClosedWindow))
+				{
+					if (!gubNPCAPBudget || WindowPathing::IsWindowJumpAllowedNow(s, gfTurnBasedAI, (curLoc == iOrigination)))
+					{
+						UINT8 ubWindowCost = WindowPathing::GetWindowStepTravelCost(s, newLoc, (INT8)iCnt, bLevel, fCanJumpOpenWindow, fCanJumpClosedWindow, NULL);
+						if (ubWindowCost > 0)
+						{
+							nextCost = ubWindowCost;
+							fGoingThroughWindow = TRUE;
+						}
+					}
+				}
+				// sevenfm_AI: end
 
 				// Apr. '96 - moved up be ahead of AP_Budget stuff
 				if ((nextCost >= NOPASS)) // || ( nextCost == TRAVELCOST_DOOR ) )
@@ -1914,6 +1950,31 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			// NEW Apr 21 by Ian: abort if cost exceeds budget
 			if (gubNPCAPBudget)
 			{
+				// sevenfm_AI: begin - window-jump AP cost replaces normal terrain AP modifiers
+				if (fGoingThroughWindow)
+				{
+					if (FindBackpackOnSoldier(s) != ITEM_NOT_FOUND)
+						ubAPCost = GetAPsToJumpThroughWindows(s, TRUE);
+					else
+						ubAPCost = GetAPsToJumpThroughWindows(s, FALSE);
+
+					switch (usMovementMode)
+					{
+					case RUNNING:
+					case WALKING:
+					case WALKING_WEAPON_RDY:
+					case WALKING_DUAL_RDY:
+					case WALKING_ALTERNATIVE_RDY:
+					case SWATTING:
+						ubAPCost += GetAPsCrouch(s, TRUE);
+						break;
+					default:
+						break;
+					}
+				}
+				else
+				{
+				// sevenfm_AI: end
 				switch (nextCost)
 				{
 				case TRAVELCOST_NONE: ubAPCost = 0;
@@ -2111,6 +2172,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 					ubAPCost += GetAPsToOpenDoor(s);
 					fGoingThroughDoor = FALSE;
 				}
+				// sevenfm_AI: close else branch for non-window AP budget calculation
+				}
 
 				ubNewAPCost = ubCurAPCost + ubAPCost;
 
@@ -2129,7 +2192,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				}
 			}
 			//make the destination look very attractive
-			if (newLoc == iDestination)
+			// sevenfm_AI: keep window step cost on destination tile so doors remain preferred over smashing glass
+			if (newLoc == iDestination && !fGoingThroughWindow)
 				nextCost = 0;
 			//?
 			else if (gfPlotDirectPath && nextCost < NOPASS)
@@ -3031,7 +3095,9 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 			guiPathingData[0] = 0;
 		}
 
-		if (gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_FENCE)
+		if (gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_FENCE ||
+			(gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_WALL &&
+			WindowPathing::IsSoldierWindowStep(pSold, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, NULL)))
 		{
 			if (usMovementMode == RUNNING && pSold->usAnimState != RUNNING)
 			{
@@ -3163,6 +3229,37 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 
 					}
 				}
+				// sevenfm_AI: begin - single-step window jump AP cost in PlotPath
+				else if (sSwitchValue == TRAVELCOST_WALL &&
+					WindowPathing::IsSoldierWindowStep(pSold, sTempGrid, (INT8)guiPathingData[iCnt], pSold->pathing.bLevel, usMovementModeToUseForAPs, NULL))
+				{
+					sPoints = sPoints + sTileCost;
+
+					switch (usMovementModeToUseForAPs)
+					{
+					case RUNNING:
+					case WALKING:
+					case WALKING_WEAPON_RDY:
+					case WALKING_DUAL_RDY:
+					case WALKING_ALTERNATIVE_RDY:
+						sExtraCostStand += GetAPsCrouch(pSold, TRUE);
+						if ((iCnt + 1) < iLastGrid && usMovementModeToUseForAPs == RUNNING)
+						{
+							sExtraCostStand += GetAPsStartRun(pSold);
+						}
+						sPoints = sPoints + sExtraCostStand;
+						break;
+
+					case SWATTING:
+						sExtraCostSwat = GetAPsCrouch(pSold, TRUE);
+						sPoints = sPoints + sExtraCostSwat;
+						break;
+
+					default:
+						break;
+					}
+				}
+				// sevenfm_AI: end
 				else if (sTileCost > 0)
 				{
 					// else, movement is adjusted based on mode...					
