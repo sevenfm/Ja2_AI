@@ -79,6 +79,15 @@
     <Filter Include="WireFencePathing\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556612}</UniqueIdentifier>
     </Filter>
+    <Filter Include="UIPathColor">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556613}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UIPathColor\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556614}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UIPathColor\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556615}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -464,6 +473,12 @@
     </ClInclude>
     <ClInclude Include="..\Feature\WireFencePathing\WireFencePathing.h">
       <Filter>WireFencePathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\UIPathColor\UIPathColorCore.h">
+      <Filter>UIPathColor\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\UIPathColor\UIPathColor.h">
+      <Filter>UIPathColor\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -994,6 +1009,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\WireFencePathing\WireFencePathing.cpp">
       <Filter>WireFencePathing\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\UIPathColor\UIPathColor.cpp">
+      <Filter>UIPathColor\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

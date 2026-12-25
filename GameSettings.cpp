@@ -1112,6 +1112,9 @@ void LoadGameExternalOptions()
 
 	// sevenfm: show cover indicator
 	gGameExternalOptions.ubShowCoverIndicator				= iniReader.ReadInteger("Tactical Interface Settings","SHOW_COVER_INDICATOR", 0, 0, 2);
+
+	// sevenfm_AI: tactical path footprint coloring mode (0=stance reachability, 1=arrival attack AP, 2=tile cover)
+	gGameExternalOptions.ubUIPathColor						= iniReader.ReadInteger("Tactical Interface Settings","UI_PATH_COLOR", 0, 0, 2);
 		
 	// WANNE: Hide the hit count when enemy gets hit
 	gGameExternalOptions.ubEnemyHitCount					= iniReader.ReadInteger("Tactical Interface Settings","ENEMY_HIT_COUNT", 0, 0, 4);

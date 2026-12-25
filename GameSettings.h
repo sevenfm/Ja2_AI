@@ -1266,6 +1266,8 @@ typedef struct
 	//BOOLEAN fHideEnemyHealthText;
 	UINT8 ubShowHealthBarsOnHead;
 	UINT8 ubShowCoverIndicator;
+	// sevenfm_AI: tactical path footprint coloring mode (0=stance, 1=attack AP, 2=cover)
+	UINT8 ubUIPathColor;
 	UINT8 ubShowEnemyHealth;
 
 	UINT8 ubEnemyHitCount;

@@ -53,6 +53,7 @@
 #include "Feature/WindowPathing/WindowPathing.h"
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
 #include "Feature/WireFencePathing/WireFencePathing.h"
+#include "Feature/UIPathColor/UIPathColor.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -3859,10 +3860,27 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 
 		BOOLEAN fVehicle = pSold->IsVehicle() ? TRUE : FALSE;
 		BOOLEAN fRobot = pSold->IsRobot() ? TRUE : FALSE;
-		BOOLEAN fPlotTurnBasedColors = (bPlot && (gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT) && !fRobot) ? TRUE : FALSE;
+		BOOLEAN fTurnBasedPlot = (bPlot && (gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)) ? TRUE : FALSE;
+		UINT8 ubPathColorMode = fTurnBasedPlot ? UIPathColor::GetConfiguredMode() : (UINT8)UIPathColor::PATH_COLOR_MODE_STANCE;
+		UIPathColor::AttackEstimate attackEstimate;
+		attackEstimate.fUseAttackMode = FALSE;
+		attackEstimate.sHipAP = -1;
+		attackEstimate.sRaisedAP = -1;
+		attackEstimate.sFullAimAP = -1;
+
+		if (fTurnBasedPlot && ubPathColorMode == UIPathColor::PATH_COLOR_MODE_ATTACK_AP)
+		{
+			UIPathColor::PrepareAttackEstimate(pSold, usMovementMode, &attackEstimate);
+			if (!attackEstimate.fUseAttackMode)
+			{
+				ubPathColorMode = UIPathColor::PATH_COLOR_MODE_STANCE;
+			}
+		}
+
+		BOOLEAN fPlotStanceColors = (fTurnBasedPlot && ubPathColorMode == UIPathColor::PATH_COLOR_MODE_STANCE && !fRobot) ? TRUE : FALSE;
 		UINT16 usWalkMode = (usMovementMode == WALKING_WEAPON_RDY || usMovementMode == WALKING_DUAL_RDY || usMovementMode == WALKING_ALTERNATIVE_RDY) ? usMovementMode : WALKING;
 
-		if (fPlotTurnBasedColors)
+		if (fPlotStanceColors)
 		{
 			if (!fVehicle)
 			{
@@ -3939,7 +3957,7 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 				}
 			}
 
-			if (fPlotTurnBasedColors && !fWasIgnoreNextCost)
+			if (fPlotStanceColors && !fWasIgnoreNextCost)
 			{
 				if (!fVehicle)
 				{
@@ -3996,8 +4014,16 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 						usTileNum = 1;
 					}
 
-					// sevenfm_AI: begin - select footprint color band from unified AP totals (Blue/Orange/Red for vehicles, Blue/Red for robots)
-					if (fRobot)
+					// sevenfm_AI: begin - select footprint color band according to UI_PATH_COLOR mode (0=stance, 1=attack AP, 2=cover)
+					if (fTurnBasedPlot && ubPathColorMode == UIPathColor::PATH_COLOR_MODE_ATTACK_AP)
+					{
+						sFootOrderIndex = UIPathColor::SelectAttackColorIndex(sPoints, sAPBudget, &attackEstimate);
+					}
+					else if (fTurnBasedPlot && ubPathColorMode == UIPathColor::PATH_COLOR_MODE_COVER)
+					{
+						sFootOrderIndex = UIPathColor::SelectCoverColorIndex(pSold, sTempGrid, sPoints, sAPBudget, (fVehicle || fRobot) ? TRUE : FALSE);
+					}
+					else if (fRobot)
 					{
 						sFootOrderIndex = (sPoints > sAPBudget) ? 4 : 2;
 					}
