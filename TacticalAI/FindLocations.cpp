@@ -5080,9 +5080,10 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	}
 
 	// prepare reachable flags over the exact bounding box we will iterate
+	// sevenfm_AI: limit reachability by distance (iSearchRange) only, not single-turn AP_MAXIMUM, so multi-turn seek spots are considered
 	UINT16 usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_SEEK_OPPONENT);
 	CalcGridSearchBounds(sCurrentGridNo, iSearchRange, &sMaxLeft, &sMaxRight, &sMaxUp, &sMaxDown);
-	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, APBPConstants[AP_MAXIMUM]);
+	BuildPathReachableGrid(pSoldier, iSearchRange, usMovementMode, 0);
 
 	// sevenfm_AI: cache per-building roof climb availability so unclimbable roofs skip expensive evaluation
 	INT8 bRoofClimbReachable[256];
