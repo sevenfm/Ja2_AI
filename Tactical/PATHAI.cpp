@@ -3521,12 +3521,280 @@ void ErasePath(char bEraseOldOne)
 	memset(guiPlottedPath, 0, 256 * sizeof(UINT32));
 }
 
+// sevenfm_AI: begin - shared PlotPath start/step AP helpers used by both sPoints and UI path color bands
+static INT16 ComputePlotPathStartCost(SOLDIERTYPE *pSold, UINT16 usMovementMode, BOOLEAN fReverse, BOOLEAN fFirstStepSkipsStartRun)
+{
+	if (usMovementMode == RUNNING && fReverse)
+	{
+		usMovementMode = WALKING;
+	}
+
+	INT16 sStartCost = MinAPsToStartMovement(pSold, usMovementMode);
+
+	if (fFirstStepSkipsStartRun && usMovementMode == RUNNING && pSold->usAnimState != RUNNING)
+	{
+		sStartCost -= GetAPsStartRun(pSold);
+	}
+
+	return sStartCost;
+}
+
+static INT16 ComputePlotPathStepCost(
+	SOLDIERTYPE *pSold,
+	INT32 sOldGrid,
+	INT32 sTempGrid,
+	INT8 bDir,
+	INT16 sSwitchValue,
+	UINT8 ubTerrainID,
+	INT16 sTileCost,
+	INT32 iCnt,
+	INT32 iLastGrid,
+	UINT16 usMovementMode,
+	INT8 bStealth,
+	BOOLEAN fReverse,
+	BOOLEAN fKneePads,
+	BOOLEAN fScubaFins,
+	INT16 sBackpackMovementPenalty,
+	BOOLEAN *pfSetsIgnoreNext)
+{
+	if (pfSetsIgnoreNext != NULL)
+	{
+		*pfSetsIgnoreNext = FALSE;
+	}
+
+	UINT16 usMovementModeToUseForAPs = usMovementMode;
+	if (usMovementModeToUseForAPs == RUNNING && fReverse)
+	{
+		usMovementModeToUseForAPs = WALKING;
+	}
+
+	// ATE - MAKE MOVEMENT ALWAYS WALK IF IN WATER
+	if (TERRAIN_IS_WATER(ubTerrainID))
+	{
+		usMovementModeToUseForAPs = WALKING;
+	}
+
+	// ATE: If we have a 'special cost, like jump fence...
+	// sevenfm_AI: treat 2-tile AI jump-over steps identically to TRAVELCOST_FENCE (2 steps, bIgnoreNextCost = TRUE)
+	if (sSwitchValue == TRAVELCOST_FENCE ||
+		(sSwitchValue != TRAVELCOST_WALL &&
+		(iCnt + 1) < iLastGrid &&
+		guiPathingData[iCnt + 1] == (UINT32)bDir &&
+		JumpOverPathing::IsSoldierJumpOverStep(pSold, sOldGrid, sTempGrid, bDir, pSold->pathing.bLevel, usMovementModeToUseForAPs, TRUE)))
+	{
+		INT16 sStepCost = sTileCost;
+
+		if (pfSetsIgnoreNext != NULL)
+		{
+			*pfSetsIgnoreNext = TRUE;
+		}
+
+		// If we are changing stance (either before or after getting there), reflect that
+		switch (usMovementModeToUseForAPs)
+		{
+		case RUNNING:
+		case WALKING:
+		case WALKING_WEAPON_RDY:
+		case WALKING_DUAL_RDY:
+		case WALKING_ALTERNATIVE_RDY:
+			// Add cost to stand up after jump
+			sStepCost += GetAPsCrouch(pSold, TRUE);
+			if ((iCnt + 2) < iLastGrid && usMovementModeToUseForAPs == RUNNING)
+			{
+				sStepCost += GetAPsStartRun(pSold);
+			}
+			break;
+
+		case SWATTING:
+			// Add cost to stand up once BEFORE jump
+			sStepCost += GetAPsCrouch(pSold, TRUE);
+			break;
+
+		case CRAWLING:
+			// Add cost to stand up before and go prone again after jumping
+			sStepCost += GetAPsCrouch(pSold, TRUE) + (2 * GetAPsProne(pSold, TRUE));
+			break;
+
+		default:
+			break;
+		}
+
+		return sStepCost;
+	}
+
+	// Single-step AI window jump AP cost
+	if (sSwitchValue == TRAVELCOST_WALL &&
+		WindowPathing::IsSoldierWindowStep(pSold, sTempGrid, bDir, pSold->pathing.bLevel, usMovementModeToUseForAPs, NULL))
+	{
+		INT16 sStepCost = sTileCost;
+
+		switch (usMovementModeToUseForAPs)
+		{
+		case RUNNING:
+		case WALKING:
+		case WALKING_WEAPON_RDY:
+		case WALKING_DUAL_RDY:
+		case WALKING_ALTERNATIVE_RDY:
+			sStepCost += GetAPsCrouch(pSold, TRUE);
+			if ((iCnt + 1) < iLastGrid && usMovementModeToUseForAPs == RUNNING)
+			{
+				sStepCost += GetAPsStartRun(pSold);
+			}
+			break;
+
+		case SWATTING:
+			sStepCost += GetAPsCrouch(pSold, TRUE);
+			break;
+
+		default:
+			break;
+		}
+
+		return sStepCost;
+	}
+
+	if (sTileCost <= 0)
+	{
+		return 0;
+	}
+
+	// Cut-fence steps transition to crouched movement and add GetAPsToCutFence
+	BOOLEAN fPlotCutFenceStep = (sSwitchValue == TRAVELCOST_OBSTACLE &&
+		WireFencePathing::IsSoldierCutFenceStep(pSold, sTempGrid, bDir, pSold->pathing.bLevel, usMovementModeToUseForAPs, NULL)) ? TRUE : FALSE;
+	if (fPlotCutFenceStep)
+	{
+		usMovementModeToUseForAPs = SWATTING;
+	}
+
+	INT16 sMovementAPsCost = sTileCost;
+
+	switch (usMovementModeToUseForAPs)
+	{
+	case RUNNING:
+		sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_RUN];
+		if (pSold->IsVehicle() && (ubTerrainID == PAVED_ROAD || ubTerrainID == DIRT_ROAD) && sMovementAPsCost > 2)
+		{
+			sMovementAPsCost -= 2 * APBPConstants[AP_MAXIMUM] / 100;
+		}
+		break;
+	case WALKING:
+		sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_WALK];
+		if (!(pSold->MercInWater()) && ((gAnimControl[pSold->usAnimState].uiFlags & ANIM_FIREREADY) || (gAnimControl[pSold->usAnimState].uiFlags & ANIM_FIRE)))
+			sMovementAPsCost += APBPConstants[AP_MODIFIER_READY];
+		break;
+	case ROBOT_WALK:
+	case WALKING_ALTERNATIVE_RDY:
+		sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_WALK];
+		break;
+	case WALKING_WEAPON_RDY:
+	case WALKING_DUAL_RDY:
+		sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_WALK] + APBPConstants[AP_MODIFIER_READY];
+		break;
+	case SWATTING:
+		sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_SWAT];
+		break;
+	case CRAWLING:
+		sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_CRAWL];
+		// sevenfm: kneepads help crawling
+		if (fKneePads)
+			sMovementAPsCost -= APBPConstants[AP_MAXIMUM] / 100;
+		break;
+	default:
+		sMovementAPsCost = sTileCost;
+		break;
+	}
+
+	// Check for reverse mode
+	if (fReverse)
+		sMovementAPsCost += APBPConstants[AP_REVERSE_MODIFIER];
+
+	// STOMP traits - Athletics trait decreases movement cost
+	if (HAS_SKILL_TRAIT(pSold, ATHLETICS_NT))
+	{
+		sMovementAPsCost = max(1, (INT16)(((FLOAT)sMovementAPsCost * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
+	}
+
+	// Flugente: dragging someone (aligned with ActionPointCost order in Points.cpp)
+	if (pSold->IsDragging())
+	{
+		sMovementAPsCost = (INT16)(sMovementAPsCost * gItemSettings.fDragAPCostModifier);
+	}
+
+	// Check for backpack
+	sMovementAPsCost += sBackpackMovementPenalty;
+
+	// Moa: scuba fins and swimming background
+	if (fScubaFins)
+	{
+		if (TERRAIN_IS_HIGH_WATER(ubTerrainID))
+			sMovementAPsCost /= 2;
+		else if (pSold->bTeam != ENEMY_TEAM)
+			sMovementAPsCost *= 2;
+	}
+
+	if (TERRAIN_IS_HIGH_WATER(ubTerrainID))
+	{
+		sMovementAPsCost = sMovementAPsCost * (100 + pSold->GetBackgroundValue(BG_SWIMMING)) / 100;
+	}
+
+	// Check for stealth mode
+	if (pSold->bStealthMode || bStealth)
+	{
+		// STOMP traits - Stealthy trait decreases stealth AP modifier
+		if (HAS_SKILL_TRAIT(pSold, STEALTHY_NT))
+		{
+			sMovementAPsCost += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
+		}
+		else
+		{
+			sMovementAPsCost += APBPConstants[AP_STEALTH_MODIFIER];
+		}
+	}
+
+	// moving diagonally
+	if (bDir & 1)
+	{
+		sMovementAPsCost = (INT16)(sMovementAPsCost * 14.0f / 10.0f + 0.5f);
+	}
+
+	// Check if doors if not player's merc (they have to open them manually)
+	if (sSwitchValue == TRAVELCOST_DOOR && pSold->bTeam != OUR_TEAM)
+	{
+		sMovementAPsCost += GetAPsToOpenDoor(pSold) + GetAPsToOpenDoor(pSold); // Include open and close costs!
+	}
+
+	// Add wirecutter AP cost when plotting through an uncut fence/concertina
+	if (fPlotCutFenceStep)
+	{
+		sMovementAPsCost += GetAPsToCutFence(pSold);
+	}
+
+	if (sSwitchValue == TRAVELCOST_NOT_STANDING)
+	{
+		switch (usMovementModeToUseForAPs)
+		{
+		case RUNNING:
+		case WALKING:
+		case WALKING_WEAPON_RDY:
+		case WALKING_DUAL_RDY:
+		case WALKING_ALTERNATIVE_RDY:
+			// charge crouch APs for ducking head!
+			sMovementAPsCost += GetAPsCrouch(pSold, TRUE);
+			break;
+
+		default:
+			break;
+		}
+	}
+
+	return sMovementAPsCost;
+}
+// sevenfm_AI: end
+
 INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlot, INT8 bStayOn, UINT16 usMovementMode, INT8 bStealth, INT8 bReverse, INT16 sAPBudget)
 {
-	INT16 sTileCost, sPoints = 0, sAnimCost = 0;
+	INT16 sTileCost, sPoints = 0;
 	INT16 sPointsWalk = 0, sPointsCrawl = 0, sPointsRun = 0, sPointsSwat = 0;
-	INT16 sExtraCostStand, sExtraCostSwat, sExtraCostCrawl;
-	INT16 sMovementAPsCost = 0; // added by SANDRO
 	INT32 iLastGrid, sTempGrid;
 	INT32 iCnt;
 	INT32 sOldGrid = 0;
@@ -3536,7 +3804,6 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 	UINT16	usTileIndex;
 	UINT16	usTileNum;
 	LEVELNODE	*pNode;
-	UINT16 usMovementModeToUseForAPs;
 	BOOLEAN	bIgnoreNextCost = FALSE;
 	INT32    sTestGridNo;
 
@@ -3561,24 +3828,14 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 	//if ( gfRecalculatingExistingPathCost || FindBestPath( pSold, sDestGridNo, pSold->pathing.bLevel, usMovementMode, bCopyRoute, 0 ) )
 	if (gfRecalculatingExistingPathCost || FindBestPath(pSold, sDestGridNo, pSold->pathing.bLevel, usMovementMode, bCopyRoute, gfEstimatePath ? PATH_IGNORE_PERSON_AT_DEST : 0))
 	{
-		// if soldier would be STARTING to run then he pays a penalty since it takes time to run full speed
-		if (pSold->usAnimState != RUNNING)
-		{
-			// for estimation purposes, always pay penalty
-			sPointsRun = GetAPsStartRun(pSold); // changed by SANDRO
-		}
+		// sevenfm_AI: begin - compute unified start AP for sPoints and UI stance color bands
+		BOOLEAN fReverse = (pSold->bReverse || bReverse) ? TRUE : FALSE;
 
-		//shadooow: a little hack to calculate correct AP cost because game doesn't allow to run in reverse and forces walk mode
-		if (usMovementMode && (pSold->bReverse || bReverse))
+		// Only RUNNING is forced to WALKING in reverse (matches Soldier Control.cpp and Handle UI.cpp)
+		if (usMovementMode == RUNNING && fReverse)
 		{
 			usMovementMode = WALKING;
 		}
-
-		// Add to points, those needed to start from different stance!
-		sPoints = sPoints + MinAPsToStartMovement(pSold, usMovementMode);
-
-		// We should reduce points for starting to run if first tile is a fence...
-		sTestGridNo = NewGridNo(pSold->sGridNo, DirectionInc((UINT8)guiPathingData[0]));
 
 		// WANNE: Quickfix for wrong pathing data (direction). This fixes crash that could rarly occur
 		if ((UINT8)guiPathingData[0] > 7)
@@ -3586,24 +3843,32 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 			guiPathingData[0] = 0;
 		}
 
-		if (gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_FENCE ||
+		// We should reduce points for starting to run if first tile is a fence/window/jump-over/wire-cut...
+		sTestGridNo = NewGridNo(pSold->sGridNo, DirectionInc((UINT8)guiPathingData[0]));
+
+		BOOLEAN fFirstStepSkipsStartRun = (
+			gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_FENCE ||
 			(gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_WALL &&
 			WindowPathing::IsSoldierWindowStep(pSold, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, NULL)) ||
-			// sevenfm_AI: skip start-run AP charge when first step is a 2-tile AI jump-over or AI wire-fence cut
 			(giPathDataSize >= 2 && guiPathingData[1] == guiPathingData[0] &&
 			JumpOverPathing::IsSoldierJumpOverStep(pSold, pSold->sGridNo, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, TRUE)) ||
 			(gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_OBSTACLE &&
-			WireFencePathing::IsSoldierCutFenceStep(pSold, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, NULL)))
-		{
-			if (usMovementMode == RUNNING && pSold->usAnimState != RUNNING)
-			{
-				sPoints -= GetAPsStartRun(pSold); // changed by SANDRO
-			}
-		}
+			WireFencePathing::IsSoldierCutFenceStep(pSold, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, NULL))) ? TRUE : FALSE;
 
-		// r8634
-		//sPoints = sPoints + sAnimCost;
-		//gusAPtsToMove = gusAPtsToMove + sAnimCost;
+		sPoints = ComputePlotPathStartCost(pSold, usMovementMode, fReverse, fFirstStepSkipsStartRun);
+
+		BOOLEAN fSingleStanceUnit = (pSold->IsVehicle() || pSold->IsRobot()) ? TRUE : FALSE;
+		BOOLEAN fPlotTurnBasedColors = (bPlot && (gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT) && !fSingleStanceUnit) ? TRUE : FALSE;
+		UINT16 usWalkMode = (usMovementMode == WALKING_WEAPON_RDY || usMovementMode == WALKING_DUAL_RDY || usMovementMode == WALKING_ALTERNATIVE_RDY) ? usMovementMode : WALKING;
+
+		if (fPlotTurnBasedColors)
+		{
+			sPointsCrawl = ComputePlotPathStartCost(pSold, CRAWLING, fReverse, fFirstStepSkipsStartRun);
+			sPointsSwat = ComputePlotPathStartCost(pSold, SWATTING, fReverse, fFirstStepSkipsStartRun);
+			sPointsWalk = ComputePlotPathStartCost(pSold, usWalkMode, fReverse, fFirstStepSkipsStartRun);
+			sPointsRun = ComputePlotPathStartCost(pSold, RUNNING, fReverse, fFirstStepSkipsStartRun);
+		}
+		// sevenfm_AI: end
 
 		if (bStayOn)
 		{
@@ -3627,9 +3892,6 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 
 		for (iCnt = 0; iCnt < iLastGrid; iCnt++)
 		{
-			sExtraCostStand = 0;
-			sExtraCostSwat = 0;
-			sExtraCostCrawl = 0;
 			// what is the next gridno in the path?
 			sOldGrid = sTempGrid;
 
@@ -3640,8 +3902,6 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 			// Get switch value...
 			sSwitchValue = gubWorldMovementCosts[sTempGrid][(INT8)guiPathingData[iCnt]][pSold->pathing.bLevel];
 
-			usMovementModeToUseForAPs = usMovementMode;
-
 			// WANNE.WATER: If our soldier is not on the ground level and the tile is a "water" tile, then simply set the tile to "FLAT_GROUND"
 			// This should fix "problems" for special modified maps
 			UINT8 ubTerrainID = gpWorldLevelData[sTempGrid].ubTerrainID;
@@ -3649,390 +3909,64 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 			if (TERRAIN_IS_WATER(ubTerrainID) && pSold->pathing.bLevel > 0)
 				ubTerrainID = FLAT_GROUND;
 
-			// ATE - MAKE MOVEMENT ALWAYS WALK IF IN WATER
-			if (TERRAIN_IS_WATER(ubTerrainID))
-			{
-				usMovementModeToUseForAPs = WALKING;
-			}
-
 			// get the tile cost for that tile based on WALKING
 			sTileCost = TerrainActionPoints(pSold, sTempGrid, (INT8)guiPathingData[iCnt], pSold->pathing.bLevel);
 
-			if (bIgnoreNextCost)
+			// sevenfm_AI: begin - use unified step AP helper for both actual path cost and UI color bands
+			BOOLEAN fWasIgnoreNextCost = bIgnoreNextCost;
+			if (fWasIgnoreNextCost)
 			{
 				bIgnoreNextCost = FALSE;
 			}
 			else
 			{
-				// ATE: If we have a 'special cost, like jump fence...
-				// sevenfm_AI: treat 2-tile AI jump-over steps identically to TRAVELCOST_FENCE (2 steps, bIgnoreNextCost = TRUE)
-				if (sSwitchValue == TRAVELCOST_FENCE ||
-					(sSwitchValue != TRAVELCOST_WALL &&
-					(iCnt + 1) < iLastGrid &&
-					guiPathingData[iCnt + 1] == guiPathingData[iCnt] &&
-					JumpOverPathing::IsSoldierJumpOverStep(pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt], pSold->pathing.bLevel, usMovementModeToUseForAPs, TRUE)))
-				{
-					sPoints = sPoints + sTileCost;
+				BOOLEAN fSetsIgnoreNext = FALSE;
+				sPoints += ComputePlotPathStepCost(
+					pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt],
+					sSwitchValue, ubTerrainID, sTileCost,
+					iCnt, iLastGrid, usMovementMode,
+					bStealth, fReverse,
+					fKneePads, fScubaFins, sBackpackMovementPenalty,
+					&fSetsIgnoreNext);
 
+				if (fSetsIgnoreNext)
+				{
 					bIgnoreNextCost = TRUE;
-
-					// If we are changing stance ( either before or after getting there....
-					// We need to reflect that...
-					switch (usMovementModeToUseForAPs)
-					{
-					case RUNNING:
-					case WALKING:
-					case WALKING_WEAPON_RDY:
-					case WALKING_DUAL_RDY:
-					case WALKING_ALTERNATIVE_RDY:
-
-						// r8635
-						// silversurfer: It doesn't matter if we continue moving after the jump. If we were standing before we will stand up again.
-						/*							// Add here cost to go from crouch to stand AFTER fence hop....
-						// Since it's AFTER.. make sure we will be moving after jump...
-						if ( ( iCnt + 2 ) < iLastGrid )
-						{
-						sExtraCostStand += GetAPsCrouch(pSold, TRUE);
-
-						// ATE: if running, charge extra point to start again
-						if ( usMovementModeToUseForAPs == RUNNING )
-						{
-						sExtraCostStand += GetAPsStartRun(pSold);
-						}
-
-						sPoints = sPoints + sExtraCostStand;
-						}*/
-						// Add cost to stand up after jump
-						sExtraCostStand += GetAPsCrouch(pSold, TRUE);
-						if ((iCnt + 2) < iLastGrid && usMovementModeToUseForAPs == RUNNING)
-						{
-							sExtraCostStand += GetAPsStartRun(pSold);
-						}
-						sPoints = sPoints + sExtraCostStand;
-						break;
-
-					case SWATTING:
-
-						// Add cost to stand up once BEFORE....
-						sExtraCostSwat = GetAPsCrouch(pSold, TRUE);
-						sPoints = sPoints + sExtraCostSwat;
-						break;
-
-					case CRAWLING:
-
-						// r8635
-						// Add cost to stand up before and go prone again after jumping
-						sExtraCostCrawl += GetAPsCrouch(pSold, TRUE) + (2 * GetAPsProne(pSold, TRUE));
-						sPoints = sPoints + sExtraCostCrawl;
-
-						// Can't do it here.....
-						break;
-
-					}
-				}
-				// sevenfm_AI: begin - single-step window jump AP cost in PlotPath
-				else if (sSwitchValue == TRAVELCOST_WALL &&
-					WindowPathing::IsSoldierWindowStep(pSold, sTempGrid, (INT8)guiPathingData[iCnt], pSold->pathing.bLevel, usMovementModeToUseForAPs, NULL))
-				{
-					sPoints = sPoints + sTileCost;
-
-					switch (usMovementModeToUseForAPs)
-					{
-					case RUNNING:
-					case WALKING:
-					case WALKING_WEAPON_RDY:
-					case WALKING_DUAL_RDY:
-					case WALKING_ALTERNATIVE_RDY:
-						sExtraCostStand += GetAPsCrouch(pSold, TRUE);
-						if ((iCnt + 1) < iLastGrid && usMovementModeToUseForAPs == RUNNING)
-						{
-							sExtraCostStand += GetAPsStartRun(pSold);
-						}
-						sPoints = sPoints + sExtraCostStand;
-						break;
-
-					case SWATTING:
-						sExtraCostSwat = GetAPsCrouch(pSold, TRUE);
-						sPoints = sPoints + sExtraCostSwat;
-						break;
-
-					default:
-						break;
-					}
-				}
-				// sevenfm_AI: end
-				else if (sTileCost > 0)
-				{
-					// sevenfm_AI: cut-fence steps transition to crouched movement and add GetAPsToCutFence
-					BOOLEAN fPlotCutFenceStep = (sSwitchValue == TRAVELCOST_OBSTACLE &&
-						WireFencePathing::IsSoldierCutFenceStep(pSold, sTempGrid, (INT8)guiPathingData[iCnt], pSold->pathing.bLevel, usMovementModeToUseForAPs, NULL)) ? TRUE : FALSE;
-					if (fPlotCutFenceStep)
-					{
-						usMovementModeToUseForAPs = SWATTING;
-					}
-					// else, movement is adjusted based on mode...					
-
-					// so, then we must modify it for other movement styles and accumulate
-					// CHRISL: Force display path to calculate AP cost differently if we're wearing a backpack
-					///////////////////////////////////////////////////////////////////////////////////////////////////////////
-					// SANDRO - This part have been modified "a bit" (see also "TerrainActionPoints" in "points.cpp")
-					// Check movement modifiers
-					switch (usMovementModeToUseForAPs)
-					{
-					case RUNNING:
-						sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_RUN];
-						if (pSold->IsVehicle() && (ubTerrainID == PAVED_ROAD || ubTerrainID == DIRT_ROAD) && sMovementAPsCost > 2)
-						{
-							sMovementAPsCost -= 2 * APBPConstants[AP_MAXIMUM] / 100;
-						}
-						break;
-					case WALKING:
-						sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_WALK];
-						if (!(pSold->MercInWater()) && ((gAnimControl[pSold->usAnimState].uiFlags & ANIM_FIREREADY) || (gAnimControl[pSold->usAnimState].uiFlags & ANIM_FIRE)))
-							sMovementAPsCost += APBPConstants[AP_MODIFIER_READY];
-						break;
-					case WALKING_ALTERNATIVE_RDY:
-						sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_WALK];
-						break;
-					case WALKING_WEAPON_RDY:
-					case WALKING_DUAL_RDY:
-						sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_WALK] + APBPConstants[AP_MODIFIER_READY];
-						break;
-					case SWATTING:
-						sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_SWAT];
-						break;
-					case CRAWLING:
-						sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_CRAWL];
-						// sevenfm: kneepads help crawling
-						if (fKneePads)
-							sMovementAPsCost -= APBPConstants[AP_MAXIMUM] / 100;
-						break;
-					default:
-						sMovementAPsCost = sTileCost;
-						break;
-					}
-
-					// Check for reverse mode
-					if (pSold->bReverse || bReverse)
-						sMovementAPsCost += APBPConstants[AP_REVERSE_MODIFIER];										
-					
-					// STOMP traits - Athletics trait decreases movement cost
-					if (HAS_SKILL_TRAIT(pSold, ATHLETICS_NT))
-					{
-						sMovementAPsCost = max(1, (INT16)(((FLOAT)sMovementAPsCost * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5));
-					}
-
-					// Check for backpack
-					sMovementAPsCost += sBackpackMovementPenalty;
-
-					// Moa: scuba fins and swimming background
-					if (fScubaFins)
-					{
-						if (TERRAIN_IS_HIGH_WATER(ubTerrainID))
-							sMovementAPsCost /= 2;
-						else if (pSold->bTeam != ENEMY_TEAM)
-							sMovementAPsCost *= 2;
-					}
-
-					if (TERRAIN_IS_HIGH_WATER(ubTerrainID))
-					{
-						sMovementAPsCost = sMovementAPsCost * (100 + pSold->GetBackgroundValue(BG_SWIMMING)) / 100;
-					}
-
-					// Check for stealth mode
-					if (pSold->bStealthMode || bStealth)
-					{
-						// STOMP traits - Stealthy trait decreases stealth AP modifier
-						if (HAS_SKILL_TRAIT(pSold, STEALTHY_NT))
-						{
-							sMovementAPsCost += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
-						}
-						else
-						{
-							sMovementAPsCost += APBPConstants[AP_STEALTH_MODIFIER];
-						}
-					}
-
-					// Flugente: dragging someone
-					if (pSold->IsDragging())
-					{
-						sMovementAPsCost = (INT16)(sMovementAPsCost * gItemSettings.fDragAPCostModifier);
-					}
-
-					// moving diagonally
-					if (guiPathingData[iCnt] & 1)
-					{
-						sMovementAPsCost = (INT16)(sMovementAPsCost * 14.0f / 10.0f + 0.5f);
-					}
-
-					// Check if doors if not player's merc (they have to open them manually)
-					if (sSwitchValue == TRAVELCOST_DOOR && pSold->bTeam != OUR_TEAM)
-					{
-						sMovementAPsCost += GetAPsToOpenDoor(pSold) + GetAPsToOpenDoor(pSold); // Include open and close costs!
-					}
-
-					// sevenfm_AI: add wirecutter AP cost when plotting through an uncut fence/concertina
-					if (fPlotCutFenceStep)
-					{
-						sMovementAPsCost += GetAPsToCutFence(pSold);
-					}
-
-					if (sSwitchValue == TRAVELCOST_NOT_STANDING)
-					{
-						switch (usMovementModeToUseForAPs)
-						{
-						case RUNNING:
-						case WALKING:
-						case WALKING_WEAPON_RDY:
-						case WALKING_DUAL_RDY:
-						case WALKING_ALTERNATIVE_RDY:
-							// charge crouch APs for ducking head!
-							sExtraCostStand += GetAPsCrouch(pSold, TRUE);
-							break;
-
-						default:
-							break;
-						}
-					}
-
-					sPoints += sMovementAPsCost + sExtraCostStand;
-					///////////////////////////////////////////////////////////////////////////////////////////////////////////
 				}
 			}
 
-			// THIS NEXT SECTION ONLY NEEDS TO HAPPEN FOR CURSOR UI FEEDBACK, NOT ACTUAL COSTING
-
-			if (bPlot && ((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT))) // OR USER OPTION ON... ***)
+			if (fPlotTurnBasedColors && !fWasIgnoreNextCost)
 			{
-				// sevenfm: use common code
-				//sTileCost = TerrainActionPoints(pSold, sTempGrid, (INT8)guiPathingData[iCnt], pSold->pathing.bLevel);
-
-				/*sPointsWalk = ActionPointCost(pSold, sTempGrid, (INT8)guiPathingData[iCnt], WALKING);
-				sPointsCrawl = ActionPointCost(pSold, sTempGrid, (INT8)guiPathingData[iCnt], CRAWLING);
-				sPointsSwat = ActionPointCost(pSold, sTempGrid, (INT8)guiPathingData[iCnt], SWATTING);
-				sPointsRun = ActionPointCost(pSold, sTempGrid, (INT8)guiPathingData[iCnt], RUNNING);*/
-
-				// ATE; TODO: Put stuff in here to allow for fact of costs other than movement ( jump fence, open door )
-
-				// CHRISL: Adjusted system to use different move costs while wearing a backpack
-				////////////////////////////////////////////////////////////////////////////////////////////////////////////
-				// SANDRO - This part was modified "a bit"
-				sMovementAPsCost = sTileCost;
-				// Check for reverse mode
-				if (pSold->bReverse || bReverse)
-				{
-					sMovementAPsCost += APBPConstants[AP_REVERSE_MODIFIER];
-				}
-				// STOMP traits - Athletics trait decreases movement cost
-				if (HAS_SKILL_TRAIT(pSold, ATHLETICS_NT))
-				{
-					sPointsWalk += max(1, (INT16)(((FLOAT)(sMovementAPsCost + APBPConstants[AP_MODIFIER_WALK]) * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
-					sPointsCrawl += max(1, (INT16)(((FLOAT)(sMovementAPsCost + APBPConstants[AP_MODIFIER_CRAWL]) * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
-					sPointsSwat += max(1, (INT16)(((FLOAT)(sMovementAPsCost + APBPConstants[AP_MODIFIER_SWAT]) * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
-					sPointsRun += max(1, (INT16)(((FLOAT)(sMovementAPsCost + APBPConstants[AP_MODIFIER_RUN]) * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 1000.f) + 0.5f));
-				}
-				// Specify movement modes
-				else
-				{
-					sPointsWalk += sMovementAPsCost + APBPConstants[AP_MODIFIER_WALK];
-					sPointsCrawl += sMovementAPsCost + APBPConstants[AP_MODIFIER_CRAWL];
-					sPointsSwat += sMovementAPsCost + APBPConstants[AP_MODIFIER_SWAT];
-					sPointsRun += sMovementAPsCost + APBPConstants[AP_MODIFIER_RUN];					
-				}
-
-				if (pSold->IsVehicle() && (ubTerrainID == PAVED_ROAD || ubTerrainID == DIRT_ROAD) && sPointsRun > 2)
-				{
-					sPointsRun -= 2 * APBPConstants[AP_MAXIMUM] / 100;
-				}
-
-				// sevenfm: kneepads help crawling
-				if (fKneePads)
-					sPointsCrawl -= APBPConstants[AP_MAXIMUM] / 100;
-
-				// Moa: scuba fins and swimming background
-				if (fScubaFins)
-				{
-					if (TERRAIN_IS_HIGH_WATER(ubTerrainID))
-					{
-						sPointsWalk /= 2;
-						sPointsCrawl /= 2;
-						sPointsSwat /= 2;
-						sPointsRun /= 2;
-					}
-					else if (pSold->bTeam != ENEMY_TEAM)
-					{
-						sPointsWalk *= 2;
-						sPointsCrawl *= 2;
-						sPointsSwat *= 2;
-						sPointsRun *= 2;
-					}
-				}
-
-				if (TERRAIN_IS_HIGH_WATER(ubTerrainID))
-				{
-					sPointsWalk = (sPointsWalk * (100 + pSold->GetBackgroundValue(BG_SWIMMING))) / 100;
-					sPointsCrawl = (sPointsCrawl * (100 + pSold->GetBackgroundValue(BG_SWIMMING))) / 100;
-					sPointsSwat = (sPointsSwat * (100 + pSold->GetBackgroundValue(BG_SWIMMING))) / 100;
-					sPointsRun = (sPointsRun * (100 + pSold->GetBackgroundValue(BG_SWIMMING))) / 100;
-				}
-				// walking with weapon raised?
-				if (!(pSold->MercInWater()) && ((gAnimControl[pSold->usAnimState].uiFlags & ANIM_FIREREADY) || (gAnimControl[pSold->usAnimState].uiFlags & ANIM_FIRE)))
-				{
-					sPointsWalk += APBPConstants[AP_MODIFIER_READY];
-				}
-				// Check for stealth mode
-				if (pSold->bStealthMode || bStealth)
-				{
-					// STOMP traits - Stealthy trait decreases stealth AP modifier
-					if (HAS_SKILL_TRAIT(pSold, STEALTHY_NT))
-					{
-						sPointsWalk += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
-						sPointsCrawl += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
-						sPointsSwat += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
-						sPointsRun += (max(0, (INT16)(((FLOAT)APBPConstants[AP_STEALTH_MODIFIER] * (FLOAT)(100 - gSkillTraitValues.ubSTStealthModeSpeedBonus) / 100.0f) + 0.5f)));
-					}
-					else
-					{
-						sPointsWalk += APBPConstants[AP_STEALTH_MODIFIER];
-						sPointsCrawl += APBPConstants[AP_STEALTH_MODIFIER];
-						sPointsSwat += APBPConstants[AP_STEALTH_MODIFIER];
-						sPointsRun += APBPConstants[AP_STEALTH_MODIFIER];
-					}
-				}
-
-				// Flugente: dragging someone
-				if (pSold->IsDragging())
-				{
-					sPointsWalk = (INT16)(sPointsWalk * gItemSettings.fDragAPCostModifier);
-					sPointsCrawl = (INT16)(sPointsCrawl * gItemSettings.fDragAPCostModifier);
-					sPointsSwat = (INT16)(sPointsSwat * gItemSettings.fDragAPCostModifier);
-					sPointsRun = (INT16)(sPointsRun * gItemSettings.fDragAPCostModifier);
-				}
-
-				// Check for backpack
-				sPointsWalk += sBackpackMovementPenalty;
-				sPointsCrawl += sBackpackMovementPenalty;
-				sPointsSwat += sBackpackMovementPenalty;
-				sPointsRun += sBackpackMovementPenalty;
-
-				// moving diagonally
-				//if (guiPathingData[iCnt] & 1)
-				//{
-					//sPointsWalk = sPointsWalk * 14 / 10;
-					//sPointsCrawl = sPointsCrawl * 14 / 10;
-					//sPointsSwat = sPointsSwat * 14 / 10;
-					//sPointsRun = sPointsRun * 14 / 10;
-				//}
-
-				if (sExtraCostStand)
-				{
-					sPointsWalk += sExtraCostStand;
-					sPointsCrawl += sExtraCostStand;
-					sPointsSwat += sExtraCostStand;
-					sPointsRun += sExtraCostStand;
-				}
-				////////////////////////////////////////////////////////////////////////////////////////////////////////////
+				sPointsCrawl += ComputePlotPathStepCost(
+					pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt],
+					sSwitchValue, ubTerrainID, sTileCost,
+					iCnt, iLastGrid, CRAWLING,
+					bStealth, fReverse,
+					fKneePads, fScubaFins, sBackpackMovementPenalty,
+					NULL);
+				sPointsSwat += ComputePlotPathStepCost(
+					pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt],
+					sSwitchValue, ubTerrainID, sTileCost,
+					iCnt, iLastGrid, SWATTING,
+					bStealth, fReverse,
+					fKneePads, fScubaFins, sBackpackMovementPenalty,
+					NULL);
+				sPointsWalk += ComputePlotPathStepCost(
+					pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt],
+					sSwitchValue, ubTerrainID, sTileCost,
+					iCnt, iLastGrid, usWalkMode,
+					bStealth, fReverse,
+					fKneePads, fScubaFins, sBackpackMovementPenalty,
+					NULL);
+				sPointsRun += ComputePlotPathStepCost(
+					pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt],
+					sSwitchValue, ubTerrainID, sTileCost,
+					iCnt, iLastGrid, RUNNING,
+					bStealth, fReverse,
+					fKneePads, fScubaFins, sBackpackMovementPenalty,
+					NULL);
 			}
+			// sevenfm_AI: end
 
 			if (iCnt == 0 && bPlot)
 			{
@@ -4055,45 +3989,35 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 						usTileNum = 1;
 					}
 
-					// Are we a vehicle?
-					//if ( pSold->flags.uiStatusFlags & SOLDIER_VEHICLE )
-					//{
-					//	// did we exceed WALK cost?
-					//	if ( sPointsSwat > sAPBudget)
-					//	{
-					//		sFootOrderIndex = 4;
-					//	}
-					//	else
-					//	{
-					//		sFootOrderIndex = 3;
-					//	}
-					//}
-					//else
+					// sevenfm_AI: begin - select footprint color band from unified AP totals (2-color reachable/unreachable for vehicles & robots)
+					if (fSingleStanceUnit)
 					{
-						// did we exceed CRAWL cost?
-						if (sFootOrderIndex == 0 && sPointsCrawl > sAPBudget)
+						sFootOrderIndex = (sPoints > sAPBudget) ? 4 : 0;
+					}
+					else
+					{
+						if (sPointsCrawl <= sAPBudget)
 						{
-							sFootOrderIndex++;
+							sFootOrderIndex = 0;
 						}
-
-						// did we exceed WALK cost?
-						if (sFootOrderIndex == 1 && sPointsSwat > sAPBudget)
+						else if (sPointsSwat <= sAPBudget)
 						{
-							sFootOrderIndex++;
+							sFootOrderIndex = 1;
 						}
-
-						// did we exceed SWAT cost?
-						if (sFootOrderIndex == 2 && sPointsWalk > sAPBudget)
+						else if (sPointsWalk <= sAPBudget)
 						{
-							sFootOrderIndex++;
+							sFootOrderIndex = 2;
 						}
-
-						// did we exceed RUN cost?
-						if (sFootOrderIndex == 3 && sPointsRun > sAPBudget)
+						else if (sPointsRun <= sAPBudget)
 						{
-							sFootOrderIndex++;
+							sFootOrderIndex = 3;
+						}
+						else
+						{
+							sFootOrderIndex = 4;
 						}
 					}
+					// sevenfm_AI: end
 
 					GetTileIndexFromTypeSubIndex(FOOTPRINTS, (UINT16)usTileNum, &usTileIndex);
 
