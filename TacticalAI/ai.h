@@ -405,6 +405,29 @@ UINT8 CountTeamNearSpot( INT8 bTeam, INT32 sSpot, UINT8 ubDistance );
 UINT8 CountTeamUnconsciousNearSpot(INT8 bTeam, INT32 sSpot, UINT8 ubDistance);
 UINT8 CountTeamUnderAttack(INT8 bTeam, INT32 sGridNo, INT16 sDistance);
 
+// sevenfm_AI: early-exit boolean equivalents backed by AIQuery::Query::Any() (stops on first match)
+namespace AIQuery
+{
+	BOOLEAN HasSeenEnemiesLastTurn(SOLDIERTYPE *pSoldier, BOOLEAN fOnlyPublicKnown = FALSE);
+	BOOLEAN HasPublicKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance);
+	BOOLEAN HasKnownEnemiesInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom);
+	BOOLEAN HasFriendsInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom);
+	BOOLEAN HasKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT8 bLevel = -1);
+	BOOLEAN HasFriendsFlankSameSpot(SOLDIERTYPE *pSoldier, INT32 sSpot = NOWHERE);
+	BOOLEAN HasRushAttackFriends(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance);
+	BOOLEAN HasRushAttackTeam(INT8 bTeam);
+	BOOLEAN HasFriendsLastAttackHit(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance);
+	BOOLEAN HasNearbyFriends(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance);
+	BOOLEAN HasNearbyNeutrals(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance);
+	BOOLEAN HasFriendsBetweenMeAndSpotFromSpot(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo);
+	BOOLEAN HasFriendsInDirection(SOLDIERTYPE *pSoldier, UINT8 ubDirection, INT16 sDistance, BOOLEAN fCheckSight);
+	BOOLEAN HasFriendsBlack(SOLDIERTYPE *pSoldier, INT32 sClosestOpponent = NOWHERE);
+	BOOLEAN HasFriendsPossiblySeeFlashlightOpponent(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 ubID);
+	BOOLEAN HasTeamSeeSoldier(INT8 bTeam, SOLDIERTYPE *pSoldier);
+	BOOLEAN HasTeamUnconsciousNearSpot(INT8 bTeam, INT32 sSpot, UINT8 ubDistance);
+	BOOLEAN HasTeamUnderAttack(INT8 bTeam, INT32 sGridNo, INT16 sDistance);
+}
+
 BOOLEAN TeamKnowsSoldier( INT8 bTeam, UINT8 ubID );
 BOOLEAN TeamSeesGridNo( INT8 bTeam, INT32 sGridNo, INT8 bLevel, INT8 bStance );
 BOOLEAN TeamAtGridno( INT8 bTeam, INT32 sGridNo, INT8 bLevel);

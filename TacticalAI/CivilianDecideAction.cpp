@@ -1069,7 +1069,8 @@ INT8 CivilianDecideActionRed( SOLDIERTYPE *pSoldier )
 	if ( pSoldier->aiData.bAlertStatus != STATUS_BLACK &&
 		!pSoldier->aiData.bUnderFire &&
 		!pSoldier->bBlindedCounter &&
-		CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2) == 0 &&
+		// sevenfm_AI: early-exit query
+		!AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2) &&
 		ubCanMove &&
 		(!gfTurnBasedAI || pSoldier->bActionPoints == pSoldier->bInitialActionPoints) &&
 		TileIsOutOfBounds(sClosestOpponent) &&

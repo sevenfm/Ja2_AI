@@ -541,7 +541,7 @@ INT16 MaxNormalVisionDistance( void )
 }
 
 // find friends who don't see but can possibly see opponent if we flashlight him
-UINT8 CountFriendsPossiblySeeFlashlightOpponent(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 ubID)
+static UINT8 EvalFriendsPossiblySeeFlashlightOpponent(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 ubID, UINT8 ubLimit)
 {
 	CHECKF(pSoldier);
 
@@ -555,12 +555,23 @@ UINT8 CountFriendsPossiblySeeFlashlightOpponent(SOLDIERTYPE *pSoldier, INT32 sSp
 	ctx.bLevel = bLevel;
 	ctx.ubID = ubID;
 
-	// sevenfm_AI: delegate to unified AIQuery engine
 	return AIQuery::Friends(pSoldier)
 		.OkLife()
 		.Near(sSpot, DAY_VISION_RANGE)
 		.Filter(PredCanSeeFlashlightOpp, &ctx)
-		.Count();
+		.Count(ubLimit);
+}
+
+UINT8 CountFriendsPossiblySeeFlashlightOpponent(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 ubID)
+{
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return EvalFriendsPossiblySeeFlashlightOpponent(pSoldier, sSpot, bLevel, ubID, 255);
+}
+
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasFriendsPossiblySeeFlashlightOpponent(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 ubID)
+{
+	return EvalFriendsPossiblySeeFlashlightOpponent(pSoldier, sSpot, bLevel, ubID, 1) > 0 ? TRUE : FALSE;
 }
 
 // check all known enemies
@@ -1774,13 +1785,14 @@ UINT8 AIChooseFlashlightDirection(SOLDIERTYPE *pSoldier)
 		}
 
 		// skip if there are friends in this direction so we don't reveal them
-		if( CountFriendsInDirection(pSoldier, ubDirection, pSoldier->AIFlashlightRange(), TRUE) )
+		// sevenfm_AI: early-exit queries
+		if( AIQuery::HasFriendsInDirection(pSoldier, ubDirection, pSoldier->AIFlashlightRange(), TRUE) )
 		{
 			continue;
 		}
 
 		// skip if nobody will see him
-		if (CountFriendsPossiblySeeFlashlightOpponent(pSoldier, sSpot, bLevel, pOpponent->ubID) < 1)
+		if (!AIQuery::HasFriendsPossiblySeeFlashlightOpponent(pSoldier, sSpot, bLevel, pOpponent->ubID))
 		{
 			continue;
 		}
@@ -1807,8 +1819,9 @@ BOOLEAN AIUseFlashlightCondition(SOLDIERTYPE *pSoldier, UINT8 ubDirection)
 		!CorpseWarning(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
 		!Water(pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
 		!InGasOrSmoke(pSoldier, pSoldier->sGridNo) &&
-		CountNearbyFriends(pSoldier, pSoldier->sGridNo, 1) == 0 &&
-		(ubDirection == DIRECTION_IRRELEVANT || CountFriendsInDirection(pSoldier, ubDirection, pSoldier->AIFlashlightRange(), TRUE) == 0))
+		// sevenfm_AI: early-exit queries
+		!AIQuery::HasNearbyFriends(pSoldier, pSoldier->sGridNo, 1) &&
+		(ubDirection == DIRECTION_IRRELEVANT || !AIQuery::HasFriendsInDirection(pSoldier, ubDirection, pSoldier->AIFlashlightRange(), TRUE)))
 	{
 		return TRUE;
 	}

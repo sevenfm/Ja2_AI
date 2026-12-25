@@ -1028,7 +1028,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			//(s->aiData.bOrders == SEEKENEMY || s->aiData.bOrders == FARPATROL || AISpecialRole(s) || AIRoleMedic(s)) &&
 			//(s->aiData.bAttitude == CUNNINGSOLO || s->aiData.bAttitude == CUNNINGAID || AISpecialRole(s) || AIRoleMedic(s)) &&
 			//!GuySawEnemy(s, SEEN_LAST_TURN) &&
-			(!(AICheckSuccessfulAttack(s, TRUE) && CountFriendsBlack(s)) && (fWornStealth || fCamo) || AISpecialRole(s) || AIRoleMedic(s) || s->bStealthMode))
+			// sevenfm_AI: early-exit query
+			(!(AICheckSuccessfulAttack(s, TRUE) && AIQuery::HasFriendsBlack(s)) && (fWornStealth || fCamo) || AISpecialRole(s) || AIRoleMedic(s) || s->bStealthMode))
 		{
 			fSmartFlanking = TRUE;
 		}
@@ -2455,7 +2456,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				}
 				else if ((s->aiData.bAlertStatus == STATUS_RED || s->IsZombie() && s->aiData.bAlertStatus < STATUS_BLACK) &&
 						!GuySawEnemy(s, SEEN_THIS_TURN) &&
-						!CountFriendsBlack(s, NOWHERE) &&
+						// sevenfm_AI: early-exit query
+						!AIQuery::HasFriendsBlack(s, NOWHERE) &&
 						(InLightAtNight(newLoc, bLevel) || s->IsBloodcat() && CorpseWarning(s, newLoc, bLevel)))
 				{
 					nextCost += 20;

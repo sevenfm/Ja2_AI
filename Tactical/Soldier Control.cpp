@@ -13329,7 +13329,8 @@ BOOLEAN		SOLDIERTYPE::SeemsLegit(UINT8 ubObserverID, BOOLEAN fShowResult, BOOLEA
 	{
 		// uncover if seen near collapsed soldier
 		if (pSoldier->bTeam == ENEMY_TEAM &&
-			CountTeamUnconsciousNearSpot(ENEMY_TEAM, this->sGridNo, 1) > 0)
+			// sevenfm_AI: early-exit query
+			AIQuery::HasTeamUnconsciousNearSpot(ENEMY_TEAM, this->sGridNo, 1))
 		{
 			if (fShowResult) ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"%s was seen near unconscious soldier!", this->GetName());
 			return FALSE;

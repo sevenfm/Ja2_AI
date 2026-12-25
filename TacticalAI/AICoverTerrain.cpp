@@ -3883,7 +3883,8 @@ BOOLEAN UseSightCoverAdvance( SOLDIERTYPE *pSoldier )
 			pSoldier->aiData.bShock > 0 ||
 			AICheckDefense(pSoldier) ||
 			CorpseWarning(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) || 			
-			CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) > 0 ||
+			// sevenfm_AI: early-exit query
+			AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) ||
 			CountCorpses(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE, TRUE) > 0)
 		{
 			return TRUE;
@@ -3893,7 +3894,8 @@ BOOLEAN UseSightCoverAdvance( SOLDIERTYPE *pSoldier )
 		if( pSoldier->aiData.bUnderFire || 
 			pSoldier->aiData.bShock > 0 ||
 			CorpseWarning(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) ||
-			CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) > 0 ||
+			// sevenfm_AI: early-exit query
+			AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) ||
 			CountCorpses(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE, TRUE) > 0)
 		{
 			return TRUE;

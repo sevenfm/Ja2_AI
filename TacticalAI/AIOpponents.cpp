@@ -334,7 +334,8 @@ INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel
 			!AICheckUnderground() &&
 			InARoom(sGridNo) &&
 			!SameRoom(sGridNo, pSoldier->sGridNo) &&
-			CountFriendsInRoom(pSoldier, RoomNo(sGridNo)) == 0 &&
+			// sevenfm_AI: early-exit query
+			!AIQuery::HasFriendsInRoom(pSoldier, RoomNo(sGridNo)) &&
 			(iPathCost == 0 || CountCorpsesInRoom(pSoldier, RoomNo(sGridNo), 0) || TeamHighPercentKilled(pSoldier->bTeam)))
 		{
 			//DebugAI(AI_MSG_INFO, pSoldier, String("opponent is in a room %d", RoomNo(sGridNo)));
@@ -1247,11 +1248,10 @@ BOOLEAN ArmySeesOpponents( void )
 		.Any();
 }
 
-UINT8 CountSeenEnemiesLastTurn( SOLDIERTYPE *pSoldier, BOOLEAN fOnlyPublicKnown )
+static UINT8 EvalSeenEnemiesLastTurn(SOLDIERTYPE *pSoldier, BOOLEAN fOnlyPublicKnown, UINT8 ubLimit)
 {
 	CHECKF(pSoldier);
 
-	// sevenfm_AI: delegate to unified AIQuery engine
 	AIQuery::Query q = AIQuery::Opponents(pSoldier)
 		.PersonalKnowledgeRange(SEEN_CURRENTLY, SEEN_LAST_TURN);
 
@@ -1260,7 +1260,19 @@ UINT8 CountSeenEnemiesLastTurn( SOLDIERTYPE *pSoldier, BOOLEAN fOnlyPublicKnown 
 		q = q.PublicKnown();
 	}
 
-	return q.Count();
+	return q.Count(ubLimit);
+}
+
+UINT8 CountSeenEnemiesLastTurn( SOLDIERTYPE *pSoldier, BOOLEAN fOnlyPublicKnown )
+{
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return EvalSeenEnemiesLastTurn(pSoldier, fOnlyPublicKnown, 255);
+}
+
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasSeenEnemiesLastTurn(SOLDIERTYPE *pSoldier, BOOLEAN fOnlyPublicKnown)
+{
+	return EvalSeenEnemiesLastTurn(pSoldier, fOnlyPublicKnown, 1) > 0 ? TRUE : FALSE;
 }
 
 UINT8 CountEngagedEnemiesLastTurn(SOLDIERTYPE *pSoldier)
@@ -1771,6 +1783,18 @@ UINT8 CountPublicKnownEnemies( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDist
 		.Count();
 }
 
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasPublicKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance)
+{
+	CHECKF(pSoldier);
+
+	return AIQuery::Opponents(pSoldier)
+		.OkLife()
+		.UsePublicKnownLocation()
+		.Near(sGridNo, sDistance)
+		.Any();
+}
+
 UINT8 CountPublicKnownEnemies(SOLDIERTYPE *pSoldier)
 {
 	CHECKF(pSoldier);
@@ -1856,11 +1880,22 @@ UINT8 CountKnownEnemiesInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom)
 		.Count();
 }
 
-UINT8 CountKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT8 bLevel)
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasKnownEnemiesInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom)
 {
 	CHECKF(pSoldier);
 
-	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Opponents(pSoldier)
+		.OkLife()
+		.UseKnownLocation()
+		.InRoom(usRoom)
+		.Any();
+}
+
+static UINT8 EvalKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT8 bLevel, UINT8 ubLimit)
+{
+	CHECKF(pSoldier);
+
 	AIQuery::Query q = AIQuery::Opponents(pSoldier)
 		.OkLife()
 		.UseKnownLocation()
@@ -1871,7 +1906,19 @@ UINT8 CountKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT
 		q = q.OnLevel(bLevel);
 	}
 
-	return q.Count();
+	return q.Count(ubLimit);
+}
+
+UINT8 CountKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT8 bLevel)
+{
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return EvalKnownEnemies(pSoldier, sSpot, sDistance, bLevel, 255);
+}
+
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT8 bLevel)
+{
+	return EvalKnownEnemies(pSoldier, sSpot, sDistance, bLevel, 1) > 0 ? TRUE : FALSE;
 }
 
 UINT8 CountKnownEnemiesInDirection(SOLDIERTYPE *pSoldier, UINT8 ubDirection, INT16 sDistance, BOOLEAN fAdjacent)

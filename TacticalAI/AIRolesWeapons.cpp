@@ -1275,7 +1275,8 @@ BOOLEAN AICheckSuccessfulAttack( SOLDIERTYPE *pSoldier, BOOLEAN fGroup )
 	{
 		return TRUE;
 	}
-	if( fGroup && CountFriendsLastAttackHit(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4) )
+	// sevenfm_AI: early-exit queries
+	if( fGroup && AIQuery::HasFriendsLastAttackHit(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4) )
 	{
 		return TRUE;
 	}
@@ -1283,7 +1284,7 @@ BOOLEAN AICheckSuccessfulAttack( SOLDIERTYPE *pSoldier, BOOLEAN fGroup )
 	INT32 sClosestOpponent = ClosestKnownOpponent( pSoldier, NULL, NULL );
 	if( fGroup && 
 		!TileIsOutOfBounds(sClosestOpponent) && 
-		CountFriendsLastAttackHit(pSoldier, sClosestOpponent, TACTICAL_RANGE) )
+		AIQuery::HasFriendsLastAttackHit(pSoldier, sClosestOpponent, TACTICAL_RANGE) )
 	{
 		return TRUE;
 	}

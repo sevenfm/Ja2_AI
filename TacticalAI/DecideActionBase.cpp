@@ -421,7 +421,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 		UINT8 ubPerson = GetClosestFlaggedSoldierID( m_pSoldier, VISION_RANGE, OUR_TEAM, SOLDIER_COVERT_SOLDIER | SOLDIER_COVERT_CIV, FALSE );
 
 		if ( ubPerson != NOBODY &&
-			CountTeamSeeSoldier(m_pSoldier->bTeam, MercPtrs[ubPerson]) == 0 &&
+			// sevenfm_AI: early-exit query
+			!AIQuery::HasTeamSeeSoldier(m_pSoldier->bTeam, MercPtrs[ubPerson]) &&
 			Chance(25 + 75 * MercPtrs[ubPerson]->SuspicionPercent() / 100) &&
 			LOS_Soldier(m_pSoldier, MercPtrs[ubPerson], LOS_NORMAL, CALC_FROM_ALL_DIRS) )
 		{
@@ -987,8 +988,9 @@ INT8 LegacyDecideCombatBase::TryExecutePreparedThrow( const ATTACKTYPE &bestThro
 	{
 		INT16 sTooCloseDistance = DAY_VISION_RANGE / 4;
 		if ( PythSpacesAway(m_pSoldier->sGridNo, bestThrow.sTarget) < sTooCloseDistance ||
-			CountNearbyFriends(m_pSoldier, bestThrow.sTarget, sTooCloseDistance) > 0 ||
-			CountNearbyNeutrals(m_pSoldier, bestThrow.sTarget, sTooCloseDistance) > 0 )
+			// sevenfm_AI: early-exit queries
+			AIQuery::HasNearbyFriends(m_pSoldier, bestThrow.sTarget, sTooCloseDistance) ||
+			AIQuery::HasNearbyNeutrals(m_pSoldier, bestThrow.sTarget, sTooCloseDistance) )
 		{
 			if ( Explosive[Item[m_pSoldier->inv[HANDPOS].usItem].ubClassIndex].ubType == EXPLOSV_NORMAL )
 			{

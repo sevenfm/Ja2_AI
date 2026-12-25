@@ -104,7 +104,8 @@ BOOLEAN ConsiderCrouch(SOLDIERTYPE * pSoldier)
 	if (!AICheckHasGun(pSoldier))
 		return FALSE;
 
-	if (pSoldier->aiData.bUnderFire || CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 4))
+	// sevenfm_AI: early-exit query
+	if (pSoldier->aiData.bUnderFire || AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 4))
 		return TRUE;
 
 	if (pSoldier->RushAttackAdvance() || pSoldier->drugs.bDrugEffect[DRUG_TYPE_ADRENALINE])
@@ -149,7 +150,8 @@ BOOLEAN ConsiderProne( SOLDIERTYPE * pSoldier )
 
 	if (pSoldier->ShockLevelPercent() < 5 * RangeChangeDesire(pSoldier) &&
 		!pSoldier->aiData.bUnderFire &&
-		CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 4) == 0 &&
+		// sevenfm_AI: early-exit query
+		!AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 4) &&
 		pSoldier->stats.bLife > 3*pSoldier->stats.bLifeMax/4 && 
 		(	RangeChangeDesire(pSoldier) > 4 || 
 			pSoldier->LastAttackHit() ||
@@ -2482,8 +2484,9 @@ BOOLEAN AbortFinalSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bAction, INT32 s
 	BOOLEAN fSpecialRole = AISpecialRole(pSoldier);
 	BOOLEAN fRushAttack = (pSoldier->RushAttackAdvance() || MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE));
 	BOOLEAN fRetreat = pSoldier->RetreatActive();
-	BOOLEAN fFlankingFriends = (CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) > 0);
-	BOOLEAN fFriendsBlack = (CountFriendsBlack(pSoldier, sClosestDisturbance) > 0);
+	// sevenfm_AI: early-exit queries
+	BOOLEAN fFlankingFriends = AIQuery::HasFriendsFlankSameSpot(pSoldier, sClosestDisturbance);
+	BOOLEAN fFriendsBlack = AIQuery::HasFriendsBlack(pSoldier, sClosestDisturbance);
 	BOOLEAN fSuccessfulAttack = AICheckSuccessfulAttack(pSoldier, TRUE);
 	BOOLEAN fTakenLargeHit = pSoldier->TakenLargeHit();
 	BOOLEAN fSeekEnemy = (pSoldier->aiData.bOrders == SEEKENEMY);
@@ -2613,8 +2616,9 @@ BOOLEAN AbortPath(SOLDIERTYPE *pSoldier, INT8 bAction, INT32 sClosestDisturbance
 	BOOLEAN fDangerousSpot = DangerousSpot(pSoldier);
 	BOOLEAN fSafeSpot = SafeSpot(pSoldier);
 
-	BOOLEAN fFlankingFriends = (CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) > 0);
-	BOOLEAN fFriendsBlack = (CountFriendsBlack(pSoldier, sClosestDisturbance) > 0);
+	// sevenfm_AI: early-exit queries
+	BOOLEAN fFlankingFriends = AIQuery::HasFriendsFlankSameSpot(pSoldier, sClosestDisturbance);
+	BOOLEAN fFriendsBlack = AIQuery::HasFriendsBlack(pSoldier, sClosestDisturbance);
 	BOOLEAN fSuccessfulAttack = AICheckSuccessfulAttack(pSoldier, TRUE);
 	BOOLEAN fSeekEnemy = (pSoldier->aiData.bOrders == SEEKENEMY);
 	BOOLEAN fInARoom = (InARoom(pSoldier->sGridNo, NULL) && bLevel == 0);

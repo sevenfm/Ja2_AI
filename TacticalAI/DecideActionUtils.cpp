@@ -120,7 +120,8 @@ BOOLEAN DecideBlowUpObstacle(SOLDIERTYPE *pSoldier, INT32 sClosestOpponent)
 		!TileIsOutOfBounds(sClosestOpponent) &&
 		(Chance(SoldierDifficultyLevel(pSoldier) * 10) ||
 		InARoom(sClosestOpponent) &&
-		CountFriendsInRoom(pSoldier, RoomNo(sClosestOpponent)) == 0 &&
+		// sevenfm_AI: early-exit query
+		!AIQuery::HasFriendsInRoom(pSoldier, RoomNo(sClosestOpponent)) &&
 		!SameRoom(sClosestOpponent, pSoldier->sGridNo) &&
 		(CountCorpsesInRoom(pSoldier, RoomNo(sClosestOpponent), 0) > 0 || TeamHighPercentKilled(pSoldier->bTeam) || EstimatePathCostToLocation(pSoldier, sClosestOpponent, pSoldier->pathing.bLevel, FALSE, NULL, NULL) == 0)))
 	{
@@ -182,8 +183,9 @@ BOOLEAN DecideBlowUpObstacle(SOLDIERTYPE *pSoldier, INT32 sClosestOpponent)
 					sPathCost > sNewPathCost && sPathCost - sNewPathCost > APBPConstants[AP_MAXIMUM] ||
 					InARoom(sCheckSpot, &usRoom) &&
 					!SameRoom(sCheckSpot, pSoldier->sGridNo) &&
-					CountFriendsInRoom(pSoldier, usRoom) == 0 &&
-					CountKnownEnemiesInRoom(pSoldier, usRoom) > 0 &&
+					// sevenfm_AI: early-exit queries
+					!AIQuery::HasFriendsInRoom(pSoldier, usRoom) &&
+					AIQuery::HasKnownEnemiesInRoom(pSoldier, usRoom) &&
 					(CountCorpsesInRoom(pSoldier, usRoom, 0) > 0 || TeamHighPercentKilled(pSoldier->bTeam))))
 				{
 					DebugAI(AI_MSG_INFO, pSoldier, String("blowing up fence/wall/obstacle improves path cost, plant bomb"));

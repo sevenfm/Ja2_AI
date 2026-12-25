@@ -225,7 +225,8 @@ void LegacyDecideRed::AssessRedSituation()
 		pSoldier->HighUrbanCamo() && TerrainUrbanDensity(pSoldier->sGridNo, pSoldier->pathing.bLevel, DAY_VISION_RANGE / 4) > 30 ||
 		pSoldier->HighSnowCamo() && TerrainSnowDensity(pSoldier->sGridNo, pSoldier->pathing.bLevel, DAY_VISION_RANGE / 4) > 30 ||
 		pSoldier->HighWornStealth() && TerrainDarknessDensity(pSoldier->sGridNo, pSoldier->pathing.bLevel, DAY_VISION_RANGE / 4) > 30) &&
-		CountFriendsBlack(pSoldier) == 0 &&
+		// sevenfm_AI: early-exit query
+		!AIQuery::HasFriendsBlack(pSoldier) &&
 		!AICheckSuccessfulAttack(pSoldier, TRUE))
 	{
 		pSoldier->bStealthMode = TRUE;
@@ -361,7 +362,8 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 
 		// lower chance to turn if soldier is prone or recently seen enemy
 		if (ubPerson != NOBODY &&
-			CountTeamSeeSoldier(pSoldier->bTeam, MercPtrs[ubPerson]) == 0 &&
+			// sevenfm_AI: early-exit query
+			!AIQuery::HasTeamSeeSoldier(pSoldier->bTeam, MercPtrs[ubPerson]) &&
 			(MercPtrs[ubPerson]->SuspicionPercent() >= 100 || MercPtrs[ubPerson]->usSoldierFlagMask2 & SOLDIER_COVERT_ACTION) &&
 			(TileIsOutOfBounds(m_sClosestPossiblySeenOpponent) || PythSpacesAway(pSoldier->sGridNo, MercPtrs[ubPerson]->sGridNo) < PythSpacesAway(pSoldier->sGridNo, m_sClosestPossiblySeenOpponent)) &&
 			LOS_Soldier(pSoldier, MercPtrs[ubPerson], LOS_NORMAL, CALC_FROM_ALL_DIRS))
@@ -1114,9 +1116,10 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 					(fSpareMagazine || fFullmagazine || fBigMagazine) &&
 					!TileIsOutOfBounds(m_sClosestOpponent) && PythSpacesAway(pSoldier->sGridNo, m_sClosestOpponent) > TACTICAL_RANGE / 2 && (PythSpacesAway(pSoldier->sGridNo, m_sClosestOpponent) < VISION_RANGE + TACTICAL_RANGE / 2 || AIRoleMachinegunner(pSoldier)) &&
 					(!AICheckSuccessfulAttack(pSoldier, TRUE) ||
-					CountFriendsBlack(pSoldier, m_sClosestOpponent) == 0 ||
-					pSoldier->StopSeekValue() > 0 && CountFriendsFlankSameSpot(pSoldier, m_sClosestOpponent) > 0 ||
-					CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE/ 2) > 0)))
+					// sevenfm_AI: early-exit queries
+					!AIQuery::HasFriendsBlack(pSoldier, m_sClosestOpponent) ||
+					pSoldier->StopSeekValue() > 0 && AIQuery::HasFriendsFlankSameSpot(pSoldier, m_sClosestOpponent) ||
+					AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE/ 2))))
 				{
 					fExtraSuppression = TRUE;
 				}
@@ -1130,7 +1133,8 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 					MercPtrs[m_BestShot.ubOpponent] &&
 
 					// limit suppression when sneaking or flanking
-					(!pSoldier->bStealthMode || pSoldier->aiData.bUnderFire || pSoldier->StopSeekValue() > 0 || fExtraSuppression || CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 2) > 0) &&
+					// sevenfm_AI: early-exit query
+					(!pSoldier->bStealthMode || pSoldier->aiData.bUnderFire || pSoldier->StopSeekValue() > 0 || fExtraSuppression || AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 2)) &&
 					!pSoldier->IsFlanking() &&
 
 					// chance depends on suppression effectiveness, shoot 100% at effectiveness = 100
@@ -1156,7 +1160,8 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 					// check safe position
 					(m_fAnyCover ||
 					pSoldier->pathing.bLevel > 0 && m_fProneSightCover ||
-					!m_fCanBeSeen && NightLight() && CountFriendsFlankSameSpot(pSoldier, m_sClosestThreat) && Chance(50) ||
+					// sevenfm_AI: early-exit query
+					!m_fCanBeSeen && NightLight() && AIQuery::HasFriendsFlankSameSpot(pSoldier, m_sClosestThreat) && Chance(50) ||
 					pSoldier->aiData.bUnderFire && (pSoldier->ubPreviousAttackerID == m_BestShot.ubOpponent || pSoldier->ubNextToPreviousAttackerID == m_BestShot.ubOpponent || MercPtrs[m_BestShot.ubOpponent]->sLastTarget == pSoldier->sGridNo) ||	// return fire
 					fExtraSuppression ||																	// prepare rush
 					Chance((m_BestShot.ubChanceToReallyHit + 100) / 4) ||										// 50% chance to fire without cover
@@ -1177,7 +1182,8 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 
 					// don't waste bullets shooting at heard enemy at close range unless we know exact location
 					(PythSpacesAway(pSoldier->sGridNo, m_BestShot.sTarget) > TACTICAL_RANGE ||												// far enough to shoot safely
-					PythSpacesAway(pSoldier->sGridNo, m_BestShot.sTarget) > TACTICAL_RANGE / 2 && (fFullmagazine || Chance((m_BestShot.ubChanceToReallyHit + 100) / 4) || m_fAnyCover || pSoldier->pathing.bLevel > 0 && m_fProneSightCover || !m_fCanBeSeen && CountFriendsFlankSameSpot(pSoldier, m_sClosestThreat) || pSoldier->StopSeekValue() > 0 || pSoldier->RushAttackPrepare()) ||	// 50% chance to shoot if less than safe distance
+					// sevenfm_AI: early-exit query
+					PythSpacesAway(pSoldier->sGridNo, m_BestShot.sTarget) > TACTICAL_RANGE / 2 && (fFullmagazine || Chance((m_BestShot.ubChanceToReallyHit + 100) / 4) || m_fAnyCover || pSoldier->pathing.bLevel > 0 && m_fProneSightCover || !m_fCanBeSeen && AIQuery::HasFriendsFlankSameSpot(pSoldier, m_sClosestThreat) || pSoldier->StopSeekValue() > 0 || pSoldier->RushAttackPrepare()) ||	// 50% chance to shoot if less than safe distance
 					// 25% chance if at close range and exact location is known
 					Chance(m_BestShot.ubChanceToReallyHit) && (PublicKnowledge(pSoldier->bTeam, m_BestShot.ubOpponent) == SEEN_CURRENTLY || MercPtrs[m_BestShot.ubOpponent]->sGridNo == m_BestShot.sTarget && MercPtrs[m_BestShot.ubOpponent]->pathing.bLevel == m_BestShot.bTargetLevel) ||
 					LOS_Soldier(pSoldier, MercPtrs[m_BestShot.ubOpponent], LOS_READY, CALC_FROM_ALL_DIRS)) &&									// can see target after turning
@@ -1805,8 +1811,9 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 		pSoldier->GetBestEquippedFlashLightRange() == 0 &&
 		!InSmoke(pSoldier->sGridNo, pSoldier->pathing.bLevel, FALSE) &&
 		(pSoldier->aiData.bOrders != SEEKENEMY || !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE) || CountCorpses(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE / 2, FALSE) > 0) &&
-		(CountFriendsFlankSameSpot(pSoldier, m_sClosestSeekSpot) > 0 || !AICheckSuccessfulAttack(pSoldier, TRUE) || pSoldier->aiData.bOrders != SEEKENEMY) &&
-		CountFriendsBlack(pSoldier, m_sClosestSeekSpot) == 0)
+		// sevenfm_AI: early-exit queries
+		(AIQuery::HasFriendsFlankSameSpot(pSoldier, m_sClosestSeekSpot) || !AICheckSuccessfulAttack(pSoldier, TRUE) || pSoldier->aiData.bOrders != SEEKENEMY) &&
+		!AIQuery::HasFriendsBlack(pSoldier, m_sClosestSeekSpot))
 	{
 		pSoldier->aiData.usActionData = FindNearbyDarkerSpot( pSoldier );
 
@@ -1926,7 +1933,8 @@ INT8 LegacyDecideRed::TryRedFlankDirection( BOOLEAN fFlankLeft, INT16 origDir, I
 	}
 
 	// stop flanking condition
-	if ( sDirDelta >= 2 && (sDirDelta > 3 || pSoldier->aiData.bAttitude != CUNNINGSOLO || CountFriendsBetweenMeAndSpotFromSpot(pSoldier, pSoldier->sTacticalSpot) == 0) )
+	// sevenfm_AI: early-exit query
+	if ( sDirDelta >= 2 && (sDirDelta > 3 || pSoldier->aiData.bAttitude != CUNNINGSOLO || !AIQuery::HasFriendsBetweenMeAndSpotFromSpot(pSoldier, pSoldier->sTacticalSpot)) )
 	{
 		// start end flank approach
 		pSoldier->StartTacticalOrder( TACTICAL_ORDER_FLANK_APPROACH, pSoldier->sTacticalSpot, pSoldier->bTacticalLevel, 0, 0, END_FLANKING_DURATION );
@@ -2104,7 +2112,8 @@ INT8 LegacyDecideRed::TryRedContinueFlanking()
 		MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) ||
 		GuySawEnemy(pSoldier) ||
 		AICheckSuccessfulAttack(pSoldier, TRUE) ||
-		CountFriendsBlack(pSoldier, m_sClosestDisturbance) > 0))
+		// sevenfm_AI: early-exit query
+		AIQuery::HasFriendsBlack(pSoldier, m_sClosestDisturbance)))
 	{
 		DebugAI(AI_MSG_INFO, pSoldier, String("stop end flanking approach"));
 		pSoldier->StopTacticalOrder();
@@ -2139,11 +2148,12 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 		!TileIsOutOfBounds(m_sClosestDisturbance) &&
 		pSoldier->pathing.bLevel == 0 &&
 		PythSpacesAway(pSoldier->sGridNo, m_sClosestDisturbance) < VISION_RANGE + TACTICAL_RANGE / 2 &&
-		CountFriendsFlankSameSpot(pSoldier, m_sClosestDisturbance) == 0 &&
+		// sevenfm_AI: early-exit queries
+		!AIQuery::HasFriendsFlankSameSpot(pSoldier, m_sClosestDisturbance) &&
 		AICheckWeOutnumberPublic(pSoldier, m_sClosestDisturbance) &&
-		(CountFriendsBlack(pSoldier, m_sClosestDisturbance) > 0 || 
-		CountFriendsLastAttackHit(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE) > 0 || 
-		CountRushAttackFriends(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE) > 0))
+		(AIQuery::HasFriendsBlack(pSoldier, m_sClosestDisturbance) || 
+		AIQuery::HasFriendsLastAttackHit(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE) || 
+		AIQuery::HasRushAttackFriends(pSoldier, m_sClosestDisturbance, TACTICAL_RANGE)))
 	{
 		UINT8 ubCanRushFriends;
 		UINT8 ubRushAttackFriends;
@@ -2218,8 +2228,9 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 		(pSoldier->aiData.bOrders == SEEKENEMY || pSoldier->RushAttackActive()) &&
 		//!TileIsOutOfBounds(sClosestOpponent) &&
 		//PythSpacesAway(pSoldier->sGridNo, sClosestOpponent) > TACTICAL_RANGE / 2 &&
-		CountKnownEnemies(pSoldier, pSoldier->sGridNo, 2) > 0 &&			
-		(Chance(SoldierDifficultyLevel(pSoldier) * 10) || InARoom(pSoldier->sGridNo, NULL) && CountKnownEnemies(pSoldier, pSoldier->sGridNo, 2, pSoldier->pathing.bLevel ? 0 : 1) > 0))
+		// sevenfm_AI: early-exit queries
+		AIQuery::HasKnownEnemies(pSoldier, pSoldier->sGridNo, 2) &&			
+		(Chance(SoldierDifficultyLevel(pSoldier) * 10) || InARoom(pSoldier->sGridNo, NULL) && AIQuery::HasKnownEnemies(pSoldier, pSoldier->sGridNo, 2, pSoldier->pathing.bLevel ? 0 : 1)))
 	{
 		DebugAI(AI_MSG_INFO, pSoldier, String("found TNT in slot %d, plant bomb", bTNTSlot));
 
@@ -2239,7 +2250,8 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 		!TileIsOutOfBounds(m_sClosestOpponent) &&
 		(Chance(SoldierDifficultyLevel(pSoldier) * 10) ||
 		InARoom(m_sClosestOpponent) &&
-		CountFriendsInRoom(pSoldier, RoomNo(m_sClosestOpponent)) == 0 &&
+		// sevenfm_AI: early-exit query
+		!AIQuery::HasFriendsInRoom(pSoldier, RoomNo(m_sClosestOpponent)) &&
 		!SameRoom(m_sClosestOpponent, pSoldier->sGridNo) &&
 		(CountCorpsesInRoom(pSoldier, RoomNo(m_sClosestOpponent), 0) > 0 || TeamHighPercentKilled(pSoldier->bTeam) || EstimatePathCostToLocation(pSoldier, m_sClosestOpponent, pSoldier->pathing.bLevel, FALSE, NULL, NULL) == 0)))
 	{
@@ -2487,7 +2499,8 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 		PythSpacesAway(pSoldier->sGridNo, m_sClosestDisturbance) < DAY_VISION_RANGE &&
 		(pSoldier->aiData.bOrders == STATIONARY || RangeChangeDesire(pSoldier) < 4) &&
 		!LOS_Virtual(pSoldier, m_sClosestDisturbance, pSoldier->pathing.bLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS) &&
-		CountFriendsBlack(pSoldier, m_sClosestDisturbance) == 0 &&
+		// sevenfm_AI: early-exit query
+		!AIQuery::HasFriendsBlack(pSoldier, m_sClosestDisturbance) &&
 		!TileIsOutOfBounds(m_sClosestSeenPathSpot))
 	{
 		DebugAI(AI_MSG_INFO, pSoldier, String("set watched location at path seen spot %d level %d", m_sClosestSeenPathSpot, pSoldier->pathing.bLevel));
@@ -2540,7 +2553,8 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 		IsActionAffordable(pSoldier, AI_ACTION_SWITCH_FLASHLIGHT) &&
 		!(pSoldier->usSoldierFlagMask2 & SOLDIER_AI_FLASHLIGHT) &&
 		AIUseFlashlightCondition(pSoldier, DIRECTION_IRRELEVANT) &&
-		CountNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE) > 0 &&
+		// sevenfm_AI: early-exit query
+		AIQuery::HasNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE) &&
 		Chance(100 - 100 / (1 + SoldierDifficultyLevel(pSoldier))) &&
 		!AICheckSuccessfulAttack(pSoldier, FALSE) &&
 		(m_fAnyCover || !TileIsOutOfBounds(m_sClosestOpponent) && AICheckWeOutnumber(pSoldier, m_sClosestOpponent)))
@@ -2668,8 +2682,9 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 		!TileIsOutOfBounds(m_sClosestOpponent) &&
 		m_bOpponentLevel == pSoldier->pathing.bLevel &&
 		InARoom(m_sClosestOpponent) &&
-		CountFriendsInRoom(pSoldier, RoomNo(m_sClosestOpponent)) == 0 &&
-		CountFriendsBlack(pSoldier, m_sClosestOpponent) == 0 &&
+		// sevenfm_AI: early-exit queries
+		!AIQuery::HasFriendsInRoom(pSoldier, RoomNo(m_sClosestOpponent)) &&
+		!AIQuery::HasFriendsBlack(pSoldier, m_sClosestOpponent) &&
 		(pSoldier->RushAttackActive() ||
 			pSoldier->aiData.bUnderFire ||
 			CountCorpsesInRoom(pSoldier, RoomNo(m_sClosestOpponent), pSoldier->pathing.bLevel) > 0 ||
@@ -2707,7 +2722,8 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 					!Water(sCheckGridNo, pSoldier->pathing.bLevel) &&
 					InARoom(sCheckGridNo) &&
 					SameRoom(sCheckGridNo, m_sClosestOpponent) &&
-					CountNearbyFriends(pSoldier, sCheckGridNo, ubSafetyMargin) == 0)
+					// sevenfm_AI: early-exit query
+					!AIQuery::HasNearbyFriends(pSoldier, sCheckGridNo, ubSafetyMargin))
 				{
 					CheckTossGrenadeAt(pSoldier, &m_BestThrow, sCheckGridNo, pSoldier->pathing.bLevel, EXPLOSV_FLASHBANG);
 
@@ -2749,7 +2765,8 @@ INT8 LegacyDecideRed::TryRedTacticalItemsAndGrenades()
 		(pSoldier->aiData.bUnderFire || 
 		pSoldier->aiData.bShock > 0 || 
 		m_fSectorAttack ||
-		CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) > 0) &&
+		// sevenfm_AI: early-exit query
+		AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE)) &&
 		(Chance(SoldierDifficultyLevel(pSoldier) * 10) ||
 			Chance(TeamPercentKilled(pSoldier->bTeam) / 2) ||
 			Chance(10 * CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE))))
@@ -2922,7 +2939,8 @@ void LegacyDecideRed::ComputeRedActionScores()
 			m_ubSeekType != SEEK_POSITION &&
 			!TileIsOutOfBounds(m_sClosestDisturbance) &&
 			AIGunRange(pSoldier) >= PythSpacesAway(pSoldier->sGridNo, m_sClosestDisturbance) &&
-			CountFriendsBlack(pSoldier, m_sClosestDisturbance) == 0 &&
+			// sevenfm_AI: early-exit query
+			!AIQuery::HasFriendsBlack(pSoldier, m_sClosestDisturbance) &&
 			!AICheckSuccessfulAttack(pSoldier, TRUE))
 		{
 			m_bSeekPts = -99;
@@ -3011,8 +3029,8 @@ void LegacyDecideRed::ComputeRedActionScores()
 		// sevenfm: disable seek/help when in building and seen enemy recently
 		// check that closest reachable enemy is not in the same building
 		// check that we can attack enemy with current gun
-		// sevenfm_AI: check enemy disturbance (and don't suppress SEEK_POSITION moving to a better tactical spot)
-		if( (GuySawEnemy(pSoldier) && RangeChangeDesire(pSoldier) < 4 || CountSeenEnemiesLastTurn(pSoldier) > 0 ) &&
+		// sevenfm_AI: check enemy disturbance (and don't suppress SEEK_POSITION moving to a better tactical spot); early-exit query
+		if( (GuySawEnemy(pSoldier) && RangeChangeDesire(pSoldier) < 4 || AIQuery::HasSeenEnemiesLastTurn(pSoldier) ) &&
 			InARoom(pSoldier->sGridNo, NULL) &&
 			m_ubSeekType != SEEK_POSITION &&
 			!TileIsOutOfBounds(m_sClosestDisturbance) &&
@@ -3410,7 +3428,8 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 				TileIsOutOfBounds(sAdvanceSpot) &&
 				UseSightCoverAdvance(pSoldier) &&
 				!pSoldier->RushAttackAdvance() &&
-				(AICheckTown() || AICheckUnderground() || AICheckShortWeaponRange(pSoldier) || !AICheckHasGun(pSoldier) || CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) > 0) &&
+				// sevenfm_AI: early-exit query
+				(AICheckTown() || AICheckUnderground() || AICheckShortWeaponRange(pSoldier) || !AICheckHasGun(pSoldier) || AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE)) &&
 				!AICheckSuccessfulAttack(pSoldier, TRUE) &&
 				m_ubSeekType == SEEK_NORMAL &&
 				!TileIsOutOfBounds(m_sClosestOpponent) &&
@@ -3671,7 +3690,8 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 					(fAbortSeek || CountFriendsFlankSameSpot(pSoldier, m_sClosestSeekSpot) < CountNearbyFriends(pSoldier, m_sClosestSeekSpot, MAX_FLANK_DIST) / 2) &&
 					PythSpacesAway ( pSoldier->sGridNo, m_sClosestSeekSpot ) > MIN_FLANK_DIST &&
 					(PythSpacesAway(pSoldier->sGridNo, m_sClosestSeekSpot) < MAX_FLANK_DIST || fAbortSeek && pSoldier->aiData.bAttitude == CUNNINGSOLO) &&
-					(fAbortSeek || CountFriendsBetweenMeAndSpotFromSpot(pSoldier, m_sClosestSeekSpot) > 0 || NightTime() || fOvercrowded))
+					// sevenfm_AI: early-exit query
+					(fAbortSeek || AIQuery::HasFriendsBetweenMeAndSpotFromSpot(pSoldier, m_sClosestSeekSpot) || NightTime() || fOvercrowded))
 				{
 					UINT8 ubFriends, ubFriendsLeft, ubFriendsRight;
 					UINT8 ubDirection = AIDirection(m_sClosestSeekSpot, pSoldier->sGridNo);
@@ -3798,7 +3818,8 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 							// slow movement forces soldier to use walking mode instead of running when approaching enemy
 							if (!pSoldier->RushAttackAdvance() &&
 								!(pSoldier->aiData.bUnderFire && !GuySawEnemy(pSoldier)) &&
-								CountFriendsBlack(pSoldier, m_sClosestDisturbance) == 0)
+								// sevenfm_AI: early-exit query
+								!AIQuery::HasFriendsBlack(pSoldier, m_sClosestDisturbance))
 							{
 								DebugAI(AI_MSG_INFO, pSoldier, String("use slow movement"));
 								fSlowMovement = TRUE;
@@ -3815,7 +3836,8 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 								pSoldier->RushAttackAdvance() ||
 								!TileIsOutOfBounds(sAdvanceSpot) ||
 								InLightAtNight(sCautiousMoveSpot, pSoldier->pathing.bLevel) ||
-								CountFriendsBlack(pSoldier, m_sClosestDisturbance) > 0 ||
+								// sevenfm_AI: early-exit query
+								AIQuery::HasFriendsBlack(pSoldier, m_sClosestDisturbance) ||
 								pSoldier->aiData.bUnderFire && !GuySawEnemy(pSoldier) ||
 								FindBombNearby(pSoldier, sCautiousMoveSpot, BOMB_DETECTION_RANGE))
 							{
@@ -3870,7 +3892,8 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 							SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE) &&
 							!SightCoverAtSpot(pSoldier, pSoldier->aiData.usActionData, ANIM_STAND, FALSE) &&
 							PythSpacesAway(pSoldier->aiData.usActionData, m_sClosestDisturbance) < TACTICAL_RANGE / 2) &&
-							CountFriendsBlack(pSoldier, m_sClosestDisturbance) == 0)
+							// sevenfm_AI: early-exit query
+							!AIQuery::HasFriendsBlack(pSoldier, m_sClosestDisturbance))
 						{
 							DebugAI(AI_MSG_INFO, pSoldier, String("cautious move to %d", sCautiousMoveSpot));
 							DebugAI(AI_MSG_INFO, pSoldier, String("reserve %d AP for shot", bReserveAP));
@@ -4029,7 +4052,8 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 						AICheckWeOutnumberLocal(pSoldier, m_sClosestDisturbance) &&
 						pSoldier->pathing.bLevel == 0 &&
 						PythSpacesAway(pSoldier->sGridNo, m_sClosestDisturbance) < TACTICAL_RANGE &&
-						CountFriendsFlankSameSpot(pSoldier, m_sClosestDisturbance) == 0)
+						// sevenfm_AI: early-exit query
+						!AIQuery::HasFriendsFlankSameSpot(pSoldier, m_sClosestDisturbance))
 					{
 						UINT8 ubCanRushFriends;
 						UINT8 ubRushAttackFriends;										
@@ -4649,7 +4673,8 @@ INT8 LegacyDecideRed::TryRedFallbackAndStance()
 	if( pSoldier->aiData.bAlertStatus != STATUS_BLACK &&
 		!pSoldier->aiData.bUnderFire &&
 		!pSoldier->bBlindedCounter &&
-		CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2) == 0 &&
+		// sevenfm_AI: early-exit query
+		!AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2) &&
 		m_ubCanMove &&
 		(!gfTurnBasedAI || pSoldier->bActionPoints == pSoldier->bInitialActionPoints) &&
 		TileIsOutOfBounds(m_sClosestOpponent) &&
@@ -4706,7 +4731,8 @@ INT8 LegacyDecideRed::TryRedFallbackAndStance()
 
 		// lower chance to turn if soldier is prone or recently seen enemy
 		if (ubPerson != NOBODY &&
-			CountTeamSeeSoldier(pSoldier->bTeam, MercPtrs[ubPerson]) == 0 &&
+			// sevenfm_AI: early-exit query
+			!AIQuery::HasTeamSeeSoldier(pSoldier->bTeam, MercPtrs[ubPerson]) &&
 			Chance(25 + 75 * MercPtrs[ubPerson]->SuspicionPercent() / (100 + 50 * CountSeenEnemiesLastTurn(pSoldier, FALSE) + 200 / (ANIM_PRONE + gAnimControl[pSoldier->usAnimState].ubHeight))) &&
 			LOS_Soldier(pSoldier, MercPtrs[ubPerson], LOS_NORMAL, CALC_FROM_ALL_DIRS))
 		{
@@ -4871,7 +4897,8 @@ INT8 LegacyDecideRed::TryRedFallbackAndStance()
 		// sevenfm_AI: keep alerted garrison defense snipers from wandering into Yellow/Green in real-time
 		if( pSoldier->aiData.bAlertStatus != STATUS_BLACK &&
 			WeaponReady(pSoldier) &&
-			CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2) == 0 &&
+			// sevenfm_AI: early-exit query
+			!AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2) &&
 			!CorpseWarning(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) &&
 			!HoldGarrisonDefenseInRealtime(pSoldier))
 		{

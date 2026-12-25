@@ -646,7 +646,8 @@ static void InitCoverSearchContext(CoverSearchContext &ctx, SOLDIERTYPE *pSoldie
 	ctx.fHasWorldBombs = (guiNumWorldBombs > 0);
 	ctx.fHasArtilleryStrike = (gSkillTraitValues.fROAllowArtillery && gbWorldSectorZ == 0 && CheckArtilleryStrike());
 	ctx.fOrigRedSmokeDanger = (ctx.fHasArtilleryStrike && RedSmokeDanger(ctx.sOrigGridNo, ctx.bLevel) != 0);
-	ctx.fFriendsBlack = (CountFriendsBlack(pSoldier, sClosestOpponent) > 0);
+	// sevenfm_AI: early-exit query
+	ctx.fFriendsBlack = AIQuery::HasFriendsBlack(pSoldier, sClosestOpponent);
 	ctx.fSuccessfulAttack = AICheckSuccessfulAttack(pSoldier, TRUE);
 	ctx.fComplexAI = AllowComplexAI(pSoldier);
 	// sevenfm_AI: gate 4-direction nearby CTGT peek traces by dynamic complexity tier
@@ -6369,7 +6370,8 @@ INT32 FindSafeMedicSpot(SOLDIERTYPE *pSoldier)
 			}
 
 			// skip if there are known enemies nearby
-			if (CountPublicKnownEnemies(pSoldier, sGridNo, TACTICAL_RANGE / 2) > 0)
+			// sevenfm_AI: early-exit query
+			if (AIQuery::HasPublicKnownEnemies(pSoldier, sGridNo, TACTICAL_RANGE / 2))
 			{
 				continue;
 			}
