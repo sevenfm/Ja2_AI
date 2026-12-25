@@ -2326,6 +2326,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 		// if this function was called because a solider is about to embark on an actual route
 		// (as opposed to "test" path finding (used by cursor, etc), then grab all pertinent
 		// data and copy into soldier's database
+		INT32 iRouteExposedSteps = 0;
 		if (bCopy == COPYROUTE)
 		{
 			z = _z;
@@ -2333,6 +2334,11 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			for (iCnt = 0; z && (iCnt < MAX_PATH_LIST_SIZE); iCnt++)
 			{
 				s->pathing.usPathingData[iCnt] = (INT16)trailTree[z].stepDir;
+				if (gfLogsEnabled && fUseVisibilityMap && s->bTeam != OUR_TEAM &&
+					AIVisibilityMap::IsSpotExposed(trailTree[z].sGridNo, bLevel, ubPathVisStance))
+				{
+					iRouteExposedSteps++;
+				}
 
 				z = trailTree[z].nextLink;
 			}
@@ -2382,11 +2388,16 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			return TRUE;
 		}
 
-		// sevenfm_AI: log heavy AI path searches (>= 1500 trail nodes or >= 10 ms) for performance profiling
+		// sevenfm_AI: log AI COPYROUTE sneaky/visibility pathing summary and heavy non-route path searches
 		if (gfLogsEnabled && s->bTeam != OUR_TEAM && !fCopyReachable)
 		{
 			INT64 iElapsedUs = GetPathPerfUs() - iPathStartUs;
-			if (trailTreeNdx >= 1500 || iElapsedUs >= 10000)
+			if (bCopy == COPYROUTE)
+			{
+				DebugAI(AI_MSG_INFO, s, String("FindBestPath route: dest %d steps %d mode %d vis %d stance %d sneaky %d flank %d exposed %d trail %d (%.1f ms)",
+					sOrigDestination, iCnt, usMovementMode, fUseVisibilityMap, ubPathVisStance, fSneaking, fSmartFlanking, iRouteExposedSteps, trailTreeNdx, (double)iElapsedUs / 1000.0));
+			}
+			else if (trailTreeNdx >= 1500 || iElapsedUs >= 10000)
 			{
 				INT32 iDistLog = TileIsOutOfBounds(sOrigDestination) ? -1 : SpacesAway(iOrigination, sOrigDestination);
 				DebugAI(AI_MSG_INFO, s, String("FindBestPath heavy: dest %d dist %d mode %d copy %d est %d vis %d sneaky %d trail %d q %d ret %d (%.1f ms)",
