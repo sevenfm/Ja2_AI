@@ -776,46 +776,49 @@ static BOOLEAN HandleAnimationSoundCode( SOLDIERTYPE *pSoldier, UINT16 sNewAniFr
 	case 770:
 
 		// sevenfm: don't play wire cutter sound for fortification actions
-		if(pSoldier->inv[HANDPOS].exists())
+		// sevenfm_AI: also play wirecutter snip sound when AI cuts fence/concertina with cutters in inventory (keeping weapon in HANDPOS)
 		{
 			INT32 sWorkGridNo = NewGridNo(pSoldier->sGridNo, DirectionInc(pSoldier->ubDirection));
 
-			// cutting fence with wirecutters
-			if (Item[pSoldier->inv[HANDPOS].usItem].wirecutters)
+			if ((pSoldier->inv[HANDPOS].exists() && Item[pSoldier->inv[HANDPOS].usItem].wirecutters) ||
+				((IsCuttableWireFenceAtGridNo(sWorkGridNo) || FindConcertina(sWorkGridNo)) && FindWirecutters(pSoldier) != NO_SLOT))
 			{
 				if (PlayerCanHearNoise(pSoldier))
 					PlayJA2Sample(USE_WIRE_CUTTERS, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN);
 			}
-			// repairing fence using toolbox
-			else if (Item[pSoldier->inv[HANDPOS].usItem].toolkit)
+			else if (pSoldier->inv[HANDPOS].exists())
 			{
-				if (PlayerCanHearNoise(pSoldier))
-					PlayJA2Sample(USE_WIRE_CUTTERS, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN);
-			}
-			// filling empty sandbag
-			else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, EMPTY_SANDBAG))
-			{
-				if(!PlayMiscSound("FillSandbag", MIDVOLUME, pSoldier->sGridNo))
+				// repairing fence using toolbox
+				if (Item[pSoldier->inv[HANDPOS].usItem].toolkit)
+				{
+					if (PlayerCanHearNoise(pSoldier))
+						PlayJA2Sample(USE_WIRE_CUTTERS, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN);
+				}
+				// filling empty sandbag
+				else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, EMPTY_SANDBAG))
+				{
+					if(!PlayMiscSound("FillSandbag", MIDVOLUME, pSoldier->sGridNo))
+						PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+				}
+				// placing sandbag or concertina
+				// can place sandbag with a shovel if merc has empty sandbag in inventory
+				else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, FULL_SANDBAG|CONCERTINA) ||
+						HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL) && !FortificationExists(sWorkGridNo) && CanBuildSandbagsHere(pSoldier, sWorkGridNo))
+				{
+					if(!PlayMiscSound("BuildFortification", MIDVOLUME, pSoldier->sGridNo))
+						PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+				}
+				// removing fortification using shovel
+				else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL))
+				{
+					if(!PlayMiscSound("RemoveFortification", MIDVOLUME, pSoldier->sGridNo))
+						PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+				}
+				// for future use
+				else
+				{
 					PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
-			}
-			// placing sandbag or concertina
-			// can place sandbag with a shovel if merc has empty sandbag in inventory
-			else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, FULL_SANDBAG|CONCERTINA) ||
-					HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL) && !FortificationExists(sWorkGridNo) && CanBuildSandbagsHere(pSoldier, sWorkGridNo))
-			{
-				if(!PlayMiscSound("BuildFortification", MIDVOLUME, pSoldier->sGridNo))
-					PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
-			}
-			// removing fortification using shovel
-			else if (HasItemFlag(pSoldier->inv[HANDPOS].usItem, SHOVEL))
-			{
-				if(!PlayMiscSound("RemoveFortification", MIDVOLUME, pSoldier->sGridNo))
-					PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
-			}
-			// for future use
-			else
-			{
-				PlayMiscSound("Fortification", MIDVOLUME, pSoldier->sGridNo);
+				}
 			}
 		}
 		break;
@@ -2716,6 +2719,56 @@ static BOOLEAN HandleAniCode_EndOfAnimStanceChain_499( SOLDIERTYPE *pSoldier )
 
 				}
 			}
+			// sevenfm_AI: begin - resume crouched movement after AI cuts wire fence / concertina along path
+			else if ( pSoldier->flags.fContinueMoveAfterStanceChange == 3 )
+			{
+				pSoldier->flags.fContinueMoveAfterStanceChange = FALSE;
+				pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
+
+				BOOLEAN fResumeCross = FALSE;
+				if ( !pSoldier->flags.fNoAPToFinishMove &&
+					!gTacticalStatus.fInterruptOccurred &&
+					pSoldier->pathing.usPathIndex < pSoldier->pathing.usPathDataSize &&
+					pSoldier->sGridNo != pSoldier->pathing.sFinalDestination )
+				{
+					UINT8 ubNextDir = (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ];
+					INT32 sNextGridNo = NewGridNo( pSoldier->sGridNo, DirectionInc( ubNextDir ) );
+					if ( sNextGridNo != pSoldier->sGridNo && !TileIsOutOfBounds( sNextGridNo ) )
+					{
+						UINT8 ubNextCost = gubWorldMovementCosts[ sNextGridNo ][ ubNextDir ][ pSoldier->pathing.bLevel ];
+						if ( ubNextCost < TRAVELCOST_BLOCKED || ubNextCost == TRAVELCOST_NOT_STANDING )
+						{
+							INT16 sCrossAP = ActionPointCost( pSoldier, sNextGridNo, (INT8)ubNextDir, SWATTING );
+							// Do not step onto a cut wire fence tile (TRAVELCOST_NOT_STANDING) unless we can also clear it to the next tile
+							if ( ubNextCost == TRAVELCOST_NOT_STANDING && (pSoldier->pathing.usPathIndex + 1) < pSoldier->pathing.usPathDataSize )
+							{
+								UINT8 ubAfterDir = (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex + 1 ];
+								INT32 sAfterGridNo = NewGridNo( sNextGridNo, DirectionInc( ubAfterDir ) );
+								if ( sAfterGridNo != sNextGridNo && !TileIsOutOfBounds( sAfterGridNo ) )
+								{
+									sCrossAP += ActionPointCost( pSoldier, sAfterGridNo, (INT8)ubAfterDir, SWATTING );
+								}
+							}
+
+							if ( EnoughPoints( pSoldier, sCrossAP, 0, FALSE ) )
+							{
+								pSoldier->usMovementMode = SWATTING;
+								pSoldier->EVENT_InitNewSoldierAnim( SWATTING, 0, FALSE );
+								fResumeCross = TRUE;
+							}
+						}
+					}
+				}
+
+				if ( !fResumeCross )
+				{
+					pSoldier->AdjustNoAPToFinishMove( TRUE );
+					pSoldier->SoldierGotoStationaryStance( );
+				}
+
+				return( TRUE );
+			}
+			// sevenfm_AI: end
 			else
 			{
 				SelectMoveAnimationFromStance( pSoldier );

@@ -52,6 +52,7 @@
 #include "Feature/AIVisibilityMap/AIVisibilityMap.h"
 #include "Feature/WindowPathing/WindowPathing.h"
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
+#include "Feature/WireFencePathing/WireFencePathing.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -233,7 +234,7 @@ static void EnsureAIUnreachCacheFresh(void)
 	}
 }
 
-static UINT16 BuildAIPathCapsFlags(SOLDIERTYPE *s, INT8 bLevel, BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer, BOOLEAN fCanJumpOpenWindow, BOOLEAN fCanJumpClosedWindow, BOOLEAN fCanJumpOver)
+static UINT16 BuildAIPathCapsFlags(SOLDIERTYPE *s, INT8 bLevel, BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer, BOOLEAN fCanJumpOpenWindow, BOOLEAN fCanJumpClosedWindow, BOOLEAN fCanJumpOver, BOOLEAN fCanCutFences)
 {
 	UINT16 usCaps = 0;
 	if (fPathAroundPeople) usCaps |= (1u << 0);
@@ -247,10 +248,11 @@ static UINT16 BuildAIPathCapsFlags(SOLDIERTYPE *s, INT8 bLevel, BOOLEAN fPathAro
 	if ((!(s->flags.uiStatusFlags & SOLDIER_PC) || gTacticalStatus.fAutoBandageMode || (s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL)) && !InGasSpot(s, s->sGridNo, bLevel)) usCaps |= (1u << 8);
 	if (s->WearsGasMask() || s->HasGasMask()) usCaps |= (1u << 9);
 	if (s->flags.uiStatusFlags & (SOLDIER_MONSTER | SOLDIER_ANIMAL)) usCaps |= (1u << 10);
-	// sevenfm_AI: distinguish AI window-jump and 2-tile jump-over capabilities in unreachable path cache
+	// sevenfm_AI: distinguish AI window-jump, 2-tile jump-over, and wirecutter capabilities in unreachable path cache
 	if (fCanJumpOpenWindow) usCaps |= (1u << 11);
 	if (fCanJumpClosedWindow) usCaps |= (1u << 12);
 	if (fCanJumpOver) usCaps |= (1u << 13);
+	if (fCanCutFences) usCaps |= (1u << 14);
 	return usCaps;
 }
 
@@ -327,7 +329,7 @@ static BOOLEAN IsAIPathTileBlockedByHazard(SOLDIERTYPE *s, INT32 sTile, INT8 bLe
 
 // Conservative reverse bounded BFS from sDestination: rejects tiles blocked by hazards or trapped in isolated pockets (< AI_LOCAL_BFS_LIMIT tiles) before running full A*
 static BOOLEAN CheckDestLocallyReachable(SOLDIERTYPE *s, INT32 iOrigination, INT32 sDestination, INT8 bLevel,
-	BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer, BOOLEAN fCanJumpOpenWindow, BOOLEAN fCanJumpClosedWindow, BOOLEAN fCanJumpOver)
+	BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer, BOOLEAN fCanJumpOpenWindow, BOOLEAN fCanJumpClosedWindow, BOOLEAN fCanJumpOver, BOOLEAN fCanCutFences)
 {
 	BOOLEAN fNeutralCiv = (s->bTeam == CIV_TEAM && s->ubCivilianGroup == NON_CIV_GROUP && s->ubProfile == NO_PROFILE) ? TRUE : FALSE;
 	BOOLEAN fAvoidDeepWater = (!(s->flags.uiStatusFlags & SOLDIER_PC) && s->ubProfile == NO_PROFILE && s->aiData.bOrders != SEEKENEMY && !DeepWater(s->sGridNo, bLevel) && !s->IsFlanking()) ? TRUE : FALSE;
@@ -397,6 +399,11 @@ static BOOLEAN CheckDestLocallyReachable(SOLDIERTYPE *s, INT32 iOrigination, INT
 
 			// Forward movement from prev -> cur uses opposite direction
 			UINT8 ubFwdDir = gOppositeDirection[ubDir];
+			// sevenfm_AI: prevent reverse BFS from sliding sideways off an uncut wire fence tile
+			if (fCanCutFences && bLevel == 0 && !WireFencePathing::CanExitCutFenceTile(prev, (INT8)ubFwdDir, bLevel))
+			{
+				continue;
+			}
 			UINT8 nextCost = gubWorldMovementCosts[cur][ubFwdDir][bLevel];
 
 			if (nextCost == TRAVELCOST_NOT_STANDING)
@@ -433,6 +440,18 @@ static BOOLEAN CheckDestLocallyReachable(SOLDIERTYPE *s, INT32 iOrigination, INT
 				if (ubWindowCost > 0)
 				{
 					nextCost = ubWindowCost;
+				}
+			}
+			// sevenfm_AI: allow reverse local BFS to traverse cuttable wire fence / concertina edges when eligible
+			else if (nextCost == TRAVELCOST_OBSTACLE && bLevel == 0 && fCanCutFences)
+			{
+				if (cur != sDestination || !WireFencePathing::IsCuttableWireFenceTile(cur, bLevel))
+				{
+					UINT8 ubCutCost = WireFencePathing::GetCutFenceStepTravelCost(s, cur, (INT8)ubFwdDir, bLevel, fCanCutFences);
+					if (ubCutCost > 0)
+					{
+						nextCost = ubCutCost;
+					}
 				}
 			}
 
@@ -894,10 +913,11 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	BOOLEAN		fPathAroundPeople;
 	BOOLEAN		fConsiderPersonAtDestAsObstacle;
 	BOOLEAN		fGoingThroughDoor = FALSE; // for one tile
-	// sevenfm_AI: per-step flag & capabilities for native AI window pathfinding
+	// sevenfm_AI: per-step flags & capabilities for native AI window and wirecutter pathfinding
 	BOOLEAN		fGoingThroughWindow = FALSE;
 	BOOLEAN		fCanJumpOpenWindow = FALSE;
 	BOOLEAN		fCanJumpClosedWindow = FALSE;
+	BOOLEAN		fCuttingWireFence = FALSE;
 	BOOLEAN		fContinuousTurnNeeded;
 	BOOLEAN		fCloseGoodEnough;
 	UINT16		usMovementModeToUseForAPs;
@@ -1028,6 +1048,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	// sevenfm_AI: evaluate AI window-jump and 2-tile jump-over capabilities once per FindBestPath call
 	WindowPathing::CanSoldierJumpWindows(s, fPathingForPlayer, usMovementMode, &fCanJumpOpenWindow, &fCanJumpClosedWindow);
 	BOOLEAN fCanJumpOver = JumpOverPathing::CanSoldierJumpOver(s, fPathingForPlayer, usMovementMode);
+	// sevenfm_AI: native AI wirecutter pathfinding capability for alerted attacking/aggressive-defense soldiers
+	BOOLEAN fCanCutFences = WireFencePathing::CanSoldierCutFences(s, fPathingForPlayer, bLevel, usMovementMode);
 	if (fNonSwimmer)
 	{
 		if (Water(sDestination, bLevel))
@@ -1227,7 +1249,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 		{
 			EnsureAIUnreachCacheFresh();
 			fCanUseUnreachCache = TRUE;
-			usUnreachCaps = BuildAIPathCapsFlags(s, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer, fCanJumpOpenWindow, fCanJumpClosedWindow, fCanJumpOver);
+			usUnreachCaps = BuildAIPathCapsFlags(s, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer, fCanJumpOpenWindow, fCanJumpClosedWindow, fCanJumpOver, fCanCutFences);
 			if (LookupAIUnreachCache(iOrigination, sDestination, bLevel, usUnreachCaps, fPathAroundPeople))
 			{
 				gubNPCAPBudget = 0;
@@ -1236,7 +1258,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			}
 		}
 
-		if (!CheckDestLocallyReachable(s, iOrigination, sDestination, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer, fCanJumpOpenWindow, fCanJumpClosedWindow, fCanJumpOver))
+		if (!CheckDestLocallyReachable(s, iOrigination, sDestination, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer, fCanJumpOpenWindow, fCanJumpClosedWindow, fCanJumpOver, fCanCutFences))
 		{
 			if (fCanUseUnreachCache)
 			{
@@ -1592,6 +1614,12 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 #endif
 
+			// sevenfm_AI: prevent moving sideways along an uncut wire fence tile
+			if (fCanCutFences && bLevel == 0 && !WireFencePathing::CanExitCutFenceTile(curLoc, (INT8)iCnt, bLevel))
+			{
+				goto NEXTDIR;
+			}
+
 			newLoc = curLoc + dirDelta[iCnt];
 
 			if (newLoc < 0 || newLoc >= WORLD_MAX)
@@ -1709,8 +1737,9 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				}
 			}
 
-			// sevenfm_AI: reset per-direction window crossing flag
+			// sevenfm_AI: reset per-direction window and wire-fence crossing flags
 			fGoingThroughWindow = FALSE;
+			fCuttingWireFence = FALSE;
 
 			//how much is admission to the next tile
 			if (gfPathAroundObstacles && !fVehicleIgnoreObstacles)
@@ -1942,6 +1971,19 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 						}
 					}
 				}
+				// sevenfm_AI: native AI pathfinding through cuttable wire fences and concertina wire
+				else if (nextCost == TRAVELCOST_OBSTACLE && bLevel == 0 && fCanCutFences)
+				{
+					if (newLoc != iDestination || !WireFencePathing::IsCuttableWireFenceTile(newLoc, bLevel))
+					{
+						UINT8 ubCutCost = WireFencePathing::GetCutFenceStepTravelCost(s, newLoc, (INT8)iCnt, bLevel, fCanCutFences);
+						if (ubCutCost > 0)
+						{
+							nextCost = ubCutCost;
+							fCuttingWireFence = TRUE;
+						}
+					}
+				}
 				// sevenfm_AI: end
 
 				// Apr. '96 - moved up be ahead of AP_Budget stuff
@@ -2044,6 +2086,19 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 					default:
 						break;
 					}
+				}
+				else if (fCuttingWireFence)
+				{
+					INT16 sTerrainAP = APBPConstants[AP_MOVEMENT_FLAT];
+					UINT8 ubBaseCost = gTileTypeMovementCost[gpWorldLevelData[newLoc].ubTerrainID];
+					switch (ubBaseCost)
+					{
+					case TRAVELCOST_GRASS: sTerrainAP = APBPConstants[AP_MOVEMENT_GRASS]; break;
+					case TRAVELCOST_THICK: sTerrainAP = APBPConstants[AP_MOVEMENT_BUSH]; break;
+					case TRAVELCOST_DEBRIS: sTerrainAP = APBPConstants[AP_MOVEMENT_RUBBLE]; break;
+					default: break;
+					}
+					ubAPCost = GetAPsToCutFence(s) + sTerrainAP + APBPConstants[AP_MODIFIER_SWAT] + sBackpackMovementPenalty;
 				}
 				else
 				{
@@ -2265,8 +2320,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				}
 			}
 			//make the destination look very attractive
-			// sevenfm_AI: keep window step cost on destination tile so doors remain preferred over smashing glass
-			if (newLoc == iDestination && !fGoingThroughWindow)
+			// sevenfm_AI: keep window and wire-fence step cost on destination tile so open paths remain preferred
+			if (newLoc == iDestination && !fGoingThroughWindow && !fCuttingWireFence)
 				nextCost = 0;
 			//?
 			else if (gfPlotDirectPath && nextCost < NOPASS)
@@ -3534,9 +3589,11 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 		if (gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_FENCE ||
 			(gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_WALL &&
 			WindowPathing::IsSoldierWindowStep(pSold, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, NULL)) ||
-			// sevenfm_AI: skip start-run AP charge when first step is a 2-tile AI jump-over
+			// sevenfm_AI: skip start-run AP charge when first step is a 2-tile AI jump-over or AI wire-fence cut
 			(giPathDataSize >= 2 && guiPathingData[1] == guiPathingData[0] &&
-			JumpOverPathing::IsSoldierJumpOverStep(pSold, pSold->sGridNo, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, TRUE)))
+			JumpOverPathing::IsSoldierJumpOverStep(pSold, pSold->sGridNo, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, TRUE)) ||
+			(gubWorldMovementCosts[sTestGridNo][guiPathingData[0]][pSold->pathing.bLevel] == TRAVELCOST_OBSTACLE &&
+			WireFencePathing::IsSoldierCutFenceStep(pSold, sTestGridNo, (INT8)guiPathingData[0], pSold->pathing.bLevel, usMovementMode, NULL)))
 		{
 			if (usMovementMode == RUNNING && pSold->usAnimState != RUNNING)
 			{
@@ -3706,6 +3763,13 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 				// sevenfm_AI: end
 				else if (sTileCost > 0)
 				{
+					// sevenfm_AI: cut-fence steps transition to crouched movement and add GetAPsToCutFence
+					BOOLEAN fPlotCutFenceStep = (sSwitchValue == TRAVELCOST_OBSTACLE &&
+						WireFencePathing::IsSoldierCutFenceStep(pSold, sTempGrid, (INT8)guiPathingData[iCnt], pSold->pathing.bLevel, usMovementModeToUseForAPs, NULL)) ? TRUE : FALSE;
+					if (fPlotCutFenceStep)
+					{
+						usMovementModeToUseForAPs = SWATTING;
+					}
 					// else, movement is adjusted based on mode...					
 
 					// so, then we must modify it for other movement styles and accumulate
@@ -3805,6 +3869,12 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 					if (sSwitchValue == TRAVELCOST_DOOR && pSold->bTeam != OUR_TEAM)
 					{
 						sMovementAPsCost += GetAPsToOpenDoor(pSold) + GetAPsToOpenDoor(pSold); // Include open and close costs!
+					}
+
+					// sevenfm_AI: add wirecutter AP cost when plotting through an uncut fence/concertina
+					if (fPlotCutFenceStep)
+					{
+						sMovementAPsCost += GetAPsToCutFence(pSold);
 					}
 
 					if (sSwitchValue == TRAVELCOST_NOT_STANDING)

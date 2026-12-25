@@ -1622,6 +1622,8 @@ typedef struct
 	BOOLEAN fAIWindowPathfinding;
 	// sevenfm_AI: native AI 2-tile jump-over pathfinding toggle
 	BOOLEAN fAIJumpOverPathfinding;
+	// sevenfm_AI: native AI wirecutter pathfinding toggle
+	BOOLEAN fAIWirecutterPathfinding;
 
 } GAME_EXTERNAL_OPTIONS;
 

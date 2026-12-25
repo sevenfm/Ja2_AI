@@ -128,6 +128,7 @@
 #include "Feature/ContainerLoot/ContainerLootSecurity.h"
 #include "Feature/WindowPathing/WindowPathing.h"
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
+#include "Feature/WireFencePathing/WireFencePathing.h"
 
 // OJW - 20090419
 UINT8   giMAXIMUM_NUMBER_OF_PLAYER_MERCS = CODE_MAXIMUM_NUMBER_OF_PLAYER_MERCS;
@@ -2273,6 +2274,39 @@ BOOLEAN HandleGotoNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving, BOOLE
                     UnMarkMovementReserved( pSoldier );
                     (*pfKeepMoving) = FALSE;
                 }
+            }
+        }
+        else
+        {
+            HaltGuyFromNewGridNoBecauseOfNoAPs( pSoldier );
+            (*pfKeepMoving) = FALSE;
+        }
+
+        return( FALSE );
+    }
+    // sevenfm_AI: end
+    // sevenfm_AI: begin - execute seamless AI wire-fence / concertina cut along plotted path
+    else if ( gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ] == TRAVELCOST_OBSTACLE &&
+        WireFencePathing::IsSoldierCutFenceStep( pSoldier, usNewGridNo, (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], pSoldier->pathing.bLevel, usAnimState, NULL ) )
+    {
+        INT8 bCutDir = (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ];
+        sAPCost = GetAPsToCutFence( pSoldier );
+
+        if ( EnoughPoints( pSoldier, sAPCost, 0, FALSE ) && WhoIsThere2( usNewGridNo, pSoldier->pathing.bLevel ) == NOBODY )
+        {
+            pSoldier->flags.uiStatusFlags |= SOLDIER_LOCKPENDINGACTIONCOUNTER;
+            pSoldier->SoldierGotoStationaryStance( );
+            pSoldier->EVENT_SoldierBeginCutFence( usNewGridNo, (UINT8)bCutDir );
+
+            if ( pSoldier->usAnimState == CUTTING_FENCE || pSoldier->usPendingAnimation == CUTTING_FENCE )
+            {
+                // Do NOT advance usPathIndex here: soldier cuts from current tile A, then Soldier Ani.cpp resumes crouched across F.
+                pSoldier->flags.fContinueMoveAfterStanceChange = 3;
+            }
+            else
+            {
+                pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
+                (*pfKeepMoving) = FALSE;
             }
         }
         else

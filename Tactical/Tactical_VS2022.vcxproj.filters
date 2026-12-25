@@ -70,6 +70,15 @@
     <Filter Include="JumpOverPathing\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660F}</UniqueIdentifier>
     </Filter>
+    <Filter Include="WireFencePathing">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556610}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WireFencePathing\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556611}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WireFencePathing\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556612}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -449,6 +458,12 @@
     </ClInclude>
     <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathing.h">
       <Filter>JumpOverPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WireFencePathing\WireFencePathingCore.h">
+      <Filter>WireFencePathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WireFencePathing\WireFencePathing.h">
+      <Filter>WireFencePathing\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -976,6 +991,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\JumpOverPathing\JumpOverPathing.cpp">
       <Filter>JumpOverPathing\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\WireFencePathing\WireFencePathing.cpp">
+      <Filter>WireFencePathing\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

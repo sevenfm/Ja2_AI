@@ -18,6 +18,7 @@
 #include "strategicmap.h"
 #include "Feature/WindowPathing/WindowPathing.h"
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
+#include "Feature/WireFencePathing/WireFencePathing.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -586,11 +587,13 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 	AINumMessage("Tracing along path, pathRouteToGo = ",pSoldier->pathing.usPathIndex);
 #endif
 
-	// sevenfm_AI: track current traced tile separately from last legal stopping tile so soldiers can jump TRAVELCOST_FENCE / 2-tile jump-over without stopping mid-jump
+	// sevenfm_AI: track current traced tile separately from last legal stopping tile so soldiers can jump TRAVELCOST_FENCE / 2-tile jump-over or cut wire fences without stopping on illegal tiles
 	INT32 sCurGrid = pSoldier->sGridNo;
 	sGoToGrid = pSoldier->sGridNo;		// start back where soldier is standing now
 	INT16 sLastLegalLoop = -1;
 	BOOLEAN fSkipNextJumpLandAP = FALSE;
+	BOOLEAN fCutFenceSwatting = FALSE;
+	BOOLEAN fPrevStepWasAffordableCut = FALSE;
 	sAPCost = 0;						// initialize path cost counter
 
 	// 0verhaul:  If the destination is within the patrol route, allow it.  This is necessary to allow an errant soldier
@@ -662,6 +665,14 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 			(sLoop + 1) < pSoldier->pathing.usPathDataSize &&
 			pSoldier->pathing.usPathingData[sLoop + 1] == pSoldier->pathing.usPathingData[sLoop] &&
 			JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sCurGrid, sTempDest, (INT8)ubStepDir, pSoldier->pathing.bLevel, pSoldier->usMovementMode, TRUE)) ? TRUE : FALSE;
+
+		BOOLEAN fCutFenceStep = (!fSkipNextJumpLandAP &&
+			!fJumpOverStep &&
+			ubStepMoveCost == TRAVELCOST_OBSTACLE &&
+			WireFencePathing::IsSoldierCutFenceStep(pSoldier, sTempDest, (INT8)ubStepDir, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)) ? TRUE : FALSE;
+
+		INT16 sAPCostBeforeStep = sAPCost;
+		UINT16 usStepMoveMode = fCutFenceSwatting ? SWATTING : pSoldier->usMovementMode;
 		// sevenfm_AI: end
 
 		if (gfTurnBasedAI)
@@ -669,8 +680,8 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 			// if we're just starting the "costing" process (first gridno)
 			if (sLoop == pSoldier->pathing.usPathIndex)
 			{
-				// sevenfm_AI: skip start-run AP charge when first step is a window or 2-tile jump-over (matches PlotPath)
-				if (pSoldier->usMovementMode == RUNNING && !fWindowStep && !fJumpOverStep)
+				// sevenfm_AI: skip start-run AP charge when first step is a window, 2-tile jump-over, or wire-fence cut (matches PlotPath)
+				if (pSoldier->usMovementMode == RUNNING && !fWindowStep && !fJumpOverStep && !fCutFenceStep)
 				{
 					sAPCost += GetAPsStartRun( pSoldier ); // changed by SANDRO
 				}
@@ -684,7 +695,7 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 			else
 			{
 				// ATE: Direction here?
-				sAPCost += EstimateActionPointCost( pSoldier, sTempDest, (INT8) pSoldier->pathing.usPathingData[sLoop], pSoldier->usMovementMode, (INT8) sLoop, (INT8) pSoldier->pathing.usPathDataSize );
+				sAPCost += EstimateActionPointCost( pSoldier, sTempDest, (INT8) pSoldier->pathing.usPathingData[sLoop], usStepMoveMode, (INT8) sLoop, (INT8) pSoldier->pathing.usPathDataSize );
 				if (fJumpOverStep)
 				{
 					fSkipNextJumpLandAP = TRUE;
@@ -707,10 +718,10 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 		// NOTE: It's OK to go *THROUGH* water to try and get to the destination!
 
 		// sevenfm: jump over fence fix from Ja2cw
-		// sevenfm_AI: check TRAVELCOST_FENCE / jump-over steps directly and never record an intermediate jump tile M as a legal stop
-		BOOLEAN fLegalStop = (!fJumpOverStep && LegalNPCDestination(pSoldier, sTempDest, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0)) ? TRUE : FALSE;
-		BOOLEAN fJumpableFenceStep = (ubStepMoveCost == TRAVELCOST_FENCE || IsJumpableFencePresentAtGridNo(sTempDest) || fJumpOverStep) ? TRUE : FALSE;
-		if (!fLegalStop && (!fJumpableFenceStep || pSoldier->usMovementMode == CRAWLING))
+		// sevenfm_AI: check TRAVELCOST_FENCE / jump-over / cut-fence steps directly and never record an intermediate jump/fence tile as a legal stop
+		BOOLEAN fLegalStop = (!fJumpOverStep && !fCutFenceStep && LegalNPCDestination(pSoldier, sTempDest, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0)) ? TRUE : FALSE;
+		BOOLEAN fPassThroughStep = (ubStepMoveCost == TRAVELCOST_FENCE || IsJumpableFencePresentAtGridNo(sTempDest) || fJumpOverStep || fCutFenceStep) ? TRUE : FALSE;
+		if (!fLegalStop && (!fPassThroughStep || pSoldier->usMovementMode == CRAWLING))
 			break;           // quit here, sGoToGrid is where we are going
 
 		// if after this, we have <= 5 APs remaining, that's far enough, break out
@@ -720,10 +731,34 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 
 		if ( gfTurnBasedAI && (bAPsLeft < bReserveAPs) )
 		{
+			// sevenfm_AI: allow AI to walk up to and cut an intact wire fence / concertina immediately when AP suffices to cut,
+			// even if remaining APs are not enough to finish crossing to the far side this turn (HandleGotoNewGridNo + Soldier Ani.cpp halt cleanly crouched on A)
+			if (fCutFenceStep &&
+				(pSoldier->bActionPoints - (sAPCostBeforeStep + GetAPsToCutFence(pSoldier))) >= 0 &&
+				(sLoop + 1) < pSoldier->pathing.usPathDataSize)
+			{
+				INT32 sAfterCutGrid = NewGridNo(sTempDest, DirectionInc((UINT8)pSoldier->pathing.usPathingData[sLoop + 1]));
+				if (sAfterCutGrid != sTempDest &&
+					LegalNPCDestination(pSoldier, sAfterCutGrid, pSoldier->pathing.bLevel, IGNORE_PATH, WATEROK, 0))
+				{
+					sGoToGrid = sAfterCutGrid;
+					sLastLegalLoop = sLoop + 1;
+				}
+			}
+			else if (fPrevStepWasAffordableCut && fLegalStop)
+			{
+				sGoToGrid = sTempDest;
+				sLastLegalLoop = sLoop;
+			}
 			break;
 		}
 		else
 		{
+			fPrevStepWasAffordableCut = (fCutFenceStep && (!gfTurnBasedAI || (pSoldier->bActionPoints - (sAPCostBeforeStep + GetAPsToCutFence(pSoldier))) >= 0)) ? TRUE : FALSE;
+			if (fCutFenceStep)
+			{
+				fCutFenceSwatting = TRUE;
+			}
 			sCurGrid = sTempDest;
 			if (fLegalStop)
 			{
@@ -731,7 +766,7 @@ INT32 InternalGoAsFarAsPossibleTowards(SOLDIERTYPE *pSoldier, INT32 sDesGrid, IN
 				sLastLegalLoop = sLoop;
 			}
 
-			// if exactly 5 APs left, don't bother checking any further (only stop on a legal landing tile, not mid-jump)
+			// if exactly 5 APs left, don't bother checking any further (only stop on a legal landing tile, not mid-jump/fence)
 			if ( gfTurnBasedAI && (bAPsLeft == bReserveAPs) && fLegalStop )
 			{
 				break;

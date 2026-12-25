@@ -10779,6 +10779,12 @@ void SOLDIERTYPE::EVENT_StopMerc( INT32 sGridNo, INT8 bDirection )
 	}
 
 	this->bEndDoorOpenCode				 = 0;
+	// sevenfm_AI: clear cut-fence continuation state if soldier is forcefully stopped
+	if ( this->flags.fContinueMoveAfterStanceChange == 3 )
+	{
+		this->flags.fContinueMoveAfterStanceChange = FALSE;
+		this->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
+	}
 	this->flags.bTurningFromPronePosition	= 0;
 
 	// Cancel path data!

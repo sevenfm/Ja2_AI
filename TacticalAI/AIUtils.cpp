@@ -36,6 +36,7 @@
 #include "Rain.h"
 #include "Feature/WindowPathing/WindowPathing.h"
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
+#include "Feature/WireFencePathing/WireFencePathing.h"
 
 //////////////////////////////////////////////////////////////////////////////
 // SANDRO - In this file, all APBPConstants[AP_CROUCH] and APBPConstants[AP_PRONE] were changed to GetAPsCrouch() and GetAPsProne()
@@ -709,13 +710,15 @@ BOOLEAN CheckPathForObstacles(SOLDIERTYPE *pSoldier)
 			ubCost >= TRAVELCOST_SHORE && ubCost <= TRAVELCOST_DEEPWATER ||
 			ubCost == TRAVELCOST_DOOR ||
 			ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W ||
-			// sevenfm_AI: recognize AI window-jump and 2-tile jump-over steps as path obstacles
+			// sevenfm_AI: recognize AI window-jump, 2-tile jump-over, and wire-fence cut steps as path obstacles
 			(ubCost == TRAVELCOST_WALL &&
 			WindowPathing::IsSoldierWindowStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)) ||
 			(ubCost != TRAVELCOST_WALL &&
 			(sLoop + 1) < pSoldier->pathing.usPathDataSize &&
 			pSoldier->pathing.usPathingData[sLoop + 1] == pSoldier->pathing.usPathingData[sLoop] &&
-			JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sPrevGridNo, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, TRUE)))
+			JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sPrevGridNo, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, TRUE)) ||
+			(ubCost == TRAVELCOST_OBSTACLE &&
+			WireFencePathing::IsSoldierCutFenceStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)))
 		{
 			return TRUE;
 		}
@@ -759,13 +762,15 @@ BOOLEAN CheckNextPathForObstacles(SOLDIERTYPE *pSoldier)
 		ubCost >= TRAVELCOST_SHORE && ubCost <= TRAVELCOST_DEEPWATER ||
 		ubCost == TRAVELCOST_DOOR ||
 		ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W ||
-		// sevenfm_AI: recognize next-step AI window jump and 2-tile jump-over as path obstacles
+		// sevenfm_AI: recognize next-step AI window jump, 2-tile jump-over, and wire-fence cut as path obstacles
 		(ubCost == TRAVELCOST_WALL &&
 		WindowPathing::IsSoldierWindowStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)) ||
 		(ubCost != TRAVELCOST_WALL &&
 		(pSoldier->pathing.usPathIndex + 1) < pSoldier->pathing.usPathDataSize &&
 		pSoldier->pathing.usPathingData[pSoldier->pathing.usPathIndex + 1] == pSoldier->pathing.usPathingData[pSoldier->pathing.usPathIndex] &&
-		JumpOverPathing::IsSoldierJumpOverStep(pSoldier, pSoldier->sGridNo, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, TRUE)))
+		JumpOverPathing::IsSoldierJumpOverStep(pSoldier, pSoldier->sGridNo, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, TRUE)) ||
+		(ubCost == TRAVELCOST_OBSTACLE &&
+		WireFencePathing::IsSoldierCutFenceStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)))
 	{
 		return TRUE;
 	}

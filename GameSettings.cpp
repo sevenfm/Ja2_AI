@@ -2378,6 +2378,8 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fAIWindowPathfinding = iniReader.ReadBoolean("Tactical AI", "AI_WINDOW_PATHFINDING", TRUE, false);
 	// sevenfm_AI: native AI 2-tile jump-over pathfinding toggle
 	gGameExternalOptions.fAIJumpOverPathfinding = iniReader.ReadBoolean("Tactical AI", "AI_JUMP_OVER_PATHFINDING", TRUE, false);
+	// sevenfm_AI: native AI wirecutter pathfinding toggle
+	gGameExternalOptions.fAIWirecutterPathfinding = iniReader.ReadBoolean("Tactical AI", "AI_WIRECUTTER_PATHFINDING", TRUE, false);
 }
 
 // SANDRO - externalization of all skill trait values and STOMP settings into separate file

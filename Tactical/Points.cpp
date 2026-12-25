@@ -42,6 +42,7 @@
 #include "Meanwhile.h"
 #include "Feature/WindowPathing/WindowPathing.h"
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
+#include "Feature/WireFencePathing/WireFencePathing.h"
 //rain
 //#define BREATH_GAIN_REDUCTION_PER_RAIN_INTENSITY 25
 //end rain
@@ -109,6 +110,12 @@ INT16 TerrainActionPoints(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, INT8 
 		sSwitchValue = DoorTravelCost(pSoldier, sGridNo, (UINT8)sSwitchValue, (BOOLEAN)(pSoldier->bTeam == OUR_TEAM), NULL);
 	}
 	else if (gfPlotPathToExitGrid && sSwitchValue == TRAVELCOST_EXITGRID)
+	{
+		sSwitchValue = gTileTypeMovementCost[gpWorldLevelData[sGridNo].ubTerrainID];
+	}
+	// sevenfm_AI: expose underlying terrain cost for eligible AI cuttable wire-fence/concertina steps
+	else if (sSwitchValue == TRAVELCOST_OBSTACLE &&
+		WireFencePathing::IsSoldierCutFenceStep(pSoldier, sGridNo, bDir, bLevel, pSoldier->usMovementMode, NULL))
 	{
 		sSwitchValue = gTileTypeMovementCost[gpWorldLevelData[sGridNo].ubTerrainID];
 	}
@@ -333,6 +340,12 @@ INT16 TerrainBreathPoints(SOLDIERTYPE * pSoldier, INT32 sGridNo, INT8 bDir, UINT
 				iPoints = APBPConstants[BP_JUMPFENCE];
 			break;
 		}
+		// sevenfm_AI: return wirecutter BP cost for eligible AI cut-fence steps
+		if (ubMovementCost == TRAVELCOST_OBSTACLE &&
+			WireFencePathing::IsSoldierCutFenceStep(pSoldier, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, NULL))
+		{
+			return(APBPConstants[BP_USEWIRECUTTERS]);
+		}
 		/*
 		#ifdef TESTVERSION
 		NumMessage("ERROR: TerrainBreathPoints: Unrecognized grid cost = ",
@@ -499,18 +512,28 @@ INT16 ActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, UINT16 us
 		return 100;
 	}
 
-	// sevenfm_AI: detect eligible AI 2-tile jump-over step (and reject blocked obstacles when movement mode is ineligible)
+	// sevenfm_AI: detect eligible AI 2-tile jump-over or wire-fence cut step (and reject blocked obstacles when ineligible)
 	BOOLEAN fJumpOverStep = FALSE;
+	BOOLEAN fCutFenceStep = FALSE;
 	if ((bDir == NORTH || bDir == EAST || bDir == SOUTH || bDir == WEST) &&
 		sSwitchValue != TRAVELCOST_FENCE &&
 		sSwitchValue != TRAVELCOST_WALL)
 	{
 		INT32 sFromGridNo = NewGridNo(sGridNo, DirectionInc(gOppositeDirection[bDir]));
 		fJumpOverStep = JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sFromGridNo, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, TRUE);
+		if (!fJumpOverStep && sSwitchValue == TRAVELCOST_OBSTACLE)
+		{
+			fCutFenceStep = WireFencePathing::IsSoldierCutFenceStep(pSoldier, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, NULL);
+		}
 	}
-	if (sSwitchValue == TRAVELCOST_OBSTACLE && !fJumpOverStep)
+	if (sSwitchValue == TRAVELCOST_OBSTACLE && !fJumpOverStep && !fCutFenceStep)
 	{
 		return 100;
+	}
+
+	if (fCutFenceStep)
+	{
+		usMovementMode = SWATTING;
 	}
 
 	// sevenfm_AI: treat eligible AI window and 2-tile jump-over steps identically to fences for stance-transition APs
@@ -674,6 +697,11 @@ INT16 ActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, UINT16 us
 		if (sSwitchValue == TRAVELCOST_DOOR && pSoldier->bTeam != OUR_TEAM)
 		{
 			sPoints += GetAPsToOpenDoor(pSoldier) + GetAPsToOpenDoor(pSoldier); // Include open and close costs!
+		}
+		// sevenfm_AI: include wirecutter AP cost for cutting an uncut wire fence / concertina
+		if (fCutFenceStep)
+		{
+			sPoints += GetAPsToCutFence(pSoldier);
 		}
 		///////////////////////////////////////////////////////////////////////////////////////////////////////////
 	}
