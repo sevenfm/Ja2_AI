@@ -63,6 +63,7 @@
 #include "soldier tile.h"
 #include "Soldier functions.h"
 #include "Game Events.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
 #include "english.h"
 #include "Random.h"
 #include "Map Screen Interface.h"
@@ -224,6 +225,8 @@ void HandleTBStartCower(void)
 				pSoldier->usSoldierFlagMask2 |= SOLDIER_STARTED_COWERING;
 
 				pSoldier->StopSpotting();
+				// sevenfm_AI: stop binoculars watching mode on intentional cowering
+				BinocsRecon::StopWatching(pSoldier);
 				pSoldier->StopFocusing();
 
 				// switch off radio, so the soldier will have to spend AP again to start listening

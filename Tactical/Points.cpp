@@ -43,6 +43,7 @@
 #include "Feature/WindowPathing/WindowPathing.h"
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
 #include "Feature/WireFencePathing/WireFencePathing.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
 //rain
 //#define BREATH_GAIN_REDUCTION_PER_RAIN_INTENSITY 25
 //end rain
@@ -888,6 +889,10 @@ void DeductPoints(SOLDIERTYPE *pSoldier, INT16 sAPCost, INT32 iBPCost, UINT8 ubI
 		// Flugente: if we spend AP, then spotter status ends
 		if(pSoldier->IsSpotting())
 			pSoldier->StopSpotting();
+
+		// sevenfm_AI: stop binoculars watching mode when spending AP
+		if (BinocsRecon::IsWatching(pSoldier))
+			BinocsRecon::StopWatching(pSoldier);
 
 		// sevenfm: stop listening if APs spent
 		//pSoldier->usSkillCounter[SOLDIER_COUNTER_LISTEN_TURNS] = 0;

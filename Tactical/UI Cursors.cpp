@@ -21,6 +21,7 @@
 	#include "structure wrap.h"
 	#include "Handle Items.h"	// travnik: interactive actions - INTERACTIVE_STRUCTURE
 	#include "Feature/InteractiveActions/InteractiveActions.h"
+	#include "Feature/BinocsRecon/BinocsRecon.h"
 	#include "physics.h"
 	#include "soldier macros.h"
 	#include "text.h"
@@ -300,6 +301,12 @@ UINT8	GetProperItemCursor( UINT8 ubSoldierID, UINT16 ubItemIndex, INT32 usMapPos
 		case INTERACTIVEACTIONCURS:
 
 			ubCursorID = InteractiveActions::GetCursor( pSoldier, sTargetGridNo, uiCursorFlags );
+			break;
+
+		// sevenfm_AI: tactical binoculars recon watching mode cursor
+		case BINOCCURS:
+
+			ubCursorID = BinocsRecon::HandleCursor( pSoldier, sTargetGridNo, uiCursorFlags );
 			break;
 
 		case INVALIDCURS:
@@ -2981,6 +2988,12 @@ UINT8 GetActionModeCursor( SOLDIERTYPE *pSoldier )
 		{
 			ubCursor = APPLYITEMCURS;
 		}
+	}
+
+	// sevenfm_AI: tactical binoculars recon watching mode cursor
+	if ( ubCursor == INVALIDCURS && ( BinocsRecon::IsWatching( pSoldier ) || BinocsRecon::CanWatch( pSoldier ) ) )
+	{
+		ubCursor = BINOCCURS;
 	}
 
 	// travnik: interactive actions - Flugente port (r8278)

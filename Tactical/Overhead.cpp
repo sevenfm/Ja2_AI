@@ -63,6 +63,7 @@
 #include "soldier functions.h"
 #include "auto bandage.h"
 #include "Game Event Hook.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
 #include "Feature/AIComplexity/AIComplexity.h"
 #include "Explosion Control.h"
 #include "SkillCheck.h"
@@ -9796,6 +9797,8 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 			if (fCower || fReact)
 			{
 				pSoldier->StopSpotting();
+				// sevenfm_AI: stop binoculars watching mode on suppression/cowering
+				BinocsRecon::StopWatching(pSoldier);
 				pSoldier->StopFocusing();
 
 				// switch off radio, so the soldier will have to spend AP again to start listening

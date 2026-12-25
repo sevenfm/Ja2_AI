@@ -58,6 +58,7 @@
 
 #include "SkillMenu.h"			// sevenfm: need this for TraitsMenu
 #include "DisplayCover.h"		// added by Sevenfm
+#include "Feature/BinocsRecon/BinocsRecon.h"
 #include "Vehicles.h"	// anv: for switching from soldier to vehicle
 #include "TacticalActionHandlers.h"
 
@@ -544,6 +545,12 @@ void	QueryRTLeftButton( UINT32 *puiNewEvent )
 													break;
 
 												case ACTION_MODE:
+
+													// sevenfm_AI: single-click toggle/activate binoculars recon watching mode
+													if ( GetSoldier( &pSoldier, gusSelectedSoldier ) && BinocsRecon::HandleActionModeClick( pSoldier, puiNewEvent ) )
+													{
+														break;
+													}
 
 													//*puiNewEvent = A_CHANGE_TO_CONFIM_ACTION;
 													//if(	GetSoldier( &pSoldier, usSubjectSoldier ) )

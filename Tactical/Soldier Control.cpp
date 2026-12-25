@@ -63,6 +63,7 @@
 #include "ShopKeeper Interface.h"
 #include "vehicles.h"
 #include "rotting corpses.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
 #include "Interface Control.h"
 #include "strategicmap.h"
 #include "morale.h"
@@ -11542,7 +11543,8 @@ void SOLDIERTYPE::UseBatteries(void)
 	if (Chance(10) || InTurnbasedCombat())
 	{
 		// binocs
-		if (this->inv[HANDPOS].exists() && this->IsSpotting())
+		// sevenfm_AI: also drain binoculars battery while watching
+		if (this->inv[HANDPOS].exists() && (this->IsSpotting() || BinocsRecon::IsWatching(this)))
 		{
 			OBJECTTYPE* pObj = &(this->inv[HANDPOS]);
 			OBJECTTYPE* pBattery = FindAttachedBatteries(pObj);
@@ -11561,6 +11563,11 @@ void SOLDIERTYPE::UseBatteries(void)
 							if (this->bTeam == OUR_TEAM)
 								ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
 							this->inv[HANDPOS].RemoveAttachment(pBattery);
+							// sevenfm_AI: stop watching if binoculars ran out of batteries
+							if (BinocsRecon::IsWatching(this) && !BinocsRecon::CanWatch(this))
+							{
+								BinocsRecon::StopWatching(this);
+							}
 						}
 					}
 				}
@@ -15360,6 +15367,12 @@ void SOLDIERTYPE::SoldierPropertyUpkeep()
 	if (this->IsUsingRadio() && !this->CanUseRadio(FALSE))
 	{
 		this->SwitchOffRadio();
+	}
+
+	// sevenfm_AI: stop binoculars watching mode if soldier can no longer watch
+	if (BinocsRecon::IsWatching(this) && !BinocsRecon::CanWatch(this))
+	{
+		BinocsRecon::StopWatching(this);
 	}
 
 	// sevenfm: use radio batteries

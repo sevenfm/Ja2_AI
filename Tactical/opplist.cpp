@@ -60,6 +60,7 @@
 #include "Music Control.h"
 
 #include "DoorInterruptHandler.h"	// door_interrupt: pair-aware TB door/AllTeamsLookForAll interrupt resolution
+#include "Feature/BinocsRecon/BinocsRecon.h"
 #include "../ModularizedTacticalAI/include/Plan.h"
 #include "../ModularizedTacticalAI/include/PlanFactoryLibrary.h"
 #include "../ModularizedTacticalAI/include/AbstractPlanFactory.h"
@@ -1908,6 +1909,12 @@ INT16 ManLooksForMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, UINT8 ubCall
 	if (!bSuccess && (*pPersOL == SEEN_CURRENTLY))
 	{
 		HandleManNoLongerSeen(pSoldier, pOpponent, pPersOL, pbPublOL);
+	}
+
+	// sevenfm_AI: check binoculars recon watching mode for unseen opponents
+	if (!bSuccess && (*pPersOL != SEEN_CURRENTLY))
+	{
+		BinocsRecon::TryReconSight(pSoldier, pOpponent);
 	}
 #ifdef TESTOPPLIST
 	else

@@ -63,6 +63,7 @@
 #include "ShopKeeper Interface.h"
 #include "vehicles.h"
 #include "rotting corpses.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
 #include "Interface Control.h"
 #include "strategicmap.h"
 #include "morale.h"
@@ -2279,6 +2280,9 @@ BOOLEAN SOLDIERTYPE::BecomeSpotter(INT32 sTargetGridNo, INT8 bTargetLevel)
 
 	// deduct APs
 	DeductPoints(this, GetAPsToSpot(this, sTargetGridNo), 0, 0);
+
+	// sevenfm_AI: starting spotting stops binoculars watching mode for all soldiers
+	BinocsRecon::StopWatching(this);
 
 	// add to counter
 	this->usSkillCounter[SOLDIER_COUNTER_SPOTTER] = 1;

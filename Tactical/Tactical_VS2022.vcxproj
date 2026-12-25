@@ -155,6 +155,8 @@
     <ClInclude Include="..\Feature\UIPathColor\UIPathColor.h" />
     <ClInclude Include="..\Feature\BulletRicochet\BulletRicochetCore.h" />
     <ClInclude Include="..\Feature\BulletRicochet\BulletRicochet.h" />
+    <ClInclude Include="..\Feature\BinocsRecon\BinocsReconCore.h" />
+    <ClInclude Include="..\Feature\BinocsRecon\BinocsRecon.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp" />
@@ -335,6 +337,7 @@
     <ClCompile Include="..\Feature\WireFencePathing\WireFencePathing.cpp" />
     <ClCompile Include="..\Feature\UIPathColor\UIPathColor.cpp" />
     <ClCompile Include="..\Feature\BulletRicochet\BulletRicochet.cpp" />
+    <ClCompile Include="..\Feature\BinocsRecon\BinocsRecon.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{433FBCC4-F612-489C-AA28-CCD6CF27D80C}</ProjectGuid>

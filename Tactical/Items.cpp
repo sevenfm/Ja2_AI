@@ -58,6 +58,7 @@
 	#include "Map Information.h"
 	#include "ai.h"					// sevenfm
 	#include "DisplayCover.h"
+	#include "Feature/BinocsRecon/BinocsRecon.h"
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -8226,6 +8227,8 @@ void SwapHandItems( SOLDIERTYPE * pSoldier )
 
 	// stop spotting
 	pSoldier->StopSpotting();
+	// sevenfm_AI: stop binoculars watching mode on hand swap
+	BinocsRecon::StopWatching(pSoldier);
 	// stop focusing
 	pSoldier->StopFocusing();
 
@@ -11420,6 +11423,12 @@ bool operator<(const VisionCacheInfo& first, const VisionCacheInfo& second)
 	else if (first.bForceBinocsReady > second.bForceBinocsReady)
 		return false;
 
+	// sevenfm_AI: distinguish binoculars tunnel vision cache entries for watching recon
+	if (first.bForceBinocsTunnelVision < second.bForceBinocsTunnelVision)
+		return true;
+	else if (first.bForceBinocsTunnelVision > second.bForceBinocsTunnelVision)
+		return false;
+
 	if (first.fIsFocusing < second.fIsFocusing)
 		return true;
 	else if (first.fIsFocusing > second.fIsFocusing)
@@ -11453,6 +11462,7 @@ INT16 GetTotalVisionRangeBonus(SOLDIERTYPE *pSoldier, UINT8 bLightLevel, INT32 s
 	visionInfo.bForceWeaponReady = gbForceWeaponReady;
 	visionInfo.bForceWeaponNotReady = gbForceWeaponNotReady;
 	visionInfo.bForceBinocsReady = gbForceBinocsReady;
+	visionInfo.bForceBinocsTunnelVision = BinocsRecon::IsWatchingCheck();
 	visionInfo.fIsFocusing = pSoldier->IsFocusing(sSpot, bLevel);
 	visionInfo.fIsSpotting = pSoldier->IsSpotting(sSpot, bLevel);
 
@@ -11511,6 +11521,7 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 	visionInfo.bForceWeaponReady = gbForceWeaponReady;
 	visionInfo.bForceWeaponNotReady = gbForceWeaponNotReady;
 	visionInfo.bForceBinocsReady = gbForceBinocsReady;
+	visionInfo.bForceBinocsTunnelVision = BinocsRecon::IsWatchingCheck();
 	visionInfo.fIsFocusing = pSoldier->IsFocusing();
 	visionInfo.fIsSpotting = pSoldier->IsSpotting();
 
@@ -11625,7 +11636,8 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 	}
 	
 	// binocs/scope in hand
-	if (pSoldier->IsSpotting() && !gbForceBinocsReady)
+	// sevenfm_AI: apply binoculars tunnel vision during watching recon check
+	if ((pSoldier->IsSpotting() && !gbForceBinocsReady) || BinocsRecon::IsWatchingCheck())
 	{
 		// More optimization
 		pObj = &(pSoldier->inv[HANDPOS]);
@@ -11703,6 +11715,7 @@ BOOLEAN HasThermalOptics(SOLDIERTYPE * pSoldier, INT32 sSpot, INT8 bLevel)
 	visionInfo.bForceWeaponReady = gbForceWeaponReady;
 	visionInfo.bForceWeaponNotReady = gbForceWeaponNotReady;
 	visionInfo.bForceBinocsReady = gbForceBinocsReady;
+	visionInfo.bForceBinocsTunnelVision = BinocsRecon::IsWatchingCheck();
 	visionInfo.fIsFocusing = pSoldier->IsFocusing(sSpot, bLevel);
 	visionInfo.fIsSpotting = pSoldier->IsSpotting(sSpot, bLevel);
 
@@ -13113,6 +13126,11 @@ void ApplyEquipmentBonuses(SOLDIERTYPE * pSoldier)
 	{
 		pSoldier->StopSpotting();
 		fUpdateSight = TRUE;
+	}
+	// sevenfm_AI: stop binoculars watching mode if binocs are no longer usable in main hand
+	if (BinocsRecon::IsWatching(pSoldier) && !BinocsRecon::CanWatch(pSoldier))
+	{
+		BinocsRecon::StopWatching(pSoldier);
 	}
 	// check if still can focus
 	if(pSoldier->IsFocusing() && !pSoldier->CanUseSkill(SKILLS_FOCUS, FALSE, pSoldier->sFocusGridNo, pSoldier->bFocusLevel))

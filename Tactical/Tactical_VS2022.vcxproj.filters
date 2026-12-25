@@ -97,6 +97,15 @@
     <Filter Include="BulletRicochet\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556618}</UniqueIdentifier>
     </Filter>
+    <Filter Include="BinocsRecon">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556619}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BinocsRecon\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556620}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BinocsRecon\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556621}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -494,6 +503,12 @@
     </ClInclude>
     <ClInclude Include="..\Feature\BulletRicochet\BulletRicochet.h">
       <Filter>BulletRicochet\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BinocsRecon\BinocsReconCore.h">
+      <Filter>BinocsRecon\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BinocsRecon\BinocsRecon.h">
+      <Filter>BinocsRecon\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1030,6 +1045,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\BulletRicochet\BulletRicochet.cpp">
       <Filter>BulletRicochet\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\BinocsRecon\BinocsRecon.cpp">
+      <Filter>BinocsRecon\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

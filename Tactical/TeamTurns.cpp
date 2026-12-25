@@ -31,6 +31,7 @@
 	#include "Feature/Reinforcements/ReinforcementLogic.h"
 	#include "Feature/Reinforcements/ReinforcementState.h"
 	#include "Feature/AIComplexity/AIComplexity.h"
+	#include "Feature/BinocsRecon/BinocsRecon.h"
 	#include "meanwhile.h"
 	#include "SkillCheck.h"
 	#include "AIInternals.h"
@@ -412,6 +413,9 @@ void EndTurn(UINT8 ubNextTeam)
 		AddPossiblePendingMilitiaToBattle();
 
 		FreezeInterfaceForEnemyTurn();
+
+		// sevenfm_AI: auto-start binoculars watching mode for player mercs with extra AP above carryover
+		BinocsRecon::HandleTurnEndAutoWatch(gTacticalStatus.ubCurrentTeam);
 
 		// Loop through all mercs and set to moved
 		cnt = gTacticalStatus.Team[gTacticalStatus.ubCurrentTeam].bFirstID;

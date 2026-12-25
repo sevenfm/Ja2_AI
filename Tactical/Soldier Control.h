@@ -333,6 +333,7 @@ public:
 	bool bForceWeaponReady;
 	bool bForceWeaponNotReady;
 	bool bForceBinocsReady;
+	bool bForceBinocsTunnelVision;
 	BOOLEAN fIsFocusing;
 	BOOLEAN fIsSpotting;
 };
@@ -722,7 +723,7 @@ enum{
 enum {
 	SOLDIER_COUNTER_RADIO_ARTILLERY,		// there is actually no need for an artillery timer, but we use one to forbid the same AI guy ordering multiple strikes at once
 	SOLDIER_COUNTER_SPOTTER,				// used to determine whether we are a spotter
-	SOLDIER_COUNTER_UNUSED0,				// vision bonus from binocs
+	SOLDIER_COUNTER_BINOCS_WATCH,			// sevenfm_AI: tactical binoculars recon watching mode (reuses SOLDIER_COUNTER_UNUSED0)
 	SOLDIER_COUNTER_SUSPICION,				// suspicion level for covert mercs
 	SOLDIER_COUNTER_ROLE_OBSERVED,			// every turn that the player observes an enemy, the enemies counter is increased. If it is high enough, we know his role
 	SOLDIER_COUNTER_UNUSED1,				// number of turns for rush attack

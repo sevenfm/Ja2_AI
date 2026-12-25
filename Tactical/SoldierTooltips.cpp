@@ -29,6 +29,7 @@
 #include "Map Screen Interface.h"
 #include "cheats.h"
 #include "Drugs and Alcohol.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -379,6 +380,10 @@ void SoldierTooltip( SOLDIERTYPE* pSoldier )
 
 			if (pSoldier->IsSpotting())
 				swprintf(pStrInfo, L"%s|Spotting |Spot %d |Level %d |Turns %d\n", pStrInfo, pSoldier->sFocusGridNo, pSoldier->bFocusLevel, pSoldier->usSkillCounter[SOLDIER_COUNTER_SPOTTER]);
+
+			// sevenfm_AI: show binoculars recon watching state in debug tooltip
+			if (BinocsRecon::IsWatching(pSoldier))
+				swprintf(pStrInfo, L"%s|Binocs |Watching\n", pStrInfo);
 
 			// show watched locations:
 			INT8	bLoop;

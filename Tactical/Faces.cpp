@@ -42,6 +42,8 @@
 	// sevenfm
 	#include "Points.h"
 	#include "Game Clock.h"
+	#include "Feature/BinocsRecon/BinocsRecon.h"
+	#include "Feature/BinocsRecon/BinocsReconCore.h"
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -2160,6 +2162,13 @@ void HandleRenderFaceAdjustments(FACETYPE *pFace, BOOLEAN fDisplayBuffer, BOOLEA
 				//!HAS_SKILL_TRAIT(MercPtrs[pFace->ubSoldierID], SCOUTING_NT) &&
 				//gSkillTraitValues.fSCPreventsTheEnemyToAmbushMercs &&
 				//(DayTime() && gbCurrentRainIntensity == 0 && HasBinocsInHands(MercPtrs[pFace->ubSoldierID])))
+			{
+				DoRightIcon(uiRenderBuffer, pFace, sFaceX, sFaceY, bNumRightIcons, 21);
+				bNumRightIcons++;
+			}
+
+			// sevenfm_AI: tactical binoculars watching mode icon (avoid clutter if spotting)
+			if (BinocsReconCore::ShouldShowTacticalBinocsIcon(guiCurrentScreen == GAME_SCREEN, BinocsRecon::IsWatching(pSoldier) != FALSE, pSoldier->IsSpotting() != FALSE))
 			{
 				DoRightIcon(uiRenderBuffer, pFace, sFaceX, sFaceY, bNumRightIcons, 21);
 				bNumRightIcons++;

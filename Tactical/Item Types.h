@@ -178,6 +178,7 @@ enum ATTACHMENT_SLOT{
 #define HANDCUFFCURS 25
 #define APPLYITEMCURS 26
 #define INTERACTIVEACTIONCURS 27	// travnik: interactive actions - Flugente port (r8278)
+#define BINOCCURS 28				// sevenfm_AI: tactical binoculars recon watching mode
 
 #define CAMERARANGE 10
 
