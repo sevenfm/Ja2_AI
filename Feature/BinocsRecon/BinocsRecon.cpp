@@ -2,6 +2,7 @@
 #include "Feature/BinocsRecon/BinocsReconCore.h"
 
 #include "Animation Control.h"
+#include "FileMan.h"
 #include "GameSettings.h"
 #include "Handle UI.h"
 #include "Interface Cursors.h"
@@ -21,6 +22,20 @@
 namespace
 {
 	bool g_isWatchingCheck = false;
+	bool g_checkedCursorAssets = false;
+	bool g_hasBinocsCursorAssets = false;
+
+	bool HasBinocsCursorAssets()
+	{
+		if (!g_checkedCursorAssets)
+		{
+			g_checkedCursorAssets = true;
+			g_hasBinocsCursorAssets =
+				(FileExists(const_cast<STR>("CURSORS\\binocs.sti")) != FALSE) &&
+				(FileExists(const_cast<STR>("CURSORS\\binocs_r.sti")) != FALSE);
+		}
+		return g_hasBinocsCursorAssets;
+	}
 
 	class ScopedWatchingVisionCheck
 	{
@@ -121,7 +136,8 @@ namespace BinocsRecon
 			return FALSE;
 		}
 
-		if (GetObjectModifier(pSoldier, &(pSoldier->inv[HANDPOS]), gAnimControl[pSoldier->usAnimState].ubEndHeight, ITEMMODIFIER_SPOTTER) <= 0)
+		if (item.ubCursor != BINOCCURS &&
+			GetObjectModifier(pSoldier, &(pSoldier->inv[HANDPOS]), gAnimControl[pSoldier->usAnimState].ubEndHeight, ITEMMODIFIER_SPOTTER) <= 0)
 		{
 			return FALSE;
 		}
@@ -317,6 +333,10 @@ namespace BinocsRecon
 		const BOOLEAN fWatching = IsWatching(pSoldier);
 		const INT16 sCost = fWatching ? static_cast<INT16>(0) : GetWatchAPCost();
 
+		const bool fHasCustomCursor = HasBinocsCursorAssets();
+		const UINT8 ubGreyCursor = fHasCustomCursor ? BINOCS_GREY_UICURSOR : PLACE_REMOTE_GREY_UICURSOR;
+		const UINT8 ubRedCursor = fHasCustomCursor ? BINOCS_RED_UICURSOR : PLACE_REMOTE_RED_UICURSOR;
+
 		if ((gTacticalStatus.uiFlags & TURNBASED) != 0 && (gTacticalStatus.uiFlags & INCOMBAT) != 0)
 		{
 			gsCurrentActionPoints = sCost;
@@ -326,11 +346,11 @@ namespace BinocsRecon
 			if (!fWatching && !EnoughPoints(pSoldier, gsCurrentActionPoints, 0, FALSE))
 			{
 				gfUIDisplayActionPointsInvalid = TRUE;
-				return PLACE_REMOTE_RED_UICURSOR;
+				return ubRedCursor;
 			}
 		}
 
-		return PLACE_REMOTE_GREY_UICURSOR;
+		return ubGreyCursor;
 	}
 
 	BOOLEAN HandleActionModeClick(SOLDIERTYPE* pSoldier, UINT32* puiNewEvent)

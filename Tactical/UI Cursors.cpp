@@ -2990,8 +2990,15 @@ UINT8 GetActionModeCursor( SOLDIERTYPE *pSoldier )
 		}
 	}
 
-	// sevenfm_AI: tactical binoculars recon watching mode cursor
-	if ( ubCursor == INVALIDCURS && ( BinocsRecon::IsWatching( pSoldier ) || BinocsRecon::CanWatch( pSoldier ) ) )
+	// sevenfm_AI: tactical binoculars recon watching mode cursor (works via Items.xml ubCursor=28 and automatic fallback)
+	if ( ubCursor == BINOCCURS )
+	{
+		if ( !BinocsRecon::IsWatching( pSoldier ) && !BinocsRecon::CanWatch( pSoldier ) )
+		{
+			ubCursor = INVALIDCURS;
+		}
+	}
+	else if ( ubCursor == INVALIDCURS && ( BinocsRecon::IsWatching( pSoldier ) || BinocsRecon::CanWatch( pSoldier ) ) )
 	{
 		ubCursor = BINOCCURS;
 	}

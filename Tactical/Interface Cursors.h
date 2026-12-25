@@ -208,6 +208,10 @@ typedef enum
 	SODAMACHINE_GREY_UICURSOR,
 	SODAMACHINE_RED_UICURSOR,
 
+	// sevenfm_AI: tactical binoculars recon watching mode
+	BINOCS_GREY_UICURSOR,
+	BINOCS_RED_UICURSOR,
+
 	NUM_UI_CURSORS
 
 } UICursorDefines;

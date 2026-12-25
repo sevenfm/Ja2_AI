@@ -178,6 +178,10 @@ typedef enum
 	CURSOR_FUEL,
 	CURSOR_FUEL_RED,
 
+	// sevenfm_AI: tactical binoculars recon watching mode
+	CURSOR_BINOCS,
+	CURSOR_BINOCS_RED,
+
 } CursorTypeDefines;
 
 typedef enum
@@ -272,6 +276,9 @@ typedef enum
 	C_TRINGS_NCTH,
 	C_TWRINGS_NCTH,
 	C_YELLOWRINGS_NCTH,
+	// sevenfm_AI: tactical binoculars recon watching mode
+	C_BINOCS,
+	C_BINOCS_RED,
 
 	NUM_CURSOR_FILES
 

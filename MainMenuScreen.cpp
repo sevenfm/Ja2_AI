@@ -129,6 +129,9 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 		{ "CURSORS\\watertap_r.sti", L"watertap_r.sti", 3 },
 		{ "CURSORS\\sodamachine.sti", L"sodamachine.sti", 3 },
 		{ "CURSORS\\sodamachine_r.sti", L"sodamachine_r.sti", 3 },
+		// sevenfm_AI: tactical binoculars recon watching mode cursors
+		{ "CURSORS\\binocs.sti", L"binocs.sti", 1 },
+		{ "CURSORS\\binocs_r.sti", L"binocs_r.sti", 1 },
 	};
 
 	// travnik: 1024, not 512 - all 12 assets missing/outdated would otherwise overflow
