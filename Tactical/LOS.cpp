@@ -7947,17 +7947,33 @@ INT32	CheckForCollision( FLOAT dX, FLOAT dY, FLOAT dZ, FLOAT dDeltaX, FLOAT dDel
 					{
 						*pusStructureID = pStructure->usStructureID;
 
-						if (pStructure->fFlags & STRUCTURE_WALLNWINDOW && dZ >= WINDOW_BOTTOM_HEIGHT_UNITS && dZ <= WINDOW_TOP_HEIGHT_UNITS)
+						// sevenfm_AI: begin - pass through open windows, block special windows, and set horizontal normals for intact windows
+						if ( (pStructure->fFlags & STRUCTURE_WALLNWINDOW) &&
+							!(pStructure->fFlags & STRUCTURE_SPECIAL) &&
+							iCurrAboveLevelZ >= WINDOW_BOTTOM_HEIGHT_UNITS &&
+							iCurrAboveLevelZ <= WINDOW_TOP_HEIGHT_UNITS )
 						{
+							if ( pStructure->fFlags & STRUCTURE_OPEN )
+							{
+								pStructure = pStructure->pNext;
+								continue;
+							}
+
+							*pdNormalX = 0;
+							*pdNormalY = 0;
+							*pdNormalZ = 0;
+
 							if (pStructure->ubWallOrientation == INSIDE_TOP_RIGHT || pStructure->ubWallOrientation == OUTSIDE_TOP_RIGHT)
 							{
 
 								if (dDeltaX > 0)
 								{
+									*pdNormalX = -1;
 									return( COLLISION_WINDOW_SOUTHWEST );
 								}
 								else
 								{
+									*pdNormalX = 1;
 									return( COLLISION_WINDOW_NORTHWEST );
 								}
 							}
@@ -7965,14 +7981,17 @@ INT32	CheckForCollision( FLOAT dX, FLOAT dY, FLOAT dZ, FLOAT dDeltaX, FLOAT dDel
 							{
 								if ( dDeltaY > 0)
 								{
+									*pdNormalY = -1;
 									return( COLLISION_WINDOW_SOUTHEAST );
 								}
 								else
 								{
+									*pdNormalY = 1;
 									return( COLLISION_WINDOW_NORTHEAST );
 								}
 							}
 						}
+						// sevenfm_AI: end
 
 						if (pStructure->fFlags & STRUCTURE_WALLSTUFF )
 						{

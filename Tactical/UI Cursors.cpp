@@ -2085,7 +2085,12 @@ UINT8 HandleNonActivatedTossCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEA
 			UINT16 glItem = GetAttachedGrenadeLauncher( &(pSoldier->inv[HANDPOS]));
 			if ((pSoldier->bWeaponMode == WM_ATTACHED_GL || pSoldier->bWeaponMode == WM_ATTACHED_GL_BURST || pSoldier->bWeaponMode == WM_ATTACHED_GL_AUTO )&& glItem != NONE )
 			{
-				OBJECTTYPE* pAttachment = FindAttachment( &(pSoldier->inv[HANDPOS]), glItem );
+				// sevenfm_AI: test trajectory with loaded launchable grenade rather than the launcher attachment itself
+				OBJECTTYPE* pAttachment = FindLaunchableAttachment( &(pSoldier->inv[HANDPOS]), glItem );
+				if ( !pAttachment )
+				{
+					pAttachment = FindAttachment( &(pSoldier->inv[HANDPOS]), glItem );
+				}
 
 				if ( pAttachment )
 				{
