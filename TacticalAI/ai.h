@@ -239,7 +239,8 @@ INT16 InWaterOrGas(SOLDIERTYPE *pSoldier, INT32 sGridno);
 BOOLEAN IsActionAffordable(SOLDIERTYPE *pSoldier, INT8 bAction = AI_ACTION_NONE);
 BOOLEAN InitAI( void );
 
-void MakeClosestEnemyChosenOne();
+// sevenfm_AI: allow excluding a soldier who just failed PanicAI so MakeClosestEnemyChosenOne does not re-pick him
+void MakeClosestEnemyChosenOne(UINT8 ubExcludeID = NOBODY);
 void ManChecksOnFriends(SOLDIERTYPE *pSoldier);
 
 void NewDest(SOLDIERTYPE *pSoldier, INT32 sGridNo);
@@ -553,8 +554,25 @@ BOOLEAN EnemyCanAttackSpot( SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel );
 UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
 // sevenfm_AI: widened to UINT16 to preserve flanking bonus above 100
 UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel);
+// sevenfm_AI: shared fast 2.5D LOS and cached actor CTH/vision stats for Pass 1 seek and cover pre-screening
+struct AIFastActorStats
+{
+	UINT16	usGunRangeCells;
+	FLOAT	fScopeMagFactor;
+	INT16	sBaseCTH;
+	INT32	sLastTarget;
+	INT8	bActorLevel;
+	INT16	sVisByLight[16];
+	INT16	sMaxVisByLight[16];
+};
+
+void InitAIFastActorStats(SOLDIERTYPE *pActor, AIFastActorStats *pOut);
+INT16 GetAIFastVisDist(SOLDIERTYPE *pActor, AIFastActorStats *pStats, INT32 sTile, INT8 bLevel, BOOLEAN fMax);
+UINT8 EstimateAIFastCTH(const AIFastActorStats *pAttacker, INT32 sFrom, INT32 sTo, INT8 bTargetLevel, INT16 sDistance, INT16 sDistanceVisible);
+BOOLEAN FastLOS25DCheck(INT32 sStartGridNo, INT8 bStartLevel, UINT8 ubStartStance, INT32 sEndGridNo, INT8 bEndLevel, UINT8 ubEndStance, INT32 iMaxDistTiles, BOOLEAN fThermal);
 void CalcSeekSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 *pubOutDanger, UINT16 *pusOutValue, BOOLEAN *pfOutSightCover);
 BOOLEAN AnyCoverAtSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
+BOOLEAN SightCoverAtSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 ubStance, BOOLEAN fUnlimited);
 // sevenfm_AI: low-threat relaxed cover helpers for seek position advance
 BOOLEAN HasRelaxedSeekCover(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
 BOOLEAN SeekHasImpairedOpponent(SOLDIERTYPE *pSoldier);

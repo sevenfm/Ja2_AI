@@ -386,7 +386,8 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 			(!MercUnderTheInfluence(pSoldier) || MercUnderTheInfluence(pSoldier, DRUG_TYPE_ALCOHOL)) &&
 			Chance(100 / (1 + GetDrunkLevel(pSoldier))) &&
 			Chance(pSoldier->ShockLevelPercent() * pSoldier->ShockLevelPercent() / 400) &&
-			FindDrug(pSoldier, DRUG_ALCOHOL))
+			// sevenfm_AI: FindDrug returns NO_SLOT (-1) when not found
+			FindDrug(pSoldier, DRUG_ALCOHOL) != NO_SLOT)
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("under suppression, use alcohol"));
 			pSoldier->aiData.usActionData = DRUG_ALCOHOL;
@@ -397,19 +398,20 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 		if (pSoldier->RushAttackPrepare() &&
 			(!MercUnderTheInfluence(pSoldier) || MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE)))
 		{
-			if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_RESISTANCE) && FindDrug(pSoldier, DRUG_DAMAGERESISTANCE))
+			// sevenfm_AI: FindDrug returns NO_SLOT (-1) when not found
+			if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_RESISTANCE) && FindDrug(pSoldier, DRUG_DAMAGERESISTANCE) != NO_SLOT)
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use damage resistance drug"));
 				pSoldier->aiData.usActionData = DRUG_DAMAGERESISTANCE;
 				return AI_ACTION_USE_DRUG;
 			}
-			if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_AGILITY) && FindDrug(pSoldier, DRUG_AGILITY))
+			if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_AGILITY) && FindDrug(pSoldier, DRUG_AGILITY) != NO_SLOT)
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use agility drug"));
 				pSoldier->aiData.usActionData = DRUG_AGILITY;
 				return AI_ACTION_USE_DRUG;
 			}
-			if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_REGENERATION) && pSoldier->stats.bLife < pSoldier->stats.bLifeMax && FindDrug(pSoldier, DRUG_REGENERATION))
+			if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_REGENERATION) && pSoldier->stats.bLife < pSoldier->stats.bLifeMax && FindDrug(pSoldier, DRUG_REGENERATION) != NO_SLOT)
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use regeneration drug"));
 				pSoldier->aiData.usActionData = DRUG_REGENERATION;
@@ -423,7 +425,8 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 			!MercUnderTheInfluence(pSoldier, DRUG_TYPE_REGENERATION) &&
 			Chance(100 - 100 * (pSoldier->stats.bLife * pSoldier->stats.bLife) / (pSoldier->stats.bLifeMax * pSoldier->stats.bLifeMax)))
 		{
-			if (FindDrug(pSoldier, DRUG_REGENERATION))
+			// sevenfm_AI: FindDrug returns NO_SLOT (-1) when not found
+			if (FindDrug(pSoldier, DRUG_REGENERATION) != NO_SLOT)
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use regeneration drug"));
 				pSoldier->aiData.usActionData = DRUG_REGENERATION;
@@ -439,7 +442,8 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 			!MercUnderTheInfluence(pSoldier, DRUG_TYPE_WISDOM) &&
 			Chance(10))
 		{
-			if (FindDrug(pSoldier, DRUG_WISDOM))
+			// sevenfm_AI: FindDrug returns NO_SLOT (-1) when not found
+			if (FindDrug(pSoldier, DRUG_WISDOM) != NO_SLOT)
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("sniper/marksman, use wisdom drug"));
 				pSoldier->aiData.usActionData = DRUG_WISDOM;
@@ -462,7 +466,8 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 			INT32 sClimbGridNo;
 			INT32 sPathCost = EstimatePathCostToLocation(pSoldier, m_sClosestSeekSpot, m_bClosestSeekLevel, FALSE, &fClimbingNecessary, &sClimbGridNo);
 
-			if (sPathCost != 0 && sPathCost < APBPConstants[AP_MAXIMUM] * 2 && FindDrug(pSoldier, DRUG_ADRENALINE))
+			// sevenfm_AI: FindDrug returns NO_SLOT (-1) when not found
+			if (sPathCost != 0 && sPathCost < APBPConstants[AP_MAXIMUM] * 2 && FindDrug(pSoldier, DRUG_ADRENALINE) != NO_SLOT)
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("need to get closer to enemy, use adrenaline drug"));
 				pSoldier->aiData.usActionData = DRUG_ADRENALINE;

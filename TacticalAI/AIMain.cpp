@@ -116,11 +116,16 @@ static INT32 sgiAISoldierLogID = -1;
 static BOOLEAN sgfAILogAtExitRegistered = FALSE;
 static INT64 sgiAIStartUs = 0;
 static INT64 sgiAILastUs = 0;
-static INT64 sgiAITurnStartUs = 0;
-static INT64 sgiAITurnDecisionUs = 0;
-static INT64 sgiAITurnMaxDecisionUs = 0;
-static UINT32 sguiAITurnDecisions = 0;
-static UINT8 sgubAITurnMaxDecisionID = NOBODY;
+
+struct AITurnLogStats
+{
+	INT64	iStartUs;
+	INT64	iDecisionUs;
+	INT64	iMaxDecisionUs;
+	UINT32	uiDecisions;
+	UINT8	ubMaxDecisionID;
+};
+static AITurnLogStats sgAITurnLog[MAXTEAMS][2];
 
 // sevenfm_AI: rebase QPC ticks against first sample to prevent INT64 multiplication overflow after >10.6 days uptime
 static INT64 GetAIPerfUs(void)
@@ -143,13 +148,25 @@ static INT64 GetAIPerfUs(void)
 	return (INT64)GetJA2Clock() * 1000LL + 1LL;
 }
 
+static void ResetAITurnLogStatsSlot(INT8 bTeam, INT8 bInterruptSlot)
+{
+	if (bTeam >= 0 && bTeam < MAXTEAMS && (bInterruptSlot == 0 || bInterruptSlot == 1))
+	{
+		sgAITurnLog[bTeam][bInterruptSlot].iStartUs = 0;
+		sgAITurnLog[bTeam][bInterruptSlot].iDecisionUs = 0;
+		sgAITurnLog[bTeam][bInterruptSlot].iMaxDecisionUs = 0;
+		sgAITurnLog[bTeam][bInterruptSlot].uiDecisions = 0;
+		sgAITurnLog[bTeam][bInterruptSlot].ubMaxDecisionID = NOBODY;
+	}
+}
+
 static void ResetAITurnLogStats(void)
 {
-	sgiAITurnStartUs = 0;
-	sgiAITurnDecisionUs = 0;
-	sgiAITurnMaxDecisionUs = 0;
-	sguiAITurnDecisions = 0;
-	sgubAITurnMaxDecisionID = NOBODY;
+	for (INT8 bTeam = 0; bTeam < MAXTEAMS; bTeam++)
+	{
+		ResetAITurnLogStatsSlot(bTeam, 0);
+		ResetAITurnLogStatsSlot(bTeam, 1);
+	}
 }
 
 static void CloseAILogFiles(void)
@@ -875,17 +892,28 @@ void EndAIGuysTurn( SOLDIERTYPE *pSoldier )
 		}
 
 		// We are at the end, return control to next team
-		// sevenfm_AI: log per-turn AI timing summary to both aidebug.txt and AI_Decisions.txt
-		if (gfLogsEnabled && (sguiAITurnDecisions > 0 || sgiAITurnStartUs > 0))
+		// sevenfm_AI: log per-team AI timing summary to both aidebug.txt and AI_Decisions.txt (separating interrupts from regular turns)
+		INT8 bSummaryTeam = (pSoldier->bTeam >= 0 && pSoldier->bTeam < MAXTEAMS) ? pSoldier->bTeam : -1;
+		INT8 bInterruptSlot = INTERRUPT_QUEUED ? 1 : 0;
+		if (gfLogsEnabled && bSummaryTeam >= 0 && (sgAITurnLog[bSummaryTeam][bInterruptSlot].uiDecisions > 0 || sgAITurnLog[bSummaryTeam][bInterruptSlot].iStartUs > 0))
 		{
+			const AITurnLogStats &tStats = sgAITurnLog[bSummaryTeam][bInterruptSlot];
 			INT64 iNowUs = GetAIPerfUs();
-			double dWallMs = (sgiAITurnStartUs > 0 && iNowUs >= sgiAITurnStartUs) ? ((double)(iNowUs - sgiAITurnStartUs) / 1000.0) : 0.0;
-			double dDecideMs = (double)sgiAITurnDecisionUs / 1000.0;
-			double dMaxMs = (double)sgiAITurnMaxDecisionUs / 1000.0;
-			INT32 iMaxID = (sgubAITurnMaxDecisionID == NOBODY) ? -1 : (INT32)sgubAITurnMaxDecisionID;
+			double dWallMs = (tStats.iStartUs > 0 && iNowUs >= tStats.iStartUs) ? ((double)(iNowUs - tStats.iStartUs) / 1000.0) : 0.0;
+			double dDecideMs = (double)tStats.iDecisionUs / 1000.0;
+			double dMaxMs = (double)tStats.iMaxDecisionUs / 1000.0;
+			INT32 iMaxID = (tStats.ubMaxDecisionID == NOBODY) ? -1 : (INT32)tStats.ubMaxDecisionID;
 			CHAR8 szTurnSummary[256];
-			sprintf(szTurnSummary, "=== Ending AI turn %d (team %d): decisions %u, AI CPU %.1f ms, max %.1f ms [%d], wall %.1f ms ===",
-				gTacticalStatus.ubCombatTurn, pSoldier->bTeam, sguiAITurnDecisions, dDecideMs, dMaxMs, iMaxID, dWallMs);
+			if (bInterruptSlot)
+			{
+				sprintf(szTurnSummary, "=== Ending AI interrupt (turn %d, team %d): decisions %u, AI CPU %.1f ms, max %.1f ms [%d], wall %.1f ms ===",
+					gTacticalStatus.ubCombatTurn, bSummaryTeam, tStats.uiDecisions, dDecideMs, dMaxMs, iMaxID, dWallMs);
+			}
+			else
+			{
+				sprintf(szTurnSummary, "=== Ending AI turn %d (team %d): decisions %u, AI CPU %.1f ms, max %.1f ms [%d], wall %.1f ms ===",
+					gTacticalStatus.ubCombatTurn, bSummaryTeam, tStats.uiDecisions, dDecideMs, dMaxMs, iMaxID, dWallMs);
+			}
 			DebugAI(String("%s\n", szTurnSummary));
 			if (sgpAIDecisionsLogFile == NULL)
 			{
@@ -898,12 +926,15 @@ void EndAIGuysTurn( SOLDIERTYPE *pSoldier )
 				fputs("\n", sgpAIDecisionsLogFile);
 				fflush(sgpAIDecisionsLogFile);
 			}
-			ResetAITurnLogStats();
+			ResetAITurnLogStatsSlot(bSummaryTeam, bInterruptSlot);
 		}
 		else
 		{
 			DebugAI( String("Ending AI turn\n" ) );
-			ResetAITurnLogStats();
+			if (bSummaryTeam >= 0)
+			{
+				ResetAITurnLogStatsSlot(bSummaryTeam, bInterruptSlot);
+			}
 		}
 		EndAITurn();
 	}
@@ -3511,10 +3542,11 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 		guiAILastCounter = guiAIStartCounter;
 		sgiAIStartUs = iNowUs;
 		sgiAILastUs = iNowUs;
-		// sevenfm_AI: latch AI turn wall-clock start on first turn-based decision
-		if (gfTurnBasedAI && sgiAITurnStartUs == 0)
+		// sevenfm_AI: latch AI turn wall-clock start on first turn-based decision for this team/slot
+		INT8 bInterruptSlot = INTERRUPT_QUEUED ? 1 : 0;
+		if (gfTurnBasedAI && pSoldier && pSoldier->bTeam >= 0 && pSoldier->bTeam < MAXTEAMS && sgAITurnLog[pSoldier->bTeam][bInterruptSlot].iStartUs == 0)
 		{
-			sgiAITurnStartUs = iNowUs;
+			sgAITurnLog[pSoldier->bTeam][bInterruptSlot].iStartUs = iNowUs;
 		}
 	}
 	else if (sgiAILastUs == 0)
@@ -3523,16 +3555,18 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 		sgiAILastUs = iNowUs;
 	}
 
-	// sevenfm_AI: accumulate per-turn AI decision CPU time and peak single decision
-	if (bAction >= 0 && gfTurnBasedAI)
+	// sevenfm_AI: accumulate per-team AI decision CPU time and peak single decision (separating interrupts)
+	if (bAction >= 0 && gfTurnBasedAI && pSoldier && pSoldier->bTeam >= 0 && pSoldier->bTeam < MAXTEAMS)
 	{
+		INT8 bInterruptSlot = INTERRUPT_QUEUED ? 1 : 0;
+		AITurnLogStats &tStats = sgAITurnLog[pSoldier->bTeam][bInterruptSlot];
 		INT64 iDecisionUs = (iNowUs >= sgiAIStartUs) ? (iNowUs - sgiAIStartUs) : 0;
-		sgiAITurnDecisionUs += iDecisionUs;
-		sguiAITurnDecisions++;
-		if (iDecisionUs >= sgiAITurnMaxDecisionUs)
+		tStats.iDecisionUs += iDecisionUs;
+		tStats.uiDecisions++;
+		if (iDecisionUs >= tStats.iMaxDecisionUs)
 		{
-			sgiAITurnMaxDecisionUs = iDecisionUs;
-			sgubAITurnMaxDecisionID = pSoldier ? pSoldier->ubID : NOBODY;
+			tStats.iMaxDecisionUs = iDecisionUs;
+			tStats.ubMaxDecisionID = pSoldier->ubID;
 		}
 	}
 

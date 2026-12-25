@@ -1921,25 +1921,14 @@ static std::map<std::pair<INT32, INT8>, INT32> sSeekDirectOverflowIndex;
 static std::vector<UINT16> sSeekDirectScorePool;
 
 // sevenfm_AI: separate fast 2.5D Pass 1 caches (precomputed CTH/vision constants, shared tile danger+attack pool, and walkable peek masks; never pollutes exact 3D Pass 2 caches)
-struct SeekFastActorStats
-{
-	UINT16 usGunRangeCells;
-	FLOAT fScopeMagFactor;
-	INT16 sBaseCTH;
-	INT32 sLastTarget;
-	INT8 bActorLevel;
-	INT16 sVisByLight[16];
-	INT16 sMaxVisByLight[16];
-};
-
 struct SeekFastTileScore
 {
 	UINT16 usMyPacked;
 	UINT8 ubOppPacked;
 };
 
-static SeekFastActorStats sSeekFastMyStats;
-static SeekFastActorStats sSeekFastOppStats[MAXMERCS];
+static AIFastActorStats sSeekFastMyStats;
+static AIFastActorStats sSeekFastOppStats[MAXMERCS];
 static INT16 sSeekFastMyVisToOpp[MAXMERCS];
 static INT16 sSeekFastMyMaxVisToOpp[MAXMERCS];
 static std::vector<INT32> sSeekFastDirectFlatIndex;
@@ -1947,8 +1936,12 @@ static std::map<std::pair<INT32, INT8>, INT32> sSeekFastDirectOverflowIndex;
 static std::vector<SeekFastTileScore> sSeekFastTilePool;
 static std::vector<INT16> sSeekFastWalkMask;
 
-static void InitSeekFastActorStats(SOLDIERTYPE *pActor, SeekFastActorStats *pOut)
+void InitAIFastActorStats(SOLDIERTYPE *pActor, AIFastActorStats *pOut)
 {
+	if (!pActor || !pOut)
+	{
+		return;
+	}
 	pOut->usGunRangeCells = max((UINT16)100, (UINT16)(AIGunRange(pActor) * CELL_X_SIZE));
 	FLOAT fScope = AIGunScopeMagFactor(pActor);
 	pOut->fScopeMagFactor = (fScope > 0.01f) ? fScope : 1.0f;
@@ -1966,13 +1959,17 @@ static void InitSeekFastActorStats(SOLDIERTYPE *pActor, SeekFastActorStats *pOut
 	}
 }
 
-static INT16 GetSeekFastVisDist(SOLDIERTYPE *pActor, SeekFastActorStats &stats, INT32 sTile, INT8 bLevel, BOOLEAN fMax)
+INT16 GetAIFastVisDist(SOLDIERTYPE *pActor, AIFastActorStats *pStats, INT32 sTile, INT8 bLevel, BOOLEAN fMax)
 {
+	if (!pActor || !pStats)
+	{
+		return 0;
+	}
 	INT8 bLight = LightTrueLevel(sTile, bLevel);
 	if (bLight < 0) bLight = 0;
 	else if (bLight > 15) bLight = 15;
 
-	INT16 *pSlot = fMax ? &stats.sMaxVisByLight[bLight] : &stats.sVisByLight[bLight];
+	INT16 *pSlot = fMax ? &pStats->sMaxVisByLight[bLight] : &pStats->sVisByLight[bLight];
 	if (*pSlot < 0)
 	{
 		*pSlot = fMax ? AIMaxDistanceVisible(pActor, sTile, bLevel) : AIDistanceVisible(pActor, sTile, bLevel);
@@ -1980,23 +1977,27 @@ static INT16 GetSeekFastVisDist(SOLDIERTYPE *pActor, SeekFastActorStats &stats, 
 	return *pSlot;
 }
 
-static UINT8 FastEstimateSeekCTH(
-	const SeekFastActorStats &attacker, INT32 sFrom, INT32 sTo, INT8 bTargetLevel,
+UINT8 EstimateAIFastCTH(
+	const AIFastActorStats *pAttacker, INT32 sFrom, INT32 sTo, INT8 bTargetLevel,
 	INT16 sDistance, INT16 sDistanceVisible)
 {
+	if (!pAttacker)
+	{
+		return 1;
+	}
 	INT32 iRange = GetRangeInCellCoordsFromGridNoDiff(sFrom, sTo);
-	UINT16 usSightDistance = (UINT16)((FLOAT)sDistance / attacker.fScopeMagFactor);
-	INT16 sCTH = attacker.sBaseCTH;
+	UINT16 usSightDistance = (UINT16)((FLOAT)sDistance / pAttacker->fScopeMagFactor);
+	INT16 sCTH = pAttacker->sBaseCTH;
 
-	if (sTo == attacker.sLastTarget)
+	if (sTo == pAttacker->sLastTarget)
 	{
 		sCTH += AIM_BONUS_SAME_TARGET;
 	}
-	if (attacker.bActorLevel > bTargetLevel)
+	if (pAttacker->bActorLevel > bTargetLevel)
 	{
 		sCTH += 10;
 	}
-	else if (bTargetLevel > attacker.bActorLevel)
+	else if (bTargetLevel > pAttacker->bActorLevel)
 	{
 		sCTH -= 10;
 	}
@@ -2007,10 +2008,10 @@ static UINT8 FastEstimateSeekCTH(
 	{
 		sCTH -= (INT16)min(100, (iRange - (INT32)gGameExternalOptions.usNormalRange) / CELL_X_SIZE);
 	}
-	if (iRange > (INT32)attacker.usGunRangeCells)
+	if (iRange > (INT32)pAttacker->usGunRangeCells)
 	{
-		sCTH -= (INT16)min(50, 2 * (iRange - (INT32)attacker.usGunRangeCells) / CELL_X_SIZE);
-		sCTH = (INT16)((INT32)sCTH * (INT32)attacker.usGunRangeCells * (INT32)attacker.usGunRangeCells / max(1, iRange * iRange));
+		sCTH -= (INT16)min(50, 2 * (iRange - (INT32)pAttacker->usGunRangeCells) / CELL_X_SIZE);
+		sCTH = (INT16)((INT32)sCTH * (INT32)pAttacker->usGunRangeCells * (INT32)pAttacker->usGunRangeCells / max(1, iRange * iRange));
 	}
 	if (sDistance > sDistanceVisible && sDistanceVisible > 0)
 	{
@@ -2022,8 +2023,16 @@ static UINT8 FastEstimateSeekCTH(
 	return (UINT8)sCTH;
 }
 
+BOOLEAN FastLOS25DCheck(
+	INT32 sStartGridNo, INT8 bStartLevel, UINT8 ubStartStance,
+	INT32 sEndGridNo, INT8 bEndLevel, UINT8 ubEndStance,
+	INT32 iMaxDistTiles, BOOLEAN fThermal)
+{
+	return FastLOS25D(sStartGridNo, bStartLevel, ubStartStance, sEndGridNo, bEndLevel, ubEndStance, iMaxDistTiles, fThermal);
+}
+
 static UINT8 CalcSeekFastPairScoreFromLOS(
-	const SeekFastActorStats &attacker, INT32 sFrom, INT8 bFromLevel, BOOLEAN fAttackerMelee, INT32 iAttackerMaxRange,
+	const AIFastActorStats &attacker, INT32 sFrom, INT8 bFromLevel, BOOLEAN fAttackerMelee, INT32 iAttackerMaxRange,
 	INT32 sTo, INT8 bToLevel, INT16 sDist, INT16 sVisLimit, INT16 sMaxVisLimit,
 	BOOLEAN fHasSight, BOOLEAN fPeekCheck, BOOLEAN *pfCanEngage)
 {
@@ -2073,7 +2082,7 @@ static UINT8 CalcSeekFastPairScoreFromLOS(
 			*pfCanEngage = TRUE;
 		}
 
-		ubCTH = FastEstimateSeekCTH(attacker, sFrom, sTo, bToLevel, sDist, sMaxVisLimit);
+		ubCTH = EstimateAIFastCTH(&attacker, sFrom, sTo, bToLevel, sDist, sMaxVisLimit);
 
 		if (!fPeekCheck && sDist < TACTICAL_RANGE)
 		{
@@ -2384,7 +2393,7 @@ static void EnsureSeekEvalContext(SOLDIERTYPE *pSoldier)
 	siSeekMyMaxRange = fMyHasGun ? max((INT32)AIGunRange(pSoldier) + TACTICAL_RANGE / 4, (INT32)TACTICAL_RANGE) : (TACTICAL_RANGE / 2);
 	sfSeekHasImpairedOpponent = FALSE;
 	// sevenfm_AI: precompute soldier's Pass 1 CTH/vision constants once per decision
-	InitSeekFastActorStats(pSoldier, &sSeekFastMyStats);
+	InitAIFastActorStats(pSoldier, &sSeekFastMyStats);
 
 	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
 	{
@@ -2440,9 +2449,9 @@ static void EnsureSeekEvalContext(SOLDIERTYPE *pSoldier)
 		sfSeekOppMelee[uiIdx] = (pOpponent->IsZombie() || !fHisHasGun) ? TRUE : FALSE;
 		siSeekOppMaxRange[uiIdx] = fHisHasGun ? max((INT32)AIGunRange(pOpponent) + TACTICAL_RANGE / 4, (INT32)TACTICAL_RANGE) : (TACTICAL_RANGE / 2);
 		// sevenfm_AI: precompute opponent's Pass 1 CTH/vision constants and soldier's vision limit toward fixed opponent tile
-		InitSeekFastActorStats(pOpponent, &sSeekFastOppStats[uiIdx]);
-		sSeekFastMyVisToOpp[uiIdx] = GetSeekFastVisDist(pSoldier, sSeekFastMyStats, opp.sThreatLoc, opp.bThreatLevel, FALSE);
-		sSeekFastMyMaxVisToOpp[uiIdx] = GetSeekFastVisDist(pSoldier, sSeekFastMyStats, opp.sThreatLoc, opp.bThreatLevel, TRUE);
+		InitAIFastActorStats(pOpponent, &sSeekFastOppStats[uiIdx]);
+		sSeekFastMyVisToOpp[uiIdx] = GetAIFastVisDist(pSoldier, &sSeekFastMyStats, opp.sThreatLoc, opp.bThreatLevel, FALSE);
+		sSeekFastMyMaxVisToOpp[uiIdx] = GetAIFastVisDist(pSoldier, &sSeekFastMyStats, opp.sThreatLoc, opp.bThreatLevel, TRUE);
 
 		if (sfSeekEnhanced && !sfSeekOppMelee[uiIdx])
 		{
@@ -2768,7 +2777,7 @@ static UINT32 GetFastSeekTileScoresOffset(SOLDIERTYPE *pSoldier, INT32 sTile, IN
 		}
 
 		INT16 sMyVis = sSeekFastMyVisToOpp[uiIdx];
-		INT16 sOppVis = GetSeekFastVisDist(pOpponent, sSeekFastOppStats[uiIdx], sTile, bLevel, FALSE);
+		INT16 sOppVis = GetAIFastVisDist(pOpponent, &sSeekFastOppStats[uiIdx], sTile, bLevel, FALSE);
 
 		BOOLEAN fMySight = FALSE;
 		BOOLEAN fOppSight = FALSE;
@@ -2812,7 +2821,7 @@ static UINT32 GetFastSeekTileScoresOffset(SOLDIERTYPE *pSoldier, INT32 sTile, IN
 
 		if (fNeedOpp)
 		{
-			INT16 sOppMaxVis = GetSeekFastVisDist(pOpponent, sSeekFastOppStats[uiIdx], sTile, bLevel, TRUE);
+			INT16 sOppMaxVis = GetAIFastVisDist(pOpponent, &sSeekFastOppStats[uiIdx], sTile, bLevel, TRUE);
 			UINT8 ubOppDanger = CalcSeekFastPairScoreFromLOS(
 				sSeekFastOppStats[uiIdx], opp.sThreatLoc, opp.bThreatLevel, sfSeekOppMelee[uiIdx], siSeekOppMaxRange[uiIdx],
 				sTile, bLevel, sDist, sOppVis, sOppMaxVis,
@@ -2870,7 +2879,7 @@ BOOLEAN AnyCoverAtSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 
 		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
 		INT16 sDistanceVisible = sfSeekOppValid[uiLoop]
-			? GetSeekFastVisDist(pOpponent, sSeekFastOppStats[uiLoop], sSpot, bLevel, TRUE)
+			? GetAIFastVisDist(pOpponent, &sSeekFastOppStats[uiLoop], sSpot, bLevel, TRUE)
 			: AIMaxDistanceVisible(pOpponent, sSpot, bLevel);
 
 		if (sDistance <= sDistanceVisible + 1 &&
@@ -2895,6 +2904,49 @@ BOOLEAN AnyCoverAtSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 				FastLOS25D(opp.sThreatLoc, opp.bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible, FALSE)))
 			{
 				return FALSE;
+			}
+		}
+	}
+
+	return TRUE;
+}
+
+BOOLEAN SightCoverAtSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 ubStance, BOOLEAN fUnlimited)
+{
+	if (!pSoldier || TileIsOutOfBounds(sSpot))
+	{
+		return FALSE;
+	}
+
+	EnsureSeekEvalContext(pSoldier);
+
+	for (UINT32 uiLoop = 0; uiLoop < suiCoverOpponentCount; uiLoop++)
+	{
+		const CoverOpponentEntry &opp = sCoverOpponents[uiLoop];
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+		INT16 sDistance = PythSpacesAway(opp.sThreatLoc, sSpot);
+
+		if (fUnlimited)
+		{
+			if (FastLOS25D(opp.sThreatLoc, opp.bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, NO_DISTANCE_LIMIT, FALSE))
+			{
+				return FALSE;
+			}
+		}
+		else
+		{
+			INT16 sMaxVis = sfSeekOppValid[uiLoop]
+				? GetAIFastVisDist(pOpponent, &sSeekFastOppStats[uiLoop], sSpot, bLevel, TRUE)
+				: AIMaxDistanceVisible(pOpponent, sSpot, bLevel);
+			if (sDistance <= sMaxVis)
+			{
+				INT16 sVis = sfSeekOppValid[uiLoop]
+					? GetAIFastVisDist(pOpponent, &sSeekFastOppStats[uiLoop], sSpot, bLevel, FALSE)
+					: AIDistanceVisible(pOpponent, sSpot, bLevel);
+				if (FastLOS25D(opp.sThreatLoc, opp.bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, sVis, FALSE))
+				{
+					return FALSE;
+				}
 			}
 		}
 	}
@@ -3096,7 +3148,7 @@ void CalcSeekSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 
 						{
 							continue;
 						}
-						INT16 sPeekVis = GetSeekFastVisDist(pSoldier, sSeekFastMyStats, sOppPeek, bThreatLevel, FALSE);
+						INT16 sPeekVis = GetAIFastVisDist(pSoldier, &sSeekFastMyStats, sOppPeek, bThreatLevel, FALSE);
 						if (sPeekDist > sPeekVis)
 						{
 							continue;
@@ -3106,7 +3158,7 @@ void CalcSeekSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 
 							continue;
 						}
 
-						INT16 sPeekMaxVis = GetSeekFastVisDist(pSoldier, sSeekFastMyStats, sOppPeek, bThreatLevel, TRUE);
+						INT16 sPeekMaxVis = GetAIFastVisDist(pSoldier, &sSeekFastMyStats, sOppPeek, bThreatLevel, TRUE);
 						BOOLEAN fAmbushEngage = FALSE;
 						UINT8 ubAmbush = CalcSeekFastPairScoreFromLOS(
 							sSeekFastMyStats, sSpot, bLevel, FALSE, siSeekMyMaxRange,
