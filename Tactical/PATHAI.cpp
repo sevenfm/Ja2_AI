@@ -3857,14 +3857,18 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 
 		sPoints = ComputePlotPathStartCost(pSold, usMovementMode, fReverse, fFirstStepSkipsStartRun);
 
-		BOOLEAN fSingleStanceUnit = (pSold->IsVehicle() || pSold->IsRobot()) ? TRUE : FALSE;
-		BOOLEAN fPlotTurnBasedColors = (bPlot && (gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT) && !fSingleStanceUnit) ? TRUE : FALSE;
+		BOOLEAN fVehicle = pSold->IsVehicle() ? TRUE : FALSE;
+		BOOLEAN fRobot = pSold->IsRobot() ? TRUE : FALSE;
+		BOOLEAN fPlotTurnBasedColors = (bPlot && (gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT) && !fRobot) ? TRUE : FALSE;
 		UINT16 usWalkMode = (usMovementMode == WALKING_WEAPON_RDY || usMovementMode == WALKING_DUAL_RDY || usMovementMode == WALKING_ALTERNATIVE_RDY) ? usMovementMode : WALKING;
 
 		if (fPlotTurnBasedColors)
 		{
-			sPointsCrawl = ComputePlotPathStartCost(pSold, CRAWLING, fReverse, fFirstStepSkipsStartRun);
-			sPointsSwat = ComputePlotPathStartCost(pSold, SWATTING, fReverse, fFirstStepSkipsStartRun);
+			if (!fVehicle)
+			{
+				sPointsCrawl = ComputePlotPathStartCost(pSold, CRAWLING, fReverse, fFirstStepSkipsStartRun);
+				sPointsSwat = ComputePlotPathStartCost(pSold, SWATTING, fReverse, fFirstStepSkipsStartRun);
+			}
 			sPointsWalk = ComputePlotPathStartCost(pSold, usWalkMode, fReverse, fFirstStepSkipsStartRun);
 			sPointsRun = ComputePlotPathStartCost(pSold, RUNNING, fReverse, fFirstStepSkipsStartRun);
 		}
@@ -3937,20 +3941,23 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 
 			if (fPlotTurnBasedColors && !fWasIgnoreNextCost)
 			{
-				sPointsCrawl += ComputePlotPathStepCost(
-					pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt],
-					sSwitchValue, ubTerrainID, sTileCost,
-					iCnt, iLastGrid, CRAWLING,
-					bStealth, fReverse,
-					fKneePads, fScubaFins, sBackpackMovementPenalty,
-					NULL);
-				sPointsSwat += ComputePlotPathStepCost(
-					pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt],
-					sSwitchValue, ubTerrainID, sTileCost,
-					iCnt, iLastGrid, SWATTING,
-					bStealth, fReverse,
-					fKneePads, fScubaFins, sBackpackMovementPenalty,
-					NULL);
+				if (!fVehicle)
+				{
+					sPointsCrawl += ComputePlotPathStepCost(
+						pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt],
+						sSwitchValue, ubTerrainID, sTileCost,
+						iCnt, iLastGrid, CRAWLING,
+						bStealth, fReverse,
+						fKneePads, fScubaFins, sBackpackMovementPenalty,
+						NULL);
+					sPointsSwat += ComputePlotPathStepCost(
+						pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt],
+						sSwitchValue, ubTerrainID, sTileCost,
+						iCnt, iLastGrid, SWATTING,
+						bStealth, fReverse,
+						fKneePads, fScubaFins, sBackpackMovementPenalty,
+						NULL);
+				}
 				sPointsWalk += ComputePlotPathStepCost(
 					pSold, sOldGrid, sTempGrid, (INT8)guiPathingData[iCnt],
 					sSwitchValue, ubTerrainID, sTileCost,
@@ -3989,10 +3996,25 @@ INT32 PlotPath(SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlo
 						usTileNum = 1;
 					}
 
-					// sevenfm_AI: begin - select footprint color band from unified AP totals (2-color reachable/unreachable for vehicles & robots)
-					if (fSingleStanceUnit)
+					// sevenfm_AI: begin - select footprint color band from unified AP totals (Blue/Orange/Red for vehicles, Blue/Red for robots)
+					if (fRobot)
 					{
-						sFootOrderIndex = (sPoints > sAPBudget) ? 4 : 0;
+						sFootOrderIndex = (sPoints > sAPBudget) ? 4 : 2;
+					}
+					else if (fVehicle)
+					{
+						if (sPointsWalk <= sAPBudget)
+						{
+							sFootOrderIndex = 2;
+						}
+						else if (sPointsRun <= sAPBudget)
+						{
+							sFootOrderIndex = 3;
+						}
+						else
+						{
+							sFootOrderIndex = 4;
+						}
 					}
 					else
 					{
