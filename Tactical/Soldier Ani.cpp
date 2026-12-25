@@ -4876,6 +4876,26 @@ BOOLEAN CheckForAndHandleSoldierDyingNotFromHit( SOLDIERTYPE *pSoldier )
 			pSoldier->ChangeSoldierState(COW_DYING, 0, FALSE);
 		}
 
+		// sevenfm_AI: non-hit deaths (bleeding/gas/electricity) in water must enter water death anim so CheckForAndHandleSoldierDeath creates corpse cleanly
+		if (pSoldier->IsMercBodyType())
+		{
+			if (pSoldier->MercInDeepWater() &&
+				pSoldier->usAnimState != DEEP_WATER_DIE &&
+				pSoldier->usAnimState != DEEP_WATER_DIE_STOPPING &&
+				pSoldier->usAnimState != DEEP_WATER_DIE_STOP)
+			{
+				pSoldier->ChangeSoldierState(DEEP_WATER_DIE, 0, FALSE);
+				return( TRUE );
+			}
+			else if (pSoldier->MercInShallowWater() &&
+				pSoldier->usAnimState != WATER_DIE &&
+				pSoldier->usAnimState != WATER_DIE_STOP)
+			{
+				pSoldier->ChangeSoldierState(WATER_DIE, 0, FALSE);
+				return( TRUE );
+			}
+		}
+
 		if ( gGameSettings.fOptions[ TOPTION_BLOOD_N_GORE ] )
 		{
 			switch( pSoldier->usAnimState )

@@ -31,23 +31,25 @@
 #include "Keys.h"
 #include "Rain.h"
 
-// sevenfm_AI: high-resolution timer for ClosestReachableDisturbance performance telemetry (only queried when gfLogsEnabled)
+// sevenfm_AI: high-resolution timer for ClosestReachableDisturbance performance telemetry (only queried when gfLogsEnabled; rebase QPC ticks to prevent INT64 overflow)
 static INT64 GetOppPerfUs(void)
 {
 	static LARGE_INTEGER sFreq = { 0 };
+	static LARGE_INTEGER sBase = { 0 };
 	static BOOLEAN sfFreqInit = FALSE;
 	if (!sfFreqInit)
 	{
 		QueryPerformanceFrequency(&sFreq);
+		QueryPerformanceCounter(&sBase);
 		sfFreqInit = TRUE;
 	}
 	if (sFreq.QuadPart > 0)
 	{
 		LARGE_INTEGER liNow;
 		QueryPerformanceCounter(&liNow);
-		return (liNow.QuadPart * 1000000LL) / sFreq.QuadPart;
+		return ((liNow.QuadPart - sBase.QuadPart) * 1000000LL) / sFreq.QuadPart + 1LL;
 	}
-	return (INT64)GetJA2Clock() * 1000LL;
+	return (INT64)GetJA2Clock() * 1000LL + 1LL;
 }
 
 INT32 ClosestReachableDisturbance(SOLDIERTYPE *pSoldier, BOOLEAN * pfChangeLevel, UINT8 &ubThreatID, INT32 &sThreatSpot, INT8 &bThreatLevel, UINT8 &ubSeekType)

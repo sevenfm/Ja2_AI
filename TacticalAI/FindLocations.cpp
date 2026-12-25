@@ -54,21 +54,23 @@ INT16	gubAIPathCosts[AI_PATHCOST_DIM][AI_PATHCOST_DIM];
 // sevenfm_AI: forward declaration for FindBestNearbyCover bounds helper
 static void CalcGridSearchBounds(INT32 sCenterGridNo, INT32 iSearchRange, INT16 *psMaxLeft, INT16 *psMaxRight, INT16 *psMaxUp, INT16 *psMaxDown);
 
-// sevenfm_AI: high-resolution timer for FindBestNearbyCover / FindSeekPositionSpot phase profiling (only queried when gfLogsEnabled)
+// sevenfm_AI: high-resolution timer for FindBestNearbyCover / FindSeekPositionSpot phase profiling (only queried when gfLogsEnabled; rebase QPC ticks to prevent INT64 multiplication overflow)
 static INT64 GetLocPerfUs(void)
 {
 	static LARGE_INTEGER sFreq = { 0 };
+	static LARGE_INTEGER sBase = { 0 };
 	static BOOLEAN sfFreqInit = FALSE;
 	if (!sfFreqInit)
 	{
 		QueryPerformanceFrequency(&sFreq);
+		QueryPerformanceCounter(&sBase);
 		sfFreqInit = TRUE;
 	}
 	if (sFreq.QuadPart > 0)
 	{
 		LARGE_INTEGER liNow;
 		QueryPerformanceCounter(&liNow);
-		return (liNow.QuadPart * 1000000LL) / sFreq.QuadPart;
+		return ((liNow.QuadPart - sBase.QuadPart) * 1000000LL) / sFreq.QuadPart + 1LL;
 	}
 	return (INT64)GetJA2Clock() * 1000LL;
 }
@@ -5337,10 +5339,11 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 				}
 
 				INT32 iFastCoverPct = 100;
+				// sevenfm_AI: use fast 2.5D cover check in Pass 1 (zero 3D LOS_LocationStance raycasts)
 				BOOLEAN fFastStrictCover = (bLevel > 0 ||
 					InARoom(cnt) ||
-					AnyCoverAtSpot(pSoldier, cnt, FALSE, bLevel) ||
-					fFastSightCover) ? TRUE : FALSE;
+					fFastSightCover ||
+					AnyCoverAtSpotFast25D(pSoldier, cnt, bLevel)) ? TRUE : FALSE;
 
 				if (!fFastStrictCover)
 				{

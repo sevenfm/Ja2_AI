@@ -3288,63 +3288,64 @@ void SoldierCollapse( SOLDIERTYPE *pSoldier )
 	// CC has requested - handle sight here...
 	HandleSight( pSoldier, SIGHT_LOOK );
 
-	// Check height
-	switch( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
+	// sevenfm_AI: handle water collapse regardless of current stance so crouched/prone soldiers in water play water death instead of land fall
+	if ( pSoldier->MercInDeepWater( ) )
 	{
-	case ANIM_STAND:
+		pSoldier->EVENT_InitNewSoldierAnim( DEEP_WATER_DIE, 0, FALSE );
+	}
+	else if ( pSoldier->MercInShallowWater( ) )
+	{
+		pSoldier->EVENT_InitNewSoldierAnim( WATER_DIE, 0, FALSE );
+	}
+	else
+	{
+		// Check height
+		switch( gAnimControl[ pSoldier->usAnimState ].ubEndHeight )
+		{
+		case ANIM_STAND:
 
-		if ( pSoldier->MercInDeepWater( ) )
-		{
-			pSoldier->EVENT_InitNewSoldierAnim( DEEP_WATER_DIE, 0, FALSE );
-		}
-		else if ( pSoldier->MercInShallowWater( ) )
-		{
-			pSoldier->EVENT_InitNewSoldierAnim( WATER_DIE, 0, FALSE );
-		}
-		else
-		{
 			pSoldier->BeginTyingToFall( );
 			pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_STAND, 0, FALSE );
+			break;
+
+		case ANIM_CROUCH:
+
+			// Crouched or prone, only for mercs!
+			pSoldier->BeginTyingToFall( );
+
+			// 0verhaul:  No special case here!  First the FALLFORWARD_FROMHIT_CROUCH can be filled in to use the FALLFORWARD_FROMHIT_STAND anim
+			// then when real anims come, use them instead.
+			//if ( fMerc )
+			//{
+				pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_CROUCH, 0 , FALSE);
+			//}
+			//else
+			//{
+			//	// For civs... use fall from stand...
+			//	pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_STAND, 0 , FALSE);
+			//}
+			break;
+
+		case ANIM_PRONE:
+
+			switch( pSoldier->usAnimState )
+			{
+			case FALLFORWARD_FROMHIT_STAND:
+			case ENDFALLFORWARD_FROMHIT_CROUCH:
+
+				pSoldier->ChangeSoldierState( STAND_FALLFORWARD_STOP, 0, FALSE );
+				break;
+
+			case FALLBACK_HIT_STAND:
+				pSoldier->ChangeSoldierState( FALLBACKHIT_STOP, 0, FALSE );
+				break;
+
+			default:
+				pSoldier->EVENT_InitNewSoldierAnim( PRONE_LAY_FROMHIT, 0 , FALSE );
+				break;
+			}
+			break;
 		}
-		break;
-
-	case ANIM_CROUCH:
-
-		// Crouched or prone, only for mercs!
-		pSoldier->BeginTyingToFall( );
-
-		// 0verhaul:  No special case here!  First the FALLFORWARD_FROMHIT_CROUCH can be filled in to use the FALLFORWARD_FROMHIT_STAND anim
-		// then when real anims come, use them instead.
-		//if ( fMerc )
-		//{
-			pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_CROUCH, 0 , FALSE);
-		//}
-		//else
-		//{
-		//	// For civs... use fall from stand...
-		//	pSoldier->EVENT_InitNewSoldierAnim( FALLFORWARD_FROMHIT_STAND, 0 , FALSE);
-		//}
-		break;
-
-	case ANIM_PRONE:
-
-		switch( pSoldier->usAnimState )
-		{
-		case FALLFORWARD_FROMHIT_STAND:
-		case ENDFALLFORWARD_FROMHIT_CROUCH:
-
-			pSoldier->ChangeSoldierState( STAND_FALLFORWARD_STOP, 0, FALSE );
-			break;
-
-		case FALLBACK_HIT_STAND:
-			pSoldier->ChangeSoldierState( FALLBACKHIT_STOP, 0, FALSE );
-			break;
-
-		default:
-			pSoldier->EVENT_InitNewSoldierAnim( PRONE_LAY_FROMHIT, 0 , FALSE );
-			break;
-		}
-		break;
 	}
 
 	if (pSoldier->flags.uiStatusFlags & SOLDIER_ENEMY)

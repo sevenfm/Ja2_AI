@@ -172,23 +172,25 @@ static INT32 trailTreeNdx = 0;//dnl ch50 071009
 // sevenfm_AI: recursion guard for automatic non-penalized fallback when tactical path penalties exhaust pathQ/trailTree or clip corridor
 static BOOLEAN sfPathFallbackRetry = FALSE;
 
-// sevenfm_AI: high-resolution timer for heavy/fallback AI FindBestPath telemetry (only queried when gfLogsEnabled)
+// sevenfm_AI: high-resolution timer for heavy/fallback AI FindBestPath telemetry (only queried when gfLogsEnabled; rebase QPC ticks to prevent INT64 overflow)
 static INT64 GetPathPerfUs(void)
 {
 	static LARGE_INTEGER sFreq = { 0 };
+	static LARGE_INTEGER sBase = { 0 };
 	static BOOLEAN sfFreqInit = FALSE;
 	if (!sfFreqInit)
 	{
 		QueryPerformanceFrequency(&sFreq);
+		QueryPerformanceCounter(&sBase);
 		sfFreqInit = TRUE;
 	}
 	if (sFreq.QuadPart > 0)
 	{
 		LARGE_INTEGER liNow;
 		QueryPerformanceCounter(&liNow);
-		return (liNow.QuadPart * 1000000LL) / sFreq.QuadPart;
+		return ((liNow.QuadPart - sBase.QuadPart) * 1000000LL) / sFreq.QuadPart + 1LL;
 	}
-	return (INT64)GetJA2Clock() * 1000LL;
+	return (INT64)GetJA2Clock() * 1000LL + 1LL;
 }
 
 #define QHEADNDX (0)

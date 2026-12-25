@@ -122,22 +122,25 @@ static INT64 sgiAITurnMaxDecisionUs = 0;
 static UINT32 sguiAITurnDecisions = 0;
 static UINT8 sgubAITurnMaxDecisionID = NOBODY;
 
+// sevenfm_AI: rebase QPC ticks against first sample to prevent INT64 multiplication overflow after >10.6 days uptime
 static INT64 GetAIPerfUs(void)
 {
 	static LARGE_INTEGER sFreq = { 0 };
+	static LARGE_INTEGER sBase = { 0 };
 	static BOOLEAN sfFreqInit = FALSE;
 	if (!sfFreqInit)
 	{
 		QueryPerformanceFrequency(&sFreq);
+		QueryPerformanceCounter(&sBase);
 		sfFreqInit = TRUE;
 	}
 	if (sFreq.QuadPart > 0)
 	{
 		LARGE_INTEGER liNow;
 		QueryPerformanceCounter(&liNow);
-		return (liNow.QuadPart * 1000000LL) / sFreq.QuadPart;
+		return ((liNow.QuadPart - sBase.QuadPart) * 1000000LL) / sFreq.QuadPart + 1LL;
 	}
-	return (INT64)GetJA2Clock() * 1000LL;
+	return (INT64)GetJA2Clock() * 1000LL + 1LL;
 }
 
 static void ResetAITurnLogStats(void)
