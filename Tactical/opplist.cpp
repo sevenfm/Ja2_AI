@@ -2432,12 +2432,18 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 				switch (pSoldier->aiData.bAction)
 				{
 				case AI_ACTION_RANDOM_PATROL:
+				case AI_ACTION_POINT_PATROL:
+					SetNewSituation(pSoldier);  // force the looker to re-evaluate
+					break;
 				case AI_ACTION_SEEK_OPPONENT:
 				case AI_ACTION_SEEK_FRIEND:
-				case AI_ACTION_POINT_PATROL:
 				case AI_ACTION_LEAVE_WATER_GAS:
 				case AI_ACTION_SEEK_NOISE:
-					SetNewSituation(pSoldier);  // force the looker to re-evaluate
+					// sevenfm_AI: avoid stand/crouch cancel loop when standing up on the starting tile (usPathIndex == 0) re-spots an opponent already SEEN_THIS_TURN at this exact location
+					if (!(pSoldier->aiData.bOppList[pOpponent->ubID] == SEEN_THIS_TURN && pSoldier->pathing.usPathIndex == 0))
+					{
+						SetNewSituation(pSoldier);  // force the looker to re-evaluate
+					}
 					break;
 				}
 			}
