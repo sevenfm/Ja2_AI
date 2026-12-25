@@ -2383,6 +2383,17 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fAIJumpOverPathfinding = iniReader.ReadBoolean("Tactical AI", "AI_JUMP_OVER_PATHFINDING", TRUE, false);
 	// sevenfm_AI: native AI wirecutter pathfinding toggle
 	gGameExternalOptions.fAIWirecutterPathfinding = iniReader.ReadBoolean("Tactical AI", "AI_WIRECUTTER_PATHFINDING", TRUE, false);
+
+	// sevenfm_AI: begin - bullet ricochet options
+	gGameExternalOptions.fBulletRicochet = iniReader.ReadBoolean("Extended Options", "BULLET_RICOCHET", TRUE, false);
+	gGameExternalOptions.usBulletRicochetChanceMod = (UINT16)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_CHANCE_MOD", 100, 0, 300);
+	gGameExternalOptions.ubBulletRicochetMaxBounces = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_MAX_BOUNCES", 2, 1, 5);
+	gGameExternalOptions.ubBulletRicochetDamageMod = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_DAMAGE_MOD", 50, 10, 100);
+	gGameExternalOptions.ubBulletRicochetMaxAngle = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_MAX_ANGLE", 30, 5, 60);
+	gGameExternalOptions.ubBulletRicochetBackChance = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_BACK_CHANCE", 1, 0, 25);
+	gGameExternalOptions.ubBulletRicochetHelmetChance = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_HELMET_CHANCE", 25, 0, 100);
+	gGameExternalOptions.ubBulletRicochetTankChance = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_TANK_CHANCE", 50, 0, 100);
+	// sevenfm_AI: end
 }
 
 // SANDRO - externalization of all skill trait values and STOMP settings into separate file

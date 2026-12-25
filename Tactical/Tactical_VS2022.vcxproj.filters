@@ -88,6 +88,15 @@
     <Filter Include="UIPathColor\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556615}</UniqueIdentifier>
     </Filter>
+    <Filter Include="BulletRicochet">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556616}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BulletRicochet\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556617}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BulletRicochet\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556618}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -479,6 +488,12 @@
     </ClInclude>
     <ClInclude Include="..\Feature\UIPathColor\UIPathColor.h">
       <Filter>UIPathColor\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BulletRicochet\BulletRicochetCore.h">
+      <Filter>BulletRicochet\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BulletRicochet\BulletRicochet.h">
+      <Filter>BulletRicochet\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1012,6 +1027,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\UIPathColor\UIPathColor.cpp">
       <Filter>UIPathColor\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\BulletRicochet\BulletRicochet.cpp">
+      <Filter>BulletRicochet\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

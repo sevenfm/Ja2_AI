@@ -1627,6 +1627,16 @@ typedef struct
 	// sevenfm_AI: native AI wirecutter pathfinding toggle
 	BOOLEAN fAIWirecutterPathfinding;
 
+	// sevenfm_AI: bullet ricochet options (Ja2_Options.ini [Extended Options])
+	BOOLEAN fBulletRicochet;
+	UINT16 usBulletRicochetChanceMod;
+	UINT8 ubBulletRicochetMaxBounces;
+	UINT8 ubBulletRicochetDamageMod;
+	UINT8 ubBulletRicochetMaxAngle;
+	UINT8 ubBulletRicochetBackChance;
+	UINT8 ubBulletRicochetHelmetChance;
+	UINT8 ubBulletRicochetTankChance;
+
 } GAME_EXTERNAL_OPTIONS;
 
 typedef struct

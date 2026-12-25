@@ -82,7 +82,9 @@ ammotypeStartElementHandle(void *userData, const XML_Char *name, const XML_Char 
 				strcmp(name, "dirtModificator") == 0 ||
 				strcmp(name, "ammoflag") == 0 ||
 				strcmp(name, "shotAnimation") == 0 ||
-				strcmp(name, "ubJamChance") == 0 ))
+				strcmp(name, "ubJamChance") == 0 ||
+				// sevenfm_AI: optional per-ammo ricochet chance modifier
+				strcmp(name, "ricochetChanceModifier") == 0 ))
 		{
 			pData->curElement = ELEMENT_PROPERTY;
 
@@ -316,6 +318,13 @@ ammotypeEndElementHandle(void *userData, const XML_Char *name)
 			pData->curElement = ELEMENT;
 			pData->curAmmoType.ubJamChance = (BOOLEAN)atol(pData->szCharData);
 		}
+		// sevenfm_AI: begin - optional per-ammo ricochet chance modifier
+		else if (strcmp(name, "ricochetChanceModifier") == 0)
+		{
+			pData->curElement = ELEMENT;
+			pData->curAmmoType.sRicochetChanceModifier = (INT16)atol(pData->szCharData);
+		}
+		// sevenfm_AI: end
 
 		pData->maxReadDepth--;
 	}
@@ -437,6 +446,7 @@ BOOLEAN WriteAmmoTypeStats()
 			FilePrintf(hFile,"\t\t<ammoflag>%d</ammoflag>\r\n",															AmmoTypes[cnt].ammoflag	);
 			FilePrintf(hFile, "\t\t<shotAnimation>%s</shotAnimation>\r\n",												AmmoTypes[cnt].shotAnimation);
 			FilePrintf(hFile, "\t\t<ubJamChance>%d</ubJamChance>\r\n",													AmmoTypes[cnt].ubJamChance);
+			FilePrintf(hFile, "\t\t<ricochetChanceModifier>%d</ricochetChanceModifier>\r\n",							AmmoTypes[cnt].sRicochetChanceModifier);
 
 			FilePrintf(hFile,"\t</AMMOTYPE>\r\n");
 		}

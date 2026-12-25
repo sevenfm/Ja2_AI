@@ -293,6 +293,8 @@ typedef struct
 
 	// sevenfm: shot animation
 	CHAR8	shotAnimation[MAX_ANIMATION_FILENAME_LEN];
+	// sevenfm_AI: optional per-ammo ricochet chance modifier % (0 = auto, >0 = override %, <0 = disabled)
+	INT16	sRicochetChanceModifier;
 	
 } AMMOTYPE;
 

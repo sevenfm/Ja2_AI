@@ -153,6 +153,8 @@
     <ClInclude Include="..\Feature\WireFencePathing\WireFencePathing.h" />
     <ClInclude Include="..\Feature\UIPathColor\UIPathColorCore.h" />
     <ClInclude Include="..\Feature\UIPathColor\UIPathColor.h" />
+    <ClInclude Include="..\Feature\BulletRicochet\BulletRicochetCore.h" />
+    <ClInclude Include="..\Feature\BulletRicochet\BulletRicochet.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp" />
@@ -332,6 +334,7 @@
     <ClCompile Include="..\Feature\JumpOverPathing\JumpOverPathing.cpp" />
     <ClCompile Include="..\Feature\WireFencePathing\WireFencePathing.cpp" />
     <ClCompile Include="..\Feature\UIPathColor\UIPathColor.cpp" />
+    <ClCompile Include="..\Feature\BulletRicochet\BulletRicochet.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{433FBCC4-F612-489C-AA28-CCD6CF27D80C}</ProjectGuid>

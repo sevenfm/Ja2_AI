@@ -53,6 +53,7 @@
 #include "ai.h"
 #include "renderworld.h"		// added by Flugente for SetRenderFlags( RENDER_FLAG_FULL );
 #include "OCTH.h"
+#include "Feature/BulletRicochet/BulletRicochet.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -2842,6 +2843,18 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 	INT8			bSpewBloodLevel;
 	BOOLEAN			fFlame = FALSE;
 	INT8			bNumPelletsHitBy = 0;
+	// sevenfm_AI: begin - bullet ricochet hit state
+	BOOLEAN			fRicocheted = FALSE;
+	INT32			sPreHitOrigGridNo = pBullet->sOrigGridNo;
+	BulletRicochet::HelmetRicochetOutcome helmetRicochet;
+	helmetRicochet.fRicocheted = FALSE;
+	helmetRicochet.iReducedDamage = 0;
+	helmetRicochet.iReducedBreathLoss = 0;
+	if (pBullet->usFlags & BULLET_FLAG_RICOCHET)
+	{
+		fIntended = FALSE;
+	}
+	// sevenfm_AI: end
 
 	INT16 sXPos = (INT16)FIXEDPT_TO_INT32(qCurrX + FloatToFixed(0.5f)); // + 0.5);
 	INT16 sYPos = (INT16)FIXEDPT_TO_INT32(qCurrY + FloatToFixed(0.5f)); // (dCurrY + 0.5);
@@ -2907,7 +2920,8 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 	// HEADROCK HAM 5.1: This is an utter hack, but it may be necessary. This soldier is hit by a fragment,
 	// so he needs to have his animations be interruptible. This takes care of soldiers hitting themselves
 	// with their own fragments.
-	if (pBullet->ubFirerID != NOBODY && pBullet->fFragment && pTarget == pBullet->pFirer)
+	// sevenfm_AI: also allow interrupting nonint anim when a ricochet hits the firer
+	if (pBullet->ubFirerID != NOBODY && (pBullet->fFragment || (pBullet->usFlags & BULLET_FLAG_RICOCHET)) && pTarget == pBullet->pFirer)
 	{
 		if (pTarget->usAniCode > 1)
 		{
@@ -3080,9 +3094,35 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 	}
 
 	// Determine damage, checking guy's armour, etc
-	sRange = GetRangeInCellCoordsFromGridNoDiff(pBullet->sOrigGridNo, pTarget->sGridNo);
+	sRange = GetRangeInCellCoordsFromGridNoDiff(sPreHitOrigGridNo, pTarget->sGridNo);
 
-	if (gTacticalStatus.uiFlags & GODMODE && pBullet->ubFirerID != NOBODY && !(pFirer->flags.uiStatusFlags & SOLDIER_PC))
+	// sevenfm_AI: begin - metal helmet ricochet check before full headshot damage
+	if (ubHitLocation == AIM_SHOT_HEAD && !fFlame &&
+		!(gTacticalStatus.uiFlags & GODMODE && pBullet->ubFirerID != NOBODY && !(pFirer->flags.uiStatusFlags & SOLDIER_PC)))
+	{
+		INT32 iHelmetTestImpact = BulletImpactReducedByRange(pBullet->iImpact - pBullet->iImpactReduction, pBullet->iLoop, pBullet->iRange, pBullet->usFlags & BULLET_FLAG_BUCKSHOT, FALSE);
+		INT16 sHelmetTestHitBy = 0;
+		if (fIntended && pBullet->ubFirerID != NOBODY && pFirer->aiData.bOppList[pTarget->ubID] == SEEN_CURRENTLY)
+		{
+			sHelmetTestHitBy = pBullet->sHitBy;
+		}
+		if (BulletRicochet::TryHelmetRicochet(pBullet, pTarget, ubAmmoType, iHelmetTestImpact, sHelmetTestHitBy, sXPos, sYPos, sZPos, &helmetRicochet))
+		{
+			iImpact = iHelmetTestImpact;
+			iDamage = helmetRicochet.iReducedDamage;
+			ubSpecial = FIRE_WEAPON_NO_SPECIAL;
+			fStopped = FALSE;
+			fRicocheted = TRUE;
+			pTarget->flags.fIntendedTarget = fIntended;
+		}
+	}
+	// sevenfm_AI: end
+
+	if (helmetRicochet.fRicocheted)
+	{
+		// sevenfm_AI: damage and bullet deflection already handled by metal helmet ricochet
+	}
+	else if (gTacticalStatus.uiFlags & GODMODE && pBullet->ubFirerID != NOBODY && !(pFirer->flags.uiStatusFlags & SOLDIER_PC))
 	{
 		// in god mode, and firer is computer controlled
 		iImpact = 0;
@@ -3219,7 +3259,7 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 			}
 		}
 	}
-	else if (ubHitLocation == AIM_SHOT_HEAD)
+	else if (ubHitLocation == AIM_SHOT_HEAD && !fRicocheted)
 	{
 		// bullet to the head may damage any head item
 		bHeadSlot = HEAD1POS + (INT8)Random(2);
@@ -3279,9 +3319,18 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 	SWeaponHit.usWeaponIndex = usAttackingWeapon;
 	SWeaponHit.sDamage = (INT16)iDamage;
 	// breath loss is based on original impact of bullet
-	SWeaponHit.sBreathLoss = (INT16)((iImpact * APBPConstants[BP_GET_WOUNDED] * (pTarget->bBreathMax * 100 - pTarget->sBreathRed)) / 10000);
+	// sevenfm_AI: begin - use reduced breath loss on helmet ricochet and pre-hit origin for knockback direction
+	if (helmetRicochet.fRicocheted)
+	{
+		SWeaponHit.sBreathLoss = (INT16)helmetRicochet.iReducedBreathLoss;
+	}
+	else
+	{
+		SWeaponHit.sBreathLoss = (INT16)((iImpact * APBPConstants[BP_GET_WOUNDED] * (pTarget->bBreathMax * 100 - pTarget->sBreathRed)) / 10000);
+	}
 	// HEADROCK HAM 5.1: Bullet data contains the correct original GridNo
-	SWeaponHit.usDirection = GetDirectionToSpot(pBullet->sOrigGridNo, pTarget);
+	SWeaponHit.usDirection = GetDirectionToSpot(sPreHitOrigGridNo, pTarget);
+	// sevenfm_AI: end
 	SWeaponHit.sXPos = (INT16)pTarget->dXPos;
 	SWeaponHit.sYPos = (INT16)pTarget->dYPos;
 	SWeaponHit.sZPos = 20;
@@ -3299,8 +3348,19 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 	SWeaponHit.ubSpecial = ubSpecial;
 
 	// now check to see if the bullet goes THROUGH this person! (not vehicles)
+	// sevenfm_AI: begin - tank hull ricochet for non-AT rounds
+	if (!fRicocheted && TANK(pTarget) && !AmmoTypes[ubAmmoType].antiTank)
+	{
+		if (BulletRicochet::TryTankRicochet(pBullet, pTarget, ubAmmoType, sXPos, sYPos, sZPos))
+		{
+			SWeaponHit.sBreathLoss = 0;
+			fStopped = FALSE;
+			fRicocheted = TRUE;
+		}
+	}
+	// sevenfm_AI: end
 	// HEADROCK HAM 5: Attacking weapon already defined above.
-	if (!(pTarget->flags.uiStatusFlags & SOLDIER_VEHICLE) && (AmmoTypes[ubAmmoType].canGoThrough) && !EXPLOSIVE_GUN(usAttackingWeapon))
+	if (!fRicocheted && !(pTarget->flags.uiStatusFlags & SOLDIER_VEHICLE) && (AmmoTypes[ubAmmoType].canGoThrough) && !EXPLOSIVE_GUN(usAttackingWeapon))
 	{
 		// if we do more damage than expected, then the bullet will be more likely
 		// to be lodged in the body
@@ -3331,7 +3391,7 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 				// adjust for bullet going through person
 				iImpact -= CalcBodyImpactReduction(ubAmmoType, ubHitLocation);
 				// adjust for other side of armour!
-				iImpact -= TotalArmourProtection(pTarget, ubHitLocation, iImpact, ubAmmoType, pBullet->sOrigGridNo);
+				iImpact -= TotalArmourProtection(pTarget, ubHitLocation, iImpact, ubAmmoType, sPreHitOrigGridNo);
 				if (iImpact > 0)
 				{
 					pBullet->iImpact = (INT8)iImpact;
@@ -3544,7 +3604,7 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 	{
 		RemoveBullet(pBullet->iBullet);
 	}
-	else
+	else if (!fRicocheted)
 	{
 		// ATE: I'm in enemy territory again, evil CC's world :)
 		// This looks like the place I should add code to spew blood on the ground
@@ -6887,6 +6947,11 @@ void MoveBullet( INT32 iBullet )
 
 	pBullet->uiLastUpdate = uiTime;
 
+	// sevenfm_AI: initialize previous voxel coordinates for voxel-entry normal calculation
+	bOldLOSIndexX = pBullet->bLOSIndexX;
+	bOldLOSIndexY = pBullet->bLOSIndexY;
+	iOldCubesZ = pBullet->iCurrCubesZ;
+
 	do
 	{
 		// check a particular tile
@@ -6945,7 +7010,7 @@ void MoveBullet( INT32 iBullet )
 		// been changed by the NCTH system. I've left the argument in the function however, in case we need to
 		// undo that change later (I.E. find some way to increase collisions based on the new HitBy).
 		uiChanceOfHit = ChanceOfBulletHittingStructure( pBullet->iLoop, pBullet->iDistanceLimit, pBullet->sHitBy );
-		if (iGridNo == (INT32) pBullet->sTargetGridNo)
+		if (iGridNo == (INT32) pBullet->sTargetGridNo && !(pBullet->usFlags & BULLET_FLAG_RICOCHET))
 		{
 			fIntended = TRUE;
 			// if in the same tile as our destination, we WANT to hit the structure!
@@ -7047,6 +7112,12 @@ void MoveBullet( INT32 iBullet )
 					if ((qLastZ > qWallHeight && pBullet->qCurrZ <= qWallHeight) || 
 						(qLastZ < qWallHeight && pBullet->qCurrZ >= qWallHeight))
 					{
+						// sevenfm_AI: begin - shallow-angle roof ricochet
+						if (BulletRicochet::TryHorizontalRicochet(pBullet, iGridNo, TRUE, pBullet->qCurrX, pBullet->qCurrY, qLastZ, qWallHeight))
+						{
+							return;
+						}
+						// sevenfm_AI: end
 						// hit a roof
 						StopBullet( pBullet->iBullet );
 						// sevenfm: use last Z value to stop bullet before roof
@@ -7058,8 +7129,15 @@ void MoveBullet( INT32 iBullet )
 			}
 			else if (pStructure->fFlags & STRUCTURE_PERSON)
 			{
+				// sevenfm_AI: skip immediate re-collision with a tank/merc we just ricocheted off
+				if (BulletRicochet::ShouldIgnoreStructureAfterRicochet(pBullet, pStructure->usStructureID))
+				{
+					pStructure = pStructure->pNext;
+					continue;
+				}
 				// HEADROCK HAM 5: Fragments can hit the shooter.
-				if ( MercPtrs[ pStructure->usStructureID ] != pBullet->pFirer || pBullet->fFragment == TRUE )
+				// sevenfm_AI: ricocheted bullets can also hit the shooter
+				if ( MercPtrs[ pStructure->usStructureID ] != pBullet->pFirer || pBullet->fFragment == TRUE || (pBullet->usFlags & BULLET_FLAG_RICOCHET) )
 				{
 					// in actually moving the bullet, we consider only count friends as targets if the bullet is unaimed
 					// (buckshot), if they are the intended target, or beyond the range of automatic friendly fire hits
@@ -7251,6 +7329,12 @@ void MoveBullet( INT32 iBullet )
 			iCurrAboveLevelZ = FIXEDPT_TO_INT32( pBullet->qCurrZ - qLandHeight );
 			if (iCurrAboveLevelZ < 0)
 			{
+				// sevenfm_AI: begin - shallow-angle hard ground / water ricochet
+				if (BulletRicochet::TryHorizontalRicochet(pBullet, iGridNo, FALSE, pBullet->qCurrX, pBullet->qCurrY, qLandHeight, qLandHeight))
+				{
+					return;
+				}
+				// sevenfm_AI: end
 				// ground is in the way!
 				StopBullet( pBullet->iBullet );
 				BulletHitStructure( pBullet, INVALID_STRUCTURE_ID, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
@@ -7312,6 +7396,14 @@ void MoveBullet( INT32 iBullet )
 					pBullet->qCurrX += pBullet->qIncrX * iStepsToTravel;
 					pBullet->qCurrY += pBullet->qIncrY * iStepsToTravel;
 					pBullet->qCurrZ += pBullet->qIncrZ * iStepsToTravel;
+					pBullet->iLoop += iStepsToTravel;
+
+					// sevenfm_AI: begin - shallow-angle hard ground / water ricochet on fast-forward tile
+					if (BulletRicochet::TryHorizontalRicochet(pBullet, iGridNo, FALSE, pBullet->qCurrX, pBullet->qCurrY, qLandHeight, qLandHeight))
+					{
+						return;
+					}
+					// sevenfm_AI: end
 
 					StopBullet( pBullet->iBullet );
 					BulletHitStructure( pBullet, INVALID_STRUCTURE_ID, 0, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ, TRUE );
@@ -7393,6 +7485,11 @@ void MoveBullet( INT32 iBullet )
 						pStructure = gpLocalStructure[iStructureLoop];
 						if (pStructure && pStructure->sCubeOffset == sDesiredLevel)
 						{
+							// sevenfm_AI: skip re-hitting the same structure immediately after a ricochet
+							if (BulletRicochet::ShouldIgnoreStructureAfterRicochet(pBullet, pStructure->usStructureID))
+							{
+								continue;
+							}
 							if (((*(pStructure->pShape))[pBullet->bLOSIndexX][pBullet->bLOSIndexY] & AtHeight[iCurrCubesAboveLevelZ]) > 0)
 							{
 								if (pStructure->fFlags & STRUCTURE_PERSON)
@@ -7405,6 +7502,8 @@ void MoveBullet( INT32 iBullet )
 									else
 									{
 										// hit someone!
+										// sevenfm_AI: end frame cleanly if bullet deflected off a metal helmet or tank
+										UINT8 ubPrevRicochets = BulletRicochet::GetRicochetCount(pBullet);
 										fStopped = BulletHitMerc(pBullet, pStructure, fIntended, pBullet->qCurrX, pBullet->qCurrY, pBullet->qCurrZ);
 										if (fStopped)
 										{
@@ -7415,6 +7514,10 @@ void MoveBullet( INT32 iBullet )
 										{
 											// set pointer to null so that we don't consider hitting this person again
 											gpLocalStructure[iStructureLoop] = NULL;
+											if (BulletRicochet::GetRicochetCount(pBullet) > ubPrevRicochets)
+											{
+												return;
+											}
 										}
 									}
 								}
@@ -7498,6 +7601,14 @@ void MoveBullet( INT32 iBullet )
 
 									if (fResolveHit)
 									{
+										// sevenfm_AI: begin - shallow grazing ricochet before penetration on hard stone/metal
+										INT32 iPreHitImpactReduction = pBullet->iImpactReduction;
+										if (BulletRicochet::TryStructureRicochet(pBullet, pStructure, iGridNo, bOldLOSIndexX, bOldLOSIndexY, iOldCubesZ, iCurrCubesAboveLevelZ, iPreHitImpactReduction, TRUE))
+										{
+											return;
+										}
+										// sevenfm_AI: end
+
 										iRemainingImpact = HandleBulletStructureInteraction( pBullet, pStructure, &fHitStructure );
 
 										if (fHitStructure)
@@ -7536,6 +7647,13 @@ void MoveBullet( INT32 iBullet )
 											}
 											else if ( iRemainingImpact <= 0 )
 											{
+												// sevenfm_AI: begin - post-stop ricochet off walls, stone, and metal objects
+												if (BulletRicochet::TryStructureRicochet(pBullet, pStructure, iGridNo, bOldLOSIndexX, bOldLOSIndexY, iOldCubesZ, iCurrCubesAboveLevelZ, iPreHitImpactReduction, FALSE))
+												{
+													return;
+												}
+												// sevenfm_AI: end
+
 												StopBullet( pBullet->iBullet );
 
 												if (//(pBullet->usFlags & (BULLET_FLAG_MISSILE | BULLET_FLAG_TANK_CANNON | BULLET_FLAG_FLAME | BULLET_FLAG_CREATURE_SPIT | BULLET_FLAG_KNIFE)) &&
@@ -7580,6 +7698,12 @@ void MoveBullet( INT32 iBullet )
 						pBullet->qCurrZ += pBullet->qIncrZ;
 						if ( (qLastZ > qWallHeight && pBullet->qCurrZ <= qWallHeight) || (qLastZ < qWallHeight && pBullet->qCurrZ >= qWallHeight) )
 						{
+							// sevenfm_AI: begin - shallow-angle mid-tile roof ricochet
+							if (BulletRicochet::TryHorizontalRicochet(pBullet, iGridNo, TRUE, pBullet->qCurrX, pBullet->qCurrY, qLastZ, qWallHeight))
+							{
+								return;
+							}
+							// sevenfm_AI: end
 							// generate roof-hitting event; always stop with roofs
 							StopBullet( pBullet->iBullet );
 							BulletHitStructure( pBullet, 0, 0, pBullet->qCurrX, pBullet->qCurrY, qLastZ, TRUE );
@@ -7660,10 +7784,19 @@ void MoveBullet( INT32 iBullet )
 		}
 
 		pBullet->sGridNo = MAPROWCOLTOPOS( pBullet->iCurrTileY , pBullet->iCurrTileX );
+		// sevenfm_AI: advance ricochet anti-rehit tile cooldown and cap max flight distance
+		BulletRicochet::OnBulletEnteredNewTile( pBullet );
+		if ((pBullet->usFlags & BULLET_FLAG_RICOCHET) && pBullet->iLoop > max(120, pBullet->iRange * 3))
+		{
+			RemoveBullet( pBullet->iBullet );
+			BulletMissed( pBullet, pBullet->pFirer );
+			return;
+		}
 		uiTileInc++;
 
 		// HEADROCK HAM 5: Ignore if moving a fragment.
-		if(UsingNewCTHSystem() && pBullet->fFragment == false )
+		// sevenfm_AI: use iLoop-based gravity for ricocheted bullets (distance from firer shrinks on back-bounces)
+		if(UsingNewCTHSystem() && pBullet->fFragment == false && !(pBullet->usFlags & BULLET_FLAG_RICOCHET) )
 		{
 			// HEADROCK HAM 4: This is kind of a hack. I'm measuring the distance the tile has moved in 2D space,
 			// for purposes of determining whether gravity should take effect.
