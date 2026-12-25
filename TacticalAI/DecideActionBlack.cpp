@@ -1427,7 +1427,7 @@ INT8 LegacyDecideBlack::TryPostEvalTacticsAndGrenades( BOOLEAN *pfHandled )
 	m_bClosestThreatLevel = 0;
 	m_sClosestThreat = ClosestKnownOpponent( pSoldier, NULL, &m_bClosestThreatLevel );
 
-	// sevenfm: check to continue RED flanking
+	// sevenfm: check to continue BLACK flanking
 	if( !gfHiddenInterrupt &&
 		!gTacticalStatus.fInterruptOccurred &&
 		!m_fStopMovement &&
@@ -1436,7 +1436,7 @@ INT8 LegacyDecideBlack::TryPostEvalTacticsAndGrenades( BOOLEAN *pfHandled )
 		(TileIsOutOfBounds(m_sClosestThreat) || PythSpacesAway(pSoldier->sGridNo, m_sClosestThreat) > TACTICAL_RANGE / 2 ) &&
 		(m_ubBestAttackAction == AI_ACTION_NONE || m_BestAttack.ubChanceToReallyHit < 10) )
 	{
-		DebugAI( AI_MSG_INFO, pSoldier, String("Continue RED flanking"));
+		DebugAI( AI_MSG_INFO, pSoldier, String("Continue BLACK flanking"));
 		*pfHandled = TRUE; return(DecideActionRed(pSoldier));
 	}
 
@@ -2041,14 +2041,7 @@ INT8 LegacyDecideBlack::TryCoverAdvanceAndArbitration()
 				m_sBestCover = NOWHERE;
 			}			
 		}
-	}
-
-	// BLACK Watch
-
-	// if we see less opponents currently than total opponents seen this/last turn
-	// and our total enemy threat at this spot is low and soldier is prone or crouched and there are friends nearby
-	// try to watch to allow covering fire	
-	// also check that we have cover at spot and not decided to take cover
+	}	
 
 	return AI_ACTION_NONE;
 }
@@ -2058,6 +2051,12 @@ INT8 LegacyDecideBlack::TryBlackWatchAndAmbush()
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Black watch]"));
+	// BLACK Watch
+
+	// if we see less opponents currently than total opponents seen this/last turn
+	// and our total enemy threat at this spot is low and soldier is prone or crouched and there are friends nearby
+	// try to watch to allow covering fire	
+	// also check that we have cover at spot and not decided to take cover
 
 	// prepare highest visible watch spot data
 	INT8 bHighestWatchLoc = GetHighestVisibleWatchedLoc(pSoldier->ubID);
@@ -2109,27 +2108,6 @@ INT8 LegacyDecideBlack::TryBlackWatchAndAmbush()
 
 		// use black watch more often with friends around
 		Chance(CountNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 2) * 20))
-
-			/*!m_fOvercrowded &&
-			!pSoldier->aiData.bUnderFire &&
-			m_fAnyCover &&
-			pSoldier->bActionPoints == pSoldier->bInitialActionPoints &&
-
-			m_ubBestAttackAction == AI_ACTION_FIRE_GUN &&
-			MercPtrs[m_BestAttack.ubOpponent] &&
-			pSoldier->bActionPoints > m_BestAttack.ubAPCost + APBPConstants[MAX_AP_CARRIED] &&
-			(m_BestAttack.ubChanceToReallyHit == 1 || MercPtrs[m_BestAttack.ubOpponent]->IsCowering() || MercPtrs[m_BestAttack.ubOpponent]->stats.bLife < OKLIFE) &&
-
-			!gfHiddenInterrupt &&
-			!gTacticalStatus.fInterruptOccurred &&
-			!gGameOptions.fImprovedInterruptSystem &&
-			PythSpacesAway( pSoldier->sGridNo, m_BestAttack.sTarget ) > DAY_VISION_RANGE / 2 &&
-			gAnimControl[ pSoldier->usAnimState ].ubEndHeight <= ANIM_CROUCH &&
-			pSoldier->aiData.bOppCnt < CountSeenEnemiesLastTurn(pSoldier) &&
-			// check that we are already looking at the right direction
-			pSoldier->ubDirection == AIDirection(pSoldier->sGridNo, m_BestAttack.sTarget) &&
-			CountNearbyFriends(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE/4) > CountSeenEnemiesLastTurn(pSoldier) &&
-			Chance(100 / (1 + CountNearbyFriends(pSoldier, pSoldier->sGridNo, DAY_VISION_RANGE/4))) )*/
 	{
 		// possibly turn to watched location
 		UINT8 ubWatchDir = AIDirection(pSoldier->sGridNo, sWatchSpot);
