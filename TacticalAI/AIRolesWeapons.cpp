@@ -30,6 +30,7 @@
 #include "Structure Wrap.h"
 #include "Keys.h"
 #include "Rain.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 
 INT8 OKToAttack(SOLDIERTYPE * pSoldier, int target)
 {
@@ -1166,20 +1167,10 @@ INT16 AIGunStatus(SOLDIERTYPE *pSoldier)
 	return 0;
 }
 
-// only allow complex AI calculations if number of possible combatants is no more than 64
+// sevenfm_AI: route complex-AI gating through dynamic complexity controller (levels 1..3 = TRUE, level 0 = FALSE)
 BOOLEAN AllowComplexAI(SOLDIERTYPE *pSoldier)
 {
-	//if (pSoldier->ubSoldierClass != SOLDIER_CLASS_ELITE && pSoldier->ubSoldierClass != SOLDIER_CLASS_ARMY)
-	if (pSoldier->bTeam != ENEMY_TEAM)
-		return FALSE;
-
-	if (!gfTurnBasedAI)
-		return FALSE;
-
-	//if (CountNotNeutral() > 42)
-		//return FALSE;
-
-	return TRUE;
+	return AIComplexity::AllowComplexBehavior(pSoldier);
 }
 
 UINT8 AISuppressionEffectiveness(void)

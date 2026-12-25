@@ -31,6 +31,7 @@
 #include "Keys.h"
 #include "Rain.h"
 #include "Morale.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 
 // sevenfm_AI: begin - generation-stamped flat arrays replacing per-tile std::map caches
 template <typename T, UINT8 LEVELS>
@@ -286,16 +287,13 @@ static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
 		sbCachedClosestActiveOppLevel = bClosestLevel;
 	}
 
-	// sevenfm_AI: in real-time keep 4 closest threats plus in-range snipers/scoped/currently-seen threats (up to 8 total),
-	// and skip unused adjacent-tile precompute when !AllowComplexAI
-	enum
-	{
-		AI_RT_CLOSEST_OPPONENTS = 4,
-		AI_RT_MAX_COVER_OPPONENTS = 8
-	};
-	BOOLEAN fAllowComplex = AllowComplexAI(pSoldier);
+	// sevenfm_AI: apply dynamic complexity opponent cap (closest + priority seen/sniper/scoped) in RT and low TB tiers,
+	// and skip unused adjacent-tile precompute when adjacent cover checks are disabled
+	UINT32 uiClosestQuota = 0;
+	UINT32 uiMaxCoverOpponents = AIComplexity::GetCoverOpponentLimit(pSoldier, &uiClosestQuota);
+	BOOLEAN fAllowAdjacent = AIComplexity::AllowAdjacentCoverCheck(pSoldier);
 
-	if (!gfTurnBasedAI)
+	if (uiMaxCoverOpponents > 0)
 	{
 		struct RTCoverCandidate
 		{
@@ -365,8 +363,8 @@ static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
 			uiCandCount++;
 		}
 
-		// Pass 1: pick up to AI_RT_CLOSEST_OPPONENTS closest threats overall
-		for (UINT32 uiPick = 0; uiPick < AI_RT_CLOSEST_OPPONENTS && suiCoverOpponentCount < AI_RT_MAX_COVER_OPPONENTS; uiPick++)
+		// Pass 1: pick up to uiClosestQuota closest threats overall
+		for (UINT32 uiPick = 0; uiPick < uiClosestQuota && suiCoverOpponentCount < uiMaxCoverOpponents; uiPick++)
 		{
 			UINT32 uiBest = uiCandCount;
 			for (UINT32 uiCheck = 0; uiCheck < uiCandCount; uiCheck++)
@@ -384,8 +382,8 @@ static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
 			sCoverOpponents[suiCoverOpponentCount++] = aCands[uiBest].entry;
 		}
 
-		// Pass 2: always include remaining in-range snipers/scoped and currently-seen threats up to AI_RT_MAX_COVER_OPPONENTS
-		while (suiCoverOpponentCount < AI_RT_MAX_COVER_OPPONENTS)
+		// Pass 2: always include remaining in-range snipers/scoped and currently-seen threats up to uiMaxCoverOpponents
+		while (suiCoverOpponentCount < uiMaxCoverOpponents)
 		{
 			UINT32 uiBest = uiCandCount;
 			for (UINT32 uiCheck = 0; uiCheck < uiCandCount; uiCheck++)
@@ -441,7 +439,7 @@ static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
 		entry.fSniperOrMarksman = (entry.fActiveForAnyCover && (AIRoleSniper(pOpponent) || AIRoleMarksman(pOpponent)));
 		entry.ubAdjCount = 0;
 
-		if (fAllowComplex)
+		if (fAllowAdjacent)
 		{
 			for (UINT8 ubDirection = 0; ubDirection < NUM_WORLD_DIRECTIONS; ubDirection++)
 			{
@@ -1086,7 +1084,8 @@ BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOO
 		bLevel = pSoldier->pathing.bLevel;
 	}
 
-	if (!AllowComplexAI(pSoldier))
+	// sevenfm_AI: gate 8-direction adjacent enemy peek cover checks by dynamic complexity tier
+	if (!AIComplexity::AllowAdjacentCoverCheck(pSoldier))
 	{
 		fAdjacent = FALSE;
 	}
@@ -1208,7 +1207,8 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 		bLevel = pSoldier->pathing.bLevel;
 	}
 
-	if (!AllowComplexAI(pSoldier))
+	// sevenfm_AI: gate 8-direction adjacent enemy peek cover checks by dynamic complexity tier
+	if (!AIComplexity::AllowAdjacentCoverCheck(pSoldier))
 	{
 		fAdjacent = FALSE;
 	}

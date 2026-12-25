@@ -1614,6 +1614,10 @@ typedef struct
 	FLOAT fBuildingSectorAIRatio;
 	UINT8 ubSeekBestPosition;
 	BOOLEAN fSneakyPathVisibilityMap;
+	BOOLEAN fDynamicAIComplexity;
+	UINT16 usDynamicAITBMaxDecisionMs;
+	UINT16 usDynamicAITBAvgSoldierMs;
+	UINT16 usDynamicAIRTMaxDecisionMs;
 
 } GAME_EXTERNAL_OPTIONS;
 

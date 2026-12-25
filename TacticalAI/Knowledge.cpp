@@ -33,6 +33,7 @@
 #include "Soldier Profile.h"
 #include "NPC.h"
 #include "Quests.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 
 void CallAvailableEnemiesTo( INT32 sGridNo )
 {
@@ -1555,7 +1556,8 @@ BOOLEAN PossiblyUpdateKnowledge( SOLDIERTYPE *pSoldier )
 								sNewSpot = FindClosestUnseenSpot(pSoldier, sSpot, bLevel, iSearchRange * 2, iSearchRange, sEnemyAP * 2, fAllowComplexAI);
 							}
 
-							if (TileIsOutOfBounds(sNewSpot) && gfTurnBasedAI && fAllowComplexAI)
+							// sevenfm_AI: restrict 4x unseen-spot expansion to full complexity level
+							if (TileIsOutOfBounds(sNewSpot) && gfTurnBasedAI && fAllowComplexAI && AIComplexity::GetSoldierLevel(pSoldier) >= AIComplexity::LEVEL_FULL)
 							{
 								sNewSpot = FindClosestUnseenSpot(pSoldier, sSpot, bLevel, iSearchRange * 4, iSearchRange * 2, sEnemyAP * 4, fAllowComplexAI);
 							}
@@ -1630,7 +1632,8 @@ BOOLEAN PossiblyUpdateKnowledge( SOLDIERTYPE *pSoldier )
 							sNewSpot = FindClosestUnseenSpot(pSoldier, sSpot, bLevel, iSearchRange * 2, iSearchRange, sEnemyAP * 2, TRUE);
 						}
 
-						if (TileIsOutOfBounds(sNewSpot) && gfTurnBasedAI && fAllowComplexAI)
+						// sevenfm_AI: restrict 4x unseen-spot expansion to full complexity level
+						if (TileIsOutOfBounds(sNewSpot) && gfTurnBasedAI && fAllowComplexAI && AIComplexity::GetSoldierLevel(pSoldier) >= AIComplexity::LEVEL_FULL)
 						{
 							sNewSpot = FindClosestUnseenSpot(pSoldier, sSpot, bLevel, iSearchRange * 4, iSearchRange * 2, sEnemyAP * 4, TRUE);
 						}

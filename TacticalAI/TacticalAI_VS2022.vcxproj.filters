@@ -33,6 +33,12 @@
     <ClInclude Include="..\Feature\AIVisibilityMap\AIVisibilityMap.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\Feature\AIComplexity\AIComplexity.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\AIComplexity\AIComplexityCore.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ZombieDecideAction.cpp">
@@ -123,6 +129,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\AIVisibilityMap\AIVisibilityMap.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\AIComplexity\AIComplexity.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

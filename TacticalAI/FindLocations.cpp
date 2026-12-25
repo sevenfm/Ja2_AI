@@ -32,6 +32,7 @@
 #include "soldier macros.h"
 #include "drugs and alcohol.h"
 #include "WCheck.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 // SANDRO - all "APBPConstants[AP_CROUCH]" and "APBPConstants[AP_PRONE]" here    
@@ -647,7 +648,8 @@ static void InitCoverSearchContext(CoverSearchContext &ctx, SOLDIERTYPE *pSoldie
 	ctx.fFriendsBlack = (CountFriendsBlack(pSoldier, sClosestOpponent) > 0);
 	ctx.fSuccessfulAttack = AICheckSuccessfulAttack(pSoldier, TRUE);
 	ctx.fComplexAI = AllowComplexAI(pSoldier);
-	ctx.fAllowNearbyCTGTGlobal = (ctx.fComplexAI && gfTurnBasedAI);
+	// sevenfm_AI: gate 4-direction nearby CTGT peek traces by dynamic complexity tier
+	ctx.fAllowNearbyCTGTGlobal = AIComplexity::AllowNearbyCTGTCheck(pSoldier);
 	ctx.fNight = fNight;
 	ctx.ubBackgroundLightPercent = ubBackgroundLightPercent;
 	ctx.fOriginalProneCover = FALSE;
@@ -2066,13 +2068,8 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 	guiAILastCoverCounter = GetJA2Clock();
 	INT64 iCoverStartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
 
-	// sevenfm_AI: check movement mode, search range, and AP budget BEFORE threat/cover setup
-	INT32 iSearchRange = AI_PATHCOST_RADIUS / 2;
-	if (!gfTurnBasedAI || gfHiddenInterrupt || !AllowComplexAI(pSoldier))
-	{
-		// don't search so far in realtime
-		iSearchRange /= 2;
-	}
+	// sevenfm_AI: check movement mode, dynamic-complexity search range, and AP budget BEFORE threat/cover setup
+	INT32 iSearchRange = AIComplexity::GetCoverSearchRange(pSoldier, AI_PATHCOST_RADIUS / 2, gfHiddenInterrupt);
 
 	UINT16 usMovementMode = DetermineMovementMode( pSoldier, AI_ACTION_TAKE_COVER );
 	INT16 sMinMoveAP = MinAPsToStartMovement( pSoldier, usMovementMode );
@@ -2198,8 +2195,9 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 	// Turn off the "reachable" flag for his current location so we don't consider it
 	gpWorldLevelData[pSoldier->sGridNo].usFlags &= ~(MAPELEMENT_REACHABLE);
 
-	// sevenfm_AI: Pass 1 (fast) - filter reachable tiles using fAdjacent=FALSE cover and direct CTGT, keeping top K candidates
+	// sevenfm_AI: Pass 1 (fast) - filter reachable tiles using fast 2.5D cover/CTH, keeping top K candidates scaled by dynamic complexity
 	CoverCandidate aTopCandidates[COVER_TOPK_MAX];
+	UINT32 uiCoverTopKLimit = min((UINT32)COVER_TOPK_MAX, AIComplexity::GetCoverTopKLimit(pSoldier));
 	UINT32 uiTopCount = 0;
 	UINT32 uiPass1Evaluated = 0;
 	INT64 iCoverPass1StartUs = gfLogsEnabled ? GetLocPerfUs() : 0;
@@ -2301,7 +2299,7 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 			UINT8 ubPriority = fFastAttackOK ? (fSoftRejected ? 1 : 2) : 0;
 
 			// If Top-K is already full of strictly higher-priority candidates, skip evaluating lower-tier tile
-			if (uiTopCount >= COVER_TOPK_MAX && ubPriority < aTopCandidates[uiTopCount - 1].ubPriority)
+			if (uiTopCount >= uiCoverTopKLimit && ubPriority < aTopCandidates[uiTopCount - 1].ubPriority)
 			{
 				continue;
 			}
@@ -2313,11 +2311,11 @@ INT32 FindBestNearbyCover(SOLDIERTYPE *pSoldier, INT32 *piPercentBetter, INT8 bR
 				&iCoverScale);
 
 			// Insert into descending top-K list ordered by (ubPriority, iPass1Value)
-			if (uiTopCount < COVER_TOPK_MAX ||
+			if (uiTopCount < uiCoverTopKLimit ||
 				ubPriority > aTopCandidates[uiTopCount - 1].ubPriority ||
 				(ubPriority == aTopCandidates[uiTopCount - 1].ubPriority && iCoverValue > aTopCandidates[uiTopCount - 1].iPass1Value))
 			{
-				UINT32 uiInsertPos = (uiTopCount < COVER_TOPK_MAX) ? uiTopCount++ : (COVER_TOPK_MAX - 1);
+				UINT32 uiInsertPos = (uiTopCount < uiCoverTopKLimit) ? uiTopCount++ : (uiCoverTopKLimit - 1);
 				while (uiInsertPos > 0 &&
 					(ubPriority > aTopCandidates[uiInsertPos - 1].ubPriority ||
 					(ubPriority == aTopCandidates[uiInsertPos - 1].ubPriority && iCoverValue > aTopCandidates[uiInsertPos - 1].iPass1Value)))
@@ -2731,7 +2729,8 @@ INT32 FindNearestUngassedLand(SOLDIERTYPE *pSoldier)
 
 	if (!gfTurnBasedAI)
 	{
-		iMaxSearchRange = 15;
+		// sevenfm_AI: scale RT gas-escape search range under dynamic complexity pressure
+		iMaxSearchRange = AIComplexity::GetRealTimeSearchMaxRange(pSoldier, 15);
 	}
 
 	// sevenfm_AI: compute exact minimum per-tile AP and start-movement AP lower bound for branch-and-bound PlotPath pruning
@@ -2925,7 +2924,8 @@ INT32 FindNearbyDarkerSpot( SOLDIERTYPE *pSoldier )
 
 	if (!gfTurnBasedAI)
 	{
-		iMaxSearchRange = 15;
+		// sevenfm_AI: scale RT dark-spot search range under dynamic complexity pressure
+		iMaxSearchRange = AIComplexity::GetRealTimeSearchMaxRange(pSoldier, 15);
 	}
 
 	UINT8 ubCurrentDanger = SpotDangerLevel(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel);
@@ -5891,8 +5891,9 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	}
 	UINT8 ubSeekPathDistLimit = (UINT8)min(255, iSearchRange + 10);
 
-	// sevenfm_AI: begin - Pass 1 (deterministic 2.5D fast screen over all reachable tiles, keeping top 64 + previous cached spot)
+	// sevenfm_AI: begin - Pass 1 (deterministic 2.5D fast screen over all reachable tiles, keeping top K scaled by dynamic complexity + previous cached spot)
 	enum { SEEK_TOPK_MAX = 64 };
+	UINT32 uiSeekTopKLimit = min((UINT32)SEEK_TOPK_MAX, AIComplexity::GetSeekTopKLimit(pSoldier));
 	struct SeekCandidate
 	{
 		INT32 sGridNo;
@@ -6036,11 +6037,11 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 				}
 
 				// Deterministic insertion into descending top-K list (tie-break by smaller sGridNo, then bLevel)
-				if (uiTopCount < SEEK_TOPK_MAX ||
+				if (uiTopCount < uiSeekTopKLimit ||
 					iPass1Final > aTopCandidates[uiTopCount - 1].iPass1Score ||
 					(iPass1Final == aTopCandidates[uiTopCount - 1].iPass1Score && cnt < aTopCandidates[uiTopCount - 1].sGridNo))
 				{
-					UINT32 uiInsertPos = (uiTopCount < SEEK_TOPK_MAX) ? uiTopCount++ : (SEEK_TOPK_MAX - 1);
+					UINT32 uiInsertPos = (uiTopCount < uiSeekTopKLimit) ? uiTopCount++ : (uiSeekTopKLimit - 1);
 					while (uiInsertPos > 0 &&
 						(iPass1Final > aTopCandidates[uiInsertPos - 1].iPass1Score ||
 						(iPass1Final == aTopCandidates[uiInsertPos - 1].iPass1Score && cnt < aTopCandidates[uiInsertPos - 1].sGridNo)))

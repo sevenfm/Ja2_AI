@@ -30,6 +30,7 @@
 	#include "air raid.h"
 	#include "Feature/Reinforcements/ReinforcementLogic.h"
 	#include "Feature/Reinforcements/ReinforcementState.h"
+	#include "Feature/AIComplexity/AIComplexity.h"
 	#include "meanwhile.h"
 	#include "SkillCheck.h"
 	#include "AIInternals.h"
@@ -249,6 +250,12 @@ void StartPlayerTeamTurn( BOOLEAN fDoBattleSnd, BOOLEAN fEnteringCombatMode )
 	// sevenfm: count turns we spent in combat
 	if (gTacticalStatus.uiFlags & INCOMBAT)
 	{
+		// sevenfm_AI: evaluate dynamic AI complexity once per completed AI combat round
+		if (!fEnteringCombatMode)
+		{
+			AIComplexity::OnTurnBasedRoundComplete();
+		}
+
 		gTacticalStatus.ubCombatTurn = min(255, gTacticalStatus.ubCombatTurn + 1);
 		//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"Combat Turn %d", gTacticalStatus.ubCombatTurn);
 

@@ -43,6 +43,7 @@
 #include "AIinternals.h"
 #include "Meanwhile.h"
 #include "Boxing.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 #include "Smell.h"
 #include "Soldier macros.h"
 #include "Drugs And Alcohol.h"
@@ -817,7 +818,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	BOOLEAN		fSneaking = FALSE;
 	BOOLEAN		fWornStealth = FALSE;
 	BOOLEAN		fWeAttack = FALSE;
-	BOOLEAN		fAllowComplexAI = AllowComplexAI(s);
+	// sevenfm_AI: preserve sneaky/smart flanking under dynamic complexity (always kept while actively executing TACTICAL_ORDER_FLANK_APPROACH)
+	BOOLEAN		fAllowComplexAI = AIComplexity::AllowSmartFlanking(s);
 	BOOLEAN		fCamo = FALSE;
 	BOOLEAN		fSmartFlanking = FALSE;
 	BOOLEAN		fFlashlight = FALSE;

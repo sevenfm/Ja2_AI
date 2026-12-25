@@ -63,6 +63,7 @@
 #include "soldier functions.h"
 #include "auto bandage.h"
 #include "Game Event Hook.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 #include "Explosion Control.h"
 #include "SkillCheck.h"
 #include "World Items.h"
@@ -1897,7 +1898,8 @@ void ExecuteOverhead( )
         gubAICounter = 0;
         if (!((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)))
         {
-            if ((iTimerVal - giRTAILastUpdateTime ) > RT_DELAY_BETWEEN_AI_HANDLING)
+            // sevenfm_AI: adapt real-time AI handling interval under dynamic complexity pressure
+            if ((iTimerVal - giRTAILastUpdateTime ) > AIComplexity::GetRTDelayBetweenAIHandlingMs())
             {
                 giRTAILastUpdateTime = iTimerVal;
                 // figure out which AI guy to handle this time around, starting with the slot AFTER the current AI guy
@@ -1934,7 +1936,8 @@ void ExecuteOverhead( )
                 HandleSoldierAI( pSoldier );
                 if ( !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)) )
                 {
-                    if (GetJA2Clock() - iTimerVal > RT_AI_TIMESLICE)
+                    // sevenfm_AI: adapt real-time AI frame timeslice under dynamic complexity pressure
+                    if (GetJA2Clock() - iTimerVal > AIComplexity::GetRTAITimesliceMs())
                     {
                         // don't do any more AI this time!
                         fHandleAI = FALSE;

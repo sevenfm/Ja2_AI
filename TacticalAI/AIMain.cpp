@@ -57,6 +57,7 @@
 #include "Meanwhile.h"
 #include "WCheck.h"
 #include "Game Clock.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 
 // needed to use the modularized tactical AI:
 #include "ModularizedTacticalAI/include/Plan.h"
@@ -198,6 +199,26 @@ static FILE *OpenSharedAILog(const CHAR8 *szPath)
 	}
 	return _fsopen(szPath, "a+t", _SH_DENYWR);
 }
+
+void LogAIComplexityMessage(const CHAR8 *szMessage)
+{
+	if (!gfLogsEnabled || szMessage == NULL)
+	{
+		return;
+	}
+	DebugAI(String("%s", szMessage));
+	if (sgpAIDecisionsLogFile == NULL)
+	{
+		sgpAIDecisionsLogFile = OpenSharedAILog("Logs\\AI_Decisions.txt");
+	}
+	if (sgpAIDecisionsLogFile != NULL)
+	{
+		fputs("\n", sgpAIDecisionsLogFile);
+		fputs(szMessage, sgpAIDecisionsLogFile);
+		fputs("\n", sgpAIDecisionsLogFile);
+		fflush(sgpAIDecisionsLogFile);
+	}
+}
 // sevenfm_AI: end
 
 void EndAIGuysTurn( SOLDIERTYPE *pSoldier );
@@ -245,8 +266,9 @@ BOOLEAN InitAI( void )
 	FILE *		DebugFile;
 #endif
 
-	// sevenfm_AI: clear transient per-soldier seek-position cache on AI init / sector load
+	// sevenfm_AI: clear transient per-soldier seek-position cache and dynamic complexity state on AI init / sector load
 	ClearSeekPositionCache();
+	AIComplexity::Reset();
 
 #ifdef _DEBUG
 	if (gfDisplayCoverValues)
@@ -906,13 +928,13 @@ void EndAIGuysTurn( SOLDIERTYPE *pSoldier )
 			CHAR8 szTurnSummary[256];
 			if (bInterruptSlot)
 			{
-				sprintf(szTurnSummary, "=== Ending AI interrupt (turn %d, team %d): decisions %u, AI CPU %.1f ms, max %.1f ms [%d], wall %.1f ms ===",
-					gTacticalStatus.ubCombatTurn, bSummaryTeam, tStats.uiDecisions, dDecideMs, dMaxMs, iMaxID, dWallMs);
+				sprintf(szTurnSummary, "=== Ending AI interrupt (turn %d, team %d): decisions %u, AI CPU %.1f ms, max %.1f ms [%d], wall %.1f ms, complexity TB=%u ===",
+					gTacticalStatus.ubCombatTurn, bSummaryTeam, tStats.uiDecisions, dDecideMs, dMaxMs, iMaxID, dWallMs, (unsigned)AIComplexity::GetTurnBasedBaseLevel());
 			}
 			else
 			{
-				sprintf(szTurnSummary, "=== Ending AI turn %d (team %d): decisions %u, AI CPU %.1f ms, max %.1f ms [%d], wall %.1f ms ===",
-					gTacticalStatus.ubCombatTurn, bSummaryTeam, tStats.uiDecisions, dDecideMs, dMaxMs, iMaxID, dWallMs);
+				sprintf(szTurnSummary, "=== Ending AI turn %d (team %d): decisions %u, AI CPU %.1f ms, max %.1f ms [%d], wall %.1f ms, complexity TB=%u ===",
+					gTacticalStatus.ubCombatTurn, bSummaryTeam, tStats.uiDecisions, dDecideMs, dMaxMs, iMaxID, dWallMs, (unsigned)AIComplexity::GetTurnBasedBaseLevel());
 			}
 			DebugAI(String("%s\n", szTurnSummary));
 			if (sgpAIDecisionsLogFile == NULL)
@@ -1711,8 +1733,11 @@ void TurnBasedHandleNPCAI(SOLDIERTYPE *pSoldier)
 					AI::tactical::PlanFactoryLibrary* plan_lib(AI::tactical::PlanFactoryLibrary::instance());
 					pSoldier->ai_masterplan_ = plan_lib->create_plan(pSoldier->bAIIndex, pSoldier, ai_input);
 				}
+				// sevenfm_AI: measure TB decision CPU time for dynamic complexity controller (independent of gfLogsEnabled)
+				INT64 iComplexityStartUs = AIComplexity::GetPerfUs();
 				AI::tactical::PlanInputData plan_input(true, gTacticalStatus);
 				pSoldier->ai_masterplan_->execute(plan_input);
+				AIComplexity::RecordTurnBasedDecision(pSoldier, AIComplexity::GetPerfUs() - iComplexityStartUs, INTERRUPT_QUEUED ? TRUE : FALSE);
 			}
 		}
 

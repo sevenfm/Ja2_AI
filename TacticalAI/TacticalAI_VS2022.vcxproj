@@ -31,6 +31,8 @@
     <ClInclude Include="QuestDebug.h" />
     <ClInclude Include="..\Feature\AIVisibilityMap\AIVisibilityGrid.h" />
     <ClInclude Include="..\Feature\AIVisibilityMap\AIVisibilityMap.h" />
+    <ClInclude Include="..\Feature\AIComplexity\AIComplexity.h" />
+    <ClInclude Include="..\Feature\AIComplexity\AIComplexityCore.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AICoverTerrain.cpp" />
@@ -63,6 +65,7 @@
     <ClCompile Include="ZombieDecideAction.cpp" />
     <ClCompile Include="..\Feature\AIVisibilityMap\AIVisibilityGrid.cpp" />
     <ClCompile Include="..\Feature\AIVisibilityMap\AIVisibilityMap.cpp" />
+    <ClCompile Include="..\Feature\AIComplexity\AIComplexity.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{B369A125-E62E-46AE-9285-58003D688301}</ProjectGuid>
