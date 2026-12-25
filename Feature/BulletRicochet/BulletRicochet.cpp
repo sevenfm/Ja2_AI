@@ -75,12 +75,17 @@ namespace BulletRicochet
 			cfg.ubSteepBackChancePct = gGameExternalOptions.ubBulletRicochetBackChance;
 			cfg.ubHelmetChancePct = gGameExternalOptions.ubBulletRicochetHelmetChance;
 			cfg.ubTankChancePct = gGameExternalOptions.ubBulletRicochetTankChance;
+			cfg.ubFragmentChanceScalePct = gGameExternalOptions.ubBulletRicochetFragmentScale;
 			return cfg;
 		}
 
-		bool IsEligibleBullet(const BULLET* pBullet) noexcept
+		bool IsEligibleBullet(const BULLET* pBullet, const Core::Config& cfg) noexcept
 		{
-			if (pBullet == nullptr || !pBullet->fReal || pBullet->fFragment)
+			if (pBullet == nullptr || !pBullet->fReal)
+			{
+				return false;
+			}
+			if (pBullet->fFragment && cfg.ubFragmentChanceScalePct == 0)
 			{
 				return false;
 			}
@@ -93,7 +98,22 @@ namespace BulletRicochet
 
 		bool ResolveBulletAmmoType(const BULLET* pBullet, UINT8& outAmmoType)
 		{
-			if (pBullet == nullptr || pBullet->ubFirerID == NOBODY || pBullet->pFirer == nullptr)
+			if (pBullet == nullptr)
+			{
+				return false;
+			}
+
+			if (pBullet->fFragment)
+			{
+				if (pBullet->fromItem < MAXITEMS && (Item[pBullet->fromItem].usItemClass & IC_EXPLOSV) != 0)
+				{
+					outAmmoType = Explosive[Item[pBullet->fromItem].ubClassIndex].ubFragType;
+					return true;
+				}
+				return false;
+			}
+
+			if (pBullet->ubFirerID == NOBODY || pBullet->pFirer == nullptr)
 			{
 				return false;
 			}
@@ -371,7 +391,7 @@ namespace BulletRicochet
 		BOOLEAN fPrePenetration)
 	{
 		const Core::Config cfg = ReadConfig();
-		if (!cfg.fEnabled || !IsEligibleBullet(pBullet) || pStructure == nullptr ||
+		if (!cfg.fEnabled || !IsEligibleBullet(pBullet, cfg) || pStructure == nullptr ||
 			pStructure->pDBStructureRef == nullptr || pStructure->pDBStructureRef->pDBStructure == nullptr)
 		{
 			return FALSE;
@@ -383,8 +403,9 @@ namespace BulletRicochet
 			return FALSE;
 		}
 
+		const bool fFragment = (pBullet->fFragment != FALSE);
 		const uint8_t ubBounces = Core::UnpackRicochetCount(pBullet->sUnused);
-		if (ubBounces >= cfg.ubMaxBounces)
+		if (ubBounces >= Core::EffectiveMaxBounces(fFragment, cfg))
 		{
 			return FALSE;
 		}
@@ -408,7 +429,7 @@ namespace BulletRicochet
 		}
 
 		const Core::AmmoProfile ammo = BuildAmmoProfile(ubAmmoType);
-		const int ammoModPct = Core::ComputeAmmoModifierPct(ammo);
+		const int ammoModPct = Core::ScaleAmmoModifierForFragment(Core::ComputeAmmoModifierPct(ammo), fFragment, cfg);
 		if (ammoModPct <= 0)
 		{
 			return FALSE;
@@ -499,13 +520,14 @@ namespace BulletRicochet
 		FIXEDPT qPlaneZ)
 	{
 		const Core::Config cfg = ReadConfig();
-		if (!cfg.fEnabled || !IsEligibleBullet(pBullet) || !GridNoOnVisibleWorldTile(iGridNo))
+		if (!cfg.fEnabled || !IsEligibleBullet(pBullet, cfg) || !GridNoOnVisibleWorldTile(iGridNo))
 		{
 			return FALSE;
 		}
 
+		const bool fFragment = (pBullet->fFragment != FALSE);
 		const uint8_t ubBounces = Core::UnpackRicochetCount(pBullet->sUnused);
-		if (ubBounces >= cfg.ubMaxBounces)
+		if (ubBounces >= Core::EffectiveMaxBounces(fFragment, cfg))
 		{
 			return FALSE;
 		}
@@ -525,7 +547,7 @@ namespace BulletRicochet
 		}
 
 		const Core::AmmoProfile ammo = BuildAmmoProfile(ubAmmoType);
-		const int ammoModPct = Core::ComputeAmmoModifierPct(ammo);
+		const int ammoModPct = Core::ScaleAmmoModifierForFragment(Core::ComputeAmmoModifierPct(ammo), fFragment, cfg);
 		if (ammoModPct <= 0)
 		{
 			return FALSE;
@@ -611,7 +633,7 @@ namespace BulletRicochet
 		}
 
 		const Core::Config cfg = ReadConfig();
-		if (!cfg.fEnabled || !IsEligibleBullet(pBullet) || pTarget == nullptr || pOut == nullptr)
+		if (!cfg.fEnabled || !IsEligibleBullet(pBullet, cfg) || pTarget == nullptr || pOut == nullptr)
 		{
 			return FALSE;
 		}
@@ -648,14 +670,15 @@ namespace BulletRicochet
 			return FALSE;
 		}
 
+		const bool fFragment = (pBullet->fFragment != FALSE);
 		const uint8_t ubBounces = Core::UnpackRicochetCount(pBullet->sUnused);
-		if (ubBounces >= cfg.ubMaxBounces)
+		if (ubBounces >= Core::EffectiveMaxBounces(fFragment, cfg))
 		{
 			return FALSE;
 		}
 
 		const Core::AmmoProfile ammo = BuildAmmoProfile(ubAmmoType);
-		const int ammoModPct = Core::ComputeAmmoModifierPct(ammo);
+		const int ammoModPct = Core::ScaleAmmoModifierForFragment(Core::ComputeAmmoModifierPct(ammo), fFragment, cfg);
 		if (ammoModPct <= 0)
 		{
 			return FALSE;
@@ -668,13 +691,17 @@ namespace BulletRicochet
 			return FALSE;
 		}
 
-		const int chancePct = Core::ComputeHelmetRicochetChancePct(
+		int chancePct = Core::ComputeHelmetRicochetChancePct(
 			iOrigImpact,
 			iProtection,
 			sHitBy,
 			ammoModPct,
 			ubBounces,
 			cfg);
+		if (fFragment)
+		{
+			chancePct = (chancePct * static_cast<int>(cfg.ubFragmentChanceScalePct) + 50) / 100;
+		}
 		if (chancePct <= 0 || static_cast<int>(PreRandom(100)) >= chancePct)
 		{
 			return FALSE;
@@ -732,19 +759,20 @@ namespace BulletRicochet
 		INT16 sZPos)
 	{
 		const Core::Config cfg = ReadConfig();
-		if (!cfg.fEnabled || !IsEligibleBullet(pBullet) || pTarget == nullptr || !TANK(pTarget))
+		if (!cfg.fEnabled || !IsEligibleBullet(pBullet, cfg) || pTarget == nullptr || !TANK(pTarget))
 		{
 			return FALSE;
 		}
 
+		const bool fFragment = (pBullet->fFragment != FALSE);
 		const uint8_t ubBounces = Core::UnpackRicochetCount(pBullet->sUnused);
-		if (ubBounces >= cfg.ubMaxBounces)
+		if (ubBounces >= Core::EffectiveMaxBounces(fFragment, cfg))
 		{
 			return FALSE;
 		}
 
 		const Core::AmmoProfile ammo = BuildAmmoProfile(ubAmmoType);
-		const int ammoModPct = Core::ComputeAmmoModifierPct(ammo);
+		const int ammoModPct = Core::ScaleAmmoModifierForFragment(Core::ComputeAmmoModifierPct(ammo), fFragment, cfg);
 		if (ammoModPct <= 0)
 		{
 			return FALSE;

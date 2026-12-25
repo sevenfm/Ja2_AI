@@ -74,6 +74,7 @@ namespace BulletRicochet
 			uint8_t ubSteepBackChancePct;  // 0..25, default 1
 			uint8_t ubHelmetChancePct;     // 0..100, default 25
 			uint8_t ubTankChancePct;       // 0..100, default 50
+			uint8_t ubFragmentChanceScalePct; // 0..100, default 10 (0 disables fragment ricochets)
 		};
 
 		struct AmmoProfile
@@ -97,8 +98,31 @@ namespace BulletRicochet
 
 		inline Config MakeDefaultConfig() noexcept
 		{
-			Config cfg = { true, 100u, 2u, 50u, 30u, 1u, 25u, 50u };
+			Config cfg = { true, 100u, 2u, 50u, 30u, 1u, 25u, 50u, 10u };
 			return cfg;
+		}
+
+		inline uint8_t EffectiveMaxBounces(bool fFragment, const Config& cfg) noexcept
+		{
+			if (!fFragment)
+			{
+				return cfg.ubMaxBounces;
+			}
+			return (cfg.ubMaxBounces > 0 && cfg.ubFragmentChanceScalePct > 0) ? 1u : 0u;
+		}
+
+		inline int ScaleAmmoModifierForFragment(int ammoModPct, bool fFragment, const Config& cfg) noexcept
+		{
+			if (!fFragment)
+			{
+				return ammoModPct;
+			}
+			if (ammoModPct <= 0 || cfg.ubFragmentChanceScalePct == 0)
+			{
+				return 0;
+			}
+			const int scaled = (ammoModPct * static_cast<int>(cfg.ubFragmentChanceScalePct) + 50) / 100;
+			return (std::max)(1, scaled);
 		}
 
 		// Packs bounce count (low byte) and anti-rehit tile cooldown (high byte)

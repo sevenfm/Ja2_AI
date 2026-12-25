@@ -2393,6 +2393,7 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.ubBulletRicochetBackChance = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_BACK_CHANCE", 1, 0, 25);
 	gGameExternalOptions.ubBulletRicochetHelmetChance = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_HELMET_CHANCE", 25, 0, 100);
 	gGameExternalOptions.ubBulletRicochetTankChance = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_TANK_CHANCE", 50, 0, 100);
+	gGameExternalOptions.ubBulletRicochetFragmentScale = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_RICOCHET_FRAGMENT_SCALE", 10, 0, 100);
 	// sevenfm_AI: end
 }
 

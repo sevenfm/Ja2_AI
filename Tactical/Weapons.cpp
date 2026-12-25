@@ -2688,7 +2688,11 @@ void StructureHit( INT32 iBullet, UINT16 usWeaponIndex, INT16 bWeaponStatus, UIN
 		else
 			PlayJA2Sample( MISS_1 + Random(8), RATE_11025, 5, 1, SoundDir( sGridNo ) );
 
-		RemoveBullet( iBullet );
+		// sevenfm_AI: only remove fragment when stopped so ricocheted/penetrating fragments survive
+		if ( fStopped )
+		{
+			RemoveBullet( iBullet );
+		}
 	}
 
 	if ( fDoMissForGun )

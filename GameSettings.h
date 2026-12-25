@@ -1636,6 +1636,7 @@ typedef struct
 	UINT8 ubBulletRicochetBackChance;
 	UINT8 ubBulletRicochetHelmetChance;
 	UINT8 ubBulletRicochetTankChance;
+	UINT8 ubBulletRicochetFragmentScale;
 
 } GAME_EXTERNAL_OPTIONS;
 
