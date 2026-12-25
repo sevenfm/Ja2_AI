@@ -1113,3 +1113,41 @@ INT8 LegacyDecideCombatBase::TryExecuteRadioRedAlertChance( BOOLEAN fInCombatHal
 
 	return AI_ACTION_NONE;
 }
+
+// sevenfm_AI: check [Tactical AI] SEEK_BEST_POSITION (0 = off, 1 = special roles,
+// 2 = mode 1 + GarrisonDefense regular soldiers, 3 = mode 1 + all regular soldiers)
+BOOLEAN LegacyDecideCombatBase::AllowSeekBestPosition() const
+{
+	SOLDIERTYPE *pSoldier = m_pSoldier;
+	UINT8 ubMode = gGameExternalOptions.ubSeekBestPosition;
+	if (ubMode == 0)
+	{
+		return FALSE;
+	}
+
+	if (AISpecialRole(pSoldier) ||
+		AIRoleOfficer(pSoldier) ||
+		AIRoleMarksman(pSoldier) ||
+		AIRoleRPGOperator(pSoldier) ||
+		AIRoleMedic(pSoldier))
+	{
+		return TRUE;
+	}
+
+	if (ubMode == 1)
+	{
+		return FALSE;
+	}
+
+	if (pSoldier->aiData.bAIMorale >= MORALE_FEARLESS || AICheckShortWeaponRange(pSoldier))
+	{
+		return FALSE;
+	}
+
+	if (ubMode == 2)
+	{
+		return GarrisonDefense(pSoldier);
+	}
+
+	return TRUE;
+}

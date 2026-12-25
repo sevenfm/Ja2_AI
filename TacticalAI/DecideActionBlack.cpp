@@ -56,6 +56,8 @@ private:
 	INT8 CheckCanAttackAndPreUtility();
 	INT8 EvaluateBlackAttacks( BOOLEAN *pfHandled );
 	INT8 TryPostEvalTacticsAndGrenades( BOOLEAN *pfHandled );
+	// sevenfm_AI: turn-based Black AI seek-position repositioning and mid-turn resume
+	INT8 TryBlackSeekPosition();
 	INT8 TryCoverAdvanceAndArbitration();
 	INT8 TryBlackWatchAndAmbush();
 	INT8 PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sActualAimAP );
@@ -1556,6 +1558,13 @@ INT8 LegacyDecideBlack::TryPostEvalTacticsAndGrenades( BOOLEAN *pfHandled )
 		}
 	}
 
+	// sevenfm_AI: turn-based Black AI seek position (with mid-turn resume and cover-to-cover advance)
+	bActionReturned = TryBlackSeekPosition();
+	if ( bActionReturned != AI_ACTION_NONE )
+	{
+		return bActionReturned;
+	}
+
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Black climb]"));
 	// sevenfm: black climb
 	if( SoldierAI(pSoldier) &&
@@ -1672,6 +1681,345 @@ INT8 LegacyDecideBlack::TryPostEvalTacticsAndGrenades( BOOLEAN *pfHandled )
 
 	return AI_ACTION_NONE;
 }
+
+// sevenfm_AI: begin - turn-based Black AI seek position (with committed mid-turn resume and FindAdvanceSpot cover bounding)
+INT8 LegacyDecideBlack::TryBlackSeekPosition()
+{
+	SOLDIERTYPE *pSoldier = m_pSoldier;
+
+	if (!gfTurnBasedAI)
+	{
+		return AI_ACTION_NONE;
+	}
+
+	// O(1) arrival guard: if soldier just arrived at their same-turn seek spot, hold it (prevent FindBestNearbyCover bounce)
+	if (IsAtSameTurnSeekPosition(pSoldier))
+	{
+		if (m_fSafeSpot)
+		{
+			pSoldier->usSoldierFlagMask2 |= SOLDIER_SKIP_COVER_CHECK;
+			DebugAI(AI_MSG_INFO, pSoldier, String("Black seek position: arrived at seek spot %d level %d, set SkipCoverCheck", pSoldier->sGridNo, pSoldier->pathing.bLevel));
+		}
+		return AI_ACTION_NONE;
+	}
+
+	if (!SoldierAI(pSoldier) ||
+		pSoldier->bTeam != ENEMY_TEAM ||
+		gfHiddenInterrupt ||
+		gTacticalStatus.fInterruptOccurred ||
+		!m_ubCanMove ||
+		m_fStopMovement ||
+		(pSoldier->usSoldierFlagMask2 & SOLDIER_ATTACKED_THIS_TURN) ||
+		pSoldier->bActionPoints <= APBPConstants[MAX_AP_CARRIED] ||
+		pSoldier->aiData.bOrders == STATIONARY ||
+		pSoldier->SkipCoverCheck() ||
+		pSoldier->usSkillCounter[SOLDIER_COUNTER_COVER] ||
+		pSoldier->RushAttackActive() ||
+		pSoldier->HasAdrenalineEffect() ||
+		pSoldier->bTacticalOrder != TACTICAL_ORDER_NONE ||
+		pSoldier->bBreath < OKBREATH * 2 ||
+		DetermineMovementMode(pSoldier, AI_ACTION_GET_CLOSER) == CRAWLING)
+	{
+		return AI_ACTION_NONE;
+	}
+
+	BOOLEAN fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive() && !pSoldier->HasAdrenalineEffect()) ? TRUE : FALSE;
+	BOOLEAN fOutsideDefenseBuilding = (fDefendBuildings && pSoldier->pathing.bLevel == 0 && !InARoom(pSoldier->sGridNo, NULL)) ? TRUE : FALSE;
+
+	if (!fDefendBuildings &&
+		(TileIsOutOfBounds(m_sClosestOpponent) ||
+			CountNotNeutral() > AI_SEEK_POSITION_MAX_COMBATANTS ||
+			!AllowSeekBestPosition()))
+	{
+		return AI_ACTION_NONE;
+	}
+
+	// Only skip/defer when cannot attack or gun shot has CTH < 50% (never override grenade/RPG/melee attacks)
+	if (m_ubBestAttackAction != AI_ACTION_NONE && m_ubBestAttackAction != AI_ACTION_FIRE_GUN)
+	{
+		return AI_ACTION_NONE;
+	}
+
+	INT32 iGunCTH = (m_ubBestAttackAction == AI_ACTION_FIRE_GUN) ? (INT32)m_BestAttack.ubChanceToReallyHit : 0;
+	if (m_ubBestAttackAction == AI_ACTION_FIRE_GUN && iGunCTH >= 50)
+	{
+		return AI_ACTION_NONE;
+	}
+
+	// Urgency guards: skip in close quarters, under high shock, or when under fire while already in cover
+	if (!TileIsOutOfBounds(m_sClosestSeenOpponent) &&
+		PythSpacesAway(pSoldier->sGridNo, m_sClosestSeenOpponent) <= TACTICAL_RANGE / 2)
+	{
+		return AI_ACTION_NONE;
+	}
+
+	if (pSoldier->HighShockLevel() || pSoldier->HighWoundShock())
+	{
+		return AI_ACTION_NONE;
+	}
+
+	if (pSoldier->aiData.bUnderFire && (m_fAnyCover || m_fProneSightCover) && !fOutsideDefenseBuilding)
+	{
+		return AI_ACTION_NONE;
+	}
+
+	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Black seek position]"));
+
+	INT32 sSeekSpot = NOWHERE;
+	INT8 bSeekLevel = pSoldier->pathing.bLevel;
+	INT32 sSeekClimbGridNo = NOWHERE;
+	INT32 iSeekPercentBetter = 0;
+
+	// Step A: fast 2-tile resume if soldier was interrupted mid-turn while moving to a committed seek spot
+	sSeekSpot = ReevaluateCachedSeekPosition(pSoldier, bSeekLevel, sSeekClimbGridNo, &iSeekPercentBetter);
+	BOOLEAN fResumingCommitted = (!TileIsOutOfBounds(sSeekSpot) && iSeekPercentBetter > 0) ? TRUE : FALSE;
+
+	// Step B: fresh Black Seek (probabilistic CTH pre-filter to keep AI organic and fast)
+	if (!fResumingCommitted)
+	{
+		if (m_ubBestAttackAction == AI_ACTION_FIRE_GUN && !fOutsideDefenseBuilding)
+		{
+			INT32 iSeekRoll = (100 - iGunCTH) * (100 - iGunCTH) / 100;
+			if (!Chance(iSeekRoll))
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("Black seek skipped by CTH chance roll (CTH %d, chance %d%%)", iGunCTH, iSeekRoll));
+				return AI_ACTION_NONE;
+			}
+		}
+
+		sSeekSpot = FindSeekPositionSpot(pSoldier, m_sClosestOpponent, bSeekLevel, sSeekClimbGridNo, &iSeekPercentBetter);
+
+		if (sSeekSpot == pSoldier->sGridNo && bSeekLevel == pSoldier->pathing.bLevel && TileIsOutOfBounds(sSeekClimbGridNo))
+		{
+			if (m_fSafeSpot)
+			{
+				pSoldier->usSoldierFlagMask2 |= SOLDIER_SKIP_COVER_CHECK;
+			}
+			DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: current spot %d level %d is optimal", pSoldier->sGridNo, pSoldier->pathing.bLevel));
+			return AI_ACTION_NONE;
+		}
+	}
+
+	if (TileIsOutOfBounds(sSeekSpot) || iSeekPercentBetter <= 0)
+	{
+		return AI_ACTION_NONE;
+	}
+
+	// Merit arbitration against gun attack (reusing Black cover attitude/orders/morale & suppression weighting)
+	if (m_ubBestAttackAction == AI_ACTION_FIRE_GUN)
+	{
+		INT32 iAttack = iGunCTH;
+		INT32 iMove = iSeekPercentBetter;
+		INT32 iMoveBonus = 0;
+		INT32 iAttackBonus = 0;
+
+		if (m_fAnyCover && m_BestAttack.ubOpponent != NOBODY && MercPtrs[m_BestAttack.ubOpponent])
+		{
+			iAttack = max(iAttack, (INT32)AIEstimateSuppression(pSoldier, MercPtrs[m_BestAttack.ubOpponent], pSoldier->bActionPoints));
+		}
+
+		switch (pSoldier->aiData.bAttitude)
+		{
+		case DEFENSIVE:
+			iMoveBonus += 20;
+			break;
+		case BRAVESOLO:
+		case BRAVEAID:
+			iMoveBonus += 30;
+			break;
+		case CUNNINGSOLO:
+		case CUNNINGAID:
+			iMoveBonus += 10;
+			break;
+		case AGGRESSIVE:
+		case ATTACKSLAYONLY:
+			iAttackBonus += 30;
+			break;
+		}
+
+		switch (pSoldier->aiData.bOrders)
+		{
+		case STATIONARY:
+			iMoveBonus -= 30;
+			break;
+		case ONGUARD:
+			iMoveBonus -= 20;
+			break;
+		case ONCALL:
+		case RNDPTPATROL:
+		case POINTPATROL:
+			iMoveBonus += 10;
+			break;
+		case CLOSEPATROL:
+		case FARPATROL:
+			iMoveBonus += 20;
+			break;
+		case SEEKENEMY:
+			iMoveBonus += 30;
+			break;
+		}
+
+		switch (pSoldier->aiData.bAIMorale)
+		{
+		case MORALE_FEARLESS:	iMoveBonus += 30;	break;
+		case MORALE_CONFIDENT:	iMoveBonus += 20;	break;
+		case MORALE_NORMAL:		iMoveBonus += 10;	break;
+		case MORALE_WORRIED:	iMoveBonus += 30;	break;
+		case MORALE_HOPELESS:	iMoveBonus += 50;	break;
+		}
+
+		iAttack += iAttack * iAttackBonus / 100;
+		iMove += iMove * iMoveBonus / 100;
+
+		DebugAI(AI_MSG_INFO, pSoldier, String("Black seek arbitration (%s): spot %d level %d (+%d%%) Move %d vs Attack %d (CTH %d)",
+			fResumingCommitted ? "resume" : "fresh", sSeekSpot, bSeekLevel, iSeekPercentBetter, iMove, iAttack, iGunCTH));
+
+		if (iMove <= iAttack)
+		{
+			return AI_ACTION_NONE;
+		}
+	}
+	else
+	{
+		DebugAI(AI_MSG_INFO, pSoldier, String("Black seek (%s, no attack): spot %d level %d climb %d (+%d%%)",
+			fResumingCommitted ? "resume" : "fresh", sSeekSpot, bSeekLevel, sSeekClimbGridNo, iSeekPercentBetter));
+	}
+
+	// Execute climb or move toward chosen seek position
+	INT32 sTargetSpot = sSeekSpot;
+
+	if (bSeekLevel != pSoldier->pathing.bLevel)
+	{
+		if (TileIsOutOfBounds(sSeekClimbGridNo))
+		{
+			return AI_ACTION_NONE;
+		}
+
+		if (pSoldier->sGridNo == sSeekClimbGridNo)
+		{
+			if (IsActionAffordable(pSoldier, AI_ACTION_CLIMB_ROOF))
+			{
+				CommitSeekPosition(pSoldier);
+				DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: climb at %d to level %d (dest %d)", sSeekClimbGridNo, bSeekLevel, sSeekSpot));
+				return AI_ACTION_CLIMB_ROOF;
+			}
+			return AI_ACTION_NONE;
+		}
+
+		// Try moving directly to climb point with enough AP left to climb this turn (AI_ACTION_MOVE_TO_CLIMB auto-queues climb on arrival)
+		INT16 sClimbAP = GetAPsToClimbRoof(pSoldier, (pSoldier->pathing.bLevel > 0) ? TRUE : FALSE);
+		INT8 bReserveClimbAP = (INT8)min((INT16)127, sClimbAP);
+		INT32 sClimbMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, sSeekClimbGridNo, bReserveClimbAP, AI_ACTION_MOVE_TO_CLIMB, 0);
+		if (!TileIsOutOfBounds(sClimbMoveSpot) && sClimbMoveSpot == sSeekClimbGridNo)
+		{
+			CommitSeekPosition(pSoldier);
+			pSoldier->aiData.usActionData = sSeekClimbGridNo;
+			DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: move to climb %d -> level %d (dest %d)", sSeekClimbGridNo, bSeekLevel, sSeekSpot));
+			return AI_ACTION_MOVE_TO_CLIMB;
+		}
+
+		// Cannot climb this turn -> multi-turn cover-bounded approach toward climb spot via AI_ACTION_GET_CLOSER
+		sTargetSpot = sSeekClimbGridNo;
+	}
+
+	// Same-level movement (or multi-turn approach toward climb spot)
+	UINT16 usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_GET_CLOSER);
+	INT32 sTestMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, sTargetSpot, 0, AI_ACTION_GET_CLOSER, 0);
+	if (TileIsOutOfBounds(sTestMoveSpot) || sTestMoveSpot == pSoldier->sGridNo)
+	{
+		return AI_ACTION_NONE;
+	}
+
+	// Reserve AP to crouch/prone when stopping without standing sight cover within DAY_VISION_RANGE of closest opponent
+	INT16 sReserveAP = 0;
+	if (!TileIsOutOfBounds(m_sClosestOpponent) &&
+		PythSpacesAway(sTestMoveSpot, m_sClosestOpponent) <= DAY_VISION_RANGE &&
+		!SightCoverAtSpot(pSoldier, sTestMoveSpot, ANIM_STAND, FALSE))
+	{
+		if (usMovementMode == RUNNING || usMovementMode == WALKING)
+		{
+			sReserveAP = APBPConstants[AP_CHANGE_FACING] + GetAPsCrouch(pSoldier, TRUE);
+			if (!SightCoverAtSpot(pSoldier, sTestMoveSpot, ANIM_CROUCH, FALSE))
+			{
+				sReserveAP += GetAPsProne(pSoldier, TRUE);
+			}
+		}
+		else if (usMovementMode == SWATTING)
+		{
+			sReserveAP = APBPConstants[AP_LOOK_CROUCHED] + GetAPsProne(pSoldier, TRUE);
+		}
+	}
+
+	INT32 sMoveSpot = (sReserveAP == 0)
+		? sTestMoveSpot
+		: InternalGoAsFarAsPossibleTowards(pSoldier, sTargetSpot, (INT8)min((INT16)127, sReserveAP), AI_ACTION_GET_CLOSER, 0);
+	if (TileIsOutOfBounds(sMoveSpot) || sMoveSpot == pSoldier->sGridNo)
+	{
+		return AI_ACTION_NONE;
+	}
+
+	// Multi-turn intermediate cover bounding (FindAdvanceSpot with SPOT_FLAG_ALLOW_CLOSE) + safety guard
+	if (sMoveSpot != sTargetSpot)
+	{
+		BOOLEAN fUsedAdvanceSpot = FALSE;
+		BOOLEAN fRanAdvanceSearch = FALSE;
+		if (!InARoom(sMoveSpot, NULL) &&
+			!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_STAND, FALSE) &&
+			(TileIsOutOfBounds(m_sClosestSeenOpponent) || PythSpacesAway(sMoveSpot, m_sClosestSeenOpponent) <= MAX_VISION_RANGE))
+		{
+			fRanAdvanceSearch = TRUE;
+			INT32 sAdvanceSpot = FindAdvanceSpot(pSoldier, sTargetSpot, AI_ACTION_GET_CLOSER, ADVANCE_SPOT_SIGHT_COVER, FALSE, SPOT_FLAG_ALLOW_CLOSE);
+			if (TileIsOutOfBounds(sAdvanceSpot) && !AnyCoverAtSpot(pSoldier, sMoveSpot))
+			{
+				sAdvanceSpot = FindAdvanceSpot(pSoldier, sTargetSpot, AI_ACTION_GET_CLOSER, ADVANCE_SPOT_ANY_COVER, FALSE, SPOT_FLAG_ALLOW_CLOSE);
+			}
+
+			if (!TileIsOutOfBounds(sAdvanceSpot) && sAdvanceSpot != pSoldier->sGridNo)
+			{
+				INT32 sVerifyAdvance = InternalGoAsFarAsPossibleTowards(pSoldier, sAdvanceSpot, 0, AI_ACTION_GET_CLOSER, 0);
+				if (sVerifyAdvance == sAdvanceSpot)
+				{
+					sMoveSpot = sAdvanceSpot;
+					fUsedAdvanceSpot = TRUE;
+					DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: using intermediate cover advance spot %d toward %d", sAdvanceSpot, sTargetSpot));
+				}
+			}
+		}
+
+		if (fRanAdvanceSearch && !fUsedAdvanceSpot)
+		{
+			// Ensure ExecuteAction replots cleanly to sMoveSpot after FindAdvanceSpot / failed advance verification
+			pSoldier->pathing.bPathStored = FALSE;
+		}
+
+		if (!fUsedAdvanceSpot &&
+			!TileIsOutOfBounds(m_sClosestSeenOpponent) &&
+			PythSpacesAway(sMoveSpot, m_sClosestSeenOpponent) <= DAY_VISION_RANGE)
+		{
+			if (SpotDangerLevel(pSoldier, sMoveSpot, pSoldier->pathing.bLevel) > 0)
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: abort unsafe intermediate spot %d (danger)", sMoveSpot));
+				return AI_ACTION_NONE;
+			}
+
+			if ((m_fAnyCover || m_fProneSightCover) &&
+				!fOutsideDefenseBuilding &&
+				!InARoom(sMoveSpot, NULL) &&
+				!AnyCoverAtSpot(pSoldier, sMoveSpot, FALSE) &&
+				!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_PRONE, FALSE))
+			{
+				DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: abort exposed intermediate spot %d while already in cover", sMoveSpot));
+				return AI_ACTION_NONE;
+			}
+		}
+	}
+
+	CommitSeekPosition(pSoldier);
+	pSoldier->aiData.usActionData = sMoveSpot;
+	DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: moving to %d toward seek spot %d level %d", sMoveSpot, sSeekSpot, bSeekLevel));
+	return AI_ACTION_GET_CLOSER;
+}
+// sevenfm_AI: end
 
 INT8 LegacyDecideBlack::TryCoverAdvanceAndArbitration()
 {

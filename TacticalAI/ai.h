@@ -644,7 +644,9 @@ enum{
 enum{
 	SPOT_FLAG_NONE = 0,
 	SPOT_FLAG_OBSTACLE = 1,
-	SPOT_FLAG_SMOKE = 2
+	SPOT_FLAG_SMOKE = 2,
+	// sevenfm_AI: allow advance spots within TACTICAL_RANGE / 4 of target (for friendly seek destinations)
+	SPOT_FLAG_ALLOW_CLOSE = 4
 };
 
 // sevenfm_AI: use INT16 action points to prevent signed INT8 overflow/wrap into gubNPCAPBudget
@@ -656,7 +658,11 @@ INT32 EstimatePathCostFromSpot(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, INT32 s
 INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UINT8 ubType, BOOLEAN fUnlimited, UINT8 ubSpotFlag = SPOT_FLAG_NONE);
 INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier);
 INT32 FindSafeMedicSpot(SOLDIERTYPE *pSoldier);
-INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo);
+// sevenfm_AI: expose optional improvement percentage and transient committed-seek cache helpers for Black AI
+INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo, INT32 *piPercentBetter = NULL);
+void CommitSeekPosition(SOLDIERTYPE *pSoldier);
+BOOLEAN IsAtSameTurnSeekPosition(SOLDIERTYPE *pSoldier);
+INT32 ReevaluateCachedSeekPosition(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo, INT32 *piPercentBetter = NULL);
 // sevenfm_AI: clear transient per-soldier seek-position cache on sector load/AI init
 void ClearSeekPositionCache(void);
 void LogAIComplexityMessage(const CHAR8 *szMessage);

@@ -1672,43 +1672,6 @@ INT8 LegacyDecideRed::TryRedReloadSkillsMedicAndAlert()
 	return AI_ACTION_NONE;
 }
 
-// sevenfm_AI: check [Tactical AI] SEEK_BEST_POSITION (0 = off, 1 = special roles,
-// 2 = mode 1 + GarrisonDefense regular soldiers, 3 = mode 1 + all regular soldiers)
-static BOOLEAN AllowSeekBestPosition(SOLDIERTYPE *pSoldier)
-{
-	UINT8 ubMode = gGameExternalOptions.ubSeekBestPosition;
-	if (ubMode == 0)
-	{
-		return FALSE;
-	}
-
-	if (AISpecialRole(pSoldier) ||
-		AIRoleOfficer(pSoldier) ||
-		AIRoleMarksman(pSoldier) ||
-		AIRoleRPGOperator(pSoldier) ||
-		AIRoleMedic(pSoldier))
-	{
-		return TRUE;
-	}
-
-	if (ubMode == 1)
-	{
-		return FALSE;
-	}
-
-	if (pSoldier->aiData.bAIMorale >= MORALE_FEARLESS || AICheckShortWeaponRange(pSoldier))
-	{
-		return FALSE;
-	}
-
-	if (ubMode == 2)
-	{
-		return GarrisonDefense(pSoldier);
-	}
-
-	return TRUE;
-}
-
 // sevenfm_AI: true when a garrison defender should hold defensive posture in real-time (not rushing / on adrenaline)
 static BOOLEAN HoldGarrisonDefenseInRealtime(SOLDIERTYPE *pSoldier)
 {
@@ -1844,7 +1807,7 @@ INT8 LegacyDecideRed::FindRedDisturbanceAndSeenPath()
 		(fDefendBuildings ||
 			(!TileIsOutOfBounds(m_sClosestOpponent) &&
 				CountNotNeutral() <= AI_SEEK_POSITION_MAX_COMBATANTS &&
-				AllowSeekBestPosition(pSoldier))))
+				AllowSeekBestPosition())))
 	{
 		INT32 sSeekPositionSpot = NOWHERE;
 		INT32 sSeekClimbGridNo = NOWHERE;
@@ -3358,6 +3321,12 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 				{
 					DebugAI(AI_MSG_INFO, pSoldier, String("climb"));
 
+					// sevenfm_AI: mark committed seek position so mid-turn sighting interruption can resume in Black AI
+					if (m_ubSeekType == SEEK_POSITION)
+					{
+						CommitSeekPosition(pSoldier);
+					}
+
 					pSoldier->aiData.bNextAction = AI_ACTION_NONE;
 					pSoldier->aiData.usNextActionData = 0;
 					return AI_ACTION_CLIMB_ROOF;
@@ -3795,6 +3764,11 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 					if (m_fSeekClimb)
 					{
 						DebugAI( AI_MSG_INFO, pSoldier, String("move to climb spot"));
+						// sevenfm_AI: mark committed seek position so mid-turn sighting interruption can resume in Black AI
+						if (m_ubSeekType == SEEK_POSITION)
+						{
+							CommitSeekPosition(pSoldier);
+						}
 						return( AI_ACTION_SEEK_OPPONENT );
 						//return AI_ACTION_MOVE_TO_CLIMB;
 					}
@@ -3949,6 +3923,12 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 						{
 							// not doing cautious move, seek opponent
 							DebugAI(AI_MSG_INFO, pSoldier, String("not doing cautious move, seek to %d", pSoldier->aiData.usActionData));
+
+							// sevenfm_AI: mark committed seek position so mid-turn sighting interruption can resume in Black AI
+							if (m_ubSeekType == SEEK_POSITION)
+							{
+								CommitSeekPosition(pSoldier);
+							}
 
 							// alt movement mode when seeking opponent
 							if (DecideSeekReverse(pSoldier, m_sClosestThreat, m_bClosestThreatLevel))

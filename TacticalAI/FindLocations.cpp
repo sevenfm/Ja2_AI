@@ -511,6 +511,9 @@ struct CoverSearchContext
 	BOOLEAN	fHasWorldBombs;
 	BOOLEAN	fHasArtilleryStrike;
 	BOOLEAN	fIsZombie;
+	// sevenfm_AI: active seek position preference for FindBestNearbyCover
+	INT32	sSeekSpot;
+	INT32	iOrigDistToSeekSpot;
 	AIFastActorStats myFastStats;
 	UINT32	uiEnemyLastTargetCount;
 	INT32	sEnemyLastTarget[MAXMERCS];
@@ -534,6 +537,9 @@ struct CoverCandidate
 };
 
 static CoverSearchContext sCoverCtx;
+
+// sevenfm_AI: forward declaration for active seek-position lookup in InitCoverSearchContext
+static INT32 GetActiveSeekPositionForCover(SOLDIERTYPE *pSoldier, INT8 bLevel, BOOLEAN fDefendBuildings);
 
 static BOOLEAN CheckSpotUnderAttackFast(const CoverSearchContext &ctx, INT32 sSpot)
 {
@@ -657,6 +663,9 @@ static void InitCoverSearchContext(CoverSearchContext &ctx, SOLDIERTYPE *pSoldie
 	ctx.fOriginalProneCover = FALSE;
 	ctx.fOriginalAnyCover = FALSE;
 	ctx.fIsZombie = pSoldier->IsZombie();
+	// sevenfm_AI: prefer soldier's active seek position in FindBestNearbyCover
+	ctx.sSeekSpot = GetActiveSeekPositionForCover(pSoldier, ctx.bLevel, ctx.fDefendBuildings);
+	ctx.iOrigDistToSeekSpot = !TileIsOutOfBounds(ctx.sSeekSpot) ? PythSpacesAway(ctx.sOrigGridNo, ctx.sSeekSpot) : 0;
 	InitAIFastActorStats(pSoldier, &ctx.myFastStats);
 
 	// Precollect enemy sLastTarget spots for O(k) AICheckSpotUnderAttack(..., FALSE, FALSE)
@@ -1394,6 +1403,22 @@ static INT32 ApplySpotCoverModifiers(const CoverSearchContext &ctx, INT32 iCover
 	}
 
 	iCoverValue = ApplyNightLightCoverPenalty(iCoverValue, sGridNo, ctx.bLevel, ctx.fNight, ctx.ubBackgroundLightPercent);
+
+	// sevenfm_AI: prefer active seek position (+25% exact tile, +10% safe cover tiles moving closer to it)
+	if (!TileIsOutOfBounds(ctx.sSeekSpot))
+	{
+		if (sGridNo == ctx.sSeekSpot)
+		{
+			iCoverValue += abs(iCoverValue) / 4;
+		}
+		else if (sGridNo != ctx.sOrigGridNo &&
+			ctx.sOrigGridNo != ctx.sSeekSpot &&
+			(fAnyCover || fProneCover) &&
+			PythSpacesAway(sGridNo, ctx.sSeekSpot) < ctx.iOrigDistToSeekSpot)
+		{
+			iCoverValue += abs(iCoverValue) / 10;
+		}
+	}
 
 	return iCoverValue;
 }
@@ -4395,8 +4420,9 @@ INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UI
 			}			
 
 			// check if we will be closer to target spot and not too close
+			// sevenfm_AI: allow tiles within TACTICAL_RANGE / 4 when advancing toward a friendly seek position
 			INT16 sTargetDist = PythSpacesAway(sGridNo, sTargetSpot);
-			if (sTargetDist > sOrigTargetDist || sTargetDist < (INT16)(TACTICAL_RANGE / 4))
+			if (sTargetDist > sOrigTargetDist || (!(ubSpotFlag & SPOT_FLAG_ALLOW_CLOSE) && sTargetDist < (INT16)(TACTICAL_RANGE / 4)))
 			{
 				continue;
 			}
@@ -4538,6 +4564,27 @@ static INT32 CalcSeekRequiredValue(INT32 iCurrentValue)
 	}
 
 	return iCurrentValue + max(1, iCurrentValue * MIN_PERCENT_BETTER / 100);
+}
+
+// sevenfm_AI: compute 0..100 position improvement over current tile (same scale as CalcPercentBetter / CTH)
+static INT32 CalcSeekPercentBetter(INT32 iCurrentValue, INT32 iBestValue, INT32 sCurrentGridNo, INT8 bCurrentLevel, INT32 sBestSpot, INT8 bBestLevel)
+{
+	if (TileIsOutOfBounds(sBestSpot) || iBestValue <= 0 || (sBestSpot == sCurrentGridNo && bBestLevel == bCurrentLevel))
+	{
+		return 0;
+	}
+
+	if (iCurrentValue <= 0)
+	{
+		return min(100, 50 + iBestValue / 10);
+	}
+
+	if (iBestValue <= iCurrentValue)
+	{
+		return 0;
+	}
+
+	return max(1, min(100, (iBestValue - iCurrentValue) * 100 / (iCurrentValue + iBestValue)));
 }
 
 enum
@@ -4925,8 +4972,12 @@ static INT32 FindBestSpotInTargetBuilding(
 	return sBestSpot;
 }
 
-static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo)
+static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo, INT32 *piPercentBetter)
 {
+	if (piPercentBetter)
+	{
+		*piPercentBetter = 0;
+	}
 	INT32 sCurrentGridNo = pSoldier->sGridNo;
 	INT8 bCurrentLevel = pSoldier->pathing.bLevel;
 	UINT8 ubFloorPref = GetBuildingDefenseFloorPref(pSoldier);
@@ -4993,6 +5044,10 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 					ubRallyBldg, sRallySpot, bBestLevel, sBestClimbGridno, sBestValue));
 				bSeekLevel = bBestLevel;
 				sSeekClimbGridNo = sBestClimbGridno;
+				if (piPercentBetter)
+				{
+					*piPercentBetter = CalcSeekPercentBetter(0, sBestValue, sCurrentGridNo, bCurrentLevel, sRallySpot, bBestLevel);
+				}
 				return sRallySpot;
 			}
 		}
@@ -5063,6 +5118,10 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 				ubRallyBldg, sStepBestSpot, sStepBestClimb, sStepBestValue));
 			bSeekLevel = 0;
 			sSeekClimbGridNo = sStepBestClimb;
+			if (piPercentBetter)
+			{
+				*piPercentBetter = CalcSeekPercentBetter(0, sStepBestValue, sCurrentGridNo, bCurrentLevel, sStepBestSpot, 0);
+			}
 			return sStepBestSpot;
 		}
 	}
@@ -5214,6 +5273,10 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 			DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (in building): best %d level %d climb %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sLoggedBestValue, sCurrentValue));
 			bSeekLevel = bBestLevel;
 			sSeekClimbGridNo = sBestClimbGridno;
+			if (piPercentBetter)
+			{
+				*piPercentBetter = CalcSeekPercentBetter(sCurrentValue, sBestValue, sCurrentGridNo, bCurrentLevel, sBestSpot, bBestLevel);
+			}
 			return sBestSpot;
 		}
 	}
@@ -5339,6 +5402,10 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 			DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (enter building %d): best %d level %d climb %d value %d", ubTargetBuildingID, sBestSpot, bBestLevel, sBestClimbGridno, sBestValue));
 			bSeekLevel = bBestLevel;
 			sSeekClimbGridNo = sBestClimbGridno;
+			if (piPercentBetter)
+			{
+				*piPercentBetter = CalcSeekPercentBetter(0, sBestValue, sCurrentGridNo, bCurrentLevel, sBestSpot, bBestLevel);
+			}
 			return sBestSpot;
 		}
 	}
@@ -5485,6 +5552,10 @@ static INT32 FindBuildingDefenseSeekSpot(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel
 	DebugAI(AI_MSG_INFO, pSoldier, String("FindBuildingDefenseSeekSpot (fallback cover): best %d level %d climb %d value %d (current %d)", sBestSpot, bBestLevel, sBestClimbGridno, sLoggedFallbackBestValue, sCurrentValue));
 	bSeekLevel = bBestLevel;
 	sSeekClimbGridNo = sBestClimbGridno;
+	if (piPercentBetter)
+	{
+		*piPercentBetter = CalcSeekPercentBetter(sCurrentValue, sBestValue, sCurrentGridNo, bCurrentLevel, sBestSpot, bBestLevel);
+	}
 	return sBestSpot;
 }
 // sevenfm_AI: end
@@ -5495,6 +5566,7 @@ struct SeekPositionCacheEntry
 	BOOLEAN fValid;
 	BOOLEAN fTurnBased;
 	BOOLEAN fBuildingDefense;
+	BOOLEAN fCommitted;
 	INT8	bTeam;
 	INT32	sSoldierGridNo;
 	INT8	bSoldierLevel;
@@ -5502,6 +5574,7 @@ struct SeekPositionCacheEntry
 	INT32	sSpot;
 	INT8	bLevel;
 	INT32	sClimbGridNo;
+	INT32	iPercentBetter;
 	INT32	sRefOpponentSpot;
 	INT16	sSectorX;
 	INT16	sSectorY;
@@ -5517,7 +5590,7 @@ void ClearSeekPositionCache(void)
 
 static void StoreSeekPositionCache(
 	SOLDIERTYPE *pSoldier, INT32 sClosestOpponent, BOOLEAN fDefendBuildings,
-	INT32 sSpot, INT8 bLevel, INT32 sClimbGridNo)
+	INT32 sSpot, INT8 bLevel, INT32 sClimbGridNo, INT32 iPercentBetter)
 {
 	if (!pSoldier || pSoldier->ubID >= TOTAL_SOLDIERS)
 	{
@@ -5528,6 +5601,7 @@ static void StoreSeekPositionCache(
 	entry.fValid = TRUE;
 	entry.fTurnBased = gfTurnBasedAI;
 	entry.fBuildingDefense = fDefendBuildings;
+	entry.fCommitted = FALSE;
 	entry.bTeam = pSoldier->bTeam;
 	entry.sSoldierGridNo = pSoldier->sGridNo;
 	entry.bSoldierLevel = pSoldier->pathing.bLevel;
@@ -5535,6 +5609,7 @@ static void StoreSeekPositionCache(
 	entry.sSpot = sSpot;
 	entry.bLevel = bLevel;
 	entry.sClimbGridNo = sClimbGridNo;
+	entry.iPercentBetter = iPercentBetter;
 	entry.sRefOpponentSpot = sClosestOpponent;
 	entry.sSectorX = gWorldSectorX;
 	entry.sSectorY = gWorldSectorY;
@@ -5543,7 +5618,7 @@ static void StoreSeekPositionCache(
 
 static BOOLEAN TryGetCachedSeekPosition(
 	SOLDIERTYPE *pSoldier, INT32 sClosestOpponent, BOOLEAN fDefendBuildings,
-	INT32 *psOutSpot, INT8 *pbOutLevel, INT32 *psOutClimbGridNo)
+	INT32 *psOutSpot, INT8 *pbOutLevel, INT32 *psOutClimbGridNo, INT32 *piOutPercentBetter)
 {
 	if (!pSoldier || pSoldier->ubID >= TOTAL_SOLDIERS)
 	{
@@ -5600,6 +5675,10 @@ static BOOLEAN TryGetCachedSeekPosition(
 		*psOutSpot = NOWHERE;
 		*pbOutLevel = pSoldier->pathing.bLevel;
 		*psOutClimbGridNo = NOWHERE;
+		if (piOutPercentBetter)
+		{
+			*piOutPercentBetter = 0;
+		}
 		return TRUE;
 	}
 
@@ -5643,15 +5722,276 @@ static BOOLEAN TryGetCachedSeekPosition(
 	*psOutSpot = entry.sSpot;
 	*pbOutLevel = entry.bLevel;
 	*psOutClimbGridNo = sOutClimb;
+	if (piOutPercentBetter)
+	{
+		*piOutPercentBetter = entry.iPercentBetter;
+	}
 	return TRUE;
+}
+
+static INT32 GetActiveSeekPositionForCover(SOLDIERTYPE *pSoldier, INT8 bLevel, BOOLEAN fDefendBuildings)
+{
+	if (!pSoldier || pSoldier->ubID >= TOTAL_SOLDIERS)
+	{
+		return NOWHERE;
+	}
+
+	const SeekPositionCacheEntry &entry = sSeekPosCache[pSoldier->ubID];
+	if (!entry.fValid ||
+		TileIsOutOfBounds(entry.sSpot) ||
+		entry.bTeam != pSoldier->bTeam ||
+		entry.bLevel != bLevel ||
+		entry.fBuildingDefense != fDefendBuildings ||
+		entry.sSectorX != gWorldSectorX ||
+		entry.sSectorY != gWorldSectorY ||
+		entry.bSectorZ != gbWorldSectorZ)
+	{
+		return NOWHERE;
+	}
+
+	if (gfTurnBasedAI)
+	{
+		BOOLEAN fSameTurn = (entry.ubCombatTurn == gTacticalStatus.ubCombatTurn);
+		BOOLEAN fRecentCommitted = (entry.fCommitted && (UINT8)(gTacticalStatus.ubCombatTurn - entry.ubCombatTurn) <= 1);
+		if (!fSameTurn && !fRecentCommitted)
+		{
+			return NOWHERE;
+		}
+	}
+
+	if (SpotDangerLevel(pSoldier, entry.sSpot, bLevel) > 0)
+	{
+		return NOWHERE;
+	}
+
+	return entry.sSpot;
+}
+
+void CommitSeekPosition(SOLDIERTYPE *pSoldier)
+{
+	if (!pSoldier || pSoldier->ubID >= TOTAL_SOLDIERS)
+	{
+		return;
+	}
+
+	SeekPositionCacheEntry &entry = sSeekPosCache[pSoldier->ubID];
+	if (entry.fValid &&
+		entry.bTeam == pSoldier->bTeam &&
+		entry.sSectorX == gWorldSectorX &&
+		entry.sSectorY == gWorldSectorY &&
+		entry.bSectorZ == gbWorldSectorZ &&
+		!TileIsOutOfBounds(entry.sSpot) &&
+		(entry.sSpot != pSoldier->sGridNo || entry.bLevel != pSoldier->pathing.bLevel))
+	{
+		entry.fCommitted = TRUE;
+	}
+}
+
+BOOLEAN IsAtSameTurnSeekPosition(SOLDIERTYPE *pSoldier)
+{
+	if (!pSoldier || pSoldier->ubID >= TOTAL_SOLDIERS)
+	{
+		return FALSE;
+	}
+
+	SeekPositionCacheEntry &entry = sSeekPosCache[pSoldier->ubID];
+	if (!entry.fValid ||
+		!entry.fTurnBased ||
+		entry.ubCombatTurn != gTacticalStatus.ubCombatTurn ||
+		entry.bTeam != pSoldier->bTeam ||
+		entry.sSectorX != gWorldSectorX ||
+		entry.sSectorY != gWorldSectorY ||
+		entry.bSectorZ != gbWorldSectorZ ||
+		TileIsOutOfBounds(entry.sSpot))
+	{
+		return FALSE;
+	}
+
+	if (entry.sSpot == pSoldier->sGridNo &&
+		entry.bLevel == pSoldier->pathing.bLevel &&
+		(entry.sSoldierGridNo != pSoldier->sGridNo || entry.bSoldierLevel != pSoldier->pathing.bLevel))
+	{
+		entry.fCommitted = FALSE;
+		return TRUE;
+	}
+
+	return FALSE;
+}
+
+INT32 ReevaluateCachedSeekPosition(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo, INT32 *piPercentBetter)
+{
+	bSeekLevel = 0;
+	sSeekClimbGridNo = NOWHERE;
+	if (piPercentBetter)
+	{
+		*piPercentBetter = 0;
+	}
+
+	if (!pSoldier || pSoldier->ubID >= TOTAL_SOLDIERS || TileIsOutOfBounds(pSoldier->sGridNo) || !gfTurnBasedAI)
+	{
+		return NOWHERE;
+	}
+
+	BOOLEAN fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive() && !pSoldier->HasAdrenalineEffect()) ? TRUE : FALSE;
+
+	SeekPositionCacheEntry &entry = sSeekPosCache[pSoldier->ubID];
+	if (!entry.fValid ||
+		!entry.fCommitted ||
+		!entry.fTurnBased ||
+		entry.ubCombatTurn != gTacticalStatus.ubCombatTurn ||
+		entry.bTeam != pSoldier->bTeam ||
+		entry.fBuildingDefense != fDefendBuildings ||
+		entry.sSectorX != gWorldSectorX ||
+		entry.sSectorY != gWorldSectorY ||
+		entry.bSectorZ != gbWorldSectorZ ||
+		TileIsOutOfBounds(entry.sSpot) ||
+		(entry.sSpot == pSoldier->sGridNo && entry.bLevel == pSoldier->pathing.bLevel))
+	{
+		return NOWHERE;
+	}
+
+	INT32 sTargetSpot = entry.sSpot;
+	INT8 bTargetLevel = entry.bLevel;
+	INT32 sCurrentGridNo = pSoldier->sGridNo;
+	INT8 bCurrentLevel = pSoldier->pathing.bLevel;
+
+	// Validate destination tile safety, occupancy, legality, and roaming/exposure rules against updated intel
+	if (!GridNoOnVisibleWorldTile(sTargetSpot) ||
+		SpotDangerLevel(pSoldier, sTargetSpot, bTargetLevel) > 0 ||
+		(bTargetLevel > 0 && (!FlatRoofAboveGridNo(sTargetSpot) || RoofEdge(sTargetSpot))) ||
+		!LegalNPCDestination(pSoldier, sTargetSpot, bTargetLevel, IGNORE_PATH, NOWATER, 0))
+	{
+		entry.fCommitted = FALSE;
+		return NOWHERE;
+	}
+
+	UINT8 ubOccupant = WhoIsThere2(sTargetSpot, bTargetLevel);
+	if (ubOccupant != NOBODY && ubOccupant != pSoldier->ubID)
+	{
+		entry.fCommitted = FALSE;
+		return NOWHERE;
+	}
+
+	if (fDefendBuildings)
+	{
+		BOOLEAN fMortar = (GetBuildingDefenseFloorPref(pSoldier) == BUILDING_FLOOR_ROOF_ONLY);
+		if (bTargetLevel > 0 && !IsValidRoofDefenseTile(pSoldier, sTargetSpot, fMortar))
+		{
+			entry.fCommitted = FALSE;
+			return NOWHERE;
+		}
+	}
+	else
+	{
+		INT32 sOrigin = NOWHERE;
+		UINT16 usMaxDist = RoamingRange(pSoldier, &sOrigin);
+		if (usMaxDist < MAX_ROAMING_RANGE && !TileIsOutOfBounds(sOrigin) && SpacesAway(sOrigin, sTargetSpot) > usMaxDist)
+		{
+			entry.fCommitted = FALSE;
+			return NOWHERE;
+		}
+
+		if (bTargetLevel == 0 &&
+			!InARoom(sTargetSpot) &&
+			!AnyCoverAtSpot(pSoldier, sTargetSpot, FALSE, 0) &&
+			!SeekHasImpairedOpponent(pSoldier) &&
+			!HasRelaxedSeekCover(pSoldier, sTargetSpot, 0) &&
+			EnemyCanAttackSpot(pSoldier, sTargetSpot, 0))
+		{
+			entry.fCommitted = FALSE;
+			return NOWHERE;
+		}
+
+		if (bTargetLevel > 0 &&
+			EnemyCanAttackSpot(pSoldier, sTargetSpot, bTargetLevel) &&
+			!SightCoverAtSpot(pSoldier, sTargetSpot, ANIM_PRONE, FALSE, TRUE, bTargetLevel))
+		{
+			entry.fCommitted = FALSE;
+			return NOWHERE;
+		}
+	}
+
+	// Recompute path cost and climb spot from soldier's current tile
+	BOOLEAN fClimbingNecessary = FALSE;
+	INT32 sClimbGridNo = NOWHERE;
+	gubNPCDistLimit = (UINT8)min(255, TACTICAL_RANGE * 2 + 10);
+	INT32 iPathCost = EstimatePathCostToLocation(pSoldier, sTargetSpot, bTargetLevel, TRUE, &fClimbingNecessary, &sClimbGridNo);
+	gubNPCDistLimit = 0;
+
+	if (iPathCost <= 0 || (bTargetLevel != bCurrentLevel && TileIsOutOfBounds(sClimbGridNo)))
+	{
+		entry.fCommitted = FALSE;
+		return NOWHERE;
+	}
+
+	// Fast 2-tile re-evaluation (current spot vs committed target spot) with updated enemy intel
+	INT32 sCurrentValue = 0;
+	INT32 sSpotValue = 0;
+	if (fDefendBuildings)
+	{
+		BOOLEAN fInSameBuilding = (IsBuildingDefenseTile(sCurrentGridNo, bCurrentLevel) &&
+			IsSameBuildingOrRoom(sCurrentGridNo, sTargetSpot) &&
+			bCurrentLevel == bTargetLevel);
+		if (fInSameBuilding && SpotDangerLevel(pSoldier, sCurrentGridNo, bCurrentLevel) == 0)
+		{
+			sCurrentValue = EvaluateBuildingDefenseSeekSpot(pSoldier, sCurrentGridNo, bCurrentLevel);
+		}
+		sSpotValue = EvaluateBuildingDefenseSeekSpot(pSoldier, sTargetSpot, bTargetLevel);
+	}
+	else
+	{
+		BOOLEAN fCurrentValid = (SpotDangerLevel(pSoldier, sCurrentGridNo, bCurrentLevel) == 0 &&
+			!(bCurrentLevel > 0 && RoofEdge(sCurrentGridNo)));
+		if (fCurrentValid)
+		{
+			sCurrentValue = EvaluateSeekPosition(pSoldier, sCurrentGridNo, bCurrentLevel);
+		}
+		sSpotValue = EvaluateSeekPosition(pSoldier, sTargetSpot, bTargetLevel);
+	}
+
+	if (sSpotValue > 0)
+	{
+		sSpotValue = sSpotValue * TACTICAL_RANGE / (TACTICAL_RANGE + iPathCost / 8);
+	}
+
+	if (sSpotValue <= 0 || (sCurrentValue > 0 && sSpotValue < CalcSeekRequiredValue(sCurrentValue)))
+	{
+		entry.fCommitted = FALSE;
+		return NOWHERE;
+	}
+
+	INT32 iPercentBetter = CalcSeekPercentBetter(sCurrentValue, sSpotValue, sCurrentGridNo, bCurrentLevel, sTargetSpot, bTargetLevel);
+	if (iPercentBetter <= 0)
+	{
+		entry.fCommitted = FALSE;
+		return NOWHERE;
+	}
+
+	entry.sClimbGridNo = fClimbingNecessary ? sClimbGridNo : NOWHERE;
+	entry.iPercentBetter = iPercentBetter;
+
+	bSeekLevel = bTargetLevel;
+	sSeekClimbGridNo = entry.sClimbGridNo;
+	if (piPercentBetter)
+	{
+		*piPercentBetter = iPercentBetter;
+	}
+
+	DebugAI(AI_MSG_INFO, pSoldier, String("ReevaluateCachedSeekPosition: resume spot %d level %d climb %d value %d (current %d, +%d%%)",
+		sTargetSpot, bSeekLevel, sSeekClimbGridNo, sSpotValue, sCurrentValue, iPercentBetter));
+	return sTargetSpot;
 }
 // sevenfm_AI: end
 
-INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& bSeekLevel, INT32& sSeekClimbGridNo)
+INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& bSeekLevel, INT32& sSeekClimbGridNo, INT32 *piPercentBetter)
 {
 	// sevenfm_AI: initialize out-params and validate pointers before dereferencing pSoldier
 	bSeekLevel = 0;
 	sSeekClimbGridNo = NOWHERE;
+	if (piPercentBetter)
+	{
+		*piPercentBetter = 0;
+	}
 
 	if (!pSoldier || TileIsOutOfBounds(pSoldier->sGridNo))
 		return NOWHERE;
@@ -5662,25 +6002,35 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	INT32 sCachedSpot = NOWHERE;
 	INT8 bCachedLevel = pSoldier->pathing.bLevel;
 	INT32 sCachedClimb = NOWHERE;
-	if (TryGetCachedSeekPosition(pSoldier, sClosestOpponent, fDefendBuildings, &sCachedSpot, &bCachedLevel, &sCachedClimb))
+	INT32 iCachedPercentBetter = 0;
+	if (TryGetCachedSeekPosition(pSoldier, sClosestOpponent, fDefendBuildings, &sCachedSpot, &bCachedLevel, &sCachedClimb, &iCachedPercentBetter))
 	{
 		bSeekLevel = bCachedLevel;
 		sSeekClimbGridNo = sCachedClimb;
-		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot (%s cache hit): spot %d level %d climb %d", gfTurnBasedAI ? "TB" : "RT", sCachedSpot, bSeekLevel, sCachedClimb));
+		if (piPercentBetter)
+		{
+			*piPercentBetter = iCachedPercentBetter;
+		}
+		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot (%s cache hit): spot %d level %d climb %d (+%d%%)", gfTurnBasedAI ? "TB" : "RT", sCachedSpot, bSeekLevel, sCachedClimb, iCachedPercentBetter));
 		return sCachedSpot;
 	}
 
 	// sevenfm_AI: delegate to building-defense seek logic when <GarrisonAI>3</GarrisonAI> is active and not rushing / on adrenaline
 	if (fDefendBuildings)
 	{
-		INT32 sBldgSpot = FindBuildingDefenseSeekSpot(pSoldier, bSeekLevel, sSeekClimbGridNo);
-		StoreSeekPositionCache(pSoldier, sClosestOpponent, TRUE, sBldgSpot, bSeekLevel, sSeekClimbGridNo);
+		INT32 iBldgPercentBetter = 0;
+		INT32 sBldgSpot = FindBuildingDefenseSeekSpot(pSoldier, bSeekLevel, sSeekClimbGridNo, &iBldgPercentBetter);
+		StoreSeekPositionCache(pSoldier, sClosestOpponent, TRUE, sBldgSpot, bSeekLevel, sSeekClimbGridNo, iBldgPercentBetter);
+		if (piPercentBetter)
+		{
+			*piPercentBetter = iBldgPercentBetter;
+		}
 		return sBldgSpot;
 	}
 
 	if (TileIsOutOfBounds(sClosestOpponent))
 	{
-		StoreSeekPositionCache(pSoldier, sClosestOpponent, FALSE, NOWHERE, pSoldier->pathing.bLevel, NOWHERE);
+		StoreSeekPositionCache(pSoldier, sClosestOpponent, FALSE, NOWHERE, pSoldier->pathing.bLevel, NOWHERE, 0);
 		return NOWHERE;
 	}
 
@@ -5698,7 +6048,7 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	if (PythSpacesAway(sCurrentGridNo, sClosestOpponent) > iMaxAttackRange + iSearchRange + 1)
 	{
 		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot: closest opponent %d out of seek range", sClosestOpponent));
-		StoreSeekPositionCache(pSoldier, sClosestOpponent, FALSE, NOWHERE, bCurrentLevel, NOWHERE);
+		StoreSeekPositionCache(pSoldier, sClosestOpponent, FALSE, NOWHERE, bCurrentLevel, NOWHERE, 0);
 		return NOWHERE;
 	}
 	INT32	sCurrentValue, sValue, sBestValue;
@@ -6093,8 +6443,14 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	bSeekLevel = bBestLevel;
 	sSeekClimbGridNo = sBestClimbGridno;
 
-	// sevenfm_AI: store computed seek position for real-time reuse (warmed from TB and RT)
-	StoreSeekPositionCache(pSoldier, sClosestOpponent, FALSE, sBestSpot, bSeekLevel, sSeekClimbGridNo);
+	INT32 iSeekPercentBetter = CalcSeekPercentBetter(sCurrentValue, sBestValue, sCurrentGridNo, bCurrentLevel, sBestSpot, bBestLevel);
+	if (piPercentBetter)
+	{
+		*piPercentBetter = iSeekPercentBetter;
+	}
+
+	// sevenfm_AI: store computed seek position for real-time reuse and same-turn Black AI resume/cover preference
+	StoreSeekPositionCache(pSoldier, sClosestOpponent, FALSE, sBestSpot, bSeekLevel, sSeekClimbGridNo, iSeekPercentBetter);
 
 	return sBestSpot;
 }

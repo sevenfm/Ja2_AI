@@ -64,6 +64,8 @@ protected:
 	INT8 TryExecutePreparedThrow( const ATTACKTYPE &bestThrow, BOOLEAN fCheckDelayedGrenade );
 	INT8 TryExecuteSpecialGrenadeToss();
 	INT8 TryExecuteRadioRedAlertChance( BOOLEAN fInCombatHalfChance );
+	// sevenfm_AI: shared [Tactical AI] SEEK_BEST_POSITION eligibility check for Red and Black AI
+	BOOLEAN AllowSeekBestPosition() const;
 
 	UINT8 m_ubCanMove;
 	INT8 m_bInGasSpot;
