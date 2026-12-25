@@ -1288,11 +1288,11 @@ UINT8 CountEngagedEnemiesLastTurn(SOLDIERTYPE *pSoldier)
 // return TRUE if there are soldiers in team who see enemy currently
 BOOLEAN TeamSawEnemy( INT8 bTeam, UINT8 ubMax  )
 {
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
 	return AIQuery::Team(bTeam)
 		.OkLife()
 		.NotCowering()
-		.Conscious()
+		.NotUnconscious()
 		.Filter(PredOppGuySawEnemy, &ubMax)
 		.Any();
 }
@@ -1723,20 +1723,20 @@ BOOLEAN TeamSeesGridNo( INT8 bTeam, INT32 sGridNo, INT8 bLevel, INT8 bStance )
 	ctx.bLevel = bLevel;
 	ctx.bStance = bStance;
 
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
 	return AIQuery::Team(bTeam)
 		.OkLife()
-		.Conscious()
+		.NotUnconscious()
 		.Filter(PredTeamSeesGridNo, &ctx)
 		.Any();
 }
 
 BOOLEAN TeamAtGridno( INT8 bTeam, INT32 sGridNo, INT8 bLevel)
 {
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
 	return AIQuery::Team(bTeam)
 		.OkLife()
-		.Conscious()
+		.NotUnconscious()
 		.AtSpot(sGridNo, bLevel)
 		.Any();
 }
@@ -1753,10 +1753,10 @@ BOOLEAN TeamKnowsSoldier( INT8 bTeam, UINT8 ubID )
 		return TRUE;
 	}
 
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
 	return AIQuery::Team(bTeam)
 		.OkLife()
-		.Conscious()
+		.NotUnconscious()
 		.Filter(PredTeamMemberKnowsID, &ubID)
 		.Any();
 }
@@ -2118,8 +2118,9 @@ UINT8 CountSeenCovertOpponents( SOLDIERTYPE *pSoldier, UINT8 ubMax )
 {
 	CHECKF(pSoldier);
 
-	// sevenfm_AI: delegate to unified AIQuery engine (OtherSides preserves covert detection excluded by ValidOpponent)
+	// sevenfm_AI: delegate to unified AIQuery engine (OtherSides preserves covert detection excluded by ValidOpponent; require OkLife to exclude dead/dying covert units)
 	return AIQuery::OtherSides(pSoldier)
+		.OkLife()
 		.PersonalKnowledgeRange(SEEN_CURRENTLY, (INT8)ubMax)
 		.Filter(PredIsCovert)
 		.Count();
@@ -2129,8 +2130,9 @@ UINT8 CountNearbyKnownCovertOpponents( SOLDIERTYPE *pSoldier )
 {
 	CHECKF(pSoldier);
 
-	// sevenfm_AI: delegate to unified AIQuery engine (OtherSides preserves covert detection excluded by ValidOpponent)
+	// sevenfm_AI: delegate to unified AIQuery engine (OtherSides preserves covert detection excluded by ValidOpponent; require OkLife to exclude dead/dying covert units)
 	return AIQuery::OtherSides(pSoldier)
+		.OkLife()
 		.NearStrict(pSoldier->sGridNo, DAY_VISION_RANGE / 2)
 		.Filter(PredIsKnownCovert)
 		.Count();

@@ -551,7 +551,8 @@ BOOLEAN SOLDIERTYPE::IsCowering( void )
 
 BOOLEAN SOLDIERTYPE::IsUnconscious(void)
 {
-	if (this->bCollapsed && this->bBreath < OKBREATH)
+	// sevenfm_AI: treat sleep-drugged collapsed soldiers as unconscious even if breath recovered >= OKBREATH
+	if (this->bCollapsed && (this->bBreath < OKBREATH || this->bSleepDrugCounter > 0))
 		return TRUE;
 
 	return FALSE;

@@ -737,10 +737,10 @@ BOOLEAN SeenThisTurnEnemyCanSeeMe( SOLDIERTYPE *pSoldier )
 {
 	CHECKF(pSoldier);
 
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
 	return AIQuery::Opponents(pSoldier)
 		.OkLife()
-		.Conscious()
+		.NotUnconscious()
 		.Filter(PredSeenThisTurnEnemyCanSeeMe)
 		.Any();
 }
@@ -749,10 +749,10 @@ BOOLEAN SeenEnemyCanSeeMe( SOLDIERTYPE *pSoldier )
 {
 	CHECKF(pSoldier);
 
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
 	return AIQuery::Opponents(pSoldier)
 		.OkLife()
-		.Conscious()
+		.NotUnconscious()
 		.Filter(PredSeenEnemyCanSeeMe)
 		.Any();
 }

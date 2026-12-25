@@ -123,6 +123,13 @@ static BOOLEAN PredInCombat(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
 		GuySawEnemy(pFriend, SEEN_LAST_TURN)) ? TRUE : FALSE;
 }
 
+static BOOLEAN PredDownedOrDying(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return (pFriend->stats.bLife > 0 &&
+		(pFriend->stats.bLife < OKLIFE || pFriend->bCollapsed || pFriend->bBreathCollapsed)) ? TRUE : FALSE;
+}
+
 static BOOLEAN PredUnderAttack(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
 {
 	(void)pQuery;
@@ -3680,11 +3687,11 @@ UINT8 CountTeamSeeSoldier( INT8 bTeam, SOLDIERTYPE *pSoldier )
 {
 	CHECKF(pSoldier);
 
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
 	UINT8 ubTargetID = pSoldier->ubID;
 	return AIQuery::Team(bTeam)
 		.OkLife()
-		.Conscious()
+		.NotUnconscious()
 		.NotPOW()
 		.Filter(PredSeesSoldierIDCurrently, &ubTargetID)
 		.Count();
@@ -3698,7 +3705,7 @@ BOOLEAN AIQuery::HasTeamSeeSoldier(INT8 bTeam, SOLDIERTYPE *pSoldier)
 	UINT8 ubTargetID = pSoldier->ubID;
 	return AIQuery::Team(bTeam)
 		.OkLife()
-		.Conscious()
+		.NotUnconscious()
 		.NotPOW()
 		.Filter(PredSeesSoldierIDCurrently, &ubTargetID)
 		.Any();
@@ -3713,10 +3720,10 @@ UINT8 CountFriendsSeeOpponent(SOLDIERTYPE *pSoldier, UINT8 ubOpponentID)
 		return 0;
 	}
 
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
 	return AIQuery::Friends(pSoldier)
 		.OkLife()
-		.Conscious()
+		.NotUnconscious()
 		.NotPOW()
 		.Filter(PredSeesSoldierIDCurrently, &ubOpponentID)
 		.Count();
@@ -3733,31 +3740,29 @@ UINT8 CountTeamNearSpot( INT8 bTeam, INT32 sSpot, UINT8 ubDistance )
 
 UINT8 CountTeamUnconsciousNearSpot(INT8 bTeam, INT32 sSpot, UINT8 ubDistance)
 {
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: include dying soldiers (0 < bLife < OKLIFE) as well as collapsed/breath-collapsed
 	return AIQuery::Team(bTeam)
-		.OkLife()
-		.Collapsed()
 		.Near(sSpot, (INT16)ubDistance)
+		.Filter(PredDownedOrDying)
 		.Count();
 }
 
-// sevenfm_AI: early-exit boolean helper
+// sevenfm_AI: early-exit boolean helper (includes dying soldiers as well as collapsed)
 BOOLEAN AIQuery::HasTeamUnconsciousNearSpot(INT8 bTeam, INT32 sSpot, UINT8 ubDistance)
 {
 	return AIQuery::Team(bTeam)
-		.OkLife()
-		.Collapsed()
 		.Near(sSpot, (INT16)ubDistance)
+		.Filter(PredDownedOrDying)
 		.Any();
 }
 
 // count friends in black state or those who seen enemy last turn
 UINT8 CountTeamCombat( INT8 bTeam )
 {
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
 	return AIQuery::Team(bTeam)
 		.OkLife()
-		.Conscious()
+		.NotUnconscious()
 		.NotPOW()
 		.Filter(PredInCombat)
 		.Count();
@@ -4048,22 +4053,22 @@ BOOLEAN TeamHasActiveRadioOperator(INT8 bTeam)
 
 BOOLEAN TeamHasScanningRadioOperator(INT8 bTeam)
 {
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with TeamHasActiveRadioOperator (!IsUnconscious)
 	return AIQuery::Team(bTeam)
 		.OkLife()
 		.NotPOW()
-		.Conscious()
+		.NotUnconscious()
 		.Filter(PredScanningRadioOp)
 		.Any();
 }
 
 BOOLEAN TeamHasListeningRadioOperator(INT8 bTeam)
 {
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with TeamHasActiveRadioOperator (!IsUnconscious)
 	return AIQuery::Team(bTeam)
 		.OkLife()
 		.NotPOW()
-		.Conscious()
+		.NotUnconscious()
 		.Filter(PredListeningRadioOp)
 		.Any();
 }
@@ -4100,11 +4105,11 @@ UINT16 MaxTeamListenValue(INT8 bTeam)
 
 BOOLEAN TeamHasJammingRadioOperator(INT8 bTeam)
 {
-	// sevenfm_AI: delegate to unified AIQuery engine
+	// sevenfm_AI: delegate to unified AIQuery engine; align with TeamHasActiveRadioOperator (!IsUnconscious)
 	return AIQuery::Team(bTeam)
 		.OkLife()
 		.NotPOW()
-		.Conscious()
+		.NotUnconscious()
 		.Filter(PredJammingRadioOp)
 		.Any();
 }
