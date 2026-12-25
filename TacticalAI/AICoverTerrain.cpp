@@ -482,6 +482,8 @@ namespace AICoverCache
 		sCachedClosestActiveOppSpot = NOWHERE;
 		sbCachedClosestActiveOppLevel = 0;
 		ResetSeekEvalContext();
+		// sevenfm_AI: clear people-sensitive unreachable path cache when soldier positions/states change
+		ClearAIPathUnreachableCache(TRUE);
 	}
 }
 

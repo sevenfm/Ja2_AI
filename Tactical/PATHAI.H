@@ -22,6 +22,8 @@ void GlobalReachableTest( INT32 sStartGridNo );
 void GlobalItemsReachableTest( INT32 sStartGridNo1, INT32 sStartGridNo2 );
 void RoofReachableTest( INT32 sStartGridNo, UINT8 ubBuildingID );
 void LocalReachableTest( INT32 sStartGridNo, INT8 bRadius );
+// sevenfm_AI: invalidate cached unreachable AI path queries (fPeopleOnly=TRUE clears only people-sensitive entries)
+void ClearAIPathUnreachableCache( BOOLEAN fPeopleOnly );
 
 UINT8 DoorTravelCost( SOLDIERTYPE * pSoldier, INT32 iGridNo, UINT8 ubMovementCost, BOOLEAN fReturnPerceivedValue, INT32 * piDoorGridNo );
 UINT8 InternalDoorTravelCost( SOLDIERTYPE * pSoldier, INT32 iGridNo, UINT8 ubMovementCost, BOOLEAN fReturnPerceivedValue, INT32 * piDoorGridNo, BOOLEAN fReturnDoorCost );

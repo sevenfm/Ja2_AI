@@ -1551,8 +1551,17 @@ void CompileTileMovementCosts( INT32 usGridNo )
 
 #define LOCAL_RADIUS 4
 
+// sevenfm_AI: monotonic generation bumped whenever world/local movement costs change (doors, walls, fences, map load)
+static UINT32 sguiWorldMovementCostGen = 1;
+
+UINT32 GetWorldMovementCostGeneration( void )
+{
+	return sguiWorldMovementCostGen;
+}
+
 void RecompileLocalMovementCosts( INT32 sCentreGridNo )
 {
+	sguiWorldMovementCostGen++;
 	INT32		usGridNo;
 	INT16		sGridX, sGridY;
 	INT16		sCentreGridX, sCentreGridY;
@@ -1595,6 +1604,7 @@ void RecompileLocalMovementCosts( INT32 sCentreGridNo )
 
 void RecompileLocalMovementCostsFromRadius( INT32 sCentreGridNo, INT8 bRadius )
 {
+	sguiWorldMovementCostGen++;
 	INT32		usGridNo;
 	INT16		sGridX, sGridY;
 	INT16		sCentreGridX, sCentreGridY;
@@ -1690,6 +1700,7 @@ void AddTileToRecompileArea( INT32 sGridNo )
 
 void RecompileLocalMovementCostsInAreaWithFlags( void )
 {
+	sguiWorldMovementCostGen++;
 	INT32		usGridNo;
 	INT16		sGridX, sGridY;
 	INT8		bDirLoop;
@@ -1728,6 +1739,7 @@ void RecompileLocalMovementCostsInAreaWithFlags( void )
 
 void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation )
 {
+	sguiWorldMovementCostGen++;
 	INT8		bDirLoop;
 	INT16		sUp, sDown, sLeft, sRight;
 	INT16		sX, sY;
@@ -1772,6 +1784,7 @@ void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation )
 // GLOBAL WORLD MANIPULATION FUNCTIONS
 void CompileWorldMovementCosts(void)//dnl ch56 151009
 {
+	sguiWorldMovementCostGen++;
 	memset(gubWorldMovementCosts, 0, sizeof(UINT8)*WORLD_MAX*MAXDIR*2);
 	CompileWorldTerrainIDs();
  	for(INT32 usGridNo=0; usGridNo<WORLD_MAX; usGridNo++)

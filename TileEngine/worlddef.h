@@ -376,5 +376,7 @@ void AddTileToRecompileArea( INT32 sGridNo );
 void SetWorldSize(INT32 nWorldRows, INT32 nWorldCols);
 
 void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation );
+// sevenfm_AI: monotonic counter incremented on every world/local movement-cost recompile for safe path-cache invalidation
+UINT32 GetWorldMovementCostGeneration( void );
 
 #endif

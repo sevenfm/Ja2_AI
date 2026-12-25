@@ -172,6 +172,290 @@ static INT32 trailTreeNdx = 0;//dnl ch50 071009
 // sevenfm_AI: recursion guard for automatic non-penalized fallback when tactical path penalties exhaust pathQ/trailTree or clip corridor
 static BOOLEAN sfPathFallbackRetry = FALSE;
 
+// sevenfm_AI: begin - B1 (destination hazard + reverse 64-tile local BFS) and B2 (per-turn unreachable-path cache)
+#define AI_UNREACH_CACHE_SIZE 64
+#define AI_LOCAL_BFS_LIMIT 64
+
+struct AIUnreachablePathEntry
+{
+	INT32	sOrigin;
+	INT32	sDest;
+	INT8	bLevel;
+	UINT16	usCaps;
+};
+
+static AIUnreachablePathEntry saStaticUnreachCache[AI_UNREACH_CACHE_SIZE];
+static UINT32 suiStaticUnreachCount = 0;
+static UINT32 suiStaticUnreachNext = 0;
+
+static AIUnreachablePathEntry saPeopleUnreachCache[AI_UNREACH_CACHE_SIZE];
+static UINT32 suiPeopleUnreachCount = 0;
+static UINT32 suiPeopleUnreachNext = 0;
+
+static INT16 sgsUnreachSectorX = -1;
+static INT16 sgsUnreachSectorY = -1;
+static INT8 sgbUnreachSectorZ = -1;
+static UINT32 sguiUnreachCombatTurn = 0xFFFFFFFFu;
+static UINT32 sguiUnreachMoveGen = 0;
+
+void ClearAIPathUnreachableCache(BOOLEAN fPeopleOnly)
+{
+	suiPeopleUnreachCount = 0;
+	suiPeopleUnreachNext = 0;
+	if (!fPeopleOnly)
+	{
+		suiStaticUnreachCount = 0;
+		suiStaticUnreachNext = 0;
+	}
+}
+
+static void EnsureAIUnreachCacheFresh(void)
+{
+	UINT32 uiMoveGen = GetWorldMovementCostGeneration();
+	UINT32 uiTurn = (UINT32)gTacticalStatus.ubCombatTurn;
+	if (sgsUnreachSectorX != gWorldSectorX ||
+		sgsUnreachSectorY != gWorldSectorY ||
+		sgbUnreachSectorZ != gbWorldSectorZ ||
+		sguiUnreachCombatTurn != uiTurn ||
+		sguiUnreachMoveGen != uiMoveGen)
+	{
+		ClearAIPathUnreachableCache(FALSE);
+		sgsUnreachSectorX = gWorldSectorX;
+		sgsUnreachSectorY = gWorldSectorY;
+		sgbUnreachSectorZ = gbWorldSectorZ;
+		sguiUnreachCombatTurn = uiTurn;
+		sguiUnreachMoveGen = uiMoveGen;
+	}
+}
+
+static UINT16 BuildAIPathCapsFlags(SOLDIERTYPE *s, INT8 bLevel, BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer)
+{
+	UINT16 usCaps = 0;
+	if (fPathAroundPeople) usCaps |= (1u << 0);
+	if (s->flags.bHasKeys) usCaps |= (1u << 1);
+	if (fNonFenceJumper) usCaps |= (1u << 2);
+	if (fNonSwimmer) usCaps |= (1u << 3);
+	if (gfPlotPathToExitGrid) usCaps |= (1u << 4);
+	if (s->bSide != 0) usCaps |= (1u << 5);
+	if (s->bTeam == CIV_TEAM && s->ubCivilianGroup == NON_CIV_GROUP && s->ubProfile == NO_PROFILE) usCaps |= (1u << 6);
+	if (!(s->flags.uiStatusFlags & SOLDIER_PC) && s->ubProfile == NO_PROFILE && s->aiData.bOrders != SEEKENEMY && !DeepWater(s->sGridNo, bLevel) && !s->IsFlanking()) usCaps |= (1u << 7);
+	if ((!(s->flags.uiStatusFlags & SOLDIER_PC) || gTacticalStatus.fAutoBandageMode || (s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL)) && !InGasSpot(s, s->sGridNo, bLevel)) usCaps |= (1u << 8);
+	if (s->WearsGasMask() || s->HasGasMask()) usCaps |= (1u << 9);
+	if (s->flags.uiStatusFlags & (SOLDIER_MONSTER | SOLDIER_ANIMAL)) usCaps |= (1u << 10);
+	return usCaps;
+}
+
+static BOOLEAN LookupAIUnreachCache(INT32 sOrigin, INT32 sDest, INT8 bLevel, UINT16 usCaps, BOOLEAN fPathAroundPeople)
+{
+	const AIUnreachablePathEntry *pArr = fPathAroundPeople ? saPeopleUnreachCache : saStaticUnreachCache;
+	UINT32 uiCount = fPathAroundPeople ? suiPeopleUnreachCount : suiStaticUnreachCount;
+	for (UINT32 ui = 0; ui < uiCount; ui++)
+	{
+		if (pArr[ui].sDest == sDest &&
+			pArr[ui].sOrigin == sOrigin &&
+			pArr[ui].bLevel == bLevel &&
+			pArr[ui].usCaps == usCaps)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+static void StoreAIUnreachCache(INT32 sOrigin, INT32 sDest, INT8 bLevel, UINT16 usCaps, BOOLEAN fPathAroundPeople)
+{
+	AIUnreachablePathEntry *pArr = fPathAroundPeople ? saPeopleUnreachCache : saStaticUnreachCache;
+	UINT32 &uiCount = fPathAroundPeople ? suiPeopleUnreachCount : suiStaticUnreachCount;
+	UINT32 &uiNext = fPathAroundPeople ? suiPeopleUnreachNext : suiStaticUnreachNext;
+
+	for (UINT32 ui = 0; ui < uiCount; ui++)
+	{
+		if (pArr[ui].sDest == sDest &&
+			pArr[ui].sOrigin == sOrigin &&
+			pArr[ui].bLevel == bLevel &&
+			pArr[ui].usCaps == usCaps)
+		{
+			return;
+		}
+	}
+
+	pArr[uiNext].sOrigin = sOrigin;
+	pArr[uiNext].sDest = sDest;
+	pArr[uiNext].bLevel = bLevel;
+	pArr[uiNext].usCaps = usCaps;
+	uiNext = (uiNext + 1) % AI_UNREACH_CACHE_SIZE;
+	if (uiCount < AI_UNREACH_CACHE_SIZE)
+	{
+		uiCount++;
+	}
+}
+
+static BOOLEAN IsAIPathTileBlockedByHazard(SOLDIERTYPE *s, INT32 sTile, INT8 bLevel, BOOLEAN fAvoidDeepWater, BOOLEAN fAvoidGas, BOOLEAN fNeutralCiv)
+{
+	UINT16 usFlags = gpWorldLevelData[sTile].usFlags;
+	if ((usFlags & MAPELEMENT_ENEMY_MINE_PRESENT) && s->bSide != 0)
+	{
+		return TRUE;
+	}
+	if ((usFlags & (MAPELEMENT_ENEMY_MINE_PRESENT | MAPELEMENT_PLAYER_MINE_PRESENT)) && fNeutralCiv)
+	{
+		return TRUE;
+	}
+	if ((usFlags & MAPELEMENT_PLAYER_MINE_PRESENT) && s->bSide == 0 && s->bTeam != OUR_TEAM)
+	{
+		return TRUE;
+	}
+	if (fAvoidDeepWater && DeepWater(sTile, bLevel) && !FindNotDeepWaterNearby(sTile, bLevel))
+	{
+		return TRUE;
+	}
+	if (fAvoidGas && InGasSpot(s, sTile, bLevel))
+	{
+		return TRUE;
+	}
+	return FALSE;
+}
+
+// Conservative reverse bounded BFS from sDestination: rejects tiles blocked by hazards or trapped in isolated pockets (< AI_LOCAL_BFS_LIMIT tiles) before running full A*
+static BOOLEAN CheckDestLocallyReachable(SOLDIERTYPE *s, INT32 iOrigination, INT32 sDestination, INT8 bLevel,
+	BOOLEAN fPathAroundPeople, BOOLEAN fNonFenceJumper, BOOLEAN fNonSwimmer)
+{
+	BOOLEAN fNeutralCiv = (s->bTeam == CIV_TEAM && s->ubCivilianGroup == NON_CIV_GROUP && s->ubProfile == NO_PROFILE) ? TRUE : FALSE;
+	BOOLEAN fAvoidDeepWater = (!(s->flags.uiStatusFlags & SOLDIER_PC) && s->ubProfile == NO_PROFILE && s->aiData.bOrders != SEEKENEMY && !DeepWater(s->sGridNo, bLevel) && !s->IsFlanking()) ? TRUE : FALSE;
+	BOOLEAN fAvoidGas = ((!(s->flags.uiStatusFlags & SOLDIER_PC) || gTacticalStatus.fAutoBandageMode || (s->flags.uiStatusFlags & SOLDIER_PCUNDERAICONTROL)) && !InGasSpot(s, s->sGridNo, bLevel)) ? TRUE : FALSE;
+
+	// Destination tile itself cannot be entered if blocked by gas/mines/deep water
+	if (IsAIPathTileBlockedByHazard(s, sDestination, bLevel, fAvoidDeepWater, fAvoidGas, fNeutralCiv))
+	{
+		return FALSE;
+	}
+
+	// Only run the 64-tile local pocket BFS when destination is far enough that full A* would be costly
+	if (SpacesAway(iOrigination, sDestination) <= 6)
+	{
+		return TRUE;
+	}
+
+	// Stack-local 128-slot open-addressed hash set (max 64 entries => load factor <= 0.5, works for any dynamic WORLD_MAX)
+	INT32 aSeen[128];
+	for (UINT32 uiInit = 0; uiInit < 128; uiInit++)
+	{
+		aSeen[uiInit] = NOWHERE;
+	}
+
+	INT32 aQueue[AI_LOCAL_BFS_LIMIT];
+	UINT32 uiHead = 0;
+	UINT32 uiTail = 0;
+
+	UINT32 uiSlot = ((UINT32)sDestination * 2654435761u) & 127u;
+	aSeen[uiSlot] = sDestination;
+	aQueue[uiTail++] = sDestination;
+
+	while (uiHead < uiTail)
+	{
+		INT32 cur = aQueue[uiHead++];
+		UINT8 ubCurHeight = gpWorldLevelData[cur].ubHeight;
+
+		for (UINT8 ubDir = 0; ubDir < NUM_WORLD_DIRECTIONS; ubDir++)
+		{
+			INT32 prev = NewGridNo(cur, DirectionInc(ubDir));
+			if (prev == cur || TileIsOutOfBounds(prev))
+			{
+				continue;
+			}
+
+			// O(1) hash lookup
+			UINT32 uiProbe = ((UINT32)prev * 2654435761u) & 127u;
+			BOOLEAN fAlreadySeen = FALSE;
+			while (aSeen[uiProbe] != NOWHERE)
+			{
+				if (aSeen[uiProbe] == prev)
+				{
+					fAlreadySeen = TRUE;
+					break;
+				}
+				uiProbe = (uiProbe + 1u) & 127u;
+			}
+			if (fAlreadySeen)
+			{
+				continue;
+			}
+
+			if (gpWorldLevelData[prev].ubHeight != ubCurHeight)
+			{
+				continue;
+			}
+
+			// Forward movement from prev -> cur uses opposite direction
+			UINT8 ubFwdDir = gOppositeDirection[ubDir];
+			UINT8 nextCost = gubWorldMovementCosts[cur][ubFwdDir][bLevel];
+
+			if (nextCost == TRAVELCOST_NOT_STANDING)
+			{
+				nextCost = gTileTypeMovementCost[gpWorldLevelData[cur].ubTerrainID];
+			}
+			else if (nextCost == TRAVELCOST_EXITGRID)
+			{
+				if (gfPlotPathToExitGrid)
+				{
+					nextCost = gTileTypeMovementCost[gpWorldLevelData[cur].ubTerrainID];
+				}
+			}
+			else if (nextCost == TRAVELCOST_FENCE && fNonFenceJumper)
+			{
+				continue;
+			}
+			else if (IS_TRAVELCOST_DOOR(nextCost))
+			{
+				if (ubFwdDir & 1)
+				{
+					continue;
+				}
+				nextCost = DoorTravelCost(s, cur, nextCost, FALSE, NULL);
+			}
+			else if ((nextCost == TRAVELCOST_SHORE || nextCost == TRAVELCOST_KNEEDEEP || nextCost == TRAVELCOST_DEEPWATER) && fNonSwimmer)
+			{
+				nextCost = TRAVELCOST_OBSTACLE;
+			}
+
+			if (nextCost >= NOPASS)
+			{
+				continue;
+			}
+
+			if (prev == iOrigination)
+			{
+				return TRUE;
+			}
+
+			if (IsAIPathTileBlockedByHazard(s, prev, bLevel, fAvoidDeepWater, fAvoidGas, fNeutralCiv))
+			{
+				continue;
+			}
+
+			if (fPathAroundPeople)
+			{
+				UINT8 ubMerc = WhoIsThere2(prev, bLevel);
+				if (ubMerc < TOTAL_SOLDIERS && ubMerc != s->ubID)
+				{
+					continue;
+				}
+			}
+
+			if (uiTail >= AI_LOCAL_BFS_LIMIT)
+			{
+				return TRUE;
+			}
+
+			aSeen[uiProbe] = prev;
+			aQueue[uiTail++] = prev;
+		}
+	}
+
+	return FALSE;
+}
+// sevenfm_AI: end
+
 // sevenfm_AI: high-resolution timer for heavy/fallback AI FindBestPath telemetry (only queried when gfLogsEnabled; rebase QPC ticks to prevent INT64 overflow)
 static INT64 GetPathPerfUs(void)
 {
@@ -831,6 +1115,43 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 		iLoopStart = 0;
 		iLoopEnd = 0;
 		bLoopState = LOOPING_CLOCKWISE;
+	}
+
+	// sevenfm_AI: B1/B2 - fast per-turn unreachable-path cache lookup and destination hazard / 64-tile reverse local BFS check before allocating/flooding A*
+	BOOLEAN fCanUseUnreachCache = FALSE;
+	UINT16 usUnreachCaps = 0;
+	if (s->bTeam != OUR_TEAM &&
+		!fCopyReachable &&
+		!fMultiTile &&
+		!fCloseGoodEnough &&
+		gfPathAroundObstacles &&
+		!fVehicleIgnoreObstacles &&
+		!gfGeneratingMapEdgepoints &&
+		!TileIsOutOfBounds(sDestination))
+	{
+		if (sOrigNPCAPBudget == 0 && ubOrigNPCDistLimit == 0)
+		{
+			EnsureAIUnreachCacheFresh();
+			fCanUseUnreachCache = TRUE;
+			usUnreachCaps = BuildAIPathCapsFlags(s, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer);
+			if (LookupAIUnreachCache(iOrigination, sDestination, bLevel, usUnreachCaps, fPathAroundPeople))
+			{
+				gubNPCAPBudget = 0;
+				gubNPCDistLimit = 0;
+				return(0);
+			}
+		}
+
+		if (!CheckDestLocallyReachable(s, iOrigination, sDestination, bLevel, fPathAroundPeople, fNonFenceJumper, fNonSwimmer))
+		{
+			if (fCanUseUnreachCache)
+			{
+				StoreAIUnreachCache(iOrigination, sDestination, bLevel, usUnreachCaps, fPathAroundPeople);
+			}
+			gubNPCAPBudget = 0;
+			gubNPCDistLimit = 0;
+			return(0);
+		}
 	}
 
 	ubCurAPCost = 0;
@@ -2437,6 +2758,16 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			DebugAI(AI_MSG_INFO, s, String("FindBestPath heavy: dest %d dist %d mode %d copy %d est %d vis %d sneaky %d trail %d q %d ret 0 (%.1f ms)",
 				sOrigDestination, iDistLog, usMovementMode, bCopy, gfEstimatePath, fUseVisibilityMap, fSneaking, trailTreeNdx, iSkipListSize, (double)iElapsedUs / 1000.0));
 		}
+	}
+
+	// sevenfm_AI: B2 - cache proven queue-exhausted unreachability (not corridor-clipped or capacity-overflowed)
+	if (fCanUseUnreachCache &&
+		!fCorridorClipped &&
+		!pathQNotEmpty &&
+		trailTreeNdx < iMaxTrailTree - 1 &&
+		iSkipListSize < iMaxPathQ - 1)
+	{
+		StoreAIUnreachCache(iOrigination, sOrigDestination, bLevel, usUnreachCaps, fPathAroundPeople);
 	}
 
 #ifdef COUNT_PATHS
