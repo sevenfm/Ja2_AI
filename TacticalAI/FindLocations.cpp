@@ -5397,18 +5397,18 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	}
 
 	// Ensure previously chosen multi-turn seek spot is always evaluated in Pass 2 if still valid & reachable
+	BOOLEAN fPrevInTop64 = FALSE;
 	if (fPrevCachedValid)
 	{
-		BOOLEAN fAlreadyInTop = FALSE;
 		for (UINT32 uiCheck = 0; uiCheck < uiTopCount; uiCheck++)
 		{
 			if (aTopCandidates[uiCheck].sGridNo == sPrevCachedSpot && aTopCandidates[uiCheck].bLevel == bPrevCachedLevel)
 			{
-				fAlreadyInTop = TRUE;
+				fPrevInTop64 = TRUE;
 				break;
 			}
 		}
-		if (!fAlreadyInTop)
+		if (!fPrevInTop64)
 		{
 			aTopCandidates[uiTopCount].sGridNo = sPrevCachedSpot;
 			aTopCandidates[uiTopCount].bLevel = bPrevCachedLevel;
@@ -5501,8 +5501,27 @@ INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8& 
 	if (gfLogsEnabled)
 	{
 		INT64 iSeekTotalUs = GetLocPerfUs() - iSeekStartUs;
-		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot end: best spot %d best level %d climb gridno %d value %d (current %d) [pass1 %u (%.1f ms) pass2 %u (%.1f ms) pruned %u paths %u reach %.1f ms path %.1f ms total %.1f ms]",
-			sBestSpot, bBestLevel, sBestClimbGridno, sLoggedBestValue, sCurrentValue,
+		CHAR8 szPrevTag[64];
+		szPrevTag[0] = '\0';
+		if (!TileIsOutOfBounds(sPrevCachedSpot))
+		{
+			const CHAR8* szPrevStatus = "invalid";
+			if (fPrevCachedValid)
+			{
+				BOOLEAN fPrevKept = (sBestSpot == sPrevCachedSpot && bBestLevel == bPrevCachedLevel) ? TRUE : FALSE;
+				if (fPrevKept)
+				{
+					szPrevStatus = fPrevInTop64 ? "kept/top" : "kept/carry";
+				}
+				else
+				{
+					szPrevStatus = fPrevInTop64 ? "lost/top" : "lost/carry";
+				}
+			}
+			sprintf(szPrevTag, " prev %d(%s)", sPrevCachedSpot, szPrevStatus);
+		}
+		DebugAI(AI_MSG_INFO, pSoldier, String("FindSeekPositionSpot end: best spot %d best level %d climb gridno %d value %d (current %d)%s [pass1 %u (%.1f ms) pass2 %u (%.1f ms) pruned %u paths %u reach %.1f ms path %.1f ms total %.1f ms]",
+			sBestSpot, bBestLevel, sBestClimbGridno, sLoggedBestValue, sCurrentValue, szPrevTag,
 			uiSeekPass1Count, (double)iSeekPass1Us / 1000.0,
 			uiSeekPass2Count, (double)iSeekPass2Us / 1000.0,
 			uiSeekPrunedCount, uiSeekPathCount,

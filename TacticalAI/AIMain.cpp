@@ -114,6 +114,40 @@ static FILE *sgpAIDecisionsLogFile = NULL;
 static FILE *sgpAISoldierLogFile = NULL;
 static INT32 sgiAISoldierLogID = -1;
 static BOOLEAN sgfAILogAtExitRegistered = FALSE;
+static INT64 sgiAIStartUs = 0;
+static INT64 sgiAILastUs = 0;
+static INT64 sgiAITurnStartUs = 0;
+static INT64 sgiAITurnDecisionUs = 0;
+static INT64 sgiAITurnMaxDecisionUs = 0;
+static UINT32 sguiAITurnDecisions = 0;
+static UINT8 sgubAITurnMaxDecisionID = NOBODY;
+
+static INT64 GetAIPerfUs(void)
+{
+	static LARGE_INTEGER sFreq = { 0 };
+	static BOOLEAN sfFreqInit = FALSE;
+	if (!sfFreqInit)
+	{
+		QueryPerformanceFrequency(&sFreq);
+		sfFreqInit = TRUE;
+	}
+	if (sFreq.QuadPart > 0)
+	{
+		LARGE_INTEGER liNow;
+		QueryPerformanceCounter(&liNow);
+		return (liNow.QuadPart * 1000000LL) / sFreq.QuadPart;
+	}
+	return (INT64)GetJA2Clock() * 1000LL;
+}
+
+static void ResetAITurnLogStats(void)
+{
+	sgiAITurnStartUs = 0;
+	sgiAITurnDecisionUs = 0;
+	sgiAITurnMaxDecisionUs = 0;
+	sguiAITurnDecisions = 0;
+	sgubAITurnMaxDecisionID = NOBODY;
+}
 
 static void CloseAILogFiles(void)
 {
@@ -217,8 +251,9 @@ BOOLEAN InitAI( void )
 	}
 #endif
 
-	// sevenfm_AI: close cached log handles before removing old sector log files
+	// sevenfm_AI: close cached log handles and reset per-turn timing stats before removing old sector log files
 	CloseAILogFiles();
+	ResetAITurnLogStats();
 
 	// sevenfm: Clear the AI debug txt file to prevent it from getting huge
 	remove("Logs\\AI_Decisions.txt");
@@ -837,7 +872,36 @@ void EndAIGuysTurn( SOLDIERTYPE *pSoldier )
 		}
 
 		// We are at the end, return control to next team
-		DebugAI( String("Ending AI turn\n" ) );
+		// sevenfm_AI: log per-turn AI timing summary to both aidebug.txt and AI_Decisions.txt
+		if (gfLogsEnabled && (sguiAITurnDecisions > 0 || sgiAITurnStartUs > 0))
+		{
+			INT64 iNowUs = GetAIPerfUs();
+			double dWallMs = (sgiAITurnStartUs > 0 && iNowUs >= sgiAITurnStartUs) ? ((double)(iNowUs - sgiAITurnStartUs) / 1000.0) : 0.0;
+			double dDecideMs = (double)sgiAITurnDecisionUs / 1000.0;
+			double dMaxMs = (double)sgiAITurnMaxDecisionUs / 1000.0;
+			INT32 iMaxID = (sgubAITurnMaxDecisionID == NOBODY) ? -1 : (INT32)sgubAITurnMaxDecisionID;
+			CHAR8 szTurnSummary[256];
+			sprintf(szTurnSummary, "=== Ending AI turn %d (team %d): decisions %u, AI CPU %.1f ms, max %.1f ms [%d], wall %.1f ms ===",
+				gTacticalStatus.ubCombatTurn, pSoldier->bTeam, sguiAITurnDecisions, dDecideMs, dMaxMs, iMaxID, dWallMs);
+			DebugAI(String("%s\n", szTurnSummary));
+			if (sgpAIDecisionsLogFile == NULL)
+			{
+				sgpAIDecisionsLogFile = OpenSharedAILog("Logs\\AI_Decisions.txt");
+			}
+			if (sgpAIDecisionsLogFile != NULL)
+			{
+				fputs("\n", sgpAIDecisionsLogFile);
+				fputs(szTurnSummary, sgpAIDecisionsLogFile);
+				fputs("\n", sgpAIDecisionsLogFile);
+				fflush(sgpAIDecisionsLogFile);
+			}
+			ResetAITurnLogStats();
+		}
+		else
+		{
+			DebugAI( String("Ending AI turn\n" ) );
+			ResetAITurnLogStats();
+		}
 		EndAITurn();
 	}
 	else
@@ -3421,28 +3485,6 @@ STR szSkillName[] = {
 UINT32 guiAIStartCounter = 0, guiAILastCounter = 0;
 UINT8 gubAISelectedSoldier = NOBODY;
 
-// sevenfm_AI: high-resolution microsecond timer for DebugAI elapsed timings (replaces ~10 ms quantized GetJA2Clock ticks)
-static INT64 sgiAIStartUs = 0;
-static INT64 sgiAILastUs = 0;
-
-static INT64 GetAIPerfUs(void)
-{
-	static LARGE_INTEGER sFreq = { 0 };
-	static BOOLEAN sfFreqInit = FALSE;
-	if (!sfFreqInit)
-	{
-		QueryPerformanceFrequency(&sFreq);
-		sfFreqInit = TRUE;
-	}
-	if (sFreq.QuadPart > 0)
-	{
-		LARGE_INTEGER liNow;
-		QueryPerformanceCounter(&liNow);
-		return (liNow.QuadPart * 1000000LL) / sFreq.QuadPart;
-	}
-	return (INT64)GetJA2Clock() * 1000LL;
-}
-
 void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 {
 	DebugMsg(TOPIC_DECISIONS, DBG_LEVEL_3, szOutput);
@@ -3466,11 +3508,29 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 		guiAILastCounter = guiAIStartCounter;
 		sgiAIStartUs = iNowUs;
 		sgiAILastUs = iNowUs;
+		// sevenfm_AI: latch AI turn wall-clock start on first turn-based decision
+		if (gfTurnBasedAI && sgiAITurnStartUs == 0)
+		{
+			sgiAITurnStartUs = iNowUs;
+		}
 	}
 	else if (sgiAILastUs == 0)
 	{
 		sgiAIStartUs = iNowUs;
 		sgiAILastUs = iNowUs;
+	}
+
+	// sevenfm_AI: accumulate per-turn AI decision CPU time and peak single decision
+	if (bAction >= 0 && gfTurnBasedAI)
+	{
+		INT64 iDecisionUs = (iNowUs >= sgiAIStartUs) ? (iNowUs - sgiAIStartUs) : 0;
+		sgiAITurnDecisionUs += iDecisionUs;
+		sguiAITurnDecisions++;
+		if (iDecisionUs >= sgiAITurnMaxDecisionUs)
+		{
+			sgiAITurnMaxDecisionUs = iDecisionUs;
+			sgubAITurnMaxDecisionID = pSoldier ? pSoldier->ubID : NOBODY;
+		}
 	}
 
 	sprintf(msg, "");	
