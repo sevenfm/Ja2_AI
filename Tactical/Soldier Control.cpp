@@ -1418,8 +1418,8 @@ BOOLEAN SOLDIERTYPE::CreateSoldierLight( void )
 	{
 		INT16 visionrangebonus = GetTotalVisionRangeBonus(this, NORMAL_LIGHTLEVEL_NIGHT, NOWHERE, 0);
 
-		// ATE: Check for goggles in headpos....
-		if ( visionrangebonus >= UVGOGGLES_BONUS )
+		// sevenfm_AI: compare percentage vision bonus against percentage thresholds (NVG III/IV >= 30%, NVG I/II >= 10%)
+		if ( visionrangebonus >= 30 )
 		{
 			if( ( this->iLight=LightSpriteCreate("Light4", 0 ) )==(-1))
 			{
@@ -1431,7 +1431,7 @@ BOOLEAN SOLDIERTYPE::CreateSoldierLight( void )
 				LightSprites[ this->iLight ].uiFlags |= MERC_LIGHT;
 			}
 		}
-		else if ( visionrangebonus >= NIGHTSIGHTGOGGLES_BONUS )
+		else if ( visionrangebonus >= 10 )
 		{
 			if( ( this->iLight=LightSpriteCreate("Light3", 0 ) )==(-1))
 			{
@@ -11534,6 +11534,8 @@ void SOLDIERTYPE::UseBatteries(void)
 							ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
 						// gemini: remove battery from the head-slot item pObj, not HANDPOS
 						pObj->RemoveAttachment(pBattery);
+						// sevenfm_AI: invalidate vision cache when head-slot battery runs out
+						this->ResetVisionRangeCache();
 					}
 				}
 			}
@@ -11563,6 +11565,8 @@ void SOLDIERTYPE::UseBatteries(void)
 							if (this->bTeam == OUR_TEAM)
 								ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, Message[STR_BATTERY_RAN_OUT], this->GetName(), Item[pObj->usItem].szItemName);
 							this->inv[HANDPOS].RemoveAttachment(pBattery);
+							// sevenfm_AI: invalidate vision cache when binoculars battery runs out
+							this->ResetVisionRangeCache();
 							// sevenfm_AI: stop watching if binoculars ran out of batteries
 							if (BinocsRecon::IsWatching(this) && !BinocsRecon::CanWatch(this))
 							{

@@ -1552,9 +1552,10 @@ BOOLEAN SOLDIERTYPE::WearsSunGoggles( void )
 		return TRUE;
 	}
 
+	// sevenfm_AI: fix copy-paste bug (check helmet brightlightvisionrangebonus instead of helmet night / HEAD2POS cave)
 	if (this->inv[HELMETPOS].exists() &&
 		Item[this->inv[HELMETPOS].usItem].usItemClass == IC_ARMOUR &&
-		(Item[this->inv[HELMETPOS].usItem].nightvisionrangebonus > 1 || Item[this->inv[HEAD2POS].usItem].cavevisionrangebonus > 1))
+		Item[this->inv[HELMETPOS].usItem].brightlightvisionrangebonus > 1)
 	{
 		return TRUE;
 	}

@@ -330,10 +330,16 @@ public:
 	UINT16 usItem;
 	INT8 bScopeMode;
 	INT8 bShock;
+	// sevenfm_AI: additional state fields affecting vision/tunnel/thermal cache results
+	INT8 bSectorZ;
+	INT8 bDrugState;
 	bool bForceWeaponReady;
 	bool bForceWeaponNotReady;
 	bool bForceBinocsReady;
 	bool bForceBinocsTunnelVision;
+	bool bWeaponReady;
+	bool bIsCowering;
+	bool bIsGassed;
 	BOOLEAN fIsFocusing;
 	BOOLEAN fIsSpotting;
 };

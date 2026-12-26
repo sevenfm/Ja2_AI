@@ -683,16 +683,11 @@ INT16 AIDistanceVisible(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 	}
 
 	INT32 iDistanceVisible;
-	INT32 iScopeDistanceVisible = 0;
 	INT32 iNoScopeDistanceVisible = 0;
 
 	if (pSoldier)
 	{
 		iDistanceVisible = pSoldier->GetMaxDistanceVisible(sSpot, bLevel, CALC_FROM_ALL_DIRS);
-
-		gbForceWeaponReady = true;
-		iScopeDistanceVisible = pSoldier->GetMaxDistanceVisible(sSpot, bLevel, CALC_FROM_ALL_DIRS);
-		gbForceWeaponReady = false;
 
 		gbForceWeaponNotReady = true;
 		iNoScopeDistanceVisible = pSoldier->GetMaxDistanceVisible(sSpot, bLevel, CALC_FROM_ALL_DIRS);
