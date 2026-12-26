@@ -2151,6 +2151,8 @@ STR16 pAssignMenuStrings[] =
 	L"训练",
 	L"搬运物品",	// move items
 	L"设施", // L"Facility", // the merc is using/staffing a facility //ham3.6
+	L"装备", // travnik: Auto-Restock (Squad Loadout)
+	L"伪装", // travnik: Camouflage (Squad Loadout)
 	L"取消",
 };
 
@@ -9083,6 +9085,43 @@ STR16	szInteractiveActionText[] =
 
 	L"%s drank from water tap",
 	L"The object is no longer available.",
+};
+
+// travnik: Auto-Restock + Camouflage (Squad Loadout)
+STR16	szSquadLoadoutText[] =
+{
+	L"%d merc(s) restocked.",
+	L"Nothing to restock.",
+	L"%d merc(s) camouflaged.",
+	L"No suitable camo kit available.",
+};
+
+// travnik: Squad Loadout sub-menu labels (Equipment then Camouflage)
+STR16	szSquadLoadoutMenuText[] =
+{
+	L"Reload magazines (from packs)",
+	L"Reload magazines (from sector)",
+	L"Restock ammo from sector",
+	L"Cancel",
+	L"Jungle",
+	L"Desert",
+	L"Urban",
+	L"Same camouflage",
+	L"Cancel",
+};
+
+// travnik: Squad Loadout sub-menu descriptions (tooltips)
+STR16	szSquadLoadoutMenuDescText[] =
+{
+	L"Top up carried magazines using the merc's own ammo.",
+	L"Top up carried magazines and weapons from the sector or a vehicle.",
+	L"Refill combat load (ammo, grenades, medkits, camo) from the sector.",
+	L"Close this sub-menu.",
+	L"Apply jungle camouflage from the best available source.",
+	L"Apply desert camouflage from the best available source.",
+	L"Apply urban camouflage from the best available source.",
+	L"Re-apply each merc's current camouflage type.",
+	L"Close this sub-menu.",
 };
 
 #endif //CHINESE

@@ -1642,6 +1642,10 @@ typedef struct
 	UINT16 usBulletPenetrationDeflectionChanceMod;
 	UINT8 ubBulletPenetrationDeflectionMaxAngle;
 
+	// travnik: Auto-Restock + Camouflage options (Ja2_Options.ini [Squad Loadout])
+	BOOLEAN fEnableSquadLoadout;
+	INT32 iSquadLoadoutRestockKey;
+
 } GAME_EXTERNAL_OPTIONS;
 
 typedef struct

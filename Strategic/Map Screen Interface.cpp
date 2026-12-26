@@ -351,6 +351,12 @@ SGPRect RadioSectorDimensions={0,0,80,80};
 SGPPoint RadioNumberPosition={480,150};
 SGPRect RadioNumberDimensions={0,0,80,80};
 
+// travnik: Squad Loadout sub-menus (Auto-Restock + Camouflage)
+SGPPoint SquadLoadoutEquipPosition={320,150};
+SGPRect SquadLoadoutEquipDimensions={0,0,80,80};
+SGPPoint SquadLoadoutCamoPosition={320,150};
+SGPRect SquadLoadoutCamoDimensions={0,0,80,80};
+
 //lal
 SGPPoint MilitiaControlPosition={120,150};
 SGPRect MilitiaControlDimensions={0,0,100,95};
@@ -381,6 +387,10 @@ SGPPoint OrigSnitchSectorPosition={320,150};
 SGPPoint OrigRadioPosition={160,150};
 SGPPoint OrigRadioSectorPosition={320,150};
 SGPPoint OrigRadioNumberPosition={480,150};
+
+// travnik: Squad Loadout sub-menus (Auto-Restock + Camouflage)
+SGPPoint OrigSquadLoadoutEquipPosition={320,150};
+SGPPoint OrigSquadLoadoutCamoPosition={320,150};
 
 SQUAD_NAMES	SquadNames[20];
 
@@ -926,6 +936,15 @@ void RestoreBackgroundForAssignmentGlowRegionList( void )
 					ForceUpDateOfBox( ghRadioNumberBox );
 				}
 			}
+		}
+		// travnik: Squad Loadout sub-menus (Auto-Restock + Camouflage)
+		else if( fShowSquadLoadoutEquipMenu == TRUE )
+		{
+			ForceUpDateOfBox( ghSquadLoadoutEquipBox );
+		}
+		else if( fShowSquadLoadoutCamoMenu == TRUE )
+		{
+			ForceUpDateOfBox( ghSquadLoadoutCamoBox );
 		}
 	}
 

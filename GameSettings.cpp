@@ -756,6 +756,15 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fContainerLootMoneyProgressScale = iniReader.ReadFloat("Tactical container loot", "LOOT_MONEY_PROGRESS_SCALE", 0.5f, 0.0f, 10.0f);
 	gGameExternalOptions.fContainerLootEmptyChanceScale = iniReader.ReadFloat("Tactical container loot", "LOOT_EMPTY_CHANCE_SCALE", 1.0f, 0.0f, 10.0f);
 
+	// travnik: Auto-Restock + Camouflage (Squad Loadout) options
+	// travnik: master switch and the strategic-screen restock hotkey (format "CTRL|R").
+	gGameExternalOptions.fEnableSquadLoadout = iniReader.ReadBoolean("Squad Loadout", "ENABLE_SQUAD_LOADOUT", TRUE, false);
+	{
+		STRING512 sRestockKeyBuffer;
+		iniReader.ReadString("Squad Loadout", "RESTOCK_KEY", "CTRL|R", sRestockKeyBuffer, _countof(sRestockKeyBuffer));
+		gGameExternalOptions.iSquadLoadoutRestockKey = ParseKeyString(sRestockKeyBuffer);
+	}
+
 	//################# System Limit Settings #################
 
 	// WDS - make number of mercenaries, etc. be configurable. Note: Changing one of these can render savegames unloadable.
