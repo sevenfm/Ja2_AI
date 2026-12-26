@@ -208,9 +208,24 @@ namespace Legion2
 
 			ApplyItemNameFromXml(uiIndex);
 
-			// Critical 7609 fix: bump gMAXITEMS_READ so Items.cpp / SaveLoadGame.cpp recognize items 4501..4529.
+			if (dst.usItemClass == 0u)
+			{
+				dst.usItemClass = IC_NONE;
+			}
+
+			// Critical 7609 fix: bump gMAXITEMS_READ so Items.cpp / SaveLoadGame.cpp recognize items 4501..4529,
+			// and fill sparse gap slots (e.g. 1710..4500) with IC_NONE (1) so GetArmsDealerItemTypeFromItemNumber()
+			// and other [0..gMAXITEMS_READ) scans never see invalid usItemClass == 0.
 			if (uiIndex >= gMAXITEMS_READ)
 			{
+				for (UINT32 uiGap = gMAXITEMS_READ; uiGap < uiIndex; ++uiGap)
+				{
+					if (Item[uiGap].usItemClass == 0u)
+					{
+						Item[uiGap].uiIndex = uiGap;
+						Item[uiGap].usItemClass = IC_NONE;
+					}
+				}
 				gMAXITEMS_READ = uiIndex + 1u;
 			}
 			return 0;
