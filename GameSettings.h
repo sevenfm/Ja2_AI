@@ -1614,6 +1614,10 @@ typedef struct
 	FLOAT fBuildingSectorAIRatio;
 	UINT8 ubSeekBestPosition;
 
+	// travnik: Auto-Restock + Camouflage options (Ja2_Options.ini [Squad Loadout])
+	BOOLEAN fEnableSquadLoadout;
+	INT32 iSquadLoadoutRestockKey;
+
 } GAME_EXTERNAL_OPTIONS;
 
 typedef struct
