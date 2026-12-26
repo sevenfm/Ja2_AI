@@ -10,17 +10,20 @@
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
 #include "Feature/CampaignMod/CampaignSlideScreen.h"
 
+#include "ai.h"
 #include "Campaign Types.h"
 #include "Dialogue Control.h"
 #include "Environment.h"
 #include "Exit Grids.h"
 #include "Explosion Control.h"
+#include "Fade Screen.h"
 #include "FileMan.h"
 #include "Game Clock.h"
 #include "Game Event Hook.h"
 #include "Game Events.h"
 #include "gameloop.h"
 #include "GameSettings.h"
+#include "Handle Items.h"
 #include "history.h"
 #include "Interface Dialogue.h"
 #include "Isometric Utils.h"
@@ -30,10 +33,12 @@
 #include "LaptopSave.h"
 #include "LuaInitNPCs.h"
 #include "Map Screen Interface.h"
+#include "Message.h"
 #include "MessageBoxScreen.h"
 #include "NPC.h"
 #include "opplist.h"
 #include "Overhead.h"
+#include "PreBattle Interface.h"
 #include "Quests.h"
 #include "Random.h"
 #include "RenderWorld.h"
@@ -43,10 +48,13 @@
 #include "Soldier Profile.h"
 #include "Soldier Tile.h"
 #include "Sound Control.h"
+#include "Squads.h"
 #include "strategic.h"
+#include "Strategic Movement.h"
 #include "strategicmap.h"
 #include "Tactical Save.h"
 #include "TeamTurns.h"
+#include "Text.h"
 #include "TileDat.h"
 #include "worlddef.h"
 #include "worldman.h"
@@ -56,6 +64,12 @@ extern void SetOffBombsByFrequency(UINT8 ubID, INT8 bFrequency);
 extern BOOLEAN InARoom(INT32 sGridNo, UINT16* pusRoomNo);
 extern void EnterCombatMode(UINT8 ubStartingTeam);
 extern void AddJohnsGunShipment(void);
+extern BOOLEAN PlayerTeamFull(void);
+extern BOOLEAN UnRecruitEPC(UINT8 ubCharNum);
+extern BOOLEAN RecruitRPC(UINT8 ubCharNum);
+extern void HandleNPCDoAction(UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum);
+extern INT32 ClosestPC(SOLDIERTYPE* pSoldier, INT32* psDistance);
+extern OBJECTTYPE gTempObject;
 #endif
 
 namespace Legion2
@@ -361,6 +375,124 @@ namespace Legion2
 			}
 			SectorInfo[SEC_K6].ubNumTroops = static_cast<UINT8>(ubBase + gGameOptions.ubDifficultyLevel + Random(2));
 		}
+
+		// GridNo tables from Legion 2 Interface Dialogue.cpp (plane, river crossings, P15 villagers).
+		const INT16 kPlaneEnterGridNos[] = {
+			12208, 12850, 13327, 13482, 13159, 12198,
+			11122, 11116, 11117, 11118, 11119, 11120,
+			11130, 11140, 11150, 11160, 11170, 11190, 11140
+		};
+		const INT16 kBoatSouthGridNos[] = {
+			10939, 11099, 11259, 11260, 11100, 10940,
+			10941, 11101, 11261, 11262, 11102, 10942,
+			10943, 11103, 11263, 11264, 11104, 10944
+		};
+		const INT16 kBoatNorthGridNos[] = {
+			14030, 14190, 14350, 14349, 14189, 14029,
+			14028, 14188, 14348, 14347, 14187, 14027,
+			14026, 14186, 14185, 14346, 14025, 14185
+		};
+		const INT16 kNpcP15GridNos[] = {
+			11007, 12766, 15316, 15137, 14986, 12113
+		};
+
+		// Fade-out callback for Alex recruitment (spawns vehicle tile at 12617).
+		void OnAlexTruckFadeOutDone()
+		{
+			UINT16 usTileIndex = 0u;
+			ApplyMapChangesToMapTempFile(TRUE);
+			GetTileIndexFromTypeSubIndex(FIRSTVEHICLE1, 1, &usTileIndex);
+			AddStructToHead(12617, usTileIndex);
+			ApplyMapChangesToMapTempFile(FALSE);
+
+			gTacticalStatus.uiFlags |= NOHIDE_REDUNDENCY;
+			InvalidateWorldRedundency();
+			SetRenderFlags(RENDER_FLAG_FULL);
+		}
+
+		// Move all active mercs in the current squad to a target sector with custom insertion gridnos.
+		void TransportCurrentSquadToSector(INT16 sDestX, INT16 sDestY, INT8 bDestZ, const INT16* pGridNos, UINT32 uiMaxGridNos, UINT8 ubAlsoMoveNpcProfile)
+		{
+			UINT32 uiNumDone = 0u;
+			const INT32 iSquad = CurrentSquad();
+			for (INT32 cnt = gTacticalStatus.Team[OUR_TEAM].bFirstID; cnt <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++cnt)
+			{
+				SOLDIERTYPE* pSoldier = MercPtrs[cnt];
+				if (pSoldier != nullptr && pSoldier->bActive && pSoldier->stats.bLife >= OKLIFE && pSoldier->bInSector && pSoldier->bAssignment == iSquad)
+				{
+					gfTacticalTraversal = TRUE;
+					SetGroupSectorValue(sDestX, sDestY, bDestZ, pSoldier->ubGroupID);
+					if (uiNumDone < uiMaxGridNos)
+					{
+						pSoldier->sSectorX = sDestX;
+						pSoldier->sSectorY = sDestY;
+						pSoldier->bSectorZ = bDestZ;
+						pSoldier->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
+						pSoldier->usStrategicInsertionData = pGridNos[uiNumDone];
+					}
+					++uiNumDone;
+				}
+			}
+
+			if (ubAlsoMoveNpcProfile < NUM_PROFILES)
+			{
+				ChangeNpcToDifferentSector(ubAlsoMoveNpcProfile, static_cast<UINT8>(sDestX), static_cast<UINT8>(sDestY), static_cast<UINT8>(bDestZ));
+			}
+
+			FadeOutGameScreen();
+			SetCurrentWorldSector(sDestX, sDestY, bDestZ);
+
+			gfTacticalTraversal = FALSE;
+			gpTacticalTraversalGroup = nullptr;
+			gpTacticalTraversalChosenSoldier = nullptr;
+
+			FadeInGameScreen();
+			DeleteTalkingMenu();
+		}
+
+		// Hand Maria's photo (4503) or plush bear (4524) from Alfred (60) to the nearest merc.
+		void HandOverAlfredQuestItem()
+		{
+			DeleteTalkingMenu();
+
+			SOLDIERTYPE* pAlfred = FindSoldierByProfileID(PROFILE_FACE_SWAP_NPC, FALSE);
+			SOLDIERTYPE* pMerc = nullptr;
+			if (pAlfred != nullptr)
+			{
+				const INT32 sNearestPC = ClosestPC(pAlfred, nullptr);
+				if (!TileIsOutOfBounds(sNearestPC))
+				{
+					const UINT8 ubID = WhoIsThere2(sNearestPC, 0);
+					if (ubID != NOBODY)
+					{
+						pMerc = MercPtrs[ubID];
+					}
+				}
+			}
+
+			if (pAlfred != nullptr && pMerc != nullptr)
+			{
+				INT8 bInvPos = NO_SLOT;
+				if (CheckFact(FACT_PHOTO, 0) == TRUE)
+				{
+					bInvPos = FindObj(pAlfred, ITEM_MARIA_PHOTO);
+				}
+				if (bInvPos == NO_SLOT && CheckFact(FACT_BEAR, 0) == TRUE)
+				{
+					bInvPos = FindObj(pAlfred, ITEM_MARIA_BEAR);
+				}
+
+				if (bInvPos != NO_SLOT)
+				{
+					SoldierGiveItem(pAlfred, pMerc, &(pAlfred->inv[bInvPos]), bInvPos);
+				}
+			}
+
+			giNPCReferenceCount = 0;
+			gTacticalStatus.uiFlags &= (~ENGAGED_IN_CONV);
+			UnLockPauseState();
+			UnPauseGame();
+		}
 	}
 
 	BOOLEAN HandleCheckFactLogic(UINT16 usFact, UINT8 ubProfileID)
@@ -432,14 +564,411 @@ namespace Legion2
 				return TRUE;
 			}
 
+			case 306: // NPC_ACTION_PUNCH_SPIKE
+			{
+				gTacticalStatus.uiFlags |= ENGAGED_IN_CONV;
+				giNPCReferenceCount = 1;
+				SOLDIERTYPE* pSpike = FindSoldierByProfileID(SPIKE, FALSE);
+				SOLDIERTYPE* pTarget = FindSoldierByProfileID(DYNAMO, FALSE);
+				if (pSpike != nullptr && pTarget != nullptr)
+				{
+					pSpike->ubDirection = NORTH;
+					CreateItem(DESERTEAGLE, 100, &(pSpike->inv[HANDPOS]));
+					pSpike->EVENT_InitNewSoldierAnim(READY_RIFLE_STAND, 0, FALSE);
+					pSpike->aiData.bNextAction = AI_ACTION_FIRE_GUN;
+					pSpike->aiData.usNextActionData = pTarget->sGridNo;
+					pSpike->aiData.ubAIFlags |= AI_HANDLE_EVERY_FRAME;
+				}
+				return TRUE;
+			}
+
 			case 314: // NPC_ACTION_LECI_DO_PREZYDENTA (victory ending)
 				OnVictoryCallback(0u);
 				return TRUE;
+
+			case 324: // NPC_ACTION_CEL
+			{
+				for (INT32 cnt = gTacticalStatus.Team[CIV_TEAM].bFirstID; cnt <= gTacticalStatus.Team[CIV_TEAM].bLastID; ++cnt)
+				{
+					SOLDIERTYPE* pCiv = MercPtrs[cnt];
+					if (pCiv != nullptr && pCiv->bActive && pCiv->bInSector && pCiv->stats.bLife > 0 && pCiv->aiData.bNeutral && pCiv->ubCivilianGroup == HICKS_CIV_GROUP)
+					{
+						pCiv->EVENT_InitNewSoldierAnim(READY_RIFLE_STAND, 0, FALSE);
+						pCiv->aiData.bNextAction = AI_ACTION_FIRE_GUN;
+						pCiv->aiData.ubAIFlags |= AI_HANDLE_EVERY_FRAME;
+					}
+				}
+				DeleteTalkingMenu();
+				return TRUE;
+			}
+
+			case 340: // NPC_ACTION_GUNS_ATAK
+			{
+				for (INT32 cnt = gTacticalStatus.Team[CIV_TEAM].bFirstID; cnt <= gTacticalStatus.Team[CIV_TEAM].bLastID; ++cnt)
+				{
+					SOLDIERTYPE* pCiv = MercPtrs[cnt];
+					if (pCiv != nullptr && pCiv->bActive && pCiv->bInSector && pCiv->stats.bLife > 0 && pCiv->aiData.bNeutral && pCiv->ubCivilianGroup == UNNAMED_CIV_GROUP_47)
+					{
+						pCiv->EVENT_InitNewSoldierAnim(READY_RIFLE_STAND, 0, FALSE);
+						pCiv->aiData.bNextAction = AI_ACTION_FIRE_GUN;
+						pCiv->aiData.ubAIFlags |= AI_HANDLE_EVERY_FRAME;
+					}
+				}
+				DeleteTalkingMenu();
+				return TRUE;
+			}
+
+			case 343: // NPC_ACTION_ZADANIE_MARIA (Alfred hands Maria's photo or plush bear to merc)
+			{
+				gTacticalStatus.uiFlags |= ENGAGED_IN_CONV;
+				giNPCReferenceCount = 1;
+
+				if (gLuaGlobal[31].fGlobalLuaBool == TRUE ||
+					(gLuaGlobal[37].fGlobalLuaBool == TRUE && gLuaGlobal[38].fGlobalLuaBool == FALSE))
+				{
+					HandOverAlfredQuestItem();
+				}
+				else if (gLuaGlobal[38].fGlobalLuaBool == TRUE)
+				{
+					gLuaGlobal[423].fGlobalLuaBool = TRUE;
+					SetFactTrue(FACT_PHOTO);
+					SetFactFalse(FACT_BEAR);
+					HandOverAlfredQuestItem();
+				}
+				else
+				{
+					giNPCReferenceCount = 0;
+					gTacticalStatus.uiFlags &= (~ENGAGED_IN_CONV);
+					UnLockPauseState();
+					UnPauseGame();
+				}
+				return TRUE;
+			}
+
+			case 360: // NPC_P15 (relocate freed P15 villagers + Mary to target gridnos)
+			{
+				const UINT32 uiMaxVillagers = static_cast<UINT32>(sizeof(kNpcP15GridNos) / sizeof(kNpcP15GridNos[0]));
+				UINT32 uiNumDone = 0u;
+				for (UINT8 ubID = gTacticalStatus.Team[CIV_TEAM].bFirstID; ubID <= gTacticalStatus.Team[CIV_TEAM].bLastID; ++ubID)
+				{
+					SOLDIERTYPE* pCiv = MercPtrs[ubID];
+					if (pCiv != nullptr && pCiv->bActive && pCiv->bInSector && pCiv->ubCivilianGroup == UNNAMED_CIV_GROUP_59)
+					{
+						if (uiNumDone < uiMaxVillagers)
+						{
+							pCiv->aiData.bNextAction = AI_ACTION_WALK;
+							pCiv->aiData.usNextActionData = kNpcP15GridNos[uiNumDone];
+							pCiv->sAbsoluteFinalDestination = kNpcP15GridNos[uiNumDone];
+							pCiv->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
+							pCiv->usStrategicInsertionData = kNpcP15GridNos[uiNumDone];
+							pCiv->aiData.ubAIFlags |= AI_HANDLE_EVERY_FRAME;
+						}
+						if (pCiv->ubProfile == 119)
+						{
+							gMercProfiles[119].ubMiscFlags3 = PROFILE_MISC_FLAG3_PERMANENT_INSERTION_CODE;
+							gMercProfiles[119].ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
+							gMercProfiles[119].usStrategicInsertionData = 11311;
+							gMercProfiles[119].fUseProfileInsertionInfo = TRUE;
+
+							pCiv->aiData.bNextAction = AI_ACTION_WALK;
+							pCiv->aiData.usNextActionData = 11311;
+							pCiv->sAbsoluteFinalDestination = 11311;
+							pCiv->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
+							pCiv->aiData.ubAIFlags |= AI_HANDLE_EVERY_FRAME;
+						}
+						++uiNumDone;
+					}
+				}
+				return TRUE;
+			}
 
 			default:
 				break;
 		}
 
+		return FALSE;
+	}
+
+	BOOLEAN HandleStartDialogueMessageBoxLogic(UINT8, UINT16 usMessageBoxType, CampaignMod::DialogueMsgBoxCallback pfnCallback)
+	{
+		UINT32 uiKomunikatIdx = 0u;
+		BOOLEAN fFormatPacosName = FALSE;
+
+		switch (usMessageBoxType)
+		{
+			case 311: uiKomunikatIdx = 0u;  break; // NPC_ACTION_MARIA_DO_CHRICA
+			case 312: uiKomunikatIdx = 1u;  break; // NPC_ACTION_POWIEDZ_O_WSZYTKIM_CARLOSOWI
+			case 313: uiKomunikatIdx = 2u;  break; // NPC_ACTION_POWIEDZ_O_WSZYTKIM_CARLOSOWI2
+			case 315: uiKomunikatIdx = 3u;  break; // NPC_ACTION_SPIKE_W_SAMOLOCIE
+			case 316: uiKomunikatIdx = 4u;  break; // NPC_ACTION_REKRUTUJ_ALEXA
+			case 338: uiKomunikatIdx = 5u;  break; // NPC_ACTION_MARYNARZ
+			case 339: uiKomunikatIdx = 6u;  break; // NPC_ACTION_MARYNARZ2
+			case 341: uiKomunikatIdx = 7u;  break; // NPC_ACTION_WROG_GRUPA_29
+			case 357: uiKomunikatIdx = 8u;  break; // NPC_ACTION_ATAK_JAX_ZLECENIE
+			case 373: uiKomunikatIdx = 15u; break; // NPC_ACTION_SPRZEDAJ_MARIE
+			case 385: uiKomunikatIdx = 16u; fFormatPacosName = TRUE; break; // NPC_ACTION_SPRZEDAJ_PACOSA
+			default:
+				return FALSE;
+		}
+
+		const CHAR16* pText = GetKomunikatText(GetRuntime().xmlTables, uiKomunikatIdx);
+		if (pText == nullptr || pText[0] == 0)
+		{
+			return FALSE;
+		}
+
+		CHAR16 zString[512];
+		if (fFormatPacosName)
+		{
+			std::swprintf(zString, sizeof(zString) / sizeof(zString[0]), pText, gMercProfiles[PACOS].zNickname);
+		}
+		else
+		{
+			std::wcsncpy(zString, pText, (sizeof(zString) / sizeof(zString[0])) - 1u);
+			zString[(sizeof(zString) / sizeof(zString[0])) - 1u] = 0;
+		}
+
+		DoMessageBox(MSG_BOX_BASIC_STYLE, zString, GAME_SCREEN, static_cast<UINT8>(MSG_BOX_FLAG_YESNO), pfnCallback, nullptr);
+		return TRUE;
+	}
+
+	BOOLEAN HandleDialogueMessageBoxCallbackLogic(UINT16 usMessageBoxType, UINT8 ubExitValue)
+	{
+		switch (usMessageBoxType)
+		{
+			case 311: // NPC_ACTION_MARIA_DO_CHRICA
+				if (ubExitValue == MSG_BOX_RETURN_YES)
+				{
+					UnRecruitEPC(MARIA);
+					TriggerNPCRecord(PROFILE_CHRIS_DEALER, 16);
+					SectorInfo[SECTOR(7, MAP_ROW_C)].uiFlags |= SF_USE_ALTERNATE_MAP;
+
+					gMercProfiles[MARIA].sSectorX = 12;
+					gMercProfiles[MARIA].sSectorY = MAP_ROW_G;
+					gMercProfiles[MARIA].bSectorZ = 0;
+					gMercProfiles[MARIA].usStrategicInsertionData = 16523;
+					gMercProfiles[MARIA].ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
+					ChangeNpcToDifferentSector(MARIA, 12, MAP_ROW_G, 0);
+					ChangeNpcToDifferentSector(DIMITRI, 1, MAP_ROW_L, 0);
+				}
+				else
+				{
+					TriggerNPCRecord(PROFILE_CHRIS_DEALER, 17);
+				}
+				return TRUE;
+
+			case 312: // NPC_ACTION_POWIEDZ_O_WSZYTKIM_CARLOSOWI
+			case 313: // NPC_ACTION_POWIEDZ_O_WSZYTKIM_CARLOSOWI2
+				if (ubExitValue == MSG_BOX_RETURN_YES)
+				{
+					TriggerNPCRecord(KINGPIN, 6);
+					gLuaGlobal[21].fGlobalLuaBool = TRUE;
+				}
+				else
+				{
+					TriggerNPCRecord(KINGPIN, 15);
+				}
+				return TRUE;
+
+			case 315: // NPC_ACTION_SPIKE_W_SAMOLOCIE (fly squad to E2)
+				if (ubExitValue == MSG_BOX_RETURN_YES)
+				{
+					TransportCurrentSquadToSector(2, 5, 0, kPlaneEnterGridNos, 6u, NUM_PROFILES);
+				}
+				else
+				{
+					SOLDIERTYPE* pSpike = FindSoldierByProfileID(SPIKE, FALSE);
+					if (pSpike != nullptr)
+					{
+						TacticalCharacterDialogue(pSpike, 142);
+					}
+				}
+				return TRUE;
+
+			case 316: // NPC_ACTION_REKRUTUJ_ALEXA
+				if (ubExitValue == MSG_BOX_RETURN_YES)
+				{
+					gMercProfiles[111].sTrueSalary = gMercProfiles[111].sSalary;
+					gMercProfiles[111].sSalary = 0;
+					gFadeOutDoneCallback = OnAlexTruckFadeOutDone;
+					DeleteTalkingMenu();
+
+					if (PlayerTeamFull())
+					{
+						ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, TacticalStr[CANNOT_RECRUIT_TEAM_FULL]);
+					}
+					else
+					{
+						AddHistoryToPlayersLog(HISTORY_LEGION2_50, 0, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY);
+						RecruitRPC(111);
+						ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, TacticalStr[HAS_BEEN_RECRUITED_STR], gMercProfiles[111].zNickname);
+						TriggerNPCRecord(111, 21);
+					}
+				}
+				else
+				{
+					TriggerNPCRecord(111, 20);
+				}
+				return TRUE;
+
+			case 338: // NPC_ACTION_MARYNARZ (boat to O5)
+				if (ubExitValue == MSG_BOX_RETURN_YES)
+				{
+					TransportCurrentSquadToSector(5, 15, 0, kBoatSouthGridNos, static_cast<UINT32>(sizeof(kBoatSouthGridNos) / sizeof(kBoatSouthGridNos[0])), 116u);
+				}
+				return TRUE;
+
+			case 339: // NPC_ACTION_MARYNARZ2 (boat back to N5)
+				if (ubExitValue == MSG_BOX_RETURN_YES)
+				{
+					TransportCurrentSquadToSector(5, 14, 0, kBoatNorthGridNos, static_cast<UINT32>(sizeof(kBoatNorthGridNos) / sizeof(kBoatNorthGridNos[0])), 116u);
+				}
+				return TRUE;
+
+			case 341: // NPC_ACTION_WROG_GRUPA_29 (J15 gang fight)
+				if (ubExitValue == MSG_BOX_RETURN_YES)
+				{
+					SetFactTrue(FACT_ATAK_W_J15);
+
+					SECTORINFO* pSector = &SectorInfo[SECTOR(15, 10)];
+					pSector->ubGarrisonID = 1;
+					pSector->ubNumTroops = 15;
+
+					for (UINT8 ubID = gTacticalStatus.Team[CIV_TEAM].bFirstID; ubID <= gTacticalStatus.Team[CIV_TEAM].bLastID; ++ubID)
+					{
+						SOLDIERTYPE* pCiv = MercPtrs[ubID];
+						if (pCiv == nullptr || !pCiv->bActive || !pCiv->bInSector)
+						{
+							continue;
+						}
+						if (pCiv->ubProfile == 121)
+						{
+							pCiv->ubCivilianGroup = UNNAMED_CIV_GROUP_47;
+							pCiv->bSide = CIV_TEAM;
+							pCiv->bTeam = CIV_TEAM;
+							pCiv->aiData.bOrders = STATIONARY;
+							continue;
+						}
+						if (pCiv->ubCivilianGroup == UNNAMED_CIV_GROUP_47)
+						{
+							pCiv->bSide = MILITIA_TEAM;
+							SOLDIERTYPE* pNew = ChangeSoldierTeam(pCiv, MILITIA_TEAM);
+							if (pNew != nullptr)
+							{
+								pNew->aiData.bOrders = SEEKENEMY;
+								pNew->aiData.bAttitude = AGGRESSIVE;
+								pNew->bTeam = MILITIA_TEAM;
+								pNew->ubSoldierClass = SOLDIER_CLASS_REG_MILITIA;
+							}
+						}
+					}
+
+					for (UINT8 ubID = gTacticalStatus.Team[CIV_TEAM].bFirstID; ubID <= gTacticalStatus.Team[CIV_TEAM].bLastID; ++ubID)
+					{
+						SOLDIERTYPE* pCiv = MercPtrs[ubID];
+						if (pCiv != nullptr && pCiv->bActive && pCiv->bInSector && pCiv->ubCivilianGroup == UNNAMED_CIV_GROUP_48)
+						{
+							MakeCivHostile(pCiv);
+							SOLDIERTYPE* pNew = ChangeSoldierTeam(pCiv, ENEMY_TEAM);
+							if (pNew != nullptr)
+							{
+								pNew->aiData.bOrders = SEEKENEMY;
+								pNew->aiData.bAttitude = AGGRESSIVE;
+							}
+						}
+					}
+				}
+				return TRUE;
+
+			case 357: // NPC_ACTION_ATAK_JAX_ZLECENIE
+				if (ubExitValue == MSG_BOX_RETURN_YES)
+				{
+					SetFactTrue(FACT_ZLECENIE_FLINT);
+					TriggerNPCRecord(121, 6);
+				}
+				else
+				{
+					gTacticalStatus.fCivGroupHostile[UNNAMED_CIV_GROUP_47] = CIV_GROUP_HOSTILE;
+					for (UINT8 ubID = gTacticalStatus.Team[CIV_TEAM].bFirstID; ubID <= gTacticalStatus.Team[CIV_TEAM].bLastID; ++ubID)
+					{
+						SOLDIERTYPE* pCiv = MercPtrs[ubID];
+						if (pCiv != nullptr && pCiv->bActive && pCiv->bInSector && pCiv->ubCivilianGroup == UNNAMED_CIV_GROUP_47)
+						{
+							MakeCivHostile(pCiv);
+							pCiv->aiData.bOrders = SEEKENEMY;
+							pCiv->aiData.bAttitude = AGGRESSIVE;
+						}
+					}
+					if (!(gTacticalStatus.uiFlags & INCOMBAT))
+					{
+						EnterCombatMode(CIV_TEAM);
+					}
+					SOLDIERTYPE* pJax = FindSoldierByProfileID(121, FALSE);
+					if (pJax != nullptr)
+					{
+						HandleNPCDoAction(121, NPC_ACTION_BECOME_ENEMY, 1);
+					}
+				}
+				return TRUE;
+
+			case 373: // NPC_ACTION_SPRZEDAJ_MARIE
+				if (ubExitValue == MSG_BOX_RETURN_YES)
+				{
+					AddHistoryToPlayersLog(HISTORY_LEGION2_6, 0, GetWorldTotalMin(), 4, 2);
+					UnRecruitEPC(MARIA);
+					SetFactTrue(FACT_MARIA_SPRZEDANA);
+					ChangeNpcToDifferentSector(IRA, 14, 13, 0);
+
+					gMercProfiles[MARIA].sSectorX = 4;
+					gMercProfiles[MARIA].sSectorY = MAP_ROW_B;
+					gMercProfiles[MARIA].bSectorZ = 0;
+					gMercProfiles[MARIA].usStrategicInsertionData = 12060;
+					gMercProfiles[MARIA].ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
+
+					SOLDIERTYPE* pAsh = FindSoldierByProfileID(156, FALSE);
+					if (pAsh != nullptr)
+					{
+						INT32 iWorldItem = 0;
+						CreateMoney(10000, &gTempObject);
+						AddItemToPoolAndGetIndex(pAsh->sGridNo + 1, &gTempObject, -1, pAsh->pathing.bLevel, 0, 0, -1, &iWorldItem);
+					}
+				}
+				else
+				{
+					AddHistoryToPlayersLog(HISTORY_LEGION2_45, 0, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY);
+				}
+				return TRUE;
+
+			case 385: // NPC_ACTION_SPRZEDAJ_PACOSA
+				if (ubExitValue == MSG_BOX_RETURN_YES)
+				{
+					AddHistoryToPlayersLog(HISTORY_LEGION2_59, PACOS, GetWorldTotalMin(), 4, 2);
+					UnRecruitEPC(PACOS);
+					SetFactTrue(FACT_PACOS_SPRZEDANY);
+
+					gMercProfiles[PACOS].sSectorX = 4;
+					gMercProfiles[PACOS].sSectorY = MAP_ROW_B;
+					gMercProfiles[PACOS].bSectorZ = 0;
+					gMercProfiles[PACOS].usStrategicInsertionData = 11904;
+					gMercProfiles[PACOS].ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
+
+					SOLDIERTYPE* pAsh = FindSoldierByProfileID(156, FALSE);
+					if (pAsh != nullptr)
+					{
+						INT32 iWorldItem = 0;
+						CreateMoney(10000, &gTempObject);
+						AddItemToPoolAndGetIndex(pAsh->sGridNo + 1, &gTempObject, -1, pAsh->pathing.bLevel, 0, 0, -1, &iWorldItem);
+					}
+				}
+				else
+				{
+					AddHistoryToPlayersLog(HISTORY_LEGION2_45, 0, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY);
+				}
+				return TRUE;
+
+			default:
+				break;
+		}
 		return FALSE;
 	}
 
@@ -1110,6 +1639,8 @@ namespace Legion2
 #else
 	BOOLEAN HandleCheckFactLogic(UINT16, UINT8) { return FALSE; }
 	BOOLEAN HandleNpcActionLogic(UINT8, UINT16, UINT8) { return FALSE; }
+	BOOLEAN HandleStartDialogueMessageBoxLogic(UINT8, UINT16, CampaignMod::DialogueMsgBoxCallback) { return FALSE; }
+	BOOLEAN HandleDialogueMessageBoxCallbackLogic(UINT16, UINT8) { return FALSE; }
 	BOOLEAN HandleStrategicEventLogic(STRATEGICEVENT*) { return FALSE; }
 	BOOLEAN GetCustomHistoryTextLogic(UINT8, UINT8, INT16, INT16, STR16, UINT32) { return FALSE; }
 	BOOLEAN ResolveCivQuoteFileLogic(UINT16, CHAR8*, UINT32) { return FALSE; }

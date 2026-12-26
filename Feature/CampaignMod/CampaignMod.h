@@ -49,6 +49,8 @@ namespace CampaignMod
 	// Enum-colliding dispatchers (return TRUE if handled by active mod)
 	BOOLEAN HandleCheckFact(UINT16 usFact, UINT8 ubProfileID);
 	BOOLEAN HandleNpcAction(UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum);
+	BOOLEAN HandleStartDialogueMessageBox(UINT8 ubProfileID, UINT16 usMessageBoxType, DialogueMsgBoxCallback pfnCallback);
+	BOOLEAN HandleDialogueMessageBoxCallback(UINT16 usMessageBoxType, UINT8 ubExitValue);
 	BOOLEAN HandleStrategicEvent(STRATEGICEVENT* pEvent);
 	BOOLEAN GetCustomHistoryText(UINT8 ubCode, UINT8 ubSecondCode, INT16 sSectorX, INT16 sSectorY, STR16 pBuf, UINT32 uiBufChars);
 	BOOLEAN ResolveCivQuoteFile(UINT16 ubCivQuoteID, CHAR8* szFileName, UINT32 uiBufSize);

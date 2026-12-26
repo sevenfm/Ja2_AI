@@ -111,6 +111,10 @@ namespace Legion2
 		FACT_K3_TRAVEL_ALLOWED        = 433,
 		FACT_L1_TRAVEL_ALLOWED        = 434,
 		FACT_J3_TRAVEL_ALLOWED        = 435,
+		FACT_MARIA_SPRZEDANA          = 438,
+		FACT_PACOS_SPRZEDANY          = 448,
+		FACT_PHOTO                    = 472,
+		FACT_BEAR                     = 473,
 	};
 
 	// Legion 2 history code base (78..169 map to Legion2_History.xml indices 0..91).
@@ -120,17 +124,24 @@ namespace Legion2
 		HISTORY_SKLEP_AKTYWNY     = 79,
 		HISTORY_WARTOWNIA         = 80,
 		HISTORY_WARTOWNIA_ZDOBYTA = 81,
+		HISTORY_LEGION2_6         = 84,
+		HISTORY_LEGION2_45        = 123,
+		HISTORY_LEGION2_50        = 128,
+		HISTORY_LEGION2_59        = 137,
 		HISTORY_LEGION2_LAST      = 169,
 	};
 
 	// Key Legion 2 NPC / Quest item IDs.
 	enum SpecialId
 	{
+		PROFILE_CHRIS_DEALER  = 83,
 		PROFILE_BILLY         = 143,
 		PROFILE_CHRIS         = 144,
 		PROFILE_SERGEANT      = 147,
 		PROFILE_FACE_SWAP_NPC = 60,
 
+		ITEM_MARIA_PHOTO      = 4503,
+		ITEM_MARIA_BEAR       = 4524,
 		ITEM_SERGEANT_HEAD    = 4525,
 		ITEM_AIM_LAPTOP       = 4526,
 		ITEM_FIRST_LUA        = 4501,

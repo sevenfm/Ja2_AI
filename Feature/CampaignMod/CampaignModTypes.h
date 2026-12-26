@@ -36,6 +36,9 @@ namespace CampaignMod
 		FACT_SLOT_WALDO_MET,
 	};
 
+	// Callback signature matching legacy MSGBOX_CALLBACK (void (*)(UINT8)) without pulling UI headers.
+	typedef void (*DialogueMsgBoxCallback)(UINT8);
+
 	// Parse a Mod_Settings.ini CAMPAIGN_MOD string (case-insensitive, trims ASCII whitespace).
 	// Unrecognized or null/empty values return SELECT_AUTO.
 	SelectionMode ParseSelectionMode(const char* szValue) noexcept;

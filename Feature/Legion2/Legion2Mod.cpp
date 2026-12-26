@@ -184,6 +184,16 @@ namespace Legion2
 				return HandleNpcActionLogic(ubTargetNPC, usActionCode, ubQuoteNum);
 			}
 
+			BOOLEAN HandleStartDialogueMessageBox(UINT8 ubProfileID, UINT16 usMessageBoxType, CampaignMod::DialogueMsgBoxCallback pfnCallback) override
+			{
+				return HandleStartDialogueMessageBoxLogic(ubProfileID, usMessageBoxType, pfnCallback);
+			}
+
+			BOOLEAN HandleDialogueMessageBoxCallback(UINT16 usMessageBoxType, UINT8 ubExitValue) override
+			{
+				return HandleDialogueMessageBoxCallbackLogic(usMessageBoxType, ubExitValue);
+			}
+
 			BOOLEAN HandleStrategicEvent(STRATEGICEVENT* pEvent) override
 			{
 				return HandleStrategicEventLogic(pEvent);

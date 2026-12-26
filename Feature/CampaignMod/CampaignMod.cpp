@@ -326,6 +326,16 @@ namespace CampaignMod
 		return gActiveMod->HandleNpcAction(ubTargetNPC, usActionCode, ubQuoteNum);
 	}
 
+	BOOLEAN HandleStartDialogueMessageBox(UINT8 ubProfileID, UINT16 usMessageBoxType, DialogueMsgBoxCallback pfnCallback)
+	{
+		return gActiveMod->HandleStartDialogueMessageBox(ubProfileID, usMessageBoxType, pfnCallback);
+	}
+
+	BOOLEAN HandleDialogueMessageBoxCallback(UINT16 usMessageBoxType, UINT8 ubExitValue)
+	{
+		return gActiveMod->HandleDialogueMessageBoxCallback(usMessageBoxType, ubExitValue);
+	}
+
 	BOOLEAN HandleStrategicEvent(STRATEGICEVENT* pEvent)
 	{
 		return gActiveMod->HandleStrategicEvent(pEvent);

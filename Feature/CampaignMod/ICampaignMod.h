@@ -69,6 +69,19 @@ namespace CampaignMod
 			(void)ubQuoteNum;
 			return FALSE;
 		}
+		virtual BOOLEAN HandleStartDialogueMessageBox(UINT8 ubProfileID, UINT16 usMessageBoxType, DialogueMsgBoxCallback pfnCallback)
+		{
+			(void)ubProfileID;
+			(void)usMessageBoxType;
+			(void)pfnCallback;
+			return FALSE;
+		}
+		virtual BOOLEAN HandleDialogueMessageBoxCallback(UINT16 usMessageBoxType, UINT8 ubExitValue)
+		{
+			(void)usMessageBoxType;
+			(void)ubExitValue;
+			return FALSE;
+		}
 		virtual BOOLEAN HandleStrategicEvent(STRATEGICEVENT* pEvent)
 		{
 			(void)pEvent;

@@ -4656,6 +4656,11 @@ void StartDialogueMessageBox( UINT8 ubProfileID, UINT16 usMessageBoxType )
 	CHAR16		zTemp[256], zTemp2[256];
 
 	gusDialogueMessageBoxType = usMessageBoxType;
+	// sevenfm_AI: allow active campaign mod to handle custom dialogue confirmation boxes
+	if ( CampaignMod::HandleStartDialogueMessageBox( ubProfileID, usMessageBoxType, DialogueMessageBoxCallBack ) )
+	{
+		return;
+	}
 	switch( gusDialogueMessageBoxType )
 	{
 		case NPC_ACTION_ASK_ABOUT_ESCORTING_EPC:
@@ -4749,6 +4754,12 @@ void DialogueMessageBoxCallBack( UINT8 ubExitValue )
 {
 	UINT8						ubProfile;
 	SOLDIERTYPE			*pSoldier;
+
+	// sevenfm_AI: allow active campaign mod to handle custom dialogue confirmation callbacks
+	if ( CampaignMod::HandleDialogueMessageBoxCallback( gusDialogueMessageBoxType, ubExitValue ) )
+	{
+		return;
+	}
 
 	ubProfile = gpDestSoldier->ubProfile;
 
