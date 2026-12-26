@@ -52,6 +52,15 @@
     <Filter Include="InitialInventory\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556608}</UniqueIdentifier>
     </Filter>
+    <Filter Include="SquadLoadout">
+      <UniqueIdentifier>{B2C4D6E8-2F3A-4B5C-9D0E-1A2B3C4D5E6F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SquadLoadout\Header Files">
+      <UniqueIdentifier>{C3D5E7F9-3A4B-5C6D-8E9F-2B3C4D5E6F70}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SquadLoadout\Source Files">
+      <UniqueIdentifier>{D4E6F801-4B5C-6D7E-8F90-3C4D5E6F7081}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -413,6 +422,15 @@
     </ClInclude>
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsLua.h">
       <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadout.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutXml.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutTypes.h">
+      <Filter>SquadLoadout\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\Feature\InitialInventory\InitialInventoryPolicy.h">
       <Filter>InitialInventory\Header Files</Filter>
@@ -934,6 +952,15 @@
     </ClCompile>
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsLua.cpp">
       <Filter>InteractiveActions\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadout.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutXml.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutTypes.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryPolicy.cpp">
       <Filter>InitialInventory\Source Files</Filter>

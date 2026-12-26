@@ -95,6 +95,9 @@
 	#include "cheats.h"
 	#include "Strategic Town Loyalty.h"
 	#include "GameSettings.h"
+	// travnik: Auto-Restock + Camouflage (Squad Loadout)
+	#include "Feature/SquadLoadout/SquadLoadout.h"
+	#include "KeyMap.h"
 	#include "Militia Control.h"
 	#include "Tactical Save.h"
 	#include "Explosion Control.h"
@@ -5643,6 +5646,19 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 	fCtrl = _KeyDown( CTRL );
 	fAlt = _KeyDown( ALT );
 
+	// travnik: strategic-screen hotkey - restock selected mercs from the sector.
+	// Uses the configurable RESTOCK_KEY (default CTRL|R) and only one action.
+	if ( gGameExternalOptions.fEnableSquadLoadout && gGameExternalOptions.iSquadLoadoutRestockKey != 0 )
+	{
+		static BOOLEAN fRestockKeyWasDown = FALSE;
+		const BOOLEAN fRestockKeyDown = IsKeyPressed( gGameExternalOptions.iSquadLoadoutRestockKey );
+		if ( fRestockKeyDown && !fRestockKeyWasDown )
+		{
+			SquadLoadout::HotkeyRestockSelectedMercs( );
+		}
+		fRestockKeyWasDown = fRestockKeyDown;
+	}
+
 	while( DequeueEvent( &InputEvent ) )
 	{
 		if( InputEvent.usEvent == KEY_DOWN )
@@ -5672,8 +5688,6 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 			{
 				case ESC:
 					gfDontStartTransitionFromLaptop = TRUE;
-
-
 					if( gfPreBattleInterfaceActive && !gfPersistantPBI )
 					{ //Non persistant PBI.	Allow ESC to close it and return to mapscreen.
 						KillPreBattleInterface();

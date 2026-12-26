@@ -287,6 +287,9 @@ extern INT32 ghSnitchSectorBox;
 extern INT32 ghRadioBox;
 extern INT32 ghRadioSectorBox;
 extern INT32 ghRadioNumberBox;
+// travnik: Squad Loadout sub-menus (Auto-Restock + Camouflage)
+extern INT32 ghSquadLoadoutEquipBox;
+extern INT32 ghSquadLoadoutCamoBox;
 
 
 extern MOUSE_REGION	gAssignmentScreenMaskRegion;

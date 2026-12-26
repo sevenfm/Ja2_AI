@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	travnik: Auto-Restock + Camouflage (Squad Loadout) configuration.
+
+	The file is optional. If it is missing the feature uses its built-in
+	defaults: every slot category except the backpack is scanned, and
+	AMMO/GRENADE/MEDKIT/CAMO are refilled.
+
+	Every entry is self-documenting through its enabled="true|false"
+	attribute; an entry that is not listed keeps its default (enabled).
+-->
+<SQUADLOADOUT>
+
+	<!--
+		Inventory slot categories that may be scanned when restocking.
+		Valid names:
+			HANDPOS, SECONDHANDPOS, VESTPOCK, LTHIGHPOCK, RTHIGHPOCK,
+			CPACKPOCK, BPACKPOCK, BIGPOCK, MEDPOCK, SMALLPOCK
+
+		Body-worn slots (helmet, vest, leggings, head slots for gas mask /
+		glasses / headphones) and the dedicated weapon slots (gun sling,
+		knife pocket) are always scanned regardless of this list.
+	-->
+	<SLOTS>
+		<SLOT name="HANDPOS" enabled="true" />
+		<SLOT name="SECONDHANDPOS" enabled="true" />
+		<SLOT name="VESTPOCK" enabled="true" />
+		<SLOT name="LTHIGHPOCK" enabled="true" />
+		<SLOT name="RTHIGHPOCK" enabled="true" />
+		<SLOT name="CPACKPOCK" enabled="true" />
+		<SLOT name="BPACKPOCK" enabled="false" />
+		<SLOT name="BIGPOCK" enabled="true" />
+		<SLOT name="MEDPOCK" enabled="true" />
+		<SLOT name="SMALLPOCK" enabled="true" />
+	</SLOTS>
+
+	<!--
+		Item categories that may be topped up into EXISTING carried stacks
+		(empty pockets are never filled). Valid classes: AMMO, GRENADE,
+		MEDKIT, CAMO
+	-->
+	<ITEMS>
+		<ITEM class="AMMO" enabled="true" />
+		<ITEM class="GRENADE" enabled="true" />
+		<ITEM class="MEDKIT" enabled="true" />
+		<ITEM class="CAMO" enabled="true" />
+	</ITEMS>
+
+	<!--
+		Weapon maintenance options applied by the sector restock action.
+		Valid names: RELOAD, UPGRADE_STATUS, UPGRADE_ATTACHMENTS
+	-->
+	<WEAPONS>
+		<RELOAD enabled="true" />
+		<UPGRADE_STATUS enabled="true" />
+		<UPGRADE_ATTACHMENTS enabled="true" />
+	</WEAPONS>
+
+</SQUADLOADOUT>
