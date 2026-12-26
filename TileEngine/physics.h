@@ -154,6 +154,8 @@ extern	REAL_OBJECT			ObjectSlots[ NUM_OBJECT_SLOTS ];
 
 // OBJECT LIST STUFF
 INT32	CreatePhysicalObject( OBJECTTYPE *pGameObj, real dLifeLength, real xPos, real yPos, real zPos, real xForce, real yForce, real zForce, UINT8 ubOwner, UINT8 ubActionCode, UINT32 uiActionData, BOOLEAN fTestObject );
+// sevenfm_AI: launch a knocked-off item (e.g. helmet) directly without mutating soldier throw state
+INT32	LaunchKnockedOffObject( OBJECTTYPE *pItem, INT32 sSrcGridNo, INT32 sTargetGridNo, UINT8 ubLevel, INT16 sStartZ, UINT8 ubOwner );
 BOOLEAN		RemoveObjectSlot( INT32 iObject );
 void RemoveAllPhysicsObjects( );
 // OJW - 20091002 - mp explosives

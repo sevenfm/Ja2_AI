@@ -551,7 +551,8 @@ BOOLEAN SOLDIERTYPE::IsCowering( void )
 
 BOOLEAN SOLDIERTYPE::IsUnconscious(void)
 {
-	if (this->bCollapsed && this->bBreath < OKBREATH)
+	// sevenfm_AI: treat sleep-drugged collapsed soldiers as unconscious even if breath recovered >= OKBREATH
+	if (this->bCollapsed && (this->bBreath < OKBREATH || this->bSleepDrugCounter > 0))
 		return TRUE;
 
 	return FALSE;
@@ -1526,7 +1527,8 @@ BOOLEAN SOLDIERTYPE::WearsBallisticGoggles(void)
 
 	if (this->inv[HELMETPOS].exists() &&
 		Item[this->inv[HELMETPOS].usItem].usItemClass == IC_ARMOUR &&
-		(Item[this->inv[HELMETPOS].usItem].nightvisionrangebonus == 1 || Item[this->inv[HEAD2POS].usItem].cavevisionrangebonus == 1))
+		// sevenfm_AI: check helmet slot (not HEAD2POS) for built-in cavevisionrangebonus
+		(Item[this->inv[HELMETPOS].usItem].nightvisionrangebonus == 1 || Item[this->inv[HELMETPOS].usItem].cavevisionrangebonus == 1))
 	{
 		return TRUE;
 	}
@@ -1550,9 +1552,10 @@ BOOLEAN SOLDIERTYPE::WearsSunGoggles( void )
 		return TRUE;
 	}
 
+	// sevenfm_AI: fix copy-paste bug (check helmet brightlightvisionrangebonus instead of helmet night / HEAD2POS cave)
 	if (this->inv[HELMETPOS].exists() &&
 		Item[this->inv[HELMETPOS].usItem].usItemClass == IC_ARMOUR &&
-		(Item[this->inv[HELMETPOS].usItem].nightvisionrangebonus > 1 || Item[this->inv[HEAD2POS].usItem].cavevisionrangebonus > 1))
+		Item[this->inv[HELMETPOS].usItem].brightlightvisionrangebonus > 1)
 	{
 		return TRUE;
 	}

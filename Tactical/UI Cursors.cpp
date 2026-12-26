@@ -21,6 +21,7 @@
 	#include "structure wrap.h"
 	#include "Handle Items.h"	// travnik: interactive actions - INTERACTIVE_STRUCTURE
 	#include "Feature/InteractiveActions/InteractiveActions.h"
+	#include "Feature/BinocsRecon/BinocsRecon.h"
 	#include "physics.h"
 	#include "soldier macros.h"
 	#include "text.h"
@@ -211,8 +212,8 @@ UINT8	GetProperItemCursor( UINT8 ubSoldierID, UINT16 ubItemIndex, INT32 usMapPos
 				if ( fRecalc && gfUIFullTargetFound )
 				{
 						// ATE: Check for ammo
-						if ( IsValidTargetMerc( (UINT8)gusUIFullTargetID ) && EnoughAmmo( pSoldier, FALSE, HANDPOS ) &&
-							(!pSoldier->IsValidSecondHandShotForReloadingPurposes( ) || EnoughAmmo( pSoldier, FALSE, SECONDHANDPOS) ) )
+						// sevenfm_AI: do not block shooting primary hand when offhand weapon is empty
+						if ( IsValidTargetMerc( (UINT8)gusUIFullTargetID ) && EnoughAmmo( pSoldier, FALSE, HANDPOS ) )
 						{
 							// IF it's an ememy, goto confirm action mode
 							if ( ( guiUIFullTargetFlags & ENEMY_MERC ) && ( guiUIFullTargetFlags & VISIBLE_MERC ) && !( guiUIFullTargetFlags & DEAD_MERC ) && !gfCannotGetThrough )
@@ -300,6 +301,12 @@ UINT8	GetProperItemCursor( UINT8 ubSoldierID, UINT16 ubItemIndex, INT32 usMapPos
 		case INTERACTIVEACTIONCURS:
 
 			ubCursorID = InteractiveActions::GetCursor( pSoldier, sTargetGridNo, uiCursorFlags );
+			break;
+
+		// sevenfm_AI: tactical binoculars recon watching mode cursor
+		case BINOCCURS:
+
+			ubCursorID = BinocsRecon::HandleCursor( pSoldier, sTargetGridNo, uiCursorFlags );
 			break;
 
 		case INVALIDCURS:
@@ -1276,7 +1283,8 @@ UINT8 HandleNonActivatedTargetCursor( SOLDIERTYPE *pSoldier, INT32 usMapPos , BO
 
 		//CHRISL: We need to only check the second hand if the weapon in the second hand is onehanded
 		// Check for enough ammo...
-		if ( !EnoughAmmo( pSoldier, FALSE, HANDPOS ) || (pSoldier->IsValidSecondHandShotForReloadingPurposes( ) && !EnoughAmmo( pSoldier, FALSE, SECONDHANDPOS) && !Item[pSoldier->inv[SECONDHANDPOS].usItem].twohanded ) )
+		// sevenfm_AI: do not block shooting primary hand when offhand weapon is empty
+		if ( !EnoughAmmo( pSoldier, FALSE, HANDPOS ) )
 		{
 			// Check if ANY ammo exists.....
 			if ( FindAmmoToReload( pSoldier, HANDPOS, NO_SLOT ) == NO_SLOT )
@@ -2084,7 +2092,12 @@ UINT8 HandleNonActivatedTossCursor( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEA
 			UINT16 glItem = GetAttachedGrenadeLauncher( &(pSoldier->inv[HANDPOS]));
 			if ((pSoldier->bWeaponMode == WM_ATTACHED_GL || pSoldier->bWeaponMode == WM_ATTACHED_GL_BURST || pSoldier->bWeaponMode == WM_ATTACHED_GL_AUTO )&& glItem != NONE )
 			{
-				OBJECTTYPE* pAttachment = FindAttachment( &(pSoldier->inv[HANDPOS]), glItem );
+				// sevenfm_AI: test trajectory with loaded launchable grenade rather than the launcher attachment itself
+				OBJECTTYPE* pAttachment = FindLaunchableAttachment( &(pSoldier->inv[HANDPOS]), glItem );
+				if ( !pAttachment )
+				{
+					pAttachment = FindAttachment( &(pSoldier->inv[HANDPOS]), glItem );
+				}
 
 				if ( pAttachment )
 				{
@@ -2975,6 +2988,19 @@ UINT8 GetActionModeCursor( SOLDIERTYPE *pSoldier )
 		{
 			ubCursor = APPLYITEMCURS;
 		}
+	}
+
+	// sevenfm_AI: tactical binoculars recon watching mode cursor (works via Items.xml ubCursor=28 and automatic fallback)
+	if ( ubCursor == BINOCCURS )
+	{
+		if ( !BinocsRecon::IsWatching( pSoldier ) && !BinocsRecon::CanWatch( pSoldier ) )
+		{
+			ubCursor = INVALIDCURS;
+		}
+	}
+	else if ( ubCursor == INVALIDCURS && ( BinocsRecon::IsWatching( pSoldier ) || BinocsRecon::CanWatch( pSoldier ) ) )
+	{
+		ubCursor = BINOCCURS;
 	}
 
 	// travnik: interactive actions - Flugente port (r8278)

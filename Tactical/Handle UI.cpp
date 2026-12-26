@@ -55,6 +55,7 @@
 #include "structure wrap.h"
 #include "Handle Items.h"	// travnik: interactive actions - INTERACTIVE_STRUCTURE
 #include "Feature/InteractiveActions/InteractiveActions.h"	// travnik: interactive actions
+#include "Feature/JumpOverPathing/JumpOverPathing.h"
 #include "soldier add.h"
 #include "Random.h"
 #include "english.h"
@@ -7585,18 +7586,9 @@ BOOLEAN IsValidJumpLocation( SOLDIERTYPE *pSoldier, INT32 sGridNo, BOOLEAN fChec
 						}
 					}
 
-					// Get the height of stuff on the tile, we can only jump over low obstacles like this
-					bTileHeight = GetTallestStructureHeight( sInBetween, pSoldier->pathing.bLevel );
-					if ( bTileHeight > 0 && !IsLocationSittableExcludingPeople( sInBetween, pSoldier->pathing.bLevel ) && !( pSoldier->pathing.bLevel && FlatRoofAboveGridNo( sInBetween ) )) 
+					// sevenfm_AI: expand player manual 2-tile jump to allow the same 1-tile low ground/roof obstacles as AI jump-over pathfinding
+					if ( !JumpOverPathing::CanJumpOverMidTile( sInBetween, pSoldier->pathing.bLevel ) )
 					{
-						return( FALSE );
-					}
-
-					// Check again for these structures as they may have odd height preset
-					if (( FindStructure( sInBetween, STRUCTURE_TREE ) != NULL || FindStructure( sInBetween, STRUCTURE_FENCE ) != NULL ||
-						 FindStructure( sInBetween, STRUCTURE_WIREFENCE ) != NULL || FindStructure( sInBetween, STRUCTURE_VEHICLE ) != NULL ||
-						 FindStructure( sInBetween, STRUCTURE_CAVEWALL ) != NULL ) && !IsLocationSittableExcludingPeople( sInBetween, pSoldier->pathing.bLevel ))
-					{	
 						return( FALSE );
 					}
 

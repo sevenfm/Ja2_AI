@@ -329,6 +329,8 @@ static void CreateShotSmokeAnimation(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjAttH
 		(AmmoTypes[Magazine[Item[(*pObjAttHand)[0]->data.gun.usGunAmmoItem].ubClassIndex].ubAmmoType].ammoflag & AMMOFLAG_SMOKE || strlen(AmmoTypes[Magazine[Item[(*pObjAttHand)[0]->data.gun.usGunAmmoItem].ubClassIndex].ubAmmoType].shotAnimation) > 0))
 	{
 		ANITILE_PARAMS AniParams;
+		// sevenfm_AI: zero-initialize ANITILE_PARAMS so uninitialized keyframe/userdata fields cannot trigger spurious explosion/gas effects
+		memset(&AniParams, 0, sizeof(ANITILE_PARAMS));
 
 		FLOAT dStartZ;
 		CalculateSoldierZPos(pSoldier, FIRING_POS, &dStartZ);
@@ -353,7 +355,7 @@ static void CreateShotSmokeAnimation(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjAttH
 		if (AmmoTypes[Magazine[Item[(*pObjAttHand)[0]->data.gun.usGunAmmoItem].ubClassIndex].ubAmmoType].ammoflag & AMMOFLAG_SMOKE)
 			strcpy(AniParams.zCachedFile, "TILECACHE\\msle_sma.sti");
 		else
-			strncpy(AniParams.zCachedFile, AmmoTypes[Magazine[Item[(*pObjAttHand)[0]->data.gun.usGunAmmoItem].ubClassIndex].ubAmmoType].shotAnimation, MAX_ANIMATION_FILENAME_LEN);
+			strncpy(AniParams.zCachedFile, AmmoTypes[Magazine[Item[(*pObjAttHand)[0]->data.gun.usGunAmmoItem].ubClassIndex].ubAmmoType].shotAnimation, sizeof(AniParams.zCachedFile) - 1);
 
 		CreateAnimationTile(&AniParams);
 	}

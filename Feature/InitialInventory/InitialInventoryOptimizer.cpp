@@ -54,7 +54,7 @@ namespace InitialInventory
 			return false;
 		}
 
-		bool IsUndroppableObj(const OBJECTTYPE& obj) noexcept
+		bool IsUndroppableObj(const OBJECTTYPE& obj)
 		{
 			return (obj.fFlags & OBJECT_UNDROPPABLE) != 0;
 		}
@@ -87,7 +87,7 @@ namespace InitialInventory
 			return ItemSlotLimit(&copy, STACK_SIZE_LIMIT) > 1;
 		}
 
-		bool PreferNonBackpackZone(UINT16 usItem) noexcept
+		bool PreferNonBackpackZone(UINT16 usItem)
 		{
 			const UINT32 itemClass = Item[usItem].usItemClass;
 			if (itemClass & (IC_AMMO | IC_GRENADE | IC_MEDKIT | IC_GUN | IC_BLADE | IC_THROWING_KNIFE | IC_LAUNCHER))
@@ -97,7 +97,7 @@ namespace InitialInventory
 			return false;
 		}
 
-		bool IsLbeOfClass(UINT16 usItem, UINT8 lbeClass) noexcept
+		bool IsLbeOfClass(UINT16 usItem, UINT8 lbeClass)
 		{
 			if (usItem == NOTHING || (Item[usItem].usItemClass & IC_LBEGEAR) == 0)
 			{
@@ -130,7 +130,7 @@ namespace InitialInventory
 			return count;
 		}
 
-		FaceItemSpec BuildFaceItemSpec(const OBJECTTYPE& obj, int32_t itemIndex) noexcept
+		FaceItemSpec BuildFaceItemSpec(const OBJECTTYPE& obj, int32_t itemIndex)
 		{
 			FaceItemSpec spec;
 			spec.itemIndex = itemIndex;
@@ -178,7 +178,7 @@ namespace InitialInventory
 			}
 		}
 
-		bool IsPocketLockedInCombat(const SOLDIERTYPE* pSoldier, int slot) noexcept
+		bool IsPocketLockedInCombat(const SOLDIERTYPE* pSoldier, int slot)
 		{
 			if (slot < BIGPOCKSTART || slot >= NUM_INV_SLOTS)
 			{

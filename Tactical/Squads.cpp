@@ -358,12 +358,7 @@ BOOLEAN AddCharacterToSquad( SOLDIERTYPE *pCharacter, INT8 bSquadValue )
 
 			if( ( pCharacter->bAssignment != bSquadValue ) )
 			{
-				// check to see if we should wake them up
-				if ( pCharacter->flags.fMercAsleep )
-				{
-					// try to wake him up
-					SetMercAwake( pCharacter, FALSE, FALSE );
-				}
+				// sevenfm_AI: do not wake a sleeping merc when merely reassigning them to another squad
 				SetTimeOfAssignmentChangeForMerc( pCharacter );
 			}
 

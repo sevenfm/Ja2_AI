@@ -143,9 +143,10 @@ BOOLEAN	IsJumpableFencePresentAtGridNo( INT32 sGridNo )
 		bMaxHeight = 1;
 	}
 
+	// sevenfm_AI: iterate all STRUCTURE_OBSTACLE structures so props/posts ahead of a fence or sandbag do not hide it
 	pStructure = FindStructure( sGridNo, STRUCTURE_OBSTACLE );
 
-	if ( pStructure )
+	while ( pStructure )
 	{
 		if ( pStructure->fFlags & STRUCTURE_FENCE && !(pStructure->fFlags & STRUCTURE_SPECIAL) )
 		{
@@ -157,6 +158,7 @@ BOOLEAN	IsJumpableFencePresentAtGridNo( INT32 sGridNo )
 		{
 			return( TRUE );
 		}
+		pStructure = FindNextStructure( pStructure, STRUCTURE_OBSTACLE );
 	}
 
 	return( FALSE );

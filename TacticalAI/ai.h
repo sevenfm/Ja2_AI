@@ -239,7 +239,8 @@ INT16 InWaterOrGas(SOLDIERTYPE *pSoldier, INT32 sGridno);
 BOOLEAN IsActionAffordable(SOLDIERTYPE *pSoldier, INT8 bAction = AI_ACTION_NONE);
 BOOLEAN InitAI( void );
 
-void MakeClosestEnemyChosenOne();
+// sevenfm_AI: allow excluding a soldier who just failed PanicAI so MakeClosestEnemyChosenOne does not re-pick him
+void MakeClosestEnemyChosenOne(UINT8 ubExcludeID = NOBODY);
 void ManChecksOnFriends(SOLDIERTYPE *pSoldier);
 
 void NewDest(SOLDIERTYPE *pSoldier, INT32 sGridNo);
@@ -324,7 +325,8 @@ void LogKnowledgeInfo(SOLDIERTYPE *pSoldier);
 INT16 MaxNormalVisionDistance( void );
 UINT8 FlankingDirection(SOLDIERTYPE *pSoldier);
 BOOLEAN GuySawEnemy( SOLDIERTYPE * pSoldier, UINT8 ubMax = SEEN_3_TURNS_AGO );
-BOOLEAN GuyHeardEnemy( SOLDIERTYPE * pSoldier, UINT8 ubMax = HEARD_2_TURNS_AGO );
+// sevenfm_AI: use signed INT8 for negative HEARD_* constants (was UINT8, making comparison always FALSE)
+BOOLEAN GuyHeardEnemy( SOLDIERTYPE * pSoldier, INT8 bMax = HEARD_2_TURNS_AGO );
 BOOLEAN CanClimbFlank(SOLDIERTYPE *pSoldier);
 INT32 ClosestSeenThisTurnOpponent(SOLDIERTYPE *pSoldier, INT32 * psGridNo, INT8 * pbLevel);
 INT32 ClosestSeenLastTurnOpponent(SOLDIERTYPE *pSoldier, INT32 * psGridNo, INT8 * pbLevel);
@@ -403,12 +405,36 @@ UINT8 CountTeamNearSpot( INT8 bTeam, INT32 sSpot, UINT8 ubDistance );
 UINT8 CountTeamUnconsciousNearSpot(INT8 bTeam, INT32 sSpot, UINT8 ubDistance);
 UINT8 CountTeamUnderAttack(INT8 bTeam, INT32 sGridNo, INT16 sDistance);
 
+// sevenfm_AI: early-exit boolean equivalents backed by AIQuery::Query::Any() (stops on first match)
+namespace AIQuery
+{
+	BOOLEAN HasSeenEnemiesLastTurn(SOLDIERTYPE *pSoldier, BOOLEAN fOnlyPublicKnown = FALSE);
+	BOOLEAN HasPublicKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance);
+	BOOLEAN HasKnownEnemiesInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom);
+	BOOLEAN HasFriendsInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom);
+	BOOLEAN HasKnownEnemies(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT8 bLevel = -1);
+	BOOLEAN HasFriendsFlankSameSpot(SOLDIERTYPE *pSoldier, INT32 sSpot = NOWHERE);
+	BOOLEAN HasRushAttackFriends(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance);
+	BOOLEAN HasRushAttackTeam(INT8 bTeam);
+	BOOLEAN HasFriendsLastAttackHit(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance);
+	BOOLEAN HasNearbyFriends(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance);
+	BOOLEAN HasNearbyNeutrals(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance);
+	BOOLEAN HasFriendsBetweenMeAndSpotFromSpot(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo);
+	BOOLEAN HasFriendsInDirection(SOLDIERTYPE *pSoldier, UINT8 ubDirection, INT16 sDistance, BOOLEAN fCheckSight);
+	BOOLEAN HasFriendsBlack(SOLDIERTYPE *pSoldier, INT32 sClosestOpponent = NOWHERE);
+	BOOLEAN HasFriendsPossiblySeeFlashlightOpponent(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 ubID);
+	BOOLEAN HasTeamSeeSoldier(INT8 bTeam, SOLDIERTYPE *pSoldier);
+	BOOLEAN HasTeamUnconsciousNearSpot(INT8 bTeam, INT32 sSpot, UINT8 ubDistance);
+	BOOLEAN HasTeamUnderAttack(INT8 bTeam, INT32 sGridNo, INT16 sDistance);
+}
+
 BOOLEAN TeamKnowsSoldier( INT8 bTeam, UINT8 ubID );
 BOOLEAN TeamSeesGridNo( INT8 bTeam, INT32 sGridNo, INT8 bLevel, INT8 bStance );
 BOOLEAN TeamAtGridno( INT8 bTeam, INT32 sGridNo, INT8 bLevel);
 BOOLEAN TeamSawEnemy( INT8 bTeam, UINT8 ubMax = SEEN_3_TURNS_AGO );
 BOOLEAN TeamSawEnemyPublic( INT8 bTeam, UINT8 ubMax = SEEN_3_TURNS_AGO );
-BOOLEAN TeamHeardEnemyPublic(INT8 bTeam, UINT8 ubMax = HEARD_3_TURNS_AGO);
+// sevenfm_AI: use signed INT8 for negative HEARD_* constants (was UINT8, making comparison always FALSE)
+BOOLEAN TeamHeardEnemyPublic(INT8 bTeam, INT8 bMax = HEARD_3_TURNS_AGO);
 UINT8 CorpseWarning( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel);
 UINT16 CorpseMoralePenalty(SOLDIERTYPE *pSoldier);
 INT32	CountCorpses(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, BOOLEAN fCheckSight);
@@ -553,6 +579,25 @@ BOOLEAN EnemyCanAttackSpot( SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel );
 UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
 // sevenfm_AI: widened to UINT16 to preserve flanking bonus above 100
 UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel);
+// sevenfm_AI: shared fast 2.5D LOS and cached actor CTH/vision stats for Pass 1 seek and cover pre-screening
+struct AIFastActorStats
+{
+	UINT16	usGunRangeCells;
+	FLOAT	fScopeMagFactor;
+	INT16	sBaseCTH;
+	INT32	sLastTarget;
+	INT8	bActorLevel;
+	INT16	sVisByLight[16];
+	INT16	sMaxVisByLight[16];
+};
+
+void InitAIFastActorStats(SOLDIERTYPE *pActor, AIFastActorStats *pOut);
+INT16 GetAIFastVisDist(SOLDIERTYPE *pActor, AIFastActorStats *pStats, INT32 sTile, INT8 bLevel, BOOLEAN fMax);
+UINT8 EstimateAIFastCTH(const AIFastActorStats *pAttacker, INT32 sFrom, INT32 sTo, INT8 bTargetLevel, INT16 sDistance, INT16 sDistanceVisible);
+BOOLEAN FastLOS25DCheck(INT32 sStartGridNo, INT8 bStartLevel, UINT8 ubStartStance, INT32 sEndGridNo, INT8 bEndLevel, UINT8 ubEndStance, INT32 iMaxDistTiles, BOOLEAN fThermal);
+void CalcSeekSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 *pubOutDanger, UINT16 *pusOutValue, BOOLEAN *pfOutSightCover);
+BOOLEAN AnyCoverAtSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
+BOOLEAN SightCoverAtSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 ubStance, BOOLEAN fUnlimited);
 // sevenfm_AI: low-threat relaxed cover helpers for seek position advance
 BOOLEAN HasRelaxedSeekCover(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel);
 BOOLEAN SeekHasImpairedOpponent(SOLDIERTYPE *pSoldier);
@@ -599,7 +644,9 @@ enum{
 enum{
 	SPOT_FLAG_NONE = 0,
 	SPOT_FLAG_OBSTACLE = 1,
-	SPOT_FLAG_SMOKE = 2
+	SPOT_FLAG_SMOKE = 2,
+	// sevenfm_AI: allow advance spots within TACTICAL_RANGE / 4 of target (for friendly seek destinations)
+	SPOT_FLAG_ALLOW_CLOSE = 4
 };
 
 // sevenfm_AI: use INT16 action points to prevent signed INT8 overflow/wrap into gubNPCAPBudget
@@ -611,7 +658,14 @@ INT32 EstimatePathCostFromSpot(SOLDIERTYPE* pSoldier, INT32 sDestGridNo, INT32 s
 INT32 FindAdvanceSpot(SOLDIERTYPE *pSoldier, INT32 sTargetSpot, INT8 bAction, UINT8 ubType, BOOLEAN fUnlimited, UINT8 ubSpotFlag = SPOT_FLAG_NONE);
 INT32 FindRetreatSpot(SOLDIERTYPE *pSoldier);
 INT32 FindSafeMedicSpot(SOLDIERTYPE *pSoldier);
-INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo);
+// sevenfm_AI: expose optional improvement percentage and transient committed-seek cache helpers for Black AI
+INT32 FindSeekPositionSpot(SOLDIERTYPE* pSoldier, INT32 sClosestOpponent, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo, INT32 *piPercentBetter = NULL);
+void CommitSeekPosition(SOLDIERTYPE *pSoldier);
+BOOLEAN IsAtSameTurnSeekPosition(SOLDIERTYPE *pSoldier);
+INT32 ReevaluateCachedSeekPosition(SOLDIERTYPE *pSoldier, INT8 &bSeekLevel, INT32 &sSeekClimbGridNo, INT32 *piPercentBetter = NULL);
+// sevenfm_AI: clear transient per-soldier seek-position cache on sector load/AI init
+void ClearSeekPositionCache(void);
+void LogAIComplexityMessage(const CHAR8 *szMessage);
 BOOLEAN CheckSuppressionDirection( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, INT8 bTargetLevel );
 UINT8 AISuppressionEffectiveness(void);
 
@@ -639,6 +693,7 @@ UINT8 AIDirection(INT32 sSpot1, INT32 sSpot2);
 
 void PlayLNL( SOLDIERTYPE* pSoldier );
 
+extern BOOLEAN gfLogsEnabled;
 enum {AI_MSG_START, AI_MSG_DECIDE, AI_MSG_INFO, AI_MSG_TOPIC};
 void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction = -1 );
 void DebugCover( SOLDIERTYPE *pSoldier, STR szOutput );

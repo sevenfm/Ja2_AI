@@ -33,6 +33,164 @@
 #include "Structure Wrap.h"
 #include "Keys.h"
 #include "Rain.h"
+#include "AISoldierQuery.h"
+
+// sevenfm_AI: file-local predicates for unified AIQuery soldier queries
+static BOOLEAN PredFlankNearSpot(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	const INT32 *psSpot = (const INT32 *)pQuery->pContext;
+	return (pFriend->IsFlanking() &&
+		PythSpacesAway(pFriend->sTacticalSpot, *psSpot) < (INT16)(TACTICAL_RANGE / 2)) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredRushAttackActive(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return pFriend->RushAttackActive();
+}
+
+static BOOLEAN PredLastAttackHit(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return (pFriend->LastAttackHit() ||
+		(pFriend->usSoldierFlagMask2 & SOLDIER_SUCCESSFUL_ATTACK) ||
+		pFriend->LastTargetSuppressed()) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredShortRangeWeapon(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return AICheckShortWeaponRange(pFriend);
+}
+
+static BOOLEAN PredGuySawEnemy(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	const UINT8 *pubMax = (const UINT8 *)pQuery->pContext;
+	return GuySawEnemy(pFriend, *pubMax);
+}
+
+static BOOLEAN PredSightFromViewer(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	SOLDIERTYPE *pSoldier = pQuery->pViewer;
+	return LOS_Location(pSoldier->sGridNo, pSoldier->pathing.bLevel, pFriend->sGridNo, pFriend->pathing.bLevel, MAX_VISION_RANGE);
+}
+
+static BOOLEAN PredSeesOpponentLastTurn(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	const SOLDIERTYPE *pOpponent = (const SOLDIERTYPE *)pQuery->pContext;
+	return (pFriend->aiData.bOppList[pOpponent->ubID] >= SEEN_CURRENTLY &&
+		pFriend->aiData.bOppList[pOpponent->ubID] <= SEEN_LAST_TURN) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredFriendBlack(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	const INT32 *psClosestOpponent = (const INT32 *)pQuery->pContext;
+	if (pFriend->bInitialActionPoints <= APBPConstants[AP_MINIMUM])
+	{
+		return FALSE;
+	}
+	INT32 sFriendClosestOpponent = ClosestSeenOpponent(pFriend, NULL, NULL);
+	if (TileIsOutOfBounds(sFriendClosestOpponent) ||
+		PythSpacesAway(*psClosestOpponent, sFriendClosestOpponent) >= DAY_VISION_RANGE / 2)
+	{
+		return FALSE;
+	}
+	return (pFriend->bActionPoints == pFriend->bInitialActionPoints ||
+		pFriend->LastAttackHit() ||
+		(pFriend->usSoldierFlagMask2 & SOLDIER_SUCCESSFUL_ATTACK) ||
+		pFriend->LastTargetSuppressed() ||
+		(!CorpseWarning(pFriend, pFriend->sGridNo, pFriend->pathing.bLevel) &&
+		 !InLightAtNight(pFriend->sGridNo, pFriend->pathing.bLevel) &&
+		 !pFriend->aiData.bUnderFire)) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredRaisedAlertThisTurn(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return pFriend->RaisedAlertThisTurn();
+}
+
+static BOOLEAN PredSeesSoldierIDCurrently(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	const UINT8 *pubID = (const UINT8 *)pQuery->pContext;
+	return (pFriend->aiData.bOppList[*pubID] == SEEN_CURRENTLY) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredInCombat(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return (pFriend->aiData.bAlertStatus == STATUS_BLACK ||
+		GuySawEnemy(pFriend, SEEN_LAST_TURN)) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredDownedOrDying(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return (pFriend->stats.bLife > 0 &&
+		(pFriend->stats.bLife < OKLIFE || pFriend->bCollapsed || pFriend->bBreathCollapsed)) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredUnderAttack(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return (pFriend->aiData.bUnderFire || pFriend->aiData.bShock > 0) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredActiveRadioOp(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return pFriend->CanUseRadio(FALSE);
+}
+
+static BOOLEAN PredScanningRadioOp(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return (pFriend->CanUseRadio(FALSE) && pFriend->IsScanning()) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredListeningRadioOp(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return (pFriend->CanUseRadio(FALSE) && pFriend->IsListening()) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredJammingRadioOp(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return (pFriend->CanUseRadio(FALSE) && pFriend->IsJamming()) ? TRUE : FALSE;
+}
+
+struct CanRushFriendContext
+{
+	INT16   sMaxPathAP;
+	BOOLEAN fCheckStopSeek;
+	BOOLEAN fCheckBlack;
+};
+
+static BOOLEAN PredCanRushAttackFriend(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	const CanRushFriendContext *pCtx = (const CanRushFriendContext *)pQuery->pContext;
+	if (!CanRushAttack(pFriend) ||
+		(pCtx->fCheckStopSeek && pFriend->StopSeekValue() <= 0) ||
+		(pCtx->fCheckBlack && pFriend->aiData.bOppCnt <= 0 && !GuySawEnemy(pFriend, SEEN_LAST_TURN)))
+	{
+		return FALSE;
+	}
+	INT16 iPathCost = 0;
+	if (pCtx->sMaxPathAP > 0)
+	{
+		BOOLEAN fClimbingNecessary = FALSE;
+		INT32 sClimbGridNo = NOWHERE;
+		iPathCost = EstimatePathCostToLocation(pQuery->pViewer, pFriend->sGridNo, pFriend->pathing.bLevel, TRUE, &fClimbingNecessary, &sClimbGridNo);
+	}
+	return (iPathCost <= pCtx->sMaxPathAP) ? TRUE : FALSE;
+}
+
+static BOOLEAN PredCanRushAttack(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
+{
+	(void)pQuery;
+	return CanRushAttack(pFriend);
+}
 
 INT32 ClosestReachableFriendInTrouble(SOLDIERTYPE *pSoldier, BOOLEAN * pfClimbingNecessary)
 {
@@ -197,7 +355,8 @@ INT32 ClosestReachableFriendInTrouble(SOLDIERTYPE *pSoldier, BOOLEAN * pfClimbin
 			InARoom(pSoldier->sGridNo, NULL) &&
 			!InARoom(pFriend->sGridNo, NULL) &&
 			!AIRoleMedic(pSoldier) &&
-			(CountSeenEnemiesLastTurn(pSoldier, TRUE) > 0 || !TileIsOutOfBounds(sClosestKnownOpponentSoldier) && sClosestOpponentDistanceSoldier < DAY_VISION_RANGE * 2))
+			// sevenfm_AI: early-exit query
+			(AIQuery::HasSeenEnemiesLastTurn(pSoldier, TRUE) || !TileIsOutOfBounds(sClosestKnownOpponentSoldier) && sClosestOpponentDistanceSoldier < DAY_VISION_RANGE * 2))
 		{
 			continue;
 		}
@@ -836,30 +995,14 @@ UINT8 GetClosestOfficerSoldierID( SOLDIERTYPE * pSoldier, INT16 aRange, UINT8 au
 // sevenfm: count nearby friend soldiers
 UINT8 CountNearbyFriends( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance )
 {
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Friends(pSoldier).OkLife().Near(sGridNo, sDistance).Count();
+}
 
-	// safety check
-	if( !pSoldier )
-		return 0;
-
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ pSoldier->bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];
-		// Make sure that character is alive, not too shocked, and conscious, and of higher experience level
-		// than the character being suppressed.
-		if( pFriend &&
-			pFriend != pSoldier && 
-			pFriend->bActive && 
-			pFriend->stats.bLife >= OKLIFE &&
-			PythSpacesAway( sGridNo, pFriend->sGridNo ) <= sDistance )
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasNearbyFriends(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance)
+{
+	return AIQuery::Friends(pSoldier).OkLife().Near(sGridNo, sDistance).Any();
 }
 
 // sevenfm: find leader with highest skills and experience level
@@ -2161,7 +2304,8 @@ void UpdateAdaptiveGarrisonAI(void)
 	}
 
 	if (gTacticalStatus.ubAdaptiveGarrisonAI == ADAPTIVE_GARRISON_AI_AGGRESSIVE &&
-		CountRushAttackTeam(ENEMY_TEAM) == 0 &&
+		// sevenfm_AI: early-exit query
+		!AIQuery::HasRushAttackTeam(ENEMY_TEAM) &&
 		Chance(5))
 	{
 		if (!fThreatsCalculated)
@@ -2257,58 +2401,20 @@ BOOLEAN GarrisonDefendBuildings(SOLDIERTYPE *pSoldier)
 // count neutral civilians
 UINT8 CountNearbyNeutrals( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance )
 {
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Neutrals(pSoldier).OkLife().Near(sGridNo, sDistance).Count();
+}
 
-	// safety check
-	if( !pSoldier )
-		return 0;
-
-	for ( UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
-	{
-		pFriend = MercSlots[ uiLoop ];
-
-		if( pFriend &&
-			pFriend != pSoldier && 
-			pFriend->bActive && 
-			pFriend->stats.bLife >= OKLIFE &&
-			CONSIDERED_NEUTRAL(pSoldier, pFriend) &&
-			PythSpacesAway( sGridNo, pFriend->sGridNo ) <= sDistance )
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasNearbyNeutrals(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance)
+{
+	return AIQuery::Neutrals(pSoldier).OkLife().Near(sGridNo, sDistance).Any();
 }
 
 UINT8 CountNearbyFriendsOnRoof( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance )
 {
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
-
-	// safety check
-	if( !pSoldier )
-		return 0;
-
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ pSoldier->bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];
-		// Make sure that character is alive, not too shocked, and conscious, and of higher experience level
-		// than the character being suppressed.
-		if( pFriend &&
-			pFriend != pSoldier && 
-			pFriend->bActive && 
-			pFriend->stats.bLife >= OKLIFE &&
-			PythSpacesAway( sGridNo, pFriend->sGridNo ) <= sDistance &&
-			pFriend->pathing.bLevel > 0)
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Friends(pSoldier).OkLife().Near(sGridNo, sDistance).OnRoof().Count();
 }
 
 // sevenfm: new AI morale calculation
@@ -2543,7 +2649,8 @@ INT8 CalcMorale(SOLDIERTYPE *pSoldier)
 	INT32 sClosestThreat = ClosestKnownOpponent(pSoldier, NULL, NULL, &ubClosestOpponentID);
 	INT32 sClosestSeenThreat = ClosestSeenLastTurnOpponent(pSoldier, NULL, NULL);
 
-	if (CountFriendsFlankSameSpot(pSoldier) > 0 &&
+	// sevenfm_AI: early-exit query
+	if (AIQuery::HasFriendsFlankSameSpot(pSoldier) &&
 		SafeSpot(pSoldier, pSoldier->sGridNo) &&
 		!TileIsOutOfBounds(sClosestThreat) &&
 		PythSpacesAway(pSoldier->sGridNo, sClosestThreat) <= AIGunRange(pSoldier) &&
@@ -2555,7 +2662,8 @@ INT8 CalcMorale(SOLDIERTYPE *pSoldier)
 	
 	// if last attack of this soldier hit enemy - increase morale
 	// bonus if last target is unconscious or suppressed
-	if (pSoldier->LastAttackHit() || pSoldier->LastTargetCollapsed() || pSoldier->LastTargetSuppressed() || CountFriendsLastAttackHit(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE) > 0)
+	// sevenfm_AI: early-exit query
+	if (pSoldier->LastAttackHit() || pSoldier->LastTargetCollapsed() || pSoldier->LastTargetSuppressed() || AIQuery::HasFriendsLastAttackHit(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE))
 	{
 		bMoraleCategory++;
 	}
@@ -2618,12 +2726,13 @@ INT8 CalcMorale(SOLDIERTYPE *pSoldier)
 		AggressiveAI(pSoldier) &&
 		!MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) &&
 		//!AICheckSuccessfulAttack(pSoldier, TRUE) &&
-		(!CountFriendsBlack(pSoldier, sClosestThreat) || AISpecialRole(pSoldier)) &&
+		// sevenfm_AI: early-exit queries
+		(!AIQuery::HasFriendsBlack(pSoldier, sClosestThreat) || AISpecialRole(pSoldier)) &&
 		(!AICheckWeOutnumber(pSoldier, sClosestThreat) || AISpecialRole(pSoldier)) &&
 		(SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, FALSE) || AnyCoverAtSpot(pSoldier, pSoldier->sGridNo) && SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, FALSE)) &&
 		(GuySawEnemy(pSoldier) && !TileIsOutOfBounds(sClosestSeenThreat) && PythSpacesAway(pSoldier->sGridNo, sClosestSeenThreat) <= AIGunRange(pSoldier) ||
 		CanSeeEnemyAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND) && PythSpacesAway(pSoldier->sGridNo, sClosestThreat) <= AIGunRange(pSoldier)) &&
-		(CountFriendsFlankSameSpot(pSoldier) > 0 || InARoom(pSoldier->sGridNo, NULL) || AISpecialRole(pSoldier)))
+		(AIQuery::HasFriendsFlankSameSpot(pSoldier) || InARoom(pSoldier->sGridNo, NULL) || AISpecialRole(pSoldier)))
 	{
 		bMoraleCategory = min(bMoraleCategory, MORALE_CONFIDENT);
 	}
@@ -2631,7 +2740,8 @@ INT8 CalcMorale(SOLDIERTYPE *pSoldier)
 	// limit AI morale when cannot advance
 	if (pSoldier->bTeam == ENEMY_TEAM &&
 		pSoldier->StopSeekValue() > 0 &&
-		CountFriendsBlack(pSoldier) == 0 &&
+		// sevenfm_AI: early-exit query
+		!AIQuery::HasFriendsBlack(pSoldier) &&
 		SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, FALSE) &&
 		(InARoom(pSoldier->sGridNo, NULL) || AnyCoverAtSpot(pSoldier, pSoldier->sGridNo) || SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_STAND, TRUE)))
 	{
@@ -2643,7 +2753,8 @@ INT8 CalcMorale(SOLDIERTYPE *pSoldier)
 		(AIRoleMedic(pSoldier) || AISpecialRole(pSoldier)) &&
 		!pSoldier->RushAttackAdvance() &&
 		!MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE) &&
-		CountNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE) > 0 &&
+		// sevenfm_AI: early-exit query
+		AIQuery::HasNearbyFriends(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE) &&
 		!TileIsOutOfBounds(sClosestThreat) && 
 		PythSpacesAway(pSoldier->sGridNo, sClosestThreat) <= AIGunRange(pSoldier))
 	{
@@ -2680,7 +2791,7 @@ INT8 CalcMorale(SOLDIERTYPE *pSoldier)
 		fGarrisonDefense && 
 		!pSoldier->RushAttackActive() &&
 		!pSoldier->HasAdrenalineEffect() &&
-		InARoom(pSoldier->sGridNo, NULL))
+		(InARoom(pSoldier->sGridNo, NULL) || !AICheckSuccessfulAttack(pSoldier, TRUE)))
 		//!(AICheckSuccessfulAttack(pSoldier, TRUE) && CountFriendsBlack(pSoldier) > 1))
 	{
 		bMoraleCategory = min(bMoraleCategory, MORALE_CONFIDENT);
@@ -3138,168 +3249,119 @@ void SetTeamHalfAP( INT8 bTeam )
 	}
 }
 
-UINT8 CountFriendsFlankSameSpot( SOLDIERTYPE *pSoldier, INT32 sSpot )
+// sevenfm_AI: shared helper for Count/HasFriendsFlankSameSpot
+static UINT8 EvalFriendsFlankSameSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubLimit)
 {
 	CHECKF(pSoldier);
 
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
-
-	UINT8 ubFlankLeft = 0;
-	UINT8 ubFlankRight = 0;
-
-	if( TileIsOutOfBounds(sSpot) )
+	if (TileIsOutOfBounds(sSpot))
 	{
-		sSpot = ClosestKnownOpponent( pSoldier, NULL, NULL );
+		sSpot = ClosestKnownOpponent(pSoldier, NULL, NULL);
 	}
-
-	if(TileIsOutOfBounds(sSpot))
+	if (TileIsOutOfBounds(sSpot))
 	{
 		return 0;
 	}
 
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ pSoldier->bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.AlertStatus(STATUS_RED)
+		.MobileOrders()
+		.Filter(PredFlankNearSpot, &sSpot)
+		.Count(ubLimit);
+}
 
-		if (pFriend &&
-			pFriend != pSoldier && 
-			pFriend->bActive && 
-			pFriend->stats.bLife >= OKLIFE &&
-			pFriend->aiData.bAlertStatus == STATUS_RED &&
-			pFriend->aiData.bOrders > ONGUARD)
-		{
-			// check if this friend flanks around the same spot
-			if (pFriend->IsFlanking() &&
-				PythSpacesAway(pFriend->sTacticalSpot, sSpot) < (INT16)(TACTICAL_RANGE / 2))
-			{
-				if (pFriend->bTacticalOrder == TACTICAL_ORDER_FLANK_LEFT)
-				{
-					ubFlankLeft++;
-				}
-				else
-				{
-					ubFlankRight++;
-				}
-			}
-		}
-	}
+UINT8 CountFriendsFlankSameSpot( SOLDIERTYPE *pSoldier, INT32 sSpot )
+{
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return EvalFriendsFlankSameSpot(pSoldier, sSpot, 255);
+}
 
-	return ubFlankLeft + ubFlankRight;
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasFriendsFlankSameSpot(SOLDIERTYPE *pSoldier, INT32 sSpot)
+{
+	return EvalFriendsFlankSameSpot(pSoldier, sSpot, 1) > 0 ? TRUE : FALSE;
 }
 
 UINT8 CountRushAttackFriends(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance)
 {
 	CHECKF(pSoldier);
 
-	if (TileIsOutOfBounds(sSpot))
-	{
-		return 0;
-	}
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.Near(sSpot, sDistance)
+		.Filter(PredRushAttackActive)
+		.Count();
+}
 
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasRushAttackFriends(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance)
+{
+	CHECKF(pSoldier);
 
-	// Run through each friendly.
-	for (UINT8 iCounter = gTacticalStatus.Team[pSoldier->bTeam].bFirstID; iCounter <= gTacticalStatus.Team[pSoldier->bTeam].bLastID; iCounter++)
-	{
-		pFriend = MercPtrs[iCounter];
-
-		if (pFriend &&
-			pFriend != pSoldier &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			pFriend->RushAttackActive() &&
-			PythSpacesAway(sSpot, pFriend->sGridNo) <= sDistance)
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.Near(sSpot, sDistance)
+		.Filter(PredRushAttackActive)
+		.Any();
 }
 
 UINT8 CountRushAttackTeam(INT8 bTeam)
 {
-	if (bTeam < 0 || bTeam >= MAXTEAMS)
-	{
-		return 0;
-	}
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.Filter(PredRushAttackActive)
+		.Count();
+}
 
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
-
-	// Run through each friendly.
-	for (UINT8 iCounter = gTacticalStatus.Team[bTeam].bFirstID; iCounter <= gTacticalStatus.Team[bTeam].bLastID; iCounter++)
-	{
-		pFriend = MercPtrs[iCounter];
-
-		if (pFriend &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			pFriend->RushAttackActive())
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasRushAttackTeam(INT8 bTeam)
+{
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.Filter(PredRushAttackActive)
+		.Any();
 }
 
 UINT8 CountFriendsLastAttackHit( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance )
 {
 	CHECKF(pSoldier);
 
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.MobileOrders()
+		.Near(sGridNo, sDistance)
+		.Filter(PredLastAttackHit)
+		.Count();
+}
 
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ pSoldier->bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasFriendsLastAttackHit(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance)
+{
+	CHECKF(pSoldier);
 
-		if (pFriend &&
-			pFriend != pSoldier &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			pFriend->aiData.bOrders > ONGUARD &&
-			PythSpacesAway( sGridNo, pFriend->sGridNo ) <= sDistance &&
-			// sevenfm_AI: LastAttackHit() returns BOOLEAN, comparing != NOWHERE (-1) was always true
-			(pFriend->LastAttackHit() || pFriend->usSoldierFlagMask2 & SOLDIER_SUCCESSFUL_ATTACK || pFriend->LastTargetSuppressed()))
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.MobileOrders()
+		.Near(sGridNo, sDistance)
+		.Filter(PredLastAttackHit)
+		.Any();
 }
 
 UINT8 CountFriendsShortRangeWeapon(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 sDistance)
 {
 	CHECKF(pSoldier);
 
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
-
-	// Run through each friendly.
-	for (UINT8 iCounter = gTacticalStatus.Team[pSoldier->bTeam].bFirstID; iCounter <= gTacticalStatus.Team[pSoldier->bTeam].bLastID; iCounter++)
-	{
-		pFriend = MercPtrs[iCounter];
-
-		if (pFriend &&
-			pFriend != pSoldier &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			pFriend->aiData.bOrders > ONGUARD &&
-			PythSpacesAway(sGridNo, pFriend->sGridNo) <= sDistance &&
-			AICheckShortWeaponRange(pFriend))
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.MobileOrders()
+		.Near(sGridNo, sDistance)
+		.Filter(PredShortRangeWeapon)
+		.Count();
 }
 
 void StartRushAttackTeam(INT8 bTeam, INT32 sSpot)
@@ -3364,7 +3426,8 @@ BOOLEAN TryOfficerBuildingDefenseRush(SOLDIERTYPE *pSoldier, INT32 sEnemySpot)
 		pSoldier->bBlindedCounter > 0 ||
 		!IsActionAffordable(pSoldier, AI_ACTION_FAKE_ALERT) ||
 		!AIRoleOfficer(pSoldier) ||
-		CountRushAttackTeam(ENEMY_TEAM) > 0 ||
+		// sevenfm_AI: early-exit query
+		AIQuery::HasRushAttackTeam(ENEMY_TEAM) ||
 		TileIsOutOfBounds(sEnemySpot))
 	{
 		return FALSE;
@@ -3472,411 +3535,237 @@ UINT8 CountFriendsSeenEnemy( SOLDIERTYPE *pSoldier, INT16 sDistance, UINT8 ubMax
 {
 	CHECKF(pSoldier);
 
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
-
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ pSoldier->bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];
-
-		if (pFriend &&
-			pFriend != pSoldier &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			PythSpacesAway( pSoldier->sGridNo, pFriend->sGridNo ) <= sDistance &&
-			GuySawEnemy(pFriend, ubMax))
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.Near(pSoldier->sGridNo, sDistance)
+		.Filter(PredGuySawEnemy, &ubMax)
+		.Count();
 }
 
 // sevenfm: check friendly soldiers between me and noise gridno
 // count only friends that are active and not stationary/onguard/sniper
-UINT8 CountFriendsBetweenMeAndSpotFromSpot( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo )
+static UINT8 EvalFriendsBetweenMeAndSpot(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, UINT8 ubLimit)
 {
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendDir, ubMyDir;
-	UINT8 ubFriends = 0;
-
 	CHECKF(pSoldier);
 
-	if( TileIsOutOfBounds(sTargetGridNo) )
+	if (TileIsOutOfBounds(sTargetGridNo))
 	{
 		return 0;
 	}
 
-	ubMyDir = AIDirection(sTargetGridNo, pSoldier->sGridNo);
+	UINT8 ubMyDir = AIDirection(sTargetGridNo, pSoldier->sGridNo);
+	INT16 sMyDist = (INT16)PythSpacesAway(sTargetGridNo, pSoldier->sGridNo);
 
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ pSoldier->bTeam ].bLastID ; iCounter ++ )
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.MinHalfLife()
+		.MobileOrders()
+		.InDirection(sTargetGridNo, ubMyDir, TRUE)
+		.NearStrict(sTargetGridNo, sMyDist)
+		.Count(ubLimit);
+}
+
+UINT8 CountFriendsBetweenMeAndSpotFromSpot( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo )
+{
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return EvalFriendsBetweenMeAndSpot(pSoldier, sTargetGridNo, 255);
+}
+
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasFriendsBetweenMeAndSpotFromSpot(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
+{
+	return EvalFriendsBetweenMeAndSpot(pSoldier, sTargetGridNo, 1) > 0 ? TRUE : FALSE;
+}
+
+static UINT8 EvalFriendsInDirection(SOLDIERTYPE *pSoldier, UINT8 ubDirection, INT16 sDistance, BOOLEAN fCheckSight, UINT8 ubLimit)
+{
+	CHECKF(pSoldier);
+
+	AIQuery::Query q = AIQuery::Friends(pSoldier)
+		.OkLife()
+		.Near(pSoldier->sGridNo, sDistance)
+		.InDirection(pSoldier->sGridNo, ubDirection, FALSE);
+
+	if (fCheckSight)
 	{
-		pFriend = MercPtrs[ iCounter ];
-
-		if( !pFriend )
-		{
-			continue;
-		}
-
-		ubFriendDir = AIDirection(sTargetGridNo, pFriend->sGridNo);
-
-		if (pFriend != pSoldier &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			pFriend->stats.bLife >= pFriend->stats.bLifeMax/2 &&
-			pFriend->aiData.bOrders > ONGUARD &&
-			(ubFriendDir == ubMyDir || ubFriendDir == gOneCDirection[ubMyDir] || ubFriendDir == gOneCCDirection[ubMyDir]) &&
-			PythSpacesAway( sTargetGridNo, pFriend->sGridNo) < PythSpacesAway(sTargetGridNo, pSoldier->sGridNo) )
-		{
-			ubFriends++;
-		}
+		q = q.Filter(PredSightFromViewer);
 	}
 
-	return ubFriends;
+	return q.Count(ubLimit);
 }
 
 UINT8 CountFriendsInDirection( SOLDIERTYPE *pSoldier, UINT8 ubDirection, INT16 sDistance, BOOLEAN fCheckSight )
 {
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriends = 0;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return EvalFriendsInDirection(pSoldier, ubDirection, sDistance, fCheckSight, 255);
+}
 
-	CHECKF(pSoldier);
-
-	if( ubDirection == DIRECTION_IRRELEVANT )
-	{
-		return 0;
-	}
-
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ pSoldier->bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];
-
-		if (pFriend &&
-			pFriend != pSoldier &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			AIDirection(pSoldier->sGridNo, pFriend->sGridNo) == ubDirection &&
-			PythSpacesAway( pSoldier->sGridNo, pFriend->sGridNo) <= sDistance &&
-			(!fCheckSight || LOS_Location(pSoldier->sGridNo, pSoldier->pathing.bLevel, pFriend->sGridNo, pFriend->pathing.bLevel, MAX_VISION_RANGE)) )
-		{
-			ubFriends++;
-		}
-	}
-
-	return ubFriends;
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasFriendsInDirection(SOLDIERTYPE *pSoldier, UINT8 ubDirection, INT16 sDistance, BOOLEAN fCheckSight)
+{
+	return EvalFriendsInDirection(pSoldier, ubDirection, sDistance, fCheckSight, 1) > 0 ? TRUE : FALSE;
 }
 
 UINT8 CountFriendsInDirectionFromSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubDirection, INT16 sDistance)
 {
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriends = 0;
-
 	CHECKF(pSoldier);
 
-	if (ubDirection == DIRECTION_IRRELEVANT)
-	{
-		return 0;
-	}
-
-	// Run through each friendly.
-	for (UINT8 iCounter = gTacticalStatus.Team[pSoldier->bTeam].bFirstID; iCounter <= gTacticalStatus.Team[pSoldier->bTeam].bLastID; iCounter++)
-	{
-		pFriend = MercPtrs[iCounter];
-
-		if (pFriend &&
-			pFriend != pSoldier &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			AIDirection(sSpot, pFriend->sGridNo) == ubDirection &&
-			PythSpacesAway(sSpot, pFriend->sGridNo) <= sDistance)
-		{
-			ubFriends++;
-		}
-	}
-
-	return ubFriends;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.Near(sSpot, sDistance)
+		.InDirection(sSpot, ubDirection, FALSE)
+		.Count();
 }
 
 UINT8 CountFriendsCoverDirection( SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sHisGridNo, UINT8 ubCheckDir )
 {
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendDir;
-	UINT8 ubFriends = 0;
-
 	CHECKF(pSoldier);
 	CHECKF(pOpponent);
 
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ pSoldier->bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];
-
-		if(!pFriend)
-		{
-			continue;
-		}
-
-		ubFriendDir = AIDirection(sHisGridNo, pFriend->sGridNo);
-
-		// check that friend is in contact with this enemy and has same direction from him as specified gridno
-		if (pFriend != pSoldier &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			pFriend->aiData.bOppList[pOpponent->ubID] >= SEEN_CURRENTLY &&
-			pFriend->aiData.bOppList[pOpponent->ubID] <= SEEN_LAST_TURN &&			
-			ubFriendDir == ubCheckDir )
-		{
-			ubFriends++;
-		}
-	}
-
-	return ubFriends;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.InDirection(sHisGridNo, ubCheckDir, FALSE)
+		.Filter(PredSeesOpponentLastTurn, pOpponent)
+		.Count();
 }
 
 // count mobile friends that are in BLACK state and not in a dangerous place or have 3/4 APs or hit enemy recently
 // this is mostly used to check if we can cross dangerous area (in light at night or fresh corpses)
-UINT8 CountFriendsBlack( SOLDIERTYPE *pSoldier, INT32 sClosestOpponent )
+static UINT8 EvalFriendsBlack(SOLDIERTYPE *pSoldier, INT32 sClosestOpponent, UINT8 ubLimit)
 {
 	CHECKF(pSoldier);
 
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
-	INT32 sFriendClosestOpponent;
-
 	// by default, use closest known opponent
-	if( sClosestOpponent == NOWHERE )
+	if (sClosestOpponent == NOWHERE)
 	{
-		sClosestOpponent = ClosestKnownOpponent( pSoldier, NULL, NULL );
+		sClosestOpponent = ClosestKnownOpponent(pSoldier, NULL, NULL);
 	}
 
-	if(TileIsOutOfBounds(sClosestOpponent))
+	if (TileIsOutOfBounds(sClosestOpponent))
 	{
 		return 0;
 	}
 
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ pSoldier->bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ pSoldier->bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];		
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.NotCowering()
+		.NotUnconscious()
+		.AlertStatus(STATUS_BLACK)
+		.OverHalfLife()
+		.Filter(PredFriendBlack, &sClosestOpponent)
+		.Count(ubLimit);
+}
 
-		// Make sure that character is alive, not too shocked, and conscious
-		if (pFriend &&
-			pFriend != pSoldier &&
-			pFriend->bActive &&	
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->IsCowering() &&
-			!pFriend->IsUnconscious())
-		{
-			//sFriendClosestOpponent = ClosestKnownOpponent( pFriend, NULL, NULL );
-			sFriendClosestOpponent = ClosestSeenOpponent( pFriend, NULL, NULL );
-			if(!TileIsOutOfBounds(sFriendClosestOpponent) &&
-				PythSpacesAway( sClosestOpponent, sFriendClosestOpponent ) < DAY_VISION_RANGE / 2 &&
-				pFriend->aiData.bAlertStatus == STATUS_BLACK &&
-				pFriend->stats.bLife > pFriend->stats.bLifeMax / 2 &&
-				pFriend->bInitialActionPoints > APBPConstants[AP_MINIMUM] &&
-				(	pFriend->bActionPoints == pFriend->bInitialActionPoints ||
-					pFriend->LastAttackHit() ||
-					pFriend->usSoldierFlagMask2 & SOLDIER_SUCCESSFUL_ATTACK ||
-					pFriend->LastTargetSuppressed() ||
-					//GetNearestRottingCorpseAIWarning( pFriend->sGridNo ) == 0 &&
-					!CorpseWarning(pFriend, pFriend->sGridNo, pFriend->pathing.bLevel) && !InLightAtNight(pFriend->sGridNo, pFriend->pathing.bLevel ) && !pFriend->aiData.bUnderFire )
-				)
-			{
-				ubFriendCount++;
-			}
-		}
-	}
+UINT8 CountFriendsBlack( SOLDIERTYPE *pSoldier, INT32 sClosestOpponent )
+{
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return EvalFriendsBlack(pSoldier, sClosestOpponent, 255);
+}
 
-	return ubFriendCount;
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasFriendsBlack(SOLDIERTYPE *pSoldier, INT32 sClosestOpponent)
+{
+	return EvalFriendsBlack(pSoldier, sClosestOpponent, 1) > 0 ? TRUE : FALSE;
 }
 
 UINT8 CountFriendsUsedRadio(SOLDIERTYPE *pSoldier, INT16 sDistance)
 {
 	CHECKF(pSoldier);
-	SOLDIERTYPE *pFriend;
-	UINT8 ubFriendCount = 0;
 
-	// Run through each friendly.
-	for (UINT8 iCounter = gTacticalStatus.Team[pSoldier->bTeam].bFirstID; iCounter <= gTacticalStatus.Team[pSoldier->bTeam].bLastID; iCounter++)
-	{
-		pFriend = MercPtrs[iCounter];
-
-		// Make sure that character is alive, not too shocked, and conscious
-		if (pFriend &&
-			pFriend != pSoldier &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			pFriend->RaisedAlertThisTurn())
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+	// sevenfm_AI: delegate to unified AIQuery engine and apply previously ignored sDistance filter
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.Near(pSoldier->sGridNo, sDistance)
+		.Filter(PredRaisedAlertThisTurn)
+		.Count();
 }
 
 UINT8 CountTeamSeeSoldier( INT8 bTeam, SOLDIERTYPE *pSoldier )
 {
-	SOLDIERTYPE *pFriend;
-	UINT16 cnt;
-	UINT8 ubFriends = 0;
-
 	CHECKF(pSoldier);
 
-	if( bTeam >= MAXTEAMS )
-	{
-		return 0;
-	}
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
+	UINT8 ubTargetID = pSoldier->ubID;
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.NotUnconscious()
+		.NotPOW()
+		.Filter(PredSeesSoldierIDCurrently, &ubTargetID)
+		.Count();
+}
 
-	for ( cnt = gTacticalStatus.Team[ bTeam ].bFirstID; cnt <= gTacticalStatus.Team[ bTeam ].bLastID; cnt++ )
-	{
-		pFriend = MercPtrs[ cnt ];
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasTeamSeeSoldier(INT8 bTeam, SOLDIERTYPE *pSoldier)
+{
+	CHECKF(pSoldier);
 
-		if( pFriend->bActive &&
-			pFriend->bInSector &&
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->IsPOW() &&
-			!pFriend->bCollapsed &&
-			!pFriend->bBreathCollapsed )
-		{
-			if (pFriend->aiData.bOppList[ pSoldier->ubID ] == SEEN_CURRENTLY )
-				//pFriend->aiData.bOppList[ pSoldier->ubID ] == SEEN_THIS_TURN )
-			{
-				ubFriends++;
-			}
-		}
-	}	
-
-	return ubFriends;
+	UINT8 ubTargetID = pSoldier->ubID;
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.NotUnconscious()
+		.NotPOW()
+		.Filter(PredSeesSoldierIDCurrently, &ubTargetID)
+		.Any();
 }
 
 UINT8 CountFriendsSeeOpponent(SOLDIERTYPE *pSoldier, UINT8 ubOpponentID)
 {
-	SOLDIERTYPE *pFriend;
-	UINT16 cnt;
-	UINT8 ubFriends = 0;
-
 	CHECKF(pSoldier);
 
-	for (cnt = gTacticalStatus.Team[pSoldier->bTeam].bFirstID; cnt <= gTacticalStatus.Team[pSoldier->bTeam].bLastID; cnt++)
+	if (ubOpponentID >= TOTAL_SOLDIERS)
 	{
-		pFriend = MercPtrs[cnt];
-
-		if (pFriend->bActive &&
-			pFriend->bInSector &&
-			pFriend != pSoldier &&
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->IsPOW() &&
-			!pFriend->bCollapsed &&
-			!pFriend->bBreathCollapsed)
-		{
-			if (pFriend->aiData.bOppList[ubOpponentID] == SEEN_CURRENTLY)
-			{
-				ubFriends++;
-			}
-		}
+		return 0;
 	}
 
-	return ubFriends;
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.NotUnconscious()
+		.NotPOW()
+		.Filter(PredSeesSoldierIDCurrently, &ubOpponentID)
+		.Count();
 }
 
 UINT8 CountTeamNearSpot( INT8 bTeam, INT32 sSpot, UINT8 ubDistance )
 {
-	SOLDIERTYPE *pFriend;
-	UINT16 cnt;
-	UINT8 ubFriends = 0;
-
-	if (bTeam >= MAXTEAMS || TileIsOutOfBounds(sSpot))
-	{
-		return 0;
-	}
-
-	for ( cnt = gTacticalStatus.Team[ bTeam ].bFirstID; cnt <= gTacticalStatus.Team[ bTeam ].bLastID; cnt++ )
-	{
-		pFriend = MercPtrs[ cnt ];
-
-		if( pFriend->bActive &&
-			pFriend->bInSector &&
-			pFriend->stats.bLife >= OKLIFE)
-		{
-			if ( !TileIsOutOfBounds(pFriend->sGridNo) && PythSpacesAway(pFriend->sGridNo, sSpot) <= ubDistance )
-			{
-				ubFriends++;
-			}
-		}
-	}	
-
-	return ubFriends;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.Near(sSpot, (INT16)ubDistance)
+		.Count();
 }
 
 UINT8 CountTeamUnconsciousNearSpot(INT8 bTeam, INT32 sSpot, UINT8 ubDistance)
 {
-	SOLDIERTYPE *pFriend;
-	UINT16 cnt;
-	UINT8 ubFriends = 0;
+	// sevenfm_AI: include dying soldiers (0 < bLife < OKLIFE) as well as collapsed/breath-collapsed
+	return AIQuery::Team(bTeam)
+		.Near(sSpot, (INT16)ubDistance)
+		.Filter(PredDownedOrDying)
+		.Count();
+}
 
-	if (bTeam >= MAXTEAMS || TileIsOutOfBounds(sSpot))
-	{
-		return 0;
-	}
-
-	for (cnt = gTacticalStatus.Team[bTeam].bFirstID; cnt <= gTacticalStatus.Team[bTeam].bLastID; cnt++)
-	{
-		pFriend = MercPtrs[cnt];
-
-		if (pFriend->bActive &&
-			pFriend->bInSector &&
-			pFriend->stats.bLife >= OKLIFE &&
-			(pFriend->bCollapsed || pFriend->bBreathCollapsed))
-		{
-			if (!TileIsOutOfBounds(pFriend->sGridNo) && PythSpacesAway(pFriend->sGridNo, sSpot) <= ubDistance)
-			{
-				ubFriends++;
-			}
-		}
-	}
-
-	return ubFriends;
+// sevenfm_AI: early-exit boolean helper (includes dying soldiers as well as collapsed)
+BOOLEAN AIQuery::HasTeamUnconsciousNearSpot(INT8 bTeam, INT32 sSpot, UINT8 ubDistance)
+{
+	return AIQuery::Team(bTeam)
+		.Near(sSpot, (INT16)ubDistance)
+		.Filter(PredDownedOrDying)
+		.Any();
 }
 
 // count friends in black state or those who seen enemy last turn
 UINT8 CountTeamCombat( INT8 bTeam )
 {
-	if(bTeam >= MAXTEAMS)
-	{
-		return 0;
-	}
-
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
-
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];		
-
-		// Make sure that character is alive, not too shocked, and conscious
-		if( pFriend &&
-			pFriend->bActive &&
-			pFriend->bInSector &&
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->bCollapsed &&
-			!pFriend->bBreathCollapsed &&
-			!pFriend->IsPOW() )
-		{
-			if(	pFriend->aiData.bAlertStatus == STATUS_BLACK ||
-				GuySawEnemy(pFriend, SEEN_LAST_TURN) )
-			{
-				ubFriendCount++;
-			}
-		}
-	}
-
-	return ubFriendCount;
+	// sevenfm_AI: delegate to unified AIQuery engine; align with IsUnconscious() used by opplist.cpp
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.NotUnconscious()
+		.NotPOW()
+		.Filter(PredInCombat)
+		.Count();
 }
 
 INT16 DistanceToClosestNotSeekEnemyFriend( SOLDIERTYPE *pSoldier, INT32 sGridNo )
@@ -3915,48 +3804,24 @@ INT16 DistanceToClosestNotSeekEnemyFriend( SOLDIERTYPE *pSoldier, INT32 sGridNo 
 // count all soldiers that can possibly participate in combat on any side
 UINT8 CountNotNeutral(void)
 {
-	UINT32		uiLoop;
-	SOLDIERTYPE *pOpponent;
-	UINT8 ubNum = 0;
-
-	for (uiLoop = 0; uiLoop < guiNumMercSlots; ++uiLoop)
-	{
-		pOpponent = MercSlots[uiLoop];
-
-		if (!pOpponent || !pOpponent->bActive || !pOpponent->bInSector || pOpponent->stats.bLife < OKLIFE || pOpponent->aiData.bNeutral)
-			continue;
-
-		ubNum++;
-	}
-
-	return ubNum;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::AllSoldiers().OkLife().NotNeutral().Count();
 }
 
 UINT8 CountFriendsInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom)
 {
 	CHECKF(pSoldier);
 
-	SOLDIERTYPE *pFriend;
-	UINT8		 ubFriendCount = 0;
-	UINT16		usRoomNo;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Friends(pSoldier).OkLife().InRoom(usRoom).Count();
+}
 
-	// Run through each friendly.
-	for (UINT8 iCounter = gTacticalStatus.Team[pSoldier->bTeam].bFirstID; iCounter <= gTacticalStatus.Team[pSoldier->bTeam].bLastID; iCounter++)
-	{
-		pFriend = MercPtrs[iCounter];
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasFriendsInRoom(SOLDIERTYPE *pSoldier, UINT16 usRoom)
+{
+	CHECKF(pSoldier);
 
-		if (pFriend &&
-			pFriend != pSoldier &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			InARoom(pFriend->sGridNo, &usRoomNo) &&
-			usRoomNo == usRoom)
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+	return AIQuery::Friends(pSoldier).OkLife().InRoom(usRoom).Any();
 }
 
 UINT8 CorpseWarning( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel)
@@ -4157,114 +4022,55 @@ INT32	CountCorpsesInDirection(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubDirect
 // count friends under fire or with shock
 UINT8 CountTeamUnderAttack( INT8 bTeam, INT32 sGridNo, INT16 sDistance )
 {
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.Near(sGridNo, sDistance)
+		.Filter(PredUnderAttack)
+		.Count();
+}
 
-	// safety check
-	if( bTeam >= MAXTEAMS )
-		return 0;
-
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];
-
-		if( pFriend &&
-			pFriend->bActive && 
-			pFriend->stats.bLife >= OKLIFE &&
-			PythSpacesAway( sGridNo, pFriend->sGridNo ) <= sDistance &&
-			(pFriend->aiData.bUnderFire || pFriend->aiData.bShock > 0) )
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+// sevenfm_AI: early-exit boolean helper
+BOOLEAN AIQuery::HasTeamUnderAttack(INT8 bTeam, INT32 sGridNo, INT16 sDistance)
+{
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.Near(sGridNo, sDistance)
+		.Filter(PredUnderAttack)
+		.Any();
 }
 
 BOOLEAN TeamHasActiveRadioOperator(INT8 bTeam)
 {
-	SOLDIERTYPE * pFriend;
-
-	// safety check
-	if( bTeam >= MAXTEAMS )
-		return 0;
-
-	// Run through each friendly.
-	for ( UINT8 iCounter = gTacticalStatus.Team[ bTeam ].bFirstID ; iCounter <= gTacticalStatus.Team[ bTeam ].bLastID ; iCounter ++ )
-	{
-		pFriend = MercPtrs[ iCounter ];
-
-		if( pFriend &&
-			pFriend->bActive && 
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->IsPOW() &&
-			!pFriend->IsUnconscious() &&
-			pFriend->CanUseRadio( FALSE ) )
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.NotPOW()
+		.NotUnconscious()
+		.Filter(PredActiveRadioOp)
+		.Any();
 }
 
 BOOLEAN TeamHasScanningRadioOperator(INT8 bTeam)
 {
-	SOLDIERTYPE * pFriend;
-
-	// safety check
-	if( bTeam >= MAXTEAMS )
-		return 0;
-
-	// Run through each friendly.
-	for (UINT8 iCounter = gTacticalStatus.Team[bTeam].bFirstID; iCounter <= gTacticalStatus.Team[bTeam].bLastID; iCounter++)
-	{
-		pFriend = MercPtrs[iCounter];
-
-		if (pFriend &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->IsPOW() &&
-			!pFriend->bCollapsed &&
-			!pFriend->bBreathCollapsed &&
-			pFriend->CanUseRadio(FALSE) &&
-			pFriend->IsScanning())
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
+	// sevenfm_AI: delegate to unified AIQuery engine; align with TeamHasActiveRadioOperator (!IsUnconscious)
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.NotPOW()
+		.NotUnconscious()
+		.Filter(PredScanningRadioOp)
+		.Any();
 }
 
 BOOLEAN TeamHasListeningRadioOperator(INT8 bTeam)
 {
-	SOLDIERTYPE * pFriend;
-
-	// safety check
-	if (bTeam >= MAXTEAMS)
-		return FALSE;
-
-	// Run through each friendly.
-	for (UINT8 iCounter = gTacticalStatus.Team[bTeam].bFirstID; iCounter <= gTacticalStatus.Team[bTeam].bLastID; iCounter++)
-	{
-		pFriend = MercPtrs[iCounter];
-
-		if (pFriend &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->IsPOW() &&
-			!pFriend->bCollapsed &&
-			!pFriend->bBreathCollapsed &&
-			pFriend->CanUseRadio(FALSE) &&
-			pFriend->IsListening())
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
+	// sevenfm_AI: delegate to unified AIQuery engine; align with TeamHasActiveRadioOperator (!IsUnconscious)
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.NotPOW()
+		.NotUnconscious()
+		.Filter(PredListeningRadioOp)
+		.Any();
 }
 
 UINT16 MaxTeamListenValue(INT8 bTeam)
@@ -4299,31 +4105,13 @@ UINT16 MaxTeamListenValue(INT8 bTeam)
 
 BOOLEAN TeamHasJammingRadioOperator(INT8 bTeam)
 {
-	SOLDIERTYPE * pFriend;
-
-	// safety check
-	if (bTeam >= MAXTEAMS)
-		return 0;
-
-	// Run through each friendly.
-	for (UINT8 iCounter = gTacticalStatus.Team[bTeam].bFirstID; iCounter <= gTacticalStatus.Team[bTeam].bLastID; iCounter++)
-	{
-		pFriend = MercPtrs[iCounter];
-
-		if (pFriend &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			!pFriend->IsPOW() &&
-			!pFriend->bCollapsed &&
-			!pFriend->bBreathCollapsed &&
-			pFriend->CanUseRadio(FALSE) &&
-			pFriend->IsJamming())
-		{
-			return TRUE;
-		}
-	}
-
-	return FALSE;
+	// sevenfm_AI: delegate to unified AIQuery engine; align with TeamHasActiveRadioOperator (!IsUnconscious)
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.NotPOW()
+		.NotUnconscious()
+		.Filter(PredJammingRadioOp)
+		.Any();
 }
 
 BOOLEAN TeamCanOrderArtilleryStrike(INT8 bTeam)
@@ -4649,76 +4437,33 @@ BOOLEAN CanRushAttack(SOLDIERTYPE *pSoldier)
 
 UINT8 CountCanRushAttackFriends(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT16 sMaxPathAP, BOOLEAN fCheckStopSeek, BOOLEAN fCheckBlack)
 {
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
-	INT16 iPathCost;
-	BOOLEAN fClimbingNecessary;
-	INT32 sClimbGridNo;
-
-	// safety check
 	if (!pSoldier || TileIsOutOfBounds(sSpot))
-		return 0;
-
-	// Run through each friendly.
-	for (UINT8 iCounter = gTacticalStatus.Team[pSoldier->bTeam].bFirstID; iCounter <= gTacticalStatus.Team[pSoldier->bTeam].bLastID; iCounter++)
 	{
-		pFriend = MercPtrs[iCounter];
-
-		if (pFriend &&
-			pFriend != pSoldier &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			pFriend->pathing.bLevel == pSoldier->pathing.bLevel &&
-			CanRushAttack(pFriend) &&
-			(!fCheckStopSeek || pFriend->StopSeekValue() > 0) &&
-			(!fCheckBlack || pFriend->aiData.bOppCnt > 0 || GuySawEnemy(pFriend, SEEN_LAST_TURN)) &&
-			PythSpacesAway(sSpot, pFriend->sGridNo) <= sDistance)
-		{
-			// possibly check path
-			iPathCost = 0;
-			if (sMaxPathAP > 0)
-			{
-				iPathCost = EstimatePathCostToLocation(pSoldier, pFriend->sGridNo, pFriend->pathing.bLevel, TRUE, &fClimbingNecessary, &sClimbGridNo);
-			}
-			
-			if(iPathCost <= sMaxPathAP)
-			{
-				ubFriendCount++;
-			}			
-		}
+		return 0;
 	}
 
-	return ubFriendCount;
+	CanRushFriendContext ctx;
+	ctx.sMaxPathAP = sMaxPathAP;
+	ctx.fCheckStopSeek = fCheckStopSeek;
+	ctx.fCheckBlack = fCheckBlack;
+
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Friends(pSoldier)
+		.OkLife()
+		.OnLevel(pSoldier->pathing.bLevel)
+		.Near(sSpot, sDistance)
+		.Filter(PredCanRushAttackFriend, &ctx)
+		.Count();
 }
 
 UINT8 CountCanRushAttackTeam(INT8 bTeam)
 {
-	SOLDIERTYPE * pFriend;
-	UINT8 ubFriendCount = 0;
-	//	INT16 iPathCost;
-	//	BOOLEAN fClimbingNecessary;
-	//	INT32 sClimbGridNo;
-
-	// safety check
-	if (bTeam < 0 || bTeam >= MAXTEAMS)
-		return 0;
-
-	// Run through each friendly.
-	for (UINT8 iCounter = gTacticalStatus.Team[bTeam].bFirstID; iCounter <= gTacticalStatus.Team[bTeam].bLastID; iCounter++)
-	{
-		pFriend = MercPtrs[iCounter];
-
-		if (pFriend &&
-			pFriend->bActive &&
-			pFriend->stats.bLife >= OKLIFE &&
-			pFriend->pathing.bLevel == 0 &&
-			CanRushAttack(pFriend))
-		{
-			ubFriendCount++;
-		}
-	}
-
-	return ubFriendCount;
+	// sevenfm_AI: delegate to unified AIQuery engine
+	return AIQuery::Team(bTeam)
+		.OkLife()
+		.OnLevel(0)
+		.Filter(PredCanRushAttack)
+		.Count();
 }
 
 void StartRushAttackFriends(SOLDIERTYPE *pSoldier, INT32 sSpot, INT16 sDistance, INT16 sMaxPathAP)

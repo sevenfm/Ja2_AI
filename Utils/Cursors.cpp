@@ -145,6 +145,9 @@ CursorFileData CursorFileDatabase[] =
 	{ "CURSORS\\cur_tr_ncth.sti"										, FALSE, 0, 0, 0, NULL },
 	{ "CURSORS\\cur_trw_ncth.sti"										, FALSE, 0, 0, 0, NULL },
 	{ "CURSORS\\cur_try_ncth.sti"											, FALSE, 0, 0, 0, NULL },
+	// sevenfm_AI: tactical binoculars recon watching mode
+	{ "CURSORS\\binocs.sti"												, FALSE, 0, 0, 0, NULL },
+	{ "CURSORS\\binocs_r.sti"											, FALSE, 0, 0, 0, NULL },
 };
 
 void RaiseMouseToLevel( INT8 bLevel )
@@ -1306,6 +1309,21 @@ CursorData CursorDatabase[] =
 
 	{ C_TRINGS,				6, 0, HIDE_SUBCURSOR, HIDE_SUBCURSOR,
 		C_FUEL_RED		,	0, 0, CENTER_SUBCURSOR, CENTER_SUBCURSOR,
+		0,							0, 0, 0, 0,
+		0,							0, 0, 0, 0,
+		0,							0, 0, 0, 0,
+		2,	CENTER_CURSOR, CENTER_CURSOR, 0, 0	, 0, 0 },
+
+	// sevenfm_AI: tactical binoculars recon watching mode
+	{ C_TRINGS,				6, 0, HIDE_SUBCURSOR, HIDE_SUBCURSOR,
+		C_BINOCS		,	0, 0, CENTER_SUBCURSOR, CENTER_SUBCURSOR,
+		0,							0, 0, 0, 0,
+		0,							0, 0, 0, 0,
+		0,							0, 0, 0, 0,
+		2,	CENTER_CURSOR, CENTER_CURSOR, 0, 0	, 0, 0 },
+
+	{ C_TRINGS,				6, 0, HIDE_SUBCURSOR, HIDE_SUBCURSOR,
+		C_BINOCS_RED	,	0, 0, CENTER_SUBCURSOR, CENTER_SUBCURSOR,
 		0,							0, 0, 0, 0,
 		0,							0, 0, 0, 0,
 		0,							0, 0, 0, 0,

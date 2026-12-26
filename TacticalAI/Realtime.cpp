@@ -12,6 +12,7 @@
 #include "Render Fun.h"
 #include "Quests.h"
 #include "GameSettings.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 // needed to use the modularized tactical AI:
 #include "ModularizedTacticalAI/include/Plan.h"
 #include "ModularizedTacticalAI/include/PlanFactoryLibrary.h"
@@ -187,8 +188,11 @@ void RTHandleAI( SOLDIERTYPE * pSoldier )
 						AI::tactical::PlanFactoryLibrary* plan_lib(AI::tactical::PlanFactoryLibrary::instance());
 						pSoldier->ai_masterplan_ = plan_lib->create_plan(pSoldier->bAIIndex, pSoldier, ai_input);
 					}
+					// sevenfm_AI: measure RT decision CPU time for dynamic complexity controller
+					INT64 iComplexityStartUs = AIComplexity::GetPerfUs();
 					AI::tactical::PlanInputData plan_input(false, gTacticalStatus);
 					pSoldier->ai_masterplan_->execute(plan_input);
+					AIComplexity::RecordRealTimeDecision(pSoldier, AIComplexity::GetPerfUs() - iComplexityStartUs);
 				}
 			}
 		}

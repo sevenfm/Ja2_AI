@@ -1845,7 +1845,8 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 		fTeamHighPercentKilled ||		
 		fSectorCurFew ||
 		fSectorAttack ||
-		CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2) > 0 ||
+		// sevenfm_AI: early-exit query
+		AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2) ||
 		pSoldier->aiData.bOrders == STATIONARY ||
 		pSoldier->pathing.bLevel > 0 && pSoldier->aiData.bAlertStatus == STATUS_RED && fHandGrenade)
 	{
@@ -2344,8 +2345,9 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 							PythSpacesAway(pSoldier->sGridNo, sImpactSpot) <= iTossRange &&
 							PythSpacesAway(pSoldier->sGridNo, sImpactSpot) > ubSafetyMargin * 2 &&
 							PythSpacesAway(sOppTile, sImpactSpot) <= iMaxWallBreachOppDist &&
-							CountNearbyFriends(pSoldier, sImpactSpot, ubSafetyMargin) == 0 &&
-							CountNearbyNeutrals(pSoldier, sImpactSpot, ubSafetyMargin) == 0 )
+							// sevenfm_AI: early-exit queries
+							!AIQuery::HasNearbyFriends(pSoldier, sImpactSpot, ubSafetyMargin) &&
+							!AIQuery::HasNearbyNeutrals(pSoldier, sImpactSpot, ubSafetyMargin) )
 						{
 							//DebugShot( pSoldier, String("found last bullet spot %d", sImpactSpot));
 							
@@ -2388,8 +2390,9 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 									PythSpacesAway(pSoldier->sGridNo, sTempGridNo) <= iTossRange &&
 									PythSpacesAway(pSoldier->sGridNo, sTempGridNo) > ubSafetyMargin * 2 &&
 									PythSpacesAway(sOppTile, sTempGridNo) <= iMaxWallBreachOppDist &&
-									CountNearbyFriends(pSoldier, sTempGridNo, ubSafetyMargin) == 0 &&
-									CountNearbyNeutrals(pSoldier, sTempGridNo, ubSafetyMargin) == 0 )
+									// sevenfm_AI: early-exit queries
+									!AIQuery::HasNearbyFriends(pSoldier, sTempGridNo, ubSafetyMargin) &&
+									!AIQuery::HasNearbyNeutrals(pSoldier, sTempGridNo, ubSafetyMargin) )
 								{
 									pSoldier->usAnimState = usActiveFireAnim;
 									gUnderFire.Clear();
@@ -2432,9 +2435,10 @@ void CalcBestThrow(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 							TileIsOutOfBounds(sImpactSpot) ||
 							!pSoldier->IsTank() && ubFriendlyFireChance > MIN_CHANCE_TO_ACCIDENTALLY_HIT_SOMEONE ||
 							PythSpacesAway(pSoldier->sGridNo, sImpactSpot) < ubSafetyMargin ||
-							CountNearbyFriends(pSoldier, sImpactSpot, ubSafetyMargin) > 0 ||
-							!pSoldier->IsTank() && CountNearbyNeutrals(pSoldier, sImpactSpot, ubSafetyMargin) > 0 && !pSoldier->aiData.bUnderFire ||
-							!pSoldier->IsTank() && !fOppTank && CountFriendsInDirection(pSoldier, AIDirection(pSoldier->sGridNo, sGridNo), sDistToSoldier, TRUE))
+							// sevenfm_AI: early-exit queries
+							AIQuery::HasNearbyFriends(pSoldier, sImpactSpot, ubSafetyMargin) ||
+							!pSoldier->IsTank() && AIQuery::HasNearbyNeutrals(pSoldier, sImpactSpot, ubSafetyMargin) && !pSoldier->aiData.bUnderFire ||
+							!pSoldier->IsTank() && !fOppTank && AIQuery::HasFriendsInDirection(pSoldier, AIDirection(pSoldier->sGridNo, sGridNo), sDistToSoldier, TRUE))
 						{
 							//DebugShot( pSoldier, String("CTGT = 0 - skip"));
 							continue; // next gridno
@@ -5498,13 +5502,14 @@ void CheckTossGrenadeSpecial(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 						}
 
 						// too close to soldier or any friend
-						if (PythSpacesAway(pSoldier->sGridNo, sSpot) < ubMinDistance || CountNearbyFriends(pSoldier, sSpot, ubMinDistance) > 0)
+						// sevenfm_AI: early-exit queries
+						if (PythSpacesAway(pSoldier->sGridNo, sSpot) < ubMinDistance || AIQuery::HasNearbyFriends(pSoldier, sSpot, ubMinDistance))
 						{
 							//continue;
 						}
 
 						// check for neutrals
-						if (CountNearbyNeutrals(pSoldier, sSpot, ubMinDistance))
+						if (AIQuery::HasNearbyNeutrals(pSoldier, sSpot, ubMinDistance))
 						{
 							//continue;
 						}
@@ -5677,15 +5682,17 @@ void CheckTossGrenadeSpecial(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 						if (FindStructFlag(sSpot, bLevel, STRUCTURE_EXPLOSIVE) &&
 							ubType == EXPLOSV_NORMAL &&
 							PythSpacesAway(pSoldier->sGridNo, sSpot) > ubStructureExplosionRadius &&
-							CountSeenEnemiesLastTurn(pSoldier) == 0 &&
-							CountNearbyFriends(pSoldier, sSpot, ubStructureExplosionRadius) == 0 &&
-							CountNearbyNeutrals(pSoldier, sSpot, ubStructureExplosionRadius) == 0)
+							// sevenfm_AI: early-exit queries
+							!AIQuery::HasSeenEnemiesLastTurn(pSoldier) &&
+							!AIQuery::HasNearbyFriends(pSoldier, sSpot, ubStructureExplosionRadius) &&
+							!AIQuery::HasNearbyNeutrals(pSoldier, sSpot, ubStructureExplosionRadius))
 						{
 							//DebugShot(pSoldier, String("spot %d, found explosive! safe radius %d", sSpot, ubStructureExplosionRadius));
 
-							if (CountPublicKnownEnemies(pSoldier, sSpot, TACTICAL_RANGE / 8) > 0)
+							UINT8 ubPublicNear = CountPublicKnownEnemies(pSoldier, sSpot, TACTICAL_RANGE / 8);
+							if (ubPublicNear > 0)
 							{
-								iValue = max(iValue, 10 * min(5, CountPublicKnownEnemies(pSoldier, sSpot, TACTICAL_RANGE / 8)));
+								iValue = max(iValue, 10 * min(5, ubPublicNear));
 								//DebugShot(pSoldier, String("%d public enemies near explosive, value %d", CountPublicKnownEnemies(pSoldier, sSpot, DAY_VISION_RANGE / 8), iValue));
 							}
 
@@ -5718,10 +5725,11 @@ void CheckTossGrenadeSpecial(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 						// throw flashbang/gas into room
 						if ((ubType == EXPLOSV_FLASHBANG || ubType == EXPLOSV_BURNABLEGAS || ubType == EXPLOSV_MUSTGAS || ubType == EXPLOSV_TEARGAS) &&
 							PythSpacesAway(pSoldier->sGridNo, sSpot) > ubRadius &&
-							CountSeenEnemiesLastTurn(pSoldier) == 0 &&
-							CountNearbyFriends(pSoldier, sSpot, ubRadius) == 0 &&
+							// sevenfm_AI: early-exit queries
+							!AIQuery::HasSeenEnemiesLastTurn(pSoldier) &&
+							!AIQuery::HasNearbyFriends(pSoldier, sSpot, ubRadius) &&
 							InARoom(sSpot, &usRoom) &&
-							CountFriendsInRoom(pSoldier, usRoom) == 0)
+							!AIQuery::HasFriendsInRoom(pSoldier, usRoom))
 						{
 							UINT8 ubCount = CountKnownEnemiesInRoom(pSoldier, usRoom);
 							if (ubCount > 0)
@@ -5737,7 +5745,8 @@ void CheckTossGrenadeSpecial(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 						}
 
 						// too close to soldier or any friend
-						if (PythSpacesAway(pSoldier->sGridNo, sSpot) < ubMinDistance || CountNearbyFriends(pSoldier, sSpot, ubMinDistance) > 0 || CountNearbyNeutrals(pSoldier, sSpot, ubMinDistance))
+						// sevenfm_AI: early-exit queries
+						if (PythSpacesAway(pSoldier->sGridNo, sSpot) < ubMinDistance || AIQuery::HasNearbyFriends(pSoldier, sSpot, ubMinDistance) || AIQuery::HasNearbyNeutrals(pSoldier, sSpot, ubMinDistance))
 						{
 							iValue = iValue / 2;
 						}
@@ -5924,7 +5933,8 @@ void CheckTossCoverSmoke(SOLDIERTYPE *pSoldier, ATTACKTYPE *pBestThrow)
 					}
 
 					// too close to soldier or any friend
-					if (PythSpacesAway(pSoldier->sGridNo, sSpot) < ubMinDistance || CountNearbyFriends(pSoldier, sSpot, ubMinDistance) > 0)
+					// sevenfm_AI: early-exit query
+					if (PythSpacesAway(pSoldier->sGridNo, sSpot) < ubMinDistance || AIQuery::HasNearbyFriends(pSoldier, sSpot, ubMinDistance))
 					{
 						continue;
 					}

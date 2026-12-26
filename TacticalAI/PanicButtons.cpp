@@ -14,7 +14,8 @@
 
 #include "Queen Command.h"
 
-void MakeClosestEnemyChosenOne()
+// sevenfm_AI: begin - exclude failed soldier, mirror PanicAI feasibility checks so the new Chosen One will not immediately fail, and avoid SetNewSituation on an active deciding soldier
+void MakeClosestEnemyChosenOne(UINT8 ubExcludeID)
 {
 	UINT32	cnt;
 	INT16	sPathCost, sShortestPath = 1000;
@@ -50,12 +51,18 @@ void MakeClosestEnemyChosenOne()
 			continue;
 		}
 
+		if (pSoldier->ubID == ubExcludeID)
+		{
+			continue;
+		}
+
 		//DebugMiscInfo(String("check soldier [%d] gridno %d, level %d", pSoldier->ubID, pSoldier->sGridNo, pSoldier->pathing.bLevel));
 
 		// check this soldier is alive and capable
 		if (pSoldier->stats.bLife < OKLIFE ||
 			pSoldier->bBreath < OKBREATH ||
 			pSoldier->IsUnconscious() ||
+			pSoldier->bBlindedCounter > 0 ||
 			pSoldier->usSoldierFlagMask & SOLDIER_POW)
 		{
 			continue;
@@ -95,6 +102,13 @@ void MakeClosestEnemyChosenOne()
 			continue;	// next soldier
 		}
 
+		// skip soldiers currently in gas or next to an armed bomb (they must flee first)
+		if (InGas(pSoldier, pSoldier->sGridNo) ||
+			FindBombNearby(pSoldier, pSoldier->sGridNo, BOMB_DETECTION_RANGE))
+		{
+			continue;
+		}
+
 		bPanicTrigger = ClosestPanicTrigger( pSoldier );
 		if (bPanicTrigger == -1)
 		{
@@ -108,27 +122,71 @@ void MakeClosestEnemyChosenOne()
 			continue;
 		}
 
+		// PanicAI refuses to move to a trigger destination in water or otherwise illegal
+		if (pSoldier->sGridNo != sPanicTriggerGridNo &&
+			!LegalNPCDestination(pSoldier, sPanicTriggerGridNo, pSoldier->pathing.bLevel, IGNORE_PATH, NOWATER, 0))
+		{
+			continue;
+		}
+
 		// give him keys to see if with them he can get to the panic trigger
 		pSoldier->flags.bHasKeys = (pSoldier->flags.bHasKeys << 1) | 1;
+
+		UINT16 usMovementMode = DetermineMovementMode(pSoldier, AI_ACTION_GET_CLOSER);
 
 		// ok, this enemy appears to be eligible
 
 		// FindAdjacentGrid set HandGrid for us.	If we aren't at that spot already
 		if (pSoldier->sGridNo != sPanicTriggerGridNo)
 		{
-			// get the AP cost for this enemy to go to target position
-			sPathCost = PlotPath( pSoldier, sPanicTriggerGridNo, FALSE, FALSE, FALSE, WALKING, FALSE, FALSE, 0);
+			// get the AP cost for this enemy to go to target position using the same mode as PanicAI
+			sPathCost = (INT16)PlotPath( pSoldier, sPanicTriggerGridNo, FALSE, FALSE, FALSE, usMovementMode, pSoldier->bStealthMode, FALSE, 0);
 		}
 		else
 		{
 			sPathCost = 0;
 		}
 
+		BOOLEAN fCanDoJob = (sPathCost > 0 || pSoldier->sGridNo == sPanicTriggerGridNo);
+
+		// mirror PanicAI's single-turn AP check when under fire / black alert / enemy seen
+		if (fCanDoJob &&
+			(pSoldier->aiData.bAlertStatus == STATUS_BLACK || pSoldier->aiData.bUnderFire || GuySawEnemy(pSoldier)))
+		{
+			INT32 iAvailableAP = (!pSoldier->aiData.bMoved && pSoldier->bTeam == gTacticalStatus.ubCurrentTeam)
+				? pSoldier->bActionPoints
+				: pSoldier->CalcActionPoints();
+			if (iAvailableAP < sPathCost + APBPConstants[AP_CHANGE_FACING] + APBPConstants[AP_PULL_TRIGGER])
+			{
+				fCanDoJob = FALSE;
+			}
+		}
+
+		// mirror PanicAI's RED+ danger/corpse path abort check so candidate will not immediately fail on arrival
+		if (fCanDoJob &&
+			pSoldier->aiData.bAlertStatus >= STATUS_RED &&
+			pSoldier->sGridNo != sPanicTriggerGridNo &&
+			!(pSoldier->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL))
+		{
+			INT32 sMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, sPanicTriggerGridNo, 0, AI_ACTION_GET_CLOSER, 0);
+			if (!TileIsOutOfBounds(sMoveSpot))
+			{
+				INT32 sDangerousSpot, sLastSafeSpot;
+				if (AbortFinalSpot(pSoldier, sMoveSpot, AI_ACTION_GET_CLOSER, NOWHERE, 0, sDangerousSpot) ||
+					AbortPath(pSoldier, AI_ACTION_GET_CLOSER, NOWHERE, 0, sDangerousSpot, sLastSafeSpot))
+				{
+					fCanDoJob = FALSE;
+				}
+			}
+			// do not leave a stale temporary path stored on a non-active candidate
+			pSoldier->pathing.bPathStored = FALSE;
+		}
+
 		// set his keys value back to what it was before this hack
 		pSoldier->flags.bHasKeys = (pSoldier->flags.bHasKeys >> 1 );
 
 		// if he can get there (or is already there!)
-		if (sPathCost || (pSoldier->sGridNo == sPanicTriggerGridNo))
+		if (fCanDoJob)
 		{
 			if (sPathCost < sShortestPath)
 			{
@@ -151,7 +209,10 @@ void MakeClosestEnemyChosenOne()
 			pSoldier->aiData.bAlertStatus = STATUS_RED;
 			CheckForChangingOrders( pSoldier );
 		}
-		SetNewSituation( pSoldier );	// set new situation for the chosen one
+		if (!(pSoldier->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL))
+		{
+			SetNewSituation( pSoldier );	// set new situation for the chosen one
+		}
 		pSoldier->flags.bHasKeys = (pSoldier->flags.bHasKeys << 1) | 1; // cheat and give him keys to every door
 	}
 	else
@@ -159,10 +220,11 @@ void MakeClosestEnemyChosenOne()
 		DebugMiscInfo(String("could not find chosen one"));
 	}
 }
+// sevenfm_AI: end
 
 void PossiblyMakeThisEnemyChosenOne( SOLDIERTYPE * pSoldier )
 {
-	INT32		iAPCost, iPathCost;
+	INT32		iAPCost = 0, iPathCost = 0;
 	//INT8		bOldKeys;
 	INT8		bPanicTrigger;
 	INT32		sPanicTriggerGridNo;
@@ -239,7 +301,7 @@ INT8 PanicAI(SOLDIERTYPE *pSoldier, UINT8 ubCanMove)
 {
 	BOOLEAN		fFoundRoute = FALSE;
 	INT8		bSlot;
-	INT32		iPathCost;
+	INT32		iPathCost = 0;
 	INT8		bPanicTrigger;
 	INT32		sPanicTriggerGridNo;
 	UINT16		usMovementMode;
@@ -446,8 +508,10 @@ INT8 PanicAI(SOLDIERTYPE *pSoldier, UINT8 ubCanMove)
 							PopMessage("TEST MSG: Oh oh!	!legalDest - ChosenOne can't get to the trigger!");
 #endif
 							DebugAI(AI_MSG_TOPIC, pSoldier, String("cannot move to the trigger, find another chosen one"));
+							// sevenfm_AI: restore shifted bHasKeys and exclude failed soldier when picking replacement
+							pSoldier->flags.bHasKeys = (pSoldier->flags.bHasKeys >> 1);
 							gTacticalStatus.ubTheChosenOne = NOBODY;	// strip him of his Chosen One status
-							MakeClosestEnemyChosenOne();	 // and replace him!
+							MakeClosestEnemyChosenOne(pSoldier->ubID);	 // and replace him!
 						}
 					}
 					else		 // can't move, wait 1 turn
@@ -464,8 +528,10 @@ INT8 PanicAI(SOLDIERTYPE *pSoldier, UINT8 ubCanMove)
 				PopMessage("TEST MSG: Oh oh!	!adjacentFound - ChosenOne can't get to the trigger!");
 #endif
 				DebugAI(AI_MSG_TOPIC, pSoldier, String("cannot find route to the trigger, find another chosen one"));
+				// sevenfm_AI: restore shifted bHasKeys and exclude failed soldier when picking replacement
+				pSoldier->flags.bHasKeys = (pSoldier->flags.bHasKeys >> 1);
 				gTacticalStatus.ubTheChosenOne = NOBODY; // strip him of his Chosen One status
-				MakeClosestEnemyChosenOne();	// and replace him!
+				MakeClosestEnemyChosenOne(pSoldier->ubID);	// and replace him!
 			}
 		}
 	}

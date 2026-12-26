@@ -63,6 +63,8 @@
 #include "soldier functions.h"
 #include "auto bandage.h"
 #include "Game Event Hook.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 #include "Explosion Control.h"
 #include "SkillCheck.h"
 #include "World Items.h"
@@ -125,6 +127,9 @@
 #include "XML.h"
 // travnik: reserved ContainerLoot lock template initialization.
 #include "Feature/ContainerLoot/ContainerLootSecurity.h"
+#include "Feature/WindowPathing/WindowPathing.h"
+#include "Feature/JumpOverPathing/JumpOverPathing.h"
+#include "Feature/WireFencePathing/WireFencePathing.h"
 
 // OJW - 20090419
 UINT8   giMAXIMUM_NUMBER_OF_PLAYER_MERCS = CODE_MAXIMUM_NUMBER_OF_PLAYER_MERCS;
@@ -332,7 +337,7 @@ CHAR8 gzActionStr[][ 30 ] =
 	"SELFDETONATE",
 	"SWITCH FLASHLIGHT",
 	"FAKE_ALERT",
-	"STOP_MEDIC"
+	"STOP_MEDIC",
 	"DRINK_CANTEEN",
 	"USE_DRUG",
 	"CANCEL_DRAG",
@@ -1851,10 +1856,11 @@ static void HandleMercsWaitingToExitSector( void )
     }
 }
 
-BOOLEAN ExecuteOverhead( )
+// sevenfm_AI: removed unused BOOLEAN return value from ExecuteOverhead (ported from 1dot13)
+void ExecuteOverhead( )
 {
     if( !COUNTERDONE( TOVERHEAD ) )
-        return TRUE; // FIXME: return value is ignored and should be void
+        return;
     RESETCOUNTER( TOVERHEAD );
 
     UINT32                          cnt;
@@ -1896,7 +1902,8 @@ BOOLEAN ExecuteOverhead( )
         gubAICounter = 0;
         if (!((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)))
         {
-            if ((iTimerVal - giRTAILastUpdateTime ) > RT_DELAY_BETWEEN_AI_HANDLING)
+            // sevenfm_AI: adapt real-time AI handling interval under dynamic complexity pressure
+            if ((iTimerVal - giRTAILastUpdateTime ) > AIComplexity::GetRTDelayBetweenAIHandlingMs())
             {
                 giRTAILastUpdateTime = iTimerVal;
                 // figure out which AI guy to handle this time around, starting with the slot AFTER the current AI guy
@@ -1933,7 +1940,8 @@ BOOLEAN ExecuteOverhead( )
                 HandleSoldierAI( pSoldier );
                 if ( !((gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT)) )
                 {
-                    if (GetJA2Clock() - iTimerVal > RT_AI_TIMESLICE)
+                    // sevenfm_AI: adapt real-time AI frame timeslice under dynamic complexity pressure
+                    if (GetJA2Clock() - iTimerVal > AIComplexity::GetRTAITimesliceMs())
                     {
                         // don't do any more AI this time!
                         fHandleAI = FALSE;
@@ -1991,7 +1999,7 @@ BOOLEAN ExecuteOverhead( )
                 gubNPCAPBudget = 0;
                 gubNPCDistLimit = 0;
 
-                return( TRUE );
+                return;
             }
         }
     }
@@ -2011,7 +2019,6 @@ BOOLEAN ExecuteOverhead( )
     // reset these AI-related global variables to 0 to ensure they don't interfere with the UI
     gubNPCAPBudget = 0;
     gubNPCDistLimit = 0;
-    return( TRUE );
 }
 
 void HaltGuyFromNewGridNoBecauseOfNoAPs( SOLDIERTYPE *pSoldier )
@@ -2170,6 +2177,148 @@ BOOLEAN HandleGotoNewGridNo( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving, BOOLE
 
         return( FALSE );
     }
+    // sevenfm_AI: begin - execute seamless AI window jump along plotted path
+    else if ( gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ] == TRAVELCOST_WALL &&
+        WindowPathing::IsSoldierWindowStep( pSoldier, usNewGridNo, (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], pSoldier->pathing.bLevel, usAnimState, NULL ) )
+    {
+        INT8 bWindowDir = (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ];
+        BOOLEAN fIntactWindow = FALSE;
+        WindowPathing::IsSoldierWindowStep( pSoldier, usNewGridNo, bWindowDir, pSoldier->pathing.bLevel, usAnimState, &fIntactWindow );
+
+        sAPCost = ActionPointCost( pSoldier, usNewGridNo, bWindowDir, usAnimState );
+        sBPCost = TerrainBreathPoints( pSoldier, usNewGridNo, bWindowDir, usAnimState );
+
+        if ( EnoughPoints( pSoldier, sAPCost, sBPCost, FALSE ) )
+        {
+            if ( HandleNextTile( pSoldier, bWindowDir, usNewGridNo, pSoldier->pathing.sFinalDestination ) )
+            {
+                BOOLEAN fTeleported = FALSE;
+                BOOLEAN fHasAnim = IsAnimationValidForBodyType( pSoldier, JUMPWINDOWS );
+                if ( fHasAnim )
+                {
+                    pSoldier->flags.uiStatusFlags |= SOLDIER_LOCKPENDINGACTIONCOUNTER;
+                    pSoldier->SoldierGotoStationaryStance( );
+                }
+
+                if ( pSoldier->BeginSoldierJumpWindowPath( bWindowDir, usNewGridNo, fIntactWindow, &fTeleported ) )
+                {
+                    if ( fTeleported )
+                    {
+                        pSoldier->pathing.usPathIndex++;
+                        if ( pSoldier->pathing.usPathIndex < pSoldier->pathing.usPathDataSize &&
+                            pSoldier->sGridNo != pSoldier->pathing.sFinalDestination &&
+                            !pSoldier->flags.fNoAPToFinishMove )
+                        {
+                            pSoldier->EVENT_InitNewSoldierAnim( pSoldier->usMovementMode, 0, FALSE );
+                        }
+                        else
+                        {
+                            pSoldier->SoldierGotoStationaryStance( );
+                            (*pfKeepMoving) = FALSE;
+                        }
+                    }
+                    else
+                    {
+                        // Do NOT pre-increment usPathIndex here: window is 1 step, and
+                        // Soldier Ani.cpp increments usPathIndex once when fContinueMoveAfterStanceChange == 2 finishes.
+                        pSoldier->flags.fContinueMoveAfterStanceChange = 2;
+                    }
+                }
+                else
+                {
+                    if ( fHasAnim )
+                    {
+                        pSoldier->flags.uiStatusFlags &= (~SOLDIER_LOCKPENDINGACTIONCOUNTER);
+                    }
+                    UnMarkMovementReserved( pSoldier );
+                    (*pfKeepMoving) = FALSE;
+                }
+            }
+        }
+        else
+        {
+            HaltGuyFromNewGridNoBecauseOfNoAPs( pSoldier );
+            (*pfKeepMoving) = FALSE;
+        }
+
+        return( FALSE );
+    }
+    // sevenfm_AI: end
+    // sevenfm_AI: begin - execute seamless AI 2-tile jump-over along plotted path reusing HOPFENCE
+    else if ( pSoldier->pathing.usPathIndex + 1 < pSoldier->pathing.usPathDataSize &&
+        pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex + 1 ] == pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] &&
+        gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ] != TRAVELCOST_WALL &&
+        JumpOverPathing::IsSoldierJumpOverStep( pSoldier, pSoldier->sGridNo, usNewGridNo, (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], pSoldier->pathing.bLevel, usAnimState, TRUE ) )
+    {
+        INT8 bJumpDir = (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ];
+        sAPCost = ActionPointCost( pSoldier, usNewGridNo, bJumpDir, usAnimState );
+        sBPCost = TerrainBreathPoints( pSoldier, usNewGridNo, bJumpDir, usAnimState );
+
+        if ( EnoughPoints( pSoldier, sAPCost, sBPCost, FALSE ) )
+        {
+            sOverFenceGridNo = NewGridNo( usNewGridNo, DirectionInc( (UINT8)bJumpDir ) );
+
+            if ( HandleNextTile( pSoldier, bJumpDir, sOverFenceGridNo, pSoldier->pathing.sFinalDestination ) )
+            {
+                pSoldier->pathing.usPathIndex++;
+                pSoldier->flags.uiStatusFlags |= SOLDIER_LOCKPENDINGACTIONCOUNTER;
+                pSoldier->SoldierGotoStationaryStance( );
+
+                if ( pSoldier->BeginSoldierJumpOverPath( bJumpDir, sOverFenceGridNo ) )
+                {
+                    pSoldier->flags.fContinueMoveAfterStanceChange = 2;
+                }
+                else
+                {
+                    pSoldier->pathing.usPathIndex--;
+                    pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
+                    UnMarkMovementReserved( pSoldier );
+                    (*pfKeepMoving) = FALSE;
+                }
+            }
+        }
+        else
+        {
+            HaltGuyFromNewGridNoBecauseOfNoAPs( pSoldier );
+            (*pfKeepMoving) = FALSE;
+        }
+
+        return( FALSE );
+    }
+    // sevenfm_AI: end
+    // sevenfm_AI: begin - execute seamless AI wire-fence / concertina cut along plotted path
+    else if ( gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ] == TRAVELCOST_OBSTACLE &&
+        WireFencePathing::IsSoldierCutFenceStep( pSoldier, usNewGridNo, (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ], pSoldier->pathing.bLevel, usAnimState, NULL ) )
+    {
+        INT8 bCutDir = (INT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ];
+        sAPCost = GetAPsToCutFence( pSoldier );
+
+        if ( EnoughPoints( pSoldier, sAPCost, 0, FALSE ) && WhoIsThere2( usNewGridNo, pSoldier->pathing.bLevel ) == NOBODY )
+        {
+            pSoldier->flags.uiStatusFlags |= SOLDIER_LOCKPENDINGACTIONCOUNTER;
+            pSoldier->SoldierGotoStationaryStance( );
+            pSoldier->EVENT_SoldierBeginCutFence( usNewGridNo, (UINT8)bCutDir );
+
+            if ( pSoldier->usAnimState == CUTTING_FENCE || pSoldier->usPendingAnimation == CUTTING_FENCE )
+            {
+                // Do NOT advance usPathIndex here: soldier cuts from current tile A, then Soldier Ani.cpp resumes crouched across F.
+                pSoldier->flags.fContinueMoveAfterStanceChange = 3;
+            }
+            else
+            {
+                pSoldier->flags.uiStatusFlags &= ( ~SOLDIER_LOCKPENDINGACTIONCOUNTER );
+                (*pfKeepMoving) = FALSE;
+            }
+        }
+        else
+        {
+            HaltGuyFromNewGridNoBecauseOfNoAPs( pSoldier );
+            (*pfKeepMoving) = FALSE;
+        }
+
+        return( FALSE );
+    }
+    // sevenfm_AI: end
     else if ( InternalDoorTravelCost( pSoldier, usNewGridNo, gubWorldMovementCosts[ usNewGridNo ][ (UINT8)pSoldier->pathing.usPathingData[ pSoldier->pathing.usPathIndex ] ][ pSoldier->pathing.bLevel ], (BOOLEAN) (pSoldier->bTeam == OUR_TEAM), NULL, TRUE ) == TRAVELCOST_DOOR )
     {
         STRUCTURE * pStructure;
@@ -8105,6 +8254,12 @@ BOOLEAN CheckForEndOfBattle( BOOLEAN fAnEnemyRetreated )
                         {
                             if( pTeamSoldier->bTeam == OUR_TEAM )
                             {
+								// sevenfm_AI: update assignment timestamp when tactical battle ends
+								if ( !pTeamSoldier->flags.fMercAsleep )
+								{
+									pTeamSoldier->uiLastAssignmentChangeMin = GetWorldTotalMin();
+								}
+
 								if (pTeamSoldier->bAssignment != ASSIGNMENT_POW)
 								{
 									// SANDRO - records - num tactical battles
@@ -9642,6 +9797,8 @@ void HandleSuppressionFire( UINT8 ubTargetedMerc, UINT8 ubCausedAttacker )
 			if (fCower || fReact)
 			{
 				pSoldier->StopSpotting();
+				// sevenfm_AI: stop binoculars watching mode on suppression/cowering
+				BinocsRecon::StopWatching(pSoldier);
 				pSoldier->StopFocusing();
 
 				// switch off radio, so the soldier will have to spend AP again to start listening

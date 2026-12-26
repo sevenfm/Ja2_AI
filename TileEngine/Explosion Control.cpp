@@ -6047,6 +6047,8 @@ void RoofDestruction( INT32 sGridNo )
 	}*/
 
 	RemoveAllRoofsOfTypeRangeAdjustSaveFile( sGridNo, FIRSTTEXTURE, WIREFRAMES );
+	// sevenfm_AI: recompile level-1 movement costs and bump movement-cost generation for collapsed roof tiles
+	RecompileLocalMovementCostsFromRadius( sGridNo, 0 );
 }
 
 // damage, or even destroy, a roof tile
@@ -6334,9 +6336,19 @@ void HandleExplosionWarningAnimations()
 						continue;
 					}
 				
+					// sevenfm_AI: include binoculars vision range when holding binocs so recon contacts render in look mode
+					BOOLEAN fUseBinocsRange = (pSoldier->inv[HANDPOS].exists() && !IsWeapon(pSoldier->inv[HANDPOS].usItem) && pSoldier->SpottingBonus() > 0);
 					gbForceWeaponReady = true;
+					if (fUseBinocsRange)
+					{
+						gbForceBinocsReady = true;
+					}
 					sDistanceVisible = pSoldier->GetMaxDistanceVisible(sSpot, bLevel, CALC_FROM_WANTED_DIR);
 					gbForceWeaponReady = false;
+					if (fUseBinocsRange)
+					{
+						gbForceBinocsReady = false;
+					}
 
 					if (PythSpacesAway(pSoldier->sGridNo, sSpot) > sDistanceVisible)
 					{

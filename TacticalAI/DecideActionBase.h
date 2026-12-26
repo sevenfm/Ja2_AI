@@ -21,17 +21,17 @@ protected:
 
 	// Shared cross-state helpers (only read fields initialized by InitCommonState / InitPeaceEnvironment)
 	void HandleGasMaskEquipAndRemove( BOOLEAN fCheckHasGasMask );
-	INT8 TryTurnOffFlashlight( BOOLEAN fCheckCondition );
-	INT8 TryDropScubaFins();
-	INT8 TryStopDragging();
-	INT8 TryStopFocusing();
-	INT8 TryDrinkCanteen( BOOLEAN fRequireSafeOrLowBreath, BOOLEAN fSafeSpot );
-	INT8 TryWaitIfBeingBandaged();
-	INT8 TryFocusScanArea();
-	INT8 TrySeekFriendInTrouble( BOOLEAN fUsePythDistance, BOOLEAN fCivilianOrMilitiaPause );
-	INT8 TryNamedNPCScheduleOrAction( BOOLEAN fCheckScheduleAndCooldown, BOOLEAN *pfHandled );
-	INT8 TryLeaveWaterGasOrBombPeace();
-	INT8 TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow );
+	BOOLEAN TryTurnOffFlashlight( BOOLEAN fCheckCondition );
+	BOOLEAN TryDropScubaFins();
+	BOOLEAN TryStopDragging();
+	BOOLEAN TryStopFocusing();
+	BOOLEAN TryDrinkCanteen( BOOLEAN fRequireSafeOrLowBreath, BOOLEAN fSafeSpot );
+	BOOLEAN TryWaitIfBeingBandaged();
+	BOOLEAN TryFocusScanArea();
+	BOOLEAN TrySeekFriendInTrouble( BOOLEAN fUsePythDistance, BOOLEAN fCivilianOrMilitiaPause );
+	BOOLEAN TryNamedNPCScheduleOrAction( BOOLEAN fCheckScheduleAndCooldown );
+	BOOLEAN TryLeaveWaterGasOrBombPeace();
+	BOOLEAN TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow );
 
 	SOLDIERTYPE *m_pSoldier;
 	INT8 m_bInWater;
@@ -55,15 +55,17 @@ protected:
 
 	// Shared Red/Black combat helpers
 	void PossiblyUpdateTeamKnowledge();
-	INT8 TryStopCowering();
-	INT8 TryStopGivingAid();
+	BOOLEAN TryStopCowering();
+	BOOLEAN TryStopGivingAid();
 	void TryCreateScubaFins();
-	INT8 TryTraitSkills();
+	BOOLEAN TryTraitSkills();
 	void CheckStopRetreating();
-	INT8 TryExecuteRetreatMove( INT32 sThreatGridNo, INT8 bThreatLevel );
+	BOOLEAN TryExecuteRetreatMove( INT32 sThreatGridNo, INT8 bThreatLevel );
 	INT8 TryExecutePreparedThrow( const ATTACKTYPE &bestThrow, BOOLEAN fCheckDelayedGrenade );
-	INT8 TryExecuteSpecialGrenadeToss();
-	INT8 TryExecuteRadioRedAlertChance( BOOLEAN fInCombatHalfChance );
+	BOOLEAN TryExecuteSpecialGrenadeToss();
+	BOOLEAN TryExecuteRadioRedAlertChance( BOOLEAN fInCombatHalfChance );
+	// sevenfm_AI: shared [Tactical AI] SEEK_BEST_POSITION eligibility check for Red and Black AI
+	BOOLEAN AllowSeekBestPosition() const;
 
 	UINT8 m_ubCanMove;
 	INT8 m_bInGasSpot;

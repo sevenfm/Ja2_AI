@@ -67,9 +67,7 @@ INT32					LinearDistance(INT16 iX1, INT16 iY1, INT16 iX2, INT16 iY2);
 DOUBLE				LinearDistanceDouble(INT16 iX1, INT16 iY1, INT16 iX2, INT16 iY2);
 BOOLEAN				LightAddTile(UINT32 uiLightType, INT16 iSrcX, INT16 iSrcY, INT16 iX, INT16 iY, UINT8 ubShade, UINT32 uiFlags, BOOLEAN fOnlyWalls );
 BOOLEAN				LightSubtractTile(UINT32 uiLightType, INT16 iSrcX, INT16 iSrcY, INT16 iX, INT16 iY, UINT8 ubShade, UINT32 uiFlags, BOOLEAN fOnlyWalls );
-BOOLEAN				LightResetTile(INT16 iX, INT16 iY);
 BOOLEAN				LightSetTile(INT16 iX, INT16 iY, UINT8 ubShade, UINT32 uiLightType);
-BOOLEAN				LightSetNaturalTile(INT16 iX, INT16 iY, UINT8 ubShade, UINT8 ubShadeBonus);
 UINT16				LightGetLastNode(INT32 iLight);
 BOOLEAN				LightAddNode(INT32 iLight, INT16 iHotSpotX, INT16 iHotSpotY, INT16 iX, INT16 iY, UINT8 ubIntensity, UINT16 uiFlags);
 BOOLEAN				LightInsertNode(INT32 iLight, UINT16 usLightIns, INT16 iHotSpotX, INT16 iHotSpotY, INT16 iX, INT16 iY, UINT8 ubIntensity, UINT16 uiFlags);
@@ -1155,200 +1153,50 @@ BOOLEAN fFake; // only passed in to land and roof layers; others get fed FALSE
 	return(TRUE);
 }
 
-/****************************************************************************************
-	LightSetNaturalTileNode
-
-		Sets the natural light level (as well as the current) on individual LEVELNODEs.
-
-***************************************************************************************/
-void LightSetNaturalTileNode(LEVELNODE *pNode, UINT8 ubShade)
+// sevenfm_AI: reset tile lighting in a single pass for both base-level updates (preserving RoofShadow) and sprite redraws (ported from 1dot13)
+static void LightResetNodeList(LEVELNODE *pNode, BOOLEAN fSetNatural, UINT8 ubNaturalShade)
 {
-		Assert(pNode!=NULL);
+	for (; pNode != NULL; pNode = pNode->pNext)
+	{
+		if (fSetNatural)
+			pNode->ubNaturalShadeLevel = ubNaturalShade;
 
-		pNode->ubSumLights=0;
-		pNode->ubMaxLights=0;
-		pNode->ubNaturalShadeLevel = ubShade;
-		pNode->ubShadeLevel = ubShade;
-		//LightAddTileNode(pNode, 0, (INT16)(SHADE_MIN-ubShade));
+		pNode->ubShadeLevel = pNode->ubNaturalShadeLevel;
+		pNode->ubSumLights = 0;
+		pNode->ubMaxLights = 0;
+		pNode->ubFakeShadeLevel = 0;
+	}
 }
 
-/****************************************************************************************
-	LightSetNaturalTile
-
-		Sets the natural light value of all objects on a given tile to the specified value.
-	This is the light value a tile has with no artificial lighting affecting it.
-
-***************************************************************************************/
-BOOLEAN LightSetNaturalTile(INT16 iX, INT16 iY, UINT8 ubShade, UINT8 ubShadeBonus)
+static void LightResetAllTiles(BOOLEAN fSetBaseShade, UINT8 ubBaseIntensity)
 {
-LEVELNODE *pLand, *pStruct, *pObject, *pRoof, *pOnRoof, *pTopmost, *pMerc;
-UINT32 uiIndex;
+	if (gpWorldLevelData == NULL || WORLD_ROWS <= 0 || WORLD_COLS <= 0)
+		return;
 
-	CHECKF(gpWorldLevelData!=NULL);
+	UINT8 ubShade = __min(SHADE_MIN, __max(SHADE_MAX, ubBaseIntensity));
 
-	uiIndex = MAPROWCOLTOPOS( iY, iX );
-
-	Assert(uiIndex!=0xffffffff);
-
-	ubShade=__max(SHADE_MAX, ubShade);
-	ubShade=__min(SHADE_MIN, ubShade);
-
-	pLand = gpWorldLevelData[ uiIndex ].pLandHead;
-
-	while(pLand!=NULL)
+	for (INT32 iGridNo = 0; iGridNo < WORLD_MAX; ++iGridNo)
 	{
-		LightSetNaturalTileNode(pLand, ubShadeBonus);
-		pLand=pLand->pNext;
-	}
+		MAP_ELEMENT& tile = gpWorldLevelData[iGridNo];
+		UINT8 ubShadeBonus = ubShade;
 
-	pStruct = gpWorldLevelData[ uiIndex ].pStructHead;
+		if (fSetBaseShade && RoofShadow(iGridNo, 0))
+		{
+			INT32 iBonus = RoofShadowBonus(ubBaseIntensity);
+			ubShadeBonus = (UINT8)__min(SHADE_MIN, __max(SHADE_MAX, iBonus));
+		}
 
-	while(pStruct!=NULL)
-	{
-		LightSetNaturalTileNode(pStruct, ubShadeBonus);
-		pStruct=pStruct->pNext;
+		LightResetNodeList(tile.pLandHead, fSetBaseShade, ubShadeBonus);
+		LightResetNodeList(tile.pStructHead, fSetBaseShade, ubShadeBonus);
+		LightResetNodeList(tile.pObjectHead, fSetBaseShade, ubShadeBonus);
+		LightResetNodeList(tile.pRoofHead, fSetBaseShade, ubShade);
+		LightResetNodeList(tile.pOnRoofHead, fSetBaseShade, ubShade);
+		LightResetNodeList(tile.pTopmostHead, fSetBaseShade, ubShade);
+		LightResetNodeList(tile.pMercHead, fSetBaseShade, ubShade);
 	}
-
-	pObject = gpWorldLevelData[ uiIndex ].pObjectHead;
-	while(pObject!=NULL)
-	{
-		LightSetNaturalTileNode(pObject, ubShadeBonus);
-		pObject=pObject->pNext;
-	}
-
-	pRoof = gpWorldLevelData[ uiIndex ].pRoofHead;
-	while(pRoof!=NULL)
-	{
-		LightSetNaturalTileNode(pRoof, ubShade);
-		pRoof=pRoof->pNext;
-	}
-
-	pOnRoof = gpWorldLevelData[ uiIndex ].pOnRoofHead;
-	while(pOnRoof!=NULL)
-	{
-		LightSetNaturalTileNode(pOnRoof, ubShade);
-		pOnRoof=pOnRoof->pNext;
-	}
-
-	pTopmost = gpWorldLevelData[ uiIndex ].pTopmostHead;
-	while(pTopmost!=NULL)
-	{
-		LightSetNaturalTileNode(pTopmost, ubShade);
-		pTopmost=pTopmost->pNext;
-	}
-
-	pMerc = gpWorldLevelData[ uiIndex ].pMercHead;
-	while(pMerc!=NULL)
-	{
-		LightSetNaturalTileNode(pMerc, ubShade);
-		pMerc=pMerc->pNext;
-	}
-	return(TRUE);
 }
 
-/****************************************************************************************
-	LightResetTileNode
-
-	Resets the light level of individual LEVELNODEs to the value contained in the
-	natural light level.
-
-***************************************************************************************/
-void LightResetTileNode(LEVELNODE *pNode)
-{
-	pNode->ubSumLights=0;
-	pNode->ubMaxLights=0;
-	pNode->ubShadeLevel = pNode->ubNaturalShadeLevel;
-	pNode->ubFakeShadeLevel = 0;
-}
-
-/****************************************************************************************
-	LightResetTile
-
-		Resets the light values of all objects on a given tile to the "natural" light level
-	for that tile.
-
-***************************************************************************************/
-BOOLEAN LightResetTile(INT16 iX, INT16 iY)
-{
-LEVELNODE *pLand, *pStruct, *pObject, *pRoof, *pOnRoof, *pTopmost, *pMerc;
-UINT32 uiTile;
-
-	CHECKF(gpWorldLevelData!=NULL);
-
-	uiTile = MAPROWCOLTOPOS( iY, iX );
-
-	CHECKF(uiTile!=0xffffffff);
-
-	pLand = gpWorldLevelData[uiTile].pLandHead;
-
-	while(pLand!=NULL)
-	{
-		LightResetTileNode(pLand);
-		pLand=pLand->pNext;
-	}
-
-	pStruct = gpWorldLevelData[ uiTile ].pStructHead;
-
-	while(pStruct!=NULL)
-	{
-		LightResetTileNode(pStruct);
-		pStruct=pStruct->pNext;
-	}
-
-	pObject = gpWorldLevelData[ uiTile ].pObjectHead;
-	while(pObject!=NULL)
-	{
-		LightResetTileNode(pObject);
-		pObject=pObject->pNext;
-	}
-
-	pRoof = gpWorldLevelData[ uiTile ].pRoofHead;
-	while(pRoof!=NULL)
-	{
-		LightResetTileNode(pRoof);
-		pRoof=pRoof->pNext;
-	}
-
-	pOnRoof = gpWorldLevelData[ uiTile ].pOnRoofHead;
-	while(pOnRoof!=NULL)
-	{
-		LightResetTileNode(pOnRoof);
-		pOnRoof=pOnRoof->pNext;
-	}
-
-	pTopmost = gpWorldLevelData[ uiTile ].pTopmostHead;
-	while(pTopmost!=NULL)
-	{
-		LightResetTileNode(pTopmost);
-		pTopmost=pTopmost->pNext;
-	}
-
-	pMerc = gpWorldLevelData[ uiTile ].pMercHead;
-	while(pMerc!=NULL)
-	{
-		LightResetTileNode(pMerc);
-		pMerc=pMerc->pNext;
-	}
-
-	return(TRUE);
-}
-
-/****************************************************************************************
-	LightResetAllTiles
-
-		Resets all tiles on the map to their baseline values.
-
-***************************************************************************************/
-BOOLEAN LightResetAllTiles(void)
-{
-INT16 iCountY, iCountX;
-
-	for(iCountY=0; iCountY < WORLD_ROWS; iCountY++)
-		for(iCountX=0; iCountX < WORLD_COLS; iCountX++)
-			LightResetTile(iCountX, iCountY);
-
-	return(TRUE);
-}
+static void LightDrawActiveSprites(void);
 
 
 
@@ -1967,7 +1815,6 @@ BOOLEAN LightGenerateBeam(INT32 iLight, UINT8 iIntensity, INT16 iLength, INT16 i
 ***************************************************************************************/
 BOOLEAN LightSetBaseLevel(UINT8 iIntensity)
 {
-	INT16 iCountY, iCountX;
 	UINT32	cnt;
 	SOLDIERTYPE *pSoldier;
 
@@ -1991,23 +1838,8 @@ BOOLEAN LightSetBaseLevel(UINT8 iIntensity)
 		}
 	}
 
-	BOOLEAN fRoofShadow;
-	for(iCountY=0; iCountY < WORLD_ROWS; iCountY++)
-	{
-		for (iCountX = 0; iCountX < WORLD_COLS; iCountX++)
-		{
-			UINT32 uiIndex = MAPROWCOLTOPOS(iCountY, iCountX);
-			INT32 iBonusIntensity = iIntensity;
-			fRoofShadow = RoofShadow(uiIndex, 0);
-			if (fRoofShadow)
-			{
-				iBonusIntensity = RoofShadowBonus(iIntensity);
-			}
-			LightSetNaturalTile(iCountX, iCountY, iIntensity, iBonusIntensity);
-		}
-	}
-
-	LightSpriteRenderAll();
+	LightResetAllTiles(TRUE, iIntensity);
+	LightDrawActiveSprites();
 
 	if(iIntensity >= LIGHT_DUSK_CUTOFF)
 		RenderSetShadows(FALSE);
@@ -3336,9 +3168,15 @@ BOOLEAN LightSpriteRender(void)
 ********************************************************************************/
 BOOLEAN LightSpriteRenderAll(void)
 {
+	LightResetAllTiles(FALSE, 0);
+	LightDrawActiveSprites();
+	return(TRUE);
+}
+
+static void LightDrawActiveSprites(void)
+{
 	INT32 iCount;
 
-	LightResetAllTiles();
 	for(iCount=0; iCount < MAX_LIGHT_SPRITES; iCount++)
 	{
 		LightSprites[iCount].uiFlags&=(~LIGHT_SPR_ERASE);
@@ -3353,8 +3191,6 @@ BOOLEAN LightSpriteRenderAll(void)
 		LightSprites[iCount].iOldX=LightSprites[iCount].iX;
 		LightSprites[iCount].iOldY=LightSprites[iCount].iY;
 	}
-
-	return(TRUE);
 }
 
 /********************************************************************************

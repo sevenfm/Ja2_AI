@@ -58,6 +58,7 @@
 #include "SaveLoadGame.h"
 #include "los.h"
 #include "Exit Grids.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
 #include "Strategic Exit GUI.h"
 #include "auto bandage.h"
 #include	"Options Screen.h"
@@ -734,6 +735,12 @@ void	QueryTBLeftButton( UINT32 *puiNewEvent )
 												{
 													if(	GetSoldier( &pSoldier, gusSelectedSoldier ) )
 													{
+														// sevenfm_AI: single-click toggle/activate binoculars recon watching mode
+														if ( BinocsRecon::HandleActionModeClick( pSoldier, puiNewEvent ) )
+														{
+															break;
+														}
+
 														if ( !HandleUIReloading( pSoldier ) )
 														{
 															// ATE: Reset refine aim..

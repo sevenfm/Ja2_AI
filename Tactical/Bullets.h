@@ -17,6 +17,8 @@
 #define		BULLET_FLAG_FLAME			0x0080
 #define		BULLET_FLAG_TRACER			0x0100
 #define		BULLET_FLAG_AIRBURST		0x0200
+// sevenfm_AI: bullet has ricocheted at least once
+#define		BULLET_FLAG_RICOCHET		0x0400
 
 //afp-start calculate line points between two point
 #define BULLET_TRACER_MAX_LENGTH 60

@@ -7,6 +7,15 @@
     <Filter Include="Source Files">
       <UniqueIdentifier>{878cd328-bcac-4171-a25a-60953e8550e3}</UniqueIdentifier>
     </Filter>
+    <Filter Include="RoofClimbPoints">
+      <UniqueIdentifier>{e7a93c14-5f3b-42b0-9c82-1d640b712a9e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="RoofClimbPoints\Header Files">
+      <UniqueIdentifier>{4c25e180-3a94-41d7-b261-8f03e945c11a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="RoofClimbPoints\Source Files">
+      <UniqueIdentifier>{a913d74e-8c62-4e20-95b3-72c01f68d43b}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Ambient Control.h">
@@ -129,6 +138,12 @@
     <ClInclude Include="XML_TileSet.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\Feature\RoofClimbPoints\RoofClimbPointsCore.h">
+      <Filter>RoofClimbPoints\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\RoofClimbPoints\RoofClimbPoints.h">
+      <Filter>RoofClimbPoints\Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Ambient Control.cpp">
@@ -238,6 +253,9 @@
     </ClCompile>
     <ClCompile Include="XML_ExplosionData.cpp">
       <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\RoofClimbPoints\RoofClimbPoints.cpp">
+      <Filter>RoofClimbPoints\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

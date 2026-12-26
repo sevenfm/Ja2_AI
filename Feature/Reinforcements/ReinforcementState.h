@@ -24,7 +24,7 @@ namespace Reinforcements
 		void AddNonReturningMilitia(uint16_t count) noexcept;
 		uint16_t GetNonReturningMilitia() noexcept;
 		void AddMilitiaSentFromDir(uint8_t dir, uint8_t greens, uint8_t regulars, uint8_t elites) noexcept;
-		void CopyMilitiaSentFromDir(uint8_t outSent[4][3]) noexcept;
+		void CopyMilitiaSentFromDir(uint8_t outSent[4][3]);
 		bool HasAnyMilitiaSent() noexcept;
 		void ClearMilitiaReturnCounters() noexcept;
 

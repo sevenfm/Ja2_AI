@@ -114,19 +114,19 @@ namespace Reinforcements
 	uint16_t TotalMilitia(const MilitiaCounts& counts) noexcept;
 
 	// Adds neighboring stationary enemies above minGarrisonRemaining (elites -> troops -> admins).
-	void AddStationaryExcessEnemies(EnemyCounts& target, const EnemyCounts& neighbor, uint8_t minGarrisonRemaining) noexcept;
+	void AddStationaryExcessEnemies(EnemyCounts& target, const EnemyCounts& neighbor, uint8_t minGarrisonRemaining);
 
 	// Returns neighboring militia above minGarrisonRemaining (elites -> regulars -> greens).
-	MilitiaCounts ComputeMilitiaExcess(const MilitiaCounts& neighbor, uint8_t minGarrisonRemaining) noexcept;
+	MilitiaCounts ComputeMilitiaExcess(const MilitiaCounts& neighbor, uint8_t minGarrisonRemaining);
 
 	// Trims enemy counts so TotalEnemies(counts) <= maxTotal (trims admins -> troops -> elites).
-	void ClampEnemyCountsToMax(EnemyCounts& counts, uint8_t maxTotal) noexcept;
+	void ClampEnemyCountsToMax(EnemyCounts& counts, uint8_t maxTotal);
 
 	// Enemy reinforcements are disabled in Omerta unless playing on Insane difficulty.
 	bool IsOmertaReinforcementBlocked(bool battleIsOmerta, bool isInsaneDifficulty) noexcept;
 
 	// Unified eligibility check for all reinforcement contexts (Auto-Resolve, Battle-Start, Tactical, Radio).
-	bool CanSectorReinforce(const PolicyConfig& cfg, const BorderQuery& q, Faction faction, Context ctx) noexcept;
+	bool CanSectorReinforce(const PolicyConfig& cfg, const BorderQuery& q, Faction faction, Context ctx);
 
 	// Returns true when an active enemy Radio Operator is required for enemy tactical reinforcements.
 	bool DoesEnemyNeedRadioOperator(EnemyRadioMode mode, bool assignTraitsToEnemy, bool battleIsTown) noexcept;
@@ -146,7 +146,7 @@ namespace Reinforcements
 		const WavePacingConfig& cfg,
 		uint32_t rndDelayRoll,
 		uint32_t rndEnterRoll,
-		uint8_t& outWaveBudget) noexcept;
+		uint8_t& outWaveBudget);
 
 	// Scales arrival APs by arrivalApPercent (0..100), preserving 0 when fullAp <= 0.
 	int8_t ScaleArrivalActionPoints(int8_t fullAp, uint8_t arrivalApPercent) noexcept;
@@ -156,7 +156,7 @@ namespace Reinforcements
 
 	// Computes how many surviving militia (by rank) return to each adjacent origin direction after victory.
 	// Uses counter-only proportional survivor sharing (no per-soldier tracking required).
-	MilitiaReturnPlan ComputeMilitiaReturnPlan(const MilitiaReturnInput& input) noexcept;
+	MilitiaReturnPlan ComputeMilitiaReturnPlan(const MilitiaReturnInput& input);
 }
 
 #endif

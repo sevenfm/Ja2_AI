@@ -60,6 +60,7 @@
 #include "Music Control.h"
 
 #include "DoorInterruptHandler.h"	// door_interrupt: pair-aware TB door/AllTeamsLookForAll interrupt resolution
+#include "Feature/BinocsRecon/BinocsRecon.h"
 #include "../ModularizedTacticalAI/include/Plan.h"
 #include "../ModularizedTacticalAI/include/PlanFactoryLibrary.h"
 #include "../ModularizedTacticalAI/include/AbstractPlanFactory.h"
@@ -1166,7 +1167,6 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 	INT16 tunnelVisionInPercent = 0;
 	INT16 sEquipmentBonus = 0;
 	BOOLEAN fMuzzleFlash = FALSE;
-	UINT8 ubCurrentProgress = CurrentPlayerProgressPercentage();
 
 	if (pSoldier->flags.uiStatusFlags & SOLDIER_MONSTER)
 	{
@@ -1275,7 +1275,12 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 
 			if (sDistVisible != STRAIGHT || (fLimitedVision && (bFacingDir != bSubjectDir)))
 			{
-				tunnelVisionInPercent = GetPercentTunnelVision(pSoldier);
+				// sevenfm_AI: skip tunnel vision lookup when spotting/focusing on this tile clears it anyway
+				if (fAllDirs ||
+					(!pSoldier->IsSpotting(sSubjectGridNo, bLevel) && !pSoldier->IsFocusing(sSubjectGridNo, bLevel)))
+				{
+					tunnelVisionInPercent = GetPercentTunnelVision(pSoldier);
+				}
 			}
 
 			sDistVisible *= 2;
@@ -1287,13 +1292,6 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 					// reduce sight when we're not looking in that direction...
 					sDistVisible = (INT16)(sDistVisible * ANGLE_RATIO);
 				}
-			}
-
-			// sevenfm: disable tunnel vision for spotting/focusing
-			if (!fAllDirs &&
-				(pSoldier->IsSpotting(sSubjectGridNo, bLevel) || pSoldier->IsFocusing(sSubjectGridNo, bLevel)))
-			{
-				tunnelVisionInPercent = 0;
 			}
 
 			// Flugente: we only apply tunnel vision now, after we've possibly extended the sight range, which results in finer differentiation of effects
@@ -1342,20 +1340,35 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 		sDistVisible = AdjustMaxSightRangeForEnvEffects(pSoldier, bLightLevel, sDistVisible, sSubjectGridNo, bLevel);
 	}
 
-	INT16 sVisionRangeBonus;
-	
-	if (fAllDirs)
-		sVisionRangeBonus = GetTotalVisionRangeBonus(pSoldier, bLightLevel, NOWHERE, 0);
-	else
-		sVisionRangeBonus = GetTotalVisionRangeBonus(pSoldier, bLightLevel, sSubjectGridNo, bLevel);
-
-	// Snap: this takes care of all equipment bonuses at all light levels
-	// The rest is special code for robots, bloodcats and NO specialists
-	// Lalien: change to % instead of tiles, add bonus only to front view when using scope
-	// sevenfm: vision penalty should apply to all directions
-	if (!sideViewLimit || sVisionRangeBonus < 0)
+	// sevenfm_AI: skip vision range bonus lookup when base distance is already zero
+	if (sDistVisible > 0)
 	{
-		sDistVisible += sDistVisible * sVisionRangeBonus / 100;		
+		INT16 sVisionRangeBonus;
+
+		// sevenfm_AI: on peripheral (sideViewLimit) tiles, suppress forced optical scopes/binocs but keep head gear (NVG/Sun Goggles), drugs, and traits active
+		bool fSavedForceWeaponReady = gbForceWeaponReady;
+		bool fSavedForceBinocsReady = gbForceBinocsReady;
+		if (sideViewLimit)
+		{
+			gbForceWeaponReady = false;
+			gbForceBinocsReady = false;
+		}
+
+		if (fAllDirs)
+			sVisionRangeBonus = GetTotalVisionRangeBonus(pSoldier, bLightLevel, NOWHERE, 0);
+		else
+			sVisionRangeBonus = GetTotalVisionRangeBonus(pSoldier, bLightLevel, sSubjectGridNo, bLevel);
+
+		if (sideViewLimit)
+		{
+			gbForceWeaponReady = fSavedForceWeaponReady;
+			gbForceBinocsReady = fSavedForceBinocsReady;
+		}
+
+		// Snap: this takes care of all equipment bonuses at all light levels
+		// The rest is special code for robots, bloodcats and NO specialists
+		// Lalien: change to % instead of tiles
+		sDistVisible += sDistVisible * sVisionRangeBonus / 100;
 	}
 
 	// give one step better vision for people with nightops/scouting
@@ -1413,8 +1426,10 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 		//sDistVisible += NightBonusScale(UVGOGGLES_BONUS + gGameOptions.ubDifficultyLevel, bLightLevel);
 		if (gbForceWeaponReady)
 		{
-			sDistVisible += NightBonusScale(sDistVisible * gGameOptions.ubDifficultyLevel / DIF_LEVEL_INSANE, bLightLevel);
-			sDistVisible += DayBonusScale(sDistVisible * (DIF_LEVEL_INSANE + gGameOptions.ubDifficultyLevel) / DIF_LEVEL_INSANE, bLightLevel);
+			// sevenfm_AI: compute both twilight components from the same base distance instead of compounding
+			INT16 sBaseTankDist = sDistVisible;
+			sDistVisible += NightBonusScale(sBaseTankDist * gGameOptions.ubDifficultyLevel / DIF_LEVEL_INSANE, bLightLevel);
+			sDistVisible += DayBonusScale(sBaseTankDist * (DIF_LEVEL_INSANE + gGameOptions.ubDifficultyLevel) / DIF_LEVEL_INSANE, bLightLevel);
 		}
 	}
 
@@ -1908,6 +1923,12 @@ INT16 ManLooksForMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, UINT8 ubCall
 	if (!bSuccess && (*pPersOL == SEEN_CURRENTLY))
 	{
 		HandleManNoLongerSeen(pSoldier, pOpponent, pPersOL, pbPublOL);
+	}
+
+	// sevenfm_AI: check binoculars recon watching mode for unseen opponents
+	if (!bSuccess && (*pPersOL != SEEN_CURRENTLY))
+	{
+		BinocsRecon::TryReconSight(pSoldier, pOpponent);
 	}
 #ifdef TESTOPPLIST
 	else
@@ -2432,12 +2453,18 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 				switch (pSoldier->aiData.bAction)
 				{
 				case AI_ACTION_RANDOM_PATROL:
+				case AI_ACTION_POINT_PATROL:
+					SetNewSituation(pSoldier);  // force the looker to re-evaluate
+					break;
 				case AI_ACTION_SEEK_OPPONENT:
 				case AI_ACTION_SEEK_FRIEND:
-				case AI_ACTION_POINT_PATROL:
 				case AI_ACTION_LEAVE_WATER_GAS:
 				case AI_ACTION_SEEK_NOISE:
-					SetNewSituation(pSoldier);  // force the looker to re-evaluate
+					// sevenfm_AI: avoid stand/crouch cancel loop when standing up on the starting tile (usPathIndex == 0) re-spots an opponent already SEEN_THIS_TURN at this exact location
+					if (!(pSoldier->aiData.bOppList[pOpponent->ubID] == SEEN_THIS_TURN && pSoldier->pathing.usPathIndex == 0))
+					{
+						SetNewSituation(pSoldier);  // force the looker to re-evaluate
+					}
 					break;
 				}
 			}
@@ -3398,7 +3425,8 @@ void RadioSightings(SOLDIERTYPE *pSoldier, UINT8 ubAbout, UINT8 ubTeamToRadioTo)
 #endif
 
 		// if it's our merc, and he currently sees this opponent
-		if (PTR_OURTEAM && (*pPersOL == SEEN_CURRENTLY) && !((pOpponent->bSide == pSoldier->bSide) || pOpponent->aiData.bNeutral))
+		// sevenfm_AI: exclude captured POWs from hostile radio sightings while still sharing their location below (ported from 1dot13)
+		if (PTR_OURTEAM && (*pPersOL == SEEN_CURRENTLY) && !((pOpponent->bSide == pSoldier->bSide) || pOpponent->aiData.bNeutral) && !(pOpponent->usSoldierFlagMask & SOLDIER_POW))
 		{
 			// used by QueueDayMessage() to scroll to one of the new enemies
 			// scroll to the last guy seen, unless we see a hated guy, then use him!
@@ -7557,10 +7585,27 @@ BOOLEAN WatchedLocLocationIsEmpty(INT32 sGridNo, INT8 bLevel, INT8 bTeam, UINT8 
 void DecayWatchedLocs(INT8 bTeam)
 {
 	UINT8	cnt, cnt2;
+	// sevenfm_AI: in real-time, pause watched-location decay for garrison defenders and snipers,
+	// and slow decay to 1/4 speed for all other soldiers so ambushers hold watched spots longer
+	BOOLEAN fInCombat = (gTacticalStatus.uiFlags & INCOMBAT) != 0;
 
 	// loop through all soldiers
 	for (cnt = gTacticalStatus.Team[bTeam].bFirstID; cnt <= gTacticalStatus.Team[bTeam].bLastID; cnt++)
 	{
+		if (!fInCombat)
+		{
+			SOLDIERTYPE *pSoldier = MercPtrs[cnt];
+			if (pSoldier && pSoldier->bActive && pSoldier->bInSector && pSoldier->stats.bLife >= OKLIFE &&
+				(GarrisonDefense(pSoldier) || AIRoleSniper(pSoldier)))
+			{
+				continue;
+			}
+			if (PreRandom(4) != 0)
+			{
+				continue;
+			}
+		}
+
 		// for each watched location
 		for (cnt2 = 0; cnt2 < NUM_WATCHED_LOCS; cnt2++)
 		{

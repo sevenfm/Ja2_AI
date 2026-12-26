@@ -16,12 +16,31 @@ INT32 PlotPath( SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPl
 INT32 UIPlotPath( SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlot, INT8 bStayOn, UINT16 usMovementMode, INT8 bStealth, INT8 bReverse , INT16 sAPBudget);
 INT32 EstimatePlotPath( SOLDIERTYPE *pSold, INT32 sDestGridNo, INT8 bCopyRoute, INT8 bPlot, INT8 bStayOn, UINT16 usMovementMode, INT8 bStealth, INT8 bReverse , INT16 sAPBudget);
 
+// sevenfm_AI: lightweight multi-goal target set for shortest-cost estimation (e.g., roof climb edges)
+struct PathMultiGoal
+{
+	const UINT8* pGoalMask;
+	UINT8 ubGoalStamp;
+	INT32 iMinX;
+	INT32 iMaxX;
+	INT32 iMinY;
+	INT32 iMaxY;
+	INT32 sMatchedGoalGridNo;
+	BOOLEAN fOverrideOriginHazards;
+	BOOLEAN fAvoidDeepWater;
+	BOOLEAN fAvoidGas;
+};
+
+INT32 EstimateMultiGoalPlotPath( SOLDIERTYPE *pSold, PathMultiGoal *pMultiGoal, UINT16 usMovementMode );
+
 void ErasePath(char bEraseOldOne);
 INT32 FindBestPath(SOLDIERTYPE *s , INT32 sDestination, INT8 bLevel, INT16 usMovementMode, INT8 bCopy, UINT8 fFlags );
 void GlobalReachableTest( INT32 sStartGridNo );
 void GlobalItemsReachableTest( INT32 sStartGridNo1, INT32 sStartGridNo2 );
 void RoofReachableTest( INT32 sStartGridNo, UINT8 ubBuildingID );
 void LocalReachableTest( INT32 sStartGridNo, INT8 bRadius );
+// sevenfm_AI: invalidate cached unreachable AI path queries (fPeopleOnly=TRUE clears only people-sensitive entries)
+void ClearAIPathUnreachableCache( BOOLEAN fPeopleOnly );
 
 UINT8 DoorTravelCost( SOLDIERTYPE * pSoldier, INT32 iGridNo, UINT8 ubMovementCost, BOOLEAN fReturnPerceivedValue, INT32 * piDoorGridNo );
 UINT8 InternalDoorTravelCost( SOLDIERTYPE * pSoldier, INT32 iGridNo, UINT8 ubMovementCost, BOOLEAN fReturnPerceivedValue, INT32 * piDoorGridNo, BOOLEAN fReturnDoorCost );

@@ -9566,43 +9566,33 @@ static int l_CheckMercPtrsInCivilianGroup(lua_State *L)
 //INT16 DirectionInc(UINT8 ubDirection);
 //INT32 OutOfBounds(INT32 sGridNo, INT32 sProposedGridNo);
 
+// sevenfm_AI: return TileIsOutOfBounds and ClosestPC results to Lua scripts (ported from 1dot13)
 static int l_TileIsOutOfBounds(lua_State *L)
 {
-	UINT8  n = lua_gettop(L);
-	int i = 0;
-	INT32 sGridNo = 0;
+	if (!lua_gettop(L))
+		return 0;
 
-	for (i = 1; i <= n; i++)
-	{
-		if (i == 1) sGridNo = lua_tointeger(L, i);
-	}
-
-	TileIsOutOfBounds(sGridNo);
-
-	return 0;
+	INT32 sGridNo = lua_tointeger(L, 1);
+	lua_pushboolean(L, TileIsOutOfBounds(sGridNo));
+	return 1;
 }
 
 static int l_ClosestPC(lua_State *L)
 {
-	UINT8  n = lua_gettop(L);
-	int i = 0;
-	UINT8 ubTargetNPC = 0;
-	SOLDIERTYPE *pSoldier;
-	INT32 psDistance = 0;
+	if (!lua_gettop(L))
+		return 0;
 
-	for (i = 1; i <= n; i++)
-	{
-		if (i == 1) ubTargetNPC = lua_tointeger(L, i);
-		if (i == 2) psDistance = lua_tointeger(L, i);
-	}
+	UINT8 ubTargetNPC = (UINT8)lua_tointeger(L, 1);
+	SOLDIERTYPE *pSoldier = FindSoldierByProfileID(ubTargetNPC, FALSE);
+	if (!pSoldier)
+		return 0;
 
-	pSoldier = FindSoldierByProfileID(ubTargetNPC, FALSE);
-	if (pSoldier)
-	{
-		ClosestPC(pSoldier, &psDistance);
-	}
+	INT32 sDistance = 0;
+	INT32 sGridNo = ClosestPC(pSoldier, &sDistance);
 
-	return 0;
+	lua_pushinteger(L, sGridNo);
+	lua_pushinteger(L, sDistance);
+	return 2;
 }
 
 static int l_TileIsOutOfBoundsClosestPC(lua_State *L)

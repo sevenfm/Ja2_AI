@@ -149,8 +149,10 @@ void NCTHCalculator::InitContext()
 	m_usInHand = m_pSoldier->usAttackingWeapon;
 	gCTHDisplay.fMaxAimReached = FALSE;
 
-	if (m_usInHand == FLAMETHROWER ||
-		(AmmoTypes[(*m_pInHand)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME))
+	// sevenfm_AI: determine m_fFlame from active weapon (including underbarrel attachments)
+	if (m_pWeapon != NULL && m_pWeapon->exists() &&
+		(m_pWeapon->usItem == FLAMETHROWER ||
+		(AmmoTypes[(*m_pWeapon)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)))
 	{
 		m_fFlame = TRUE;
 		if (gfLogCTH) DebugCTHInfo(String("using flame ammo"));
@@ -744,8 +746,8 @@ FLOAT NCTHCalculator::CalcBaseWeaponBonus() const
 			fPenalty = fPenalty * (4 - NUM_SKILL_TRAITS(m_pSoldier, RANGER_NT)) / 4;
 		}
 		// sevenfm: reduce penalty for technician using flamethrower
-		if (m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, TECHNICIAN_NT) &&
-			(m_pWeapon->usItem == FLAMETHROWER || AmmoTypes[(*m_pWeapon)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME))
+		// sevenfm_AI: reuse m_fFlame
+		if (m_fFlame && HAS_SKILL_TRAIT(m_pSoldier, TECHNICIAN_NT))
 		{
 			fPenalty = fPenalty * (4 - NUM_SKILL_TRAITS(m_pSoldier, TECHNICIAN_NT)) / 4;
 		}
@@ -1196,8 +1198,8 @@ FLOAT NCTHCalculator::CalcAimWeaponBonus() const
 		}
 
 		// sevenfm: reduce penalty for technician using flamethrower
-		if (m_pWeapon && HAS_SKILL_TRAIT(m_pSoldier, TECHNICIAN_NT) &&
-			(m_pWeapon->usItem == FLAMETHROWER || AmmoTypes[(*m_pWeapon)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME))
+		// sevenfm_AI: reuse m_fFlame
+		if (m_fFlame && HAS_SKILL_TRAIT(m_pSoldier, TECHNICIAN_NT))
 		{
 			fPenalty = fPenalty * (4 - NUM_SKILL_TRAITS(m_pSoldier, TECHNICIAN_NT)) / 4;
 		}

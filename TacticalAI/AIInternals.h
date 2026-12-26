@@ -322,9 +322,6 @@ extern STR8 gStr8Orders[];
 extern STR8 gStr8Team[];
 extern STR8 gStr8Class[];
 extern UINT32 guiAILastCoverCounter;
-extern std::map<CoverCacheInfo, BOOLEAN, std::less<>> gCoverCache;
-extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gSpotDangerCache;
-extern std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gPathCoverCache;
 
 // sevenfm_AI: centralized clearing of AI cover/danger/value caches
 namespace AICoverCache

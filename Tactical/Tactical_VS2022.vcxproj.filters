@@ -52,6 +52,60 @@
     <Filter Include="InitialInventory\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556608}</UniqueIdentifier>
     </Filter>
+    <Filter Include="WindowPathing">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WindowPathing\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WindowPathing\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="JumpOverPathing">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="JumpOverPathing\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="JumpOverPathing\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WireFencePathing">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556610}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WireFencePathing\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556611}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WireFencePathing\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556612}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UIPathColor">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556613}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UIPathColor\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556614}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UIPathColor\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556615}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BulletRicochet">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556616}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BulletRicochet\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556617}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BulletRicochet\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556618}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BinocsRecon">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556619}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BinocsRecon\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556620}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="BinocsRecon\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556621}</UniqueIdentifier>
+    </Filter>
     <Filter Include="SquadLoadout">
       <UniqueIdentifier>{B2C4D6E8-2F3A-4B5C-9D0E-1A2B3C4D5E6F}</UniqueIdentifier>
     </Filter>
@@ -437,6 +491,42 @@
     </ClInclude>
     <ClInclude Include="..\Feature\InitialInventory\InitialInventoryOptimizer.h">
       <Filter>InitialInventory\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WindowPathing\WindowPathingCore.h">
+      <Filter>WindowPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WindowPathing\WindowPathing.h">
+      <Filter>WindowPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathingCore.h">
+      <Filter>JumpOverPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathing.h">
+      <Filter>JumpOverPathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WireFencePathing\WireFencePathingCore.h">
+      <Filter>WireFencePathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\WireFencePathing\WireFencePathing.h">
+      <Filter>WireFencePathing\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\UIPathColor\UIPathColorCore.h">
+      <Filter>UIPathColor\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\UIPathColor\UIPathColor.h">
+      <Filter>UIPathColor\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BulletRicochet\BulletRicochetCore.h">
+      <Filter>BulletRicochet\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BulletRicochet\BulletRicochet.h">
+      <Filter>BulletRicochet\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BinocsRecon\BinocsReconCore.h">
+      <Filter>BinocsRecon\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\BinocsRecon\BinocsRecon.h">
+      <Filter>BinocsRecon\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -967,6 +1057,24 @@
     </ClCompile>
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryOptimizer.cpp">
       <Filter>InitialInventory\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\WindowPathing\WindowPathing.cpp">
+      <Filter>WindowPathing\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\JumpOverPathing\JumpOverPathing.cpp">
+      <Filter>JumpOverPathing\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\WireFencePathing\WireFencePathing.cpp">
+      <Filter>WireFencePathing\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\UIPathColor\UIPathColor.cpp">
+      <Filter>UIPathColor\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\BulletRicochet\BulletRicochet.cpp">
+      <Filter>BulletRicochet\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\BinocsRecon\BinocsRecon.cpp">
+      <Filter>BinocsRecon\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

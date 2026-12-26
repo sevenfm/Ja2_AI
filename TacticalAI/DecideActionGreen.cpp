@@ -29,15 +29,15 @@ public:
 	INT8 Execute();
 
 private:
-	INT8 TryTurnOnFlashlight();
-	INT8 TryPointPatrol();
-	INT8 TryRestIfLowBreath();
-	INT8 TryFakeRadioReporting();
-	INT8 TryClimbBuildingWithScope();
-	INT8 TryRandomPatrol();
-	INT8 TryFriendlyVisit();
-	INT8 TrySniperStanceAndWeaponReady();
-	INT8 TryRandomLookAround();
+	BOOLEAN TryTurnOnFlashlight();
+	BOOLEAN TryPointPatrol();
+	BOOLEAN TryRestIfLowBreath();
+	BOOLEAN TryFakeRadioReporting();
+	BOOLEAN TryClimbBuildingWithScope();
+	BOOLEAN TryRandomPatrol();
+	BOOLEAN TryFriendlyVisit();
+	BOOLEAN TrySniperStanceAndWeaponReady();
+	BOOLEAN TryRandomLookAround();
 
 	BOOLEAN m_fCivilianOrMilitia;
 };
@@ -48,7 +48,7 @@ LegacyDecideGreen::LegacyDecideGreen( SOLDIERTYPE *pSoldier )
 {
 }
 
-INT8 LegacyDecideGreen::TryTurnOnFlashlight()
+BOOLEAN LegacyDecideGreen::TryTurnOnFlashlight()
 {
 	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[Flashlight]") );
 
@@ -65,13 +65,14 @@ INT8 LegacyDecideGreen::TryTurnOnFlashlight()
 		Chance(100 / (2 + CountNearbyFriends(m_pSoldier, m_pSoldier->sGridNo, DAY_VISION_RANGE / 4))) )
 	{
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("use flashlight") );
-		return AI_ACTION_SWITCH_FLASHLIGHT;
+		m_pSoldier->aiData.bAction = AI_ACTION_SWITCH_FLASHLIGHT;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideGreen::TryPointPatrol()
+BOOLEAN LegacyDecideGreen::TryPointPatrol()
 {
 	if ( m_pSoldier->CheckInitialAP() &&
 		m_pSoldier->aiData.bOrders == POINTPATROL &&
@@ -85,7 +86,8 @@ INT8 LegacyDecideGreen::TryPointPatrol()
 				m_pSoldier->aiData.usNextActionData = RealtimeDelay( m_pSoldier );
 			}
 			DebugAI( AI_MSG_INFO, m_pSoldier, String("POINTPATROL: start point patrol") );
-			return AI_ACTION_POINT_PATROL;
+			m_pSoldier->aiData.bAction = AI_ACTION_POINT_PATROL;
+			return TRUE;
 		}
 		else
 		{
@@ -105,7 +107,8 @@ INT8 LegacyDecideGreen::TryPointPatrol()
 				m_pSoldier->aiData.usNextActionData = RealtimeDelay( m_pSoldier );
 			}
 			DebugAI( AI_MSG_INFO, m_pSoldier, String("RNDPTPATROL: start point patrol") );
-			return AI_ACTION_POINT_PATROL;
+			m_pSoldier->aiData.bAction = AI_ACTION_POINT_PATROL;
+			return TRUE;
 		}
 		else
 		{
@@ -113,10 +116,10 @@ INT8 LegacyDecideGreen::TryPointPatrol()
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideGreen::TryRestIfLowBreath()
+BOOLEAN LegacyDecideGreen::TryRestIfLowBreath()
 {
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("DecideActionGreen: rest if running out of breath") );
 	if ( m_pSoldier->CheckInitialAP() &&
@@ -127,13 +130,14 @@ INT8 LegacyDecideGreen::TryRestIfLowBreath()
 	{
 		m_pSoldier->aiData.usActionData = NOWHERE;
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("low breath, rest") );
-		return AI_ACTION_ABSOLUTELY_NONE;
+		m_pSoldier->aiData.bAction = AI_ACTION_NONE;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideGreen::TryFakeRadioReporting()
+BOOLEAN LegacyDecideGreen::TryFakeRadioReporting()
 {
 	if ( m_pSoldier->bTeam == ENEMY_TEAM &&
 		m_pSoldier->IsMercBodyType() &&
@@ -150,13 +154,14 @@ INT8 LegacyDecideGreen::TryFakeRadioReporting()
 			m_pSoldier->aiData.bNextAction = AI_ACTION_WAIT;
 			m_pSoldier->aiData.usNextActionData = (UINT16)REALTIME_CIV_AI_DELAY;
 		}
-		return AI_ACTION_FAKE_ALERT;
+		m_pSoldier->aiData.bAction = AI_ACTION_FAKE_ALERT;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideGreen::TryClimbBuildingWithScope()
+BOOLEAN LegacyDecideGreen::TryClimbBuildingWithScope()
 {
 	if ( m_pSoldier->CheckInitialAP() &&
 		m_pSoldier->aiData.bLastAction != AI_ACTION_CLIMB_ROOF &&
@@ -198,7 +203,8 @@ INT8 LegacyDecideGreen::TryClimbBuildingWithScope()
 					m_pSoldier->aiData.usNextActionData = RealtimeDelay( m_pSoldier );
 				}
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("scoped weapon, climb roof") );
-				return AI_ACTION_CLIMB_ROOF;
+				m_pSoldier->aiData.bAction = AI_ACTION_CLIMB_ROOF;
+				return TRUE;
 			}
 			else
 			{
@@ -207,16 +213,17 @@ INT8 LegacyDecideGreen::TryClimbBuildingWithScope()
 				if ( !TileIsOutOfBounds(m_pSoldier->aiData.usActionData) )
 				{
 					DebugAI( AI_MSG_INFO, m_pSoldier, String("scoped weapon, decided to climb up at %d", m_pSoldier->aiData.usActionData) );
-					return AI_ACTION_MOVE_TO_CLIMB;
+					m_pSoldier->aiData.bAction = AI_ACTION_MOVE_TO_CLIMB;
+					return TRUE;
 				}
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideGreen::TryRandomPatrol()
+BOOLEAN LegacyDecideGreen::TryRandomPatrol()
 {
 	if ( !gubNPCPathCount && m_pSoldier->CheckInitialAP() )
 	{
@@ -273,15 +280,16 @@ INT8 LegacyDecideGreen::TryRandomPatrol()
 					m_pSoldier->aiData.usNextActionData = RealtimeDelay( m_pSoldier );
 				}
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("soldier decided to start random patrol") );
-				return AI_ACTION_RANDOM_PATROL;
+				m_pSoldier->aiData.bAction = AI_ACTION_RANDOM_PATROL;
+				return TRUE;
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideGreen::TryFriendlyVisit()
+BOOLEAN LegacyDecideGreen::TryFriendlyVisit()
 {
 	if ( !gubNPCPathCount && m_pSoldier->CheckInitialAP() )
 	{
@@ -332,16 +340,17 @@ INT8 LegacyDecideGreen::TryFriendlyVisit()
 						m_pSoldier->aiData.usNextActionData = (UINT16)REALTIME_CIV_AI_DELAY;
 					}
 					DebugAI( AI_MSG_INFO, m_pSoldier, String("soldier decided to visit friend") );
-					return AI_ACTION_SEEK_FRIEND;
+					m_pSoldier->aiData.bAction = AI_ACTION_SEEK_FRIEND;
+					return TRUE;
 				}
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideGreen::TrySniperStanceAndWeaponReady()
+BOOLEAN LegacyDecideGreen::TrySniperStanceAndWeaponReady()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 	INT32 iChance;
@@ -358,7 +367,8 @@ INT8 LegacyDecideGreen::TrySniperStanceAndWeaponReady()
 	{
 		pSoldier->aiData.usActionData = ANIM_CROUCH;
 		DebugAI( AI_MSG_INFO, pSoldier, String("sniper decided to crouch") );
-		return AI_ACTION_CHANGE_STANCE;
+		pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+		return TRUE;
 	}
 
 	if ( pSoldier->CheckInitialAP() &&
@@ -373,7 +383,8 @@ INT8 LegacyDecideGreen::TrySniperStanceAndWeaponReady()
 	{
 		pSoldier->aiData.usActionData = ANIM_PRONE;
 		DebugAI( AI_MSG_INFO, pSoldier, String("sniper decided to go prone") );
-		return AI_ACTION_CHANGE_STANCE;
+		pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+		return TRUE;
 	}
 
 	// SNIPER - RAISE WEAPON TO SCAN AREA
@@ -399,14 +410,14 @@ INT8 LegacyDecideGreen::TrySniperStanceAndWeaponReady()
 		if ( Chance(iChance) )
 		{
 			DebugAI( AI_MSG_INFO, pSoldier, String("sniper decided to raise weapon") );
-			return AI_ACTION_RAISE_GUN;
+			pSoldier->aiData.bAction = AI_ACTION_RAISE_GUN;
+			return TRUE;
 		}
 	}
 
-	INT8 bAction = TryFocusScanArea();
-	if ( bAction != AI_ACTION_NONE )
+	if ( TryFocusScanArea() )
 	{
-		return bAction;
+		return TRUE;
 	}
 
 	if ( pSoldier->CheckInitialAP() &&
@@ -425,14 +436,15 @@ INT8 LegacyDecideGreen::TrySniperStanceAndWeaponReady()
 		if ( Chance(iChance) )
 		{
 			DebugAI( AI_MSG_INFO, pSoldier, String("decided to lower weapon") );
-			return AI_ACTION_LOWER_GUN;
+			pSoldier->aiData.bAction = AI_ACTION_LOWER_GUN;
+			return TRUE;
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideGreen::TryRandomLookAround()
+BOOLEAN LegacyDecideGreen::TryRandomLookAround()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 
@@ -499,20 +511,18 @@ INT8 LegacyDecideGreen::TryRandomLookAround()
 					}
 
 					DebugAI( AI_MSG_INFO, pSoldier, String("decided to turn") );
-					return AI_ACTION_CHANGE_FACING;
+					pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+					return TRUE;
 				}
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 INT8 LegacyDecideGreen::Execute()
 {
-	INT8 bAction;
-	BOOLEAN fHandled = FALSE;
-
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("DecideActionGreen, orders = %d", m_pSoldier->aiData.bOrders) );
 	DebugAI( AI_MSG_START, m_pSoldier, String("[Green]") );
 	LogDecideInfo( m_pSoldier );
@@ -527,71 +537,70 @@ INT8 LegacyDecideGreen::Execute()
 		m_fCivilianOrMilitia = PTR_CIV_OR_MILITIA;
 	}
 
-	if ( (bAction = TryStopDragging()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryStopDragging() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryStopFocusing()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryStopFocusing() )
+		return m_pSoldier->aiData.bAction;
 
 	gubNPCPathCount = 0;
 
 	InitPeaceEnvironment();
 	HandleGasMaskEquipAndRemove( FALSE );
 
-	if ( (bAction = TryTurnOffFlashlight(TRUE)) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryTurnOffFlashlight(TRUE) )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryDropScubaFins()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryDropScubaFins() )
+		return m_pSoldier->aiData.bAction;
 
-	bAction = TryNamedNPCScheduleOrAction( TRUE, &fHandled );
-	if ( fHandled )
-		return bAction;
+	if ( TryNamedNPCScheduleOrAction( TRUE ) )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryDrinkCanteen(FALSE, FALSE)) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryDrinkCanteen(FALSE, FALSE) )
+		return m_pSoldier->aiData.bAction;
 
-	if ( TryWaitIfBeingBandaged() == AI_ACTION_ABSOLUTELY_NONE )
-		return AI_ACTION_NONE;
+	if ( TryWaitIfBeingBandaged() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryEnemyPeaceSkillsCorpsesBombsMedics(FALSE)) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryEnemyPeaceSkillsCorpsesBombsMedics(FALSE) )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryTurnOnFlashlight()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryTurnOnFlashlight() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryPointPatrol()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryPointPatrol() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryLeaveWaterGasOrBombPeace()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryLeaveWaterGasOrBombPeace() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( TryRestIfLowBreath() == AI_ACTION_ABSOLUTELY_NONE )
-		return AI_ACTION_NONE;
+	if ( TryRestIfLowBreath() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryFakeRadioReporting()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryFakeRadioReporting() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryClimbBuildingWithScope()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryClimbBuildingWithScope() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryRandomPatrol()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryRandomPatrol() )
+		return m_pSoldier->aiData.bAction;
 
 	if ( !gubNPCPathCount && m_pSoldier->CheckInitialAP() )
 	{
-		if ( (bAction = TrySeekFriendInTrouble(TRUE, m_fCivilianOrMilitia)) != AI_ACTION_NONE )
-			return bAction;
+		if ( TrySeekFriendInTrouble(TRUE, m_fCivilianOrMilitia) )
+			return m_pSoldier->aiData.bAction;
 	}
 
-	if ( (bAction = TryFriendlyVisit()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryFriendlyVisit() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TrySniperStanceAndWeaponReady()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TrySniperStanceAndWeaponReady() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryRandomLookAround()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryRandomLookAround() )
+		return m_pSoldier->aiData.bAction;
 
 	m_pSoldier->aiData.usActionData = NOWHERE;
 	DebugAI( AI_MSG_INFO, m_pSoldier, String("end of Green AI: absolutely nothing to do") );

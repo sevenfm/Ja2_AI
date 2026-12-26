@@ -232,7 +232,8 @@ extern BOOLEAN FlatRoofAboveGridNo( INT32 iMapIndex );
 UINT8 MilitiaPlacementData(INT32 sSpot, INT8 bLevel);
 void SetMilitiaPlacementData(INT32 sSpot, INT8 bLevel, UINT8 ubData);
 
-BOOLEAN ExecuteOverhead( );
+// sevenfm_AI: ExecuteOverhead result was unused (ported from 1dot13)
+void ExecuteOverhead( );
 BOOLEAN ResetAllAnimationCache( );
 
 void EndTurn( );

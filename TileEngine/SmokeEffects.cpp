@@ -28,6 +28,7 @@
 
 #include "SaveLoadGame.h"
 #include "debug control.h"
+#include "Feature/AIVisibilityMap/AIVisibilityMap.h"
 
 
 //forward declarations of common classes to eliminate includes
@@ -295,7 +296,8 @@ INT32 NewSmokeEffect( INT32 sGridNo, UINT16 usItem, INT8 bLevel, UINT8 ubOwner, 
 	{
 		// sevenfm: limit smoke effects in the rain
 
-		if( pSmoke->bType == EXPLOSV_BURNABLEGAS )
+		// sevenfm_AI: compare pSmoke->bType against SMOKE_EFFECT enum (not EXPLOSV_* enum)
+		if( pSmoke->bType == BURNABLEGAS_SMOKE_EFFECT )
 			pSmoke->ubDuration = 1;
 		else
 			pSmoke->ubDuration = max(1, pSmoke->ubDuration / 2);
@@ -337,7 +339,13 @@ void AddSmokeEffectToTile( INT32 iSmokeEffectID, INT8 bType, INT32 sGridNo, INT8
 	if ( gpWorldLevelData[ sGridNo ].usExtFlags[ bLevel ] & ANY_SMOKE_EFFECT )
 	{
 		// Set world flags
-		gpWorldLevelData[ sGridNo ].usExtFlags[ bLevel ] |= FromSmokeTypeToWorldFlags( bType );
+		UINT16 usSmokeFlag = FromSmokeTypeToWorldFlags( bType );
+		gpWorldLevelData[ sGridNo ].usExtFlags[ bLevel ] |= usSmokeFlag;
+		// sevenfm_AI: invalidate cached 2.5D visibility tile summary when sight-blocking smoke is added
+		if ( usSmokeFlag & ( MAPELEMENT_EXT_SMOKE | MAPELEMENT_EXT_SIGNAL_SMOKE ) )
+		{
+			AIVisibilityMap::MarkTileDirty( sGridNo );
+		}
 		return;
 	}
 
@@ -438,7 +446,13 @@ void AddSmokeEffectToTile( INT32 iSmokeEffectID, INT8 bType, INT32 sGridNo, INT8
 	pAniTile = CreateAnimationTile( &AniParams );
 
 	// Set world flags
-	gpWorldLevelData[ sGridNo ].usExtFlags[ bLevel ] |= FromSmokeTypeToWorldFlags( bType );
+	UINT16 usSmokeFlag = FromSmokeTypeToWorldFlags( bType );
+	gpWorldLevelData[ sGridNo ].usExtFlags[ bLevel ] |= usSmokeFlag;
+	// sevenfm_AI: invalidate cached 2.5D visibility tile summary when sight-blocking smoke is added
+	if ( usSmokeFlag & ( MAPELEMENT_EXT_SMOKE | MAPELEMENT_EXT_SIGNAL_SMOKE ) )
+	{
+		AIVisibilityMap::MarkTileDirty( sGridNo );
+	}
 
 	// All done...
 
@@ -474,7 +488,13 @@ void RemoveSmokeEffectFromTile( INT32 sGridNo, INT8 bLevel )
 	// ( // check to see if we are the last one....
 	if ( GetCachedAniTileOfType( sGridNo, ubLevelID, ANITILE_SMOKE_EFFECT ) == NULL )
 	{
+		BOOLEAN fHadSightSmoke = ( ( gpWorldLevelData[ sGridNo ].usExtFlags[ bLevel ] & ( MAPELEMENT_EXT_SMOKE | MAPELEMENT_EXT_SIGNAL_SMOKE ) ) != 0 );
 		gpWorldLevelData[ sGridNo ].usExtFlags[ bLevel ] &= ( ~ANY_SMOKE_EFFECT );
+		// sevenfm_AI: invalidate cached 2.5D visibility tile summary when sight-blocking smoke clears
+		if ( fHadSightSmoke )
+		{
+			AIVisibilityMap::MarkTileDirty( sGridNo );
+		}
 	}
 }
 

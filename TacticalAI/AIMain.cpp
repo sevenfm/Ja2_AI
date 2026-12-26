@@ -1,3 +1,4 @@
+#include <share.h>
 #include "sgp.h"
 #include "ai.h"
 #include "Isometric Utils.h"
@@ -56,6 +57,7 @@
 #include "Meanwhile.h"
 #include "WCheck.h"
 #include "Game Clock.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 
 // needed to use the modularized tactical AI:
 #include "ModularizedTacticalAI/include/Plan.h"
@@ -107,6 +109,118 @@ INT8 gbDiff[MAX_DIFF_PARMS][5] =
 
 BOOLEAN gfLogsEnabled = TRUE;
 
+// sevenfm_AI: begin - keep DebugAI log handles open with shared-read access and fflush per line (crash-safe, avoids per-line open/close overhead)
+static FILE *sgpAIDebugLogFile = NULL;
+static FILE *sgpAIDecisionsLogFile = NULL;
+static FILE *sgpAISoldierLogFile = NULL;
+static INT32 sgiAISoldierLogID = -1;
+static BOOLEAN sgfAILogAtExitRegistered = FALSE;
+static INT64 sgiAIStartUs = 0;
+static INT64 sgiAILastUs = 0;
+
+struct AITurnLogStats
+{
+	INT64	iStartUs;
+	INT64	iDecisionUs;
+	INT64	iMaxDecisionUs;
+	UINT32	uiDecisions;
+	UINT8	ubMaxDecisionID;
+};
+static AITurnLogStats sgAITurnLog[MAXTEAMS][2];
+
+// sevenfm_AI: rebase QPC ticks against first sample to prevent INT64 multiplication overflow after >10.6 days uptime
+static INT64 GetAIPerfUs(void)
+{
+	static LARGE_INTEGER sFreq = { 0 };
+	static LARGE_INTEGER sBase = { 0 };
+	static BOOLEAN sfFreqInit = FALSE;
+	if (!sfFreqInit)
+	{
+		QueryPerformanceFrequency(&sFreq);
+		QueryPerformanceCounter(&sBase);
+		sfFreqInit = TRUE;
+	}
+	if (sFreq.QuadPart > 0)
+	{
+		LARGE_INTEGER liNow;
+		QueryPerformanceCounter(&liNow);
+		return ((liNow.QuadPart - sBase.QuadPart) * 1000000LL) / sFreq.QuadPart + 1LL;
+	}
+	return (INT64)GetJA2Clock() * 1000LL + 1LL;
+}
+
+static void ResetAITurnLogStatsSlot(INT8 bTeam, INT8 bInterruptSlot)
+{
+	if (bTeam >= 0 && bTeam < MAXTEAMS && (bInterruptSlot == 0 || bInterruptSlot == 1))
+	{
+		sgAITurnLog[bTeam][bInterruptSlot].iStartUs = 0;
+		sgAITurnLog[bTeam][bInterruptSlot].iDecisionUs = 0;
+		sgAITurnLog[bTeam][bInterruptSlot].iMaxDecisionUs = 0;
+		sgAITurnLog[bTeam][bInterruptSlot].uiDecisions = 0;
+		sgAITurnLog[bTeam][bInterruptSlot].ubMaxDecisionID = NOBODY;
+	}
+}
+
+static void ResetAITurnLogStats(void)
+{
+	for (INT8 bTeam = 0; bTeam < MAXTEAMS; bTeam++)
+	{
+		ResetAITurnLogStatsSlot(bTeam, 0);
+		ResetAITurnLogStatsSlot(bTeam, 1);
+	}
+}
+
+static void CloseAILogFiles(void)
+{
+	if (sgpAIDebugLogFile != NULL)
+	{
+		fclose(sgpAIDebugLogFile);
+		sgpAIDebugLogFile = NULL;
+	}
+	if (sgpAIDecisionsLogFile != NULL)
+	{
+		fclose(sgpAIDecisionsLogFile);
+		sgpAIDecisionsLogFile = NULL;
+	}
+	if (sgpAISoldierLogFile != NULL)
+	{
+		fclose(sgpAISoldierLogFile);
+		sgpAISoldierLogFile = NULL;
+	}
+	sgiAISoldierLogID = -1;
+}
+
+static FILE *OpenSharedAILog(const CHAR8 *szPath)
+{
+	if (!sgfAILogAtExitRegistered)
+	{
+		atexit(CloseAILogFiles);
+		sgfAILogAtExitRegistered = TRUE;
+	}
+	return _fsopen(szPath, "a+t", _SH_DENYWR);
+}
+
+void LogAIComplexityMessage(const CHAR8 *szMessage)
+{
+	if (!gfLogsEnabled || szMessage == NULL)
+	{
+		return;
+	}
+	DebugAI(String("%s", szMessage));
+	if (sgpAIDecisionsLogFile == NULL)
+	{
+		sgpAIDecisionsLogFile = OpenSharedAILog("Logs\\AI_Decisions.txt");
+	}
+	if (sgpAIDecisionsLogFile != NULL)
+	{
+		fputs("\n", sgpAIDecisionsLogFile);
+		fputs(szMessage, sgpAIDecisionsLogFile);
+		fputs("\n", sgpAIDecisionsLogFile);
+		fflush(sgpAIDecisionsLogFile);
+	}
+}
+// sevenfm_AI: end
+
 void EndAIGuysTurn( SOLDIERTYPE *pSoldier );
 
 void DebugAI( STR szOutput )
@@ -127,17 +241,21 @@ void DebugAI( STR szOutput )
 		AddTacticalAIMessage( buf16 );
 	}
 
-	FILE *		DebugFile;
-
-	if ((DebugFile = fopen( "Logs\\aidebug.txt", "a+t" )) != NULL)
+	// sevenfm_AI: reuse kept-open shared handle with fflush() per line for crash safety without open/close stall
+	if (sgpAIDebugLogFile == NULL)
 	{
-		fputs( szOutput, DebugFile );
-		fputs( "\n", DebugFile );
-		fclose( DebugFile );
+		sgpAIDebugLogFile = OpenSharedAILog("Logs\\aidebug.txt");
+	}
+	if (sgpAIDebugLogFile != NULL)
+	{
+		fputs( szOutput, sgpAIDebugLogFile );
+		fputs( "\n", sgpAIDebugLogFile );
+		fflush( sgpAIDebugLogFile );
 	}
 	else
 	{
 		gfLogsEnabled = FALSE;
+		CloseAILogFiles();
 	}
 }
 
@@ -147,6 +265,10 @@ BOOLEAN InitAI( void )
 #ifdef JA2TESTVERSION
 	FILE *		DebugFile;
 #endif
+
+	// sevenfm_AI: clear transient per-soldier seek-position cache and dynamic complexity state on AI init / sector load
+	ClearSeekPositionCache();
+	AIComplexity::Reset();
 
 #ifdef _DEBUG
 	if (gfDisplayCoverValues)
@@ -170,6 +292,10 @@ BOOLEAN InitAI( void )
 		fclose( DebugFile );
 	}
 #endif
+
+	// sevenfm_AI: close cached log handles and reset per-turn timing stats before removing old sector log files
+	CloseAILogFiles();
+	ResetAITurnLogStats();
 
 	// sevenfm: Clear the AI debug txt file to prevent it from getting huge
 	remove("Logs\\AI_Decisions.txt");
@@ -788,7 +914,50 @@ void EndAIGuysTurn( SOLDIERTYPE *pSoldier )
 		}
 
 		// We are at the end, return control to next team
-		DebugAI( String("Ending AI turn\n" ) );
+		// sevenfm_AI: log per-team AI timing summary to both aidebug.txt and AI_Decisions.txt (separating interrupts from regular turns)
+		INT8 bSummaryTeam = (pSoldier->bTeam >= 0 && pSoldier->bTeam < MAXTEAMS) ? pSoldier->bTeam : -1;
+		INT8 bInterruptSlot = INTERRUPT_QUEUED ? 1 : 0;
+		if (gfLogsEnabled && bSummaryTeam >= 0 && (sgAITurnLog[bSummaryTeam][bInterruptSlot].uiDecisions > 0 || sgAITurnLog[bSummaryTeam][bInterruptSlot].iStartUs > 0))
+		{
+			const AITurnLogStats &tStats = sgAITurnLog[bSummaryTeam][bInterruptSlot];
+			INT64 iNowUs = GetAIPerfUs();
+			double dWallMs = (tStats.iStartUs > 0 && iNowUs >= tStats.iStartUs) ? ((double)(iNowUs - tStats.iStartUs) / 1000.0) : 0.0;
+			double dDecideMs = (double)tStats.iDecisionUs / 1000.0;
+			double dMaxMs = (double)tStats.iMaxDecisionUs / 1000.0;
+			INT32 iMaxID = (tStats.ubMaxDecisionID == NOBODY) ? -1 : (INT32)tStats.ubMaxDecisionID;
+			CHAR8 szTurnSummary[256];
+			if (bInterruptSlot)
+			{
+				sprintf(szTurnSummary, "=== Ending AI interrupt (turn %d, team %d): decisions %u, AI CPU %.1f ms, max %.1f ms [%d], wall %.1f ms, complexity TB=%u ===",
+					gTacticalStatus.ubCombatTurn, bSummaryTeam, tStats.uiDecisions, dDecideMs, dMaxMs, iMaxID, dWallMs, (unsigned)AIComplexity::GetTurnBasedBaseLevel());
+			}
+			else
+			{
+				sprintf(szTurnSummary, "=== Ending AI turn %d (team %d): decisions %u, AI CPU %.1f ms, max %.1f ms [%d], wall %.1f ms, complexity TB=%u ===",
+					gTacticalStatus.ubCombatTurn, bSummaryTeam, tStats.uiDecisions, dDecideMs, dMaxMs, iMaxID, dWallMs, (unsigned)AIComplexity::GetTurnBasedBaseLevel());
+			}
+			DebugAI(String("%s\n", szTurnSummary));
+			if (sgpAIDecisionsLogFile == NULL)
+			{
+				sgpAIDecisionsLogFile = OpenSharedAILog("Logs\\AI_Decisions.txt");
+			}
+			if (sgpAIDecisionsLogFile != NULL)
+			{
+				fputs("\n", sgpAIDecisionsLogFile);
+				fputs(szTurnSummary, sgpAIDecisionsLogFile);
+				fputs("\n", sgpAIDecisionsLogFile);
+				fflush(sgpAIDecisionsLogFile);
+			}
+			ResetAITurnLogStatsSlot(bSummaryTeam, bInterruptSlot);
+		}
+		else
+		{
+			DebugAI( String("Ending AI turn\n" ) );
+			if (bSummaryTeam >= 0)
+			{
+				ResetAITurnLogStatsSlot(bSummaryTeam, bInterruptSlot);
+			}
+		}
 		EndAITurn();
 	}
 	else
@@ -1564,8 +1733,11 @@ void TurnBasedHandleNPCAI(SOLDIERTYPE *pSoldier)
 					AI::tactical::PlanFactoryLibrary* plan_lib(AI::tactical::PlanFactoryLibrary::instance());
 					pSoldier->ai_masterplan_ = plan_lib->create_plan(pSoldier->bAIIndex, pSoldier, ai_input);
 				}
+				// sevenfm_AI: measure TB decision CPU time for dynamic complexity controller (independent of gfLogsEnabled)
+				INT64 iComplexityStartUs = AIComplexity::GetPerfUs();
 				AI::tactical::PlanInputData plan_input(true, gTacticalStatus);
 				pSoldier->ai_masterplan_->execute(plan_input);
+				AIComplexity::RecordTurnBasedDecision(pSoldier, AIComplexity::GetPerfUs() - iComplexityStartUs, INTERRUPT_QUEUED ? TRUE : FALSE);
 			}
 		}
 
@@ -3380,7 +3552,6 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 		return;
 
 	// Send regular debug msg AND AI debug message
-	FILE*	DebugFile;
 	CHAR8	msg[1024];
 	CHAR8	buf[1024];
 	//CHAR16	msg16[1024];
@@ -3389,11 +3560,40 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 	//memset(msg16, 0, 1024 * sizeof(wchar_t));
 
 
+	INT64 iNowUs = GetAIPerfUs();
 	if( bMsgType == AI_MSG_START )
 	{
 		guiAIStartCounter = GetJA2Clock();
-		guiAILastCounter = GetJA2Clock();
-	}	
+		guiAILastCounter = guiAIStartCounter;
+		sgiAIStartUs = iNowUs;
+		sgiAILastUs = iNowUs;
+		// sevenfm_AI: latch AI turn wall-clock start on first turn-based decision for this team/slot
+		INT8 bInterruptSlot = INTERRUPT_QUEUED ? 1 : 0;
+		if (gfTurnBasedAI && pSoldier && pSoldier->bTeam >= 0 && pSoldier->bTeam < MAXTEAMS && sgAITurnLog[pSoldier->bTeam][bInterruptSlot].iStartUs == 0)
+		{
+			sgAITurnLog[pSoldier->bTeam][bInterruptSlot].iStartUs = iNowUs;
+		}
+	}
+	else if (sgiAILastUs == 0)
+	{
+		sgiAIStartUs = iNowUs;
+		sgiAILastUs = iNowUs;
+	}
+
+	// sevenfm_AI: accumulate per-team AI decision CPU time and peak single decision (separating interrupts)
+	if (bAction >= 0 && gfTurnBasedAI && pSoldier && pSoldier->bTeam >= 0 && pSoldier->bTeam < MAXTEAMS)
+	{
+		INT8 bInterruptSlot = INTERRUPT_QUEUED ? 1 : 0;
+		AITurnLogStats &tStats = sgAITurnLog[pSoldier->bTeam][bInterruptSlot];
+		INT64 iDecisionUs = (iNowUs >= sgiAIStartUs) ? (iNowUs - sgiAIStartUs) : 0;
+		tStats.iDecisionUs += iDecisionUs;
+		tStats.uiDecisions++;
+		if (iDecisionUs >= tStats.iMaxDecisionUs)
+		{
+			tStats.iMaxDecisionUs = iDecisionUs;
+			tStats.ubMaxDecisionID = pSoldier->ubID;
+		}
+	}
 
 	sprintf(msg, "");	
 
@@ -3416,12 +3616,12 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 
 	if( bAction >= 0 )
 	{
-		sprintf(buf, " (total %d ms)", GetJA2Clock() - guiAIStartCounter );
+		sprintf(buf, " (total %.1f ms)", (double)(iNowUs - sgiAIStartUs) / 1000.0 );
 		strcat(msg, buf);
 	}
 	else
 	{
-		sprintf(buf, " (%d ms)", GetJA2Clock() - guiAILastCounter );
+		sprintf(buf, " (%.1f ms)", (double)(iNowUs - sgiAILastUs) / 1000.0 );
 		strcat(msg, buf);
 	}
 
@@ -3449,68 +3649,66 @@ void DebugAI( INT8 bMsgType, SOLDIERTYPE *pSoldier, STR szOutput, INT8 bAction )
 	strcat(msg, " ");
 	strcat(msg, szOutput);
 
-	guiAILastCounter = GetJA2Clock();	
-
-	DebugFile = fopen("Logs\\AI_Decisions.txt", "a+t");
-	if (DebugFile != NULL)
+	// sevenfm_AI: begin - write via kept-open shared handles with fflush() per line and update guiAILastCounter after I/O
+	if (sgpAIDecisionsLogFile == NULL)
+	{
+		sgpAIDecisionsLogFile = OpenSharedAILog("Logs\\AI_Decisions.txt");
+	}
+	if (sgpAIDecisionsLogFile != NULL)
 	{
 		if( bMsgType == AI_MSG_START )
 		{
-			fputs( "\n", DebugFile );
+			fputs( "\n", sgpAIDecisionsLogFile );
 		}
-		fputs( msg, DebugFile );
-		fputs( "\n", DebugFile );
-		fclose( DebugFile );
+		fputs( msg, sgpAIDecisionsLogFile );
+		fputs( "\n", sgpAIDecisionsLogFile );
+		fflush( sgpAIDecisionsLogFile );
 	}
 	else
 	{
 		gfLogsEnabled = FALSE;
+		CloseAILogFiles();
 	}
 
-	// show only DECIDE type messages
-	/*if( pSoldier && pSoldier->ubID == gubAISelectedSoldier &&
-		bMsgType == AI_MSG_DECIDE )
+	// also log to individual file for selected soldier (cache active soldier handle to avoid per-line reopen)
+	if (gfLogsEnabled && pSoldier)
 	{
-		//mbstowcs( msg16, msg, strlen(msg)+1 );
-		mbstowcs( msg16, msg, 1024 - 1 );
-
-		switch( pSoldier->aiData.bAlertStatus )
+		if (sgpAISoldierLogFile == NULL || sgiAISoldierLogID != (INT32)pSoldier->ubID)
 		{
-		case STATUS_GREEN:
-			ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, msg16);
-			break;
-		case STATUS_YELLOW:
-			ScreenMsg(FONT_ORANGE, MSG_INTERFACE, msg16);
-			break;
-		case STATUS_RED:
-			ScreenMsg(FONT_MCOLOR_DKRED, MSG_INTERFACE, msg16);
-			break;
-		case STATUS_BLACK:
-			ScreenMsg(FONT_MCOLOR_DKGRAY, MSG_INTERFACE, msg16);
-			break;
+			if (sgpAISoldierLogFile != NULL)
+			{
+				fclose(sgpAISoldierLogFile);
+				sgpAISoldierLogFile = NULL;
+				sgiAISoldierLogID = -1;
+			}
+			sprintf(buf, "Logs\\AI_Decisions [%d].txt", pSoldier->ubID);
+			sgpAISoldierLogFile = OpenSharedAILog(buf);
+			if (sgpAISoldierLogFile != NULL)
+			{
+				sgiAISoldierLogID = (INT32)pSoldier->ubID;
+			}
 		}
-	}*/
 
-	// also log to individual file for selected soldier
-	if (pSoldier)
-	{
-		sprintf(buf, "Logs\\AI_Decisions [%d].txt", pSoldier->ubID);
-		DebugFile = fopen(buf, "a+t");
-		if (DebugFile != NULL)
+		if (sgpAISoldierLogFile != NULL)
 		{
 			if (bMsgType == AI_MSG_START)
 			{
-				fputs("\n", DebugFile);
+				fputs("\n", sgpAISoldierLogFile);
 			}
-			fputs(msg, DebugFile);
-			fputs("\n", DebugFile);
-			fclose(DebugFile);
+			fputs(msg, sgpAISoldierLogFile);
+			fputs("\n", sgpAISoldierLogFile);
+			fflush(sgpAISoldierLogFile);
 		}
 		else
 		{
 			gfLogsEnabled = FALSE;
+			CloseAILogFiles();
 		}
 	}
+
+	guiAILastCounter = GetJA2Clock();
+	sgiAILastUs = GetAIPerfUs();
+	// sevenfm_AI: end
 }
 
 UINT32 guiAILastCoverCounter = 0;

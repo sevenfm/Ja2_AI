@@ -800,6 +800,8 @@ BOOLEAN AttemptToBlowUpLock( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 	{
 		// Do explosive graphic....
 		ANITILE_PARAMS	AniParams;
+		// sevenfm_AI: zero-initialize ANITILE_PARAMS so uninitialized keyframe/userdata fields cannot trigger spurious explosion/gas effects
+		memset(&AniParams, 0, sizeof(ANITILE_PARAMS));
 		INT32 sGridNo;
 		INT16						sX, sY, sZ;
 

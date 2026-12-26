@@ -11,6 +11,7 @@
 	#include "worldman.h"
 
 #include "AIInternals.h"
+#include "Feature/RoofClimbPoints/RoofClimbPoints.h"
 
 // sevenfm: 4 for small maps, 8 for big maps
 #define ROOF_LOCATION_CHANCE (WORLD_COLS / 40)
@@ -402,6 +403,8 @@ void GenerateBuildings( void )
 	memset( gubBuildingInfo, 0, WORLD_MAX * sizeof( UINT8 ) );
 	memset( &gBuildings, 0, MAX_BUILDINGS * sizeof( BUILDING ) );
 	gubNumberOfBuildings = 0;
+	// sevenfm_AI: reset dynamic roof climb-point cache on sector building rebuild
+	RoofClimbPoints::ClearCache();
 
 	if ( (gbWorldSectorZ > 0) || gfEditMode)
 	{
@@ -434,58 +437,8 @@ void GenerateBuildings( void )
 
 INT32 FindClosestBuildingClimbPoint( SOLDIERTYPE *pSoldier, INT32 sStartGridNo, INT32 sDesiredGridNo, BOOLEAN fClimbUp )
 {
-	BUILDING *		pBuilding;
-	INT32			sDistance, sClosestDistance = 1000, sClosestSpot= NOWHERE;
-
-	pBuilding = FindBuilding( sDesiredGridNo );
-	if (!pBuilding)
-	{
-		return( NOWHERE );
-	}
-
-	// sevenfm: should not call this function with NULL pSoldier
-	if (!pSoldier)
-	{
-		return NOWHERE;
-	}
-
-	// WANNE: This code is from "vanilla" climbing
-	UINT8			ubNumClimbSpots;
-	INT32 *			psClimbSpots;
-	UINT8			ubLoop;
-
-	ubNumClimbSpots = pBuilding->ubNumClimbSpots;
-
-	if (fClimbUp)
-	{
-		psClimbSpots = pBuilding->sUpClimbSpots;
-	}
-	else
-	{
-		psClimbSpots = pBuilding->sDownClimbSpots;
-	}
-
-	for ( ubLoop = 0; ubLoop < ubNumClimbSpots; ubLoop++ )
-	{
-		if( (WhoIsThere2( pBuilding->sUpClimbSpots[ ubLoop ], 0 ) == NOBODY ||
-			WhoIsThere2( pBuilding->sUpClimbSpots[ ubLoop ], 0 ) == pSoldier->ubID ) &&
-			(WhoIsThere2( pBuilding->sDownClimbSpots[ ubLoop ], 1 ) == NOBODY ||
-			WhoIsThere2( pBuilding->sDownClimbSpots[ ubLoop ], 1 ) == pSoldier->ubID) &&
-			!InGasSpot( pSoldier, psClimbSpots[ ubLoop], pSoldier->pathing.bLevel ) &&
-			!Water( psClimbSpots[ ubLoop], pSoldier->pathing.bLevel) &&
-			!InGasSpot(pSoldier, pBuilding->sUpClimbSpots[ubLoop], 0) &&
-			!InGasSpot(pSoldier, pBuilding->sDownClimbSpots[ubLoop], 1))
-		{
-			sDistance = PythSpacesAway( sStartGridNo, psClimbSpots[ ubLoop ] );
-			if (sDistance < sClosestDistance )
-			{
-				sClosestDistance = sDistance;
-				sClosestSpot = psClimbSpots[ ubLoop ];
-			}
-		}
-	}
-
-	return( sClosestSpot );
+	// sevenfm_AI: dynamic generation-cached roof-component climb lookup (handles destroyed/split roofs and room-less flat structures)
+	return RoofClimbPoints::FindClosestClimbSpot( pSoldier, sStartGridNo, sDesiredGridNo, fClimbUp );
 }
 
 BOOLEAN SameBuilding( INT32 sGridNo1, INT32 sGridNo2 )

@@ -30,6 +30,8 @@
 	#include "air raid.h"
 	#include "Feature/Reinforcements/ReinforcementLogic.h"
 	#include "Feature/Reinforcements/ReinforcementState.h"
+	#include "Feature/AIComplexity/AIComplexity.h"
+	#include "Feature/BinocsRecon/BinocsRecon.h"
 	#include "meanwhile.h"
 	#include "SkillCheck.h"
 	#include "AIInternals.h"
@@ -249,6 +251,12 @@ void StartPlayerTeamTurn( BOOLEAN fDoBattleSnd, BOOLEAN fEnteringCombatMode )
 	// sevenfm: count turns we spent in combat
 	if (gTacticalStatus.uiFlags & INCOMBAT)
 	{
+		// sevenfm_AI: evaluate dynamic AI complexity once per completed AI combat round
+		if (!fEnteringCombatMode)
+		{
+			AIComplexity::OnTurnBasedRoundComplete();
+		}
+
 		gTacticalStatus.ubCombatTurn = min(255, gTacticalStatus.ubCombatTurn + 1);
 		//ScreenMsg(FONT_ORANGE, MSG_INTERFACE, L"Combat Turn %d", gTacticalStatus.ubCombatTurn);
 
@@ -405,6 +413,9 @@ void EndTurn(UINT8 ubNextTeam)
 		AddPossiblePendingMilitiaToBattle();
 
 		FreezeInterfaceForEnemyTurn();
+
+		// sevenfm_AI: auto-start binoculars watching mode for player mercs with extra AP above carryover
+		BinocsRecon::HandleTurnEndAutoWatch(gTacticalStatus.ubCurrentTeam);
 
 		// Loop through all mercs and set to moved
 		cnt = gTacticalStatus.Team[gTacticalStatus.ubCurrentTeam].bFirstID;
@@ -1831,8 +1842,11 @@ INT8 CalcInterruptDuelPts(SOLDIERTYPE * pSoldier, UINT8 ubOpponentID, BOOLEAN fU
 			iPoints += iBonus;
 			if (fLog) DebugMiscInfo(String("knife in hand %d", iBonus));
 		}
+		// sevenfm_AI: require empty offhand and standing stance to prevent offhand pistol abuse with Martial Arts interrupt bonus
 		else if (ubDistance < TACTICAL_RANGE / 4 &&
-			(!pSoldier->inv[HANDPOS].exists() || Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_PUNCH) &&			
+			(!pSoldier->inv[HANDPOS].exists() || Item[pSoldier->inv[HANDPOS].usItem].usItemClass == IC_PUNCH) &&
+			!pSoldier->inv[SECONDHANDPOS].exists() &&
+			pSoldier->AnimEndHeight() == ANIM_STAND &&
 			HAS_SKILL_TRAIT(pSoldier, MARTIAL_ARTS_NT))
 		{
 			//iBonus = NUM_SKILL_TRAITS(pSoldier, MARTIAL_ARTS_NT);

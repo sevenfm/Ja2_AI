@@ -53,10 +53,8 @@ BOOLEAN IsNeutralCivilianAI( SOLDIERTYPE *pSoldier )
 	return FALSE;
 }
 
-static INT8 CivilianHandleBoxingSpectatorOrRingExit( SOLDIERTYPE *pSoldier, BOOLEAN *pfHandled )
+static BOOLEAN CivilianHandleBoxingSpectatorOrRingExit( SOLDIERTYPE *pSoldier )
 {
-	*pfHandled = FALSE;
-
 	if ( gTacticalStatus.bBoxingState != NOT_BOXING )
 	{
 		DebugAI( AI_MSG_INFO, pSoldier, String("boxing is active") );
@@ -65,19 +63,19 @@ static INT8 CivilianHandleBoxingSpectatorOrRingExit( SOLDIERTYPE *pSoldier, BOOL
 		{
 			UINT8 ubRingDir = AIDirection( pSoldier->sGridNo, CENTER_OF_RING );
 
-			*pfHandled = TRUE;
-
 			if ( pSoldier->ubDirection != ubRingDir &&
 				GetAPsToLook(pSoldier) <= pSoldier->bActionPoints &&
 				pSoldier->InternalIsValidStance(ubRingDir, gAnimControl[pSoldier->usAnimState].ubEndHeight) )
 			{
 				pSoldier->aiData.usActionData = ubRingDir;
 				DebugAI( AI_MSG_INFO, pSoldier, String("not boxer: face the ring") );
-				return( AI_ACTION_CHANGE_FACING );
+				pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+				return( TRUE );
 			}
 
 			DebugAI( AI_MSG_INFO, pSoldier, String("not boxer: nothing to do") );
-			return( AI_ACTION_NONE );
+			pSoldier->aiData.bAction = AI_ACTION_NONE;
+			return( TRUE );
 		}
 	}
 	else // gTacticalStatus.bBoxingState == NOT_BOXING
@@ -89,7 +87,6 @@ static INT8 CivilianHandleBoxingSpectatorOrRingExit( SOLDIERTYPE *pSoldier, BOOL
 		// sevenfm_AI: gate Room 29 check on IsBoxingSector() so civilians in Room 29 on other maps are not ejected
 		if ( IsBoxingSector() && InARoom(pSoldier->sGridNo, &usRoom) && usRoom == BOXING_RING )
 		{
-			*pfHandled = TRUE;
 			DebugAI( AI_MSG_INFO, pSoldier, String("found not boxer in a ring, move him out") );
 			for ( ubLoop = 0; ubLoop < NUM_BOXERS; ++ubLoop )
 			{
@@ -98,44 +95,46 @@ static INT8 CivilianHandleBoxingSpectatorOrRingExit( SOLDIERTYPE *pSoldier, BOOL
 					// we should go back where we started
 					pSoldier->aiData.usActionData = gsBoxerGridNo[ubLoop];
 					DebugAI( AI_MSG_INFO, pSoldier, String("return AI boxer to original location %d", gsBoxerGridNo[ubLoop]) );
-					return( AI_ACTION_GET_CLOSER );
+					pSoldier->aiData.bAction = AI_ACTION_GET_CLOSER;
+					return( TRUE );
 				}
 			}
 			// find exit spot for other soldiers
 			pSoldier->aiData.usActionData = FindClosestBoxingRingSpot( pSoldier, FALSE );
 			DebugAI( AI_MSG_INFO, pSoldier, String("not boxer, found exit spot %d", pSoldier->aiData.usActionData) );
-			return( AI_ACTION_GET_CLOSER );
+			pSoldier->aiData.bAction = AI_ACTION_GET_CLOSER;
+			return( TRUE );
 		}
 	}
 
-	return( AI_ACTION_NONE );
+	return( FALSE );
 }
 
-static INT8 CivilianHandleNamedNPCOrAssassin( SOLDIERTYPE *pSoldier, BOOLEAN fCheckScheduleAndTalkCooldown, BOOLEAN *pfHandled )
+static BOOLEAN CivilianHandleNamedNPCOrAssassin( SOLDIERTYPE *pSoldier, BOOLEAN fCheckScheduleAndTalkCooldown )
 {
-	*pfHandled = FALSE;
-
 	if ( gfTurnBasedAI )
 	{
-		return( AI_ACTION_NONE );
+		return( FALSE );
 	}
 
 	if ( fCheckScheduleAndTalkCooldown && (pSoldier->aiData.ubAIFlags & AI_CHECK_SCHEDULE) )
 	{
-		pSoldier->aiData.bAction = DecideActionSchedule( pSoldier );
-		if ( pSoldier->aiData.bAction != AI_ACTION_NONE )
+		INT8 bAction = DecideActionSchedule( pSoldier );
+		if ( bAction != AI_ACTION_NONE )
 		{
 			DebugAI( AI_MSG_INFO, pSoldier, String("civilian: decide schedule") );
-			*pfHandled = TRUE;
-			return( pSoldier->aiData.bAction );
+			pSoldier->aiData.bAction = bAction;
+			return( TRUE );
 		}
 	}
 
 	if ( pSoldier->ubProfile != NO_PROFILE || pSoldier->IsAssassin() )
 	{
+		INT8 bAction = AI_ACTION_NONE;
+
 		if ( pSoldier->ubProfile != NO_PROFILE )
 		{
-			pSoldier->aiData.bAction = DecideActionNamedNPC( pSoldier );
+			bAction = DecideActionNamedNPC( pSoldier );
 		}
 		else
 		{
@@ -149,7 +148,7 @@ static INT8 CivilianHandleNamedNPCOrAssassin( SOLDIERTYPE *pSoldier, BOOLEAN fCh
 					AddToShouldBecomeHostileOrSayQuoteList( pSoldier->ubID );
 					// now wait a bit!
 					pSoldier->aiData.usActionData = 5000;
-					pSoldier->aiData.bAction = AI_ACTION_WAIT;
+					bAction = AI_ACTION_WAIT;
 				}
 				else
 				{
@@ -157,17 +156,17 @@ static INT8 CivilianHandleNamedNPCOrAssassin( SOLDIERTYPE *pSoldier, BOOLEAN fCh
 
 					if ( !TileIsOutOfBounds(pSoldier->aiData.usActionData) )
 					{
-						pSoldier->aiData.bAction = AI_ACTION_APPROACH_MERC;
+						bAction = AI_ACTION_APPROACH_MERC;
 					}
 				}
 			}
 		}
 
-		if ( pSoldier->aiData.bAction != AI_ACTION_NONE )
+		if ( bAction != AI_ACTION_NONE )
 		{
 			DebugAI( AI_MSG_INFO, pSoldier, String("civilian: decided action") );
-			*pfHandled = TRUE;
-			return( pSoldier->aiData.bAction );
+			pSoldier->aiData.bAction = bAction;
+			return( TRUE );
 		}
 
 		if ( fCheckScheduleAndTalkCooldown )
@@ -176,15 +175,15 @@ static INT8 CivilianHandleNamedNPCOrAssassin( SOLDIERTYPE *pSoldier, BOOLEAN fCh
 			if ( pSoldier->uiTimeSinceLastSpoke && (GetJA2Clock() < pSoldier->uiTimeSinceLastSpoke + 60000) )
 			{
 				DebugAI( AI_MSG_INFO, pSoldier, String("civilian: wait since last spoke") );
-				*pfHandled = TRUE;
-				return( AI_ACTION_NONE );
+				pSoldier->aiData.bAction = AI_ACTION_NONE;
+				return( TRUE );
 			}
 			// turn off counter so we don't check it again
 			pSoldier->uiTimeSinceLastSpoke = 0;
 		}
 	}
 
-	return( AI_ACTION_NONE );
+	return( FALSE );
 }
 
 static INT8 CivilianLeaveWaterGasOrBomb( SOLDIERTYPE *pSoldier, INT8 bInDeepWater, INT8 bInGas, INT8 bInGasSpot, BOOLEAN fAllowRunAwayFallback )
@@ -238,18 +237,14 @@ static INT8 CivilianTryDrinkCanteen( SOLDIERTYPE *pSoldier, INT8 bInWater )
 	return( AI_ACTION_NONE );
 }
 
-static INT8 CivilianCowerOrFlee( SOLDIERTYPE *pSoldier, BOOLEAN fAllowRealtimeTimer, BOOLEAN *pfHandled )
+static BOOLEAN CivilianCowerOrFlee( SOLDIERTYPE *pSoldier, BOOLEAN fAllowRealtimeTimer )
 {
-	*pfHandled = FALSE;
-
 	if ( pSoldier->ubBodyType == COW ||
 		pSoldier->ubBodyType == CRIPPLECIV ||
 		FindAIUsableObjClass(pSoldier, IC_WEAPON) != NO_SLOT )
 	{
-		return( AI_ACTION_NONE );
+		return( FALSE );
 	}
-
-	*pfHandled = TRUE;
 
 	// cower in fear!!
 	if ( pSoldier->flags.uiStatusFlags & SOLDIER_COWERING )
@@ -260,7 +255,8 @@ static INT8 CivilianCowerOrFlee( SOLDIERTYPE *pSoldier, BOOLEAN fAllowRealtimeTi
 			{
 				// do nothing
 				pSoldier->aiData.usActionData = NOWHERE;
-				return( AI_ACTION_NONE );
+				pSoldier->aiData.bAction = AI_ACTION_NONE;
+				return( TRUE );
 			}
 			else
 			{
@@ -271,11 +267,13 @@ static INT8 CivilianCowerOrFlee( SOLDIERTYPE *pSoldier, BOOLEAN fAllowRealtimeTi
 				{
 					pSoldier->aiData.bNextAction = AI_ACTION_RUN_AWAY;
 					pSoldier->aiData.usActionData = ANIM_STAND;
-					return( AI_ACTION_STOP_COWERING );
+					pSoldier->aiData.bAction = AI_ACTION_STOP_COWERING;
+					return( TRUE );
 				}
 				else
 				{
-					return( AI_ACTION_NONE );
+					pSoldier->aiData.bAction = AI_ACTION_NONE;
+					return( TRUE );
 				}
 			}
 		}
@@ -286,11 +284,13 @@ static INT8 CivilianCowerOrFlee( SOLDIERTYPE *pSoldier, BOOLEAN fAllowRealtimeTi
 				// stop cowering, not in battle, timer expired
 				// we have to turn off whatever is necessary to stop status red...
 				pSoldier->aiData.bAlertStatus = STATUS_GREEN;
-				return( AI_ACTION_STOP_COWERING );
+				pSoldier->aiData.bAction = AI_ACTION_STOP_COWERING;
+				return( TRUE );
 			}
 			else
 			{
-				return( AI_ACTION_NONE );
+				pSoldier->aiData.bAction = AI_ACTION_NONE;
+				return( TRUE );
 			}
 		}
 	}
@@ -300,14 +300,16 @@ static INT8 CivilianCowerOrFlee( SOLDIERTYPE *pSoldier, BOOLEAN fAllowRealtimeTi
 		{
 			// battle - cower!!!
 			pSoldier->aiData.usActionData = ANIM_CROUCH;
-			return( AI_ACTION_COWER );
+			pSoldier->aiData.bAction = AI_ACTION_COWER;
+			return( TRUE );
 		}
 		else // not in battle, cower for a certain length of time
 		{
 			pSoldier->aiData.bNextAction = AI_ACTION_WAIT;
 			pSoldier->aiData.usNextActionData = (UINT16)REALTIME_CIV_AI_DELAY;
 			pSoldier->aiData.usActionData = ANIM_CROUCH;
-			return( AI_ACTION_COWER );
+			pSoldier->aiData.bAction = AI_ACTION_COWER;
+			return( TRUE );
 		}
 	}
 }
@@ -350,7 +352,6 @@ INT8 CivilianDecideActionGreen( SOLDIERTYPE *pSoldier )
 	INT8 bInWater, bInDeepWater, bInGas;
 	BOOLEAN fClimb;
 	INT32 sClosestFriend;
-	BOOLEAN fHandled = FALSE;
 	INT8 bActionReturned;
 
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CivilianDecideActionGreen, orders = %d", pSoldier->aiData.bOrders) );
@@ -371,10 +372,9 @@ INT8 CivilianDecideActionGreen( SOLDIERTYPE *pSoldier )
 
 	gubNPCPathCount = 0;
 
-	bActionReturned = CivilianHandleBoxingSpectatorOrRingExit( pSoldier, &fHandled );
-	if ( fHandled )
+	if ( CivilianHandleBoxingSpectatorOrRingExit( pSoldier ) )
 	{
-		return( bActionReturned );
+		return( pSoldier->aiData.bAction );
 	}
 
 	bInDeepWater = DeepWater( pSoldier->sGridNo, pSoldier->pathing.bLevel );
@@ -389,10 +389,9 @@ INT8 CivilianDecideActionGreen( SOLDIERTYPE *pSoldier )
 		return( AI_ACTION_STOP_COWERING );
 	}
 
-	bActionReturned = CivilianHandleNamedNPCOrAssassin( pSoldier, TRUE, &fHandled );
-	if ( fHandled )
+	if ( CivilianHandleNamedNPCOrAssassin( pSoldier, TRUE ) )
 	{
-		return( bActionReturned );
+		return( pSoldier->aiData.bAction );
 	}
 
 	// if not in the way, do nothing most of the time
@@ -753,7 +752,6 @@ INT8 CivilianDecideActionYellow( SOLDIERTYPE *pSoldier )
 	BOOLEAN fClimb;
 	BOOLEAN fReachable;
 	INT8 bInWater, bInDeepWater, bInGas;
-	BOOLEAN fHandled = FALSE;
 	INT8 bActionReturned;
 
 	DebugAI( AI_MSG_START, pSoldier, String("[Civilian Yellow]") );
@@ -781,10 +779,9 @@ INT8 CivilianDecideActionYellow( SOLDIERTYPE *pSoldier )
 		return( AI_ACTION_STOP_COWERING );
 	}
 
-	bActionReturned = CivilianHandleNamedNPCOrAssassin( pSoldier, FALSE, &fHandled );
-	if ( fHandled )
+	if ( CivilianHandleNamedNPCOrAssassin( pSoldier, FALSE ) )
 	{
-		return( bActionReturned );
+		return( pSoldier->aiData.bAction );
 	}
 
 	bActionReturned = CivilianLeaveWaterGasOrBomb( pSoldier, bInDeepWater, bInGas, bInGas, FALSE );
@@ -990,7 +987,6 @@ INT8 CivilianDecideActionRed( SOLDIERTYPE *pSoldier )
 	UINT8 ubCanMove;
 	INT32 sClosestOpponent = NOWHERE;
 	INT32 sClosestNoise = NOWHERE;
-	BOOLEAN fHandled = FALSE;
 	INT8 bActionReturned;
 
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("CivilianDecideActionRed: soldier orders = %d", pSoldier->aiData.bOrders) );
@@ -1037,10 +1033,9 @@ INT8 CivilianDecideActionRed( SOLDIERTYPE *pSoldier )
 
 	// Unarmed non-cow/non-cripple civilians cower or flee
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Civilian AI]") );
-	bActionReturned = CivilianCowerOrFlee( pSoldier, TRUE, &fHandled );
-	if ( fHandled )
+	if ( CivilianCowerOrFlee( pSoldier, TRUE ) )
 	{
-		return( bActionReturned );
+		return( pSoldier->aiData.bAction );
 	}
 
 	// Low breath: rest or run away
@@ -1069,7 +1064,8 @@ INT8 CivilianDecideActionRed( SOLDIERTYPE *pSoldier )
 	if ( pSoldier->aiData.bAlertStatus != STATUS_BLACK &&
 		!pSoldier->aiData.bUnderFire &&
 		!pSoldier->bBlindedCounter &&
-		CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2) == 0 &&
+		// sevenfm_AI: early-exit query
+		!AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, DAY_VISION_RANGE / 2) &&
 		ubCanMove &&
 		(!gfTurnBasedAI || pSoldier->bActionPoints == pSoldier->bInitialActionPoints) &&
 		TileIsOutOfBounds(sClosestOpponent) &&
@@ -1099,7 +1095,6 @@ INT8 CivilianDecideActionBlack( SOLDIERTYPE *pSoldier )
 	UINT8 ubCanMove;
 	INT32 sClosestOpponent = NOWHERE;
 	INT32 sClosestPossiblySeenOpponent = NOWHERE;
-	BOOLEAN fHandled = FALSE;
 	INT8 bActionReturned;
 
 	DebugAI( AI_MSG_START, pSoldier, String("[Civilian Black]") );
@@ -1156,10 +1151,9 @@ INT8 CivilianDecideActionBlack( SOLDIERTYPE *pSoldier )
 	}
 
 	// Unarmed non-cow/non-cripple civilians cower or flee
-	bActionReturned = CivilianCowerOrFlee( pSoldier, FALSE, &fHandled );
-	if ( fHandled )
+	if ( CivilianCowerOrFlee( pSoldier, FALSE ) )
 	{
-		return( bActionReturned );
+		return( pSoldier->aiData.bAction );
 	}
 
 	// Cows, cripples, or neutral armed civilians flee/take cover instead of fighting

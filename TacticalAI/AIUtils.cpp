@@ -34,6 +34,10 @@
 #include "Structure Wrap.h"
 #include "Keys.h"
 #include "Rain.h"
+#include "Feature/WindowPathing/WindowPathing.h"
+#include "Feature/JumpOverPathing/JumpOverPathing.h"
+#include "Feature/WireFencePathing/WireFencePathing.h"
+#include "Feature/RoofClimbPoints/RoofClimbPoints.h"
 
 //////////////////////////////////////////////////////////////////////////////
 // SANDRO - In this file, all APBPConstants[AP_CROUCH] and APBPConstants[AP_PRONE] were changed to GetAPsCrouch() and GetAPsProne()
@@ -100,7 +104,8 @@ BOOLEAN ConsiderCrouch(SOLDIERTYPE * pSoldier)
 	if (!AICheckHasGun(pSoldier))
 		return FALSE;
 
-	if (pSoldier->aiData.bUnderFire || CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 4))
+	// sevenfm_AI: early-exit query
+	if (pSoldier->aiData.bUnderFire || AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 4))
 		return TRUE;
 
 	if (pSoldier->RushAttackAdvance() || pSoldier->drugs.bDrugEffect[DRUG_TYPE_ADRENALINE])
@@ -145,7 +150,8 @@ BOOLEAN ConsiderProne( SOLDIERTYPE * pSoldier )
 
 	if (pSoldier->ShockLevelPercent() < 5 * RangeChangeDesire(pSoldier) &&
 		!pSoldier->aiData.bUnderFire &&
-		CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 4) == 0 &&
+		// sevenfm_AI: early-exit query
+		!AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE / 4) &&
 		pSoldier->stats.bLife > 3*pSoldier->stats.bLifeMax/4 && 
 		(	RangeChangeDesire(pSoldier) > 4 || 
 			pSoldier->LastAttackHit() ||
@@ -697,6 +703,7 @@ BOOLEAN CheckPathForObstacles(SOLDIERTYPE *pSoldier)
 
 	for (sLoop = pSoldier->pathing.usPathIndex; sLoop < pSoldier->pathing.usPathDataSize; sLoop++)
 	{
+		INT32 sPrevGridNo = sCheckGridNo;
 		ubDirection = (UINT8)pSoldier->pathing.usPathingData[sLoop];
 		sCheckGridNo = NewGridNo(sCheckGridNo, DirectionInc(ubDirection));
 
@@ -705,7 +712,16 @@ BOOLEAN CheckPathForObstacles(SOLDIERTYPE *pSoldier)
 		if (ubCost == TRAVELCOST_FENCE ||
 			ubCost >= TRAVELCOST_SHORE && ubCost <= TRAVELCOST_DEEPWATER ||
 			ubCost == TRAVELCOST_DOOR ||
-			ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W)
+			ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W ||
+			// sevenfm_AI: recognize AI window-jump, 2-tile jump-over, and wire-fence cut steps as path obstacles
+			(ubCost == TRAVELCOST_WALL &&
+			WindowPathing::IsSoldierWindowStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)) ||
+			(ubCost != TRAVELCOST_WALL &&
+			(sLoop + 1) < pSoldier->pathing.usPathDataSize &&
+			pSoldier->pathing.usPathingData[sLoop + 1] == pSoldier->pathing.usPathingData[sLoop] &&
+			JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sPrevGridNo, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, TRUE)) ||
+			(ubCost == TRAVELCOST_OBSTACLE &&
+			WireFencePathing::IsSoldierCutFenceStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)))
 		{
 			return TRUE;
 		}
@@ -748,7 +764,16 @@ BOOLEAN CheckNextPathForObstacles(SOLDIERTYPE *pSoldier)
 	if (ubCost == TRAVELCOST_FENCE ||
 		ubCost >= TRAVELCOST_SHORE && ubCost <= TRAVELCOST_DEEPWATER ||
 		ubCost == TRAVELCOST_DOOR ||
-		ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W)
+		ubCost >= TRAVELCOST_DOOR_CLOSED_HERE && ubCost <= TRAVELCOST_DOOR_OPEN_NW_W ||
+		// sevenfm_AI: recognize next-step AI window jump, 2-tile jump-over, and wire-fence cut as path obstacles
+		(ubCost == TRAVELCOST_WALL &&
+		WindowPathing::IsSoldierWindowStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)) ||
+		(ubCost != TRAVELCOST_WALL &&
+		(pSoldier->pathing.usPathIndex + 1) < pSoldier->pathing.usPathDataSize &&
+		pSoldier->pathing.usPathingData[pSoldier->pathing.usPathIndex + 1] == pSoldier->pathing.usPathingData[pSoldier->pathing.usPathIndex] &&
+		JumpOverPathing::IsSoldierJumpOverStep(pSoldier, pSoldier->sGridNo, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, TRUE)) ||
+		(ubCost == TRAVELCOST_OBSTACLE &&
+		WireFencePathing::IsSoldierCutFenceStep(pSoldier, sCheckGridNo, (INT8)ubDirection, pSoldier->pathing.bLevel, pSoldier->usMovementMode, NULL)))
 	{
 		return TRUE;
 	}
@@ -1340,11 +1365,12 @@ BOOLEAN ClimbingNecessary( SOLDIERTYPE * pSoldier, INT32 sDestGridNo, INT8 bDest
 {
 	if (pSoldier->pathing.bLevel == bDestLevel)
 	{
-		if ( (pSoldier->pathing.bLevel == 0) || ( gubBuildingInfo[ pSoldier->sGridNo ] == gubBuildingInfo[ sDestGridNo ] ) )
+		// sevenfm_AI: check actual connected level-1 roof component (handles split roofs and room-less flat structures)
+		if ( (pSoldier->pathing.bLevel == 0) || RoofClimbPoints::AreOnSameConnectedRoof( pSoldier->sGridNo, sDestGridNo ) )
 		{
 			return( FALSE );
 		}
-		else // different buildings!
+		else // different buildings or disconnected roof halves!
 		{
 			return( TRUE );
 		}
@@ -1359,18 +1385,18 @@ INT32 GetInterveningClimbingLocation( SOLDIERTYPE * pSoldier, INT32 sDestGridNo,
 {
 	if (pSoldier->pathing.bLevel == bDestLevel)
 	{
-		if ( (pSoldier->pathing.bLevel == 0) || ( gubBuildingInfo[ pSoldier->sGridNo ] == gubBuildingInfo[ sDestGridNo ] ) )
+		// sevenfm_AI: check actual connected level-1 roof component and use hybrid reachable climb-point lookup
+		if ( (pSoldier->pathing.bLevel == 0) || RoofClimbPoints::AreOnSameConnectedRoof( pSoldier->sGridNo, sDestGridNo ) )
 		{
-			// on ground or same building... normal!
+			// on ground or same connected roof... normal!
 			*pfClimbingNecessary = FALSE;
 			return( NOWHERE );
 		}
 		else
 		{
-			// different buildings!
-			// yes, pass in same gridno twice... want closest climb-down spot for building we are on!
+			// different buildings or disconnected roof halves!
 			*pfClimbingNecessary = TRUE;
-			return( FindClosestClimbPointAvailableToAI( pSoldier, pSoldier->sGridNo, pSoldier->sGridNo, FALSE ) );
+			return( RoofClimbPoints::FindReachableClimbSpot( pSoldier, pSoldier->sGridNo, pSoldier->sGridNo, FALSE, NULL ) );
 		}
 	}
 	else
@@ -1380,124 +1406,51 @@ INT32 GetInterveningClimbingLocation( SOLDIERTYPE * pSoldier, INT32 sDestGridNo,
 		if (pSoldier->pathing.bLevel == 0)
 		{
 			// got to go UP onto building
-			return( FindClosestClimbPointAvailableToAI( pSoldier, pSoldier->sGridNo, sDestGridNo, TRUE ) );
+			return( RoofClimbPoints::FindReachableClimbSpot( pSoldier, pSoldier->sGridNo, sDestGridNo, TRUE, NULL ) );
 		}
 		else
 		{
 			// got to go DOWN off building
-			return( FindClosestClimbPointAvailableToAI( pSoldier, pSoldier->sGridNo, pSoldier->sGridNo, FALSE ) );
+			return( RoofClimbPoints::FindReachableClimbSpot( pSoldier, pSoldier->sGridNo, pSoldier->sGridNo, FALSE, NULL ) );
 		}
 	}
 }
 
 INT16 EstimatePathCostToLocation( SOLDIERTYPE * pSoldier, INT32 sDestGridNo, INT8 bDestLevel, BOOLEAN fAddCostAfterClimbingUp, BOOLEAN * pfClimbingNecessary, INT32 * psClimbGridNo )
 {
-	INT16	sPathCost;
-	INT32 sClimbGridNo;
+	INT16	sPathCost = 0;
+	INT32 sClimbGridNo = NOWHERE;
 
-	if (pSoldier->pathing.bLevel == bDestLevel)
+	if (pSoldier->pathing.bLevel == bDestLevel &&
+		((pSoldier->pathing.bLevel == 0) || RoofClimbPoints::AreOnSameConnectedRoof( pSoldier->sGridNo, sDestGridNo )))
 	{
-		if ( (pSoldier->pathing.bLevel == 0) || ( gubBuildingInfo[ pSoldier->sGridNo ] == gubBuildingInfo[ sDestGridNo ] ) )
-		{
-			// on ground or same building... normal!
-			sPathCost = EstimatePlotPath( pSoldier, sDestGridNo, FALSE, FALSE, FALSE, WALKING, FALSE, FALSE, 0);
-			if (pfClimbingNecessary)
-				*pfClimbingNecessary = FALSE;
-			if (psClimbGridNo)
-				*psClimbGridNo = NOWHERE;
-		}
-		else
-		{
-			// different buildings!
-			// yes, pass in same gridno twice... want closest climb-down spot for building we are on!
-			sClimbGridNo = FindClosestClimbPointAvailableToAI( pSoldier, sDestGridNo, pSoldier->sGridNo, FALSE );			
-			if (TileIsOutOfBounds(sClimbGridNo))
-			{
-				sPathCost = 0;
-			}
-			else
-			{
-				sPathCost = PlotPath( pSoldier, sClimbGridNo, FALSE, FALSE, FALSE, WALKING, FALSE, FALSE, 0 );
-				// sevenfm: check if we are already standing at climb gridno
-				if (sPathCost != 0 || pSoldier->sGridNo == sClimbGridNo)
-				{
-					// add in cost of climbing down
-					if (fAddCostAfterClimbingUp)
-					{
-						// add in cost of later climbing up, too
-						sPathCost += APBPConstants[AP_CLIMBOFFROOF] + APBPConstants[AP_CLIMBROOF];
-						// add in an estimate of getting there after climbing down
-						sPathCost += (APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK]) * PythSpacesAway( sClimbGridNo, sDestGridNo );
-					}
-					else
-					{
-						sPathCost += APBPConstants[AP_CLIMBOFFROOF];
-						// add in an estimate of getting there after climbing down, *but not on top of roof*
-						sPathCost += (APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK]) * PythSpacesAway( sClimbGridNo, sDestGridNo ) / 2;
-					}
-					if(pfClimbingNecessary)
-						*pfClimbingNecessary = TRUE;
-					if(psClimbGridNo)
-						*psClimbGridNo = sClimbGridNo;
-				}
-			}
-		}
+		// on ground or same connected roof... normal!
+		sPathCost = EstimatePlotPath( pSoldier, sDestGridNo, FALSE, FALSE, FALSE, WALKING, FALSE, FALSE, 0);
+		if (pfClimbingNecessary)
+			*pfClimbingNecessary = FALSE;
+		if (psClimbGridNo)
+			*psClimbGridNo = NOWHERE;
 	}
 	else
 	{
 		// sevenfm: check if zombie cannot climb
-		if( pSoldier->IsZombie() && !gGameExternalOptions.fZombieCanClimb )
+		if (pSoldier->IsZombie() && !gGameExternalOptions.fZombieCanClimb)
 		{
 			return 0;
 		}
 
-		// different levels
-		if (pSoldier->pathing.bLevel == 0)
+		// sevenfm_AI: single multi-goal A* shortest-cost cross-level estimation (Ground->Roof, Roof->Ground, Roof A->Roof B)
+		sPathCost = RoofClimbPoints::EstimateCrossLevelPath( pSoldier, sDestGridNo, bDestLevel, fAddCostAfterClimbingUp, &sClimbGridNo );
+		if (sPathCost > 0 && !TileIsOutOfBounds( sClimbGridNo ))
 		{
-			//got to go UP onto building
-			sClimbGridNo = FindClosestClimbPointAvailableToAI(pSoldier, pSoldier->sGridNo, sDestGridNo, TRUE);
+			if (pfClimbingNecessary)
+				*pfClimbingNecessary = TRUE;
+			if (psClimbGridNo)
+				*psClimbGridNo = sClimbGridNo;
 		}
 		else
-		{
-			// got to go DOWN off building
-			sClimbGridNo = FindClosestClimbPointAvailableToAI(pSoldier, sDestGridNo, pSoldier->sGridNo, FALSE);
-		}
-
-		if (TileIsOutOfBounds(sClimbGridNo))
 		{
 			sPathCost = 0;
-		}
-		else
-		{
-			sPathCost = PlotPath( pSoldier, sClimbGridNo, FALSE, FALSE, FALSE, WALKING, FALSE, FALSE, 0);
-			// sevenfm: check if we are already standing at climb gridno
-			if (sPathCost != 0 || pSoldier->sGridNo == sClimbGridNo)
-			{
-				// add in the cost of climbing up or down
-				if (pSoldier->pathing.bLevel == 0)
-				{
-					// must climb up
-					sPathCost += APBPConstants[AP_CLIMBROOF];
-					if (fAddCostAfterClimbingUp)
-					{
-						// add to path a rough estimate of how far to go from the climb gridno to the friend
-						// estimate walk cost
-						sPathCost += (APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK]) * PythSpacesAway( sClimbGridNo, sDestGridNo );
-					}
-				}
-				else
-				{
-					// must climb down
-					sPathCost += APBPConstants[AP_CLIMBOFFROOF];
-					// add to path a rough estimate of how far to go from the climb gridno to the friend
-					// estimate walk cost
-					sPathCost += (APBPConstants[AP_MOVEMENT_FLAT] + APBPConstants[AP_MODIFIER_WALK]) * PythSpacesAway( sClimbGridNo, sDestGridNo );
-				}
-				if(pfClimbingNecessary)
-					*pfClimbingNecessary = TRUE;
-				if(psClimbGridNo)
-					*psClimbGridNo = sClimbGridNo;
-			}
 		}
 	}
 
@@ -2268,22 +2221,69 @@ BOOLEAN FindRandomFocusSpot(SOLDIERTYPE *pSoldier, INT32 &sFocusSpot, INT8 &bFoc
 
 	std::vector<std::pair<INT32, INT8>> focus_vector;
 
-	// check all tiles we can focus
-	for (INT32 cnt = 0; cnt < WORLD_MAX; cnt++)
+	// sevenfm_AI: bounded random sampling inside the facing cone instead of scanning WORLD_MAX x 2 levels
+	if (TileIsOutOfBounds(pSoldier->sGridNo) || pSoldier->ubDirection >= NUM_WORLD_DIRECTIONS)
 	{
-		if (!TileIsOutOfBounds(cnt) &&
-			GridNoOnVisibleWorldTile(cnt) &&
-			PythSpacesAway(pSoldier->sGridNo, cnt) >= (INT16)(TACTICAL_RANGE / 4) &&
-			pSoldier->ubDirection == AIDirection(pSoldier->sGridNo, cnt) &&
-			pSoldier->bActionPoints >= GetAPsToFocus(pSoldier, cnt))
+		return FALSE;
+	}
+
+	INT32 iMinRange = (INT32)(TACTICAL_RANGE / 4);
+	INT32 iMaxRange = (INT32)MAX_VISION_RANGE;
+	if (iMaxRange < iMinRange)
+	{
+		return FALSE;
+	}
+
+	static const INT8 sbDirX[NUM_WORLD_DIRECTIONS] = {  0,  1,  1,  1,  0, -1, -1, -1 };
+	static const INT8 sbDirY[NUM_WORLD_DIRECTIONS] = { -1, -1,  0,  1,  1,  1,  0, -1 };
+
+	UINT8 ubDir = pSoldier->ubDirection;
+	INT32 iFx = sbDirX[ubDir];
+	INT32 iFy = sbDirY[ubDir];
+	BOOLEAN fDiagonal = ((ubDir & 1) != 0);
+	INT32 iOrigX = pSoldier->sGridNo % MAXCOL;
+	INT32 iOrigY = pSoldier->sGridNo / MAXCOL;
+	INT32 iMaxSamples = gfTurnBasedAI ? 48 : 20;
+
+	for (INT32 iSample = 0; iSample < iMaxSamples && focus_vector.size() < 4; iSample++)
+	{
+		INT32 iDist = iMinRange + (INT32)Random((UINT32)(iMaxRange - iMinRange + 1));
+		INT32 iFwd = fDiagonal ? max(1, iDist * 7 / 10) : iDist;
+		INT32 iMaxLat = fDiagonal ? max(1, iDist * 3 / 10) : max(1, iDist * 4 / 10);
+		INT32 iLat = (INT32)Random((UINT32)(2 * iMaxLat + 1)) - iMaxLat;
+
+		INT32 iCandX = iOrigX + iFx * iFwd - iFy * iLat;
+		INT32 iCandY = iOrigY + iFy * iFwd + iFx * iLat;
+		if (iCandX < 0 || iCandX >= MAXCOL || iCandY < 0 || iCandY >= MAXROW)
 		{
-			for (INT8 bLevel = 0; bLevel < 2; bLevel++)
+			continue;
+		}
+
+		INT32 cnt = iCandY * MAXCOL + iCandX;
+		if (TileIsOutOfBounds(cnt) ||
+			!GridNoOnVisibleWorldTile(cnt) ||
+			PythSpacesAway(pSoldier->sGridNo, cnt) < (INT16)iMinRange ||
+			pSoldier->ubDirection != AIDirection(pSoldier->sGridNo, cnt) ||
+			pSoldier->bActionPoints < GetAPsToFocus(pSoldier, cnt))
+		{
+			continue;
+		}
+
+		for (INT8 bLevel = 0; bLevel < 2; bLevel++)
+		{
+			if (bLevel > 0 && !FlatRoofAboveGridNo(cnt))
 			{
-				if ((!fCover || bLevel > 0 && RoofEdge(cnt) || AnyCoverFromSpot(cnt, bLevel, pSoldier->sGridNo, pSoldier->pathing.bLevel)) &&
-					CheckFocusSpot(pSoldier, cnt, bLevel) &&
-					pSoldier->CanFocus(cnt, bLevel))
+				continue;
+			}
+
+			if ((!fCover || bLevel > 0 && RoofEdge(cnt) || AnyCoverFromSpot(cnt, bLevel, pSoldier->sGridNo, pSoldier->pathing.bLevel)) &&
+				CheckFocusSpot(pSoldier, cnt, bLevel) &&
+				pSoldier->CanFocus(cnt, bLevel))
+			{
+				focus_vector.push_back(std::make_pair(cnt, bLevel));
+				if (focus_vector.size() >= 4)
 				{
-					focus_vector.push_back(std::make_pair(cnt, bLevel));
+					break;
 				}
 			}
 		}
@@ -2484,8 +2484,9 @@ BOOLEAN AbortFinalSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bAction, INT32 s
 	BOOLEAN fSpecialRole = AISpecialRole(pSoldier);
 	BOOLEAN fRushAttack = (pSoldier->RushAttackAdvance() || MercUnderTheInfluence(pSoldier, DRUG_TYPE_ADRENALINE));
 	BOOLEAN fRetreat = pSoldier->RetreatActive();
-	BOOLEAN fFlankingFriends = (CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) > 0);
-	BOOLEAN fFriendsBlack = (CountFriendsBlack(pSoldier, sClosestDisturbance) > 0);
+	// sevenfm_AI: early-exit queries
+	BOOLEAN fFlankingFriends = AIQuery::HasFriendsFlankSameSpot(pSoldier, sClosestDisturbance);
+	BOOLEAN fFriendsBlack = AIQuery::HasFriendsBlack(pSoldier, sClosestDisturbance);
 	BOOLEAN fSuccessfulAttack = AICheckSuccessfulAttack(pSoldier, TRUE);
 	BOOLEAN fTakenLargeHit = pSoldier->TakenLargeHit();
 	BOOLEAN fSeekEnemy = (pSoldier->aiData.bOrders == SEEKENEMY);
@@ -2615,8 +2616,9 @@ BOOLEAN AbortPath(SOLDIERTYPE *pSoldier, INT8 bAction, INT32 sClosestDisturbance
 	BOOLEAN fDangerousSpot = DangerousSpot(pSoldier);
 	BOOLEAN fSafeSpot = SafeSpot(pSoldier);
 
-	BOOLEAN fFlankingFriends = (CountFriendsFlankSameSpot(pSoldier, sClosestDisturbance) > 0);
-	BOOLEAN fFriendsBlack = (CountFriendsBlack(pSoldier, sClosestDisturbance) > 0);
+	// sevenfm_AI: early-exit queries
+	BOOLEAN fFlankingFriends = AIQuery::HasFriendsFlankSameSpot(pSoldier, sClosestDisturbance);
+	BOOLEAN fFriendsBlack = AIQuery::HasFriendsBlack(pSoldier, sClosestDisturbance);
 	BOOLEAN fSuccessfulAttack = AICheckSuccessfulAttack(pSoldier, TRUE);
 	BOOLEAN fSeekEnemy = (pSoldier->aiData.bOrders == SEEKENEMY);
 	BOOLEAN fInARoom = (InARoom(pSoldier->sGridNo, NULL) && bLevel == 0);

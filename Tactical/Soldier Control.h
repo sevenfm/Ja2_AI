@@ -246,6 +246,8 @@ enum
 	NO_THROW_ACTION,
 	THROW_ARM_ITEM,
 	THROW_TARGET_MERC_CATCH,
+	// sevenfm_AI: knocked-off gear (e.g. helmets) renders immediately on tile 0 and bounces harmlessly off mercs
+	THROW_KNOCKED_OFF_ITEM,
 };
 
 // An enumeration for playing battle sounds
@@ -320,19 +322,51 @@ struct path
 	struct path *pPrev;
 };
 
-// /sevenfm: use to store vision range bonus
-class VisionCacheInfo
+// sevenfm_AI: inline fixed-capacity SoA flat cache keyed by packed UINT64 (zero heap allocations, O(1) reset, compact L1 key scan)
+template <typename ValueType, UINT8 Capacity>
+struct VisionFlatCache
 {
-public:
-	UINT8 bLightLevel;
-	UINT16 usItem;
-	INT8 bScopeMode;
-	INT8 bShock;
-	bool bForceWeaponReady;
-	bool bForceWeaponNotReady;
-	bool bForceBinocsReady;
-	BOOLEAN fIsFocusing;
-	BOOLEAN fIsSpotting;
+	UINT64 ullKeys[Capacity];
+	ValueType values[Capacity];
+	UINT8 ubCount;
+	UINT8 ubNextOverwrite;
+
+	VisionFlatCache() : ubCount(0), ubNextOverwrite(0) {}
+
+	void clear()
+	{
+		ubCount = 0;
+		ubNextOverwrite = 0;
+	}
+
+	BOOLEAN Find(UINT64 ullKey, ValueType& outValue) const
+	{
+		for (UINT8 i = 0; i < ubCount; ++i)
+		{
+			if (ullKeys[i] == ullKey)
+			{
+				outValue = values[i];
+				return TRUE;
+			}
+		}
+		return FALSE;
+	}
+
+	void Insert(UINT64 ullKey, ValueType value)
+	{
+		if (ubCount < Capacity)
+		{
+			ullKeys[ubCount] = ullKey;
+			values[ubCount] = value;
+			++ubCount;
+		}
+		else
+		{
+			ullKeys[ubNextOverwrite] = ullKey;
+			values[ubNextOverwrite] = value;
+			ubNextOverwrite = (UINT8)((ubNextOverwrite + 1) % Capacity);
+		}
+	}
 };
 
 typedef struct path PathSt;
@@ -720,7 +754,7 @@ enum{
 enum {
 	SOLDIER_COUNTER_RADIO_ARTILLERY,		// there is actually no need for an artillery timer, but we use one to forbid the same AI guy ordering multiple strikes at once
 	SOLDIER_COUNTER_SPOTTER,				// used to determine whether we are a spotter
-	SOLDIER_COUNTER_UNUSED0,				// vision bonus from binocs
+	SOLDIER_COUNTER_BINOCS_WATCH,			// sevenfm_AI: tactical binoculars recon watching mode (reuses SOLDIER_COUNTER_UNUSED0)
 	SOLDIER_COUNTER_SUSPICION,				// suspicion level for covert mercs
 	SOLDIER_COUNTER_ROLE_OBSERVED,			// every turn that the player observes an enemy, the enemies counter is increased. If it is high enough, we know his role
 	SOLDIER_COUNTER_UNUSED1,				// number of turns for rush attack
@@ -1667,10 +1701,10 @@ public:
 	INT32	iTargetMuzFlash;
 	INT8	bTargetMuzFlashCount;
 
-	// sevenfm: vision cache
-	std::map<VisionCacheInfo, INT16, std::less<>> mapVisionRangeCache;
-	std::map<VisionCacheInfo, UINT8, std::less<>> mapTunnelVisionCache;
-	std::map<VisionCacheInfo, BOOLEAN, std::less<>> mapThermalOpticsCache;
+	// sevenfm_AI: inline flat caches keyed by packed UINT64 (replaces std::map<VisionCacheInfo, ...> after endOfPOD)
+	VisionFlatCache<INT16, 16> mapVisionRangeCache;
+	VisionFlatCache<UINT8, 8> mapTunnelVisionCache;
+	VisionFlatCache<BOOLEAN, 8> mapThermalOpticsCache;
 
 	// sevenfm: mark enemy soldiers on screen
 	INT32 sLastListenPosition;
@@ -1743,7 +1777,8 @@ public:
 	UINT8 SoldierTakeDamage( INT8 bHeight, INT16 sLifeDeduct, INT16 sPoisonAdd, INT16 sBreathDeduct, UINT8 ubReason, UINT8 ubAttacker, INT32 sSourceGrid, INT16 sSubsequent, BOOLEAN fShowDamage, BOOLEAN fFlame = FALSE);
 
 	// anv: resolve damage with delay, e.g. damage applied mid movement that would cause issues with world data if applied immediately
-	void SoldierTakeDelayedDamage(INT8 bHeight, INT16 sLifeDeduct, INT16 sBreathDeduct, UINT8 ubReason, UINT8 ubAttacker, INT32 sSourceGrid, INT16 sSubsequent, BOOLEAN fShowDamage, BOOLEAN fFlame = FALSE);
+	// sevenfm_AI: match SoldierTakeDamage signature by including sPoisonAdd
+	void SoldierTakeDelayedDamage(INT8 bHeight, INT16 sLifeDeduct, INT16 sPoisonAdd, INT16 sBreathDeduct, UINT8 ubReason, UINT8 ubAttacker, INT32 sSourceGrid, INT16 sSubsequent, BOOLEAN fShowDamage, BOOLEAN fFlame = FALSE);
 	void ResolveDelayedDamage();
 	
 	// Palette functions for soldiers
@@ -1811,6 +1846,10 @@ public:
 
 	// sevenfm:
 	void BeginSoldierJumpWindowAI(void);
+	// sevenfm_AI: path-driven AI window jump helper (returns TRUE if animated jump started, FALSE if teleported/aborted)
+	BOOLEAN BeginSoldierJumpWindowPath(INT8 bDirection, INT32 sDestGridNo, BOOLEAN fIntactWindow, BOOLEAN* pfTeleported);
+	// sevenfm_AI: path-driven AI 2-tile jump-over helper reusing HOPFENCE animation
+	BOOLEAN BeginSoldierJumpOverPath(INT8 bDirection, INT32 sDestGridNo);
 	void BreakWindow(void);
 	BOOLEAN CanBreakWindow(void);
 	BOOLEAN CanStartDrag(void);

@@ -792,7 +792,8 @@ void DailyUpdateOfBobbyRaysUsedInventory()
 					{
 						// eliminate the ordering delay and stock the items instantly!
 						// This is just a way to reward the player right away for making progress without the reordering lag...
-						AddFreshBobbyRayInventory( usItemIndex );
+						// sevenfm_AI: pass used-inventory offset so newly eligible used items stock used inventory instead of new
+						AddFreshBobbyRayInventory( usItemIndex + BOBBY_R_USED_PURCHASE_OFFSET );
 					}
 					else
 					{

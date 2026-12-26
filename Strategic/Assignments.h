@@ -170,7 +170,8 @@ BOOLEAN CanCharacterFacility( SOLDIERTYPE *pSoldier, UINT8 ubFacilityType, UINT8
 BOOLEAN CanCharacterOnDuty( SOLDIERTYPE *pCharacter );
 
 // put character to sleep?
-BOOLEAN CanCharacterSleep( SOLDIERTYPE *pCharacter, BOOLEAN fExplainWhyNot );
+// sevenfm_AI: allow checking sleep eligibility without breath threshold for idle rest checks
+BOOLEAN CanCharacterSleep( SOLDIERTYPE *pCharacter, BOOLEAN fExplainWhyNot, BOOLEAN fIgnoreBreathMax = FALSE );
 
 BOOLEAN CanCharacterBeAwakened( SOLDIERTYPE *pSoldier, BOOLEAN fExplainWhyNot );
 

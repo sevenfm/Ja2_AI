@@ -148,6 +148,18 @@
     <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutTypes.h" />
     <ClInclude Include="..\Feature\InitialInventory\InitialInventoryPolicy.h" />
     <ClInclude Include="..\Feature\InitialInventory\InitialInventoryOptimizer.h" />
+    <ClInclude Include="..\Feature\WindowPathing\WindowPathingCore.h" />
+    <ClInclude Include="..\Feature\WindowPathing\WindowPathing.h" />
+    <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathingCore.h" />
+    <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathing.h" />
+    <ClInclude Include="..\Feature\WireFencePathing\WireFencePathingCore.h" />
+    <ClInclude Include="..\Feature\WireFencePathing\WireFencePathing.h" />
+    <ClInclude Include="..\Feature\UIPathColor\UIPathColorCore.h" />
+    <ClInclude Include="..\Feature\UIPathColor\UIPathColor.h" />
+    <ClInclude Include="..\Feature\BulletRicochet\BulletRicochetCore.h" />
+    <ClInclude Include="..\Feature\BulletRicochet\BulletRicochet.h" />
+    <ClInclude Include="..\Feature\BinocsRecon\BinocsReconCore.h" />
+    <ClInclude Include="..\Feature\BinocsRecon\BinocsRecon.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp" />
@@ -326,6 +338,12 @@
     <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutTypes.cpp" />
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryPolicy.cpp" />
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryOptimizer.cpp" />
+    <ClCompile Include="..\Feature\WindowPathing\WindowPathing.cpp" />
+    <ClCompile Include="..\Feature\JumpOverPathing\JumpOverPathing.cpp" />
+    <ClCompile Include="..\Feature\WireFencePathing\WireFencePathing.cpp" />
+    <ClCompile Include="..\Feature\UIPathColor\UIPathColor.cpp" />
+    <ClCompile Include="..\Feature\BulletRicochet\BulletRicochet.cpp" />
+    <ClCompile Include="..\Feature\BinocsRecon\BinocsRecon.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{433FBCC4-F612-489C-AA28-CCD6CF27D80C}</ProjectGuid>

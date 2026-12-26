@@ -810,6 +810,34 @@ void PlaySplashSound(INT32 sGridNo)
 	}
 }
 
+// sevenfm_AI: determine whether a thrown or launched item shatters and passes through intact window glass
+static BOOLEAN ItemCanBreakWindow( UINT16 usItem )
+{
+	if ( Item[usItem].glgrenade || Item[usItem].mortar )
+	{
+		return( TRUE );
+	}
+
+	if ( (Item[usItem].usItemClass & IC_GRENADE) &&
+		!Item[usItem].unaerodynamic &&
+		!Item[usItem].flare &&
+		((Item[usItem].ubWeight >= 3 && (Item[usItem].metal || Item[usItem].rock)) ||
+		 Item[usItem].ubWeight >= 6) )
+	{
+		return( TRUE );
+	}
+
+	if ( Item[usItem].ubWeight >= 4 &&
+		Item[usItem].sinks &&
+		!Item[usItem].unaerodynamic &&
+		(Item[usItem].metal || Item[usItem].rock) )
+	{
+		return( TRUE );
+	}
+
+	return( FALSE );
+}
+
 BOOLEAN	PhysicsCheckForCollisions( REAL_OBJECT *pObject, INT32 *piCollisionID )
 {
 	vector_3			vTemp;
@@ -886,10 +914,13 @@ BOOLEAN	PhysicsCheckForCollisions( REAL_OBJECT *pObject, INT32 *piCollisionID )
 	if ( pObject->fTestObject == TEST_OBJECT_NOTWALLROOF_COLLISIONS )
 	{
 		// So we don't collide with ourselves.....
+		// sevenfm_AI: do not suppress intact window collisions on sFirstGridNo
 		if ( iCollisionCode != COLLISION_WATER && iCollisionCode != COLLISION_GROUND && iCollisionCode != COLLISION_NONE &&
 			iCollisionCode != COLLISION_ROOF && iCollisionCode != COLLISION_INTERIOR_ROOF &&
 			iCollisionCode != COLLISION_WALL_SOUTHEAST && iCollisionCode != COLLISION_WALL_SOUTHWEST &&
-			iCollisionCode != COLLISION_WALL_NORTHEAST && iCollisionCode != COLLISION_WALL_NORTHWEST )
+			iCollisionCode != COLLISION_WALL_NORTHEAST && iCollisionCode != COLLISION_WALL_NORTHWEST &&
+			iCollisionCode != COLLISION_WINDOW_SOUTHEAST && iCollisionCode != COLLISION_WINDOW_SOUTHWEST &&
+			iCollisionCode != COLLISION_WINDOW_NORTHEAST && iCollisionCode != COLLISION_WINDOW_NORTHWEST )
 		{
 			if ( pObject->fFirstTimeMoved || pObject->sFirstGridNo == pObject->sGridNo )
 			{
@@ -975,10 +1006,13 @@ BOOLEAN	PhysicsCheckForCollisions( REAL_OBJECT *pObject, INT32 *piCollisionID )
 
 	if ( pObject->fTestObject != TEST_OBJECT_NOTWALLROOF_COLLISIONS )
 	{
+		// sevenfm_AI: do not suppress intact window collisions on sFirstGridNo
 		if ( iCollisionCode != COLLISION_WATER && iCollisionCode != COLLISION_GROUND && iCollisionCode != COLLISION_NONE &&
 			iCollisionCode != COLLISION_ROOF && iCollisionCode != COLLISION_INTERIOR_ROOF &&
 			iCollisionCode != COLLISION_WALL_SOUTHEAST && iCollisionCode != COLLISION_WALL_SOUTHWEST &&
-			iCollisionCode != COLLISION_WALL_NORTHEAST && iCollisionCode != COLLISION_WALL_NORTHWEST )
+			iCollisionCode != COLLISION_WALL_NORTHEAST && iCollisionCode != COLLISION_WALL_NORTHWEST &&
+			iCollisionCode != COLLISION_WINDOW_SOUTHEAST && iCollisionCode != COLLISION_WINDOW_SOUTHWEST &&
+			iCollisionCode != COLLISION_WINDOW_NORTHEAST && iCollisionCode != COLLISION_WINDOW_NORTHWEST )
 		{
 			// So we don't collide with ourselves.....
 			if ( pObject->fFirstTimeMoved || pObject->sFirstGridNo == pObject->sGridNo )
@@ -1020,10 +1054,8 @@ BOOLEAN	PhysicsCheckForCollisions( REAL_OBJECT *pObject, INT32 *piCollisionID )
 
 		if ( iCollisionCode == COLLISION_WINDOW_NORTHWEST || iCollisionCode == COLLISION_WINDOW_NORTHEAST || iCollisionCode == COLLISION_WINDOW_SOUTHWEST || iCollisionCode == COLLISION_WINDOW_SOUTHEAST )
 		{
-			if (Item[pObject->Obj.usItem].ubWeight >= 4 &&
-				Item[pObject->Obj.usItem].sinks &&
-				!Item[pObject->Obj.usItem].unaerodynamic &&
-				(Item[pObject->Obj.usItem].metal || Item[pObject->Obj.usItem].rock))
+			// sevenfm_AI: begin - use ItemCanBreakWindow (covers GL grenades, mortars, mini grenades, molotovs, heavy metal/rock)
+			if ( ItemCanBreakWindow( pObject->Obj.usItem ) )
 			{
 				if (!pObject->fTestObject)
 				{
@@ -1037,32 +1069,16 @@ BOOLEAN	PhysicsCheckForCollisions( REAL_OBJECT *pObject, INT32 *piCollisionID )
 				*piCollisionID = COLLISION_NONE;
 				return(FALSE);
 			}
-			else
+			else if ( pObject->fTestObject == TEST_OBJECT_NOTWALLROOF_COLLISIONS )
 			{
-				/*if (Item[pObject->Obj.usItem].ubWeight >=1 &&
-					Item[pObject->Obj.usItem].sinks &&
-					(Item[pObject->Obj.usItem].metal || Item[pObject->Obj.usItem].rock))
+				pObject->fTestEndedWithCollision = TRUE;
+				if ( !pObject->fEndedWithCollisionPositionSet )
 				{
-					if (!pObject->fTestObject)
-					{
-						// Break window!
-						PhysicsDebugMsg(String("Object %d: Collision Window", pObject->iID));
-
-						sGridNo = MAPROWCOLTOPOS(((INT16)pObject->Position.y / CELL_Y_SIZE), ((INT16)pObject->Position.x / CELL_X_SIZE));
-
-						ObjectHitWindow(sGridNo, usStructureID, FALSE, FALSE);
-					}
-				}*/
-
-				// A wall, do stuff
-				vTemp.x = dNormalX;
-				vTemp.y = dNormalY;
-				vTemp.z = dNormalZ;
-
-				fDoCollision = TRUE;
-
-				dElasity = (float)1.1;
+					pObject->fEndedWithCollisionPositionSet = TRUE;
+					pObject->EndedWithCollisionPosition = VSetEqual( &(pObject->Position) );
+				}
 			}
+			// sevenfm_AI: end
 		}
 
 		// ATE: IF detonate on impact, stop now!
@@ -1225,8 +1241,11 @@ BOOLEAN	PhysicsCheckForCollisions( REAL_OBJECT *pObject, INT32 *piCollisionID )
 			fDoCollision = TRUE;
 
 		}
+		// sevenfm_AI: bounce non-breaking window hits using their horizontal surface normal instead of falling into the generic else branch
 		else if ( iCollisionCode == COLLISION_WALL_SOUTHEAST || iCollisionCode == COLLISION_WALL_SOUTHWEST ||
-			iCollisionCode == COLLISION_WALL_NORTHEAST || iCollisionCode == COLLISION_WALL_NORTHWEST )
+			iCollisionCode == COLLISION_WALL_NORTHEAST || iCollisionCode == COLLISION_WALL_NORTHWEST ||
+			iCollisionCode == COLLISION_WINDOW_SOUTHEAST || iCollisionCode == COLLISION_WINDOW_SOUTHWEST ||
+			iCollisionCode == COLLISION_WINDOW_NORTHEAST || iCollisionCode == COLLISION_WINDOW_NORTHWEST )
 		{
 			// A wall, do stuff
 			vTemp.x = dNormalX;
@@ -1357,11 +1376,14 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 			//			if ( pObject->Obj.usItem == MORTAR_SHELL && pObject->uiNumTilesMoved > 2 && pObject->ubActionCode == THROW_ARM_ITEM )
 			//DebugMsg(TOPIC_JA2,DBG_LEVEL_3,String("physics.cpp line 1147"));
 
-			if ( Item[pObject->Obj.usItem].usItemClass == IC_BOMB && pObject->uiNumTilesMoved > 2 && pObject->ubActionCode == THROW_ARM_ITEM )
+			// sevenfm_AI: begin - keep armed IC_BOMB on smoke-trail path; render knocked-off items on tile 0 and fix off-by-one tile delay for normal throws / savegame restores
+			if ( Item[pObject->Obj.usItem].usItemClass == IC_BOMB && pObject->ubActionCode == THROW_ARM_ITEM )
 			{
-				if ( sNewGridNo != pObject->sGridNo )
+				if ( pObject->uiNumTilesMoved > 2 && sNewGridNo != pObject->sGridNo )
 				{
 					ANITILE_PARAMS	AniParams;
+					// sevenfm_AI: zero-initialize ANITILE_PARAMS so uninitialized keyframe/userdata fields cannot trigger spurious explosion/gas effects
+					memset( &AniParams, 0, sizeof( ANITILE_PARAMS ) );
 
 					AniParams.sGridNo							= sNewGridNo;
 					AniParams.ubLevelID						= ANI_STRUCT_LEVEL;
@@ -1377,17 +1399,20 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 					CreateAnimationTile( &AniParams );
 				}
 			}
-			else if ( pObject->uiNumTilesMoved > 0 )
+			else
 			{
-				if ( sNewGridNo != pObject->sGridNo )
+				BOOLEAN fShouldRender = ( pObject->ubActionCode == THROW_KNOCKED_OFF_ITEM ||
+					pObject->uiNumTilesMoved > 0 ||
+					sNewGridNo != pObject->sGridNo );
+
+				if ( fShouldRender && ( sNewGridNo != pObject->sGridNo || pObject->pNode == NULL ) )
 				{
-					// We're at a new gridno!
+					// We're at a new gridno (or creating the node for the first time / after savegame load)
 					if ( pObject->pNode != NULL )
 					{
 						RemoveStructFromLevelNode( pObject->sLevelNodeGridNo, pObject->pNode );
 					}
 
-					// We're at a new gridno!
 					if ( pObject->pShadow != NULL )
 					{
 						RemoveShadowFromLevelNode( pObject->sLevelNodeGridNo, pObject->pShadow );
@@ -1399,9 +1424,12 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 
 					// Set new gridno, add
 					pNode = AddStructToTail( sNewGridNo, sTileIndex );
-					pNode->ubShadeLevel=DEFAULT_SHADE_LEVEL;
-					pNode->ubNaturalShadeLevel=DEFAULT_SHADE_LEVEL;
-					pNode->uiFlags |= ( LEVELNODE_USEABSOLUTEPOS | LEVELNODE_IGNOREHEIGHT | LEVELNODE_PHYSICSOBJECT | LEVELNODE_DYNAMIC );
+					if ( pNode != NULL )
+					{
+						pNode->ubShadeLevel=DEFAULT_SHADE_LEVEL;
+						pNode->ubNaturalShadeLevel=DEFAULT_SHADE_LEVEL;
+						pNode->uiFlags |= ( LEVELNODE_USEABSOLUTEPOS | LEVELNODE_IGNOREHEIGHT | LEVELNODE_PHYSICSOBJECT | LEVELNODE_DYNAMIC );
+					}
 
 					// Set levelnode
 					pObject->pNode = pNode;
@@ -1409,9 +1437,12 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 					// Add shadow
 					AddShadowToHead( sNewGridNo, sTileIndex );
 					pNode = gpWorldLevelData[ sNewGridNo ].pShadowHead;
-					pNode->ubShadeLevel=DEFAULT_SHADE_LEVEL;
-					pNode->ubNaturalShadeLevel=DEFAULT_SHADE_LEVEL;
-					pNode->uiFlags |= ( LEVELNODE_USEABSOLUTEPOS | LEVELNODE_IGNOREHEIGHT | LEVELNODE_PHYSICSOBJECT | LEVELNODE_DYNAMIC );
+					if ( pNode != NULL )
+					{
+						pNode->ubShadeLevel=DEFAULT_SHADE_LEVEL;
+						pNode->ubNaturalShadeLevel=DEFAULT_SHADE_LEVEL;
+						pNode->uiFlags |= ( LEVELNODE_USEABSOLUTEPOS | LEVELNODE_IGNOREHEIGHT | LEVELNODE_PHYSICSOBJECT | LEVELNODE_DYNAMIC );
+					}
 
 					// Set levelnode
 					pObject->pShadow = pNode;
@@ -1419,6 +1450,7 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 					pObject->sLevelNodeGridNo = sNewGridNo;
 				}
 			}
+			// sevenfm_AI: end
 		}
 		else
 		{
@@ -1471,9 +1503,13 @@ BOOLEAN PhysicsMoveObject( REAL_OBJECT *pObject )
 				pObject->pNode->sRelativeZ	= (INT16)CONVERT_HEIGHTUNITS_TO_PIXELS( (INT16)pObject->Position.z );
 
 				// Update position data
-				pObject->pShadow->sRelativeX	= (INT16)pObject->Position.x; // + pTrav->sOffsetX;
-				pObject->pShadow->sRelativeY	= (INT16)pObject->Position.y; // + pTrav->sOffsetY;
-				pObject->pShadow->sRelativeZ	= (INT16)gpWorldLevelData[ pObject->sGridNo ].ubHeight;
+				// sevenfm_AI: guard pShadow before updating its coordinates
+				if ( pObject->pShadow != NULL )
+				{
+					pObject->pShadow->sRelativeX	= (INT16)pObject->Position.x; // + pTrav->sOffsetX;
+					pObject->pShadow->sRelativeY	= (INT16)pObject->Position.y; // + pTrav->sOffsetY;
+					pObject->pShadow->sRelativeZ	= (INT16)gpWorldLevelData[ pObject->sGridNo ].ubHeight;
+				}
 			}
 		}
 	}
@@ -1905,9 +1941,94 @@ FLOAT CalculateLaunchItemAngle( SOLDIERTYPE *pSoldier, INT32 sGridNo, UINT8 ubHe
 	return( dAngle );
 }
 
+// sevenfm_AI: begin - compute horizontal ray-to-window-plane distance and distance-adaptive launch angle for window throws/shots
+static FLOAT CalculateDistanceToWindowPlane( INT32 sSrcGridNo, INT32 sTargetGridNo, INT32 sWindowGridNo )
+{
+	INT16		sSrcX, sSrcY, sDestX, sDestY, sWinTileX, sWinTileY;
+	FLOAT		dDx, dDy, dLen, dDist = -1.0f;
+	STRUCTURE	*pWindow = NULL;
+
+	ConvertGridNoToCenterCellXY( sSrcGridNo, &sSrcX, &sSrcY );
+	ConvertGridNoToCenterCellXY( sTargetGridNo, &sDestX, &sDestY );
+
+	dDx = (FLOAT)( sDestX - sSrcX );
+	dDy = (FLOAT)( sDestY - sSrcY );
+	dLen = (FLOAT)sqrt( dDx * dDx + dDy * dDy );
+
+	if ( dLen > 0.001f )
+	{
+		FLOAT dDirX = dDx / dLen;
+		FLOAT dDirY = dDy / dLen;
+
+		pWindow = FindStructure( sWindowGridNo, STRUCTURE_WALLNWINDOW );
+		if ( pWindow != NULL )
+		{
+			ConvertGridNoToXY( sWindowGridNo, &sWinTileX, &sWinTileY );
+			if ( pWindow->ubWallOrientation == INSIDE_TOP_RIGHT || pWindow->ubWallOrientation == OUTSIDE_TOP_RIGHT )
+			{
+				if ( fabs( dDirX ) > 0.05f )
+				{
+					FLOAT dWallX = (FLOAT)( sWinTileX * CELL_X_SIZE + (CELL_X_SIZE - 1) );
+					dDist = ( dWallX - (FLOAT)sSrcX ) / dDirX;
+				}
+			}
+			else if ( pWindow->ubWallOrientation == INSIDE_TOP_LEFT || pWindow->ubWallOrientation == OUTSIDE_TOP_LEFT )
+			{
+				if ( fabs( dDirY ) > 0.05f )
+				{
+					FLOAT dWallY = (FLOAT)( sWinTileY * CELL_Y_SIZE + (CELL_Y_SIZE - 1) );
+					dDist = ( dWallY - (FLOAT)sSrcY ) / dDirY;
+				}
+			}
+		}
+	}
+
+	if ( dDist <= 0.0f )
+	{
+		dDist = (FLOAT)GetRangeInCellCoordsFromGridNoDiff( sSrcGridNo, sWindowGridNo ) + ( (FLOAT)CELL_X_SIZE / 2.0f );
+	}
+
+	if ( dDist < 5.0f )
+	{
+		dDist = 5.0f;
+	}
+
+	return( dDist );
+}
+
+static FLOAT CalculateWindowLaunchAngle( FLOAT dWindowDist, INT16 sStartZ, BOOLEAN fRoofBeyondWindow )
+{
+	FLOAT dMinAngle = OUTDOORS_START_ANGLE / 8.0f;
+	FLOAT dMaxAngle = fRoofBeyondWindow ? ( OUTDOORS_START_ANGLE / 5.0f ) : ( OUTDOORS_START_ANGLE / 2.0f );
+	FLOAT dMaxClimb = (FLOAT)( WINDOW_TOP_HEIGHT_UNITS - 15 ) - (FLOAT)sStartZ;
+
+	if ( dMaxClimb <= 0.0f || dWindowDist <= 0.0f )
+	{
+		return( dMinAngle );
+	}
+
+	// JA2 horizontal-to-vertical velocity slope is (HEIGHT_UNITS / CELL_X_SIZE) * sin(dDegrees)
+	FLOAT dSinAngle = dMaxClimb / ( ( (FLOAT)HEIGHT_UNITS / (FLOAT)CELL_X_SIZE ) * dWindowDist );
+	FLOAT dMinSin = (FLOAT)sin( dMinAngle );
+	FLOAT dMaxSin = (FLOAT)sin( dMaxAngle );
+
+	if ( dSinAngle < dMinSin )
+	{
+		return( dMinAngle );
+	}
+	if ( dSinAngle > dMaxSin )
+	{
+		return( dMaxAngle );
+	}
+
+	return( (FLOAT)asin( dSinAngle ) );
+}
+// sevenfm_AI: end
+
 void CalculateLaunchItemBasicParams( SOLDIERTYPE *pSoldier, OBJECTTYPE *pItem, INT32 sGridNo, UINT8 ubLevel, INT16 sEndZ,  FLOAT *pdMagForce, FLOAT *pdDegrees, INT32 *psFinalGridNo, BOOLEAN fArmed )
 {
 	INT32	sInterGridNo = NOWHERE;
+	INT32	sRawWindowGridNo = NOWHERE;
 	INT16	sStartZ;
 	FLOAT	dMagForce, dMaxForce, dMinForce;
 	FLOAT	dDegrees; // , dNewDegrees;
@@ -2001,6 +2122,7 @@ void CalculateLaunchItemBasicParams( SOLDIERTYPE *pSoldier, OBJECTTYPE *pItem, I
 	if (ubLevel == 0)
 	{
 		sInterGridNo = SoldierToLocationWindowTest(pSoldier, sGridNo);
+		sRawWindowGridNo = sInterGridNo;
 
 		// Lesh: fixing nasty freeze when throwing item through window
 		// sometimes SoldierToLocationWindowTest returns same value as pSoldier->sGridNo
@@ -2029,10 +2151,37 @@ void CalculateLaunchItemBasicParams( SOLDIERTYPE *pSoldier, OBJECTTYPE *pItem, I
 		ubLevel == 0 &&
 		!fMortar)
 	{
-		if (fThroughIntermediateGridNo)
+		// sevenfm_AI: begin - use distance-adaptive window launch angle instead of fixed PI/32
+		if (fThroughIntermediateGridNo && !TileIsOutOfBounds(sRawWindowGridNo))
+		{
+			BOOLEAN fRoofBeyondWindow = IsRoofPresentAtGridNo( sGridNo );
+			if ( !fRoofBeyondWindow )
+			{
+				UINT8 ubDir = atan8( CenterX( pSoldier->sGridNo ), CenterY( pSoldier->sGridNo ), CenterX( sGridNo ), CenterY( sGridNo ) );
+				INT32 sBeyondWindow = NewGridNo( sRawWindowGridNo, DirectionInc( ubDir ) );
+				if ( !TileIsOutOfBounds( sBeyondWindow ) && IsRoofPresentAtGridNo( sBeyondWindow ) )
+				{
+					fRoofBeyondWindow = TRUE;
+				}
+			}
+
+			FLOAT dWindowDist = CalculateDistanceToWindowPlane( pSoldier->sGridNo, sGridNo, sRawWindowGridNo );
+			FLOAT dWindowAngle = CalculateWindowLaunchAngle( dWindowDist, sStartZ, fRoofBeyondWindow );
+
+			if ( fGLauncher )
+			{
+				dDegrees = min( dDegrees, dWindowAngle );
+			}
+			else
+			{
+				dDegrees = dWindowAngle;
+			}
+		}
+		else if (fThroughIntermediateGridNo)
 			dDegrees = OUTDOORS_START_ANGLE / 8;
 		else
 			dDegrees = OUTDOORS_START_ANGLE / 5;
+		// sevenfm_AI: end
 
 		fLowAngle = TRUE;
 	}
@@ -2052,6 +2201,14 @@ void CalculateLaunchItemBasicParams( SOLDIERTYPE *pSoldier, OBJECTTYPE *pItem, I
 			dMaxForce = dMaxForce * 1.5f;
 		//else
 			//dMaxForce = dMaxForce * 1.2f;
+
+		// sevenfm_AI: cap window/low-angle max force so throws and GL shots never exceed CalcMaxTossRange at dDegrees
+		if ( fThroughIntermediateGridNo )
+		{
+			INT32 iMaxRange = CalcMaxTossRange( pSoldier, pItem->usItem, fArmed, pItem );
+			FLOAT dMaxForceAtAngle = CalculateForceFromRange( pItem->usItem, (INT16)iMaxRange, dDegrees, sGridNo, ubLevel );
+			dMaxForce = min( dMaxForce, dMaxForceAtAngle );
+		}
 	}
 	else if (fHighAngle)
 	{
@@ -2069,14 +2226,6 @@ void CalculateLaunchItemBasicParams( SOLDIERTYPE *pSoldier, OBJECTTYPE *pItem, I
 		dMagForce = max(dMagForce, dMinForce);
 	}
 
-	if (fThroughIntermediateGridNo && fGLauncher)
-	{
-		// Given this power, now try and go through this window....
-		//dDegrees = FindBestAngleForTrajectory( pSoldier->sGridNo, sInterGridNo, GET_SOLDIER_THROW_HEIGHT( pSoldier->pathing.bLevel ), 150, dMagForce, pItem, psFinalGridNo );
-		//dDegrees = FindBestAngleForTrajectory( pSoldier->sGridNo, sInterGridNo, sStartZ, 150, dMagForce, pItem, psFinalGridNo );
-		dDegrees = FindBestAngleForTrajectory(pSoldier->sGridNo, sInterGridNo, sStartZ, sEndZ, dMagForce, pItem, psFinalGridNo);
-	}
-	
 	//ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"dMagForce %.2f dMaxForce %.2f dDegrees %.2f Item %d sInterGridNo %d", dMagForce, dMaxForce, dDegrees, pItem->usItem, sInterGridNo);
 
 	(*pdMagForce) = dMagForce;
@@ -2506,6 +2655,36 @@ void CalculateLaunchItemParamsForThrow( SOLDIERTYPE *pSoldier, INT32 sTargetGrid
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"CalculateLaunchItemParamsForThrow done");
 }
 
+// sevenfm_AI: begin - launch a knocked-off item directly without mutating soldier throw state
+INT32 LaunchKnockedOffObject( OBJECTTYPE *pItem, INT32 sSrcGridNo, INT32 sTargetGridNo, UINT8 ubLevel, INT16 sStartZ, UINT8 ubOwner )
+{
+	INT16		sSrcX, sSrcY;
+	INT32		sFinalGridNo = NOWHERE;
+	FLOAT		dDegrees = OUTDOORS_START_ANGLE;
+	vector_3	vForce;
+
+	if ( pItem == NULL || TileIsOutOfBounds( sSrcGridNo ) || TileIsOutOfBounds( sTargetGridNo ) || sSrcGridNo == sTargetGridNo )
+	{
+		return( -1 );
+	}
+
+	if ( gfCaves || gfBasement )
+	{
+		dDegrees = OUTDOORS_START_ANGLE / 4;
+	}
+	else if ( ubLevel == 0 && ( IsRoofPresentAtGridNo( sSrcGridNo ) || IsRoofPresentAtGridNo( sTargetGridNo ) ) )
+	{
+		dDegrees = OUTDOORS_START_ANGLE / 5;
+	}
+
+	vForce = FindBestForceForTrajectory( sSrcGridNo, sTargetGridNo, sStartZ, (INT16)( ubLevel * HEIGHT_UNITS ), dDegrees, pItem, &sFinalGridNo, NULL );
+
+	ConvertGridNoToCenterCellXY( sSrcGridNo, &sSrcX, &sSrcY );
+
+	return( CreatePhysicalObject( pItem, -1, (FLOAT)sSrcX, (FLOAT)sSrcY, (FLOAT)sStartZ, vForce.x, vForce.y, vForce.z, ubOwner, THROW_KNOCKED_OFF_ITEM, 0, FALSE ) );
+}
+// sevenfm_AI: end
+
 
 BOOLEAN CheckForCatcher( REAL_OBJECT *pObject, UINT16 usStructureID )
 {
@@ -2539,7 +2718,8 @@ void CheckForObjectHittingMerc( REAL_OBJECT *pObject, UINT16 usStructureID )
 	INT16		sDamage, sBreath;
 
 	// Do we want to catch?
-	if ( pObject->fTestObject == NO_TEST_OBJECT )
+	// sevenfm_AI: knocked-off gear bounces harmlessly without damaging/flinching mercs
+	if ( pObject->fTestObject == NO_TEST_OBJECT && pObject->ubActionCode != THROW_KNOCKED_OFF_ITEM )
 	{
 		INT32 sGridNo = MAPROWCOLTOPOS(((INT16)pObject->Position.y / CELL_Y_SIZE), ((INT16)pObject->Position.x / CELL_X_SIZE));
 		STRUCTURE *pStructure = FindStructureByID(sGridNo, usStructureID);

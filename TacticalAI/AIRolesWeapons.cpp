@@ -30,6 +30,7 @@
 #include "Structure Wrap.h"
 #include "Keys.h"
 #include "Rain.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 
 INT8 OKToAttack(SOLDIERTYPE * pSoldier, int target)
 {
@@ -1166,20 +1167,10 @@ INT16 AIGunStatus(SOLDIERTYPE *pSoldier)
 	return 0;
 }
 
-// only allow complex AI calculations if number of possible combatants is no more than 64
+// sevenfm_AI: route complex-AI gating through dynamic complexity controller (levels 1..3 = TRUE, level 0 = FALSE)
 BOOLEAN AllowComplexAI(SOLDIERTYPE *pSoldier)
 {
-	//if (pSoldier->ubSoldierClass != SOLDIER_CLASS_ELITE && pSoldier->ubSoldierClass != SOLDIER_CLASS_ARMY)
-	if (pSoldier->bTeam != ENEMY_TEAM)
-		return FALSE;
-
-	if (!gfTurnBasedAI)
-		return FALSE;
-
-	//if (CountNotNeutral() > 42)
-		//return FALSE;
-
-	return TRUE;
+	return AIComplexity::AllowComplexBehavior(pSoldier);
 }
 
 UINT8 AISuppressionEffectiveness(void)
@@ -1262,10 +1253,23 @@ BOOLEAN AICheckHasFlamethrowerInHands(SOLDIERTYPE *pSoldier)
 	for (INT8 bLoop = HANDPOS; bLoop <= SECONDHANDPOS; bLoop++)
 	{
 		if (pSoldier->inv[bLoop].exists() &&
-			Item[pSoldier->inv[bLoop].usItem].usItemClass == IC_GUN &&
-			(pSoldier->inv[bLoop].usItem == FLAMETHROWER || AmmoTypes[pSoldier->inv[bLoop][0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME))
+			Item[pSoldier->inv[bLoop].usItem].usItemClass == IC_GUN)
 		{
-			return TRUE;
+			if (pSoldier->inv[bLoop].usItem == FLAMETHROWER ||
+				(AmmoTypes[pSoldier->inv[bLoop][0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME))
+			{
+				return TRUE;
+			}
+
+			// sevenfm_AI: also check attached underbarrel weapons loaded with flame ammo
+			for (attachmentList::iterator iter = pSoldier->inv[bLoop][0]->attachments.begin(); iter != pSoldier->inv[bLoop][0]->attachments.end(); ++iter)
+			{
+				if (iter->exists() && Item[iter->usItem].usItemClass == IC_GUN &&
+					(iter->usItem == FLAMETHROWER || (AmmoTypes[(*iter)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)))
+				{
+					return TRUE;
+				}
+			}
 		}
 	}
 
@@ -1284,7 +1288,8 @@ BOOLEAN AICheckSuccessfulAttack( SOLDIERTYPE *pSoldier, BOOLEAN fGroup )
 	{
 		return TRUE;
 	}
-	if( fGroup && CountFriendsLastAttackHit(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4) )
+	// sevenfm_AI: early-exit queries
+	if( fGroup && AIQuery::HasFriendsLastAttackHit(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE / 4) )
 	{
 		return TRUE;
 	}
@@ -1292,7 +1297,7 @@ BOOLEAN AICheckSuccessfulAttack( SOLDIERTYPE *pSoldier, BOOLEAN fGroup )
 	INT32 sClosestOpponent = ClosestKnownOpponent( pSoldier, NULL, NULL );
 	if( fGroup && 
 		!TileIsOutOfBounds(sClosestOpponent) && 
-		CountFriendsLastAttackHit(pSoldier, sClosestOpponent, TACTICAL_RANGE) )
+		AIQuery::HasFriendsLastAttackHit(pSoldier, sClosestOpponent, TACTICAL_RANGE) )
 	{
 		return TRUE;
 	}

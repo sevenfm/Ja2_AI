@@ -63,6 +63,9 @@
 ///ddd
 	#include "gamesettings.h"
 	#include "editscreen.h"
+	#include "Feature/WindowPathing/WindowPathing.h"
+	#include "Feature/JumpOverPathing/JumpOverPathing.h"
+	#include "Feature/WireFencePathing/WireFencePathing.h"
 	//#include "Button Defines.h"
 	#include "Editor Taskbar Utils.h"
 
@@ -74,6 +77,7 @@
 
 // travnik: дополнительные типы тайлов для фортификаций
 #include "Feature/FortificationTiles/FortificationTiles.h"
+#include "Feature/AIVisibilityMap/AIVisibilityMap.h"
 
 #define	SET_MOVEMENTCOST( a, b, c, d )				( ( gubWorldMovementCosts[ a ][ b ][ c ] < d ) ? ( gubWorldMovementCosts[ a ][ b ][ c ] = d ) : 0 );
 #define	FORCE_SET_MOVEMENTCOST( a, b, c, d )	( gubWorldMovementCosts[ a ][ b ][ c ] = d )
@@ -365,6 +369,10 @@ void DeinitializeWorld()
 		MemFree(gusWorldRoomInfo);
 	if(gubWorldMovementCosts)
 		MemFree(gubWorldMovementCosts);
+	// sevenfm_AI: release runtime window/jump-over/wire-fence pathing flags alongside world movement costs
+	WindowPathing::Shutdown();
+	JumpOverPathing::Shutdown();
+	WireFencePathing::Shutdown();
 	if(gpWorldLevelData)
 		MemFree(gpWorldLevelData);
 #ifdef _DEBUG
@@ -899,6 +907,10 @@ void CompileTileMovementCosts( INT32 usGridNo )
 		}
 		if (gpWorldLevelData[usGridNo].pStructureHead == NULL)
 		{
+			// sevenfm_AI: mark off-visible tile for window, jump-over, and wire-fence pathing
+			WindowPathing::CompileTile( usGridNo );
+			JumpOverPathing::CompileTile( usGridNo );
+			WireFencePathing::CompileTile( usGridNo );
 			return;
 		}
 	}
@@ -1546,12 +1558,25 @@ void CompileTileMovementCosts( INT32 usGridNo )
 			}
 		}
 	}
+	// sevenfm_AI: update runtime jumpable window-edge, jump-over, landing, and cuttable wire-fence flags for this tile
+	WindowPathing::CompileTile( usGridNo );
+	JumpOverPathing::CompileTile( usGridNo );
+	WireFencePathing::CompileTile( usGridNo );
 }
 
 #define LOCAL_RADIUS 4
 
+// sevenfm_AI: monotonic generation bumped whenever world/local movement costs change (doors, walls, fences, map load)
+static UINT32 sguiWorldMovementCostGen = 1;
+
+UINT32 GetWorldMovementCostGeneration( void )
+{
+	return sguiWorldMovementCostGen;
+}
+
 void RecompileLocalMovementCosts( INT32 sCentreGridNo )
 {
+	sguiWorldMovementCostGen++;
 	INT32		usGridNo;
 	INT16		sGridX, sGridY;
 	INT16		sCentreGridX, sCentreGridY;
@@ -1572,6 +1597,10 @@ void RecompileLocalMovementCosts( INT32 sCentreGridNo )
 					gubWorldMovementCosts[usGridNo][bDirLoop][0] = 0;
 					gubWorldMovementCosts[usGridNo][bDirLoop][1] = 0;
 				}
+				// sevenfm_AI: clear cached window/jump-over/wire-fence flags before local recompilation
+				WindowPathing::ClearTile( usGridNo );
+				JumpOverPathing::ClearTile( usGridNo );
+				WireFencePathing::ClearTile( usGridNo );
 			}
 		}
 	}
@@ -1594,6 +1623,7 @@ void RecompileLocalMovementCosts( INT32 sCentreGridNo )
 
 void RecompileLocalMovementCostsFromRadius( INT32 sCentreGridNo, INT8 bRadius )
 {
+	sguiWorldMovementCostGen++;
 	INT32		usGridNo;
 	INT16		sGridX, sGridY;
 	INT16		sCentreGridX, sCentreGridY;
@@ -1608,6 +1638,10 @@ void RecompileLocalMovementCostsFromRadius( INT32 sCentreGridNo, INT8 bRadius )
 			gubWorldMovementCosts[sCentreGridNo][bDirLoop][0] = 0;
 			gubWorldMovementCosts[sCentreGridNo][bDirLoop][1] = 0;
 		}
+		// sevenfm_AI: clear cached window/jump-over/wire-fence flags before single-tile recompilation
+		WindowPathing::ClearTile( sCentreGridNo );
+		JumpOverPathing::ClearTile( sCentreGridNo );
+		WireFencePathing::ClearTile( sCentreGridNo );
 		CompileTileMovementCosts( sCentreGridNo );
 	}
 	else
@@ -1626,6 +1660,10 @@ void RecompileLocalMovementCostsFromRadius( INT32 sCentreGridNo, INT8 bRadius )
 						gubWorldMovementCosts[usGridNo][bDirLoop][0] = 0;
 						gubWorldMovementCosts[usGridNo][bDirLoop][1] = 0;
 					}
+					// sevenfm_AI: clear cached window/jump-over/wire-fence flags before local radius recompilation
+					WindowPathing::ClearTile( usGridNo );
+					JumpOverPathing::ClearTile( usGridNo );
+					WireFencePathing::ClearTile( usGridNo );
 				}
 			}
 		}
@@ -1689,6 +1727,7 @@ void AddTileToRecompileArea( INT32 sGridNo )
 
 void RecompileLocalMovementCostsInAreaWithFlags( void )
 {
+	sguiWorldMovementCostGen++;
 	INT32		usGridNo;
 	INT16		sGridX, sGridY;
 	INT8		bDirLoop;
@@ -1706,6 +1745,10 @@ void RecompileLocalMovementCostsInAreaWithFlags( void )
 					gubWorldMovementCosts[usGridNo][bDirLoop][0] = 0;
 					gubWorldMovementCosts[usGridNo][bDirLoop][1] = 0;
 				}
+				// sevenfm_AI: clear cached window/jump-over/wire-fence flags before area recompilation
+				WindowPathing::ClearTile( usGridNo );
+				JumpOverPathing::ClearTile( usGridNo );
+				WireFencePathing::ClearTile( usGridNo );
 				// reset flag
 				gpWorldLevelData[ usGridNo ].usExtFlags[0] &= (~MAPELEMENT_EXT_RECALCULATE_MOVEMENT); 
 			}
@@ -1727,6 +1770,7 @@ void RecompileLocalMovementCostsInAreaWithFlags( void )
 
 void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation )
 {
+	sguiWorldMovementCostGen++;
 	INT8		bDirLoop;
 	INT16		sUp, sDown, sLeft, sRight;
 	INT16		sX, sY;
@@ -1762,6 +1806,10 @@ void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation )
 				gubWorldMovementCosts[sTempGridNo][bDirLoop][0] = 0;
 				gubWorldMovementCosts[sTempGridNo][bDirLoop][1] = 0;
 			}
+			// sevenfm_AI: clear cached window/jump-over/wire-fence flags before wall recompilation
+			WindowPathing::ClearTile( sTempGridNo );
+			JumpOverPathing::ClearTile( sTempGridNo );
+			WireFencePathing::ClearTile( sTempGridNo );
 
 			CompileTileMovementCosts( sTempGridNo );
 		}
@@ -1771,7 +1819,12 @@ void RecompileLocalMovementCostsForWall( INT32 sGridNo, UINT8 ubOrientation )
 // GLOBAL WORLD MANIPULATION FUNCTIONS
 void CompileWorldMovementCosts(void)//dnl ch56 151009
 {
+	sguiWorldMovementCostGen++;
 	memset(gubWorldMovementCosts, 0, sizeof(UINT8)*WORLD_MAX*MAXDIR*2);
+	// sevenfm_AI: reset runtime window/jump-over/wire-fence pathing flags before full compilation
+	WindowPathing::ClearAll();
+	JumpOverPathing::ClearAll();
+	WireFencePathing::ClearAll();
 	CompileWorldTerrainIDs();
  	for(INT32 usGridNo=0; usGridNo<WORLD_MAX; usGridNo++)
 		CompileTileMovementCosts(usGridNo);
@@ -3768,6 +3821,9 @@ void TrashWorld( void )
 
 	giTrashWorldDepth++;
 
+	// sevenfm_AI: reset cached 2.5D AI visibility geometry when unloading sector
+	AIVisibilityMap::ResetWorld();
+
 	MAP_ELEMENT		*pMapTile;
 	LEVELNODE			*pLandNode;
 	LEVELNODE			*pObjectNode;
@@ -4699,6 +4755,10 @@ void SetWorldSize(INT32 nWorldRows, INT32 nWorldCols)
 		MemFree(gubWorldMovementCosts);
 	gubWorldMovementCosts = (UINT8(*)[MAXDIR][2])MemAlloc(WORLD_MAX*MAXDIR*2);
 	memset(gubWorldMovementCosts, 0, sizeof(UINT8)*WORLD_MAX*MAXDIR*2);
+	// sevenfm_AI: allocate/resize runtime window/jump-over/wire-fence pathing flags alongside world movement costs
+	WindowPathing::ResizeWorld(WORLD_MAX);
+	JumpOverPathing::ResizeWorld(WORLD_MAX);
+	WireFencePathing::ResizeWorld(WORLD_MAX);
 
 	if(gpWorldLevelData != NULL)
 		MemFree(gpWorldLevelData);

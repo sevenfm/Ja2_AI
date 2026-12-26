@@ -42,6 +42,7 @@
 #include "overhead.h"
 #include "message.h"
 #include "Explosion Control.h"
+#include "Feature/AIVisibilityMap/AIVisibilityMap.h"
 // anv: for ramming people with vehicles
 #include "Soldier macros.h"
 #include "Overhead.h"
@@ -1259,6 +1260,15 @@ STRUCTURE * InternalAddStructureToWorld(INT32 sBaseGridNo, INT8 bLevel, DB_STRUC
 	pBaseStructure = ppStructure[BASE_TILE];
 	pLevelNode->pStructureData = pBaseStructure;
 
+	// sevenfm_AI: invalidate cached 2.5D visibility tile summaries for non-person structure changes
+	if ((pDBStructure->fFlags & (STRUCTURE_PERSON | STRUCTURE_CORPSE)) == 0)
+	{
+		for (ubLoop = BASE_TILE; ubLoop < pDBStructure->ubNumberOfTiles; ubLoop++)
+		{
+			AIVisibilityMap::MarkTileDirty(ppStructure[ubLoop]->sGridNo);
+		}
+	}
+
 	MemFree(ppStructure);
 	// And we're done! return a pointer to the base structure!
 
@@ -1369,6 +1379,7 @@ BOOLEAN DeleteStructureFromWorld(STRUCTURE * pStructure)
 	ppTile = pBaseStructure->pDBStructureRef->ppTile;
 	sBaseGridNo = pBaseStructure->sGridNo;
 	ubNumberOfTiles = pBaseStructure->pDBStructureRef->pDBStructure->ubNumberOfTiles;
+	BOOLEAN fMarkVisDirty = ((pBaseStructure->fFlags & (STRUCTURE_PERSON | STRUCTURE_CORPSE)) == 0);
 	// Free all the tiles
 	for (ubLoop = BASE_TILE; ubLoop < ubNumberOfTiles; ubLoop++)
 	{
@@ -1380,6 +1391,11 @@ BOOLEAN DeleteStructureFromWorld(STRUCTURE * pStructure)
 		if (pCurrent)
 		{
 			DeleteStructureFromTile(&gpWorldLevelData[sGridNo], pCurrent);
+			// sevenfm_AI: invalidate cached 2.5D visibility tile summary on non-person structure removal
+			if (fMarkVisDirty)
+			{
+				AIVisibilityMap::MarkTileDirty(sGridNo);
+			}
 		}
 
 		if (!gfEditMode && (fRecompileMPs))
@@ -2104,19 +2120,22 @@ BOOLEAN DamageStructure(STRUCTURE * pStructure, UINT8 ubDamage, UINT8 ubReason, 
 		ubDamage = 0;
 	}
 
-	if (ubOwner != NOBODY && MercPtrs[ubOwner])
+	// sevenfm_AI: only suppress direct gunfire structure damage for flame weapons (and inspect underbarrel weapon via GetUsedWeapon)
+	if (ubReason == STRUCTURE_DAMAGE_GUNFIRE && ubOwner != NOBODY && MercPtrs[ubOwner])
 	{
 		SOLDIERTYPE *pSoldier = MercPtrs[ubOwner];
-		UINT16 usWeapon = MercPtrs[ubOwner]->inv[MercPtrs[ubOwner]->ubAttackingHand].usItem;
-		UINT8 ubCalibre = Weapon[usWeapon].ubCalibre;
-		UINT8 ubAmmoType = MercPtrs[ubOwner]->inv[MercPtrs[ubOwner]->ubAttackingHand][0]->data.gun.ubGunAmmoType;
-		UINT32 usAmmoFlag = AmmoTypes[ubAmmoType].ammoflag;
-
-		//ScreenMsg(FONT_LTBLUE, MSG_INTERFACE, L"owner %d %s weapon %d ammo type %d calibre %d ammo flag %d", ubOwner, pSoldier->GetName(), usWeapon, ubAmmoType, ubCalibre, usAmmoFlag);
-		if (usWeapon == FLAMETHROWER || usAmmoFlag & AMMOFLAG_FLAME)
+		OBJECTTYPE *pUsedObj = pSoldier->GetUsedWeapon(&pSoldier->inv[pSoldier->ubAttackingHand]);
+		if (pUsedObj != NULL && pUsedObj->exists() && Item[pUsedObj->usItem].usItemClass == IC_GUN)
 		{
-			// sevenfm: no damage to structure from flame ammo
-			return FALSE;
+			UINT16 usWeapon = pUsedObj->usItem;
+			UINT8 ubAmmoType = (*pUsedObj)[0]->data.gun.ubGunAmmoType;
+			UINT32 usAmmoFlag = AmmoTypes[ubAmmoType].ammoflag;
+
+			if (usWeapon == FLAMETHROWER || (usAmmoFlag & AMMOFLAG_FLAME))
+			{
+				// sevenfm: no damage to structure from flame ammo
+				return FALSE;
+			}
 		}
 	}
 

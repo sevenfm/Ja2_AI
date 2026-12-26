@@ -30,16 +30,211 @@
 #include "Structure Wrap.h"
 #include "Keys.h"
 #include "Rain.h"
+#include "Morale.h"
+#include "Feature/AIComplexity/AIComplexity.h"
 
-std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gSpotDangerCache;
+// sevenfm_AI: begin - generation-stamped flat arrays replacing per-tile std::map caches
+template <typename T, UINT8 LEVELS>
+struct FlatTileCache
+{
+	struct TileEntry
+	{
+		UINT16 usGen;
+		T val;
+	};
 
-std::map<std::pair<INT32, INT8>, UINT8, std::less<>> gPathCoverCache;
+	std::vector<TileEntry> aEntries;
+	UINT16 usGen;
+	INT32 iWorldMax;
 
-std::map<CoverCacheInfo, BOOLEAN, std::less<>> gCoverCache;
+	FlatTileCache() : usGen(1), iWorldMax(0) {}
 
-// sevenfm_AI: per-decision cache for CalcSpotValue() and EnemyCanAttackSpot()
-static std::map<std::pair<INT32, INT8>, UINT16> sSpotValueCache;
-static std::map<std::pair<INT32, INT8>, BOOLEAN> sEnemyCanAttackCache;
+	void EnsureSize(INT32 iCurWorldMax)
+	{
+		if (iCurWorldMax <= 0)
+		{
+			return;
+		}
+		if (iWorldMax != iCurWorldMax)
+		{
+			iWorldMax = iCurWorldMax;
+			TileEntry emptyEntry;
+			emptyEntry.usGen = 0;
+			emptyEntry.val = T();
+			aEntries.assign((size_t)iWorldMax * (size_t)LEVELS, emptyEntry);
+			usGen = 1;
+		}
+	}
+
+	void Clear()
+	{
+		if (aEntries.empty())
+		{
+			return;
+		}
+		usGen++;
+		if (usGen == 0)
+		{
+			for (size_t i = 0; i < aEntries.size(); i++)
+			{
+				aEntries[i].usGen = 0;
+			}
+			usGen = 1;
+		}
+	}
+
+	BOOLEAN TryGet(INT32 sSpot, INT8 bLevel, T *pOut) const
+	{
+		if (iWorldMax != WORLD_MAX || sSpot < 0 || sSpot >= iWorldMax || bLevel < 0 || (UINT8)bLevel >= LEVELS)
+		{
+			return FALSE;
+		}
+		size_t uiIdx = (LEVELS == 1) ? (size_t)sSpot : ((size_t)sSpot * (size_t)LEVELS + (size_t)bLevel);
+		const TileEntry &e = aEntries[uiIdx];
+		if (e.usGen == usGen)
+		{
+			*pOut = e.val;
+			return TRUE;
+		}
+		return FALSE;
+	}
+
+	void Set(INT32 sSpot, INT8 bLevel, T val)
+	{
+		EnsureSize(WORLD_MAX);
+		if (sSpot < 0 || sSpot >= iWorldMax || bLevel < 0 || (UINT8)bLevel >= LEVELS)
+		{
+			return;
+		}
+		size_t uiIdx = (LEVELS == 1) ? (size_t)sSpot : ((size_t)sSpot * (size_t)LEVELS + (size_t)bLevel);
+		TileEntry &e = aEntries[uiIdx];
+		e.usGen = usGen;
+		e.val = val;
+	}
+};
+
+struct FlatCoverBitCache
+{
+	struct CoverEntry
+	{
+		UINT16 usGen;
+		UINT16 usValidMask;
+		UINT16 usValueMask;
+	};
+
+	std::vector<CoverEntry> aEntries;
+	UINT16 usGen;
+	INT32 iWorldMax;
+
+	FlatCoverBitCache() : usGen(1), iWorldMax(0) {}
+
+	static UINT16 Bit(UINT8 ubType, BOOLEAN fUnlimited, BOOLEAN fAdjacent)
+	{
+		UINT32 uiShift = ((UINT32)(ubType & 3u) << 2) | (fUnlimited ? 2u : 0u) | (fAdjacent ? 1u : 0u);
+		return (UINT16)(1u << uiShift);
+	}
+
+	void EnsureSize(INT32 iCurWorldMax)
+	{
+		if (iCurWorldMax <= 0)
+		{
+			return;
+		}
+		if (iWorldMax != iCurWorldMax)
+		{
+			iWorldMax = iCurWorldMax;
+			CoverEntry emptyEntry = { 0, 0, 0 };
+			aEntries.assign((size_t)iWorldMax * 2u, emptyEntry);
+			usGen = 1;
+		}
+	}
+
+	void Clear()
+	{
+		if (aEntries.empty())
+		{
+			return;
+		}
+		usGen++;
+		if (usGen == 0)
+		{
+			for (size_t i = 0; i < aEntries.size(); i++)
+			{
+				aEntries[i].usGen = 0;
+			}
+			usGen = 1;
+		}
+	}
+
+	BOOLEAN TryGetWithAlt(INT32 sSpot, INT8 bLevel, UINT16 usBit, UINT16 usAltBit, BOOLEAN fAdjacent, BOOLEAN *pfOut)
+	{
+		if (iWorldMax != WORLD_MAX || sSpot < 0 || sSpot >= iWorldMax || bLevel < 0 || bLevel >= 2)
+		{
+			return FALSE;
+		}
+		CoverEntry &e = aEntries[(size_t)sSpot * 2u + (size_t)bLevel];
+		if (e.usGen != usGen)
+		{
+			return FALSE;
+		}
+		if (e.usValidMask & usBit)
+		{
+			*pfOut = (e.usValueMask & usBit) ? TRUE : FALSE;
+			return TRUE;
+		}
+		if (e.usValidMask & usAltBit)
+		{
+			BOOLEAN fAltVal = (e.usValueMask & usAltBit) ? TRUE : FALSE;
+			if (fAdjacent && !fAltVal)
+			{
+				e.usValidMask |= usBit;
+				e.usValueMask &= (UINT16)(~usBit);
+				*pfOut = FALSE;
+				return TRUE;
+			}
+			if (!fAdjacent && fAltVal)
+			{
+				e.usValidMask |= usBit;
+				e.usValueMask |= usBit;
+				*pfOut = TRUE;
+				return TRUE;
+			}
+		}
+		return FALSE;
+	}
+
+	void SetMask(INT32 sSpot, INT8 bLevel, UINT16 usMask, BOOLEAN fVal)
+	{
+		EnsureSize(WORLD_MAX);
+		if (sSpot < 0 || sSpot >= iWorldMax || bLevel < 0 || bLevel >= 2)
+		{
+			return;
+		}
+		CoverEntry &e = aEntries[(size_t)sSpot * 2u + (size_t)bLevel];
+		if (e.usGen != usGen)
+		{
+			e.usGen = usGen;
+			e.usValidMask = 0;
+			e.usValueMask = 0;
+		}
+		e.usValidMask |= usMask;
+		if (fVal)
+		{
+			e.usValueMask |= usMask;
+		}
+		else
+		{
+			e.usValueMask &= (UINT16)(~usMask);
+		}
+	}
+};
+
+static FlatTileCache<UINT8, 2> sSpotDangerCache;
+static FlatTileCache<UINT8, 1> sPathCoverCache;
+static FlatCoverBitCache sCoverCache;
+static FlatTileCache<UINT16, 2> sSpotValueCache;
+static FlatTileCache<UINT8, 2> sEnemyCanAttackCache;
+// sevenfm_AI: end
 
 // sevenfm_AI: cached known-opponent list for SightCoverAtSpot/AnyCoverAtSpot/PathCoverAtSpot/CalcSpotDanger/CalcSpotValue
 // Avoids rescanning guiNumMercSlots, inventory role scans, adjacent walkability checks, and heap sorting on every tile
@@ -92,6 +287,123 @@ static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
 		sbCachedClosestActiveOppLevel = bClosestLevel;
 	}
 
+	// sevenfm_AI: apply dynamic complexity opponent cap (closest + priority seen/sniper/scoped) in RT and low TB tiers,
+	// and skip unused adjacent-tile precompute when adjacent cover checks are disabled
+	UINT32 uiClosestQuota = 0;
+	UINT32 uiMaxCoverOpponents = AIComplexity::GetCoverOpponentLimit(pSoldier, &uiClosestQuota);
+	BOOLEAN fAllowAdjacent = AIComplexity::AllowAdjacentCoverCheck(pSoldier);
+
+	if (uiMaxCoverOpponents > 0)
+	{
+		struct RTCoverCandidate
+		{
+			CoverOpponentEntry	entry;
+			INT16				sDist;
+			BOOLEAN				fPriority;
+			BOOLEAN				fPicked;
+		};
+		RTCoverCandidate aCands[MAXMERCS];
+		UINT32 uiCandCount = 0;
+
+		for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots && uiCandCount < MAXMERCS; uiLoop++)
+		{
+			SOLDIERTYPE *pOpponent = MercSlots[uiLoop];
+
+			if (!pOpponent || pOpponent->stats.bLife < OKLIFE)
+			{
+				continue;
+			}
+
+			if (!ValidOpponent(pSoldier, pOpponent))
+			{
+				continue;
+			}
+
+			INT8 bKnowledge = Knowledge(pSoldier, pOpponent->ubID);
+			if (bKnowledge == NOT_HEARD_OR_SEEN)
+			{
+				continue;
+			}
+
+			INT32 sThreatLoc = KnownLocation(pSoldier, pOpponent->ubID);
+			INT8 bThreatLevel = KnownLevel(pSoldier, pOpponent->ubID);
+
+			if (TileIsOutOfBounds(sThreatLoc))
+			{
+				continue;
+			}
+
+			INT16 sDistToMe = PythSpacesAway(pSoldier->sGridNo, sThreatLoc);
+			BOOLEAN fActive = (!pOpponent->IsCowering() && !pOpponent->IsUnconscious() && !pOpponent->IsEmptyVehicle());
+			BOOLEAN fSniperOrMarksman = (fActive && (AIRoleSniper(pOpponent) || AIRoleMarksman(pOpponent)));
+			BOOLEAN fPriority = FALSE;
+			if (bKnowledge == SEEN_CURRENTLY)
+			{
+				fPriority = TRUE;
+			}
+			else if (fActive && (fSniperOrMarksman || AIGunScoped(pOpponent)))
+			{
+				INT32 iMaxThreatReach = (INT32)AIGunRange(pOpponent) * 3 / 2 + TACTICAL_RANGE;
+				if ((INT32)sDistToMe <= iMaxThreatReach)
+				{
+					fPriority = TRUE;
+				}
+			}
+
+			RTCoverCandidate &cand = aCands[uiCandCount];
+			cand.entry.ubOpponentID = pOpponent->ubID;
+			cand.entry.sThreatLoc = sThreatLoc;
+			cand.entry.bThreatLevel = bThreatLevel;
+			cand.entry.fActiveForAnyCover = fActive;
+			cand.entry.fSniperOrMarksman = fSniperOrMarksman;
+			cand.entry.ubAdjCount = 0;
+			cand.sDist = sDistToMe;
+			cand.fPriority = fPriority;
+			cand.fPicked = FALSE;
+			uiCandCount++;
+		}
+
+		// Pass 1: pick up to uiClosestQuota closest threats overall
+		for (UINT32 uiPick = 0; uiPick < uiClosestQuota && suiCoverOpponentCount < uiMaxCoverOpponents; uiPick++)
+		{
+			UINT32 uiBest = uiCandCount;
+			for (UINT32 uiCheck = 0; uiCheck < uiCandCount; uiCheck++)
+			{
+				if (!aCands[uiCheck].fPicked && (uiBest == uiCandCount || aCands[uiCheck].sDist < aCands[uiBest].sDist))
+				{
+					uiBest = uiCheck;
+				}
+			}
+			if (uiBest == uiCandCount)
+			{
+				break;
+			}
+			aCands[uiBest].fPicked = TRUE;
+			sCoverOpponents[suiCoverOpponentCount++] = aCands[uiBest].entry;
+		}
+
+		// Pass 2: always include remaining in-range snipers/scoped and currently-seen threats up to uiMaxCoverOpponents
+		while (suiCoverOpponentCount < uiMaxCoverOpponents)
+		{
+			UINT32 uiBest = uiCandCount;
+			for (UINT32 uiCheck = 0; uiCheck < uiCandCount; uiCheck++)
+			{
+				if (!aCands[uiCheck].fPicked && aCands[uiCheck].fPriority &&
+					(uiBest == uiCandCount || aCands[uiCheck].sDist < aCands[uiBest].sDist))
+				{
+					uiBest = uiCheck;
+				}
+			}
+			if (uiBest == uiCandCount)
+			{
+				break;
+			}
+			aCands[uiBest].fPicked = TRUE;
+			sCoverOpponents[suiCoverOpponentCount++] = aCands[uiBest].entry;
+		}
+		return;
+	}
+
 	for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots && suiCoverOpponentCount < MAXMERCS; uiLoop++)
 	{
 		SOLDIERTYPE *pOpponent = MercSlots[uiLoop];
@@ -127,20 +439,23 @@ static void EnsureCoverOpponentsCache(SOLDIERTYPE *pSoldier)
 		entry.fSniperOrMarksman = (entry.fActiveForAnyCover && (AIRoleSniper(pOpponent) || AIRoleMarksman(pOpponent)));
 		entry.ubAdjCount = 0;
 
-		for (UINT8 ubDirection = 0; ubDirection < NUM_WORLD_DIRECTIONS; ubDirection++)
+		if (fAllowAdjacent)
 		{
-			INT32 sTempGridNo = NewGridNo(sThreatLoc, DirectionInc(ubDirection));
-
-			if (sTempGridNo != sThreatLoc)
+			for (UINT8 ubDirection = 0; ubDirection < NUM_WORLD_DIRECTIONS; ubDirection++)
 			{
-				UINT8 ubMovementCost = gubWorldMovementCosts[sTempGridNo][ubDirection][bThreatLevel];
+				INT32 sTempGridNo = NewGridNo(sThreatLoc, DirectionInc(ubDirection));
 
-				if (ubMovementCost < TRAVELCOST_BLOCKED &&
-					NewOKDestination(pOpponent, sTempGridNo, FALSE, bThreatLevel))
+				if (sTempGridNo != sThreatLoc)
 				{
-					entry.sAdjGridNo[entry.ubAdjCount] = sTempGridNo;
-					entry.ubAdjDir[entry.ubAdjCount] = ubDirection;
-					entry.ubAdjCount++;
+					UINT8 ubMovementCost = gubWorldMovementCosts[sTempGridNo][ubDirection][bThreatLevel];
+
+					if (ubMovementCost < TRAVELCOST_BLOCKED &&
+						NewOKDestination(pOpponent, sTempGridNo, FALSE, bThreatLevel))
+					{
+						entry.sAdjGridNo[entry.ubAdjCount] = sTempGridNo;
+						entry.ubAdjDir[entry.ubAdjCount] = ubDirection;
+						entry.ubAdjCount++;
+					}
 				}
 			}
 		}
@@ -153,11 +468,11 @@ namespace AICoverCache
 {
 	void ClearAll()
 	{
-		gCoverCache.clear();
-		gSpotDangerCache.clear();
-		gPathCoverCache.clear();
-		sSpotValueCache.clear();
-		sEnemyCanAttackCache.clear();
+		sCoverCache.Clear();
+		sSpotDangerCache.Clear();
+		sPathCoverCache.Clear();
+		sSpotValueCache.Clear();
+		sEnemyCanAttackCache.Clear();
 		sCoverOpponentSoldierID = NOBODY;
 		sCoverOpponentSoldierGridNo = NOWHERE;
 		sCoverOpponentSoldierLevel = -1;
@@ -165,38 +480,208 @@ namespace AICoverCache
 		sCachedClosestActiveOppSpot = NOWHERE;
 		sbCachedClosestActiveOppLevel = 0;
 		ResetSeekEvalContext();
+		// sevenfm_AI: clear people-sensitive unreachable path cache when soldier positions/states change
+		ClearAIPathUnreachableCache(TRUE);
 	}
 }
 
-bool operator<(const CoverCacheInfo& first, const CoverCacheInfo& second)
+// sevenfm_AI: begin - fast 2.5D tile-step LOS heuristic for real-time AI cover/seek evaluation
+static INT32 GetStanceHeightUnits(UINT8 ubStance)
 {
-	if (first.sSpot < second.sSpot)
-		return true;
-	else if (first.sSpot > second.sSpot)
-		return false;
-
-	if (first.bLevel < second.bLevel)
-		return true;
-	else if (first.bLevel > second.bLevel)
-		return false;
-
-	if (first.ubType < second.ubType)
-		return true;
-	else if (first.ubType > second.ubType)
-		return false;
-
-	if (first.fUnlimited < second.fUnlimited)
-		return true;
-	else if (first.fUnlimited > second.fUnlimited)
-		return false;
-
-	if (first.fAdjacent < second.fAdjacent)
-		return true;
-	else if (first.fAdjacent > second.fAdjacent)
-		return false;
-
-	return false;
+	if (ubStance == ANIM_PRONE)
+		return (INT32)PRONE_LOS_POS;
+	if (ubStance == ANIM_CROUCH)
+		return (INT32)CROUCHED_LOS_POS;
+	return (INT32)STANDING_LOS_POS;
 }
+
+static BOOLEAN HasTransparentDoorAtTiles(INT32 sTileA, INT32 sTileB)
+{
+	STRUCTURE *pDoor = FindStructure(sTileA, STRUCTURE_ANYDOOR);
+	if (pDoor && (pDoor->fFlags & STRUCTURE_TRANSPARENT))
+		return TRUE;
+	pDoor = FindStructure(sTileB, STRUCTURE_ANYDOOR);
+	if (pDoor && (pDoor->fFlags & STRUCTURE_TRANSPARENT))
+		return TRUE;
+	return FALSE;
+}
+
+static BOOLEAN HasWindowAtTiles(INT32 sTileA, INT32 sTileB)
+{
+	if (FindStructure(sTileA, STRUCTURE_WALLNWINDOW) != NULL)
+		return TRUE;
+	if (FindStructure(sTileB, STRUCTURE_WALLNWINDOW) != NULL)
+		return TRUE;
+	return FALSE;
+}
+
+static BOOLEAN FastLOS25D(
+	INT32 sStartGridNo, INT8 bStartLevel, UINT8 ubStartStance,
+	INT32 sEndGridNo, INT8 bEndLevel, UINT8 ubEndStance,
+	INT32 iMaxDistTiles, BOOLEAN fThermal)
+{
+	if (gTacticalStatus.uiFlags & DISALLOW_SIGHT)
+		return FALSE;
+
+	if (TileIsOutOfBounds(sStartGridNo) || TileIsOutOfBounds(sEndGridNo))
+		return FALSE;
+
+	if (sStartGridNo == sEndGridNo)
+		return (bStartLevel == bEndLevel) ? TRUE : FALSE;
+
+	if (iMaxDistTiles == 0)
+		return FALSE;
+
+	INT32 iPythDist = PythSpacesAway(sStartGridNo, sEndGridNo);
+	BOOLEAN fHasDistLimit = (iMaxDistTiles != NO_DISTANCE_LIMIT && iMaxDistTiles > 0);
+	INT32 iRemainingSight = fHasDistLimit ? iMaxDistTiles : 9999;
+
+	if (fHasDistLimit && iPythDist > iRemainingSight)
+		return FALSE;
+
+	INT32 iStartX = sStartGridNo % MAXCOL;
+	INT32 iStartY = sStartGridNo / MAXCOL;
+	INT32 iEndX = sEndGridNo % MAXCOL;
+	INT32 iEndY = sEndGridNo / MAXCOL;
+	INT32 iDX = iEndX - iStartX;
+	INT32 iDY = iEndY - iStartY;
+	INT32 iAbsDX = (iDX >= 0) ? iDX : -iDX;
+	INT32 iAbsDY = (iDY >= 0) ? iDY : -iDY;
+	INT32 iSteps = (iAbsDX >= iAbsDY) ? iAbsDX : iAbsDY;
+
+	if (iSteps <= 0)
+		return (bStartLevel == bEndLevel) ? TRUE : FALSE;
+
+	INT32 iStartZ = GetStanceHeightUnits(ubStartStance) +
+		(INT32)bStartLevel * HEIGHT_UNITS +
+		CONVERT_PIXELS_TO_HEIGHTUNITS(gpWorldLevelData[sStartGridNo].ubHeight);
+	INT32 iEndZ = GetStanceHeightUnits(ubEndStance) +
+		(INT32)bEndLevel * HEIGHT_UNITS +
+		CONVERT_PIXELS_TO_HEIGHTUNITS(gpWorldLevelData[sEndGridNo].ubHeight);
+
+	// Lookup table indexed by [ddy + 1][ddx + 1] -> JA2 direction 0..7
+	static const UINT8 subStepDirTable[3][3] = {
+		{ NORTHWEST, NORTH, NORTHEAST },
+		{ WEST,      NORTH, EAST      },
+		{ SOUTHWEST, SOUTH, SOUTHEAST }
+	};
+
+	INT32 iPrevX = iStartX;
+	INT32 iPrevY = iStartY;
+	INT32 sPrevGridNo = sStartGridNo;
+	INT8 bPrevLevel = bStartLevel;
+	INT32 iSmokeTiles = 0;
+	INT32 iHalfSteps = iSteps / 2;
+
+	for (INT32 iStep = 1; iStep <= iSteps; iStep++)
+	{
+		INT32 iNumX = iDX * iStep;
+		INT32 iNumY = iDY * iStep;
+		INT32 iCurrX = iStartX + ((iNumX >= 0) ? (iNumX + iHalfSteps) / iSteps : (iNumX - iHalfSteps) / iSteps);
+		INT32 iCurrY = iStartY + ((iNumY >= 0) ? (iNumY + iHalfSteps) / iSteps : (iNumY - iHalfSteps) / iSteps);
+
+		INT32 sCurrGridNo = iCurrY * MAXCOL + iCurrX;
+		if (TileIsOutOfBounds(sCurrGridNo))
+			return FALSE;
+
+		INT32 iStepDX = iCurrX - iPrevX;
+		INT32 iStepDY = iCurrY - iPrevY;
+		if (iStepDX < -1) iStepDX = -1;
+		else if (iStepDX > 1) iStepDX = 1;
+		if (iStepDY < -1) iStepDY = -1;
+		else if (iStepDY > 1) iStepDY = 1;
+		UINT8 ubStepDir = subStepDirTable[iStepDY + 1][iStepDX + 1];
+
+		INT32 iRayZ = iStartZ + (iEndZ - iStartZ) * iStep / iSteps;
+		INT32 iGroundZ = CONVERT_PIXELS_TO_HEIGHTUNITS(gpWorldLevelData[sCurrGridNo].ubHeight);
+		INT8 bTileLevel = (iRayZ >= iGroundZ + HEIGHT_UNITS) ? 1 : 0;
+		INT32 iLocalZ = iRayZ - iGroundZ - (INT32)bTileLevel * HEIGHT_UNITS;
+
+		if (iRayZ < iGroundZ)
+			return FALSE;
+
+		// Roof occlusion when ray transitions between ground and roof level
+		if (bTileLevel != bPrevLevel)
+		{
+			if (FindStructure(sCurrGridNo, STRUCTURE_ROOF) != NULL ||
+				FindStructure(sPrevGridNo, STRUCTURE_ROOF) != NULL)
+			{
+				return FALSE;
+			}
+		}
+
+		// Wall / closed door crossing check on current level
+		UINT8 ubMoveCost = gubWorldMovementCosts[sCurrGridNo][ubStepDir][bTileLevel];
+		if (IS_TRAVELCOST_CLOSED_DOOR(ubMoveCost))
+		{
+			if (!HasTransparentDoorAtTiles(sCurrGridNo, sPrevGridNo))
+				return FALSE;
+		}
+		else if (ubMoveCost == TRAVELCOST_WALL)
+		{
+			if (!HasWindowAtTiles(sCurrGridNo, sPrevGridNo) ||
+				iLocalZ < WINDOW_BOTTOM_HEIGHT_UNITS ||
+				iLocalZ > WINDOW_TOP_HEIGHT_UNITS)
+			{
+				return FALSE;
+			}
+		}
+
+		// Smoke occlusion (2 smoke tiles block non-thermal vision)
+		if (!fThermal && (gpWorldLevelData[sCurrGridNo].usExtFlags[bTileLevel] & MAPELEMENT_EXT_SMOKE))
+		{
+			iSmokeTiles++;
+			if (iSmokeTiles >= 2)
+				return FALSE;
+		}
+
+		// Intermediate tile structure height / tree occlusion
+		if (iStep < iSteps)
+		{
+			INT16 sDesiredOffset = (bTileLevel > 0) ? STRUCTURE_ON_ROOF : STRUCTURE_ON_GROUND;
+			STRUCTURE *pStruct = gpWorldLevelData[sCurrGridNo].pStructureHead;
+			BOOLEAN fHitTree = FALSE;
+
+			while (pStruct != NULL)
+			{
+				if (pStruct->sCubeOffset == sDesiredOffset)
+				{
+					UINT32 uiFlags = pStruct->fFlags;
+					if (uiFlags & STRUCTURE_TREE)
+					{
+						fHitTree = TRUE;
+					}
+					else if (!(uiFlags & (STRUCTURE_PERSON | STRUCTURE_CORPSE | STRUCTURE_TRANSPARENT | STRUCTURE_WIREFENCE | STRUCTURE_OPEN | STRUCTURE_ROOF | STRUCTURE_WALLSTUFF)))
+					{
+						if (pStruct->pDBStructureRef && pStruct->pDBStructureRef->pDBStructure &&
+							pStruct->pDBStructureRef->pDBStructure->ubDensity >= 25)
+						{
+							INT32 iStructTopZ = (INT32)StructureHeight(pStruct) * HEIGHT_UNITS_PER_INDEX;
+							if (iStructTopZ > iLocalZ)
+								return FALSE;
+						}
+					}
+				}
+				pStruct = pStruct->pNext;
+			}
+
+			if (fHitTree && fHasDistLimit)
+			{
+				iRemainingSight -= TREE_SIGHT_REDUCTION;
+				if (iPythDist > iRemainingSight)
+					return FALSE;
+			}
+		}
+
+		iPrevX = iCurrX;
+		iPrevY = iCurrY;
+		sPrevGridNo = sCurrGridNo;
+		bPrevLevel = bTileLevel;
+	}
+
+	return TRUE;
+}
+// sevenfm_AI: end
 
 BOOLEAN InGasOrSmoke( SOLDIERTYPE *pSoldier, INT32 sGridNo )
 {
@@ -599,46 +1084,28 @@ BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOO
 		bLevel = pSoldier->pathing.bLevel;
 	}
 
-	if (!AllowComplexAI(pSoldier))
+	// sevenfm_AI: gate 8-direction adjacent enemy peek cover checks by dynamic complexity tier
+	if (!AIComplexity::AllowAdjacentCoverCheck(pSoldier))
 	{
 		fAdjacent = FALSE;
 	}
 
-	CoverCacheInfo coverInfo;
-	coverInfo.sSpot = sSpot;
-	coverInfo.bLevel = bLevel;
+	UINT8 ubCoverType;
 	if (ubStance == ANIM_PRONE)
-		coverInfo.ubType = COVER_TYPE_PRONE;
+		ubCoverType = COVER_TYPE_PRONE;
 	else if (ubStance == ANIM_CROUCH)
-		coverInfo.ubType = COVER_TYPE_CROUCHED;
+		ubCoverType = COVER_TYPE_CROUCHED;
 	else
-		coverInfo.ubType = COVER_TYPE_STANDING;
-	coverInfo.fUnlimited = fUnlimited;
-	coverInfo.fAdjacent = fAdjacent;
+		ubCoverType = COVER_TYPE_STANDING;
 
-	std::map<CoverCacheInfo, BOOLEAN, std::less<>>::iterator cover_iter = gCoverCache.find(coverInfo);
-
-	if (cover_iter != gCoverCache.end())
+	// sevenfm_AI: O(1) generation-stamped bitmask cover lookup (includes fAdjacent cross-implication)
+	UINT16 usCoverBit = FlatCoverBitCache::Bit(ubCoverType, fUnlimited, fAdjacent);
+	UINT16 usAltBit = FlatCoverBitCache::Bit(ubCoverType, fUnlimited, !fAdjacent);
+	UINT16 usStoreMask = fAdjacent ? (UINT16)(usCoverBit | usAltBit) : usCoverBit;
+	BOOLEAN fCachedCover = FALSE;
+	if (sCoverCache.TryGetWithAlt(sSpot, bLevel, usCoverBit, usAltBit, fAdjacent, &fCachedCover))
 	{
-		return cover_iter->second;
-	}
-
-	// sevenfm_AI: cross-implication cache lookup (fAdjacent=TRUE implies fAdjacent=FALSE)
-	CoverCacheInfo altInfo = coverInfo;
-	altInfo.fAdjacent = !fAdjacent;
-	std::map<CoverCacheInfo, BOOLEAN, std::less<>>::iterator alt_iter = gCoverCache.find(altInfo);
-	if (alt_iter != gCoverCache.end())
-	{
-		if (fAdjacent && !alt_iter->second)
-		{
-			gCoverCache[coverInfo] = FALSE;
-			return FALSE;
-		}
-		if (!fAdjacent && alt_iter->second)
-		{
-			gCoverCache[coverInfo] = TRUE;
-			return TRUE;
-		}
+		return fCachedCover;
 	}
 
 	EnsureCoverOpponentsCache(pSoldier);
@@ -682,14 +1149,22 @@ BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOO
 				iDistanceVisible = AIDistanceVisible(pOpponent, sSpot, bLevel);
 			}
 
-			if (fUnlimited && LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, NO_DISTANCE_LIMIT) ||
-				!fUnlimited && sDistance <= sMaxDistanceVisible && LOS_SoldierPos(pOpponent, sThreatLoc, bThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ubStance, LOS_NORMAL, iDistanceVisible))
+			// sevenfm_AI: use fast 2.5D tile-step LOS in real-time AI cover heuristics
+			BOOLEAN fOppSeesSpot;
+			if (!gfTurnBasedAI)
 			{
-				gCoverCache[coverInfo] = FALSE;
-				if (fAdjacent)
-				{
-					gCoverCache[altInfo] = FALSE;
-				}
+				fOppSeesSpot = (fUnlimited || sDistance <= sMaxDistanceVisible) &&
+					FastLOS25D(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, iDistanceVisible, FALSE);
+			}
+			else
+			{
+				fOppSeesSpot = (fUnlimited && LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, NO_DISTANCE_LIMIT) ||
+					!fUnlimited && sDistance <= sMaxDistanceVisible && LOS_SoldierPos(pOpponent, sThreatLoc, bThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ubStance, LOS_NORMAL, iDistanceVisible)) ? TRUE : FALSE;
+			}
+
+			if (fOppSeesSpot)
+			{
+				sCoverCache.SetMask(sSpot, bLevel, usStoreMask, FALSE);
 				return FALSE;
 			}
 
@@ -704,7 +1179,7 @@ BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOO
 					if (fUnlimited && LOS_LocationStance(sTempGridNo, bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, NO_DISTANCE_LIMIT) ||
 						!fUnlimited && sAdjDist <= sMaxDistanceVisible && LOS_SoldierPos(pOpponent, sTempGridNo, bThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ubStance, LOS_NORMAL, iDistanceVisible))
 					{
-						gCoverCache[coverInfo] = FALSE;
+						sCoverCache.SetMask(sSpot, bLevel, usCoverBit, FALSE);
 						return FALSE;
 					}
 				}
@@ -712,11 +1187,7 @@ BOOLEAN SightCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, UINT8 ubStance, BOO
 		}
 	}
 
-	gCoverCache[coverInfo] = TRUE;
-	if (fAdjacent)
-	{
-		gCoverCache[altInfo] = TRUE;
-	}
+	sCoverCache.SetMask(sSpot, bLevel, usStoreMask, TRUE);
 	return TRUE;
 }
 
@@ -736,41 +1207,20 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 		bLevel = pSoldier->pathing.bLevel;
 	}
 
-	if (!AllowComplexAI(pSoldier))
+	// sevenfm_AI: gate 8-direction adjacent enemy peek cover checks by dynamic complexity tier
+	if (!AIComplexity::AllowAdjacentCoverCheck(pSoldier))
 	{
 		fAdjacent = FALSE;
 	}
 
-	CoverCacheInfo coverInfo;
-	coverInfo.sSpot = sSpot;
-	coverInfo.bLevel = bLevel;
-	coverInfo.ubType = COVER_TYPE_ANY;
-	coverInfo.fUnlimited = FALSE;
-	coverInfo.fAdjacent = fAdjacent;
-
-	std::map<CoverCacheInfo, BOOLEAN, std::less<>>::iterator cover_iter = gCoverCache.find(coverInfo);
-
-	if (cover_iter != gCoverCache.end())
+	// sevenfm_AI: O(1) generation-stamped bitmask cover lookup (includes fAdjacent cross-implication)
+	UINT16 usCoverBit = FlatCoverBitCache::Bit(COVER_TYPE_ANY, FALSE, fAdjacent);
+	UINT16 usAltBit = FlatCoverBitCache::Bit(COVER_TYPE_ANY, FALSE, !fAdjacent);
+	UINT16 usStoreMask = fAdjacent ? (UINT16)(usCoverBit | usAltBit) : usCoverBit;
+	BOOLEAN fCachedCover = FALSE;
+	if (sCoverCache.TryGetWithAlt(sSpot, bLevel, usCoverBit, usAltBit, fAdjacent, &fCachedCover))
 	{
-		return cover_iter->second;
-	}
-
-	// sevenfm_AI: cross-implication cache lookup (fAdjacent=TRUE implies fAdjacent=FALSE)
-	CoverCacheInfo altInfo = coverInfo;
-	altInfo.fAdjacent = !fAdjacent;
-	std::map<CoverCacheInfo, BOOLEAN, std::less<>>::iterator alt_iter = gCoverCache.find(altInfo);
-	if (alt_iter != gCoverCache.end())
-	{
-		if (fAdjacent && !alt_iter->second)
-		{
-			gCoverCache[coverInfo] = FALSE;
-			return FALSE;
-		}
-		if (!fAdjacent && alt_iter->second)
-		{
-			gCoverCache[coverInfo] = TRUE;
-			return TRUE;
-		}
+		return fCachedCover;
 	}
 
 	EnsureCoverOpponentsCache(pSoldier);
@@ -783,11 +1233,7 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 	// always check cover from closest known opponent
 	if (!AnyCoverFromSpot(sSpot, bLevel, sCachedClosestActiveOppSpot, sbCachedClosestActiveOppLevel))
 	{
-		gCoverCache[coverInfo] = FALSE;
-		if (fAdjacent)
-		{
-			gCoverCache[altInfo] = FALSE;
-		}
+		sCoverCache.SetMask(sSpot, bLevel, usStoreMask, FALSE);
 		return FALSE;
 	}
 
@@ -844,19 +1290,20 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 
 			if (!fSideExposed)
 			{
-				fDaySight = (LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, DAY_VISION_RANGE) != 0);
+				// sevenfm_AI: use fast 2.5D tile-step LOS in real-time AI cover heuristics
+				fDaySight = (!gfTurnBasedAI)
+					? FastLOS25D(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, DAY_VISION_RANGE, FALSE)
+					: (LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, DAY_VISION_RANGE) != 0);
 				fSideExposed = fDaySight;
 			}
 
 			if (fSideExposed &&
 				((fDaySight && sDistanceVisible >= DAY_VISION_RANGE) ||
-				LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible)))
+				(!gfTurnBasedAI
+					? FastLOS25D(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible, FALSE)
+					: (LOS_LocationStance(sThreatLoc, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible) != 0))))
 			{
-				gCoverCache[coverInfo] = FALSE;
-				if (fAdjacent)
-				{
-					gCoverCache[altInfo] = FALSE;
-				}
+				sCoverCache.SetMask(sSpot, bLevel, usStoreMask, FALSE);
 				return FALSE;
 			}
 		}
@@ -896,7 +1343,7 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 						((fDaySight && sDistanceVisible >= DAY_VISION_RANGE) ||
 						LOS_LocationStance(sTempGridNo, bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible)))
 					{
-						gCoverCache[coverInfo] = FALSE;
+						sCoverCache.SetMask(sSpot, bLevel, usCoverBit, FALSE);
 						return FALSE;
 					}
 				}
@@ -904,11 +1351,7 @@ BOOLEAN AnyCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, BOOLEAN fAdjacent, IN
 		}
 	}
 
-	gCoverCache[coverInfo] = TRUE;
-	if (fAdjacent)
-	{
-		gCoverCache[altInfo] = TRUE;
-	}
+	sCoverCache.SetMask(sSpot, bLevel, usStoreMask, TRUE);
 	return TRUE;
 }
 
@@ -923,15 +1366,11 @@ BOOLEAN PathCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 	if (bLevel > 0)
 		return FALSE;
 
-	std::pair<INT32, INT8> spotInfo;
-	spotInfo.first = sSpot;
-	spotInfo.second = bLevel;
-
-	std::map<std::pair<INT32, INT8>, UINT8, std::less<>>::iterator cover_iter = gPathCoverCache.find(spotInfo);
-
-	if (cover_iter != gPathCoverCache.end())
+	// sevenfm_AI: O(1) generation-stamped flat lookup for PathCoverAtSpot
+	UINT8 ubCachedPathCover = FALSE;
+	if (sPathCoverCache.TryGet(sSpot, bLevel, &ubCachedPathCover))
 	{
-		return cover_iter->second;
+		return ubCachedPathCover;
 	}
 
 	EnsureCoverOpponentsCache(pSoldier);
@@ -943,11 +1382,11 @@ BOOLEAN PathCoverAtSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 	// sevenfm_AI: pass bLevel instead of pSoldier->pathing.bLevel
 	if (!AnyCoverFromSpot(sSpot, bLevel, sCachedClosestActiveOppSpot, sbCachedClosestActiveOppLevel, TRUE, TRUE))
 	{
-		gPathCoverCache[spotInfo] = FALSE;
+		sPathCoverCache.Set(sSpot, bLevel, FALSE);
 		return FALSE;
 	}
 
-	gPathCoverCache[spotInfo] = TRUE;
+	sPathCoverCache.Set(sSpot, bLevel, TRUE);
 	return TRUE;
 }
 
@@ -1341,14 +1780,13 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 		return FALSE;
 	}
 
-	// sevenfm_AI: reuse cached opponent list and per-decision spot cache; hoist AICheckSpotUnderAttack
+	// sevenfm_AI: reuse cached opponent list and per-decision flat spot cache; hoist AICheckSpotUnderAttack
 	EnsureCoverOpponentsCache(pSoldier);
 
-	std::pair<INT32, INT8> spotInfo(sSpot, bLevel);
-	std::map<std::pair<INT32, INT8>, BOOLEAN>::iterator cache_iter = sEnemyCanAttackCache.find(spotInfo);
-	if (cache_iter != sEnemyCanAttackCache.end())
+	UINT8 ubCachedCanAttack = FALSE;
+	if (sEnemyCanAttackCache.TryGet(sSpot, bLevel, &ubCachedCanAttack))
 	{
-		return cache_iter->second;
+		return ubCachedCanAttack ? TRUE : FALSE;
 	}
 
 	INT8 bSpotUnderAttack = -1;
@@ -1407,7 +1845,7 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 		}
 		if (bSpotUnderAttack > 0)
 		{
-			sEnemyCanAttackCache[spotInfo] = TRUE;
+			sEnemyCanAttackCache.Set(sSpot, bLevel, TRUE);
 			return TRUE;
 		}
 
@@ -1418,20 +1856,34 @@ BOOLEAN EnemyCanAttackSpot(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 			SpacesAway(sSpot, pOpponent->sFocusGridNo) < 2 &&
 			bLevel == pOpponent->bFocusLevel)
 		{
-			sEnemyCanAttackCache[spotInfo] = TRUE;
+			sEnemyCanAttackCache.Set(sSpot, bLevel, TRUE);
 			return TRUE;
 		}
 
 		// sevenfm: check only sight from enemy location to checked location
-		if (AIGunRange(pOpponent) * 3 / 2 >= sDist &&
-			LOS_SoldierPos(pOpponent, sThreatLoc, iThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ANIM_STAND, ubSight, CALC_FROM_ALL_DIRS))
+		// sevenfm_AI: use fast 2.5D tile-step LOS in real-time AI heuristics
+		if (AIGunRange(pOpponent) * 3 / 2 >= sDist)
 		{
-			sEnemyCanAttackCache[spotInfo] = TRUE;
-			return TRUE;
+			BOOLEAN fOppCanSee;
+			if (!gfTurnBasedAI)
+			{
+				INT32 iMaxSight = AIMaxDistanceVisible(pOpponent, sSpot, bLevel);
+				fOppCanSee = FastLOS25D(sThreatLoc, iThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_STAND, iMaxSight, FALSE);
+			}
+			else
+			{
+				fOppCanSee = (LOS_SoldierPos(pOpponent, sThreatLoc, iThreatLevel, ANIM_STAND, pSoldier, sSpot, bLevel, ANIM_STAND, ubSight, CALC_FROM_ALL_DIRS) != 0);
+			}
+
+			if (fOppCanSee)
+			{
+				sEnemyCanAttackCache.Set(sSpot, bLevel, TRUE);
+				return TRUE;
+			}
 		}
 	}
 
-	sEnemyCanAttackCache[spotInfo] = FALSE;
+	sEnemyCanAttackCache.Set(sSpot, bLevel, FALSE);
 	return FALSE;
 }
 
@@ -1470,6 +1922,188 @@ static std::vector<INT32> sSeekDirectFlatIndex;
 static std::map<std::pair<INT32, INT8>, INT32> sSeekDirectOverflowIndex;
 static std::vector<UINT16> sSeekDirectScorePool;
 
+// sevenfm_AI: separate fast 2.5D Pass 1 caches (precomputed CTH/vision constants, shared tile danger+attack pool, and walkable peek masks; never pollutes exact 3D Pass 2 caches)
+struct SeekFastTileScore
+{
+	UINT16 usMyPacked;
+	UINT8 ubOppPacked;
+};
+
+static AIFastActorStats sSeekFastMyStats;
+static AIFastActorStats sSeekFastOppStats[MAXMERCS];
+static INT16 sSeekFastMyVisToOpp[MAXMERCS];
+static INT16 sSeekFastMyMaxVisToOpp[MAXMERCS];
+static std::vector<INT32> sSeekFastDirectFlatIndex;
+static std::map<std::pair<INT32, INT8>, INT32> sSeekFastDirectOverflowIndex;
+static std::vector<SeekFastTileScore> sSeekFastTilePool;
+static std::vector<INT16> sSeekFastWalkMask;
+
+void InitAIFastActorStats(SOLDIERTYPE *pActor, AIFastActorStats *pOut)
+{
+	if (!pActor || !pOut)
+	{
+		return;
+	}
+	pOut->usGunRangeCells = max((UINT16)100, (UINT16)(AIGunRange(pActor) * CELL_X_SIZE));
+	FLOAT fScope = AIGunScopeMagFactor(pActor);
+	pOut->fScopeMagFactor = (fScope > 0.01f) ? fScope : 1.0f;
+	INT16 sBase = EffectiveMarksmanship(pActor);
+	sBase += GetMoraleModifier(pActor);
+	sBase -= GetSkillCheckPenaltyForFatigue(pActor, sBase);
+	sBase += NUM_SKILL_TRAITS(pActor, SNIPER_NT) * 10;
+	pOut->sBaseCTH = sBase;
+	pOut->sLastTarget = pActor->sLastTarget;
+	pOut->bActorLevel = pActor->pathing.bLevel;
+	for (INT32 iLight = 0; iLight < 16; iLight++)
+	{
+		pOut->sVisByLight[iLight] = -1;
+		pOut->sMaxVisByLight[iLight] = -1;
+	}
+}
+
+INT16 GetAIFastVisDist(SOLDIERTYPE *pActor, AIFastActorStats *pStats, INT32 sTile, INT8 bLevel, BOOLEAN fMax)
+{
+	if (!pActor || !pStats)
+	{
+		return 0;
+	}
+	INT8 bLight = LightTrueLevel(sTile, bLevel);
+	if (bLight < 0) bLight = 0;
+	else if (bLight > 15) bLight = 15;
+
+	INT16 *pSlot = fMax ? &pStats->sMaxVisByLight[bLight] : &pStats->sVisByLight[bLight];
+	if (*pSlot < 0)
+	{
+		*pSlot = fMax ? AIMaxDistanceVisible(pActor, sTile, bLevel) : AIDistanceVisible(pActor, sTile, bLevel);
+	}
+	return *pSlot;
+}
+
+UINT8 EstimateAIFastCTH(
+	const AIFastActorStats *pAttacker, INT32 sFrom, INT32 sTo, INT8 bTargetLevel,
+	INT16 sDistance, INT16 sDistanceVisible)
+{
+	if (!pAttacker)
+	{
+		return 1;
+	}
+	INT32 iRange = GetRangeInCellCoordsFromGridNoDiff(sFrom, sTo);
+	UINT16 usSightDistance = (UINT16)((FLOAT)sDistance / pAttacker->fScopeMagFactor);
+	INT16 sCTH = pAttacker->sBaseCTH;
+
+	if (sTo == pAttacker->sLastTarget)
+	{
+		sCTH += AIM_BONUS_SAME_TARGET;
+	}
+	if (pAttacker->bActorLevel > bTargetLevel)
+	{
+		sCTH += 10;
+	}
+	else if (bTargetLevel > pAttacker->bActorLevel)
+	{
+		sCTH -= 10;
+	}
+
+	sCTH -= (INT16)(gGameExternalOptions.dBaseTilePenalty * ((INT32)usSightDistance - NORMAL_RANGE));
+
+	if (iRange > (INT32)gGameExternalOptions.usNormalRange)
+	{
+		sCTH -= (INT16)min(100, (iRange - (INT32)gGameExternalOptions.usNormalRange) / CELL_X_SIZE);
+	}
+	if (iRange > (INT32)pAttacker->usGunRangeCells)
+	{
+		sCTH -= (INT16)min(50, 2 * (iRange - (INT32)pAttacker->usGunRangeCells) / CELL_X_SIZE);
+		sCTH = (INT16)((INT32)sCTH * (INT32)pAttacker->usGunRangeCells * (INT32)pAttacker->usGunRangeCells / max(1, iRange * iRange));
+	}
+	if (sDistance > sDistanceVisible && sDistanceVisible > 0)
+	{
+		sCTH -= (INT16)min(gGameExternalOptions.iPenaltyShootUnSeen, gGameExternalOptions.iPenaltyShootUnSeen * (sDistance - sDistanceVisible) / sDistanceVisible);
+	}
+
+	if (sCTH < 1) sCTH = 1;
+	else if (sCTH > 100) sCTH = 100;
+	return (UINT8)sCTH;
+}
+
+BOOLEAN FastLOS25DCheck(
+	INT32 sStartGridNo, INT8 bStartLevel, UINT8 ubStartStance,
+	INT32 sEndGridNo, INT8 bEndLevel, UINT8 ubEndStance,
+	INT32 iMaxDistTiles, BOOLEAN fThermal)
+{
+	return FastLOS25D(sStartGridNo, bStartLevel, ubStartStance, sEndGridNo, bEndLevel, ubEndStance, iMaxDistTiles, fThermal);
+}
+
+static UINT8 CalcSeekFastPairScoreFromLOS(
+	const AIFastActorStats &attacker, INT32 sFrom, INT8 bFromLevel, BOOLEAN fAttackerMelee, INT32 iAttackerMaxRange,
+	INT32 sTo, INT8 bToLevel, INT16 sDist, INT16 sVisLimit, INT16 sMaxVisLimit,
+	BOOLEAN fHasSight, BOOLEAN fPeekCheck, BOOLEAN *pfCanEngage)
+{
+	if (pfCanEngage != NULL)
+	{
+		*pfCanEngage = FALSE;
+	}
+
+	UINT8 ubCTGT = 0;
+	UINT8 ubCTH = 0;
+
+	if (fAttackerMelee)
+	{
+		if (sDist < TACTICAL_RANGE / 2)
+		{
+			ubCTGT = (UINT8)(100 - 150 * sDist / TACTICAL_RANGE);
+		}
+		else
+		{
+			INT32 iDenom = 16 * max(1, (INT32)sDist * (INT32)sDist);
+			ubCTGT = (UINT8)(100 * TACTICAL_RANGE * TACTICAL_RANGE / iDenom);
+		}
+		ubCTH = 100;
+
+		if (pfCanEngage != NULL && sDist <= TACTICAL_RANGE / 2 && fHasSight)
+		{
+			*pfCanEngage = TRUE;
+		}
+	}
+	else
+	{
+		if (sDist > iAttackerMaxRange)
+		{
+			return 0;
+		}
+		if (fPeekCheck && !fHasSight)
+		{
+			return 0;
+		}
+
+		if (fHasSight)
+		{
+			ubCTGT = AnyCoverFromSpot(sTo, bToLevel, sFrom, bFromLevel) ? 55 : 95;
+		}
+		if (pfCanEngage != NULL && ubCTGT > 0)
+		{
+			*pfCanEngage = TRUE;
+		}
+
+		ubCTH = EstimateAIFastCTH(&attacker, sFrom, sTo, bToLevel, sDist, sMaxVisLimit);
+
+		if (!fPeekCheck && sDist < TACTICAL_RANGE)
+		{
+			INT32 iCloseFloor = 50 - 50 * (INT32)sDist * (INT32)sDist / (TACTICAL_RANGE * TACTICAL_RANGE);
+			if (iCloseFloor > (INT32)ubCTGT)
+			{
+				ubCTGT = (UINT8)iCloseFloor;
+			}
+		}
+	}
+
+	if (!fHasSight)
+	{
+		ubCTH = ubCTH / 4;
+	}
+
+	return (UINT8)((UINT32)ubCTGT * (UINT32)ubCTH / 100);
+}
+
 static void ResetSeekEvalContext(void)
 {
 	sfSeekContextReady = FALSE;
@@ -1479,12 +2113,16 @@ static void ResetSeekEvalContext(void)
 	siSeekMyMaxRange = 0;
 	sfSeekHasImpairedOpponent = FALSE;
 	siSeekBoxWidth = 0;
-	gSpotDangerCache.clear();
-	sSpotValueCache.clear();
-	sEnemyCanAttackCache.clear();
+	sSpotDangerCache.Clear();
+	sSpotValueCache.Clear();
+	sEnemyCanAttackCache.Clear();
 	sSeekDirectFlatIndex.clear();
 	sSeekDirectOverflowIndex.clear();
 	sSeekDirectScorePool.clear();
+	sSeekFastDirectFlatIndex.clear();
+	sSeekFastDirectOverflowIndex.clear();
+	sSeekFastTilePool.clear();
+	sSeekFastWalkMask.clear();
 }
 
 static BOOLEAN IsSafeSeekPeekStep(SOLDIERTYPE *pActor, INT32 sFrom, UINT8 ubDir, INT32 sTo, INT8 bLevel)
@@ -1623,7 +2261,7 @@ static UINT32 CalcSeekFlankMultiplierPct(UINT8 ubFriendDirMask, UINT8 ubMyDir)
 
 static UINT8 CalcSeekPairScore(
 	SOLDIERTYPE *pAttacker, INT32 sFrom, INT8 bFromLevel, BOOLEAN fAttackerMelee, INT32 iAttackerMaxRange,
-	SOLDIERTYPE *pTarget, INT32 sTo, INT8 bToLevel, BOOLEAN fPeekCheck, BOOLEAN *pfHadSight, BOOLEAN *pfCanEngage = NULL)
+	SOLDIERTYPE *pTarget, INT32 sTo, INT8 bToLevel, BOOLEAN fPeekCheck, BOOLEAN *pfHadSight, BOOLEAN *pfCanEngage = NULL, BOOLEAN fForceFast25D = FALSE)
 {
 	if (pfHadSight != NULL)
 	{
@@ -1652,9 +2290,14 @@ static UINT8 CalcSeekPairScore(
 		}
 		ubCTH = 100;
 
-		if (sNewDistance <= AIDistanceVisible(pAttacker, sTo, bToLevel))
+		INT32 iVisibleLimit = AIDistanceVisible(pAttacker, sTo, bToLevel);
+		if (sNewDistance <= iVisibleLimit)
 		{
-			iSight = LOS_SoldierPos(pAttacker, sFrom, bFromLevel, ANIM_STAND, pTarget, sTo, bToLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS);
+			// sevenfm_AI: use fast 2.5D tile-step LOS in real-time or Pass 1 seek screening
+			if (!gfTurnBasedAI || fForceFast25D)
+				iSight = FastLOS25D(sFrom, bFromLevel, ANIM_STAND, sTo, bToLevel, ANIM_STAND, iVisibleLimit, FALSE) ? 1 : 0;
+			else
+				iSight = LOS_SoldierPos(pAttacker, sFrom, bFromLevel, ANIM_STAND, pTarget, sTo, bToLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS);
 		}
 
 		if (pfCanEngage != NULL && sNewDistance <= TACTICAL_RANGE / 2 && iSight > 0)
@@ -1669,9 +2312,14 @@ static UINT8 CalcSeekPairScore(
 			return 0;
 		}
 
-		if (sNewDistance <= AIDistanceVisible(pAttacker, sTo, bToLevel))
+		INT32 iVisibleLimit = AIDistanceVisible(pAttacker, sTo, bToLevel);
+		if (sNewDistance <= iVisibleLimit)
 		{
-			iSight = LOS_SoldierPos(pAttacker, sFrom, bFromLevel, ANIM_STAND, pTarget, sTo, bToLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS);
+			// sevenfm_AI: use fast 2.5D tile-step LOS in real-time or Pass 1 seek screening
+			if (!gfTurnBasedAI || fForceFast25D)
+				iSight = FastLOS25D(sFrom, bFromLevel, ANIM_STAND, sTo, bToLevel, ANIM_STAND, iVisibleLimit, FALSE) ? 1 : 0;
+			else
+				iSight = LOS_SoldierPos(pAttacker, sFrom, bFromLevel, ANIM_STAND, pTarget, sTo, bToLevel, ANIM_STAND, LOS_NORMAL, CALC_FROM_ALL_DIRS);
 		}
 
 		// On peek checks, require LOS to skip blocked-wall CTGT raycasts
@@ -1680,7 +2328,22 @@ static UINT8 CalcSeekPairScore(
 			return 0;
 		}
 
-		ubCTGT = CTGT(pAttacker, sFrom, bFromLevel, ANIM_STAND, sTo, bToLevel, 1, pTarget->ubID);
+		// sevenfm_AI: in real-time or Pass 1 seek screening replace 3D CTGT raycast with 2.5D LOS + local cover heuristic
+		if (!gfTurnBasedAI || fForceFast25D)
+		{
+			if (iSight > 0)
+			{
+				ubCTGT = AnyCoverFromSpot(sTo, bToLevel, sFrom, bFromLevel) ? 55 : 95;
+			}
+			else
+			{
+				ubCTGT = 0;
+			}
+		}
+		else
+		{
+			ubCTGT = CTGT(pAttacker, sFrom, bFromLevel, ANIM_STAND, sTo, bToLevel, 1, pTarget->ubID);
+		}
 		if (pfCanEngage != NULL && ubCTGT > 0)
 		{
 			*pfCanEngage = TRUE;
@@ -1731,6 +2394,8 @@ static void EnsureSeekEvalContext(SOLDIERTYPE *pSoldier)
 	sfSeekMyMobile = (pSoldier->aiData.bOrders != STATIONARY && !pSoldier->IsZombie()) ? TRUE : FALSE;
 	siSeekMyMaxRange = fMyHasGun ? max((INT32)AIGunRange(pSoldier) + TACTICAL_RANGE / 4, (INT32)TACTICAL_RANGE) : (TACTICAL_RANGE / 2);
 	sfSeekHasImpairedOpponent = FALSE;
+	// sevenfm_AI: precompute soldier's Pass 1 CTH/vision constants once per decision
+	InitAIFastActorStats(pSoldier, &sSeekFastMyStats);
 
 	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
 	{
@@ -1785,6 +2450,10 @@ static void EnsureSeekEvalContext(SOLDIERTYPE *pSoldier)
 		BOOLEAN fHisHasGun = AICheckHasGun(pOpponent);
 		sfSeekOppMelee[uiIdx] = (pOpponent->IsZombie() || !fHisHasGun) ? TRUE : FALSE;
 		siSeekOppMaxRange[uiIdx] = fHisHasGun ? max((INT32)AIGunRange(pOpponent) + TACTICAL_RANGE / 4, (INT32)TACTICAL_RANGE) : (TACTICAL_RANGE / 2);
+		// sevenfm_AI: precompute opponent's Pass 1 CTH/vision constants and soldier's vision limit toward fixed opponent tile
+		InitAIFastActorStats(pOpponent, &sSeekFastOppStats[uiIdx]);
+		sSeekFastMyVisToOpp[uiIdx] = GetAIFastVisDist(pSoldier, &sSeekFastMyStats, opp.sThreatLoc, opp.bThreatLevel, FALSE);
+		sSeekFastMyMaxVisToOpp[uiIdx] = GetAIFastVisDist(pSoldier, &sSeekFastMyStats, opp.sThreatLoc, opp.bThreatLevel, TRUE);
 
 		if (sfSeekEnhanced && !sfSeekOppMelee[uiIdx])
 		{
@@ -1949,19 +2618,27 @@ static void EnsureSeekEvalContext(SOLDIERTYPE *pSoldier)
 
 	sSeekDirectOverflowIndex.clear();
 	sSeekDirectScorePool.clear();
+	sSeekFastDirectOverflowIndex.clear();
+	sSeekFastTilePool.clear();
 	if (suiCoverOpponentCount > 0 && !TileIsOutOfBounds(pSoldier->sGridNo))
 	{
 		siSeekBoxCenterX = pSoldier->sGridNo % MAXCOL;
 		siSeekBoxCenterY = pSoldier->sGridNo / MAXCOL;
 		siSeekBoxRadius = TACTICAL_RANGE + 2;
 		siSeekBoxWidth = 2 * siSeekBoxRadius + 1;
-		sSeekDirectFlatIndex.assign((size_t)(siSeekBoxWidth * siSeekBoxWidth * 2), -1);
+		size_t uiBoxCells = (size_t)(siSeekBoxWidth * siSeekBoxWidth * 2);
+		sSeekDirectFlatIndex.assign(uiBoxCells, -1);
 		sSeekDirectScorePool.reserve((size_t)256 * (size_t)suiCoverOpponentCount);
+		sSeekFastDirectFlatIndex.assign(uiBoxCells, -1);
+		sSeekFastTilePool.reserve((size_t)1024 * (size_t)suiCoverOpponentCount);
+		sSeekFastWalkMask.assign(uiBoxCells, -1);
 	}
 	else
 	{
 		siSeekBoxWidth = 0;
 		sSeekDirectFlatIndex.clear();
+		sSeekFastDirectFlatIndex.clear();
+		sSeekFastWalkMask.clear();
 	}
 
 	DebugAI(AI_MSG_INFO, pSoldier, String("SeekEvalContext: enhanced %d combatants %d opponents %u maxFriendSupport %u",
@@ -2027,6 +2704,534 @@ static UINT32 GetMyDirectAttackScoresOffset(SOLDIERTYPE *pSoldier, INT32 sTile, 
 
 	return uiBaseOffset;
 }
+
+// sevenfm_AI: begin - side-effect-free fast 2.5D Pass 1 seek scorer using cached CTH/vision constants and single shared symmetric FastLOS25D ray per (tile, opponent)
+static UINT8 GetCachedWalkableSeekPeekMaskFast(SOLDIERTYPE *pSoldier, INT32 sTile, INT8 bLevel)
+{
+	if (siSeekBoxWidth > 0 && !TileIsOutOfBounds(sTile) && (bLevel == 0 || bLevel == 1))
+	{
+		INT32 iDX = (sTile % MAXCOL) - siSeekBoxCenterX + siSeekBoxRadius;
+		INT32 iDY = (sTile / MAXCOL) - siSeekBoxCenterY + siSeekBoxRadius;
+		if (iDX >= 0 && iDX < siSeekBoxWidth && iDY >= 0 && iDY < siSeekBoxWidth)
+		{
+			size_t uiFlatIdx = (size_t)(((INT32)bLevel * siSeekBoxWidth + iDY) * siSeekBoxWidth + iDX);
+			if (sSeekFastWalkMask[uiFlatIdx] >= 0)
+			{
+				return (UINT8)sSeekFastWalkMask[uiFlatIdx];
+			}
+			UINT8 ubMask = GetWalkableSeekPeekMask(pSoldier, sTile, bLevel);
+			sSeekFastWalkMask[uiFlatIdx] = (INT16)ubMask;
+			return ubMask;
+		}
+	}
+	return GetWalkableSeekPeekMask(pSoldier, sTile, bLevel);
+}
+
+static UINT32 GetFastSeekTileScoresOffset(SOLDIERTYPE *pSoldier, INT32 sTile, INT8 bLevel)
+{
+	INT32 iFlatIdx = -1;
+	if (siSeekBoxWidth > 0 && !TileIsOutOfBounds(sTile) && (bLevel == 0 || bLevel == 1))
+	{
+		INT32 iDX = (sTile % MAXCOL) - siSeekBoxCenterX + siSeekBoxRadius;
+		INT32 iDY = (sTile / MAXCOL) - siSeekBoxCenterY + siSeekBoxRadius;
+		if (iDX >= 0 && iDX < siSeekBoxWidth && iDY >= 0 && iDY < siSeekBoxWidth)
+		{
+			iFlatIdx = ((INT32)bLevel * siSeekBoxWidth + iDY) * siSeekBoxWidth + iDX;
+			if (sSeekFastDirectFlatIndex[(size_t)iFlatIdx] >= 0)
+			{
+				return (UINT32)sSeekFastDirectFlatIndex[(size_t)iFlatIdx];
+			}
+		}
+	}
+
+	std::pair<INT32, INT8> tileKey(sTile, bLevel);
+	if (iFlatIdx < 0)
+	{
+		std::map<std::pair<INT32, INT8>, INT32>::iterator iter = sSeekFastDirectOverflowIndex.find(tileKey);
+		if (iter != sSeekFastDirectOverflowIndex.end())
+		{
+			return (UINT32)iter->second;
+		}
+	}
+
+	UINT32 uiBaseOffset = (UINT32)sSeekFastTilePool.size();
+	SeekFastTileScore emptyScore;
+	emptyScore.usMyPacked = 0;
+	emptyScore.ubOppPacked = 0;
+	sSeekFastTilePool.resize((size_t)uiBaseOffset + (size_t)suiCoverOpponentCount, emptyScore);
+
+	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
+	{
+		if (!sfSeekOppValid[uiIdx] || subSeekOppThreatPct[uiIdx] == 0)
+		{
+			continue;
+		}
+
+		const CoverOpponentEntry &opp = sCoverOpponents[uiIdx];
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+		INT16 sDist = (INT16)PythSpacesAway(sTile, opp.sThreatLoc);
+
+		BOOLEAN fNeedMy = (sfSeekMyMelee || sDist <= siSeekMyMaxRange) ? TRUE : FALSE;
+		BOOLEAN fNeedOpp = (sfSeekOppMelee[uiIdx] || sDist <= siSeekOppMaxRange[uiIdx]) ? TRUE : FALSE;
+		if (!fNeedMy && !fNeedOpp)
+		{
+			continue;
+		}
+
+		INT16 sMyVis = sSeekFastMyVisToOpp[uiIdx];
+		INT16 sOppVis = GetAIFastVisDist(pOpponent, &sSeekFastOppStats[uiIdx], sTile, bLevel, FALSE);
+
+		BOOLEAN fMySight = FALSE;
+		BOOLEAN fOppSight = FALSE;
+		INT16 sRayLimit = 0;
+		if (fNeedMy && sDist <= sMyVis && sMyVis > sRayLimit)
+		{
+			sRayLimit = sMyVis;
+		}
+		if (fNeedOpp && sDist <= sOppVis && sOppVis > sRayLimit)
+		{
+			sRayLimit = sOppVis;
+		}
+		if (sRayLimit > 0)
+		{
+			if (FastLOS25D(sTile, bLevel, ANIM_STAND, opp.sThreatLoc, opp.bThreatLevel, ANIM_STAND, sRayLimit, FALSE))
+			{
+				if (fNeedMy && sDist <= sMyVis)
+				{
+					fMySight = TRUE;
+				}
+				if (fNeedOpp && sDist <= sOppVis)
+				{
+					fOppSight = TRUE;
+				}
+			}
+		}
+
+		SeekFastTileScore entry;
+		entry.usMyPacked = 0;
+		entry.ubOppPacked = 0;
+
+		if (fNeedMy)
+		{
+			BOOLEAN fMyCanEngage = FALSE;
+			UINT8 ubMyScore = CalcSeekFastPairScoreFromLOS(
+				sSeekFastMyStats, sTile, bLevel, sfSeekMyMelee, siSeekMyMaxRange,
+				opp.sThreatLoc, opp.bThreatLevel, sDist, sMyVis, sSeekFastMyMaxVisToOpp[uiIdx],
+				fMySight, FALSE, &fMyCanEngage);
+			entry.usMyPacked = (UINT16)((UINT16)ubMyScore | (fMySight ? 0x80u : 0u) | (fMyCanEngage ? 0x100u : 0u));
+		}
+
+		if (fNeedOpp)
+		{
+			INT16 sOppMaxVis = GetAIFastVisDist(pOpponent, &sSeekFastOppStats[uiIdx], sTile, bLevel, TRUE);
+			UINT8 ubOppDanger = CalcSeekFastPairScoreFromLOS(
+				sSeekFastOppStats[uiIdx], opp.sThreatLoc, opp.bThreatLevel, sfSeekOppMelee[uiIdx], siSeekOppMaxRange[uiIdx],
+				sTile, bLevel, sDist, sOppVis, sOppMaxVis,
+				fOppSight, FALSE, NULL);
+			entry.ubOppPacked = (UINT8)((ubOppDanger & 0x7Fu) | (fOppSight ? 0x80u : 0u));
+		}
+
+		sSeekFastTilePool[(size_t)(uiBaseOffset + uiIdx)] = entry;
+	}
+
+	if (iFlatIdx >= 0)
+	{
+		sSeekFastDirectFlatIndex[(size_t)iFlatIdx] = (INT32)uiBaseOffset;
+	}
+	else
+	{
+		sSeekFastDirectOverflowIndex[tileKey] = (INT32)uiBaseOffset;
+	}
+
+	return uiBaseOffset;
+}
+
+BOOLEAN AnyCoverAtSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
+{
+	if (!pSoldier || TileIsOutOfBounds(sSpot))
+	{
+		return FALSE;
+	}
+
+	EnsureSeekEvalContext(pSoldier);
+
+	if (TileIsOutOfBounds(sCachedClosestActiveOppSpot))
+	{
+		return FALSE;
+	}
+
+	if (!AnyCoverFromSpot(sSpot, bLevel, sCachedClosestActiveOppSpot, sbCachedClosestActiveOppLevel))
+	{
+		return FALSE;
+	}
+
+	for (UINT32 uiLoop = 0; uiLoop < suiCoverOpponentCount; uiLoop++)
+	{
+		if (!sCoverOpponents[uiLoop].fActiveForAnyCover)
+		{
+			continue;
+		}
+
+		const CoverOpponentEntry &opp = sCoverOpponents[uiLoop];
+		INT16 sDistance = PythSpacesAway(opp.sThreatLoc, sSpot);
+		if (sDistance > MAX_VISION_RANGE)
+		{
+			continue;
+		}
+
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+		INT16 sDistanceVisible = sfSeekOppValid[uiLoop]
+			? GetAIFastVisDist(pOpponent, &sSeekFastOppStats[uiLoop], sSpot, bLevel, TRUE)
+			: AIMaxDistanceVisible(pOpponent, sSpot, bLevel);
+
+		if (sDistance <= sDistanceVisible + 1 &&
+			!AnyCoverFromSpot(sSpot, bLevel, opp.sThreatLoc, opp.bThreatLevel) &&
+			!AnyCoverFromSpot2(sSpot, bLevel, opp.sThreatLoc, opp.bThreatLevel))
+		{
+			UINT8 ubThreatDir = AIDirection(sSpot, opp.sThreatLoc);
+			BOOLEAN fSideExposed = (sDistance < TACTICAL_RANGE ||
+				opp.fSniperOrMarksman ||
+				(!AnyCoverFromDirection(sSpot, bLevel, gOneCDirection[ubThreatDir]) &&
+				!AnyCoverFromDirection(sSpot, bLevel, gOneCCDirection[ubThreatDir])));
+			BOOLEAN fDaySight = FALSE;
+
+			if (!fSideExposed)
+			{
+				fDaySight = FastLOS25D(opp.sThreatLoc, opp.bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, DAY_VISION_RANGE, FALSE);
+				fSideExposed = fDaySight;
+			}
+
+			if (fSideExposed &&
+				((fDaySight && sDistanceVisible >= DAY_VISION_RANGE) ||
+				FastLOS25D(opp.sThreatLoc, opp.bThreatLevel, ANIM_STAND, sSpot, bLevel, ANIM_PRONE, sDistanceVisible, FALSE)))
+			{
+				return FALSE;
+			}
+		}
+	}
+
+	return TRUE;
+}
+
+BOOLEAN SightCoverAtSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 ubStance, BOOLEAN fUnlimited)
+{
+	if (!pSoldier || TileIsOutOfBounds(sSpot))
+	{
+		return FALSE;
+	}
+
+	EnsureSeekEvalContext(pSoldier);
+
+	for (UINT32 uiLoop = 0; uiLoop < suiCoverOpponentCount; uiLoop++)
+	{
+		const CoverOpponentEntry &opp = sCoverOpponents[uiLoop];
+		SOLDIERTYPE *pOpponent = MercPtrs[opp.ubOpponentID];
+		INT16 sDistance = PythSpacesAway(opp.sThreatLoc, sSpot);
+
+		if (fUnlimited)
+		{
+			if (FastLOS25D(opp.sThreatLoc, opp.bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, NO_DISTANCE_LIMIT, FALSE))
+			{
+				return FALSE;
+			}
+		}
+		else
+		{
+			INT16 sMaxVis = sfSeekOppValid[uiLoop]
+				? GetAIFastVisDist(pOpponent, &sSeekFastOppStats[uiLoop], sSpot, bLevel, TRUE)
+				: AIMaxDistanceVisible(pOpponent, sSpot, bLevel);
+			if (sDistance <= sMaxVis)
+			{
+				INT16 sVis = sfSeekOppValid[uiLoop]
+					? GetAIFastVisDist(pOpponent, &sSeekFastOppStats[uiLoop], sSpot, bLevel, FALSE)
+					: AIDistanceVisible(pOpponent, sSpot, bLevel);
+				if (FastLOS25D(opp.sThreatLoc, opp.bThreatLevel, ANIM_STAND, sSpot, bLevel, ubStance, sVis, FALSE))
+				{
+					return FALSE;
+				}
+			}
+		}
+	}
+
+	return TRUE;
+}
+
+void CalcSeekSpotFast25D(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel, UINT8 *pubOutDanger, UINT16 *pusOutValue, BOOLEAN *pfOutSightCover)
+{
+	if (pubOutDanger) *pubOutDanger = 0;
+	if (pusOutValue) *pusOutValue = 0;
+	if (pfOutSightCover) *pfOutSightCover = TRUE;
+
+	if (!pSoldier || TileIsOutOfBounds(sSpot))
+	{
+		return;
+	}
+
+	EnsureSeekEvalContext(pSoldier);
+
+	if (suiCoverOpponentCount == 0)
+	{
+		return;
+	}
+
+	// Single shared 2.5D tile evaluation computes both opponent danger and soldier direct attack value per opponent
+	UINT32 uiSpotOffset = GetFastSeekTileScoresOffset(pSoldier, sSpot, bLevel);
+
+	// 1) Combine precomputed fast 2.5D direct danger + sight-cover status
+	UINT8 ubTotalDanger = 0;
+	BOOLEAN fAnyOppStandSight = FALSE;
+	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
+	{
+		if (!sfSeekOppValid[uiIdx] || subSeekOppThreatPct[uiIdx] == 0)
+		{
+			continue;
+		}
+
+		UINT8 ubOppPacked = sSeekFastTilePool[(size_t)(uiSpotOffset + uiIdx)].ubOppPacked;
+		if ((ubOppPacked & 0x80u) != 0)
+		{
+			fAnyOppStandSight = TRUE;
+		}
+
+		UINT8 ubDanger = (UINT8)(ubOppPacked & 0x7Fu);
+		if (ubDanger == 0)
+		{
+			continue;
+		}
+
+		if (subSeekOppThreatPct[uiIdx] < 100)
+		{
+			ubDanger = (UINT8)(((UINT32)ubDanger * (UINT32)subSeekOppThreatPct[uiIdx] + 50) / 100);
+		}
+		if (sfSeekEnhanced)
+		{
+			ubDanger = ApplySeekFriendDanger(ubDanger, suiSeekFriendSupport[uiIdx]);
+		}
+
+		ubTotalDanger += (UINT8)((100 - ubTotalDanger) * ubDanger / 100);
+		if (ubTotalDanger >= 100)
+		{
+			ubTotalDanger = 100;
+			if (fAnyOppStandSight)
+			{
+				break;
+			}
+		}
+	}
+
+	if (pubOutDanger) *pubOutDanger = min((UINT8)100, ubTotalDanger);
+	if (pfOutSightCover) *pfOutSightCover = fAnyOppStandSight ? FALSE : TRUE;
+
+	// 2) Combine fast 2.5D attack value + O(1) memoized soldier 1-step corner peeks + fast blind-corner ambush + flanking/friend multipliers
+	BOOLEAN fMyWalkMaskReady = FALSE;
+	UINT8 ubMyWalkMask = 0;
+	UINT8 ubTotalValue = 0;
+	UINT32 uiFlankWeightSum = 0;
+	UINT32 uiFlankWeightedPctSum = 0;
+
+	for (UINT32 uiIdx = 0; uiIdx < suiCoverOpponentCount; uiIdx++)
+	{
+		if (!sfSeekOppValid[uiIdx] || subSeekOppThreatPct[uiIdx] == 0)
+		{
+			continue;
+		}
+
+		const CoverOpponentEntry &opp = sCoverOpponents[uiIdx];
+		INT32 sThreatLoc = opp.sThreatLoc;
+		INT8 bThreatLevel = opp.bThreatLevel;
+
+		UINT16 usRawDirect = sSeekFastTilePool[(size_t)(uiSpotOffset + uiIdx)].usMyPacked;
+		UINT8 ubDirect = (UINT8)(usRawDirect & 0x7Fu);
+		BOOLEAN fMyCanEngage = ((usRawDirect & 0x100u) != 0) ? TRUE : FALSE;
+		UINT8 ubValue = ubDirect;
+
+		if (sfSeekEnhanced && !sfSeekMyMelee && ubDirect < SEEK_PEEK_SKIP_DIRECT_THRESHOLD)
+		{
+			INT32 sDist = PythSpacesAway(sSpot, sThreatLoc);
+			if (sDist <= siSeekMyMaxRange + 1)
+			{
+				if (sfSeekMyMobile)
+				{
+					if (!fMyWalkMaskReady)
+					{
+						ubMyWalkMask = GetCachedWalkableSeekPeekMaskFast(pSoldier, sSpot, bLevel);
+						fMyWalkMaskReady = TRUE;
+					}
+
+					if (ubMyWalkMask != 0)
+					{
+						UINT8 ubDirToOpp = AIDirection(sSpot, sThreatLoc);
+						UINT8 ubPeekDirs[4] = {
+							gOneCDirection[ubDirToOpp],
+							gTwoCDirection[ubDirToOpp],
+							gOneCCDirection[ubDirToOpp],
+							gTwoCCDirection[ubDirToOpp]
+						};
+						UINT8 ubBestMyPeek = ubDirect;
+						BOOLEAN fBestMyPeekEngage = FALSE;
+
+						for (UINT8 ubLoopDir = 0; ubLoopDir < 4; ubLoopDir++)
+						{
+							UINT8 ubDir = ubPeekDirs[ubLoopDir];
+							if (!(ubMyWalkMask & (UINT8)(1u << ubDir)))
+							{
+								continue;
+							}
+
+							INT32 sMyPeek = NewGridNo(sSpot, DirectionInc(ubDir));
+							if (sMyPeek == sThreatLoc && bLevel == bThreatLevel)
+							{
+								continue;
+							}
+
+							UINT32 uiPeekOffset = GetFastSeekTileScoresOffset(pSoldier, sMyPeek, bLevel);
+							UINT16 usRawPeek = sSeekFastTilePool[(size_t)(uiPeekOffset + uiIdx)].usMyPacked;
+							if (usRawPeek & 0x80u)
+							{
+								UINT8 ubPeekScore = (UINT8)(usRawPeek & 0x7Fu);
+								if (ubPeekScore > ubBestMyPeek)
+								{
+									ubBestMyPeek = ubPeekScore;
+									if (usRawPeek & 0x100u)
+									{
+										fBestMyPeekEngage = TRUE;
+									}
+									if (ubBestMyPeek >= SEEK_PEEK_EARLY_EXIT_THRESHOLD)
+									{
+										break;
+									}
+								}
+							}
+						}
+
+						UINT8 ubMyPeekBlend = BlendSeekPeek(ubDirect, ubBestMyPeek);
+						if (ubMyPeekBlend > ubValue)
+						{
+							ubValue = ubMyPeekBlend;
+							if (fBestMyPeekEngage)
+							{
+								fMyCanEngage = TRUE;
+							}
+						}
+					}
+				}
+
+				// Fast 2.5D ambush check only for blind-corner spots within vision reach that had zero direct/soldier-peek value
+				INT16 sMyOppVis = sSeekFastMyVisToOpp[uiIdx];
+				if (ubValue == 0 &&
+					!sfSeekOppMelee[uiIdx] &&
+					sfSeekOppMobile[uiIdx] &&
+					subSeekOppSafeAdjMask[uiIdx] != 0 &&
+					sDist <= sMyOppVis + 1)
+				{
+					UINT8 ubDirFromOpp = AIDirection(sThreatLoc, sSpot);
+					UINT8 ubBestEnemyPeek = 0;
+					BOOLEAN fBestAmbushEngage = FALSE;
+
+					for (UINT8 ubAdj = 0; ubAdj < opp.ubAdjCount; ubAdj++)
+					{
+						if (!(subSeekOppSafeAdjMask[uiIdx] & (UINT8)(1u << ubAdj)))
+						{
+							continue;
+						}
+						if (!IsSeekPeekDirection(opp.ubAdjDir[ubAdj], ubDirFromOpp))
+						{
+							continue;
+						}
+
+						INT32 sOppPeek = opp.sAdjGridNo[ubAdj];
+						if (sOppPeek == sSpot && bThreatLevel == bLevel)
+						{
+							continue;
+						}
+
+						INT16 sPeekDist = (INT16)PythSpacesAway(sSpot, sOppPeek);
+						if (sPeekDist > siSeekMyMaxRange)
+						{
+							continue;
+						}
+						INT16 sPeekVis = GetAIFastVisDist(pSoldier, &sSeekFastMyStats, sOppPeek, bThreatLevel, FALSE);
+						if (sPeekDist > sPeekVis)
+						{
+							continue;
+						}
+						if (!FastLOS25D(sSpot, bLevel, ANIM_STAND, sOppPeek, bThreatLevel, ANIM_STAND, sPeekVis, FALSE))
+						{
+							continue;
+						}
+
+						INT16 sPeekMaxVis = GetAIFastVisDist(pSoldier, &sSeekFastMyStats, sOppPeek, bThreatLevel, TRUE);
+						BOOLEAN fAmbushEngage = FALSE;
+						UINT8 ubAmbush = CalcSeekFastPairScoreFromLOS(
+							sSeekFastMyStats, sSpot, bLevel, FALSE, siSeekMyMaxRange,
+							sOppPeek, bThreatLevel, sPeekDist, sPeekVis, sPeekMaxVis,
+							TRUE, TRUE, &fAmbushEngage);
+						if (ubAmbush > ubBestEnemyPeek)
+						{
+							ubBestEnemyPeek = ubAmbush;
+							if (fAmbushEngage)
+							{
+								fBestAmbushEngage = TRUE;
+							}
+							if (ubBestEnemyPeek >= SEEK_PEEK_EARLY_EXIT_THRESHOLD)
+							{
+								break;
+							}
+						}
+					}
+
+					UINT8 ubAmbushBlend = BlendSeekAmbush(0, ubBestEnemyPeek);
+					if (ubAmbushBlend > ubValue)
+					{
+						ubValue = ubAmbushBlend;
+						if (fBestAmbushEngage)
+						{
+							fMyCanEngage = TRUE;
+						}
+					}
+				}
+			}
+		}
+
+		if (sfSeekEnhanced)
+		{
+			ubValue = ApplySeekFriendValue(ubValue, suiSeekFriendSupport[uiIdx]);
+
+			if (ubValue > 0)
+			{
+				UINT32 uiOppFlankPct = 100;
+				if (fMyCanEngage &&
+					ubValue >= SEEK_FLANK_MIN_SCORE &&
+					subSeekFriendDirMask[uiIdx] != 0)
+				{
+					uiOppFlankPct = CalcSeekFlankMultiplierPct(subSeekFriendDirMask[uiIdx], AIDirection(sThreatLoc, sSpot));
+				}
+				uiFlankWeightSum += (UINT32)ubValue;
+				uiFlankWeightedPctSum += (UINT32)ubValue * uiOppFlankPct;
+			}
+		}
+
+		if (ubTotalValue < 100)
+		{
+			ubTotalValue += (UINT8)((100 - ubTotalValue) * ubValue / 100);
+		}
+
+		if (!sfSeekEnhanced && ubTotalValue >= 100)
+		{
+			break;
+		}
+	}
+
+	ubTotalValue = min((UINT8)100, ubTotalValue);
+	UINT16 usResult = (UINT16)ubTotalValue;
+	if (sfSeekEnhanced && uiFlankWeightSum > 0)
+	{
+		UINT32 uiAvgFlankPct = (uiFlankWeightedPctSum + uiFlankWeightSum / 2) / uiFlankWeightSum;
+		usResult = (UINT16)(((UINT32)ubTotalValue * uiAvgFlankPct + 50) / 100);
+	}
+
+	if (pusOutValue) *pusOutValue = usResult;
+}
 // sevenfm_AI: end
 
 UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
@@ -2038,12 +3243,11 @@ UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 		return 0;
 	}
 
-	std::pair<INT32, INT8> spotInfo(sSpot, bLevel);
-	std::map<std::pair<INT32, INT8>, UINT8, std::less<>> ::iterator danger_iter = gSpotDangerCache.find(spotInfo);
-
-	if (danger_iter != gSpotDangerCache.end())
+	// sevenfm_AI: O(1) generation-stamped flat lookup for CalcSpotDanger
+	UINT8 ubCachedDanger = 0;
+	if (sSpotDangerCache.TryGet(sSpot, bLevel, &ubCachedDanger))
 	{
-		return danger_iter->second;
+		return ubCachedDanger;
 	}
 
 	// sevenfm_AI: reuse cached opponent list and evaluate 1-step enemy peek when enhanced seek is enabled
@@ -2133,7 +3337,7 @@ UINT8 CalcSpotDanger(SOLDIERTYPE *pSoldier, INT32 sSpot, INT8 bLevel)
 	// sevenfm: limit total danger to 100%
 	ubTotalDanger = min(100, ubTotalDanger);
 
-	gSpotDangerCache[spotInfo] = ubTotalDanger;
+	sSpotDangerCache.Set(sSpot, bLevel, ubTotalDanger);
 
 	return ubTotalDanger;
 }
@@ -2147,12 +3351,11 @@ UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 		return 0;
 	}
 
-	// sevenfm_AI: cache CalcSpotValue per decision alongside CalcSpotDanger
-	std::pair<INT32, INT8> spotInfo(sSpot, bLevel);
-	std::map<std::pair<INT32, INT8>, UINT16>::iterator value_iter = sSpotValueCache.find(spotInfo);
-	if (value_iter != sSpotValueCache.end())
+	// sevenfm_AI: cache CalcSpotValue per decision alongside CalcSpotDanger using flat array
+	UINT16 usCachedValue = 0;
+	if (sSpotValueCache.TryGet(sSpot, bLevel, &usCachedValue))
 	{
-		return value_iter->second;
+		return usCachedValue;
 	}
 
 	// sevenfm_AI: reuse cached opponent list, flat direct-attack memoization, asymmetric 1-step corner peek, and flanking multiplier
@@ -2160,7 +3363,7 @@ UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 
 	if (suiCoverOpponentCount == 0)
 	{
-		sSpotValueCache[spotInfo] = 0;
+		sSpotValueCache.Set(sSpot, bLevel, 0);
 		return 0;
 	}
 
@@ -2357,7 +3560,7 @@ UINT16 CalcSpotValue(SOLDIERTYPE* pSoldier, INT32 sSpot, INT8 bLevel)
 		usResult = (UINT16)(((UINT32)ubTotalValue * uiAvgFlankPct + 50) / 100);
 	}
 
-	sSpotValueCache[spotInfo] = usResult;
+	sSpotValueCache.Set(sSpot, bLevel, usResult);
 
 	return usResult;
 }
@@ -2680,7 +3883,8 @@ BOOLEAN UseSightCoverAdvance( SOLDIERTYPE *pSoldier )
 			pSoldier->aiData.bShock > 0 ||
 			AICheckDefense(pSoldier) ||
 			CorpseWarning(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) || 			
-			CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) > 0 ||
+			// sevenfm_AI: early-exit query
+			AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) ||
 			CountCorpses(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE, TRUE) > 0)
 		{
 			return TRUE;
@@ -2690,7 +3894,8 @@ BOOLEAN UseSightCoverAdvance( SOLDIERTYPE *pSoldier )
 		if( pSoldier->aiData.bUnderFire || 
 			pSoldier->aiData.bShock > 0 ||
 			CorpseWarning(pSoldier, pSoldier->sGridNo, pSoldier->pathing.bLevel) ||
-			CountTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) > 0 ||
+			// sevenfm_AI: early-exit query
+			AIQuery::HasTeamUnderAttack(pSoldier->bTeam, pSoldier->sGridNo, TACTICAL_RANGE) ||
 			CountCorpses(pSoldier, pSoldier->sGridNo, TACTICAL_RANGE, TRUE) > 0)
 		{
 			return TRUE;

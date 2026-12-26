@@ -364,7 +364,7 @@ BOOLEAN WasPrevBulletATracer( SOLDIERTYPE *pSoldier, OBJECTTYPE *pWeapon );
 // GetVisionRangeBonus applies to all light levels
 // GetNightVisionRangeBonus: bLightLevel > NORMAL_LIGHTLEVEL_DAY, above ground only
 // GetCaveVisionRangeBonus: bLightLevel > NORMAL_LIGHTLEVEL_DAY, underground only
-// GetDayVisionRangeBonus: NORMAL_LIGHTLEVEL_DAY <= bLightLevel < NORMAL_LIGHTLEVEL_NIGHT
+// GetDayVisionRangeBonus: bLightLevel < NORMAL_LIGHTLEVEL_NIGHT (blends into BrightLight below NORMAL_LIGHTLEVEL_DAY)
 // GetBrightLightVisionRangeBonus: bLightLevel < NORMAL_LIGHTLEVEL_DAY
 // (remember: darker is higher!)
 INT16 GetTotalVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sSpot, INT8 bLevel);
@@ -529,6 +529,8 @@ BOOLEAN UseTotalMedicalKitPoints( SOLDIERTYPE * pSoldier, UINT16 usPointsToConsu
 FLOAT GetItemCooldownModificator( OBJECTTYPE * pObj );
 FLOAT GetItemCooldownFactor( OBJECTTYPE * pObj );
 void  GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, std::map<INT8, OBJECTTYPE*>& arScopeMap);
+// sevenfm_AI: zero-allocation stack-array overload for hot callers (expects OBJECTTYPE* array of NUM_SCOPE_MODES elements)
+void  GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, OBJECTTYPE** arScopeList);
 
 // sevenfm: check if item can use scope mode
 BOOLEAN CanUseScopeMode(UINT16 usItem);

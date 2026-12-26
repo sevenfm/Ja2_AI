@@ -26,9 +26,15 @@
     <ClInclude Include="ai.h" />
     <ClInclude Include="AIInternals.h" />
     <ClInclude Include="AIList.h" />
+    <ClInclude Include="AISoldierQuery.h" />
+    <ClInclude Include="AISoldierQueryCore.h" />
     <ClInclude Include="DecideActionBase.h" />
     <ClInclude Include="NPC.h" />
     <ClInclude Include="QuestDebug.h" />
+    <ClInclude Include="..\Feature\AIVisibilityMap\AIVisibilityGrid.h" />
+    <ClInclude Include="..\Feature\AIVisibilityMap\AIVisibilityMap.h" />
+    <ClInclude Include="..\Feature\AIComplexity\AIComplexity.h" />
+    <ClInclude Include="..\Feature\AIComplexity\AIComplexityCore.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AICoverTerrain.cpp" />
@@ -36,6 +42,7 @@
     <ClCompile Include="AIMain.cpp" />
     <ClCompile Include="AIOpponents.cpp" />
     <ClCompile Include="AIRolesWeapons.cpp" />
+    <ClCompile Include="AISoldierQuery.cpp" />
     <ClCompile Include="AITeamSituation.cpp" />
     <ClCompile Include="AIUtils.cpp" />
     <ClCompile Include="Attacks.cpp" />
@@ -59,6 +66,9 @@
     <ClCompile Include="Realtime.cpp" />
     <ClCompile Include="TankDecideAction.cpp" />
     <ClCompile Include="ZombieDecideAction.cpp" />
+    <ClCompile Include="..\Feature\AIVisibilityMap\AIVisibilityGrid.cpp" />
+    <ClCompile Include="..\Feature\AIVisibilityMap\AIVisibilityMap.cpp" />
+    <ClCompile Include="..\Feature\AIComplexity\AIComplexity.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{B369A125-E62E-46AE-9285-58003D688301}</ProjectGuid>

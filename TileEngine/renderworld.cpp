@@ -1129,7 +1129,42 @@ inline UINT16* GetShadeTable(LEVELNODE* pNode, SOLDIERTYPE* pSoldier, SOLDIERTYP
 }
 
 
-void RenderTiles(UINT32 uiFlags, INT32 iStartPointX_M, INT32 iStartPointY_M, INT32 iStartPointX_S, INT32 iStartPointY_S, INT32 iEndXS, INT32 iEndYS, UINT8 ubNumLevels, UINT32 *puiLevels, UINT16 *psLevelIDs )
+// sevenfm_AI: reuse logical body type matches across dirty and drawing passes of one render (ported from 1dot13)
+class RenderBodyTypes
+{
+	UINT8 resolved[TOTAL_SOLDIERS];
+	LogicalBodyTypes::BodyType* matches[TOTAL_SOLDIERS];
+
+public:
+	RenderBodyTypes()
+	{
+		memset( resolved, 0, sizeof(resolved) );
+		memset( matches, 0, sizeof(matches) );
+	}
+
+	LogicalBodyTypes::BodyType* Find( SOLDIERTYPE* soldier )
+	{
+		if ( gGameSettings.fOptions[TOPTION_USE_LOGICAL_BODYTYPES] != TRUE )
+			return NULL;
+
+		const UINT16 id = soldier->ubID;
+		LogicalBodyTypes::BodyTypeDB& db = LogicalBodyTypes::BodyTypeDB::Instance();
+		if ( id >= TOTAL_SOLDIERS || MercPtrs[id] != soldier )
+			return db.Find( soldier );
+
+		if ( !resolved[id] )
+		{
+			matches[id] = db.Find( soldier );
+			resolved[id] = 1;
+		}
+		return matches[id];
+	}
+};
+
+static void RenderStaticWorldRect(INT16 sLeft, INT16 sTop, INT16 sRight, INT16 sBottom, BOOLEAN fDynamicsToo, RenderBodyTypes& bodyTypes);
+static void RenderDynamicWorld(RenderBodyTypes& bodyTypes);
+
+static void RenderTiles(UINT32 uiFlags, INT32 iStartPointX_M, INT32 iStartPointY_M, INT32 iStartPointX_S, INT32 iStartPointY_S, INT32 iEndXS, INT32 iEndYS, UINT8 ubNumLevels, UINT32 *puiLevels, UINT16 *psLevelIDs, RenderBodyTypes *pBodyTypes = NULL )
 {
 
 //#if 0
@@ -2133,16 +2168,12 @@ void RenderTiles(UINT32 uiFlags, INT32 iStartPointX_M, INT32 iStartPointY_M, INT
 
 
 								using namespace LogicalBodyTypes;
-								static BodyTypeDB* bodyTypeDB = &BodyTypeDB::Instance();
-								static Layers::LayerPropertiesVector::size_type numLayers = max(1, Layers::Instance().GetCount()); //defaults to 1 in case the layers.xml file could not be read
-								// TODO: should find a better place to determine the logical body type. This function gets called like a gazillion times
-								// every render cycle and the find provedure will get quite expensive at later stages (lots of logical body types, animations and filters!)
-								// Should only be done once every cycle, or better yet, only and directly after a SOLDIERTYPE object has been altered (if at all possible)!
+								// sevenfm_AI: reuse per-render body type resolution across dirty and drawing passes (ported from 1dot13)
 								BodyType* bt = NULL;
-								if ((gGameSettings.fOptions[TOPTION_USE_LOGICAL_BODYTYPES] == TRUE)
-									&& (uiRowFlags == TILES_DYNAMIC_MERCS || uiRowFlags == TILES_DYNAMIC_HIGHMERCS || uiRowFlags == TILES_DYNAMIC_STRUCT_MERCS))
+								if ( pSoldier != NULL && pBodyTypes != NULL &&
+									(uiRowFlags == TILES_DYNAMIC_MERCS || uiRowFlags == TILES_DYNAMIC_HIGHMERCS || uiRowFlags == TILES_DYNAMIC_STRUCT_MERCS) )
 								{
-									bt = bodyTypeDB->Find(pSoldier);
+									bt = pBodyTypes->Find( pSoldier );
 								}
 								UINT16* pDefaultShadeTable = pShadeTable;
 								RECT backRect; // Actually only needed if uiFlags & TILES_DIRTY, but must be initialized with values that make sense for the comparisons.
@@ -3216,6 +3247,7 @@ void RenderWorld( )
 TILE_ELEMENT					*TileElem;
 TILE_ANIMATION_DATA		*pAnimData;
 UINT32 cnt = 0;
+	RenderBodyTypes bodyTypes;
 
 	gfRenderFullThisFrame = FALSE;
 
@@ -3301,7 +3333,7 @@ UINT32 cnt = 0;
 
 		if ( (gRenderFlags&RENDER_FLAG_NOZ ) )
 		{
-			RenderStaticWorldRect( gsVIEWPORT_START_X, gsVIEWPORT_START_Y, gsVIEWPORT_END_X, gsVIEWPORT_END_Y, FALSE );
+			RenderStaticWorldRect( gsVIEWPORT_START_X, gsVIEWPORT_START_Y, gsVIEWPORT_END_X, gsVIEWPORT_END_Y, FALSE, bodyTypes );
 
 		}
 		else
@@ -3327,7 +3359,7 @@ UINT32 cnt = 0;
 
 	if ( gfScrollInertia == FALSE || (gRenderFlags&RENDER_FLAG_NOZ ) || (gRenderFlags&RENDER_FLAG_FULL ) || (gRenderFlags&RENDER_FLAG_MARKED ) )
 	{
-		RenderDynamicWorld( );
+		RenderDynamicWorld( bodyTypes );
 
 ///////////////////////////////////////////////////////////
 
@@ -3408,6 +3440,12 @@ UINT32 cnt = 0;
 //ok tutaj jest renderowane przy przesuwaniu
 void RenderStaticWorldRect(INT16 sLeft, INT16 sTop, INT16 sRight, INT16 sBottom, BOOLEAN fDynamicsToo )
 {
+	RenderBodyTypes bodyTypes;
+	RenderStaticWorldRect( sLeft, sTop, sRight, sBottom, fDynamicsToo, bodyTypes );
+}
+
+static void RenderStaticWorldRect(INT16 sLeft, INT16 sTop, INT16 sRight, INT16 sBottom, BOOLEAN fDynamicsToo, RenderBodyTypes& bodyTypes )
+{
 	UINT32		uiLevelFlags[10];
 	UINT16		sLevelIDs[10];
 	UINT32		uiDestPitchBYTES;
@@ -3467,7 +3505,7 @@ void RenderStaticWorldRect(INT16 sLeft, INT16 sTop, INT16 sRight, INT16 sBottom,
 
 	sLevelIDs[0]    = RENDER_DYNAMIC_MERCS;
 	//sLevelIDs[1]		= RENDER_DYNAMIC_HIGHMERCS;
-	RenderTiles( 0, gsStartPointX_M, gsStartPointY_M, gsStartPointX_S, gsStartPointY_S, gsEndXS, gsEndYS, 1, uiLevelFlags, sLevelIDs );
+	RenderTiles( 0, gsStartPointX_M, gsStartPointY_M, gsStartPointX_S, gsStartPointY_S, gsEndXS, gsEndYS, 1, uiLevelFlags, sLevelIDs, &bodyTypes );
 
 
 	if ( fDynamicsToo )
@@ -3492,7 +3530,7 @@ void RenderStaticWorldRect(INT16 sLeft, INT16 sTop, INT16 sRight, INT16 sBottom,
 		sLevelIDs[6]    = RENDER_DYNAMIC_ROOF;
 		sLevelIDs[7]    = RENDER_DYNAMIC_HIGHMERCS;
 		sLevelIDs[8]    = RENDER_DYNAMIC_ONROOF;
-		RenderTiles( 0, gsLStartPointX_M, gsLStartPointY_M, gsLStartPointX_S, gsLStartPointY_S, gsLEndXS, gsLEndYS, 9, uiLevelFlags , sLevelIDs );
+		RenderTiles( 0, gsLStartPointX_M, gsLStartPointY_M, gsLStartPointX_S, gsLStartPointY_S, gsLEndXS, gsLEndYS, 9, uiLevelFlags , sLevelIDs, &bodyTypes );
 
 
 		SumAddiviveLayerOptimization( );
@@ -3625,6 +3663,12 @@ void RenderMarkedWorld(void)
 
 void RenderDynamicWorld(  )
 {
+	RenderBodyTypes bodyTypes;
+	RenderDynamicWorld( bodyTypes );
+}
+
+static void RenderDynamicWorld( RenderBodyTypes& bodyTypes )
+{
 	UINT8		ubNumLevels;
 	UINT32	uiLevelFlags[ 10 ];
 	UINT16	sLevelIDs[ 10 ];
@@ -3685,7 +3729,7 @@ void RenderDynamicWorld(  )
 		ubNumLevels = 9;
 	}
 
-	RenderTiles(TILES_DIRTY, gsStartPointX_M, gsStartPointY_M, gsStartPointX_S, gsStartPointY_S, gsEndXS, gsEndYS, ubNumLevels, uiLevelFlags, sLevelIDs );
+	RenderTiles(TILES_DIRTY, gsStartPointX_M, gsStartPointY_M, gsStartPointX_S, gsStartPointY_S, gsEndXS, gsEndYS, ubNumLevels, uiLevelFlags, sLevelIDs, &bodyTypes );
 
 	#ifdef JA2EDITOR
 	if( !gfEditMode && !gfAniEditMode )
@@ -3710,7 +3754,7 @@ void RenderDynamicWorld(  )
 	sLevelIDs[3]    = RENDER_DYNAMIC_MERCS;
 	sLevelIDs[4]    = RENDER_DYNAMIC_STRUCTS;
 
-	RenderTiles( 0, gsStartPointX_M, gsStartPointY_M, gsStartPointX_S, gsStartPointY_S, gsEndXS, gsEndYS, 5, uiLevelFlags , sLevelIDs );
+	RenderTiles( 0, gsStartPointX_M, gsStartPointY_M, gsStartPointX_S, gsStartPointY_S, gsEndXS, gsEndYS, 5, uiLevelFlags , sLevelIDs, &bodyTypes );
 
 
 	uiLevelFlags[0] = TILES_DYNAMIC_ROOF;
@@ -3721,7 +3765,7 @@ void RenderDynamicWorld(  )
 	sLevelIDs[1]    = RENDER_DYNAMIC_HIGHMERCS;
 	sLevelIDs[2]    = RENDER_DYNAMIC_ONROOF;
 
-	RenderTiles(0 , gsStartPointX_M, gsStartPointY_M, gsStartPointX_S, gsStartPointY_S, gsEndXS, gsEndYS, 3, uiLevelFlags, sLevelIDs );
+	RenderTiles(0 , gsStartPointX_M, gsStartPointY_M, gsStartPointX_S, gsStartPointY_S, gsEndXS, gsEndYS, 3, uiLevelFlags, sLevelIDs, &bodyTypes );
 
 	uiLevelFlags[0] = TILES_DYNAMIC_TOPMOST;
 	sLevelIDs[0]    = RENDER_DYNAMIC_TOPMOST;

@@ -40,6 +40,10 @@
 #include "Boxing.h"
 #include "Render Fun.h"
 #include "Meanwhile.h"
+#include "Feature/WindowPathing/WindowPathing.h"
+#include "Feature/JumpOverPathing/JumpOverPathing.h"
+#include "Feature/WireFencePathing/WireFencePathing.h"
+#include "Feature/BinocsRecon/BinocsRecon.h"
 //rain
 //#define BREATH_GAIN_REDUCTION_PER_RAIN_INTENSITY 25
 //end rain
@@ -110,9 +114,39 @@ INT16 TerrainActionPoints(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, INT8 
 	{
 		sSwitchValue = gTileTypeMovementCost[gpWorldLevelData[sGridNo].ubTerrainID];
 	}
+	// sevenfm_AI: expose underlying terrain cost for eligible AI cuttable wire-fence/concertina steps
+	else if (sSwitchValue == TRAVELCOST_OBSTACLE &&
+		WireFencePathing::IsSoldierCutFenceStep(pSoldier, sGridNo, bDir, bLevel, pSoldier->usMovementMode, NULL))
+	{
+		sSwitchValue = gTileTypeMovementCost[gpWorldLevelData[sGridNo].ubTerrainID];
+	}
+
+	// sevenfm_AI: return fence-hop AP cost for eligible AI 2-tile jump-over steps
+	if ((bDir == NORTH || bDir == EAST || bDir == SOUTH || bDir == WEST) &&
+		sSwitchValue != TRAVELCOST_FENCE &&
+		sSwitchValue != TRAVELCOST_WALL)
+	{
+		INT32 sFromGridNo = NewGridNo(sGridNo, DirectionInc(gOppositeDirection[bDir]));
+		if (JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sFromGridNo, sGridNo, bDir, bLevel, pSoldier->usMovementMode, TRUE))
+		{
+			if (FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
+				return(GetAPsToJumpFence(pSoldier, TRUE));
+			else
+				return(GetAPsToJumpFence(pSoldier, FALSE));
+		}
+	}
 
 	if (sSwitchValue >= TRAVELCOST_BLOCKED && sSwitchValue != TRAVELCOST_DOOR)
 	{
+		// sevenfm_AI: return window-jump AP cost for eligible AI window steps
+		if (sSwitchValue == TRAVELCOST_WALL &&
+			WindowPathing::IsSoldierWindowStep(pSoldier, sGridNo, bDir, bLevel, pSoldier->usMovementMode, NULL))
+		{
+			if (FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
+				return(GetAPsToJumpThroughWindows(pSoldier, TRUE));
+			else
+				return(GetAPsToJumpThroughWindows(pSoldier, FALSE));
+		}
 		return(-1);	// Cost too much to be considered!
 	}
 
@@ -260,6 +294,18 @@ INT16 TerrainBreathPoints(SOLDIERTYPE * pSoldier, INT32 sGridNo, INT8 bDir, UINT
 		ubMovementCost = TRAVELCOST_FLAT;
 	}
 
+	// sevenfm_AI: use fence-hop BP cost for eligible AI 2-tile jump-over steps
+	if ((bDir == NORTH || bDir == EAST || bDir == SOUTH || bDir == WEST) &&
+		ubMovementCost != TRAVELCOST_FENCE &&
+		ubMovementCost != TRAVELCOST_WALL)
+	{
+		INT32 sFromGridNo = NewGridNo(sGridNo, DirectionInc(gOppositeDirection[bDir]));
+		if (JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sFromGridNo, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, TRUE))
+		{
+			ubMovementCost = TRAVELCOST_FENCE;
+		}
+	}
+
 	switch (ubMovementCost)
 	{
 	case TRAVELCOST_DIRTROAD:
@@ -284,6 +330,22 @@ INT16 TerrainBreathPoints(SOLDIERTYPE * pSoldier, INT32 sGridNo, INT8 bDir, UINT
 		{
 			iPoints = APBPConstants[BP_MOVEMENT_FLAT];
 			break;
+		}
+		// sevenfm_AI: return window-jump BP cost for eligible AI window steps
+		if (ubMovementCost == TRAVELCOST_WALL &&
+			WindowPathing::IsSoldierWindowStep(pSoldier, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, NULL))
+		{
+			if (FindBackpackOnSoldier(pSoldier) != ITEM_NOT_FOUND)
+				iPoints = APBPConstants[BP_JUMPFENCEBPACK];
+			else
+				iPoints = APBPConstants[BP_JUMPFENCE];
+			break;
+		}
+		// sevenfm_AI: return wirecutter BP cost for eligible AI cut-fence steps
+		if (ubMovementCost == TRAVELCOST_OBSTACLE &&
+			WireFencePathing::IsSoldierCutFenceStep(pSoldier, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, NULL))
+		{
+			return(APBPConstants[BP_USEWIRECUTTERS]);
 		}
 		/*
 		#ifdef TESTVERSION
@@ -444,7 +506,39 @@ INT16 ActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, UINT16 us
 	// r8635
 	// silversurfer: after we jump over a fence we end in crouched stance so we have to spend AP to get back to the original stance.
 	// Also we have to spend AP to get up before jumping.
-	if (sSwitchValue == TRAVELCOST_FENCE)
+	// sevenfm_AI: reject wall steps that are not eligible for the requested movement mode (e.g. CRAWLING)
+	if (sSwitchValue == TRAVELCOST_WALL &&
+		!WindowPathing::IsSoldierWindowStep(pSoldier, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, NULL))
+	{
+		return 100;
+	}
+
+	// sevenfm_AI: detect eligible AI 2-tile jump-over or wire-fence cut step (and reject blocked obstacles when ineligible)
+	BOOLEAN fJumpOverStep = FALSE;
+	BOOLEAN fCutFenceStep = FALSE;
+	if ((bDir == NORTH || bDir == EAST || bDir == SOUTH || bDir == WEST) &&
+		sSwitchValue != TRAVELCOST_FENCE &&
+		sSwitchValue != TRAVELCOST_WALL)
+	{
+		INT32 sFromGridNo = NewGridNo(sGridNo, DirectionInc(gOppositeDirection[bDir]));
+		fJumpOverStep = JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sFromGridNo, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, TRUE);
+		if (!fJumpOverStep && sSwitchValue == TRAVELCOST_OBSTACLE)
+		{
+			fCutFenceStep = WireFencePathing::IsSoldierCutFenceStep(pSoldier, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, NULL);
+		}
+	}
+	if (sSwitchValue == TRAVELCOST_OBSTACLE && !fJumpOverStep && !fCutFenceStep)
+	{
+		return 100;
+	}
+
+	if (fCutFenceStep)
+	{
+		usMovementMode = SWATTING;
+	}
+
+	// sevenfm_AI: treat eligible AI window and 2-tile jump-over steps identically to fences for stance-transition APs
+	if (sSwitchValue == TRAVELCOST_FENCE || sSwitchValue == TRAVELCOST_WALL || fJumpOverStep)
 	{
 		switch (usMovementMode)
 		{
@@ -605,6 +699,11 @@ INT16 ActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, UINT16 us
 		{
 			sPoints += GetAPsToOpenDoor(pSoldier) + GetAPsToOpenDoor(pSoldier); // Include open and close costs!
 		}
+		// sevenfm_AI: include wirecutter AP cost for cutting an uncut wire fence / concertina
+		if (fCutFenceStep)
+		{
+			sPoints += GetAPsToCutFence(pSoldier);
+		}
 		///////////////////////////////////////////////////////////////////////////////////////////////////////////
 	}
 
@@ -654,7 +753,27 @@ INT16 EstimateActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, U
 	// Get switch value...
 	sSwitchValue = gubWorldMovementCosts[sGridNo][bDir][pSoldier->pathing.bLevel];
 
-	if (sSwitchValue == TRAVELCOST_FENCE)
+	// sevenfm_AI: detect eligible AI 2-tile jump-over step for running restart AP cost
+	BOOLEAN fJumpOverStep = FALSE;
+	if ((bPathIndex + 1) < bPathLength &&
+		(bDir == NORTH || bDir == EAST || bDir == SOUTH || bDir == WEST) &&
+		sSwitchValue != TRAVELCOST_FENCE &&
+		sSwitchValue != TRAVELCOST_WALL)
+	{
+		INT32 sFromGridNo = NewGridNo(sGridNo, DirectionInc(gOppositeDirection[bDir]));
+		fJumpOverStep = JumpOverPathing::IsSoldierJumpOverStep(pSoldier, sFromGridNo, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, TRUE);
+	}
+
+	// sevenfm_AI: begin - include single-step running restart cost for AI window jumps
+	if (sSwitchValue == TRAVELCOST_WALL &&
+		WindowPathing::IsSoldierWindowStep(pSoldier, sGridNo, bDir, pSoldier->pathing.bLevel, usMovementMode, NULL))
+	{
+		if ((bPathIndex + 1) < bPathLength && usMovementMode == RUNNING)
+		{
+			sPoints += GetAPsStartRun(pSoldier);
+		}
+	}
+	else if (sSwitchValue == TRAVELCOST_FENCE || fJumpOverStep)
 	{
 		// If we are changing stance ( either before or after getting there....
 		// We need to reflect that...
@@ -770,6 +889,10 @@ void DeductPoints(SOLDIERTYPE *pSoldier, INT16 sAPCost, INT32 iBPCost, UINT8 ubI
 		// Flugente: if we spend AP, then spotter status ends
 		if(pSoldier->IsSpotting())
 			pSoldier->StopSpotting();
+
+		// sevenfm_AI: stop binoculars watching mode when spending AP
+		if (BinocsRecon::IsWatching(pSoldier))
+			BinocsRecon::StopWatching(pSoldier);
 
 		// sevenfm: stop listening if APs spent
 		//pSoldier->usSkillCounter[SOLDIER_COUNTER_LISTEN_TURNS] = 0;
@@ -4489,7 +4612,9 @@ INT32 GetBPCostForRecoilkick(SOLDIERTYPE * pSoldier)
 	// sevenfm: scale kick power with energy left
 	iKickPower = iKickPower * min(100, pSoldier->bBreath) / 100;
 
-	UINT32 usItem = pSoldier->inv[pSoldier->ubAttackingHand].usItem;
+	// sevenfm_AI: resolve underbarrel weapon via GetUsedWeapon when checking flamethrower recoil kick
+	OBJECTTYPE *pUsedWeapon = pSoldier->GetUsedWeapon(&pSoldier->inv[pSoldier->ubAttackingHand]);
+	UINT32 usItem = (pUsedWeapon != NULL && pUsedWeapon->exists()) ? pUsedWeapon->usItem : pSoldier->inv[pSoldier->ubAttackingHand].usItem;
 
 	// sevenfm: rocket launchers should not produce much recoil kick
 	if (Item[usItem].rocketlauncher)
@@ -4498,8 +4623,9 @@ INT32 GetBPCostForRecoilkick(SOLDIERTYPE * pSoldier)
 	}
 
 	// sevenfm: flamethrower should not produce much recoil kick
-	if (usItem == FLAMETHROWER || 
-		AmmoTypes[pSoldier->inv[pSoldier->ubAttackingHand][0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)
+	if (usItem == FLAMETHROWER ||
+		(pUsedWeapon != NULL && pUsedWeapon->exists() &&
+		(AmmoTypes[(*pUsedWeapon)[0]->data.gun.ubGunAmmoType].ammoflag & AMMOFLAG_FLAME)))
 	{
 		iKickPower /= 4;
 	}

@@ -58,6 +58,7 @@
 	#include "Map Information.h"
 	#include "ai.h"					// sevenfm
 	#include "DisplayCover.h"
+	#include "Feature/BinocsRecon/BinocsRecon.h"
 
 #ifdef JA2UB
 #include "Ja25_Tactical.h"
@@ -8226,6 +8227,8 @@ void SwapHandItems( SOLDIERTYPE * pSoldier )
 
 	// stop spotting
 	pSoldier->StopSpotting();
+	// sevenfm_AI: stop binoculars watching mode on hand swap
+	BinocsRecon::StopWatching(pSoldier);
 	// stop focusing
 	pSoldier->StopFocusing();
 
@@ -10632,143 +10635,33 @@ INT16 GetPercentBurstFireAPReduction( OBJECTTYPE * pObj )
 }
 
 
-INT16 GetVisionRangeBonus(SOLDIERTYPE * pSoldier, INT32 sSpot, INT8 bLevel)
+// sevenfm_AI: begin - single-pass multi-channel vision bonus helpers and packed UINT64 cache key
+enum VisionChannelMask
 {
-	Assert(pSoldier);
+	VISION_MASK_GENERAL      = 1 << 0,
+	VISION_MASK_NIGHT        = 1 << 1,
+	VISION_MASK_CAVE         = 1 << 2,
+	VISION_MASK_DAY          = 1 << 3,
+	VISION_MASK_BRIGHT_LIGHT = 1 << 4
+};
 
-	INT16	sBonus = 0;
-	INT16	sItemBonus;
-	OBJECTTYPE *pObj;
-	UINT16	usItem;
-	INVTYPE *pItem;
+static BOOLEAN IsOpticalScopeItem(UINT16 usItem)
+{
+	return (IsAttachmentClass(usItem, AC_SCOPE) || Item[usItem].scopemagfactor > 1.0f) ? TRUE : FALSE;
+}
 
-	INT16 sScopebonus = 0;
-	INT16 sHandBonus = 0;
+static BOOLEAN HasRequiredVisionBatteries(OBJECTTYPE *pObj, OBJECTTYPE *pHostObj)
+{
+	if (!Item[pObj->usItem].needsbatteries)
+		return TRUE;
 
-	BOOLEAN fScope = FALSE;
-	BOOLEAN fBinocs = FALSE;
-	BOOLEAN fUseCowitnessSight = FALSE;
+	if (FindAttachedBatteries(pObj) != NULL)
+		return TRUE;
 
-	//INT16 sBaseDistance = TACTICAL_RANGE / 2;
-	//INT16 sDistance = TileIsOutOfBounds(sSpot) ? sBaseDistance : max(sBaseDistance, PythSpacesAway(pSoldier->sGridNo, sSpot));
-	//UINT8 ubWatchTurns = sDistance / sBaseDistance;
-	//UINT8 ubWatchTurns = 1;
-	//UINT8 ubWatchPoints = TileIsOutOfBounds(sSpot) ? 0 : GetWatchedLocPoints(pSoldier->ubID, sSpot, bLevel);
-	BOOLEAN fWatchedBonus = FALSE;	// !pSoldier->IsFocusing() && ubWatchPoints >= ubWatchTurns
+	if (pHostObj != NULL && pHostObj != pObj && FindAttachedBatteries(pHostObj) != NULL)
+		return TRUE;
 
-	// scope bonus (only when focusing or checking for max vision or OCTH scope bonus)
-	if (WeaponReady(pSoldier) && (gbForceWeaponReady || pSoldier->IsFocusing(sSpot, bLevel) || fWatchedBonus))
-	{
-		// SANDRO - added scouting check		
-		pObj = &(pSoldier->inv[HANDPOS]);
-
-		if (pObj->exists())
-		{
-			if (gGameExternalOptions.fScopeModes)
-			{
-				if (CanUseScopeMode(pObj->usItem))
-				{
-					// Flugente: check for scope mode
-					std::map<INT8, OBJECTTYPE*> ObjList;
-					GetScopeLists(pSoldier, pObj, ObjList);
-
-					// only use scope mode if gun is in hand, otherwise an error might occur!
-					if (pSoldier->bScopeMode != USE_ALT_WEAPON_HOLD && ObjList[pSoldier->bScopeMode] != NULL)
-					{
-						// now apply the bonus from the scope we use
-						sScopebonus += BonusReduceMore(Item[ObjList[pSoldier->bScopeMode]->usItem].visionrangebonus, (*ObjList[pSoldier->bScopeMode])[0]->data.objectStatus);
-						fScope = TRUE;
-
-						if (IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SIGHT) || IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SCOPE))
-							fUseCowitnessSight = TRUE;
-					}
-				}
-
-				for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
-				{
-					// add boni only from non-scope items
-					if (iter->exists() && !IsAttachmentClass(iter->usItem, AC_SCOPE_MODE) && (!IsAttachmentClass(iter->usItem, AC_EXTERNAL) || fUseCowitnessSight))
-					{
-						sScopebonus += BonusReduceMore(Item[iter->usItem].visionrangebonus, (*iter)[0]->data.objectStatus);
-					}
-				}
-
-			}
-			else
-			{
-				for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
-				{
-					if (iter->exists())
-					{
-						sScopebonus += BonusReduceMore(Item[iter->usItem].visionrangebonus, (*iter)[0]->data.objectStatus);
-						if (IsAttachmentClass(iter->usItem, AC_SCOPE_MODE))
-							fScope = TRUE;
-					}
-				}
-			}
-
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
-			{
-				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
-			}
-			sBonus += sScopebonus;
-		}		
-	}
-
-	// binocs/scope in hand
-	if (gbForceBinocsReady || pSoldier->IsSpotting(sSpot, bLevel))
-	{
-		pObj = &(pSoldier->inv[HANDPOS]);
-
-		if (pObj->exists())
-		{
-			usItem = pObj->usItem;
-			pItem = &(Item[usItem]);
-
-			// Snap (TODO): binoculars and such should not be active by default
-			if ((pItem->usItemClass & IC_MISC) &&
-				!(pItem->usItemClass & IC_ARMOUR || pItem->usItemClass & IC_FACE) &&
-				!IsWeapon(usItem) &&
-				(!Item[usItem].needsbatteries || FindAttachedBatteries(pObj)))
-			{
-				sItemBonus = BonusReduceMore(pItem->visionrangebonus, (*pObj)[0]->data.objectStatus);
-
-				sHandBonus += sItemBonus;
-				if (pItem->visionrangebonus > 0 || pItem->dayvisionrangebonus > 0 || pItem->brightlightvisionrangebonus > 0 || pItem->nightvisionrangebonus > 0 || pItem->cavevisionrangebonus > 0)
-					fBinocs = TRUE;
-			}			
-		}
-
-		sBonus += sHandBonus;
-	}
-
-	// gear bonus
-	for (int i = HELMETPOS; i <= HEAD2POS; ++i)
-	{
-		if (i == VESTPOS || i == LEGPOS)
-			continue;
-
-		pObj = &(pSoldier->inv[i]);
-
-		if (pObj->exists() && !IsWeapon(pObj->usItem))
-		{
-			usItem = pObj->usItem;
-			pItem = &(Item[usItem]);
-
-			// sevenfm: check batteries
-			if (Item[usItem].needsbatteries && !FindAttachedBatteries(pObj))
-				continue;
-
-			sItemBonus = BonusReduceMore(pItem->visionrangebonus, (*pObj)[0]->data.objectStatus);
-
-			// sevenfm: apply gear bonus only if not using scope/binocs
-			if (!fScope && !fBinocs && !gbForceWeaponReady && !gbForceWeaponNotReady && !gbForceBinocsReady ||
-				pItem->nightvisionrangebonus <= 0 && pItem->cavevisionrangebonus <= 0)
-				sBonus += sItemBonus;
-		}
-	}
-
-	return sBonus;
+	return FALSE;
 }
 
 // Snap: Scale night vision bonus with light level
@@ -10800,52 +10693,102 @@ INT16 DayBonusScale(INT16 bonus, UINT8 bLightLevel)
 		return 0;
 }
 
-INT16 GetNightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sSpot, INT8 bLevel)
+static INT16 CalcItemVisionBonusForMask(UINT16 usItem, INT16 sStatus, UINT8 bLightLevel, UINT8 ubChannelMask, BOOLEAN fApplyScoutBinocs)
+{
+	INT16 sTotal = 0;
+
+	if (ubChannelMask & VISION_MASK_GENERAL)
+	{
+		INT16 sRaw = Item[usItem].visionrangebonus;
+		if (sRaw != 0)
+			sTotal += BonusReduceMore(sRaw, sStatus);
+	}
+
+	if (ubChannelMask & VISION_MASK_NIGHT)
+	{
+		INT16 sRaw = Item[usItem].nightvisionrangebonus;
+		if (sRaw != 0)
+			sTotal += BonusReduceMore(NightBonusScale(sRaw, bLightLevel), sStatus);
+	}
+
+	if (ubChannelMask & VISION_MASK_CAVE)
+	{
+		INT16 sRaw = Item[usItem].cavevisionrangebonus;
+		if (sRaw != 0)
+			sTotal += BonusReduceMore(NightBonusScale(sRaw, bLightLevel), sStatus);
+	}
+
+	if (ubChannelMask & VISION_MASK_DAY)
+	{
+		INT16 sRaw = Item[usItem].dayvisionrangebonus;
+		if (sRaw != 0 && bLightLevel < NORMAL_LIGHTLEVEL_NIGHT)
+		{
+			INT16 sScaled = (bLightLevel >= NORMAL_LIGHTLEVEL_DAY)
+				? idiv(sRaw * (NORMAL_LIGHTLEVEL_NIGHT - bLightLevel), NORMAL_LIGHTLEVEL_NIGHT - NORMAL_LIGHTLEVEL_DAY)
+				: idiv(sRaw * bLightLevel, NORMAL_LIGHTLEVEL_DAY);
+			INT16 sItemBonus = BonusReduceMore(sScaled, sStatus);
+			if (fApplyScoutBinocs && sItemBonus > 0)
+				sItemBonus += sItemBonus * gSkillTraitValues.usSCSightRangebonusWithBinoculars / 100;
+			sTotal += sItemBonus;
+		}
+	}
+
+	if (ubChannelMask & VISION_MASK_BRIGHT_LIGHT)
+	{
+		INT16 sRaw = Item[usItem].brightlightvisionrangebonus;
+		if (sRaw != 0 && bLightLevel < NORMAL_LIGHTLEVEL_DAY)
+		{
+			INT16 sScaled = idiv(sRaw * (NORMAL_LIGHTLEVEL_DAY - bLightLevel), NORMAL_LIGHTLEVEL_DAY);
+			INT16 sItemBonus = BonusReduceMore(sScaled, sStatus);
+			if (fApplyScoutBinocs && sItemBonus > 0)
+				sItemBonus += sItemBonus * gSkillTraitValues.usSCSightRangebonusWithBinoculars / 100;
+			sTotal += sItemBonus;
+		}
+	}
+
+	return sTotal;
+}
+
+static INT16 CalcVisionRangeBonusForMask(SOLDIERTYPE *pSoldier, UINT8 bLightLevel, UINT8 ubChannelMask, bool fWeaponReady, BOOLEAN fFocusing, BOOLEAN fSpotting)
 {
 	Assert(pSoldier);
 
-	INT16	sBonus = 0;
-	INT16	sItemBonus;
+	INT16 sBonus = 0;
 	OBJECTTYPE *pObj;
-	UINT16	usItem;
+	UINT16 usItem;
 	INVTYPE *pItem;
 
 	INT16 sScopebonus = 0;
-	INT16 sHandBonus = 0;
-
 	BOOLEAN fScope = FALSE;
 	BOOLEAN fBinocs = FALSE;
 	BOOLEAN fUseCowitnessSight = FALSE;
 
-	//INT16 sBaseDistance = TACTICAL_RANGE / 2;
-	//INT16 sDistance = TileIsOutOfBounds(sSpot) ? sBaseDistance : max(sBaseDistance, PythSpacesAway(pSoldier->sGridNo, sSpot));
-	//UINT8 ubWatchTurns = sDistance / sBaseDistance;
-	//UINT8 ubWatchTurns = 1;
-	//UINT8 ubWatchPoints = TileIsOutOfBounds(sSpot) ? 0 : GetWatchedLocPoints(pSoldier->ubID, sSpot, bLevel);
-	BOOLEAN fWatchedBonus = FALSE;	// !pSoldier->IsFocusing() && ubWatchPoints >= ubWatchTurns
-
 	// scope bonus (only when focusing or checking for max vision or OCTH scope bonus)
-	if (WeaponReady(pSoldier) && (gbForceWeaponReady ||	pSoldier->IsFocusing(sSpot, bLevel) || fWatchedBonus))
+	if (fWeaponReady && (gbForceWeaponReady || fFocusing))
 	{
-		// SANDRO - added scouting check		
 		pObj = &(pSoldier->inv[HANDPOS]);
 
 		if (pObj->exists())
 		{
 			if (gGameExternalOptions.fScopeModes)
-			{				
+			{
 				if (CanUseScopeMode(pObj->usItem))
 				{
-					// Flugente: check for scope mode
-					std::map<INT8, OBJECTTYPE*> ObjList;
+					OBJECTTYPE *ObjList[NUM_SCOPE_MODES];
 					GetScopeLists(pSoldier, pObj, ObjList);
 
-					// only use scope mode if gun is in hand, otherwise an error might occur!
-					if (pSoldier->bScopeMode != USE_ALT_WEAPON_HOLD && ObjList[pSoldier->bScopeMode] != NULL)
+					if (pSoldier->bScopeMode >= 0 && pSoldier->bScopeMode < NUM_SCOPE_MODES && ObjList[pSoldier->bScopeMode] != NULL)
 					{
-						sScopebonus += BonusReduceMore(NightBonusScale(Item[ObjList[pSoldier->bScopeMode]->usItem].nightvisionrangebonus, bLightLevel), (*ObjList[pSoldier->bScopeMode])[0]->data.objectStatus);
-						fScope = TRUE;
-						if (IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SIGHT) || IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SCOPE))
+						OBJECTTYPE *pActiveScope = ObjList[pSoldier->bScopeMode];
+						if (HasRequiredVisionBatteries(pActiveScope, pObj))
+						{
+							sScopebonus += CalcItemVisionBonusForMask(pActiveScope->usItem, (*pActiveScope)[0]->data.objectStatus, bLightLevel, ubChannelMask, FALSE);
+						}
+
+						if (IsOpticalScopeItem(pActiveScope->usItem))
+							fScope = TRUE;
+
+						if (IsAttachmentClass(pActiveScope->usItem, AC_SIGHT) || IsAttachmentClass(pActiveScope->usItem, AC_SCOPE))
 							fUseCowitnessSight = TRUE;
 					}
 				}
@@ -10855,18 +10798,36 @@ INT16 GetNightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 
 					// add boni only from non-scope items
 					if (iter->exists() && !IsAttachmentClass(iter->usItem, AC_SCOPE_MODE) && (!IsAttachmentClass(iter->usItem, AC_EXTERNAL) || fUseCowitnessSight))
 					{
-						sScopebonus += BonusReduceMore(NightBonusScale(Item[iter->usItem].nightvisionrangebonus, bLightLevel), (*iter)[0]->data.objectStatus);
+						if (HasRequiredVisionBatteries(&(*iter), pObj))
+						{
+							sScopebonus += CalcItemVisionBonusForMask(iter->usItem, (*iter)[0]->data.objectStatus, bLightLevel, ubChannelMask, FALSE);
+						}
+
+						if (IsOpticalScopeItem(iter->usItem))
+							fScope = TRUE;
 					}
 				}
 			}
 			else
 			{
+				if (HasRequiredVisionBatteries(pObj, NULL))
+				{
+					sScopebonus += CalcItemVisionBonusForMask(pObj->usItem, (*pObj)[0]->data.objectStatus, bLightLevel, ubChannelMask, FALSE);
+				}
+
+				if (IsOpticalScopeItem(pObj->usItem))
+					fScope = TRUE;
+
 				for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
 				{
 					if (iter->exists())
 					{
-						sScopebonus += BonusReduceMore(NightBonusScale(Item[iter->usItem].nightvisionrangebonus, bLightLevel), (*iter)[0]->data.objectStatus);
-						if (IsAttachmentClass(iter->usItem, AC_SCOPE_MODE))
+						if (HasRequiredVisionBatteries(&(*iter), pObj))
+						{
+							sScopebonus += CalcItemVisionBonusForMask(iter->usItem, (*iter)[0]->data.objectStatus, bLightLevel, ubChannelMask, FALSE);
+						}
+
+						if (IsOpticalScopeItem(iter->usItem))
 							fScope = TRUE;
 					}
 				}
@@ -10881,7 +10842,7 @@ INT16 GetNightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 
 	}
 
 	// binocs/scope in hand
-	if (gbForceBinocsReady || pSoldier->IsSpotting(sSpot, bLevel))
+	if (gbForceBinocsReady || fSpotting)
 	{
 		pObj = &(pSoldier->inv[HANDPOS]);
 
@@ -10894,17 +10855,15 @@ INT16 GetNightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 
 			if ((pItem->usItemClass & IC_MISC) &&
 				!(pItem->usItemClass & IC_ARMOUR || pItem->usItemClass & IC_FACE) &&
 				!IsWeapon(usItem) &&
-				(!Item[usItem].needsbatteries || FindAttachedBatteries(pObj)))
+				HasRequiredVisionBatteries(pObj, NULL))
 			{
-				sItemBonus = BonusReduceMore(NightBonusScale(pItem->nightvisionrangebonus, bLightLevel), (*pObj)[0]->data.objectStatus);
+				BOOLEAN fApplyScoutBinocs = (pSoldier->bSectorZ == 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT)) ? TRUE : FALSE;
+				sBonus += CalcItemVisionBonusForMask(usItem, (*pObj)[0]->data.objectStatus, bLightLevel, ubChannelMask, fApplyScoutBinocs);
 
-				sHandBonus += sItemBonus;
 				if (pItem->visionrangebonus > 0 || pItem->dayvisionrangebonus > 0 || pItem->brightlightvisionrangebonus > 0 || pItem->nightvisionrangebonus > 0 || pItem->cavevisionrangebonus > 0)
 					fBinocs = TRUE;
-			}			
+			}
 		}
-
-		sBonus += sHandBonus;
 	}
 
 	// gear bonus
@@ -10913,141 +10872,6 @@ INT16 GetNightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 
 		if (i == VESTPOS || i == LEGPOS)
 			continue;
 
-		// More optimization
-		pObj = &( pSoldier->inv[i]);
-		if (pObj->exists() && !IsWeapon(pObj->usItem))
-		{
-			usItem = pObj->usItem;
-			pItem = &(Item[usItem]);
-
-			// sevenfm: check batteries
-			if (Item[usItem].needsbatteries && !FindAttachedBatteries(pObj))
-				continue;
-			
-			sItemBonus = BonusReduceMore(NightBonusScale(pItem->nightvisionrangebonus, bLightLevel), (*pObj)[0]->data.objectStatus);
-			// sevenfm: apply gear bonus only if not using scope/binocs
-			if (!fScope && !fBinocs && !gbForceWeaponReady && !gbForceWeaponNotReady && !gbForceBinocsReady ||
-				pItem->nightvisionrangebonus <= 0 && pItem->cavevisionrangebonus <= 0)
-				sBonus += sItemBonus;
-		}
-	}
-
-	return( sBonus );
-}
-
-INT16 GetCaveVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sSpot, INT8 bLevel)
-{
-	Assert(pSoldier);
-
-	INT16	sBonus = 0;
-	INT16	sItemBonus;
-	OBJECTTYPE *pObj;
-	UINT16	usItem;
-	INVTYPE *pItem;
-
-	INT16 sScopebonus = 0;
-	INT16 sHandBonus = 0;
-
-	BOOLEAN fScope = FALSE;
-	BOOLEAN fBinocs = FALSE;
-	BOOLEAN fUseCowitnessSight = FALSE;
-
-	//INT16 sBaseDistance = TACTICAL_RANGE / 2;
-	//INT16 sDistance = TileIsOutOfBounds(sSpot) ? sBaseDistance : max(sBaseDistance, PythSpacesAway(pSoldier->sGridNo, sSpot));
-	//UINT8 ubWatchTurns = sDistance / sBaseDistance;
-	//UINT8 ubWatchTurns = 1;
-	//UINT8 ubWatchPoints = TileIsOutOfBounds(sSpot) ? 0 : GetWatchedLocPoints(pSoldier->ubID, sSpot, bLevel);
-	BOOLEAN fWatchedBonus = FALSE;	// !pSoldier->IsFocusing() && ubWatchPoints >= ubWatchTurns	
-
-	// scope bonus (only when focusing or checking for max vision or OCTH scope bonus)
-	if (WeaponReady(pSoldier) && (gbForceWeaponReady || pSoldier->IsFocusing(sSpot, bLevel) || fWatchedBonus))
-	{
-		// SANDRO - added scouting check		
-		pObj = &(pSoldier->inv[HANDPOS]);
-
-		if (pObj->exists())
-		{
-			if (gGameExternalOptions.fScopeModes)
-			{
-				if (CanUseScopeMode(pObj->usItem))
-				{
-					// Flugente: check for scope mode
-					std::map<INT8, OBJECTTYPE*> ObjList;
-					GetScopeLists(pSoldier, pObj, ObjList);
-
-					// only use scope mode if gun is in hand, otherwise an error might occur!
-					if (pSoldier->bScopeMode != USE_ALT_WEAPON_HOLD && ObjList[pSoldier->bScopeMode] != NULL)
-					{
-						sScopebonus += BonusReduceMore(NightBonusScale(Item[ObjList[pSoldier->bScopeMode]->usItem].cavevisionrangebonus, bLightLevel), (*ObjList[pSoldier->bScopeMode])[0]->data.objectStatus);
-						fScope = TRUE;
-						if (IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SIGHT) || IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SCOPE))
-							fUseCowitnessSight = TRUE;
-					}
-				}
-
-				for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
-				{
-					// add boni only from non-scope items
-					if (iter->exists() && !IsAttachmentClass(iter->usItem, AC_SCOPE_MODE) && (!IsAttachmentClass(iter->usItem, AC_EXTERNAL) || fUseCowitnessSight))
-					{
-						sScopebonus += BonusReduceMore(NightBonusScale(Item[iter->usItem].cavevisionrangebonus, bLightLevel), (*iter)[0]->data.objectStatus);
-					}
-				}
-			}
-			else
-			{
-				for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
-				{
-					if (iter->exists())
-					{
-						sScopebonus += BonusReduceMore(NightBonusScale(Item[iter->usItem].cavevisionrangebonus, bLightLevel), (*iter)[0]->data.objectStatus);
-						if (IsAttachmentClass(iter->usItem, AC_SCOPE_MODE))
-							fScope = TRUE;
-					}
-				}
-			}
-
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
-			{
-				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
-			}
-			sBonus += sScopebonus;
-		}
-	}
-
-	// binocs/scope in hand
-	if (gbForceBinocsReady || pSoldier->IsSpotting(sSpot, bLevel))
-	{
-		pObj = &(pSoldier->inv[HANDPOS]);
-
-		if (pObj->exists())
-		{
-			usItem = pObj->usItem;
-			pItem = &(Item[usItem]);
-
-			if ((pItem->usItemClass & IC_MISC) &&
-				!(pItem->usItemClass & IC_ARMOUR || pItem->usItemClass & IC_FACE) &&
-				!IsWeapon(usItem) &&
-				(!Item[usItem].needsbatteries || FindAttachedBatteries(pObj)))
-			{
-				sItemBonus = BonusReduceMore(NightBonusScale(pItem->cavevisionrangebonus, bLightLevel), (*pObj)[0]->data.objectStatus);
-
-				sHandBonus += sItemBonus;
-				if (pItem->visionrangebonus > 0 || pItem->dayvisionrangebonus > 0 || pItem->brightlightvisionrangebonus > 0 || pItem->nightvisionrangebonus > 0 || pItem->cavevisionrangebonus > 0)
-					fBinocs = TRUE;
-			}
-		}
-
-		sBonus += sHandBonus;
-	}
-	
-	// gear bonus
-	for (int i = HELMETPOS; i <= HEAD2POS; ++i)
-	{
-		if (i == VESTPOS || i == LEGPOS)
-			continue;
-
-		// More optimization
 		pObj = &(pSoldier->inv[i]);
 
 		if (pObj->exists() && !IsWeapon(pObj->usItem))
@@ -11055,388 +10879,91 @@ INT16 GetCaveVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 s
 			usItem = pObj->usItem;
 			pItem = &(Item[usItem]);
 
-			// sevenfm: check batteries
-			if (Item[usItem].needsbatteries && !FindAttachedBatteries(pObj))
+			// suppress NVG/UVG head gear only when actively looking through an optical scope or binoculars
+			if ((fScope || fBinocs) &&
+				(pItem->nightvisionrangebonus > 0 || pItem->cavevisionrangebonus > 0))
 				continue;
 
-			sItemBonus = BonusReduceMore(NightBonusScale( pItem->cavevisionrangebonus, bLightLevel ), (*pObj)[0]->data.objectStatus );
+			// sevenfm: check batteries
+			if (!HasRequiredVisionBatteries(pObj, NULL))
+				continue;
 
-			// sevenfm: apply gear bonus only if not using scope/binocs
-			if (!fScope && !fBinocs && !gbForceWeaponReady && !gbForceWeaponNotReady && !gbForceBinocsReady ||
-				pItem->nightvisionrangebonus <= 0 && pItem->cavevisionrangebonus <= 0)
-				sBonus += sItemBonus;
+			sBonus += CalcItemVisionBonusForMask(usItem, (*pObj)[0]->data.objectStatus, bLightLevel, ubChannelMask, FALSE);
 		}
 	}
 
-	return( sBonus );
+	return sBonus;
+}
+
+static UINT64 PackVisionCacheKey(
+	UINT8 bLightLevel,
+	UINT16 usItem,
+	INT8 bScopeMode,
+	INT8 bShock,
+	INT8 bSectorZ,
+	INT8 bDrugState,
+	bool bForceWeaponReady,
+	bool bForceWeaponNotReady,
+	bool bForceBinocsReady,
+	bool bForceBinocsTunnelVision,
+	bool bWeaponReady,
+	bool bIsCowering,
+	bool bIsGassed,
+	BOOLEAN fIsFocusing,
+	BOOLEAN fIsSpotting)
+{
+	UINT64 ullKey = (UINT64)usItem;
+	ullKey |= ((UINT64)bLightLevel) << 16;
+	ullKey |= ((UINT64)(UINT8)bScopeMode) << 24;
+	ullKey |= ((UINT64)(UINT8)bShock) << 32;
+	ullKey |= ((UINT64)(bSectorZ & 0x0F)) << 40;
+	ullKey |= ((UINT64)((bDrugState + 1) & 0x03)) << 44;
+	if (bForceWeaponReady)        ullKey |= ((UINT64)1) << 46;
+	if (bForceWeaponNotReady)     ullKey |= ((UINT64)1) << 47;
+	if (bForceBinocsReady)        ullKey |= ((UINT64)1) << 48;
+	if (bForceBinocsTunnelVision) ullKey |= ((UINT64)1) << 49;
+	if (bWeaponReady)             ullKey |= ((UINT64)1) << 50;
+	if (bIsCowering)              ullKey |= ((UINT64)1) << 51;
+	if (bIsGassed)                ullKey |= ((UINT64)1) << 52;
+	if (fIsFocusing)              ullKey |= ((UINT64)1) << 53;
+	if (fIsSpotting)              ullKey |= ((UINT64)1) << 54;
+	return ullKey;
+}
+
+INT16 GetVisionRangeBonus(SOLDIERTYPE * pSoldier, INT32 sSpot, INT8 bLevel)
+{
+	BOOLEAN fSpotValid = !TileIsOutOfBounds(sSpot);
+	return CalcVisionRangeBonusForMask(pSoldier, NORMAL_LIGHTLEVEL_DAY, VISION_MASK_GENERAL, WeaponReady(pSoldier), fSpotValid ? pSoldier->IsFocusing(sSpot, bLevel) : FALSE, fSpotValid ? pSoldier->IsSpotting(sSpot, bLevel) : FALSE);
+}
+
+INT16 GetNightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sSpot, INT8 bLevel)
+{
+	BOOLEAN fSpotValid = !TileIsOutOfBounds(sSpot);
+	return CalcVisionRangeBonusForMask(pSoldier, bLightLevel, VISION_MASK_NIGHT, WeaponReady(pSoldier), fSpotValid ? pSoldier->IsFocusing(sSpot, bLevel) : FALSE, fSpotValid ? pSoldier->IsSpotting(sSpot, bLevel) : FALSE);
+}
+
+INT16 GetCaveVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sSpot, INT8 bLevel)
+{
+	BOOLEAN fSpotValid = !TileIsOutOfBounds(sSpot);
+	return CalcVisionRangeBonusForMask(pSoldier, bLightLevel, VISION_MASK_CAVE, WeaponReady(pSoldier), fSpotValid ? pSoldier->IsFocusing(sSpot, bLevel) : FALSE, fSpotValid ? pSoldier->IsSpotting(sSpot, bLevel) : FALSE);
 }
 
 INT16 GetDayVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sSpot, INT8 bLevel)
 {
-	Assert(pSoldier);
-
-	INT16	sBonus = 0;
-	INT16	sItemBonus;
-	OBJECTTYPE *pObj;
-	UINT16	usItem;
-	INVTYPE *pItem;
-		
-	INT16 sScopebonus = 0;
-	INT16 sHandBonus = 0;
-
-	BOOLEAN fScope = FALSE;
-	BOOLEAN fBinocs = FALSE;
-	BOOLEAN fUseCowitnessSight = FALSE;
-
-	//INT16 sBaseDistance = TACTICAL_RANGE / 2;
-	//INT16 sDistance = TileIsOutOfBounds(sSpot) ? sBaseDistance : max(sBaseDistance, PythSpacesAway(pSoldier->sGridNo, sSpot));
-	//UINT8 ubWatchTurns = sDistance / sBaseDistance;
-	//UINT8 ubWatchTurns = 1;
-	//UINT8 ubWatchPoints = TileIsOutOfBounds(sSpot) ? 0 : GetWatchedLocPoints(pSoldier->ubID, sSpot, bLevel);
-	BOOLEAN fWatchedBonus = FALSE;	// !pSoldier->IsFocusing() && ubWatchPoints >= ubWatchTurns
-
-	int lightlevelmultiplier;
-	int lightleveldivisor;
-	// Flugente 2013-06-20: determine the lightlevel modifier, according to ChrisL:
-	//CHRISL: Since this is a daytime calculation, I think we want the difference between NORMAL_LIGHTLEVEL_NIGHT and
-	//	NORMAL_LIGHTLEVEL_DAY.  To just use NORMAL_LIGHTLEVEL_NIGHT is the same as basing the calculation off of the
-	//	difference between NORMAL_LIGHTLEVEL_NIGHT and 0, which represent bright light.
-	if (bLightLevel >= NORMAL_LIGHTLEVEL_DAY)
-	{
-		lightlevelmultiplier = NORMAL_LIGHTLEVEL_NIGHT - bLightLevel;
-		lightleveldivisor = NORMAL_LIGHTLEVEL_NIGHT - NORMAL_LIGHTLEVEL_DAY;
-	}
-	else
-	{
-		lightlevelmultiplier = bLightLevel;
-		lightleveldivisor = NORMAL_LIGHTLEVEL_DAY;
-	}
-
-	// scope bonus (only when focusing or checking for max vision or OCTH scope bonus)
-	if (WeaponReady(pSoldier) && (gbForceWeaponReady || pSoldier->IsFocusing(sSpot, bLevel) || fWatchedBonus))
-	{
-		// SANDRO - added scouting check		
-		pObj = &(pSoldier->inv[HANDPOS]);
-
-		if (pObj->exists())
-		{
-			if (gGameExternalOptions.fScopeModes)
-			{
-				if (CanUseScopeMode(pObj->usItem))
-				{
-					// Flugente: check for scope mode
-					std::map<INT8, OBJECTTYPE*> ObjList;
-					GetScopeLists(pSoldier, pObj, ObjList);
-
-					// only use scope mode if gun is in hand, otherwise an error might occur!
-					if (pSoldier->bScopeMode != USE_ALT_WEAPON_HOLD && ObjList[pSoldier->bScopeMode] != NULL)
-					{
-						// now apply the bonus from the scope we use
-						sScopebonus += BonusReduceMore(idiv(Item[ObjList[pSoldier->bScopeMode]->usItem].dayvisionrangebonus	* lightlevelmultiplier, lightleveldivisor), (*ObjList[pSoldier->bScopeMode])[0]->data.objectStatus);
-						fScope = TRUE;
-						if (IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SIGHT) || IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SCOPE))
-							fUseCowitnessSight = TRUE;
-					}
-				}
-
-				for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
-				{
-					// add boni only from non-scope items
-					if (iter->exists() && !IsAttachmentClass(iter->usItem, AC_SCOPE_MODE) && (!IsAttachmentClass(iter->usItem, AC_EXTERNAL) || fUseCowitnessSight))
-					{
-						sScopebonus += BonusReduceMore(idiv(Item[iter->usItem].dayvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*iter)[0]->data.objectStatus);
-					}
-				}
-			}
-			else
-			{
-				for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
-				{
-					if (iter->exists())
-					{
-						sScopebonus += BonusReduceMore(idiv(Item[iter->usItem].dayvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*iter)[0]->data.objectStatus);
-						if (IsAttachmentClass(iter->usItem, AC_SCOPE_MODE))
-							fScope = TRUE;
-					}
-				}
-			}
-
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
-			{
-				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
-			}
-			sBonus += sScopebonus;
-		}
-	}
-
-	// binocs/scope in hand
-	if (gbForceBinocsReady || pSoldier->IsSpotting(sSpot, bLevel))
-	{
-		pObj = &(pSoldier->inv[HANDPOS]);
-
-		if (pObj->exists())
-		{
-			usItem = pObj->usItem;
-			pItem = &(Item[usItem]);
-
-			if ((pItem->usItemClass & IC_MISC) &&
-				!(pItem->usItemClass & IC_ARMOUR || pItem->usItemClass & IC_FACE) &&
-				!IsWeapon(usItem) &&
-				(!Item[usItem].needsbatteries || FindAttachedBatteries(pObj)))
-			{
-				sItemBonus = BonusReduceMore(idiv(pItem->dayvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*pObj)[0]->data.objectStatus);
-
-				// sevenfm: bonus for scouts using binocs
-				if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) &&
-					pSoldier->bSectorZ == 0 &&
-					pItem->dayvisionrangebonus > 0)
-				{
-					sItemBonus += sItemBonus * gSkillTraitValues.usSCSightRangebonusWithBinoculars / 100;
-				}
-
-				sHandBonus = sItemBonus;
-				if (pItem->visionrangebonus > 0 || pItem->dayvisionrangebonus > 0 || pItem->brightlightvisionrangebonus > 0 || pItem->nightvisionrangebonus > 0 || pItem->cavevisionrangebonus > 0)
-					fBinocs = TRUE;
-			}
-		}
-
-		sBonus += sHandBonus;
-	}
-
-	// gear bonus
-	for (int i = HELMETPOS; i <= HEAD2POS; ++i)
-	{
-		if (i == VESTPOS || i == LEGPOS)
-			continue;
-
-		// More optimization
-		pObj = &( pSoldier->inv[i]);
-
-		if (pObj->exists() && !IsWeapon(pObj->usItem))
-		{
-			usItem = pObj->usItem;
-			pItem = &(Item[usItem]);
-
-			// sevenfm: check batteries
-			if (Item[usItem].needsbatteries && !FindAttachedBatteries(pObj))
-				continue;
-
-			sItemBonus = BonusReduceMore(idiv(pItem->dayvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*pObj)[0]->data.objectStatus);
-
-			// sevenfm: apply gear bonus only if not using scope/binocs
-			if (!fScope && !fBinocs && !gbForceWeaponReady && !gbForceWeaponNotReady && !gbForceBinocsReady ||
-				pItem->nightvisionrangebonus <= 0 && pItem->cavevisionrangebonus <= 0)
-				sBonus += sItemBonus;
-		}
-	}
-
-	return( sBonus );
+	BOOLEAN fSpotValid = !TileIsOutOfBounds(sSpot);
+	return CalcVisionRangeBonusForMask(pSoldier, bLightLevel, VISION_MASK_DAY, WeaponReady(pSoldier), fSpotValid ? pSoldier->IsFocusing(sSpot, bLevel) : FALSE, fSpotValid ? pSoldier->IsSpotting(sSpot, bLevel) : FALSE);
 }
 
 INT16 GetBrightLightVisionRangeBonus(SOLDIERTYPE * pSoldier, UINT8 bLightLevel, INT32 sSpot, INT8 bLevel)
 {
-	Assert(pSoldier);
-
-	INT16	sBonus = 0;
-	OBJECTTYPE *pObj;
-	UINT16	usItem;
-	INVTYPE *pItem;
-	INT16	sItemBonus;
-
-	INT16 sScopebonus = 0;
-	INT16 sHandBonus = 0;
-
-	BOOLEAN fScope = FALSE;
-	BOOLEAN fBinocs = FALSE;
-	BOOLEAN fUseCowitnessSight = FALSE;
-
-	//INT16 sBaseDistance = TACTICAL_RANGE / 2;
-	//INT16 sDistance = TileIsOutOfBounds(sSpot) ? sBaseDistance : max(sBaseDistance, PythSpacesAway(pSoldier->sGridNo, sSpot));
-	//UINT8 ubWatchTurns = sDistance / sBaseDistance;
-	//UINT8 ubWatchTurns = 1;
-	//UINT8 ubWatchPoints = TileIsOutOfBounds(sSpot) ? 0 : GetWatchedLocPoints(pSoldier->ubID, sSpot, bLevel);
-	BOOLEAN fWatchedBonus = FALSE;	// !pSoldier->IsFocusing() && ubWatchPoints >= ubWatchTurns
-
-	int lightlevelmultiplier = NORMAL_LIGHTLEVEL_DAY - bLightLevel;
-	int lightleveldivisor = NORMAL_LIGHTLEVEL_DAY;
-
-	// scope bonus (only when focusing or checking for max vision or OCTH scope bonus)
-	if (WeaponReady(pSoldier) && (gbForceWeaponReady || pSoldier->IsFocusing(sSpot, bLevel) || fWatchedBonus))
-	{
-		// SANDRO - added scouting check
-		pObj = &(pSoldier->inv[HANDPOS]);
-
-		if (pObj->exists())
-		{
-			if (gGameExternalOptions.fScopeModes)
-			{
-				if (CanUseScopeMode(pObj->usItem))
-				{
-					// Flugente: check for scope mode
-					std::map<INT8, OBJECTTYPE*> ObjList;
-					GetScopeLists(pSoldier, pObj, ObjList);
-
-					// only use scope mode if gun is in hand, otherwise an error might occur!
-					if (pSoldier->bScopeMode != USE_ALT_WEAPON_HOLD && ObjList[pSoldier->bScopeMode] != NULL)
-					{
-						// now apply the bonus from the scope we use
-						sScopebonus += BonusReduceMore(idiv(Item[ObjList[pSoldier->bScopeMode]->usItem].brightlightvisionrangebonus	* lightlevelmultiplier, lightleveldivisor), (*ObjList[pSoldier->bScopeMode])[0]->data.objectStatus);
-						fScope = TRUE;
-						if (IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SIGHT) || IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SCOPE))
-							fUseCowitnessSight = TRUE;
-					}
-				}
-
-				for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
-				{
-					// add boni only from non-scope items
-					if (iter->exists() && !IsAttachmentClass(iter->usItem, AC_SCOPE_MODE) && (!IsAttachmentClass(iter->usItem, AC_EXTERNAL) || fUseCowitnessSight))
-					{
-						sScopebonus += BonusReduceMore(idiv(Item[iter->usItem].brightlightvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*iter)[0]->data.objectStatus);
-					}
-				}
-			}
-			else
-			{
-				for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
-				{
-					if (iter->exists())
-					{
-						sScopebonus += BonusReduceMore(idiv(Item[iter->usItem].brightlightvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*iter)[0]->data.objectStatus);
-						if (IsAttachmentClass(iter->usItem, AC_SCOPE_MODE))
-							fScope = TRUE;
-					}
-				}
-			}
-
-			if (sScopebonus > 0 && HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT))
-			{
-				sScopebonus += gSkillTraitValues.ubSCSightRangebonusWithScopes;
-			}
-			sBonus += sScopebonus;
-		}		
-	}
-
-	// binocs/scope in hand
-	if (gbForceBinocsReady || pSoldier->IsSpotting(sSpot, bLevel))
-	{
-		// More optimization
-		pObj = &(pSoldier->inv[HANDPOS]);
-
-		if (pObj->exists())
-		{
-			usItem = pObj->usItem;
-			pItem = &(Item[usItem]);
-
-			if ((pItem->usItemClass & IC_MISC) &&
-				!(pItem->usItemClass & IC_ARMOUR || pItem->usItemClass & IC_FACE) &&
-				!IsWeapon(usItem) &&
-				(!Item[usItem].needsbatteries || FindAttachedBatteries(pObj)))
-			{
-				sItemBonus = BonusReduceMore(idiv(pItem->brightlightvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*pObj)[0]->data.objectStatus);
-
-				// sevenfm: bonus for scouts using binocs
-				if (HAS_SKILL_TRAIT(pSoldier, SCOUTING_NT) &&
-					pSoldier->bSectorZ == 0 &&
-					pItem->brightlightvisionrangebonus > 0)
-				{
-					sItemBonus += sItemBonus * gSkillTraitValues.usSCSightRangebonusWithBinoculars / 100;
-				}
-
-				sHandBonus = sItemBonus;
-
-				if (pItem->visionrangebonus > 0 || pItem->dayvisionrangebonus > 0 || pItem->brightlightvisionrangebonus > 0 || pItem->nightvisionrangebonus > 0 || pItem->cavevisionrangebonus > 0)
-					fBinocs = TRUE;
-			}
-		}
-
-		sBonus += sHandBonus;
-	}
-
-	// gear bonus
-	for (int i = HELMETPOS; i <= HEAD2POS; ++i)
-	{
-		if (i == VESTPOS || i == LEGPOS)
-			continue;
-
-		// More optimization
-		pObj = &( pSoldier->inv[i]);
-
-		if (pObj->exists() && !IsWeapon(pObj->usItem))
-		{
-			usItem = pObj->usItem;
-			pItem = &(Item[usItem]);
-			
-			// sevenfm: check batteries
-			if (Item[usItem].needsbatteries && !FindAttachedBatteries(pObj))
-				continue;
-
-			sItemBonus = BonusReduceMore(idiv(pItem->brightlightvisionrangebonus * lightlevelmultiplier, lightleveldivisor), (*pObj)[0]->data.objectStatus);
-
-			// sevenfm: apply gear bonus only if not using scope
-			if (!fScope && !fBinocs && !gbForceWeaponReady && !gbForceWeaponNotReady && !gbForceBinocsReady ||
-				pItem->nightvisionrangebonus <= 0 && pItem->cavevisionrangebonus <= 0)
-				sBonus += sItemBonus;
-		}
-	}
-
-	return( sBonus );
-}
-
-bool operator<(const VisionCacheInfo& first, const VisionCacheInfo& second)
-{
-	if (first.bLightLevel < second.bLightLevel)
-		return true;
-	else if (first.bLightLevel > second.bLightLevel)
-		return false;
-
-	if (first.usItem < second.usItem)
-		return true;
-	else if (first.usItem > second.usItem)
-		return false;
-
-	if (first.bScopeMode < second.bScopeMode)
-		return true;
-	else if (first.bScopeMode > second.bScopeMode)
-		return false;
-
-	if (first.bShock < second.bShock)
-		return true;
-	else if (first.bShock > second.bShock)
-		return false;
-
-	if (first.bForceWeaponReady < second.bForceWeaponReady)
-		return true;
-	else if (first.bForceWeaponReady > second.bForceWeaponReady)
-		return false;
-
-	if (first.bForceWeaponNotReady < second.bForceWeaponNotReady)
-		return true;
-	else if (first.bForceWeaponNotReady > second.bForceWeaponNotReady)
-		return false;
-
-	if (first.bForceBinocsReady < second.bForceBinocsReady)
-		return true;
-	else if (first.bForceBinocsReady > second.bForceBinocsReady)
-		return false;
-
-	if (first.fIsFocusing < second.fIsFocusing)
-		return true;
-	else if (first.fIsFocusing > second.fIsFocusing)
-		return false;
-
-	if (first.fIsSpotting < second.fIsSpotting)
-		return true;
-	else if (first.fIsSpotting > second.fIsSpotting)
-		return false;
-
-	return false;
+	BOOLEAN fSpotValid = !TileIsOutOfBounds(sSpot);
+	return CalcVisionRangeBonusForMask(pSoldier, bLightLevel, VISION_MASK_BRIGHT_LIGHT, WeaponReady(pSoldier), fSpotValid ? pSoldier->IsFocusing(sSpot, bLevel) : FALSE, fSpotValid ? pSoldier->IsSpotting(sSpot, bLevel) : FALSE);
 }
 
 // GetVisionRangeBonus applies to all light levels
 // GetNightVisionRangeBonus: bLightLevel > NORMAL_LIGHTLEVEL_DAY, above ground only
 // GetCaveVisionRangeBonus: bLightLevel > NORMAL_LIGHTLEVEL_DAY, underground only
-// GetDayVisionRangeBonus: NORMAL_LIGHTLEVEL_DAY <= bLightLevel < NORMAL_LIGHTLEVEL_NIGHT
+// GetDayVisionRangeBonus: bLightLevel < NORMAL_LIGHTLEVEL_NIGHT (blends into BrightLight below NORMAL_LIGHTLEVEL_DAY)
 // GetBrightLightVisionRangeBonus: bLightLevel < NORMAL_LIGHTLEVEL_DAY
 // (remember: darker is higher!)
 
@@ -11444,81 +10971,84 @@ INT16 GetTotalVisionRangeBonus(SOLDIERTYPE *pSoldier, UINT8 bLightLevel, INT32 s
 {
 	Assert(pSoldier);
 
-	VisionCacheInfo visionInfo;
+	UINT16 usHandItem = pSoldier->inv[HANDPOS].exists() ? pSoldier->inv[HANDPOS].usItem : 0;
+	INT8 bScopeMode = gGameExternalOptions.fScopeModes ? pSoldier->bScopeMode : 0;
+	INT8 bDrugState = pSoldier->drugs.bDrugEffect[DRUG_TYPE_VISION] ? 1 : (pSoldier->drugs.bDrugSideEffect[DRUG_TYPE_VISION] ? -1 : 0);
+	bool fWeaponReady = WeaponReady(pSoldier);
+	bool fIsGassed = pSoldier->IsGassed() != FALSE;
+	BOOLEAN fSpotValid = !TileIsOutOfBounds(sSpot);
+	BOOLEAN fFocusing = fSpotValid ? pSoldier->IsFocusing(sSpot, bLevel) : FALSE;
+	BOOLEAN fSpotting = fSpotValid ? pSoldier->IsSpotting(sSpot, bLevel) : FALSE;
 
-	visionInfo.bLightLevel = bLightLevel;
-	visionInfo.usItem = pSoldier->inv[HANDPOS].exists() ? pSoldier->inv[HANDPOS].usItem : 0;
-	visionInfo.bScopeMode = gGameExternalOptions.fScopeModes ? pSoldier->bScopeMode : 0;
-	visionInfo.bShock = pSoldier->aiData.bShock;
-	visionInfo.bForceWeaponReady = gbForceWeaponReady;
-	visionInfo.bForceWeaponNotReady = gbForceWeaponNotReady;
-	visionInfo.bForceBinocsReady = gbForceBinocsReady;
-	visionInfo.fIsFocusing = pSoldier->IsFocusing(sSpot, bLevel);
-	visionInfo.fIsSpotting = pSoldier->IsSpotting(sSpot, bLevel);
+	UINT64 ullCacheKey = PackVisionCacheKey(
+		bLightLevel, usHandItem, bScopeMode, 0, pSoldier->bSectorZ, bDrugState,
+		gbForceWeaponReady, gbForceWeaponNotReady, gbForceBinocsReady, false,
+		fWeaponReady, false, fIsGassed, fFocusing, fSpotting);
 
-	std::map<VisionCacheInfo, INT16, std::less<>>::iterator cache_iter = pSoldier->mapVisionRangeCache.find(visionInfo);
-
-	if (cache_iter != pSoldier->mapVisionRangeCache.end())
+	INT16 sCachedBonus = 0;
+	if (pSoldier->mapVisionRangeCache.Find(ullCacheKey, sCachedBonus))
 	{
-		return cache_iter->second;
+		return sCachedBonus;
 	}
 
-	INT16 sBonus = GetVisionRangeBonus(pSoldier, sSpot, bLevel);
-
+	UINT8 ubChannelMask = VISION_MASK_GENERAL;
 	if (bLightLevel > NORMAL_LIGHTLEVEL_DAY)
 	{
-		if (pSoldier->bSectorZ == 0)
-			sBonus += GetNightVisionRangeBonus(pSoldier, bLightLevel, sSpot, bLevel);
-		else
-			sBonus += GetCaveVisionRangeBonus(pSoldier, bLightLevel, sSpot, bLevel);
+		ubChannelMask |= (pSoldier->bSectorZ == 0) ? VISION_MASK_NIGHT : VISION_MASK_CAVE;
 	}
 	else if (bLightLevel < NORMAL_LIGHTLEVEL_DAY)
 	{
-		sBonus += GetBrightLightVisionRangeBonus(pSoldier, bLightLevel, sSpot, bLevel);
+		ubChannelMask |= VISION_MASK_BRIGHT_LIGHT;
 	}
 
 	// sevenfm: at bright light, combine day and bright light bonus
-	//if (bLightLevel >= NORMAL_LIGHTLEVEL_DAY && bLightLevel < NORMAL_LIGHTLEVEL_NIGHT)
 	if (bLightLevel < NORMAL_LIGHTLEVEL_NIGHT)
 	{
-		sBonus += GetDayVisionRangeBonus(pSoldier, bLightLevel, sSpot, bLevel);
+		ubChannelMask |= VISION_MASK_DAY;
 	}
 
+	INT16 sBonus = CalcVisionRangeBonusForMask(pSoldier, bLightLevel, ubChannelMask, fWeaponReady, fFocusing, fSpotting);
+
 	// Flugente: drugs can alter our sight
-	if ( pSoldier->drugs.bDrugEffect[ DRUG_TYPE_VISION ] )
+	if (bDrugState > 0)
 		sBonus += 10;
-	else if ( pSoldier->drugs.bDrugSideEffect[ DRUG_TYPE_VISION ] )
+	else if (bDrugState < 0)
 		sBonus -= 10;
 
 	// Flugente: add sight range bonus due to disabilities, traits etc. (not equipment)
 	sBonus += pSoldier->GetSightRangeBonus();
 
-	pSoldier->mapVisionRangeCache[visionInfo] = sBonus;
+	pSoldier->mapVisionRangeCache.Insert(ullCacheKey, sBonus);
 
 	return sBonus;
 }
+// sevenfm_AI: end
 
 UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 {
 	Assert(pSoldier);
 
-	VisionCacheInfo visionInfo;
+	// sevenfm_AI: require the same real-time activation threshold as IsFocusing/IsSpotting(sSpot, bLevel)
+	UINT8 ubActive = (gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT) ? 1 : 2;
+	BOOLEAN fFocusingActive = (pSoldier->IsFocusing() && pSoldier->usSkillCounter[SOLDIER_COUNTER_FOCUS] >= ubActive) ? TRUE : FALSE;
+	BOOLEAN fSpottingActive = (pSoldier->IsSpotting() && pSoldier->usSkillCounter[SOLDIER_COUNTER_SPOTTER] >= ubActive) ? TRUE : FALSE;
+	bool fWeaponReady = WeaponReady(pSoldier);
+	bool fIsCowering = pSoldier->IsCowering() != FALSE;
+	bool fBinocsWatching = BinocsRecon::IsWatchingCheck();
+	UINT16 usHandItem = pSoldier->inv[HANDPOS].exists() ? pSoldier->inv[HANDPOS].usItem : 0;
+	INT8 bScopeMode = gGameExternalOptions.fScopeModes ? pSoldier->bScopeMode : 0;
+	INT8 bDrugState = pSoldier->drugs.bDrugSideEffect[DRUG_TYPE_TUNNELVISION] ? 1 : 0;
 
-	visionInfo.bLightLevel = 0;
-	visionInfo.usItem = pSoldier->inv[HANDPOS].exists() ? pSoldier->inv[HANDPOS].usItem : 0;
-	visionInfo.bScopeMode = gGameExternalOptions.fScopeModes ? pSoldier->bScopeMode : 0;
-	visionInfo.bShock = pSoldier->aiData.bShock;
-	visionInfo.bForceWeaponReady = gbForceWeaponReady;
-	visionInfo.bForceWeaponNotReady = gbForceWeaponNotReady;
-	visionInfo.bForceBinocsReady = gbForceBinocsReady;
-	visionInfo.fIsFocusing = pSoldier->IsFocusing();
-	visionInfo.fIsSpotting = pSoldier->IsSpotting();
+	// sevenfm_AI: use packed UINT64 flat cache lookup
+	UINT64 ullCacheKey = PackVisionCacheKey(
+		0, usHandItem, bScopeMode, pSoldier->aiData.bShock, pSoldier->bSectorZ, bDrugState,
+		gbForceWeaponReady, gbForceWeaponNotReady, gbForceBinocsReady, fBinocsWatching,
+		fWeaponReady, fIsCowering, false, fFocusingActive, fSpottingActive);
 
-	std::map<VisionCacheInfo, UINT8, std::less<>>::iterator cache_iter = pSoldier->mapTunnelVisionCache.find(visionInfo);
-
-	if (cache_iter != pSoldier->mapTunnelVisionCache.end())
+	UINT8 ubCachedBonus = 0;
+	if (pSoldier->mapTunnelVisionCache.Find(ullCacheKey, ubCachedBonus))
 	{
-		return cache_iter->second;
+		return ubCachedBonus;
 	}
 
 	UINT8 bonus = 0;
@@ -11534,7 +11064,7 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 	if (pSoldier->IsTank())
 	{
 		bonus = 60;
-		pSoldier->mapTunnelVisionCache[visionInfo] = bonus;
+		pSoldier->mapTunnelVisionCache.Insert(ullCacheKey, bonus);
 		return bonus;
 	}
 
@@ -11558,10 +11088,10 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 	}
 
 	// weapon scopes
-	if (WeaponReady(pSoldier))
+	if (fWeaponReady)
 	{
 		// sevenfm: only apply weapon tunnel vision bonus when focusing
-		if (pSoldier->IsFocusing() && !gbForceWeaponReady && !gbForceWeaponNotReady)
+		if (fFocusingActive && !gbForceWeaponReady && !gbForceWeaponNotReady)
 		{
 			pObj = &(pSoldier->inv[HANDPOS]);
 
@@ -11570,21 +11100,16 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 				usItem = pObj->usItem;
 				pItem = &(Item[usItem]);
 
-				if (IsWeapon(usItem))
-				{
-					bonus_gun = max(Item[usItem].percenttunnelvision, bonus_gun);
-				}
-
 				if (gGameExternalOptions.fScopeModes)
 				{
 					if (CanUseScopeMode(pObj->usItem))
 					{
-						// Flugente: check for scope mode
-						std::map<INT8, OBJECTTYPE*> ObjList;
+						// sevenfm_AI: use zero-allocation stack scope list
+						OBJECTTYPE *ObjList[NUM_SCOPE_MODES];
 						GetScopeLists(pSoldier, pObj, ObjList);
 
 						// only use scope mode if gun is in hand, otherwise an error might occur!
-						if (pSoldier->bScopeMode != USE_ALT_WEAPON_HOLD && ObjList[pSoldier->bScopeMode] != NULL)
+						if (pSoldier->bScopeMode >= 0 && pSoldier->bScopeMode < NUM_SCOPE_MODES && ObjList[pSoldier->bScopeMode] != NULL)
 						{
 							// now apply the bonus from the scope we use
 							bonus_gun = max(Item[ObjList[pSoldier->bScopeMode]->usItem].percenttunnelvision, bonus_gun);
@@ -11592,6 +11117,11 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 							if (IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SIGHT) || IsAttachmentClass(ObjList[pSoldier->bScopeMode]->usItem, AC_SCOPE))
 								fUseCowitnessSight = TRUE;
 						}
+					}
+					else if (IsWeapon(usItem))
+					{
+						// sevenfm_AI: apply weapon's own tunnel vision when scope modes do not apply to this weapon
+						bonus_gun = max(Item[usItem].percenttunnelvision, bonus_gun);
 					}
 
 					for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
@@ -11606,6 +11136,11 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 				}
 				else
 				{
+					if (IsWeapon(usItem))
+					{
+						bonus_gun = max(Item[usItem].percenttunnelvision, bonus_gun);
+					}
+
 					for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
 					{
 						if (iter->exists())
@@ -11625,7 +11160,8 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 	}
 	
 	// binocs/scope in hand
-	if (pSoldier->IsSpotting() && !gbForceBinocsReady)
+	// sevenfm_AI: apply binoculars tunnel vision during watching recon check
+	if ((fSpottingActive && !gbForceBinocsReady) || fBinocsWatching)
 	{
 		// More optimization
 		pObj = &(pSoldier->inv[HANDPOS]);
@@ -11658,7 +11194,7 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 		bonus = bonus * 4 / (4 + gGameOptions.ubDifficultyLevel);
 
 	// Flugente: drugs can alter our vision
-	if (pSoldier->drugs.bDrugSideEffect[DRUG_TYPE_TUNNELVISION])
+	if (bDrugState)
 	{
 		bonus = min(100, bonus + 25);
 	}
@@ -11671,10 +11207,10 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 		bonus < 100)
 	{
 		// Make sure character is cowering.
-		if (pSoldier->IsCowering())
+		if (fIsCowering)
 		{
-			// sevenfm: always use max tunnel percentage when cowering
-			bonus = max(bonus, 40);
+			// sevenfm_AI: match full-shock tunnel vision (80%) when cowering
+			bonus = max(bonus, 80);
 		}
 		else if (pSoldier->aiData.bShock > 0)
 		{
@@ -11685,7 +11221,7 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 
 	bonus = min(100, bonus);
 
-	pSoldier->mapTunnelVisionCache[visionInfo] = bonus;
+	pSoldier->mapTunnelVisionCache.Insert(ullCacheKey, bonus);
 
 	return bonus;
 }
@@ -11694,23 +11230,23 @@ BOOLEAN HasThermalOptics(SOLDIERTYPE * pSoldier, INT32 sSpot, INT8 bLevel)
 {
 	Assert(pSoldier);
 
-	VisionCacheInfo visionInfo;
+	UINT16 usHandItem = pSoldier->inv[HANDPOS].exists() ? pSoldier->inv[HANDPOS].usItem : 0;
+	INT8 bScopeMode = gGameExternalOptions.fScopeModes ? pSoldier->bScopeMode : 0;
+	bool fWeaponReady = WeaponReady(pSoldier);
+	BOOLEAN fSpotValid = !TileIsOutOfBounds(sSpot);
+	BOOLEAN fFocusing = fSpotValid ? pSoldier->IsFocusing(sSpot, bLevel) : FALSE;
+	BOOLEAN fSpotting = fSpotValid ? pSoldier->IsSpotting(sSpot, bLevel) : FALSE;
 
-	visionInfo.bLightLevel = 0;
-	visionInfo.usItem = pSoldier->inv[HANDPOS].exists() ? pSoldier->inv[HANDPOS].usItem : 0;
-	visionInfo.bScopeMode = gGameExternalOptions.fScopeModes ? pSoldier->bScopeMode : 0;
-	visionInfo.bShock = pSoldier->aiData.bShock;
-	visionInfo.bForceWeaponReady = gbForceWeaponReady;
-	visionInfo.bForceWeaponNotReady = gbForceWeaponNotReady;
-	visionInfo.bForceBinocsReady = gbForceBinocsReady;
-	visionInfo.fIsFocusing = pSoldier->IsFocusing(sSpot, bLevel);
-	visionInfo.fIsSpotting = pSoldier->IsSpotting(sSpot, bLevel);
+	// sevenfm_AI: use packed UINT64 flat cache lookup
+	UINT64 ullCacheKey = PackVisionCacheKey(
+		0, usHandItem, bScopeMode, 0, 0, 0,
+		gbForceWeaponReady, gbForceWeaponNotReady, gbForceBinocsReady, false,
+		fWeaponReady, false, false, fFocusing, fSpotting);
 
-	std::map<VisionCacheInfo, BOOLEAN, std::less<>>::iterator cache_iter = pSoldier->mapThermalOpticsCache.find(visionInfo);
-
-	if (cache_iter != pSoldier->mapThermalOpticsCache.end())
+	BOOLEAN fCachedThermal = FALSE;
+	if (pSoldier->mapThermalOpticsCache.Find(ullCacheKey, fCachedThermal))
 	{
-		return cache_iter->second;
+		return fCachedThermal;
 	}
 
 	OBJECTTYPE *pObj;
@@ -11718,63 +11254,70 @@ BOOLEAN HasThermalOptics(SOLDIERTYPE * pSoldier, INT32 sSpot, INT8 bLevel)
 	INVTYPE *pItem;
 	BOOLEAN fUseCowitnessSight = FALSE;
 
-	//INT16 sBaseDistance = TACTICAL_RANGE / 2;
-	//INT16 sDistance = TileIsOutOfBounds(sSpot) ? sBaseDistance : max(sBaseDistance, PythSpacesAway(pSoldier->sGridNo, sSpot));
-	//UINT8 ubWatchTurns = sDistance / sBaseDistance;
-	//UINT8 ubWatchTurns = 1;
-	//UINT8 ubWatchPoints = TileIsOutOfBounds(sSpot) ? 0 : GetWatchedLocPoints(pSoldier->ubID, sSpot, bLevel);
-
+	// sevenfm_AI: begin - require focus/force-ready in both scope modes, support co-witnessed AC_EXTERNAL thermal, check batteries and USABLE status
 	// scope bonus
-	if (WeaponReady(pSoldier))
+	if (fWeaponReady && (gbForceWeaponReady || fFocusing))
 	{
-		// SANDRO - added scouting check		
 		pObj = &(pSoldier->inv[HANDPOS]);
 
 		if (pObj->exists())
 		{
 			if (gGameExternalOptions.fScopeModes)
 			{
-				/*for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
-				{
-					// add boni only from non-scope items
-					if (iter->exists() && !IsAttachmentClass(iter->usItem, AC_SCOPE_MODE) && Item[iter->usItem].thermaloptics)
-					{
-						if (gbForceWeaponReady ||
-							pSoldier->IsFocusing(sSpot))
-						{
-							pSoldier->mapThermalOpticsCache[visionInfo] = TRUE;
-							return TRUE;
-						}
-					}
-				}*/
-
 				if (CanUseScopeMode(pObj->usItem))
 				{
-					// Flugente: check for scope mode
-					std::map<INT8, OBJECTTYPE*> ObjList;
+					OBJECTTYPE *ObjList[NUM_SCOPE_MODES];
 					GetScopeLists(pSoldier, pObj, ObjList);
 
 					// only use scope mode if gun is in hand, otherwise an error might occur!
-					if (pSoldier->bScopeMode != USE_ALT_WEAPON_HOLD && ObjList[pSoldier->bScopeMode] != NULL &&
-						Item[ObjList[pSoldier->bScopeMode]->usItem].thermaloptics)
+					if (pSoldier->bScopeMode >= 0 && pSoldier->bScopeMode < NUM_SCOPE_MODES && ObjList[pSoldier->bScopeMode] != NULL)
 					{
-						// now apply the bonus from the scope we use
-						if (gbForceWeaponReady ||
-							pSoldier->IsFocusing(sSpot, bLevel))
+						OBJECTTYPE *pActiveScope = ObjList[pSoldier->bScopeMode];
+						if (Item[pActiveScope->usItem].thermaloptics &&
+							(*pActiveScope)[0]->data.objectStatus >= USABLE &&
+							HasRequiredVisionBatteries(pActiveScope, pObj))
 						{
-							pSoldier->mapThermalOpticsCache[visionInfo] = TRUE;
+							pSoldier->mapThermalOpticsCache.Insert(ullCacheKey, TRUE);
 							return TRUE;
 						}
+
+						if (IsAttachmentClass(pActiveScope->usItem, AC_SIGHT) || IsAttachmentClass(pActiveScope->usItem, AC_SCOPE))
+							fUseCowitnessSight = TRUE;
+					}
+				}
+
+				for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
+				{
+					if (iter->exists() &&
+						!IsAttachmentClass(iter->usItem, AC_SCOPE_MODE) &&
+						(!IsAttachmentClass(iter->usItem, AC_EXTERNAL) || fUseCowitnessSight) &&
+						Item[iter->usItem].thermaloptics &&
+						(*iter)[0]->data.objectStatus >= USABLE &&
+						HasRequiredVisionBatteries(&(*iter), pObj))
+					{
+						pSoldier->mapThermalOpticsCache.Insert(ullCacheKey, TRUE);
+						return TRUE;
 					}
 				}
 			}
 			else
 			{
+				if (Item[pObj->usItem].thermaloptics &&
+					(*pObj)[0]->data.objectStatus >= USABLE &&
+					HasRequiredVisionBatteries(pObj, NULL))
+				{
+					pSoldier->mapThermalOpticsCache.Insert(ullCacheKey, TRUE);
+					return TRUE;
+				}
+
 				for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter)
 				{
-					if (iter->exists() && Item[iter->usItem].thermaloptics)
+					if (iter->exists() &&
+						Item[iter->usItem].thermaloptics &&
+						(*iter)[0]->data.objectStatus >= USABLE &&
+						HasRequiredVisionBatteries(&(*iter), pObj))
 					{
-						pSoldier->mapThermalOpticsCache[visionInfo] = TRUE;
+						pSoldier->mapThermalOpticsCache.Insert(ullCacheKey, TRUE);
 						return TRUE;
 					}
 				}
@@ -11783,7 +11326,7 @@ BOOLEAN HasThermalOptics(SOLDIERTYPE * pSoldier, INT32 sSpot, INT8 bLevel)
 	}
 
 	// binocs/scope in hand
-	if (gbForceBinocsReady || pSoldier->IsSpotting(sSpot, bLevel))
+	if (gbForceBinocsReady || fSpotting)
 	{
 		pObj = &(pSoldier->inv[HANDPOS]);
 
@@ -11796,9 +11339,11 @@ BOOLEAN HasThermalOptics(SOLDIERTYPE * pSoldier, INT32 sSpot, INT8 bLevel)
 			if ((pItem->usItemClass & IC_MISC) &&
 				!(pItem->usItemClass & IC_ARMOUR || pItem->usItemClass & IC_FACE) &&
 				!IsWeapon(usItem) &&
-				Item[usItem].thermaloptics)
+				Item[usItem].thermaloptics &&
+				(*pObj)[0]->data.objectStatus >= USABLE &&
+				HasRequiredVisionBatteries(pObj, NULL))
 			{
-				pSoldier->mapThermalOpticsCache[visionInfo] = TRUE;
+				pSoldier->mapThermalOpticsCache.Insert(ullCacheKey, TRUE);
 				return TRUE;
 			}
 		}
@@ -11817,15 +11362,18 @@ BOOLEAN HasThermalOptics(SOLDIERTYPE * pSoldier, INT32 sSpot, INT8 bLevel)
 		{
 			// Flugente: weapons are checked later on...
 			if (!IsWeapon(pObj->usItem) &&
-				Item[pObj->usItem].thermaloptics)
+				Item[pObj->usItem].thermaloptics &&
+				(*pObj)[0]->data.objectStatus >= USABLE &&
+				HasRequiredVisionBatteries(pObj, NULL))
 			{
-				pSoldier->mapThermalOpticsCache[visionInfo] = TRUE;
+				pSoldier->mapThermalOpticsCache.Insert(ullCacheKey, TRUE);
 				return TRUE;
 			}
 		}
 	}
+	// sevenfm_AI: end
 
-	pSoldier->mapThermalOpticsCache[visionInfo] = FALSE;
+	pSoldier->mapThermalOpticsCache.Insert(ullCacheKey, FALSE);
 
 	return FALSE;
 }
@@ -11933,16 +11481,29 @@ INT16 GetPercentNoiseVolume( OBJECTTYPE * pObj )
 {
 	INT16 sMod = 0;
 	if (pObj->exists() == true) {
-		sMod = 100 - BonusReduce( Item[pObj->usItem].percentnoisereduction, (*pObj)[0]->data.objectStatus );
-		sMod = sMod * ( 100 - Item[(*pObj)[0]->data.gun.usGunAmmoItem].percentnoisereduction ) / 100;
-
-		for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) 
+		// sevenfm_AI: begin - handle IC_AMMO separately (objectStatus is rounds left, not condition) and require suppressor/noise reduction before applying subsonic ammo noise reduction
+		if (Item[pObj->usItem].usItemClass == IC_AMMO)
 		{
-			if (iter->exists())
+			sMod = 100 - Item[pObj->usItem].percentnoisereduction;
+		}
+		else
+		{
+			sMod = 100 - BonusReduce( Item[pObj->usItem].percentnoisereduction, (*pObj)[0]->data.objectStatus );
+
+			for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) 
 			{
-				sMod = sMod * (100 - BonusReduce(Item[iter->usItem].percentnoisereduction, (*iter)[0]->data.objectStatus)) / 100;
+				if (iter->exists())
+				{
+					sMod = sMod * (100 - BonusReduce(Item[iter->usItem].percentnoisereduction, (*iter)[0]->data.objectStatus)) / 100;
+				}
+			}
+
+			if (sMod != 100 && (Item[pObj->usItem].usItemClass & IC_GUN) && (*pObj)[0]->data.gun.ubGunShotsLeft > 0)
+			{
+				sMod = sMod * ( 100 - Item[(*pObj)[0]->data.gun.usGunAmmoItem].percentnoisereduction ) / 100;
 			}
 		}
+		// sevenfm_AI: end
 	}
 	sMod = max(sMod, 0);
 	sMod = min(sMod, 100);
@@ -13052,14 +12613,14 @@ void ApplyEquipmentBonuses(SOLDIERTYPE * pSoldier)
 	if ( pSoldier == NULL) 
 		return;
 
+	// sevenfm_AI: clear vision range cache for all soldiers (including AI/militia) on equipment changes
+	pSoldier->ResetVisionRangeCache();
+
 	// sevenfm: only for player mercs. AI soldiers get camo at creation time
 	if( !(pSoldier->flags.uiStatusFlags & SOLDIER_PC) )
 	{
 		return;
 	}
-
-	// sevenfm: clear vision range cache
-	pSoldier->ResetVisionRangeCache();
 
 	INT16 newCamo = GetWornCamo ( pSoldier );
 	INT16 oldCamo = pSoldier->wornCamo;
@@ -13100,6 +12661,11 @@ void ApplyEquipmentBonuses(SOLDIERTYPE * pSoldier)
 	{
 		pSoldier->StopSpotting();
 		fUpdateSight = TRUE;
+	}
+	// sevenfm_AI: stop binoculars watching mode if binocs are no longer usable in main hand
+	if (BinocsRecon::IsWatching(pSoldier) && !BinocsRecon::CanWatch(pSoldier))
+	{
+		BinocsRecon::StopWatching(pSoldier);
 	}
 	// check if still can focus
 	if(pSoldier->IsFocusing() && !pSoldier->CanUseSkill(SKILLS_FOCUS, FALSE, pSoldier->sFocusGridNo, pSoldier->bFocusLevel))
@@ -14825,6 +14391,10 @@ INT16 GetBipodBonus( OBJECTTYPE * pObj )
 // 4 - Cave
 INT16 GetItemVisionRangeBonus( OBJECTTYPE * pObj, INT16 VisionType )
 {
+	// sevenfm_AI: guard against null/empty object
+	if (pObj == NULL || !pObj->exists())
+		return 0;
+
 	INT16 bonus = 0;
 		
 	if (VisionType == 0)
@@ -14886,19 +14456,21 @@ INT16 GetItemVisionRangeBonus( OBJECTTYPE * pObj, INT16 VisionType )
 
 UINT8 GetItemPercentTunnelVision( OBJECTTYPE * pObj )
 {
-	UINT8 bonus = 0;
+	// sevenfm_AI: guard against null/empty object and match gameplay max() behavior across attachments
+	if (pObj == NULL || !pObj->exists())
+		return 0;
 
-	bonus += Item[ pObj->usItem ].percenttunnelvision;
+	INT32 bonus = Item[ pObj->usItem ].percenttunnelvision;
 
 	for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) 
 	{
 		if (iter->exists() && !(Item[iter->usItem].usItemClass & IC_FACE))
-			bonus += Item[iter->usItem].percenttunnelvision;
+			bonus = __max(bonus, (INT32)Item[iter->usItem].percenttunnelvision);
 	}
 
 	bonus = __min(bonus, 100);
 
-	return( bonus );
+	return( (UINT8)bonus );
 }
 
 // HEADROCK: Function to calculate hearing range bonus without SOLDIERTYPE, from an item and its attachments
@@ -15396,9 +14968,9 @@ FLOAT GetItemCooldownFactor( OBJECTTYPE * pObj )
 // sevenfm: check if item can use scope mode
 BOOLEAN CanUseScopeMode(UINT16 usItem)
 {
-	// only allow scope mode for guns
-	if (Item[usItem].usItemClass & IC_GUN)
-	//if ((Item[usItem].usItemClass & IC_GUN || Item[usItem].usItemClass & IC_LAUNCHER && Item[usItem].grenadelauncher) && !Item[usItem].rocketlauncher)
+	// sevenfm_AI: allow scope mode for guns and direct-fire (TARGETCURS) grenade launchers
+	if ((Item[usItem].usItemClass & IC_GUN) ||
+		((Item[usItem].usItemClass & IC_LAUNCHER) && Item[usItem].grenadelauncher && Item[usItem].ubCursor == TARGETCURS))
 	{
 		return TRUE;
 	}
@@ -15406,9 +14978,15 @@ BOOLEAN CanUseScopeMode(UINT16 usItem)
 	return FALSE;
 }
 
-void  GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, std::map<INT8, OBJECTTYPE*>& arScopeMap)
+// sevenfm_AI: zero-allocation stack-array implementation of GetScopeLists
+void GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, OBJECTTYPE* arScopeList[NUM_SCOPE_MODES])
 {
-	if(!pObj->exists())
+	for (INT8 i = USE_BEST_SCOPE; i < NUM_SCOPE_MODES; ++i)
+	{
+		arScopeList[i] = NULL;
+	}
+
+	if (!pObj->exists())
 	{
 		return;
 	}
@@ -15420,12 +14998,7 @@ void  GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, std::map<INT8, OB
 	}
 
 	// build a list of all available scopes and sights ( we always have at least one: our weapon's iron sights)
-	arScopeMap[USE_BEST_SCOPE] = pObj;
-	
-	for (INT8 i = USE_SCOPE_2; i < NUM_SCOPE_MODES; ++i)
-	{
-		arScopeMap[i] = NULL;
-	}
+	arScopeList[USE_BEST_SCOPE] = pObj;
 
 	// dual wielding only allows iron sights or similar attachments
 	BOOLEAN bDualWielding = FALSE;
@@ -15436,7 +15009,7 @@ void  GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, std::map<INT8, OB
 
 	// certain attachments prohibit the use of an iron sight once they are installed (flip-up built-in sights)
 	BOOLEAN fBlockIronSights = Item[pObj->usItem].blockironsight;
-		
+
 	attachmentList::iterator iterend = (*pObj)[0]->attachments.end();
 
 	// sevenfm: find separable iron sights
@@ -15451,7 +15024,6 @@ void  GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, std::map<INT8, OB
 				fBlockIronSights = TRUE;
 
 			if (IsAttachmentClass(iter->usItem, AC_SCOPE_MODE) && Item[iter->usItem].blockironsight && !Item[iter->usItem].inseparable)
-				//(!bDualWielding || !IsAttachmentClass(iter->usItem, AC_SCOPE)))
 				fSeparableBlockIronSightsFound = TRUE;
 
 			if (!IsAttachmentClass(iter->usItem, AC_SCOPE))
@@ -15459,11 +15031,11 @@ void  GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, std::map<INT8, OB
 		}
 	}
 
-	for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != iterend; ++iter) 
+	for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != iterend; ++iter)
 	{
-		if ( iter->exists() )
+		if (iter->exists())
 		{
-			if ( Item[iter->usItem].blockironsight == TRUE )
+			if (Item[iter->usItem].blockironsight == TRUE)
 				fBlockIronSights = TRUE;
 
 			if (IsAttachmentClass(iter->usItem, AC_SCOPE_MODE))
@@ -15489,37 +15061,37 @@ void  GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, std::map<INT8, OB
 				FLOAT magfactor = Item[iter->usItem].scopemagfactor;
 
 				// fix: if there is no scopemagfactor (or suspiciously small one), assume it to be 1.0f
-				if ( magfactor < 0.1f )
+				if (magfactor < 0.1f)
 					magfactor = 1.0f;
 
 				BOOLEAN isplaced = false;
 
 				for (INT8 i = USE_BEST_SCOPE; i < NUM_SCOPE_MODES; ++i)
 				{
-					if ( arScopeMap[i] && magfactor > Item[arScopeMap[i]->usItem].scopemagfactor )
+					if (arScopeList[i] && magfactor > Item[arScopeList[i]->usItem].scopemagfactor)
 					{
 						// fit scope into existing list: move other entries down
-						for (INT8 j = NUM_SCOPE_MODES; j > i; --j)
+						for (INT8 j = NUM_SCOPE_MODES - 1; j > i; --j)
 						{
-							arScopeMap[j] = arScopeMap[j-1];
+							arScopeList[j] = arScopeList[j - 1];
 						}
 
-						arScopeMap[i]   = &(*iter);
-						isplaced		= true;
+						arScopeList[i] = &(*iter);
+						isplaced = true;
 
 						break;
 					}
 				}
 
 				// we have a scope that wasn't placed anywhere, as its magfactor is worse than everything else we have. Still, we put this thing to the end of our list
-				if ( !isplaced )
+				if (!isplaced)
 				{
 					// determine which scope this would be and insert it
 					for (INT8 i = USE_BEST_SCOPE; i < NUM_SCOPE_MODES; ++i)
 					{
-						if ( !arScopeMap[i] )
+						if (!arScopeList[i])
 						{
-							arScopeMap[i] = &(*iter);
+							arScopeList[i] = &(*iter);
 
 							break;
 						}
@@ -15530,36 +15102,44 @@ void  GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, std::map<INT8, OB
 	}
 
 	// attachments might block the iron sights, we might not be able to use them...
-	if ( fBlockIronSights )
+	if (fBlockIronSights)
 	{
 		// if we have at least one other scope to use
-		if ( arScopeMap[USE_BEST_SCOPE] != NULL && arScopeMap[USE_SCOPE_2] != NULL )
+		if (arScopeList[USE_BEST_SCOPE] != NULL && arScopeList[USE_SCOPE_2] != NULL)
 		{
 			// determine position of iron sight, delete it, move up all following scopes
 			for (INT8 i = USE_BEST_SCOPE; i < NUM_SCOPE_MODES; ++i)
 			{
-				if ( arScopeMap[i] == pObj )
+				if (arScopeList[i] == pObj)
 				{
-					arScopeMap.erase(i);
-
-					// move other entries down
-					for (INT8 j = NUM_SCOPE_MODES; j > i; --j)
+					// compact following scopes upward
+					for (INT8 j = i; j < NUM_SCOPE_MODES - 1; ++j)
 					{
-						arScopeMap[j] = arScopeMap[j-1];
+						arScopeList[j] = arScopeList[j + 1];
 					}
+					arScopeList[NUM_SCOPE_MODES - 1] = NULL;
 
 					break;
 				}
 			}
 		}
 	}
+}
 
-	// sevenfm: if after building scope lists, scope mode points to incorrect scope, try changing it
-	/*if (arScopeMap[pSoldier->bScopeMode] == NULL)
+void GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, std::map<INT8, OBJECTTYPE*>& arScopeMap)
+{
+	if (!pObj->exists() || !CanUseScopeMode(pObj->usItem))
 	{
-		//ChangeScopeMode(pSoldier, NOWHERE);
-		pSoldier->bScopeMode = USE_BEST_SCOPE;
-	}*/
+		return;
+	}
+
+	OBJECTTYPE *arScopeList[NUM_SCOPE_MODES];
+	GetScopeLists(pSoldier, pObj, arScopeList);
+
+	for (INT8 i = USE_BEST_SCOPE; i < NUM_SCOPE_MODES; ++i)
+	{
+		arScopeMap[i] = arScopeList[i];
+	}
 }
 
 BOOLEAN IsAttachmentClass( UINT16 usItem, UINT32 aFlag )

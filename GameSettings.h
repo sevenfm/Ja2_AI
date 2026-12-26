@@ -1266,6 +1266,8 @@ typedef struct
 	//BOOLEAN fHideEnemyHealthText;
 	UINT8 ubShowHealthBarsOnHead;
 	UINT8 ubShowCoverIndicator;
+	// sevenfm_AI: tactical path footprint coloring mode (0=stance, 1=attack AP, 2=cover)
+	UINT8 ubUIPathColor;
 	UINT8 ubShowEnemyHealth;
 
 	UINT8 ubEnemyHitCount;
@@ -1613,6 +1615,32 @@ typedef struct
 	FLOAT fDefensiveSectorAIRatio;
 	FLOAT fBuildingSectorAIRatio;
 	UINT8 ubSeekBestPosition;
+	BOOLEAN fSneakyPathVisibilityMap;
+	BOOLEAN fDynamicAIComplexity;
+	UINT16 usDynamicAITBMaxDecisionMs;
+	UINT16 usDynamicAITBAvgSoldierMs;
+	UINT16 usDynamicAIRTMaxDecisionMs;
+	// sevenfm_AI: native AI window pathfinding toggle
+	BOOLEAN fAIWindowPathfinding;
+	// sevenfm_AI: native AI 2-tile jump-over pathfinding toggle
+	BOOLEAN fAIJumpOverPathfinding;
+	// sevenfm_AI: native AI wirecutter pathfinding toggle
+	BOOLEAN fAIWirecutterPathfinding;
+
+	// sevenfm_AI: bullet ricochet options (Ja2_Options.ini [Extended Options])
+	BOOLEAN fBulletRicochet;
+	UINT16 usBulletRicochetChanceMod;
+	UINT8 ubBulletRicochetMaxBounces;
+	UINT8 ubBulletRicochetDamageMod;
+	UINT8 ubBulletRicochetMaxAngle;
+	UINT8 ubBulletRicochetBackChance;
+	UINT8 ubBulletRicochetHelmetChance;
+	UINT8 ubBulletRicochetTankChance;
+	UINT8 ubBulletRicochetFragmentScale;
+	// sevenfm_AI: bullet penetration deflection options (Ja2_Options.ini [Extended Options])
+	BOOLEAN fBulletPenetrationDeflection;
+	UINT16 usBulletPenetrationDeflectionChanceMod;
+	UINT8 ubBulletPenetrationDeflectionMaxAngle;
 
 	// travnik: Auto-Restock + Camouflage options (Ja2_Options.ini [Squad Loadout])
 	BOOLEAN fEnableSquadLoadout;
