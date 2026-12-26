@@ -808,6 +808,9 @@ void CreateTileDatabase(INT32 iTilesetID)
 		BuildTileDatabaseForType( FortificationTiles::GetExtraType( uiExtraType ), iTilesetID );
 	}
 
+	// sevenfm_AI: verify populated tile database stayed below NO_TILE sentinel (64000)
+	Assert( gTileDatabaseSize < NO_TILE );
+
 	//Calculate mem usgae
 	gSurfaceMemUsage = guiMemTotal - gSurfaceMemUsage;
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("Database Sizes: %d vs %d", gTileDatabaseSize, giNumberOfTiles ) );
