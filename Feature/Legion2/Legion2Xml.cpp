@@ -533,17 +533,60 @@ namespace Legion2
 			return ok ? TRUE : FALSE;
 		}
 
+		const char* GetLanguagePrefixStr() noexcept
+		{
+#if defined(GERMAN)
+			return GERMAN_PREFIX;
+#elif defined(RUSSIAN)
+			return RUSSIAN_PREFIX;
+#elif defined(DUTCH)
+			return DUTCH_PREFIX;
+#elif defined(POLISH)
+			return POLISH_PREFIX;
+#elif defined(FRENCH)
+			return FRENCH_PREFIX;
+#elif defined(ITALIAN)
+			return ITALIAN_PREFIX;
+#elif defined(CHINESE)
+			return CHINESE_PREFIX;
+#else
+			return "";
+#endif
+		}
+
+		bool InsertLanguagePrefix(CHAR8* szFull, size_t bufSize) noexcept
+		{
+			const char* szPrefix = GetLanguagePrefixStr();
+			const size_t prefixLen = std::strlen(szPrefix);
+			if (prefixLen == 0u)
+			{
+				return false;
+			}
+			const size_t fullLen = std::strlen(szFull);
+			if (fullLen + prefixLen + 1u > bufSize)
+			{
+				return false;
+			}
+			CHAR8* pBase = std::strrchr(szFull, '\\');
+			CHAR8* pSlash = std::strrchr(szFull, '/');
+			if (pSlash != nullptr && (pBase == nullptr || pSlash > pBase))
+			{
+				pBase = pSlash;
+			}
+			CHAR8* pFile = (pBase != nullptr) ? (pBase + 1) : szFull;
+			const size_t tailLen = std::strlen(pFile);
+			std::memmove(pFile + prefixLen, pFile, tailLen + 1u);
+			std::memcpy(pFile, szPrefix, prefixLen);
+			return true;
+		}
+
 		void LoadMercNamesFile(Legion2XmlTables& tables, const char* szRelPath, BOOLEAN fLocalized)
 		{
 			CHAR8 szFull[MAX_PATH];
 			std::snprintf(szFull, sizeof(szFull), "%s%s", TABLEDATA_DIRECTORY, szRelPath);
-			if (fLocalized)
+			if (fLocalized && !InsertLanguagePrefix(szFull, sizeof(szFull)))
 			{
-#ifndef ENGLISH
-				AddLanguagePrefix(szFull);
-#else
 				return;
-#endif
 			}
 			MercNameParseCtx ctx = {};
 			ctx.pTables = &tables;
@@ -555,13 +598,9 @@ namespace Legion2
 		{
 			CHAR8 szFull[MAX_PATH];
 			std::snprintf(szFull, sizeof(szFull), "%s%s", TABLEDATA_DIRECTORY, szRelPath);
-			if (fLocalized)
+			if (fLocalized && !InsertLanguagePrefix(szFull, sizeof(szFull)))
 			{
-#ifndef ENGLISH
-				AddLanguagePrefix(szFull);
-#else
 				return;
-#endif
 			}
 			ItemNameParseCtx ctx = {};
 			ctx.pTables = &tables;
@@ -573,13 +612,9 @@ namespace Legion2
 		{
 			CHAR8 szFull[MAX_PATH];
 			std::snprintf(szFull, sizeof(szFull), "%s%s", TABLEDATA_DIRECTORY, szRelPath);
-			if (fLocalized)
+			if (fLocalized && !InsertLanguagePrefix(szFull, sizeof(szFull)))
 			{
-#ifndef ENGLISH
-				AddLanguagePrefix(szFull);
-#else
 				return;
-#endif
 			}
 			TextXmlParseCtx ctx = {};
 			ctx.eMode = eMode;
