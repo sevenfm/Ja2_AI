@@ -26,10 +26,10 @@ protected:
 	INT8 TryStopDragging();
 	INT8 TryStopFocusing();
 	INT8 TryDrinkCanteen( BOOLEAN fRequireSafeOrLowBreath, BOOLEAN fSafeSpot );
-	INT8 TryWaitIfBeingBandaged();
+	BOOLEAN TryWaitIfBeingBandaged();
 	INT8 TryFocusScanArea();
 	INT8 TrySeekFriendInTrouble( BOOLEAN fUsePythDistance, BOOLEAN fCivilianOrMilitiaPause );
-	INT8 TryNamedNPCScheduleOrAction( BOOLEAN fCheckScheduleAndCooldown, BOOLEAN *pfHandled );
+	BOOLEAN TryNamedNPCScheduleOrAction( BOOLEAN fCheckScheduleAndCooldown );
 	INT8 TryLeaveWaterGasOrBombPeace();
 	INT8 TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow );
 

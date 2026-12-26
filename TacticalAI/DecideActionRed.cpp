@@ -51,9 +51,9 @@ public:
 
 private:
 	void AssessRedSituation();
-	INT8 TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled );
-	INT8 TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled );
-	INT8 TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled );
+	BOOLEAN TryRedPreCombatAlertsAndEnv();
+	BOOLEAN TryRedRetreatBreathAndDrugs();
+	BOOLEAN TryRedSniperMortarAndSuppression();
 	INT8 TryRedReloadSkillsMedicAndAlert();
 	INT8 FindRedDisturbanceAndSeenPath();
 	INT8 TryRedFlankDirection( BOOLEAN fFlankLeft, INT16 origDir, INT16 currDir );
@@ -61,10 +61,10 @@ private:
 	INT8 TryRedTacticalItemsAndGrenades();
 	void ComputeRedActionScores();
 	INT8 TryRedSeekAction();
-	INT8 TryRedWatchAction( BOOLEAN *pfHandled );
+	BOOLEAN TryRedWatchAction();
 	INT8 TryRedHelpAction();
 	INT8 TryRedHideAction();
-	INT8 ExecuteRedMainDecision( BOOLEAN *pfHandled );
+	BOOLEAN ExecuteRedMainDecision();
 	INT8 TryRedFallbackAndStance();
 
 	UINT8 m_ubSectorLeader;
@@ -238,7 +238,7 @@ void LegacyDecideRed::AssessRedSituation()
 	m_ubCanMove = (pSoldier->bActionPoints >= MinPtsToMove(pSoldier));
 }
 
-INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
+BOOLEAN LegacyDecideRed::TryRedPreCombatAlertsAndEnv()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 	INT8 bActionReturned;
@@ -246,13 +246,22 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Turn off flashlight]") );
 	if ( (bActionReturned = TryTurnOffFlashlight(FALSE)) != AI_ACTION_NONE )
-		return bActionReturned;
+	{
+		pSoldier->aiData.bAction = bActionReturned;
+		return TRUE;
+	}
 
 	if ( (bActionReturned = TryStopCowering()) != AI_ACTION_NONE )
-		return bActionReturned;
+	{
+		pSoldier->aiData.bAction = bActionReturned;
+		return TRUE;
+	}
 
 	if ( (bActionReturned = TryStopGivingAid()) != AI_ACTION_NONE )
-		return bActionReturned;
+	{
+		pSoldier->aiData.bAction = bActionReturned;
+		return TRUE;
+	}
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Panic AI]"));
 	// if we're an alerted enemy, and there are panic bombs or a trigger around
@@ -272,7 +281,8 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 		if (bActionReturned != -1)
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("Panic AI returned action %d", bActionReturned));
-			*pfHandled = TRUE; return(bActionReturned);
+			pSoldier->aiData.bAction = bActionReturned;
+			return TRUE;
 		}
 	}
 
@@ -286,7 +296,8 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 				bActionReturned = HeadForTheStairCase( pSoldier );
 				if ( bActionReturned != AI_ACTION_NONE )
 				{
-					return( bActionReturned );
+					pSoldier->aiData.bAction = bActionReturned;
+					return TRUE;
 				}
 			}
 		}
@@ -296,15 +307,24 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 	InitCombatWaterGasAndMask();
 
 	if ( (bActionReturned = TryStopDragging()) != AI_ACTION_NONE )
-		return bActionReturned;
+	{
+		pSoldier->aiData.bAction = bActionReturned;
+		return TRUE;
+	}
 
 	if ( (bActionReturned = TryStopFocusing()) != AI_ACTION_NONE )
-		return bActionReturned;
+	{
+		pSoldier->aiData.bAction = bActionReturned;
+		return TRUE;
+	}
 
 	TryCreateScubaFins();
 
 	if ( (bActionReturned = TryDropScubaFins()) != AI_ACTION_NONE )
-		return bActionReturned;
+	{
+		pSoldier->aiData.bAction = bActionReturned;
+		return TRUE;
+	}
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[leave water/gas/bomb]"));
 
@@ -320,7 +340,8 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 
 		if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
 		{
-			return(AI_ACTION_LEAVE_WATER_GAS);
+			pSoldier->aiData.bAction = AI_ACTION_LEAVE_WATER_GAS;
+			return TRUE;
 		}
 	}
 
@@ -330,7 +351,8 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 
 		if (!TileIsOutOfBounds(pSoldier->aiData.usActionData))
 		{
-			return(AI_ACTION_LEAVE_WATER_GAS);
+			pSoldier->aiData.bAction = AI_ACTION_LEAVE_WATER_GAS;
+			return TRUE;
 		}
 	}
 
@@ -343,7 +365,8 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 		IsActionAffordable(pSoldier, AI_ACTION_RED_ALERT))
 	{
 		ScreenMsg(FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_ALERT]);
-		return(AI_ACTION_RED_ALERT);
+		pSoldier->aiData.bAction = AI_ACTION_RED_ALERT;
+		return TRUE;
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -392,7 +415,8 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 				}
 
 				DebugAI(AI_MSG_INFO, pSoldier, String("turn to closest suspicious covert opponent"));
-				return(AI_ACTION_CHANGE_FACING);
+				pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+				return TRUE;
 			}
 		}
 	}
@@ -425,7 +449,8 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 				pSoldier->aiData.usActionData = ubOpponentDir;
 
 				DebugAI(AI_MSG_INFO, pSoldier, String("soldier is being bandaged, turn to closest threat"));
-				return(AI_ACTION_CHANGE_FACING);
+				pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+				return TRUE;
 			}
 		}
 
@@ -438,12 +463,14 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 			{
 				pSoldier->aiData.usActionData = ANIM_CROUCH;
 				DebugAI(AI_MSG_TOPIC, pSoldier, String("soldier is being bandaged, crouch"));
-				return(AI_ACTION_CHANGE_STANCE);
+				pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+				return TRUE;
 			}
 		}
 
 		DebugAI( AI_MSG_INFO, pSoldier, String("Soldier is being bandaged, ubServiceCount %d, wait", pSoldier->ubServiceCount));
-		*pfHandled = TRUE; return AI_ACTION_NONE;
+		pSoldier->aiData.bAction = AI_ACTION_NONE;
+		return TRUE;
 	}
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[pick up weapon/ammo]"));
@@ -465,20 +492,21 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 		// look around for a gun...
 		DebugAI( AI_MSG_INFO, pSoldier, String("search weapon"));
 		UINT16 usItem = (bGunSlot == NO_SLOT ? pSoldier->inv[HANDPOS].usItem : pSoldier->inv[bGunSlot].usItem);
-		pSoldier->aiData.bAction = SearchForItems(pSoldier, SEARCH_WEAPONS, usItem);
-		DebugAI( AI_MSG_INFO, pSoldier, String("SearchForItems returned %d", pSoldier->aiData.bAction));
+		bActionReturned = SearchForItems(pSoldier, SEARCH_WEAPONS, usItem);
+		DebugAI( AI_MSG_INFO, pSoldier, String("SearchForItems returned %d", bActionReturned));
 
-		if (pSoldier->aiData.bAction == AI_ACTION_PICKUP_ITEM &&
+		if (bActionReturned == AI_ACTION_PICKUP_ITEM &&
 			pSoldier->aiData.usActionData != pSoldier->sGridNo &&
 			(CorpseWarning(pSoldier, pSoldier->aiData.usActionData, pSoldier->pathing.bLevel) || !SightCoverAtSpot(pSoldier, pSoldier->aiData.usActionData, ANIM_STAND, FALSE)))
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("skip dangerous spot"));
-			pSoldier->aiData.bAction = AI_ACTION_NONE;
+			bActionReturned = AI_ACTION_NONE;
 		}
 
-		if(pSoldier->aiData.bAction != AI_ACTION_NONE)
+		if (bActionReturned != AI_ACTION_NONE)
 		{
-			return( pSoldier->aiData.bAction );
+			pSoldier->aiData.bAction = bActionReturned;
+			return TRUE;
 		}
 	}
 
@@ -497,25 +525,26 @@ INT8 LegacyDecideRed::TryRedPreCombatAlertsAndEnv( BOOLEAN *pfHandled )
 
 		// look around for ammo
 		DebugAI( AI_MSG_INFO, pSoldier, String("search ammo"));
-		pSoldier->aiData.bAction = SearchForItems( pSoldier, SEARCH_AMMO, pSoldier->inv[bGunSlot].usItem );
+		bActionReturned = SearchForItems( pSoldier, SEARCH_AMMO, pSoldier->inv[bGunSlot].usItem );
 
-		if (pSoldier->aiData.bAction == AI_ACTION_PICKUP_ITEM &&
+		if (bActionReturned == AI_ACTION_PICKUP_ITEM &&
 			pSoldier->aiData.usActionData != pSoldier->sGridNo &&
 			(CorpseWarning(pSoldier, pSoldier->aiData.usActionData, pSoldier->pathing.bLevel) || !SightCoverAtSpot(pSoldier, pSoldier->aiData.usActionData, ANIM_STAND, FALSE)))
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("skip dangerous spot"));
-			pSoldier->aiData.bAction = AI_ACTION_NONE;
+			bActionReturned = AI_ACTION_NONE;
 		}
 
-		if (pSoldier->aiData.bAction != AI_ACTION_NONE)
+		if (bActionReturned != AI_ACTION_NONE)
 		{
-			return( pSoldier->aiData.bAction );
+			pSoldier->aiData.bAction = bActionReturned;
+			return TRUE;
 		}
 	}
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
+BOOLEAN LegacyDecideRed::TryRedRetreatBreathAndDrugs()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 	INT8 bActionReturned;
@@ -531,13 +560,19 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 		(pSoldier->CheckInitialAP() || !m_fAnyCover || AICheckUnderAttack(pSoldier, pSoldier->sGridNo, FALSE)))
 	{
 		if ( (bActionReturned = TryExecuteRetreatMove(m_sClosestThreat, m_bClosestThreatLevel)) != AI_ACTION_NONE )
-			return bActionReturned;
+		{
+			pSoldier->aiData.bAction = bActionReturned;
+			return TRUE;
+		}
 	}
 
 	CheckStopRetreating();
 
 	if ( (bActionReturned = TryDrinkCanteen(TRUE, m_fSafeSpot)) != AI_ACTION_NONE )
-		return bActionReturned;
+	{
+		pSoldier->aiData.bAction = bActionReturned;
+		return TRUE;
+	}
 
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[crouch and rest if low on breath]"));
 
@@ -563,7 +598,8 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 					pSoldier->aiData.usActionData = ubOpponentDir;
 
 					DebugAI(AI_MSG_INFO, pSoldier, String("turn to closest threat before resting"));
-					return(AI_ACTION_CHANGE_FACING);
+					pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+					return TRUE;
 				}
 			}
 
@@ -576,7 +612,8 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 				{
 					pSoldier->aiData.usActionData = ANIM_CROUCH;
 					DebugAI(AI_MSG_TOPIC, pSoldier, String("crouch first"));
-					return(AI_ACTION_CHANGE_STANCE);
+					pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+					return TRUE;
 				}
 			}
 
@@ -591,7 +628,8 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 				{
 					pSoldier->aiData.usActionData = ANIM_PRONE;
 					DebugAI(AI_MSG_TOPIC, pSoldier, String("go prone first"));
-					return(AI_ACTION_CHANGE_STANCE);
+					pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+					return TRUE;
 				}
 			}
 
@@ -602,11 +640,13 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 			{
 				// unready
 				DebugAI(AI_MSG_INFO, pSoldier, String("lower gun"));
-				return(AI_ACTION_LOWER_GUN);
+				pSoldier->aiData.bAction = AI_ACTION_LOWER_GUN;
+				return TRUE;
 			}
 
 			DebugAI(AI_MSG_INFO, pSoldier, String("wait to restore breath"));
-			*pfHandled = TRUE; return(AI_ACTION_NONE);
+			pSoldier->aiData.bAction = AI_ACTION_NONE;
+			return TRUE;
 		}
 		else
 		{
@@ -644,7 +684,8 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("under suppression, use alcohol"));
 			pSoldier->aiData.usActionData = DRUG_ALCOHOL;
-			return AI_ACTION_USE_DRUG;
+			pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+			return TRUE;
 		}
 
 		// combat drugs to prepare rush attack
@@ -656,19 +697,22 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use damage resistance drug"));
 				pSoldier->aiData.usActionData = DRUG_DAMAGERESISTANCE;
-				return AI_ACTION_USE_DRUG;
+				pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+				return TRUE;
 			}
 			if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_AGILITY) && FindDrug(pSoldier, DRUG_AGILITY) != NO_SLOT)
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use agility drug"));
 				pSoldier->aiData.usActionData = DRUG_AGILITY;
-				return AI_ACTION_USE_DRUG;
+				pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+				return TRUE;
 			}
 			if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_REGENERATION) && pSoldier->stats.bLife < pSoldier->stats.bLifeMax && FindDrug(pSoldier, DRUG_REGENERATION) != NO_SLOT)
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use regeneration drug"));
 				pSoldier->aiData.usActionData = DRUG_REGENERATION;
-				return AI_ACTION_USE_DRUG;
+				pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+				return TRUE;
 			}
 		}
 
@@ -682,7 +726,8 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use regeneration drug"));
 			pSoldier->aiData.usActionData = DRUG_REGENERATION;
-			return AI_ACTION_USE_DRUG;
+			pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+			return TRUE;
 		}
 
 		// sniper/marksman can use wisdom drug
@@ -697,7 +742,8 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("sniper/marksman, use wisdom drug"));
 			pSoldier->aiData.usActionData = DRUG_WISDOM;
-			return AI_ACTION_USE_DRUG;
+			pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+			return TRUE;
 		}
 
 		// sniper/marksman can use vision drug if under attack and cannot see enemy
@@ -714,7 +760,8 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("sniper/marksman, use vision drug"));
 			pSoldier->aiData.usActionData = DRUG_VISION;
-			return AI_ACTION_USE_DRUG;
+			pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+			return TRUE;
 		}
 
 		// adrenaline when need to get closer to enemy
@@ -739,7 +786,8 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("need to get closer to enemy, use adrenaline drug"));
 				pSoldier->aiData.usActionData = DRUG_ADRENALINE;
-				return AI_ACTION_USE_DRUG;
+				pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+				return TRUE;
 			}
 		}
 
@@ -763,14 +811,15 @@ INT8 LegacyDecideRed::TryRedRetreatBreathAndDrugs( BOOLEAN *pfHandled )
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("cowering/high shock, use adrenaline drug"));
 				pSoldier->aiData.usActionData = DRUG_ADRENALINE;
-				return AI_ACTION_USE_DRUG;
+				pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+				return TRUE;
 			}
 		}
 	}
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
+BOOLEAN LegacyDecideRed::TryRedSniperMortarAndSuppression()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 	//INT32 iChance;
@@ -858,7 +907,8 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 
 									pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
 
-									return AI_ACTION_GET_CLOSER;
+									pSoldier->aiData.bAction = AI_ACTION_GET_CLOSER;
+									return TRUE;
 								}
 							}
 
@@ -895,7 +945,8 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 							pSoldier->aiData.usNextActionData = m_BestThrow.sTarget;
 							pSoldier->aiData.bNextTargetLevel = m_BestThrow.bTargetLevel;
 							pSoldier->aiData.bAimTime = m_BestThrow.ubAimTime;
-							return AI_ACTION_CHANGE_STANCE;
+							pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+							return TRUE;
 						}
 						else
 						{
@@ -904,7 +955,8 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 							pSoldier->aiData.bAimTime = m_BestThrow.ubAimTime;
 						}
 
-						return(AI_ACTION_TOSS_PROJECTILE);
+						pSoldier->aiData.bAction = AI_ACTION_TOSS_PROJECTILE;
+						return TRUE;
 					}
 				}
 			}
@@ -927,7 +979,8 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 					gTacticalStatus.ubSpottersCalledForBy = pSoldier->ubID;
 
 					pSoldier->aiData.usActionData = NOWHERE;
-					*pfHandled = TRUE; return(AI_ACTION_NONE);
+					pSoldier->aiData.bAction = AI_ACTION_NONE;
+					return TRUE;
 				}
 			}			
 
@@ -1018,12 +1071,14 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 							pSoldier->aiData.usActionData = m_BestShot.ubStance;
 
 							DebugAI(AI_MSG_INFO, pSoldier, String("Change stance before shooting"));
-							return(AI_ACTION_CHANGE_STANCE);
+							pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+							return TRUE;
 						}
 						else
 						{
 							pSoldier->aiData.usActionData = m_BestShot.sTarget;
-							return(AI_ACTION_FIRE_GUN);
+							pSoldier->aiData.bAction = AI_ACTION_FIRE_GUN;
+							return TRUE;
 						}
 					}
 				}
@@ -1043,8 +1098,8 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 					gTacticalStatus.ubSpottersCalledForBy = pSoldier->ubID;
 					DebugMsg(TOPIC_JA2, DBG_LEVEL_3, "decideactionred: calling for sniper spotters");
 					pSoldier->aiData.usActionData = NOWHERE;
-					//*pfHandled = TRUE; return(AI_ACTION_NONE);
-					return AI_ACTION_FAKE_ALERT;
+					pSoldier->aiData.bAction = AI_ACTION_FAKE_ALERT;
+					return TRUE;
 				}
 
 				//RELOADING
@@ -1075,7 +1130,8 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 							DebugAI(AI_MSG_INFO, pSoldier, String("new ammo %d remaining ammo %d", (*pAmmo)[0]->data.ubShotsLeft, pSoldier->inv[m_BestShot.bWeaponIn][0]->data.gun.ubGunShotsLeft));
 							DebugAI(AI_MSG_INFO, pSoldier, String("reload before checking suppression fire"));
 							pSoldier->aiData.usActionData = m_BestShot.bWeaponIn;
-							return AI_ACTION_RELOAD_GUN;
+							pSoldier->aiData.bAction = AI_ACTION_RELOAD_GUN;
+							return TRUE;
 						}
 					}
 				}
@@ -1371,7 +1427,8 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 							if(!LOS_Soldier(pSoldier, MercPtrs[m_BestShot.ubOpponent], LOS_READY, CALC_FROM_ALL_DIRS))
 								ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_SUPPRESSIONFIRE]);
 
-							return(AI_ACTION_CHANGE_STANCE);
+							pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+							return TRUE;
 						}
 						else
 						{
@@ -1381,7 +1438,8 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 							if (!LOS_Soldier(pSoldier, MercPtrs[m_BestShot.ubOpponent], LOS_READY, CALC_FROM_ALL_DIRS))
 								ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_SUPPRESSIONFIRE]);
 
-							return(AI_ACTION_FIRE_GUN);
+							pSoldier->aiData.bAction = AI_ACTION_FIRE_GUN;
+							return TRUE;
 						}
 					}
 					else
@@ -1427,12 +1485,13 @@ INT8 LegacyDecideRed::TryRedSniperMortarAndSuppression( BOOLEAN *pfHandled )
 					MercPtrs[m_BestThrow.ubOpponent]->RetreatStart(RETREAT_DURATION);
 				}
 
-				return TryExecutePreparedThrow( m_BestThrow, FALSE );
+				pSoldier->aiData.bAction = TryExecutePreparedThrow( m_BestThrow, FALSE );
+				return TRUE;
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 INT8 LegacyDecideRed::TryRedReloadSkillsMedicAndAlert()
@@ -4096,7 +4155,7 @@ INT8 LegacyDecideRed::TryRedSeekAction()
 	return AI_ACTION_NONE;
 }
 
-INT8 LegacyDecideRed::TryRedWatchAction( BOOLEAN *pfHandled )
+BOOLEAN LegacyDecideRed::TryRedWatchAction()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 	UINT8 ubOpponentDir;
@@ -4122,7 +4181,8 @@ INT8 LegacyDecideRed::TryRedWatchAction( BOOLEAN *pfHandled )
 			pSoldier->aiData.usActionData = ANIM_CROUCH;
 
 			DebugAI( AI_MSG_INFO, pSoldier, String("crouch to watch"));
-			return(AI_ACTION_CHANGE_STANCE);
+			pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+			return TRUE;
 		}
 
 		// raise weapon if not raised
@@ -4132,7 +4192,8 @@ INT8 LegacyDecideRed::TryRedWatchAction( BOOLEAN *pfHandled )
 			pSoldier->bActionPoints >= GetAPsToReadyWeapon( pSoldier, PickSoldierReadyAnimation( pSoldier, FALSE, FALSE ) ) )
 		{
 			DebugAI( AI_MSG_INFO, pSoldier, String("raise weapon"));
-			return AI_ACTION_RAISE_GUN;
+			pSoldier->aiData.bAction = AI_ACTION_RAISE_GUN;
+			return TRUE;
 		}
 
 		// if soldier is not already facing in that direction,
@@ -4145,7 +4206,8 @@ INT8 LegacyDecideRed::TryRedWatchAction( BOOLEAN *pfHandled )
 			pSoldier->aiData.usActionData = ubOpponentDir;
 			//pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
 			DebugAI( AI_MSG_INFO, pSoldier, String("turn to watched location"));
-			return(AI_ACTION_CHANGE_FACING);
+			pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+			return TRUE;
 		}						
 
 		// possibly go prone, check that we'll have line of sight to standing enemy at watched location
@@ -4168,7 +4230,8 @@ INT8 LegacyDecideRed::TryRedWatchAction( BOOLEAN *pfHandled )
 			//pSoldier->aiData.usNextActionData = 0;
 
 			DebugAI( AI_MSG_INFO, pSoldier, String("go prone"));
-			return(AI_ACTION_CHANGE_STANCE);
+			pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+			return TRUE;
 		}
 
 		// possibly start focus on watched location
@@ -4219,7 +4282,8 @@ INT8 LegacyDecideRed::TryRedWatchAction( BOOLEAN *pfHandled )
 					pSoldier->aiData.usNextActionData = RealtimeDelay(pSoldier);
 				}
 
-				return AI_ACTION_USE_SKILL;
+				pSoldier->aiData.bAction = AI_ACTION_USE_SKILL;
+				return TRUE;
 			}
 		}
 
@@ -4227,13 +4291,14 @@ INT8 LegacyDecideRed::TryRedWatchAction( BOOLEAN *pfHandled )
 		//BeginMultiPurposeLocator(gsWatchedLoc[ pSoldier->ubID ][ bHighestWatchLoc ], gbWatchedLocLevel[ pSoldier->ubID ][ bHighestWatchLoc ], FALSE);
 
 		DebugAI( AI_MSG_INFO, pSoldier, String("watch at %d level %d", gsWatchedLoc[ pSoldier->ubID ][ m_bHighestWatchLoc ], gbWatchedLocLevel[ pSoldier->ubID ][ m_bHighestWatchLoc ]));
-		*pfHandled = TRUE; return(AI_ACTION_NONE);
+		pSoldier->aiData.bAction = AI_ACTION_NONE;
+		return TRUE;
 		//return(AI_ACTION_END_TURN);
 	}
 
 	m_bWatchPts = -99;
 	DebugAI( AI_MSG_INFO, pSoldier, String("watch failed"));
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 INT8 LegacyDecideRed::TryRedHelpAction()
@@ -4425,7 +4490,7 @@ INT8 LegacyDecideRed::TryRedHideAction()
 	return AI_ACTION_NONE;
 }
 
-INT8 LegacyDecideRed::ExecuteRedMainDecision( BOOLEAN *pfHandled )
+BOOLEAN LegacyDecideRed::ExecuteRedMainDecision()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 	INT8 bAction;
@@ -4444,34 +4509,42 @@ INT8 LegacyDecideRed::ExecuteRedMainDecision( BOOLEAN *pfHandled )
 			if ( (m_bSeekPts > -90) && (m_bSeekPts >= m_bHelpPts) && (m_bSeekPts >= m_bHidePts) && (m_bSeekPts >= m_bWatchPts) )
 			{
 				if ( (bAction = TryRedSeekAction()) != AI_ACTION_NONE )
-					return bAction;
+				{
+					pSoldier->aiData.bAction = bAction;
+					return TRUE;
+				}
 			}
 
 			// if WATCHING is possible and at least as desirable as anything else
 			if ( (m_bWatchPts > -90) && (m_bWatchPts >= m_bSeekPts) && (m_bWatchPts >= m_bHelpPts) && (m_bWatchPts >= m_bHidePts) )
 			{
-				bAction = TryRedWatchAction( pfHandled );
-				if ( *pfHandled || bAction != AI_ACTION_NONE )
-					return bAction;
+				if ( TryRedWatchAction() )
+					return TRUE;
 			}
 
 			// if HELPING is possible and at least as desirable as seeking or hiding
 			if ( (m_bHelpPts > -90) && (m_bHelpPts >= m_bSeekPts) && (m_bHelpPts >= m_bHidePts) && (m_bHelpPts >= m_bWatchPts) )
 			{
 				if ( (bAction = TryRedHelpAction()) != AI_ACTION_NONE )
-					return bAction;
+				{
+					pSoldier->aiData.bAction = bAction;
+					return TRUE;
+				}
 			}
 
 			// if HIDING is possible and at least as desirable as seeking or helping
 			if ( (m_bHidePts > -90) && (m_bHidePts >= m_bSeekPts) && (m_bHidePts >= m_bHelpPts) && (m_bHidePts >= m_bWatchPts) )
 			{
 				if ( (bAction = TryRedHideAction()) != AI_ACTION_NONE )
-					return bAction;
+				{
+					pSoldier->aiData.bAction = bAction;
+					return TRUE;
+				}
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 INT8 LegacyDecideRed::TryRedFallbackAndStance()
@@ -4606,10 +4679,10 @@ INT8 LegacyDecideRed::TryRedFallbackAndStance()
 		// limit searching to 1 time per turn
 		pSoldier->usSoldierFlagMask |= SOLDIER_SEARCH_ITEMS;
 
-		pSoldier->aiData.bAction = SearchForItems( pSoldier, SEARCH_GENERAL_ITEMS, pSoldier->inv[HANDPOS].usItem );
+		INT8 bSearchAction = SearchForItems( pSoldier, SEARCH_GENERAL_ITEMS, pSoldier->inv[HANDPOS].usItem );
 
 		// sevenfm: check that location is safe
-		if( pSoldier->aiData.bAction != AI_ACTION_NONE &&
+		if( bSearchAction != AI_ACTION_NONE &&
 			!TileIsOutOfBounds(pSoldier->aiData.usActionData) &&
 			pSoldier->aiData.usActionData != pSoldier->sGridNo &&
 			(	CorpseWarning(pSoldier, pSoldier->aiData.usActionData, pSoldier->pathing.bLevel) ||
@@ -4620,12 +4693,12 @@ INT8 LegacyDecideRed::TryRedFallbackAndStance()
 			!InSmoke(pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, FALSE) )
 		{
 			// abort! abort!
-			pSoldier->aiData.bAction = AI_ACTION_NONE;
+			bSearchAction = AI_ACTION_NONE;
 		}
 
-		if (pSoldier->aiData.bAction != AI_ACTION_NONE)
+		if (bSearchAction != AI_ACTION_NONE)
 		{
-			return( pSoldier->aiData.bAction );
+			return( bSearchAction );
 		}
 	}
 
@@ -4898,7 +4971,6 @@ INT8 LegacyDecideRed::TryRedFallbackAndStance()
 INT8 LegacyDecideRed::Execute()
 {
 	INT8 bAction;
-	BOOLEAN fHandled = FALSE;
 
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("DecideActionRed: soldier orders = %d", m_pSoldier->aiData.bOrders) );
 	DebugAI( AI_MSG_START, m_pSoldier, String("[Red]") );
@@ -4911,17 +4983,14 @@ INT8 LegacyDecideRed::Execute()
 
 	AssessRedSituation();
 
-	bAction = TryRedPreCombatAlertsAndEnv( &fHandled );
-	if ( fHandled || bAction != AI_ACTION_NONE )
-		return bAction;
+	if ( TryRedPreCombatAlertsAndEnv() )
+		return m_pSoldier->aiData.bAction;
 
-	bAction = TryRedRetreatBreathAndDrugs( &fHandled );
-	if ( fHandled || bAction != AI_ACTION_NONE )
-		return bAction;
+	if ( TryRedRetreatBreathAndDrugs() )
+		return m_pSoldier->aiData.bAction;
 
-	bAction = TryRedSniperMortarAndSuppression( &fHandled );
-	if ( fHandled || bAction != AI_ACTION_NONE )
-		return bAction;
+	if ( TryRedSniperMortarAndSuppression() )
+		return m_pSoldier->aiData.bAction;
 
 	if ( (bAction = TryRedReloadSkillsMedicAndAlert()) != AI_ACTION_NONE )
 		return bAction;
@@ -4935,9 +5004,8 @@ INT8 LegacyDecideRed::Execute()
 	if ( (bAction = TryRedTacticalItemsAndGrenades()) != AI_ACTION_NONE )
 		return bAction;
 
-	bAction = ExecuteRedMainDecision( &fHandled );
-	if ( fHandled || bAction != AI_ACTION_NONE )
-		return bAction;
+	if ( ExecuteRedMainDecision() )
+		return m_pSoldier->aiData.bAction;
 
 	return TryRedFallbackAndStance();
 }

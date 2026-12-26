@@ -201,7 +201,7 @@ INT8 LegacyDecideBase::TryDrinkCanteen( BOOLEAN fRequireSafeOrLowBreath, BOOLEAN
 	return AI_ACTION_NONE;
 }
 
-INT8 LegacyDecideBase::TryWaitIfBeingBandaged()
+BOOLEAN LegacyDecideBase::TryWaitIfBeingBandaged()
 {
 #ifdef _DEBUG
 	Assert( m_fEnvInitialized );
@@ -211,10 +211,11 @@ INT8 LegacyDecideBase::TryWaitIfBeingBandaged()
 	if ( AICheckIsBandaged(m_pSoldier) && !m_bInWater && !m_bInGas )
 	{
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("ubServiceCount %d, wait", m_pSoldier->ubServiceCount) );
-		return AI_ACTION_ABSOLUTELY_NONE;
+		m_pSoldier->aiData.bAction = AI_ACTION_NONE;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 INT8 LegacyDecideBase::TryFocusScanArea()
@@ -348,41 +349,39 @@ INT8 LegacyDecideBase::TrySeekFriendInTrouble( BOOLEAN fUsePythDistance, BOOLEAN
 	return AI_ACTION_NONE;
 }
 
-INT8 LegacyDecideBase::TryNamedNPCScheduleOrAction( BOOLEAN fCheckScheduleAndCooldown, BOOLEAN *pfHandled )
+BOOLEAN LegacyDecideBase::TryNamedNPCScheduleOrAction( BOOLEAN fCheckScheduleAndCooldown )
 {
-	*pfHandled = FALSE;
-
 	if ( gGameExternalOptions.fAllNamedNpcsDecideAction && m_pSoldier->ubProfile != NO_PROFILE && !gfTurnBasedAI )
 	{
 		if ( fCheckScheduleAndCooldown && (m_pSoldier->aiData.ubAIFlags & AI_CHECK_SCHEDULE) )
 		{
-			m_pSoldier->aiData.bAction = DecideActionSchedule( m_pSoldier );
-			if ( m_pSoldier->aiData.bAction != AI_ACTION_NONE )
+			INT8 bAction = DecideActionSchedule( m_pSoldier );
+			if ( bAction != AI_ACTION_NONE )
 			{
-				*pfHandled = TRUE;
-				return m_pSoldier->aiData.bAction;
+				m_pSoldier->aiData.bAction = bAction;
+				return TRUE;
 			}
 		}
 
-		m_pSoldier->aiData.bAction = DecideActionNamedNPC( m_pSoldier );
-		if ( m_pSoldier->aiData.bAction != AI_ACTION_NONE )
+		INT8 bAction = DecideActionNamedNPC( m_pSoldier );
+		if ( bAction != AI_ACTION_NONE )
 		{
-			*pfHandled = TRUE;
-			return m_pSoldier->aiData.bAction;
+			m_pSoldier->aiData.bAction = bAction;
+			return TRUE;
 		}
 
 		if ( fCheckScheduleAndCooldown )
 		{
 			if ( m_pSoldier->uiTimeSinceLastSpoke && (GetJA2Clock() < m_pSoldier->uiTimeSinceLastSpoke + 60000) )
 			{
-				*pfHandled = TRUE;
-				return AI_ACTION_NONE;
+				m_pSoldier->aiData.bAction = AI_ACTION_NONE;
+				return TRUE;
 			}
 			m_pSoldier->uiTimeSinceLastSpoke = 0;
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 INT8 LegacyDecideBase::TryLeaveWaterGasOrBombPeace()

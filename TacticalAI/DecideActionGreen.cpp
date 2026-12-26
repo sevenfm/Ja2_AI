@@ -31,7 +31,7 @@ public:
 private:
 	INT8 TryTurnOnFlashlight();
 	INT8 TryPointPatrol();
-	INT8 TryRestIfLowBreath();
+	BOOLEAN TryRestIfLowBreath();
 	INT8 TryFakeRadioReporting();
 	INT8 TryClimbBuildingWithScope();
 	INT8 TryRandomPatrol();
@@ -116,7 +116,7 @@ INT8 LegacyDecideGreen::TryPointPatrol()
 	return AI_ACTION_NONE;
 }
 
-INT8 LegacyDecideGreen::TryRestIfLowBreath()
+BOOLEAN LegacyDecideGreen::TryRestIfLowBreath()
 {
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("DecideActionGreen: rest if running out of breath") );
 	if ( m_pSoldier->CheckInitialAP() &&
@@ -127,10 +127,11 @@ INT8 LegacyDecideGreen::TryRestIfLowBreath()
 	{
 		m_pSoldier->aiData.usActionData = NOWHERE;
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("low breath, rest") );
-		return AI_ACTION_ABSOLUTELY_NONE;
+		m_pSoldier->aiData.bAction = AI_ACTION_NONE;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 INT8 LegacyDecideGreen::TryFakeRadioReporting()
@@ -511,7 +512,6 @@ INT8 LegacyDecideGreen::TryRandomLookAround()
 INT8 LegacyDecideGreen::Execute()
 {
 	INT8 bAction;
-	BOOLEAN fHandled = FALSE;
 
 	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("DecideActionGreen, orders = %d", m_pSoldier->aiData.bOrders) );
 	DebugAI( AI_MSG_START, m_pSoldier, String("[Green]") );
@@ -544,15 +544,14 @@ INT8 LegacyDecideGreen::Execute()
 	if ( (bAction = TryDropScubaFins()) != AI_ACTION_NONE )
 		return bAction;
 
-	bAction = TryNamedNPCScheduleOrAction( TRUE, &fHandled );
-	if ( fHandled )
-		return bAction;
+	if ( TryNamedNPCScheduleOrAction( TRUE ) )
+		return m_pSoldier->aiData.bAction;
 
 	if ( (bAction = TryDrinkCanteen(FALSE, FALSE)) != AI_ACTION_NONE )
 		return bAction;
 
-	if ( TryWaitIfBeingBandaged() == AI_ACTION_ABSOLUTELY_NONE )
-		return AI_ACTION_NONE;
+	if ( TryWaitIfBeingBandaged() )
+		return m_pSoldier->aiData.bAction;
 
 	if ( (bAction = TryEnemyPeaceSkillsCorpsesBombsMedics(FALSE)) != AI_ACTION_NONE )
 		return bAction;
@@ -566,8 +565,8 @@ INT8 LegacyDecideGreen::Execute()
 	if ( (bAction = TryLeaveWaterGasOrBombPeace()) != AI_ACTION_NONE )
 		return bAction;
 
-	if ( TryRestIfLowBreath() == AI_ACTION_ABSOLUTELY_NONE )
-		return AI_ACTION_NONE;
+	if ( TryRestIfLowBreath() )
+		return m_pSoldier->aiData.bAction;
 
 	if ( (bAction = TryFakeRadioReporting()) != AI_ACTION_NONE )
 		return bAction;
