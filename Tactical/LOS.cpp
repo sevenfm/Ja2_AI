@@ -3305,7 +3305,8 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 	}
 
 	// check to see if someone was accidentally hit when no target was specified by the player
-	if (pBullet->ubFirerID != NOBODY && pFirer->bTeam == OUR_TEAM && pFirer->ubTargetID == NOBODY && pTarget->aiData.bNeutral)
+	// sevenfm_AI: ricochet is an unpredictable random hit; do not reassign firer's target to a neutral civilian
+	if (!(pBullet->usFlags & BULLET_FLAG_RICOCHET) && pBullet->ubFirerID != NOBODY && pFirer->bTeam == OUR_TEAM && pFirer->ubTargetID == NOBODY && pTarget->aiData.bNeutral)
 	{
 		if (pTarget->ubCivilianGroup == KINGPIN_CIV_GROUP || pTarget->ubCivilianGroup == HICKS_CIV_GROUP)
 		{
@@ -3830,8 +3831,9 @@ INT32 HandleBulletStructureInteraction( BULLET * pBullet, STRUCTURE * pStructure
 	// ATE: Alrighty, check for shooting door locks...
 	// First check this is a type of struct that can handle locks...
 	// HEADROCK HAM 5.1: Fragments have radical target gridnos, which would prevent them from opening a lock otherwise.
+	// sevenfm_AI: guard PythSpacesAway against NOWHERE (-1) set on ricocheted/deflected bullets
 	if ( pStructure->fFlags & ( STRUCTURE_DOOR | STRUCTURE_OPENABLE ) && 
-		(PythSpacesAway(pBullet->sTargetGridNo, pStructure->sGridNo) <= 2 || pBullet->fFragment) &&
+		((!TileIsOutOfBounds(pBullet->sTargetGridNo) && PythSpacesAway(pBullet->sTargetGridNo, pStructure->sGridNo) <= 2) || pBullet->fFragment) &&
 		!(pBullet->usFlags & BULLET_FLAG_FLAME))
 	{
 		// lookup lock table to see if we have a lock,
@@ -7944,7 +7946,8 @@ void MoveBullet( INT32 iBullet )
 		}
 
 		// check to see if bullet is close to target
-		if ( pBullet->ubFirerID != NOBODY && pBullet->pFirer->ubTargetID != NOBODY && !(pBullet->pFirer->flags.uiStatusFlags & SOLDIER_ATTACK_NOTICED) && PythSpacesAway( pBullet->sGridNo, pBullet->sTargetGridNo ) <= 3 )
+		// sevenfm_AI: guard PythSpacesAway against NOWHERE (-1) set on ricocheted/deflected bullets
+		if ( pBullet->ubFirerID != NOBODY && pBullet->pFirer->ubTargetID != NOBODY && !(pBullet->pFirer->flags.uiStatusFlags & SOLDIER_ATTACK_NOTICED) && !TileIsOutOfBounds(pBullet->sTargetGridNo) && PythSpacesAway( pBullet->sGridNo, pBullet->sTargetGridNo ) <= 3 )
 		{
 			pBullet->pFirer->flags.uiStatusFlags |= SOLDIER_ATTACK_NOTICED;
 		}

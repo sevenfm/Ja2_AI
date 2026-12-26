@@ -253,6 +253,7 @@ namespace BulletRicochet
 			{
 				pBullet->fAimed = FALSE;
 				pBullet->sTargetGridNo = NOWHERE;
+				pBullet->ubTargetID = NOBODY;
 				pBullet->sHitBy = 0;
 				pBullet->sOrigGridNo = pBullet->sGridNo;
 				return TRUE;
@@ -354,6 +355,7 @@ namespace BulletRicochet
 			// directional armor plates evaluate from the ricochet surface.
 			pBullet->sOrigGridNo = pBullet->sGridNo;
 			pBullet->sTargetGridNo = NOWHERE;
+			pBullet->ubTargetID = NOBODY;
 			pBullet->fAimed = FALSE;
 			pBullet->sHitBy = 0;
 
