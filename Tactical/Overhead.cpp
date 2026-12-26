@@ -4173,6 +4173,8 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
 #ifdef JA2UB
 
 #else //Ja25: none of these characters are in the exp.		
+        // sevenfm_AI: allow campaign mod to suppress colliding vanilla NPC death effects
+        if ( CampaignMod::AllowVanillaNpcDeathEffects( pSoldierOld->ubProfile ) )
         switch( pSoldierOld->ubProfile )
         {
 
@@ -4734,13 +4736,17 @@ void MakeCivHostile( SOLDIERTYPE *pSoldier)
 		bNewSide = zCivGroupName[pSoldier->ubCivilianGroup].bSide;
 	}
 
+	// sevenfm_AI: allow campaign mod to override hostile civilian side / enemy-team conversion
+	BOOLEAN fConvertToEnemyTeam = (pSoldier->ubProfile == CONRAD || pSoldier->ubProfile == GENERAL) ? TRUE : FALSE;
+	CampaignMod::ResolveHostileCivSide( pSoldier, &bNewSide, &fConvertToEnemyTeam );
+
     if ( !pSoldier->aiData.bNeutral && bNewSide == pSoldier->bSide )
     {
         // already hostile!
         return;
     }
 
-    if (pSoldier->ubProfile == CONRAD || pSoldier->ubProfile == GENERAL)
+    if ( fConvertToEnemyTeam )
     {
         // change to enemy team
         SetSoldierNonNeutral( pSoldier );
@@ -4911,6 +4917,9 @@ SOLDIERTYPE * CivilianGroupMemberChangesSides( SOLDIERTYPE * pAttacked )
             // we haven't already reduced the loyalty back when we first set the flag to BECOME hostile
             ReduceLoyaltyForRebelsBetrayed();
         }
+
+        // sevenfm_AI: notify active campaign mod when a civilian group is attacked
+        CampaignMod::OnCivilianGroupAttacked( NULL, pAttacked );
 
         AddStrategicEvent( EVENT_MAKE_CIV_GROUP_HOSTILE_ON_NEXT_SECTOR_ENTRANCE, GetWorldTotalMin() + 300, pNewAttacked->ubCivilianGroup );
         gTacticalStatus.fCivGroupHostile[ pNewAttacked->ubCivilianGroup ] = CIV_GROUP_WILL_EVENTUALLY_BECOME_HOSTILE;
@@ -10178,6 +10187,9 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
         }
         else
         {
+            // sevenfm_AI: allow campaign mod to react when a neutral civilian / shopkeeper is attacked
+            CampaignMod::OnCivilianGroupAttacked( pSoldier, pTarget );
+
             // regular civ attacked, turn non-neutral
             AddToShouldBecomeHostileOrSayQuoteList( pTarget->ubID );
 

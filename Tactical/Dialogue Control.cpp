@@ -2267,13 +2267,17 @@ CHAR8 *GetDialogueDataFilename( UINT8 ubCharacterNum, UINT16 usQuoteNum, BOOLEAN
 		}
 		else
 		{
-			// assume EDT files are in EDT directory on HARD DRIVE
-			sprintf( zFileName,"NPCDATA\\%03d.EDT", ubFileNumID );
-			
-			// WANNE: We do not have any edt files for the other (!= HERVE) santos bartenders, take HERVE speech files
-			if (isBartenderSantos && HERVE != ubFileNumID && !FileExists(zFileName))
+			// sevenfm_AI: allow campaign mod to resolve alternate NPC EDT file (e.g. 060_a/b/new.EDT)
+			if ( !CampaignMod::ResolveCustomDialogueFile( ubFileNumID, usQuoteNum, fWavFile, TRUE, zFileName, sizeof( zFileName ) ) )
 			{
-				sprintf( zFileName,"NPCDATA\\%03d.EDT", HERVE );
+				// assume EDT files are in EDT directory on HARD DRIVE
+				sprintf( zFileName,"NPCDATA\\%03d.EDT", ubFileNumID );
+				
+				// WANNE: We do not have any edt files for the other (!= HERVE) santos bartenders, take HERVE speech files
+				if (isBartenderSantos && HERVE != ubFileNumID && !FileExists(zFileName))
+				{
+					sprintf( zFileName,"NPCDATA\\%03d.EDT", HERVE );
+				}
 			}
 		}
 	}
@@ -2342,7 +2346,7 @@ CHAR8 *GetDialogueDataFilename( UINT8 ubCharacterNum, UINT16 usQuoteNum, BOOLEAN
 		else
 		{
 			// sevenfm_AI: allow campaign mod to resolve custom dialogue EDT file
-			if ( !CampaignMod::ResolveCustomDialogueFile( ubCharacterNum, usQuoteNum, fWavFile, zFileName, sizeof( zFileName ) ) )
+			if ( !CampaignMod::ResolveCustomDialogueFile( ubCharacterNum, usQuoteNum, fWavFile, FALSE, zFileName, sizeof( zFileName ) ) )
 			{
 				// assume EDT files are in EDT directory on HARD DRIVE
 				sprintf( zFileName,"MERCEDT\\%03d.EDT", ubCharacterNum );
@@ -2676,9 +2680,17 @@ void HandleTacticalNPCTextUI( UINT8 ubCharacterNum, STR16 zQuoteStr )
 		gTalkPanel.fSetupSubTitles = TRUE;
 	}
 
+	// sevenfm_AI: allow campaign mod to format dynamic placeholders (e.g. %d) in NPC quotes
+	CHAR16 zFormattedQuote[ QUOTE_MESSAGE_SIZE ];
+	const CHAR16* pFinalQuote = zQuoteStr;
+	if ( CampaignMod::FormatNpcQuoteText( ubCharacterNum, zQuoteStr, zFormattedQuote, QUOTE_MESSAGE_SIZE ) )
+	{
+		pFinalQuote = zFormattedQuote;
+	}
+
 	// post message to mapscreen message system
-	swprintf( gTalkPanel.zQuoteStr, L"\"%s\"", zQuoteStr );
-	swprintf( zText, L"%s: \"%s\"", gMercProfiles[ ubCharacterNum ].zNickname, zQuoteStr );
+	swprintf( gTalkPanel.zQuoteStr, L"\"%s\"", pFinalQuote );
+	swprintf( zText, L"%s: \"%s\"", gMercProfiles[ ubCharacterNum ].zNickname, pFinalQuote );
 	MapScreenMessage( FONT_MCOLOR_WHITE, MSG_DIALOG, L"%s",	zText );
 }
 
@@ -2696,9 +2708,17 @@ void DisplayTextForExternalNPC(	UINT8 ubCharacterNum, STR16 zQuoteStr )
 		gTalkPanel.fSetupSubTitles = TRUE;
 	}
 
+	// sevenfm_AI: allow campaign mod to format dynamic placeholders (e.g. %d) in external NPC quotes
+	CHAR16 zFormattedQuote[ QUOTE_MESSAGE_SIZE ];
+	const CHAR16* pFinalQuote = zQuoteStr;
+	if ( CampaignMod::FormatNpcQuoteText( ubCharacterNum, zQuoteStr, zFormattedQuote, QUOTE_MESSAGE_SIZE ) )
+	{
+		pFinalQuote = zFormattedQuote;
+	}
+
 	// post message to mapscreen message system
-	swprintf( gTalkPanel.zQuoteStr, L"\"%s\"", zQuoteStr );
-	swprintf( zText, L"%s: \"%s\"", gMercProfiles[ ubCharacterNum ].zNickname, zQuoteStr );
+	swprintf( gTalkPanel.zQuoteStr, L"\"%s\"", pFinalQuote );
+	swprintf( zText, L"%s: \"%s\"", gMercProfiles[ ubCharacterNum ].zNickname, pFinalQuote );
 	MapScreenMessage( FONT_MCOLOR_WHITE, MSG_DIALOG, L"%s",	zText );
 
 	if ( guiCurrentScreen == MAP_SCREEN )

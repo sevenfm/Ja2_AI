@@ -64,6 +64,7 @@
 #include "vehicles.h"
 #include "rotting corpses.h"
 #include "Feature/BinocsRecon/BinocsRecon.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 #include "Interface Control.h"
 #include "strategicmap.h"
 #include "morale.h"
@@ -17264,9 +17265,13 @@ BOOLEAN SOLDIERTYPE::PlayerSoldierStartTalking( UINT8 ubTargetID, BOOLEAN fValid
 			gGameExternalOptions.fAllowTacticalMilitiaCommand == TRUE && 
 			this->bSide == pTSoldier->bSide)
 		{
-			pTMilitiaSoldier = pTSoldier;
-			PopupMilitiaControlMenu( pTSoldier );
-			return( FALSE );
+			// sevenfm_AI: allow active campaign mod to disable tactical militia command menu in scripted sectors
+			if ( CampaignMod::ShouldAllowMilitiaControlMenu( gWorldSectorX, gWorldSectorY ) )
+			{
+				pTMilitiaSoldier = pTSoldier;
+				PopupMilitiaControlMenu( pTSoldier );
+				return( FALSE );
+			}
 		}
 		else
 		{

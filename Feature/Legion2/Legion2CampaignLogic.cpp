@@ -12,6 +12,7 @@
 
 #include "ai.h"
 #include "Campaign Types.h"
+#include "Civ Quotes.h"
 #include "Dialogue Control.h"
 #include "Environment.h"
 #include "Exit Grids.h"
@@ -31,6 +32,7 @@
 #include "Items.h"
 #include "Keys.h"
 #include "LaptopSave.h"
+#include "LOS.h"
 #include "LuaInitNPCs.h"
 #include "Map Screen Interface.h"
 #include "Message.h"
@@ -45,6 +47,7 @@
 #include "SaveLoadMap.h"
 #include "ScreenIds.h"
 #include "Soldier Control.h"
+#include "Soldier Find.h"
 #include "Soldier Profile.h"
 #include "Soldier Tile.h"
 #include "Sound Control.h"
@@ -492,6 +495,87 @@ namespace Legion2
 			gTacticalStatus.uiFlags &= (~ENGAGED_IN_CONV);
 			UnLockPauseState();
 			UnPauseGame();
+		}
+
+		// Show an alternate Legion 2 civilian quote EDT file (sets 1..6) via the standard BeginCivQuote pipeline.
+		void ShowLegion2AltCivQuote(SOLDIERTYPE* pCiv, UINT32 uiAltSet, UINT16 ubEntryID, INT16 sX, INT16 sY)
+		{
+			if (pCiv == nullptr)
+			{
+				return;
+			}
+			Legion2Runtime& rt = GetRuntime();
+			rt.uiPendingAltCivQuoteSet = uiAltSet;
+			BeginCivQuote(pCiv, 0u, ubEntryID, sX, sY);
+			rt.uiPendingAltCivQuoteSet = 0u;
+		}
+
+		// Mark border guard group 106 hostile across all 9 border sectors (K3, M3, N3, O3, P3, J3, L2, J2, L3).
+		void MarkBorderSectorsHostile106()
+		{
+			gLuaGlobal[113].fGlobalLuaBool = TRUE;
+			gLuaGlobal[114].fGlobalLuaBool = TRUE;
+			gLuaGlobal[115].fGlobalLuaBool = TRUE;
+
+			static const UINT8 kBorderSectors[9] = {
+				static_cast<UINT8>(SECTOR(3, MAP_ROW_K)),
+				static_cast<UINT8>(SECTOR(3, MAP_ROW_M)),
+				static_cast<UINT8>(SECTOR(3, MAP_ROW_N)),
+				static_cast<UINT8>(SECTOR(3, MAP_ROW_O)),
+				static_cast<UINT8>(SECTOR(3, MAP_ROW_P)),
+				static_cast<UINT8>(SECTOR(3, MAP_ROW_J)),
+				static_cast<UINT8>(SECTOR(2, MAP_ROW_L)),
+				static_cast<UINT8>(SECTOR(2, MAP_ROW_J)),
+				static_cast<UINT8>(SECTOR(3, MAP_ROW_L))
+			};
+
+			Legion2SaveState& st = GetRuntime().saveState;
+			for (UINT32 i = 0u; i < 9u; ++i)
+			{
+				st.ubAtakSektor[kBorderSectors[i]][UNNAMED_CIV_GROUP_106] = CIV_GROUP_HOSTILE;
+			}
+		}
+
+		void SetCivGroupAggressiveSeekEnemy(UINT8 ubCivGroup)
+		{
+			for (UINT8 ubID = gTacticalStatus.Team[CIV_TEAM].bFirstID; ubID <= gTacticalStatus.Team[CIV_TEAM].bLastID; ++ubID)
+			{
+				SOLDIERTYPE* pCiv = MercPtrs[ubID];
+				if (pCiv != nullptr && pCiv->bActive && pCiv->bInSector && pCiv->ubCivilianGroup == ubCivGroup)
+				{
+					pCiv->aiData.bOrders = SEEKENEMY;
+					pCiv->aiData.bAttitude = AGGRESSIVE;
+				}
+			}
+		}
+
+		bool IsAllowedC7Room(UINT16 usRoom) noexcept
+		{
+			return (usRoom == 35u || usRoom == 44u || usRoom == 45u || usRoom == 47u ||
+				usRoom == 49u || usRoom == 50u || usRoom == 51u || usRoom == 52u ||
+				usRoom == 57u || (usRoom >= 240u && usRoom <= 247u));
+		}
+
+		// Ported from Legion 2 MilitiaChangesSidesGRUPA_1: first neutral group-230 guard in LOS of attacker flips sides.
+		void TriggerGroup230G12Reaction(SOLDIERTYPE* pAttacker)
+		{
+			if (pAttacker == nullptr)
+			{
+				return;
+			}
+			for (INT32 cnt = gTacticalStatus.Team[CIV_TEAM].bFirstID; cnt <= gTacticalStatus.Team[CIV_TEAM].bLastID; ++cnt)
+			{
+				SOLDIERTYPE* pCiv = MercPtrs[cnt];
+				if (pCiv != nullptr && pCiv->bActive && pCiv->bInSector && pCiv->stats.bLife > 0 &&
+					pCiv->aiData.bNeutral && pCiv->ubCivilianGroup == UNNAMED_CIV_GROUP_230)
+				{
+					if (SoldierToSoldierLineOfSightTest(pCiv, pAttacker, TRUE))
+					{
+						CivilianGroupMemberChangesSides(pCiv);
+						break;
+					}
+				}
+			}
 		}
 	}
 
@@ -1024,7 +1108,7 @@ namespace Legion2
 		return FALSE;
 	}
 
-	BOOLEAN ResolveCivQuoteFileLogic(UINT16 ubCivQuoteID, CHAR8* szFileName, UINT32 uiBufSize)
+	BOOLEAN ResolveCivQuoteFileLogic(UINT16, CHAR8* szFileName, UINT32 uiBufSize)
 	{
 		if (szFileName == nullptr || uiBufSize == 0u)
 		{
@@ -1032,12 +1116,23 @@ namespace Legion2
 		}
 
 		const char* szOverride = nullptr;
+		switch (GetRuntime().uiPendingAltCivQuoteSet)
+		{
+			case 1u: szOverride = "NPCDATA\\ALT_CHRIS_GROUP.EDT"; break;
+			case 2u: szOverride = "NPCDATA\\ALT_MARKUS_GROUP.EDT"; break;
+			case 3u: szOverride = "NPCDATA\\ALT_OLGA_GROUP.EDT"; break;
+			case 4u: szOverride = "NPCDATA\\ALT_C8_GROUP.edt"; break;
+			case 5u: szOverride = "NPCDATA\\ALT_OCHRONA_GROUP.edt"; break;
+			case 6u: szOverride = "NPCDATA\\ALT_OCHRONA_C7_GROUP.edt"; break;
+			default: break;
+		}
+
 		if (gWorldSectorX == 15 && gWorldSectorY == MAP_ROW_P && gbWorldSectorZ == 0 &&
 			StrategicMap[CALCULATE_STRATEGIC_INDEX(15, MAP_ROW_P)].fEnemyControlled)
 		{
 			szOverride = "NPCDATA\\ALT_P15_GROUP.EDT";
 		}
-		else if (ubCivQuoteID == 7u && CheckFact(FACT_ASH_DEAD, 0) &&
+		else if (szOverride == nullptr && CheckFact(FACT_ASH_DEAD, 0) &&
 			gWorldSectorX == 4 && gWorldSectorY == MAP_ROW_B && gbWorldSectorZ == 0)
 		{
 			szOverride = "NPCDATA\\ALT_B4_GROUP.EDT";
@@ -1339,35 +1434,490 @@ namespace Legion2
 			return;
 		}
 
-		// Mirror hostility into AtakSektor2 when a hostile civ group sees the player.
-		if (pObserver->bTeam == CIV_TEAM &&
-			pObserver->ubCivilianGroup > NON_CIV_GROUP &&
+		// 1) Player team observing specific Legion 2 NPCs (triggers dialogue/quest encounters).
+		if (pObserver->bTeam == OUR_TEAM)
+		{
+			const BOOLEAN fIsAimMerc = (pObserver->ubWhatKindOfMercAmI == MERC_TYPE__AIM_MERC) ? TRUE : FALSE;
+
+			if (pSeen->ubProfile == 102 && CheckFact(451, 0) == TRUE && fIsAimMerc)
+			{
+				TriggerNPCRecordImmediately(102, 8);
+			}
+
+			if (pSeen->ubProfile == BILLY && fIsAimMerc && gLuaGlobal[2].fGlobalLuaBool == FALSE)
+			{
+				static const UINT8 kBillyRecs[6] = { 9u, 11u, 12u, 13u, 14u, 15u };
+				TriggerNPCRecord(BILLY, kBillyRecs[Random(6)]);
+				gLuaGlobal[2].fGlobalLuaBool = TRUE;
+			}
+
+			if (pSeen->ubProfile == PROFILE_BILLY && fIsAimMerc && gLuaGlobal[9].fGlobalLuaBool == FALSE)
+			{
+				TriggerNPCRecord(PROFILE_BILLY, 2);
+				DeleteTalkingMenu();
+				gLuaGlobal[9].fGlobalLuaBool = TRUE;
+			}
+
+			if (pSeen->ubProfile == DARYL && fIsAimMerc && gLuaGlobal[3].fGlobalLuaBool == FALSE)
+			{
+				TriggerNPCRecord(DARYL, 14);
+				gLuaGlobal[3].fGlobalLuaBool = TRUE;
+			}
+
+			if (pSeen->ubProfile == JOEY && fIsAimMerc && gLuaGlobal[4].fGlobalLuaBool == FALSE)
+			{
+				LockPauseState(5);
+				PauseGame();
+				TriggerNPCRecord(JOEY, 20);
+				DeleteTalkingMenu();
+				UnLockPauseState();
+				UnPauseGame();
+				gLuaGlobal[4].fGlobalLuaBool = TRUE;
+			}
+
+			if (pSeen->ubProfile == 72 && fIsAimMerc && gLuaGlobal[5].fGlobalLuaBool == FALSE)
+			{
+				LockPauseState(5);
+				PauseGame();
+				TriggerNPCRecord(72, 8);
+				DeleteTalkingMenu();
+				UnLockPauseState();
+				UnPauseGame();
+				gLuaGlobal[5].fGlobalLuaBool = TRUE;
+			}
+
+			if (pSeen->ubProfile == GORDON && pObserver->ubProfile == 57)
+			{
+				if (CheckFact(FACT_ALEX_WIDZI_GORDON, 0) == FALSE)
+				{
+					TacticalCharacterDialogue(pObserver, 88);
+					SetFactTrue(FACT_ALEX_WIDZI_GORDON);
+				}
+			}
+
+			if (pSeen->ubProfile == CHRIS && pObserver->ubProfile == 57)
+			{
+				if (CheckFact(FACT_JORDAN_WIDZI_CHRIS, 0) == FALSE)
+				{
+					TacticalCharacterDialogue(pObserver, 89);
+					SetFactTrue(FACT_JORDAN_WIDZI_CHRIS);
+				}
+			}
+
+			if (pSeen->ubProfile == CHRIS && pObserver->ubProfile == 70)
+			{
+				if (CheckFact(FACT_PROT_WIDZI_CHRIS, 0) == FALSE)
+				{
+					TacticalCharacterDialogue(pObserver, 85);
+					SetFactTrue(FACT_PROT_WIDZI_CHRIS);
+
+					SOLDIERTYPE* pChris = FindSoldierByProfileID(CHRIS, FALSE);
+					if (pChris != nullptr)
+					{
+						if (pChris->ubCivilianGroup != NON_CIV_GROUP)
+						{
+							if (gTacticalStatus.fCivGroupHostile[pChris->ubCivilianGroup] == CIV_GROUP_NEUTRAL)
+							{
+								CivilianGroupMemberChangesSides(pChris);
+							}
+						}
+						else
+						{
+							MakeCivHostile(pChris);
+						}
+						DeleteTalkingMenu();
+						if (!(gTacticalStatus.uiFlags & INCOMBAT))
+						{
+							EnterCombatMode(pChris->bTeam);
+						}
+					}
+				}
+			}
+			return;
+		}
+
+		// 2) Enemy team reaction when Markus (profile 143) was killed.
+		if (pObserver->bTeam == ENEMY_TEAM && pSeen->bTeam == OUR_TEAM && gLuaGlobal[11].fGlobalLuaBool == TRUE)
+		{
+			INT16 sX = 0;
+			INT16 sY = 0;
+			LocateSoldier(pObserver->ubID, TRUE);
+			GetSoldierScreenPos(pObserver, &sX, &sY);
+			ShowLegion2AltCivQuote(pObserver, 2u, 0u, sX, sY);
+			gLuaGlobal[11].fGlobalLuaBool = FALSE;
+
+			for (UINT8 ubID = gTacticalStatus.Team[ENEMY_TEAM].bFirstID; ubID <= gTacticalStatus.Team[ENEMY_TEAM].bLastID; ++ubID)
+			{
+				SOLDIERTYPE* pEnemy = MercPtrs[ubID];
+				if (pEnemy != nullptr && pEnemy->bActive && pEnemy->bInSector && pEnemy->bTeam == ENEMY_TEAM)
+				{
+					pEnemy->aiData.bOrders = SEEKENEMY;
+					pEnemy->aiData.bAttitude = AGGRESSIVE;
+					pEnemy->aiData.bMorale = -50;
+				}
+			}
+			return;
+		}
+
+		if (pObserver->bTeam != CIV_TEAM)
+		{
+			return;
+		}
+
+		// Mirror hostility into AtakSektor2 when a hostile civ group sees an opponent.
+		const UINT8 ubSec = static_cast<UINT8>(SECTOR(gWorldSectorX, gWorldSectorY));
+		if (pObserver->ubCivilianGroup > NON_CIV_GROUP &&
 			pObserver->ubCivilianGroup < NUM_CIV_GROUPS &&
 			pObserver->ubCivilianGroup < MAX_CIV_GROUPS)
 		{
 			if (gTacticalStatus.fCivGroupHostile[pObserver->ubCivilianGroup] >= CIV_GROUP_HOSTILE)
 			{
-				const UINT8 ubSec = static_cast<UINT8>(SECTOR(gWorldSectorX, gWorldSectorY));
 				GetRuntime().saveState.ubAtakSektor[ubSec][pObserver->ubCivilianGroup] = CIV_GROUP_HOSTILE;
 			}
 		}
 
-		// Group 107 (border guards) reacts to drawn firearm or rooftop intrusion.
-		if (pObserver->ubCivilianGroup == UNNAMED_CIV_GROUP_107 && pSeen->bTeam == OUR_TEAM)
+		if (pSeen->bTeam != OUR_TEAM)
 		{
-			const UINT16 usHandItem = pSeen->inv[HANDPOS].exists() ? pSeen->inv[HANDPOS].usItem : NOTHING;
-			const BOOLEAN fGunInHand = (usHandItem < MAXITEMS && Item[usHandItem].usItemClass == IC_GUN) ? TRUE : FALSE;
+			return;
+		}
+
+		const UINT16 usHandItem = pSeen->inv[HANDPOS].exists() ? pSeen->inv[HANDPOS].usItem : NOTHING;
+		const BOOLEAN fGunInHand = (usHandItem < MAXITEMS && Item[usHandItem].usItemClass == IC_GUN) ? TRUE : FALSE;
+		const INT32* g = GetRuntime().options.iDoorGridno;
+
+		// 3) Group 107 (Border Guards): drawn gun, rooftop intrusion, or crossing checkpoint without clearance.
+		if (pObserver->ubCivilianGroup == UNNAMED_CIV_GROUP_107)
+		{
 			if (fGunInHand || pSeen->pathing.bLevel == 1)
 			{
-				const UINT8 ubSec = static_cast<UINT8>(SECTOR(gWorldSectorX, gWorldSectorY));
 				GetRuntime().saveState.ubAtakSektor[ubSec][UNNAMED_CIV_GROUP_107] = CIV_GROUP_HOSTILE;
 				MakeCivHostile(pObserver);
 				if (!(gTacticalStatus.uiFlags & INCOMBAT))
 				{
+					INT16 sX = 0;
+					INT16 sY = 0;
 					EnterCombatMode(pObserver->bTeam);
+					LocateSoldier(pObserver->ubID, TRUE);
+					GetSoldierScreenPos(pObserver, &sX, &sY);
+					ShowLegion2AltCivQuote(pObserver, 1u, 0u, sX, sY);
+				}
+				SetCivGroupAggressiveSeekEnemy(UNNAMED_CIV_GROUP_107);
+			}
+			else if (pObserver->aiData.bNeutral && gLuaGlobal[120].fGlobalLuaBool == FALSE &&
+				PythSpacesAway(pSeen->sGridNo, g[22]) < 7)
+			{
+				pSeen->EVENT_StopMerc(pSeen->sGridNo, pSeen->ubDirection);
+				GetRuntime().saveState.ubAtakSektor[ubSec][UNNAMED_CIV_GROUP_107] = CIV_GROUP_HOSTILE;
+				TriggerNPCRecordImmediately(138, 10);
+				MakeCivHostile(pObserver);
+				if (!(gTacticalStatus.uiFlags & INCOMBAT))
+				{
+					INT16 sX = 0;
+					INT16 sY = 0;
+					EnterCombatMode(pObserver->bTeam);
+					LocateSoldier(pObserver->ubID, TRUE);
+					GetSoldierScreenPos(pObserver, &sX, &sY);
+					ShowLegion2AltCivQuote(pObserver, 1u, 0u, sX, sY);
+				}
+			}
+			return;
+		}
+
+		// 4) Group 106 (L3 Border Guards): drawn gun/rooftop -> all 9 border sectors hostile; passport checkpoints.
+		if (pObserver->ubCivilianGroup == UNNAMED_CIV_GROUP_106)
+		{
+			if (fGunInHand || pSeen->pathing.bLevel == 1)
+			{
+				GetRuntime().saveState.ubAtakSektor[ubSec][UNNAMED_CIV_GROUP_106] = CIV_GROUP_HOSTILE;
+				gLuaGlobal[113].fGlobalLuaBool = TRUE;
+				MakeCivHostile(pObserver);
+				if (!(gTacticalStatus.uiFlags & INCOMBAT))
+				{
+					INT16 sX = 0;
+					INT16 sY = 0;
+					EnterCombatMode(pObserver->bTeam);
+					LocateSoldier(pObserver->ubID, TRUE);
+					GetSoldierScreenPos(pObserver, &sX, &sY);
+					ShowLegion2AltCivQuote(pObserver, 1u, 0u, sX, sY);
+				}
+				MarkBorderSectorsHostile106();
+				SetCivGroupAggressiveSeekEnemy(UNNAMED_CIV_GROUP_106);
+			}
+			else if (pObserver->aiData.bNeutral)
+			{
+				if (gLuaGlobal[114].fGlobalLuaBool == FALSE && PythSpacesAway(pSeen->sGridNo, g[23]) < 11)
+				{
+					pSeen->EVENT_StopMerc(pSeen->sGridNo, pSeen->ubDirection);
+					TriggerNPCRecordImmediately(80, 14);
+					gLuaGlobal[114].fGlobalLuaBool = TRUE;
+				}
+				if (gLuaGlobal[115].fGlobalLuaBool == FALSE && FindObj(pSeen, 4527) == NO_SLOT &&
+					PythSpacesAway(pSeen->sGridNo, g[24]) < 14)
+				{
+					pSeen->EVENT_StopMerc(pSeen->sGridNo, pSeen->ubDirection);
+					TriggerNPCRecordImmediately(80, 15);
+				}
+			}
+			return;
+		}
+
+		// 5) Group 230 (Chris's guards in G12): drawn weapon warning & attack zones.
+		if (pObserver->ubCivilianGroup == UNNAMED_CIV_GROUP_230 && fGunInHand)
+		{
+			if (pObserver->aiData.bNeutral && gLuaGlobal[100].fGlobalLuaBool == FALSE &&
+				PythSpacesAway(pSeen->sGridNo, g[10]) < 11)
+			{
+				INT16 sX = 0;
+				INT16 sY = 0;
+				pSeen->EVENT_StopMerc(pSeen->sGridNo, pSeen->ubDirection);
+				LocateSoldier(pObserver->ubID, TRUE);
+				GetSoldierScreenPos(pObserver, &sX, &sY);
+				ShowLegion2AltCivQuote(pObserver, 1u, 15u, sX, sY);
+			}
+
+			if (PythSpacesAway(pSeen->sGridNo, g[11]) < 11)
+			{
+				GetRuntime().saveState.ubAtakSektor[ubSec][UNNAMED_CIV_GROUP_230] = CIV_GROUP_HOSTILE;
+				gLuaGlobal[100].fGlobalLuaBool = TRUE;
+				MakeCivHostile(pObserver);
+				if (!(gTacticalStatus.uiFlags & INCOMBAT))
+				{
+					INT16 sX = 0;
+					INT16 sY = 0;
+					EnterCombatMode(pObserver->bTeam);
+					LocateSoldier(pObserver->ubID, TRUE);
+					GetSoldierScreenPos(pObserver, &sX, &sY);
+					ShowLegion2AltCivQuote(pObserver, 1u, 0u, sX, sY);
+				}
+				SetCivGroupAggressiveSeekEnemy(UNNAMED_CIV_GROUP_230);
+			}
+			return;
+		}
+
+		// 6) Group 86 (Police): drawn weapon triggers attack.
+		if (pObserver->ubCivilianGroup == UNNAMED_CIV_GROUP_86 && fGunInHand)
+		{
+			GetRuntime().saveState.ubAtakSektor[ubSec][UNNAMED_CIV_GROUP_86] = CIV_GROUP_HOSTILE;
+			SetCivGroupAggressiveSeekEnemy(UNNAMED_CIV_GROUP_86);
+			MakeCivHostile(pObserver);
+			if (!(gTacticalStatus.uiFlags & INCOMBAT))
+			{
+				INT16 sX = 0;
+				INT16 sY = 0;
+				EnterCombatMode(pObserver->bTeam);
+				LocateSoldier(pObserver->ubID, TRUE);
+				GetSoldierScreenPos(pObserver, &sX, &sY);
+				ShowLegion2AltCivQuote(pObserver, 4u, 0u, sX, sY);
+			}
+			return;
+		}
+
+		// 7) Group 87 (D7 Security): indoors after hours (before 06:05 or after 22:00).
+		if (pObserver->ubCivilianGroup == UNNAMED_CIV_GROUP_87 &&
+			gWorldSectorX == 7 && gWorldSectorY == MAP_ROW_D && gbWorldSectorZ == 0)
+		{
+			const UINT32 uiTime = GetWorldMinutesInDay();
+			UINT16 usRoom = 0u;
+			if (InARoom(pSeen->sGridNo, &usRoom) && (uiTime < 365u || uiTime > 1320u))
+			{
+				GetRuntime().saveState.ubAtakSektor[ubSec][UNNAMED_CIV_GROUP_87] = CIV_GROUP_HOSTILE;
+				MakeCivHostile(pObserver);
+				if (!(gTacticalStatus.uiFlags & INCOMBAT))
+				{
+					INT16 sX = 0;
+					INT16 sY = 0;
+					EnterCombatMode(pObserver->bTeam);
+					LocateSoldier(pObserver->ubID, TRUE);
+					GetSoldierScreenPos(pObserver, &sX, &sY);
+					ShowLegion2AltCivQuote(pObserver, 5u, 0u, sX, sY);
+				}
+			}
+			return;
+		}
+
+		// 8) Group 91 (C7 Security): indoors after hours OR inside restricted rooms.
+		if (pObserver->ubCivilianGroup == UNNAMED_CIV_GROUP_91 &&
+			gWorldSectorX == 7 && gWorldSectorY == MAP_ROW_C && gbWorldSectorZ == 0)
+		{
+			const UINT32 uiTime = GetWorldMinutesInDay();
+			UINT16 usRoom = 0u;
+			if (InARoom(pSeen->sGridNo, &usRoom) &&
+				((uiTime < 365u || uiTime > 1320u) || !IsAllowedC7Room(usRoom)))
+			{
+				GetRuntime().saveState.ubAtakSektor[ubSec][UNNAMED_CIV_GROUP_91] = CIV_GROUP_HOSTILE;
+				MakeCivHostile(pObserver);
+				if (!(gTacticalStatus.uiFlags & INCOMBAT))
+				{
+					INT16 sX = 0;
+					INT16 sY = 0;
+					EnterCombatMode(pObserver->bTeam);
+					LocateSoldier(pObserver->ubID, TRUE);
+					GetSoldierScreenPos(pObserver, &sX, &sY);
+					ShowLegion2AltCivQuote(pObserver, 6u, 0u, sX, sY);
 				}
 			}
 		}
+	}
+
+	void OnCivilianGroupAttackedLogic(SOLDIERTYPE* pAttacker, SOLDIERTYPE* pAttacked)
+	{
+		if (pAttacked == nullptr)
+		{
+			return;
+		}
+
+		// Called from CivilianGroupMemberChangesSides (pAttacker == nullptr).
+		if (pAttacker == nullptr)
+		{
+			if (pAttacked->ubCivilianGroup == UNNAMED_CIV_GROUP_58)
+			{
+				SOLDIERTYPE* pKingpin = FindSoldierByProfileID(KINGPIN, FALSE);
+				if (pKingpin != nullptr)
+				{
+					pKingpin->ubCivilianGroup = UNNAMED_CIV_GROUP_58;
+					SetSoldierNonNeutral(pKingpin);
+				}
+			}
+			else if (pAttacked->ubCivilianGroup == UNNAMED_CIV_GROUP_230)
+			{
+				SOLDIERTYPE* pTony = FindSoldierByProfileID(TONY, FALSE);
+				if (pTony != nullptr)
+				{
+					pTony->ubCivilianGroup = UNNAMED_CIV_GROUP_230;
+					SetSoldierNonNeutral(pTony);
+				}
+
+				SOLDIERTYPE* pChris = FindSoldierByProfileID(CHRIS, FALSE);
+				if (pChris != nullptr)
+				{
+					pChris->ubCivilianGroup = UNNAMED_CIV_GROUP_230;
+					SetSoldierNonNeutral(pChris);
+				}
+
+				SOLDIERTYPE* pSpike = FindSoldierByProfileID(SPIKE, FALSE);
+				if (pSpike != nullptr)
+				{
+					pSpike->ubCivilianGroup = UNNAMED_CIV_GROUP_230;
+					SetSoldierNonNeutral(pSpike);
+				}
+
+				LaptopSaveInfo.fBobbyRSiteCanBeAccessed = FALSE;
+			}
+			return;
+		}
+
+		// Called when player attacks a neutral civilian in G12 (Chris's faction).
+		if (gWorldSectorX == 12 && gWorldSectorY == MAP_ROW_G &&
+			(pAttacked->ubCivilianGroup == UNNAMED_CIV_GROUP_230 ||
+			 pAttacked->ubProfile == TONY ||
+			 pAttacked->ubProfile == CHRIS ||
+			 pAttacked->ubProfile == SPIKE))
+		{
+			TriggerGroup230G12Reaction(pAttacker);
+		}
+	}
+
+	BOOLEAN ResolveHostileCivSideLogic(SOLDIERTYPE* pSoldier, INT8* pbNewSide, BOOLEAN* pfConvertToEnemyTeam)
+	{
+		if (pSoldier == nullptr || pbNewSide == nullptr || pfConvertToEnemyTeam == nullptr)
+		{
+			return FALSE;
+		}
+
+		// Legion 2 replaces CONRAD with BILLY for converting hostile NPCs to ENEMY_TEAM.
+		*pfConvertToEnemyTeam = (pSoldier->ubProfile == BILLY || pSoldier->ubProfile == GENERAL) ? TRUE : FALSE;
+
+		switch (pSoldier->ubProfile)
+		{
+			case CHRIS:
+			case TONY:
+			case SPIKE:
+				*pbNewSide = 1;
+				return TRUE;
+			case IRA:
+			case DIMITRI:
+			case MIGUEL:
+			case CARLOS:
+			case MADLAB:
+			case DYNAMO:
+			case SHANK:
+			case MARIA:
+			case ANGEL:
+				return FALSE;
+			default:
+				break;
+		}
+
+		switch (pSoldier->ubCivilianGroup)
+		{
+			case UNNAMED_CIV_GROUP_66:
+			case UNNAMED_CIV_GROUP_48:
+			case UNNAMED_CIV_GROUP_22:
+				*pbNewSide = CREATURE_TEAM; // side 2 (hostile to both player and enemy)
+				return TRUE;
+			case UNNAMED_CIV_GROUP_230:
+			case UNNAMED_CIV_GROUP_58:
+			case UNNAMED_CIV_GROUP_34:
+			case UNNAMED_CIV_GROUP_49:
+			case UNNAMED_CIV_GROUP_29:
+			case UNNAMED_CIV_GROUP_75:
+			case UNNAMED_CIV_GROUP_76:
+			case UNNAMED_CIV_GROUP_77:
+			case UNNAMED_CIV_GROUP_73:
+			case UNNAMED_CIV_GROUP_231:
+			case UNNAMED_CIV_GROUP_65:
+			case UNNAMED_CIV_GROUP_84:
+				*pbNewSide = ENEMY_TEAM; // side 1 (hostile to player, allied with army)
+				return TRUE;
+			case UNNAMED_CIV_GROUP_47:
+				*pbNewSide = MILITIA_TEAM;
+				return TRUE;
+			case UNNAMED_CIV_GROUP_106:
+				*pbNewSide = ENEMY_TEAM;
+				MarkBorderSectorsHostile106();
+				return TRUE;
+			default:
+				break;
+		}
+
+		return FALSE;
+	}
+
+	BOOLEAN FormatNpcQuoteTextLogic(UINT8 ubProfileID, const CHAR16* szSrcQuote, CHAR16* szDstQuote, UINT32 uiDstChars)
+	{
+		if (szSrcQuote == nullptr || szDstQuote == nullptr || uiDstChars == 0u)
+		{
+			return FALSE;
+		}
+
+		// Only format quotes that actually contain a %d placeholder so regular text is never mis-formatted.
+		if (std::wcsstr(szSrcQuote, L"%d") == nullptr)
+		{
+			return FALSE;
+		}
+
+		INT32 iVal = 0;
+		switch (ubProfileID)
+		{
+			case 138u: iVal = gLuaGlobal[105].iGlobalLuaVal; break;
+			case 80u:  iVal = gLuaGlobal[104].iGlobalLuaVal; break;
+			case 60u:
+				iVal = (gWorldSectorX == 1 && gWorldSectorY == 12)
+					? gLuaGlobal[103].iGlobalLuaVal
+					: gLuaGlobal[102].iGlobalLuaVal;
+				break;
+			case 66u:  iVal = gLuaGlobal[106].iGlobalLuaVal; break;
+			case 90u:  iVal = gLuaGlobal[107].iGlobalLuaVal; break;
+			case 97u:  iVal = gLuaGlobal[111].iGlobalLuaVal; break;
+			case 139u: iVal = gLuaGlobal[112].iGlobalLuaVal; break;
+			case 107u: iVal = gLuaGlobal[113].iGlobalLuaVal; break;
+			default:
+				return FALSE;
+		}
+
+		std::swprintf(szDstQuote, uiDstChars, szSrcQuote, iVal);
+		szDstQuote[uiDstChars - 1u] = 0;
+		return TRUE;
 	}
 
 	void OnDoorTouchedLogic(SOLDIERTYPE* pSoldier)
@@ -1517,22 +2067,64 @@ namespace Legion2
 		return FALSE;
 	}
 
-	BOOLEAN ResolveCustomDialogueFileLogic(UINT8 ubProfileID, UINT16, BOOLEAN fWavFile, CHAR8* szFileName, UINT32 uiBufSize)
+	BOOLEAN ResolveCustomDialogueFileLogic(UINT8 ubProfileID, UINT16, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize)
 	{
 		if (fWavFile || szFileName == nullptr || uiBufSize == 0u)
 		{
 			return FALSE;
 		}
-		if (GetRuntime().uiActiveCustomDialogueProfile == ubProfileID)
+		if (!fIsNpcDialogue)
 		{
-			char szCand[MAX_PATH];
-			std::snprintf(szCand, sizeof(szCand), "MERCEDT\\Legion2_%03u.EDT", static_cast<unsigned>(ubProfileID));
-			if (FileExists(szCand))
+			if (GetRuntime().uiActiveCustomDialogueProfile == ubProfileID)
 			{
-				std::strncpy(szFileName, szCand, uiBufSize - 1u);
-				szFileName[uiBufSize - 1u] = '\0';
-				return TRUE;
+				char szCand[MAX_PATH];
+				std::snprintf(szCand, sizeof(szCand), "MERCEDT\\Legion2_%03u.EDT", static_cast<unsigned>(ubProfileID));
+				if (FileExists(szCand))
+				{
+					std::strncpy(szFileName, szCand, uiBufSize - 1u);
+					szFileName[uiBufSize - 1u] = '\0';
+					return TRUE;
+				}
 			}
+			return FALSE;
+		}
+
+		// Alternate NPCDATA EDT files driven by Legion 2 quest state flags.
+		const char* szAltNpcEdt = nullptr;
+		if (ubProfileID == 93u && gLuaGlobal[7].fGlobalLuaBool == TRUE)
+		{
+			szAltNpcEdt = "NPCDATA\\093_a.EDT";
+		}
+		else if (ubProfileID == 66u && gLuaGlobal[6].fGlobalLuaBool == TRUE)
+		{
+			szAltNpcEdt = "NPCDATA\\066_a.EDT";
+		}
+		else if (ubProfileID == 83u && gLuaGlobal[1].fGlobalLuaBool == TRUE)
+		{
+			szAltNpcEdt = "NPCDATA\\083_a.EDT";
+		}
+		else if (ubProfileID == 72u && gLuaGlobal[0].fGlobalLuaBool == TRUE)
+		{
+			szAltNpcEdt = "NPCDATA\\072_a.EDT";
+		}
+		else if (ubProfileID == 60u && gLuaGlobal[426].fGlobalLuaBool == TRUE)
+		{
+			szAltNpcEdt = "NPCDATA\\060_new.EDT";
+		}
+		else if (ubProfileID == 60u && gLuaGlobal[31].fGlobalLuaBool == TRUE)
+		{
+			szAltNpcEdt = "NPCDATA\\060_a.EDT";
+		}
+		else if (ubProfileID == 60u && gLuaGlobal[32].fGlobalLuaBool == TRUE)
+		{
+			szAltNpcEdt = "NPCDATA\\060_b.EDT";
+		}
+
+		if (szAltNpcEdt != nullptr && FileExists(const_cast<STR>(szAltNpcEdt)))
+		{
+			std::strncpy(szFileName, szAltNpcEdt, uiBufSize - 1u);
+			szFileName[uiBufSize - 1u] = '\0';
+			return TRUE;
 		}
 		return FALSE;
 	}
@@ -1653,12 +2245,15 @@ namespace Legion2
 	void OnSoldierDeathLogic(SOLDIERTYPE*) {}
 	void OnSoldierSeenLogic(SOLDIERTYPE*, SOLDIERTYPE*) {}
 	void OnDoorTouchedLogic(SOLDIERTYPE*) {}
+	void OnCivilianGroupAttackedLogic(SOLDIERTYPE*, SOLDIERTYPE*) {}
+	BOOLEAN ResolveHostileCivSideLogic(SOLDIERTYPE*, INT8*, BOOLEAN*) { return FALSE; }
+	BOOLEAN FormatNpcQuoteTextLogic(UINT8, const CHAR16*, CHAR16*, UINT32) { return FALSE; }
 	BOOLEAN IsLaptopAccessibleLogic() noexcept { return TRUE; }
 	BOOLEAN CanReceiveNewEmailLogic() noexcept { return TRUE; }
 	BOOLEAN OnFirstMercHiredLogic(SOLDIERTYPE*) { return FALSE; }
 	BOOLEAN ResolveSeveredHeadItemLogic(UINT8, UINT16*) noexcept { return FALSE; }
 	BOOLEAN ResolvePortraitOverrideLogic(UINT8, INT32, BOOLEAN, CHAR8*, UINT32) { return FALSE; }
-	BOOLEAN ResolveCustomDialogueFileLogic(UINT8, UINT16, BOOLEAN, CHAR8*, UINT32) { return FALSE; }
+	BOOLEAN ResolveCustomDialogueFileLogic(UINT8, UINT16, BOOLEAN, BOOLEAN, CHAR8*, UINT32) { return FALSE; }
 	void ApplyNpcRecordOverrideLogic(UINT8, UINT8, void*) {}
 	BOOLEAN CanTravelToSectorLogic(INT16, INT16, INT8, BOOLEAN, CHAR16*, UINT32) { return TRUE; }
 	BOOLEAN GetCustomCreatureLairSectorLogic(UINT8*, UINT8*, INT32*) noexcept { return FALSE; }

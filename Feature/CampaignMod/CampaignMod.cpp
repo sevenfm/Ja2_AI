@@ -311,6 +311,16 @@ namespace CampaignMod
 		return gActiveMod->AllowAutoConvertCivsToMiners();
 	}
 
+	BOOLEAN AllowVanillaNpcDeathEffects(UINT8 ubProfileID) noexcept
+	{
+		return gActiveMod->AllowVanillaNpcDeathEffects(ubProfileID);
+	}
+
+	BOOLEAN ShouldAllowMilitiaControlMenu(INT16 sSectorX, INT16 sSectorY) noexcept
+	{
+		return gActiveMod->ShouldAllowMilitiaControlMenu(sSectorX, sSectorY);
+	}
+
 	UINT16 GetFactId(FactSlot eSlot) noexcept
 	{
 		return gActiveMod->GetFactId(eSlot);
@@ -416,6 +426,21 @@ namespace CampaignMod
 		gActiveMod->OnSoldierSeen(pObserver, pSeen);
 	}
 
+	void OnCivilianGroupAttacked(SOLDIERTYPE* pAttacker, SOLDIERTYPE* pAttacked)
+	{
+		gActiveMod->OnCivilianGroupAttacked(pAttacker, pAttacked);
+	}
+
+	BOOLEAN ResolveHostileCivSide(SOLDIERTYPE* pSoldier, INT8* pbNewSide, BOOLEAN* pfConvertToEnemyTeam)
+	{
+		return gActiveMod->ResolveHostileCivSide(pSoldier, pbNewSide, pfConvertToEnemyTeam);
+	}
+
+	BOOLEAN FormatNpcQuoteText(UINT8 ubCharacterNum, const CHAR16* szSrcQuote, CHAR16* szOutQuote, UINT32 uiOutChars)
+	{
+		return gActiveMod->FormatNpcQuoteText(ubCharacterNum, szSrcQuote, szOutQuote, uiOutChars);
+	}
+
 	void OnDoorTouched(SOLDIERTYPE* pSoldier)
 	{
 		gActiveMod->OnDoorTouched(pSoldier);
@@ -451,9 +476,9 @@ namespace CampaignMod
 		return gActiveMod->ResolvePortraitOverride(ubProfileID, iFaceFileID, fBigFace, szFileName, uiBufSize);
 	}
 
-	BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, CHAR8* szFileName, UINT32 uiBufSize)
+	BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize)
 	{
-		return gActiveMod->ResolveCustomDialogueFile(ubProfileID, usQuoteNum, fWavFile, szFileName, uiBufSize);
+		return gActiveMod->ResolveCustomDialogueFile(ubProfileID, usQuoteNum, fWavFile, fIsNpcDialogue, szFileName, uiBufSize);
 	}
 
 	void OnBeforeNpcQuoteCheck(UINT8 ubNPC)

@@ -51,6 +51,17 @@ namespace CampaignMod
 		virtual BOOLEAN AllowVanillaMercIntroEmail() const noexcept { return TRUE; }
 		virtual BOOLEAN AllowVanillaMedunaFlorist() const noexcept { return TRUE; }
 		virtual BOOLEAN AllowAutoConvertCivsToMiners() const noexcept { return TRUE; }
+		virtual BOOLEAN AllowVanillaNpcDeathEffects(UINT8 ubProfileID) const noexcept
+		{
+			(void)ubProfileID;
+			return TRUE;
+		}
+		virtual BOOLEAN ShouldAllowMilitiaControlMenu(INT16 sSectorX, INT16 sSectorY) const noexcept
+		{
+			(void)sSectorX;
+			(void)sSectorY;
+			return TRUE;
+		}
 
 		// Fact ID remapping (default = standard 1.13 enum IDs 369-376)
 		virtual UINT16 GetFactId(FactSlot eSlot) const noexcept;
@@ -158,6 +169,26 @@ namespace CampaignMod
 			(void)pObserver;
 			(void)pSeen;
 		}
+		virtual void OnCivilianGroupAttacked(SOLDIERTYPE* pAttacker, SOLDIERTYPE* pAttacked)
+		{
+			(void)pAttacker;
+			(void)pAttacked;
+		}
+		virtual BOOLEAN ResolveHostileCivSide(SOLDIERTYPE* pSoldier, INT8* pbNewSide, BOOLEAN* pfConvertToEnemyTeam)
+		{
+			(void)pSoldier;
+			(void)pbNewSide;
+			(void)pfConvertToEnemyTeam;
+			return FALSE;
+		}
+		virtual BOOLEAN FormatNpcQuoteText(UINT8 ubCharacterNum, const CHAR16* szSrcQuote, CHAR16* szOutQuote, UINT32 uiOutChars)
+		{
+			(void)ubCharacterNum;
+			(void)szSrcQuote;
+			(void)szOutQuote;
+			(void)uiOutChars;
+			return FALSE;
+		}
 		virtual void OnDoorTouched(SOLDIERTYPE* pSoldier) { (void)pSoldier; }
 		virtual void OnMercFired(SOLDIERTYPE* pSoldier) { (void)pSoldier; }
 
@@ -186,11 +217,12 @@ namespace CampaignMod
 			(void)uiBufSize;
 			return FALSE;
 		}
-		virtual BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, CHAR8* szFileName, UINT32 uiBufSize) const
+		virtual BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize) const
 		{
 			(void)ubProfileID;
 			(void)usQuoteNum;
 			(void)fWavFile;
+			(void)fIsNpcDialogue;
 			(void)szFileName;
 			(void)uiBufSize;
 			return FALSE;

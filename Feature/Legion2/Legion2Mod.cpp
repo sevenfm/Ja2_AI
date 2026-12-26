@@ -11,6 +11,7 @@
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
 #include "LaptopSave.h"
 #include "Overhead.h"
+#include "Soldier Profile.h"
 #include "Soldier Profile Type.h"
 #endif
 
@@ -29,6 +30,7 @@ namespace Legion2
 				InitDefaultSlotRules(gRuntime.slotRules, MAX_PROFILES);
 				ResetSaveState(gRuntime.saveState, gRuntime.options.ubDefaultGameEndDay);
 				gRuntime.uiActiveCustomDialogueProfile = 255u;
+				gRuntime.uiPendingAltCivQuoteSet = 0u;
 				gRuntime.iPendingHistoryLogId = -1;
 			}
 
@@ -104,6 +106,7 @@ namespace Legion2
 				std::memset(gRuntime.npcOverrides, 0, sizeof(gRuntime.npcOverrides));
 				std::memset(gRuntime.fNpcDataLoaded, 0, sizeof(gRuntime.fNpcDataLoaded));
 				gRuntime.uiActiveCustomDialogueProfile = 255u;
+				gRuntime.uiPendingAltCivQuoteSet = 0u;
 				gRuntime.iPendingHistoryLogId = -1;
 			}
 
@@ -148,6 +151,32 @@ namespace Legion2
 			BOOLEAN AllowVanillaMercIntroEmail() const noexcept override { return FALSE; }
 			BOOLEAN AllowVanillaMedunaFlorist() const noexcept override { return FALSE; }
 			BOOLEAN AllowAutoConvertCivsToMiners() const noexcept override { return FALSE; }
+
+			BOOLEAN AllowVanillaNpcDeathEffects(UINT8 ubProfileID) const noexcept override
+			{
+#ifndef CAMPAIGN_MOD_STANDALONE_TEST
+				if (ubProfileID == KINGPIN || ubProfileID == CHRIS || ubProfileID == OLGA)
+				{
+					return FALSE;
+				}
+#else
+				if (ubProfileID == 86u || ubProfileID == 83u || ubProfileID == 144u)
+				{
+					return FALSE;
+				}
+#endif
+				return TRUE;
+			}
+
+			BOOLEAN ShouldAllowMilitiaControlMenu(INT16 sSectorX, INT16 sSectorY) const noexcept override
+			{
+				// Disable tactical militia control popup in scripted sectors K6 (6,11) and J15 (15,10).
+				if ((sSectorX == 6 && sSectorY == 11) || (sSectorX == 15 && sSectorY == 10))
+				{
+					return FALSE;
+				}
+				return TRUE;
+			}
 
 			// Remap 1.13 fact IDs 369-376 away from Legion 2's quest fact range.
 			UINT16 GetFactId(CampaignMod::FactSlot eSlot) const noexcept override
@@ -264,6 +293,21 @@ namespace Legion2
 				OnDoorTouchedLogic(pSoldier);
 			}
 
+			void OnCivilianGroupAttacked(SOLDIERTYPE* pAttacker, SOLDIERTYPE* pAttacked) override
+			{
+				OnCivilianGroupAttackedLogic(pAttacker, pAttacked);
+			}
+
+			BOOLEAN ResolveHostileCivSide(SOLDIERTYPE* pSoldier, INT8* pbNewSide, BOOLEAN* pfConvertToEnemyTeam) override
+			{
+				return ResolveHostileCivSideLogic(pSoldier, pbNewSide, pfConvertToEnemyTeam);
+			}
+
+			BOOLEAN FormatNpcQuoteText(UINT8 ubProfileID, const CHAR16* szSrcQuote, CHAR16* szDstQuote, UINT32 uiDstChars) override
+			{
+				return FormatNpcQuoteTextLogic(ubProfileID, szSrcQuote, szDstQuote, uiDstChars);
+			}
+
 			BOOLEAN IsLaptopAccessible() const noexcept override
 			{
 				return IsLaptopAccessibleLogic();
@@ -289,9 +333,9 @@ namespace Legion2
 				return ResolvePortraitOverrideLogic(ubProfileID, iFaceFileID, fBigFace, szFileName, uiBufSize);
 			}
 
-			BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, CHAR8* szFileName, UINT32 uiBufSize) const override
+			BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize) const override
 			{
-				return ResolveCustomDialogueFileLogic(ubProfileID, usQuoteNum, fWavFile, szFileName, uiBufSize);
+				return ResolveCustomDialogueFileLogic(ubProfileID, usQuoteNum, fWavFile, fIsNpcDialogue, szFileName, uiBufSize);
 			}
 
 			void OnBeforeNpcQuoteCheck(UINT8 ubNPC) override

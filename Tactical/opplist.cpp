@@ -2190,6 +2190,9 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 			}
 			else
 			{
+				// sevenfm_AI: notify active campaign mod when unnamed enemy or civilian observes opponent
+				CampaignMod::OnSoldierSeen( pSoldier, pOpponent );
+
 				if (pSoldier->bTeam == CIV_TEAM)
 				{
 					if (pSoldier->ubCivilianGroup != NON_CIV_GROUP && 
@@ -2305,6 +2308,8 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 		}
 		else if (pSoldier->bTeam == OUR_TEAM)
 		{
+			// sevenfm_AI: notify active campaign mod when player merc observes opponent
+			CampaignMod::OnSoldierSeen( pSoldier, pOpponent );
 #ifdef JA2UB		
 			if( (pOpponent->ubProfile == MORRIS_UB ) &&
 				( GetNumSoldierIdAndProfileIdOfTheNewMercsOnPlayerTeam( NULL, NULL ) != 0 ) && 

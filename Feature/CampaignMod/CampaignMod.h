@@ -42,6 +42,8 @@ namespace CampaignMod
 	BOOLEAN AllowVanillaMercIntroEmail() noexcept;
 	BOOLEAN AllowVanillaMedunaFlorist() noexcept;
 	BOOLEAN AllowAutoConvertCivsToMiners() noexcept;
+	BOOLEAN AllowVanillaNpcDeathEffects(UINT8 ubProfileID) noexcept;
+	BOOLEAN ShouldAllowMilitiaControlMenu(INT16 sSectorX, INT16 sSectorY) noexcept;
 
 	// Fact ID remapping
 	UINT16 GetFactId(FactSlot eSlot) noexcept;
@@ -69,6 +71,9 @@ namespace CampaignMod
 	void OnSectorEntered(INT16 sMapX, INT16 sMapY, INT8 bSectorZ);
 	void OnSoldierDeath(SOLDIERTYPE* pSoldier);
 	void OnSoldierSeen(SOLDIERTYPE* pObserver, SOLDIERTYPE* pSeen);
+	void OnCivilianGroupAttacked(SOLDIERTYPE* pAttacker, SOLDIERTYPE* pAttacked);
+	BOOLEAN ResolveHostileCivSide(SOLDIERTYPE* pSoldier, INT8* pbNewSide, BOOLEAN* pfConvertToEnemyTeam);
+	BOOLEAN FormatNpcQuoteText(UINT8 ubCharacterNum, const CHAR16* szSrcQuote, CHAR16* szOutQuote, UINT32 uiOutChars);
 	void OnDoorTouched(SOLDIERTYPE* pSoldier);
 	void OnMercFired(SOLDIERTYPE* pSoldier);
 
@@ -80,7 +85,7 @@ namespace CampaignMod
 	// Profile, portrait, severed-head, dialogue, and NPC quote override hooks
 	BOOLEAN ResolveSeveredHeadItem(UINT8 ubProfileID, UINT16* pusHeadItem) noexcept;
 	BOOLEAN ResolvePortraitOverride(UINT8 ubProfileID, INT32 iFaceFileID, BOOLEAN fBigFace, CHAR8* szFileName, UINT32 uiBufSize);
-	BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, CHAR8* szFileName, UINT32 uiBufSize);
+	BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize);
 	void OnBeforeNpcQuoteCheck(UINT8 ubNPC);
 	void ApplyNpcRecordOverride(UINT8 ubNPC, UINT8 ubRecord, void* pQuoteInfo);
 
