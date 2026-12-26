@@ -1344,20 +1344,31 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 	}
 
 	INT16 sVisionRangeBonus;
-	
+
+	// sevenfm_AI: on peripheral (sideViewLimit) tiles, suppress forced optical scopes/binocs but keep head gear (NVG/Sun Goggles), drugs, and traits active
+	bool fSavedForceWeaponReady = gbForceWeaponReady;
+	bool fSavedForceBinocsReady = gbForceBinocsReady;
+	if (sideViewLimit)
+	{
+		gbForceWeaponReady = false;
+		gbForceBinocsReady = false;
+	}
+
 	if (fAllDirs)
 		sVisionRangeBonus = GetTotalVisionRangeBonus(pSoldier, bLightLevel, NOWHERE, 0);
 	else
 		sVisionRangeBonus = GetTotalVisionRangeBonus(pSoldier, bLightLevel, sSubjectGridNo, bLevel);
 
+	if (sideViewLimit)
+	{
+		gbForceWeaponReady = fSavedForceWeaponReady;
+		gbForceBinocsReady = fSavedForceBinocsReady;
+	}
+
 	// Snap: this takes care of all equipment bonuses at all light levels
 	// The rest is special code for robots, bloodcats and NO specialists
-	// Lalien: change to % instead of tiles, add bonus only to front view when using scope
-	// sevenfm: vision penalty should apply to all directions
-	if (!sideViewLimit || sVisionRangeBonus < 0)
-	{
-		sDistVisible += sDistVisible * sVisionRangeBonus / 100;		
-	}
+	// Lalien: change to % instead of tiles
+	sDistVisible += sDistVisible * sVisionRangeBonus / 100;
 
 	// give one step better vision for people with nightops/scouting
 	//if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT) && pSoldier->NightSkillActive(pSoldier->sGridNo, pSoldier->pathing.bLevel))
@@ -1414,8 +1425,10 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 		//sDistVisible += NightBonusScale(UVGOGGLES_BONUS + gGameOptions.ubDifficultyLevel, bLightLevel);
 		if (gbForceWeaponReady)
 		{
-			sDistVisible += NightBonusScale(sDistVisible * gGameOptions.ubDifficultyLevel / DIF_LEVEL_INSANE, bLightLevel);
-			sDistVisible += DayBonusScale(sDistVisible * (DIF_LEVEL_INSANE + gGameOptions.ubDifficultyLevel) / DIF_LEVEL_INSANE, bLightLevel);
+			// sevenfm_AI: compute both twilight components from the same base distance instead of compounding
+			INT16 sBaseTankDist = sDistVisible;
+			sDistVisible += NightBonusScale(sBaseTankDist * gGameOptions.ubDifficultyLevel / DIF_LEVEL_INSANE, bLightLevel);
+			sDistVisible += DayBonusScale(sBaseTankDist * (DIF_LEVEL_INSANE + gGameOptions.ubDifficultyLevel) / DIF_LEVEL_INSANE, bLightLevel);
 		}
 	}
 

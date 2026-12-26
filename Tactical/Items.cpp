@@ -11076,6 +11076,11 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 {
 	Assert(pSoldier);
 
+	// sevenfm_AI: require the same real-time activation threshold as IsFocusing/IsSpotting(sSpot, bLevel)
+	UINT8 ubActive = (gTacticalStatus.uiFlags & TURNBASED) && (gTacticalStatus.uiFlags & INCOMBAT) ? 1 : 2;
+	BOOLEAN fFocusingActive = (pSoldier->IsFocusing() && pSoldier->usSkillCounter[SOLDIER_COUNTER_FOCUS] >= ubActive) ? TRUE : FALSE;
+	BOOLEAN fSpottingActive = (pSoldier->IsSpotting() && pSoldier->usSkillCounter[SOLDIER_COUNTER_SPOTTER] >= ubActive) ? TRUE : FALSE;
+
 	VisionCacheInfo visionInfo;
 
 	visionInfo.bLightLevel = 0;
@@ -11092,8 +11097,8 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 	visionInfo.bWeaponReady = WeaponReady(pSoldier);
 	visionInfo.bIsCowering = pSoldier->IsCowering() != FALSE;
 	visionInfo.bIsGassed = false;
-	visionInfo.fIsFocusing = pSoldier->IsFocusing();
-	visionInfo.fIsSpotting = pSoldier->IsSpotting();
+	visionInfo.fIsFocusing = fFocusingActive;
+	visionInfo.fIsSpotting = fSpottingActive;
 
 	std::map<VisionCacheInfo, UINT8, std::less<>>::iterator cache_iter = pSoldier->mapTunnelVisionCache.find(visionInfo);
 
@@ -11142,7 +11147,7 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 	if (WeaponReady(pSoldier))
 	{
 		// sevenfm: only apply weapon tunnel vision bonus when focusing
-		if (pSoldier->IsFocusing() && !gbForceWeaponReady && !gbForceWeaponNotReady)
+		if (fFocusingActive && !gbForceWeaponReady && !gbForceWeaponNotReady)
 		{
 			pObj = &(pSoldier->inv[HANDPOS]);
 
@@ -11212,7 +11217,7 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 	
 	// binocs/scope in hand
 	// sevenfm_AI: apply binoculars tunnel vision during watching recon check
-	if ((pSoldier->IsSpotting() && !gbForceBinocsReady) || BinocsRecon::IsWatchingCheck())
+	if ((fSpottingActive && !gbForceBinocsReady) || BinocsRecon::IsWatchingCheck())
 	{
 		// More optimization
 		pObj = &(pSoldier->inv[HANDPOS]);
@@ -11260,8 +11265,8 @@ UINT8 GetPercentTunnelVision( SOLDIERTYPE * pSoldier )
 		// Make sure character is cowering.
 		if (pSoldier->IsCowering())
 		{
-			// sevenfm: always use max tunnel percentage when cowering
-			bonus = max(bonus, 40);
+			// sevenfm_AI: match full-shock tunnel vision (80%) when cowering
+			bonus = max(bonus, 80);
 		}
 		else if (pSoldier->aiData.bShock > 0)
 		{
@@ -14515,18 +14520,16 @@ INT16 GetItemVisionRangeBonus( OBJECTTYPE * pObj, INT16 VisionType )
 
 UINT8 GetItemPercentTunnelVision( OBJECTTYPE * pObj )
 {
-	// sevenfm_AI: guard against null/empty object and prevent UINT8 overflow before clamping
+	// sevenfm_AI: guard against null/empty object and match gameplay max() behavior across attachments
 	if (pObj == NULL || !pObj->exists())
 		return 0;
 
-	INT32 bonus = 0;
-
-	bonus += Item[ pObj->usItem ].percenttunnelvision;
+	INT32 bonus = Item[ pObj->usItem ].percenttunnelvision;
 
 	for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) 
 	{
 		if (iter->exists() && !(Item[iter->usItem].usItemClass & IC_FACE))
-			bonus += Item[iter->usItem].percenttunnelvision;
+			bonus = __max(bonus, (INT32)Item[iter->usItem].percenttunnelvision);
 	}
 
 	bonus = __min(bonus, 100);
@@ -15029,9 +15032,9 @@ FLOAT GetItemCooldownFactor( OBJECTTYPE * pObj )
 // sevenfm: check if item can use scope mode
 BOOLEAN CanUseScopeMode(UINT16 usItem)
 {
-	// only allow scope mode for guns
-	if (Item[usItem].usItemClass & IC_GUN)
-	//if ((Item[usItem].usItemClass & IC_GUN || Item[usItem].usItemClass & IC_LAUNCHER && Item[usItem].grenadelauncher) && !Item[usItem].rocketlauncher)
+	// sevenfm_AI: allow scope mode for guns and direct-fire (TARGETCURS) grenade launchers
+	if ((Item[usItem].usItemClass & IC_GUN) ||
+		((Item[usItem].usItemClass & IC_LAUNCHER) && Item[usItem].grenadelauncher && Item[usItem].ubCursor == TARGETCURS))
 	{
 		return TRUE;
 	}
