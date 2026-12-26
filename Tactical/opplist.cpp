@@ -1167,7 +1167,6 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 	INT16 tunnelVisionInPercent = 0;
 	INT16 sEquipmentBonus = 0;
 	BOOLEAN fMuzzleFlash = FALSE;
-	UINT8 ubCurrentProgress = CurrentPlayerProgressPercentage();
 
 	if (pSoldier->flags.uiStatusFlags & SOLDIER_MONSTER)
 	{
@@ -1276,7 +1275,12 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 
 			if (sDistVisible != STRAIGHT || (fLimitedVision && (bFacingDir != bSubjectDir)))
 			{
-				tunnelVisionInPercent = GetPercentTunnelVision(pSoldier);
+				// sevenfm_AI: skip tunnel vision lookup when spotting/focusing on this tile clears it anyway
+				if (fAllDirs ||
+					(!pSoldier->IsSpotting(sSubjectGridNo, bLevel) && !pSoldier->IsFocusing(sSubjectGridNo, bLevel)))
+				{
+					tunnelVisionInPercent = GetPercentTunnelVision(pSoldier);
+				}
 			}
 
 			sDistVisible *= 2;
@@ -1288,13 +1292,6 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 					// reduce sight when we're not looking in that direction...
 					sDistVisible = (INT16)(sDistVisible * ANGLE_RATIO);
 				}
-			}
-
-			// sevenfm: disable tunnel vision for spotting/focusing
-			if (!fAllDirs &&
-				(pSoldier->IsSpotting(sSubjectGridNo, bLevel) || pSoldier->IsFocusing(sSubjectGridNo, bLevel)))
-			{
-				tunnelVisionInPercent = 0;
 			}
 
 			// Flugente: we only apply tunnel vision now, after we've possibly extended the sight range, which results in finer differentiation of effects
@@ -1343,32 +1340,36 @@ INT16 DistanceVisible(SOLDIERTYPE *pSoldier, INT8 bFacingDir, INT8 bSubjectDir, 
 		sDistVisible = AdjustMaxSightRangeForEnvEffects(pSoldier, bLightLevel, sDistVisible, sSubjectGridNo, bLevel);
 	}
 
-	INT16 sVisionRangeBonus;
-
-	// sevenfm_AI: on peripheral (sideViewLimit) tiles, suppress forced optical scopes/binocs but keep head gear (NVG/Sun Goggles), drugs, and traits active
-	bool fSavedForceWeaponReady = gbForceWeaponReady;
-	bool fSavedForceBinocsReady = gbForceBinocsReady;
-	if (sideViewLimit)
+	// sevenfm_AI: skip vision range bonus lookup when base distance is already zero
+	if (sDistVisible > 0)
 	{
-		gbForceWeaponReady = false;
-		gbForceBinocsReady = false;
+		INT16 sVisionRangeBonus;
+
+		// sevenfm_AI: on peripheral (sideViewLimit) tiles, suppress forced optical scopes/binocs but keep head gear (NVG/Sun Goggles), drugs, and traits active
+		bool fSavedForceWeaponReady = gbForceWeaponReady;
+		bool fSavedForceBinocsReady = gbForceBinocsReady;
+		if (sideViewLimit)
+		{
+			gbForceWeaponReady = false;
+			gbForceBinocsReady = false;
+		}
+
+		if (fAllDirs)
+			sVisionRangeBonus = GetTotalVisionRangeBonus(pSoldier, bLightLevel, NOWHERE, 0);
+		else
+			sVisionRangeBonus = GetTotalVisionRangeBonus(pSoldier, bLightLevel, sSubjectGridNo, bLevel);
+
+		if (sideViewLimit)
+		{
+			gbForceWeaponReady = fSavedForceWeaponReady;
+			gbForceBinocsReady = fSavedForceBinocsReady;
+		}
+
+		// Snap: this takes care of all equipment bonuses at all light levels
+		// The rest is special code for robots, bloodcats and NO specialists
+		// Lalien: change to % instead of tiles
+		sDistVisible += sDistVisible * sVisionRangeBonus / 100;
 	}
-
-	if (fAllDirs)
-		sVisionRangeBonus = GetTotalVisionRangeBonus(pSoldier, bLightLevel, NOWHERE, 0);
-	else
-		sVisionRangeBonus = GetTotalVisionRangeBonus(pSoldier, bLightLevel, sSubjectGridNo, bLevel);
-
-	if (sideViewLimit)
-	{
-		gbForceWeaponReady = fSavedForceWeaponReady;
-		gbForceBinocsReady = fSavedForceBinocsReady;
-	}
-
-	// Snap: this takes care of all equipment bonuses at all light levels
-	// The rest is special code for robots, bloodcats and NO specialists
-	// Lalien: change to % instead of tiles
-	sDistVisible += sDistVisible * sVisionRangeBonus / 100;
 
 	// give one step better vision for people with nightops/scouting
 	//if (HAS_SKILL_TRAIT(pSoldier, NIGHT_OPS_NT) && pSoldier->NightSkillActive(pSoldier->sGridNo, pSoldier->pathing.bLevel))

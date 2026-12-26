@@ -529,6 +529,8 @@ BOOLEAN UseTotalMedicalKitPoints( SOLDIERTYPE * pSoldier, UINT16 usPointsToConsu
 FLOAT GetItemCooldownModificator( OBJECTTYPE * pObj );
 FLOAT GetItemCooldownFactor( OBJECTTYPE * pObj );
 void  GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, std::map<INT8, OBJECTTYPE*>& arScopeMap);
+// sevenfm_AI: zero-allocation stack-array overload for hot callers (expects OBJECTTYPE* array of NUM_SCOPE_MODES elements)
+void  GetScopeLists(SOLDIERTYPE * pSoldier, OBJECTTYPE * pObj, OBJECTTYPE** arScopeList);
 
 // sevenfm: check if item can use scope mode
 BOOLEAN CanUseScopeMode(UINT16 usItem);

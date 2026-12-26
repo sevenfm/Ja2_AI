@@ -322,26 +322,51 @@ struct path
 	struct path *pPrev;
 };
 
-// /sevenfm: use to store vision range bonus
-class VisionCacheInfo
+// sevenfm_AI: inline fixed-capacity SoA flat cache keyed by packed UINT64 (zero heap allocations, O(1) reset, compact L1 key scan)
+template <typename ValueType, UINT8 Capacity>
+struct VisionFlatCache
 {
-public:
-	UINT8 bLightLevel;
-	UINT16 usItem;
-	INT8 bScopeMode;
-	INT8 bShock;
-	// sevenfm_AI: additional state fields affecting vision/tunnel/thermal cache results
-	INT8 bSectorZ;
-	INT8 bDrugState;
-	bool bForceWeaponReady;
-	bool bForceWeaponNotReady;
-	bool bForceBinocsReady;
-	bool bForceBinocsTunnelVision;
-	bool bWeaponReady;
-	bool bIsCowering;
-	bool bIsGassed;
-	BOOLEAN fIsFocusing;
-	BOOLEAN fIsSpotting;
+	UINT64 ullKeys[Capacity];
+	ValueType values[Capacity];
+	UINT8 ubCount;
+	UINT8 ubNextOverwrite;
+
+	VisionFlatCache() : ubCount(0), ubNextOverwrite(0) {}
+
+	void clear()
+	{
+		ubCount = 0;
+		ubNextOverwrite = 0;
+	}
+
+	BOOLEAN Find(UINT64 ullKey, ValueType& outValue) const
+	{
+		for (UINT8 i = 0; i < ubCount; ++i)
+		{
+			if (ullKeys[i] == ullKey)
+			{
+				outValue = values[i];
+				return TRUE;
+			}
+		}
+		return FALSE;
+	}
+
+	void Insert(UINT64 ullKey, ValueType value)
+	{
+		if (ubCount < Capacity)
+		{
+			ullKeys[ubCount] = ullKey;
+			values[ubCount] = value;
+			++ubCount;
+		}
+		else
+		{
+			ullKeys[ubNextOverwrite] = ullKey;
+			values[ubNextOverwrite] = value;
+			ubNextOverwrite = (UINT8)((ubNextOverwrite + 1) % Capacity);
+		}
+	}
 };
 
 typedef struct path PathSt;
@@ -1676,10 +1701,10 @@ public:
 	INT32	iTargetMuzFlash;
 	INT8	bTargetMuzFlashCount;
 
-	// sevenfm: vision cache
-	std::map<VisionCacheInfo, INT16, std::less<>> mapVisionRangeCache;
-	std::map<VisionCacheInfo, UINT8, std::less<>> mapTunnelVisionCache;
-	std::map<VisionCacheInfo, BOOLEAN, std::less<>> mapThermalOpticsCache;
+	// sevenfm_AI: inline flat caches keyed by packed UINT64 (replaces std::map<VisionCacheInfo, ...> after endOfPOD)
+	VisionFlatCache<INT16, 16> mapVisionRangeCache;
+	VisionFlatCache<UINT8, 8> mapTunnelVisionCache;
+	VisionFlatCache<BOOLEAN, 8> mapThermalOpticsCache;
 
 	// sevenfm: mark enemy soldiers on screen
 	INT32 sLastListenPosition;
