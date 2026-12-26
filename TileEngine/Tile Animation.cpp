@@ -577,6 +577,15 @@ void UpdateAniTiles( )
 						{
 						case ANI_KEYFRAME_BEGIN_DAMAGE:
 
+							// sevenfm_AI: require explosion tile flag and valid item/explosion indices before triggering damage or gas
+							if ( !( pNode->uiFlags & ANITILE_EXPLOSION ) ||
+								pNode->uiUserData >= MAXITEMS ||
+								Item[ (UINT16)pNode->uiUserData ].ubClassIndex > MAXITEMS ||
+								pNode->uiUserData3 >= NUM_EXPLOSION_SLOTS )
+							{
+								break;
+							}
+
 							ubExpType = Explosive[ Item[ (UINT16)pNode->uiUserData ].ubClassIndex ].ubType;
 
 							if ( ubExpType == EXPLOSV_TEARGAS || ubExpType == EXPLOSV_MUSTGAS ||

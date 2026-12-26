@@ -3444,6 +3444,8 @@ BOOLEAN BulletHitMerc(BULLET * pBullet, STRUCTURE * pStructure, BOOLEAN fIntende
 		{
 			BOOLEAN fFoundFile = FALSE;
 			ANITILE_PARAMS	AniParams;
+			// sevenfm_AI: zero-initialize ANITILE_PARAMS so uninitialized keyframe/userdata fields cannot trigger spurious explosion/gas effects
+			memset(&AniParams, 0, sizeof(ANITILE_PARAMS));
 
 			FLOAT dStartZ;
 			CalculateSoldierZPos(pTarget, FIRING_POS, &dStartZ);			
