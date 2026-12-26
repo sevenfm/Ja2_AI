@@ -100,6 +100,7 @@ class SOLDIERTYPE;
 #include "Merc Contract.h"
 #include "personnel.h"
 #include "_Ja25Englishtext.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 extern INT32 CalcTimeLeftOnMercContract( SOLDIERTYPE *pSoldier );
 extern INT8 CalculateMercsAchievemntPercentage( INT32 IMercId );
 
@@ -3861,6 +3862,11 @@ void SMInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 			{
 				return;
 			}
+			// sevenfm_AI: allow active campaign mod to lock merc-specific gear slots
+			if ( CampaignMod::HandleRefusedSlotItem( gpSMCurrentMerc, uiHandPos, NOTHING ) )
+			{
+				return;
+			}
 
 			// sevenfm: don't allow with negative AP
 			/*if (gGameOptions.fInventoryCostsAP &&
@@ -4018,6 +4024,11 @@ void SMInvClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 
 				// OK, check if this is Nails, and we're in the vest position , don't allow it to come off....
 				if ( HandleNailsVestFetish( gpSMCurrentMerc, uiHandPos, usNewItemIndex ) )
+				{
+					return;
+				}
+				// sevenfm_AI: allow active campaign mod to lock merc-specific gear slots
+				if ( CampaignMod::HandleRefusedSlotItem( gpSMCurrentMerc, uiHandPos, usNewItemIndex ) )
 				{
 					return;
 				}

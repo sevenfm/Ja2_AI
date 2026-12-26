@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "Feature/SaveSections/SaveSections.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 #include "Feature/Reinforcements/ReinforcementState.h"
 #include "Feature/InteractiveActions/InteractiveActions.h"
 #include "FileMan.h"
@@ -34,6 +35,8 @@ namespace
 		// sevenfm_AI: persist reinforcement wave timers, militia return origins, and arrival AP flags
 		{ SAVE_SECTION_REINFORCEMENTS, Reinforcements::State::WriteSaveSection, Reinforcements::State::ReadSaveSection, Reinforcements::State::ResetSaveSection },
 		{ SAVE_SECTION_INTERACTIVE_ACTIONS, InteractiveActions::SaveSection, InteractiveActions::LoadSection, InteractiveActions::ResetSection },
+		// sevenfm_AI: persist active campaign mod state (0 bytes written in vanilla mode)
+		{ SAVE_SECTION_CAMPAIGN_MOD, CampaignMod::WriteSaveSection, CampaignMod::ReadSaveSection, CampaignMod::ResetSaveSection },
 		{ SAVE_SECTION_INVALID, NULL, NULL, NULL },	// travnik: терминатор реестра
 	};
 

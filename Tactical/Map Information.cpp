@@ -16,6 +16,7 @@
 	#include "environment.h"
 	#include "lighting.h"
 	#include "Animated ProgressBar.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 //CHRISL: MAJOR_MAP_VERSION information moved to worlddef.h by ADB.  We're using these values elsewhere and need them
 //	in the header file
@@ -274,7 +275,8 @@ void UpdateOldVersionMap()
 	{ //Allow map edgepoints to be regenerated as new system has been reenabled.
 		SOLDIERINITNODE *curr;
 		gMapInformation.ubMapVersion = 23;
-		if( giCurrentTilesetID == 1 ) //cave/mine tileset only
+		// sevenfm_AI: allow active campaign mod to disable auto-converting cave/mine civilians to miners
+		if( CampaignMod::AllowAutoConvertCivsToMiners() && giCurrentTilesetID == 1 ) //cave/mine tileset only
 		{ //convert all civilians to miners which use uniforms and more masculine body types.
 			curr = gSoldierInitHead;
 			while( curr )

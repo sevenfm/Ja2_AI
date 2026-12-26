@@ -61,6 +61,7 @@
 
 #include "DoorInterruptHandler.h"	// door_interrupt: pair-aware TB door/AllTeamsLookForAll interrupt resolution
 #include "Feature/BinocsRecon/BinocsRecon.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 #include "../ModularizedTacticalAI/include/Plan.h"
 #include "../ModularizedTacticalAI/include/PlanFactoryLibrary.h"
 #include "../ModularizedTacticalAI/include/AbstractPlanFactory.h"
@@ -2028,6 +2029,9 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 
 					if (fNotAddedToList)
 					{
+						// sevenfm_AI: notify active campaign mod when observer sees opponent
+						CampaignMod::OnSoldierSeen( pSoldier, pOpponent );
+
 						switch (pSoldier->ubProfile)
 						{
 						case CARMEN:

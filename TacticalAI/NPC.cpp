@@ -53,6 +53,7 @@
 #include "Ja25_Tactical.h"
 #include "ub_config.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
 
 
 //forward declarations of common classes to eliminate includes
@@ -1170,13 +1171,14 @@ UINT8 NPCConsiderReceivingItemFromMerc( UINT8 ubNPC, UINT8 ubMerc, OBJECTTYPE * 
 		}
 
 		// anv: Waldo!
+		// sevenfm_AI: resolve remappable Waldo fact slots through CampaignMod
 		if ((*pObj)[0]->data.money.uiMoneyAmount >= CalculateHelicopterRepairCost( FALSE ) )
 		{
-			SetFactTrue( FACT_GIVEN_ENOUGH_TO_REPAIR_HELI );
+			SetFactTrue( CampaignMod::GetFactId( CampaignMod::FACT_SLOT_GIVEN_ENOUGH_TO_REPAIR_HELI ) );
 		}
 		if ((*pObj)[0]->data.money.uiMoneyAmount >= CalculateHelicopterRepairCost( TRUE ) )
 		{
-			SetFactTrue( FACT_GIVEN_ENOUGH_TO_SERIOUSLY_REPAIR_HELI );
+			SetFactTrue( CampaignMod::GetFactId( CampaignMod::FACT_SLOT_GIVEN_ENOUGH_TO_SERIOUSLY_REPAIR_HELI ) );
 		}
 		break;
 	case WINE:

@@ -68,6 +68,7 @@
 #include "Ja25_Tactical.h"
 #include "Ja25 Strategic Ai.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
 
 void TurnBasedHandleNPCAI(SOLDIERTYPE *pSoldier);
 void HandleAITacticalTraversal( SOLDIERTYPE * pSoldier );
@@ -3077,7 +3078,8 @@ void CheckForChangingOrders(SOLDIERTYPE *pSoldier)
 			}
 		}
 
-		if ( pSoldier->ubProfile == WARDEN )
+		// sevenfm_AI: allow active campaign mod to disable Tixa Warden special-case AI
+		if ( CampaignMod::AllowVanillaWardenAI() && pSoldier->ubProfile == WARDEN )
 		{
 			// Tixa
 			MakeClosestEnemyChosenOne();

@@ -54,6 +54,7 @@
 #include "CampaignStats.h"		// added by Flugente
 #include "PreBattle Interface.h"	// added by Flugente
 #include "Worldman.h"			// sevenfm
+#include "Feature/CampaignMod/CampaignMod.h"
 
 BOOLEAN gfOriginalList = TRUE;
 
@@ -795,7 +796,8 @@ BOOLEAN AddPlacementToWorld( SOLDIERINITNODE *curr, GROUP *pGroup = NULL )
 #ifdef JA2UB
 //Ja25: no queen
 #else
-			else if ( !gfInMeanwhile && gWorldSectorX == gMercProfiles[ QUEEN ].sSectorX && gWorldSectorY == gMercProfiles[ QUEEN ].sSectorY && gbWorldSectorZ == gMercProfiles[ QUEEN ].bSectorZ )
+			// sevenfm_AI: allow active campaign mod to disable vanilla Queen's palace setup
+			else if ( CampaignMod::AllowVanillaQueenEndgame() && !gfInMeanwhile && gWorldSectorX == gMercProfiles[ QUEEN ].sSectorX && gWorldSectorY == gMercProfiles[ QUEEN ].sSectorY && gbWorldSectorZ == gMercProfiles[ QUEEN ].bSectorZ )
 			{
 				//Special civilian setup for queen's palace.
 				if (gubFact[FACT_QUEEN_DEAD])

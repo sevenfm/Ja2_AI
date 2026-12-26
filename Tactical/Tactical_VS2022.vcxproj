@@ -139,6 +139,9 @@
     <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h" />
     <ClInclude Include="..\Feature\SaveSections\SaveSections.h" />
     <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h" />
+    <ClInclude Include="..\Feature\CampaignMod\CampaignMod.h" />
+    <ClInclude Include="..\Feature\CampaignMod\CampaignModTypes.h" />
+    <ClInclude Include="..\Feature\CampaignMod\ICampaignMod.h" />
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActions.h" />
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsTypes.h" />
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsInternal.h" />
@@ -327,6 +330,7 @@
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootRandomItems.cpp" />
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSecurity.cpp" />
     <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp" />
+    <ClCompile Include="..\Feature\CampaignMod\CampaignMod.cpp" />
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActions.cpp" />
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsXml.cpp" />
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsLua.cpp" />

@@ -130,6 +130,7 @@
 #include "Feature/WindowPathing/WindowPathing.h"
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
 #include "Feature/WireFencePathing/WireFencePathing.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 // OJW - 20090419
 UINT8   giMAXIMUM_NUMBER_OF_PLAYER_MERCS = CODE_MAXIMUM_NUMBER_OF_PLAYER_MERCS;
@@ -4361,7 +4362,8 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
         // Ja25no queen
 #else
         // Are we looking at the queen?
-        if ( pSoldierOld->ubProfile == QUEEN )
+        // sevenfm_AI: allow active campaign mod to disable vanilla Deidranna endgame trigger
+        if ( CampaignMod::AllowVanillaQueenEndgame() && pSoldierOld->ubProfile == QUEEN )
         {
             if ( pSoldierOld->ubAttackerID != NOBODY )
             {
@@ -4461,12 +4463,13 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
 #ifdef JA2UB
         //no queen, or queen monster
 #else
-        if ( pSoldierOld->ubProfile == QUEEN )
+        // sevenfm_AI: allow active campaign mod to disable vanilla Queen / Queen Monster death bonuses
+        if ( CampaignMod::AllowVanillaQueenEndgame() && pSoldierOld->ubProfile == QUEEN )
         {
             HandleMoraleEvent( NULL, MORALE_DEIDRANNA_KILLED, gWorldSectorX, gWorldSectorY, gbWorldSectorZ  );
             MaximizeLoyaltyForDeidrannaKilled( );
         }
-        else if ( pSoldierOld->ubBodyType == QUEENMONSTER )
+        else if ( CampaignMod::AllowVanillaQueenEndgame() && pSoldierOld->ubBodyType == QUEENMONSTER )
         {
             HandleMoraleEvent( NULL, MORALE_MONSTER_QUEEN_KILLED, gWorldSectorX, gWorldSectorY, gbWorldSectorZ  );
             IncrementTownLoyaltyEverywhere( LOYALTY_BONUS_KILL_QUEEN_MONSTER );
@@ -4477,6 +4480,9 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
         }
 #endif
     }
+
+	// sevenfm_AI: notify active campaign mod of soldier death
+	CampaignMod::OnSoldierDeath( pSoldierOld );
 
 	// Flugente: backgrounds
 	if (pSoldierOld->HasBackgroundFlag(BACKGROUND_GLOBALOYALITYLOSSONDEATH))

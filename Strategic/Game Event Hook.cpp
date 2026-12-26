@@ -52,6 +52,7 @@
 #include "mercs.h"
 #include "ub_config.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
 
 
 #ifdef JA2BETAVERSION
@@ -94,6 +95,12 @@ BOOLEAN ExecuteStrategicEvent( STRATEGICEVENT *pEvent )
 	if( gGameExternalOptions.gfEnableEmergencyButton_SkipStrategicEvents && _KeyDown( NUM_LOCK ) )
 	{
 		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Strategic event skipped!" );
+		return TRUE;
+	}
+
+	// sevenfm_AI: allow active campaign mod to handle custom or overlapping strategic event IDs
+	if ( CampaignMod::HandleStrategicEvent( pEvent ) )
+	{
 		return TRUE;
 	}
 
@@ -202,7 +209,11 @@ BOOLEAN ExecuteStrategicEvent( STRATEGICEVENT *pEvent )
 			#ifdef JA2UB
 			//No JA25 UB
 			#else
-				AddEmail(MERC_INTRO, MERC_INTRO_LENGTH, SPECK_FROM_MERC, GetWorldTotalMin( ), -1, -1 ,TYPE_EMAIL_EMAIL_EDT );
+				// sevenfm_AI: allow active campaign mod to suppress vanilla Speck intro email
+				if ( CampaignMod::AllowVanillaMercIntroEmail() )
+				{
+					AddEmail(MERC_INTRO, MERC_INTRO_LENGTH, SPECK_FROM_MERC, GetWorldTotalMin( ), -1, -1 ,TYPE_EMAIL_EMAIL_EDT );
+				}
 			#endif	
 			}
 			break;
@@ -349,7 +360,8 @@ BOOLEAN ExecuteStrategicEvent( STRATEGICEVENT *pEvent )
 // Ja25 No meanwhiles
 #else
 		case EVENT_MEANWHILE:
-			if( !DelayEventIfBattleInProgress( pEvent ) )
+			// sevenfm_AI: allow active campaign mod to disable vanilla Arulco meanwhiles
+			if ( CampaignMod::AllowVanillaMeanwhiles() && !DelayEventIfBattleInProgress( pEvent ) )
 			{
 				BeginMeanwhile( (UINT8)pEvent->uiParam );
 				InterruptTime();

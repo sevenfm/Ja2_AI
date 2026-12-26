@@ -13,6 +13,7 @@
 	#include "text.h"
 	#include "message.h"
 	#include "LaptopSave.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 
 #define TOP_X											LAPTOP_SCREEN_UL_X
@@ -1072,6 +1073,12 @@ void DisplayPageNumberAndDateRange( void )
 void ProcessHistoryTransactionString(STR16 pString, HistoryUnitPtr pHistory)
 {
 	CHAR16 sString[ 128 ];
+
+	// sevenfm_AI: allow active campaign mod to format custom or overlapping history codes
+	if ( CampaignMod::GetCustomHistoryText( pHistory->ubCode, pHistory->ubSecondCode, pHistory->sSectorX, pHistory->sSectorY, pString, 512 ) )
+	{
+		return;
+	}
 
 	switch( pHistory->ubCode)
 	{

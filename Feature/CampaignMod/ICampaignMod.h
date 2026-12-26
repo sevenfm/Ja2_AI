@@ -1,0 +1,152 @@
+#ifndef __I_CAMPAIGN_MOD_H
+#define __I_CAMPAIGN_MOD_H
+
+#include "Feature/CampaignMod/CampaignModTypes.h"
+
+class SOLDIERTYPE;
+struct STRATEGICEVENT;
+struct lua_State;
+
+namespace CampaignMod
+{
+	// Polymorphic interface for total-conversion / campaign mods.
+	// Default implementations preserve standard 1.13 Arulco behavior verbatim.
+	class ICampaignMod
+	{
+	public:
+		virtual ~ICampaignMod() {}
+
+		// Identity & lifecycle
+		virtual ModId GetModId() const noexcept = 0;
+		virtual const char* GetModName() const noexcept = 0;
+		virtual void OnInitGameplayData() {}
+		virtual void OnNewCampaignInit() {}
+		virtual void OnNewGameInit() {}
+		virtual void OnPostLoadSaveGame() {}
+		virtual void OnResetState() {}
+
+		// SaveSections persistence (0 bytes written if HasSaveData() == FALSE)
+		virtual BOOLEAN HasSaveData() const noexcept { return FALSE; }
+		virtual UINT32 GetSaveFormatVersion() const noexcept { return 1u; }
+		virtual BOOLEAN SaveState(HWFILE hFile) const
+		{
+			(void)hFile;
+			return TRUE;
+		}
+		virtual BOOLEAN LoadState(HWFILE hFile, UINT32 uiVersion, UINT32 uiPayloadSize)
+		{
+			(void)hFile;
+			(void)uiVersion;
+			(void)uiPayloadSize;
+			return TRUE;
+		}
+
+		// Vanilla Arulco rule queries (TRUE = preserve standard 1.13 behavior)
+		virtual BOOLEAN AllowVanillaMeanwhiles() const noexcept { return TRUE; }
+		virtual BOOLEAN AllowVanillaLoyaltyEvents() const noexcept { return TRUE; }
+		virtual BOOLEAN AllowVanillaQueenEndgame() const noexcept { return TRUE; }
+		virtual BOOLEAN AllowVanillaWardenAI() const noexcept { return TRUE; }
+		virtual BOOLEAN AllowVanillaMadlabQuest() const noexcept { return TRUE; }
+		virtual BOOLEAN AllowVanillaMercIntroEmail() const noexcept { return TRUE; }
+		virtual BOOLEAN AllowVanillaMedunaFlorist() const noexcept { return TRUE; }
+		virtual BOOLEAN AllowAutoConvertCivsToMiners() const noexcept { return TRUE; }
+
+		// Fact ID remapping (default = standard 1.13 enum IDs 369-376)
+		virtual UINT16 GetFactId(FactSlot eSlot) const noexcept;
+
+		// Enum-colliding dispatchers (return TRUE if handled by mod, FALSE = fall through)
+		virtual BOOLEAN HandleCheckFact(UINT16 usFact, UINT8 ubProfileID)
+		{
+			(void)usFact;
+			(void)ubProfileID;
+			return FALSE;
+		}
+		virtual BOOLEAN HandleNpcAction(UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum)
+		{
+			(void)ubTargetNPC;
+			(void)usActionCode;
+			(void)ubQuoteNum;
+			return FALSE;
+		}
+		virtual BOOLEAN HandleStrategicEvent(STRATEGICEVENT* pEvent)
+		{
+			(void)pEvent;
+			return FALSE;
+		}
+		virtual BOOLEAN GetCustomHistoryText(UINT8 ubCode, UINT8 ubSecondCode, INT16 sSectorX, INT16 sSectorY, STR16 pBuf, UINT32 uiBufChars)
+		{
+			(void)ubCode;
+			(void)ubSecondCode;
+			(void)sSectorX;
+			(void)sSectorY;
+			(void)pBuf;
+			(void)uiBufChars;
+			return FALSE;
+		}
+		virtual BOOLEAN ResolveCivQuoteFile(UINT16 ubCivQuoteID, CHAR8* szFileName, UINT32 uiBufSize)
+		{
+			(void)ubCivQuoteID;
+			(void)szFileName;
+			(void)uiBufSize;
+			return FALSE;
+		}
+		virtual BOOLEAN HandleRefusedSlotItem(SOLDIERTYPE* pSoldier, UINT32 uiHandPos, UINT16 usReplaceItem)
+		{
+			(void)pSoldier;
+			(void)uiHandPos;
+			(void)usReplaceItem;
+			return FALSE;
+		}
+		virtual BOOLEAN HandleCustomItemUse(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHandItem)
+		{
+			(void)pSoldier;
+			(void)sGridNo;
+			(void)bLevel;
+			(void)usHandItem;
+			return FALSE;
+		}
+		virtual BOOLEAN HandleExplosionAtGridNo(INT32 sGridNo, UINT32 uiDist)
+		{
+			(void)sGridNo;
+			(void)uiDist;
+			return FALSE;
+		}
+		virtual BOOLEAN ResolveAltMapSuffix(INT16 sMapX, INT16 sMapY, INT8 bSectorZ, CHAR8* szExtension, UINT32 uiBufSize)
+		{
+			(void)sMapX;
+			(void)sMapY;
+			(void)bSectorZ;
+			(void)szExtension;
+			(void)uiBufSize;
+			return FALSE;
+		}
+		virtual BOOLEAN CanRehireFiredRpc(UINT8 ubProfileID) const noexcept
+		{
+			(void)ubProfileID;
+			return FALSE;
+		}
+
+		// Event & lifecycle notifications
+		virtual void RegisterLuaBindings(lua_State* L) { (void)L; }
+		virtual void PushLuaGlobals(lua_State* L) { (void)L; }
+		virtual void OnProfilesLoaded() {}
+		virtual void OnHourlyUpdate() {}
+		virtual void OnEarlyMorningUpdate() {}
+		virtual void OnSectorEntered(INT16 sMapX, INT16 sMapY, INT8 bSectorZ)
+		{
+			(void)sMapX;
+			(void)sMapY;
+			(void)bSectorZ;
+		}
+		virtual void OnSoldierDeath(SOLDIERTYPE* pSoldier) { (void)pSoldier; }
+		virtual void OnSoldierSeen(SOLDIERTYPE* pObserver, SOLDIERTYPE* pSeen)
+		{
+			(void)pObserver;
+			(void)pSeen;
+		}
+		virtual void OnDoorTouched(SOLDIERTYPE* pSoldier) { (void)pSoldier; }
+		virtual void OnMercFired(SOLDIERTYPE* pSoldier) { (void)pSoldier; }
+	};
+}
+
+#endif

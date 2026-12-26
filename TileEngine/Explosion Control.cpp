@@ -89,6 +89,7 @@
 #include "Dialogue Control.h"
 #include "ub_config.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
 
 
 //forward declarations of common classes to eliminate includes
@@ -706,6 +707,11 @@ BOOLEAN ExplosiveDamageStructureAtGridNo( STRUCTURE * pCurrent, STRUCTURE **ppNe
 	if ( DoesO3SectorStatueExistHere( sGridNo ) && uiDist <= 1 )
 	{
 		ChangeO3SectorStatue( TRUE );
+		return( TRUE );
+	}
+	// sevenfm_AI: allow active campaign mod to handle custom sector explosion triggers
+	if ( CampaignMod::HandleExplosionAtGridNo( sGridNo, uiDist ) )
+	{
 		return( TRUE );
 	}
 #ifdef JA2UB	

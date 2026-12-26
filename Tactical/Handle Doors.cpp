@@ -48,6 +48,7 @@
 #include "mercs.h"
 #include "ub_config.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
 
 BOOLEAN gfSetPerceivedDoorState = FALSE;
 
@@ -453,6 +454,10 @@ void ProcessImplicationsOfPCMessingWithDoor( SOLDIERTYPE * pSoldier )
 	//UINT8						ubRoom;
 	UINT16	usRoom;
 	SOLDIERTYPE *		pGoon;
+
+	// sevenfm_AI: notify active campaign mod of player messing with door
+	CampaignMod::OnDoorTouched( pSoldier );
+
 	// if player is hacking at a door in the brothel and a kingpin guy can see him
 	if ( (InARoom( pSoldier->sGridNo, &usRoom ) && IN_BROTHEL( usRoom )) || (gWorldSectorX == 5 && gWorldSectorY == MAP_ROW_D && gbWorldSectorZ == 0 && (pSoldier->sGridNo == gModSettings.iBrothelDoor1 || pSoldier->sGridNo == gModSettings.iBrothelDoor2 || pSoldier->sGridNo == gModSettings.iBrothelDoor3 ) ) )//11010,11177,11176
 	{

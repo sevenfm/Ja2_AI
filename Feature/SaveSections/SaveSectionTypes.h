@@ -34,6 +34,8 @@ namespace SaveSectionsData
 	// travnik: фича бивауков (SAVE_SECTION_SQUAD_BIVOUAC) зарезервировала id 1000 (0x3E8),
 	// travnik: чтобы не сталкиваться с диапазоном низких id в этой ветке.
 	const UINT32 SAVE_SECTION_INTERACTIVE_ACTIONS = 0x00000002;	// travnik: счётчики использования интерактивных объектов
+	// sevenfm_AI: mod-specific campaign state (prefixed by CampaignMod::ModId; omitted in vanilla)
+	const UINT32 SAVE_SECTION_CAMPAIGN_MOD        = 0x00000003;
 
 	// travnik: предохранители против повреждённого файла.
 	const UINT32 SAVE_SECTION_MAX_SIZE  = 64 * 1024 * 1024;	// travnik: верхняя граница размера одной секции

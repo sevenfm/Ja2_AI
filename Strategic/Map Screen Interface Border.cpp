@@ -34,6 +34,7 @@
 #ifdef JA2UB
 #include "ub_config.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
 
 // HEADROCK HAM 4: Now defining X/Y coordinates for Map Bottom buttons. Some day perhaps variable coordinates?
 UINT16 MAP_BORDER_TOWN_BTN_X;
@@ -1088,14 +1089,16 @@ void TurnOnMobileFilterMode( void )
 			MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_MAP_UI_POSITION_MIDDLE, pwString );
 		}
 
-		if ( !gubFact[ FACT_MOBILE_RESTRICTIONS_VIEWED ] )
+		// sevenfm_AI: resolve remappable fact slot through CampaignMod
+		UINT16 usMobileRestrictionsFact = CampaignMod::GetFactId( CampaignMod::FACT_SLOT_MOBILE_RESTRICTIONS );
+		if ( !gubFact[ usMobileRestrictionsFact ] )
 		{
 			// say you need to train mobiles first
 			pwString = zMarksMapScreenText[ 26 ];
 
 			MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_MAP_UI_POSITION_MIDDLE, pwString );
 
-			SetFactTrue( FACT_MOBILE_RESTRICTIONS_VIEWED );
+			SetFactTrue( usMobileRestrictionsFact );
 		}
 
 		// dirty regions

@@ -34,6 +34,15 @@
     <Filter Include="SaveSections\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556606}</UniqueIdentifier>
     </Filter>
+    <Filter Include="CampaignMod">
+      <UniqueIdentifier>{b2c3d4e5-2222-4333-9444-555566667701}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignMod\Header Files">
+      <UniqueIdentifier>{b2c3d4e5-2222-4333-9444-555566667702}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignMod\Source Files">
+      <UniqueIdentifier>{b2c3d4e5-2222-4333-9444-555566667703}</UniqueIdentifier>
+    </Filter>
     <Filter Include="InteractiveActions">
       <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348E}</UniqueIdentifier>
     </Filter>
@@ -455,6 +464,15 @@
     </ClInclude>
     <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
       <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\CampaignMod.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\CampaignModTypes.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\ICampaignMod.h">
+      <Filter>CampaignMod\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActions.h">
       <Filter>InteractiveActions\Header Files</Filter>
@@ -1015,6 +1033,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
       <Filter>SaveSections\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignMod\CampaignMod.cpp">
+      <Filter>CampaignMod\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActions.cpp">
       <Filter>InteractiveActions\Source Files</Filter>

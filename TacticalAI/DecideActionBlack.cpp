@@ -39,6 +39,7 @@
 	#include "Campaign.h"
 	#include "TeamTurns.h"
 	#include "Strategic AI.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 
 // sevenfm_AI: extracted DecideActionBlack from TacticalAI/DecideAction.cpp into LegacyDecideBlack
@@ -211,7 +212,8 @@ BOOLEAN LegacyDecideBlack::TryPreCombatAlertsAndEnv()
 		return TRUE;
 	}
 
-	if ( (pSoldier->bTeam == ENEMY_TEAM || pSoldier->ubProfile == WARDEN) && (gTacticalStatus.fPanicFlags & PANIC_TRIGGERS_HERE) && (gTacticalStatus.ubTheChosenOne == NOBODY) )
+	// sevenfm_AI: allow active campaign mod to disable Tixa Warden special-case panic AI
+	if ( (pSoldier->bTeam == ENEMY_TEAM || (CampaignMod::AllowVanillaWardenAI() && pSoldier->ubProfile == WARDEN)) && (gTacticalStatus.fPanicFlags & PANIC_TRIGGERS_HERE) && (gTacticalStatus.ubTheChosenOne == NOBODY) )
 	{
 		DebugAI( AI_MSG_TOPIC, pSoldier, String("[Possibly make chosen one]"));
 		INT8 bPanicTrigger;

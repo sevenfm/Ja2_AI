@@ -38,6 +38,7 @@
 #include "Luaglobal.h"
 #include "LuaInitNPCs.h"
 #include "Interface.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 // the max loyalty rating for any given town
 #define MAX_LOYALTY_VALUE 100
@@ -1339,6 +1340,12 @@ void DecrementTownLoyaltyEverywhere( UINT32 uiLoyaltyDecrease )
 void HandleGlobalLoyaltyEvent( UINT8 ubEventType, INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ)
 {	
 	INT8 bTownId = 0;
+
+	// sevenfm_AI: allow active campaign mod to disable vanilla Arulco global loyalty events
+	if ( !CampaignMod::AllowVanillaLoyaltyEvents() )
+	{
+		return;
+	}
 
 	if( bSectorZ == 0 )
 	{

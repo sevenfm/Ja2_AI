@@ -76,6 +76,7 @@
 
 
 #include "PostalService.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 extern CPostalService gPostalService;
 
 class OBJECTTYPE;
@@ -623,6 +624,8 @@ fFirstTimeInMapScreen = TRUE;
 		#ifdef JA2UB
 		InitCustomStrategicLayer ( );
 		#endif
+		// sevenfm_AI: allow active campaign mod to run new-game initialization
+		CampaignMod::OnNewGameInit();
 #else
 		#ifdef JA2UB
 

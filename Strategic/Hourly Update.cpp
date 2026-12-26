@@ -35,6 +35,7 @@
 #include "Map Screen Helicopter.h" 
 // sevenfm
 #include "NPC.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 void HourlyQuestUpdate();
 void HourlyLarryUpdate();
@@ -244,6 +245,9 @@ CHAR16	zString[128];
 	{
 		StopTimeCompression();
 	}
+
+	// sevenfm_AI: notify active campaign mod of hourly update
+	CampaignMod::OnHourlyUpdate();
 }
 
 void UpdateRegenCounters( void )

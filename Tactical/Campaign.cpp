@@ -47,6 +47,7 @@
 
 #include "email.h"
 #include "mercs.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 
 //forward declarations of common classes to eliminate includes
@@ -1671,7 +1672,8 @@ void HourlyProgressUpdate(void)
 #ifdef JA2UB
 // no UB
 #else
-		if ( ubCurrentProgress >= gGameExternalOptions.ubGameProgressStartMadlabQuest && gStrategicStatus.ubHighestProgress < gGameExternalOptions.ubGameProgressStartMadlabQuest )
+		// sevenfm_AI: allow active campaign mod to disable vanilla Madlab progress quest trigger
+		if ( CampaignMod::AllowVanillaMadlabQuest() && ubCurrentProgress >= gGameExternalOptions.ubGameProgressStartMadlabQuest && gStrategicStatus.ubHighestProgress < gGameExternalOptions.ubGameProgressStartMadlabQuest )
 		{
 			HandleScientistAWOLMeanwhileScene();
 		}

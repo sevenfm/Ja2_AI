@@ -41,6 +41,7 @@
 #ifdef JA2UB
 #include "ub_config.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
 
 void CalculateMedicalDepositRefund( SOLDIERTYPE *pSoldier );
 void NotifyPlayerOfMercDepartureAndPromptEquipmentPlacement( SOLDIERTYPE *pSoldier, BOOLEAN fAddRehireButton );
@@ -929,6 +930,9 @@ BOOLEAN StrategicRemoveMerc( SOLDIERTYPE *pSoldier )
 
 	// anv: let buddies react
 	HandleBuddiesReactionToFiringMerc(pSoldier, MORALE_BUDDY_FIRED);
+
+	// sevenfm_AI: notify active campaign mod when a merc is removed/fired
+	CampaignMod::OnMercFired( pSoldier );
 
 	// ATE: Determine which HISTORY ENTRY to use...
 	if ( pSoldier->ubLeaveHistoryCode == 0 )

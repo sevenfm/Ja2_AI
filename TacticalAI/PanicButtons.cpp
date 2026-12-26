@@ -13,6 +13,7 @@
 #include "GameSettings.h"
 
 #include "Queen Command.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 // sevenfm_AI: begin - exclude failed soldier, mirror PanicAI feasibility checks so the new Chosen One will not immediately fail, and avoid SetNewSituation on an active deciding soldier
 void MakeClosestEnemyChosenOne(UINT8 ubExcludeID)
@@ -68,7 +69,8 @@ void MakeClosestEnemyChosenOne(UINT8 ubExcludeID)
 			continue;
 		}
 
-		if ( gWorldSectorX == TIXA_SECTOR_X && gWorldSectorY == TIXA_SECTOR_Y )
+		// sevenfm_AI: allow active campaign mod to disable Tixa Warden special-case panic trigger rules
+		if ( CampaignMod::AllowVanillaWardenAI() && gWorldSectorX == TIXA_SECTOR_X && gWorldSectorY == TIXA_SECTOR_Y )
 		{
 			if ( pSoldier->ubProfile != WARDEN )
 			{
@@ -598,7 +600,8 @@ INT8 ClosestPanicTrigger( SOLDIERTYPE * pSoldier )
 			}
 
 			// in Tixa
-			if ( gWorldSectorX == TIXA_SECTOR_X && gWorldSectorY == TIXA_SECTOR_Y )
+			// sevenfm_AI: allow active campaign mod to disable Tixa Warden special-case panic trigger rules
+			if ( CampaignMod::AllowVanillaWardenAI() && gWorldSectorX == TIXA_SECTOR_X && gWorldSectorY == TIXA_SECTOR_Y )
 			{
 				// screen out everyone but the warden
 				if ( pSoldier->ubProfile != WARDEN )
@@ -654,7 +657,8 @@ BOOLEAN NeedToRadioAboutPanicTrigger( void )
 		return( FALSE );
 	}
 
-	if ( gWorldSectorX == TIXA_SECTOR_X && gWorldSectorY == TIXA_SECTOR_Y )
+	// sevenfm_AI: allow active campaign mod to disable Tixa Warden special-case panic trigger rules
+	if ( CampaignMod::AllowVanillaWardenAI() && gWorldSectorX == TIXA_SECTOR_X && gWorldSectorY == TIXA_SECTOR_Y )
 	{
 		SOLDIERTYPE * pSoldier;
 		pSoldier = FindSoldierByProfileID( WARDEN, FALSE );

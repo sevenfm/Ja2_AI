@@ -65,6 +65,7 @@
 #include "ub_config.h"
 
 #include "history.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -3035,7 +3036,8 @@ void HandleDialogueEnd( FACETYPE *pFace )
 					( gTacticalStatus.ubLastQuoteSaid == WALDO_REPAIR_PROPOSITION || gTacticalStatus.ubLastQuoteSaid == WALDO_SERIOUS_REPAIR_PROPOSITION ) )
 				{
 					CHAR16	sHelicopterRepairPromptText[ 320 ];
-					if( CheckFact(FACT_HELI_DAMAGED_CAN_START_REPAIR, 0) == TRUE )
+					// sevenfm_AI: resolve remappable Waldo fact slot through CampaignMod
+					if( CheckFact( CampaignMod::GetFactId( CampaignMod::FACT_SLOT_HELI_DAMAGED_CAN_START_REPAIR ), 0 ) == TRUE )
 					{	
 						swprintf( sHelicopterRepairPromptText, pHelicopterRepairRefuelStrings[ STR_HELI_RR_REPAIR_PROMPT ], gMercProfiles[ WALDO ].zNickname, CalculateHelicopterRepairCost( FALSE ), gHelicopterSettings.ubHelicopterBasicRepairTime );
 					}
@@ -3084,10 +3086,14 @@ void HandleDialogueEnd( FACETYPE *pFace )
 			case DIALOGUE_NPC_UI:
 
 				// anv: "meet" Waldo when speaking with him first time
-				if ( gTacticalStatus.ubLastQuoteProfileNUm == WALDO && CheckFact( FACT_WALDO_MET, 0 ) == FALSE && gTacticalStatus.ubLastQuoteSaid == 0 )
+				// sevenfm_AI: resolve remappable Waldo fact slot through CampaignMod
 				{
-					AddHistoryToPlayersLog( HISTORY_WALDO, 0, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY );
-					SetFactTrue( FACT_WALDO_MET );
+					UINT16 usWaldoMetFact = CampaignMod::GetFactId( CampaignMod::FACT_SLOT_WALDO_MET );
+					if ( gTacticalStatus.ubLastQuoteProfileNUm == WALDO && CheckFact( usWaldoMetFact, 0 ) == FALSE && gTacticalStatus.ubLastQuoteSaid == 0 )
+					{
+						AddHistoryToPlayersLog( HISTORY_WALDO, 0, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY );
+						SetFactTrue( usWaldoMetFact );
+					}
 				}
 
 				// Remove region

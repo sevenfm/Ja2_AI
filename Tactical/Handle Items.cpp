@@ -86,6 +86,7 @@
 
 // travnik: interactive actions - Flugente port (r8278)
 #include "Feature/InteractiveActions/InteractiveActions.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 extern BOOL GetBetterObject_InventoryPool(UINT16 usItem, INT16 status, UINT32& arLoop, UINT8& arIndex);
 extern BOOL GetFittingAmmo_InventoryPool(UINT8 usCalibre, UINT8 usAmmoType, UINT32& arLoop);
@@ -272,6 +273,12 @@ INT32 HandleItem(SOLDIERTYPE* pSoldier, INT32 sGridNo, INT8 bLevel, UINT16 usHan
 	// here is where we would set a different value if the weapon mode is on
 	// "attached weapon"
 	pSoldier->usAttackingWeapon = usHandItem;
+
+	// sevenfm_AI: allow active campaign mod to handle custom quest item usage
+	if ( CampaignMod::HandleCustomItemUse( pSoldier, sGridNo, bLevel, usHandItem ) )
+	{
+		return( ITEM_HANDLE_OK );
+	}
 
 	// sevenfm: set shift flag for auto-taking of next item from inventory
 	gfShiftBombPlant = FALSE;

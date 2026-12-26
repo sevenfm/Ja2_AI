@@ -27,6 +27,7 @@
 
 #include "Luaglobal.h"
 #include "LuaInitNPCs.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -717,6 +718,9 @@ void HandleEarlyMorningEvents( void )
 		CheckForMissingHospitalSupplies();
 	}
 #endif
+
+	// sevenfm_AI: notify active campaign mod of early morning update
+	CampaignMod::OnEarlyMorningUpdate();
 }
 
 void MakeCivGroupHostileOnNextSectorEntrance( UINT8 ubCivGroup )
