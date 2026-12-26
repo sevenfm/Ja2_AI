@@ -112,7 +112,7 @@ void LegacyDecideBase::HandleGasMaskEquipAndRemove( BOOLEAN fCheckHasGasMask )
 	}
 }
 
-INT8 LegacyDecideBase::TryTurnOffFlashlight( BOOLEAN fCheckCondition )
+BOOLEAN LegacyDecideBase::TryTurnOffFlashlight( BOOLEAN fCheckCondition )
 {
 	if ( SoldierAI(m_pSoldier) &&
 		(m_pSoldier->usSoldierFlagMask2 & SOLDIER_AI_FLASHLIGHT) &&
@@ -121,13 +121,14 @@ INT8 LegacyDecideBase::TryTurnOffFlashlight( BOOLEAN fCheckCondition )
 		(!fCheckCondition || !AIUseFlashlightCondition(m_pSoldier, m_pSoldier->ubDirection) || m_pSoldier->aiData.bAlertStatus >= STATUS_RED) )
 	{
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("turn off flashlight") );
-		return AI_ACTION_SWITCH_FLASHLIGHT;
+		m_pSoldier->aiData.bAction = AI_ACTION_SWITCH_FLASHLIGHT;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideBase::TryDropScubaFins()
+BOOLEAN LegacyDecideBase::TryDropScubaFins()
 {
 	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[when not in water, drop scuba fins]") );
 
@@ -142,13 +143,14 @@ INT8 LegacyDecideBase::TryDropScubaFins()
 		m_pSoldier->inv[LEGPOS].fFlags |= OBJECT_AI_UNUSABLE;
 		m_pSoldier->aiData.usActionData = LEGPOS;
 
-		return AI_ACTION_DROP_ITEM;
+		m_pSoldier->aiData.bAction = AI_ACTION_DROP_ITEM;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideBase::TryStopDragging()
+BOOLEAN LegacyDecideBase::TryStopDragging()
 {
 	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[Stop dragging]") );
 
@@ -157,13 +159,14 @@ INT8 LegacyDecideBase::TryStopDragging()
 		m_pSoldier->IsDragging() )
 	{
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("stop dragging") );
-		return AI_ACTION_CANCEL_DRAG;
+		m_pSoldier->aiData.bAction = AI_ACTION_CANCEL_DRAG;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideBase::TryStopFocusing()
+BOOLEAN LegacyDecideBase::TryStopFocusing()
 {
 	if ( m_pSoldier->CheckInitialAP() &&
 		m_pSoldier->IsFocusing() &&
@@ -171,13 +174,14 @@ INT8 LegacyDecideBase::TryStopFocusing()
 		Chance(m_pSoldier->usSkillCounter[SOLDIER_COUNTER_FOCUS] * 10) )
 	{
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("stop focusing") );
-		return AI_ACTION_STOP_FOCUS;
+		m_pSoldier->aiData.bAction = AI_ACTION_STOP_FOCUS;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideBase::TryDrinkCanteen( BOOLEAN fRequireSafeOrLowBreath, BOOLEAN fSafeSpot )
+BOOLEAN LegacyDecideBase::TryDrinkCanteen( BOOLEAN fRequireSafeOrLowBreath, BOOLEAN fSafeSpot )
 {
 #ifdef _DEBUG
 	Assert( m_fEnvInitialized );
@@ -195,10 +199,11 @@ INT8 LegacyDecideBase::TryDrinkCanteen( BOOLEAN fRequireSafeOrLowBreath, BOOLEAN
 		FindCanteen(m_pSoldier) != NO_SLOT )
 	{
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("drink from canteen") );
-		return AI_ACTION_DRINK_CANTEEN;
+		m_pSoldier->aiData.bAction = AI_ACTION_DRINK_CANTEEN;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 BOOLEAN LegacyDecideBase::TryWaitIfBeingBandaged()
@@ -218,7 +223,7 @@ BOOLEAN LegacyDecideBase::TryWaitIfBeingBandaged()
 	return FALSE;
 }
 
-INT8 LegacyDecideBase::TryFocusScanArea()
+BOOLEAN LegacyDecideBase::TryFocusScanArea()
 {
 	if ( (gfTurnBasedAI || m_pSoldier->CheckInitialAP()) &&
 		SoldierAI(m_pSoldier) &&
@@ -246,14 +251,15 @@ INT8 LegacyDecideBase::TryFocusScanArea()
 				m_pSoldier->aiData.usNextActionData = RealtimeDelay( m_pSoldier );
 			}
 
-			return AI_ACTION_USE_SKILL;
+			m_pSoldier->aiData.bAction = AI_ACTION_USE_SKILL;
+			return TRUE;
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideBase::TrySeekFriendInTrouble( BOOLEAN fUsePythDistance, BOOLEAN fCivilianOrMilitiaPause )
+BOOLEAN LegacyDecideBase::TrySeekFriendInTrouble( BOOLEAN fUsePythDistance, BOOLEAN fCivilianOrMilitiaPause )
 {
 	BOOLEAN fClimb;
 	INT32 sClosestFriend = ClosestReachableFriendInTrouble( m_pSoldier, &fClimb );
@@ -320,14 +326,16 @@ INT8 LegacyDecideBase::TrySeekFriendInTrouble( BOOLEAN fUsePythDistance, BOOLEAN
 						if ( IsActionAffordable(m_pSoldier, AI_ACTION_CLIMB_ROOF) )
 						{
 							DebugAI( AI_MSG_INFO, m_pSoldier, String("climb here") );
-							return AI_ACTION_CLIMB_ROOF;
+							m_pSoldier->aiData.bAction = AI_ACTION_CLIMB_ROOF;
+							return TRUE;
 						}
 					}
 					else
 					{
 						DebugAI( AI_MSG_INFO, m_pSoldier, String("move to climb spot %d", sClosestFriend) );
 						m_pSoldier->aiData.usActionData = sClosestFriend;
-						return AI_ACTION_MOVE_TO_CLIMB;
+						m_pSoldier->aiData.bAction = AI_ACTION_MOVE_TO_CLIMB;
+						return TRUE;
 					}
 				}
 				else
@@ -340,13 +348,14 @@ INT8 LegacyDecideBase::TrySeekFriendInTrouble( BOOLEAN fUsePythDistance, BOOLEAN
 						m_pSoldier->aiData.usNextActionData = (UINT16)REALTIME_CIV_AI_DELAY;
 					}
 
-					return AI_ACTION_SEEK_FRIEND;
+					m_pSoldier->aiData.bAction = AI_ACTION_SEEK_FRIEND;
+					return TRUE;
 				}
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 BOOLEAN LegacyDecideBase::TryNamedNPCScheduleOrAction( BOOLEAN fCheckScheduleAndCooldown )
@@ -384,7 +393,7 @@ BOOLEAN LegacyDecideBase::TryNamedNPCScheduleOrAction( BOOLEAN fCheckScheduleAnd
 	return FALSE;
 }
 
-INT8 LegacyDecideBase::TryLeaveWaterGasOrBombPeace()
+BOOLEAN LegacyDecideBase::TryLeaveWaterGasOrBombPeace()
 {
 #ifdef _DEBUG
 	Assert( m_fEnvInitialized );
@@ -396,20 +405,21 @@ INT8 LegacyDecideBase::TryLeaveWaterGasOrBombPeace()
 		if ( !TileIsOutOfBounds(m_pSoldier->aiData.usActionData) )
 		{
 			DebugAI( AI_MSG_INFO, m_pSoldier, String("get out of dangerous place (water, gas, bomb, red smoke)") );
-			return AI_ACTION_LEAVE_WATER_GAS;
+			m_pSoldier->aiData.bAction = AI_ACTION_LEAVE_WATER_GAS;
+			return TRUE;
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow )
+BOOLEAN LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow )
 {
 	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[Skills/Corpses/Bombs/Medics]") );
 
 	if ( m_pSoldier->bTeam != ENEMY_TEAM || !SoldierAI(m_pSoldier) )
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	// TURN TO CLOSEST COVERT OPPONENT
@@ -447,7 +457,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 
 				m_pSoldier->usSoldierFlagMask2 |= SOLDIER_AI_TURN_COVERT;
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("turn to closest covert opponent") );
-				return AI_ACTION_CHANGE_FACING;
+				m_pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+				return TRUE;
 			}
 		}
 	}
@@ -463,7 +474,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 	{
 		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_ALERT_JAMMER] );
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("radio operator found jammer, raise alert") );
-		return AI_ACTION_RED_ALERT;
+		m_pSoldier->aiData.bAction = AI_ACTION_RED_ALERT;
+		return TRUE;
 	}
 
 	// TURN OFF RADIO IF ACTIVE
@@ -476,7 +488,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("turn off radio") );
 		m_pSoldier->ubAISkillUse = SKILLS_RADIO_TURNOFF;
 		m_pSoldier->aiData.usActionData = NOWHERE;
-		return AI_ACTION_USE_SKILL;
+		m_pSoldier->aiData.bAction = AI_ACTION_USE_SKILL;
+		return TRUE;
 	}
 
 	// RAISE ALERT IF PERCENT OF SOLDIERS KILLED
@@ -488,7 +501,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 	{
 		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_ALERT_MANY_KILLED] );
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("officer found too many killed, raise alert") );
-		return AI_ACTION_RED_ALERT;
+		m_pSoldier->aiData.bAction = AI_ACTION_RED_ALERT;
+		return TRUE;
 	}
 
 	// RAISE ALERT IF FOUND CORPSE
@@ -514,7 +528,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 				ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_FOUND_DEAD_BODY] );
 				AddNoiseAtRandomSightCoverSpot( m_pSoldier, pCorpse->def.sGridNo, pCorpse->def.bLevel, TRUE, TRUE );
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("found rotting corpse, raise alert") );
-				return AI_ACTION_RED_ALERT;
+				m_pSoldier->aiData.bAction = AI_ACTION_RED_ALERT;
+				return TRUE;
 			}
 		}
 	}
@@ -527,7 +542,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 	{
 		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_ALERT_BOMB], m_pSoldier->GetName() );
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("found bomb, raise alert") );
-		return AI_ACTION_RED_ALERT;
+		m_pSoldier->aiData.bAction = AI_ACTION_RED_ALERT;
+		return TRUE;
 	}
 
 	// RAISE ALERT IF FOUND SMOKE
@@ -539,7 +555,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_ALERT_SMOKE] );
 		AddNoiseAtRandomSightCoverSpot( m_pSoldier, m_sSmokeSpot, m_bSmokeLevel, TRUE, TRUE );
 		DebugAI( AI_MSG_INFO, m_pSoldier, String("found smoke, raise alert") );
-		return AI_ACTION_RED_ALERT;
+		m_pSoldier->aiData.bAction = AI_ACTION_RED_ALERT;
+		return TRUE;
 	}
 
 	// CAPTURED FRIENDS
@@ -555,7 +572,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 			{
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("found handcuffed soldier %d at spot %d, raise alert", ubPerson, MercPtrs[ubPerson]->sGridNo) );
 				ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_ENEMY_ALERT_HANDCUFF], MercPtrs[ubPerson]->GetName() );
-				return AI_ACTION_RED_ALERT;
+				m_pSoldier->aiData.bAction = AI_ACTION_RED_ALERT;
+				return TRUE;
 			}
 
 			if ( fIsYellow &&
@@ -574,12 +592,14 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 						if ( m_pSoldier->InternalIsValidStance(ubDesiredMercDir, gAnimControl[m_pSoldier->usAnimState].ubEndHeight) )
 						{
 							m_pSoldier->aiData.usActionData = ubDesiredMercDir;
-							return AI_ACTION_CHANGE_FACING;
+							m_pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+							return TRUE;
 						}
 					}
 					else
 					{
-						return AI_ACTION_FREE_PRISONER;
+						m_pSoldier->aiData.bAction = AI_ACTION_FREE_PRISONER;
+						return TRUE;
 					}
 				}
 				else
@@ -588,7 +608,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 
 					if ( !TileIsOutOfBounds(m_pSoldier->aiData.usActionData) )
 					{
-						return AI_ACTION_SEEK_FRIEND;
+						m_pSoldier->aiData.bAction = AI_ACTION_SEEK_FRIEND;
+						return TRUE;
 					}
 				}
 			}
@@ -606,7 +627,8 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 		{
 			DebugAI( AI_MSG_INFO, m_pSoldier, String("found drugged soldier %d at spot %d, raise alert", ubPerson, MercPtrs[ubPerson]->sGridNo) );
 			ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[fIsYellow ? MSG113_ENEMY_ALERT_DRUGGED : MSG113_ENEMY_ALERT_HANDCUFF], MercPtrs[ubPerson]->GetName() );
-			return AI_ACTION_RED_ALERT;
+			m_pSoldier->aiData.bAction = AI_ACTION_RED_ALERT;
+			return TRUE;
 		}
 	}
 
@@ -614,7 +636,7 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[medic]") );
 	if ( DecideMedic(m_pSoldier) )
 	{
-		return m_pSoldier->aiData.bAction;
+		return TRUE;
 	}
 
 	// INSPECT COVERT SOLDIER
@@ -644,16 +666,18 @@ INT8 LegacyDecideBase::TryEnemyPeaceSkillsCorpsesBombsMedics( BOOLEAN fIsYellow 
 					m_pSoldier->aiData.bNextAction = AI_ACTION_SEEK_NOISE;
 					m_pSoldier->aiData.usNextActionData = m_pSoldier->aiData.usActionData;
 					DebugAI( AI_MSG_INFO, m_pSoldier, String("officer: found suspicious soldier, call for help") );
-					return AI_ACTION_FAKE_ALERT;
+					m_pSoldier->aiData.bAction = AI_ACTION_FAKE_ALERT;
+					return TRUE;
 				}
 
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("officer: move to inspect suspicious soldier") );
-				return AI_ACTION_SEEK_NOISE;
+				m_pSoldier->aiData.bAction = AI_ACTION_SEEK_NOISE;
+				return TRUE;
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 ////////////////////////////////////////////////////////////////////////////
@@ -729,7 +753,7 @@ void LegacyDecideCombatBase::InitCombatWaterGasAndMask()
 	HandleGasMaskEquipAndRemove( TRUE );
 }
 
-INT8 LegacyDecideCombatBase::TryStopCowering()
+BOOLEAN LegacyDecideCombatBase::TryStopCowering()
 {
 	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[Stop cowering]") );
 	if ( SoldierAI(m_pSoldier) &&
@@ -739,13 +763,14 @@ INT8 LegacyDecideCombatBase::TryStopCowering()
 		!m_pSoldier->bBreathCollapsed &&
 		m_pSoldier->IsCowering() )
 	{
-		return AI_ACTION_STOP_COWERING;
+		m_pSoldier->aiData.bAction = AI_ACTION_STOP_COWERING;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideCombatBase::TryStopGivingAid()
+BOOLEAN LegacyDecideCombatBase::TryStopGivingAid()
 {
 	DebugAI( AI_MSG_TOPIC, m_pSoldier, String("[Stop giving aid]") );
 	if ( SoldierAI(m_pSoldier) &&
@@ -755,10 +780,11 @@ INT8 LegacyDecideCombatBase::TryStopGivingAid()
 		!m_pSoldier->bBreathCollapsed &&
 		m_pSoldier->IsGivingAid() )
 	{
-		return AI_ACTION_STOP_MEDIC;
+		m_pSoldier->aiData.bAction = AI_ACTION_STOP_MEDIC;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 void LegacyDecideCombatBase::TryCreateScubaFins()
@@ -793,7 +819,7 @@ void LegacyDecideCombatBase::TryCreateScubaFins()
 	}
 }
 
-INT8 LegacyDecideCombatBase::TryTraitSkills()
+BOOLEAN LegacyDecideCombatBase::TryTraitSkills()
 {
 #ifdef _DEBUG
 	Assert( m_fCombatAssessed );
@@ -852,7 +878,8 @@ INT8 LegacyDecideCombatBase::TryTraitSkills()
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("turn off radio") );
 				m_pSoldier->ubAISkillUse = SKILLS_RADIO_TURNOFF;
 				m_pSoldier->aiData.usActionData = NOWHERE;
-				return AI_ACTION_USE_SKILL;
+				m_pSoldier->aiData.bAction = AI_ACTION_USE_SKILL;
+				return TRUE;
 			}
 		}
 		else if ( fWantCallArtillery && !fSectorJammed )
@@ -863,7 +890,8 @@ INT8 LegacyDecideCombatBase::TryTraitSkills()
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("order artillery strike") );
 				m_pSoldier->ubAISkillUse = SKILLS_RADIO_ARTILLERY;
 				m_pSoldier->aiData.usActionData = iArtilleryGridNo;
-				return AI_ACTION_USE_SKILL;
+				m_pSoldier->aiData.bAction = AI_ACTION_USE_SKILL;
+				return TRUE;
 			}
 		}
 		else if ( fWantScan && !fScanning )
@@ -874,7 +902,8 @@ INT8 LegacyDecideCombatBase::TryTraitSkills()
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("start scanning") );
 				m_pSoldier->ubAISkillUse = SKILLS_RADIO_SCAN_FOR_JAM;
 				m_pSoldier->aiData.usActionData = NOWHERE;
-				return AI_ACTION_USE_SKILL;
+				m_pSoldier->aiData.bAction = AI_ACTION_USE_SKILL;
+				return TRUE;
 			}
 		}
 		else if ( fWantJam && !fJamming )
@@ -885,7 +914,8 @@ INT8 LegacyDecideCombatBase::TryTraitSkills()
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("start jamming") );
 				m_pSoldier->ubAISkillUse = SKILLS_RADIO_JAM;
 				m_pSoldier->aiData.usActionData = NOWHERE;
-				return AI_ACTION_USE_SKILL;
+				m_pSoldier->aiData.bAction = AI_ACTION_USE_SKILL;
+				return TRUE;
 			}
 		}
 		else if ( fWantListen && !fListening )
@@ -896,7 +926,8 @@ INT8 LegacyDecideCombatBase::TryTraitSkills()
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("start listening") );
 				m_pSoldier->ubAISkillUse = SKILLS_RADIO_LISTEN;
 				m_pSoldier->aiData.usActionData = NOWHERE;
-				return AI_ACTION_USE_SKILL;
+				m_pSoldier->aiData.bAction = AI_ACTION_USE_SKILL;
+				return TRUE;
 			}
 		}
 		else if ( !fWantJam && !fWantScan && !fWantListen && fUsingRadio )
@@ -907,12 +938,13 @@ INT8 LegacyDecideCombatBase::TryTraitSkills()
 				DebugAI( AI_MSG_INFO, m_pSoldier, String("turn off radio") );
 				m_pSoldier->ubAISkillUse = SKILLS_RADIO_TURNOFF;
 				m_pSoldier->aiData.usActionData = NOWHERE;
-				return AI_ACTION_USE_SKILL;
+				m_pSoldier->aiData.bAction = AI_ACTION_USE_SKILL;
+				return TRUE;
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 void LegacyDecideCombatBase::CheckStopRetreating()
@@ -934,7 +966,7 @@ void LegacyDecideCombatBase::CheckStopRetreating()
 	}
 }
 
-INT8 LegacyDecideCombatBase::TryExecuteRetreatMove( INT32 sThreatGridNo, INT8 bThreatLevel )
+BOOLEAN LegacyDecideCombatBase::TryExecuteRetreatMove( INT32 sThreatGridNo, INT8 bThreatLevel )
 {
 #ifdef _DEBUG
 	Assert( m_fCombatAssessed );
@@ -951,10 +983,11 @@ INT8 LegacyDecideCombatBase::TryExecuteRetreatMove( INT32 sThreatGridNo, INT8 bT
 		// alt movement mode for retreat
 		if ( DecideRetreatReverse(m_pSoldier, sThreatGridNo, bThreatLevel) )
 		{
-			return m_pSoldier->aiData.bAction;
+			return TRUE;
 		}
 
-		return AI_ACTION_TAKE_COVER;
+		m_pSoldier->aiData.bAction = AI_ACTION_TAKE_COVER;
+		return TRUE;
 	}
 	else if ( m_pSoldier->CheckInitialAP() &&
 		(m_pSoldier->bTeam == MILITIA_TEAM || !m_fAnyCover && (m_pSoldier->InShock() || m_pSoldier->aiData.bWoundShock > 0)) &&
@@ -965,11 +998,12 @@ INT8 LegacyDecideCombatBase::TryExecuteRetreatMove( INT32 sThreatGridNo, INT8 bT
 
 		if ( !TileIsOutOfBounds(m_pSoldier->aiData.usActionData) )
 		{
-			return AI_ACTION_RUN_AWAY;
+			m_pSoldier->aiData.bAction = AI_ACTION_RUN_AWAY;
+			return TRUE;
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 INT8 LegacyDecideCombatBase::TryExecutePreparedThrow( const ATTACKTYPE &bestThrow, BOOLEAN fCheckDelayedGrenade )
@@ -1019,7 +1053,7 @@ INT8 LegacyDecideCombatBase::TryExecutePreparedThrow( const ATTACKTYPE &bestThro
 	return AI_ACTION_TOSS_PROJECTILE;
 }
 
-INT8 LegacyDecideCombatBase::TryExecuteSpecialGrenadeToss()
+BOOLEAN LegacyDecideCombatBase::TryExecuteSpecialGrenadeToss()
 {
 	CheckTossGrenadeSpecial( m_pSoldier, &m_BestThrow );
 
@@ -1030,13 +1064,14 @@ INT8 LegacyDecideCombatBase::TryExecuteSpecialGrenadeToss()
 		{
 			DebugAI( AI_MSG_INFO, m_pSoldier, String("throw grenade at spot %d level %d", m_BestThrow.sTarget, m_BestThrow.bTargetLevel) );
 		}
-		return bAction;
+		m_pSoldier->aiData.bAction = bAction;
+		return TRUE;
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideCombatBase::TryExecuteRadioRedAlertChance( BOOLEAN fInCombatHalfChance )
+BOOLEAN LegacyDecideCombatBase::TryExecuteRadioRedAlertChance( BOOLEAN fInCombatHalfChance )
 {
 #ifdef _DEBUG
 	Assert( m_fCombatAssessed );
@@ -1106,11 +1141,12 @@ INT8 LegacyDecideCombatBase::TryExecuteRadioRedAlertChance( BOOLEAN fInCombatHal
 		if ( (INT16)PreRandom(100) < iChance )
 		{
 			DebugAI( AI_MSG_INFO, m_pSoldier, String("decided to radio red alert, iChance = %d", iChance) );
-			return AI_ACTION_RED_ALERT;
+			m_pSoldier->aiData.bAction = AI_ACTION_RED_ALERT;
+			return TRUE;
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 // sevenfm_AI: check [Tactical AI] SEEK_BEST_POSITION (0 = off, 1 = special roles,

@@ -52,17 +52,24 @@ public:
 private:
 	BOOLEAN AssessBlackSituation();
 	BOOLEAN TryPreCombatAlertsAndEnv();
-	INT8 TryDrugsCovertAndSurrender();
-	INT8 CheckCanAttackAndPreUtility();
+	BOOLEAN TryDrugsCovertAndSurrender();
+	BOOLEAN CheckCanAttackAndPreUtility();
+	BOOLEAN EvaluateBlackShot();
+	void EvaluateBlackThrow();
+	void EvaluateBlackMeleeAndStab();
+	void ChooseBestBlackAttack();
 	BOOLEAN EvaluateBlackAttacks();
 	BOOLEAN TryPostEvalTacticsAndGrenades();
 	// sevenfm_AI: turn-based Black AI seek-position repositioning and mid-turn resume
-	INT8 TryBlackSeekPosition();
-	INT8 TryCoverAdvanceAndArbitration();
-	INT8 TryBlackWatchAndAmbush();
-	INT8 PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sActualAimAP );
+	BOOLEAN TryBlackSeekPosition();
+	BOOLEAN TryCoverAdvanceAndArbitration();
+	BOOLEAN TryBlackWatchAndAmbush();
+	void ConfigureBlackGunBurstAndAutofire( INT16 &sAimTimeNoBurst, INT16 sActualAimAP );
+	void ChooseBlackGunShotLocation();
+	BOOLEAN TryPreShotPositioningAndFlashlight();
+	BOOLEAN PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sActualAimAP );
 	void PrepareBlackMeleeOrThrowKnife();
-	INT8 ExecuteSelectedBlackAttack();
+	BOOLEAN ExecuteSelectedBlackAttack();
 	INT8 TryBlackFallbackAndStance();
 
 	INT32 m_sBestCover;
@@ -180,29 +187,17 @@ BOOLEAN LegacyDecideBlack::TryPreCombatAlertsAndEnv()
 	INT8 bActionReturned;
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Turn off flashlight]") );
-	if ( (bActionReturned = TryTurnOffFlashlight(FALSE)) != AI_ACTION_NONE )
-	{
-		pSoldier->aiData.bAction = bActionReturned;
+	if ( TryTurnOffFlashlight(FALSE) )
 		return TRUE;
-	}
 
-	if ( (bActionReturned = TryStopCowering()) != AI_ACTION_NONE )
-	{
-		pSoldier->aiData.bAction = bActionReturned;
+	if ( TryStopCowering() )
 		return TRUE;
-	}
 
-	if ( (bActionReturned = TryStopGivingAid()) != AI_ACTION_NONE )
-	{
-		pSoldier->aiData.bAction = bActionReturned;
+	if ( TryStopGivingAid() )
 		return TRUE;
-	}
 
-	if ( (bActionReturned = TryStopDragging()) != AI_ACTION_NONE )
-	{
-		pSoldier->aiData.bAction = bActionReturned;
+	if ( TryStopDragging() )
 		return TRUE;
-	}
 
 	// raise alert for others
 	if ((pSoldier->bTeam == ENEMY_TEAM || pSoldier->bTeam == CIV_TEAM && !pSoldier->aiData.bNeutral && pSoldier->ubCivilianGroup != NON_CIV_GROUP) &&
@@ -275,11 +270,8 @@ BOOLEAN LegacyDecideBlack::TryPreCombatAlertsAndEnv()
 
 	TryCreateScubaFins();
 
-	if ( (bActionReturned = TryDropScubaFins()) != AI_ACTION_NONE )
-	{
-		pSoldier->aiData.bAction = bActionReturned;
+	if ( TryDropScubaFins() )
 		return TRUE;
-	}
 
 	////////////////////////////////////////////////////////////////////////////
 	// STUCK IN WATER OR GAS, NO COVER, GO TO NEAREST SPOT OF UNGASSED LAND
@@ -394,7 +386,7 @@ BOOLEAN LegacyDecideBlack::TryPreCombatAlertsAndEnv()
 	return FALSE;
 }
 
-INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
+BOOLEAN LegacyDecideBlack::TryDrugsCovertAndSurrender()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 
@@ -418,7 +410,8 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("under suppression, use alcohol"));
 			pSoldier->aiData.usActionData = DRUG_ALCOHOL;
-			return AI_ACTION_USE_DRUG;
+			pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+			return TRUE;
 		}
 
 		// combat drugs to prepare rush attack
@@ -430,19 +423,22 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use damage resistance drug"));
 				pSoldier->aiData.usActionData = DRUG_DAMAGERESISTANCE;
-				return AI_ACTION_USE_DRUG;
+				pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+				return TRUE;
 			}
 			if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_AGILITY) && FindDrug(pSoldier, DRUG_AGILITY) != NO_SLOT)
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use agility drug"));
 				pSoldier->aiData.usActionData = DRUG_AGILITY;
-				return AI_ACTION_USE_DRUG;
+				pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+				return TRUE;
 			}
 			if (!MercUnderTheInfluence(pSoldier, DRUG_TYPE_REGENERATION) && pSoldier->stats.bLife < pSoldier->stats.bLifeMax && FindDrug(pSoldier, DRUG_REGENERATION) != NO_SLOT)
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use regeneration drug"));
 				pSoldier->aiData.usActionData = DRUG_REGENERATION;
-				return AI_ACTION_USE_DRUG;
+				pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+				return TRUE;
 			}
 		}
 
@@ -457,7 +453,8 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("prepare rush attack, use regeneration drug"));
 				pSoldier->aiData.usActionData = DRUG_REGENERATION;
-				return AI_ACTION_USE_DRUG;
+				pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+				return TRUE;
 			}
 		}
 		
@@ -474,7 +471,8 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("sniper/marksman, use wisdom drug"));
 				pSoldier->aiData.usActionData = DRUG_WISDOM;
-				return AI_ACTION_USE_DRUG;
+				pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+				return TRUE;
 			}
 		}
 
@@ -498,7 +496,8 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("need to get closer to enemy, use adrenaline drug"));
 				pSoldier->aiData.usActionData = DRUG_ADRENALINE;
-				return AI_ACTION_USE_DRUG;
+				pSoldier->aiData.bAction = AI_ACTION_USE_DRUG;
+				return TRUE;
 			}
 		}
 	}
@@ -549,7 +548,8 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 				}
 
 				DebugAI(AI_MSG_INFO, pSoldier, String("turn to closest suspicious covert opponent"));
-				return(AI_ACTION_CHANGE_FACING);
+				pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+				return TRUE;
 			}
 		}
 	}
@@ -589,17 +589,18 @@ INT8 LegacyDecideBlack::TryDrugsCovertAndSurrender()
 				if( gubQuest[ QUEST_HELD_IN_ALMA ] == QUESTNOTSTARTED || ( gubQuest[ QUEST_HELD_IN_ALMA ] == QUESTDONE && gubQuest[ QUEST_INTERROGATION ] == QUESTNOTSTARTED ) )
 				{
 					gTacticalStatus.fEnemyFlags |= ENEMY_OFFERED_SURRENDER;
-					return( AI_ACTION_OFFER_SURRENDER );
+					pSoldier->aiData.bAction = AI_ACTION_OFFER_SURRENDER;
+					return TRUE;
 				}
 			}
 		}
 	}
 #endif
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideBlack::CheckCanAttackAndPreUtility()
+BOOLEAN LegacyDecideBlack::CheckCanAttackAndPreUtility()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 	INT8 bActionReturned;
@@ -651,12 +652,14 @@ INT8 LegacyDecideBlack::CheckCanAttackAndPreUtility()
 							DebugAI( AI_MSG_INFO, pSoldier, String("failed to auto place item, drop to the ground"));
 							// If there's no room in his pockets for the useless gun, just throw it away
 							pSoldier->aiData.usActionData = handPOS;
-							return AI_ACTION_DROP_ITEM;
+							pSoldier->aiData.bAction = AI_ACTION_DROP_ITEM;
+							return TRUE;
 						}
 					}
 					else
 					{
-						return( bActionReturned );
+						pSoldier->aiData.bAction = bActionReturned;
+						return TRUE;
 					}
 				}
 				// sevenfm: allow enemy team to attack with hands
@@ -709,7 +712,8 @@ INT8 LegacyDecideBlack::CheckCanAttackAndPreUtility()
 
 		RearrangePocket(pSoldier, HANDPOS, bTNTSlot, FOREVER);
 		pSoldier->aiData.usActionData = 0;
-		return AI_ACTION_PLANT_BOMB;
+		pSoldier->aiData.bAction = AI_ACTION_PLANT_BOMB;
+		return TRUE;
 	}
 
 	if (SoldierAI(pSoldier) &&
@@ -728,7 +732,7 @@ INT8 LegacyDecideBlack::CheckCanAttackAndPreUtility()
 		(CountCorpsesInRoom(pSoldier, RoomNo(m_sClosestOpponent), 0) > 0 || TeamHighPercentKilled(pSoldier->bTeam) || EstimatePathCostToLocation(pSoldier, m_sClosestOpponent, pSoldier->pathing.bLevel, FALSE, NULL, NULL) == 0)))
 	{
 		if (DecideBlowUpObstacle(pSoldier, m_sClosestOpponent))
-			return pSoldier->aiData.bAction;
+			return TRUE;
 	}
 
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[use wire cutters to cut fence]"));
@@ -792,7 +796,8 @@ INT8 LegacyDecideBlack::CheckCanAttackAndPreUtility()
 					{
 						RearrangePocket(pSoldier, HANDPOS, bWirecutterSlot, FOREVER);
 						pSoldier->aiData.usActionData = sNewSpot;
-						return AI_ACTION_HANDLE_ITEM;
+						pSoldier->aiData.bAction = AI_ACTION_HANDLE_ITEM;
+						return TRUE;
 					}
 					else if (pSoldier->InternalIsValidStance(ubCheckDir, gAnimControl[pSoldier->usAnimState].ubEndHeight))
 					{
@@ -801,7 +806,8 @@ INT8 LegacyDecideBlack::CheckCanAttackAndPreUtility()
 						pSoldier->aiData.usActionData = ubCheckDir;
 						pSoldier->aiData.bNextAction = AI_ACTION_HANDLE_ITEM;
 						pSoldier->aiData.usNextActionData = sNewSpot;
-						return AI_ACTION_CHANGE_FACING;
+						pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+						return TRUE;
 					}
 				}
 			}
@@ -855,7 +861,8 @@ INT8 LegacyDecideBlack::CheckCanAttackAndPreUtility()
 				pSoldier->aiData.usNextActionData = m_BestThrow.sTarget;
 				pSoldier->aiData.bNextTargetLevel = m_BestThrow.bTargetLevel;
 				pSoldier->aiData.bAimTime = m_BestThrow.ubAimTime;
-				return AI_ACTION_CHANGE_STANCE;
+				pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+				return TRUE;
 			}
 			else
 			{
@@ -864,7 +871,8 @@ INT8 LegacyDecideBlack::CheckCanAttackAndPreUtility()
 				pSoldier->aiData.bAimTime = m_BestThrow.ubAimTime;
 			}
 
-			return(AI_ACTION_TOSS_PROJECTILE);
+			pSoldier->aiData.bAction = AI_ACTION_TOSS_PROJECTILE;
+			return TRUE;
 		}
 	}
 
@@ -959,36 +967,21 @@ INT8 LegacyDecideBlack::CheckCanAttackAndPreUtility()
 		bActionReturned = SearchForItems(pSoldier, SEARCH_WEAPONS, usItem);
 		if (bActionReturned != AI_ACTION_NONE )
 		{
-			return( bActionReturned );
+			pSoldier->aiData.bAction = bActionReturned;
+			return TRUE;
 		}
 	}
 
 
-	if ( (bActionReturned = TryTraitSkills()) != AI_ACTION_NONE )
-		return bActionReturned;
+	if ( TryTraitSkills() )
+		return TRUE;
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-BOOLEAN LegacyDecideBlack::EvaluateBlackAttacks()
+BOOLEAN LegacyDecideBlack::EvaluateBlackShot()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
-	INT8 bWeaponIn;
-	INT16 ubMinAPCost;
-	UINT8 ubOpponentDir;
-	INT32 sCheckGridNo;
-
-	m_BestShot.ubPossible  = FALSE;	// by default, assume Shooting isn't possible
-	m_BestThrow.ubPossible = FALSE;	// by default, assume Throwing isn't possible
-	m_BestStab.ubPossible  = FALSE;	// by default, assume Stabbing isn't possible
-
-	m_BestAttack.ubChanceToReallyHit = 0;
-	
-	// if we are able attack
-	if (m_bCanAttack)
-	{
-		pSoldier->bAimShotLocation = AIM_SHOT_RANDOM;
-		pSoldier->bAimMeleeLocation = AIM_SHOT_RANDOM;
 
 		//////////////////////////////////////////////////////////////////////////
 		// FIRE A GUN AT AN OPPONENT
@@ -1042,6 +1035,15 @@ BOOLEAN LegacyDecideBlack::EvaluateBlackAttacks()
 			NPCDoesAct(pSoldier);
 		}
 
+	return FALSE;
+}
+
+void LegacyDecideBlack::EvaluateBlackThrow()
+{
+	SOLDIERTYPE *pSoldier = m_pSoldier;
+	UINT8 ubOpponentDir;
+	INT32 sCheckGridNo;
+
 		//////////////////////////////////////////////////////////////////////////
 		// THROW A TOSSABLE ITEM AT OPPONENT(S)
 		// 	- HTH: THIS NOW INCLUDES FIRING THE GRENADE LAUNCHAR AND MORTAR!
@@ -1087,6 +1089,13 @@ BOOLEAN LegacyDecideBlack::EvaluateBlackAttacks()
 				NPCDoesAct(pSoldier);
 			}
 		}
+}
+
+void LegacyDecideBlack::EvaluateBlackMeleeAndStab()
+{
+	SOLDIERTYPE *pSoldier = m_pSoldier;
+	INT8 bWeaponIn;
+	INT16 ubMinAPCost;
 
 		//////////////////////////////////////////////////////////////////////////
 		// GO STAB AN OPPONENT WITH A KNIFE
@@ -1262,7 +1271,13 @@ BOOLEAN LegacyDecideBlack::EvaluateBlackAttacks()
 				}		
 			}
 		}
-		/////////////////////////////////////////////////////////////////////////////////////////////////////		
+}
+
+void LegacyDecideBlack::ChooseBestBlackAttack()
+{
+	SOLDIERTYPE *pSoldier = m_pSoldier;
+	INT8 bWeaponIn;
+	INT16 ubMinAPCost;
 
 		//////////////////////////////////////////////////////////////////////////
 		// CHOOSE THE BEST TYPE OF ATTACK OUT OF THOSE FOUND TO BE POSSIBLE
@@ -1436,6 +1451,30 @@ BOOLEAN LegacyDecideBlack::EvaluateBlackAttacks()
 			memset( &m_BestAttack, 0, sizeof( m_BestAttack ) );
 			break;
 		}
+}
+
+BOOLEAN LegacyDecideBlack::EvaluateBlackAttacks()
+{
+	SOLDIERTYPE *pSoldier = m_pSoldier;
+
+	m_BestShot.ubPossible  = FALSE;	// by default, assume Shooting isn't possible
+	m_BestThrow.ubPossible = FALSE;	// by default, assume Throwing isn't possible
+	m_BestStab.ubPossible  = FALSE;	// by default, assume Stabbing isn't possible
+
+	m_BestAttack.ubChanceToReallyHit = 0;
+
+	// if we are able attack
+	if (m_bCanAttack)
+	{
+		pSoldier->bAimShotLocation = AIM_SHOT_RANDOM;
+		pSoldier->bAimMeleeLocation = AIM_SHOT_RANDOM;
+
+		if ( EvaluateBlackShot() )
+			return TRUE;
+
+		EvaluateBlackThrow();
+		EvaluateBlackMeleeAndStab();
+		ChooseBestBlackAttack();
 	}
 
 	return FALSE;
@@ -1444,7 +1483,6 @@ BOOLEAN LegacyDecideBlack::EvaluateBlackAttacks()
 BOOLEAN LegacyDecideBlack::TryPostEvalTacticsAndGrenades()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
-	INT8 bActionReturned;
 
 	// avoid attacking empty vehicle if there is reachable regular opponent
 	if (m_BestAttack.ubPossible &&
@@ -1501,11 +1539,8 @@ BOOLEAN LegacyDecideBlack::TryPostEvalTacticsAndGrenades()
 		m_ubBestAttackAction == AI_ACTION_FIRE_GUN && (UINT8)m_BestAttack.ubChanceToReallyHit < 50 + Random(pSoldier->ShockLevelPercent() / 2) && pSoldier->usSoldierFlagMask & SOLDIER_MILITIA_ORDER) &&
 		(pSoldier->CheckInitialAP() || !m_fAnyCover || AICheckUnderAttack(pSoldier, pSoldier->sGridNo, FALSE)))
 	{
-		if ( (bActionReturned = TryExecuteRetreatMove(m_sClosestThreat, m_bClosestThreatLevel)) != AI_ACTION_NONE )
-		{
-			pSoldier->aiData.bAction = bActionReturned;
+		if ( TryExecuteRetreatMove(m_sClosestThreat, m_bClosestThreatLevel) )
 			return TRUE;
-		}
 	}
 
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[officer possibly start black rush attack]"));
@@ -1591,10 +1626,8 @@ BOOLEAN LegacyDecideBlack::TryPostEvalTacticsAndGrenades()
 	}
 
 	// sevenfm_AI: turn-based Black AI seek position (with mid-turn resume and cover-to-cover advance)
-	bActionReturned = TryBlackSeekPosition();
-	if ( bActionReturned != AI_ACTION_NONE )
+	if ( TryBlackSeekPosition() )
 	{
-		pSoldier->aiData.bAction = bActionReturned;
 		return TRUE;
 	}
 
@@ -1711,24 +1744,21 @@ BOOLEAN LegacyDecideBlack::TryPostEvalTacticsAndGrenades()
 		pSoldier->aiData.bOrders == SEEKENEMY && TileIsOutOfBounds(m_sClosestSeekSpot) && AllowComplexAI(pSoldier) ||
 		Chance(10 * SoldierDifficultyLevel(pSoldier) + 10 * (CountThrowableGrenades(pSoldier, EXPLOSV_NORMAL, 10)))))
 	{
-		if ( (bActionReturned = TryExecuteSpecialGrenadeToss()) != AI_ACTION_NONE )
-		{
-			pSoldier->aiData.bAction = bActionReturned;
+		if ( TryExecuteSpecialGrenadeToss() )
 			return TRUE;
-		}
 	}
 
 	return FALSE;
 }
 
 // sevenfm_AI: begin - turn-based Black AI seek position (with committed mid-turn resume and FindAdvanceSpot cover bounding)
-INT8 LegacyDecideBlack::TryBlackSeekPosition()
+BOOLEAN LegacyDecideBlack::TryBlackSeekPosition()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 
 	if (!gfTurnBasedAI)
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	// O(1) arrival guard: if soldier just arrived at their same-turn seek spot, hold it (prevent FindBestNearbyCover bounce)
@@ -1739,7 +1769,7 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 			pSoldier->usSoldierFlagMask2 |= SOLDIER_SKIP_COVER_CHECK;
 			DebugAI(AI_MSG_INFO, pSoldier, String("Black seek position: arrived at seek spot %d level %d, set SkipCoverCheck", pSoldier->sGridNo, pSoldier->pathing.bLevel));
 		}
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	if (!SoldierAI(pSoldier) ||
@@ -1759,7 +1789,7 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 		pSoldier->bBreath < OKBREATH * 2 ||
 		DetermineMovementMode(pSoldier, AI_ACTION_GET_CLOSER) == CRAWLING)
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	BOOLEAN fDefendBuildings = (GarrisonDefendBuildings(pSoldier) && !pSoldier->RushAttackActive() && !pSoldier->HasAdrenalineEffect()) ? TRUE : FALSE;
@@ -1770,36 +1800,36 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 			CountNotNeutral() > AI_SEEK_POSITION_MAX_COMBATANTS ||
 			!AllowSeekBestPosition()))
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	// Only skip/defer when cannot attack or gun shot has CTH < 50% (never override grenade/RPG/melee attacks)
 	if (m_ubBestAttackAction != AI_ACTION_NONE && m_ubBestAttackAction != AI_ACTION_FIRE_GUN)
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	INT32 iGunCTH = (m_ubBestAttackAction == AI_ACTION_FIRE_GUN) ? (INT32)m_BestAttack.ubChanceToReallyHit : 0;
 	if (m_ubBestAttackAction == AI_ACTION_FIRE_GUN && iGunCTH >= 50)
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	// Urgency guards: skip in close quarters, under high shock, or when under fire while already in cover
 	if (!TileIsOutOfBounds(m_sClosestSeenOpponent) &&
 		PythSpacesAway(pSoldier->sGridNo, m_sClosestSeenOpponent) <= TACTICAL_RANGE / 2)
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	if (pSoldier->HighShockLevel() || pSoldier->HighWoundShock())
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	if (pSoldier->aiData.bUnderFire && (m_fAnyCover || m_fProneSightCover) && !fOutsideDefenseBuilding)
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	DebugAI(AI_MSG_TOPIC, pSoldier, String("[Black seek position]"));
@@ -1822,7 +1852,7 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 			if (!Chance(iSeekRoll))
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("Black seek skipped by CTH chance roll (CTH %d, chance %d%%)", iGunCTH, iSeekRoll));
-				return AI_ACTION_NONE;
+				return FALSE;
 			}
 		}
 
@@ -1835,13 +1865,13 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 				pSoldier->usSoldierFlagMask2 |= SOLDIER_SKIP_COVER_CHECK;
 			}
 			DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: current spot %d level %d is optimal", pSoldier->sGridNo, pSoldier->pathing.bLevel));
-			return AI_ACTION_NONE;
+			return FALSE;
 		}
 	}
 
 	if (TileIsOutOfBounds(sSeekSpot) || iSeekPercentBetter <= 0)
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	// Merit arbitration against gun attack (reusing Black cover attitude/orders/morale & suppression weighting)
@@ -1915,7 +1945,7 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 
 		if (iMove <= iAttack)
 		{
-			return AI_ACTION_NONE;
+			return FALSE;
 		}
 	}
 	else
@@ -1931,7 +1961,7 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 	{
 		if (TileIsOutOfBounds(sSeekClimbGridNo))
 		{
-			return AI_ACTION_NONE;
+			return FALSE;
 		}
 
 		if (pSoldier->sGridNo == sSeekClimbGridNo)
@@ -1940,9 +1970,10 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 			{
 				CommitSeekPosition(pSoldier);
 				DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: climb at %d to level %d (dest %d)", sSeekClimbGridNo, bSeekLevel, sSeekSpot));
-				return AI_ACTION_CLIMB_ROOF;
+				pSoldier->aiData.bAction = AI_ACTION_CLIMB_ROOF;
+				return TRUE;
 			}
-			return AI_ACTION_NONE;
+			return FALSE;
 		}
 
 		// Try moving directly to climb point with enough AP left to climb this turn (AI_ACTION_MOVE_TO_CLIMB auto-queues climb on arrival)
@@ -1954,7 +1985,8 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 			CommitSeekPosition(pSoldier);
 			pSoldier->aiData.usActionData = sSeekClimbGridNo;
 			DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: move to climb %d -> level %d (dest %d)", sSeekClimbGridNo, bSeekLevel, sSeekSpot));
-			return AI_ACTION_MOVE_TO_CLIMB;
+			pSoldier->aiData.bAction = AI_ACTION_MOVE_TO_CLIMB;
+			return TRUE;
 		}
 
 		// Cannot climb this turn -> multi-turn cover-bounded approach toward climb spot via AI_ACTION_GET_CLOSER
@@ -1966,7 +1998,7 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 	INT32 sTestMoveSpot = InternalGoAsFarAsPossibleTowards(pSoldier, sTargetSpot, 0, AI_ACTION_GET_CLOSER, 0);
 	if (TileIsOutOfBounds(sTestMoveSpot) || sTestMoveSpot == pSoldier->sGridNo)
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	// Reserve AP to crouch/prone when stopping without standing sight cover within DAY_VISION_RANGE of closest opponent
@@ -1994,7 +2026,7 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 		: InternalGoAsFarAsPossibleTowards(pSoldier, sTargetSpot, (INT8)min((INT16)127, sReserveAP), AI_ACTION_GET_CLOSER, 0);
 	if (TileIsOutOfBounds(sMoveSpot) || sMoveSpot == pSoldier->sGridNo)
 	{
-		return AI_ACTION_NONE;
+		return FALSE;
 	}
 
 	// Multi-turn intermediate cover bounding (FindAdvanceSpot with SPOT_FLAG_ALLOW_CLOSE) + safety guard
@@ -2038,7 +2070,7 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 			if (SpotDangerLevel(pSoldier, sMoveSpot, pSoldier->pathing.bLevel) > 0)
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: abort unsafe intermediate spot %d (danger)", sMoveSpot));
-				return AI_ACTION_NONE;
+				return FALSE;
 			}
 
 			if ((m_fAnyCover || m_fProneSightCover) &&
@@ -2048,7 +2080,7 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 				!SightCoverAtSpot(pSoldier, sMoveSpot, ANIM_PRONE, FALSE))
 			{
 				DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: abort exposed intermediate spot %d while already in cover", sMoveSpot));
-				return AI_ACTION_NONE;
+				return FALSE;
 			}
 		}
 	}
@@ -2056,11 +2088,12 @@ INT8 LegacyDecideBlack::TryBlackSeekPosition()
 	CommitSeekPosition(pSoldier);
 	pSoldier->aiData.usActionData = sMoveSpot;
 	DebugAI(AI_MSG_INFO, pSoldier, String("Black seek: moving to %d toward seek spot %d level %d", sMoveSpot, sSeekSpot, bSeekLevel));
-	return AI_ACTION_GET_CLOSER;
+	pSoldier->aiData.bAction = AI_ACTION_GET_CLOSER;
+	return TRUE;
 }
 // sevenfm_AI: end
 
-INT8 LegacyDecideBlack::TryCoverAdvanceAndArbitration()
+BOOLEAN LegacyDecideBlack::TryCoverAdvanceAndArbitration()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 	INT32 iAttack, iMove;
@@ -2131,7 +2164,8 @@ INT8 LegacyDecideBlack::TryCoverAdvanceAndArbitration()
 				//ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, L"[%d] found cover advance spot %d", pSoldier->ubID, sAdvanceSpot);
 				//BeginMultiPurposeLocator(sAdvanceSpot, pSoldier->pathing.bLevel, FALSE);
 
-				return AI_ACTION_GET_CLOSER;
+				pSoldier->aiData.bAction = AI_ACTION_GET_CLOSER;
+				return TRUE;
 			}
 			else
 			{
@@ -2204,7 +2238,8 @@ INT8 LegacyDecideBlack::TryCoverAdvanceAndArbitration()
 
 					if ( m_BestThrow.ubPossible )
 					{
-						return TryExecutePreparedThrow( m_BestThrow, FALSE );
+						pSoldier->aiData.bAction = TryExecutePreparedThrow( m_BestThrow, FALSE );
+						return TRUE;
 					}
 				}
 			}
@@ -2309,7 +2344,8 @@ INT8 LegacyDecideBlack::TryCoverAdvanceAndArbitration()
 			pSoldier->aiData.usActionData = ubOpponentDir;
 
 			DebugAI( AI_MSG_INFO, pSoldier, String("turn to closest unseen opponent"));
-			return(AI_ACTION_CHANGE_FACING);
+			pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+			return TRUE;
 		}
 	}
 
@@ -2441,10 +2477,10 @@ INT8 LegacyDecideBlack::TryCoverAdvanceAndArbitration()
 		}
 	}	
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideBlack::TryBlackWatchAndAmbush()
+BOOLEAN LegacyDecideBlack::TryBlackWatchAndAmbush()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 
@@ -2519,7 +2555,8 @@ INT8 LegacyDecideBlack::TryBlackWatchAndAmbush()
 			pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
 
 			DebugAI(AI_MSG_INFO, pSoldier, String("black watch (turn to watched location)"));
-			return(AI_ACTION_CHANGE_FACING);
+			pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+			return TRUE;
 		}
 
 		// possibly crouch
@@ -2532,7 +2569,8 @@ INT8 LegacyDecideBlack::TryBlackWatchAndAmbush()
 			pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
 
 			DebugAI(AI_MSG_INFO, pSoldier, String("black watch (crouch from standing)"));
-			return(AI_ACTION_CHANGE_STANCE);
+			pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+			return TRUE;
 		}
 
 		// raise gun
@@ -2544,19 +2582,21 @@ INT8 LegacyDecideBlack::TryBlackWatchAndAmbush()
 		{
 			DebugAI( AI_MSG_INFO, pSoldier, String("black watch (raise gun)"));
 			pSoldier->aiData.bNextAction = AI_ACTION_END_TURN;
-			return AI_ACTION_RAISE_GUN;
+			pSoldier->aiData.bAction = AI_ACTION_RAISE_GUN;
+			return TRUE;
 		}
 
 		DebugAI( AI_MSG_INFO, pSoldier, String("black watch"));
 		//ScreenMsg(FONT_BLUE, MSG_INTERFACE, L"[%d] black watch", pSoldier->ubID);
-		return( AI_ACTION_END_TURN );
+		pSoldier->aiData.bAction = AI_ACTION_END_TURN;
+		return TRUE;
 	}
 
 	DebugAI( AI_MSG_INFO, pSoldier, String("Best attack %s [%d]", szAction[m_ubBestAttackAction], m_ubBestAttackAction));
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideBlack::PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sActualAimAP )
+void LegacyDecideBlack::ConfigureBlackGunBurstAndAutofire( INT16 &sAimTimeNoBurst, INT16 sActualAimAP )
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 	INT16 ubBurstAPs;
@@ -2941,6 +2981,11 @@ INT8 LegacyDecideBlack::PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sAct
 			}
 		}
 	}
+}
+
+void LegacyDecideBlack::ChooseBlackGunShotLocation()
+{
+	SOLDIERTYPE *pSoldier = m_pSoldier;
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Decide shot location]"));
 	// sevenfm: dynamically decide shot location
@@ -3091,13 +3136,11 @@ INT8 LegacyDecideBlack::PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sAct
 			pSoldier->bAimShotLocation = AIM_SHOT_HEAD;
 		}
 	}
+}
 
-	if (!pSoldier->bDoBurst)
-	{
-		pSoldier->aiData.bAimTime = sAimTimeNoBurst;
-		pSoldier->bDoBurst			= 0;
-		pSoldier->bDoAutofire		= 0;
-	}
+BOOLEAN LegacyDecideBlack::TryPreShotPositioningAndFlashlight()
+{
+	SOLDIERTYPE *pSoldier = m_pSoldier;
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Take cover before shooting]"));
 	//ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"[%d] check advance AP=%d AP to shoot=%d", pSoldier->ubID, pSoldier->bActionPoints, BestAttack.ubAPCost);
@@ -3165,10 +3208,11 @@ INT8 LegacyDecideBlack::PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sAct
 
 			// alt movement mode
 			if (DecideCoverReverse(pSoldier, m_sClosestThreat, m_bClosestThreatLevel))
-				return pSoldier->aiData.bAction;
+				return TRUE;
 
 			DebugAI( AI_MSG_INFO, pSoldier, String("Take cover before shooting to %d reserving %d AP", pSoldier->aiData.usActionData, bReserveAP));
-			return AI_ACTION_TAKE_COVER;
+			pSoldier->aiData.bAction = AI_ACTION_TAKE_COVER;
+			return TRUE;
 		}
 	}
 
@@ -3243,7 +3287,8 @@ INT8 LegacyDecideBlack::PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sAct
 			//BeginMultiPurposeLocator(pSoldier->aiData.usActionData, pSoldier->pathing.bLevel, FALSE);
 
 			DebugAI( AI_MSG_INFO, pSoldier, String("Get closer before shooting to %d reserving %d AP", pSoldier->aiData.usActionData, bReserveAP));
-			return( AI_ACTION_GET_CLOSER );
+			pSoldier->aiData.bAction = AI_ACTION_GET_CLOSER;
+			return TRUE;
 		}
 	}
 
@@ -3272,9 +3317,27 @@ INT8 LegacyDecideBlack::PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sAct
 	{
 		// turn on flashlight
 		DebugAI( AI_MSG_INFO, pSoldier, String("activate flashlight"));
-		return(AI_ACTION_SWITCH_FLASHLIGHT);
+		pSoldier->aiData.bAction = AI_ACTION_SWITCH_FLASHLIGHT;
+		return TRUE;
 	}
-	return AI_ACTION_NONE;
+	return FALSE;
+}
+
+BOOLEAN LegacyDecideBlack::PrepareBlackGunAttack( INT16 sAimTimeNoBurst, INT16 sActualAimAP )
+{
+	SOLDIERTYPE *pSoldier = m_pSoldier;
+
+	ConfigureBlackGunBurstAndAutofire( sAimTimeNoBurst, sActualAimAP );
+	ChooseBlackGunShotLocation();
+
+	if ( !pSoldier->bDoBurst )
+	{
+		pSoldier->aiData.bAimTime = sAimTimeNoBurst;
+		pSoldier->bDoBurst        = 0;
+		pSoldier->bDoAutofire     = 0;
+	}
+
+	return TryPreShotPositioningAndFlashlight();
 }
 
 void LegacyDecideBlack::PrepareBlackMeleeOrThrowKnife()
@@ -3358,12 +3421,11 @@ void LegacyDecideBlack::PrepareBlackMeleeOrThrowKnife()
 	}
 }
 
-INT8 LegacyDecideBlack::ExecuteSelectedBlackAttack()
+BOOLEAN LegacyDecideBlack::ExecuteSelectedBlackAttack()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 	UINT8 ubOpponentDir;
 	INT32 sCheckGridNo;
-	INT8 bActionReturned;
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Prepare attack]") );
 
@@ -3376,8 +3438,8 @@ INT8 LegacyDecideBlack::ExecuteSelectedBlackAttack()
 
 	if ( m_ubBestAttackAction == AI_ACTION_FIRE_GUN )
 	{
-		if ( (bActionReturned = PrepareBlackGunAttack(sAimTimeNoBurst, sActualAimAP)) != AI_ACTION_NONE )
-			return bActionReturned;
+		if ( PrepareBlackGunAttack(sAimTimeNoBurst, sActualAimAP) )
+			return TRUE;
 	}
 	else if ( m_ubBestAttackAction == AI_ACTION_THROW_KNIFE || m_ubBestAttackAction == AI_ACTION_KNIFE_MOVE )
 	{
@@ -3422,13 +3484,15 @@ INT8 LegacyDecideBlack::ExecuteSelectedBlackAttack()
 			pSoldier->aiData.usActionData = m_BestAttack.ubStance;
 
 			DebugAI(AI_MSG_INFO, pSoldier, String("Change stance before shooting"));
-			return(AI_ACTION_CHANGE_STANCE);
+			pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+			return TRUE;
 		}
 		else
 		{
 			pSoldier->aiData.usActionData = m_BestAttack.sTarget;
 			pSoldier->bTargetLevel = m_BestAttack.bTargetLevel;
-			return(AI_ACTION_FIRE_GUN);
+			pSoldier->aiData.bAction = AI_ACTION_FIRE_GUN;
+			return TRUE;
 		}
 	}
 	else if (m_ubBestAttackAction == AI_ACTION_TOSS_PROJECTILE)
@@ -3474,7 +3538,8 @@ INT8 LegacyDecideBlack::ExecuteSelectedBlackAttack()
 
 						pSoldier->aiData.bNextAction = AI_ACTION_TOSS_PROJECTILE;
 
-						return AI_ACTION_GET_CLOSER;
+						pSoldier->aiData.bAction = AI_ACTION_GET_CLOSER;
+						return TRUE;
 					}
 				}
 
@@ -3504,7 +3569,8 @@ INT8 LegacyDecideBlack::ExecuteSelectedBlackAttack()
 				pSoldier->aiData.usNextActionData = m_BestAttack.sTarget;
 				pSoldier->aiData.bNextTargetLevel = m_BestAttack.bTargetLevel;
 				pSoldier->aiData.bAimTime = m_BestAttack.ubAimTime;
-				return AI_ACTION_CHANGE_STANCE;
+				pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+				return TRUE;
 			}
 			else
 			{
@@ -3513,7 +3579,8 @@ INT8 LegacyDecideBlack::ExecuteSelectedBlackAttack()
 				pSoldier->aiData.bAimTime = m_BestAttack.ubAimTime;
 			}
 
-			return(AI_ACTION_TOSS_PROJECTILE);
+			pSoldier->aiData.bAction = AI_ACTION_TOSS_PROJECTILE;
+			return TRUE;
 		}
 	}
 	// other attacks
@@ -3521,9 +3588,10 @@ INT8 LegacyDecideBlack::ExecuteSelectedBlackAttack()
 	{
 		pSoldier->aiData.usActionData = m_BestAttack.sTarget;
 		pSoldier->bTargetLevel = m_BestAttack.bTargetLevel;
-		return(m_ubBestAttackAction);
+		pSoldier->aiData.bAction = m_ubBestAttackAction;
+		return TRUE;
 	}
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 INT8 LegacyDecideBlack::TryBlackFallbackAndStance()
@@ -3531,7 +3599,6 @@ INT8 LegacyDecideBlack::TryBlackFallbackAndStance()
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 	INT32 iChance;
 	INT8 bDirection;
-	INT8 bActionReturned;
 
 	////////////////////////////////////////////////////////////////////////////
 	// IF A LOCATION WITH BETTER COVER IS AVAILABLE & REACHABLE, GO FOR IT!
@@ -3816,8 +3883,8 @@ INT8 LegacyDecideBlack::TryBlackFallbackAndStance()
 		!pSoldier->aiData.bUnderFire &&
 		gTacticalStatus.Team[pSoldier->bTeam].bMenInSector > 1 )
 	{
-		if ( (bActionReturned = TryExecuteRadioRedAlertChance(TRUE)) != AI_ACTION_NONE )
-			return bActionReturned;
+		if ( TryExecuteRadioRedAlertChance(TRUE) )
+			return pSoldier->aiData.bAction;
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -3858,8 +3925,6 @@ INT8 LegacyDecideBlack::TryBlackFallbackAndStance()
 
 INT8 LegacyDecideBlack::Execute()
 {
-	INT8 bAction;
-
 	DebugAI( AI_MSG_START, m_pSoldier, String("[Black]") );
 	LogDecideInfo( m_pSoldier );
 
@@ -3875,11 +3940,11 @@ INT8 LegacyDecideBlack::Execute()
 	if ( TryPreCombatAlertsAndEnv() )
 		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryDrugsCovertAndSurrender()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryDrugsCovertAndSurrender() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = CheckCanAttackAndPreUtility()) != AI_ACTION_NONE )
-		return bAction;
+	if ( CheckCanAttackAndPreUtility() )
+		return m_pSoldier->aiData.bAction;
 
 	if ( EvaluateBlackAttacks() )
 		return m_pSoldier->aiData.bAction;
@@ -3887,16 +3952,16 @@ INT8 LegacyDecideBlack::Execute()
 	if ( TryPostEvalTacticsAndGrenades() )
 		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryCoverAdvanceAndArbitration()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryCoverAdvanceAndArbitration() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryBlackWatchAndAmbush()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryBlackWatchAndAmbush() )
+		return m_pSoldier->aiData.bAction;
 
 	if ( m_ubBestAttackAction != AI_ACTION_NONE )
 	{
-		if ( (bAction = ExecuteSelectedBlackAttack()) != AI_ACTION_NONE )
-			return bAction;
+		if ( ExecuteSelectedBlackAttack() )
+			return m_pSoldier->aiData.bAction;
 	}
 
 	return TryBlackFallbackAndStance();

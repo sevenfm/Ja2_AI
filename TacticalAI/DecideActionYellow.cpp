@@ -28,11 +28,11 @@ public:
 private:
 	BOOLEAN TryRestIfLowBreath();
 	BOOLEAN AssessYellowNoise();
-	INT8 TryLookTowardNoise();
-	INT8 TryRadioYellowAlert();
+	BOOLEAN TryLookTowardNoise();
+	BOOLEAN TryRadioYellowAlert();
 	BOOLEAN TrySeekNoise();
-	INT8 TryTakeCoverFromNoise();
-	INT8 TryCrouchOrRaiseWeapon();
+	BOOLEAN TryTakeCoverFromNoise();
+	BOOLEAN TryCrouchOrRaiseWeapon();
 
 	INT32 m_sNoiseGridNo;
 	INT32 m_iNoiseValue;
@@ -91,7 +91,7 @@ BOOLEAN LegacyDecideYellow::AssessYellowNoise()
 	return TRUE;
 }
 
-INT8 LegacyDecideYellow::TryLookTowardNoise()
+BOOLEAN LegacyDecideYellow::TryLookTowardNoise()
 {
 	if ( GetAPsToLook(m_pSoldier) <= m_pSoldier->bActionPoints )
 	{
@@ -138,15 +138,16 @@ INT8 LegacyDecideYellow::TryLookTowardNoise()
 					}
 				}
 
-				return AI_ACTION_CHANGE_FACING;
+				m_pSoldier->aiData.bAction = AI_ACTION_CHANGE_FACING;
+				return TRUE;
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideYellow::TryRadioYellowAlert()
+BOOLEAN LegacyDecideYellow::TryRadioYellowAlert()
 {
 	if ( m_pSoldier->aiData.bAlertStatus < STATUS_RED &&
 		m_pSoldier->RadioCallValue() == 0 &&
@@ -184,12 +185,13 @@ INT8 LegacyDecideYellow::TryRadioYellowAlert()
 
 			if ( (INT16)PreRandom(100) < iChance )
 			{
-				return AI_ACTION_YELLOW_ALERT;
+				m_pSoldier->aiData.bAction = AI_ACTION_YELLOW_ALERT;
+				return TRUE;
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 BOOLEAN LegacyDecideYellow::TrySeekNoise()
@@ -294,7 +296,7 @@ BOOLEAN LegacyDecideYellow::TrySeekNoise()
 	return FALSE;
 }
 
-INT8 LegacyDecideYellow::TryTakeCoverFromNoise()
+BOOLEAN LegacyDecideYellow::TryTakeCoverFromNoise()
 {
 	if ( gfTurnBasedAI &&
 		!m_pSoldier->SkipCoverCheck() &&
@@ -339,15 +341,16 @@ INT8 LegacyDecideYellow::TryTakeCoverFromNoise()
 
 			if ( !TileIsOutOfBounds(m_pSoldier->aiData.usActionData) )
 			{
-				return AI_ACTION_TAKE_COVER;
+				m_pSoldier->aiData.bAction = AI_ACTION_TAKE_COVER;
+				return TRUE;
 			}
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
-INT8 LegacyDecideYellow::TryCrouchOrRaiseWeapon()
+BOOLEAN LegacyDecideYellow::TryCrouchOrRaiseWeapon()
 {
 	SOLDIERTYPE *pSoldier = m_pSoldier;
 
@@ -367,7 +370,8 @@ INT8 LegacyDecideYellow::TryCrouchOrRaiseWeapon()
 			}
 
 			pSoldier->aiData.usActionData = ANIM_CROUCH;
-			return AI_ACTION_CHANGE_STANCE;
+			pSoldier->aiData.bAction = AI_ACTION_CHANGE_STANCE;
+			return TRUE;
 		}
 	}
 	else
@@ -380,17 +384,16 @@ INT8 LegacyDecideYellow::TryCrouchOrRaiseWeapon()
 			GetAPsToReadyWeapon(pSoldier, pSoldier->usAnimState) <= pSoldier->bActionPoints &&
 			Random(100) < 35 )
 		{
-			return AI_ACTION_RAISE_GUN;
+			pSoldier->aiData.bAction = AI_ACTION_RAISE_GUN;
+			return TRUE;
 		}
 	}
 
-	return AI_ACTION_NONE;
+	return FALSE;
 }
 
 INT8 LegacyDecideYellow::Execute()
 {
-	INT8 bAction;
-
 	DebugAI( AI_MSG_START, m_pSoldier, String("[Yellow]") );
 	LogDecideInfo( m_pSoldier );
 
@@ -402,26 +405,26 @@ INT8 LegacyDecideYellow::Execute()
 	InitPeaceEnvironment();
 	HandleGasMaskEquipAndRemove( TRUE );
 
-	if ( (bAction = TryTurnOffFlashlight(TRUE)) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryTurnOffFlashlight(TRUE) )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryDropScubaFins()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryDropScubaFins() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryStopDragging()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryStopDragging() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryStopFocusing()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryStopFocusing() )
+		return m_pSoldier->aiData.bAction;
 
 	if ( TryNamedNPCScheduleOrAction( FALSE ) )
 		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryLeaveWaterGasOrBombPeace()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryLeaveWaterGasOrBombPeace() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryDrinkCanteen(FALSE, FALSE)) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryDrinkCanteen(FALSE, FALSE) )
+		return m_pSoldier->aiData.bAction;
 
 	if ( TryRestIfLowBreath() )
 		return m_pSoldier->aiData.bAction;
@@ -429,30 +432,30 @@ INT8 LegacyDecideYellow::Execute()
 	if ( TryWaitIfBeingBandaged() )
 		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryEnemyPeaceSkillsCorpsesBombsMedics(TRUE)) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryEnemyPeaceSkillsCorpsesBombsMedics(TRUE) )
+		return m_pSoldier->aiData.bAction;
 
 	if ( !AssessYellowNoise() )
 	{
 		return AI_ACTION_NONE;
 	}
 
-	if ( (bAction = TryLookTowardNoise()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryLookTowardNoise() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryRadioYellowAlert()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryRadioYellowAlert() )
+		return m_pSoldier->aiData.bAction;
 
 	if ( !(m_pSoldier->flags.uiStatusFlags & SOLDIER_COWERING) )
 	{
 		if ( TrySeekNoise() )
 			return m_pSoldier->aiData.bAction;
 
-		if ( (bAction = TrySeekFriendInTrouble(FALSE, FALSE)) != AI_ACTION_NONE )
-			return bAction;
+		if ( TrySeekFriendInTrouble(FALSE, FALSE) )
+			return m_pSoldier->aiData.bAction;
 
-		if ( (bAction = TryTakeCoverFromNoise()) != AI_ACTION_NONE )
-			return bAction;
+		if ( TryTakeCoverFromNoise() )
+			return m_pSoldier->aiData.bAction;
 	}
 
 	// SWITCH TO GREEN: determine if soldier acts as if nothing at all was wrong
@@ -463,11 +466,11 @@ INT8 LegacyDecideYellow::Execute()
 		return DecideActionGreen( m_pSoldier );
 	}
 
-	if ( (bAction = TryCrouchOrRaiseWeapon()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryCrouchOrRaiseWeapon() )
+		return m_pSoldier->aiData.bAction;
 
-	if ( (bAction = TryFocusScanArea()) != AI_ACTION_NONE )
-		return bAction;
+	if ( TryFocusScanArea() )
+		return m_pSoldier->aiData.bAction;
 
 	m_pSoldier->aiData.usActionData = NOWHERE;
 	return AI_ACTION_NONE;
