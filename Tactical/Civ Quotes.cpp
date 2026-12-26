@@ -2115,7 +2115,7 @@ STR VoiceTauntFileName[] =
 	// miss_xxx
 	"MISS",					//-
 	"MISS_GUNFIRE",			//-
-	"TAUNT_MISS_BLADE",		//-
+	"MISS_BLADE",			//- // sevenfm_AI: fixed TAUNT_ prefix mismatch
 	"MISS_HTH",				//-
 	"MISS_THROWING_KNIFE",	//-
 
@@ -2262,15 +2262,29 @@ BOOLEAN PlayVoiceTaunt(SOLDIERTYPE *pCiv, TAUNTTYPE iTauntType, SOLDIERTYPE *pTa
 	// prepare base taunt filename
 	strcat(filename, VoiceTauntFileName[iTauntType]);
 
+	// sevenfm_AI: begin - determine radio suffix before counting extra taunt variants and check ubCheck instead of ubExtraTaunts
+	const CHAR8 *szRadioSuffix = "";
+	if (fRadioTaunt)
+	{
+		if (SectorJammed())
+		{
+			if (Random(2))
+				szRadioSuffix = "_jam1";
+			else
+				szRadioSuffix = "_jam2";
+		}
+		else
+			szRadioSuffix = "_radio";
+	}
+
 	// count possible extra filenames
 	ubExtraTaunts = 0;
-	for (UINT8 ubCheck = 1; ubCheck <= 10; ubCheck++)
+	for (UINT8 ubCheck = 1; ubCheck <= 99; ubCheck++)
 	{
 		// check extra taunt file
 		strcpy(filenameExtra, filename);
-		sprintf(buf, " %d", ubExtraTaunts);
+		sprintf(buf, " %d%s.ogg", ubCheck, szRadioSuffix);
 		strcat(filenameExtra, buf);
-		strcat(filenameExtra, ".ogg");
 		if (!FileExists(filenameExtra))
 		{
 			break;
@@ -2286,20 +2300,9 @@ BOOLEAN PlayVoiceTaunt(SOLDIERTYPE *pCiv, TAUNTTYPE iTauntType, SOLDIERTYPE *pTa
 		strcat(filename, buf);
 	}
 
-	if(fRadioTaunt)
-	{
-		if (SectorJammed())
-		{
-			if(Random(2))
-				strcat(filename, "_jam1");
-			else
-				strcat(filename, "_jam2");
-		}
-		else
-			strcat(filename, "_radio");
-	}
-
+	strcat(filename, szRadioSuffix);
 	strcat(filename, ".ogg");
+	// sevenfm_AI: end
 
 	// log taunt file names
 	if (gTauntsSettings.fTauntVoiceShowInfo)
