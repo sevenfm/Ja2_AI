@@ -37,6 +37,9 @@ enum ScreenTypes
 	QUEST_DEBUG_SCREEN,
 //#endif
 
+	// sevenfm_AI: unified data-driven slide screen for campaign mods
+	CAMPAIGN_SLIDE_SCREEN,
+
 	MAX_SCREENS
 };
 

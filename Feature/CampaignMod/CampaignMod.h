@@ -26,6 +26,7 @@ namespace CampaignMod
 	void ResetSaveSection();
 
 	// Lifecycle
+	void OnApplyExternalOptions();
 	void OnInitGameplayData();
 	void OnNewCampaignInit();
 	void OnNewGameInit();
@@ -68,6 +69,22 @@ namespace CampaignMod
 	void OnSoldierSeen(SOLDIERTYPE* pObserver, SOLDIERTYPE* pSeen);
 	void OnDoorTouched(SOLDIERTYPE* pSoldier);
 	void OnMercFired(SOLDIERTYPE* pSoldier);
+
+	// Physical Laptop / email / first-merc hiring hooks
+	BOOLEAN IsLaptopAccessible() noexcept;
+	BOOLEAN CanReceiveNewEmail() noexcept;
+	BOOLEAN OnFirstMercHired(SOLDIERTYPE* pSoldier);
+
+	// Profile, portrait, severed-head, dialogue, and NPC quote override hooks
+	BOOLEAN ResolveSeveredHeadItem(UINT8 ubProfileID, UINT16* pusHeadItem) noexcept;
+	BOOLEAN ResolvePortraitOverride(UINT8 ubProfileID, INT32 iFaceFileID, BOOLEAN fBigFace, CHAR8* szFileName, UINT32 uiBufSize);
+	BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, CHAR8* szFileName, UINT32 uiBufSize);
+	void OnBeforeNpcQuoteCheck(UINT8 ubNPC);
+	void ApplyNpcRecordOverride(UINT8 ubNPC, UINT8 ubRecord, void* pQuoteInfo);
+
+	// Strategic travel restrictions and custom creature lair initialization
+	BOOLEAN CanTravelToSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fByHeli, CHAR16* szDenyMsg, UINT32 uiBufChars);
+	BOOLEAN GetCustomCreatureLairSector(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) noexcept;
 }
 
 #endif

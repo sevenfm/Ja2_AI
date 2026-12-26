@@ -461,6 +461,9 @@ BOOLEAN EnsureQuoteFileLoaded( UINT8 ubNPC )
 		}
 	}
 
+	// sevenfm_AI: allow campaign mod to prepare/load dynamic NPC quote overrides
+	CampaignMod::OnBeforeNpcQuoteCheck( ubNPC );
+
 	if ( fLoadFile )
 	{
 		gpNPCQuoteInfoArray[ubNPC] = LoadQuoteFile( ubNPC );
@@ -477,6 +480,14 @@ BOOLEAN EnsureQuoteFileLoaded( UINT8 ubNPC )
 #endif
 			// error message at this point!
 			return( FALSE );
+		}
+		// sevenfm_AI: apply any campaign mod NPC record overrides onto loaded quote array
+		{
+			UINT8 ubRecLoop;
+			for ( ubRecLoop = 0; ubRecLoop < NUM_NPC_QUOTE_RECORDS; ubRecLoop++ )
+			{
+				CampaignMod::ApplyNpcRecordOverride( ubNPC, ubRecLoop, &(gpNPCQuoteInfoArray[ubNPC][ubRecLoop]) );
+			}
 		}
 	}
 
@@ -566,6 +577,8 @@ BOOLEAN RefreshNPCScriptRecord( UINT8 ubNPC, UINT8 ubRecord )
 		{
 			memcpy( &(gpNPCQuoteInfoArray[ ubNPC ][ ubRecord ]), &(pNewArray[ ubRecord ]), sizeof( NPCQuoteInfo ) );
 			MemFree( pNewArray );
+			// sevenfm_AI: reapply any campaign mod override for refreshed NPC record
+			CampaignMod::ApplyNpcRecordOverride( ubNPC, ubRecord, &(gpNPCQuoteInfoArray[ ubNPC ][ ubRecord ]) );
 		}
 	}
 	return( TRUE );

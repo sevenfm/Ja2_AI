@@ -2341,8 +2341,12 @@ CHAR8 *GetDialogueDataFilename( UINT8 ubCharacterNum, UINT16 usQuoteNum, BOOLEAN
 		}
 		else
 		{
-			// assume EDT files are in EDT directory on HARD DRIVE
-			sprintf( zFileName,"MERCEDT\\%03d.EDT", ubCharacterNum );
+			// sevenfm_AI: allow campaign mod to resolve custom dialogue EDT file
+			if ( !CampaignMod::ResolveCustomDialogueFile( ubCharacterNum, usQuoteNum, fWavFile, zFileName, sizeof( zFileName ) ) )
+			{
+				// assume EDT files are in EDT directory on HARD DRIVE
+				sprintf( zFileName,"MERCEDT\\%03d.EDT", ubCharacterNum );
+			}
 		}
 	}
 

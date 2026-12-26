@@ -19,6 +19,7 @@ namespace CampaignMod
 		// Identity & lifecycle
 		virtual ModId GetModId() const noexcept = 0;
 		virtual const char* GetModName() const noexcept = 0;
+		virtual void OnApplyExternalOptions() {}
 		virtual void OnInitGameplayData() {}
 		virtual void OnNewCampaignInit() {}
 		virtual void OnNewGameInit() {}
@@ -146,6 +147,67 @@ namespace CampaignMod
 		}
 		virtual void OnDoorTouched(SOLDIERTYPE* pSoldier) { (void)pSoldier; }
 		virtual void OnMercFired(SOLDIERTYPE* pSoldier) { (void)pSoldier; }
+
+		// Physical Laptop / email / first-merc hiring hooks
+		virtual BOOLEAN IsLaptopAccessible() const noexcept { return TRUE; }
+		virtual BOOLEAN CanReceiveNewEmail() const noexcept { return TRUE; }
+		virtual BOOLEAN OnFirstMercHired(SOLDIERTYPE* pSoldier)
+		{
+			(void)pSoldier;
+			return FALSE;
+		}
+
+		// Profile, portrait, severed-head, dialogue, and NPC quote override hooks
+		virtual BOOLEAN ResolveSeveredHeadItem(UINT8 ubProfileID, UINT16* pusHeadItem) const noexcept
+		{
+			(void)ubProfileID;
+			(void)pusHeadItem;
+			return FALSE;
+		}
+		virtual BOOLEAN ResolvePortraitOverride(UINT8 ubProfileID, INT32 iFaceFileID, BOOLEAN fBigFace, CHAR8* szFileName, UINT32 uiBufSize) const
+		{
+			(void)ubProfileID;
+			(void)iFaceFileID;
+			(void)fBigFace;
+			(void)szFileName;
+			(void)uiBufSize;
+			return FALSE;
+		}
+		virtual BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, CHAR8* szFileName, UINT32 uiBufSize) const
+		{
+			(void)ubProfileID;
+			(void)usQuoteNum;
+			(void)fWavFile;
+			(void)szFileName;
+			(void)uiBufSize;
+			return FALSE;
+		}
+		virtual void OnBeforeNpcQuoteCheck(UINT8 ubNPC) { (void)ubNPC; }
+		virtual void ApplyNpcRecordOverride(UINT8 ubNPC, UINT8 ubRecord, void* pQuoteInfo)
+		{
+			(void)ubNPC;
+			(void)ubRecord;
+			(void)pQuoteInfo;
+		}
+
+		// Strategic travel restrictions and custom creature lair initialization
+		virtual BOOLEAN CanTravelToSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fByHeli, CHAR16* szDenyMsg, UINT32 uiBufChars) const
+		{
+			(void)sSectorX;
+			(void)sSectorY;
+			(void)bSectorZ;
+			(void)fByHeli;
+			(void)szDenyMsg;
+			(void)uiBufChars;
+			return TRUE;
+		}
+		virtual BOOLEAN GetCustomCreatureLairSector(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) const noexcept
+		{
+			(void)pubSector;
+			(void)pubSectorZ;
+			(void)piLairID;
+			return FALSE;
+		}
 	};
 }
 

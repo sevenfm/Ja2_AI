@@ -43,6 +43,15 @@
     <Filter Include="CampaignMod\Source Files">
       <UniqueIdentifier>{b2c3d4e5-2222-4333-9444-555566667703}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Legion2">
+      <UniqueIdentifier>{c1f3d2a4-5b8e-4c7a-9e1d-2f4a6b8c0d1e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Legion2\Header Files">
+      <UniqueIdentifier>{c2f3d2a4-5b8e-4c7a-9e1d-2f4a6b8c0d1f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Legion2\Source Files">
+      <UniqueIdentifier>{c3f3d2a4-5b8e-4c7a-9e1d-2f4a6b8c0d20}</UniqueIdentifier>
+    </Filter>
     <Filter Include="InteractiveActions">
       <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348E}</UniqueIdentifier>
     </Filter>
@@ -471,8 +480,35 @@
     <ClInclude Include="..\Feature\CampaignMod\CampaignModTypes.h">
       <Filter>CampaignMod\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\CampaignSlideScreen.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\Feature\CampaignMod\ICampaignMod.h">
       <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2CampaignLogic.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Config.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Lua.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Mod.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Runtime.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2SaveState.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Types.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Xml.h">
+      <Filter>Legion2\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActions.h">
       <Filter>InteractiveActions\Header Files</Filter>
@@ -1036,6 +1072,27 @@
     </ClCompile>
     <ClCompile Include="..\Feature\CampaignMod\CampaignMod.cpp">
       <Filter>CampaignMod\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignMod\CampaignSlideScreen.cpp">
+      <Filter>CampaignMod\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2CampaignLogic.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Config.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Lua.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Mod.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2SaveState.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Xml.cpp">
+      <Filter>Legion2\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActions.cpp">
       <Filter>InteractiveActions\Source Files</Filter>

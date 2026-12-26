@@ -5,6 +5,7 @@
 #include "Feature/CampaignMod/ICampaignMod.h"
 
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
+#include "Feature/Legion2/Legion2Mod.h"
 #include "Feature/SaveSections/SaveSections.h"
 #include "Feature/SaveSections/SaveSectionTypes.h"
 #include "FileMan.h"
@@ -130,10 +131,30 @@ namespace CampaignMod
 
 	void DetectActiveMod(SelectionMode eRequestedMode)
 	{
-		// Phase 1: only VanillaCampaignMod is registered; explicit/AUTO selections resolve to Vanilla.
-		// Future concrete mods (Legion2, VengeanceReloaded) will register VFS auto-detection and selection here.
+#ifndef CAMPAIGN_MOD_STANDALONE_TEST
+		if (eRequestedMode == SELECT_VANILLA)
+		{
+			gActiveMod = &gVanillaMod;
+			return;
+		}
+		if (eRequestedMode == SELECT_LEGION2)
+		{
+			gActiveMod = Legion2::GetCampaignModInstance();
+			return;
+		}
+		if (eRequestedMode == SELECT_AUTO)
+		{
+			if (FileExists(const_cast<STR>("Legion2_Options.ini")))
+			{
+				gActiveMod = Legion2::GetCampaignModInstance();
+				return;
+			}
+		}
+		gActiveMod = &gVanillaMod;
+#else
 		(void)eRequestedMode;
 		gActiveMod = &gVanillaMod;
+#endif
 	}
 
 	ModId GetActiveModId() noexcept
@@ -219,6 +240,11 @@ namespace CampaignMod
 		gActiveMod->OnResetState();
 	}
 #endif
+
+	void OnApplyExternalOptions()
+	{
+		gActiveMod->OnApplyExternalOptions();
+	}
 
 	void OnInitGameplayData()
 	{
@@ -388,5 +414,55 @@ namespace CampaignMod
 	void OnMercFired(SOLDIERTYPE* pSoldier)
 	{
 		gActiveMod->OnMercFired(pSoldier);
+	}
+
+	BOOLEAN IsLaptopAccessible() noexcept
+	{
+		return gActiveMod->IsLaptopAccessible();
+	}
+
+	BOOLEAN CanReceiveNewEmail() noexcept
+	{
+		return gActiveMod->CanReceiveNewEmail();
+	}
+
+	BOOLEAN OnFirstMercHired(SOLDIERTYPE* pSoldier)
+	{
+		return gActiveMod->OnFirstMercHired(pSoldier);
+	}
+
+	BOOLEAN ResolveSeveredHeadItem(UINT8 ubProfileID, UINT16* pusHeadItem) noexcept
+	{
+		return gActiveMod->ResolveSeveredHeadItem(ubProfileID, pusHeadItem);
+	}
+
+	BOOLEAN ResolvePortraitOverride(UINT8 ubProfileID, INT32 iFaceFileID, BOOLEAN fBigFace, CHAR8* szFileName, UINT32 uiBufSize)
+	{
+		return gActiveMod->ResolvePortraitOverride(ubProfileID, iFaceFileID, fBigFace, szFileName, uiBufSize);
+	}
+
+	BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, CHAR8* szFileName, UINT32 uiBufSize)
+	{
+		return gActiveMod->ResolveCustomDialogueFile(ubProfileID, usQuoteNum, fWavFile, szFileName, uiBufSize);
+	}
+
+	void OnBeforeNpcQuoteCheck(UINT8 ubNPC)
+	{
+		gActiveMod->OnBeforeNpcQuoteCheck(ubNPC);
+	}
+
+	void ApplyNpcRecordOverride(UINT8 ubNPC, UINT8 ubRecord, void* pQuoteInfo)
+	{
+		gActiveMod->ApplyNpcRecordOverride(ubNPC, ubRecord, pQuoteInfo);
+	}
+
+	BOOLEAN CanTravelToSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fByHeli, CHAR16* szDenyMsg, UINT32 uiBufChars)
+	{
+		return gActiveMod->CanTravelToSector(sSectorX, sSectorY, bSectorZ, fByHeli, szDenyMsg, uiBufChars);
+	}
+
+	BOOLEAN GetCustomCreatureLairSector(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) noexcept
+	{
+		return gActiveMod->GetCustomCreatureLairSector(pubSector, pubSectorZ, piLairID);
 	}
 }

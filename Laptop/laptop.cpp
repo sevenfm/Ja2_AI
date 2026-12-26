@@ -13,6 +13,7 @@
 	#include "AimSort.h"
 	#include "AimArchives.h"
 	#include "AimHistory.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "AimLinks.h"
 	#include "AimPolicies.h"
 	#include "mercs.h"
@@ -4182,6 +4183,15 @@ if( (gubQuest[ QUEST_FIX_LAPTOP ] != QUESTINPROGRESS) || (gGameUBOptions.LaptopQ
 		fFastLoadFlag =  FALSE;
 	}
 #endif
+
+	// sevenfm_AI: block web pages when campaign mod disables Laptop/internet access (e.g. underground or blackout)
+	if ( !CampaignMod::IsLaptopAccessible() )
+	{
+		guiCurrentWWWMode = LAPTOP_MODE_BROKEN_LINK;
+		guiCurrentLaptopMode = LAPTOP_MODE_BROKEN_LINK;
+		fLoadPendingFlag = TRUE;
+		fFastLoadFlag = FALSE;
+	}
 
 	gfShowBookmarks=FALSE;
 	fReDrawScreenFlag=TRUE;

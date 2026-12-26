@@ -13,6 +13,7 @@
 	#include "Radar Screen.h"
 	#include "game clock.h"
 	#include "sysutil.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Render Dirty.h"
 	#include "Map Screen Interface.h"
 	#include "Map Screen Interface Map.h"
@@ -1706,6 +1707,12 @@ BOOLEAN AllowedToExitFromMapscreenTo( INT8 bExitToWhere )
 	if (bExitToWhere == MAP_EXIT_TO_TACTICAL && gfAtLeastOneMercWasHired == FALSE)
 	{
 		return ( FALSE );
+	}
+
+	// sevenfm_AI: allow campaign mod to gate Laptop access (e.g. physical Laptop item requirement)
+	if ( bExitToWhere == MAP_EXIT_TO_LAPTOP && !CampaignMod::IsLaptopAccessible() )
+	{
+		return( FALSE );
 	}
 
 	// if already going someplace else

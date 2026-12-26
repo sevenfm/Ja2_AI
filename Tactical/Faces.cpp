@@ -29,6 +29,7 @@
 	#include "squads.h"
 	#include "interface.h"
 	#include "Quests.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "animation control.h"
 	#include "drugs and alcohol.h"
 	#include "Interface Items.h"
@@ -432,6 +433,9 @@ INT32	InternalInitFace( UINT8 usMercProfileID, UINT8 ubSoldierID, UINT32 uiInitF
 				sprintf(fileName, "FACES\\%03d", iFaceFileID);
 		}
 	}*/
+
+	// sevenfm_AI: allow campaign mod to override portrait path (e.g. dynamic story face swap)
+	CampaignMod::ResolvePortraitOverride( usMercProfileID, iFaceFileID, ( uiInitFlags & FACE_BIGFACE ) ? TRUE : FALSE, fileName, sizeof( fileName ) );
 
 	sprintf(VObjectDesc.ImageFile, "%s%s", fileName, ".sti");
 

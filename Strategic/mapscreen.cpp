@@ -13,6 +13,7 @@
 	#include "screens.h"
 	#include "gameloop.h"
 	#include "overhead.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "sysutil.h"
 	#include "input.h"
 	#include "Event Pump.h"
@@ -12793,7 +12794,8 @@ void DisplayIconsForMercsAsleep( void )
 //		mapscreen and we have new email to read.
 void CheckForAndRenderNewMailOverlay()
 {
-	if( fNewMailFlag )
+	// sevenfm_AI: allow campaign mod to suppress new-mail icon when internet/Laptop is unavailable
+	if( fNewMailFlag && CampaignMod::CanReceiveNewEmail() )
 	{
 		if( GetJA2Clock() % 1000 < 667 )
 		{

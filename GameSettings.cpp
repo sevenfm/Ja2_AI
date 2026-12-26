@@ -2401,6 +2401,8 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.usBulletPenetrationDeflectionChanceMod = (UINT16)iniReader.ReadInteger("Extended Options", "BULLET_PENETRATION_DEFLECTION_CHANCE_MOD", 100, 0, 300);
 	gGameExternalOptions.ubBulletPenetrationDeflectionMaxAngle = (UINT8)iniReader.ReadInteger("Extended Options", "BULLET_PENETRATION_DEFLECTION_MAX_ANGLE", 15, 1, 45);
 	// sevenfm_AI: end
+	// sevenfm_AI: reapply campaign-essential external option overrides after reload
+	CampaignMod::OnApplyExternalOptions();
 }
 
 // SANDRO - externalization of all skill trait values and STOMP settings into separate file
@@ -2976,6 +2978,7 @@ void LoadModSettings(){
 	CHAR8 szCampaignMod[ 64 ];
 	iniReader.ReadString( "Mod Settings", "CAMPAIGN_MOD", "AUTO", szCampaignMod, _countof( szCampaignMod ) );
 	CampaignMod::DetectActiveMod( CampaignMod::ParseSelectionMode( szCampaignMod ) );
+	CampaignMod::OnApplyExternalOptions();
 }
 
 // silversurfer: load item property modifiers

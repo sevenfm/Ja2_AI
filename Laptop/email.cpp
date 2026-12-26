@@ -13,6 +13,7 @@
 	#include "Game Clock.h"
 	#include "AimMembers.h"
 	#include "Random.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Text.h"
 	#include "LaptopSave.h"
 	#include "finances.h"
@@ -2334,7 +2335,8 @@ void CreateDestroyNewMailButton()
 	}
 
 
-	if((fNewMailFlag)&&(!fOldNewMailFlag))
+	// sevenfm_AI: suppress new-mail popup while campaign mod reports internet/email unavailable
+	if((fNewMailFlag)&&(!fOldNewMailFlag)&&CampaignMod::CanReceiveNewEmail())
 	{
 		// create new mail dialog box button
 
