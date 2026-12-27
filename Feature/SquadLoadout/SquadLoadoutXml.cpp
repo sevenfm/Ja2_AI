@@ -25,6 +25,9 @@ namespace
 	// travnik: module cache. Built-in defaults until the XML is successfully read.
 	SquadLoadoutData::Config gConfig;
 	BOOLEAN gLoaded = FALSE;
+	// travnik: TRUE once a load attempt has been made (successful or not), so a
+	// missing file does not re-open it on every GetConfig() call.
+	BOOLEAN gLoadAttempted = FALSE;
 
 	enum EState
 	{
@@ -166,7 +169,7 @@ namespace
 		}
 
 		UINT32 bytesRead = 0;
-		if (!FileRead(hFile, buffer, size, &bytesRead))
+		if (!FileRead(hFile, buffer, size, &bytesRead) || bytesRead != size)
 		{
 			MemFree(buffer);
 			FileClose(hFile);
@@ -189,7 +192,10 @@ namespace
 		XML_SetUserData(parser, &data);
 		XML_SetElementHandler(parser, StartElement, EndElement);
 
-		if (!XML_Parse(parser, buffer, size, TRUE))
+		// travnik: expat's XML_Parse takes an int length; cast the UINT32 size
+		// explicitly to silence the narrowing warning. A config file far below
+		// INT_MAX makes this safe.
+		if (!XML_Parse(parser, buffer, (int)size, TRUE))
 		{
 			CHAR8 message[512];
 			sprintf(message, "SquadLoadoutXml: parse error in SquadLoadout.xml: %s at line %d",
@@ -213,7 +219,7 @@ namespace SquadLoadoutXml
 {
 	BOOLEAN EnsureLoaded(BOOLEAN forceReload)
 	{
-		if (!gLoaded || forceReload)
+		if (forceReload || !gLoadAttempted)
 		{
 			// travnik: start from the built-in defaults, then let the XML override
 			// individual entries. A missing file therefore keeps the defaults.
@@ -226,10 +232,15 @@ namespace SquadLoadoutXml
 			}
 			else
 			{
-				// travnik: keep the cache retryable and fall back to defaults.
+				// travnik: keep the built-in defaults. Mark the attempt as done so a
+				// missing/invalid file is not re-opened on every GetConfig() call
+				// (GetConfig() is called inside per-item loops); only an explicit
+				// forceReload (e.g. after an INI reload) retries the disk.
 				gConfig = SquadLoadoutData::Config();
 				gLoaded = FALSE;
 			}
+
+			gLoadAttempted = TRUE;
 		}
 
 		return gLoaded;

@@ -5648,10 +5648,27 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 
 	// travnik: strategic-screen hotkey - restock selected mercs from the sector.
 	// Uses the configurable RESTOCK_KEY (default CTRL|R) and only one action.
-	if ( gGameExternalOptions.fEnableSquadLoadout && gGameExternalOptions.iSquadLoadoutRestockKey != 0 )
+	// The key only fires when the map screen is interactive: the game window must
+	// be focused (so it never triggers from the background after Alt-Tab), and no
+	// modal popup/menu/description/help is open, the game is not paused and the
+	// pre-battle interface is not active. This keeps a bare key from colliding
+	// with the existing map bindings (e.g. the plain 'r' handler below).
 	{
 		static BOOLEAN fRestockKeyWasDown = FALSE;
-		const BOOLEAN fRestockKeyDown = IsKeyPressed( gGameExternalOptions.iSquadLoadoutRestockKey );
+
+		const BOOLEAN fRestockHotkeyContextOk =
+			gGameExternalOptions.fEnableSquadLoadout &&
+			gGameExternalOptions.iSquadLoadoutRestockKey != 0 &&
+			GetForegroundWindow( ) == ghWindow &&
+			!gfPauseDueToPlayerGamePause && !IsMapScreenHelpTextUp( ) &&
+			!fShowAssignmentMenu && !fShowContractMenu && !fLockOutMapScreenInterface &&
+			!gfPreBattleInterfaceActive &&
+			gpItemPointer == NULL && !InSectorStackPopup( ) && !InItemStackPopup( ) &&
+			!InItemDescriptionBox( ) && !InKeyRingPopup( );
+
+		const BOOLEAN fRestockKeyDown =
+			fRestockHotkeyContextOk && IsKeyPressed( gGameExternalOptions.iSquadLoadoutRestockKey );
+
 		if ( fRestockKeyDown && !fRestockKeyWasDown )
 		{
 			SquadLoadout::HotkeyRestockSelectedMercs( );
@@ -5769,6 +5786,16 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 						else if( fShowFacilityMenu == TRUE )
 						{
 							fShowFacilityMenu = FALSE;
+						}
+						// travnik: Squad Loadout sub-menus close one level at a time,
+						// returning to the assignment menu instead of closing it whole.
+						else if( fShowSquadLoadoutEquipMenu == TRUE )
+						{
+							fShowSquadLoadoutEquipMenu = FALSE;
+						}
+						else if( fShowSquadLoadoutCamoMenu == TRUE )
+						{
+							fShowSquadLoadoutCamoMenu = FALSE;
 						}
 						else
 						{

@@ -18,19 +18,24 @@ namespace SquadLoadout
 	// travnik: master switch (Ja2_Options.ini [Squad Loadout] ENABLE_SQUAD_LOADOUT).
 	BOOLEAN IsEnabled();
 
-	// travnik: TRUE when the currently selected sector can be used as a source:
-	// sector must be ours, no enemy inside, not in combat.
-	BOOLEAN IsSectorUsable();
+	// travnik: force the cached availability flags to be recomputed. Call after any
+	// change the cheap selection signature cannot see (save load / new game, manual
+	// sector-inventory edits, combat start, camo applied, etc.).
+	void InvalidateQueryCache();
 
-	// travnik: TRUE when at least one of the currently selected mercs could have
-	// something to do for the given action; used to grey out the menu entry.
-	BOOLEAN CanRestockSelectedMercs();
-	BOOLEAN CanApplyCamoSelectedMercs();
+	// travnik: TRUE when at least one selected merc stands in a usable sector
+	// (ours, no enemy, not in combat). Used by the "from packs" entry, which only
+	// needs the merc's own carried ammo, not any sector content.
+	BOOLEAN HasUsableSelectedMercs();
 
-	// travnik: TRUE when the selected mercs already carry camo of the given type
-	// (used by the "same camo" sub-entry); type 0 = jungle, 1 = urban, 2 = desert.
-	BOOLEAN HasCamoOfTypeSelectedMercs(INT32 camoType);
-	BOOLEAN HasAnyCamoSelectedMercs();
+	// travnik: TRUE when a usable sector holds at least one enabled refillable item
+	// (ammo/grenades/kits/camo). Used by the sector entries so they stay available
+	// even when the sector has no ammunition at all.
+	BOOLEAN SectorHasRefillableItemsSelectedMercs();
+
+	// travnik: TRUE when at least one selected merc wears camo AND carries a kit of
+	// that exact type, so the "same camouflage" action would actually do something.
+	BOOLEAN CanApplySameCamoSelectedMercs();
 
 	// travnik: TRUE when a camo kit of the given type is available for at least one
 	// selected merc (used to grey out the individual camouflage sub-entries).

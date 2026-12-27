@@ -15,6 +15,9 @@ namespace SquadLoadoutData
 {
 	// travnik: inventory slot categories the XML may list in <SLOTS>.
 	// A category expands to one or more concrete INVENTORY_SLOT indices.
+	// The LBE categories (VESTPOCK..BPACK) select the actual pockets of the
+	// load-bearing carrier via GetLBESlots() - VESTPOCKPOS..BPACKPOCKPOS are the
+	// carrier slots themselves (they hold the IC_LBEGEAR item), not pockets.
 	enum ESlotCategory
 	{
 		SLOT_CATEGORY_HAND = 0,
@@ -24,9 +27,6 @@ namespace SquadLoadoutData
 		SLOT_CATEGORY_RTHIGH,
 		SLOT_CATEGORY_CPACK,
 		SLOT_CATEGORY_BPACK,
-		SLOT_CATEGORY_BIGPOCK,
-		SLOT_CATEGORY_MEDPOCK,
-		SLOT_CATEGORY_SMALLPOCK,
 
 		SLOT_CATEGORY_COUNT
 	};

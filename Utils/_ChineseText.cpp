@@ -9090,38 +9090,38 @@ STR16	szInteractiveActionText[] =
 // travnik: Auto-Restock + Camouflage (Squad Loadout)
 STR16	szSquadLoadoutText[] =
 {
-	L"%d merc(s) restocked.",
-	L"Nothing to restock.",
-	L"%d merc(s) camouflaged.",
-	L"No suitable camo kit available.",
+	L"%d 名雇佣兵已补给。",
+	L"无需补给。",
+	L"%d 名雇佣兵已伪装。",
+	L"无合适的伪装工具。",
 };
 
 // travnik: Squad Loadout sub-menu labels (Equipment then Camouflage)
 STR16	szSquadLoadoutMenuText[] =
 {
-	L"Reload magazines (from packs)",
-	L"Reload magazines (from sector)",
-	L"Restock ammo from sector",
-	L"Cancel",
-	L"Jungle",
-	L"Desert",
-	L"Urban",
-	L"Same camouflage",
-	L"Cancel",
+	L"补充弹匣（从背包）",
+	L"补充弹匣（从区域）",
+	L"从区域补充弹药",
+	L"取消",
+	L"丛林",
+	L"沙漠",
+	L"城市",
+	L"相同伪装",
+	L"取消",
 };
 
 // travnik: Squad Loadout sub-menu descriptions (tooltips)
 STR16	szSquadLoadoutMenuDescText[] =
 {
-	L"Top up carried magazines using the merc's own ammo.",
-	L"Top up carried magazines and weapons from the sector or a vehicle.",
-	L"Refill combat load (ammo, grenades, medkits, camo) from the sector.",
-	L"Close this sub-menu.",
-	L"Apply jungle camouflage from the best available source.",
-	L"Apply desert camouflage from the best available source.",
-	L"Apply urban camouflage from the best available source.",
-	L"Re-apply each merc's current camouflage type.",
-	L"Close this sub-menu.",
+	L"用雇佣兵自带的弹药补满随身弹匣。",
+	L"从区域或载具补充弹匣和武器。",
+	L"从区域补充战斗携行（弹药、手雷、医疗包、伪装）。",
+	L"关闭此子菜单。",
+	L"从最佳可用来源施加丛林伪装。",
+	L"从最佳可用来源施加沙漠伪装。",
+	L"从最佳可用来源施加城市伪装。",
+	L"重新施加每名雇佣兵当前的伪装类型。",
+	L"关闭此子菜单。",
 };
 
 #endif //CHINESE

@@ -2143,8 +2143,8 @@ STR16 pAssignMenuStrings[] =
 	L"Si esercita", // the merc is training
 	L"Move Item",	// move items	// TODO.Translate
 	L"Facility", // the merc is using/staffing a facility	// TODO.Translate
-	L"Equipment", // travnik: Auto-Restock (Squad Loadout)
-	L"Camouflage", // travnik: Camouflage (Squad Loadout)
+	L"Equipaggiamento", // travnik: Auto-Restock (Squad Loadout)
+	L"Camuffamento", // travnik: Camouflage (Squad Loadout)
 	L"Annulla", // cancel this menu
 };
 
@@ -9061,37 +9061,37 @@ STR16	szInteractiveActionText[] =
 // travnik: Auto-Restock + Camouflage (Squad Loadout)
 STR16	szSquadLoadoutText[] =
 {
-	L"%d merc(s) restocked.",
-	L"Nothing to restock.",
-	L"%d mercs camouflaged.",
-	L"No suitable camo kit available.",
+	L"%d merc(s) rifornito/i.",
+	L"Niente da rifornire.",
+	L"%d merc(s) camuffato/i.",
+	L"Nessun kit mimetico adatto disponibile.",
 };
 
 // travnik: Squad Loadout sub-menu labels (Equipment then Camouflage)
 STR16	szSquadLoadoutMenuText[] =
 {
-	L"Reload magazines (from packs)",
-	L"Reload magazines (from sector)",
-	L"Restock ammo from sector",
-	L"Cancel",
-	L"Jungle",
-	L"Desert",
-	L"Urban",
-	L"Same camouflage",
-	L"Cancel",
+	L"Ricarica caricatori (da zaini)",
+	L"Ricarica caricatori (dal settore)",
+	L"Rifornisci munizioni dal settore",
+	L"Annulla",
+	L"Giungla",
+	L"Deserto",
+	L"Città",
+	L"Stessa mimetizzazione",
+	L"Annulla",
 };
 
 // travnik: Squad Loadout sub-menu descriptions (tooltips)
 STR16	szSquadLoadoutMenuDescText[] =
 {
-	L"Top up carried magazines using the merc's own ammo.",
-	L"Top up carried magazines and weapons from the sector or a vehicle.",
-	L"Refill combat load (ammo, grenades, medkits, camo) from the sector.",
-	L"Close this sub-menu.",
-	L"Apply jungle camouflage from the best available source.",
-	L"Apply desert camouflage from the best available source.",
-	L"Apply urban camouflage from the best available source.",
-	L"Re-apply each merc's current camouflage type.",
-	L"Close this sub-menu.",
+	L"Completa i caricatori trasportati con le munizioni del mercenario.",
+	L"Completa caricatori e armi dal settore o da un veicolo.",
+	L"Rifornisce il carico da combattimento (munizioni, granate, kit medici, mimetizzazione) dal settore.",
+	L"Chiudi questo sottomenu.",
+	L"Applica la mimetizzazione giungla dalla migliore fonte disponibile.",
+	L"Applica la mimetizzazione deserto dalla migliore fonte disponibile.",
+	L"Applica la mimetizzazione urbana dalla migliore fonte disponibile.",
+	L"Riapplica il tipo di mimetizzazione attuale di ogni mercenario.",
+	L"Chiudi questo sottomenu.",
 };
 #endif //ITALIAN

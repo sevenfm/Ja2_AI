@@ -15,7 +15,13 @@
 		Inventory slot categories that may be scanned when restocking.
 		Valid names:
 			HANDPOS, SECONDHANDPOS, VESTPOCK, LTHIGHPOCK, RTHIGHPOCK,
-			CPACKPOCK, BPACKPOCK, BIGPOCK, MEDPOCK, SMALLPOCK
+			CPACKPOCK, BPACKPOCK
+
+		The LBE categories (VESTPOCK, LTHIGHPOCK, RTHIGHPOCK, CPACKPOCK,
+		BPACKPOCK) select the actual pockets of that load-bearing carrier
+		(VESTPOCKPOS..BPACKPOCKPOS are the carrier slots themselves, which
+		hold the LBE item, not pockets). Disabling BPACKPOCK therefore does
+		exclude the backpack's pockets.
 
 		Body-worn slots (helmet, vest, leggings, head slots for gas mask /
 		glasses / headphones) and the dedicated weapon slots (gun sling,
@@ -29,9 +35,6 @@
 		<SLOT name="RTHIGHPOCK" enabled="true" />
 		<SLOT name="CPACKPOCK" enabled="true" />
 		<SLOT name="BPACKPOCK" enabled="false" />
-		<SLOT name="BIGPOCK" enabled="true" />
-		<SLOT name="MEDPOCK" enabled="true" />
-		<SLOT name="SMALLPOCK" enabled="true" />
 	</SLOTS>
 
 	<!--

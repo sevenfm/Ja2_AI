@@ -25,14 +25,11 @@ namespace SquadLoadoutData
 	{
 		if (name == "handpos" || name == "hand")			return SLOT_CATEGORY_HAND;
 		if (name == "secondhandpos" || name == "secondhand")return SLOT_CATEGORY_SECOND_HAND;
-		if (name == "vestpock" || name == "vestpocket")		return SLOT_CATEGORY_VESTPOCK;
+		if (name == "vestpock" || name == "vestpocket" || name == "vest") return SLOT_CATEGORY_VESTPOCK;
 		if (name == "lthighpock" || name == "lthigh")		return SLOT_CATEGORY_LTHIGH;
 		if (name == "rthighpock" || name == "rthigh")		return SLOT_CATEGORY_RTHIGH;
 		if (name == "cpackpock" || name == "cpack")			return SLOT_CATEGORY_CPACK;
 		if (name == "bpackpock" || name == "bpack" || name == "backpack") return SLOT_CATEGORY_BPACK;
-		if (name == "bigpock" || name == "bigpocket")		return SLOT_CATEGORY_BIGPOCK;
-		if (name == "medpock" || name == "medpocket")		return SLOT_CATEGORY_MEDPOCK;
-		if (name == "smallpock" || name == "smallpocket")	return SLOT_CATEGORY_SMALLPOCK;
 
 		return -1;
 	}

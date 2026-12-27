@@ -80,7 +80,7 @@ class SOLDIERTYPE;
 // travnik: Auto-Restock + Camouflage (Squad Loadout)
 #include "Feature/SquadLoadout/SquadLoadout.h"
 
-// travnik: ������ ������ �� �������������
+// travnik: расчет выкупа за военнопленных
 #include "PrisonerRansom.h"
 
 #include "Vehicles.h"
@@ -204,7 +204,7 @@ INT32 ghSnitchBox = -1;
 INT32 ghSnitchToggleBox = -1;
 INT32 ghSnitchSectorBox = -1;
 
-// ����������-������ ��� ������������� � ������������� ������� ����
+// Переменные-прокси для совместимости с оригинальными файлами игры
 INT32 ghRadioBox = -1;
 INT32 ghRadioSectorBox = -1;
 INT32 ghRadioNumberBox = -1;
@@ -6372,7 +6372,7 @@ void HandlePrisonerProcessingInSector( INT16 sMapX, INT16 sMapY, INT8 bZ )
 		// chance prisoner will grant us ransom money
 		else if ( result < gGameExternalOptions.ubPrisonerProcessDefectChance + gGameExternalOptions.ubPrisonerProcessInfoBaseChance + gGameExternalOptions.ubPrisonerProcessRansomBaseChance )
 		{
-			// travnik: ����� ������ ������� �� ���� �������������� � ��������� ����
+			// travnik: сумма выкупа зависит от типа военнопленного и прогресса игры
 			ransommoney += CPrisonerRansom::GetRansomMoneyByProcessedIndex( i, interrogatedprisoners );
 
 			++ransomscollected;
@@ -8554,6 +8554,21 @@ void HandleShadingOfLinesForAssignmentMenus( void )
 	g_StrategicMilitiaCall.HandleShadingOfLinesForRadioMenu(pSoldier);
 	g_StrategicMilitiaCall.HandleShadingOfLinesForRadioSectorMenu();
 	g_StrategicMilitiaCall.HandleShadingOfLinesForRadioNumberMenu();
+
+	// travnik: the Squad Loadout entries only work on the strategic screen, and
+	// only when the feature is enabled and a suitable merc is selected. Grey them
+	// out otherwise so the entries never sit there looking clickable while doing
+	// nothing (disabled feature, in transit, in combat, tactical, enemy sector).
+	if( guiCurrentScreen == MAP_SCREEN && SquadLoadout::HasUsableSelectedMercs( ) )
+	{
+		UnShadeStringInBox( ghAssignmentBox, ASSIGN_MENU_EQUIPMENT );
+		UnShadeStringInBox( ghAssignmentBox, ASSIGN_MENU_CAMO );
+	}
+	else
+	{
+		ShadeStringInBox( ghAssignmentBox, ASSIGN_MENU_EQUIPMENT );
+		ShadeStringInBox( ghAssignmentBox, ASSIGN_MENU_CAMO );
+	}
 }
 
 
@@ -9155,6 +9170,12 @@ void ClearScreenMaskForMapScreenExit( void )
 {
 	// reset show assignment menu
 	fShowAssignmentMenu = FALSE;
+
+	// travnik: also reset the Squad Loadout sub-menu flags, otherwise the mouse
+	// regions are destroyed but the flags stay TRUE and the sub-menu hangs around
+	// (and blocks the main menu) after returning to the map screen.
+	fShowSquadLoadoutEquipMenu = FALSE;
+	fShowSquadLoadoutCamoMenu = FALSE;
 
 	// update the assignment positions
 	UpdateMapScreenAssignmentPositions( );
@@ -10170,7 +10191,7 @@ void CreateDestroyMouseRegionsForRadioMenu(void)
 
 	if ((fShowRadioMenu == TRUE) && (fCreated == FALSE) && (g_StrategicMilitiaCall.GetRadioBoxID() != -1))
 	{
-		// ������������� ����������� ���������� ����� ��������� ����
+		// Принудительно выстраиваем координаты перед фиксацией мыши
 		DetermineBoxPositions();
 		DefineRadioBoxRegions(g_StrategicMilitiaCall.GetRadioBoxID(), gRadioMenuRegion, RadioMenuMvtCallBack, RadioMenuBtnCallback);
 		fCreated = TRUE;
@@ -10189,7 +10210,7 @@ void CreateDestroyMouseRegionsForRadioSectorMenu(void)
 
 	if ((fShowRadioSectorMenu == TRUE) && (fCreated == FALSE) && (g_StrategicMilitiaCall.GetSectorBoxID() != -1))
 	{
-		// �������������� ��������� 3-�� ���� � ����� ������ ����
+		// Синхронизируем положение 3-го меню и сразу вешаем мышь
 		DetermineBoxPositions();
 		DefineRadioBoxRegions(g_StrategicMilitiaCall.GetSectorBoxID(), gRadioSectorMenuRegion, RadioSectorMenuMvtCallBack, RadioSectorMenuBtnCallback);
 		fCreated = TRUE;
@@ -10208,7 +10229,7 @@ void CreateDestroyMouseRegionsForRadioNumberMenu(void)
 
 	if ((fShowRadioNumberMenu == TRUE) && (fCreated == FALSE) && (g_StrategicMilitiaCall.GetNumberBoxID() != -1))
 	{
-		// �������������� ��������� 4-�� ���� � ������ ����
+		// Синхронизируем положение 4-го меню и вешаем мышь
 		DetermineBoxPositions();
 		DefineRadioBoxRegions(g_StrategicMilitiaCall.GetNumberBoxID(), gRadioNumberMenuRegion, RadioNumberMenuMvtCallBack, RadioNumberMenuBtnCallback);
 		fCreated = TRUE;
@@ -10230,6 +10251,11 @@ void CreateDestroyMouseRegionsForSquadLoadoutEquipMenu( void )
 	{
 		DetermineBoxPositions( );
 		DefineRadioBoxRegions( ghSquadLoadoutEquipBox, gSquadLoadoutEquipMenuRegion, SquadLoadoutEquipMenuMvtCallBack, SquadLoadoutEquipMenuBtnCallback );
+		// travnik: attach the per-entry tooltip to each line's mouse region.
+		for( UINT32 iCounter = 0; iCounter < MAX_SLD_EQUIP_STRING_COUNT; iCounter++ )
+		{
+			SetRegionFastHelpText( &gSquadLoadoutEquipMenuRegion[ iCounter ], szSquadLoadoutMenuDescText[ SLD_MENU_EQUIP_RELOAD_PACKS + iCounter ] );
+		}
 		fCreated = TRUE;
 	}
 	else if( ( ( fShowAssignmentMenu == FALSE ) || ( fShowSquadLoadoutEquipMenu == FALSE ) ) && ( fCreated == TRUE ) )
@@ -10251,6 +10277,11 @@ void CreateDestroyMouseRegionsForSquadLoadoutCamoMenu( void )
 	{
 		DetermineBoxPositions( );
 		DefineRadioBoxRegions( ghSquadLoadoutCamoBox, gSquadLoadoutCamoMenuRegion, SquadLoadoutCamoMenuMvtCallBack, SquadLoadoutCamoMenuBtnCallback );
+		// travnik: attach the per-entry tooltip to each line's mouse region.
+		for( UINT32 iCounter = 0; iCounter < MAX_SLD_CAMO_STRING_COUNT; iCounter++ )
+		{
+			SetRegionFastHelpText( &gSquadLoadoutCamoMenuRegion[ iCounter ], szSquadLoadoutMenuDescText[ SLD_MENU_CAMO_JUNGLE + iCounter ] );
+		}
 		fCreated = TRUE;
 	}
 	else if( ( ( fShowAssignmentMenu == FALSE ) || ( fShowSquadLoadoutCamoMenu == FALSE ) ) && ( fCreated == TRUE ) )
@@ -10338,7 +10369,7 @@ void RadioMenuBtnCallback(MOUSE_REGION* pRegion, INT32 iReason)
 			fShowRadioMenu = FALSE;
 		}
 		else if ((iValue == RADIO_MENU_SCAN) && pSoldier) {
-			// ������ ������������ �������������...
+			// Логика сканирования радиостанцией...
 		}
 		else if ((iValue == RADIO_MENU_CALL_MILITIA) && pSoldier) {
 			if (g_StrategicMilitiaCall.CanCharacterCallMilitia(pSoldier)) {
@@ -10381,28 +10412,28 @@ void RadioSectorMenuBtnCallback(MOUSE_REGION* pRegion, INT32 iReason)
 
 void RadioNumberMenuBtnCallback(MOUSE_REGION* pRegion, INT32 iReason)
 {
-	// ���������� ��������� NUM_MENU_ALL ��� ������� �������, ����� �������� �������������� �����������
+	// Используем константу NUM_MENU_ALL для размера массива, чтобы избежать предупреждений компилятора
 	static const UINT16 usRadioNumbers[MilitiaCall::NUM_MENU_ALL] = { 5, 10, 15, 20, 30, 40 };
 	INT32 iValue = MSYS_GetRegionUserData(pRegion, 0);
 	SOLDIERTYPE* pSoldier = GetSelectedAssignSoldier(FALSE);
 
 	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
 	{
-		// �����������: �������� ����������� RADIO_NUMBER_MENU_CANCEL �� ��������� �� ������
+		// ИСПРАВЛЕНИЕ: Заменили ненайденную RADIO_NUMBER_MENU_CANCEL на константу из класса
 		if (iValue == MilitiaCall::NUM_MENU_CANCEL) {
 			fShowRadioNumberMenu = FALSE;
 		}
 		else if (pSoldier && g_StrategicMilitiaCall.GetRadioSelectedSector() != 0xFFFF) {
 			UINT16 usNumber = 0;
 
-			// �����������: �������� ���������� ����� 6 �� ��������� MilitiaCall::NUM_MENU_ALL
-			if (iValue == MilitiaCall::NUM_MENU_ALL) { // ���� "���"
+			// ИСПРАВЛЕНИЕ: Заменили магическое число 6 на константу MilitiaCall::NUM_MENU_ALL
+			if (iValue == MilitiaCall::NUM_MENU_ALL) { // Пулл "Все"
 				UINT16 usSelectedSector = g_StrategicMilitiaCall.GetRadioSelectedSector();
 
-				// �������� ���������� ������� ������ JA2 ��� ��������, ��� ��� ����� ������ ���������
+				// Вызываем глобальную функцию движка JA2 для подсчета, так как метод класса приватный
 				usNumber = CountAllMilitiaInSector(SECTORX(usSelectedSector), SECTORY(usSelectedSector));
 			}
-			// �����������: ���������� �������� ��������� ����� ����������
+			// ИСПРАВЛЕНИЕ: Безопасная проверка диапазона строк количества
 			else if (iValue >= 0 && iValue < MilitiaCall::NUM_MENU_ALL) {
 				usNumber = usRadioNumbers[iValue];
 			}
@@ -10411,7 +10442,7 @@ void RadioNumberMenuBtnCallback(MOUSE_REGION* pRegion, INT32 iReason)
 				g_StrategicMilitiaCall.ExecuteStrategicMilitiaCall(pSoldier, usNumber);
 			}
 
-			// ��������� ��� ������� ���� (���� ������� ����������)
+			// Закрываем всю цепочку меню (фича успешно отработала)
 			fShowRadioNumberMenu = FALSE;
 			fShowRadioSectorMenu = FALSE;
 			fShowRadioMenu = FALSE;
@@ -12318,7 +12349,9 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 
 				// travnik: Auto-Restock (Squad Loadout) sub-menu.
 				case( ASSIGN_MENU_EQUIPMENT ):
-					if( SquadLoadout::IsEnabled( ) )
+					// travnik: strategic screen only - the sector inventory pool and the
+					// map-screen merc selection are not available in tactical.
+					if( guiCurrentScreen == MAP_SCREEN && SquadLoadout::IsEnabled( ) )
 					{
 						fShowSquadLoadoutEquipMenu = TRUE;
 						fShowSquadLoadoutCamoMenu = FALSE;
@@ -12339,7 +12372,8 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 
 				// travnik: Camouflage (Squad Loadout) sub-menu.
 				case( ASSIGN_MENU_CAMO ):
-					if( SquadLoadout::IsEnabled( ) )
+					// travnik: strategic screen only (see ASSIGN_MENU_EQUIPMENT).
+					if( guiCurrentScreen == MAP_SCREEN && SquadLoadout::IsEnabled( ) )
 					{
 						fShowSquadLoadoutEquipMenu = FALSE;
 						fShowSquadLoadoutCamoMenu = TRUE;
@@ -12799,14 +12833,15 @@ void CreateSnitchBox()
 }
 
 // travnik: shared box builder for the Squad Loadout sub-menus (Auto-Restock + Camouflage).
-static void CreateSquadLoadoutMenuBox( INT32* pBox, SGPRect* pDimensions, SGPPoint* pPosition, INT32 iLineOffset, INT32 iStringStart, INT32 iStringCount )
+static void CreateSquadLoadoutMenuBox( INT32* pBox, SGPRect* pDimensions, SGPPoint* pPosition, SGPPoint* pOrigPosition, INT32 iLineOffset, INT32 iStringStart, INT32 iStringCount )
 {
 	UINT32 hStringHandle;
 	INT32 uiCounter;
 
 	// travnik: CreatePopUpBox allocates a free box slot and overwrites the handle,
-	// exactly like the other assignment sub-menus (Snitch/Radio/etc.) do.
-	pPosition->iX = OrigSquadLoadoutEquipPosition.iX;
+	// exactly like the other assignment sub-menus (Snitch/Radio/etc.) do. Use the
+	// passed-in original position so the Camo box does not reuse the Equip origin.
+	pPosition->iX = pOrigPosition->iX;
 	if( giBoxY != 0 )
 	{
 		pPosition->iY = giBoxY + ( iLineOffset * GetFontHeight( MAP_SCREEN_FONT ) );
@@ -12840,12 +12875,12 @@ static void CreateSquadLoadoutMenuBox( INT32* pBox, SGPRect* pDimensions, SGPPoi
 
 void CreateSquadLoadoutEquipBox( void )
 {
-	CreateSquadLoadoutMenuBox( &ghSquadLoadoutEquipBox, &SquadLoadoutEquipDimensions, &SquadLoadoutEquipPosition, ASSIGN_MENU_EQUIPMENT, SLD_MENU_EQUIP_RELOAD_PACKS, MAX_SLD_EQUIP_STRING_COUNT );
+	CreateSquadLoadoutMenuBox( &ghSquadLoadoutEquipBox, &SquadLoadoutEquipDimensions, &SquadLoadoutEquipPosition, &OrigSquadLoadoutEquipPosition, ASSIGN_MENU_EQUIPMENT, SLD_MENU_EQUIP_RELOAD_PACKS, MAX_SLD_EQUIP_STRING_COUNT );
 }
 
 void CreateSquadLoadoutCamoBox( void )
 {
-	CreateSquadLoadoutMenuBox( &ghSquadLoadoutCamoBox, &SquadLoadoutCamoDimensions, &SquadLoadoutCamoPosition, ASSIGN_MENU_CAMO, SLD_MENU_CAMO_JUNGLE, MAX_SLD_CAMO_STRING_COUNT );
+	CreateSquadLoadoutMenuBox( &ghSquadLoadoutCamoBox, &SquadLoadoutCamoDimensions, &SquadLoadoutCamoPosition, &OrigSquadLoadoutCamoPosition, ASSIGN_MENU_CAMO, SLD_MENU_CAMO_JUNGLE, MAX_SLD_CAMO_STRING_COUNT );
 }
 
 void CreateSnitchToggleBox()
@@ -13644,12 +13679,23 @@ void DetermineBoxPositions( void )
 		pNewPoint.iY += ( ( GetFontHeight( MAP_SCREEN_FONT ) + 2 ) * ASSIGN_MENU_EQUIPMENT );
 
 		SetBoxPosition( ghSquadLoadoutEquipBox, pNewPoint );
+		ResizeBoxToText( ghSquadLoadoutEquipBox );
+
+		// travnik: clamp to the screen bottom - on the lower roster lines (esp.
+		// 640x480 / 800x600) the box would otherwise run off the bottom edge.
+		GetBoxSize( ghSquadLoadoutEquipBox, &pDimensions );
+		if( pNewPoint.iY + pDimensions.iBottom > SCREEN_HEIGHT )
+		{
+			pNewPoint.iY = SCREEN_HEIGHT - pDimensions.iBottom;
+			if( pNewPoint.iY < 0 )
+				pNewPoint.iY = 0;
+			SetBoxPosition( ghSquadLoadoutEquipBox, pNewPoint );
+		}
+
 		SquadLoadoutEquipPosition.iX = pNewPoint.iX;
 		SquadLoadoutEquipPosition.iY = pNewPoint.iY;
 		OrigSquadLoadoutEquipPosition.iY = pNewPoint.iY;
 		OrigSquadLoadoutEquipPosition.iX = pNewPoint.iX;
-
-		ResizeBoxToText( ghSquadLoadoutEquipBox );
 	}
 
 	// travnik: Squad Loadout "Camouflage" sub-menu
@@ -13658,12 +13704,22 @@ void DetermineBoxPositions( void )
 		pNewPoint.iY += ( ( GetFontHeight( MAP_SCREEN_FONT ) + 2 ) * ASSIGN_MENU_CAMO );
 
 		SetBoxPosition( ghSquadLoadoutCamoBox, pNewPoint );
+		ResizeBoxToText( ghSquadLoadoutCamoBox );
+
+		// travnik: clamp to the screen bottom (see the Equipment box above).
+		GetBoxSize( ghSquadLoadoutCamoBox, &pDimensions );
+		if( pNewPoint.iY + pDimensions.iBottom > SCREEN_HEIGHT )
+		{
+			pNewPoint.iY = SCREEN_HEIGHT - pDimensions.iBottom;
+			if( pNewPoint.iY < 0 )
+				pNewPoint.iY = 0;
+			SetBoxPosition( ghSquadLoadoutCamoBox, pNewPoint );
+		}
+
 		SquadLoadoutCamoPosition.iX = pNewPoint.iX;
 		SquadLoadoutCamoPosition.iY = pNewPoint.iY;
 		OrigSquadLoadoutCamoPosition.iY = pNewPoint.iY;
 		OrigSquadLoadoutCamoPosition.iX = pNewPoint.iX;
-
-		ResizeBoxToText( ghSquadLoadoutCamoBox );
 	}
 
 	if ((fShowRadioMenu == TRUE) && (g_StrategicMilitiaCall.GetRadioBoxID() != -1))
@@ -15240,7 +15296,7 @@ BOOLEAN HandleAssignmentExpansionAndHighLightForRadioSectorMenu(void)
 {
 	if (fShowRadioNumberMenu)
 	{
-		// �����������: ����� ID ����� � ������ ������������ ������ �������� �� ������ ����
+		// ИСПРАВЛЕНИЕ: Берем ID бокса и индекс подсвеченной строки напрямую из класса фичи
 		INT32 hSectorBox = g_StrategicMilitiaCall.GetSectorBoxID();
 		INT32 iHighLine = g_StrategicMilitiaCall.GetSectorMenuHighLine();
 
@@ -15528,16 +15584,21 @@ void HandleShadingOfLinesForSquadLoadoutEquipMenu( void )
 		return;
 	}
 
-	// travnik: all three entries require a usable sector and at least one selected merc.
-	if( SquadLoadout::CanRestockSelectedMercs( ) )
-	{
+	// travnik: the "from packs" entry only needs a usable sector (the merc's own
+	// carried ammo); the sector entries need a usable sector AND some refillable
+	// item there, but not necessarily ammunition.
+	if( SquadLoadout::HasUsableSelectedMercs( ) )
 		UnShadeStringInBox( ghSquadLoadoutEquipBox, SLD_EQUIP_RELOAD_PACKS );
+	else
+		ShadeStringInBox( ghSquadLoadoutEquipBox, SLD_EQUIP_RELOAD_PACKS );
+
+	if( SquadLoadout::SectorHasRefillableItemsSelectedMercs( ) )
+	{
 		UnShadeStringInBox( ghSquadLoadoutEquipBox, SLD_EQUIP_RELOAD_SECTOR );
 		UnShadeStringInBox( ghSquadLoadoutEquipBox, SLD_EQUIP_AMMO_SECTOR );
 	}
 	else
 	{
-		ShadeStringInBox( ghSquadLoadoutEquipBox, SLD_EQUIP_RELOAD_PACKS );
 		ShadeStringInBox( ghSquadLoadoutEquipBox, SLD_EQUIP_RELOAD_SECTOR );
 		ShadeStringInBox( ghSquadLoadoutEquipBox, SLD_EQUIP_AMMO_SECTOR );
 	}
@@ -15572,8 +15633,8 @@ void HandleShadingOfLinesForSquadLoadoutCamoMenu( void )
 	else
 		ShadeStringInBox( ghSquadLoadoutCamoBox, SLD_CAMO_URBAN );
 
-	// travnik: "same camouflage" is only available when a merc already wears camo.
-	if( SquadLoadout::HasAnyCamoSelectedMercs( ) )
+	// travnik: "same camouflage" needs a worn camo AND a kit of that exact type.
+	if( SquadLoadout::CanApplySameCamoSelectedMercs( ) )
 	{
 		UnShadeStringInBox( ghSquadLoadoutCamoBox, SLD_CAMO_SAME );
 	}

@@ -37,6 +37,9 @@
 
 #include "Map Information.h"
 
+// travnik: reload the Squad Loadout XML config whenever the INI options reload.
+#include "Feature/SquadLoadout/SquadLoadoutXml.h"
+
 #include <vfs/Core/vfs.h>
 #include <vfs/Core/vfs_file_raii.h>
 #include <vfs/Core/File/vfs_file.h>
@@ -764,6 +767,10 @@ void LoadGameExternalOptions()
 		iniReader.ReadString("Squad Loadout", "RESTOCK_KEY", "CTRL|R", sRestockKeyBuffer, _countof(sRestockKeyBuffer));
 		gGameExternalOptions.iSquadLoadoutRestockKey = ParseKeyString(sRestockKeyBuffer);
 	}
+
+	// travnik: re-read the SquadLoadout.xml on every INI reload, so editing it
+	// (or a previously missing file) is picked up without restarting the game.
+	SquadLoadoutXml::EnsureLoaded(TRUE);
 
 	//################# System Limit Settings #################
 

@@ -2396,6 +2396,15 @@ void DistributeStatus(OBJECTTYPE* pSourceObject, OBJECTTYPE* pTargetObject, INT1
 						pSourceObject->ubNumberOfObjects--;
 						//ADB ubWeight has been removed, see comments in OBJECTTYPE
 						//pSourceObject->ubWeight = CalculateObjectWeight(pSourceObject);
+						// travnik: if the source is now empty, fully reset it. Erasing
+						// the last stack entry leaves usItem != 0 with an empty
+						// objectStack, so a later (*pSourceObject)[0] would dereference
+						// an invalid iterator (UB). initialize() clears usItem and
+						// restores the one-element objectStack.
+						if ( pSourceObject->ubNumberOfObjects == 0 )
+						{
+							pSourceObject->initialize();
+						}
 						// done!
 						break;
 					}
