@@ -133,6 +133,15 @@
     <Filter Include="BinocsRecon\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556621}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Reinforcements">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556622}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Reinforcements\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556623}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Reinforcements\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556624}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Action Items.h">
@@ -578,6 +587,9 @@
     </ClInclude>
     <ClInclude Include="..\Feature\BinocsRecon\BinocsRecon.h">
       <Filter>BinocsRecon\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Reinforcements\ReinforcementHud.h">
+      <Filter>Reinforcements\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1147,6 +1159,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\BinocsRecon\BinocsRecon.cpp">
       <Filter>BinocsRecon\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Reinforcements\ReinforcementHud.cpp">
+      <Filter>Reinforcements\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

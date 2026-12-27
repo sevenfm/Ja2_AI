@@ -46,6 +46,7 @@
 	#include "Explosion Control.h"		// added by Flugente
 
 #include "Text.h"
+#include "Feature/Reinforcements/ReinforcementHud.h"
 
 #ifdef JA2UB
 #include "Dialogue Control.h"
@@ -810,6 +811,9 @@ void RenderTopmostTacticalInterface( )
 	}
 
 	RenderAimCubeUI( );
+
+	// sevenfm_AI: render reinforcement HUD fallback / Real-Time viewport overlay
+	Reinforcements::Hud::RenderViewportOverlay( );
 
 	EndViewportOverlays( );
 
