@@ -1834,6 +1834,12 @@ void PlotPathForCharacter( SOLDIERTYPE *pCharacter, INT16 sX, INT16 sY, BOOLEAN 
 		return;
 	}
 
+	// sevenfm_AI: allow campaign mod to block plotting paths out of restricted origin sectors
+	if ( !CampaignMod::CanPlotPathFromSector( pCharacter->sSectorX, pCharacter->sSectorY ) )
+	{
+		return;
+	}
+
 	// sevenfm_AI: allow campaign mod to block travel to restricted sectors
 	{
 		CHAR16 zDenyMsg[256];
@@ -1911,6 +1917,12 @@ void PlotATemporaryPathForCharacter( SOLDIERTYPE *pCharacter, INT16 sX, INT16 sY
 
 	// is cursor allowed here?..if not..don't build temp path
 	if( !IsTheCursorAllowedToHighLightThisSector( sX, sY ) )
+	{
+		return;
+	}
+
+	// sevenfm_AI: allow campaign mod to block plotting temporary paths out of restricted origin sectors
+	if ( !CampaignMod::CanPlotPathFromSector( pCharacter->sSectorX, pCharacter->sSectorY ) )
 	{
 		return;
 	}

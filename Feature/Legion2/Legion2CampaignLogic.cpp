@@ -344,13 +344,14 @@ namespace Legion2
 			return FALSE;
 		}
 
-		void AlertSeenCivGroupInSector(SOLDIERTYPE* pTriggerSoldier, UINT8 ubCivGroup, BOOLEAN fSetGlobal100)
+		void AlertSeenCivGroupInSector(SOLDIERTYPE* pTriggerSoldier, UINT8 ubCivGroup, BOOLEAN fSetGlobal100, BOOLEAN fRequireLOS = TRUE)
 		{
 			for (UINT8 ubLoop = gTacticalStatus.Team[CIV_TEAM].bFirstID; ubLoop <= gTacticalStatus.Team[CIV_TEAM].bLastID; ++ubLoop)
 			{
 				SOLDIERTYPE* pGoon = MercPtrs[ubLoop];
 				if (pGoon != nullptr && pGoon->ubCivilianGroup == ubCivGroup && pGoon->bActive && pGoon->bInSector &&
-					pGoon->stats.bLife >= OKLIFE && pGoon->aiData.bOppList[pTriggerSoldier->ubID] == SEEN_CURRENTLY)
+					pGoon->stats.bLife >= OKLIFE &&
+					(!fRequireLOS || pGoon->aiData.bOppList[pTriggerSoldier->ubID] == SEEN_CURRENTLY))
 				{
 					MakeCivHostile(pGoon);
 					if (fSetGlobal100)
@@ -583,8 +584,8 @@ namespace Legion2
 	{
 		RunCheckFactScript(usFact, ubProfileID);
 
-		// Legion 2 fact range 369..435 must not fall through to vanilla 1.13's colliding 369..376 switch cases.
-		if (usFact >= FACT_BILLY_DEAD && usFact <= FACT_J3_TRAVEL_ALLOWED && usFact != FACT_L2_MOBILE_RESTRICTIONS_VIEWED)
+		// Legion 2 fact range 369..481 must not fall through to vanilla 1.13's colliding 369..376 switch cases.
+		if (usFact >= FACT_BILLY_DEAD && usFact <= 481u && usFact != FACT_L2_MOBILE_RESTRICTIONS_VIEWED)
 		{
 			return TRUE;
 		}
@@ -1070,6 +1071,14 @@ namespace Legion2
 			{
 				ShowKomunikatMessageBox(14u, OnTimeLimitExpiredCallback);
 			}
+			// Original Legion 2 also dispatches EVENT_DAY_LIMIT_END (91) to Legion2_GameEventHook.lua.
+			RunStrategicEventScript(
+				pEvent->ubCallbackID,
+				pEvent->uiTimeStamp,
+				pEvent->uiTimeOffset,
+				pEvent->ubEventType,
+				pEvent->ubFlags,
+				pEvent->uiParam);
 			return TRUE;
 		}
 
@@ -1087,20 +1096,84 @@ namespace Legion2
 		return FALSE;
 	}
 
-	BOOLEAN GetCustomHistoryTextLogic(UINT8 ubCode, UINT8, INT16, INT16, STR16 pBuf, UINT32 uiBufChars)
+	BOOLEAN GetCustomHistoryTextLogic(UINT8 ubCode, UINT8 ubSecondCode, INT16, INT16, STR16 pBuf, UINT32 uiBufChars)
 	{
 		if (pBuf == nullptr || uiBufChars == 0u)
 		{
 			return FALSE;
 		}
 
-		if (ubCode >= HISTORY_OFFICER_KILL && ubCode <= HISTORY_LEGION2_LAST)
+		const Legion2XmlTables& tables = GetRuntime().xmlTables;
+
+		if (ubCode == HISTORY_ACCEPTED_ASSIGNMENT_FROM_ENRICO)
 		{
-			const UINT32 uiIdx = static_cast<UINT32>(ubCode - HISTORY_OFFICER_KILL);
-			const CHAR16* pText = GetHistoryText(GetRuntime().xmlTables, uiIdx);
+			const CHAR16* pText = GetHistoryText(tables, 4u);
 			if (pText != nullptr)
 			{
 				std::wcsncpy(pBuf, pText, uiBufChars - 1u);
+				pBuf[uiBufChars - 1u] = 0;
+				return TRUE;
+			}
+			return FALSE;
+		}
+
+		if (ubCode == HISTORY_TALKED_TO_MINER)
+		{
+			pBuf[0] = 0;
+			return TRUE;
+		}
+
+		if ((ubCode == HISTORY_LOST_BOXING || ubCode == HISTORY_WON_BOXING ||
+			 ubCode == HISTORY_DISQUALIFIED_BOXING || ubCode == HISTORY_NPC_KILLED ||
+			 ubCode == HISTORY_MERC_KILLED_CHARACTER) &&
+			gLuaGlobal[426].fGlobalLuaBool == TRUE && ubSecondCode == PROFILE_FACE_SWAP_NPC)
+		{
+			if (!tables.mercNames.empty() && tables.mercNames[0].szNickName[0] != 0)
+			{
+				std::swprintf(pBuf, uiBufChars, HistoryName[ubCode].sHistory, tables.mercNames[0].szNickName);
+				pBuf[uiBufChars - 1u] = 0;
+				return TRUE;
+			}
+			return FALSE;
+		}
+
+		if (ubCode >= HISTORY_OFFICER_KILL && ubCode <= HISTORY_LEGION2_LAST)
+		{
+			UINT32 uiIdx = static_cast<UINT32>(ubCode - HISTORY_OFFICER_KILL);
+			if (ubCode == HISTORY_LEGION2_LAST)
+			{
+				if (ubSecondCode > 0u)
+				{
+					uiIdx = static_cast<UINT32>(ubSecondCode);
+				}
+				else if (GetRuntime().iPendingHistoryLogId >= 0)
+				{
+					uiIdx = static_cast<UINT32>(GetRuntime().iPendingHistoryLogId);
+				}
+			}
+
+			const CHAR16* pText = GetHistoryText(tables, uiIdx);
+			if (pText != nullptr)
+			{
+				const CHAR16* pNick = (ubSecondCode < NUM_PROFILES) ? gMercProfiles[ubSecondCode].zNickname : L"";
+				if (uiIdx == 62u && std::wcsstr(pText, L"%s") != nullptr)
+				{
+					std::swprintf(pBuf, uiBufChars, pText, pNick, pNick);
+				}
+				else if (uiIdx == 75u && std::wcsstr(pText, L"%s") != nullptr)
+				{
+					std::swprintf(pBuf, uiBufChars, pText, pNick, gLuaGlobal[105].iGlobalLuaVal);
+				}
+				else if ((uiIdx == 59u || uiIdx == 63u || uiIdx == 72u ||
+						  uiIdx == 78u || uiIdx == 83u || uiIdx == 84u) &&
+						 std::wcsstr(pText, L"%s") != nullptr)
+				{
+					std::swprintf(pBuf, uiBufChars, pText, pNick);
+				}
+				else
+				{
+					std::wcsncpy(pBuf, pText, uiBufChars - 1u);
+				}
 				pBuf[uiBufChars - 1u] = 0;
 				return TRUE;
 			}
@@ -1127,7 +1200,7 @@ namespace Legion2
 			default: break;
 		}
 
-		if (gWorldSectorX == 15 && gWorldSectorY == MAP_ROW_P && gbWorldSectorZ == 0 &&
+		if (szOverride == nullptr && gWorldSectorX == 15 && gWorldSectorY == MAP_ROW_P && gbWorldSectorZ == 0 &&
 			StrategicMap[CALCULATE_STRATEGIC_INDEX(15, MAP_ROW_P)].fEnemyControlled)
 		{
 			szOverride = "NPCDATA\\ALT_P15_GROUP.EDT";
@@ -1317,16 +1390,14 @@ namespace Legion2
 			return;
 		}
 
-		// Sync per-sector civ group hostility from Legion2SaveState into gTacticalStatus.
+		// Sync per-sector civ group hostility from Legion2SaveState into gTacticalStatus BEFORE civs spawn.
+		// Resetting non-hostile groups prevents hostility in one sector from leaking into peaceful sectors.
 		const UINT8 ubSec = static_cast<UINT8>(SECTOR(sMapX, sMapY));
 		const Legion2SaveState& st = GetRuntime().saveState;
 		const UINT32 uiLimit = (NUM_CIV_GROUPS < MAX_CIV_GROUPS) ? static_cast<UINT32>(NUM_CIV_GROUPS) : MAX_CIV_GROUPS;
 		for (UINT32 g = 1u; g < uiLimit; ++g)
 		{
-			if (st.ubAtakSektor[ubSec][g] >= CIV_GROUP_WILL_BECOME_HOSTILE)
-			{
-				gTacticalStatus.fCivGroupHostile[g] = st.ubAtakSektor[ubSec][g];
-			}
+			gTacticalStatus.fCivGroupHostile[g] = st.ubAtakSektor[ubSec][g];
 		}
 	}
 
@@ -1564,18 +1635,7 @@ namespace Legion2
 			return;
 		}
 
-		// Mirror hostility into AtakSektor2 when a hostile civ group sees an opponent.
 		const UINT8 ubSec = static_cast<UINT8>(SECTOR(gWorldSectorX, gWorldSectorY));
-		if (pObserver->ubCivilianGroup > NON_CIV_GROUP &&
-			pObserver->ubCivilianGroup < NUM_CIV_GROUPS &&
-			pObserver->ubCivilianGroup < MAX_CIV_GROUPS)
-		{
-			if (gTacticalStatus.fCivGroupHostile[pObserver->ubCivilianGroup] >= CIV_GROUP_HOSTILE)
-			{
-				GetRuntime().saveState.ubAtakSektor[ubSec][pObserver->ubCivilianGroup] = CIV_GROUP_HOSTILE;
-			}
-		}
-
 		if (pSeen->bTeam != OUR_TEAM)
 		{
 			return;
@@ -1769,6 +1829,13 @@ namespace Legion2
 		// Called from CivilianGroupMemberChangesSides (pAttacker == nullptr).
 		if (pAttacker == nullptr)
 		{
+			if (gbWorldSectorZ == 0 && gWorldSectorX >= 1 && gWorldSectorX <= 16 && gWorldSectorY >= 1 && gWorldSectorY <= 16 &&
+				pAttacked->ubCivilianGroup > NON_CIV_GROUP && pAttacked->ubCivilianGroup < MAX_CIV_GROUPS)
+			{
+				const UINT8 ubSec = static_cast<UINT8>(SECTOR(gWorldSectorX, gWorldSectorY));
+				GetRuntime().saveState.ubAtakSektor[ubSec][pAttacked->ubCivilianGroup] = CIV_GROUP_HOSTILE;
+			}
+
 			if (pAttacked->ubCivilianGroup == UNNAMED_CIV_GROUP_58)
 			{
 				SOLDIERTYPE* pKingpin = FindSoldierByProfileID(KINGPIN, FALSE);
@@ -1928,27 +1995,65 @@ namespace Legion2
 		}
 
 		const INT32* g = GetRuntime().options.iDoorGridno;
-		if (gWorldSectorX == 15 && gWorldSectorY == MAP_ROW_J && gbWorldSectorZ == 0 &&
-			(pSoldier->sGridNo == g[0] || pSoldier->sGridNo == g[1]))
+		UINT16 usRoom = 0u;
+		const BOOLEAN fInRoom = InARoom(pSoldier->sGridNo, &usRoom);
+
+		// J15 (Flint room 10 or door gridnos 0..1) -> group 48
+		if ((fInRoom && gWorldSectorX == 15 && gWorldSectorY == MAP_ROW_J && usRoom == 10u) ||
+			(gWorldSectorX == 15 && gWorldSectorY == MAP_ROW_J && gbWorldSectorZ == 0 &&
+			 (pSoldier->sGridNo == g[0] || pSoldier->sGridNo == g[1])))
 		{
 			AlertSeenCivGroupInSector(pSoldier, UNNAMED_CIV_GROUP_48, FALSE);
 		}
 
-		if (gubQuest[QUEST_SIERZANT] != QUESTDONE &&
-			gWorldSectorX == 12 && gWorldSectorY == MAP_ROW_G && gbWorldSectorZ == 0)
+		// G12 (Chris rooms 40/42 or door gridnos 2..6 while QUEST_SIERZANT not done) -> group 230
+		if (gubQuest[QUEST_SIERZANT] != QUESTDONE)
 		{
-			if (pSoldier->sGridNo == g[2] || pSoldier->sGridNo == g[3] ||
-				pSoldier->sGridNo == g[4] || pSoldier->sGridNo == g[5] ||
-				PythSpacesAway(pSoldier->sGridNo, g[6]) < 4)
+			if ((fInRoom && gWorldSectorX == 12 && gWorldSectorY == MAP_ROW_G && (usRoom == 40u || usRoom == 42u)) ||
+				(gWorldSectorX == 12 && gWorldSectorY == MAP_ROW_G && gbWorldSectorZ == 0 &&
+				 (pSoldier->sGridNo == g[2] || pSoldier->sGridNo == g[3] ||
+				  pSoldier->sGridNo == g[4] || pSoldier->sGridNo == g[5] ||
+				  PythSpacesAway(pSoldier->sGridNo, g[6]) < 4)))
 			{
 				AlertSeenCivGroupInSector(pSoldier, UNNAMED_CIV_GROUP_230, TRUE);
 			}
 		}
 
-		if (gWorldSectorX == 10 && gWorldSectorY == MAP_ROW_O && gbWorldSectorZ == 0 &&
-			(pSoldier->sGridNo == g[7] || pSoldier->sGridNo == g[8]))
+		// O10 (Flint2 room 7 or door gridnos 7..8) -> group 48
+		if ((fInRoom && gWorldSectorX == 10 && gWorldSectorY == MAP_ROW_O && usRoom == 7u) ||
+			(gWorldSectorX == 10 && gWorldSectorY == MAP_ROW_O && gbWorldSectorZ == 0 &&
+			 (pSoldier->sGridNo == g[7] || pSoldier->sGridNo == g[8])))
 		{
 			AlertSeenCivGroupInSector(pSoldier, UNNAMED_CIV_GROUP_48, FALSE);
+		}
+
+		// N10 (Soldier room 73 or door gridno 9) -> group 57 (NO LOS required in original Legion 2)
+		if ((fInRoom && gWorldSectorX == 10 && gWorldSectorY == MAP_ROW_N && usRoom == 73u) ||
+			(gWorldSectorX == 10 && gWorldSectorY == MAP_ROW_N && gbWorldSectorZ == 0 && pSoldier->sGridNo == g[9]))
+		{
+			AlertSeenCivGroupInSector(pSoldier, UNNAMED_CIV_GROUP_57, FALSE, FALSE);
+		}
+
+		// B4 (Ash doors 12..17, or rooms 21/10 with doors 18..19) -> group 231
+		if (gWorldSectorX == 4 && gWorldSectorY == MAP_ROW_B && gbWorldSectorZ == 0)
+		{
+			const bool fOuterDoor = (pSoldier->sGridNo == g[12] || pSoldier->sGridNo == g[13] ||
+				pSoldier->sGridNo == g[14] || pSoldier->sGridNo == g[15] ||
+				pSoldier->sGridNo == g[16] || pSoldier->sGridNo == g[17]);
+			const bool fInnerDoor = (fInRoom && (usRoom == 21u || usRoom == 10u) &&
+				(pSoldier->sGridNo == g[18] || pSoldier->sGridNo == g[19]));
+			if (fOuterDoor || fInnerDoor)
+			{
+				AlertSeenCivGroupInSector(pSoldier, UNNAMED_CIV_GROUP_231, FALSE);
+			}
+		}
+
+		// L2/L3 (L2 rooms 16/17 when gLuaGlobal[117], or L3 doors 20..21) -> group 106
+		if ((gLuaGlobal[117].fGlobalLuaBool == TRUE && fInRoom && gWorldSectorX == 2 && gWorldSectorY == MAP_ROW_L && (usRoom == 16u || usRoom == 17u)) ||
+			(gWorldSectorX == 3 && gWorldSectorY == MAP_ROW_L && gbWorldSectorZ == 0 &&
+			 (pSoldier->sGridNo == g[20] || pSoldier->sGridNo == g[21])))
+		{
+			AlertSeenCivGroupInSector(pSoldier, UNNAMED_CIV_GROUP_106, FALSE);
 		}
 	}
 
@@ -2066,16 +2171,32 @@ namespace Legion2
 
 	BOOLEAN ResolveCustomDialogueFileLogic(UINT8 ubProfileID, UINT16, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize)
 	{
-		if (fWavFile || szFileName == nullptr || uiBufSize == 0u)
+		if (szFileName == nullptr || uiBufSize == 0u)
 		{
 			return FALSE;
 		}
 		if (!fIsNpcDialogue)
 		{
-			if (GetRuntime().uiActiveCustomDialogueProfile == ubProfileID)
+			Legion2Runtime& rt = GetRuntime();
+			if (fWavFile)
+			{
+				// Suppress vanilla merc speech sample when Legion 2 sets gLuaGlobal[665] (text-only scripted dialogue).
+				if (gLuaGlobal[665].fGlobalLuaBool == TRUE)
+				{
+					gLuaGlobal[665].fGlobalLuaBool = FALSE;
+					szFileName[0] = '\0';
+					return TRUE;
+				}
+				return FALSE;
+			}
+
+			if (rt.uiActiveCustomDialogueProfile == ubProfileID || gLuaGlobal[666].fGlobalLuaBool == TRUE)
 			{
 				char szCand[MAX_PATH];
 				std::snprintf(szCand, sizeof(szCand), "MERCEDT\\Legion2_%03u.EDT", static_cast<unsigned>(ubProfileID));
+				// Consume flags when the queued dialogue is actually dequeued by HandleDialogue().
+				rt.uiActiveCustomDialogueProfile = NO_PROFILE;
+				gLuaGlobal[666].fGlobalLuaBool = FALSE;
 				if (FileExists(szCand))
 				{
 					std::strncpy(szFileName, szCand, uiBufSize - 1u);
@@ -2083,6 +2204,10 @@ namespace Legion2
 					return TRUE;
 				}
 			}
+			return FALSE;
+		}
+		if (fWavFile)
+		{
 			return FALSE;
 		}
 
@@ -2157,60 +2282,14 @@ namespace Legion2
 		pDst->ubTriggerNPCRec = ov.ubTriggerNPCRec;
 		pDst->usSetFactTrue = ov.usSetFactTrue;
 		pDst->usGiftItem = ov.usGiftItem;
-		pDst->usGoToGridNo = ov.usGoToGridno;
+		pDst->usGoToGridNo = ov.sGoToGridNo;
 		pDst->sActionData = ov.sActionData;
 	}
 
-	BOOLEAN CanTravelToSectorLogic(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN, CHAR16* szDenyMsg, UINT32 uiBufChars)
+	BOOLEAN CanTravelToSectorLogic(INT16, INT16, INT8, BOOLEAN, CHAR16*, UINT32)
 	{
-		if (bSectorZ != 0)
-		{
-			return TRUE;
-		}
-
-		const Legion2Options& opt = GetRuntime().options;
-		BOOLEAN fBlocked = FALSE;
-		UINT32 uiMsgIdx = 0u;
-
-		if (sSectorX == 3 && sSectorY == MAP_ROW_L && opt.fTravelRestrictL3 && !CheckFact(FACT_L3_TRAVEL_ALLOWED, 0))
-		{
-			fBlocked = TRUE;
-			uiMsgIdx = 24u;
-		}
-		else if (sSectorX == 3 && sSectorY == MAP_ROW_K && opt.fTravelRestrictK3 && !CheckFact(FACT_K3_TRAVEL_ALLOWED, 0))
-		{
-			fBlocked = TRUE;
-			uiMsgIdx = 25u;
-		}
-		else if (sSectorX == 3 && sSectorY == MAP_ROW_M && opt.fTravelRestrictM3 && !CheckFact(FACT_M3_TRAVEL_ALLOWED, 0))
-		{
-			fBlocked = TRUE;
-			uiMsgIdx = 26u;
-		}
-		else if (sSectorX == 1 && sSectorY == MAP_ROW_L && opt.fTravelRestrictL1 && !CheckFact(FACT_L1_TRAVEL_ALLOWED, 0))
-		{
-			fBlocked = TRUE;
-			uiMsgIdx = 27u;
-		}
-		else if (sSectorX == 3 && sSectorY == MAP_ROW_J && opt.fTravelRestrictJ3 && !CheckFact(FACT_J3_TRAVEL_ALLOWED, 0))
-		{
-			fBlocked = TRUE;
-			uiMsgIdx = 28u;
-		}
-
-		if (fBlocked)
-		{
-			if (szDenyMsg != nullptr && uiBufChars > 0u)
-			{
-				const CHAR16* pMsg = GetKomunikatText(GetRuntime().xmlTables, uiMsgIdx);
-				if (pMsg != nullptr)
-				{
-					std::wcsncpy(szDenyMsg, pMsg, uiBufChars - 1u);
-					szDenyMsg[uiBufChars - 1u] = 0;
-				}
-			}
-			return FALSE;
-		}
+		// Original Legion 2 allows plotting travel INTO border sectors (K3/L3/M3/L1/J3) and only blocks plotting
+		// strategic paths OUT of border checkpoint sectors K3/L3/M3 (handled by CanPlotPathFromSector).
 		return TRUE;
 	}
 

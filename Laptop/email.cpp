@@ -526,7 +526,8 @@ void HandleEmail( void )
 	UpDateMessageRecordList( );
 
 	// does email list need to be draw, or can be drawn
-	if( ( (!fDisplayMessageFlag)&&(!fNewMailFlag) && ( !fDeleteMailFlag ) )&&( fEmailListBeenDrawAlready == FALSE ) )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( ( (!fDisplayMessageFlag)&&(!(fNewMailFlag && CampaignMod::CanReceiveNewEmail())) && ( !fDeleteMailFlag ) )&&( fEmailListBeenDrawAlready == FALSE ) )
 	{
 		DisplayEmailList();
 		fEmailListBeenDrawAlready = TRUE;
@@ -2890,7 +2891,8 @@ BOOLEAN DisplayDeleteNotice(EmailPtr pMail)
 
 	// invalidate screen area, for refresh
 
-	if( ! fNewMailFlag )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( !(fNewMailFlag && CampaignMod::CanReceiveNewEmail()) )
 	{
 		// draw buttons
 	MarkButtonsDirty( );

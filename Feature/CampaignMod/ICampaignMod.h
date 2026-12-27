@@ -246,6 +246,12 @@ namespace CampaignMod
 			(void)uiBufChars;
 			return TRUE;
 		}
+		virtual BOOLEAN CanPlotPathFromSector(INT16 sFromX, INT16 sFromY) const noexcept
+		{
+			(void)sFromX;
+			(void)sFromY;
+			return TRUE;
+		}
 		virtual BOOLEAN GetCustomCreatureLairSector(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) const noexcept
 		{
 			(void)pubSector;

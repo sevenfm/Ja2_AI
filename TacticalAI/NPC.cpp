@@ -2243,6 +2243,9 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 					case RAY:
 					case OLGA:
 					case TYRONE:
+						// sevenfm_AI: allow campaign mod to skip vanilla assassin hostility for Olga slot
+						if ( ubNPC == OLGA && !CampaignMod::AllowVanillaNpcDeathEffects( OLGA ) )
+							break;
 						// Start combat etc
 						DebugAI(AI_MSG_INFO, pNPC, String("CancelAIAction: NPC converse"));
 						CancelAIAction( pNPC, TRUE );

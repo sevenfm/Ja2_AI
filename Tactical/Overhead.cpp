@@ -4919,7 +4919,7 @@ SOLDIERTYPE * CivilianGroupMemberChangesSides( SOLDIERTYPE * pAttacked )
         }
 
         // sevenfm_AI: notify active campaign mod when a civilian group is attacked
-        CampaignMod::OnCivilianGroupAttacked( NULL, pAttacked );
+        CampaignMod::OnCivilianGroupAttacked( NULL, pNewAttacked );
 
         AddStrategicEvent( EVENT_MAKE_CIV_GROUP_HOSTILE_ON_NEXT_SECTOR_ENTRANCE, GetWorldTotalMin() + 300, pNewAttacked->ubCivilianGroup );
         gTacticalStatus.fCivGroupHostile[ pNewAttacked->ubCivilianGroup ] = CIV_GROUP_WILL_EVENTUALLY_BECOME_HOSTILE;

@@ -2363,6 +2363,9 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 #endif		
 		}
 
+		// sevenfm_AI: sync active campaign mod sector state before EnterSector spawns civilians
+		CampaignMod::OnSectorEntered( sMapX, sMapY, bMapZ );
+
 		//Load and enter the new sector
 		if( EnterSector( gWorldSectorX, gWorldSectorY, bMapZ ) )
 		{
@@ -2481,9 +2484,6 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 			}
 
 		}
-
-		// sevenfm_AI: notify active campaign mod after entering sector
-		CampaignMod::OnSectorEntered( sMapX, sMapY, bMapZ );
 
 		return( TRUE );
 }

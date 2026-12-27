@@ -203,6 +203,68 @@ namespace Legion2
 				pProfile->bInvNumber[iSlot] = static_cast<UINT8>(iNum);
 			}
 		}
+
+		// Ported from original Legion 2 legion cfg.cpp:576-849 (GEN2 randomized stat generator).
+		void ApplyGen2Stats(MERCPROFILESTRUCT* pProfile, INT32 iLevel)
+		{
+			const INT8 bExp = (iLevel >= 1 && iLevel <= 10) ? static_cast<INT8>(iLevel) : static_cast<INT8>(1);
+			pProfile->bExpLevel = bExp;
+
+			const INT8 bBase = static_cast<INT8>(((iLevel == 1) ? 53 : 51) + (4 * bExp));
+			const INT8 bLowBase = static_cast<INT8>(10 + (4 * bExp));
+			const INT8 bSniperBase = static_cast<INT8>(((iLevel == 1) ? 57 : 55) + (4 * bExp));
+			const INT8 bPar1 = (pProfile->bSkillTraits[0] == SNIPER_NT) ? bSniperBase : bBase;
+			const INT8 bPar2 = (pProfile->bSkillTraits[0] == AMBIDEXTROUS_NT) ? bSniperBase : bBase;
+
+			const UINT32 uiLifeExtra = (iLevel == 1) ? 8u : 9u;
+			const UINT32 uiAgiExtra = (iLevel >= 1 && iLevel <= 3) ? 6u : 8u;
+			const UINT32 uiOtherExtra = (iLevel >= 1 && iLevel <= 7) ? 6u : 8u;
+
+			pProfile->bLifeMax = static_cast<INT8>(bBase + Random(9) + Random(uiLifeExtra));
+			pProfile->bLife = pProfile->bLifeMax;
+			pProfile->bAgility = static_cast<INT8>(bBase + Random(9) + Random(uiAgiExtra));
+			pProfile->bDexterity = static_cast<INT8>(bPar2 + Random(9) + Random(uiOtherExtra));
+			pProfile->bMarksmanship = static_cast<INT8>(bPar1 + Random(9) + Random(uiOtherExtra));
+			pProfile->bMedical = static_cast<INT8>(((iLevel == 2) ? bLowBase : bBase) + Random(9) + Random(uiOtherExtra));
+			pProfile->bMechanical = static_cast<INT8>(((iLevel == 1 || iLevel == 2) ? bLowBase : bBase) + Random(9) + Random(uiOtherExtra));
+			pProfile->bExplosive = static_cast<INT8>(((iLevel == 1 || iLevel == 2) ? bLowBase : bBase) + Random(9) + Random(uiOtherExtra));
+			pProfile->bLeadership = static_cast<INT8>(((iLevel == 1) ? bLowBase : bBase) + Random(9) + Random(uiOtherExtra));
+			pProfile->bStrength = static_cast<INT8>(bBase + Random(9) + Random(uiOtherExtra));
+			pProfile->bWisdom = static_cast<INT8>(bBase + Random(9) + Random(uiOtherExtra));
+		}
+
+		// Original Legion 2 legion cfg.cpp:977-1007 non-contiguous BodyType INI code mapping.
+		INT32 MapLegion2BodyType(INT32 iCode) noexcept
+		{
+			switch (iCode)
+			{
+				case 0:  return REGMALE;
+				case 1:  return BIGMALE;
+				case 2:  return STOCKYMALE;
+				case 3:  return REGFEMALE;
+				case 4:  return ADULTFEMALEMONSTER;
+				case 5:  return AM_MONSTER;
+				case 6:  return YAF_MONSTER;
+				case 7:  return YAM_MONSTER;
+				case 8:  return LARVAE_MONSTER;
+				case 9:  return INFANT_MONSTER;
+				case 10: return QUEENMONSTER;
+				case 11: return FATCIV;
+				case 12: return MANCIV;
+				case 13: return DRESSCIV;
+				case 14: return HATKIDCIV;
+				case 15: return KIDCIV;
+				case 16: return COW;
+				case 17: return CROW;
+				case 18: return ROBOTNOWEAPON;
+				case 19: return BLOODCAT;
+				case 20: return HUMVEE;
+				case 21: return ELDORADO;
+				case 22: return ICECREAMTRUCK;
+				case 23: return JEEP;
+				default: return -1;
+			}
+		}
 #endif
 	}
 
@@ -446,6 +508,15 @@ namespace Legion2
 		{
 			pProfile->ubCivilianGroup = static_cast<UINT8>(val);
 		}
+		else
+		{
+			pProfile->ubCivilianGroup = NON_CIV_GROUP;
+		}
+
+		if (ReadIniBool(ini, szSection, "GEN2", FALSE))
+		{
+			ApplyGen2Stats(pProfile, ReadIniInt(ini, szSection, "GEN2_ExpLevel", 1));
+		}
 
 		// Core attributes
 		val = ReadIniInt(ini, szSection, "Life", -1);         if (val >= 0) pProfile->bLife = static_cast<INT8>(val);
@@ -469,9 +540,10 @@ namespace Legion2
 		val = ReadIniInt(ini, szSection, "Sex", -1);          if (val >= 0 && val <= 1) pProfile->bSex = static_cast<INT8>(val);
 
 		val = ReadIniInt(ini, szSection, "BodyType", -1);
-		if (val >= 0 && val < TOTALBODYTYPES)
+		const INT32 iMappedBody = MapLegion2BodyType(val);
+		if (iMappedBody >= 0 && iMappedBody < TOTALBODYTYPES)
 		{
-			pProfile->ubBodyType = static_cast<UINT8>(val);
+			pProfile->ubBodyType = static_cast<UINT8>(iMappedBody);
 		}
 
 		// Appearance palettes
@@ -507,7 +579,7 @@ namespace Legion2
 		val = ReadIniInt(ini, szSection, "Attitude", -1);            if (val >= 0) pProfile->bAttitude = static_cast<INT8>(val);
 		val = ReadIniInt(ini, szSection, "Sexist", -1);              if (val >= 0) pProfile->bSexist = static_cast<INT8>(val);
 		val = ReadIniInt(ini, szSection, "Evolution", -1);           if (val >= 0) pProfile->bEvolution = static_cast<INT8>(val);
-		val = ReadIniInt(ini, szSection, "BaseMorale", -1);          if (val >= 0) pProfile->bTownAttachment = static_cast<INT8>(val);
+		val = ReadIniInt(ini, szSection, "BaseMorale", -1);          if (val >= 0) pProfile->bBaseMorale = static_cast<INT8>(val);
 
 		val = ReadIniInt(ini, szSection, "MedicalDeposit", -1);
 		if (val >= 0)
@@ -528,17 +600,19 @@ namespace Legion2
 		val = ReadIniInt(ini, szSection, "Bi-WeeklySalary", -1); if (val >= 0) pProfile->uiBiWeeklySalary = static_cast<UINT32>(val);
 		val = ReadIniInt(ini, szSection, "NeedForSleep", -1);    if (val >= 0) pProfile->ubNeedForSleep = static_cast<UINT8>(val);
 		val = ReadIniInt(ini, szSection, "DeathRate", -1);       if (val >= 0) pProfile->bDeathRate = static_cast<INT8>(val);
-		val = ReadIniInt(ini, szSection, "Friendly", -1);        if (val >= 0) pProfile->usApproachFactor[0] = static_cast<UINT16>(val);
-		val = ReadIniInt(ini, szSection, "Recruit", -1);         if (val >= 0) pProfile->usApproachFactor[2] = static_cast<UINT16>(val);
-		val = ReadIniInt(ini, szSection, "Threaten", -1);        if (val >= 0) pProfile->usApproachFactor[3] = static_cast<UINT16>(val);
-		val = ReadIniInt(ini, szSection, "MISC_FLAG1", -1);      if (val >= 0) pProfile->ubMiscFlags = static_cast<UINT8>(val);
-		val = ReadIniInt(ini, szSection, "MISC_FLAG2", -1);      if (val >= 0) pProfile->ubMiscFlags2 = static_cast<UINT8>(val);
-		val = ReadIniInt(ini, szSection, "MISC_FLAG3", -1);      if (val >= 0) pProfile->ubMiscFlags3 = static_cast<UINT32>(val);
+		val = ReadIniInt(ini, szSection, "Friendly", -1);        if (val >= 0) pProfile->bFriendlyOrDirectDefaultResponseUsedRecently = static_cast<INT8>(val);
+		val = ReadIniInt(ini, szSection, "Recruit", -1);         if (val >= 0) pProfile->bRecruitDefaultResponseUsedRecently = static_cast<INT8>(val);
+		val = ReadIniInt(ini, szSection, "Threaten", -1);        if (val >= 0) pProfile->bThreatenDefaultResponseUsedRecently = static_cast<INT8>(val);
+		val = ReadIniInt(ini, szSection, "MISC_FLAG1", -1);      if (val >= 0 && val <= 7) pProfile->ubMiscFlags = static_cast<UINT8>(1u << val);
+		val = ReadIniInt(ini, szSection, "MISC_FLAG2", -1);      if (val >= 0 && val <= 6) pProfile->ubMiscFlags2 = static_cast<UINT8>(1u << val);
+		val = ReadIniInt(ini, szSection, "MISC_FLAG3", -1);      if (val >= 0 && val <= 7) pProfile->ubMiscFlags3 = static_cast<UINT32>(1u << val);
 
 		// Inventory slots
 		ApplyProfileSlotItem(pProfile, HELMETPOS, ini, szSection, "HELMET");
 		ApplyProfileSlotItem(pProfile, VESTPOS, ini, szSection, "VEST2");
 		ApplyProfileSlotItem(pProfile, LEGPOS, ini, szSection, "LEG");
+		ApplyProfileSlotItem(pProfile, HEAD1POS, ini, szSection, "HEAD1");
+		ApplyProfileSlotItem(pProfile, HEAD2POS, ini, szSection, "HEAD2");
 		ApplyProfileSlotItem(pProfile, HANDPOS, ini, szSection, "HAND");
 		ApplyProfileSlotItem(pProfile, SECONDHANDPOS, ini, szSection, "SECOND_HAND");
 		ApplyProfileSlotItem(pProfile, BIGPOCK1POS, ini, szSection, "BIGPOCK1");
@@ -554,8 +628,10 @@ namespace Legion2
 		ApplyProfileSlotItem(pProfile, SMALLPOCK7POS, ini, szSection, "SMALLPOCK7");
 		ApplyProfileSlotItem(pProfile, SMALLPOCK8POS, ini, szSection, "SMALLPOCK8");
 
-		// Sector placement (fixed or 1-of-4 random)
-		if (!ReadIniBool(ini, szSection, "Sector_Random", FALSE))
+		// Sector placement (fixed or 1-of-N random via RANDOM_SECTOR / RANDOM_SECTOR_VAL)
+		const BOOLEAN fRandSector = ReadIniBool(ini, szSection, "RANDOM_SECTOR", FALSE) ||
+			ReadIniBool(ini, szSection, "Sector_Random", FALSE);
+		if (!fRandSector)
 		{
 			val = ReadIniInt(ini, szSection, "SectorX", 0);
 			if (val > 0 && val <= 16) pProfile->sSectorX = static_cast<INT16>(val);
@@ -574,7 +650,9 @@ namespace Legion2
 		}
 		else
 		{
-			const UINT32 pick = Random(4) + 1u;
+			INT32 iRandCount = ReadIniInt(ini, szSection, "RANDOM_SECTOR_VAL", 4);
+			if (iRandCount < 1) iRandCount = 1;
+			const UINT32 pick = Random(static_cast<UINT32>(iRandCount)) + 1u;
 			char kX[32], kY[32], kZ[32], kG[32];
 			std::snprintf(kX, sizeof(kX), "SectorX_Random%u", pick);
 			std::snprintf(kY, sizeof(kY), "SectorY_Random%u", pick);

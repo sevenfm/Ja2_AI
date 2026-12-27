@@ -144,7 +144,8 @@ namespace Legion2
 
 			// Disable vanilla Arulco-specific story mechanics in Legion 2.
 			BOOLEAN AllowVanillaMeanwhiles() const noexcept override { return FALSE; }
-			BOOLEAN AllowVanillaLoyaltyEvents() const noexcept override { return FALSE; }
+			// Legion 2 uses its own StrategicTownLoyalty.lua via HandleGlobalLoyaltyEvent -> LuaHandleGlobalLoyaltyEvent.
+			BOOLEAN AllowVanillaLoyaltyEvents() const noexcept override { return TRUE; }
 			BOOLEAN AllowVanillaQueenEndgame() const noexcept override { return FALSE; }
 			BOOLEAN AllowVanillaWardenAI() const noexcept override { return FALSE; }
 			BOOLEAN AllowVanillaMadlabQuest() const noexcept override { return FALSE; }
@@ -359,6 +360,19 @@ namespace Legion2
 			BOOLEAN CanTravelToSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fByHeli, CHAR16* szDenyMsg, UINT32 uiBufChars) const override
 			{
 				return CanTravelToSectorLogic(sSectorX, sSectorY, bSectorZ, fByHeli, szDenyMsg, uiBufChars);
+			}
+
+			BOOLEAN CanPlotPathFromSector(INT16 sFromX, INT16 sFromY) const noexcept override
+			{
+				// Original Legion 2 blocks plotting strategic paths OUT of border checkpoint sectors K3/L3/M3.
+				const Legion2Options& opt = gRuntime.options;
+				if (sFromX == 3)
+				{
+					if (sFromY == 11 && opt.fTravelRestrictK3) return FALSE;
+					if (sFromY == 12 && opt.fTravelRestrictL3) return FALSE;
+					if (sFromY == 13 && opt.fTravelRestrictM3) return FALSE;
+				}
+				return TRUE;
 			}
 
 			BOOLEAN GetCustomCreatureLairSector(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) const noexcept override

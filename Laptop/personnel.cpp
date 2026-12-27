@@ -1,4 +1,5 @@
 	#include "laptop.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "personnel.h"
 	#include "Utilities.h"
 	#include "WCheck.h"
@@ -5077,7 +5078,8 @@ void DisplayDepartedCharStats(INT32 iId, INT32 iSlot, INT32 iState)
 void EnableDisableDeparturesButtons( void )
 {
 	// will enable or disable departures buttons based on upperleft picutre index value
-	if (fCurrentTeamMode || fNewMailFlag) {
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if (fCurrentTeamMode || (fNewMailFlag && CampaignMod::CanReceiveNewEmail())) {
 		return;
 	}
 

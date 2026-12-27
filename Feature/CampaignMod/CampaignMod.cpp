@@ -496,6 +496,11 @@ namespace CampaignMod
 		return gActiveMod->CanTravelToSector(sSectorX, sSectorY, bSectorZ, fByHeli, szDenyMsg, uiBufChars);
 	}
 
+	BOOLEAN CanPlotPathFromSector(INT16 sFromX, INT16 sFromY)
+	{
+		return gActiveMod->CanPlotPathFromSector(sFromX, sFromY);
+	}
+
 	BOOLEAN GetCustomCreatureLairSector(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) noexcept
 	{
 		return gActiveMod->GetCustomCreatureLairSector(pubSector, pubSectorZ, piLairID);

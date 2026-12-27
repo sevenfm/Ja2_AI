@@ -2077,6 +2077,9 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 						case RAY:
 						case OLGA:
 						case TYRONE:
+							// sevenfm_AI: allow campaign mod to skip vanilla assassin SEEKENEMY behavior for Olga slot
+							if ( pSoldier->ubProfile == OLGA && !CampaignMod::AllowVanillaNpcDeathEffects( OLGA ) )
+								break;
 							// change orders, reset action!
 							if (pSoldier->aiData.bOrders != SEEKENEMY)
 							{
@@ -5573,6 +5576,11 @@ void ProcessNoise(UINT8 ubNoiseMaker, INT32 sNoiseSpot, INT8 bLevel, UINT8 ubTer
 					case GENERAL:
 					case SERGEANT:
 					case CONRAD:
+						// sevenfm_AI: allow campaign mod to skip vanilla Warden enemy-noise suppression
+						if ( pSoldier->ubProfile == WARDEN && !CampaignMod::AllowVanillaWardenAI() )
+						{
+							break;
+						}
 						// WANNE: This fixes the bug, that Conrad, when he is in OUR team, cannot interrupt enemies!!!
 						if (pSoldier->bTeam == OUR_TEAM)
 						{

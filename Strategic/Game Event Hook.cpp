@@ -98,12 +98,6 @@ BOOLEAN ExecuteStrategicEvent( STRATEGICEVENT *pEvent )
 		return TRUE;
 	}
 
-	// sevenfm_AI: allow active campaign mod to handle custom or overlapping strategic event IDs
-	if ( CampaignMod::HandleStrategicEvent( pEvent ) )
-	{
-		return TRUE;
-	}
-
 	BOOLEAN fOrigPreventFlag;
 
 	fOrigPreventFlag = gfPreventDeletionOfAnyEvent;
@@ -116,6 +110,14 @@ BOOLEAN ExecuteStrategicEvent( STRATEGICEVENT *pEvent )
 	{
 		gfPreventDeletionOfAnyEvent = fOrigPreventFlag;
 		return FALSE;
+	}
+
+	// sevenfm_AI: allow active campaign mod to handle custom or overlapping strategic event IDs
+	// (run inside SEF_DELETION_PENDING + gfPreventDeletionOfAnyEvent protection to prevent UAF)
+	if ( CampaignMod::HandleStrategicEvent( pEvent ) )
+	{
+		gfPreventDeletionOfAnyEvent = fOrigPreventFlag;
+		return TRUE;
 	}
 
 	#ifdef JA2BETAVERSION

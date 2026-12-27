@@ -32,6 +32,7 @@ namespace
 		UINT16 usCurrentFrame;
 		UINT32 uiLastUpdateTime;
 		BOOLEAN fExitRequested;
+		BOOLEAN fWaitMouseRelease;
 	};
 
 	ActiveSlideState gSlideState = {};
@@ -130,7 +131,8 @@ UINT32 CampaignSlideScreenHandle(void)
 		}
 
 		HVOBJECT hVObj = nullptr;
-		if (!GetVideoObject(&hVObj, gSlideState.uiVideoObject) || hVObj == nullptr || hVObj->usNumberOfObjects == 0u)
+		if (!GetVideoObject(&hVObj, gSlideState.uiVideoObject) || hVObj == nullptr ||
+			hVObj->usNumberOfObjects == 0u || hVObj->pETRLEObject == nullptr)
 		{
 			CleanupSlideVideoObject();
 			return FinishSlideTransition();
@@ -141,6 +143,7 @@ UINT32 CampaignSlideScreenHandle(void)
 		gSlideState.usCurrentFrame = 0u;
 		gSlideState.uiLastUpdateTime = GetJA2Clock();
 		gSlideState.fExitRequested = FALSE;
+		gSlideState.fWaitMouseRelease = (gfLeftButtonState || gfRightButtonState) ? TRUE : FALSE;
 
 		ColorFillVideoSurfaceArea(FRAME_BUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Get16BPPColor(FROMRGB(0, 0, 0)));
 		InvalidateScreen();
@@ -158,7 +161,14 @@ UINT32 CampaignSlideScreenHandle(void)
 		}
 	}
 
-	if (gfLeftButtonState || gfRightButtonState)
+	if (gSlideState.fWaitMouseRelease)
+	{
+		if (!gfLeftButtonState && !gfRightButtonState)
+		{
+			gSlideState.fWaitMouseRelease = FALSE;
+		}
+	}
+	else if (gfLeftButtonState || gfRightButtonState)
 	{
 		gSlideState.fExitRequested = TRUE;
 	}
@@ -183,7 +193,8 @@ UINT32 CampaignSlideScreenHandle(void)
 	}
 
 	HVOBJECT hVObj = nullptr;
-	if (GetVideoObject(&hVObj, gSlideState.uiVideoObject) && hVObj != nullptr && gSlideState.usCurrentFrame < hVObj->usNumberOfObjects)
+	if (GetVideoObject(&hVObj, gSlideState.uiVideoObject) && hVObj != nullptr &&
+		hVObj->pETRLEObject != nullptr && gSlideState.usCurrentFrame < hVObj->usNumberOfObjects)
 	{
 		const ETRLEObject* pFrame = &hVObj->pETRLEObject[gSlideState.usCurrentFrame];
 		const INT16 sX = static_cast<INT16>((static_cast<INT32>(SCREEN_WIDTH) - static_cast<INT32>(pFrame->usWidth)) / 2);

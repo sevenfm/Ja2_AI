@@ -2285,6 +2285,11 @@ CHAR8 *GetDialogueDataFilename( UINT8 ubCharacterNum, UINT16 usQuoteNum, BOOLEAN
 	{
 		if ( fWavFile )
 		{
+			// sevenfm_AI: allow campaign mod to override or suppress merc speech audio (e.g. Legion 2 text-only dialogue)
+			if ( CampaignMod::ResolveCustomDialogueFile( ubCharacterNum, usQuoteNum, TRUE, FALSE, zFileName, sizeof( zFileName ) ) )
+			{
+				return( zFileName );
+			}
 			#ifdef RUSSIAN
 			//	if( ubCharacterNum >= FIRST_RPC && ubCharacterNum < GASTON && gMercProfiles[ ubCharacterNum ].ubMiscFlags & PROFILE_MISC_FLAG_RECRUITED )
 				//new profiles by Jazz

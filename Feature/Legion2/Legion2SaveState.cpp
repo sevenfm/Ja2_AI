@@ -31,6 +31,7 @@ namespace Legion2
 		state.ubLaptopRandomBroken = 1u; // Legion 2 polarity: TRUE (1) = internet connected, FALSE (0) = no signal
 		state.ubAltMercNames = 0u;
 		state.ubHiddenMercNames = 0u;
+		state.uiEndDayCount = 200u;
 	}
 
 	UINT32 GetSerializedSaveStateSize() noexcept
@@ -58,7 +59,13 @@ namespace Legion2
 		pBuf[uiOffset++] = state.ubAltMercNames;
 		pBuf[uiOffset++] = state.ubHiddenMercNames;
 
-		std::memcpy(pBuf + uiOffset, state.ubReserved, sizeof(state.ubReserved));
+		UINT8 ubReservedWire[16];
+		std::memcpy(ubReservedWire, state.ubReserved, sizeof(ubReservedWire));
+		ubReservedWire[0] = static_cast<UINT8>(state.uiEndDayCount & 0xFFu);
+		ubReservedWire[1] = static_cast<UINT8>((state.uiEndDayCount >> 8) & 0xFFu);
+		ubReservedWire[2] = static_cast<UINT8>((state.uiEndDayCount >> 16) & 0xFFu);
+		ubReservedWire[3] = static_cast<UINT8>((state.uiEndDayCount >> 24) & 0xFFu);
+		std::memcpy(pBuf + uiOffset, ubReservedWire, sizeof(ubReservedWire));
 		return TRUE;
 	}
 
@@ -89,6 +96,12 @@ namespace Legion2
 		state.ubHiddenMercNames = pBuf[uiOffset++] ? 1u : 0u;
 
 		std::memcpy(state.ubReserved, pBuf + uiOffset, sizeof(state.ubReserved));
+		const UINT32 uiPackedEndDay =
+			static_cast<UINT32>(state.ubReserved[0]) |
+			(static_cast<UINT32>(state.ubReserved[1]) << 8) |
+			(static_cast<UINT32>(state.ubReserved[2]) << 16) |
+			(static_cast<UINT32>(state.ubReserved[3]) << 24);
+		state.uiEndDayCount = (uiPackedEndDay > 0u) ? uiPackedEndDay : 200u;
 		return TRUE;
 	}
 

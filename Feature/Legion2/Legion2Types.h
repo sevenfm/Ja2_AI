@@ -30,17 +30,18 @@ namespace Legion2
 		QUEST_SIERZANT          = 27,
 	};
 
-	// Remapped 1.13 fact IDs so 1.13 mobile-militia / Waldo heli repair do not collide with Legion 2 facts 369-376.
+	// Remapped 1.13 fact IDs so 1.13 mobile-militia / Waldo heli repair do not collide with Legion 2 facts 369-376
+	// while remaining strictly inside gubFact[NUM_FACTS] (NUM_FACTS == 500; Legion 2 uses 369..481).
 	enum RemappedFactId
 	{
 		FACT_L2_MOBILE_RESTRICTIONS_VIEWED              = 430,
-		FACT_L2_HELI_DAMAGED_CAN_START_REPAIR           = 600,
-		FACT_L2_HELI_SERIOUSLY_DAMAGED_CAN_START_REPAIR = 601,
-		FACT_L2_GIVEN_ENOUGH_TO_REPAIR_HELI             = 602,
-		FACT_L2_GIVEN_ENOUGH_TO_SERIOUSLY_REPAIR_HELI   = 603,
-		FACT_L2_HELI_GIVEN_MONEY_CAN_START_REPAIR       = 604,
-		FACT_L2_HELI_CANT_START_REPAIR                  = 605,
-		FACT_L2_WALDO_MET                               = 606,
+		FACT_L2_HELI_DAMAGED_CAN_START_REPAIR           = 482,
+		FACT_L2_HELI_SERIOUSLY_DAMAGED_CAN_START_REPAIR = 483,
+		FACT_L2_GIVEN_ENOUGH_TO_REPAIR_HELI             = 484,
+		FACT_L2_GIVEN_ENOUGH_TO_SERIOUSLY_REPAIR_HELI   = 485,
+		FACT_L2_HELI_GIVEN_MONEY_CAN_START_REPAIR       = 486,
+		FACT_L2_HELI_CANT_START_REPAIR                  = 487,
+		FACT_L2_WALDO_MET                               = 488,
 	};
 
 	// Legion 2 campaign fact IDs (369..429, 431..460).
@@ -105,12 +106,9 @@ namespace Legion2
 		FACT_PRAD_B4                  = 425,
 		FACT_B4_DONE                  = 426,
 		FACT_THOMAS_NOWY              = 427,
-		FACT_MARIA_SECTOR_L1          = 428,
-		FACT_L3_TRAVEL_ALLOWED        = 431,
-		FACT_M3_TRAVEL_ALLOWED        = 432,
-		FACT_K3_TRAVEL_ALLOWED        = 433,
-		FACT_L1_TRAVEL_ALLOWED        = 434,
-		FACT_J3_TRAVEL_ALLOWED        = 435,
+		FACT_THOMAS_ZAPLATA           = 428,
+		FACT_MARIA_SECTOR_L1          = 433,
+		FACT_SPRZEDAJ_MARIE           = 434,
 		FACT_MARIA_SPRZEDANA          = 438,
 		FACT_PACOS_SPRZEDANY          = 448,
 		FACT_PHOTO                    = 472,
@@ -234,6 +232,7 @@ namespace Legion2
 		UINT8 ubLaptopRandomBroken;
 		UINT8 ubAltMercNames;
 		UINT8 ubHiddenMercNames;
+		UINT32 uiEndDayCount; // Independent DNI_KONIEC day count (packed into first 4 bytes of wire ubReserved)
 		UINT8 ubReserved[16];
 	};
 
@@ -259,7 +258,7 @@ namespace Legion2
 		UINT8 ubTriggerNPCRec;
 		UINT16 usSetFactTrue;
 		UINT16 usGiftItem;
-		UINT16 usGoToGridno;
+		INT32 sGoToGridNo;
 		INT16 sActionData;
 		UINT8 ubApproachData;
 	};

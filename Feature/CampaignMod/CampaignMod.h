@@ -91,6 +91,7 @@ namespace CampaignMod
 
 	// Strategic travel restrictions and custom creature lair initialization
 	BOOLEAN CanTravelToSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fByHeli, CHAR16* szDenyMsg, UINT32 uiBufChars);
+	BOOLEAN CanPlotPathFromSector(INT16 sFromX, INT16 sFromY);
 	BOOLEAN GetCustomCreatureLairSector(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) noexcept;
 }
 

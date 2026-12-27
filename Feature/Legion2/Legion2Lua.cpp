@@ -13,6 +13,8 @@ extern "C"
 #include "lauxlib.h"
 }
 
+#include "ai.h"
+#include "Animation Data.h"
 #include "Campaign Types.h"
 #include "Cursor Control.h"
 #include "Cursors.h"
@@ -36,6 +38,7 @@ extern "C"
 #include "LuaInitNPCs.h"
 #include "Map Screen Interface Map.h"
 #include "NPC.h"
+#include "opplist.h"
 #include "Overhead.h"
 #include "Quests.h"
 #include "SaveLoadGame.h"
@@ -201,7 +204,7 @@ namespace Legion2
 			if (TableHasField(L, "defaultundroppable")) dst.defaultundroppable = TableGetBool(L, "defaultundroppable") ? TRUE : FALSE;
 			if (TableHasField(L, "unaerodynamic")) dst.unaerodynamic = TableGetBool(L, "unaerodynamic") ? TRUE : FALSE;
 			if (TableHasField(L, "electronic")) dst.electronic = TableGetBool(L, "electronic") ? TRUE : FALSE;
-			if (TableHasField(L, "inseparable")) dst.inseparable = static_cast<UINT8>(TableGetBool(L, "inseparable") ? 1 : 0);
+			if (TableHasField(L, "inseparable")) dst.inseparable = static_cast<UINT8>(TableGetInt(L, "inseparable", 0));
 			if (TableHasField(L, "medical")) dst.medical = TableGetBool(L, "medical") ? TRUE : FALSE;
 			if (TableHasField(L, "medicalkit")) dst.medicalkit = TableGetBool(L, "medicalkit") ? TRUE : FALSE;
 			if (TableHasField(L, "walkman")) dst.walkman = TableGetBool(L, "walkman") ? TRUE : FALSE;
@@ -296,13 +299,10 @@ namespace Legion2
 			}
 
 			char szFile[MAX_PATH];
-			if (iAlt == 1)
+			if (iAlt >= 1 && iAlt <= 6)
 			{
-				std::snprintf(szFile, sizeof(szFile), "TABLEDATA\\Profile\\%s\\prof%03d_a.ini", szCategory, iProfId);
-			}
-			else if (iAlt == 2)
-			{
-				std::snprintf(szFile, sizeof(szFile), "TABLEDATA\\Profile\\%s\\prof%03d_b.ini", szCategory, iProfId);
+				static const char kSuffix[6] = { 'a', 'b', 'c', 'd', 'e', 'f' };
+				std::snprintf(szFile, sizeof(szFile), "TABLEDATA\\Profile\\%s\\prof%03d_%c.ini", szCategory, iProfId, kSuffix[iAlt - 1]);
 			}
 			else
 			{
@@ -391,18 +391,12 @@ namespace Legion2
 		{
 			if (lua_gettop(L) < 3) return 0;
 			const UINT8 ubProfile = static_cast<UINT8>(lua_tointeger(L, 1));
-			const UINT16 usItem = static_cast<UINT16>(lua_tointeger(L, 2));
+			const int iSlot = static_cast<int>(lua_tointeger(L, 2));
 			const BOOLEAN fPlayerOnly = lua_toboolean(L, 3) ? TRUE : FALSE;
 			SOLDIERTYPE* pSoldier = FindSoldierByProfileID(ubProfile, fPlayerOnly);
-			if (pSoldier != nullptr)
+			if (pSoldier != nullptr && iSlot >= 0 && iSlot < static_cast<int>(pSoldier->inv.size()))
 			{
-				for (UINT32 slot = 0u; slot < pSoldier->inv.size(); ++slot)
-				{
-					if (pSoldier->inv[slot].exists() && pSoldier->inv[slot].usItem == usItem)
-					{
-						DeleteObj(&pSoldier->inv[slot]);
-					}
-				}
+				DeleteObj(&pSoldier->inv[iSlot]);
 			}
 			return 0;
 		}
@@ -556,10 +550,7 @@ namespace Legion2
 				if (pSoldier != nullptr)
 				{
 					pSoldier->stats.bLife = bLife;
-				}
-				if (ubProf < NUM_PROFILES)
-				{
-					gMercProfiles[ubProf].bLife = bLife;
+					pSoldier->bBleeding = 0;
 				}
 			}
 			return 0;
@@ -570,22 +561,19 @@ namespace Legion2
 			if (lua_gettop(L) >= 2)
 			{
 				const UINT8 ubProfile = static_cast<UINT8>(lua_tointeger(L, 1));
-				const UINT32 uiUseAlt = static_cast<UINT32>(lua_tointeger(L, 2));
-				const MercNameEntry* pEntry = FindMercNameByProfile(GetRuntime().xmlTables, ubProfile);
-				if (pEntry != nullptr && ubProfile < NUM_PROFILES)
+				const int iNameIdx = static_cast<int>(lua_tointeger(L, 2));
+				const Legion2XmlTables& tables = GetRuntime().xmlTables;
+				if (ubProfile < NUM_PROFILES && iNameIdx >= 0 && static_cast<size_t>(iNameIdx) < tables.mercNames.size())
 				{
-					if (uiUseAlt != 0u && pEntry->szAltName[0] != 0)
+					const MercNameEntry& entry = tables.mercNames[static_cast<size_t>(iNameIdx)];
+					if (entry.szAltName[0] != 0)
 					{
-						std::wcsncpy(gMercProfiles[ubProfile].zName, pEntry->szAltName, NAME_LENGTH - 1);
+						std::wcsncpy(gMercProfiles[ubProfile].zName, entry.szAltName, NAME_LENGTH - 1);
 						gMercProfiles[ubProfile].zName[NAME_LENGTH - 1] = 0;
-						std::wcsncpy(gMercProfiles[ubProfile].zNickname, pEntry->szAltNickName, NICKNAME_LENGTH - 1);
-						gMercProfiles[ubProfile].zNickname[NICKNAME_LENGTH - 1] = 0;
 					}
-					else if (pEntry->szName[0] != 0)
+					if (entry.szAltNickName[0] != 0)
 					{
-						std::wcsncpy(gMercProfiles[ubProfile].zName, pEntry->szName, NAME_LENGTH - 1);
-						gMercProfiles[ubProfile].zName[NAME_LENGTH - 1] = 0;
-						std::wcsncpy(gMercProfiles[ubProfile].zNickname, pEntry->szNickName, NICKNAME_LENGTH - 1);
+						std::wcsncpy(gMercProfiles[ubProfile].zNickname, entry.szAltNickName, NICKNAME_LENGTH - 1);
 						gMercProfiles[ubProfile].zNickname[NICKNAME_LENGTH - 1] = 0;
 					}
 					SOLDIERTYPE* pSoldier = FindSoldierByProfileID(ubProfile, FALSE);
@@ -654,7 +642,15 @@ namespace Legion2
 				SOLDIERTYPE* pSoldier = FindSoldierByProfileID(ubProfile, FALSE);
 				if (pSoldier != nullptr)
 				{
+					if (ubProfile < NUM_PROFILES)
+					{
+						gMercProfiles[ubProfile].sSectorX = 0;
+						gMercProfiles[ubProfile].sSectorY = 0;
+					}
+					EndAIGuysTurn(pSoldier);
+					RemoveManAsTarget(pSoldier);
 					TacticalRemoveSoldier(pSoldier->ubID);
+					CheckForEndOfBattle(TRUE);
 				}
 			}
 			return 0;
@@ -662,24 +658,95 @@ namespace Legion2
 
 		int LuaCreateTacticalCivType(lua_State* L)
 		{
-			if (lua_gettop(L) < 4) return 0;
-			const int iProfile = static_cast<int>(lua_tointeger(L, 1));
-			const INT8 bBodyType = static_cast<INT8>(lua_tointeger(L, 2));
-			const INT8 bTeam = static_cast<INT8>(lua_tointeger(L, 3));
-			const INT32 sGridNo = static_cast<INT32>(lua_tointeger(L, 4));
+			if (!lua_istable(L, -1))
+			{
+				return 0;
+			}
 
-			SOLDIERCREATE_STRUCT createStruct = {};
-			createStruct.bBodyType = bBodyType;
-			createStruct.bTeam = bTeam;
-			createStruct.sInsertionGridNo = sGridNo;
-			createStruct.ubProfile = (iProfile >= 0 && iProfile < NUM_PROFILES) ? static_cast<UINT8>(iProfile) : NO_PROFILE;
-			createStruct.fStatic = TRUE;
+			const int iProfile = TableGetInt(L, "ubProfile", NO_PROFILE);
+			if (iProfile < 0)
+			{
+				return 0;
+			}
+
+			SOLDIERCREATE_STRUCT createStruct;
+			createStruct.initialize();
+			createStruct.ubProfile = (iProfile < NUM_PROFILES) ? static_cast<UINT8>(iProfile) : NO_PROFILE;
+			createStruct.sSectorX = gWorldSectorX;
+			createStruct.sSectorY = gWorldSectorY;
+			createStruct.bSectorZ = gbWorldSectorZ;
+			createStruct.bBodyType = static_cast<INT8>(TableGetInt(L, "bBodyType", REGMALE));
+			createStruct.bTeam = static_cast<INT8>(TableGetInt(L, "bTeam", CIV_TEAM));
+			createStruct.sInsertionGridNo = static_cast<INT32>(TableGetInt(L, "sInsertionGridNo", 0));
+			createStruct.fPlayerMerc = TableGetBool(L, "fPlayerMerc", false) ? TRUE : FALSE;
+			createStruct.ubDirection = static_cast<UINT8>(TableGetInt(L, "ubDirection", 0));
+
+			const bool fRandomStats = TableGetBool(L, "RandomizeNewSoldierStats", false);
+			if (fRandomStats)
+			{
+				RandomizeNewSoldierStats(&createStruct);
+			}
 
 			UINT8 ubNewId = NOBODY;
 			SOLDIERTYPE* pNew = TacticalCreateSoldier(&createStruct, &ubNewId);
 			if (pNew != nullptr)
 			{
+				if (!fRandomStats)
+				{
+					pNew->stats.bLife = static_cast<INT8>(TableGetInt(L, "bLife", pNew->stats.bLife));
+					pNew->stats.bLifeMax = static_cast<INT8>(TableGetInt(L, "bLifeMax", pNew->stats.bLifeMax));
+					pNew->stats.bAgility = static_cast<INT8>(TableGetInt(L, "bAgility", pNew->stats.bAgility));
+					pNew->stats.bLeadership = static_cast<INT8>(TableGetInt(L, "bLeadership", pNew->stats.bLeadership));
+					pNew->stats.bDexterity = static_cast<INT8>(TableGetInt(L, "bDexterity", pNew->stats.bDexterity));
+					pNew->stats.bStrength = static_cast<INT8>(TableGetInt(L, "bStrength", pNew->stats.bStrength));
+					pNew->stats.bWisdom = static_cast<INT8>(TableGetInt(L, "bWisdom", pNew->stats.bWisdom));
+					pNew->stats.bExpLevel = static_cast<INT8>(TableGetInt(L, "bExpLevel", pNew->stats.bExpLevel));
+					pNew->stats.bMarksmanship = static_cast<INT8>(TableGetInt(L, "bMarksmanship", pNew->stats.bMarksmanship));
+					pNew->stats.bMedical = static_cast<INT8>(TableGetInt(L, "bMedical", pNew->stats.bMedical));
+					pNew->stats.bMechanical = static_cast<INT8>(TableGetInt(L, "bMechanical", pNew->stats.bMechanical));
+					pNew->stats.bExplosive = static_cast<INT8>(TableGetInt(L, "bExplosive", pNew->stats.bExplosive));
+					pNew->stats.bScientific = static_cast<INT8>(TableGetInt(L, "bScientific", pNew->stats.bScientific));
+				}
+
+				pNew->bLastRenderVisibleValue = static_cast<INT8>(TableGetInt(L, "bLastRenderVisibleValue", pNew->bLastRenderVisibleValue));
+				pNew->bVisible = static_cast<INT8>(TableGetInt(L, "bVisible", pNew->bVisible));
+				pNew->flags.bHasKeys = TableGetBool(L, "Keys", false) ? TRUE : FALSE;
+
+				struct SlotMap { const char* szKey; INT32 iSlot; };
+				static const SlotMap kSlots[11] = {
+					{ "HELMETPOS", HELMETPOS }, { "VESTPOS", VESTPOS }, { "LEGPOS", LEGPOS },
+					{ "HEAD1POS", HEAD1POS }, { "HEAD2POS", HEAD2POS }, { "HANDPOS", HANDPOS },
+					{ "SECONDHANDPOS", SECONDHANDPOS }, { "BIGPOCK1POS", BIGPOCK1POS },
+					{ "BIGPOCK2POS", BIGPOCK2POS }, { "BIGPOCK3POS", BIGPOCK3POS },
+					{ "BIGPOCK4POS", BIGPOCK4POS }
+				};
+				for (UINT32 i = 0u; i < 11u; ++i)
+				{
+					const int iItem = TableGetInt(L, kSlots[i].szKey, 0);
+					if (iItem > 0 && iItem < MAXITEMS)
+					{
+						CreateItem(static_cast<UINT16>(iItem), 100, &(pNew->inv[kSlots[i].iSlot]));
+					}
+				}
+
+				const int iCivGroup = TableGetInt(L, "ubCivilianGroup", NON_CIV_GROUP);
+				if (iCivGroup >= 0 && iCivGroup < NUM_CIV_GROUPS)
+				{
+					pNew->ubCivilianGroup = static_cast<UINT8>(iCivGroup);
+				}
+
+				pNew->bCamo = static_cast<INT8>(TableGetInt(L, "bCamo", 0));
+				if (pNew->bCamo != 0)
+				{
+					pNew->CreateSoldierPalettes();
+				}
+				if (pNew->bTeam == OUR_TEAM)
+				{
+					pNew->bVisible = 1;
+				}
+
 				AddSoldierToSector(ubNewId);
+				AllTeamsLookForAll(NO_INTERRUPTS);
 			}
 			return 0;
 		}
@@ -741,10 +808,9 @@ namespace Legion2
 				SOLDIERTYPE* pSoldier = FindSoldierByProfileID(ubTargetNPC, FALSE);
 				if (pSoldier != nullptr)
 				{
-					Legion2Runtime& rt = GetRuntime();
-					rt.uiActiveCustomDialogueProfile = ubTargetNPC;
+					// Keep uiActiveCustomDialogueProfile set until HandleDialogue() dequeues and resolves the EDT asynchronously.
+					GetRuntime().uiActiveCustomDialogueProfile = ubTargetNPC;
 					TacticalCharacterDialogue(pSoldier, usQuoteNum);
-					rt.uiActiveCustomDialogueProfile = NO_PROFILE;
 				}
 			}
 			return 0;
@@ -769,10 +835,13 @@ namespace Legion2
 			else if (iFlag == 2) dst.fFlags = QUOTE_FLAG_ERASE_ONCE_SAID;
 			else dst.fFlags = QUOTE_FLAG_SAY_ONCE_PER_CONVO;
 
+			constexpr INT32 kNoMove = NOWHERE;
+			constexpr UINT16 kNoFact = static_cast<UINT16>(MAX_FACTS - 1);
+
 			dst.sRequiredItem = static_cast<INT16>(TableGetInt(L, "sRequiredItem", 0));
-			dst.sRequiredGridNo = static_cast<INT32>(TableGetInt(L, "sRequiredGridNo", 0));
-			dst.usFactMustBeTrue = static_cast<UINT16>(TableGetInt(L, "usFactMustBeTrue", 255));
-			dst.usFactMustBeFalse = static_cast<UINT16>(TableGetInt(L, "usFactMustBeFalse", 255));
+			dst.sRequiredGridNo = static_cast<INT32>(TableGetInt(L, "sRequiredGridNo", kNoMove));
+			dst.usFactMustBeTrue = static_cast<UINT16>(TableGetInt(L, "usFactMustBeTrue", kNoFact));
+			dst.usFactMustBeFalse = static_cast<UINT16>(TableGetInt(L, "usFactMustBeFalse", kNoFact));
 			dst.ubQuest = static_cast<UINT8>(TableGetInt(L, "ubQuest", 255));
 			dst.ubFirstDay = static_cast<UINT8>(TableGetInt(L, "ubFirstDay", 0));
 			dst.ubLastDay = static_cast<UINT8>(TableGetInt(L, "ubLastDay", 0));
@@ -784,9 +853,16 @@ namespace Legion2
 			dst.ubEndQuest = static_cast<UINT8>(TableGetInt(L, "ubEndQuest", 255));
 			dst.ubTriggerNPC = static_cast<UINT8>(TableGetInt(L, "ubTriggerNPC", NO_PROFILE));
 			dst.ubTriggerNPCRec = static_cast<UINT8>(TableGetInt(L, "ubTriggerNPCRec", 0));
-			dst.usSetFactTrue = static_cast<UINT16>(TableGetInt(L, "usSetFactTrue", 255));
+			dst.usSetFactTrue = static_cast<UINT16>(TableGetInt(L, "usSetFactTrue", kNoFact));
 			dst.usGiftItem = static_cast<UINT16>(TableGetInt(L, "usGiftItem", 0));
-			dst.usGoToGridno = static_cast<UINT16>(TableGetInt(L, "usGoToGridno", 0));
+			if (TableHasField(L, "usGoToGridNo"))
+			{
+				dst.sGoToGridNo = static_cast<INT32>(TableGetInt(L, "usGoToGridNo", kNoMove));
+			}
+			else
+			{
+				dst.sGoToGridNo = static_cast<INT32>(TableGetInt(L, "usGoToGridno", kNoMove));
+			}
 			dst.sActionData = static_cast<INT16>(TableGetInt(L, "sActionData", 0));
 			dst.ubApproachData = static_cast<UINT8>(TableGetInt(L, "ubApproachData", 0));
 			return 0;
@@ -800,7 +876,6 @@ namespace Legion2
 				const UINT8 ubRecord = static_cast<UINT8>(lua_tointeger(L, 2));
 				if (ubNPC < MAX_PROFILES && ubRecord < MAX_NPC_RECORDS)
 				{
-					RunNpcDataScript(ubNPC);
 					RefreshNPCScriptRecord(ubNPC, ubRecord);
 				}
 			}
@@ -852,7 +927,7 @@ namespace Legion2
 				const UINT8 ubSecond = static_cast<UINT8>(lua_tointeger(L, 2));
 				const UINT8 ubMaxDist = static_cast<UINT8>(lua_tointeger(L, 3));
 				SOLDIERTYPE* p1 = FindSoldierByProfileID(ubFirst, FALSE);
-				SOLDIERTYPE* p2 = FindSoldierByProfileID(ubSecond, FALSE);
+				SOLDIERTYPE* p2 = FindSoldierByProfileID(ubSecond, TRUE);
 				if (p1 != nullptr && p2 != nullptr && p1->bInSector && p2->bInSector)
 				{
 					if (PythSpacesAway(p1->sGridNo, p2->sGridNo) <= ubMaxDist)
@@ -881,11 +956,13 @@ namespace Legion2
 			if (lua_gettop(L) >= 2)
 			{
 				const UINT8 ubProf = static_cast<UINT8>(lua_tointeger(L, 1));
-				const UINT32 uiFlag = static_cast<UINT32>(lua_tointeger(L, 2));
+				const int iFlagIdx = static_cast<int>(lua_tointeger(L, 2));
 				SOLDIERTYPE* pSoldier = FindSoldierByProfileID(ubProf, FALSE);
 				if (pSoldier != nullptr)
 				{
-					pSoldier->flags.uiStatusFlags |= uiFlag;
+					if (iFlagIdx == 0) pSoldier->flags.uiStatusFlags |= SOLDIER_MONSTER;
+					else if (iFlagIdx == 1) pSoldier->flags.uiStatusFlags |= SOLDIER_ANIMAL;
+					else if (iFlagIdx == 2) pSoldier->flags.uiStatusFlags |= SOLDIER_VEHICLE;
 				}
 			}
 			return 0;
@@ -915,10 +992,11 @@ namespace Legion2
 			BOOLEAN fEnemy = FALSE;
 			if (lua_gettop(L) >= 1)
 			{
-				const int secId = static_cast<int>(lua_tointeger(L, 1));
-				if (secId >= 0 && secId < 256)
+				// Legion 2 scripts pass CALCULATE_STRATEGIC_INDEX(x, y) directly (0..MAP_WORLD_X*MAP_WORLD_Y-1).
+				const int iStratIdx = static_cast<int>(lua_tointeger(L, 1));
+				if (iStratIdx >= 0 && iStratIdx < (MAP_WORLD_X * MAP_WORLD_Y))
 				{
-					fEnemy = StrategicMap[SECTOR_INFO_TO_STRATEGIC_INDEX(secId)].fEnemyControlled;
+					fEnemy = StrategicMap[iStratIdx].fEnemyControlled;
 				}
 			}
 			lua_pushboolean(L, fEnemy);
@@ -960,9 +1038,10 @@ namespace Legion2
 		{
 			if (lua_gettop(L) >= 3)
 			{
-				const UINT8 ubVal = static_cast<UINT8>(lua_tointeger(L, 1));
-				const int iSec = static_cast<int>(lua_tointeger(L, 2));
-				const int iGroup = static_cast<int>(lua_tointeger(L, 3));
+				// All 18 Legion 2 Lua calls pass (sector, group, statusVal).
+				const int iSec = static_cast<int>(lua_tointeger(L, 1));
+				const int iGroup = static_cast<int>(lua_tointeger(L, 2));
+				const UINT8 ubVal = static_cast<UINT8>(lua_tointeger(L, 3));
 				if (iSec >= 0 && iSec < static_cast<int>(NUM_SECTORS) &&
 					iGroup >= 0 && iGroup < static_cast<int>(MAX_CIV_GROUPS))
 				{
@@ -1005,11 +1084,7 @@ namespace Legion2
 
 		int LuaGetEndDay(lua_State* L)
 		{
-			const Legion2Runtime& rt = GetRuntime();
-			const UINT8 ubIdx = (rt.saveState.ubGameEndDay <= GAME_END_DAY_UNLIMITED)
-				? rt.saveState.ubGameEndDay
-				: GAME_END_DAY_UNLIMITED;
-			lua_pushinteger(L, static_cast<int>(rt.options.uiDefEndDay[ubIdx]));
+			lua_pushinteger(L, static_cast<int>(GetRuntime().saveState.uiEndDayCount));
 			return 1;
 		}
 
@@ -1017,25 +1092,15 @@ namespace Legion2
 		{
 			if (lua_gettop(L) >= 1)
 			{
-				const UINT32 uiDays = static_cast<UINT32>(lua_tointeger(L, 1));
-				Legion2Runtime& rt = GetRuntime();
-				UINT8 ubMapped = GAME_END_DAY_UNLIMITED;
-				for (UINT8 i = 0u; i < 4u; ++i)
-				{
-					if (rt.options.uiDefEndDay[i] == uiDays)
-					{
-						ubMapped = i;
-						break;
-					}
-				}
-				rt.saveState.ubGameEndDay = ubMapped;
+				GetRuntime().saveState.uiEndDayCount = static_cast<UINT32>(lua_tointeger(L, 1));
 			}
 			return 0;
 		}
 
 		int LuaSetTimeCursor(lua_State*)
 		{
-			SetCurrentCursorFromDatabase(CURSOR_WAIT);
+			gTacticalStatus.uiFlags |= ENGAGED_IN_CONV;
+			giNPCReferenceCount = 1;
 			return 0;
 		}
 
@@ -1187,7 +1252,9 @@ namespace Legion2
 		lua_register(L, "Legion2_LoadAimIni", LuaLoadAimIni);
 		lua_register(L, "Legion2_LoadMercIni", LuaLoadMercIni);
 		lua_register(L, "Legion2_LoadNpcIni", LuaLoadNpcIni);
-		lua_register(L, "Legion2_CheckMercID", LuaCheckMercID);
+		// Original Legion 2 LuaInitNPCs.cpp:1072-1074:
+		// Legion2_CheckMercID() takes 0 args (active talker profile); Legion2_CheckTalkerMercID(ubID) takes 1 arg.
+		lua_register(L, "Legion2_CheckMercID", LuaCheckTalkerMercID);
 		lua_register(L, "Legion2_GetPlayerMercIDFromSlotID", LuaGetPlayerMercIDFromSlotID);
 		lua_register(L, "Legion2_CheckSoldierLife", LuaCheckSoldierLife);
 		lua_register(L, "Legion2_GetSoldierMaxLife", LuaGetSoldierMaxLife);
@@ -1214,7 +1281,7 @@ namespace Legion2
 		lua_register(L, "Legion2_EnsureQuoteFileLoaded", LuaEnsureQuoteFileLoaded);
 		lua_register(L, "EnsureQuoteFileLoaded", LuaEnsureQuoteFileLoaded);
 		lua_register(L, "Legion2_CheckNPCWithinAIM", LuaCheckNpcWithinAim);
-		lua_register(L, "Legion2_CheckTalkerMercID", LuaCheckTalkerMercID);
+		lua_register(L, "Legion2_CheckTalkerMercID", LuaCheckMercID);
 		lua_register(L, "Legion2_CheckTalkerID", LuaCheckTalkerMercID);
 		lua_register(L, "Legion2_SetMercuiStatusFlags", LuaSetMercStatusFlags);
 

@@ -618,14 +618,14 @@ fFirstTimeInMapScreen = TRUE;
 		TrashWorldItems();
 
 #ifdef LUA_GAME_INIT_NEW_GAME
-		
+		// sevenfm_AI: run active campaign mod new-game init before GameInit.lua so Lua overrides persist
+		CampaignMod::OnNewGameInit();
+
 		LetLuaGameInit(0);
 
 		#ifdef JA2UB
 		InitCustomStrategicLayer ( );
 		#endif
-		// sevenfm_AI: allow active campaign mod to run new-game initialization
-		CampaignMod::OnNewGameInit();
 #else
 		#ifdef JA2UB
 
