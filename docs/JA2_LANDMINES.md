@@ -183,6 +183,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** `gKeyTable` only maps `"CONTROL"` (`VK_CONTROL`) and `"MENU"` (`VK_MENU`) — `"CTRL"` and `"ALT"` are **not** in the table, so `StringToEnum()` returns `0` and `ParseKeyString("CTRL|R")` silently drops the modifier and binds bare `'R'` (`0x52`). Furthermore, `ParseKeyString()` writes `ptr[idx++]` without an `idx < 4` check, and `IsKeyPressed()` checks `0 != GetAsyncKeyState(...)` (matching bit `0x0001` and polling OS-wide even when the JA2 window is unfocused/Alt-Tabbed).
 - **Check:** Do not pass `"CTRL"` or `"ALT"` to `ParseKeyString()` unless aliases are added to `gKeyTable`, and handle strategic/tactical hotkeys via `DequeueEvent()` with modal/screen guards instead of raw `IsKeyPressed()` polling.
 
+### `KeyChange()` Compares `gfCtrlState == TRUE` / `gfAltState == TRUE` (`0x04 != 1`, `0x02 != 1`) — `Ctrl+<key>` Queues Plain Lowercase Letters
+- **Where:** `Standard Gaming Platform/input.cpp:934-977`, `Strategic/mapscreen.cpp:6842-6857`
+- **Trap:** `gfCtrlState` holds `CTRL_DOWN` (`0x04`) and `gfAltState` holds `ALT_DOWN` (`0x02`), neither of which equals `TRUE` (`1`). Therefore `KeyChange()` always falls through to the unshifted `gsKeyTranslationTable[ubKey]`, queuing e.g. `KEY_DOWN, 'r'` when `Ctrl+R` is pressed. Any hotkey polled via `IsKeyPressed()` *before* `DequeueEvent()` without consuming the event will also trigger unguarded `case '<letter>':` handlers (e.g., `case 'r':` calls `ToggleMobileFilter()` because it does not check `!fCtrl`).
+- **Check:** Dispatch new MapScreen/Tactical hotkeys inside `DequeueEvent()` (or explicitly guard colliding `case` branches with `!fCtrl && !fAlt` and check `!gfCurrentStringInputState`).
+
 ---
 
 ## 7. Profiles, XML Loaders & Speech / Localization
