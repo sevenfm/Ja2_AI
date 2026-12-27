@@ -266,7 +266,8 @@ BOOLEAN RemoveCachedTile( INT32 iCachedTile )
 
 HVOBJECT GetCachedTileVideoObject( INT32 iIndex )
 {
-	if ( iIndex == -1 )
+	// sevenfm_AI: guard against negative or out-of-range tile cache indices
+	if ( gpTileCache == NULL || iIndex < 0 || (UINT32)iIndex >= guiMaxTileCacheSize )
 	{
 		return( NULL );
 	}
@@ -282,7 +283,8 @@ HVOBJECT GetCachedTileVideoObject( INT32 iIndex )
 
 STRUCTURE_FILE_REF *GetCachedTileStructureRef( INT32 iIndex )
 {
-	if ( iIndex == -1 )
+	// sevenfm_AI: guard against negative or out-of-range tile cache indices
+	if ( gpTileCache == NULL || iIndex < 0 || (UINT32)iIndex >= guiMaxTileCacheSize )
 	{
 		return( NULL );
 	}

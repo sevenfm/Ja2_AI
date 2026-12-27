@@ -405,7 +405,7 @@ namespace Legion2
 		{
 			UINT16 usTileIndex = 0u;
 			ApplyMapChangesToMapTempFile(TRUE);
-			GetTileIndexFromTypeSubIndex(FIRSTVEHICLE1, 1, &usTileIndex);
+			GetTileIndexFromTypeSubIndex(FIRSTVEHICLE, 1, &usTileIndex);
 			AddStructToHead(12617, usTileIndex);
 			ApplyMapChangesToMapTempFile(FALSE);
 

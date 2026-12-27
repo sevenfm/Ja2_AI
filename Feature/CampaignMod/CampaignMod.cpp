@@ -226,9 +226,9 @@ namespace CampaignMod
 		}
 
 		const UINT32 uiPayloadSize = uiSize - static_cast<UINT32>(sizeof(header));
-		if (header.uiModId != static_cast<UINT32>(gActiveMod->GetModId()))
+		if (header.uiModId != static_cast<UINT32>(gActiveMod->GetModId()) || !gActiveMod->HasSaveData())
 		{
-			// Save belongs to a different campaign mod: skip payload cleanly.
+			// Save belongs to a different campaign mod (or active mod has no save payload): skip cleanly.
 			return SaveSections::SkipBytes(hFile, uiPayloadSize);
 		}
 

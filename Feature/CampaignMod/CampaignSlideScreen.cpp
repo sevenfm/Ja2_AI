@@ -134,7 +134,8 @@ UINT32 CampaignSlideScreenHandle(void)
 		if (!GetVideoObject(&hVObj, gSlideState.uiVideoObject) || hVObj == nullptr ||
 			hVObj->usNumberOfObjects == 0u || hVObj->pETRLEObject == nullptr)
 		{
-			CleanupSlideVideoObject();
+			DeleteVideoObjectFromIndex(gSlideState.uiVideoObject);
+			gSlideState.uiVideoObject = 0u;
 			return FinishSlideTransition();
 		}
 
