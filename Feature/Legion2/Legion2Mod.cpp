@@ -89,7 +89,7 @@ namespace Legion2
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
 				LaptopSaveInfo.fBobbyRSiteCanBeAccessed = gRuntime.options.fBobbySiteAccessed;
 				gRuntime.saveState.ubLaptopEnabled = 1u;
-				gRuntime.saveState.ubLaptopRandomBroken = 0u;
+				gRuntime.saveState.ubLaptopRandomBroken = 1u; // Legion 2 polarity: TRUE (1) = internet connected
 #endif
 			}
 

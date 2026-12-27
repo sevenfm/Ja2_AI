@@ -4184,8 +4184,8 @@ if( (gubQuest[ QUEST_FIX_LAPTOP ] != QUESTINPROGRESS) || (gGameUBOptions.LaptopQ
 	}
 #endif
 
-	// sevenfm_AI: block web pages when campaign mod disables Laptop/internet access (e.g. underground or blackout)
-	if ( !CampaignMod::IsLaptopAccessible() )
+	// sevenfm_AI: block web pages when campaign mod reports internet/email unavailable (e.g. underground or no signal)
+	if ( !CampaignMod::CanReceiveNewEmail() )
 	{
 		guiCurrentWWWMode = LAPTOP_MODE_BROKEN_LINK;
 		guiCurrentLaptopMode = LAPTOP_MODE_BROKEN_LINK;

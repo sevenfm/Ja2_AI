@@ -28,7 +28,7 @@ namespace Legion2
 		std::memset(&state, 0, sizeof(state));
 		state.ubGameEndDay = (ubDefaultEndDay <= GAME_END_DAY_UNLIMITED) ? ubDefaultEndDay : GAME_END_DAY_UNLIMITED;
 		state.ubLaptopEnabled = 1u;
-		state.ubLaptopRandomBroken = 0u;
+		state.ubLaptopRandomBroken = 1u; // Legion 2 polarity: TRUE (1) = internet connected, FALSE (0) = no signal
 		state.ubAltMercNames = 0u;
 		state.ubHiddenMercNames = 0u;
 	}

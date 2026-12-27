@@ -2359,7 +2359,7 @@ void CreateDestroyNewMailButton()
 		MarkAButtonDirty(	giNewMailButton[0] );
 		fReDrawScreenFlag = TRUE;
 	}
-	else if((!fNewMailFlag)&&(fOldNewMailFlag))
+	else if(((!fNewMailFlag)||(!CampaignMod::CanReceiveNewEmail()))&&(fOldNewMailFlag))
 	{
 		// reset old flag
 		fOldNewMailFlag=FALSE;
@@ -2399,8 +2399,9 @@ BOOLEAN DisplayNewMailBox( void )
 		return ( FALSE );
 	}
 
-	// not even set, leave NOW!
-	if( !fNewMailFlag )
+	// not even set (or email offline in active campaign mod), leave NOW!
+	// sevenfm_AI: match CreateDestroyNewMailButton() so the popup never renders without its OK button
+	if( !fNewMailFlag || !CampaignMod::CanReceiveNewEmail() )
 		return ( FALSE );
 
 	// is set but already drawn, LEAVE NOW!
@@ -2458,7 +2459,8 @@ void ReDrawNewMailBox( void )
 	// this function will check to see if the new mail region needs to be redrawn
 	if( fReDrawNewMailFlag == TRUE )
 	{
-		if( fNewMailFlag )
+		// sevenfm_AI: only redraw new-mail popup while email is available
+		if( fNewMailFlag && CampaignMod::CanReceiveNewEmail() )
 		{
 			// set display flag back to orginal
 			fNewMailFlag = FALSE;

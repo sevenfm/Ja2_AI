@@ -1966,17 +1966,13 @@ namespace Legion2
 			return TRUE;
 		}
 
-		if (rt.saveState.ubLaptopRandomBroken != 0u)
-		{
-			return FALSE;
-		}
-
-		// Require at least one conscious player merc on the surface (bSectorZ == 0) holding a working Laptop item (> 10%).
+		// Require at least one living player merc holding a working Laptop item (> 10%).
+		// Offline/underground access is still allowed to open the Laptop (only online mail/web are blocked).
 		const UINT16 usLaptopItem = rt.options.usLaptopItemId;
 		for (INT32 id = gTacticalStatus.Team[OUR_TEAM].bFirstID; id <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++id)
 		{
 			SOLDIERTYPE* pMerc = MercPtrs[id];
-			if (pMerc == nullptr || !pMerc->bActive || pMerc->stats.bLife < OKLIFE || pMerc->bSectorZ != 0)
+			if (pMerc == nullptr || !pMerc->bActive || pMerc->stats.bLife < OKLIFE)
 			{
 				continue;
 			}
@@ -1996,11 +1992,12 @@ namespace Legion2
 		{
 			return TRUE;
 		}
-		if (rt.saveState.ubLaptopRandomBroken != 0u)
+		// Legion 2 polarity: bLaptopRandomBroken == TRUE (1) means internet connection is UP; FALSE (0) means no signal.
+		if (rt.saveState.ubLaptopRandomBroken == 0u)
 		{
 			return FALSE;
 		}
-		if (gbWorldSectorZ > 0 && !IsLaptopAccessibleLogic())
+		if (gbWorldSectorZ > 0)
 		{
 			return FALSE;
 		}
