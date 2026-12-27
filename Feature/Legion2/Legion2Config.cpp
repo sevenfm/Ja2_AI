@@ -135,6 +135,11 @@ namespace Legion2
 					const INT32 n = ParseIntValue(val, 4);
 					if (n >= 1 && n <= 10) out.ubNumPItems = static_cast<UINT8>(n);
 				}
+				else if (EqualsICase(key, "QUEST_ITEM_GRAPHIC_TYPE"))
+				{
+					const INT32 n = ParseIntValue(val, 0);
+					if (n >= 0 && n <= 10) out.ubQuestItemGraphicType = static_cast<UINT8>(n);
+				}
 				else if (EqualsICase(key, "RECRUITABLE_JOHN_KULBA")) out.fRecruitableJohnKulba = ParseBoolValue(val, out.fRecruitableJohnKulba);
 				else if (EqualsICase(key, "DEFAULT_ARRIVAL_SECTOR_X"))
 				{
@@ -294,6 +299,7 @@ namespace Legion2
 		out.fLaptopItemEnabled = TRUE;
 
 		out.ubNumPItems = 4u;
+		out.ubQuestItemGraphicType = 0u;
 		out.fRecruitableJohnKulba = FALSE;
 		out.ubDefaultArrivalSectorX = 6u;
 		out.ubDefaultArrivalSectorY = 11u;

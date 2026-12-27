@@ -175,6 +175,7 @@ namespace Legion2
 
 		// [Other Settings] (campaign-essential subset only)
 		UINT8 ubNumPItems;
+		UINT8 ubQuestItemGraphicType; // 0 = auto (use ubNumPItems when > 4, else 4); 1..10 = explicit P*ITEMS sheet
 		BOOLEAN fRecruitableJohnKulba;
 		UINT8 ubDefaultArrivalSectorX;
 		UINT8 ubDefaultArrivalSectorY;
