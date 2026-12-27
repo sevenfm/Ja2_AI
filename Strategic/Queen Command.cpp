@@ -578,7 +578,6 @@ BOOLEAN PrepareEnemyForSectorBattle()
 	unsigned totalCountOfStationaryEnemies = 0;
 	unsigned totalCountOfMobileEnemies = 0;
 	int sNumSlots;
-	INT16 sSectorX, sSectorY;
 
 	gfPendingEnemies = FALSE;
 
@@ -623,32 +622,11 @@ BOOLEAN PrepareEnemyForSectorBattle()
 			gubEnemyEncounterCode != ENEMY_AMBUSH_CODE &&
 			gubEnemyEncounterCode != BLOODCAT_AMBUSH_CODE )
 		{
-			UINT8 ubSectors[4];
-			UINT8 ubInsertCodes[4];
-			UINT8 ubDirNumber = GetReinforcingAdjacentSectors(
+			Reinforcements::PullAdjacentMobileEnemyGroups(
 				gWorldSectorX,
 				gWorldSectorY,
-				Reinforcements::Faction::EnemyMobile,
 				Reinforcements::Context::BattleStart,
-				ubSectors,
-				ubInsertCodes,
-				gbWorldSectorZ );
-
-			for( UINT8 ubIndex = 0; ubIndex < ubDirNumber; ++ubIndex )
-			{
-				sSectorX = SECTORX( ubSectors[ ubIndex ] );
-				sSectorY = SECTORY( ubSectors[ ubIndex ] );
-
-				GROUP *pGroup;
-				while ( NumMobileEnemiesInSector( sSectorX, sSectorY ) && ( pGroup = GetEnemyGroupInSector( sSectorX, sSectorY ) ) )
-				{
-					pGroup->ubPrevX = pGroup->ubSectorX;
-					pGroup->ubPrevY = pGroup->ubSectorY;
-
-					pGroup->ubSectorX = pGroup->ubNextX = (UINT8)gWorldSectorX;
-					pGroup->ubSectorY = pGroup->ubNextY = (UINT8)gWorldSectorY;
-				}
-			}
+				FALSE );
 		}
 
 		// Always deploy any OTHER enemy groups ALREADY in this battle sector (e.g., multi-group strategic attacks
@@ -685,32 +663,11 @@ BOOLEAN PrepareEnemyForSectorBattle()
 		gubEnemyEncounterCode != ENEMY_AMBUSH_CODE &&
 		gubEnemyEncounterCode != BLOODCAT_AMBUSH_CODE )
 	{
-		UINT8 ubSectors[4];
-		UINT8 ubInsertCodes[4];
-		UINT8 ubDirNumber = GetReinforcingAdjacentSectors(
+		Reinforcements::PullAdjacentMobileEnemyGroups(
 			gWorldSectorX,
 			gWorldSectorY,
-			Reinforcements::Faction::EnemyMobile,
 			Reinforcements::Context::BattleStart,
-			ubSectors,
-			ubInsertCodes,
-			gbWorldSectorZ );
-
-		for( UINT8 ubIndex = 0; ubIndex < ubDirNumber; ++ubIndex )
-		{
-			sSectorX = SECTORX( ubSectors[ ubIndex ] );
-			sSectorY = SECTORY( ubSectors[ ubIndex ] );
-
-			GROUP *pGroup;
-			while ( NumMobileEnemiesInSector( sSectorX, sSectorY ) && ( pGroup = GetEnemyGroupInSector( sSectorX, sSectorY ) ) )
-			{
-				pGroup->ubPrevX = pGroup->ubSectorX;
-				pGroup->ubPrevY = pGroup->ubSectorY;
-
-				pGroup->ubSectorX = pGroup->ubNextX = (UINT8)gWorldSectorX;
-				pGroup->ubSectorY = pGroup->ubNextY = (UINT8)gWorldSectorY;
-			}
-		}
+			FALSE );
 	}
 
 	// WDS Count the number of placements.  This will limit the maximum number of enemies we can place on the map

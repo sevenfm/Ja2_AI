@@ -61,6 +61,7 @@ GROUP* FindPendingGroupInSector( UINT8 ubSectorID );
 
 
 void RepollSAIGroup( GROUP *pGroup );
+void ClearPreviousAIGroupAssignment( GROUP *pGroup );
 
 //When an enemy AI group is eliminated by the player, apply a grace period in which the 
 //group isn't allowed to be filled for several days.

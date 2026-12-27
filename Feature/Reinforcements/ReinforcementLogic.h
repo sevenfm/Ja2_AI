@@ -128,6 +128,15 @@ namespace Reinforcements
 	// Unified eligibility check for all reinforcement contexts (Auto-Resolve, Battle-Start, Tactical, Radio).
 	bool CanSectorReinforce(const PolicyConfig& cfg, const BorderQuery& q, Faction faction, Context ctx);
 
+	// Adjacent mobile enemy groups can reinforce only when stationary in their sector
+	// or actively marching into the battle sector (groups marching elsewhere do not reinforce).
+	bool CanMobileEnemyGroupReinforce(
+		bool isBetweenSectors,
+		uint8_t nextSectorX,
+		uint8_t nextSectorY,
+		int16_t battleSectorX,
+		int16_t battleSectorY) noexcept;
+
 	// Returns true when an active enemy Radio Operator is required for enemy tactical reinforcements.
 	bool DoesEnemyNeedRadioOperator(EnemyRadioMode mode, bool assignTraitsToEnemy, bool battleIsTown) noexcept;
 

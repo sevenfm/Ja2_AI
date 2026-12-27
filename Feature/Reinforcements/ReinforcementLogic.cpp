@@ -195,6 +195,22 @@ namespace Reinforcements
 		}
 	}
 
+	bool CanMobileEnemyGroupReinforce(
+		bool isBetweenSectors,
+		uint8_t nextSectorX,
+		uint8_t nextSectorY,
+		int16_t battleSectorX,
+		int16_t battleSectorY) noexcept
+	{
+		if (!isBetweenSectors)
+		{
+			return true;
+		}
+
+		return static_cast<int16_t>(nextSectorX) == battleSectorX
+			&& static_cast<int16_t>(nextSectorY) == battleSectorY;
+	}
+
 	bool DoesEnemyNeedRadioOperator(EnemyRadioMode mode, bool assignTraitsToEnemy, bool battleIsTown) noexcept
 	{
 		if (!assignTraitsToEnemy)
