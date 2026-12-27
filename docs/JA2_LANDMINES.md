@@ -146,6 +146,14 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** `RemoveVideoOverlay()` leaves `RestoreExternBackgroundRectGivenID()` commented out and relies on `RestoreBackgroundRects()` finding `gBackSaves[uiBack].fFilled == TRUE`. If the background save is skipped or invalidated while replacing/ending `giUIMessageOverlay`, the popup ghosts onto `FRAME_BUFFER` until wiped by cursor/terrain redraws. Additionally, deferred overlay removal during map scrolling can invoke `RenderUIMessage()` after `EndUIMessage()` has already destroyed `iUIMessageBox` (`-1`).
 - **Check:** Tactical video overlays (`giUIMessageOverlay`) should explicitly call `RestoreExternBackgroundRect(...)` on `GAME_SCREEN` before replacing/removing the overlay, and blitter callbacks must guard `iUIMessageBox == -1`.
 
+### In-Game Text Special Symbols & `DoMessageBox()` / `LineWrap()` Newline Trap
+- **Where:** `Standard Gaming Platform/Font.cpp:716-742, 1403` (`GetIndex`, `CreateEnglishTransTable`), `Utils/WordWrap.cpp:196, 338-381, 1597-1651` (`LineWrap`, `IanWrappedStringHeight`), `Utils/MercTextBox.cpp:403, 571` (`PrepareMercPopupBox`), `Standard Gaming Platform/mousesystem.cpp:1431`
+- **Trap:**
+  1. `GetIndex()` searches a fixed 255-entry bitmap font translation table and returns glyph index `0` (`'A'`) for **any** unrecognized character — including control characters (`\n`, `\r`, `\t`) and Unicode typography (`—`, `–`, `•`, `…`, curly quotes, arrows).
+  2. Control-code support depends on the specific renderer: `FastHelp` hover tooltips split on `L"\n"` (`mousesystem.cpp:1431`), whereas `DoMessageBox()` → `PrepareMercPopupBox()` → `DisplayWrappedString()` / `LineWrap()` and `ScreenMsg()` do not treat `\n` as a newline, rendering literal `A`s glued between words.
+  3. Replacing `\n` with JA2's `NEWLINE_CHAR` / `TEXT_CODE_NEWLINE` (`177`, `L'\xB1'`) is also broken in `PrepareMercPopupBox()`: height calculation (`IanWrappedStringHeight`) only recognizes `177` as a space-delimited word (`" \xB1 "`), while rendering (`LineWrap:338-381`) stops at the first `NEWLINE_CHAR` and drops the rest of the string whenever the remaining tail fits in one line width.
+- **Check:** Whenever adding control codes or special symbols to any in-game string, verify that both the target renderer and the font translation table recognize them. Use plain ASCII punctuation (plus supported localized glyphs) and single auto-wrapped paragraphs in `DoMessageBox()` / `ScreenMsg()`, reserving `\n` strictly for `FastHelp` tooltips.
+
 ---
 
 ## 6. Strategic Movement, Enemy Groups & Event Queue
