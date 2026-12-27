@@ -437,7 +437,11 @@ namespace Legion2
 	void ApplyEssentialExternalOptions(const Legion2Options& opt)
 	{
 		// Enforce only campaign-essential overrides; player gameplay/UI preferences remain in Ja2_Options.ini.
-		gGameExternalOptions.ubNumPItems = opt.ubNumPItems;
+		// Never lower ubNumPItems so multi-sheet item mods (e.g. SDO using NUM_P_ITEMS=8) stay intact.
+		if (opt.ubNumPItems > gGameExternalOptions.ubNumPItems)
+		{
+			gGameExternalOptions.ubNumPItems = opt.ubNumPItems;
+		}
 		gGameExternalOptions.ubDefaultArrivalSectorX = opt.ubDefaultArrivalSectorX;
 		gGameExternalOptions.ubDefaultArrivalSectorY = opt.ubDefaultArrivalSectorY;
 		gGameExternalOptions.fEnableRecruitableJohnKulba = opt.fRecruitableJohnKulba;

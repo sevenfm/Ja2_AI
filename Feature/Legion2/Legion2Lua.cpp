@@ -175,7 +175,16 @@ namespace Legion2
 			if (TableHasField(L, "ubAttachToPointAPCost")) dst.ubAttachToPointAPCost = static_cast<UINT8>(TableGetInt(L, "ubAttachToPointAPCost"));
 			if (TableHasField(L, "ubClassIndex")) dst.ubClassIndex = static_cast<UINT16>(TableGetInt(L, "ubClassIndex"));
 			if (TableHasField(L, "ubCursor")) dst.ubCursor = static_cast<UINT8>(TableGetInt(L, "ubCursor"));
-			if (TableHasField(L, "ubGraphicType")) dst.ubGraphicType = static_cast<UINT8>(TableGetInt(L, "ubGraphicType"));
+			if (TableHasField(L, "ubGraphicType"))
+			{
+				UINT8 ubGraphicType = static_cast<UINT8>(TableGetInt(L, "ubGraphicType"));
+				// When layered over multi-sheet item packs (e.g. SDO using P1..P7), remap Legion 2's P4 sheet to P8 if present.
+				if (ubGraphicType == 4u && gGameExternalOptions.ubNumPItems >= 8u && FileExists("Interface\\MDP8ITEMS.STI"))
+				{
+					ubGraphicType = 8u;
+				}
+				dst.ubGraphicType = ubGraphicType;
+			}
 			if (TableHasField(L, "ubGraphicNum")) dst.ubGraphicNum = static_cast<UINT16>(TableGetInt(L, "ubGraphicNum"));
 			if (TableHasField(L, "ubWeight")) dst.ubWeight = static_cast<UINT16>(TableGetInt(L, "ubWeight"));
 			if (TableHasField(L, "ubPerPocket")) dst.ubPerPocket = static_cast<UINT8>(TableGetInt(L, "ubPerPocket"));
