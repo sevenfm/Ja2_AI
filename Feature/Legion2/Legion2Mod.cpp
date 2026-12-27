@@ -29,7 +29,6 @@ namespace Legion2
 				InitDefaultOptions(gRuntime.options);
 				InitDefaultSlotRules(gRuntime.slotRules, MAX_PROFILES);
 				ResetSaveState(gRuntime.saveState, gRuntime.options.ubDefaultGameEndDay);
-				gRuntime.uiActiveCustomDialogueProfile = 255u;
 				gRuntime.uiPendingAltCivQuoteSet = 0u;
 				gRuntime.iPendingHistoryLogId = -1;
 			}
@@ -105,7 +104,6 @@ namespace Legion2
 				ResetSaveState(gRuntime.saveState, gRuntime.options.ubDefaultGameEndDay);
 				std::memset(gRuntime.npcOverrides, 0, sizeof(gRuntime.npcOverrides));
 				std::memset(gRuntime.fNpcDataLoaded, 0, sizeof(gRuntime.fNpcDataLoaded));
-				gRuntime.uiActiveCustomDialogueProfile = 255u;
 				gRuntime.uiPendingAltCivQuoteSet = 0u;
 				gRuntime.iPendingHistoryLogId = -1;
 			}
@@ -329,14 +327,9 @@ namespace Legion2
 				return ResolveSeveredHeadItemLogic(ubProfileID, pusHeadItem);
 			}
 
-			BOOLEAN ResolvePortraitOverride(UINT8 ubProfileID, INT32 iFaceFileID, BOOLEAN fBigFace, CHAR8* szFileName, UINT32 uiBufSize) const override
+			CampaignMod::ProfileVariant GetProfileVariant(UINT8 ubProfileID) const noexcept override
 			{
-				return ResolvePortraitOverrideLogic(ubProfileID, iFaceFileID, fBigFace, szFileName, uiBufSize);
-			}
-
-			BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize) const override
-			{
-				return ResolveCustomDialogueFileLogic(ubProfileID, usQuoteNum, fWavFile, fIsNpcDialogue, szFileName, uiBufSize);
+				return GetProfileVariantLogic(ubProfileID);
 			}
 
 			void OnBeforeNpcQuoteCheck(UINT8 ubNPC) override

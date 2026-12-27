@@ -253,6 +253,8 @@ NPCQuoteInfo * LoadQuoteFile( UINT8 ubNPC )
 	else
 	{
 		sprintf( zFileName, "NPCData\\%03d.npc", ubNPC );
+		// sevenfm_AI: apply campaign profile variant suffix to NPC script path if variant .npc exists (e.g. NPCData\072_a.npc)
+		CampaignMod::ApplyProfileVariantToPath( ubNPC, zFileName, sizeof( zFileName ), NULL );
 	}
 #ifdef JA2UB
 	//Ja25:  No meanwhiles

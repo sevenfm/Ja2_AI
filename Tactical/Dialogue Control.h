@@ -342,6 +342,9 @@ BOOLEAN TacticalCharacterDialogueWithSpecialEventEx( SOLDIERTYPE *pSoldier, UINT
 // A higher level function used for tactical quotes
 BOOLEAN TacticalCharacterDialogue( SOLDIERTYPE *pSoldier, UINT16 usQuoteNum );
 
+// sevenfm_AI: queue tactical dialogue from a custom EDT/sound path attached to the queue item (avoids global-flag races)
+BOOLEAN TacticalCharacterCustomDialogue( SOLDIERTYPE *pSoldier, UINT16 usQuoteNum, const CHAR8 *szCustomEdtFile, const CHAR8 *szCustomSoundFile );
+
 BOOLEAN SnitchTacticalCharacterDialogue( SOLDIERTYPE *pSoldier, UINT16 usQuoteNum, UINT8 ubEventType, UINT8 ubTargetProfile, UINT8 ubSecondaryTargetProfile );
 
 // A higher level function used for tactical quotes

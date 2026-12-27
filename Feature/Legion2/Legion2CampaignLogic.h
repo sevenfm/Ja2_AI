@@ -35,8 +35,7 @@ namespace Legion2
 	BOOLEAN CanReceiveNewEmailLogic() noexcept;
 	BOOLEAN OnFirstMercHiredLogic(SOLDIERTYPE* pSoldier);
 	BOOLEAN ResolveSeveredHeadItemLogic(UINT8 ubProfileID, UINT16* pusHeadItem) noexcept;
-	BOOLEAN ResolvePortraitOverrideLogic(UINT8 ubProfileID, INT32 iFaceFileID, BOOLEAN fBigFace, CHAR8* szFileName, UINT32 uiBufSize);
-	BOOLEAN ResolveCustomDialogueFileLogic(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize);
+	CampaignMod::ProfileVariant GetProfileVariantLogic(UINT8 ubProfileID) noexcept;
 	void ApplyNpcRecordOverrideLogic(UINT8 ubNPC, UINT8 ubRecord, void* pQuoteInfo);
 	BOOLEAN CanTravelToSectorLogic(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fByHeli, CHAR16* szDenyMsg, UINT32 uiBufChars);
 	BOOLEAN GetCustomCreatureLairSectorLogic(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) noexcept;

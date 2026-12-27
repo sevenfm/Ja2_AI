@@ -106,6 +106,10 @@ typedef struct
 	BOOLEAN	fFromSoldier;
 	BOOLEAN	fDelayed;
 	BOOLEAN fPauseTime;
+	// sevenfm_AI: per-event custom dialogue paths (eliminates global-flag races for campaign scripted lines)
+	BOOLEAN fUseCustomDialogue;
+	CHAR8	zCustomEdtFile[164];
+	CHAR8	zCustomSoundFile[164];
 } DIALOGUE_Q_STRUCT, *DIALOGUE_Q_STRUCT_PTR;
 
 extern INT32 giMapInvPrev;
@@ -192,6 +196,10 @@ CHAR16					gzQuoteStr[ QUOTE_MESSAGE_SIZE ];
 MOUSE_REGION	gTextBoxMouseRegion;
 MOUSE_REGION	gFacePopupMouseRegion;
 BOOLEAN				gfUseAlternateDialogueFile = FALSE;
+// sevenfm_AI: scoped custom dialogue paths active only while executing a custom DIALOGUE_Q_STRUCT item
+static BOOLEAN		gfUseCustomDialogueFiles = FALSE;
+static CHAR8		gzCustomDialogueEdtFile[164] = "";
+static CHAR8		gzCustomDialogueSoundFile[164] = "";
 
 // set the top position value for merc dialogue pop up boxes
 INT16 gsTopPosition = 20;
@@ -910,7 +918,17 @@ void HandleDialogue( )
 			}
 		}
 #endif
+		// sevenfm_AI: activate per-event custom dialogue paths if attached to this queue item
+		if ( QItem->fUseCustomDialogue )
+		{
+			gfUseCustomDialogueFiles = TRUE;
+			strncpy( gzCustomDialogueEdtFile, QItem->zCustomEdtFile, sizeof( gzCustomDialogueEdtFile ) - 1 );
+			gzCustomDialogueEdtFile[ sizeof( gzCustomDialogueEdtFile ) - 1 ] = '\0';
+			strncpy( gzCustomDialogueSoundFile, QItem->zCustomSoundFile, sizeof( gzCustomDialogueSoundFile ) - 1 );
+			gzCustomDialogueSoundFile[ sizeof( gzCustomDialogueSoundFile ) - 1 ] = '\0';
+		}
 		ExecuteCharacterDialogue( QItem->ubCharacterNum, QItem->usQuoteNum, QItem->iFaceIndex, QItem->bUIHandlerID, QItem->fFromSoldier );
+		gfUseCustomDialogueFiles = FALSE;
 
 	}
 	else if( QItem->uiSpecialEventFlag & DIALOGUE_SPECIAL_EVENT_SKIP_A_FRAME )
@@ -1613,6 +1631,80 @@ BOOLEAN TacticalCharacterDialogue( SOLDIERTYPE *pSoldier, UINT16 usQuoteNum )
 	return( CharacterDialogue( pSoldier->ubProfile, usQuoteNum, pSoldier->iFaceIndex, DIALOGUE_TACTICAL_UI, TRUE, FALSE ) );
 }
 
+// sevenfm_AI: queue tactical dialogue from a custom EDT/sound path attached directly to the queue event
+BOOLEAN TacticalCharacterCustomDialogue( SOLDIERTYPE *pSoldier, UINT16 usQuoteNum, const CHAR8 *szCustomEdtFile, const CHAR8 *szCustomSoundFile )
+{
+	DIALOGUE_Q_STRUCT *QItem;
+
+	if ( pSoldier == NULL || pSoldier->ubProfile == NO_PROFILE || szCustomEdtFile == NULL || szCustomEdtFile[0] == '\0' )
+	{
+		return( FALSE );
+	}
+
+#ifdef JA2UB
+//Ja25 no meanwhiles
+#else
+	if ( AreInMeanwhile( ) )
+	{
+		return( FALSE );
+	}
+#endif
+	if ( pSoldier->stats.bLife < CONSCIOUSNESS )
+		return( FALSE );
+
+	if ( pSoldier->stats.bLife < OKLIFE )
+		return( FALSE );
+
+	if ( pSoldier->IsGassed() )
+		return( FALSE );
+
+	if ( AM_A_ROBOT( pSoldier ) )
+		return( FALSE );
+
+	if ( pSoldier->bAssignment == ASSIGNMENT_POW )
+		return( FALSE );
+
+	if ( AM_AN_EPC( pSoldier ) && !(gMercProfiles[ pSoldier->ubProfile ].ubMiscFlags & PROFILE_MISC_FLAG_FORCENPCQUOTE) )
+		return( FALSE );
+
+	if ( pSoldier->iFaceIndex <= -1 )
+		return( FALSE );
+
+	QItem = (DIALOGUE_Q_STRUCT *) MemAlloc( sizeof( DIALOGUE_Q_STRUCT ) );
+	memset( QItem, 0, sizeof( DIALOGUE_Q_STRUCT ) );
+
+	QItem->ubCharacterNum = pSoldier->ubProfile;
+	QItem->usQuoteNum = usQuoteNum;
+	QItem->iFaceIndex = pSoldier->iFaceIndex;
+	QItem->bUIHandlerID = DIALOGUE_TACTICAL_UI;
+	QItem->iTimeStamp = GetJA2Clock( );
+	QItem->fFromSoldier = TRUE;
+	QItem->fDelayed = FALSE;
+	QItem->fUseCustomDialogue = TRUE;
+	strncpy( QItem->zCustomEdtFile, szCustomEdtFile, sizeof( QItem->zCustomEdtFile ) - 1 );
+	QItem->zCustomEdtFile[ sizeof( QItem->zCustomEdtFile ) - 1 ] = '\0';
+	if ( szCustomSoundFile != NULL && szCustomSoundFile[0] != '\0' )
+	{
+		strncpy( QItem->zCustomSoundFile, szCustomSoundFile, sizeof( QItem->zCustomSoundFile ) - 1 );
+		QItem->zCustomSoundFile[ sizeof( QItem->zCustomSoundFile ) - 1 ] = '\0';
+	}
+
+	if ( gfLockPauseState == FALSE )
+	{
+		QItem->fPauseTime = fPausedTimeDuringQuote;
+	}
+	fPausedTimeDuringQuote = FALSE;
+
+	ghDialogueQ = AddtoQueue( ghDialogueQ, &QItem );
+
+	if ( IsFastForwardMode() )
+	{
+		SetFastForwardMode( FALSE );
+	}
+
+	return( TRUE );
+}
+
 BOOLEAN SnitchTacticalCharacterDialogue( SOLDIERTYPE *pSoldier, UINT16 usQuoteNum, UINT8 ubEventType, UINT8 ubTargetProfile, UINT8 ubSecondaryTargetProfile )
 {
 	if ( pSoldier->ubProfile == NO_PROFILE )
@@ -2087,6 +2179,21 @@ CHAR8 *GetDialogueDataFilename( UINT8 ubCharacterNum, UINT16 usQuoteNum, BOOLEAN
 	UINT8		ubFileNumID;
 	BOOLEAN isBartenderSantos = FALSE;
 
+	// sevenfm_AI: serve per-event custom dialogue EDT/sound file directly (no global flag races)
+	if ( gfUseCustomDialogueFiles )
+	{
+		if ( fWavFile )
+		{
+			strncpy( zFileName, gzCustomDialogueSoundFile, sizeof( zFileName ) - 1 );
+		}
+		else
+		{
+			strncpy( zFileName, gzCustomDialogueEdtFile, sizeof( zFileName ) - 1 );
+		}
+		zFileName[ sizeof( zFileName ) - 1 ] = '\0';
+		return( zFileName );
+	}
+
 	// Are we an NPC OR an RPC that has not been recruited?
 	// ATE: Did the || clause here to allow ANY RPC that talks while the talking menu is up to use an npc quote file
 	if ( gfUseAlternateDialogueFile )
@@ -2246,49 +2353,64 @@ CHAR8 *GetDialogueDataFilename( UINT8 ubCharacterNum, UINT16 usQuoteNum, BOOLEAN
 
 		if ( fWavFile )
 		{
+			zFileName[0] = '\0';
 			if ( gSoundProfileValue[ubFileNumID].EnabledSound == TRUE )
 			{
-				// Lesh: patch to allow playback ogg speech files
-				sprintf( zFileName,"NPC_SPEECH\\%03d_%03d.ogg",ubFileNumID,usQuoteNum );
-				
-				// WANNE: We do not have any speech files for the other (!= HERVE) santos bartenders, take HERVE speech files
-				if (isBartenderSantos && HERVE != ubFileNumID && !FileExists(zFileName))
+				// sevenfm_AI: resolve profile variant NPC speech (with optional base-voice fallback)
+				if ( !CampaignMod::ResolveProfileVariantSpeechFile( ubFileNumID, usQuoteNum, TRUE, FALSE, zFileName, sizeof( zFileName ) ) )
 				{
-					ubFileNumID = HERVE;
+					// Lesh: patch to allow playback ogg speech files
 					sprintf( zFileName,"NPC_SPEECH\\%03d_%03d.ogg",ubFileNumID,usQuoteNum );
-				}
+					
+					// WANNE: We do not have any speech files for the other (!= HERVE) santos bartenders, take HERVE speech files
+					if (isBartenderSantos && HERVE != ubFileNumID && !FileExists(zFileName))
+					{
+						ubFileNumID = HERVE;
+						sprintf( zFileName,"NPC_SPEECH\\%03d_%03d.ogg",ubFileNumID,usQuoteNum );
+					}
 
-				// We do not have *.ogg file, take *.WAV file
-				if ( !FileExists( zFileName ) )
-				{					
-					sprintf( zFileName,"NPC_SPEECH\\%03d_%03d.wav",ubFileNumID,usQuoteNum );
-				}				
+					// We do not have *.ogg file, take *.WAV file
+					if ( !FileExists( zFileName ) )
+					{					
+						sprintf( zFileName,"NPC_SPEECH\\%03d_%03d.wav",ubFileNumID,usQuoteNum );
+					}
+				}
 			}
 		}
 		else
 		{
-			// sevenfm_AI: allow campaign mod to resolve alternate NPC EDT file (e.g. 060_a/b/new.EDT)
-			if ( !CampaignMod::ResolveCustomDialogueFile( ubFileNumID, usQuoteNum, fWavFile, TRUE, zFileName, sizeof( zFileName ) ) )
+			// assume EDT files are in EDT directory on HARD DRIVE
+			sprintf( zFileName,"NPCDATA\\%03d.EDT", ubFileNumID );
+			
+			// WANNE: We do not have any edt files for the other (!= HERVE) santos bartenders, take HERVE speech files
+			if (isBartenderSantos && HERVE != ubFileNumID && !FileExists(zFileName))
 			{
-				// assume EDT files are in EDT directory on HARD DRIVE
-				sprintf( zFileName,"NPCDATA\\%03d.EDT", ubFileNumID );
-				
-				// WANNE: We do not have any edt files for the other (!= HERVE) santos bartenders, take HERVE speech files
-				if (isBartenderSantos && HERVE != ubFileNumID && !FileExists(zFileName))
-				{
-					sprintf( zFileName,"NPCDATA\\%03d.EDT", HERVE );
-				}
+				sprintf( zFileName,"NPCDATA\\%03d.EDT", HERVE );
 			}
+
+			// sevenfm_AI: apply campaign profile variant suffix to NPC EDT path if variant file exists (e.g. 060_a.EDT)
+			CampaignMod::ApplyProfileVariantToPath( ubFileNumID, zFileName, sizeof( zFileName ), NULL );
 		}
 	}
 	else
 	{
 		if ( fWavFile )
 		{
-			// sevenfm_AI: allow campaign mod to override or suppress merc speech audio (e.g. Legion 2 text-only dialogue)
-			if ( CampaignMod::ResolveCustomDialogueFile( ubCharacterNum, usQuoteNum, TRUE, FALSE, zFileName, sizeof( zFileName ) ) )
+			zFileName[0] = '\0';
+			if ( gSoundProfileValue[ubCharacterNum].EnabledSound == TRUE )
 			{
-				return( zFileName );
+				BOOLEAN fPreferRussianPrefix = FALSE;
+				#if defined(RUSSIAN) && !defined(JA2UB)
+				if ( ( gProfilesRPC[ubCharacterNum].ProfilId == ubCharacterNum || gProfilesNPC[ubCharacterNum].ProfilId == ubCharacterNum || gProfilesVehicle[ubCharacterNum].ProfilId == ubCharacterNum ) && ( gMercProfiles[ ubCharacterNum ].ubMiscFlags & PROFILE_MISC_FLAG_RECRUITED ) )
+				{
+					fPreferRussianPrefix = TRUE;
+				}
+				#endif
+				// sevenfm_AI: resolve profile variant merc/RPC speech (with optional base-voice fallback)
+				if ( CampaignMod::ResolveProfileVariantSpeechFile( ubCharacterNum, usQuoteNum, FALSE, fPreferRussianPrefix, zFileName, sizeof( zFileName ) ) )
+				{
+					return( zFileName );
+				}
 			}
 			#ifdef RUSSIAN
 			//	if( ubCharacterNum >= FIRST_RPC && ubCharacterNum < GASTON && gMercProfiles[ ubCharacterNum ].ubMiscFlags & PROFILE_MISC_FLAG_RECRUITED )
@@ -2350,12 +2472,10 @@ CHAR8 *GetDialogueDataFilename( UINT8 ubCharacterNum, UINT16 usQuoteNum, BOOLEAN
 		}
 		else
 		{
-			// sevenfm_AI: allow campaign mod to resolve custom dialogue EDT file
-			if ( !CampaignMod::ResolveCustomDialogueFile( ubCharacterNum, usQuoteNum, fWavFile, FALSE, zFileName, sizeof( zFileName ) ) )
-			{
-				// assume EDT files are in EDT directory on HARD DRIVE
-				sprintf( zFileName,"MERCEDT\\%03d.EDT", ubCharacterNum );
-			}
+			// assume EDT files are in EDT directory on HARD DRIVE
+			sprintf( zFileName,"MERCEDT\\%03d.EDT", ubCharacterNum );
+			// sevenfm_AI: apply campaign profile variant suffix to merc/RPC EDT path if variant file exists (e.g. 072_a.EDT)
+			CampaignMod::ApplyProfileVariantToPath( ubCharacterNum, zFileName, sizeof( zFileName ), NULL );
 		}
 	}
 
@@ -2493,7 +2613,7 @@ BOOLEAN GetDialogue( UINT8 ubCharacterNum, UINT16 usQuoteNum, UINT32 iDataSize, 
 	*puiSoundID = NO_SAMPLE;
 
 	// get speech if applicable
-	if ( gGameSettings.fOptions[ TOPTION_SPEECH ] )
+	if ( pFilename[0] != '\0' && gGameSettings.fOptions[ TOPTION_SPEECH ] )
 	{
 		// Load it into memory!
 		*puiSoundID = SoundLoadSample(	pFilename );

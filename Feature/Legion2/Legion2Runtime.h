@@ -15,7 +15,6 @@ namespace Legion2
 		SlotRule slotRules[MAX_PROFILES];
 		NpcQuoteOverride npcOverrides[MAX_PROFILES][MAX_NPC_RECORDS];
 		BOOLEAN fNpcDataLoaded[MAX_PROFILES];
-		UINT32 uiActiveCustomDialogueProfile;
 		UINT32 uiPendingAltCivQuoteSet;
 		INT32 iPendingHistoryLogId;
 		BOOLEAN fOptionsLoaded;

@@ -828,12 +828,53 @@ namespace Legion2
 			{
 				const UINT16 usQuoteNum = static_cast<UINT16>(lua_tointeger(L, 1));
 				const UINT8 ubTargetNPC = static_cast<UINT8>(lua_tointeger(L, 2));
+				// Consume legacy Legion 2 Lua flags immediately at enqueue time; per-event metadata eliminates queue races.
+				const BOOLEAN fSuppressAudio = gLuaGlobal[665].fGlobalLuaBool;
+				gLuaGlobal[665].fGlobalLuaBool = FALSE;
+				gLuaGlobal[666].fGlobalLuaBool = FALSE;
+
 				SOLDIERTYPE* pSoldier = FindSoldierByProfileID(ubTargetNPC, FALSE);
 				if (pSoldier != nullptr)
 				{
-					// Keep uiActiveCustomDialogueProfile set until HandleDialogue() dequeues and resolves the EDT asynchronously.
-					GetRuntime().uiActiveCustomDialogueProfile = ubTargetNPC;
-					TacticalCharacterDialogue(pSoldier, usQuoteNum);
+					char szCustomEdt[MAX_PATH];
+					std::snprintf(szCustomEdt, sizeof(szCustomEdt), "MERCEDT\\Legion2_%03u.EDT", static_cast<unsigned>(ubTargetNPC));
+					if (FileExists(szCustomEdt))
+					{
+						char szCustomSound[MAX_PATH] = "";
+						if (!fSuppressAudio && gSoundProfileValue[ubTargetNPC].EnabledSound == TRUE)
+						{
+							// Only attach audio if a matching Legion2-bank voice clip exists; never play unrelated combat speech.
+							const char* const exts[2] = { "ogg", "wav" };
+#if defined(RUSSIAN) && !defined(JA2UB)
+							const char* const prefixes[2] = { "r_", "" };
+							const size_t prefixCount = 2u;
+#else
+							const char* const prefixes[1] = { "" };
+							const size_t prefixCount = 1u;
+#endif
+							bool foundSound = false;
+							for (size_t p = 0u; p < prefixCount && !foundSound; ++p)
+							{
+								for (size_t i = 0u; i < 2u && !foundSound; ++i)
+								{
+									char szCand[MAX_PATH];
+									std::snprintf(szCand, sizeof(szCand), "SPEECH\\%sLegion2_%03u_%03u.%s",
+										prefixes[p], static_cast<unsigned>(ubTargetNPC), static_cast<unsigned>(usQuoteNum), exts[i]);
+									if (FileExists(szCand))
+									{
+										std::strncpy(szCustomSound, szCand, sizeof(szCustomSound) - 1u);
+										szCustomSound[sizeof(szCustomSound) - 1u] = '\0';
+										foundSound = true;
+									}
+								}
+							}
+						}
+						TacticalCharacterCustomDialogue(pSoldier, usQuoteNum, szCustomEdt, szCustomSound);
+					}
+					else
+					{
+						TacticalCharacterDialogue(pSoldier, usQuoteNum);
+					}
 				}
 			}
 			return 0;

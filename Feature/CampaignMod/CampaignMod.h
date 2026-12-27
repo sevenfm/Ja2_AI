@@ -82,10 +82,12 @@ namespace CampaignMod
 	BOOLEAN CanReceiveNewEmail() noexcept;
 	BOOLEAN OnFirstMercHired(SOLDIERTYPE* pSoldier);
 
-	// Profile, portrait, severed-head, dialogue, and NPC quote override hooks
+	// Profile, variant asset, severed-head, and NPC quote override hooks
 	BOOLEAN ResolveSeveredHeadItem(UINT8 ubProfileID, UINT16* pusHeadItem) noexcept;
-	BOOLEAN ResolvePortraitOverride(UINT8 ubProfileID, INT32 iFaceFileID, BOOLEAN fBigFace, CHAR8* szFileName, UINT32 uiBufSize);
-	BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize);
+	ProfileVariant GetProfileVariant(UINT8 ubProfileID) noexcept;
+	BOOLEAN FormatVariantAssetPath(const CHAR8* szBasePath, const CHAR8* szSuffix, const CHAR8* szOptionalExtension, CHAR8* szOutPath, UINT32 uiOutSize) noexcept;
+	BOOLEAN ApplyProfileVariantToPath(UINT8 ubProfileID, CHAR8* szFileName, UINT32 uiBufSize, const CHAR8* szOptionalExtension = NULL);
+	BOOLEAN ResolveProfileVariantSpeechFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fIsNpcDialogue, BOOLEAN fPreferRussianPrefix, CHAR8* szFileName, UINT32 uiBufSize);
 	void OnBeforeNpcQuoteCheck(UINT8 ubNPC);
 	void ApplyNpcRecordOverride(UINT8 ubNPC, UINT8 ubRecord, void* pQuoteInfo);
 

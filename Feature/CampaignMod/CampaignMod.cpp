@@ -1,4 +1,5 @@
 #include <cctype>
+#include <cstdio>
 #include <cstring>
 
 #include "Feature/CampaignMod/CampaignMod.h"
@@ -471,14 +472,187 @@ namespace CampaignMod
 		return gActiveMod->ResolveSeveredHeadItem(ubProfileID, pusHeadItem);
 	}
 
-	BOOLEAN ResolvePortraitOverride(UINT8 ubProfileID, INT32 iFaceFileID, BOOLEAN fBigFace, CHAR8* szFileName, UINT32 uiBufSize)
+	ProfileVariant GetProfileVariant(UINT8 ubProfileID) noexcept
 	{
-		return gActiveMod->ResolvePortraitOverride(ubProfileID, iFaceFileID, fBigFace, szFileName, uiBufSize);
+		return gActiveMod->GetProfileVariant(ubProfileID);
 	}
 
-	BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize)
+	BOOLEAN FormatVariantAssetPath(const CHAR8* szBasePath, const CHAR8* szSuffix, const CHAR8* szOptionalExtension, CHAR8* szOutPath, UINT32 uiOutSize) noexcept
 	{
-		return gActiveMod->ResolveCustomDialogueFile(ubProfileID, usQuoteNum, fWavFile, fIsNpcDialogue, szFileName, uiBufSize);
+		if (szBasePath == nullptr || szSuffix == nullptr || szSuffix[0] == '\0' || szOutPath == nullptr || uiOutSize == 0u)
+		{
+			return FALSE;
+		}
+
+		const size_t baseLen = std::strlen(szBasePath);
+		const size_t suffixLen = std::strlen(szSuffix);
+		const bool hasOptionalExt = (szOptionalExtension != nullptr && szOptionalExtension[0] != '\0');
+
+		if (hasOptionalExt)
+		{
+			const size_t extLen = std::strlen(szOptionalExtension);
+			if (baseLen + suffixLen + extLen + 1u > uiOutSize)
+			{
+				return FALSE;
+			}
+			std::memcpy(szOutPath, szBasePath, baseLen);
+			std::memcpy(szOutPath + baseLen, szSuffix, suffixLen);
+			std::memcpy(szOutPath + baseLen + suffixLen, szOptionalExtension, extLen);
+			szOutPath[baseLen + suffixLen + extLen] = '\0';
+			return TRUE;
+		}
+
+		// Insert suffix before the filename extension (last '.' after the last path separator), or append if none.
+		const CHAR8* pLastBackslash = std::strrchr(szBasePath, '\\');
+		const CHAR8* pLastSlash = std::strrchr(szBasePath, '/');
+		const CHAR8* pLastSep = (pLastBackslash > pLastSlash) ? pLastBackslash : pLastSlash;
+		const CHAR8* pDot = std::strrchr(szBasePath, '.');
+		const size_t stemLen = (pDot != nullptr && (pLastSep == nullptr || pDot > pLastSep))
+			? static_cast<size_t>(pDot - szBasePath)
+			: baseLen;
+		const size_t extLen = baseLen - stemLen;
+
+		if (baseLen + suffixLen + 1u > uiOutSize)
+		{
+			return FALSE;
+		}
+		std::memcpy(szOutPath, szBasePath, stemLen);
+		std::memcpy(szOutPath + stemLen, szSuffix, suffixLen);
+		if (extLen > 0u)
+		{
+			std::memcpy(szOutPath + stemLen + suffixLen, szBasePath + stemLen, extLen);
+		}
+		szOutPath[baseLen + suffixLen] = '\0';
+		return TRUE;
+	}
+
+	BOOLEAN ApplyProfileVariantToPath(UINT8 ubProfileID, CHAR8* szFileName, UINT32 uiBufSize, const CHAR8* szOptionalExtension)
+	{
+		if (szFileName == nullptr || uiBufSize == 0u || szFileName[0] == '\0')
+		{
+			return FALSE;
+		}
+		const ProfileVariant variant = gActiveMod->GetProfileVariant(ubProfileID);
+		if (variant.szSuffix == nullptr || variant.szSuffix[0] == '\0')
+		{
+			return FALSE;
+		}
+
+#ifndef CAMPAIGN_MOD_STANDALONE_TEST
+		CHAR8 szCheckPath[MAX_PATH];
+		if (!FormatVariantAssetPath(szFileName, variant.szSuffix, szOptionalExtension, szCheckPath, sizeof(szCheckPath)))
+		{
+			return FALSE;
+		}
+		if (!FileExists(szCheckPath))
+		{
+			return FALSE;
+		}
+
+		if (szOptionalExtension != nullptr && szOptionalExtension[0] != '\0')
+		{
+			// Preserve the caller's extension-less convention (e.g. Faces.cpp appends ".sti" later).
+			CHAR8 szStemWithSuffix[MAX_PATH];
+			if (!FormatVariantAssetPath(szFileName, variant.szSuffix, nullptr, szStemWithSuffix, sizeof(szStemWithSuffix)))
+			{
+				return FALSE;
+			}
+			const size_t newLen = std::strlen(szStemWithSuffix);
+			if (newLen + 1u > uiBufSize)
+			{
+				return FALSE;
+			}
+			std::memcpy(szFileName, szStemWithSuffix, newLen + 1u);
+			return TRUE;
+		}
+
+		const size_t newLen = std::strlen(szCheckPath);
+		if (newLen + 1u > uiBufSize)
+		{
+			return FALSE;
+		}
+		std::memcpy(szFileName, szCheckPath, newLen + 1u);
+		return TRUE;
+#else
+		(void)szOptionalExtension;
+		return FALSE;
+#endif
+	}
+
+	BOOLEAN ResolveProfileVariantSpeechFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fIsNpcDialogue, BOOLEAN fPreferRussianPrefix, CHAR8* szFileName, UINT32 uiBufSize)
+	{
+		if (szFileName == nullptr || uiBufSize == 0u)
+		{
+			return FALSE;
+		}
+		const ProfileVariant variant = gActiveMod->GetProfileVariant(ubProfileID);
+		if (variant.szSuffix == nullptr || variant.szSuffix[0] == '\0')
+		{
+			return FALSE;
+		}
+
+#ifndef CAMPAIGN_MOD_STANDALONE_TEST
+		CHAR8 szCand[MAX_PATH];
+		if (fIsNpcDialogue)
+		{
+			const CHAR8* const exts[2] = { "ogg", "wav" };
+			for (size_t i = 0u; i < 2u; ++i)
+			{
+				const int n = std::snprintf(szCand, sizeof(szCand), "NPC_SPEECH\\%03u%s_%03u.%s",
+					static_cast<unsigned>(ubProfileID), variant.szSuffix, static_cast<unsigned>(usQuoteNum), exts[i]);
+				if (n > 0 && static_cast<size_t>(n) < sizeof(szCand) && FileExists(szCand))
+				{
+					if (static_cast<size_t>(n) + 1u <= uiBufSize)
+					{
+						std::memcpy(szFileName, szCand, static_cast<size_t>(n) + 1u);
+						return TRUE;
+					}
+					return FALSE;
+				}
+			}
+		}
+		else
+		{
+			const CHAR8* const prefixes[2] = { fPreferRussianPrefix ? "r_" : "", "" };
+			const size_t prefixCount = fPreferRussianPrefix ? 2u : 1u;
+			const CHAR8* const exts[2] = { "ogg", "wav" };
+			for (size_t p = 0u; p < prefixCount; ++p)
+			{
+				for (size_t i = 0u; i < 2u; ++i)
+				{
+					const int n = std::snprintf(szCand, sizeof(szCand), "SPEECH\\%s%03u%s_%03u.%s",
+						prefixes[p], static_cast<unsigned>(ubProfileID), variant.szSuffix, static_cast<unsigned>(usQuoteNum), exts[i]);
+					if (n > 0 && static_cast<size_t>(n) < sizeof(szCand) && FileExists(szCand))
+					{
+						if (static_cast<size_t>(n) + 1u <= uiBufSize)
+						{
+							std::memcpy(szFileName, szCand, static_cast<size_t>(n) + 1u);
+							return TRUE;
+						}
+						return FALSE;
+					}
+				}
+			}
+		}
+
+		// No variant-specific voice clip exists: either silence (new identity) or fall back to base speech.
+		if (!variant.fAllowBaseSpeechFallback)
+		{
+			szFileName[0] = '\0';
+			return TRUE;
+		}
+		return FALSE;
+#else
+		(void)usQuoteNum;
+		(void)fIsNpcDialogue;
+		(void)fPreferRussianPrefix;
+		if (!variant.fAllowBaseSpeechFallback)
+		{
+			szFileName[0] = '\0';
+			return TRUE;
+		}
+		return FALSE;
+#endif
 	}
 
 	void OnBeforeNpcQuoteCheck(UINT8 ubNPC)

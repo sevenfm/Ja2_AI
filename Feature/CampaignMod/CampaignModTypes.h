@@ -39,6 +39,15 @@ namespace CampaignMod
 	// Callback signature matching legacy MSGBOX_CALLBACK (void (*)(UINT8)) without pulling UI headers.
 	typedef void (*DialogueMsgBoxCallback)(UINT8);
 
+	// Active asset variant for a character profile (e.g. "_a", "_b", "_new").
+	// Drives unified fallback resolution across NPCDATA (.npc/.edt), MERCEDT (.edt),
+	// NPC_SPEECH / SPEECH (.ogg/.wav), and FACES (.sti).
+	struct ProfileVariant
+	{
+		const CHAR8* szSuffix;            // nullptr or "" means default (no variant)
+		BOOLEAN fAllowBaseSpeechFallback; // TRUE: fall back to base speech when variant clip is missing; FALSE: silence
+	};
+
 	// Parse a Mod_Settings.ini CAMPAIGN_MOD string (case-insensitive, trims ASCII whitespace).
 	// Unrecognized or null/empty values return SELECT_AUTO.
 	SelectionMode ParseSelectionMode(const char* szValue) noexcept;

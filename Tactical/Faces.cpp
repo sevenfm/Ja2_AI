@@ -434,8 +434,8 @@ INT32	InternalInitFace( UINT8 usMercProfileID, UINT8 ubSoldierID, UINT32 uiInitF
 		}
 	}*/
 
-	// sevenfm_AI: allow campaign mod to override portrait path (e.g. dynamic story face swap)
-	CampaignMod::ResolvePortraitOverride( usMercProfileID, iFaceFileID, ( uiInitFlags & FACE_BIGFACE ) ? TRUE : FALSE, fileName, sizeof( fileName ) );
+	// sevenfm_AI: apply campaign profile variant suffix to portrait path if variant .sti exists (e.g. FACES\b60_new.sti)
+	CampaignMod::ApplyProfileVariantToPath( usMercProfileID, fileName, sizeof( fileName ), ".sti" );
 
 	sprintf(VObjectDesc.ImageFile, "%s%s", fileName, ".sti");
 
@@ -3079,7 +3079,8 @@ BOOLEAN SetFaceTalking( INT32 iFaceIndex, CHAR8 *zSoundFile, STR16 zTextString,
 	}
 #endif
 	// Play sample
-	if( gGameSettings.fOptions[ TOPTION_SPEECH ] )
+	// sevenfm_AI: skip PlayJA2GapSample when dialogue intentionally has no audio path (e.g. text-only custom lines)
+	if( zSoundFile != NULL && zSoundFile[0] != '\0' && gGameSettings.fOptions[ TOPTION_SPEECH ] )
 		pFace->uiSoundID = PlayJA2GapSample( zSoundFile, RATE_11025, HIGHVOLUME, 1, MIDDLEPAN, &(pFace->GapList ) );
 	else
 		pFace->uiSoundID = SOUND_ERROR;

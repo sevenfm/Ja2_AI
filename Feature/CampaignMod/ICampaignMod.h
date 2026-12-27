@@ -201,31 +201,18 @@ namespace CampaignMod
 			return FALSE;
 		}
 
-		// Profile, portrait, severed-head, dialogue, and NPC quote override hooks
+		// Profile, variant asset, severed-head, and NPC quote override hooks
 		virtual BOOLEAN ResolveSeveredHeadItem(UINT8 ubProfileID, UINT16* pusHeadItem) const noexcept
 		{
 			(void)ubProfileID;
 			(void)pusHeadItem;
 			return FALSE;
 		}
-		virtual BOOLEAN ResolvePortraitOverride(UINT8 ubProfileID, INT32 iFaceFileID, BOOLEAN fBigFace, CHAR8* szFileName, UINT32 uiBufSize) const
+		virtual ProfileVariant GetProfileVariant(UINT8 ubProfileID) const noexcept
 		{
 			(void)ubProfileID;
-			(void)iFaceFileID;
-			(void)fBigFace;
-			(void)szFileName;
-			(void)uiBufSize;
-			return FALSE;
-		}
-		virtual BOOLEAN ResolveCustomDialogueFile(UINT8 ubProfileID, UINT16 usQuoteNum, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize) const
-		{
-			(void)ubProfileID;
-			(void)usQuoteNum;
-			(void)fWavFile;
-			(void)fIsNpcDialogue;
-			(void)szFileName;
-			(void)uiBufSize;
-			return FALSE;
+			const ProfileVariant variant = { nullptr, TRUE };
+			return variant;
 		}
 		virtual void OnBeforeNpcQuoteCheck(UINT8 ubNPC) { (void)ubNPC; }
 		virtual void ApplyNpcRecordOverride(UINT8 ubNPC, UINT8 ubRecord, void* pQuoteInfo)

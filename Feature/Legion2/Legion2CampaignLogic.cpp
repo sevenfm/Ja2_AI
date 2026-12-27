@@ -2148,107 +2148,43 @@ namespace Legion2
 		return FALSE;
 	}
 
-	BOOLEAN ResolvePortraitOverrideLogic(UINT8, INT32 iFaceFileID, BOOLEAN fBigFace, CHAR8* szFileName, UINT32 uiBufSize)
+	CampaignMod::ProfileVariant GetProfileVariantLogic(UINT8 ubProfileID) noexcept
 	{
-		if (szFileName == nullptr || uiBufSize == 0u)
+		CampaignMod::ProfileVariant result = { nullptr, TRUE };
+		switch (ubProfileID)
 		{
-			return FALSE;
-		}
-		if (iFaceFileID == PROFILE_FACE_SWAP_NPC && gLuaGlobal[426].fGlobalLuaBool == TRUE)
-		{
-			const char* szCand = fBigFace ? "FACES\\b60_new" : "FACES\\60_new";
-			char szCheck[MAX_PATH];
-			std::snprintf(szCheck, sizeof(szCheck), "%s.sti", szCand);
-			if (FileExists(szCheck))
+		case 93u:
+			if (gLuaGlobal[7].fGlobalLuaBool == TRUE) result.szSuffix = "_a";
+			break;
+		case 66u:
+			if (gLuaGlobal[6].fGlobalLuaBool == TRUE) result.szSuffix = "_a";
+			break;
+		case 83u:
+			if (gLuaGlobal[1].fGlobalLuaBool == TRUE) result.szSuffix = "_a";
+			break;
+		case 72u:
+			if (gLuaGlobal[0].fGlobalLuaBool == TRUE) result.szSuffix = "_a";
+			break;
+		case PROFILE_FACE_SWAP_NPC:
+			if (gLuaGlobal[426].fGlobalLuaBool == TRUE)
 			{
-				std::strncpy(szFileName, szCand, uiBufSize - 1u);
-				szFileName[uiBufSize - 1u] = '\0';
-				return TRUE;
+				// Profile 60 recycled mid-campaign as a different NPC identity: do not fall back to Alfred's base voice.
+				result.szSuffix = "_new";
+				result.fAllowBaseSpeechFallback = FALSE;
 			}
-		}
-		return FALSE;
-	}
-
-	BOOLEAN ResolveCustomDialogueFileLogic(UINT8 ubProfileID, UINT16, BOOLEAN fWavFile, BOOLEAN fIsNpcDialogue, CHAR8* szFileName, UINT32 uiBufSize)
-	{
-		if (szFileName == nullptr || uiBufSize == 0u)
-		{
-			return FALSE;
-		}
-		if (!fIsNpcDialogue)
-		{
-			Legion2Runtime& rt = GetRuntime();
-			if (fWavFile)
+			else if (gLuaGlobal[31].fGlobalLuaBool == TRUE)
 			{
-				// Suppress vanilla merc speech sample when Legion 2 sets gLuaGlobal[665] (text-only scripted dialogue).
-				if (gLuaGlobal[665].fGlobalLuaBool == TRUE)
-				{
-					gLuaGlobal[665].fGlobalLuaBool = FALSE;
-					szFileName[0] = '\0';
-					return TRUE;
-				}
-				return FALSE;
+				result.szSuffix = "_a";
 			}
-
-			if (rt.uiActiveCustomDialogueProfile == ubProfileID || gLuaGlobal[666].fGlobalLuaBool == TRUE)
+			else if (gLuaGlobal[32].fGlobalLuaBool == TRUE)
 			{
-				char szCand[MAX_PATH];
-				std::snprintf(szCand, sizeof(szCand), "MERCEDT\\Legion2_%03u.EDT", static_cast<unsigned>(ubProfileID));
-				// Consume flags when the queued dialogue is actually dequeued by HandleDialogue().
-				rt.uiActiveCustomDialogueProfile = NO_PROFILE;
-				gLuaGlobal[666].fGlobalLuaBool = FALSE;
-				if (FileExists(szCand))
-				{
-					std::strncpy(szFileName, szCand, uiBufSize - 1u);
-					szFileName[uiBufSize - 1u] = '\0';
-					return TRUE;
-				}
+				result.szSuffix = "_b";
 			}
-			return FALSE;
+			break;
+		default:
+			break;
 		}
-		if (fWavFile)
-		{
-			return FALSE;
-		}
-
-		// Alternate NPCDATA EDT files driven by Legion 2 quest state flags.
-		const char* szAltNpcEdt = nullptr;
-		if (ubProfileID == 93u && gLuaGlobal[7].fGlobalLuaBool == TRUE)
-		{
-			szAltNpcEdt = "NPCDATA\\093_a.EDT";
-		}
-		else if (ubProfileID == 66u && gLuaGlobal[6].fGlobalLuaBool == TRUE)
-		{
-			szAltNpcEdt = "NPCDATA\\066_a.EDT";
-		}
-		else if (ubProfileID == 83u && gLuaGlobal[1].fGlobalLuaBool == TRUE)
-		{
-			szAltNpcEdt = "NPCDATA\\083_a.EDT";
-		}
-		else if (ubProfileID == 72u && gLuaGlobal[0].fGlobalLuaBool == TRUE)
-		{
-			szAltNpcEdt = "NPCDATA\\072_a.EDT";
-		}
-		else if (ubProfileID == 60u && gLuaGlobal[426].fGlobalLuaBool == TRUE)
-		{
-			szAltNpcEdt = "NPCDATA\\060_new.EDT";
-		}
-		else if (ubProfileID == 60u && gLuaGlobal[31].fGlobalLuaBool == TRUE)
-		{
-			szAltNpcEdt = "NPCDATA\\060_a.EDT";
-		}
-		else if (ubProfileID == 60u && gLuaGlobal[32].fGlobalLuaBool == TRUE)
-		{
-			szAltNpcEdt = "NPCDATA\\060_b.EDT";
-		}
-
-		if (szAltNpcEdt != nullptr && FileExists(const_cast<STR>(szAltNpcEdt)))
-		{
-			std::strncpy(szFileName, szAltNpcEdt, uiBufSize - 1u);
-			szFileName[uiBufSize - 1u] = '\0';
-			return TRUE;
-		}
-		return FALSE;
+		return result;
 	}
 
 	void ApplyNpcRecordOverrideLogic(UINT8 ubNPC, UINT8 ubRecord, void* pQuoteInfo)
@@ -2328,8 +2264,11 @@ namespace Legion2
 	BOOLEAN CanReceiveNewEmailLogic() noexcept { return TRUE; }
 	BOOLEAN OnFirstMercHiredLogic(SOLDIERTYPE*) { return FALSE; }
 	BOOLEAN ResolveSeveredHeadItemLogic(UINT8, UINT16*) noexcept { return FALSE; }
-	BOOLEAN ResolvePortraitOverrideLogic(UINT8, INT32, BOOLEAN, CHAR8*, UINT32) { return FALSE; }
-	BOOLEAN ResolveCustomDialogueFileLogic(UINT8, UINT16, BOOLEAN, BOOLEAN, CHAR8*, UINT32) { return FALSE; }
+	CampaignMod::ProfileVariant GetProfileVariantLogic(UINT8) noexcept
+	{
+		const CampaignMod::ProfileVariant result = { nullptr, TRUE };
+		return result;
+	}
 	void ApplyNpcRecordOverrideLogic(UINT8, UINT8, void*) {}
 	BOOLEAN CanTravelToSectorLogic(INT16, INT16, INT8, BOOLEAN, CHAR16*, UINT32) { return TRUE; }
 	BOOLEAN GetCustomCreatureLairSectorLogic(UINT8*, UINT8*, INT32*) noexcept { return FALSE; }
