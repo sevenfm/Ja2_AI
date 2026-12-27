@@ -53,6 +53,7 @@
 #include "ub_config.h"
 #endif
 #include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 
 
 #ifdef JA2BETAVERSION
@@ -71,6 +72,31 @@ extern CPostalService gPostalService;
 
 
 
+
+// sevenfm_AI: filter strategic events to high-signal quest/campaign milestones for the in-save log
+static BOOLEAN ShouldLogStrategicEvent( UINT8 ubCallbackID )
+{
+	switch ( ubCallbackID )
+	{
+		case EVENT_SET_BY_NPC_SYSTEM:
+		case EVENT_MEANWHILE:
+		case EVENT_MAKE_CIV_GROUP_HOSTILE_ON_NEXT_SECTOR_ENTRANCE:
+		case EVENT_BEGIN_CREATURE_QUEST:
+		case EVENT_CREATURE_ATTACK:
+		case EVENT_KEITH_GOING_OUT_OF_BUSINESS:
+		case EVENT_SECOND_AIRPORT_ATTENDANT_ARRIVED:
+		case EVENT_MERC_LEAVE_EQUIP_IN_DRASSEN:
+		case EVENT_MERC_LEAVE_EQUIP_IN_OMERTA:
+		case EVENT_REMOVE_ASSASSIN:
+		case EVENT_ENRICO_MAIL:
+		case EVENT_DAY3_ADD_EMAIL_FROM_SPECK:
+		case EVENT_MERC_SITE_BACK_ONLINE:
+		case EVENT_MERC_SITE_NEW_MERC_AVAILABLE:
+			return TRUE;
+		default:
+			return FALSE;
+	}
+}
 
 BOOLEAN DelayEventIfBattleInProgress( STRATEGICEVENT *pEvent )
 {
@@ -116,8 +142,15 @@ BOOLEAN ExecuteStrategicEvent( STRATEGICEVENT *pEvent )
 	// (run inside SEF_DELETION_PENDING + gfPreventDeletionOfAnyEvent protection to prevent UAF)
 	if ( CampaignMod::HandleStrategicEvent( pEvent ) )
 	{
+		CampaignLog::LogStrategicEvent( pEvent->ubCallbackID, pEvent->uiParam, TRUE );
 		gfPreventDeletionOfAnyEvent = fOrigPreventFlag;
 		return TRUE;
+	}
+
+	// sevenfm_AI: log high-signal quest/campaign strategic events in the in-save log
+	if ( ShouldLogStrategicEvent( pEvent->ubCallbackID ) )
+	{
+		CampaignLog::LogStrategicEvent( pEvent->ubCallbackID, pEvent->uiParam, FALSE );
 	}
 
 	#ifdef JA2BETAVERSION

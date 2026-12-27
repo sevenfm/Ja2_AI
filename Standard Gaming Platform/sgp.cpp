@@ -72,6 +72,29 @@ static void MAGIC(std::string const& aarrrrgggh = "")
 static bool			s_VfsIsInitialized = false;
 static std::list<vfs::Path> vfs_config_ini;
 
+// sevenfm_AI: format resolved VFS_CONFIG_INI list as comma-separated UTF-8 string
+void GetVFSConfigIniList(CHAR8 *szOut, UINT32 uiOutSize)
+{
+	if (szOut == NULL || uiOutSize == 0)
+		return;
+	szOut[0] = '\0';
+
+	std::string joined;
+	for (std::list<vfs::Path>::const_iterator it = vfs_config_ini.begin(); it != vfs_config_ini.end(); ++it)
+	{
+		if (!joined.empty())
+			joined += ", ";
+		joined += vfs::String::as_utf8(it->c_str());
+	}
+
+	UINT32 uiCopy = (UINT32)joined.size();
+	if (uiCopy >= uiOutSize)
+		uiCopy = uiOutSize - 1;
+	if (uiCopy > 0)
+		memcpy(szOut, joined.data(), uiCopy);
+	szOut[uiCopy] = '\0';
+}
+
 static bool			s_DebugKeyboardInput = false;
 static vfs::Path	s_CodePage;
 

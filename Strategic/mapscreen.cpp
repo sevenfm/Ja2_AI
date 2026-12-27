@@ -14,6 +14,7 @@
 	#include "gameloop.h"
 	#include "overhead.h"
 	#include "Feature/CampaignMod/CampaignMod.h"
+	#include "Feature/CampaignLog/CampaignLog.h"
 	#include "sysutil.h"
 	#include "input.h"
 	#include "Event Pump.h"
@@ -6607,6 +6608,11 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 					}
 					break;
 				case 'j':
+					// sevenfm_AI: Ctrl+Alt+J exports the in-save campaign log to Logs\SaveCampaignLog.txt
+					if ( fCtrl && fAlt )
+					{
+						CampaignLog::HandleDumpHotkey();
+					}
 					break;
 				case 'K':
 					//CHRISL: Swap gunsling

@@ -138,6 +138,7 @@
 
 #include "Map Screen Interface Map Inventory.h"	// added by Flugente
 #include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -2363,12 +2364,20 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 #endif		
 		}
 
+		// sevenfm_AI: capture visited flag before EnterSector sets SF_ALREADY_VISITED
+		BOOLEAN fCampaignLogVisited = GetSectorFlagStatus( sMapX, sMapY, (UINT8)bMapZ, SF_ALREADY_VISITED );
+
 		// sevenfm_AI: sync active campaign mod sector state before EnterSector spawns civilians
 		CampaignMod::OnSectorEntered( sMapX, sMapY, bMapZ );
 
 		//Load and enter the new sector
 		if( EnterSector( gWorldSectorX, gWorldSectorY, bMapZ ) )
 		{
+			// sevenfm_AI: log tactical sector entry (skip savegame loads)
+			if( !(gTacticalStatus.uiFlags & LOADING_SAVED_GAME ) )
+			{
+				CampaignLog::LogSectorEnter( gWorldSectorX, gWorldSectorY, bMapZ, fCampaignLogVisited, (UINT16)gTacticalStatus.Team[ENEMY_TEAM].bMenInSector );
+			}
 			// CJC: moved this here Feb 17
 			if( !(gTacticalStatus.uiFlags & LOADING_SAVED_GAME ) )
 			{

@@ -77,6 +77,7 @@
 
 #include "PostalService.h"
 #include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 extern CPostalService gPostalService;
 
 class OBJECTTYPE;
@@ -616,6 +617,9 @@ fFirstTimeInMapScreen = TRUE;
 
 		// sevenfm: r9389 fix
 		TrashWorldItems();
+
+		// sevenfm_AI: initialize in-save campaign log with starting VFS/build environment snapshot
+		CampaignLog::OnNewGame();
 
 #ifdef LUA_GAME_INIT_NEW_GAME
 		// sevenfm_AI: run active campaign mod new-game init before GameInit.lua so Lua overrides persist

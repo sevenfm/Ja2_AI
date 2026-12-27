@@ -46,6 +46,7 @@
 // anv: Waldo The Mechanic - for fact checking with helicopter
 #include "Vehicles.h"
 #include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 
 #define TESTQUESTS
 
@@ -527,6 +528,12 @@ void SetFactTrue( UINT16 usFact )
 		DebugQuestInfo(String("guarantee X items of %d (GAS_CAN) for dealer %d (ARMS_DEALER_JAKE)", GAS_CAN, ARMS_DEALER_JAKE));
 	}
 
+	// sevenfm_AI: record state-changing fact flips in the in-save campaign log
+	if ( usFact < NUM_FACTS && !gubFact[usFact] )
+	{
+		CampaignLog::LogFactChanged( usFact, TRUE, FALSE );
+	}
+
 	gubFact[usFact] = TRUE;	
 }
 
@@ -542,6 +549,12 @@ void SetFactFalse( UINT16 usFact )
 		DebugQuestInfo(String("FACT_CONVO_MANUEL false"));
 	else
 		DebugQuestInfo(String("fact %d false", usFact));
+
+	// sevenfm_AI: record state-changing fact flips in the in-save campaign log
+	if ( usFact < NUM_FACTS && gubFact[usFact] )
+	{
+		CampaignLog::LogFactChanged( usFact, FALSE, FALSE );
+	}
 
 	gubFact[usFact] = FALSE;
 }
@@ -1859,6 +1872,8 @@ void InternalStartQuest( UINT8 ubQuest, INT16 sSectorX, INT16 sSectorY, BOOLEAN 
 #ifdef LUA_QUESTS
 		LuaInternalQuest( ubQuest, sSectorX, sSectorY, fUpdateHistory, 1);
 #else
+	// sevenfm_AI: log quest state transitions in the in-save campaign log
+	UINT8 ubPrevQuestState = (ubQuest < MAX_QUESTS) ? gubQuest[ubQuest] : QUESTNOTSTARTED;
 	if ( gubQuest[ubQuest ] == QUESTNOTSTARTED )
 	{
 		gubQuest[ubQuest] = QUESTINPROGRESS;
@@ -1871,6 +1886,10 @@ void InternalStartQuest( UINT8 ubQuest, INT16 sSectorX, INT16 sSectorY, BOOLEAN 
 	else
 	{
 		gubQuest[ubQuest] = QUESTINPROGRESS;
+	}
+	if ( ubQuest < MAX_QUESTS && gubQuest[ubQuest] != ubPrevQuestState )
+	{
+		CampaignLog::LogQuestChanged( ubQuest, ubPrevQuestState, gubQuest[ubQuest], 0 );
 	}
 #endif
 }
@@ -1955,6 +1974,8 @@ void InternalEndQuest( UINT8 ubQuest, INT16 sSectorX, INT16 sSectorY, BOOLEAN fU
 		}
 	}
 
+	// sevenfm_AI: log quest completion in the in-save campaign log
+	UINT8 ubPrevEndQuestState = (ubQuest < MAX_QUESTS) ? gubQuest[ubQuest] : QUESTNOTSTARTED;
 	if ( gubQuest[ubQuest ] == QUESTINPROGRESS )
 	{	
 		gubQuest[ubQuest] = QUESTDONE;
@@ -1967,6 +1988,10 @@ void InternalEndQuest( UINT8 ubQuest, INT16 sSectorX, INT16 sSectorY, BOOLEAN fU
 	else
 	{
 		gubQuest[ubQuest] = QUESTDONE;
+	}
+	if ( ubQuest < MAX_QUESTS && gubQuest[ubQuest] != ubPrevEndQuestState )
+	{
+		CampaignLog::LogQuestChanged( ubQuest, ubPrevEndQuestState, gubQuest[ubQuest], 1 );
 	}
 
 	if ( ubQuest == QUEST_RESCUE_MARIA )

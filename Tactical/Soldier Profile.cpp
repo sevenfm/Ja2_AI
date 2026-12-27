@@ -73,6 +73,7 @@
 	#include "LaptopSave.h"
 #endif
 #include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 
 #ifdef JA2EDITOR
 	extern BOOLEAN gfProfileDataLoaded;
@@ -1984,6 +1985,9 @@ BOOLEAN RecruitRPC( UINT8 ubCharNum )
 	{
 		LuaRecruitRPCAdditionalHandling( ubCharNum );
 	}
+
+	// sevenfm_AI: log RPC recruitment in the in-save campaign log
+	CampaignLog::LogNpcRecruited( ubCharNum );
 
 	return( TRUE );
 }

@@ -95,6 +95,7 @@ extern "C" {
 #include "Town Militia.h"
 #include "environment.h"
 #include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 extern UINT8	gubWaitingForAllMercsToExitCode;
 
 //-------------------------- UB ------------------------------
@@ -369,6 +370,8 @@ static int l_gubQuest(lua_State *L);
 static int l_UnRecruitEPC(lua_State *L);
 static int l_MakeHostile(lua_State *L);
 static int l_SetgubQuest(lua_State *L);
+// sevenfm_AI: allow Lua campaign/mod scripts to append custom numeric milestones to the in-save campaign log
+static int l_LogCampaignEvent(lua_State *L);
 
 static int l_PythSpacesAway(lua_State *L);
 static int l_FindSoldierTeam(lua_State *L);
@@ -1270,6 +1273,8 @@ void IniFunction(lua_State *L, BOOLEAN bQuests)
 	lua_register(L, "gubQuest", l_gubQuest);
 	lua_register(L, "GiveQuestRewardPoint", l_GiveQuestRewardPoint);
 	lua_register(L, "SetQuest", l_SetgubQuest);
+	// sevenfm_AI: Lua custom campaign log event hook
+	lua_register(L, "LogCampaignEvent", l_LogCampaignEvent);
 
 	//------Objects------
 
@@ -4727,6 +4732,11 @@ static int l_gubFact(lua_State *L)
 		UINT32 Fact = lua_tointeger(L, 1);
 		BOOLEAN Bool = lua_toboolean(L, 2);
 
+		// sevenfm_AI: log direct Lua fact changes in the in-save campaign log
+		if (Fact < NUM_FACTS && (gubFact[Fact] != 0) != (Bool != 0))
+		{
+			CampaignLog::LogFactChanged((UINT16)Fact, Bool ? TRUE : FALSE, TRUE);
+		}
 		gubFact[Fact] = Bool;
 
 	}
@@ -9872,8 +9882,30 @@ static int l_SetgubQuest(lua_State *L)
 	}
 
 	if (stat == 0 || stat == 1 || stat == 2)
+	{
+		// sevenfm_AI: log Lua quest state transitions in the in-save campaign log
+		if (quest < MAX_QUESTS && gubQuest[quest] != stat)
+		{
+			CampaignLog::LogQuestChanged(quest, gubQuest[quest], stat, 2);
+		}
 		gubQuest[quest] = stat;
+	}
 
+	return 0;
+}
+
+// sevenfm_AI: Lua binding LogCampaignEvent(code [, arg1 [, arg2 [, arg3]]])
+static int l_LogCampaignEvent(lua_State *L)
+{
+	int argc = lua_gettop(L);
+	if (argc >= 1)
+	{
+		UINT16 usCode = (UINT16)lua_tointeger(L, 1);
+		UINT16 usArg1 = (argc >= 2) ? (UINT16)lua_tointeger(L, 2) : 0;
+		UINT16 usArg2 = (argc >= 3) ? (UINT16)lua_tointeger(L, 3) : 0;
+		UINT16 usArg3 = (argc >= 4) ? (UINT16)lua_tointeger(L, 4) : 0;
+		CampaignLog::LogCustomEvent(usCode, usArg1, usArg2, usArg3);
+	}
 	return 0;
 }
 

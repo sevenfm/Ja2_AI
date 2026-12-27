@@ -36,6 +36,8 @@ namespace SaveSectionsData
 	const UINT32 SAVE_SECTION_INTERACTIVE_ACTIONS = 0x00000002;	// travnik: счётчики использования интерактивных объектов
 	// sevenfm_AI: mod-specific campaign state (prefixed by CampaignMod::ModId; omitted in vanilla)
 	const UINT32 SAVE_SECTION_CAMPAIGN_MOD        = 0x00000003;
+	// sevenfm_AI: compact campaign quest/NPC/script event log + VFS/build environment metadata (max 1 MB)
+	const UINT32 SAVE_SECTION_CAMPAIGN_LOG        = 0x00000004;
 
 	// travnik: предохранители против повреждённого файла.
 	const UINT32 SAVE_SECTION_MAX_SIZE  = 64 * 1024 * 1024;	// travnik: верхняя граница размера одной секции
