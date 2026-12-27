@@ -72,6 +72,7 @@
 	#include "Speck Quotes.h"
 	#include "LaptopSave.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
 
 #ifdef JA2EDITOR
 	extern BOOLEAN gfProfileDataLoaded;
@@ -1148,6 +1149,8 @@ for( int i = 0; i < NUM_PROFILES; i++ )
 	// car portrait values
 	LoadCarPortraitValues( );
 
+	// sevenfm_AI: allow active campaign mod to apply profile overrides after load
+	CampaignMod::OnProfilesLoaded();
 
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"LoadMercProfiles done");
 	return(TRUE);

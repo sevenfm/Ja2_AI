@@ -43,6 +43,7 @@
 #include "Vehicles.h"
 #include "NPC.h"
 #include "history.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 // the amounts of time to wait for hover stuff
 // externalised, use gHelicopterSettings.ubHelicopterTimeDelayForHoverWait instead
@@ -984,7 +985,8 @@ void OfferHelicopterRepair( void )
 	{
 		return;
 	}
-	if( CheckFact(FACT_HELI_DAMAGED_CAN_START_REPAIR, 0 ) == TRUE )
+	// sevenfm_AI: resolve remappable Waldo fact slots through CampaignMod
+	if( CheckFact( CampaignMod::GetFactId( CampaignMod::FACT_SLOT_HELI_DAMAGED_CAN_START_REPAIR ), 0 ) == TRUE )
 	{
 		if( gGameSettings.fOptions[ TOPTION_SILENT_SKYRIDER ] == FALSE )
 		{		
@@ -998,7 +1000,7 @@ void OfferHelicopterRepair( void )
 			DoMessageBox( MSG_BOX_BASIC_STYLE, sHelicopterRepairPromptText, guiCurrentScreen, ( UINT8 )MSG_BOX_FLAG_YESNO, OfferHelicopterRepairBoxCallBack, NULL );
 		}
 	}
-	else if( CheckFact(FACT_HELI_SERIOUSLY_DAMAGED_CAN_START_REPAIR, 0 ) == TRUE )
+	else if( CheckFact( CampaignMod::GetFactId( CampaignMod::FACT_SLOT_HELI_SERIOUSLY_DAMAGED_CAN_START_REPAIR ), 0 ) == TRUE )
 	{
 		if( gGameSettings.fOptions[ TOPTION_SILENT_SKYRIDER ] == FALSE )
 		{		
@@ -1074,14 +1076,15 @@ UINT16 CalculateHelicopterRepairCost( BOOLEAN fSeriousRepair )
 void StartHelicopterRepair( BOOLEAN fInStrategic, BOOLEAN fCalledByGivingMoney )
 {
 	MoveAllInHelicopterToFootMovementGroup( );	
-	if( CheckFact( FACT_HELI_DAMAGED_CAN_START_REPAIR, 0 ) == TRUE )
+	// sevenfm_AI: resolve remappable Waldo fact slots through CampaignMod
+	if( CheckFact( CampaignMod::GetFactId( CampaignMod::FACT_SLOT_HELI_DAMAGED_CAN_START_REPAIR ), 0 ) == TRUE )
 	{
 		gubHelicopterHoursToRepair = min( max( 1, ( gHelicopterSettings.ubHelicopterBasicRepairTime - gHelicopterSettings.ubHelicopterBasicRepairTimeVariation + 2*Random(gHelicopterSettings.ubHelicopterBasicRepairTimeVariation) ) ), 255 );
 		AddTransactionToPlayersBook( PAYMENT_TO_NPC, WALDO, GetWorldTotalMin(), -CalculateHelicopterRepairCost(FALSE) );
 		AddHistoryToPlayersLog( HISTORY_HELICOPTER_REPAIR_STARTED, gHelicopterSettings.ubHelicopterBasicRepairTime, GetWorldTotalMin(), pVehicleList[ iHelicopterVehicleId ].sSectorX, pVehicleList[ iHelicopterVehicleId ].sSectorY );
 		gubHelicopterBasicRepairsSoFar++;
 	}
-	else if( CheckFact( FACT_HELI_SERIOUSLY_DAMAGED_CAN_START_REPAIR, 0 ) == TRUE )
+	else if( CheckFact( CampaignMod::GetFactId( CampaignMod::FACT_SLOT_HELI_SERIOUSLY_DAMAGED_CAN_START_REPAIR ), 0 ) == TRUE )
 	{
 		gubHelicopterHoursToRepair = min( max( 1, ( gHelicopterSettings.ubHelicopterSeriousRepairTime - gHelicopterSettings.ubHelicopterSeriousRepairTimeVariation + 2*Random(gHelicopterSettings.ubHelicopterSeriousRepairTimeVariation) ) ), 255 );
 		AddTransactionToPlayersBook( PAYMENT_TO_NPC, WALDO, GetWorldTotalMin(), -CalculateHelicopterRepairCost(TRUE) );

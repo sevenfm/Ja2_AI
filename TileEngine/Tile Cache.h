@@ -4,7 +4,8 @@
 //#include "tiledef.h"
 //#include "structure.h"
 
-#define	TILE_CACHE_START_INDEX		36000
+// sevenfm_AI: moved above NO_TILE (64000) so NUM_P_ITEMS >= 5 never overlaps cached tile indices
+#define	TILE_CACHE_START_INDEX		64001
 
 typedef struct
 {

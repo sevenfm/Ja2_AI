@@ -130,6 +130,7 @@
 #include "Feature/WindowPathing/WindowPathing.h"
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
 #include "Feature/WireFencePathing/WireFencePathing.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 // travnik: invalidate the Squad Loadout availability cache when combat starts.
 #include "Feature/SquadLoadout/SquadLoadout.h"
 
@@ -4174,6 +4175,8 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
 #ifdef JA2UB
 
 #else //Ja25: none of these characters are in the exp.		
+        // sevenfm_AI: allow campaign mod to suppress colliding vanilla NPC death effects
+        if ( CampaignMod::AllowVanillaNpcDeathEffects( pSoldierOld->ubProfile ) )
         switch( pSoldierOld->ubProfile )
         {
 
@@ -4363,7 +4366,8 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
         // Ja25no queen
 #else
         // Are we looking at the queen?
-        if ( pSoldierOld->ubProfile == QUEEN )
+        // sevenfm_AI: allow active campaign mod to disable vanilla Deidranna endgame trigger
+        if ( CampaignMod::AllowVanillaQueenEndgame() && pSoldierOld->ubProfile == QUEEN )
         {
             if ( pSoldierOld->ubAttackerID != NOBODY )
             {
@@ -4463,12 +4467,13 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
 #ifdef JA2UB
         //no queen, or queen monster
 #else
-        if ( pSoldierOld->ubProfile == QUEEN )
+        // sevenfm_AI: allow active campaign mod to disable vanilla Queen / Queen Monster death bonuses
+        if ( CampaignMod::AllowVanillaQueenEndgame() && pSoldierOld->ubProfile == QUEEN )
         {
             HandleMoraleEvent( NULL, MORALE_DEIDRANNA_KILLED, gWorldSectorX, gWorldSectorY, gbWorldSectorZ  );
             MaximizeLoyaltyForDeidrannaKilled( );
         }
-        else if ( pSoldierOld->ubBodyType == QUEENMONSTER )
+        else if ( CampaignMod::AllowVanillaQueenEndgame() && pSoldierOld->ubBodyType == QUEENMONSTER )
         {
             HandleMoraleEvent( NULL, MORALE_MONSTER_QUEEN_KILLED, gWorldSectorX, gWorldSectorY, gbWorldSectorZ  );
             IncrementTownLoyaltyEverywhere( LOYALTY_BONUS_KILL_QUEEN_MONSTER );
@@ -4479,6 +4484,9 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
         }
 #endif
     }
+
+	// sevenfm_AI: notify active campaign mod of soldier death
+	CampaignMod::OnSoldierDeath( pSoldierOld );
 
 	// Flugente: backgrounds
 	if (pSoldierOld->HasBackgroundFlag(BACKGROUND_GLOBALOYALITYLOSSONDEATH))
@@ -4730,13 +4738,17 @@ void MakeCivHostile( SOLDIERTYPE *pSoldier)
 		bNewSide = zCivGroupName[pSoldier->ubCivilianGroup].bSide;
 	}
 
+	// sevenfm_AI: allow campaign mod to override hostile civilian side / enemy-team conversion
+	BOOLEAN fConvertToEnemyTeam = (pSoldier->ubProfile == CONRAD || pSoldier->ubProfile == GENERAL) ? TRUE : FALSE;
+	CampaignMod::ResolveHostileCivSide( pSoldier, &bNewSide, &fConvertToEnemyTeam );
+
     if ( !pSoldier->aiData.bNeutral && bNewSide == pSoldier->bSide )
     {
         // already hostile!
         return;
     }
 
-    if (pSoldier->ubProfile == CONRAD || pSoldier->ubProfile == GENERAL)
+    if ( fConvertToEnemyTeam )
     {
         // change to enemy team
         SetSoldierNonNeutral( pSoldier );
@@ -4907,6 +4919,9 @@ SOLDIERTYPE * CivilianGroupMemberChangesSides( SOLDIERTYPE * pAttacked )
             // we haven't already reduced the loyalty back when we first set the flag to BECOME hostile
             ReduceLoyaltyForRebelsBetrayed();
         }
+
+        // sevenfm_AI: notify active campaign mod when a civilian group is attacked
+        CampaignMod::OnCivilianGroupAttacked( NULL, pNewAttacked );
 
         AddStrategicEvent( EVENT_MAKE_CIV_GROUP_HOSTILE_ON_NEXT_SECTOR_ENTRANCE, GetWorldTotalMin() + 300, pNewAttacked->ubCivilianGroup );
         gTacticalStatus.fCivGroupHostile[ pNewAttacked->ubCivilianGroup ] = CIV_GROUP_WILL_EVENTUALLY_BECOME_HOSTILE;
@@ -10178,6 +10193,9 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
         }
         else
         {
+            // sevenfm_AI: allow campaign mod to react when a neutral civilian / shopkeeper is attacked
+            CampaignMod::OnCivilianGroupAttacked( pSoldier, pTarget );
+
             // regular civ attacked, turn non-neutral
             AddToShouldBecomeHostileOrSayQuoteList( pTarget->ubID );
 

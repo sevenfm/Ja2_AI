@@ -13,6 +13,7 @@
 	#include "lighting.h"
 	#include "strategicmap.h"
 	#include "Game Clock.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Strategic Mines.h"
 	#include "Music Control.h"
 	#include "strategic.h"
@@ -221,6 +222,23 @@ void InitCreatureQuest()
 	if( giLairID )
 	{
 		return; //already active!
+	}
+
+	// sevenfm_AI: allow campaign mod to specify a custom fixed creature lair (e.g. Legion 2 G5_b1)
+	{
+		UINT8 ubCustomSector = 0;
+		UINT8 ubCustomZ = 0;
+		INT32 iCustomLairID = 0;
+		if ( CampaignMod::GetCustomCreatureLairSector( &ubCustomSector, &ubCustomZ, &iCustomLairID ) )
+		{
+			giLairID = iCustomLairID;
+			lair = NewDirective( ubCustomSector, ubCustomZ, QUEEN_LAIR );
+			if ( lair != NULL && lair->pLevel != NULL && !lair->pLevel->ubNumCreatures )
+			{
+				lair->pLevel->ubNumCreatures = 1;
+			}
+			return;
+		}
 	}
 
 	#ifdef JA2BETAVERSION

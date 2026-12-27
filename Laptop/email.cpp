@@ -13,6 +13,7 @@
 	#include "Game Clock.h"
 	#include "AimMembers.h"
 	#include "Random.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Text.h"
 	#include "LaptopSave.h"
 	#include "finances.h"
@@ -525,7 +526,8 @@ void HandleEmail( void )
 	UpDateMessageRecordList( );
 
 	// does email list need to be draw, or can be drawn
-	if( ( (!fDisplayMessageFlag)&&(!fNewMailFlag) && ( !fDeleteMailFlag ) )&&( fEmailListBeenDrawAlready == FALSE ) )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( ( (!fDisplayMessageFlag)&&(!(fNewMailFlag && CampaignMod::CanReceiveNewEmail())) && ( !fDeleteMailFlag ) )&&( fEmailListBeenDrawAlready == FALSE ) )
 	{
 		DisplayEmailList();
 		fEmailListBeenDrawAlready = TRUE;
@@ -2334,7 +2336,8 @@ void CreateDestroyNewMailButton()
 	}
 
 
-	if((fNewMailFlag)&&(!fOldNewMailFlag))
+	// sevenfm_AI: suppress new-mail popup while campaign mod reports internet/email unavailable
+	if((fNewMailFlag)&&(!fOldNewMailFlag)&&CampaignMod::CanReceiveNewEmail())
 	{
 		// create new mail dialog box button
 
@@ -2357,7 +2360,7 @@ void CreateDestroyNewMailButton()
 		MarkAButtonDirty(	giNewMailButton[0] );
 		fReDrawScreenFlag = TRUE;
 	}
-	else if((!fNewMailFlag)&&(fOldNewMailFlag))
+	else if(((!fNewMailFlag)||(!CampaignMod::CanReceiveNewEmail()))&&(fOldNewMailFlag))
 	{
 		// reset old flag
 		fOldNewMailFlag=FALSE;
@@ -2397,8 +2400,9 @@ BOOLEAN DisplayNewMailBox( void )
 		return ( FALSE );
 	}
 
-	// not even set, leave NOW!
-	if( !fNewMailFlag )
+	// not even set (or email offline in active campaign mod), leave NOW!
+	// sevenfm_AI: match CreateDestroyNewMailButton() so the popup never renders without its OK button
+	if( !fNewMailFlag || !CampaignMod::CanReceiveNewEmail() )
 		return ( FALSE );
 
 	// is set but already drawn, LEAVE NOW!
@@ -2456,7 +2460,8 @@ void ReDrawNewMailBox( void )
 	// this function will check to see if the new mail region needs to be redrawn
 	if( fReDrawNewMailFlag == TRUE )
 	{
-		if( fNewMailFlag )
+		// sevenfm_AI: only redraw new-mail popup while email is available
+		if( fNewMailFlag && CampaignMod::CanReceiveNewEmail() )
 		{
 			// set display flag back to orginal
 			fNewMailFlag = FALSE;
@@ -2886,7 +2891,8 @@ BOOLEAN DisplayDeleteNotice(EmailPtr pMail)
 
 	// invalidate screen area, for refresh
 
-	if( ! fNewMailFlag )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( !(fNewMailFlag && CampaignMod::CanReceiveNewEmail()) )
 	{
 		// draw buttons
 	MarkButtonsDirty( );

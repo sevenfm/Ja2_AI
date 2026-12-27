@@ -95,6 +95,7 @@
 	#include "Speck Quotes.h"
 	#include "mercs.h"
 #endif
+#include "Feature/CampaignMod/CampaignMod.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -1836,6 +1837,12 @@ void HandleNPCDoAction( UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum
 
 	pSoldier2 = NULL;
 	//ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Handling %s, action %d at %ld", gMercProfiles[ ubTargetNPC ].zNickname, usActionCode, GetJA2Clock() );
+
+	// sevenfm_AI: allow active campaign mod to handle custom or overlapping NPC action codes
+	if ( CampaignMod::HandleNpcAction( ubTargetNPC, usActionCode, ubQuoteNum ) )
+	{
+		return;
+	}
 
 	// Switch on action code!
 	if (usActionCode > NPC_ACTION_TURN_TO_FACE_NEAREST_MERC && usActionCode < NPC_ACTION_LAST_TURN_TO_FACE_PROFILE)
@@ -4649,6 +4656,11 @@ void StartDialogueMessageBox( UINT8 ubProfileID, UINT16 usMessageBoxType )
 	CHAR16		zTemp[256], zTemp2[256];
 
 	gusDialogueMessageBoxType = usMessageBoxType;
+	// sevenfm_AI: allow active campaign mod to handle custom dialogue confirmation boxes
+	if ( CampaignMod::HandleStartDialogueMessageBox( ubProfileID, usMessageBoxType, DialogueMessageBoxCallBack ) )
+	{
+		return;
+	}
 	switch( gusDialogueMessageBoxType )
 	{
 		case NPC_ACTION_ASK_ABOUT_ESCORTING_EPC:
@@ -4721,7 +4733,8 @@ void StartDialogueMessageBox( UINT8 ubProfileID, UINT16 usMessageBoxType )
 		// anv: Waldo The Mechanic
 		case NPC_ACTION_WALDO_REPAIR_REQUESTOR:
 			swprintf( zTemp, TacticalStr[ STR_HELI_RR_REPAIR_PROMPT ], gMercProfiles[ubProfileID].zNickname );
-			if( CheckFact(FACT_HELI_DAMAGED_CAN_START_REPAIR, 0) == TRUE )
+			// sevenfm_AI: resolve remappable Waldo fact slot through CampaignMod
+			if( CheckFact( CampaignMod::GetFactId( CampaignMod::FACT_SLOT_HELI_DAMAGED_CAN_START_REPAIR ), 0 ) == TRUE )
 			{	
 				swprintf( zTemp, pHelicopterRepairRefuelStrings[ STR_HELI_RR_REPAIR_PROMPT ], gMercProfiles[ WALDO ].zNickname, CalculateHelicopterRepairCost( FALSE ), gHelicopterSettings.ubHelicopterBasicRepairTime);
 			}
@@ -4741,6 +4754,12 @@ void DialogueMessageBoxCallBack( UINT8 ubExitValue )
 {
 	UINT8						ubProfile;
 	SOLDIERTYPE			*pSoldier;
+
+	// sevenfm_AI: allow active campaign mod to handle custom dialogue confirmation callbacks
+	if ( CampaignMod::HandleDialogueMessageBoxCallback( gusDialogueMessageBoxType, ubExitValue ) )
+	{
+		return;
+	}
 
 	ubProfile = gpDestSoldier->ubProfile;
 

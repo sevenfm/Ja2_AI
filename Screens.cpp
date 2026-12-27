@@ -1,4 +1,6 @@
 	#include "Screens.h"
+// sevenfm_AI: campaign mod slide screen callbacks
+#include "Feature/CampaignMod/CampaignSlideScreen.h"
 
 int iResolution;		// INI file
 int iPlayIntro;
@@ -64,5 +66,7 @@ Screens GameScreens[MAX_SCREENS] =
 	{ AIViewerScreenInit,					AIViewerScreenHandle,			AIViewerScreenShutdown			},
 #endif
 
-	{ QuestDebugScreenInit,				QuestDebugScreenHandle,		QuestDebugScreenShutdown		}
+	{ QuestDebugScreenInit,				QuestDebugScreenHandle,		QuestDebugScreenShutdown		},
+	// sevenfm_AI: unified data-driven slide screen for campaign mods
+	{ CampaignSlideScreenInit,			CampaignSlideScreenHandle,	CampaignSlideScreenShutdown		}
 };

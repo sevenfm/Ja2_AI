@@ -13,6 +13,7 @@
 	#include "AimSort.h"
 	#include "AimArchives.h"
 	#include "AimHistory.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "AimLinks.h"
 	#include "AimPolicies.h"
 	#include "mercs.h"
@@ -2712,7 +2713,11 @@ CreateLaptopButtons()
 	SetButtonCursor(gLaptopButton[5], CURSOR_LAPTOP_SCREEN);
 	SetButtonCursor(gLaptopButton[6], CURSOR_LAPTOP_SCREEN);
 
-
+	// sevenfm_AI: disable laptop email button when campaign mod reports no email/internet signal
+	if ( !CampaignMod::CanReceiveNewEmail() )
+	{
+		DisableButton( gLaptopButton[0] );
+	}
 
  return (TRUE);
 }
@@ -4183,6 +4188,15 @@ if( (gubQuest[ QUEST_FIX_LAPTOP ] != QUESTINPROGRESS) || (gGameUBOptions.LaptopQ
 	}
 #endif
 
+	// sevenfm_AI: block web pages when campaign mod reports internet/email unavailable (e.g. underground or no signal)
+	if ( !CampaignMod::CanReceiveNewEmail() )
+	{
+		guiCurrentWWWMode = LAPTOP_MODE_BROKEN_LINK;
+		guiCurrentLaptopMode = LAPTOP_MODE_BROKEN_LINK;
+		fLoadPendingFlag = TRUE;
+		fFastLoadFlag = FALSE;
+	}
+
 	gfShowBookmarks=FALSE;
 	fReDrawScreenFlag=TRUE;
 	return;
@@ -4330,7 +4344,8 @@ BOOLEAN DisplayLoadPending( void )
 	}
 
 	// new mail, don't redraw
-	if( fNewMailFlag == TRUE )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( fNewMailFlag == TRUE && CampaignMod::CanReceiveNewEmail() )
 	{
 		return( FALSE );
 	}
@@ -4688,8 +4703,8 @@ void CheckIfNewWWWW( void )
 void HandleLapTopESCKey( void )
 {
 	// will handle esc key events, since handling depends on state of laptop
-
-	if( fNewMailFlag )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( fNewMailFlag && CampaignMod::CanReceiveNewEmail() )
 	{
 		// get rid of new mail warning box
 		fNewMailFlag=FALSE;
@@ -4744,8 +4759,8 @@ void HandleLapTopESCKey( void )
 void HandleLapTopEnterKey( void )
 {
 	// will handle esc key events, since handling depends on state of laptop
-
-	if( fNewMailFlag )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( fNewMailFlag && CampaignMod::CanReceiveNewEmail() )
 	{
 		// get rid of new mail warning box
 		fNewMailFlag=FALSE;
@@ -4764,7 +4779,8 @@ void HandleRightButtonUpEvent( void )
 {
 
 	// will handle the right button up event
-	if( fNewMailFlag )
+	// sevenfm_AI: suppress offline fNewMailFlag gating when campaign mod blocks email signal
+	if( fNewMailFlag && CampaignMod::CanReceiveNewEmail() )
 	{
 		// get rid of new mail warning box
 	fNewMailFlag=FALSE;

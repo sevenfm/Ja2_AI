@@ -45,6 +45,7 @@
 
 // anv: Waldo The Mechanic - for fact checking with helicopter
 #include "Vehicles.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 #define TESTQUESTS
 
@@ -1131,6 +1132,11 @@ DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"Quests");
 
 BOOLEAN CheckFact( UINT16 usFact, UINT8 ubProfileID )
 {
+	// sevenfm_AI: allow active campaign mod to evaluate custom or overlapping fact IDs
+	if ( CampaignMod::HandleCheckFact( usFact, ubProfileID ) )
+	{
+		return gubFact[ usFact ];
+	}
 
 
 //	LuaCheckFact ( usFact, ubProfileID, 0 );

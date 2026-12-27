@@ -277,7 +277,8 @@ void DOIT( )
 		{
 			pNewStruct = pStruct->pNext;
 
-			if ( pStruct->usIndex >= DEBRISWOOD1 && pStruct->usIndex <= DEBRISWEEDS10 )
+			// sevenfm_AI: match expanded DEBRISWEEDS tile-slot range
+			if ( pStruct->usIndex >= DEBRISWOOD1 && pStruct->usIndex <= DEBRISWEEDS100 )
 			{
 				AddObjectToHead( uiLoop, pStruct->usIndex );
 

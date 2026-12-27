@@ -94,6 +94,7 @@ extern "C" {
 #include "message.h"
 #include "Town Militia.h"
 #include "environment.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 extern UINT8	gubWaitingForAllMercsToExitCode;
 
 //-------------------------- UB ------------------------------
@@ -1782,6 +1783,8 @@ void IniFunction(lua_State *L, BOOLEAN bQuests)
 	lua_register(L, "GetSectorTerrain", l_GetSectorTerrain);
 	lua_register(L, "SetSectorAmbushLocation", l_SetSectorAmbushLocation);
 	lua_register(L, "SetGroupHighAmbushPotential", l_SetGroupHighAmbushPotential);
+	// sevenfm_AI: register campaign-mod-specific Lua C bindings
+	CampaignMod::RegisterLuaBindings(L);
 }
 #ifdef NEWMUSIC
 BOOLEAN LetLuaMusicControl(UINT8 Init)

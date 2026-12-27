@@ -58,7 +58,8 @@ SGPPoint SelWinSpacing, SelWinStartPoint, SelWinEndPoint;
 
 //I've added these definitions to add readability, and minimize conversion time for changes
 //incase there are new values, etc.
-#define OSTRUCTS_NUMELEMENTS		( LASTOSTRUCT - FIRSTFULLSTRUCT + 22 )
+// sevenfm_AI: size OStructs[] for expanded FIRSTFULLSTRUCT + SECONDFULLSTRUCT (1 entry per 3 tiles) + SIXTHOSTRUCT
+#define OSTRUCTS_NUMELEMENTS		( ((FIRSTFULLSTRUCT120 - FIRSTFULLSTRUCT1 + 1) + 2) / 3 + ((SECONDFULLSTRUCT120 - SECONDFULLSTRUCT1 + 1) + 2) / 3 + 1 )
 #define OSTRUCTS1_NUMELEMENTS					5
 #define OSTRUCTS2_NUMELEMENTS					12
 #define BANKSLIST_NUMELEMENTS					5
@@ -375,9 +376,13 @@ void InitJA2SelectionWindow( void )
 	{
 		hVObject = gTileDatabase[gTileTypeStartIndex[FIRSTFULLSTRUCT + iCount]].hTileSurface;
 		usETRLEObjects = hVObject->usNumberOfObjects;
+		// sevenfm_AI: clamp to tile database capacity and OStructs[] bounds
+		if ( usETRLEObjects > gNumTilesPerType[FIRSTFULLSTRUCT + iCount] )
+		{
+			usETRLEObjects = gNumTilesPerType[FIRSTFULLSTRUCT + iCount];
+		}
 
-
-		for ( iCount2 = 0; iCount2 < usETRLEObjects; iCount2 += 3, iCount3++)
+		for ( iCount2 = 0; iCount2 < usETRLEObjects && iCount3 < (OSTRUCTS_NUMELEMENTS - 1); iCount2 += 3, iCount3++)
 		{
 			OStructs[ iCount3 ].ubType = DISPLAY_GRAPHIC;
 			OStructs[ iCount3 ].hVObject = hVObject;
@@ -1526,8 +1531,16 @@ BOOLEAN BuildDisplayWindow( DisplaySpec *pDisplaySpecs, UINT16 usNumSpecs, Displ
 
 			if ( usETRLEStart == DISPLAY_ALL_OBJECTS )
 			{
+				UINT16 usMaxObjects = pDisplaySpec->hVObject->usNumberOfObjects;
+				// sevenfm_AI: clamp displayed tiles to gNumTilesPerType so the editor cannot select out-of-range subindices
+				if ( pDisplaySpec->uiObjIndx < NUMBEROFTILETYPES && gNumTilesPerType[pDisplaySpec->uiObjIndx] > 0 && usMaxObjects > gNumTilesPerType[pDisplaySpec->uiObjIndx] )
+				{
+					usMaxObjects = gNumTilesPerType[pDisplaySpec->uiObjIndx];
+				}
+				if ( usMaxObjects == 0 )
+					return FALSE;
 				usETRLEStart = 0;
-				usETRLEEnd = pDisplaySpec->hVObject->usNumberOfObjects - 1;
+				usETRLEEnd = usMaxObjects - 1;
 			}
 
 			if( usETRLEStart > usETRLEEnd )

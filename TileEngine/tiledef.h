@@ -31,7 +31,8 @@
 #define Z_AWARE_DYNAMIC_TILE	0x00020000
 
 
-#define MAX_ANIMATED_TILES		200
+// sevenfm_AI: raised from 200 to 512 to accommodate expanded ANIOSTRUCT (200) alongside other animated tiles
+#define MAX_ANIMATED_TILES		512
 #define	WALL_HEIGHT				50
 
 // anv: additional tile properties flags

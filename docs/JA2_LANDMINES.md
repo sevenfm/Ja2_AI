@@ -165,6 +165,16 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** When a `ONE_WAY` enemy group reaches an empty final destination while `gfQueenAIAwake == FALSE` (or under `#ifdef JA2UB`), if `StrategicAILookForAdjacentGroups()` returns `FALSE` without removing or reassigning it, `CalculateNextMoveIntention()` calls `DeployGroupToSector()`—which is a no-op stub for enemy groups. The group remains in `gpGroupList` indefinitely with `ubNextX = 0, ubNextY = 0`, `fBetweenSectors = FALSE`, and non-null `pWaypoints`, triggering `"Strategic AI: Internal error (floating group)"` in `ValidateGroup()` on save/load.
 - **Check:** Any `ONE_WAY` enemy group allowed to spawn while `!gfQueenAIAwake` must be explicitly removed or redirected on non-combat arrival (e.g. `RemovePGroup(pGroup); return TRUE;` for `GROUPFLAG_RAID_GROUP`) rather than falling through to `DeployGroupToSector()`.
 
+### `BuildStashForSelectedSector()` + `SaveSeenAndUnseenItems()` Truncate Multi-Page Sectors & Leak `LBEArray`
+- **Where:** `Strategic/Map Screen Interface Map Inventory.cpp:123, 1042, 2158-2263, 3600`, `SaveLoadGame.cpp:2748-2753`
+- **Trap:** In the compiled `#else` branch (`INVFIX_Moa` is undefined), `BuildStashForSelectedSector()` does **not** update `iLastInventoryPoolPage`, divides by `MAP_INVENTORY_POOL_SLOT_COUNT` (which is `0` until MapScreen's `LoadInventoryPoolGraphic()` runs), filters `pInventoryPoolList` through the player's UI class filter `guiMapInventoryFilter`, and (for unloaded sectors) loads `Maps\Temp\i_*.dat` via `OBJECTTYPE::Load()`, pushing duplicate `LBENODE`s into global `LBEArray` that `~OBJECTTYPE()` never frees. Calling `SaveSeenAndUnseenItems()` afterward truncates at `MAP_INVENTORY_POOL_SLOT_COUNT * (iLastInventoryPoolPage + 1)` — silently and permanently deleting every visible sector item past page 0 (170 stacks at ≥1024×768, 77 at 800×600) whenever `iLastInventoryPoolPage` was stale or `0`.
+- **Check:** Never call `BuildStashForSelectedSector()` / `SaveSeenAndUnseenItems()` from non-panel features without initializing `MAP_INVENTORY_POOL_SLOT_COUNT`, synchronizing `iLastInventoryPoolPage`, accounting for `guiMapInventoryFilter`, and cleaning up temporary `LBEArray` nodes (or bypassing the UI pool completely).
+
+### `ParseKeyString()` / `gKeyTable` Uses `"CONTROL"` / `"MENU"` (Not `"CTRL"` / `"ALT"`) and `IsKeyPressed()` Polls Globally
+- **Where:** `Utils/KeyMap.cpp:20-21, 234-270`
+- **Trap:** `gKeyTable` only maps `"CONTROL"` (`VK_CONTROL`) and `"MENU"` (`VK_MENU`) — `"CTRL"` and `"ALT"` are **not** in the table, so `StringToEnum()` returns `0` and `ParseKeyString("CTRL|R")` silently drops the modifier and binds bare `'R'` (`0x52`). Furthermore, `ParseKeyString()` writes `ptr[idx++]` without an `idx < 4` check, and `IsKeyPressed()` checks `0 != GetAsyncKeyState(...)` (matching bit `0x0001` and polling OS-wide even when the JA2 window is unfocused/Alt-Tabbed).
+- **Check:** Do not pass `"CTRL"` or `"ALT"` to `ParseKeyString()` unless aliases are added to `gKeyTable`, and handle strategic/tactical hotkeys via `DequeueEvent()` with modal/screen guards instead of raw `IsKeyPressed()` polling.
+
 ---
 
 ## 7. Profiles, XML Loaders & Speech / Localization

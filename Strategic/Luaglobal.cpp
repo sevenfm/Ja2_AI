@@ -33,6 +33,7 @@ extern "C" {
 #include "lauxlib.h"
 #include "lualib.h"
 }
+#include "Feature/CampaignMod/CampaignMod.h"
 
 #include "strategicmap.h"
 #include "Map Screen Interface.h"
@@ -733,4 +734,7 @@ void IniGlobalGameSetting(lua_State *L)
 	lua_pushinteger(L, MORRIS_INSTRUCTION_NOTE);
 	lua_setglobal(L, "UB_itemMORRIS_INSTRUCTION_NOTE");
 #endif
+
+	// sevenfm_AI: push campaign-mod-specific Lua globals
+	CampaignMod::PushLuaGlobals(L);
 }

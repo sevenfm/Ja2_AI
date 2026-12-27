@@ -61,6 +61,7 @@
 
 #include "DoorInterruptHandler.h"	// door_interrupt: pair-aware TB door/AllTeamsLookForAll interrupt resolution
 #include "Feature/BinocsRecon/BinocsRecon.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 #include "../ModularizedTacticalAI/include/Plan.h"
 #include "../ModularizedTacticalAI/include/PlanFactoryLibrary.h"
 #include "../ModularizedTacticalAI/include/AbstractPlanFactory.h"
@@ -2028,6 +2029,9 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 
 					if (fNotAddedToList)
 					{
+						// sevenfm_AI: notify active campaign mod when observer sees opponent
+						CampaignMod::OnSoldierSeen( pSoldier, pOpponent );
+
 						switch (pSoldier->ubProfile)
 						{
 						case CARMEN:
@@ -2073,6 +2077,9 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 						case RAY:
 						case OLGA:
 						case TYRONE:
+							// sevenfm_AI: allow campaign mod to skip vanilla assassin SEEKENEMY behavior for Olga slot
+							if ( pSoldier->ubProfile == OLGA && !CampaignMod::AllowVanillaNpcDeathEffects( OLGA ) )
+								break;
 							// change orders, reset action!
 							if (pSoldier->aiData.bOrders != SEEKENEMY)
 							{
@@ -2186,6 +2193,9 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 			}
 			else
 			{
+				// sevenfm_AI: notify active campaign mod when unnamed enemy or civilian observes opponent
+				CampaignMod::OnSoldierSeen( pSoldier, pOpponent );
+
 				if (pSoldier->bTeam == CIV_TEAM)
 				{
 					if (pSoldier->ubCivilianGroup != NON_CIV_GROUP && 
@@ -2301,6 +2311,8 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 		}
 		else if (pSoldier->bTeam == OUR_TEAM)
 		{
+			// sevenfm_AI: notify active campaign mod when player merc observes opponent
+			CampaignMod::OnSoldierSeen( pSoldier, pOpponent );
 #ifdef JA2UB		
 			if( (pOpponent->ubProfile == MORRIS_UB ) &&
 				( GetNumSoldierIdAndProfileIdOfTheNewMercsOnPlayerTeam( NULL, NULL ) != 0 ) && 
@@ -5564,6 +5576,11 @@ void ProcessNoise(UINT8 ubNoiseMaker, INT32 sNoiseSpot, INT8 bLevel, UINT8 ubTer
 					case GENERAL:
 					case SERGEANT:
 					case CONRAD:
+						// sevenfm_AI: allow campaign mod to skip vanilla Warden enemy-noise suppression
+						if ( pSoldier->ubProfile == WARDEN && !CampaignMod::AllowVanillaWardenAI() )
+						{
+							break;
+						}
 						// WANNE: This fixes the bug, that Conrad, when he is in OUR team, cannot interrupt enemies!!!
 						if (pSoldier->bTeam == OUR_TEAM)
 						{

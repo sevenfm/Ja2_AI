@@ -39,6 +39,7 @@
 	#include "Campaign.h"
 	#include "TeamTurns.h"
 	#include "Strategic AI.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 
 // sevenfm_AI: extracted DecideActionRed from TacticalAI/DecideAction.cpp into LegacyDecideRed
@@ -265,11 +266,13 @@ BOOLEAN LegacyDecideRed::TryRedPreCombatAlertsAndEnv()
 		return TRUE;
 
 	DebugAI( AI_MSG_TOPIC, pSoldier, String("[Panic AI]"));
+	// sevenfm_AI: allow active campaign mod to disable Tixa Warden special-case panic AI
+	BOOLEAN fIsVanillaWarden = ( CampaignMod::AllowVanillaWardenAI() && pSoldier->ubProfile == WARDEN );
 	// if we're an alerted enemy, and there are panic bombs or a trigger around
-	if ( (!PTR_CIVILIAN || pSoldier->ubProfile == WARDEN) && ( ( gTacticalStatus.Team[pSoldier->bTeam].bAwareOfOpposition || (pSoldier->ubID == gTacticalStatus.ubTheChosenOne) || (pSoldier->ubProfile == WARDEN) ) &&
+	if ( (!PTR_CIVILIAN || fIsVanillaWarden) && ( ( gTacticalStatus.Team[pSoldier->bTeam].bAwareOfOpposition || (pSoldier->ubID == gTacticalStatus.ubTheChosenOne) || fIsVanillaWarden ) &&
 		(gTacticalStatus.fPanicFlags & (PANIC_BOMBS_HERE | PANIC_TRIGGERS_HERE ) ) ) )
 	{
-		if ( pSoldier->ubProfile == WARDEN && gTacticalStatus.ubTheChosenOne == NOBODY )
+		if ( fIsVanillaWarden && gTacticalStatus.ubTheChosenOne == NOBODY )
 		{
 			DebugAI(AI_MSG_INFO, pSoldier, String("possibly make Warden chosen one"));
 			PossiblyMakeThisEnemyChosenOne( pSoldier );

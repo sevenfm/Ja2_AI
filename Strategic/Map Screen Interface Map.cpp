@@ -3,6 +3,7 @@
 	#include "mapscreen.h"
 	#include "Map Screen Interface.h"
 	#include "Map Screen Interface Map.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Map Screen Interface Border.h"
 	#include "Overhead.h"
 	#include "Render Dirty.h"
@@ -1833,6 +1834,26 @@ void PlotPathForCharacter( SOLDIERTYPE *pCharacter, INT16 sX, INT16 sY, BOOLEAN 
 		return;
 	}
 
+	// sevenfm_AI: allow campaign mod to block plotting paths out of restricted origin sectors
+	if ( !CampaignMod::CanPlotPathFromSector( pCharacter->sSectorX, pCharacter->sSectorY ) )
+	{
+		return;
+	}
+
+	// sevenfm_AI: allow campaign mod to block travel to restricted sectors
+	{
+		CHAR16 zDenyMsg[256];
+		zDenyMsg[0] = 0;
+		if ( !CampaignMod::CanTravelToSector( sX, sY, (INT8)iCurrentMapSectorZ, FALSE, zDenyMsg, 256 ) )
+		{
+			if ( zDenyMsg[0] != 0 )
+			{
+				MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, zDenyMsg );
+			}
+			return;
+		}
+	}
+
 	// is the character in transit?..then leave
 	if( pCharacter->bAssignment == IN_TRANSIT )
 	{
@@ -1896,6 +1917,12 @@ void PlotATemporaryPathForCharacter( SOLDIERTYPE *pCharacter, INT16 sX, INT16 sY
 
 	// is cursor allowed here?..if not..don't build temp path
 	if( !IsTheCursorAllowedToHighLightThisSector( sX, sY ) )
+	{
+		return;
+	}
+
+	// sevenfm_AI: allow campaign mod to block plotting temporary paths out of restricted origin sectors
+	if ( !CampaignMod::CanPlotPathFromSector( pCharacter->sSectorX, pCharacter->sSectorY ) )
 	{
 		return;
 	}
@@ -2187,6 +2214,20 @@ void PlotPathForHelicopter( INT16 sX, INT16 sY )
 	if( !IsTheCursorAllowedToHighLightThisSector( sX, sY ) )
 	{
 		return;
+	}
+
+	// sevenfm_AI: allow campaign mod to block helicopter flight to restricted sectors
+	{
+		CHAR16 zDenyMsg[256];
+		zDenyMsg[0] = 0;
+		if ( !CampaignMod::CanTravelToSector( sX, sY, 0, TRUE, zDenyMsg, 256 ) )
+		{
+			if ( zDenyMsg[0] != 0 )
+			{
+				MapScreenMessage( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, zDenyMsg );
+			}
+			return;
+		}
 	}
 
 	// set up mvt group for helicopter

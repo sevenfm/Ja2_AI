@@ -17,6 +17,7 @@
 #include "XMLWriter.h"
 
 #include "UndergroundInit.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 extern BOOLEAN InitStrategicMovementCosts();
 void InitKnowFacilitiesFlags( );
@@ -573,6 +574,9 @@ void InitNewCampaign()
 	RemoveAllGroups();
 
 	InitWorld();	// Lesh: generate different world each time using alternative maps
+
+	// sevenfm_AI: allow active campaign mod to run campaign-start initialization
+	CampaignMod::OnNewCampaignInit();
 
 	// HEADROCK HAM 3.5: This is no longer required.
 	//InitKnowFacilitiesFlags( );

@@ -139,6 +139,7 @@
 #include "Feature/ContainerLoot/ContainerLoot.h"
 // travnik: forward-compatible sectioned savegame tail.
 #include "Feature/SaveSections/SaveSections.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 // travnik: invalidate the Squad Loadout availability cache after loading.
 #include "Feature/SquadLoadout/SquadLoadout.h"
 #include "Ambient Control.h"		// added by Flugente for HandleNewSectorAmbience(...)
@@ -5589,6 +5590,9 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	//Close the saved game file
 	//
 	FileClose( hFile );
+
+	// sevenfm_AI: allow active campaign mod to run post-load fixups/patches
+	CampaignMod::OnPostLoadSaveGame();
 
 	//CHRISL: To correct a problem with the MERC email, at this point we want to see if the email has been sent and force it if necessary
 	if(gGameExternalOptions.fAllMercsAvailable == TRUE && GetWorldDay() >= 3 )

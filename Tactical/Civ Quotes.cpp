@@ -37,6 +37,7 @@
 #include "opplist.h"
 #include "Sound Control.h"	// sevenfm: voice taunts
 #include "Game Clock.h"		// sevenfm: for NightTime()
+#include "Feature/CampaignMod/CampaignMod.h"
 
 #define			DIALOGUE_DEFAULT_WIDTH			200
 #define			EXTREAMLY_LOW_TOWN_LOYALTY	20
@@ -163,25 +164,29 @@ BOOLEAN GetCivQuoteText(UINT16 ubCivQuoteID, UINT16 ubEntryID, STR16 zQuote )
 {
 	CHAR8 zFileName[164];
 
-	// Build filename....
-	if ( ubCivQuoteID == CIV_QUOTE_HINT )
+	// sevenfm_AI: allow active campaign mod to override civilian quote .edt filename
+	if ( !CampaignMod::ResolveCivQuoteFile( ubCivQuoteID, zFileName, sizeof( zFileName ) ) )
 	{
-	if ( gbWorldSectorZ > 0 )
-	{
-		//sprintf( zFileName, "NPCData\\miners.edt" );
-			sprintf( zFileName,"NPCDATA\\CIV%02d.edt", CIV_QUOTE_MINERS_NOT_FOR_PLAYER );
-	}
-	else
-	{
-		sprintf( zFileName, "NPCData\\%c%d.edt", 'A' + (gWorldSectorY - 1) , gWorldSectorX );
-	}
-	}
-	else
-	{
-		if (ubCivQuoteID <= 9)
-			sprintf( zFileName,"NPCDATA\\CIV%02d.edt",ubCivQuoteID );
+		// Build filename....
+		if ( ubCivQuoteID == CIV_QUOTE_HINT )
+		{
+		if ( gbWorldSectorZ > 0 )
+		{
+			//sprintf( zFileName, "NPCData\\miners.edt" );
+				sprintf( zFileName,"NPCDATA\\CIV%02d.edt", CIV_QUOTE_MINERS_NOT_FOR_PLAYER );
+		}
 		else
-			sprintf( zFileName,"NPCDATA\\CIV%d.edt",ubCivQuoteID );
+		{
+			sprintf( zFileName, "NPCData\\%c%d.edt", 'A' + (gWorldSectorY - 1) , gWorldSectorX );
+		}
+		}
+		else
+		{
+			if (ubCivQuoteID <= 9)
+				sprintf( zFileName,"NPCDATA\\CIV%02d.edt",ubCivQuoteID );
+			else
+				sprintf( zFileName,"NPCDATA\\CIV%d.edt",ubCivQuoteID );
+		}
 	}
 
 	CHECKF( FileExists( zFileName ) );

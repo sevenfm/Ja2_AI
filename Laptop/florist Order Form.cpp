@@ -19,6 +19,7 @@
 	#include "postalservice.h"
 
 #include "meanwhile.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 
 #define		FLOWER_ORDER_TINY_FONT					FONT10ARIAL
@@ -667,13 +668,17 @@ void BtnFlowerOrderSendButtonCallback(GUI_BUTTON *btn,INT32 reason)
 // no UB
 #else
 				// sent to meduna!
-				if ( gfFLoristCheckBox0Down )
+				// sevenfm_AI: allow active campaign mod to disable vanilla Meduna florist scene
+				if ( CampaignMod::AllowVanillaMedunaFlorist() )
 				{
-					HandleFlowersMeanwhileScene( 0 );
-				}
-				else
-				{
-					HandleFlowersMeanwhileScene( 1 );
+					if ( gfFLoristCheckBox0Down )
+					{
+						HandleFlowersMeanwhileScene( 0 );
+					}
+					else
+					{
+						HandleFlowersMeanwhileScene( 1 );
+					}
 				}
 #endif
 			}

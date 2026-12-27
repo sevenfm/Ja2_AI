@@ -48,6 +48,7 @@
 #include "EnemyItemDrops.h"
 #include "LightEffects.h"	// sevenfm
 #include "Bullets.h"	// sevenfm
+#include "Feature/CampaignMod/CampaignMod.h"
 
 #include "Animation Control.h"
 
@@ -2053,6 +2054,8 @@ BOOLEAN DecapitateCorpse(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bLevel)
 		// Add head item.....
 
 		// Pick the head based on profile type...
+		// sevenfm_AI: allow campaign mod to override severed head item by profile
+		if ( !CampaignMod::ResolveSeveredHeadItem( CorpseDef.ubProfile, &usHeadIndex ) )
 		// sevenfm_AI: use saved CorpseDef.ubProfile after RemoveCorpse and SLAY constant (1dot13 bb6fafb1d)
 		switch (CorpseDef.ubProfile)
 		{

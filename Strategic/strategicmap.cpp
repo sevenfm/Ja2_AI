@@ -137,6 +137,7 @@
 #include <sstream>
 
 #include "Map Screen Interface Map Inventory.h"	// added by Flugente
+#include "Feature/CampaignMod/CampaignMod.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -1881,6 +1882,12 @@ void GetMapFileName(INT16 sMapX,INT16 sMapY, INT8 bSectorZ, STR8 bString, BOOLEA
 	}
 #endif
 
+	// sevenfm_AI: allow active campaign mod to supply custom map filename suffix
+	if ( fAddAlternateMapLetter )
+	{
+		CampaignMod::ResolveAltMapSuffix( sMapX, sMapY, bSectorZ, bExtensionString, sizeof( bExtensionString ) );
+	}
+
 	// This is the string to return, but...
 	sprintf( bString, "%s%s%s.DAT", pVertStrings[sMapY], pHortStrings[sMapX], bExtensionString );
 
@@ -2355,6 +2362,9 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 		ShouldNpcBeAddedToSector( gWorldSectorX, gWorldSectorY, bMapZ );
 #endif		
 		}
+
+		// sevenfm_AI: sync active campaign mod sector state before EnterSector spawns civilians
+		CampaignMod::OnSectorEntered( sMapX, sMapY, bMapZ );
 
 		//Load and enter the new sector
 		if( EnterSector( gWorldSectorX, gWorldSectorY, bMapZ ) )
