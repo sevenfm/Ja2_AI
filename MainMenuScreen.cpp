@@ -132,6 +132,8 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 		// sevenfm_AI: tactical binoculars recon watching mode cursors
 		{ "CURSORS\\binocs.sti", L"binocs.sti", 1 },
 		{ "CURSORS\\binocs_r.sti", L"binocs_r.sti", 1 },
+		// sevenfm_AI: manual IMP gear selection screen graphics (5 subimages)
+		{ "INTERFACE\\ImpGearSelection.sti", L"ImpGearSelection.sti", 5 },
 	};
 
 	// travnik: 1024, not 512 - all 12 assets missing/outdated would otherwise overflow

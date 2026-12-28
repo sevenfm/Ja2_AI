@@ -664,6 +664,9 @@ void ResetCharacterStats( void )
 	// names
 	memset( &pFullName, 0 , sizeof( pFullName) );
 	memset( &pNickName, 0 , sizeof( pNickName) );
+
+	// sevenfm_AI: reset manual IMP gear selection state between character creations
+	IMPGear::ResetState();
 }
 
 

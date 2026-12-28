@@ -656,9 +656,9 @@ INT32 GetEquippedGearCost( MERCPROFILESTRUCT *pProfile )
 
 	for ( int i = INV_START_POS; i<NUM_INV_SLOTS; ++i )
 	{
-		if ( pProfile->inv[i] != NOTHING )
+		if ( pProfile->inv[i] != NOTHING && pProfile->inv[i] < gMAXITEMS_READ )
 		{
-			// travnik: цена берётся с учётом переопределения из IMPShopItems.xml
+			// travnik: use price override from IMPShopItems.xml when configured
 			cost += pProfile->bInvNumber[i] * IMPShopAssortment::Instance().GetPrice( pProfile->inv[i] );
 		}
 	}
@@ -1401,7 +1401,7 @@ BOOLEAN LoadImpCharacter( STR nickName )
 		INT32 iIMPCost = iGetProfileCost( FALSE );
 
 		// Flugente: as we do not store the cost of the gear in the IMP file, we have to determine the cost here
-		// travnik: доплата считается от отдельного бюджета снаряжения, а не от цены профиля
+		// travnik: compute extra cost against dedicated IMP gear budget
 		iIMPCost += max(0, GetEquippedGearCost( &gMercProfiles[iProfileId] ) - GetIMPShopGearBudget() );
 
 		// Changed to find actual IMP cost - SANDRO

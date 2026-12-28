@@ -15,6 +15,7 @@
 #include "laptop.h"
 #include "IMP Text System.h"
 #include "Text.h"
+#include "GameSettings.h"
 
 // the buttons
 UINT32 giIMPGearEntranceButtonImage[2];
@@ -87,6 +88,12 @@ void CreateIMPGearEntranceButtons( void )
 														  BtnGenericMouseMoveButtonCallback, (GUI_CALLBACK)BtnIMPGearBeginCallbackNew );
 
 	SetButtonCursor( giIMPGearEntranceButton[0], CURSOR_WWW );
+	// sevenfm_AI: set cursor on manual gear button and disable it when New Inventory or ImpGearSelection.sti is unavailable
+	SetButtonCursor( giIMPGearEntranceButton[1], CURSOR_WWW );
+	if ( gGameOptions.ubInventorySystem != INVENTORY_NEW || !IsImpGearSelectionLoaded() )
+	{
+		DisableButton( giIMPGearEntranceButton[1] );
+	}
 }
 
 
@@ -137,6 +144,11 @@ void BtnIMPGearBeginCallbackNew( GUI_BUTTON *btn, INT32 reason )
 		if ( btn->uiFlags & BUTTON_CLICKED_ON )
 		{
 			btn->uiFlags &= ~(BUTTON_CLICKED_ON);
+			// sevenfm_AI: refuse entering manual gear screen if New Inventory or ImpGearSelection.sti is unavailable
+			if ( gGameOptions.ubInventorySystem != INVENTORY_NEW || !IsImpGearSelectionLoaded() )
+			{
+				return;
+			}
 			iCurrentImpPage = IMP_GEAR;
 			fButtonPendingFlag = TRUE;
 

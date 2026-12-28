@@ -21,4 +21,10 @@ INT32	GetIMPGearCost();
 // travnik: бюджет снаряжения IMP (0 в настройках = равен цене профиля)
 INT32	GetIMPShopGearBudget( void );
 
+// sevenfm_AI: reset IMP gear session state between character creations
+namespace IMPGear
+{
+	void ResetState( void );
+}
+
 #endif

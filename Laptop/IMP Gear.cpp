@@ -27,7 +27,6 @@
 #include "Interface Items.h"
 #include "InterfaceItemImages.h"
 #include "IMP Confirm.h"
-#include "IMP Skill Trait.h"
 #include "IMP Minor Trait.h"
 #include "IMP Gear Entrance.h"
 #include "LaptopSave.h"
@@ -87,6 +86,8 @@ UINT32 gIMPInvArrowButton[2];
 INT32 gIMPCurrentInventoryPoolPage = 0;
 INT32 gIMPLastInventoryPoolPage = 0;
 INT32 gCurrentImpGearChoices = 0;
+// sevenfm_AI: track whether the inventory pool popup is currently open
+static BOOLEAN gfIMPInventoryPoolOpen = FALSE;
 std::map< UINT16, std::vector<std::pair<INT16, STR16> > > gIMPPossibleItems;
 std::map< UINT16, std::pair<INT16, UINT8> > gIMPPocketSelectedItems; //Stores what item and amount is currently selected in merc inventory
 UINT32 gIMPGlowX = 0;
@@ -118,6 +119,23 @@ extern BOOLEAN	gfMinorTraitQuestions[IMP_SKILL_TRAITS_NEW_NUMBER_MINOR_SKILLS];
 INT32 gIMPGearCost = 0;
 
 extern BOOLEAN fNewIMPGearMethodUsed;
+
+// sevenfm_AI: reset IMP gear session state between character creations / loads
+namespace IMPGear
+{
+	void ResetState( void )
+	{
+		fNewIMPGearMethodUsed = FALSE;
+		gIMPGearCost = 0;
+		gIMPGearSelectedItems.clear();
+		gIMPPocketSelectedItems.clear();
+		gIMPPossibleItems.clear();
+		gIMPGearGun1 = -1;
+		gIMPGearGun2 = -1;
+		gIMPGearGun3 = -1;
+		gfIMPInventoryPoolOpen = FALSE;
+	}
+}
 
 
 //*******************************************************************
@@ -204,6 +222,10 @@ void EnterIMPGear( void )
 	HideButton(gIMPInvArrowButton[0]);
 	HideButton(gIMPInvArrowButton[1]);
 
+	gfIMPInventoryPoolOpen = FALSE;
+	gIMPGearGun1 = -1;
+	gIMPGearGun2 = -1;
+	gIMPGearGun3 = -1;
 
 	InitImpGearCoords();
 	// determine all possible items
@@ -249,6 +271,7 @@ void ExitIMPGear( void )
 		MSYS_RemoveRegion(&gIMPGearInvPoolRegion[i]);
 	}
 	fShowIMPItemHighLight = FALSE;
+	gfIMPInventoryPoolOpen = FALSE;
 }
 
 
@@ -267,17 +290,18 @@ void IMPGearDisplay( )
 	DrawTextToScreen( szIMPGearWebSiteText[5], IMP_GEAR__TITLE_X, LAPTOP_TITLE_Y, LAPTOP_TEXT_WIDTH, FONT14ARIAL, IMP_GEAR__COLOR, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED );
 	
 	// Add default ammo for guns & sidearm in case the gun was changed
+	// sevenfm_AI: trigger only on gun change, filter magazines through shop rules, and clear all linked pockets first
 	if (gIMPPossibleItems[HANDPOS].size() > 1)
 	{
 		INT16 currentWeapon = gIMPPocketSelectedItems[HANDPOS].first;
-		if (gIMPPossibleItems[SMALLPOCK1POS].size() <= 1 || gIMPGearGun1 != currentWeapon)
+		if (gIMPGearGun1 != currentWeapon)
 		{
 			gIMPGearGun1 = currentWeapon;
 
 			std::vector<std::pair<INT16, STR16> > entries;
 			entries.push_back(std::make_pair(0, pLongAssignmentStrings[40])); //Reusing AssignmentString for "Empty" text
 
-			if (Item[gIMPGearGun1].usItemClass & IC_GUN)
+			if (gIMPGearGun1 > 0 && (Item[gIMPGearGun1].usItemClass & IC_GUN))
 			{
 				WEAPONTYPE* pWeapon = &(Weapon[gIMPGearGun1]);
 				UINT16 usLoop = 0;
@@ -287,7 +311,10 @@ void IMPGearDisplay( )
 					{
 						UINT16 mag = MagazineClassIndexToItemType(usLoop);
 
-						entries.push_back(std::make_pair(mag, Item[mag].szItemName));
+						if (mag != NOTHING && IMPShopAssortment::Instance().IsMagazineAllowedForShop(mag, gIMPActiveItemCategories))
+						{
+							entries.push_back(std::make_pair((INT16)mag, Item[mag].szItemName));
+						}
 					}
 					++usLoop;
 				}
@@ -296,37 +323,30 @@ void IMPGearDisplay( )
 			for (size_t i = SMALLPOCK1POS; i < SMALLPOCK6POS; i++)
 			{
 				gIMPPossibleItems[i] = entries;
+				SetChoiceForPocket((INT32)i, 0, 1);
 			}
 
-			// Add default magazine for pockets, set to empty if no gun
-			for (size_t i = SMALLPOCK1POS; i < SMALLPOCK6POS; i++)
+			if (currentWeapon != 0 && entries.size() > 1)
 			{
-				if (currentWeapon != 0)
+				for (size_t i = SMALLPOCK1POS; i < SMALLPOCK6POS; i++)
 				{
-					SetChoiceForPocket(i, 1, 1);
-				}
-				else
-				{
-					SetChoiceForPocket(i, 0, 1);
+					SetChoiceForPocket((INT32)i, 1, 1);
 				}
 			}
-
 		}
 	}
 
 	if (gIMPPossibleItems[SECONDHANDPOS].size() > 1)
 	{
 		INT16 currentWeapon = gIMPPocketSelectedItems[SECONDHANDPOS].first;
-		if (gIMPPossibleItems[SMALLPOCK11POS].size() <= 1 || gIMPGearGun2 != currentWeapon)
+		if (gIMPGearGun2 != currentWeapon)
 		{
 			gIMPGearGun2 = currentWeapon;
-
 
 			std::vector<std::pair<INT16, STR16> > entries;
 			entries.push_back(std::make_pair(0, pLongAssignmentStrings[40])); //Reusing AssignmentString for "Empty" text
 
-
-			if (Item[gIMPGearGun2].usItemClass & IC_GUN)
+			if (gIMPGearGun2 > 0 && (Item[gIMPGearGun2].usItemClass & IC_GUN))
 			{
 				WEAPONTYPE* pWeapon = &(Weapon[gIMPGearGun2]);
 				UINT16 usLoop = 0;
@@ -336,7 +356,10 @@ void IMPGearDisplay( )
 					{
 						UINT16 mag = MagazineClassIndexToItemType(usLoop);
 
-						entries.push_back(std::make_pair(mag, Item[mag].szItemName));
+						if (mag != NOTHING && IMPShopAssortment::Instance().IsMagazineAllowedForShop(mag, gIMPActiveItemCategories))
+						{
+							entries.push_back(std::make_pair((INT16)mag, Item[mag].szItemName));
+						}
 					}
 					++usLoop;
 				}
@@ -345,22 +368,15 @@ void IMPGearDisplay( )
 			for (size_t i = SMALLPOCK11POS; i < SMALLPOCK19POS; i++)
 			{
 				gIMPPossibleItems[i] = entries;
+				SetChoiceForPocket((INT32)i, 0, 1);
 			}
 
-
 			// Add default magazine for first 4 pockets
-			if (currentWeapon != 0)
+			if (currentWeapon != 0 && entries.size() > 1)
 			{
 				for (size_t i = SMALLPOCK11POS; i < SMALLPOCK15POS; i++)
 				{
-					SetChoiceForPocket(i, 1, 1);
-				}
-			}
-			else
-			{
-				for (size_t i = SMALLPOCK11POS; i < SMALLPOCK19POS; i++)
-				{
-					SetChoiceForPocket(i, 0, 1);
+					SetChoiceForPocket((INT32)i, 1, 1);
 				}
 			}
 		}
@@ -369,14 +385,14 @@ void IMPGearDisplay( )
 	if (gIMPPossibleItems[GUNSLINGPOCKPOS].size() > 1)
 	{
 		INT16 currentWeapon = gIMPPocketSelectedItems[GUNSLINGPOCKPOS].first;
-		if (gIMPPossibleItems[SMALLPOCK6POS].size() <= 1 || gIMPGearGun3 != currentWeapon)
+		if (gIMPGearGun3 != currentWeapon)
 		{
 			gIMPGearGun3 = currentWeapon;
 
 			std::vector<std::pair<INT16, STR16> > entries;
 			entries.push_back(std::make_pair(0, pLongAssignmentStrings[40])); //Reusing AssignmentString for "Empty" text
 
-			if (Item[gIMPGearGun3].usItemClass & IC_GUN)
+			if (gIMPGearGun3 > 0 && (Item[gIMPGearGun3].usItemClass & IC_GUN))
 			{
 				WEAPONTYPE* pWeapon = &(Weapon[gIMPGearGun3]);
 				UINT16 usLoop = 0;
@@ -386,12 +402,15 @@ void IMPGearDisplay( )
 					{
 						UINT16 mag = MagazineClassIndexToItemType(usLoop);
 
-						entries.push_back(std::make_pair(mag, Item[mag].szItemName));
+						if (mag != NOTHING && IMPShopAssortment::Instance().IsMagazineAllowedForShop(mag, gIMPActiveItemCategories))
+						{
+							entries.push_back(std::make_pair((INT16)mag, Item[mag].szItemName));
+						}
 					}
 					++usLoop;
 				}
 			}
-			else if ( Item[gIMPGearGun3].usItemClass & IC_LAUNCHER )
+			else if (gIMPGearGun3 > 0 && (Item[gIMPGearGun3].usItemClass & IC_LAUNCHER))
 			{
 				std::set<UINT16>::iterator itend = gIMPGearPossibleItems.end( );
 				for ( std::set<UINT16>::iterator it = gIMPGearPossibleItems.begin( ); it != itend; ++it )
@@ -399,29 +418,24 @@ void IMPGearDisplay( )
 					UINT16 usItem = (*it);
 
 					if ( ValidLaunchable( usItem, gIMPGearGun3 ) )
-						entries.push_back( std::make_pair( usItem, Item[usItem].szItemName ) );
+						entries.push_back( std::make_pair( (INT16)usItem, Item[usItem].szItemName ) );
 				}
 			}
-
 
 			for (size_t i = SMALLPOCK6POS; i < SMALLPOCK11POS; i++)
 			{
 				gIMPPossibleItems[i] = entries;
+				SetChoiceForPocket((INT32)i, 0, 1);
 			}
 
 			// Add default magazine for pockets
-			for (size_t i = SMALLPOCK6POS; i < SMALLPOCK11POS; i++)
+			if (currentWeapon != 0 && entries.size() > 1)
 			{
-				if (currentWeapon != 0)
+				for (size_t i = SMALLPOCK6POS; i < SMALLPOCK11POS; i++)
 				{
-					SetChoiceForPocket(i, 1, 1);
-				}
-				else
-				{
-					SetChoiceForPocket(i, 0, 1);
+					SetChoiceForPocket((INT32)i, 1, 1);
 				}
 			}
-
 		}
 	}
 
@@ -432,15 +446,16 @@ void IMPGearDisplay( )
 	std::map<UINT16, UINT32> chargedAmounts;
 	// Draw selected gear and silhouettes for empty pockets
 	for (const auto& kv : gIMPPocketSelectedItems) {
-		UINT16 x = 0;
-		UINT16 y = 0;
+		INT16 x = 0;
+		INT16 y = 0;
 
 		auto pocket = kv.first;
 		INT16 sItem = kv.second.first;
 		UINT8 amount = kv.second.second;
 
 		// Offset so item graphics are more in the center of the slots. Going by the item region coordinates misplaces small pocket items for some reason
-		UINT16 xOffset = -7;
+		// sevenfm_AI: use signed INT16 for negative xOffset instead of unsigned wraparound
+		INT16 xOffset = -7;
 		if (pocket == HEAD1POS || pocket == HEAD2POS || pocket == KNIFEPOCKPOS || ( MEDPOCK4POS < pocket && pocket < NUM_INV_SLOTS))
 		{
 			xOffset = -14;
@@ -452,7 +467,7 @@ void IMPGearDisplay( )
 
 		if (sItem > 0)
 		{
-			DisplayGear((UINT16)sItem, x, y, FALSE, amount, FALSE);
+			DisplayGear((UINT16)sItem, (UINT16)x, (UINT16)y, FALSE, amount, FALSE);
 			// travnik: цена берётся с учётом переопределения из IMPShopItems.xml,
 			// travnik: а количество ограничивается лимитом ubMaxAmount
 			UINT8 ubChargedAmount = amount;
@@ -579,6 +594,11 @@ void DisplayGear( UINT16 usItem, UINT16 usPosX, UINT16 usPosY, BOOLEAN fWithBack
 			CHAR16 sString[128];
 			swprintf( sString, L"%d", aNumber );
 			INT16 sX, sY;
+			// sevenfm_AI: explicitly configure font and dest buffer before mprintf
+			SetFont( FONT10ARIAL );
+			SetFontForeground( FONT_WHITE );
+			SetFontBackground( FONT_BLACK );
+			SetFontDestBuffer( FRAME_BUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, FALSE );
 			FindFontRightCoordinates( (INT16)(usPosX), (INT16)(usPosY + 6), 10, (INT16)(GetFontHeight( FONT10ARIAL )), sString, FONT10ARIAL, &sX, &sY );
 			mprintf( sX, sY, sString );
 		}
@@ -874,6 +894,10 @@ void ImpInventoryPoolPrevBtn(GUI_BUTTON* btn, INT32 reason)
 
 void IMPGearHandleMousePageScroll(void)
 {
+	// sevenfm_AI: do not draw/scroll inventory pool when the pool popup is closed
+	if (!gfIMPInventoryPoolOpen)
+		return;
+
 	SGPPoint	MousePos;
 	GetMousePos(&MousePos);
 	const auto x = MousePos.iX;
@@ -900,6 +924,7 @@ void IMPGearHandleMousePageScroll(void)
 void IMPCloseInventoryPool(void)
 {
 	fShowIMPItemHighLight = FALSE;
+	gfIMPInventoryPoolOpen = FALSE;
 
 	for (UINT8 cnt = 0; cnt < NUM_INV_SLOTS; cnt++)
 	{
@@ -916,6 +941,8 @@ void IMPCloseInventoryPool(void)
 	HideButton(gIMPInvDoneButton);
 	HideButton(gIMPInvArrowButton[0]);
 	HideButton(gIMPInvArrowButton[1]);
+	// sevenfm_AI: re-enable Finish button once pool popup closes
+	EnableButton(giIMPGearFinishButton);
 
 	RenderIMPGear();
 }
@@ -993,7 +1020,9 @@ void IMPInvClickCallback(MOUSE_REGION* pRegion, INT32 iReason)
 		// Set current gear and pages
 		gCurrentImpGearChoices = MSYS_GetRegionUserData(pRegion, 0);
 		gIMPCurrentInventoryPoolPage = 0;
-		gIMPLastInventoryPoolPage = gIMPPossibleItems[gCurrentImpGearChoices].size() / 25;
+		// sevenfm_AI: fix off-by-one empty trailing page when item count is a multiple of IMP_GEAR_INV_SLOTS
+		size_t itemCount = gIMPPossibleItems[gCurrentImpGearChoices].size();
+		gIMPLastInventoryPoolPage = (itemCount > 0) ? (INT32)((itemCount - 1) / IMP_GEAR_INV_SLOTS) : 0;
 
 		// Disable inv pocket mouse regions so we don't accidentally click them
 		for (UINT8 cnt = 0; cnt < NUM_INV_SLOTS; cnt++)
@@ -1005,6 +1034,10 @@ void IMPInvClickCallback(MOUSE_REGION* pRegion, INT32 iReason)
 		{
 			MSYS_EnableRegion(&gIMPGearInvPoolRegion[i]);
 		}
+
+		// sevenfm_AI: disable Finish button while pool popup is open to prevent region softlock
+		DisableButton(giIMPGearFinishButton);
+		gfIMPInventoryPoolOpen = TRUE;
 
 		EnableButton(gIMPInvDoneButton);
 		EnableButton(gIMPInvArrowButton[0]);
@@ -1152,8 +1185,10 @@ void DisplayPagesForImpInventoryPool(void)
 void DrawItemTextToInvPool(STR16 itemName, UINT32 x, UINT32 y)
 {
 	// the name
-	CHAR16 sString[64];
-	wcscpy(sString, itemName);
+	// sevenfm_AI: size buffer to match INVTYPE::szItemName[80] and copy safely to prevent stack buffer overflow
+	CHAR16 sString[80];
+	wcsncpy(sString, itemName, 79);
+	sString[79] = L'\0';
 
 	if (StringPixLength(sString, SMALLCOMPFONT) >= (65))
 	{
@@ -1531,6 +1566,10 @@ void GlowImpInvPoolItem(void)
 
 void RenderIMPGearBodytype(void)
 {
+	// sevenfm_AI: skip blitting when ImpGearSelection.sti is not loaded
+	if (!IsImpGearSelectionLoaded())
+		return;
+
 	UINT32 index =2; // Regular male
 	if (bBigBody)
 	{

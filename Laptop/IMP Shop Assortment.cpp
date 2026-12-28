@@ -283,6 +283,12 @@ BOOLEAN IMPShopAssortment::Load( STR fileName )
 
 	const UINT32 uiFSize = FileGetSize( hFile );
 	CHAR8* lpcBuffer = (CHAR8*)MemAlloc( uiFSize + 1 );
+	if ( !lpcBuffer )
+	{
+		FileClose( hFile );
+		return FALSE;
+	}
+
 	UINT32 uiBytesRead = 0;
 
 	if ( !FileRead( hFile, lpcBuffer, uiFSize, &uiBytesRead ) )
@@ -310,7 +316,7 @@ BOOLEAN IMPShopAssortment::Load( STR fileName )
 	if ( !fParsed )
 	{
 		CHAR8 errorBuf[511];
-		sprintf( errorBuf, "XML Parser Error in %s: %s at line %d", fileName, XML_ErrorString( XML_GetErrorCode( parser ) ), XML_GetCurrentLineNumber( parser ) );
+		_snprintf_s( errorBuf, sizeof( errorBuf ), _TRUNCATE, "XML Parser Error in %s: %s at line %d", fileName, XML_ErrorString( XML_GetErrorCode( parser ) ), XML_GetCurrentLineNumber( parser ) );
 		LiveMessage( errorBuf );
 
 		m_entries.clear();
@@ -461,6 +467,10 @@ BOOLEAN IMPShopAssortment::IsItemAllowed( const IMP_SHOP_ITEM& entry ) const
 	if ( Item[entry.usItem].usItemClass == 0 )
 		return FALSE;
 
+	// sevenfm_AI: do not allow notbuyable items (including guns) unless explicitly forced in IMPShopItems.xml
+	if ( Item[entry.usItem].notbuyable && !entry.fForceAvailable )
+		return FALSE;
+
 	// travnik: заданная в XML крутость перекрывает проверку крутости внутри ItemIsLegal
 	const BOOLEAN fIgnoreCoolness = ( entry.ubCoolness > 0 ) ? TRUE : FALSE;
 
@@ -472,6 +482,57 @@ BOOLEAN IMPShopAssortment::IsItemAllowed( const IMP_SHOP_ITEM& entry ) const
 		return TRUE;
 
 	return entry.fForceAvailable;
+}
+
+// sevenfm_AI: filter auto-populated gun magazines through the same shop rules as BuildCatalogPool/ApplyToPool
+BOOLEAN IMPShopAssortment::IsMagazineAllowedForShop( UINT16 usMagItem, const std::set<UINT8>& activeKits ) const
+{
+	if ( usMagItem == NOTHING || usMagItem >= gMAXITEMS_READ )
+		return FALSE;
+
+	const INVTYPE& item = Item[usMagItem];
+	if ( ( item.usItemClass & IC_AMMO ) == 0 )
+		return FALSE;
+
+	if ( item.randomitem > 0 || ( item.usItemClass & IC_RANDOMITEM ) != 0 )
+		return FALSE;
+
+	if ( IsCatalogMode() )
+	{
+		if ( item.notbuyable )
+			return FALSE;
+
+		if ( item.ubCoolness == 0 || item.ubCoolness > gGameExternalOptions.iIMPShopCoolness )
+			return FALSE;
+
+		return ItemIsLegal( usMagItem );
+	}
+
+	const IMP_SHOP_ITEM* entry = Find( usMagItem );
+	if ( entry != NULL )
+	{
+		if ( entry->fRemove )
+			return FALSE;
+
+		if ( entry->ubKit != IMP_SHOP_KIT_ALWAYS && activeKits.find( entry->ubKit ) == activeKits.end() )
+			return FALSE;
+
+		return IsItemAllowed( *entry ) && IsCoolnessAllowed( *entry );
+	}
+
+	if ( item.notbuyable )
+		return FALSE;
+
+	if ( !ItemIsLegal( usMagItem ) )
+		return FALSE;
+
+	if ( m_fRespectCoolness && item.ubCoolness > 0 )
+	{
+		if ( ( item.ubCoolness - 1 ) * IMP_SHOP_COOLNESS_STEP > CurrentPlayerProgressPercentage() )
+			return FALSE;
+	}
+
+	return TRUE;
 }
 
 

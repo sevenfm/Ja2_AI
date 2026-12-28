@@ -159,6 +159,8 @@ BOOLEAN LoadImpGearSelection(void);
 void DeleteImpGearSelection(void);
 void RenderImpGearSelection(void);
 void RenderImpGearSelectionGrid(void);
+// sevenfm_AI: expose whether ImpGearSelection.sti loaded with all required subimages
+BOOLEAN IsImpGearSelectionLoaded(void);
 
 // graphical handles
 

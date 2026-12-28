@@ -8,6 +8,7 @@
 	#include "Multi Language Graphic Utils.h"
 	#include "IMP Attribute Selection.h"
 	#include "GameSettings.h"
+	#include "FileMan.h"
 
 // globals
 
@@ -1493,26 +1494,64 @@ void RenderColorChoiceFrame(INT16 sX, INT16 sY)
 }
 
 // added by Asdow: IMP gear selection interface
+// sevenfm_AI: graceful asset degradation for ImpGearSelection.sti (validate existence and >= 5 subimages)
+static BOOLEAN gfImpGearSelectionLoaded = FALSE;
+
+BOOLEAN IsImpGearSelectionLoaded(void)
+{
+	return gfImpGearSelectionLoaded;
+}
+
 BOOLEAN LoadImpGearSelection(void)
 {
+	gfImpGearSelectionLoaded = FALSE;
+	gIMPGearLayout.x = LAPTOP_SCREEN_UL_X + 37;
+	gIMPGearLayout.y = LAPTOP_SCREEN_WEB_UL_Y + 48;
+	gIMPGearLayout.width = 429;
+	gIMPGearLayout.height = 257;
+
+	gIMPInvPoolLayout.x = LAPTOP_SCREEN_UL_X + 57;
+	gIMPInvPoolLayout.y = LAPTOP_SCREEN_WEB_UL_Y + 68;
+	gIMPInvPoolLayout.width = 389;
+	gIMPInvPoolLayout.height = 217;
+
+	if (gGameOptions.ubInventorySystem != INVENTORY_NEW)
+	{
+		return FALSE;
+	}
+
 	VOBJECT_DESC VObjectDesc;
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
-	//if (UsingNewInventorySystem())
+	FilenameForBPP("INTERFACE\\ImpGearSelection.sti", VObjectDesc.ImageFile);
+
+	if (!FileExists(VObjectDesc.ImageFile))
 	{
-		FilenameForBPP("INTERFACE\\ImpGearSelection.sti", VObjectDesc.ImageFile);
+		return FALSE;
 	}
-	CHECKF(AddVideoObject(&VObjectDesc, &gIMPINVENTORY));
 
-	gIMPGearLayout = { LAPTOP_SCREEN_UL_X + 37,  LAPTOP_SCREEN_WEB_UL_Y + 48, 429, 257 };
+	if (!AddVideoObject(&VObjectDesc, &gIMPINVENTORY))
+	{
+		return FALSE;
+	}
 
-	gIMPInvPoolLayout = { LAPTOP_SCREEN_UL_X + 57,  LAPTOP_SCREEN_WEB_UL_Y + 68, 389, 217};
+	HVOBJECT hVObject = NULL;
+	if (!GetVideoObject(&hVObject, gIMPINVENTORY) || hVObject == NULL || hVObject->usNumberOfObjects < 5)
+	{
+		DeleteVideoObjectFromIndex(gIMPINVENTORY);
+		return FALSE;
+	}
 
-	return (TRUE);
+	gfImpGearSelectionLoaded = TRUE;
+	return TRUE;
 }
 
 void DeleteImpGearSelection(void)
 {
-	DeleteVideoObjectFromIndex(gIMPINVENTORY);
+	if (gfImpGearSelectionLoaded)
+	{
+		DeleteVideoObjectFromIndex(gIMPINVENTORY);
+		gfImpGearSelectionLoaded = FALSE;
+	}
 	return;
 }
 
@@ -1520,28 +1559,38 @@ extern BOOLEAN Blt8BPPDataTo16BPPBufferTransparent(UINT16* pBuffer, UINT32 uiDes
 
 void RenderImpGearSelection(void)
 {
+	if (!gfImpGearSelectionLoaded)
+		return;
+
 	UINT32 uiDestPitchBYTES;
 	UINT16* pDestBuf;
-	HVOBJECT hCharListHandle;
+	HVOBJECT hCharListHandle = NULL;
 
 	UINT8 stiIndex = 0;
 
+	if (!GetVideoObject(&hCharListHandle, gIMPINVENTORY) || hCharListHandle == NULL)
+		return;
+
 	pDestBuf = (UINT16*)LockVideoSurface(FRAME_BUFFER, &uiDestPitchBYTES);
-	GetVideoObject(&hCharListHandle, gIMPINVENTORY);
 	Blt8BPPDataTo16BPPBufferTransparent(pDestBuf, uiDestPitchBYTES, hCharListHandle, gIMPGearLayout.x, gIMPGearLayout.y, stiIndex);
 	UnLockVideoSurface(FRAME_BUFFER);
 }
 
 void RenderImpGearSelectionGrid(void)
 {
+	if (!gfImpGearSelectionLoaded)
+		return;
+
 	UINT32 uiDestPitchBYTES;
 	UINT16* pDestBuf;
-	HVOBJECT hCharListHandle;
+	HVOBJECT hCharListHandle = NULL;
 
 	UINT8 stiIndex = 1;
 
+	if (!GetVideoObject(&hCharListHandle, gIMPINVENTORY) || hCharListHandle == NULL)
+		return;
+
 	pDestBuf = (UINT16*)LockVideoSurface(FRAME_BUFFER, &uiDestPitchBYTES);
-	GetVideoObject(&hCharListHandle, gIMPINVENTORY);
 	Blt8BPPDataTo16BPPBufferTransparent(pDestBuf, uiDestPitchBYTES, hCharListHandle, gIMPInvPoolLayout.x, gIMPInvPoolLayout.y, stiIndex);
 	UnLockVideoSurface(FRAME_BUFFER);
 }

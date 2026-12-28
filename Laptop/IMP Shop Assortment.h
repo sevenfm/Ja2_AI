@@ -72,6 +72,9 @@ public:
 	// travnik: максимум копий предмета в снаряжении (0 - без ограничения)
 	UINT8 GetMaxAmount( UINT16 usItem ) const;
 
+	// sevenfm_AI: validate auto-filled magazines against shop legality, coolness, notbuyable, and XML overrides
+	BOOLEAN IsMagazineAllowedForShop( UINT16 usMagItem, const std::set<UINT8>& activeKits ) const;
+
 private:
 	IMPShopAssortment();
 
