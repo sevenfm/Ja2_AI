@@ -1870,9 +1870,9 @@ void HandleExitsFromMapScreen( void )
 #ifdef JA2UB
 				//JA25 ub
 				case MAP_EXIT_TO_INTRO_SCREEN:
-					// travnik: BeginLoadScreen() проверяет gbExitingMapScreenToWhere == MAP_EXIT_TO_INTRO_SCREEN,
-					// чтобы после анимации уйти на INTRO_SCREEN. Мы сбрасываем этот флаг раньше (защита от
-					// повторного входа в этот же кадр), поэтому на время вызова возвращаем значение обратно.
+					// travnik: BeginLoadScreen() checks gbExitingMapScreenToWhere == MAP_EXIT_TO_INTRO_SCREEN
+					// to switch to INTRO_SCREEN after the animation. We clear that flag earlier (to guard
+					// against re-entry in the same frame), so restore the value for the duration of the call.
 					gbExitingMapScreenToWhere = MAP_EXIT_TO_INTRO_SCREEN;
 					BeginLoadScreen();
 					gbExitingMapScreenToWhere = -1;
@@ -1894,7 +1894,7 @@ void HandleExitsFromMapScreen( void )
 			{
 				CHAR8 zExitText[96];
 				snprintf( zExitText, sizeof( zExitText ), "HandleExitsFromMapScreen: exit %d handled", (INT32)bExitToWhere );
-				LogAssertDiagnostic( zExitText );	// travnik: диагностическое логирование (не останавливает игру)
+				DebugMsg( TOPIC_JA2, DBG_LEVEL_3, zExitText );
 			}
 #endif
 		}
