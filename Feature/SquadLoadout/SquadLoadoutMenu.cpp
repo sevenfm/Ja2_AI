@@ -6,6 +6,8 @@
 #include "Feature/SquadLoadout/SquadLoadoutMenu.h"
 #include "Feature/SquadLoadout/SquadLoadout.h"
 
+#include <cstring>
+
 #include "Assignments.h"
 #include "Text.h"
 #include "PopUpBox.h"
@@ -32,8 +34,15 @@ void RemoveRadioBoxRegions( INT32 hBox, MOUSE_REGION *pRegions, UINT32 uiNumRegi
 SquadLoadoutMenu g_SquadLoadoutMenu;
 
 SquadLoadoutMenu::SquadLoadoutMenu()
-	: m_hEquipBox(-1), m_hCamoBox(-1), m_fShowEquip(FALSE), m_fShowCamo(FALSE)
+	: m_hEquipBox(-1), m_hCamoBox(-1), m_fShowEquip(FALSE), m_fShowCamo(FALSE),
+	  m_fEquipRegionsCreated(FALSE), m_fCamoRegionsCreated(FALSE)
 {
+	// travnik: the MOUSE_REGION arrays have no default constructor, so zero them
+	// explicitly to make the class self-contained (no reliance on the static-zeroed
+	// storage of the global instance).
+	std::memset(m_equipRegion, 0, sizeof(m_equipRegion));
+	std::memset(m_camoRegion, 0, sizeof(m_camoRegion));
+
 	m_equipPosition.iX = 320; m_equipPosition.iY = 150;
 	m_equipOrigPosition.iX = 320; m_equipOrigPosition.iY = 150;
 	m_camoPosition.iX = 320; m_camoPosition.iY = 150;
@@ -113,10 +122,7 @@ void SquadLoadoutMenu::CloseBoxes()
 
 void SquadLoadoutMenu::CreateDestroyRegions()
 {
-	static BOOLEAN fEquipCreated = FALSE;
-	static BOOLEAN fCamoCreated = FALSE;
-
-	if ((m_fShowEquip == TRUE) && (fEquipCreated == FALSE) && (m_hEquipBox != -1))
+	if ((m_fShowEquip == TRUE) && (m_fEquipRegionsCreated == FALSE) && (m_hEquipBox != -1))
 	{
 		DetermineBoxPositions();
 		DefineRadioBoxRegions(m_hEquipBox, m_equipRegion, EquipMenuMvtCallback, EquipMenuBtnCallback);
@@ -125,19 +131,19 @@ void SquadLoadoutMenu::CreateDestroyRegions()
 		{
 			SetRegionFastHelpText(&m_equipRegion[iCounter], szSquadLoadoutMenuDescText[SLD_MENU_EQUIP_RELOAD_PACKS + iCounter]);
 		}
-		fEquipCreated = TRUE;
+		m_fEquipRegionsCreated = TRUE;
 	}
-	else if (((fShowAssignmentMenu == FALSE) || (m_fShowEquip == FALSE)) && (fEquipCreated == TRUE))
+	else if (((fShowAssignmentMenu == FALSE) || (m_fShowEquip == FALSE)) && (m_fEquipRegionsCreated == TRUE))
 	{
 		RemoveRadioBoxRegions(m_hEquipBox, m_equipRegion, MAX_SLD_EQUIP_STRING_COUNT);
-		fEquipCreated = FALSE;
+		m_fEquipRegionsCreated = FALSE;
 		if (fShowAssignmentMenu)
 		{
 			UnHighLightBox(ghAssignmentBox);
 		}
 	}
 
-	if ((m_fShowCamo == TRUE) && (fCamoCreated == FALSE) && (m_hCamoBox != -1))
+	if ((m_fShowCamo == TRUE) && (m_fCamoRegionsCreated == FALSE) && (m_hCamoBox != -1))
 	{
 		DetermineBoxPositions();
 		DefineRadioBoxRegions(m_hCamoBox, m_camoRegion, CamoMenuMvtCallback, CamoMenuBtnCallback);
@@ -145,12 +151,12 @@ void SquadLoadoutMenu::CreateDestroyRegions()
 		{
 			SetRegionFastHelpText(&m_camoRegion[iCounter], szSquadLoadoutMenuDescText[SLD_MENU_CAMO_JUNGLE + iCounter]);
 		}
-		fCamoCreated = TRUE;
+		m_fCamoRegionsCreated = TRUE;
 	}
-	else if (((fShowAssignmentMenu == FALSE) || (m_fShowCamo == FALSE)) && (fCamoCreated == TRUE))
+	else if (((fShowAssignmentMenu == FALSE) || (m_fShowCamo == FALSE)) && (m_fCamoRegionsCreated == TRUE))
 	{
 		RemoveRadioBoxRegions(m_hCamoBox, m_camoRegion, MAX_SLD_CAMO_STRING_COUNT);
-		fCamoCreated = FALSE;
+		m_fCamoRegionsCreated = FALSE;
 		if (fShowAssignmentMenu)
 		{
 			UnHighLightBox(ghAssignmentBox);

@@ -348,7 +348,6 @@ extern BOOLEAN fShowRadioMenu;
 extern BOOLEAN fShowRadioSectorMenu;
 extern BOOLEAN fShowRadioNumberMenu;
 
-// travnik: Squad Loadout sub-menus (Auto-Restock + Camouflage)
 extern BOOLEAN fFirstTimeInMapScreen;
 extern BOOLEAN fLockOutMapScreenInterface;
 

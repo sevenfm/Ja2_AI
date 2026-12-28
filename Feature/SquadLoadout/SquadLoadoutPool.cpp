@@ -125,6 +125,20 @@ namespace SquadLoadoutPool
 	void SaveSeenAndUnseen() { SaveSeenAndUnseenItems(); }
 	void RefreshPools() { RefreshSeenAndUnseenPools(); }
 
+	void ClearEmptyPoolSlots()
+	{
+		// travnik: a mutating action may have emptied a stack in the live pool
+		// (ubNumberOfObjects == 0) while leaving fExists == TRUE. The transfer loop
+		// in RefreshSeenAndUnseenPools() (non-INVFIX_Moa branch) tests only fExists
+		// when looking for free slots, so such a slot would count as occupied and
+		// could leave filtered-out items stuck in pUnSeenItems. Mark them gone here.
+		for (UINT32 i = 0; i < pInventoryPoolList.size(); ++i)
+		{
+			if (pInventoryPoolList[i].fExists && !pInventoryPoolList[i].object.exists())
+				pInventoryPoolList[i].fExists = FALSE;
+		}
+	}
+
 	BOOLEAN CanPlayerUseSectorInventory(class SOLDIERTYPE* pSoldier)
 	{
 		return ::CanPlayerUseSectorInventory(pSoldier);

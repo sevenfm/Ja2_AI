@@ -1,7 +1,9 @@
 // travnik: Auto-Restock + Camouflage feature.
 // Applies to the mercs currently selected on the strategic screen. The engine
-// pieces are reused (ReloadGun / ApplyCammo / sector inventory pool); this file
-// owns only the selection iteration, source priority and persistence glue.
+// pieces are reused where they fit: ApplyCammo() paints the camouflage, while the
+// reload path mirrors ReloadGun()'s rules in FinalizeGunReload() rather than
+// calling it (this file drives many guns/slots itself). This file owns only the
+// selection iteration, source priority and persistence glue.
 //
 // Sources are searched in this priority order:
 //   sector inventory pool -> vehicles parked in the merc's sector -> merc backpack -> merc pockets.
@@ -51,6 +53,13 @@ namespace
 	const INT32 CAMO_TYPE_URBAN = 1;
 	const INT32 CAMO_TYPE_DESERT = 2;
 	const INT32 CAMO_TYPE_COUNT = 3;
+
+	// travnik: the worn load-bearing carriers (vest/thigh/backpack). These slots
+	// hold the IC_LBEGEAR item itself; the LBE slot categories expand to the
+	// carrier's POCKETS (see AddLBEPockets), so the carriers are scanned separately
+	// for both condition and attachment upgrades.
+	const INT8 lbeCarriers[] = { VESTPOCKPOS, LTHIGHPOCKPOS, RTHIGHPOCKPOS, CPACKPOCKPOS, BPACKPOCKPOS };
+	const size_t lbeCarrierCount = sizeof(lbeCarriers) / sizeof(lbeCarriers[0]);
 
 	// ---------------------------------------------------------------------
 	// slot category expansion
@@ -619,9 +628,11 @@ namespace
 
 		// travnik: fallback - the closest non-box magazine of the same calibre and
 		// ammo type (exact capacity preferred, then nearest bigger, then nearest).
+		// usLoop is UINT32 to match gMAXITEMS_READ (avoids bugprone-too-small-loop-variable);
+		// the id stored in best is still a UINT16 item index.
 		UINT16 best = NOTHING;
 		UINT16 bestDiff = 0xFFFF;
-		for (UINT16 usLoop = 1; usLoop < gMAXITEMS_READ; ++usLoop)
+		for (UINT32 usLoop = 1; usLoop < gMAXITEMS_READ; ++usLoop)
 		{
 			if (!(Item[usLoop].usItemClass & IC_AMMO))
 				continue;
@@ -636,7 +647,7 @@ namespace
 			if (diff < bestDiff)
 			{
 				bestDiff = diff;
-				best = usLoop;
+				best = (UINT16)usLoop;
 				if (diff == 0)
 					break;
 			}
@@ -1621,8 +1632,7 @@ namespace
 		// carrier slot itself (see AddLBEPockets). Upgrade them explicitly so the
 		// documented IC_LBEGEAR support actually works; SwapObjectConditionState()
 		// is safe for LBE (it never touches data.lbe or the attachment list).
-		static const INT8 lbeCarriers[] = { VESTPOCKPOS, LTHIGHPOCKPOS, RTHIGHPOCKPOS, CPACKPOCKPOS, BPACKPOCKPOS };
-		for (size_t c = 0; c < sizeof(lbeCarriers) / sizeof(lbeCarriers[0]); ++c)
+		for (size_t c = 0; c < lbeCarrierCount; ++c)
 		{
 			upgraded += UpgradeGearInSlot(pSoldier, sources, lbeCarriers[c]);
 		}
@@ -1630,55 +1640,75 @@ namespace
 		return upgraded;
 	}
 
-	// travnik: upgrade the quality of attachments installed on carried gear by
-	// swapping with a better same attachment found among the sector/vehicle
+	// travnik: upgrade the quality of attachments installed on the gear item in the
+	// given slot by swapping with a better same attachment found among the
 	// sources. Mirrors GearTemplate::OptimizeAndMergeStacks. Returns the number of
 	// attachments whose quality was improved.
+	UINT16 UpgradeAttachmentsInSlot(SOLDIERTYPE* pSoldier, const SourceList& sources, INT8 slot)
+	{
+		UINT16 upgraded = 0;
+
+		if (!pSoldier->inv[slot].exists())
+			return 0;
+
+		OBJECTTYPE* pObj = &pSoldier->inv[slot];
+
+		for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
+		{
+			attachmentList& attList = (*pObj)[i]->attachments;
+			for (attachmentList::iterator iter = attList.begin(); iter != attList.end(); ++iter)
+			{
+				OBJECTTYPE& att = *iter;
+				if (!att.exists())
+					continue;
+				if (att[0]->data.objectStatus >= 100)
+					continue;
+
+				UINT32 sourceIndex = 0;
+				UINT8 sourceSubIndex = 0;
+				if (!FindBetterPoolObject(sources, att.usItem, att[0]->data.objectStatus, sourceIndex, sourceSubIndex))
+					continue;
+
+				ObjectData* pSource = &(*sources[sourceIndex].object)[sourceSubIndex]->data;
+
+				// travnik: swap only the safe quality/state scalars. ubImprintID
+				// (another merc's imprint) and bTrap (a booby-trap) are deliberately
+				// NOT transferred.
+				std::swap(att[0]->data.objectStatus, pSource->objectStatus);
+				std::swap(att[0]->data.fUsed, pSource->fUsed);
+				std::swap(att[0]->data.bTemperature, pSource->bTemperature);
+				std::swap(att[0]->data.ubDirection, pSource->ubDirection);
+				std::swap(att[0]->data.ubWireNetworkFlag, pSource->ubWireNetworkFlag);
+				std::swap(att[0]->data.bDefuseFrequency, pSource->bDefuseFrequency);
+				std::swap(att[0]->data.sRepairThreshold, pSource->sRepairThreshold);
+				std::swap(att[0]->data.sObjectFlag, pSource->sObjectFlag);
+
+				++upgraded;
+			}
+		}
+
+		return upgraded;
+	}
+
+	// travnik: upgrade the quality of attachments installed on carried gear by
+	// swapping with a better same attachment found among the sector/vehicle
+	// sources. Returns the number of attachments whose quality was improved.
 	UINT16 UpgradeCarriedAttachmentsFromPool(SOLDIERTYPE* pSoldier, const SourceList& sources, const std::vector<INT8>& slots)
 	{
 		UINT16 upgraded = 0;
 
 		for (size_t s = 0; s < slots.size(); ++s)
 		{
-			INT8 slot = slots[s];
-			if (!pSoldier->inv[slot].exists())
-				continue;
+			upgraded += UpgradeAttachmentsInSlot(pSoldier, sources, slots[s]);
+		}
 
-			OBJECTTYPE* pObj = &pSoldier->inv[slot];
-
-			for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
-			{
-				attachmentList& attList = (*pObj)[i]->attachments;
-				for (attachmentList::iterator iter = attList.begin(); iter != attList.end(); ++iter)
-				{
-					OBJECTTYPE& att = *iter;
-					if (!att.exists())
-						continue;
-					if (att[0]->data.objectStatus >= 100)
-						continue;
-
-					UINT32 sourceIndex = 0;
-					UINT8 sourceSubIndex = 0;
-					if (!FindBetterPoolObject(sources, att.usItem, att[0]->data.objectStatus, sourceIndex, sourceSubIndex))
-						continue;
-
-					ObjectData* pSource = &(*sources[sourceIndex].object)[sourceSubIndex]->data;
-
-					// travnik: swap only the safe quality/state scalars. ubImprintID
-					// (another merc's imprint) and bTrap (a booby-trap) are deliberately
-					// NOT transferred.
-					std::swap(att[0]->data.objectStatus, pSource->objectStatus);
-					std::swap(att[0]->data.fUsed, pSource->fUsed);
-					std::swap(att[0]->data.bTemperature, pSource->bTemperature);
-					std::swap(att[0]->data.ubDirection, pSource->ubDirection);
-					std::swap(att[0]->data.ubWireNetworkFlag, pSource->ubWireNetworkFlag);
-					std::swap(att[0]->data.bDefuseFrequency, pSource->bDefuseFrequency);
-					std::swap(att[0]->data.sRepairThreshold, pSource->sRepairThreshold);
-					std::swap(att[0]->data.sObjectFlag, pSource->sObjectFlag);
-
-					++upgraded;
-				}
-			}
+		// travnik: the worn load-bearing carriers are NOT in `slots` (the LBE slot
+		// categories expand to the carrier's POCKETS), yet the player installs
+		// attachment pouches/upgrades ON the carrier item itself. Upgrade those too,
+		// otherwise worn LBE attachments are never refreshed.
+		for (size_t c = 0; c < lbeCarrierCount; ++c)
+		{
+			upgraded += UpgradeAttachmentsInSlot(pSoldier, sources, lbeCarriers[c]);
 		}
 
 		return upgraded;
@@ -1763,12 +1793,14 @@ namespace
 				return TRUE;
 		}
 
-		// travnik: worn LBE carriers are upgraded for condition too (see
-		// UpgradeCarriedGearFromPool), so check them for availability as well.
-		static const INT8 lbeCarriers[] = { VESTPOCKPOS, LTHIGHPOCKPOS, RTHIGHPOCKPOS, CPACKPOCKPOS, BPACKPOCKPOS };
-		for (size_t c = 0; fStatus && c < sizeof(lbeCarriers) / sizeof(lbeCarriers[0]); ++c)
+		// travnik: worn LBE carriers are upgraded for condition AND attachments too
+		// (see UpgradeCarriedGearFromPool / UpgradeCarriedAttachmentsFromPool), so
+		// check them for availability as well.
+		for (size_t c = 0; c < lbeCarrierCount; ++c)
 		{
-			if (SlotCanUpgradeGear(pSoldier, sources, lbeCarriers[c]))
+			if (fStatus && SlotCanUpgradeGear(pSoldier, sources, lbeCarriers[c]))
+				return TRUE;
+			if (fAttachments && SlotCanUpgradeAttachments(pSoldier, sources, lbeCarriers[c]))
 				return TRUE;
 		}
 
@@ -1936,6 +1968,9 @@ namespace
 					// the panel's unsaved manual edits.
 					if (m_savedFilter != IC_MAPFILTER_ALL)
 					{
+						// travnik: drop stale fExists on emptied stacks first, else the
+						// merge loop would treat them as occupied slots.
+						SquadLoadoutPool::ClearEmptyPoolSlots();
 						SquadLoadoutPool::RefreshPools();
 						m_mergedLive = TRUE;
 					}
@@ -2024,6 +2059,8 @@ namespace
 			if (m_mergedLive && m_savedFilter != IC_MAPFILTER_ALL)
 			{
 				SquadLoadoutPool::SetFilter(m_savedFilter);
+				// travnik: same stale-fExists cleanup before the re-split.
+				SquadLoadoutPool::ClearEmptyPoolSlots();
 				SquadLoadoutPool::RefreshPools();
 			}
 			else
@@ -2033,6 +2070,16 @@ namespace
 
 			RestoreMapSectorGlobals(m_saved);
 		}
+
+		// travnik: TRUE when this scope took over the panel's LIVE pool for its
+		// sector (the panel owns and persists it) - used to avoid a redundant
+		// re-sort of a sector the panel displays but we never touched.
+		BOOLEAN IsLivePool() const { return m_useLive; }
+
+		// travnik: TRUE when the scope already merged the live pool in its
+		// constructor; in that case its destructor also re-splits it under the
+		// restored filter, so no extra re-sort is needed afterwards.
+		BOOLEAN MergedLivePool() const { return m_mergedLive; }
 
 	private:
 		MapSectorGlobals m_saved;
@@ -2063,6 +2110,12 @@ namespace
 		const MapSectorGlobals panelSector = orig;
 
 		UINT32 changed = 0;
+		// travnik: did any scope actually work on the live pool of the sector the
+		// panel is currently displaying? Only then must the panel be re-sorted. If
+		// the selected mercs were in another sector, the panel's own pool was
+		// restored untouched and a re-sort would be a pointless (and visible) churn.
+		BOOLEAN fTouchedLivePool = FALSE;
+		BOOLEAN fAlreadyRefreshed = FALSE;
 		for (size_t g = 0; g < groups.size(); ++g)
 		{
 			SectorGroup& grp = groups[g];
@@ -2082,16 +2135,29 @@ namespace
 				if (perMerc(grp.mercs[m]))
 					++changed;
 			}
+
+			// travnik: remember whether the live pool was taken over, and whether the
+			// scope already re-split it in its destructor (merged live pool).
+			if (scope.IsLivePool())
+			{
+				fTouchedLivePool = TRUE;
+				if (scope.MergedLivePool())
+					fAlreadyRefreshed = TRUE;
+			}
 		}
 
-		// travnik: if the sector inventory panel is open AND we actually worked on
-		// the sector pool (fNeedPool), re-split its live pool so the display reflects
-		// the changes and keeps showing the right sector. For "from packs"
-		// (fNeedPool == FALSE) the sector is not touched, so the panel must not be
-		// re-sorted at all.
-		if (fPanelOpen && fNeedPool)
+		// travnik: re-split the panel's live pool ONLY when we actually worked on
+		// the sector it displays (fTouchedLivePool) and it has not already been
+		// re-split by a scope destructor (fAlreadyRefreshed). For "from packs"
+		// (fNeedPool == FALSE) or when the mercs stood in another sector the panel
+		// must not be re-sorted at all.
+		if (fPanelOpen && fNeedPool && fTouchedLivePool && !fAlreadyRefreshed)
 		{
 			SquadLoadoutPool::SetSector(panelSector.x, panelSector.y, panelSector.z);
+			// travnik: a mutating action can leave emptied stacks (ubNumberOfObjects
+			// == 0) with fExists still TRUE; clear them so the transfer loop in
+			// RefreshSeenAndUnseenPools() sees the slots as free.
+			SquadLoadoutPool::ClearEmptyPoolSlots();
 			SquadLoadoutPool::RefreshPools();
 		}
 

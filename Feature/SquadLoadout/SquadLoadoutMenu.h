@@ -69,6 +69,10 @@ private:
 	INT32 m_hCamoBox;
 	BOOLEAN m_fShowEquip;
 	BOOLEAN m_fShowCamo;
+	// travnik: whether the sub-menu mouse regions are currently defined (per
+	// instance instead of function-local statics).
+	BOOLEAN m_fEquipRegionsCreated;
+	BOOLEAN m_fCamoRegionsCreated;
 
 	SGPPoint m_equipPosition;
 	SGPPoint m_equipOrigPosition;

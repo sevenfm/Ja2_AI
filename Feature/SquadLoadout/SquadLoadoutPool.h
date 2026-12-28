@@ -56,6 +56,15 @@ namespace SquadLoadoutPool
 	void   SaveSeenAndUnseen();
 	void   RefreshPools();
 
+	// travnik: clear the fExists flag on every seen-pool slot whose object is
+	// empty (ubNumberOfObjects == 0 / usItem == NONE). A mutating action can drain
+	// a live pool stack (ammo/kit/camo) down to zero objects while leaving
+	// fExists == TRUE; RefreshSeenAndUnseenPools()'s transfer loop tests only
+	// fExists, so such a slot would be treated as occupied and could hide items
+	// that were filtered out into pUnSeenItems. Must be called right before
+	// RefreshPools().
+	void   ClearEmptyPoolSlots();
+
 	// --- engine check whether a soldier may use a sector's inventory now ---
 	BOOLEAN CanPlayerUseSectorInventory(class SOLDIERTYPE* pSoldier);
 
@@ -72,9 +81,9 @@ namespace SquadLoadoutPool
 	private:
 		std::vector<WORLDITEM> m_pool;
 		std::vector<WORLDITEM> m_unseen;
-		UINT32 m_unseenCount;
-		INT32  m_lastPage;
-		size_t m_lbeCount;
+		UINT32 m_unseenCount = 0;
+		INT32  m_lastPage = 0;
+		size_t m_lbeCount = 0;
 	};
 }
 

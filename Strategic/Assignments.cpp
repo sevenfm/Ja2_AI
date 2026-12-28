@@ -10070,6 +10070,7 @@ void CreateDestroyMouseRegionsForSnitchSectorMenu( void )
 	}
 }
 
+// travnik: no longer static - the Squad Loadout sub-menu controller reuses it.
 void DefineRadioBoxRegions( INT32 hBox, MOUSE_REGION *pRegions, MOUSE_CALLBACK pMvtCallback, MOUSE_CALLBACK pBtnCallback )
 {
 	SGPPoint pPosition;
@@ -10094,6 +10095,7 @@ void DefineRadioBoxRegions( INT32 hBox, MOUSE_REGION *pRegions, MOUSE_CALLBACK p
 	UnHighLightBox( hBox );
 }
 
+// travnik: no longer static - the Squad Loadout sub-menu controller reuses it.
 void RemoveRadioBoxRegions( INT32 hBox, MOUSE_REGION *pRegions, UINT32 uiNumRegions )
 {
 	for( UINT32 iCounter = 0; iCounter < uiNumRegions; iCounter++ )
@@ -11573,7 +11575,7 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
 	{
 		// HEADROCK HAM 3.6: Added facility menu.
-		if( ( fShowAttributeMenu )||( fShowTrainingMenu ) || ( fShowRepairMenu ) || fShowMoveItemMenu || ( fShowVehicleMenu ) ||( fShowSquadMenu ) || ( fShowFacilityMenu ) || ( fShowFacilityAssignmentMenu ) || ( fShowSnitchMenu ) || ( fShowRadioMenu ) || g_SquadLoadoutMenu.IsAnyShown( ) )
+		if( ( fShowAttributeMenu )||( fShowTrainingMenu ) || ( fShowRepairMenu ) || fShowMoveItemMenu || ( fShowVehicleMenu ) ||( fShowSquadMenu ) || ( fShowFacilityMenu ) || ( fShowFacilityAssignmentMenu ) || ( fShowSnitchMenu ) || ( fShowRadioMenu ) || g_SquadLoadoutMenu.IsAnyShown( ) )	// travnik: also treat an open Squad Loadout sub-menu as a menu being open
 		{
 			return;
 		}
@@ -12120,7 +12122,7 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 	else if( iReason & MSYS_CALLBACK_REASON_RBUTTON_UP )
 	{
 		// HEADROCK HAM 3.6: Added facility menu
-		if( ( fShowAttributeMenu )||( fShowTrainingMenu ) || ( fShowRepairMenu ) || fShowMoveItemMenu || ( fShowVehicleMenu ) ||( fShowSquadMenu ) || ( fShowFacilityMenu ) || ( fShowFacilityAssignmentMenu ) || ( fShowSnitchMenu ) || ( fShowRadioMenu ) || g_SquadLoadoutMenu.IsAnyShown( ) )
+		if( ( fShowAttributeMenu )||( fShowTrainingMenu ) || ( fShowRepairMenu ) || fShowMoveItemMenu || ( fShowVehicleMenu ) ||( fShowSquadMenu ) || ( fShowFacilityMenu ) || ( fShowFacilityAssignmentMenu ) || ( fShowSnitchMenu ) || ( fShowRadioMenu ) || g_SquadLoadoutMenu.IsAnyShown( ) )	// travnik: also treat an open Squad Loadout sub-menu as a menu being open
 		{
 			fShowRadioMenu = FALSE;
 			fShowRadioSectorMenu = FALSE;
