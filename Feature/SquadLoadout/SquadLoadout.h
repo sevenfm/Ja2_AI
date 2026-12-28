@@ -9,10 +9,16 @@ class SOLDIERTYPE;
 // action group, applied to the currently selected mercs).
 //
 // The module only owns the logic; the Assignment menu, the hotkey and the XML
-// loader are thin hooks elsewhere. The engine itself is reused:
-//   * Tactical/Items.cpp   : ReloadGun / AutoReload / ApplyCammo / FindCamoKit
+// loader are thin hooks elsewhere. The engine is reused where it fits:
+//   * Tactical/Items.cpp : ApplyCammo() for actually painting camouflage; the
+//     reload path mirrors ReloadGun()'s rules in FinalizeGunReload() rather than
+//     calling it (the module drives many guns/slots itself).
 //   * Strategic/GearTemplate.cpp : the "take the better object from the sector
-//     inventory pool" pattern (pInventoryPoolList + GetBetterObject_InventoryPool)
+//     inventory pool" idea, re-implemented here as FindBestUpgradeInstance() /
+//     FindBetterPoolObject() over the SourceList (sector + vehicles).
+// All access to the sector-inventory panel internals goes through the
+// SquadLoadoutPool adapter (SquadLoadoutPool.h), and the sub-menu UI lives in
+// SquadLoadoutMenu.h, so this file stays free of both.
 namespace SquadLoadout
 {
 	// travnik: master switch (Ja2_Options.ini [Squad Loadout] ENABLE_SQUAD_LOADOUT).
@@ -32,6 +38,15 @@ namespace SquadLoadout
 	// (ammo/grenades/kits/camo). Used by the sector entries so they stay available
 	// even when the sector has no ammunition at all.
 	BOOLEAN SectorHasRefillableItemsSelectedMercs();
+
+	// travnik: TRUE when a usable sector holds ammunition. Used only by the
+	// "reload magazines from sector" entry (which cannot do anything without ammo).
+	BOOLEAN SectorHasAmmoSelectedMercs();
+
+	// travnik: TRUE when the "top up combat load" action could upgrade at least one
+	// selected merc's worn gear/attachments from a usable sector, even when that
+	// sector holds no ammo/grenades/kits. Keeps the entry from being greyed out.
+	BOOLEAN SectorCanUpgradeSelectedMercs();
 
 	// travnik: TRUE when at least one selected merc wears camo AND carries a kit of
 	// that exact type, so the "same camouflage" action would actually do something.

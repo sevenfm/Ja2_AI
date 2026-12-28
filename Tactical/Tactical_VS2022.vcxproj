@@ -157,6 +157,8 @@
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsLua.h" />
     <ClInclude Include="..\Feature\SquadLoadout\SquadLoadout.h" />
     <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutXml.h" />
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutPool.h" />
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutMenu.h" />
     <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutTypes.h" />
     <ClInclude Include="..\Feature\InitialInventory\InitialInventoryPolicy.h" />
     <ClInclude Include="..\Feature\InitialInventory\InitialInventoryOptimizer.h" />
@@ -355,6 +357,8 @@
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsLua.cpp" />
     <ClCompile Include="..\Feature\SquadLoadout\SquadLoadout.cpp" />
     <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutXml.cpp" />
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutPool.cpp" />
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutMenu.cpp" />
     <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutTypes.cpp" />
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryPolicy.cpp" />
     <ClCompile Include="..\Feature\InitialInventory\InitialInventoryOptimizer.cpp" />

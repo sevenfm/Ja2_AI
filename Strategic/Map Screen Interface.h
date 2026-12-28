@@ -349,9 +349,6 @@ extern BOOLEAN fShowRadioSectorMenu;
 extern BOOLEAN fShowRadioNumberMenu;
 
 // travnik: Squad Loadout sub-menus (Auto-Restock + Camouflage)
-extern BOOLEAN fShowSquadLoadoutEquipMenu;
-extern BOOLEAN fShowSquadLoadoutCamoMenu;
-
 extern BOOLEAN fFirstTimeInMapScreen;
 extern BOOLEAN fLockOutMapScreenInterface;
 
@@ -417,14 +414,6 @@ extern SGPPoint RadioSectorPosition;
 extern SGPRect RadioSectorDimensions;
 extern SGPPoint RadioNumberPosition;
 extern SGPRect RadioNumberDimensions;
-
-// travnik: Squad Loadout sub-menus (Auto-Restock + Camouflage)
-extern SGPPoint SquadLoadoutEquipPosition;
-extern SGPRect SquadLoadoutEquipDimensions;
-extern SGPPoint SquadLoadoutCamoPosition;
-extern SGPRect SquadLoadoutCamoDimensions;
-extern SGPPoint OrigSquadLoadoutEquipPosition;
-extern SGPPoint OrigSquadLoadoutCamoPosition;
 
 extern SGPPoint MilitiaControlPosition; //lal
 extern SGPRect MilitiaControlDimensions;

@@ -11,6 +11,7 @@
 
 #include "Feature/SquadLoadout/SquadLoadout.h"
 #include "Feature/SquadLoadout/SquadLoadoutXml.h"
+#include "Feature/SquadLoadout/SquadLoadoutPool.h"
 
 #include "Overhead.h"
 #include "Overhead Types.h"
@@ -34,24 +35,10 @@
 #include "Soldier Control.h"
 #include "Interface.h"
 
-// travnik: engine helpers from the sector inventory implementation.
-extern void BuildStashForSelectedSector(INT16 sMapX, INT16 sMapY, INT16 sMapZ);
-extern void SaveSeenAndUnseenItems(void);
-extern void RefreshSeenAndUnseenPools();
-
-// travnik: engine check whether the player may use a sector's inventory right now
-// (returns FALSE while that soldier is in a battle sector, incl. PBI/AutoResolve).
-extern BOOLEAN CanPlayerUseSectorInventory(SOLDIERTYPE* pSelectedSoldier);
-
-// travnik: pool globals we must preserve around a temporary stash build.
-extern std::vector<WORLDITEM> pInventoryPoolList;
-extern std::vector<WORLDITEM> pUnSeenItems;
-extern UINT32 uiNumberOfUnSeenItems;
-extern INT32 iLastInventoryPoolPage;
-
-// travnik: the sector-inventory panel splits items by the player's active class
-// filter (guiMapInventoryFilter); the pool build must ignore it.
-extern UINT32 guiMapInventoryFilter;
+// travnik: all access to the sector-inventory panel internals (pool globals,
+// page/LBE bookkeeping, class filter and the build/persist/re-split engine
+// calls) now goes through the SquadLoadoutPool adapter, so the domain logic
+// below never names a panel global directly. See SquadLoadoutPool.h.
 
 // travnik: map screen selection state.
 extern BOOLEAN fSelectedListOfMercsForMapScreen[];
@@ -244,16 +231,14 @@ namespace
 
 	void SaveMapSectorGlobals(MapSectorGlobals& g)
 	{
-		g.x = sSelMapX;
-		g.y = sSelMapY;
-		g.z = iCurrentMapSectorZ;
+		g.x = SquadLoadoutPool::SectorX();
+		g.y = SquadLoadoutPool::SectorY();
+		g.z = SquadLoadoutPool::SectorZ();
 	}
 
 	void RestoreMapSectorGlobals(const MapSectorGlobals& g)
 	{
-		sSelMapX = g.x;
-		sSelMapY = g.y;
-		iCurrentMapSectorZ = g.z;
+		SquadLoadoutPool::SetSector(g.x, g.y, g.z);
 	}
 
 	// travnik: is a given sector a valid source (ours, no enemy, not in combat)?
@@ -278,33 +263,31 @@ namespace
 			return FALSE;
 
 		// travnik: block the sector the soldier is fighting in (PBI/AutoResolve).
-		if (pSoldier != NULL && !CanPlayerUseSectorInventory(pSoldier))
+		if (pSoldier != NULL && !SquadLoadoutPool::CanPlayerUseSectorInventory(pSoldier))
 			return FALSE;
 
 		return TRUE;
 	}
 
+	// travnik: the pool accessors and usability rules now live in the
+	// SquadLoadoutPool adapter; keep thin local aliases so the call sites below
+	// read the same as before without naming a panel global.
 	BOOLEAN PoolItemIsUsable(UINT32 index)
 	{
-		if (index >= pInventoryPoolList.size())
-			return FALSE;
+		return SquadLoadoutPool::PoolItemIsUsable(index);
+	}
 
-		WORLDITEM& item = pInventoryPoolList[index];
-		if (!item.object.exists())
-			return FALSE;
-		// travnik: only items the player could actually pick up in the sector
-		// inventory are valid sources. The engine marks items the merc cannot
-		// reach with WORLD_ITEM_REACHABLE (computed by
-		// HandleAllReachAbleItemsInTheSector); the panel greys out and forbids
-		// taking the ones without it, so restocking must ignore them too.
-		if (!(item.usFlags & WORLD_ITEM_REACHABLE))
-			return FALSE;
-		if (item.usFlags & WORLD_ITEM_ARMED_BOMB)
-			return FALSE;
-		if (item.bVisible != VISIBLE)
-			return FALSE;
+	// travnik: when a read-only availability query uses the panel's live pool, the
+	// items filtered out by the active class filter sit in pUnSeenItems. Instead of
+	// re-merging the panel (which sorts it, marks it dirty and invalidates the query
+	// cache via RefreshSeenAndUnseenPools), the query scans those items directly as
+	// extra sources. This flag is set only for the duration of such a read-only query.
+	BOOLEAN gScanUnseenAsSources = FALSE;
 
-		return TRUE;
+	// travnik: usability test for a filtered-out (unseen) panel item.
+	BOOLEAN UnseenItemIsUsable(UINT32 index)
+	{
+		return SquadLoadoutPool::UnseenItemIsUsable(index);
 	}
 
 	// travnik: a single scan source - either a sector-pool stack (with its
@@ -327,12 +310,26 @@ namespace
 	// from selection) is never used, but a vehicle parked next to the squad is.
 	void BuildSourceList(SOLDIERTYPE* pSoldier, SourceList& sources)
 	{
-		for (UINT32 i = 0; i < pInventoryPoolList.size(); ++i)
+		for (UINT32 i = 0; i < SquadLoadoutPool::PoolCount(); ++i)
 		{
 			SourceItem item;
-			item.object = &pInventoryPoolList[i].object;
+			item.object = &SquadLoadoutPool::PoolItem(i).object;
 			item.usable = PoolItemIsUsable(i);
 			sources.push_back(item);
+		}
+
+		// travnik: read-only live-pool query - also treat the panel's filtered-out
+		// items (pUnSeenItems) as sources, so the whole sector is visible without
+		// re-merging/re-sorting the panel.
+		if (gScanUnseenAsSources)
+		{
+			for (UINT32 i = 0; i < SquadLoadoutPool::UnseenCount(); ++i)
+			{
+				SourceItem item;
+				item.object = &SquadLoadoutPool::UnseenItem(i).object;
+				item.usable = UnseenItemIsUsable(i);
+				sources.push_back(item);
+			}
 		}
 
 		if (pSoldier == NULL)
@@ -544,15 +541,25 @@ namespace
 	{
 		UINT16 moved = 0;
 
-		// travnik: try the exact ammo type first, then (optionally) any type of the calibre.
+		// travnik: search the exact ammo type first; fall back to any ammo of the
+		// same calibre ONLY if the exact pass drew nothing. Once the fallback has
+		// committed to a concrete type (the first stack it draws from), it pins
+		// that type and stops - so a single magazine is never filled with a mix of
+		// FMJ/AP/HP (which silently transmuted the rounds already taken).
 		for (INT32 pass = 0; pass < (fAllowAnyType ? 2 : 1) && needed > 0; ++pass)
 		{
-			const BOOLEAN fAnyType = (pass == 1) ? TRUE : FALSE;
+			// travnik: never enter the fallback pass once the exact pass already
+			// drew rounds - mixing types into one magazine is not allowed.
+			if (pass == 1 && moved > 0)
+				break;
+
+			BOOLEAN fAnyType = (pass == 1) ? TRUE : FALSE;
+			UINT8 searchType = ammoType;
 
 			while (needed > 0)
 			{
 				UINT32 sourceIndex = 0;
-				if (!FindPoolAmmoOfType(sources, calibre, ammoType, sourceIndex, fAnyType))
+				if (!FindPoolAmmoOfType(sources, calibre, searchType, sourceIndex, fAnyType))
 					break;
 
 				OBJECTTYPE& poolObj = *sources[sourceIndex].object;
@@ -569,12 +576,22 @@ namespace
 					moved += take;
 					fMovedAny = TRUE;
 
-					// travnik: report the ammo type/item actually drawn (may differ from
-					// the requested type on the fallback pass).
+					const UINT8 drawnType = Magazine[Item[poolObj.usItem].ubClassIndex].ubAmmoType;
+
+					// travnik: report the ammo type/item actually drawn (may differ
+					// from the requested type on the fallback pass).
 					if (pOutAmmoType != NULL)
-						*pOutAmmoType = Magazine[Item[poolObj.usItem].ubClassIndex].ubAmmoType;
+						*pOutAmmoType = drawnType;
 					if (pOutAmmoItem != NULL)
 						*pOutAmmoItem = poolObj.usItem;
+
+					// travnik: on the fallback pass, pin the first drawn type so the
+					// remainder of the magazine is filled with the SAME type only.
+					if (fAnyType)
+					{
+						searchType = drawnType;
+						fAnyType = FALSE;
+					}
 
 					if (poolObj[j]->data.ubShotsLeft == 0)
 						poolObj.RemoveObjectAtIndex(j);
@@ -589,20 +606,74 @@ namespace
 		return moved;
 	}
 
+	// travnik: pick a real magazine (ubMagType < AMMO_BOX) of the given calibre /
+	// ammo type / capacity for a gun's usGunAmmoItem, mirroring the box-unpacking
+	// search in Tactical/Items.cpp. Returns NOTHING when none is found. This keeps
+	// a bulk ammo box/crate id out of usGunAmmoItem - otherwise emptying the gun
+	// later would CreateAmmo() a whole box into the merc's hands.
+	UINT16 FindGunMagazineItem(UINT8 calibre, UINT16 magSize, UINT8 ammoType)
+	{
+		UINT16 usNewAmmoItem = FindReplacementMagazine(calibre, magSize, ammoType);
+		if (usNewAmmoItem != NOTHING)
+			return usNewAmmoItem;
+
+		// travnik: fallback - the closest non-box magazine of the same calibre and
+		// ammo type (exact capacity preferred, then nearest bigger, then nearest).
+		UINT16 best = NOTHING;
+		UINT16 bestDiff = 0xFFFF;
+		for (UINT16 usLoop = 1; usLoop < gMAXITEMS_READ; ++usLoop)
+		{
+			if (!(Item[usLoop].usItemClass & IC_AMMO))
+				continue;
+
+			const MAGTYPE& mag = Magazine[Item[usLoop].ubClassIndex];
+			if (mag.ubMagType >= AMMO_BOX || mag.ubMagSize == 0)
+				continue;
+			if (mag.ubCalibre != calibre || mag.ubAmmoType != ammoType)
+				continue;
+
+			const UINT16 diff = (mag.ubMagSize >= magSize) ? (mag.ubMagSize - magSize) : (magSize - mag.ubMagSize);
+			if (diff < bestDiff)
+			{
+				bestDiff = diff;
+				best = usLoop;
+				if (diff == 0)
+					break;
+			}
+		}
+
+		return best;
+	}
+
 	// travnik: finalize a magazine-fed gun reload, mirroring ReloadGun()
 	// (Tactical/Items.cpp): record the fitting magazine for the gun's actual
 	// capacity, set the chamber/reload state and restore the ammo status so
 	// jamming works again. fGunEmpty marks a gun that had no rounds before.
-	void FinalizeGunReload(OBJECTTYPE* pGun, UINT8 calibre, UINT16 magSize, BOOLEAN fGunEmpty, UINT8 takenType, UINT16 takenItem, UINT16 take)
+	void FinalizeGunReload(OBJECTTYPE* pGun, UINT8 calibre, UINT16 magSize, BOOLEAN fGunEmpty, UINT8 takenType, UINT16 take)
 	{
 		(*pGun)[0]->data.gun.ubGunShotsLeft += take;
 		(*pGun)[0]->data.gun.ubGunAmmoType = takenType;
 
 		// travnik: pick the magazine that matches the gun's actual capacity (an
 		// extended magazine / drum must not be recorded as a standard magazine).
-		UINT16 usNewAmmoItem = FindReplacementMagazine(calibre, magSize, takenType);
+		UINT16 usNewAmmoItem = FindGunMagazineItem(calibre, magSize, takenType);
 		if (usNewAmmoItem == NOTHING)
-			usNewAmmoItem = takenItem;
+		{
+			// travnik: never record a bulk ammo box/crate (or any non-magazine) id
+			// in usGunAmmoItem - emptying such a gun would spawn a whole box. Fall
+			// back to the previously recorded valid magazine, then to the weapon's
+			// default magazine.
+			UINT16 prev = (*pGun)[0]->data.gun.usGunAmmoItem;
+			if (prev != NOTHING && (Item[prev].usItemClass & IC_AMMO) &&
+				Magazine[Item[prev].ubClassIndex].ubMagType < AMMO_BOX)
+			{
+				usNewAmmoItem = prev;
+			}
+			else
+			{
+				usNewAmmoItem = DefaultMagazine(pGun->usItem);
+			}
+		}
 		if (usNewAmmoItem != NOTHING && (Item[usNewAmmoItem].usItemClass & IC_AMMO))
 			(*pGun)[0]->data.gun.usGunAmmoItem = usNewAmmoItem;
 
@@ -649,6 +720,12 @@ namespace
 		if (!pGun->exists())
 			return;
 
+		// travnik: a jammed gun (bGunAmmoStatus < 0) must be unjammed first; the
+		// engine's UI path refuses to reload one, so auto-restock skips it too.
+		// Otherwise rounds would be stuffed into a gun that stays jammed.
+		if ((*pGun)[0]->data.gun.bGunAmmoStatus < 0)
+			return;
+
 		UINT16 magSize = GetMagSize(pGun);
 		UINT16 have = (*pGun)[0]->data.gun.ubGunShotsLeft;
 		if (magSize == 0 || have >= magSize)
@@ -670,11 +747,10 @@ namespace
 			ammoType = (*pGun)[0]->data.gun.ubGunAmmoType;
 
 		UINT8 takenType = ammoType;
-		UINT16 takenItem = ammoItem;
-		UINT16 take = TakeAmmoFromPool(sources, calibre, ammoType, magSize - have, fGunEmpty ? TRUE : FALSE, &takenType, &takenItem);
+		UINT16 take = TakeAmmoFromPool(sources, calibre, ammoType, magSize - have, fGunEmpty ? TRUE : FALSE, &takenType, NULL);
 		if (take > 0)
 		{
-			FinalizeGunReload(pGun, calibre, magSize, fGunEmpty, takenType, takenItem, take);
+			FinalizeGunReload(pGun, calibre, magSize, fGunEmpty, takenType, take);
 			bulletsMoved += take;
 		}
 	}
@@ -721,6 +797,12 @@ namespace
 				continue;
 
 			UINT16 usMagIndex = Item[pObj->usItem].ubClassIndex;
+			// travnik: only REAL magazines are targets. A bulk ammo box/crate in a
+			// scanned pocket must not be "filled" from the sector pool - doing so
+			// drained and removed the sector's magazines to top up the box.
+			if (Magazine[usMagIndex].ubMagType >= AMMO_BOX)
+				continue;
+
 			UINT16 magSize = Magazine[usMagIndex].ubMagSize;
 			if (magSize == 0)
 				continue;
@@ -1097,13 +1179,20 @@ namespace
 		const INT16 jungle = Item[usItem].camobonus;
 		const INT16 urban = Item[usItem].urbanCamobonus;
 		const INT16 desert = Item[usItem].desertCamobonus;
+		const INT16 snow = Item[usItem].snowCamobonus;
 
-		if (jungle <= 0 && urban <= 0 && desert <= 0)
+		if (jungle <= 0 && urban <= 0 && desert <= 0 && snow <= 0)
 			return -1;
 
-		if (jungle >= urban && jungle >= desert)	return CAMO_TYPE_JUNGLE;
-		if (urban >= jungle && urban >= desert)	return CAMO_TYPE_URBAN;
-		return CAMO_TYPE_DESERT;
+		// travnik: mirror ApplyCammo()'s priority exactly (jungle -> urban -> desert
+		// -> snow, each with ">=" comparisons). A predominantly SNOW kit returns -1:
+		// the mod has no snow sub-menu entry, so such a kit must not be reported as
+		// urban/desert (ApplyCammo would still apply the snow camo).
+		if (jungle >= urban && jungle >= desert && jungle >= snow)	return CAMO_TYPE_JUNGLE;
+		if (urban >= jungle && urban >= desert && urban >= snow)	return CAMO_TYPE_URBAN;
+		if (desert >= jungle && desert >= urban && desert >= snow)	return CAMO_TYPE_DESERT;
+
+		return -1;	// snow-predominant kit - no usable (non-snow) type
 	}
 
 	INT32 SoldierCamoType(SOLDIERTYPE* pSoldier)
@@ -1120,15 +1209,38 @@ namespace
 		return CAMO_TYPE_DESERT;
 	}
 
+	// travnik: TRUE when the camo kit still holds usable points. A kit with
+	// objectStatus == 0 (TotalPoints == 0) cannot be applied - ApplyCammo() returns
+	// FALSE for it - so FindCamoKitOfType() must skip such a kit and keep looking
+	// for a working one instead of reporting "available" while failing to apply.
+	BOOLEAN CamoKitHasPoints(OBJECTTYPE* pObj)
+	{
+		return (TotalPoints(pObj) > 0) ? TRUE : FALSE;
+	}
+
 	// travnik: find a camo kit of the requested type, searching sector -> vehicles
 	// parked in the merc's sector -> merc inventory (backpack and pockets).
 	OBJECTTYPE* FindCamoKitOfType(SOLDIERTYPE* pSoldier, INT32 camoType)
 	{
 		// 1) sector inventory pool
-		for (UINT32 i = 0; i < pInventoryPoolList.size(); ++i)
+		for (UINT32 i = 0; i < SquadLoadoutPool::PoolCount(); ++i)
 		{
-			if (PoolItemIsUsable(i) && CamoKitType(pInventoryPoolList[i].object.usItem) == camoType)
-				return &pInventoryPoolList[i].object;
+			OBJECTTYPE& poolObj = SquadLoadoutPool::PoolItem(i).object;
+			if (PoolItemIsUsable(i) && CamoKitType(poolObj.usItem) == camoType &&
+				CamoKitHasPoints(&poolObj))
+				return &poolObj;
+		}
+
+		// 1b) filtered-out panel items (read-only live-pool query only)
+		if (gScanUnseenAsSources)
+		{
+			for (UINT32 i = 0; i < SquadLoadoutPool::UnseenCount(); ++i)
+			{
+				OBJECTTYPE& unseenObj = SquadLoadoutPool::UnseenItem(i).object;
+				if (UnseenItemIsUsable(i) && CamoKitType(unseenObj.usItem) == camoType &&
+					CamoKitHasPoints(&unseenObj))
+					return &unseenObj;
+			}
 		}
 
 		// 2) vehicles parked in the merc's sector
@@ -1143,7 +1255,8 @@ namespace
 
 			for (INT32 s = 0; s < (INT32)pVehicle->inv.size(); ++s)
 			{
-				if (pVehicle->inv[s].exists() && CamoKitType(pVehicle->inv[s].usItem) == camoType)
+				if (pVehicle->inv[s].exists() && CamoKitType(pVehicle->inv[s].usItem) == camoType &&
+					CamoKitHasPoints(&pVehicle->inv[s]))
 					return &pVehicle->inv[s];
 			}
 		}
@@ -1151,7 +1264,8 @@ namespace
 		// 3) the merc's own inventory
 		for (INT32 s = 0; s < (INT32)pSoldier->inv.size(); ++s)
 		{
-			if (pSoldier->inv[s].exists() && CamoKitType(pSoldier->inv[s].usItem) == camoType)
+			if (pSoldier->inv[s].exists() && CamoKitType(pSoldier->inv[s].usItem) == camoType &&
+				CamoKitHasPoints(&pSoldier->inv[s]))
 				return &pSoldier->inv[s];
 		}
 
@@ -1187,14 +1301,24 @@ namespace
 	// safe for a completely empty gun, whose true type is unknown). The type/item
 	// actually drawn is reported through pOutAmmoType / pOutAmmoItem. pExclude (the
 	// target object) is skipped so a magazine never feeds itself.
-	UINT16 TakeAmmoFromCarried(SOLDIERTYPE* pSoldier, const std::vector<INT8>& slots, UINT8 calibre, UINT8 ammoType, UINT16 needed, OBJECTTYPE* pExclude, BOOLEAN fAllowAnyType = FALSE, UINT8* pOutAmmoType = NULL, UINT16* pOutAmmoItem = NULL)
+	UINT16 TakeAmmoFromCarried(SOLDIERTYPE* pSoldier, const std::vector<INT8>& slots, UINT8 calibre, UINT8 ammoType, UINT16 needed, OBJECTTYPE* pExclude, BOOLEAN fAllowAnyType = FALSE, UINT8* pOutAmmoType = NULL, UINT16* pOutAmmoItem = NULL, BOOLEAN fBulkOnly = FALSE)
 	{
 		UINT16 moved = 0;
 
-		// travnik: try the exact ammo type first, then (optionally) any type of the calibre.
+		// travnik: search the exact ammo type first; fall back to any ammo of the
+		// same calibre ONLY if the exact pass drew nothing. Once the fallback has
+		// committed to a concrete type (the first stack it draws from), it pins
+		// that type and stops - so a single magazine is never filled with a mix of
+		// FMJ/AP/HP (which silently transmuted the rounds already taken).
 		for (INT32 pass = 0; pass < (fAllowAnyType ? 2 : 1) && needed > 0; ++pass)
 		{
-			const BOOLEAN fAnyType = (pass == 1) ? TRUE : FALSE;
+			// travnik: never enter the fallback pass once the exact pass already
+			// drew rounds - mixing types into one magazine is not allowed.
+			if (pass == 1 && moved > 0)
+				break;
+
+			BOOLEAN fAnyType = (pass == 1) ? TRUE : FALSE;
+			UINT8 searchType = ammoType;
 
 			for (size_t s = 0; s < slots.size() && needed > 0; ++s)
 			{
@@ -1209,9 +1333,17 @@ namespace
 					continue;
 
 				UINT16 magIndex = Item[pObj->usItem].ubClassIndex;
+				// travnik: when fBulkOnly is set, only draw from bulk ammunition
+				// (ammo boxes/crates), never from magazines or loose bullets - a
+				// magazine must not be cannibalised to fill another one (that
+				// caused magazines to be drained/removed and bullets to ping-pong
+				// between partial magazines). Consolidation of partial magazines
+				// is done separately by MergeCarriedAmmo().
+				if (fBulkOnly && Magazine[magIndex].ubMagType < AMMO_BOX)
+					continue;
 				if (Magazine[magIndex].ubCalibre != calibre)
 					continue;
-				if (!fAnyType && Magazine[magIndex].ubAmmoType != ammoType)
+				if (!fAnyType && Magazine[magIndex].ubAmmoType != searchType)
 					continue;
 
 				for (INT32 i = pObj->ubNumberOfObjects - 1; i >= 0 && needed > 0; --i)
@@ -1224,12 +1356,22 @@ namespace
 					needed -= take;
 					moved += take;
 
+					const UINT8 drawnType = Magazine[magIndex].ubAmmoType;
+
 					// travnik: report the ammo type/item actually drawn (may differ
 					// from the requested type on the fallback pass).
 					if (pOutAmmoType != NULL)
-						*pOutAmmoType = Magazine[magIndex].ubAmmoType;
+						*pOutAmmoType = drawnType;
 					if (pOutAmmoItem != NULL)
 						*pOutAmmoItem = pObj->usItem;
+
+					// travnik: on the fallback pass, pin the first drawn type so the
+					// remainder of the magazine is filled with the SAME type only.
+					if (fAnyType)
+					{
+						searchType = drawnType;
+						fAnyType = FALSE;
+					}
 
 					if ((*pObj)[i]->data.ubShotsLeft == 0)
 						pObj->RemoveObjectAtIndex(i);
@@ -1258,6 +1400,11 @@ namespace
 		if (!pGun->exists())
 			return;
 
+		// travnik: a jammed gun (bGunAmmoStatus < 0) must be unjammed first; the
+		// engine's UI path refuses to reload one, so auto-restock skips it too.
+		if ((*pGun)[0]->data.gun.bGunAmmoStatus < 0)
+			return;
+
 		UINT16 magSize = GetMagSize(pGun);
 		UINT16 have = (*pGun)[0]->data.gun.ubGunShotsLeft;
 		if (magSize == 0 || have >= magSize)
@@ -1279,11 +1426,10 @@ namespace
 			ammoType = (*pGun)[0]->data.gun.ubGunAmmoType;
 
 		UINT8 takenType = ammoType;
-		UINT16 takenItem = ammoItem;
-		UINT16 take = TakeAmmoFromCarried(pSoldier, slots, calibre, ammoType, magSize - have, pGun, fGunEmpty ? TRUE : FALSE, &takenType, &takenItem);
+		UINT16 take = TakeAmmoFromCarried(pSoldier, slots, calibre, ammoType, magSize - have, pGun, fGunEmpty ? TRUE : FALSE, &takenType, NULL);
 		if (take > 0)
 		{
-			FinalizeGunReload(pGun, calibre, magSize, fGunEmpty, takenType, takenItem, take);
+			FinalizeGunReload(pGun, calibre, magSize, fGunEmpty, takenType, take);
 			bulletsMoved += take;
 		}
 	}
@@ -1329,6 +1475,12 @@ namespace
 				continue;
 
 			UINT16 usMagIndex = Item[pObj->usItem].ubClassIndex;
+			// travnik: only REAL magazines are targets. A bulk ammo box/crate in a
+			// scanned pocket (e.g. the backpack) must not be "filled" - doing so
+			// drained and removed magazines from the loadout.
+			if (Magazine[usMagIndex].ubMagType >= AMMO_BOX)
+				continue;
+
 			UINT16 magSize = Magazine[usMagIndex].ubMagSize;
 			if (magSize == 0)
 				continue;
@@ -1345,7 +1497,11 @@ namespace
 
 				UINT16 needed = magSize - (*pObj)[i]->data.ubShotsLeft;
 
-				UINT16 take = TakeAmmoFromCarried(pSoldier, slots, calibre, ammoType, needed, pObj);
+				// travnik: draw only from bulk ammo (boxes/crates), never from other
+				// magazines - otherwise a magazine is cannibalised to fill another,
+				// and bullets ping-pong between partial magazines while being
+				// reported as progress.
+				UINT16 take = TakeAmmoFromCarried(pSoldier, slots, calibre, ammoType, needed, pObj, FALSE, NULL, NULL, TRUE);
 				if (take > 0)
 				{
 					(*pObj)[i]->data.ubShotsLeft += take;
@@ -1398,6 +1554,53 @@ namespace
 		return (bullets > 0) ? TRUE : FALSE;
 	}
 
+	// travnik: upgrade the condition of a single carried/worn gear item in the
+	// given slot by exchanging ONLY its safe scalar condition state with a strictly
+	// better-conditioned same-item found among the sources. Returns the number of
+	// instances whose condition was improved.
+	UINT16 UpgradeGearInSlot(SOLDIERTYPE* pSoldier, const SourceList& sources, INT8 slot)
+	{
+		UINT16 upgraded = 0;
+
+		if (!pSoldier->inv[slot].exists())
+			return 0;
+
+		OBJECTTYPE* pObj = &pSoldier->inv[slot];
+		if (pObj->usItem == NOTHING)
+			return 0;
+
+		// travnik: only upgrade gear that has a meaningful condition value.
+		// IC_FACE covers gas masks, headphones and glasses; IC_KIT covers
+		// clothing/uniforms; IC_ARMOUR covers vests/helmets/leggings; IC_LBEGEAR
+		// covers worn load-bearing equipment (vest/backpack/holsters).
+		if (!(Item[pObj->usItem].usItemClass & (IC_GUN | IC_BLADE | IC_THROWING_KNIFE | IC_PUNCH |
+			IC_ARMOUR | IC_FACE | IC_MEDKIT | IC_KIT | IC_LBEGEAR | IC_LAUNCHER)))
+			return 0;
+
+		for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
+		{
+			StackedObjectData* pCarried = (*pObj)[i];
+
+			UINT32 sourceIndex = 0;
+			UINT8 sourceSubIndex = 0;
+			if (!FindBestUpgradeInstance(sources, pObj->usItem, pCarried, sourceIndex, sourceSubIndex))
+				continue;
+
+			StackedObjectData* pSource = (*sources[sourceIndex].object)[sourceSubIndex];
+
+			// travnik: swap only the safe scalar state (condition, dirt/temperature,
+			// repair/flag fields). This never touches the attachment list, the data
+			// union (gun ammo, LBE node, money), ubImprintID or bTrap - so the
+			// player's installed attachments and loaded ammo are preserved, another
+			// merc's imprint is not stolen and a booby-trap is not transferred.
+			SwapObjectConditionState(pCarried, pSource);
+
+			++upgraded;
+		}
+
+		return upgraded;
+	}
+
 	// travnik: upgrade carried gear by exchanging ONLY its safe scalar condition
 	// state with a strictly better-conditioned same-item found in the sector pool.
 	// The instance's attachment list, per-object data (gun ammo, LBE node, money),
@@ -1410,41 +1613,18 @@ namespace
 
 		for (size_t s = 0; s < slots.size(); ++s)
 		{
-			INT8 slot = slots[s];
-			if (!pSoldier->inv[slot].exists())
-				continue;
+			upgraded += UpgradeGearInSlot(pSoldier, sources, slots[s]);
+		}
 
-			OBJECTTYPE* pObj = &pSoldier->inv[slot];
-			if (pObj->usItem == NOTHING)
-				continue;
-
-			// travnik: only upgrade gear that has a meaningful condition value.
-			// IC_FACE covers gas masks, headphones and glasses; IC_KIT covers
-			// clothing/uniforms; IC_ARMOUR covers vests/helmets/leggings.
-			if (!(Item[pObj->usItem].usItemClass & (IC_GUN | IC_BLADE | IC_THROWING_KNIFE | IC_PUNCH |
-				IC_ARMOUR | IC_FACE | IC_MEDKIT | IC_KIT | IC_LBEGEAR | IC_LAUNCHER)))
-				continue;
-
-			for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
-			{
-				StackedObjectData* pCarried = (*pObj)[i];
-
-				UINT32 sourceIndex = 0;
-				UINT8 sourceSubIndex = 0;
-				if (!FindBestUpgradeInstance(sources, pObj->usItem, pCarried, sourceIndex, sourceSubIndex))
-					continue;
-
-				StackedObjectData* pSource = (*sources[sourceIndex].object)[sourceSubIndex];
-
-				// travnik: swap only the safe scalar state (condition, dirt/temperature,
-				// repair/flag fields). This never touches the attachment list, the data
-				// union (gun ammo, LBE node, money), ubImprintID or bTrap - so the
-				// player's installed attachments and loaded ammo are preserved, another
-				// merc's imprint is not stolen and a booby-trap is not transferred.
-				SwapObjectConditionState(pCarried, pSource);
-
-				++upgraded;
-			}
+		// travnik: worn load-bearing carriers (vest/backpack/holsters) are NOT in
+		// `slots` - the LBE categories expand to the carrier's POCKETS, not the
+		// carrier slot itself (see AddLBEPockets). Upgrade them explicitly so the
+		// documented IC_LBEGEAR support actually works; SwapObjectConditionState()
+		// is safe for LBE (it never touches data.lbe or the attachment list).
+		static const INT8 lbeCarriers[] = { VESTPOCKPOS, LTHIGHPOCKPOS, RTHIGHPOCKPOS, CPACKPOCKPOS, BPACKPOCKPOS };
+		for (size_t c = 0; c < sizeof(lbeCarriers) / sizeof(lbeCarriers[0]); ++c)
+		{
+			upgraded += UpgradeGearInSlot(pSoldier, sources, lbeCarriers[c]);
 		}
 
 		return upgraded;
@@ -1502,6 +1682,97 @@ namespace
 		}
 
 		return upgraded;
+	}
+
+	// ---------------------------------------------------------------------
+	// read-only availability probes (greying) - never mutate the world
+	// ---------------------------------------------------------------------
+
+	// travnik: TRUE when the gear item in the given slot could be upgraded from the
+	// sources (a strictly better-conditioned same-item exists). Read-only twin of
+	// UpgradeGearInSlot().
+	BOOLEAN SlotCanUpgradeGear(SOLDIERTYPE* pSoldier, const SourceList& sources, INT8 slot)
+	{
+		if (!pSoldier->inv[slot].exists())
+			return FALSE;
+
+		OBJECTTYPE* pObj = &pSoldier->inv[slot];
+		if (pObj->usItem == NOTHING)
+			return FALSE;
+
+		if (!(Item[pObj->usItem].usItemClass & (IC_GUN | IC_BLADE | IC_THROWING_KNIFE | IC_PUNCH |
+			IC_ARMOUR | IC_FACE | IC_MEDKIT | IC_KIT | IC_LBEGEAR | IC_LAUNCHER)))
+			return FALSE;
+
+		for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
+		{
+			UINT32 sourceIndex = 0;
+			UINT8 sourceSubIndex = 0;
+			if (FindBestUpgradeInstance(sources, pObj->usItem, (*pObj)[i], sourceIndex, sourceSubIndex))
+				return TRUE;
+		}
+
+		return FALSE;
+	}
+
+	// travnik: TRUE when an attachment on the gear item in the given slot could be
+	// upgraded from the sources. Read-only twin of UpgradeCarriedAttachmentsFromPool().
+	BOOLEAN SlotCanUpgradeAttachments(SOLDIERTYPE* pSoldier, const SourceList& sources, INT8 slot)
+	{
+		if (!pSoldier->inv[slot].exists())
+			return FALSE;
+
+		OBJECTTYPE* pObj = &pSoldier->inv[slot];
+
+		for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
+		{
+			attachmentList& attList = (*pObj)[i]->attachments;
+			for (attachmentList::iterator iter = attList.begin(); iter != attList.end(); ++iter)
+			{
+				OBJECTTYPE& att = *iter;
+				if (!att.exists())
+					continue;
+				if (att[0]->data.objectStatus >= 100)
+					continue;
+
+				UINT32 sourceIndex = 0;
+				UINT8 sourceSubIndex = 0;
+				if (FindBetterPoolObject(sources, att.usItem, att[0]->data.objectStatus, sourceIndex, sourceSubIndex))
+					return TRUE;
+			}
+		}
+
+		return FALSE;
+	}
+
+	// travnik: TRUE when the "top up combat load" action would upgrade this merc's
+	// gear/attachments from the sources, respecting the upgrade weapon options.
+	BOOLEAN MercCanUpgradeFromSources(SOLDIERTYPE* pSoldier, const SourceList& sources, const std::vector<INT8>& slots)
+	{
+		const BOOLEAN fStatus = WeaponOptionEnabled(SquadLoadoutData::WEAPON_OPTION_UPGRADE_STATUS);
+		const BOOLEAN fAttachments = WeaponOptionEnabled(SquadLoadoutData::WEAPON_OPTION_UPGRADE_ATTACHMENTS);
+		if (!fStatus && !fAttachments)
+			return FALSE;
+
+		for (size_t s = 0; s < slots.size(); ++s)
+		{
+			INT8 slot = slots[s];
+			if (fStatus && SlotCanUpgradeGear(pSoldier, sources, slot))
+				return TRUE;
+			if (fAttachments && SlotCanUpgradeAttachments(pSoldier, sources, slot))
+				return TRUE;
+		}
+
+		// travnik: worn LBE carriers are upgraded for condition too (see
+		// UpgradeCarriedGearFromPool), so check them for availability as well.
+		static const INT8 lbeCarriers[] = { VESTPOCKPOS, LTHIGHPOCKPOS, RTHIGHPOCKPOS, CPACKPOCKPOS, BPACKPOCKPOS };
+		for (size_t c = 0; fStatus && c < sizeof(lbeCarriers) / sizeof(lbeCarriers[0]); ++c)
+		{
+			if (SlotCanUpgradeGear(pSoldier, sources, lbeCarriers[c]))
+				return TRUE;
+		}
+
+		return FALSE;
 	}
 
 	BOOLEAN MercRestockAmmoFromSector(SOLDIERTYPE* pSoldier, const std::vector<INT8>& slots)
@@ -1625,46 +1896,6 @@ namespace
 		}
 	}
 
-	// travnik: snapshot of the shared inventory-pool state so a temporary stash
-	// build can be undone without disturbing an open sector-inventory panel.
-	struct PoolSnapshot
-	{
-		std::vector<WORLDITEM> pool;
-		std::vector<WORLDITEM> unseen;
-		UINT32 unseenCount = 0;
-		INT32  lastPage = 0;
-		// travnik: number of LBENODE entries before the temporary build. Building
-		// a stash for an UNLOADED sector goes through LoadWorldItemsFromTempItemFile
-		// -> OBJECTTYPE::Load, which does LBEArray.push_back() for every active LBE.
-		// Those nodes are never freed (ObjectData::DeleteLBE is a no-op), so they
-		// would leak and, worse, shadow the real nodes: GetLBEPointer() always
-		// returns the first node with a matching uniqueID. We remember the count and
-		// drop everything appended during the temporary build.
-		size_t lbeCount;
-
-		void Capture()
-		{
-			pool = pInventoryPoolList;
-			unseen = pUnSeenItems;
-			unseenCount = uiNumberOfUnSeenItems;
-			lastPage = iLastInventoryPoolPage;
-			lbeCount = LBEArray.size();
-		}
-
-		void Restore() const
-		{
-			pInventoryPoolList = pool;
-			pUnSeenItems = unseen;
-			uiNumberOfUnSeenItems = unseenCount;
-			iLastInventoryPoolPage = lastPage;
-
-			// travnik: release the LBENODE entries the temporary build appended so
-			// the global LBEArray neither leaks nor accumulates stale duplicates.
-			while (LBEArray.size() > lbeCount)
-				LBEArray.pop_back();
-		}
-	};
-
 	// travnik: point the shared inventory-pool machinery at a merc's own sector
 	// for the duration of the scope. On exit it either persists the changes to the
 	// world (fPersist) or restores the previous pool state (read-only query).
@@ -1677,32 +1908,48 @@ namespace
 	{
 	public:
 		SectorPoolScope(INT16 x, INT16 y, INT8 z, BOOLEAN fNeedPool, BOOLEAN fPersist, BOOLEAN fUseLivePool)
-			: m_built(FALSE), m_persist(fPersist), m_useLive(fUseLivePool)
+			: m_built(FALSE), m_persist(fPersist), m_useLive(fUseLivePool), m_mergedLive(FALSE), m_scannedUnseen(FALSE), m_savedScanUnseen(FALSE)
 		{
 			SaveMapSectorGlobals(m_saved);
-			sSelMapX = (UINT16)x;
-			sSelMapY = (UINT16)y;
-			// travnik: explicit widening cast (INT8 -> INT32) to avoid the
-			// bugprone-signed-char-misuse warning; z is a valid 0..3 level here.
-			iCurrentMapSectorZ = (INT32)z;
+			SquadLoadoutPool::SetSector(x, y, z);
 
 			// travnik: the sector-inventory panel hides every item class the player's
 			// active filter (guiMapInventoryFilter) does not select and pushes those
 			// items into pUnSeenItems, where SquadLoadout would silently ignore them.
 			// Force the "show all" filter for the duration so the pool we scan/build
 			// contains the whole sector; it is restored in the destructor.
-			m_savedFilter = guiMapInventoryFilter;
-			guiMapInventoryFilter = IC_MAPFILTER_ALL;
+			m_savedFilter = SquadLoadoutPool::Filter();
+			SquadLoadoutPool::SetFilter(IC_MAPFILTER_ALL);
 
-			if (m_useLive)
+			// travnik: the live-pool branch only matters when the caller actually
+			// needs the sector pool (fNeedPool). For "from packs" (fNeedPool == FALSE)
+			// the sector must not be touched at all, so we fall through and do nothing.
+			if (fNeedPool && m_useLive)
 			{
-				// travnik: the panel's live pool was already split under the player's
-				// filter, so its filtered-out items sit in pUnSeenItems. Re-merge the
-				// pool (RefreshSeenAndUnseenPools reads seen + unseen) so the action
-				// sees everything. The destructor re-splits to restore the filtered
-				// view without losing the panel's unsaved manual edits.
-				if (m_savedFilter != IC_MAPFILTER_ALL)
-					RefreshSeenAndUnseenPools();
+				if (m_persist)
+				{
+					// travnik: a mutating action. The panel's live pool was already
+					// split under the player's filter, so its filtered-out items sit
+					// in pUnSeenItems. Re-merge the pool (RefreshSeenAndUnseenPools
+					// reads seen + unseen) so the action sees everything; the
+					// destructor re-splits to restore the filtered view without losing
+					// the panel's unsaved manual edits.
+					if (m_savedFilter != IC_MAPFILTER_ALL)
+					{
+						SquadLoadoutPool::RefreshPools();
+						m_mergedLive = TRUE;
+					}
+				}
+				else
+				{
+					// travnik: a read-only availability query. Do NOT re-merge/re-sort
+					// the panel (that would set fMapPanelDirty and invalidate the very
+					// cache we are computing). Scan the filtered-out items directly as
+					// extra sources instead (see gScanUnseenAsSources).
+					m_savedScanUnseen = gScanUnseenAsSources;
+					gScanUnseenAsSources = TRUE;
+					m_scannedUnseen = TRUE;
+				}
 				return;	// travnik: the panel already keeps the pool for this sector.
 			}
 
@@ -1712,7 +1959,7 @@ namespace
 				// inventory panel has initialized MAP_INVENTORY_POOL_SLOT_COUNT;
 				// BuildStashForSelectedSector() would divide by zero. Degrade to a
 				// no-op instead of crashing.
-				if (MAP_INVENTORY_POOL_SLOT_COUNT <= 0)
+				if (SquadLoadoutPool::SlotCount() <= 0)
 				{
 					DebugMsg(TOPIC_JA2, DBG_LEVEL_3, "SquadLoadout: MAP_INVENTORY_POOL_SLOT_COUNT not initialized, skipping sector build");
 					return;
@@ -1722,7 +1969,7 @@ namespace
 				// afterwards (a read-only query, or the panel's pool for another sector).
 				m_snapshot.Capture();
 
-				BuildStashForSelectedSector(x, y, z);
+				SquadLoadoutPool::BuildStash(x, y, z);
 				m_built = TRUE;
 			}
 		}
@@ -1741,13 +1988,14 @@ namespace
 				// showed a one-page sector, every stack beyond the first page would be
 				// silently and irreversibly dropped from gWorldItems / the temp file.
 				// Recompute the page to span the whole pool before saving.
-				if (MAP_INVENTORY_POOL_SLOT_COUNT > 0)
+				if (SquadLoadoutPool::SlotCount() > 0)
 				{
-					iLastInventoryPoolPage = pInventoryPoolList.empty()
+					const UINT32 poolSize = SquadLoadoutPool::PoolCount();
+					SquadLoadoutPool::SetLastPage(poolSize == 0
 						? 0
-						: (INT32)((pInventoryPoolList.size() - 1) / (UINT32)MAP_INVENTORY_POOL_SLOT_COUNT);
+						: (INT32)((poolSize - 1) / (UINT32)SquadLoadoutPool::SlotCount()));
 
-					SaveSeenAndUnseenItems();
+					SquadLoadoutPool::SaveSeenAndUnseen();
 				}
 				else
 				{
@@ -1766,17 +2014,21 @@ namespace
 			// travnik: when m_useLive is set the panel owns the pool and saves it on
 			// its own close (same contract as the gear templates), so we do nothing.
 
-			// travnik: restore the player's filter. For the live panel pool we also
-			// re-split it so its filtered view is unchanged (the manual edits survive
-			// because RefreshSeenAndUnseenPools merges seen + unseen first).
-			if (m_useLive && m_savedFilter != IC_MAPFILTER_ALL)
+			// travnik: restore the read-only "scan filtered-out items" flag.
+			if (m_scannedUnseen)
+				gScanUnseenAsSources = m_savedScanUnseen;
+
+			// travnik: restore the player's filter. Only re-split the live panel pool
+			// if we actually merged it for a mutating action - a read-only query must
+			// not touch the panel at all.
+			if (m_mergedLive && m_savedFilter != IC_MAPFILTER_ALL)
 			{
-				guiMapInventoryFilter = m_savedFilter;
-				RefreshSeenAndUnseenPools();
+				SquadLoadoutPool::SetFilter(m_savedFilter);
+				SquadLoadoutPool::RefreshPools();
 			}
 			else
 			{
-				guiMapInventoryFilter = m_savedFilter;
+				SquadLoadoutPool::SetFilter(m_savedFilter);
 			}
 
 			RestoreMapSectorGlobals(m_saved);
@@ -1784,10 +2036,13 @@ namespace
 
 	private:
 		MapSectorGlobals m_saved;
-		PoolSnapshot m_snapshot;
+		SquadLoadoutPool::Snapshot m_snapshot;
 		BOOLEAN m_built;
 		BOOLEAN m_persist;
 		BOOLEAN m_useLive;
+		BOOLEAN m_mergedLive;		// travnik: we merged the live panel pool (mutating action)
+		BOOLEAN m_scannedUnseen;	// travnik: we set gScanUnseenAsSources (read-only query)
+		BOOLEAN m_savedScanUnseen;	// travnik: previous value of gScanUnseenAsSources
 		UINT32 m_savedFilter;
 	};
 
@@ -1804,7 +2059,7 @@ namespace
 
 		MapSectorGlobals orig;
 		SaveMapSectorGlobals(orig);
-		const BOOLEAN fPanelOpen = fShowMapInventoryPool;
+		const BOOLEAN fPanelOpen = SquadLoadoutPool::IsPanelOpen();
 		const MapSectorGlobals panelSector = orig;
 
 		UINT32 changed = 0;
@@ -1829,14 +2084,15 @@ namespace
 			}
 		}
 
-		// travnik: if the sector inventory panel is open, re-split its live pool so
-		// the display reflects the changes and keeps showing the right sector.
-		if (fPanelOpen)
+		// travnik: if the sector inventory panel is open AND we actually worked on
+		// the sector pool (fNeedPool), re-split its live pool so the display reflects
+		// the changes and keeps showing the right sector. For "from packs"
+		// (fNeedPool == FALSE) the sector is not touched, so the panel must not be
+		// re-sorted at all.
+		if (fPanelOpen && fNeedPool)
 		{
-			sSelMapX = panelSector.x;
-			sSelMapY = panelSector.y;
-			iCurrentMapSectorZ = panelSector.z;
-			RefreshSeenAndUnseenPools();
+			SquadLoadoutPool::SetSector(panelSector.x, panelSector.y, panelSector.z);
+			SquadLoadoutPool::RefreshPools();
 		}
 
 		RestoreMapSectorGlobals(orig);
@@ -1854,7 +2110,9 @@ namespace
 		UINT32  signature;
 		UINT32  generation;
 		BOOLEAN usable;			// travnik: at least one selected merc in a usable sector
+		BOOLEAN sectorAmmo;		// travnik: a usable sector holds ammunition
 		BOOLEAN sectorItems;	// travnik: a usable sector holds any refillable item
+		BOOLEAN canUpgrade;		// travnik: the "top up combat load" action could upgrade gear/attachments
 		BOOLEAN camoType[CAMO_TYPE_COUNT];
 		BOOLEAN sameCamo;		// travnik: a camo-wearing merc has a kit of his own type
 	};
@@ -1887,7 +2145,9 @@ namespace
 	void ComputeQueryCache(QueryCache& q)
 	{
 		q.usable = FALSE;
+		q.sectorAmmo = FALSE;
 		q.sectorItems = FALSE;
+		q.canUpgrade = FALSE;
 		q.sameCamo = FALSE;
 		for (INT32 t = 0; t < CAMO_TYPE_COUNT; ++t)
 		{
@@ -1899,9 +2159,13 @@ namespace
 		if (groups.empty())
 			return;
 
+		// travnik: the gear-upgrade probe needs the same scan slots the action uses.
+		std::vector<INT8> slots;
+		BuildScanSlots(slots);
+
 		MapSectorGlobals orig;
 		SaveMapSectorGlobals(orig);
-		const BOOLEAN fPanelOpen = fShowMapInventoryPool;
+		const BOOLEAN fPanelOpen = SquadLoadoutPool::IsPanelOpen();
 
 		for (size_t g = 0; g < groups.size(); ++g)
 		{
@@ -1929,9 +2193,14 @@ namespace
 			SourceList sources;
 			BuildSourceList(pGroupMerc, sources);
 
+			// travnik: ammunition is needed only by the "reload magazines from
+			// sector" entry, so probe it separately from the other refillables.
+			UINT32 dummy = 0;
+			if (FindPoolItemOfCategory(sources, SquadLoadoutData::ITEM_CATEGORY_AMMO, dummy))
+				q.sectorAmmo = TRUE;
+
 			// travnik: any refillable item (ammo/grenades/kits/camo) lets the
 			// "top up combat load" action do something, even without ammo.
-			UINT32 dummy = 0;
 			for (INT32 cat = 0; cat < SquadLoadoutData::ITEM_CATEGORY_COUNT; ++cat)
 			{
 				if (!SquadLoadoutXml::GetConfig().itemEnabled[cat])
@@ -1946,6 +2215,12 @@ namespace
 			for (size_t m = 0; m < grp.mercs.size(); ++m)
 			{
 				SOLDIERTYPE* pSoldier = grp.mercs[m];
+
+				// travnik: the "top up combat load" action can also just upgrade
+				// worn gear/attachments (no ammo/grenades/kits needed), so light it
+				// up whenever such an upgrade is actually possible.
+				if (MercCanUpgradeFromSources(pSoldier, sources, slots))
+					q.canUpgrade = TRUE;
 
 				const INT32 st = SoldierCamoType(pSoldier);
 
@@ -2014,6 +2289,24 @@ namespace SquadLoadout
 
 		RefreshQueryCacheIfNeeded();
 		return gQuery.sectorItems;
+	}
+
+	BOOLEAN SectorHasAmmoSelectedMercs()
+	{
+		if (!IsEnabled())
+			return FALSE;
+
+		RefreshQueryCacheIfNeeded();
+		return gQuery.sectorAmmo;
+	}
+
+	BOOLEAN SectorCanUpgradeSelectedMercs()
+	{
+		if (!IsEnabled())
+			return FALSE;
+
+		RefreshQueryCacheIfNeeded();
+		return gQuery.canUpgrade;
 	}
 
 	BOOLEAN CanApplySameCamoSelectedMercs()

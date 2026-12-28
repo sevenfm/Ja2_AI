@@ -98,6 +98,7 @@
 	#include "GameSettings.h"
 	// travnik: Auto-Restock + Camouflage (Squad Loadout)
 	#include "Feature/SquadLoadout/SquadLoadout.h"
+#include "Feature/SquadLoadout/SquadLoadoutMenu.h"
 	#include "KeyMap.h"
 	#include "Militia Control.h"
 	#include "Tactical Save.h"
@@ -5633,6 +5634,54 @@ void InitializeWorldSize(INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ)
 }
 
 
+// travnik: the input layer drops the CTRL/ALT modifier from the queued key char
+// (Standard Gaming Platform/input.cpp compares gfCtrlState/gfAltState with == TRUE
+// but they hold 0x02/0x04), so a Ctrl+R / Alt+S event arrives as a plain 'r'/'s'.
+// This helper matches a queued key event against the configured Squad Loadout
+// restock key, so the event can be consumed in the dequeue loop and never also
+// reach the normal map-screen key switch below (which would double-fire).
+extern UINT16 gsKeyTranslationTable[1024];
+
+static BOOLEAN SquadLoadoutRestockKeyMatches( const InputAtom& ev )
+{
+	const int key = gGameExternalOptions.iSquadLoadoutRestockKey;
+	if ( key == 0 )
+		return FALSE;
+
+	BOOLEAN fNeedCtrl = FALSE, fNeedAlt = FALSE, fNeedShift = FALSE;
+	int mainVk = 0;
+
+	const UINT8* ptr = (const UINT8*)&key;
+	for ( int i = 0; i < (int)sizeof( int ) && ptr[i]; ++i )
+	{
+		switch ( ptr[i] )
+		{
+			// travnik: english.h CTRL/ALT/SHIFT equal the VK codes stored by the
+			// KeyMap table (VK_CONTROL/VK_MENU/VK_SHIFT).
+			case CTRL:  fNeedCtrl = TRUE;  break;
+			case ALT:   fNeedAlt = TRUE;   break;
+			case SHIFT: fNeedShift = TRUE; break;
+			default:    mainVk = ptr[i];   break;
+		}
+	}
+
+	if ( mainVk == 0 )
+		return FALSE;
+
+	if ( fNeedCtrl != ((ev.usKeyState & CTRL_DOWN) != 0) )
+		return FALSE;
+	if ( fNeedAlt != ((ev.usKeyState & ALT_DOWN) != 0) )
+		return FALSE;
+	if ( fNeedShift != ((ev.usKeyState & SHIFT_DOWN) != 0) )
+		return FALSE;
+
+	// travnik: input.cpp only applies the SHIFT translation (its CTRL/ALT branches
+	// are dead), so the expected char is the shifted table entry for SHIFT and the
+	// plain one otherwise.
+	const int idx = fNeedShift ? (mainVk + 256) : mainVk;
+	return ((int)ev.usParam == (int)gsKeyTranslationTable[idx]) ? TRUE : FALSE;
+}
+
 void GetMapKeyboardInput( UINT32 *puiNewEvent )
 {
 	InputAtom InputEvent;
@@ -5648,39 +5697,37 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 	fAlt = _KeyDown( ALT );
 
 	// travnik: strategic-screen hotkey - restock selected mercs from the sector.
-	// Uses the configurable RESTOCK_KEY (default CTRL|R) and only one action.
 	// The key only fires when the map screen is interactive: the game window must
-	// be focused (so it never triggers from the background after Alt-Tab), and no
-	// modal popup/menu/description/help is open, the game is not paused and the
-	// pre-battle interface is not active. This keeps a bare key from colliding
-	// with the existing map bindings (e.g. the plain 'r' handler below).
-	{
-		static BOOLEAN fRestockKeyWasDown = FALSE;
-
-		const BOOLEAN fRestockHotkeyContextOk =
-			gGameExternalOptions.fEnableSquadLoadout &&
-			gGameExternalOptions.iSquadLoadoutRestockKey != 0 &&
-			GetForegroundWindow( ) == ghWindow &&
-			!gfPauseDueToPlayerGamePause && !IsMapScreenHelpTextUp( ) &&
-			!fShowAssignmentMenu && !fShowContractMenu && !fLockOutMapScreenInterface &&
-			!gfPreBattleInterfaceActive &&
-			gpItemPointer == NULL && !InSectorStackPopup( ) && !InItemStackPopup( ) &&
-			!InItemDescriptionBox( ) && !InKeyRingPopup( );
-
-		const BOOLEAN fRestockKeyDown =
-			fRestockHotkeyContextOk && IsKeyPressed( gGameExternalOptions.iSquadLoadoutRestockKey );
-
-		if ( fRestockKeyDown && !fRestockKeyWasDown )
-		{
-			SquadLoadout::HotkeyRestockSelectedMercs( );
-		}
-		fRestockKeyWasDown = fRestockKeyDown;
-	}
+	// be focused (so it never triggers from the background after Alt-Tab), no
+	// modal popup/menu/description/help is open, no text input has focus, time is
+	// not being compressed (restocking must not happen mid-fast-forward), the game
+	// is not paused and the pre-battle interface is not active. The event is
+	// consumed inside the DequeueEvent() loop below so a configured key that also
+	// has a normal map binding (e.g. the plain 'r' handler) never fires twice.
+	const BOOLEAN fRestockHotkeyContextOk =
+		gGameExternalOptions.fEnableSquadLoadout &&
+		gGameExternalOptions.iSquadLoadoutRestockKey != 0 &&
+		GetForegroundWindow( ) == ghWindow &&
+		!gfPauseDueToPlayerGamePause && !IsMapScreenHelpTextUp( ) &&
+		!fShowAssignmentMenu && !fShowContractMenu && !fLockOutMapScreenInterface &&
+		!gfPreBattleInterfaceActive &&
+		gpItemPointer == NULL && !InSectorStackPopup( ) && !InItemStackPopup( ) &&
+		!InItemDescriptionBox( ) && !InKeyRingPopup( ) &&
+		!StringInputHasFocus( ) && !IsTimeBeingCompressed( );
 
 	while( DequeueEvent( &InputEvent ) )
 	{
 		if( InputEvent.usEvent == KEY_DOWN )
 		{
+			// travnik: Squad Loadout restock hotkey. Handled here (and the event
+			// swallowed) so it never also reaches the switch() below and triggers a
+			// second action bound to the same physical key.
+			if ( fRestockHotkeyContextOk && SquadLoadoutRestockKeyMatches( InputEvent ) )
+			{
+				SquadLoadout::HotkeyRestockSelectedMercs( );
+				continue;
+			}
+
 			// if game is paused because of player, unpause with any key
 			if ( gfPauseDueToPlayerGamePause )
 			{
@@ -5790,13 +5837,13 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 						}
 						// travnik: Squad Loadout sub-menus close one level at a time,
 						// returning to the assignment menu instead of closing it whole.
-						else if( fShowSquadLoadoutEquipMenu == TRUE )
+						else if( g_SquadLoadoutMenu.IsEquipShown( ) )
 						{
-							fShowSquadLoadoutEquipMenu = FALSE;
+							g_SquadLoadoutMenu.CloseEquip( );
 						}
-						else if( fShowSquadLoadoutCamoMenu == TRUE )
+						else if( g_SquadLoadoutMenu.IsCamoShown( ) )
 						{
-							fShowSquadLoadoutCamoMenu = FALSE;
+							g_SquadLoadoutMenu.CloseCamo( );
 						}
 						else
 						{
@@ -6840,6 +6887,12 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 #endif
 					break;
 				case 'r':
+					// travnik: the plain 'r' binding must not fire when a modifier is
+					// held (Ctrl+R is the Squad Loadout restock hotkey; the input
+					// layer drops the modifier from the queued char, so check the
+					// live key state instead).
+					if ( fCtrl || fAlt )
+						break;
 					if( gfPreBattleInterfaceActive )
 					{ //activate autoresolve in prebattle interface.
 						ActivatePreBattleRetreatAction();
