@@ -3,10 +3,10 @@
 // live there) so that large legacy file only keeps thin dispatch calls. See
 // SquadLoadoutMenu.h for the design and StrategicMilitiaCall for the pattern.
 
+#include <cstring>
+
 #include "Feature/SquadLoadout/SquadLoadoutMenu.h"
 #include "Feature/SquadLoadout/SquadLoadout.h"
-
-#include <cstring>
 
 #include "Assignments.h"
 #include "Text.h"

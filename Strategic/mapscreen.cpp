@@ -5748,7 +5748,11 @@ static BOOLEAN SquadLoadoutRestockKeyMatches( const InputAtom& ev )
 		const int idx = fNeedShift ? (ubKeys[c] + 256) : ubKeys[c];
 		if ( idx < 0 || idx >= 1024 )
 			continue;
-		if ( (int)ev.usParam == (int)gsKeyTranslationTable[idx] )
+		// travnik: some remapped ubKeys translate to 0 (e.g. table[240] for numpad-5
+		// with NUMLOCK off), which would match any unassigned key reporting usParam
+		// 0. Require a non-zero table entry.
+		const UINT16 expected = gsKeyTranslationTable[idx];
+		if ( expected != 0 && (int)ev.usParam == (int)expected )
 			return TRUE;
 	}
 
