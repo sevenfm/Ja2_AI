@@ -442,7 +442,11 @@ void HandleNPCSystemEvent( UINT32 uiEvent )
 #ifdef JA2UB
 // no UB
 #else
-				AddEmail( ENRICO_MIGUEL, ENRICO_MIGUEL_LENGTH, MAIL_ENRICO, GetWorldTotalMin(), -1, -1 , TYPE_EMAIL_EMAIL_EDT);
+				// sevenfm_AI: suppress vanilla Enrico/Miguel email in campaign mods that replace the storyline
+				if ( CampaignMod::AllowVanillaEnricoEmails() )
+				{
+					AddEmail( ENRICO_MIGUEL, ENRICO_MIGUEL_LENGTH, MAIL_ENRICO, GetWorldTotalMin(), -1, -1 , TYPE_EMAIL_EMAIL_EDT);
+				}
 #endif
 				break;
 

@@ -48,6 +48,7 @@
 	#include "Strategic Mines.h"
 	#include "finances.h"
 	#include "strategic.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Air Raid.h"
 	#include "Queen Command.h"
 	#include "Render Fun.h"
@@ -5713,8 +5714,12 @@ BOOLEAN HandleTimeCompressWithTeamJackedInAndGearedToGo( void )
 #ifdef JA2UB
 //no ja25 UB
 #else
-	// Add e-mail message
-	AddEmail(ENRICO_CONGRATS,ENRICO_CONGRATS_LENGTH,MAIL_ENRICO, GetWorldTotalMin(), -1, -1, TYPE_EMAIL_EMAIL_EDT);
+	// sevenfm_AI: suppress vanilla Arulco Enrico email in campaign mods that replace the storyline
+	if ( CampaignMod::AllowVanillaEnricoEmails() )
+	{
+		// Add e-mail message
+		AddEmail(ENRICO_CONGRATS,ENRICO_CONGRATS_LENGTH,MAIL_ENRICO, GetWorldTotalMin(), -1, -1, TYPE_EMAIL_EMAIL_EDT);
+	}
 #endif
 
 	return( TRUE );

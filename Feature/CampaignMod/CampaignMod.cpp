@@ -462,6 +462,11 @@ namespace CampaignMod
 		return gActiveMod->CanReceiveNewEmail();
 	}
 
+	BOOLEAN AllowVanillaEnricoEmails() noexcept
+	{
+		return gActiveMod->AllowVanillaEnricoEmails();
+	}
+
 	BOOLEAN OnFirstMercHired(SOLDIERTYPE* pSoldier)
 	{
 		return gActiveMod->OnFirstMercHired(pSoldier);

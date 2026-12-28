@@ -317,6 +317,11 @@ namespace Legion2
 				return CanReceiveNewEmailLogic();
 			}
 
+			BOOLEAN AllowVanillaEnricoEmails() const noexcept override
+			{
+				return FALSE;
+			}
+
 			BOOLEAN OnFirstMercHired(SOLDIERTYPE* pSoldier) override
 			{
 				return OnFirstMercHiredLogic(pSoldier);

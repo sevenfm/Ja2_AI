@@ -195,6 +195,7 @@ namespace CampaignMod
 		// Physical Laptop / email / first-merc hiring hooks
 		virtual BOOLEAN IsLaptopAccessible() const noexcept { return TRUE; }
 		virtual BOOLEAN CanReceiveNewEmail() const noexcept { return TRUE; }
+		virtual BOOLEAN AllowVanillaEnricoEmails() const noexcept { return TRUE; }
 		virtual BOOLEAN OnFirstMercHired(SOLDIERTYPE* pSoldier)
 		{
 			(void)pSoldier;

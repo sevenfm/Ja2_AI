@@ -442,14 +442,20 @@ BOOLEAN InitNewGame( BOOLEAN fReset )
 {	
 	DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"InitNewGame");
 
-	// travnik: generated container locks belong to the current campaign only.
-	ContainerLoot::Reset();
+	// sevenfm_AI: only reset per-campaign state on fReset or first new-game pass (gubScreenCount == 0);
+	// closing the initial Laptop calls InitNewGame(FALSE) with gubScreenCount == 1 after mercs are hired,
+	// which must not wipe SaveSections (CampaignMod/CampaignLog/Reinforcements) or ContainerLoot.
+	if ( fReset || gubScreenCount == 0 )
+	{
+		// travnik: generated container locks belong to the current campaign only.
+		ContainerLoot::Reset();
 
-	// travnik: section-backed features must not leak state across campaigns either.
-	SaveSections::ResetAll();
+		// travnik: section-backed features must not leak state across campaigns either.
+		SaveSections::ResetAll();
 
-	// travnik: drop the Squad Loadout availability cache for the new campaign.
-	SquadLoadout::InvalidateQueryCache();
+		// travnik: drop the Squad Loadout availability cache for the new campaign.
+		SquadLoadout::InvalidateQueryCache();
+	}
 
 	if( fReset )
 	{
@@ -457,11 +463,11 @@ BOOLEAN InitNewGame( BOOLEAN fReset )
 		return( TRUE );
 	}
 
-	// travnik: each new campaign gets its own container-loot seed.
-	ContainerLoot::SetCampaignSeed(ContainerLoot::CreateCampaignSeed());
-
 	if( gubScreenCount == 0 )
 	{	
+		// travnik: each new campaign gets its own container-loot seed.
+		ContainerLoot::SetCampaignSeed(ContainerLoot::CreateCampaignSeed());
+
 		IniLuaGlobal();//Lua
 	}
 	

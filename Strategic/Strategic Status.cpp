@@ -10,6 +10,7 @@
 	#include "GameSettings.h"
 	#include "history.h"
 	#include "Strategic Town Loyalty.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 
 STRATEGIC_STATUS	gStrategicStatus;
@@ -218,6 +219,12 @@ UINT8 LackOfProgressTolerance( void )
 // called once per day in the morning, decides whether Enrico should send any new E-mails to the player
 void HandleEnricoEmail(void)
 {
+	// sevenfm_AI: suppress vanilla Arulco Enrico progress/setback emails in campaign mods that replace the storyline
+	if ( !CampaignMod::AllowVanillaEnricoEmails() )
+	{
+		return;
+	}
+
 	UINT8 ubCurrentProgress = CurrentPlayerProgressPercentage();
 	UINT8 ubHighestProgress = HighestPlayerProgressPercentage();
 

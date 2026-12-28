@@ -80,6 +80,7 @@ namespace CampaignMod
 	// Physical Laptop / email / first-merc hiring hooks
 	BOOLEAN IsLaptopAccessible() noexcept;
 	BOOLEAN CanReceiveNewEmail() noexcept;
+	BOOLEAN AllowVanillaEnricoEmails() noexcept;
 	BOOLEAN OnFirstMercHired(SOLDIERTYPE* pSoldier);
 
 	// Profile, variant asset, severed-head, and NPC quote override hooks
