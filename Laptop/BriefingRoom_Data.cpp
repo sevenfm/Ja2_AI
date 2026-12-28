@@ -20,6 +20,24 @@
 #define NONE_FILTR 0
 
 UINT32 	gFiltrBox = -1;
+// sevenfm_AI: file-local handles for Briefing Room background, active mission image, and page/mission buttons
+static INT32	s_guiBriefingLocationButtons[3] = { -1, -1, -1 };
+static INT32	s_guiBriefingLocationButtonsImage = -1;
+static INT32	s_guiBriefingPageButtons[3] = { -1, -1, -1 };
+static INT32	s_guiBriefingPageButtonsImage = -1;
+static UINT32	s_guiBriefingImage = 0;
+static BOOLEAN	s_fBriefingImageLoaded = FALSE;
+static BOOLEAN	s_fBriefingBgLoaded = FALSE;
+
+static void DeleteBriefingRoomImage( void )
+{
+	if ( s_fBriefingImageLoaded )
+	{
+		DeleteVideoObjectFromIndex( s_guiBriefingImage );
+		s_guiBriefingImage = 0;
+		s_fBriefingImageLoaded = FALSE;
+	}
+}
 
 INT32 	ID = 0;
 INT32 	IDimage = 0;
@@ -61,6 +79,9 @@ void InitData ( BOOLEAN bInit );
 #define ENCYCLOPEDIA_FILTR_BUTTON_GAP	16
 
 void SelectFiltrButtonsRegionCallBack(GUI_BUTTON * btn, INT32 reason );
+// sevenfm_AI: forward declarations for restored Briefing Room page/mission navigation callbacks
+void SelectEncyclopediaLocationPageRegionCallBack(GUI_BUTTON * btn, INT32 reason );
+void SelectEncyclopediaLocationRegionCallBack(GUI_BUTTON * btn, INT32 reason );
 
 //void BtnEncyclopediaTogglesCallback( GUI_BUTTON *btn, INT32 reason );
 void RenderButtonDisabled();
@@ -85,7 +106,8 @@ BOOLEAN bPage3 = FALSE;
 
 BOOLEAN bSoundButtons = FALSE;
 UINT32 	guiSoundButtons[ MAX_MISSION_BUTTONS ];
-UINT32	uiSoundSampleBR;
+// sevenfm_AI: initialize to NO_SAMPLE so SoundStop is not called on sound handle 0 before any audio plays
+UINT32	uiSoundSampleBR = NO_SAMPLE;
 INT32  	guiSoundButtonsImage = -1;
 MOUSE_REGION	gSelectedSoundButtonTextRegion[ MAX_MISSION_BUTTONS ];
 void SelectSoundButtonsRegionCallBack(GUI_BUTTON * btn, INT32 reason );
@@ -141,32 +163,54 @@ void ShowNPCEncyclopediaEntry(UINT8 ubNPC, BOOLEAN hidden)
 BOOLEAN DrawEncyclopediaDefaults()
 {
 #ifdef ENABLE_BRIEFINGROOM
-  HVOBJECT hRustBackGroundHandle;
+	HVOBJECT hRustBackGroundHandle = NULL;
 
-	// Blt the rust background
-	GetVideoObject(&hRustBackGroundHandle, guiRustEncyclopediaBackGround);
-	BltVideoObject(FRAME_BUFFER, hRustBackGroundHandle, 0,RUSTBACKGROUND_1_X, RUSTBACKGROUND_1_Y, VO_BLT_SRCTRANSPARENCY,NULL);
+	// sevenfm_AI: guard background VObject handle so missing/unloaded background.sti never crashes BltVideoObject
+	if ( s_fBriefingBgLoaded && GetVideoObject(&hRustBackGroundHandle, guiRustEncyclopediaBackGround) && hRustBackGroundHandle != NULL )
+	{
+		BltVideoObject(FRAME_BUFFER, hRustBackGroundHandle, 0,RUSTBACKGROUND_1_X, RUSTBACKGROUND_1_Y, VO_BLT_SRCTRANSPARENCY,NULL);
+	}
 #endif // ENABLE_BRIEFINGROOM
 	return(TRUE);
 }
 
 BOOLEAN RemoveEncyclopediaDefaults()
 {
-#ifdef ENABLE_BRIEFINGROOM 
-	DeleteVideoObjectFromIndex(guiRustEncyclopediaBackGround);
+#ifdef ENABLE_BRIEFINGROOM
+	// sevenfm_AI: only delete background VObject if it was successfully loaded
+	if ( s_fBriefingBgLoaded )
+	{
+		DeleteVideoObjectFromIndex(guiRustEncyclopediaBackGround);
+		guiRustEncyclopediaBackGround = 0;
+		s_fBriefingBgLoaded = FALSE;
+	}
 #endif // ENABLE_BRIEFINGROOM
 	return(TRUE);
 }
 
 BOOLEAN InitEncyclopediaDefaults()
 {
-#ifdef ENABLE_BRIEFINGROOM 
-  VOBJECT_DESC    VObjectDesc;
+#ifdef ENABLE_BRIEFINGROOM
+	VOBJECT_DESC    VObjectDesc;
+
+	// sevenfm_AI: validate BriefingRoom\background.sti before loading and track load state
+	if ( s_fBriefingBgLoaded )
+	{
+		return(TRUE);
+	}
+	if ( !FileExists("BriefingRoom\\background.sti") )
+	{
+		return(FALSE);
+	}
 
 	// load the Rust bacground graphic and add it
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 	FilenameForBPP("BriefingRoom\\background.sti", VObjectDesc.ImageFile);
-	CHECKF(AddVideoObject(&VObjectDesc, &guiRustEncyclopediaBackGround));
+	if ( !AddVideoObject(&VObjectDesc, &guiRustEncyclopediaBackGround) )
+	{
+		return(FALSE);
+	}
+	s_fBriefingBgLoaded = TRUE;
 
 #endif // ENABLE_BRIEFINGROOM
 	return(TRUE);
@@ -380,33 +424,79 @@ void InitData ( BOOLEAN bInit)
 BOOLEAN EnterEncyclopediaLocation()
 {
 #ifdef ENABLE_BRIEFINGROOM
+	UINT16	usPosX, usPosY, i;
 	CHAR8 str[MAX_ENCYCLOPEDIA_CHARS];
-    
+
 	InitData (ResetVal);
-	
+
+	// sevenfm_AI: restore background VObject initialization and mission/page navigation buttons
+	// (removed during legacy Encyclopedia cleanup, causing NULL BltVideoObject crash on Briefing Room entry)
+	InitEncyclopediaDefaults();
+
+	if ( FileExists("ENCYCLOPEDIA\\BottomButtons2.sti") )
+	{
+		s_guiBriefingLocationButtonsImage = LoadButtonImage("ENCYCLOPEDIA\\BottomButtons2.sti", -1, 0, -1, 1, -1 );
+		if ( s_guiBriefingLocationButtonsImage != -1 )
+		{
+			usPosX = ENCYCLOPEDIA_LOCATION_PAGE1_X + 15;
+			usPosY = ENCYCLOPEDIA_LOCATION_PAGE1_Y;
+			for ( i = 0; i < 3; i++ )
+			{
+				s_guiBriefingLocationButtons[i] = CreateIconAndTextButton( s_guiBriefingLocationButtonsImage, pSectorPageText[i], ENCYCLOPEDIA_LOCATION_PAGE_FONT,
+																ENCYCLOPEDIA_LOCATION_PAGE_COLOR_UP, DEFAULT_SHADOW,
+																ENCYCLOPEDIA_LOCATION_PAGE_COLOR_DOWN, DEFAULT_SHADOW,
+																TEXT_CJUSTIFIED,
+																usPosX, usPosY, BUTTON_TOGGLE, MSYS_PRIORITY_HIGH,
+																DEFAULT_MOVE_CALLBACK, SelectEncyclopediaLocationRegionCallBack);
+				SetButtonCursor(s_guiBriefingLocationButtons[i], CURSOR_WWW);
+				MSYS_SetBtnUserData( s_guiBriefingLocationButtons[i], 0, i);
+				usPosX += ENCYCLOPEDIA_LOCATION_PAGE_GAP;
+			}
+		}
+
+		s_guiBriefingPageButtonsImage = LoadButtonImage("ENCYCLOPEDIA\\BottomButtons2.sti", -1, 0, -1, 1, -1 );
+		if ( s_guiBriefingPageButtonsImage != -1 )
+		{
+			usPosX = ENCYCLOPEDIA_LOCATION_PAGE1_X - 44;
+			usPosY = ENCYCLOPEDIA_LOCATION_PAGE1_Y - 130;
+			for ( i = 0; i < 3; i++ )
+			{
+				s_guiBriefingPageButtons[i] = CreateIconAndTextButton( s_guiBriefingPageButtonsImage, pLocationPageText[i], ENCYCLOPEDIA_LOCATION_PAGE_FONT,
+																ENCYCLOPEDIA_LOCATION_PAGE_COLOR_UP, DEFAULT_SHADOW,
+																ENCYCLOPEDIA_LOCATION_PAGE_COLOR_DOWN, DEFAULT_SHADOW,
+																TEXT_CJUSTIFIED,
+																usPosX, usPosY, BUTTON_TOGGLE, MSYS_PRIORITY_HIGH,
+																DEFAULT_MOVE_CALLBACK, SelectEncyclopediaLocationPageRegionCallBack);
+				SetButtonCursor(s_guiBriefingPageButtons[i], CURSOR_WWW);
+				MSYS_SetBtnUserData( s_guiBriefingPageButtons[i], 0, i);
+				usPosX += ENCYCLOPEDIA_LOCATION_PAGE_GAP + 60;
+			}
+		}
+	}
+
 	fFirstTimeInEncyclopediaLocation = FALSE;
 
 	RenderEncyclopediaLocation(FALSE);
-	
-	RenderButtonDisabled();
-	
-	if ( gbriefingRoomDataTemp[LocationID].CheckMission == MISSIONSTART || gbriefingRoomDataTemp[LocationID].CheckMission == MISSIONEND )				
-		DisableButton ( guiSoundButtons[1] );
-	else if ( gbriefingRoomDataTemp[LocationID].CheckMission == MISSIONNOSTARTED )	
-		EnableButton ( guiSoundButtons[1] );
-	
-		// sevenfm: r8404
-		//sprintf(str, "BriefingRoom\\mission%d.wav", gbriefingRoomDataTemp[LocationID].MissionID,IDimage);
-		sprintf(str, "BriefingRoom\\mission%d.wav", gbriefingRoomDataTemp[LocationID].MissionID);
 
-		if( FileExists(str)  )
-			EnableButton ( guiSoundButtons[0] );
-		else
-			DisableButton( guiSoundButtons[0] );
+	RenderButtonDisabled();
+
+	if ( gbriefingRoomDataTemp[LocationID].CheckMission == MISSIONSTART || gbriefingRoomDataTemp[LocationID].CheckMission == MISSIONEND )
+		DisableButton ( guiSoundButtons[1] );
+	else if ( gbriefingRoomDataTemp[LocationID].CheckMission == MISSIONNOSTARTED )
+		EnableButton ( guiSoundButtons[1] );
+
+	// sevenfm: r8404
+	//sprintf(str, "BriefingRoom\\mission%d.wav", gbriefingRoomDataTemp[LocationID].MissionID,IDimage);
+	sprintf(str, "BriefingRoom\\mission%d.wav", gbriefingRoomDataTemp[LocationID].MissionID);
+
+	if( FileExists(str) )
+		EnableButton ( guiSoundButtons[0] );
+	else
+		DisableButton( guiSoundButtons[0] );
 
 	RenderMap();
 
-#endif // ENABLE_BRIEFINGROOM 
+#endif // ENABLE_BRIEFINGROOM
 
 	return(TRUE);
 }
@@ -420,12 +510,47 @@ void ExitEncyclopediaLocation()
 {
 	UINT16	i;
 
+	// sevenfm_AI: release Briefing Room background, mission image, navigation buttons, and active audio
+	DeleteBriefingRoomImage();
+	RemoveEncyclopediaDefaults();
+
+	if ( uiSoundSampleBR != NO_SAMPLE )
+	{
+		SoundStop( uiSoundSampleBR );
+		uiSoundSampleBR = NO_SAMPLE;
+	}
+
+	for ( i = 0; i < 3; i++ )
+	{
+		if ( s_guiBriefingPageButtons[i] != -1 )
+		{
+			RemoveButton( s_guiBriefingPageButtons[i] );
+			s_guiBriefingPageButtons[i] = -1;
+		}
+		if ( s_guiBriefingLocationButtons[i] != -1 )
+		{
+			RemoveButton( s_guiBriefingLocationButtons[i] );
+			s_guiBriefingLocationButtons[i] = -1;
+		}
+	}
+	if ( s_guiBriefingPageButtonsImage != -1 )
+	{
+		UnloadButtonImage( s_guiBriefingPageButtonsImage );
+		s_guiBriefingPageButtonsImage = -1;
+	}
+	if ( s_guiBriefingLocationButtonsImage != -1 )
+	{
+		UnloadButtonImage( s_guiBriefingLocationButtonsImage );
+		s_guiBriefingLocationButtonsImage = -1;
+	}
+
 	if ( bSoundButtons == TRUE )
 	{
 		if ( guiSoundButtonsImage != -1 )
 		{
 			UnloadButtonImage( guiSoundButtonsImage );
-		
+			guiSoundButtonsImage = -1;
+
 			for(i=0; i<MAX_MISSION_BUTTONS; i++)
 			{
 				RemoveButton( guiSoundButtons[i] );
@@ -433,13 +558,11 @@ void ExitEncyclopediaLocation()
 			}
 		}
 	}
-	
 
 	bSoundButtons = FALSE;
-		
+
 	bBriefingRoom  = FALSE;
 	bBriefingRoomSpecialMission = FALSE;
-	
 }
 
 void HandleEncyclopediaLocation()
@@ -447,27 +570,73 @@ void HandleEncyclopediaLocation()
 
 }
 
+// sevenfm_AI: centralize Briefing Room navigation button enable/disable states
+static void UpdateBriefingNavButtons( void )
+{
+#ifdef ENABLE_BRIEFINGROOM
+	if ( s_guiBriefingLocationButtons[0] != -1 )
+	{
+		if ( IDNewLocation <= 0 )
+			DisableButton( s_guiBriefingLocationButtons[0] );
+		else
+			EnableButton( s_guiBriefingLocationButtons[0] );
+	}
+	if ( s_guiBriefingLocationButtons[2] != -1 )
+	{
+		if ( MaxLocation <= 1 || IDNewLocation >= MaxLocation - 1 )
+			DisableButton( s_guiBriefingLocationButtons[2] );
+		else
+			EnableButton( s_guiBriefingLocationButtons[2] );
+	}
+	if ( s_guiBriefingPageButtons[0] != -1 )
+	{
+		if ( ID <= 0 || ResetVal == TRUE )
+			DisableButton( s_guiBriefingPageButtons[0] );
+		else
+			EnableButton( s_guiBriefingPageButtons[0] );
+	}
+	if ( s_guiBriefingPageButtons[1] != -1 )
+	{
+		if ( ResetVal == TRUE || MaxImages < 1 )
+			DisableButton( s_guiBriefingPageButtons[1] );
+		else
+			EnableButton( s_guiBriefingPageButtons[1] );
+	}
+	if ( s_guiBriefingPageButtons[2] != -1 )
+	{
+		if ( ResetVal == TRUE || ENCYCLOPEDIA_PAGE <= 0 || ID >= ENCYCLOPEDIA_PAGE )
+			DisableButton( s_guiBriefingPageButtons[2] );
+		else
+			EnableButton( s_guiBriefingPageButtons[2] );
+	}
+#endif // ENABLE_BRIEFINGROOM
+}
+
 void RenderButtonDisabled()
 {
 #ifdef ENABLE_BRIEFINGROOM
+	UpdateBriefingNavButtons();
 #endif // ENABLE_BRIEFINGROOM
 }
 
 void RenderButtonDisabled2()
 {
 #ifdef ENABLE_BRIEFINGROOM
+	UpdateBriefingNavButtons();
 #endif // ENABLE_BRIEFINGROOM
 }
 
 void RenderButtonDisabled3()
 {
 #ifdef ENABLE_BRIEFINGROOM
+	UpdateBriefingNavButtons();
 #endif // ENABLE_BRIEFINGROOM
 }
 
 void RenderButtonDisabled4()
 {
 #ifdef ENABLE_BRIEFINGROOM
+	UpdateBriefingNavButtons();
 #endif // ENABLE_BRIEFINGROOM
 }
 
@@ -477,54 +646,47 @@ void RenderBoxDisabledButton()
 	MaxImages = 1;
 	MaxLocation = 0;
 	IDimage = 0;
-	
+	UpdateBriefingNavButtons();
 #endif // ENABLE_BRIEFINGROOM
 }
 
 BOOLEAN  RenderMap()
 {
 #ifdef ENABLE_BRIEFINGROOM
-  VOBJECT_DESC	VObjectDesc;
-  char fileName[500];
-  CHAR8	zImage[MAX_ENCYCLOPEDIA_CHARS];
-  
-  BOOLEAN bImage = TRUE;
+	VOBJECT_DESC	VObjectDesc;
+	char fileName[500];
+	CHAR8	zImage[MAX_ENCYCLOPEDIA_CHARS];
 
-    VObjectDesc.fCreateFlags = VSURFACE_CREATE_FROMFILE;	
-	
-	if ( IDimage > -1  )
+	// sevenfm_AI: initialize fileName and free previous mission image VObject to avoid stack garbage and VObject leaks
+	fileName[0] = '\0';
+	DeleteBriefingRoomImage();
+
+	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
+
+	if ( IDimage < 0 || IDimage > MaxImages )
 	{
-		sprintf(zImage, "BriefingRoom\\mission%d_%d.STI", gbriefingRoomDataTemp[LocationID].MissionID,IDimage);
-		if( FileExists(zImage)  )
-		{
-			strcpy(fileName, zImage);
-			bImage = TRUE;
-		}
+		IDimage = 0;
 	}
-	
-	if (IDimage == -1 || IDimage > MaxImages ) //|| IDimage > 4 )
-		{
-			IDimage = 0;
-		}
-			
-	if (IDimage == -1 ) IDimage = 0;
-	
-	
-	if( !FileExists(fileName) )
+
+	sprintf(zImage, "BriefingRoom\\mission%d_%d.STI", gbriefingRoomDataTemp[LocationID].MissionID, IDimage);
+	if ( FileExists(zImage) )
+	{
+		strcpy(fileName, zImage);
+	}
+	else
 	{
 		IDimage = -1;
-	}	
-	
-	if ( IDimage > -1 && gbriefingRoomDataTemp[LocationID].MaxImages != -1 && (bBriefingRoom == TRUE || bBriefingRoomSpecialMission == TRUE ) )
+	}
+
+	if ( IDimage > -1 && fileName[0] != '\0' && gbriefingRoomDataTemp[LocationID].MaxImages != -1 && (bBriefingRoom == TRUE || bBriefingRoomSpecialMission == TRUE) )
 	{
 		strcpy(VObjectDesc.ImageFile, fileName);
-		CHECKF(AddVideoObject(&VObjectDesc,&gbriefingRoomDataTemp[LocationID].uiIndex));
-		//BltVideoObjectFromIndex( FRAME_BUFFER, gbriefingRoomDataTemp[LocationID].uiIndex, 0 , ENCYCLOPEDIA_LOCATION_BOX_X + 50 ,  ENCYCLOPEDIA_LOCATION_BOX_Y - 210, VO_BLT_SRCTRANSPARENCY, NULL );
-		BltVideoObjectFromIndex( FRAME_BUFFER, gbriefingRoomDataTemp[LocationID].uiIndex, 0 , ENCYCLOPEDIA_IMAGE_X + gbriefingRoomDataTemp[LocationID].sImagePositionX[0] ,  ENCYCLOPEDIA_IMAGE_Y + gbriefingRoomDataTemp[LocationID].sImagePositionY[0], VO_BLT_SRCTRANSPARENCY, NULL );
+		if ( AddVideoObject(&VObjectDesc, &s_guiBriefingImage) )
+		{
+			s_fBriefingImageLoaded = TRUE;
+			BltVideoObjectFromIndex( FRAME_BUFFER, s_guiBriefingImage, 0 , ENCYCLOPEDIA_IMAGE_X + gbriefingRoomDataTemp[LocationID].sImagePositionX[0] ,  ENCYCLOPEDIA_IMAGE_Y + gbriefingRoomDataTemp[LocationID].sImagePositionY[0], VO_BLT_SRCTRANSPARENCY, NULL );
+		}
 	}
-	
-	
-	
 
 #endif // ENABLE_BRIEFINGROOM
 	return(TRUE);
@@ -554,8 +716,12 @@ void RenderEncyclopediaLocation( BOOLEAN bHidden )
 	
 	//ubFontHeight = (UINT8)GetFontHeight(ENCYCLOPEDIA_LOCATION_BOX_FONT);
 	
-    sprintf(fileNameEdt, "BriefingRoom\\EDT\\mission%d.edt", gbriefingRoomDataTemp[LocationID].MissionID);
-	LoadEncryptedDataFromFile(fileNameEdt, P1, 1120*2*ID, 1120);
+	// sevenfm_AI: verify mission EDT exists before reading and copy mission title safely without format-string UB
+	sprintf(fileNameEdt, "BriefingRoom\\EDT\\mission%d.edt", gbriefingRoomDataTemp[LocationID].MissionID);
+	if ( FileExists(fileNameEdt) )
+	{
+		LoadEncryptedDataFromFile(fileNameEdt, P1, 1120*2*ID, 1120);
+	}
 
 	bPage2 = TRUE;
 	bPage3 = TRUE;
@@ -565,10 +731,13 @@ void RenderEncyclopediaLocation( BOOLEAN bHidden )
 	MaxImages = gbriefingRoomDataTemp[LocationID].MaxImages;//-1;
 	
 
-	if ( bBriefingRoom == TRUE || bBriefingRoomSpecialMission == TRUE && ResetVal == FALSE )
+	zString[0] = 0;
+	zString2[0] = 0;
+	if ( (bBriefingRoom == TRUE || bBriefingRoomSpecialMission == TRUE) && ResetVal == FALSE )
 	{
-		swprintf( zString, gbriefingRoomDataTemp[LocationID].Name );
-        wcscpy( zString2,zString );
+		wcsncpy( zString, gbriefingRoomDataTemp[LocationID].Name, 511 );
+		zString[511] = 0;
+		wcscpy( zString2, zString );
 	}
 	
 	ShadowVideoSurfaceRect( FRAME_BUFFER, ENCYCLOPEDIA_LOCATION_BOX_X+ENCYCLOPEDIA_LOCATION_BOX_SHADOW_GAP, ENCYCLOPEDIA_LOCATION_BOX_Y + 13 + ENCYCLOPEDIA_LOCATION_BOX_SHADOW_GAP - 227 , ENCYCLOPEDIA_LOCATION_BOX_X + ENCYCLOPEDIA_LOCATION_BOX_WIDTH + ENCYCLOPEDIA_LOCATION_BOX_SHADOW_GAP, ENCYCLOPEDIA_LOCATION_BOX_Y + ENCYCLOPEDIA_LOCATION_BOX_SHADOW_GAP-42);
@@ -654,9 +823,9 @@ void RenderEncyclopediaLocation( BOOLEAN bHidden )
 		
 	MarkButtonsDirty( );
 	RenderWWWProgramTitleBar( );
-	
-	if ( ENCYCLOPEDIA_PAGE == -1 || ENCYCLOPEDIA_PAGE == 0 )
-		RenderButtonDisabled4();
+
+	// sevenfm_AI: refresh all Briefing Room navigation button states
+	UpdateBriefingNavButtons();
 		
 	if ( gbriefingRoomDataTemp[LocationID].CheckMission == MISSIONSTART || gbriefingRoomDataTemp[LocationID].CheckMission == MISSIONEND )				
 		DisableButton ( guiSoundButtons[1] );
@@ -685,17 +854,23 @@ void SelectEncyclopediaLocationPageRegionCallBack(GUI_BUTTON * btn, INT32 reason
 		{
 			btn->uiFlags &= (~BUTTON_CLICKED_ON );
 			
+			// sevenfm_AI: clamp page index to valid range [0..ENCYCLOPEDIA_PAGE]
 			if ( ubRetValue == 2 )
 			{
-				ID++;
-				
+				if ( ID < ENCYCLOPEDIA_PAGE )
+				{
+					ID++;
+				}
+
 				RenderEncyclopediaLocation(FALSE);
 				RenderMap();
 			}
 			else if ( ubRetValue == 0 )
 			{
-				ID--;
-				//if ( ID < 0 ) ID = 0;
+				if ( ID > 0 )
+				{
+					ID--;
+				}
 
 				RenderEncyclopediaLocation(FALSE);
 				RenderMap();
@@ -732,52 +907,53 @@ void SelectEncyclopediaLocationRegionCallBack(GUI_BUTTON * btn, INT32 reason )
 		if (btn->uiFlags & BUTTON_CLICKED_ON)
 		{
 			btn->uiFlags &= (~BUTTON_CLICKED_ON );
+			// sevenfm_AI: clamp mission index to valid range [0..MaxLocation-1]
 			if ( ubRetValue == 2 )
 			{
-				IDNewLocation++;
+				if ( MaxLocation > 0 && IDNewLocation < MaxLocation - 1 )
+				{
+					IDNewLocation++;
+				}
 				ID = 0;
-				
-				LocationID = IDNewLocation;
-				
+
+				LocationID = (IDNewLocation >= 0) ? (UINT32)IDNewLocation : 0;
+
 				IDimage = 0;
-				
+
 				RenderEncyclopediaLocation(FALSE);
 				RenderButtonDisabled2();
-				
-					if ( ENCYCLOPEDIA_PAGE == -1 || ENCYCLOPEDIA_PAGE == 0 )
-						RenderButtonDisabled4();
-						
-					if( uiSoundSampleBR!=NO_SAMPLE )
-					{
-						SoundStop( uiSoundSampleBR );
-					}	
-						
-				RenderMap();
 
+				if( uiSoundSampleBR!=NO_SAMPLE )
+				{
+					SoundStop( uiSoundSampleBR );
+					uiSoundSampleBR = NO_SAMPLE;
+				}
+
+				RenderMap();
 			}
 			else if ( ubRetValue == 0 )
 			{
 				ID = 0;
-				
-				IDNewLocation--;
-				
-				LocationID = IDNewLocation;
-				
+
+				if ( IDNewLocation > 0 )
+				{
+					IDNewLocation--;
+				}
+
+				LocationID = (IDNewLocation >= 0) ? (UINT32)IDNewLocation : 0;
+
 				IDimage = 0;
-				
+
 				RenderEncyclopediaLocation(FALSE);
 				RenderButtonDisabled2();
-				
-				if ( ENCYCLOPEDIA_PAGE == -1 || ENCYCLOPEDIA_PAGE == 0 )
-					RenderButtonDisabled4();
-				
+
 				if( uiSoundSampleBR!=NO_SAMPLE )
 				{
 					SoundStop( uiSoundSampleBR );
-				}	
-						
-				RenderMap();
+					uiSoundSampleBR = NO_SAMPLE;
+				}
 
+				RenderMap();
 			}
 			else if ( ubRetValue == 1 )
 			{
