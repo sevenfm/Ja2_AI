@@ -910,10 +910,14 @@ BOOLEAN HandleTextInput( InputAtom *Event )
 				gfHiliteMode = TRUE;
 				DeleteHilitedText();
 			}
-			else if( gfHiliteMode )
-				PlayJA2Sample( ENTERING_TEXT, RATE_11025, BTNVOLUME, 1, MIDDLEPAN );
+			// sevenfm_AI: delete highlighted text on Delete instead of playing sound twice (ported from 1dot13)
+			else if( gfHiliteMode && gubStartHilite != gubEndHilite )
+				DeleteHilitedText();
 			else
+			{
+				gfHiliteMode = FALSE;
 				RemoveChar( gubCursorPos );
+			}
 			break;
 		case BACKSPACE:
 			//Will delete the selected text, or the character to the left of the cursor if applicable.
@@ -1120,7 +1124,6 @@ void AddChar(UINT32 uiKey)
 
 void DeleteHilitedText()
 {
-	UINT8 ubCount;
 	UINT8 ubStart, ubEnd;
 	gfHiliteMode = FALSE;
 	if( gubStartHilite != gubEndHilite )
@@ -1135,14 +1138,19 @@ void DeleteHilitedText()
 			ubStart = gubEndHilite;
 			ubEnd = gubStartHilite;
 		}
-		ubCount = (UINT8)(ubEnd - ubStart);
-		while( ubCount--)
+		// sevenfm_AI: clamp selection to current length and shift suffix in one pass (ported from 1dot13)
+		if( ubEnd > gpActive->ubStrLen )
+			ubEnd = gpActive->ubStrLen;
+		if( ubStart > ubEnd )
+			ubStart = ubEnd;
+
+		if( ubStart < ubEnd )
 		{
-			RemoveChar( ubStart );
+			wmemmove( gpActive->szString + ubStart, gpActive->szString + ubEnd, gpActive->ubStrLen - ubEnd + 1 );
+			gpActive->ubStrLen = (UINT8)(gpActive->ubStrLen - (ubEnd - ubStart));
 		}
 		gubStartHilite = gubEndHilite = 0;
 		gubCursorPos = ubStart;
-		gfHiliteMode = FALSE;
 	}
 }
 

@@ -235,6 +235,9 @@ void GameInitFiles( )
 	}
 
 	ClearFilesList( );
+	// sevenfm_AI: reset stale file viewer selection at game init (ported from 1dot13)
+	iHighLightFileLine = -1;
+	giFilesPage = 0;
 
 	// add background check by RIS
 
@@ -848,10 +851,19 @@ BOOLEAN DisplayFormattedText( void )
 	fWaitAFrame = FALSE;
 
 	// get the file that was highlighted
-	while(iCounter < iHighLightFileLine)
+	// sevenfm_AI: guard against stale selection past end of files list (ported from 1dot13)
+	while( pFilesList && iCounter < iHighLightFileLine )
 	{
-	iCounter++;
-		pFilesList=pFilesList->Next;
+		iCounter++;
+		pFilesList = pFilesList->Next;
+	}
+
+	if ( !pFilesList || iHighLightFileLine < 0 )
+	{
+		iHighLightFileLine = -1;
+		giFilesPage = 0;
+		HandleFileViewerButtonStates( );
+		return FALSE;
 	}
 
 	// message code found, reset counter

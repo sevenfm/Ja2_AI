@@ -242,6 +242,23 @@ void HandleSwitchToOpenFortifiedDoor( UINT32 sGridNo );
 void HandleSeeingPowerGenFan( UINT32 sGridNo );
 #endif
 
+// sevenfm_AI: classify smoke/gas explosive types (ported from 1dot13)
+static BOOLEAN IsSmokeEffect( UINT16 usItem )
+{
+	switch( Explosive[Item[usItem].ubClassIndex].ubType )
+	{
+	case EXPLOSV_MUSTGAS:
+	case EXPLOSV_BURNABLEGAS:
+	case EXPLOSV_TEARGAS:
+	case EXPLOSV_SMOKE:
+	case EXPLOSV_CREATUREGAS:
+	case EXPLOSV_SIGNAL_SMOKE:
+		return TRUE;
+	default:
+		return FALSE;
+	}
+}
+
 INT32 GetFreeExplosion( void )
 {
 	UINT32 uiCount;
@@ -373,8 +390,11 @@ void InternalIgniteExplosion( UINT8 ubOwner, INT16 sX, INT16 sY, INT16 sZ, INT32
 	GenerateExplosion( &ExpParams );
 
 	// Flugente: if the explosion occurred in a building, this might lower loyalty in town
+	// sevenfm_AI: exclude non-damaging smoke/gas effects, while keeping burnable gas (fire damages structures/furniture in Ja2_AI) (ported from 1dot13)
 	UINT16 tmp;
-	if ( Item[ usItem ].usItemClass & IC_EXPLOSV && ubOwner != NOBODY && ubOwner < NUM_PROFILES && InARoom( sGridNo, &tmp ) )
+	if ( ( Item[ usItem ].usItemClass & IC_EXPLOSV ) && ubOwner != NOBODY && ubOwner < NUM_PROFILES &&
+		( !IsSmokeEffect( usItem ) || Explosive[ Item[ usItem ].ubClassIndex ].ubType == EXPLOSV_BURNABLEGAS ) &&
+		InARoom( sGridNo, &tmp ) )
 	{
 		HandleLoyaltyForDemolitionOfBuilding( MercPtrs[ubOwner], Explosive[ Item[ usItem ].ubClassIndex ].ubDamage );
 
@@ -2861,19 +2881,8 @@ void SpreadEffect(INT32 sGridNo, UINT8 ubRadius, UINT16 usItem, UINT8 ubOwner, B
 	INT16 sRange;
 	BOOLEAN	fRecompileMovement = FALSE;
 	BOOLEAN	fAnyMercHit = FALSE;
-	BOOLEAN		fSmokeEffect = FALSE;
-
-	switch (Explosive[Item[usItem].ubClassIndex].ubType)
-	{
-	case EXPLOSV_MUSTGAS:
-	case EXPLOSV_BURNABLEGAS:
-	case EXPLOSV_TEARGAS:
-	case EXPLOSV_SMOKE:
-	case EXPLOSV_CREATUREGAS:
-	case EXPLOSV_SIGNAL_SMOKE:
-		fSmokeEffect = TRUE;
-		break;
-	}
+	// sevenfm_AI: reuse shared smoke classification helper (ported from 1dot13)
+	const BOOLEAN fSmokeEffect = IsSmokeEffect( usItem );
 
 	// sevenfm_AI: restore mustard gas campaign stats (previously trapped inside dead MP block)
 	if (fSubsequent != ERASE_SPREAD_EFFECT &&

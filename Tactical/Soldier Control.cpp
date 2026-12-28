@@ -7703,10 +7703,11 @@ void SOLDIERTYPE::BeginSoldierGetup( void )
 			// get up you hoser!
 
 			// sevenfm: if someone is dragging this soldier, cancel drag
+			// sevenfm_AI: scan active tactical slots (ported from 1dot13)
 			SOLDIERTYPE *pSoldier;
 			for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
 			{
-				pSoldier = MercPtrs[uiLoop];
+				pSoldier = MercSlots[uiLoop];
 				if (pSoldier && pSoldier->ubDragPersonID == this->ubID)
 				{
 					pSoldier->CancelDrag();
@@ -15987,10 +15988,11 @@ void	SOLDIERTYPE::SetDragOrderPerson(UINT8 ubID)
 	if (CanDragPerson(ubID))
 	{
 		// sevenfm: if someone is dragging this soldier, cancel drag
+		// sevenfm_AI: scan active tactical slots (ported from 1dot13)
 		SOLDIERTYPE *pSoldier;
 		for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
 		{
-			pSoldier = MercPtrs[uiLoop];
+			pSoldier = MercSlots[uiLoop];
 			if (pSoldier && pSoldier->ubDragPersonID == ubID)
 			{
 				pSoldier->CancelDrag();
@@ -16008,10 +16010,11 @@ void	SOLDIERTYPE::SetDragOrderCorpse(UINT32 usID)
 	if (CanDragCorpse(usID))
 	{
 		// sevenfm: if someone is dragging this corpse, cancel drag
+		// sevenfm_AI: scan active tactical slots (ported from 1dot13)
 		SOLDIERTYPE *pSoldier;
 		for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; uiLoop++)
 		{
-			pSoldier = MercPtrs[uiLoop];
+			pSoldier = MercSlots[uiLoop];
 			if (pSoldier && pSoldier->sDragCorpseID == usID)
 			{
 				pSoldier->CancelDrag();
@@ -16029,10 +16032,11 @@ void	SOLDIERTYPE::SetDragOrderStructure(INT32 sGridNo)
 	if (CanDragStructure(sGridNo))
 	{
 		// sevenfm: if someone is dragging this corpse, cancel drag
+		// sevenfm_AI: scan active tactical slots (ported from 1dot13)
 		SOLDIERTYPE *pSoldier;
 		for (UINT32 uiLoop = 0; uiLoop < guiNumMercSlots; ++uiLoop)
 		{
-			pSoldier = MercPtrs[uiLoop];
+			pSoldier = MercSlots[uiLoop];
 			if (pSoldier && pSoldier->sDragGridNo == sGridNo)
 			{
 				pSoldier->CancelDrag();

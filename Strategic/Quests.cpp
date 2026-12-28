@@ -65,6 +65,16 @@ extern void GiveQuestRewardPoint( INT16 sQuestSectorX, INT16 sQuestsSectorY, INT
 
 extern void DebugQuestInfo(STR szOutput);
 
+// sevenfm_AI: bounds-checked lookup for QuestDescText (ported from 1dot13)
+extern STR16 QuestDescText[];
+
+STR16 QuestName( UINT8 ubQuest )
+{
+	static CHAR16 zNoName[] = L"";
+
+	return ( ubQuest < NUM_QUEST_NAMES ) ? QuestDescText[ ubQuest ] : zNoName;
+}
+
 STR szQuest[] = {
 	"QUEST_DELIVER_LETTER",
 	"QUEST_FOOD_ROUTE",

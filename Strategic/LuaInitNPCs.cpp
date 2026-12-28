@@ -7809,16 +7809,14 @@ static int l_CheckSoldierubProfile(lua_State *L)
 {
 	if (lua_gettop(L) >= 1)
 	{
-		INT8 bGroup;
 		SOLDIERTYPE* pSoldier = NULL;
 		UINT8 UID = lua_tointeger(L, 1);
 
 		pSoldier = FindSoldierByProfileID(UID, FALSE);
 		if (pSoldier)
 		{
-			bGroup = pSoldier->ubProfile;
-
-			lua_pushinteger(L, bGroup);
+			// sevenfm_AI: return full UINT8 profile ID without INT8 truncation (ported from 1dot13)
+			lua_pushinteger(L, pSoldier->ubProfile);
 		}
 	}
 
