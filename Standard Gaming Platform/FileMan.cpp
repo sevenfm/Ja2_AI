@@ -519,7 +519,9 @@ BOOLEAN FileWrite( HWFILE hFile, PTR pDest, UINT32 uiBytesToWrite, UINT32 *puiBy
 {
 	if(uiBytesToWrite == 0)//dnl ch38 110909
 	{
-		*puiBytesWritten = 0;
+		// sevenfm_AI: allow optional NULL puiBytesWritten on zero-byte writes (ported from 1dot13)
+		if ( puiBytesWritten )
+			*puiBytesWritten = 0;
 		return(TRUE);
 	}
 	vfs::IBaseFile *pFile = (vfs::IBaseFile*)hFile;

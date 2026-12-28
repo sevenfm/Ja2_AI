@@ -1308,7 +1308,8 @@ UINT32 uiCount, uiLowestHits=NO_SAMPLE, uiLowestHitsCount=0;
 		if((pSampleList[uiCount].uiFlags&SAMPLE_ALLOCATED) &&
 			!(pSampleList[uiCount].uiFlags&SAMPLE_LOCKED))
 		{
-			if((uiLowestHits==NO_SAMPLE) || (uiLowestHitsCount < pSampleList[uiCount].uiCacheHits))
+			// sevenfm_AI: evict least-used sample instead of most-used (ported from 1dot13)
+			if((uiLowestHits==NO_SAMPLE) || (uiLowestHitsCount > pSampleList[uiCount].uiCacheHits))
 			{
 				if(!SoundSampleIsPlaying(uiCount))
 				{
@@ -1344,7 +1345,8 @@ UINT32 uiCount;
 
 	for(uiCount=0; uiCount < SOUND_MAX_CHANNELS; uiCount++)
 	{
-		if(pSoundList[uiCount].uiSample==uiSample)
+		// sevenfm_AI: idle channels are zeroed, so require an active stream handle (ported from 1dot13)
+		if(pSoundList[uiCount].hStream != NULL && pSoundList[uiCount].uiSample == uiSample)
 			return(TRUE);
 	}
 

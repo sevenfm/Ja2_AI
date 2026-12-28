@@ -290,6 +290,42 @@ void InitNewOverheadDB( UINT8 ubTilesetID )
 }
 
 
+// sevenfm_AI: track and free overhead map variant shade tables (ported from 1dot13)
+static UINT16*	gpSmTileVariantShade[ NUMBEROFTILETYPES ];
+
+static void FreeSmTileVariantShades( void )
+{
+	for ( UINT32 uiLoop = 0; uiLoop < NUMBEROFTILETYPES; ++uiLoop )
+	{
+		if ( gpSmTileVariantShade[ uiLoop ] != NULL )
+		{
+			MemFree( gpSmTileVariantShade[ uiLoop ] );
+			gpSmTileVariantShade[ uiLoop ] = NULL;
+		}
+	}
+}
+
+static void SetSmTileVariantShades( UINT32 uiRed, UINT32 uiGreen, UINT32 uiBlue, BOOLEAN fMono )
+{
+	FreeSmTileVariantShades();
+
+	// travnik: update shades for extra fortification types
+	for ( UINT32 uiTypeIndex = 0; uiTypeIndex < FortificationTiles::GetProcessingTypeCount(); ++uiTypeIndex )
+	{
+		const UINT32 uiLoop = FortificationTiles::GetProcessingType( uiTypeIndex );
+		if ( uiLoop >= NUMBEROFTILETYPES || gSmTileSurf[ uiLoop ].vo == NULL )
+		{
+			continue;
+		}
+
+		gpSmTileVariantShade[ uiLoop ] = Create16BPPPaletteShaded( gSmTileSurf[ uiLoop ].vo->pPaletteEntry, uiRed, uiGreen, uiBlue, fMono );
+		for ( UINT32 uiLoop2 = 0; uiLoop2 < HVOBJECT_SHADE_TABLES; ++uiLoop2 )
+		{
+			gSmTileSurf[ uiLoop ].vo->pShades[ uiLoop2 ] = gpSmTileVariantShade[ uiLoop ];
+		}
+	}
+}
+
 void DeleteOverheadDB( )
 {
 	INT32 cnt;
@@ -305,6 +341,7 @@ void DeleteOverheadDB( )
 		}
 	}
 
+	FreeSmTileVariantShades();
 }
 
 
@@ -1997,6 +2034,8 @@ void CopyOverheadDBShadetablesFromTileset( )
 	UINT32					uiLoop, uiLoop2;
 	PTILE_IMAGERY	pTileSurf;
 
+	FreeSmTileVariantShades();
+
 
 	// travnik: copy shade tables for extra fortification types
 	for (UINT32 uiTypeIndex = 0; uiTypeIndex < FortificationTiles::GetProcessingTypeCount(); uiTypeIndex++)
@@ -2022,39 +2061,11 @@ void CopyOverheadDBShadetablesFromTileset( )
 
 void UpdateOverheadTileShade(void)
 {
-	UINT32	uiLoop, uiLoop2;
-
 	// anv: map color variants
 	if (NightTime())
 	{
-		/*if (gGameSettings.fOptions[TOPTION_NOCTOVISION_RADAR_MAP])
-		{
-			for (uiLoop = 0; uiLoop < (UINT32)giNumberOfTileTypes; uiLoop++)
-			{
-				for (uiLoop2 = 0; uiLoop2 < HVOBJECT_SHADE_TABLES; uiLoop2++)
-				{
-					gSmTileSurf[uiLoop].vo->pShades[uiLoop2] = Create16BPPPaletteShaded(gSmTileSurf[uiLoop].vo->pPaletteEntry, 160, 255, 160, TRUE);
-				}
-			}
-		}
-		else*/
-		{
-			// travnik: update shades for extra fortification types
-			for (UINT32 uiTypeIndex = 0; uiTypeIndex < FortificationTiles::GetProcessingTypeCount(); uiTypeIndex++)
-			{
-				uiLoop = FortificationTiles::GetProcessingType( uiTypeIndex );
-
-				if ( gSmTileSurf[uiLoop].vo == NULL )
-				{
-					continue;
-				}
-
-				for (uiLoop2 = 0; uiLoop2 < HVOBJECT_SHADE_TABLES; uiLoop2++)
-				{
-					gSmTileSurf[uiLoop].vo->pShades[uiLoop2] = Create16BPPPaletteShaded(gSmTileSurf[uiLoop].vo->pPaletteEntry, 100, 100, 100, FALSE);
-				}
-			}
-		}
+		// sevenfm_AI: allocate one tracked shade table per tile type and reuse across all shade levels (ported from 1dot13)
+		SetSmTileVariantShades( 100, 100, 100, FALSE );
 	}
 }
 
