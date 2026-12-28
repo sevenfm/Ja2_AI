@@ -141,6 +141,16 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** Modpacks such as AFS define modular weapon parts (e.g., upper/lower receivers meant to be merged via `Merges.xml`) with `usItemClass = IC_GUN` and `ubShotsPer4Turns = 0`. `BaseAPsToShootOrStab()` returns `-1` when `rof <= 0`. Checking `if (ubAttackAPs == -1) { DeleteItemDescriptionBox(); return; }` inside `DrawWeaponValues()` closes the description box mid-frame inside `RenderSMPanel()`, causing `HandleRenderInvSlots()` to paint pockets over the box for one frame and blocking right-click inspection/merging.
 - **Check:** Never use `ubAttackAPs == -1` to infer that a weapon item was removed/destroyed; check `gpItemDescObject == NULL || !gpItemDescObject->exists()`.
 
+### `ObjectData` Union Aliasing (`objectStatus` vs. `ubShotsLeft`, `owner`, `money`, `lbe`)
+- **Where:** `Tactical/Item Types.h:418-520` (`ObjectData` union)
+- **Trap:** `ObjectData::objectStatus` (`INT16`) shares an anonymous `union` with `ubShotsLeft` (`IC_AMMO`), `owner.ubOwnerProfile` (`OWNERSHIP`), `gun`, `money`, `misc`, `key`, and `lbe` (`uniqueID` into `LBEArray`), while `dDirtLevel` sits *outside* the union (after `endOfPOD`). Generically comparing or swapping `data.objectStatus` across all inventory classes corrupts magazine round counts (`ubShotsLeft`), ownership profiles, or leaves `dDirtLevel` mismatched on weapons.
+- **Check:** Before reading or swapping `data.objectStatus` generically across inventory slots, exclude `IC_AMMO | IC_MONEY | IC_KEY` and `OWNERSHIP`, and keep `dDirtLevel` paired with condition swaps on weapons.
+
+### `vfs::COpenWriteFile(..., true)` Creates 0-Byte Shadow Files and Conflicts with `std::fstream`
+- **Where:** `ext/VFS/include/vfs/Core/vfs_file_raii.h:32-61`
+- **Trap:** Constructing `vfs::COpenWriteFile(path, true)` merely to resolve `_getRealPath()` for reading or directory enumeration creates 0-byte files inside the writable `Profiles\` layer (shadowing real read-only `Data\` assets) and keeps an OS write handle open while `std::ifstream`/`std::fstream` accesses the same path.
+- **Check:** Use `vfs::COpenReadFile` for reads and `getVFS()->begin(L"Dir/*.ext")` for read-only VFS enumeration; when writing via `vfs::COpenWriteFile(path, true, true)`, write directly via `wfile->write(...)` instead of opening a second `std::fstream` handle.
+
 ### `RemoveVideoOverlay()` Does Not Restore `guiSAVEBUFFER` Directly
 - **Where:** `TileEngine/Render Dirty.cpp:955` (`RemoveVideoOverlay`), `Tactical/Interface.cpp:5166-5355` (`RenderUIMessage`, `InternalBeginUIMessage`, `EndUIMessage`)
 - **Trap:** `RemoveVideoOverlay()` leaves `RestoreExternBackgroundRectGivenID()` commented out and relies on `RestoreBackgroundRects()` finding `gBackSaves[uiBack].fFilled == TRUE`. If the background save is skipped or invalidated while replacing/ending `giUIMessageOverlay`, the popup ghosts onto `FRAME_BUFFER` until wiped by cursor/terrain redraws. Additionally, deferred overlay removal during map scrolling can invoke `RenderUIMessage()` after `EndUIMessage()` has already destroyed `iUIMessageBox` (`-1`).
@@ -216,10 +226,17 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** When `gGameExternalOptions.fHourlyQuestLuaOnly` is enabled (default in `1.13` and modpacks), `HourlyQuestUpdate()` invokes Lua `HandleHourlyQuestUpdate()` and immediately `return`s, bypassing the C++ quest/boxing block below it. Placing a fix only in the lower C++ block leaves it inactive under Lua mode, while moving the call into shared `HourlyUpdate.lua` risks breaking older `.exe` builds.
 - **Check:** Place engine-level hourly invariants that must always run (regardless of `fHourlyQuestLuaOnly`) *above* the `if (gGameExternalOptions.fHourlyQuestLuaOnly)` early return so both C++ and Lua modes stay consistent and shared `HourlyUpdate.lua` remains backward-compatible.
 
-### `MODDER_LUA_DATA_MAX == 1000` & `l_GetModderLUAFact()` Stack-Leak Bug on Out-of-Range IDs
-- **Where:** `Strategic/LuaInitNPCs.cpp:908-909, 12842-12867`
-- **Trap:** `gubModderLuaData[MODDER_LUA_DATA_MAX]` has size `1000` (valid indices `0..999`) and is **not serialized** in savegames. Worse, when Lua calls `GetModderLUAFact(num)` with `num >= 1000`, `l_GetModderLUAFact()` skips `lua_pushinteger(...)` yet still returns `1`, so Lua receives the original input argument `num` back from the stack instead of `0` or `nil`, while `SetModderLUAFact(num, val)` silently no-ops.
-- **Check:** Never pass indices `>= 1000` to `GetModderLUAFact`/`SetModderLUAFact`, and never rely on `gubModderLuaData` for state that must survive save/load (use game facts or `SaveSections`).
+### `MODDER_LUA_DATA_MAX == 1000` & Lua C-Binding `return 1` Without `lua_push*`
+- **Where:** `Strategic/LuaInitNPCs.cpp:916, 12830-13170`
+- **Trap:** `gubModderLuaData[MODDER_LUA_DATA_MAX]` has size `1000` (valid indices `0..999`) and is **not serialized** in savegames (it is reset on new game and save load). In any Lua C binding, returning `1` without pushing a value on an error/short-arg branch leaks the caller's last input argument from the Lua stack back as the return value *(fixed for `l_GetModderLUAFact` and 6 other bindings in `cd4255c`)*.
+- **Check:** Every Lua C binding returning `1` must push a defined value (`0`/`nil`/`false`) on **every** branch, including invalid-arg and out-of-range paths; never rely on `gubModderLuaData` for state that must survive save/load (use game facts or `SaveSections`).
+
+### `LuaFunction::Call(int num_ret)` Argument Meaning & Unchecked `SGP_THROW_IFFALSE(_LS.EvalFile(...))`
+- **Where:** `lua/lua_function.h:53-73`, `lua/lua_state.cpp:43-59`, `Strategic/LuaInitNPCs.cpp:2497-2550`
+- **Trap:**
+  1. `LuaFunction::Call(int num_ret)` passes `num_ret` as the **expected return value count** to `lua_pcall(_L, _counter, num_ret, 0)`, not the argument count (`_counter` is incremented automatically by `.Param<T>()`). Passing the argument count pushes `N` stray `nil` values onto the Lua stack.
+  2. `LuaState::EvalFile()` returns `false` on missing files or script syntax errors; wrapping it in `SGP_THROW_IFFALSE` without a prior `FileExists()` check fatally crashes installs or mods that omit optional scripts (violating `CODING_GUIDELINES.md` §8).
+- **Check:** Always pass `Call(0)` for void Lua hooks (or the exact number of return values consumed), guard optional scripts with `FileExists()`, and log + return cleanly on `EvalFile() == false` instead of throwing.
 
 ---
 
