@@ -61,6 +61,8 @@
 // travnik: ContainerLoot new-game lifecycle hooks.
 #include "Feature/ContainerLoot/ContainerLoot.h"
 #include "Feature/SaveSections/SaveSections.h"
+// travnik: invalidate the Squad Loadout availability cache for a new game.
+#include "Feature/SquadLoadout/SquadLoadout.h"
 #include "XML.h"
 #include "mercs.h"
 #include "aim.h"
@@ -445,6 +447,9 @@ BOOLEAN InitNewGame( BOOLEAN fReset )
 
 	// travnik: section-backed features must not leak state across campaigns either.
 	SaveSections::ResetAll();
+
+	// travnik: drop the Squad Loadout availability cache for the new campaign.
+	SquadLoadout::InvalidateQueryCache();
 
 	if( fReset )
 	{

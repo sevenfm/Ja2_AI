@@ -25,6 +25,8 @@
 	#include "Game Clock.h"
 	#include "Sound Control.h"
 	#include "interface panels.h"
+	// travnik: invalidate the Squad Loadout availability cache on manual edits.
+	#include "Feature/SquadLoadout/SquadLoadout.h"
 	#include "wordwrap.h"
 	#include "Soldier macros.h"
 	#include "rt time defines.h"
@@ -2351,6 +2353,10 @@ void BeginInventoryPoolPtr( OBJECTTYPE *pInventorySlot )
 
 	if (fOk)
 	{
+		// travnik: taking an item out of the pool changes its contents; drop the
+		// Squad Loadout availability cache so the next greying query recomputes.
+		SquadLoadout::InvalidateQueryCache();
+
 		if (pInventorySlot->exists() == false) {
 			pInventorySlot->initialize();
 		}
@@ -2537,6 +2543,10 @@ void BeginInventoryPoolPtr( OBJECTTYPE *pInventorySlot )
 
 BOOLEAN PlaceObjectInInventoryStash( OBJECTTYPE *pInventorySlot, OBJECTTYPE *pItemPtr, INT32 iDestSlot, INT32 iSrcSlot )
 {
+	// travnik: dropping an item into the pool changes its contents; drop the
+	// Squad Loadout availability cache so the next greying query recomputes.
+	SquadLoadout::InvalidateQueryCache();
+
 	// if there is something there, swap it, if they are of the same type and stackable then add to the count
 	if (pInventorySlot->exists() == false)
 	{
@@ -5101,6 +5111,10 @@ void SortSectorInventoryStackAndMerge(bool ammoOnly )
 // NOTE: Never run this function when the pool is closed or not yet created!
 void RefreshSeenAndUnseenPools()
 {
+	// travnik: manual sector-inventory edits (drop/pick/filter/sort) change the pool
+	// the availability cache was computed from - force recompute.
+	SquadLoadout::InvalidateQueryCache();
+
 #ifdef INVFIX_Moa//dnl ch75 011113
 	INT32 iItemCount = 0;
 

@@ -133,8 +133,29 @@ enum {
 	ASSIGN_MENU_TRAIN,
 	ASSIGN_MENU_MOVE_ITEMS, // added by Flugente
 	ASSIGN_MENU_FACILITY, // HEAROCK HAM 3.6: Facility List menu
+	ASSIGN_MENU_EQUIPMENT, // travnik: Auto-Restock (Squad Loadout)
+	ASSIGN_MENU_CAMO,      // travnik: Camouflage (Squad Loadout)
 	ASSIGN_MENU_CANCEL,
 	MAX_ASSIGN_STRING_COUNT,
+};
+
+// travnik: Squad Loadout "Equipment" sub-menu (Auto-Restock).
+enum {
+	SLD_EQUIP_RELOAD_PACKS = 0,
+	SLD_EQUIP_RELOAD_SECTOR,
+	SLD_EQUIP_AMMO_SECTOR,
+	SLD_EQUIP_CANCEL,
+	MAX_SLD_EQUIP_STRING_COUNT,
+};
+
+// travnik: Squad Loadout "Camouflage" sub-menu.
+enum {
+	SLD_CAMO_JUNGLE = 0,
+	SLD_CAMO_DESERT,
+	SLD_CAMO_URBAN,
+	SLD_CAMO_SAME,
+	SLD_CAMO_CANCEL,
+	MAX_SLD_CAMO_STRING_COUNT,
 };
 
 // snitch menu defines

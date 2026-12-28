@@ -18,7 +18,9 @@ static Str8EnumLookupType gKeyTable[] =
 	{VK_RETURN, "RETURN"},
 	{VK_SHIFT, "SHIFT"},
 	{VK_CONTROL, "CONTROL"},
+	{VK_CONTROL, "CTRL"},		// travnik: alias so "CTRL|R" keeps the modifier instead of silently dropping it
 	{VK_MENU, "MENU"},
+	{VK_MENU, "ALT"},			// travnik: alias so "ALT|X" keeps the modifier instead of silently dropping it
 	{VK_PAUSE, "PAUSE"},
 	{VK_CAPITAL, "CAPITAL"},
 	{VK_KANA, "KANA"},
@@ -241,7 +243,9 @@ extern BOOLEAN IsKeyPressed(int value)
 	int len = sizeof(int) / sizeof(UINT8);
 	for (int i=0;i<len && ptr[i];++i)
 	{
-		if ( 0 != GetAsyncKeyState( (INT32)ptr[i] ) )
+		// travnik: 0x8000 is the "key is currently down" bit; the low 0x0001 bit is a
+		// transient "pressed since last call" flag that made held-key checks unreliable.
+		if ( 0 != ( GetAsyncKeyState( (INT32)ptr[i] ) & 0x8000 ) )
 			ok = 1;
 		else
 			return 0;
@@ -263,7 +267,8 @@ extern int ParseKeyString(const STR value)
 	{
 		Trim(key);
 		int ichr = StringToEnum(key, gKeyTable);
-		if (ichr > 0 && ichr <= 0xFF)
+		// travnik: bound the write to the packed int size so a long combo cannot overflow it
+		if (ichr > 0 && ichr <= 0xFF && idx < (int)sizeof(iresult))
 			ptr[idx++] = (UINT8)ichr;
 	}
 	return iresult;

@@ -97,6 +97,9 @@
 	#include "cheats.h"
 	#include "Strategic Town Loyalty.h"
 	#include "GameSettings.h"
+	// travnik: Auto-Restock + Camouflage (Squad Loadout)
+	#include "Feature/SquadLoadout/SquadLoadout.h"
+#include "Feature/SquadLoadout/SquadLoadoutMenu.h"
 	#include "Militia Control.h"
 	#include "Tactical Save.h"
 	#include "Explosion Control.h"
@@ -5631,6 +5634,131 @@ void InitializeWorldSize(INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ)
 }
 
 
+// travnik: the input layer drops the CTRL/ALT modifier from the queued key char
+// (Standard Gaming Platform/input.cpp compares gfCtrlState/gfAltState with == TRUE
+// but they hold 0x02/0x04), so a Ctrl+R / Alt+S event arrives as a plain 'r'/'s'.
+// This helper matches a queued key event against the configured Squad Loadout
+// restock key, so the event can be consumed in the dequeue loop and never also
+// reach the normal map-screen key switch below (which would double-fire).
+extern UINT16 gsKeyTranslationTable[1024];
+
+// travnik: KeyChange() in input.cpp remaps the extended navigation keys (INSERT..
+// PGUP) and the NUMPAD keys into its own private ubKey range 223..254 BEFORE
+// indexing gsKeyTranslationTable. Indexing the table with the raw VK (e.g.
+// VK_INSERT == 45) therefore returns the wrong char and the hotkey never matches
+// for those keys. This fills the ubKey value(s) KeyChange() can produce for a
+// configured main VK so the table lookup (and the SHIFT +256 offset) stays
+// consistent.
+//
+// Note the physical overlap: with NUMLOCK OFF a numpad key reports the matching
+// navigation VK (numpad-0 -> VK_INSERT, numpad-1 -> VK_END, ...), so a single VK
+// value has two possible ubKeys - the dedicated key (extended) and the numpad
+// (non-extended) one. Both are returned so the hotkey works in either NUMLOCK
+// state. Returns 1 or 2 candidate ubKeys.
+static int SquadLoadoutCandidateKeysFromVk( int vk, int outKeys[2] )
+{
+	switch ( vk )
+	{
+		// travnik: navigation cluster: {dedicated key, numpad with NUMLOCK off}.
+		case VK_INSERT:		outKeys[0] = 245; outKeys[1] = 234; return 2;
+		case VK_DELETE:		outKeys[0] = 246; outKeys[1] = 235; return 2;
+		case VK_END:		outKeys[0] = 247; outKeys[1] = 236; return 2;
+		case VK_DOWN:		outKeys[0] = 248; outKeys[1] = 237; return 2;
+		case VK_NEXT:		outKeys[0] = 249; outKeys[1] = 238; return 2;
+		case VK_LEFT:		outKeys[0] = 250; outKeys[1] = 239; return 2;
+		case VK_RIGHT:		outKeys[0] = 251; outKeys[1] = 241; return 2;
+		case VK_HOME:		outKeys[0] = 252; outKeys[1] = 242; return 2;
+		case VK_UP:			outKeys[0] = 253; outKeys[1] = 243; return 2;
+		case VK_PRIOR:		outKeys[0] = 254; outKeys[1] = 244; return 2;
+
+		// travnik: NUMPAD0..9 / PERIOD: {NUMLOCK on, NUMLOCK off}. With NUMLOCK on
+		// these yield the plain digit/period chars; with it off they yield the
+		// matching navigation ubKey above.
+		case VK_NUMPAD0:	outKeys[0] = 223; outKeys[1] = 234; return 2;
+		case VK_NUMPAD1:	outKeys[0] = 225; outKeys[1] = 236; return 2;
+		case VK_NUMPAD2:	outKeys[0] = 226; outKeys[1] = 237; return 2;
+		case VK_NUMPAD3:	outKeys[0] = 227; outKeys[1] = 238; return 2;
+		case VK_NUMPAD4:	outKeys[0] = 228; outKeys[1] = 239; return 2;
+		case VK_NUMPAD5:	outKeys[0] = 229; outKeys[1] = 240; return 2;
+		case VK_NUMPAD6:	outKeys[0] = 230; outKeys[1] = 241; return 2;
+		case VK_NUMPAD7:	outKeys[0] = 231; outKeys[1] = 242; return 2;
+		case VK_NUMPAD8:	outKeys[0] = 232; outKeys[1] = 243; return 2;
+		case VK_NUMPAD9:	outKeys[0] = 233; outKeys[1] = 244; return 2;
+		case VK_DECIMAL:	outKeys[0] = 224; outKeys[1] = 235; return 2;
+
+		// travnik: numpad-5 with NUMLOCK off reports VK_CLEAR; KeyChange() maps it
+		// unconditionally to ubKey 240.
+		case VK_CLEAR:		outKeys[0] = 240; return 1;
+
+		// travnik: all other keys keep ubKey == VK.
+		default:			outKeys[0] = vk;  return 1;
+	}
+}
+
+static BOOLEAN SquadLoadoutRestockKeyMatches( const InputAtom& ev )
+{
+	const int key = gGameExternalOptions.iSquadLoadoutRestockKey;
+	if ( key == 0 )
+		return FALSE;
+
+	BOOLEAN fNeedCtrl = FALSE, fNeedAlt = FALSE, fNeedShift = FALSE;
+	int mainVk = 0;
+
+	const UINT8* ptr = (const UINT8*)&key;
+	for ( int i = 0; i < (int)sizeof( int ) && ptr[i]; ++i )
+	{
+		switch ( ptr[i] )
+		{
+			// travnik: english.h CTRL/ALT/SHIFT equal the VK codes stored by the
+			// KeyMap table (VK_CONTROL/VK_MENU/VK_SHIFT). The explicit left/right
+			// variants (LCONTROL/RCONTROL/LSHIFT/RSHIFT/LMENU/RMENU) are treated as
+			// the matching modifier so a combo like "LCONTROL|R" still works.
+			case CTRL:       fNeedCtrl = TRUE;  break;
+			case VK_LCONTROL:
+			case VK_RCONTROL: fNeedCtrl = TRUE;  break;
+			case ALT:        fNeedAlt = TRUE;   break;
+			case VK_LMENU:
+			case VK_RMENU:   fNeedAlt = TRUE;   break;
+			case SHIFT:      fNeedShift = TRUE; break;
+			case VK_LSHIFT:
+			case VK_RSHIFT:  fNeedShift = TRUE; break;
+			default:         mainVk = ptr[i];   break;
+		}
+	}
+
+	if ( mainVk == 0 )
+		return FALSE;
+
+	if ( fNeedCtrl != ((ev.usKeyState & CTRL_DOWN) != 0) )
+		return FALSE;
+	if ( fNeedAlt != ((ev.usKeyState & ALT_DOWN) != 0) )
+		return FALSE;
+	if ( fNeedShift != ((ev.usKeyState & SHIFT_DOWN) != 0) )
+		return FALSE;
+
+	// travnik: translate the configured VK into the ubKey(s) input.cpp would
+	// produce, so extended navigation / numpad keys match the table the same way
+	// the engine looks them up. input.cpp only applies the SHIFT translation (its
+	// CTRL/ALT branches are dead), so the expected char is the shifted table entry
+	// for SHIFT and the plain one otherwise.
+	int ubKeys[2];
+	const int nCandidates = SquadLoadoutCandidateKeysFromVk( mainVk, ubKeys );
+	for ( int c = 0; c < nCandidates; ++c )
+	{
+		const int idx = fNeedShift ? (ubKeys[c] + 256) : ubKeys[c];
+		if ( idx < 0 || idx >= 1024 )
+			continue;
+		// travnik: some remapped ubKeys translate to 0 (e.g. table[240] for numpad-5
+		// with NUMLOCK off), which would match any unassigned key reporting usParam
+		// 0. Require a non-zero table entry.
+		const UINT16 expected = gsKeyTranslationTable[idx];
+		if ( expected != 0 && (int)ev.usParam == (int)expected )
+			return TRUE;
+	}
+
+	return FALSE;
+}
+
 void GetMapKeyboardInput( UINT32 *puiNewEvent )
 {
 	InputAtom InputEvent;
@@ -5645,10 +5773,38 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 	fCtrl = _KeyDown( CTRL );
 	fAlt = _KeyDown( ALT );
 
+	// travnik: strategic-screen hotkey - restock selected mercs from the sector.
+	// The key only fires when the map screen is interactive: the game window must
+	// be focused (so it never triggers from the background after Alt-Tab), no
+	// modal popup/menu/description/help is open, no text input has focus, time is
+	// not being compressed (restocking must not happen mid-fast-forward), the game
+	// is not paused and the pre-battle interface is not active. The event is
+	// consumed inside the DequeueEvent() loop below so a configured key that also
+	// has a normal map binding (e.g. the plain 'r' handler) never fires twice.
+	const BOOLEAN fRestockHotkeyContextOk =
+		gGameExternalOptions.fEnableSquadLoadout &&
+		gGameExternalOptions.iSquadLoadoutRestockKey != 0 &&
+		GetForegroundWindow( ) == ghWindow &&
+		!gfPauseDueToPlayerGamePause && !IsMapScreenHelpTextUp( ) &&
+		!fShowAssignmentMenu && !fShowContractMenu && !fLockOutMapScreenInterface &&
+		!gfPreBattleInterfaceActive &&
+		gpItemPointer == NULL && !InSectorStackPopup( ) && !InItemStackPopup( ) &&
+		!InItemDescriptionBox( ) && !InKeyRingPopup( ) &&
+		!StringInputHasFocus( ) && !IsTimeBeingCompressed( );
+
 	while( DequeueEvent( &InputEvent ) )
 	{
 		if( InputEvent.usEvent == KEY_DOWN )
 		{
+			// travnik: Squad Loadout restock hotkey. Handled here (and the event
+			// swallowed) so it never also reaches the switch() below and triggers a
+			// second action bound to the same physical key.
+			if ( fRestockHotkeyContextOk && SquadLoadoutRestockKeyMatches( InputEvent ) )
+			{
+				SquadLoadout::HotkeyRestockSelectedMercs( );
+				continue;
+			}
+
 			// if game is paused because of player, unpause with any key
 			if ( gfPauseDueToPlayerGamePause )
 			{
@@ -5674,8 +5830,6 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 			{
 				case ESC:
 					gfDontStartTransitionFromLaptop = TRUE;
-
-
 					if( gfPreBattleInterfaceActive && !gfPersistantPBI )
 					{ //Non persistant PBI.	Allow ESC to close it and return to mapscreen.
 						KillPreBattleInterface();
@@ -5757,6 +5911,16 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 						else if( fShowFacilityMenu == TRUE )
 						{
 							fShowFacilityMenu = FALSE;
+						}
+						// travnik: Squad Loadout sub-menus close one level at a time,
+						// returning to the assignment menu instead of closing it whole.
+						else if( g_SquadLoadoutMenu.IsEquipShown( ) )
+						{
+							g_SquadLoadoutMenu.CloseEquip( );
+						}
+						else if( g_SquadLoadoutMenu.IsCamoShown( ) )
+						{
+							g_SquadLoadoutMenu.CloseCamo( );
 						}
 						else
 						{
@@ -6805,6 +6969,12 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 #endif
 					break;
 				case 'r':
+					// travnik: the plain 'r' binding must not fire when a modifier is
+					// held (Ctrl+R is the Squad Loadout restock hotkey; the input
+					// layer drops the modifier from the queued char, so check the
+					// live key state instead).
+					if ( fCtrl || fAlt )
+						break;
 					if( gfPreBattleInterfaceActive )
 					{ //activate autoresolve in prebattle interface.
 						ActivatePreBattleRetreatAction();

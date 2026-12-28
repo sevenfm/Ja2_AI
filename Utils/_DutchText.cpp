@@ -2147,6 +2147,8 @@ STR16 pAssignMenuStrings[] =
 	L"Train", // the merc is training
 	L"Move Item",	// move items	// TODO.Translate
 	L"Facility", // the merc is using/staffing a facility	// TODO.Translate
+	L"Uitrusting", // travnik: Auto-Restock (Squad Loadout)
+	L"Camouflage", // travnik: Camouflage (Squad Loadout)
 	L"Stop", // cancel this menu
 };
 
@@ -9089,6 +9091,43 @@ STR16	szInteractiveActionText[] =
 
 	L"%s drank from water tap",
 	L"The object is no longer available.",
+};
+
+// travnik: Auto-Restock + Camouflage (Squad Loadout)
+STR16	szSquadLoadoutText[] =
+{
+	L"%d huurling(en) aangevuld.",
+	L"Niets aan te vullen.",
+	L"%d huurling(en) gecamoufleerd.",
+	L"Geen geschikte camouflageset beschikbaar.",
+};
+
+// travnik: Squad Loadout sub-menu labels (Equipment then Camouflage)
+STR16	szSquadLoadoutMenuText[] =
+{
+	L"Magazijnen herladen (uit tassen)",
+	L"Magazijnen herladen (uit sector)",
+	L"Munitie aanvullen uit sector",
+	L"Annuleren",
+	L"Bos",
+	L"Woestijn",
+	L"Stad",
+	L"Zelfde camouflage",
+	L"Annuleren",
+};
+
+// travnik: Squad Loadout sub-menu descriptions (tooltips)
+STR16	szSquadLoadoutMenuDescText[] =
+{
+	L"Vult gedragen magazijnen aan met de eigen munitie van de huurling.",
+	L"Vult magazijnen en wapens aan uit de sector of een voertuig.",
+	L"Vult de gevechtslast (munitie, granaten, verbandtrommels, camouflage) aan uit de sector.",
+	L"Dit submenu sluiten.",
+	L"Bos-camouflage aanbrengen uit de best beschikbare bron.",
+	L"Woestijn-camouflage aanbrengen uit de best beschikbare bron.",
+	L"Stads-camouflage aanbrengen uit de best beschikbare bron.",
+	L"De huidige camouflage van elke huurling opnieuw aanbrengen.",
+	L"Dit submenu sluiten.",
 };
 
 #endif //DUTCH

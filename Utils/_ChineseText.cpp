@@ -2151,6 +2151,8 @@ STR16 pAssignMenuStrings[] =
 	L"训练",
 	L"搬运物品",	// move items
 	L"设施", // L"Facility", // the merc is using/staffing a facility //ham3.6
+	L"装备", // travnik: Auto-Restock (Squad Loadout)
+	L"伪装", // travnik: Camouflage (Squad Loadout)
 	L"取消",
 };
 
@@ -9083,6 +9085,43 @@ STR16	szInteractiveActionText[] =
 
 	L"%s drank from water tap",
 	L"The object is no longer available.",
+};
+
+// travnik: Auto-Restock + Camouflage (Squad Loadout)
+STR16	szSquadLoadoutText[] =
+{
+	L"%d 名雇佣兵已补给。",
+	L"无需补给。",
+	L"%d 名雇佣兵已伪装。",
+	L"无合适的伪装工具。",
+};
+
+// travnik: Squad Loadout sub-menu labels (Equipment then Camouflage)
+STR16	szSquadLoadoutMenuText[] =
+{
+	L"补充弹匣（从背包）",
+	L"补充弹匣（从区域）",
+	L"从区域补充弹药",
+	L"取消",
+	L"丛林",
+	L"沙漠",
+	L"城市",
+	L"相同伪装",
+	L"取消",
+};
+
+// travnik: Squad Loadout sub-menu descriptions (tooltips)
+STR16	szSquadLoadoutMenuDescText[] =
+{
+	L"用雇佣兵自带的弹药补满随身弹匣。",
+	L"从区域或载具补充弹匣和武器。",
+	L"从区域补充战斗携行（弹药、手雷、医疗包、伪装）。",
+	L"关闭此子菜单。",
+	L"从最佳可用来源施加丛林伪装。",
+	L"从最佳可用来源施加沙漠伪装。",
+	L"从最佳可用来源施加城市伪装。",
+	L"重新施加每名雇佣兵当前的伪装类型。",
+	L"关闭此子菜单。",
 };
 
 #endif //CHINESE

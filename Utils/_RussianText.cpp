@@ -2150,6 +2150,8 @@ STR16 pAssignMenuStrings[] =
 	L"Обучение", // the merc is training
 	L"Носильщик",	// move items
 	L"Занятия", // the merc is using/staffing a facility	//Facility
+	L"Снаряжение", // travnik: Auto-Restock (Squad Loadout)
+	L"Камуфляж", // travnik: Camouflage (Squad Loadout)
 	L"Отмена", // cancel this menu
 };
 
@@ -9087,6 +9089,43 @@ STR16	szInteractiveActionText[] =
 
 	L"%s попил из-под крана",
 	L"Объект больше не доступен.",
+};
+
+// travnik: Auto-Restock + Camouflage (Squad Loadout)
+STR16	szSquadLoadoutText[] =
+{
+	L"Пополнено бойцов: %d.",
+	L"Нечего пополнять.",
+	L"Замаскировано бойцов: %d.",
+	L"Нет подходящего набора камуфляжа.",
+};
+
+// travnik: Squad Loadout sub-menu labels (Equipment then Camouflage)
+STR16	szSquadLoadoutMenuText[] =
+{
+	L"Дозарядить магазины (из рюкзаков)",
+	L"Дозарядить магазины (из сектора)",
+	L"Пополнить БК из сектора",
+	L"Отмена",
+	L"Лес",
+	L"Пустыня",
+	L"Город",
+	L"Такой же камуфляж",
+	L"Отмена",
+};
+
+// travnik: Squad Loadout sub-menu descriptions (tooltips)
+STR16	szSquadLoadoutMenuDescText[] =
+{
+	L"Дозарядить носимые магазины из боеприпасов самого бойца.",
+	L"Дозарядить магазины и оружие из сектора или транспорта.",
+	L"Пополнить БК (патроны, гранаты, аптечки, камуфляж) из сектора.",
+	L"Закрыть это подменю.",
+	L"Нанести лесной камуфляж из лучшего доступного источника.",
+	L"Нанести пустынный камуфляж из лучшего доступного источника.",
+	L"Нанести городской камуфляж из лучшего доступного источника.",
+	L"Повторно нанести текущий камуфляж каждого бойца.",
+	L"Закрыть это подменю.",
 };
 
 // sevenfm_AI: compile-time string-table size guards

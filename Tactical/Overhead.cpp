@@ -132,6 +132,8 @@
 #include "Feature/WireFencePathing/WireFencePathing.h"
 #include "Feature/CampaignMod/CampaignMod.h"
 #include "Feature/CampaignLog/CampaignLog.h"
+// travnik: invalidate the Squad Loadout availability cache when combat starts.
+#include "Feature/SquadLoadout/SquadLoadout.h"
 
 // OJW - 20090419
 UINT8   giMAXIMUM_NUMBER_OF_PLAYER_MERCS = CODE_MAXIMUM_NUMBER_OF_PLAYER_MERCS;
@@ -7123,6 +7125,10 @@ void EnterCombatMode( UINT8 ubStartingTeam )
     }
 
     CommonEnterCombatModeCode( );
+
+    // travnik: combat start changes SectorOursAndPeaceful(), which the availability
+    // cache cannot see through its selection signature - drop it.
+    SquadLoadout::InvalidateQueryCache();
 
     DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"EnterCombatMode continuing...");
 

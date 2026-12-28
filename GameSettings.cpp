@@ -37,6 +37,9 @@
 
 #include "Map Information.h"
 
+// travnik: reload the Squad Loadout XML config whenever the INI options reload.
+#include "Feature/SquadLoadout/SquadLoadoutXml.h"
+
 #include <vfs/Core/vfs.h>
 #include <vfs/Core/vfs_file_raii.h>
 #include <vfs/Core/File/vfs_file.h>
@@ -756,6 +759,19 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fContainerLootMaxItemCoolnessBonus = iniReader.ReadFloat("Tactical container loot", "LOOT_MAX_ITEM_COOLNESS_BONUS", 2.0f, 0.0f, 10.0f);
 	gGameExternalOptions.fContainerLootMoneyProgressScale = iniReader.ReadFloat("Tactical container loot", "LOOT_MONEY_PROGRESS_SCALE", 0.5f, 0.0f, 10.0f);
 	gGameExternalOptions.fContainerLootEmptyChanceScale = iniReader.ReadFloat("Tactical container loot", "LOOT_EMPTY_CHANCE_SCALE", 1.0f, 0.0f, 10.0f);
+
+	// travnik: Auto-Restock + Camouflage (Squad Loadout) options
+	// travnik: master switch and the strategic-screen restock hotkey (format "CTRL|R").
+	gGameExternalOptions.fEnableSquadLoadout = iniReader.ReadBoolean("Squad Loadout", "ENABLE_SQUAD_LOADOUT", TRUE, false);
+	{
+		STRING512 sRestockKeyBuffer;
+		iniReader.ReadString("Squad Loadout", "RESTOCK_KEY", "CTRL|R", sRestockKeyBuffer, _countof(sRestockKeyBuffer));
+		gGameExternalOptions.iSquadLoadoutRestockKey = ParseKeyString(sRestockKeyBuffer);
+	}
+
+	// travnik: re-read the SquadLoadout.xml on every INI reload, so editing it
+	// (or a previously missing file) is picked up without restarting the game.
+	SquadLoadoutXml::EnsureLoaded(TRUE);
 
 	//################# System Limit Settings #################
 

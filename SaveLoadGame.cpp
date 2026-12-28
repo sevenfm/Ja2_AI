@@ -141,6 +141,8 @@
 #include "Feature/SaveSections/SaveSections.h"
 #include "Feature/CampaignMod/CampaignMod.h"
 #include "Feature/CampaignLog/CampaignLog.h"
+// travnik: invalidate the Squad Loadout availability cache after loading.
+#include "Feature/SquadLoadout/SquadLoadout.h"
 #include "Ambient Control.h"		// added by Flugente for HandleNewSectorAmbience(...)
 
 /////////////////////////////////////////////////////
@@ -4071,6 +4073,10 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	// travnik: begin - reset all section-backed features before reading (no-tail saves keep defaults).
 	SaveSections::ResetAll();
 	// travnik: end
+
+	// travnik: the selection signature cannot see inventory changes from a loaded
+	// save, so drop the Squad Loadout availability cache.
+	SquadLoadout::InvalidateQueryCache();
 
 	TrashAllSoldiers( );
 

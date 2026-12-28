@@ -953,6 +953,38 @@ enum
 	TEXT_NUM_INTERACTIVE_ACTION_STR
 };
 
+// travnik: Auto-Restock + Camouflage (Squad Loadout). Indexes into szSquadLoadoutText[].
+enum
+{
+	SLD_RESTOCK_DONE = 0,		// "%d mercs restocked"
+	SLD_RESTOCK_NOTHING,		// "Nothing to restock"
+	SLD_CAMO_DONE,				// "%d mercs camouflaged"
+	SLD_CAMO_NOTHING,			// "No suitable camo kit"
+
+	TEXT_NUM_SQUAD_LOADOUT_STR
+};
+
+// travnik: Squad Loadout sub-menu labels (Equipment / Camouflage). Indexes into
+// szSquadLoadoutMenuText[] and szSquadLoadoutMenuDescText[].
+enum
+{
+	SLD_MENU_EQUIP_RELOAD_PACKS = 0,	// Equipment: reload magazines from packs
+	SLD_MENU_EQUIP_RELOAD_SECTOR,		// Equipment: reload magazines from sector
+	SLD_MENU_EQUIP_AMMO_SECTOR,			// Equipment: restock ammo from sector
+	SLD_MENU_EQUIP_CANCEL,				// Equipment: cancel / back
+
+	SLD_MENU_CAMO_JUNGLE,				// Camouflage: jungle
+	SLD_MENU_CAMO_DESERT,				// Camouflage: desert
+	SLD_MENU_CAMO_URBAN,				// Camouflage: urban
+	SLD_MENU_CAMO_SAME,					// Camouflage: same as current
+	SLD_MENU_CAMO_CANCEL,				// Camouflage: cancel / back
+
+	TEXT_NUM_SQUAD_LOADOUT_MENU_STR
+};
+
+extern STR16	szSquadLoadoutMenuText[];
+extern STR16	szSquadLoadoutMenuDescText[];
+
 enum
 {
 	STR_INV_ARM_BLOWUP_AP,
@@ -2930,4 +2962,6 @@ extern STR16	szIMPGearWebSiteText[];
 extern STR16	szIMPGearPocketText[];
 // travnik: interactive actions - Flugente port (r8278)
 extern STR16	szInteractiveActionText[];
+// travnik: Auto-Restock + Camouflage (Squad Loadout)
+extern STR16	szSquadLoadoutText[];
 void this_is_the_Ja25RussianText_public_symbol(void);

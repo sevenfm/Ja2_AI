@@ -77,6 +77,10 @@ class SOLDIERTYPE;
 // HEADROCK HAM 3.5: Include Facility data
 #include "Facilities.h"
 
+// travnik: Auto-Restock + Camouflage (Squad Loadout)
+#include "Feature/SquadLoadout/SquadLoadout.h"
+#include "Feature/SquadLoadout/SquadLoadoutMenu.h"
+
 // travnik: расчет выкупа за военнопленных
 #include "PrisonerRansom.h"
 
@@ -8527,6 +8531,22 @@ void HandleShadingOfLinesForAssignmentMenus( void )
 	g_StrategicMilitiaCall.HandleShadingOfLinesForRadioMenu(pSoldier);
 	g_StrategicMilitiaCall.HandleShadingOfLinesForRadioSectorMenu();
 	g_StrategicMilitiaCall.HandleShadingOfLinesForRadioNumberMenu();
+
+	// travnik: the Squad Loadout entries only work on the strategic screen, and
+	// only when the feature is enabled and a suitable merc is selected. Grey them
+	// out otherwise so the entries never sit there looking clickable while doing
+	// nothing (disabled feature, in transit, in combat, tactical, enemy sector).
+	if( guiCurrentScreen == MAP_SCREEN && SquadLoadout::HasUsableSelectedMercs( ) )
+	{
+		UnShadeStringInBox( ghAssignmentBox, ASSIGN_MENU_EQUIPMENT );
+		UnShadeStringInBox( ghAssignmentBox, ASSIGN_MENU_CAMO );
+	}
+	else
+	{
+		ShadeStringInBox( ghAssignmentBox, ASSIGN_MENU_EQUIPMENT );
+		ShadeStringInBox( ghAssignmentBox, ASSIGN_MENU_CAMO );
+	}
+
 }
 
 
@@ -8582,6 +8602,8 @@ void DetermineWhichAssignmentMenusCanBeShown( void )
 		fShowRadioMenu = FALSE;
 		fShowRadioSectorMenu = FALSE;
 		fShowRadioNumberMenu = FALSE;
+		// travnik: reset Squad Loadout sub-menus
+		g_SquadLoadoutMenu.CloseAll( );
 
 		// destroy mask, if needed
 		CreateDestroyScreenMaskForAssignmentAndContractMenus( );
@@ -8604,6 +8626,8 @@ void DetermineWhichAssignmentMenusCanBeShown( void )
 		CreateDestroyMouseRegionsForRadioMenu( );
 		CreateDestroyMouseRegionsForRadioSectorMenu( );
 		CreateDestroyMouseRegionsForRadioNumberMenu( );
+		// travnik: Squad Loadout sub-menus
+		g_SquadLoadoutMenu.CreateDestroyRegions( );
 
 		// hide all boxes being shown
 		if ( IsBoxShown( ghEpcBox ) )
@@ -8699,6 +8723,8 @@ void DetermineWhichAssignmentMenusCanBeShown( void )
 			fTeamPanelDirty = TRUE;
 			gfRenderPBInterface = TRUE;
 		}
+		// travnik: Squad Loadout sub-menus
+		g_SquadLoadoutMenu.HideBoxes( );
 		// do we really want ot hide this box?
 		if( fShowContractMenu == FALSE )
 		{
@@ -8737,6 +8763,8 @@ void DetermineWhichAssignmentMenusCanBeShown( void )
 	CreateDestroyMouseRegionsForRadioMenu( );
 	CreateDestroyMouseRegionsForRadioSectorMenu( );
 	CreateDestroyMouseRegionsForRadioNumberMenu( );
+	// travnik: Squad Loadout sub-menus
+	g_SquadLoadoutMenu.CreateDestroyRegions( );
 
 	UINT16 usSelectedCharacter = gCharactersList[bSelectedInfoChar].usSolID;
 	if (usSelectedCharacter < NOBODY && 
@@ -8996,6 +9024,9 @@ void DetermineWhichAssignmentMenusCanBeShown( void )
 			gfRenderPBInterface = TRUE;
 		}
 	}
+
+	// travnik: Squad Loadout "Equipment" / "Camouflage" sub-menus
+	g_SquadLoadoutMenu.ShowHideBoxes( );
 }
 
 
@@ -9073,6 +9104,11 @@ void ClearScreenMaskForMapScreenExit( void )
 	// reset show assignment menu
 	fShowAssignmentMenu = FALSE;
 
+	// travnik: also reset the Squad Loadout sub-menus, otherwise the mouse
+	// regions are destroyed but the flags stay TRUE and the sub-menu hangs around
+	// (and blocks the main menu) after returning to the map screen.
+	g_SquadLoadoutMenu.CloseAll( );
+
 	// update the assignment positions
 	UpdateMapScreenAssignmentPositions( );
 
@@ -9097,6 +9133,8 @@ void ClearScreenMaskForMapScreenExit( void )
 	CreateDestroyMouseRegionsForRadioMenu( );
 	CreateDestroyMouseRegionsForRadioSectorMenu( );
 	CreateDestroyMouseRegionsForRadioNumberMenu( );
+	// travnik: Squad Loadout sub-menus
+	g_SquadLoadoutMenu.CreateDestroyRegions( );
 }
 
 void CreateDestroyMouseRegions( void )
@@ -10032,7 +10070,8 @@ void CreateDestroyMouseRegionsForSnitchSectorMenu( void )
 	}
 }
 
-static void DefineRadioBoxRegions( INT32 hBox, MOUSE_REGION *pRegions, MOUSE_CALLBACK pMvtCallback, MOUSE_CALLBACK pBtnCallback )
+// travnik: no longer static - the Squad Loadout sub-menu controller reuses it.
+void DefineRadioBoxRegions( INT32 hBox, MOUSE_REGION *pRegions, MOUSE_CALLBACK pMvtCallback, MOUSE_CALLBACK pBtnCallback )
 {
 	SGPPoint pPosition;
 	SGPRect pDimensions;
@@ -10056,7 +10095,8 @@ static void DefineRadioBoxRegions( INT32 hBox, MOUSE_REGION *pRegions, MOUSE_CAL
 	UnHighLightBox( hBox );
 }
 
-static void RemoveRadioBoxRegions( INT32 hBox, MOUSE_REGION *pRegions, UINT32 uiNumRegions )
+// travnik: no longer static - the Squad Loadout sub-menu controller reuses it.
+void RemoveRadioBoxRegions( INT32 hBox, MOUSE_REGION *pRegions, UINT32 uiNumRegions )
 {
 	for( UINT32 iCounter = 0; iCounter < uiNumRegions; iCounter++ )
 	{
@@ -11519,6 +11559,8 @@ void SetShowAllMenus( BOOLEAN fShowMenu )
 	fShowRepairMenu = fShowMenu;
 	fShowMoveItemMenu = fShowMenu;
 	fShowSnitchMenu = fShowMenu;
+	// travnik: Squad Loadout sub-menus
+	g_SquadLoadoutMenu.SetShown( fShowMenu );
 }
 
 void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
@@ -11533,7 +11575,7 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
 	{
 		// HEADROCK HAM 3.6: Added facility menu.
-		if( ( fShowAttributeMenu )||( fShowTrainingMenu ) || ( fShowRepairMenu ) || fShowMoveItemMenu || ( fShowVehicleMenu ) ||( fShowSquadMenu ) || ( fShowFacilityMenu ) || ( fShowFacilityAssignmentMenu ) || ( fShowSnitchMenu ) || ( fShowRadioMenu ) )
+		if( ( fShowAttributeMenu )||( fShowTrainingMenu ) || ( fShowRepairMenu ) || fShowMoveItemMenu || ( fShowVehicleMenu ) ||( fShowSquadMenu ) || ( fShowFacilityMenu ) || ( fShowFacilityAssignmentMenu ) || ( fShowSnitchMenu ) || ( fShowRadioMenu ) || g_SquadLoadoutMenu.IsAnyShown( ) )	// travnik: also treat an open Squad Loadout sub-menu as a menu being open
 		{
 			return;
 		}
@@ -12029,6 +12071,49 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 					// reset list of characters
 					//ResetSelectedListForMapScreen( );
 				break;
+
+				// travnik: Auto-Restock (Squad Loadout) sub-menu.
+				case( ASSIGN_MENU_EQUIPMENT ):
+					// travnik: strategic screen only - the sector inventory pool and the
+					// map-screen merc selection are not available in tactical.
+					if( guiCurrentScreen == MAP_SCREEN && SquadLoadout::IsEnabled( ) )
+					{
+						g_SquadLoadoutMenu.OpenEquip( );
+						DetermineBoxPositions( );
+						fShowSquadMenu = FALSE;
+						fShowVehicleMenu = FALSE;
+						fShowRepairMenu = FALSE;
+						fShowTrainingMenu = FALSE;
+						fShowMoveItemMenu = FALSE;
+						fShowFacilityMenu = FALSE;
+						fShowSnitchMenu = FALSE;
+						fShowRadioMenu = FALSE;
+
+						fTeamPanelDirty = TRUE;
+						fMapScreenBottomDirty = TRUE;
+					}
+				break;
+
+				// travnik: Camouflage (Squad Loadout) sub-menu.
+				case( ASSIGN_MENU_CAMO ):
+					// travnik: strategic screen only (see ASSIGN_MENU_EQUIPMENT).
+					if( guiCurrentScreen == MAP_SCREEN && SquadLoadout::IsEnabled( ) )
+					{
+						g_SquadLoadoutMenu.OpenCamo( );
+						DetermineBoxPositions( );
+						fShowSquadMenu = FALSE;
+						fShowVehicleMenu = FALSE;
+						fShowRepairMenu = FALSE;
+						fShowTrainingMenu = FALSE;
+						fShowMoveItemMenu = FALSE;
+						fShowFacilityMenu = FALSE;
+						fShowSnitchMenu = FALSE;
+						fShowRadioMenu = FALSE;
+
+						fTeamPanelDirty = TRUE;
+						fMapScreenBottomDirty = TRUE;
+					}
+				break;
 			}
 		}
 		gfRenderPBInterface = TRUE;
@@ -12037,7 +12122,7 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 	else if( iReason & MSYS_CALLBACK_REASON_RBUTTON_UP )
 	{
 		// HEADROCK HAM 3.6: Added facility menu
-		if( ( fShowAttributeMenu )||( fShowTrainingMenu ) || ( fShowRepairMenu ) || fShowMoveItemMenu || ( fShowVehicleMenu ) ||( fShowSquadMenu ) || ( fShowFacilityMenu ) || ( fShowFacilityAssignmentMenu ) || ( fShowSnitchMenu ) || ( fShowRadioMenu ) )
+		if( ( fShowAttributeMenu )||( fShowTrainingMenu ) || ( fShowRepairMenu ) || fShowMoveItemMenu || ( fShowVehicleMenu ) ||( fShowSquadMenu ) || ( fShowFacilityMenu ) || ( fShowFacilityAssignmentMenu ) || ( fShowSnitchMenu ) || ( fShowRadioMenu ) || g_SquadLoadoutMenu.IsAnyShown( ) )	// travnik: also treat an open Squad Loadout sub-menu as a menu being open
 		{
 			fShowRadioMenu = FALSE;
 			fShowRadioSectorMenu = FALSE;
@@ -12050,6 +12135,8 @@ void AssignmentMenuBtnCallback( MOUSE_REGION * pRegion, INT32 iReason )
 			fShowSquadMenu = FALSE;
 			fShowFacilityMenu = FALSE; // Added facilities
 			fShowFacilityAssignmentMenu = FALSE; // Sub-menu for facilities
+			// travnik: Squad Loadout sub-menus
+			g_SquadLoadoutMenu.CloseAll( );
 
 			// rerender tactical stuff
 			gfRenderPBInterface = TRUE;
@@ -12075,6 +12162,8 @@ void RestorePopUpBoxes( void )
 	VehiclePosition.iX = OrigVehiclePosition.iX;
 	FacilityPosition.iX = OrigFacilityPosition.iX;
 	FacilityAssignmentPosition.iX = OrigFacilityAssignmentPosition.iX;
+	// travnik: Squad Loadout sub-menus
+	g_SquadLoadoutMenu.RestorePositions( );
 
 	return;
 }
@@ -13029,6 +13118,8 @@ BOOLEAN CreateDestroyAssignmentPopUpBoxes( void )
 		CreateSnitchBox( );
 		CreateSnitchToggleBox( );
 		CreateSnitchSectorBox( );
+		// travnik: Squad Loadout sub-menus
+		g_SquadLoadoutMenu.CreateBoxes( );
 		g_StrategicMilitiaCall.CreateRadioBox();
 		g_StrategicMilitiaCall.CreateRadioSectorBox();
 		g_StrategicMilitiaCall.CreateRadioNumberBox();
@@ -13084,6 +13175,8 @@ BOOLEAN CreateDestroyAssignmentPopUpBoxes( void )
 		RemoveBox(ghSnitchSectorBox);
 		ghSnitchSectorBox = -1;
 
+		// travnik: remove Squad Loadout sub-menus
+		g_SquadLoadoutMenu.CloseBoxes( );
 		g_StrategicMilitiaCall.CloseAllMenus();
 
 		fCreated = FALSE;
@@ -13243,6 +13336,9 @@ void DetermineBoxPositions( void )
 			SetBoxPosition( ghSnitchSectorBox, pNewPoint );
 		}
 	}
+
+	// travnik: Squad Loadout sub-menus
+	g_SquadLoadoutMenu.PositionMenus( gsAssignmentBoxesX, gsAssignmentBoxesY );
 
 	if ((fShowRadioMenu == TRUE) && (g_StrategicMilitiaCall.GetRadioBoxID() != -1))
 	{
@@ -14761,6 +14857,17 @@ BOOLEAN HandleAssignmentExpansionAndHighLightForAssignMenu( SOLDIERTYPE *pSoldie
 	{
 		// highlight the radio line in the previous menu
 		HighLightBoxLine( ghAssignmentBox, ASSIGN_MENU_RADIO_SCAN );
+		return( TRUE );
+	}
+	// travnik: Squad Loadout sub-menus - keep the parent line highlighted.
+	else if( g_SquadLoadoutMenu.IsEquipShown( ) )
+	{
+		HighLightBoxLine( ghAssignmentBox, ASSIGN_MENU_EQUIPMENT );
+		return( TRUE );
+	}
+	else if( g_SquadLoadoutMenu.IsCamoShown( ) )
+	{
+		HighLightBoxLine( ghAssignmentBox, ASSIGN_MENU_CAMO );
 		return( TRUE );
 	}
 	return( FALSE );

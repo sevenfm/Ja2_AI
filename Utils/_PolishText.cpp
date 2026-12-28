@@ -2159,6 +2159,8 @@ STR16 pAssignMenuStrings[] =
 	L"Szkolenie", // the merc is training
 	L"Move Item",	// move items	// TODO.Translate
 	L"Facility", // the merc is using/staffing a facility	// TODO.Translate
+	L"Wyposażenie", // travnik: Auto-Restock (Squad Loadout)
+	L"Kamuflaż", // travnik: Camouflage (Squad Loadout)
 	L"Anuluj", // cancel this menu
 };
 
@@ -9099,6 +9101,43 @@ STR16	szInteractiveActionText[] =
 
 	L"%s drank from water tap",
 	L"The object is no longer available.",
+};
+
+// travnik: Auto-Restock + Camouflage (Squad Loadout)
+STR16	szSquadLoadoutText[] =
+{
+	L"%d najemnik(ów) uzupełnionych.",
+	L"Nic do uzupełnienia.",
+	L"%d najemnik(ów) zamaskowanych.",
+	L"Brak odpowiedniego zestawu kamuflażu.",
+};
+
+// travnik: Squad Loadout sub-menu labels (Equipment then Camouflage)
+STR16	szSquadLoadoutMenuText[] =
+{
+	L"Przeładuj magazynki (z plecaków)",
+	L"Przeładuj magazynki (z sektora)",
+	L"Uzupełnij amunicję z sektora",
+	L"Anuluj",
+	L"Las",
+	L"Pustynia",
+	L"Miasto",
+	L"Taki sam kamuflaż",
+	L"Anuluj",
+};
+
+// travnik: Squad Loadout sub-menu descriptions (tooltips)
+STR16	szSquadLoadoutMenuDescText[] =
+{
+	L"Uzupełnia noszone magazynki amunicją własną najemnika.",
+	L"Uzupełnia magazynki i broń z sektora lub pojazdu.",
+	L"Uzupełnia ładunek bojowy (amunicja, granaty, apteczki, kamuflaż) z sektora.",
+	L"Zamknij to podmenu.",
+	L"Nałóż kamuflaż leśny z najlepszego dostępnego źródła.",
+	L"Nałóż kamuflaż pustynny z najlepszego dostępnego źródła.",
+	L"Nałóż kamuflaż miejski z najlepszego dostępnego źródła.",
+	L"Ponownie nałóż aktualny kamuflaż każdego najemnika.",
+	L"Zamknij to podmenu.",
 };
 
 #endif //POLISH

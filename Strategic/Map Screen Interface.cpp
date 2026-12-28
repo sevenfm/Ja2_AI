@@ -36,6 +36,7 @@
 	#include "GameSettings.h"
 	#include "Campaign Types.h"
 	#include "Map Screen Interface Map Inventory.h"
+#include "Feature/SquadLoadout/SquadLoadoutMenu.h"
 	#include "strategic.h"
 	#include "Keys.h"
 	#include "Soldier macros.h"
@@ -926,6 +927,11 @@ void RestoreBackgroundForAssignmentGlowRegionList( void )
 					ForceUpDateOfBox( ghRadioNumberBox );
 				}
 			}
+		}
+		// travnik: Squad Loadout sub-menus (Auto-Restock + Camouflage)
+		else if( g_SquadLoadoutMenu.IsAnyShown( ) )
+		{
+			g_SquadLoadoutMenu.ForceUpdate( );
 		}
 	}
 

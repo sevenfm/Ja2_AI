@@ -2156,6 +2156,8 @@ STR16 pAssignMenuStrings[] =
 	L"Formation", // the merc is training
 	L"Dépl obj.",	// move items
 	L"Affectat.", // the merc is using/staffing a facility
+	L"Équipement", // travnik: Auto-Restock (Squad Loadout)
+	L"Camouflage", // travnik: Camouflage (Squad Loadout)
 	L"Annuler", // cancel this menu
 };
 
@@ -9071,6 +9073,43 @@ STR16	szInteractiveActionText[] =
 
 	L"%s drank from water tap",
 	L"The object is no longer available.",
+};
+
+// travnik: Auto-Restock + Camouflage (Squad Loadout)
+STR16	szSquadLoadoutText[] =
+{
+	L"%d merc(s) réapprovisionné(s).",
+	L"Rien à réapprovisionner.",
+	L"%d merc(s) camouflé(s).",
+	L"Aucun kit de camouflage adapté disponible.",
+};
+
+// travnik: Squad Loadout sub-menu labels (Equipment then Camouflage)
+STR16	szSquadLoadoutMenuText[] =
+{
+	L"Recharger les chargeurs (sacs)",
+	L"Recharger les chargeurs (secteur)",
+	L"Réapprovisionner munitions (secteur)",
+	L"Annuler",
+	L"Forêt",
+	L"Désert",
+	L"Ville",
+	L"Même camouflage",
+	L"Annuler",
+};
+
+// travnik: Squad Loadout sub-menu descriptions (tooltips)
+STR16	szSquadLoadoutMenuDescText[] =
+{
+	L"Complète les chargeurs transportés avec les munitions du mercenaire.",
+	L"Complète les chargeurs et armes depuis le secteur ou un véhicule.",
+	L"Réapprovisionne la charge de combat (munitions, grenades, trousses de soin, camouflage) depuis le secteur.",
+	L"Fermer ce sous-menu.",
+	L"Appliquer le camouflage forêt depuis la meilleure source disponible.",
+	L"Appliquer le camouflage désert depuis la meilleure source disponible.",
+	L"Appliquer le camouflage urbain depuis la meilleure source disponible.",
+	L"Réappliquer le camouflage actuel de chaque mercenaire.",
+	L"Fermer ce sous-menu.",
 };
 
 #endif //FRENCH
