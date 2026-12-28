@@ -2010,31 +2010,43 @@ void HandleRPCDescriptionOfSector( INT16 sSectorX, INT16 sSectorY, INT16 sSector
 }
 
 
-// travnik: проверка «юнит, находящийся в секторе, имеет корректную клетку».
-// Вынесена из двух одинаковых Assert'ов SetCurrentWorldSector, чтобы в тексте ассерта
-// было видно, какой именно юнит его сломал (текст пишется на экран ошибки и в Profiles\assert.log).
-#ifdef _DEBUG
+// travnik: "is this in-sector soldier on a valid grid" check, shared by the placement assert and
+// the "sector still has unplaced player mercs" check. The caller reports each soldier's state so
+// the assert text (error screen and Profiles\assert.log) shows exactly which unit broke placement.
 static BOOLEAN IsSoldierGridNoValidInSector( const SOLDIERTYPE *pSoldier )
 {
-	// travnik: неактивные и не находящиеся в секторе юниты нас не интересуют
+	// travnik: inactive soldiers and soldiers not in a sector are not our concern
 	if ( !pSoldier->bActive || !pSoldier->bInSector )
 		return TRUE;
 
-	// travnik: мёртвых юнитов движок сам переносит в NOWHERE
-	if ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD )
+	// travnik: dead soldiers are moved to NOWHERE by the engine
+	if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD ) || pSoldier->stats.bLife == 0 )
 		return TRUE;
 
-	// travnik: пассажиры машин (в т.ч. вертолёта) сидят в NOWHERE - это нормальное состояние
-	if ( pSoldier->bAssignment == VEHICLE )
+	// travnik: squads moving between sectors (fBetweenSectors / IN_TRANSIT / ASSIGNMENT_DEAD),
+	// as well as vehicle passengers and drivers, are in NOWHERE by design
+	if ( pSoldier->flags.fBetweenSectors
+		|| pSoldier->bAssignment == IN_TRANSIT
+		|| pSoldier->bAssignment == ASSIGNMENT_DEAD
+		|| pSoldier->bAssignment == VEHICLE
+		|| ( pSoldier->flags.uiStatusFlags & ( SOLDIER_DRIVER | SOLDIER_PASSENGER ) ) )
 		return TRUE;
 
-	return ( !TileIsOutOfBounds( pSoldier->sGridNo ) || pSoldier->bVehicleID == iHelicopterVehicleId );
+	// travnik: the vehicle itself (e.g. the helicopter) with a valid ID is also in NOWHERE by design.
+	// Check bVehicleID only for a SOLDIER_VEHICLE and only when iHelicopterVehicleId is valid -
+	// otherwise foot soldiers with bVehicleID == 0 matched the helicopter (0 == 0)
+	if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
+		&& iHelicopterVehicleId != -1 && pSoldier->bVehicleID == iHelicopterVehicleId )
+		return TRUE;
+
+	return ( !TileIsOutOfBounds( pSoldier->sGridNo ) );
 }
 
-// travnik: компактное описание состояния юнита для диагностических сообщений ассертов.
-// Собираем через std::ostringstream, а не printf: широкие строки (%S) с кириллицей ломаются
-// на текущей ANSI-locale и текст теряется. Имя берём как utf-8 (GetNameS), мелкие целые
-// приводим к INT32, иначе ostream печатает их как символы.
+#ifdef _DEBUG
+// travnik: compact soldier state text for assert diagnostics.
+// Built with std::ostringstream, not printf: wide strings (%S) with Cyrillic break under the
+// current ANSI locale and the text is lost. The name is taken as utf-8 (GetNameS); small ints
+// are cast to INT32, otherwise ostream prints them as characters.
 static std::string GetSoldierStateText( SOLDIERTYPE *pSoldier )
 {
 	std::ostringstream state;
@@ -2055,14 +2067,14 @@ static std::string GetSoldierStateText( SOLDIERTYPE *pSoldier )
 }
 #endif
 
-// travnik: единая точка проверки gridNo для всех юнитов после (пере)входа в сектор.
-// Проверяем только юнитов, реально относящихся к загружаемому сектору: у отрядов, оставшихся
-// в другом секторе, bInSector остаётся TRUE (устаревший флаг после RemoveMercsInSector()),
-// а gridNo уже сброшен - это нормальное состояние, а не ошибка размещения.
+// travnik: single gridNo check point for all soldiers after (re)entering a sector.
+// Only soldiers that actually belong to the sector being loaded are checked: squads left in
+// another sector keep bInSector == TRUE (a stale flag after RemoveMercsInSector()) while their
+// gridNo is already cleared - that is a normal state, not a placement error.
 static void AssertAllSoldiersPlacedInSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 {
 #ifndef _DEBUG
-	// travnik: в Release ассерты выключены, проверка не нужна
+	// travnik: in Release the asserts are disabled, no check needed
 	(void)sMapX;
 	(void)sMapY;
 	(void)bMapZ;
@@ -2078,7 +2090,7 @@ static void AssertAllSoldiersPlacedInSector( INT16 sMapX, INT16 sMapY, INT8 bMap
 		if ( !pSoldier->bActive || !pSoldier->bInSector )
 			continue;
 
-		// travnik: если юнит не в том секторе, который грузим - bInSector у него устарел, пропускаем
+		// travnik: a soldier not in the sector being loaded has a stale bInSector - skip it
 		if ( pSoldier->sSectorX != sMapX || pSoldier->sSectorY != sMapY || pSoldier->bSectorZ != bMapZ )
 		{
 			foreignSectorReport << "\n   " << GetSoldierStateText( pSoldier );
@@ -2094,12 +2106,12 @@ static void AssertAllSoldiersPlacedInSector( INT16 sMapX, INT16 sMapY, INT8 bMap
 
 	if ( !foreignSectorReport.str().empty() )
 	{
-		// travnik: это не ошибка, поэтому только пишем в Profiles\assert.log (без остановки игры)
+		// travnik: not an error, so only write to Profiles\assert.log (without stopping the game)
 		std::ostringstream text;
 		text << "sector " << sMapX << "," << sMapY << "," << (INT32)bMapZ
 			<< " loaded, but these soldiers still have bInSector=1 from another sector:"
 			<< foreignSectorReport.str();
-		LogAssertDiagnostic( text.str().c_str() );
+		sgp::LogAssertDiagnostic( text.str().c_str() );
 	}
 
 	if ( fFoundProblem )
@@ -2109,37 +2121,32 @@ static void AssertAllSoldiersPlacedInSector( INT16 sMapX, INT16 sMapY, INT8 bMap
 			<< " world=" << gWorldSectorX << "," << gWorldSectorY << "," << (INT32)gbWorldSectorZ
 			<< problemReport.str();
 
-		// travnik: сообщение попадает на экран ошибки и в Profiles\assert.log
+		// travnik: the message goes to the error screen and to Profiles\assert.log
 		AssertMsg( 0, text.str().c_str() );
 	}
 #endif
 }
 
 
-// travnik: есть ли в секторе бойцы игрока, которые по данным стратегии в нём находятся,
-// но не выставлены на тактическую карту (sGridNo = NOWHERE). Такое бывает, когда отряд
-// остался в секторе, а его сняли с сетки при загрузке другого сектора (RemoveMercsInSector).
-// В этом случае нельзя использовать быстрый путь "сектор уже загружен" - он не расставляет бойцов.
+// travnik: does the sector still have player mercs that strategy places here but that are not
+// deployed on the tactical map (sGridNo = NOWHERE)? That happens when a squad stayed in the
+// sector but was removed from the grid while loading another sector (RemoveMercsInSector).
+// In that case the "sector already loaded" fast path must not be used - it does not place mercs.
 static BOOLEAN SectorHasUnplacedPlayerMercs( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 {
 	for ( int i = 0; i < TOTAL_SOLDIERS; ++i )
 	{
 		SOLDIERTYPE *pSoldier = MercPtrs[i];
 
-		if ( !pSoldier->bActive || !pSoldier->bInSector || pSoldier->bTeam != OUR_TEAM )
+		if ( pSoldier->bTeam != OUR_TEAM )
 			continue;
 
 		if ( pSoldier->sSectorX != sMapX || pSoldier->sSectorY != sMapY || pSoldier->bSectorZ != bMapZ )
 			continue;
 
-		if ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD )
-			continue;
-
-		// travnik: пассажиры машин и вертолёта стоят в NOWHERE по правилам
-		if ( pSoldier->bAssignment == VEHICLE || pSoldier->bVehicleID == iHelicopterVehicleId )
-			continue;
-
-		if ( TileIsOutOfBounds( pSoldier->sGridNo ) )
+		// travnik: reuse the shared placement predicate (skips dead / in-transit / vehicle soldiers
+		// and returns FALSE only for a live foot soldier in this sector with an out-of-bounds grid)
+		if ( !IsSoldierGridNoValidInSector( pSoldier ) )
 			return TRUE;
 	}
 
@@ -2158,7 +2165,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 	if ( gfInSetCurrentWorldSector )
 	{
 #ifdef _DEBUG
-		LogAssertDiagnostic( "SetCurrentWorldSector: recursive call ignored" );
+		sgp::LogAssertDiagnostic( "SetCurrentWorldSector: recursive call ignored" );
 #endif
 		return( FALSE );
 	}
@@ -2185,7 +2192,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 		sectorText << "SetCurrentWorldSector: requested=" << sMapX << "," << sMapY << "," << (INT32)bMapZ
 			<< " selected=" << sSelMapX << "," << sSelMapY << "," << iCurrentMapSectorZ
 			<< " world=" << gWorldSectorX << "," << gWorldSectorY << "," << (INT32)gbWorldSectorZ;
-		LogAssertDiagnostic( sectorText.str().c_str() );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, sectorText.str().c_str() );
 	}
 #endif
 
@@ -2202,7 +2209,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 			std::ostringstream reloadText;
 			reloadText << "SetCurrentWorldSector: sector " << sMapX << "," << sMapY << "," << (INT32)bMapZ
 				<< " has unplaced player mercs, reloading sector";
-			LogAssertDiagnostic( reloadText.str().c_str() );
+			sgp::LogAssertDiagnostic( reloadText.str().c_str() );
 		}
 #endif
 		fRequestedSectorIsLoaded = FALSE;
@@ -2409,7 +2416,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 		else
 		{
 #ifdef _DEBUG
-			LogAssertDiagnostic( "SetCurrentWorldSector: EnterSector FAILED" );
+			sgp::LogAssertDiagnostic( "SetCurrentWorldSector: EnterSector FAILED" );
 #endif
 			return( FALSE );
 		}
@@ -2531,7 +2538,7 @@ void RemoveMercsInSector( )
 void PrepareLoadedSector()
 {
 #ifdef _DEBUG
-	LogAssertDiagnostic( "PrepareLoadedSector: begin" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "PrepareLoadedSector: begin" );
 #endif
 	// sevenfm_AI: reset per-battle reinforcement wave timers, militia origins, and arrival AP flags on sector load
 	Reinforcements::State::ResetForBattle();
@@ -3019,7 +3026,7 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 			<< " map=" << bFilename
 			<< " exists=" << ( MapExists( (UINT8 *)bFilename ) ? 1 : 0 )
 			<< " placeholder=" << ( MapExists( (UINT8 *)"Placeholder1.dat" ) ? 1 : 0 );
-		LogAssertDiagnostic( mapText.str().c_str() );
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, mapText.str().c_str() );
 	}
 #endif
 
@@ -3032,7 +3039,7 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 
 	CreateLoadingScreenProgressBar(TRUE);
 #ifdef _DEBUG
-	LogAssertDiagnostic( "EnterSector: progress bar created, calling LoadWorld" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "EnterSector: progress bar created, calling LoadWorld" );
 #endif
 	#ifdef JA2BETAVERSION
 	//set the font
@@ -3052,12 +3059,12 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 	if( !LoadWorld(bFilename) )
 	{
 #ifdef _DEBUG
-		LogAssertDiagnostic( "EnterSector: LoadWorld FAILED" );
+		sgp::LogAssertDiagnostic( "EnterSector: LoadWorld FAILED" );
 #endif
 		return( FALSE );
 	}
 #ifdef _DEBUG
-	LogAssertDiagnostic( "EnterSector: LoadWorld ok" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "EnterSector: LoadWorld ok" );
 #endif
 
 	// underground?
@@ -3081,7 +3088,7 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 		if( !LoadCurrentSectorsInformationFromTempItemsFile() )
 		{ //The integrity of the temp files have been compromised.  Boot out of the game after warning message.
 #ifdef _DEBUG
-			LogAssertDiagnostic( "EnterSector: LoadCurrentSectorsInformationFromTempItemsFile FAILED (temp file integrity)" );
+			sgp::LogAssertDiagnostic( "EnterSector: LoadCurrentSectorsInformationFromTempItemsFile FAILED (temp file integrity)" );
 #endif
 			InitExitGameDialogBecauseFileHackDetected();
 			return TRUE;
@@ -3135,7 +3142,7 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 	DebugQuestInfo(String("--- Enter Sector %s%s Level %d ---", pVertStrings[sSectorY], pHortStrings[sSectorX], bSectorZ));
 
 #ifdef _DEBUG
-	LogAssertDiagnostic( "EnterSector: completed" );
+	DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "EnterSector: completed" );
 #endif
 
 	return TRUE; //because the map was loaded.
@@ -6420,7 +6427,7 @@ BOOLEAN CheckAndHandleUnloadingOfCurrentWorld()
 			//don't change throughout this whole process which makes it necessary to do it this way.
 			guiCurrentScreen = MAP_SCREEN;
 			#ifdef _DEBUG
-				LogAssertDiagnostic( "TrashWorld call: CheckAndHandleUnloadingOfCurrentWorld autoresolve" );
+				DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld call: CheckAndHandleUnloadingOfCurrentWorld autoresolve" );
 			#endif
 			TrashWorld();
 			guiCurrentScreen = AUTORESOLVE_SCREEN;
@@ -6429,7 +6436,7 @@ BOOLEAN CheckAndHandleUnloadingOfCurrentWorld()
 	else
 	{
 		#ifdef _DEBUG
-			LogAssertDiagnostic( "TrashWorld call: CheckAndHandleUnloadingOfCurrentWorld" );
+			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld call: CheckAndHandleUnloadingOfCurrentWorld" );
 		#endif
 		TrashWorld();
 	}

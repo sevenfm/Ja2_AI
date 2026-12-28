@@ -1358,7 +1358,7 @@ BOOLEAN DeleteStructureFromWorld(STRUCTURE * pStructure)
 	if (TileIsOutOfBounds(pBaseStructure->sGridNo))
 	{
 #ifdef _DEBUG
-		LogAssertDiagnostic( "DeleteStructureFromWorld: invalid structure grid, skipped" );
+		sgp::LogAssertDiagnostic( "DeleteStructureFromWorld: invalid structure grid, skipped" );
 #endif
 		return(FALSE);
 	}
@@ -1665,7 +1665,7 @@ STRUCTURE* FindLastStructure(INT32 sGridNo, UINT32 fFlags)
 		if (++uiSearchGuard > MAX_STRUCTURE_SEARCH_STEPS)
 		{
 #ifdef _DEBUG
-			LogAssertDiagnostic( "FindLastStructure: structure list looks cyclic, aborting" );
+			sgp::LogAssertDiagnostic( "FindLastStructure: structure list looks cyclic, aborting" );
 #endif
 			return(NULL);
 		}
@@ -1718,7 +1718,7 @@ STRUCTURE * FindStructureByID(INT32 sGridNo, UINT16 usStructureID)
 		if (++uiSearchGuard > MAX_STRUCTURE_SEARCH_STEPS)
 		{
 #ifdef _DEBUG
-			LogAssertDiagnostic( "FindStructureByID: structure list looks cyclic, aborting" );
+			sgp::LogAssertDiagnostic( "FindStructureByID: structure list looks cyclic, aborting" );
 #endif
 			return(NULL);
 		}

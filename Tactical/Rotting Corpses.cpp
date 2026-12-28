@@ -716,38 +716,30 @@ void RemoveCorpse(INT32 iCorpseID)
 	// Remove!
 	gRottingCorpse[iCorpseID].fActivated = FALSE;
 
-	// travnik: структуру трупа удаляем по указателю из его level node и обнуляем ссылку,
-	// иначе DeleteAniTile удаляет её повторно (висячий указатель) и обход списка структур зависает
+	// travnik: delete the corpse structure through its own level node and clear the pointer.
+	// DeleteAniTile() would otherwise remove it a second time (dangling pointer) and the
+	// structure list walk would never terminate.
+	// There is no separate "orphan" corpse structure to clean up: AddRottingCorpse() always
+	// binds STRUCTURE_CORPSE to pAniTile->pLevelNode (on the ground and on the roof alike),
+	// so the tile-wide FindLastStructure() fallback is not needed and is unsafe - it ignores
+	// the level and may return the structure of a neighbouring corpse (a multi-tile corpse
+	// stores only its base STRUCTURE in pLevelNode), whose deletion then leaves a dangling
+	// pointer there.
 	ANITILE* pAniTile = gRottingCorpse[iCorpseID].pAniTile;
 	LEVELNODE* pCorpseLevelNode = (pAniTile != NULL) ? pAniTile->pLevelNode : NULL;
-	BOOLEAN fStructureRemoved = FALSE;
 
 	if (pCorpseLevelNode != NULL && pCorpseLevelNode->pStructureData != NULL)
 	{
-		fStructureRemoved = DeleteStructureFromWorld(pCorpseLevelNode->pStructureData);
+		DeleteStructureFromWorld(pCorpseLevelNode->pStructureData);
 		pCorpseLevelNode->pStructureData = NULL;
 	}
 
 	DeleteAniTile(pAniTile);
 
+	// travnik: clear the reference to the freed ani-tile so a later call cannot touch freed memory
+	gRottingCorpse[iCorpseID].pAniTile = NULL;
+
 	FreeCorpsePalettes(&(gRottingCorpse[iCorpseID]));
-
-	// remove corpse structure from world when removing corpse (by Asdow)
-	// travnik: если структура не была привязана к level node, ищем corpse-структуру в тайле, как раньше
-	if (!fStructureRemoved)
-	{
-		const auto sGridNo = gRottingCorpse[iCorpseID].def.sGridNo;
-		auto pStructure = FindLastStructure(sGridNo, STRUCTURE_CORPSE);
-
-		if (pStructure != NULL)
-		{
-#ifdef _DEBUG
-			LogAssertDiagnostic( "RemoveCorpse: deleting loose structure" );
-#endif
-			DeleteStructureFromWorld(pStructure);
-		}
-	}
-
 }
 
 

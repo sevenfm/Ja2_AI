@@ -268,7 +268,7 @@ UINT32 MapUtilScreenHandle(void)
 		{
 			TrashOverheadMap();
 			#ifdef _DEBUG
-				LogAssertDiagnostic( "TrashWorld call: MapUtility" );
+				DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld call: MapUtility" );
 			#endif
 			TrashWorld();
 			SetFont(TINYFONT1);
