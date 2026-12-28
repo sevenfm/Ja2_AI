@@ -19,6 +19,7 @@
 	#include "Squads.h"
 	#include "Interface Panels.h"
 	#include "Strategicmap.h"
+	#include "strategic.h"
 	#include "Inventory Choosing.h"
 	#include "Queen Command.h"
 	#include "Soldier Add.h"
@@ -1356,7 +1357,11 @@ SOLDIERTYPE* TacticalCreateCivilian( INT32 sGridNo, UINT8 usCivilianGroup, INT8 
 	MercCreateStruct.sSectorX = gWorldSectorX;
 	MercCreateStruct.sSectorY = gWorldSectorY;
 	MercCreateStruct.bSectorZ = gbWorldSectorZ;
-	MercCreateStruct.sInsertionGridNo = sGridNo;
+	// sevenfm_AI: validate gridno bounds before assigning insertion tile
+	if ( !TileIsOutOfBounds( sGridNo ) )
+	{
+		MercCreateStruct.sInsertionGridNo = sGridNo;
+	}
 	MercCreateStruct.ubDirection = (UINT8)Random( NUM_WORLD_DIRECTIONS );
 
 	while ( sBodyType < 0 || sBodyType > CRIPPLECIV || (sBodyType >= ADULTFEMALEMONSTER && sBodyType <= QUEENMONSTER) )
@@ -1368,25 +1373,26 @@ SOLDIERTYPE* TacticalCreateCivilian( INT32 sGridNo, UINT8 usCivilianGroup, INT8 
 
 	RandomizeNewSoldierStats( &MercCreateStruct );
 
-	if ( sItem1 >= NOTHING )
+	// sevenfm_AI: validate item IDs strictly (> NOTHING and < gMAXITEMS_READ) so item 0 or OOB IDs are never created
+	if ( sItem1 > NOTHING && sItem1 < (INT16)gMAXITEMS_READ )
 	{
 		CreateItems( (UINT16)(sItem1), (INT8)(80 + Random( 21 )), 1, &gTempObject );
 		PlaceObjectInSoldierCreateStruct( &MercCreateStruct, &gTempObject );
 	}
 
-	if ( sItem2 >= NOTHING )
+	if ( sItem2 > NOTHING && sItem2 < (INT16)gMAXITEMS_READ )
 	{
 		CreateItems( (UINT16)(sItem2), (INT8)(80 + Random( 21 )), 1, &gTempObject );
 		PlaceObjectInSoldierCreateStruct( &MercCreateStruct, &gTempObject );
 	}
 
-	if ( sItem3 >= NOTHING )
+	if ( sItem3 > NOTHING && sItem3 < (INT16)gMAXITEMS_READ )
 	{
 		CreateItems( (UINT16)(sItem3), (INT8)(80 + Random( 21 )), 1, &gTempObject );
 		PlaceObjectInSoldierCreateStruct( &MercCreateStruct, &gTempObject );
 	}
 
-	if ( sItem4 >= NOTHING )
+	if ( sItem4 > NOTHING && sItem4 < (INT16)gMAXITEMS_READ )
 	{
 		CreateItems( (UINT16)(sItem4), (INT8)(80 + Random( 21 )), 1, &gTempObject );
 		PlaceObjectInSoldierCreateStruct( &MercCreateStruct, &gTempObject );
@@ -1396,10 +1402,19 @@ SOLDIERTYPE* TacticalCreateCivilian( INT32 sGridNo, UINT8 usCivilianGroup, INT8 
 
 	if ( pSoldier )
 	{
-		AddSoldierToSector( pSoldier->ubID );
+		// sevenfm_AI: set INSERTION_CODE_GRIDNO and validated civilian group before AddSoldierToSector()
+		if ( !TileIsOutOfBounds( sGridNo ) )
+		{
+			pSoldier->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
+			pSoldier->sInsertionGridNo = sGridNo;
+		}
 
-		// set correct civ group
-		pSoldier->ubCivilianGroup = usCivilianGroup;
+		if ( usCivilianGroup < NUM_CIV_GROUPS )
+		{
+			pSoldier->ubCivilianGroup = usCivilianGroup;
+		}
+
+		AddSoldierToSector( pSoldier->ubID );
 
 		// Lua 1.13 port lightweight version: no sNonNPCTraderID field in this codebase, usTraderID is ignored
 
@@ -1408,12 +1423,15 @@ SOLDIERTYPE* TacticalCreateCivilian( INT32 sGridNo, UINT8 usCivilianGroup, INT8 
 			// apply custom clothing
 			UINT16 usPaletteAnimSurface = LoadSoldierAnimationSurface( pSoldier, pSoldier->usAnimState );
 
-			if ( usPaletteAnimSurface != INVALID_ANIMATION_SURFACE )
+			if ( usPaletteAnimSurface != INVALID_ANIMATION_SURFACE &&
+				pSoldier->p8BPPPalette != NULL &&
+				gAnimSurfaceDatabase[usPaletteAnimSurface].hVideoObject != NULL &&
+				gAnimSurfaceDatabase[usPaletteAnimSurface].hVideoObject->pPaletteEntry != NULL )
 			{
 				SetClothes( pSoldier, aVest, aPants, aHair, aSkin );
 
-				// Use palette from HVOBJECT, then use substitution for pants, etc
-				memcpy( pSoldier->p8BPPPalette, gAnimSurfaceDatabase[usPaletteAnimSurface].hVideoObject->pPaletteEntry, sizeof( pSoldier->p8BPPPalette ) * 256 );
+				// sevenfm_AI: copy 256 SGPPaletteEntry elements instead of sizeof(pointer)
+				memcpy( pSoldier->p8BPPPalette, gAnimSurfaceDatabase[usPaletteAnimSurface].hVideoObject->pPaletteEntry, sizeof( SGPPaletteEntry ) * 256 );
 
 				SetPaletteReplacement( pSoldier->p8BPPPalette, pSoldier->HeadPal );
 				SetPaletteReplacement( pSoldier->p8BPPPalette, pSoldier->VestPal );

@@ -2610,11 +2610,10 @@ void PrepareLoadedSector()
 
 			if ( gbWorldSectorZ )
 			{
-				UNDERGROUND_SECTORINFO *pSector = FindUnderGroundSector( gWorldSectorX, gWorldSectorY, gbWorldSectorZ );
-
-				if ( pSector && pSector->ubNumElites + pSector->ubNumTroops + pSector->ubNumAdmins > 0 )
+				// sevenfm_AI: use per-level fPlayer[] flag instead of checking enemy count (which had inverted meaning)
+				if ( gbWorldSectorZ < 4 )
 				{
-					sectorhaseverbeenplayercontrolled = TRUE;
+					sectorhaseverbeenplayercontrolled = SectorInfo[SECTOR( gWorldSectorX, gWorldSectorY )].fPlayer[ gbWorldSectorZ ];
 				}
 			}
 			else

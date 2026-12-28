@@ -586,15 +586,19 @@ BOOLEAN PrepareEnemyForSectorBattle()
 
 	// travnik: night ambush - move player mercs to the map center so the ambush placement code
 	// (which surrounds gMapInformation.sCenterGridNo) encircles them properly
-	if( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE && gMapInformation.sCenterGridNo > 0 &&
-		!TileIsOutOfBounds( gMapInformation.sCenterGridNo ) )
+	// sevenfm_AI: restrict center-teleport to enemy raid-group ambushes and guard sector, vehicle passengers, and roof level
+	if( gubEnemyEncounterCode == ENEMY_AMBUSH_CODE &&
+		gpBattleGroup && !gpBattleGroup->fPlayer && ( gpBattleGroup->uiFlags & GROUPFLAG_RAID_GROUP ) &&
+		gMapInformation.sCenterGridNo > 0 && !TileIsOutOfBounds( gMapInformation.sCenterGridNo ) )
 	{
 		UINT8 ubMercDirection;
 		for( UINT16 i = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; i <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++i )
 		{
 			SOLDIERTYPE* pMerc = MercPtrs[ i ];
 			if( pMerc && pMerc->bActive && pMerc->bInSector && !pMerc->flags.fBetweenSectors &&
-				pMerc->stats.bLife > 0 && !( pMerc->flags.uiStatusFlags & SOLDIER_VEHICLE ) &&
+				pMerc->sSectorX == gWorldSectorX && pMerc->sSectorY == gWorldSectorY && pMerc->bSectorZ == gbWorldSectorZ &&
+				pMerc->stats.bLife > 0 && pMerc->bAssignment != VEHICLE && pMerc->pathing.bLevel == 0 &&
+				!( pMerc->flags.uiStatusFlags & SOLDIER_VEHICLE ) &&
 				pMerc->sGridNo != gMapInformation.sCenterGridNo )
 			{
 				INT32 sNewGridNo = FindRandomGridNoFromSweetSpotExcludingSweetSpot( pMerc, gMapInformation.sCenterGridNo, AMBUSH_MERC_CENTER_RADIUS, &ubMercDirection );

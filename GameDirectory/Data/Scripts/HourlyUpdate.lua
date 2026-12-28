@@ -83,14 +83,14 @@ Terrain = {
 }
 
 NightAmbush = {
-	ChancePerHour   = 100,   -- % шанс проверки за каждый ночной час 
+	ChancePerHour   = 15,    -- % шанс проверки за каждый ночной час
 	RaidCooldownHours = 6,  -- часов до следующей засады после выдвижения отряда (0 - без ограничения)
 	TravelMinutes   = 20,   -- минут на переход отряда до сектора игрока (прибытие в пределах того же часа)
 	MinTroops       = 3,    -- мин. regular в рейдовом отряде
 	MaxTroops       = 4,    -- макс. regular
 	MinElites       = 1,    -- мин. elite
 	MaxElites       = 2,    -- макс. elite
-	LogMessages     = true, -- выводить [LUA] сообщения о выдвижении отряда
+	LogMessages     = false, -- выводить [LUA] сообщения о выдвижении отряда
 }
 
 -- travnik: константы ночных рейдов
@@ -126,12 +126,12 @@ function StrategicIndex( x, y )
 	return x + y * 18
 end
 
--- лес/дикие заросли? еще добавлен сектор пустыни
+-- лес/дикие заросли?
 function IsForestSector( x, y )
 	local t = GetSectorTerrain( x, y )
 	-- debug log
 	-- LogHookMessage( "Sector Type: "..t)
-	return ( t == Terrain.TROPICS or t == Terrain.DENSE or t == Terrain.SAND_ROAD) 
+	return ( t == Terrain.TROPICS or t == Terrain.DENSE )
 end
 
 -- сектор под контролем врага?
@@ -199,11 +199,11 @@ end
 function NightForestAmbush()
 
 	-- проверка включения ночных засад
-	-- if ( CheckFact( FACT_NIGHT_AMBUSH_ENABLED, 0 ) == false ) then
+	if ( CheckFact( FACT_NIGHT_AMBUSH_ENABLED, 0 ) == false ) then
 		-- debug log
 		-- LogHookMessage( "NightForestAmbush: disabled (fact " .. FACT_NIGHT_AMBUSH_ENABLED .. ")" )
-	--	return
-	-- end
+		return
+	end
 
 	-- ночь: 22:00 - 05:59
 	local h = GetWorldHour()
@@ -257,8 +257,8 @@ function NightForestAmbush()
 				local spawnX, spawnY = FindRaiderSpawnSector( x, y )
 				if ( spawnX ~= nil ) then
 					-- состав рейдового отряда
-					local troops = NightAmbush.MinTroops + math.random( NightAmbush.MaxTroops - NightAmbush.MinTroops + 1 )
-					local elites = NightAmbush.MinElites + math.random( NightAmbush.MaxElites - NightAmbush.MinElites + 1 )
+					local troops = math.random( NightAmbush.MinTroops, NightAmbush.MaxTroops )
+					local elites = math.random( NightAmbush.MinElites, NightAmbush.MaxElites )
 
 					local grpID = CreateEnemyGroup( SectorID( spawnX, spawnY ), 0, troops, elites )
 					if ( grpID ~= nil and grpID > 0 ) then

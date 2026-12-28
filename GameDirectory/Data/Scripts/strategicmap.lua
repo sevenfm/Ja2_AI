@@ -182,16 +182,6 @@ StatusGroup =
 
 function HandleQuestCodeOnSectorEntry( sNewSectorX, sNewSectorY, bNewSectorZ )
 
-local ubProfileID = 78 -- ID Р Р†Р В°РЎв‚¬Р ВµР С–Р С• Р С”Р Р†Р ВµРЎРѓРЎвЂљР С•Р Р†Р С•Р С–Р С• Р С—Р ВµРЎР‚РЎРѓР С•Р Р…Р В°Р В¶Р В°/Р С•РЎвЂ¦РЎР‚Р В°Р Р…Р Р…Р С‘Р С”Р В° РЎРѓР С”Р В»Р В°Р Т‘Р В°
-local sSectorX = sNewSectorX     -- Р СњР В°Р С—РЎР‚Р С‘Р СР ВµРЎР‚, РЎРѓР ВµР С”РЎвЂљР С•РЎР‚ C9
-local sSectorY = sNewSectorY     -- 3 Р С•Р В·Р Р…Р В°РЎвЂЎР В°Р ВµРЎвЂљ Row C
-local bSectorZ = bNewSectorZ     -- Р СџР С•Р Р†Р ВµРЎР‚РЎвЂ¦Р Р…Р С•РЎРѓРЎвЂљРЎРЉ
-
-AddNPCtoSector(ubProfileID, sSectorX, sSectorY, bSectorZ)
-SetProfileStrategicInsertionData(ubProfileID, 14320) -- Р СћР С•РЎвЂЎР С”Р В° РЎРѓР С—Р В°Р Р†Р Р…Р В° Р Р†Р Р…РЎС“РЎвЂљРЎР‚Р С‘ РЎРѓР ВµР С”РЎвЂљР С•РЎР‚Р В°
-		
-	--ScreenMsg(6, "Lua Script: Р СњР В°РЎРѓРЎвЂљРЎС“Р С—Р С‘Р В» Р Т‘Р ВµР Р…РЎРЉ Р Р…Р С•Р СР ВµРЎР‚")
-
 	if ( sNewSectorX == 6 and sNewSectorY == SectorY.MAP_ROW_C and gubQuest( Quests.QUEST_RESCUE_MARIA ) == qStatus.QUESTDONE ) then
 		-- make sure Maria and Angel are gone
 		SetCharacterSectorX(Profil.MARIA, 0)
@@ -263,32 +253,16 @@ end
 -- this function is called whenever we liberate a sector. If fFirstTime is true, this is the first time we liberate this sector
 function HandleSectorLiberation( sNewSectorX, sNewSectorY, bNewSectorZ, fFirstTime )
 
-	LogHookMessage( "HandleSectorLiberation: sector " .. sNewSectorX .. "/" .. sNewSectorY .. " (level " .. (bNewSectorZ or 0) .. "), first time: " .. tostring( fFirstTime ) )
-
 end
 
 -- this function is called whenever we recruit a RPC
 function RecruitRPCAdditionalHandling( usProfile )
-
-	LogHookMessage( "RecruitRPCAdditionalHandling: profile " .. tostring( usProfile ) )
 
 end
 
 -- this function is called whenever we enter a sector in tactical
 function HandleSectorTacticalEntry( sSectorX, sSectorY, bSectorZ, fHasEverBeenPlayerControlled )
 
-	LogHookMessage( "HandleSectorTacticalEntry: sector " .. sSectorX .. "/" .. sSectorY .. " (level " .. (bSectorZ or 0) .. "), ever player controlled: " .. tostring( fHasEverBeenPlayerControlled ) )
-	
-	 -- РѕР±С‹С‡РЅС‹Р№ РјСѓР¶РёРє (MANCIV), РґР¶РёРЅСЃС‹, РєРѕСЂРёС‡РЅРµРІС‹Рµ РІРѕР»РѕСЃС‹, Р±РµР· РїСЂРµРґРјРµС‚РѕРІ                                                                                                                                                        
-       CreateCivilian( 12880, 1, -1, 11, 7, 3, 2, 0, -1, -1, -1, -1 )
-
-       -- test CreateArmedCivilain: 4 armed civilians of bounty hunter group at central grid
-       CreateArmedCivilain( 2, 1, 12882, 0 )
-       CreateArmedCivilain( 2, 3, 12884, 0 )
-       CreateArmedCivilain( 2, 2, 12886, 0 )
-       CreateArmedCivilain( 2, 1, 12888, 0 )      
-	
-	LogHookMessage( "HandleSectorTacticalEntry: end")
 end
 
 -- ====================================================================

@@ -2971,6 +2971,16 @@ BOOLEAN LetLuaHourlyQuestUpdate(UINT8 Init)
 			{
 				_LS.L.EvalFile( messagesfile.c_str() );
 			}
+			else
+			{
+				// sevenfm_AI: fall back to default English scripts\Messages.lua if localized file is missing
+				std::string fallbackMessages = "scripts\\";
+				fallbackMessages.append( SCRIPTS_MESSAGES_FILENAME );
+				if ( FileExists( (STR)fallbackMessages.c_str() ) )
+				{
+					_LS.L.EvalFile( fallbackMessages.c_str() );
+				}
+			}
 		}
 		catch (...)
 		{
@@ -13289,25 +13299,25 @@ static int l_CreateArmedCivilain(lua_State* L)
 
 			if (pSoldier)
 			{
-				if (sGridNo != NOWHERE)
+				// sevenfm_AI: validate gridno bounds and set civilian group/hostility before AddSoldierToSector
+				if (!TileIsOutOfBounds(sGridNo))
 				{
 					pSoldier->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
 					pSoldier->sInsertionGridNo = sGridNo;
 				}
 
-				AddSoldierToSector(pSoldier->ubID);
-
-				// So we can see them!
-				AllTeamsLookForAll(NO_INTERRUPTS);
-
-				// set correct civ group
-				if (usCivilianGroup)
+				if (usCivilianGroup > NON_CIV_GROUP && usCivilianGroup < NUM_CIV_GROUPS)
 				{
 					pSoldier->ubCivilianGroup = usCivilianGroup;
 
 					if (fHostile)
 						gTacticalStatus.fCivGroupHostile[pSoldier->ubCivilianGroup] = CIV_GROUP_WILL_BECOME_HOSTILE;
 				}
+
+				AddSoldierToSector(pSoldier->ubID);
+
+				// So we can see them!
+				AllTeamsLookForAll(NO_INTERRUPTS);
 			}
 		}
 	}
