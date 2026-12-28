@@ -303,6 +303,11 @@ BOOLEAN SetThisSectorAsPlayerControlled( INT16 sMapX, INT16 sMapY, INT8 bMapZ, B
 #endif
 	}
 
+	// sevenfm_AI: capture first-time liberation flag per level before fPlayer[bMapZ] and fSurfaceWasEverPlayerControlled are updated
+	BOOLEAN fFirstTimeLiberation = ( bMapZ == 0 )
+		? !SectorInfo[ SECTOR( sMapX, sMapY ) ].fSurfaceWasEverPlayerControlled
+		: !SectorInfo[ SECTOR( sMapX, sMapY ) ].fPlayer[ bMapZ ];
+
 	// also set fact the player knows they own it
 	SectorInfo[ SECTOR( sMapX, sMapY ) ].fPlayer[ bMapZ ] = TRUE;
 
@@ -322,8 +327,7 @@ BOOLEAN SetThisSectorAsPlayerControlled( INT16 sMapX, INT16 sMapY, INT8 bMapZ, B
 	}
 
 	// Lua 1.13 port: if we take the sector for the first time, script-defined actions might happen
-	// (must be called BEFORE fSurfaceWasEverPlayerControlled is set, so fFirstTime is correct)
-	LuaHandleSectorLiberation( sMapX, sMapY, bMapZ, !SectorInfo[ SECTOR( sMapX, sMapY ) ].fSurfaceWasEverPlayerControlled );
+	LuaHandleSectorLiberation( sMapX, sMapY, bMapZ, fFirstTimeLiberation );
 
 	if ( bMapZ == 0 )
 	{

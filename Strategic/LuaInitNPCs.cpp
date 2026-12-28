@@ -944,6 +944,9 @@ void IniLuaGlobal()
 		gLuaGlobal[i].fGlobalLuaBool = FALSE;
 		gLuaGlobal[i].iGlobalLuaVal = 0;
 	}
+
+	// sevenfm_AI: reset modder Lua data across game sessions so values do not leak between campaigns/loads
+	memset(gubModderLuaData, 0, sizeof(gubModderLuaData));
 }
 
 void IniGlobal_0(lua_State *L)
@@ -2496,52 +2499,82 @@ BOOLEAN LuaHandleQuestCodeOnSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ
 
 void LuaHandleSectorTacticalEntry( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fHasEverBeenPlayerControlled )
 {
+	// sevenfm_AI: degrade gracefully when scripts\strategicmap.lua is absent or fails to evaluate
+	const char* filename = "scripts\\strategicmap.lua";
+	if ( !FileExists( (STR)filename ) )
+		return;
+
 	LuaState _LS(LuaState::GET(lua::LUA_STATE_STRATEGIC_MAP));
+	if ( !_LS() )
+		return;
 
 	lua_register(_LS(), "CheckFact", l_CheckFact);
-	lua_register(_LS(), "SECTORX", l_SECTORX);
-	lua_register(_LS(), "SECTORY", l_SECTORY);
-	lua_register(_LS(), "GetFact", l_GetFact);
-	lua_register(_LS(), "SetFact", l_SetFact);
 	IniFunction(_LS(), TRUE);
 	IniGlobalGameSetting(_LS());
 
-	const char* filename = "scripts\\strategicmap.lua";
-	SGP_THROW_IFFALSE(_LS.EvalFile(filename), _BS("Cannot open file: ") << filename << _BS::cget);
+	if ( !_LS.EvalFile(filename) )
+	{
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("LuaHandleSectorTacticalEntry: failed to evaluate %s", filename) );
+		lua_settop(_LS(), 0);
+		return;
+	}
 
-	LuaFunction(_LS, "HandleSectorTacticalEntry").Param<int>(sSectorX).Param<int>(sSectorY).Param<int>(bSectorZ).Param<bool>(fHasEverBeenPlayerControlled ? true : false).Call(4);
+	// sevenfm_AI: Call() takes num_ret (0 for void hook), not arg count
+	LuaFunction(_LS, "HandleSectorTacticalEntry").Param<int>(sSectorX).Param<int>(sSectorY).Param<int>(bSectorZ).Param<bool>(fHasEverBeenPlayerControlled ? true : false).Call(0);
 
 	lua_settop(_LS(), 0);
 }
 
 void LuaRecruitRPCAdditionalHandling( UINT8 usProfile )
 {
+	// sevenfm_AI: degrade gracefully when scripts\strategicmap.lua is absent or fails to evaluate
+	const char* filename = "scripts\\strategicmap.lua";
+	if ( !FileExists( (STR)filename ) )
+		return;
+
 	LuaState _LS(LuaState::GET(lua::LUA_STATE_STRATEGIC_MAP));
+	if ( !_LS() )
+		return;
 
 	lua_register(_LS(), "CheckFact", l_CheckFact);
 	IniFunction(_LS(), TRUE);
 	IniGlobalGameSetting(_LS());
 
-	const char* filename = "scripts\\strategicmap.lua";
-	SGP_THROW_IFFALSE(_LS.EvalFile(filename), _BS("Cannot open file: ") << filename << _BS::cget);
+	if ( !_LS.EvalFile(filename) )
+	{
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("LuaRecruitRPCAdditionalHandling: failed to evaluate %s", filename) );
+		lua_settop(_LS(), 0);
+		return;
+	}
 
-	LuaFunction(_LS, "RecruitRPCAdditionalHandling").Param<int>(usProfile).Call(1);
+	LuaFunction(_LS, "RecruitRPCAdditionalHandling").Param<int>(usProfile).Call(0);
 
 	lua_settop(_LS(), 0);
 }
 
 void LuaHandleSectorLiberation( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fFirstTime )
 {
+	// sevenfm_AI: degrade gracefully when scripts\strategicmap.lua is absent or fails to evaluate
+	const char* filename = "scripts\\strategicmap.lua";
+	if ( !FileExists( (STR)filename ) )
+		return;
+
 	LuaState _LS(LuaState::GET(lua::LUA_STATE_STRATEGIC_MAP));
+	if ( !_LS() )
+		return;
 
 	lua_register(_LS(), "CheckFact", l_CheckFact);
 	IniFunction(_LS(), TRUE);
 	IniGlobalGameSetting(_LS());
 
-	const char* filename = "scripts\\strategicmap.lua";
-	SGP_THROW_IFFALSE(_LS.EvalFile(filename), _BS("Cannot open file: ") << filename << _BS::cget);
+	if ( !_LS.EvalFile(filename) )
+	{
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String("LuaHandleSectorLiberation: failed to evaluate %s", filename) );
+		lua_settop(_LS(), 0);
+		return;
+	}
 
-	LuaFunction(_LS, "HandleSectorLiberation").Param<int>(sSectorX).Param<int>(sSectorY).Param<int>(bSectorZ).Param<bool>(fFirstTime ? true : false).Call(4);
+	LuaFunction(_LS, "HandleSectorLiberation").Param<int>(sSectorX).Param<int>(sSectorY).Param<int>(bSectorZ).Param<bool>(fFirstTime ? true : false).Call(0);
 
 	lua_settop(_LS(), 0);
 }
@@ -12793,6 +12826,9 @@ BOOLEAN LoadLuaGlobalFromLoadGameFile(HWFILE hFile)
 		return(FALSE);
 	}
 
+	// sevenfm_AI: reset transient modder Lua data on savegame load so previous session values do not leak
+	memset(gubModderLuaData, 0, sizeof(gubModderLuaData));
+
 	return(TRUE);
 }
 //--------------------------------------------------------------
@@ -12801,17 +12837,19 @@ static int l_SetScreenMsg(lua_State *L)
 {
 	if (lua_gettop(L) >= 2)
 	{
-		UINT16 usColor = lua_tointeger(L, 1);
+		UINT16 usColor = (UINT16)lua_tointeger(L, 1);
 
 		size_t len = 0;
 		const char* str = lua_tolstring(L, 2, &len);
+		if (str != NULL)
+		{
+			CHAR16 w_str[1000];
 
-		CHAR16 w_str[1000];
+			MultiByteToWideChar(CP_UTF8, 0, str, -1, w_str, sizeof(w_str) / sizeof(w_str[0]));
+			w_str[sizeof(w_str) / sizeof(w_str[0]) - 1] = '\0';
 
-		MultiByteToWideChar(CP_UTF8, 0, str, -1, w_str, sizeof(w_str) / sizeof(w_str[0]));
-		w_str[sizeof(w_str) / sizeof(w_str[0]) - 1] = '\0';
-
-		ScreenMsg(usColor, MSG_INTERFACE, w_str);
+			ScreenMsg(usColor, MSG_INTERFACE, w_str);
+		}
 	}
 
 	return 0;
@@ -12823,43 +12861,43 @@ static int l_SetScreenMsg(lua_State *L)
 
 static int l_SECTORX(lua_State* L)
 {
+	// sevenfm_AI: always push a return value on error paths instead of leaking stack args
+	UINT8 val = 0;
 	if (lua_gettop(L))
 	{
 		UINT8 sector = (UINT8)lua_tointeger(L, 1);
-		UINT8 val = SECTORX(sector);
-
-		lua_pushinteger(L, val);
+		val = SECTORX(sector);
 	}
 
+	lua_pushinteger(L, val);
 	return 1;
 }
 
 static int l_SECTORY(lua_State* L)
 {
+	UINT8 val = 0;
 	if (lua_gettop(L))
 	{
 		UINT8 sector = (UINT8)lua_tointeger(L, 1);
-		UINT8 val = SECTORY(sector);
-
-		lua_pushinteger(L, val);
+		val = SECTORY(sector);
 	}
 
+	lua_pushinteger(L, val);
 	return 1;
 }
 
 static int l_GetFact(lua_State* L)
 {
+	UINT8 val = 0;
 	if (lua_gettop(L))
 	{
 		UINT16 fact = (UINT16)lua_tointeger(L, 1);
-		UINT8 val = 0;
 
 		if (fact < NUM_FACTS)
 			val = gubFact[fact];
-
-		lua_pushinteger(L, val);
 	}
 
+	lua_pushinteger(L, val);
 	return 1;
 }
 
@@ -12879,14 +12917,16 @@ static int l_SetFact(lua_State* L)
 
 static int l_GetModderLUAFact(lua_State* L)
 {
+	UINT32 val = 0;
 	if (lua_gettop(L))
 	{
 		UINT16 num = (UINT16)lua_tointeger(L, 1);
 
 		if (num < MODDER_LUA_DATA_MAX)
-			lua_pushinteger(L, gubModderLuaData[num]);
+			val = gubModderLuaData[num];
 	}
 
+	lua_pushinteger(L, val);
 	return 1;
 }
 
@@ -12906,31 +12946,33 @@ static int l_SetModderLUAFact(lua_State* L)
 
 static int l_GetNumHostilesInSector(lua_State* L)
 {
+	UINT8 val = 0;
 	if (lua_gettop(L) >= 3)
 	{
 		INT16 sSectorX = (INT16)lua_tointeger(L, 1);
 		INT16 sSectorY = (INT16)lua_tointeger(L, 2);
 		INT16 sSectorZ = (INT16)lua_tointeger(L, 3);
 
-		lua_pushinteger(L, NumHostilesInSector(sSectorX, sSectorY, sSectorZ));
+		val = NumHostilesInSector(sSectorX, sSectorY, sSectorZ);
 	}
 
+	lua_pushinteger(L, val);
 	return 1;
 }
 
 static int l_NumNonPlayerTeamInSector(lua_State* L)
 {
+	UINT16 numteam = 0;
 	if (lua_gettop(L) >= 3)
 	{
 		INT16 sSectorX = (INT16)lua_tointeger(L, 1);
 		INT16 sSectorY = (INT16)lua_tointeger(L, 2);
 		UINT8 ubTeam = (UINT8)lua_tointeger(L, 3);
 
-		UINT16 numteam = NumNonPlayerTeamMembersInSector(sSectorX, sSectorY, ubTeam);
-
-		lua_pushinteger(L, numteam);
+		numteam = NumNonPlayerTeamMembersInSector(sSectorX, sSectorY, ubTeam);
 	}
 
+	lua_pushinteger(L, numteam);
 	return 1;
 }
 
@@ -12985,12 +13027,14 @@ static int l_PlaySound(lua_State* L)
 	{
 		size_t len = 0;
 		const char* str = lua_tolstring(L, 1, &len);
+		// sevenfm_AI: guard NULL/empty string and clamp signed volume to [0, HIGHVOLUME]
+		if (str != NULL && len > 0)
+		{
+			INT32 iVol = (lua_gettop(L) >= 2) ? (INT32)lua_tointeger(L, 2) : 0;
+			UINT32 volume = (iVol <= 0) ? MIDVOLUME : (UINT32)min(iVol, (INT32)HIGHVOLUME);
 
-		UINT32 volume = min(lua_tointeger(L, 2), HIGHVOLUME);
-		if (!volume)
-			volume = MIDVOLUME;
-
-		PlayJA2SampleFromFile((STR8)str, RATE_11025, volume, 1, MIDDLEPAN);
+			PlayJA2SampleFromFile((STR8)str, RATE_11025, volume, 1, MIDDLEPAN);
+		}
 	}
 
 	return 0;
@@ -13092,15 +13136,18 @@ static int l_CreateItemInvOrFloor(lua_State* L)
 		UINT8 ubID = (UINT8)lua_tointeger(L, 1);
 		UINT16 usItem = (UINT16)lua_tointeger(L, 2);
 
-		if (ubID != NOBODY && ubID < TOTAL_SOLDIERS)
+		// sevenfm_AI: validate soldier pointer/active state and item bounds before creating item
+		if (ubID != NOBODY && ubID < TOTAL_SOLDIERS && usItem > NOTHING && usItem < gMAXITEMS_READ)
 		{
 			SOLDIERTYPE* pSoldier = MercPtrs[ubID];
-
-			CreateItem(usItem, 100, &gTempObject);
-
-			if (!AutoPlaceObject(pSoldier, &gTempObject, TRUE))
+			if (pSoldier != NULL && pSoldier->bActive)
 			{
-				AddItemToPool(pSoldier->sGridNo, &gTempObject, 1, pSoldier->pathing.bLevel, 0, -1);
+				CreateItem(usItem, 100, &gTempObject);
+
+				if (!AutoPlaceObject(pSoldier, &gTempObject, TRUE))
+				{
+					AddItemToPool(pSoldier->sGridNo, &gTempObject, 1, pSoldier->pathing.bLevel, 0, -1);
+				}
 			}
 		}
 	}
@@ -13110,47 +13157,68 @@ static int l_CreateItemInvOrFloor(lua_State* L)
 
 static int l_SoldierSpendMoney(lua_State* L)
 {
+	// sevenfm_AI: validate soldier ID/active state, positive amount, atomic funds check, OUR_TEAM check, and always push return value
+	UINT32 spent = 0;
+
 	if (lua_gettop(L) >= 2)
 	{
-		UINT16 usId = (UINT16)lua_tointeger(L, 1);
-		UINT32 amount = (UINT32)lua_tointeger(L, 2);
+		INT32 iId = (INT32)lua_tointeger(L, 1);
+		INT32 iAmount = (INT32)lua_tointeger(L, 2);
 
-		SOLDIERTYPE* pSoldier = MercPtrs[usId];
-
-		UINT32 spent = 0;
-
-		if (pSoldier)
+		if (iId >= 0 && iId < TOTAL_SOLDIERS && iId != NOBODY && iAmount > 0)
 		{
-			// ported from 1.13 SpendMoney(): pay from pocket money first, then from player balance
-			UINT32 remaining = amount;
+			SOLDIERTYPE* pSoldier = MercPtrs[iId];
 
-			for (INT8 bLoop = 0, invsize = (INT8)pSoldier->inv.size(); bLoop < invsize && remaining > 0; ++bLoop)
+			if (pSoldier != NULL && pSoldier->bActive)
 			{
-				if (pSoldier->inv[bLoop].exists() && pSoldier->inv[bLoop].usItem == MONEY)
+				UINT32 amount = (UINT32)iAmount;
+				UINT64 totalAvailable = 0;
+
+				for (INT8 bLoop = 0, invsize = (INT8)pSoldier->inv.size(); bLoop < invsize; ++bLoop)
 				{
-					OBJECTTYPE* pObj = &(pSoldier->inv[bLoop]);
+					if (pSoldier->inv[bLoop].exists() && pSoldier->inv[bLoop].usItem == MONEY)
+					{
+						totalAvailable += pSoldier->inv[bLoop][0]->data.money.uiMoneyAmount;
+					}
+				}
 
-					UINT32 remove = min(remaining, (*pObj)[0]->data.money.uiMoneyAmount);
-					(*pObj)[0]->data.money.uiMoneyAmount -= remove;
-					remaining -= remove;
+				if (pSoldier->bTeam == OUR_TEAM && LaptopSaveInfo.iCurrentBalance > 0)
+				{
+					totalAvailable += (UINT64)LaptopSaveInfo.iCurrentBalance;
+				}
 
-					if ((*pObj)[0]->data.money.uiMoneyAmount <= 0)
-						DeleteObj(&(pSoldier->inv[bLoop]));
+				if (totalAvailable >= amount)
+				{
+					UINT32 remaining = amount;
+
+					for (INT8 bLoop = 0, invsize = (INT8)pSoldier->inv.size(); bLoop < invsize && remaining > 0; ++bLoop)
+					{
+						if (pSoldier->inv[bLoop].exists() && pSoldier->inv[bLoop].usItem == MONEY)
+						{
+							OBJECTTYPE* pObj = &(pSoldier->inv[bLoop]);
+
+							UINT32 remove = min(remaining, (*pObj)[0]->data.money.uiMoneyAmount);
+							(*pObj)[0]->data.money.uiMoneyAmount -= remove;
+							remaining -= remove;
+
+							if ((*pObj)[0]->data.money.uiMoneyAmount <= 0)
+								DeleteObj(&(pSoldier->inv[bLoop]));
+						}
+					}
+
+					if (remaining > 0 && pSoldier->bTeam == OUR_TEAM && LaptopSaveInfo.iCurrentBalance >= (INT32)remaining)
+					{
+						AddTransactionToPlayersBook(TRANSFER_FUNDS_TO_MERC, pSoldier->ubProfile, GetWorldTotalMin(), -(INT32)remaining);
+						remaining = 0;
+					}
+
+					spent = amount - remaining;
 				}
 			}
-
-			if (remaining > 0 && LaptopSaveInfo.iCurrentBalance >= (INT32)remaining)
-			{
-				AddTransactionToPlayersBook(TRANSFER_FUNDS_TO_MERC, pSoldier->ubProfile, GetWorldTotalMin(), -(INT32)remaining);
-				remaining = 0;
-			}
-
-			spent = amount - remaining;
 		}
-
-		lua_pushinteger(L, spent);
 	}
 
+	lua_pushinteger(L, spent);
 	return 1;
 }
 

@@ -36,6 +36,9 @@ void LuaState::close()
 	if(_L && _own)
 	{
 		lua_close(_L);
+		// sevenfm_AI: null out closed handle to make close() idempotent
+		_L = NULL;
+		_registry._L = NULL;
 	}
 }
 

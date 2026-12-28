@@ -1486,7 +1486,6 @@ BackupBRandEncyclopedia ( gBriefingRoomData, gBriefingRoomDataBackup, 0);
 		#endif
 	LuaState::INIT(lua::LUA_STATE_STRATEGIC_MINES_AND_UNDERGROUND, true);
 	LuaState::INIT(lua::LUA_STATE_STRATEGIC_MAP, true);
-	LuaState::INIT(lua::LUA_STATE_OVERHEAD, true);
 	g_luaUnderground.LoadScript(GetLanguagePrefix());
 	// load Lua for Strategic Mines initialization
 	g_luaMines.LoadScript();
@@ -1774,6 +1773,10 @@ void ShutdownJA2(void)
 	RemoveTextMercPopupImages( );
 
 	ClearOutVehicleList();
+
+	// sevenfm_AI: close persistent Lua VMs cleanly on game shutdown
+	LuaState::CLOSE(lua::LUA_STATE_STRATEGIC_MAP);
+	LuaState::CLOSE(lua::LUA_STATE_STRATEGIC_MINES_AND_UNDERGROUND);
 }
 
 
