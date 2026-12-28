@@ -58,6 +58,12 @@ public:
 	// travnik: существует ли в игре сигнальный снаряд (без него налёт невозможен)
 	static BOOLEAN IsSignalShellAvailable();
 
+	// sevenfm_AI: cached signal shell item index (0 if unavailable)
+	static UINT16 GetSignalShellItem();
+
+	// sevenfm_AI: check if the SAM site sector's artillery cooldown has elapsed
+	static BOOLEAN IsSAMSiteOnCooldown( INT8 ubSamId );
+
 	// travnik: предмет снаряда для SAM-удара (с fallback на MORTAR_SHELL для фугаса)
 	static UINT16 GetShellItem();
 

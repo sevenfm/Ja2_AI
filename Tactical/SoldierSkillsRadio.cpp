@@ -1571,117 +1571,142 @@ BOOLEAN SOLDIERTYPE::OrderArtilleryStrike( UINT32 usSectorNr, INT32 sTargetGridN
 }
 
 // travnik: artillery strike guided by a captured SAM site - see ArtillerySAM.h for the rules
+// sevenfm_AI: fixed jamming check, SAM-sector cooldown, pre-UseRadio validation, sNumWaves <= 0 guard, OUR_TEAM ScreenMsg guards, and ASCII comments
 BOOLEAN SOLDIERTYPE::OrderSAMArtilleryStrike( INT32 sTargetGridNo, INT8 ubSamId )
 {
-	// travnik: Ð¼ÐµÑÐ°Ð½Ð¸ÐºÐ° Ð´Ð¾Ð»Ð¶Ð½Ð° Ð±ÑÑÑ Ð²ÐºÐ»ÑÑÐµÐ½Ð° Ð½Ð°ÑÑÑÐ¾Ð¹ÐºÐ¾Ð¹
+	// feature must be enabled in settings
 	if ( !SAMArtillery::IsEnabled() )
 		return FALSE;
 
-	// travnik: Ð½Ð°Ð»ÑÑÑ Ð²Ð¾Ð·Ð¼Ð¾Ð¶Ð½Ñ ÑÐ¾Ð»ÑÐºÐ¾ Ð½Ð° Ð¿Ð¾Ð²ÐµÑÑÐ½Ð¾ÑÑÐ¸
+	// strikes are only possible on the surface
 	if ( this->bSectorZ > 0 )
 		return FALSE;
 
-	// travnik: Ð¾Ð¿Ð¾Ð»ÑÐµÐ½Ð¸Ðµ Ð½Ðµ Ð·Ð°ÐºÐ°Ð·ÑÐ²Ð°ÐµÑ Ð½Ð°Ð»ÑÑÑ ÐÐÐ - Ð·Ð°ÑÐ¸ÑÐ° Ð¾Ñ Ð¿ÑÑÐ¼Ð¾Ð³Ð¾ Ð²ÑÐ·Ð¾Ð²Ð°
-	// Ð² Ð¾Ð±ÑÐ¾Ð´ CanTeamOrderSAMArtilleryStrike
+	// militia does not order SAM artillery strikes
 	if ( this->bTeam == MILITIA_TEAM )
 		return FALSE;
 
-	// travnik: ÐÐ Ð½Ðµ Ð´Ð¾Ð»Ð¶ÐµÐ½ Ð¿Ð¾Ð²ÑÐ¾ÑÐ½Ð¾ Ð²ÑÐ·ÑÐ²Ð°ÑÑ Ð½Ð°Ð»ÑÑ, Ð¿Ð¾ÐºÐ° Ð½Ðµ Ð¸ÑÑÑÐº Ð¸Ð½Ð´Ð¸Ð²Ð¸Ð´ÑÐ°Ð»ÑÐ½ÑÐ¹ ÐºÑÐ»Ð´Ð°ÑÐ½ ÑÐ°Ð´Ð¸ÑÑÐ°
-	// (Ð´Ð»Ñ Ð¸Ð³ÑÐ¾ÐºÐ° Ð¾Ð³ÑÐ°Ð½Ð¸ÑÐµÐ½Ð¸ÐµÐ¼ ÑÐ»ÑÐ¶Ð¸Ñ ÑÐ°Ð¹Ð¼ÐµÑ Ð¿ÐµÑÐµÐ·Ð°ÑÑÐ´ÐºÐ¸ Ð°ÑÑÐ¸Ð»Ð»ÐµÑÐ¸Ð¸ ÑÐµÐºÑÐ¾ÑÐ° Ð½Ð¸Ð¶Ðµ)
+	// AI must wait for its individual radio operator cooldown
 	if ( this->bTeam != OUR_TEAM && this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] )
 		return FALSE;
 
+	// sevenfm_AI: check radio jamming just like OrderArtilleryStrike()
+	if ( SectorJammed() )
+	{
+		if ( this->bTeam == OUR_TEAM )
+		{
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_RADIO_JAMMED_NO_COMMUNICATION ] );
+			PlayJA2SampleFromFile( "Sounds\\radioerror.wav", RATE_11025, SoundVolume( MIDVOLUME, this->sGridNo ), 1, SoundDir( this->sGridNo ) );
+		}
+		return FALSE;
+	}
+
 	if ( ubSamId > 0 )
 	{
-		// travnik: Ð¸Ð³ÑÐ¾Ðº Ð²ÑÐ±ÑÐ°Ð» ÐºÐ¾Ð½ÐºÑÐµÑÐ½ÑÑ Ð±Ð°Ð·Ñ ÐÐÐ Ð² Ð¼ÐµÐ½Ñ - Ð¸ÑÐ¿Ð¾Ð»ÑÐ·ÑÐµÐ¼ Ð¸Ð¼ÐµÐ½Ð½Ð¾ ÐµÑ, Ð° Ð½Ðµ Ð¿ÐµÑÐ²ÑÑ Ð¿Ð¾Ð´ÑÐ¾Ð´ÑÑÑÑ
+		// player picked a specific SAM site in the menu
 		if ( !SAMArtillery::IsSAMSiteOperationalForTeam( ubSamId, this->bTeam ) ||
 			!SAMArtillery::IsSectorInSAMRange( ubSamId, this->sSectorX, this->sSectorY ) )
 		{
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_SAM_ARTILLERY_UNAVAILABLE ] );
+			if ( this->bTeam == OUR_TEAM )
+				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_SAM_ARTILLERY_UNAVAILABLE ] );
 			return FALSE;
 		}
 	}
 	else
 	{
-		// travnik: Ð·Ð°ÐºÐ°Ð· Ð±ÐµÐ· ÑÐºÐ°Ð·Ð°Ð½Ð¸Ñ Ð±Ð°Ð·Ñ (AI/fallback) - Ð±ÐµÑÑÐ¼ Ð¿ÐµÑÐ²ÑÑ ÑÐ°Ð±Ð¾ÑÐ°ÑÑÑÑ ÐÐÐ, Ð½Ð°ÐºÑÑÐ²Ð°ÑÑÑÑ ÑÐµÐºÑÐ¾Ñ ÑÐ°Ð´Ð¸ÑÑÐ°
+		// AI/fallback: find first operational SAM site covering the radio operator sector
 		ubSamId = SAMArtillery::FindOperationalSAMIdForTeamAtSector( this->bTeam, this->sSectorX, this->sSectorY );
 		if ( ubSamId <= 0 )
 		{
-			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_SAM_ARTILLERY_UNAVAILABLE ] );
+			if ( this->bTeam == OUR_TEAM )
+				ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_SAM_ARTILLERY_UNAVAILABLE ] );
 			return FALSE;
 		}
 	}
 
-	// travnik: ÑÐµÐ»Ñ Ð´Ð¾Ð»Ð¶Ð½Ð° Ð±ÑÑÑ Ð·Ð°Ð´Ð°Ð½Ð°
+	// target tile must be valid
 	if ( TileIsOutOfBounds(sTargetGridNo) )
 		return FALSE;
 
-	// travnik: ÑÐ°ÑÑÐ¾ÑÐ° Ð½Ð°Ð»ÑÑÐ¾Ð² Ð¾Ð³ÑÐ°Ð½Ð¸ÑÐµÐ½Ð° Ð½Ð°ÑÑÑÐ¾Ð¹ÐºÐ¾Ð¹ (ÐµÐ´Ð¸Ð½ÑÐ¹ ÑÐ°Ð¹Ð¼ÐµÑ Ð°ÑÑÐ¸Ð»Ð»ÐµÑÐ¸Ð¸ ÑÐµÐºÑÐ¾ÑÐ°)
-	SECTORINFO *pSector = &SectorInfo[ SECTOR( this->sSectorX, this->sSectorY ) ];
-	if ( GetWorldTotalMin() < pSector->uiTimeAIArtillerywasOrdered + gSkillTraitValues.bVOArtillerySectorFrequency )
+	// sevenfm_AI: check artillery cooldown on the firing SAM site sector
+	INT16 sSamX = gpSamSectorX[ubSamId - 1];
+	INT16 sSamY = gpSamSectorY[ubSamId - 1];
+	if ( sSamX < 1 || sSamX > 16 || sSamY < 1 || sSamY > 16 )
+		return FALSE;
+
+	SECTORINFO *pSamSector = &SectorInfo[ SECTOR( sSamX, sSamY ) ];
+	if ( GetWorldTotalMin() < pSamSector->uiTimeAIArtillerywasOrdered + gSkillTraitValues.bVOArtillerySectorFrequency )
 	{
-		// travnik: Ð¸Ð³ÑÐ¾ÐºÑ ÑÐ¾Ð¾Ð±ÑÐ°ÐµÐ¼ Ð¾ Ð½ÐµÐ³Ð¾ÑÐ¾Ð²Ð½Ð¾ÑÑÐ¸, AI Ð¿ÑÐ¾ÑÑÐ¾ Ð½Ðµ Ð¼Ð¾Ð¶ÐµÑ Ð²ÑÐ·Ð²Ð°ÑÑ Ð½Ð°Ð»ÑÑ
 		if ( this->bTeam == OUR_TEAM )
 			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_ARTILLERY_NOT_READY_YET ] );
 
 		return FALSE;
 	}
 
-	// travnik: Ð¿ÑÐ¾Ð²ÐµÑÐ¸ÑÑ, ÑÑÐ¾ Ð±Ð¾ÐµÐ¿ÑÐ¸Ð¿Ð°Ñ Ð´Ð¾ÑÑÑÐ¿ÐµÐ½ Ð¸ Ð´ÐµÐ½ÐµÐ³ ÑÐ²Ð°ÑÐ°ÐµÑ (Ð±ÐµÐ· ÑÐ¿Ð¸ÑÐ°Ð½Ð¸Ñ)
+	// check ammo availability and player funds without charging yet
 	if ( !SAMArtillery::VerifyCost( this->bTeam ) )
 		return FALSE;
 
-	// travnik: Ð¸ÑÐ¿Ð¾Ð»ÑÐ·Ð¾Ð²Ð°ÑÑ ÑÐ°Ð´Ð¸Ð¾ (Ð°Ð½Ð¸Ð¼Ð°ÑÐ¸Ñ, Ð±Ð°ÑÐ°ÑÐµÐ¸)
-	if ( !UseRadio(SKILLS_RADIO_ARTILLERY) )
-		return FALSE;
-
-	// travnik: Ð¾ÑÑÐ°Ð½Ð¾Ð²Ð¸ÑÑ Ð¿ÑÐ¾ÑÑÑ ÑÐ°Ð´Ð¸Ð¾Ð°ÐºÑÐ¸Ð²Ð½Ð¾ÑÑÑ
-	SwitchOffRadio();
-
-	// travnik: Ð¿ÑÐµÐ´Ð¼ÐµÑ ÑÐ½Ð°ÑÑÐ´Ð° Ð¸Ð· Ð½Ð°ÑÑÑÐ¾ÐµÐº
+	// sevenfm_AI: validate shell, signal shell, launch gridno, and wave count BEFORE UseRadio()/SwitchOffRadio()
 	UINT16 usMortarItem = SAMArtillery::GetShellItem();
 	if ( usMortarItem == 0 || !ItemIsMortarShell(usMortarItem) )
 	{
-		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[ MSG113_NO_MORTAR_SHELL ] );
+		if ( this->bTeam == OUR_TEAM )
+			ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[ MSG113_NO_MORTAR_SHELL ] );
 		return FALSE;
 	}
 
-	// travnik: Ð½ÑÐ¶ÐµÐ½ ÑÐ¸Ð³Ð½Ð°Ð»ÑÐ½ÑÐ¹ ÑÐ½Ð°ÑÑÐ´ - Ð¾Ð½ Ð¿ÐµÑÐ²ÑÐ¼ Ð¿ÑÐ¸Ð»ÐµÑÐ°ÐµÑ Ð² Ð·Ð¾Ð½Ñ Ð²ÑÐ·Ð¾Ð²Ð° Ð¸ Ð¾Ð±Ð¾Ð·Ð½Ð°ÑÐ°ÐµÑ ÑÐµÐ»Ñ
-	static UINT16 usSignalShellIndex = 1700;
-	if ( !HasItemFlag(usSignalShellIndex, SIGNAL_SHELL) && !GetFirstItemWithFlag(&usSignalShellIndex, SIGNAL_SHELL) )
+	UINT16 usSignalShellIndex = SAMArtillery::GetSignalShellItem();
+	if ( usSignalShellIndex == 0 )
 	{
-		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[ MSG113_NO_SIGNAL_SHELL ] );
+		if ( this->bTeam == OUR_TEAM )
+			ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[ MSG113_NO_SIGNAL_SHELL ] );
 		return FALSE;
 	}
 
-	// travnik: ÑÐ½Ð°ÑÑÐ´Ñ Ð¿ÑÐ¸Ð»ÐµÑÐ°ÑÑ Ð¾Ñ ÐºÑÐ°Ñ ÐºÐ°ÑÑÑ ÑÐ¾ ÑÑÐ¾ÑÐ¾Ð½Ñ Ð±Ð°Ð·Ñ ÐÐÐ
+	// shells arrive from the map edge facing the SAM site
 	INT32 sStartingGridNo = SAMArtillery::GetLaunchGridNoTowardsSAM( this, ubSamId );
 	if ( TileIsOutOfBounds(sStartingGridNo) )
 	{
-		ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[ MSG113_INCORRECT_GRIDNO_ARTILLERY ] );
+		if ( this->bTeam == OUR_TEAM )
+			ScreenMsg( FONT_ORANGE, MSG_INTERFACE, New113Message[ MSG113_INCORRECT_GRIDNO_ARTILLERY ] );
 		return FALSE;
 	}
 
-	// travnik: Ð¿Ð°ÑÐ°Ð¼ÐµÑÑÑ Ð·Ð°Ð»Ð¿Ð°
+	// barrage parameters
 	INT16 sNumMortars = 0;
 	INT16 sNumWaves = 0;
 	SAMArtillery::GetStrikeParams( &sNumMortars, &sNumWaves );
 
-	// travnik: Ð¿ÑÐ¸ ÑÐ°ÑÐ¿ÑÐµÐ´ÐµÐ»ÐµÐ½Ð¸Ð¸ Ð¿Ð¾ ÑÐ¾Ð´Ð°Ð¼ Ð½Ðµ Ð²ÑÑÐ¾Ð´Ð¸ÑÑ Ð·Ð° Ð´Ð»Ð¸ÑÐµÐ»ÑÐ½Ð¾ÑÑÑ Ð´ÑÐ¼Ð¾Ð²Ð¾Ð¹ Ð·Ð°Ð²ÐµÑÑ ÑÐ¸Ð³Ð½Ð°Ð»ÑÐ½Ð¾Ð³Ð¾ ÑÐ½Ð°ÑÑÐ´Ð°
+	// when distributed over turns, clamp waves to signal shell smoke duration
 	if ( gSkillTraitValues.fROArtilleryDistributedOverTurns )
 	{
 		INT16 numwavesMax = (INT16)Explosive[Item[usSignalShellIndex].ubClassIndex].ubDuration;
 		sNumWaves = min( sNumWaves, numwavesMax );
 	}
 
-	// travnik: Ð²ÑÐµ Ð¿ÑÐ¾Ð²ÐµÑÐºÐ¸ Ð¿ÑÐ¾Ð¹Ð´ÐµÐ½Ñ, Ð½Ð°Ð»ÑÑ ÑÐ¾ÑÐ½Ð¾ ÑÐ¾ÑÑÐ¾Ð¸ÑÑÑ - ÑÐ¿Ð¸ÑÑÐ²Ð°ÐµÐ¼ Ð´ÐµÐ½ÑÐ³Ð¸
+	// sevenfm_AI: abort cleanly if signal shell duration clamped waves to zero
+	if ( sNumWaves <= 0 )
+	{
+		if ( this->bTeam == OUR_TEAM )
+			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_NOT_ENOUGH_MORTAR_SHELLS ] );
+		return FALSE;
+	}
+
+	// use the radio (animation, batteries, AP)
+	if ( !UseRadio(SKILLS_RADIO_ARTILLERY) )
+		return FALSE;
+
+	// stop other radio activities
+	SwitchOffRadio();
+
+	// all checks passed, charge player cost right before execution
 	SAMArtillery::ChargeCost( this->bTeam );
 
-	// travnik: ÑÐ½Ð°ÑÐ°Ð»Ð° Ð¿ÑÑÐºÐ°ÐµÐ¼ ÑÐ¸Ð³Ð½Ð°Ð»ÑÐ½ÑÐ¹ ÑÐ½Ð°ÑÑÐ´, ÐºÐ°Ðº Ð¿ÑÐ¸ Ð½Ð°Ð»ÑÑÐµ Ð¾Ð¿Ð¾Ð»ÑÐµÐ½Ð¸Ñ.
-	// ÐÐ½ Ð¿ÑÐ¸Ð»ÐµÑÐ°ÐµÑ Ð² ÑÐ¾ÑÐºÑ Ð²ÑÐ·Ð¾Ð²Ð° Ð¸ Ð¿Ð¾Ð¼ÐµÑÐ°ÐµÑ Ð·Ð¾Ð½Ñ, Ð¿Ð¾ ÐºÐ¾ÑÐ¾ÑÐ¾Ð¹ Ð·Ð°ÑÐµÐ¼ Ð±ÑÑÑ Ð°ÑÑÐ¸Ð»Ð»ÐµÑÐ¸Ñ.
+	// fire signal shell first to mark the target area
 	ArtilleryStrike( usSignalShellIndex, this->ubID + 2, sStartingGridNo, sTargetGridNo );
 
-	// travnik: ÑÐ¾Ð·Ð´Ð°ÑÑ Ð±Ð¾ÐµÐ¿ÑÐ¸Ð¿Ð°Ñ
+	// create mortar shell bomb item
 	OBJECTTYPE shellobj;
 	CreateItem( usMortarItem, 100, &shellobj );
 
@@ -1690,7 +1715,7 @@ BOOLEAN SOLDIERTYPE::OrderSAMArtilleryStrike( INT32 sTargetGridNo, INT8 ubSamId 
 	shellobj[0]->data.misc.usBombItem = shellobj.usItem;
 	shellobj[0]->data.misc.ubBombOwner = this->ubID + 2;
 
-	// travnik: Ð·Ð°Ð´ÐµÑÐ¶ÐºÐ° ÐºÐ°Ðº Ñ Ð¾Ð±ÑÑÐ½Ð¾Ð³Ð¾ Ð°ÑÑÐ½Ð°Ð»ÑÑÐ°
+	// same delay logic as regular artillery strike
 	shellobj[0]->data.misc.bDelay = 1;
 	if ( this->bTeam == ENEMY_TEAM ||
 		!(gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT) ||
@@ -1699,32 +1724,31 @@ BOOLEAN SOLDIERTYPE::OrderSAMArtilleryStrike( INT32 sTargetGridNo, INT8 ubSamId 
 		shellobj[0]->data.misc.bDelay += 1;
 	}
 
-	// travnik: ÑÐ¸ÑÐ»Ð¾ Ð¼Ð¸Ð½Ð¾Ð¼ÑÑÐ¾Ð² Ð¾Ð¿ÑÐµÐ´ÐµÐ»ÑÐµÑ ÑÐ°Ð·Ð¼ÐµÑ Ð²Ð¾Ð»Ð½Ñ
+	// encode mortar count per wave
 	SAMArtillery::SetShellCountFlags( &shellobj, sNumMortars );
 
-	// travnik: Ð²ÑÐ»Ð¾Ð¶Ð¸ÑÑ Ð²Ð¾Ð»Ð½Ñ
+	// queue strike waves
 	for ( INT16 i = 0; i < sNumWaves; ++i )
 	{
 		AddItemToPool( sStartingGridNo, &shellobj, HIDDEN_ITEM, 1, WORLD_ITEM_ARMED_BOMB, 0 );
 
-		// travnik: ÐµÑÐ»Ð¸ Ð²ÐºÐ»ÑÑÐµÐ½Ð¾ ÑÐ°ÑÐ¿ÑÐµÐ´ÐµÐ»ÐµÐ½Ð¸Ðµ Ð¿Ð¾ ÑÐ¾Ð´Ð°Ð¼, ÐºÐ°Ð¶Ð´Ð°Ñ ÑÐ»ÐµÐ´ÑÑÑÐ°Ñ Ð²Ð¾Ð»Ð½Ð° Ð·Ð°Ð´ÐµÑÐ¶Ð¸Ð²Ð°ÐµÑÑÑ Ð½Ð° ÑÐ¾Ð´
 		if ( gSkillTraitValues.fROArtilleryDistributedOverTurns )
 			shellobj[0]->data.misc.bDelay += 1;
 	}
 
-	// travnik: Ð¾Ð±Ð½Ð¾Ð²Ð¸ÑÑ ÑÐ°Ð¹Ð¼ÐµÑ Ð°ÑÑÐ¸Ð»Ð»ÐµÑÐ¸Ð¸ Ð² ÑÐµÐºÑÐ¾ÑÐµ
-	pSector->uiTimeAIArtillerywasOrdered = GetWorldTotalMin();
+	// sevenfm_AI: update artillery cooldown timer on the firing SAM site sector
+	pSamSector->uiTimeAIArtillerywasOrdered = GetWorldTotalMin();
 
-	// travnik: Ð¿Ð¾Ð¼ÐµÑÐ¸ÑÑ Ð¸Ð½ÑÐ¸Ð´ÐµÐ½Ñ ÐºÐ°Ðº Ð°ÑÑÐ½Ð°Ð»ÑÑ
+	// mark incident flags
 	if ( this->bTeam == ENEMY_TEAM )
 		gCurrentIncident.usIncidentFlags |= INCIDENT_ARTILLERY_ENEMY;
 	else
 		gCurrentIncident.usIncidentFlags |= INCIDENT_ARTILLERY_PLAYERSIDE;
 
-	// travnik: Ð´Ð¾Ð¿Ð¾Ð»Ð½Ð¸ÑÐµÐ»ÑÐ½ÑÐ¹ Ð¾Ð¿ÑÑ Ð·Ð° Ð²ÑÐ·Ð¾Ð² Ð½Ð°Ð»ÑÑÐ°
+	// grant experience for calling the strike
 	StatChange( this, EXPERAMT, 10, TRUE );
 
-	// travnik: Ð·Ð°Ð´ÐµÑÐ¶ÐºÐ° Ð¼ÐµÐ¶Ð´Ñ Ð½Ð°Ð»ÑÑÐ°Ð¼Ð¸ ÑÑÐ¾Ð³Ð¾ ÑÐ°Ð´Ð¸ÑÑÐ° (ÐºÐ°Ðº Ñ AI)
+	// individual radio operator cooldown
 	this->usSkillCounter[SOLDIER_COUNTER_RADIO_ARTILLERY] = 2;
 
 	return TRUE;

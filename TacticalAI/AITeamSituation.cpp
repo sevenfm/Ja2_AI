@@ -34,6 +34,7 @@
 #include "Keys.h"
 #include "Rain.h"
 #include "AISoldierQuery.h"
+#include "ArtillerySAM.h"
 
 // sevenfm_AI: file-local predicates for unified AIQuery soldier queries
 static BOOLEAN PredFlankNearSpot(SOLDIERTYPE *pFriend, const AIQuery::Query *pQuery)
@@ -4147,6 +4148,10 @@ BOOLEAN TeamCanOrderArtilleryStrike(INT8 bTeam)
 			return TRUE;
 		}
 	}
+
+	// sevenfm_AI: include SAM-guided artillery so enemy AI knows when to jam player SAM strikes
+	if (SAMArtillery::CanTeamOrderSAMArtilleryStrike(gWorldSectorX, gWorldSectorY, (UINT8)bTeam))
+		return TRUE;
 
 	return FALSE;
 }

@@ -938,9 +938,11 @@ ArtillerySAM::Setup( UINT32 aVal )
 		CHAR16 pStr[300];
 
 		// travnik: list the sectors that host SAM sites under our control, so the player picks the base itself
-		for ( INT8 ubSamId = 1; ubSamId <= NUMBER_OF_SAMS; ++ubSamId )
+		// sevenfm_AI: use UINT8 loop counter matching NUMBER_OF_SAMS
+		UINT32 uiSamCost = SAMArtillery::GetSAMArtilleryCost();
+		for ( UINT8 ubSamId = 1; ubSamId <= NUMBER_OF_SAMS; ++ubSamId )
 		{
-			if ( !SAMArtillery::IsSAMSiteControlledByTeam(ubSamId, pSoldier->bTeam) )
+			if ( !SAMArtillery::IsSAMSiteControlledByTeam((INT8)ubSamId, pSoldier->bTeam) )
 				continue;
 
 			// travnik: option caption - SAM base sector coordinates and cost for player teams
@@ -948,16 +950,18 @@ ArtillerySAM::Setup( UINT32 aVal )
 			INT16 sSamY = gpSamSectorY[ubSamId - 1];
 
 			if ( pSoldier->bTeam == OUR_TEAM )
-				swprintf( pStr, L"%c%d ($%d)", sSamY + 'A' - 1, sSamX, SAMArtillery::GetSAMArtilleryCost() );
+				swprintf( pStr, L"%c%d ($%d)", sSamY + 'A' - 1, sSamX, uiSamCost );
 			else
 				swprintf( pStr, L"%c%d", sSamY + 'A' - 1, sSamX );
 
 			pOption = new POPUP_OPTION(&std::wstring( pStr ), new popupCallbackFunction<void, UINT32>( &Wrapper_Function_ArtillerySAM, ubSamId ) );
 
 			// travnik: grey out if the computer is destroyed, the radio operator's sector is out of range or the player cannot afford it
-			if ( !SAMArtillery::IsSAMSiteOperationalForTeam( ubSamId, pSoldier->bTeam ) ||
-				!SAMArtillery::IsSectorInSAMRange( ubSamId, pSoldier->sSectorX, pSoldier->sSectorY ) ||
-				( pSoldier->bTeam == OUR_TEAM && LaptopSaveInfo.iCurrentBalance < (INT32)SAMArtillery::GetSAMArtilleryCost() ) )
+			// sevenfm_AI: also check SAM site cooldown and allow free ($0) strikes when balance is negative
+			if ( !SAMArtillery::IsSAMSiteOperationalForTeam( (INT8)ubSamId, pSoldier->bTeam ) ||
+				!SAMArtillery::IsSectorInSAMRange( (INT8)ubSamId, pSoldier->sSectorX, pSoldier->sSectorY ) ||
+				SAMArtillery::IsSAMSiteOnCooldown( (INT8)ubSamId ) ||
+				( pSoldier->bTeam == OUR_TEAM && uiSamCost > 0 && LaptopSaveInfo.iCurrentBalance < (INT32)uiSamCost ) )
 			{
 				pOption->setAvail(new popupCallbackFunction<bool,void*>( &Popup_OptionOff, NULL ));
 			}
@@ -988,7 +992,13 @@ ArtillerySAM::Functions( UINT32 aVal )
 	GetSoldier( &pSoldier, gusSelectedSoldier );
 
 	if ( pSoldier == NULL || !pSoldier->CanUseSkill(SKILLS_RADIO_ARTILLERY, TRUE) )
+	{
+		// sevenfm_AI: close parent popups on early return so they do not stay stuck open
+		gArtillerySector.Cancel();
+		gSkillSelection.Cancel();
+		gTraitSelection.Cancel();
 		return;
+	}
 
 	// travnik: aVal is the SAM site id chosen in the menu
 	INT8 ubSamId = (INT8)aVal;
@@ -998,10 +1008,14 @@ ArtillerySAM::Functions( UINT32 aVal )
 		!SAMArtillery::IsSectorInSAMRange( ubSamId, pSoldier->sSectorX, pSoldier->sSectorY ) )
 	{
 		ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[ MSG113_SAM_ARTILLERY_UNAVAILABLE ] );
+		// sevenfm_AI: close parent popups on early return
+		gArtillerySector.Cancel();
+		gSkillSelection.Cancel();
+		gTraitSelection.Cancel();
 		return;
 	}
 
-	// travnik: передаём выбранную в меню базу ПВО, иначе налёт уйдёт из первой подходящей
+	// travnik: pass selected SAM site id so the strike fires from that specific site
 	pSoldier->OrderSAMArtilleryStrike( sTraitsMenuTargetGridNo, ubSamId );
 
 	Cancel();

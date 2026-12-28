@@ -39,6 +39,7 @@
 #include "Map Screen Helicopter.h"
 #include "isometric utils.h"
 #include "strategic.h"
+#include "Strategic Movement.h"
 
 // travnik: таблица зон поражения ПВО (extern отсутствует в заголовках, определена в strategicmap.cpp)
 extern UINT8 ubSAMControlledSectors[ MAP_WORLD_Y ][ MAP_WORLD_X ];
@@ -60,6 +61,10 @@ BOOLEAN SAMArtillery::IsSAMSiteControlledByTeam( INT8 ubSamId, UINT8 bTeam )
 
 	INT16 sSamX = gpSamSectorX[ubSamId - 1];
 	INT16 sSamY = gpSamSectorY[ubSamId - 1];
+	// sevenfm_AI: guard against sparse SamSites.xml entries with (0,0) coordinates
+	if ( sSamX < 1 || sSamX > 16 || sSamY < 1 || sSamY > 16 )
+		return FALSE;
+
 	StrategicMapElement* pSAMStrategicMap = &(StrategicMap[CALCULATE_STRATEGIC_INDEX(sSamX, sSamY)]);
 
 	// travnik: база должна быть под контролем заказчика налёта
@@ -85,11 +90,27 @@ BOOLEAN SAMArtillery::IsSAMSiteOperationalForTeam( INT8 ubSamId, UINT8 bTeam )
 
 	INT16 sSamX = gpSamSectorX[ubSamId - 1];
 	INT16 sSamY = gpSamSectorY[ubSamId - 1];
+	// sevenfm_AI: guard against sparse SamSites.xml entries with (0,0) coordinates
+	if ( sSamX < 1 || sSamX > 16 || sSamY < 1 || sSamY > 16 )
+		return FALSE;
+
 	StrategicMapElement* pSAMStrategicMap = &(StrategicMap[CALCULATE_STRATEGIC_INDEX(sSamX, sSamY)]);
 
 	// travnik: компьютер (центр управления) не должен быть взорван/повреждён
 	if ( pSAMStrategicMap->bSAMCondition < MIN_CONDITION_FOR_SAM_SITE_TO_WORK )
 		return FALSE;
+
+	// sevenfm_AI: SAM site cannot fire artillery while opposing forces are present in its sector
+	if ( bTeam == OUR_TEAM )
+	{
+		if ( NumEnemiesInAnySector( sSamX, sSamY, 0 ) > 0 )
+			return FALSE;
+	}
+	else if ( bTeam == ENEMY_TEAM )
+	{
+		if ( PlayerMercsInSector( (UINT8)sSamX, (UINT8)sSamY, 0 ) > 0 || GetNumberOfMilitiaInSector( sSamX, sSamY, 0 ) > 0 )
+			return FALSE;
+	}
 
 	return TRUE;
 }
@@ -109,13 +130,29 @@ BOOLEAN SAMArtillery::IsSectorInSAMRange( INT8 ubSamId, INT16 sX, INT16 sY )
 
 INT8 SAMArtillery::FindOperationalSAMIdForTeamAtSector( UINT8 bTeam, INT16 sX, INT16 sY )
 {
-	for ( INT8 ubSamId = SAM_ARTILLERY_MIN_ID; ubSamId <= NUMBER_OF_SAMS; ++ubSamId )
+	// sevenfm_AI: use UINT8 loop counter matching NUMBER_OF_SAMS
+	for ( UINT8 ubSamId = SAM_ARTILLERY_MIN_ID; ubSamId <= NUMBER_OF_SAMS; ++ubSamId )
 	{
-		if ( IsSAMSiteOperationalForTeam(ubSamId, bTeam) && IsSectorInSAMRange(ubSamId, sX, sY) )
-			return ubSamId;
+		if ( IsSAMSiteOperationalForTeam((INT8)ubSamId, bTeam) && IsSectorInSAMRange((INT8)ubSamId, sX, sY) )
+			return (INT8)ubSamId;
 	}
 
 	return 0;
+}
+
+// sevenfm_AI: check artillery cooldown on the firing SAM site sector
+BOOLEAN SAMArtillery::IsSAMSiteOnCooldown( INT8 ubSamId )
+{
+	if ( ubSamId < SAM_ARTILLERY_MIN_ID || ubSamId > NUMBER_OF_SAMS )
+		return TRUE;
+
+	INT16 sSamX = gpSamSectorX[ubSamId - 1];
+	INT16 sSamY = gpSamSectorY[ubSamId - 1];
+	if ( sSamX < 1 || sSamX > 16 || sSamY < 1 || sSamY > 16 )
+		return TRUE;
+
+	const SECTORINFO* pSamSector = &SectorInfo[ SECTOR( sSamX, sSamY ) ];
+	return GetWorldTotalMin() < pSamSector->uiTimeAIArtillerywasOrdered + gSkillTraitValues.bVOArtillerySectorFrequency;
 }
 
 BOOLEAN SAMArtillery::CanTeamOrderSAMArtilleryStrike( INT16 sRadioX, INT16 sRadioY, UINT8 bTeam, const SOLDIERTYPE* pSoldier )
@@ -131,11 +168,18 @@ BOOLEAN SAMArtillery::CanTeamOrderSAMArtilleryStrike( INT16 sRadioX, INT16 sRadi
 	if ( bTeam == MILITIA_TEAM )
 		return FALSE;
 
-	// travnik: игрок не может заказать налёт, если тип боеприпаса недоступен (нет снаряда/прогресс)
-	// или на счету не хватает денег - иначе пункт меню оставался бы активным, хотя налёт невозможен
+	// sevenfm_AI: validate configured shell exists for all teams (including ENEMY_TEAM) to prevent AI turn-waste loops
+	if ( gSkillTraitValues.ubVOSAMArtilleryAmmoType >= ARTILLERY_AMMO_MAX )
+		return FALSE;
+
+	UINT16 usShellItem = GetShellItem();
+	if ( usShellItem == 0 || !ItemIsMortarShell( usShellItem ) )
+		return FALSE;
+
+	// travnik: игрок не может заказать налёт, если прогресс не достигнут или на счету не хватает денег
 	if ( bTeam == OUR_TEAM )
 	{
-		if ( !IsSAMArtilleryAmmoAvailable() )
+		if ( !IsSAMArtilleryProgressReached() )
 			return FALSE;
 
 		UINT32 uiCost = GetSAMArtilleryCost();
@@ -147,13 +191,12 @@ BOOLEAN SAMArtillery::CanTeamOrderSAMArtilleryStrike( INT16 sRadioX, INT16 sRadi
 	if ( !IsSignalShellAvailable() )
 		return FALSE;
 
-	if ( FindOperationalSAMIdForTeamAtSector( bTeam, sRadioX, sRadioY ) <= 0 )
+	INT8 ubSamId = FindOperationalSAMIdForTeamAtSector( bTeam, sRadioX, sRadioY );
+	if ( ubSamId <= 0 )
 		return FALSE;
 
-	// travnik: артиллерия сектора перезаряжается - тот же таймер, что и у налётов ополчения/противника.
-	// Проверяем здесь, чтобы ИИ не тратил ход на приказ, который всё равно будет отклонён в OrderSAMArtilleryStrike
-	const SECTORINFO* pSector = &SectorInfo[ SECTOR( sRadioX, sRadioY ) ];
-	if ( GetWorldTotalMin() < pSector->uiTimeAIArtillerywasOrdered + gSkillTraitValues.bVOArtillerySectorFrequency )
+	// sevenfm_AI: track artillery cooldown on the firing SAM site sector rather than the target combat sector
+	if ( IsSAMSiteOnCooldown( ubSamId ) )
 		return FALSE;
 
 	// travnik: индивидуальный кулдаун радиста (только для AI) - как в CanAnyArtilleryStrikeBeOrdered
@@ -191,18 +234,25 @@ BOOLEAN SAMArtillery::IsSAMArtilleryAmmoAvailable()
 	return usItem != 0 && ItemIsMortarShell( usItem );
 }
 
-BOOLEAN SAMArtillery::IsSignalShellAvailable()
+// sevenfm_AI: single cached lookup for signal shell item used by both availability checks and strike execution
+UINT16 SAMArtillery::GetSignalShellItem()
 {
-	// travnik: ищем любой предмет с флагом SIGNAL_SHELL (как в OrderArtilleryStrike/OrderSAMArtilleryStrike).
-	// Таблица предметов не меняется во время игры, поэтому результат кэшируем, чтобы не сканировать её на каждом решении ИИ
-	static INT8 sSignalShellAvailable = -1;
-	if ( sSignalShellAvailable < 0 )
+	static INT8 sSignalShellChecked = 0;
+	static UINT16 usCachedSignalShell = 0;
+	if ( !sSignalShellChecked )
 	{
 		UINT16 usSignalShellIndex = 1700;
-		sSignalShellAvailable = ( HasItemFlag( usSignalShellIndex, SIGNAL_SHELL ) || GetFirstItemWithFlag( &usSignalShellIndex, SIGNAL_SHELL ) ) ? 1 : 0;
+		if ( HasItemFlag( usSignalShellIndex, SIGNAL_SHELL ) || GetFirstItemWithFlag( &usSignalShellIndex, SIGNAL_SHELL ) )
+			usCachedSignalShell = usSignalShellIndex;
+		sSignalShellChecked = 1;
 	}
 
-	return sSignalShellAvailable != 0;
+	return usCachedSignalShell;
+}
+
+BOOLEAN SAMArtillery::IsSignalShellAvailable()
+{
+	return GetSignalShellItem() != 0;
 }
 
 UINT16 SAMArtillery::GetShellItem()
@@ -297,6 +347,9 @@ INT32 SAMArtillery::GetLaunchGridNoTowardsSAM( const SOLDIERTYPE* pSoldier, INT8
 	// travnik: снаряды прилетают от края карты со стороны базы ПВО
 	INT16 sSamX = gpSamSectorX[ubSamId - 1];
 	INT16 sSamY = gpSamSectorY[ubSamId - 1];
+	// sevenfm_AI: guard against sparse SamSites.xml entries with invalid coordinates
+	if ( sSamX < 1 || sSamX > 16 || sSamY < 1 || sSamY > 16 )
+		return NOWHERE;
 
 	INT32 sStartingGridNo = gMapInformation.sNorthGridNo;
 
