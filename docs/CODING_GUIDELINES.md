@@ -40,7 +40,7 @@ Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly i
 
 ---
 
-## 2. Dual-Dialect C++ Rules (MSVC v143 / VS2022)
+## 2. Dual-Dialect C++ Rules (MSVC v145 / VS2026, v143 / VS2022)
 
 ### A. New Feature Files (`.h` / `.cpp`) — ISO C++14
 - **Target Standard:** Full ISO C++14 (MSVC `v143` default, also compatible with `v141_xp`; legacy VS2013/`v120` workarounds are no longer required).
@@ -116,8 +116,8 @@ if ( CNewFeature::Evaluate( pEntity ) )
 ## 5. Project & Build File Rules
 
 - **Maintained Visual Studio Projects:**
-  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** is the sole maintained Visual Studio project set.
-  - When adding new `.h` / `.cpp` files, register them in the relevant **VS2022** `.vcxproj` and `.vcxproj.filters` files.
+  - **`*_VS2026.vcxproj` / `.vcxproj.filters`** is the primary maintained Visual Studio project set (toolset `v145`, `ja2_VS2026.sln`). The parallel **`*_VS2022.vcxproj` / `.vcxproj.filters`** set (toolset `v143`, `ja2_VS2022.sln`) is kept in sync.
+  - Both project sets are tracked in git. When adding or removing new `.h` / `.cpp` files, register the change in the **VS2026** `.vcxproj` / `.vcxproj.filters` first, then mirror it in the **VS2022** set so both file lists stay identical (see `.opencode/instructions/vs-project-sets.md`).
 - **Minimal `.vcxproj` Edits:** Do **not** alter compiler flags, preprocessor definitions, `<LanguageStandard>`, or build configurations in project files.
 - **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files.
 

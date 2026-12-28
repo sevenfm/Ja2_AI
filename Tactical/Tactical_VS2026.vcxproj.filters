@@ -1,0 +1,1152 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{b76e83a9-042b-4267-96e0-ffd42052b5d5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{c1880088-a976-405e-919e-9f1e97ad6701}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Logical Bodytypes">
+      <UniqueIdentifier>{7ccf82e9-8713-4351-af1f-218106a69555}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ContainerLoot">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Logical Bodytypes\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556601}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Logical Bodytypes\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556602}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ContainerLoot\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556603}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ContainerLoot\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556604}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SaveSections">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SaveSections\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556605}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SaveSections\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556606}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignLog">
+      <UniqueIdentifier>{d4e5f6a7-3333-4444-8555-666677778801}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignLog\Header Files">
+      <UniqueIdentifier>{d4e5f6a7-3333-4444-8555-666677778802}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignLog\Source Files">
+      <UniqueIdentifier>{d4e5f6a7-3333-4444-8555-666677778803}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignMod">
+      <UniqueIdentifier>{b2c3d4e5-2222-4333-9444-555566667701}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignMod\Header Files">
+      <UniqueIdentifier>{b2c3d4e5-2222-4333-9444-555566667702}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignMod\Source Files">
+      <UniqueIdentifier>{b2c3d4e5-2222-4333-9444-555566667703}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Legion2">
+      <UniqueIdentifier>{c1f3d2a4-5b8e-4c7a-9e1d-2f4a6b8c0d1e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Legion2\Header Files">
+      <UniqueIdentifier>{c2f3d2a4-5b8e-4c7a-9e1d-2f4a6b8c0d1f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Legion2\Source Files">
+      <UniqueIdentifier>{c3f3d2a4-5b8e-4c7a-9e1d-2f4a6b8c0d20}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InteractiveActions">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InteractiveActions\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556609}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InteractiveActions\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-44445555660A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InitialInventory">
+      <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InitialInventory\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556607}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InitialInventory\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556608}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Reinforcements">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556622}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Reinforcements\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556623}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Reinforcements\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556624}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SquadLoadout">
+      <UniqueIdentifier>{B2C4D6E8-2F3A-4B5C-9D0E-1A2B3C4D5E6F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SquadLoadout\Header Files">
+      <UniqueIdentifier>{C3D5E7F9-3A4B-5C6D-8E9F-2B3C4D5E6F70}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SquadLoadout\Source Files">
+      <UniqueIdentifier>{D4E6F801-4B5C-6D7E-8F90-3C4D5E6F7081}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Action Items.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Air Raid.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Animation Cache.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Animation Control.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Animation Data.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Arms Dealer Init.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ArmsDealerInvInit.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Auto Bandage.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="BinaryHeap.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Boxing.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Bullets.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Campaign.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Civ Quotes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Dialogue Control.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="DisplayCover.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="DoorInterruptHandler.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Drugs And Alcohol.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="End Game.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Enemy Soldier Save.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="EnemyItemDrops.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="faces.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="fov.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="GAP.H">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Handle Doors.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Handle Items.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Handle UI Plan.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Handle UI.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Interface Control.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Interface Cursors.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="interface Dialogue.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Interface Enhanced.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Interface Items.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Interface Panels.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Interface Utils.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Interface.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="InterfaceItemImages.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Inventory Choosing.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Item Types.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Items.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Keys.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LOS.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Map Information.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="merc entering.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Merc Hiring.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Militia Control.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Morale.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="opplist.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Overhead Types.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Overhead.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="PATHAI.H">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="PathAIDebug.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Points.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="qarray.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Rain.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Rotting Corpses.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="rt time defines.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ShopKeeper Interface.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ShopKeeper Quotes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="SkillCheck.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Soldier Add.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Soldier Ani.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Soldier Control.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Soldier Create.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Soldier Find.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Soldier Functions.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Soldier Init List.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Soldier macros.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="soldier profile type.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Soldier Profile.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="soldier tile.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Spread burst.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Squads.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Strategic Exit GUI.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Structure Wrap.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Tactical Save.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Tactical Turns.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="TeamTurns.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="UI Cursors.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Vehicles.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="NCTH.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="OCTH.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Weapons.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="World Items.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="XML.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="XML_Profiles.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Ja25_Tactical.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Food.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="SkillMenu.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="TacticalActionHandlers.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="ArtillerySAM.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\AbstractXMLLoader.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\BodyType.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\BodyTypeDB.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\EnumeratorDB.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\Filter.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\FilterDB.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\Layers.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\PaletteDB.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\PaletteTable.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\Singleton.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\SurfaceCache.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\SurfaceDB.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="LogicalBodyTypes\XMLParseException.h">
+      <Filter>Logical Bodytypes\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="VehicleMenu.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="CraftInfo.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLoot.h">
+      <Filter>ContainerLoot\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootTypes.h">
+      <Filter>ContainerLoot\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootScanner.h">
+      <Filter>ContainerLoot\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootLua.h">
+      <Filter>ContainerLoot\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSpawner.h">
+      <Filter>ContainerLoot\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootXml.h">
+      <Filter>ContainerLoot\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSectorContext.h">
+      <Filter>ContainerLoot\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootRandomItems.h">
+      <Filter>ContainerLoot\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h">
+      <Filter>ContainerLoot\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSections.h">
+      <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
+      <Filter>SaveSections\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignLog\CampaignLog.h">
+      <Filter>CampaignLog\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignLog\CampaignLogStore.h">
+      <Filter>CampaignLog\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\CampaignMod.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\CampaignModTypes.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\CampaignSlideScreen.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\ICampaignMod.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2CampaignLogic.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Config.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Lua.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Mod.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Runtime.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2SaveState.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Types.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Legion2\Legion2Xml.h">
+      <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActions.h">
+      <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsTypes.h">
+      <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsInternal.h">
+      <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsLua.h">
+      <Filter>InteractiveActions\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadout.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutXml.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutPool.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutMenu.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutTypes.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InitialInventory\InitialInventoryPolicy.h">
+      <Filter>InitialInventory\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\InitialInventory\InitialInventoryOptimizer.h">
+      <Filter>InitialInventory\Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Air Raid.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Animation Cache.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Animation Control.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Animation Data.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Arms Dealer Init.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ArmsDealerInvInit.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Auto Bandage.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Boxing.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="bullets.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Campaign.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Civ Quotes.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Dialogue Control.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="DisplayCover.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="DoorInterruptHandler.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Drugs And Alcohol.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="End Game.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Enemy Soldier Save.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="EnemyItemDrops.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Faces.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="fov.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="GAP.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="GunFire.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Handle Doors.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Handle Items.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Handle UI Plan.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Handle UI.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="HandToHand.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Interface Control.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Interface Cursors.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Interface Dialogue.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Interface Enhanced.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Interface Items.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Interface Panels.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Interface Utils.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Interface.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="InterfaceItemImages.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Inventory Choosing.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Item Types.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Items.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Keys.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LOS.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Map Information.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Merc Entering.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Merc Hiring.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Militia Control.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Morale.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="opplist.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Overhead.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="PATHAI.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Points.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="QARRAY.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Rain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Real Time Input.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Rotting Corpses.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ShopKeeper Interface.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SkillCheck.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Soldier Add.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Soldier Ani.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Soldier Control.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SoldierUtils.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SoldierSkillsRadio.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="TacticalActionHandlers.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SoldierDamage.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Merc Profile Gear.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Soldier Create.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Soldier Find.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Soldier Init List.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Soldier Profile.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Soldier Tile.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SoldierTooltips.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Spread Burst.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Squads.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Strategic Exit GUI.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Structure Wrap.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Tactical Save.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Tactical Turns.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="TeamTurns.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Turn Based Input.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="UI Cursors.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Vehicles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="NCTH.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="OCTH.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Weapons.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="World Items.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_AmmoStrings.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_AmmoTypes.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Armour.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_AttachmentInfo.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Attachments.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_BurstSounds.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_CivGroupNames.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_ComboMergeInfo.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_CompatibleFaceItems.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_EnemyAmmoDrops.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_EnemyArmourDrops.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_EnemyChoices.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_EnemyExplosiveDrops.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_EnemyMiscDrops.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_EnemyNames.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_EnemyWeaponDrops.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Explosive.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_HiddenNames.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_IMPItemChoices.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_IncompatibleAttachments.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Launchable.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_LBEPocket.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_LoadBearingEquipment.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Magazine.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_MercStartingGear.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Merge.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Opinions.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Profiles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_RPCFacesSmall.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_SectorLoadscreens.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Sounds.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_SpreadPatterns.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_TonyInventory.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_EnemyRank.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_AttachmentSlots.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_RandomStats.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_SoundProfile.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Qarray.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_NewFaceGear.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Vehicles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Weapons.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Ja25_Tactical.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_LBEPocketPopup.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_ItemAdjustments.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Drugs.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Food.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Food.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Clothes.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_RandomItem.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Merchants.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_LoadScreenHints.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_SoldierProfiles.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Background.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SkillMenu.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Taunts.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="RandomMerc.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Keys.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Locks.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_Structure_Move.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="XML_AdditionalTileProperties.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\AbstractXMLLoader.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\BodyType.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\BodyTypeDB.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\EnumeratorDB.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\Filter.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\FilterDB.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\Layers.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\PaletteDB.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\PaletteTable.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\SurfaceCache.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\SurfaceDB.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="LogicalBodyTypes\XMLParseException.cpp">
+      <Filter>Logical Bodytypes\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="VehicleMenu.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="CraftInfo.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="ArtillerySAM.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLoot.cpp">
+      <Filter>ContainerLoot\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootScanner.cpp">
+      <Filter>ContainerLoot\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootLua.cpp">
+      <Filter>ContainerLoot\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSpawner.cpp">
+      <Filter>ContainerLoot\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootXml.cpp">
+      <Filter>ContainerLoot\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSectorContext.cpp">
+      <Filter>ContainerLoot\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootRandomItems.cpp">
+      <Filter>ContainerLoot\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSecurity.cpp">
+      <Filter>ContainerLoot\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
+      <Filter>SaveSections\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignLog\CampaignLog.cpp">
+      <Filter>CampaignLog\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignLog\CampaignLogStore.cpp">
+      <Filter>CampaignLog\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignMod\CampaignMod.cpp">
+      <Filter>CampaignMod\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignMod\CampaignSlideScreen.cpp">
+      <Filter>CampaignMod\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2CampaignLogic.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Config.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Lua.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Mod.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2SaveState.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Legion2\Legion2Xml.cpp">
+      <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InteractiveActions\InteractiveActions.cpp">
+      <Filter>InteractiveActions\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsXml.cpp">
+      <Filter>InteractiveActions\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InteractiveActions\InteractiveActionsLua.cpp">
+      <Filter>InteractiveActions\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadout.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutXml.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutPool.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutMenu.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutTypes.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InitialInventory\InitialInventoryPolicy.cpp">
+      <Filter>InitialInventory\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\InitialInventory\InitialInventoryOptimizer.cpp">
+      <Filter>InitialInventory\Source Files</Filter>
+    </ClCompile>
+  <ClInclude Include="..\Feature\WindowPathing\WindowPathingCore.h">
+      <Filter>WindowPathing\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\WindowPathing\WindowPathing.h">
+      <Filter>WindowPathing\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathingCore.h">
+      <Filter>JumpOverPathing\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\JumpOverPathing\JumpOverPathing.h">
+      <Filter>JumpOverPathing\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\WireFencePathing\WireFencePathingCore.h">
+      <Filter>WireFencePathing\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\WireFencePathing\WireFencePathing.h">
+      <Filter>WireFencePathing\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\UIPathColor\UIPathColorCore.h">
+      <Filter>UIPathColor\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\UIPathColor\UIPathColor.h">
+      <Filter>UIPathColor\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\BulletRicochet\BulletRicochetCore.h">
+      <Filter>BulletRicochet\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\BulletRicochet\BulletRicochet.h">
+      <Filter>BulletRicochet\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\BinocsRecon\BinocsReconCore.h">
+      <Filter>BinocsRecon\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\BinocsRecon\BinocsRecon.h">
+      <Filter>BinocsRecon\Header Files</Filter>
+    </ClInclude>
+  <ClInclude Include="..\Feature\Reinforcements\ReinforcementHud.h">
+      <Filter>Reinforcements\Header Files</Filter>
+    </ClInclude>
+  <ClCompile Include="..\Feature\WindowPathing\WindowPathing.cpp">
+      <Filter>WindowPathing\Source Files</Filter>
+    </ClCompile>
+  <ClCompile Include="..\Feature\JumpOverPathing\JumpOverPathing.cpp">
+      <Filter>JumpOverPathing\Source Files</Filter>
+    </ClCompile>
+  <ClCompile Include="..\Feature\WireFencePathing\WireFencePathing.cpp">
+      <Filter>WireFencePathing\Source Files</Filter>
+    </ClCompile>
+  <ClCompile Include="..\Feature\UIPathColor\UIPathColor.cpp">
+      <Filter>UIPathColor\Source Files</Filter>
+    </ClCompile>
+  <ClCompile Include="..\Feature\BulletRicochet\BulletRicochet.cpp">
+      <Filter>BulletRicochet\Source Files</Filter>
+    </ClCompile>
+  <ClCompile Include="..\Feature\BinocsRecon\BinocsRecon.cpp">
+      <Filter>BinocsRecon\Source Files</Filter>
+    </ClCompile>
+  <ClCompile Include="..\Feature\Reinforcements\ReinforcementHud.cpp">
+      <Filter>Reinforcements\Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>
