@@ -11,11 +11,8 @@
 
 typedef struct
 {
-	// recipe text: ingredient1 + ingredient2 + ingredient3 = result
-	// unused ingredients are 0
-	UINT16 usIngredient1;
-	UINT16 usIngredient2;
-	UINT16 usIngredient3;
+	// sevenfm_AI: store arbitrary ingredient list so AttachmentComboMerge with 3+ attachments is never truncated
+	std::vector<UINT16> ingredients;
 	UINT16 usResult;
 } CraftRecipe;
 

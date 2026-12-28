@@ -19,6 +19,12 @@ CraftInfo::CraftInfo( UINT16 usItemIndex )
 {
 	m_usItemIndex = usItemIndex;
 
+	// sevenfm_AI: guard out-of-range item index before collecting recipes or printing
+	if ( m_usItemIndex >= MAXITEMS )
+	{
+		return;
+	}
+
 	CollectMergeRecipes();
 	CollectComboMergeRecipes();
 	CollectTransformationRecipes();
@@ -43,9 +49,8 @@ void CraftInfo::CollectMergeRecipes( void )
 				ItemIsLegal( usIngredient1, TRUE ) && ItemIsLegal( usIngredient2, TRUE ) )
 			{
 				CraftRecipe recipe;
-				recipe.usIngredient1 = usIngredient1;
-				recipe.usIngredient2 = usIngredient2;
-				recipe.usIngredient3 = 0;
+				recipe.ingredients.push_back( usIngredient1 );
+				recipe.ingredients.push_back( usIngredient2 );
 				recipe.usResult = m_usItemIndex;
 				m_recipes.push_back( recipe );
 			}
@@ -67,18 +72,16 @@ void CraftInfo::CollectMergeRecipes( void )
 		if ( fResult1 )
 		{
 			CraftRecipe recipe;
-			recipe.usIngredient1 = usIngredient1;
-			recipe.usIngredient2 = usIngredient2;
-			recipe.usIngredient3 = 0;
+			recipe.ingredients.push_back( usIngredient1 );
+			recipe.ingredients.push_back( usIngredient2 );
 			recipe.usResult = usResult1;
 			m_recipes.push_back( recipe );
 		}
 		if ( fResult2 )
 		{
 			CraftRecipe recipe;
-			recipe.usIngredient1 = usIngredient1;
-			recipe.usIngredient2 = usIngredient2;
-			recipe.usIngredient3 = 0;
+			recipe.ingredients.push_back( usIngredient1 );
+			recipe.ingredients.push_back( usIngredient2 );
 			recipe.usResult = usResult2;
 			m_recipes.push_back( recipe );
 		}
@@ -94,7 +97,8 @@ void CraftInfo::CollectComboMergeRecipes( void )
 			continue;
 		}
 
-		BOOLEAN fRelated = ( AttachmentComboMerge[i].usItem == m_usItemIndex );
+		// sevenfm_AI: match base item, result item, or any attachment ingredient
+		BOOLEAN fRelated = ( AttachmentComboMerge[i].usItem == m_usItemIndex || AttachmentComboMerge[i].usResult == m_usItemIndex );
 		if ( !fRelated )
 		{
 			for ( UINT16 a = 0; a < MAX_DEFAULT_ATTACHMENTS; a++ )
@@ -111,34 +115,25 @@ void CraftInfo::CollectComboMergeRecipes( void )
 			continue;
 		}
 
-		// recipe line: base item + attachment1 + attachment2 = result
+		// sevenfm_AI: collect all valid attachments without truncating at 2
 		CraftRecipe recipe;
-		recipe.usIngredient1 = AttachmentComboMerge[i].usItem;
-		recipe.usIngredient2 = 0;
-		recipe.usIngredient3 = 0;
+		recipe.ingredients.push_back( AttachmentComboMerge[i].usItem );
 		recipe.usResult = AttachmentComboMerge[i].usResult;
 
-		// use the first two non-empty attachments as additional ingredients
-		UINT16 usNumIngredients = 0;
-		for ( UINT16 a = 0; a < MAX_DEFAULT_ATTACHMENTS && usNumIngredients < 2; a++ )
+		for ( UINT16 a = 0; a < MAX_DEFAULT_ATTACHMENTS; a++ )
 		{
 			UINT16 usAttachment = AttachmentComboMerge[i].usAttachment[a];
 			if ( usAttachment == NOTHING || usAttachment == 0 || !ItemIsLegal( usAttachment, TRUE ) )
 			{
 				continue;
 			}
-			if ( usNumIngredients == 0 )
-			{
-				recipe.usIngredient2 = usAttachment;
-			}
-			else
-			{
-				recipe.usIngredient3 = usAttachment;
-			}
-			usNumIngredients++;
+			recipe.ingredients.push_back( usAttachment );
 		}
 
-		m_recipes.push_back( recipe );
+		if ( recipe.ingredients.size() >= 2 )
+		{
+			m_recipes.push_back( recipe );
+		}
 	}
 }
 
@@ -150,31 +145,39 @@ void CraftInfo::CollectTransformationRecipes( void )
 		{
 			break;
 		}
-		if ( Transform[x].usItem != m_usItemIndex )
+		if ( !ItemIsLegal( Transform[x].usItem, TRUE ) )
 		{
 			continue;
 		}
 
+		// sevenfm_AI: match both source-side and result-side transformation recipes
 		for ( INT32 r = 0; r < MAX_NUM_TRANSFORMATION_RESULTS; r++ )
 		{
-			if ( Transform[x].usResult[r] == 0 || !ItemIsLegal( Transform[x].usResult[r], TRUE ) )
+			UINT16 usRes = Transform[x].usResult[r];
+			if ( usRes == 0 || !ItemIsLegal( usRes, TRUE ) )
 			{
 				continue;
 			}
 
-			// transformation: the item alone turns into the result
-			CraftRecipe recipe;
-			recipe.usIngredient1 = m_usItemIndex;
-			recipe.usIngredient2 = 0;
-			recipe.usIngredient3 = 0;
-			recipe.usResult = Transform[x].usResult[r];
-			m_recipes.push_back( recipe );
+			if ( Transform[x].usItem == m_usItemIndex || usRes == m_usItemIndex )
+			{
+				CraftRecipe recipe;
+				recipe.ingredients.push_back( Transform[x].usItem );
+				recipe.usResult = usRes;
+				m_recipes.push_back( recipe );
+			}
 		}
 	}
 }
 
 void CraftInfo::Print( void ) const
 {
+	// sevenfm_AI: validate item index before indexing ItemNames[]
+	if ( m_usItemIndex >= MAXITEMS )
+	{
+		return;
+	}
+
 	ScreenMsg( FONT_MCOLOR_WHITE, MSG_INTERFACE, gzCraftInfoMessage[CRAFTINFO_HEADER], ItemNames[m_usItemIndex], m_usItemIndex );
 
 	if ( m_recipes.empty() )
@@ -185,22 +188,50 @@ void CraftInfo::Print( void ) const
 
 	for ( std::vector<CraftRecipe>::const_iterator it = m_recipes.begin(); it != m_recipes.end(); ++it )
 	{
-		if ( it->usIngredient2 != 0 )
+		if ( it->ingredients.empty() || it->usResult >= MAXITEMS )
 		{
-			if ( it->usIngredient3 != 0 )
+			continue;
+		}
+
+		if ( it->ingredients.size() == 1 )
+		{
+			if ( it->ingredients[0] < MAXITEMS )
 			{
-				CHAR16 zIngredients[400];
-				swprintf( zIngredients, L"%s + %s + %s", ItemNames[it->usIngredient1], ItemNames[it->usIngredient2], ItemNames[it->usIngredient3] );
-				ScreenMsg( FONT_ORANGE, MSG_INTERFACE, gzCraftInfoMessage[CRAFTINFO_CAN_BE_CRAFTED_FROM], zIngredients, ItemNames[it->usResult] );
+				ScreenMsg( FONT_ORANGE, MSG_INTERFACE, gzCraftInfoMessage[CRAFTINFO_CREATED_FROM], ItemNames[it->ingredients[0]], ItemNames[it->usResult] );
 			}
-			else
+		}
+		else if ( it->ingredients.size() == 2 )
+		{
+			if ( it->ingredients[0] < MAXITEMS && it->ingredients[1] < MAXITEMS )
 			{
-				ScreenMsg( FONT_ORANGE, MSG_INTERFACE, gzCraftInfoMessage[CRAFTINFO_USED_FOR], ItemNames[it->usIngredient1], ItemNames[it->usIngredient2], ItemNames[it->usResult] );
+				ScreenMsg( FONT_ORANGE, MSG_INTERFACE, gzCraftInfoMessage[CRAFTINFO_USED_FOR], ItemNames[it->ingredients[0]], ItemNames[it->ingredients[1]], ItemNames[it->usResult] );
 			}
 		}
 		else
 		{
-			ScreenMsg( FONT_ORANGE, MSG_INTERFACE, gzCraftInfoMessage[CRAFTINFO_CREATED_FROM], ItemNames[it->usIngredient1], ItemNames[it->usResult] );
+			// sevenfm_AI: dynamically join all 3+ ingredients safely without buffer overflow
+			CHAR16 zIngredients[512];
+			zIngredients[0] = L'\0';
+			const size_t cap = sizeof( zIngredients ) / sizeof( zIngredients[0] );
+
+			for ( size_t k = 0; k < it->ingredients.size(); ++k )
+			{
+				if ( it->ingredients[k] >= MAXITEMS )
+					continue;
+
+				size_t curLen = wcslen( zIngredients );
+				if ( k > 0 && curLen + 3 < cap )
+				{
+					wcsncat( zIngredients, L" + ", cap - 1 - curLen );
+					curLen = wcslen( zIngredients );
+				}
+				if ( curLen + 1 < cap )
+				{
+					wcsncat( zIngredients, ItemNames[it->ingredients[k]], cap - 1 - curLen );
+				}
+			}
+
+			ScreenMsg( FONT_ORANGE, MSG_INTERFACE, gzCraftInfoMessage[CRAFTINFO_CAN_BE_CRAFTED_FROM], zIngredients, ItemNames[it->usResult] );
 		}
 	}
 }

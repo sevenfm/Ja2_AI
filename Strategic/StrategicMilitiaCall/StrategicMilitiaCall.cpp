@@ -26,6 +26,13 @@ StrategicMilitiaCall::StrategicMilitiaCall() {
 	m_hRadioNumberBox = -1;
 	m_usRadioSelectedSector = 0xFFFF;
 	m_iRadioSectorMenuHighLine = -1;
+	// sevenfm_AI: initialize popup coordinate members
+	m_RadioPosition.iX = 0;
+	m_RadioPosition.iY = 0;
+	m_RadioSectorPosition.iX = 0;
+	m_RadioSectorPosition.iY = 0;
+	m_RadioNumberPosition.iX = 0;
+	m_RadioNumberPosition.iY = 0;
 
 	for (int i = 0; i < MilitiaCall::NUM_SECTOR_LINES; i++) {
 		m_usRadioSectorLine[i] = 0xFFFF;
@@ -33,7 +40,10 @@ StrategicMilitiaCall::StrategicMilitiaCall() {
 }
 
 StrategicMilitiaCall::~StrategicMilitiaCall() {
-	CloseAllMenus();
+	// sevenfm_AI: do not call RemoveBox() during static atexit destruction after GUI/PopUpBox shutdown
+	m_hRadioBox = -1;
+	m_hRadioSectorBox = -1;
+	m_hRadioNumberBox = -1;
 }
 
 void StrategicMilitiaCall::Init() {
@@ -110,6 +120,34 @@ BOOLEAN StrategicMilitiaCall::ExecuteStrategicMilitiaCall(SOLDIERTYPE* pSoldier,
 
 	if (CountAllMilitiaInSector(sSrcX, sSrcY) == 0) return FALSE;
 
+	// sevenfm_AI: validate terrain passability, policy, and target militia cap BEFORE UseRadio()/SwitchOffRadio()
+	UINT8 ubMoveType = THROUGH_STRATEGIC_MOVE;
+	if (pSoldier->sSectorX == sSrcX + 1 && pSoldier->sSectorY == sSrcY)
+		ubMoveType = EAST_STRATEGIC_MOVE;
+	else if (pSoldier->sSectorX == sSrcX - 1 && pSoldier->sSectorY == sSrcY)
+		ubMoveType = WEST_STRATEGIC_MOVE;
+	else if (pSoldier->sSectorX == sSrcX && pSoldier->sSectorY == sSrcY + 1)
+		ubMoveType = SOUTH_STRATEGIC_MOVE;
+	else if (pSoldier->sSectorX == sSrcX && pSoldier->sSectorY == sSrcY - 1)
+		ubMoveType = NORTH_STRATEGIC_MOVE;
+	else
+		return FALSE;
+
+	UINT8 ubTrav = SectorInfo[SECTOR(sSrcX, sSrcY)].ubTraversability[ubMoveType];
+	if (ubTrav == GROUNDBARRIER || ubTrav == EDGEOFWORLD) {
+		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Militia cannot traverse to this sector due to the terrain.");
+		return FALSE;
+	}
+
+	if (!gGameExternalOptions.fAllowStrategicRadioMilitiaCall ||
+		!CanSectorReinforce(pSoldier->sSectorX, pSoldier->sSectorY, sSrcX, sSrcY, Reinforcements::Faction::Militia, Reinforcements::Context::RadioCall, 0)) {
+		return FALSE;
+	}
+
+	if (CountAllMilitiaInSector(pSoldier->sSectorX, pSoldier->sSectorY) >= (UINT16)gGameExternalOptions.iMaxMilitiaPerSector) {
+		return FALSE;
+	}
+
 	if (!pSoldier->UseRadio(SKILLS_RADIO_CALLREINFORCEMENTS)) {
 		ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, New113Message[MSG113_RADIO_ACTION_FAILED]);
 		PlayJA2SampleFromFile("Sounds\\radioerror.wav", RATE_11025, MIDVOLUME, 1, MIDDLEPAN);
@@ -132,7 +170,7 @@ BOOLEAN StrategicMilitiaCall::ExecuteStrategicMilitiaCall(SOLDIERTYPE* pSoldier,
 
 void StrategicMilitiaCall::CreateRadioBox() {
 	// sevenfm: qwen proposed fix for popup crash
-	// Çàùèòà îò óòå÷êè: åñëè îêíî óæå ñóùåñòâóåò (handle != -1), óäàëÿåì åãî ïåðåä ñîçäàíèåì íîâîãî
+	// Guard against leak: remove existing popup box before creating a new one
 	if (m_hRadioBox != -1)
 	{
 		RemoveBox(m_hRadioBox);
@@ -156,7 +194,7 @@ void StrategicMilitiaCall::CreateRadioBox() {
 
 void StrategicMilitiaCall::CreateRadioSectorBox() {
 	// sevenfm: qwen proposed fix for popup crash
-	// Çàùèòà îò óòå÷êè: åñëè îêíî óæå ñóùåñòâóåò (handle != -1), óäàëÿåì åãî ïåðåä ñîçäàíèåì íîâîãî
+	// Guard against leak: remove existing popup box before creating a new one
 	if (m_hRadioSectorBox != -1)
 	{
 		RemoveBox(m_hRadioSectorBox);
@@ -182,7 +220,7 @@ void StrategicMilitiaCall::CreateRadioSectorBox() {
 
 void StrategicMilitiaCall::CreateRadioNumberBox() {
 	// sevenfm: qwen proposed fix for popup crash
-	// Çàùèòà îò óòå÷êè: åñëè îêíî óæå ñóùåñòâóåò (handle != -1), óäàëÿåì åãî ïåðåä ñîçäàíèåì íîâîãî
+	// Guard against leak: remove existing popup box before creating a new one
 	if (m_hRadioNumberBox != -1)
 	{
 		RemoveBox(m_hRadioNumberBox);

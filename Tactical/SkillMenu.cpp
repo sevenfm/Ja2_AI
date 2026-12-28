@@ -1725,10 +1725,12 @@ EquipmentSelection::Setup(UINT32 aVal)
 
 		const char* coca = str82.c_str();
 
-		CHAR16 tmpchar[256]; 
-
-		int nChars = MultiByteToWideChar(CP_ACP, 0, coca, -1, NULL, 0);
-		MultiByteToWideChar(CP_UTF8, 0, coca, -1, tmpchar, nChars);
+		CHAR16 tmpchar[256];
+		// sevenfm_AI: gTemplateVector stores UTF-8 names from VFS; decode consistently with bounded capacity
+		int nChars = MultiByteToWideChar(CP_UTF8, 0, coca, -1, tmpchar, (int)(sizeof(tmpchar) / sizeof(tmpchar[0])));
+		if (nChars <= 0)
+			tmpchar[0] = L'\0';
+		tmpchar[(sizeof(tmpchar) / sizeof(tmpchar[0])) - 1] = L'\0';
 
 		pOption = new POPUP_OPTION(&std::wstring(tmpchar), new popupCallbackFunction<void, UINT32>(&Wrapper_Function_EquipmentSelection, i));
 
@@ -1771,14 +1773,19 @@ void EquipmentSelection::Functions(UINT32 aVal)
 	}
 	else if (aVal < (UINT32)gTemplateVector.size())
 	{
-		SOLDIERTYPE* pSoldier = &Menptr[gCharactersList[bSelectedInfoChar].usSolID];
-		if (pSoldier)
+		// sevenfm_AI: validate bSelectedInfoChar and usSolID bounds before indexing Menptr[]
+		if (bSelectedInfoChar >= 0 && gCharactersList[bSelectedInfoChar].fValid &&
+			gCharactersList[bSelectedInfoChar].usSolID < TOTAL_SOLDIERS)
 		{
-			std::string name = gTemplateVector[aVal];
-			// ���������� ��������-��������������� ������ ������ ������
-			GearTemplateManager gearManager;
-			gearManager.ApplyToSoldier(pSoldier, name);
+			SOLDIERTYPE* pSoldier = &Menptr[gCharactersList[bSelectedInfoChar].usSolID];
+			if (pSoldier && pSoldier->bActive)
+			{
+				std::string name = gTemplateVector[aVal];
+				GearTemplateManager gearManager;
+				gearManager.ApplyToSoldier(pSoldier, name);
+			}
 		}
+		Cancel();
 	}
 }
 

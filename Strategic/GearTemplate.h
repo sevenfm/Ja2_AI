@@ -17,7 +17,7 @@ public:
     }
 
     GearNode() :
-        slot(NOWHERE), item(0), ammoitem(0) {
+        slot(-1), item(0), ammoitem(0) {
     }
 
     void swap(GearNode& other)

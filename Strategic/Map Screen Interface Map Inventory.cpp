@@ -38,6 +38,7 @@
 #include "Interface Items.h"
 #include "Food.h"	// added by Flugente
 #include "Campaign Types.h"	// added by Flugente
+#include "Queen Command.h"
 
 // Flugente: gear templates
 #include "GearTemplate.h" // Подключаем новый класс менеджера шаблонов
@@ -5916,14 +5917,19 @@ BOOL GetBetterObject_InventoryPool(UINT16 usItem, INT16 status, UINT32& arLoop, 
 					if ((*pObj)[i]->data.objectStatus > beststatus)
 					{
 						// ignore if there are inseparable attachments - we wouldn't be able to change those by hand
+						// sevenfm_AI: actually skip outer item element when an inseparable attachment is found
+						BOOLEAN fHasInseparable = FALSE;
 						attachmentList::iterator iterend = (*pObj)[i]->attachments.end();
 						for (attachmentList::iterator iter = (*pObj)[i]->attachments.begin(); iter != iterend; ++iter)
 						{
 							if (iter->exists() && Item[iter->usItem].inseparable)
 							{
-								continue;
+								fHasInseparable = TRUE;
+								break;
 							}
 						}
+						if (fHasInseparable)
+							continue;
 
 						beststatus = (*pObj)[i]->data.objectStatus;
 						arLoop = uiLoop;
@@ -5970,20 +5976,16 @@ void TemplateNameInputCallBack(UINT8 ubResult)
 {
 	if (ubResult == MSG_BOX_RETURN_OK && wcscmp(gszMsgBoxInputString, L"") > 0)
 	{
-		//TODO travnik SOLDIERTYPE* pSoldier = gCharactersList[bSelectedInfoChar].usSolID;
-		SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
-		if (pSoldier)
+		// sevenfm_AI: validate bSelectedInfoChar and usSolID bounds
+		if (bSelectedInfoChar >= 0 && gCharactersList[bSelectedInfoChar].fValid &&
+			gCharactersList[bSelectedInfoChar].usSolID < TOTAL_SOLDIERS)
 		{
-			// ИСПРАВЛЕНО: Создаем экземпляр нового класса менеджера на стеке и вызываем его метод
-			GearTemplateManager gearManager;
-			gearManager.CreateFromSoldier(pSoldier, gszMsgBoxInputString);
-
-			// The refresh function moves the necessary items from the Seen to the Unseen inventories, and vice versa.
-			RefreshSeenAndUnseenPools();
-
-			BlitInventoryPoolGraphic();
-
-			HandleSetFilterButtons();
+			SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
+			if (pSoldier && pSoldier->bActive)
+			{
+				GearTemplateManager gearManager;
+				gearManager.CreateFromSoldier(pSoldier, gszMsgBoxInputString);
+			}
 		}
 	}
 	memset(gszMsgBoxInputString, 0, sizeof(gszMsgBoxInputString));
@@ -6005,18 +6007,21 @@ void MapInventoryWriteEquipmentTemplate(GUI_BUTTON* btn, INT32 reason)
 	{
 		if (btn->uiFlags & (BUTTON_CLICKED_ON))
 		{
-			// ИСПРАВЛЕНИЕ: Сразу снимаем флаг нажатия, чтобы кнопка вернулась в исходное состояние
 			btn->uiFlags &= ~(BUTTON_CLICKED_ON);
 
-			//TODO travnik SOLDIERTYPE* pSoldier = gCharactersList[bSelectedInfoChar].usSolID;
-			SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
-			if (pSoldier)
+			// sevenfm_AI: validate bSelectedInfoChar and usSolID bounds
+			if (bSelectedInfoChar >= 0 && gCharactersList[bSelectedInfoChar].fValid &&
+				gCharactersList[bSelectedInfoChar].usSolID < TOTAL_SOLDIERS)
 			{
-				DoMessageBox(MSG_BOX_BASIC_SMALL_BUTTONS, szGearTemplateText[0],
-					guiCurrentScreen,
-					MSG_BOX_FLAG_INPUTBOX,
-					TemplateNameInputCallBack,
-					NULL);
+				SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
+				if (pSoldier && pSoldier->bActive)
+				{
+					DoMessageBox(MSG_BOX_BASIC_SMALL_BUTTONS, szGearTemplateText[0],
+						guiCurrentScreen,
+						MSG_BOX_FLAG_INPUTBOX,
+						TemplateNameInputCallBack,
+						NULL);
+				}
 			}
 		}
 	}
@@ -6038,16 +6043,25 @@ void MapInventoryReadEquipmentTemplate(GUI_BUTTON* btn, INT32 reason)
 	{
 		if (btn->uiFlags & (BUTTON_CLICKED_ON))
 		{
-			// ИСПРАВЛЕНИЕ: Снимаем флаг нажатия. Меню откроется рядом, а кнопка визуально отожмется.
 			btn->uiFlags &= ~(BUTTON_CLICKED_ON);
 
-			//TODO travnik SOLDIERTYPE* pSoldier = gCharactersList[bSelectedInfoChar].usSolID;
-			SOLDIERTYPE* pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
-			if (pSoldier &&
+			// sevenfm_AI: validate bSelectedInfoChar/usSolID and check enemies in the selected sector
+			SOLDIERTYPE* pSoldier = NULL;
+			if (bSelectedInfoChar >= 0 && gCharactersList[bSelectedInfoChar].fValid &&
+				gCharactersList[bSelectedInfoChar].usSolID < TOTAL_SOLDIERS)
+			{
+				pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
+			}
+			if (pSoldier && pSoldier->bActive &&
 				pSoldier->sSectorX == sSelMapX && pSoldier->sSectorY == sSelMapY && pSoldier->bSectorZ == iCurrentMapSectorZ &&
 				!pSoldier->flags.fBetweenSectors)
 			{
-				if ((gTacticalStatus.uiFlags & INCOMBAT || gTacticalStatus.fEnemyInSector))
+				BOOLEAN fHostileOrCombat = (NumEnemiesInAnySector(sSelMapX, sSelMapY, (INT8)iCurrentMapSectorZ) > 0);
+				if (!fHostileOrCombat && sSelMapX == gWorldSectorX && sSelMapY == gWorldSectorY && iCurrentMapSectorZ == gbWorldSectorZ)
+				{
+					fHostileOrCombat = ((gTacticalStatus.uiFlags & INCOMBAT) || gTacticalStatus.fEnemyInSector) ? TRUE : FALSE;
+				}
+				if (fHostileOrCombat)
 				{
 					DoScreenIndependantMessageBox(szGearTemplateText[1], MSG_BOX_FLAG_OK, NULL);
 				}
