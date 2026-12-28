@@ -253,12 +253,14 @@ POINT pPersonnelScreenPoints[]=
 
 
 UINT32 guiSCREEN;
-extern UINT32 guiTITLE; // symbol already defined in laptop.cpp (jonathanl)
 UINT32 guiFACE;
 UINT32 guiDEPARTEDTEAM;
 UINT32 guiCURRENTTEAM;
 UINT32 guiPersonnelInventory;
 UINT32 guiQMark;
+// sevenfm_AI: cache portrait border and ATM panel video objects across redraws (ported from 1dot13)
+static UINT32 guiPersonnelPicBorder = 0;
+static UINT32 guiPersonnelAtmPanel = 0;
 
 INT32 giPersonnelButton[6];
 INT32 giPersonnelButtonImage[6];
@@ -709,11 +711,6 @@ void LoadPersonnelGraphics( void )
 
 	// load graphics
 
-	// title bar
-	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-	FilenameForBPP("LAPTOP\\programtitlebar.sti", VObjectDesc.ImageFile);
-	CHECKV(AddVideoObject(&VObjectDesc, &guiTITLE));
-
 	// the background grpahics
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 	FilenameForBPP("LAPTOP\\personnelwindow.sti", VObjectDesc.ImageFile);
@@ -734,9 +731,18 @@ void RemovePersonnelGraphics( void )
 	// delete graphics needed for personnel screen
 
 	DeleteVideoObjectFromIndex(guiSCREEN);
-	DeleteVideoObjectFromIndex(guiTITLE);
 	DeleteVideoObjectFromIndex(guiPersonnelInventory);
 	DeleteVideoObjectFromIndex(guiQMark);
+	if ( guiPersonnelPicBorder )
+	{
+		DeleteVideoObjectFromIndex( guiPersonnelPicBorder );
+		guiPersonnelPicBorder = 0;
+	}
+	if ( guiPersonnelAtmPanel )
+	{
+		DeleteVideoObjectFromIndex( guiPersonnelAtmPanel );
+		guiPersonnelAtmPanel = 0;
+	}
 }
 
 void RenderPersonnel( void )
@@ -745,9 +751,8 @@ void RenderPersonnel( void )
 	// re-renders personnel screen
 	// render main background
 
-	// blit title
-	GetVideoObject(&hHandle, guiTITLE);
-	BltVideoObject( FRAME_BUFFER, hHandle, 0,LAPTOP_SCREEN_UL_X, LAPTOP_SCREEN_UL_Y - 2, VO_BLT_SRCTRANSPARENCY,NULL );
+	// sevenfm_AI: reuse shared laptop title bar (ported from 1dot13)
+	BlitLaptopTitleBar();
 
 	// blit screen
 	GetVideoObject(&hHandle, guiSCREEN);
@@ -5082,23 +5087,22 @@ BOOLEAN DisplayHighLightBox( void )
 		}
 	}
 
-	// bounding
-	VOBJECT_DESC VObjectDesc;
-	UINT32 uiBox = 0;
-	HVOBJECT hHandle;
-	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-	FilenameForBPP("LAPTOP\\PicBorde.sti", VObjectDesc.ImageFile);
-	CHECKF(AddVideoObject(&VObjectDesc, &uiBox));
+	// sevenfm_AI: reuse portrait border video object across redraws (ported from 1dot13)
+	if ( !guiPersonnelPicBorder )
+	{
+		VOBJECT_DESC VObjectDesc;
+		VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
+		FilenameForBPP("LAPTOP\\PicBorde.sti", VObjectDesc.ImageFile);
+		CHECKF(AddVideoObject(&VObjectDesc, &guiPersonnelPicBorder));
+	}
 
-	// blit it
-	GetVideoObject(&hHandle, uiBox);
+	HVOBJECT hHandle;
+	CHECKF(GetVideoObject(&hHandle, guiPersonnelPicBorder));
 	if (fCurrentTeamMode)
 		BltVideoObject(FRAME_BUFFER, hHandle, 0,( INT16 ) ( SMALL_PORTRAIT_START_X+ ( (currentTeamIndex-currentTeamFirstIndex) % PERSONNEL_PORTRAIT_NUMBER_WIDTH ) * SMALL_PORT_WIDTH - 2 ), ( INT16 ) ( SMALL_PORTRAIT_START_Y + ( (currentTeamIndex-currentTeamFirstIndex) / PERSONNEL_PORTRAIT_NUMBER_WIDTH ) * SMALL_PORT_HEIGHT - 3 ), VO_BLT_SRCTRANSPARENCY,NULL);
 	else
 		BltVideoObject(FRAME_BUFFER, hHandle, 0,( INT16 ) ( SMALL_PORTRAIT_START_X+ ( iCurrentPersonSelectedId % PERSONNEL_PORTRAIT_NUMBER_WIDTH ) * SMALL_PORT_WIDTH - 2 ), ( INT16 ) ( SMALL_PORTRAIT_START_Y + ( iCurrentPersonSelectedId / PERSONNEL_PORTRAIT_NUMBER_WIDTH ) * SMALL_PORT_HEIGHT - 3 ), VO_BLT_SRCTRANSPARENCY,NULL);
 
-	// deleteit
-	DeleteVideoObjectFromIndex( uiBox );
 
 	return ( TRUE );
 }
@@ -5233,24 +5237,22 @@ INT32 GetIdOfFirstDisplayedMerc( )
 
 BOOLEAN RenderAtmPanel( void )
 {
+	// sevenfm_AI: reuse ATM panel video object across redraws (ported from 1dot13)
+	if ( !guiPersonnelAtmPanel )
+	{
+		VOBJECT_DESC VObjectDesc;
+		VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
+		FilenameForBPP("LAPTOP\\AtmButtons.sti", VObjectDesc.ImageFile);
+		CHECKF(AddVideoObject(&VObjectDesc, &guiPersonnelAtmPanel));
+	}
 
-	VOBJECT_DESC VObjectDesc;
-	UINT32 uiBox = 0;
 	HVOBJECT hHandle;
-
+	CHECKF(GetVideoObject(&hHandle, guiPersonnelAtmPanel));
 
 	// render the ATM panel
 	if( fShowAtmPanel )
 	{
-		VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("LAPTOP\\AtmButtons.sti", VObjectDesc.ImageFile);
-		CHECKF(AddVideoObject(&VObjectDesc, &uiBox));
-
-		// blit it
-		GetVideoObject(&hHandle, uiBox);
 		BltVideoObject(FRAME_BUFFER, hHandle, 0,( INT16 ) ( ATM_UL_X ), ( INT16 ) ( ATM_UL_Y ), VO_BLT_SRCTRANSPARENCY,NULL);
-
-		DeleteVideoObjectFromIndex( uiBox );
 
 		// show amount
 		DisplayATMAmount( );
@@ -5272,20 +5274,8 @@ BOOLEAN RenderAtmPanel( void )
 	else
 	{
 		// just show basic panel
-		// bounding
-		VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("LAPTOP\\AtmButtons.sti", VObjectDesc.ImageFile);
-		CHECKF(AddVideoObject(&VObjectDesc, &uiBox));
-
-		GetVideoObject(&hHandle, uiBox);
 		BltVideoObject(FRAME_BUFFER, hHandle, 0,( INT16 ) ( ATM_UL_X ), ( INT16 ) ( ATM_UL_Y ), VO_BLT_SRCTRANSPARENCY,NULL);
-
-		// blit it
-		GetVideoObject(&hHandle, uiBox);
 		BltVideoObject(FRAME_BUFFER, hHandle, 1,( INT16 ) ( ATM_UL_X + 1 ), ( INT16 ) ( ATM_UL_Y + 18), VO_BLT_SRCTRANSPARENCY,NULL);
-
-
-		DeleteVideoObjectFromIndex( uiBox );
 
 		// display strings for ATM
 		DisplayATMStrings( );

@@ -248,7 +248,6 @@ MOUSE_REGION pSortMailRegions[3];
 RecordPtr pMessageRecordList=NULL;
 
 // video handles
-UINT32 guiEmailTitle;
 UINT32 guiEmailStamp;
 UINT32 guiEmailBackground;
 UINT32 guiEmailIndicator;
@@ -412,11 +411,6 @@ BOOLEAN EnterEmail()
 
 	iCurrentPage = LaptopSaveInfo.iCurrentEmailPage;
 
-	// title bar
-	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-	FilenameForBPP("LAPTOP\\programtitlebar.sti", VObjectDesc.ImageFile);
-	CHECKF(AddVideoObject(&VObjectDesc, &guiEmailTitle));
-
 	// the list background
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 	FilenameForBPP("LAPTOP\\Mailwindow.sti", VObjectDesc.ImageFile);
@@ -501,7 +495,6 @@ void ExitEmail()
 	SetUnNewMessages();
 
 	// remove video objects being used by email screen
-	DeleteVideoObjectFromIndex(guiEmailTitle);
 	DeleteVideoObjectFromIndex(guiEmailBackground);
 	DeleteVideoObjectFromIndex(guiMAILDIVIDER);
 	DeleteVideoObjectFromIndex(guiEmailIndicator);
@@ -641,9 +634,8 @@ void RenderEmail( void )
 	BltVideoObject( FRAME_BUFFER, hHandle, 0,LAPTOP_SCREEN_UL_X, LAPTOP_SCREEN_UL_Y + 22, VO_BLT_SRCTRANSPARENCY,NULL);
 
 
-	// get and blt the email title bar
-	GetVideoObject( &hHandle, guiEmailTitle );
-	BltVideoObject( FRAME_BUFFER, hHandle, 0,LAPTOP_SCREEN_UL_X, LAPTOP_SCREEN_UL_Y - 2, VO_BLT_SRCTRANSPARENCY,NULL );
+	// sevenfm_AI: reuse shared laptop title bar (ported from 1dot13)
+	BlitLaptopTitleBar();
 
 	// show text on titlebar
 	DisplayTextOnTitleBar( );
