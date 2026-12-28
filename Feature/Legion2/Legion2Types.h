@@ -157,6 +157,7 @@ namespace Legion2
 		BOOLEAN fLoadNpcDataLua;
 		BOOLEAN fAutoResolve;
 		BOOLEAN fCreatureG5B1;
+		BOOLEAN fRandomArrivalSector;
 
 		UINT32 uiDefEndDay[5]; // [0..3] = DefEndDay0..3 (15,25,30,40), [4] = 200 (unlimited)
 		UINT8 ubDefaultGameEndDay; // 0..3 = timed, 4 = unlimited (default)

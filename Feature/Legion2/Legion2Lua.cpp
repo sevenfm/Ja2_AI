@@ -1439,6 +1439,9 @@ namespace Legion2
 		lua_setglobal(L, "Legion2_iniEndDay2");
 		lua_pushinteger(L, static_cast<lua_Integer>(rt.options.uiDefEndDay[3]));
 		lua_setglobal(L, "Legion2_iniEndDay3");
+
+		lua_pushboolean(L, rt.options.fRandomArrivalSector ? 1 : 0);
+		lua_setglobal(L, "Legion2_RandomArrivalSector");
 	}
 
 	void RunCampaignInitScripts()

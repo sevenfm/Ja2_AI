@@ -94,6 +94,7 @@ namespace Legion2
 				else if (EqualsICase(key, "LOAD_NPCDATA_LUA")) out.fLoadNpcDataLua = ParseBoolValue(val, out.fLoadNpcDataLua);
 				else if (EqualsICase(key, "AUTO_RESOLVE")) out.fAutoResolve = ParseBoolValue(val, out.fAutoResolve);
 				else if (EqualsICase(key, "CREATURE_G5B1")) out.fCreatureG5B1 = ParseBoolValue(val, out.fCreatureG5B1);
+				else if (EqualsICase(key, "RANDOM_ARRIVAL_SECTOR")) out.fRandomArrivalSector = ParseBoolValue(val, out.fRandomArrivalSector);
 				else if (EqualsICase(key, "DefEndDay0")) out.uiDefEndDay[0] = static_cast<UINT32>(ParseIntValue(val, 15));
 				else if (EqualsICase(key, "DefEndDay1")) out.uiDefEndDay[1] = static_cast<UINT32>(ParseIntValue(val, 25));
 				else if (EqualsICase(key, "DefEndDay2")) out.uiDefEndDay[2] = static_cast<UINT32>(ParseIntValue(val, 30));
@@ -292,6 +293,7 @@ namespace Legion2
 		out.fLoadNpcDataLua = TRUE;
 		out.fAutoResolve = FALSE;
 		out.fCreatureG5B1 = TRUE;
+		out.fRandomArrivalSector = TRUE;
 
 		out.uiDefEndDay[0] = 15u;
 		out.uiDefEndDay[1] = 25u;
