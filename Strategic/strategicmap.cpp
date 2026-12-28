@@ -2021,14 +2021,26 @@ static BOOLEAN IsSoldierGridNoValidInSector( const SOLDIERTYPE *pSoldier )
 		return TRUE;
 
 	// travnik: мёртвых юнитов движок сам переносит в NOWHERE
-	if ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD )
+	if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD ) || pSoldier->stats.bLife == 0 )
 		return TRUE;
 
-	// travnik: пассажиры машин (в т.ч. вертолёта) сидят в NOWHERE - это нормальное состояние
-	if ( pSoldier->bAssignment == VEHICLE )
+	// travnik: отряды в пути между секторами (fBetweenSectors / IN_TRANSIT / ASSIGNMENT_DEAD),
+	// а также пассажиры и водители транспорта находятся в NOWHERE по правилам стратегии
+	if ( pSoldier->flags.fBetweenSectors
+		|| pSoldier->bAssignment == IN_TRANSIT
+		|| pSoldier->bAssignment == ASSIGNMENT_DEAD
+		|| pSoldier->bAssignment == VEHICLE
+		|| ( pSoldier->flags.uiStatusFlags & ( SOLDIER_DRIVER | SOLDIER_PASSENGER ) ) )
 		return TRUE;
 
-	return ( !TileIsOutOfBounds( pSoldier->sGridNo ) || pSoldier->bVehicleID == iHelicopterVehicleId );
+	// travnik: сам транспорт (например, вертолёт) с валидным ID стоит в NOWHERE по правилам.
+	// Проверяем bVehicleID только у юнита-транспорта (SOLDIER_VEHICLE) и при валидном
+	// iHelicopterVehicleId - иначе у пеших бойцов bVehicleID == 0 совпадал с вертолётом (0 == 0)
+	if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
+		&& iHelicopterVehicleId != -1 && pSoldier->bVehicleID == iHelicopterVehicleId )
+		return TRUE;
+
+	return ( !TileIsOutOfBounds( pSoldier->sGridNo ) );
 }
 
 // travnik: компактное описание состояния юнита для диагностических сообщений ассертов.
@@ -2099,7 +2111,7 @@ static void AssertAllSoldiersPlacedInSector( INT16 sMapX, INT16 sMapY, INT8 bMap
 		text << "sector " << sMapX << "," << sMapY << "," << (INT32)bMapZ
 			<< " loaded, but these soldiers still have bInSector=1 from another sector:"
 			<< foreignSectorReport.str();
-		LogAssertDiagnostic( text.str().c_str() );
+		LogAssertDiagnostic( text.str().c_str() );	// travnik: диагностическое логирование (не останавливает игру)
 	}
 
 	if ( fFoundProblem )
@@ -2132,11 +2144,25 @@ static BOOLEAN SectorHasUnplacedPlayerMercs( INT16 sMapX, INT16 sMapY, INT8 bMap
 		if ( pSoldier->sSectorX != sMapX || pSoldier->sSectorY != sMapY || pSoldier->bSectorZ != bMapZ )
 			continue;
 
-		if ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD )
+		// travnik: мёртвых и лежащих без сознания в NOWHERE движок держит сам - не ошибка размещения
+		if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD ) || pSoldier->stats.bLife == 0 )
 			continue;
 
-		// travnik: пассажиры машин и вертолёта стоят в NOWHERE по правилам
-		if ( pSoldier->bAssignment == VEHICLE || pSoldier->bVehicleID == iHelicopterVehicleId )
+		// travnik: отряды в пути между секторами (fBetweenSectors / IN_TRANSIT / ASSIGNMENT_DEAD),
+		// а также пассажиры/водители транспорта стоят в NOWHERE по правилам - иначе ложное срабатывание
+		// принудительно перезагружало сектор и сбрасывало активный бой
+		if ( pSoldier->flags.fBetweenSectors
+			|| pSoldier->bAssignment == IN_TRANSIT
+			|| pSoldier->bAssignment == ASSIGNMENT_DEAD
+			|| pSoldier->bAssignment == VEHICLE
+			|| ( pSoldier->flags.uiStatusFlags & ( SOLDIER_DRIVER | SOLDIER_PASSENGER ) ) )
+			continue;
+
+		// travnik: сам транспорт (например, вертолёт) с валидным ID тоже стоит в NOWHERE по правилам.
+		// Проверяем bVehicleID только у юнита-транспорта и при валидном iHelicopterVehicleId,
+		// иначе у пеших бойцов bVehicleID == 0 совпадал с вертолётом (0 == 0)
+		if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
+			&& iHelicopterVehicleId != -1 && pSoldier->bVehicleID == iHelicopterVehicleId )
 			continue;
 
 		if ( TileIsOutOfBounds( pSoldier->sGridNo ) )
@@ -2158,7 +2184,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 	if ( gfInSetCurrentWorldSector )
 	{
 #ifdef _DEBUG
-		LogAssertDiagnostic( "SetCurrentWorldSector: recursive call ignored" );
+		LogAssertDiagnostic( "SetCurrentWorldSector: recursive call ignored" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 		return( FALSE );
 	}
@@ -2185,7 +2211,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 		sectorText << "SetCurrentWorldSector: requested=" << sMapX << "," << sMapY << "," << (INT32)bMapZ
 			<< " selected=" << sSelMapX << "," << sSelMapY << "," << iCurrentMapSectorZ
 			<< " world=" << gWorldSectorX << "," << gWorldSectorY << "," << (INT32)gbWorldSectorZ;
-		LogAssertDiagnostic( sectorText.str().c_str() );
+		LogAssertDiagnostic( sectorText.str().c_str() );	// travnik: диагностическое логирование (не останавливает игру)
 	}
 #endif
 
@@ -2202,7 +2228,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 			std::ostringstream reloadText;
 			reloadText << "SetCurrentWorldSector: sector " << sMapX << "," << sMapY << "," << (INT32)bMapZ
 				<< " has unplaced player mercs, reloading sector";
-			LogAssertDiagnostic( reloadText.str().c_str() );
+			LogAssertDiagnostic( reloadText.str().c_str() );	// travnik: диагностическое логирование (не останавливает игру)
 		}
 #endif
 		fRequestedSectorIsLoaded = FALSE;
@@ -2409,7 +2435,7 @@ BOOLEAN	SetCurrentWorldSector( INT16 sMapX, INT16 sMapY, INT8 bMapZ )
 		else
 		{
 #ifdef _DEBUG
-			LogAssertDiagnostic( "SetCurrentWorldSector: EnterSector FAILED" );
+			LogAssertDiagnostic( "SetCurrentWorldSector: EnterSector FAILED" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 			return( FALSE );
 		}
@@ -2531,7 +2557,7 @@ void RemoveMercsInSector( )
 void PrepareLoadedSector()
 {
 #ifdef _DEBUG
-	LogAssertDiagnostic( "PrepareLoadedSector: begin" );
+	LogAssertDiagnostic( "PrepareLoadedSector: begin" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 	// sevenfm_AI: reset per-battle reinforcement wave timers, militia origins, and arrival AP flags on sector load
 	Reinforcements::State::ResetForBattle();
@@ -3020,7 +3046,7 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 			<< " map=" << bFilename
 			<< " exists=" << ( MapExists( (UINT8 *)bFilename ) ? 1 : 0 )
 			<< " placeholder=" << ( MapExists( (UINT8 *)"Placeholder1.dat" ) ? 1 : 0 );
-		LogAssertDiagnostic( mapText.str().c_str() );
+		LogAssertDiagnostic( mapText.str().c_str() );	// travnik: диагностическое логирование (не останавливает игру)
 	}
 #endif
 
@@ -3033,7 +3059,7 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 
 	CreateLoadingScreenProgressBar(TRUE);
 #ifdef _DEBUG
-	LogAssertDiagnostic( "EnterSector: progress bar created, calling LoadWorld" );
+	LogAssertDiagnostic( "EnterSector: progress bar created, calling LoadWorld" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 	#ifdef JA2BETAVERSION
 	//set the font
@@ -3053,12 +3079,12 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 	if( !LoadWorld(bFilename) )
 	{
 #ifdef _DEBUG
-		LogAssertDiagnostic( "EnterSector: LoadWorld FAILED" );
+		LogAssertDiagnostic( "EnterSector: LoadWorld FAILED" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 		return( FALSE );
 	}
 #ifdef _DEBUG
-	LogAssertDiagnostic( "EnterSector: LoadWorld ok" );
+	LogAssertDiagnostic( "EnterSector: LoadWorld ok" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 
 	// underground?
@@ -3082,7 +3108,7 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 		if( !LoadCurrentSectorsInformationFromTempItemsFile() )
 		{ //The integrity of the temp files have been compromised.  Boot out of the game after warning message.
 #ifdef _DEBUG
-			LogAssertDiagnostic( "EnterSector: LoadCurrentSectorsInformationFromTempItemsFile FAILED (temp file integrity)" );
+			LogAssertDiagnostic( "EnterSector: LoadCurrentSectorsInformationFromTempItemsFile FAILED (temp file integrity)" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 			InitExitGameDialogBecauseFileHackDetected();
 			return TRUE;
@@ -3136,7 +3162,7 @@ BOOLEAN EnterSector( INT16 sSectorX, INT16 sSectorY , INT8 bSectorZ )
 	DebugQuestInfo(String("--- Enter Sector %s%s Level %d ---", pVertStrings[sSectorY], pHortStrings[sSectorX], bSectorZ));
 
 #ifdef _DEBUG
-	LogAssertDiagnostic( "EnterSector: completed" );
+	LogAssertDiagnostic( "EnterSector: completed" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 
 	return TRUE; //because the map was loaded.
@@ -6421,7 +6447,7 @@ BOOLEAN CheckAndHandleUnloadingOfCurrentWorld()
 			//don't change throughout this whole process which makes it necessary to do it this way.
 			guiCurrentScreen = MAP_SCREEN;
 			#ifdef _DEBUG
-				LogAssertDiagnostic( "TrashWorld call: CheckAndHandleUnloadingOfCurrentWorld autoresolve" );
+				LogAssertDiagnostic( "TrashWorld call: CheckAndHandleUnloadingOfCurrentWorld autoresolve" );	// travnik: диагностическое логирование (не останавливает игру)
 			#endif
 			TrashWorld();
 			guiCurrentScreen = AUTORESOLVE_SCREEN;
@@ -6430,7 +6456,7 @@ BOOLEAN CheckAndHandleUnloadingOfCurrentWorld()
 	else
 	{
 		#ifdef _DEBUG
-			LogAssertDiagnostic( "TrashWorld call: CheckAndHandleUnloadingOfCurrentWorld" );
+			LogAssertDiagnostic( "TrashWorld call: CheckAndHandleUnloadingOfCurrentWorld" );	// travnik: диагностическое логирование (не останавливает игру)
 		#endif
 		TrashWorld();
 	}

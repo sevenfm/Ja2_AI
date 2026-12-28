@@ -1670,7 +1670,7 @@ BOOLEAN RemoveStructFromLevelNode( INT32 iMapIndex, LEVELNODE *pNode )
 		if ( ++uiSearchGuard > MAX_LEVEL_NODE_SEARCH_STEPS )
 		{
 #ifdef _DEBUG
-			LogAssertDiagnostic( "RemoveStructFromLevelNode: STRUCT LIST LOOKS CYCLIC, aborting search" );
+			LogAssertDiagnostic( "RemoveStructFromLevelNode: STRUCT LIST LOOKS CYCLIC, aborting search" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 			return( FALSE );
 		}

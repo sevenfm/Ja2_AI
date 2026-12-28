@@ -357,7 +357,7 @@ BOOLEAN InitializeWorld( )
 void DeinitializeWorld()
 {
 	#ifdef _DEBUG
-		LogAssertDiagnostic( "TrashWorld call: DeinitializeWorld" );
+		LogAssertDiagnostic( "TrashWorld call: DeinitializeWorld" );	// travnik: диагностическое логирование (не останавливает игру)
 	#endif
 	TrashWorld();
 	if(gubGridNoMarkers)
@@ -2887,7 +2887,7 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	{
 		CHAR8 zLoadText[256];
 		snprintf( zLoadText, sizeof( zLoadText ), "LoadWorld: begin file=%s force=%s", puiFilename, gfForceLoad ? gzForceLoadFile : "-" );
-		LogAssertDiagnostic( zLoadText );
+		LogAssertDiagnostic( zLoadText );	// travnik: диагностическое логирование (не останавливает игру)
 	}
 #endif
 
@@ -2910,7 +2910,7 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	if(!hfile)
 	{
 #ifdef _DEBUG
-		LogAssertDiagnostic( "LoadWorld: cannot open map file" );
+		LogAssertDiagnostic( "LoadWorld: cannot open map file" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 #ifndef JA2EDITOR
 		SET_ERROR("Could not load map file %S", aFilename);
@@ -2918,7 +2918,7 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 		return(FALSE);
 	}
 #ifdef _DEBUG
-	LogAssertDiagnostic( "LoadWorld: map file opened" );
+	LogAssertDiagnostic( "LoadWorld: map file opened" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 	// Get the file size and alloc one huge buffer for it. We will use this buffer to transfer all of the data from.
 	uiFileSize = FileGetSize(hfile);
@@ -2926,7 +2926,7 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	{
 		CHAR8 zSizeText[96];
 		snprintf( zSizeText, sizeof( zSizeText ), "LoadWorld: file size=%u", (unsigned)uiFileSize );
-		LogAssertDiagnostic( zSizeText );
+		LogAssertDiagnostic( zSizeText );	// travnik: диагностическое логирование (не останавливает игру)
 	}
 #endif
 	// travnik: пустой или неадекватно большой файл карты - не пытаемся его читать
@@ -2935,22 +2935,28 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	{
 		FileClose( hfile );
 #ifdef _DEBUG
-		LogAssertDiagnostic( "LoadWorld: invalid map file size, aborting load" );
+		LogAssertDiagnostic( "LoadWorld: invalid map file size, aborting load" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 		return( FALSE );
 	}
 	pBuffer = (INT8*)MemAlloc(uiFileSize);
 	pBufferHead = pBuffer;
 #ifdef _DEBUG
-	LogAssertDiagnostic( pBuffer ? "LoadWorld: buffer allocated" : "LoadWorld: buffer allocation FAILED" );
+	LogAssertDiagnostic( pBuffer ? "LoadWorld: buffer allocated" : "LoadWorld: buffer allocation FAILED" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
+	// travnik: при нехватке памяти MemAlloc вернул NULL - не передаём его в FileRead
+	if (pBuffer == NULL)
+	{
+		FileClose(hfile);
+		return( FALSE );
+	}
 	FileRead(hfile, pBuffer, uiFileSize, &uiBytesRead);
 	FileClose(hfile);
 #ifdef _DEBUG
 	{
 		CHAR8 zReadText[96];
 		snprintf( zReadText, sizeof( zReadText ), "LoadWorld: read %u bytes", (unsigned)uiBytesRead );
-		LogAssertDiagnostic( zReadText );
+		LogAssertDiagnostic( zReadText );	// travnik: диагностическое логирование (не останавливает игру)
 	}
 #endif
 
@@ -2962,19 +2968,19 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	if(!gfEditMode)//dnl ch74 211013
 		SetNewLoadScreenHint();
 #ifdef _DEBUG
-	LogAssertDiagnostic( "LoadWorld: load screen hint set" );
+	LogAssertDiagnostic( "LoadWorld: load screen hint set" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 
 	SetRelativeStartAndEndPercentage(0, 0, 1, L"Trashing world...");
 #ifdef _DEBUG
-	LogAssertDiagnostic( "LoadWorld: progress set, calling TrashWorld" );
+	LogAssertDiagnostic( "LoadWorld: progress set, calling TrashWorld" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 #ifdef JA2TESTVERSION
 	uiStartTime = GetJA2Clock();
 #endif
 	TrashWorld();
 #ifdef _DEBUG
-	LogAssertDiagnostic( "LoadWorld: TrashWorld done" );
+	LogAssertDiagnostic( "LoadWorld: TrashWorld done" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 #ifdef JA2TESTVERSION
 	uiTrashWorldTime = GetJA2Clock() - uiStartTime;
@@ -3464,7 +3470,7 @@ BOOLEAN LoadWorld(const STR8 puiFilename, FLOAT* pMajorMapVersion, UINT8* pMinor
 	MemFree(pBufferHead);
 	MemFree(bCounts);
 #ifdef _DEBUG
-	LogAssertDiagnostic( "LoadWorld: finished ok" );
+	LogAssertDiagnostic( "LoadWorld: finished ok" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 	return(TRUE);
 }
@@ -3773,7 +3779,7 @@ BOOLEAN NewWorld( INT32 nMapRows,  INT32 nMapCols )
 	AdjustSoldierCreationStartValues( );
 
 	#ifdef _DEBUG
-		LogAssertDiagnostic( "TrashWorld call: NewWorld" );
+		LogAssertDiagnostic( "TrashWorld call: NewWorld" );	// travnik: диагностическое логирование (не останавливает игру)
 	#endif
 	TrashWorld();
 
@@ -3806,7 +3812,7 @@ void TrashWorld( void )
 	{
 		CHAR8 zTrashText[128];
 		snprintf( zTrashText, sizeof( zTrashText ), "TrashWorld: begin depth=%d", (INT32)( giTrashWorldDepth + 1 ) );
-		LogAssertDiagnostic( zTrashText );
+		LogAssertDiagnostic( zTrashText );	// travnik: диагностическое логирование (не останавливает игру)
 	}
 #endif
 
@@ -3815,13 +3821,19 @@ void TrashWorld( void )
 		// travnik: повторный вход во время очистки мира (например, из обратного вызова одновременно с загрузкой сектора)
 		// travnik: оставляет висячие указатели структур и ломает загрузку - такой вызов игнорируем
 #ifdef _DEBUG
-		LogAssertDiagnostic( "TrashWorld: nested call ignored" );
+		LogAssertDiagnostic( "TrashWorld: nested call ignored" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 		return;
 	}
 
 	giTrashWorldDepth++;
 
+	// travnik: тело очистки мира обёрнуто в __try/__finally, чтобы при SEH-исключении
+	// (ассерт в -DOMAPSBIG -> RaiseException, перехват в MapUtility) гарантированно вернуть
+	// счётчик вложенности. Иначе giTrashWorldDepth залипал на 1 и все последующие вызовы
+	// TrashWorld молча игнорировались ("nested call ignored")
+	__try
+	{
 	// sevenfm_AI: reset cached 2.5D AI visibility geometry when unloading sector
 	AIVisibilityMap::ResetWorld();
 
@@ -3840,7 +3852,7 @@ void TrashWorld( void )
 
 	if( !gfWorldLoaded )
 	{
-		giTrashWorldDepth--;
+		// travnik: счётчик вернёт __finally ниже
 		return;
 	}
 
@@ -3850,18 +3862,18 @@ void TrashWorld( void )
 	{
 		CHAR8 zItemsText[96];
 		snprintf( zItemsText, sizeof( zItemsText ), "TrashWorld: trashing %u world items", (unsigned)guiNumWorldItems );
-		LogAssertDiagnostic( zItemsText );
+		LogAssertDiagnostic( zItemsText );	// travnik: диагностическое логирование (не останавливает игру)
 	}
 #endif
 	TrashWorldItems(  );
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: items trashed" );
+	LogAssertDiagnostic( "TrashWorld: items trashed" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 
 	// Trash the overhead map
 	TrashOverheadMap( );
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: overhead map trashed" );
+	LogAssertDiagnostic( "TrashWorld: overhead map trashed" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 
 	//Reset the smoke effects.
@@ -3870,7 +3882,7 @@ void TrashWorld( void )
 	//Reset the light effects
 	ResetLightEffects();
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: smoke/light effects reset" );
+	LogAssertDiagnostic( "TrashWorld: smoke/light effects reset" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 
 	// Set soldiers to not active!
@@ -3898,18 +3910,18 @@ void TrashWorld( void )
 	// Reset attack busy since a militia might have been in the middle of radioing
 	gTacticalStatus.ubAttackBusyCount = 0;
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: soldiers processed" );
+	LogAssertDiagnostic( "TrashWorld: soldiers processed" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 
 	RemoveCorpses( );
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: corpses removed" );
+	LogAssertDiagnostic( "TrashWorld: corpses removed" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 
 	// Remove all ani tiles...
 	DeleteAniTiles( );
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: ani tiles deleted" );
+	LogAssertDiagnostic( "TrashWorld: ani tiles deleted" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 
 
@@ -3919,13 +3931,13 @@ void TrashWorld( void )
 	UseEditorOriginalList();
 	KillSoldierInitList();
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: soldier init lists killed" );
+	LogAssertDiagnostic( "TrashWorld: soldier init lists killed" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 
 	//Remove the schedules
 	DestroyAllSchedules();
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: schedules destroyed" );
+	LogAssertDiagnostic( "TrashWorld: schedules destroyed" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 #ifdef JA2UB
 //Ja25 no meanwhiles
@@ -3934,7 +3946,7 @@ void TrashWorld( void )
 	HandleFirstMeanWhileSetUpWithTrashWorld( );
 #endif
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: meanwhile setup done, freeing tile lists" );
+	LogAssertDiagnostic( "TrashWorld: meanwhile setup done, freeing tile lists" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 	// Create world randomly from tiles
 	for ( cnt = 0; cnt < WORLD_MAX; cnt++ )
@@ -4018,7 +4030,7 @@ void TrashWorld( void )
 	}
 
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: tile lists freed" );
+	LogAssertDiagnostic( "TrashWorld: tile lists freed" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 
 	// Zero world
@@ -4039,11 +4051,15 @@ void TrashWorld( void )
 	gfWorldLoaded = FALSE;
 	sprintf( gubFilename, "none" );
 
-	giTrashWorldDepth--;
-
 #ifdef _DEBUG
-	LogAssertDiagnostic( "TrashWorld: end" );
+	LogAssertDiagnostic( "TrashWorld: end" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
+	}
+	__finally
+	{
+		// travnik: счётчик вложенности сбрасывается всегда, даже при SEH-исключении внутри очистки
+		giTrashWorldDepth--;
+	}
 }
 
 

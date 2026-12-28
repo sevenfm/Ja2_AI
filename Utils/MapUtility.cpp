@@ -268,7 +268,7 @@ UINT32 MapUtilScreenHandle(void)
 		{
 			TrashOverheadMap();
 			#ifdef _DEBUG
-				LogAssertDiagnostic( "TrashWorld call: MapUtility" );
+				LogAssertDiagnostic( "TrashWorld call: MapUtility" );	// travnik: диагностическое логирование (не останавливает игру)
 			#endif
 			TrashWorld();
 			SetFont(TINYFONT1);

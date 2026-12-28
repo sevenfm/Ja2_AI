@@ -4142,7 +4142,7 @@ BOOLEAN LoadSavedGame( int ubSavedGameID )
 	//a world loaded, that we trash it beforehand -- else the player could theoretically enter that sector
 	//where it would be in a pre-load state.	
 	#ifdef _DEBUG
-		LogAssertDiagnostic( "TrashWorld call: LoadSavedGame" );
+		LogAssertDiagnostic( "TrashWorld call: LoadSavedGame" );	// travnik: diagnostics logging (does not stop the game)
 	#endif
 	TrashWorld();
 

@@ -730,19 +730,41 @@ void RemoveCorpse(INT32 iCorpseID)
 
 	DeleteAniTile(pAniTile);
 
+	// travnik: обнуляем ссылку на удалённый ani-tile, иначе повторный вызов работал бы с освобождённой памятью
+	gRottingCorpse[iCorpseID].pAniTile = NULL;
+
 	FreeCorpsePalettes(&(gRottingCorpse[iCorpseID]));
 
 	// remove corpse structure from world when removing corpse (by Asdow)
-	// travnik: если структура не была привязана к level node, ищем corpse-структуру в тайле, как раньше
+	// travnik: запасной путь только для реально осиротевшей структуры. FindLastStructure не учитывает
+	// уровень и мог вернуть corpse-структуру другого трупа в этом же тайле - её удаление оставляло
+	// висячий указатель в pLevelNode чужого трупа (use-after-free / double-free). Пропускаем структуру,
+	// если она ещё привязана к level node любого активного трупа.
 	if (!fStructureRemoved)
 	{
-		const auto sGridNo = gRottingCorpse[iCorpseID].def.sGridNo;
-		auto pStructure = FindLastStructure(sGridNo, STRUCTURE_CORPSE);
+		const INT32 sGridNo = gRottingCorpse[iCorpseID].def.sGridNo;
+		STRUCTURE* pStructure = FindLastStructure(sGridNo, STRUCTURE_CORPSE);
+		BOOLEAN fUsedByOtherCorpse = FALSE;
+		INT32 iCorpse;
 
-		if (pStructure != NULL)
+		for (iCorpse = 0; iCorpse < giNumRottingCorpse; iCorpse++)
+		{
+			ANITILE* pOtherAniTile = gRottingCorpse[iCorpse].pAniTile;
+
+			if (!gRottingCorpse[iCorpse].fActivated || pOtherAniTile == NULL || pOtherAniTile->pLevelNode == NULL)
+				continue;
+
+			if (pOtherAniTile->pLevelNode->pStructureData == pStructure)
+			{
+				fUsedByOtherCorpse = TRUE;
+				break;
+			}
+		}
+
+		if (pStructure != NULL && !fUsedByOtherCorpse)
 		{
 #ifdef _DEBUG
-			LogAssertDiagnostic( "RemoveCorpse: deleting loose structure" );
+			LogAssertDiagnostic( "RemoveCorpse: deleting loose structure" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 			DeleteStructureFromWorld(pStructure);
 		}

@@ -1069,7 +1069,7 @@ void ReStartingGame()
 
 	//Delete the world info
 	#ifdef _DEBUG
-		LogAssertDiagnostic( "TrashWorld call: InitGame" );
+		LogAssertDiagnostic( "TrashWorld call: InitGame" );	// travnik: диагностическое логирование (не останавливает игру)
 	#endif
 	TrashWorld();
 

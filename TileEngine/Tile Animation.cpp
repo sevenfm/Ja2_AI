@@ -337,7 +337,7 @@ void DeleteAniTile( ANITILE *pAniTile )
 		if ( ++uiSearchGuard > MAX_ANI_TILE_SEARCH_STEPS )
 		{
 #ifdef _DEBUG
-			LogAssertDiagnostic( "DeleteAniTile: ANI TILE LIST LOOKS CYCLIC, aborting search" );
+			LogAssertDiagnostic( "DeleteAniTile: ANI TILE LIST LOOKS CYCLIC, aborting search" );	// travnik: диагностическое логирование (не останавливает игру)
 #endif
 			return;
 		}
@@ -384,7 +384,11 @@ void DeleteAniTile( ANITILE *pAniTile )
 
 				case ANI_ONROOF_LEVEL:
 
-					RemoveOnRoof( pAniNode->sGridNo, pAniNode->usTileIndex );
+					// travnik: удаляем узел по указателю, а не по usTileIndex. У двух трупов
+					// одного типа на одном тайле крыши совпадает usTileIndex, и RemoveOnRoof()
+					// освобождал первый попавшийся узел (чужого трупа), оставляя висячий указатель
+					// в pAniTile->pLevelNode второго трупа (use-after-free / краш)
+					RemoveOnRoofFromLevelNode( pAniNode->sGridNo, pAniNode->pLevelNode );
 					break;
 
 				case ANI_TOPMOST_LEVEL:
