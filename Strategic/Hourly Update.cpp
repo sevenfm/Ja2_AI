@@ -129,7 +129,11 @@ CHAR16	zString[128];
 #ifdef JA2UB
 // no UB
 #else
-	HourlyCheckIfSlayAloneSoHeCanLeave();
+	// sevenfm_AI: skip vanilla Arulco Slay hourly departure check in total-conversion campaign mods
+	if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
+	{
+		HourlyCheckIfSlayAloneSoHeCanLeave();
+	}
 #endif
 	// WDS - New AI
 	HourlyCheckStrategicAI();

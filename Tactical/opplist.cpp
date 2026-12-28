@@ -2032,6 +2032,9 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 						// sevenfm_AI: notify active campaign mod when observer sees opponent
 						CampaignMod::OnSoldierSeen( pSoldier, pOpponent );
 
+						// sevenfm_AI: skip vanilla Arulco profile sighting triggers in total-conversion campaign mods
+						if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
+						{
 						switch (pSoldier->ubProfile)
 						{
 						case CARMEN:
@@ -2133,20 +2136,25 @@ void ManSeesMan(SOLDIERTYPE *pSoldier, SOLDIERTYPE *pOpponent, INT32 sOppGridNo,
 						default:
 							break;
 						}
+						}
 					}
 				}
 				else
 				{
-					switch (pSoldier->ubProfile)
+					// sevenfm_AI: skip vanilla Arulco Iggy sighting trigger in total-conversion campaign mods
+					if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
 					{
-					case IGGY:
-						if (!(gMercProfiles[pSoldier->ubProfile].ubMiscFlags2 & PROFILE_MISC_FLAG2_SAID_FIRSTSEEN_QUOTE))
+						switch (pSoldier->ubProfile)
 						{
-							TriggerNPCRecord(pSoldier->ubProfile, 9);
-							gMercProfiles[pSoldier->ubProfile].ubMiscFlags2 |= PROFILE_MISC_FLAG2_SAID_FIRSTSEEN_QUOTE;
-							gbPublicOpplist[OUR_TEAM][pSoldier->ubID] = HEARD_THIS_TURN;
+						case IGGY:
+							if (!(gMercProfiles[pSoldier->ubProfile].ubMiscFlags2 & PROFILE_MISC_FLAG2_SAID_FIRSTSEEN_QUOTE))
+							{
+								TriggerNPCRecord(pSoldier->ubProfile, 9);
+								gMercProfiles[pSoldier->ubProfile].ubMiscFlags2 |= PROFILE_MISC_FLAG2_SAID_FIRSTSEEN_QUOTE;
+								gbPublicOpplist[OUR_TEAM][pSoldier->ubID] = HEARD_THIS_TURN;
+							}
+							break;
 						}
-						break;
 					}
 				}
 			}

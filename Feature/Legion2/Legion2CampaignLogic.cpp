@@ -13,6 +13,7 @@
 #include "ai.h"
 #include "Campaign Types.h"
 #include "Civ Quotes.h"
+#include "Creature Spreading.h"
 #include "Dialogue Control.h"
 #include "Environment.h"
 #include "Exit Grids.h"
@@ -34,13 +35,17 @@
 #include "LaptopSave.h"
 #include "LOS.h"
 #include "LuaInitNPCs.h"
+#include "Map Screen Helicopter.h"
 #include "Map Screen Interface.h"
+#include "Map Screen Interface Border.h"
+#include "Merc Hiring.h"
 #include "Message.h"
 #include "MessageBoxScreen.h"
 #include "NPC.h"
 #include "opplist.h"
 #include "Overhead.h"
 #include "PreBattle Interface.h"
+#include "Queen Command.h"
 #include "Quests.h"
 #include "Random.h"
 #include "RenderWorld.h"
@@ -54,6 +59,7 @@
 #include "Squads.h"
 #include "strategic.h"
 #include "Strategic Movement.h"
+#include "Strategic Pathing.h"
 #include "strategicmap.h"
 #include "Tactical Save.h"
 #include "TeamTurns.h"
@@ -1347,18 +1353,84 @@ namespace Legion2
 
 	BOOLEAN ResolveAltMapSuffixLogic(INT16 sMapX, INT16 sMapY, INT8 bSectorZ, CHAR8* szExtension, UINT32 uiBufSize)
 	{
-		if (bSectorZ != 0 || szExtension == nullptr || uiBufSize < 3u || sMapX < 1 || sMapX > 16 || sMapY < 1 || sMapY > 16)
+		if (bSectorZ < 0 || bSectorZ > 3 || szExtension == nullptr || uiBufSize < 12u || sMapX < 1 || sMapX > 16 || sMapY < 1 || sMapY > 16)
 		{
 			return FALSE;
 		}
 		const UINT8 ubSec = static_cast<UINT8>(SECTOR(sMapX, sMapY));
 		if (GetRuntime().saveState.ubAltNewSectors[ubSec] != 0u)
 		{
-			std::strncpy(szExtension, "_a", uiBufSize - 1u);
-			szExtension[uiBufSize - 1u] = '\0';
-			return TRUE;
+			CHAR8 szCandidate[24];
+			if (bSectorZ == 0)
+			{
+				std::snprintf(szCandidate, sizeof(szCandidate), "_new_map");
+			}
+			else
+			{
+				std::snprintf(szCandidate, sizeof(szCandidate), "_new_map_b%d", static_cast<int>(bSectorZ));
+			}
+
+			CHAR8 szTestPath[MAX_PATH];
+			std::snprintf(szTestPath, sizeof(szTestPath), "MAPS\\%c%d%s.DAT",
+				static_cast<char>('A' + (sMapY - 1)), static_cast<int>(sMapX), szCandidate);
+			if (FileExists(szTestPath))
+			{
+				std::strncpy(szExtension, szCandidate, uiBufSize - 1u);
+				szExtension[uiBufSize - 1u] = '\0';
+				return TRUE;
+			}
 		}
 		return FALSE;
+	}
+
+	void OnInitStrategicLayerLogic()
+	{
+		// Run Legion 2's GameInit.lua:InitStrategicLayer() for randomized start sectors, Quest 33, and Pilot Jerry.
+		RunStrategicLayerInitScript();
+
+		// Initialize G5-1 creature lair on both Realistic and Sci-Fi when CREATURE_G5B1 = TRUE.
+		if (GetRuntime().options.fCreatureG5B1)
+		{
+			UNDERGROUND_SECTORINFO* pG5 = FindUnderGroundSector(5, 7, 1);
+			if (pG5 != nullptr)
+			{
+				pG5->ubNumCreatures = 32;
+			}
+			InitCreatureQuest();
+		}
+	}
+
+	void OnPostLoadSaveGameLogic()
+	{
+		// Restore arrival LZ gridno matching the active Legion 2 start sector so later hires never drop at Omerta 4870.
+		if (gsMercArriveSectorX == 6 && gsMercArriveSectorY == MAP_ROW_K)
+		{
+			gGameExternalOptions.iInitialMercArrivalLocation = 11097;
+		}
+		else if (gsMercArriveSectorX == 4 && gsMercArriveSectorY == MAP_ROW_K)
+		{
+			gGameExternalOptions.iInitialMercArrivalLocation = 7260;
+		}
+		else if (gsMercArriveSectorX == 5 && gsMercArriveSectorY == MAP_ROW_M)
+		{
+			gGameExternalOptions.iInitialMercArrivalLocation = 6780;
+		}
+		else if (gsMercArriveSectorX == 5 && gsMercArriveSectorY == MAP_ROW_L)
+		{
+			gGameExternalOptions.iInitialMercArrivalLocation = 6940;
+		}
+		else if (gsMercArriveSectorX == 4 && gsMercArriveSectorY == MAP_ROW_L)
+		{
+			gGameExternalOptions.iInitialMercArrivalLocation = 4084;
+		}
+		else if (gsMercArriveSectorX == 6 && gsMercArriveSectorY == MAP_ROW_M)
+		{
+			gGameExternalOptions.iInitialMercArrivalLocation = 8531;
+		}
+		else if (gGameExternalOptions.iInitialMercArrivalLocation == 4870)
+		{
+			gGameExternalOptions.iInitialMercArrivalLocation = 11097;
+		}
 	}
 
 	void OnProfilesLoadedLogic()
@@ -2102,11 +2174,26 @@ namespace Legion2
 		{
 			return FALSE;
 		}
-		if (gbWorldSectorZ > 0)
+		if (rt.saveState.ubLaptopEnabled != 0u || !gfAtLeastOneMercWasHired)
 		{
-			return FALSE;
+			return TRUE;
 		}
-		return TRUE;
+		// Require at least one living surface merc (bSectorZ == 0) holding a working Laptop (> 10%).
+		const UINT16 usLaptopItem = rt.options.usLaptopItemId;
+		for (INT32 id = gTacticalStatus.Team[OUR_TEAM].bFirstID; id <= gTacticalStatus.Team[OUR_TEAM].bLastID; ++id)
+		{
+			SOLDIERTYPE* pMerc = MercPtrs[id];
+			if (pMerc == nullptr || !pMerc->bActive || pMerc->stats.bLife < OKLIFE || pMerc->bSectorZ > 0)
+			{
+				continue;
+			}
+			const INT8 bSlot = FindObj(pMerc, usLaptopItem);
+			if (bSlot != NO_SLOT && pMerc->inv[bSlot].exists() && pMerc->inv[bSlot][0]->data.objectStatus > 10)
+			{
+				return TRUE;
+			}
+		}
+		return FALSE;
 	}
 
 	BOOLEAN OnFirstMercHiredLogic(SOLDIERTYPE* pSoldier)
@@ -2229,6 +2316,60 @@ namespace Legion2
 		return TRUE;
 	}
 
+	BOOLEAN OnPlayerGroupEnteringSectorLogic(GROUP* pGroup)
+	{
+		if (pGroup == nullptr || !pGroup->fPlayer || pGroup->pPlayerList == nullptr ||
+			pGroup->ubSectorZ != 0 || IsGroupTheHelicopterGroup(pGroup))
+		{
+			return FALSE;
+		}
+
+		const Legion2Options& opt = GetRuntime().options;
+		UINT32 uiKomunikatIdx = 0u;
+		if (pGroup->ubSectorX == 3 && pGroup->ubSectorY == MAP_ROW_L && opt.fTravelRestrictL3)
+		{
+			uiKomunikatIdx = 27u;
+		}
+		else if (pGroup->ubSectorX == 3 && pGroup->ubSectorY == MAP_ROW_K && opt.fTravelRestrictK3)
+		{
+			uiKomunikatIdx = 25u;
+		}
+		else if (pGroup->ubSectorX == 3 && pGroup->ubSectorY == MAP_ROW_M && opt.fTravelRestrictM3)
+		{
+			uiKomunikatIdx = 25u;
+		}
+		else if (pGroup->ubSectorX == 1 && pGroup->ubSectorY == MAP_ROW_L && opt.fTravelRestrictL1)
+		{
+			uiKomunikatIdx = 26u;
+		}
+
+		if (uiKomunikatIdx == 0u)
+		{
+			return FALSE;
+		}
+
+		ClearMercPathsAndWaypointsForAllInGroup(pGroup);
+		ChangeSelectedMapSector(pGroup->ubSectorX, pGroup->ubSectorY, pGroup->ubSectorZ);
+		StopTimeCompression();
+		ShowKomunikatMessageBox(uiKomunikatIdx, nullptr);
+		return TRUE;
+	}
+
+	BOOLEAN AllowMapBorderButtonLogic(UINT8 ubBorderBtn) noexcept
+	{
+		switch (ubBorderBtn)
+		{
+		case MAP_BORDER_TOWN_BTN:     return gLuaGlobal[25].fGlobalLuaBool;
+		case MAP_BORDER_MINE_BTN:     return gLuaGlobal[26].fGlobalLuaBool;
+		case MAP_BORDER_TEAMS_BTN:    return gLuaGlobal[27].fGlobalLuaBool;
+		case MAP_BORDER_AIRSPACE_BTN: return gLuaGlobal[29].fGlobalLuaBool;
+		case MAP_BORDER_ITEM_BTN:     return gLuaGlobal[30].fGlobalLuaBool;
+		case MAP_BORDER_MILITIA_BTN:  return gLuaGlobal[28].fGlobalLuaBool;
+		case MAP_BORDER_MOBILE_BTN:   return gLuaGlobal[28].fGlobalLuaBool;
+		default:                      return TRUE;
+		}
+	}
+
 	BOOLEAN GetCustomCreatureLairSectorLogic(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) noexcept
 	{
 		if (!GetRuntime().options.fCreatureG5B1)
@@ -2252,6 +2393,8 @@ namespace Legion2
 	BOOLEAN HandleCustomItemUseLogic(SOLDIERTYPE*, INT32, INT8, UINT16) { return FALSE; }
 	BOOLEAN HandleExplosionAtGridNoLogic(INT32, UINT32) { return FALSE; }
 	BOOLEAN ResolveAltMapSuffixLogic(INT16, INT16, INT8, CHAR8*, UINT32) { return FALSE; }
+	void OnInitStrategicLayerLogic() {}
+	void OnPostLoadSaveGameLogic() {}
 	void OnProfilesLoadedLogic() {}
 	void OnSectorEnteredLogic(INT16, INT16, INT8) {}
 	void OnSoldierDeathLogic(SOLDIERTYPE*) {}
@@ -2271,6 +2414,8 @@ namespace Legion2
 	}
 	void ApplyNpcRecordOverrideLogic(UINT8, UINT8, void*) {}
 	BOOLEAN CanTravelToSectorLogic(INT16, INT16, INT8, BOOLEAN, CHAR16*, UINT32) { return TRUE; }
+	BOOLEAN OnPlayerGroupEnteringSectorLogic(GROUP*) { return FALSE; }
+	BOOLEAN AllowMapBorderButtonLogic(UINT8) noexcept { return TRUE; }
 	BOOLEAN GetCustomCreatureLairSectorLogic(UINT8*, UINT8*, INT32*) noexcept { return FALSE; }
 #endif
 }

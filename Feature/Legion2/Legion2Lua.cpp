@@ -64,6 +64,26 @@ extern SOLDIERTYPE* gpSrcSoldier;
 
 namespace Legion2
 {
+	UINT16 ScaleItemSizeForBaseMod(UINT16 usRawSize, UINT16 usMedkitSize, UINT16 usLocksmithSize) noexcept
+	{
+		// Stock 1.13 baseline: Med Kit (202) = 26, Locksmith Kit (204) = 13.
+		// Mods with scaled pocket tables (e.g. SDO 118/64, IoV 67/32) reject raw sizes 23..25 in backpacks.
+		const UINT16 STOCK_MEDKIT_SIZE = 26u;
+		if (usMedkitSize == 0u || usMedkitSize == STOCK_MEDKIT_SIZE)
+		{
+			return usRawSize;
+		}
+		if (usRawSize >= 23u)
+		{
+			return usMedkitSize;
+		}
+		if (usRawSize >= 15u && usLocksmithSize > 0u)
+		{
+			return usLocksmithSize;
+		}
+		return usRawSize;
+	}
+
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
 	namespace
 	{
@@ -202,7 +222,11 @@ namespace Legion2
 			if (TableHasField(L, "ubGraphicNum")) dst.ubGraphicNum = static_cast<UINT16>(TableGetInt(L, "ubGraphicNum"));
 			if (TableHasField(L, "ubWeight")) dst.ubWeight = static_cast<UINT16>(TableGetInt(L, "ubWeight"));
 			if (TableHasField(L, "ubPerPocket")) dst.ubPerPocket = static_cast<UINT8>(TableGetInt(L, "ubPerPocket"));
-			if (TableHasField(L, "ItemSize")) dst.ItemSize = static_cast<UINT16>(TableGetInt(L, "ItemSize"));
+			if (TableHasField(L, "ItemSize"))
+			{
+				const UINT16 usRawSize = static_cast<UINT16>(TableGetInt(L, "ItemSize"));
+				dst.ItemSize = ScaleItemSizeForBaseMod(usRawSize, Item[MEDICKIT].ItemSize, Item[LOCKSMITHKIT].ItemSize);
+			}
 			if (TableHasField(L, "usPrice")) dst.usPrice = static_cast<UINT16>(TableGetInt(L, "usPrice"));
 			if (TableHasField(L, "ubCoolness")) dst.ubCoolness = static_cast<UINT8>(TableGetInt(L, "ubCoolness"));
 			if (TableHasField(L, "bReliability")) dst.bReliability = static_cast<INT8>(TableGetInt(L, "bReliability"));
@@ -1423,6 +1447,11 @@ namespace Legion2
 		RunScriptFunction("scripts\\Legion2_Campaign Init_Custom.lua", "InitWorld");
 	}
 
+	void RunStrategicLayerInitScript()
+	{
+		LetLuaGameInit(2);
+	}
+
 	void RunLoadItemsScripts()
 	{
 		if (!GetRuntime().options.fLoadItemsLua)
@@ -1596,6 +1625,7 @@ namespace Legion2
 	void RegisterLuaBindings(lua_State*) {}
 	void PushLuaGlobals(lua_State*) {}
 	void RunCampaignInitScripts() {}
+	void RunStrategicLayerInitScript() {}
 	void RunLoadItemsScripts() {}
 	void RunRpcSmallFacesScripts() {}
 	void RunLoadSavePatchScripts() {}

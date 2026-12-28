@@ -17,6 +17,7 @@
 
 #include "LocalizedStrings.h"
 #include "Soldier Profile.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 UINT8 MAX_NUMBER_MERCS = 0;
 
@@ -948,13 +949,26 @@ void SelectBannerRegionCallBack(MOUSE_REGION * pRegion, INT32 iReason )
 	else if(iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
 	{
 		if( gubCurrentAdvertisment == AIM_AD_FLOWER_SHOP )
-			GoToWebPage( FLORIST_BOOKMARK );
+		{
+			if ( CampaignMod::AllowVanillaMedunaFlorist() )
+				GoToWebPage( FLORIST_BOOKMARK );
+		}
 		else if( gubCurrentAdvertisment == AIM_AD_INSURANCE_AD )
-			GoToWebPage( INSURANCE_BOOKMARK );
+		{
+			if ( CampaignMod::AllowAimLink( 2 ) )
+				GoToWebPage( INSURANCE_BOOKMARK );
+		}
 		else if( gubCurrentAdvertisment == AIM_AD_FUNERAL_ADS )
-			GoToWebPage( FUNERAL_BOOKMARK );
+		{
+			// sevenfm_AI: honor campaign mod AIM link settings for banner ads
+			if ( CampaignMod::AllowAimLink( 1 ) )
+				GoToWebPage( FUNERAL_BOOKMARK );
+		}
 		else if( gubCurrentAdvertisment == AIM_AD_BOBBY_RAY_AD )
-			GoToWebPage( BOBBYR_BOOKMARK );
+		{
+			if ( CampaignMod::AllowAimLink( 0 ) )
+				GoToWebPage( BOBBYR_BOOKMARK );
+		}
 
 
 	}

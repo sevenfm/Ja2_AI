@@ -83,6 +83,11 @@ namespace Legion2
 #endif
 			}
 
+			void OnInitStrategicLayer() override
+			{
+				OnInitStrategicLayerLogic();
+			}
+
 			void OnNewGameInit() override
 			{
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
@@ -96,6 +101,7 @@ namespace Legion2
 			{
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
 				RunLoadSavePatchScripts();
+				OnPostLoadSaveGameLogic();
 #endif
 			}
 
@@ -141,6 +147,7 @@ namespace Legion2
 			}
 
 			// Disable vanilla Arulco-specific story mechanics in Legion 2.
+			BOOLEAN AllowVanillaArulcoQuestsAndTriggers() const noexcept override { return FALSE; }
 			BOOLEAN AllowVanillaMeanwhiles() const noexcept override { return FALSE; }
 			// Legion 2 uses its own StrategicTownLoyalty.lua via HandleGlobalLoyaltyEvent -> LuaHandleGlobalLoyaltyEvent.
 			BOOLEAN AllowVanillaLoyaltyEvents() const noexcept override { return TRUE; }
@@ -151,20 +158,10 @@ namespace Legion2
 			BOOLEAN AllowVanillaMedunaFlorist() const noexcept override { return FALSE; }
 			BOOLEAN AllowAutoConvertCivsToMiners() const noexcept override { return FALSE; }
 
-			BOOLEAN AllowVanillaNpcDeathEffects(UINT8 ubProfileID) const noexcept override
+			BOOLEAN AllowVanillaNpcDeathEffects(UINT8) const noexcept override
 			{
-#ifndef CAMPAIGN_MOD_STANDALONE_TEST
-				if (ubProfileID == KINGPIN || ubProfileID == CHRIS || ubProfileID == OLGA)
-				{
-					return FALSE;
-				}
-#else
-				if (ubProfileID == 86u || ubProfileID == 83u || ubProfileID == 144u)
-				{
-					return FALSE;
-				}
-#endif
-				return TRUE;
+				// All vanilla Arulco NPC profile IDs are repurposed in Legion 2; never run Arulco death side effects.
+				return FALSE;
 			}
 
 			BOOLEAN ShouldAllowMilitiaControlMenu(INT16 sSectorX, INT16 sSectorY) const noexcept override
@@ -175,6 +172,46 @@ namespace Legion2
 					return FALSE;
 				}
 				return TRUE;
+			}
+
+			BOOLEAN IsProtectedArrivalItem(UINT16 usItem) const noexcept override
+			{
+				return (gRuntime.options.fLaptopItemEnabled && usItem == gRuntime.options.usLaptopItemId) ? TRUE : FALSE;
+			}
+
+			BOOLEAN AllowLaptopButton(UINT8 ubButtonIndex) const noexcept override
+			{
+				if (ubButtonIndex < 6u)
+				{
+					return gRuntime.options.fLaptopButton[ubButtonIndex];
+				}
+				return TRUE;
+			}
+
+			BOOLEAN AllowAimLink(UINT8 ubLinkIndex) const noexcept override
+			{
+				switch (ubLinkIndex)
+				{
+				case 0u: return gRuntime.options.fLinkBobby;
+				case 1u: return gRuntime.options.fLinkFuneral;
+				case 2u: return gRuntime.options.fLinkInsurance;
+				default: return TRUE;
+				}
+			}
+
+			BOOLEAN AllowAutoResolve() const noexcept override
+			{
+				return gRuntime.options.fAutoResolve;
+			}
+
+			BOOLEAN AllowMapBorderButton(UINT8 ubBorderBtn) const noexcept override
+			{
+				return AllowMapBorderButtonLogic(ubBorderBtn);
+			}
+
+			BOOLEAN OnPlayerGroupEnteringSector(GROUP* pGroup) override
+			{
+				return OnPlayerGroupEnteringSectorLogic(pGroup);
 			}
 
 			// Remap 1.13 fact IDs 369-376 away from Legion 2's quest fact range.

@@ -10180,7 +10180,9 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
         }
     }
 	// JA2 Gold: fix Slay
-	else if (pTarget->bTeam == CIV_TEAM &&
+	// sevenfm_AI: skip vanilla Arulco Slay, Hick cow, and Pablo punishment triggers in total-conversion campaign mods
+	else if (CampaignMod::AllowVanillaArulcoQuestsAndTriggers() &&
+		pTarget->bTeam == CIV_TEAM &&
 		pTarget->aiData.bNeutral &&
 		pTarget->ubProfile == SLAY &&
 		pTarget->stats.bLife >= OKLIFE &&
@@ -10191,12 +10193,12 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
 	// attacking non civ group civilian
 	else if (pTarget->bTeam == CIV_TEAM && pTarget->ubCivilianGroup == 0 && pTarget->aiData.bNeutral &&	!(pTarget->flags.uiStatusFlags & SOLDIER_VEHICLE))
     {
-        if ( pTarget->ubBodyType == COW && gWorldSectorX == 10 && gWorldSectorY == MAP_ROW_F )
+        if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && pTarget->ubBodyType == COW && gWorldSectorX == 10 && gWorldSectorY == MAP_ROW_F )
         {
             // hicks could get mad!!!
             HickCowAttacked( pSoldier, pTarget );
         }
-        else if (pTarget->ubProfile == PABLO && pTarget->stats.bLife >= OKLIFE && CheckFact( FACT_PABLO_PUNISHED_BY_PLAYER, 0 ) && !CheckFact( 38, 0 ) )
+        else if (CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && pTarget->ubProfile == PABLO && pTarget->stats.bLife >= OKLIFE && CheckFact( FACT_PABLO_PUNISHED_BY_PLAYER, 0 ) && !CheckFact( 38, 0 ) )
         {
             TriggerNPCRecord( PABLO, 3 );
             // Nailed Pablo.    So reset the fact that he stole from the last shipment since he's supposed to be returning the goods now.
@@ -10343,7 +10345,8 @@ BOOLEAN ProcessImplicationsOfPCAttack( SOLDIERTYPE * pSoldier, SOLDIERTYPE ** pp
         }
 
         // if we've attacked a miner
-        if ( IsProfileAHeadMiner( pTarget->ubProfile ) )
+        // sevenfm_AI: skip vanilla Arulco head-miner retaliation in total-conversion campaign mods
+        if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && IsProfileAHeadMiner( pTarget->ubProfile ) )
         {
             PlayerAttackedHeadMiner( pTarget->ubProfile );
         }

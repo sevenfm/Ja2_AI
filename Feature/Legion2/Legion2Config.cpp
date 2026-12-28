@@ -92,6 +92,7 @@ namespace Legion2
 			{
 				if (EqualsICase(key, "LOAD_ITEMS_LUA")) out.fLoadItemsLua = ParseBoolValue(val, out.fLoadItemsLua);
 				else if (EqualsICase(key, "LOAD_NPCDATA_LUA")) out.fLoadNpcDataLua = ParseBoolValue(val, out.fLoadNpcDataLua);
+				else if (EqualsICase(key, "AUTO_RESOLVE")) out.fAutoResolve = ParseBoolValue(val, out.fAutoResolve);
 				else if (EqualsICase(key, "CREATURE_G5B1")) out.fCreatureG5B1 = ParseBoolValue(val, out.fCreatureG5B1);
 				else if (EqualsICase(key, "DefEndDay0")) out.uiDefEndDay[0] = static_cast<UINT32>(ParseIntValue(val, 15));
 				else if (EqualsICase(key, "DefEndDay1")) out.uiDefEndDay[1] = static_cast<UINT32>(ParseIntValue(val, 25));
@@ -116,7 +117,10 @@ namespace Legion2
 			}
 			else if (EqualsICase(sec, "Laptop Settings"))
 			{
-				if (EqualsICase(key, "BOBBY_SITE_ACCESSED")) out.fBobbySiteAccessed = ParseBoolValue(val, out.fBobbySiteAccessed);
+				if (EqualsICase(key, "LINK_INSURANCE")) out.fLinkInsurance = ParseBoolValue(val, out.fLinkInsurance);
+				else if (EqualsICase(key, "LINK_FUNERAL")) out.fLinkFuneral = ParseBoolValue(val, out.fLinkFuneral);
+				else if (EqualsICase(key, "LINK_BOBBY")) out.fLinkBobby = ParseBoolValue(val, out.fLinkBobby);
+				else if (EqualsICase(key, "BOBBY_SITE_ACCESSED")) out.fBobbySiteAccessed = ParseBoolValue(val, out.fBobbySiteAccessed);
 				else if (EqualsICase(key, "AddLaptopItemToHireMerc")) out.fAddLaptopItemToHireMerc = ParseBoolValue(val, out.fAddLaptopItemToHireMerc);
 				else if (EqualsICase(key, "LaptopItemID"))
 				{
@@ -127,6 +131,12 @@ namespace Legion2
 					}
 				}
 				else if (EqualsICase(key, "LaptopItemEnabled")) out.fLaptopItemEnabled = ParseBoolValue(val, out.fLaptopItemEnabled);
+				else if (EqualsICase(key, "BUTTON_MAIL")) out.fLaptopButton[0] = ParseBoolValue(val, out.fLaptopButton[0]);
+				else if (EqualsICase(key, "BUTTON_WWW")) out.fLaptopButton[1] = ParseBoolValue(val, out.fLaptopButton[1]);
+				else if (EqualsICase(key, "BUTTON_FILES")) out.fLaptopButton[2] = ParseBoolValue(val, out.fLaptopButton[2]);
+				else if (EqualsICase(key, "BUTTON_PERSONAL")) out.fLaptopButton[3] = ParseBoolValue(val, out.fLaptopButton[3]);
+				else if (EqualsICase(key, "BUTTON_HISTORY")) out.fLaptopButton[4] = ParseBoolValue(val, out.fLaptopButton[4]);
+				else if (EqualsICase(key, "BUTTON_FINANSE")) out.fLaptopButton[5] = ParseBoolValue(val, out.fLaptopButton[5]);
 			}
 			else if (EqualsICase(sec, "Other Settings"))
 			{
@@ -151,6 +161,8 @@ namespace Legion2
 					const INT32 y = ParseIntValue(val, 11);
 					if (y >= 1 && y <= 16) out.ubDefaultArrivalSectorY = static_cast<UINT8>(y);
 				}
+				else if (EqualsICase(key, "ALLOW_REINFORCEMENTS")) out.fAllowReinforcements = ParseBoolValue(val, out.fAllowReinforcements);
+				else if (EqualsICase(key, "CAMPAIGN_HISTORY")) out.fCampaignHistory = ParseBoolValue(val, out.fCampaignHistory);
 				else if (EqualsICase(key, "BRIEFING_ROOM")) out.fBriefingRoom = ParseBoolValue(val, out.fBriefingRoom);
 			}
 			else if (EqualsICase(sec, "Handle Doors"))
@@ -278,6 +290,7 @@ namespace Legion2
 		std::memset(&out, 0, sizeof(out));
 		out.fLoadItemsLua = TRUE;
 		out.fLoadNpcDataLua = TRUE;
+		out.fAutoResolve = FALSE;
 		out.fCreatureG5B1 = TRUE;
 
 		out.uiDefEndDay[0] = 15u;
@@ -293,16 +306,27 @@ namespace Legion2
 		out.fTravelRestrictL1 = TRUE;
 		out.fTravelRestrictJ3 = TRUE;
 
+		out.fLinkInsurance = TRUE;
+		out.fLinkFuneral = FALSE;
+		out.fLinkBobby = TRUE;
 		out.fBobbySiteAccessed = FALSE;
 		out.fAddLaptopItemToHireMerc = TRUE;
 		out.usLaptopItemId = ITEM_AIM_LAPTOP;
 		out.fLaptopItemEnabled = TRUE;
+		out.fLaptopButton[0] = TRUE;  // Mail
+		out.fLaptopButton[1] = TRUE;  // WWW
+		out.fLaptopButton[2] = FALSE; // Files
+		out.fLaptopButton[3] = TRUE;  // Personnel
+		out.fLaptopButton[4] = TRUE;  // History
+		out.fLaptopButton[5] = TRUE;  // Finances
 
 		out.ubNumPItems = 4u;
 		out.ubQuestItemGraphicType = 0u;
 		out.fRecruitableJohnKulba = FALSE;
 		out.ubDefaultArrivalSectorX = 6u;
 		out.ubDefaultArrivalSectorY = 11u;
+		out.fAllowReinforcements = FALSE;
+		out.fCampaignHistory = FALSE;
 		out.fBriefingRoom = TRUE;
 
 		// Standard-map defaults from r2275 Data-Files\Legion2_Options.ini
@@ -451,6 +475,9 @@ namespace Legion2
 		gGameExternalOptions.ubDefaultArrivalSectorX = opt.ubDefaultArrivalSectorX;
 		gGameExternalOptions.ubDefaultArrivalSectorY = opt.ubDefaultArrivalSectorY;
 		gGameExternalOptions.fEnableRecruitableJohnKulba = opt.fRecruitableJohnKulba;
+		gGameExternalOptions.gfAllowReinforcements = opt.fAllowReinforcements;
+		gGameExternalOptions.fCampaignHistoryWebSite = opt.fCampaignHistory;
+		gGameExternalOptions.fStealingDisabled = TRUE;
 		gGameExternalOptions.gBriefingRoom = opt.fBriefingRoom;
 	}
 

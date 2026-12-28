@@ -373,6 +373,19 @@ BOOLEAN CreateButtonsForMapBorder( void )
 	   {
 	   DisableButton( giMapBorderButtons[ MAP_BORDER_ITEM_BTN ]); 
 	   }  
+#else
+	// sevenfm_AI: apply campaign mod mapscreen border button visibility (e.g. Legion 2 gLuaGlobal[25..30])
+	for ( UINT8 ubBtn = 0; ubBtn <= MAP_BORDER_MILITIA_BTN; ++ubBtn )
+	{
+		if ( !CampaignMod::AllowMapBorderButton( ubBtn ) )
+		{
+			DisableButton( giMapBorderButtons[ ubBtn ] );
+		}
+	}
+	if ( gGameExternalOptions.gfAllowMilitiaGroups && !CampaignMod::AllowMapBorderButton( MAP_BORDER_MOBILE_BTN ) )
+	{
+		DisableButton( giMapBorderButtons[ MAP_BORDER_MOBILE_BTN ] );
+	}
 #endif
 
 

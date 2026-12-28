@@ -5,6 +5,7 @@
 	#include "WordWrap.h"
 	#include "Text.h"
 	#include "Multi Language Graphic Utils.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 
 #ifdef JA2UB
 #include "ub_config.h"
@@ -76,38 +77,42 @@ BOOLEAN EnterAimLinks()
 	#ifdef JA2UB
 	if (gGameUBOptions.LaptopLinkBobby == TRUE )
 	{
+	#else
+	// sevenfm_AI: honor campaign mod AIM link visibility settings
+	if ( CampaignMod::AllowAimLink( 0 ) )
+	{
 	#endif
 	// load the Bobby link graphic and add it
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 	GetMLGFilename( VObjectDesc.ImageFile, MLG_BOBBYRAYLINK );
 	CHECKF(AddVideoObject(&VObjectDesc, &guiBobbyLink));
-	#ifdef JA2UB
 	}
-	#endif
 	
 	#ifdef JA2UB
 	if (gGameUBOptions.LaptopLinkFuneral == TRUE )
+	{
+	#else
+	if ( CampaignMod::AllowAimLink( 1 ) )
 	{
 	#endif
 	// load the Funeral graphic and add it
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 	GetMLGFilename( VObjectDesc.ImageFile, MLG_MORTUARYLINK );
 	CHECKF(AddVideoObject(&VObjectDesc, &guiFuneralLink));
-	#ifdef JA2UB
 	}
-	#endif
 	
 	#ifdef JA2UB
 	if (gGameUBOptions.LaptopLinkInsurance == TRUE )
+	{
+	#else
+	if ( CampaignMod::AllowAimLink( 2 ) )
 	{
 	#endif
 	// load the Insurance graphic and add it
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 	GetMLGFilename( VObjectDesc.ImageFile, MLG_INSURANCELINK );
 	CHECKF(AddVideoObject(&VObjectDesc, &guiInsuranceLink));
-	#ifdef JA2UB
 	}
-	#endif
 	
 	#ifdef JA2UB
 		usPosY = AIM_LINK_BOBBY_LINK_Y;
@@ -144,10 +149,14 @@ BOOLEAN EnterAimLinks()
 	usPosY = AIM_LINK_BOBBY_LINK_Y;
 	for(UINT8 i=0; i<AIM_LINK_NUM_LINKS; i++)
 	{
-		MSYS_DefineRegion( &gSelectedLinkRegion[i], AIM_LINK_BOBBY_LINK_X, usPosY , AIM_LINK_BOBBY_LINK_X + AIM_LINK_LINK_WIDTH, (UINT16)(usPosY + AIM_LINK_LINK_HEIGHT), MSYS_PRIORITY_HIGH,
-								CURSOR_WWW, MSYS_NO_CALLBACK, SelectLinkRegionCallBack );
-		MSYS_AddRegion(&gSelectedLinkRegion[i]);
-		MSYS_SetRegionUserData( &gSelectedLinkRegion[i], 0, gubLinkPages[i]);
+		// sevenfm_AI: only register click regions for enabled AIM links
+		if ( CampaignMod::AllowAimLink( i ) )
+		{
+			MSYS_DefineRegion( &gSelectedLinkRegion[i], AIM_LINK_BOBBY_LINK_X, usPosY , AIM_LINK_BOBBY_LINK_X + AIM_LINK_LINK_WIDTH, (UINT16)(usPosY + AIM_LINK_LINK_HEIGHT), MSYS_PRIORITY_HIGH,
+									CURSOR_WWW, MSYS_NO_CALLBACK, SelectLinkRegionCallBack );
+			MSYS_AddRegion(&gSelectedLinkRegion[i]);
+			MSYS_SetRegionUserData( &gSelectedLinkRegion[i], 0, gubLinkPages[i]);
+		}
 		usPosY += AIM_LINK_LINK_OFFSET_Y;
 	}
 	#endif
@@ -180,13 +189,19 @@ void ExitAimLinks()
 		MSYS_RemoveRegion( &gSelectedLinkRegion[2]);
 		
 	#else
-	
-	DeleteVideoObjectFromIndex(guiBobbyLink);
-	DeleteVideoObjectFromIndex(guiFuneralLink);
-	DeleteVideoObjectFromIndex(guiInsuranceLink);
+	// sevenfm_AI: only destroy objects and regions for enabled AIM links
+	if ( CampaignMod::AllowAimLink( 0 ) )
+		DeleteVideoObjectFromIndex(guiBobbyLink);
+	if ( CampaignMod::AllowAimLink( 1 ) )
+		DeleteVideoObjectFromIndex(guiFuneralLink);
+	if ( CampaignMod::AllowAimLink( 2 ) )
+		DeleteVideoObjectFromIndex(guiInsuranceLink);
 	
 	for(INT16 i=0; i<AIM_LINK_NUM_LINKS; i++)
-		MSYS_RemoveRegion( &gSelectedLinkRegion[i]);
+	{
+		if ( CampaignMod::AllowAimLink( (UINT8)i ) )
+			MSYS_RemoveRegion( &gSelectedLinkRegion[i]);
+	}
 	#endif
 	
 	
@@ -209,34 +224,37 @@ void RenderAimLinks()
 	#ifdef JA2UB
 	if (gGameUBOptions.LaptopLinkBobby == TRUE )
 	{
+	#else
+	if ( CampaignMod::AllowAimLink( 0 ) )
+	{
 	#endif
 	GetVideoObject(&hPixHandle, guiBobbyLink);
 	BltVideoObject(FRAME_BUFFER, hPixHandle, 0, AIM_LINK_BOBBY_LINK_X, AIM_LINK_BOBBY_LINK_Y, VO_BLT_SRCTRANSPARENCY,NULL);
-	#ifdef JA2UB
 	}
-	#endif
 	
 	#ifdef JA2UB
 	if (gGameUBOptions.LaptopLinkFuneral == TRUE )
+	{
+	#else
+	if ( CampaignMod::AllowAimLink( 1 ) )
 	{
 	#endif
 	GetVideoObject(&hPixHandle, guiFuneralLink);
 	BltVideoObject(FRAME_BUFFER, hPixHandle, 0, AIM_LINK_FUNERAL_LINK_X, AIM_LINK_FUNERAL_LINK_Y, VO_BLT_SRCTRANSPARENCY,NULL);
 //	DrawTextToScreen(AimLinkText[AIM_LINK_FUNERAL], AIM_LINK_BOBBY_LINK_X, AIM_LINK_LINK_TEXT_2_Y, AIM_LINK_LINK_WIDTH, AIM_LINK_FONT, AIM_LINK_COLOR, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED);
-	#ifdef JA2UB
 	}
-	#endif
 	
 	#ifdef JA2UB
 	if (gGameUBOptions.LaptopLinkInsurance == TRUE )
+	{
+	#else
+	if ( CampaignMod::AllowAimLink( 2 ) )
 	{
 	#endif
 	GetVideoObject(&hPixHandle, guiInsuranceLink);
 	BltVideoObject(FRAME_BUFFER, hPixHandle, 0, AIM_LINK_INSURANCE_LINK_X, AIM_LINK_INSURANCE_LINK_Y, VO_BLT_SRCTRANSPARENCY,NULL);
 //	DrawTextToScreen(AimLinkText[AIM_LINK_LISTENING], AIM_LINK_BOBBY_LINK_X, AIM_LINK_LINK_TEXT_3_Y, AIM_LINK_LINK_WIDTH, AIM_LINK_FONT, AIM_LINK_COLOR, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED);
-	#ifdef JA2UB
 	}
-	#endif
 	
 	//Draw Link Title
 	DrawTextToScreen(AimLinkText[AIM_LINK_TITLE], AIM_LINK_TITLE_X, AIM_LINK_TITLE_Y, AIM_LINK_TITLE_WIDTH, AIM_LINK_TITLE_FONT, AIM_LINK_TITLE_COLOR, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED);

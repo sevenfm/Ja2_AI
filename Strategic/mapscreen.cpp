@@ -11782,7 +11782,11 @@ void TrashCanMoveCallback( MOUSE_REGION *pRegion, INT32 iReason)
 
 void MapInvDoneButtonfastHelpCall( )
 {
-	SetPendingNewScreen( LAPTOP_SCREEN );
+	// sevenfm_AI: guard dead helper with campaign mod laptop accessibility check
+	if ( CampaignMod::IsLaptopAccessible() )
+	{
+		SetPendingNewScreen( LAPTOP_SCREEN );
+	}
 }
 
 

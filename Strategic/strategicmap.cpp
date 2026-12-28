@@ -1846,7 +1846,8 @@ void GetShortSectorString( INT16 sMapX,INT16 sMapY, STR16 sString )
 void GetMapFileName(INT16 sMapX,INT16 sMapY, INT8 bSectorZ, STR8 bString, BOOLEAN fUsePlaceholder, BOOLEAN fAddAlternateMapLetter )
 {
 	CHAR8	 bTestString[ 150 ];
-	CHAR8	 bExtensionString[ 15 ];
+	// sevenfm_AI: widen extension buffer so campaign mod suffixes such as "_new_map_b1" never truncate
+	CHAR8	 bExtensionString[ 24 ];
 
 	if ( bSectorZ != 0 )
 	{
@@ -2939,13 +2940,17 @@ SOLDIERTYPE *pSoldier=NULL;
 		}
 	}
 #endif
-	if ( sOldSectorX == HOSPITAL_SECTOR_X && sOldSectorY == HOSPITAL_SECTOR_Y && bOldSectorZ == HOSPITAL_SECTOR_Z )
+	// sevenfm_AI: skip vanilla Arulco Cambria hospital supply check and Balime museum alarm reset in total-conversion campaign mods
+	if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
 	{
-		CheckForMissingHospitalSupplies();
-	}
+		if ( sOldSectorX == HOSPITAL_SECTOR_X && sOldSectorY == HOSPITAL_SECTOR_Y && bOldSectorZ == HOSPITAL_SECTOR_Z )
+		{
+			CheckForMissingHospitalSupplies();
+		}
 
-	// reset the state of the museum alarm for Eldin's quotes
-	SetFactFalse( FACT_MUSEUM_ALARM_WENT_OFF );
+		// reset the state of the museum alarm for Eldin's quotes
+		SetFactFalse( FACT_MUSEUM_ALARM_WENT_OFF );
+	}
 	
 	#endif
 }

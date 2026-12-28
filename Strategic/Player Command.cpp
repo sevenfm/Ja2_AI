@@ -28,6 +28,7 @@
 
 #include "postalservice.h"
 #include "LuaInitNPCs.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 extern BOOLEAN fMapScreenBottomDirty;
 extern CPostalService gPostalService;
@@ -131,31 +132,35 @@ BOOLEAN SetThisSectorAsPlayerControlled( INT16 sMapX, INT16 sMapY, INT8 bMapZ, B
 			return FALSE;
 		}
 
-		if (LaptopSaveInfo.fBobbyRSiteCanBeAccessed == FALSE)
+		// sevenfm_AI: skip vanilla Arulco Bobby Ray auto-unlock and BOBBYR_NOW_OPEN email in total-conversion campaign mods
+		if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
 		{
-			// Check if the sector is a shipment sector
-			BOOLEAN isShipmentSector = gPostalService.IsSectorAShipmentSector((UINT8)sMapX, (UINT8)sMapY, (UINT8)bMapZ);
-
-			if (isShipmentSector)
-				LaptopSaveInfo.fBobbyRSiteCanBeAccessed = TRUE;
-		}
-
-		// WANNE: Get Airport sector from ShippingDestination.xml file!
-		// check if we ever grabbed drassen airport, if so, set fact we can go to BR's
-		//if( ( sMapX == BOBBYR_SHIPPING_DEST_SECTOR_X ) && ( sMapY == BOBBYR_SHIPPING_DEST_SECTOR_Y ) )
-		if (LaptopSaveInfo.fBobbyRSiteCanBeAccessed)
-		{
-			//LaptopSaveInfo.fBobbyRSiteCanBeAccessed = TRUE;
-
-			//If the player has been to Bobbyr when it was down, and we havent already sent email, send him an email
-			if( LaptopSaveInfo.ubHaveBeenToBobbyRaysAtLeastOnceWhileUnderConstruction == BOBBYR_BEEN_TO_SITE_ONCE &&	LaptopSaveInfo.ubHaveBeenToBobbyRaysAtLeastOnceWhileUnderConstruction != BOBBYR_ALREADY_SENT_EMAIL )
+			if (LaptopSaveInfo.fBobbyRSiteCanBeAccessed == FALSE)
 			{
+				// Check if the sector is a shipment sector
+				BOOLEAN isShipmentSector = gPostalService.IsSectorAShipmentSector((UINT8)sMapX, (UINT8)sMapY, (UINT8)bMapZ);
+
+				if (isShipmentSector)
+					LaptopSaveInfo.fBobbyRSiteCanBeAccessed = TRUE;
+			}
+
+			// WANNE: Get Airport sector from ShippingDestination.xml file!
+			// check if we ever grabbed drassen airport, if so, set fact we can go to BR's
+			//if( ( sMapX == BOBBYR_SHIPPING_DEST_SECTOR_X ) && ( sMapY == BOBBYR_SHIPPING_DEST_SECTOR_Y ) )
+			if (LaptopSaveInfo.fBobbyRSiteCanBeAccessed)
+			{
+				//LaptopSaveInfo.fBobbyRSiteCanBeAccessed = TRUE;
+
+				//If the player has been to Bobbyr when it was down, and we havent already sent email, send him an email
+				if( LaptopSaveInfo.ubHaveBeenToBobbyRaysAtLeastOnceWhileUnderConstruction == BOBBYR_BEEN_TO_SITE_ONCE &&	LaptopSaveInfo.ubHaveBeenToBobbyRaysAtLeastOnceWhileUnderConstruction != BOBBYR_ALREADY_SENT_EMAIL )
+				{
 #ifdef JA2UB
 // no UB
 #else
-				AddEmail( BOBBYR_NOW_OPEN, BOBBYR_NOW_OPEN_LENGTH, BOBBY_R, GetWorldTotalMin(), -1, -1, TYPE_EMAIL_EMAIL_EDT);
+					AddEmail( BOBBYR_NOW_OPEN, BOBBYR_NOW_OPEN_LENGTH, BOBBY_R, GetWorldTotalMin(), -1, -1, TYPE_EMAIL_EMAIL_EDT);
 #endif
-				LaptopSaveInfo.ubHaveBeenToBobbyRaysAtLeastOnceWhileUnderConstruction = BOBBYR_ALREADY_SENT_EMAIL;
+					LaptopSaveInfo.ubHaveBeenToBobbyRaysAtLeastOnceWhileUnderConstruction = BOBBYR_ALREADY_SENT_EMAIL;
+				}
 			}
 		}
 

@@ -4,6 +4,7 @@
 #include "Feature/CampaignMod/CampaignModTypes.h"
 
 class SOLDIERTYPE;
+struct GROUP;
 struct STRATEGICEVENT;
 struct lua_State;
 
@@ -22,6 +23,7 @@ namespace CampaignMod
 		virtual void OnApplyExternalOptions() {}
 		virtual void OnInitGameplayData() {}
 		virtual void OnNewCampaignInit() {}
+		virtual void OnInitStrategicLayer() {}
 		virtual void OnNewGameInit() {}
 		virtual void OnPostLoadSaveGame() {}
 		virtual void OnResetState() {}
@@ -43,6 +45,7 @@ namespace CampaignMod
 		}
 
 		// Vanilla Arulco rule queries (TRUE = preserve standard 1.13 behavior)
+		virtual BOOLEAN AllowVanillaArulcoQuestsAndTriggers() const noexcept { return TRUE; }
 		virtual BOOLEAN AllowVanillaMeanwhiles() const noexcept { return TRUE; }
 		virtual BOOLEAN AllowVanillaLoyaltyEvents() const noexcept { return TRUE; }
 		virtual BOOLEAN AllowVanillaQueenEndgame() const noexcept { return TRUE; }
@@ -61,6 +64,32 @@ namespace CampaignMod
 			(void)sSectorX;
 			(void)sSectorY;
 			return TRUE;
+		}
+		virtual BOOLEAN IsProtectedArrivalItem(UINT16 usItem) const noexcept
+		{
+			(void)usItem;
+			return FALSE;
+		}
+		virtual BOOLEAN AllowLaptopButton(UINT8 ubButtonIndex) const noexcept
+		{
+			(void)ubButtonIndex;
+			return TRUE;
+		}
+		virtual BOOLEAN AllowAimLink(UINT8 ubLinkIndex) const noexcept
+		{
+			(void)ubLinkIndex;
+			return TRUE;
+		}
+		virtual BOOLEAN AllowAutoResolve() const noexcept { return TRUE; }
+		virtual BOOLEAN AllowMapBorderButton(UINT8 ubBorderBtn) const noexcept
+		{
+			(void)ubBorderBtn;
+			return TRUE;
+		}
+		virtual BOOLEAN OnPlayerGroupEnteringSector(GROUP* pGroup)
+		{
+			(void)pGroup;
+			return FALSE;
 		}
 
 		// Fact ID remapping (default = standard 1.13 enum IDs 369-376)

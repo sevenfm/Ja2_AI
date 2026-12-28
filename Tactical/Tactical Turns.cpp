@@ -28,6 +28,7 @@
 	#include "GameSettings.h"
 
 #include "Reinforcement.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 #include "Feature/Reinforcements/ReinforcementState.h"
 
 extern void DecayPublicOpplist( INT8 bTeam );
@@ -268,7 +269,11 @@ void HandleTacticalEndTurn( )
 #ifdef JA2UB
 //	HandleRPCDescription( );
 #else
-	HandleRPCDescription( );
+	// sevenfm_AI: skip Arulco RPC sector descriptions in total-conversion campaign mods
+	if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
+	{
+		HandleRPCDescription( );
+	}
 
 	// sevenfm: show sector description
 	UINT8	ubSectorID = SECTOR(gWorldSectorX, gWorldSectorY);

@@ -553,9 +553,19 @@ void MercArrivesCallback(	UINT8	ubSoldierID )
 		pSoldier->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
 		pSoldier->usStrategicInsertionData = gGameUBOptions.LOCATEGRIDNO;
 #else
-		//pSoldier->ubStrategicInsertionCode = INSERTION_CODE_NORTH;
-		pSoldier->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
-		pSoldier->usStrategicInsertionData = gGameExternalOptions.iInitialMercArrivalLocation;
+		// sevenfm_AI: only use iInitialMercArrivalLocation for the default arrival sector; non-default sectors use center entry
+		if ( pSoldier->sSectorX == gGameExternalOptions.ubDefaultArrivalSectorX &&
+			 pSoldier->sSectorY == gGameExternalOptions.ubDefaultArrivalSectorY &&
+			 pSoldier->bSectorZ == 0 )
+		{
+			pSoldier->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
+			pSoldier->usStrategicInsertionData = gGameExternalOptions.iInitialMercArrivalLocation;
+		}
+		else
+		{
+			pSoldier->ubStrategicInsertionCode = INSERTION_CODE_CENTER;
+			pSoldier->usStrategicInsertionData = 0;
+		}
 #endif
 	}
 

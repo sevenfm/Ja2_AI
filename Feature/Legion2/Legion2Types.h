@@ -155,6 +155,7 @@ namespace Legion2
 	{
 		BOOLEAN fLoadItemsLua;
 		BOOLEAN fLoadNpcDataLua;
+		BOOLEAN fAutoResolve;
 		BOOLEAN fCreatureG5B1;
 
 		UINT32 uiDefEndDay[5]; // [0..3] = DefEndDay0..3 (15,25,30,40), [4] = 200 (unlimited)
@@ -167,11 +168,15 @@ namespace Legion2
 		BOOLEAN fTravelRestrictL1;
 		BOOLEAN fTravelRestrictJ3;
 
-		// [Laptop Settings] (campaign-essential + physical laptop toggle)
+		// [Laptop Settings] (campaign-essential + physical laptop toggle + UI visibility)
+		BOOLEAN fLinkInsurance;
+		BOOLEAN fLinkFuneral;
+		BOOLEAN fLinkBobby;
 		BOOLEAN fBobbySiteAccessed;
 		BOOLEAN fAddLaptopItemToHireMerc;
 		UINT16 usLaptopItemId;
 		BOOLEAN fLaptopItemEnabled;
+		BOOLEAN fLaptopButton[6]; // 0=Mail, 1=WWW, 2=Files, 3=Personnel, 4=History, 5=Finances
 
 		// [Other Settings] (campaign-essential subset only)
 		UINT8 ubNumPItems;
@@ -179,6 +184,8 @@ namespace Legion2
 		BOOLEAN fRecruitableJohnKulba;
 		UINT8 ubDefaultArrivalSectorX;
 		UINT8 ubDefaultArrivalSectorY;
+		BOOLEAN fAllowReinforcements;
+		BOOLEAN fCampaignHistory;
 		BOOLEAN fBriefingRoom;
 
 		// [Handle Doors] trigger gridnos (0..24 used)

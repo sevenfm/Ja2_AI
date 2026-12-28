@@ -1220,6 +1220,13 @@ void InitHelicopterEntranceByMercs( void )
 	{
 		AIR_RAID_DEFINITION	AirRaidDef;
 
+		// sevenfm_AI: set heli droppoint before WarpGameTime so MercArrivesCallback / InitialInventory see the real LZ gridno
+#ifdef JA2UB
+		SetHelicopterDroppoint( gGameUBOptions.LOCATEGRIDNO );
+#else
+		SetHelicopterDroppoint( gGameExternalOptions.iInitialMercArrivalLocation );
+#endif
+
 		// Update clock ahead from STARTING_TIME to make mercs arrive!
 		WarpGameTime( gGameExternalOptions.iFirstArrivalDelay, WARPTIME_PROCESS_EVENTS_NORMALLY );
 
@@ -1255,12 +1262,6 @@ void InitHelicopterEntranceByMercs( void )
 #endif
 		gfTacticalDoHeliRun = TRUE;
 		gfFirstHeliRun			= TRUE;
-
-#ifdef JA2UB
-		SetHelicopterDroppoint( gGameUBOptions.LOCATEGRIDNO );
-#else
-		SetHelicopterDroppoint( gGameExternalOptions.iInitialMercArrivalLocation );
-#endif
 
 		gTacticalStatus.fDidGameJustStart = FALSE;
 	}

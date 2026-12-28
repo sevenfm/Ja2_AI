@@ -5,6 +5,7 @@
 #include "Feature/Legion2/Legion2Types.h"
 
 class SOLDIERTYPE;
+struct GROUP;
 struct STRATEGICEVENT;
 
 namespace Legion2
@@ -22,6 +23,8 @@ namespace Legion2
 	BOOLEAN HandleExplosionAtGridNoLogic(INT32 sGridNo, UINT32 uiDist);
 	BOOLEAN ResolveAltMapSuffixLogic(INT16 sMapX, INT16 sMapY, INT8 bSectorZ, CHAR8* szExtension, UINT32 uiBufSize);
 
+	void OnInitStrategicLayerLogic();
+	void OnPostLoadSaveGameLogic();
 	void OnProfilesLoadedLogic();
 	void OnSectorEnteredLogic(INT16 sMapX, INT16 sMapY, INT8 bSectorZ);
 	void OnSoldierDeathLogic(SOLDIERTYPE* pSoldier);
@@ -38,6 +41,8 @@ namespace Legion2
 	CampaignMod::ProfileVariant GetProfileVariantLogic(UINT8 ubProfileID) noexcept;
 	void ApplyNpcRecordOverrideLogic(UINT8 ubNPC, UINT8 ubRecord, void* pQuoteInfo);
 	BOOLEAN CanTravelToSectorLogic(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fByHeli, CHAR16* szDenyMsg, UINT32 uiBufChars);
+	BOOLEAN OnPlayerGroupEnteringSectorLogic(GROUP* pGroup);
+	BOOLEAN AllowMapBorderButtonLogic(UINT8 ubBorderBtn) noexcept;
 	BOOLEAN GetCustomCreatureLairSectorLogic(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) noexcept;
 }
 

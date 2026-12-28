@@ -28,6 +28,7 @@
 	#include "aim.h"
 	#include "email.h"
 	#include "Map Screen Interface.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Campaign.h"
 	#include "Soldier Add.h"
 	#include "screenids.h"
@@ -574,7 +575,11 @@ void MercDailyUpdate()
 #ifdef JA2UB
 //no UB
 #else
-	HandleSlayDailyEvent( );
+	// sevenfm_AI: skip vanilla Arulco Slay daily check in total-conversion campaign mods
+	if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
+	{
+		HandleSlayDailyEvent( );
+	}
 #endif
 	// rebuild list for mapscreen
 	ReBuildCharactersList( );

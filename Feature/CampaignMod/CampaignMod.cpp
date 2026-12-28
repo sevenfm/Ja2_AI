@@ -257,6 +257,11 @@ namespace CampaignMod
 		gActiveMod->OnNewCampaignInit();
 	}
 
+	void OnInitStrategicLayer()
+	{
+		gActiveMod->OnInitStrategicLayer();
+	}
+
 	void OnNewGameInit()
 	{
 		gActiveMod->OnNewGameInit();
@@ -270,6 +275,11 @@ namespace CampaignMod
 	void OnResetState()
 	{
 		gActiveMod->OnResetState();
+	}
+
+	BOOLEAN AllowVanillaArulcoQuestsAndTriggers() noexcept
+	{
+		return gActiveMod->AllowVanillaArulcoQuestsAndTriggers();
 	}
 
 	BOOLEAN AllowVanillaMeanwhiles() noexcept
@@ -320,6 +330,36 @@ namespace CampaignMod
 	BOOLEAN ShouldAllowMilitiaControlMenu(INT16 sSectorX, INT16 sSectorY) noexcept
 	{
 		return gActiveMod->ShouldAllowMilitiaControlMenu(sSectorX, sSectorY);
+	}
+
+	BOOLEAN IsProtectedArrivalItem(UINT16 usItem) noexcept
+	{
+		return gActiveMod->IsProtectedArrivalItem(usItem);
+	}
+
+	BOOLEAN AllowLaptopButton(UINT8 ubButtonIndex) noexcept
+	{
+		return gActiveMod->AllowLaptopButton(ubButtonIndex);
+	}
+
+	BOOLEAN AllowAimLink(UINT8 ubLinkIndex) noexcept
+	{
+		return gActiveMod->AllowAimLink(ubLinkIndex);
+	}
+
+	BOOLEAN AllowAutoResolve() noexcept
+	{
+		return gActiveMod->AllowAutoResolve();
+	}
+
+	BOOLEAN AllowMapBorderButton(UINT8 ubBorderBtn) noexcept
+	{
+		return gActiveMod->AllowMapBorderButton(ubBorderBtn);
+	}
+
+	BOOLEAN OnPlayerGroupEnteringSector(GROUP* pGroup)
+	{
+		return gActiveMod->OnPlayerGroupEnteringSector(pGroup);
 	}
 
 	UINT16 GetFactId(FactSlot eSlot) noexcept

@@ -17,6 +17,7 @@
 #include "message.h"	// sevenfm
 
 #include "Strategic Event Handler.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 #ifdef JA2UB
 #include "ub_config.h"
@@ -338,7 +339,9 @@ BOOLEAN CPostalService::DeliverShipment(UINT16 usShipmentID)
 		
 		// WDS - Option to turn off stealing
 		// check for potential theft
+		// sevenfm_AI: disable vanilla Pablo shipment theft in total-conversion campaign mods
 		if (gGameExternalOptions.fStealingDisabled ||
+			!CampaignMod::AllowVanillaArulcoQuestsAndTriggers() ||
 			CheckFact( FACT_PABLO_WONT_STEAL, 0 ))
 		{
 			uiChanceOfTheft = 0;

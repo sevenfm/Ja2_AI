@@ -399,6 +399,9 @@ void InitStrategicLayer( void )
 	// re-set up leave list arrays for dismissed mercs
 	InitLeaveList( );
 
+	// sevenfm_AI: allow campaign mod to run custom strategic layer initialization (e.g. Legion 2 start sector & G5-1 lair)
+	CampaignMod::OnInitStrategicLayer();
+
 	#ifdef JA2UB
 	LuaInitStrategicLayer(0); //JA25 UB InitStrategicLayer.lua 
 	#endif

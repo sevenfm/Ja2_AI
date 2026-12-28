@@ -28,6 +28,7 @@
 	#include "MilitiaSquads.h"
 	#include "campaign.h"
 	#include "GameSettings.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Random.h"
 	#include "Creature Spreading.h"
 	#include "Multi Language Graphic Utils.h"
@@ -895,6 +896,11 @@ void InitPreBattleInterface( GROUP *pBattleGroup, BOOLEAN fPersistantPBI )
 	if ( gGameUBOptions.AutoResolve == FALSE )
 		DisableButton( iPBButton[0] );
 #endif
+	// sevenfm_AI: honor campaign mod Auto Resolve button policy
+	if ( !CampaignMod::AllowAutoResolve() )
+	{
+		DisableButton( iPBButton[0] );
+	}
 	DoTransitionFromMapscreenToPreBattleInterface();
 
 	// sevenfm_AI: ask for militia reinforcements only after PBI resolves encounter type, and skip during ambushes

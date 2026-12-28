@@ -742,7 +742,8 @@ BOOLEAN AddPlacementToWorld( SOLDIERINITNODE *curr, GROUP *pGroup = NULL )
 		{
 			DebugMsg(TOPIC_JA2,DBG_LEVEL_3,String("AddPlacementToWorld: set quest overrides"));
 			// quest-related overrides
-			if ( gWorldSectorX == gModSettings.ubPornShopTonySectorX && gWorldSectorY == gModSettings.ubPornShopTonySectorY && gbWorldSectorZ == gModSettings.ubPornShopTonySectorZ )
+			// sevenfm_AI: skip vanilla Arulco Tony porn shop guard placement override in total-conversion campaign mods
+			if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && gWorldSectorX == gModSettings.ubPornShopTonySectorX && gWorldSectorY == gModSettings.ubPornShopTonySectorY && gbWorldSectorZ == gModSettings.ubPornShopTonySectorZ )
 			{
 				//DBrot: More rooms
 				//UINT8	ubRoom;

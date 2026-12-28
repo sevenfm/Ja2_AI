@@ -1640,8 +1640,16 @@ BOOLEAN LoadCreatureDirectives( HWFILE hFile, UINT32 uiSavedGameVersion )
 	}
 	*/
 	
+	// sevenfm_AI: restore campaign mod custom creature lair directive (e.g. Legion 2 G5_b1, giLairID == 5)
+	UINT8 ubCustomSector = 0;
+	UINT8 ubCustomZ = 0;
+	INT32 iCustomLairID = 0;
+	if ( giLairID > 0 && CampaignMod::GetCustomCreatureLairSector( &ubCustomSector, &ubCustomZ, &iCustomLairID ) && giLairID == iCustomLairID )
+	{
+		lair = NewDirective( ubCustomSector, ubCustomZ, QUEEN_LAIR );
+	}
 	// sevenfm_AI: giLairID is a 1-based CreaturePlacements.xml index, independent of how many mines remain fInfectible
-	if( giLairID <= 0 )
+	else if( giLairID <= 0 )
 	{
 		//quest finished/lair doesn't exist yet -- it's okay
 	}

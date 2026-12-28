@@ -14,6 +14,7 @@
 	// HEADROCK PROFEX: This is required to display the proper facial image.
 	#include "Soldier Profile.h"
 	#include "GameSettings.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 
 #ifdef JA2UB
 #include "ub_config.h"
@@ -244,7 +245,11 @@ void GameInitFiles( )
 	//if ( gGameUBOptions.RISRAPORT == TRUE )
 	//	AddFilesToPlayersLog( ENRICO_BACKGROUND, 0,255, NULL, NULL );
 	//#else
-	AddFilesToPlayersLog( ENRICO_BACKGROUND, 0,255, NULL, NULL );
+	// sevenfm_AI: skip vanilla Arulco Enrico RIS background file in total-conversion campaign mods
+	if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
+	{
+		AddFilesToPlayersLog( ENRICO_BACKGROUND, 0,255, NULL, NULL );
+	}
 	//#endif
 	
 	//mission briefing by Jazz
@@ -2111,6 +2116,12 @@ BOOLEAN HandleSpecialTerroristFile( INT32 iFileNumber, STR sPictureName )
 // add a file about this terrorist
 BOOLEAN AddFileAboutTerrorist( INT32 iProfileId )
 {
+	// sevenfm_AI: skip vanilla Arulco terrorist files in total-conversion campaign mods
+	if ( !CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
+	{
+		return( FALSE );
+	}
+
 	INT32 iCounter = 0;
 
 	for( iCounter = 1; iCounter < 7; iCounter++ )

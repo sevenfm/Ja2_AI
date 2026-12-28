@@ -4,6 +4,7 @@
 #include "Feature/CampaignMod/CampaignModTypes.h"
 
 class SOLDIERTYPE;
+struct GROUP;
 struct STRATEGICEVENT;
 struct lua_State;
 
@@ -29,11 +30,13 @@ namespace CampaignMod
 	void OnApplyExternalOptions();
 	void OnInitGameplayData();
 	void OnNewCampaignInit();
+	void OnInitStrategicLayer();
 	void OnNewGameInit();
 	void OnPostLoadSaveGame();
 	void OnResetState();
 
 	// Vanilla Arulco rule queries
+	BOOLEAN AllowVanillaArulcoQuestsAndTriggers() noexcept;
 	BOOLEAN AllowVanillaMeanwhiles() noexcept;
 	BOOLEAN AllowVanillaLoyaltyEvents() noexcept;
 	BOOLEAN AllowVanillaQueenEndgame() noexcept;
@@ -44,6 +47,12 @@ namespace CampaignMod
 	BOOLEAN AllowAutoConvertCivsToMiners() noexcept;
 	BOOLEAN AllowVanillaNpcDeathEffects(UINT8 ubProfileID) noexcept;
 	BOOLEAN ShouldAllowMilitiaControlMenu(INT16 sSectorX, INT16 sSectorY) noexcept;
+	BOOLEAN IsProtectedArrivalItem(UINT16 usItem) noexcept;
+	BOOLEAN AllowLaptopButton(UINT8 ubButtonIndex) noexcept;
+	BOOLEAN AllowAimLink(UINT8 ubLinkIndex) noexcept;
+	BOOLEAN AllowAutoResolve() noexcept;
+	BOOLEAN AllowMapBorderButton(UINT8 ubBorderBtn) noexcept;
+	BOOLEAN OnPlayerGroupEnteringSector(GROUP* pGroup);
 
 	// Fact ID remapping
 	UINT16 GetFactId(FactSlot eSlot) noexcept;

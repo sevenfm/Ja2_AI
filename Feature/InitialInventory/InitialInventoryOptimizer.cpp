@@ -4,6 +4,7 @@
 
 #include "InitialInventoryOptimizer.h"
 #include "InitialInventoryPolicy.h"
+#include "Feature/CampaignMod/CampaignMod.h"
 
 #include "builddefines.h"
 #include "Animation Control.h"
@@ -56,7 +57,8 @@ namespace InitialInventory
 
 		bool IsUndroppableObj(const OBJECTTYPE& obj)
 		{
-			return (obj.fFlags & OBJECT_UNDROPPABLE) != 0;
+			return ((obj.fFlags & OBJECT_UNDROPPABLE) != 0)
+				|| (CampaignMod::IsProtectedArrivalItem(obj.usItem) != FALSE);
 		}
 
 		bool IsStackableForPacking(const OBJECTTYPE& obj)
@@ -603,8 +605,12 @@ namespace InitialInventory
 			}
 			else
 			{
+				const bool fIsDefaultArrivalSector =
+					(pSoldier->sSectorX == gGameExternalOptions.ubDefaultArrivalSectorX &&
+					 pSoldier->sSectorY == gGameExternalOptions.ubDefaultArrivalSectorY &&
+					 pSoldier->bSectorZ == 0);
 				INT32 sDropGridNo = pSoldier->usStrategicInsertionData;
-				if (!IsValidDropGridNo(sDropGridNo))
+				if (!IsValidDropGridNo(sDropGridNo) && fIsDefaultArrivalSector)
 				{
 #ifdef JA2UB
 					sDropGridNo = gGameUBOptions.LOCATEGRIDNO;
@@ -646,6 +652,7 @@ namespace InitialInventory
 				CHAR8 name8[128] = {};
 				wcstombs(name8, pSoldier->GetName(), sizeof(name8) - 1);
 				DebugStartingGear(String("InitialInventory: dropped %u overflow item stack(s) on arrival for %s", droppedStacks, name8));
+				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"%s: %u overflow item(s) placed at arrival drop point.", pSoldier->GetName(), droppedStacks);
 			}
 		}
 
@@ -656,6 +663,14 @@ namespace InitialInventory
 				if (!overflowItems[i].exists())
 				{
 					continue;
+				}
+				if (IsUndroppableObj(overflowItems[i]) && !pSoldier->inv[SECONDHANDPOS].exists())
+				{
+					overflowItems[i].MoveThisObjectTo(pSoldier->inv[SECONDHANDPOS], ALL_OBJECTS, nullptr, STACK_SIZE_LIMIT);
+					if (!overflowItems[i].exists())
+					{
+						continue;
+					}
 				}
 				for (INT8 slot = BIGPOCKSTART; slot < NUM_INV_SLOTS; ++slot)
 				{

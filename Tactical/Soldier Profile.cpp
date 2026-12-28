@@ -1132,7 +1132,11 @@ for( int i = 0; i < NUM_PROFILES; i++ )
 	RandomStartSalary ();
 
 	// decide which terrorists are active
-	DecideActiveTerrorists();
+	// sevenfm_AI: skip vanilla Arulco terrorist placement in total-conversion campaign mods
+	if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
+	{
+		DecideActiveTerrorists();
+	}
 
 	// initialize mercs' status
 	StartSomeMercsOnAssignment( );
@@ -1948,7 +1952,8 @@ BOOLEAN RecruitRPC( UINT8 ubCharNum )
 #ifdef JA2UB
 // no Ja25 UB
 #else
-	if (ubCharNum == IRA && first_time_recruited)
+	// sevenfm_AI: skip vanilla Arulco Ira record-0 trigger in total-conversion campaign mods
+	if (CampaignMod::AllowVanillaArulcoQuestsAndTriggers() && ubCharNum == IRA && first_time_recruited)
 	{
 		// trigger 0th PCscript line
 		TriggerNPCRecord( IRA, 0 );

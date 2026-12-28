@@ -28,6 +28,7 @@
 	#include "PreBattle Interface.h"
 	#include "Quests.h"
 	#include "Soldier Profile.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "Scheduling.h"
 	#include "Map Information.h"
 	#include "interface dialogue.h"
@@ -1529,138 +1530,74 @@ void InitStrategicAI()
 	//final thing to do is choose 1 cache map out of 5 possible maps.	Simply select the sector randomly,
 	//set up the flags to use the alternate map, then place 8-12 regular troops there (no ai though).
 	//changing MAX_STRATEGIC_TEAM_SIZE may require changes to to the defending force here.
-	if ( !gGameExternalOptions.fEnableAllWeaponCaches ) // SANDRO - weapon caches settings changed
+	// sevenfm_AI: skip Arulco weapon caches in total-conversion campaign mods and validate sector bounds (> 0) to prevent SectorInfo[-17] OOB
+	if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() )
 	{
-		// added a chance to have more than one weapon caches in game
-		INT8 ubPicked[2] = { 0,0 };
-		UINT8 cnt, cnt2, ubNumberCaches, ubSector;
-		
-		ubNumberCaches = ( Chance( 50 ) ? (Chance( 25 ) ?  3 : 2 ) : 1);
-		cnt2 = 0;
+		UINT8 ubCacheX[5] = {
+			gModSettings.ubWeaponCache1X,
+			gModSettings.ubWeaponCache2X,
+			gModSettings.ubWeaponCache3X,
+			gModSettings.ubWeaponCache4X,
+			gModSettings.ubWeaponCache5X
+		};
+		UINT8 ubCacheY[5] = {
+			gModSettings.ubWeaponCache1Y,
+			gModSettings.ubWeaponCache2Y,
+			gModSettings.ubWeaponCache3Y,
+			gModSettings.ubWeaponCache4Y,
+			gModSettings.ubWeaponCache5Y
+		};
 
-		for (cnt = 0; cnt < ubNumberCaches; cnt++)
+		if ( !gGameExternalOptions.fEnableAllWeaponCaches ) // SANDRO - weapon caches settings changed
 		{
-			ubSector = (1 + Random ( 5 ));
-			switch( ubSector )
+			// added a chance to have more than one weapon caches in game
+			INT8 ubPicked[2] = { 0,0 };
+			UINT8 cnt, cnt2, ubNumberCaches, ubSector;
+			
+			ubNumberCaches = ( Chance( 50 ) ? (Chance( 25 ) ?  3 : 2 ) : 1);
+			cnt2 = 0;
+
+			for (cnt = 0; cnt < ubNumberCaches; cnt++)
 			{
-				case 1:	
-					if( ubPicked[0] != ubSector && ubPicked[1] != ubSector )
+				ubSector = (1 + Random ( 5 ));
+				UINT8 ubIdx = (UINT8)(ubSector - 1);
+				if ( ubPicked[0] != ubSector && ubPicked[1] != ubSector )
+				{
+					if ( ubCacheX[ubIdx] >= 1 && ubCacheX[ubIdx] <= 16 && ubCacheY[ubIdx] >= 1 && ubCacheY[ubIdx] <= 16 )
 					{
-						pSector = &SectorInfo[ SECTOR( gModSettings.ubWeaponCache1X, gModSettings.ubWeaponCache1Y ) ]; //SEC_E11
+						pSector = &SectorInfo[ SECTOR( ubCacheX[ubIdx], ubCacheY[ubIdx] ) ];
 						pSector->uiFlags |= SF_USE_ALTERNATE_MAP;
 						pSector->ubNumTroops = (UINT8)(6 + gGameOptions.ubDifficultyLevel * 2);
-						if (ubPicked[0] == 0)
-							ubPicked[0] = ubSector;
-						else if (ubPicked[1] == 0)
-							ubPicked[1] = ubSector; 
-						else 
-							cnt2 += 25;
 					}
-					else 
-					{
-						cnt--; 
-					}
-					break;
-				case 2:	
-					if( ubPicked[0] != ubSector && ubPicked[1] != ubSector )
-					{
-						pSector = &SectorInfo[ SECTOR( gModSettings.ubWeaponCache2X, gModSettings.ubWeaponCache2Y ) ]; //SEC_H5
-						pSector->uiFlags |= SF_USE_ALTERNATE_MAP;
-						pSector->ubNumTroops = (UINT8)(6 + gGameOptions.ubDifficultyLevel * 2);
-						if (ubPicked[0] == 0)
-							ubPicked[0] = ubSector;
-						else if (ubPicked[1] == 0)
-							ubPicked[1] = ubSector; 
-						else 
-							cnt2 += 25;
-					}
-					else 
-					{
-						cnt--; 
-					}
-					break;
-				case 3:	
-					if( ubPicked[0] != ubSector && ubPicked[1] != ubSector )
-					{
-						pSector = &SectorInfo[ SECTOR( gModSettings.ubWeaponCache3X, gModSettings.ubWeaponCache3Y ) ]; //SEC_H10
-						pSector->uiFlags |= SF_USE_ALTERNATE_MAP;
-						pSector->ubNumTroops = (UINT8)(6 + gGameOptions.ubDifficultyLevel * 2);
-						if (ubPicked[0] == 0)
-							ubPicked[0] = ubSector;
-						else if (ubPicked[1] == 0)
-							ubPicked[1] = ubSector; 
-						else 
-							cnt2 += 25;
-					}
-					else 
-					{
-						cnt--; 
-					}
-					break;
-				case 4:	
-					if( ubPicked[0] != ubSector && ubPicked[1] != ubSector )
-					{
-						pSector = &SectorInfo[ SECTOR( gModSettings.ubWeaponCache4X, gModSettings.ubWeaponCache4Y ) ]; //SEC_J12
-						pSector->uiFlags |= SF_USE_ALTERNATE_MAP;
-						pSector->ubNumTroops = (UINT8)(6 + gGameOptions.ubDifficultyLevel * 2);
-						if (ubPicked[0] == 0)
-							ubPicked[0] = ubSector;
-						else if (ubPicked[1] == 0)
-							ubPicked[1] = ubSector; 
-						else 
-							cnt2 += 25;
-					}
-					else 
-					{
-						cnt--; 
-					}
-					break;
-				case 5:	
-					if( ubPicked[0] != ubSector && ubPicked[1] != ubSector )
-					{
-						pSector = &SectorInfo[ SECTOR( gModSettings.ubWeaponCache5X, gModSettings.ubWeaponCache5Y ) ]; //SEC_M9
-						pSector->uiFlags |= SF_USE_ALTERNATE_MAP;
-						pSector->ubNumTroops = (UINT8)(6 + gGameOptions.ubDifficultyLevel * 2);
-						if (ubPicked[0] == 0)
-							ubPicked[0] = ubSector;
-						else if (ubPicked[1] == 0)
-							ubPicked[1] = ubSector; 
-						else 
-							cnt2 += 25;
-					}
-					else 
-					{
-						cnt--; 
-					}
+					if (ubPicked[0] == 0)
+						ubPicked[0] = ubSector;
+					else if (ubPicked[1] == 0)
+						ubPicked[1] = ubSector;
+					else
+						cnt2 += 25;
+				}
+				else
+				{
+					cnt--;
+				}
+
+				cnt2++;
+				if (cnt2 > 25)
 					break;
 			}
-
-			cnt2++;
-			if (cnt2 > 25)
-				break;
 		}
-	}
-	else
-	{
-		pSector = &SectorInfo[ SECTOR( gModSettings.ubWeaponCache1X, gModSettings.ubWeaponCache1Y ) ]; //SEC_E11
-		pSector->uiFlags |= SF_USE_ALTERNATE_MAP;
-		pSector->ubNumTroops = (UINT8)(6 + gGameOptions.ubDifficultyLevel * 2);
-
-		pSector = &SectorInfo[ SECTOR( gModSettings.ubWeaponCache2X, gModSettings.ubWeaponCache2Y ) ]; //SEC_H5
-		pSector->uiFlags |= SF_USE_ALTERNATE_MAP;
-		pSector->ubNumTroops = (UINT8)(6 + gGameOptions.ubDifficultyLevel * 2);
-
-		pSector = &SectorInfo[ SECTOR( gModSettings.ubWeaponCache3X, gModSettings.ubWeaponCache3Y ) ]; //SEC_H10
-		pSector->uiFlags |= SF_USE_ALTERNATE_MAP;
-		pSector->ubNumTroops = (UINT8)(6 + gGameOptions.ubDifficultyLevel * 2);
-
-		pSector = &SectorInfo[ SECTOR( gModSettings.ubWeaponCache4X, gModSettings.ubWeaponCache4Y ) ]; //SEC_J12
-		pSector->uiFlags |= SF_USE_ALTERNATE_MAP;
-		pSector->ubNumTroops = (UINT8)(6 + gGameOptions.ubDifficultyLevel * 2);
-
-		pSector = &SectorInfo[ SECTOR( gModSettings.ubWeaponCache5X, gModSettings.ubWeaponCache5Y ) ]; //SEC_M9
-		pSector->uiFlags |= SF_USE_ALTERNATE_MAP;
-		pSector->ubNumTroops = (UINT8)(6 + gGameOptions.ubDifficultyLevel * 2);
+		else
+		{
+			for ( UINT8 ubIdx = 0; ubIdx < 5; ++ubIdx )
+			{
+				if ( ubCacheX[ubIdx] >= 1 && ubCacheX[ubIdx] <= 16 && ubCacheY[ubIdx] >= 1 && ubCacheY[ubIdx] <= 16 )
+				{
+					pSector = &SectorInfo[ SECTOR( ubCacheX[ubIdx], ubCacheY[ubIdx] ) ];
+					pSector->uiFlags |= SF_USE_ALTERNATE_MAP;
+					pSector->ubNumTroops = (UINT8)(6 + gGameOptions.ubDifficultyLevel * 2);
+				}
+			}
+		}
 	}
 
 	ValidateWeights( 1 );
@@ -3929,8 +3866,14 @@ BOOLEAN LoadStrategicAI( HWFILE hFile )
 	}
 	if( ubSAIVersion < 20 )
 	{
-		gArmyComp[ QUEEN_DEFENCE ].bDesiredPopulation = 32;
-		SectorInfo[ SECTOR( gModSettings.ubSAISpawnSectorX, gModSettings.ubSAISpawnSectorY ) ].ubNumElites = 32;
+		// sevenfm_AI: guard Arulco Palace elite spawn in campaign mods and validate sector bounds
+		if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() &&
+			 gModSettings.ubSAISpawnSectorX >= 1 && gModSettings.ubSAISpawnSectorX <= 16 &&
+			 gModSettings.ubSAISpawnSectorY >= 1 && gModSettings.ubSAISpawnSectorY <= 16 )
+		{
+			gArmyComp[ QUEEN_DEFENCE ].bDesiredPopulation = 32;
+			SectorInfo[ SECTOR( gModSettings.ubSAISpawnSectorX, gModSettings.ubSAISpawnSectorY ) ].ubNumElites = 32;
+		}
 	}
 	if( ubSAIVersion < 21 )
 	{
@@ -3966,7 +3909,11 @@ BOOLEAN LoadStrategicAI( HWFILE hFile )
 	}
 	if( ubSAIVersion < 23 )
 	{
-		if( gWorldSectorX != gModSettings.ubSAISpawnSectorX || gWorldSectorY != gModSettings.ubSAISpawnSectorY || !gbWorldSectorZ )
+		// sevenfm_AI: guard Arulco Palace elite spawn in campaign mods and validate sector bounds
+		if ( CampaignMod::AllowVanillaArulcoQuestsAndTriggers() &&
+			 gModSettings.ubSAISpawnSectorX >= 1 && gModSettings.ubSAISpawnSectorX <= 16 &&
+			 gModSettings.ubSAISpawnSectorY >= 1 && gModSettings.ubSAISpawnSectorY <= 16 &&
+			 ( gWorldSectorX != gModSettings.ubSAISpawnSectorX || gWorldSectorY != gModSettings.ubSAISpawnSectorY || !gbWorldSectorZ ) )
 		{
 			SectorInfo[ SECTOR( gModSettings.ubSAISpawnSectorX, gModSettings.ubSAISpawnSectorY ) ].ubNumElites = 32;
 		}

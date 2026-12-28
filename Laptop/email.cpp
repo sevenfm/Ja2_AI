@@ -3470,7 +3470,8 @@ void ReDisplayBoxes( void )
 	DisplayDeleteNotice(GetEmailMessage(iDeleteId));
 	}
 
-	if(fNewMailFlag)
+	// sevenfm_AI: suppress offline new-mail box redraw when campaign mod blocks email signal
+	if(fNewMailFlag && CampaignMod::CanReceiveNewEmail())
 	{
 		// if new mail, redisplay box
 	DisplayNewMailBox( );
