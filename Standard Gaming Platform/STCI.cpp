@@ -9,7 +9,6 @@
 
 BOOLEAN STCILoadRGB( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHeader * pHeader );
 BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHeader * pHeader );
-BOOLEAN STCISetPalette( PTR pSTCIPalette, HIMAGE hImage );
 
 BOOLEAN LoadSTCIFileToImage( HIMAGE hImage, UINT16 fContents )
 {
@@ -156,49 +155,42 @@ BOOLEAN STCILoadRGB( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHeader *
 }
 
 
+// sevenfm_AI: read indexed STI palette on stack without temporary heap allocation; caller owns hFile (ported from 1dot13)
 BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHeader * pHeader )
 {
 	UINT32			uiFileSectionSize;
 	UINT32			uiBytesRead;
-	PTR					pSTCIPalette;
 
 	if (fContents & IMAGE_PALETTE)
-	{ // Allocate memory for reading in the palette
+	{
 		if (pHeader->Indexed.uiNumberOfColours != 256)
 		{
 			DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Palettized image has bad palette size." );
 			return( FALSE );
 		}
-		uiFileSectionSize = pHeader->Indexed.uiNumberOfColours * STCI_PALETTE_ELEMENT_SIZE;
-		pSTCIPalette = MemAlloc( uiFileSectionSize );
-		if (pSTCIPalette == NULL)
-		{
-			DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Out of memory!" );
-			FileClose( hFile );
-			return( FALSE );
-		}
 
-		// ATE: Memset: Jan 16/99
-		memset( pSTCIPalette, 0, uiFileSectionSize );
-
-		// Read in the palette
-		if (!FileRead( hFile, pSTCIPalette, uiFileSectionSize, &uiBytesRead ) || uiBytesRead != uiFileSectionSize)
+		STCIPaletteElement palette[256];
+		Assert( sizeof(palette) == STCI_8BIT_PALETTE_SIZE );
+		if (!FileRead( hFile, palette, sizeof(palette), &uiBytesRead ) || uiBytesRead != sizeof(palette))
 		{
 			DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Problem loading palette!" );
-			FileClose( hFile );
-			MemFree( pSTCIPalette );
 			return( FALSE );
 		}
-		else if (!STCISetPalette( pSTCIPalette, hImage ))
+
+		hImage->pPalette = (SGPPaletteEntry *) MemAlloc( sizeof( SGPPaletteEntry ) * 256 );
+		if (hImage->pPalette == NULL)
 		{
-			DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Problem setting hImage-format palette!" );
-			FileClose( hFile );
-			MemFree( pSTCIPalette );
+			DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Out of memory!" );
 			return( FALSE );
+		}
+		for (UINT16 i = 0; i < 256; ++i)
+		{
+			hImage->pPalette[i].peRed = palette[i].ubRed;
+			hImage->pPalette[i].peGreen = palette[i].ubGreen;
+			hImage->pPalette[i].peBlue = palette[i].ubBlue;
+			hImage->pPalette[i].peFlags = 0;
 		}
 		hImage->fFlags |= IMAGE_PALETTE;
-		// Free the temporary buffer
-		MemFree( pSTCIPalette );
 	}
 	else if (fContents & (IMAGE_BITMAPDATA | IMAGE_APPDATA))
 	{ // seek past the palette
@@ -206,7 +198,6 @@ BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHead
 		if (FileSeek( hFile, uiFileSectionSize, FILE_SEEK_FROM_CURRENT) == FALSE)
 		{
 			DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Problem seeking past palette!" );
-			FileClose( hFile );
 			return( FALSE );
 		}
 	}
@@ -222,7 +213,6 @@ BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHead
 			if (hImage->pETRLEObject == NULL)
 			{
 				DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Out of memory!" );
-				FileClose( hFile );
 				if (fContents & IMAGE_PALETTE)
 				{
 					MemFree( hImage->pPalette );
@@ -232,7 +222,6 @@ BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHead
 			if (!FileRead( hFile, hImage->pETRLEObject, uiFileSectionSize, &uiBytesRead ) || uiBytesRead != uiFileSectionSize)
 			{
 				DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Error loading subimage structures!" );
-				FileClose( hFile );
 				if (fContents & IMAGE_PALETTE)
 				{
 					MemFree( hImage->pPalette );
@@ -248,7 +237,6 @@ BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHead
 		if (hImage->pImageData == NULL)
 		{
 			DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Out of memory!" );
-			FileClose( hFile );
 			if (fContents & IMAGE_PALETTE)
 			{
 				MemFree( hImage->pPalette );
@@ -262,7 +250,6 @@ BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHead
 		else if (!FileRead( hFile, hImage->pImageData, pHeader->uiStoredSize, &uiBytesRead ) || uiBytesRead != pHeader->uiStoredSize)
 		{ // Problem reading in the image data!
 			DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Error loading image data!" );
-			FileClose( hFile );
 			MemFree( hImage->pImageData );
 			if (fContents & IMAGE_PALETTE)
 			{
@@ -281,7 +268,10 @@ BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHead
 		if (FileSeek( hFile, pHeader->uiStoredSize, FILE_SEEK_FROM_CURRENT) == FALSE)
 		{
 			DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Problem seeking past image data!" );
-			FileClose( hFile );
+			if (fContents & IMAGE_PALETTE)
+			{
+				MemFree( hImage->pPalette );
+			}
 			return( FALSE );
 		}
 	}
@@ -293,8 +283,6 @@ BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHead
 		if (hImage->pAppData == NULL)
 		{
 			DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Out of memory!" );
-			FileClose( hFile );
-			MemFree( hImage->pAppData );
 			if (fContents & IMAGE_PALETTE)
 			{
 				MemFree( hImage->pPalette );
@@ -312,7 +300,6 @@ BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHead
 		if (!FileRead( hFile, hImage->pAppData, pHeader->uiAppDataSize, &uiBytesRead ) || uiBytesRead != pHeader->uiAppDataSize)
 		{
 			DbgMessage( TOPIC_HIMAGE, DBG_LEVEL_3, "Error loading application-specific data!" );
-			FileClose( hFile );
 			MemFree( hImage->pAppData );
 			if (fContents & IMAGE_PALETTE)
 			{
@@ -328,7 +315,7 @@ BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHead
 			}
 			return( FALSE );
 		}
-		hImage->uiAppDataSize = pHeader->uiAppDataSize;;
+		hImage->uiAppDataSize = pHeader->uiAppDataSize;
 		hImage->fFlags |= IMAGE_APPDATA;
 	}
 	else
@@ -337,35 +324,6 @@ BOOLEAN STCILoadIndexed( HIMAGE hImage, UINT16 fContents, HWFILE hFile, STCIHead
 		hImage->uiAppDataSize = 0;
 	}
 	return( TRUE );
-}
-
-
-BOOLEAN STCISetPalette( PTR pSTCIPalette, HIMAGE hImage )
-{
-	UINT16								usIndex;
-	STCIPaletteElement *	pubPalette;
-
-	pubPalette = (STCIPaletteElement *) pSTCIPalette;
-
-	// Allocate memory for palette
-	hImage->pPalette = (SGPPaletteEntry *) MemAlloc( sizeof( SGPPaletteEntry ) * 256 );
-	memset( hImage->pPalette, 0, ( sizeof( SGPPaletteEntry ) * 256 ) );
-
-	if ( hImage->pPalette == NULL )
-	{
-		return( FALSE );
-	}
-
-	// Initialize the proper palette entries
-	for (usIndex = 0; usIndex < 256; usIndex++)
-	{
-		hImage->pPalette[ usIndex ].peRed	= pubPalette->ubRed;
-		hImage->pPalette[ usIndex ].peGreen = pubPalette->ubGreen;
-	hImage->pPalette[ usIndex ].peBlue	= pubPalette->ubBlue;
-	hImage->pPalette[ usIndex ].peFlags = 0;
-		pubPalette ++;
-	}
-	return TRUE;
 }
 
 
