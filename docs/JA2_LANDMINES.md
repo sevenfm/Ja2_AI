@@ -27,6 +27,13 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** Unlike `ANI_STRUCT_LEVEL` (which calls `RemoveStructFromLevelNode(sGridNo, pLevelNode)` and deletes `pStruct->pStructureData`), `ANI_ONROOF_LEVEL` calls `RemoveOnRoof(sGridNo, usTileIndex)`. It neither deletes `pOnRoof->pStructureData` nor removes the specific `pLevelNode`—if two roof `ANITILE`s share `sGridNo` and `usTileIndex` (e.g., two roof corpses of the same `ubType`), removing the first frees the *other* `ANITILE`'s `pLevelNode`, leaving a dangling `pAniTile->pLevelNode` pointer.
 - **Check:** Any code touching roof `ANITILE`s or dereferencing `pAniTile->pLevelNode` must ensure `ANI_ONROOF_LEVEL` removes by `LEVELNODE*` (`RemoveOnRoofFromLevelNode`) and handles structure cleanup explicitly.
 
+### Multi-Tile Corpse `STRUCTURE*` vs. `pLevelNode->pStructureData` & `usStructureID` Collision
+- **Where:** `TileEngine/structure.h:22`, `TileEngine/structure.cpp:77, 1144-1261, 1354-1420`, `Tactical/Rotting Corpses.cpp:656, 743-771`
+- **Trap:**
+  1. Standard human/civilian corpse `.jsd` files (`m_dead1.jsd`, `f_dead.JSD`, `C_dead1.jsd`) are 3-tile structures (`ubNumberOfTiles == 3`). `AddStructureToWorld()` places a `STRUCTURE_CORPSE` node in each covered tile, but stores only `ppStructure[BASE_TILE]` in `pLevelNode->pStructureData`. Comparing a tile's `FindLastStructure(sGridNo, STRUCTURE_CORPSE)` pointer directly against `pOtherAniTile->pLevelNode->pStructureData` misses non-base tiles of neighboring corpses; calling `DeleteStructureFromWorld()` on that non-base pointer resolves `FindBaseStructure()` and frees the neighbor's base `STRUCTURE*`, leaving a dangling `pStructureData` pointer.
+  2. `AddStructureToWorld()` assigns corpse structures `usStructureID = TOTAL_SOLDIERS + iCorpseID`, while `INVALID_STRUCTURE_ID` is `TOTAL_SOLDIERS + 100` (`FIRST_AVAILABLE_STRUCTURE_ID = INVALID_STRUCTURE_ID + 2`) and `MAX_ROTTING_CORPSES = 500`. For `iCorpseID >= 100`, corpse structure IDs collide with `INVALID_STRUCTURE_ID` and static map structure IDs.
+- **Check:** Always normalize structure ownership comparisons through `FindBaseStructure(pStructure)` (and match `sCubeOffset` for elevation), and do not assume `TOTAL_SOLDIERS + iCorpseID` is unique across all structures when `iCorpseID >= 100`.
+
 ---
 
 ## 2. Savegame & Map Temp File (`m_*.dat`) Compatibility
