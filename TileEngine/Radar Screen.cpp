@@ -496,7 +496,8 @@ void RenderRadarScreen( )
 	if( AreInMeanwhile( ) == TRUE )
 	{
 		// in a meanwhile, don't render any map
-		gfRadarImageLoaded = FALSE;
+		// sevenfm_AI: release radar map video object instead of leaking it (ported from 1dot13)
+		ClearOutRadarMapImage();
 	}
 #endif
 	if ( fInterfacePanelDirty == DIRTYLEVEL2 && gfRadarImageLoaded )

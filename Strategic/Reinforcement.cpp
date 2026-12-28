@@ -28,6 +28,8 @@ extern UINT8 GetTraversability( INT16 sStartSector, INT16 sEndSector );
 #include "Reinforcement.h"
 #include "MilitiaSquads.h"
 #include "PreBattle Interface.h"
+#include "Game Event Hook.h"
+#include "Strategic AI.h"
 #include "Feature/Reinforcements/ReinforcementLogic.h"
 #include "Feature/Reinforcements/ReinforcementState.h"
 
@@ -153,6 +155,43 @@ BOOLEAN DoesEnemyNeedRadioOperatorInSector( INT16 sSectorX, INT16 sSectorY )
 }
 // sevenfm_AI: end
 
+// sevenfm_AI: count only adjacent mobile enemy groups eligible to reinforce (stationary or heading into battle sector)
+static void GetNumberOfReinforcingMobileEnemiesInSector(
+	INT16 sSrcX,
+	INT16 sSrcY,
+	INT16 sBattleX,
+	INT16 sBattleY,
+	UINT8 *pubNumAdmins,
+	UINT8 *pubNumTroops,
+	UINT8 *pubNumElites )
+{
+	UINT16 usAdmins = 0;
+	UINT16 usTroops = 0;
+	UINT16 usElites = 0;
+	GROUP *pGroup = gpGroupList;
+	while (pGroup)
+	{
+		if (!pGroup->fPlayer && !pGroup->fVehicle && pGroup->pEnemyGroup != NULL &&
+			pGroup->ubSectorX == sSrcX && pGroup->ubSectorY == sSrcY &&
+			Reinforcements::CanMobileEnemyGroupReinforce(
+				pGroup->fBetweenSectors != FALSE,
+				pGroup->ubNextX,
+				pGroup->ubNextY,
+				sBattleX,
+				sBattleY))
+		{
+			usAdmins = (UINT16)(usAdmins + pGroup->pEnemyGroup->ubNumAdmins);
+			usTroops = (UINT16)(usTroops + pGroup->pEnemyGroup->ubNumTroops);
+			usElites = (UINT16)(usElites + pGroup->pEnemyGroup->ubNumElites);
+		}
+		pGroup = pGroup->next;
+	}
+
+	*pubNumAdmins = Reinforcements::SaturateToUint8(usAdmins);
+	*pubNumTroops = Reinforcements::SaturateToUint8(usTroops);
+	*pubNumElites = Reinforcements::SaturateToUint8(usElites);
+}
+
 void GetNumberOfEnemiesInFiveSectors(
 	INT16 sSectorX,
 	INT16 sSectorY,
@@ -211,7 +250,8 @@ void GetNumberOfEnemiesInFiveSectors(
 
 			if (CanSectorReinforce(sSectorX, sSectorY, sNextSectorX, sNextSectorY, Reinforcements::Faction::EnemyMobile, eCtx, 0))
 			{
-				GetNumberOfMobileEnemiesInSectorWithoutRoadBlock(sNextSectorX, sNextSectorY, &ubNumAdmins, &ubNumTroops, &ubNumElites);
+				// sevenfm_AI: exclude in-transit mobile groups heading away from the battle sector
+				GetNumberOfReinforcingMobileEnemiesInSector(sNextSectorX, sNextSectorY, sSectorX, sSectorY, &ubNumAdmins, &ubNumTroops, &ubNumElites);
 
 				total.admins = (UINT16)(total.admins + ubNumAdmins);
 				total.troops = (UINT16)(total.troops + ubNumTroops);
@@ -249,8 +289,19 @@ BOOLEAN AllowReinforceSector( INT16 sSectorX, INT16 sSectorY, INT16 sNextSectorX
 
 BOOLEAN IsGroupInARightSectorToReinforce( GROUP *pGroup, INT16 sSectorX, INT16 sSectorY, Reinforcements::Context eCtx )
 {
-	if (!pGroup)
+	if (!pGroup || pGroup->fPlayer || pGroup->fVehicle || pGroup->pEnemyGroup == NULL)
 		return FALSE;
+
+	// sevenfm_AI: only stationary adjacent groups or in-transit groups heading into the battle sector can reinforce
+	if (!Reinforcements::CanMobileEnemyGroupReinforce(
+			pGroup->fBetweenSectors != FALSE,
+			pGroup->ubNextX,
+			pGroup->ubNextY,
+			sSectorX,
+			sSectorY))
+	{
+		return FALSE;
+	}
 
 	return CanSectorReinforce(
 		sSectorX,
@@ -314,19 +365,100 @@ UINT16 CountAllMilitiaInFiveSectors( INT16 sMapX, INT16 sMapY, Reinforcements::C
 	return ubResult;
 }
 
-GROUP* GetEnemyGroupInSector( INT16 sMapX, INT16 sMapY )
+// sevenfm_AI: begin - direction-aware adjacent mobile enemy lookup and clean relocation
+static GROUP* FindReinforcingMobileEnemyGroupInSector( INT16 sSrcX, INT16 sSrcY, INT16 sBattleX, INT16 sBattleY )
 {
-	GROUP *curr;
-	curr = gpGroupList;
-	while( curr )
+	GROUP *curr = gpGroupList;
+	while (curr)
 	{
-		// sevenfm_AI: skip in-transit groups (fBetweenSectors) so teleporting reinforcements does not leave stale EVENT_GROUP_ARRIVAL
-		if( curr->ubSectorX == sMapX && curr->ubSectorY == sMapY && !curr->fPlayer && !curr->fBetweenSectors && curr->ubGroupID )
+		if (!curr->fPlayer && !curr->fVehicle && curr->pEnemyGroup != NULL &&
+			curr->ubGroupID && curr->ubGroupSize > 0 &&
+			curr->ubSectorX == sSrcX && curr->ubSectorY == sSrcY &&
+			Reinforcements::CanMobileEnemyGroupReinforce(
+				curr->fBetweenSectors != FALSE,
+				curr->ubNextX,
+				curr->ubNextY,
+				sBattleX,
+				sBattleY))
+		{
 			return curr;
+		}
 		curr = curr->next;
 	}
 	return NULL;
 }
+
+static void RelocateEnemyGroupForReinforcement( GROUP *pGroup, INT16 sBattleX, INT16 sBattleY )
+{
+	UINT8 ubPrevX = pGroup->ubSectorX;
+	UINT8 ubPrevY = pGroup->ubSectorY;
+
+	// Cancel any pending strategic arrival event and detach from old patrol/garrison waypoints
+	// so pulled in-transit groups neither fire a stale EVENT_GROUP_ARRIVAL nor strand on retreat.
+	DeleteStrategicEvent(EVENT_GROUP_ARRIVAL, pGroup->ubGroupID);
+	ClearPreviousAIGroupAssignment(pGroup);
+	RemovePGroupWaypoints(pGroup);
+
+	pGroup->fBetweenSectors = FALSE;
+	pGroup->uiTraverseTime = 0;
+	SetGroupArrivalTime(pGroup, 0);
+	pGroup->ubMoveType = ONE_WAY;
+	if (pGroup->pEnemyGroup != NULL)
+	{
+		pGroup->pEnemyGroup->ubIntention = PURSUIT;
+	}
+	pGroup->uiFlags &= ~(GROUPFLAG_RAID_GROUP | GROUPFLAG_HIGH_POTENTIAL_FOR_AMBUSH);
+
+	pGroup->ubPrevX = ubPrevX;
+	pGroup->ubPrevY = ubPrevY;
+	pGroup->ubSectorX = pGroup->ubNextX = (UINT8)sBattleX;
+	pGroup->ubSectorY = pGroup->ubNextY = (UINT8)sBattleY;
+	pGroup->ubSectorZ = 0;
+}
+
+namespace Reinforcements
+{
+	UINT8 PullAdjacentMobileEnemyGroups(
+		INT16 sBattleX,
+		INT16 sBattleY,
+		Reinforcements::Context eCtx,
+		BOOLEAN fMarkPending )
+	{
+		UINT8 ubMobSectors[4];
+		UINT8 ubMobInsertCodes[4];
+		UINT8 ubMobDirs = GetReinforcingAdjacentSectors(
+			sBattleX,
+			sBattleY,
+			Reinforcements::Faction::EnemyMobile,
+			eCtx,
+			ubMobSectors,
+			ubMobInsertCodes,
+			gbWorldSectorZ);
+
+		UINT8 ubPulledGroups = 0;
+		for (UINT8 ubIndex = 0; ubIndex < ubMobDirs; ++ubIndex)
+		{
+			INT16 sMapNextX = SECTORX(ubMobSectors[ubIndex]);
+			INT16 sMapNextY = SECTORY(ubMobSectors[ubIndex]);
+			GROUP *pGroup;
+			while ((pGroup = FindReinforcingMobileEnemyGroupInSector(sMapNextX, sMapNextY, sBattleX, sBattleY)) != NULL)
+			{
+				RelocateEnemyGroupForReinforcement(pGroup, sBattleX, sBattleY);
+				++ubPulledGroups;
+
+				if (fMarkPending)
+				{
+					gfPendingEnemies = TRUE;
+					ResetMortarsOnTeamCount();
+					ResetNumSquadleadersInArmyGroup(); // added by SANDRO
+				}
+			}
+		}
+
+		return ubPulledGroups;
+	}
+}
+// sevenfm_AI: end
 
 // sevenfm_AI: pull eligible adjacent mobile enemy groups + up to ubMaxSoldiers stationary enemies (batched by direction)
 UINT8 PullEnemyReinforcementWave( INT16 sMapX, INT16 sMapY, UINT8 ubMaxSoldiers, BOOLEAN fApplyArrivalAp )
@@ -337,35 +469,11 @@ UINT8 PullEnemyReinforcementWave( INT16 sMapX, INT16 sMapY, UINT8 ubMaxSoldiers,
 	SECTORINFO *pThisSector = &SectorInfo[ SECTOR( sMapX, sMapY ) ];
 
 	// 1. Pull eligible adjacent mobile enemy groups into this sector (they enter via gfPendingEnemies below).
-	UINT8 ubMobSectors[4];
-	UINT8 ubMobInsertCodes[4];
-	UINT8 ubMobDirs = GetReinforcingAdjacentSectors(
+	Reinforcements::PullAdjacentMobileEnemyGroups(
 		sMapX,
 		sMapY,
-		Reinforcements::Faction::EnemyMobile,
 		Reinforcements::Context::TacticalTurn,
-		ubMobSectors,
-		ubMobInsertCodes,
-		gbWorldSectorZ);
-
-	for (UINT8 ubIndex = 0; ubIndex < ubMobDirs; ++ubIndex)
-	{
-		INT16 sMapNextX = SECTORX(ubMobSectors[ubIndex]);
-		INT16 sMapNextY = SECTORY(ubMobSectors[ubIndex]);
-		GROUP *pGroup;
-		while ((pGroup = GetEnemyGroupInSector(sMapNextX, sMapNextY)) != NULL)
-		{
-			pGroup->ubPrevX = pGroup->ubSectorX;
-			pGroup->ubPrevY = pGroup->ubSectorY;
-
-			pGroup->ubSectorX = pGroup->ubNextX = (UINT8)sMapX;
-			pGroup->ubSectorY = pGroup->ubNextY = (UINT8)sMapY;
-
-			gfPendingEnemies = TRUE;
-			ResetMortarsOnTeamCount();
-			ResetNumSquadleadersInArmyGroup(); // added by SANDRO
-		}
-	}
+		TRUE);
 
 	// 2. Pull up to ubMaxSoldiers stationary excess enemies from eligible neighbors, batched by direction.
 	UINT8 ubStatSectors[4];

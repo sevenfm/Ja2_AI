@@ -685,6 +685,10 @@ enum Facts
 extern UINT8 gubQuest[MAX_QUESTS];
 extern UINT8 gubFact[NUM_FACTS];
 
+// sevenfm_AI: QuestDescText names the first 30 quests only (ported from 1dot13)
+#define NUM_QUEST_NAMES		30
+STR16 QuestName( UINT8 ubQuest );
+
 extern void SetFactTrue( UINT16 usFact );
 extern void SetFactFalse( UINT16 usFact );
 extern BOOLEAN CheckFact( UINT16 usFact, UINT8 ubProfileID );

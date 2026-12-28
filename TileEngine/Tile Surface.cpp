@@ -208,11 +208,10 @@ void DeleteTileSurface( PTILE_IMAGERY	pTileSurf )
 extern void GetRootName( STR8 pDestStr, const STR8 pSrcStr );
 
 
+// sevenfm_AI: keep raised debris names in static storage and return on first match (ported from 1dot13)
 void SetRaisedObjectFlag( STR8 cFilename, TILE_IMAGERY *pTileSurf )
 {
-	INT32 cnt = 0;
-	CHAR8	cRootFile[ 128 ];
-	CHAR8 ubRaisedObjectFiles[][80] =
+	static const CHAR8* const sRaisedObjectFiles[] =
 	{
 		"bones",
 		"bones2",
@@ -224,23 +223,20 @@ void SetRaisedObjectFlag( STR8 cFilename, TILE_IMAGERY *pTileSurf )
 		"sblast",
 		"sweeds",
 		"twigs",
-		"wing",
-		"1"
+		"wing"
 	};
 
-	// Loop through array of RAISED objecttype imagery and
-	// set global value...
 	if ( ( pTileSurf->fType >= DEBRISWOOD && pTileSurf->fType <= DEBRISWEEDS ) || pTileSurf->fType == DEBRIS2MISC || pTileSurf->fType == ANOTHERDEBRIS )
 	{
+		CHAR8 cRootFile[ 128 ];
 		GetRootName( cRootFile, cFilename );
-		while( ubRaisedObjectFiles[ cnt ][ 0 ] != '1' )
+		for ( UINT32 i = 0; i < sizeof(sRaisedObjectFiles) / sizeof(sRaisedObjectFiles[0]); ++i )
 		{
-			if ( _stricmp( ubRaisedObjectFiles[ cnt ], cRootFile ) == 0 )
+			if ( _stricmp( sRaisedObjectFiles[i], cRootFile ) == 0 )
 			{
 				pTileSurf->bRaisedObjectType = TRUE;
+				return;
 			}
-
-			cnt++;
 		}
 	}
 }

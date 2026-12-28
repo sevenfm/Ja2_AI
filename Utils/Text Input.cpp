@@ -910,10 +910,14 @@ BOOLEAN HandleTextInput( InputAtom *Event )
 				gfHiliteMode = TRUE;
 				DeleteHilitedText();
 			}
-			else if( gfHiliteMode )
-				PlayJA2Sample( ENTERING_TEXT, RATE_11025, BTNVOLUME, 1, MIDDLEPAN );
+			// sevenfm_AI: delete highlighted text on Delete instead of playing sound twice (ported from 1dot13)
+			else if( gfHiliteMode && gubStartHilite != gubEndHilite )
+				DeleteHilitedText();
 			else
+			{
+				gfHiliteMode = FALSE;
 				RemoveChar( gubCursorPos );
+			}
 			break;
 		case BACKSPACE:
 			//Will delete the selected text, or the character to the left of the cursor if applicable.
@@ -1120,7 +1124,6 @@ void AddChar(UINT32 uiKey)
 
 void DeleteHilitedText()
 {
-	UINT8 ubCount;
 	UINT8 ubStart, ubEnd;
 	gfHiliteMode = FALSE;
 	if( gubStartHilite != gubEndHilite )
@@ -1135,14 +1138,19 @@ void DeleteHilitedText()
 			ubStart = gubEndHilite;
 			ubEnd = gubStartHilite;
 		}
-		ubCount = (UINT8)(ubEnd - ubStart);
-		while( ubCount--)
+		// sevenfm_AI: clamp selection to current length and shift suffix in one pass (ported from 1dot13)
+		if( ubEnd > gpActive->ubStrLen )
+			ubEnd = gpActive->ubStrLen;
+		if( ubStart > ubEnd )
+			ubStart = ubEnd;
+
+		if( ubStart < ubEnd )
 		{
-			RemoveChar( ubStart );
+			wmemmove( gpActive->szString + ubStart, gpActive->szString + ubEnd, gpActive->ubStrLen - ubEnd + 1 );
+			gpActive->ubStrLen = (UINT8)(gpActive->ubStrLen - (ubEnd - ubStart));
 		}
 		gubStartHilite = gubEndHilite = 0;
 		gubCursorPos = ubStart;
-		gfHiliteMode = FALSE;
 	}
 }
 
@@ -1160,6 +1168,24 @@ void RemoveChar( UINT8 ubArrayIndex )
 		gpActive->ubStrLen--;
 }
 
+// sevenfm_AI: single-pass cursor hit-testing shared by click and drag callbacks (ported from 1dot13)
+static UINT8 TextCursorAtX( INT32 iClickX )
+{
+	INT32 iWidth = 0;
+	INT32 iPrevious = 0;
+	for ( UINT8 i = gubParkingPos; i < gpActive->ubStrLen; ++i )
+	{
+		iWidth += StringNPixLength( &gpActive->szString[i], 1, pColors->usFont );
+		// Preserve the original half-width first interval and midpoint rounding.
+		const INT32 iNext = ( i == gubParkingPos ) ? ( iWidth / 2 ) : iWidth;
+		if ( iPrevious + ( iNext - iPrevious ) / 2 >= iClickX )
+			return i;
+
+		iPrevious = iNext;
+	}
+	return gpActive->ubStrLen;
+}
+
 //Internally used to continue highlighting text
 void MouseMovedInTextRegionCallback(MOUSE_REGION *reg, INT32 reason)
 {
@@ -1170,7 +1196,6 @@ void MouseMovedInTextRegionCallback(MOUSE_REGION *reg, INT32 reason)
 				reason & MSYS_CALLBACK_REASON_LOST_MOUSE ||
 				reason & MSYS_CALLBACK_REASON_GAIN_MOUSE )
 		{
-			INT32 iClickX, iCurrCharPos, iNextCharPos;
 			UINT8 ubNewID;
 			ubNewID = (UINT8)MSYS_GetRegionUserData( reg, 0 );
 			if( ubNewID != gpActive->ubID )
@@ -1204,19 +1229,7 @@ void MouseMovedInTextRegionCallback(MOUSE_REGION *reg, INT32 reason)
 			}
 
 			//Calculate the cursor position.
-			iClickX = gusMouseXPos - reg->RegionTopLeftX;
-			iCurrCharPos = 0;
-			gubCursorPos = gubParkingPos;
-			iNextCharPos = SubstringPixLength(gpActive->szString,gubParkingPos, gubCursorPos, pColors->usFont) / 2;
-			while( iCurrCharPos + (iNextCharPos-iCurrCharPos)/2 < iClickX && gubCursorPos < gpActive->ubStrLen )
-			{
-				gubCursorPos++;
-				if (gubCursorPos >= gpActive->ubStrLen)
-					break;
-
-				iCurrCharPos = iNextCharPos;
-				iNextCharPos = SubstringPixLength(gpActive->szString,gubParkingPos, gubCursorPos, pColors->usFont);
-			}
+			gubCursorPos = TextCursorAtX( gusMouseXPos - reg->RegionTopLeftX );
 			gubEndHilite = gubCursorPos;
 			if( gubEndHilite != gubStartHilite )
 				gfHiliteMode = TRUE;
@@ -1230,7 +1243,6 @@ void MouseClickedInTextRegionCallback(MOUSE_REGION *reg, INT32 reason)
 	TEXTINPUTNODE *curr;
 	if( reason & MSYS_CALLBACK_REASON_LBUTTON_DWN )
 	{
-		INT32 iClickX, iCurrCharPos, iNextCharPos;
 		UINT8 ubNewID;
 		ubNewID = (UINT8)MSYS_GetRegionUserData( reg, 0 );
 		if( ubNewID != gpActive->ubID )
@@ -1251,18 +1263,7 @@ void MouseClickedInTextRegionCallback(MOUSE_REGION *reg, INT32 reason)
 		//Signifies that we are typing text now.
 		gfEditingText = TRUE;
 		//Calculate the cursor position.
-		iClickX = gusMouseXPos - reg->RegionTopLeftX;
-		iCurrCharPos = 0;
-		gubCursorPos = gubParkingPos;
-		iNextCharPos = SubstringPixLength(gpActive->szString,gubParkingPos, gubCursorPos, pColors->usFont) / 2;//StringPixLengthArg( pColors->usFont, 1, gpActive->szString ) / 2;
-		while( iCurrCharPos + (iNextCharPos-iCurrCharPos)/2 < iClickX && gubCursorPos < gpActive->ubStrLen )
-		{
-			gubCursorPos++;
-			if (gubCursorPos >= gpActive->ubStrLen)
-				break;
-			iCurrCharPos = iNextCharPos;
-			iNextCharPos = SubstringPixLength(gpActive->szString,gubParkingPos, gubCursorPos, pColors->usFont);
-		}
+		gubCursorPos = TextCursorAtX( gusMouseXPos - reg->RegionTopLeftX );
 		gubStartHilite = gubCursorPos;	//This value is the anchor
 		gubEndHilite = gubCursorPos;		//The end will move with the cursor as long as it's down.
 		gfHiliteMode = FALSE;
@@ -1384,10 +1385,18 @@ void RenderActiveTextField()
 			usStart = gubEndHilite - gubParkingPos;
 			usEnd = gubStartHilite - gubParkingPos;
 		}
-		//Traverse the string one character at a time, and draw the highlited part differently.
+		// sevenfm_AI: advance bitmap highlight X in one pass while keeping full-prefix measurement for WinFonts (ported from 1dot13)
+		const BOOLEAN fUseWindowsFont = ( iUseWinFonts && WinFontMap[pColors->usFont] != -1 ) ? TRUE : FALSE;
+		uiCursorXPos = 3;
 		for( i = 0; i < scrollStrLen; i++ )
 		{
-			uiCursorXPos = StringPixLengthArg( pColors->usFont, i, scrollStr ) + 3;
+			if ( fUseWindowsFont )
+			{
+				const CHAR16 ch = scrollStr[i];
+				scrollStr[i] = L'\0';
+				uiCursorXPos = StringPixLength( scrollStr, pColors->usFont ) + 3;
+				scrollStr[i] = ch;
+			}
 			if( i >= usStart && i < usEnd )
 			{ //in highlighted part of text
 				SetFontForeground( pColors->ubHiForeColor );
@@ -1408,6 +1417,8 @@ void RenderActiveTextField()
 			{
 				mprintf( uiCursorXPos + gpActive->region.RegionTopLeftX, gpActive->region.RegionTopLeftY + usOffset, L"%%" );
 			}
+			if ( !fUseWindowsFont )
+				uiCursorXPos += StringNPixLength( &scrollStr[i], 1, pColors->usFont );
 		}
 	}
 	else

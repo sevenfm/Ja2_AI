@@ -23,6 +23,7 @@
 	#include "message.h"
 	#include "GameSettings.h"	// added by SANDRO
 	#include "Sound Control.h"	// sevenfm
+	#include "Feature/CampaignLog/CampaignLog.h"
 
 INT32	gsBoxerGridNo[ NUM_BOXERS ] = { 11393, 11233, 11073 };
 UINT8 gubBoxerID[ NUM_BOXERS ] = { NOBODY, NOBODY, NOBODY };
@@ -684,6 +685,12 @@ STR szBoxingState[] = {
 void SetBoxingState( INT8 bNewState )
 {
 	DebugQuestInfo(String("SetBoxingState: %d %s", bNewState, szBoxingState[bNewState]));
+
+	// sevenfm_AI: log boxing state transitions in the in-save campaign log
+	if ( gTacticalStatus.bBoxingState != bNewState )
+	{
+		CampaignLog::LogBoxingState( bNewState, gubBoxingMatchesWon, gfLastBoxingMatchWonByPlayer );
+	}
 
 	if ( gTacticalStatus.bBoxingState == NOT_BOXING )
 	{

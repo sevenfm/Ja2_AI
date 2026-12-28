@@ -43,6 +43,7 @@
 #include "soldier profile.h"
 #include "soldier create.h"
 #include "soldier add.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 #include "dialogue control.h"
 #include "interface dialogue.h"
 #include "opplist.h"
@@ -4085,7 +4086,12 @@ void GetKeyboardInput( UINT32 *puiNewEvent )
 				break;
 
 			case 'j':
-				if( fAlt )
+				// sevenfm_AI: Ctrl+Alt+J exports the in-save campaign log to Logs\SaveCampaignLog.txt
+				if ( fCtrl && fAlt )
+				{
+					CampaignLog::HandleDumpHotkey();
+				}
+				else if( fAlt )
 				{
 					if ( CHEATER_CHEAT_LEVEL( ) )
 					{

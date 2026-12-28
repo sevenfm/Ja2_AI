@@ -929,115 +929,16 @@ BOOLEAN DoesSkillHaveExpertLevel( UINT32 uiSkillTrait )
 	return( TRUE );
 }
 
+// sevenfm_AI: use gusNewMajorTraitRemap table for both skill columns (ported from 1dot13)
 void AddSelectedSkillsToSkillsList()
 {
-	INT32	uiCnt;
-
-	//loop through all the buttons and reset them
-	for( uiCnt=0; uiCnt<IMP_SKILL_TRAITS_NEW_MAJOR_NONE; uiCnt++ )
+	for ( UINT8 i = 0; i < IMP_SKILL_TRAITS_NEW_MAJOR_NONE; ++i )
 	{
-		//if the trait is selected
-		if( gfSkillTraitQuestions[ uiCnt ] )
-		{
-			// ugly check for old/new traits - SANDRO
-			//switch on the trait, and add it to the list
-			switch( uiCnt )
-			{
-				case IMP_SKILL_TRAITS_NEW_AUTO_WEAPONS:
-					AddSkillToSkillList( AUTO_WEAPONS_NT );
-					break;
+		if ( gfSkillTraitQuestions[ i ] )
+			AddSkillToSkillList( gusNewMajorTraitRemap[ i ] );
 
-				case IMP_SKILL_TRAITS_NEW_HEAVY_WEAPONS:
-					AddSkillToSkillList( HEAVY_WEAPONS_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_PROF_SNIPER:
-					AddSkillToSkillList( SNIPER_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_RANGER:
-					AddSkillToSkillList( RANGER_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_GUNSLINGER:
-					AddSkillToSkillList( GUNSLINGER_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS:
-					AddSkillToSkillList( MARTIAL_ARTS_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_SQUADLEADER:
-					AddSkillToSkillList( SQUADLEADER_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_TECHNICIAN:
-					AddSkillToSkillList( TECHNICIAN_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_DOCTOR:
-					AddSkillToSkillList( DOCTOR_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_COVERT:
-					AddSkillToSkillList( COVERT_NT );
-					break;
-
-				default:
-					break;
-			}
-		}
-				//if the trait is selected
-		if( gfSkillTraitQuestions2[ uiCnt ] )
-		{
-			// ugly check for old/new traits - SANDRO
-			//switch on the trait, and add it to the list
-			switch( uiCnt )
-			{
-				case IMP_SKILL_TRAITS_NEW_AUTO_WEAPONS:
-					AddSkillToSkillList( AUTO_WEAPONS_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_HEAVY_WEAPONS:
-					AddSkillToSkillList( HEAVY_WEAPONS_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_PROF_SNIPER:
-					AddSkillToSkillList( SNIPER_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_RANGER:
-					AddSkillToSkillList( RANGER_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_GUNSLINGER:
-					AddSkillToSkillList( GUNSLINGER_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_MARTIAL_ARTS:
-					AddSkillToSkillList( MARTIAL_ARTS_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_SQUADLEADER:
-					AddSkillToSkillList( SQUADLEADER_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_TECHNICIAN:
-					AddSkillToSkillList( TECHNICIAN_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_DOCTOR:
-					AddSkillToSkillList( DOCTOR_NT );
-					break;
-
-				case IMP_SKILL_TRAITS_NEW_COVERT:
-					AddSkillToSkillList( COVERT_NT );
-					break;
-
-				default:
-					break;
-			}
-		}
+		if ( gfSkillTraitQuestions2[ i ] )
+			AddSkillToSkillList( gusNewMajorTraitRemap[ i ] );
 	}
 }
 

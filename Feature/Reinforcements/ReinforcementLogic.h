@@ -1,6 +1,7 @@
 #ifndef __FEATURE_REINFORCEMENT_LOGIC_H__
 #define __FEATURE_REINFORCEMENT_LOGIC_H__
 
+#include <cstddef>
 #include <cstdint>
 
 namespace Reinforcements
@@ -33,6 +34,23 @@ namespace Reinforcements
 		NotRequired = 0,
 		OutsideTowns = 1,
 		Everywhere = 2
+	};
+
+	enum class HudDisplayMode : uint8_t
+	{
+		Off = 0,
+		ArrowsOnly = 1,
+		ArrowsAndTurns = 2,
+		Full = 3
+	};
+
+	struct HudDirectionEntry
+	{
+		uint8_t originInsertCode; // 0=NORTH, 1=EAST, 2=SOUTH, 3=WEST
+		int16_t originSectorX;    // 1..16, or 0 if no specific origin sector
+		int16_t originSectorY;    // 1..16, or 0 if no specific origin sector
+		uint16_t count;
+		bool countKnown;
 	};
 
 	struct EnemyCounts
@@ -128,6 +146,15 @@ namespace Reinforcements
 	// Unified eligibility check for all reinforcement contexts (Auto-Resolve, Battle-Start, Tactical, Radio).
 	bool CanSectorReinforce(const PolicyConfig& cfg, const BorderQuery& q, Faction faction, Context ctx);
 
+	// Adjacent mobile enemy groups can reinforce only when stationary in their sector
+	// or actively marching into the battle sector (groups marching elsewhere do not reinforce).
+	bool CanMobileEnemyGroupReinforce(
+		bool isBetweenSectors,
+		uint8_t nextSectorX,
+		uint8_t nextSectorY,
+		int16_t battleSectorX,
+		int16_t battleSectorY) noexcept;
+
 	// Returns true when an active enemy Radio Operator is required for enemy tactical reinforcements.
 	bool DoesEnemyNeedRadioOperator(EnemyRadioMode mode, bool assignTraitsToEnemy, bool battleIsTown) noexcept;
 
@@ -157,6 +184,27 @@ namespace Reinforcements
 	// Computes how many surviving militia (by rank) return to each adjacent origin direction after victory.
 	// Uses counter-only proportional survivor sharing (no per-soldier tracking required).
 	MilitiaReturnPlan ComputeMilitiaReturnPlan(const MilitiaReturnInput& input);
+
+	// Maps reinforcement origin edge (0=NORTH, 1=EAST, 2=SOUTH, 3=WEST) to strategic-map
+	// travel-direction arrow subimage index (0=Up/North, 1=Right/East, 2=Down/South, 3=Left/West).
+	uint8_t OriginDirToTravelArrowIndex(uint8_t originInsertCode) noexcept;
+
+	// Computes exact turns remaining until the next wave when the wave timer is armed.
+	// Returns false (outTurns = 0) before alert (!state.armed); returns true with >= 1 when armed.
+	bool ComputeTurnsUntilNextWave(const WaveTimerState& state, uint32_t currentTurn, uint16_t& outTurns) noexcept;
+
+	// Returns true when a reinforcement HUD strip fits cleanly inside the top status bar side margin.
+	bool ShouldRenderInsideTopBar(bool topBarActive, bool smallProgressBar, int32_t sideMarginPx, int32_t requiredWidthPx) noexcept;
+
+	// Formats the optional text label next to a directional arrow for Modes 1..3.
+	// Omits turns when !hasCountdown, and omits count when !entry.countKnown (no '?' clutter).
+	void FormatHudEntryLabel(
+		HudDisplayMode mode,
+		const HudDirectionEntry& entry,
+		bool hasCountdown,
+		uint16_t turnsRemaining,
+		char* outBuf,
+		size_t outBufSize);
 }
 
 #endif

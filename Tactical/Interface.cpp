@@ -68,6 +68,7 @@
 	#include "Cheats.h"
 	#include "Auto Resolve.h"
 #include "TacticalActionHandlers.h"
+#include "Feature/Reinforcements/ReinforcementHud.h"
 
 #include "InterfaceItemImages.h"
 #ifdef JA2UB
@@ -695,12 +696,18 @@ BOOLEAN InitializeTacticalInterface(	)
 
 	InitTEAMSlots( );
 
+	// sevenfm_AI: load tactical reinforcement HUD arrow icons
+	Reinforcements::Hud::Init( );
+
 	return( TRUE );
 }
 
 
 BOOLEAN ShutdownTacticalInterface( )
 {
+	// sevenfm_AI: release tactical reinforcement HUD arrow icons
+	Reinforcements::Hud::Shutdown( );
+
 	ShutdownCurrentPanel( );
 
 	return( TRUE );
@@ -5620,6 +5627,9 @@ void CreateTopMessage( UINT32 uiSurface, UINT8 ubType, STR16 psString )
 	// Done!
 	SetFontShadow( DEFAULT_SHADOW );
 
+	// sevenfm_AI: render optional tactical reinforcement indicators in top-bar side margins
+	Reinforcements::Hud::RenderOnTopBarSurface( uiSurface );
+
 	gfTopMessageDirty = TRUE;
 }
 
@@ -5760,6 +5770,12 @@ void HandleTopMessages( )
 
 		// Check if we have scrolled...
 		if ( gTopMessage.sWorldRenderX != gsRenderCenterX || gTopMessage.sWorldRenderY != gsRenderCenterY )
+		{
+			gfTopMessageDirty = TRUE;
+		}
+
+		// sevenfm_AI: refresh top-bar reinforcement HUD margins when state changes
+		if ( Reinforcements::Hud::SyncTopBarDirtyState( gTopMessage.uiSurface ) )
 		{
 			gfTopMessageDirty = TRUE;
 		}

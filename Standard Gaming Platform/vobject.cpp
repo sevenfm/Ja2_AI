@@ -513,7 +513,6 @@ HVOBJECT CreateVideoObject( VOBJECT_DESC *VObjectDesc )
 {
 	HVOBJECT						hVObject;
 	HIMAGE							hImage;
-	ETRLEData						TempETRLEData;
 
 	// Allocate memory for video object data and initialize
 	hVObject = (HVOBJECT) MemAlloc( sizeof( SGPVObject ) );
@@ -663,14 +662,29 @@ HVOBJECT CreateVideoObject( VOBJECT_DESC *VObjectDesc )
 			// Set values from himage
 			hVObject->ubBitDepth				= hImage->ubBitDepth;
 
-			// Get TRLE data
-			CHECKF( GetETRLEImageData( hImage, &TempETRLEData ) );
+			// sevenfm_AI: transfer buffers directly from temporary 8-bit STI file images without extra alloc/copy (ported from 1dot13)
+			const BOOLEAN fTakeSTIBuffers = ( (VObjectDesc->fCreateFlags & VOBJECT_CREATE_FROMFILE) &&
+				hImage->iFileLoader == STCI_FILE_READER && hImage->ubBitDepth == 8 ) ? TRUE : FALSE;
+			if ( fTakeSTIBuffers )
+			{
+				hVObject->usNumberOfObjects = hImage->usNumberOfObjects;
+				hVObject->pETRLEObject = hImage->pETRLEObject;
+				hVObject->pPixData = hImage->pPixData8;
+				hVObject->uiSizePixData = hImage->uiSizePixData;
 
-			// Set values
-			hVObject->usNumberOfObjects	= TempETRLEData.usNumberOfObjects;
-			hVObject->pETRLEObject		= TempETRLEData.pETRLEObject;
-			hVObject->pPixData			= TempETRLEData.pPixData;
-			hVObject->uiSizePixData		= TempETRLEData.uiSizePixData;
+				hImage->pETRLEObject = NULL;
+				hImage->pImageData = NULL;
+				hImage->fFlags &= ~IMAGE_BITMAPDATA;
+			}
+			else
+			{
+				ETRLEData data;
+				CHECKF( GetETRLEImageData( hImage, &data ) );
+				hVObject->usNumberOfObjects = data.usNumberOfObjects;
+				hVObject->pETRLEObject = data.pETRLEObject;
+				hVObject->pPixData = data.pPixData;
+				hVObject->uiSizePixData = data.uiSizePixData;
+			}
 			strncpy(hVObject->ImageFile, hImage->ImageFile, SGPFILENAME_LEN);
 
 			// Set palette from himage
@@ -679,8 +693,17 @@ HVOBJECT CreateVideoObject( VOBJECT_DESC *VObjectDesc )
 				hVObject->pShade8=ubColorTables[DEFAULT_SHADE_LEVEL];
 				hVObject->pGlow8=ubColorTables[0];
 
-				SetVideoObjectPalette( hVObject, hImage->pPalette );
-
+				if ( fTakeSTIBuffers )
+				{
+					hVObject->pPaletteEntry = hImage->pPalette;
+					hImage->pPalette = NULL;
+					hVObject->p16BPPPalette = Create16BPPPalette( hVObject->pPaletteEntry );
+					hVObject->pShadeCurrent = hVObject->p16BPPPalette;
+				}
+				else
+				{
+					SetVideoObjectPalette( hVObject, hImage->pPalette );
+				}
 			}
 
 			if ( VObjectDesc->fCreateFlags & VOBJECT_CREATE_FROMFILE )

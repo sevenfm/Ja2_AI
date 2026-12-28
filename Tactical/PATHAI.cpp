@@ -881,6 +881,14 @@ void ShutDownPathAI(void)
 	MemFree(trailTree);
 }
 
+// sevenfm_AI: compare path radii using squared distances without sqrt (ported from 1dot13)
+// PythSpacesAway truncates the distance, so a radius of r includes distances below r + 1.
+static BOOLEAN WithinPathRadius( INT32 iOrigin, INT32 iDestination, INT32 iRadius )
+{
+	const INT32 iLimit = iRadius + 1;
+	return PythSpacesAwaySquared( iOrigin, iDestination ) < iLimit * iLimit;
+}
+
 ///////////////////////////////////////////////////////////////////////
 //	FINDBESTPATH													/
 ////////////////////////////////////////////////////////////////////////
@@ -1474,6 +1482,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	INT16 sBackpackMovementPenalty = BackpackMovementPenalty(s);
 	BOOLEAN fScubaFins = FALSE;
 	BOOLEAN fKneePads = FALSE;
+	// sevenfm_AI: hoist Athletics trait check out of neighbor loop (ported from 1dot13)
+	const BOOLEAN fHasAthletics = (gubNPCAPBudget && HAS_SKILL_TRAIT(s, ATHLETICS_NT)) ? TRUE : FALSE;
 
 	if (s->inv[LEGPOS].exists() && HasItemFlag(s->inv[LEGPOS].usItem, SCUBA_FINS) || s->bTeam == ENEMY_TEAM && FindUsableItemWithFlag(s, SCUBA_FINS) != NO_SLOT)
 		fScubaFins = TRUE;
@@ -1716,7 +1726,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 			{
 				if (gfNPCCircularDistLimit)
 				{
-					if (PythSpacesAway(iOrigination, newLoc) > gubNPCDistLimit)
+					// sevenfm_AI: compare squared radius without sqrt (ported from 1dot13)
+					if (!WithinPathRadius(iOrigination, newLoc, gubNPCDistLimit))
 					{
 						goto NEXTDIR;
 					}
@@ -2267,7 +2278,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 				///////////////////////////////////////////////////////////////////////////////////////////////
 				// SANDRO - STOMP traits - Athletics trait decreases movement cost
-				if (HAS_SKILL_TRAIT(s, ATHLETICS_NT))
+				// sevenfm_AI: reuse hoisted Athletics check (ported from 1dot13)
+				if (fHasAthletics)
 				{
 					ubAPCost = max(1, (INT16)(((FLOAT)ubAPCost * (100.0f - (FLOAT)gSkillTraitValues.ubATAPsMovementReduction) / 100.0f) + 0.5f));
 				}
@@ -2381,7 +2393,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 
 			if (fCloseGoodEnough)
 			{
-				if (PythSpacesAway(newLoc, sDestination) <= sClosePathLimit)
+				// sevenfm_AI: compare squared radius without sqrt (ported from 1dot13)
+				if (WithinPathRadius(newLoc, sDestination, sClosePathLimit))
 				{
 					// stop the path here!
 					iDestination = newLoc;
@@ -2918,7 +2931,8 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				{
 					if (gfNPCCircularDistLimit)
 					{
-						if (PythSpacesAway(iOrigination, iLandLoc) > gubNPCDistLimit)
+						// sevenfm_AI: compare squared radius without sqrt (ported from 1dot13)
+						if (!WithinPathRadius(iOrigination, iLandLoc, gubNPCDistLimit))
 						{
 							continue;
 						}

@@ -34,6 +34,15 @@
     <Filter Include="SaveSections\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556606}</UniqueIdentifier>
     </Filter>
+    <Filter Include="CampaignLog">
+      <UniqueIdentifier>{d4e5f6a7-3333-4444-8555-666677778801}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignLog\Header Files">
+      <UniqueIdentifier>{d4e5f6a7-3333-4444-8555-666677778802}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CampaignLog\Source Files">
+      <UniqueIdentifier>{d4e5f6a7-3333-4444-8555-666677778803}</UniqueIdentifier>
+    </Filter>
     <Filter Include="CampaignMod">
       <UniqueIdentifier>{b2c3d4e5-2222-4333-9444-555566667701}</UniqueIdentifier>
     </Filter>
@@ -123,6 +132,15 @@
     </Filter>
     <Filter Include="BinocsRecon\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556621}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Reinforcements">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556622}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Reinforcements\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556623}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Reinforcements\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556624}</UniqueIdentifier>
     </Filter>
     <Filter Include="SquadLoadout">
       <UniqueIdentifier>{B2C4D6E8-2F3A-4B5C-9D0E-1A2B3C4D5E6F}</UniqueIdentifier>
@@ -483,6 +501,12 @@
     <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h">
       <Filter>SaveSections\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\Feature\CampaignLog\CampaignLog.h">
+      <Filter>CampaignLog\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignLog\CampaignLogStore.h">
+      <Filter>CampaignLog\Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\Feature\CampaignMod\CampaignMod.h">
       <Filter>CampaignMod\Header Files</Filter>
     </ClInclude>
@@ -587,6 +611,9 @@
     </ClInclude>
     <ClInclude Include="..\Feature\BinocsRecon\BinocsRecon.h">
       <Filter>BinocsRecon\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Reinforcements\ReinforcementHud.h">
+      <Filter>Reinforcements\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1094,6 +1121,12 @@
     <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp">
       <Filter>SaveSections\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\Feature\CampaignLog\CampaignLog.cpp">
+      <Filter>CampaignLog\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignLog\CampaignLogStore.cpp">
+      <Filter>CampaignLog\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\Feature\CampaignMod\CampaignMod.cpp">
       <Filter>CampaignMod\Source Files</Filter>
     </ClCompile>
@@ -1165,6 +1198,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\BinocsRecon\BinocsRecon.cpp">
       <Filter>BinocsRecon\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Reinforcements\ReinforcementHud.cpp">
+      <Filter>Reinforcements\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

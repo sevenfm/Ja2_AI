@@ -253,12 +253,14 @@ POINT pPersonnelScreenPoints[]=
 
 
 UINT32 guiSCREEN;
-extern UINT32 guiTITLE; // symbol already defined in laptop.cpp (jonathanl)
 UINT32 guiFACE;
 UINT32 guiDEPARTEDTEAM;
 UINT32 guiCURRENTTEAM;
 UINT32 guiPersonnelInventory;
 UINT32 guiQMark;
+// sevenfm_AI: cache portrait border and ATM panel video objects across redraws (ported from 1dot13)
+static UINT32 guiPersonnelPicBorder = 0;
+static UINT32 guiPersonnelAtmPanel = 0;
 
 INT32 giPersonnelButton[6];
 INT32 giPersonnelButtonImage[6];
@@ -350,10 +352,7 @@ void DisplayPicturesOfCurrentTeam( void );
 void DisplayFaceOfDisplayedMerc( );
 void DisplayNumberOnCurrentTeam( void );
 void DisplayNumberDeparted( void );
-INT32 GetTotalDailyCostOfCurrentTeam( void );
 void DisplayCostOfCurrentTeam( void );
-INT32 GetLowestDailyCostOfCurrentTeam( void );
-INT32 GetHighestDailyCostOfCurrentTeam( void );
 INT32 GetAvgStatOfCurrentTeamStat( INT32 iStat );
 void DisplayAverageStatValuesForCurrentTeam( void );
 void DisplayLowestStatValuesForCurrentTeam( void );
@@ -712,11 +711,6 @@ void LoadPersonnelGraphics( void )
 
 	// load graphics
 
-	// title bar
-	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-	FilenameForBPP("LAPTOP\\programtitlebar.sti", VObjectDesc.ImageFile);
-	CHECKV(AddVideoObject(&VObjectDesc, &guiTITLE));
-
 	// the background grpahics
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 	FilenameForBPP("LAPTOP\\personnelwindow.sti", VObjectDesc.ImageFile);
@@ -737,9 +731,18 @@ void RemovePersonnelGraphics( void )
 	// delete graphics needed for personnel screen
 
 	DeleteVideoObjectFromIndex(guiSCREEN);
-	DeleteVideoObjectFromIndex(guiTITLE);
 	DeleteVideoObjectFromIndex(guiPersonnelInventory);
 	DeleteVideoObjectFromIndex(guiQMark);
+	if ( guiPersonnelPicBorder )
+	{
+		DeleteVideoObjectFromIndex( guiPersonnelPicBorder );
+		guiPersonnelPicBorder = 0;
+	}
+	if ( guiPersonnelAtmPanel )
+	{
+		DeleteVideoObjectFromIndex( guiPersonnelAtmPanel );
+		guiPersonnelAtmPanel = 0;
+	}
 }
 
 void RenderPersonnel( void )
@@ -748,9 +751,8 @@ void RenderPersonnel( void )
 	// re-renders personnel screen
 	// render main background
 
-	// blit title
-	GetVideoObject(&hHandle, guiTITLE);
-	BltVideoObject( FRAME_BUFFER, hHandle, 0,LAPTOP_SCREEN_UL_X, LAPTOP_SCREEN_UL_Y - 2, VO_BLT_SRCTRANSPARENCY,NULL );
+	// sevenfm_AI: reuse shared laptop title bar (ported from 1dot13)
+	BlitLaptopTitleBar();
 
 	// blit screen
 	GetVideoObject(&hHandle, guiSCREEN);
@@ -2774,200 +2776,34 @@ void DisplayNumberDeparted( void )
 }
 
 
-INT32 GetTotalDailyCostOfCurrentTeam( void )
+// sevenfm_AI: include paid RPC salaries and compute total/highest/lowest in one pass (ported from 1dot13)
+static INT32 GetPersonnelDailyCost( const SOLDIERTYPE *pSoldier )
 {
-	// will return the total daily cost of the current team
+	if ( pSoldier->ubProfile == NO_PROFILE )
+		return 0;
 
-	SOLDIERTYPE *pSoldier;
-	INT32 cnt=0;
-	INT32 iCostOfTeam = 0;
-
-	// first grunt
-	pSoldier = MercPtrs[0];
-
-	// not active?..return cost of zero
-
-	// run through active soldiers
-	for ( pSoldier = MercPtrs[ 0 ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++ )
+	const MERCPROFILESTRUCT *pProfile = &gMercProfiles[ pSoldier->ubProfile ];
+	if ( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__AIM_MERC )
 	{
-		pSoldier = MercPtrs[cnt];
-
-		if( ( pSoldier->bActive) && ( pSoldier->stats.bLife > 0 ) )
-		{
-
-			// valid soldier, get cost
-			if( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__AIM_MERC)
-			{
-				// daily rate
-				if( pSoldier->bTypeOfLastContract == CONTRACT_EXTEND_2_WEEK )
-				{
-					// 2 week contract
-				iCostOfTeam += gMercProfiles[pSoldier->ubProfile].uiBiWeeklySalary / 14;
-				}
-				else if( pSoldier->bTypeOfLastContract == CONTRACT_EXTEND_1_WEEK )
-				{
-					// 1 week contract
-				iCostOfTeam += gMercProfiles[ pSoldier->ubProfile ].uiWeeklySalary / 7 ;
-				}
-				else
-				{
-
-					iCostOfTeam += gMercProfiles[ pSoldier->ubProfile ].sSalary;
-				}
-			}
-			else if( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__MERC)
-			{
-				// MERC Merc
-				iCostOfTeam += gMercProfiles[ pSoldier->ubProfile ].sSalary;
-			}
-			else
-			{
-					// no cost
-				iCostOfTeam += 0;
-			}
-		}
-	}
-	return iCostOfTeam;
-}
-
-INT32 GetLowestDailyCostOfCurrentTeam( void )
-{
-	// will return the lowest daily cost of the current team
-
-	SOLDIERTYPE *pSoldier;
-	INT32 cnt=0;
-	INT32 iLowest = 999999;
-//	INT32 iId =0;
-	INT32 iCost = 0;
-
-	// first grunt
-	pSoldier = MercPtrs[0];
-
-	// not active?..return cost of zero
-
-	// run through active soldiers
-	for ( pSoldier = MercPtrs[ 0 ]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++ )
-	{
-		pSoldier = MercPtrs[cnt];
-
-		if( ( pSoldier->bActive ) && !( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) && ( pSoldier->stats.bLife > 0 ) )
-		{
-			// valid soldier, get cost
-			if( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__AIM_MERC)
-			{
-				// daily rate
-				if( pSoldier->bTypeOfLastContract == CONTRACT_EXTEND_2_WEEK )
-				{
-					// 2 week contract
-				iCost = gMercProfiles[ pSoldier->ubProfile ].uiBiWeeklySalary / 14;
-				}
-				else if( pSoldier->bTypeOfLastContract == CONTRACT_EXTEND_1_WEEK )
-				{
-					// 1 week contract
-				iCost = gMercProfiles[ pSoldier->ubProfile ].uiWeeklySalary / 7 ;
-				}
-				else
-				{
-
-					iCost = gMercProfiles[ pSoldier->ubProfile ].sSalary;
-				}
-			}
-			else if( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__MERC)
-			{
-				// MERC Merc
-				iCost = gMercProfiles[ pSoldier->ubProfile ].sSalary;
-			}
-			else
-			{
-					// no cost
-				iCost = 0;
-			}
-
-			if( iCost <= iLowest )
-			{
-				iLowest = iCost;
-			}
-		}
-
-		}
-
-	// if no mercs, send 0
-	if( iLowest == 999999 )
-	{
-		iLowest = 0;
+		if ( pSoldier->bTypeOfLastContract == CONTRACT_EXTEND_2_WEEK )
+			return pProfile->uiBiWeeklySalary / 14;
+		if ( pSoldier->bTypeOfLastContract == CONTRACT_EXTEND_1_WEEK )
+			return pProfile->uiWeeklySalary / 7;
+		return pProfile->sSalary;
 	}
 
+	if ( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__MERC )
+		return pProfile->sSalary;
 
-	return iLowest;
-}
-
-
-INT32 GetHighestDailyCostOfCurrentTeam( void )
-{
-	// will return the lowest daily cost of the current team
-
-	SOLDIERTYPE *pSoldier;
-	INT32 cnt=0;
-	INT32 iHighest = 0;
-//	INT32 iId =0;
-	INT32 iCost = 0;
-
-	// first grunt
-	pSoldier = MercPtrs[0];
-
-	// not active?..return cost of zero
-
-	// run through active soldiers
-	for ( pSoldier = MercPtrs[0]; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; cnt++)
+	// Match the daily RPC salary rule in MercDailyUpdate.
+	if ( gProfilesRPC[ pSoldier->ubProfile ].ProfilId == pSoldier->ubProfile &&
+		!( pSoldier->ubProfile == SLAY && gGameExternalOptions.fEnableSlayForever == TRUE ) )
 	{
-		pSoldier = MercPtrs[cnt];
+		return pProfile->sSalary;
+	}
 
-		if( ( pSoldier->bActive) && !( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) && ( pSoldier->stats.bLife > 0 ) )
-		{
-
-			// valid soldier, get cost
-			if( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__AIM_MERC)
-			{
-				// daily rate
-				if( pSoldier->bTypeOfLastContract == CONTRACT_EXTEND_2_WEEK )
-				{
-					// 2 week contract
-				iCost = gMercProfiles[ pSoldier->ubProfile ].uiBiWeeklySalary / 14;
-				}
-				else if( pSoldier->bTypeOfLastContract == CONTRACT_EXTEND_1_WEEK	)
-				{
-					// 1 week contract
-				iCost = gMercProfiles[ pSoldier->ubProfile ].uiWeeklySalary / 7 ;
-				}
-				else
-				{
-
-					iCost = gMercProfiles[ pSoldier->ubProfile ].sSalary;
-				}
-			}
-			else if( pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__MERC)
-			{
-				// MERC Merc
-				iCost = gMercProfiles[ pSoldier->ubProfile ].sSalary;
-			}
-			else
-			{
-					// no cost
-				iCost = 0;
-			}
-
-
-			if( iCost >= iHighest )
-			{
-				iHighest = iCost;
-			}
-		}
-
-		}
-	return iHighest;
+	return 0;
 }
-
-
 
 void DisplayCostOfCurrentTeam( void )
 {
@@ -2975,45 +2811,53 @@ void DisplayCostOfCurrentTeam( void )
 	CHAR16 sString[ 32 ];
 	INT16 sX, sY;
 
-
 	// font stuff
 	SetFont( FONT10ARIAL );
 	SetFontBackground( FONT_BLACK );
 	SetFontForeground( PERS_TEXT_FONT_COLOR );
 
-	if (fCurrentTeamMode) {
-		// daily cost
-		mprintf(	PERS_CURR_TEAM_COST_X, PERS_CURR_TEAM_COST_Y, pPersonelTeamStrings[ 2 ] );
+	if ( fCurrentTeamMode )
+	{
+		INT32 iTotal = 0, iHighest = 0, iLowest = 0;
+		BOOLEAN fFirst = TRUE;
+		for ( INT32 cnt = gTacticalStatus.Team[ OUR_TEAM ].bFirstID; cnt <= gTacticalStatus.Team[ OUR_TEAM ].bLastID; ++cnt )
+		{
+			const SOLDIERTYPE *pSoldier = MercPtrs[ cnt ];
+			if ( !pSoldier || !pSoldier->bActive || pSoldier->stats.bLife <= 0 || ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) )
+				continue;
 
-		swprintf( sString, L"%d", GetTotalDailyCostOfCurrentTeam( ) );
+			const INT32 iCost = GetPersonnelDailyCost( pSoldier );
+			iTotal += iCost;
+			if ( fFirst || iCost > iHighest )
+				iHighest = iCost;
+			if ( fFirst || iCost < iLowest )
+				iLowest = iCost;
+			fFirst = FALSE;
+		}
+
+		// daily cost
+		mprintf( PERS_CURR_TEAM_COST_X, PERS_CURR_TEAM_COST_Y, pPersonelTeamStrings[ 2 ] );
+		swprintf( sString, L"%d", iTotal );
 		InsertCommasForDollarFigure( sString );
 		InsertDollarSignInToString( sString );
-
-		FindFontRightCoordinates((INT16)(PERS_CURR_TEAM_COST_X),0,PERS_CURR_TEAM_WIDTH,0,sString, PERS_FONT,	&sX, &sY);
-
-		mprintf( sX ,PERS_CURR_TEAM_COST_Y, sString );
+		FindFontRightCoordinates( (INT16)(PERS_CURR_TEAM_COST_X), 0, PERS_CURR_TEAM_WIDTH, 0, sString, PERS_FONT, &sX, &sY );
+		mprintf( sX, PERS_CURR_TEAM_COST_Y, sString );
 
 		// highest cost
-		mprintf(	PERS_CURR_TEAM_COST_X, PERS_CURR_TEAM_HIGHEST_Y, pPersonelTeamStrings[ 3 ] );
-
-		swprintf( sString, L"%d", GetHighestDailyCostOfCurrentTeam( ) );
+		mprintf( PERS_CURR_TEAM_COST_X, PERS_CURR_TEAM_HIGHEST_Y, pPersonelTeamStrings[ 3 ] );
+		swprintf( sString, L"%d", iHighest );
 		InsertCommasForDollarFigure( sString );
 		InsertDollarSignInToString( sString );
-
-		FindFontRightCoordinates((INT16)(PERS_CURR_TEAM_COST_X),0,PERS_CURR_TEAM_WIDTH,0,sString, PERS_FONT,	&sX, &sY);
-
-		mprintf( sX ,PERS_CURR_TEAM_HIGHEST_Y, sString );
+		FindFontRightCoordinates( (INT16)(PERS_CURR_TEAM_COST_X), 0, PERS_CURR_TEAM_WIDTH, 0, sString, PERS_FONT, &sX, &sY );
+		mprintf( sX, PERS_CURR_TEAM_HIGHEST_Y, sString );
 
 		// the lowest cost
-		mprintf(	PERS_CURR_TEAM_COST_X, PERS_CURR_TEAM_LOWEST_Y, pPersonelTeamStrings[ 4 ] );
-
-		swprintf( sString, L"%d", GetLowestDailyCostOfCurrentTeam( ) );
+		mprintf( PERS_CURR_TEAM_COST_X, PERS_CURR_TEAM_LOWEST_Y, pPersonelTeamStrings[ 4 ] );
+		swprintf( sString, L"%d", iLowest );
 		InsertCommasForDollarFigure( sString );
 		InsertDollarSignInToString( sString );
-
-		FindFontRightCoordinates((INT16)(PERS_CURR_TEAM_COST_X),0,PERS_CURR_TEAM_WIDTH,0,sString, PERS_FONT,	&sX, &sY);
-
-		mprintf( sX ,PERS_CURR_TEAM_LOWEST_Y, sString );
+		FindFontRightCoordinates( (INT16)(PERS_CURR_TEAM_COST_X), 0, PERS_CURR_TEAM_WIDTH, 0, sString, PERS_FONT, &sX, &sY );
+		mprintf( sX, PERS_CURR_TEAM_LOWEST_Y, sString );
 	}
 }
 
@@ -5243,23 +5087,22 @@ BOOLEAN DisplayHighLightBox( void )
 		}
 	}
 
-	// bounding
-	VOBJECT_DESC VObjectDesc;
-	UINT32 uiBox = 0;
-	HVOBJECT hHandle;
-	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-	FilenameForBPP("LAPTOP\\PicBorde.sti", VObjectDesc.ImageFile);
-	CHECKF(AddVideoObject(&VObjectDesc, &uiBox));
+	// sevenfm_AI: reuse portrait border video object across redraws (ported from 1dot13)
+	if ( !guiPersonnelPicBorder )
+	{
+		VOBJECT_DESC VObjectDesc;
+		VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
+		FilenameForBPP("LAPTOP\\PicBorde.sti", VObjectDesc.ImageFile);
+		CHECKF(AddVideoObject(&VObjectDesc, &guiPersonnelPicBorder));
+	}
 
-	// blit it
-	GetVideoObject(&hHandle, uiBox);
+	HVOBJECT hHandle;
+	CHECKF(GetVideoObject(&hHandle, guiPersonnelPicBorder));
 	if (fCurrentTeamMode)
 		BltVideoObject(FRAME_BUFFER, hHandle, 0,( INT16 ) ( SMALL_PORTRAIT_START_X+ ( (currentTeamIndex-currentTeamFirstIndex) % PERSONNEL_PORTRAIT_NUMBER_WIDTH ) * SMALL_PORT_WIDTH - 2 ), ( INT16 ) ( SMALL_PORTRAIT_START_Y + ( (currentTeamIndex-currentTeamFirstIndex) / PERSONNEL_PORTRAIT_NUMBER_WIDTH ) * SMALL_PORT_HEIGHT - 3 ), VO_BLT_SRCTRANSPARENCY,NULL);
 	else
 		BltVideoObject(FRAME_BUFFER, hHandle, 0,( INT16 ) ( SMALL_PORTRAIT_START_X+ ( iCurrentPersonSelectedId % PERSONNEL_PORTRAIT_NUMBER_WIDTH ) * SMALL_PORT_WIDTH - 2 ), ( INT16 ) ( SMALL_PORTRAIT_START_Y + ( iCurrentPersonSelectedId / PERSONNEL_PORTRAIT_NUMBER_WIDTH ) * SMALL_PORT_HEIGHT - 3 ), VO_BLT_SRCTRANSPARENCY,NULL);
 
-	// deleteit
-	DeleteVideoObjectFromIndex( uiBox );
 
 	return ( TRUE );
 }
@@ -5394,24 +5237,22 @@ INT32 GetIdOfFirstDisplayedMerc( )
 
 BOOLEAN RenderAtmPanel( void )
 {
+	// sevenfm_AI: reuse ATM panel video object across redraws (ported from 1dot13)
+	if ( !guiPersonnelAtmPanel )
+	{
+		VOBJECT_DESC VObjectDesc;
+		VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
+		FilenameForBPP("LAPTOP\\AtmButtons.sti", VObjectDesc.ImageFile);
+		CHECKF(AddVideoObject(&VObjectDesc, &guiPersonnelAtmPanel));
+	}
 
-	VOBJECT_DESC VObjectDesc;
-	UINT32 uiBox = 0;
 	HVOBJECT hHandle;
-
+	CHECKF(GetVideoObject(&hHandle, guiPersonnelAtmPanel));
 
 	// render the ATM panel
 	if( fShowAtmPanel )
 	{
-		VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("LAPTOP\\AtmButtons.sti", VObjectDesc.ImageFile);
-		CHECKF(AddVideoObject(&VObjectDesc, &uiBox));
-
-		// blit it
-		GetVideoObject(&hHandle, uiBox);
 		BltVideoObject(FRAME_BUFFER, hHandle, 0,( INT16 ) ( ATM_UL_X ), ( INT16 ) ( ATM_UL_Y ), VO_BLT_SRCTRANSPARENCY,NULL);
-
-		DeleteVideoObjectFromIndex( uiBox );
 
 		// show amount
 		DisplayATMAmount( );
@@ -5433,20 +5274,8 @@ BOOLEAN RenderAtmPanel( void )
 	else
 	{
 		// just show basic panel
-		// bounding
-		VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-		FilenameForBPP("LAPTOP\\AtmButtons.sti", VObjectDesc.ImageFile);
-		CHECKF(AddVideoObject(&VObjectDesc, &uiBox));
-
-		GetVideoObject(&hHandle, uiBox);
 		BltVideoObject(FRAME_BUFFER, hHandle, 0,( INT16 ) ( ATM_UL_X ), ( INT16 ) ( ATM_UL_Y ), VO_BLT_SRCTRANSPARENCY,NULL);
-
-		// blit it
-		GetVideoObject(&hHandle, uiBox);
 		BltVideoObject(FRAME_BUFFER, hHandle, 1,( INT16 ) ( ATM_UL_X + 1 ), ( INT16 ) ( ATM_UL_Y + 18), VO_BLT_SRCTRANSPARENCY,NULL);
-
-
-		DeleteVideoObjectFromIndex( uiBox );
 
 		// display strings for ATM
 		DisplayATMStrings( );

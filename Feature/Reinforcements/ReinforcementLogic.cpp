@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 
 #include "Feature/Reinforcements/ReinforcementLogic.h"
 
@@ -195,6 +196,22 @@ namespace Reinforcements
 		}
 	}
 
+	bool CanMobileEnemyGroupReinforce(
+		bool isBetweenSectors,
+		uint8_t nextSectorX,
+		uint8_t nextSectorY,
+		int16_t battleSectorX,
+		int16_t battleSectorY) noexcept
+	{
+		if (!isBetweenSectors)
+		{
+			return true;
+		}
+
+		return static_cast<int16_t>(nextSectorX) == battleSectorX
+			&& static_cast<int16_t>(nextSectorY) == battleSectorY;
+	}
+
 	bool DoesEnemyNeedRadioOperator(EnemyRadioMode mode, bool assignTraitsToEnemy, bool battleIsTown) noexcept
 	{
 		if (!assignTraitsToEnemy)
@@ -364,5 +381,122 @@ namespace Reinforcements
 		}
 
 		return plan;
+	}
+
+	uint8_t OriginDirToTravelArrowIndex(uint8_t originInsertCode) noexcept
+	{
+		switch (originInsertCode)
+		{
+		case 0u: // NORTH origin -> moving South (Down)
+			return 2u;
+		case 1u: // EAST origin -> moving West (Left)
+			return 3u;
+		case 2u: // SOUTH origin -> moving North (Up)
+			return 0u;
+		case 3u: // WEST origin -> moving East (Right)
+			return 1u;
+		default:
+			return 2u;
+		}
+	}
+
+	bool ComputeTurnsUntilNextWave(const WaveTimerState& state, uint32_t currentTurn, uint16_t& outTurns) noexcept
+	{
+		if (!state.armed)
+		{
+			outTurns = 0u;
+			return false;
+		}
+
+		if (state.nextWaveTurn > currentTurn)
+		{
+			const uint32_t diff = state.nextWaveTurn - currentTurn;
+			outTurns = (diff > 65535u) ? static_cast<uint16_t>(65535u) : static_cast<uint16_t>(diff);
+		}
+		else
+		{
+			outTurns = 1u;
+		}
+		return true;
+	}
+
+	bool ShouldRenderInsideTopBar(bool topBarActive, bool smallProgressBar, int32_t sideMarginPx, int32_t requiredWidthPx) noexcept
+	{
+		return topBarActive && !smallProgressBar && sideMarginPx > 0 && requiredWidthPx > 0 && sideMarginPx >= requiredWidthPx;
+	}
+
+	void FormatHudEntryLabel(
+		HudDisplayMode mode,
+		const HudDirectionEntry& entry,
+		bool hasCountdown,
+		uint16_t turnsRemaining,
+		char* outBuf,
+		size_t outBufSize)
+	{
+		if (outBuf == nullptr || outBufSize == 0u)
+		{
+			return;
+		}
+		outBuf[0] = '\0';
+
+		if (mode == HudDisplayMode::Off || mode == HudDisplayMode::ArrowsOnly)
+		{
+			return;
+		}
+
+		if (mode == HudDisplayMode::ArrowsAndTurns)
+		{
+			if (hasCountdown)
+			{
+				std::snprintf(outBuf, outBufSize, "%u", static_cast<unsigned>(turnsRemaining));
+			}
+			return;
+		}
+
+		if (mode == HudDisplayMode::Full)
+		{
+			size_t pos = 0u;
+			const auto appendToken = [&](const char* token)
+			{
+				if (pos >= outBufSize - 1u || token[0] == '\0')
+				{
+					return;
+				}
+				const int written = std::snprintf(
+					outBuf + pos,
+					outBufSize - pos,
+					(pos > 0u) ? " %s" : "%s",
+					token);
+				if (written > 0)
+				{
+					const size_t step = static_cast<size_t>(written);
+					pos = (pos + step < outBufSize) ? (pos + step) : (outBufSize - 1u);
+				}
+			};
+
+			if (entry.originSectorX >= 1 && entry.originSectorX <= 16 &&
+				entry.originSectorY >= 1 && entry.originSectorY <= 16)
+			{
+				char secBuf[16] = {};
+				std::snprintf(secBuf, sizeof(secBuf), "%c%d",
+					static_cast<char>('A' + entry.originSectorY - 1),
+					static_cast<int>(entry.originSectorX));
+				appendToken(secBuf);
+			}
+
+			if (hasCountdown)
+			{
+				char turnBuf[16] = {};
+				std::snprintf(turnBuf, sizeof(turnBuf), "%u", static_cast<unsigned>(turnsRemaining));
+				appendToken(turnBuf);
+			}
+
+			if (entry.countKnown && entry.count > 0u)
+			{
+				char cntBuf[24] = {};
+				std::snprintf(cntBuf, sizeof(cntBuf), "(%u)", static_cast<unsigned>(entry.count));
+				appendToken(cntBuf);
+			}
+		}
 	}
 }

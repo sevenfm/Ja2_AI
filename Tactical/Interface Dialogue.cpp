@@ -96,6 +96,7 @@
 	#include "mercs.h"
 #endif
 #include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -1401,6 +1402,8 @@ BOOLEAN	TalkingMenuGiveItem( UINT8 ubNPC, OBJECTTYPE *pObject, INT8 bInvPos )
 BOOLEAN	NPCTriggerNPC( UINT8 ubTargetNPC, UINT8 ubTargetRecord, UINT8 ubTargetApproach, BOOLEAN fShowDialogueMenu )
 {
 	DebugQuestInfo(String("NPCTriggerNPC: %s <%d>, record %d, %s %d, display %d", GetProfileNameS(ubTargetNPC).c_str(), ubTargetNPC, ubTargetRecord, ApproachStr8[ubTargetApproach], ubTargetApproach, fShowDialogueMenu));
+	// sevenfm_AI: log dialogue-queued NPC trigger
+	CampaignLog::LogNpcTrigger( ubTargetNPC, ubTargetRecord, ubTargetApproach, 0x0002 );
 
 	//CHECKF( SpecialCharacterDialogueEvent( DIALOGUE_SPECIAL_EVENT_TRIGGER_NPC, ubTargetNPC, ubTargetRecord, fShowDialogueMenu, gTalkPanel.iFaceIndex, DIALOGUE_NPC_UI ) != FALSE );
 	CHECKF( SpecialCharacterDialogueEventWithExtraParam( DIALOGUE_SPECIAL_EVENT_TRIGGER_NPC, ubTargetNPC, ubTargetRecord, fShowDialogueMenu, ubTargetApproach, gTalkPanel.iFaceIndex, DIALOGUE_NPC_UI ) != FALSE );
@@ -1422,6 +1425,11 @@ BOOLEAN	NPCGotoGridNo( UINT8 ubTargetNPC, INT32 usGridNo, UINT8 ubRecordNum )
 BOOLEAN	NPCDoAction( UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum )
 {
 	DebugQuestInfo(String("NPCDoAction: %s <%d>, action code %d, quote num %d", GetProfileNameS(ubTargetNPC).c_str(), ubTargetNPC, usActionCode, ubQuoteNum));
+	// sevenfm_AI: log NPC action (skip cosmetic turn-to-face spam)
+	if ( usActionCode != NPC_ACTION_TURN_TO_FACE_NEAREST_MERC )
+	{
+		CampaignLog::LogNpcAction( ubTargetNPC, usActionCode, ubQuoteNum );
+	}
 
 	CHECKF( SpecialCharacterDialogueEvent( DIALOGUE_SPECIAL_EVENT_DO_ACTION, ubTargetNPC, usActionCode, ubQuoteNum, gTalkPanel.iFaceIndex, DIALOGUE_NPC_UI ) != FALSE );
 
@@ -1478,6 +1486,11 @@ BOOLEAN SourceSoldierPointerIsValidAndReachableForGive( SOLDIERTYPE * pGiver )
 void HandleNPCItemGiven( UINT8 ubNPC, OBJECTTYPE *pObject, INT8 bInvPos )
 {
 	DebugQuestInfo(String("HandleNPCItemGiven: %s <%d> item %d inv %d", GetProfileNameS(ubNPC).c_str(), ubNPC, pObject->usItem, bInvPos));
+	// sevenfm_AI: log item handed to NPC
+	if ( pObject != NULL )
+	{
+		CampaignLog::LogNpcItemGiven( ubNPC, pObject->usItem, bInvPos );
+	}
 
 	// Give it to the NPC soldier
 //	AutoPlaceObject( gpDestSoldier, pObject, FALSE );

@@ -6354,6 +6354,27 @@ void ClearAnySectorsFlashingNumberOfEnemies()
 
 
 
+// sevenfm_AI: check whether player mercs or militia occupy this sector or any adjacent sector (3x3)
+static BOOLEAN HasFriendlyPresenceNearSector( INT16 sSectorX, INT16 sSectorY )
+{
+	for (INT16 sX = sSectorX - 1; sX <= sSectorX + 1; ++sX)
+	{
+		for (INT16 sY = sSectorY - 1; sY <= sSectorY + 1; ++sY)
+		{
+			if (sX < 1 || sX > 16 || sY < 1 || sY > 16)
+			{
+				continue;
+			}
+			if (PlayerMercsInSector((UINT8)sX, (UINT8)sY, 0) > 0 ||
+				CountAllMilitiaInSector(sX, sY) > 0)
+			{
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
 UINT32 WhatPlayerKnowsAboutEnemiesInSector( INT16 sSectorX, INT16 sSectorY )
 {
 	UINT32 uiSectorFlags = SectorInfo[ SECTOR( sSectorX, sSectorY ) ].uiFlags;
@@ -6488,6 +6509,12 @@ UINT32 WhatPlayerKnowsAboutEnemiesInSector( INT16 sSectorX, INT16 sSectorY )
 	{
 		fCount = TRUE;
 		fDirection = TRUE;		
+	}
+
+	// sevenfm_AI: when enemies are already detected near our mercs or militia, also show movement direction
+	if (fDetection && !fDirection && HasFriendlyPresenceNearSector(sSectorX, sSectorY))
+	{
+		fDirection = TRUE;
 	}
 
 	// HEADROCK HAM 5: New cases below

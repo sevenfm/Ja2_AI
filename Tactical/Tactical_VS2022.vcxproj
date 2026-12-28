@@ -139,6 +139,8 @@
     <ClInclude Include="..\Feature\ContainerLoot\ContainerLootSecurity.h" />
     <ClInclude Include="..\Feature\SaveSections\SaveSections.h" />
     <ClInclude Include="..\Feature\SaveSections\SaveSectionTypes.h" />
+    <ClInclude Include="..\Feature\CampaignLog\CampaignLog.h" />
+    <ClInclude Include="..\Feature\CampaignLog\CampaignLogStore.h" />
     <ClInclude Include="..\Feature\CampaignMod\CampaignMod.h" />
     <ClInclude Include="..\Feature\CampaignMod\CampaignModTypes.h" />
     <ClInclude Include="..\Feature\CampaignMod\CampaignSlideScreen.h" />
@@ -174,6 +176,7 @@
     <ClInclude Include="..\Feature\BulletRicochet\BulletRicochet.h" />
     <ClInclude Include="..\Feature\BinocsRecon\BinocsReconCore.h" />
     <ClInclude Include="..\Feature\BinocsRecon\BinocsRecon.h" />
+    <ClInclude Include="..\Feature\Reinforcements\ReinforcementHud.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp" />
@@ -344,6 +347,8 @@
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootRandomItems.cpp" />
     <ClCompile Include="..\Feature\ContainerLoot\ContainerLootSecurity.cpp" />
     <ClCompile Include="..\Feature\SaveSections\SaveSections.cpp" />
+    <ClCompile Include="..\Feature\CampaignLog\CampaignLog.cpp" />
+    <ClCompile Include="..\Feature\CampaignLog\CampaignLogStore.cpp" />
     <ClCompile Include="..\Feature\CampaignMod\CampaignMod.cpp" />
     <ClCompile Include="..\Feature\CampaignMod\CampaignSlideScreen.cpp" />
     <ClCompile Include="..\Feature\Legion2\Legion2CampaignLogic.cpp" />
@@ -368,6 +373,7 @@
     <ClCompile Include="..\Feature\UIPathColor\UIPathColor.cpp" />
     <ClCompile Include="..\Feature\BulletRicochet\BulletRicochet.cpp" />
     <ClCompile Include="..\Feature\BinocsRecon\BinocsRecon.cpp" />
+    <ClCompile Include="..\Feature\Reinforcements\ReinforcementHud.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{433FBCC4-F612-489C-AA28-CCD6CF27D80C}</ProjectGuid>

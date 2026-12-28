@@ -143,14 +143,16 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 	const UINT32 uiLineCap = sizeof(wzLine) / sizeof(wzLine[0]);
 	const UINT32 uiCount = sizeof(aAssets) / sizeof(aAssets[0]);
 
-	wcsncpy( wzWarning, L"Missing or outdated +AI asset files:\n", uiWarningCap - 1 );	// travnik: "asset" covers the cursor .sti too, not only interface files
+	// sevenfm_AI: DoMessageBox/LineWrap does not treat '\n' as a newline (GetIndex maps it to 'A'); format as a comma-separated list
+	wcsncpy( wzWarning, L"Missing or outdated +AI asset files: ", uiWarningCap - 1 );	// travnik: "asset" covers the cursor .sti too, not only interface files
 	wzWarning[uiWarningCap - 1] = L'\0';
 
 	for ( UINT32 i = 0; i < uiCount; ++i )
 	{
+		const CHAR16 *szSep = fHasIssues ? L", " : L"";
 		if ( !FileExists( (STR)aAssets[i].szPath ) )
 		{
-			_snwprintf( wzLine, uiLineCap - 1, L"- %s (missing)\n", aAssets[i].szDisplayName );
+			_snwprintf( wzLine, uiLineCap - 1, L"%s%s (missing)", szSep, aAssets[i].szDisplayName );
 			wzLine[uiLineCap - 1] = L'\0';
 			wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
 			fHasIssues = TRUE;
@@ -166,7 +168,7 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 			HVOBJECT hVObj = CreateVideoObject( &VObjectDesc );
 			if ( hVObj == NULL )
 			{
-				_snwprintf( wzLine, uiLineCap - 1, L"- %s (failed to load)\n", aAssets[i].szDisplayName );
+				_snwprintf( wzLine, uiLineCap - 1, L"%s%s (failed to load)", szSep, aAssets[i].szDisplayName );
 				wzLine[uiLineCap - 1] = L'\0';
 				wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
 				fHasIssues = TRUE;
@@ -178,8 +180,8 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 
 				if ( usFound < aAssets[i].usMinSubImages )
 				{
-					_snwprintf( wzLine, uiLineCap - 1, L"- %s (outdated: %u/%u)\n",
-						aAssets[i].szDisplayName, (UINT32)usFound, (UINT32)aAssets[i].usMinSubImages );
+					_snwprintf( wzLine, uiLineCap - 1, L"%s%s (outdated: %u/%u)",
+						szSep, aAssets[i].szDisplayName, (UINT32)usFound, (UINT32)aAssets[i].usMinSubImages );
 					wzLine[uiLineCap - 1] = L'\0';
 					wcsncat( wzWarning, wzLine, uiWarningCap - wcslen(wzWarning) - 1 );
 					fHasIssues = TRUE;
@@ -190,7 +192,7 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 
 	if ( fHasIssues )
 	{
-		wcsncat( wzWarning, L"Fallback icons/cursors will be used. Update Data-User files.",	// travnik: cursors are covered too
+		wcsncat( wzWarning, L". Fallback icons/cursors will be used. Update Data-User files.",	// travnik: cursors are covered too
 			uiWarningCap - wcslen(wzWarning) - 1 );
 		DebugMsg( TOPIC_JA2, DBG_LEVEL_0, String("Startup asset check failed: %S", wzWarning) );
 		DoMessageBox( MSG_BOX_BASIC_STYLE, wzWarning, MAINMENU_SCREEN, MSG_BOX_FLAG_OK, StartupAssetWarningMsgBoxCallback, NULL );

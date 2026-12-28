@@ -123,11 +123,12 @@ if ( CNewFeature::Evaluate( pEntity ) )
 
 ---
 
-## 6. Source File Encoding & Comments
+## 6. Source File Encoding, Comments & In-Game Text
 
 - **New `Feature/` Files:** Save new `.h` / `.cpp` files as **UTF-8 without BOM** (enforced automatically by `.editorconfig`). Prefer ASCII/English comments; if a file ever needs non-ASCII wide string literals (`L"..."`), it **must** use **UTF-8 with BOM** because project files do not pass `/utf-8` to MSVC.
 - **Existing Legacy Files:** Preserve the file's existing encoding and BOM state—never add a UTF-8 BOM to a BOM-less legacy file, and never mix encodings within one file. Write all edits and `// author:` comments in legacy files using plain ASCII.
 - **Localization Files (`Utils/_*Text.cpp`, `Laptop/email.cpp`):** **Never strip the UTF-8 BOM** from files containing non-ASCII `L"..."` wide string literals; MSVC requires the BOM (without `/utf-8`) to compile localized text correctly.
+- **In-Game UI Text & Special Symbols:** Whenever adding control codes or special symbols (`\n`, `\t`, `|`, `NEWLINE_CHAR`, em/en-dashes `—`/`–`, bullets `•`, ellipsis `…`, curly quotes, etc.) to any in-game string, verify that both the target text renderer and the bitmap font translation table (`GetIndex()` / `CreateEnglishTransTable()` in `Standard Gaming Platform/Font.cpp`) recognize them. Unrecognized characters silently render as `'A'` (glyph index `0`), and control-code support varies by renderer (e.g., `\n` works in `FastHelp` tooltips, not in `DoMessageBox()` / `LineWrap()` / `ScreenMsg()`). Prefer plain ASCII punctuation (plus the target language's supported glyphs) unless verified in the renderer.
 
 ---
 

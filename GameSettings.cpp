@@ -2241,6 +2241,9 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.fAllowStrategicRadioMilitiaCall				= iniReader.ReadBoolean("Reinforcements Settings", "ALLOW_STRATEGIC_RADIO_MILITIA_CALL", true, false);
 	gGameExternalOptions.fMilitiaReinforcementsRespectRoamingRestrictions = iniReader.ReadBoolean("Reinforcements Settings", "MILITIA_REINFORCEMENTS_RESPECT_ROAMING_RESTRICTIONS", true, false);
 	gGameExternalOptions.fMilitiaReinforcementsReturnAfterBattle		= iniReader.ReadBoolean("Reinforcements Settings", "MILITIA_REINFORCEMENTS_RETURN_AFTER_BATTLE", false, false);
+	// sevenfm_AI: tactical HUD reinforcement indicators (0=off, 1=arrows, 2=arrows+turns, 3=full)
+	gGameExternalOptions.ubShowEnemyReinforcements						= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "SHOW_ENEMY_REINFORCEMENTS", 1, 0, 3);
+	gGameExternalOptions.ubShowMilitiaReinforcements					= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "SHOW_MILITIA_REINFORCEMENTS", 1, 0, 3);
 
 	//dnl ch68 090913 Don't allow permanent items removal from sector
 	gGameExternalOptions.fNoRemoveRandomSectorItems			= iniReader.ReadBoolean("Strategic GamePlay Settings", "NO_REMOVE_RANDOM_SECTOR_ITEMS", true, false);

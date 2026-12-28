@@ -54,6 +54,7 @@
 #include "ub_config.h"
 #endif
 #include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 
 
 //forward declarations of common classes to eliminate includes
@@ -1661,7 +1662,8 @@ UINT8 NPCConsiderQuote( UINT8 ubNPC, UINT8 ubMerc, UINT8 ubApproach, UINT8 ubQuo
 	{
 #ifdef JA2TESTVERSION
 		//Add entry to the quest debug file
-		NpcRecordLogging( ubApproach, "Quest(%d:'%S') Must be in Progress, status is %d. %s", pNPCQuoteInfo->ubQuest, QuestDescText[ pNPCQuoteInfo->ubQuest ], gubQuest[pNPCQuoteInfo->ubQuest], (gubQuest[pNPCQuoteInfo->ubQuest] != QUESTINPROGRESS) ? "False, return" : "True" );
+		// sevenfm_AI: bounds-check QuestDescText access (ported from 1dot13)
+		NpcRecordLogging( ubApproach, "Quest(%d:'%S') Must be in Progress, status is %d. %s", pNPCQuoteInfo->ubQuest, QuestName( pNPCQuoteInfo->ubQuest ), gubQuest[pNPCQuoteInfo->ubQuest], (gubQuest[pNPCQuoteInfo->ubQuest] != QUESTINPROGRESS) ? "False, return" : "True" );
 #endif
 
 		if (pNPCQuoteInfo->ubQuest > QUEST_DONE_NUM)
@@ -2156,6 +2158,8 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 		}
 		if (pQuotePtr == NULL)
 		{
+			// sevenfm_AI: log NPC conversation when no special script record matched
+			CampaignLog::LogNpcConverse( ubNPC, ubMerc, bApproach, 0xFFFF );
 			// say random everyday quote
 			// do NOT set last quote said!
 			switch( bApproach )
@@ -2260,6 +2264,8 @@ void Converse( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT32 uiApproachData 
 		}
 		else
 		{
+			// sevenfm_AI: log NPC conversation with matched script record number
+			CampaignLog::LogNpcConverse( ubNPC, ubMerc, bApproach, ubRecordNum );
 #ifdef JA2BETAVERSION
 			if ( gfDisplayScreenMsgOnRecordUsage )
 			{
@@ -2808,9 +2814,13 @@ void TriggerNPCRecord( UINT8 ubTriggerNPC, UINT8 ubTriggerNPCRec )
 	if (EnsureQuoteFileLoaded( ubTriggerNPC ) == FALSE)
 	{
 		DebugQuestInfo(String("TriggerNPCRecord:error! file not loaded for %s <%d>", GetProfileNameS(ubTriggerNPC).c_str(), ubTriggerNPC));
+		// sevenfm_AI: log failed NPC trigger due to missing quote file
+		CampaignLog::LogNpcTrigger( ubTriggerNPC, ubTriggerNPCRec, TRIGGER_NPC, 0x0004 );
 		// error!!!
 		return;
 	}
+	// sevenfm_AI: log NPC record trigger
+	CampaignLog::LogNpcTrigger( ubTriggerNPC, ubTriggerNPCRec, TRIGGER_NPC, 0x0000 );
 	pQuotePtr = &(gpNPCQuoteInfoArray[ ubTriggerNPC ][ ubTriggerNPCRec ]);
 	if ( pQuotePtr->ubQuoteNum == IRRELEVANT )
 	{
@@ -2839,9 +2849,13 @@ void TriggerNPCRecordImmediately( UINT8 ubTriggerNPC, UINT8 ubTriggerNPCRec )
 	if (EnsureQuoteFileLoaded( ubTriggerNPC ) == FALSE)
 	{
 		DebugQuestInfo(String("TriggerNPCRecordImm:error! file not loaded for %s <%d>", GetProfileNameS(ubTriggerNPC).c_str(), ubTriggerNPC));
+		// sevenfm_AI: log failed immediate NPC trigger due to missing quote file
+		CampaignLog::LogNpcTrigger( ubTriggerNPC, ubTriggerNPCRec, TRIGGER_NPC, 0x0005 );
 		// error!!!
 		return;
 	}
+	// sevenfm_AI: log immediate NPC record trigger
+	CampaignLog::LogNpcTrigger( ubTriggerNPC, ubTriggerNPCRec, TRIGGER_NPC, 0x0001 );
 	pQuotePtr = &(gpNPCQuoteInfoArray[ ubTriggerNPC ][ ubTriggerNPCRec ]);
 	if ( pQuotePtr->ubQuoteNum == IRRELEVANT )
 	{

@@ -1438,6 +1438,8 @@ typedef struct
 	BOOLEAN fAllowStrategicRadioMilitiaCall;
 	BOOLEAN fMilitiaReinforcementsRespectRoamingRestrictions;
 	BOOLEAN fMilitiaReinforcementsReturnAfterBattle;
+	UINT8	ubShowEnemyReinforcements;
+	UINT8	ubShowMilitiaReinforcements;
 
 	BOOLEAN fNoRemoveRandomSectorItems;//dnl ch68 090913
 

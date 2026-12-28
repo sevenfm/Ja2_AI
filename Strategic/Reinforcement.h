@@ -58,7 +58,17 @@ UINT8 DoReinforcementAsPendingEnemy( INT16 sMapX, INT16 sMapY );
 UINT8 PullEnemyReinforcementWave( INT16 sMapX, INT16 sMapY, UINT8 ubMaxSoldiers, BOOLEAN fApplyArrivalAp );
 UINT8 NumFreeMilitiaSlots();
 void AddPossiblePendingMilitiaToBattle();
-GROUP* GetEnemyGroupInSector( INT16 sMapX, INT16 sMapY );
+
+namespace Reinforcements
+{
+	// Pulls eligible adjacent mobile enemy groups (stationary or heading into the battle sector)
+	// into (sBattleX, sBattleY), cancelling any stale arrival event and preserving ubPrevX/ubPrevY.
+	UINT8 PullAdjacentMobileEnemyGroups(
+		INT16 sBattleX,
+		INT16 sBattleY,
+		Reinforcements::Context eCtx,
+		BOOLEAN fMarkPending );
+}
 
 // Compatibility wrapper delegating to CanSectorReinforce(..., EnemyStationary, AutoResolve)
 BOOLEAN AllowReinforceSector( INT16 sSectorX, INT16 sSectorY, INT16 sNextSectorX, INT16 sNextSectorY );

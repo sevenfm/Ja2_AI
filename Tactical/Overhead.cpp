@@ -131,6 +131,7 @@
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
 #include "Feature/WireFencePathing/WireFencePathing.h"
 #include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 // travnik: invalidate the Squad Loadout availability cache when combat starts.
 #include "Feature/SquadLoadout/SquadLoadout.h"
 
@@ -4487,6 +4488,17 @@ void HandleNPCTeamMemberDeath( SOLDIERTYPE *pSoldierOld )
 
 	// sevenfm_AI: notify active campaign mod of soldier death
 	CampaignMod::OnSoldierDeath( pSoldierOld );
+
+	// sevenfm_AI: log profiled NPC/RPC/merc death in the in-save campaign log
+	if ( pSoldierOld != NULL && pSoldierOld->ubProfile != NO_PROFILE )
+	{
+		UINT8 ubAttackerProfile = NO_PROFILE;
+		if ( pSoldierOld->ubAttackerID != NOBODY && pSoldierOld->ubAttackerID < TOTAL_SOLDIERS && MercPtrs[pSoldierOld->ubAttackerID] != NULL )
+		{
+			ubAttackerProfile = MercPtrs[pSoldierOld->ubAttackerID]->ubProfile;
+		}
+		CampaignLog::LogNpcDied( pSoldierOld->ubProfile, pSoldierOld->bTeam, ubAttackerProfile );
+	}
 
 	// Flugente: backgrounds
 	if (pSoldierOld->HasBackgroundFlag(BACKGROUND_GLOBALOYALITYLOSSONDEATH))

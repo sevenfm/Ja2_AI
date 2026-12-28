@@ -50,6 +50,9 @@ typedef struct
 } FontManager;
 
 FontManager *pFManager;
+// sevenfm_AI: O(1) reverse character->glyph lookup built once at startup (ported from 1dot13)
+static INT16 *gpGlyphByCharacter = NULL;
+static UINT32 guiGlyphByCharacterSize = 0;
 HVOBJECT	FontObjs[MAX_FONTS];
 INT32		FontsLoaded=0;
 
@@ -715,24 +718,10 @@ UINT16 GetFontHeight(INT32 FontNum)
 //*****************************************************************************
 INT16 GetIndex(CHAR16 siChar)
 {
-	UINT16 *pTrav;
-	UINT16 ssCount=0;
-	UINT16	usNumberOfSymbols = pFManager->pTranslationTable->usNumberOfSymbols;
-
-//inshy: We don't need anymore ANSI convertation to UNICODE.
-//siChar = GetUnicodeChar(siChar);
-
-	// search the Translation Table and return the index for the font
-	pTrav = pFManager->pTranslationTable->DynamicArrayOf16BitValues;
-	while (ssCount < usNumberOfSymbols )
-	{
-		if (siChar == *pTrav)
-		{
-		return ssCount;
-	}
-		ssCount++;
-		pTrav++;
-	}
+	// sevenfm_AI: O(1) lookup via precomputed reverse glyph table (ported from 1dot13)
+	const UINT16 usChar = (UINT16)siChar;
+	if ( gpGlyphByCharacter != NULL && usChar < guiGlyphByCharacterSize && gpGlyphByCharacter[usChar] != -1 )
+		return gpGlyphByCharacter[usChar];
 
 	// If here, present warning and give the first index
 	DbgMessage(TOPIC_FONT_HANDLER, DBG_LEVEL_0, String("Error: Invalid character given %d", siChar));
@@ -1342,6 +1331,35 @@ UINT8 uiPixelDepth;
 	pTransTab->usNumberOfSymbols = pTransTable->usNumberOfSymbols;
 	pTransTab->DynamicArrayOf16BitValues = pTransTable->DynamicArrayOf16BitValues;
 
+	// sevenfm_AI: build reverse glyph lookup table once; walk backwards so first glyph wins for duplicates (ported from 1dot13)
+	if ( gpGlyphByCharacter != NULL )
+	{
+		MemFree( gpGlyphByCharacter );
+		gpGlyphByCharacter = NULL;
+		guiGlyphByCharacterSize = 0;
+	}
+	UINT32 uiMaxChar = 0;
+	for ( INT32 i = 0; i < (INT32)pTransTab->usNumberOfSymbols; ++i )
+	{
+		const UINT16 usChar = pTransTab->DynamicArrayOf16BitValues[i];
+		if ( (UINT32)usChar >= uiMaxChar )
+			uiMaxChar = (UINT32)usChar + 1;
+	}
+	if ( uiMaxChar > 0 )
+	{
+		gpGlyphByCharacter = (INT16 *)MemAlloc( uiMaxChar * sizeof(INT16) );
+		if ( gpGlyphByCharacter == NULL )
+			return FALSE;
+		guiGlyphByCharacterSize = uiMaxChar;
+		for ( UINT32 j = 0; j < guiGlyphByCharacterSize; ++j )
+			gpGlyphByCharacter[j] = -1;
+		for ( INT32 i = (INT32)pTransTab->usNumberOfSymbols - 1; i >= 0; --i )
+		{
+			const UINT16 usChar = pTransTab->DynamicArrayOf16BitValues[i];
+			gpGlyphByCharacter[usChar] = (INT16)i;
+		}
+	}
+
 	// Mark all font slots as empty
 	for(count=0; count < MAX_FONTS; count++)
 		FontObjs[count]=NULL;
@@ -1378,6 +1396,13 @@ void ShutdownFontManager(void)
 //*****************************************************************************
 void DestroyEnglishTransTable( void )
 {
+	// sevenfm_AI: release reverse glyph lookup table (ported from 1dot13)
+	if ( gpGlyphByCharacter != NULL )
+	{
+		MemFree( gpGlyphByCharacter );
+		gpGlyphByCharacter = NULL;
+		guiGlyphByCharacterSize = 0;
+	}
 	if(pFManager)
 	{
 		if (pFManager->pTranslationTable != NULL)
@@ -1907,8 +1932,8 @@ FontTranslationTable *CreateEnglishTransTable(	)
 	//temp++;
 	//*temp = FONT_GLYPH_TARGET_NONE;
 
-	// 200
-	
+	// sevenfm_AI: only the populated part of the allocated table defines glyphs (ported from 1dot13)
+	pTable->usNumberOfSymbols = (UINT16)(temp - pTable->DynamicArrayOf16BitValues);
 	return pTable;
 }
 

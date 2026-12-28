@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "Feature/SaveSections/SaveSections.h"
+#include "Feature/CampaignLog/CampaignLog.h"
 #include "Feature/CampaignMod/CampaignMod.h"
 #include "Feature/Reinforcements/ReinforcementState.h"
 #include "Feature/InteractiveActions/InteractiveActions.h"
@@ -37,6 +38,8 @@ namespace
 		{ SAVE_SECTION_INTERACTIVE_ACTIONS, InteractiveActions::SaveSection, InteractiveActions::LoadSection, InteractiveActions::ResetSection },
 		// sevenfm_AI: persist active campaign mod state (0 bytes written in vanilla mode)
 		{ SAVE_SECTION_CAMPAIGN_MOD, CampaignMod::WriteSaveSection, CampaignMod::ReadSaveSection, CampaignMod::ResetSaveSection },
+		// sevenfm_AI: persist compact campaign quest/NPC event history and VFS/build metadata
+		{ SAVE_SECTION_CAMPAIGN_LOG, CampaignLog::WriteSaveSection, CampaignLog::ReadSaveSection, CampaignLog::ResetSaveSection },
 		{ SAVE_SECTION_INVALID, NULL, NULL, NULL },	// travnik: терминатор реестра
 	};
 

@@ -50,6 +50,8 @@ extern BOOLEAN		gfCapturingVideo;
 // function prototypes
 void SGPExit(void);
 void ShutdownWithErrorBox(CHAR8 *pcMessage);
+// sevenfm_AI: expose resolved VFS_CONFIG_INI list for campaign save diagnostics
+void GetVFSConfigIniList(CHAR8 *szOut, UINT32 uiOutSize);
 
 #ifdef __cplusplus
 }
