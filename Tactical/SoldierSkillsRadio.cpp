@@ -1122,6 +1122,22 @@ BOOLEAN IsArtilleryAmmoAllowed( UINT8 ubAmmoIndex )
 	return usItem != 0 && ItemIsMortarShell( usItem );
 }
 
+// sevenfm_AI: check if at least one militia artillery shell type is enabled, unlocked, exists and is affordable
+static BOOLEAN HasAnyAvailableMilitiaArtilleryAmmo()
+{
+	for ( UINT8 i = 0; i < ARTILLERY_AMMO_MAX; ++i )
+	{
+		if ( !IsArtilleryAmmoAllowed( i ) )
+			continue;
+
+		UINT32 uiCost = GetArtilleryAmmoCost( i );
+		if ( uiCost == 0 || LaptopSaveInfo.iCurrentBalance >= (INT32)uiCost )
+			return TRUE;
+	}
+
+	return FALSE;
+}
+
 BOOLEAN SOLDIERTYPE::OrderArtilleryStrike( UINT32 usSectorNr, INT32 sTargetGridNo, UINT8 bTeam, INT8 bAmmoIndex )
 {
 	if ( !CanUseSkill(SKILLS_RADIO_ARTILLERY, TRUE) )
@@ -1257,12 +1273,7 @@ BOOLEAN SOLDIERTYPE::OrderArtilleryStrike( UINT32 usSectorNr, INT32 sTargetGridN
 			return FALSE;
 		}
 
-		// send a signal shell at first. This marks the area that the shells will come in
-		ArtilleryStrike( usSignalShellIndex, this->ubID + 2, sStartingGridNo, sTargetGridNo );
-
-		// we just 'plant' the mortar shells as bombs. We time them so that they will be fired at the beginning of the next turn
-		// for every 'wave' of shells, we just plant one and then clone them when firing
-		// create mortar shell item
+		// sevenfm_AI: resolve and validate mortar shell before firing signal shell
 		OBJECTTYPE shellobj;
 		// sevenfm: find first mortar shell item instead of using hardcoded item
 		UINT16 usMortarItem = 0;
@@ -1294,9 +1305,17 @@ BOOLEAN SOLDIERTYPE::OrderArtilleryStrike( UINT32 usSectorNr, INT32 sTargetGridN
 
 		if (usMortarItem == 0 || !ItemIsMortarShell(usMortarItem))
 		{
-			ScreenMsg(FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_NO_MORTAR_SHELL]);
+			if ( this->bTeam == OUR_TEAM )
+				ScreenMsg(FONT_ORANGE, MSG_INTERFACE, New113Message[MSG113_NO_MORTAR_SHELL]);
 			return FALSE;
 		}
+
+		// send a signal shell at first. This marks the area that the shells will come in
+		ArtilleryStrike( usSignalShellIndex, this->ubID + 2, sStartingGridNo, sTargetGridNo );
+
+		// we just 'plant' the mortar shells as bombs. We time them so that they will be fired at the beginning of the next turn
+		// for every 'wave' of shells, we just plant one and then clone them when firing
+		// create mortar shell item
 
 		// the militia strike costs money
 		if ( uiArtilleryCost > 0 )
@@ -2609,6 +2628,10 @@ BOOLEAN IsValidArtilleryOrderSector( INT16 sSectorX, INT16 sSectorY, INT8 bSecto
 
 		// cannot fire if artillery was used recently
 		if ( GetWorldTotalMin( ) < pSectorInfo->uiTimeAIArtillerywasOrdered + gSkillTraitValues.bVOArtillerySectorFrequency )
+			return FALSE;
+
+		// sevenfm_AI: require at least one enabled, unlocked and affordable militia shell type
+		if ( !HasAnyAvailableMilitiaArtilleryAmmo() )
 			return FALSE;
 	}
 	else if ( bTeam == OUR_TEAM )

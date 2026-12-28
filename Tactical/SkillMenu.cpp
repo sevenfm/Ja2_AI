@@ -812,7 +812,13 @@ ArtilleryTeam::Functions( UINT32 aVal )
 	GetSoldier( &pSoldier, gusSelectedSoldier );
 
 	if ( pSoldier == NULL || !pSoldier->CanUseSkill(SKILLS_RADIO_ARTILLERY, TRUE) )
+	{
+		// sevenfm_AI: close parent popups on early return so they do not stay stuck open
+		gArtillerySector.Cancel();
+		gSkillSelection.Cancel();
+		gTraitSelection.Cancel();
 		return;
+	}
 	
 	pSoldier->OrderArtilleryStrike(usSector, sTraitsMenuTargetGridNo, (UINT8)(aVal));
 
@@ -855,7 +861,8 @@ ArtilleryAmmo::Setup( UINT32 aVal )
 			pOption = new POPUP_OPTION(&std::wstring( pStr ), new popupCallbackFunction<void, UINT32>( &Wrapper_Function_ArtilleryAmmo, i ) );
 
 			// grey out if disabled, not unlocked by progress, no such shell, or we cannot afford it
-			if ( !IsArtilleryAmmoAllowed( i ) || LaptopSaveInfo.iCurrentBalance < (INT32)uiCost )
+			// sevenfm_AI: allow free ($0) shells even when player balance is negative, matching OrderArtilleryStrike()
+			if ( !IsArtilleryAmmoAllowed( i ) || ( uiCost > 0 && LaptopSaveInfo.iCurrentBalance < (INT32)uiCost ) )
 			{
 				pOption->setAvail(new popupCallbackFunction<bool,void*>( &Popup_OptionOff, NULL ));
 			}
@@ -886,7 +893,14 @@ ArtilleryAmmo::Functions( UINT32 aVal )
 	GetSoldier( &pSoldier, gusSelectedSoldier );
 
 	if ( pSoldier == NULL || !pSoldier->CanUseSkill(SKILLS_RADIO_ARTILLERY, TRUE) )
+	{
+		// sevenfm_AI: close parent popups on early return so they do not stay stuck open
+		gArtilleryTeam.Cancel();
+		gArtillerySector.Cancel();
+		gSkillSelection.Cancel();
+		gTraitSelection.Cancel();
 		return;
+	}
 
 	pSoldier->OrderArtilleryStrike(usSector, sTraitsMenuTargetGridNo, MILITIA_TEAM, (INT8)aVal);
 
