@@ -88,6 +88,16 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Trap:** When `BeginTeamTurn()` wraps past `LAST_TEAM`, it sets `ubTeam = OUR_TEAM` and `gTacticalStatus.ubCurrentTeam = OUR_TEAM` *before* calling `EndTurnEvents()`, and afterward unconditionally runs `EVENT_BeginMercTurn()` + `StartPlayerTeamTurn()` using the local `ubTeam`. If anything inside `EndTurnEvents()` calls `AllTeamsLookForAll(TRUE)` or triggers a turn-based interrupt (e.g., `DecaySmokeEffects()` or `RaiseZombies()`), `StartInterrupt()` starts an AI hidden interrupt (`gfHiddenInterrupt = TRUE`, `gubOutOfTurnPersons = 1`, `ubCurrentTeam = ENEMY_TEAM`, enemy `SOLDIER_UNDERAICONTROL = 1`), and `StartPlayerTeamTurn()` immediately overwrites `ubCurrentTeam` back to `OUR_TEAM` and unlocks the UI without ending the interrupt. The orphaned `gfHiddenInterrupt = TRUE` then causes every subsequent stance change in `Soldier Ani.cpp:2716` (`if (gfHiddenInterrupt)`) to lock the UI with a 25-second clock.
 - **Check:** Any sighting/visibility update triggered during between-turns maintenance (`EndTurnEvents`) must pass `FALSE`/`NO_INTERRUPTS` to `AllTeamsLookForAll()` when `INCOMBAT`, and `EndTurnEvents()` must keep `InterruptsAllowed = FALSE`. Never check `gfHiddenInterrupt` to lock player UI without also checking `gTacticalStatus.ubCurrentTeam != OUR_TEAM`.
 
+### `InitNewGame()` Runs Twice (`gubScreenCount == 0` and `1`) — Unconditional Resets Wipe New-Game State
+- **Where:** `Strategic/Game Init.cpp:444-465, 716`, `Feature/SaveSections/`, `Feature/CampaignMod/`, `Feature/ContainerLoot/`
+- **Trap:** Starting a new game invokes `InitNewGame(TRUE)` (`gubScreenCount == 0`) before entering the starting Laptop, and then invokes `InitNewGame(FALSE)` (`gubScreenCount == 1`) when exiting the Laptop after hiring initial mercs. Calling `SaveSections::ResetAll()` or resetting feature state unconditionally in `InitNewGame()` silently wipes everything initialized in Pass 1 or during initial merc hiring (e.g., `CampaignMod` save state, `CampaignLog` snapshot, `ContainerLoot` seed).
+- **Check:** Guard one-shot campaign resets in `InitNewGame()` with `if (fReset || gubScreenCount == 0)`.
+
+### `TileIsOutOfBounds(0) == FALSE` & `InitHelicopterEntranceByMercs()` Droppoint Ordering
+- **Where:** `gamescreen.cpp:1217-1231`, `Tactical/Merc Hiring.cpp:524-565`, `Feature/InitialInventory/InitialInventoryOptimizer.cpp`
+- **Trap:** `TileIsOutOfBounds(0)` returns `FALSE` (`0` is tile `(0, 0)`, an unreachable map corner). If `WarpGameTime()` fires `MercArrivesCallback()` before `SetHelicopterDroppoint()` sets `gsGridNoSweetSpot` (or any placement code checks only `!TileIsOutOfBounds(sGridNo)`), items land at unreachable grid `0` with `WORLD_ITEM_REACHABLE` cleared. Moreover, `gGameExternalOptions.iInitialMercArrivalLocation` is INI-only (never serialized in `.sav`), so runtime mutations from Lua reset on save reload unless restored in post-load hooks.
+- **Check:** Reject `sGridNo <= 0` (not just `TileIsOutOfBounds(sGridNo)`), keep `SetHelicopterDroppoint()` before `WarpGameTime()`, and restore runtime-mutated `GAME_EXTERNAL_OPTIONS` fields in post-load hooks.
+
 ---
 
 ## 4. Build Configurations & Legacy File Traps
@@ -204,6 +214,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
 - **Where:** `Standard Gaming Platform/input.cpp:934-977`, `Strategic/mapscreen.cpp:6842-6857`
 - **Trap:** `gfCtrlState` holds `CTRL_DOWN` (`0x04`) and `gfAltState` holds `ALT_DOWN` (`0x02`), neither of which equals `TRUE` (`1`). Therefore `KeyChange()` always falls through to the unshifted `gsKeyTranslationTable[ubKey]`, queuing e.g. `KEY_DOWN, 'r'` when `Ctrl+R` is pressed. Any hotkey polled via `IsKeyPressed()` *before* `DequeueEvent()` without consuming the event will also trigger unguarded `case '<letter>':` handlers (e.g., `case 'r':` calls `ToggleMobileFilter()` because it does not check `!fCtrl`).
 - **Check:** Dispatch new MapScreen/Tactical hotkeys inside `DequeueEvent()` (or explicitly guard colliding `case` branches with `!fCtrl && !fAlt` and check `!gfCurrentStringInputState`).
+
+### `SECTOR(0, 0) == -17` Out-of-Bounds `SectorInfo[]` Indexing
+- **Where:** `Strategic/Strategic AI.cpp:1533-1571`, `Strategic/StrategicMap.h` (`SECTOR`)
+- **Trap:** `SECTOR(x, y)` expands to `(x - 1) + 16 * (y - 1)`. When `Mod_Settings.ini` disables a sector coordinate with `(0, 0)` (e.g., `WEAPON_CACHE_1..5 = 0, 0`), `SECTOR(0, 0)` evaluates to `-17`, indexing before `SectorInfo[0]`.
+- **Check:** Always validate `x >= 1 && x <= 16 && y >= 1 && y <= 16` before indexing `SectorInfo[SECTOR(x, y)]` with INI-sourced coordinates.
 
 ---
 
