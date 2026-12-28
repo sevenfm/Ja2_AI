@@ -1,11 +1,14 @@
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <stack>
 #include <string>
 
 #include "Feature/Legion2/Legion2Config.h"
 
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
+#include <vfs/Core/vfs.h>
+#include <vfs/Core/vfs_file_raii.h>
 #include "aim.h"
 #include "Animation Data.h"
 #include "FileMan.h"
@@ -362,9 +365,8 @@ namespace Legion2
 		}
 	}
 
-	void ParseOptionsFromText(const char* szIniText, Legion2Options& out) noexcept
+	void MergeOptionsFromText(const char* szIniText, Legion2Options& out) noexcept
 	{
-		InitDefaultOptions(out);
 		if (szIniText == nullptr || szIniText[0] == '\0')
 		{
 			return;
@@ -427,43 +429,68 @@ namespace Legion2
 		}
 	}
 
+	void ParseOptionsFromText(const char* szIniText, Legion2Options& out) noexcept
+	{
+		InitDefaultOptions(out);
+		MergeOptionsFromText(szIniText, out);
+	}
+
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
 	BOOLEAN LoadOptionsFromVfs(Legion2Options& out)
 	{
 		InitDefaultOptions(out);
 
 		const char* const szFile = "Legion2_Options.ini";
-		if (!FileExists(const_cast<STR>(szFile)))
+		BOOLEAN fLoadedAny = FALSE;
+
+		// Merge Legion2_Options.ini bottom-to-top across all mounted VFS layers (same order as CIniReader),
+		// so overlay layers (e.g. Data-Legion2-BigMaps, Data-User) only need to specify keys they override.
+		vfs::CProfileStack* pProfs = getVFS()->getProfileStack();
+		if (pProfs != nullptr)
 		{
-			return FALSE;
+			std::stack<vfs::CVirtualProfile*> revOrder;
+			for (vfs::CProfileStack::Iterator it = pProfs->begin(); !it.end(); it.next())
+			{
+				revOrder.push(it.value());
+			}
+			while (!revOrder.empty())
+			{
+				vfs::CVirtualProfile* pProf = revOrder.top();
+				revOrder.pop();
+				if (pProf == nullptr)
+				{
+					continue;
+				}
+				vfs::IBaseFile* pBase = pProf->getFile(szFile);
+				if (pBase == nullptr || !pBase->implementsReadable())
+				{
+					continue;
+				}
+				try
+				{
+					vfs::COpenReadFile rfile(vfs::tReadableFile::cast(pBase));
+					const vfs::size_t uiSize = rfile->getSize();
+					if (uiSize == 0u || uiSize > 1024u * 1024u)
+					{
+						continue;
+					}
+					std::string buf(uiSize, '\0');
+					const vfs::size_t uiBytesRead = rfile->read(reinterpret_cast<vfs::Byte*>(&buf[0]), uiSize);
+					if (uiBytesRead > 0u)
+					{
+						buf.resize(uiBytesRead);
+						MergeOptionsFromText(buf.c_str(), out);
+						fLoadedAny = TRUE;
+					}
+				}
+				catch (...)
+				{
+					// Skip unreadable layer and continue merging remaining VFS profiles.
+				}
+			}
 		}
 
-		HWFILE hFile = FileOpen(const_cast<STR>(szFile), FILE_ACCESS_READ, FALSE);
-		if (!hFile)
-		{
-			return FALSE;
-		}
-
-		const UINT32 uiSize = FileGetSize(hFile);
-		if (uiSize == 0u || uiSize > 1024u * 1024u)
-		{
-			FileClose(hFile);
-			return FALSE;
-		}
-
-		std::string buf(uiSize, '\0');
-		UINT32 uiBytesRead = 0u;
-		const BOOLEAN fReadOk = FileRead(hFile, &buf[0], uiSize, &uiBytesRead);
-		FileClose(hFile);
-
-		if (!fReadOk || uiBytesRead == 0u)
-		{
-			return FALSE;
-		}
-
-		buf.resize(uiBytesRead);
-		ParseOptionsFromText(buf.c_str(), out);
-		return TRUE;
+		return fLoadedAny;
 	}
 
 	void ApplyEssentialExternalOptions(const Legion2Options& opt)

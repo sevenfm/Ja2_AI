@@ -11,6 +11,7 @@ namespace Legion2
 	// Pure line-based parser helpers (used by both game VFS loader and standalone unit tests).
 	// Resilient to missing ';' on comment lines (e.g. Legion2_Options.ini L126, prof031.ini L1).
 	void ParseOptionsFromText(const char* szIniText, Legion2Options& out) noexcept;
+	void MergeOptionsFromText(const char* szIniText, Legion2Options& out) noexcept;
 
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
 	// Load Legion2_Options.ini from VFS (falls back cleanly to defaults if missing).
