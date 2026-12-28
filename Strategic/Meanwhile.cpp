@@ -929,7 +929,7 @@ void DoneFadeOutMeanwhileOnceDone( )
 	else
 	{
 		#ifdef _DEBUG
-			LogAssertDiagnostic( "TrashWorld call: Meanwhile done fade out" );	// travnik: диагностическое логирование (не останавливает игру)
+			DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "TrashWorld call: Meanwhile done fade out" );
 		#endif
 		TrashWorld( );
 		// NB no world is loaded!

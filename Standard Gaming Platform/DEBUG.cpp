@@ -419,7 +419,9 @@ static sgp::Logger_ID GetAssertLoggerId()
 	return g_AssertLoggerId;
 }
 
-// travnik: пишем диагностику в Profiles\assert.log (тот же лог, что и ассерты), не останавливая игру
+// travnik: write diagnostics to Profiles\assert.log (the same log as assertions) without stopping the game
+namespace sgp
+{
 void LogAssertDiagnostic(const char* message)
 {
 	if (!message)
@@ -427,6 +429,7 @@ void LogAssertDiagnostic(const char* message)
 
 	sgp::Logger::LogInstance assertLog = SGP_LOG(GetAssertLoggerId());
 	assertLog << "{ " << GetTickCount() << " } DIAG: " << message << sgp::endl;
+}
 }
 
 
@@ -459,8 +462,8 @@ void _FailMessage(const char* message, unsigned lineNum, const char * functionNa
 	// travnik: пишем ассерт в Profiles\assert.log (всегда) и стек вызова в Profiles\stack_trace.log
 	{
 		sgp::Logger::LogInstance assertLog = SGP_LOG(GetAssertLoggerId());
-		// travnik: собираем строки через "\n" и завершаем одним sgp::endl - каждый sgp::endl
-		// освобождает мьютекс, а мы хотим писать всю запись под одним захватом
+		// travnik: build the lines with "\n" and finish with a single sgp::endl - each sgp::endl
+		// releases the mutex, and we want the whole record written under one lock
 		assertLog << "{ " << GetTickCount() << " } " << basicInformation.str() << "\n";
 		if (message)
 		{
