@@ -30,18 +30,18 @@ namespace Legion2
 		QUEST_SIERZANT          = 27,
 	};
 
-	// Remapped 1.13 fact IDs so 1.13 mobile-militia / Waldo heli repair do not collide with Legion 2 facts 369-376
-	// while remaining strictly inside gubFact[NUM_FACTS] (NUM_FACTS == 500; Legion 2 uses 369..481).
+	// Remapped 1.13 fact IDs so 1.13 mobile-militia / Waldo heli repair do not collide with Legion 2 facts 369-485
+	// while remaining strictly inside gubFact[NUM_FACTS] (NUM_FACTS == 500; Legion 2 uses 369..485, 486..499 are unused).
 	enum RemappedFactId
 	{
 		FACT_L2_MOBILE_RESTRICTIONS_VIEWED              = 430,
-		FACT_L2_HELI_DAMAGED_CAN_START_REPAIR           = 482,
-		FACT_L2_HELI_SERIOUSLY_DAMAGED_CAN_START_REPAIR = 483,
-		FACT_L2_GIVEN_ENOUGH_TO_REPAIR_HELI             = 484,
-		FACT_L2_GIVEN_ENOUGH_TO_SERIOUSLY_REPAIR_HELI   = 485,
-		FACT_L2_HELI_GIVEN_MONEY_CAN_START_REPAIR       = 486,
-		FACT_L2_HELI_CANT_START_REPAIR                  = 487,
-		FACT_L2_WALDO_MET                               = 488,
+		FACT_L2_HELI_DAMAGED_CAN_START_REPAIR           = 490,
+		FACT_L2_HELI_SERIOUSLY_DAMAGED_CAN_START_REPAIR = 491,
+		FACT_L2_GIVEN_ENOUGH_TO_REPAIR_HELI             = 492,
+		FACT_L2_GIVEN_ENOUGH_TO_SERIOUSLY_REPAIR_HELI   = 493,
+		FACT_L2_HELI_GIVEN_MONEY_CAN_START_REPAIR       = 494,
+		FACT_L2_HELI_CANT_START_REPAIR                  = 495,
+		FACT_L2_WALDO_MET                               = 496,
 	};
 
 	// Legion 2 campaign fact IDs (369..429, 431..460).

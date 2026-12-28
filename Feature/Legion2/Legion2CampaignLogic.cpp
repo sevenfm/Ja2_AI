@@ -590,8 +590,8 @@ namespace Legion2
 	{
 		RunCheckFactScript(usFact, ubProfileID);
 
-		// Legion 2 fact range 369..481 must not fall through to vanilla 1.13's colliding 369..376 switch cases.
-		if (usFact >= FACT_BILLY_DEAD && usFact <= 481u && usFact != FACT_L2_MOBILE_RESTRICTIONS_VIEWED)
+		// Legion 2 fact range 369..489 must not fall through to vanilla 1.13's colliding 369..376 / Waldo heli switch cases.
+		if (usFact >= FACT_BILLY_DEAD && usFact <= 489u && usFact != FACT_L2_MOBILE_RESTRICTIONS_VIEWED)
 		{
 			return TRUE;
 		}
@@ -837,7 +837,7 @@ namespace Legion2
 					gMercProfiles[MARIA].sSectorX = 12;
 					gMercProfiles[MARIA].sSectorY = MAP_ROW_G;
 					gMercProfiles[MARIA].bSectorZ = 0;
-					gMercProfiles[MARIA].usStrategicInsertionData = 16523;
+					gMercProfiles[MARIA].usStrategicInsertionData = (gWorldSectorX == 12 && gWorldSectorY == MAP_ROW_G && WORLD_COLS > 160) ? 34403 : 16523;
 					gMercProfiles[MARIA].ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
 					ChangeNpcToDifferentSector(MARIA, 12, MAP_ROW_G, 0);
 					ChangeNpcToDifferentSector(DIMITRI, 1, MAP_ROW_L, 0);
@@ -1496,6 +1496,14 @@ namespace Legion2
 			SetFactTrue(FACT_BILLY_DEAD);
 			AddHistoryToPlayersLog(HISTORY_OFFICER_KILL, SEC_K8, GetWorldTotalMin(), gWorldSectorX, gWorldSectorY);
 			PopulateBillyRevengeTroops();
+		}
+		else if (ubProf == KINGPIN) // Karlos
+		{
+			SetFactTrue(FACT_KARLOS_ZABITY);
+			if (gubQuest[2] == QUESTINPROGRESS)
+			{
+				EndQuest(2, gWorldSectorX, gWorldSectorY);
+			}
 		}
 		else if (ubProf == CHRIS)
 		{
