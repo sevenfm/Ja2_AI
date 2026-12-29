@@ -40,7 +40,7 @@ Do not rewrite, reformat, or refactor unrelated legacy logic unless explicitly i
 
 ---
 
-## 2. Dual-Dialect C++ Rules (MSVC v143 / VS2022)
+## 2. Dual-Dialect C++ Rules (MSVC v143 / VS2022, v145 / VS2026)
 
 ### A. New Feature Files (`.h` / `.cpp`) — ISO C++14
 - **Target Standard:** Full ISO C++14 (MSVC `v143` default, also compatible with `v141_xp`; legacy VS2013/`v120` workarounds are no longer required).
@@ -116,10 +116,12 @@ if ( CNewFeature::Evaluate( pEntity ) )
 ## 5. Project & Build File Rules
 
 - **Maintained Visual Studio Projects:**
-  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** is the sole maintained Visual Studio project set.
-  - When adding new `.h` / `.cpp` files, register them in the relevant **VS2022** `.vcxproj` and `.vcxproj.filters` files.
+  - **`*_VS2022.vcxproj` / `.vcxproj.filters`** (`PlatformToolset=v143`, `ja2_VS2022.sln`) is the **primary** maintained Visual Studio project set.
+  - **`*_VS2026.vcxproj` / `.vcxproj.filters`** (`PlatformToolset=v145`, `ja2_VS2026.sln`) is the **secondary** Visual Studio project set and **must be kept in sync** with VS2022.
+  - When adding or removing `.h` / `.cpp` files, register the change in the relevant **VS2022** `.vcxproj` and `.vcxproj.filters` files first, then run `python tools/sync_vs2026.py` (or mirror the exact file and `<Filter>` registration in the matching **VS2026** files) and verify parity with `python tools/sync_vs2026.py --check`.
+- **Portable Paths Only (No Local Machine Paths):** Do **not** commit machine-local `OutDir`, `IntDir`, `TargetName`, or third-party drive paths (e.g., `j:\...`, `c:\temp\...`, `..\..\JA2_Game`, Visual Leak Detector paths) into `*_VS2026.vcxproj` or modify existing VS2022 paths—use gitignored `*.vcxproj.user` or `.user.props` for local overrides.
 - **Minimal `.vcxproj` Edits:** Do **not** alter compiler flags, preprocessor definitions, `<LanguageStandard>`, or build configurations in project files.
-- **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files.
+- **File Registration Only:** The *only* permitted modification to `.vcxproj` and `.vcxproj.filters` files is registering newly created `.h` and `.cpp` feature files (and keeping `*_VS2026.*` synchronized with `*_VS2022.*`).
 
 ---
 
