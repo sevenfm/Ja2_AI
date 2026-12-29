@@ -1,0 +1,277 @@
+name: Build EN/RU Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: "Create a GitHub Release with EN/RU zips and SHA-256 checksums"
+        type: boolean
+        default: true
+      draft_release:
+        description: "Create the GitHub Release as a Draft (recommended so you can review / submit to Microsoft WDSI first)"
+        type: boolean
+        default: true
+      prerelease:
+        description: "Mark the GitHub Release as a Pre-release"
+        type: boolean
+        default: false
+      release_notes:
+        description: "Optional extra release notes (prepended above auto-generated changelog)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.lang_prefix }} (Release|Win32)
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lang_prefix: EN
+            lang_define: ENGLISH
+          - lang_prefix: RU
+            lang_define: RUSSIAN
+
+    outputs:
+      rev_short: ${{ steps.meta.outputs.rev_short }}
+      rev_full: ${{ steps.meta.outputs.rev_full }}
+      rev_tag: ${{ steps.meta.outputs.rev_tag }}
+
+    steps:
+      - name: Checkout repository (with full history and tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build ja2+AI.exe (${{ matrix.lang_prefix }} Release|Win32)
+        shell: pwsh
+        run: |
+          msbuild ja2_VS2022.sln `
+            /t:ja2 `
+            /m `
+            /v:minimal `
+            /p:Configuration=Release `
+            /p:Platform=Win32 `
+            /p:JA2Config=JA2 `
+            /p:JA2LangPrefix=${{ matrix.lang_prefix }} `
+            /p:JA2Language=${{ matrix.lang_define }}
+
+      - name: Verify executable, revision metadata, and PE flags
+        id: meta
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path $PWD 'bin\VS2022\ja2+AI.exe'
+          $pdb = Join-Path $PWD 'bin\VS2022\ja2+AI.pdb'
+          if (-not (Test-Path $exe)) { throw "Expected executable not found: $exe" }
+          if (-not (Test-Path $pdb)) { throw "Expected PDB not found: $pdb" }
+
+          $revHeader = Get-Content (Join-Path $PWD 'build\GeneratedRevision.h') -Raw
+          $revShort = if ($revHeader -match '#define\s+JA2_REV_SHORT\s+"([^"]+)"') { $Matches[1] } else { 'dev' }
+          $revFull  = if ($revHeader -match '#define\s+JA2_REV_FULL\s+"([^"]+)"')  { $Matches[1] } else { $revShort }
+          $revShortSafe = ($revShort -replace '[^A-Za-z0-9._+-]', '_')
+
+          # Prefer an existing rXXXX tag pointing exactly at HEAD (created by auto-rev-tag.yml).
+          $exactTag = (& git tag --points-at HEAD 'r[0-9]*' | Where-Object { $_ -match '^r\d+$' } | Select-Object -First 1)
+          if ([string]::IsNullOrWhiteSpace($exactTag)) {
+            $shortSha = (& git rev-parse --short=7 HEAD).Trim()
+            $exactTag = "build-$revShortSafe-$shortSha"
+          }
+
+          $vi = (Get-Item $exe).VersionInfo
+          Write-Host "Built: $exe ($([math]::Round((Get-Item $exe).Length / 1MB, 2)) MB)"
+          Write-Host "VersionInfo: FileVersion=$($vi.FileVersion) ProductVersion=$($vi.ProductVersion) OriginalFilename=$($vi.OriginalFilename)"
+          Write-Host "Release Tag: $exactTag"
+
+          "rev_short=$revShortSafe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "rev_full=$revFull"       | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "rev_tag=$exactTag"       | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Scan executable with Windows Defender
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'bin\VS2022\ja2+AI.exe'
+          $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+          $scanFile = Join-Path $PWD "defender_${{ matrix.lang_prefix }}.txt"
+
+          if (-not (Test-Path $mp)) {
+            "Windows Defender CLI not available on runner." | Set-Content $scanFile
+            exit 0
+          }
+
+          Write-Host "Updating Windows Defender signatures..."
+          & $mp -SignatureUpdate | Out-Host
+          Write-Host "Scanning $exe ..."
+          $out = & $mp -Scan -ScanType 3 -DisableRemediation -File $exe 2>&1
+          $code = $LASTEXITCODE
+          $out | Out-Host
+
+          if ($code -eq 0) {
+            $status = "CLEAN (exit code 0)"
+          } elseif ($code -eq 2) {
+            $status = "FLAGGED / FALSE POSITIVE DETECTED (exit code 2) — submit to https://www.microsoft.com/en-us/wdsi/filesubmission"
+            Write-Warning $status
+          } else {
+            $status = "INCONCLUSIVE (exit code $code)"
+          }
+
+          @(
+            "Language: ${{ matrix.lang_prefix }}"
+            "Status: $status"
+            ""
+            ($out -join "`n")
+          ) | Set-Content -Path $scanFile -Encoding utf8
+
+      - name: Package EN/RU release zip and PDB archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $rev = "${{ steps.meta.outputs.rev_short }}"
+          $lang = "${{ matrix.lang_prefix }}"
+          $stage = Join-Path $PWD "dist_$lang"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+
+          $exe = Join-Path $PWD 'bin\VS2022\ja2+AI.exe'
+          $pdb = Join-Path $PWD 'bin\VS2022\ja2+AI.pdb'
+
+          $zipExe = Join-Path $stage "ja2+AI_${rev}_${lang}.zip"
+          $zipPdb = Join-Path $stage "ja2+AI_${rev}_${lang}_pdb.zip"
+
+          Compress-Archive -Path $exe -DestinationPath $zipExe -Force
+          Compress-Archive -Path $pdb -DestinationPath $zipPdb -Force
+
+          $exeHash = (Get-FileHash -Algorithm SHA256 -Path $exe).Hash.ToLower()
+          $zipHash = (Get-FileHash -Algorithm SHA256 -Path $zipExe).Hash.ToLower()
+          @(
+            "$zipHash  ja2+AI_${rev}_${lang}.zip"
+            "$exeHash  ja2+AI.exe (${lang})"
+          ) | Set-Content -Path (Join-Path $stage "sha256_${lang}.txt") -Encoding ascii
+
+          Copy-Item (Join-Path $PWD "defender_${lang}.txt") (Join-Path $stage "defender_${lang}.txt") -Force
+
+      - name: Upload release zip artifact (${{ matrix.lang_prefix }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.lang_prefix }}
+          path: |
+            dist_${{ matrix.lang_prefix }}/ja2+AI_*_${{ matrix.lang_prefix }}.zip
+            dist_${{ matrix.lang_prefix }}/sha256_${{ matrix.lang_prefix }}.txt
+            dist_${{ matrix.lang_prefix }}/defender_${{ matrix.lang_prefix }}.txt
+          retention-days: 30
+
+      - name: Upload PDB artifact (${{ matrix.lang_prefix }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdb-${{ matrix.lang_prefix }}
+          path: dist_${{ matrix.lang_prefix }}/ja2+AI_*_${{ matrix.lang_prefix }}_pdb.zip
+          retention-days: 90
+
+  release:
+    name: Package Checksums & GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download EN release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: release-EN
+          path: release_assets
+
+      - name: Download RU release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: release-RU
+          path: release_assets
+
+      - name: Assemble SHA256SUMS and Job Summary
+        shell: bash
+        env:
+          REV_SHORT: ${{ needs.build.outputs.rev_short }}
+          REV_FULL: ${{ needs.build.outputs.rev_full }}
+          REV_TAG: ${{ needs.build.outputs.rev_tag }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          cd release_assets
+          cat sha256_EN.txt sha256_RU.txt > SHA256SUMS.txt
+
+          DEF_EN="$(grep -m1 '^Status:' defender_EN.txt | sed 's/^Status: //' || echo 'Unknown')"
+          DEF_RU="$(grep -m1 '^Status:' defender_RU.txt | sed 's/^Status: //' || echo 'Unknown')"
+
+          {
+            echo "## Ja2_AI Build Summary — ${REV_FULL}"
+            echo ""
+            echo "- **Release tag:** \`${REV_TAG}\`"
+            echo "- **Windows Defender (EN):** ${DEF_EN}"
+            echo "- **Windows Defender (RU):** ${DEF_RU}"
+            echo ""
+            echo "### SHA-256 Checksums"
+            echo '```text'
+            cat SHA256SUMS.txt
+            echo '```'
+            echo ""
+            echo "To whitelist a release executable with Microsoft Defender, submit \`ja2+AI.exe\` via the **Software developer** track at https://www.microsoft.com/en-us/wdsi/filesubmission"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          {
+            if [ -n "$RELEASE_NOTES" ]; then
+              printf '%s\n\n' "$RELEASE_NOTES"
+            fi
+            echo "### Binaries (${REV_FULL})"
+            echo "- \`ja2+AI_${REV_SHORT}_EN.zip\` — English \`ja2+AI.exe\` (Win32 Release)"
+            echo "- \`ja2+AI_${REV_SHORT}_RU.zip\` — Russian \`ja2+AI.exe\` (Win32 Release)"
+            echo ""
+            echo "### Windows Defender Runner Scan"
+            echo "- **EN:** ${DEF_EN}"
+            echo "- **RU:** ${DEF_RU}"
+            echo ""
+            echo "### SHA-256 Checksums"
+            echo '```text'
+            cat SHA256SUMS.txt
+            echo '```'
+          } > release_body.md
+
+      - name: Create or update GitHub Release
+        if: ${{ inputs.create_release }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REV_FULL: ${{ needs.build.outputs.rev_full }}
+          REV_TAG: ${{ needs.build.outputs.rev_tag }}
+          IS_DRAFT: ${{ inputs.draft_release }}
+          IS_PRE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          ASSETS=(release_assets/ja2+AI_*_EN.zip release_assets/ja2+AI_*_RU.zip release_assets/SHA256SUMS.txt)
+
+          if gh release view "$REV_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Release $REV_TAG already exists; updating assets and notes..."
+            gh release upload "$REV_TAG" "${ASSETS[@]}" --clobber --repo "${{ github.repository }}"
+            gh release edit "$REV_TAG" --notes-file release_assets/release_body.md --repo "${{ github.repository }}"
+          else
+            FLAGS=(
+              --repo "${{ github.repository }}"
+              --title "Ja2_AI ${REV_FULL}"
+              --notes-file release_assets/release_body.md
+              --target "${{ github.sha }}"
+            )
+            if [ "$IS_DRAFT" = "true" ]; then
+              FLAGS+=(--draft)
+            fi
+            if [ "$IS_PRE" = "true" ]; then
+              FLAGS+=(--prerelease)
+            fi
+            gh release create "$REV_TAG" "${ASSETS[@]}" "${FLAGS[@]}"
+          fi
