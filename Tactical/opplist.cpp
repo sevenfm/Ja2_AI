@@ -6443,6 +6443,9 @@ void TellPlayerAboutNoise(SOLDIERTYPE *pSoldier, UINT8 ubNoiseMaker, INT32 sGrid
 				UINT32 playResult = PlayJA2SampleFromFile(filename, RATE_11025, SoundVolume(HIGHVOLUME, pSoldier->sGridNo), 1, SoundDir(pSoldier->sGridNo));
 				if (playResult == SOUND_ERROR && gTauntsSettings.fTauntVoiceShowInfo)
 					ScreenMsg(FONT_MCOLOR_LTRED, MSG_INTERFACE, L"Noise: Failed to play taunt");
+				// sevenfm_AI: allow nearby militia to riposte after hostile voice taunt finishes
+				else if (playResult != SOUND_ERROR && ubNoiseMaker != NOBODY && strstr(filename, "\\RIPOSTE") == NULL)
+					EnemyTaunts::OnVoiceTauntPlayed(MercPtrs[ubNoiseMaker], playResult);
 			}
 			else
 			{

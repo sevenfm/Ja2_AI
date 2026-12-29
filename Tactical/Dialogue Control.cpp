@@ -3196,40 +3196,6 @@ void HandleDialogueEnd( FACETYPE *pFace )
 					}
 					DoMessageBox( MSG_BOX_BASIC_STYLE, sHelicopterRepairPromptText, guiCurrentScreen, ( UINT8 )MSG_BOX_FLAG_YESNO, OfferHelicopterRepairBoxCallBack, NULL );
 				}
-
-				// anv: after merc finishes his quote, we want enemy to answer
-				if ( gbUIHandlerID == DIALOGUE_TACTICAL_UI )
-				{
-					SOLDIERTYPE *pSoldier = FindSoldierByProfileID( gTacticalStatus.ubLastQuoteProfileNUm, FALSE );
-					if ( pSoldier )
-					{
-						UINT8 ubSeenEnemies[ MAX_NUM_SOLDIERS ];
-						UINT8 ubSeenEnemiesCnt = 0;
-						switch( gTacticalStatus.ubLastQuoteSaid )
-						{					
-							case QUOTE_CLOSE_CALL:					
-							case QUOTE_UNDER_HEAVY_FIRE:
-							case QUOTE_TAKEN_A_BREATING:
-								if( pSoldier->ubPreviousAttackerID != NOBODY && !( MercPtrs[pSoldier->ubPreviousAttackerID]->bDeafenedCounter > 0 ) )
-									PossiblyStartEnemyTaunt( MercPtrs[pSoldier->ubPreviousAttackerID], TAUNT_RIPOSTE, gTacticalStatus.ubLastQuoteProfileNUm );
-								break;
-							default:
-								// select random enemy, who we see, who sees us and isn't deaf
-								for(UINT8 cnt = gTacticalStatus.Team[ ENEMY_TEAM ].bFirstID; cnt <= gTacticalStatus.Team[ ENEMY_TEAM ].bLastID ; cnt++ )
-								{
-									if( MercPtrs[cnt] != NULL && MercPtrs[cnt]->aiData.bOppList[pSoldier->ubID] == SEEN_CURRENTLY 
-										&& MercPtrs[pSoldier->ubID]->aiData.bOppList[cnt] == SEEN_CURRENTLY && !( MercPtrs[cnt]->bDeafenedCounter > 0 ) )
-									{
-										ubSeenEnemies[ubSeenEnemiesCnt] = cnt; 
-										ubSeenEnemiesCnt++;
-									}
-								}
-								if( ubSeenEnemiesCnt > 0 )
-									PossiblyStartEnemyTaunt( MercPtrs[ubSeenEnemies[ Random(ubSeenEnemiesCnt) ]], TAUNT_RIPOSTE, gTacticalStatus.ubLastQuoteProfileNUm );
-								}
-								break;
-						}
-					}
 				break;
 
 			case DIALOGUE_NPC_UI:
@@ -3276,6 +3242,72 @@ void HandleDialogueEnd( FACETYPE *pFace )
 
 		}
 	}
+
+	// sevenfm_AI: begin - decouple riposte from TOPTION_SUBTITLES, fix uiTargetID, guard friendly fire, and include hostile civgroups
+	if ( gbUIHandlerID == DIALOGUE_TACTICAL_UI )
+	{
+		SOLDIERTYPE *pSoldier = FindSoldierByProfileID( gTacticalStatus.ubLastQuoteProfileNUm, FALSE );
+		if ( pSoldier != NULL && pSoldier->bActive && pSoldier->bInSector )
+		{
+			UINT8 ubSeenEnemies[ MAX_NUM_SOLDIERS ];
+			UINT8 ubSeenEnemiesCnt = 0;
+			switch( gTacticalStatus.ubLastQuoteSaid )
+			{
+				case QUOTE_CLOSE_CALL:
+				case QUOTE_UNDER_HEAVY_FIRE:
+				case QUOTE_TAKEN_A_BREATING:
+					if ( pSoldier->ubPreviousAttackerID != NOBODY && pSoldier->ubPreviousAttackerID < TOTAL_SOLDIERS )
+					{
+						SOLDIERTYPE *pAttacker = MercPtrs[ pSoldier->ubPreviousAttackerID ];
+						if ( pAttacker != NULL &&
+							pAttacker->bActive && pAttacker->bInSector &&
+							!( pAttacker->bDeafenedCounter > 0 ) &&
+							( pAttacker->bTeam == ENEMY_TEAM ||
+								( pAttacker->bTeam == CIV_TEAM && pAttacker->ubCivilianGroup != NON_CIV_GROUP && !pAttacker->aiData.bNeutral && gTauntsSettings.fTauntVoice ) ) )
+						{
+							PossiblyStartEnemyTaunt( pAttacker, TAUNT_RIPOSTE, pSoldier->ubID );
+						}
+					}
+					break;
+				default:
+					// select random hostile soldier who sees us, whom we see, and who isn't deaf
+					for ( UINT32 cnt = gTacticalStatus.Team[ ENEMY_TEAM ].bFirstID; cnt <= gTacticalStatus.Team[ ENEMY_TEAM ].bLastID; cnt++ )
+					{
+						SOLDIERTYPE *pHostile = MercPtrs[ cnt ];
+						if ( pHostile != NULL && pHostile->bActive && pHostile->bInSector &&
+							pHostile->aiData.bOppList[ pSoldier->ubID ] == SEEN_CURRENTLY &&
+							pSoldier->aiData.bOppList[ cnt ] == SEEN_CURRENTLY &&
+							!( pHostile->bDeafenedCounter > 0 ) &&
+							ubSeenEnemiesCnt < MAX_NUM_SOLDIERS )
+						{
+							ubSeenEnemies[ ubSeenEnemiesCnt++ ] = (UINT8)cnt;
+						}
+					}
+					if ( gTauntsSettings.fTauntVoice )
+					{
+						for ( UINT32 cnt = gTacticalStatus.Team[ CIV_TEAM ].bFirstID; cnt <= gTacticalStatus.Team[ CIV_TEAM ].bLastID; cnt++ )
+						{
+							SOLDIERTYPE *pHostile = MercPtrs[ cnt ];
+							if ( pHostile != NULL && pHostile->bActive && pHostile->bInSector &&
+								pHostile->ubCivilianGroup != NON_CIV_GROUP && !pHostile->aiData.bNeutral &&
+								pHostile->aiData.bOppList[ pSoldier->ubID ] == SEEN_CURRENTLY &&
+								pSoldier->aiData.bOppList[ cnt ] == SEEN_CURRENTLY &&
+								!( pHostile->bDeafenedCounter > 0 ) &&
+								ubSeenEnemiesCnt < MAX_NUM_SOLDIERS )
+							{
+								ubSeenEnemies[ ubSeenEnemiesCnt++ ] = (UINT8)cnt;
+							}
+						}
+					}
+					if ( ubSeenEnemiesCnt > 0 )
+					{
+						PossiblyStartEnemyTaunt( MercPtrs[ ubSeenEnemies[ Random( ubSeenEnemiesCnt ) ] ], TAUNT_RIPOSTE, pSoldier->ubID );
+					}
+					break;
+			}
+		}
+	}
+	// sevenfm_AI: end
 
 	TurnOffSectorLocator();
 

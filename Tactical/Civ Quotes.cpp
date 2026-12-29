@@ -141,6 +141,141 @@ UINT16	gusCivQuoteBoxHeight;
 // anv: store times, when enemy taunt will be finished (so they won't taunt 50 times / second)
 UINT32	uiTauntFinishTimes[ TOTAL_SOLDIERS ];
 
+// sevenfm_AI: begin - pending militia voice riposte after a hostile voice taunt finishes
+struct PENDING_MILITIA_RIPOSTE
+{
+	BOOLEAN fActive;
+	UINT8	ubMilitiaID;
+	UINT8	ubEnemyID;
+	UINT32	uiEnemySoundID;
+	UINT32	uiScheduledTime;
+};
+
+static PENDING_MILITIA_RIPOSTE gPendingMilitiaRiposte = { FALSE, NOBODY, NOBODY, SOUND_ERROR, 0 };
+
+static void ResetPendingMilitiaRiposte( void )
+{
+	gPendingMilitiaRiposte.fActive = FALSE;
+	gPendingMilitiaRiposte.ubMilitiaID = NOBODY;
+	gPendingMilitiaRiposte.ubEnemyID = NOBODY;
+	gPendingMilitiaRiposte.uiEnemySoundID = SOUND_ERROR;
+	gPendingMilitiaRiposte.uiScheduledTime = 0;
+}
+
+static void HandlePendingMilitiaRiposte( void )
+{
+	if ( !gPendingMilitiaRiposte.fActive )
+	{
+		return;
+	}
+
+	// Timeout safeguard in case a sound handle is stale or never finishes
+	if ( GetJA2Clock() - gPendingMilitiaRiposte.uiScheduledTime > 10000 )
+	{
+		ResetPendingMilitiaRiposte();
+		return;
+	}
+
+	if ( gPendingMilitiaRiposte.uiEnemySoundID != SOUND_ERROR &&
+		SoundIsPlaying( gPendingMilitiaRiposte.uiEnemySoundID ) )
+	{
+		return;
+	}
+
+	UINT8 ubMilitiaID = gPendingMilitiaRiposte.ubMilitiaID;
+	UINT8 ubEnemyID = gPendingMilitiaRiposte.ubEnemyID;
+	ResetPendingMilitiaRiposte();
+
+	if ( guiCurrentScreen != GAME_SCREEN )
+	{
+		return;
+	}
+
+	if ( ubMilitiaID >= TOTAL_SOLDIERS || ubMilitiaID == NOBODY )
+	{
+		return;
+	}
+
+	SOLDIERTYPE *pMilitia = MercPtrs[ ubMilitiaID ];
+	if ( pMilitia == NULL || !pMilitia->bActive || !pMilitia->bInSector ||
+		pMilitia->bTeam != MILITIA_TEAM || pMilitia->bSide != 0 ||
+		pMilitia->stats.bLife < OKLIFE || pMilitia->IsUnconscious() ||
+		pMilitia->bDeafenedCounter > 0 )
+	{
+		return;
+	}
+
+	UINT32 uiTargetID = ( ubEnemyID < TOTAL_SOLDIERS && MercPtrs[ ubEnemyID ] != NULL ) ? ubEnemyID : NOBODY;
+	PossiblyStartEnemyTaunt( pMilitia, TAUNT_RIPOSTE, uiTargetID, TRUE );
+}
+
+namespace EnemyTaunts
+{
+	void OnVoiceTauntPlayed( SOLDIERTYPE *pSpeaker, UINT32 uiSoundID )
+	{
+		if ( !gGameSettings.fOptions[ TOPTION_ALLOW_TAUNTS ] || !gTauntsSettings.fTauntVoice )
+		{
+			return;
+		}
+
+		if ( pSpeaker == NULL || !pSpeaker->bActive || !pSpeaker->bInSector || uiSoundID == SOUND_ERROR )
+		{
+			return;
+		}
+
+		// Only hostile speakers trigger militia ripostes (also prevents riposte chains)
+		BOOLEAN fHostileSpeaker = ( pSpeaker->bTeam == ENEMY_TEAM ) ||
+			( pSpeaker->bTeam == CIV_TEAM && pSpeaker->ubCivilianGroup != NON_CIV_GROUP && !pSpeaker->aiData.bNeutral );
+		if ( !fHostileSpeaker )
+		{
+			return;
+		}
+
+		// Do not queue another riposte while one is already waiting
+		if ( gPendingMilitiaRiposte.fActive )
+		{
+			return;
+		}
+
+		UINT32 uiNow = GetJA2Clock();
+		UINT8 ubSeenMilitia[ MAX_NUM_SOLDIERS ];
+		UINT8 ubSeenMilitiaCnt = 0;
+
+		for ( UINT32 cnt = gTacticalStatus.Team[ MILITIA_TEAM ].bFirstID; cnt <= gTacticalStatus.Team[ MILITIA_TEAM ].bLastID; cnt++ )
+		{
+			SOLDIERTYPE *pMilitia = MercPtrs[ cnt ];
+			if ( pMilitia != NULL && pMilitia->bActive && pMilitia->bInSector &&
+				pMilitia->bSide == 0 &&
+				pMilitia->stats.bLife >= OKLIFE && !pMilitia->IsUnconscious() &&
+				!( pMilitia->bDeafenedCounter > 0 ) &&
+				pMilitia->aiData.bOppList[ pSpeaker->ubID ] == SEEN_CURRENTLY &&
+				pSpeaker->aiData.bOppList[ cnt ] == SEEN_CURRENTLY &&
+				uiTauntFinishTimes[ cnt ] <= uiNow &&
+				ubSeenMilitiaCnt < MAX_NUM_SOLDIERS )
+			{
+				ubSeenMilitia[ ubSeenMilitiaCnt++ ] = (UINT8)cnt;
+			}
+		}
+
+		if ( ubSeenMilitiaCnt == 0 )
+		{
+			return;
+		}
+
+		if ( Random( 100 ) + 1 > gTauntsSettings.ubRiposteChance )
+		{
+			return;
+		}
+
+		gPendingMilitiaRiposte.fActive = TRUE;
+		gPendingMilitiaRiposte.ubMilitiaID = ubSeenMilitia[ Random( ubSeenMilitiaCnt ) ];
+		gPendingMilitiaRiposte.ubEnemyID = pSpeaker->ubID;
+		gPendingMilitiaRiposte.uiEnemySoundID = uiSoundID;
+		gPendingMilitiaRiposte.uiScheduledTime = uiNow;
+	}
+}
+// sevenfm_AI: end
+
 TAUNT_VALUES zApplicableTaunts[NUM_TAUNT];
 
 //--------------------------------------------------------------
@@ -872,6 +1007,9 @@ UINT16 DetermineCivQuoteEntry( SOLDIERTYPE *pCiv, UINT16 *pubCivHintToUse, BOOLE
 
 void HandleCivQuote( )
 {
+	// sevenfm_AI: fire pending militia voice riposte once the hostile voice taunt finishes
+	HandlePendingMilitiaRiposte();
+
 	if ( gCivQuoteData.bActive )
 	{
 		// Check for min time....
@@ -1012,6 +1150,9 @@ void StartCivQuote( SOLDIERTYPE *pCiv )
 
 void InitCivQuoteSystem( )
 {
+	// sevenfm_AI: clear any pending militia voice riposte
+	ResetPendingMilitiaRiposte();
+
 	memset( &gCivQuotes, 0, sizeof( gCivQuotes ) );  //Not used 
 
 	memset( &gCivQuoteData, 0, sizeof( gCivQuoteData ) );
@@ -1043,6 +1184,8 @@ BOOLEAN LoadCivQuotesFromLoadGameFile( HWFILE hFile )
 
 	// anv: reset uiTauntFinishTimes after game is loaded (so enemies can taunt after guiBaseJA2Clock is decreased)
 	memset( &uiTauntFinishTimes, 0, sizeof( uiTauntFinishTimes ) );
+	// sevenfm_AI: clear any pending militia voice riposte on load
+	ResetPendingMilitiaRiposte();
 
 	FileRead( hFile, &gCivQuotes, sizeof( gCivQuotes ), &uiNumBytesRead );
 	if( uiNumBytesRead != sizeof( gCivQuotes ) )
@@ -2377,12 +2520,19 @@ BOOLEAN PlayVoiceTaunt(SOLDIERTYPE *pCiv, TAUNTTYPE iTauntType, SOLDIERTYPE *pTa
 		}
 
 		// play voice taunt
-		if (PlayJA2SampleFromFile(filename, RATE_11025, SoundVolume(bVolume, pCiv->sGridNo), 1, SoundDir(pCiv->sGridNo)) == SOUND_ERROR)
+		UINT32 uiSoundID = PlayJA2SampleFromFile(filename, RATE_11025, SoundVolume(bVolume, pCiv->sGridNo), 1, SoundDir(pCiv->sGridNo));
+		if (uiSoundID == SOUND_ERROR)
 		{
 			if (gTauntsSettings.fTauntVoiceShowInfo)
 				ScreenMsg(FONT_MCOLOR_LTRED, MSG_INTERFACE, L"Failed to play taunt");
 
 			return FALSE;
+		}
+
+		// sevenfm_AI: allow nearby militia to riposte after hostile voice taunt finishes
+		if (!fRadioTaunt && iTauntType != TAUNT_RIPOSTE)
+		{
+			EnemyTaunts::OnVoiceTauntPlayed(pCiv, uiSoundID);
 		}
 	}
 

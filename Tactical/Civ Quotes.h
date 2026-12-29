@@ -161,6 +161,12 @@ void ShowTauntPopupBox( SOLDIERTYPE *pCiv, STR16 gzTauntQuote );
 // sevenfm: voice taunts
 BOOLEAN PlayVoiceTaunt(SOLDIERTYPE *pCiv, TAUNTTYPE iTauntType, SOLDIERTYPE *pTarget);
 
+// sevenfm_AI: militia voice riposte hook
+namespace EnemyTaunts
+{
+	void OnVoiceTauntPlayed( SOLDIERTYPE *pSpeaker, UINT32 uiSoundID );
+}
+
 void InitCivQuoteSystem( );
 
 void StartCivQuote( SOLDIERTYPE *pCiv );
