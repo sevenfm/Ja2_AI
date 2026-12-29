@@ -4,11 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       create_release:
-        description: "Create a GitHub Release with EN/RU zips and SHA-256 checksums"
-        type: boolean
-        default: true
-      draft_release:
-        description: "Create the GitHub Release as a Draft (recommended so you can review / submit to Microsoft WDSI first)"
+        description: "Publish a GitHub Release with EN/RU zips and SHA-256 checksums"
         type: boolean
         default: true
       prerelease:
@@ -243,23 +239,22 @@ jobs:
             echo '```'
           } > release_body.md
 
-      - name: Create or update GitHub Release
+      - name: Publish GitHub Release
         if: ${{ inputs.create_release }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REV_FULL: ${{ needs.build.outputs.rev_full }}
           REV_TAG: ${{ needs.build.outputs.rev_tag }}
-          IS_DRAFT: ${{ inputs.draft_release }}
           IS_PRE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
           ASSETS=(release_assets/ja2+AI_*_EN.zip release_assets/ja2+AI_*_RU.zip release_assets/SHA256SUMS.txt)
 
           if gh release view "$REV_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "Release $REV_TAG already exists; updating assets and notes..."
+            echo "Release $REV_TAG already exists; updating assets and publishing..."
             gh release upload "$REV_TAG" "${ASSETS[@]}" --clobber --repo "${{ github.repository }}"
-            gh release edit "$REV_TAG" --notes-file release_assets/release_body.md --repo "${{ github.repository }}"
+            gh release edit "$REV_TAG" --draft=false --notes-file release_assets/release_body.md --repo "${{ github.repository }}"
           else
             FLAGS=(
               --repo "${{ github.repository }}"
@@ -267,9 +262,6 @@ jobs:
               --notes-file release_assets/release_body.md
               --target "${{ github.sha }}"
             )
-            if [ "$IS_DRAFT" = "true" ]; then
-              FLAGS+=(--draft)
-            fi
             if [ "$IS_PRE" = "true" ]; then
               FLAGS+=(--prerelease)
             fi
