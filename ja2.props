@@ -5,6 +5,16 @@
     <JA2Config>JA2</JA2Config>
     <JA2LangPrefix>EN</JA2LangPrefix>
     <JA2Language>ENGLISH</JA2Language>
+    <!-- travnik: имя сборки и каталог вывода главного .exe — отдельно по конфигурациям.
+         Пустое значение = подстановка дефолта, поэтому эти макросы можно переопределить
+         из ja2_Local.props (не отслеживается git), переменной окружения или ключом /p:.
+         Каталог задаётся без завершающего '\' (его добавляет .vcxproj). -->
+    <JA2NameDebug Condition="'$(JA2NameDebug)'==''">Ja2+AI_debug</JA2NameDebug>
+    <JA2NameRelease Condition="'$(JA2NameRelease)'==''">Ja2+AI</JA2NameRelease>
+    <JA2NameReleaseDebug Condition="'$(JA2NameReleaseDebug)'==''">Ja2+AI_release_debug</JA2NameReleaseDebug>
+    <JA2OutDirDebug Condition="'$(JA2OutDirDebug)'==''">$(SolutionDir)bin\VS2026</JA2OutDirDebug>
+    <JA2OutDirRelease Condition="'$(JA2OutDirRelease)'==''">$(SolutionDir)bin\VS2026</JA2OutDirRelease>
+    <JA2OutDirReleaseDebug Condition="'$(JA2OutDirReleaseDebug)'==''">$(SolutionDir)bin\VS2026</JA2OutDirReleaseDebug>
   </PropertyGroup>
   <PropertyGroup>
     <_PropertySheetDisplayName>ja2</_PropertySheetDisplayName>
@@ -48,4 +58,9 @@
       <PreprocessorDefinitions>JA2EDITOR;JA2BETAVERSION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
+  <!-- travnik: необязательный машинно-локальный override (ja2_Local.props не отслеживается git).
+       Путь через $(MSBuildThisFileDirectory) работает и для корневого проекта, и для вложенных (..\ja2.props).
+       Импорт идёт в конце, но MSBuild вычисляет ItemDefinitionGroup (препроцессор и т.п.) в отдельном проходе
+       уже после всех импортов, поэтому переопределение $(JA2Language)/$(JA2LangPrefix) здесь тоже действует. -->
+  <Import Project="$(MSBuildThisFileDirectory)ja2_Local.props" Condition="Exists('$(MSBuildThisFileDirectory)ja2_Local.props')" />
 </Project>
