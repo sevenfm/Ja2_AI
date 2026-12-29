@@ -6438,7 +6438,16 @@ BOOLEAN SaveFilesToSavedGame( STR pSrcFileName, HWFILE hFile )
 	//Get the file size of the source data file
 	uiFileSize = FileGetSize( hSrcFile );
 	if( uiFileSize == 0 )
-		return( FALSE );
+	{
+		// sevenfm_AI: treat 0-byte temp files (e.g. empty TEMP\files.dat) the same as absent files instead of failing the save
+		FileClose( hSrcFile );
+		FileWrite( hFile, &uiFileSize, sizeof( UINT32 ), &uiNumBytesWritten );
+		if( uiNumBytesWritten != sizeof( UINT32 ) )
+		{
+			return(FALSE);
+		}
+		return( TRUE );
+	}
 
 	// Write the the size of the file to the saved game file
 	FileWrite( hFile, &uiFileSize, sizeof( UINT32 ), &uiNumBytesWritten );
@@ -6516,30 +6525,26 @@ BOOLEAN LoadFilesFromSavedGame( STR pSrcFileName, HWFILE hFile )
 	guiNumberOfMapTempFiles++;		//Increment counter:	To determine where the temp files are crashing
 	#endif
 
+	// sevenfm_AI: read stored file size before creating pSrcFileName so empty (0-byte) entries do not leave 0-byte temp files on disk
+	// Read the size of the data 
+	FileRead( hFile, &uiFileSize, sizeof( UINT32 ), &uiNumBytesRead );
+	if( uiNumBytesRead != sizeof( UINT32 ) )
+	{
+		return(FALSE);
+	}
+
+	//if there is nothing in the file, return;
+	if( uiFileSize == 0 )
+	{
+		return( TRUE );
+	}
+
 	//open the destination file to write to
 	hSrcFile = FileOpen( pSrcFileName, FILE_ACCESS_WRITE | FILE_CREATE_ALWAYS, FALSE );
 	if( !hSrcFile )
 	{
 		//error, we cant open the saved game file
 		return( FALSE );
-	}
-
-
-	// Read the size of the data 
-	FileRead( hFile, &uiFileSize, sizeof( UINT32 ), &uiNumBytesRead );
-	if( uiNumBytesRead != sizeof( UINT32 ) )
-	{
-		FileClose( hSrcFile );
-
-		return(FALSE);
-	}
-
-
-	//if there is nothing in the file, return;
-	if( uiFileSize == 0 )
-	{
-		FileClose( hSrcFile );
-		return( TRUE );
 	}
 
 	//Allocate a buffer to read the data into
