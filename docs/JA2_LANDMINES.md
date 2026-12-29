@@ -181,6 +181,11 @@ A living reference of non-obvious legacy invariants, hidden cross-subsystem coup
   3. Replacing `\n` with JA2's `NEWLINE_CHAR` / `TEXT_CODE_NEWLINE` (`177`, `L'\xB1'`) is also broken in `PrepareMercPopupBox()`: height calculation (`IanWrappedStringHeight`) only recognizes `177` as a space-delimited word (`" \xB1 "`), while rendering (`LineWrap:338-381`) stops at the first `NEWLINE_CHAR` and drops the rest of the string whenever the remaining tail fits in one line width.
 - **Check:** Whenever adding control codes or special symbols to any in-game string, verify that both the target renderer and the font translation table recognize them. Use plain ASCII punctuation (plus supported localized glyphs) and single auto-wrapped paragraphs in `DoMessageBox()` / `ScreenMsg()`, reserving `\n` strictly for `FastHelp` tooltips.
 
+### `InitInventoryVehicle()` Leaves `gSMInvCamoRegion` Active on MapScreen Vehicle Switching
+- **Where:** `Tactical/Interface Items.cpp:1181-1196` (`InitInventoryVehicle`), `Strategic/mapscreen.cpp:8217-8225, 8285-8295`, `Tactical/Interface Utils.cpp:696-706`
+- **Trap:** `CreateDestroyMapInvButton()` skips `InitInvSlotInterface()` only when the inventory panel is *initially* opened on a vehicle. Switching `bSelectedInfoChar` from a human merc to a vehicle while `fShowInventoryFlag == TRUE` invokes `InitInventoryVehicle()`, which recreates `gSMInvRegion[]` but leaves `gSMInvCamoRegion` active over the empty body-silhouette area. Because healthy vehicles satisfy `stats.bLife >= CONSCIOUSNESS` and carry a valid `ubProfile` (`PROF_HUMMER`, `PROF_ICECREAM`, `PROF_HELICOPTER`), an unguarded `MAPInvClickCamoCallback` lets `ApplyCammo()` paint camo onto a vehicle and lets `InitSoldierFace()` allocate an unused `FACETYPE` slot in `gFacesData[]` (vehicles render via `giCarPortraits[]`).
+- **Check:** Any MapScreen body/camo callback must explicitly reject `(pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE)`, `AM_A_ROBOT(pSoldier)`, and `AM_AN_EPC(pSoldier)`, or `InitInventoryVehicle()` / `InitInventorySoldier()` must disable/enable `gSMInvCamoRegion` symmetrically.
+
 ---
 
 ## 6. Strategic Movement, Enemy Groups & Event Queue
