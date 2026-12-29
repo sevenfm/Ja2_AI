@@ -59,15 +59,11 @@
     <LinkIncremental>true</LinkIncremental>
     <OutDir>..\..\bin\VS2022\$(Configuration)\</OutDir>
     <IntDir>..\..\build\VS2022\$(ProjectName)_$(Configuration)\</IntDir>
-    <IncludePath>c:\Dev\Visual Leak Detector\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <LinkIncremental>false</LinkIncremental>
     <OutDir>..\..\bin\VS2022\$(Configuration)\</OutDir>
     <IntDir>..\..\build\VS2022\$(ProjectName)_$(Configuration)\</IntDir>
-    <IncludePath>c:\Dev\Visual Leak Detector\include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release_WithDebugInfo|Win32'">
     <LinkIncremental>false</LinkIncremental>

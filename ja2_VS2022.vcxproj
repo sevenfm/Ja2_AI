@@ -103,43 +103,39 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>true</LinkIncremental>
-    <OutDir>j:\japack\7609\Full_7609en+SDO\</OutDir>
+    <OutDir>$(SolutionDir)bin\VS2022\</OutDir>
     <TargetName>Ja2+AI_debug</TargetName>
     <TargetExt>.exe</TargetExt>
-    <IntDir>c:\temp\vs\AI\</IntDir>
-    <IncludePath>c:\Dev\Visual Leak Detector\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
+    <IntDir>$(SolutionDir)build\VS2022\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditorD|Win32'">
     <LinkIncremental>true</LinkIncremental>
-    <OutDir>$(SolutionDir)\bin\VS2022\</OutDir>
+    <OutDir>$(SolutionDir)bin\VS2022\</OutDir>
     <TargetExt>.exe</TargetExt>
     <TargetName>MapEditor_$(JA2LangPrefix)_Debug</TargetName>
-    <IntDir>$(SolutionDir)\build\VS2022\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
+    <IntDir>$(SolutionDir)build\VS2022\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <LinkIncremental>false</LinkIncremental>
-    <OutDir>j:\japack\7609\Full_7609en+SDO\</OutDir>
+    <OutDir>$(SolutionDir)bin\VS2022\</OutDir>
     <TargetName>ja2+AI</TargetName>
     <TargetExt>.exe</TargetExt>
-    <IntDir>c:\temp\vs\AI\</IntDir>
+    <IntDir>$(SolutionDir)build\VS2022\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
     <RunCodeAnalysis>false</RunCodeAnalysis>
-    <IncludePath>c:\Dev\Visual Leak Detector\include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditor|Win32'">
     <LinkIncremental>false</LinkIncremental>
-    <OutDir>j:\japack\7609\Full_7609en+SDO\</OutDir>
+    <OutDir>$(SolutionDir)bin\VS2022\</OutDir>
     <TargetName>MapEditor_$(JA2LangPrefix)_Release</TargetName>
     <TargetExt>.exe</TargetExt>
-    <IntDir>c:\temp\vs\AI\</IntDir>
+    <IntDir>$(SolutionDir)build\VS2022\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release_WithDebugInfo|Win32'">
     <LinkIncremental>false</LinkIncremental>
-    <OutDir>j:\japack\7609\Full_7609en+SDO\</OutDir>
+    <OutDir>$(SolutionDir)bin\VS2022\</OutDir>
     <TargetName>Ja2+AI_release_debug</TargetName>
     <TargetExt>.exe</TargetExt>
-    <IntDir>c:\temp\vs\AI\</IntDir>
+    <IntDir>$(SolutionDir)build\VS2022\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>

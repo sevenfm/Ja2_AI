@@ -111,8 +111,6 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditorD|Win32'" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <OutDir>$(SolutionDir)\lib\VS2022\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
-    <IncludePath>c:\Dev\Visual Leak Detector\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditorD|Win32'">
     <OutDir>$(SolutionDir)\lib\VS2022\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
@@ -121,8 +119,6 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <OutDir>$(SolutionDir)\lib\VS2022\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>
     <IntDir>$(SolutionDir)\build\VS2022\$(JA2Config)_$(JA2LangPrefix)\$(ProjectName)_$(Configuration)\</IntDir>
-    <IncludePath>c:\Dev\Visual Leak Detector\include;$(IncludePath)</IncludePath>
-    <LibraryPath>c:\Dev\Visual Leak Detector\lib\Win32;c:\Dev\Visual Leak Detector\lib\Win64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='MapEditor|Win32'">
     <OutDir>$(SolutionDir)\lib\VS2022\$(JA2Config)_$(JA2LangPrefix)\$(Configuration)\</OutDir>

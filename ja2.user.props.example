@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Optional per-developer MSBuild overrides (imported automatically via Directory.Build.props).
+  Copy this file to `ja2.user.props` (gitignored) and customize your local paths.
+  Applies to both Visual Studio IDE builds and command-line MSBuild (VS2022 & VS2026).
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'ja2_VS2022' And '$(Configuration)' != 'MapEditorD'">
+    <!-- Example: output ja2 executable directly into your local test game folder (keep trailing backslash) -->
+    <!-- <OutDir>J:\path\to\YourGameDir\</OutDir> -->
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'ja2_VS2026' And '$(Configuration)' != 'MapEditorD'">
+    <!-- Example: custom output folder or binary name for VS2026 builds -->
+    <!-- <OutDir>J:\path\to\YourGameDir\</OutDir> -->
+    <!-- <TargetName>Ja2+AI_custom</TargetName> -->
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Auto-import optional gitignored per-developer overrides (e.g. OutDir, TargetName)
+       right before Microsoft.Cpp.Current.targets evaluates OutputPath/TargetPath. -->
+  <PropertyGroup>
+    <ForceImportBeforeCppTargets Condition="'$(ForceImportBeforeCppTargets)' == '' and exists('$(MSBuildThisFileDirectory)ja2.user.props')">$(MSBuildThisFileDirectory)ja2.user.props</ForceImportBeforeCppTargets>
+  </PropertyGroup>
+</Project>
