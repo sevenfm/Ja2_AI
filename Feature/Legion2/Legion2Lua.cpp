@@ -64,24 +64,63 @@ extern SOLDIERTYPE* gpSrcSoldier;
 
 namespace Legion2
 {
-	UINT16 ScaleItemSizeForBaseMod(UINT16 usRawSize, UINT16 usMedkitSize, UINT16 usLocksmithSize) noexcept
+	UINT16 ResolveCustomItemSize(
+		bool fHasExplicitSize,
+		UINT16 usRawSize,
+		UINT32 usItemClass,
+		UINT16 usWeight,
+		UINT8 ubPerPocket,
+		const BaseModItemSizes& refSizes) noexcept
 	{
-		// Stock 1.13 baseline: Med Kit (202) = 26, Locksmith Kit (204) = 13.
-		// Mods with scaled pocket tables (e.g. SDO 118/64, IoV 67/32) reject raw sizes 23..25 in backpacks.
-		const UINT16 STOCK_MEDKIT_SIZE = 26u;
-		if (usMedkitSize == 0u || usMedkitSize == STOCK_MEDKIT_SIZE)
+		constexpr UINT16 kStockMedkitSize = 26u;
+		constexpr UINT32 kItemClassGun = 0x00000002u;
+		constexpr UINT32 kItemClassMedkit = 0x00001000u;
+
+		const auto pickFirstNonZero = [](UINT16 a, UINT16 b, UINT16 c, UINT16 fallback) noexcept -> UINT16 {
+			if (a > 0u) return a;
+			if (b > 0u) return b;
+			if (c > 0u) return c;
+			return fallback;
+		};
+
+		// Handguns without an explicit ItemSize (e.g. 4520 Golden pistol) follow the base mod's pistol size.
+		if (!fHasExplicitSize && usItemClass == kItemClassGun)
+		{
+			return pickFirstNonZero(refSizes.usPistolSize, refSizes.usLetterSize, refSizes.usFirstAidSize, usRawSize);
+		}
+
+		// Items that omit ItemSize in Lua (e.g. Maria's Photo 4503, notes, CDs, Suitcase, Gold bullion, Med. inst.):
+		// never leave them at 0 (which fails in Small/Tiny vest pockets in SDO and all wearable pockets in BRAINMOD)
+		// or at stale base-mod placeholder values (e.g. SDO 'Nada' ItemSize = 135).
+		if (!fHasExplicitSize)
+		{
+			const bool fBulky = (usWeight > 10u) || (ubPerPocket == 0u) || (usItemClass == kItemClassMedkit);
+			if (fBulky)
+			{
+				return pickFirstNonZero(refSizes.usFirstAidSize, refSizes.usLocksmithSize, refSizes.usLetterSize, 0u);
+			}
+			return pickFirstNonZero(refSizes.usLetterSize, refSizes.usLocksmithSize, refSizes.usFirstAidSize, 0u);
+		}
+
+		// Explicit stock-1.13 ItemSize (4524..4528): preserve verbatim on stock 1.13; map onto vest-compatible tiers on scaled mods.
+		if (refSizes.usMedkitSize == 0u || refSizes.usMedkitSize == kStockMedkitSize)
 		{
 			return usRawSize;
 		}
 		if (usRawSize >= 23u)
 		{
-			return usMedkitSize;
+			// Fit vest big/utility pockets (e.g. SDO Lrg General, IoV Large General, AFS Large Utility) as well as packs.
+			return pickFirstNonZero(refSizes.usFirstAidSize, refSizes.usMedkitSize, refSizes.usLocksmithSize, usRawSize);
 		}
-		if (usRawSize >= 15u && usLocksmithSize > 0u)
+		if (usRawSize >= 15u)
 		{
-			return usLocksmithSize;
+			return pickFirstNonZero(refSizes.usLocksmithSize, refSizes.usLetterSize, refSizes.usFirstAidSize, usRawSize);
 		}
-		return usRawSize;
+		if (usRawSize > 0u)
+		{
+			return pickFirstNonZero(refSizes.usLetterSize, refSizes.usLocksmithSize, refSizes.usFirstAidSize, usRawSize);
+		}
+		return pickFirstNonZero(refSizes.usLetterSize, refSizes.usLocksmithSize, refSizes.usFirstAidSize, 0u);
 	}
 
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
@@ -186,6 +225,12 @@ namespace Legion2
 			const UINT32 uiIndex = static_cast<UINT32>(iIdx);
 			INVTYPE& dst = Item[uiIndex];
 
+			// Clear any base-mod placeholder/item data at this slot (e.g. SDO 'Nada' ItemSize = 135) before populating.
+			std::memset(&dst, 0, sizeof(dst));
+			StoreInventory[uiIndex][0] = 0;
+			StoreInventory[uiIndex][1] = 0;
+			WeaponROF[uiIndex] = 0;
+
 			dst.uiIndex = uiIndex;
 			if (TableHasField(L, "usItemClass")) dst.usItemClass = static_cast<UINT32>(TableGetInt(L, "usItemClass"));
 			if (TableHasField(L, "nasAttachmentClass")) dst.nasAttachmentClass = static_cast<UINT64>(TableGetNum(L, "nasAttachmentClass"));
@@ -222,10 +267,17 @@ namespace Legion2
 			if (TableHasField(L, "ubGraphicNum")) dst.ubGraphicNum = static_cast<UINT16>(TableGetInt(L, "ubGraphicNum"));
 			if (TableHasField(L, "ubWeight")) dst.ubWeight = static_cast<UINT16>(TableGetInt(L, "ubWeight"));
 			if (TableHasField(L, "ubPerPocket")) dst.ubPerPocket = static_cast<UINT8>(TableGetInt(L, "ubPerPocket"));
-			if (TableHasField(L, "ItemSize"))
 			{
-				const UINT16 usRawSize = static_cast<UINT16>(TableGetInt(L, "ItemSize"));
-				dst.ItemSize = ScaleItemSizeForBaseMod(usRawSize, Item[MEDICKIT].ItemSize, Item[LOCKSMITHKIT].ItemSize);
+				const bool fHasExplicitSize = (TableHasField(L, "ItemSize") != FALSE);
+				const UINT16 usRawSize = fHasExplicitSize ? static_cast<UINT16>(TableGetInt(L, "ItemSize")) : 0u;
+				const BaseModItemSizes refSizes = {
+					Item[LETTER].ItemSize,
+					Item[LOCKSMITHKIT].ItemSize,
+					Item[FIRSTAIDKIT].ItemSize,
+					Item[MEDICKIT].ItemSize,
+					Item[GLOCK_17].ItemSize
+				};
+				dst.ItemSize = ResolveCustomItemSize(fHasExplicitSize, usRawSize, dst.usItemClass, dst.ubWeight, dst.ubPerPocket, refSizes);
 			}
 			if (TableHasField(L, "usPrice")) dst.usPrice = static_cast<UINT16>(TableGetInt(L, "usPrice"));
 			if (TableHasField(L, "ubCoolness")) dst.ubCoolness = static_cast<UINT8>(TableGetInt(L, "ubCoolness"));
@@ -296,6 +348,7 @@ namespace Legion2
 			const UINT32 uiIndex = static_cast<UINT32>(iIdx);
 			WEAPONTYPE& dst = Weapon[uiIndex];
 
+			std::memset(&dst, 0, sizeof(dst));
 			dst.uiIndex = uiIndex;
 			if (TableHasField(L, "ubWeaponClass")) dst.ubWeaponClass = static_cast<UINT8>(TableGetInt(L, "ubWeaponClass"));
 			if (TableHasField(L, "ubWeaponType")) dst.ubWeaponType = static_cast<UINT8>(TableGetInt(L, "ubWeaponType"));
