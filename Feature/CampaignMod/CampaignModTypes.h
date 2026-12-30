@@ -25,14 +25,6 @@ namespace CampaignMod
 		SELECT_RENEGADE_REPUBLIC,
 	};
 
-	// Item graphic asset category queried via ResolveCustomItemImagePath.
-	enum ItemImageKind
-	{
-		ITEM_IMAGE_MD = 0,
-		ITEM_IMAGE_SM,
-		ITEM_IMAGE_BIG,
-	};
-
 	// Remappable fact slots where total-conversion mods may collide with 1.13 IDs 369-376.
 	enum FactSlot
 	{

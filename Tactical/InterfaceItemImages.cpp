@@ -4,7 +4,6 @@
 #include "vobject.h"
 #include "utilities.h"
 #include "GameSettings.h"
-#include "Feature/CampaignMod/CampaignMod.h"
 #include <vfs/Core/vfs.h>
 
 extern void WriteMessageToFile( const STR16 pString );
@@ -119,18 +118,9 @@ bool RegisterItemImages()
 		if(!g_bUsePngItemImages)
 		{
 			VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
-			// sevenfm_AI: allow active campaign mod to supply a dedicated P*ITEMS icon sheet
-			CHAR8 szCustomPath[MAX_PATH];
-			if ( CampaignMod::ResolveCustomItemImagePath( (UINT8)(ubLoop + 1), CampaignMod::ITEM_IMAGE_MD, 0, szCustomPath, sizeof(szCustomPath) ) )
-			{
-				FilenameForBPP( szCustomPath, VObjectDesc.ImageFile );
-			}
-			else
-			{
-				FilenameForBPP(String("INTERFACE\\mdp%ditems.sti",ubLoop+1), VObjectDesc.ImageFile);
-			}
+			FilenameForBPP(String("INTERFACE\\mdp%ditems.sti",ubLoop+1), VObjectDesc.ImageFile);
 			if( !AddVideoObject( &VObjectDesc, &guiPITEMS[ubLoop] ) )
-				AssertMsg(0, String("Missing %s", VObjectDesc.ImageFile) );
+				AssertMsg(0, String("Missing INTERFACE\\mdp%ditems.sti",ubLoop+1) );
 		}
 		else if(!g_oPITEMS[ubLoop].registerItemsFromFilePattern(String("INTERFACE/MDP%dITEMS/*.png",ubLoop+1)))
 		{

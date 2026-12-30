@@ -21,9 +21,7 @@
 #include "sgp.h"
 #include "SkillCheck.h"
 #include "Store Inventory.h"
-#include "TileDat.h"
 #include "Weapons.h"
-#include "worlddat.h"
 #include "XML.h"
 #endif
 
@@ -37,7 +35,7 @@ namespace Renegade
 			const char* szItemName;
 			const char* szLongItemName;
 			const char* szItemDesc;
-			UINT16 usGraphicNum;    // subimage index in mdrritems.sti / smrritems.sti / rritem%02d.sti
+			UINT16 usGraphicNum;    // subimage index in MDP<N>ITEMS.STI / SMP<N>ITEMS.STI / P<N>ITEM%02d.STI
 			UINT16 usFallbackGfx;   // fallback subimage index in P1ITEMS if RR sheet is missing
 			UINT8 ubWeight;
 			UINT8 ubPerPocket;
@@ -81,9 +79,7 @@ namespace Renegade
 
 		struct RenegadeRuntime
 		{
-			BOOLEAN fOptionsApplied;
 			BOOLEAN fDataInitialized;
-			UINT8 ubQuestGraphicType; // 0 = fallback to vanilla P1ITEMS
 			NativeItemResolution native;
 		};
 
@@ -635,8 +631,37 @@ namespace Renegade
 				WeaponROF[i] = 0;
 			}
 
-			const BOOLEAN fUseCustomSheet = (gRuntime.ubQuestGraphicType >= 4u) ? TRUE : FALSE;
-			const UINT8 ubGfxType = fUseCustomSheet ? gRuntime.ubQuestGraphicType : 1u;
+			// Use the final P*ITEMS sheet provided by Data-Renegade-<ItemMod> (e.g. P4 on 1.13/IoV/BRAINMOD,
+			// P7 on AFS, P8 on SDO), degrading gracefully to vanilla P1ITEMS if the sheet is missing.
+			UINT8 ubQuestSheet = 0u;
+			if (gGameExternalOptions.ubNumPItems >= 4u && gGameExternalOptions.ubNumPItems <= MAX_PITEMS)
+			{
+				CHAR8 szMdPath[64];
+				CHAR8 szSmPath[64];
+				std::snprintf(szMdPath, sizeof(szMdPath), "INTERFACE\\MDP%uITEMS.STI",
+					static_cast<unsigned>(gGameExternalOptions.ubNumPItems));
+				std::snprintf(szSmPath, sizeof(szSmPath), "TILESETS\\0\\SMP%uITEMS.STI",
+					static_cast<unsigned>(gGameExternalOptions.ubNumPItems));
+				if (FileExists(szMdPath) && FileExists(szSmPath))
+				{
+					ubQuestSheet = gGameExternalOptions.ubNumPItems;
+				}
+			}
+			const auto HasBigItemSprite = [](UINT8 ubSheet, UINT16 usGfxNum) -> BOOLEAN
+			{
+				CHAR8 szBigPath[64];
+				if (usGfxNum < 10u)
+				{
+					std::snprintf(szBigPath, sizeof(szBigPath), "BIGITEMS\\P%uITEM0%u.STI",
+						static_cast<unsigned>(ubSheet), static_cast<unsigned>(usGfxNum));
+				}
+				else
+				{
+					std::snprintf(szBigPath, sizeof(szBigPath), "BIGITEMS\\P%uITEM%u.STI",
+						static_cast<unsigned>(ubSheet), static_cast<unsigned>(usGfxNum));
+				}
+				return FileExists(szBigPath);
+			};
 
 			for (size_t i = 0u; i < sizeof(kQuestItemSpecs) / sizeof(kQuestItemSpecs[0]); ++i)
 			{
@@ -647,10 +672,12 @@ namespace Renegade
 				StoreInventory[spec.uiIndex][1] = 0u;
 				WeaponROF[spec.uiIndex] = 0;
 
+				const BOOLEAN fUseItemCustomGfx = (ubQuestSheet >= 4u && HasBigItemSprite(ubQuestSheet, spec.usGraphicNum)) ? TRUE : FALSE;
+
 				dst.uiIndex = spec.uiIndex;
 				dst.usItemClass = IC_MISC;
-				dst.ubGraphicType = ubGfxType;
-				dst.ubGraphicNum = fUseCustomSheet ? spec.usGraphicNum : spec.usFallbackGfx;
+				dst.ubGraphicType = fUseItemCustomGfx ? ubQuestSheet : 1u;
+				dst.ubGraphicNum = fUseItemCustomGfx ? spec.usGraphicNum : spec.usFallbackGfx;
 				dst.ubWeight = spec.ubWeight;
 				dst.ubPerPocket = spec.ubPerPocket;
 				dst.ItemSize = ComputeScaledItemSize(usMedkitSize, usLocksmithSize, spec.ubSizeTier);
@@ -675,10 +702,11 @@ namespace Renegade
 			{
 				INVTYPE& dst = Item[ITEM_PLACEHOLDER_LAPTOP];
 				dst = INVTYPE();
+				const BOOLEAN fUseLaptopCustomGfx = (ubQuestSheet >= 4u && HasBigItemSprite(ubQuestSheet, 22u)) ? TRUE : FALSE;
 				dst.uiIndex = ITEM_PLACEHOLDER_LAPTOP;
 				dst.usItemClass = IC_MISC;
-				dst.ubGraphicType = ubGfxType;
-				dst.ubGraphicNum = fUseCustomSheet ? 22u : 203u;
+				dst.ubGraphicType = fUseLaptopCustomGfx ? ubQuestSheet : 1u;
+				dst.ubGraphicNum = fUseLaptopCustomGfx ? 22u : 203u;
 				dst.ubWeight = 30u;
 				dst.ubPerPocket = 1u;
 				dst.ItemSize = ComputeScaledItemSize(usMedkitSize, usLocksmithSize, 2u);
@@ -698,10 +726,11 @@ namespace Renegade
 			{
 				INVTYPE& dst = Item[ITEM_PLACEHOLDER_RAG];
 				dst = INVTYPE();
+				const BOOLEAN fUseRagCustomGfx = (ubQuestSheet >= 4u && HasBigItemSprite(ubQuestSheet, 23u)) ? TRUE : FALSE;
 				dst.uiIndex = ITEM_PLACEHOLDER_RAG;
 				dst.usItemClass = IC_MISC;
-				dst.ubGraphicType = ubGfxType;
-				dst.ubGraphicNum = fUseCustomSheet ? 23u : 204u;
+				dst.ubGraphicType = fUseRagCustomGfx ? ubQuestSheet : 1u;
+				dst.ubGraphicNum = fUseRagCustomGfx ? 23u : 204u;
 				dst.ubWeight = 1u;
 				dst.ubPerPocket = 6u;
 				dst.ItemSize = ComputeScaledItemSize(usMedkitSize, usLocksmithSize, 1u);
@@ -840,62 +869,6 @@ namespace Renegade
 				return "Renegade Republic";
 			}
 
-			void OnApplyExternalOptions() override
-			{
-#ifndef CAMPAIGN_MOD_STANDALONE_TEST
-				if (gRuntime.fOptionsApplied)
-				{
-					return;
-				}
-				gRuntime.fOptionsApplied = TRUE;
-				gRuntime.ubQuestGraphicType = 0u;
-
-				// Claim one dedicated P*ITEMS sheet index above the active item mod (e.g. 4 on 1.13/IoV,
-				// 7 on AFS, 8 on SDO, 10 on BRAINMOD) so RR icons never collide with any base mod.
-				if (FileExists(const_cast<STR>("INTERFACE\\mdrritems.sti"))
-					&& FileExists(const_cast<STR>("TILESETS\\0\\smrritems.sti"))
-					&& gGameExternalOptions.ubNumPItems < MAX_PITEMS)
-				{
-					const UINT8 ubSheet = static_cast<UINT8>(gGameExternalOptions.ubNumPItems + 1u);
-					if (ubSheet >= 4u && ubSheet <= MAX_PITEMS)
-					{
-						gRuntime.ubQuestGraphicType = ubSheet;
-						gGameExternalOptions.ubNumPItems = ubSheet;
-					}
-				}
-#endif
-			}
-
-			void OnTilesetsLoaded() override
-			{
-#ifndef CAMPAIGN_MOD_STANDALONE_TEST
-				// Ensure base item mod P4..P<N> small item sheets stay registered in Tileset 0 even when
-				// Data-Renegade's Ja2Set.dat.xml overrides a base mod's Ja2Set.dat.xml (e.g. SDO/AFS/BRAINMOD).
-				const UINT8 ubBaseSheets = (gRuntime.ubQuestGraphicType >= 4u && gGameExternalOptions.ubNumPItems >= gRuntime.ubQuestGraphicType)
-					? static_cast<UINT8>(gRuntime.ubQuestGraphicType - 1u)
-					: gGameExternalOptions.ubNumPItems;
-				for (UINT8 ubSheet = 4u; ubSheet <= ubBaseSheets; ++ubSheet)
-				{
-					const UINT32 uiTileType = static_cast<UINT32>(P4ITEMS) + static_cast<UINT32>(ubSheet - 4u);
-					if (uiTileType < static_cast<UINT32>(NUMBEROFTILETYPES)
-						&& gTilesets[TLS_GENERIC_1].TileSurfaceFilenames[uiTileType][0] == '\0')
-					{
-						std::snprintf(gTilesets[TLS_GENERIC_1].TileSurfaceFilenames[uiTileType], 32u, "smp%uitems.sti",
-							static_cast<unsigned>(ubSheet));
-					}
-				}
-				if (gRuntime.ubQuestGraphicType >= 4u)
-				{
-					const UINT32 uiTileType = static_cast<UINT32>(P4ITEMS) + static_cast<UINT32>(gRuntime.ubQuestGraphicType - 4u);
-					if (uiTileType < static_cast<UINT32>(NUMBEROFTILETYPES))
-					{
-						std::strncpy(gTilesets[TLS_GENERIC_1].TileSurfaceFilenames[uiTileType], "smrritems.sti", 31u);
-						gTilesets[TLS_GENERIC_1].TileSurfaceFilenames[uiTileType][31] = '\0';
-					}
-				}
-#endif
-			}
-
 			void OnInitGameplayData() override
 			{
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
@@ -914,36 +887,6 @@ namespace Renegade
 			BOOLEAN IsProtectedArrivalItem(UINT16 usItem) const noexcept override
 			{
 				return IsRenegadeQuestItem(usItem);
-			}
-
-			BOOLEAN ResolveCustomItemImagePath(UINT8 ubGraphicType, CampaignMod::ItemImageKind eKind, UINT16 usGraphicNum, CHAR8* szOutPath, UINT32 uiBufSize) const override
-			{
-				if (szOutPath == nullptr || uiBufSize == 0u || gRuntime.ubQuestGraphicType < 4u || ubGraphicType != gRuntime.ubQuestGraphicType)
-				{
-					return FALSE;
-				}
-
-				int n = -1;
-				if (eKind == CampaignMod::ITEM_IMAGE_MD)
-				{
-					n = std::snprintf(szOutPath, uiBufSize, "INTERFACE\\mdrritems.sti");
-				}
-				else if (eKind == CampaignMod::ITEM_IMAGE_SM)
-				{
-					n = std::snprintf(szOutPath, uiBufSize, "TILESETS\\0\\smrritems.sti");
-				}
-				else if (eKind == CampaignMod::ITEM_IMAGE_BIG)
-				{
-					n = std::snprintf(szOutPath, uiBufSize, "BIGITEMS\\rritem%02u.sti", static_cast<unsigned>(usGraphicNum));
-#ifndef CAMPAIGN_MOD_STANDALONE_TEST
-					if (n > 0 && static_cast<UINT32>(n) < uiBufSize && !FileExists(szOutPath))
-					{
-						// Graceful degradation if a specific BigItems sprite is missing.
-						n = std::snprintf(szOutPath, uiBufSize, "BIGITEMS\\p1item56.sti");
-					}
-#endif
-				}
-				return (n > 0 && static_cast<UINT32>(n) < uiBufSize) ? TRUE : FALSE;
 			}
 
 			UINT16 ResolveMapItemId(UINT16 usItem) const noexcept override

@@ -457,11 +457,6 @@ namespace CampaignMod
 		gActiveMod->OnProfilesLoaded();
 	}
 
-	void OnTilesetsLoaded()
-	{
-		gActiveMod->OnTilesetsLoaded();
-	}
-
 	void OnHourlyUpdate()
 	{
 		gActiveMod->OnHourlyUpdate();
@@ -743,11 +738,6 @@ namespace CampaignMod
 	BOOLEAN GetCustomCreatureLairSector(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) noexcept
 	{
 		return gActiveMod->GetCustomCreatureLairSector(pubSector, pubSectorZ, piLairID);
-	}
-
-	BOOLEAN ResolveCustomItemImagePath(UINT8 ubGraphicType, ItemImageKind eKind, UINT16 usGraphicNum, CHAR8* szOutPath, UINT32 uiBufSize)
-	{
-		return gActiveMod->ResolveCustomItemImagePath(ubGraphicType, eKind, usGraphicNum, szOutPath, uiBufSize);
 	}
 
 	UINT16 ResolveMapItemId(UINT16 usItem) noexcept
