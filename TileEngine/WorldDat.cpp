@@ -11,6 +11,7 @@
 	//#include "fileMan.h"
 	#include "Debug.h"
 	#include "GameSettings.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 
 #include <vfs/Core/vfs.h>
 #include <vfs/Core/vfs_file_raii.h>
@@ -144,6 +145,9 @@ void InitEngineTilesets( )
 	gTilesets[ TLS_TROPICAL_1 ].MovementCostFnc			= (TILESET_CALLBACK)SetTilesetFourTerrainValues;
 	gTilesets[ TLS_DESERT_SAM ].MovementCostFnc			= (TILESET_CALLBACK)SetTilesetFourTerrainValues;
 	#endif
+
+	// sevenfm_AI: allow active campaign mod to register custom item tile surfaces (e.g. smrritems.sti)
+	CampaignMod::OnTilesetsLoaded();
 }
 
 void ExportTilesets(vfs::Path const& filename)

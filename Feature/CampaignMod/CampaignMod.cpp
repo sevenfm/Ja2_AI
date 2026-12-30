@@ -7,6 +7,7 @@
 
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
 #include "Feature/Legion2/Legion2Mod.h"
+#include "Feature/Renegade/RenegadeMod.h"
 #include "Feature/SaveSections/SaveSections.h"
 #include "Feature/SaveSections/SaveSectionTypes.h"
 #include "FileMan.h"
@@ -126,6 +127,10 @@ namespace CampaignMod
 		{
 			return SELECT_VENGEANCE_RELOADED;
 		}
+		if (EqualsIgnoreCase(pStart, len, "RR") || EqualsIgnoreCase(pStart, len, "RENEGADE") || EqualsIgnoreCase(pStart, len, "RENEGADE_REPUBLIC"))
+		{
+			return SELECT_RENEGADE_REPUBLIC;
+		}
 
 		return SELECT_AUTO;
 	}
@@ -143,11 +148,21 @@ namespace CampaignMod
 			gActiveMod = Legion2::GetCampaignModInstance();
 			return;
 		}
+		if (eRequestedMode == SELECT_RENEGADE_REPUBLIC)
+		{
+			gActiveMod = Renegade::GetCampaignModInstance();
+			return;
+		}
 		if (eRequestedMode == SELECT_AUTO)
 		{
 			if (FileExists(const_cast<STR>("Legion2_Options.ini")))
 			{
 				gActiveMod = Legion2::GetCampaignModInstance();
+				return;
+			}
+			if (FileExists(const_cast<STR>("Renegade_Options.ini")))
+			{
+				gActiveMod = Renegade::GetCampaignModInstance();
 				return;
 			}
 		}
@@ -442,6 +457,11 @@ namespace CampaignMod
 		gActiveMod->OnProfilesLoaded();
 	}
 
+	void OnTilesetsLoaded()
+	{
+		gActiveMod->OnTilesetsLoaded();
+	}
+
 	void OnHourlyUpdate()
 	{
 		gActiveMod->OnHourlyUpdate();
@@ -723,5 +743,20 @@ namespace CampaignMod
 	BOOLEAN GetCustomCreatureLairSector(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) noexcept
 	{
 		return gActiveMod->GetCustomCreatureLairSector(pubSector, pubSectorZ, piLairID);
+	}
+
+	BOOLEAN ResolveCustomItemImagePath(UINT8 ubGraphicType, ItemImageKind eKind, UINT16 usGraphicNum, CHAR8* szOutPath, UINT32 uiBufSize)
+	{
+		return gActiveMod->ResolveCustomItemImagePath(ubGraphicType, eKind, usGraphicNum, szOutPath, uiBufSize);
+	}
+
+	UINT16 ResolveMapItemId(UINT16 usItem) noexcept
+	{
+		return gActiveMod->ResolveMapItemId(usItem);
+	}
+
+	BOOLEAN MatchesNpcRequiredItem(UINT8 ubNPC, INT16 sRequiredItem, UINT16 usGivenItem) noexcept
+	{
+		return gActiveMod->MatchesNpcRequiredItem(ubNPC, sRequiredItem, usGivenItem);
 	}
 }

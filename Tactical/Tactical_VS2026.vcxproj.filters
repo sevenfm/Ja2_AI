@@ -61,6 +61,15 @@
     <Filter Include="Legion2\Source Files">
       <UniqueIdentifier>{c3f3d2a4-5b8e-4c7a-9e1d-2f4a6b8c0d20}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Renegade">
+      <UniqueIdentifier>{e1a4c5b6-7d9f-4e8b-a21c-3f5b7c9d1e2f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Renegade\Header Files">
+      <UniqueIdentifier>{e2a4c5b6-7d9f-4e8b-a21c-3f5b7c9d1e30}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Renegade\Source Files">
+      <UniqueIdentifier>{e3a4c5b6-7d9f-4e8b-a21c-3f5b7c9d1e31}</UniqueIdentifier>
+    </Filter>
     <Filter Include="InteractiveActions">
       <UniqueIdentifier>{1019F075-3E80-4B17-9989-A1C9F0F3348E}</UniqueIdentifier>
     </Filter>
@@ -542,6 +551,12 @@
     </ClInclude>
     <ClInclude Include="..\Feature\Legion2\Legion2Xml.h">
       <Filter>Legion2\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Renegade\RenegadeMod.h">
+      <Filter>Renegade\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\Renegade\RenegadeTypes.h">
+      <Filter>Renegade\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActions.h">
       <Filter>InteractiveActions\Header Files</Filter>
@@ -1153,6 +1168,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\Legion2\Legion2Xml.cpp">
       <Filter>Legion2\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\Renegade\RenegadeMod.cpp">
+      <Filter>Renegade\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\InteractiveActions\InteractiveActions.cpp">
       <Filter>InteractiveActions\Source Files</Filter>

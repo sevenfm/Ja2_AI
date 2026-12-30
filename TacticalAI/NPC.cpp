@@ -1053,9 +1053,23 @@ UINT8 NPCConsiderTalking( UINT8 ubNPC, UINT8 ubMerc, INT8 bApproach, UINT8 ubRec
 		// Check if we have the item / are in right spot
 		if ( pNPCQuoteInfo->sRequiredItem > 0 )
 		{
-			if ( !ObjectExistsInSoldierProfile( ubNPC, pNPCQuoteInfo->sRequiredItem )  )
+			if ( !ObjectExistsInSoldierProfile( ubNPC, pNPCQuoteInfo->sRequiredItem ) )
 			{
-				continue;
+				// sevenfm_AI: allow campaign mods to match dynamic native items (e.g. Batteries across item packs)
+				BOOLEAN fMatchedDynamic = FALSE;
+				for ( UINT8 ubInvSlot = 0; ubInvSlot < NUM_INV_SLOTS; ++ubInvSlot )
+				{
+					if ( gMercProfiles[ ubNPC ].inv[ ubInvSlot ] != NOTHING &&
+						CampaignMod::MatchesNpcRequiredItem( ubNPC, pNPCQuoteInfo->sRequiredItem, gMercProfiles[ ubNPC ].inv[ ubInvSlot ] ) )
+					{
+						fMatchedDynamic = TRUE;
+						break;
+					}
+				}
+				if ( !fMatchedDynamic )
+				{
+					continue;
+				}
 			}
 		}		
 		else if(!TileIsOutOfBounds(pNPCQuoteInfo->sRequiredGridNo))//dnl ch46 031009
@@ -1219,7 +1233,8 @@ UINT8 NPCConsiderReceivingItemFromMerc( UINT8 ubNPC, UINT8 ubMerc, OBJECTTYPE * 
 		pNPCQuoteInfo = &(pNPCQuoteInfoArray[ ubLoop ]);
 
 		// First see if we want that item....
-		if ( pNPCQuoteInfo->sRequiredItem > 0 && ( pNPCQuoteInfo->sRequiredItem == usItemToConsider || pNPCQuoteInfo->sRequiredItem == ACCEPT_ANY_ITEM ) )
+		// sevenfm_AI: allow active campaign mod to match native item equivalents (e.g. mod Batteries)
+		if ( pNPCQuoteInfo->sRequiredItem > 0 && ( CampaignMod::MatchesNpcRequiredItem( ubNPC, pNPCQuoteInfo->sRequiredItem, usItemToConsider ) || pNPCQuoteInfo->sRequiredItem == ACCEPT_ANY_ITEM ) )
 		{
 			// Now see if everyhting else is OK
 			if ( NPCConsiderQuote( ubNPC, ubMerc, APPROACH_GIVINGITEM, ubLoop, ubTalkDesire, pNPCQuoteInfoArray ) )

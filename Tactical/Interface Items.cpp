@@ -38,6 +38,7 @@
 	#include "Cursor Control.h"
 	#include "interface cursors.h"
 	#include "interface utils.h"
+	#include "Feature/CampaignMod/CampaignMod.h"
 	#include "interface items.h"
 	#include "wordwrap.h"
 	#include "interface control.h"
@@ -9783,7 +9784,17 @@ BOOLEAN LoadTileGraphicForItem( INVTYPE *pItem, UINT32 *puiVo )
 
 	//Load item
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
-	sprintf( VObjectDesc.ImageFile, "BIGITEMS\\%s%s", zName, ext );
+	// sevenfm_AI: allow active campaign mod to supply dedicated BigItems graphics
+	CHAR8 szCustomBigPath[MAX_PATH];
+	if ( CampaignMod::ResolveCustomItemImagePath( ubGraphicType, CampaignMod::ITEM_IMAGE_BIG, ubGraphic, szCustomBigPath, sizeof(szCustomBigPath) ) )
+	{
+		strncpy( VObjectDesc.ImageFile, szCustomBigPath, sizeof(VObjectDesc.ImageFile) - 1 );
+		VObjectDesc.ImageFile[ sizeof(VObjectDesc.ImageFile) - 1 ] = '\0';
+	}
+	else
+	{
+		sprintf( VObjectDesc.ImageFile, "BIGITEMS\\%s%s", zName, ext );
+	}
 	AssertMsg(FileExists(VObjectDesc.ImageFile), String("LoadTileGraphicForItem %s ubGraphic %d ubGraphicType %d", VObjectDesc.ImageFile, ubGraphic, ubGraphicType));
 	CHECKF( AddVideoObject( &VObjectDesc, &uiVo) );
 

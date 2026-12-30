@@ -75,6 +75,7 @@ namespace CampaignMod
 	void RegisterLuaBindings(lua_State* L);
 	void PushLuaGlobals(lua_State* L);
 	void OnProfilesLoaded();
+	void OnTilesetsLoaded();
 	void OnHourlyUpdate();
 	void OnEarlyMorningUpdate();
 	void OnSectorEntered(INT16 sMapX, INT16 sMapY, INT8 bSectorZ);
@@ -105,6 +106,11 @@ namespace CampaignMod
 	BOOLEAN CanTravelToSector(INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ, BOOLEAN fByHeli, CHAR16* szDenyMsg, UINT32 uiBufChars);
 	BOOLEAN CanPlotPathFromSector(INT16 sFromX, INT16 sFromY);
 	BOOLEAN GetCustomCreatureLairSector(UINT8* pubSector, UINT8* pubSectorZ, INT32* piLairID) noexcept;
+
+	// Multi-mod item compatibility hooks
+	BOOLEAN ResolveCustomItemImagePath(UINT8 ubGraphicType, ItemImageKind eKind, UINT16 usGraphicNum, CHAR8* szOutPath, UINT32 uiBufSize);
+	UINT16 ResolveMapItemId(UINT16 usItem) noexcept;
+	BOOLEAN MatchesNpcRequiredItem(UINT8 ubNPC, INT16 sRequiredItem, UINT16 usGivenItem) noexcept;
 }
 
 #endif

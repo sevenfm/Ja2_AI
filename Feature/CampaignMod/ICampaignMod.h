@@ -184,6 +184,7 @@ namespace CampaignMod
 		virtual void RegisterLuaBindings(lua_State* L) { (void)L; }
 		virtual void PushLuaGlobals(lua_State* L) { (void)L; }
 		virtual void OnProfilesLoaded() {}
+		virtual void OnTilesetsLoaded() {}
 		virtual void OnHourlyUpdate() {}
 		virtual void OnEarlyMorningUpdate() {}
 		virtual void OnSectorEntered(INT16 sMapX, INT16 sMapY, INT8 bSectorZ)
@@ -275,6 +276,26 @@ namespace CampaignMod
 			(void)pubSectorZ;
 			(void)piLairID;
 			return FALSE;
+		}
+
+		// Multi-mod item compatibility hooks (dedicated mod icon sheets, map placeholders, flexible NPC item matching)
+		virtual BOOLEAN ResolveCustomItemImagePath(UINT8 ubGraphicType, ItemImageKind eKind, UINT16 usGraphicNum, CHAR8* szOutPath, UINT32 uiBufSize) const
+		{
+			(void)ubGraphicType;
+			(void)eKind;
+			(void)usGraphicNum;
+			(void)szOutPath;
+			(void)uiBufSize;
+			return FALSE;
+		}
+		virtual UINT16 ResolveMapItemId(UINT16 usItem) const noexcept
+		{
+			return usItem;
+		}
+		virtual BOOLEAN MatchesNpcRequiredItem(UINT8 ubNPC, INT16 sRequiredItem, UINT16 usGivenItem) const noexcept
+		{
+			(void)ubNPC;
+			return (sRequiredItem > 0 && static_cast<UINT16>(sRequiredItem) == usGivenItem) ? TRUE : FALSE;
 		}
 	};
 }

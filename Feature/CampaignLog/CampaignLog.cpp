@@ -238,6 +238,7 @@ namespace
 		case CampaignMod::MOD_ID_VANILLA:            return "Vanilla";
 		case CampaignMod::MOD_ID_LEGION2:            return "Legion2";
 		case CampaignMod::MOD_ID_VENGEANCE_RELOADED: return "VengeanceReloaded";
+		case CampaignMod::MOD_ID_RENEGADE_REPUBLIC:  return "RenegadeRepublic";
 		default:                                     return "UnknownMod";
 		}
 	}

@@ -23,6 +23,7 @@
 	#include "Soldier Profile.h"
 	#include "message.h"
 	#include "map screen interface map inventory.h"	// added by Flugente
+	#include "Feature/CampaignMod/CampaignMod.h"
 //	#include "AI.h"
 #ifdef JA2EDITOR//dnl ch84 290114
 #include "Item Statistics.h"
@@ -640,6 +641,16 @@ void LoadWorldItemsFromMap( INT8 **hBuffer, float dMajorMapVersion, int ubMinorM
 		//associated with them succeed.
 		dummyItem.Load(hBuffer, dMajorMapVersion, ubMinorMapVersion);
 		gMapTrn.GetTrnCnt(dummyItem.sGridNo);//dnl ch44 270909 WORLDITEM translation
+
+		// sevenfm_AI: allow active campaign mod to resolve map placeholder item IDs to active mod native IDs
+		if ( !gfEditMode && dummyItem.object.usItem > 0 )
+		{
+			UINT16 usResolvedItem = CampaignMod::ResolveMapItemId( dummyItem.object.usItem );
+			if ( usResolvedItem != dummyItem.object.usItem && usResolvedItem < gMAXITEMS_READ )
+			{
+				dummyItem.object.usItem = usResolvedItem;
+			}
+		}
 
 		if( dummyItem.object.usItem == OWNERSHIP )
 		{
