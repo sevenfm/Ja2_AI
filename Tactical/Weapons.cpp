@@ -4732,7 +4732,7 @@ UINT32 CalcThrownChanceToHit(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 ubAimTi
 {
 	INT32 iChance, iMaxRange, iRange;
 	UINT16	usHandItem;
-	INT8 bPenalty, bBandaged;
+	INT8 bPenalty;
 	SOLDIERTYPE * pTarget;
 	BOOLEAN fAttackUnseen = FALSE;
 
@@ -4943,11 +4943,9 @@ UINT32 CalcThrownChanceToHit(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT16 ubAimTi
 	// IF CHANCE EXISTS, BUT ATTACKER IS INJURED
 	if ((iChance > 0) && (pSoldier->stats.bLife < pSoldier->stats.bLifeMax))
 	{
-		// if bandaged, give 1/2 of the bandaged life points back into equation
-		bBandaged = max(0, pSoldier->stats.bLifeMax - pSoldier->stats.bLife - pSoldier->bBleeding);
-
+		// sevenfm_AI: count bandaged wounds as half healed instead of increasing penalty (ported from 1dot13)
 		// injury penalty is based on % damage taken (max 2/3rds iChance)
-		bPenalty = (2 * iChance * (pSoldier->stats.bLifeMax - pSoldier->stats.bLife + (bBandaged / 2))) /
+		bPenalty = (2 * iChance * (pSoldier->stats.bLifeMax - pSoldier->EffectiveLife())) /
 			 (3 * pSoldier->stats.bLifeMax);
 
 		// for mechanically-fired projectiles, reduce penalty in half

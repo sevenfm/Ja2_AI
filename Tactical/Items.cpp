@@ -9532,22 +9532,15 @@ INT16 GetGearToHitBonus( SOLDIERTYPE * pSoldier )
 // Madd: check equipment for AP bonus (penalties)
 INT16 GetGearAPBonus( SOLDIERTYPE * pSoldier )
 {
-	INT16 bonus=0;
+	// sevenfm_AI: count worn armour/headgear itself as well as attachments via GetAPBonus (ported from 1dot13)
+	// Note: CalcActionPoints adds GetGearAPBonus after DynamicAdjustAPConstants, matching GetAPBonus's scaled APBonus values.
+	INT16 bonus = 0;
 
 	for (int j = HELMETPOS; j <= HEAD2POS; ++j)
 	{
-		if (pSoldier->inv[j].exists() == true) 
+		if (pSoldier->inv[j].exists())
 		{
-			OBJECTTYPE* pObj = &pSoldier->inv[j];
-
-			for (attachmentList::iterator iter = (*pObj)[0]->attachments.begin(); iter != (*pObj)[0]->attachments.end(); ++iter) 
-			{
-				// sevenfm: ignore face items attached to other items
-				if (iter->exists() && Item[iter->usItem].usItemClass != IC_FACE)
-				{
-					bonus += Item[iter->usItem].APBonus;
-				}
-			}
+			bonus += GetAPBonus( &pSoldier->inv[j] );
 		}
 	}
 

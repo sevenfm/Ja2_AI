@@ -1786,6 +1786,8 @@ public:
 
 	// UTILITY FUNCTUIONS
 	void MoveMerc( FLOAT dMovementChange, FLOAT dAngle, BOOLEAN fCheckRange );
+	// sevenfm_AI: count half of bandaged damage as healed for injury penalties (ported from 1dot13)
+	INT32 EffectiveLife() const;
 	INT16 CalcActionPoints( void );
 	BOOLEAN IsActionInterruptable( void );
 	// This function is now obsolete.	Call ReduceAttackBusyCount instead.

@@ -623,10 +623,15 @@ void HandleCrowShadowNewPosition( SOLDIERTYPE *pSoldier )
 
 extern INT16 DynamicAdjustAPConstants(INT16 iniReadValue, BOOLEAN reverse);
 
+// sevenfm_AI: count half of bandaged damage as healed for injury penalties (ported from 1dot13)
+INT32 SOLDIERTYPE::EffectiveLife() const
+{
+	return stats.bLife + max( 0, BANDAGED( this ) ) / 2;
+}
+
 INT16 SOLDIERTYPE::CalcActionPoints( void )
 {
 	INT16 sPoints, sMaxAPs;
-	INT8  bBandage;
 
 	// dead guys don't get any APs (they shouldn't be here asking for them!)
 	if (!this->stats.bLife)
@@ -648,13 +653,11 @@ INT16 SOLDIERTYPE::CalcActionPoints( void )
 		2 * this->stats.bLifeMax   +
 		2 * EffectiveDexterity( this, FALSE ) ) + 5) / 10);
 
-	// Calculate bandage
-	bBandage = this->stats.bLifeMax - this->stats.bLife - this->bBleeding;
-
+	// sevenfm_AI: count bandaged wounds as half healed instead of increasing AP penalty (ported from 1dot13)
 	// If injured, reduce action points accordingly (by up to 2/3rds)
 	if (this->stats.bLife < this->stats.bLifeMax)
 	{
-		sPoints -= (2 * sPoints * (this->stats.bLifeMax - this->stats.bLife + (bBandage / 2))) /
+		sPoints -= (2 * sPoints * (this->stats.bLifeMax - EffectiveLife())) /
 			(3 * this->stats.bLifeMax);
 	}
 
@@ -18331,7 +18334,8 @@ BOOLEAN ResolvePendingInterrupt( SOLDIERTYPE * pSoldier, UINT8 ubInterruptType )
 				// OK, this looks a bit complicated..
 				// our HP lost minus half of the bandaged part gives us 2% longer reaction time per 1% of our health down from full health
 				// this penalty is however slightly reduced by our experience level
-				iInjuryPenalty = ( 200 * (pInterrupter->stats.bLifeMax - pInterrupter->stats.bLife + ((pInterrupter->stats.bLifeMax - pInterrupter->stats.bLife - pInterrupter->bBleeding) / 2))) / (pInterrupter->stats.bLifeMax);
+				// sevenfm_AI: count bandaged wounds as half healed (ported from 1dot13)
+				iInjuryPenalty = ( 200 * (pInterrupter->stats.bLifeMax - pInterrupter->EffectiveLife())) / (pInterrupter->stats.bLifeMax);
 				uiReactionTime = (uiReactionTime * (100 + iInjuryPenalty * (100 - (3 * EffectiveExpLevel( pInterrupter, TRUE ))) / 100) / 100);
 			}
 			// adjust by breath down

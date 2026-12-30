@@ -1561,11 +1561,9 @@ void OCTHCalculator::CalcSituationalAndEquipmentModifiers()
 	// IF CHANCE EXISTS, BUT SHOOTER IS INJURED
 	if ((m_iChance > 0) && (m_pSoldier->stats.bLife < m_pSoldier->stats.bLifeMax))
 	{
-		// if bandaged, give 1/2 of the bandaged life points back into equation
-		INT8 bBandaged = m_pSoldier->stats.bLifeMax - m_pSoldier->stats.bLife - m_pSoldier->bBleeding;
-
+		// sevenfm_AI: count bandaged wounds as half healed instead of increasing penalty (ported from 1dot13)
 		// injury penalty is based on % damage taken (max 2/3rds chance)
-		iPenalty = (m_iChance * 2 * (m_pSoldier->stats.bLifeMax - m_pSoldier->stats.bLife + (bBandaged / 2))) /
+		iPenalty = (m_iChance * 2 * (m_pSoldier->stats.bLifeMax - m_pSoldier->EffectiveLife())) /
 						(3 * m_pSoldier->stats.bLifeMax);
 
 		// reduce injury penalty due to merc's experience level (he can take it!)
