@@ -2236,6 +2236,8 @@ void LoadGameExternalOptions()
 	gGameExternalOptions.ubMinEnemyGarrisonRemaining					= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "MIN_ENEMY_GARRISON_REMAINING", 12, 0, 64);
 	gGameExternalOptions.ubMinMilitiaGarrisonRemaining					= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "MIN_MILITIA_GARRISON_REMAINING", 0, 0, 64);
 	gGameExternalOptions.ubBattleStartEnemyReinforcements				= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "BATTLE_START_ENEMY_REINFORCEMENTS", 1, 0, 2);
+	// sevenfm_AI: allow moving adjacent enemy squads to reinforce (0=never, 1=only moving into battle sector, 2=any direction)
+	gGameExternalOptions.ubAllowEnemyMovingReinforcements				= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "ALLOW_ENEMY_MOVING_REINFORCEMENTS", 2, 0, 2);
 	gGameExternalOptions.ubEnemyRadioOperatorReinforcements				= (UINT8)iniReader.ReadInteger("Reinforcements Settings", "ENEMY_RADIO_OPERATOR_REINFORCEMENTS", 1, 0, 2);
 	gGameExternalOptions.fRadioCallIgnoreScope							= iniReader.ReadBoolean("Reinforcements Settings", "RADIO_CALL_IGNORE_SCOPE", false, false);
 	gGameExternalOptions.fAllowStrategicRadioMilitiaCall				= iniReader.ReadBoolean("Reinforcements Settings", "ALLOW_STRATEGIC_RADIO_MILITIA_CALL", true, false);

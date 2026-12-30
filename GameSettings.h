@@ -1433,6 +1433,7 @@ typedef struct
 	UINT8	ubMinEnemyGarrisonRemaining;
 	UINT8	ubMinMilitiaGarrisonRemaining;
 	UINT8	ubBattleStartEnemyReinforcements;
+	UINT8	ubAllowEnemyMovingReinforcements;
 	UINT8	ubEnemyRadioOperatorReinforcements;
 	BOOLEAN fRadioCallIgnoreScope;
 	BOOLEAN fAllowStrategicRadioMilitiaCall;

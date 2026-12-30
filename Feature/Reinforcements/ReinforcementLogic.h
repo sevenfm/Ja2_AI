@@ -36,6 +36,13 @@ namespace Reinforcements
 		Everywhere = 2
 	};
 
+	enum class MovingEnemyMode : uint8_t
+	{
+		Never = 0,
+		IntoBattleSector = 1,
+		AnyDirection = 2
+	};
+
 	enum class HudDisplayMode : uint8_t
 	{
 		Off = 0,
@@ -146,9 +153,11 @@ namespace Reinforcements
 	// Unified eligibility check for all reinforcement contexts (Auto-Resolve, Battle-Start, Tactical, Radio).
 	bool CanSectorReinforce(const PolicyConfig& cfg, const BorderQuery& q, Faction faction, Context ctx);
 
-	// Adjacent mobile enemy groups can reinforce only when stationary in their sector
-	// or actively marching into the battle sector (groups marching elsewhere do not reinforce).
+	// Controls whether an adjacent mobile enemy group can reinforce based on its movement state
+	// and ALLOW_ENEMY_MOVING_REINFORCEMENTS (0 = stationary only, 1 = stationary or moving into
+	// battle sector, 2 = stationary or moving in any direction).
 	bool CanMobileEnemyGroupReinforce(
+		MovingEnemyMode mode,
 		bool isBetweenSectors,
 		uint8_t nextSectorX,
 		uint8_t nextSectorY,

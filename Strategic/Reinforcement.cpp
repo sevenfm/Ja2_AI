@@ -155,7 +155,7 @@ BOOLEAN DoesEnemyNeedRadioOperatorInSector( INT16 sSectorX, INT16 sSectorY )
 }
 // sevenfm_AI: end
 
-// sevenfm_AI: count only adjacent mobile enemy groups eligible to reinforce (stationary or heading into battle sector)
+// sevenfm_AI: count only adjacent mobile enemy groups eligible to reinforce under ALLOW_ENEMY_MOVING_REINFORCEMENTS
 static void GetNumberOfReinforcingMobileEnemiesInSector(
 	INT16 sSrcX,
 	INT16 sSrcY,
@@ -174,6 +174,7 @@ static void GetNumberOfReinforcingMobileEnemiesInSector(
 		if (!pGroup->fPlayer && !pGroup->fVehicle && pGroup->pEnemyGroup != NULL &&
 			pGroup->ubSectorX == sSrcX && pGroup->ubSectorY == sSrcY &&
 			Reinforcements::CanMobileEnemyGroupReinforce(
+				(Reinforcements::MovingEnemyMode)gGameExternalOptions.ubAllowEnemyMovingReinforcements,
 				pGroup->fBetweenSectors != FALSE,
 				pGroup->ubNextX,
 				pGroup->ubNextY,
@@ -292,8 +293,9 @@ BOOLEAN IsGroupInARightSectorToReinforce( GROUP *pGroup, INT16 sSectorX, INT16 s
 	if (!pGroup || pGroup->fPlayer || pGroup->fVehicle || pGroup->pEnemyGroup == NULL)
 		return FALSE;
 
-	// sevenfm_AI: only stationary adjacent groups or in-transit groups heading into the battle sector can reinforce
+	// sevenfm_AI: filter adjacent mobile enemy groups by ALLOW_ENEMY_MOVING_REINFORCEMENTS
 	if (!Reinforcements::CanMobileEnemyGroupReinforce(
+			(Reinforcements::MovingEnemyMode)gGameExternalOptions.ubAllowEnemyMovingReinforcements,
 			pGroup->fBetweenSectors != FALSE,
 			pGroup->ubNextX,
 			pGroup->ubNextY,
@@ -375,6 +377,7 @@ static GROUP* FindReinforcingMobileEnemyGroupInSector( INT16 sSrcX, INT16 sSrcY,
 			curr->ubGroupID && curr->ubGroupSize > 0 &&
 			curr->ubSectorX == sSrcX && curr->ubSectorY == sSrcY &&
 			Reinforcements::CanMobileEnemyGroupReinforce(
+				(Reinforcements::MovingEnemyMode)gGameExternalOptions.ubAllowEnemyMovingReinforcements,
 				curr->fBetweenSectors != FALSE,
 				curr->ubNextX,
 				curr->ubNextY,

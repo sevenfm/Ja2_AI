@@ -341,6 +341,7 @@ namespace Reinforcements
 					if (!pGroup->fPlayer && !pGroup->fVehicle && pGroup->pEnemyGroup != nullptr
 						&& pGroup->ubSectorX == srcX && pGroup->ubSectorY == srcY
 						&& CanMobileEnemyGroupReinforce(
+							static_cast<MovingEnemyMode>(gGameExternalOptions.ubAllowEnemyMovingReinforcements),
 							pGroup->fBetweenSectors != FALSE,
 							pGroup->ubNextX,
 							pGroup->ubNextY,

@@ -197,6 +197,7 @@ namespace Reinforcements
 	}
 
 	bool CanMobileEnemyGroupReinforce(
+		MovingEnemyMode mode,
 		bool isBetweenSectors,
 		uint8_t nextSectorX,
 		uint8_t nextSectorY,
@@ -208,8 +209,18 @@ namespace Reinforcements
 			return true;
 		}
 
-		return static_cast<int16_t>(nextSectorX) == battleSectorX
-			&& static_cast<int16_t>(nextSectorY) == battleSectorY;
+		switch (mode)
+		{
+		case MovingEnemyMode::Never:
+			return false;
+		case MovingEnemyMode::IntoBattleSector:
+			return static_cast<int16_t>(nextSectorX) == battleSectorX
+				&& static_cast<int16_t>(nextSectorY) == battleSectorY;
+		case MovingEnemyMode::AnyDirection:
+			return true;
+		default:
+			return false;
+		}
 	}
 
 	bool DoesEnemyNeedRadioOperator(EnemyRadioMode mode, bool assignTraitsToEnemy, bool battleIsTown) noexcept
