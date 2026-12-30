@@ -46,6 +46,9 @@
 	#include "PopUpBox.h"
 	#include "Game Clock.h"
 	#include "items.h"
+	#include "Handle Items.h"
+	#include "Drugs And Alcohol.h"
+	#include "Food.h"
 	#include "vobject.h"
 	#include "Cursor Control.h"
 	#include "text.h"
@@ -99,7 +102,8 @@
 	#include "GameSettings.h"
 	// travnik: Auto-Restock + Camouflage (Squad Loadout)
 	#include "Feature/SquadLoadout/SquadLoadout.h"
-#include "Feature/SquadLoadout/SquadLoadoutMenu.h"
+	#include "Feature/SquadLoadout/SquadLoadoutMenu.h"
+	#include "Feature/SquadLoadout/SquadLoadoutPanel.h"
 	#include "Militia Control.h"
 	#include "Tactical Save.h"
 	#include "Explosion Control.h"
@@ -547,6 +551,14 @@ extern void SwapGoggles(SOLDIERTYPE *pTeamSoldier);
 extern void SwapGogglesUniformly(SOLDIERTYPE *pTeamSoldier, BOOLEAN fToNightVision);
 
 extern void InternalMAPBeginItemPointer( SOLDIERTYPE *pSoldier );
+
+// travnik: whether the held item can be applied to the shown merc (drives the
+// body-panel highlight subimage). Defined in Tactical/Interface Items.cpp.
+extern INT8 gbCompatibleApplyItem;
+
+// travnik: source slot of the held item (used to detect a hydration bladder, as
+// in the tactical SMInvClickCamoCallback). Defined in Tactical/Interface Items.cpp.
+extern INT8 gbItemPointerSrcSlot;
 
 // sevenfm
 extern INT8 GetStealth(SOLDIERTYPE* pSoldier);
@@ -4624,6 +4636,9 @@ UINT32 MapScreenHandle(void)
 	// pop up display boxes
 	DisplayBoxes(FRAME_BUFFER);
 
+	// travnik: refresh the Squad Loadout panel button availability before drawing.
+	SquadLoadoutPanel::UpdateButtonStates();
+
 	// render buttons
 	RenderButtons( );
 
@@ -5775,22 +5790,17 @@ void GetMapKeyboardInput( UINT32 *puiNewEvent )
 
 	// travnik: strategic-screen hotkey - restock selected mercs from the sector.
 	// The key only fires when the map screen is interactive: the game window must
-	// be focused (so it never triggers from the background after Alt-Tab), no
-	// modal popup/menu/description/help is open, no text input has focus, time is
-	// not being compressed (restocking must not happen mid-fast-forward), the game
-	// is not paused and the pre-battle interface is not active. The event is
-	// consumed inside the DequeueEvent() loop below so a configured key that also
-	// has a normal map binding (e.g. the plain 'r' handler) never fires twice.
+	// be focused (so it never triggers from the background after Alt-Tab), the
+	// feature and a hotkey are configured, and no modal popup/menu/description/
+	// help/held-item state is active (see SquadLoadoutPanel::IsMapScreenInteractive,
+	// shared with the panel buttons). The event is consumed inside the DequeueEvent()
+	// loop below so a configured key that also has a normal map binding (e.g. the
+	// plain 'r' handler) never fires twice.
 	const BOOLEAN fRestockHotkeyContextOk =
 		gGameExternalOptions.fEnableSquadLoadout &&
 		gGameExternalOptions.iSquadLoadoutRestockKey != 0 &&
 		GetForegroundWindow( ) == ghWindow &&
-		!gfPauseDueToPlayerGamePause && !IsMapScreenHelpTextUp( ) &&
-		!fShowAssignmentMenu && !fShowContractMenu && !fLockOutMapScreenInterface &&
-		!gfPreBattleInterfaceActive &&
-		gpItemPointer == NULL && !InSectorStackPopup( ) && !InItemStackPopup( ) &&
-		!InItemDescriptionBox( ) && !InKeyRingPopup( ) &&
-		!StringInputHasFocus( ) && !IsTimeBeingCompressed( );
+		SquadLoadoutPanel::IsMapScreenInteractive();
 
 	while( DequeueEvent( &InputEvent ) )
 	{
@@ -8215,6 +8225,9 @@ void CreateDestroyMapInvButton()
 		}
 	}
 
+	// travnik: Squad Loadout panel buttons (reload/camo shortcuts under the panel).
+	SquadLoadoutPanel::CreateButtons();
+
 	MSYS_EnableRegion(&gMPanelRegion);
 	MSYS_EnableRegion(&gMapMercWeightRegion);
 	MSYS_EnableRegion(&gMapMercCamoRegion);
@@ -8233,6 +8246,8 @@ void CreateDestroyMapInvButton()
  {
 	// destroy inventory button
 	ShutdownInvSlotInterface( );
+	// travnik: tear down the Squad Loadout panel buttons with the inventory panel.
+	SquadLoadoutPanel::DestroyButtons();
 	fOldShowInventoryFlag=FALSE;
 	//RemoveButton( giMapInvButton );
 	//UnloadButtonImage( giMapInvButtonImage );
@@ -8297,6 +8312,10 @@ void BltCharInvPanel()
 	
 	Assert( pSoldier );
 	CreateDestroyMapInvButton();
+
+	// travnik: fill the strip that extends the merc panel down for the Squad
+	// Loadout buttons (drawn into the save buffer, buttons render on top later).
+	SquadLoadoutPanel::DrawBackground();
 
 	if (gfCheckForMouseOverItem)
 	{
@@ -8537,14 +8556,182 @@ void BltCharInvPanel()
 
 void MAPInvClickCamoCallback( MOUSE_REGION *pRegion, INT32 iReason )
 {
+	SOLDIERTYPE	*pSoldier;
+	BOOLEAN		fGoodAPs;
 
+	if (iReason & MSYS_CALLBACK_REASON_INIT)
+	{
+		return;
+	}
 
+	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_DWN)
+	{
+		// travnik: apply the camouflage kit in the cursor onto the selected merc
+		// shown on the strategic inventory panel. Mirrors the tactical
+		// SMInvClickCamoCallback (including the AP cost - if the merc is in the
+		// current sector and lacks the action points, ApplyCammo() reports bad
+		// APs and nothing is applied).
+		if (gpItemPointer == NULL)
+			return;
+
+		if (bSelectedInfoChar < 0 || gCharactersList[bSelectedInfoChar].fValid == FALSE)
+			return;
+
+		pSoldier = MercPtrs[gCharactersList[bSelectedInfoChar].usSolID];
+		if (pSoldier == NULL)
+			return;
+
+		// travnik: only living mercs can wear camouflage. Vehicles, robots and
+		// EPCs have no camo (and no face to repaint): applying a kit would consume
+		// it, write bCamo into the vehicle struct and allocate a bogus FACETYPE.
+		if ((pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE) || AM_A_ROBOT(pSoldier) || AM_AN_EPC(pSoldier))
+			return;
+
+		// travnik: respect the same booby-trap check the inventory click path uses,
+		// so a trapped kit cannot be applied from the body figure.
+		if (ContinuePastBoobyTrapInMapScreen(gpItemPointer, pSoldier) == FALSE)
+			return;
+
+		if (pSoldier->stats.bLife >= CONSCIOUSNESS)
+		{
+			// travnik: mirror the tactical SMInvClickCamoCallback apply chain, not
+			// just ApplyCammo(). CompatibleItemForApplyingOnMerc() highlights the
+			// body figure for camo/rag AND for canteens, elixir, drugs, food and
+			// disguise clothes, so every highlighted item must be handled here too
+			// (otherwise the click is silently ignored) and a fallback message shown
+			// for anything else, exactly like the tactical path.
+			BOOLEAN fApplied = FALSE;
+			// travnik: mirror the tactical SMInvClickCamoCallback sound rules - the
+			// acknowledge BATTLE_SOUND_COOL1 is only played for camo/elixir/food/clothes.
+			// ApplyCanteen() plays its own drink sound and ApplyDrugs() plays HUMM/COOL1
+			// itself, so adding COOL1 here would double up (two lines at once).
+			BOOLEAN fPlayCoolSound = FALSE;
+
+			if (ApplyCammo(pSoldier, gpItemPointer, &fGoodAPs))
+			{
+				if (fGoodAPs)
+				{
+					// travnik: refresh the portrait through the shared helper (same
+					// as the sub-menu camo action), so the two never drift apart.
+					SquadLoadout::RefreshCamoFace(pSoldier);
+					fApplied = TRUE;
+					fPlayCoolSound = TRUE;
+				}
+			}
+			// sevenfm: halve AP when using hydration bladder from water slot in backpack
+			// travnik: gbItemPointerSrcSlot is only maintained by the TACTICAL item
+			// pointer (BeginItemPointer/EndItemPointer); MAPBeginItemPointer sets it
+			// too now, but guard it anyway - GetPocketIndex() asserts bSlot >= 0 and
+			// otherwise reads icLBE[-1] out of bounds (Debug assert / Release OOB).
+			// Also require the source slot to belong to THIS merc, else the LBE pocket
+			// lookup would describe a different soldier's slot.
+			else if (!gGameOptions.fFoodSystem &&
+				ApplyCanteen(pSoldier, gpItemPointer, &fGoodAPs, TRUE,
+					Item[gpItemPointer->usItem].HydrationBladder &&
+					gbItemPointerSrcSlot >= 0 && gbItemPointerSrcSlot < NUM_INV_SLOTS &&
+					gpItemPointerSoldier == pSoldier &&
+					LBEPocketType[GetPocketIndex(pSoldier, gbItemPointerSrcSlot)].pHydrationBladder))
+			{
+				if (fGoodAPs)
+					fApplied = TRUE;
+			}
+			else if (ApplyElixir(pSoldier, gpItemPointer, &fGoodAPs))
+			{
+				if (fGoodAPs)
+				{
+					fApplied = TRUE;
+					fPlayCoolSound = TRUE;
+				}
+			}
+			else if (ApplyDrugs(pSoldier, gpItemPointer, TRUE))
+			{
+				// travnik: ApplyDrugs() plays its own HUMM/COOL1 sound.
+				fApplied = TRUE;
+			}
+			else if (gGameOptions.fFoodSystem && ApplyFood(pSoldier, gpItemPointer, FALSE, FALSE))
+			{
+				fApplied = TRUE;
+				fPlayCoolSound = TRUE;
+			}
+			// travnik: ApplyClothes() is only safe for a merc in the loaded sector.
+			// It drops a removed vest/pants via AddItemToPool(pSoldier->sGridNo, ...)
+			// when it does not fit, and calls LoadSoldierAnimationSurface() /
+			// CreateSoldierPalettes() - for a merc outside the loaded sector sGridNo is
+			// 0/NOWHERE, so the item would be lost/teleported into the current sector.
+			// Skip the branch and fall through to the CANNOT_DO_INV_STUFF_STR message.
+			else if (pSoldier->bInSector && ApplyClothes(pSoldier, gpItemPointer))
+			{
+				fApplied = TRUE;
+				fPlayCoolSound = TRUE;
+			}
+			else
+			{
+				// Send message (matches the tactical fallback).
+				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, TacticalStr[CANNOT_DO_INV_STUFF_STR]);
+			}
+
+			if (fApplied)
+			{
+				// Dirty the inventory panel and the character info (face) panel
+				fTeamPanelDirty = TRUE;
+				fCharacterInfoPanelDirty = TRUE;
+				fInterfacePanelDirty = DIRTYLEVEL2;
+
+				// Check if it's the same now!
+				if (gpItemPointer->exists() == false)
+				{
+					gbCompatibleApplyItem = FALSE;
+					MAPEndItemPointer();
+				}
+
+				// Say OK acknowledge.... Only for the branches that do not play
+				// their own sound (camo/elixir/food/clothes), matching tactical.
+				if (fPlayCoolSound)
+					pSoldier->DoMercBattleSound(BATTLE_SOUND_COOL1);
+			}
+		}
+	}
 }
 
 void MAPInvMoveCamoCallback( MOUSE_REGION *pRegion, INT32 iReason )
 {
+	// travnik: map-screen counterpart of SMInvMoveCammoCallback. The camo region
+	// here is the merc's body figure, so the move callback only drives the
+	// "mouse over item" timer and clears any compatible-ammo highlight.
+	if (iReason & MSYS_CALLBACK_REASON_INIT)
+	{
+		return;
+	}
 
+	if (iReason == MSYS_CALLBACK_REASON_GAIN_MOUSE)
+	{
+		if (gpItemPointer == NULL)
+		{
+			// Setup a timer....
+			guiMouseOverItemTime = GetJA2Clock();
+			gfCheckForMouseOverItem = TRUE;
+			gbCheckForMouseOverItemPos = NO_SLOT;
+		}
+	}
+	else if (iReason == MSYS_CALLBACK_REASON_LOST_MOUSE)
+	{
+		if (gpItemPointer == NULL)
+		{
+			// travnik: this callback also serves gMapMercCamoRegion (the camo-%
+			// tooltip), which may be hovered with no merc selected, so guard the
+			// selected-mer lookup instead of asserting.
+			if (bSelectedInfoChar >= 0 && gCharactersList[bSelectedInfoChar].fValid)
+			{
+				SOLDIERTYPE *pSoldier;
+				GetSoldier( &pSoldier, gCharactersList[ bSelectedInfoChar ].usSolID );
+				if (pSoldier != NULL)
+					HandleCompatibleAmmoUI( pSoldier, (INT8)NO_SLOT, FALSE );
+			}
 
+			gfCheckForMouseOverItem = FALSE;
+			gbCheckForMouseOverItemPos = NO_SLOT;
+		}
+	}
 }
 
 
@@ -8634,6 +8821,16 @@ void MAPInvClickCallback( MOUSE_REGION *pRegion, INT32 iReason )
 	if (iReason & MSYS_CALLBACK_REASON_INIT)
 	{
 		return;
+	}
+
+	// travnik: a map-screen inventory click can move ammo/gear in or out of the
+	// shown merc's pockets or a selected vehicle's cargo. The strict Squad Loadout
+	// probes read the merc's own inventory (covered by the selection signature) but
+	// also a parked vehicle's inventory (NOT covered), so drop the cached
+	// availability here to keep the panel buttons / sub-menu greying in sync.
+	if (iReason & MSYS_CALLBACK_REASON_LBUTTON_UP)
+	{
+		SquadLoadout::InvalidateQueryCache();
 	}
 
 	// make sure we're here legally
@@ -8907,6 +9104,10 @@ void MAPInvClickCallback( MOUSE_REGION *pRegion, INT32 iReason )
 					sObjectSourceGridNo = pSoldier->sGridNo;
 					// and who owned it last
 					gpItemPointerSoldier = pSoldier;
+					// travnik: after a swap the cursor now holds the item that WAS in
+					// uiHandPos, so that is the new source slot (keeps the strategic
+					// canteen/hydration check reading the right slot).
+					gbItemPointerSrcSlot = (INT8)uiHandPos;
 
 					ReevaluateItemHatches( pSoldier, FALSE );
 				}
@@ -8963,6 +9164,9 @@ void MAPInvClickCallback( MOUSE_REGION *pRegion, INT32 iReason )
 				{
 					EmptyWeaponMagazine( &(pSoldier->inv[ uiHandPos ]), &gItemPointer, uiHandPos );
 					InternalMAPBeginItemPointer( pSoldier );
+					// travnik: record the source slot for the strategic canteen path
+					// (see MAPBeginItemPointer).
+					gbItemPointerSrcSlot = (INT8)uiHandPos;
 				}
 				else
 				{
@@ -9006,6 +9210,10 @@ void InternalMAPBeginItemPointer( SOLDIERTYPE *pSoldier )
 	// Set global indicator
 	gpItemPointer = &gItemPointer;
 	gpItemPointerSoldier = pSoldier;
+	// travnik: reset the source slot; callers that know it (MAPBeginItemPointer /
+	// the EmptyWeaponMagazine branch) set it right after, but a stale slot from a
+	// previous tactical drag must never leak into the strategic canteen check.
+	gbItemPointerSrcSlot = NO_SLOT;
 
 	// Set mouse
 	guiExternVo = GetInterfaceGraphicForItem( &(Item[ gpItemPointer->usItem ]) );
@@ -9101,6 +9309,10 @@ void MAPBeginItemPointer( SOLDIERTYPE *pSoldier, UINT8 ubHandPos )
 	if ( gItemPointer.exists() == true )
 	{
 		InternalMAPBeginItemPointer( pSoldier );
+		// travnik: record the source slot - MAPBeginItemPointer/InternalMAPBeginItemPointer
+		// did not set gbItemPointerSrcSlot, so a strategic-screen canteen/hydration
+		// check would otherwise read a stale/-1 slot (GetPocketIndex() OOB).
+		gbItemPointerSrcSlot = (INT8)ubHandPos;
 	}
 }
 
@@ -9128,6 +9340,9 @@ void MAPEndItemPointer( )
 	if ( gpItemPointer != NULL )
 	{
 		gpItemPointer = NULL;
+		// travnik: clear the recorded source slot so a later strategic canteen
+		// check never reads a stale slot (mirrors tactical EndItemPointer).
+		gbItemPointerSrcSlot = NO_SLOT;
 		MSYS_ChangeRegionCursor( &gMPanelRegion , CURSOR_NORMAL );
 		MSYS_SetCurrentCursor( CURSOR_NORMAL );
 		fMapInventoryItem=FALSE;

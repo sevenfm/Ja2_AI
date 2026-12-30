@@ -567,6 +567,9 @@
     <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutMenu.h">
       <Filter>SquadLoadout\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutPanel.h">
+      <Filter>SquadLoadout\Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\Feature\SquadLoadout\SquadLoadoutTypes.h">
       <Filter>SquadLoadout\Header Files</Filter>
     </ClInclude>
@@ -1170,6 +1173,9 @@
       <Filter>SquadLoadout\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutMenu.cpp">
+      <Filter>SquadLoadout\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutPanel.cpp">
       <Filter>SquadLoadout\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\SquadLoadout\SquadLoadoutTypes.cpp">

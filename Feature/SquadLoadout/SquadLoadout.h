@@ -34,23 +34,17 @@ namespace SquadLoadout
 	// needs the merc's own carried ammo, not any sector content.
 	BOOLEAN HasUsableSelectedMercs();
 
-	// travnik: TRUE when a usable sector holds at least one enabled refillable item
-	// (ammo/grenades/kits/camo). Used by the sector entries so they stay available
-	// even when the sector has no ammunition at all.
-	BOOLEAN SectorHasRefillableItemsSelectedMercs();
-
-	// travnik: TRUE when a usable sector holds ammunition. Used only by the
-	// "reload magazines from sector" entry (which cannot do anything without ammo).
-	BOOLEAN SectorHasAmmoSelectedMercs();
-
-	// travnik: TRUE when the "top up combat load" action could upgrade at least one
-	// selected merc's worn gear/attachments from a usable sector, even when that
-	// sector holds no ammo/grenades/kits. Keeps the entry from being greyed out.
-	BOOLEAN SectorCanUpgradeSelectedMercs();
-
 	// travnik: TRUE when at least one selected merc wears camo AND carries a kit of
 	// that exact type, so the "same camouflage" action would actually do something.
 	BOOLEAN CanApplySameCamoSelectedMercs();
+
+	// travnik: strict "would the action actually change something?" probes, used to
+	// grey out the panel buttons / sub-menu entries exactly when clicking would only
+	// report "nothing to restock" (the coarse HasUsable*/SectorHas* predicates above
+	// only describe the sector/selection, not whether a restock is still needed).
+	BOOLEAN CanRestockMagazinesFromPacksSelectedMercs();
+	BOOLEAN CanRestockMagazinesFromSectorSelectedMercs();
+	BOOLEAN CanRestockAmmoFromSectorSelectedMercs();
 
 	// travnik: TRUE when a camo kit of the given type is available for at least one
 	// selected merc (used to grey out the individual camouflage sub-entries).
@@ -68,9 +62,25 @@ namespace SquadLoadout
 	UINT32 ApplyCamo(INT32 camoType);
 	UINT32 ApplySameCamo();
 
+	// travnik: refresh a merc's strategic portrait after camouflage changed (only
+	// when the "camouflage faces" option is on). Shared by the sub-menu action
+	// (MercApplyCamo) and the map-screen drag-onto-body callback, so the two never
+	// drift apart.
+	void RefreshCamoFace(SOLDIERTYPE* pSoldier);
+
 	// travnik: entry point for the strategic-screen hotkey. Applies the
 	// "restock ammo of selected mercs from the sector" action.
 	void HotkeyRestockSelectedMercs();
+
+	// travnik: report a restock result through the shared ScreenMsg wording
+	// ("%d mercs restocked" / "Nothing to restock"). Single source of truth for
+	// the sub-menu and the panel buttons, so the two never drift apart.
+	void ReportRestock(UINT32 changed);
+
+	// travnik: report a camouflage result through the shared ScreenMsg wording
+	// ("%d mercs camouflaged" / "Nothing to camouflage"). Shared by the sub-menu
+	// camo entries and the map-screen drag-onto-body callback.
+	void ReportCamo(UINT32 changed);
 }
 
 #endif
