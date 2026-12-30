@@ -308,6 +308,22 @@ void SetBackgroundRectFilled( UINT32 uiBackgroundID )
 
 }
 
+// sevenfm_AI: check if any pending background restore overlaps rect (ported from 1dot13)
+BOOLEAN HasPendingBackgroundRestore( const SGPRect &rect )
+{
+	for( UINT32 i = 0; i < guiNumBackSaves; ++i )
+	{
+		const BACKGROUND_SAVE &save = gBackSaves[i];
+		if( save.fFilled && !save.fDisabled &&
+			save.sLeft < rect.iRight && save.sRight > rect.iLeft &&
+			save.sTop < rect.iBottom && save.sBottom > rect.iTop )
+		{
+			return( TRUE );
+		}
+	}
+	return( FALSE );
+}
+
 BOOLEAN RestoreBackgroundRects(void)
 {
 	UINT32 uiCount, uiDestPitchBYTES, uiSrcPitchBYTES;
@@ -369,7 +385,9 @@ BOOLEAN RestoreBackgroundRects(void)
 
 BOOLEAN EmptyBackgroundRects(void)
 {
+	// sevenfm_AI: track last active slot in one pass instead of calling RecountBackgrounds per freed rect (ported from 1dot13)
 	UINT32 uiCount;
+	UINT32 uiNewEnd = 0;
 
 	for(uiCount=0; uiCount < guiNumBackSaves; uiCount++)
 	{
@@ -398,8 +416,6 @@ BOOLEAN EmptyBackgroundRects(void)
 				gBackSaves[uiCount].fFreeMemory=FALSE;
 				gBackSaves[uiCount].fFilled=FALSE;
 				gBackSaves[uiCount].pSaveArea=NULL;
-
-				RecountBackgrounds();
 			}
 		}
 
@@ -429,22 +445,27 @@ BOOLEAN EmptyBackgroundRects(void)
 			gBackSaves[uiCount].fFilled=FALSE;
 			gBackSaves[uiCount].pSaveArea=NULL;
 			gBackSaves[uiCount].fPendingDelete = FALSE;
+		}
 
-			RecountBackgrounds();
+		const BACKGROUND_SAVE &rect = gBackSaves[uiCount];
+		if( rect.fAllocated || (rect.fFreeMemory && (rect.pSaveArea != NULL || rect.fZBuffer)) )
+		{
+			uiNewEnd = uiCount + 1;
 		}
 	}
 
+	guiNumBackSaves = uiNewEnd;
 	return(TRUE);
 }
 
 
 BOOLEAN SaveBackgroundRects(void)
 {
-	UINT32 uiCount, uiDestPitchBYTES, uiSrcPitchBYTES;
-	UINT8	*pDestBuf, *pSrcBuf;
+	// sevenfm_AI: skip unused guiSAVEBUFFER lock/unlock (ported from 1dot13)
+	UINT32 uiCount, uiSrcPitchBYTES;
+	UINT8	*pSrcBuf;
 
-	pSrcBuf = LockVideoSurface(guiRENDERBUFFER, &uiDestPitchBYTES );
-	pDestBuf = LockVideoSurface(guiSAVEBUFFER, &uiSrcPitchBYTES);
+	pSrcBuf = LockVideoSurface(guiRENDERBUFFER, &uiSrcPitchBYTES );
 
 	for(uiCount=0; uiCount < guiNumBackSaves; uiCount++)
 	{
@@ -455,7 +476,7 @@ BOOLEAN SaveBackgroundRects(void)
 				if ( gBackSaves[uiCount].pSaveArea != NULL )
 				{
 					Blt16BPPTo16BPP((UINT16 *)gBackSaves[uiCount].pSaveArea, gBackSaves[uiCount].sWidth*2,
-							(UINT16 *)pSrcBuf, uiDestPitchBYTES,
+							(UINT16 *)pSrcBuf, uiSrcPitchBYTES,
 							0, 0,
 							gBackSaves[uiCount].sLeft , gBackSaves[uiCount].sTop,
 							gBackSaves[uiCount].sWidth, gBackSaves[uiCount].sHeight);
@@ -465,7 +486,7 @@ BOOLEAN SaveBackgroundRects(void)
 			else if(gBackSaves[uiCount].fZBuffer)
 			{
 				Blt16BPPTo16BPP((UINT16 *)gBackSaves[uiCount].pZSaveArea, gBackSaves[uiCount].sWidth*2,
-							(UINT16 *)gpZBuffer, uiDestPitchBYTES,
+							(UINT16 *)gpZBuffer, uiSrcPitchBYTES,
 							0, 0,
 							gBackSaves[uiCount].sLeft , gBackSaves[uiCount].sTop,
 							gBackSaves[uiCount].sWidth, gBackSaves[uiCount].sHeight);
@@ -481,7 +502,6 @@ BOOLEAN SaveBackgroundRects(void)
 	}
 
 	UnLockVideoSurface(guiRENDERBUFFER);
-	UnLockVideoSurface(guiSAVEBUFFER);
 
 	return(TRUE);
 }

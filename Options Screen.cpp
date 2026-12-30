@@ -315,6 +315,8 @@ UINT32	OptionsScreenHandle()
 		InvalidateRegion( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT );
 	}
 
+	// sevenfm_AI: check pending background restores covering sliders before clearing list (ported from 1dot13)
+	PrepareSliderRedraw( gfRedrawOptionsScreen );
 	RestoreBackgroundRects();
 
 	GetOptionsScreenUserInput();
@@ -325,6 +327,7 @@ UINT32	OptionsScreenHandle()
 	{
 		RenderOptionsScreen();
 		RenderButtons();
+		PrepareSliderRedraw( TRUE );
 
 		gfRedrawOptionsScreen = FALSE;
 	}

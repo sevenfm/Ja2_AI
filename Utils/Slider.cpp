@@ -44,6 +44,7 @@ typedef struct TAG_SLIDER
 	UINT16				usCurrentSliderBoxPosition;
 
 	SGPRect				LastRect;
+	BOOLEAN				fBoxDrawn;
 
 	UINT32				uiFlags;
 
@@ -291,6 +292,16 @@ void RenderAllSliderBars()
 }
 
 
+// sevenfm_AI: invalidate cached slider draws before background restores or full repaints (ported from 1dot13)
+void PrepareSliderRedraw( BOOLEAN fRedrawAll )
+{
+	for( SLIDER *pSlider = pSliderHead; pSlider != NULL; pSlider = pSlider->pNext )
+	{
+		if( pSlider->fBoxDrawn && ( fRedrawAll || HasPendingBackgroundRestore( pSlider->LastRect ) ) )
+			pSlider->fBoxDrawn = FALSE;
+	}
+}
+
 void RenderSelectedSliderBar( SLIDER *pSlider )
 {
 
@@ -331,6 +342,10 @@ void RenderSliderBox( SLIDER *pSlider )
 		DestRect.iTop = pSlider->usCurrentSliderBoxPosition - pSlider->ubSliderHeight/2;
 		DestRect.iRight = DestRect.iLeft + pSlider->ubSliderWidth;
 		DestRect.iBottom = DestRect.iTop + pSlider->ubSliderHeight;
+
+		// sevenfm_AI: skip redrawing stationary vertical slider knob on idle frames (ported from 1dot13)
+		if( pSlider->fBoxDrawn && pSlider->LastRect.iLeft == DestRect.iLeft && pSlider->LastRect.iTop == DestRect.iTop )
+			return;
 
 
 		//If it is not the first time to render the slider
@@ -379,7 +394,7 @@ void RenderSliderBox( SLIDER *pSlider )
 	{
 		//display the slider box
 		GetVideoObject(&hPixHandle, guiSliderBoxImage );
-		BltVideoObject(FRAME_BUFFER, hPixHandle, 0, pSlider->LastRect.iLeft, pSlider->LastRect.iTop, VO_BLT_SRCTRANSPARENCY,NULL);
+		pSlider->fBoxDrawn = BltVideoObject(FRAME_BUFFER, hPixHandle, 0, pSlider->LastRect.iLeft, pSlider->LastRect.iTop, VO_BLT_SRCTRANSPARENCY,NULL);
 
 		//invalidate the area
 		InvalidateRegion( pSlider->LastRect.iLeft, pSlider->LastRect.iTop, pSlider->LastRect.iRight, pSlider->LastRect.iBottom );

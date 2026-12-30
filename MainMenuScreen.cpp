@@ -1,5 +1,6 @@
 	#include "sgp.h"
 	#include "screenids.h"
+	#include "Sys Globals.h"
 	#include "Timer Control.h"
 	#include "sysutil.h"
 	#include "vobject_blitters.h"
@@ -216,6 +217,33 @@ UINT32	MainMenuScreenInit( )
 	return( TRUE );
 }
 
+// sevenfm_AI: skip main menu button redraws on idle frames (ported from 1dot13)
+static BOOLEAN gfMainMenuButtonsDirty = FALSE;
+
+static BOOLEAN MainMenuButtonsNeedRedraw()
+{
+	// A modal screen can consume dirty flags while the menu is covered.
+	static UINT32 uiLastMenuFrame = 0;
+	const BOOLEAN fConsecutive = (guiGameCycleCounter == uiLastMenuFrame + 1) ? TRUE : FALSE;
+	uiLastMenuFrame = guiGameCycleCounter;
+	if ( !fConsecutive || gfMainMenuButtonsDirty )
+		return( TRUE );
+
+	// Match the changes RenderButtons detects, including the end of one-frame suppression.
+	const UINT32 uiStateFlags = BUTTON_CLICKED_ON | BUTTON_ENABLED | BUTTON_FORCE_UNDIRTY;
+	for ( UINT32 cnt = 0; cnt < NUM_MENU_ITEMS; ++cnt )
+	{
+		const GUI_BUTTON *pButton = GetButtonPtr( iMenuButtons[ cnt ] );
+		if ( pButton == NULL )
+			continue;
+
+		if ( (pButton->uiFlags & (BUTTON_DIRTY | BUTTON_SAVEBACKGROUND)) ||
+			((pButton->uiFlags ^ pButton->uiOldFlags) & uiStateFlags) )
+			return( TRUE );
+	}
+	return( FALSE );
+}
+
 UINT32	MainMenuScreenHandle( )
 {
 	UINT32 cnt;
@@ -269,12 +297,16 @@ UINT32	MainMenuScreenHandle( )
 		fInitialRender = FALSE;
 	}
 
-	RestoreButtonBackGrounds();
-
-	// Render buttons
-	for ( cnt = 0; cnt < NUM_MENU_ITEMS; cnt++ )
+	if ( MainMenuButtonsNeedRedraw() )
 	{
-		MarkAButtonDirty( iMenuButtons[ cnt ] );
+		// Redraw the whole set together for transparent or overlapping button images.
+		RestoreButtonBackGrounds();
+		for ( cnt = 0; cnt < NUM_MENU_ITEMS; cnt++ )
+		{
+			if ( GetButtonPtr( iMenuButtons[ cnt ] ) != NULL )
+				MarkAButtonDirty( iMenuButtons[ cnt ] );
+		}
+		gfMainMenuButtonsDirty = FALSE;
 	}
 
 	RenderButtons( );
@@ -361,9 +393,6 @@ BOOLEAN InitMainMenu( )
 	//main Menu by JAzz
 	UINT16 iCounter2; 
 
-
-	//Check to see whatr saved game files exist
-	InitSaveGameArray();
 
 	//Create the background mouse mask
 	CreateDestroyBackGroundMouseMask( TRUE );
@@ -891,6 +920,7 @@ void RenderMainMenu()
 	}
 #endif
 
+	gfMainMenuButtonsDirty = TRUE;
 	InvalidateRegion( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT );
 }
 

@@ -44,6 +44,8 @@ BOOLEAN InitSlider();
 void ShutDownSlider();
 
 
+// sevenfm_AI: invalidate cached slider draws on full repaint or overlapping background restore (ported from 1dot13)
+void PrepareSliderRedraw( BOOLEAN fRedrawAll );
 void RenderAllSliderBars();
 
 

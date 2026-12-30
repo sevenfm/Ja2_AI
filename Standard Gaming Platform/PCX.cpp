@@ -127,69 +127,38 @@ BOOLEAN BlitPcxToBuffer( PcxObject *pCurrentPcxObject, UINT8 *pBuffer, UINT16 us
 	pPcxBuffer = pCurrentPcxObject->pPcxBuffer;
 
 	if (((pCurrentPcxObject->usWidth + usX) == usBufferWidth)&&((pCurrentPcxObject->usHeight + usY)== usBufferHeight))
-	{ // Pre-compute PCX blitting aspects.
-	uiImageSize = usBufferWidth * usBufferHeight;
-	ubMode		= PCX_NORMAL;
-	uiOffset	= 0;
-	ubRepCount	= 0;
+	{
+		// sevenfm_AI: decode full-size PCX images one RLE run at a time (ported from 1dot13)
+		UINT32 uiRemaining = static_cast<UINT32>( usBufferWidth ) * usBufferHeight;
+		while ( uiRemaining != 0 )
+		{
+			UINT8 ubColour = *pPcxBuffer++;
+			UINT32 uiCount = 1;
+			if ( ubColour >= 0xC0 )
+			{
+				uiCount = ubColour & 0x3F;
+				ubColour = *pPcxBuffer++;
+				// Preserve the old byte counter's wraparound for a zero count.
+				if ( uiCount == 0 )
+					uiCount = 256;
+				if ( uiCount > uiRemaining )
+					uiCount = uiRemaining;
+			}
 
-	// Blit Pcx object. Two main cases, one for transparency (0's are skipped and for without transparency.
-	if (fTransp == TRUE)
-	{
-		for (uiIndex = 0; uiIndex < uiImageSize; uiIndex++)
-		{
-		if (ubMode == PCX_NORMAL)
-		{
-			ubCurrentByte = *(pPcxBuffer + uiOffset++);
-			if (ubCurrentByte > 0x0BF)
+			if ( fTransp != TRUE || ubColour != 0 )
 			{
-			ubRepCount = ubCurrentByte & 0x03F;
-			ubCurrentByte = *(pPcxBuffer + uiOffset++);
-			if (--ubRepCount > 0)
-			{
-				ubMode = PCX_RLE;
+				// Single pixels and pairs are the most common in the map images.
+				pBuffer[0] = ubColour;
+				if ( uiCount > 1 )
+				{
+					pBuffer[1] = ubColour;
+					for ( UINT32 i = 2; i < uiCount; ++i )
+						pBuffer[i] = ubColour;
+				}
 			}
-			}
+			pBuffer += uiCount;
+			uiRemaining -= uiCount;
 		}
-		else
-		{
-			if (--ubRepCount == 0)
-			{
-			ubMode = PCX_NORMAL;
-			}
-		}
-		if (ubCurrentByte != 0)
-		{
-			*(pBuffer + uiIndex) = ubCurrentByte;
-		}
-		}
-	}
-	else
-	{
-		for (uiIndex = 0; uiIndex < uiImageSize; uiIndex++)
-		{
-		if (ubMode == PCX_NORMAL)
-		{
-			ubCurrentByte = *(pPcxBuffer + uiOffset++);
-			if (ubCurrentByte > 0x0BF)
-			{
-			ubRepCount = ubCurrentByte & 0x03F;
-			ubCurrentByte = *(pPcxBuffer + uiOffset++);
-			if (--ubRepCount > 0)
-			{
-				ubMode = PCX_RLE;
-			}
-			}
-		}
-		else
-		{
-			if (--ubRepCount == 0)
-			{ ubMode = PCX_NORMAL;
-			}
-		}
-		*(pBuffer + uiIndex) = ubCurrentByte;
-		}
-	}
 	} else
 	{ // Pre-compute PCX blitting aspects.
 	if ((pCurrentPcxObject->usWidth + usX) >= usBufferWidth)

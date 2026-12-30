@@ -1408,6 +1408,19 @@ void ShowTeamAndVehicles(INT32 fShowFlags)
 		fContemplatingRetreating = TRUE;
 	}
 
+	// sevenfm_AI: skip map arrow searches in sectors without departing player groups (ported from 1dot13)
+	const BOOLEAN fFilterDepartures = ((fShowFlags & SHOW_TEAMMATES) && iCurrentMapSectorZ == 0 && !gfDisplayPotentialRetreatPaths) ? TRUE : FALSE;
+	BOOLEAN afHasDeparture[256];
+	if ( fFilterDepartures )
+	{
+		memset( afHasDeparture, 0, sizeof(afHasDeparture) );
+		for ( const GROUP *pGroup = gpGroupList; pGroup != NULL; pGroup = pGroup->next )
+		{
+			if ( pGroup->fPlayer == TRUE && pGroup->fBetweenSectors == TRUE )
+				afHasDeparture[ SECTOR(pGroup->ubSectorX, pGroup->ubSectorY) ] = TRUE;
+		}
+	}
+
 	for(sMapX=1; sMapX <MAP_WORLD_X-1; sMapX++)
 	{
 		for(sMapY=1; sMapY <MAP_WORLD_Y-1; sMapY++)
@@ -1428,7 +1441,10 @@ void ShowTeamAndVehicles(INT32 fShowFlags)
 			if(fShowFlags & SHOW_TEAMMATES)
 			{
 				HandleShowingOfEnemyForcesInSector( sMapX, sMapY, ( INT8 )iCurrentMapSectorZ, ( UINT8 ) iIconOffset );
-				ShowPeopleInMotion( sMapX, sMapY );
+				if ( !fFilterDepartures || afHasDeparture[ SECTOR(sMapX, sMapY) ] )
+					ShowPeopleInMotion( sMapX, sMapY );
+				else
+					SetFontDestBuffer( FRAME_BUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, FALSE );
 			}
 		}
 	}
