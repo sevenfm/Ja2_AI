@@ -1,4 +1,3 @@
-#include <cstdio>
 #include <cstring>
 
 #include "Feature/Legion2/Legion2Mod.h"
@@ -10,15 +9,10 @@
 #include "Feature/Legion2/Legion2Xml.h"
 
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
-#include "FileMan.h"
-#include "GameSettings.h"
-#include "InterfaceItemImages.h"
 #include "LaptopSave.h"
 #include "Overhead.h"
 #include "Soldier Profile.h"
 #include "Soldier Profile Type.h"
-#include "TileDat.h"
-#include "worlddat.h"
 #endif
 
 namespace Legion2
@@ -37,8 +31,6 @@ namespace Legion2
 				ResetSaveState(gRuntime.saveState, gRuntime.options.ubDefaultGameEndDay);
 				gRuntime.uiPendingAltCivQuoteSet = 0u;
 				gRuntime.iPendingHistoryLogId = -1;
-				gRuntime.ubQuestGraphicType = 0u;
-				gRuntime.fOptionsApplied = FALSE;
 			}
 
 			CampaignMod::ModId GetModId() const noexcept override
@@ -54,101 +46,26 @@ namespace Legion2
 			void OnApplyExternalOptions() override
 			{
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
-				if (gRuntime.fOptionsApplied)
-				{
-					return;
-				}
-				gRuntime.fOptionsApplied = TRUE;
 				if (!gRuntime.fOptionsLoaded)
 				{
 					LoadOptionsFromVfs(gRuntime.options);
 					gRuntime.fOptionsLoaded = TRUE;
 					gRuntime.saveState.ubGameEndDay = gRuntime.options.ubDefaultGameEndDay;
 				}
-
-				// Claim one dedicated P*ITEMS sheet index above the active item mod (4 on 1.13/IoV,
-				// 7 on AFS, 8 on SDO, 10 on BRAINMOD) so Legion 2 quest icons never collide with any base mod.
-				gRuntime.ubQuestGraphicType = 0u;
-				if (FileExists(const_cast<STR>("INTERFACE\\mdl2items.sti"))
-					&& FileExists(const_cast<STR>("TILESETS\\0\\sml2items.sti"))
-					&& gGameExternalOptions.ubNumPItems < MAX_PITEMS)
-				{
-					const UINT8 ubSheet = static_cast<UINT8>(gGameExternalOptions.ubNumPItems + 1u);
-					if (ubSheet >= 4u && ubSheet <= MAX_PITEMS)
-					{
-						gRuntime.ubQuestGraphicType = ubSheet;
-						gGameExternalOptions.ubNumPItems = ubSheet;
-					}
-				}
-
 				ApplyEssentialExternalOptions(gRuntime.options);
 #endif
-			}
-
-			void OnTilesetsLoaded() override
-			{
-#ifndef CAMPAIGN_MOD_STANDALONE_TEST
-				// Ensure base item mod P4..P<N> small item sheets stay registered in Tileset 0 even if
-				// another layer's Ja2Set.dat.xml omitted them, then register Legion 2's dedicated sheet.
-				const UINT8 ubBaseSheets = (gRuntime.ubQuestGraphicType >= 4u && gGameExternalOptions.ubNumPItems >= gRuntime.ubQuestGraphicType)
-					? static_cast<UINT8>(gRuntime.ubQuestGraphicType - 1u)
-					: gGameExternalOptions.ubNumPItems;
-				for (UINT8 ubSheet = 4u; ubSheet <= ubBaseSheets; ++ubSheet)
-				{
-					const UINT32 uiTileType = static_cast<UINT32>(P4ITEMS) + static_cast<UINT32>(ubSheet - 4u);
-					if (uiTileType < static_cast<UINT32>(NUMBEROFTILETYPES)
-						&& gTilesets[TLS_GENERIC_1].TileSurfaceFilenames[uiTileType][0] == '\0')
-					{
-						std::snprintf(gTilesets[TLS_GENERIC_1].TileSurfaceFilenames[uiTileType], 32u, "smp%uitems.sti",
-							static_cast<unsigned>(ubSheet));
-					}
-				}
-				if (gRuntime.ubQuestGraphicType >= 4u)
-				{
-					const UINT32 uiTileType = static_cast<UINT32>(P4ITEMS) + static_cast<UINT32>(gRuntime.ubQuestGraphicType - 4u);
-					if (uiTileType < static_cast<UINT32>(NUMBEROFTILETYPES))
-					{
-						std::strncpy(gTilesets[TLS_GENERIC_1].TileSurfaceFilenames[uiTileType], "sml2items.sti", 31u);
-						gTilesets[TLS_GENERIC_1].TileSurfaceFilenames[uiTileType][31] = '\0';
-					}
-				}
-#endif
-			}
-
-			BOOLEAN ResolveCustomItemImagePath(UINT8 ubGraphicType, CampaignMod::ItemImageKind eKind, UINT16 usGraphicNum, CHAR8* szOutPath, UINT32 uiBufSize) const override
-			{
-				if (szOutPath == nullptr || uiBufSize == 0u || gRuntime.ubQuestGraphicType < 4u || ubGraphicType != gRuntime.ubQuestGraphicType)
-				{
-					return FALSE;
-				}
-
-				int n = -1;
-				if (eKind == CampaignMod::ITEM_IMAGE_MD)
-				{
-					n = std::snprintf(szOutPath, uiBufSize, "INTERFACE\\mdl2items.sti");
-				}
-				else if (eKind == CampaignMod::ITEM_IMAGE_SM)
-				{
-					n = std::snprintf(szOutPath, uiBufSize, "TILESETS\\0\\sml2items.sti");
-				}
-				else if (eKind == CampaignMod::ITEM_IMAGE_BIG)
-				{
-					n = std::snprintf(szOutPath, uiBufSize, "BIGITEMS\\l2item%02u.sti", static_cast<unsigned>(usGraphicNum));
-#ifndef CAMPAIGN_MOD_STANDALONE_TEST
-					if (n > 0 && static_cast<UINT32>(n) < uiBufSize && !FileExists(szOutPath))
-					{
-						// Graceful degradation if a specific BigItems sprite is missing.
-						n = std::snprintf(szOutPath, uiBufSize, "BIGITEMS\\p1item56.sti");
-					}
-#endif
-				}
-				return (n > 0 && static_cast<UINT32>(n) < uiBufSize) ? TRUE : FALSE;
 			}
 
 			void OnInitGameplayData() override
 			{
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
-				OnApplyExternalOptions();
+				if (!gRuntime.fOptionsLoaded)
+				{
+					LoadOptionsFromVfs(gRuntime.options);
+					gRuntime.fOptionsLoaded = TRUE;
+					gRuntime.saveState.ubGameEndDay = gRuntime.options.ubDefaultGameEndDay;
+				}
+				ApplyEssentialExternalOptions(gRuntime.options);
 				LoadAllXmlTables(gRuntime.xmlTables);
 				gRuntime.fXmlLoaded = TRUE;
 				LoadProfileSlotRules(gRuntime.slotRules, MAX_PROFILES);
