@@ -39,6 +39,8 @@
 	#include "Overhead.h"
 	// sevenfm
 	#include "opplist.h"
+	#include "LOS.h"
+	#include "Soldier macros.h"
 
 #ifdef JA2UB
 #include "ub_config.h"
@@ -826,10 +828,113 @@ void BeginMercEntering( SOLDIERTYPE *pSoldier, INT32 sGridNo )
 }
 
 
+// sevenfm_AI: begin - alert hostile teams to helicopter landing spot (personal + public noise, wake sleepers, STATUS_RED, face nearby enemies toward LZ)
+static void AlertEnemiesToHeliDrop( INT32 sGridNo )
+{
+	if ( sGridNo <= 0 || TileIsOutOfBounds( sGridNo ) )
+	{
+		return;
+	}
+
+	for ( INT32 iTeam = 0; iTeam < LAST_TEAM; iTeam++ )
+	{
+		if ( !gTacticalStatus.Team[ iTeam ].bTeamActive )
+		{
+			continue;
+		}
+		if ( gTacticalStatus.Team[ iTeam ].bHuman || iTeam == CIV_TEAM || gTacticalStatus.Team[ iTeam ].bSide == 0 )
+		{
+			continue;
+		}
+
+		gsPublicNoiseGridNo[ iTeam ] = sGridNo;
+		gubPublicNoiseVolume[ iTeam ] = MAX_MISC_NOISE_DURATION;
+		gbPublicNoiseLevel[ iTeam ] = 0;
+
+		INT32 iLoop = gTacticalStatus.Team[ iTeam ].bFirstID;
+		for ( SOLDIERTYPE *pSoldier = MercPtrs[ iLoop ]; iLoop <= gTacticalStatus.Team[ iTeam ].bLastID; iLoop++, pSoldier++ )
+		{
+			if ( !pSoldier->bActive ||
+				!pSoldier->bInSector ||
+				( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD ) ||
+				pSoldier->stats.bLife < OKLIFE )
+			{
+				continue;
+			}
+
+			if ( pSoldier->aiData.bNeutral ||
+				pSoldier->bSide == 0 ||
+				pSoldier->IsPOW() ||
+				pSoldier->ubBodyType == CROW ||
+				pSoldier->ubBodyType == LARVAE_MONSTER )
+			{
+				continue;
+			}
+
+			BOOLEAN fWasAsleep = FALSE;
+			if ( pSoldier->aiData.ubAIFlags & AI_ASLEEP )
+			{
+				pSoldier->aiData.ubAIFlags &= ( ~AI_ASLEEP );
+				fWasAsleep = TRUE;
+			}
+			if ( pSoldier->flags.fMercAsleep == TRUE )
+			{
+				pSoldier->ChangeSoldierState( WAKEUP_FROM_SLEEP, 1, TRUE );
+				fWasAsleep = TRUE;
+			}
+
+			pSoldier->aiData.sNoiseGridno = sGridNo;
+			pSoldier->bNoiseLevel = 0;
+			pSoldier->aiData.ubNoiseVolume = MAX_MISC_NOISE_DURATION;
+
+			if ( pSoldier->aiData.bAlertStatus < STATUS_RED )
+			{
+				pSoldier->aiData.bAlertStatus = STATUS_RED;
+				CheckForChangingOrders( pSoldier );
+			}
+
+			SetNewSituation( pSoldier );
+			WearGasMaskIfAvailable( pSoldier );
+
+			if ( !fWasAsleep &&
+				pSoldier->aiData.bOppCnt == 0 &&
+				!TileIsOutOfBounds( pSoldier->sGridNo ) &&
+				pSoldier->sGridNo != sGridNo &&
+				!TANK( pSoldier ) &&
+				!( pSoldier->flags.uiStatusFlags & ( SOLDIER_VEHICLE | SOLDIER_MULTITILE ) ) &&
+				pSoldier->ubBodyType != QUEENMONSTER &&
+				pSoldier->ubBodyType != INFANT_MONSTER &&
+				!pSoldier->IsCowering() &&
+				!pSoldier->IsUnconscious() )
+			{
+				INT32 iTurnRange = max( (INT32)TACTICAL_RANGE, (INT32)pSoldier->GetMaxDistanceVisible( sGridNo, 0, CALC_FROM_WANTED_DIR ) );
+				if ( PythSpacesAway( pSoldier->sGridNo, sGridNo ) <= iTurnRange )
+				{
+					INT8 bNewDir = atan8( pSoldier->sX, pSoldier->sY, CenterX( sGridNo ), CenterY( sGridNo ) );
+					if ( pSoldier->ubDirection != bNewDir &&
+						pSoldier->InternalIsValidStance( bNewDir, gAnimControl[ pSoldier->usAnimState ].ubEndHeight ) )
+					{
+						if ( gAnimControl[ pSoldier->usAnimState ].uiFlags & ANIM_MOVING )
+						{
+							pSoldier->EVENT_StopMerc( pSoldier->sGridNo, bNewDir );
+						}
+						else
+						{
+							pSoldier->EVENT_SetSoldierDirection( bNewDir );
+						}
+						pSoldier->EVENT_SetSoldierDesiredDirection( bNewDir );
+					}
+				}
+			}
+		}
+	}
+}
+// sevenfm_AI: end
+
 void HandleFirstHeliDropOfGame( )
 {
-	// Flugente: always call people to area
-	CallAvailableEnemiesTo( gsGridNoSweetSpot );
+	// sevenfm_AI: fully alert hostile teams to the helicopter LZ instead of yellow-only CallAvailableEnemiesTo
+	AlertEnemiesToHeliDrop( gsGridNoSweetSpot );
 
 	// Are we in the first heli drop?
 	if ( gfFirstHeliRun )
