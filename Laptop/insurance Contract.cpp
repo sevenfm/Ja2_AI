@@ -1791,8 +1791,8 @@ BOOLEAN AreAnyAimMercsOnTeam()
 	{
 		pSoldier = MercPtrs[cnt];
 
-		//check to see if any of the mercs are AIM mercs
-		if (pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__AIM_MERC)
+		// sevenfm_AI: ignore inactive slots from departed A.I.M. mercs (ported from 1dot13)
+		if (pSoldier->bActive && pSoldier->ubWhatKindOfMercAmI == MERC_TYPE__AIM_MERC)
 		{
 			return TRUE;
 		}

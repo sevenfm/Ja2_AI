@@ -1926,52 +1926,20 @@ UINT8 StructureHitPoints(INT32 sSpot, INT8 bLevel)
 
 INT8 GetStructureTargetHeight(INT32 sGridNo, BOOLEAN fOnRoof)
 {
-	STRUCTURE *		pCurrent;
-	INT8					iHeight;
-	INT8					iTallest = 0;
-	INT16					sDesiredHeight;
+	// sevenfm_AI: only prioritize doors/openables on the targeted level (ported from 1dot13)
+	const INT16 sDesiredHeight = fOnRoof ? STRUCTURE_ON_ROOF : STRUCTURE_ON_GROUND;
+	const UINT32 fFlags = STRUCTURE_DOOR | STRUCTURE_OPENABLE;
 
-	if (fOnRoof)
+	for ( STRUCTURE *pCurrent = FindStructure( sGridNo, fFlags ); pCurrent != NULL; pCurrent = FindNextStructure( pCurrent, fFlags ) )
 	{
-		sDesiredHeight = STRUCTURE_ON_ROOF;
-	}
-	else
-	{
-		sDesiredHeight = STRUCTURE_ON_GROUND;
-	}
-
-	// prioritize openable structures and doors
-	pCurrent = FindStructure(sGridNo, (STRUCTURE_DOOR | STRUCTURE_OPENABLE));
-	if (pCurrent)
-	{
-		// use this structure
-		if (pCurrent->fFlags & STRUCTURE_DOOR)
+		if ( pCurrent->sCubeOffset == sDesiredHeight )
 		{
-			iTallest = 3; // don't aim at the very top of the door
-		}
-		else
-		{
-			iTallest = StructureHeight(pCurrent);
+			// don't aim at the very top of the door
+			return (pCurrent->fFlags & STRUCTURE_DOOR) ? 3 : StructureHeight( pCurrent );
 		}
 	}
-	else
-	{
-		pCurrent = gpWorldLevelData[sGridNo].pStructureHead;
-		while (pCurrent != NULL)
-		{
-			if (pCurrent->sCubeOffset == sDesiredHeight)
-			{
-				iHeight = StructureHeight(pCurrent);
 
-				if (iHeight > iTallest)
-				{
-					iTallest = iHeight;
-				}
-			}
-			pCurrent = pCurrent->pNext;
-		}
-	}
-	return(iTallest);
+	return GetTallestStructureHeight( sGridNo, fOnRoof );
 }
 
 

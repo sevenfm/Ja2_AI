@@ -380,7 +380,6 @@ void HelpScreenMouseMoveScrollBox( INT32 usMousePosY );
 void CreateScrollAreaButtons();
 void DeleteScrollArrowButtons();
 void ChangeToHelpScreenSubPage( INT8 bNewPage );
-BOOLEAN AreWeClickingOnScrollBar( INT32 usMousePosY );
 
 
 //ppp
@@ -648,17 +647,11 @@ BOOLEAN EnterHelpScreen()
 	//always start at the top
 	gHelpScreen.iLineAtTopOfTextBuffer = 0;
 
-	//set it so there was no previous click
-	gHelpScreen.iLastMouseClickY = -1;
-
 	//Create the scroll box, and scroll arrow regions/buttons
 	CreateScrollAreaButtons();
 
 	//render the active page to the text buffer
 	ChangeHelpScreenSubPage();
-
-	//reset scroll box flag
-	gfScrollBoxIsScrolling = FALSE;
 
 	//reset first frame buffer
 	gfHaveRenderedFirstFrameToSaveBuffer = FALSE;
@@ -2159,7 +2152,9 @@ void RenderTextBufferToScreen()
 
 void ChangeHelpScreenSubPage()
 {
-	//reset
+	// sevenfm_AI: stop active scrollbar drag when switching pages (ported from 1dot13)
+	gfScrollBoxIsScrolling = FALSE;
+	gHelpScreen.iLastMouseClickY = -1;
 	gHelpScreen.iLineAtTopOfTextBuffer = 0;
 
 	RenderCurrentHelpScreenTextToBuffer();
@@ -2363,37 +2358,24 @@ void DeleteScrollArrowButtons()
 
 void CalculateHeightAndPositionForHelpScreenScrollBox( INT32 *piHeightOfScrollBox, INT32 *piTopOfScrollBox )
 {
-	INT32 iSizeOfBox, iTopPosScrollBox;
-	FLOAT dPercentSizeOfBox = 0;
-	FLOAT dTemp=0;
+	// sevenfm_AI: match thumb travel range for drawing and dragging (ported from 1dot13)
+	const INT32 iTrack = HLP_SCRN__HEIGHT_OF_SCROLL_AREA;
+	const INT32 iTotal = gHelpScreen.usTotalNumberOfLinesInBuffer;
+	const INT32 iVisible = HLP_SCRN__MAX_NUMBER_DISPLAYED_LINES_IN_BUFFER;
+	INT32 iHeight = iTrack;
+	INT32 iTop = HLP_SCRN__SCROLL_POSY;
 
-	dPercentSizeOfBox = HLP_SCRN__MAX_NUMBER_DISPLAYED_LINES_IN_BUFFER / (FLOAT ) gHelpScreen.usTotalNumberOfLinesInBuffer;
-
-	//if the # is >= 1 then the box is the full size of the scroll area
-	if( dPercentSizeOfBox >= 1.0 )
+	if ( iTotal > iVisible )
 	{
-		iSizeOfBox = HLP_SCRN__HEIGHT_OF_SCROLL_AREA;
-
-		//no need to calc the top spot for the box
-		iTopPosScrollBox = HLP_SCRN__SCROLL_POSY;
-	}
-	else
-	{
-		iSizeOfBox = (INT32)( (FLOAT)dPercentSizeOfBox * (FLOAT)HLP_SCRN__HEIGHT_OF_SCROLL_AREA + 0.5 );
-
-		//
-		//next, calculate the top position of the box
-		//
-		dTemp = ( HLP_SCRN__HEIGHT_OF_SCROLL_AREA / ( FLOAT ) gHelpScreen.usTotalNumberOfLinesInBuffer ) * gHelpScreen.iLineAtTopOfTextBuffer;
-
-		iTopPosScrollBox = (INT32)( dTemp +.5 ) + HLP_SCRN__SCROLL_POSY;
+		iHeight = (iTrack * iVisible + iTotal / 2) / iTotal;
+		const INT32 iLastLine = iTotal - iVisible;
+		iTop += ((iTrack - iHeight) * gHelpScreen.iLineAtTopOfTextBuffer + iLastLine / 2) / iLastLine;
 	}
 
-	if( piHeightOfScrollBox != NULL )
-		*piHeightOfScrollBox = iSizeOfBox;
-
-	if( piTopOfScrollBox != NULL )
-		*piTopOfScrollBox = iTopPosScrollBox;
+	if ( piHeightOfScrollBox != NULL )
+		*piHeightOfScrollBox = iHeight;
+	if ( piTopOfScrollBox != NULL )
+		*piTopOfScrollBox = iTop;
 }
 
 
@@ -2429,7 +2411,7 @@ void SelectHelpScrollAreaMovementCallBack(MOUSE_REGION * pRegion, INT32 iReason 
 	}
 	else if( iReason & MSYS_CALLBACK_REASON_MOVE )
 	{
-		if( gfLeftButtonState )
+		if( gfScrollBoxIsScrolling && gfLeftButtonState )
 		{
 			HelpScreenMouseMoveScrollBox( pRegion->MouseYPos );
 		}
@@ -2438,65 +2420,30 @@ void SelectHelpScrollAreaMovementCallBack(MOUSE_REGION * pRegion, INT32 iReason 
 
 void HelpScreenMouseMoveScrollBox( INT32 usMousePosY )
 {
-	INT32 iPosY, iHeight;
-	INT32 iNumberOfIncrements=0;
-	FLOAT dSizeOfIncrement = ( HLP_SCRN__HEIGHT_OF_SCROLL_AREA / ( FLOAT ) gHelpScreen.usTotalNumberOfLinesInBuffer );
-	FLOAT dTemp;
-	INT32 iNewPosition;
+	// sevenfm_AI: map absolute drag offset from grab point so slow drags keep moving (ported from 1dot13)
+	INT32 iHeight, iTop;
+	CalculateHeightAndPositionForHelpScreenScrollBox( &iHeight, &iTop );
 
-	CalculateHeightAndPositionForHelpScreenScrollBox( &iHeight, &iPosY );
+	const INT32 iTravel = HLP_SCRN__HEIGHT_OF_SCROLL_AREA - iHeight;
+	if ( iTravel <= 0 )
+		return;
 
-	if( AreWeClickingOnScrollBar( usMousePosY ) || gHelpScreen.iLastMouseClickY != -1 )
+	if ( gHelpScreen.iLastMouseClickY == -1 )
 	{
-		if( gHelpScreen.iLastMouseClickY == -1 )
-			gHelpScreen.iLastMouseClickY = usMousePosY;
-
-		if( usMousePosY < gHelpScreen.iLastMouseClickY )
-		{
-//			iNewPosition = iPosY - ( UINT16)( dSizeOfIncrement + .5);
-			iNewPosition = iPosY - ( gHelpScreen.iLastMouseClickY - usMousePosY );
-
-		}
-		else if( usMousePosY > gHelpScreen.iLastMouseClickY )
-		{
-//			iNewPosition = iPosY + ( UINT16)( dSizeOfIncrement + .5);
-			iNewPosition = iPosY + usMousePosY - gHelpScreen.iLastMouseClickY;
-		}
-		else
-		{
-			return;
-		}
-
-		dTemp = ( iNewPosition - iPosY ) / dSizeOfIncrement;
-
-		if( dTemp < 0 )
-			iNumberOfIncrements = (INT32)( (FLOAT)dTemp - 0.5 );
-		else
-			iNumberOfIncrements = (INT32)( (FLOAT)dTemp + 0.5 );
-
-		gHelpScreen.iLastMouseClickY = usMousePosY;
-
-//		return;
-	}
-	else
-	{
-		//if the mouse is higher then the top of the scroll area, set it to the top of the scroll area
-		if( usMousePosY < HLP_SCRN__SCROLL_POSY )
-			usMousePosY = HLP_SCRN__SCROLL_POSY;
-
-		dTemp = ( usMousePosY - iPosY ) / dSizeOfIncrement;
-
-		if( dTemp < 0 )
-			iNumberOfIncrements = (INT32)( (FLOAT)dTemp - 0.5 );
-		else
-			iNumberOfIncrements = (INT32)( (FLOAT)dTemp + 0.5 );
+		const INT32 iOffset = usMousePosY - iTop;
+		gHelpScreen.iLastMouseClickY = (iOffset >= 0 && iOffset < iHeight) ? iOffset : iHeight / 2;
 	}
 
-	//if there has been a change
-	if( iNumberOfIncrements != 0 )
-	{
-		ChangeTopLineInTextBufferByAmount( iNumberOfIncrements );
-	}
+	INT32 iPos = usMousePosY - HLP_SCRN__SCROLL_POSY - gHelpScreen.iLastMouseClickY;
+	if ( iPos < 0 )
+		iPos = 0;
+	else if ( iPos > iTravel )
+		iPos = iTravel;
+
+	const INT32 iLastLine = gHelpScreen.usTotalNumberOfLinesInBuffer - HLP_SCRN__MAX_NUMBER_DISPLAYED_LINES_IN_BUFFER;
+	const INT32 iLine = (iPos * iLastLine + iTravel / 2) / iTravel;
+	if ( iLine != gHelpScreen.iLineAtTopOfTextBuffer )
+		ChangeTopLineInTextBufferByAmount( iLine - gHelpScreen.iLineAtTopOfTextBuffer );
 }
 
 
@@ -2545,17 +2492,4 @@ void BtnHelpScreenScrollArrowsCallback(GUI_BUTTON *btn,INT32 reason)
 		InvalidateRegion(btn->Area.RegionTopLeftX, btn->Area.RegionTopLeftY, btn->Area.RegionBottomRightX, btn->Area.RegionBottomRightY);
 	}
 
-}
-
-
-BOOLEAN AreWeClickingOnScrollBar( INT32 usMousePosY )
-{
-	INT32 iPosY, iHeight;
-
-	CalculateHeightAndPositionForHelpScreenScrollBox( &iHeight, &iPosY );
-
-	if( usMousePosY >= iPosY && usMousePosY < ( iPosY + iHeight ) )
-		return( TRUE );
-	else
-		return( FALSE );
 }

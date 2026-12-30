@@ -5064,7 +5064,9 @@ BOOLEAN HandleCheckForExitArrowsInput( BOOLEAN fAdjustConfirm )
 			}
 			else
 			{
-				if ( !GetMouseMapPos( &usMapPos ) )
+				// sevenfm_AI: recheck exit grid in case mouse moved off it since cursor update (ported from 1dot13)
+				EXITGRID ExitGrid;
+				if ( !GetMouseMapPos( &usMapPos ) || !GetExitGrid( usMapPos, &ExitGrid ) )
 				{
 					return( FALSE );
 				}

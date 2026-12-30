@@ -1164,6 +1164,13 @@ public:
 static void RenderStaticWorldRect(INT16 sLeft, INT16 sTop, INT16 sRight, INT16 sBottom, BOOLEAN fDynamicsToo, RenderBodyTypes& bodyTypes);
 static void RenderDynamicWorld(RenderBodyTypes& bodyTypes);
 
+// sevenfm_AI: shared helper for tile background rect registration (ported from 1dot13)
+static void RegisterTileBackground(const RECT& bounds, UINT32 flags)
+{
+	RegisterBackgroundRect(flags, NULL, (INT16)bounds.left, (INT16)bounds.top,
+		(INT16)bounds.right, (INT16)(__min((INT16)(bounds.bottom), gsVIEWPORT_WINDOW_END_Y)));
+}
+
 static void RenderTiles(UINT32 uiFlags, INT32 iStartPointX_M, INT32 iStartPointY_M, INT32 iStartPointX_S, INT32 iStartPointY_S, INT32 iEndXS, INT32 iEndYS, UINT8 ubNumLevels, UINT32 *puiLevels, UINT16 *psLevelIDs, RenderBodyTypes *pBodyTypes = NULL )
 {
 
@@ -1339,6 +1346,7 @@ static void RenderTiles(UINT32 uiFlags, INT32 iStartPointX_M, INT32 iStartPointY
 
 				fEndRenderRow	= FALSE;
 				uiMapPosIndex = 0;
+				RECT coverRow = { 0, 0, 0, 0 };
 
 
 				if(bXOddFlag > 0)
@@ -3041,16 +3049,20 @@ static void RenderTiles(UINT32 uiFlags, INT32 iStartPointX_M, INT32 iStartPointY
 								}
 								// background rect registration. Have to do this here, can't do it in the loop
 								// as we don't know what the last rendered layer is upfront
-								if (uiFlags & TILES_DIRTY)
+								if ((uiFlags & TILES_DIRTY) && !(uiLevelNodeFlags & LEVELNODE_LASTDYNAMIC))
 								{
-									if (!(uiLevelNodeFlags & LEVELNODE_LASTDYNAMIC))
+									// sevenfm_AI: batch translucent cover overlay rects per row to avoid exhausting background slots (ported from 1dot13)
+									if (fUseTileElem && fPixelate && !fSaveZ &&
+										pNode->usIndex >= SPECIALTILE_COVER_1 && pNode->usIndex <= SPECIALTILE_COVER_5)
 									{
-										sXPos = (INT16)backRect.left;
-										sYPos = (INT16)backRect.top;
-										RegisterBackgroundRect(uiDirtyFlags, NULL, sXPos, sYPos, (INT16)backRect.right, (INT16)(__min((INT16)(backRect.bottom), gsVIEWPORT_WINDOW_END_Y)));
+										UnionRect(&coverRow, &coverRow, &backRect);
+									}
+									else
+									{
+										RegisterTileBackground(backRect, uiDirtyFlags);
 										if (fSaveZ)
 										{
-											RegisterBackgroundRect(uiDirtyFlags | BGND_FLAG_SAVE_Z, NULL, sXPos, sYPos, (INT16)backRect.right, (INT16)(__min((INT16)(backRect.bottom), gsVIEWPORT_WINDOW_END_Y)));
+											RegisterTileBackground(backRect, uiDirtyFlags | BGND_FLAG_SAVE_Z);
 										}
 									}
 								}
@@ -3124,6 +3136,11 @@ static void RenderTiles(UINT32 uiFlags, INT32 iStartPointX_M, INT32 iStartPointY
 					}
 
 				} while( !fEndRenderRow );
+
+				if (coverRow.left < coverRow.right)
+				{
+					RegisterTileBackground(coverRow, BGND_FLAG_SINGLE | BGND_FLAG_ANIMATED);
+				}
 
 			}
 

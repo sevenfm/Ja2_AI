@@ -1530,18 +1530,10 @@ void HandleRenderFaceAdjustments(FACETYPE *pFace, BOOLEAN fDisplayBuffer, BOOLEA
 		BOOLEAN isIMP = gProfilesIMP[MercPtrs[pFace->ubSoldierID]->ubProfile].ProfilId == MercPtrs[pFace->ubSoldierID]->ubProfile;
 
 		// Another face gear rendering fix - closed eyes (VR fix)
-		if ((MercPtrs[pFace->ubSoldierID]->stats.bLife < CONSCIOUSNESS || MercPtrs[pFace->ubSoldierID]->flags.fDeadPanel))
+		// sevenfm_AI: draw closed eyes under face gear, but draw guiHATCH over face gear below (ported from 1dot13)
+		if (MercPtrs[pFace->ubSoldierID]->stats.bLife < CONSCIOUSNESS || MercPtrs[pFace->ubSoldierID]->flags.fDeadPanel || MercPtrs[pFace->ubSoldierID]->flags.fMercAsleep == TRUE)
 		{
 			// Blit Closed eyes here!
-			BltVideoObjectFromIndex(uiRenderBuffer, pFace->uiVideoObject, 1, usEyesX, usEyesY, VO_BLT_SRCTRANSPARENCY, NULL);
-
-			// Blit hatch!
-			BltVideoObjectFromIndex(uiRenderBuffer, guiHATCH, 0, sFaceX, sFaceY, VO_BLT_SRCTRANSPARENCY, NULL);
-		}
-
-		if (MercPtrs[pFace->ubSoldierID]->flags.fMercAsleep == TRUE)
-		{
-			// blit eyes closed
 			BltVideoObjectFromIndex(uiRenderBuffer, pFace->uiVideoObject, 1, usEyesX, usEyesY, VO_BLT_SRCTRANSPARENCY, NULL);
 		}
 
@@ -1725,6 +1717,12 @@ void HandleRenderFaceAdjustments(FACETYPE *pFace, BOOLEAN fDisplayBuffer, BOOLEA
 			}
 
 			//------------------------------------end of tactical face gear-----------------------------
+		}
+
+		// sevenfm_AI: draw hatch over face gear for unconscious/dead panels (ported from 1dot13)
+		if (MercPtrs[pFace->ubSoldierID]->stats.bLife < CONSCIOUSNESS || MercPtrs[pFace->ubSoldierID]->flags.fDeadPanel)
+		{
+			BltVideoObjectFromIndex(uiRenderBuffer, guiHATCH, 0, sFaceX, sFaceY, VO_BLT_SRCTRANSPARENCY, NULL);
 		}
 
 		if ( ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD ) )
