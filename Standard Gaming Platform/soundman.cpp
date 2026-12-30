@@ -1542,12 +1542,9 @@ UINT32 SoundStartSample(UINT32 uiSample, UINT32 uiChannel, SOUNDPARMS *pParms)
 	// Loop
 	if((pParms!=NULL) && (pParms->uiLoop!=SOUND_PARMS_DEFAULT))
 	{
-		// If looping infinitely, lock the sample so it can't be unloaded and mark it as a looping sound
+		// sevenfm_AI: do not set SAMPLE_LOCKED for infinite loops; active channel already protects sample and stopped loops can be evicted (ported from 1dot13)
 		if(pParms->uiLoop==0)
-		{
-			pSampleList[uiSample].uiFlags|=SAMPLE_LOCKED;
 			pSoundList[uiChannel].fLooping=TRUE;
-		}
 		else
 			FSOUND_Stream_SetLoopCount(pSoundList[uiChannel].hStream, pParms->uiLoop-1);
 	}

@@ -2,6 +2,7 @@
 	#include "pcx.h"
 	#include "memman.h"
 	#include "fileman.h"
+	#include "sgp_auto_memory.h"
 
 // Local typedefs
 
@@ -23,126 +24,92 @@
 
 BOOLEAN SetPcxPalette( PcxObject *pCurrentPcxObject, HIMAGE hImage );
 BOOLEAN BlitPcxToBuffer( PcxObject *pCurrentPcxObject, UINT8 *pBuffer, UINT16 usBufferWidth, UINT16 usBufferHeight, UINT16 usX, UINT16 usY, BOOLEAN fTransp);
-PcxObject *LoadPcx(STR8 pFilename);
 
 
 BOOLEAN LoadPCXFileToImage( HIMAGE hImage, UINT16 fContents )
 {
-	PcxObject *pPcxObject;
-
-	// First Load a PCX Image
-	pPcxObject = LoadPcx( hImage->ImageFile );
-
-	if ( pPcxObject == NULL )
-	{
+	// sevenfm_AI: scope file handle and compressed buffer, check FileRead, and keep PcxObject on stack (ported from 1dot13)
+	const HWFILE file = FileOpen( hImage->ImageFile, FILE_ACCESS_READ | FILE_OPEN_EXISTING, FALSE );
+	if ( !file )
 		return( FALSE );
-	}
 
-	// Set some header information
-	hImage->usWidth = pPcxObject->usWidth;
-	hImage->usHeight = pPcxObject->usHeight;
-	hImage->ubBitDepth = 8;
-	hImage->fFlags = hImage->fFlags | fContents;
+	struct PcxFileGuard
+	{
+		HWFILE handle;
 
-	// Read and allocate bitmap block if requested
+		PcxFileGuard( HWFILE f ) : handle( f ) {}
+
+		void Close()
+		{
+			const HWFILE f = handle;
+			handle = 0;
+			FileClose( f );
+		}
+
+		~PcxFileGuard()
+		{
+			if ( handle )
+			{
+				try { Close(); }
+				catch ( ... ) {}
+			}
+		}
+	};
+	PcxFileGuard guard( file );
+
+	PcxHeader header;
+	PcxObject pcx;
+	const UINT32 fileSize = FileGetSize( file );
+	const UINT32 overhead = sizeof( header ) + sizeof( pcx.ubPalette );
+	if ( fileSize <= overhead || !FileRead( file, &header, sizeof( header ), NULL ) ||
+		header.ubManufacturer != 10 || header.ubEncoding != 1 )
+		return( FALSE );
+
+	pcx.uiBufferSize = fileSize - overhead;
+	sgp::AutoMMArray<UINT8> buffer( pcx.uiBufferSize );
+	if ( !buffer || !FileRead( file, buffer(), pcx.uiBufferSize, NULL ) ||
+		!FileRead( file, pcx.ubPalette, sizeof( pcx.ubPalette ), NULL ) )
+		return( FALSE );
+
+	guard.Close();
+
+	pcx.pPcxBuffer = buffer();
+	pcx.usPcxFlags = ( header.ubBitsPerPixel == 8 ) ? PCX_256COLOR : 0;
+	pcx.usWidth = 1 + ( header.usRight - header.usLeft );
+	pcx.usHeight = 1 + ( header.usBottom - header.usTop );
+
+	// Only transfer newly loaded data to the caller once all requested parts are ready.
+	image_type image = *hImage;
 	if ( fContents & IMAGE_BITMAPDATA )
 	{
-		// Allocate memory for buffer
-		hImage->p8BPPData = (UINT8 *) MemAlloc( hImage->usWidth * hImage->usHeight );
+		image.p8BPPData = (UINT8 *) MemAlloc( static_cast<UINT32>( pcx.usWidth ) * pcx.usHeight );
+		if ( !image.p8BPPData )
+			return( FALSE );
 
-		if ( !BlitPcxToBuffer( pPcxObject, hImage->p8BPPData, hImage->usWidth, hImage->usHeight, 0, 0, FALSE ) )
+		if ( !BlitPcxToBuffer( &pcx, image.p8BPPData, pcx.usWidth, pcx.usHeight, 0, 0, FALSE ) )
 		{
-			MemFree( hImage->p8BPPData );
+			MemFree( image.p8BPPData );
 			return( FALSE );
 		}
 	}
 
 	if ( fContents & IMAGE_PALETTE )
 	{
-		SetPcxPalette( pPcxObject, hImage );
-
-		// Create 16 BPP palette if flags and BPP justify
-		hImage->pui16BPPPalette = Create16BPPPalette( hImage->pPalette );
-
+		if ( !SetPcxPalette( &pcx, &image ) )
+		{
+			if ( fContents & IMAGE_BITMAPDATA )
+				MemFree( image.p8BPPData );
+			return( FALSE );
+		}
+		image.pui16BPPPalette = Create16BPPPalette( image.pPalette );
 	}
 
-	// Free and remove pcx object
-	MemFree( pPcxObject->pPcxBuffer );
-	MemFree( pPcxObject );
-
+	image.usWidth = pcx.usWidth;
+	image.usHeight = pcx.usHeight;
+	image.ubBitDepth = 8;
+	image.fFlags |= fContents;
+	*hImage = image;
 	return( TRUE );
-}
-
-
-PcxObject *LoadPcx(STR8 pFilename)
-{
-	PcxHeader	Header;
-	PcxObject *pCurrentPcxObject;
-	HWFILE	 hFileHandle;
-	UINT32	 uiFileSize;
-	UINT8	 *pPcxBuffer;
-
-	// Open and read in the file
-	if ((hFileHandle = FileOpen(pFilename, FILE_ACCESS_READ | FILE_OPEN_EXISTING, FALSE)) == 0)
-	{ // damn we failed to open the file
-	return NULL;
-	}
-
-	uiFileSize = FileGetSize(hFileHandle);
-	if (uiFileSize == 0)
-	{ // we failed to size up the file
-	return NULL;
-	}
-
-	// Create enw pCX object
-	pCurrentPcxObject = (PcxObject *) MemAlloc( sizeof( PcxObject ) );
-
-	if ( pCurrentPcxObject == NULL )
-	{
-		return( NULL );
-	}
-
-	pCurrentPcxObject->pPcxBuffer = (UINT8 *) MemAlloc( uiFileSize - (sizeof(PcxHeader) + 768) );
-
-	if ( pCurrentPcxObject->pPcxBuffer == NULL )
-	{
-		return( NULL );
-	}
-
-	// Ok we now have a file handle, so let's read in the data
-	FileRead(hFileHandle, &Header, sizeof(PcxHeader), NULL);
-	if ((Header.ubManufacturer != 10)||(Header.ubEncoding != 1))
-	{ // We have an invalid pcx format
-	// Delete the object
-	MemFree( pCurrentPcxObject->pPcxBuffer );
-		MemFree( pCurrentPcxObject );
-	return( NULL );
-	}
-
-	if (Header.ubBitsPerPixel == 8)
-	{
-	pCurrentPcxObject->usPcxFlags = PCX_256COLOR;
-	} else
-	{
-	pCurrentPcxObject->usPcxFlags	= 0;
-	}
-
-	pCurrentPcxObject->usWidth		= 1 + (Header.usRight - Header.usLeft);
-	pCurrentPcxObject->usHeight	 = 1 + (Header.usBottom - Header.usTop);
-	pCurrentPcxObject->uiBufferSize = uiFileSize - 768 - sizeof(PcxHeader);
-
-	// We are ready to read in the pcx buffer data. Therefore we must lock the buffer
-	pPcxBuffer = pCurrentPcxObject->pPcxBuffer;
-
-	FileRead(hFileHandle, pPcxBuffer, pCurrentPcxObject->uiBufferSize, NULL);
-
-	// Read in the palette
-	FileRead(hFileHandle, &(pCurrentPcxObject->ubPalette[0]), 768, NULL);
-
-	// Close file
-	FileClose( hFileHandle );
-
-	return pCurrentPcxObject;
 }
 
 BOOLEAN BlitPcxToBuffer( PcxObject *pCurrentPcxObject, UINT8 *pBuffer, UINT16 usBufferWidth, UINT16 usBufferHeight, UINT16 usX, UINT16 usY, BOOLEAN fTransp)

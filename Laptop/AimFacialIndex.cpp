@@ -71,10 +71,11 @@ void SelectScreenRegionCallBack(MOUSE_REGION * pRegion, INT32 iReason );
 BOOLEAN DrawMercsFaceToScreen(UINT8 ubMercID, UINT16 usPosX, UINT16 usPosY, UINT8 ubImage);
 
 //New profiles
-INT32		guiPreviousNewProfilesNextButtonImage;
+// sevenfm_AI: initialize page button handles to sentinel values so ExitAimFacialIndex can safely unload button image (ported from 1dot13)
+INT32		guiPreviousNewProfilesNextButtonImage = BUTTON_NO_IMAGE;
 void BtnNewProfilesButtonCallback(GUI_BUTTON *btn,INT32 reason);
 
-INT32 PAGE_BUTTON;
+INT32 PAGE_BUTTON = BUTTON_NO_SLOT;
 
 //Hotkey Assignment
 void HandleAimFacialIndexKeyBoardInput();
@@ -183,6 +184,11 @@ BOOLEAN EnterAimFacialIndex()
 	
 	//Page button
 	guiPreviousNewProfilesNextButtonImage =	LoadButtonImage("LAPTOP\\BottomButtons2.sti", -1,0,-1,1,-1 ); //New profiles
+	if ( guiPreviousNewProfilesNextButtonImage == BUTTON_NO_IMAGE )
+	{
+		DeleteVideoObjectFromIndex( guiMugShotBorder );
+		return( FALSE );
+	}
 	
 	STR16 buttonText = GetPageButtonText();
 	PAGE_BUTTON = CreateIconAndTextButton( guiPreviousNewProfilesNextButtonImage, buttonText, FONT14ARIAL,
@@ -191,6 +197,13 @@ BOOLEAN EnterAimFacialIndex()
 														TEXT_CJUSTIFIED,
 														IMAGE_OFFSET_X + 6, IMAGE_OFFSET_Y + 35, BUTTON_TOGGLE, MSYS_PRIORITY_HIGH,
 														DEFAULT_MOVE_CALLBACK, BtnNewProfilesButtonCallback);
+	if ( PAGE_BUTTON == BUTTON_NO_SLOT )
+	{
+		UnloadButtonImage( guiPreviousNewProfilesNextButtonImage );
+		guiPreviousNewProfilesNextButtonImage = BUTTON_NO_IMAGE;
+		DeleteVideoObjectFromIndex( guiMugShotBorder );
+		return( FALSE );
+	}
 	SetButtonCursor(PAGE_BUTTON, CURSOR_WWW );
 	
 	usPosX = AIM_FI_FIRST_MUGSHOT_X;
@@ -260,6 +273,10 @@ void ExitAimFacialIndex()
 {
 	UINT8	i;
 
+	// sevenfm_AI: skip cleanup if EnterAimFacialIndex aborted before creating page button image (ported from 1dot13)
+	if ( guiPreviousNewProfilesNextButtonImage == BUTTON_NO_IMAGE )
+		return;
+
 	RemoveAimDefaults();
 
 	DeleteVideoObjectFromIndex(guiMugShotBorder);
@@ -275,7 +292,10 @@ void ExitAimFacialIndex()
 	}
 	
 	RemoveButton( PAGE_BUTTON );
-	
+	// sevenfm_AI: unload page button image on exit to prevent button-image slot leak (ported from 1dot13)
+	PAGE_BUTTON = BUTTON_NO_SLOT;
+	UnloadButtonImage( guiPreviousNewProfilesNextButtonImage );
+	guiPreviousNewProfilesNextButtonImage = BUTTON_NO_IMAGE;
 	
 	ExitAimMenuBar();
 
@@ -296,6 +316,7 @@ BOOLEAN RenderAimFacialIndex()
 	CHAR16		sString[150];
 	UINT8			i;
 	
+	CHECKF( PAGE_BUTTON != BUTTON_NO_SLOT );
 	SpecifyButtonText( PAGE_BUTTON, GetPageButtonText() );
 
 	if ( MAX_NUMBER_MERCS > 40 )
