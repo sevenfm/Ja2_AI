@@ -36,6 +36,7 @@
 #include "Debug.h"
 #include "Soldier Control.h"
 #include "Interface.h"
+#include "faces.h"
 
 // travnik: all access to the sector-inventory panel internals (pool globals,
 // page/LBE bookkeeping, class filter and the build/persist/re-split engine
@@ -408,20 +409,6 @@ namespace
 		return FALSE;
 	}
 
-	BOOLEAN FindPoolItemOfCategory(const SourceList& sources, INT32 category, UINT32& sourceIndex)
-	{
-		for (UINT32 i = 0; i < sources.size(); ++i)
-		{
-			if (sources[i].usable && ItemMatchesCategory(sources[i].object->usItem, category))
-			{
-				sourceIndex = i;
-				return TRUE;
-			}
-		}
-
-		return FALSE;
-	}
-
 	// travnik: find the best (highest objectStatus) sub-object of the given item
 	// among the sources, strictly better than minStatus. Mirrors GearTemplate's use
 	// of GetBetterObject_InventoryPool but without the WORLD_ITEM_REACHABLE dependency.
@@ -656,6 +643,138 @@ namespace
 		return best;
 	}
 
+	// ---------------------------------------------------------------------
+	// shared reload/magazine rules
+	// ---------------------------------------------------------------------
+	// travnik: the mutating reload paths and the read-only availability probes
+	// (MercCanReloadCarriedGuns / MercCanRefillCarriedMagazines / ...) must agree
+	// exactly - if they drift, a button is greyed out while the action would still
+	// change something, or vice versa. The eligibility rules therefore live in
+	// these small helpers, used by BOTH sides, so a new rule (ammo type, magazine
+	// type, stack limit, ...) is written once.
+
+	// travnik: TRUE for a real magazine-fed gun. Launchers, cannons and
+	// single-shot rocket launchers load through AttachObject() (the round lives in
+	// an attachment), so the ubGunShotsLeft path must never touch them. Mirrors
+	// ReloadGun()'s gun/launcher split.
+	BOOLEAN IsMagazineFedGun(UINT16 usItem)
+	{
+		if (usItem == NOTHING || usItem >= MAXITEMS)
+			return FALSE;
+
+		return (BOOLEAN)((Item[usItem].usItemClass & IC_GUN) &&
+			!Item[usItem].cannon && !Item[usItem].singleshotrocketlauncher);
+	}
+
+	// travnik: TRUE for a real magazine (not a bulk ammo box/crate and not loose
+	// bullets). Only magazines are reload targets and only they may be topped up
+	// or built; bulk ammo is a SOURCE. A bulk box in a scanned pocket must never
+	// be "filled" (doing so drained/removed magazines from the loadout).
+	BOOLEAN IsRealMagazine(UINT16 usItem)
+	{
+		if (usItem == NOTHING || usItem >= MAXITEMS)
+			return FALSE;
+		if (!(Item[usItem].usItemClass & IC_AMMO))
+			return FALSE;
+
+		return (BOOLEAN)(Magazine[Item[usItem].ubClassIndex].ubMagType < AMMO_BOX);
+	}
+
+	// travnik: rounds still missing from one magazine sub-object (0 when full).
+	// Guards against unsigned underflow for modded/extended mags that hold more
+	// rounds than their nominal size.
+	UINT16 MagazineRoundsShort(UINT16 magSize, UINT16 shotsLeft)
+	{
+		return (shotsLeft >= magSize) ? 0 : (UINT16)(magSize - shotsLeft);
+	}
+
+	// travnik: the per-gun data a reload needs once the gun is known to be
+	// reloadable. Produced by GetGunReloadInfo() and consumed identically by the
+	// mutating reload and the read-only probe.
+	struct GunReloadInfo
+	{
+		UINT16	magSize;
+		UINT16	have;
+		UINT8	calibre;
+		UINT8	ammoType;
+		BOOLEAN	fGunEmpty;
+	};
+
+	// travnik: shared eligibility + ammo-type resolution for reloading one
+	// magazine-fed gun. Returns FALSE when the gun is not reloadable (not a
+	// magazine-fed gun, jammed, or already full). A gun that already has rounds or
+	// a recorded ammo item keeps its exact type; a completely empty gun may take
+	// any type of the same calibre (the type actually drawn is recorded by the
+	// caller, no DefaultMagazine() substitution).
+	BOOLEAN GetGunReloadInfo(OBJECTTYPE* pGun, GunReloadInfo& info)
+	{
+		if (!pGun->exists())
+			return FALSE;
+		if (!IsMagazineFedGun(pGun->usItem))
+			return FALSE;
+
+		// travnik: a jammed gun (bGunAmmoStatus < 0) must be unjammed first; the
+		// engine's UI path refuses to reload one, so auto-restock skips it too.
+		if ((*pGun)[0]->data.gun.bGunAmmoStatus < 0)
+			return FALSE;
+
+		const UINT16 magSize = GetMagSize(pGun);
+		const UINT16 have = (*pGun)[0]->data.gun.ubGunShotsLeft;
+		if (magSize == 0 || have >= magSize)
+			return FALSE;
+
+		info.magSize = magSize;
+		info.have = have;
+		info.calibre = Weapon[pGun->usItem].ubCalibre;
+		info.fGunEmpty = (have == 0) ? TRUE : FALSE;
+
+		const UINT16 ammoItem = (*pGun)[0]->data.gun.usGunAmmoItem;
+		if (ammoItem != NOTHING && (Item[ammoItem].usItemClass & IC_AMMO))
+			info.ammoType = Magazine[Item[ammoItem].ubClassIndex].ubAmmoType;
+		else
+			info.ammoType = (*pGun)[0]->data.gun.ubGunAmmoType;
+
+		return TRUE;
+	}
+
+	// travnik: shared eligibility + calibre/type resolution for topping up one
+	// loose magazine carried in the given slot. Returns FALSE when the object is
+	// not a real magazine (never a bulk box/crate) or its nominal size is zero.
+	// On success `info` carries the magazine's item, size, calibre, ammo type and
+	// slot, so the mutating refill paths and the read-only probe
+	// (MercCanRefillCarriedMagazines) resolve the same values in one place.
+	struct MagazineRefillInfo
+	{
+		OBJECTTYPE*	pObj;
+		UINT16		magSize;
+		UINT8		calibre;
+		UINT8		ammoType;
+		INT8		slot;
+		UINT8		slotLimit;	// travnik: only set by TryGetBulkBuildNeed()
+	};
+
+	BOOLEAN TryGetMagazineRefillNeed(SOLDIERTYPE* pSoldier, INT8 slot, MagazineRefillInfo& info)
+	{
+		if (!pSoldier->inv[slot].exists())
+			return FALSE;
+
+		OBJECTTYPE* pObj = &pSoldier->inv[slot];
+		if (!IsRealMagazine(pObj->usItem))
+			return FALSE;
+
+		const UINT16 usMagIndex = Item[pObj->usItem].ubClassIndex;
+		const UINT16 magSize = Magazine[usMagIndex].ubMagSize;
+		if (magSize == 0)
+			return FALSE;
+
+		info.pObj = pObj;
+		info.magSize = magSize;
+		info.calibre = Magazine[usMagIndex].ubCalibre;
+		info.ammoType = Magazine[usMagIndex].ubAmmoType;
+		info.slot = slot;
+		return TRUE;
+	}
+
 	// travnik: finalize a magazine-fed gun reload, mirroring ReloadGun()
 	// (Tactical/Items.cpp): record the fitting magazine for the gun's actual
 	// capacity, set the chamber/reload state and restore the ammo status so
@@ -711,57 +830,22 @@ namespace
 	// travnik: reload a gun in the given slot from the sector/vehicle sources.
 	void ReloadWeaponFromPool(SOLDIERTYPE* pSoldier, const SourceList& sources, INT8 slot, UINT16& bulletsMoved)
 	{
-		if (!pSoldier->inv[slot].exists())
-			return;
-
-		UINT16 usItem = pSoldier->inv[slot].usItem;
-
-		// travnik: only real magazine-fed guns are reloaded here. Launchers, cannons
-		// and single-shot rocket launchers load their grenade/rocket through
-		// AttachObject() (the round lives in an attachment), so the ubGunShotsLeft
-		// path would corrupt them. Mirrors ReloadGun()'s gun/launcher split.
-		if (!(Item[usItem].usItemClass & IC_GUN) || Item[usItem].cannon || Item[usItem].singleshotrocketlauncher)
-			return;
-
-		// travnik: reload the gun actually held in this slot. Using the slot
-		// object directly (instead of GetUsedWeapon) avoids the mode-dependent
-		// underbarrel/GL substitution, which could leave the real gun in the
-		// second hand unloaded.
+		// travnik: reload the gun actually held in this slot. Using the slot object
+		// directly (instead of GetUsedWeapon) avoids the mode-dependent
+		// underbarrel/GL substitution, which could leave the real gun in the second
+		// hand unloaded. GetGunReloadInfo() applies the shared reloadability rules
+		// (magazine-fed gun, not jammed, not full).
 		OBJECTTYPE* pGun = &pSoldier->inv[slot];
-		if (!pGun->exists())
+		GunReloadInfo info;
+		if (!GetGunReloadInfo(pGun, info))
 			return;
 
-		// travnik: a jammed gun (bGunAmmoStatus < 0) must be unjammed first; the
-		// engine's UI path refuses to reload one, so auto-restock skips it too.
-		// Otherwise rounds would be stuffed into a gun that stays jammed.
-		if ((*pGun)[0]->data.gun.bGunAmmoStatus < 0)
-			return;
-
-		UINT16 magSize = GetMagSize(pGun);
-		UINT16 have = (*pGun)[0]->data.gun.ubGunShotsLeft;
-		if (magSize == 0 || have >= magSize)
-			return;
-
-		UINT8 calibre = Weapon[pGun->usItem].ubCalibre;
-
-		// travnik: determine the ammo type the gun should be loaded with. A gun that
-		// already has rounds or a recorded ammo item keeps its exact type; a
-		// completely empty gun may take any type of the same calibre, and the type
-		// actually drawn is recorded below (no DefaultMagazine() substitution).
-		const BOOLEAN fGunEmpty = (have == 0);
-		UINT16 ammoItem = (*pGun)[0]->data.gun.usGunAmmoItem;
-
-		UINT8 ammoType;
-		if (ammoItem != NOTHING && (Item[ammoItem].usItemClass & IC_AMMO))
-			ammoType = Magazine[Item[ammoItem].ubClassIndex].ubAmmoType;
-		else
-			ammoType = (*pGun)[0]->data.gun.ubGunAmmoType;
-
-		UINT8 takenType = ammoType;
-		UINT16 take = TakeAmmoFromPool(sources, calibre, ammoType, magSize - have, fGunEmpty ? TRUE : FALSE, &takenType, NULL);
+		UINT8 takenType = info.ammoType;
+		UINT16 take = TakeAmmoFromPool(sources, info.calibre, info.ammoType,
+			(UINT16)(info.magSize - info.have), info.fGunEmpty, &takenType, NULL);
 		if (take > 0)
 		{
-			FinalizeGunReload(pGun, calibre, magSize, fGunEmpty, takenType, take);
+			FinalizeGunReload(pGun, info.calibre, info.magSize, info.fGunEmpty, takenType, take);
 			bulletsMoved += take;
 		}
 	}
@@ -777,10 +861,8 @@ namespace
 			INT8 slot = slots[s];
 			if (!pSoldier->inv[slot].exists())
 				continue;
-			// travnik: only real magazine-fed guns (see ReloadWeaponFromPool).
-			if (!(Item[pSoldier->inv[slot].usItem].usItemClass & IC_GUN) ||
-				Item[pSoldier->inv[slot].usItem].cannon ||
-				Item[pSoldier->inv[slot].usItem].singleshotrocketlauncher)
+			// travnik: only real magazine-fed guns (see IsMagazineFedGun).
+			if (!IsMagazineFedGun(pSoldier->inv[slot].usItem))
 				continue;
 
 			UINT16 before = bulletsMoved;
@@ -800,37 +882,22 @@ namespace
 		for (size_t s = 0; s < slots.size(); ++s)
 		{
 			INT8 slot = slots[s];
-			if (!pSoldier->inv[slot].exists())
+
+			// travnik: shared "real magazine" rule + calibre/type resolution (never
+			// a bulk box/crate; a box in a scanned pocket must not be "filled").
+			MagazineRefillInfo info;
+			if (!TryGetMagazineRefillNeed(pSoldier, slot, info))
 				continue;
 
-			OBJECTTYPE* pObj = &pSoldier->inv[slot];
-			if (!(Item[pObj->usItem].usItemClass & IC_AMMO))
-				continue;
-
-			UINT16 usMagIndex = Item[pObj->usItem].ubClassIndex;
-			// travnik: only REAL magazines are targets. A bulk ammo box/crate in a
-			// scanned pocket must not be "filled" from the sector pool - doing so
-			// drained and removed the sector's magazines to top up the box.
-			if (Magazine[usMagIndex].ubMagType >= AMMO_BOX)
-				continue;
-
-			UINT16 magSize = Magazine[usMagIndex].ubMagSize;
-			if (magSize == 0)
-				continue;
-
-			UINT8 calibre = Magazine[usMagIndex].ubCalibre;
-			UINT8 ammoType = Magazine[usMagIndex].ubAmmoType;
+			OBJECTTYPE* pObj = info.pObj;
 
 			for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
 			{
-				// travnik: guard against unsigned underflow when a magazine holds
-				// more rounds than its nominal size (modded/extended mags).
-				if ((*pObj)[i]->data.ubShotsLeft >= magSize)
+				UINT16 needed = MagazineRoundsShort(info.magSize, (*pObj)[i]->data.ubShotsLeft);
+				if (needed == 0)
 					continue;
 
-				UINT16 needed = magSize - (*pObj)[i]->data.ubShotsLeft;
-
-				UINT16 take = TakeAmmoFromPool(sources, calibre, ammoType, needed);
+				UINT16 take = TakeAmmoFromPool(sources, info.calibre, info.ammoType, needed);
 				if (take > 0)
 				{
 					(*pObj)[i]->data.ubShotsLeft += take;
@@ -916,6 +983,43 @@ namespace
 		}
 
 		return FALSE;
+	}
+
+	// travnik: shared eligibility + calibre/type resolution for BUILDING a new
+	// magazine in one carried pocket from bulk sector ammo. Returns FALSE unless
+	// the slot holds a real, refillable magazine that is not already at the pocket
+	// slot limit. On success `info` carries the same fields as a refill need plus
+	// the pocket slot limit.
+	BOOLEAN TryGetBulkBuildNeed(SOLDIERTYPE* pSoldier, INT8 slot, MagazineRefillInfo& info)
+	{
+		if (slot == HANDPOS || slot == SECONDHANDPOS)
+			return FALSE;
+		if (!pSoldier->inv[slot].exists())
+			return FALSE;
+
+		OBJECTTYPE* pObj = &pSoldier->inv[slot];
+		if (!ItemIsRefillable(pObj->usItem))
+			return FALSE;
+		if (!(Item[pObj->usItem].usItemClass & IC_AMMO))
+			return FALSE;
+
+		const UINT16 magIndex = Item[pObj->usItem].ubClassIndex;
+		// travnik: the pocket must hold a real magazine - only then does creating
+		// "another magazine" make sense (not a box or loose bullets).
+		if (Magazine[magIndex].ubMagType != AMMO_MAGAZINE)
+			return FALSE;
+
+		const UINT16 magSize = Magazine[magIndex].ubMagSize;
+		if (magSize == 0)
+			return FALSE;
+
+		info.pObj = pObj;
+		info.magSize = magSize;
+		info.calibre = Magazine[magIndex].ubCalibre;
+		info.ammoType = Magazine[magIndex].ubAmmoType;
+		info.slot = slot;
+		info.slotLimit = ItemSlotLimit(pObj, slot, pSoldier);
+		return TRUE;
 	}
 
 	// travnik: take one instance of the exact item out of the sources into pOut.
@@ -1048,51 +1152,35 @@ namespace
 		for (size_t s = 0; s < slots.size(); ++s)
 		{
 			INT8 slot = slots[s];
-			if (slot == HANDPOS || slot == SECONDHANDPOS)
-				continue;
-			if (!pSoldier->inv[slot].exists())
+
+			// travnik: shared "real magazine in a pocket with room" rule + calibre/
+			// type resolution (a box/loose bullets are never build targets).
+			MagazineRefillInfo info;
+			if (!TryGetBulkBuildNeed(pSoldier, slot, info))
 				continue;
 
-			OBJECTTYPE* pObj = &pSoldier->inv[slot];
-			if (!ItemIsRefillable(pObj->usItem))
-				continue;
-			if (!(Item[pObj->usItem].usItemClass & IC_AMMO))
-				continue;
+			OBJECTTYPE* pObj = info.pObj;
 
-			UINT16 magIndex = Item[pObj->usItem].ubClassIndex;
-			// travnik: the pocket must hold a real magazine - only then does
-			// creating "another magazine" make sense (not a box or loose bullets).
-			if (Magazine[magIndex].ubMagType != AMMO_MAGAZINE)
-				continue;
-
-			UINT16 magSize = Magazine[magIndex].ubMagSize;
-			if (magSize == 0)
-				continue;
-
-			UINT8 calibre = Magazine[magIndex].ubCalibre;
-			UINT8 ammoType = Magazine[magIndex].ubAmmoType;
-
-			const UINT8 slotLimit = ItemSlotLimit(pObj, slot, pSoldier);
-			while (pObj->ubNumberOfObjects < slotLimit)
+			while (pObj->ubNumberOfObjects < info.slotLimit)
 			{
 				UINT32 sourceIndex = 0;
 				UINT8 subIndex = 0;
-				if (!FindPoolBulkAmmoOfType(sources, calibre, ammoType, magSize, sourceIndex, subIndex))
+				if (!FindPoolBulkAmmoOfType(sources, info.calibre, info.ammoType, info.magSize, sourceIndex, subIndex))
 					break;
 
 				OBJECTTYPE newMag;
-				if (!CreateAmmo(pObj->usItem, &newMag, magSize))
+				if (!CreateAmmo(pObj->usItem, &newMag, info.magSize))
 					break;
 
 				OBJECTTYPE* pBulk = sources[sourceIndex].object;
-				(*pBulk)[subIndex]->data.ubShotsLeft -= magSize;
+				(*pBulk)[subIndex]->data.ubShotsLeft -= info.magSize;
 
 				pObj->AddObjectsToStack(newMag, ALL_OBJECTS, pSoldier, slot);
 				if (newMag.exists())
 				{
 					// travnik: could not place the new magazine - return its
 					// rounds to the bulk stack and stop.
-					(*pBulk)[subIndex]->data.ubShotsLeft += magSize;
+					(*pBulk)[subIndex]->data.ubShotsLeft += info.magSize;
 					break;
 				}
 
@@ -1135,12 +1223,9 @@ namespace
 			// target index stays valid.
 			for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
 			{
-				// travnik: guard against unsigned underflow when a magazine holds
-				// more rounds than its nominal size (modded/extended mags).
-				if ((*pObj)[i]->data.ubShotsLeft >= magSize)
+				UINT16 needed = MagazineRoundsShort(magSize, (*pObj)[i]->data.ubShotsLeft);
+				if (needed == 0)
 					continue;
-
-				UINT16 needed = magSize - (*pObj)[i]->data.ubShotsLeft;
 
 				for (size_t s2 = s; s2 < slots.size() && needed > 0; ++s2)
 				{
@@ -1395,52 +1480,20 @@ namespace
 
 	void ReloadWeaponFromCarriedAmmo(SOLDIERTYPE* pSoldier, INT8 slot, const std::vector<INT8>& slots, UINT16& bulletsMoved)
 	{
-		if (!pSoldier->inv[slot].exists())
-			return;
-
-		UINT16 usItem = pSoldier->inv[slot].usItem;
-
-		// travnik: only real magazine-fed guns are reloaded here (see
-		// ReloadWeaponFromPool); launchers/cannons/single-shot launchers load via
-		// AttachObject() and must not use the ubGunShotsLeft path.
-		if (!(Item[usItem].usItemClass & IC_GUN) || Item[usItem].cannon || Item[usItem].singleshotrocketlauncher)
-			return;
-
 		// travnik: reload the gun actually held in this slot (see ReloadWeaponFromPool).
+		// GetGunReloadInfo() applies the shared reloadability rules (magazine-fed
+		// gun, not jammed, not full) and resolves the ammo type to draw.
 		OBJECTTYPE* pGun = &pSoldier->inv[slot];
-		if (!pGun->exists())
+		GunReloadInfo info;
+		if (!GetGunReloadInfo(pGun, info))
 			return;
 
-		// travnik: a jammed gun (bGunAmmoStatus < 0) must be unjammed first; the
-		// engine's UI path refuses to reload one, so auto-restock skips it too.
-		if ((*pGun)[0]->data.gun.bGunAmmoStatus < 0)
-			return;
-
-		UINT16 magSize = GetMagSize(pGun);
-		UINT16 have = (*pGun)[0]->data.gun.ubGunShotsLeft;
-		if (magSize == 0 || have >= magSize)
-			return;
-
-		UINT8 calibre = Weapon[pGun->usItem].ubCalibre;
-
-		// travnik: determine the ammo type the gun should be loaded with. A gun that
-		// already has rounds or a recorded ammo item keeps its exact type; a
-		// completely empty gun may take any type of the same calibre, and the type
-		// actually drawn is recorded below (no DefaultMagazine() substitution).
-		const BOOLEAN fGunEmpty = (have == 0);
-		UINT16 ammoItem = (*pGun)[0]->data.gun.usGunAmmoItem;
-
-		UINT8 ammoType;
-		if (ammoItem != NOTHING && (Item[ammoItem].usItemClass & IC_AMMO))
-			ammoType = Magazine[Item[ammoItem].ubClassIndex].ubAmmoType;
-		else
-			ammoType = (*pGun)[0]->data.gun.ubGunAmmoType;
-
-		UINT8 takenType = ammoType;
-		UINT16 take = TakeAmmoFromCarried(pSoldier, slots, calibre, ammoType, magSize - have, pGun, fGunEmpty ? TRUE : FALSE, &takenType, NULL);
+		UINT8 takenType = info.ammoType;
+		UINT16 take = TakeAmmoFromCarried(pSoldier, slots, info.calibre, info.ammoType,
+			(UINT16)(info.magSize - info.have), pGun, info.fGunEmpty, &takenType, NULL);
 		if (take > 0)
 		{
-			FinalizeGunReload(pGun, calibre, magSize, fGunEmpty, takenType, take);
+			FinalizeGunReload(pGun, info.calibre, info.magSize, info.fGunEmpty, takenType, take);
 			bulletsMoved += take;
 		}
 	}
@@ -1456,10 +1509,8 @@ namespace
 			INT8 slot = slots[s];
 			if (!pSoldier->inv[slot].exists())
 				continue;
-			// travnik: only real magazine-fed guns (see ReloadWeaponFromPool).
-			if (!(Item[pSoldier->inv[slot].usItem].usItemClass & IC_GUN) ||
-				Item[pSoldier->inv[slot].usItem].cannon ||
-				Item[pSoldier->inv[slot].usItem].singleshotrocketlauncher)
+			// travnik: only real magazine-fed guns (see IsMagazineFedGun).
+			if (!IsMagazineFedGun(pSoldier->inv[slot].usItem))
 				continue;
 
 			UINT16 before = bulletsMoved;
@@ -1478,41 +1529,26 @@ namespace
 		for (size_t s = 0; s < slots.size(); ++s)
 		{
 			INT8 slot = slots[s];
-			if (!pSoldier->inv[slot].exists())
+
+			// travnik: shared "real magazine" rule + calibre/type resolution (never
+			// a bulk box/crate; a box in a scanned pocket must not be "filled").
+			MagazineRefillInfo info;
+			if (!TryGetMagazineRefillNeed(pSoldier, slot, info))
 				continue;
 
-			OBJECTTYPE* pObj = &pSoldier->inv[slot];
-			if (!(Item[pObj->usItem].usItemClass & IC_AMMO))
-				continue;
-
-			UINT16 usMagIndex = Item[pObj->usItem].ubClassIndex;
-			// travnik: only REAL magazines are targets. A bulk ammo box/crate in a
-			// scanned pocket (e.g. the backpack) must not be "filled" - doing so
-			// drained and removed magazines from the loadout.
-			if (Magazine[usMagIndex].ubMagType >= AMMO_BOX)
-				continue;
-
-			UINT16 magSize = Magazine[usMagIndex].ubMagSize;
-			if (magSize == 0)
-				continue;
-
-			UINT8 calibre = Magazine[usMagIndex].ubCalibre;
-			UINT8 ammoType = Magazine[usMagIndex].ubAmmoType;
+			OBJECTTYPE* pObj = info.pObj;
 
 			for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
 			{
-				// travnik: guard against unsigned underflow when a magazine holds
-				// more rounds than its nominal size (modded/extended mags).
-				if ((*pObj)[i]->data.ubShotsLeft >= magSize)
+				UINT16 needed = MagazineRoundsShort(info.magSize, (*pObj)[i]->data.ubShotsLeft);
+				if (needed == 0)
 					continue;
-
-				UINT16 needed = magSize - (*pObj)[i]->data.ubShotsLeft;
 
 				// travnik: draw only from bulk ammo (boxes/crates), never from other
 				// magazines - otherwise a magazine is cannibalised to fill another,
 				// and bullets ping-pong between partial magazines while being
 				// reported as progress.
-				UINT16 take = TakeAmmoFromCarried(pSoldier, slots, calibre, ammoType, needed, pObj, FALSE, NULL, NULL, TRUE);
+				UINT16 take = TakeAmmoFromCarried(pSoldier, slots, info.calibre, info.ammoType, needed, pObj, FALSE, NULL, NULL, TRUE);
 				if (take > 0)
 				{
 					(*pObj)[i]->data.ubShotsLeft += take;
@@ -1807,6 +1843,330 @@ namespace
 		return FALSE;
 	}
 
+	// ---------------------------------------------------------------------
+	// read-only restock feasibility probes (accurate button greying)
+	// ---------------------------------------------------------------------
+	// travnik: the coarse sector predicates cannot tell whether a restock action
+	// would actually change anything (e.g. every carried magazine is already
+	// full). These read-only twins mirror the real actions slot by slot and mutate
+	// nothing, so the panel buttons and the sub-menu can grey out exactly when
+	// clicking would report "nothing to restock".
+
+	// travnik: TRUE when the merc carries ammo of the given calibre (and, unless
+	// fAnyType, the exact ammo type) holding at least one round. Mirrors the
+	// source scan in TakeAmmoFromCarried(); fBulkOnly restricts it to boxes/crates.
+	BOOLEAN CarriedHasAmmoOfType(SOLDIERTYPE* pSoldier, const std::vector<INT8>& slots, UINT8 calibre, UINT8 ammoType, BOOLEAN fAnyType, BOOLEAN fBulkOnly)
+	{
+		for (size_t s = 0; s < slots.size(); ++s)
+		{
+			INT8 slot = slots[s];
+			if (!pSoldier->inv[slot].exists())
+				continue;
+
+			OBJECTTYPE* pObj = &pSoldier->inv[slot];
+			if (!(Item[pObj->usItem].usItemClass & IC_AMMO))
+				continue;
+
+			UINT16 magIndex = Item[pObj->usItem].ubClassIndex;
+			if (fBulkOnly && Magazine[magIndex].ubMagType < AMMO_BOX)
+				continue;
+			if (Magazine[magIndex].ubCalibre != calibre)
+				continue;
+			if (!fAnyType && Magazine[magIndex].ubAmmoType != ammoType)
+				continue;
+
+			for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
+			{
+				if ((*pObj)[i]->data.ubShotsLeft > 0)
+					return TRUE;
+			}
+		}
+
+		return FALSE;
+	}
+
+	// travnik: TRUE when any carried gun is not full and the supplied ammo test
+	// can supply the missing rounds. Read-only twin of
+	// ReloadCarriedWeaponsFromPool() / ReloadCarriedWeaponsFromCarriedAmmo().
+	template <typename AmmoTest>
+	BOOLEAN MercCanReloadCarriedGuns(SOLDIERTYPE* pSoldier, const std::vector<INT8>& slots, AmmoTest ammoTest)
+	{
+		if (!WeaponOptionEnabled(SquadLoadoutData::WEAPON_OPTION_RELOAD))
+			return FALSE;
+
+		for (size_t s = 0; s < slots.size(); ++s)
+		{
+			INT8 slot = slots[s];
+			if (!pSoldier->inv[slot].exists())
+				continue;
+
+			// travnik: shared reloadability rules (magazine-fed gun, not jammed,
+			// not full) and ammo-type resolution - identical to the mutating
+			// ReloadCarriedWeaponsFromPool()/ReloadCarriedWeaponsFromCarriedAmmo().
+			OBJECTTYPE* pGun = &pSoldier->inv[slot];
+			GunReloadInfo info;
+			if (!GetGunReloadInfo(pGun, info))
+				continue;
+
+			if (ammoTest(info.calibre, info.ammoType, info.fGunEmpty))
+				return TRUE;
+		}
+
+		return FALSE;
+	}
+
+	// travnik: TRUE when a carried partial magazine can be topped up by the
+	// supplied ammo test. Read-only twin of RefillCarriedMagazinesFromPool() /
+	// RefillCarriedMagazinesFromPacks().
+	template <typename AmmoTest>
+	BOOLEAN MercCanRefillCarriedMagazines(SOLDIERTYPE* pSoldier, const std::vector<INT8>& slots, AmmoTest ammoTest)
+	{
+		for (size_t s = 0; s < slots.size(); ++s)
+		{
+			INT8 slot = slots[s];
+
+			// travnik: shared "real magazine" rule + calibre/type resolution,
+			// identical to RefillCarriedMagazinesFromPool()/FromPacks().
+			MagazineRefillInfo info;
+			if (!TryGetMagazineRefillNeed(pSoldier, slot, info))
+				continue;
+
+			OBJECTTYPE* pObj = info.pObj;
+
+			for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
+			{
+				if (MagazineRoundsShort(info.magSize, (*pObj)[i]->data.ubShotsLeft) == 0)
+					continue;
+				if (ammoTest(info.calibre, info.ammoType, FALSE))
+					return TRUE;
+			}
+		}
+
+		return FALSE;
+	}
+
+	// travnik: TRUE when two carried magazines of the same item can be merged.
+	// Read-only twin of MergeCarriedAmmo(), preserving its exact search order.
+	BOOLEAN CarriedMagazinesCanMerge(SOLDIERTYPE* pSoldier, const std::vector<INT8>& slots)
+	{
+		for (size_t s = 0; s < slots.size(); ++s)
+		{
+			INT8 slot = slots[s];
+			if (!pSoldier->inv[slot].exists())
+				continue;
+
+			OBJECTTYPE* pObj = &pSoldier->inv[slot];
+			if (!(Item[pObj->usItem].usItemClass & IC_AMMO))
+				continue;
+
+			const UINT16 magSize = Magazine[Item[pObj->usItem].ubClassIndex].ubMagSize;
+			if (magSize == 0)
+				continue;
+
+			for (INT32 i = 0; i < pObj->ubNumberOfObjects; ++i)
+			{
+				if (MagazineRoundsShort(magSize, (*pObj)[i]->data.ubShotsLeft) == 0)
+					continue;
+
+				for (size_t s2 = s; s2 < slots.size(); ++s2)
+				{
+					INT8 slot2 = slots[s2];
+					if (!pSoldier->inv[slot2].exists())
+						continue;
+
+					OBJECTTYPE* pObj2 = &pSoldier->inv[slot2];
+					if (pObj2->usItem != pObj->usItem)
+						continue;
+
+					for (INT32 j = pObj2->ubNumberOfObjects - 1; j >= 0; --j)
+					{
+						if (pObj2 == pObj && j <= i)
+							continue;
+						if ((*pObj2)[j]->data.ubShotsLeft > 0)
+							return TRUE;
+					}
+				}
+			}
+		}
+
+		return FALSE;
+	}
+
+	// travnik: TRUE when a carried kit/medkit could be topped up from the sources
+	// (target has room and a matching source has condition points). Read-only twin
+	// of RefillCarriedKitsFromPool().
+	BOOLEAN MercCanRefillCarriedKits(SOLDIERTYPE* pSoldier, const SourceList& sources, const std::vector<INT8>& slots)
+	{
+		for (size_t s = 0; s < slots.size(); ++s)
+		{
+			INT8 slot = slots[s];
+			if (!pSoldier->inv[slot].exists())
+				continue;
+
+			OBJECTTYPE* pObj = &pSoldier->inv[slot];
+			if (!(Item[pObj->usItem].usItemClass & (IC_KIT | IC_MEDKIT)))
+				continue;
+
+			BOOLEAN fTargetHasRoom = FALSE;
+			for (INT32 k = 0; k < pObj->ubNumberOfObjects; ++k)
+			{
+				if ((*pObj)[k]->data.objectStatus < 100)
+				{
+					fTargetHasRoom = TRUE;
+					break;
+				}
+			}
+			if (!fTargetHasRoom)
+				continue;
+
+			for (UINT32 i = 0; i < sources.size(); ++i)
+			{
+				if (!sources[i].usable)
+					continue;
+				OBJECTTYPE& poolObj = *sources[i].object;
+				if (poolObj.usItem != pObj->usItem)
+					continue;
+				for (INT32 k = 0; k < poolObj.ubNumberOfObjects; ++k)
+				{
+					if (poolObj[k]->data.objectStatus > 0)
+						return TRUE;
+				}
+			}
+		}
+
+		return FALSE;
+	}
+
+	// travnik: TRUE when taking one object of usItem from the sources and merging
+	// it onto the carried stack would actually succeed. Mirrors the
+	// TakePoolObjectOfType() + AddObjectsToStack() pair used by
+	// FillScannedPocketsFromPool(), but performed on COPIES so neither the real
+	// pool nor the merc's inventory is touched. The coarse FindPoolItemOfType()
+	// check alone reports TRUE even when the merge is rejected (e.g. a trapped
+	// source instance - CanStack() refuses items with bTrap > 0), which would leave
+	// the button enabled while the click reports "nothing to restock".
+	BOOLEAN CanMergePoolItemOntoCarried(SOLDIERTYPE* pSoldier, const SourceList& sources, INT8 slot, OBJECTTYPE* pObj)
+	{
+		UINT32 sourceIndex = 0;
+		UINT8 subIndex = 0;
+		if (!FindPoolItemOfType(sources, pObj->usItem, sourceIndex, subIndex))
+			return FALSE;
+
+		// travnik: dry-run - take index 0 from a copy of the source stack (this is
+		// what TakePoolObjectOfType() removes), then try to merge it onto a copy of
+		// the carried stack.
+		OBJECTTYPE sourceCopy = *sources[sourceIndex].object;
+		OBJECTTYPE taken;
+		if (!sourceCopy.RemoveObjectAtIndex(0, &taken))
+			return FALSE;
+
+		OBJECTTYPE carriedCopy = *pObj;
+		carriedCopy.AddObjectsToStack(taken, ALL_OBJECTS, pSoldier, slot);
+		return (taken.exists() == false) ? TRUE : FALSE;
+	}
+
+	// travnik: TRUE when a carried refillable stack has room for one more matching
+	// item that exists among the sources. Read-only twin of
+	// FillScannedPocketsFromPool().
+	BOOLEAN MercCanFillScannedPockets(SOLDIERTYPE* pSoldier, const SourceList& sources, const std::vector<INT8>& slots)
+	{
+		for (size_t s = 0; s < slots.size(); ++s)
+		{
+			INT8 slot = slots[s];
+			if (slot == HANDPOS || slot == SECONDHANDPOS)
+				continue;
+			if (!pSoldier->inv[slot].exists())
+				continue;
+
+			OBJECTTYPE* pObj = &pSoldier->inv[slot];
+			if (!ItemIsRefillable(pObj->usItem))
+				continue;
+
+			const UINT8 slotLimit = ItemSlotLimit(pObj, slot, pSoldier);
+			if (pObj->ubNumberOfObjects >= slotLimit)
+				continue;
+
+			if (CanMergePoolItemOntoCarried(pSoldier, sources, slot, pObj))
+				return TRUE;
+		}
+
+		return FALSE;
+	}
+
+	// travnik: TRUE when a new magazine could be built in a carried pocket from
+	// bulk sector ammunition. Read-only twin of FillPocketsFromBulkAmmo().
+	BOOLEAN MercCanBuildMagazinesFromBulkAmmo(SOLDIERTYPE* pSoldier, const SourceList& sources, const std::vector<INT8>& slots)
+	{
+		for (size_t s = 0; s < slots.size(); ++s)
+		{
+			INT8 slot = slots[s];
+
+			// travnik: shared "real magazine in a pocket with room" rule + calibre/
+			// type resolution, identical to FillPocketsFromBulkAmmo().
+			MagazineRefillInfo info;
+			if (!TryGetBulkBuildNeed(pSoldier, slot, info))
+				continue;
+
+			if (info.pObj->ubNumberOfObjects >= info.slotLimit)
+				continue;
+
+			UINT32 sourceIndex = 0;
+			UINT8 subIndex = 0;
+			if (FindPoolBulkAmmoOfType(sources, info.calibre, info.ammoType, info.magSize, sourceIndex, subIndex))
+				return TRUE;
+		}
+
+		return FALSE;
+	}
+
+	// travnik: aggregate read-only probes matching the three public actions.
+	BOOLEAN MercCanRestockFromPacks(SOLDIERTYPE* pSoldier, const std::vector<INT8>& packSlots)
+	{
+		if (MercCanReloadCarriedGuns(pSoldier, packSlots,
+			[pSoldier, &packSlots](UINT8 calibre, UINT8 ammoType, BOOLEAN fAnyType)
+			{ return CarriedHasAmmoOfType(pSoldier, packSlots, calibre, ammoType, fAnyType, FALSE); }))
+			return TRUE;
+
+		if (MercCanRefillCarriedMagazines(pSoldier, packSlots,
+			[pSoldier, &packSlots](UINT8 calibre, UINT8 ammoType, BOOLEAN fAnyType)
+			{ return CarriedHasAmmoOfType(pSoldier, packSlots, calibre, ammoType, fAnyType, TRUE); }))
+			return TRUE;
+
+		return CarriedMagazinesCanMerge(pSoldier, packSlots);
+	}
+
+	BOOLEAN MercCanRestockMagazinesFromSector(SOLDIERTYPE* pSoldier, const SourceList& sources, const std::vector<INT8>& slots)
+	{
+		if (MercCanReloadCarriedGuns(pSoldier, slots,
+			[&sources](UINT8 calibre, UINT8 ammoType, BOOLEAN fAnyType)
+			{ UINT32 idx = 0; return FindPoolAmmoOfType(sources, calibre, ammoType, idx, fAnyType); }))
+			return TRUE;
+
+		if (MercCanRefillCarriedMagazines(pSoldier, slots,
+			[&sources](UINT8 calibre, UINT8 ammoType, BOOLEAN fAnyType)
+			{ UINT32 idx = 0; return FindPoolAmmoOfType(sources, calibre, ammoType, idx, fAnyType); }))
+			return TRUE;
+
+		return CarriedMagazinesCanMerge(pSoldier, slots);
+	}
+
+	BOOLEAN MercCanRestockAmmoFromSector(SOLDIERTYPE* pSoldier, const SourceList& sources, const std::vector<INT8>& slots)
+	{
+		if (MercCanUpgradeFromSources(pSoldier, sources, slots))
+			return TRUE;
+
+		if (MercCanRestockMagazinesFromSector(pSoldier, sources, slots))
+			return TRUE;
+
+		if (MercCanRefillCarriedKits(pSoldier, sources, slots))
+			return TRUE;
+
+		if (MercCanFillScannedPockets(pSoldier, sources, slots))
+			return TRUE;
+
+		return MercCanBuildMagazinesFromBulkAmmo(pSoldier, sources, slots);
+	}
+
 	BOOLEAN MercRestockAmmoFromSector(SOLDIERTYPE* pSoldier, const std::vector<INT8>& slots)
 	{
 		UINT16 bullets = 0;
@@ -1876,7 +2236,15 @@ namespace
 
 		BOOLEAN fGoodAPs = FALSE;
 		// travnik: strategic application - no AP cost (fUseAPs = FALSE).
-		return ApplyCammo(pSoldier, pKit, &fGoodAPs, FALSE);
+		BOOLEAN fApplied = ApplyCammo(pSoldier, pKit, &fGoodAPs, FALSE);
+
+		// travnik: refresh the merc's portrait on the strategic screen so the
+		// camouflage faces option also reflects camo applied from the sub-menu
+		// (the drag-onto-body path in MAPInvClickCamoCallback uses the same helper).
+		if (fApplied)
+			SquadLoadout::RefreshCamoFace(pSoldier);
+
+		return fApplied;
 	}
 
 	// ---------------------------------------------------------------------
@@ -2176,9 +2544,9 @@ namespace
 		UINT32  signature;
 		UINT32  generation;
 		BOOLEAN usable;			// travnik: at least one selected merc in a usable sector
-		BOOLEAN sectorAmmo;		// travnik: a usable sector holds ammunition
-		BOOLEAN sectorItems;	// travnik: a usable sector holds any refillable item
-		BOOLEAN canUpgrade;		// travnik: the "top up combat load" action could upgrade gear/attachments
+		BOOLEAN restockPacks;	// travnik: "reload from packs" would actually change a merc
+		BOOLEAN restockSector;	// travnik: "reload from sector" would actually change a merc
+		BOOLEAN restockAmmo;	// travnik: "top up combat load" would actually change a merc
 		BOOLEAN camoType[CAMO_TYPE_COUNT];
 		BOOLEAN sameCamo;		// travnik: a camo-wearing merc has a kit of his own type
 	};
@@ -2186,7 +2554,13 @@ namespace
 	QueryCache gQuery;
 	UINT32 gQueryGeneration = 0;
 
-	// travnik: cheap signature of the current selection (no pool access).
+	// travnik: cheap signature of the current selection (no pool access). Besides
+	// the identity/sector of the selected mercs it also folds in their carried
+	// inventory and camo values, so any manual edit on ANY path (map inventory
+	// click, item-description equip, camo application, ...) invalidates the cache
+	// without a dedicated hook. The sector pool and parked-vehicle cargo are NOT
+	// covered here (they are not part of the merc) and are invalidated explicitly
+	// by the panel's edit paths (InvalidateQueryCache).
 	UINT32 SelectionSignature()
 	{
 		UINT32 h = 2166136261u;
@@ -2203,6 +2577,66 @@ namespace
 			h = (h ^ (UINT32)(INT32)pSoldier->sSectorX) * 16777619u;
 			h = (h ^ (UINT32)(INT32)pSoldier->sSectorY) * 16777619u;
 			h = (h ^ (UINT32)(INT32)pSoldier->bSectorZ) * 16777619u;
+
+			// travnik: worn camo (drives the "same camouflage" probe).
+			h = (h ^ (UINT32)(INT32)pSoldier->bCamo) * 16777619u;
+			h = (h ^ (UINT32)(INT32)pSoldier->urbanCamo) * 16777619u;
+			h = (h ^ (UINT32)(INT32)pSoldier->desertCamo) * 16777619u;
+			h = (h ^ (UINT32)(INT32)pSoldier->wornCamo) * 16777619u;
+			h = (h ^ (UINT32)(INT32)pSoldier->wornUrbanCamo) * 16777619u;
+			h = (h ^ (UINT32)(INT32)pSoldier->wornDesertCamo) * 16777619u;
+
+			// travnik: carried inventory (drives all three restock probes). Hash
+			// EVERY sub-object in the stack (not just index 0), the gun ammo fields
+			// (ubGunShotsLeft/ubGunAmmoType/usGunAmmoItem/bGunAmmoStatus live in the
+			// ObjectData union next to objectStatus but do NOT alias it), and the
+			// installed attachments (the gear-upgrade probe reads their condition).
+			const INT32 invSize = (INT32)pSoldier->inv.size();
+			for (INT32 s = 0; s < invSize; ++s)
+			{
+				OBJECTTYPE& obj = pSoldier->inv[s];
+				if (!obj.exists())
+					continue;
+
+				const UINT16 usItem = obj.usItem;
+				h = (h ^ (UINT32)usItem) * 16777619u;
+				h = (h ^ (UINT32)obj.ubNumberOfObjects) * 16777619u;
+
+				const BOOLEAN fGun = (Item[usItem].usItemClass & IC_GUN) ? TRUE : FALSE;
+
+				for (INT32 k = 0; k < (INT32)obj.ubNumberOfObjects; ++k)
+				{
+					StackedObjectData* pSub = obj[k];
+					if (!pSub)
+						continue;
+
+					// travnik: objectStatus aliases ubShotsLeft for ammo (magazine/box
+					// round counts) and gun.bGunStatus for guns (condition).
+					h = (h ^ (UINT32)(INT32)pSub->data.objectStatus) * 16777619u;
+
+					if (fGun)
+					{
+						// travnik: the loaded-round / ammo-type / jam state of a gun is
+						// NOT covered by objectStatus - hash it explicitly, else a manual
+						// unload / reload / unjam leaves the signature unchanged.
+						h = (h ^ (UINT32)pSub->data.gun.ubGunShotsLeft) * 16777619u;
+						h = (h ^ (UINT32)pSub->data.gun.ubGunAmmoType) * 16777619u;
+						h = (h ^ (UINT32)pSub->data.gun.usGunAmmoItem) * 16777619u;
+						h = (h ^ (UINT32)(INT32)pSub->data.gun.bGunAmmoStatus) * 16777619u;
+					}
+
+					// travnik: installed attachments (item + condition) - the upgrade
+					// probe swaps their quality, so their change must invalidate too.
+					for (attachmentList::const_iterator it = pSub->attachments.begin(); it != pSub->attachments.end(); ++it)
+					{
+						const OBJECTTYPE& att = *it;
+						if (!att.exists())
+							continue;
+						h = (h ^ (UINT32)att.usItem) * 16777619u;
+						h = (h ^ (UINT32)(INT32)att[0]->data.objectStatus) * 16777619u;
+					}
+				}
+			}
 		}
 
 		return h;
@@ -2211,9 +2645,9 @@ namespace
 	void ComputeQueryCache(QueryCache& q)
 	{
 		q.usable = FALSE;
-		q.sectorAmmo = FALSE;
-		q.sectorItems = FALSE;
-		q.canUpgrade = FALSE;
+		q.restockPacks = FALSE;
+		q.restockSector = FALSE;
+		q.restockAmmo = FALSE;
 		q.sameCamo = FALSE;
 		for (INT32 t = 0; t < CAMO_TYPE_COUNT; ++t)
 		{
@@ -2259,34 +2693,24 @@ namespace
 			SourceList sources;
 			BuildSourceList(pGroupMerc, sources);
 
-			// travnik: ammunition is needed only by the "reload magazines from
-			// sector" entry, so probe it separately from the other refillables.
-			UINT32 dummy = 0;
-			if (FindPoolItemOfCategory(sources, SquadLoadoutData::ITEM_CATEGORY_AMMO, dummy))
-				q.sectorAmmo = TRUE;
-
-			// travnik: any refillable item (ammo/grenades/kits/camo) lets the
-			// "top up combat load" action do something, even without ammo.
-			for (INT32 cat = 0; cat < SquadLoadoutData::ITEM_CATEGORY_COUNT; ++cat)
-			{
-				if (!SquadLoadoutXml::GetConfig().itemEnabled[cat])
-					continue;
-				if (FindPoolItemOfCategory(sources, cat, dummy))
-				{
-					q.sectorItems = TRUE;
-					break;
-				}
-			}
+			// travnik: the "reload from packs" probe needs the backpack pockets on
+			// top of the normal scan slots (see RestockMagazinesFromPacks).
+			std::vector<INT8> packSlots = slots;
+			AddLBEPockets(packSlots, BPACKPOCKPOS);
 
 			for (size_t m = 0; m < grp.mercs.size(); ++m)
 			{
 				SOLDIERTYPE* pSoldier = grp.mercs[m];
 
-				// travnik: the "top up combat load" action can also just upgrade
-				// worn gear/attachments (no ammo/grenades/kits needed), so light it
-				// up whenever such an upgrade is actually possible.
-				if (MercCanUpgradeFromSources(pSoldier, sources, slots))
-					q.canUpgrade = TRUE;
+				// travnik: strict "would the action actually change something?"
+				// probes, so the panel buttons and the sub-menu grey out exactly
+				// when clicking would only report "nothing to restock".
+				if (MercCanRestockFromPacks(pSoldier, packSlots))
+					q.restockPacks = TRUE;
+				if (MercCanRestockMagazinesFromSector(pSoldier, sources, slots))
+					q.restockSector = TRUE;
+				if (MercCanRestockAmmoFromSector(pSoldier, sources, slots))
+					q.restockAmmo = TRUE;
 
 				const INT32 st = SoldierCamoType(pSoldier);
 
@@ -2348,33 +2772,6 @@ namespace SquadLoadout
 		return gQuery.usable;
 	}
 
-	BOOLEAN SectorHasRefillableItemsSelectedMercs()
-	{
-		if (!IsEnabled())
-			return FALSE;
-
-		RefreshQueryCacheIfNeeded();
-		return gQuery.sectorItems;
-	}
-
-	BOOLEAN SectorHasAmmoSelectedMercs()
-	{
-		if (!IsEnabled())
-			return FALSE;
-
-		RefreshQueryCacheIfNeeded();
-		return gQuery.sectorAmmo;
-	}
-
-	BOOLEAN SectorCanUpgradeSelectedMercs()
-	{
-		if (!IsEnabled())
-			return FALSE;
-
-		RefreshQueryCacheIfNeeded();
-		return gQuery.canUpgrade;
-	}
-
 	BOOLEAN CanApplySameCamoSelectedMercs()
 	{
 		if (!IsEnabled())
@@ -2382,6 +2779,33 @@ namespace SquadLoadout
 
 		RefreshQueryCacheIfNeeded();
 		return gQuery.sameCamo;
+	}
+
+	BOOLEAN CanRestockMagazinesFromPacksSelectedMercs()
+	{
+		if (!IsEnabled())
+			return FALSE;
+
+		RefreshQueryCacheIfNeeded();
+		return gQuery.restockPacks;
+	}
+
+	BOOLEAN CanRestockMagazinesFromSectorSelectedMercs()
+	{
+		if (!IsEnabled())
+			return FALSE;
+
+		RefreshQueryCacheIfNeeded();
+		return gQuery.restockSector;
+	}
+
+	BOOLEAN CanRestockAmmoFromSectorSelectedMercs()
+	{
+		if (!IsEnabled())
+			return FALSE;
+
+		RefreshQueryCacheIfNeeded();
+		return gQuery.restockAmmo;
 	}
 
 	BOOLEAN CanApplyCamoTypeSelectedMercs(INT32 camoType)
@@ -2491,6 +2915,36 @@ namespace SquadLoadout
 	void HotkeyRestockSelectedMercs()
 	{
 		UINT32 changed = RestockAmmoFromSector();
+		ReportRestock(changed);
+	}
+
+	// travnik: shared "refresh the strategic portrait after camouflage changed"
+	// helper. Only the sub-menu action and the map-screen drag-onto-body callback
+	// paint camo on the strategic screen, and both must refresh the same way.
+	void RefreshCamoFace(SOLDIERTYPE* pSoldier)
+	{
+		if (gGameExternalOptions.fShowCamouflageFaces != TRUE)
+			return;
+
+		// Flugente: refresh face regardless of the result of SetCamoFace(),
+		// otherwise applying a rag will not clean the picture.
+		SetCamoFace(pSoldier);
+		DeleteSoldierFace(pSoldier);				// remove face
+		pSoldier->iFaceIndex = InitSoldierFace(pSoldier);	// create new face
+		fCharacterInfoPanelDirty = TRUE;
+	}
+
+	void ReportRestock(UINT32 changed)
+	{
+		// travnik: single source of truth for the restock result wording, shared by
+		// the sub-menu, the panel buttons and the hotkey.
 		ReportResult(changed, SLD_RESTOCK_DONE, SLD_RESTOCK_NOTHING);
+	}
+
+	void ReportCamo(UINT32 changed)
+	{
+		// travnik: single source of truth for the camouflage result wording, shared
+		// by the sub-menu camo entries and the map-screen drag-onto-body callback.
+		ReportResult(changed, SLD_CAMO_DONE, SLD_CAMO_NOTHING);
 	}
 }

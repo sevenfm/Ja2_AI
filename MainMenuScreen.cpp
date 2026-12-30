@@ -134,10 +134,13 @@ static BOOLEAN CheckStartupInterfaceAssets( void )
 		{ "CURSORS\\binocs_r.sti", L"binocs_r.sti", 1 },
 		// sevenfm_AI: manual IMP gear selection screen graphics (5 subimages)
 		{ "INTERFACE\\ImpGearSelection.sti", L"ImpGearSelection.sti", 5 },
+		// travnik: Squad Loadout panel buttons (3 subimages each: raised/sunken/grayed)
+		{ "INTERFACE\\SquadLoadout_Reload.sti", L"SquadLoadout_Reload.sti", 3 },
+		{ "INTERFACE\\SquadLoadout_ReloadAll.sti", L"SquadLoadout_ReloadAll.sti", 3 },
 	};
 
-	// travnik: 1024, not 512 - all 12 assets missing/outdated would otherwise overflow
-	// (4 interface + 8 cursor lines, ~527 chars) and truncate the tail of the message.
+	// travnik: 1024, not 512 - all interface/cursor assets missing/outdated would
+	// otherwise overflow the buffer and truncate the tail of the message.
 	CHAR16 wzWarning[1024];
 	CHAR16 wzLine[128];
 	BOOLEAN fHasIssues = FALSE;

@@ -230,21 +230,22 @@ void SquadLoadoutMenu::HandleShading()
 	// travnik: grey out "Equipment" entries that cannot act on the selection.
 	if ((m_fShowEquip == TRUE) && (m_hEquipBox != -1))
 	{
-		// travnik: the "from packs" entry only needs a usable sector (the merc's own
-		// carried ammo). The "reload magazines from sector" entry additionally needs
-		// ammunition in the sector. The "top up combat load" entry needs either any
-		// refillable item OR a possible gear/attachment upgrade.
-		if (SquadLoadout::HasUsableSelectedMercs())
+		// travnik: grey out entries that cannot act on the selection, using the
+		// strict "would the action actually change something?" probes so an entry
+		// is shaded exactly when clicking it would only report "nothing to
+		// restock" (the coarse sector/selection predicates cannot tell whether a
+		// magazine is already full).
+		if (SquadLoadout::CanRestockMagazinesFromPacksSelectedMercs())
 			UnShadeStringInBox(m_hEquipBox, SLD_EQUIP_RELOAD_PACKS);
 		else
 			ShadeStringInBox(m_hEquipBox, SLD_EQUIP_RELOAD_PACKS);
 
-		if (SquadLoadout::SectorHasAmmoSelectedMercs())
+		if (SquadLoadout::CanRestockMagazinesFromSectorSelectedMercs())
 			UnShadeStringInBox(m_hEquipBox, SLD_EQUIP_RELOAD_SECTOR);
 		else
 			ShadeStringInBox(m_hEquipBox, SLD_EQUIP_RELOAD_SECTOR);
 
-		if (SquadLoadout::SectorHasRefillableItemsSelectedMercs() || SquadLoadout::SectorCanUpgradeSelectedMercs())
+		if (SquadLoadout::CanRestockAmmoFromSectorSelectedMercs())
 			UnShadeStringInBox(m_hEquipBox, SLD_EQUIP_AMMO_SECTOR);
 		else
 			ShadeStringInBox(m_hEquipBox, SLD_EQUIP_AMMO_SECTOR);
@@ -458,14 +459,7 @@ void SquadLoadoutMenu::EquipMenuBtnCallback(MOUSE_REGION* pRegion, INT32 iReason
 					break;
 			}
 
-			if (uiChanged > 0)
-			{
-				ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, szSquadLoadoutText[SLD_RESTOCK_DONE], uiChanged);
-			}
-			else
-			{
-				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szSquadLoadoutText[SLD_RESTOCK_NOTHING]);
-			}
+			SquadLoadout::ReportRestock(uiChanged);
 
 			// travnik: close the sub-menu and the assignment menu after an action.
 			g_SquadLoadoutMenu.m_fShowEquip = FALSE;
@@ -518,14 +512,9 @@ void SquadLoadoutMenu::CamoMenuBtnCallback(MOUSE_REGION* pRegion, INT32 iReason)
 					break;
 			}
 
-			if (uiChanged > 0)
-			{
-				ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, szSquadLoadoutText[SLD_CAMO_DONE], uiChanged);
-			}
-			else
-			{
-				ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, szSquadLoadoutText[SLD_CAMO_NOTHING]);
-			}
+			// travnik: shared camo result wording (same helper the map-screen
+			// drag-onto-body path uses).
+			SquadLoadout::ReportCamo(uiChanged);
 
 			g_SquadLoadoutMenu.m_fShowCamo = FALSE;
 			fShowAssignmentMenu = FALSE;

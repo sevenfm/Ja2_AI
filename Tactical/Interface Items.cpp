@@ -1180,6 +1180,11 @@ void InitInventoryNew()
 }
 void InitInventoryVehicle(INV_REGION_DESC *pRegionDesc, MOUSE_CALLBACK INVMoveCallback, MOUSE_CALLBACK INVClickCallback, BOOLEAN fSetHighestPrioity)
 {
+	// travnik: a vehicle has no camo region. If the inventory panel was opened on
+	// a soldier first, gSMInvCamoRegion exists and would otherwise stay active over
+	// the vehicle slots - clicking a kit there would apply camo to the vehicle.
+	MSYS_DisableRegion( &gSMInvCamoRegion );
+
 	for(int cnt=INV_START_POS; cnt<NUM_INV_SLOTS; cnt++)
 	{
 		MSYS_RemoveRegion( &gSMInvRegion[ cnt ]);
@@ -1197,6 +1202,10 @@ void InitInventoryVehicle(INV_REGION_DESC *pRegionDesc, MOUSE_CALLBACK INVMoveCa
 // CHRISL: Function to recreate inventory mouse regions
 void InitInventorySoldier(INV_REGION_DESC *pRegionDesc, MOUSE_CALLBACK INVMoveCallback, MOUSE_CALLBACK INVClickCallback, BOOLEAN fSetHighestPrioity)
 {
+	// travnik: a soldier has a camo region - re-enable it in case the panel was
+	// previously switched to a vehicle (see InitInventoryVehicle).
+	MSYS_EnableRegion( &gSMInvCamoRegion );
+
 	InitInventoryNew();
 	for(int cnt=INV_START_POS; cnt<NUM_INV_SLOTS; cnt++)
 	{
