@@ -17,6 +17,8 @@ namespace Legion2
 		BOOLEAN fNpcDataLoaded[MAX_PROFILES];
 		UINT32 uiPendingAltCivQuoteSet;
 		INT32 iPendingHistoryLogId;
+		UINT8 ubQuestGraphicType;
+		BOOLEAN fOptionsApplied;
 		BOOLEAN fOptionsLoaded;
 		BOOLEAN fXmlLoaded;
 	};

@@ -243,22 +243,30 @@ namespace Legion2
 			if (TableHasField(L, "ubGraphicType"))
 			{
 				UINT8 ubGraphicType = static_cast<UINT8>(TableGetInt(L, "ubGraphicType"));
-				// When layered over multi-sheet item packs (NUM_P_ITEMS > 4, e.g. SDO/AFS), remap Legion 2's
-				// P4 quest-item sheet to the configured QUEST_ITEM_GRAPHIC_TYPE or the final P*ITEMS sheet.
+				// Route Legion 2's P4 quest-item icons to the claimed dedicated sheet (mdl2items/sml2items/l2item%02u)
+				// when present, or fall back to legacy QUEST_ITEM_GRAPHIC_TYPE / final P*ITEMS sheet.
 				if (ubGraphicType == 4u)
 				{
-					const UINT8 ubConfigured = GetRuntime().options.ubQuestItemGraphicType;
-					const UINT8 ubTarget = (ubConfigured > 0u)
-						? ubConfigured
-						: gGameExternalOptions.ubNumPItems;
-					if (ubTarget > 4u && ubTarget <= gGameExternalOptions.ubNumPItems)
+					const UINT8 ubDedicated = GetRuntime().ubQuestGraphicType;
+					if (ubDedicated >= 4u && ubDedicated <= gGameExternalOptions.ubNumPItems)
 					{
-						char szSheetPath[64];
-						std::snprintf(szSheetPath, sizeof(szSheetPath), "Interface\\MDP%uITEMS.STI",
-							static_cast<unsigned>(ubTarget));
-						if (FileExists(szSheetPath))
+						ubGraphicType = ubDedicated;
+					}
+					else
+					{
+						const UINT8 ubConfigured = GetRuntime().options.ubQuestItemGraphicType;
+						const UINT8 ubTarget = (ubConfigured > 0u)
+							? ubConfigured
+							: gGameExternalOptions.ubNumPItems;
+						if (ubTarget > 4u && ubTarget <= gGameExternalOptions.ubNumPItems)
 						{
-							ubGraphicType = ubTarget;
+							char szSheetPath[64];
+							std::snprintf(szSheetPath, sizeof(szSheetPath), "Interface\\MDP%uITEMS.STI",
+								static_cast<unsigned>(ubTarget));
+							if (FileExists(szSheetPath))
+							{
+								ubGraphicType = ubTarget;
+							}
 						}
 					}
 				}
