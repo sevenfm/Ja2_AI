@@ -2312,6 +2312,8 @@ BOOLEAN PlayVoiceTaunt(SOLDIERTYPE *pCiv, TAUNTTYPE iTauntType, SOLDIERTYPE *pTa
 
 	// sevenfm: determine if we should use radio taunt now
 	if (gTauntsSettings.fTauntRadio && 
+		iTauntType != TAUNT_SAY_HI &&
+		(iTauntType >= TAUNT_RUN_AWAY && iTauntType <= TAUNT_INFORM_ABOUT) && 
 		(!gTauntsSettings.fTauntMakeNoise && !PlayerCanHearNoise(pCiv) ||
 			gTauntsSettings.fTauntMakeNoise && (!PlayerCanHearNoise(pCiv) || !PlayerCanHearVoiceTaunt(pCiv, (UINT8)gTauntsSettings.sVolume))) &&
 		(!gTauntsSettings.fTauntRadioListen || TeamHasListeningRadioOperator(OUR_TEAM)))
