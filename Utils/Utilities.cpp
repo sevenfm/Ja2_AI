@@ -121,9 +121,7 @@ CHAR8 Drive[128], Dir[128], Name[128], Ext[128];
 
 BOOLEAN CreateSGPPaletteFromCOLFile( SGPPaletteEntry *pPalette, SGPFILENAME ColFile )
 {
-	HWFILE	 hFileHandle;
-	BYTE			bColHeader[ 8 ];
-	UINT32		cnt;
+	HWFILE hFileHandle;
 
 	//See if files exists, if not, return error
 	if ( !FileExists( ColFile ) )
@@ -141,19 +139,24 @@ BOOLEAN CreateSGPPaletteFromCOLFile( SGPPaletteEntry *pPalette, SGPFILENAME ColF
 		return( FALSE );
 	}
 
-	// Skip header
-	FileRead( hFileHandle, bColHeader, sizeof( bColHeader ) , NULL);
-
-	// Read in a palette entry at a time
-	for ( cnt = 0; cnt < 256; cnt++ )
+	// sevenfm_AI: read COL header and 256 RGB triples in one call and reject incomplete files (ported from 1dot13)
+	enum { COL_HEADER_BYTES = 8, COL_COLOR_COUNT = 256 };
+	BYTE data[ COL_HEADER_BYTES + COL_COLOR_COUNT * 3 ];
+	const BOOLEAN fComplete = FileRead( hFileHandle, data, sizeof( data ), NULL );
+	FileClose( hFileHandle );
+	if ( !fComplete )
 	{
-	FileRead( hFileHandle, &pPalette[ cnt ].peRed, sizeof( UINT8 ) , NULL);
-	FileRead( hFileHandle, &pPalette[ cnt ].peGreen, sizeof( UINT8 ) , NULL);
-	FileRead( hFileHandle, &pPalette[ cnt ].peBlue, sizeof( UINT8 ) , NULL);
+		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "Cannot read COL palette" );
+		return( FALSE );
 	}
 
-	// Close file
-	FileClose( hFileHandle );
+	const BYTE *rgb = data + COL_HEADER_BYTES;
+	for ( UINT32 i = 0; i < COL_COLOR_COUNT; ++i )
+	{
+		pPalette[ i ].peRed   = *rgb++;
+		pPalette[ i ].peGreen = *rgb++;
+		pPalette[ i ].peBlue  = *rgb++;
+	}
 
 	return( TRUE );
 }

@@ -49,44 +49,41 @@ PaletteTable::~PaletteTable() {
 	}
 }
 
-bool PaletteTable::CreateSGPPaletteFromActFile(SGPPaletteEntry *pPalette, std::string fileName) {
-	HWFILE hFileHandle;
-	UINT32 cnt;
-	char* colFileName = new char[fileName.size() + 1];
-	strcpy(colFileName, fileName.c_str());
-	if (!FileExists(colFileName)) {
-		DebugMsg( TOPIC_JA2, DBG_LEVEL_3, "Cannot find COL file");
-		return false;
-	}
-	if ((hFileHandle = FileOpen(colFileName, FILE_ACCESS_READ, FALSE)) == 0) {
-		DebugMsg(TOPIC_JA2, DBG_LEVEL_3, "Cannot open COL file");
-		return false;
-	}
-	for (cnt = 0; cnt < 256; cnt++) {
-		FileRead(hFileHandle, &pPalette[cnt].peRed, sizeof(UINT8), NULL);
-		FileRead(hFileHandle, &pPalette[cnt].peGreen, sizeof(UINT8), NULL);
-		FileRead(hFileHandle, &pPalette[cnt].peBlue, sizeof(UINT8), NULL);
-	}
-	FileClose(hFileHandle);
-	delete[] colFileName;
-	return true;
-}
-
+// sevenfm_AI: read complete ACT/STP palette in one call before allocating (ported from 1dot13)
 bool PaletteTable::Load(std::string fileName) {
 	INT32 iWhich;
 	INT32 cnt;
-	SGPPaletteEntry	Temp8BPPPalette[256];
 
-	if (this->p8BPPPalette != NULL) {
-		MemFree(this->p8BPPPalette);
-		this->p8BPPPalette = NULL;
-	}
-	this->p8BPPPalette = (SGPPaletteEntry*)MemAlloc(sizeof(SGPPaletteEntry) * 256);
-	memset(this->p8BPPPalette, 0, sizeof(SGPPaletteEntry) * 256);
-	if (CreateSGPPaletteFromActFile(Temp8BPPPalette, (CHAR8*)fileName.c_str())) {
-		memcpy(this->p8BPPPalette, Temp8BPPPalette, sizeof(this->p8BPPPalette) * 256);
-	} else {
+	STR szFileName = (STR)fileName.c_str();
+	if (!FileExists(szFileName)) {
+		DebugMsg(TOPIC_JA2, DBG_LEVEL_3, "Cannot find palette file");
 		return false;
+	}
+	HWFILE hFile = FileOpen(szFileName, FILE_ACCESS_READ, FALSE);
+	if (!hFile) {
+		DebugMsg(TOPIC_JA2, DBG_LEVEL_3, "Cannot open palette file");
+		return false;
+	}
+
+	// Body-type ACT and STP files store raw RGB triples without a COL header.
+	enum { PALETTE_COLOR_COUNT = 256 };
+	BYTE colors[PALETTE_COLOR_COUNT][3];
+	const BOOLEAN fComplete = FileRead(hFile, colors, sizeof(colors), NULL);
+	FileClose(hFile);
+	if (!fComplete) {
+		DebugMsg(TOPIC_JA2, DBG_LEVEL_3, "Cannot read palette file");
+		return false;
+	}
+
+	if (this->p8BPPPalette == NULL) {
+		this->p8BPPPalette = (SGPPaletteEntry*)MemAlloc(sizeof(SGPPaletteEntry) * PALETTE_COLOR_COUNT);
+		if (this->p8BPPPalette == NULL) return false;
+	}
+	for (UINT32 i = 0; i < PALETTE_COLOR_COUNT; ++i) {
+		this->p8BPPPalette[i].peRed   = colors[i][0];
+		this->p8BPPPalette[i].peGreen = colors[i][1];
+		this->p8BPPPalette[i].peBlue  = colors[i][2];
+		this->p8BPPPalette[i].peFlags = 0;
 	}
 
 	if (this->p16BPPPalette != NULL ) {

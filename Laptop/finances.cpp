@@ -184,7 +184,6 @@ UINT32 AddTransactionToPlayersBook (UINT8 ubCode, UINT8 ubSecondCode, UINT32 uiD
 	// outside of the financial system(the code in this .c file), this is the only function you'll ever need
 
 	UINT32 uiId=0;
-	FinanceUnitPtr pFinance=pFinanceListHead;
 
 	// read in balance from file
 
@@ -209,8 +208,6 @@ UINT32 AddTransactionToPlayersBook (UINT8 ubCode, UINT8 ubSecondCode, UINT32 uiD
 	// clear list
 	ClearFinanceList( );
 
-	pFinance=pFinanceListHead;
-
 	// update balance
 	LaptopSaveInfo.iCurrentBalance += iAmount;
 
@@ -220,7 +217,7 @@ UINT32 AddTransactionToPlayersBook (UINT8 ubCode, UINT8 ubSecondCode, UINT32 uiD
 	WriteBalanceToDisk( );
 
 	// append to end of file
-	AppendFinanceToEndOfFile( pFinance );
+	AppendFinanceToEndOfFile( pFinanceListHead );
 
 	// set number of pages
 	SetLastPageInRecords( );
@@ -1689,46 +1686,36 @@ void GetBalanceFromDisk( void )
 }
 
 
+// sevenfm_AI: write packed 14-byte finance record in one FileWrite call (ported from 1dot13)
 BOOLEAN AppendFinanceToEndOfFile( FinanceUnitPtr pFinance )
 {
-		// will write the current finance to disk
-	HWFILE hFileHandle;
-	FinanceUnitPtr pFinanceList=pFinanceListHead;
+	if ( pFinance == NULL )
+		return( FALSE );
 
+	HWFILE hFile = FileOpen( FINANCES_DATA_FILE, FILE_ACCESS_WRITE | FILE_OPEN_ALWAYS, FALSE );
+	if ( !hFile )
+		return( FALSE );
 
-	// open file
- 	hFileHandle=FileOpen( FINANCES_DATA_FILE, FILE_ACCESS_WRITE|FILE_OPEN_ALWAYS, FALSE);
-
-	// if no file exits, do nothing
-	if(!hFileHandle)
+	if ( !FileSeek( hFile, 0, FILE_SEEK_FROM_END ) )
 	{
-		// close file
-		FileClose( hFileHandle );
-
-	return ( FALSE );
-	}
-
-	// go to the end
-	if( FileSeek( hFileHandle,0,FILE_SEEK_FROM_END ) == FALSE )
-	{
-		// error
-	FileClose( hFileHandle );
+		FileClose( hFile );
 		return( FALSE );
 	}
 
+	// The disk record omits the list ID, link and structure padding.
+	UINT8 data[ RECORD_SIZE ];
+	data[ 0 ] = pFinance->ubCode;
+	data[ 1 ] = pFinance->ubSecondCode;
+	UINT8 *pField = data + 2;
+	memcpy( pField, &pFinance->uiDate, sizeof( pFinance->uiDate ) );
+	pField += sizeof( pFinance->uiDate );
+	memcpy( pField, &pFinance->iAmount, sizeof( pFinance->iAmount ) );
+	pField += sizeof( pFinance->iAmount );
+	memcpy( pField, &pFinance->iBalanceToDate, sizeof( pFinance->iBalanceToDate ) );
 
-	// write finance to disk
-	// now write date and amount, and code
-	FileWrite( hFileHandle, &(pFinanceList->ubCode),	sizeof ( UINT8 ), NULL );
-	FileWrite( hFileHandle, &(pFinanceList->ubSecondCode),	sizeof ( UINT8 ), NULL );
-	FileWrite( hFileHandle, &(pFinanceList->uiDate),	sizeof ( UINT32 ), NULL );
-	FileWrite( hFileHandle, &(pFinanceList->iAmount),	sizeof ( INT32 ), NULL );
-	FileWrite( hFileHandle, &(pFinanceList->iBalanceToDate),	sizeof ( INT32 ), NULL );
-
-		// close file
-	FileClose( hFileHandle );
-
-	return( TRUE );
+	const BOOLEAN fWritten = FileWrite( hFile, data, sizeof( data ), NULL );
+	FileClose( hFile );
+	return( fWritten );
 }
 
 UINT32 ReadInLastElementOfFinanceListAndReturnIdNumber( void )
