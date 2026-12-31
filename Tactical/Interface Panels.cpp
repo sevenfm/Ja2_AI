@@ -8320,7 +8320,8 @@ void DisableSMPpanelButtonsWhenInShopKeeperInterface( BOOLEAN fDontDrawButtons )
 	//Make sure the options button is disabled
 	DisableButton( iSMPanelButtons[ OPTIONS_BUTTON ] );
 
-	//Make sure the mapscreen button is disabled
+	// sevenfm_AI: disable tactical End Turn and map buttons while trading (ported from 1dot13)
+	DisableButton( iSMPanelButtons[ SM_DONE_BUTTON ] );
 	DisableButton( iSMPanelButtons[ SM_MAP_SCREEN_BUTTON ] );
 
 	//DisableButton

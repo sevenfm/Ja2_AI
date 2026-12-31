@@ -4907,18 +4907,13 @@ void SortSectorInventoryEmptyLBE() {
 					if (lbePtr != NULL) {
 						int dropCnt = 0;
 
-						for (auto lbeInvIter = lbePtr->inv.begin(); lbeInvIter != lbePtr->inv.end(); lbeInvIter++) 
+						// sevenfm_AI: use standard vector iteration instead of MSVC iterator._Ptr (ported from 1dot13)
+						for ( std::vector<OBJECTTYPE>::iterator lbeInvIter = lbePtr->inv.begin(); lbeInvIter != lbePtr->inv.end(); ++lbeInvIter )
 						{
-							OBJECTTYPE * LBEStack = lbeInvIter._Ptr;
-							
-							if (LBEStack != NULL)
-							{
-								dropCnt += LBEStack->ubNumberOfObjects;
-
-								AutoPlaceObjectToWorld(pSoldier, LBEStack, TRUE);
-
-								DeleteObj(lbeInvIter._Ptr);
-							}
+							OBJECTTYPE * LBEStack = &(*lbeInvIter);
+							dropCnt += LBEStack->ubNumberOfObjects;
+							AutoPlaceObjectToWorld(pSoldier, LBEStack, TRUE);
+							DeleteObj(LBEStack);
 						}
 
 						if (dropCnt > 0) {

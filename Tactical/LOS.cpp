@@ -5313,9 +5313,8 @@ INT8 FireBulletGivenTargetNCTH( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, 
 
 	d2DDistance = Distance2D( dDeltaX, dDeltaY );
 
-	// sevenfm: improved code
+	// sevenfm_AI: keep unrounded horizontal distance for vertical angle (ported from 1dot13)
 	iDistance = (INT32) ceil(d2DDistance);
-	d2DDistance = (FLOAT) iDistance;
 
 	ddOrigHorizAngle = atan2( dDeltaY, dDeltaX );
 	ddOrigVerticAngle = atan2( dDeltaZ, (d2DDistance * HEIGHTUNITS_PER_CELL) );//dnl ch60 010913
@@ -5787,9 +5786,8 @@ INT8 FireBulletGivenTarget( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, FLOA
 
 	d2DDistance = Distance2D( dDeltaX, dDeltaY );
 
-	// sevenfm: improved code
+	// sevenfm_AI: keep unrounded horizontal distance for vertical angle (ported from 1dot13)
 	iDistance = (INT32) ceil(d2DDistance);
-	d2DDistance = (FLOAT) iDistance;
 
 	ddOrigHorizAngle = atan2( dDeltaY, dDeltaX );
 	ddOrigVerticAngle = atan2( dDeltaZ, (d2DDistance * HEIGHTUNITS_PER_CELL) );//dnl ch60 010913
@@ -5946,7 +5944,8 @@ INT8 FireBulletGivenTarget( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, FLOA
 			}
 			else
 			{
-				CalculateFiringIncrements( ddHorizAngle, ddVerticAngle, d2DDistance, pBullet, &ddAdjustedHorizAngle, &ddAdjustedVerticAngle );
+				// sevenfm_AI: miss size keeps integer step count while elevation uses true distance (ported from 1dot13)
+				CalculateFiringIncrements( ddHorizAngle, ddVerticAngle, iDistance, pBullet, &ddAdjustedHorizAngle, &ddAdjustedVerticAngle );
 			}
 		}
 		else if( ubShots > 1 )
@@ -5956,7 +5955,7 @@ INT8 FireBulletGivenTarget( SOLDIERTYPE * pFirer, FLOAT dEndX, FLOAT dEndY, FLOA
 			//Should this use d3DDistance?
 			if( ubLoop<1 )
 			{
-				CalculateFiringIncrements( ddOrigHorizAngle, ddOrigVerticAngle, d2DDistance, pBullet, &ddAdjustedHorizAngle, &ddAdjustedVerticAngle );
+				CalculateFiringIncrements( ddOrigHorizAngle, ddOrigVerticAngle, iDistance, pBullet, &ddAdjustedHorizAngle, &ddAdjustedVerticAngle );
 			}
 
 			//Also prevent out-of-bounds overflows.
@@ -6223,9 +6222,8 @@ INT8 FireFragmentGivenTarget( UINT8 ubOwner, FLOAT dStartX, FLOAT dStartY, FLOAT
 
 	d2DDistance = Distance2D( dDeltaX, dDeltaY );
 
-	// sevenfm: improved code
+	// sevenfm_AI: keep unrounded horizontal distance for vertical angle (ported from 1dot13)
 	iDistance = (INT32) ceil(d2DDistance);
-	d2DDistance = (FLOAT) iDistance;
 
 	ddOrigHorizAngle = atan2( dDeltaY, dDeltaX );
 	ddOrigVerticAngle = atan2( dDeltaZ, (d2DDistance * HEIGHTUNITS_PER_CELL) );//dnl ch60 010913
@@ -6389,9 +6387,8 @@ INT8 FireBulletGivenTargetTrapOnly( SOLDIERTYPE* pThrower, OBJECTTYPE* pObj, INT
 
 	d2DDistance = Distance2D( dDeltaX, dDeltaY );
 
-	// sevenfm: improved code
+	// sevenfm_AI: keep unrounded horizontal distance for vertical angle (ported from 1dot13)
 	iDistance = (INT32) ceil(d2DDistance);
-	d2DDistance = (FLOAT) iDistance;
 
 	ddOrigHorizAngle = atan2( dDeltaY, dDeltaX );
 	ddOrigVerticAngle = atan2( dDeltaZ, (d2DDistance * HEIGHTUNITS_PER_CELL) );//dnl ch60 010913

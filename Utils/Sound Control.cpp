@@ -694,7 +694,13 @@ INT32 SoundVolume( INT8 bInitialVolume, INT32 sGridNo )
 	INT16	sMiddleX, sMiddleY;
 	INT16	sDifX, sAbsDifX;
 	INT16	sDifY, sAbsDifY;
-	
+
+	// sevenfm_AI: keep offscreen attenuation from raising quiet or muted sounds to LOWVOLUME (ported from 1dot13)
+	if ( bInitialVolume >= 0 && bInitialVolume <= LOWVOLUME )
+	{
+		return( bInitialVolume );
+	}
+
 	if (TileIsOutOfBounds(sGridNo))
 	{
 		return( bInitialVolume );

@@ -1790,6 +1790,17 @@ void ClickOverheadRegionCallback(MOUSE_REGION *reg,INT32 reason)
 	{
 		reg->uiFlags &= (~BUTTON_CLICKED_ON );
 
+		// sevenfm_AI: center tactical view on the exact overhead map cursor tile (ported from 1dot13)
+		INT32 sGridNo;
+		if ( !gfEditMode && GetOverheadMouseGridNo( &sGridNo ) && !TileIsOutOfBounds( sGridNo ) )
+		{
+			INT16 sX, sY;
+			ConvertGridNoToCenterCellXY( sGridNo, &sX, &sY );
+			SetRenderCenter( sX, sY );
+			KillOverheadMap();
+			return;
+		}
+
 		// Smaller maps
 		if (gsStartRestrictedX > 0)
 		{

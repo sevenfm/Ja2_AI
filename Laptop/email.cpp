@@ -397,8 +397,12 @@ void GameInitEmail()
 	iCurrentPage=0;
 	iDeleteId=0;
 
-	// reset display message flag
-	fDisplayMessageFlag=FALSE;
+	// sevenfm_AI: clear message IDs and pending viewer requests from any previous inbox (ported from 1dot13)
+	giMessageId = -1;
+	giPrevMessageId = -1;
+	fDisplayMessageFlag = FALSE;
+	fReDrawMessageFlag = FALSE;
+	fOpenMostRecentUnReadFlag = FALSE;
 
 	// reset page being displayed
 	giMessagePage = 0;

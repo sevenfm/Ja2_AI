@@ -3923,64 +3923,51 @@ LEVELNODE* FindShadow(INT32 sGridNo, UINT16 usStructIndex)
 }
 
 
-void WorldHideTrees( )
+// sevenfm_AI: skip cached graphics and corpses when checking tree tiles (ported from 1dot13)
+static BOOLEAN IsTreeTile( const LEVELNODE *pNode )
 {
-	LEVELNODE *pNode;
-	BOOLEAN fRerender = FALSE;
-	UINT32	fTileFlags;
-	INT32 cnt;
-
-	for (cnt = 0; cnt < WORLD_MAX; cnt++)
+	if ( pNode->uiFlags & ( LEVELNODE_CACHEDANITILE | LEVELNODE_ROTTINGCORPSE ) )
 	{
-		pNode = gpWorldLevelData[cnt].pStructHead;
-		while (pNode != NULL)
-		{
-			GetTileFlags(pNode->usIndex, &fTileFlags);
-
-			if (fTileFlags & FULL3D_TILE)
-			{
-				if (!(pNode->uiFlags & LEVELNODE_REVEALTREES))
-				{
-					pNode->uiFlags |= (LEVELNODE_REVEALTREES);
-				}
-
-				fRerender = TRUE;
-			}
-			pNode = pNode->pNext;
-		}
+		return( FALSE );
 	}
 
+	return( pNode->usIndex != NO_TILE && pNode->usIndex < giNumberOfTiles &&
+		( gTileDatabase[ pNode->usIndex ].uiFlags & FULL3D_TILE ) != 0 );
+}
+
+static void SetTreeTopsHidden( BOOLEAN fHidden )
+{
+	for ( INT32 cnt = 0; cnt < WORLD_MAX; ++cnt )
+	{
+		for ( LEVELNODE *pNode = gpWorldLevelData[ cnt ].pStructHead; pNode != NULL; pNode = pNode->pNext )
+		{
+			if ( !IsTreeTile( pNode ) )
+			{
+				continue;
+			}
+
+			if ( fHidden )
+			{
+				pNode->uiFlags |= LEVELNODE_REVEALTREES;
+			}
+			else
+			{
+				pNode->uiFlags &= ~LEVELNODE_REVEALTREES;
+			}
+		}
+	}
+}
+
+void WorldHideTrees( )
+{
+	SetTreeTopsHidden( TRUE );
 	SetRenderFlags(RENDER_FLAG_FULL);
 }
 
 
 void WorldShowTrees( )
 {
-	LEVELNODE *pNode;
-	BOOLEAN fRerender = FALSE;
-	UINT32	fTileFlags;
-	INT32 cnt;
-
-	for (cnt = 0; cnt < WORLD_MAX; cnt++)
-	{
-		pNode = gpWorldLevelData[cnt].pStructHead;
-		while (pNode != NULL)
-		{
-			GetTileFlags(pNode->usIndex, &fTileFlags);
-
-			if (fTileFlags & FULL3D_TILE)
-			{
-
-				if ((pNode->uiFlags & LEVELNODE_REVEALTREES))
-				{
-					pNode->uiFlags &= (~(LEVELNODE_REVEALTREES));
-				}
-
-				fRerender = TRUE;
-			}
-			pNode = pNode->pNext;
-		}
-	}
+	SetTreeTopsHidden( FALSE );
 
 	// sevenfm: also update smart tree tops
 	UpdateTreeVisibility();
@@ -3996,7 +3983,6 @@ void UpdateTreeVisibility()
 	LEVELNODE *pNode;
 	BOOLEAN fRerender = FALSE;
 	BOOLEAN fHidden = FALSE;
-	UINT32	fTileFlags;
 	INT32 cnt;
 
 	SOLDIERTYPE *pOpponent;
@@ -4015,9 +4001,7 @@ void UpdateTreeVisibility()
 
 		while (pNode != NULL)
 		{
-			GetTileFlags(pNode->usIndex, &fTileFlags);
-
-			if (fTileFlags & FULL3D_TILE)
+			if ( IsTreeTile( pNode ) )
 			{
 				pStructureData = pNode->pStructureData;
 

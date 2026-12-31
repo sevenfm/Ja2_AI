@@ -6696,8 +6696,8 @@ BOOLEAN LoadEmailFromSavedGame( HWFILE hFile )
 
 	//Delete the existing list of emails
 	ShutDownEmailList();
-
-	pEmailList = NULL;
+	// sevenfm_AI: reset previous email selection state when loading a save (ported from 1dot13)
+	GameInitEmail();
 	//Allocate memory for the header node
 	pEmailList = (EmailPtr) MemAlloc( sizeof( Email ) );
 	if( pEmailList == NULL )
