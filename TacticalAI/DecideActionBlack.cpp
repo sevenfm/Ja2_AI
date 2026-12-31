@@ -2394,6 +2394,7 @@ BOOLEAN LegacyDecideBlack::TryCoverAdvanceAndArbitration()
 		// gotta compare their merits and select the more desirable option
 		iAttack = m_BestAttack.ubChanceToReallyHit;
 		iMove = m_iCoverPercentBetter;
+		UINT8 ubCTRH = m_BestAttack.ubChanceToReallyHit;
 
 		INT32 iMoveBonus = 0;
 		INT32 iAttackBonus = 0;
@@ -2454,7 +2455,8 @@ BOOLEAN LegacyDecideBlack::TryCoverAdvanceAndArbitration()
 
 		DebugMsg (TOPIC_JA2,DBG_LEVEL_3,"DecideActionBlack: if his defensive instincts win out, forget all about the attack");
 		// if his defensive instincts win out, forget all about the attack
-		if (iMove > iAttack)
+		// sevenfm: additional check to prefer shooting to moving with relatively high chance to hit
+		if (iMove > iAttack && Chance((100 - ubCTRH) * (100 - ubCTRH) / 100))
 		{
 			DebugAI( AI_MSG_INFO, pSoldier, String("Decided to move"));
 			//ScreenMsg(FONT_MCOLOR_LTGREEN, MSG_INTERFACE, L"[%d] Decided to move", pSoldier->ubID);
@@ -2464,6 +2466,7 @@ BOOLEAN LegacyDecideBlack::TryCoverAdvanceAndArbitration()
 		{
 			// sevenfm: still allow taking cover in some situations
 			if (pSoldier->aiData.bAIMorale < MORALE_FEARLESS &&
+				Chance((100 - ubCTRH) * (100 - ubCTRH) / 100) &&
 				(AnyCoverAtSpot(pSoldier, m_sBestCover, FALSE) && !AnyCoverAtSpot(pSoldier, pSoldier->sGridNo, FALSE) ||
 				SightCoverAtSpot(pSoldier, m_sBestCover, ANIM_PRONE, FALSE) && !SightCoverAtSpot(pSoldier, pSoldier->sGridNo, ANIM_PRONE, FALSE)))
 			{
