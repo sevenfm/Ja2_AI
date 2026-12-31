@@ -93,8 +93,7 @@ namespace Legion2
 		{
 			if (EqualsICase(sec, "Legion2 Settings"))
 			{
-				if (EqualsICase(key, "LOAD_ITEMS_LUA")) out.fLoadItemsLua = ParseBoolValue(val, out.fLoadItemsLua);
-				else if (EqualsICase(key, "LOAD_NPCDATA_LUA")) out.fLoadNpcDataLua = ParseBoolValue(val, out.fLoadNpcDataLua);
+				if (EqualsICase(key, "LOAD_NPCDATA_LUA")) out.fLoadNpcDataLua = ParseBoolValue(val, out.fLoadNpcDataLua);
 				else if (EqualsICase(key, "AUTO_RESOLVE")) out.fAutoResolve = ParseBoolValue(val, out.fAutoResolve);
 				else if (EqualsICase(key, "CREATURE_G5B1")) out.fCreatureG5B1 = ParseBoolValue(val, out.fCreatureG5B1);
 				else if (EqualsICase(key, "RANDOM_ARRIVAL_SECTOR")) out.fRandomArrivalSector = ParseBoolValue(val, out.fRandomArrivalSector);
@@ -144,17 +143,7 @@ namespace Legion2
 			}
 			else if (EqualsICase(sec, "Other Settings"))
 			{
-				if (EqualsICase(key, "NUM_P_ITEMS"))
-				{
-					const INT32 n = ParseIntValue(val, 4);
-					if (n >= 1 && n <= 10) out.ubNumPItems = static_cast<UINT8>(n);
-				}
-				else if (EqualsICase(key, "QUEST_ITEM_GRAPHIC_TYPE"))
-				{
-					const INT32 n = ParseIntValue(val, 0);
-					if (n >= 0 && n <= 10) out.ubQuestItemGraphicType = static_cast<UINT8>(n);
-				}
-				else if (EqualsICase(key, "RECRUITABLE_JOHN_KULBA")) out.fRecruitableJohnKulba = ParseBoolValue(val, out.fRecruitableJohnKulba);
+				if (EqualsICase(key, "RECRUITABLE_JOHN_KULBA")) out.fRecruitableJohnKulba = ParseBoolValue(val, out.fRecruitableJohnKulba);
 				else if (EqualsICase(key, "DEFAULT_ARRIVAL_SECTOR_X"))
 				{
 					const INT32 x = ParseIntValue(val, 6);
@@ -292,7 +281,6 @@ namespace Legion2
 	void InitDefaultOptions(Legion2Options& out) noexcept
 	{
 		std::memset(&out, 0, sizeof(out));
-		out.fLoadItemsLua = TRUE;
 		out.fLoadNpcDataLua = TRUE;
 		out.fAutoResolve = FALSE;
 		out.fCreatureG5B1 = TRUE;
@@ -325,8 +313,6 @@ namespace Legion2
 		out.fLaptopButton[4] = TRUE;  // History
 		out.fLaptopButton[5] = TRUE;  // Finances
 
-		out.ubNumPItems = 4u;
-		out.ubQuestItemGraphicType = 0u;
 		out.fRecruitableJohnKulba = FALSE;
 		out.ubDefaultArrivalSectorX = 6u;
 		out.ubDefaultArrivalSectorY = 11u;
@@ -496,11 +482,6 @@ namespace Legion2
 	void ApplyEssentialExternalOptions(const Legion2Options& opt)
 	{
 		// Enforce only campaign-essential overrides; player gameplay/UI preferences remain in Ja2_Options.ini.
-		// Never lower ubNumPItems so multi-sheet item mods (e.g. SDO using NUM_P_ITEMS=8) stay intact.
-		if (opt.ubNumPItems > gGameExternalOptions.ubNumPItems)
-		{
-			gGameExternalOptions.ubNumPItems = opt.ubNumPItems;
-		}
 		gGameExternalOptions.ubDefaultArrivalSectorX = opt.ubDefaultArrivalSectorX;
 		gGameExternalOptions.ubDefaultArrivalSectorY = opt.ubDefaultArrivalSectorY;
 		gGameExternalOptions.fEnableRecruitableJohnKulba = opt.fRecruitableJohnKulba;

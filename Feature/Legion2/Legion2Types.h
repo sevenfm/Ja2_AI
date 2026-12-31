@@ -142,8 +142,6 @@ namespace Legion2
 		ITEM_MARIA_BEAR       = 4524,
 		ITEM_SERGEANT_HEAD    = 4525,
 		ITEM_AIM_LAPTOP       = 4526,
-		ITEM_FIRST_LUA        = 4501,
-		ITEM_LAST_LUA         = 4529,
 
 		EVENT_DAY_LIMIT_END   = 91,
 		EVENT_FIRST_LUA       = 86,
@@ -153,7 +151,6 @@ namespace Legion2
 	// Parsed Legion2_Options.ini (both 2014 and r2275 keys; campaign-essential subset enforced).
 	struct Legion2Options
 	{
-		BOOLEAN fLoadItemsLua;
 		BOOLEAN fLoadNpcDataLua;
 		BOOLEAN fAutoResolve;
 		BOOLEAN fCreatureG5B1;
@@ -180,8 +177,6 @@ namespace Legion2
 		BOOLEAN fLaptopButton[6]; // 0=Mail, 1=WWW, 2=Files, 3=Personnel, 4=History, 5=Finances
 
 		// [Other Settings] (campaign-essential subset only)
-		UINT8 ubNumPItems;
-		UINT8 ubQuestItemGraphicType; // 0 = auto (use ubNumPItems when > 4, else 4); 1..10 = explicit P*ITEMS sheet
 		BOOLEAN fRecruitableJohnKulba;
 		UINT8 ubDefaultArrivalSectorX;
 		UINT8 ubDefaultArrivalSectorY;
@@ -212,16 +207,6 @@ namespace Legion2
 		CHAR16 szNickName[MAX_NICKNAME_CHARS];
 		CHAR16 szAltName[MAX_NAME_CHARS];
 		CHAR16 szAltNickName[MAX_NICKNAME_CHARS];
-	};
-
-	struct ItemNameEntry
-	{
-		INT32 iItemIndex;
-		CHAR16 szItemName[MAX_ITEM_NAME_CHARS];
-		CHAR16 szLongItemName[MAX_ITEM_NAME_CHARS];
-		CHAR16 szItemDesc[MAX_ITEM_DESC_CHARS];
-		CHAR16 szBRName[MAX_ITEM_NAME_CHARS];
-		CHAR16 szBRDesc[MAX_ITEM_DESC_CHARS];
 	};
 
 	struct HistoryTextEntry

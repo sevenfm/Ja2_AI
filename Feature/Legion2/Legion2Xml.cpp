@@ -21,12 +21,6 @@ namespace Legion2
 			tables.mercNames[i].sProfileId = -1;
 		}
 
-		tables.itemNames.assign(MAX_ITEMS_TABLE, ItemNameEntry());
-		for (UINT32 i = 0u; i < MAX_ITEMS_TABLE; ++i)
-		{
-			tables.itemNames[i].iItemIndex = -1;
-		}
-
 		tables.historyTexts.assign(MAX_HISTORY_TEXTS, HistoryTextEntry());
 	}
 
@@ -41,22 +35,6 @@ namespace Legion2
 			if (tables.mercNames[i].sProfileId == sProfileId)
 			{
 				return &tables.mercNames[i];
-			}
-		}
-		return nullptr;
-	}
-
-	const ItemNameEntry* FindItemNameByItemIndex(const Legion2XmlTables& tables, INT32 iItemIndex) noexcept
-	{
-		if (iItemIndex < 0)
-		{
-			return nullptr;
-		}
-		for (size_t i = 0u; i < tables.itemNames.size(); ++i)
-		{
-			if (tables.itemNames[i].iItemIndex == iItemIndex)
-			{
-				return &tables.itemNames[i];
 			}
 		}
 		return nullptr;
@@ -227,139 +205,6 @@ namespace Legion2
 				{
 					p->curElement = ELEMENT;
 					Utf8ToWideBounded(p->szCharData, p->curEntry.szAltNickName, MAX_NICKNAME_CHARS);
-				}
-				--p->maxReadDepth;
-			}
-			--p->currentDepth;
-		}
-
-		// ---- ItemsNames.xml parser ----
-		struct ItemNameParseCtx
-		{
-			PARSE_STAGE curElement;
-			UINT32 currentDepth;
-			UINT32 maxReadDepth;
-			CHAR8 szCharData[MAX_CHAR_DATA_LENGTH + 1];
-			UINT32 uiCurIndex;
-			ItemNameEntry curEntry;
-			Legion2XmlTables* pTables;
-			BOOLEAN fLocalizedOnly;
-		};
-
-		void XMLCALL ItemNameStart(void* userData, const XML_Char* name, const XML_Char**)
-		{
-			ItemNameParseCtx* p = static_cast<ItemNameParseCtx*>(userData);
-			if (p->currentDepth <= p->maxReadDepth)
-			{
-				if (std::strcmp(name, "ITEMS_NAMES") == 0 && p->curElement == ELEMENT_NONE)
-				{
-					p->curElement = ELEMENT_LIST;
-					++p->maxReadDepth;
-				}
-				else if (std::strcmp(name, "ITEM") == 0 && p->curElement == ELEMENT_LIST)
-				{
-					p->curElement = ELEMENT;
-					std::memset(&p->curEntry, 0, sizeof(p->curEntry));
-					p->curEntry.iItemIndex = -1;
-					p->uiCurIndex = 0u;
-					++p->maxReadDepth;
-				}
-				else if (p->curElement == ELEMENT && (
-					std::strcmp(name, "uiIndex") == 0 ||
-					std::strcmp(name, "ItemIndex") == 0 ||
-					std::strcmp(name, "szItemName") == 0 ||
-					std::strcmp(name, "szLongItemName") == 0 ||
-					std::strcmp(name, "szItemDesc") == 0 ||
-					std::strcmp(name, "szBRName") == 0 ||
-					std::strcmp(name, "szBRDesc") == 0))
-				{
-					p->curElement = ELEMENT_PROPERTY;
-					++p->maxReadDepth;
-				}
-				p->szCharData[0] = '\0';
-			}
-			++p->currentDepth;
-		}
-
-		void XMLCALL ItemNameCharData(void* userData, const XML_Char* str, int len)
-		{
-			ItemNameParseCtx* p = static_cast<ItemNameParseCtx*>(userData);
-			if (p->currentDepth <= p->maxReadDepth && len > 0)
-			{
-				const size_t curLen = std::strlen(p->szCharData);
-				if (curLen < MAX_CHAR_DATA_LENGTH)
-				{
-					const size_t avail = MAX_CHAR_DATA_LENGTH - curLen;
-					const size_t toCopy = (static_cast<size_t>(len) < avail) ? static_cast<size_t>(len) : avail;
-					std::memcpy(p->szCharData + curLen, str, toCopy);
-					p->szCharData[curLen + toCopy] = '\0';
-				}
-			}
-		}
-
-		void XMLCALL ItemNameEnd(void* userData, const XML_Char* name)
-		{
-			ItemNameParseCtx* p = static_cast<ItemNameParseCtx*>(userData);
-			if (p->currentDepth <= p->maxReadDepth)
-			{
-				if (std::strcmp(name, "ITEMS_NAMES") == 0)
-				{
-					p->curElement = ELEMENT_NONE;
-				}
-				else if (std::strcmp(name, "ITEM") == 0)
-				{
-					p->curElement = ELEMENT_LIST;
-					if (p->uiCurIndex < p->pTables->itemNames.size())
-					{
-						ItemNameEntry& dst = p->pTables->itemNames[p->uiCurIndex];
-						if (!p->fLocalizedOnly || p->curEntry.iItemIndex >= 0)
-						{
-							if (p->curEntry.iItemIndex >= 0)
-							{
-								dst.iItemIndex = p->curEntry.iItemIndex;
-							}
-						}
-						if (p->curEntry.szItemName[0] != 0) std::wcsncpy(dst.szItemName, p->curEntry.szItemName, MAX_ITEM_NAME_CHARS - 1u);
-						if (p->curEntry.szLongItemName[0] != 0) std::wcsncpy(dst.szLongItemName, p->curEntry.szLongItemName, MAX_ITEM_NAME_CHARS - 1u);
-						if (p->curEntry.szItemDesc[0] != 0) std::wcsncpy(dst.szItemDesc, p->curEntry.szItemDesc, MAX_ITEM_DESC_CHARS - 1u);
-						if (p->curEntry.szBRName[0] != 0) std::wcsncpy(dst.szBRName, p->curEntry.szBRName, MAX_ITEM_NAME_CHARS - 1u);
-						if (p->curEntry.szBRDesc[0] != 0) std::wcsncpy(dst.szBRDesc, p->curEntry.szBRDesc, MAX_ITEM_DESC_CHARS - 1u);
-					}
-				}
-				else if (std::strcmp(name, "uiIndex") == 0)
-				{
-					p->curElement = ELEMENT;
-					p->uiCurIndex = static_cast<UINT32>(std::strtoul(p->szCharData, nullptr, 10));
-				}
-				else if (std::strcmp(name, "ItemIndex") == 0)
-				{
-					p->curElement = ELEMENT;
-					p->curEntry.iItemIndex = static_cast<INT32>(std::strtol(p->szCharData, nullptr, 10));
-				}
-				else if (std::strcmp(name, "szItemName") == 0)
-				{
-					p->curElement = ELEMENT;
-					Utf8ToWideBounded(p->szCharData, p->curEntry.szItemName, MAX_ITEM_NAME_CHARS);
-				}
-				else if (std::strcmp(name, "szLongItemName") == 0)
-				{
-					p->curElement = ELEMENT;
-					Utf8ToWideBounded(p->szCharData, p->curEntry.szLongItemName, MAX_ITEM_NAME_CHARS);
-				}
-				else if (std::strcmp(name, "szItemDesc") == 0)
-				{
-					p->curElement = ELEMENT;
-					Utf8ToWideBounded(p->szCharData, p->curEntry.szItemDesc, MAX_ITEM_DESC_CHARS);
-				}
-				else if (std::strcmp(name, "szBRName") == 0)
-				{
-					p->curElement = ELEMENT;
-					Utf8ToWideBounded(p->szCharData, p->curEntry.szBRName, MAX_ITEM_NAME_CHARS);
-				}
-				else if (std::strcmp(name, "szBRDesc") == 0)
-				{
-					p->curElement = ELEMENT;
-					Utf8ToWideBounded(p->szCharData, p->curEntry.szBRDesc, MAX_ITEM_DESC_CHARS);
 				}
 				--p->maxReadDepth;
 			}
@@ -594,20 +439,6 @@ namespace Legion2
 			ParseVfsXmlFile(szFull, MercNameStart, MercNameEnd, MercNameCharData, &ctx);
 		}
 
-		void LoadItemsNamesFile(Legion2XmlTables& tables, const char* szRelPath, BOOLEAN fLocalized)
-		{
-			CHAR8 szFull[MAX_PATH];
-			std::snprintf(szFull, sizeof(szFull), "%s%s", TABLEDATA_DIRECTORY, szRelPath);
-			if (fLocalized && !InsertLanguagePrefix(szFull, sizeof(szFull)))
-			{
-				return;
-			}
-			ItemNameParseCtx ctx = {};
-			ctx.pTables = &tables;
-			ctx.fLocalizedOnly = fLocalized;
-			ParseVfsXmlFile(szFull, ItemNameStart, ItemNameEnd, ItemNameCharData, &ctx);
-		}
-
 		void LoadTextXmlFile(Legion2XmlTables& tables, const char* szRelPath, TextXmlMode eMode, BOOLEAN fLocalized)
 		{
 			CHAR8 szFull[MAX_PATH];
@@ -631,9 +462,6 @@ namespace Legion2
 		LoadMercNamesFile(tables, "Profile\\MercNames.xml", TRUE);
 		LoadMercNamesFile(tables, "Profile\\MercNames_Custom.xml", FALSE);
 		LoadMercNamesFile(tables, "Profile\\MercNames_Custom.xml", TRUE);
-
-		LoadItemsNamesFile(tables, "ItemsNames.xml", FALSE);
-		LoadItemsNamesFile(tables, "ItemsNames.xml", TRUE);
 
 		LoadTextXmlFile(tables, "Legion2_History.xml", TEXT_XML_HISTORY, FALSE);
 		LoadTextXmlFile(tables, "Legion2_History.xml", TEXT_XML_HISTORY, TRUE);

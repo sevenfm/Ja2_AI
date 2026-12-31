@@ -6,6 +6,7 @@
 	#include "LuaInitNPCs.h"
 	#include "email.h"
 	#include "InterfaceItemImages.h"
+	#include "Feature/CampaignMod/ModItemSheet.h"
 	#include "Soldier Profile.h"
 	#include "aim.h"
 	#include "mercs.h"
@@ -156,7 +157,15 @@ BOOLEAN LoadGraphicForItem( BRIEFINGROOM_M_DATA *pEncy, UINT32 i )
 	}
 
 	//Load item
-	sprintf( zString, "BIGITEMS\\%s%s", zName, ext );
+	// sevenfm_AI: resolve BigItems path for dynamic N_base+1 mod item sheet
+	if ( CampaignMod::ModItemSheet::IsActive() && ubGraphicType == CampaignMod::ModItemSheet::GetGraphicType() )
+	{
+		CampaignMod::ModItemSheet::FormatBigItemPath( ubGraphic, ext, zString, sizeof(zString) );
+	}
+	else
+	{
+		sprintf( zString, "BIGITEMS\\%s%s", zName, ext );
+	}
 	
 	
 

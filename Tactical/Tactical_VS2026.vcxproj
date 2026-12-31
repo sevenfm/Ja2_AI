@@ -145,6 +145,9 @@
     <ClInclude Include="..\Feature\CampaignMod\CampaignModTypes.h" />
     <ClInclude Include="..\Feature\CampaignMod\CampaignSlideScreen.h" />
     <ClInclude Include="..\Feature\CampaignMod\ICampaignMod.h" />
+    <ClInclude Include="..\Feature\CampaignMod\ModItems.h" />
+    <ClInclude Include="..\Feature\CampaignMod\ModItemsCore.h" />
+    <ClInclude Include="..\Feature\CampaignMod\ModItemSheet.h" />
     <ClInclude Include="..\Feature\Legion2\Legion2CampaignLogic.h" />
     <ClInclude Include="..\Feature\Legion2\Legion2Config.h" />
     <ClInclude Include="..\Feature\Legion2\Legion2Lua.h" />
@@ -154,7 +157,6 @@
     <ClInclude Include="..\Feature\Legion2\Legion2Types.h" />
     <ClInclude Include="..\Feature\Legion2\Legion2Xml.h" />
     <ClInclude Include="..\Feature\Renegade\RenegadeMod.h" />
-    <ClInclude Include="..\Feature\Renegade\RenegadeTypes.h" />
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActions.h" />
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsTypes.h" />
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActionsInternal.h" />
@@ -356,6 +358,8 @@
     <ClCompile Include="..\Feature\CampaignLog\CampaignLogStore.cpp" />
     <ClCompile Include="..\Feature\CampaignMod\CampaignMod.cpp" />
     <ClCompile Include="..\Feature\CampaignMod\CampaignSlideScreen.cpp" />
+    <ClCompile Include="..\Feature\CampaignMod\ModItems.cpp" />
+    <ClCompile Include="..\Feature\CampaignMod\ModItemSheet.cpp" />
     <ClCompile Include="..\Feature\Legion2\Legion2CampaignLogic.cpp" />
     <ClCompile Include="..\Feature\Legion2\Legion2Config.cpp" />
     <ClCompile Include="..\Feature\Legion2\Legion2Lua.cpp" />

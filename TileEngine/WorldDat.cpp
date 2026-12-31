@@ -11,6 +11,7 @@
 	//#include "fileMan.h"
 	#include "Debug.h"
 	#include "GameSettings.h"
+	#include "Feature/CampaignMod/ModItemSheet.h"
 
 #include <vfs/Core/vfs.h>
 #include <vfs/Core/vfs_file_raii.h>
@@ -82,7 +83,8 @@ void InitEngineTilesets( )
 		FileRead( hfile, &uiNumFiles, sizeof( uiNumFiles ), &uiNumBytesRead );
 
 		// COMPARE
-		if ( uiNumFiles != giNumberOfTileTypes )
+		// sevenfm_AI: binary JA2SET.DAT stores base item sheet slots before dynamic N_base+1 mod sheet
+		if ( uiNumFiles != (UINT32)(P4ITEMS + (gGameExternalOptions.ubNumPItems - 3)) )
 		{
 			// Report error
 			SET_ERROR( "Number of tilesets slots in code does not match data file" );
@@ -113,6 +115,30 @@ void InitEngineTilesets( )
 		}
 
 		FileClose( hfile );
+	}
+
+	// sevenfm_AI: auto-fill omitted base smp4..N_base slots in Tileset 0 and attach dynamic N_base+1 mod item sheet
+	{
+		UINT8 ubSheet;
+		for ( ubSheet = 4; ubSheet <= gGameExternalOptions.ubNumPItems; ++ubSheet )
+		{
+			UINT32 uiSlot = (UINT32)(P4ITEMS + ubSheet - 4);
+			if ( uiSlot < (UINT32)giNumberOfTileTypes && gTilesets[ TLS_GENERIC_1 ].TileSurfaceFilenames[ uiSlot ][ 0 ] == '\0' )
+			{
+				sprintf( gTilesets[ TLS_GENERIC_1 ].TileSurfaceFilenames[ uiSlot ], "smp%ditems.sti", (int)ubSheet );
+			}
+		}
+		if ( CampaignMod::ModItemSheet::IsActive() )
+		{
+			UINT8 ubModSlot = CampaignMod::ModItemSheet::GetGraphicType();
+			UINT32 uiSlot = (UINT32)(P4ITEMS + ubModSlot - 4);
+			if ( ubModSlot >= 4 && uiSlot < (UINT32)giNumberOfTileTypes )
+			{
+				strncpy( gTilesets[ TLS_GENERIC_1 ].TileSurfaceFilenames[ uiSlot ],
+					CampaignMod::ModItemSheet::GetTilesetSheetFilename(), 31 );
+				gTilesets[ TLS_GENERIC_1 ].TileSurfaceFilenames[ uiSlot ][ 31 ] = '\0';
+			}
+		}
 	}
 
 	#ifdef JA2UBMAPS
@@ -171,7 +197,8 @@ void ExportTilesets(vfs::Path const& filename)
 	FileRead( hfile, &numFiles, sizeof( numFiles ), &uiNumBytesRead );
 
 	// COMPARE
-	SGP_THROW_IFFALSE( numFiles == giNumberOfTileTypes,
+	// sevenfm_AI: binary JA2SET.DAT stores base item sheet slots before dynamic N_base+1 mod sheet
+	SGP_THROW_IFFALSE( numFiles == (UINT32)(P4ITEMS + (gGameExternalOptions.ubNumPItems - 3)),
 		L"Number of tilesets slots in code does not match data file" );
 
 	xmlw.addAttributeToNextValue("numFiles",(int)numFiles);

@@ -10,7 +10,6 @@ namespace Legion2
 	struct Legion2XmlTables
 	{
 		std::vector<MercNameEntry> mercNames;
-		std::vector<ItemNameEntry> itemNames;
 		std::vector<HistoryTextEntry> historyTexts;
 	};
 
@@ -18,7 +17,6 @@ namespace Legion2
 
 	// Lookup helpers (return nullptr if out of bounds or unpopulated).
 	const MercNameEntry* FindMercNameByProfile(const Legion2XmlTables& tables, INT16 sProfileId) noexcept;
-	const ItemNameEntry* FindItemNameByItemIndex(const Legion2XmlTables& tables, INT32 iItemIndex) noexcept;
 	const CHAR16* GetHistoryText(const Legion2XmlTables& tables, UINT32 uiIndex) noexcept;
 	const CHAR16* GetKomunikatText(const Legion2XmlTables& tables, UINT32 uiIndex) noexcept;
 	const CHAR16* GetInneText(const Legion2XmlTables& tables, UINT32 uiIndex) noexcept;

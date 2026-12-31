@@ -69,7 +69,6 @@ namespace Legion2
 				LoadAllXmlTables(gRuntime.xmlTables);
 				gRuntime.fXmlLoaded = TRUE;
 				LoadProfileSlotRules(gRuntime.slotRules, MAX_PROFILES);
-				RunLoadItemsScripts();
 				RunRpcSmallFacesScripts();
 				RunUpdateCustomMapMovementCostsScript();
 #endif

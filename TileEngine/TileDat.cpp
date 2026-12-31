@@ -2,6 +2,7 @@
 	#include "worlddef.h"
 
 #include "GameSettings.h"
+#include "Feature/CampaignMod/ModItemSheet.h"
 
 INT32 giNumberOfTiles; //Madd: new global variables to allow for a variable number of Pitems
 INT32 giNumberOfTileTypes; 
@@ -984,8 +985,10 @@ void	SetSpecificDatabaseValues(UINT16 usType, UINT16 uiDatabaseElem, TILE_ELEMEN
 // Madd: sets the giNumberOfTiles variable
 void SetNumberOfTiles()
 {
-	giNumberOfTiles = P4ITEM1 + ((gGameExternalOptions.ubNumPItems - 3) * 5000);
-	giNumberOfTileTypes = P4ITEMS + (gGameExternalOptions.ubNumPItems - 3);
+	// sevenfm_AI: include dynamically attached N_base+1 mod item sheet when present
+	UINT8 ubEffectivePItems = CampaignMod::ModItemSheet::GetEffectiveNumPItems();
+	giNumberOfTiles = P4ITEM1 + ((ubEffectivePItems - 3) * 5000);
+	giNumberOfTileTypes = P4ITEMS + (ubEffectivePItems - 3);
 	// sevenfm_AI: guard against exceeding UINT16 NO_TILE (64000) or INT16 shadow-buddy range
 	Assert( FIRSTSWITCHES21 < 32767 );
 	Assert( giNumberOfTiles < NO_TILE );

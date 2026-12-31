@@ -64,65 +64,6 @@ extern SOLDIERTYPE* gpSrcSoldier;
 
 namespace Legion2
 {
-	UINT16 ResolveCustomItemSize(
-		bool fHasExplicitSize,
-		UINT16 usRawSize,
-		UINT32 usItemClass,
-		UINT16 usWeight,
-		UINT8 ubPerPocket,
-		const BaseModItemSizes& refSizes) noexcept
-	{
-		constexpr UINT16 kStockMedkitSize = 26u;
-		constexpr UINT32 kItemClassGun = 0x00000002u;
-		constexpr UINT32 kItemClassMedkit = 0x00001000u;
-
-		const auto pickFirstNonZero = [](UINT16 a, UINT16 b, UINT16 c, UINT16 fallback) noexcept -> UINT16 {
-			if (a > 0u) return a;
-			if (b > 0u) return b;
-			if (c > 0u) return c;
-			return fallback;
-		};
-
-		// Handguns without an explicit ItemSize (e.g. 4520 Golden pistol) follow the base mod's pistol size.
-		if (!fHasExplicitSize && usItemClass == kItemClassGun)
-		{
-			return pickFirstNonZero(refSizes.usPistolSize, refSizes.usLetterSize, refSizes.usFirstAidSize, usRawSize);
-		}
-
-		// Items that omit ItemSize in Lua (e.g. Maria's Photo 4503, notes, CDs, Suitcase, Gold bullion, Med. inst.):
-		// never leave them at 0 (which fails in Small/Tiny vest pockets in SDO and all wearable pockets in BRAINMOD)
-		// or at stale base-mod placeholder values (e.g. SDO 'Nada' ItemSize = 135).
-		if (!fHasExplicitSize)
-		{
-			const bool fBulky = (usWeight > 10u) || (ubPerPocket == 0u) || (usItemClass == kItemClassMedkit);
-			if (fBulky)
-			{
-				return pickFirstNonZero(refSizes.usFirstAidSize, refSizes.usLocksmithSize, refSizes.usLetterSize, 0u);
-			}
-			return pickFirstNonZero(refSizes.usLetterSize, refSizes.usLocksmithSize, refSizes.usFirstAidSize, 0u);
-		}
-
-		// Explicit stock-1.13 ItemSize (4524..4528): preserve verbatim on stock 1.13; map onto vest-compatible tiers on scaled mods.
-		if (refSizes.usMedkitSize == 0u || refSizes.usMedkitSize == kStockMedkitSize)
-		{
-			return usRawSize;
-		}
-		if (usRawSize >= 23u)
-		{
-			// Fit vest big/utility pockets (e.g. SDO Lrg General, IoV Large General, AFS Large Utility) as well as packs.
-			return pickFirstNonZero(refSizes.usFirstAidSize, refSizes.usMedkitSize, refSizes.usLocksmithSize, usRawSize);
-		}
-		if (usRawSize >= 15u)
-		{
-			return pickFirstNonZero(refSizes.usLocksmithSize, refSizes.usLetterSize, refSizes.usFirstAidSize, usRawSize);
-		}
-		if (usRawSize > 0u)
-		{
-			return pickFirstNonZero(refSizes.usLetterSize, refSizes.usLocksmithSize, refSizes.usFirstAidSize, usRawSize);
-		}
-		return pickFirstNonZero(refSizes.usLetterSize, refSizes.usLocksmithSize, refSizes.usFirstAidSize, 0u);
-	}
-
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
 	namespace
 	{
@@ -135,18 +76,6 @@ namespace Legion2
 			}
 			lua_getfield(L, -1, szField);
 			const int val = lua_isnil(L, -1) ? iDefault : static_cast<int>(lua_tointeger(L, -1));
-			lua_pop(L, 1);
-			return val;
-		}
-
-		double TableGetNum(lua_State* L, const char* szField, double dDefault = 0.0)
-		{
-			if (!lua_istable(L, -1))
-			{
-				return dDefault;
-			}
-			lua_getfield(L, -1, szField);
-			const double val = lua_isnil(L, -1) ? dDefault : static_cast<double>(lua_tonumber(L, -1));
 			lua_pop(L, 1);
 			return val;
 		}
@@ -173,215 +102,6 @@ namespace Legion2
 			const BOOLEAN has = !lua_isnil(L, -1) ? TRUE : FALSE;
 			lua_pop(L, 1);
 			return has;
-		}
-
-		void ApplyItemNameFromXml(UINT32 uiIndex)
-		{
-			const ItemNameEntry* pName = FindItemNameByItemIndex(GetRuntime().xmlTables, static_cast<INT32>(uiIndex));
-			if (pName == nullptr || uiIndex >= MAXITEMS)
-			{
-				return;
-			}
-			if (pName->szItemName[0] != 0)
-			{
-				std::wcsncpy(Item[uiIndex].szItemName, pName->szItemName, MAX_ITEM_NAME_CHARS - 1u);
-				Item[uiIndex].szItemName[MAX_ITEM_NAME_CHARS - 1u] = 0;
-			}
-			if (pName->szLongItemName[0] != 0)
-			{
-				std::wcsncpy(Item[uiIndex].szLongItemName, pName->szLongItemName, MAX_ITEM_NAME_CHARS - 1u);
-				Item[uiIndex].szLongItemName[MAX_ITEM_NAME_CHARS - 1u] = 0;
-			}
-			if (pName->szItemDesc[0] != 0)
-			{
-				std::wcsncpy(Item[uiIndex].szItemDesc, pName->szItemDesc, MAX_ITEM_DESC_CHARS - 1u);
-				Item[uiIndex].szItemDesc[MAX_ITEM_DESC_CHARS - 1u] = 0;
-			}
-			if (pName->szBRName[0] != 0)
-			{
-				std::wcsncpy(Item[uiIndex].szBRName, pName->szBRName, MAX_ITEM_NAME_CHARS - 1u);
-				Item[uiIndex].szBRName[MAX_ITEM_NAME_CHARS - 1u] = 0;
-			}
-			if (pName->szBRDesc[0] != 0)
-			{
-				std::wcsncpy(Item[uiIndex].szBRDesc, pName->szBRDesc, MAX_ITEM_DESC_CHARS - 1u);
-				Item[uiIndex].szBRDesc[MAX_ITEM_DESC_CHARS - 1u] = 0;
-			}
-		}
-
-		// ---- Item & Weapon Lua Registration ----
-		int LuaSetNewItem(lua_State* L)
-		{
-			if (!lua_istable(L, -1))
-			{
-				return 0;
-			}
-
-			const int iIdx = TableGetInt(L, "Index", 0);
-			if (iIdx <= 0 || iIdx >= MAXITEMS)
-			{
-				return 0;
-			}
-			const UINT32 uiIndex = static_cast<UINT32>(iIdx);
-			INVTYPE& dst = Item[uiIndex];
-
-			// Clear any base-mod placeholder/item data at this slot (e.g. SDO 'Nada' ItemSize = 135) before populating.
-			std::memset(&dst, 0, sizeof(dst));
-			StoreInventory[uiIndex][0] = 0;
-			StoreInventory[uiIndex][1] = 0;
-			WeaponROF[uiIndex] = 0;
-
-			dst.uiIndex = uiIndex;
-			if (TableHasField(L, "usItemClass")) dst.usItemClass = static_cast<UINT32>(TableGetInt(L, "usItemClass"));
-			if (TableHasField(L, "nasAttachmentClass")) dst.nasAttachmentClass = static_cast<UINT64>(TableGetNum(L, "nasAttachmentClass"));
-			if (TableHasField(L, "nasLayoutClass")) dst.nasLayoutClass = static_cast<UINT16>(TableGetInt(L, "nasLayoutClass"));
-			if (TableHasField(L, "ulAvailableAttachmentPoint")) dst.ulAvailableAttachmentPoint = static_cast<UINT64>(TableGetNum(L, "ulAvailableAttachmentPoint"));
-			if (TableHasField(L, "ulAttachmentPoint")) dst.ulAttachmentPoint = static_cast<UINT64>(TableGetNum(L, "ulAttachmentPoint"));
-			if (TableHasField(L, "ubAttachToPointAPCost")) dst.ubAttachToPointAPCost = static_cast<UINT8>(TableGetInt(L, "ubAttachToPointAPCost"));
-			if (TableHasField(L, "ubClassIndex")) dst.ubClassIndex = static_cast<UINT16>(TableGetInt(L, "ubClassIndex"));
-			if (TableHasField(L, "ubCursor")) dst.ubCursor = static_cast<UINT8>(TableGetInt(L, "ubCursor"));
-			if (TableHasField(L, "ubGraphicType"))
-			{
-				UINT8 ubGraphicType = static_cast<UINT8>(TableGetInt(L, "ubGraphicType"));
-				// When layered over multi-sheet item packs (NUM_P_ITEMS > 4, e.g. SDO/AFS), remap Legion 2's
-				// P4 quest-item sheet to the configured QUEST_ITEM_GRAPHIC_TYPE or the final P*ITEMS sheet.
-				if (ubGraphicType == 4u)
-				{
-					const UINT8 ubConfigured = GetRuntime().options.ubQuestItemGraphicType;
-					const UINT8 ubTarget = (ubConfigured > 0u)
-						? ubConfigured
-						: gGameExternalOptions.ubNumPItems;
-					if (ubTarget > 4u && ubTarget <= gGameExternalOptions.ubNumPItems)
-					{
-						char szSheetPath[64];
-						std::snprintf(szSheetPath, sizeof(szSheetPath), "Interface\\MDP%uITEMS.STI",
-							static_cast<unsigned>(ubTarget));
-						if (FileExists(szSheetPath))
-						{
-							ubGraphicType = ubTarget;
-						}
-					}
-				}
-				dst.ubGraphicType = ubGraphicType;
-			}
-			if (TableHasField(L, "ubGraphicNum")) dst.ubGraphicNum = static_cast<UINT16>(TableGetInt(L, "ubGraphicNum"));
-			if (TableHasField(L, "ubWeight")) dst.ubWeight = static_cast<UINT16>(TableGetInt(L, "ubWeight"));
-			if (TableHasField(L, "ubPerPocket")) dst.ubPerPocket = static_cast<UINT8>(TableGetInt(L, "ubPerPocket"));
-			{
-				const bool fHasExplicitSize = (TableHasField(L, "ItemSize") != FALSE);
-				const UINT16 usRawSize = fHasExplicitSize ? static_cast<UINT16>(TableGetInt(L, "ItemSize")) : 0u;
-				const BaseModItemSizes refSizes = {
-					Item[LETTER].ItemSize,
-					Item[LOCKSMITHKIT].ItemSize,
-					Item[FIRSTAIDKIT].ItemSize,
-					Item[MEDICKIT].ItemSize,
-					Item[GLOCK_17].ItemSize
-				};
-				dst.ItemSize = ResolveCustomItemSize(fHasExplicitSize, usRawSize, dst.usItemClass, dst.ubWeight, dst.ubPerPocket, refSizes);
-			}
-			if (TableHasField(L, "usPrice")) dst.usPrice = static_cast<UINT16>(TableGetInt(L, "usPrice"));
-			if (TableHasField(L, "ubCoolness")) dst.ubCoolness = static_cast<UINT8>(TableGetInt(L, "ubCoolness"));
-			if (TableHasField(L, "bReliability")) dst.bReliability = static_cast<INT8>(TableGetInt(L, "bReliability"));
-			if (TableHasField(L, "bRepairEase")) dst.bRepairEase = static_cast<INT8>(TableGetInt(L, "bRepairEase"));
-			if (TableHasField(L, "BR_NewInventory")) StoreInventory[uiIndex][0] = static_cast<UINT8>(TableGetInt(L, "BR_NewInventory"));
-			if (TableHasField(L, "BR_UsedInventory")) StoreInventory[uiIndex][1] = static_cast<UINT8>(TableGetInt(L, "BR_UsedInventory"));
-			if (TableHasField(L, "BR_ROF")) WeaponROF[uiIndex] = static_cast<INT16>(TableGetInt(L, "BR_ROF"));
-			if (TableHasField(L, "usOverheatingCooldownFactor")) dst.usOverheatingCooldownFactor = static_cast<FLOAT>(TableGetNum(L, "usOverheatingCooldownFactor", 100.0));
-
-			if (TableHasField(L, "damageable")) dst.damageable = TableGetBool(L, "damageable") ? TRUE : FALSE;
-			if (TableHasField(L, "repairable")) dst.repairable = TableGetBool(L, "repairable") ? TRUE : FALSE;
-			if (TableHasField(L, "waterdamages")) dst.waterdamages = TableGetBool(L, "waterdamages") ? TRUE : FALSE;
-			if (TableHasField(L, "metal")) dst.metal = TableGetBool(L, "metal") ? TRUE : FALSE;
-			if (TableHasField(L, "sinks")) dst.sinks = TableGetBool(L, "sinks") ? TRUE : FALSE;
-			if (TableHasField(L, "showstatus")) dst.showstatus = TableGetBool(L, "showstatus") ? TRUE : FALSE;
-			if (TableHasField(L, "hiddenaddon")) dst.hiddenaddon = TableGetBool(L, "hiddenaddon") ? TRUE : FALSE;
-			if (TableHasField(L, "twohanded")) dst.twohanded = TableGetBool(L, "twohanded") ? TRUE : FALSE;
-			if (TableHasField(L, "notbuyable")) dst.notbuyable = TableGetBool(L, "notbuyable") ? TRUE : FALSE;
-			if (TableHasField(L, "attachment")) dst.attachment = TableGetBool(L, "attachment") ? TRUE : FALSE;
-			if (TableHasField(L, "biggunlist")) dst.biggunlist = TableGetBool(L, "biggunlist") ? TRUE : FALSE;
-			if (TableHasField(L, "notineditor")) dst.notineditor = TableGetBool(L, "notineditor") ? TRUE : FALSE;
-			if (TableHasField(L, "defaultundroppable")) dst.defaultundroppable = TableGetBool(L, "defaultundroppable") ? TRUE : FALSE;
-			if (TableHasField(L, "unaerodynamic")) dst.unaerodynamic = TableGetBool(L, "unaerodynamic") ? TRUE : FALSE;
-			if (TableHasField(L, "electronic")) dst.electronic = TableGetBool(L, "electronic") ? TRUE : FALSE;
-			if (TableHasField(L, "inseparable")) dst.inseparable = static_cast<UINT8>(TableGetInt(L, "inseparable", 0));
-			if (TableHasField(L, "medical")) dst.medical = TableGetBool(L, "medical") ? TRUE : FALSE;
-			if (TableHasField(L, "medicalkit")) dst.medicalkit = TableGetBool(L, "medicalkit") ? TRUE : FALSE;
-			if (TableHasField(L, "walkman")) dst.walkman = TableGetBool(L, "walkman") ? TRUE : FALSE;
-
-			ApplyItemNameFromXml(uiIndex);
-
-			if (dst.usItemClass == 0u)
-			{
-				dst.usItemClass = IC_NONE;
-			}
-
-			// Critical 7609 fix: bump gMAXITEMS_READ so Items.cpp / SaveLoadGame.cpp recognize items 4501..4529,
-			// and fill sparse gap slots (e.g. 1710..4500) with IC_NONE (1) so GetArmsDealerItemTypeFromItemNumber()
-			// and other [0..gMAXITEMS_READ) scans never see invalid usItemClass == 0.
-			if (uiIndex >= gMAXITEMS_READ)
-			{
-				for (UINT32 uiGap = gMAXITEMS_READ; uiGap < uiIndex; ++uiGap)
-				{
-					if (Item[uiGap].usItemClass == 0u)
-					{
-						Item[uiGap].uiIndex = uiGap;
-						Item[uiGap].usItemClass = IC_NONE;
-					}
-				}
-				gMAXITEMS_READ = uiIndex + 1u;
-			}
-			return 0;
-		}
-
-		int LuaSetNewWeapon(lua_State* L)
-		{
-			if (!lua_istable(L, -1))
-			{
-				return 0;
-			}
-
-			const int iIdx = TableGetInt(L, "Index", 0);
-			if (iIdx <= 0 || iIdx >= MAXITEMS)
-			{
-				return 0;
-			}
-			const UINT32 uiIndex = static_cast<UINT32>(iIdx);
-			WEAPONTYPE& dst = Weapon[uiIndex];
-
-			std::memset(&dst, 0, sizeof(dst));
-			dst.uiIndex = uiIndex;
-			if (TableHasField(L, "ubWeaponClass")) dst.ubWeaponClass = static_cast<UINT8>(TableGetInt(L, "ubWeaponClass"));
-			if (TableHasField(L, "ubWeaponType")) dst.ubWeaponType = static_cast<UINT8>(TableGetInt(L, "ubWeaponType"));
-			if (TableHasField(L, "ubCalibre")) dst.ubCalibre = static_cast<UINT8>(TableGetInt(L, "ubCalibre"));
-			if (TableHasField(L, "ubReadyTime")) dst.ubReadyTime = static_cast<UINT8>(TableGetInt(L, "ubReadyTime"));
-			if (TableHasField(L, "ubShotsPer4Turns")) dst.ubShotsPer4Turns = static_cast<FLOAT>(TableGetNum(L, "ubShotsPer4Turns"));
-			if (TableHasField(L, "ubShotsPerBurst")) dst.ubShotsPerBurst = static_cast<UINT8>(TableGetInt(L, "ubShotsPerBurst"));
-			if (TableHasField(L, "ubBurstPenalty")) dst.ubBurstPenalty = static_cast<UINT8>(TableGetInt(L, "ubBurstPenalty"));
-			if (TableHasField(L, "ubBulletSpeed")) dst.ubBulletSpeed = static_cast<UINT8>(TableGetInt(L, "ubBulletSpeed"));
-			if (TableHasField(L, "ubImpact")) dst.ubImpact = static_cast<UINT8>(TableGetInt(L, "ubImpact"));
-			if (TableHasField(L, "ubDeadliness")) dst.ubDeadliness = static_cast<UINT8>(TableGetInt(L, "ubDeadliness"));
-			if (TableHasField(L, "bAccuracy")) dst.bAccuracy = static_cast<INT8>(TableGetInt(L, "bAccuracy"));
-			if (TableHasField(L, "nAccuracy")) dst.nAccuracy = static_cast<INT8>(TableGetInt(L, "nAccuracy"));
-			if (TableHasField(L, "ubMagSize")) dst.ubMagSize = static_cast<UINT16>(TableGetInt(L, "ubMagSize"));
-			if (TableHasField(L, "usRange")) dst.usRange = static_cast<UINT16>(TableGetInt(L, "usRange"));
-			if (TableHasField(L, "usReloadDelay")) dst.usReloadDelay = static_cast<UINT16>(TableGetInt(L, "usReloadDelay"));
-			if (TableHasField(L, "BurstAniDelay")) dst.sAniDelay = static_cast<INT16>(TableGetInt(L, "BurstAniDelay"));
-			if (TableHasField(L, "ubAttackVolume")) dst.ubAttackVolume = static_cast<UINT8>(TableGetInt(L, "ubAttackVolume"));
-			if (TableHasField(L, "ubHitVolume")) dst.ubHitVolume = static_cast<UINT8>(TableGetInt(L, "ubHitVolume"));
-			if (TableHasField(L, "sSound")) dst.sSound = static_cast<UINT16>(TableGetInt(L, "sSound"));
-			if (TableHasField(L, "sBurstSound")) dst.sBurstSound = static_cast<UINT16>(TableGetInt(L, "sBurstSound"));
-			if (TableHasField(L, "sSilencedBurstSound")) dst.sSilencedBurstSound = static_cast<UINT16>(TableGetInt(L, "sSilencedBurstSound"));
-			if (TableHasField(L, "sReloadSound")) dst.sReloadSound = static_cast<UINT16>(TableGetInt(L, "sReloadSound"));
-			if (TableHasField(L, "sLocknLoadSound")) dst.sLocknLoadSound = static_cast<UINT16>(TableGetInt(L, "sLocknLoadSound"));
-			if (TableHasField(L, "ManualReloadSound")) dst.ManualReloadSound = static_cast<UINT16>(TableGetInt(L, "ManualReloadSound"));
-			if (TableHasField(L, "bBurstAP")) dst.bBurstAP = static_cast<UINT8>(TableGetInt(L, "bBurstAP"));
-			if (TableHasField(L, "APsToReload")) dst.APsToReload = static_cast<UINT8>(TableGetInt(L, "APsToReload"));
-			if (TableHasField(L, "swapClips")) dst.swapClips = TableGetBool(L, "swapClips") ? TRUE : FALSE;
-			if (TableHasField(L, "maxdistformessydeath")) dst.maxdistformessydeath = static_cast<UINT8>(TableGetInt(L, "maxdistformessydeath"));
-			if (TableHasField(L, "usOverheatingJamThreshold")) dst.usOverheatingJamThreshold = static_cast<FLOAT>(TableGetNum(L, "usOverheatingJamThreshold"));
-			if (TableHasField(L, "usOverheatingDamageThreshold")) dst.usOverheatingDamageThreshold = static_cast<FLOAT>(TableGetNum(L, "usOverheatingDamageThreshold"));
-			if (TableHasField(L, "usOverheatingSingleShotTemperature")) dst.usOverheatingSingleShotTemperature = static_cast<FLOAT>(TableGetNum(L, "usOverheatingSingleShotTemperature"));
-			return 0;
 		}
 
 		// ---- Profile INI Loaders ----
@@ -1373,9 +1093,7 @@ namespace Legion2
 			return;
 		}
 
-		// Item & Weapon bindings
-		lua_register(L, "Legion2_SetNewItem", LuaSetNewItem);
-		lua_register(L, "Legion2_SetNewWeapon", LuaSetNewWeapon);
+		// Inventory bindings
 		lua_register(L, "Legion2_AddMercInventory", LuaAddMercInventory);
 		lua_register(L, "Legion2_CheckMercInventory", LuaCheckMercInventory);
 		lua_register(L, "Legion2_CheckProfileInventory", LuaCheckProfileInventory);
@@ -1506,30 +1224,6 @@ namespace Legion2
 	void RunStrategicLayerInitScript()
 	{
 		LetLuaGameInit(2);
-	}
-
-	void RunLoadItemsScripts()
-	{
-		if (!GetRuntime().options.fLoadItemsLua)
-		{
-			return;
-		}
-		for (UINT32 id = ITEM_FIRST_LUA; id <= ITEM_LAST_LUA; ++id)
-		{
-			char szFile[MAX_PATH];
-			std::snprintf(szFile, sizeof(szFile), "scripts\\Legion2_Items\\%03u.lua", id);
-			if (!FileExists(szFile))
-			{
-				continue;
-			}
-			LuaScopeState ls(true);
-			IniFunction(ls.L(), TRUE);
-			IniGlobalGameSetting(ls.L());
-			if (ls.L.EvalFile(szFile))
-			{
-				LuaFunction(ls.L, "Items").Param(static_cast<int>(id)).Call(0);
-			}
-		}
 	}
 
 	void RunRpcSmallFacesScripts()
@@ -1682,7 +1376,6 @@ namespace Legion2
 	void PushLuaGlobals(lua_State*) {}
 	void RunCampaignInitScripts() {}
 	void RunStrategicLayerInitScript() {}
-	void RunLoadItemsScripts() {}
 	void RunRpcSmallFacesScripts() {}
 	void RunLoadSavePatchScripts() {}
 	void RunUpdateCustomMapMovementCostsScript() {}

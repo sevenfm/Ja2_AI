@@ -537,6 +537,15 @@
     <ClInclude Include="..\Feature\CampaignMod\ICampaignMod.h">
       <Filter>CampaignMod\Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\ModItems.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\ModItemsCore.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\CampaignMod\ModItemSheet.h">
+      <Filter>CampaignMod\Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\Feature\Legion2\Legion2CampaignLogic.h">
       <Filter>Legion2\Header Files</Filter>
     </ClInclude>
@@ -562,9 +571,6 @@
       <Filter>Legion2\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\Feature\Renegade\RenegadeMod.h">
-      <Filter>Renegade\Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Feature\Renegade\RenegadeTypes.h">
       <Filter>Renegade\Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\Feature\InteractiveActions\InteractiveActions.h">
@@ -1164,6 +1170,12 @@
       <Filter>CampaignMod\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\CampaignMod\CampaignSlideScreen.cpp">
+      <Filter>CampaignMod\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignMod\ModItems.cpp">
+      <Filter>CampaignMod\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\CampaignMod\ModItemSheet.cpp">
       <Filter>CampaignMod\Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\Feature\Legion2\Legion2CampaignLogic.cpp">

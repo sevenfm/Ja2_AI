@@ -4,6 +4,7 @@
 #include "vobject.h"
 #include "utilities.h"
 #include "GameSettings.h"
+#include "Feature/CampaignMod/ModItemSheet.h"
 #include <vfs/Core/vfs.h>
 
 extern void WriteMessageToFile( const STR16 pString );
@@ -127,6 +128,28 @@ bool RegisterItemImages()
 			return false;
 		}
 
+	}
+
+	// sevenfm_AI: dynamically attach mod-specific item sheet at N_base+1 if present in VFS
+	if ( CampaignMod::ModItemSheet::IsActive() )
+	{
+		UINT8 ubModSlot = CampaignMod::ModItemSheet::GetGraphicType();
+		if ( ubModSlot >= 4 && ubModSlot <= MAX_PITEMS )
+		{
+			if ( !g_bUsePngItemImages )
+			{
+				VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
+				FilenameForBPP( const_cast<STR>(CampaignMod::ModItemSheet::GetInterfaceSheetPath()), VObjectDesc.ImageFile );
+				if ( !AddVideoObject( &VObjectDesc, &guiPITEMS[ubModSlot - 1] ) )
+				{
+					CampaignMod::ModItemSheet::Disable();
+				}
+			}
+			else if ( !g_oPITEMS[ubModSlot - 1].registerItemsFromFilePattern( CampaignMod::ModItemSheet::GetInterfacePngPattern() ) )
+			{
+				CampaignMod::ModItemSheet::Disable();
+			}
+		}
 	}
 
 	return true;

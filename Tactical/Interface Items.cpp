@@ -69,6 +69,7 @@
 	#include "Map Screen Interface Map.h"
 	#include "Interface Enhanced.h"
 	#include "InterfaceItemImages.h"
+#include "Feature/CampaignMod/ModItemSheet.h"
 	#include "Auto Resolve.h"
 	#include "popup_callback.h"
 	// BOB : quick attachment popup
@@ -9785,7 +9786,19 @@ BOOLEAN LoadTileGraphicForItem( INVTYPE *pItem, UINT32 *puiVo )
 
 	//Load item
 	VObjectDesc.fCreateFlags = VOBJECT_CREATE_FROMFILE;
-	sprintf( VObjectDesc.ImageFile, "BIGITEMS\\%s%s", zName, ext );
+	// sevenfm_AI: resolve BigItems for dynamic N_base+1 mod item sheet with graceful fallback
+	if ( CampaignMod::ModItemSheet::IsActive() && ubGraphicType == CampaignMod::ModItemSheet::GetGraphicType() )
+	{
+		CampaignMod::ModItemSheet::FormatBigItemPath( ubGraphic, ext, VObjectDesc.ImageFile, sizeof(VObjectDesc.ImageFile) );
+		if ( !FileExists( VObjectDesc.ImageFile ) )
+		{
+			sprintf( VObjectDesc.ImageFile, "BIGITEMS\\p1item93%s", ext );
+		}
+	}
+	else
+	{
+		sprintf( VObjectDesc.ImageFile, "BIGITEMS\\%s%s", zName, ext );
+	}
 	AssertMsg(FileExists(VObjectDesc.ImageFile), String("LoadTileGraphicForItem %s ubGraphic %d ubGraphicType %d", VObjectDesc.ImageFile, ubGraphic, ubGraphicType));
 	CHECKF( AddVideoObject( &VObjectDesc, &uiVo) );
 

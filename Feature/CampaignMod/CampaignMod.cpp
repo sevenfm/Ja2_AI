@@ -4,6 +4,7 @@
 
 #include "Feature/CampaignMod/CampaignMod.h"
 #include "Feature/CampaignMod/ICampaignMod.h"
+#include "Feature/CampaignMod/ModItems.h"
 
 #ifndef CAMPAIGN_MOD_STANDALONE_TEST
 #include "Feature/Legion2/Legion2Mod.h"
@@ -264,6 +265,7 @@ namespace CampaignMod
 
 	void OnInitGameplayData()
 	{
+		ModItems::Init();
 		gActiveMod->OnInitGameplayData();
 	}
 
@@ -349,6 +351,10 @@ namespace CampaignMod
 
 	BOOLEAN IsProtectedArrivalItem(UINT16 usItem) noexcept
 	{
+		if (ModItems::IsProtectedArrivalItem(usItem))
+		{
+			return TRUE;
+		}
 		return gActiveMod->IsProtectedArrivalItem(usItem);
 	}
 
@@ -742,11 +748,16 @@ namespace CampaignMod
 
 	UINT16 ResolveMapItemId(UINT16 usItem) noexcept
 	{
-		return gActiveMod->ResolveMapItemId(usItem);
+		const UINT16 usMapped = ModItems::ResolveMapItemId(usItem);
+		return gActiveMod->ResolveMapItemId(usMapped);
 	}
 
 	BOOLEAN MatchesNpcRequiredItem(UINT8 ubNPC, INT16 sRequiredItem, UINT16 usGivenItem) noexcept
 	{
+		if (ModItems::MatchesNpcRequiredItem(ubNPC, sRequiredItem, usGivenItem))
+		{
+			return TRUE;
+		}
 		return gActiveMod->MatchesNpcRequiredItem(ubNPC, sRequiredItem, usGivenItem);
 	}
 }
