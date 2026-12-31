@@ -1,4 +1,6 @@
 	#include	"Types.h"
+	#include	"GameSettings.h"
+	#include	"Input.h"
 	#include	"WordWrap.h"
 	#include	"Render Dirty.h"
 	#include	"Utilities.h"
@@ -257,6 +259,42 @@ INT32	AddSlider( UINT8 ubStyle, UINT16 usCursor, UINT16 usPosX, UINT16 usPosY, U
 }
 
 
+// sevenfm_AI: adjust hovered sliders with mouse wheel and share increment updates (ported from 1dot13)
+static void SetSliderIncrement( SLIDER *pSlider, UINT16 usIncrement )
+{
+	if( usIncrement == pSlider->usCurrentIncrement )
+		return;
+
+	pSlider->usCurrentIncrement = usIncrement;
+	CalculateNewSliderBoxPosition( pSlider );
+	pSlider->SliderChangeCallback( ( pSlider->uiFlags & SLIDER_VERTICAL ) ?
+		pSlider->usNumberOfIncrements - usIncrement : usIncrement );
+}
+
+static void HandleSliderWheel( SLIDER *pSlider )
+{
+	MOUSE_REGION *pRegion = &pSlider->ScrollAreaMouseRegion;
+	const INT32 iWheel = pRegion->WheelState;
+	if( !iWheel )
+		return;
+
+	ResetWheelState( pRegion );
+	_WheelValue = 0;
+	if( gfLeftButtonState )
+		return;
+
+	// Use about 32 wheel steps over the full range, as in Stracciatella.
+	const INT32 iMaximum = pSlider->usNumberOfIncrements;
+	const INT32 iStep = ( iMaximum + 31 ) / 32;
+	const INT32 iDelta = iWheel * ( gGameSettings.fOptions[ TOPTION_INVERT_WHEEL ] ? iStep : -iStep );
+	INT32 iNext = (INT32)pSlider->usCurrentIncrement + iDelta;
+	if( iNext < 0 )
+		iNext = 0;
+	else if( iNext > iMaximum )
+		iNext = iMaximum;
+	SetSliderIncrement( pSlider, (UINT16)iNext );
+}
+
 void RenderAllSliderBars()
 {
 	SLIDER *pTemp = NULL;
@@ -285,6 +323,7 @@ void RenderAllSliderBars()
 
 	while( pTemp )
 	{
+		HandleSliderWheel( pTemp );
 		RenderSelectedSliderBar( pTemp );
 
 		pTemp = pTemp->pNext;
@@ -622,15 +661,12 @@ void CalculateNewSliderIncrement( UINT32 uiSliderID, UINT16 usPos )
 {
 	FLOAT		dNewIncrement=0.0;
 	SLIDER *pSlider;
-	UINT16	usOldIncrement;
 	BOOLEAN	fLastSpot=FALSE;
 	BOOLEAN	fFirstSpot=FALSE;
 
 	pSlider = GetSliderFromID( uiSliderID );
 	if( pSlider == NULL )
 		return;
-
-	usOldIncrement = pSlider->usCurrentIncrement;
 
 	if( pSlider->uiFlags & SLIDER_VERTICAL )
 	{
@@ -655,25 +691,7 @@ void CalculateNewSliderIncrement( UINT32 uiSliderID, UINT16 usPos )
 	}
 
 
-	pSlider->usCurrentIncrement = (UINT16)( dNewIncrement + .5 );
-
-	CalculateNewSliderBoxPosition( pSlider );
-
-
-	//if the the new value is different
-	if( usOldIncrement != pSlider->usCurrentIncrement )
-	{
-		if( pSlider->uiFlags & SLIDER_VERTICAL )
-		{
-			//Call the call back for the slider
-			(*(pSlider->SliderChangeCallback) )( pSlider->usNumberOfIncrements - pSlider->usCurrentIncrement );
-		}
-		else
-		{
-			//Call the call back for the slider
-			(*(pSlider->SliderChangeCallback) )( pSlider->usCurrentIncrement );
-		}
-	}
+	SetSliderIncrement( pSlider, (UINT16)( dNewIncrement + .5 ) );
 
 }
 

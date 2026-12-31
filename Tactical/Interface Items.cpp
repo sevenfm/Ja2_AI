@@ -11182,6 +11182,38 @@ void ItemPickMenuMouseClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 	}
 }
 
+// sevenfm_AI: scroll tactical item pickup list with the mouse wheel (ported from 1dot13)
+static void HandleItemPickupWheel( void )
+{
+	for ( INT32 iRow = 0; iRow < gItemPickupMenu.bNumSlotsPerPage; ++iRow )
+	{
+		MOUSE_REGION *pRegion = &gItemPickupMenu.Regions[ iRow ];
+		if ( !( pRegion->uiFlags & MSYS_MOUSE_IN_AREA ) || !pRegion->WheelState )
+			continue;
+
+		const BOOLEAN fUp = ( ( pRegion->WheelState > 0 ) != ( gGameSettings.fOptions[ TOPTION_INVERT_WHEEL ] != FALSE ) );
+		ResetWheelState( pRegion );
+		_WheelValue = 0;
+		if ( pRegion->ButtonState || !( pRegion->uiFlags & MSYS_REGION_ENABLED ) ||
+			 !( fUp ? gItemPickupMenu.fCanScrollUp : gItemPickupMenu.fCanScrollDown ) )
+		{
+			return;
+		}
+
+		// The pointer stays on this row, which may have no tooltip on the new page.
+		if ( pRegion->uiFlags & MSYS_GOT_BACKGROUND )
+		{
+			FreeBackgroundRectPending( pRegion->FastHelpRect );
+			pRegion->uiFlags &= ~( MSYS_GOT_BACKGROUND | MSYS_HAS_BACKRECT | MSYS_FASTHELP_RESET );
+		}
+
+		SetupPickupPage( (INT8)( gItemPickupMenu.bScrollPage + ( fUp ? -1 : 1 ) ) );
+		const INT32 iItem = gItemPickupMenu.ubScrollAnchor + iRow;
+		gItemPickupMenu.bCurSelect = ( iItem < gItemPickupMenu.ubTotalItems ) ? iItem : 255;
+		return;
+	}
+}
+
 BOOLEAN HandleItemPickupMenu( )
 {
 
@@ -11193,6 +11225,10 @@ BOOLEAN HandleItemPickupMenu( )
 	if ( gItemPickupMenu.fHandled )
 	{
 		RemoveItemPickupMenu( );
+	}
+	else
+	{
+		HandleItemPickupWheel();
 	}
 
 	return( gItemPickupMenu.fHandled );
