@@ -47,6 +47,7 @@
 #include "opplist.h"
 #include "messageboxscreen.h"
 #include "gameloop.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
 #include "spread burst.h"
 #include "explosion control.h"
 #include "QuestDebug.h"
@@ -1215,6 +1216,11 @@ void HandleTBSoldierRun(void)
 	SOLDIERTYPE *pSoldier = MercPtrs[gusSelectedSoldier];
 	if (pSoldier->flags.uiStatusFlags & (SOLDIER_DRIVER))
 	{
+		// sevenfm_AI: ignore run/high-gear toggle for vehicles that cannot be driven in tactical
+		if (!VehicleMovement::CanSoldierDriveInTactical(pSoldier))
+		{
+			return;
+		}
 		pSoldier = GetSoldierStructureForVehicle(pSoldier->iVehicleId);
 	}
 	if (!pSoldier->MercInWater() && !(pSoldier->flags.uiStatusFlags & SOLDIER_ROBOT))

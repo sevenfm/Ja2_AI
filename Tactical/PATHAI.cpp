@@ -54,6 +54,8 @@
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
 #include "Feature/WireFencePathing/WireFencePathing.h"
 #include "Feature/UIPathColor/UIPathColor.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
+#include "Feature/VehicleMovement/VehicleMovementCore.h"
 
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
@@ -1100,13 +1102,22 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 	// sevenfm: allow jumping with a backpack
 	//fNonFenceJumper = !( IS_MERC_BODY_TYPE( s ) ) || (UsingNewInventorySystem() == true && FindBackpackOnSoldier( s ) != ITEM_NOT_FOUND);//Moa: added backpack check
 	fNonFenceJumper = !(IS_MERC_BODY_TYPE(s));
-	fNonSwimmer = !(IS_MERC_BODY_TYPE(s));
+	// sevenfm_AI: water vehicles travel on water (allow ground->water escape, forbid water->ground)
+	BOOLEAN fWaterVehicle = VehicleMovement::IsWaterVehicle(s);
+	fNonSwimmer = !(IS_MERC_BODY_TYPE(s)) && !fWaterVehicle;
 	// sevenfm_AI: evaluate AI window-jump and 2-tile jump-over capabilities once per FindBestPath call
 	WindowPathing::CanSoldierJumpWindows(s, fPathingForPlayer, usMovementMode, &fCanJumpOpenWindow, &fCanJumpClosedWindow);
 	BOOLEAN fCanJumpOver = JumpOverPathing::CanSoldierJumpOver(s, fPathingForPlayer, usMovementMode);
 	// sevenfm_AI: native AI wirecutter pathfinding capability for alerted attacking/aggressive-defense soldiers
 	BOOLEAN fCanCutFences = WireFencePathing::CanSoldierCutFences(s, fPathingForPlayer, bLevel, usMovementMode);
-	if (fNonSwimmer)
+	if (fWaterVehicle)
+	{
+		if (!Water(sDestination, bLevel))
+		{
+			return(0);
+		}
+	}
+	else if (fNonSwimmer)
 	{
 		if (Water(sDestination, bLevel))
 		{
@@ -1722,6 +1733,12 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				goto NEXTDIR;
 			}
 
+			// sevenfm_AI: water vehicles can move water->water and escape ground->water, but never step water->ground (even under SHIFT-ramming)
+			if (fWaterVehicle && !VehicleMovementCore::CanWaterVehicleStep(Water(curLoc, bLevel) != FALSE, Water(newLoc, bLevel) != FALSE))
+			{
+				goto NEXTDIR;
+			}
+
 			if (gubNPCDistLimit)
 			{
 				if (gfNPCCircularDistLimit)
@@ -2199,12 +2216,13 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 					break;
 				case TRAVELCOST_DEBRIS: ubAPCost = APBPConstants[AP_MOVEMENT_RUBBLE];
 					break;
-				case TRAVELCOST_SHORE: ubAPCost = APBPConstants[AP_MOVEMENT_SHORE]; // wading shallow water
+				// sevenfm_AI: water vehicles use flat vehicle AP cost on water and are not forced out of RUNNING
+				case TRAVELCOST_SHORE: ubAPCost = fWaterVehicle ? APBPConstants[AP_MOVEMENT_FLAT] : APBPConstants[AP_MOVEMENT_SHORE]; // wading shallow water
 					break;
-				case TRAVELCOST_KNEEDEEP:	ubAPCost = APBPConstants[AP_MOVEMENT_LAKE]; // wading waist/chest deep - very slow
+				case TRAVELCOST_KNEEDEEP:	ubAPCost = fWaterVehicle ? APBPConstants[AP_MOVEMENT_FLAT] : APBPConstants[AP_MOVEMENT_LAKE]; // wading waist/chest deep - very slow
 					break;
 
-				case TRAVELCOST_DEEPWATER:ubAPCost = APBPConstants[AP_MOVEMENT_OCEAN]; // can swim, so it's faster than wading
+				case TRAVELCOST_DEEPWATER:ubAPCost = fWaterVehicle ? APBPConstants[AP_MOVEMENT_FLAT] : APBPConstants[AP_MOVEMENT_OCEAN]; // can swim, so it's faster than wading
 					break;
 
 				case TRAVELCOST_FENCE:
@@ -2223,7 +2241,7 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				usMovementModeToUseForAPs = usMovementMode;
 
 				// ATE: if water, force to be walking always!
-				if (nextCost == TRAVELCOST_SHORE || nextCost == TRAVELCOST_KNEEDEEP || nextCost == TRAVELCOST_DEEPWATER)
+				if (!fWaterVehicle && (nextCost == TRAVELCOST_SHORE || nextCost == TRAVELCOST_KNEEDEEP || nextCost == TRAVELCOST_DEEPWATER))
 				{
 					usMovementModeToUseForAPs = WALKING;
 				}
@@ -2236,7 +2254,10 @@ INT32 FindBestPath(SOLDIERTYPE *s, INT32 sDestination, INT8 bLevel, INT16 usMove
 				case RUNNING:
 				case ADULTMONSTER_WALKING:
 					ubAPCost += APBPConstants[AP_MODIFIER_RUN];
-					if (s->IsVehicle() && (gpWorldLevelData[newLoc].ubTerrainID == PAVED_ROAD || gpWorldLevelData[newLoc].ubTerrainID == DIRT_ROAD) && ubAPCost > 2)
+					if (s->IsVehicle() &&
+						((!fWaterVehicle && (gpWorldLevelData[newLoc].ubTerrainID == PAVED_ROAD || gpWorldLevelData[newLoc].ubTerrainID == DIRT_ROAD)) ||
+						 (fWaterVehicle && gpWorldLevelData[newLoc].ubTerrainID == DEEP_WATER)) &&
+						ubAPCost > 2)
 					{
 						ubAPCost -= 2 * APBPConstants[AP_MAXIMUM] / 100;
 					}
@@ -3788,7 +3809,11 @@ static INT16 ComputePlotPathStepCost(
 	{
 	case RUNNING:
 		sMovementAPsCost = sTileCost + APBPConstants[AP_MODIFIER_RUN];
-		if (pSold->IsVehicle() && (ubTerrainID == PAVED_ROAD || ubTerrainID == DIRT_ROAD) && sMovementAPsCost > 2)
+		// sevenfm_AI: road bonus for land vehicles, deep-water bonus for water vehicles
+		if (pSold->IsVehicle() &&
+			((!VehicleMovement::IsWaterVehicle(pSold) && (ubTerrainID == PAVED_ROAD || ubTerrainID == DIRT_ROAD)) ||
+			 (VehicleMovement::IsWaterVehicle(pSold) && ubTerrainID == DEEP_WATER)) &&
+			sMovementAPsCost > 2)
 		{
 			sMovementAPsCost -= 2 * APBPConstants[AP_MAXIMUM] / 100;
 		}

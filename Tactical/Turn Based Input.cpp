@@ -44,6 +44,7 @@
 #include "soldier create.h"
 #include "soldier add.h"
 #include "Feature/CampaignLog/CampaignLog.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
 #include "dialogue control.h"
 #include "interface dialogue.h"
 #include "opplist.h"
@@ -6398,7 +6399,9 @@ INT8 HandleMoveModeInteractiveClick( INT32 usMapPos, UINT32 *puiNewEvent )
 		//}
 
 		// ATE: If we are a vehicle, no moving!
-		if (!gGameExternalOptions.fAllowDrivingVehiclesInTactical && pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE)
+		// sevenfm_AI: enforce both global and per-vehicle (rail) tactical driving restrictions for vehicles and drivers
+		if ((pSoldier->flags.uiStatusFlags & (SOLDIER_VEHICLE | SOLDIER_DRIVER)) &&
+			!VehicleMovement::CanSoldierDriveInTactical(pSoldier))
 		{
 			ScreenMsg(FONT_MCOLOR_LTYELLOW, MSG_UI_FEEDBACK, TacticalStr[VEHICLE_CANT_MOVE_IN_TACTICAL]);
 			return(-3);

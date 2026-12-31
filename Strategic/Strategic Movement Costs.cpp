@@ -7,6 +7,7 @@
 	#include "Debug Control.h"
 	#include "Tactical Save.h"
 #include "Map Screen Interface Map.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
 
 #ifdef JA2UB
 #include "Ja25Update.h"
@@ -38,6 +39,10 @@ typedef enum
 	SMCTABLE_ELEMENT_TRAVELTYPE,
 	SMCTABLE_ELEMENT_SHORTNAME,
 	SMCTABLE_ELEMENT_BADSECTOR,
+	// sevenfm_AI: optional per-sector rail edge/spawn tags
+	SMCTABLE_ELEMENT_RAIL,
+	SMCTABLE_ELEMENT_RAILGRIDNO,
+	SMCTABLE_ELEMENT_RAILDIR,
 } SMCTABLE_PARSE_STAGE;
 
 typedef struct
@@ -56,6 +61,10 @@ typedef struct
 	UINT32					travSouth;
 	UINT32					travWest;
 	UINT32					travHere;
+	// sevenfm_AI: per-sector rail metadata
+	CHAR8					szRailEdges[16];
+	INT32					sRailGridNo;
+	CHAR8					szRailDir[16];
 
 } smctableParseData;
 
@@ -86,6 +95,10 @@ smctableStartElementHandle(void *userData, const XML_Char *name, const XML_Char 
 		{
 			UINT32 uiAttrIndex;
 			pData->curElement = SMCTABLE_ELEMENT_SECTOR;
+			// sevenfm_AI: reset optional per-sector rail tags for each sector
+			pData->szRailEdges[0] = '\0';
+			pData->sRailGridNo = -1;
+			pData->szRailDir[0] = '\0';
 			// Extract the x and y attributes to use as the sector co-ordinate
 			for(uiAttrIndex = 0;atts[uiAttrIndex] != NULL;uiAttrIndex += 2)
 			{
@@ -137,6 +150,23 @@ smctableStartElementHandle(void *userData, const XML_Char *name, const XML_Char 
 			pData->curElement = SMCTABLE_ELEMENT_BADSECTOR;
 			pData->maxReadDepth++; //we are not skipping this element
 		}
+		// sevenfm_AI: begin - optional per-sector rail metadata in MovementCosts.xml
+		else if(strcmp(name, "Rail") == 0 && pData->curElement == SMCTABLE_ELEMENT_SECTOR)
+		{
+			pData->curElement = SMCTABLE_ELEMENT_RAIL;
+			pData->maxReadDepth++;
+		}
+		else if(strcmp(name, "RailGridNo") == 0 && pData->curElement == SMCTABLE_ELEMENT_SECTOR)
+		{
+			pData->curElement = SMCTABLE_ELEMENT_RAILGRIDNO;
+			pData->maxReadDepth++;
+		}
+		else if(strcmp(name, "RailDir") == 0 && pData->curElement == SMCTABLE_ELEMENT_SECTOR)
+		{
+			pData->curElement = SMCTABLE_ELEMENT_RAILDIR;
+			pData->maxReadDepth++;
+		}
+		// sevenfm_AI: end
 		pData->szCharData[0] = '\0';
 	}
 	pData->currentDepth++;
@@ -190,6 +220,8 @@ smctableEndElementHandle(void *userData, const XML_Char *name)
 			pSector->ubTraversability[ SOUTH_STRATEGIC_MOVE ] = pData->travSouth;
 			pSector->ubTraversability[ WEST_STRATEGIC_MOVE ] = pData->travWest;
 			pSector->ubTraversability[ THROUGH_STRATEGIC_MOVE ] = pData->travHere;
+			// sevenfm_AI: store optional rail edge mask and rail spawn overrides
+			VehicleMovement::SetSectorRailData( (UINT8)sectorID, pData->szRailEdges, pData->sRailGridNo, pData->szRailDir );
 			//strncpy(pSector->szCustomShortname, pData->szCustomShortname, MAX_SECTORNAME_LENGTH);
 			//fprintf (outfile, "Added SectorInfo #%d: y %d, x %d, name: %s, tr %d, n %d, e %d, s %d, w %d, h %d\n",
 			//	sec_index, pData->uiRowNumber, pData->uiColNumber, pData->szCustomShortname,
@@ -361,6 +393,25 @@ smctableEndElementHandle(void *userData, const XML_Char *name)
 
 			pData->curElement = SMCTABLE_ELEMENT_SECTOR;
 		}
+		// sevenfm_AI: begin - parse optional per-sector rail tags
+		else if(pData->curElement == SMCTABLE_ELEMENT_RAIL)
+		{
+			strncpy( pData->szRailEdges, pData->szCharData, sizeof(pData->szRailEdges) - 1 );
+			pData->szRailEdges[sizeof(pData->szRailEdges) - 1] = '\0';
+			pData->curElement = SMCTABLE_ELEMENT_SECTOR;
+		}
+		else if(pData->curElement == SMCTABLE_ELEMENT_RAILGRIDNO)
+		{
+			pData->sRailGridNo = (INT32)atol( pData->szCharData );
+			pData->curElement = SMCTABLE_ELEMENT_SECTOR;
+		}
+		else if(pData->curElement == SMCTABLE_ELEMENT_RAILDIR)
+		{
+			strncpy( pData->szRailDir, pData->szCharData, sizeof(pData->szRailDir) - 1 );
+			pData->szRailDir[sizeof(pData->szRailDir) - 1] = '\0';
+			pData->curElement = SMCTABLE_ELEMENT_SECTOR;
+		}
+		// sevenfm_AI: end
 
 		pData->maxReadDepth--;
 	}
@@ -406,6 +457,8 @@ BOOLEAN ReadInStrategicMovementCosts(STR fileName)
 	XML_SetCharacterDataHandler(parser, smctableCharacterDataHandle);
 
 	memset(&pData,0,sizeof(pData));
+	// sevenfm_AI: clear rail movement table before parsing MovementCosts.xml
+	VehicleMovement::ResetSectorRailData();
 	XML_SetUserData(parser, &pData);
 
 	if(!XML_Parse(parser, lpcBuffer, uiFSize, TRUE))

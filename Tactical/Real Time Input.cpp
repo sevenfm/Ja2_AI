@@ -44,6 +44,7 @@
 #include "english.h"
 #include "text.h"
 #include "soldier macros.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
 #include "render dirty.h"
 #include "Militia Control.h"
 #include "render dirty.h"
@@ -171,7 +172,9 @@ void	QueryRTLeftButton( UINT32 *puiNewEvent )
 			{
 				return;
 			}
-			if (MercPtrs[gusSelectedSoldier]->flags.uiStatusFlags & SOLDIER_DRIVER)
+			// sevenfm_AI: only redirect real-time move clicks to vehicle when vehicle can be driven tactically
+			if ((MercPtrs[gusSelectedSoldier]->flags.uiStatusFlags & SOLDIER_DRIVER) &&
+				VehicleMovement::CanSoldierDriveInTactical(MercPtrs[gusSelectedSoldier]))
 			{
 				pVehicle = GetSoldierStructureForVehicle(MercPtrs[usSubjectSoldier]->iVehicleId);
 				usSubjectSoldier = pVehicle->ubID;

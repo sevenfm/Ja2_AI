@@ -1162,6 +1162,19 @@ SOLDIERTYPE* TacticalCreateSoldier( SOLDIERCREATE_STRUCT *pCreateStruct, UINT8 *
 							ubVehicleID = Soldier.ubProfile;
 							Soldier.aiData.bNeutral = gNewVehicle[Soldier.ubProfile].bNewNeutral;
 						}
+						// sevenfm_AI: begin - fallback for legacy maps that place vehicles by bodytype with NO_PROFILE
+						else
+						{
+							switch ( Soldier.ubBodyType )
+							{
+								case HUMVEE:        ubVehicleID = HUMMER;          break;
+								case ELDORADO:      ubVehicleID = ELDORADO_CAR;    break;
+								case ICECREAMTRUCK: ubVehicleID = ICE_CREAM_TRUCK; break;
+								case JEEP:          ubVehicleID = (gNewVehicle[199].bNewVehicle ? 199 : HUMMER); break;
+							}
+							Soldier.aiData.bNeutral = gNewVehicle[ubVehicleID].bNewNeutral;
+						}
+						// sevenfm_AI: end
 					break;
 				
 				/*	case HUMVEE:

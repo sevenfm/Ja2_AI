@@ -35,6 +35,7 @@
 #include "text.h"			//	: add forced turn mode
 #include "font control.h"	//	: add forced turn mode
 #include "message.h"		//  : add forced turn mode
+#include "Feature/VehicleMovement/VehicleMovement.h"
 //forward declarations of common classes to eliminate includes
 class OBJECTTYPE;
 class SOLDIERTYPE;
@@ -1277,7 +1278,20 @@ BOOLEAN InternalAddSoldierToSector( UINT8 ubID, BOOLEAN fCalculateDirection, BOO
 			}
 			if( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
 			{
+				// sevenfm_AI: clear blocking non-rail vehicles/mercs from rail entry spot so locomotives stay on their tracks
+				if ( VehicleMovement::IsRailVehicle( pSoldier ) )
+				{
+					VehicleMovement::ClearRailSpawnBlockers( pSoldier, pSoldier->sInsertionGridNo, pSoldier->ubInsertionDirection );
+				}
+
 				sGridNo = FindGridNoFromSweetSpotWithStructDataUsingGivenDirectionFirst( pSoldier, STANDING, pSoldier->sInsertionGridNo, 12, &ubCalculatedDirection, FALSE, pSoldier->ubInsertionDirection );
+
+				// sevenfm_AI: if coastal entry point is inland, expand search to nearest valid water tile for water vehicles
+				if ( TileIsOutOfBounds( sGridNo ) && VehicleMovement::IsWaterVehicle( pSoldier ) )
+				{
+					sGridNo = VehicleMovement::FindNearestWaterSpawnGridNo( pSoldier, pSoldier->sInsertionGridNo, &ubCalculatedDirection );
+				}
+
 				// ATE: Override insertion direction				
 				if (TileIsOutOfBounds(sGridNo))
 				{

@@ -138,6 +138,7 @@
 
 #include "Map Screen Interface Map Inventory.h"	// added by Flugente
 #include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
 #include "Feature/CampaignLog/CampaignLog.h"
 
 //forward declarations of common classes to eliminate includes
@@ -3186,8 +3187,15 @@ void UpdateMercsInSector( INT16 sSectorX, INT16 sSectorY, INT8 bSectorZ )
 
 	//if( !(gTacticalStatus.uiFlags & LOADING_SAVED_GAME ) )
 	{
+		// sevenfm_AI: place rail vehicles in pass 0 before regular vehicles/mercs so locomotives stay on their rails
+		for ( INT32 iRailPass = 0; iRailPass < 2; iRailPass++ )
 		for ( cnt = 0, pSoldier = MercPtrs[ cnt ]; cnt < MAX_NUM_SOLDIERS; cnt++, pSoldier++)
 		{
+			BOOLEAN fIsRailVeh = ( pSoldier->bActive && VehicleMovement::IsRailVehicle( pSoldier ) ) ? TRUE : FALSE;
+			if ( ( iRailPass == 0 && !fIsRailVeh ) || ( iRailPass == 1 && fIsRailVeh ) )
+			{
+				continue;
+			}
 			if ( gfRestoringEnemySoldiersFromTempFile &&
 					cnt >= gTacticalStatus.Team[ ENEMY_TEAM ].bFirstID &&
 					cnt <= gTacticalStatus.Team[ CREATURE_TEAM ].bLastID )
@@ -3473,6 +3481,28 @@ void UpdateMercInSector( SOLDIERTYPE *pSoldier, INT16 sSectorX, INT16 sSectorY, 
 					DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Improper insertion code %d given to UpdateMercsInSector", pSoldier->ubStrategicInsertionCode ) );
 					break;
 			}
+
+			// sevenfm_AI: begin - allow optional per-sector <RailGridNo>/<RailDir> override for strategically arriving rail vehicles
+			if ( VehicleMovement::IsRailVehicle( pSoldier ) &&
+				( pSoldier->ubStrategicInsertionCode == INSERTION_CODE_NORTH ||
+				  pSoldier->ubStrategicInsertionCode == INSERTION_CODE_SOUTH ||
+				  pSoldier->ubStrategicInsertionCode == INSERTION_CODE_EAST ||
+				  pSoldier->ubStrategicInsertionCode == INSERTION_CODE_WEST ||
+				  pSoldier->ubStrategicInsertionCode == INSERTION_CODE_CENTER ) )
+			{
+				INT32 sRailGridNo = NOWHERE;
+				INT8 bRailDir = -1;
+				if ( VehicleMovement::GetSectorRailSpawn( (UINT8)SECTOR( sSectorX, sSectorY ), &sRailGridNo, &bRailDir ) )
+				{
+					pSoldier->sInsertionGridNo = sRailGridNo;
+					if ( bRailDir >= 0 )
+					{
+						pSoldier->ubInsertionDirection = (UINT8)bRailDir;
+					}
+					fError = FALSE;
+				}
+			}
+			// sevenfm_AI: end
 
 			if( fError )
 			{ //strategic insertion failed because it expected to find an entry point.  This is likely
@@ -5081,6 +5111,12 @@ BOOLEAN CanGoToTacticalInSector( INT16 sX, INT16 sY, UINT8 ubZ )
 
 	// if not a valid sector
 	if( ( sX < 1 ) || ( sX > 16 ) || ( sY < 1 ) || ( sY > 16 ) || ( ubZ > 3 ) )
+	{
+		return( FALSE );
+	}
+
+	// sevenfm_AI: block tactical entry into non-existing / bad sectors (e.g. map-less ocean sectors)
+	if( !VehicleMovement::IsPlayableSector( sX, sY, (INT8)ubZ ) )
 	{
 		return( FALSE );
 	}

@@ -56,6 +56,7 @@
 #include "Handle Items.h"	// travnik: interactive actions - INTERACTIVE_STRUCTURE
 #include "Feature/InteractiveActions/InteractiveActions.h"	// travnik: interactive actions
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
 #include "soldier add.h"
 #include "Random.h"
 #include "english.h"
@@ -1484,9 +1485,11 @@ UINT32 UIHandleMOnTerrain( UI_EVENT *pUIEvent )
 	gUIActionModeChangeDueToMouseOver = FALSE;
 
 	// If we are a vehicle..... just show an X
-	if (!gGameExternalOptions.fAllowDrivingVehiclesInTactical && GetSoldier(&pSoldier, gusSelectedSoldier))
+	// sevenfm_AI: block tactical driving for rail vehicles and when ALLOW_DRIVING_VEHICLES_IN_TACTICAL is disabled (covers both SOLDIER_VEHICLE and SOLDIER_DRIVER)
+	if (GetSoldier(&pSoldier, gusSelectedSoldier))
 	{
-		if ((OK_ENTERABLE_VEHICLE(pSoldier)))
+		if ((OK_ENTERABLE_VEHICLE(pSoldier) || (pSoldier->flags.uiStatusFlags & SOLDIER_DRIVER)) &&
+			!VehicleMovement::CanSoldierDriveInTactical(pSoldier))
 		{
 			if (!UIHandleOnMerc(TRUE))
 			{
@@ -1507,7 +1510,8 @@ UINT32 UIHandleMOnTerrain( UI_EVENT *pUIEvent )
 				return(GAME_SCREEN);
 			}
 		}
-		else if (pSoldier->flags.uiStatusFlags & (SOLDIER_DRIVER))
+		else if ((pSoldier->flags.uiStatusFlags & (SOLDIER_DRIVER)) &&
+			VehicleMovement::CanSoldierDriveInTactical(pSoldier))
 		{
 			pVehicle = GetSoldierStructureForVehicle(pSoldier->iVehicleId);
 			fVehicleDriver = TRUE;
@@ -2024,7 +2028,9 @@ UINT32 UIHandleCWait( UI_EVENT *pUIEvent )
 
 	if ( GetSoldier( &pSoldier, gusSelectedSoldier )	)
 	{
-		if (pSoldier->flags.uiStatusFlags & SOLDIER_DRIVER)
+		// sevenfm_AI: only redirect driver to vehicle when vehicle can be driven tactically
+		if ((pSoldier->flags.uiStatusFlags & SOLDIER_DRIVER) &&
+			VehicleMovement::CanSoldierDriveInTactical(pSoldier))
 		{
 			pSoldier = GetSoldierStructureForVehicle(MercPtrs[gusSelectedSoldier]->iVehicleId);
 		}
@@ -2179,6 +2185,11 @@ UINT32 UIHandleCMoveMerc( UI_EVENT *pUIEvent )
 				// anv: if we selected vehicle driver, move his vehicle
 				if (pSoldier->flags.uiStatusFlags & (SOLDIER_DRIVER))
 				{
+					// sevenfm_AI: block tactical vehicle move/ramming for rail vehicles or when global driving is disabled
+					if (!VehicleMovement::CanSoldierDriveInTactical(pSoldier))
+					{
+						return( GAME_SCREEN );
+					}
 					pSoldier = GetSoldierStructureForVehicle(MercPtrs[pSoldier->ubID]->iVehicleId);
 					// anv: if shift is pressed, treat it as ram + move - flag has to be set for later add structure checks
 					if (_KeyDown(SHIFT))

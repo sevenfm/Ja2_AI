@@ -40,6 +40,8 @@
 
 #include "Points.h"
 #include "Init.h"
+#include "worldman.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
 
 //INT8 gubVehicleMovementGroups[ MAX_VEHICLES ];
 std::vector<INT8>	gubVehicleMovementGroups (MAX_VEHICLES, 0);
@@ -357,6 +359,11 @@ INT32 AddVehicleToList( INT16 sMapX, INT16 sMapY, INT32 sGridNo, UINT8 ubType )
 			pGroup->ubTransportationMask = TRACKED;			
 		else if ( gNewVehicle[ ubType ].iNewMvtTypes == 4 )
 			pGroup->ubTransportationMask = AIR;				
+		// sevenfm_AI: rail (5) and water/boat (6) vehicle movement types
+		else if ( gNewVehicle[ ubType ].iNewMvtTypes == 5 )
+			pGroup->ubTransportationMask = RAIL;
+		else if ( gNewVehicle[ ubType ].iNewMvtTypes == 6 )
+			pGroup->ubTransportationMask = BOAT;
 		else 
 			pGroup->ubTransportationMask = CAR;
 	}
@@ -1511,6 +1518,12 @@ BOOLEAN TakeSoldierOutOfVehicle( SOLDIERTYPE *pSoldier )
 		return( FALSE );
 	}
 
+	// sevenfm_AI: prevent disembarking from a vehicle on Map Screen in unplayable/map-less ocean sectors
+	if( guiCurrentScreen == MAP_SCREEN && VehicleMovement::IsSoldierInUnplayableSectorVehicle( pSoldier ) )
+	{
+		return( FALSE );
+	}
+
 	if( ( pSoldier->sSectorX != gWorldSectorX ) || ( pSoldier->sSectorY != gWorldSectorY ) || ( pSoldier->bSectorZ != 0 ) || !pSoldier->bInSector )
 	{
 		// add the soldier
@@ -1660,7 +1673,15 @@ BOOLEAN ExitVehicle(SOLDIERTYPE *pSoldier)
 
 		// anv: since now they can shoot it's important to set passenger to proper stance
 		// namely, back to standing, because we set them to crouching when entering
-		SendChangeSoldierStanceEvent(pSoldier, ANIM_STAND);
+		// sevenfm_AI: if exiting a boat into deep water, tread water instead of standing
+		if ( DeepWater( sGridNo, 0 ) )
+		{
+			pSoldier->EVENT_InitNewSoldierAnim( DEEP_WATER_TRED, 0, FALSE );
+		}
+		else
+		{
+			SendChangeSoldierStanceEvent(pSoldier, ANIM_STAND);
+		}
 		pSoldier->EVENT_SetSoldierDesiredDirection(pSoldier->ubDirection);
 
 		if (!gGameExternalOptions.fAddPassengerToAnySquad)

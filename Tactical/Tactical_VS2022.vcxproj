@@ -180,6 +180,8 @@
     <ClInclude Include="..\Feature\BinocsRecon\BinocsReconCore.h" />
     <ClInclude Include="..\Feature\BinocsRecon\BinocsRecon.h" />
     <ClInclude Include="..\Feature\Reinforcements\ReinforcementHud.h" />
+    <ClInclude Include="..\Feature\VehicleMovement\VehicleMovementCore.h" />
+    <ClInclude Include="..\Feature\VehicleMovement\VehicleMovement.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Air Raid.cpp" />
@@ -379,6 +381,7 @@
     <ClCompile Include="..\Feature\BulletRicochet\BulletRicochet.cpp" />
     <ClCompile Include="..\Feature\BinocsRecon\BinocsRecon.cpp" />
     <ClCompile Include="..\Feature\Reinforcements\ReinforcementHud.cpp" />
+    <ClCompile Include="..\Feature\VehicleMovement\VehicleMovement.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{433FBCC4-F612-489C-AA28-CCD6CF27D80C}</ProjectGuid>

@@ -348,6 +348,9 @@ enum
 #define TRUCK			0x04 //roads, plains, sparse
 #define TRACKED			0x08 //roads, plains, sand, sparse
 #define AIR				0x10 //can traverse all terrains at 100%
+// sevenfm_AI: rail and water vehicle movement masks
+#define RAIL			0x20 //rail edges only
+#define BOAT			0x40 //WATER / COASTAL / COASTAL_ROAD sectors
 
 //Traversability ratings
 enum

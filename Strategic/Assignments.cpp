@@ -85,6 +85,7 @@ class SOLDIERTYPE;
 #include "PrisonerRansom.h"
 
 #include "Vehicles.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
 
 #ifdef JA2UB
 #include "Explosion Control.h"
@@ -722,6 +723,12 @@ BOOLEAN BasicCanCharacterAssignment( SOLDIERTYPE * pSoldier, BOOLEAN fNotInComba
 
 	// global conditions restricting all assignment changes
 	if (SectorIsImpassable((INT16)SECTOR(pSoldier->sSectorX, pSoldier->sSectorY)))
+	{
+		return(FALSE);
+	}
+
+	// sevenfm_AI: disallow leaving a vehicle into any assignment in unplayable/map-less ocean sectors
+	if (VehicleMovement::IsSoldierInUnplayableSectorVehicle(pSoldier))
 	{
 		return(FALSE);
 	}

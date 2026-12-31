@@ -134,6 +134,7 @@
 #include "Feature/CampaignLog/CampaignLog.h"
 // travnik: invalidate the Squad Loadout availability cache when combat starts.
 #include "Feature/SquadLoadout/SquadLoadout.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
 
 // OJW - 20090419
 UINT8   giMAXIMUM_NUMBER_OF_PLAYER_MERCS = CODE_MAXIMUM_NUMBER_OF_PLAYER_MERCS;
@@ -5421,6 +5422,12 @@ BOOLEAN NewOKDestination( SOLDIERTYPE * pCurrSoldier, INT32 sGridNo, BOOLEAN fPe
 		return( FALSE );
     }
 
+	// sevenfm_AI: water vehicles may only occupy water tiles
+	if ( VehicleMovement::IsWaterVehicle( pCurrSoldier ) && !Water( sGridNo, bLevel ) )
+	{
+		return( FALSE );
+	}
+
 	ubPerson = WhoIsThere2(sGridNo, bLevel);
 
 	if (fPeopleToo && ubPerson != NOBODY)
@@ -5567,6 +5574,12 @@ BOOLEAN NewOKDestinationAndDirection( SOLDIERTYPE * pCurrSoldier, INT32 sGridNo,
 	{
 		// sevenfm: r8104 fix
 		return(FALSE);
+	}
+
+	// sevenfm_AI: water vehicles may only occupy water tiles
+	if ( VehicleMovement::IsWaterVehicle( pCurrSoldier ) && !Water( sGridNo, bLevel ) )
+	{
+		return( FALSE );
 	}
 
     if (fPeopleToo && ( bPerson = WhoIsThere2( sGridNo, bLevel ) ) != NOBODY )

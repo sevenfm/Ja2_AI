@@ -43,6 +43,7 @@
 	#include "interface control.h"
 	#include "vobject_blitters.h"
 	#include "world items.h"
+	#include "Feature/VehicleMovement/VehicleMovement.h"
 	#include "points.h"
 	#include "physics.h"
 	#include "finances.h"
@@ -4341,7 +4342,8 @@ void INVRenderSteeringWheel(UINT32 uiBuffer, UINT32 uiSteeringWheelIndex, SOLDIE
 		BltVideoObjectFromIndex(guiSAVEBUFFER, uiSteeringWheelIndex, 0, sX, sY, VO_BLT_SRCTRANSPARENCY, NULL);
 		RestoreExternBackgroundRect(sX, sY, (INT16)(sWidth), (INT16)(sHeight));
 
-		if (!gGameExternalOptions.fAllowDrivingVehiclesInTactical)
+		// sevenfm_AI: hide tactical vehicle AP/gear overlay when this vehicle cannot be driven in tactical
+		if (!VehicleMovement::CanVehicleBeDrivenInTactical(pVehicle->bVehicleID))
 		{
 			return;
 		}

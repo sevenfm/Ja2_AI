@@ -151,6 +151,15 @@
     <Filter Include="Reinforcements\Source Files">
       <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556624}</UniqueIdentifier>
     </Filter>
+    <Filter Include="VehicleMovement">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556625}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="VehicleMovement\Header Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556626}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="VehicleMovement\Source Files">
+      <UniqueIdentifier>{a1b2c3d4-1111-4222-8333-444455556627}</UniqueIdentifier>
+    </Filter>
     <Filter Include="SquadLoadout">
       <UniqueIdentifier>{B2C4D6E8-2F3A-4B5C-9D0E-1A2B3C4D5E6F}</UniqueIdentifier>
     </Filter>
@@ -632,6 +641,12 @@
     </ClInclude>
     <ClInclude Include="..\Feature\Reinforcements\ReinforcementHud.h">
       <Filter>Reinforcements\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\VehicleMovement\VehicleMovementCore.h">
+      <Filter>VehicleMovement\Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Feature\VehicleMovement\VehicleMovement.h">
+      <Filter>VehicleMovement\Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1225,6 +1240,9 @@
     </ClCompile>
     <ClCompile Include="..\Feature\Reinforcements\ReinforcementHud.cpp">
       <Filter>Reinforcements\Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Feature\VehicleMovement\VehicleMovement.cpp">
+      <Filter>VehicleMovement\Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

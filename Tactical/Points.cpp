@@ -43,6 +43,7 @@
 #include "Feature/WindowPathing/WindowPathing.h"
 #include "Feature/JumpOverPathing/JumpOverPathing.h"
 #include "Feature/WireFencePathing/WireFencePathing.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
 #include "Feature/BinocsRecon/BinocsRecon.h"
 //rain
 //#define BREATH_GAIN_REDUCTION_PER_RAIN_INTENSITY 25
@@ -170,20 +171,39 @@ INT16 TerrainActionPoints(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, INT8 
 		break;
 	case TRAVELCOST_DEBRIS: sAPCost += APBPConstants[AP_MOVEMENT_RUBBLE];
 		break;
-	case TRAVELCOST_SHORE: sAPCost += APBPConstants[AP_MOVEMENT_SHORE]; // wading shallow water
+	case TRAVELCOST_SHORE:
+		// sevenfm_AI: water vehicles pay flat vehicle AP on water
+		if (VehicleMovement::IsWaterVehicle(pSoldier))
+		{
+			sAPCost += APBPConstants[AP_MOVEMENT_FLAT];
+			break;
+		}
+		sAPCost += APBPConstants[AP_MOVEMENT_SHORE]; // wading shallow water
 		if (!IS_MERC_BODY_TYPE(pSoldier))
 		{
 			return -1;
 		}
 		break;
-	case TRAVELCOST_KNEEDEEP:	sAPCost += APBPConstants[AP_MOVEMENT_LAKE]; // wading waist/chest deep - very slow
+	case TRAVELCOST_KNEEDEEP:
+		if (VehicleMovement::IsWaterVehicle(pSoldier))
+		{
+			sAPCost += APBPConstants[AP_MOVEMENT_FLAT];
+			break;
+		}
+		sAPCost += APBPConstants[AP_MOVEMENT_LAKE]; // wading waist/chest deep - very slow
 		if (!IS_MERC_BODY_TYPE(pSoldier))
 		{
 			return -1;
 		}
 		break;
 
-	case TRAVELCOST_DEEPWATER: sAPCost += APBPConstants[AP_MOVEMENT_OCEAN]; // can swim, so it's faster than wading
+	case TRAVELCOST_DEEPWATER:
+		if (VehicleMovement::IsWaterVehicle(pSoldier))
+		{
+			sAPCost += APBPConstants[AP_MOVEMENT_FLAT];
+			break;
+		}
+		sAPCost += APBPConstants[AP_MOVEMENT_OCEAN]; // can swim, so it's faster than wading
 		if (!IS_MERC_BODY_TYPE(pSoldier))
 		{
 			return -1;
@@ -597,7 +617,11 @@ INT16 ActionPointCost(SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bDir, UINT16 us
 		case ADULTMONSTER_WALKING:
 		case BLOODCAT_RUN:
 			sPoints = sTileCost + APBPConstants[AP_MODIFIER_RUN];
-			if (pSoldier->IsVehicle() && (ubTerrainID == PAVED_ROAD || ubTerrainID == DIRT_ROAD) && sPoints > 2)
+			// sevenfm_AI: road bonus for land vehicles, deep-water bonus for water vehicles
+			if (pSoldier->IsVehicle() &&
+				((!VehicleMovement::IsWaterVehicle(pSoldier) && (ubTerrainID == PAVED_ROAD || ubTerrainID == DIRT_ROAD)) ||
+				 (VehicleMovement::IsWaterVehicle(pSoldier) && ubTerrainID == DEEP_WATER)) &&
+				sPoints > 2)
 			{
 				sPoints -= 2 * APBPConstants[AP_MAXIMUM] / 100;
 			}

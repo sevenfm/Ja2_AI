@@ -49,6 +49,8 @@
 #include "MilitiaSquads.h"
 #include "Vehicles.h"
 #include "Feature/CampaignMod/CampaignMod.h"
+#include "Feature/VehicleMovement/VehicleMovement.h"
+#include "Feature/VehicleMovement/VehicleMovementCore.h"
 
 #ifdef JA2UB
 #include "Ja25Update.h"
@@ -1946,12 +1948,15 @@ void GroupArrivedAtSector( UINT8 ubGroupID, BOOLEAN fCheckForBattle, BOOLEAN fNe
 			// check if sector had been visited previously
 			fFirstTimeInSector = !GetSectorFlagStatus( pGroup->ubSectorX, pGroup->ubSectorY, pGroup->ubSectorZ, SF_ALREADY_VISITED );
 
-			if (fFirstTimeInSector) {
+			// sevenfm_AI: skip item spawning and visited flag for map-less/unplayable ocean sectors
+			BOOLEAN fPlayableSector = VehicleMovement::IsPlayableSector( pGroup->ubSectorX, pGroup->ubSectorY, pGroup->ubSectorZ );
+
+			if (fFirstTimeInSector && fPlayableSector) {
 				AddExtraItems( pGroup->ubSectorX, pGroup->ubSectorY, pGroup->ubSectorZ );
 			}
 
 			// on foot, or in a vehicle other than the chopper
-			if ( !pGroup->fVehicle || !IsGroupTheHelicopterGroup( pGroup ) )
+			if ( fPlayableSector && ( !pGroup->fVehicle || !IsGroupTheHelicopterGroup( pGroup ) ) )
 			{
 				// ATE: Add a few corpse to the bloodcat lair...
 				// HEADROCK: No longer hardcoded to I16
@@ -2998,6 +3003,9 @@ INT32 FindTravelTimeBetweenWaypoints( WAYPOINT * pSource, WAYPOINT * pDest,	GROU
 #define TRUCK_TRAVEL_TIME		32
 #define TRACKED_TRAVEL_TIME	46
 #define AIR_TRAVEL_TIME			10
+// sevenfm_AI: rail and water vehicle strategic travel times
+#define RAIL_TRAVEL_TIME		25
+#define BOAT_TRAVEL_TIME		35
 
 //CHANGES:	ubDirection contains the strategic move value, not the delta value.
 INT32 GetSectorMvtTimeForGroup( UINT8 ubSector, UINT8 ubDirection, GROUP *pGroup )
@@ -3007,7 +3015,7 @@ INT32 GetSectorMvtTimeForGroup( UINT8 ubSector, UINT8 ubDirection, GROUP *pGroup
 	INT32 iEncumbrance, iHighestEncumbrance = 0;
 	SOLDIERTYPE *pSoldier;
 	PLAYERGROUP *curr;
-	BOOLEAN fFoot, fCar, fTruck, fTracked, fAir;
+	BOOLEAN fFoot, fCar, fTruck, fTracked, fAir, fRail, fBoat;
 	UINT8 ubTraverseType;
 	UINT8 ubTraverseMod;
 
@@ -3021,6 +3029,9 @@ INT32 GetSectorMvtTimeForGroup( UINT8 ubSector, UINT8 ubDirection, GROUP *pGroup
 	fTruck = (UINT8)(pGroup->ubTransportationMask & TRUCK);
 	fTracked = (UINT8)(pGroup->ubTransportationMask & TRACKED);
 	fAir = (UINT8)(pGroup->ubTransportationMask & AIR);
+	// sevenfm_AI: rail and water vehicle transportation flags
+	fRail = (UINT8)(pGroup->ubTransportationMask & RAIL);
+	fBoat = (UINT8)(pGroup->ubTransportationMask & BOAT);
 
 	ubTraverseType = SectorInfo[ ubSector ].ubTraversability[ ubDirection ];
 
@@ -3031,7 +3042,8 @@ INT32 GetSectorMvtTimeForGroup( UINT8 ubSector, UINT8 ubDirection, GROUP *pGroup
 	// not by flying time, it's annoying when his default route detours through a town to save time, but costs extra money.
 	// This isn't exactly unrealistic, since the chopper shouldn't be faster flying over a town anyway...	Not that other
 	// kinds of travel should be either - but the towns represents a kind of warping of our space-time scale as it is...
-	if( ( ubTraverseType == TOWN ) && ( pGroup->ubTransportationMask != AIR ) )
+	// sevenfm_AI: do not let RAIL or BOAT bypass rail/water checks via the TOWN 5-minute shortcut
+	if( ( ubTraverseType == TOWN ) && !( pGroup->ubTransportationMask & ( AIR | RAIL | BOAT ) ) )
 		return 5; //very fast, and vehicle types don't matter.
 
 	if( fFoot )
@@ -3167,6 +3179,26 @@ INT32 GetSectorMvtTimeForGroup( UINT8 ubSector, UINT8 ubDirection, GROUP *pGroup
 		if( iTraverseTime < iBestTraverseTime )
 			iBestTraverseTime = iTraverseTime;
 	}
+	// sevenfm_AI: begin - rail and water vehicle strategic traversal
+	if( fRail )
+	{
+		if( !VehicleMovement::SectorHasRailEdge( ubSector, ubDirection ) )
+			return 0xffffffff; // No rail connection on this border.
+		iTraverseTime = RAIL_TRAVEL_TIME;
+		if( iTraverseTime < iBestTraverseTime )
+			iBestTraverseTime = iTraverseTime;
+	}
+	if( fBoat )
+	{
+		UINT8 ubDestSector = 0;
+		if( !VehicleMovementCore::TryGetAdjacentSectorId( ubSector, ubDirection, &ubDestSector ) ||
+			!VehicleMovement::IsWaterNavigableSector( ubDestSector ) )
+			return 0xffffffff; // Destination sector is not WATER / COASTAL / COASTAL_ROAD.
+		iTraverseTime = BOAT_TRAVEL_TIME;
+		if( iTraverseTime < iBestTraverseTime )
+			iBestTraverseTime = iTraverseTime;
+	}
+	// sevenfm_AI: end
 
 	// sevenfm: increase traverse time when using binocs to scout area
 	if (!fAir && GroupHasActiveBinocs(pGroup, TRUE))

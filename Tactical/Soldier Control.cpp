@@ -3624,7 +3624,9 @@ void SOLDIERTYPE::SetSoldierGridNo( INT32 sNewGridNo, BOOLEAN fForceRemove )
 		}
 
 		// OK, If we were not in deep water but we are now, handle deep animations!
-		if (TERRAIN_IS_DEEP_WATER(this->bOverTerrainType) && !TERRAIN_IS_DEEP_WATER(this->bOldOverTerrainType))
+		// sevenfm_AI: vehicles and passengers inside boats do not play swimming transition animations
+		if (!(this->flags.uiStatusFlags & (SOLDIER_VEHICLE | SOLDIER_DRIVER | SOLDIER_PASSENGER)) &&
+			TERRAIN_IS_DEEP_WATER(this->bOverTerrainType) && !TERRAIN_IS_DEEP_WATER(this->bOldOverTerrainType))
 		{
 			// Based on our current animation, change!
 			switch (this->usAnimState)
@@ -3650,7 +3652,8 @@ void SOLDIERTYPE::SetSoldierGridNo( INT32 sNewGridNo, BOOLEAN fForceRemove )
 		}
 
 		// OK, If we were in deep water but we are NOT now, handle mid animations!
-		if (!TERRAIN_IS_DEEP_WATER(this->bOverTerrainType) && TERRAIN_IS_DEEP_WATER(this->bOldOverTerrainType))
+		if (!(this->flags.uiStatusFlags & (SOLDIER_VEHICLE | SOLDIER_DRIVER | SOLDIER_PASSENGER)) &&
+			!TERRAIN_IS_DEEP_WATER(this->bOverTerrainType) && TERRAIN_IS_DEEP_WATER(this->bOldOverTerrainType))
 		{
 			// Make transition from low to deep
 			this->EVENT_InitNewSoldierAnim(DEEP_TO_LOW_WATER, 0, FALSE);
@@ -9623,6 +9626,12 @@ void SendBeginFireWeaponEvent( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo )
 
 BOOLEAN SOLDIERTYPE::MercInWater( void )
 {
+	// sevenfm_AI: vehicles and passengers aboard vehicles are not wading/swimming in water
+	if ( this->flags.uiStatusFlags & ( SOLDIER_VEHICLE | SOLDIER_DRIVER | SOLDIER_PASSENGER ) )
+	{
+		return( FALSE );
+	}
+
 	// WANNE.WATER: If our soldier is not on the ground level and the tile is a "water" tile, then simply set the tile to "FLAT_GROUND"
 	// This should fix "problems" for special modified maps
 
@@ -9639,6 +9648,12 @@ BOOLEAN SOLDIERTYPE::MercInWater( void )
 
 BOOLEAN SOLDIERTYPE::MercInShallowWater( void )
 {
+	// sevenfm_AI: vehicles and passengers aboard vehicles are not wading/swimming in water
+	if ( this->flags.uiStatusFlags & ( SOLDIER_VEHICLE | SOLDIER_DRIVER | SOLDIER_PASSENGER ) )
+	{
+		return( FALSE );
+	}
+
 	// WANNE.WATER: If our soldier is not on the ground level and the tile is a "water" tile, then simply set the tile to "FLAT_GROUND"
 	// This should fix "problems" for special modified maps
 
@@ -9656,6 +9671,12 @@ BOOLEAN SOLDIERTYPE::MercInShallowWater( void )
 
 BOOLEAN SOLDIERTYPE::MercInDeepWater( void )
 {
+	// sevenfm_AI: vehicles and passengers aboard vehicles are not wading/swimming in water
+	if ( this->flags.uiStatusFlags & ( SOLDIER_VEHICLE | SOLDIER_DRIVER | SOLDIER_PASSENGER ) )
+	{
+		return( FALSE );
+	}
+
 	// WANNE.WATER: If our soldier is not on the ground level and the tile is a "water" tile, then simply set the tile to "FLAT_GROUND"
 	// This should fix "problems" for special modified maps
 
@@ -9672,6 +9693,12 @@ BOOLEAN SOLDIERTYPE::MercInDeepWater( void )
 
 BOOLEAN SOLDIERTYPE::MercInHighWater( void )
 {
+	// sevenfm_AI: vehicles and passengers aboard vehicles are not wading/swimming in water
+	if ( this->flags.uiStatusFlags & ( SOLDIER_VEHICLE | SOLDIER_DRIVER | SOLDIER_PASSENGER ) )
+	{
+		return( FALSE );
+	}
+
 	// WANNE.WATER: If our soldier is not on the ground level and the tile is a "water" tile, then simply set the tile to "FLAT_GROUND"
 	// This should fix "problems" for special modified maps
 
