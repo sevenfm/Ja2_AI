@@ -82,9 +82,6 @@
 INT32 giMaxEnemiesToRender = 40;
 INT32 giMaxMilitiaToRender = 20;//Changes depending on merc amount
 
-extern BOOLEAN gfStrategicMilitiaChangesMade;
-
-extern void ResetMilitia();
 extern BOOLEAN AutoReload( SOLDIERTYPE *pSoldier );
 extern HVSURFACE ghFrameBuffer;
 BOOLEAN gfTransferTacticalOppositionToAutoResolve = FALSE;
@@ -328,20 +325,11 @@ SOLDIERCELL *gpMercs = NULL;
 SOLDIERCELL *gpCivs = NULL;
 SOLDIERCELL *gpEnemies = NULL;
 
-//Simple wrappers for autoresolve sounds that are played.
 void PlayAutoResolveSample( UINT32 usNum, UINT32 usRate, UINT32 ubVolume, UINT32 ubLoops, UINT32 uiPan )
 {
 	if( gpAR->fSound )
 	{
 		PlayJA2Sample( usNum, usRate, ubVolume, ubLoops, uiPan );
-	}
-}
-
-void	PlayAutoResolveSampleFromFile( STR8 szFileName, UINT32 usRate, UINT32 ubVolume, UINT32 ubLoops, UINT32 uiPan )
-{
-	if( gpAR->fSound )
-	{
-		PlayJA2SampleFromFile( szFileName, usRate, ubVolume, ubLoops, uiPan );
 	}
 }
 

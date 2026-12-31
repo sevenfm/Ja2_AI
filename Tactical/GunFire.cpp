@@ -489,6 +489,19 @@ static void ApplyPostShotEffects(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjAttHand,
 	}
 }
 
+// sevenfm_AI: share target-based XP reduction for guns and throwing knives (ported from 1dot13)
+template <typename T>
+static T ModifyExpGainByTarget( T gain, const SOLDIERTYPE *pTarget )
+{
+	if ( pTarget->ubBodyType == COW || pTarget->ubBodyType == CROW )
+		return gain / 2;
+
+	if ( ( pTarget->flags.uiStatusFlags & SOLDIER_VEHICLE ) || AM_A_ROBOT( pTarget ) || TANK( pTarget ) )
+		return 0;
+
+	return gain;
+}
+
 static void ApplyNCTHShotExperience(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjHand, UINT16 usUBItem, INT16 sApertureRatio)
 {
 	FLOAT dExpGain = 0;
@@ -508,15 +521,7 @@ static void ApplyNCTHShotExperience(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjHand,
 				dExpGain = (dExpGain * 2) / 3;
 			}
 
-			if (MercPtrs[pSoldier->ubTargetID]->ubBodyType == COW || MercPtrs[pSoldier->ubTargetID]->ubBodyType == CROW)
-			{
-				dExpGain /= 2;
-			}
-			else if (MercPtrs[pSoldier->ubTargetID]->flags.uiStatusFlags & SOLDIER_VEHICLE || AM_A_ROBOT(MercPtrs[pSoldier->ubTargetID]) || TANK(MercPtrs[pSoldier->ubTargetID]))
-			{
-				// no exp from shooting a vehicle that you can't damage and can't move!
-				dExpGain = 0;
-			}
+			dExpGain = ModifyExpGainByTarget( dExpGain, MercPtrs[ pSoldier->ubTargetID ] );
 
 			UINT16 usDextGain = (UINT16)(dExpGain / 2);
 			UINT16 usAgilGain = (UINT16)(dExpGain / 2);
@@ -544,15 +549,7 @@ static void ApplyNCTHShotExperience(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjHand,
 			// add base pts for taking a shot, whether it hits or misses
 			dExpGain = 5.0f;
 
-			if (MercPtrs[pSoldier->ubTargetID]->ubBodyType == COW || MercPtrs[pSoldier->ubTargetID]->ubBodyType == CROW)
-			{
-				dExpGain /= 2;
-			}
-			else if (MercPtrs[pSoldier->ubTargetID]->flags.uiStatusFlags & SOLDIER_VEHICLE || AM_A_ROBOT(MercPtrs[pSoldier->ubTargetID]) || TANK(MercPtrs[pSoldier->ubTargetID]))
-			{
-				// no exp from shooting a vehicle that you can't damage and can't move!
-				dExpGain = 0;
-			}
+			dExpGain = ModifyExpGainByTarget( dExpGain, MercPtrs[ pSoldier->ubTargetID ] );
 
 			UINT16 usDextGain = (UINT16)(dExpGain / 2);
 			UINT16 usAgilGain = (UINT16)(dExpGain / 2);
@@ -606,15 +603,7 @@ static void ApplyOCTHShotExperience(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjUsed,
 				usExpGain = (usExpGain * 2) / 3;
 			}
 
-			if (MercPtrs[pSoldier->ubTargetID]->ubBodyType == COW || MercPtrs[pSoldier->ubTargetID]->ubBodyType == CROW)
-			{
-				usExpGain /= 2;
-			}
-			else if (MercPtrs[pSoldier->ubTargetID]->flags.uiStatusFlags & SOLDIER_VEHICLE || AM_A_ROBOT(MercPtrs[pSoldier->ubTargetID]) || TANK(MercPtrs[pSoldier->ubTargetID]))
-			{
-				// no exp from shooting a vehicle that you can't damage and can't move!
-				usExpGain = 0;
-			}
+			usExpGain = ModifyExpGainByTarget( usExpGain, MercPtrs[ pSoldier->ubTargetID ] );
 
 			// MARKSMANSHIP GAIN: gun attack
 			StatChange(pSoldier, MARKAMT, usExpGain, (UINT8)(fGonnaHit ? FALSE : FROM_FAILURE));
@@ -643,15 +632,7 @@ static void ApplyOCTHShotExperience(SOLDIERTYPE *pSoldier, OBJECTTYPE *pObjUsed,
 			// add base pts for taking a shot, whether it hits or misses
 			usExpGain += 10;
 
-			if (MercPtrs[pSoldier->ubTargetID]->ubBodyType == COW || MercPtrs[pSoldier->ubTargetID]->ubBodyType == CROW)
-			{
-				usExpGain /= 2;
-			}
-			else if (MercPtrs[pSoldier->ubTargetID]->flags.uiStatusFlags & SOLDIER_VEHICLE || AM_A_ROBOT(MercPtrs[pSoldier->ubTargetID]) || TANK(MercPtrs[pSoldier->ubTargetID]))
-			{
-				// no exp from shooting a vehicle that you can't damage and can't move!
-				usExpGain = 0;
-			}
+			usExpGain = ModifyExpGainByTarget( usExpGain, MercPtrs[ pSoldier->ubTargetID ] );
 
 			// MARKSMANSHIP/DEXTERITY GAIN: throwing knife attack
 			StatChange(pSoldier, MARKAMT, (UINT16)(usExpGain / 2), (UINT8)(fGonnaHit ? FALSE : FROM_FAILURE));
@@ -681,7 +662,6 @@ static BOOLEAN SetMuzzleFlashAndBuckshot(SOLDIERTYPE *pSoldier, OBJECTTYPE *pWea
 BOOLEAN UseGunNCTH(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 {
 	UINT32 uiMuzzleSway;
-	INT16 sXMapPos, sYMapPos;
 	INT16 sAPCost;
 	INT32 iBPCost;
 	FLOAT dTargetX, dTargetY, dTargetZ;
@@ -746,8 +726,6 @@ BOOLEAN UseGunNCTH(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 		return FALSE;
 	}
 
-	// GET TARGET XY VALUES
-	ConvertGridNoToCenterCellXY(sTargetGridNo, &sXMapPos, &sYMapPos);
 	GetTargetWorldPositions(pSoldier, sTargetGridNo, &dTargetX, &dTargetY, &dTargetZ);
 
 	INT16 sApertureRatio = 0;
@@ -774,7 +752,6 @@ BOOLEAN UseGun(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 		return UseGunNCTH(pSoldier, sTargetGridNo);
 
 	INT32 iHitChance, iDiceRoll;
-	INT16 sXMapPos, sYMapPos;
 	INT16 sAPCost;
 	INT32 iBPCost;
 	FLOAT dTargetX, dTargetY, dTargetZ;
@@ -841,8 +818,6 @@ BOOLEAN UseGun(SOLDIERTYPE *pSoldier, INT32 sTargetGridNo)
 
 	BOOLEAN fGonnaHit = (iDiceRoll <= iHitChance);
 
-	// GET TARGET XY VALUES
-	ConvertGridNoToCenterCellXY(sTargetGridNo, &sXMapPos, &sYMapPos);
 	GetTargetWorldPositions(pSoldier, sTargetGridNo, &dTargetX, &dTargetY, &dTargetZ);
 
 	// Some things we don't do for knives...

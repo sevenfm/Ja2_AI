@@ -113,7 +113,6 @@ undo_stack *DeleteThisStackNode( undo_stack *pThisNode );
 BOOLEAN DeleteStackNodeContents( undo_stack *pCurrent );
 BOOLEAN AddToUndoListCmd( INT32 iMapIndex, INT32 iCmdCount );
 void CropStackToMaxLength( INT32 iMaxCmds );
-void SmoothUndoMapTileTerrain( INT32 iWorldTile, MAP_ELEMENT *pUndoTile );
 
 
 BOOLEAN fNewUndoCmd = TRUE;
@@ -633,7 +632,6 @@ BOOLEAN ExecuteUndoList( void )
 				HideItemCursor(iUndoMapIndex);
 
 			// Now we smooth out the changes...
-			//SmoothUndoMapTileTerrain( iUndoMapIndex, gpTileUndoStack->pData->pMapTile );
 			SmoothAllTerrainTypeRadius( iUndoMapIndex, 1, TRUE );
 		}
 
@@ -655,90 +653,6 @@ BOOLEAN ExecuteUndoList( void )
 	return( TRUE );
 }
 
-
-void SmoothUndoMapTileTerrain( INT32 iWorldTile, MAP_ELEMENT *pUndoTile )
-{
-	LEVELNODE	*pWorldLand;
-	LEVELNODE *pUndoLand;
-	LEVELNODE *pLand;
-	LEVELNODE *pWLand;
-	UINT32		uiCheckType, uiWCheckType;
-	BOOLEAN		fFound;
-
-	pUndoLand = pUndoTile->pLandHead;
-	pWorldLand = gpWorldLevelData[ iWorldTile ].pLandHead;
-
-	if ( pUndoLand == NULL )
-	{
-		// nothing in the old tile, so smooth the entire land in world's tile
-		pLand = gpWorldLevelData[ iWorldTile ].pLandHead;
-		while( pLand != NULL )
-		{
-			GetTileType( pLand->usIndex, &uiCheckType );
-			SmoothTerrainRadius( iWorldTile, uiCheckType, 1, TRUE );
-			pLand = pLand->pNext;
-		}
-	}
-	else if ( gpWorldLevelData[ iWorldTile ].pLandHead == NULL )
-	{
-		// Nothing in world's tile, so smooth out the land in the old tile.
-		pLand = pUndoLand;
-		while( pLand != NULL )
-		{
-			GetTileType( pLand->usIndex, &uiCheckType );
-			SmoothTerrainRadius( iWorldTile, uiCheckType, 1, TRUE );
-			pLand = pLand->pNext;
-		}
-	}
-	else
-	{
-		pLand = pUndoLand;
-		while( pLand != NULL )
-		{
-			GetTileType( pLand->usIndex, &uiCheckType);
-
-			fFound = FALSE;
-			pWLand = pWorldLand;
-			while( pWLand != NULL && !fFound )
-			{
-				GetTileType( pWLand->usIndex, &uiWCheckType);
-
-				if ( uiCheckType == uiWCheckType )
-					fFound = TRUE;
-
-				pWLand = pWLand->pNext;
-			}
-
-			if ( !fFound )
-				SmoothTerrainRadius( iWorldTile, uiCheckType, 1, TRUE );
-
-			pLand = pLand->pNext;
-		}
-
-		pWLand = pWorldLand;
-		while( pWLand != NULL )
-		{
-			GetTileType( pWLand->usIndex, &uiWCheckType);
-
-			fFound = FALSE;
-			pLand = pUndoLand;
-			while( pLand != NULL && !fFound )
-			{
-				GetTileType( pLand->usIndex, &uiCheckType);
-
-				if ( uiCheckType == uiWCheckType )
-					fFound = TRUE;
-
-				pLand = pLand->pNext;
-			}
-
-			if ( !fFound )
-				SmoothTerrainRadius( iWorldTile, uiWCheckType, 1, TRUE );
-
-			pWLand = pWLand->pNext;
-		}
-	}
-}
 
 //Because of the potentially huge amounts of memory that can be allocated due to the inefficient
 //undo methods coded by Bret, it is feasible that it could fail.	Instead of using assertions to

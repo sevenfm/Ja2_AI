@@ -867,96 +867,17 @@ BOOLEAN SetLandIndex( INT32 iMapIndex, UINT16 usIndex, UINT32 uiNewType, BOOLEAN
 		return( TRUE );
 	}
 
+	// sevenfm_AI: skip terrain height scan when replacing an existing land layer (ported from 1dot13)
+	if ( TypeExistsInLandLayer( iMapIndex, uiNewType, &usTempIndex ) )
+		return( ReplaceLandIndex( iMapIndex, usTempIndex, usIndex ) );
+
 	if ( AnyHeigherLand( iMapIndex, uiNewType, &ubLastHighLevel ) )
-	{
-			// Check if type exists and get it's index if so
-			if ( TypeExistsInLandLayer( iMapIndex, uiNewType, &usTempIndex ) )
-			{
-				// Replace with new index
-				return( ReplaceLandIndex( iMapIndex, usTempIndex, usIndex ) );
-			}
-			else
-			{
-				return( InsertLandIndexAtLevel( iMapIndex, usIndex, (UINT8)(ubLastHighLevel+1) ) );
-			}
+		return( InsertLandIndexAtLevel( iMapIndex, usIndex, (UINT8)(ubLastHighLevel+1) ) );
 
-	}
-	else
-	{
-
-		// Check if type exists and get it's index if so
-		if ( TypeExistsInLandLayer( iMapIndex, uiNewType, &usTempIndex ) )
-		{
-			// Replace with new index
-			return( ReplaceLandIndex( iMapIndex, usTempIndex, usIndex ) );
-		}
-		else
-		{
-			// Otherwise, add to head
-			return( AddLandToHead( iMapIndex, usIndex ) );
-		}
-	}
+	return( AddLandToHead( iMapIndex, usIndex ) );
 
 }
 
-
-BOOLEAN SetLandIndexWithRadius( INT32 iMapIndex, UINT16 usIndex, UINT32 uiNewType, UINT8 ubRadius, BOOLEAN fReplace )
-{
-	UINT16				usTempIndex;
-	INT16					sTop, sBottom;
-	INT16					sLeft, sRight;
-	INT16					cnt1, cnt2;
-	INT32				iNewIndex;
-	BOOLEAN				fDoPaste = FALSE;
-	INT32					leftmost;
-	//BOOLEAN				fNewCommand;
-	UINT16				Dummy;
-
-	// Determine start end end indicies and num rows
-	sTop		= ubRadius;
-	sBottom = -ubRadius;
-	sLeft   = - ubRadius;
-	sRight  = ubRadius;
-
-	//fNewCommand = fFirstDrawMode; //NEW_UNDO_COMMAND;
-
-	for( cnt1 = sBottom; cnt1 <= sTop; cnt1++ )
-	{
-
-		leftmost = ( ( iMapIndex + ( WORLD_COLS * cnt1 ) )/ WORLD_COLS ) * WORLD_COLS;
-
-		for( cnt2 = sLeft; cnt2 <= sRight; cnt2++ )
-		{
-			iNewIndex = iMapIndex + ( WORLD_COLS * cnt1 ) + cnt2;
-
-			if ( iNewIndex >=0 && iNewIndex < WORLD_MAX &&
-				iNewIndex >= leftmost && iNewIndex < ( leftmost + WORLD_COLS ) )
-			{
-
-				if ( fReplace )
-				{
-					fDoPaste = TRUE;
-				}
-				else
-				{
-					if ( !TypeExistsInLandLayer( iNewIndex, uiNewType, &usTempIndex ) )
-					{
-						fDoPaste = TRUE;
-					}
-				}
-
-				if ( fDoPaste && ((uiNewType >= FIRSTFLOOR && uiNewType <= LASTFLOOR) ||
-												((uiNewType < FIRSTFLOOR || uiNewType > LASTFLOOR) &&
-												!TypeRangeExistsInLandLayer( iNewIndex, FIRSTFLOOR, LASTFLOOR, &Dummy ))) )
-				{
-					SetLandIndex( iNewIndex, usIndex, uiNewType, FALSE );
-				}
-			}
-		}
-	}
-
-	return( TRUE );
-}
 
 
 BOOLEAN GetTypeLandLevel( UINT32 iMapIndex, UINT32 uiNewType, UINT8 *pubLevel )
@@ -990,23 +911,6 @@ BOOLEAN GetTypeLandLevel( UINT32 iMapIndex, UINT32 uiNewType, UINT8 *pubLevel )
 
 }
 
-
-UINT8		GetLandLevelDepth( UINT32 iMapIndex )
-{
-	UINT8					level = 0;
-	LEVELNODE		*pLand;
-
-	pLand = gpWorldLevelData[ iMapIndex ].pLandHead;
-
-	while( pLand != NULL )
-	{
-		level++;
-		pLand = pLand->pNext;
-	}
-
-	return( level );
-
-}
 
 BOOLEAN GetSubIndexFromTileIndex( UINT16 usTileIndex, UINT16 *pusSubIndex )
 {
@@ -1067,49 +971,29 @@ BOOLEAN	GetTileIndexFromTypeSubIndex( UINT32 uiCheckType, UINT16 usSubIndex, UIN
 
 
 
-BOOLEAN MoveLandIndexToTop( UINT32 iMapIndex, UINT16 usIndex )
-{
-
-	// Remove, then add again
-	RemoveLand( iMapIndex, usIndex );
-
-	AddLandToHead( iMapIndex, usIndex );
-
-	return( TRUE );
-}
-
 
 // Database access functions
+// sevenfm_AI: read tile fields directly without copying TILE_ELEMENT (ported from 1dot13)
 BOOLEAN	GetTileType( UINT16 usIndex, UINT32 *puiType )
 {
-  TILE_ELEMENT		TileElem;
-
 	*puiType = 0xffffffff;
 
 	CHECKF( usIndex != NO_TILE );
 	CHECKF( usIndex < giNumberOfTiles ); //lal bugfix
 
-	// Get tile element
-	TileElem = gTileDatabase[ usIndex ];
-
-	*puiType = TileElem.fType;
+	*puiType = gTileDatabase[ usIndex ].fType;
 
 	return( TRUE );
 }
 
 BOOLEAN	GetTileFlags( UINT16 usIndex, UINT32 *puiFlags )
 {
-  TILE_ELEMENT		TileElem;
-
   *puiFlags = 0;
 
 	CHECKF( usIndex != NO_TILE );
 	CHECKF( usIndex < giNumberOfTiles );
 
-	// Get tile element
-	TileElem = gTileDatabase[ usIndex ];
-
-	*puiFlags = TileElem.uiFlags;
+	*puiFlags = gTileDatabase[ usIndex ].uiFlags;
 
 	return( TRUE );
 }
@@ -1122,19 +1006,6 @@ BOOLEAN	GetTileTypeLogicalHeight( UINT32 fType, UINT8 *pubLogHeight )
 }
 
 
-
-BOOLEAN LandTypeHeigher( UINT32 uiDestType, UINT32 uiSrcType  )
-{
-  UINT8					ubDestLogHeight;
-  UINT8					ubSrcLogHeight;
-
-	// Get logical height of type at head and type we wish to paste
-	GetTileTypeLogicalHeight( uiDestType, &ubDestLogHeight );
-	GetTileTypeLogicalHeight( uiSrcType, &ubSrcLogHeight );
-
-	return( ubDestLogHeight > ubSrcLogHeight );
-
-}
 
 
 BOOLEAN AnyHeigherLand( UINT32 iMapIndex, UINT32 uiSrcType, UINT8 *pubLastLevel )
@@ -1185,150 +1056,17 @@ BOOLEAN AnyHeigherLand( UINT32 iMapIndex, UINT32 uiSrcType, UINT8 *pubLastLevel 
 
 }
 
-BOOLEAN AnyLowerLand( UINT32 iMapIndex, UINT32 uiSrcType, UINT8 *pubLastLevel )
-{
-	LEVELNODE		*pLand		= NULL;
-  UINT8					ubSrcLogHeight;
-	UINT32				fTileType=0;
-	UINT8					level = 0;
-	UINT8					ubSrcTypeLevel;
-  TILE_ELEMENT		TileElem;
-
-	pLand = gpWorldLevelData[ iMapIndex ].pLandHead;
-
-	GetTileTypeLogicalHeight( uiSrcType, &ubSrcLogHeight );
-
-	GetTypeLandLevel( iMapIndex, uiSrcType, &ubSrcTypeLevel );
-
-	// Look through all objects and Search for type
-	while( pLand != NULL )
-	{
-
-		// Get type and height
-		GetTileType( pLand->usIndex, &fTileType );
-
-		if ( gTileTypeLogicalHeight[ fTileType ] < ubSrcLogHeight )
-		{
-			*pubLastLevel = level;
-			return( TRUE );
-		}
-
-		// Get tile element
-		TileElem = gTileDatabase[ pLand->usIndex ];
-
-		// Get full tile flag
-		if ( TileElem.ubFullTile && fTileType != uiSrcType )
-		{
-			return( FALSE );
-		}
-
-
-		// Advance to next
-		pLand = pLand->pNext;
-
-		level++;
-
-	}
-
-	// Could not find it, return FALSE
-	return( FALSE );
-
-}
-
 
 BOOLEAN GetWallOrientation( UINT16 usIndex, UINT16 *pusWallOrientation )
 {
-  TILE_ELEMENT		TileElem;
-
   	*pusWallOrientation = 0xffff;
 
   CHECKF( usIndex != NO_TILE );
 	CHECKF( usIndex < giNumberOfTiles ); //lal bugfix
 
-	// Get tile element
-	TileElem = gTileDatabase[ usIndex ];
-
-	*pusWallOrientation = TileElem.usWallOrientation;
+	*pusWallOrientation = gTileDatabase[ usIndex ].usWallOrientation;
 
 	return( TRUE );
-}
-
-BOOLEAN ContainsWallOrientation( INT32 iMapIndex, UINT32 uiType, UINT16 usWallOrientation, UINT8 *pubLevel )
-{
-	LEVELNODE	*pStruct = NULL;
-	UINT8					level = 0;
-	UINT16				usCheckWallOrient=0;
-
-	pStruct = gpWorldLevelData[ iMapIndex ].pStructHead;
-
-	// Look through all objects and Search for type
-
-	while( pStruct != NULL )
-	{
-
-		GetWallOrientation( pStruct->usIndex, &usCheckWallOrient );
-
-		if ( usCheckWallOrient == usWallOrientation )
-		{
-				*pubLevel = level;
-				return( TRUE );
-		}
-
-		// Advance to next
-		pStruct = pStruct->pNext;
-
-		level++;
-
-	}
-
-	// Could not find it, return FALSE
-	return( FALSE );
-
-}
-
-//Kris:  This function returns two special types if there are two walls
-//sharing the same tile.  This case only happens with the exterior and
-//interior bottom corners.  Otherwise, it returns the orientation of the
-//first wall encountered -- not that there should be duplicate walls...
-UINT8 CalculateWallOrientationsAtGridNo( INT32 iMapIndex )
-{
-	UINT16 usCheckWallOrientation=0;
-	LEVELNODE *pStruct = NULL;
-	UINT8 ubFinalWallOrientation = NO_ORIENTATION;
-	pStruct = gpWorldLevelData[ iMapIndex ].pStructHead;
-	//Traverse all of the pStructs
-	while( pStruct != NULL )
-	{
-		GetWallOrientation( pStruct->usIndex, &usCheckWallOrientation );
-		if( ubFinalWallOrientation == NO_ORIENTATION )
-		{	//Get the first valid orientation.
-			ubFinalWallOrientation = (UINT8)usCheckWallOrientation;
-		}
-		else switch( ubFinalWallOrientation )
-		{	//If the first valid orientation has the key counterpart orientation,
-			//return the special corner orientations.
-			case INSIDE_TOP_LEFT:
-				if( usCheckWallOrientation == INSIDE_TOP_RIGHT )
-					return INSIDE_BOTTOM_CORNER;
-				break;
-			case INSIDE_TOP_RIGHT:
-				if( usCheckWallOrientation == INSIDE_TOP_LEFT )
-					return INSIDE_BOTTOM_CORNER;
-				break;
-			case OUTSIDE_TOP_LEFT:
-				if( usCheckWallOrientation == OUTSIDE_TOP_RIGHT )
-					return OUTSIDE_BOTTOM_CORNER;
-				break;
-			case OUTSIDE_TOP_RIGHT:
-				if( usCheckWallOrientation == OUTSIDE_TOP_LEFT )
-					return OUTSIDE_BOTTOM_CORNER;
-				break;
-		}
-		// Advance to next
-		pStruct = pStruct->pNext;
-	}
-	// Only one wall, so return it's orienation.
-	return ubFinalWallOrientation;
 }
 
 

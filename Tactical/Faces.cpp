@@ -95,7 +95,8 @@ extern UINT16		gusSMCurrentMerc;
 extern BOOLEAN	gfRerenderInterfaceFromHelpText;
 extern	BOOLEAN	gfInItemPickupMenu;
 
-BOOLEAN FaceRestoreSavedBackgroundRect( INT32 iFaceIndex, INT16 sDestLeft, INT16 sDestTop, INT16 sSrcLeft, INT16 sSrcTop, INT16 sWidth, INT16 sHeight );
+// sevenfm_AI: share coordinate rules for portrait background restores (ported from 1dot13)
+static void FaceRestoreSavedBackgroundRect( const FACETYPE *pFace, INT16 sDestLeft, INT16 sDestTop, INT16 sOffsetX, INT16 sOffsetY, INT16 sWidth, INT16 sHeight );
 void SetupFinalTalkingDelay( FACETYPE *pFace );
 
 
@@ -774,7 +775,6 @@ void InternalSetAutoFaceActive( UINT32 uiDisplayBuffer, UINT32 uiRestoreBuffer, 
 	pFace->uiLastBlink			=		GetJA2Clock();
 	pFace->uiLastExpression	=		GetJA2Clock();
 	pFace->uiEyelast				=		GetJA2Clock();
-	pFace->fStartFrame			=	TRUE;
 
 	// Are we a soldier?
 	if ( pFace->ubSoldierID != NOBODY )
@@ -925,7 +925,6 @@ void BlinkAutoFace( INT32 iFaceIndex )
 {
 	FACETYPE				*pFace;
 	INT16						sFrame;
-	BOOLEAN					fDoBlink = FALSE;
 
 	if ( gFacesData[ iFaceIndex ].fAllocated && !gFacesData[ iFaceIndex ].fDisabled && !gFacesData[ iFaceIndex ].fInvalidAnim )
 	{
@@ -977,24 +976,7 @@ void BlinkAutoFace( INT32 iFaceIndex )
 
 		if ( pFace->ubExpression != NO_EXPRESSION )
 		{
-			if ( pFace->fStartFrame )
-			{
-				if ( ( GetJA2Clock() - pFace->uiEyelast ) > pFace->uiEyeDelay ) //> Random( 10000 ) )
-				{
-					fDoBlink						= TRUE;
-					pFace->fStartFrame	= FALSE;
-				}
-			}
-			else
-			{
-				if ( ( GetJA2Clock() - pFace->uiEyelast ) > pFace->uiEyeDelay )
-				{
-					fDoBlink = TRUE;
-				}
-			}
-
-			// Are we going to blink?
-			if ( fDoBlink )
+			if ( ( GetJA2Clock() - pFace->uiEyelast ) > pFace->uiEyeDelay )
 			{
 				pFace->uiEyelast = GetJA2Clock();
 
@@ -1020,19 +1002,9 @@ void BlinkAutoFace( INT32 iFaceIndex )
 				}
 				else
 				{
-					//RenderFace( uiDestBuffer , uiCount );
 					pFace->ubExpression = NO_EXPRESSION;
-					// Update rects just for eyes
-
-					if ( pFace->uiAutoRestoreBuffer == guiSAVEBUFFER )
-					{
-						FaceRestoreSavedBackgroundRect( iFaceIndex, pFace->usEyesX, pFace->usEyesY, pFace->usEyesX, pFace->usEyesY, pFace->usEyesWidth, pFace->usEyesHeight );
-					}
-					else
-					{
-						FaceRestoreSavedBackgroundRect( iFaceIndex, pFace->usEyesX, pFace->usEyesY, pFace->usEyesOffsetX, pFace->usEyesOffsetY, pFace->usEyesWidth, pFace->usEyesHeight );
-					}
-
+					FaceRestoreSavedBackgroundRect( pFace, pFace->usEyesX, pFace->usEyesY,
+						pFace->usEyesOffsetX, pFace->usEyesOffsetY, pFace->usEyesWidth, pFace->usEyesHeight );
 				}
 
 				HandleRenderFaceAdjustments(pFace, TRUE, FALSE, 0, pFace->usFaceX, pFace->usFaceY, pFace->usEyesX, pFace->usEyesY, uiFaceShade);
@@ -1132,6 +1104,12 @@ void HandleFaceHilights( FACETYPE *pFace, UINT32 uiBuffer, INT16 sFaceX, INT16 s
 }
 
 
+static void RestoreFaceMouth( const FACETYPE *pFace )
+{
+	FaceRestoreSavedBackgroundRect( pFace, pFace->usMouthX, pFace->usMouthY,
+		pFace->usMouthOffsetX, pFace->usMouthOffsetY, pFace->usMouthWidth, pFace->usMouthHeight );
+}
+
 void MouthAutoFace( INT32 iFaceIndex )
 {
 	FACETYPE				*pFace;
@@ -1169,16 +1147,7 @@ void MouthAutoFace( INT32 iFaceIndex )
 					if ( pFace->GapList.audio_gap_active )
 					{
 						pFace->sMouthFrame = 0;
-
-						if ( pFace->uiAutoRestoreBuffer == guiSAVEBUFFER )
-						{
-							FaceRestoreSavedBackgroundRect( iFaceIndex, pFace->usMouthX, pFace->usMouthY, pFace->usMouthX, pFace->usMouthY, pFace->usMouthWidth, pFace->usMouthHeight );
-						}
-						else
-						{
-							FaceRestoreSavedBackgroundRect( iFaceIndex, pFace->usMouthX, pFace->usMouthY, pFace->usMouthOffsetX, pFace->usMouthOffsetY, pFace->usMouthWidth, pFace->usMouthHeight );
-						}
-
+						RestoreFaceMouth( pFace );
 					}
 					else
 					{
@@ -1205,18 +1174,7 @@ void MouthAutoFace( INT32 iFaceIndex )
 							}
 							else
 							{
-								//RenderFace( uiDestBuffer , uiCount );
-								//pFace->fTaking = FALSE;
-								// Update rects just for Mouth
-								if ( pFace->uiAutoRestoreBuffer == guiSAVEBUFFER )
-								{
-									FaceRestoreSavedBackgroundRect( iFaceIndex, pFace->usMouthX, pFace->usMouthY, pFace->usMouthX, pFace->usMouthY, pFace->usMouthWidth, pFace->usMouthHeight );
-								}
-								else
-								{
-									FaceRestoreSavedBackgroundRect( iFaceIndex, pFace->usMouthX, pFace->usMouthY, pFace->usMouthOffsetX, pFace->usMouthOffsetY, pFace->usMouthWidth, pFace->usMouthHeight );
-								}
-
+								RestoreFaceMouth( pFace );
 							}
 
 							UINT32 uiFaceShade = FLASH_PORTRAIT_NOSHADE;
@@ -2571,27 +2529,13 @@ BOOLEAN RenderAutoFace( INT32 iFaceIndex )
 	// Blit face to save buffer!
 	if ( pFace->uiAutoRestoreBuffer != FACE_NO_RESTORE_BUFFER )
 	{
-		if ( pFace->uiAutoRestoreBuffer == guiSAVEBUFFER )
-		{
-			BltVideoObjectFromIndex( pFace->uiAutoRestoreBuffer, pFace->uiVideoObject, 0, pFace->usFaceX, pFace->usFaceY, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
-		else
-		{
-			BltVideoObjectFromIndex( pFace->uiAutoRestoreBuffer, pFace->uiVideoObject, 0, 0, 0, VO_BLT_SRCTRANSPARENCY, NULL );
-		}
+		const BOOLEAN fScreen = ( pFace->uiAutoRestoreBuffer == guiSAVEBUFFER );
+		BltVideoObjectFromIndex( pFace->uiAutoRestoreBuffer, pFace->uiVideoObject, 0,
+			fScreen ? pFace->usFaceX : 0, fScreen ? pFace->usFaceY : 0, VO_BLT_SRCTRANSPARENCY, NULL );
 	}
 
 	HandleRenderFaceAdjustments(pFace, FALSE, FALSE, 0, pFace->usFaceX, pFace->usFaceY, pFace->usEyesX, pFace->usEyesY, uiFaceShade);
-
-	// Restore extern rect
-	if ( pFace->uiAutoRestoreBuffer == guiSAVEBUFFER )
-	{
-		FaceRestoreSavedBackgroundRect( iFaceIndex, (INT16)( pFace->usFaceX ), (INT16)( pFace->usFaceY ), (INT16)( pFace->usFaceX ), (INT16)( pFace->usFaceY ), ( INT16)( pFace->usFaceWidth ), (INT16)( pFace->usFaceHeight ) );
-	}
-	else
-	{
-		FaceRestoreSavedBackgroundRect( iFaceIndex, pFace->usFaceX, pFace->usFaceY, 0, 0, pFace->usFaceWidth, pFace->usFaceHeight );
-	}
+	FaceRestoreSavedBackgroundRect( pFace, pFace->usFaceX, pFace->usFaceY, 0, 0, pFace->usFaceWidth, pFace->usFaceHeight );
 
 	return( TRUE );
 }
@@ -3019,41 +2963,34 @@ void HandleTalkingAutoFaces( )
 
 
 
-BOOLEAN FaceRestoreSavedBackgroundRect( INT32 iFaceIndex, INT16 sDestLeft, INT16 sDestTop, INT16 sSrcLeft, INT16 sSrcTop, INT16 sWidth, INT16 sHeight )
+static void FaceRestoreSavedBackgroundRect( const FACETYPE *pFace, INT16 sDestLeft, INT16 sDestTop, INT16 sOffsetX, INT16 sOffsetY, INT16 sWidth, INT16 sHeight )
 {
-	FACETYPE					*pFace;
-	UINT32 uiDestPitchBYTES, uiSrcPitchBYTES;
-	UINT8	*pDestBuf, *pSrcBuf;
-
-	// Check face index
-	CHECKF( iFaceIndex != -1 );
-
-	pFace = &gFacesData[ iFaceIndex ];
-
-	// DOn't continue if we do not want the resotre to happen ( ei blitting entrie thing every frame...
 	if ( pFace->uiAutoRestoreBuffer == FACE_NO_RESTORE_BUFFER )
-	{
-		return( FALSE );
-	}
+		return;
 
-	pDestBuf = LockVideoSurface(pFace->uiAutoDisplayBuffer, &uiDestPitchBYTES);
-	pSrcBuf = LockVideoSurface( pFace->uiAutoRestoreBuffer, &uiSrcPitchBYTES);
+	// The screen save buffer uses absolute coordinates. Portrait buffers use local offsets.
+	const BOOLEAN fScreen = ( pFace->uiAutoRestoreBuffer == guiSAVEBUFFER );
+	const INT16 sSrcLeft = fScreen ? sDestLeft : sOffsetX;
+	const INT16 sSrcTop = fScreen ? sDestTop : sOffsetY;
 
-	Blt16BPPTo16BPP((UINT16 *)pDestBuf, uiDestPitchBYTES,
+	UINT32 uiDestPitchBYTES, uiSrcPitchBYTES;
+	UINT8 *pDestBuf = LockVideoSurface( pFace->uiAutoDisplayBuffer, &uiDestPitchBYTES );
+	UINT8 *pSrcBuf = LockVideoSurface( pFace->uiAutoRestoreBuffer, &uiSrcPitchBYTES );
+
+	Blt16BPPTo16BPP( (UINT16 *)pDestBuf, uiDestPitchBYTES,
 				(UINT16 *)pSrcBuf, uiSrcPitchBYTES,
-				sDestLeft , sDestTop,
-				sSrcLeft , sSrcTop,
-				sWidth, sHeight);
+				sDestLeft, sDestTop,
+				sSrcLeft, sSrcTop,
+				sWidth, sHeight );
 
-	UnLockVideoSurface(pFace->uiAutoDisplayBuffer);
-	UnLockVideoSurface(pFace->uiAutoRestoreBuffer);
+	UnLockVideoSurface( pFace->uiAutoDisplayBuffer );
+	UnLockVideoSurface( pFace->uiAutoRestoreBuffer );
 
 	// Add rect to frame buffer queue
 	if ( pFace->uiAutoDisplayBuffer == FRAME_BUFFER )
 	{
 		InvalidateRegionEx( sDestLeft - 2, sDestTop - 2, (sDestLeft + sWidth + 3), ( sDestTop + sHeight + 2 ), 0 );
 	}
-	return(TRUE);
 }
 
 BOOLEAN SetFaceTalking( INT32 iFaceIndex, CHAR8 *zSoundFile, STR16 zTextString,
@@ -3205,14 +3142,7 @@ void InternalShutupaYoFace( INT32 iFaceIndex, BOOLEAN fForce )
 		// ATE: Only change if active!
 		if ( !pFace->fDisabled )
 		{
-			if ( pFace->uiAutoRestoreBuffer == guiSAVEBUFFER )
-			{
-				FaceRestoreSavedBackgroundRect( iFaceIndex, pFace->usMouthX, pFace->usMouthY, pFace->usMouthX, pFace->usMouthY, pFace->usMouthWidth, pFace->usMouthHeight );
-			}
-			else
-			{
-				FaceRestoreSavedBackgroundRect( iFaceIndex, pFace->usMouthX, pFace->usMouthY, pFace->usMouthOffsetX, pFace->usMouthOffsetY,	pFace->usMouthWidth, pFace->usMouthHeight );
-			}
+			RestoreFaceMouth( pFace );
 		}
 		// OK, smart guy, make sure this guy has finished talking,
 		// before attempting to end dialogue UI.
@@ -3260,14 +3190,7 @@ void SetupFinalTalkingDelay( FACETYPE *pFace )
 	// Close mouth!
 	if ( !pFace->fDisabled )
 	{
-		if ( pFace->uiAutoRestoreBuffer == guiSAVEBUFFER )
-		{
-			FaceRestoreSavedBackgroundRect( pFace->iID, pFace->usMouthX, pFace->usMouthY, pFace->usMouthX, pFace->usMouthY, pFace->usMouthWidth, pFace->usMouthHeight );
-		}
-		else
-		{
-			FaceRestoreSavedBackgroundRect( pFace->iID, pFace->usMouthX, pFace->usMouthY, pFace->usMouthOffsetX, pFace->usMouthOffsetY, pFace->usMouthWidth, pFace->usMouthHeight );
-		}
+		RestoreFaceMouth( pFace );
 	}
 
 	// Setup flag to wait for advance ( because we have no text! )

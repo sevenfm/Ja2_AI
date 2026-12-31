@@ -5078,46 +5078,26 @@ void HandleIMPCharProfileResultsMessage( void)
 
 }
 
+// sevenfm_AI: skip idle redraws of email page arrows when enabled state is unchanged (ported from 1dot13)
+static void SetEmailPageButtonState( INT32 iButtonID, BOOLEAN fEnabled )
+{
+	const GUI_BUTTON *pButton = GetButtonPtr( iButtonID );
+	if ( pButton == NULL || ( ( pButton->uiFlags & BUTTON_ENABLED ) != 0 ) == ( fEnabled != FALSE ) )
+		return;
+
+	if ( fEnabled )
+		EnableButton( iButtonID );
+	else
+		DisableButton( iButtonID );
+}
+
 void HandleEmailViewerButtonStates( void )
 {
-	// handle state of email viewer buttons
-
-	if( fDisplayMessageFlag == FALSE )
-	{
-		// not displaying message, leave
+	if ( !fDisplayMessageFlag || giNumberOfPagesToCurrentEmail <= 2 )
 		return;
-	}
 
-
-
-	if(	giNumberOfPagesToCurrentEmail <= 2 )
-	{
-		return;
-	}
-
-	// turn off previous page button
-	if( giMessagePage == 0 )
-	{
-		DisableButton( giMailMessageButtons[ 0 ] );
-	}
-	else
-	{
-		EnableButton( giMailMessageButtons[ 0 ] );
-	}
-
-
-	// turn off next page button
-	if( pEmailPageInfo[ giMessagePage + 1 ].pFirstRecord == NULL )
-	{
-		DisableButton( giMailMessageButtons[ 1 ] );
-	}
-	else
-	{
-		EnableButton( giMailMessageButtons[ 1 ] );
-	}
-
-	return;
-
+	SetEmailPageButtonState( giMailMessageButtons[ 0 ], giMessagePage != 0 );
+	SetEmailPageButtonState( giMailMessageButtons[ 1 ], pEmailPageInfo[ giMessagePage + 1 ].pFirstRecord != NULL );
 }
 
 
@@ -5204,18 +5184,8 @@ void UpdateStatusOfNextPreviousButtons( void )
 
 	// set the states of the page advance buttons
 
-	DisableButton( giMailPageButtons[ 0 ]);
-	DisableButton( giMailPageButtons[ 1 ]);
-
-	if( iCurrentPage > 0 )
-	{
-		EnableButton( giMailPageButtons[ 1 ]);
-	}
-
-	if( iCurrentPage < iLastPage )
-	{
-		EnableButton( giMailPageButtons[ 0 ] );
-	}
+	SetEmailPageButtonState( giMailPageButtons[ 0 ], iCurrentPage < iLastPage );
+	SetEmailPageButtonState( giMailPageButtons[ 1 ], iCurrentPage > 0 );
 }
 
 

@@ -387,12 +387,6 @@ INT16 gsTerrainTypeSpeedModifiers[] =
 BOOLEAN gfCalcTranslucency = FALSE;
 
 
-INT16		gsFullTileDirections[ MAX_FULLTILE_DIRECTIONS ] =
-{
-	-1, -WORLD_COLS - 1, -WORLD_COLS
-
-};
-
 PaletteReplacementType	*gpPalRep;
 
 // Palette ranges
@@ -409,16 +403,13 @@ BOOLEAN	gfGetNewPathThroughPeople = FALSE;
 // LOCAL FUNCTIONS
 // DO NOT CALL UNLESS THROUGH EVENT_SetSoldierPosition
 UINT16 PickSoldierReadyAnimation( SOLDIERTYPE *pSoldier, BOOLEAN fEndReady, BOOLEAN fAltWeaponHolding );
-BOOLEAN CheckForFullStruct( INT32 sGridNo, UINT16 *pusIndex  );
 void SetSoldierLocatorOffsets( SOLDIERTYPE *pSoldier );
-void CheckForFullStructures( SOLDIERTYPE *pSoldier );
 BOOLEAN InitNewSoldierState( SOLDIERTYPE *pSoldier, UINT8 ubNewState, UINT16 usStartingAniCode );
 UINT16 GetNewSoldierStateFromNewStance( SOLDIERTYPE *pSoldier, UINT8 ubDesiredStance );
 void SetSoldierAniSpeed( SOLDIERTYPE *pSoldier );
 void AdjustForFastTurnAnimation( SOLDIERTYPE *pSoldier );
 UINT16 SelectFireAnimation( SOLDIERTYPE *pSoldier, UINT8 ubHeight );
 void SelectFallAnimation( SOLDIERTYPE *pSoldier );
-BOOLEAN FullStructAlone( INT32 sGridNo, UINT8 ubRadius );
 void SoldierGotHitGunFire( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sDamage, UINT16 bDirection, UINT16 sRange, UINT8 ubAttackerID, UINT8 ubSpecial , UINT8 ubHitLocation);
 void SoldierGotHitBlade( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sDamage, UINT16 bDirection, UINT16 sRange, UINT8 ubAttackerID, UINT8 ubSpecial, UINT8 ubHitLocation );
 void SoldierGotHitPunch( SOLDIERTYPE *pSoldier, UINT16 usWeaponIndex, INT16 sDamage, UINT16 bDirection, UINT16 sRange, UINT8 ubAttackerID, UINT8 ubSpecial, UINT8 ubHitLocation );
@@ -3516,9 +3507,6 @@ void SOLDIERTYPE::SetSoldierGridNo( INT32 sNewGridNo, BOOLEAN fForceRemove )
 		//this->sZLevelOverride = (sZLevel*Z_SUBLAYERS)+ROOF_Z_LEVEL;
 		this->sZLevelOverride = TOPMOST_Z_LEVEL;
 	}
-
-	// Add/ remove tree if we are near it
-	// CheckForFullStructures( this );
 
 	// Add merc at new pos
 	if (!(this->flags.uiStatusFlags & (SOLDIER_DRIVER | SOLDIER_PASSENGER)))
@@ -9349,140 +9337,6 @@ UINT8 atan8FromAngle( DOUBLE angle )
 	} while( FALSE );
 
 	return( mFacing );
-}
-
-
-void CheckForFullStructures( SOLDIERTYPE *pSoldier )
-{
-	// This function checks to see if we are near a specific structure type which requires us to blit a
-	// small obscuring peice
-	INT32 sGridNo;
-	UINT16 usFullTileIndex;
-	INT32		cnt;
-
-
-	// Check in all 'Above' directions
-	for ( cnt = 0; cnt < MAX_FULLTILE_DIRECTIONS; cnt++ )
-	{
-		sGridNo = pSoldier->sGridNo + gsFullTileDirections[ cnt ];
-
-		if ( CheckForFullStruct( sGridNo, &usFullTileIndex ) )
-		{
-			// Add one for the item's obsuring part
-			pSoldier->usFrontArcFullTileList[ cnt ] = usFullTileIndex + 1;
-			pSoldier->usFrontArcFullTileGridNos[ cnt ] = sGridNo;
-			AddTopmostToHead(  sGridNo, pSoldier->usFrontArcFullTileList[ cnt ] );
-		}
-		else
-		{
-			if ( pSoldier->usFrontArcFullTileList[ cnt ] != 0 )
-			{
-				RemoveTopmost( pSoldier->usFrontArcFullTileGridNos[ cnt ], pSoldier->usFrontArcFullTileList[ cnt ] );
-			}
-			pSoldier->usFrontArcFullTileList[ cnt ] = 0;
-			pSoldier->usFrontArcFullTileGridNos[ cnt ] = 0;
-		}
-	}
-
-}
-
-
-BOOLEAN CheckForFullStruct( INT32 sGridNo, UINT16 *pusIndex  )
-{
-	LEVELNODE	*pStruct		 = NULL;
-	LEVELNODE	*pOldStruct		 = NULL;
-	UINT32				fTileFlags;
-
-	pStruct = gpWorldLevelData[ sGridNo ].pStructHead;
-
-	// Look through all structs and Search for type
-
-	while( pStruct != NULL )
-	{
-
-		if ( pStruct->usIndex != NO_TILE && pStruct->usIndex < giNumberOfTiles )
-		{
-
-			GetTileFlags( pStruct->usIndex, &fTileFlags );
-
-			// Advance to next
-			pOldStruct = pStruct;
-			pStruct = pStruct->pNext;
-
-			//if( (pOldStruct->pStructureData!=NULL) && ( pOldStruct->pStructureData->fFlags&STRUCTURE_TREE ) )
-			if ( fTileFlags & FULL3D_TILE )
-			{
-				// CHECK IF THIS TREE IS FAIRLY ALONE!
-				if ( FullStructAlone( sGridNo, 2 ) )
-				{
-					// Return true and return index
-					*pusIndex = pOldStruct->usIndex;
-					return( TRUE );
-				}
-				else
-				{
-					return( FALSE );
-				}
-
-			}
-
-		}
-		else
-		{
-			// Advance to next
-			pOldStruct = pStruct;
-			pStruct = pStruct->pNext;
-		}
-
-	}
-
-	// Could not find it, return FALSE
-	return( FALSE );
-
-}
-
-
-BOOLEAN FullStructAlone( INT32 sGridNo, UINT8 ubRadius )
-{
-	INT32  sTop, sBottom;
-	INT32  sLeft, sRight;
-	INT32  cnt1, cnt2;
-	INT32	 iNewIndex;
-	INT32	 leftmost;
-
-
-	// Determine start end end indicies and num rows
-	sTop		= ubRadius;
-	sBottom = -ubRadius;
-	sLeft   = - ubRadius;
-	sRight  = ubRadius;
-
-	for( cnt1 = sBottom; cnt1 <= sTop; cnt1++ )
-	{
-
-		leftmost = ( ( sGridNo + ( WORLD_COLS * cnt1 ) )/ WORLD_COLS ) * WORLD_COLS;
-
-		for( cnt2 = sLeft; cnt2 <= sRight; cnt2++ )
-		{
-			iNewIndex = sGridNo + ( WORLD_COLS * cnt1 ) + cnt2;
-
-
-			if ( iNewIndex >=0 && iNewIndex < WORLD_MAX &&
-				iNewIndex >= leftmost && iNewIndex < ( leftmost + WORLD_COLS ) )
-			{
-				if ( iNewIndex != sGridNo )
-				{
-					if ( FindStructure( iNewIndex, STRUCTURE_TREE ) != NULL )
-					{
-						return( FALSE );
-					}
-				}
-			}
-
-		}
-	}
-
-	return( TRUE );
 }
 
 

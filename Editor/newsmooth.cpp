@@ -13,6 +13,7 @@
 	#include "Smoothing Utils.h"
 	#include "Editor Undo.h"
 	#include "Structure Internals.h"
+	#include "structure.h"
 	#include "environment.h"
 	#include "Random.h"
 	#include "Render Fun.h"
@@ -24,23 +25,15 @@ UINT8 CalcNewCavePerimeterValue( INT32 iMapIndex );
 
 BOOLEAN CaveAtGridNo( INT32 iMapIndex )
 {
-	STRUCTURE *pStruct;
-	LEVELNODE* pLevel;
-
-	if( TileIsOutOfBounds(iMapIndex))
+	if ( TileIsOutOfBounds( iMapIndex ) )
 		return FALSE;
-	
-	pStruct = gpWorldLevelData[ iMapIndex ].pStructureHead;
-	while( pStruct )
-	{
-		if( pStruct->fFlags & STRUCTURE_CAVEWALL )
-		{
-			return TRUE;
-		}
-		pStruct = pStruct->pNext;
-	}
-	//may not have structure information, so check if there is a levelnode flag.
-	pLevel = gpWorldLevelData[ iMapIndex ].pStructHead;
+
+	// sevenfm_AI: reuse FindStructure for cavewall check (ported from 1dot13)
+	if ( FindStructure( iMapIndex, STRUCTURE_CAVEWALL ) != NULL )
+		return TRUE;
+
+	// Some cave tiles only have a level node flag.
+	LEVELNODE *pLevel = gpWorldLevelData[ iMapIndex ].pStructHead;
 	while( pLevel )
 	{
 		if( pLevel->uiFlags & LEVELNODE_CAVE )

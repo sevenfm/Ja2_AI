@@ -3406,66 +3406,44 @@ INT8 SearchForItems( SOLDIERTYPE * pSoldier, INT8 bReason, UINT16 usItem )
 						{
 							DebugAI( AI_MSG_INFO, pSoldier, String("---armour has good status") );
 
+							// sevenfm_AI: rate found and equipped armour once per AI item comparison (ported from 1dot13)
+							iTempValue = 0;
+							INT8 bArmourSlot = NO_SLOT;
 							switch( Armour[pItem->ubClassIndex].ubArmourClass )
 							{
 							case ARMOURCLASS_HELMET:
 								DebugAI(AI_MSG_INFO, pSoldier, String("---ARMOURCLASS_HELMET"));
-								if (pSoldier->inv[HELMETPOS].exists() == false)
-								{
-									iTempValue = 200 + EffectiveArmour( pObj );
-								}
-								else if ( EffectiveArmour( &(pSoldier->inv[HELMETPOS]) ) < EffectiveArmour( pObj ) )
-								{
-									iTempValue = 100 + (EffectiveArmour( pObj ) - EffectiveArmour( &(pSoldier->inv[HELMETPOS])));
-								}
-								else
-								{
-									iTempValue = 0;
-								}
-								DebugAI(AI_MSG_INFO, pSoldier, String("---iTempValue %d", iTempValue));
+								bArmourSlot = HELMETPOS;
 								break;
 							case ARMOURCLASS_VEST:
 								DebugAI(AI_MSG_INFO, pSoldier, String("---ARMOURCLASS_VEST"));
-								if (pSoldier->inv[VESTPOS].exists() == false)
-								{
-									iTempValue = 200 + EffectiveArmour( pObj );
-								}
-								else if (EffectiveArmour(&(pSoldier->inv[VESTPOS])) < EffectiveArmour(pObj))
-								{
-									iTempValue = 100 + (EffectiveArmour(pObj) - EffectiveArmour(&(pSoldier->inv[VESTPOS])));
-								}
-								else
-								{
-									iTempValue = 0;
-								}
-								DebugAI(AI_MSG_INFO, pSoldier, String("---iTempValue %d", iTempValue));
+								bArmourSlot = VESTPOS;
 								break;
 							case ARMOURCLASS_LEGGINGS:
 								DebugAI(AI_MSG_INFO, pSoldier, String("---ARMOURCLASS_LEGGINGS"));
-								if (pSoldier->inv[LEGPOS].exists() == false)
+								bArmourSlot = LEGPOS;
+								break;
+							default:
+								break;
+							}
+
+							if ( bArmourSlot != NO_SLOT )
+							{
+								OBJECTTYPE *pWorn = &pSoldier->inv[ bArmourSlot ];
+								const INT32 iFoundRating = EffectiveArmour( pObj );
+								if ( !pWorn->exists() )
 								{
-									iTempValue = 200 + EffectiveArmour( pObj );
-								}
-								else if (EffectiveArmour(&(pSoldier->inv[LEGPOS])) < EffectiveArmour(pObj))
-								{
-									iTempValue = 100 + (EffectiveArmour(pObj) - EffectiveArmour(&(pSoldier->inv[LEGPOS])));
+									iTempValue = 200 + iFoundRating;
 								}
 								else
 								{
-									iTempValue = 0;
+									const INT32 iWornRating = EffectiveArmour( pWorn );
+									if ( iFoundRating > iWornRating )
+									{
+										iTempValue = 100 + ( iFoundRating - iWornRating );
+									}
 								}
 								DebugAI(AI_MSG_INFO, pSoldier, String("---iTempValue %d", iTempValue));
-								break;
-							default:
-								// WANNE: Fix a vanilla bug: When an enemy soldier is looking for items and finds a non-helmet/vest/leggings piece of armour it was incorrectly considered for pickup.
-								// Fixed by Tron (Stracciatella): Revision: 5719
-								// break;
-								// continue; <- silversurfer: bad idea, this causes the game to hang
-								// to make sure that the item isn't considered set iTempValue to zero and get out
-								{
-									iTempValue = 0;
-									break;
-								}
 							}
 						}
 						// Flugente: if the soldier is 'dumb enough', he may pick up 'interesting items'. This can be used to lure him into traps (a certain scene in FMJ comes to mind)

@@ -104,7 +104,6 @@ void SmoothTerrain(INT32 GridNo, INT32 origType, UINT16 *piNewTile, BOOLEAN fFor
 	UINT32	uiTempIndex;
 	UINT16	usTileIndex;
 	UINT16	land=0;
-	UINT32	uiTopType;
 	BOOLEAN	fSameTile;
 
 	INT16		*pSmoothStruct;
@@ -186,8 +185,6 @@ void SmoothTerrain(INT32 GridNo, INT32 origType, UINT16 *piNewTile, BOOLEAN fFor
 	// Loop through smooth struct
 	cnt = 0;
 	fFound = FALSE;
-
-	GetLandHeadType( GridNo, &uiTopType );
 
 	while( pSmoothStruct[ cnt ] != -1 )
 	{
@@ -549,7 +546,6 @@ void SmoothWaterTerrain( INT32 GridNo, INT32 origType, UINT16 *piNewTile, BOOLEA
 	UINT32	uiTempIndex;
 	UINT16	usTileIndex;
 	UINT16	land=0;
-	UINT32	uiTopType;
 	BOOLEAN	fSameTile;
 	INT16		*pSmoothStruct;
 
@@ -666,7 +662,6 @@ void SmoothWaterTerrain( INT32 GridNo, INT32 origType, UINT16 *piNewTile, BOOLEA
 	// Loop through smooth struct
 	cnt = 0;
 	fFound = FALSE;
-	GetLandHeadType( GridNo, &uiTopType );
 	// Speed up of this while loop	using double/quick search will result
 	// in an incorrect solution due to multiple instances of bitvalues in the list of
 	// smoothed water textures

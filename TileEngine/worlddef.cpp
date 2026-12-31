@@ -109,7 +109,6 @@ INT32 guiWorldRows = OLD_WORLD_ROWS;
 //SB: resize all service array due to tactical map size change
 extern UINT8 *gubGridNoMarkers;
 extern UINT8 *gubFOVDebugInfoInfo;
-extern INT16 gsFullTileDirections[MAX_FULLTILE_DIRECTIONS];
 extern INT32 dirDelta[8];
 extern INT16 DirIncrementer[8];
 extern INT16 *gsCoverValue;
@@ -190,30 +189,15 @@ INT16		gsRecompileAreaBottom = 0;
 	extern UINT32 uiNumImagesReloaded;
 #endif
 
+// sevenfm_AI: reuse FindStructure for door and openable checks (ported from 1dot13)
 BOOLEAN DoorAtGridNo( INT32 iMapIndex )
 {
-	STRUCTURE *pStruct;
-	pStruct = gpWorldLevelData[ iMapIndex ].pStructureHead;
-	while( pStruct )
-	{
-		if( pStruct->fFlags & STRUCTURE_ANYDOOR )
-			return TRUE;
-		pStruct = pStruct->pNext;
-	}
-	return FALSE;
+	return( FindStructure( iMapIndex, STRUCTURE_ANYDOOR ) != NULL );
 }
 
 BOOLEAN OpenableAtGridNo( INT32 iMapIndex )
 {
-	STRUCTURE *pStruct;
-	pStruct = gpWorldLevelData[ iMapIndex ].pStructureHead;
-	while( pStruct )
-	{
-		if( pStruct->fFlags & STRUCTURE_OPENABLE )
-			return TRUE;
-		pStruct = pStruct->pNext;
-	}
-	return FALSE;
+	return( FindStructure( iMapIndex, STRUCTURE_OPENABLE ) != NULL );
 }
 
 BOOLEAN FloorAtGridNo( INT32 iMapIndex )
@@ -1565,7 +1549,6 @@ void CompileTileMovementCosts( INT32 usGridNo )
 	WireFencePathing::CompileTile( usGridNo );
 }
 
-#define LOCAL_RADIUS 4
 
 // sevenfm_AI: monotonic generation bumped whenever world/local movement costs change (doors, walls, fences, map load)
 static UINT32 sguiWorldMovementCostGen = 1;
@@ -1575,50 +1558,11 @@ UINT32 GetWorldMovementCostGeneration( void )
 	return sguiWorldMovementCostGen;
 }
 
+// sevenfm_AI: reuse RecompileLocalMovementCostsFromRadius for local movement cost rebuilds (ported from 1dot13)
 void RecompileLocalMovementCosts( INT32 sCentreGridNo )
 {
-	sguiWorldMovementCostGen++;
-	INT32		usGridNo;
-	INT16		sGridX, sGridY;
-	INT16		sCentreGridX, sCentreGridY;
-	INT8		bDirLoop;
-
-	ConvertGridNoToXY( sCentreGridNo, &sCentreGridX, &sCentreGridY );
-	for( sGridY = sCentreGridY - LOCAL_RADIUS; sGridY < sCentreGridY + LOCAL_RADIUS; sGridY++ )
-	{
-		for( sGridX = sCentreGridX - LOCAL_RADIUS; sGridX < sCentreGridX + LOCAL_RADIUS; sGridX++ )
-		{
-			usGridNo = MAPROWCOLTOPOS( sGridY, sGridX );
-			// times 2 for 2 levels, times 2 for UINT16s
-//			memset( &(gubWorldMovementCosts[usGridNo]), 0, MAXDIR * 2 * 2 );
-			if (usGridNo < WORLD_MAX)
-			{
-				for( bDirLoop = 0; bDirLoop < MAXDIR; bDirLoop++)
-				{
-					gubWorldMovementCosts[usGridNo][bDirLoop][0] = 0;
-					gubWorldMovementCosts[usGridNo][bDirLoop][1] = 0;
-				}
-				// sevenfm_AI: clear cached window/jump-over/wire-fence flags before local recompilation
-				WindowPathing::ClearTile( usGridNo );
-				JumpOverPathing::ClearTile( usGridNo );
-				WireFencePathing::ClearTile( usGridNo );
-			}
-		}
-	}
-
-	// note the radius used in this loop is larger, to guarantee that the
-	// edges of the recompiled areas are correct (i.e. there could be spillover)
-	for( sGridY = sCentreGridY - LOCAL_RADIUS - 1; sGridY < sCentreGridY + LOCAL_RADIUS + 1; sGridY++ )
-	{
-		for( sGridX = sCentreGridX - LOCAL_RADIUS - 1; sGridX < sCentreGridX + LOCAL_RADIUS + 1; sGridX++ )
-		{
-			usGridNo = MAPROWCOLTOPOS( sGridY, sGridX );
-			if (usGridNo < WORLD_MAX)
-			{
-				CompileTileMovementCosts( usGridNo );
-			}
-		}
-	}
+	const INT8 bLocalRadius = 4;
+	RecompileLocalMovementCostsFromRadius( sCentreGridNo, bLocalRadius );
 }
 
 

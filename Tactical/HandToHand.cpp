@@ -44,7 +44,6 @@ BOOLEAN UseBlade( SOLDIERTYPE *pSoldier , INT32 sTargetGridNo )
 {
 	SOLDIERTYPE		*pTargetSoldier;
 	INT32			iHitChance, iDiceRoll;
-	INT16			sXMapPos, sYMapPos;
 	INT16			sAPCost;
 	EV_S_WEAPONHIT	SWeaponHit;
 	INT32			iImpact, iImpactForCrits;
@@ -57,9 +56,6 @@ BOOLEAN UseBlade( SOLDIERTYPE *pSoldier , INT32 sTargetGridNo )
 	sAPCost = CalcTotalAPsToAttack(pSoldier, sTargetGridNo, FALSE, (pSoldier->aiData.bAimTime / 2));
 
 	DeductPoints( pSoldier, sAPCost, 0, AFTERACTION_INTERRUPT );
-
-	// GET TARGET XY VALUES
-	ConvertGridNoToCenterCellXY( sTargetGridNo, &sXMapPos, &sYMapPos );
 
 	// See if a guy is here!
 	pTargetSoldier = SimpleFindSoldier( sTargetGridNo, pSoldier->bTargetLevel );
@@ -270,7 +266,6 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 {
 	SOLDIERTYPE		*pTargetSoldier;
 	INT32			iHitChance, iDiceRoll;
-	INT16			sXMapPos, sYMapPos;
 	INT16			sAPCost;
 	EV_S_WEAPONHIT	SWeaponHit;
 	INT32			iImpact;
@@ -371,9 +366,6 @@ BOOLEAN UseHandToHand( SOLDIERTYPE *pSoldier, INT32 sTargetGridNo, BOOLEAN fStea
 			ScreenMsg( FONT_MCOLOR_LTYELLOW, MSG_INTERFACE, L"Hit chance was %ld, roll %ld", iHitChance, iDiceRoll );
 		}
 		#endif
-
-		// GET TARGET XY VALUES
-		ConvertGridNoToCenterCellXY( sTargetGridNo, &sXMapPos, &sYMapPos );
 
 		// -----------------------------------
 		// Steal from the Enemy

@@ -38,11 +38,6 @@
 // anv: additional tile properties flags
 #define	ADDITIONAL_TILE_FLAG_BLOCKED_WINDOW			0x0000000000000001
 
-//Kris:	Added the last two bottom corner orientation values.	This won't effect
-//current code, but there is new code that makes use of this.	A function called
-//UINT8 CalculateWallOrientationsAtGridNo( INT32 iMapIndex ) that will look at all
-//of the walls and return the last two wall orientations for tiles with two proper
-//wall pieces.
 enum WallOrientationDefines
 {
 	NO_ORIENTATION, INSIDE_TOP_LEFT, INSIDE_TOP_RIGHT, OUTSIDE_TOP_LEFT, 
@@ -146,15 +141,6 @@ typedef struct
 } TILE_ELEMENT, *PTILE_ELEMENT;
 
 
-typedef struct
-{
-		INT32		iMapIndex;
-		UINT8		ubNumLayers;
-		UINT16	*pIndexValues;
-
-}	land_undo_struct;
-
-
 #define TERRAIN_IS_WATER(x) ((x) == LOW_WATER || (x) == MED_WATER || (x) == DEEP_WATER)
 #define TERRAIN_IS_SHALLOW_WATER(x) ((x) == LOW_WATER || (x) == MED_WATER)
 #define TERRAIN_IS_HIGH_WATER(x) ((x) == MED_WATER || (x) == DEEP_WATER)
@@ -200,13 +186,6 @@ BOOLEAN GetLandHeadType( INT32 iMapIndex, UINT32 *puiType );
 BOOLEAN SetLandIndex( INT32 iMapIndex, UINT16 usIndex, UINT32 uiNewType, BOOLEAN fDelete );
 
 BOOLEAN GetTypeLandLevel( UINT32 iMapIndex, UINT32 uiNewType, UINT8 *pubLevel );
-UINT8		GetLandLevelDepth( UINT32 iMapIndex );
-
-BOOLEAN SetLandIndexWithRadius( INT32 iMapIndex, UINT16 usIndex, UINT32 uiNewType, UINT8 ubRadius, BOOLEAN fReplace );
-
-BOOLEAN LandTypeHeigher( UINT32 uiDestType, UINT32 uiSrcType	);
-
-BOOLEAN MoveLandIndexToTop( UINT32 iMapIndex, UINT16 usIndex );
 
 
 // Database access functions
@@ -219,10 +198,7 @@ BOOLEAN	GetTileFlags( UINT16 usIndex, UINT32 *puiFlags );
 
 BOOLEAN	GetTileTypeLogicalHeight( UINT32 fType, UINT8 *pubLogHeight );
 BOOLEAN AnyHeigherLand( UINT32 iMapIndex, UINT32 uiSrcType, UINT8 *pubLastLevel );
-BOOLEAN AnyLowerLand( UINT32 iMapIndex, UINT32 uiSrcType, UINT8 *pubLastLevel );
 BOOLEAN GetWallOrientation( UINT16 usIndex, UINT16 *pusWallOrientation );
-BOOLEAN ContainsWallOrientation( INT32 iMapIndex, UINT32 uiType, UINT16 usWallOrientation, UINT8 *pubLevel );
-UINT8 CalculateWallOrientationsAtGridNo( INT32 iMapIndex );
 
 void	SetSpecificDatabaseValues(UINT16 usType, UINT16 uiDatabaseElem, TILE_ELEMENT *TileElement, BOOLEAN fUseRaisedObjectType, INT32 iTilesetID);
 

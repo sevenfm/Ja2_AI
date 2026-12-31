@@ -255,61 +255,34 @@ BOOLEAN DoUnlockDoor( DOOR * pDoor, UINT8 ubKeyID )
 	}
 }
 
+// sevenfm_AI: check keyring and inventory once per door lock/unlock attempt (ported from 1dot13)
 BOOLEAN AttemptToUnlockDoor( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 {
-	UINT8 ubLoop;
-	UINT8		ubKeyID;
-
 	// travnik: never allow keys to open generated container locks.
 	if (!pDoor || !pDoor->fLocked || ContainerLootSecurity::IsGeneratedLockId(pDoor->ubLockID))
 		return( FALSE );
 
-	for( ubLoop = 0; ubLoop < MAX_KEYS_PER_LOCK; ubLoop++)
+	const UINT8 ubKeyID = pDoor->ubLockID;
+	if ( !SoldierHasKey( pSoldier, ubKeyID ) )
 	{
-		ubKeyID = pDoor->ubLockID;
-		if (KeyExistsInKeyRing( pSoldier, ubKeyID, NULL ))
-		{
-			// unlock door and move key to front of key ring!
-			return( DoUnlockDoor( pDoor, ubKeyID ) );
-		}
-		else if (KeyExistsInInventory( pSoldier, ubKeyID ))
-		{
-			// unlock door!
-			return( DoUnlockDoor( pDoor, ubKeyID ) );
-		}
+		PlayJA2Sample( KEY_FAILURE, RATE_11025, MIDVOLUME, 1, MIDDLEPAN );
+		return( FALSE );
 	}
 
-	// drat, couldn't find the key
-	PlayJA2Sample( KEY_FAILURE, RATE_11025, MIDVOLUME, 1, MIDDLEPAN );
-
-	return( FALSE );
+	return( DoUnlockDoor( pDoor, ubKeyID ) );
 }
 
 BOOLEAN AttemptToLockDoor( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 {
-	UINT8 ubLoop;
-	UINT8		ubKeyID;
-
 	// travnik: never allow keys to lock generated container locks.
 	if (!pDoor || pDoor->fLocked || ContainerLootSecurity::IsGeneratedLockId(pDoor->ubLockID))
 		return( FALSE );
 
-	for( ubLoop = 0; ubLoop < MAX_KEYS_PER_LOCK; ubLoop++)
-	{
-		ubKeyID = pDoor->ubLockID;
-		if (KeyExistsInKeyRing( pSoldier, ubKeyID, NULL ))
-		{
-			// lock door and move key to front of key ring!
-			return( DoLockDoor( pDoor, ubKeyID ) );
-		}
-		else if (KeyExistsInInventory( pSoldier, ubKeyID ))
-		{
-			// lock door!
-			return( DoLockDoor( pDoor, ubKeyID ) );
-		}
-	}
-	// drat, couldn't find the key
-	return( FALSE );
+	const UINT8 ubKeyID = pDoor->ubLockID;
+	if ( !SoldierHasKey( pSoldier, ubKeyID ) )
+		return( FALSE );
+
+	return( DoLockDoor( pDoor, ubKeyID ) );
 }
 
 
