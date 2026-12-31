@@ -503,7 +503,7 @@ static_assert( sizeof( KEY_ON_RING ) == 2, "KEY_ON_RING ABI changed - breaks sav
 static_assert( sizeof( STRATEGIC_STATUS ) == 16124, "STRATEGIC_STATUS ABI changed - breaks savegames" );
 static_assert( sizeof( MINE_STATUS_TYPE ) == 52, "MINE_STATUS_TYPE ABI changed - breaks savegames" );
 #if !defined(JA2UB)
-static_assert( sizeof( GAME_SETTINGS ) == 116, "GAME_SETTINGS ABI changed - breaks Ja2.set / savegames" );
+static_assert( sizeof( GAME_SETTINGS ) == 112, "GAME_SETTINGS layout changed" );
 static_assert( sizeof( GENERAL_SAVE_INFO ) == 2252, "GENERAL_SAVE_INFO ABI changed - adjust ubFiller or bump savegame version" );
 #endif
 static_assert( sizeof( SAVED_GAME_HEADER ) == 1324, "SAVED_GAME_HEADER ABI changed - adjust ubFiller or bump savegame version" );

@@ -431,13 +431,13 @@ void NCTHCalculator::CalcAimCTH()
 	FLOAT fAimChance = CalcAimAttributeBonus();
 	if (gfLogCTH) DebugCTHInfo(String("aim chance %.2f", fAimChance));
 
-	// sevenfm: improve aiming at close range
-	if (gGameSettings.fOptions[TOPTION_EXTRA_CLOSE_AIM] &&
+	// sevenfm_AI: improve aiming at close range using [Extended Options] NCTH_CLOSE_AIM_BONUS
+	if (gGameExternalOptions.ubNCTHCloseAimBonus > 0 &&
 		!m_pSoldier->InShock() &&
 		fAimChance < 100 &&
 		m_iRange < (INT32)gGameCTHConstants.NORMAL_SHOOTING_DISTANCE * 2)
 	{
-		FLOAT iCloseAimBonus = 50;
+		FLOAT iCloseAimBonus = (FLOAT)gGameExternalOptions.ubNCTHCloseAimBonus;
 
 		// linear scaling down to zero beyond NORMAL_SHOOTING_DISTANCE
 		if (m_iRange > (INT32)gGameCTHConstants.NORMAL_SHOOTING_DISTANCE)

@@ -236,7 +236,6 @@ BOOLEAN LoadGameSettings()
 		gGameSettings.fOptions[TOPTION_SHOW_BURIED_ITEMS]			    = iniReader.ReadBoolean("JA2 Game Settings", "TOPTION_SHOW_BURIED_ITEMS", FALSE, FALSE);
 		gGameSettings.fOptions[TOPTION_SHOW_EXTRA_ICONS]				= iniReader.ReadBoolean("JA2 Game Settings", "TOPTION_SHOW_EXTRA_ICONS", FALSE, FALSE);
 		gGameSettings.fOptions[TOPTION_W_INSTANT_LOOK]					= iniReader.ReadBoolean("JA2 Game Settings", "TOPTION_W_INSTANT_LOOK", FALSE, FALSE);
-		gGameSettings.fOptions[TOPTION_EXTRA_CLOSE_AIM]					= iniReader.ReadBoolean("JA2 Game Settings", "TOPTION_EXTRA_CLOSE_AIM", FALSE, FALSE);
 		gGameSettings.fOptions[TOPTION_BULLET_HIT_CORPSE]				= iniReader.ReadBoolean("JA2 Game Settings", "TOPTION_BULLET_HIT_CORPSE", TRUE, FALSE);
 		//gGameSettings.fOptions[TOPTION_WHITE_NIGHT]						= iniReader.ReadBoolean("JA2 Game Settings", "TOPTION_WHITE_NIGHT"						, FALSE, FALSE);
 
@@ -468,7 +467,6 @@ BOOLEAN	SaveGameSettings()
 		settings << "TOPTION_SHOW_BURIED_ITEMS				  = " << (gGameSettings.fOptions[TOPTION_SHOW_BURIED_ITEMS] ? "TRUE" : "FALSE") << endl;
 		settings << "TOPTION_SHOW_EXTRA_ICONS				  = " << (gGameSettings.fOptions[TOPTION_SHOW_EXTRA_ICONS] ? "TRUE" : "FALSE") << endl;
 		settings << "TOPTION_W_INSTANT_LOOK					  = " << (gGameSettings.fOptions[TOPTION_W_INSTANT_LOOK] ? "TRUE" : "FALSE") << endl;
-		settings << "TOPTION_EXTRA_CLOSE_AIM				  = " << (gGameSettings.fOptions[TOPTION_EXTRA_CLOSE_AIM] ? "TRUE" : "FALSE") << endl;
 		settings << "TOPTION_BULLET_HIT_CORPSE				  = " << (gGameSettings.fOptions[TOPTION_BULLET_HIT_CORPSE] ? "TRUE" : "FALSE") << endl;
 		//settings << "TOPTION_WHITE_NIGHT					  = " << (gGameSettings.fOptions[TOPTION_WHITE_NIGHT]						? "TRUE" : "FALSE") << endl;
 		settings << "TOPTION_CHEAT_MODE_OPTIONS_HEADER        = " << (gGameSettings.fOptions[TOPTION_CHEAT_MODE_OPTIONS_HEADER]			?    "TRUE" : "FALSE" ) << endl;
@@ -642,7 +640,6 @@ void InitGameSettings()
 	gGameSettings.fOptions[TOPTION_SHOW_BURIED_ITEMS]					= FALSE;
 	gGameSettings.fOptions[TOPTION_SHOW_EXTRA_ICONS]					= FALSE;
 	gGameSettings.fOptions[TOPTION_W_INSTANT_LOOK]						= FALSE;
-	gGameSettings.fOptions[TOPTION_EXTRA_CLOSE_AIM]						= FALSE;
 	gGameSettings.fOptions[TOPTION_BULLET_HIT_CORPSE]					= TRUE;
 	
 	// arynn: Cheat/Debug Menu
@@ -2333,7 +2330,8 @@ void LoadGameExternalOptions()
 
 	gGameExternalOptions.ubNCTHHeadPenalty			= iniReader.ReadInteger("Extended Options", "NCTH_HEAD_PENALTY", 0, 0, 100);
 	gGameExternalOptions.fNCTHSqrtDistance			= iniReader.ReadBoolean("Extended Options", "NCTH_SQRT_DISTANCE", false, false);
-	//gGameExternalOptions.fNCTHCloseRangeAimBonus	= iniReader.ReadBoolean("Extended Options", "NCTH_CLOSE_RANGE_AIM_BONUS", false, false);
+	// sevenfm_AI: close-range aiming bonus (0..100, default 50; 0 disables)
+	gGameExternalOptions.ubNCTHCloseAimBonus		= (UINT8)iniReader.ReadInteger("Extended Options", "NCTH_CLOSE_AIM_BONUS", 50, 0, 100);
 	gGameExternalOptions.fNCTHPreRecoil				= iniReader.ReadBoolean("Extended Options", "NCTH_PRE_RECOIL", false, false);
 	gGameExternalOptions.fRedTracer					= iniReader.ReadBoolean("Extended Options", "RED_TRACER", false, false);
 	gGameExternalOptions.fNWSS						= iniReader.ReadBoolean("Extended Options", "NWSS", false, false);

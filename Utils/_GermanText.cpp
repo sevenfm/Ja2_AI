@@ -5802,7 +5802,6 @@ STR16 zOptionsToggleText[] =
 	L"Show buried mines",	//TODO.Translate
 	L"Extra face icons",	//TODO.Translate
 	L"Raise weapon with [W]", //TODO.Translate
-	L"Better aim at close range", //TODO.Translate
 	L"Bullets hit corpse",	//TODO.Translate
 	//L"White Nights",
 	L"--Cheat Mode Options--",				// TOPTION_CHEAT_MODE_OPTIONS_HEADER,
@@ -5946,7 +5945,6 @@ STR16	zOptionsScreenHelpText[] =
 	L"When ON, will show buried mines with red outline for enemy, orange outline for player mines",	//TODO.Translate
 	L"When ON, will show extra icons on merc's portrait",	//TODO.Translate
 	L"When ON, pressing |W make selected merc raise weapon, next |W press will change scope mode\n|A|l|t+|W raises weapon to alt stance",	//TODO.Translate
-	L"When ON, will add aiming bonus at close range when soldier is not in shock (NCTH only)",	//TODO.Translate
 	L"When ON, bullets can actually hit corpse and stop, making corpse work like cover",	//TODO.Translate
 	//L"When ON, will make nights visually brighter, without changing the ingame light values",
 	L"(text not rendered)TOPTION_CHEAT_MODE_OPTIONS_HEADER",

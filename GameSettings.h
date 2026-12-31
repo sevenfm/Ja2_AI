@@ -133,7 +133,6 @@ enum
 	TOPTION_SHOW_BURIED_ITEMS,
 	TOPTION_SHOW_EXTRA_ICONS,
 	TOPTION_W_INSTANT_LOOK,
-	TOPTION_EXTRA_CLOSE_AIM,
 	TOPTION_BULLET_HIT_CORPSE,
 	//TOPTION_WHITE_NIGHT,
 
@@ -1549,7 +1548,8 @@ typedef struct
 	// NCTH
 	UINT8	ubNCTHHeadPenalty;
 	BOOLEAN fNCTHSqrtDistance;
-	//BOOLEAN fNCTHCloseRangeAimBonus;
+	// sevenfm_AI: close-range aiming bonus (0..100, default 50; 0 disables)
+	UINT8	ubNCTHCloseAimBonus;
 	BOOLEAN fNCTHPreRecoil;
 
 	//BOOLEAN fAllowInstantDeath;
