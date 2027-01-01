@@ -674,14 +674,46 @@ void HandleTBReload( void )
 {
 	AutoReload( MercPtrs[ gusSelectedSoldier ] );
 }
+
+// sevenfm_AI: refill a magazine from a stacked ammo source without deleting remaining stacked magazines (ported from 1dot13)
+static BOOLEAN RefillMagazineFromStack( OBJECTTYPE &mags, UINT16 index, OBJECTTYPE &source )
+{
+	if ( &mags == &source )
+		return FALSE;
+
+	const MAGTYPE &target = Magazine[Item[mags.usItem].ubClassIndex];
+	const MAGTYPE &ammo = Magazine[Item[source.usItem].ubClassIndex];
+	if ( target.ubCalibre != ammo.ubCalibre || target.ubAmmoType != ammo.ubAmmoType )
+		return FALSE;
+
+	UINT16 &shots = mags[index]->data.ubShotsLeft;
+	while ( shots < target.ubMagSize && source.ubNumberOfObjects > 0 )
+	{
+		UINT16 &available = source[0]->data.ubShotsLeft;
+		const UINT16 bullets = min( (UINT16)(target.ubMagSize - shots), available );
+		shots += bullets;
+		available -= bullets;
+
+		fCharacterInfoPanelDirty = TRUE;
+		fInterfacePanelDirty = DIRTYLEVEL2;
+
+		if ( available )
+			break;
+		if ( source.ubNumberOfObjects == 1 )
+			return TRUE;
+		if ( !source.RemoveObjectAtIndex( 0 ) )
+			break;
+	}
+	return FALSE;
+}
+
 void HandleTBReloadAll( void )
 {
 	if (!(gTacticalStatus.fEnemyInSector))
 	{
 		SOLDIERTYPE	*pTeamSoldier;
 		UINT8		bLoop;
-		UINT16		bullets;
-		OBJECTTYPE *pGun, *pAmmo, *pAmmoMags;
+		OBJECTTYPE *pAmmo, *pAmmoMags;
 
 		// Search for soldier
 		for (bLoop = gTacticalStatus.Team[OUR_TEAM].bFirstID, pTeamSoldier = MercPtrs[bLoop]; bLoop <= gTacticalStatus.Team[OUR_TEAM].bLastID; bLoop++, pTeamSoldier++)
@@ -694,7 +726,7 @@ void HandleTBReloadAll( void )
 				{
 					if ((Item[pTeamSoldier->inv[bLoop2].usItem].usItemClass & (IC_GUN | IC_LAUNCHER)))
 					{
-						pGun = &(pTeamSoldier->inv[bLoop2]);
+						OBJECTTYPE *pGun = &(pTeamSoldier->inv[bLoop2]);
 						//if magazine is not full
 						if ((*pGun)[0]->data.gun.ubGunShotsLeft < GetMagSize(pGun))
 						{
@@ -764,28 +796,11 @@ void HandleTBReloadAll( void )
 										{
 											pAmmo = &(gWorldItems[uiLoop].object);
 
-											if (Magazine[Item[pAmmoMags->usItem].ubClassIndex].ubCalibre == Magazine[Item[pAmmo->usItem].ubClassIndex].ubCalibre) // same calibre
-											{
-												// same ammo type
-												if (Magazine[Item[pAmmoMags->usItem].ubClassIndex].ubAmmoType == Magazine[Item[pAmmo->usItem].ubClassIndex].ubAmmoType)
-												{
-													bullets = Magazine[Item[pAmmoMags->usItem].ubClassIndex].ubMagSize - (*pAmmoMags)[stackMag]->data.ubShotsLeft;
+											if ( RefillMagazineFromStack( *pAmmoMags, stackMag, *pAmmo ) )
+												RemoveItemFromPool(gWorldItems[uiLoop].sGridNo, uiLoop, gWorldItems[uiLoop].ubLevel);
 
-													if ((*pAmmo)[0]->data.ubShotsLeft < bullets)
-														bullets = (*pAmmo)[0]->data.ubShotsLeft;
-
-													(*pAmmoMags)[stackMag]->data.ubShotsLeft += bullets;
-													(*pAmmo)[0]->data.ubShotsLeft -= bullets;
-
-													fCharacterInfoPanelDirty = TRUE;
-													fInterfacePanelDirty = DIRTYLEVEL2;
-												}
-
-												if ((*pAmmo)[0]->data.ubShotsLeft == 0)
-												{
-													RemoveItemFromPool(gWorldItems[uiLoop].sGridNo, uiLoop, gWorldItems[uiLoop].ubLevel);
-												}
-											}
+											if ( (*pAmmoMags)[stackMag]->data.ubShotsLeft >= Magazine[Item[pAmmoMags->usItem].ubClassIndex].ubMagSize )
+												break;
 										}
 									}
 								}
@@ -800,34 +815,23 @@ void HandleTBReloadAll( void )
 										{
 											pAmmo = &(pTeamSoldier->inv[uiLoop]);
 
-											if (Magazine[Item[pAmmoMags->usItem].ubClassIndex].ubCalibre == Magazine[Item[pAmmo->usItem].ubClassIndex].ubCalibre) // same calibre
-											{
-												// same ammo type
-												if (Magazine[Item[pAmmoMags->usItem].ubClassIndex].ubAmmoType == Magazine[Item[pAmmo->usItem].ubClassIndex].ubAmmoType)
-												{
-													bullets = Magazine[Item[pAmmoMags->usItem].ubClassIndex].ubMagSize - (*pAmmoMags)[stackMag]->data.ubShotsLeft;
+											if ( RefillMagazineFromStack( *pAmmoMags, stackMag, *pAmmo ) )
+												DeleteObj(pAmmo);
 
-													if ((*pAmmo)[0]->data.ubShotsLeft < bullets)
-														bullets = (*pAmmo)[0]->data.ubShotsLeft;
-
-													(*pAmmoMags)[stackMag]->data.ubShotsLeft += bullets;
-													(*pAmmo)[0]->data.ubShotsLeft -= bullets;
-
-													fCharacterInfoPanelDirty = TRUE;
-													fInterfacePanelDirty = DIRTYLEVEL2;
-												}
-
-												if ((*pAmmo)[0]->data.ubShotsLeft == 0)
-													DeleteObj(pAmmo);
-											}
+											if ( (*pAmmoMags)[stackMag]->data.ubShotsLeft >= Magazine[Item[pAmmoMags->usItem].ubClassIndex].ubMagSize )
+												break;
 										}
 									}
 								}
 							}
 						}
-						if (IsWeaponAttached(pGun, IC_GUN))
+					}
+					// sevenfm_AI: check attached guns on current merc's own weapons (ported from 1dot13)
+					else if (Item[pTeamSoldier->inv[bLoop2].usItem].usItemClass & (IC_GUN | IC_LAUNCHER))
+					{
+						OBJECTTYPE *pGun2 = FindAttachedWeapon(&pTeamSoldier->inv[bLoop2], IC_GUN);
+						if (pGun2 != NULL)
 						{
-							OBJECTTYPE *pGun2 = FindAttachedWeapon(pGun, IC_GUN);
 							if ((*pGun2)[0]->data.gun.ubGunShotsLeft < GetMagSize(pGun2))
 							{
 								// Search for ammo in sector
@@ -860,8 +864,9 @@ void HandleTBReloadAll( void )
 									}
 								}
 							}
-							//CHRISL: if not enough ammo in sector, reload using ammo carried in inventory
-							if ((*pGun2)[0]->data.gun.ubGunShotsLeft < GetMagSize(pGun2))
+							// AutoReload operates on the weapon in hand.
+							if ((*pGun2)[0]->data.gun.ubGunShotsLeft < GetMagSize(pGun2) &&
+								pGun2 == pTeamSoldier->GetUsedWeapon(&pTeamSoldier->inv[HANDPOS]))
 							{
 								AutoReload(pTeamSoldier);
 							}

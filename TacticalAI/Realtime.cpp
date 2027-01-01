@@ -73,6 +73,19 @@ void RTHandleAI( SOLDIERTYPE * pSoldier )
 	if( pSoldier->IsPOW() )
 		return;
 
+	// sevenfm_AI: process off-map scheduled civilians directly without running normal hazard/wait AI off-map (ported from 1dot13)
+	if ( !pSoldier->bInSector && ACTING_ON_SCHEDULE( pSoldier ) )
+	{
+		if ( gTacticalStatus.uiFlags & ENGAGED_IN_CONV )
+			return;
+
+		const INT8 bAction = DecideActionSchedule( pSoldier );
+		if ( !pSoldier->bInSector || bAction == AI_ACTION_NONE )
+			return;
+
+		pSoldier->aiData.bAction = bAction;
+	}
+
 	// if man has nothing to do
 	if (pSoldier->aiData.bAction == AI_ACTION_NONE)
 	{

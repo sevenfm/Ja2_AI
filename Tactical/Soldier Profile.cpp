@@ -1694,6 +1694,16 @@ SOLDIERTYPE *ChangeSoldierTeam( SOLDIERTYPE *pSoldier, UINT8 ubTeam )
 
 	sOldGridNo = pSoldier->sGridNo;
 
+	// sevenfm_AI: preserve all camouflage values across team changes (ported from 1dot13)
+	const INT8 jungle = pSoldier->bCamo;
+	const INT8 urban = pSoldier->urbanCamo;
+	const INT8 desert = pSoldier->desertCamo;
+	const INT8 snow = pSoldier->snowCamo;
+	const INT8 wornJungle = pSoldier->wornCamo;
+	const INT8 wornUrban = pSoldier->wornUrbanCamo;
+	const INT8 wornDesert = pSoldier->wornDesertCamo;
+	const INT8 wornSnow = pSoldier->wornSnowCamo;
+
 	// Remove him from the game!
 	InternalTacticalRemoveSoldier( ubID, FALSE );
 
@@ -1742,13 +1752,12 @@ SOLDIERTYPE *ChangeSoldierTeam( SOLDIERTYPE *pSoldier, UINT8 ubTeam )
 		// added by SANDRO - insta-healable injury zero on soldier creation
 		pNewSoldier->iHealableInjury = pSoldier->iHealableInjury; 
 		
-		// WANNE: Fix a vanilla bug: When a soldier changed team (e.g. getting hostile), he lost his camouflage.
-		// Fixed by Tron (Stracciatella): Revision: 7055
-		pNewSoldier->bCamo													= pSoldier->bCamo;
-		if (pNewSoldier->bCamo != 0)
-		{
-			pNewSoldier->CreateSoldierPalettes();
-		}
+		// sevenfm_AI: track camouflage and stealth palette state across inventory copy (Ja2_AI stealth threshold >= 65; ported from 1dot13)
+		const BOOLEAN fRestoreCamo = (
+			jungle || urban || desert || snow || wornJungle || wornUrban || wornDesert || wornSnow ||
+			pNewSoldier->bCamo || pNewSoldier->urbanCamo || pNewSoldier->desertCamo || pNewSoldier->snowCamo ||
+			pNewSoldier->wornCamo || pNewSoldier->wornUrbanCamo || pNewSoldier->wornDesertCamo || pNewSoldier->wornSnowCamo ) ? TRUE : FALSE;
+		const BOOLEAN fHadStealthPalette = ( GetWornStealth( pNewSoldier ) >= 65 ) ? TRUE : FALSE;
 
 		// 0verhaul:  Need to pass certain flags over.  COWERING is one of them.  Others to be determined.
 		
@@ -1785,6 +1794,24 @@ SOLDIERTYPE *ChangeSoldierTeam( SOLDIERTYPE *pSoldier, UINT8 ubTeam )
 					}
 				}
 			}
+		}
+
+		// sevenfm_AI: restore camouflage values and refresh stealth/camo palettes after inventory copy (ported from 1dot13)
+		if ( fRestoreCamo )
+		{
+			pNewSoldier->bCamo = jungle;
+			pNewSoldier->urbanCamo = urban;
+			pNewSoldier->desertCamo = desert;
+			pNewSoldier->snowCamo = snow;
+			pNewSoldier->wornCamo = wornJungle;
+			pNewSoldier->wornUrbanCamo = wornUrban;
+			pNewSoldier->wornDesertCamo = wornDesert;
+			pNewSoldier->wornSnowCamo = wornSnow;
+		}
+
+		if ( fRestoreCamo || fHadStealthPalette != ((GetWornStealth( pNewSoldier ) >= 65) ? TRUE : FALSE) )
+		{
+			pNewSoldier->CreateSoldierPalettes();
 		}
 
 		// OK, loop through all active merc slots, change
@@ -2466,6 +2493,8 @@ SOLDIERTYPE * SwapLarrysProfiles( SOLDIERTYPE * pSoldier )
 	pNewProfile->bExpLevelDelta = gMercProfiles[ubSrcProfile].bExpLevelDelta;
 
 	pNewProfile->bLife = gMercProfiles[ubSrcProfile].bLife;
+	// sevenfm_AI: carry maximum health across Larry profile swap (ported from 1dot13)
+	pNewProfile->bLifeMax = gMercProfiles[ubSrcProfile].bLifeMax;
 	pNewProfile->bAgility = gMercProfiles[ubSrcProfile].bAgility;
 	pNewProfile->bDexterity = gMercProfiles[ubSrcProfile].bDexterity;
 	pNewProfile->bStrength = gMercProfiles[ubSrcProfile].bStrength;
@@ -2488,17 +2517,18 @@ SOLDIERTYPE * SwapLarrysProfiles( SOLDIERTYPE * pSoldier )
 	// replace profile in group
 	ReplaceSoldierProfileInPlayerGroup( pSoldier->ubGroupID, ubSrcProfile, ubDestProfile );
 
-	pSoldier->stats.bStrength =			pNewProfile->bStrength + pNewProfile->bStrengthDelta;
-	pSoldier->stats.bDexterity =		pNewProfile->bDexterity + pNewProfile->bDexterityDelta;
-	pSoldier->stats.bAgility =			pNewProfile->bAgility + pNewProfile->bAgilityDelta;
-	pSoldier->stats.bWisdom =			pNewProfile->bWisdom + pNewProfile->bWisdomDelta;
-	pSoldier->stats.bExpLevel =			pNewProfile->bExpLevel + pNewProfile->bExpLevelDelta;
-	pSoldier->stats.bLeadership =		pNewProfile->bLeadership + pNewProfile->bLeadershipDelta;
+	// sevenfm_AI: profile stats already include gained points; do not double-count deltas (ported from 1dot13)
+	pSoldier->stats.bStrength =			pNewProfile->bStrength;
+	pSoldier->stats.bDexterity =		pNewProfile->bDexterity;
+	pSoldier->stats.bAgility =			pNewProfile->bAgility;
+	pSoldier->stats.bWisdom =			pNewProfile->bWisdom;
+	pSoldier->stats.bExpLevel =			pNewProfile->bExpLevel;
+	pSoldier->stats.bLeadership =		pNewProfile->bLeadership;
 
-	pSoldier->stats.bMarksmanship =		pNewProfile->bMarksmanship + pNewProfile->bMarksmanshipDelta;
-	pSoldier->stats.bMechanical =		pNewProfile->bMechanical + pNewProfile->bMechanicDelta;
-	pSoldier->stats.bMedical =			pNewProfile->bMedical + pNewProfile->bMedicalDelta;
-	pSoldier->stats.bExplosive =		pNewProfile->bExplosive + pNewProfile->bExplosivesDelta;
+	pSoldier->stats.bMarksmanship =		pNewProfile->bMarksmanship;
+	pSoldier->stats.bMechanical =		pNewProfile->bMechanical;
+	pSoldier->stats.bMedical =			pNewProfile->bMedical;
+	pSoldier->stats.bExplosive =		pNewProfile->bExplosive;
 	
 	if ( pSoldier->ubProfile == LARRY_DRUNK )
 	{

@@ -8,6 +8,7 @@
 #include "Weapons.h"
 #include "NPC.h"
 #include "Soldier Functions.h"
+#include "Soldier Add.h"
 #include "worldman.h"
 #include "Scheduling.h"
 #include "Message.h"
@@ -464,18 +465,39 @@ INT8 DecideActionSchedule( SOLDIERTYPE * pSoldier )
 		switch( pSoldier->bAIScheduleProgress )
 		{
 		case 0:
-			sX = CenterX( pSoldier->sOffWorldGridNo );
-			sY = CenterY( pSoldier->sOffWorldGridNo );
-			pSoldier->EVENT_SetSoldierPosition( sX, sY );
+		{
+			// sevenfm_AI: validate return tile, avoid occupied tiles, and finish entry if already at destination (ported from 1dot13)
+			INT32 sEntryGridNo = TileIsOutOfBounds( pSoldier->sOffWorldGridNo ) ? usGridNo1 : pSoldier->sOffWorldGridNo;
+			if ( TileIsOutOfBounds( sEntryGridNo ) )
+			{
+				DoneScheduleAction( pSoldier );
+				return( AI_ACTION_NONE );
+			}
+
+			const UINT8 ubOccupant = WhoIsThere2( sEntryGridNo, pSoldier->pathing.bLevel );
+			if ( ubOccupant != NOBODY && ubOccupant != pSoldier->ubID )
+			{
+				UINT8 ubDirection;
+				sEntryGridNo = FindGridNoFromSweetSpot( pSoldier, sEntryGridNo, 5, &ubDirection );
+				if ( TileIsOutOfBounds( sEntryGridNo ) || !GridNoOnVisibleWorldTile( sEntryGridNo ) )
+				{
+					// Leave the schedule pending and try again when there is room.
+					return( AI_ACTION_NONE );
+				}
+			}
+
+			sX = CenterX( sEntryGridNo );
+			sY = CenterY( sEntryGridNo );
+			pSoldier->EVENT_SetSoldierPositionForceDelete( (FLOAT)sX, (FLOAT)sY );
 			pSoldier->bInSector = TRUE;
 			MoveSoldierFromAwayToMercSlot( pSoldier );
-			pSoldier->aiData.usActionData = usGridNo1;
 			pSoldier->bAIScheduleProgress++;
-			pSoldier->sAbsoluteFinalDestination = pSoldier->aiData.usActionData;
-			return( AI_ACTION_SCHEDULE_MOVE );
+		}
+		// Fall through. The entry tile may already be the scheduled destination.
 		case 1:
 			if (pSoldier->sGridNo == usGridNo1)
 			{
+				pSoldier->sAbsoluteFinalDestination = NOWHERE;
 				DoneScheduleAction( pSoldier );
 
 				if (!TileIsOutOfBounds(pSoldier->sGridNo))

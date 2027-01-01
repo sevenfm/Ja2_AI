@@ -4278,7 +4278,8 @@ BOOLEAN  ChangeZipperStatus(SOLDIERTYPE *pSoldier, BOOLEAN newStatus)
 	INT8	bNewStance;
 
 	//Set AP cost based on what we're doing
-	sAPCost = (newStatus) ? APBPConstants[AP_CLOSE_ZIPPER] : APBPConstants[AP_OPEN_ZIPPER];
+	// sevenfm_AI: charge AP_OPEN_ZIPPER when opening backpack and AP_CLOSE_ZIPPER when closing (ported from 1dot13)
+	sAPCost = newStatus ? APBPConstants[AP_OPEN_ZIPPER] : APBPConstants[AP_CLOSE_ZIPPER];
 		// SANDRO - ambidextrous bonus to handle things faster
 	if ( HAS_SKILL_TRAIT( pSoldier, AMBIDEXTROUS_NT ) )
 		sAPCost = (INT16)(((FLOAT)sAPCost * (FLOAT)(100 - gSkillTraitValues.ubAMWorkBackpackAPsReduction) / 100.0f) + 0.5f);

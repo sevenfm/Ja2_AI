@@ -553,7 +553,8 @@ INT32	AddRottingCorpse(ROTTING_CORPSE_DEFINITION *pCorpseDef)
 	AniParams.uiFlags = ANITILE_CACHEDTILE | ANITILE_PAUSED | ANITILE_OPTIMIZEFORSLOWMOVING | ANITILE_ANIMATE_Z | ANITILE_ERASEITEMFROMSAVEBUFFFER | uiDirectionUseFlag;
 
 	// use the x,y coordinates provided in the definition when adding a corpse
-	if (pCorpse->def.usFlags |= ROTTING_CORPSE_USE_XY_PROVIDED)
+	// sevenfm_AI: test flag instead of setting it (ported from 1dot13)
+	if (pCorpse->def.usFlags & ROTTING_CORPSE_USE_XY_PROVIDED)
 	{
 		AniParams.sX = (INT16)pCorpse->def.dXPos;
 		AniParams.sY = (INT16)pCorpse->def.dYPos;

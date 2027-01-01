@@ -804,6 +804,10 @@ void AutoProcessSchedule( SCHEDULENODE *pSchedule, INT32 index )
 			pSoldier->aiData.sPatrolGrid[0] = pSchedule->usData1[ index ];
 			break;
 		case SCHEDULE_ACTION_LEAVESECTOR:
+			// sevenfm_AI: skip OOB civilians and free tile when staying in place (ported from 1dot13)
+			if ( TileIsOutOfBounds( pSoldier->sGridNo ) )
+				break;
+
 			sGridNo = FindNearbyPointOnEdgeOfMap( pSoldier, &bDirection );
 			if (!TileIsOutOfBounds(sGridNo))
 			{
@@ -822,8 +826,9 @@ void AutoProcessSchedule( SCHEDULENODE *pSchedule, INT32 index )
 				}
 				else
 				{
-					// Stay in place
+					// Stay in place, but free the tile while the civilian is away.
 					sGridNo = pSoldier->sGridNo;
+					pSoldier->RemoveSoldierFromGridNo( );
 				}
 			}
 

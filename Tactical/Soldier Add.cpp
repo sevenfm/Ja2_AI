@@ -1226,6 +1226,12 @@ BOOLEAN InternalAddSoldierToSector( UINT8 ubID, BOOLEAN fCalculateDirection, BOO
 			// Guy is NOT "in sector"
 			pSoldier->bInSector = FALSE;
 
+			// sevenfm_AI: keep scheduled civilians off-grid on save load so return tile stays free (ported from 1dot13)
+			if ( (gTacticalStatus.uiFlags & LOADING_SAVED_GAME) && pSoldier->bTeam == CIV_TEAM && pSoldier->ubScheduleID )
+			{
+				pSoldier->sGridNo = NOWHERE;
+				return TRUE;
+			}
 		}
 		else
 		{

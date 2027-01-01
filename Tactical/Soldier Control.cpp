@@ -4672,7 +4672,11 @@ BOOLEAN SOLDIERTYPE::EVENT_InternalGetNewSoldierPath( INT32 sDestGridNo, UINT16 
 		// Only if we were standing!
 		if ( usAnimState != INVALID_ANIMATION && gAnimControl[ this->usAnimState ].ubEndHeight == ANIM_STAND )
 		{
-			this->EVENT_InitNewSoldierAnim( usAnimState, 0, FALSE );
+			// sevenfm_AI: keep reverse movement order when lowering a weapon in shallow water (ported from 1dot13)
+			const BOOLEAN fKeepReverse = (fFromUI && this->bReverse && usMoveAnimState == WALKING) ? TRUE : FALSE;
+			if ( this->EVENT_InitNewSoldierAnim( usAnimState, 0, FALSE ) && fKeepReverse )
+				this->bReverse = TRUE;
+
 			this->usPendingAnimation = usMoveAnimState;
 		}
 		else

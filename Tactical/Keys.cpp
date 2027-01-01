@@ -378,8 +378,8 @@ BOOLEAN AttemptToCrowbarLock( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 			// STR GAIN - Damaged a lock by prying
 			StatChange( pSoldier, STRAMT, 1, FALSE );
 
-			// we came close... so do some damage to the lock
-			pDoor->bLockDamage += (INT8) (10 + iResult);
+			// sevenfm_AI: saturate bLockDamage at 127 so signed INT8 cannot wrap negative (ported from 1dot13)
+			pDoor->bLockDamage = (INT8)__min( 127, (INT32)pDoor->bLockDamage + 10 + iResult );
 		}
 		/*else if ( iResult > -40 && pSoldier->sGridNo != pSoldier->sSkillCheckGridNo )
 		{
@@ -473,8 +473,8 @@ BOOLEAN AttemptToSmashDoor( SOLDIERTYPE * pSoldier, DOOR * pDoor )
 			// STR GAIN - Damaged a lock by kicking
 			StatChange( pSoldier, STRAMT, 1, FALSE );
 
-			// we came close... so do some damage to the lock
-			pDoor->bLockDamage += (INT8) (10 + iResult);
+			// sevenfm_AI: saturate bLockDamage at 127 so signed INT8 cannot wrap negative (ported from 1dot13)
+			pDoor->bLockDamage = (INT8)__min( 127, (INT32)pDoor->bLockDamage + 10 + iResult );
 		}
 		/*else if ( iResult > -40 && pSoldier->sGridNo != pSoldier->sSkillCheckGridNo )
 		{

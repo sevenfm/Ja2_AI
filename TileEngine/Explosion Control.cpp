@@ -995,6 +995,27 @@ BOOLEAN ExplosiveDamageStructureAtGridNo( STRUCTURE * pCurrent, STRUCTURE **ppNe
 					}
 				}
 
+				// sevenfm_AI: remove non-structure wall decals (signs) when a blast destroys their wire fence (ported from 1dot13)
+				if ( fContinue == TRUE && (pBase->fFlags & STRUCTURE_WIREFENCE) &&
+					!FindStructure( sBaseGridNo, STRUCTURE_WALLSTUFF ) )
+				{
+					LEVELNODE *pDecal = gpWorldLevelData[ sBaseGridNo ].pStructHead;
+					while ( pDecal )
+					{
+						LEVELNODE *pNext = pDecal->pNext;
+						UINT32 uiType;
+						if ( !pDecal->pStructureData && GetTileType( pDecal->usIndex, &uiType ) &&
+							((uiType >= FIRSTWALLDECAL && uiType <= FOURTHWALLDECAL) ||
+							 (uiType >= FIFTHWALLDECAL && uiType <= EIGTHWALLDECAL)) )
+						{
+							ApplyMapChangesToMapTempFile( TRUE );
+							RemoveStructFromLevelNode( sBaseGridNo, pDecal );
+							ApplyMapChangesToMapTempFile( FALSE );
+						}
+						pDecal = pNext;
+					}
+				}
+
 				// OK, Check if this is a wall, then search and change other walls based on this
 				if ( pCurrent->fFlags & STRUCTURE_WALLSTUFF )
 				{
