@@ -553,8 +553,8 @@ void MercDailyUpdate()
 						pProfile->ubMiscFlags3 |= PROFILE_MISC_FLAG3_PLAYER_HAD_CHANCE_TO_HIRE;
 					}
 				}
-				// tais: disable mercs being on assignment
-				if (Random(100) < uiChance && gGameExternalOptions.fMercsOnAssignment < 2)
+				// sevenfm_AI: do not overwrite MERC_IS_DEAD if merc was killed elsewhere above (ported from 1dot13)
+				if (pProfile->bMercStatus != MERC_IS_DEAD && Random(100) < uiChance && gGameExternalOptions.fMercsOnAssignment < 2)
 				{
 					pProfile->bMercStatus = MERC_WORKING_ELSEWHERE;
 					pProfile->uiDayBecomesAvailable = 1 + Random(6 + (pProfile->bExpLevel / 2) );		// 1-(6 to 11) days

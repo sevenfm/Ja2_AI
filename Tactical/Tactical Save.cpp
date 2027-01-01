@@ -1369,6 +1369,9 @@ BOOLEAN LoadCurrentSectorsInformationFromTempItemsFile()
 {
 	BOOLEAN fUsedTempFile = FALSE;
 
+	// sevenfm_AI: reset meanwhile guard so a discarded cutscene cannot skip the next sector save (ported from 1dot13)
+	gfWasInMeanwhile = FALSE;
+
 	//
 	// Load in the sectors ITems
 	//
@@ -1783,6 +1786,8 @@ BOOLEAN RetrieveTempFileFromSavedGame( HWFILE hFile, UINT32 uiType, INT16 sMapX,
 //Deletes the Temp map Directory
 BOOLEAN InitTacticalSave( BOOLEAN fCreateTempDir )
 {
+	// sevenfm_AI: reset meanwhile guard on tactical save init (ported from 1dot13)
+	gfWasInMeanwhile = FALSE;
 	EraseDirectory( MAPS_DIR );
 	if( fCreateTempDir )
 	{

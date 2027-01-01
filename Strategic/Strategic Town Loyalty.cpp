@@ -792,8 +792,8 @@ void HandleTownLoyaltyForNPCRecruitment( SOLDIERTYPE *pSoldier )
 	// get town id civilian
 	bTownId = GetTownIdForSector( pSoldier->sSectorX, pSoldier->sSectorY );
 
-	// is the merc currently in their home town?
-	if( bTownId == gMercProfiles[ pSoldier->ubProfile ].bTown )
+	// sevenfm_AI: skip hometown loyalty bonus when recruited outside towns (ported from 1dot13)
+	if( bTownId != BLANK_SECTOR && bTownId == gMercProfiles[ pSoldier->ubProfile ].bTown )
 	{
 		// yep, value of loyalty bonus depends on his importance to this to town
 		uiLoyaltyValue = MULTIPLIER_LOCAL_RPC_HIRED * gMercProfiles[ pSoldier->ubProfile ].bTownAttachment;

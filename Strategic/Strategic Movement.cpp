@@ -1922,7 +1922,8 @@ void GroupArrivedAtSector( UINT8 ubGroupID, BOOLEAN fCheckForBattle, BOOLEAN fNe
 			}
 			else
 			{
-				if( HandleHeliEnteringSector( pVehicleList[ iVehId ].sSectorX, pVehicleList[ iVehId ].sSectorY ) == TRUE )
+				// sevenfm_AI: pass fNeverLeft to HandleHeliEnteringSector (ported from 1dot13)
+				if( HandleHeliEnteringSector( pVehicleList[ iVehId ].sSectorX, pVehicleList[ iVehId ].sSectorY, fNeverLeft ) == TRUE )
 				{
 					// helicopter destroyed
 					fGroupDestroyed = TRUE;

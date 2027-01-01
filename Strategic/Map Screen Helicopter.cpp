@@ -651,13 +651,14 @@ BOOLEAN RemoveSoldierFromHelicopter( SOLDIERTYPE *pSoldier )
 
 
 
-BOOLEAN HandleHeliEnteringSector( INT16 sX, INT16 sY )
+// sevenfm_AI: skip SAM attacks, enemy spotting, and travel cost when route is cancelled before leaving (ported from 1dot13)
+BOOLEAN HandleHeliEnteringSector( INT16 sX, INT16 sY, BOOLEAN fNeverLeft )
 {
 	UINT8 ubNumEnemies;
 
 
 	// check for SAM attack upon the chopper.	If it's destroyed by the attack, do nothing else here
-	if( HandleSAMSiteAttackOfHelicopterInSector( sX, sY ) == TRUE )
+	if( !fNeverLeft && HandleSAMSiteAttackOfHelicopterInSector( sX, sY ) == TRUE )
 	{
 		// destroyed
 		return( TRUE );
@@ -668,7 +669,7 @@ BOOLEAN HandleHeliEnteringSector( INT16 sX, INT16 sY )
 	ubNumEnemies = NumEnemiesInSector( sX, sY );
 
 	// any baddies?
-	if( ubNumEnemies > 0 )
+	if( !fNeverLeft && ubNumEnemies > 0 )
 	{
 		// if the player didn't know about these prior to the chopper's arrival
 		if( WhatPlayerKnowsAboutEnemiesInSector( sX, sY ) == KNOWS_NOTHING )
@@ -699,15 +700,19 @@ BOOLEAN HandleHeliEnteringSector( INT16 sX, INT16 sY )
 	}
 
 
-	// player pays for travel if Skyrider is NOT returning to base (even if empty while scouting/going for pickup)
-	if ( fHeliReturnStraightToBase == FALSE || gGameExternalOptions.fHelicopterReturnToBaseIsNotFree )
+	if( fNeverLeft )
 	{
-		// charge cost for flying another sector
-		iTotalAccumulatedCostByPlayer += GetCostOfPassageForHelicopter( sX, sY );
+		uiStartHoverTime = 0;
 	}
+	else
+	{
+		if ( fHeliReturnStraightToBase == FALSE || gGameExternalOptions.fHelicopterReturnToBaseIsNotFree )
+		{
+			iTotalAccumulatedCostByPlayer += GetCostOfPassageForHelicopter( sX, sY );
+		}
 
-	// accumulate distance travelled
-	AddSectorToHelicopterDistanceTravelled( );
+		AddSectorToHelicopterDistanceTravelled( );
+	}
 
 
 	// check if heli has any real path left
@@ -1747,6 +1752,13 @@ void HandleSkyRiderMonologueEvent( UINT32 uiEventCode, UINT32 uiSpecialCode )
 }
 
 
+// sevenfm_AI: queue Skyrider map highlights with fDelayed = FALSE so they stay synced with spoken lines (ported from 1dot13)
+static void QueueSkyriderMapEvent( UINT16 usQuote, UINT32 uiEvent, UINT32 uiStep )
+{
+	CharacterDialogueWithSpecialEvent( SKYRIDER, usQuote, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ],
+		DIALOGUE_EXTERNAL_NPC_UI, FALSE, FALSE, DIALOGUE_SPECIAL_EVENT_SKYRIDERMAPSCREENEVENT, uiEvent, uiStep );
+}
+
 void HandleSkyRiderMonologueAboutEstoniRefuel( UINT32 uiSpecialCode )
 {
 	// once estoni is free tell player about refueling
@@ -1754,11 +1766,10 @@ void HandleSkyRiderMonologueAboutEstoniRefuel( UINT32 uiSpecialCode )
 	switch( uiSpecialCode )
 	{
 		case( 0 ):
-			CharacterDialogueWithSpecialEvent( SKYRIDER, SPIEL_ABOUT_ESTONI_AIRSPACE, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ] , DIALOGUE_EXTERNAL_NPC_UI , FALSE , FALSE , DIALOGUE_SPECIAL_EVENT_SKYRIDERMAPSCREENEVENT ,SKYRIDER_MONOLOGUE_EVENT_ESTONI_REFUEL, 1 );
-			// if special event data 2 is true, then do dialogue, else this is just a trigger for an event
-		CharacterDialogue( SKYRIDER, SPIEL_ABOUT_ESTONI_AIRSPACE, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ], DIALOGUE_EXTERNAL_NPC_UI, FALSE, FALSE );
+			QueueSkyriderMapEvent( SPIEL_ABOUT_ESTONI_AIRSPACE, SKYRIDER_MONOLOGUE_EVENT_ESTONI_REFUEL, 1 );
+			CharacterDialogue( SKYRIDER, SPIEL_ABOUT_ESTONI_AIRSPACE, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ], DIALOGUE_EXTERNAL_NPC_UI, FALSE, FALSE );
 
-			CharacterDialogueWithSpecialEvent( SKYRIDER, SPIEL_ABOUT_ESTONI_AIRSPACE, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ] , DIALOGUE_EXTERNAL_NPC_UI , FALSE , FALSE , DIALOGUE_SPECIAL_EVENT_SKYRIDERMAPSCREENEVENT ,SKYRIDER_MONOLOGUE_EVENT_ESTONI_REFUEL, 2 );
+			QueueSkyriderMapEvent( SPIEL_ABOUT_ESTONI_AIRSPACE, SKYRIDER_MONOLOGUE_EVENT_ESTONI_REFUEL, 2 );
 			break;
 
 		case( 1 ):
@@ -1782,9 +1793,8 @@ void HandleSkyRiderMonologueAboutDrassenSAMSite( UINT32 uiSpecialCode )
 			//gpCurrentTalkingFace = &gFacesData[ uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ] ];
 			//gubCurrentTalkingID = SKYRIDER;
 
-			// if special event data 2 is true, then do dialogue, else this is just a trigger for an event
 			CharacterDialogue( SKYRIDER, MENTION_DRASSEN_SAM_SITE, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ], DIALOGUE_EXTERNAL_NPC_UI, FALSE, FALSE );
-			CharacterDialogueWithSpecialEvent( SKYRIDER, MENTION_DRASSEN_SAM_SITE, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ], DIALOGUE_EXTERNAL_NPC_UI , FALSE , TRUE , DIALOGUE_SPECIAL_EVENT_SKYRIDERMAPSCREENEVENT ,SKYRIDER_MONOLOGUE_EVENT_DRASSEN_SAM_SITE, 1 );
+			QueueSkyriderMapEvent( MENTION_DRASSEN_SAM_SITE, SKYRIDER_MONOLOGUE_EVENT_DRASSEN_SAM_SITE, 1 );
 
 			if( SAMSitesUnderPlayerControl( gpSamSectorX[1], gpSamSectorY[1] ) == FALSE )
 			{
@@ -1800,7 +1810,7 @@ void HandleSkyRiderMonologueAboutDrassenSAMSite( UINT32 uiSpecialCode )
 				}
 			}
 
-			CharacterDialogueWithSpecialEvent( SKYRIDER, MENTION_DRASSEN_SAM_SITE, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ], DIALOGUE_EXTERNAL_NPC_UI , FALSE , TRUE , DIALOGUE_SPECIAL_EVENT_SKYRIDERMAPSCREENEVENT ,SKYRIDER_MONOLOGUE_EVENT_DRASSEN_SAM_SITE, 2 );
+			QueueSkyriderMapEvent( MENTION_DRASSEN_SAM_SITE, SKYRIDER_MONOLOGUE_EVENT_DRASSEN_SAM_SITE, 2 );
 			break;
 
 		case( 1 ):
@@ -1825,11 +1835,10 @@ void HandleSkyRiderMonologueAboutCambriaHospital( UINT32 uiSpecialCode )
 			//gpCurrentTalkingFace = &gFacesData[ uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ] ];
 			//gubCurrentTalkingID = SKYRIDER;
 
-			// if special event data 2 is true, then do dialogue, else this is just a trigger for an event
 			CharacterDialogue( SKYRIDER, MENTION_HOSPITAL_IN_CAMBRIA, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ], DIALOGUE_EXTERNAL_NPC_UI, FALSE, FALSE );
-			CharacterDialogueWithSpecialEvent( SKYRIDER, MENTION_HOSPITAL_IN_CAMBRIA, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ], DIALOGUE_EXTERNAL_NPC_UI , FALSE , TRUE , DIALOGUE_SPECIAL_EVENT_SKYRIDERMAPSCREENEVENT ,SKYRIDER_MONOLOGUE_EVENT_CAMBRIA_HOSPITAL, 1 );
+			QueueSkyriderMapEvent( MENTION_HOSPITAL_IN_CAMBRIA, SKYRIDER_MONOLOGUE_EVENT_CAMBRIA_HOSPITAL, 1 );
 
-			// highlight Drassen hospital sector
+			// highlight Cambria hospital sector
 			fShowCambriaHospitalHighLight = TRUE;
 			break;
 
@@ -1852,12 +1861,11 @@ void HandleSkyRiderMonologueAboutOtherSAMSites( UINT32 uiSpecialCode )
 			gpCurrentTalkingFace = &gFacesData[ uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ] ];
 			gubCurrentTalkingID = SKYRIDER;
 
-			// if special event data 2 is true, then do dialogue, else this is just a trigger for an event
 			CharacterDialogue( SKYRIDER, SPIEL_ABOUT_OTHER_SAM_SITES, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ], DIALOGUE_EXTERNAL_NPC_UI, FALSE, FALSE );
-			CharacterDialogueWithSpecialEvent( SKYRIDER, SPIEL_ABOUT_OTHER_SAM_SITES, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ] , DIALOGUE_EXTERNAL_NPC_UI , FALSE , FALSE , DIALOGUE_SPECIAL_EVENT_SKYRIDERMAPSCREENEVENT ,SKYRIDER_MONOLOGUE_EVENT_OTHER_SAM_SITES, 1 );
+			QueueSkyriderMapEvent( SPIEL_ABOUT_OTHER_SAM_SITES, SKYRIDER_MONOLOGUE_EVENT_OTHER_SAM_SITES, 1 );
 
 			CharacterDialogue( SKYRIDER, SECOND_HALF_OF_SPIEL_ABOUT_OTHER_SAM_SITES, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ], DIALOGUE_EXTERNAL_NPC_UI, FALSE, FALSE );
-			CharacterDialogueWithSpecialEvent( SKYRIDER, SPIEL_ABOUT_OTHER_SAM_SITES, uiExternalStaticNPCFaces[ SKYRIDER_EXTERNAL_FACE ] , DIALOGUE_EXTERNAL_NPC_UI , FALSE , FALSE , DIALOGUE_SPECIAL_EVENT_SKYRIDERMAPSCREENEVENT ,SKYRIDER_MONOLOGUE_EVENT_OTHER_SAM_SITES, 2 );
+			QueueSkyriderMapEvent( SPIEL_ABOUT_OTHER_SAM_SITES, SKYRIDER_MONOLOGUE_EVENT_OTHER_SAM_SITES, 2 );
 
 			break;
 

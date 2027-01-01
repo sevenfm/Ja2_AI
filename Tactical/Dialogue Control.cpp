@@ -1248,7 +1248,8 @@ void HandleDialogue( )
 		{
 			if ( QItem->bUIHandlerID == DIALOGUE_NPC_UI )
 			{
-				HandleNPCGotoGridNo( (UINT8)QItem->uiSpecialEventData, (UINT16)QItem->uiSpecialEventData2, (UINT8)QItem->uiSpecialEventData3 );//dnl!!!
+				// sevenfm_AI: preserve 32-bit destination gridno on big maps (ported from 1dot13)
+				HandleNPCGotoGridNo( (UINT8)QItem->uiSpecialEventData, (INT32)QItem->uiSpecialEventData2, (UINT8)QItem->uiSpecialEventData3 );
 			}
 		}
 		else if ( QItem->uiSpecialEventFlag & DIALOGUE_SPECIAL_EVENT_DO_ACTION )
@@ -1988,12 +1989,12 @@ BOOLEAN ExecuteCharacterDialogue( UINT8 ubCharacterNum, UINT16 usQuoteNum, INT32
 	UINT32	uiSoundID;
 	SOLDIERTYPE *pSoldier;
 
-	// Check if we are dead now or not....( if from a soldier... )
-
-	// Try to find soldier...
 	pSoldier = FindSoldierByProfileID( ubCharacterNum, TRUE );
 
-	if ( pSoldier != NULL )
+	// sevenfm_AI: exempt recorded A.I.M. answering machine greeting from live-speaker checks (ported from 1dot13)
+	const BOOLEAN fIsRecording = (!fFromSoldier && bUIHandlerID == DIALOGUE_CONTACTPAGE_UI &&
+		usQuoteNum == QUOTE_ANSWERING_MACHINE_MSG) ? TRUE : FALSE;
+	if ( pSoldier != NULL && !fIsRecording )
 	{
 		// Check vital stats
 		if (pSoldier->stats.bLife < CONSCIOUSNESS )

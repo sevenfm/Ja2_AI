@@ -2065,10 +2065,11 @@ void HandleMilitiaUpkeepPayment( void )
 
 		if (uiPayment > 0)
 		{
-			// Do we have enough money?
-			if (LaptopSaveInfo.iCurrentBalance < (INT32)uiPayment)
+			// sevenfm_AI: clamp available funds to >= 0 so overdrawn accounts are not credited (ported from 1dot13)
+			const UINT32 available = __max( 0, LaptopSaveInfo.iCurrentBalance );
+			if ( available < uiPayment )
 			{
-				INT32 uiMoneyUnpaid = uiPayment - LaptopSaveInfo.iCurrentBalance;
+				INT64 uiMoneyUnpaid = uiPayment - available;
 
 				// Find and remove militia across the map. This is done randomly, starting with elites.
 				UINT32 uiNumMilitiaDisbanded = 0;
@@ -2181,7 +2182,7 @@ void HandleMilitiaUpkeepPayment( void )
 				}
 
 				// Pay all we can
-				uiPayment = LaptopSaveInfo.iCurrentBalance;
+				uiPayment = available;
 
 				// Notify player that X militia have been automatically disbanded due to debt.
 				CHAR16 sString[256];

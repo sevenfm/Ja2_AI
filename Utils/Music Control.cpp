@@ -12,7 +12,6 @@
 //extern int iScreenMode;
 
 static UINT32 uiMusicHandle = NO_SAMPLE;
-static BOOLEAN fMusicPlaying = FALSE;
 
 static BOOLEAN fMusicFadingOut = FALSE;
 static BOOLEAN fMusicFadingIn = FALSE;
@@ -153,7 +152,7 @@ CHAR8 *szMusicList[NUM_MUSIC]=
 UINT8 GetAmountOfTracksBetween(UINT8 ubStartIndex, UINT8 ubEndIndex);
 void DoneFadeOutDueToEndMusic(void);
 void MusicStopCallback(void *pData);
-BOOLEAN MusicStop(void);
+static void MusicStop(void);
 BOOLEAN MusicFadeOut(void);
 BOOLEAN MusicFadeIn(void);
 
@@ -210,8 +209,7 @@ BOOLEAN MusicPlay(UINT32 uiNum)
 	static CHAR8 zFileName[164];
 	SOUNDPARMS spParms;
 
-	if(fMusicPlaying)
-		MusicStop();
+	MusicStop();
 
 	memset(&spParms, 0xff, sizeof(SOUNDPARMS));
 	spParms.uiPriority = PRIORITY_MAX;
@@ -287,7 +285,6 @@ BOOLEAN MusicPlay(UINT32 uiNum)
 		//DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Music PLay %d %d", uiMusicHandle, gubMusicMode	) );
 
 		gfMusicEnded = FALSE;
-		fMusicPlaying = TRUE;
 		MusicFadeIn();
 		return TRUE;
 	}
@@ -301,8 +298,7 @@ BOOLEAN MusicPlay(STR pFileName)
 	static CHAR8 zFileName[164];
 	SOUNDPARMS spParms;
 
-	if (fMusicPlaying)
-		MusicStop();
+	MusicStop();
 
 	memset(&spParms, 0xff, sizeof(SOUNDPARMS));
 	spParms.uiPriority = PRIORITY_MAX;
@@ -322,7 +318,6 @@ BOOLEAN MusicPlay(STR pFileName)
 		//DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Music PLay %d %d", uiMusicHandle, gubMusicMode	) );
 
 		gfMusicEnded = FALSE;
-		fMusicPlaying = TRUE;
 		MusicFadeIn();
 		return TRUE;
 	}
@@ -395,24 +390,13 @@ UINT32 MusicGetVolume(void)
 //	Returns:	TRUE if the music was stopped, FALSE if an error occurred
 //
 //********************************************************************************
-static BOOLEAN MusicStop(void)
+static void MusicStop(void)
 {
-	// WANNE: We want music in windowed mode
-	//if( 1==iScreenMode ) /* on Windowed mode, skip the music? was coded for WINDOWED_MODE that way...*/
-	//	return(FALSE);
-
-	if(uiMusicHandle != NO_SAMPLE)
+	if (uiMusicHandle != NO_SAMPLE)
 	{
-		//DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Music Stop %d %d", uiMusicHandle, gubMusicMode ) );
-
 		SoundStop(uiMusicHandle);
-		fMusicPlaying = FALSE;
 		uiMusicHandle = NO_SAMPLE;
-		return TRUE;
 	}
-
-	//DebugMsg( TOPIC_JA2, DBG_LEVEL_3, String( "Music Stop %d %d", uiMusicHandle, gubMusicMode ) );
-	return FALSE;
 }
 
 //********************************************************************************
@@ -1071,9 +1055,10 @@ void UseCreatureMusic(BOOLEAN fUseCreatureMusic)
 	}
 }
 
+// sevenfm_AI: derive playback state from uiMusicHandle so Lua sees finished tracks accurately (ported from 1dot13)
 BOOLEAN IsMusicPlaying(void)
 {
-	return fMusicPlaying;
+	return (uiMusicHandle != NO_SAMPLE) ? TRUE : FALSE;
 }
 
 UINT32 GetMusicHandle(void)

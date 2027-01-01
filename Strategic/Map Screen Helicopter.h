@@ -249,8 +249,8 @@ void StartHoverTime( void );
 // drop off everyone in helicopter
 void DropOffEveryOneInHelicopter( void );
 
-// handle heli entering this sector
-BOOLEAN HandleHeliEnteringSector( INT16 sX, INT16 sY );
+// sevenfm_AI: pass fNeverLeft to skip hazards/costs on immediate route cancellation (ported from 1dot13)
+BOOLEAN HandleHeliEnteringSector( INT16 sX, INT16 sY, BOOLEAN fNeverLeft );
 
 BOOLEAN CheckIfHelicopterHasEnoughFuelToReturn( INT16 sX, INT16 sY );
 

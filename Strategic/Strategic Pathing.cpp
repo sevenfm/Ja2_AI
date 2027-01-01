@@ -481,9 +481,7 @@ PathStPtr BuildAStrategicPath(PathStPtr pPath , INT16 iStartSectorNum, INT16 iEn
  INT32 iPathLength;
  INT32 iCount=0;
  PathStPtr pNode=NULL;
- PathStPtr pDeleteNode=NULL;
  PathStPtr pHeadOfPathList = pPath;
- INT32 iOldDelta = 0;
  iCurrentSectorNum=iStartSectorNum;
 
  if(iEndSectorNum < MAP_WORLD_X-1)
@@ -528,80 +526,22 @@ PathStPtr BuildAStrategicPath(PathStPtr pPath , INT16 iStartSectorNum, INT16 iEn
 	// create new node
 	iCurrentSectorNum+=iDelta;
 
-	if(!AddSectorToPathList(pHeadOfPathList, (UINT16)iCurrentSectorNum))
+	// sevenfm_AI: append at tail in O(N), free full partial path on failure, and return head node (ported from 1dot13)
+	if ( !AddSectorToPathList( pNode, (UINT16)iCurrentSectorNum ) )
 	{
-		pNode=pHeadOfPathList;
-		// intersected previous node, delete path to date
-		if(!pNode)
-			return NULL;
-		while(pNode->pNext)
-				pNode=pNode->pNext;
-			// start backing up
-			while(pNode->uiSectorId!=(UINT32)iStartSectorNum)
-					{
-					pDeleteNode=pNode;
-					pNode=pNode->pPrev;
-					pNode->pNext=NULL;
-					MemFree(pDeleteNode);
-					}
-	 return NULL;
-	}
-
-
-	// for strategic mvt events
-	// we are at the new node, check if previous node was a change in deirection, ie change in delta..add waypoint
-	// if -1, do not
-	/*
-	if( iOldDelta != 0 )
-	{
-		if( iOldDelta != iDelta )
-		{
-			// ok add last waypt
-			if( fTempPath == FALSE )
-			{
-				// change in direction..add waypoint
-				AddWaypointToGroup( ( UINT8 )sMvtGroupNumber, ( UINT8 )( ( iCurrentSectorNum - iDelta ) % MAP_WORLD_X ), ( UINT8 )( ( iCurrentSectorNum - iDelta ) / MAP_WORLD_X ) );
-			}
-		}
-	}
-	*/
-	iOldDelta = iDelta;
-
-
-	pHeadOfPathList = pNode;
-	if(!pNode)
+		ClearStrategicPathList( pHeadOfPathList, 0 );
 		return NULL;
-	while(pNode->pNext)
-		pNode=pNode->pNext;
-
+	}
+	pNode = pNode->pNext;
  }
-
-	pNode=pHeadOfPathList;
-
-	if(!pNode)
-		return NULL;
-	while(pNode->pNext)
-		pNode=pNode->pNext;
 
 	if (!pNode->pPrev)
 	{
 		MemFree(pNode);
-		pHeadOfPathList = NULL;
-		pPath = pHeadOfPathList;
-	return FALSE;
+		return NULL;
 	}
 
-	/*
-	// ok add last waypt
-	if( fTempPath == FALSE )
-	{
-		// change in direction..add waypoint
-		AddWaypointToGroup( ( UINT8 )sMvtGroupNumber, ( UINT8 )( iCurrentSectorNum% MAP_WORLD_X ), ( UINT8 )( iCurrentSectorNum / MAP_WORLD_X ) );
-	}
-	*/
-
-	pPath=pHeadOfPathList;
-	return pPath;
+	return pHeadOfPathList;
 
 }
 
@@ -1289,6 +1229,9 @@ void RebuildWayPointsForGroupPath( PathStPtr pHeadOfPath, INT16 sMvtGroup )
 	}
 
 
+	// sevenfm_AI: capture original sector to distinguish genuine helicopter reversal from due arrival (ported from 1dot13)
+	const UINT32 uiOriginalSectorId = CALCULATE_STRATEGIC_INDEX( pGroup->ubSectorX, pGroup->ubSectorY );
+
 	// if we're currently between sectors
 	if( pGroup->fBetweenSectors )
 	{
@@ -1336,11 +1279,11 @@ void RebuildWayPointsForGroupPath( PathStPtr pHeadOfPath, INT16 sMvtGroup )
 	AssertMsg( wp, "Path exists, but no waypoints were added!	AM-0" );
 	AssertMsg( pNode->uiSectorId == ( UINT32 ) CALCULATE_STRATEGIC_INDEX( wp->x, wp->y ), "Last waypoint differs from final path sector!	AM-0" );
 
-	// see if we've already reached the first sector in the path (we never actually left the sector and reversed back to it)
 	if( pGroup->uiArrivalTime == GetWorldTotalMin() )
 	{
-		// never really left.	Must set check for battle TRUE in order for HandleNonCombatGroupArrival() to run!
-		GroupArrivedAtSector( pGroup->ubGroupID, TRUE, TRUE );
+		// sevenfm_AI: only treat helicopter arrival as fNeverLeft when its sector swapped on reversal (ported from 1dot13)
+		const BOOLEAN fReversed = (uiOriginalSectorId != CALCULATE_STRATEGIC_INDEX( pGroup->ubSectorX, pGroup->ubSectorY )) ? TRUE : FALSE;
+		GroupArrivedAtSector( pGroup->ubGroupID, TRUE, (!IsGroupTheHelicopterGroup( pGroup ) || fReversed) ? TRUE : FALSE );
 	}
 }
 

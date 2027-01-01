@@ -3774,7 +3774,8 @@ void HandleNPCDoAction( UINT8 ubTargetNPC, UINT16 usActionCode, UINT8 ubQuoteNum
 						// Are we in this sector, On the current squad?
 						if (pSoldier->bActive && pSoldier->bInSector && pSoldier->stats.bLife > 0 && 
 							(pSoldier->stats.bLife < pSoldier->stats.bLifeMax || NumberOfDamagedStats(pSoldier) > 0) && pSoldier->bAssignment != ASSIGNMENT_HOSPITAL && 
-							PythSpacesAway(pSoldier->sGridNo, pSoldier2->sGridNo) < HOSPITAL_PATIENT_DISTANCE)
+							// sevenfm_AI: match inclusive billing radius used by NumWoundedMercsNearby/CalcMedicalCost (ported from 1dot13)
+							PythSpacesAway(pSoldier->sGridNo, pSoldier2->sGridNo) <= HOSPITAL_PATIENT_DISTANCE)
 						{
 							SetSoldierAssignment( pSoldier, ASSIGNMENT_HOSPITAL, 0, 0, 0 );
 							TriggerNPCRecord( pSoldier->ubProfile, 2 );
