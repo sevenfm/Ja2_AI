@@ -1142,8 +1142,6 @@ static void UpdateSoldierOverheadVisualsAndCounters( SOLDIERTYPE *pSoldier )
 // sevenfm_AI: extracted pending-action arrival dispatch from ExecuteOverhead
 static BOOLEAN HandleSoldierPendingActionAtDest( SOLDIERTYPE *pSoldier, BOOLEAN *pfKeepMoving )
 {
-    INT16 sAPCost;
-    INT16 sBPCost;
     BOOLEAN fNoAPsForPendingAction = FALSE;
     INT32 sGridNo;
     STRUCTURE *pStructure;
@@ -1169,9 +1167,8 @@ static BOOLEAN HandleSoldierPendingActionAtDest( SOLDIERTYPE *pSoldier, BOOLEAN 
         }
         else
         {
-            CalcInteractiveObjectAPs( pSoldier, sGridNo, pStructure, &sAPCost, &sBPCost ); // SANDRO - added argument
-
-            if ( EnoughPoints( pSoldier, sAPCost, sBPCost , TRUE ) )
+            // sevenfm_AI: check door AP/BP costs directly, fixing AP_OPEN_DOOR used as BP cost (ported from 1dot13)
+            if ( EnoughPoints( pSoldier, GetAPsToOpenDoor( pSoldier ), APBPConstants[BP_OPEN_DOOR], TRUE ) )
             {
                 InteractWithInteractiveObject( pSoldier, pStructure, pSoldier->aiData.bPendingActionData3 );
             }

@@ -1492,34 +1492,17 @@ void InventoryScreenMaskBtnCallback(MOUSE_REGION * pRegion, INT32 iReason )
 	}
 }
 
-void GetMoraleString( SOLDIERTYPE *pSoldier, STR16 sString )
+STR16 GetMoraleString( const SOLDIERTYPE *pSoldier )
 {
-	INT8 bMorale = pSoldier->aiData.bMorale;
-
 	if ( pSoldier->flags.uiStatusFlags & SOLDIER_DEAD )
-	{
-	wcscpy( sString, pMoralStrings[ 5 ] );
-	}
-	else if( bMorale > 80 )
-	{
-		wcscpy( sString, pMoralStrings[ 0 ] );
-	}
-	else if( bMorale > 65 )
-	{
-	wcscpy( sString, pMoralStrings[ 1 ] );
-	}
-	else if( bMorale > 35 )
-	{
-	wcscpy( sString, pMoralStrings[ 2 ] );
-	}
-	else if( bMorale > 20 )
-	{
-		wcscpy( sString, pMoralStrings[ 3 ] );
-	}
-	else
-	{
-	wcscpy( sString, pMoralStrings[ 4 ] );
-	}
+		return pMoralStrings[5];
+
+	const INT8 morale = pSoldier->aiData.bMorale;
+	if ( morale > 80 ) return pMoralStrings[0];
+	if ( morale > 65 ) return pMoralStrings[1];
+	if ( morale > 35 ) return pMoralStrings[2];
+	if ( morale > 20 ) return pMoralStrings[3];
+	return pMoralStrings[4];
 }
 
 
@@ -1920,7 +1903,6 @@ void RemoveMapStatusBarsRegion( void )
 void UpdateCharRegionHelpText( void )
 {
 	CHAR16 sString[ 256 ], sTemp[ 20 ];
-	CHAR16 pMoraleStr[ 128 ];
 	SOLDIERTYPE *pSoldier = NULL;
 
 	if( ( bSelectedInfoChar != -1 ) && ( gCharactersList[ bSelectedInfoChar ].fValid == TRUE ) )
@@ -1949,7 +1931,7 @@ void UpdateCharRegionHelpText( void )
 				else
 				{
 					// person (health/energy/morale)
-					GetMoraleString( pSoldier, pMoraleStr );
+					const CHAR16* pMoraleStr = GetMoraleString( pSoldier );
 
 					if ( gGameOptions.fFoodSystem )
 					{

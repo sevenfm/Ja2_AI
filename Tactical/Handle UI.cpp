@@ -4170,7 +4170,7 @@ BOOLEAN HandleUIMovementCursor( SOLDIERTYPE *pSoldier, UINT32 uiCursorFlags, INT
 
 INT8 DrawUIMovementPath( SOLDIERTYPE *pSoldier, INT32 usMapPos, UINT32 uiFlags )
 {
-	INT16		sAPCost, sBPCost;
+	INT16		sAPCost;
 	INT32		sActionGridNo;
 	STRUCTURE	*pStructure;
 	UINT8		ubDirection;
@@ -4210,7 +4210,8 @@ INT8 DrawUIMovementPath( SOLDIERTYPE *pSoldier, INT32 usMapPos, UINT32 uiFlags )
 			{
 				sActionGridNo = sIntTileGridNo;
 			}
-			CalcInteractiveObjectAPs( pSoldier, sIntTileGridNo, pStructure, &sAPCost, &sBPCost ); // SANDRO - added argument
+			// sevenfm_AI: use door AP cost directly for interactive tiles (ported from 1dot13)
+			sAPCost = ( pStructure != NULL ) ? GetAPsToOpenDoor( pSoldier ) : 0;
 			//sAPCost += UIPlotPath( pSoldier, sActionGridNo, NO_COPYROUTE, PLOT, TEMPORARY, (UINT16)pSoldier->usUIMovementMode, NOT_STEALTH, FORWARD, pSoldier->bActionPoints);
 			sAPCost += UIPlotPath( pSoldier, sActionGridNo, NO_COPYROUTE, fPlot, TEMPORARY, (UINT16)pSoldier->usMovementMode, NOT_STEALTH, FORWARD, pSoldier->bActionPoints);
 

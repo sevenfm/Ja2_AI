@@ -2594,25 +2594,16 @@ void DrawCharacterInfo(INT16 sCharNumber)
 */
 
 	// morale
-	if( pSoldier->bAssignment != ASSIGNMENT_POW )
-	{
-		if ( pSoldier->stats.bLife != 0 )
-		{
-			GetMoraleString( MercPtrs[gCharactersList[sCharNumber].usSolID], sString );
-		}
-		else
-		{
-			wcscpy( sString, L"" );
-		}
-	}
-	else
-	{
-		// POW - morale unknown
+	STR16 pMoraleStr = sString;
+	if ( pSoldier->bAssignment == ASSIGNMENT_POW )
 		swprintf( sString, pPOWStrings[ 1 ] );
-	}
+	else if ( pSoldier->stats.bLife != 0 )
+		pMoraleStr = GetMoraleString( pSoldier );
+	else
+		sString[0] = 0;
 
-	FindFontCenterCoordinates(CHAR_MORALE_X, CHAR_MORALE_Y, CHAR_MORALE_WID, CHAR_MORALE_HEI, sString, CHAR_FONT, &usX, &usY);
-	DrawString(sString,usX,CHAR_MORALE_Y, CHAR_FONT);
+	FindFontCenterCoordinates(CHAR_MORALE_X, CHAR_MORALE_Y, CHAR_MORALE_WID, CHAR_MORALE_HEI, pMoraleStr, CHAR_FONT, &usX, &usY);
+	DrawString(pMoraleStr,usX,CHAR_MORALE_Y, CHAR_FONT);
 
 
 	return;

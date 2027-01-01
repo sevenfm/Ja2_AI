@@ -2349,7 +2349,7 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 	INT16	usX, usY;
 	CHAR16 sString[64];
 	UINT32	cnt;
-	static CHAR16 pStr[1024], pMoraleStr[64], sTemp[64];
+	static CHAR16 pStr[1024], sTemp[64];
 
 	if ( gubSelectSMPanelToMerc != NOBODY )
 	{
@@ -2951,7 +2951,7 @@ void RenderSMPanel( BOOLEAN *pfDirty )
 			}
 			else
 			{
-				GetMoraleString( gpSMCurrentMerc, pMoraleStr );
+				const CHAR16* pMoraleStr = GetMoraleString( gpSMCurrentMerc );
 				// Flugente: food info if food system is active
 				if ( gGameOptions.fFoodSystem && gpSMCurrentMerc->ubProfile != ROBOT && !IsVehicle(gpSMCurrentMerc) )
 				{
@@ -5635,7 +5635,7 @@ void RenderTEAMPanel( BOOLEAN fDirty )
 	INT16	sFontX, sFontY;
 	UINT32	cnt, posIndex;
 	SOLDIERTYPE	*pSoldier;
-	static CHAR16	pStr[1024], pMoraleStr[64], sTemp[64];
+	static CHAR16	pStr[1024], sTemp[64];
 
 	if ( fDirty == DIRTYLEVEL2 )
 	{
@@ -5877,7 +5877,7 @@ void RenderTEAMPanel( BOOLEAN fDirty )
 						}
 						else
 						{
-							GetMoraleString( pSoldier, pMoraleStr );
+							const CHAR16* pMoraleStr = GetMoraleString( pSoldier );
 			
 							if ( gGameOptions.fFoodSystem && pSoldier->ubProfile != ROBOT && !IsVehicle(pSoldier) )
 							{
@@ -9888,8 +9888,7 @@ void DrawTacticalInfoPanel( SOLDIERTYPE *pSoldier )
 	if( pTarget->IsMercBodyType() || pTarget->ubBodyType >= FATCIV && pTarget->ubBodyType <= CRIPPLECIV )
 	{
 		// morale
-		CHAR16 pMoraleStr[ 64 ];
-		GetMoraleString( pTarget, pMoraleStr );
+		STR16 pMoraleStr = GetMoraleString( pTarget );
 
 		sX = gsPanelWindowX + sTextOffsetX;
 		sY = gsPanelWindowY + 2 * GetFontHeight( TINYFONT1 );

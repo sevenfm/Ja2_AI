@@ -142,39 +142,6 @@ BOOLEAN StartInteractiveObject( INT32 sGridNo, UINT16 usStructureID, SOLDIERTYPE
 }
 
 
-BOOLEAN CalcInteractiveObjectAPs( SOLDIERTYPE * pSoldier, INT32 sGridNo, STRUCTURE * pStructure, INT16 *psAPCost, INT16 *psBPCost ) // SANDRO - added argument
-{
-	if (pStructure == NULL)
-	{
-		return( FALSE );
-	}
-	if (pStructure->fFlags & STRUCTURE_ANYDOOR)
-	{
-		// For doors, if open, we can safely add APs for closing
-		// If closed, we do not know what to do yet...
-		//if ( pStructure->fFlags & STRUCTURE_OPEN )
-		//{
-			// SANDRO - changed this
-			*psAPCost = GetAPsToOpenDoor( pSoldier );
-			*psBPCost = APBPConstants[AP_OPEN_DOOR];
-		//}
-		//else
-		//{
-		//	*psAPCost = 0;
-		//	*psBPCost = 0;
-		//}
-	}
-	else
-	{
-		// SANDRO - changed this
-		*psAPCost = GetAPsToOpenDoor( pSoldier );
-		*psBPCost = APBPConstants[AP_OPEN_DOOR];
-	}
-
-	return( TRUE );
-}
-
-
 BOOLEAN InteractWithInteractiveObject( SOLDIERTYPE *pSoldier, STRUCTURE *pStructure, UINT8 ubDirection )
 {
 	BOOLEAN	fDoor = FALSE;
@@ -327,10 +294,6 @@ void HandleStructChangeFromGridNo(SOLDIERTYPE *pSoldier, INT32 sGridNo)
 			}
 		}
 	}
-
-	// Deduct points!
-	// CalcInteractiveObjectAPs( sGridNo, pStructure, &sAPCost, &sBPCost );
-	// DeductPoints( pSoldier, sAPCost, sBPCost );
 
 	// r9334: Fixed exploit allowing to duplicate drag able structures by opening/closing them during dragging (by Shadooow).
 	//pNewStructure = SwapStructureForPartner(sGridNo, pStructure);
