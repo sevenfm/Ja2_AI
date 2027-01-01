@@ -1785,11 +1785,13 @@ void DisplayEmailList()
 
 		iCounter++;
 
-		// too many messages onthis page, reset pEmail, so no more are drawn
-		if(iCounter >= MAX_MESSAGES_PAGE)
-			pEmail=NULL;
-		else
-			pEmail=GetEmailMessage(pPage->iIds[iCounter]);
+		// sevenfm_AI: step pEmail->Next in O(1) and only fall back to GetEmailMessage on mismatch (ported from 1dot13)
+		if( iCounter >= MAX_MESSAGES_PAGE || pPage->iIds[iCounter] == -1 )
+			break;
+
+		pEmail = pEmail->Next;
+		if( !pEmail || pEmail->iId != pPage->iIds[iCounter] )
+			pEmail = GetEmailMessage(pPage->iIds[iCounter]);
 
 	}
 

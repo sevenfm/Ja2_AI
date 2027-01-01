@@ -110,6 +110,7 @@ static CRITICAL_SECTION gcsInputQueueLock;
 // Local function headers
 
 void	QueueEvent(UINT16 ubInputEvent, UINT32 usParam, UINT32 uiParam);
+BOOLEAN InternalDequeueEvent(InputAtom *Event);
 void	RedirectToString(UINT16 uiInputCharacter);
 void	HandleSingleClicksAndButtonRepeats( void );
 void	AdjustMouseForWindowOrigin(void);
@@ -476,12 +477,14 @@ BOOLEAN DequeueSpecificEvent(InputAtom *Event, UINT32 uiMaskFlags )
 		// Is there an event to dequeue
 		if (gusQueueCount > 0)
 		{
-			memcpy( Event, &( gEventQueue[gusHeadIndex] ), sizeof( InputAtom ) );
-
-			// Check if it has the masks!
-			if ( ( Event->usEvent & uiMaskFlags ) )
+			// sevenfm_AI: copy matching input event once under the existing queue lock (ported from 1dot13)
+			if (gEventQueue[gusHeadIndex].usEvent & uiMaskFlags)
 			{
-				result = DequeueEvent( Event);
+				result = InternalDequeueEvent(Event);
+			}
+			else
+			{
+				memcpy(Event, &gEventQueue[gusHeadIndex], sizeof(InputAtom));
 			}
 		}
 	}

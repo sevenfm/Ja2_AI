@@ -326,6 +326,10 @@ BOOLEAN HasPendingBackgroundRestore( const SGPRect &rect )
 
 BOOLEAN RestoreBackgroundRects(void)
 {
+	// sevenfm_AI: skip surface locks when no background rectangles are queued (ported from 1dot13)
+	if (guiNumBackSaves == 0)
+		return TRUE;
+
 	UINT32 uiCount, uiDestPitchBYTES, uiSrcPitchBYTES;
 	UINT8	*pDestBuf, *pSrcBuf;
 
@@ -461,6 +465,10 @@ BOOLEAN EmptyBackgroundRects(void)
 
 BOOLEAN SaveBackgroundRects(void)
 {
+	// sevenfm_AI: skip surface lock when no background rectangles are queued (ported from 1dot13)
+	if (guiNumBackSaves == 0)
+		return TRUE;
+
 	// sevenfm_AI: skip unused guiSAVEBUFFER lock/unlock (ported from 1dot13)
 	UINT32 uiCount, uiSrcPitchBYTES;
 	UINT8	*pSrcBuf;

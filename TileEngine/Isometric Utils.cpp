@@ -832,23 +832,6 @@ INT32 NewGridNo(INT32 sGridNo, INT16 sDirInc)
 }
 
 
-INT16 DirectionInc(UINT8 ubDirection)
-{
- if (ubDirection > 7)
-	{
-
-//#ifdef BETAVERSION
-//	NumMessage("DirectionInc: Invalid direction received, = ",direction);
-//#endif
-
-	//direction = random(8);	// replace garbage with random direction
-	 ubDirection = 0;
-	}
-
-
- return(DirIncrementer[ubDirection]);
-}
-
 BOOLEAN CellXYToScreenXY(INT16 sCellX, INT16 sCellY, INT16 *sScreenX, INT16 *sScreenY)
 {
 INT16 sDeltaCellX, sDeltaCellY;

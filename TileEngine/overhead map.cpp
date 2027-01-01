@@ -31,7 +31,6 @@
 	//#include "message.h"
 	//#include "faces.h"
 	//#include "Squads.h"
-	#include "Interactive Tiles.h"
 	#include "gameloop.h"
 	#include "GameSettings.h"
 	//#include "sysutil.h"
@@ -581,20 +580,7 @@ void HandleOverheadMap( )
 			// ATE: Find the closest item pool within 5 tiles....
 			if ( GetClosestItemPool( usMapPos, &pItemPool, 1, 0 ) )
 			{
-				STRUCTURE					*pStructure = NULL;
-				INT32 sIntTileGridNo;
-				INT8							bZLevel = 0;
-				INT32 sActionGridNo = usMapPos;
-
-				// Get interactive tile...
-				if ( ConditionalGetCurInteractiveTileGridNoAndStructure( &sIntTileGridNo , &pStructure, FALSE ) )
-				{
-					sActionGridNo = sIntTileGridNo;
-				}
-
-				// r8136
-				bZLevel = GetLargestZLevelOfItemPool( pItemPool );
-				//bZLevel = GetZLevelOfItemPoolGivenStructure( sActionGridNo, 0, pStructure );
+				const INT8 bZLevel = GetLargestZLevelOfItemPool( pItemPool );
 
 				if ( AnyItemsVisibleOnLevel( pItemPool, bZLevel ) )
 				{

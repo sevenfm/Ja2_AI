@@ -566,7 +566,9 @@ void DisplayGear( UINT16 usItem, UINT16 usPosX, UINT16 usPosY, BOOLEAN fWithBack
 
 		UINT16 usGraphicNum = g_bUsePngItemImages ? 0 : pItem->ubGraphicNum;
 
-		GetVideoObject( &hVObject, GetInterfaceGraphicForItem( pItem ) );
+		// sevenfm_AI: cache graphic index and reuse fetched HVOBJECT (ported from 1dot13)
+		const UINT32 uiGraphic = GetInterfaceGraphicForItem( pItem );
+		GetVideoObject( &hVObject, uiGraphic );
 
 		if ( usGraphicNum < hVObject->usNumberOfObjects )
 		{
@@ -583,10 +585,10 @@ void DisplayGear( UINT16 usItem, UINT16 usPosX, UINT16 usPosY, BOOLEAN fWithBack
 
 		//blt the shadow of the item
 		if ( gGameSettings.fOptions[TOPTION_SHOW_ITEM_SHADOW] )
-			BltVideoObjectOutlineShadowFromIndex( FRAME_BUFFER, GetInterfaceGraphicForItem( pItem ), usGraphicNum, PosX, PosY );
+			BltVideoObjectOutlineShadowFromIndex( FRAME_BUFFER, uiGraphic, usGraphicNum, PosX, PosY );
 
 		//blt the item
-		BltVideoObjectOutlineFromIndex( FRAME_BUFFER, GetInterfaceGraphicForItem( pItem ), usGraphicNum, PosX, PosY, 0, FALSE );
+		BltVideoObjectOutline( FRAME_BUFFER, hVObject, usGraphicNum, PosX, PosY, 0, FALSE );
 
 		// display number if more than 1
 		if ( fDisplayNumber && aNumber > 1 )

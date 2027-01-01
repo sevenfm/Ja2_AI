@@ -832,70 +832,17 @@ void RenderTopmostTacticalInterface( )
 			if(	GetSoldier( &pSoldier, gusSelectedSoldier ) )
 			{
 				// Check if we are over an item pool
-				if ( GetItemPool( gfUIOverItemPoolGridNo, &pItemPool, pSoldier->pathing.bLevel ) )
+				// sevenfm_AI: skip unused interactive tile lookup and share item pool draw path (ported from 1dot13)
+				const INT8 level = pSoldier->pathing.bLevel;
+				const INT8 otherLevel = ( level == 0 ) ? 1 : 0;
+				if ( GetItemPool( gfUIOverItemPoolGridNo, &pItemPool, level ) ||
+					 GetItemPool( gfUIOverItemPoolGridNo, &pItemPool, otherLevel ) )
 				{
-					STRUCTURE					*pStructure = NULL;
-					INT32 sIntTileGridNo;
-					INT8							bZLevel = 0;
-					INT32 sActionGridNo = usMapPos;
-
-					// Get interactive tile...
-					if ( ConditionalGetCurInteractiveTileGridNoAndStructure( &sIntTileGridNo , &pStructure, FALSE ) )
-					{
-						sActionGridNo = sIntTileGridNo;
-					}
-
-					// r8136
-					bZLevel = GetLargestZLevelOfItemPool( pItemPool );
-					//bZLevel = GetZLevelOfItemPoolGivenStructure( sActionGridNo, pSoldier->pathing.bLevel, pStructure );
-
+					const INT8 bZLevel = GetLargestZLevelOfItemPool( pItemPool );
 					if ( AnyItemsVisibleOnLevel( pItemPool, bZLevel ) )
 					{
-						DrawItemPoolList( pItemPool, gfUIOverItemPoolGridNo	, ITEMLIST_DISPLAY, bZLevel, gusMouseXPos, gusMouseYPos );
-
-						// ATE: If over items, remove locator....
+						DrawItemPoolList( pItemPool, gfUIOverItemPoolGridNo, ITEMLIST_DISPLAY, bZLevel, gusMouseXPos, gusMouseYPos );
 						RemoveFlashItemSlot( pItemPool );
-
-					}
-				}
-				// r8136
-				else
-				{
-					INT8 bCheckLevel;
-
-					// ATE: Allow to see list if a different level....
-					if ( pSoldier->pathing.bLevel == 0 )
-					{
-						bCheckLevel = 1;
-					}
-					else
-					{
-						bCheckLevel = 0;
-					}
-
-					// Check if we are over an item pool
-					if ( GetItemPool( gfUIOverItemPoolGridNo, &pItemPool, bCheckLevel ) )
-					{
-						STRUCTURE					*pStructure = NULL;
-						INT32 sIntTileGridNo;
-						INT8							bZLevel = 0;
-						INT32 sActionGridNo = usMapPos;
-
-						// Get interactive tile...
-						if ( ConditionalGetCurInteractiveTileGridNoAndStructure( &sIntTileGridNo , &pStructure, FALSE ) )
-						{
-							sActionGridNo = sIntTileGridNo;
-						}
-
-						bZLevel = GetLargestZLevelOfItemPool( pItemPool );
-
-						if ( AnyItemsVisibleOnLevel( pItemPool, bZLevel ) )
-						{
-							DrawItemPoolList( pItemPool, gfUIOverItemPoolGridNo	, ITEMLIST_DISPLAY, bZLevel, gusMouseXPos, gusMouseYPos );
-
-							// ATE: If over items, remove locator....
-							RemoveFlashItemSlot( pItemPool );
-						}
 					}
 				}
 			}

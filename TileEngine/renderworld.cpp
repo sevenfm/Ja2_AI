@@ -89,10 +89,7 @@ extern	BOOLEAN	gfTopMessageDirty;
 #define TILES_TYPE_MASK						0x07ffffff
 #define TILES_DIRTY							0x80000000
 #define TILES_DYNAMIC						0x40000000
-#define TILES_NOZWRITE						0x20000000
 #define TILES_MARKED						0x10000000
-#define TILES_NOZ							0x04000000
-#define TILES_DOALL							0x02000000
 #define TILES_OBSCURED						0x01000000
 
 //#define TILES_MERC						0x00000400
@@ -1585,12 +1582,6 @@ static void RenderTiles(UINT32 uiFlags, INT32 iStartPointX_M, INT32 iStartPointY
 									}
 
 
-									// If flag says to do dynamic as well, render!
-									if ( ( uiFlags & TILES_DOALL ) )
-									{
-										fRenderTile = TRUE;
-									}
-
 									// If we are on the struct layer, check for if it's hidden!
 									if ( uiRowFlags & ( TILES_STATIC_STRUCTURES | TILES_DYNAMIC_STRUCTURES | TILES_STATIC_SHADOWS | TILES_DYNAMIC_SHADOWS ) )
 									{
@@ -2154,16 +2145,6 @@ static void RenderTiles(UINT32 uiFlags, INT32 iStartPointX_M, INT32 iStartPointY
 								{
 									fZWrite = FALSE;
 								}
-
-
-								if(uiFlags&TILES_NOZWRITE)
-									fZWrite=FALSE;
-
-								if ( uiFlags & TILES_NOZ )
-								{
-									fZBlitter							= FALSE;
-								}
-
 
 
 								if ( ( uiLevelNodeFlags & LEVELNODE_WIREFRAME ) )

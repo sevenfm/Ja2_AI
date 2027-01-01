@@ -24,6 +24,7 @@
 #define	ADJUST_Y_FOR_HEIGHT( pos, y )				( y -= gpWorldLevelData[ pos ].sHeight )					
 
 
+extern INT16 DirIncrementer[8];
 extern UINT8 gOppositeDirection[ NUM_WORLD_DIRECTIONS ];
 extern UINT8 gTwoCCDirection[ NUM_WORLD_DIRECTIONS ];
 extern UINT8 gTwoCDirection[ NUM_WORLD_DIRECTIONS ];
@@ -50,8 +51,15 @@ void ConvertGridNoToCenterCellXY( INT32 sGridNo, INT16 *sXPos, INT16 *sYPos );
 
 // GRID NO MANIPULATION FUNCTIONS
 INT32 NewGridNo(INT32 sGridNo, INT16 sDirInc);
-INT16 DirectionInc(UINT8 ubDirection);
 INT32 OutOfBounds(INT32 sGridNo, INT32 sProposedGridNo);
+
+// sevenfm_AI: inline hot-path DirectionInc lookup (ported from 1dot13)
+inline INT16 DirectionInc(UINT8 ubDirection)
+{
+	if (ubDirection > 7)
+		ubDirection = 0;
+	return DirIncrementer[ubDirection];
+}
 
 //Lalien: This function should be used to check if the tile is not inside map array,
 //        it will return FALSE if the tile index is NOWHERE (-1) too.
@@ -160,7 +168,5 @@ BOOLEAN FindWindowJumpDirection( SOLDIERTYPE *pSoldier, INT32 sGridNo, INT8 bSta
 
 // Flugente: is this gridno near a player merc?
 BOOLEAN GridNoNearPlayerMercs( INT32 sGridNo, INT16 sRadius );
-
-extern INT16 DirIncrementer[8];
 
 #endif

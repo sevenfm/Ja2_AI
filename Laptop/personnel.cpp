@@ -2438,7 +2438,9 @@ void RenderInventoryForCharacter( INT32 iId, INT32 iSlot )
 				sIndex = ( pSoldier->inv[ ubCounter ].usItem );
 				pItem = &Item[ sIndex ];
 
-				GetVideoObject( &hHandle, GetInterfaceGraphicForItem( pItem ) );
+				// sevenfm_AI: cache graphic index and reuse fetched HVOBJECT (ported from 1dot13)
+				const UINT32 uiGraphic = GetInterfaceGraphicForItem( pItem );
+				GetVideoObject( &hHandle, uiGraphic );
 				UINT16 usGraphicNum = g_bUsePngItemImages ? 0 : pItem->ubGraphicNum;
 				pTrav = &(hHandle->pETRLEObject[ usGraphicNum ] );
 
@@ -2449,10 +2451,11 @@ void RenderInventoryForCharacter( INT32 iId, INT32 iSlot )
 				sCenY = PosY + ( abs( 22 - (int)usHeight ) / 2 ) - pTrav->sOffsetY;
 
 				// shadow
-				if(gGameSettings.fOptions[ TOPTION_SHOW_ITEM_SHADOW ]) BltVideoObjectOutlineShadowFromIndex( FRAME_BUFFER, GetInterfaceGraphicForItem( pItem ), usGraphicNum, sCenX-2, sCenY+2);
+				if ( gGameSettings.fOptions[ TOPTION_SHOW_ITEM_SHADOW ] )
+					BltVideoObjectOutlineShadowFromIndex( FRAME_BUFFER, uiGraphic, usGraphicNum, sCenX-2, sCenY+2);
 
 				//blt the item
-				BltVideoObjectOutlineFromIndex( FRAME_BUFFER, GetInterfaceGraphicForItem( pItem ), usGraphicNum, sCenX, sCenY, 0, FALSE );
+				BltVideoObjectOutline( FRAME_BUFFER, hHandle, usGraphicNum, sCenX, sCenY, 0, FALSE );
 
 				SetFont( FONT10ARIAL );
 				SetFontForeground( FONT_WHITE );
