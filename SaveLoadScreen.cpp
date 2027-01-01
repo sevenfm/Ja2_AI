@@ -1044,6 +1044,18 @@ void GetSaveLoadScreenUserInput()
 
 	while (DequeueSpecificEvent(&Event, KEY_DOWN|KEY_UP|KEY_REPEAT))
 	{
+		// sevenfm_AI: ignore stray ENTER KEY_UP from a dismissed message box (ported from 1dot13)
+		static BOOLEAN fEnterPressedHere = FALSE;
+		if ( Event.usParam == ENTER && Event.usEvent == KEY_DOWN )
+			fEnterPressedHere = TRUE;
+		if ( Event.usParam == ENTER && Event.usEvent == KEY_UP )
+		{
+			const BOOLEAN fPressedHere = fEnterPressedHere;
+			fEnterPressedHere = FALSE;
+			if ( !fPressedHere || gfStartedFadingOut )
+				continue;
+		}
+
 		if( !HandleTextInput( &Event ) && Event.usEvent == KEY_DOWN )
 		{
 			switch( Event.usParam )
@@ -2164,9 +2176,11 @@ void SelectedSaveRegionMovementCallBack(MOUSE_REGION * pRegion, INT32 reason )
 
 		bTemp = gbHighLightedLocation;
 		gbHighLightedLocation = -1;
-		DisplaySaveGameEntry( bTemp );
-
-		InvalidateRegion(pRegion->RegionTopLeftX, pRegion->RegionTopLeftY, pRegion->RegionBottomRightX, pRegion->RegionBottomRightY);
+		// sevenfm_AI: avoid duplicate InvalidateRegion when DisplaySaveGameEntry already invalidated (ported from 1dot13)
+		if( !DisplaySaveGameEntry( bTemp ) )
+		{
+			InvalidateRegion(pRegion->RegionTopLeftX, pRegion->RegionTopLeftY, pRegion->RegionBottomRightX, pRegion->RegionBottomRightY);
+		}
 	}
 	else if( reason & MSYS_CALLBACK_REASON_GAIN_MOUSE )
 	{
@@ -2212,9 +2226,10 @@ void SelectedSaveRegionMovementCallBack(MOUSE_REGION * pRegion, INT32 reason )
 		gbHighLightedLocation = (UINT8)MSYS_GetRegionUserData( pRegion, 0 );
 
 		DisplaySaveGameEntry( gbLastHighLightedLocation );
-		DisplaySaveGameEntry( gbHighLightedLocation );//, usPosY );
-
-		InvalidateRegion(pRegion->RegionTopLeftX, pRegion->RegionTopLeftY, pRegion->RegionBottomRightX, pRegion->RegionBottomRightY);
+		if( !DisplaySaveGameEntry( gbHighLightedLocation ) )
+		{
+			InvalidateRegion(pRegion->RegionTopLeftX, pRegion->RegionTopLeftY, pRegion->RegionBottomRightX, pRegion->RegionBottomRightY);
+		}
 	}
 }
 

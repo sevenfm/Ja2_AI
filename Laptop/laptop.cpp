@@ -5675,22 +5675,12 @@ void SetCurrentToLastProgramOpened( void )
 			guiCurrentLaptopMode = LAPTOP_MODE_FILES;
 		break;
 		case( LAPTOP_PROGRAM_WEB_BROWSER ):
-		// last www mode
-			if ( guiCurrentLaptopMode == LAPTOP_MODE_BRIEFING_ROOM_PAGE || guiCurrentLaptopMode == LAPTOP_MODE_BRIEFING_ROOM || guiCurrentLaptopMode == LAPTOP_MODE_BRIEFING_ROOM_ENTER )
-			{
-				guiCurrentLaptopMode = LAPTOP_MODE_BRIEFING_ROOM_ENTER;
-			}
-			else if( guiCurrentWWWMode >= LAPTOP_MODE_FINANCES && guiCurrentWWWMode  <= LAPTOP_MODE_BOBBYR_SHIPMENTS  )
-			{
+			// sevenfm_AI: restore last regular web page instead of clobbering to LAPTOP_MODE_WWW (ported from 1dot13)
+			if( guiCurrentWWWMode > LAPTOP_MODE_WWW && guiCurrentWWWMode <= LAPTOP_MODE_BOBBYR_SHIPMENTS )
 				guiCurrentLaptopMode = guiCurrentWWWMode;
-			}
 			else
-			{
 				guiCurrentLaptopMode = LAPTOP_MODE_WWW;
-			}
-			
-				guiCurrentLaptopMode = LAPTOP_MODE_WWW;
-			//gfShowBookmarks = TRUE;
+
 			fShowBookmarkInfo = TRUE;
 		break;
 	}

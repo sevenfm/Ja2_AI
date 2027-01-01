@@ -380,7 +380,8 @@ void ShutDownLastQuoteTacticalTextBox( void );
 void DialogueAdvanceSpeech( );
 
 BOOLEAN DialogueQueueIsEmpty( );
-BOOLEAN	DialogueQueueIsEmptyOrSomebodyTalkingNow( );
+// sevenfm_AI: rename to match actual semantics (ported from 1dot13)
+BOOLEAN	DialogueQueueIsEmptyAndNobodyIsTalking();
 
 // Adjust the face, etc when switching from panel to extern panel...
 void HandleDialogueUIAdjustments( );

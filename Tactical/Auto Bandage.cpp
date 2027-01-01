@@ -49,7 +49,6 @@ INT32 iEndAutoBandageButton[ 2 ];
 INT32 iEndAutoBandageButtonImage[ 2 ];
 
 extern BOOLEAN gfConversationPending;
-extern FACETYPE *gpCurrentTalkingFace;
 extern INT32 giMercPanelImage;
 MOUSE_REGION gAutoBandageRegion;
 
@@ -173,15 +172,7 @@ void HandleAutoBandagePending( )
 	// check some conditions
 	if ( gTacticalStatus.fAutoBandagePending )
 	{
-		// All dialogue done, music, etc...
-		//if ( gubMusicMode != MUSIC_TACTICAL_VICTORY && DialogueQueueIsEmpty( ) )
-		if (!DialogueQueueIsEmpty() || gfConversationPending)
-		{
-			return;
-		}
-
-		// If there is no actively talking guy...
-		if ( gpCurrentTalkingFace != NULL )
+		if ( gfConversationPending || !DialogueQueueIsEmptyAndNobodyIsTalking() )
 		{
 			return;
 		}
@@ -203,8 +194,8 @@ void HandleAutoBandagePending( )
 			}
 		}
 
-		// Do was have any menus up?
-		if ( AreWeInAUIMenu( ) )
+		// sevenfm_AI: defer auto-bandage prompt while tactical UI is locked (ported from 1dot13)
+		if ( AreWeInAUIMenu() || gCurrentUIMode == LOCKUI_MODE )
 		{
 			return;
 		}

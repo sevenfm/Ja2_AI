@@ -634,7 +634,8 @@ Campaign_Stats::Load( HWFILE hwFile )
 
 		//DebugMiscInfo(String("max reports to load %d", gGameExternalOptions.usReportsToLoad));
 
-		//for (UINT32 i = 0; i < min(usNumIncidents, 104); ++i)
+		// sevenfm_AI: avoid UINT32 underflow when usReportsToLoad exceeds usNumIncidents (ported from 1dot13)
+		const INT16 reportLimit = gGameExternalOptions.usReportsToLoad;
 		for (UINT32 i = 0; i < usNumIncidents; ++i)
 		{
 			//DebugMiscInfo(String("Load incident %d of %d", i, usNumIncidents));
@@ -642,8 +643,7 @@ Campaign_Stats::Load( HWFILE hwFile )
 			if ( !incident.Load ( hwFile ) )
 				return(FALSE);
 			
-			// if option is active, only read the last reports and forget the rest
-			if ( gGameExternalOptions.usReportsToLoad < 0 || i >= usNumIncidents - gGameExternalOptions.usReportsToLoad )
+			if ( reportLimit < 0 || usNumIncidents - i <= (UINT32)reportLimit )
 				mIncidentVector.push_back(incident);
 		}
 

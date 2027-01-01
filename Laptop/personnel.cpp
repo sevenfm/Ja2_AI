@@ -6050,6 +6050,10 @@ void UpDateStateOfStartButton( void )
 
 void DisplayAmountOnCurrentMerc( void )
 {
+	// sevenfm_AI: hide active merc's cash on Departed tab (ported from 1dot13)
+	if (!fCurrentTeamMode)
+		return;
+
 	// will display the amount that the merc is carrying on him or herself
 	SOLDIERTYPE *pSoldier = NULL;
 	CHAR16 sString[ 64 ];

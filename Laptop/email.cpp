@@ -4675,8 +4675,8 @@ void HandleIMPCharProfileResultsMessage( void)
 			iEndOfSection = 1;
 		}
 
-		// agility
-		if( (gMercProfiles[ iCurrentIMPSlot ].bAgility < NEEDS_TRAINING_STAT_VALUE )&&( gMercProfiles[ iCurrentIMPSlot ].bAgility <= NO_CHANCE_IN_HELL_STAT_VALUE ) )
+		// sevenfm_AI: fix agility range check (Stracciatella 3123b25e, ported from 1dot13)
+		if( (gMercProfiles[ iCurrentIMPSlot ].bAgility < NEEDS_TRAINING_STAT_VALUE )&&( gMercProfiles[ iCurrentIMPSlot ].bAgility > NO_CHANCE_IN_HELL_STAT_VALUE ) )
 		{
 			fSufficientAgi = TRUE;
 			iEndOfSection = 1;
@@ -4816,6 +4816,13 @@ void HandleIMPCharProfileResultsMessage( void)
 			iEndOfSection =1;
 		}
 
+		// sevenfm_AI: include very low leadership in intro header check (ported from 1dot13)
+		if( gMercProfiles[ iCurrentIMPSlot ].bLeadership <= NO_CHANCE_IN_HELL_STAT_VALUE )
+		{
+			fSufficientLdr = TRUE;
+			iEndOfSection = 1;
+		}
+
 		while(iEndOfSection > iCounter)
 		{
 			// read one record from email file
@@ -4871,12 +4878,6 @@ void HandleIMPCharProfileResultsMessage( void)
 
 			// add to list
 			AddEmailRecordToList( pString );
-		}
-
-		// leadership
-		if( gMercProfiles[ iCurrentIMPSlot ].bLeadership <= NO_CHANCE_IN_HELL_STAT_VALUE )
-		{
-			fSufficientLdr = TRUE;
 		}
 
 		if( fSufficientLdr )

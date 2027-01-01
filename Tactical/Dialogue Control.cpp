@@ -428,19 +428,9 @@ BOOLEAN DialogueQueueIsEmpty()
 }
 
 
-BOOLEAN	DialogueQueueIsEmptyOrSomebodyTalkingNow( )
+BOOLEAN DialogueQueueIsEmptyAndNobodyIsTalking()
 {
-	if ( gpCurrentTalkingFace != NULL )
-	{
-		return( FALSE );
-	}
-
-	if ( !DialogueQueueIsEmpty( ) )
-	{
-		return( FALSE );
-	}
-
-	return( TRUE );
+	return (gpCurrentTalkingFace == NULL && DialogueQueueIsEmpty()) ? TRUE : FALSE;
 }
 
 void DialogueAdvanceSpeech( )

@@ -233,12 +233,8 @@ void ExitIMPBeginScreen( void )
 
 	wcscpy( pFullName, pFullNameString );
 
-	// is nick name too long?..shorten
-	if( wcslen( pNickNameString ) > 8 )
-	{
-		// null out char 9
-		pNickNameString[ 8 ] = 0;
-	}
+	if( wcslen( pNickNameString ) > MAX_NICK_NAME )
+		pNickNameString[ MAX_NICK_NAME ] = 0;
 
 
 	wcscpy( pNickName, pNickNameString );
@@ -1039,18 +1035,16 @@ void DisplayFemaleGlowCursor( void )
 }
 
 
+// sevenfm_AI: clamp and null-terminate copied first name to MAX_NICK_NAME (ported from 1dot13)
 void CopyFirstNameIntoNickName( void )
 {
-	// this procedure will copy the characters first name in to the nickname for the character
-	UINT32 iCounter=0;
-	while( ( pFullNameString[ iCounter ] != L' ' ) && ( iCounter < 20) && ( pFullNameString[ iCounter ] != 0 ) )
+	UINT32 i = 0;
+	while( i < MAX_NICK_NAME && pFullNameString[i] && pFullNameString[i] != L' ' )
 	{
-		// copy charcters into nick name
-		pNickNameString[ iCounter ] = pFullNameString[ iCounter ];
-		iCounter++;
+		pNickNameString[i] = pFullNameString[i];
+		++i;
 	}
-
-	return;
+	pNickNameString[i] = 0;
 }
 
 
