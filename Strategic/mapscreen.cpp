@@ -10808,6 +10808,19 @@ void RenderTeamRegionBackground( void )
 		return;
 	}
 
+	// sevenfm_AI: begin - clear stale pixels in the left panel column above the bottom bar
+	// before blitting guiCHARLIST or guiMAPINV (e.g. 1280x720 60px gap below 800x600 charlist,
+	// or >=1024x768 area below the shorter mapinv panel), plus the 262nd pixel column below the map border
+	const INT16 sBottomPanelTopY = (INT16)( SCREEN_HEIGHT - 121 );
+	const INT16 sListBottomY = (INT16)( PLAYER_INFO_Y + ( ( iResolution < _1024x768 ) ? 372 : 540 ) );
+	const UINT16 usNearBlack = Get16BPPColor( RGB_NEAR_BLACK );
+	ColorFillVideoSurfaceArea( guiSAVEBUFFER, PLAYER_INFO_X, PLAYER_INFO_Y, PLAYER_INFO_X + 261, sBottomPanelTopY, usNearBlack );
+	if( sBottomPanelTopY > sListBottomY )
+	{
+		ColorFillVideoSurfaceArea( guiSAVEBUFFER, PLAYER_INFO_X, sListBottomY, PLAYER_INFO_X + 262, sBottomPanelTopY, usNearBlack );
+	}
+	// sevenfm_AI: end
+
 	// show inventory or the team list?
 	if(fShowInventoryFlag == FALSE )
 	{
@@ -10851,6 +10864,11 @@ void RenderTeamRegionBackground( void )
 	else if(fShowInventoryFlag == FALSE || iResolution >= _1024x768)
 	{
 		RestoreExternBackgroundRect( 0 + xResOffset, 107 + yResOffset, 261, SCREEN_HEIGHT - 107 - 121 - yResOffset );
+		// sevenfm_AI: also restore the 262nd pixel column in the gap below guiCHARLIST/map border
+		if( sBottomPanelTopY > sListBottomY )
+		{
+			RestoreExternBackgroundRect( (INT16)PLAYER_INFO_X, sListBottomY, 262, (INT16)( sBottomPanelTopY - sListBottomY ) );
+		}
 	}
 	
 	MapscreenMarkButtonsDirty();

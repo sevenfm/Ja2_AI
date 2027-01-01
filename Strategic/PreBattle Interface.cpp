@@ -1061,7 +1061,8 @@ void KillPreBattleInterface()
 	//Enable the options button when the auto resolve	screen comes up
 	EnableDisAbleMapScreenOptionsButton( TRUE );
 
-	ColorFillVideoSurfaceArea( guiSAVEBUFFER, 0, 0, 261 + xResOffset, 359 + yResOffset, 0 );
+	// sevenfm_AI: clear full left panel column down to bottom bar (not just 359 + yResOffset)
+	ColorFillVideoSurfaceArea( guiSAVEBUFFER, 0, 0, 261 + xResOffset, SCREEN_HEIGHT - 121, 0 );
 
 	EnableTeamInfoPanels();
 	if( ButtonList[ giMapContractButton ] )
@@ -1192,6 +1193,18 @@ void RenderPreBattleInterface()
 		}
 
 		gfRenderPBInterface = FALSE;
+		// sevenfm_AI: begin - clear stale left-column pixels (e.g. merc inventory or list) above the bottom bar
+		const INT16 sBottomPanelTopY = (INT16)( SCREEN_HEIGHT - 121 );
+		const INT16 sMapBorderBottomY = (INT16)( yResOffset + ( ( iResolution < _1024x768 ) ? 479 : 647 ) );
+		if( gfZoomDone )
+		{
+			ColorFillVideoSurfaceArea( guiSAVEBUFFER, xResOffset, yResOffset, xResOffset + 261, sBottomPanelTopY, 0 );
+			if( sBottomPanelTopY > sMapBorderBottomY )
+			{
+				ColorFillVideoSurfaceArea( guiSAVEBUFFER, xResOffset, sMapBorderBottomY, xResOffset + 262, sBottomPanelTopY, 0 );
+			}
+		}
+		// sevenfm_AI: end
 		GetVideoObject( &hVObject, uiInterfaceImages );
 		//main panel
 		BltVideoObject( guiSAVEBUFFER, hVObject, MAINPANEL, xResOffset, yResOffset, VO_BLT_SRCTRANSPARENCY, NULL );
@@ -1424,6 +1437,16 @@ void RenderPreBattleInterface()
 			RestoreExternBackgroundRect( 0 + xResOffset, 0 + yResOffset, 261 + xResOffset, 359 + yResOffset );				
 		else		
 			RestoreExternBackgroundRect( 0 + xResOffset, 0 + yResOffset, 261 + xResOffset, y + yResOffset );				
+		// sevenfm_AI: begin - also restore cleared left column down to the bottom bar after zoom completes
+		if( gfZoomDone && sBottomPanelTopY > yResOffset )
+		{
+			RestoreExternBackgroundRect( (INT16)xResOffset, (INT16)yResOffset, 261, (INT16)( sBottomPanelTopY - yResOffset ) );
+			if( sBottomPanelTopY > sMapBorderBottomY )
+			{
+				RestoreExternBackgroundRect( (INT16)xResOffset, sMapBorderBottomY, 262, (INT16)( sBottomPanelTopY - sMapBorderBottomY ) );
+			}
+		}
+		// sevenfm_AI: end
 
 		// restore font destinanation buffer to the frame buffer
 		SetFontDestBuffer( FRAME_BUFFER, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, FALSE );
