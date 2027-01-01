@@ -170,7 +170,8 @@ void BuildLayout( INT32 iMapIndex, INT32 iOffset )
 	BUILDINGLAYOUTNODE *curr;
 	//First, validate the gridno
 	iMapIndex += iOffset;
-	if( iMapIndex < 0 && iMapIndex >= WORLD_COLS*WORLD_ROWS )
+	// sevenfm_AI: stop traversal at map bounds (ported from 1dot13)
+	if( iMapIndex < 0 || iMapIndex >= WORLD_COLS*WORLD_ROWS )
 		return;
 	//Now, check if there is a building here
 	if( !BuildingAtGridNo( iMapIndex ) )
@@ -211,8 +212,8 @@ void CopyBuilding( INT32 iMapIndex )
 {
 	AssertMsg( !gpBuildingLayoutList, "Error:	Attempting to copy building multiple times." );
 
-	//First step is to determine if we have a building in the area that we click.	If not, do nothing.
-	if( !BuildingAtGridNo( iMapIndex ) )
+	// sevenfm_AI: check anchor bounds before reading the map (ported from 1dot13)
+	if( iMapIndex < 0 || iMapIndex >= WORLD_MAX || !BuildingAtGridNo( iMapIndex ) )
 		return;
 	//Okay, a building does exist here to some undetermined capacity.
 	//Allocate the basic structure, then calculate the layout.	The head node is
@@ -473,8 +474,8 @@ ROOFNODE *gpRoofList = NULL;
 void ReplaceRoof( INT32 iMapIndex, UINT16 usRoofType )
 {
 	ROOFNODE *curr;
-	//First, validate the gridno
-	if( iMapIndex < 0 && iMapIndex >= WORLD_COLS*WORLD_ROWS )
+	// sevenfm_AI: stop roof traversal at map bounds (ported from 1dot13)
+	if( iMapIndex < 0 || iMapIndex >= WORLD_COLS*WORLD_ROWS )
 		return;
 	//Now, check if there is a floor here
 	if( !FloorAtGridNo( iMapIndex ) )
@@ -510,8 +511,8 @@ void ReplaceBuildingWithNewRoof( INT32 iMapIndex )
 	//Not in normal editor mode, then can't do it.
 	if( gfBasement || gfCaves )
 		return;
-	//if we don't have a floor here, then we can't replace the roof!
-	if( !FloorAtGridNo( iMapIndex ) )
+	// sevenfm_AI: check anchor bounds before reading the map (ported from 1dot13)
+	if( iMapIndex < 0 || iMapIndex >= WORLD_MAX || !FloorAtGridNo( iMapIndex ) )
 		return;
 	//Extract the selected roof type.
 	usRoofType = (UINT16)SelSingleNewRoof[ iCurBank ].uiObject;

@@ -614,10 +614,11 @@ void RebuildRoofUsingFloorInfo( INT32 iMapIndex, UINT16 usRoofType )
 	AddToUndoList( iMapIndex );
 	EraseRoof( iMapIndex );
 
-	fTop = FloorAtGridNo( iMapIndex - WORLD_COLS ) ? FALSE : TRUE;
-	fLeft = FloorAtGridNo( iMapIndex - 1 ) ? FALSE : TRUE;
-	fBottom = FloorAtGridNo( iMapIndex + WORLD_COLS ) ? FALSE : TRUE;
-	fRight = FloorAtGridNo( iMapIndex + 1 ) ? FALSE : TRUE;
+	// sevenfm_AI: bound neighbouring floor queries to map grid (ported from 1dot13)
+	fTop = (!TileIsOutOfBounds( iMapIndex - WORLD_COLS ) && FloorAtGridNo( iMapIndex - WORLD_COLS )) ? FALSE : TRUE;
+	fLeft = (!TileIsOutOfBounds( iMapIndex - 1 ) && FloorAtGridNo( iMapIndex - 1 )) ? FALSE : TRUE;
+	fBottom = (!TileIsOutOfBounds( iMapIndex + WORLD_COLS ) && FloorAtGridNo( iMapIndex + WORLD_COLS )) ? FALSE : TRUE;
+	fRight = (!TileIsOutOfBounds( iMapIndex + 1 ) && FloorAtGridNo( iMapIndex + 1 )) ? FALSE : TRUE;
 	if( fTop && fLeft )						usRoofIndex = TOPLEFT_ROOF_INDEX;
 	else if( fTop && fRight)			usRoofIndex = TOPRIGHT_ROOF_INDEX;
 	else if( fBottom && fLeft )		usRoofIndex = BOTTOMLEFT_ROOF_INDEX;

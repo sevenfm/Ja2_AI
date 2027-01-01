@@ -10657,6 +10657,7 @@ BOOLEAN Blt8BPPDataTo16BPPBufferTransShadowZClipAlpha(UINT16* pBuffer, UINT32 ui
 
 		mov		cl, [esi]
 			inc		esi
+			inc		AlphaPtr						// sevenfm_AI: skip matching run header in alpha mask (ported from 1dot13)
 			or cl, cl
 			js		TopSkipLoop
 			jz		TSEndLine
@@ -10687,6 +10688,7 @@ BOOLEAN Blt8BPPDataTo16BPPBufferTransShadowZClipAlpha(UINT16* pBuffer, UINT32 ui
 
 		mov		cl, [esi]
 			inc		esi
+			inc		AlphaPtr						// sevenfm_AI: skip matching run header in alpha mask (ported from 1dot13)
 
 			or cl, cl
 			js		LSTrans
@@ -11284,6 +11286,7 @@ BOOLEAN Blt8BPPDataTo16BPPBufferTransShadowClipAlpha(UINT16* pBuffer, UINT32 uiD
 
 		mov		cl, [esi]
 			inc		esi
+			inc		AlphaPtr						// sevenfm_AI: skip matching run header in alpha mask (ported from 1dot13)
 
 			or cl, cl
 			js		LSTrans
@@ -12149,6 +12152,8 @@ BOOLEAN Blt8BPPDataTo16BPPBufferTransShadowZNBObscuredClip(UINT16* pBuffer, UINT
 	// Add to start position of dest buffer
 	iTempX = iX + pTrav->sOffsetX;
 	iTempY = iY + pTrav->sOffsetY;
+	// sevenfm_AI: initialize stipple parity from screen row before top-skip loop (ported from 1dot13)
+	uiLineFlag = iTempY & 1;
 
 	if(clipregion==NULL)
 	{
@@ -12439,6 +12444,8 @@ BOOLEAN Blt8BPPDataTo16BPPBufferTransShadowZNBObscuredClipAlpha(UINT16* pBuffer,
 	// Add to start position of dest buffer
 	iTempX = iX + pTrav->sOffsetX;
 	iTempY = iY + pTrav->sOffsetY;
+	// sevenfm_AI: initialize stipple parity from screen row before top-skip loop (ported from 1dot13)
+	uiLineFlag = iTempY & 1;
 
 	if (clipregion == NULL)
 	{
@@ -12534,6 +12541,7 @@ BOOLEAN Blt8BPPDataTo16BPPBufferTransShadowZNBObscuredClipAlpha(UINT16* pBuffer,
 
 		mov		cl, [esi]
 			inc		esi
+			inc		AlphaPtr						// sevenfm_AI: skip matching run header in alpha mask (ported from 1dot13)
 
 			or cl, cl
 			js		LSTrans

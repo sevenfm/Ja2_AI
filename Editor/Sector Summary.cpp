@@ -689,6 +689,29 @@ void RenderItemDetails()
 	xp = iScreenWidthOffset + 5;
 	yp = iScreenHeightOffset + 20;
 
+	// sevenfm_AI: collect present item IDs so gaps in Items.xml do not hide later entries (C++03 port from 1dot13)
+	BOOLEAN fPresent[MAXITEMS];
+	memset( fPresent, 0, sizeof(fPresent) );
+	if( gubSummaryItemMode == ITEMMODE_ENEMY )
+	{
+		if( gpPEnemyItemsSummaryArray )
+		{
+			for( i = 0; i < gusPEnemyItemsSummaryArraySize; ++i )
+			{
+				if( gpPEnemyItemsSummaryArray[i].usItem < MAXITEMS )
+					fPresent[gpPEnemyItemsSummaryArray[i].usItem] = TRUE;
+			}
+		}
+	}
+	else if( gpWorldItemsSummaryArray )
+	{
+		for( i = 0; i < gusWorldItemsSummaryArraySize; ++i )
+		{
+			if( gpWorldItemsSummaryArray[i].object.usItem < MAXITEMS )
+				fPresent[gpWorldItemsSummaryArray[i].object.usItem] = TRUE;
+		}
+	}
+
 	if( gubSummaryItemMode != ITEMMODE_ENEMY && gpWorldItemsSummaryArray )
 	{
 		memset( uiTriggerQuantity, 0, 32 );
@@ -697,8 +720,8 @@ void RenderItemDetails()
 		memset( uiActionExistChance, 0, 32 );
 		for( index = 1; index < MAXITEMS; index++ )
 		{
-			if ( Item[index].usItemClass  == 0 )
-				break;
+			if( !fPresent[index] || Item[index].usItemClass == 0 )
+				continue;
 			uiQuantity = 0;
 			uiExistChance = 0;
 			uiStatus = 0;
@@ -848,8 +871,8 @@ void RenderItemDetails()
 		}
 		else for( index = 1; index < MAXITEMS; index++ )
 		{
-			if ( Item[index].usItemClass  == 0 )
-				break;
+			if( !fPresent[index] || Item[index].usItemClass == 0 )
+				continue;
 			uiQuantity = 0;
 			uiExistChance = 0;
 			uiStatus = 0;
@@ -912,6 +935,15 @@ void RenderItemDetails()
 		}
 
 		//Do the priority existance guys first
+		memset( fPresent, 0, sizeof(fPresent) );
+		if( gpNEnemyItemsSummaryArray )
+		{
+			for( i = 0; i < gusNEnemyItemsSummaryArraySize; ++i )
+			{
+				if( gpNEnemyItemsSummaryArray[i].usItem < MAXITEMS )
+					fPresent[gpNEnemyItemsSummaryArray[i].usItem] = TRUE;
+			}
+		}
 		if( !gpNEnemyItemsSummaryArray )
 		{
 			SetFontForeground( FONT_DKYELLOW );
@@ -920,8 +952,8 @@ void RenderItemDetails()
 		}
 		for( index = 1; index < MAXITEMS; index++ )
 		{
-			if ( Item[index].usItemClass  == 0 )
-				break;
+			if( !fPresent[index] || Item[index].usItemClass == 0 )
+				continue;
 			uiQuantity = 0;
 			uiExistChance = 0;
 			uiStatus = 0;
