@@ -42,7 +42,8 @@ INT32 giIMPMainPageButtonImage[6];
 // mouse regions for not entablable warning
 MOUSE_REGION pIMPMainPageMouseRegions[ 4 ];
 
-UINT32 guiCHARACTERPORTRAITFORMAINPAGE;
+// sevenfm_AI: zero-init and release portrait on exit (ported from 1dot13)
+static UINT32 guiCHARACTERPORTRAITFORMAINPAGE = 0;
 
 // function definitions
 void CreateIMPMainPageButtons( void );
@@ -295,6 +296,12 @@ void ExitIMPMainPage( void )
 
 	// delete Buttons
 	DeleteIMPMainPageButtons( );
+	// sevenfm_AI: release main page portrait VOBJECT on exit (ported from 1dot13)
+	if (guiCHARACTERPORTRAITFORMAINPAGE != 0)
+	{
+		DeleteVideoObjectFromIndex(guiCHARACTERPORTRAITFORMAINPAGE);
+		guiCHARACTERPORTRAITFORMAINPAGE = 0;
+	}
 	DestoryMouseRegionsForIMPMainPageBasedOnCharGenStatus( );
 
 	return;

@@ -684,67 +684,28 @@ void DrawItemUIBarEx( OBJECTTYPE *pObject, UINT8 ubStatus, INT16 sXPos, INT16 sY
 
 }
 
-void RenderSoldierFace( SOLDIERTYPE *pSoldier, INT16 sFaceX, INT16 sFaceY, BOOLEAN fAutoFace )
+// sevenfm_AI: guard iFaceIndex == -1 and simplify RenderSoldierFace (ported from 1dot13)
+void RenderSoldierFace( SOLDIERTYPE *pSoldier, INT16 sFaceX, INT16 sFaceY )
 {
-	BOOLEAN fDoFace = FALSE;
-//	UINT8 ubVehicleType = 0;
-
-
-	if ( pSoldier->bActive )
+	if ( pSoldier->bActive && ( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE ) )
 	{
-
-		if( pSoldier->flags.uiStatusFlags & SOLDIER_VEHICLE )
-		{
-			// get the type of vehicle
-//			ubVehicleType = pVehicleList[ pSoldier->bVehicleID ].ubVehicleType;
-
-			// just draw the vehicle
-//			BltVideoObjectFromIndex( guiSAVEBUFFER, giCarPortraits[ ubVehicleType ], 0, sFaceX, sFaceY, VO_BLT_SRCTRANSPARENCY, NULL );
-			BltVideoObjectFromIndex( guiSAVEBUFFER, giCarPortraits[ pSoldier->ubProfile ], 0, sFaceX, sFaceY, VO_BLT_SRCTRANSPARENCY, NULL );
-			RestoreExternBackgroundRect( sFaceX, sFaceY, FACE_WIDTH, FACE_HEIGHT );
-
-			return;
-		}
-
-		if ( fAutoFace )
-		{
-			// OK, check if this face actually went active...
-			if ( gFacesData[ pSoldier->iFaceIndex ].uiFlags & FACE_INACTIVE_HANDLED_ELSEWHERE )
-			{
-				// Render as an extern face...
-				fAutoFace = FALSE;
-			}
-			else
-			{
-				SetAutoFaceActiveFromSoldier( FRAME_BUFFER, guiSAVEBUFFER, pSoldier->ubID , sFaceX, sFaceY );
-			//	SetAutoFaceActiveFromSoldier( FRAME_BUFFER, FACE_AUTO_RESTORE_BUFFER, pSoldier->ubID , sFaceX, sFaceY );
-			}
-		}
-
-		fDoFace = TRUE;
-
-		if ( fDoFace )
-		{
-			if ( fAutoFace )
-			{
-				RenderAutoFaceFromSoldier( pSoldier->ubID );
-			}
-			else
-			{
-				ExternRenderFaceFromSoldier( guiSAVEBUFFER, pSoldier->ubID, sFaceX, sFaceY );
-			}
-		}
+		BltVideoObjectFromIndex( guiSAVEBUFFER, giCarPortraits[ pSoldier->ubProfile ], 0, sFaceX, sFaceY, VO_BLT_SRCTRANSPARENCY, NULL );
+		RestoreExternBackgroundRect( sFaceX, sFaceY, FACE_WIDTH, FACE_HEIGHT );
+	}
+	else if ( !pSoldier->bActive || pSoldier->iFaceIndex == -1 )
+	{
+		BltVideoObjectFromIndex( guiSAVEBUFFER, guiCLOSE, 5, sFaceX, sFaceY, VO_BLT_SRCTRANSPARENCY, NULL );
+		RestoreExternBackgroundRect( sFaceX, sFaceY, FACE_WIDTH, FACE_HEIGHT );
+	}
+	else if ( gFacesData[ pSoldier->iFaceIndex ].uiFlags & FACE_INACTIVE_HANDLED_ELSEWHERE )
+	{
+		ExternRenderFaceFromSoldier( guiSAVEBUFFER, pSoldier->ubID, sFaceX, sFaceY );
 	}
 	else
 	{
-		// Put close panel there
-		//if(gbPixelDepth==16)
-		//{
-			BltVideoObjectFromIndex( guiSAVEBUFFER, guiCLOSE, 5, sFaceX, sFaceY, VO_BLT_SRCTRANSPARENCY, NULL );
-		//}
-		RestoreExternBackgroundRect( sFaceX, sFaceY, FACE_WIDTH, FACE_HEIGHT );
+		SetAutoFaceActiveFromSoldier( FRAME_BUFFER, guiSAVEBUFFER, pSoldier->ubID, sFaceX, sFaceY );
+		RenderAutoFaceFromSoldier( pSoldier->ubID );
 	}
-
 }
 
 // HEADROCK HAM 5: This function draws a rectangle around the item image in the zoomed inventory

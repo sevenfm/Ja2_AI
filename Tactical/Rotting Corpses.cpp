@@ -1273,6 +1273,11 @@ void AddCrowToCorpse(ROTTING_CORPSE *pCorpse)
 	{
 		pSoldier = MercPtrs[iNewIndex];
 
+		// sevenfm_AI: bind corpse tracking before placement so TacticalRemoveSoldier releases failed crows cleanly (ported from 1dot13)
+		pSoldier->aiData.uiPendingActionData1 = pCorpse->iID;
+		pSoldier->aiData.sPendingActionData2 = pCorpse->def.sGridNo;
+		pCorpse->def.bNumServicingCrows++;
+
 		sGridNo = FindRandomGridNoFromSweetSpot(pSoldier, pCorpse->def.sGridNo, 2, &ubDirection);
 
 		if (!TileIsOutOfBounds(sGridNo))
@@ -1290,14 +1295,11 @@ void AddCrowToCorpse(ROTTING_CORPSE *pCorpse)
 			//sGridNo =	FindRandomGridNoFromSweetSpot( pSoldier, pCorpse->def.sGridNo, 5, &ubDirection );
 			//pSoldier->usUIMovementMode = CROW_FLY;
 			//pSoldier->EVENT_GetNewSoldierPath( sGridNo, pSoldier->usUIMovementMode );
-
-			// Setup action data to point back to corpse....
-			pSoldier->aiData.uiPendingActionData1 = pCorpse->iID;
-			pSoldier->aiData.sPendingActionData2 = pCorpse->def.sGridNo;
-
-			pCorpse->def.bNumServicingCrows++;
 		}
-
+		else
+		{
+			TacticalRemoveSoldier( iNewIndex );
+		}
 	}
 
 }

@@ -2131,6 +2131,12 @@ INT8 WhichBuddy( UINT8 ubCharNum, UINT8 ubBuddy )
 	MERCPROFILESTRUCT *	pProfile;
 	INT8								bLoop;
 
+	// sevenfm_AI: ignore buddy lists for soldiers without a profile (ported from 1dot13)
+	if ( ubCharNum == NO_PROFILE )
+	{
+		return( -1 );
+	}
+
 	pProfile = &( gMercProfiles[ ubCharNum ] );
 
 	for (bLoop = 0; bLoop < 5; bLoop++)
@@ -2151,6 +2157,12 @@ INT8 WhichHated( UINT8 ubCharNum, UINT8 ubHated )
 {
 	MERCPROFILESTRUCT *	pProfile;
 	INT8								bLoop;
+
+	// sevenfm_AI: ignore hated lists for soldiers without a profile (defense-in-depth, ported from 1dot13)
+	if ( ubCharNum == NO_PROFILE )
+	{
+		return( -1 );
+	}
 
 	pProfile = &( gMercProfiles[ ubCharNum ] );
 

@@ -1144,89 +1144,31 @@ void AddEmailMessage(INT32 iMessageOffset, INT32 iMessageLength,STR16 pSubject, 
 }
 
 
+// sevenfm_AI: unify email cleanup and guard gEmailT write on valid email/index (ported from 1dot13)
+static void FreeEmailMessage( EmailPtr pEmail )
+{
+	MemFree( pEmail->pSubject );
+	MemFree( pEmail );
+}
+
 void RemoveEmailMessage(INT32 iId)
 {
-	// run through list and remove message, update everyone afterwards
-	EmailPtr pEmail=pEmailList;
-	EmailPtr pTempEmail=NULL;
-
-
-	// error check
-	if(!pEmail)
+	EmailPtr pEmail = GetEmailMessage( iId );
+	if( !pEmail )
 		return;
 
-	// look for message
-	pEmail = GetEmailMessage( iId );
-	
-	gEmailT[ (UINT32)iId ].EmailType = 0;
-	
-	//while((pEmail->iId !=iId)&&(pEmail->Next))
-	//	pEmail=pEmail->Next;
+	if( iId >= 0 && iId < EMAIL_VAL )
+		gEmailT[iId].EmailType = 0;
 
-	// end of list, no mail found, leave
-	if(!pEmail)
-		return;
-	// found
+	if( pEmail->Next )
+		pEmail->Next->Prev = pEmail->Prev;
 
-	// set tempt object current
-	pTempEmail=pEmail;
-
-	// check position of message in list
-	if((pEmail->Prev)&&(pTempEmail->Next))
-	{
-		// in the middle of the list
-	pEmail=pEmail->Prev;
-	pTempEmail=pTempEmail->Next;
-	MemFree(pEmail->Next->pSubject);
-	//while(pEmail->Next->pText[iCounter])
-	//{
-	//MemFree(pEmail->Next->pText[iCounter]);
-	//iCounter++;
-	//}
-	MemFree(pEmail->Next);
-	pEmail->Next=pTempEmail;
-	pTempEmail->Prev=pEmail;
-	}
-	else if(pEmail->Prev)
-	{
-		// end of the list
-		pEmail=pEmail->Prev;
-	MemFree(pEmail->Next->pSubject);
-		//while(pEmail->Next->pText[iCounter])
-		//{
-	 //MemFree(pEmail->Next->pText[iCounter]);
-		//iCounter++;
-		//}
-	MemFree(pEmail->Next);
-		pEmail->Next=NULL;
-	}
-	else if(pTempEmail->Next)
-	{
-		// beginning of the list
-		pEmail=pTempEmail;
-		pTempEmail=pTempEmail->Next;
-	MemFree(pEmail->pSubject);
-	//while(pEmail->pText[iCounter])
-		//{
-	//MemFree(pEmail->pText[iCounter]);
-		//iCounter++;
-		//}
-	MemFree(pEmail);
-		pTempEmail->Prev=NULL;
-		pEmailList=pTempEmail;
-	}
+	if( pEmail->Prev )
+		pEmail->Prev->Next = pEmail->Next;
 	else
-	{
-		// all alone
-	MemFree(pEmail->pSubject);
-	//	while(pEmail->pText[iCounter])
-		//{
-	 //MemFree(pEmail->pText[iCounter]);
-		//iCounter++;
-		//}
-	MemFree(pEmail);
-	pEmailList=NULL;
-	}
+		pEmailList = pEmail->Next;
+
+	FreeEmailMessage( pEmail );
 }
 
 EmailPtr GetEmailMessage(INT32 iId)
@@ -5310,30 +5252,15 @@ INT32 GetNumberOfPagesToEmail( )
 
 void ShutDownEmailList()
 {
-UINT32  cnt;
-	
-	EmailPtr pEmail = pEmailList;
-	EmailPtr pTempEmail = NULL;
-	
-	for( cnt=0; cnt<EMAIL_VAL; cnt++)
-	{
+	for( UINT32 cnt = 0; cnt < EMAIL_VAL; ++cnt )
 		gEmailT[cnt].EmailType = 0;
-	}
 
-	//loop through all the emails to delete them
-	while( pEmail )
+	while( pEmailList )
 	{
-		pTempEmail = pEmail;
-
-		pEmail = pEmail->Next;
-
-		MemFree( pTempEmail->pSubject );
-		pTempEmail->pSubject = NULL;
-
-		MemFree( pTempEmail );
-		pTempEmail = NULL;
+		EmailPtr pEmail = pEmailList;
+		pEmailList = pEmail->Next;
+		FreeEmailMessage( pEmail );
 	}
-	pEmailList = NULL;
 
 	ClearPages();
 }

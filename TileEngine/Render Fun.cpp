@@ -103,20 +103,20 @@ BOOLEAN InAHiddenRoom(INT32 sGridNo, UINT16 *pusRoomNo)
 }
 
 
-// @@ATECLIP TO WORLD!
+// sevenfm_AI: clamp wireframe update radius to map bounds (ported from 1dot13)
 void SetRecalculateWireFrameFlagRadius(INT16 sX, INT16 sY, INT16 sRadius)
 {
-	INT16 sCountX, sCountY;
-	UINT32 uiTile;
+	// Keep the extra row and column of the original update rectangle.
+	const INT32 left = ((INT32)sX - sRadius > 0) ? ((INT32)sX - sRadius) : 0;
+	const INT32 top = ((INT32)sY - sRadius > 0) ? ((INT32)sY - sRadius) : 0;
+	const INT32 right = ((INT32)sX + sRadius + 2 < WORLD_COLS) ? ((INT32)sX + sRadius + 2) : WORLD_COLS;
+	const INT32 bottom = ((INT32)sY + sRadius + 2 < WORLD_ROWS) ? ((INT32)sY + sRadius + 2) : WORLD_ROWS;
 
-	for(sCountY=sY-sRadius; sCountY < (sY+sRadius+2); sCountY++)
+	for (INT32 y = top; y < bottom; ++y)
 	{
-		for(sCountX=sX-sRadius; sCountX < (sX+sRadius+2); sCountX++)
+		for (INT32 x = left; x < right; ++x)
 		{
-			uiTile=MAPROWCOLTOPOS(sCountY, sCountX);
-
-			gpWorldLevelData[uiTile].usFlags |= MAPELEMENT_RECALCULATE_WIREFRAMES;
-
+			gpWorldLevelData[MAPROWCOLTOPOS(y, x)].usFlags |= MAPELEMENT_RECALCULATE_WIREFRAMES;
 		}
 	}
 }

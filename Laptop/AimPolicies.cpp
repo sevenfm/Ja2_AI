@@ -155,8 +155,6 @@ INT32		guiPoliciesMenuButtonImage;
 
 
 
-UINT32		guiBottomButton;
-UINT32		guiBottomButton2;
 UINT8		gubCurPageNum;
 BOOLEAN		gfInPolicyToc =	FALSE;
 BOOLEAN		gfInAgreementPage = FALSE;
@@ -222,15 +220,6 @@ BOOLEAN EnterAimPolicies()
 
 	gfInPolicyToc = FALSE;
 
-	// load the Bottom Buttons graphic and add it
-	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-	FilenameForBPP("LAPTOP\\BottomButton.sti", VObjectDesc.ImageFile);
-	CHECKF(AddVideoObject(&VObjectDesc, &guiBottomButton));
-
-	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
-	FilenameForBPP("LAPTOP\\BottomButton2.sti", VObjectDesc.ImageFile);
-	CHECKF(AddVideoObject(&VObjectDesc, &guiBottomButton2));
-
 	// load the Content Buttons graphic and add it
 	VObjectDesc.fCreateFlags=VOBJECT_CREATE_FROMFILE;
 	FilenameForBPP("LAPTOP\\ContentButton.sti", VObjectDesc.ImageFile);
@@ -244,8 +233,6 @@ void ExitAimPolicies()
 {
 	gfExitingAimPolicy = TRUE;
 
-	DeleteVideoObjectFromIndex(guiBottomButton);
-	DeleteVideoObjectFromIndex(guiBottomButton2);
 	DeleteVideoObjectFromIndex(guiContentButton);
 
 	if( gfAimPolicyMenuBarLoaded )
@@ -573,7 +560,8 @@ BOOLEAN	DisplayAimPolicyTitleText(void)
 	}
 	else
 	{
-		Loc::GetString(Loc::AIM_POLICY, L"Line", AIM_STATEMENT_OF_POLICY);
+		// sevenfm_AI: write selected XML line into sText buffer (ported from 1dot13)
+		Loc::GetString(Loc::AIM_POLICY, L"Line", AIM_STATEMENT_OF_POLICY, sText, 400);
 	}
 	if(gubCurPageNum == 0)
 		DrawTextToScreen(sText, AIM_POLICY_TITLE_X, AIM_POLICY_TITLE_STATEMENT_Y-25, AIM_POLICY_TITLE_WIDTH, AIM_POLICY_TITLE_FONT, AIM_POLICY_TITLE_COLOR, FONT_MCOLOR_BLACK, FALSE, CENTER_JUSTIFIED);

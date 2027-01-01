@@ -11135,7 +11135,8 @@ void ItemPickupBackgroundClick( MOUSE_REGION * pRegion, INT32 iReason )
 void ItemPickMenuMouseClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 {
 	INT32				  	uiItemPos;
-	UINT8						cnt;
+	// sevenfm_AI: use INT32 counter to avoid UINT8 overflow when >255 items on tile (ported from 1dot13)
+	INT32						cnt;
 	BOOLEAN					fEnable = FALSE;
 
 	uiItemPos = MSYS_GetRegionUserData( pRegion, 0 );
@@ -11157,14 +11158,17 @@ void ItemPickMenuMouseClickCallback( MOUSE_REGION * pRegion, INT32 iReason )
 			//SoldierGetItemFromWorld( gItemPickupMenu.pSoldier, pTempItemPool->iItemIndex, gItemPickupMenu.sGridNo, gItemPickupMenu.bZLevel );
 		}
 
-		// Loop through all and set /unset OK
+		// sevenfm_AI: keep Select All in sync across all rows including off-screen pages (ported from 1dot13)
+		gItemPickupMenu.fAllSelected = ( gItemPickupMenu.ubTotalItems > 0 ) ? TRUE : FALSE;
 		for ( cnt = 0; cnt < gItemPickupMenu.ubTotalItems; cnt++ )
 		{
 			if ( gItemPickupMenu.pfSelectedArray[ cnt ] )
-			{
 				fEnable = TRUE;
+			else
+				gItemPickupMenu.fAllSelected = FALSE;
+
+			if ( fEnable && !gItemPickupMenu.fAllSelected )
 				break;
-			}
 		}
 
 		if ( fEnable )

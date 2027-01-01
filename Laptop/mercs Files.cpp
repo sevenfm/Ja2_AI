@@ -509,6 +509,8 @@ void ExitMercsFiles()
 	{
 		RemoveButton( guiMercWeaponBoxSelectionButton[i] );
 	}
+	// sevenfm_AI: release gear kit button image on exit (ported from 1dot13)
+	UnloadButtonImage( guiMercWeaponKitButtonImage );
 	for (i = 0; i<MERC_WEAPONBOX_TOTAL_ITEMS;i++)
 	{
 		MSYS_RemoveRegion( &gMercWeaponboxFasthelpRegion[i] );

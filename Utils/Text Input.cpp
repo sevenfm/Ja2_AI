@@ -74,10 +74,11 @@ typedef struct TEXTINPUTNODE{
 	struct TEXTINPUTNODE *next, *prev;
 }TEXTINPUTNODE;
 
-//Stack list containing the head nodes of each level.	Only the top level is the active level.
+// sevenfm_AI: save/restore gpTextInputTail across nested text input levels (ported from 1dot13)
 typedef struct STACKTEXTINPUTNODE
 {
 	TEXTINPUTNODE *head;
+	TEXTINPUTNODE *tail;
 	TextInputColors *pColors;
 	struct STACKTEXTINPUTNODE *next;
 }STACKTEXTINPUTNODE;
@@ -98,6 +99,7 @@ TEXTINPUTNODE *gpTextInputHead = NULL, *gpTextInputTail = NULL, *gpActive = NULL
 
 //Saving current mode
 TEXTINPUTNODE *pSavedHead = NULL;
+static TEXTINPUTNODE *pSavedTail = NULL;
 TextInputColors *pSavedColors = NULL;
 UINT16 gusTextInputCursor = CURSOR_IBEAM;
 
@@ -110,6 +112,7 @@ void PushTextInputLevel()
 	pNewLevel = (STACKTEXTINPUTNODE*)MemAlloc( sizeof( STACKTEXTINPUTNODE ) );
 	Assert( pNewLevel );
 	pNewLevel->head = gpTextInputHead;
+	pNewLevel->tail = gpTextInputTail;
 	pNewLevel->pColors = pColors;
 	pNewLevel->next = pInputStack;
 	pInputStack = pNewLevel;
@@ -123,6 +126,7 @@ void PopTextInputLevel()
 {
 	STACKTEXTINPUTNODE *pLevel;
 	gpTextInputHead = pInputStack->head;
+	gpTextInputTail = pInputStack->tail;
 	pColors = pInputStack->pColors;
 	pLevel = pInputStack;
 	pInputStack = pInputStack->next;
@@ -147,6 +151,12 @@ UINT8 gubParkingPos = 0; // start of the visible string we render in the textbox
 //allow the user to cut, copy, and paste just like windows.
 CHAR16 gszClipboardString[256];
 
+// sevenfm_AI: require active highlight mode with non-empty range (ported from 1dot13)
+static BOOLEAN HasSelectedText()
+{
+	return gfHiliteMode && gubStartHilite != gubEndHilite;
+}
+
 //Simply initiates that you wish to begin inputting text.	This should only apply to screen
 //initializations that contain fields that edit text.	It also verifies and clears any existing
 //fields.	Your input loop must contain the function HandleTextInput and processed if the gfTextInputMode
@@ -163,7 +173,7 @@ void InitTextInputMode()
 		PushTextInputLevel();
 		//KillTextInputMode();
 	}
-	gpTextInputHead = NULL;
+	gpTextInputHead = gpTextInputTail = NULL;
 	pColors = (TextInputColors*)MemAlloc( sizeof( TextInputColors ) );
 	Assert( pColors );
 	gfTextInputMode = TRUE;
@@ -212,7 +222,7 @@ void KillTextInputMode()
 	}
 	MemFree( pColors );
 	pColors = NULL;
-	gpTextInputHead = NULL;
+	gpTextInputHead = gpTextInputTail = NULL;
 	if( pInputStack )
 	{
 		PopTextInputLevel();
@@ -352,6 +362,8 @@ void RemoveTextInputField( UINT8 ubField )
 				SelectNextField();
 			if( curr == gpTextInputHead )
 				gpTextInputHead = gpTextInputHead->next;
+			if( curr == gpTextInputTail )
+				gpTextInputTail = curr->prev;
 			//Detach the node.
 			if( curr->next )
 				curr->next->prev = curr->prev;
@@ -910,8 +922,8 @@ BOOLEAN HandleTextInput( InputAtom *Event )
 				gfHiliteMode = TRUE;
 				DeleteHilitedText();
 			}
-			// sevenfm_AI: delete highlighted text on Delete instead of playing sound twice (ported from 1dot13)
-			else if( gfHiliteMode && gubStartHilite != gubEndHilite )
+			// sevenfm_AI: use HasSelectedText() for Delete and Backspace (ported from 1dot13)
+			else if( HasSelectedText() )
 				DeleteHilitedText();
 			else
 			{
@@ -921,15 +933,19 @@ BOOLEAN HandleTextInput( InputAtom *Event )
 			break;
 		case BACKSPACE:
 			//Will delete the selected text, or the character to the left of the cursor if applicable.
-			if( gfHiliteMode)
+			if( HasSelectedText() )
 			{
 				PlayJA2Sample( ENTERING_TEXT, RATE_11025, BTNVOLUME, 1, MIDDLEPAN );
 				DeleteHilitedText();
 			}
-			else if( gubCursorPos > 0 )
+			else
 			{
-				PlayJA2Sample( ENTERING_TEXT, RATE_11025, BTNVOLUME, 1, MIDDLEPAN );
-				RemoveChar( --gubCursorPos );
+				gfHiliteMode = FALSE;
+				if( gubCursorPos > 0 )
+				{
+					PlayJA2Sample( ENTERING_TEXT, RATE_11025, BTNVOLUME, 1, MIDDLEPAN );
+					RemoveChar( --gubCursorPos );
+				}
 			}
 			break;
 		default:	//check for typing keys
@@ -1125,8 +1141,10 @@ void AddChar(UINT32 uiKey)
 void DeleteHilitedText()
 {
 	UINT8 ubStart, ubEnd;
+	// sevenfm_AI: only delete when selection is actually active (ported from 1dot13)
+	const BOOLEAN fSelected = HasSelectedText();
 	gfHiliteMode = FALSE;
-	if( gubStartHilite != gubEndHilite )
+	if( fSelected )
 	{
 		if( gubStartHilite < gubEndHilite )
 		{
@@ -1297,14 +1315,14 @@ void RenderBackgroundField( TEXTINPUTNODE *pNode )
 void RenderActiveTextField()
 {
 	UINT32 uiCursorXPos;
-	UINT16 usOffset;
 	CHAR16 str[ 256 ];
 	if( !gpActive || !gpActive->szString )
 		return;
 
 	SaveFontSettings();
 	SetFont( pColors->usFont );
-	usOffset = (UINT16)(( gpActive->region.RegionBottomRightY - gpActive->region.RegionTopLeftY - GetFontHeight( pColors->usFont ) ) / 2);
+	const UINT16 usFontHeight = GetFontHeight( pColors->usFont );
+	const UINT16 usOffset = (UINT16)(( gpActive->region.RegionBottomRightY - gpActive->region.RegionTopLeftY - usFontHeight ) / 2);
 	RenderBackgroundField( gpActive );
 
 	// OJW - 20090426
@@ -1367,7 +1385,7 @@ void RenderActiveTextField()
 	}
 	// end scroll string code
 
-	if( gfHiliteMode && gubStartHilite != gubEndHilite )
+	if( HasSelectedText() )
 	{ //Some or all of the text is hilighted, so we will use a different method.
 		UINT16 i;
 		UINT16 usStart, usEnd;
@@ -1429,19 +1447,16 @@ void RenderActiveTextField()
 		DoublePercentileCharacterFromStringIntoString(  scrollStr, str );
 		mprintf( gpActive->region.RegionTopLeftX + 3, gpActive->region.RegionTopLeftY + usOffset, str );
 	}
-	//Draw the cursor in the correct position.
-	if( gfEditingText && scrollStr )
+	// sevenfm_AI: measure cursor only while visible (ported from 1dot13)
+	if( gfEditingText && GetJA2Clock() % 1000 < 500 )
 	{
-		DoublePercentileCharacterFromStringIntoString( scrollStr, str );
-		uiCursorXPos = StringPixLengthArg( pColors->usFont, scrollCursorPos, str ) + 2;
-		if( GetJA2Clock()%1000 < 500 )
-		{	//draw the blinking ibeam cursor during the on blink period.
-			ColorFillVideoSurfaceArea(FRAME_BUFFER,
-				gpActive->region.RegionTopLeftX + uiCursorXPos,
-				gpActive->region.RegionTopLeftY + usOffset,
-				gpActive->region.RegionTopLeftX + uiCursorXPos + 1,
-				gpActive->region.RegionTopLeftY + usOffset + GetFontHeight( pColors->usFont ), pColors->usCursorColor );
-		}
+		scrollStr[scrollCursorPos] = L'\0';
+		uiCursorXPos = StringPixLength( scrollStr, pColors->usFont ) + 2;
+		ColorFillVideoSurfaceArea(FRAME_BUFFER,
+			gpActive->region.RegionTopLeftX + uiCursorXPos,
+			gpActive->region.RegionTopLeftY + usOffset,
+			gpActive->region.RegionTopLeftX + uiCursorXPos + 1,
+			gpActive->region.RegionTopLeftY + usOffset + usFontHeight, pColors->usCursorColor );
 	}
 	RestoreFontSettings();
 }
@@ -1696,7 +1711,8 @@ void ExecuteCopyCommand()
 	//Delete the current contents in the clipboard
 	KillClipboard();
 	//Calculate the start and end of the hilight
-	if( gubStartHilite != gubEndHilite )
+	// sevenfm_AI: only copy when selection is actually active (ported from 1dot13)
+	if( HasSelectedText() )
 	{
 		if( gubStartHilite < gubEndHilite )
 		{
@@ -1724,17 +1740,13 @@ void ExecuteCopyCommand()
 
 void ExecutePasteCommand()
 {
-	UINT8 ubCount;
 	if( !gpActive || !szClipboard )
 		return;
 	DeleteHilitedText();
 
-	ubCount = 0;
-	while( szClipboard[ ubCount ] )
-	{
-		AddChar( szClipboard[ ubCount ] );
-		ubCount++;
-	}
+	// sevenfm_AI: avoid UINT8 wraparound freeze and stop pasting when field is full (ported from 1dot13)
+	for( const CHAR16 *p = szClipboard; gpActive->ubStrLen < gpActive->ubMaxChars && *p; ++p )
+		AddChar( *p );
 }
 
 void ExecuteCutCommand()
@@ -1751,15 +1763,17 @@ void SaveAndRemoveCurrentTextInputMode()
 	if( pSavedHead )
 		AssertMsg( 0, "Attempting to save text input stack head, when one already exists.");
 	pSavedHead = gpTextInputHead;
+	pSavedTail = gpTextInputTail;
 	pSavedColors = pColors;
 	if( pInputStack )
 	{
 		gpTextInputHead = pInputStack->head;
+		gpTextInputTail = pInputStack->tail;
 		pColors = pInputStack->pColors;
 	}
 	else
 	{
-		gpTextInputHead = NULL;
+		gpTextInputHead = gpTextInputTail = NULL;
 		pColors = NULL;
 	}
 }
@@ -1769,8 +1783,10 @@ void RestoreSavedTextInputMode()
 	if( !pSavedHead )
 		AssertMsg( 0, "Attempting to restore saved text input stack head, when one doesn't exist.");
 	gpTextInputHead = pSavedHead;
+	gpTextInputTail = pSavedTail;
 	pColors = pSavedColors;
 	pSavedHead = NULL;
+	pSavedTail = NULL;
 	pSavedColors = NULL;
 }
 

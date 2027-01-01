@@ -2900,9 +2900,9 @@ void UpdatePublic(UINT8 ubTeam, UINT8 ubID, INT8 bNewOpplist, INT32 sGridNo, INT
 		return;
 	}
 
-	// if new opplist is more up-to-date, or we are just wiping it for some reason
-	if ((gubKnowledgeValue[*pbPublOL - OLDEST_HEARD_VALUE][bNewOpplist - OLDEST_HEARD_VALUE] > 0) ||
-		(bNewOpplist == NOT_HEARD_OR_SEEN))
+	// sevenfm_AI: short-circuit NOT_HEARD_OR_SEEN before indexing gubKnowledgeValue (defense-in-depth, ported from 1dot13)
+	if ((bNewOpplist == NOT_HEARD_OR_SEEN) ||
+		(gubKnowledgeValue[*pbPublOL - OLDEST_HEARD_VALUE][bNewOpplist - OLDEST_HEARD_VALUE] > 0))
 	{
 		// if this team is becoming aware of a soldier it wasn't previously aware of
 		if ((bNewOpplist != NOT_HEARD_OR_SEEN) && (*pbPublOL == NOT_HEARD_OR_SEEN))
@@ -6872,6 +6872,8 @@ void DecayPublicOpplist(INT8 bTeam)
 			// if it's been longer than the maximum we care to remember
 			if ((*pbPublOL > OLDEST_SEEN_VALUE) || (*pbPublOL < OLDEST_HEARD_VALUE))
 			{
+				// sevenfm_AI: clear expired contact before UpdatePublic indexes gubKnowledgeValue (ported from 1dot13)
+				*pbPublOL = NOT_HEARD_OR_SEEN;
 				// forget about him,
 				// and also forget where he was last seen (it's been too long)
 				// this is mainly so POINT_PATROL guys don't SEEK_OPPONENTs forever
