@@ -470,7 +470,7 @@ BOOLEAN	TerrainUrban(INT32 sSpot, INT8 bLevel);
 BOOLEAN	TerrainSnow(INT32 sSpot, INT8 bLevel);
 BOOLEAN	TerrainDark(INT32 sSpot, INT8 bLevel);
 
-INT32	RandomizeLocation(INT32 sSpot, INT8 bLevel, UINT8 ubTimes, SOLDIERTYPE *pSightSoldier);
+INT32	RandomizeLocation(INT32 sSpot, INT8 bLevel, UINT8 ubTimes, SOLDIERTYPE *pSightSoldier, BOOLEAN fExcludeSeen = FALSE);
 INT32	RandomizeOpponentLocation(INT32 sSpot, SOLDIERTYPE *pOpponent, INT16 sMaxDistance);
 UINT8	CountNearbyFences(INT32 sSpot, INT8 bLevel);
 BOOLEAN FindFenceAroundSpot(INT32 sSpot);

@@ -1434,7 +1434,8 @@ BOOLEAN PossiblyUpdateKnowledge( SOLDIERTYPE *pSoldier )
 
 							//ScreenMsg(FONT_MCOLOR_LTGRAY, MSG_INTERFACE, L"[%d] update personal knowledge to public %d for [%d] %s", pSoldier->ubID,  KnownPublicLocation(pSoldier->bTeam, pEnemy->ubID), pEnemy->ubID, pEnemy->GetName());
 						}
-						else
+						// sevenfm_AI: do not relocate freshly randomized HEARD_THIS_TURN noise spots via FindClosestUnseenSpot
+						else if (bKnowledge != HEARD_THIS_TURN)
 						{
 							sNewSpot = FindClosestUnseenSpot(pSoldier, sSpot, bLevel, iSearchRange, 0, sEnemyAP, fAllowComplexAI);
 
@@ -1506,7 +1507,9 @@ BOOLEAN PossiblyUpdateKnowledge( SOLDIERTYPE *pSoldier )
 						AddNoiseAtRandomSightCoverSpot(pSoldier, sSpot, bLevel, TRUE, TRUE);
 						//ScreenMsg(FONT_MCOLOR_LTGRAY2, MSG_INTERFACE, L"[%d] standing at old public spot %d for [%d] %s, remove", pSoldier->ubID, sSpot, pEnemy->ubID, pEnemy->GetName());
 					}
-					else if (WhoIsThere2(sSpot, bLevel) == NOBODY &&
+					// sevenfm_AI: do not relocate freshly randomized HEARD_THIS_TURN public noise spots
+					else if (bKnowledge != HEARD_THIS_TURN &&
+						WhoIsThere2(sSpot, bLevel) == NOBODY &&
 						(LOS_Virtual(pSoldier, sSpot, bLevel, ANIM_PRONE, LOS_NORMAL, CALC_FROM_ALL_DIRS) ||
 						TeamSeesGridNo(pSoldier->bTeam, sSpot, bLevel, ANIM_PRONE)))
 					{
@@ -1584,7 +1587,9 @@ INT32 FindClosestUnseenSpot(SOLDIERTYPE *pSoldier, INT32 sCheckSpot, INT8 bCheck
 	INT8	bRealLevel;
 
 	INT32	sFoundSpot = NOWHERE;
-	INT16	sMinDistance;
+	INT16	sMinDistance = 0;
+	// sevenfm_AI: break equal-distance ties randomly to remove NW scan-order bias
+	UINT32	uiEqualCount = 0;
 
 	// store real location
 	sRealSpot = pSoldier->sGridNo;
@@ -1680,10 +1685,20 @@ INT32 FindClosestUnseenSpot(SOLDIERTYPE *pSoldier, INT32 sCheckSpot, INT8 bCheck
 			}
 
 			// find closest spot
-			if( sFoundSpot == NOWHERE || PythSpacesAway(sCheckSpot, sGridNo) < sMinDistance )
+			INT16 sDist = PythSpacesAway(sCheckSpot, sGridNo);
+			if (sFoundSpot == NOWHERE || sDist < sMinDistance)
 			{
 				sFoundSpot = sGridNo;
-				sMinDistance = PythSpacesAway(sCheckSpot, sGridNo);
+				sMinDistance = sDist;
+				uiEqualCount = 1;
+			}
+			else if (sDist == sMinDistance)
+			{
+				uiEqualCount++;
+				if (Random(uiEqualCount) == 0)
+				{
+					sFoundSpot = sGridNo;
+				}
 			}
 		}
 	}

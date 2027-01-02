@@ -2890,6 +2890,8 @@ void UpdatePublic(UINT8 ubTeam, UINT8 ubID, INT8 bNewOpplist, INT32 sGridNo, INT
 	INT8 *pbPublOL;
 	UINT8 ubTeamMustLookAgain = FALSE, ubMadeDifference = FALSE;
 	SOLDIERTYPE *pSoldier;
+	// sevenfm_AI: only overwrite stored location when knowledge is cleared, upgraded, or equal freshness
+	BOOLEAN fUpdateLocation = FALSE;
 
 	pbPublOL = &(gbPublicOpplist[ubTeam][ubID]);
 
@@ -2910,11 +2912,18 @@ void UpdatePublic(UINT8 ubTeam, UINT8 ubID, INT8 bNewOpplist, INT32 sGridNo, INT
 
 		// change the public opplist *BEFORE* anyone looks again or we'll recurse!
 		*pbPublOL = bNewOpplist;
+		fUpdateLocation = TRUE;
+	}
+	else if (bNewOpplist == *pbPublOL)
+	{
+		fUpdateLocation = TRUE;
 	}
 
-	// always update the gridno, no matter what
-	gsPublicLastKnownOppLoc[ubTeam][ubID] = sGridNo;
-	gbPublicLastKnownOppLevel[ubTeam][ubID] = bLevel;
+	if (fUpdateLocation)
+	{
+		gsPublicLastKnownOppLoc[ubTeam][ubID] = sGridNo;
+		gbPublicLastKnownOppLevel[ubTeam][ubID] = bLevel;
+	}
 
 	// if team has been told about a guy the team was completely unaware of
 	if (ubTeamMustLookAgain)
@@ -2952,15 +2961,26 @@ void UpdatePersonal(SOLDIERTYPE *pSoldier, UINT8 ubID, INT8 bNewOpplist, INT32 s
 		return;
 	}
 
+	// sevenfm_AI: short-circuit NOT_HEARD_OR_SEEN and guard location against stale-knowledge overwrites
+	BOOLEAN fUpdateLocation = FALSE;
+
 	// if new opplist is more up-to-date, or we are just wiping it for some reason
-	if ((gubKnowledgeValue[pSoldier->aiData.bOppList[ubID] - OLDEST_HEARD_VALUE][bNewOpplist - OLDEST_HEARD_VALUE] > 0) || (bNewOpplist == NOT_HEARD_OR_SEEN))
+	if ((bNewOpplist == NOT_HEARD_OR_SEEN) ||
+		(gubKnowledgeValue[pSoldier->aiData.bOppList[ubID] - OLDEST_HEARD_VALUE][bNewOpplist - OLDEST_HEARD_VALUE] > 0))
 	{
 		pSoldier->aiData.bOppList[ubID] = bNewOpplist;
+		fUpdateLocation = TRUE;
+	}
+	else if (bNewOpplist == pSoldier->aiData.bOppList[ubID])
+	{
+		fUpdateLocation = TRUE;
 	}
 
-	// always update the gridno, no matter what
-	gsLastKnownOppLoc[pSoldier->ubID][ubID] = sGridNo;
-	gbLastKnownOppLevel[pSoldier->ubID][ubID] = bLevel;
+	if (fUpdateLocation)
+	{
+		gsLastKnownOppLoc[pSoldier->ubID][ubID] = sGridNo;
+		gbLastKnownOppLevel[pSoldier->ubID][ubID] = bLevel;
+	}
 }
 
 
@@ -6014,7 +6034,8 @@ void HearNoise(SOLDIERTYPE *pSoldier, UINT8 ubNoiseMaker, INT32 sNoiseSpot, INT8
 		}*/
 
 		//ScreenMsg(FONT_LTBLUE, MSG_INTERFACE, L"RandomizeLocation [%d] sDistance %d ubBonus %d", pSoldier->ubID, sDistance, ubBonus);
-		sNoiseSpot = RandomizeLocation(sNoiseSpot, bLevel, ubSteps, NULL);
+		// sevenfm_AI: avoid picking a randomized noise tile already visible to the listener
+		sNoiseSpot = RandomizeLocation(sNoiseSpot, bLevel, ubSteps, pSoldier, TRUE);
 		sNewSpot = sNoiseSpot;
 	}
 
@@ -7126,7 +7147,8 @@ void NoticeUnseenAttacker(SOLDIERTYPE * pAttacker, SOLDIERTYPE * pDefender, INT8
 				ubSteps = ubSteps * 2;
 
 			//ScreenMsg(FONT_DKGREEN, MSG_INTERFACE, L"NoticeUnseenAttacker [%d] [%d] sDistance %d ubBonus %d", pAttacker->ubID, pDefender->ubID, sDistance, ubBonus);
-			sNoiseSpot = RandomizeLocation(pAttacker->sGridNo, pAttacker->pathing.bLevel, ubSteps, NULL);
+			// sevenfm_AI: avoid picking a randomized noise tile already visible to the defender
+			sNoiseSpot = RandomizeLocation(pAttacker->sGridNo, pAttacker->pathing.bLevel, ubSteps, pDefender, TRUE);
 		}
 
 		INT8 bKnowledge = HEARD_THIS_TURN;

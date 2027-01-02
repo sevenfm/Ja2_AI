@@ -9267,7 +9267,8 @@ void CalcMuzzleSway(SOLDIERTYPE *pShooter, FLOAT *dMuzzleOffsetX, FLOAT *dMuzzle
 		RandomMuzzleSway = sqrt(RandomMuzzleSway);
 
 	// sevenfm: use flat distribution beyond weapon range
-	if(sEffRange > uiRange)
+	// sevenfm_AI: fix inverted range check (beyond weapon range is uiRange > sEffRange)
+	if (uiRange > sEffRange)
 		RandomMuzzleSway = sqrt(RandomMuzzleSway);
 
 	//ScreenMsg(FONT_LTGREEN, MSG_INTERFACE, L"aperture %.2f", iAperture);

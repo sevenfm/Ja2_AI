@@ -1836,7 +1836,7 @@ BOOLEAN CanClimbFlank(SOLDIERTYPE *pSoldier)
 	return sSpot;
 }*/
 
-INT32	RandomizeLocation(INT32 sSpot, INT8 bLevel, UINT8 ubTimes, SOLDIERTYPE *pSightSoldier)
+INT32	RandomizeLocation(INT32 sSpot, INT8 bLevel, UINT8 ubTimes, SOLDIERTYPE *pSightSoldier, BOOLEAN fExcludeSeen)
 {
 	if( TileIsOutOfBounds(sSpot) )
 	{
@@ -1876,9 +1876,11 @@ INT32	RandomizeLocation(INT32 sSpot, INT8 bLevel, UINT8 ubTimes, SOLDIERTYPE *pS
 					ubMovementCost = gubWorldMovementCosts[sTempSpot][ubDirection][bLevel];
 
 					if (ubMovementCost < TRAVELCOST_BLOCKED &&
+						// sevenfm_AI: bound randomized area to Euclidean circle instead of Chebyshev square
+						PythSpacesAway(sSpot, sTempSpot) <= ubTimes &&
 						std::find(spots.begin(), spots.end(), sTempSpot) == spots.end() &&						
 						IsLocationSittableExcludingPeople(sTempSpot, bLevel) &&						
-						(!pSightSoldier || LOS_Virtual(pSightSoldier, sTempSpot, bLevel, ANIM_STAND, LOS_NORMAL, NO_DISTANCE_LIMIT)))
+						(!pSightSoldier || fExcludeSeen || LOS_Virtual(pSightSoldier, sTempSpot, bLevel, ANIM_STAND, LOS_NORMAL, NO_DISTANCE_LIMIT)))
 					{
 						spots_new.push_back(sTempSpot);
 						spots.push_back(sTempSpot);
@@ -1889,6 +1891,23 @@ INT32	RandomizeLocation(INT32 sSpot, INT8 bLevel, UINT8 ubTimes, SOLDIERTYPE *pS
 
 		spots_edge.clear();
 		spots_edge = spots_new;
+	}
+
+	// sevenfm_AI: for heard-spot randomization, prefer tiles unseen by the listener in 360 deg via lazy swap-pop sampling
+	if (pSightSoldier && fExcludeSeen)
+	{
+		while (!spots.empty())
+		{
+			UINT32 uiIdx = Random(spots.size());
+			INT32 sCandidate = spots[uiIdx];
+			if (!LOS_Virtual(pSightSoldier, sCandidate, bLevel, ANIM_PRONE, LOS_NORMAL, CALC_FROM_ALL_DIRS))
+			{
+				return sCandidate;
+			}
+			spots[uiIdx] = spots.back();
+			spots.pop_back();
+		}
+		return sSpot;
 	}
 
 	//ScreenMsg(FONT_LTGREEN, MSG_INTERFACE, L"finished size %d", spots.size());
