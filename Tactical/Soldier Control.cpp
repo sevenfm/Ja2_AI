@@ -2275,7 +2275,8 @@ static BOOLEAN HandleMoveAnimStart( SOLDIERTYPE *pSoldier, UINT16 usNewState, BO
 		}
 
 		// ATE: Additional check here if we have just been told to update animation ONLY, not goto gridno stuff...
-		if (!pSoldier->usDontUpdateNewGridNoOnMoveAnimChange && pSoldier->usAnimState != PRONE_UP)
+		// sevenfm_AI: do not skip HandleGotoNewGridNo on PRONE_UP -> crouch movement (mid-move updates already set usDontUpdateNewGridNoOnMoveAnimChange)
+		if ( !pSoldier->usDontUpdateNewGridNoOnMoveAnimChange )
 		{
 			if ( usNewState != SWATTING  )
 			{
@@ -2289,6 +2290,11 @@ static BOOLEAN HandleMoveAnimStart( SOLDIERTYPE *pSoldier, UINT16 usNewState, BO
 						DebugAI(String("EVENT_InitNewSoldierAnim: HandleGotoNewGridNo returned fKeepMoving=%d", fKeepMoving));
 						if ( !fKeepMoving )
 						{
+							// sevenfm_AI: log stopped AI movement start to per-soldier AI log
+							if ( gfLogsEnabled && ( pSoldier->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL ) )
+							{
+								DebugAI( AI_MSG_INFO, pSoldier, String("HandleMoveAnimStart: HandleGotoNewGridNo fKeepMoving=0 (old %s -> new %s, dest %d, AP %d)", gAnimControl[pSoldier->usAnimState].zAnimStr, gAnimControl[usNewState].zAnimStr, pSoldier->pathing.sFinalDestination, pSoldier->bActionPoints) );
+							}
 							return( FALSE );
 						}
 
@@ -2297,6 +2303,11 @@ static BOOLEAN HandleMoveAnimStart( SOLDIERTYPE *pSoldier, UINT16 usNewState, BO
 					}
 					else
 					{
+						// sevenfm_AI: log failed AI movement start to per-soldier AI log
+						if ( gfLogsEnabled && ( pSoldier->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL ) )
+						{
+							DebugAI( AI_MSG_INFO, pSoldier, String("HandleMoveAnimStart: HandleGotoNewGridNo failed (old %s -> new %s, dest %d, AP %d, breath %d)", gAnimControl[pSoldier->usAnimState].zAnimStr, gAnimControl[usNewState].zAnimStr, pSoldier->pathing.sFinalDestination, pSoldier->bActionPoints, pSoldier->bBreath) );
+						}
 						if ( pSoldier->bBreathCollapsed )
 						{
 							// UNset UI
@@ -2327,6 +2338,11 @@ static BOOLEAN HandleMoveAnimStart( SOLDIERTYPE *pSoldier, UINT16 usNewState, BO
 					HandleVehicleMovementSound( pSoldier, TRUE );
 				}
 			}
+		}
+		// sevenfm_AI: log anomaly if skipping HandleGotoNewGridNo leaves AI soldier aiming at its own tile
+		else if ( gfLogsEnabled && ( pSoldier->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL ) && pSoldier->pathing.sDestination == pSoldier->sGridNo && pSoldier->pathing.sFinalDestination != pSoldier->sGridNo )
+		{
+			DebugAI( AI_MSG_INFO, pSoldier, String("HandleMoveAnimStart: skipped HandleGotoNewGridNo (flag %d, old %s -> new %s) while sDestination == sGridNo (final %d)", pSoldier->usDontUpdateNewGridNoOnMoveAnimChange, gAnimControl[pSoldier->usAnimState].zAnimStr, gAnimControl[usNewState].zAnimStr, pSoldier->pathing.sFinalDestination) );
 		}
 	}
 	else

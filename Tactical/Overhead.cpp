@@ -1594,6 +1594,11 @@ static BOOLEAN HandleSoldierAdvanceToNextPathTile( SOLDIERTYPE *pSoldier, BOOLEA
             // So in turn-based mode, we will just allow the soldier to re-think his next move.
             if ( gTacticalStatus.uiFlags & TURNBASED && gTacticalStatus.uiFlags & INCOMBAT)
             {
+                // sevenfm_AI: log premature turn-based path exhaustion short of sFinalDestination
+                if ( gfLogsEnabled && ( pSoldier->flags.uiStatusFlags & SOLDIER_UNDERAICONTROL ) )
+                {
+                    DebugAI( AI_MSG_INFO, pSoldier, String("Path exhausted short of dest %d (idx %d/%d, dist %d, anim %s)", pSoldier->pathing.sFinalDestination, pSoldier->pathing.usPathIndex, pSoldier->pathing.usPathDataSize, PythSpacesAway( pSoldier->pathing.sFinalDestination, pSoldier->sGridNo ), gAnimControl[pSoldier->usAnimState].zAnimStr) );
+                }
                 ActionDone( pSoldier);
                 pSoldier->SoldierGotoStationaryStance( );
                 return FALSE;

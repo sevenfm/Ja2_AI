@@ -1351,7 +1351,8 @@ void FreeUpNPCFromRoofClimb(SOLDIERTYPE *pSoldier )
 
 void ActionDone(SOLDIERTYPE *pSoldier)
 {
-	DebugAI(AI_MSG_INFO, pSoldier, String("ActionDone: bAction %d usActionData %d", pSoldier->aiData.bAction, pSoldier->aiData.usActionData));
+	// sevenfm_AI: include remaining AP and stance/anim state on action completion
+	DebugAI(AI_MSG_INFO, pSoldier, String("ActionDone: bAction %d usActionData %d AP %d stance %d (%s)", pSoldier->aiData.bAction, pSoldier->aiData.usActionData, pSoldier->bActionPoints, pSoldier->AnimEndHeight(), gAnimControl[pSoldier->usAnimState].zAnimStr));
 
 	// if an action is currently selected
 	if (pSoldier->aiData.bAction != AI_ACTION_NONE)
