@@ -5663,7 +5663,11 @@ void SetCurrentToLastProgramOpened( void )
 				guiCurrentLaptopMode = LAPTOP_MODE_HISTORY;
 		break;
 		case( LAPTOP_PROGRAM_MAILER ):
-		guiCurrentLaptopMode = LAPTOP_MODE_EMAIL;
+			// sevenfm_AI: respect campaign mod email button & offline restrictions when restoring previous program
+			if( CampaignMod::AllowLaptopButton( 0 ) && CampaignMod::CanReceiveNewEmail() )
+				guiCurrentLaptopMode = LAPTOP_MODE_EMAIL;
+			else
+				guiCurrentLaptopMode = LAPTOP_MODE_NONE;
 		break;
 		case( LAPTOP_PROGRAM_PERSONNEL ):
 			guiCurrentLaptopMode = LAPTOP_MODE_PERSONNEL;
@@ -5675,9 +5679,10 @@ void SetCurrentToLastProgramOpened( void )
 			guiCurrentLaptopMode = LAPTOP_MODE_FILES;
 		break;
 		case( LAPTOP_PROGRAM_WEB_BROWSER ):
-			// sevenfm_AI: restore last regular web page instead of clobbering to LAPTOP_MODE_WWW (ported from 1dot13)
+			// sevenfm_AI: restore last regular web page instead of clobbering to LAPTOP_MODE_WWW (ported from 1dot13),
+			// while blocking cached WWW sub-pages when campaign mod reports internet unavailable
 			if( guiCurrentWWWMode > LAPTOP_MODE_WWW && guiCurrentWWWMode <= LAPTOP_MODE_BOBBYR_SHIPMENTS )
-				guiCurrentLaptopMode = guiCurrentWWWMode;
+				guiCurrentLaptopMode = CampaignMod::CanReceiveNewEmail() ? guiCurrentWWWMode : LAPTOP_MODE_BROKEN_LINK;
 			else
 				guiCurrentLaptopMode = LAPTOP_MODE_WWW;
 

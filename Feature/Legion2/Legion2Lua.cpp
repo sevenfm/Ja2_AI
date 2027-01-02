@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "Feature/CampaignMod/ModItems.h"
 #include "Feature/Legion2/Legion2Lua.h"
 #include "Feature/Legion2/Legion2Config.h"
 #include "Feature/Legion2/Legion2Runtime.h"
@@ -1063,6 +1064,25 @@ namespace Legion2
 			return 0;
 		}
 
+		int LuaRestockDealerFromSnapshot(lua_State* L)
+		{
+			if (lua_gettop(L) < 2 || !lua_isstring(L, 2))
+			{
+				lua_pushboolean(L, 0);
+				return 1;
+			}
+			const int iDealer = static_cast<int>(lua_tointeger(L, 1));
+			const char* szName = lua_tostring(L, 2);
+			if (iDealer < 0 || iDealer >= 256 || szName == nullptr)
+			{
+				lua_pushboolean(L, 0);
+				return 1;
+			}
+			const BOOLEAN fOk = CampaignMod::ModItems::RestockDealerFromSnapshot(static_cast<UINT8>(iDealer), szName);
+			lua_pushboolean(L, fOk ? 1 : 0);
+			return 1;
+		}
+
 		// ---- Script execution helper ----
 		BOOLEAN RunScriptFunction(const char* szFilePath, const char* szFuncName)
 		{
@@ -1174,6 +1194,7 @@ namespace Legion2
 		lua_register(L, "Legion2_SetBadSectorsList", LuaSetBadSectorsList);
 		lua_register(L, "Legion2_SetTravelRatingSector", LuaSetTravelRatingSector);
 		lua_register(L, "Legion2_SetTraversabilitySector", LuaSetTraversabilitySector);
+		lua_register(L, "Legion2_RestockDealerFromSnapshot", LuaRestockDealerFromSnapshot);
 	}
 
 	void PushLuaGlobals(lua_State* L)

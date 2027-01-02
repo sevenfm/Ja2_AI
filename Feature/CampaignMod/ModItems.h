@@ -15,6 +15,7 @@ namespace CampaignMod
 		BOOLEAN IsProtectedArrivalItem(UINT16 usItem) noexcept;
 		UINT16 ResolveMapItemId(UINT16 usItem) noexcept;
 		BOOLEAN MatchesNpcRequiredItem(UINT8 ubNPC, INT16 sRequiredItem, UINT16 usGivenItem) noexcept;
+		BOOLEAN RestockDealerFromSnapshot(UINT8 ubArmsDealer, const char* szDealerName);
 	}
 }
 

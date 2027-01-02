@@ -1290,9 +1290,22 @@ namespace CampaignMod
 				{
 					return 0;
 				}
+				const char* szDealerName = lua_isstring(L, 1) ? lua_tostring(L, 1) : nullptr;
+				std::vector<DealerStockEntry> snapshot;
 				for (UINT32 uiSlot = 0u; uiSlot < MAXITEMS && pInv[uiSlot].sItemIndex != LAST_DEALER_ITEM; ++uiSlot)
 				{
+					if (pInv[uiSlot].sItemIndex > 0 && pInv[uiSlot].sItemIndex < MAXITEMS && pInv[uiSlot].ubOptimalNumber > 0u)
+					{
+						DealerStockEntry entry;
+						entry.usItemId = static_cast<UINT16>(pInv[uiSlot].sItemIndex);
+						entry.ubOptimalNumber = pInv[uiSlot].ubOptimalNumber;
+						snapshot.push_back(entry);
+					}
 					pInv[uiSlot].ubOptimalNumber = 0u;
+				}
+				if (szDealerName != nullptr && !snapshot.empty())
+				{
+					gRegistry.SaveDealerSnapshot(szDealerName, snapshot);
 				}
 				return 0;
 			}
@@ -1556,6 +1569,37 @@ namespace CampaignMod
 		BOOLEAN MatchesNpcRequiredItem(UINT8 ubNPC, INT16 sRequiredItem, UINT16 usGivenItem) noexcept
 		{
 			return gRegistry.MatchesNpcRequiredItem(ubNPC, sRequiredItem, usGivenItem);
+		}
+
+		BOOLEAN RestockDealerFromSnapshot(UINT8 ubArmsDealer, const char* szDealerName)
+		{
+#ifndef CAMPAIGN_MOD_STANDALONE_TEST
+			if (ubArmsDealer >= NUM_ARMS_DEALERS || szDealerName == nullptr || szDealerName[0] == '\0')
+			{
+				return FALSE;
+			}
+			const std::vector<DealerStockEntry>* pSnap = gRegistry.FindDealerSnapshot(szDealerName);
+			if (pSnap == nullptr || pSnap->empty())
+			{
+				return FALSE;
+			}
+			bool fAddedAny = false;
+			for (size_t i = 0u; i < pSnap->size(); ++i)
+			{
+				const UINT16 usItemId = (*pSnap)[i].usItemId;
+				const UINT8 ubOptimal = (*pSnap)[i].ubOptimalNumber;
+				if (usItemId > 0u && usItemId < MAXITEMS && ubOptimal > 0u && Item[usItemId].usItemClass != IC_NONE)
+				{
+					GuaranteeAtLeastXItemsOfIndex(ubArmsDealer, usItemId, ubOptimal);
+					fAddedAny = true;
+				}
+			}
+			return fAddedAny ? TRUE : FALSE;
+#else
+			(void)ubArmsDealer;
+			(void)szDealerName;
+			return FALSE;
+#endif
 		}
 	}
 }

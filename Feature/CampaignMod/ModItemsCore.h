@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -164,6 +165,40 @@ namespace CampaignMod
 		std::vector<UINT16> acceptedItems;
 	};
 
+	struct DealerStockEntry
+	{
+		UINT16 usItemId;
+		UINT8 ubOptimalNumber;
+	};
+
+	struct DealerInventorySnapshot
+	{
+		std::string dealerKey;
+		std::vector<DealerStockEntry> entries;
+	};
+
+	inline bool AsciiEqualsIgnoreCaseCore(const char* szA, const char* szB) noexcept
+	{
+		if (szA == nullptr || szB == nullptr)
+		{
+			return false;
+		}
+		while (*szA != '\0' && *szB != '\0')
+		{
+			char ca = *szA;
+			char cb = *szB;
+			if (ca >= 'A' && ca <= 'Z') ca = static_cast<char>(ca + ('a' - 'A'));
+			if (cb >= 'A' && cb <= 'Z') cb = static_cast<char>(cb + ('a' - 'A'));
+			if (ca != cb)
+			{
+				return false;
+			}
+			++szA;
+			++szB;
+		}
+		return (*szA == '\0' && *szB == '\0');
+	}
+
 	class ModItemsRegistry
 	{
 	public:
@@ -172,6 +207,7 @@ namespace CampaignMod
 			m_mapAliases.clear();
 			m_npcMatchRules.clear();
 			m_protectedItems.clear();
+			m_dealerSnapshots.clear();
 		}
 
 		void RegisterMapAlias(UINT16 usPlaceholder, UINT16 usResolved)
@@ -298,10 +334,47 @@ namespace CampaignMod
 			return FALSE;
 		}
 
+		// Preserve the first non-empty stock snapshot per dealer (before Mod_SetDealerBuyOnly zeroes ubOptimalNumber).
+		void SaveDealerSnapshot(const char* szDealerKey, const std::vector<DealerStockEntry>& entries)
+		{
+			if (szDealerKey == nullptr || szDealerKey[0] == '\0' || entries.empty())
+			{
+				return;
+			}
+			for (size_t i = 0u; i < m_dealerSnapshots.size(); ++i)
+			{
+				if (AsciiEqualsIgnoreCaseCore(m_dealerSnapshots[i].dealerKey.c_str(), szDealerKey))
+				{
+					return;
+				}
+			}
+			DealerInventorySnapshot snap;
+			snap.dealerKey = szDealerKey;
+			snap.entries = entries;
+			m_dealerSnapshots.push_back(std::move(snap));
+		}
+
+		const std::vector<DealerStockEntry>* FindDealerSnapshot(const char* szDealerKey) const noexcept
+		{
+			if (szDealerKey == nullptr || szDealerKey[0] == '\0')
+			{
+				return nullptr;
+			}
+			for (size_t i = 0u; i < m_dealerSnapshots.size(); ++i)
+			{
+				if (AsciiEqualsIgnoreCaseCore(m_dealerSnapshots[i].dealerKey.c_str(), szDealerKey))
+				{
+					return &m_dealerSnapshots[i].entries;
+				}
+			}
+			return nullptr;
+		}
+
 	private:
 		std::vector<std::pair<UINT16, UINT16>> m_mapAliases;
 		std::vector<NpcItemMatchRule> m_npcMatchRules;
 		std::vector<UINT16> m_protectedItems;
+		std::vector<DealerInventorySnapshot> m_dealerSnapshots;
 	};
 }
 

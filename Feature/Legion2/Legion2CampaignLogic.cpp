@@ -387,22 +387,22 @@ namespace Legion2
 		}
 
 		// GridNo tables from Legion 2 Interface Dialogue.cpp (plane, river crossings, P15 villagers).
-		const INT16 kPlaneEnterGridNos[] = {
+		const INT32 kPlaneEnterGridNos[] = {
 			12208, 12850, 13327, 13482, 13159, 12198,
 			11122, 11116, 11117, 11118, 11119, 11120,
 			11130, 11140, 11150, 11160, 11170, 11190, 11140
 		};
-		const INT16 kBoatSouthGridNos[] = {
+		const INT32 kBoatSouthGridNos[] = {
 			10939, 11099, 11259, 11260, 11100, 10940,
 			10941, 11101, 11261, 11262, 11102, 10942,
 			10943, 11103, 11263, 11264, 11104, 10944
 		};
-		const INT16 kBoatNorthGridNos[] = {
+		const INT32 kBoatNorthGridNos[] = {
 			14030, 14190, 14350, 14349, 14189, 14029,
 			14028, 14188, 14348, 14347, 14187, 14027,
 			14026, 14186, 14185, 14346, 14025, 14185
 		};
-		const INT16 kNpcP15GridNos[] = {
+		const INT32 kNpcP15GridNos[] = {
 			11007, 12766, 15316, 15137, 14986, 12113
 		};
 
@@ -421,7 +421,7 @@ namespace Legion2
 		}
 
 		// Move all active mercs in the current squad to a target sector with custom insertion gridnos.
-		void TransportCurrentSquadToSector(INT16 sDestX, INT16 sDestY, INT8 bDestZ, const INT16* pGridNos, UINT32 uiMaxGridNos, UINT8 ubAlsoMoveNpcProfile)
+		void TransportCurrentSquadToSector(INT16 sDestX, INT16 sDestY, INT8 bDestZ, const INT32* pGridNos, UINT32 uiMaxGridNos, UINT8 ubAlsoMoveNpcProfile)
 		{
 			UINT32 uiNumDone = 0u;
 			const INT32 iSquad = CurrentSquad();
@@ -432,13 +432,14 @@ namespace Legion2
 				{
 					gfTacticalTraversal = TRUE;
 					SetGroupSectorValue(sDestX, sDestY, bDestZ, pSoldier->ubGroupID);
-					if (uiNumDone < uiMaxGridNos)
+					pSoldier->sSectorX = sDestX;
+					pSoldier->sSectorY = sDestY;
+					pSoldier->bSectorZ = bDestZ;
+					if (pGridNos != nullptr && uiMaxGridNos > 0u)
 					{
-						pSoldier->sSectorX = sDestX;
-						pSoldier->sSectorY = sDestY;
-						pSoldier->bSectorZ = bDestZ;
+						const UINT32 uiIdx = (uiNumDone < uiMaxGridNos) ? uiNumDone : (uiMaxGridNos - 1u);
 						pSoldier->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
-						pSoldier->usStrategicInsertionData = pGridNos[uiNumDone];
+						pSoldier->usStrategicInsertionData = pGridNos[uiIdx];
 					}
 					++uiNumDone;
 				}
@@ -765,6 +766,7 @@ namespace Legion2
 							pCiv->aiData.usNextActionData = 11311;
 							pCiv->sAbsoluteFinalDestination = 11311;
 							pCiv->ubStrategicInsertionCode = INSERTION_CODE_GRIDNO;
+							pCiv->usStrategicInsertionData = 11311;
 							pCiv->aiData.ubAIFlags |= AI_HANDLE_EVERY_FRAME;
 						}
 						++uiNumDone;
@@ -864,7 +866,7 @@ namespace Legion2
 			case 315: // NPC_ACTION_SPIKE_W_SAMOLOCIE (fly squad to E2)
 				if (ubExitValue == MSG_BOX_RETURN_YES)
 				{
-					TransportCurrentSquadToSector(2, 5, 0, kPlaneEnterGridNos, 6u, NUM_PROFILES);
+					TransportCurrentSquadToSector(2, 5, 0, kPlaneEnterGridNos, static_cast<UINT32>(sizeof(kPlaneEnterGridNos) / sizeof(kPlaneEnterGridNos[0])), NUM_PROFILES);
 				}
 				else
 				{
@@ -1266,12 +1268,12 @@ namespace Legion2
 					}
 					if (usRoom == 41u)
 					{
-						TeleportSoldier(pSoldier, 15430, TRUE);
+						TeleportSoldier(pSoldier, (WORLD_COLS > 160) ? 32750 : 15430, TRUE);
 						return TRUE;
 					}
 					if (usRoom == 40u)
 					{
-						TeleportSoldier(pSoldier, 8104, TRUE);
+						TeleportSoldier(pSoldier, (WORLD_COLS > 160) ? 21744 : 8104, TRUE);
 						return TRUE;
 					}
 				}
@@ -1588,34 +1590,39 @@ namespace Legion2
 		// 1) Player team observing specific Legion 2 NPCs (triggers dialogue/quest encounters).
 		if (pObserver->bTeam == OUR_TEAM)
 		{
-			const BOOLEAN fIsAimMerc = (pObserver->ubWhatKindOfMercAmI == MERC_TYPE__AIM_MERC) ? TRUE : FALSE;
+			const BOOLEAN fIsPlayerMerc = (
+				pObserver->ubWhatKindOfMercAmI == MERC_TYPE__AIM_MERC ||
+				pObserver->ubWhatKindOfMercAmI == MERC_TYPE__MERC ||
+				pObserver->ubWhatKindOfMercAmI == MERC_TYPE__NPC ||
+				pObserver->ubWhatKindOfMercAmI == MERC_TYPE__NPC_WITH_UNEXTENDABLE_CONTRACT ||
+				pObserver->ubWhatKindOfMercAmI == MERC_TYPE__PLAYER_CHARACTER) ? TRUE : FALSE;
 
-			if (pSeen->ubProfile == 102 && CheckFact(451, 0) == TRUE && fIsAimMerc)
+			if (pSeen->ubProfile == 102 && CheckFact(451, 0) == TRUE && fIsPlayerMerc)
 			{
 				TriggerNPCRecordImmediately(102, 8);
 			}
 
-			if (pSeen->ubProfile == BILLY && fIsAimMerc && gLuaGlobal[2].fGlobalLuaBool == FALSE)
+			if (pSeen->ubProfile == BILLY && fIsPlayerMerc && gLuaGlobal[2].fGlobalLuaBool == FALSE)
 			{
 				static const UINT8 kBillyRecs[6] = { 9u, 11u, 12u, 13u, 14u, 15u };
 				TriggerNPCRecord(BILLY, kBillyRecs[Random(6)]);
 				gLuaGlobal[2].fGlobalLuaBool = TRUE;
 			}
 
-			if (pSeen->ubProfile == PROFILE_BILLY && fIsAimMerc && gLuaGlobal[9].fGlobalLuaBool == FALSE)
+			if (pSeen->ubProfile == PROFILE_BILLY && fIsPlayerMerc && gLuaGlobal[9].fGlobalLuaBool == FALSE)
 			{
 				TriggerNPCRecord(PROFILE_BILLY, 2);
 				DeleteTalkingMenu();
 				gLuaGlobal[9].fGlobalLuaBool = TRUE;
 			}
 
-			if (pSeen->ubProfile == DARYL && fIsAimMerc && gLuaGlobal[3].fGlobalLuaBool == FALSE)
+			if (pSeen->ubProfile == DARYL && fIsPlayerMerc && gLuaGlobal[3].fGlobalLuaBool == FALSE)
 			{
 				TriggerNPCRecord(DARYL, 14);
 				gLuaGlobal[3].fGlobalLuaBool = TRUE;
 			}
 
-			if (pSeen->ubProfile == JOEY && fIsAimMerc && gLuaGlobal[4].fGlobalLuaBool == FALSE)
+			if (pSeen->ubProfile == JOEY && fIsPlayerMerc && gLuaGlobal[4].fGlobalLuaBool == FALSE)
 			{
 				LockPauseState(5);
 				PauseGame();
@@ -1626,7 +1633,7 @@ namespace Legion2
 				gLuaGlobal[4].fGlobalLuaBool = TRUE;
 			}
 
-			if (pSeen->ubProfile == 72 && fIsAimMerc && gLuaGlobal[5].fGlobalLuaBool == FALSE)
+			if (pSeen->ubProfile == 72 && fIsPlayerMerc && gLuaGlobal[5].fGlobalLuaBool == FALSE)
 			{
 				LockPauseState(5);
 				PauseGame();
