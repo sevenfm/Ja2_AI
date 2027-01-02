@@ -283,6 +283,13 @@ tauntEndElementHandle(void *userData, const XML_Char *name)
 						pData->curTaunt.uiFlags2 |= TAUNT_C_VETERAN;
 					}
 
+					// sevenfm_AI: treat contradictory template default (fact_true == 0 && fact_false == 0) as unused for backwards compatibility with older XMLs
+					if ( pData->curTaunt.value[TAUNT_FACT_TRUE] == 0 && pData->curTaunt.value[TAUNT_FACT_FALSE] == 0 )
+					{
+						pData->curTaunt.value[TAUNT_FACT_TRUE] = -1;
+						pData->curTaunt.value[TAUNT_FACT_FALSE] = -1;
+					}
+
 					pData->curArray[pData->curTaunt.uiIndex] = pData->curTaunt;
 					//pData->curArray[num_found_taunt-1] = pData->curTaunt;
 
